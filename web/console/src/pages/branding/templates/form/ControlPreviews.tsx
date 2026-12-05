@@ -1,10 +1,12 @@
 import type { CSSProperties } from "react"
+import { useTranslation } from "react-i18next"
 import { Check } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { STATUS_BADGE_TYPES, BADGE_GROUP_MEMBERS } from "../themeTokens"
 import { styleForComponent, componentValue, badgeSizeStyle } from "./previewStyles"
 
 export function SwitchPreview({ tokens }: { tokens: Record<string, string> }) {
+  const { t } = useTranslation()
   const switchStyle = styleForComponent(tokens, "switch")
   const uncheckedStyle: CSSProperties = {
     ...switchStyle,
@@ -24,13 +26,14 @@ export function SwitchPreview({ tokens }: { tokens: Record<string, string> }) {
         fontFamily: tokens["font.family"],
       }}
     >
-      <SwitchStatePreview label="Enabled" checked style={switchStyle} thumbStyle={thumbStyle} />
-      <SwitchStatePreview label="Disabled" style={uncheckedStyle} thumbStyle={thumbStyle} />
+      <SwitchStatePreview label={t("branding.themes.previews.switch.enabled")} checked style={switchStyle} thumbStyle={thumbStyle} />
+      <SwitchStatePreview label={t("branding.themes.previews.switch.disabled")} style={uncheckedStyle} thumbStyle={thumbStyle} />
     </div>
   )
 }
 
 export function SwitchSubContainerPreview({ tokens }: { tokens: Record<string, string> }) {
+  const { t } = useTranslation()
   const boxStyle = styleForComponent(tokens, "switchSubContainer")
   const switchStyle = styleForComponent(tokens, "switch")
   const thumbStyle: CSSProperties = {
@@ -50,22 +53,23 @@ export function SwitchSubContainerPreview({ tokens }: { tokens: Record<string, s
       <div className="space-y-4 rounded-md border p-4" style={boxStyle}>
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0 space-y-0.5">
-            <p className="text-sm font-medium">Allow registration</p>
+            <p className="text-sm font-medium">{t("branding.themes.previews.switchBox.title")}</p>
             <p className="text-xs" style={{ color: tokens["colors.textMuted"] }}>
-              Allow clients using this provider to create new accounts.
+              {t("branding.themes.previews.switchBox.description")}
             </p>
           </div>
           <SwitchStatePreview label="" checked style={switchStyle} thumbStyle={thumbStyle} />
         </div>
       </div>
       <p className="text-xs" style={{ color: tokens["colors.textMuted"] }}>
-        Bordered box around switch fields — allow registration, token federation, and JIT provisioning.
+        {t("branding.themes.previews.switchBox.note")}
       </p>
     </div>
   )
 }
 
 export function CheckboxSubContainerPreview({ tokens }: { tokens: Record<string, string> }) {
+  const { t } = useTranslation()
   const boxStyle = styleForComponent(tokens, "checkboxSubContainer")
   const rowHoverStyle: CSSProperties = {
     backgroundColor: componentValue(tokens, "checkboxSubContainer", "hoverColor"),
@@ -83,9 +87,9 @@ export function CheckboxSubContainerPreview({ tokens }: { tokens: Record<string,
     >
       <div className="max-h-64 overflow-y-auto rounded-md border divide-y" style={boxStyle}>
         {[
-          ["admin", "Full access for trusted administrators."],
-          ["editor", "Manage content and publishing."],
-          ["viewer", "Read-only access."],
+          ["admin", t("branding.themes.previews.checkboxList.admin")],
+          ["editor", t("branding.themes.previews.checkboxList.editor")],
+          ["viewer", t("branding.themes.previews.checkboxList.viewer")],
         ].map(([title, description], index) => (
           <div
             key={title}
@@ -113,7 +117,7 @@ export function CheckboxSubContainerPreview({ tokens }: { tokens: Record<string,
         ))}
       </div>
       <p className="text-xs" style={{ color: tokens["colors.textMuted"] }}>
-        Bordered box around checkbox option lists — roles and permissions pickers.
+        {t("branding.themes.previews.checkboxList.note")}
       </p>
     </div>
   )

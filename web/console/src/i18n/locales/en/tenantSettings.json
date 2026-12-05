@@ -1,0 +1,89 @@
+{
+  "page": {
+    "title": "Tenant Settings",
+    "description": "Manage operational controls for this tenant.",
+    "tabs": {
+      "general": "General",
+      "rateLimit": "Rate Limits",
+      "audit": "Audit",
+      "maintenance": "Maintenance"
+    }
+  },
+  "enabled": "Enabled",
+  "saving": "Saving…",
+  "saveChanges": "Save Changes",
+  "rateLimit": {
+    "loading": "Loading rate limit configuration…",
+    "loadFailed": "Failed to load rate limit configuration.",
+    "general": {
+      "title": "General",
+      "description": "Enable or disable rate limiting.",
+      "enabledDescription": "When enabled, requests exceeding configured limits will be rejected."
+    },
+    "thresholds": {
+      "title": "Thresholds",
+      "description": "Define the rate limiting window and request cap.",
+      "requestsPerWindow": "Requests per Window",
+      "windowDuration": "Window Duration (seconds)"
+    },
+    "scope": {
+      "title": "Scope",
+      "description": "Apply rate limits per IP address.",
+      "perIp": "Per IP",
+      "perIpDescription": "Track and limit requests per unique IP address."
+    },
+    "toast": {
+      "saved": "Rate limit config saved successfully"
+    }
+  },
+  "audit": {
+    "loading": "Loading audit configuration…",
+    "loadFailed": "Failed to load audit configuration.",
+    "general": {
+      "title": "General",
+      "description": "Enable or disable audit logging.",
+      "enabledDescription": "When enabled, audit events will be recorded."
+    },
+    "retention": {
+      "title": "Retention & Privacy",
+      "description": "Configure audit log retention and privacy settings.",
+      "retentionDays": "Retention (days)",
+      "logLevel": "Log Level",
+      "piiMasking": "PII Masking",
+      "piiMaskingDescription": "Mask personally identifiable information in audit logs."
+    },
+    "logLevels": {
+      "debug": "Debug",
+      "info": "Info",
+      "warn": "Warn",
+      "critical": "Critical"
+    },
+    "toast": {
+      "saved": "Audit config saved successfully"
+    }
+  },
+  "maintenance": {
+    "loading": "Loading maintenance configuration…",
+    "loadFailed": "Failed to load maintenance configuration.",
+    "defaultMessage": "The system is currently undergoing maintenance. Please try again later.",
+    "mode": {
+      "title": "Maintenance Mode",
+      "description": "Toggle maintenance mode on or off.",
+      "enabledDescription": "When enabled, users will see the maintenance message and be unable to access the application."
+    },
+    "message": {
+      "title": "Message",
+      "description": "The message shown to users during maintenance.",
+      "label": "Maintenance Message"
+    },
+    "schedule": {
+      "title": "Schedule (optional)",
+      "description": "Set scheduled start and end times for maintenance.",
+      "start": "Scheduled Start",
+      "end": "Scheduled End"
+    },
+    "toast": {
+      "saved": "Maintenance config saved successfully"
+    }
+  }
+}

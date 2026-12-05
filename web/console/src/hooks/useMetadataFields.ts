@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo } from "react"
+import i18n from "@/i18n"
 
 export interface MetadataField {
   id: string
@@ -22,9 +23,11 @@ export interface UseMetadataFieldsOptions {
   maxKeyLength?: number
 }
 
+const NO_ERROR = ""
+
 export function useMetadataFields({
   reservedKeys,
-  reservedKeysMessage = "Reserved keys",
+  reservedKeysMessage,
   allowUnderscore = false,
   maxKeyLength = 25,
 }: UseMetadataFieldsOptions = {}) {
@@ -35,10 +38,6 @@ export function useMetadataFields({
     () => (allowUnderscore ? /^[a-z0-9_-]+$/ : /^[a-z0-9-]+$/),
     [allowUnderscore],
   )
-  const charsetMessage = allowUnderscore
-    ? "only lowercase letters, numbers, hyphens, and underscores allowed"
-    : "only lowercase letters, numbers, and hyphens allowed"
-
   useEffect(() => {
     const errors: string[] = []
     const keys: string[] = []
@@ -48,9 +47,13 @@ export function useMetadataFields({
       if (key === "") continue
 
       if (key.length > maxKeyLength) {
-        errors.push(`"${key}" — key must not exceed ${maxKeyLength} characters`)
+        errors.push(i18n.t("components.hooks.metadata.keyTooLong", { key, max: maxKeyLength }))
       } else if (!keyPattern.test(key)) {
-        errors.push(`"${key}" — ${charsetMessage}`)
+        errors.push(
+          allowUnderscore
+            ? i18n.t("components.hooks.metadata.charsetUnderscore", { key })
+            : i18n.t("components.hooks.metadata.charset", { key }),
+        )
       }
       keys.push(key)
     }
@@ -58,17 +61,22 @@ export function useMetadataFields({
     const usedReservedKeys = reservedKeys ? keys.filter((key) => reservedKeys.has(key)) : []
     if (usedReservedKeys.length > 0) {
       const uniqueReserved = [...new Set(usedReservedKeys)]
-      errors.push(`${reservedKeysMessage}: ${uniqueReserved.join(", ")}`)
+      errors.push(
+        i18n.t("components.hooks.metadata.reservedKeys", {
+          label: reservedKeysMessage ?? i18n.t("components.hooks.metadata.reservedLabel"),
+          keys: uniqueReserved.join(", "),
+        }),
+      )
     }
 
     const duplicateKeys = keys.filter((key, index) => keys.indexOf(key) !== index)
     if (duplicateKeys.length > 0) {
       const uniqueDuplicates = [...new Set(duplicateKeys)]
-      errors.push(`Duplicate keys: ${uniqueDuplicates.join(", ")}`)
+      errors.push(i18n.t("components.hooks.metadata.duplicateKeys", { keys: uniqueDuplicates.join(", ") }))
     }
 
     setMetadataError(errors.length > 0 ? errors[0] : "")
-  }, [customFields, keyPattern, charsetMessage, maxKeyLength, reservedKeys, reservedKeysMessage])
+  }, [customFields, keyPattern, allowUnderscore, maxKeyLength, reservedKeys, reservedKeysMessage])
 
   const addCustomField = useCallback(() => {
     setCustomFields((prev) => [
@@ -122,7 +130,7 @@ export function useMetadataFields({
       } else {
         setCustomFields([])
       }
-      setMetadataError("")
+      setMetadataError(NO_ERROR)
     },
     [],
   )

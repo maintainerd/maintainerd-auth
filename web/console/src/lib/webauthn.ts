@@ -1,3 +1,5 @@
+import i18n from "@/i18n"
+
 /**
  * WebAuthn (FIDO2 / passkey) browser helpers.
  *
@@ -72,11 +74,11 @@ export async function getAssertion(options: WebAuthnAssertionOptions) {
         })),
       } as PublicKeyCredentialRequestOptions,
     })
-    if (!credential) throw new Error("Passkey verification was cancelled")
+    if (!credential) throw new Error(i18n.t("components.passkey.cancelled"))
     return serializeAssertion(credential as PublicKeyCredential)
   } catch (err) {
     if (err instanceof DOMException && err.name === "NotAllowedError") {
-      throw new Error("Passkey verification was cancelled")
+      throw new Error(i18n.t("components.passkey.cancelled"))
     }
     throw err
   }

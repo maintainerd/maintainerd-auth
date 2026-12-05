@@ -22,6 +22,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import i18n from "@/i18n"
 import { SCOPE_TOKEN_REGEX, isHttpsUrl, isPemCertificate } from "@/lib/validations/regex"
 import {
   getProviderConfigSchema,
@@ -171,7 +172,7 @@ export function useProviderConfig(provider: string) {
       const requirePresence = status === "active"
 
       const requireIfActive = (key: string, label: string, empty: boolean) => {
-        if (requirePresence && empty) nextErrors[key] = `${label} is required`
+        if (requirePresence && empty) nextErrors[key] = i18n.t("components.providerConfig.errors.required", { label })
       }
 
       if (schema) {
@@ -187,7 +188,7 @@ export function useProviderConfig(provider: string) {
                 const scopes = parseList(raw)
                 const invalid = scopes.filter((s) => !SCOPE_TOKEN_REGEX.test(s))
                 if (invalid.length > 0) {
-                  nextErrors[field.key] = `Invalid scope${invalid.length > 1 ? "s" : ""}: ${invalid.join(", ")}`
+                  nextErrors[field.key] = i18n.t("components.scopeField.invalid", { count: invalid.length, scopes: invalid.join(", ") })
                 } else if (field.required) {
                   requireIfActive(field.key, field.label, scopes.length === 0)
                 }
@@ -200,9 +201,9 @@ export function useProviderConfig(provider: string) {
                 // the host so a bogus endpoint can't exfiltrate the client secret.
                 // Mirrors backend requireHTTPSURL + requireAllowedHost.
                 if (value !== "" && !isHttpsUrl(value)) {
-                  nextErrors[field.key] = `${field.label} must be a valid https:// URL`
+                  nextErrors[field.key] = i18n.t("components.providerConfig.errors.httpsUrl", { label: field.label })
                 } else if (value !== "" && isOAuth2OnlyProvider(provider) && !isAllowedProviderHost(provider, value)) {
-                  nextErrors[field.key] = `${field.label} host is not permitted for the ${provider} provider`
+                  nextErrors[field.key] = i18n.t("components.providerConfig.errors.hostNotAllowed", { label: field.label, provider })
                 } else if (field.required) {
                   requireIfActive(field.key, field.label, value === "")
                 }
@@ -211,7 +212,7 @@ export function useProviderConfig(provider: string) {
               case "textarea": {
                 // SAML certificate: shape-check for a PEM X.509 block when set.
                 if (field.key === "certificate" && value !== "" && !isPemCertificate(value)) {
-                  nextErrors[field.key] = `${field.label} must be a PEM-encoded X.509 certificate`
+                  nextErrors[field.key] = i18n.t("components.providerConfig.errors.pemCertificate", { label: field.label })
                 } else if (field.required) {
                   requireIfActive(field.key, field.label, value === "")
                 }

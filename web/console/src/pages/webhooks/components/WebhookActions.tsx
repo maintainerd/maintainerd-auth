@@ -1,16 +1,18 @@
 import { useNavigate } from "react-router-dom"
+import { useTranslation } from "react-i18next"
 import { Eye, Edit, Trash2, Play, Pause } from "lucide-react"
 import { RowActions, type RowActionItem } from "@/components/data-table"
 import { useUpdateWebhookStatus, useDeleteWebhook } from "@/hooks/useWebhooks"
 import { useToast } from "@/hooks/useToast"
 import type { Webhook } from "@/services/api/webhooks/types"
-import { WEBHOOKS_BACK_STATE } from "../webhookNavigation"
+import { webhooksBackState } from "../webhookNavigation"
 
 interface WebhookActionsProps {
   webhook: Webhook
 }
 
 export function WebhookActions({ webhook }: WebhookActionsProps) {
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const { showSuccess, showError } = useToast()
   const updateStatusMutation = useUpdateWebhookStatus()
@@ -22,7 +24,7 @@ export function WebhookActions({ webhook }: WebhookActionsProps) {
         webhookId: webhook.webhook_endpoint_id,
         data: { status },
       })
-      showSuccess(`Webhook ${status === "active" ? "activated" : "deactivated"}`)
+      showSuccess(status === "active" ? t("webhooks.actions.toast.activated") : t("webhooks.actions.toast.deactivated"))
     } catch (error) {
       showError(error)
     }
@@ -33,64 +35,63 @@ export function WebhookActions({ webhook }: WebhookActionsProps) {
   const items: RowActionItem[] = [
     {
       key: "view",
-      label: "View Details",
+      label: t("webhooks.actions.view"),
       icon: Eye,
       onSelect: () =>
-        navigate(`/webhooks/${webhook.webhook_endpoint_id}`, { state: WEBHOOKS_BACK_STATE }),
+        navigate(`/webhooks/${webhook.webhook_endpoint_id}`, { state: webhooksBackState() }),
     },
     {
       key: "edit",
-      label: "Edit Webhook",
+      label: t("webhooks.actions.edit"),
       icon: Edit,
       onSelect: () =>
-        navigate(`/webhooks/${webhook.webhook_endpoint_id}/edit`, { state: WEBHOOKS_BACK_STATE }),
+        navigate(`/webhooks/${webhook.webhook_endpoint_id}/edit`, { state: webhooksBackState() }),
     },
     ...(isActive
       ? [
           {
             key: "deactivate",
-            label: "Deactivate Webhook",
+            label: t("webhooks.actions.deactivate"),
             icon: Pause,
             destructive: true,
             onSelect: () => changeStatus("inactive"),
             confirm: {
-              title: "Deactivate Webhook",
-              description:
-                "Are you sure you want to deactivate this webhook? It will stop receiving event deliveries until reactivated.",
-              confirmText: "Deactivate",
+              title: t("webhooks.actions.deactivate"),
+              description: t("webhooks.actions.deactivateConfirm.description"),
+              confirmText: t("webhooks.actions.deactivateConfirm.confirm"),
             },
           } satisfies RowActionItem,
         ]
       : [
           {
             key: "activate",
-            label: "Activate Webhook",
+            label: t("webhooks.actions.activate"),
             icon: Play,
             onSelect: () => changeStatus("active"),
             confirm: {
-              title: "Activate Webhook",
-              description: "Are you sure you want to activate this webhook? It will start receiving event deliveries.",
-              confirmText: "Activate",
+              title: t("webhooks.actions.activate"),
+              description: t("webhooks.actions.activateConfirm.description"),
+              confirmText: t("webhooks.actions.activateConfirm.confirm"),
             },
           } satisfies RowActionItem,
         ]),
     {
       key: "delete",
-      label: "Delete Webhook",
+      label: t("webhooks.actions.delete"),
       icon: Trash2,
       destructive: true,
       separatorBefore: true,
       onSelect: async () => {
         try {
           await deleteWebhookMutation.mutateAsync(webhook.webhook_endpoint_id)
-          showSuccess("Webhook deleted successfully")
+          showSuccess(t("webhooks.actions.toast.deleted"))
         } catch (error) {
           showError(error)
         }
       },
       confirm: {
-        title: "Delete Webhook",
-        description: "This action cannot be undone. This will permanently delete the webhook endpoint.",
+        title: t("webhooks.actions.delete"),
+        description: t("webhooks.actions.deleteConfirm.description"),
         destructive: true,
         itemName: webhook.url,
       },

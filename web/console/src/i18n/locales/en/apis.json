@@ -1,0 +1,141 @@
+{
+  "resourcesPage": {
+    "title": "APIs & Resources",
+    "description": "Manage services, APIs, and IAM policies that define protected resources and access rules.",
+    "tabs": {
+      "services": "Services",
+      "apis": "APIs",
+      "policies": "Policies"
+    }
+  },
+  "listing": {
+    "searchPlaceholder": "Search APIs by name, display name, or identifier…",
+    "createLabel": "New API",
+    "emptyTitle": "No APIs yet",
+    "emptyDescription": "Register your first API to start grouping endpoints and managing their permissions.",
+    "filters": {
+      "status": "Status",
+      "type": "Type"
+    }
+  },
+  "columns": {
+    "api": "API",
+    "service": "Service",
+    "status": "Status",
+    "created": "Created"
+  },
+  "statusActions": {
+    "activate": {
+      "label": "Activate API",
+      "description": "Are you sure you want to activate this API? Its permissions will be available for use."
+    },
+    "deactivate": {
+      "label": "Deactivate API",
+      "description": "Are you sure you want to deactivate this API? Its permissions will no longer be available."
+    }
+  },
+  "actions": {
+    "statusUpdated": "API status updated to {status}",
+    "viewDetails": "View Details",
+    "edit": "Edit API",
+    "delete": "Delete API",
+    "deleted": "API deleted successfully",
+    "deleteDescription": "This will permanently delete this API and remove all associated permissions and configurations."
+  },
+  "details": {
+    "backToApis": "Back to APIs",
+    "notFoundTitle": "API not found",
+    "notFoundDescription": "The API you're looking for doesn't exist or may have been removed.",
+    "tabs": {
+      "permissions": "Permissions"
+    }
+  },
+  "header": {
+    "apiName": "API Name",
+    "identifier": "Identifier",
+    "service": "Service",
+    "created": "Created",
+    "lastUpdated": "Last updated",
+    "type": "Type",
+    "systemApi": "System API",
+    "customApi": "Custom API",
+    "backToDetails": "Back to API Details",
+    "edit": "Edit",
+    "deleteDescription": "This action cannot be undone. This will permanently delete the API and all associated data."
+  },
+  "permissionsTab": {
+    "title": "Permissions",
+    "description": "Permissions assigned to this API",
+    "add": "Add Permission",
+    "edit": "Edit Permission",
+    "delete": "Delete Permission",
+    "deleted": "Permission deleted successfully",
+    "deleteDescription": "This will permanently delete the permission \"{name}\" and remove it from all roles and policies.",
+    "loadError": "Failed to load permissions",
+    "emptyTitle": "No permissions",
+    "emptyDescription": "This API has no permissions yet. Add some to control what clients and roles can access."
+  },
+  "permissionDialog": {
+    "addDescription": "Create a new permission for this API.",
+    "editDescription": "Update the permission details.",
+    "nameLabel": "Permission Name",
+    "namePlaceholder": "e.g., users:read, posts:write",
+    "nameDescription": "Use format: resource:action (lowercase, hyphens allowed)",
+    "descriptionLabel": "Description",
+    "descriptionPlaceholder": "Describe what this permission allows",
+    "statusLabel": "Status",
+    "statusPlaceholder": "Select status",
+    "statusActive": "Active",
+    "statusInactive": "Inactive",
+    "saving": "Saving…",
+    "create": "Create Permission",
+    "update": "Update Permission",
+    "created": "Permission created successfully",
+    "updated": "Permission updated successfully"
+  },
+  "form": {
+    "createTitle": "Create API",
+    "editTitle": "Edit API",
+    "editNamedTitle": "Edit {name}",
+    "fallbackName": "API",
+    "update": "Update API",
+    "createDescription": "Create a new API to manage permissions and access control",
+    "editDescription": "Update API settings and configuration",
+    "created": "API created successfully",
+    "updated": "API updated successfully",
+    "notFoundDescription": "The API you're trying to edit doesn't exist or may have been removed.",
+    "systemWarning": "This is a system API. Some settings may be restricted to prevent system instability.",
+    "basicInfo": {
+      "title": "Basic Information",
+      "description": "The API name, owning service, status, and description."
+    },
+    "nameLabel": "API Name",
+    "namePlaceholder": "e.g., auth, users, payments",
+    "nameDescription": "Used for communications and events (lowercase, numbers, hyphens only)",
+    "displayNameLabel": "Display Name",
+    "displayNamePlaceholder": "e.g., Auth API, Users API",
+    "displayNameDescription": "Human-readable name shown in the interface",
+    "identifierLabel": "Identifier (audience)",
+    "identifierPlaceholder": "e.g., https://api.example.com/billing or urn:example:billing",
+    "identifierCreateDescription": "The audience clients request tokens for. Leave empty to generate one. It cannot change later.",
+    "identifierEditDescription": "The audience clients request tokens for. It cannot change after creation.",
+    "descriptionLabel": "Description",
+    "descriptionPlaceholder": "Enter API description",
+    "serviceLabel": "Service",
+    "serviceLoading": "Loading services…",
+    "servicePlaceholder": "Select service",
+    "serviceEmpty": "No service found.",
+    "statusLabel": "Status",
+    "statusPlaceholder": "Select status",
+    "statusActive": "Active",
+    "statusInactive": "Inactive",
+    "includePermissionsLabel": "Add permissions in the access token",
+    "includePermissionsDescription": "User access tokens addressed to this API carry the user's permissions on it in a `permissions` claim.",
+    "discard": {
+      "title": "Discard changes?",
+      "description": "You have unsaved changes. If you leave now, they will be lost.",
+      "confirm": "Discard changes",
+      "cancel": "Keep editing"
+    }
+  }
+}

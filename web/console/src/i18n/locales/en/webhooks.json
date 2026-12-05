@@ -1,0 +1,190 @@
+{
+  "navigation": {
+    "backToList": "Back to Webhooks",
+    "backToDetails": "Back to Webhook Details"
+  },
+  "page": {
+    "title": "Webhooks",
+    "description": "Register endpoints to receive real-time event notifications. Each delivery is signed so your service can verify it came from us."
+  },
+  "list": {
+    "searchPlaceholder": "Search webhooks by URL…",
+    "filters": {
+      "status": "Status"
+    },
+    "createLabel": "New Webhook",
+    "emptyTitle": "No webhooks yet",
+    "emptyDescription": "Register your first webhook to receive event notifications whenever something happens in your tenant."
+  },
+  "columns": {
+    "endpoint": "Endpoint",
+    "events": "Events",
+    "status": "Status",
+    "lastTriggered": "Last triggered",
+    "created": "Created",
+    "allEvents": "All events",
+    "selectedEvents": "Selected events",
+    "never": "Never"
+  },
+  "actions": {
+    "view": "View Details",
+    "edit": "Edit Webhook",
+    "deactivate": "Deactivate Webhook",
+    "activate": "Activate Webhook",
+    "delete": "Delete Webhook",
+    "deactivateConfirm": {
+      "description": "Are you sure you want to deactivate this webhook? It will stop receiving event deliveries until reactivated.",
+      "confirm": "Deactivate"
+    },
+    "activateConfirm": {
+      "description": "Are you sure you want to activate this webhook? It will start receiving event deliveries.",
+      "confirm": "Activate"
+    },
+    "deleteConfirm": {
+      "description": "This action cannot be undone. This will permanently delete the webhook endpoint."
+    },
+    "toast": {
+      "activated": "Webhook activated",
+      "deactivated": "Webhook deactivated",
+      "deleted": "Webhook deleted successfully"
+    }
+  },
+  "details": {
+    "tabs": {
+      "overview": "Overview",
+      "events": "Events",
+      "deliveries": "Deliveries"
+    },
+    "notFoundTitle": "Webhook not found",
+    "notFoundDescription": "The webhook you're looking for doesn't exist or may have been removed."
+  },
+  "header": {
+    "activateConfirmDescription": "Are you sure you want to activate this webhook? It will start receiving event deliveries again.",
+    "events": "Events",
+    "maxRetries": "Max retries",
+    "timeout": "Timeout",
+    "timeoutValue": "{seconds}s",
+    "lastTriggered": "Last triggered",
+    "created": "Created",
+    "lastUpdated": "Last updated",
+    "edit": "Edit"
+  },
+  "information": {
+    "endpoint": {
+      "title": "Endpoint",
+      "description": "Delivery destination and subscription scope for this webhook.",
+      "payloadUrl": "Payload URL",
+      "eventSubscription": "Event subscription",
+      "allEventTypes": "All event types",
+      "selectedEventTypes": "Selected event types",
+      "descriptionLabel": "Description",
+      "noDescription": "No description"
+    },
+    "delivery": {
+      "title": "Delivery Settings",
+      "description": "Retry and timeout controls used for each delivery attempt.",
+      "maxRetries": "Max retries",
+      "attempts": "{count, plural, one {# attempt} other {# attempts}}",
+      "requestTimeout": "Request timeout",
+      "seconds": "{count, plural, one {# second} other {# seconds}}"
+    },
+    "signature": {
+      "title": "Signature",
+      "description": "Every delivery is signed so receivers can verify its origin.",
+      "body": "The signing secret is shown once when created. Rotate it from the edit form when the receiver needs a fresh verification key."
+    }
+  },
+  "events": {
+    "loadFailed": "Failed to load event types",
+    "emptyTitle": "No event types",
+    "emptyDescription": "No event types are available for this tenant.",
+    "categoryCount": "{count, plural, one {# event type} other {# event types}}",
+    "version": "v{version}",
+    "subscribeAria": "Subscribe to {key}",
+    "unsubscribeAria": "Unsubscribe from {key}",
+    "toast": {
+      "subscribed": "Subscribed to {key}",
+      "unsubscribed": "Unsubscribed from {key}",
+      "subscribeFailed": "Failed to subscribe",
+      "unsubscribeFailed": "Failed to unsubscribe"
+    }
+  },
+  "deliveries": {
+    "title": "Delivery History",
+    "description": "Recent delivery attempts for this webhook endpoint.",
+    "refresh": "Refresh",
+    "loadFailed": "Failed to load delivery history.",
+    "emptyTitle": "No deliveries",
+    "emptyDescription": "Delivery attempts will appear here after subscribed events are emitted.",
+    "deadLettered": "Dead-lettered",
+    "replayBadge": "Replay",
+    "replay": "Replay",
+    "response": "Response: {status}",
+    "responseNone": "Response: N/A",
+    "attempt": "Attempt {attempt}",
+    "toast": {
+      "replayInitiated": "Delivery replay initiated",
+      "replayFailed": "Replay failed"
+    }
+  },
+  "form": {
+    "editTitle": "Edit {name}",
+    "webhookFallback": "Webhook",
+    "createTitle": "Create Webhook",
+    "editTitleShort": "Edit Webhook",
+    "update": "Update Webhook",
+    "create": "Create Webhook",
+    "editDescription": "Update webhook endpoint configuration",
+    "createDescription": "Register an endpoint to receive signed event notifications",
+    "notFoundTitle": "Webhook not found",
+    "notFoundDescription": "The webhook you're trying to edit doesn't exist or may have been removed.",
+    "statusOptions": {
+      "active": "Active",
+      "inactive": "Inactive"
+    },
+    "secret": {
+      "pageTitle": "Save your signing secret",
+      "pageDescription": "This is the only time the signing secret will be shown.",
+      "cardTitle": "Signing secret",
+      "notice": "Copy this secret now and store it securely. Use it to verify the signature on each webhook delivery. You won't be able to view it again — you can only rotate it.",
+      "copy": "Copy",
+      "continue": "I've saved it — continue"
+    },
+    "endpoint": {
+      "title": "Endpoint",
+      "description": "The receiving URL, status, and event subscription behavior.",
+      "payloadUrl": "Payload URL",
+      "payloadUrlDescription": "Events are delivered as HTTP POST requests to this URL.",
+      "descriptionLabel": "Description",
+      "descriptionPlaceholder": "What is this endpoint for? (optional)",
+      "subscribeAll": "Subscribe to all events",
+      "subscribeAllDescription": "Receive every event type. Turn this off to manage specific event subscriptions via the API."
+    },
+    "delivery": {
+      "title": "Delivery Settings",
+      "description": "Control retry behavior and the per-attempt request timeout.",
+      "maxRetries": "Max retries",
+      "maxRetriesDescription": "Failed deliveries are retried up to this many times (0–10).",
+      "timeout": "Timeout (seconds)",
+      "timeoutDescription": "How long to wait for your endpoint to respond (1–120s).",
+      "status": "Status",
+      "statusPlaceholder": "Select status",
+      "rotateSecret": "Rotate signing secret",
+      "rotateSecretDescription": "Generate a new signing secret on save. The previous secret stops working immediately."
+    },
+    "saving": "Saving…",
+    "discard": {
+      "title": "Discard changes?",
+      "description": "You have unsaved changes. If you leave now, they will be lost.",
+      "confirm": "Discard changes",
+      "cancel": "Keep editing"
+    },
+    "toast": {
+      "updated": "Webhook updated successfully",
+      "created": "Webhook created successfully",
+      "saveFailed": "Failed to save webhook",
+      "secretCopied": "Signing secret copied to clipboard",
+      "copyFailed": "Couldn't copy — copy it manually"
+    }
+  }
+}

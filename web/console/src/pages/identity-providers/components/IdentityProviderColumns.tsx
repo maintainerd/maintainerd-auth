@@ -1,7 +1,8 @@
 import type { ColumnDef } from "@tanstack/react-table"
 import { Badge } from "@/components/ui/badge"
 import { Shield } from "lucide-react"
-import { formatDistanceToNow } from "date-fns"
+import i18n from "@/i18n"
+import { formatDateTime, formatRelative } from "@/lib/format"
 import { IdentityProviderActions } from "./IdentityProviderActions"
 import { DataTableColumnHeader } from "@/components/data-table"
 import { SystemBadge } from "@/components/badges"
@@ -34,7 +35,7 @@ export const identityProviderColumns: ColumnDef<IdentityProvider>[] = [
   {
     id: "Identity Provider",
     accessorKey: "display_name",
-    header: ({ column }) => <DataTableColumnHeader column={column} title="Identity Provider" />,
+    header: ({ column }) => <DataTableColumnHeader column={column} title={i18n.t("identityProviders.columns.identityProvider")} />,
     cell: ({ row }) => {
       const provider = row.original
       return (
@@ -54,7 +55,7 @@ export const identityProviderColumns: ColumnDef<IdentityProvider>[] = [
   {
     id: "Provider",
     accessorKey: "provider",
-    header: ({ column }) => <DataTableColumnHeader column={column} title="Provider" />,
+    header: ({ column }) => <DataTableColumnHeader column={column} title={i18n.t("identityProviders.columns.provider")} />,
     cell: ({ row }) => {
       return (
         <div className="px-3 py-1">
@@ -66,7 +67,7 @@ export const identityProviderColumns: ColumnDef<IdentityProvider>[] = [
   {
     id: "Status",
     accessorKey: "status",
-    header: ({ column }) => <DataTableColumnHeader column={column} title="Status" />,
+    header: ({ column }) => <DataTableColumnHeader column={column} title={i18n.t("identityProviders.columns.status")} />,
     cell: ({ row }) => {
       return (
         <div className="px-3 py-1">
@@ -78,16 +79,17 @@ export const identityProviderColumns: ColumnDef<IdentityProvider>[] = [
   {
     id: "Created",
     accessorKey: "created_at",
-    header: ({ column }) => <DataTableColumnHeader column={column} title="Created" />,
+    header: ({ column }) => <DataTableColumnHeader column={column} title={i18n.t("identityProviders.columns.created")} />,
     cell: ({ row }) => {
       const provider = row.original
+      const createdDate = formatDateTime(provider.created_at, "dateNumeric")
       return (
         <div className="flex flex-col gap-1 px-3 py-1">
           <span className="text-sm font-medium">
-            {formatDistanceToNow(new Date(provider.created_at), { addSuffix: true })}
+            {formatRelative(new Date(provider.created_at))}
           </span>
           <span className="text-xs text-muted-foreground">
-            {new Date(provider.created_at).toLocaleDateString()}
+            {createdDate}
           </span>
         </div>
       )

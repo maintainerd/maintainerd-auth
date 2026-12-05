@@ -1,0 +1,690 @@
+{
+  "page": {
+    "title": "Security",
+    "description": "Manage authentication policies, session settings, threat protection, and IP access controls.",
+    "tabs": {
+      "password": "Password Policy",
+      "mfa": "Multi-Factor Auth",
+      "lockout": "Account Lockout",
+      "sessions": "Sessions",
+      "tokens": "Tokens",
+      "registration": "Registration",
+      "threat": "Threat Protection",
+      "ipRestrictions": "IP Restrictions",
+      "signingKeys": "Signing Keys"
+    }
+  },
+  "ipRestrictions": {
+    "page": {
+      "title": "IP Restrictions",
+      "description": "Manage IP allow/deny rules to control access to your authentication system."
+    },
+    "list": {
+      "searchPlaceholder": "Search IP rules by address or description…",
+      "filters": {
+        "type": "Type",
+        "status": "Status"
+      },
+      "createLabel": "Add IP Rule",
+      "emptyTitle": "No IP rules yet",
+      "emptyDescription": "Add your first IP restriction rule to control access based on IP address.",
+      "toast": {
+        "updated": "IP rule updated successfully",
+        "created": "IP rule created successfully"
+      }
+    },
+    "columns": {
+      "ipAddress": "IP Address/Range",
+      "description": "Description",
+      "type": "Type",
+      "status": "Status",
+      "created": "Created",
+      "allow": "Allow",
+      "deny": "Deny"
+    },
+    "actions": {
+      "edit": "Edit Rule",
+      "deactivate": {
+        "label": "Deactivate Rule",
+        "title": "Deactivate IP Rule",
+        "description": "Are you sure you want to deactivate this IP rule? It will no longer be enforced."
+      },
+      "activate": {
+        "label": "Activate Rule",
+        "title": "Activate IP Rule",
+        "description": "Are you sure you want to activate this IP rule? It will be enforced immediately."
+      },
+      "delete": {
+        "label": "Delete Rule",
+        "title": "Delete IP Rule",
+        "description": "This will permanently delete this IP restriction rule. This action cannot be undone."
+      },
+      "toast": {
+        "activated": "IP rule activated successfully",
+        "deactivated": "IP rule deactivated successfully",
+        "deleted": "IP rule deleted successfully"
+      }
+    },
+    "dialog": {
+      "editTitle": "Edit IP Rule",
+      "addTitle": "Add IP Rule",
+      "editDescription": "Update the IP restriction rule details.",
+      "addDescription": "Add a new IP address or range to allow or deny.",
+      "ipAddress": "IP Address/Range",
+      "ipAddressPlaceholder": "e.g., 192.168.1.0/24 or 2001:db8::/32",
+      "type": "Type",
+      "typePlaceholder": "Select type",
+      "typeOptions": {
+        "allow": "Allow (Whitelist)",
+        "deny": "Deny (Blacklist)"
+      },
+      "description": "Description",
+      "descriptionPlaceholder": "e.g., Office network",
+      "status": "Status",
+      "statusPlaceholder": "Select status",
+      "statusOptions": {
+        "active": "Active",
+        "inactive": "Inactive"
+      },
+      "saving": "Saving…",
+      "update": "Update",
+      "add": "Add Rule",
+      "validation": {
+        "descriptionRequired": "Description is required",
+        "typeRequired": "Type is required",
+        "ipRequired": "IP address is required",
+        "ipInvalid": "Enter an IPv4/IPv6 address or CIDR range (e.g., 192.168.1.0/24 or 2001:db8::/32)",
+        "statusRequired": "Status is required"
+      }
+    }
+  },
+  "signingKeys": {
+    "title": "Signing Keys",
+    "description": "The keys every relying party trusts for this deployment's tokens.",
+    "rotateKey": "Rotate key",
+    "loadFailedTitle": "Couldn't load the signing keys",
+    "loadFailedDescription": "Try again in a moment.",
+    "emptyTitle": "No active keys",
+    "emptyDescription": "Rotate to mint a signing key.",
+    "retire": "Retire",
+    "markCompromised": "Mark compromised",
+    "signing": "Signing",
+    "verifying": "Verifying",
+    "created": "Created {date}",
+    "expires": "Expires {date}",
+    "rotateDialog": {
+      "title": "Rotate the signing key",
+      "description": "A new key signs tokens from now on. The current key keeps verifying the tokens it already signed."
+    },
+    "retireDialog": {
+      "title": "Retire this key",
+      "description": "Tokens signed by {kid} stop verifying, and it is no longer published.",
+      "thisKey": "this key",
+      "confirm": "Retire key"
+    },
+    "compromiseDialog": {
+      "title": "Mark key compromised",
+      "description": "This key stops signing and verifying everywhere, and every token it signed becomes invalid.",
+      "signingNote": "It is the signing key, so a new key is rotated in at once.",
+      "otherNote": "Use this only for a key that may have leaked."
+    },
+    "toast": {
+      "rotated": "Signing key rotated. Other servers apply the change within about a minute.",
+      "retired": "Key retired. Other servers apply the change within about a minute.",
+      "disowned": "Key disowned. Other servers apply the change within about a minute."
+    }
+  },
+  "passwordPolicy": {
+    "title": "Password Policy",
+    "description": "Password length, complexity, breach screening, history, expiry, and hashing algorithm.",
+    "loadFailed": "Failed to load password policy.",
+    "configure": "Configure",
+    "badges": {
+      "uppercase": "Uppercase",
+      "lowercase": "Lowercase",
+      "number": "Number",
+      "symbol": "Symbol",
+      "required": ": required",
+      "notRequired": ": not required"
+    },
+    "strength": {
+      "0": "0 — None",
+      "1": "1 — Weak",
+      "2": "2 — Fair",
+      "3": "3 — Strong",
+      "4": "4 — Very strong"
+    },
+    "sections": {
+      "complexity": "Complexity Requirements",
+      "breach": "Breach & History",
+      "expiry": "Expiry & Hashing"
+    },
+    "attrs": {
+      "minLength": "Min Length",
+      "maxLength": "Max Length",
+      "minStrength": "Min Strength",
+      "commonPasswords": "Common Passwords",
+      "hibp": "HIBP Breach Check",
+      "historyCount": "History Count",
+      "maxAge": "Max Age",
+      "tempValidity": "Temp Password Validity",
+      "hashAlgorithm": "Hash Algorithm"
+    },
+    "values": {
+      "characters": "{count, plural, one {# character} other {# characters}}",
+      "rejected": "Rejected",
+      "allowed": "Allowed",
+      "enabled": "Enabled",
+      "disabled": "Disabled",
+      "passwords": "{count, plural, one {# password} other {# passwords}}",
+      "days": "{count, plural, one {# day} other {# days}}",
+      "neverExpires": "Never expires",
+      "hours": "{count, plural, one {# hour} other {# hours}}"
+    },
+    "form": {
+      "backLabel": "Back to Password Policy",
+      "title": "Configure Password Policy",
+      "loadingDescription": "Set password requirements for your tenant.",
+      "description": "Configure password length, complexity, breach screening, history, expiry, and hashing algorithm.",
+      "toast": {
+        "saved": "Password policy saved successfully"
+      },
+      "complexity": {
+        "title": "Complexity Requirements",
+        "description": "Set the minimum character types each password must contain.",
+        "minLength": "Minimum Length",
+        "minLengthDescription": "{min} or more is recommended. Length matters far more than character rules.",
+        "maxLength": "Maximum Length",
+        "requireUppercase": "Require Uppercase",
+        "requireUppercaseDescription": "At least one A–Z character",
+        "requireLowercase": "Require Lowercase",
+        "requireLowercaseDescription": "At least one a–z character",
+        "requireNumber": "Require Number",
+        "requireNumberDescription": "At least one 0–9 digit",
+        "requireSymbol": "Require Symbol",
+        "requireSymbolDescription": "At least one special character"
+      },
+      "breach": {
+        "title": "Breach & History",
+        "description": "Block commonly used passwords, check breach databases, and enforce password history.",
+        "rejectCommon": "Reject Common Passwords",
+        "rejectCommonDescription": "Block passwords from known common-password lists",
+        "checkHibp": "Check HIBP",
+        "checkHibpDescription": "Screen against Have I Been Pwned breach database",
+        "historyCount": "Password History Count",
+        "historyCountDescription": "Number of previous passwords to remember (0 = disabled)",
+        "minStrength": "Minimum Strength Score",
+        "minStrengthDescription": "0–4 guessability threshold (0 = off, 2 = recommended). Scores how hard the password is to guess; character classes carry no weight."
+      },
+      "expiry": {
+        "title": "Expiry & Hashing",
+        "description": "Configure password expiration, temporary password validity, and hashing algorithm.",
+        "maxAge": "Max Age (days)",
+        "maxAgeDescription": "Days until password expires (0 = never)",
+        "tempValidity": "Temporary Password Validity (hours)",
+        "hashAlgorithm": "Hashing Algorithm",
+        "hashChangeTitle": "Applies to new passwords only",
+        "hashChangeDescription": "Existing users keep signing in normally — stored passwords are verified with the algorithm they were hashed with. They are only re-hashed with {algorithm} the next time each user changes their password, so both algorithms will be in use until then."
+      },
+      "preview": {
+        "title": "Preview",
+        "description": "How these requirements appear to a user setting their password."
+      },
+      "restoreDefaults": "Restore recommended defaults"
+    }
+  },
+  "common": {
+    "saveChanges": "Save Changes",
+    "saving": "Saving…",
+    "discard": {
+      "title": "Discard changes?",
+      "description": "You have unsaved changes. If you leave now, they will be lost.",
+      "confirm": "Discard changes",
+      "cancel": "Keep editing"
+    },
+    "configure": "Configure",
+    "enabled": "Enabled",
+    "disabled": "Disabled",
+    "units": {
+      "days": "{count, plural, one {# day} other {# days}}",
+      "seconds": "{count, plural, one {# second} other {# seconds}}",
+      "minutes": "{count, plural, one {# minute} other {# minutes}}",
+      "hours": "{count, plural, one {# hour} other {# hours}}"
+    }
+  },
+  "mfa": {
+    "title": "Multi-Factor Authentication",
+    "description": "Configure MFA enforcement, allowed methods, and device trust policies.",
+    "loadFailed": "Failed to load MFA configuration.",
+    "heading": "MFA",
+    "methods": {
+      "totp": "Authenticator (TOTP)",
+      "webauthn": "Passkeys",
+      "sms": "SMS",
+      "email_otp": "Email OTP",
+      "recovery_code": "Recovery Codes"
+    },
+    "modes": {
+      "disabled": "Disabled",
+      "optional": "Optional",
+      "enforced": "Enforced"
+    },
+    "attrs": {
+      "mode": "Mode",
+      "preferredMethod": "Preferred Method",
+      "issuer": "Issuer",
+      "digits": "Digits",
+      "period": "Period",
+      "trustedDevice": "Trusted Device",
+      "enrollmentGrace": "Enrollment Grace",
+      "recoveryCodes": "Recovery Codes",
+      "stepUpTtl": "Step-Up TTL",
+      "allowSms": "Allow SMS",
+      "allowEmailOtp": "Allow Email OTP",
+      "sensitiveActions": "Sensitive Actions"
+    },
+    "sections": {
+      "totp": "TOTP Parameters",
+      "trust": "Trust, Recovery & Options"
+    },
+    "values": {
+      "digits": "{count, plural, one {# digit} other {# digits}}",
+      "codes": "{count, plural, one {# code} other {# codes}}",
+      "none": "None",
+      "stepUpRequired": "Step-up required",
+      "notRequired": "Not required"
+    },
+    "form": {
+      "backLabel": "Back to Multi-Factor Auth",
+      "title": "Configure MFA",
+      "loadingDescription": "Set MFA enforcement, methods, and policies.",
+      "description": "Configure multi-factor authentication enforcement, allowed methods, and device trust policies.",
+      "methods": {
+        "totp": "Authenticator App (TOTP)",
+        "webauthn": "Passkeys (WebAuthn)",
+        "sms": "SMS",
+        "email_otp": "Email OTP",
+        "recovery_code": "Recovery Codes"
+      },
+      "selectMethod": "Select at least one method",
+      "toast": {
+        "saved": "MFA configuration saved successfully"
+      },
+      "enforcement": {
+        "title": "Enforcement & Methods",
+        "description": "Set the global MFA requirement level and which factors users may enroll.",
+        "mode": "Mode",
+        "preferredMethod": "Preferred Method",
+        "preferredMethodDescription": "Default MFA method offered to users"
+      },
+      "totp": {
+        "title": "TOTP Parameters",
+        "description": "Time-based One-Time Password configuration.",
+        "issuer": "Issuer",
+        "digits": "Digits",
+        "period": "Period (seconds)"
+      },
+      "trust": {
+        "title": "Trust, Recovery & Options",
+        "description": "Trusted device windows, enrollment grace periods, backup codes, and behavior controls.",
+        "trustedDevice": "Trusted Device (days)",
+        "trustedDeviceDescription": "0 disables",
+        "enrollmentGrace": "Enrollment Grace (days)",
+        "recoveryCodes": "Recovery Codes",
+        "recoveryCodesDescription": "0 or 8–16",
+        "adminGrace": "Admin Grace (days)",
+        "allowSms": "Allow SMS",
+        "allowSmsDescription": "Permit SMS-based MFA enrollment",
+        "allowEmailOtp": "Allow Email OTP",
+        "allowEmailOtpDescription": "Permit email OTP-based MFA enrollment",
+        "stepUp": "Step-Up for Sensitive Actions",
+        "stepUpDescription": "Require fresh MFA for email changes and admin operations",
+        "stepUpTtl": "Step-Up TTL (minutes)",
+        "stepUpTtlDescription": "How long a step-up token remains fresh (1–60)"
+      }
+    }
+  },
+  "lockout": {
+    "title": "Account Lockout",
+    "description": "Failed-login lockout policies, progressive escalation, and auto-unlock behavior.",
+    "loadFailed": "Failed to load lockout configuration.",
+    "sections": {
+      "policy": "Lockout Policy",
+      "progressive": "Progressive Lockout",
+      "behavior": "Behavior"
+    },
+    "attrs": {
+      "maxFailedAttempts": "Max Failed Attempts",
+      "lockoutDuration": "Lockout Duration",
+      "observationWindow": "Observation Window",
+      "maxLockoutDuration": "Max Lockout Duration",
+      "progressiveLockout": "Progressive Lockout",
+      "progressionReset": "Progression Reset",
+      "autoUnlock": "Auto Unlock",
+      "resetOnSuccess": "Reset on Success",
+      "notifyUser": "Notify User"
+    },
+    "values": {
+      "afterDuration": "After duration expires",
+      "manualOnly": "Manual only"
+    },
+    "form": {
+      "backLabel": "Back to Account Lockout",
+      "title": "Configure Account Lockout",
+      "loadingDescription": "Set lockout policies and behavior.",
+      "description": "Configure failed-login lockout policies, progressive escalation, and auto-unlock behavior.",
+      "toast": {
+        "saved": "Lockout configuration saved successfully"
+      },
+      "policy": {
+        "title": "Lockout Policy",
+        "description": "Set thresholds and duration for account lockouts.",
+        "enable": "Enable Lockout",
+        "enableDescription": "Enable account lockout after repeated failed login attempts",
+        "maxFailedAttempts": "Max Failed Attempts",
+        "lockoutDuration": "Lockout Duration (minutes)",
+        "observationWindow": "Observation Window (minutes)",
+        "maxLockoutDuration": "Max Lockout Duration (minutes)"
+      },
+      "progressive": {
+        "title": "Progressive Lockout",
+        "description": "Escalate lockout duration on repeated lockouts.",
+        "toggle": "Progressive Lockout",
+        "toggleDescription": "Increase lockout duration with each successive lockout",
+        "reset": "Progression Reset (hours)"
+      },
+      "behavior": {
+        "title": "Behavior",
+        "description": "Additional lockout behavior settings.",
+        "autoUnlock": "Auto Unlock After Duration",
+        "autoUnlockDescription": "Automatically unlock after the lockout duration expires",
+        "resetCount": "Reset Count On Success",
+        "resetCountDescription": "Reset failed attempt counter on successful login",
+        "notify": "Notify User On Lockout",
+        "notifyDescription": "Send notification to the user when their account is locked"
+      }
+    }
+  },
+  "sessions": {
+    "title": "Sessions",
+    "heading": "Session Management",
+    "description": "Token lifetimes, idle/absolute timeouts, concurrency, refresh rotation, and cookie flags.",
+    "loadFailed": "Failed to load session settings.",
+    "sections": {
+      "lifetimes": "Token Lifetimes",
+      "timeouts": "Timeouts & Concurrency",
+      "rotation": "Refresh Rotation",
+      "cookies": "Cookie Settings"
+    },
+    "attrs": {
+      "accessTtl": "Access Token TTL",
+      "refreshTtl": "Refresh Token TTL",
+      "idleTimeout": "Idle Timeout",
+      "absoluteTimeout": "Absolute Timeout",
+      "maxConcurrent": "Max Concurrent",
+      "rotateTokens": "Rotate Tokens",
+      "reuseGrace": "Reuse Grace",
+      "secure": "Secure",
+      "httpOnly": "HttpOnly",
+      "sameSite": "SameSite",
+      "revokeOnPasswordChange": "Revoke on Password Change"
+    },
+    "values": {
+      "unlimited": "Unlimited",
+      "instantRevocation": "Instant revocation",
+      "httpsOnly": "HTTPS only"
+    },
+    "form": {
+      "backLabel": "Back to Sessions",
+      "title": "Configure Sessions",
+      "loadingDescription": "Set token lifetimes, timeouts, and cookie settings.",
+      "description": "Configure token lifetimes, idle/absolute timeouts, concurrency, refresh rotation, and cookie flags.",
+      "toast": {
+        "saved": "Session settings saved successfully"
+      },
+      "sameSite": {
+        "strict": "Strict",
+        "lax": "Lax",
+        "none": "None (requires Secure)"
+      },
+      "lifetimes": {
+        "title": "Token Lifetimes",
+        "description": "Set how long access and refresh tokens remain valid.",
+        "accessTtl": "Access Token TTL (minutes)",
+        "accessTtlDescription": "1–60 minutes",
+        "refreshTtl": "Refresh Token TTL (days)",
+        "refreshTtlDescription": "1–365 days"
+      },
+      "timeouts": {
+        "title": "Timeouts & Concurrency",
+        "description": "Idle and absolute session limits. Set concurrency to 0 for unlimited.",
+        "idle": "Idle Timeout (minutes)",
+        "absolute": "Absolute Timeout (hours)",
+        "maxConcurrent": "Max Concurrent Sessions",
+        "maxConcurrentDescription": "0 = unlimited"
+      },
+      "rotation": {
+        "title": "Refresh Rotation",
+        "description": "Single-use refresh tokens with reuse detection and family revocation.",
+        "rotate": "Rotate Refresh Tokens",
+        "rotateDescription": "Issue a new refresh token on every refresh; replaying a consumed token revokes the entire token family",
+        "reuseGrace": "Reuse Grace (seconds)",
+        "reuseGraceDescription": "Replay window before family revocation (0 = instant)"
+      },
+      "cookies": {
+        "title": "Cookie Settings",
+        "description": "Security flags applied to authentication cookies.",
+        "secure": "Secure",
+        "secureDescription": "Only transmit cookies over HTTPS",
+        "httpOnly": "HttpOnly",
+        "httpOnlyDescription": "Block JavaScript access to cookies",
+        "revoke": "Revoke on Password Change",
+        "revokeDescription": "Terminate all other sessions when password is changed",
+        "sameSite": "SameSite"
+      }
+    }
+  },
+  "tokens": {
+    "title": "Token Configuration",
+    "description": "Access/refresh token lifetimes, rotation, and security settings.",
+    "loadFailed": "Failed to load token configuration.",
+    "sections": {
+      "jwt": "JWT Settings",
+      "idClaims": "ID Token Claims",
+      "accessClaims": "Access Token Claims"
+    },
+    "attrs": {
+      "signingAlgorithm": "Signing Algorithm",
+      "clockSkew": "Clock Skew Leeway",
+      "requirePkce": "Require PKCE"
+    },
+    "values": {
+      "enforced": "Enforced",
+      "noAdditionalClaims": "No additional claims"
+    },
+    "form": {
+      "backLabel": "Back to Tokens",
+      "title": "Configure Tokens",
+      "loadingDescription": "Set JWT signing, PKCE, and token claims.",
+      "description": "Configure JWT signing algorithm, clock skew, PKCE, and additional token claims.",
+      "toast": {
+        "saved": "Token configuration saved successfully"
+      },
+      "jwt": {
+        "title": "JWT Settings",
+        "description": "Signing algorithm, clock skew tolerance, and PKCE enforcement.",
+        "signingAlgorithm": "Signing Algorithm",
+        "clockSkew": "Clock Skew Leeway (seconds)",
+        "clockSkewDescription": "0–300 seconds",
+        "requirePkce": "Require PKCE",
+        "requirePkceDescription": "Enforce S256 PKCE for all OAuth authorization code flows"
+      },
+      "idClaims": {
+        "title": "ID Token Claims",
+        "description": "Extra claims injected into the ID token."
+      },
+      "accessClaims": {
+        "title": "Access Token Claims",
+        "description": "Extra claims injected into the access token."
+      }
+    }
+  },
+  "registration": {
+    "title": "Registration Settings",
+    "heading": "Registration",
+    "description": "Self-service registration policy, domain control, and required contact information.",
+    "loadFailed": "Failed to load registration configuration.",
+    "status": {
+      "open": "Open",
+      "inviteOnly": "Invite only"
+    },
+    "sections": {
+      "settings": "Registration Settings",
+      "domains": "Domain Rules",
+      "verification": "Verification",
+      "deletion": "Account Deletion"
+    },
+    "attrs": {
+      "selfRegistration": "Self Registration",
+      "captcha": "CAPTCHA",
+      "rateLimit": "Rate Limit",
+      "allowedDomains": "Allowed Domains",
+      "blockedDomains": "Blocked Domains",
+      "emailVerification": "Email Verification",
+      "phoneVerification": "Phone Verification",
+      "autoConfirm": "Auto-Confirm",
+      "verificationTtl": "Verification Token TTL",
+      "deletionGrace": "Deletion Grace Period"
+    },
+    "values": {
+      "comingSoon": "Coming soon",
+      "rateLimit": "{count} per IP per hour",
+      "allDomainsAllowed": "All domains allowed",
+      "none": "None",
+      "required": "Required",
+      "notRequired": "Not required",
+      "immediate": "Immediate"
+    },
+    "form": {
+      "backLabel": "Back to Registration",
+      "title": "Configure Registration",
+      "loadingDescription": "Set registration and verification policies.",
+      "description": "Configure self-registration, verification, domain rules, and rate limiting.",
+      "toast": {
+        "saved": "Registration configuration saved successfully"
+      },
+      "settings": {
+        "title": "Registration Settings",
+        "description": "Control how users can register.",
+        "selfRegistration": "Self Registration",
+        "selfRegistrationDescription": "Allow users to register themselves",
+        "captcha": "CAPTCHA on Signup (Coming soon)",
+        "captchaEnabledDescription": "Enabled for this tenant, but the hosted signup form does not render a captcha challenge yet — registration will be rejected until this is turned off.",
+        "captchaDescription": "Bot protection during registration. Not yet available — the hosted signup form does not render a captcha challenge.",
+        "rateLimit": "Rate Limit (per IP per hour)"
+      },
+      "domains": {
+        "title": "Domain Rules",
+        "description": "Restrict registration to specific email domains. One domain per line. Supports wildcard patterns like *.example.com.",
+        "allowed": "Allowed Email Domains",
+        "allowedDescription": "Leave empty to allow all domains",
+        "blocked": "Blocked Email Domains",
+        "blockedDescription": "Domains explicitly denied (takes precedence)"
+      },
+      "verification": {
+        "title": "Verification",
+        "description": "Configure email and phone verification requirements.",
+        "email": "Require Email Verification",
+        "emailDescription": "Users must verify email before full access",
+        "phone": "Require Phone Verification",
+        "phoneDescription": "Users must verify phone before full access",
+        "autoConfirm": "Auto-Confirm Accounts",
+        "autoConfirmDescription": "Skip verification and immediately activate new accounts",
+        "ttl": "Verification Token TTL (hours)"
+      },
+      "deletion": {
+        "title": "Account Deletion",
+        "description": "How long a self-service account deletion waits before the account is erased. The user can cancel until then. 0 erases at once.",
+        "grace": "Deletion Grace Period (days)"
+      }
+    }
+  },
+  "threat": {
+    "title": "Threat Protection",
+    "description": "Brute-force detection, anomaly monitoring, and security alert behaviors.",
+    "loadFailed": "Failed to load attack protection settings.",
+    "sections": {
+      "engines": "Detection Engines",
+      "risk": "Risk-Based Controls",
+      "network": "Network & IP"
+    },
+    "attrs": {
+      "bruteForce": "Brute Force",
+      "impossibleTravel": "Impossible Travel",
+      "newDevice": "New Device Notification",
+      "velocity": "Velocity Check",
+      "riskStepUp": "Risk-Based Step-Up",
+      "compromised": "Compromised Credentials",
+      "stepUpThreshold": "Step-Up Threshold",
+      "blockThreshold": "Block Threshold",
+      "ipReputation": "IP Reputation Check",
+      "blockTor": "Block Tor Exit Nodes",
+      "velocityLimit": "Velocity Limit",
+      "distinctAccounts": "Distinct Accounts Limit"
+    },
+    "values": {
+      "monitored": "Monitored",
+      "score": "Score ≥ {score}",
+      "blocked": "Blocked",
+      "allowed": "Allowed",
+      "failuresPerIp": "{count} failures/IP/hour",
+      "accountsPerIp": "{count} accounts/IP/hour"
+    },
+    "form": {
+      "backLabel": "Back to Threat Protection",
+      "title": "Configure Threat Protection",
+      "loadingDescription": "Set threat detection and risk policies.",
+      "description": "Configure brute-force detection, velocity checks, risk-based step-up, and compromised credential monitoring.",
+      "loadFailed": "Failed to load threat detection settings.",
+      "toast": {
+        "saved": "Attack protection settings saved successfully"
+      },
+      "engines": {
+        "title": "Detection Engines",
+        "description": "Threat detection subsystems that run on every login.",
+        "bruteForce": "Brute Force Detection",
+        "bruteForceDescription": "Detect repeated failed login attempts per account",
+        "impossibleTravel": "Impossible Travel Detection",
+        "impossibleTravelDescription": "Flag logins from geographically impossible locations",
+        "newDevice": "New Device Notification",
+        "newDeviceDescription": "Alert users when a login occurs from a new device",
+        "velocity": "Velocity Check",
+        "velocityDescription": "Rate-limit login attempts per IP address"
+      },
+      "risk": {
+        "title": "Risk-Based Controls",
+        "description": "Step-up and blocking based on a cumulative risk score (0-100).",
+        "stepUp": "Risk-Based Step-Up",
+        "stepUpDescription": "Force MFA when risk score reaches the step-up threshold",
+        "compromised": "Compromised Credential Monitoring",
+        "compromisedDescription": "Check credentials against known breach databases",
+        "stepUpThreshold": "Step-Up Threshold",
+        "stepUpThresholdDescription": "Risk score >= this forces MFA",
+        "blockThreshold": "Block Threshold",
+        "blockThresholdDescription": "Risk score >= this blocks the login"
+      },
+      "network": {
+        "title": "Network & IP",
+        "description": "IP reputation checks, Tor blocking, and per-IP velocity limits.",
+        "ipReputation": "IP Reputation Check",
+        "ipReputationDescription": "Requires an IP reputation provider (not yet available)",
+        "blockTor": "Block Tor Exit Nodes",
+        "blockTorDescription": "Requires a Tor exit-node source (not yet available)",
+        "velocityLimit": "Velocity Limit (failures/IP/hour)",
+        "velocityLimitDescription": "Raw failures from one IP; high volume triggers step-up",
+        "distinctAccounts": "Distinct Accounts Limit (accounts/IP/hour)",
+        "distinctAccountsDescription": "Distinct accounts one IP fails against; high fan-out signals credential stuffing"
+      }
+    }
+  }
+}

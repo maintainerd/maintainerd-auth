@@ -13,7 +13,7 @@ const API_ENDPOINTS = {
 export async function fetchLockoutConfig(): Promise<LockoutConfig> {
   const response = await get<LockoutConfigResponse>(API_ENDPOINTS.LOCKOUT_CONFIG)
 
-  assertSuccess(response, 'fetch lockout config')
+  assertSuccess(response, 'components.services.failed.fetchLockoutConfig')
 
   return response.data
 }
@@ -26,7 +26,7 @@ export async function updateLockoutConfig(
     data
   )
 
-  assertSuccess(response, 'update lockout config')
+  assertSuccess(response, 'components.services.failed.updateLockoutConfig')
 
   return response.data
 }

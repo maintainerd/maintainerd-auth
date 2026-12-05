@@ -7,14 +7,15 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { useInviteTenantMember, useUpdateTenantMemberRole } from "@/hooks/useTenantMembers"
 import { useToast } from "@/hooks/useToast"
 import type { TenantMember } from "@/services/api/tenants/members"
+import { useTranslation } from "react-i18next"
+import type { TFunction } from "i18next"
 
 type MemberRole = "admin" | "member"
 
-const ROLE_OPTIONS = [
-  { value: "member", label: "Member" },
-  { value: "admin", label: "Admin" },
+const roleOptions = (t: TFunction) => [
+  { value: "member", label: t("tenants.members.roles.member") },
+  { value: "admin", label: t("tenants.members.roles.admin") },
 ]
-const ROLE_HINT = "Admins can add and remove members. Ownership moves only through Transfer Ownership."
 
 /** The owner (or root IT) switches a member between admin and member (TEN-003). */
 export function UpdateMemberRoleDialog({
@@ -26,6 +27,7 @@ export function UpdateMemberRoleDialog({
   member: TenantMember | null
   onOpenChange: (open: boolean) => void
 }) {
+  const { t } = useTranslation()
   const { showSuccess, showError } = useToast()
   const mutation = useUpdateTenantMemberRole(tenantId)
   const [role, setRole] = useState<MemberRole>("member")
@@ -37,7 +39,7 @@ export function UpdateMemberRoleDialog({
     if (!member) return
     try {
       await mutation.mutateAsync({ tenant_member_id: member.tenant_member_id, role })
-      showSuccess("Role updated")
+      showSuccess(t("tenants.members.changeRole.success"))
       onOpenChange(false)
     } catch (error) {
       showError(error)
@@ -48,16 +50,16 @@ export function UpdateMemberRoleDialog({
     <Dialog open={!!member} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Change role</DialogTitle>
+          <DialogTitle>{t("tenants.members.changeRole.title")}</DialogTitle>
           <DialogDescription>{member?.user.fullname}</DialogDescription>
         </DialogHeader>
         <div className="space-y-2">
-          <FormSelectField id="member-role" label="Role" options={ROLE_OPTIONS} value={role} onValueChange={(v) => setRole(v as MemberRole)} required />
-          <p className="text-xs text-muted-foreground">{ROLE_HINT}</p>
+          <FormSelectField id="member-role" label={t("tenants.members.roleLabel")} options={roleOptions(t)} value={role} onValueChange={(v) => setRole(v as MemberRole)} required />
+          <p className="text-xs text-muted-foreground">{t("tenants.members.roleHint")}</p>
         </div>
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={mutation.isPending}>Cancel</Button>
-          <Button onClick={save} disabled={mutation.isPending || role === member?.role}>Save role</Button>
+          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={mutation.isPending}>{t("common.actions.cancel")}</Button>
+          <Button onClick={save} disabled={mutation.isPending || role === member?.role}>{t("tenants.members.changeRole.save")}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -74,6 +76,7 @@ export function InviteMemberDialog({
   open: boolean
   onOpenChange: (open: boolean) => void
 }) {
+  const { t } = useTranslation()
   const { showSuccess, showError } = useToast()
   const mutation = useInviteTenantMember(tenantId)
   const [email, setEmail] = useState("")
@@ -88,7 +91,7 @@ export function InviteMemberDialog({
   const send = async () => {
     try {
       await mutation.mutateAsync({ email: email.trim(), role })
-      showSuccess(`Invitation sent to ${email.trim()}`)
+      showSuccess(t("tenants.members.invite.success", { email: email.trim() }))
       onOpenChange(false)
     } catch (error) {
       showError(error)
@@ -99,22 +102,22 @@ export function InviteMemberDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Invite member</DialogTitle>
-          <DialogDescription>They join this tenant when they accept the emailed invitation.</DialogDescription>
+          <DialogTitle>{t("tenants.members.invite.title")}</DialogTitle>
+          <DialogDescription>{t("tenants.members.invite.description")}</DialogDescription>
         </DialogHeader>
         <div className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="invite-email">Email <span className="text-destructive">*</span></Label>
+            <Label htmlFor="invite-email">{t("tenants.members.invite.email")} <span className="text-destructive">*</span></Label>
             <Input id="invite-email" type="email" autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} />
           </div>
           <div className="space-y-2">
-            <FormSelectField id="invite-role" label="Role" options={ROLE_OPTIONS} value={role} onValueChange={(v) => setRole(v as MemberRole)} required />
-            <p className="text-xs text-muted-foreground">{ROLE_HINT}</p>
+            <FormSelectField id="invite-role" label={t("tenants.members.roleLabel")} options={roleOptions(t)} value={role} onValueChange={(v) => setRole(v as MemberRole)} required />
+            <p className="text-xs text-muted-foreground">{t("tenants.members.roleHint")}</p>
           </div>
         </div>
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={mutation.isPending}>Cancel</Button>
-          <Button onClick={send} disabled={mutation.isPending || !/^\S+@\S+\.\S+$/.test(email.trim())}>Send invitation</Button>
+          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={mutation.isPending}>{t("common.actions.cancel")}</Button>
+          <Button onClick={send} disabled={mutation.isPending || !/^\S+@\S+\.\S+$/.test(email.trim())}>{t("tenants.members.invite.send")}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

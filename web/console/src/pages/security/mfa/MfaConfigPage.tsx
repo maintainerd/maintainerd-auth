@@ -1,5 +1,6 @@
 import { useNavigate } from 'react-router-dom'
 import { useForm, Controller } from 'react-hook-form'
+import { useTranslation } from 'react-i18next'
 import { yupResolver } from '@hookform/resolvers/yup'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -13,30 +14,18 @@ import { useToast } from '@/hooks/useToast'
 import { ConfirmationDialog } from '@/components/dialog'
 import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
 import * as yup from 'yup'
+import { lazyT } from '@/i18n'
 import type { MfaConfigPayload } from '@/services/api/mfa-config/types'
 
-const ALL_METHODS = [
-  { value: 'totp', label: 'Authenticator App (TOTP)' },
-  { value: 'webauthn', label: 'Passkeys (WebAuthn)' },
-  { value: 'sms', label: 'SMS' },
-  { value: 'email_otp', label: 'Email OTP' },
-  { value: 'recovery_code', label: 'Recovery Codes' },
-] as const
+const ALL_METHODS = ['totp', 'webauthn', 'sms', 'email_otp', 'recovery_code'] as const
 
-const MODE_OPTIONS = [
-  { value: 'disabled', label: 'Disabled' },
-  { value: 'optional', label: 'Optional' },
-  { value: 'enforced', label: 'Enforced' },
-]
+const MODES = ['disabled', 'optional', 'enforced'] as const
 
-const DIGITS_OPTIONS = [
-  { value: '6', label: '6 digits' },
-  { value: '8', label: '8 digits' },
-]
+const DIGITS = [6, 8] as const
 
 const mfaConfigSchema = yup.object({
   mode: yup.string().oneOf(['disabled', 'optional', 'enforced']).required(),
-  allowed_methods: yup.array().of(yup.string().defined()).min(1, 'Select at least one method').required(),
+  allowed_methods: yup.array().of(yup.string().defined()).min(1, lazyT('security.mfa.form.selectMethod')).required(),
   preferred_method: yup.string().required(),
   totp_issuer: yup.string().required(),
   totp_digits: yup.number().oneOf([6, 8]).required(),
@@ -70,8 +59,12 @@ const BACKEND_FIELD_MAP: Record<string, keyof MfaConfigFormData> = {
 }
 
 export default function MfaConfigPage() {
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const { showSuccess, showError, parseError } = useToast()
+  const methodOptions = ALL_METHODS.map((value) => ({ value, label: t(`security.mfa.form.methods.${value}`) }))
+  const modeOptions = MODES.map((value) => ({ value, label: t(`security.mfa.modes.${value}`) }))
+  const digitsOptions = DIGITS.map((digits) => ({ value: String(digits), label: t('security.mfa.values.digits', { count: digits }) }))
   const backTo = `/security?tab=mfa`
 
   const { data: savedConfig, isLoading, isError } = useMfaConfig()
@@ -142,14 +135,14 @@ export default function MfaConfigPage() {
     }
   }
 
-  const preferredMethods = ALL_METHODS.filter((m) => allowedMethods.includes(m.value))
+  const preferredMethods = methodOptions.filter((m) => allowedMethods.includes(m.value))
     .map((m) => ({ value: m.value, label: m.label }))
 
   const onSubmit = async (data: MfaConfigFormData) => {
     try {
       const payload: MfaConfigPayload = { ...data }
       await updateMutation.mutateAsync(payload)
-      showSuccess('MFA configuration saved successfully')
+      showSuccess(t('security.mfa.form.toast.saved'))
       navigate(backTo)
     } catch (error) {
       applyServerErrors(parseError(error), setError, BACKEND_FIELD_MAP, [
@@ -179,7 +172,7 @@ export default function MfaConfigPage() {
     return (
       <DetailsContainer>
         <div className="flex flex-col gap-6">
-          <FormPageHeader backUrl={backTo} onBack={() => guard(() => navigate(backTo))} backLabel="Back to Multi-Factor Auth" title="Configure MFA" description="Set MFA enforcement, methods, and policies." />
+          <FormPageHeader backUrl={backTo} onBack={() => guard(() => navigate(backTo))} backLabel={t('security.mfa.form.backLabel')} title={t('security.mfa.form.title')} description={t('security.mfa.form.loadingDescription')} />
           <Card>
             <CardContent className="space-y-4 pt-6">
               <Skeleton className="h-5 w-40" />
@@ -199,10 +192,10 @@ export default function MfaConfigPage() {
     return (
       <DetailsContainer>
         <div className="flex flex-col gap-6">
-          <FormPageHeader backUrl={backTo} onBack={() => guard(() => navigate(backTo))} backLabel="Back to Multi-Factor Auth" title="Configure MFA" description="Set MFA enforcement, methods, and policies." />
+          <FormPageHeader backUrl={backTo} onBack={() => guard(() => navigate(backTo))} backLabel={t('security.mfa.form.backLabel')} title={t('security.mfa.form.title')} description={t('security.mfa.form.loadingDescription')} />
           <Card>
             <CardContent className="py-12 text-center text-sm text-destructive">
-              Failed to load MFA configuration.
+              {t('security.mfa.loadFailed')}
             </CardContent>
           </Card>
         </div>
@@ -216,16 +209,16 @@ export default function MfaConfigPage() {
         <FormPageHeader
           backUrl={backTo}
           onBack={() => guard(() => navigate(backTo))}
-          backLabel="Back to Multi-Factor Auth"
-          title="Configure MFA"
-          description="Configure multi-factor authentication enforcement, allowed methods, and device trust policies."
+          backLabel={t('security.mfa.form.backLabel')}
+          title={t('security.mfa.form.title')}
+          description={t('security.mfa.form.description')}
         />
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Enforcement & Methods</CardTitle>
-              <p className="text-sm text-muted-foreground">Set the global MFA requirement level and which factors users may enroll.</p>
+              <CardTitle className="text-base">{t('security.mfa.form.enforcement.title')}</CardTitle>
+              <p className="text-sm text-muted-foreground">{t('security.mfa.form.enforcement.description')}</p>
             </CardHeader>
             <CardContent className="space-y-4">
               <Controller
@@ -233,8 +226,8 @@ export default function MfaConfigPage() {
                 control={control}
                 render={({ field }) => (
                   <FormSelectField
-                    label="Mode"
-                    options={MODE_OPTIONS}
+                    label={t('security.mfa.form.enforcement.mode')}
+                    options={modeOptions}
                     value={field.value}
                     onValueChange={field.onChange}
                     error={errors.mode?.message}
@@ -247,7 +240,7 @@ export default function MfaConfigPage() {
                   <p className="text-sm text-destructive-text">{errors.allowed_methods.message}</p>
                 )}
                 <div className="grid gap-2 sm:grid-cols-2">
-                  {ALL_METHODS.map((method) => (
+                  {methodOptions.map((method) => (
                     <FormCheckboxField
                       key={method.value}
                       label={method.label}
@@ -263,8 +256,8 @@ export default function MfaConfigPage() {
                 control={control}
                 render={({ field }) => (
                   <FormSelectField
-                    label="Preferred Method"
-                    description="Default MFA method offered to users"
+                    label={t('security.mfa.form.enforcement.preferredMethod')}
+                    description={t('security.mfa.form.enforcement.preferredMethodDescription')}
                     options={preferredMethods.length > 0 ? preferredMethods : [{ value: '', label: '—' }]}
                     value={field.value}
                     onValueChange={field.onChange}
@@ -278,13 +271,13 @@ export default function MfaConfigPage() {
 
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">TOTP Parameters</CardTitle>
-              <p className="text-sm text-muted-foreground">Time-based One-Time Password configuration.</p>
+              <CardTitle className="text-base">{t('security.mfa.form.totp.title')}</CardTitle>
+              <p className="text-sm text-muted-foreground">{t('security.mfa.form.totp.description')}</p>
             </CardHeader>
             <CardContent>
               <div className="grid gap-4 md:grid-cols-3">
                 <FormInputField
-                  label="Issuer"
+                  label={t('security.mfa.form.totp.issuer')}
                   value={formValues.totp_issuer}
                   onChange={(e) => handleUpdate({ totp_issuer: e.target.value })}
                   error={errors.totp_issuer?.message}
@@ -295,8 +288,8 @@ export default function MfaConfigPage() {
                   control={control}
                   render={({ field }) => (
                     <FormSelectField
-                      label="Digits"
-                      options={DIGITS_OPTIONS}
+                      label={t('security.mfa.form.totp.digits')}
+                      options={digitsOptions}
                       value={String(field.value)}
                       onValueChange={(v) => field.onChange(Number(v))}
                       error={errors.totp_digits?.message}
@@ -305,7 +298,7 @@ export default function MfaConfigPage() {
                   )}
                 />
                 <FormInputField
-                  label="Period (seconds)"
+                  label={t('security.mfa.form.totp.period')}
                   type="number"
                   value={formValues.totp_period_seconds.toString()}
                   onChange={(e) => handleUpdate({ totp_period_seconds: parseInt(e.target.value) || 30 })}
@@ -318,14 +311,14 @@ export default function MfaConfigPage() {
 
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Trust, Recovery & Options</CardTitle>
-              <p className="text-sm text-muted-foreground">Trusted device windows, enrollment grace periods, backup codes, and behavior controls.</p>
+              <CardTitle className="text-base">{t('security.mfa.form.trust.title')}</CardTitle>
+              <p className="text-sm text-muted-foreground">{t('security.mfa.form.trust.description')}</p>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
                 <FormInputField
-                  label="Trusted Device (days)"
-                  description="0 disables"
+                  label={t('security.mfa.form.trust.trustedDevice')}
+                  description={t('security.mfa.form.trust.trustedDeviceDescription')}
                   type="number"
                   value={formValues.trusted_device_period_days.toString()}
                   onChange={(e) => handleUpdate({ trusted_device_period_days: parseInt(e.target.value) || 0 })}
@@ -333,7 +326,7 @@ export default function MfaConfigPage() {
                   disabled={isBusy}
                 />
                 <FormInputField
-                  label="Enrollment Grace (days)"
+                  label={t('security.mfa.form.trust.enrollmentGrace')}
                   type="number"
                   value={formValues.grace_period_days.toString()}
                   onChange={(e) => handleUpdate({ grace_period_days: parseInt(e.target.value) || 0 })}
@@ -341,8 +334,8 @@ export default function MfaConfigPage() {
                   disabled={isBusy}
                 />
                 <FormInputField
-                  label="Recovery Codes"
-                  description="0 or 8–16"
+                  label={t('security.mfa.form.trust.recoveryCodes')}
+                  description={t('security.mfa.form.trust.recoveryCodesDescription')}
                   type="number"
                   value={formValues.recovery_codes_count.toString()}
                   onChange={(e) => handleUpdate({ recovery_codes_count: parseInt(e.target.value) || 0 })}
@@ -350,7 +343,7 @@ export default function MfaConfigPage() {
                   disabled={isBusy}
                 />
                 <FormInputField
-                  label="Admin Grace (days)"
+                  label={t('security.mfa.form.trust.adminGrace')}
                   type="number"
                   value={formValues.admin_grace_period_days.toString()}
                   onChange={(e) => handleUpdate({ admin_grace_period_days: parseInt(e.target.value) || 0 })}
@@ -359,14 +352,14 @@ export default function MfaConfigPage() {
                 />
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
-                <FormSwitchSubContainer label="Allow SMS" description="Permit SMS-based MFA enrollment" checked={formValues.allow_sms} onCheckedChange={(v) => handleUpdate({ allow_sms: v })} disabled={isBusy} />
-                <FormSwitchSubContainer label="Allow Email OTP" description="Permit email OTP-based MFA enrollment" checked={formValues.allow_email_otp} onCheckedChange={(v) => handleUpdate({ allow_email_otp: v })} disabled={isBusy} />
-                <FormSwitchSubContainer label="Step-Up for Sensitive Actions" description="Require fresh MFA for email changes and admin operations" checked={formValues.require_mfa_for_sensitive_actions} onCheckedChange={(v) => handleUpdate({ require_mfa_for_sensitive_actions: v })} disabled={isBusy} />
+                <FormSwitchSubContainer label={t('security.mfa.form.trust.allowSms')} description={t('security.mfa.form.trust.allowSmsDescription')} checked={formValues.allow_sms} onCheckedChange={(v) => handleUpdate({ allow_sms: v })} disabled={isBusy} />
+                <FormSwitchSubContainer label={t('security.mfa.form.trust.allowEmailOtp')} description={t('security.mfa.form.trust.allowEmailOtpDescription')} checked={formValues.allow_email_otp} onCheckedChange={(v) => handleUpdate({ allow_email_otp: v })} disabled={isBusy} />
+                <FormSwitchSubContainer label={t('security.mfa.form.trust.stepUp')} description={t('security.mfa.form.trust.stepUpDescription')} checked={formValues.require_mfa_for_sensitive_actions} onCheckedChange={(v) => handleUpdate({ require_mfa_for_sensitive_actions: v })} disabled={isBusy} />
               </div>
               <div className="grid gap-4 md:grid-cols-2">
                 <FormInputField
-                  label="Step-Up TTL (minutes)"
-                  description="How long a step-up token remains fresh (1–60)"
+                  label={t('security.mfa.form.trust.stepUpTtl')}
+                  description={t('security.mfa.form.trust.stepUpTtlDescription')}
                   type="number"
                   value={formValues.step_up_ttl_minutes.toString()}
                   onChange={(e) => handleUpdate({ step_up_ttl_minutes: parseInt(e.target.value) || 5 })}
@@ -380,9 +373,9 @@ export default function MfaConfigPage() {
           <FormErrorSummary errors={errors} />
           <div className="flex justify-end gap-3">
             <Button type="button" variant="outline" onClick={() => guard(() => navigate(backTo))} disabled={isBusy}>
-              Cancel
+              {t('common.actions.cancel')}
             </Button>
-            <FormSubmitButton isSubmitting={isBusy} submitText="Save Changes" />
+            <FormSubmitButton isSubmitting={isBusy} submitText={t('security.common.saveChanges')} />
           </div>
         </form>
 
@@ -390,10 +383,10 @@ export default function MfaConfigPage() {
           open={isPromptOpen}
           onOpenChange={(open) => { if (!open) cancelLeave() }}
           onConfirm={confirmLeave}
-          title="Discard changes?"
-          description="You have unsaved changes. If you leave now, they will be lost."
-          confirmText="Discard changes"
-          cancelText="Keep editing"
+          title={t('security.common.discard.title')}
+          description={t('security.common.discard.description')}
+          confirmText={t('security.common.discard.confirm')}
+          cancelText={t('security.common.discard.cancel')}
           variant="destructive"
         />
       </div>

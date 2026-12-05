@@ -1,8 +1,9 @@
 import { type ReactNode, useState } from "react"
+import { useTranslation } from "react-i18next"
 import { ChevronDown, Lock } from "lucide-react"
 import { Card, CardContent, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
-import { tokenId, hexToColorInputValue, type ThemeSection, type ThemeToken } from "../themeTokens"
+import { tokenId, tokenLabel, hexToColorInputValue, type ThemeSection, type ThemeToken } from "../themeTokens"
 import type { AuthUiTemplatePresentation, AuthUiTemplate } from "@/lib/branding/authUiTemplates"
 import type { LoginPagePreview } from "@/lib/branding/loginPageContent"
 import { ButtonTypePreview, ListingPreview, SubContainerPreview, OptionCardPreview, CardComponentPreview, AlertPreview } from "./ComponentPreviews"
@@ -11,6 +12,11 @@ import { InputsPreview, TextareaPreview } from "./InputPreviews"
 import { ThemeSectionPreview } from "./ThemeSectionPreview"
 import type { TopPanelPreviewBranding } from "./previewStyles"
 import { SECTION_GROUPS } from "./themeSectionGroups"
+
+// Sample CSS values shown as placeholders; values, not copy.
+const COLOR_SAMPLE = "#000000"
+const FONT_FAMILY_SAMPLE = "Inter, system-ui, sans-serif"
+const SIZE_SAMPLE = "1px"
 
 export function ThemeSectionEditor({
   section,
@@ -35,6 +41,7 @@ export function ThemeSectionEditor({
   disabled?: boolean
   onTokenChange: (id: string, value: string) => void
 }) {
+  const { t } = useTranslation()
   const sideBySide = section.id === "side-panel"
   const groups = SECTION_GROUPS[section.id]
   const [isOpen, setIsOpen] = useState(false)
@@ -50,11 +57,11 @@ export function ThemeSectionEditor({
         onClick={() => setIsOpen((open) => !open)}
       >
         <span className="min-w-0 space-y-1">
-          <CardTitle className="text-base">{section.title}</CardTitle>
-          <span className="block text-sm font-normal text-muted-foreground">{section.description}</span>
+          <CardTitle className="text-base">{t(section.titleKey)}</CardTitle>
+          <span className="block text-sm font-normal text-muted-foreground">{t(section.descriptionKey)}</span>
         </span>
         <span className="flex shrink-0 items-center gap-2 text-xs font-medium text-muted-foreground">
-          {section.tokens.length} settings
+          {t("branding.themes.editor.settingsCount", { count: section.tokens.length })}
           <ChevronDown
             className={`size-4 transition-transform ${isOpen ? "rotate-180" : ""}`}
             aria-hidden
@@ -87,16 +94,16 @@ export function ThemeSectionEditor({
               />
             )}
             {groups.map((group) => {
-              const groupTokens = section.tokens.filter((t) => t.group === group.component)
+              const groupTokens = section.tokens.filter((token) => token.group === group.component)
               return (
                 <div key={group.component} className="space-y-4">
                   <div className="flex items-baseline justify-between gap-4">
                     <div>
-                      <h4 className="text-sm font-semibold">{group.title}</h4>
-                      <p className="text-xs text-muted-foreground">{group.description}</p>
+                      <h4 className="text-sm font-semibold">{t(group.titleKey)}</h4>
+                      <p className="text-xs text-muted-foreground">{t(group.descriptionKey)}</p>
                     </div>
                     <span className="shrink-0 text-xs font-medium text-muted-foreground">
-                      {groupTokens.length} settings
+                      {t("branding.themes.editor.settingsCount", { count: groupTokens.length })}
                     </span>
                   </div>
                   {section.id === "badges" ? (
@@ -126,16 +133,16 @@ export function ThemeSectionEditor({
                       <InputsPreview tokens={tokens} />
                     )
                   ) : (
-                    <ButtonTypePreview component={group.component} label={group.label} tokens={tokens} />
+                    <ButtonTypePreview component={group.component} label={t(group.labelKey)} tokens={tokens} />
                   )}
                   <div className="divide-y rounded-md border bg-background/40 px-4">
-                    {groupTokens.map((t) => (
+                    {groupTokens.map((token) => (
                       <ThemeTokenRow
-                        key={tokenId(t)}
-                        token={t}
-                        value={tokens[tokenId(t)] ?? ""}
+                        key={tokenId(token)}
+                        token={token}
+                        value={tokens[tokenId(token)] ?? ""}
                         disabled={disabled}
-                        onChange={(v) => onTokenChange(tokenId(t), v)}
+                        onChange={(v) => onTokenChange(tokenId(token), v)}
                       />
                     ))}
                   </div>
@@ -165,13 +172,13 @@ export function ThemeSectionEditor({
               />
             </div>
             <div className="divide-y rounded-md border bg-background/40 px-4">
-              {section.tokens.map((t) => (
+              {section.tokens.map((token) => (
                 <ThemeTokenRow
-                  key={tokenId(t)}
-                  token={t}
-                  value={tokens[tokenId(t)] ?? ""}
+                  key={tokenId(token)}
+                  token={token}
+                  value={tokens[tokenId(token)] ?? ""}
                   disabled={disabled}
-                  onChange={(v) => onTokenChange(tokenId(t), v)}
+                  onChange={(v) => onTokenChange(tokenId(token), v)}
                 />
               ))}
             </div>
@@ -192,10 +199,12 @@ function ThemeTokenRow({
   disabled?: boolean
   onChange: (v: string) => void
 }) {
+  const { t } = useTranslation()
+  const label = tokenLabel(token)
   if (token.kind === "heading") {
     return (
       <div className="py-2 first:pt-0">
-        <h4 className="text-sm font-semibold">{token.label}</h4>
+        <h4 className="text-sm font-semibold">{label}</h4>
       </div>
     )
   }
@@ -206,7 +215,7 @@ function ThemeTokenRow({
     <div className="grid grid-cols-1 items-center gap-2 py-3 sm:grid-cols-[1fr_300px]">
       <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
         <Lock className="size-3 shrink-0 text-muted-foreground/60" aria-hidden />
-        <span className="text-sm font-medium">{token.label}</span>
+        <span className="text-sm font-medium">{label}</span>
         <code className="text-[11px] text-muted-foreground">
           {token.path.join(".")}
         </code>
@@ -228,15 +237,15 @@ function ThemeTokenRow({
             onChange={(e) => onChange(e.target.value)}
             disabled={disabled}
             className="h-9 w-12 shrink-0 cursor-pointer rounded-none p-0"
-            aria-label={`${token.label} color picker`}
+            aria-label={t("branding.themes.editor.colorPicker", { label })}
           />
           <Input
             value={value}
             onChange={(e) => onChange(e.target.value)}
             disabled={disabled}
-            placeholder="#000000"
+            placeholder={COLOR_SAMPLE}
             className="font-mono text-sm"
-            aria-label={`${token.label} value`}
+            aria-label={t("branding.themes.editor.value", { label })}
           />
         </div>
       ) : token.kind === "select" ? (
@@ -245,7 +254,7 @@ function ThemeTokenRow({
           onChange={(e) => onChange(e.target.value)}
           disabled={disabled}
           className="border-input h-10 w-full rounded-md border bg-transparent px-3.5 py-2 text-sm outline-none transition-[color,box-shadow] focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50"
-          aria-label={`${token.label} value`}
+          aria-label={t("branding.themes.editor.value", { label })}
         >
           {(token.options ?? []).map((option) => (
             <option key={option} value={option}>
@@ -258,8 +267,8 @@ function ThemeTokenRow({
           value={value}
           onChange={(e) => onChange(e.target.value)}
           disabled={disabled}
-          placeholder={token.path.join(".") === "font.family" ? "Inter, system-ui, sans-serif" : "1px"}
-          aria-label={`${token.label} value`}
+          placeholder={token.path.join(".") === "font.family" ? FONT_FAMILY_SAMPLE : SIZE_SAMPLE}
+          aria-label={t("branding.themes.editor.value", { label })}
         />
       )}
     </div>

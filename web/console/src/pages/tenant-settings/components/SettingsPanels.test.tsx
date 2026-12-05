@@ -30,7 +30,7 @@ vi.mock("@/hooks/useToast", () => ({
 }))
 
 import { MaintenanceSettingsPanel, RateLimitSettingsPanel } from "./SettingsPanels"
-import { toDatetimeLocalInput } from "@/lib/datetime"
+import { toDatetimeLocalInput } from "@/lib/format"
 
 // The exact key set ValidateRateLimitConfig accepts in
 // internal/tenant/validation_setting.go — it 422s on the first key outside it.

@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react"
 import { useNavigate } from "react-router-dom"
+import { useTranslation } from "react-i18next"
 import { useCanAccess } from "@/hooks/useAccess"
 import { Palette, Plus, Search } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -10,13 +11,14 @@ import { PageHeader } from "@/components/layout"
 import { EmptyState } from "@/components/details"
 import { useBrandings } from "@/hooks/useBranding"
 import { BrandingCard } from "./components/BrandingCard"
-import { BRANDING_THEMES_BACK_STATE } from "./brandingNavigation"
+import { brandingThemesBackState } from "./brandingNavigation"
 
 export default function BrandingTemplatesPage({ standalone = true }: { standalone?: boolean }) {
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const { data, isLoading, isError } = useBrandings()
   const [search, setSearch] = useState("")
-  const createTemplate = () => navigate("/branding/templates/create", { state: BRANDING_THEMES_BACK_STATE })
+  const createTemplate = () => navigate("/branding/templates/create", { state: brandingThemesBackState() })
   const canCreate = useCanAccess()("/branding/templates/create")
 
   const brandings = useMemo(() => {
@@ -37,14 +39,14 @@ export default function BrandingTemplatesPage({ standalone = true }: { standalon
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search templates by name or company…"
+            placeholder={t("branding.themes.list.searchPlaceholder")}
             className="pl-9"
           />
         </div>
         {canCreate && (
           <Button className="w-full gap-2 sm:w-auto" onClick={createTemplate}>
             <Plus className="size-4" />
-            New Template
+            {t("branding.themes.list.newTemplate")}
           </Button>
         )}
       </div>
@@ -65,23 +67,23 @@ export default function BrandingTemplatesPage({ standalone = true }: { standalon
       )}
 
       {isError && (
-        <p className="py-8 text-center text-sm text-destructive">Failed to load branding</p>
+        <p className="py-8 text-center text-sm text-destructive">{t("branding.themes.list.loadError")}</p>
       )}
 
       {data && brandings.length === 0 && (
         <EmptyState
           icon={Palette}
-          title={search ? "No matching templates" : "No branding templates"}
+          title={search ? t("branding.themes.list.noMatchesTitle") : t("branding.themes.list.emptyTitle")}
           description={
             search
-              ? "No templates match your search. Try a different name or company."
-              : "Create a branding template to customize the look of your auth experience."
+              ? t("branding.themes.list.noMatchesDescription")
+              : t("branding.themes.list.emptyDescription")
           }
           action={
             !search && canCreate ? (
               <Button size="sm" className="gap-2" onClick={createTemplate}>
                 <Plus className="size-4" />
-                New Template
+                {t("branding.themes.list.newTemplate")}
               </Button>
             ) : undefined
           }
@@ -104,8 +106,8 @@ export default function BrandingTemplatesPage({ standalone = true }: { standalon
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-4">
       <div className="flex items-start justify-between gap-4">
         <PageHeader
-          title="Themes"
-          description="Create and manage branding themes. The active theme styles the console and identity surfaces, while clients may choose their own branding."
+          title={t("branding.themes.page.title")}
+          description={t("branding.themes.page.description")}
         />
       </div>
       {content}

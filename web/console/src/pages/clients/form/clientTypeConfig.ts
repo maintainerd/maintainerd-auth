@@ -12,14 +12,27 @@
  * are the well-known OAuth/OIDC defaults for each application type.
  */
 
+import type { ParseKeys } from "i18next"
+import i18n from "@/i18n"
 import type { ClientType } from "@/services/api/clients/types"
 import type { SelectOption } from "@/components/form"
 
 export type PkceMode = "required" | "optional" | "none"
 
+/** A select option whose label is a catalog key, translated where it is rendered. */
+export interface OptionDef {
+  value: string
+  labelKey: ParseKeys
+}
+
+/** Translates option definitions into select options in the current language. */
+export function localizeOptions(options: OptionDef[]): SelectOption[] {
+  return options.map(({ value, labelKey }) => ({ value, label: i18n.t(labelKey) }))
+}
+
 export interface ClientTypeCapability {
   /** Card summary shown under the client-type selector. */
-  summary: string
+  summaryKey: ParseKeys
   /** Public clients cannot hold a secret; confidential clients can. */
   isPublic: boolean
   /** Whether the type uses a browser/redirect-based interactive login. */
@@ -27,14 +40,14 @@ export interface ClientTypeCapability {
   /** PKCE posture: forced on for public interactive clients. */
   pkce: PkceMode
   /** Grant types offered for this type, in display order. */
-  grantTypeOptions: SelectOption[]
+  grantTypeOptions: OptionDef[]
   /** Sensible default grant selection applied when the type is chosen. */
   defaultGrantTypes: string[]
   /** Response types are irrelevant to non-interactive (M2M) clients. */
   showResponseTypes: boolean
   defaultResponseTypes: string[]
   /** Token endpoint auth methods valid for this type. */
-  authMethodOptions: SelectOption[]
+  authMethodOptions: OptionDef[]
   defaultAuthMethod: string
   /** Which Application URI sections apply to this type. */
   showRedirectUris: boolean
@@ -43,25 +56,24 @@ export interface ClientTypeCapability {
   showCors: boolean
 }
 
-const GRANT_AUTH_CODE: SelectOption = { value: "authorization_code", label: "Authorization Code" }
-const GRANT_REFRESH: SelectOption = { value: "refresh_token", label: "Refresh Token" }
-const GRANT_CLIENT_CREDENTIALS: SelectOption = { value: "client_credentials", label: "Client Credentials" }
+const GRANT_AUTH_CODE: OptionDef = { value: "authorization_code", labelKey: "clients.clientTypes.grants.authorizationCode" }
+const GRANT_REFRESH: OptionDef = { value: "refresh_token", labelKey: "clients.clientTypes.grants.refreshToken" }
+const GRANT_CLIENT_CREDENTIALS: OptionDef = { value: "client_credentials", labelKey: "clients.clientTypes.grants.clientCredentials" }
 
-const PUBLIC_AUTH_METHODS: SelectOption[] = [{ value: "none", label: "None (public client)" }]
+const PUBLIC_AUTH_METHODS: OptionDef[] = [{ value: "none", labelKey: "clients.clientTypes.authMethods.none" }]
 
-const CONFIDENTIAL_AUTH_METHODS: SelectOption[] = [
-  { value: "client_secret_basic", label: "Client Secret Basic" },
-  { value: "client_secret_post", label: "Client Secret Post" },
-  { value: "private_key_jwt", label: "Private Key JWT" },
-  { value: "client_secret_jwt", label: "Client Secret JWT" },
-  { value: "tls_client_auth", label: "TLS Client Auth" },
-  { value: "self_signed_tls_client_auth", label: "Self-Signed TLS Client Auth" },
+const CONFIDENTIAL_AUTH_METHODS: OptionDef[] = [
+  { value: "client_secret_basic", labelKey: "clients.clientTypes.authMethods.clientSecretBasic" },
+  { value: "client_secret_post", labelKey: "clients.clientTypes.authMethods.clientSecretPost" },
+  { value: "private_key_jwt", labelKey: "clients.clientTypes.authMethods.privateKeyJwt" },
+  { value: "client_secret_jwt", labelKey: "clients.clientTypes.authMethods.clientSecretJwt" },
+  { value: "tls_client_auth", labelKey: "clients.clientTypes.authMethods.tlsClientAuth" },
+  { value: "self_signed_tls_client_auth", labelKey: "clients.clientTypes.authMethods.selfSignedTlsClientAuth" },
 ]
 
 export const CLIENT_TYPE_CAPABILITIES: Record<ClientType, ClientTypeCapability> = {
   spa: {
-    summary:
-      "Browser-based single-page app. Public client — no client secret; PKCE is required and tokens are returned via the authorization code flow.",
+    summaryKey: "clients.clientTypes.summaries.spa",
     isPublic: true,
     interactive: true,
     pkce: "required",
@@ -77,8 +89,7 @@ export const CLIENT_TYPE_CAPABILITIES: Record<ClientType, ClientTypeCapability> 
   },
 
   traditional: {
-    summary:
-      "Server-side web application. Confidential client — holds a client secret and authenticates at the token endpoint.",
+    summaryKey: "clients.clientTypes.summaries.traditional",
     isPublic: false,
     interactive: true,
     pkce: "optional",
@@ -94,8 +105,7 @@ export const CLIENT_TYPE_CAPABILITIES: Record<ClientType, ClientTypeCapability> 
   },
 
   mobile: {
-    summary:
-      "Native mobile or desktop app. Public client — no client secret; PKCE is required and redirects use the app's custom scheme or app links.",
+    summaryKey: "clients.clientTypes.summaries.mobile",
     isPublic: true,
     interactive: true,
     pkce: "required",
@@ -111,8 +121,7 @@ export const CLIENT_TYPE_CAPABILITIES: Record<ClientType, ClientTypeCapability> 
   },
 
   m2m: {
-    summary:
-      "Machine-to-machine service. Confidential client using the client credentials grant — no interactive login, redirects, or browser origins.",
+    summaryKey: "clients.clientTypes.summaries.m2m",
     isPublic: false,
     interactive: false,
     pkce: "none",
@@ -128,11 +137,11 @@ export const CLIENT_TYPE_CAPABILITIES: Record<ClientType, ClientTypeCapability> 
   },
 }
 
-export const CLIENT_TYPE_OPTIONS: SelectOption[] = [
-  { value: "spa", label: "Single Page Application" },
-  { value: "traditional", label: "Traditional Web Application" },
-  { value: "mobile", label: "Native Mobile Application" },
-  { value: "m2m", label: "Machine to Machine" },
+export const CLIENT_TYPE_OPTIONS: OptionDef[] = [
+  { value: "spa", labelKey: "clients.clientTypes.options.spa" },
+  { value: "traditional", labelKey: "clients.clientTypes.options.traditional" },
+  { value: "mobile", labelKey: "clients.clientTypes.options.mobile" },
+  { value: "m2m", labelKey: "clients.columns.types.m2m" },
 ]
 
 export function getClientTypeCapability(type: ClientType): ClientTypeCapability {

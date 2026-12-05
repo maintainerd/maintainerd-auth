@@ -18,7 +18,7 @@ import { useState } from "react"
   LockOpen,
 } from "lucide-react"
 import { useNavigate } from "react-router-dom"
-import { format } from "date-fns"
+import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -40,6 +40,7 @@ import {
   useUnlockUser,
 } from "@/hooks/useUsers"
 import { useToast } from "@/hooks/useToast"
+import { EMPTY_VALUE, formatDateTime } from "@/lib/format"
 import type { User, UserStatus } from "@/services/api/users/types"
 
 interface UserHeaderProps {
@@ -49,20 +50,22 @@ interface UserHeaderProps {
 
 /** A subtle verified / not-verified inline indicator (no pastel blocks). */
 function VerifiedMark({ verified }: { verified: boolean }) {
+  const { t } = useTranslation()
   return verified ? (
     <span className="inline-flex items-center gap-1 text-xs font-medium text-success-text">
       <CheckCircle2 className="size-3.5" />
-      Verified
+      {t("users.header.verified")}
     </span>
   ) : (
     <span className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground">
       <Minus className="size-3.5" />
-      Not verified
+      {t("users.header.notVerified")}
     </span>
   )
 }
 
 export function UserHeader({ user, userId }: UserHeaderProps) {
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const { showSuccess, showError } = useToast()
   const deleteUserMutation = useDeleteUser()
@@ -94,7 +97,7 @@ export function UserHeader({ user, userId }: UserHeaderProps) {
   const handleDelete = async () => {
     try {
       await deleteUserMutation.mutateAsync(userId)
-      showSuccess("User deleted successfully")
+      showSuccess(t("users.toasts.deleted"))
       navigate(`/users`)
     } catch (error) {
       showError(error)
@@ -106,7 +109,7 @@ export function UserHeader({ user, userId }: UserHeaderProps) {
   const attributes: DetailAttribute[] = [
     {
       icon: Mail,
-      label: "Email",
+      label: t("users.header.email"),
       value: (
         <div className="flex flex-col gap-0.5">
           <span className="break-all">{user.email}</span>
@@ -116,21 +119,21 @@ export function UserHeader({ user, userId }: UserHeaderProps) {
     },
     {
       icon: Phone,
-      label: "Phone",
+      label: t("users.header.phone"),
       value: user.phone ? (
         <div className="flex flex-col gap-0.5">
           <span>{user.phone}</span>
           <VerifiedMark verified={user.is_phone_verified} />
         </div>
       ) : (
-        <span className="text-muted-foreground">—</span>
+        <span className="text-muted-foreground">{EMPTY_VALUE}</span>
       ),
     },
     ...(user.tenant
       ? [
           {
             icon: Building2,
-            label: "Tenant",
+            label: t("users.header.tenant"),
             value: (
               <div className="flex flex-col gap-0.5">
                 <span className="font-medium">{user.tenant.display_name}</span>
@@ -140,8 +143,8 @@ export function UserHeader({ user, userId }: UserHeaderProps) {
           } satisfies DetailAttribute,
         ]
       : []),
-    { icon: CalendarDays, label: "Created", value: format(new Date(user.created_at), "PP") },
-    { icon: CalendarDays, label: "Last updated", value: format(new Date(user.updated_at), "PP") },
+    { icon: CalendarDays, label: t("users.header.created"), value: formatDateTime(user.created_at, "date") },
+    { icon: CalendarDays, label: t("users.header.lastUpdated"), value: formatDateTime(user.updated_at, "date") },
   ]
 
   return (
@@ -165,66 +168,66 @@ export function UserHeader({ user, userId }: UserHeaderProps) {
               className="h-9 gap-2"
               onClick={() =>
                 navigate(`/users/${userId}/edit`, {
-                  state: { from: `/users/${userId}`, backLabel: "Back to User Details" },
+                  state: { from: `/users/${userId}`, backLabel: t("users.header.backToUserDetails") },
                 })
               }
             >
               <Edit className="size-4" />
-              Edit
+              {t("users.header.edit")}
             </Button>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button data-md-details-menu-button variant="outline" size="sm" className="h-9 w-9 p-0">
-                  <span className="sr-only">Open actions</span>
+                  <span className="sr-only">{t("common.actions.openActions")}</span>
                   <MoreVertical className="size-4" />
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 {user.status !== "active" && (
-                  <DropdownMenuItem onClick={() => setStatusAction({ status: "active", title: "Activate User", description: "Are you sure you want to activate this user? They will be able to sign in and access the system." })}>
+                  <DropdownMenuItem onClick={() => setStatusAction({ status: "active", title: t("users.actions.activate"), description: t("users.statusDialogs.activateInactive") })}>
                     <Play className="mr-2 size-4" />
-                    Activate User
+                    {t("users.actions.activate")}
                   </DropdownMenuItem>
                 )}
                 {user.status === "active" && (
                   <>
-                    <DropdownMenuItem onClick={() => setStatusAction({ status: "inactive", title: "Deactivate User", description: "Are you sure you want to deactivate this user? They will no longer be able to sign in." })}>
+                    <DropdownMenuItem onClick={() => setStatusAction({ status: "inactive", title: t("users.actions.deactivate"), description: t("users.statusDialogs.deactivate") })}>
                       <Pause className="mr-2 size-4" />
-                      Deactivate User
+                      {t("users.actions.deactivate")}
                     </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => setStatusAction({ status: "suspended", title: "Suspend User", description: "Are you sure you want to suspend this user? This is typically used for security concerns or policy violations. They will be immediately logged out and cannot sign in." })}>
+                    <DropdownMenuItem onClick={() => setStatusAction({ status: "suspended", title: t("users.actions.suspend"), description: t("users.statusDialogs.suspend") })}>
                       <Ban className="mr-2 size-4" />
-                      Suspend User
+                      {t("users.actions.suspend")}
                     </DropdownMenuItem>
                   </>
                 )}
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={() => setShowVerifyEmailDialog(true)}>
                   <CheckCircle2 className="mr-2 size-4" />
-                  Mark Email as Verified
+                  {t("users.header.markEmailVerified")}
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => setShowVerifyPhoneDialog(true)}>
                   <Phone className="mr-2 size-4" />
-                  Mark Phone as Verified
+                  {t("users.header.markPhoneVerified")}
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => setShowResetMfaDialog(true)}>
                   <ShieldOff className="mr-2 size-4" />
-                  Reset MFA
+                  {t("users.header.resetMfa")}
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => setShowForcePasswordDialog(true)}>
                   <KeyRound className="mr-2 size-4" />
-                  Force Password Change
+                  {t("users.header.forcePasswordChange")}
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => setShowUnlockDialog(true)}>
                   <LockOpen className="mr-2 size-4" />
-                  Unlock Account
+                  {t("users.header.unlockAccount")}
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   onClick={() => setShowErasureDialog(true)}
                   className="text-destructive focus:text-destructive"
                 >
                   <Eraser className="mr-2 size-4" />
-                  Erase User Data
+                  {t("users.header.eraseUserData")}
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
@@ -232,7 +235,7 @@ export function UserHeader({ user, userId }: UserHeaderProps) {
                   className="text-destructive focus:text-destructive"
                 >
                   <Trash2 className="mr-2 size-4" />
-                  Delete User
+                  {t("users.actions.delete")}
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
@@ -244,8 +247,8 @@ export function UserHeader({ user, userId }: UserHeaderProps) {
         open={showDeleteDialog}
         onOpenChange={setShowDeleteDialog}
         onConfirm={handleDelete}
-        title="Delete User"
-        description="This permanently deletes the user account and all associated data. This action cannot be undone."
+        title={t("users.deleteDialog.title")}
+        description={t("users.header.deleteDescription")}
         itemName={user.fullname || user.username}
         isDeleting={deleteUserMutation.isPending}
       />
@@ -253,48 +256,48 @@ export function UserHeader({ user, userId }: UserHeaderProps) {
       <ConfirmationDialog
         open={showVerifyEmailDialog}
         onOpenChange={setShowVerifyEmailDialog}
-        onConfirm={() => runAction(() => verifyEmailMutation.mutateAsync(userId), "Email verified successfully")}
-        title="Verify Email"
-        description="Are you sure you want to mark this user's email as verified?"
+        onConfirm={() => runAction(() => verifyEmailMutation.mutateAsync(userId), t("users.header.emailVerified"))}
+        title={t("users.header.verifyEmailTitle")}
+        description={t("users.header.verifyEmailDescription")}
         isLoading={verifyEmailMutation.isPending}
       />
 
       <ConfirmationDialog
         open={showVerifyPhoneDialog}
         onOpenChange={setShowVerifyPhoneDialog}
-        onConfirm={() => runAction(() => verifyPhoneMutation.mutateAsync(userId), "Phone verified successfully")}
-        title="Verify Phone"
-        description="Are you sure you want to mark this user's phone as verified?"
+        onConfirm={() => runAction(() => verifyPhoneMutation.mutateAsync(userId), t("users.header.phoneVerified"))}
+        title={t("users.header.verifyPhoneTitle")}
+        description={t("users.header.verifyPhoneDescription")}
         isLoading={verifyPhoneMutation.isPending}
       />
 
       <ConfirmationDialog
         open={showResetMfaDialog}
         onOpenChange={setShowResetMfaDialog}
-        onConfirm={() => runAction(() => resetMfaMutation.mutateAsync(userId), "MFA reset successfully")}
-        title="Reset MFA"
-        description="This removes all of the user's multi-factor authentication enrollments. They'll be prompted to set up MFA again on next sign-in. Continue?"
-        confirmText="Reset MFA"
+        onConfirm={() => runAction(() => resetMfaMutation.mutateAsync(userId), t("users.header.mfaReset"))}
+        title={t("users.header.resetMfa")}
+        description={t("users.header.resetMfaDescription")}
+        confirmText={t("users.header.resetMfa")}
         isLoading={resetMfaMutation.isPending}
       />
 
       <ConfirmationDialog
         open={showForcePasswordDialog}
         onOpenChange={setShowForcePasswordDialog}
-        onConfirm={() => runAction(() => forcePasswordChangeMutation.mutateAsync(userId), "Password change forced successfully")}
-        title="Force Password Change"
-        description="This forces the user to change their password on their next login. Continue?"
-        confirmText="Force Change"
+        onConfirm={() => runAction(() => forcePasswordChangeMutation.mutateAsync(userId), t("users.header.passwordChangeForced"))}
+        title={t("users.header.forcePasswordChange")}
+        description={t("users.header.forcePasswordDescription")}
+        confirmText={t("users.header.forcePasswordConfirm")}
         isLoading={forcePasswordChangeMutation.isPending}
       />
 
       <ConfirmationDialog
         open={showUnlockDialog}
         onOpenChange={setShowUnlockDialog}
-        onConfirm={() => runAction(() => unlockMutation.mutateAsync(userId), "Account unlocked")}
-        title="Unlock Account"
-        description="This clears the user's failed-login lockout so they can sign in again immediately. Continue?"
-        confirmText="Unlock"
+        onConfirm={() => runAction(() => unlockMutation.mutateAsync(userId), t("users.header.unlocked"))}
+        title={t("users.header.unlockAccount")}
+        description={t("users.header.unlockDescription")}
+        confirmText={t("users.header.unlockConfirm")}
         isLoading={unlockMutation.isPending}
       />
 
@@ -305,7 +308,7 @@ export function UserHeader({ user, userId }: UserHeaderProps) {
           if (!statusAction) return
           runAction(
             () => updateStatusMutation.mutateAsync({ userId, data: { status: statusAction.status } }),
-            `User status updated to ${statusAction.status}`,
+            t("users.toasts.statusUpdated", { status: statusAction.status }),
           ).then(() => setStatusAction(null))
         }}
         title={statusAction?.title ?? ""}
@@ -313,7 +316,7 @@ export function UserHeader({ user, userId }: UserHeaderProps) {
         // Suspend/Deactivate are disruptive (immediate logout, blocks sign-in) →
         // red confirm. Activate is restorative → normal confirm.
         variant={statusAction && statusAction.status !== "active" ? "destructive" : "default"}
-        confirmText={statusAction?.status === "active" ? "Activate" : statusAction?.status === "suspended" ? "Suspend" : "Deactivate"}
+        confirmText={statusAction?.status === "active" ? t("users.header.confirmActivate") : statusAction?.status === "suspended" ? t("users.header.confirmSuspend") : t("users.header.confirmDeactivate")}
         isLoading={updateStatusMutation.isPending}
       />
 
@@ -323,13 +326,13 @@ export function UserHeader({ user, userId }: UserHeaderProps) {
         onConfirm={() =>
           runAction(
             () => erasureRequestMutation.mutateAsync(userId),
-            "Data erasure request submitted",
+            t("users.toasts.erasureRequested"),
           ).then(() => setShowErasureDialog(false))
         }
-        title="Erase User Data"
-        description="This schedules irreversible anonymization of all personal data for this user in 30 days. The account cannot be restored once erasure begins."
+        title={t("users.header.eraseUserData")}
+        description={t("users.header.eraseDescription")}
         itemName={user.fullname || user.username}
-        confirmLabel="Schedule Erasure"
+        confirmLabel={t("users.erasureDialog.confirm")}
         isDeleting={erasureRequestMutation.isPending}
       />
 

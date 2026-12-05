@@ -14,6 +14,8 @@ import {
 	type LucideIcon,
 } from "lucide-react"
 import type { ComponentType } from "react"
+import type { TFunction } from "i18next"
+import type { NavSection } from "./NavMain"
 
 // Sidenav icons: lucide, wrapped so the active item renders a bolder stroke and
 // inactive items a thinner one (mirroring the active/inactive weight used for the
@@ -31,26 +33,26 @@ export const data = {
   },
   navSections: [
     {
-      label: "Overview",
+      labelKey: "components.nav.sections.overview" as const,
       items: [
         {
-          title: "Dashboard",
+          titleKey: "components.nav.items.dashboard" as const,
           route: "/dashboard",
           icon: li(LayoutDashboard),
         },
       ],
     },
     {
-      label: "Identity & Access",
+      labelKey: "components.nav.sections.identityAccess" as const,
       items: [
         {
-          title: "User Management",
+          titleKey: "components.nav.items.userManagement" as const,
           route: "/user-management",
           icon: li(Users),
           activeRoutes: ["/users", "/roles", "/invites"],
         },
         {
-          title: "Authentication",
+          titleKey: "components.nav.items.authentication" as const,
           route: "/authentication",
           icon: li(KeyRound),
           activeRoutes: ["/providers/identity", "/registration-flows"],
@@ -58,16 +60,16 @@ export const data = {
       ],
     },
     {
-      label: "Applications & APIs",
+      labelKey: "components.nav.sections.applicationsApis" as const,
       items: [
         {
-          title: "Applications",
+          titleKey: "components.nav.items.applications" as const,
           route: "/applications",
           icon: li(Layers),
           activeRoutes: ["/clients", "/workload-identity"],
         },
         {
-          title: "APIs & Resources",
+          titleKey: "components.nav.items.apisResources" as const,
           route: "/apis-resources",
           icon: li(Server),
           activeRoutes: ["/services", "/apis", "/policies"],
@@ -75,59 +77,67 @@ export const data = {
       ],
     },
     {
-      label: "Security",
+      labelKey: "components.nav.sections.security" as const,
       items: [
         {
-          title: "Security",
+          titleKey: "components.nav.items.security" as const,
           route: "/security",
           icon: li(Shield),
         },
       ],
     },
     {
-      label: "Branding & Messaging",
+      labelKey: "components.nav.sections.brandingMessaging" as const,
       items: [
         {
-          title: "Branding",
+          titleKey: "components.nav.items.branding" as const,
           route: "/branding",
           icon: li(Palette),
         },
         {
-          title: "Messaging",
+          titleKey: "components.nav.items.messaging" as const,
           route: "/messaging",
           icon: li(Mail),
         },
       ],
     },
     {
-      label: "Operations",
+      labelKey: "components.nav.sections.operations" as const,
       items: [
         {
-          title: "Events & Webhooks",
+          titleKey: "components.nav.items.eventsWebhooks" as const,
           route: "/events",
           icon: li(Webhook),
         },
         {
-          title: "Monitoring",
+          titleKey: "components.nav.items.monitoring" as const,
           route: "/monitoring",
           icon: li(TrendingUp),
         },
       ],
     },
     {
-      label: "Administration",
+      labelKey: "components.nav.sections.administration" as const,
       items: [
         {
-          title: "Tenants",
+          titleKey: "components.nav.items.tenants" as const,
           route: "/tenants",
           icon: li(Building2),
         },
         {
-          title: "Settings",
+          titleKey: "components.nav.items.settings" as const,
           route: "/settings",
           icon: li(Settings),
         },
       ],
     },
   ],
+}
+
+/** The sections with their labels in the current language; constants keep keys. */
+export function translateNavSections(sections: typeof data.navSections, t: TFunction): NavSection[] {
+  return sections.map(({ labelKey, items }) => ({
+    label: t(labelKey),
+    items: items.map(({ titleKey, ...item }) => ({ ...item, title: t(titleKey) })),
+  }))
 }

@@ -3,6 +3,9 @@
  * Keys are not user-editable; only their values are. The shape mirrors backend
  * branding metadata and stays additive so older themes fall back to defaults.
  */
+import type { ParseKeys } from "i18next"
+import i18n from "@/i18n"
+import type brandingCatalog from "@/i18n/locales/en/branding.json"
 import systemThemeDefaults from "./systemThemeDefaults.json"
 
 export type ThemeTokenKind = "color" | "text" | "select" | "heading"
@@ -10,7 +13,9 @@ export type ThemeTokenKind = "color" | "text" | "select" | "heading"
 export type ThemeToken = {
   section: string
   path: string[]
-  label: string
+  /** The label, or with `componentKey` a field label such as "{component} background". */
+  labelKey: ParseKeys
+  componentKey?: ParseKeys
   kind: ThemeTokenKind
   options?: string[]
   group?: string
@@ -18,72 +23,75 @@ export type ThemeToken = {
 
 export type ThemeSection = {
   id: string
-  title: string
-  description: string
+  titleKey: ParseKeys
+  descriptionKey: ParseKeys
   tokens: ThemeToken[]
 }
+
+type TokenComponent = keyof typeof brandingCatalog.themes.tokenComponents
 
 const sizeOptions = ["sm", "md", "lg"]
 
 const componentFields = [
-  ["background", "Background", "color"],
-  ["hoverColor", "Hover color", "color"],
-  ["borderColor", "Border color", "color"],
-  ["borderThickness", "Border thickness", "text"],
-  ["borderRadius", "Border radius", "text"],
-  ["textColor", "Text color", "color"],
-  ["size", "Size", "select"],
+  ["background", "color"],
+  ["hoverColor", "color"],
+  ["borderColor", "color"],
+  ["borderThickness", "text"],
+  ["borderRadius", "text"],
+  ["textColor", "color"],
+  ["size", "select"],
 ] as const
 
 const statusFields = [
-  ["background", "Background", "color"],
-  ["hoverColor", "Hover color", "color"],
-  ["borderColor", "Border color", "color"],
-  ["borderThickness", "Border thickness", "text"],
-  ["borderRadius", "Border radius", "text"],
-  ["textColor", "Text color", "color"],
-  ["dotColor", "Dot color", "color"],
-  ["size", "Size", "select"],
+  ["background", "color"],
+  ["hoverColor", "color"],
+  ["borderColor", "color"],
+  ["borderThickness", "text"],
+  ["borderRadius", "text"],
+  ["textColor", "color"],
+  ["dotColor", "color"],
+  ["size", "select"],
 ] as const
 
 const alertFields = [
-  ["background", "Background", "color"],
-  ["borderColor", "Border color", "color"],
-  ["borderThickness", "Border thickness", "text"],
-  ["borderRadius", "Border radius", "text"],
-  ["textColor", "Text color", "color"],
+  ["background", "color"],
+  ["borderColor", "color"],
+  ["borderThickness", "text"],
+  ["borderRadius", "text"],
+  ["textColor", "color"],
 ] as const
 
 const switchFields = [
-  ["background", "Background", "color"],
-  ["hoverColor", "Hover color", "color"],
-  ["borderColor", "Border color", "color"],
-  ["borderThickness", "Border thickness", "text"],
-  ["borderRadius", "Border radius", "text"],
-  ["textColor", "Text color", "color"],
-  ["size", "Size", "select"],
-  ["uncheckedBackground", "Unchecked background", "color"],
-  ["thumbColor", "Thumb background", "color"],
+  ["background", "color"],
+  ["hoverColor", "color"],
+  ["borderColor", "color"],
+  ["borderThickness", "text"],
+  ["borderRadius", "text"],
+  ["textColor", "color"],
+  ["size", "select"],
+  ["uncheckedBackground", "color"],
+  ["thumbColor", "color"],
 ] as const
 
 const componentTokens = (
   section: string,
-  component: string,
-  label: string,
+  component: TokenComponent,
 ): ThemeToken[] =>
-  componentFields.map(([key, suffix, kind]) => ({
+  componentFields.map(([key, kind]) => ({
     section,
     path: ["components", component, key],
-    label: `${label} ${suffix.toLowerCase()}`,
+    labelKey: `branding.themes.tokenFields.${key}`,
+    componentKey: `branding.themes.tokenComponents.${component}`,
     kind,
     options: kind === "select" ? sizeOptions : undefined,
   }))
 
 const badgeTokens = (group: string): ThemeToken[] =>
-  statusFields.map(([key, suffix, kind]) => ({
+  statusFields.map(([key, kind]) => ({
     section: "badges",
     path: ["components", "badges", group, key],
-    label: `${humanize(group)} ${suffix.toLowerCase()}`,
+    labelKey: `branding.themes.tokenFields.${key}`,
+    componentKey: `branding.themes.tokenComponents.${BADGE_COMPONENTS[group]}`,
     kind,
     options: kind === "select" ? sizeOptions : undefined,
     group,
@@ -91,65 +99,67 @@ const badgeTokens = (group: string): ThemeToken[] =>
 
 /** Component tokens for one button type, tagged with its sub-group so the
  *  merged Buttons section can render each button's preview and rows together. */
-const buttonTokens = (component: string, label: string): ThemeToken[] =>
-  componentTokens("buttons", component, label).map((t) => ({ ...t, group: component }))
+const buttonTokens = (component: TokenComponent): ThemeToken[] =>
+  componentTokens("buttons", component).map((t) => ({ ...t, group: component }))
 
-const topPanelComponentTokens = (component: string, label: string): ThemeToken[] =>
-  componentTokens("top-panel", component, label).map((t) => ({ ...t, group: component }))
+const topPanelComponentTokens = (component: TokenComponent): ThemeToken[] =>
+  componentTokens("top-panel", component).map((t) => ({ ...t, group: component }))
 
-const sidePanelComponentTokens = (component: string, label: string, group: string): ThemeToken[] =>
-  componentTokens("side-panel", component, label).map((t) => ({ ...t, group }))
+const sidePanelComponentTokens = (component: TokenComponent, group: string): ThemeToken[] =>
+  componentTokens("side-panel", component).map((t) => ({ ...t, group }))
 
 /** Square or round icon wells used beside resources in listings, detail
  *  headers, empty states, and setup blocks. */
 const iconContainerTokens = (): ThemeToken[] =>
-  componentTokens("icon-containers", "iconContainer", "Icon container")
+  componentTokens("icon-containers", "iconContainer")
 
 /** Component tokens for the base card, tagged with its sub-group so the merged
  *  Card section can render the card and listing-card previews and rows together. */
-const cardTokens = (component: string, label: string): ThemeToken[] =>
-  componentTokens("card", component, label).map((t) => ({ ...t, group: "card" }))
+const cardTokens = (component: TokenComponent): ThemeToken[] =>
+  componentTokens("card", component).map((t) => ({ ...t, group: "card" }))
 
 /** Component tokens for a listing surface, tagged with the listing-card
  *  sub-group inside the merged Card section. */
-const listingCardTokens = (component: string, label: string): ThemeToken[] =>
-  componentTokens("card", component, label).map((t) => ({ ...t, group: "listing-card" }))
+const listingCardTokens = (component: TokenComponent): ThemeToken[] =>
+  componentTokens("card", component).map((t) => ({ ...t, group: "listing-card" }))
 
 /** Component tokens for a sub-container inside a listing card (metadata rows,
  *  nested surfaces, key/value pairs), tagged with the sub-container sub-group.
  *  Every sub-container type shares this one config. */
-const subContainerTokens = (component: string, label: string): ThemeToken[] =>
-  componentTokens("card", component, label).map((t) => ({ ...t, group: "sub-container" }))
+const subContainerTokens = (component: TokenComponent): ThemeToken[] =>
+  componentTokens("card", component).map((t) => ({ ...t, group: "sub-container" }))
 
 /** Component tokens for a clickable option row (quick actions, shortcuts,
  *  navigation rows), tagged with the option-card sub-group. */
-const optionCardTokens = (component: string, label: string): ThemeToken[] =>
-  componentTokens("card", component, label).map((t) => ({ ...t, group: "option-card" }))
+const optionCardTokens = (component: TokenComponent): ThemeToken[] =>
+  componentTokens("card", component).map((t) => ({ ...t, group: "option-card" }))
 
 /** Alert banner tokens tagged with the alert sub-group inside the merged Card
  *  section. */
 const alertTokens = (): ThemeToken[] =>
-  alertFields.map(([key, suffix, kind]) => ({
+  alertFields.map(([key, kind]) => ({
     section: "card",
     path: ["components", "alert", key],
-    label: `Alert ${suffix.toLowerCase()}`,
+    labelKey: `branding.themes.tokenFields.${key}`,
+    componentKey: "branding.themes.tokenComponents.alert",
     kind,
     group: "alert",
   }))
 
 /** Input/select component tokens tagged with the inputs sub-group inside the
  *  merged Inputs and selects section. */
-const inputTokens = (component: string, label: string): ThemeToken[] =>
-  componentTokens("inputs", component, label).map((t) => ({ ...t, group: "inputs" }))
+const inputTokens = (component: TokenComponent): ThemeToken[] =>
+  componentTokens("inputs", component).map((t) => ({ ...t, group: "inputs" }))
 
 /** Textarea tokens tagged with the textarea sub-group inside the merged Inputs
  *  and selects section, so textareas keep their own radius instead of sharing
  *  the single-line input radius. */
 const textareaTokens = (): ThemeToken[] =>
-  componentFields.map(([key, suffix, kind]) => ({
+  componentFields.map(([key, kind]) => ({
     section: "inputs",
     path: ["components", "textarea", key],
-    label: `Textarea ${suffix.toLowerCase()}`,
+    labelKey: `branding.themes.tokenFields.${key}`,
+    componentKey: "branding.themes.tokenComponents.textarea",
     kind,
     options: kind === "select" ? sizeOptions : undefined,
     group: "textarea",
@@ -158,10 +168,11 @@ const textareaTokens = (): ThemeToken[] =>
 /** Switch tokens tagged with the switch sub-group inside the merged Inputs and
  *  selects section. */
 const switchTokens = (): ThemeToken[] =>
-  switchFields.map(([key, suffix, kind]) => ({
+  switchFields.map(([key, kind]) => ({
     section: "inputs",
     path: ["components", "switch", key],
-    label: `Switch ${suffix.toLowerCase()}`,
+    labelKey: `branding.themes.tokenFields.${key}`,
+    componentKey: "branding.themes.tokenComponents.switch",
     kind,
     options: kind === "select" ? sizeOptions : undefined,
     group: "switch",
@@ -171,10 +182,11 @@ const switchTokens = (): ThemeToken[] =>
  *  token federation, JIT provisioning), tagged with the switch-sub-container
  *  sub-group inside the merged Inputs and selects section. */
 const switchSubContainerTokens = (): ThemeToken[] =>
-  componentFields.map(([key, suffix, kind]) => ({
+  componentFields.map(([key, kind]) => ({
     section: "inputs",
     path: ["components", "switchSubContainer", key],
-    label: `Switch box ${suffix.toLowerCase()}`,
+    labelKey: `branding.themes.tokenFields.${key}`,
+    componentKey: "branding.themes.tokenComponents.switchSubContainer",
     kind,
     options: kind === "select" ? sizeOptions : undefined,
     group: "switch-sub-container",
@@ -184,20 +196,22 @@ const switchSubContainerTokens = (): ThemeToken[] =>
  *  permissions pickers), tagged with the checkbox-sub-container sub-group
  *  inside the merged Inputs and selects section. */
 const checkboxSubContainerTokens = (): ThemeToken[] =>
-  componentFields.map(([key, suffix, kind]) => ({
+  componentFields.map(([key, kind]) => ({
     section: "inputs",
     path: ["components", "checkboxSubContainer", key],
-    label: `Checkbox list ${suffix.toLowerCase()}`,
+    labelKey: `branding.themes.tokenFields.${key}`,
+    componentKey: "branding.themes.tokenComponents.checkboxSubContainer",
     kind,
     options: kind === "select" ? sizeOptions : undefined,
     group: "checkbox-sub-container",
   }))
 
-function humanize(value: string) {
-  return value
-    .replace(/([a-z])([A-Z])/g, "$1 $2")
-    .replace(/[-_]/g, " ")
-    .replace(/\b\w/g, (c) => c.toUpperCase())
+/** The component whose name labels each badge tone group's tokens. */
+const BADGE_COMPONENTS: Record<string, TokenComponent> = {
+  positive: "positiveBadges",
+  "in-progress": "inProgressBadges",
+  neutral: "neutralBadges",
+  negative: "negativeBadges",
 }
 
 export const STATUS_BADGE_TYPES = [
@@ -234,123 +248,123 @@ export const BADGE_GROUP_MEMBERS: Record<string, readonly (typeof STATUS_BADGE_T
 export const THEME_SECTIONS: ThemeSection[] = [
   {
     id: "app-foundation",
-    title: "App foundation",
-    description: "Global palette, text, borders, and typography used as the fallback when component tokens are not set.",
+    titleKey: "branding.themes.sections.appFoundation.title",
+    descriptionKey: "branding.themes.sections.appFoundation.description",
     tokens: [
-      { section: "app-foundation", path: ["colors", "primary"], label: "Primary", kind:  "color", group: "colors" },
-      { section: "app-foundation", path: ["colors", "secondary"], label: "Secondary", kind:  "color", group: "colors" },
-      { section: "app-foundation", path: ["colors", "accent"], label: "Accent", kind:  "color", group: "colors" },
-      { section: "app-foundation", path: ["colors", "appBackground"], label: "App background", kind:  "color", group: "colors" },
-      { section: "app-foundation", path: ["colors", "textPrimary"], label: "Primary text", kind:  "color", group: "colors" },
-      { section: "app-foundation", path: ["colors", "textMuted"], label: "Muted text", kind:  "color", group: "colors" },
-      { section: "app-foundation", path: ["colors", "border"], label: "Border", kind:  "color", group: "colors" },
-      { section: "app-foundation", path: ["font", "family"], label: "Font family", kind: "text" },
+      { section: "app-foundation", path: ["colors", "primary"], labelKey: "branding.themes.tokenLabels.colors.primary", kind:  "color", group: "colors" },
+      { section: "app-foundation", path: ["colors", "secondary"], labelKey: "branding.themes.tokenLabels.colors.secondary", kind:  "color", group: "colors" },
+      { section: "app-foundation", path: ["colors", "accent"], labelKey: "branding.themes.tokenLabels.colors.accent", kind:  "color", group: "colors" },
+      { section: "app-foundation", path: ["colors", "appBackground"], labelKey: "branding.themes.tokenLabels.colors.appBackground", kind:  "color", group: "colors" },
+      { section: "app-foundation", path: ["colors", "textPrimary"], labelKey: "branding.themes.tokenLabels.colors.textPrimary", kind:  "color", group: "colors" },
+      { section: "app-foundation", path: ["colors", "textMuted"], labelKey: "branding.themes.tokenLabels.colors.textMuted", kind:  "color", group: "colors" },
+      { section: "app-foundation", path: ["colors", "border"], labelKey: "branding.themes.tokenLabels.colors.border", kind:  "color", group: "colors" },
+      { section: "app-foundation", path: ["font", "family"], labelKey: "branding.themes.tokenLabels.font.family", kind: "text" },
     ],
   },
   {
     id: "login-template",
-    title: "Login template",
-    description: "Hosted-auth layout surfaces that change between centered, split, full-page, modal, guided, and security templates.",
+    titleKey: "branding.themes.sections.loginTemplate.title",
+    descriptionKey: "branding.themes.sections.loginTemplate.description",
     tokens: [
-      { section: "login-template", path: ["colors", "authPageBackground"], label: "Page background", kind:  "color", group: "colors" },
-      { section: "login-template", path: ["colors", "authFormPanelBackground"], label: "Form panel background", kind:  "color", group: "colors" },
-      { section: "login-template", path: ["colors", "authFormPanelBorder"], label: "Form panel border", kind:  "color", group: "colors" },
-      { section: "login-template", path: ["colors", "authFormPanelText"], label: "Form panel text", kind:  "color", group: "colors" },
-      { section: "login-template", path: ["effects", "authFormPanelShadow"], label: "Form panel shadow", kind: "text" },
-      { section: "login-template", path: ["colors", "authVisualPanelBackground"], label: "Visual panel background", kind:  "color", group: "colors" },
-      { section: "login-template", path: ["colors", "authVisualPanelText"], label: "Visual panel text", kind:  "color", group: "colors" },
-      { section: "login-template", path: ["colors", "authVisualPanelOverlay"], label: "Visual panel overlay", kind:  "color", group: "colors" },
-      { section: "login-template", path: ["colors", "authDecorativeLight"], label: "Decorative light shape", kind:  "color", group: "colors" },
-      { section: "login-template", path: ["colors", "authDecorativeDark"], label: "Decorative dark shape", kind:  "color", group: "colors" },
-      { section: "login-template", path: ["colors", "authProgressPanelBackground"], label: "Progress panel background", kind:  "color", group: "colors" },
-      { section: "login-template", path: ["colors", "authSecurityPanelBackground"], label: "Security panel background", kind:  "color", group: "colors" },
+      { section: "login-template", path: ["colors", "authPageBackground"], labelKey: "branding.themes.tokenLabels.colors.authPageBackground", kind:  "color", group: "colors" },
+      { section: "login-template", path: ["colors", "authFormPanelBackground"], labelKey: "branding.themes.tokenLabels.colors.authFormPanelBackground", kind:  "color", group: "colors" },
+      { section: "login-template", path: ["colors", "authFormPanelBorder"], labelKey: "branding.themes.tokenLabels.colors.authFormPanelBorder", kind:  "color", group: "colors" },
+      { section: "login-template", path: ["colors", "authFormPanelText"], labelKey: "branding.themes.tokenLabels.colors.authFormPanelText", kind:  "color", group: "colors" },
+      { section: "login-template", path: ["effects", "authFormPanelShadow"], labelKey: "branding.themes.tokenLabels.effects.authFormPanelShadow", kind: "text" },
+      { section: "login-template", path: ["colors", "authVisualPanelBackground"], labelKey: "branding.themes.tokenLabels.colors.authVisualPanelBackground", kind:  "color", group: "colors" },
+      { section: "login-template", path: ["colors", "authVisualPanelText"], labelKey: "branding.themes.tokenLabels.colors.authVisualPanelText", kind:  "color", group: "colors" },
+      { section: "login-template", path: ["colors", "authVisualPanelOverlay"], labelKey: "branding.themes.tokenLabels.colors.authVisualPanelOverlay", kind:  "color", group: "colors" },
+      { section: "login-template", path: ["colors", "authDecorativeLight"], labelKey: "branding.themes.tokenLabels.colors.authDecorativeLight", kind:  "color", group: "colors" },
+      { section: "login-template", path: ["colors", "authDecorativeDark"], labelKey: "branding.themes.tokenLabels.colors.authDecorativeDark", kind:  "color", group: "colors" },
+      { section: "login-template", path: ["colors", "authProgressPanelBackground"], labelKey: "branding.themes.tokenLabels.colors.authProgressPanelBackground", kind:  "color", group: "colors" },
+      { section: "login-template", path: ["colors", "authSecurityPanelBackground"], labelKey: "branding.themes.tokenLabels.colors.authSecurityPanelBackground", kind:  "color", group: "colors" },
     ],
   },
   {
     id: "top-panel",
-    title: "Top panel",
-    description: "Top navigation surface plus hamburger, tenant dropdown, and profile controls.",
+    titleKey: "branding.themes.sections.topPanel.title",
+    descriptionKey: "branding.themes.sections.topPanel.description",
     tokens: [
-      { section: "top-panel", path: ["colors", "topPanelBackground"], label: "Top panel background", kind: "color", group: "colors" },
-      { section: "top-panel", path: ["colors", "topPanelBorder"], label: "Top panel border", kind: "color", group: "colors" },
-      { section: "top-panel", path: ["colors", "topPanelText"], label: "Top panel text", kind: "color", group: "colors" },
-      ...topPanelComponentTokens("topPanelControl", "Icon control"),
-      ...topPanelComponentTokens("topPanelDropdownTrigger", "Tenant dropdown trigger"),
-      ...topPanelComponentTokens("topPanelSearchTrigger", "Search trigger"),
-      ...topPanelComponentTokens("topPanelProfileTrigger", "Profile trigger"),
-      ...topPanelComponentTokens("topPanelCreateButton", "Create button"),
+      { section: "top-panel", path: ["colors", "topPanelBackground"], labelKey: "branding.themes.tokenLabels.colors.topPanelBackground", kind: "color", group: "colors" },
+      { section: "top-panel", path: ["colors", "topPanelBorder"], labelKey: "branding.themes.tokenLabels.colors.topPanelBorder", kind: "color", group: "colors" },
+      { section: "top-panel", path: ["colors", "topPanelText"], labelKey: "branding.themes.tokenLabels.colors.topPanelText", kind: "color", group: "colors" },
+      ...topPanelComponentTokens("topPanelControl"),
+      ...topPanelComponentTokens("topPanelDropdownTrigger"),
+      ...topPanelComponentTokens("topPanelSearchTrigger"),
+      ...topPanelComponentTokens("topPanelProfileTrigger"),
+      ...topPanelComponentTokens("topPanelCreateButton"),
     ],
   },
   {
     id: "side-panel",
-    title: "Side panel",
-    description: "Side navigation surface, labels, parent rows, active rows, and sub-items.",
+    titleKey: "branding.themes.sections.sidePanel.title",
+    descriptionKey: "branding.themes.sections.sidePanel.description",
     tokens: [
-      { section: "side-panel", path: ["colors", "sidePanelBackground"], label: "Side panel background", kind:  "color", group: "colors" },
-      { section: "side-panel", path: ["colors", "sidePanelBorder"], label: "Side panel border", kind:  "color", group: "colors" },
-      { section: "side-panel", path: ["colors", "sidePanelSectionText"], label: "Section label text", kind:  "color", group: "colors" },
-      { section: "side-panel", path: ["colors", "sidePanelItemIcon"], label: "Item icon", kind:  "color", group: "colors" },
-      { section: "side-panel", path: ["colors", "sidePanelItemIconHover"], label: "Item icon hover", kind:  "color", group: "colors" },
-      { section: "side-panel", path: ["colors", "sidePanelItemActiveIcon"], label: "Active item icon", kind:  "color", group: "colors" },
-      { section: "side-panel", path: ["colors", "sidePanelItemHoverText"], label: "Hover item text", kind:  "color", group: "colors" },
-      { section: "side-panel", path: ["colors", "sidePanelChevron"], label: "Chevron", kind:  "color", group: "colors" },
-      ...sidePanelComponentTokens("sidePanelSectionLabel", "Section label", "sidePanelSectionLabel"),
-      ...sidePanelComponentTokens("sidePanelItem", "Parent item", "parent-item"),
-      ...sidePanelComponentTokens("sidePanelItemActive", "Active parent item", "parent-item"),
-      ...sidePanelComponentTokens("sidePanelSubItem", "Sub-item", "sub-item"),
-      ...sidePanelComponentTokens("sidePanelSubItemActive", "Active sub-item", "sub-item"),
+      { section: "side-panel", path: ["colors", "sidePanelBackground"], labelKey: "branding.themes.tokenLabels.colors.sidePanelBackground", kind:  "color", group: "colors" },
+      { section: "side-panel", path: ["colors", "sidePanelBorder"], labelKey: "branding.themes.tokenLabels.colors.sidePanelBorder", kind:  "color", group: "colors" },
+      { section: "side-panel", path: ["colors", "sidePanelSectionText"], labelKey: "branding.themes.tokenLabels.colors.sidePanelSectionText", kind:  "color", group: "colors" },
+      { section: "side-panel", path: ["colors", "sidePanelItemIcon"], labelKey: "branding.themes.tokenLabels.colors.sidePanelItemIcon", kind:  "color", group: "colors" },
+      { section: "side-panel", path: ["colors", "sidePanelItemIconHover"], labelKey: "branding.themes.tokenLabels.colors.sidePanelItemIconHover", kind:  "color", group: "colors" },
+      { section: "side-panel", path: ["colors", "sidePanelItemActiveIcon"], labelKey: "branding.themes.tokenLabels.colors.sidePanelItemActiveIcon", kind:  "color", group: "colors" },
+      { section: "side-panel", path: ["colors", "sidePanelItemHoverText"], labelKey: "branding.themes.tokenLabels.colors.sidePanelItemHoverText", kind:  "color", group: "colors" },
+      { section: "side-panel", path: ["colors", "sidePanelChevron"], labelKey: "branding.themes.tokenLabels.colors.sidePanelChevron", kind:  "color", group: "colors" },
+      ...sidePanelComponentTokens("sidePanelSectionLabel", "sidePanelSectionLabel"),
+      ...sidePanelComponentTokens("sidePanelItem", "parent-item"),
+      ...sidePanelComponentTokens("sidePanelItemActive", "parent-item"),
+      ...sidePanelComponentTokens("sidePanelSubItem", "sub-item"),
+      ...sidePanelComponentTokens("sidePanelSubItemActive", "sub-item"),
     ],
   },
   {
     id: "buttons",
-    title: "Buttons",
-    description: "Action buttons across the console — primary, secondary, outline, destructive, and ghost.",
+    titleKey: "branding.themes.sections.buttons.title",
+    descriptionKey: "branding.themes.sections.buttons.description",
     tokens: [
-      ...buttonTokens("primaryButton", "Primary button"),
-      ...buttonTokens("secondaryButton", "Secondary button"),
-      ...buttonTokens("outlineButton", "Outline button"),
-      ...buttonTokens("destructiveButton", "Destructive button"),
-      ...buttonTokens("ghostButton", "Ghost button"),
+      ...buttonTokens("primaryButton"),
+      ...buttonTokens("secondaryButton"),
+      ...buttonTokens("outlineButton"),
+      ...buttonTokens("destructiveButton"),
+      ...buttonTokens("ghostButton"),
     ],
   },
   {
     id: "card",
-    title: "Card",
-    description: "Card surface defaults used by form panels, details, and repeated content, plus the listing cards, sub-containers (metadata rows), option cards, and alert banners used across the console.",
+    titleKey: "branding.themes.sections.card.title",
+    descriptionKey: "branding.themes.sections.card.description",
     tokens: [
-      { section: "card", path: ["colors", "cardBackground"], label: "Card background", kind: "color", group: "card" },
-      ...cardTokens("card", "Card"),
-      ...listingCardTokens("listingItem", "Listing item"),
-      ...subContainerTokens("listingSubContainer", "Sub-container"),
-      ...optionCardTokens("optionCard", "Option card"),
+      { section: "card", path: ["colors", "cardBackground"], labelKey: "branding.themes.tokenLabels.colors.cardBackground", kind: "color", group: "card" },
+      ...cardTokens("card"),
+      ...listingCardTokens("listingItem"),
+      ...subContainerTokens("listingSubContainer"),
+      ...optionCardTokens("optionCard"),
       ...alertTokens(),
     ],
   },
   {
     id: "icon-containers",
-    title: "Icon containers",
-    description: "Small icon wells used beside resources in listing rows, role tabs, detail headers, empty states, and setup panels.",
+    titleKey: "branding.themes.sections.iconContainers.title",
+    descriptionKey: "branding.themes.sections.iconContainers.description",
     tokens: iconContainerTokens(),
   },
   {
     id: "table",
-    title: "Table",
-    description: "Table containers, headers, rows, hover states, and cells.",
+    titleKey: "branding.themes.sections.table.title",
+    descriptionKey: "branding.themes.sections.table.description",
     tokens: [
-      ...componentTokens("table", "tableContainer", "Table container"),
-      ...componentTokens("table", "tableHeader", "Table header"),
-      ...componentTokens("table", "tableRow", "Table row"),
-      ...componentTokens("table", "tableCell", "Table cell"),
+      ...componentTokens("table", "tableContainer"),
+      ...componentTokens("table", "tableHeader"),
+      ...componentTokens("table", "tableRow"),
+      ...componentTokens("table", "tableCell"),
     ],
   },
   {
     id: "inputs",
-    title: "Inputs and selects",
-    description: "Text inputs, textareas, ordinary dropdown/select triggers, date pickers, toggle switches, and the switch boxes that wrap them outside the top panel.",
+    titleKey: "branding.themes.sections.inputs.title",
+    descriptionKey: "branding.themes.sections.inputs.description",
     tokens: [
-      ...inputTokens("input", "Input and select"),
+      ...inputTokens("input"),
       ...textareaTokens(),
-      ...inputTokens("datePicker", "Date picker"),
+      ...inputTokens("datePicker"),
       ...switchTokens(),
       ...switchSubContainerTokens(),
       ...checkboxSubContainerTokens(),
@@ -358,8 +372,8 @@ export const THEME_SECTIONS: ThemeSection[] = [
   },
   {
     id: "badges",
-    title: "Badges",
-    description: "Badge styling shared by every badge in each tone group — positive, in progress, neutral, and negative. Status, system, and default badges all follow these styles.",
+    titleKey: "branding.themes.sections.badges.title",
+    descriptionKey: "branding.themes.sections.badges.description",
     tokens: Object.keys(BADGE_GROUP_MEMBERS).flatMap((group) => badgeTokens(group)),
   },
 ]
@@ -385,6 +399,13 @@ for (const section of ["colors", "font", "effects", "components"]) {
 }
 
 export const tokenId = (t: ThemeToken) => t.path.join(".")
+
+/** The token's display label in the current language. */
+export function tokenLabel(token: ThemeToken): string {
+  return token.componentKey
+    ? i18n.t(token.labelKey, { component: i18n.t(token.componentKey) })
+    : i18n.t(token.labelKey)
+}
 
 export const isHex = (value: string) => /^#([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(value)
 

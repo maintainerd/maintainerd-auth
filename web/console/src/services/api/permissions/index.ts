@@ -32,7 +32,7 @@ export async function fetchPermissions(params?: PermissionQueryParams): Promise<
   const endpoint = `${API_ENDPOINTS.PERMISSION}${queryParams.toString() ? `?${queryParams.toString()}` : ''}`
   const response = await get<ApiResponse<PermissionListResponse>>(endpoint)
 
-  return unwrap(response, 'fetch permissions')
+  return unwrap(response, 'components.services.failed.fetchPermissions')
 }
 
 /**
@@ -42,7 +42,7 @@ export async function createPermission(data: CreatePermissionRequest): Promise<P
   const endpoint = API_ENDPOINTS.PERMISSION
   const response = await post<ApiResponse<PermissionEntity>>(endpoint, data)
 
-  return unwrap(response, 'create permission')
+  return unwrap(response, 'components.services.failed.createPermission')
 }
 
 /**
@@ -52,7 +52,7 @@ export async function updatePermission(permissionId: string, data: UpdatePermiss
   const endpoint = `${API_ENDPOINTS.PERMISSION}/${permissionId}`
   const response = await put<ApiResponse<PermissionEntity>>(endpoint, data)
 
-  return unwrap(response, 'update permission')
+  return unwrap(response, 'components.services.failed.updatePermission')
 }
 
 /**
@@ -62,5 +62,5 @@ export async function deletePermission(permissionId: string): Promise<void> {
   const endpoint = `${API_ENDPOINTS.PERMISSION}/${permissionId}`
   const response = await deleteRequest<ApiResponse<void>>(endpoint)
 
-  assertSuccess(response, 'delete permission')
+  assertSuccess(response, 'components.services.failed.deletePermission')
 }

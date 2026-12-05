@@ -37,7 +37,7 @@ export async function fetchPolicies(params?: PolicyQueryParams): Promise<PolicyL
   const endpoint = `${API_ENDPOINTS.POLICY}${queryParams.toString() ? `?${queryParams.toString()}` : ''}`
   const response = await get<ApiResponse<PolicyListResponse>>(endpoint)
 
-  const result = unwrap(response, 'fetch policies')
+  const result = unwrap(response, 'components.services.failed.fetchPolicies')
   return {
     ...result,
     rows: result.rows ?? [],
@@ -51,7 +51,7 @@ export async function fetchPolicyById(policyId: string): Promise<PolicyDetail> {
   const endpoint = `${API_ENDPOINTS.POLICY}/${policyId}`
   const response = await get<ApiResponse<PolicyDetail>>(endpoint)
 
-  return unwrap(response, 'fetch policy')
+  return unwrap(response, 'components.services.failed.fetchPolicy')
 }
 
 /**
@@ -61,7 +61,7 @@ export async function createPolicy(data: CreatePolicyRequest): Promise<PolicyRes
   const endpoint = API_ENDPOINTS.POLICY
   const response = await post<ApiResponse<PolicyResponse>>(endpoint, data)
 
-  return unwrap(response, 'create policy')
+  return unwrap(response, 'components.services.failed.createPolicy')
 }
 
 /**
@@ -71,7 +71,7 @@ export async function updatePolicy(policyId: string, data: UpdatePolicyRequest):
   const endpoint = `${API_ENDPOINTS.POLICY}/${policyId}`
   const response = await put<ApiResponse<PolicyResponse>>(endpoint, data)
 
-  return unwrap(response, 'update policy')
+  return unwrap(response, 'components.services.failed.updatePolicy')
 }
 
 /**
@@ -81,7 +81,7 @@ export async function deletePolicy(policyId: string): Promise<void> {
   const endpoint = `${API_ENDPOINTS.POLICY}/${policyId}`
   const response = await deleteRequest<ApiResponse>(endpoint)
 
-  assertSuccess(response, 'delete policy')
+  assertSuccess(response, 'components.services.failed.deletePolicy')
 }
 
 /**
@@ -91,7 +91,7 @@ export async function updatePolicyStatus(policyId: string, data: UpdatePolicySta
   const endpoint = `${API_ENDPOINTS.POLICY}/${policyId}/status`
   const response = await put<ApiResponse<PolicyResponse>>(endpoint, data)
 
-  return unwrap(response, 'update policy status')
+  return unwrap(response, 'components.services.failed.updatePolicyStatus')
 }
 
 /**
@@ -111,7 +111,7 @@ export async function fetchServicesByPolicy(policyId: string, params?: ServiceQu
   const endpoint = `${API_ENDPOINTS.POLICY}/${policyId}/services${queryParams.toString() ? `?${queryParams.toString()}` : ''}`
   const response = await get<ApiResponse<ServiceListResponse>>(endpoint)
 
-  const result = unwrap(response, 'fetch services')
+  const result = unwrap(response, 'components.services.failed.fetchServices')
   return {
     ...result,
     rows: result.rows ?? [],
@@ -124,7 +124,7 @@ export async function fetchServicesByPolicy(policyId: string, params?: ServiceQu
 export async function fetchPolicyHistory(policyId: string): Promise<PolicyVersionHistoryListResponse> {
   const endpoint = `${API_ENDPOINTS.POLICY_HISTORY(policyId)}`
   const response = await get<ApiResponse<PolicyVersionHistoryListResponse>>(endpoint)
-  return unwrap(response, 'fetch policy history')
+  return unwrap(response, 'components.services.failed.fetchPolicyHistory')
 }
 
 /**
@@ -133,5 +133,5 @@ export async function fetchPolicyHistory(policyId: string): Promise<PolicyVersio
 export async function fetchPolicyHistoryVersion(policyId: string, version: number): Promise<PolicyVersionHistory> {
   const endpoint = `${API_ENDPOINTS.POLICY_HISTORY(policyId)}/${version}`
   const response = await get<ApiResponse<PolicyVersionHistory>>(endpoint)
-  return unwrap(response, 'fetch policy version')
+  return unwrap(response, 'components.services.failed.fetchPolicyVersion')
 }

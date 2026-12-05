@@ -1,5 +1,6 @@
 import { AppWindow, Boxes } from "lucide-react"
 import { useNavigate, useSearchParams } from "react-router-dom"
+import { useTranslation } from "react-i18next"
 import { DetailTabs } from "@/components/details/DetailTabs"
 import { PageHeader } from "@/components/layout"
 import { TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -7,8 +8,8 @@ import { ClientListing } from "@/pages/clients/components/ClientListing"
 import { WorkloadIdentityListing } from "@/pages/workload-identity/components/WorkloadIdentityListing"
 
 const TABS = [
-  { value: "clients", label: "Clients", icon: AppWindow },
-  { value: "workload-identity", label: "Workload Identity", icon: Boxes },
+  { value: "clients", labelKey: "clients.applicationsPage.tabs.clients", icon: AppWindow },
+  { value: "workload-identity", labelKey: "clients.applicationsPage.tabs.workloadIdentity", icon: Boxes },
 ] as const
 
 export type ApplicationsTab = typeof TABS[number]["value"]
@@ -20,6 +21,7 @@ export default function ApplicationsPage({
 }: {
   defaultTab?: ApplicationsTab
 }) {
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
 
@@ -35,16 +37,16 @@ export default function ApplicationsPage({
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-4">
       <PageHeader
-        title="Applications"
-        description="Manage OAuth clients and workload identity federations for applications and services."
+        title={t("clients.applicationsPage.title")}
+        description={t("clients.applicationsPage.description")}
       />
 
       <DetailTabs value={activeTab} onValueChange={handleTabChange}>
         <TabsList>
-          {TABS.map(({ value, label, icon: Icon }) => (
+          {TABS.map(({ value, labelKey, icon: Icon }) => (
             <TabsTrigger key={value} value={value} className="gap-2">
               <Icon className="size-4" />
-              {label}
+              {t(labelKey)}
             </TabsTrigger>
           ))}
         </TabsList>

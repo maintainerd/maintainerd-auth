@@ -1,0 +1,102 @@
+{
+  "page": {
+    "title": "Dashboard",
+    "description": "Monitor tenant identity posture, application access, and authentication activity for Maintainerd."
+  },
+  "mfaBanner": {
+    "enabled": "Two-factor authentication is enabled",
+    "title": "Secure your account with two-factor authentication",
+    "description": "Add a second step at sign-in to protect your account. This is strongly recommended for all administrators.",
+    "setup": "Set up MFA"
+  },
+  "stats": {
+    "unavailable": "Unavailable",
+    "users": {
+      "label": "Users",
+      "detail": "{active} active / {pending} pending"
+    },
+    "applications": {
+      "label": "Applications",
+      "detail": "{active} active clients"
+    },
+    "signIns": {
+      "label": "Sign-ins (24h)",
+      "detail": "Successful authentication events"
+    },
+    "failedSignIns": {
+      "label": "Failed sign-ins (24h)",
+      "lockouts": "{count, plural, one {# account lockout to date} other {# account lockouts to date}}",
+      "detail": "Watch for brute-force activity"
+    }
+  },
+  "quickActions": {
+    "title": "IAM Shortcuts",
+    "description": "Common control-plane workflows for identity and access administration",
+    "items": {
+      "usersRoles": {
+        "title": "Users & Roles",
+        "description": "Manage identities and access grants"
+      },
+      "securityPolicies": {
+        "title": "Security Policies",
+        "description": "Review MFA, sessions, and threat controls"
+      },
+      "servicesApis": {
+        "title": "Services & APIs",
+        "description": "Register protected resources"
+      },
+      "identityProviders": {
+        "title": "Identity Providers",
+        "description": "Connect enterprise and social IdPs"
+      }
+    }
+  },
+  "applicationAccess": {
+    "title": "Application Access",
+    "description": "Connect applications to Maintainerd using standard protocols",
+    "oidc": {
+      "title": "OAuth 2.0 / OpenID Connect",
+      "description": "Standard authentication flows"
+    },
+    "rest": {
+      "title": "REST APIs",
+      "description": "Direct API integration"
+    },
+    "createClient": "Create OAuth Client",
+    "viewDocs": "View Documentation"
+  },
+  "security": {
+    "title": "Security Posture",
+    "description": "Configure authentication policy, session controls, and access protections",
+    "items": {
+      "mfa": {
+        "title": "Multi-Factor Auth",
+        "description": "Require a second authentication factor"
+      },
+      "password": {
+        "title": "Password Policy",
+        "description": "Set password strength requirements"
+      },
+      "sessions": {
+        "title": "Sessions",
+        "description": "Session lifetime and concurrency limits"
+      },
+      "threat": {
+        "title": "Threat Protection",
+        "description": "Detect and block suspicious activity"
+      },
+      "ipRestrictions": {
+        "title": "IP Restrictions",
+        "description": "Allow or block access by IP range"
+      }
+    }
+  },
+  "recentActivity": {
+    "title": "Recent Activity",
+    "description": "Latest authentication and security events",
+    "viewAll": "View all",
+    "loadFailed": "Failed to load recent activity",
+    "emptyTitle": "No activity yet",
+    "emptyDescription": "Authentication and security events will appear here as they happen."
+  }
+}

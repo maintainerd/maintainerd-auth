@@ -1,5 +1,6 @@
 import type { PasswordConfigPublic } from "@/services/api/tenants/types"
 import { PASSWORD_SPECIAL_REGEX } from "@/lib/validations/regex"
+import i18n from "@/i18n"
 
 export interface PasswordRule {
   label: string
@@ -16,22 +17,22 @@ export function buildPasswordRules(password: string, config?: PasswordConfigPubl
   const passwordLength = Array.from(password).length
 
   const rules: PasswordRule[] = [
-    { label: `At least ${minLen} characters`, met: passwordLength >= minLen },
+    { label: i18n.t('components.passwordRequirements.minLength', { min: minLen }), met: passwordLength >= minLen },
   ]
   if (maxLen > 0) {
-    rules.push({ label: `No more than ${maxLen} characters`, met: passwordLength <= maxLen })
+    rules.push({ label: i18n.t('components.passwordRequirements.maxLength', { max: maxLen }), met: passwordLength <= maxLen })
   }
   if (config?.require_uppercase ?? true) {
-    rules.push({ label: 'One uppercase letter', met: UPPERCASE_REGEX.test(password) })
+    rules.push({ label: i18n.t('components.passwordRequirements.uppercase'), met: UPPERCASE_REGEX.test(password) })
   }
   if (config?.require_lowercase ?? true) {
-    rules.push({ label: 'One lowercase letter', met: LOWERCASE_REGEX.test(password) })
+    rules.push({ label: i18n.t('components.passwordRequirements.lowercase'), met: LOWERCASE_REGEX.test(password) })
   }
   if (config?.require_number ?? true) {
-    rules.push({ label: 'One number', met: DIGIT_REGEX.test(password) })
+    rules.push({ label: i18n.t('components.passwordRequirements.number'), met: DIGIT_REGEX.test(password) })
   }
   if (config?.require_symbol ?? true) {
-    rules.push({ label: 'One special character', met: PASSWORD_SPECIAL_REGEX.test(password) })
+    rules.push({ label: i18n.t('components.passwordRequirements.symbol'), met: PASSWORD_SPECIAL_REGEX.test(password) })
   }
   return rules
 }

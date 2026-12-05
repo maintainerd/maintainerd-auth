@@ -8,6 +8,7 @@
  */
 
 import * as yup from 'yup'
+import { lazyT } from '@/i18n'
 
 export const GENDER_VALUES = ['male', 'female', 'other', 'prefer_not_to_say'] as const
 
@@ -26,15 +27,15 @@ export const userProfileSchema = yup.object({
   first_name: yup
     .string()
     .transform((value: unknown) => (typeof value === 'string' ? value.trim() : value))
-    .required('First name is required')
-    .max(100, 'First name must be at most 100 characters'),
-  middle_name: optionalString().max(100, 'Middle name must be at most 100 characters'),
-  last_name: optionalString().max(100, 'Last name must be at most 100 characters'),
-  display_name: optionalString().max(100, 'Display name must be at most 100 characters'),
-  birthdate: optionalString().matches(/^\d{4}-\d{2}-\d{2}$/, 'Birthdate must be in YYYY-MM-DD format'),
-  gender: optionalString().oneOf(GENDER_VALUES as unknown as string[], 'Invalid gender'),
+    .required(lazyT('validation.userProfile.firstNameRequired'))
+    .max(100, lazyT('validation.userProfile.firstNameMax', { max: 100 })),
+  middle_name: optionalString().max(100, lazyT('validation.userProfile.middleNameMax', { max: 100 })),
+  last_name: optionalString().max(100, lazyT('validation.userProfile.lastNameMax', { max: 100 })),
+  display_name: optionalString().max(100, lazyT('validation.userProfile.displayNameMax', { max: 100 })),
+  birthdate: optionalString().matches(/^\d{4}-\d{2}-\d{2}$/, lazyT('validation.userProfile.birthdateFormat')),
+  gender: optionalString().oneOf(GENDER_VALUES as unknown as string[], lazyT('validation.userProfile.genderInvalid')),
   profile_url: optionalString()
-    .test('is-http-url', 'Enter a valid URL starting with http:// or https://', (value) => {
+    .test('is-http-url', lazyT('validation.userProfile.profileUrlInvalid'), (value) => {
       if (!value) return true
       try {
         const url = new URL(value)
@@ -43,5 +44,5 @@ export const userProfileSchema = yup.object({
         return false
       }
     })
-    .max(1000, 'Profile URL must be at most 1000 characters'),
+    .max(1000, lazyT('validation.userProfile.profileUrlMax', { max: 1000 })),
 })

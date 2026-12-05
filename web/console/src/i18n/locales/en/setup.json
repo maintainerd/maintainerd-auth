@@ -1,0 +1,32 @@
+{
+  "status": {
+    "unavailableTitle": "Setup status unavailable",
+    "unavailableDescription": "Could not reach the server to check setup status."
+  },
+  "setupToken": {
+    "label": "Setup token",
+    "description": "The SETUP_BOOTSTRAP_TOKEN this instance was started with."
+  },
+  "tenant": {
+    "title": "Create your tenant",
+    "subtitle": "Set up your organization to get started.",
+    "nameLabel": "Tenant name",
+    "namePlaceholder": "e.g. my-org-1",
+    "displayNameLabel": "Display name",
+    "displayNamePlaceholder": "e.g. My Organization",
+    "submit": "Create tenant",
+    "submitting": "Creating tenant…"
+  },
+  "admin": {
+    "title": "Create admin account",
+    "subtitle": "Set up your administrator account to complete the setup.",
+    "emailLabel": "Email",
+    "emailPlaceholder": "admin@acme.com",
+    "passwordLabel": "Password",
+    "passwordPlaceholder": "Enter a strong password",
+    "confirmPasswordLabel": "Confirm password",
+    "confirmPasswordPlaceholder": "Confirm your password",
+    "submit": "Complete setup",
+    "submitting": "Creating admin…"
+  }
+}

@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react"
+import { useTranslation } from "react-i18next"
 import { Info, Radio, Search } from "lucide-react"
 import { Input } from "@/components/ui/input"
 import { Card, CardContent } from "@/components/ui/card"
@@ -17,16 +18,17 @@ import type { EventType } from "@/services/api/event-types/types"
 /** Group event types by category, preserving a stable alphabetical order. */
 function groupByCategory(types: EventType[]): [string, EventType[]][] {
   const groups = new Map<string, EventType[]>()
-  for (const t of types) {
-    const key = t.category || "OTHER"
+  for (const type of types) {
+    const key = type.category || "OTHER"
     const bucket = groups.get(key)
-    if (bucket) bucket.push(t)
-    else groups.set(key, [t])
+    if (bucket) bucket.push(type)
+    else groups.set(key, [type])
   }
   return [...groups.entries()].sort(([a], [b]) => a.localeCompare(b))
 }
 
 export default function EventTypesPage({ standalone = true }: { standalone?: boolean }) {
+  const { t } = useTranslation()
   const { data, isLoading, isError } = useEventTypes()
   const { data: tenantConfigs } = useTenantEventTypes()
   const setTenantEventType = useSetTenantEventType()
@@ -46,8 +48,8 @@ export default function EventTypesPage({ standalone = true }: { standalone?: boo
     setTenantEventType.mutate(
       { event_type_id: eventType.uuid, enabled },
       {
-        onSuccess: () => showSuccess(`${eventType.key} ${enabled ? "enabled" : "disabled"}`),
-        onError: (error) => showError(error, "Failed to update event"),
+        onSuccess: () => showSuccess(t(enabled ? "eventTypes.page.toast.enabled" : "eventTypes.page.toast.disabled", { key: eventType.key })),
+        onError: (error) => showError(error, t("eventTypes.page.toast.updateFailed")),
       },
     )
   }
@@ -57,10 +59,10 @@ export default function EventTypesPage({ standalone = true }: { standalone?: boo
     const term = search.trim().toLowerCase()
     const filtered = term
       ? all.filter(
-          (t) =>
-            t.key.toLowerCase().includes(term) ||
-            t.category.toLowerCase().includes(term) ||
-            t.description.toLowerCase().includes(term),
+          (type) =>
+            type.key.toLowerCase().includes(term) ||
+            type.category.toLowerCase().includes(term) ||
+            type.description.toLowerCase().includes(term),
         )
       : all
     return groupByCategory(filtered)
@@ -71,9 +73,7 @@ export default function EventTypesPage({ standalone = true }: { standalone?: boo
       <Alert>
         <Info className="mt-0.5 size-4 shrink-0" />
         <AlertDescription>
-          This is a tenant-wide master switch. Disabling an event stops it at the source — it
-          won't reach any webhook or the message broker, regardless of individual subscriptions.
-          Events are enabled by default.
+          {t("eventTypes.page.masterSwitchNotice")}
         </AlertDescription>
       </Alert>
 
@@ -82,7 +82,7 @@ export default function EventTypesPage({ standalone = true }: { standalone?: boo
         <Input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search event types by key, category, or description…"
+          placeholder={t("eventTypes.page.searchPlaceholder")}
           className="pl-9"
         />
       </div>
@@ -102,17 +102,17 @@ export default function EventTypesPage({ standalone = true }: { standalone?: boo
       )}
 
       {isError && (
-        <p className="py-8 text-center text-sm text-destructive">Failed to load event types</p>
+        <p className="py-8 text-center text-sm text-destructive">{t("eventTypes.page.loadFailed")}</p>
       )}
 
       {data && groups.length === 0 && (
         <EmptyState
           icon={Radio}
-          title={search ? "No matching event types" : "No event types"}
+          title={search ? t("eventTypes.page.empty.noMatchTitle") : t("eventTypes.page.empty.noneTitle")}
           description={
             search
-              ? "No event types match your search. Try a different key or category."
-              : "No event types are available for this tenant."
+              ? t("eventTypes.page.empty.noMatchDescription")
+              : t("eventTypes.page.empty.noneDescription")
           }
         />
       )}
@@ -123,33 +123,33 @@ export default function EventTypesPage({ standalone = true }: { standalone?: boo
             <InformationCard
               key={category}
               title={category}
-              description={`${types.length} event type${types.length === 1 ? "" : "s"}`}
+              description={t("eventTypes.page.categoryCount", { count: types.length })}
             >
               <div className="divide-y divide-border/60">
-                {types.map((t) => {
-                  const enabled = isEnabled(t.uuid)
+                {types.map((type) => {
+                  const enabled = isEnabled(type.uuid)
                   return (
                     <div
-                      key={t.uuid}
+                      key={type.uuid}
                       className="flex items-center justify-between gap-4 py-3 first:pt-0 last:pb-0"
                     >
                       <div className={cn("min-w-0 space-y-1", !enabled && "opacity-50")}>
                         <div className="flex items-center gap-2">
                           <code className="rounded bg-muted px-2 py-0.5 font-mono text-sm font-medium">
-                            {t.key}
+                            {type.key}
                           </code>
-                          {t.version > 1 && (
-                            <span className="text-xs text-muted-foreground">v{t.version}</span>
+                          {type.version > 1 && (
+                            <span className="text-xs text-muted-foreground">{t("eventTypes.page.version", { version: type.version })}</span>
                           )}
                         </div>
-                        {t.description && (
-                          <p className="text-sm text-muted-foreground">{t.description}</p>
+                        {type.description && (
+                          <p className="text-sm text-muted-foreground">{type.description}</p>
                         )}
                       </div>
                       <Switch
                         checked={enabled}
-                        onCheckedChange={(checked) => handleToggle(t, checked)}
-                        aria-label={`${enabled ? "Disable" : "Enable"} ${t.key}`}
+                        onCheckedChange={(checked) => handleToggle(type, checked)}
+                        aria-label={t(enabled ? "eventTypes.page.disableAria" : "eventTypes.page.enableAria", { key: type.key })}
                       />
                     </div>
                   )
@@ -168,8 +168,8 @@ export default function EventTypesPage({ standalone = true }: { standalone?: boo
     <DetailsContainer>
       <PageContainer>
         <PageHeader
-          title="Event Types"
-          description="The catalog of events the system can emit. Toggle an event off to stop it from being delivered to any webhook or message broker for this tenant."
+          title={t("eventTypes.page.title")}
+          description={t("eventTypes.page.description")}
         />
         {content}
       </PageContainer>

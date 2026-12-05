@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react"
 import { ExternalLink, ShieldCheck } from "lucide-react"
+import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -31,6 +32,7 @@ interface StepUpDialogProps {
  * the global step-up interceptor, admin actions (assign role, delete user, …).
  */
 export function StepUpDialog({ open, onOpenChange, onVerified, onCancel, title, description }: StepUpDialogProps) {
+  const { t } = useTranslation()
   const { showError } = useToast()
   const identityUrl = useAppSelector((state) => state.tenant.identityUrl)
   const [challengeToken, setChallengeToken] = useState("")
@@ -78,7 +80,7 @@ export function StepUpDialog({ open, onOpenChange, onVerified, onCancel, title, 
     onError: () => undefined,
   })
   const verifyError = verifyMutation.error
-    ? (verifyMutation.error instanceof Error ? verifyMutation.error.message : "Verification failed. Try again.")
+    ? (verifyMutation.error instanceof Error ? verifyMutation.error.message : t("components.stepUp.verifyFailed"))
     : null
 
   // Reset and request a fresh challenge each time the dialog opens.
@@ -124,22 +126,22 @@ export function StepUpDialog({ open, onOpenChange, onVerified, onCancel, title, 
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <ShieldCheck className="size-5 text-muted-foreground" />
-            {title ?? "Confirm it's you"}
+            {title ?? t("components.stepUp.title")}
           </DialogTitle>
           <DialogDescription>
-            {description ?? "This is a sensitive action. Verify with a second factor to continue."}
+            {description ?? t("components.stepUp.description")}
           </DialogDescription>
         </DialogHeader>
 
         {challengeMutation.isPending ? (
-          <p className="py-8 text-center text-sm text-muted-foreground">Preparing verification…</p>
+          <p className="py-8 text-center text-sm text-muted-foreground">{t("components.stepUp.preparing")}</p>
         ) : methods.length === 0 ? (
           <div className="flex flex-col items-center gap-3 py-6 text-center">
             <p className="text-sm text-muted-foreground">
-              No second factor is available on your account. Set one up to perform this action.
+              {t("components.stepUp.noFactor")}
             </p>
             <Button variant="outline" size="sm" onClick={() => openIdentityAccount(identityUrl, "mfa")}>
-              Set up a second factor
+              {t("components.stepUp.setUpFactor")}
               <ExternalLink className="ml-2 size-3.5" />
             </Button>
           </div>
@@ -147,7 +149,7 @@ export function StepUpDialog({ open, onOpenChange, onVerified, onCancel, title, 
           <div className="space-y-4">
             {methods.length > 1 && (
               <div className="space-y-2">
-                <Label id="stepup-method-label">Verification method</Label>
+                <Label id="stepup-method-label">{t("components.stepUp.method")}</Label>
                 <div className="grid gap-2" role="radiogroup" aria-labelledby="stepup-method-label">
                   {methods.map((m) => {
                     const Icon = METHOD_META[m].icon
@@ -175,28 +177,28 @@ export function StepUpDialog({ open, onOpenChange, onVerified, onCancel, title, 
 
             {isWebAuthn ? (
               <p className="rounded-lg border bg-muted/40 p-3 text-sm text-muted-foreground">
-                Use your passkey to continue.
+                {t("components.stepUp.passkeyHint")}
               </p>
             ) : (
               <>
                 {method === "sms" && (
                   <Button variant="outline" size="sm" onClick={() => smsMutation.mutate()} disabled={smsMutation.isPending}>
-                    {smsMutation.isPending ? "Sending…" : smsSent ? "Resend code" : "Send code to my phone"}
+                    {smsMutation.isPending ? t("components.stepUp.sending") : smsSent ? t("components.stepUp.resendCode") : t("components.stepUp.sendSms")}
                   </Button>
                 )}
                 {method === "email_otp" && (
                   <Button variant="outline" size="sm" onClick={() => emailOtpMutation.mutate()} disabled={emailOtpMutation.isPending}>
-                    {emailOtpMutation.isPending ? "Sending…" : emailOtpSent ? "Resend code" : "Send code to my email"}
+                    {emailOtpMutation.isPending ? t("components.stepUp.sending") : emailOtpSent ? t("components.stepUp.resendCode") : t("components.stepUp.sendEmail")}
                   </Button>
                 )}
 
                 <div className="space-y-2">
-                  <Label htmlFor="stepup-code">{numeric ? `${meta?.label} code` : (meta?.label ?? "Code")}</Label>
+                  <Label htmlFor="stepup-code">{numeric ? t("components.stepUp.methodCode", { method: meta?.label }) : (meta?.label ?? t("components.stepUp.code"))}</Label>
                   <Input
                     id="stepup-code"
                     inputMode={numeric ? "numeric" : "text"}
                     autoComplete="one-time-code"
-                    placeholder={numeric ? "000000" : "Enter one backup code"}
+                    placeholder={numeric ? "000000" : t("components.stepUp.backupPlaceholder")}
                     className={numeric ? "font-mono tracking-[0.4em] text-center" : "font-mono"}
                     value={code}
                     aria-invalid={verifyError ? true : undefined}
@@ -205,7 +207,7 @@ export function StepUpDialog({ open, onOpenChange, onVerified, onCancel, title, 
                   />
                   {method === "backup_code" && (
                     <p className="text-xs text-muted-foreground">
-                      Enter a single code from your saved list — each one works only once.
+                      {t("components.stepUp.backupHint")}
                     </p>
                   )}
                 </div>
@@ -220,11 +222,11 @@ export function StepUpDialog({ open, onOpenChange, onVerified, onCancel, title, 
         )}
 
         <DialogFooter>
-          <Button variant="ghost" onClick={() => handleOpenChange(false)}>Cancel</Button>
+          <Button variant="ghost" onClick={() => handleOpenChange(false)}>{t("common.actions.cancel")}</Button>
           <Button onClick={() => verifyMutation.mutate()} disabled={!canSubmit}>
             {verifyMutation.isPending
-              ? (isWebAuthn ? "Waiting for device…" : "Verifying…")
-              : (isWebAuthn ? "Use passkey" : "Verify")}
+              ? (isWebAuthn ? t("components.stepUp.waitingForDevice") : t("components.stepUp.verifying"))
+              : (isWebAuthn ? t("components.stepUp.usePasskey") : t("components.stepUp.verify"))}
           </Button>
         </DialogFooter>
       </DialogContent>

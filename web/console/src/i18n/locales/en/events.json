@@ -1,0 +1,11 @@
+{
+  "page": {
+    "title": "Events & Webhooks",
+    "description": "Manage webhook endpoints, event routing to message brokers, and the event type catalog.",
+    "tabs": {
+      "webhooks": "Webhooks",
+      "routes": "Event Routes",
+      "types": "Event Types"
+    }
+  }
+}

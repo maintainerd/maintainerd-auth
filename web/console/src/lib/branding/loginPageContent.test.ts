@@ -107,8 +107,8 @@ describe("loginPageContent", () => {
       auth_ui_template: "centered-card",
       login_page_content: {
         login: {
-          title: "Welcome back",
-          subtitle: "Use your company account.",
+          title: { en: "Welcome back" },
+          subtitle: { en: "Use your company account." },
         },
       },
     })
@@ -133,14 +133,32 @@ describe("loginPageContent", () => {
       auth_ui_template: "centered-card",
       login_page_content: {
         login: {
-          title: "Tenant sign in",
-          subtitle: "Use your tenant account.",
+          title: { en: "Tenant sign in" },
+          subtitle: { en: "Use your tenant account." },
         },
         "invite-invalid": {
-          title: "Invite expired",
-          subtitle: "Ask your administrator for a new invite.",
+          title: { en: "Invite expired" },
+          subtitle: { en: "Ask your administrator for a new invite." },
         },
       },
+    })
+  })
+
+  it("reads the English copy of per-locale overrides and keeps the other locales on save", () => {
+    const metadata = {
+      login_page_content: {
+        login: { title: { en: "Welcome to Acme", fr: "Bienvenue chez Acme" }, subtitle: "Legacy English subtitle" },
+      },
+    }
+    const login = loginPagePreviewsFromMetadata(metadata).find((page) => page.id === "login")!
+
+    expect(login).toMatchObject({ title: "Welcome to Acme", subtitle: "Legacy English subtitle" })
+
+    const saved = loginPageContentMetadata(metadata, { ...login, title: "Hello from Acme" })
+
+    expect((saved.login_page_content as Record<string, unknown>).login).toEqual({
+      title: { en: "Hello from Acme", fr: "Bienvenue chez Acme" },
+      subtitle: { en: "Legacy English subtitle" },
     })
   })
 

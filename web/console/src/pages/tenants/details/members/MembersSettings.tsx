@@ -14,6 +14,7 @@ import { InviteMemberDialog, UpdateMemberRoleDialog } from "./MemberRoleDialogs"
 import { useToast } from "@/hooks/useToast"
 import { useAppSelector } from '@/store/hooks'
 import type { TenantMember } from "@/services/api/tenants/members"
+import { useTranslation } from "react-i18next"
 import {
   getCoreRowModel,
   useReactTable,
@@ -66,6 +67,7 @@ export function MembersSettings({ tenantId: propTenantId, isSystemTenant }: Memb
   })
   const deleteMemberMutation = useDeleteTenantMember(tenantId)
   const { showSuccess, showError } = useToast()
+  const { t } = useTranslation()
 
   // Create a simple table instance for pagination
   const columns = useMemo(() => [], [])
@@ -104,7 +106,7 @@ export function MembersSettings({ tenantId: propTenantId, isSystemTenant }: Memb
 
     try {
       await deleteMemberMutation.mutateAsync(deleteMemberDialog.memberId)
-      showSuccess("Member removed successfully")
+      showSuccess(t("tenants.members.settings.removed"))
       setDeleteMemberDialog({ open: false, memberId: null, memberName: null, username: null })
     } catch (error) {
       showError(error)
@@ -114,8 +116,8 @@ export function MembersSettings({ tenantId: propTenantId, isSystemTenant }: Memb
   return (
     <>
       <InformationCard
-        title="Tenant Members"
-        description="Manage users who have access to this tenant"
+        title={t("tenants.members.settings.title")}
+        description={t("tenants.members.settings.description")}
         icon={Users}
       >
         <div className="space-y-4">
@@ -124,7 +126,7 @@ export function MembersSettings({ tenantId: propTenantId, isSystemTenant }: Memb
             <div className="relative w-full max-w-sm">
               <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
               <Input
-                placeholder="Search members…"
+                placeholder={t("tenants.members.settings.searchPlaceholder")}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="pl-8"
@@ -134,11 +136,11 @@ export function MembersSettings({ tenantId: propTenantId, isSystemTenant }: Memb
               <div className="flex gap-2">
                 <Button size="sm" variant="outline" className="gap-2" onClick={() => setInviteOpen(true)}>
                   <Mail className="h-4 w-4" />
-                  Invite
+                  {t("tenants.members.settings.invite")}
                 </Button>
                 <Button size="sm" className="gap-2" onClick={() => setAddMemberDialogOpen(true)}>
                   <Plus className="h-4 w-4" />
-                  Add Member
+                  {t("tenants.members.add.submit")}
                 </Button>
               </div>
             )}
@@ -154,16 +156,16 @@ export function MembersSettings({ tenantId: propTenantId, isSystemTenant }: Memb
             {error && (
               <EmptyState
                 icon={AlertCircle}
-                title="Failed to load members"
-                description="Refresh the page or try again in a moment."
+                title={t("tenants.members.settings.loadErrorTitle")}
+                description={t("tenants.members.settings.loadErrorDescription")}
               />
             )}
 
             {filteredData && filteredData.length === 0 && (
               <EmptyState
                 icon={Users}
-                title={searchQuery ? "No members found" : "No members yet"}
-                description={searchQuery ? "No members match your search." : "Add members to give users access to this tenant."}
+                title={searchQuery ? t("tenants.members.settings.noResultsTitle") : t("tenants.members.settings.emptyTitle")}
+                description={searchQuery ? t("tenants.members.settings.noResultsDescription") : t("tenants.members.settings.emptyDescription")}
               />
             )}
 
@@ -243,13 +245,13 @@ export function MembersSettings({ tenantId: propTenantId, isSystemTenant }: Memb
           }
         }}
         onConfirm={handleDeleteMember}
-        title="Remove Member"
+        title={t("tenants.members.item.remove")}
         description={
           deleteMemberDialog.memberName
-            ? `Are you sure you want to remove "${deleteMemberDialog.memberName}" from this tenant?`
-            : "Are you sure you want to remove this member from the tenant?"
+            ? t("tenants.members.settings.removeNamed", { name: deleteMemberDialog.memberName })
+            : t("tenants.members.settings.removeUnnamed")
         }
-        confirmationText="Their account in this tenant is deactivated and every session it holds is signed out. Add them again to restore access."
+        confirmationText={t("tenants.members.settings.removeConfirmation")}
         itemName={deleteMemberDialog.username || ""}
         isDeleting={deleteMemberMutation.isPending}
       />

@@ -7,6 +7,7 @@ import {
 } from "@/hooks/useWorkloadIdentity"
 import { useToast } from "@/hooks/useToast"
 import type { WorkloadIdentityFederation } from "@/services/api/workload-identity/types"
+import { useTranslation } from "react-i18next"
 
 interface WorkloadIdentityActionsProps {
   federation: WorkloadIdentityFederation
@@ -14,6 +15,7 @@ interface WorkloadIdentityActionsProps {
 
 export function WorkloadIdentityActions({ federation }: WorkloadIdentityActionsProps) {
   const navigate = useNavigate()
+  const { t } = useTranslation()
   const { showSuccess, showError } = useToast()
   const updateMutation = useUpdateWorkloadIdentity()
   const deleteMutation = useDeleteWorkloadIdentity()
@@ -40,7 +42,7 @@ export function WorkloadIdentityActions({ federation }: WorkloadIdentityActionsP
           is_active: isActive,
         },
       })
-      showSuccess(`Federation ${isActive ? "activated" : "deactivated"}`)
+      showSuccess(isActive ? t("workloadIdentity.actions.activated") : t("workloadIdentity.actions.deactivated"))
     } catch (error) {
       showError(error)
     }
@@ -49,13 +51,13 @@ export function WorkloadIdentityActions({ federation }: WorkloadIdentityActionsP
   const items: RowActionItem[] = [
     {
       key: "view",
-      label: "View Details",
+      label: t("workloadIdentity.actions.view"),
       icon: Eye,
       onSelect: () => navigate(`/workload-identity/${federationId}`),
     },
     {
       key: "edit",
-      label: "Edit Federation",
+      label: t("workloadIdentity.actions.edit"),
       icon: Edit,
       onSelect: () => navigate(`/workload-identity/${federationId}/edit`),
     },
@@ -63,54 +65,51 @@ export function WorkloadIdentityActions({ federation }: WorkloadIdentityActionsP
       ? [
           {
             key: "deactivate",
-            label: "Deactivate Federation",
+            label: t("workloadIdentity.actions.deactivate"),
             icon: Pause,
             // Red, like every other deactivate in the app: it locks a live workload
             // out. Activate is not destructive.
             destructive: true,
             onSelect: () => setActive(false),
             confirm: {
-              title: "Deactivate Federation",
+              title: t("workloadIdentity.actions.deactivate"),
               // Deactivation is the kill switch for a keyless credential, so say
               // plainly what stops working.
-              description:
-                "Workloads matching this federation will immediately stop being able to exchange their tokens for access tokens. Existing access tokens remain valid until they expire.",
-              confirmText: "Deactivate",
+              description: t("workloadIdentity.actions.deactivateDescription"),
+              confirmText: t("workloadIdentity.actions.deactivateConfirm"),
             },
           } satisfies RowActionItem,
         ]
       : [
           {
             key: "activate",
-            label: "Activate Federation",
+            label: t("workloadIdentity.actions.activate"),
             icon: Play,
             onSelect: () => setActive(true),
             confirm: {
-              title: "Activate Federation",
-              description:
-                "Workloads matching this federation's subject pattern will be able to exchange their tokens for access tokens scoped to the mapped client.",
-              confirmText: "Activate",
+              title: t("workloadIdentity.actions.activate"),
+              description: t("workloadIdentity.actions.activateDescription"),
+              confirmText: t("workloadIdentity.actions.activateConfirm"),
             },
           } satisfies RowActionItem,
         ]),
     {
       key: "delete",
-      label: "Delete Federation",
+      label: t("workloadIdentity.actions.delete"),
       icon: Trash2,
       destructive: true,
       separatorBefore: true,
       onSelect: async () => {
         try {
           await deleteMutation.mutateAsync(federationId)
-          showSuccess("Federation deleted successfully")
+          showSuccess(t("workloadIdentity.actions.deleted"))
         } catch (error) {
           showError(error)
         }
       },
       confirm: {
-        title: "Delete Federation",
-        description:
-          "This action cannot be undone. Any workload relying on this federation will immediately lose its ability to authenticate.",
+        title: t("workloadIdentity.actions.delete"),
+        description: t("workloadIdentity.actions.deleteDescription"),
         // Type-to-confirm: this instantly breaks machine authentication for a live
         // workload, with no credential to fall back on.
         destructive: true,

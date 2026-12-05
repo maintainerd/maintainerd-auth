@@ -1,7 +1,8 @@
 import type { ColumnDef } from "@tanstack/react-table"
 import { FileText, ShieldAlert, ShieldCheck } from "lucide-react"
-import { formatDistanceToNow } from "date-fns"
 import { Badge } from "@/components/ui/badge"
+import i18n from "@/i18n"
+import { EMPTY_VALUE, formatDateTime, formatRelative } from "@/lib/format"
 import { DataTableColumnHeader } from "@/components/data-table"
 import type { AuditLogEntry } from "@/services/api/audit-log/types"
 import { formatAuditActor } from "../formatActor"
@@ -22,7 +23,7 @@ export const auditLogColumns: ColumnDef<AuditLogEntry>[] = [
   {
     id: "action",
     accessorKey: "action",
-    header: ({ column }) => <DataTableColumnHeader column={column} title="Action" />,
+    header: ({ column }) => <DataTableColumnHeader column={column} title={i18n.t("auditLog.columns.action")} />,
     cell: ({ row }) => {
       const entry = row.original
       return (
@@ -43,7 +44,7 @@ export const auditLogColumns: ColumnDef<AuditLogEntry>[] = [
   {
     id: "outcome",
     accessorKey: "outcome",
-    header: ({ column }) => <DataTableColumnHeader column={column} title="Outcome" />,
+    header: ({ column }) => <DataTableColumnHeader column={column} title={i18n.t("auditLog.columns.outcome")} />,
     cell: ({ row }) => (
       <div className="px-3 py-1">
         <Badge
@@ -57,7 +58,7 @@ export const auditLogColumns: ColumnDef<AuditLogEntry>[] = [
   },
   {
     id: "actor",
-    header: ({ column }) => <DataTableColumnHeader column={column} title="Actor" />,
+    header: ({ column }) => <DataTableColumnHeader column={column} title={i18n.t("auditLog.columns.actor")} />,
     enableSorting: false,
     cell: ({ row }) => {
       const actor = formatAuditActor(row.original)
@@ -74,37 +75,41 @@ export const auditLogColumns: ColumnDef<AuditLogEntry>[] = [
   {
     id: "resource_id",
     accessorKey: "resource_id",
-    header: ({ column }) => <DataTableColumnHeader column={column} title="Resource ID" />,
-    cell: ({ row }) => (
-      <div className="px-3 py-1">
-        <span className="font-mono text-xs text-muted-foreground">
-          {row.original.resource_id ? `${row.original.resource_id.slice(0, 8)}...` : "—"}
-        </span>
-      </div>
-    ),
+    header: ({ column }) => <DataTableColumnHeader column={column} title={i18n.t("auditLog.columns.resourceId")} />,
+    cell: ({ row }) => {
+      const resourceId = row.original.resource_id ? `${row.original.resource_id.slice(0, 8)}...` : EMPTY_VALUE
+      return (
+        <div className="px-3 py-1">
+          <span className="font-mono text-xs text-muted-foreground">
+            {resourceId}
+          </span>
+        </div>
+      )
+    },
   },
   {
     id: "ip_address",
     accessorKey: "ip_address",
-    header: ({ column }) => <DataTableColumnHeader column={column} title="IP Address" />,
+    header: ({ column }) => <DataTableColumnHeader column={column} title={i18n.t("auditLog.columns.ipAddress")} />,
     cell: ({ row }) => (
       <div className="px-3 py-1">
-        <span className="font-mono text-sm">{row.original.ip_address || "—"}</span>
+        <span className="font-mono text-sm">{row.original.ip_address || EMPTY_VALUE}</span>
       </div>
     ),
   },
   {
     id: "created_at",
     accessorKey: "created_at",
-    header: ({ column }) => <DataTableColumnHeader column={column} title="Timestamp" />,
+    header: ({ column }) => <DataTableColumnHeader column={column} title={i18n.t("auditLog.columns.timestamp")} />,
     cell: ({ row }) => {
       const createdAt = new Date(row.original.created_at)
+      const createdAtLabel = formatDateTime(createdAt, "dateTimeNumeric")
       return (
         <div className="flex flex-col gap-1 px-3 py-1">
           <span className="text-sm font-medium">
-            {formatDistanceToNow(createdAt, { addSuffix: true })}
+            {formatRelative(createdAt)}
           </span>
-          <span className="text-xs text-muted-foreground">{createdAt.toLocaleString()}</span>
+          <span className="text-xs text-muted-foreground">{createdAtLabel}</span>
         </div>
       )
     },

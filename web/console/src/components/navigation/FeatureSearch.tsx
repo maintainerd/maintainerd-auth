@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react"
 import { useNavigate } from "react-router-dom"
 import { Search } from "lucide-react"
+import { useTranslation } from "react-i18next"
 
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
@@ -46,6 +47,7 @@ function scoreFeature(feat: (typeof featureIndex.categories)[number]["features"]
 // never calls the API — there is nothing to load, and the index is the single
 // place new pages register themselves for search.
 export function FeatureSearch({ className }: { className?: string }) {
+  const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState("")
   const navigate = useNavigate()
@@ -113,15 +115,15 @@ export function FeatureSearch({ className }: { className?: string }) {
             variant="ghost"
             role="combobox"
             aria-expanded={open}
-            aria-label="Search features"
+            aria-label={t("components.featureSearch.label")}
             className="h-10 w-full gap-2 border border-[var(--md-top-search-border)] bg-[var(--md-top-search-bg)] px-3 text-sm text-[var(--md-top-search-text)] hover:bg-[var(--md-top-search-hover)] hover:text-[var(--md-top-search-text)] data-[state=open]:bg-[var(--md-top-search-hover)] data-[state=open]:text-[var(--md-top-search-text)]"
           >
             <Search className="size-4 shrink-0 opacity-60" />
             <span className="hidden min-w-0 flex-1 truncate text-left font-medium md:inline">
-              Search features
+              {t("components.featureSearch.label")}
             </span>
             <kbd className="hidden h-5 items-center gap-0.5 rounded border border-[var(--md-top-search-border)] bg-[var(--md-top-search-hover)] px-1.5 font-sans text-[10px] opacity-60 md:inline-flex">
-              ⌘K
+              {t("components.featureSearch.shortcut")}
             </kbd>
           </Button>
         </PopoverTrigger>
@@ -131,17 +133,17 @@ export function FeatureSearch({ className }: { className?: string }) {
             <CommandInput
               value={query}
               onValueChange={setQuery}
-              placeholder="Search features…"
+              placeholder={t("components.featureSearch.placeholder")}
               // eslint-disable-next-line jsx-a11y/no-autofocus -- the search popover opens to type a query
               autoFocus
             />
             <CommandList>
               {!query ? (
                 <p className="py-6 text-center text-sm text-muted-foreground">
-                  Type to search features.
+                  {t("components.featureSearch.hint")}
                 </p>
               ) : results.scored.length === 0 ? (
-                <CommandEmpty>No feature found.</CommandEmpty>
+                <CommandEmpty>{t("components.featureSearch.empty")}</CommandEmpty>
               ) : (
                 [...results.grouped.entries()].map(([category, items]) => (
                   <CommandGroup key={category} heading={category}>

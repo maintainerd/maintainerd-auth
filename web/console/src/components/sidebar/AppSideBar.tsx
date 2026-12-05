@@ -1,21 +1,23 @@
 import * as React from "react"
+import { useTranslation } from "react-i18next"
 import { NavMain } from "@/components/sidebar/NavMain"
 import {
   Sidebar,
   SidebarContent,
 } from "@/components/ui/sidebar"
-import { data } from "./constants"
+import { data, translateNavSections } from "./constants"
 import { useCanAccess } from "@/hooks/useAccess"
 
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   // Only what the caller may open (UIX-009); empty sections drop out.
   const canAccess = useCanAccess()
+  const { t } = useTranslation()
   const sections = React.useMemo(
     () =>
-      data.navSections
+      translateNavSections(data.navSections, t)
         .map((section) => ({ ...section, items: section.items.filter((item) => canAccess(item.route)) }))
         .filter((section) => section.items.length > 0),
-    [canAccess],
+    [canAccess, t],
   )
   return (
     <Sidebar

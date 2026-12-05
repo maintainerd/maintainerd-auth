@@ -9,7 +9,8 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { User, Shield, Trash2, MoreHorizontal, ArrowRightLeft } from "lucide-react"
 import { ListingItemCard, ListingItemMeta } from "@/components/details"
-import { format } from "date-fns"
+import { useTranslation } from "react-i18next"
+import { formatDateTime } from "@/lib/format"
 import type { TenantMember } from "@/services/api/tenants/members"
 
 interface MemberItemProps {
@@ -20,6 +21,7 @@ interface MemberItemProps {
 }
 
 export function MemberItem({ member, onUpdateRole, onDelete, onTransferOwnership }: MemberItemProps) {
+  const { t } = useTranslation()
   return (
     <ListingItemCard
       icon={User}
@@ -28,7 +30,7 @@ export function MemberItem({ member, onUpdateRole, onDelete, onTransferOwnership
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button data-md-icon-action-button variant="ghost" size="icon-sm" className="p-0">
-                <span className="sr-only">Open menu</span>
+                <span className="sr-only">{t("common.actions.openMenu")}</span>
                 <MoreHorizontal className="h-4 w-4" />
               </Button>
             </DropdownMenuTrigger>
@@ -36,14 +38,14 @@ export function MemberItem({ member, onUpdateRole, onDelete, onTransferOwnership
               {onTransferOwnership && (
                 <DropdownMenuItem onClick={onTransferOwnership}>
                   <ArrowRightLeft className="mr-2 h-4 w-4" />
-                  Transfer Ownership
+                  {t("tenants.members.item.transferOwnership")}
                 </DropdownMenuItem>
               )}
               {onTransferOwnership && (onUpdateRole || onDelete) && <DropdownMenuSeparator />}
               {onUpdateRole && (
                 <DropdownMenuItem onClick={onUpdateRole}>
                   <Shield className="mr-2 h-4 w-4" />
-                  Update Role
+                  {t("tenants.members.item.updateRole")}
                 </DropdownMenuItem>
               )}
               {onUpdateRole && onDelete && <DropdownMenuSeparator />}
@@ -53,7 +55,7 @@ export function MemberItem({ member, onUpdateRole, onDelete, onTransferOwnership
                   className="text-destructive"
                 >
                   <Trash2 className="mr-2 h-4 w-4" />
-                  Remove Member
+                  {t("tenants.members.item.remove")}
                 </DropdownMenuItem>
               )}
             </DropdownMenuContent>
@@ -72,7 +74,7 @@ export function MemberItem({ member, onUpdateRole, onDelete, onTransferOwnership
           </Badge>
           {member.user.status === 'active' && (
             <Badge variant="outline" className="text-xs">
-              Active
+              {t("tenants.members.item.active")}
             </Badge>
           )}
         </div>
@@ -84,7 +86,7 @@ export function MemberItem({ member, onUpdateRole, onDelete, onTransferOwnership
           {member.user.phone && (
             <span>{member.user.phone}</span>
           )}
-          <span>Added: {format(new Date(member.created_at), "MMM d, yyyy")}</span>
+          <span>{t("tenants.members.item.added", { date: formatDateTime(member.created_at, "date") })}</span>
         </ListingItemMeta>
       </div>
     </ListingItemCard>

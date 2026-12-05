@@ -1,4 +1,5 @@
 import { useNavigate } from "react-router-dom"
+import { useTranslation } from "react-i18next"
 import { Shield } from "lucide-react"
 import { InformationCard } from "@/components/card"
 import { EmptyState, ListSkeleton, ListingItemCard } from "@/components/details"
@@ -7,23 +8,24 @@ import { usePolicyRoles } from "@/hooks/useRolePolicies"
 
 /** The roles a policy is attached to (IAM-008, UIX-007). Changed from the role's page. */
 export function PolicyRolesTab({ policyId }: { policyId: string }) {
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const { data: roles, isLoading, isError } = usePolicyRoles(policyId)
 
   return (
-    <InformationCard title="Attached Roles" description="Roles whose users are principals of this policy" icon={Shield}>
+    <InformationCard title={t("policies.rolesTab.title")} description={t("policies.rolesTab.description")} icon={Shield}>
       <div className="space-y-2">
         {isLoading && <ListSkeleton />}
-        {isError && <EmptyState icon={Shield} title="Couldn't load the roles" description="Try again in a moment." />}
+        {isError && <EmptyState icon={Shield} title={t("policies.rolesTab.loadFailedTitle")} description={t("policies.rolesTab.loadFailedDescription")} />}
         {roles?.length === 0 && (
-          <EmptyState icon={Shield} title="No roles" description="Attach this policy from a role's Policies tab." />
+          <EmptyState icon={Shield} title={t("policies.rolesTab.emptyTitle")} description={t("policies.rolesTab.emptyDescription")} />
         )}
         {roles?.map((role) => (
           <ListingItemCard key={role.role_id} icon={Shield}>
             <button
               type="button"
               className="min-w-0 space-y-1 text-left"
-              onClick={() => navigate(`/roles/${role.role_id}?tab=policies`, { state: { from: `/policies/${policyId}`, backLabel: "Back to Policy Details" } })}
+              onClick={() => navigate(`/roles/${role.role_id}?tab=policies`, { state: { from: `/policies/${policyId}`, backLabel: t("policies.details.backToPolicyDetails") } })}
             >
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-sm font-medium">{role.name}</span>

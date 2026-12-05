@@ -1,10 +1,11 @@
 import { useParams, useNavigate } from "react-router-dom"
-import { format } from "date-fns"
+import { useTranslation } from "react-i18next"
 import { ShieldCheck, ShieldAlert, MapPin, Clock, Activity, FileText } from "lucide-react"
 import { DetailLayout, StatusBadge, type DetailAttribute } from "@/components/details"
 import { DetailHeaderCard } from "@/components/details"
 import { InformationCard } from "@/components/card/InformationCard"
 import { useAuthEvent } from "@/hooks/useAuthEvents"
+import { formatDateTime } from "@/lib/format"
 
 function InfoRow({ label, value }: { label: string; value: React.ReactNode }) {
   return (
@@ -18,28 +19,29 @@ function InfoRow({ label, value }: { label: string; value: React.ReactNode }) {
 }
 
 export default function AuthEventDetailsPage() {
+  const { t } = useTranslation()
   const { eventId } = useParams<{ eventId: string }>()
   const navigate = useNavigate()
 
   const { data: event, isLoading, isError, error } = useAuthEvent(eventId || "")
 
   const attributes: DetailAttribute[] = [
-    { icon: Activity, label: "Category", value: event?.category ?? "" },
-    { icon: event?.severity === "CRITICAL" ? ShieldAlert : ShieldCheck, label: "Severity", value: event?.severity ?? "" },
-    { icon: ShieldCheck, label: "Result", value: event?.result ?? "" },
-    { icon: MapPin, label: "IP Address", value: event?.ip_address ?? "" },
-    { icon: Clock, label: "Timestamp", value: event ? format(new Date(event.created_at), "PPpp") : "" },
+    { icon: Activity, label: t("logMonitoring.details.category"), value: event?.category ?? "" },
+    { icon: event?.severity === "CRITICAL" ? ShieldAlert : ShieldCheck, label: t("logMonitoring.details.severity"), value: event?.severity ?? "" },
+    { icon: ShieldCheck, label: t("logMonitoring.details.result"), value: event?.result ?? "" },
+    { icon: MapPin, label: t("logMonitoring.details.ipAddress"), value: event?.ip_address ?? "" },
+    { icon: Clock, label: t("logMonitoring.details.timestamp"), value: event ? formatDateTime(event.created_at, "dateTimeSeconds") : "" },
   ]
 
   return (
     <DetailLayout
-      backLabel="Back to Monitoring"
+      backLabel={t("logMonitoring.details.backLabel")}
       onBack={() => navigate(`/monitoring?tab=logs`)}
       isLoading={isLoading}
       error={error}
       isError={isError || !event}
-      notFoundTitle="Event not found"
-      notFoundDescription="The auth event you're looking for doesn't exist or may have been removed."
+      notFoundTitle={t("logMonitoring.details.notFoundTitle")}
+      notFoundDescription={t("logMonitoring.details.notFoundDescription")}
     >
       {event && (
         <>
@@ -51,27 +53,27 @@ export default function AuthEventDetailsPage() {
           />
 
           <InformationCard
-            title="Event Details"
+            title={t("logMonitoring.details.card.title")}
             icon={FileText}
-            description="Full information about this authentication event."
+            description={t("logMonitoring.details.card.description")}
           >
             <dl className="space-y-4">
-              <InfoRow label="Event ID" value={<span className="font-mono text-xs break-all">{event.auth_event_id}</span>} />
+              <InfoRow label={t("logMonitoring.details.eventId")} value={<span className="font-mono text-xs break-all">{event.auth_event_id}</span>} />
               {event.error_reason && (
                 <InfoRow
-                  label="Error reason"
+                  label={t("logMonitoring.details.errorReason")}
                   value={<span className="text-destructive">{event.error_reason}</span>}
                 />
               )}
               {event.user_agent && (
-                <InfoRow label="User agent" value={<span className="break-all text-xs">{event.user_agent}</span>} />
+                <InfoRow label={t("logMonitoring.details.userAgent")} value={<span className="break-all text-xs">{event.user_agent}</span>} />
               )}
               {event.trace_id && (
-                <InfoRow label="Trace ID" value={<code className="text-xs">{event.trace_id}</code>} />
+                <InfoRow label={t("logMonitoring.details.traceId")} value={<code className="text-xs">{event.trace_id}</code>} />
               )}
               {event.metadata && Object.keys(event.metadata).length > 0 && (
                 <InfoRow
-                  label="Metadata"
+                  label={t("logMonitoring.details.metadata")}
                   value={
                     <pre className="max-h-48 overflow-auto rounded bg-muted p-2 text-xs">
                       {JSON.stringify(event.metadata, null, 2)}

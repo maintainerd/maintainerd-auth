@@ -1,5 +1,6 @@
 import { useState } from "react"
 import { KeyRound, RefreshCw } from "lucide-react"
+import { useTranslation } from "react-i18next"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { InformationCard } from "@/components/card"
@@ -7,11 +8,14 @@ import { ConfirmationDialog, DeleteConfirmationDialog } from "@/components/dialo
 import { EmptyState, ListSkeleton, ListingItemCard, ListingItemMeta } from "@/components/details"
 import { useToast } from "@/hooks/useToast"
 import { useMarkSigningKeyCompromised, useRetireSigningKey, useRotateSigningKey, useSigningKeys } from "@/hooks/useSigningKeys"
-import { safeFormat } from "@/lib/formatDate"
+import { formatDateTime } from "@/lib/format"
 import type { SigningKey } from "@/services/api/signing-keys"
 
-// Other replicas pick up a key-set change on their next sync.
-const SYNC_NOTE = "Other servers apply the change within about a minute."
+// Other replicas pick up a key-set change on their next sync, so every success
+// message ends by saying so.
+
+const formatCreated = (value: string) => formatDateTime(value, "dateTime")
+const formatExpires = (value: string) => formatDateTime(value, "date")
 
 /**
  * The token signing key set (UIX-006): rotate, retire and mark compromised.
@@ -19,6 +23,7 @@ const SYNC_NOTE = "Other servers apply the change within about a minute."
  * The backend decides; this page explains each effect before it happens.
  */
 export function SigningKeysPanel() {
+  const { t } = useTranslation()
   const { data: keys, isLoading, isError } = useSigningKeys()
   const rotate = useRotateSigningKey()
   const retire = useRetireSigningKey()
@@ -31,7 +36,7 @@ export function SigningKeysPanel() {
   const run = async (action: () => Promise<unknown>, done: string, close: () => void) => {
     try {
       await action()
-      showSuccess(`${done} ${SYNC_NOTE}`)
+      showSuccess(done)
       close()
     } catch (error) {
       showError(error)
@@ -41,20 +46,20 @@ export function SigningKeysPanel() {
   return (
     <>
       <InformationCard
-        title="Signing Keys"
-        description="The keys every relying party trusts for this deployment's tokens."
+        title={t("security.signingKeys.title")}
+        description={t("security.signingKeys.description")}
         icon={KeyRound}
       >
         <div className="space-y-4">
           <div className="flex justify-end">
             <Button size="sm" className="gap-2" onClick={() => setConfirmRotate(true)}>
               <RefreshCw className="size-4" />
-              Rotate key
+              {t("security.signingKeys.rotateKey")}
             </Button>
           </div>
           {isLoading && <ListSkeleton />}
-          {isError && <EmptyState icon={KeyRound} title="Couldn't load the signing keys" description="Try again in a moment." />}
-          {keys?.length === 0 && <EmptyState icon={KeyRound} title="No active keys" description="Rotate to mint a signing key." />}
+          {isError && <EmptyState icon={KeyRound} title={t("security.signingKeys.loadFailedTitle")} description={t("security.signingKeys.loadFailedDescription")} />}
+          {keys?.length === 0 && <EmptyState icon={KeyRound} title={t("security.signingKeys.emptyTitle")} description={t("security.signingKeys.emptyDescription")} />}
           <div className="space-y-2">
             {keys?.map((key) => (
               <ListingItemCard
@@ -65,11 +70,11 @@ export function SigningKeysPanel() {
                     {/* The backend refuses to retire the signer: rotate first. */}
                     {!key.signing && (
                       <Button variant="outline" size="sm" onClick={() => setRetiring(key)}>
-                        Retire
+                        {t("security.signingKeys.retire")}
                       </Button>
                     )}
                     <Button variant="destructive" size="sm" onClick={() => setCompromising(key)}>
-                      Mark compromised
+                      {t("security.signingKeys.markCompromised")}
                     </Button>
                   </div>
                 }
@@ -78,13 +83,13 @@ export function SigningKeysPanel() {
                   <div className="flex flex-wrap items-center gap-2">
                     <p className="font-mono text-sm font-medium">{key.kid}</p>
                     <Badge variant={key.signing ? "default" : "secondary"} className="text-xs">
-                      {key.signing ? "Signing" : "Verifying"}
+                      {key.signing ? t("security.signingKeys.signing") : t("security.signingKeys.verifying")}
                     </Badge>
                   </div>
                   <ListingItemMeta>
                     <span>{key.algorithm}</span>
-                    <span>Created {safeFormat(key.created_at, "PP p")}</span>
-                    {key.expires_at && <span>Expires {safeFormat(key.expires_at, "PP")}</span>}
+                    <span>{t("security.signingKeys.created", { date: formatCreated(key.created_at) })}</span>
+                    {key.expires_at && <span>{t("security.signingKeys.expires", { date: formatExpires(key.expires_at) })}</span>}
                   </ListingItemMeta>
                 </div>
               </ListingItemCard>
@@ -96,38 +101,38 @@ export function SigningKeysPanel() {
       <ConfirmationDialog
         open={confirmRotate}
         onOpenChange={setConfirmRotate}
-        title="Rotate the signing key"
-        description="A new key signs tokens from now on. The current key keeps verifying the tokens it already signed."
-        confirmText="Rotate key"
+        title={t("security.signingKeys.rotateDialog.title")}
+        description={t("security.signingKeys.rotateDialog.description")}
+        confirmText={t("security.signingKeys.rotateKey")}
         isLoading={rotate.isPending}
-        onConfirm={() => run(() => rotate.mutateAsync(), "Signing key rotated.", () => setConfirmRotate(false))}
+        onConfirm={() => run(() => rotate.mutateAsync(), t("security.signingKeys.toast.rotated"), () => setConfirmRotate(false))}
       />
 
       <ConfirmationDialog
         open={!!retiring}
         onOpenChange={(open) => { if (!open) setRetiring(null) }}
-        title="Retire this key"
-        description={`Tokens signed by ${retiring?.kid ?? "this key"} stop verifying, and it is no longer published.`}
-        confirmText="Retire key"
+        title={t("security.signingKeys.retireDialog.title")}
+        description={t("security.signingKeys.retireDialog.description", { kid: retiring?.kid ?? t("security.signingKeys.retireDialog.thisKey") })}
+        confirmText={t("security.signingKeys.retireDialog.confirm")}
         variant="destructive"
         isLoading={retire.isPending}
-        onConfirm={async () => { if (retiring) await run(() => retire.mutateAsync(retiring.kid), "Key retired.", () => setRetiring(null)) }}
+        onConfirm={async () => { if (retiring) await run(() => retire.mutateAsync(retiring.kid), t("security.signingKeys.toast.retired"), () => setRetiring(null)) }}
       />
 
       <DeleteConfirmationDialog
         open={!!compromising}
         onOpenChange={(open) => { if (!open) setCompromising(null) }}
-        title="Mark key compromised"
-        description="This key stops signing and verifying everywhere, and every token it signed becomes invalid."
+        title={t("security.signingKeys.compromiseDialog.title")}
+        description={t("security.signingKeys.compromiseDialog.description")}
         confirmationText={
           compromising?.signing
-            ? "It is the signing key, so a new key is rotated in at once."
-            : "Use this only for a key that may have leaked."
+            ? t("security.signingKeys.compromiseDialog.signingNote")
+            : t("security.signingKeys.compromiseDialog.otherNote")
         }
         itemName={compromising?.kid ?? ""}
-        confirmLabel="Mark compromised"
+        confirmLabel={t("security.signingKeys.markCompromised")}
         isDeleting={compromise.isPending}
-        onConfirm={async () => { if (compromising) await run(() => compromise.mutateAsync(compromising.kid), "Key disowned.", () => setCompromising(null)) }}
+        onConfirm={async () => { if (compromising) await run(() => compromise.mutateAsync(compromising.kid), t("security.signingKeys.toast.disowned"), () => setCompromising(null)) }}
       />
     </>
   )

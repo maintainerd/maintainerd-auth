@@ -13,6 +13,7 @@
 
 import { useState } from "react"
 import { ChevronsUpDown } from "lucide-react"
+import { useTranslation } from "react-i18next"
 import { Field, FieldLabel, FieldDescription, FieldError } from "@/components/ui/field"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
@@ -64,8 +65,8 @@ export function FormSearchableSelectField({
   value,
   onValueChange,
   options = [],
-  placeholder = "Select an option",
-  emptyText = "No results found.",
+  placeholder,
+  emptyText,
   loading = false,
   error,
   description,
@@ -78,6 +79,7 @@ export function FormSearchableSelectField({
   onOpenChange,
   renderValue,
 }: FormSearchableSelectFieldProps) {
+  const { t } = useTranslation()
   const fieldId = id || label.toLowerCase().replace(/\s+/g, "-")
   const [open, setOpen] = useState(false)
   const [internalSearch, setInternalSearch] = useState("")
@@ -144,7 +146,7 @@ export function FormSearchableSelectField({
                 ? renderValue(selected)
                 : selected
                   ? selected.label
-                  : placeholder}
+                  : (placeholder ?? t("components.form.selectOption"))}
             </span>
             <ChevronsUpDown className="size-4 shrink-0 opacity-60" />
           </Button>
@@ -152,7 +154,7 @@ export function FormSearchableSelectField({
         <PopoverContent className="w-full min-w-[var(--radix-popover-trigger-width)] p-0" align="start">
           <Command shouldFilter={false}>
             <CommandInput
-              placeholder="Search…"
+              placeholder={t("components.searchableSelect.search")}
               value={searchTerm}
               onValueChange={(next) => {
                 if (isControlledSearch) onSearchChange?.(next)
@@ -161,7 +163,7 @@ export function FormSearchableSelectField({
             />
             <CommandList>
               {filteredOptions.length === 0 && (
-                <CommandEmpty>{loading ? "Loading…" : emptyText}</CommandEmpty>
+                <CommandEmpty>{loading ? t("components.searchableSelect.loading") : (emptyText ?? t("components.searchableSelect.empty"))}</CommandEmpty>
               )}
               <CommandGroup>
                 {filteredOptions.map((option) => (

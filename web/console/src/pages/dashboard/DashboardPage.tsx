@@ -1,4 +1,5 @@
 import type { LucideIcon } from "lucide-react"
+import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Alert, AlertDescription } from "@/components/ui/alert"
@@ -30,25 +31,26 @@ import { RecentActivityCard } from "./components/RecentActivityCard"
 import { useDashboardSummary } from "@/hooks/useDashboard"
 import { useAuthEventCount } from "@/hooks/useAuthEvents"
 import { useCan } from "@/hooks/useAccess"
+import { formatNumber } from "@/lib/format"
 
-const fmt = (n: number) => n.toLocaleString()
+const fmt = (n: number) => formatNumber(n)
 
 const QUICK_ACTIONS = [
-  { icon: Users, title: "Users & Roles", desc: "Manage identities and access grants", to: "/users" },
-  { icon: Shield, title: "Security Policies", desc: "Review MFA, sessions, and threat controls", to: "/security" },
-  { icon: Server, title: "Services & APIs", desc: "Register protected resources", to: "/services" },
-  { icon: KeyRound, title: "Identity Providers", desc: "Connect enterprise and social IdPs", to: "/providers/identity" },
-]
+  { icon: Users, key: "usersRoles", to: "/users" },
+  { icon: Shield, key: "securityPolicies", to: "/security" },
+  { icon: Server, key: "servicesApis", to: "/services" },
+  { icon: KeyRound, key: "identityProviders", to: "/providers/identity" },
+] as const
 
 // Security areas that exist in the backend (/security-settings/*, /ip-restriction-rules)
 // AND have a built console page.
 const SECURITY_LINKS = [
-  { title: "Multi-Factor Auth", desc: "Require a second authentication factor", icon: ShieldCheck, to: "/security?tab=mfa" },
-  { title: "Password Policy", desc: "Set password strength requirements", icon: Lock, to: "/security?tab=password" },
-  { title: "Sessions", desc: "Session lifetime and concurrency limits", icon: Clock, to: "/security?tab=sessions" },
-  { title: "Threat Protection", desc: "Detect and block suspicious activity", icon: ShieldAlert, to: "/security?tab=threat" },
-  { title: "IP Restrictions", desc: "Allow or block access by IP range", icon: Globe, to: "/security?tab=ip-restrictions" },
-]
+  { key: "mfa", icon: ShieldCheck, to: "/security?tab=mfa" },
+  { key: "password", icon: Lock, to: "/security?tab=password" },
+  { key: "sessions", icon: Clock, to: "/security?tab=sessions" },
+  { key: "threat", icon: ShieldAlert, to: "/security?tab=threat" },
+  { key: "ipRestrictions", icon: Globe, to: "/security?tab=ip-restrictions" },
+] as const
 
 // Shared icon-tile + chevron row used by both Quick Actions and Security, so the
 // two sections stay visually identical.
@@ -90,6 +92,7 @@ function NavRow({
 // green confirmation rather than a loud banner, so the "secure" state stays calm
 // and the prompt only shouts when action is actually needed.
 function MfaStatusBanner({ onSetup }: { onSetup: () => void }) {
+  const { t } = useTranslation()
   const { data, isLoading, isError } = useMfaStatus()
   if (isLoading || isError || !data) return null
 
@@ -100,7 +103,7 @@ function MfaStatusBanner({ onSetup }: { onSetup: () => void }) {
       <Alert>
         <ShieldCheck className="size-4" style={{ color: "#10b981" }} />
         <AlertDescription>
-          <p className="text-sm font-medium">Two-factor authentication is enabled</p>
+          <p className="text-sm font-medium">{t("dashboard.mfaBanner.enabled")}</p>
         </AlertDescription>
       </Alert>
     )
@@ -114,15 +117,15 @@ function MfaStatusBanner({ onSetup }: { onSetup: () => void }) {
             <ShieldAlert className="size-5" />
           </div>
           <div className="space-y-0.5">
-            <p className="font-medium">Secure your account with two-factor authentication</p>
+            <p className="font-medium">{t("dashboard.mfaBanner.title")}</p>
             <p className="text-sm text-muted-foreground">
-              Add a second step at sign-in to protect your account. This is strongly recommended for all administrators.
+              {t("dashboard.mfaBanner.description")}
             </p>
           </div>
         </div>
         <Button onClick={onSetup} className="shrink-0 self-start sm:self-auto">
           <ShieldCheck className="mr-2 size-4" />
-          Set up MFA
+          {t("dashboard.mfaBanner.setup")}
         </Button>
       </CardContent>
     </Card>
@@ -130,6 +133,7 @@ function MfaStatusBanner({ onSetup }: { onSetup: () => void }) {
 }
 
 const DashboardPage = () => {
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const { data: summary, isLoading, isError } = useDashboardSummary()
   // Lockouts to date, beside the 24h failures (GET /auth-events/count). An
@@ -142,30 +146,30 @@ const DashboardPage = () => {
 
   const stats = [
     {
-      label: "Users",
+      label: t("dashboard.stats.users.label"),
       value: summary ? fmt(summary.users.total) : undefined,
-      detail: summary ? `${fmt(summary.users.active)} active / ${fmt(summary.users.pending)} pending` : undefined,
+      detail: summary ? t("dashboard.stats.users.detail", { active: fmt(summary.users.active), pending: fmt(summary.users.pending) }) : undefined,
       icon: Users,
     },
     {
-      label: "Applications",
+      label: t("dashboard.stats.applications.label"),
       value: summary ? fmt(summary.clients.total) : undefined,
-      detail: summary ? `${fmt(summary.clients.active)} active clients` : undefined,
+      detail: summary ? t("dashboard.stats.applications.detail", { active: fmt(summary.clients.active) }) : undefined,
       icon: Layers,
     },
     {
-      label: "Sign-ins (24h)",
+      label: t("dashboard.stats.signIns.label"),
       value: summary ? fmt(summary.recent_logins_24h) : undefined,
-      detail: summary ? "Successful authentication events" : undefined,
+      detail: summary ? t("dashboard.stats.signIns.detail") : undefined,
       icon: Activity,
     },
     {
-      label: "Failed sign-ins (24h)",
+      label: t("dashboard.stats.failedSignIns.label"),
       value: summary ? fmt(summary.failed_logins_24h) : undefined,
       detail: summary
         ? lockouts !== undefined
-          ? `${fmt(lockouts)} account lockout${lockouts === 1 ? "" : "s"} to date`
-          : "Watch for brute-force activity"
+          ? t("dashboard.stats.failedSignIns.lockouts", { count: lockouts })
+          : t("dashboard.stats.failedSignIns.detail")
         : undefined,
       icon: ShieldAlert,
     },
@@ -176,9 +180,9 @@ const DashboardPage = () => {
       <div className="flex flex-col gap-6">
       {/* Header */}
       <div className="flex flex-col gap-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Dashboard</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{t("dashboard.page.title")}</h1>
         <p className="text-sm text-muted-foreground">
-          Monitor tenant identity posture, application access, and authentication activity for Maintainerd.
+          {t("dashboard.page.description")}
         </p>
       </div>
 
@@ -198,7 +202,7 @@ const DashboardPage = () => {
                   retries exhaust, isLoading goes false, but summary stays
                   undefined so stat.value never resolves. */}
               {isError ? (
-                <span className="text-sm text-destructive">Unavailable</span>
+                <span className="text-sm text-destructive">{t("dashboard.stats.unavailable")}</span>
               ) : isLoading || stat.value === undefined ? (
                   <Skeleton className="h-8 w-16" />
                 ) : (
@@ -221,20 +225,20 @@ const DashboardPage = () => {
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
             <Settings className="h-4 w-4" />
-            IAM Shortcuts
+            {t("dashboard.quickActions.title")}
           </CardTitle>
           <CardDescription>
-            Common control-plane workflows for identity and access administration
+            {t("dashboard.quickActions.description")}
           </CardDescription>
         </CardHeader>
         <CardContent>
           <div className="grid gap-3 sm:grid-cols-2">
             {QUICK_ACTIONS.map((action) => (
               <NavRow
-                key={action.title}
+                key={action.key}
                 icon={action.icon}
-                title={action.title}
-                desc={action.desc}
+                title={t(`dashboard.quickActions.items.${action.key}.title`)}
+                desc={t(`dashboard.quickActions.items.${action.key}.description`)}
                 onClick={() => to(action.to)}
               />
             ))}
@@ -247,26 +251,26 @@ const DashboardPage = () => {
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
             <BookOpen className="h-4 w-4" />
-            Application Access
+            {t("dashboard.applicationAccess.title")}
           </CardTitle>
           <CardDescription>
-            Connect applications to Maintainerd using standard protocols
+            {t("dashboard.applicationAccess.description")}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-2">
             <div data-md-listing-nested className="flex items-center justify-between rounded-lg border p-3">
               <div className="space-y-1">
-                <div className="font-medium">OAuth 2.0 / OpenID Connect</div>
-                <div className="text-sm text-muted-foreground">Standard authentication flows</div>
+                <div className="font-medium">{t("dashboard.applicationAccess.oidc.title")}</div>
+                <div className="text-sm text-muted-foreground">{t("dashboard.applicationAccess.oidc.description")}</div>
               </div>
               <CheckCircle className="h-5 w-5 text-muted-foreground" />
             </div>
 
             <div data-md-listing-nested className="flex items-center justify-between rounded-lg border p-3">
               <div className="space-y-1">
-                <div className="font-medium">REST APIs</div>
-                <div className="text-sm text-muted-foreground">Direct API integration</div>
+                <div className="font-medium">{t("dashboard.applicationAccess.rest.title")}</div>
+                <div className="text-sm text-muted-foreground">{t("dashboard.applicationAccess.rest.description")}</div>
               </div>
               <CheckCircle className="h-5 w-5 text-muted-foreground" />
             </div>
@@ -274,11 +278,11 @@ const DashboardPage = () => {
 
           <div className="flex flex-wrap gap-3 pt-2">
             <Button onClick={() => to("/clients")}>
-              Create OAuth Client
+              {t("dashboard.applicationAccess.createClient")}
             </Button>
             <Button variant="ghost">
               <ExternalLink className="mr-2 h-4 w-4" />
-              View Documentation
+              {t("dashboard.applicationAccess.viewDocs")}
             </Button>
           </div>
         </CardContent>
@@ -289,20 +293,20 @@ const DashboardPage = () => {
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
             <Shield className="h-4 w-4" />
-            Security Posture
+            {t("dashboard.security.title")}
           </CardTitle>
           <CardDescription>
-            Configure authentication policy, session controls, and access protections
+            {t("dashboard.security.description")}
           </CardDescription>
         </CardHeader>
         <CardContent>
           <div className="grid gap-3 sm:grid-cols-2">
             {SECURITY_LINKS.map((item) => (
               <NavRow
-                key={item.title}
+                key={item.key}
                 icon={item.icon}
-                title={item.title}
-                desc={item.desc}
+                title={t(`dashboard.security.items.${item.key}.title`)}
+                desc={t(`dashboard.security.items.${item.key}.description`)}
                 onClick={() => to(item.to)}
               />
             ))}

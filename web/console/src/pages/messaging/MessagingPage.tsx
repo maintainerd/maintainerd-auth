@@ -1,4 +1,5 @@
 import { useSearchParams } from "react-router-dom"
+import { useTranslation } from "react-i18next"
 import { Mail, MessageSquare } from "lucide-react"
 import { TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { DetailTabs } from "@/components/details/DetailTabs"
@@ -8,8 +9,8 @@ import EmailDeliveryPage from "./email/EmailDeliveryPage"
 import SMSDeliveryPage from "./sms/SMSDeliveryPage"
 
 const TABS = [
-  { value: "email", label: "Email Delivery", icon: Mail },
-  { value: "sms", label: "SMS Delivery", icon: MessageSquare },
+  { value: "email", labelKey: "messaging.page.tabs.email", icon: Mail },
+  { value: "sms", labelKey: "messaging.page.tabs.sms", icon: MessageSquare },
 ] as const
 
 type MessagingTab = typeof TABS[number]["value"]
@@ -17,6 +18,7 @@ type MessagingTab = typeof TABS[number]["value"]
 const TAB_VALUES = new Set<string>(TABS.map((tab) => tab.value))
 
 export default function MessagingPage() {
+  const { t } = useTranslation()
   const [searchParams, setSearchParams] = useSearchParams()
 
   const requestedTab = searchParams.get("tab")
@@ -29,16 +31,16 @@ export default function MessagingPage() {
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-4">
       <PageHeader
-        title="Messaging"
-        description="Configure email and SMS delivery providers for verification codes, notifications, and security alerts."
+        title={t("messaging.page.title")}
+        description={t("messaging.page.description")}
       />
 
       <DetailTabs value={activeTab} onValueChange={handleTabChange}>
         <TabsList>
-          {TABS.map(({ value, label, icon: Icon }) => (
+          {TABS.map(({ value, labelKey, icon: Icon }) => (
             <TabsTrigger key={value} value={value} className="gap-2">
               <Icon className="size-4" />
-              {label}
+              {t(labelKey)}
             </TabsTrigger>
           ))}
         </TabsList>

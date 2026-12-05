@@ -1,5 +1,6 @@
 import { useEffect } from "react"
 import { useParams, useNavigate, useLocation } from "react-router-dom"
+import { useTranslation } from "react-i18next"
 import { useForm, Controller, type Resolver } from "react-hook-form"
 import { yupResolver } from "@hookform/resolvers/yup"
 import { ArrowLeft, AlertCircle } from "lucide-react"
@@ -37,7 +38,7 @@ import type {
   ClientCredentialsResponse,
   ReplaceClientUrisRequest
 } from "@/services/api/clients/types"
-import { CLIENT_TYPE_OPTIONS, getClientTypeCapability } from "./clientTypeConfig"
+import { CLIENT_TYPE_OPTIONS, getClientTypeCapability, localizeOptions } from "./clientTypeConfig"
 import type { UriEntry } from "./UriListField"
 import { ClientCredentialsPanel } from "./ClientCredentialsPanel"
 import { ClientOAuthSections } from "./ClientOAuthSections"
@@ -49,10 +50,6 @@ import {
 } from "./useClientFormState"
 import { StatusMessage } from "@/components/feedback/StatusMessage"
 
-const STATUS_OPTIONS: SelectOption[] = [
-  { value: "active", label: "Active" },
-  { value: "inactive", label: "Inactive" },
-]
 
 const sanitizeClientName = (raw: string) => raw.replace(/[^a-z0-9-_]/g, "").toLowerCase()
 
@@ -66,8 +63,12 @@ const BACKEND_FIELD_MAP: Record<string, keyof ClientFormData> = {
   status: "status",
 }
 
-
 export default function ClientAddOrUpdateForm() {
+  const { t } = useTranslation()
+  const statusOptions: SelectOption[] = [
+    { value: "active", label: t("clients.form.statusActive") },
+    { value: "inactive", label: t("clients.form.statusInactive") },
+  ]
   const { clientId } = useParams<{ clientId?: string }>()
   const navigate = useNavigate()
   const location = useLocation()
@@ -80,7 +81,7 @@ export default function ClientAddOrUpdateForm() {
   // Cancel, and post-submit navigation return there. Falls back to the listing.
   const navState = location.state as { from?: string; backLabel?: string } | null
   const backTo = navState?.from ?? `/clients`
-  const backLabel = navState?.backLabel ?? (backTo === `/clients` ? "Back to Clients" : "Back")
+  const backLabel = navState?.backLabel ?? (backTo === `/clients` ? t("clients.details.backToClients") : t("common.actions.back"))
 
   // Fetch existing client if editing
   const { data: clientData, isLoading: isFetchingClient } = useClient(clientId || '')
@@ -174,7 +175,7 @@ export default function ClientAddOrUpdateForm() {
   const onSubmit = async (formData: ClientFormData) => {
     let issuedCredentials: ClientCredentialsResponse | null = null
     if (!currentTenant) {
-      showError("Tenant information not available")
+      showError(t("clients.form.errors.noTenant"))
       return
     }
 
@@ -184,18 +185,18 @@ export default function ClientAddOrUpdateForm() {
     }
 
     if (capability.showResponseTypes && responseTypes.length === 0) {
-      showError("Select at least one response type")
+      showError(t("clients.form.errors.responseType"))
       return
     }
 
     const idleTimeout = sessionIdleTimeout.trim() === "" ? null : Number(sessionIdleTimeout)
     const absoluteTimeout = sessionAbsoluteTimeout.trim() === "" ? null : Number(sessionAbsoluteTimeout)
     if (idleTimeout !== null && !Number.isFinite(idleTimeout)) {
-      showError("Session idle timeout must be a number of seconds")
+      showError(t("clients.form.errors.idleTimeout"))
       return
     }
     if (absoluteTimeout !== null && !Number.isFinite(absoluteTimeout)) {
-      showError("Session absolute timeout must be a number of seconds")
+      showError(t("clients.form.errors.absoluteTimeout"))
       return
     }
 
@@ -293,7 +294,7 @@ export default function ClientAddOrUpdateForm() {
             if (issuedCredentials?.client_secret) {
               setUriSaveError(reason)
             } else {
-              showError(`Client created, but its URIs were not saved: ${reason}`)
+              showError(t("clients.form.errors.urisNotSaved", { reason }))
               navigate(`/clients/${targetClientId}/edit`)
             }
             return
@@ -301,7 +302,7 @@ export default function ClientAddOrUpdateForm() {
         }
       }
 
-      showSuccess(isEditing ? "Client updated successfully" : "Client created successfully")
+      showSuccess(isEditing ? t("clients.form.updated") : t("clients.form.created"))
       if (issuedCredentials?.client_secret) {
         // Stay on the credentials panel until the operator confirms they stored
         // the secret — it cannot be retrieved again.
@@ -326,10 +327,12 @@ export default function ClientAddOrUpdateForm() {
     }
   }
 
-  const pageTitle = isEditing ? `Edit ${clientData?.display_name || clientData?.name}` : "Create Client"
+  const pageTitle = isEditing
+    ? t("clients.form.editNamedTitle", { name: String(clientData?.display_name || clientData?.name) })
+    : t("clients.form.createTitle")
   const pageDescription = isEditing
-    ? "Update client configuration and settings"
-    : "Configure a new OAuth client for your application"
+    ? t("clients.form.editDescription")
+    : t("clients.form.createDescription")
 
   const isSystemClient = Boolean(clientData?.is_system)
 
@@ -341,7 +344,7 @@ export default function ClientAddOrUpdateForm() {
           <FormPageHeader
             backUrl={backTo}
             backLabel={backLabel}
-            title="Edit Client"
+            title={t("clients.form.editTitle")}
             description={pageDescription}
           />
           <Card>
@@ -367,10 +370,10 @@ export default function ClientAddOrUpdateForm() {
           <FormPageHeader
             backUrl={backTo}
             backLabel={backLabel}
-            title="Edit Client"
+            title={t("clients.form.editTitle")}
             description={pageDescription}
           />
-          <StatusMessage variant="shell" icon={AlertCircle} title="Client not found" description="The client you're trying to edit doesn't exist or may have been removed.">
+          <StatusMessage variant="shell" icon={AlertCircle} title={t("clients.details.notFoundTitle")} description={t("clients.form.notFoundDescription")}>
             <Button variant="outline" onClick={() => guard(() => navigate(backTo))}>
               <ArrowLeft className="mr-2 size-4" />
               {backLabel}
@@ -409,23 +412,23 @@ export default function ClientAddOrUpdateForm() {
           description={pageDescription}
           showSystemBadge={isSystemClient}
           showWarning={isSystemClient}
-          warningMessage="This is a system client. Some settings may be restricted and cannot be modified."
+          warningMessage={t("clients.form.systemWarning")}
         />
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-6" key={clientId || 'create'}>
           {/* Basic Information */}
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Basic Information</CardTitle>
+              <CardTitle className="text-base">{t("clients.form.basicInfo.title")}</CardTitle>
               <p className="text-sm text-muted-foreground">
-                Name, application type, domain, and status for this client.
+                {t("clients.form.basicInfo.description")}
               </p>
             </CardHeader>
             <CardContent className="space-y-4">
               <FormSlugField
-                label="Name"
-                placeholder="e.g., medlexer-public"
-                description="Lowercase letters, numbers, hyphens, and underscores only"
+                label={t("clients.form.nameLabel")}
+                placeholder={t("clients.form.namePlaceholder")}
+                description={t("clients.form.nameDescription")}
                 sanitize={sanitizeClientName}
                 disabled={isSystemClient || isLoading}
                 error={errors.name?.message}
@@ -434,9 +437,9 @@ export default function ClientAddOrUpdateForm() {
               />
 
               <FormInputField
-                label="Display Name"
-                placeholder="e.g., Medlexer Public"
-                description="This will be the display name shown to users"
+                label={t("clients.form.displayNameLabel")}
+                placeholder={t("clients.form.displayNamePlaceholder")}
+                description={t("clients.form.displayNameDescription")}
                 disabled={isSystemClient || isLoading}
                 error={errors.displayName?.message}
                 required
@@ -450,14 +453,14 @@ export default function ClientAddOrUpdateForm() {
                   render={({ field }) => (
                     <FormSelectField
                       key={`clientType-${field.value || 'empty'}`}
-                      label="Client Type"
-                      placeholder="Select client type"
-                      options={CLIENT_TYPE_OPTIONS}
+                      label={t("clients.header.clientType")}
+                      placeholder={t("clients.form.clientTypePlaceholder")}
+                      options={localizeOptions(CLIENT_TYPE_OPTIONS)}
                       value={field.value}
                       onValueChange={field.onChange}
                       disabled={isSystemClient || isLoading}
                       error={errors.clientType?.message}
-                      description="Determines the OAuth flow, credentials, and URIs below"
+                      description={t("clients.form.clientTypeDescription")}
                       required
                     />
                   )}
@@ -469,9 +472,9 @@ export default function ClientAddOrUpdateForm() {
                   render={({ field }) => (
                     <FormSelectField
                       key={`status-${field.value || 'empty'}`}
-                      label="Status"
-                      placeholder="Select status"
-                      options={STATUS_OPTIONS}
+                      label={t("clients.form.statusLabel")}
+                      placeholder={t("clients.form.statusPlaceholder")}
+                      options={statusOptions}
                       value={field.value}
                       onValueChange={field.onChange}
                       disabled={isLoading}
@@ -483,13 +486,13 @@ export default function ClientAddOrUpdateForm() {
               </div>
 
               <p data-md-listing-nested className="rounded-md px-3 py-2 text-sm text-muted-foreground">
-                {capability.summary}
+                {t(capability.summaryKey)}
               </p>
 
               <FormInputField
-                label="Domain"
-                placeholder="e.g., au102931.api.maintainerd.auth"
-                description="Optional. The application's host."
+                label={t("clients.header.domain")}
+                placeholder={t("clients.form.domainPlaceholder")}
+                description={t("clients.form.domainDescription")}
                 disabled={isLoading}
                 error={errors.domain?.message}
                 {...register("domain")}
@@ -523,13 +526,13 @@ export default function ClientAddOrUpdateForm() {
               onClick={() => guard(() => navigate(backTo))}
               disabled={isLoading}
             >
-              Cancel
+              {t("common.actions.cancel")}
             </Button>
             <FormSubmitButton
               isSubmitting={isLoading}
               disabled={isSystemClient}
-              submittingText="Saving…"
-              submitText={isEditing ? "Update Client" : "Create Client"}
+              submittingText={t("clients.form.saving")}
+              submitText={isEditing ? t("clients.form.update") : t("clients.form.createTitle")}
             />
           </div>
         </form>
@@ -538,10 +541,10 @@ export default function ClientAddOrUpdateForm() {
           open={isPromptOpen}
           onOpenChange={(open) => { if (!open) cancelLeave() }}
           onConfirm={confirmLeave}
-          title="Discard changes?"
-          description="You have unsaved changes. If you leave now, they will be lost."
-          confirmText="Discard changes"
-          cancelText="Keep editing"
+          title={t("clients.form.discard.title")}
+          description={t("clients.form.discard.description")}
+          confirmText={t("clients.form.discard.confirm")}
+          cancelText={t("clients.form.discard.cancel")}
           variant="destructive"
         />
       </div>

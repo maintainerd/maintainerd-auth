@@ -6,6 +6,7 @@
 import type { ReactNode } from "react"
 import { useNavigate } from "react-router-dom"
 import { ArrowLeft, Shield } from "lucide-react"
+import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Alert, AlertDescription } from "@/components/ui/alert"
@@ -37,7 +38,7 @@ interface FormPageHeaderProps {
 
 export function FormPageHeader({
   backUrl,
-  backLabel = "Back",
+  backLabel,
   onBack,
   title,
   description,
@@ -49,6 +50,7 @@ export function FormPageHeader({
   headerActions,
 }: FormPageHeaderProps) {
   const navigate = useNavigate()
+  const { t } = useTranslation()
 
   return (
     <>
@@ -62,7 +64,7 @@ export function FormPageHeader({
           className="-ml-2 w-fit gap-2 text-muted-foreground"
         >
           <ArrowLeft className="size-4" />
-          {backLabel}
+          {backLabel ?? t("common.actions.back")}
         </Button>
       </div>
 
@@ -76,7 +78,7 @@ export function FormPageHeader({
             {showSystemBadge && (
               <Badge variant="secondary" className="gap-1">
                 <Shield className="h-3 w-3" />
-                System
+                {t("common.labels.system")}
               </Badge>
             )}
             

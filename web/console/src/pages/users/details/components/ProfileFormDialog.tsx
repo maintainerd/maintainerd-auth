@@ -1,4 +1,5 @@
 import { useEffect } from "react"
+import { useTranslation } from "react-i18next"
 import { useForm, Controller } from "react-hook-form"
 import { yupResolver } from "@hookform/resolvers/yup"
 import * as yup from "yup"
@@ -39,6 +40,7 @@ export function ProfileFormDialog({
   userId,
   profile,
 }: ProfileFormDialogProps) {
+  const { t } = useTranslation()
   const {
     customFields,
     metadataError,
@@ -131,13 +133,13 @@ export function ProfileFormDialog({
           profileId: profile!.profile_id,
           data: requestData
         })
-        showSuccess("Profile updated successfully")
+        showSuccess(t("users.profileDialog.updated"))
       } else {
         await createProfileMutation.mutateAsync({
           userId,
           data: requestData
         })
-        showSuccess("Profile created successfully")
+        showSuccess(t("users.profileDialog.created"))
       }
 
       onOpenChange(false)
@@ -150,37 +152,37 @@ export function ProfileFormDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{isEditing ? "Edit Profile" : "Create Profile"}</DialogTitle>
+          <DialogTitle>{isEditing ? t("users.profileDialog.editTitle") : t("users.profileDialog.createTitle")}</DialogTitle>
           <DialogDescription>
             {isEditing
-              ? "Update the profile information below"
-              : "Fill in the profile information below"}
+              ? t("users.profileDialog.editDescription")
+              : t("users.profileDialog.createDescription")}
           </DialogDescription>
         </DialogHeader>
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
           {/* Basic Information */}
           <div className="space-y-4">
-            <h3 className="font-medium">Basic Information</h3>
+            <h3 className="font-medium">{t("users.profileDialog.basicInfo")}</h3>
             <div className="grid gap-4 md:grid-cols-2">
               <FormInputField
-                label="First Name"
-                placeholder="John"
+                label={t("users.profileDialog.firstName")}
+                placeholder={t("users.profileDialog.firstNamePlaceholder")}
                 maxLength={100}
                 error={errors.first_name?.message}
                 required
                 {...register("first_name")}
               />
               <FormInputField
-                label="Middle Name"
-                placeholder="Michael"
+                label={t("users.profileDialog.middleName")}
+                placeholder={t("users.profileDialog.middleNamePlaceholder")}
                 maxLength={100}
                 error={errors.middle_name?.message}
                 {...register("middle_name")}
               />
               <FormInputField
-                label="Last Name"
-                placeholder="Doe"
+                label={t("users.profileDialog.lastName")}
+                placeholder={t("users.profileDialog.lastNamePlaceholder")}
                 maxLength={100}
                 error={errors.last_name?.message}
                 {...register("last_name")}
@@ -189,9 +191,9 @@ export function ProfileFormDialog({
 
             <div className="grid gap-4 md:grid-cols-2">
               <FormInputField
-                label="Display Name"
-                placeholder="John M. Doe"
-                description="Shown across the app; defaults to the full name"
+                label={t("users.profileDialog.displayName")}
+                placeholder={t("users.profileDialog.displayNamePlaceholder")}
+                description={t("users.profileDialog.displayNameDescription")}
                 maxLength={100}
                 error={errors.display_name?.message}
                 {...register("display_name")}
@@ -201,8 +203,8 @@ export function ProfileFormDialog({
                 control={control}
                 render={({ field }) => (
                   <FormSelectField
-                    label="Gender"
-                    placeholder="Select gender"
+                    label={t("users.profileDialog.gender")}
+                    placeholder={t("users.profileDialog.genderPlaceholder")}
                     options={genderOptions}
                     value={field.value}
                     onValueChange={field.onChange}
@@ -218,7 +220,7 @@ export function ProfileFormDialog({
                 control={control}
                 render={({ field }) => (
                   <FormDateField
-                    label="Birthdate"
+                    label={t("users.profileDialog.birthdate")}
                     value={field.value || ""}
                     onChange={field.onChange}
                     error={errors.birthdate?.message}
@@ -226,7 +228,7 @@ export function ProfileFormDialog({
                 )}
               />
               <FormUrlField
-                label="Profile Picture URL"
+                label={t("users.profileDialog.profileUrl")}
                 placeholder="https://example.com/avatar.png"
                 maxLength={1000}
                 error={errors.profile_url?.message}
@@ -240,14 +242,14 @@ export function ProfileFormDialog({
           <div className="space-y-4">
             <div className="flex items-start justify-between gap-4">
               <div>
-                <h3 className="font-medium">Custom Metadata</h3>
+                <h3 className="font-medium">{t("users.profileDialog.customMetadata")}</h3>
                 <p className="text-sm text-muted-foreground">
-                  Optional key-value pairs stored alongside the profile.
+                  {t("users.profileDialog.customMetadataDescription")}
                 </p>
               </div>
               <Button type="button" variant="outline" size="sm" onClick={addCustomField} className="h-9 shrink-0 gap-2">
                 <Plus className="size-4" />
-                Add Field
+                {t("users.profileDialog.addField")}
               </Button>
             </div>
 
@@ -257,21 +259,21 @@ export function ProfileFormDialog({
 
             {customFields.length === 0 ? (
               <div className="rounded-lg border border-dashed py-8 text-center">
-                <p className="text-sm text-muted-foreground">No custom metadata yet.</p>
+                <p className="text-sm text-muted-foreground">{t("users.profileDialog.noMetadata")}</p>
               </div>
             ) : (
               <div className="space-y-2">
                 {customFields.map((field) => (
                   <div key={field.id} className="flex items-center gap-2">
                     <Input
-                      aria-label="Metadata key"
-                      placeholder="Key (e.g., employee_id)"
+                      aria-label={t("users.profileDialog.metadataKey")}
+                      placeholder={t("users.profileDialog.metadataKeyPlaceholder")}
                       value={field.key}
                       onChange={(e) => updateCustomField(field.id, e.target.value, field.value)}
                     />
                     <Input
-                      aria-label="Metadata value"
-                      placeholder="Value"
+                      aria-label={t("users.profileDialog.metadataValue")}
+                      placeholder={t("users.profileDialog.metadataValuePlaceholder")}
                       value={field.value}
                       onChange={(e) => updateCustomField(field.id, field.key, e.target.value)}
                     />
@@ -282,7 +284,7 @@ export function ProfileFormDialog({
                       onClick={() => removeCustomField(field.id)}
                       className="size-9 shrink-0 p-0 text-muted-foreground"
                     >
-                      <span className="sr-only">Remove field</span>
+                      <span className="sr-only">{t("users.profileDialog.removeField")}</span>
                       <X className="size-4" />
                     </Button>
                   </div>
@@ -293,10 +295,10 @@ export function ProfileFormDialog({
 
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={isLoading}>
-              Cancel
+              {t("common.actions.cancel")}
             </Button>
             <Button type="submit" disabled={isLoading || !!metadataError}>
-              {isLoading ? "Saving…" : isEditing ? "Update Profile" : "Create Profile"}
+              {isLoading ? t("users.profileDialog.saving") : isEditing ? t("users.profileDialog.submitUpdate") : t("users.profileDialog.submitCreate")}
             </Button>
           </DialogFooter>
         </form>

@@ -13,7 +13,7 @@ const API_ENDPOINTS = {
 export async function fetchTokenConfig(): Promise<TokenConfig> {
   const response = await get<TokenConfigResponse>(API_ENDPOINTS.TOKEN_CONFIG)
 
-  assertSuccess(response, 'fetch token config')
+  assertSuccess(response, 'components.services.failed.fetchTokenConfig')
 
   return response.data
 }
@@ -26,7 +26,7 @@ export async function updateTokenConfig(
     data
   )
 
-  assertSuccess(response, 'update token config')
+  assertSuccess(response, 'components.services.failed.updateTokenConfig')
 
   return response.data
 }

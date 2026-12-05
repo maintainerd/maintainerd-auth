@@ -1,4 +1,5 @@
 import { useNavigate } from "react-router-dom"
+import { useTranslation } from "react-i18next"
 import { Eye, Edit, Trash2, Play, Pause } from "lucide-react"
 import { RowActions, type RowActionItem } from "@/components/data-table"
 import { useUpdateClientStatus, useDeleteClient } from "@/hooks/useClients"
@@ -10,6 +11,7 @@ interface ClientActionsProps {
 }
 
 export function ClientActions({ client }: ClientActionsProps) {
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const { showSuccess, showError } = useToast()
   const updateStatusMutation = useUpdateClientStatus()
@@ -21,7 +23,7 @@ export function ClientActions({ client }: ClientActionsProps) {
         clientId: client.client_id,
         data: { status }
       })
-      showSuccess(`Client status updated to ${status}`)
+      showSuccess(t("clients.actions.statusUpdated", { status }))
     } catch (error) {
       showError(error)
     }
@@ -37,13 +39,13 @@ export function ClientActions({ client }: ClientActionsProps) {
   const items: RowActionItem[] = [
     {
       key: "view",
-      label: "View Details",
+      label: t("clients.actions.viewDetails"),
       icon: Eye,
       onSelect: () => navigate(`/clients/${client.client_id}`),
     },
     {
       key: "edit",
-      label: "Edit Client",
+      label: t("clients.actions.edit"),
       icon: Edit,
       onSelect: () => navigate(`/clients/${client.client_id}/edit`),
     },
@@ -51,13 +53,13 @@ export function ClientActions({ client }: ClientActionsProps) {
       ? [
           {
             key: "activate",
-            label: "Activate Client",
+            label: t("clients.actions.activate.label"),
             icon: Play,
             onSelect: () => changeStatus("active"),
             confirm: {
-              title: "Activate Client",
-              description: "Are you sure you want to activate this client? Users will be able to authenticate using this client.",
-              confirmText: "Activate",
+              title: t("clients.actions.activate.label"),
+              description: t("clients.actions.activate.description"),
+              confirmText: t("clients.actions.activate.confirm"),
             },
           } satisfies RowActionItem,
         ]
@@ -66,14 +68,14 @@ export function ClientActions({ client }: ClientActionsProps) {
       ? [
           {
             key: "deactivate",
-            label: "Deactivate Client",
+            label: t("clients.actions.deactivate.label"),
             icon: Pause,
             destructive: true,
             onSelect: () => changeStatus("inactive"),
             confirm: {
-              title: "Deactivate Client",
-              description: "Are you sure you want to deactivate this client? Users will not be able to authenticate using this client.",
-              confirmText: "Deactivate",
+              title: t("clients.actions.deactivate.label"),
+              description: t("clients.actions.deactivate.description"),
+              confirmText: t("clients.actions.deactivate.confirm"),
             },
           } satisfies RowActionItem,
         ]
@@ -82,21 +84,21 @@ export function ClientActions({ client }: ClientActionsProps) {
       ? [
           {
             key: "delete",
-            label: "Delete Client",
+            label: t("clients.actions.delete.label"),
             icon: Trash2,
             destructive: true,
             separatorBefore: true,
             onSelect: async () => {
               try {
                 await deleteClientMutation.mutateAsync(client.client_id)
-                showSuccess("Client deleted successfully")
+                showSuccess(t("clients.actions.delete.success"))
               } catch (error) {
                 showError(error)
               }
             },
             confirm: {
-              title: "Delete Client",
-              description: "This action cannot be undone. This will permanently delete the client and all associated data.",
+              title: t("clients.actions.delete.label"),
+              description: t("clients.actions.delete.description"),
               destructive: true,
               itemName: client.name,
             },

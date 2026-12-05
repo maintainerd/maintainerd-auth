@@ -7,6 +7,7 @@ import { useAppSelector } from "@/store/hooks"
 import { API_CONFIG } from "@/services/api/config"
 import { buildRegistrationUrl } from "../utils"
 import type { RegistrationFlowDetail } from "@/services/api/registration-flows/types"
+import { Trans, useTranslation } from "react-i18next"
 
 interface RegistrationFlowLinkProps {
   flow: RegistrationFlowDetail
@@ -22,6 +23,7 @@ interface RegistrationFlowLinkProps {
 export function RegistrationFlowLink({ flow }: RegistrationFlowLinkProps) {
   // The real identity host is per-tenant and comes from the tenant bootstrap;
   // the env-derived origin is only the last-resort fallback.
+  const { t } = useTranslation()
   const tenantIdentityUrl = useAppSelector((state) => state.tenant.identityUrl)
   const identityUrl = tenantIdentityUrl || API_CONFIG.IDENTITY_BASE_URL
 
@@ -37,15 +39,15 @@ export function RegistrationFlowLink({ flow }: RegistrationFlowLinkProps) {
 
   return (
     <InformationCard
-      title="Registration Link"
-      description="Send users here to register through this flow. Everyone who completes it receives the roles assigned below, plus the default registered role."
+      title={t("registrationFlows.link.title")}
+      description={t("registrationFlows.link.description")}
       icon={Link2}
       action={
         registrationUrl ? (
           <Button variant="outline" size="sm" className="h-9 gap-2" asChild>
             <a href={registrationUrl} target="_blank" rel="noopener noreferrer">
               <ExternalLink className="size-4" />
-              Open
+              {t("registrationFlows.link.open")}
             </a>
           </Button>
         ) : undefined
@@ -54,25 +56,23 @@ export function RegistrationFlowLink({ flow }: RegistrationFlowLinkProps) {
       <div className="space-y-5">
         {registrationUrl ? (
           <div className="space-y-1">
-            <p className="text-sm font-medium text-muted-foreground">Link</p>
+            <p className="text-sm font-medium text-muted-foreground">{t("registrationFlows.link.link")}</p>
             {/* Copy sits with the value rather than in the card header, so it is
                 unambiguous which text it puts on the clipboard. */}
-            <CopyableCode value={registrationUrl} label="Registration link" variant="block" />
+            <CopyableCode value={registrationUrl} label={t("registrationFlows.link.copyLabel")} variant="block" />
           </div>
         ) : flow.is_system ? (
           <Alert>
             <ShieldAlert className="size-4" />
             <AlertDescription>
-              This is a system flow, so it has no registration link. System flows grant privileged
-              roles and are redeemable only through an invite — a self-service link would be refused.
+              {t("registrationFlows.link.systemFlow")}
             </AlertDescription>
           </Alert>
         ) : (
           <Alert>
             <TriangleAlert className="size-4" />
             <AlertDescription>
-              This flow has no client attached, so no registration link can be composed. Assign a
-              client to the flow to publish a link.
+              {t("registrationFlows.link.noClient")}
             </AlertDescription>
           </Alert>
         )}
@@ -81,11 +81,10 @@ export function RegistrationFlowLink({ flow }: RegistrationFlowLinkProps) {
           <Alert>
             <ShieldAlert className="size-4" />
             <AlertDescription>
-              This link is built from the flow name, so <strong>renaming the flow breaks it</strong> —
-              anyone who has already published it must be told to update it.{" "}
-              {flow.status === "active"
-                ? "To revoke the link, deactivate this flow: registration is refused while it is inactive."
-                : "This flow is inactive, so the link currently refuses all registrations."}
+              <Trans
+                i18nKey={flow.status === "active" ? "registrationFlows.link.renameWarningActive" : "registrationFlows.link.renameWarningInactive"}
+                components={{ strong: <strong /> }}
+              />
             </AlertDescription>
           </Alert>
         )}

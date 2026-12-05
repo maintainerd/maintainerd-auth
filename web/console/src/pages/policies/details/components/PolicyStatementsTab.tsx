@@ -1,8 +1,10 @@
 import { useState } from "react"
+import { useTranslation } from "react-i18next"
 import { Ban, CheckCircle2, ChevronDown, ChevronRight, FileText, KeyRound, Target } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { InformationCard } from "@/components/card"
 import { EmptyState, StatusBadge } from "@/components/details"
+import i18n from "@/i18n"
 import type { PolicyStatement } from "@/services/api/policies/types"
 
 interface PolicyStatementsTabProps {
@@ -13,6 +15,7 @@ interface PolicyStatementsTabProps {
 type TokenKind = "action" | "resource"
 
 export function PolicyStatementsTab({ documentVersion, statements }: PolicyStatementsTabProps) {
+  const { t } = useTranslation()
   const [expandedStatements, setExpandedStatements] = useState<Set<number>>(() => new Set())
 
   const toggleStatement = (index: number) => {
@@ -25,15 +28,15 @@ export function PolicyStatementsTab({ documentVersion, statements }: PolicyState
   if (statements.length === 0) {
     return (
       <InformationCard
-        title="Policy Statements"
-        description="Statements define which actions are allowed or denied against matching resources."
+        title={t("policies.statementsTab.title")}
+        description={t("policies.statementsTab.emptyCardDescription")}
         icon={FileText}
         action={<DocumentBadge version={documentVersion} />}
       >
         <EmptyState
           icon={FileText}
-          title="No statements"
-          description="This policy document does not define any allow or deny statements."
+          title={t("policies.statementsTab.emptyTitle")}
+          description={t("policies.statementsTab.emptyDescription")}
         />
       </InformationCard>
     )
@@ -41,8 +44,8 @@ export function PolicyStatementsTab({ documentVersion, statements }: PolicyState
 
   return (
     <InformationCard
-      title="Policy Statements"
-      description="Review the access rules in evaluation order. A deny statement overrides matching allows; otherwise access requires a matching allow."
+      title={t("policies.statementsTab.title")}
+      description={t("policies.statementsTab.description")}
       icon={FileText}
       action={<DocumentBadge version={documentVersion} />}
     >
@@ -62,8 +65,9 @@ export function PolicyStatementsTab({ documentVersion, statements }: PolicyState
 }
 
 function DocumentBadge({ version }: { version: string }) {
+  const { t } = useTranslation()
   return (
-    <StatusBadge status="inactive" label={`Document ${version}`} />
+    <StatusBadge status="inactive" label={t("policies.statementsTab.document", { version })} />
   )
 }
 
@@ -75,6 +79,7 @@ interface PolicyStatementItemProps {
 }
 
 function PolicyStatementItem({ statement, index, isExpanded, onToggle }: PolicyStatementItemProps) {
+  const { t } = useTranslation()
   const isAllow = statement.effect === "allow"
   const EffectIcon = isAllow ? CheckCircle2 : Ban
 
@@ -87,27 +92,28 @@ function PolicyStatementItem({ statement, index, isExpanded, onToggle }: PolicyS
           </div>
           <div className="min-w-0 space-y-1">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-sm font-semibold">Statement {String(index + 1).padStart(2, "0")}</span>
+              <span className="text-sm font-semibold">{t("policies.statementsTab.statement", { number: String(index + 1).padStart(2, "0") })}</span>
               <StatusBadge status={statement.effect} />
               {statement.sid && <span className="font-mono text-xs text-muted-foreground">{statement.sid}</span>}
               {!isAllow && (
-                <StatusBadge status="deny" label="Overrides allows" />
+                <StatusBadge status="deny" label={t("policies.statementsTab.overridesAllows")} />
               )}
             </div>
             <p className="text-sm text-muted-foreground">
-              {isAllow ? "Grants" : "Blocks"} {statement.action.length} action
-              {statement.action.length === 1 ? "" : "s"} against {statement.resource.length} resource pattern
-              {statement.resource.length === 1 ? "" : "s"}.
+              {t(isAllow ? "policies.statementsTab.summaryAllow" : "policies.statementsTab.summaryDeny", {
+                actions: statement.action.length,
+                resources: statement.resource.length,
+              })}
             </p>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-              <span>{countWildcards(statement.action)} wildcard actions</span>
-              <span>{countWildcards(statement.resource)} wildcard resources</span>
+              <span>{t("policies.statementsTab.wildcardActions", { count: countWildcards(statement.action) })}</span>
+              <span>{t("policies.statementsTab.wildcardResources", { count: countWildcards(statement.resource) })}</span>
             </div>
           </div>
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
-          <StatusBadge status="inactive" label={`${statement.action.length + statement.resource.length} patterns`} />
+          <StatusBadge status="inactive" label={t("policies.statementsTab.patterns", { count: statement.action.length + statement.resource.length })} />
           <Button
             variant="ghost"
             size="sm"
@@ -115,7 +121,7 @@ function PolicyStatementItem({ statement, index, isExpanded, onToggle }: PolicyS
             aria-expanded={isExpanded}
             onClick={onToggle}
           >
-            <span className="sr-only">{isExpanded ? "Collapse statement" : "Expand statement"}</span>
+            <span className="sr-only">{isExpanded ? t("policies.statementsTab.collapse") : t("policies.statementsTab.expand")}</span>
             {isExpanded ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4" />}
           </Button>
         </div>
@@ -124,24 +130,24 @@ function PolicyStatementItem({ statement, index, isExpanded, onToggle }: PolicyS
       {isExpanded && (
         <div className="mt-4 border-t pt-4">
           <div className="mb-3">
-            <h4 className="text-sm font-semibold">Matched Patterns</h4>
+            <h4 className="text-sm font-semibold">{t("policies.statementsTab.matchedPatterns")}</h4>
             <p className="text-sm text-muted-foreground">
-              Both an action and a resource pattern must match for this statement to apply.
+              {t("policies.statementsTab.matchedPatternsDescription")}
             </p>
           </div>
 
           <div className="space-y-4">
             <PatternGroup
               icon={Target}
-              title="Resources"
-              description="Resource patterns the operations apply to."
+              title={t("policies.statementsTab.resources")}
+              description={t("policies.statementsTab.resourcesDescription")}
               tokens={statement.resource}
               kind="resource"
             />
             <PatternGroup
               icon={KeyRound}
-              title="Actions"
-              description="Operations matched by this statement."
+              title={t("policies.statementsTab.actions")}
+              description={t("policies.statementsTab.actionsDescription")}
               tokens={statement.action}
               kind="action"
             />
@@ -186,6 +192,7 @@ function PatternGroup({
 }
 
 function PatternRow({ token, kind }: { token: string; kind: TokenKind }) {
+  const { t } = useTranslation()
   const value = token.trim()
   const isGlobalWildcard = value === "*"
   const isWildcard = value.includes("*")
@@ -198,7 +205,7 @@ function PatternRow({ token, kind }: { token: string; kind: TokenKind }) {
           {isWildcard && (
             <StatusBadge
               status={isGlobalWildcard ? "configuring" : "pending"}
-              label={isGlobalWildcard ? "Global wildcard" : "Wildcard"}
+              label={isGlobalWildcard ? t("policies.statementsTab.globalWildcard") : t("policies.statementsTab.wildcard")}
             />
           )}
         </div>
@@ -209,17 +216,25 @@ function PatternRow({ token, kind }: { token: string; kind: TokenKind }) {
 }
 
 function describePattern(value: string, kind: TokenKind): string {
-  if (value === "*") return kind === "action" ? "Matches every action." : "Matches every resource."
-  if (value.includes("*")) return "Wildcard pattern. Literal text around the wildcard must still match."
+  if (value === "*") {
+    return kind === "action"
+      ? i18n.t("policies.statementsTab.pattern.everyAction")
+      : i18n.t("policies.statementsTab.pattern.everyResource")
+  }
+  if (value.includes("*")) return i18n.t("policies.statementsTab.pattern.wildcard")
 
   const separator = value.indexOf(":")
-  if (separator === -1) return kind === "action" ? "Exact action match." : "Exact resource match."
+  if (separator === -1) {
+    return kind === "action"
+      ? i18n.t("policies.statementsTab.pattern.exactAction")
+      : i18n.t("policies.statementsTab.pattern.exactResource")
+  }
 
   const namespace = value.slice(0, separator)
   const target = value.slice(separator + 1)
   return kind === "action"
-    ? `Namespace ${namespace}; operation ${target}.`
-    : `Namespace ${namespace}; resource ${target}.`
+    ? i18n.t("policies.statementsTab.pattern.namespaceAction", { namespace, target })
+    : i18n.t("policies.statementsTab.pattern.namespaceResource", { namespace, target })
 }
 
 function countWildcards(tokens: string[]) {

@@ -1,18 +1,19 @@
 import type { ColumnDef } from "@tanstack/react-table"
 import { Badge } from "@/components/ui/badge"
 import { Shield } from "lucide-react"
-import { formatDistanceToNow } from "date-fns"
 import { RoleActions } from "./RoleActions"
 import { DataTableColumnHeader } from "@/components/data-table"
 import { SystemBadge } from "@/components/badges"
 import { StatusBadge } from "@/components/details/StatusBadge"
 import type { Role } from "@/services/api/roles/types"
+import i18n from "@/i18n"
+import { formatDateTime, formatRelative } from "@/lib/format"
 
 export const roleColumns: ColumnDef<Role>[] = [
   {
     id: "Role",
     accessorKey: "name",
-    header: ({ column }) => <DataTableColumnHeader column={column} title="Role" />,
+    header: ({ column }) => <DataTableColumnHeader column={column} title={i18n.t("roles.columns.role")} />,
     cell: ({ row }) => {
       const role = row.original
       return (
@@ -21,7 +22,7 @@ export const roleColumns: ColumnDef<Role>[] = [
             <Shield className="size-4 text-muted-foreground shrink-0" />
             <span className="font-medium">{role.name}</span>
             <SystemBadge isSystem={role.is_system} />
-            {role.is_default && <Badge variant="outline" className="text-xs">Default</Badge>}
+            {role.is_default && <Badge variant="outline" className="text-xs">{i18n.t("roles.columns.default")}</Badge>}
           </div>
           <span className="text-sm text-muted-foreground truncate">{role.description}</span>
         </div>
@@ -31,7 +32,7 @@ export const roleColumns: ColumnDef<Role>[] = [
   {
     id: "Status",
     accessorKey: "status",
-    header: ({ column }) => <DataTableColumnHeader column={column} title="Status" />,
+    header: ({ column }) => <DataTableColumnHeader column={column} title={i18n.t("roles.columns.status")} />,
     cell: ({ row }) => {
       const role = row.original
       return (
@@ -44,16 +45,17 @@ export const roleColumns: ColumnDef<Role>[] = [
   {
     id: "Created",
     accessorKey: "created_at",
-    header: ({ column }) => <DataTableColumnHeader column={column} title="Created" />,
+    header: ({ column }) => <DataTableColumnHeader column={column} title={i18n.t("roles.columns.created")} />,
     cell: ({ row }) => {
       const role = row.original
+      const createdDate = formatDateTime(role.created_at, "dateNumeric")
       return (
         <div className="flex flex-col gap-1 px-3 py-1">
           <span className="text-sm font-medium">
-            {formatDistanceToNow(new Date(role.created_at), { addSuffix: true })}
+            {formatRelative(new Date(role.created_at))}
           </span>
           <span className="text-xs text-muted-foreground">
-            {new Date(role.created_at).toLocaleDateString()}
+            {createdDate}
           </span>
         </div>
       )

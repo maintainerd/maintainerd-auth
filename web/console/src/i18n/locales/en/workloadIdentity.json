@@ -1,0 +1,112 @@
+{
+  "listing": {
+    "statusFilter": "Status",
+    "searchPlaceholder": "Search federations by name…",
+    "create": "New Federation",
+    "emptyTitle": "No workload identity federations yet",
+    "emptyDescription": "Let a CI job, Kubernetes pod or other workload exchange its own OIDC token for an access token — no stored secret to leak or rotate."
+  },
+  "columns": {
+    "federation": "Federation",
+    "subjectPattern": "Subject Pattern",
+    "scopes": "Scopes",
+    "noScopes": "None",
+    "status": "Status",
+    "created": "Created"
+  },
+  "actions": {
+    "view": "View Details",
+    "edit": "Edit Federation",
+    "activate": "Activate Federation",
+    "activateDescription": "Workloads matching this federation's subject pattern will be able to exchange their tokens for access tokens scoped to the mapped client.",
+    "activateConfirm": "Activate",
+    "deactivate": "Deactivate Federation",
+    "deactivateDescription": "Workloads matching this federation will immediately stop being able to exchange their tokens for access tokens. Existing access tokens remain valid until they expire.",
+    "deactivateConfirm": "Deactivate",
+    "activated": "Federation activated",
+    "deactivated": "Federation deactivated",
+    "delete": "Delete Federation",
+    "deleteDescription": "This action cannot be undone. Any workload relying on this federation will immediately lose its ability to authenticate.",
+    "deleted": "Federation deleted successfully"
+  },
+  "mapping": {
+    "label": "Attribute mapping",
+    "description": "Copy claims from the workload's token into the issued access token. The source may be a nested path, e.g. <code>github.repository</code>.",
+    "add": "Add",
+    "empty": "No claims are copied. The issued token will carry only the standard claims.",
+    "sourceLabel": "Source claim in the workload token",
+    "targetLabel": "Claim name to write in the issued token",
+    "remove": "Remove mapping"
+  },
+  "details": {
+    "back": "Back to Workload Identity",
+    "notFoundTitle": "Federation not found",
+    "notFoundDescription": "The workload identity federation you're looking for doesn't exist or may have been removed.",
+    "tabs": {
+      "trust": "Trust",
+      "issuedToken": "Issued Token"
+    }
+  },
+  "header": {
+    "edit": "Edit"
+  },
+  "trust": {
+    "description": "Which external tokens this federation accepts. These fields together are the entire trust boundary.",
+    "issuer": "Issuer",
+    "audience": "Audience",
+    "subjectClaim": "Subject claim",
+    "subjectPattern": "Subject pattern"
+  },
+  "issuedToken": {
+    "title": "Issued token",
+    "description": "What a matching workload receives once its token is accepted.",
+    "allowedScopes": "Allowed scopes",
+    "noScopes": "None — the issued token carries no scopes.",
+    "noMapping": "No claims are copied from the workload's token."
+  },
+  "form": {
+    "createTitle": "New Workload Identity Federation",
+    "editTitle": "Edit {name}",
+    "federationFallback": "Workload Identity Federation",
+    "editFederation": "Edit Workload Identity Federation",
+    "description": "Let an external workload exchange its own OIDC token for an access token, with no stored secret to leak or rotate.",
+    "notFoundDescription": "This workload identity federation doesn't exist or may have been removed.",
+    "basicInfo": "Basic Information",
+    "trustDescription": "Which external tokens this federation accepts. These three fields together are the entire trust boundary.",
+    "issuedTokenDescription": "What the workload receives once its token is accepted.",
+    "created": "Federation created",
+    "updated": "Federation updated",
+    "save": "Save Changes",
+    "create": "Create Federation",
+    "saving": "Saving…",
+    "creating": "Creating…",
+    "fields": {
+      "name": "Name",
+      "description": "Description",
+      "descriptionPlaceholder": "What workload does this trust, and why?",
+      "client": "Client",
+      "clientPlaceholder": "Select the client this federation issues tokens for",
+      "clientFixedHint": "The mapped client cannot be changed after creation.",
+      "clientHint": "Tokens issued through this federation act as this client.",
+      "active": "Active",
+      "activeHint": "When off, matching workloads cannot exchange their tokens. This is the kill switch for this trust.",
+      "issuerUrl": "Issuer URL",
+      "issuerUrlHint": "The OIDC issuer of the workload's token. Verified by live discovery when you save, so it must be reachable.",
+      "audienceHint": "The API the issued token is for: the identifier of an active API linked to the selected client.",
+      "noLinkedApi": "This client has no linked API. Link one on the client's APIs tab first.",
+      "linkedApis": "Linked APIs:",
+      "subjectClaimHint": "Which claim identifies the workload. Defaults to sub.",
+      "subjectPatternHint": "Which workloads are trusted. * and ? are wildcards. This is the only thing separating your workloads from everyone else's on a shared issuer, so it must be anchored on your organisation or namespace.",
+      "allowedScopesHint": "The most this federation may ever grant. A request for anything outside this list is rejected."
+    },
+    "errors": {
+      "audienceNotLinked": "Must be the identifier of an active API linked to the selected client"
+    },
+    "discard": {
+      "title": "Discard changes?",
+      "description": "You have unsaved changes. If you leave now, they will be lost.",
+      "confirm": "Discard changes",
+      "cancel": "Keep editing"
+    }
+  }
+}

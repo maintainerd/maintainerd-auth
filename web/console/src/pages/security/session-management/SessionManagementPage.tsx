@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
+import { useTranslation } from 'react-i18next'
 import { yupResolver } from '@hookform/resolvers/yup'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -29,16 +30,20 @@ const BACKEND_FIELD_MAP: Record<string, keyof SessionSettingsFormData> = {
   revoke_sessions_on_password_change: 'revoke_sessions_on_password_change',
 }
 
-const SAME_SITE_OPTIONS = [
-  { value: 'Strict', label: 'Strict' },
-  { value: 'Lax', label: 'Lax' },
-  { value: 'None', label: 'None (requires Secure)' },
-]
+// The values are the cookie attribute the API stores; only the labels translate.
+const SAME_SITE_VALUES = [
+  ['Strict', 'strict'],
+  ['Lax', 'lax'],
+  ['None', 'none'],
+] as const
 
 export default function SessionManagementPage() {
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const { showSuccess, showError, parseError } = useToast()
   const backTo = `/security?tab=sessions`
+
+  const sameSiteOptions = SAME_SITE_VALUES.map(([value, key]) => ({ value, label: t(`security.sessions.form.sameSite.${key}`) }))
 
   const { data: saved, isLoading, isError } = useSessionSettings()
   const updateMutation = useUpdateSessionSettings()
@@ -90,7 +95,7 @@ export default function SessionManagementPage() {
   const onSubmit = async (data: SessionSettingsFormData) => {
     try {
       await updateMutation.mutateAsync(data)
-      showSuccess('Session settings saved successfully')
+      showSuccess(t('security.sessions.form.toast.saved'))
       navigate(backTo)
     } catch (error) {
       applyServerErrors(parseError(error), setError, BACKEND_FIELD_MAP, [
@@ -118,7 +123,7 @@ export default function SessionManagementPage() {
     return (
       <DetailsContainer>
         <div className="flex flex-col gap-6">
-          <FormPageHeader backUrl={backTo} onBack={() => guard(() => navigate(backTo))} backLabel="Back to Sessions" title="Configure Sessions" description="Set token lifetimes, timeouts, and cookie settings." />
+          <FormPageHeader backUrl={backTo} onBack={() => guard(() => navigate(backTo))} backLabel={t('security.sessions.form.backLabel')} title={t('security.sessions.form.title')} description={t('security.sessions.form.loadingDescription')} />
           <Card>
             <CardContent className="space-y-4 pt-6">
               <Skeleton className="h-5 w-40" />
@@ -141,10 +146,10 @@ export default function SessionManagementPage() {
     return (
       <DetailsContainer>
         <div className="flex flex-col gap-6">
-          <FormPageHeader backUrl={backTo} onBack={() => guard(() => navigate(backTo))} backLabel="Back to Sessions" title="Configure Sessions" description="Set token lifetimes, timeouts, and cookie settings." />
+          <FormPageHeader backUrl={backTo} onBack={() => guard(() => navigate(backTo))} backLabel={t('security.sessions.form.backLabel')} title={t('security.sessions.form.title')} description={t('security.sessions.form.loadingDescription')} />
           <Card>
             <CardContent className="py-12 text-center text-sm text-destructive">
-              Failed to load session settings.
+              {t('security.sessions.loadFailed')}
             </CardContent>
           </Card>
         </div>
@@ -158,64 +163,64 @@ export default function SessionManagementPage() {
         <FormPageHeader
           backUrl={backTo}
           onBack={() => guard(() => navigate(backTo))}
-          backLabel="Back to Sessions"
-          title="Configure Sessions"
-          description="Configure token lifetimes, idle/absolute timeouts, concurrency, refresh rotation, and cookie flags."
+          backLabel={t('security.sessions.form.backLabel')}
+          title={t('security.sessions.form.title')}
+          description={t('security.sessions.form.description')}
         />
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Token Lifetimes</CardTitle>
-              <p className="text-sm text-muted-foreground">Set how long access and refresh tokens remain valid.</p>
+              <CardTitle className="text-base">{t('security.sessions.form.lifetimes.title')}</CardTitle>
+              <p className="text-sm text-muted-foreground">{t('security.sessions.form.lifetimes.description')}</p>
             </CardHeader>
             <CardContent>
               <div className="grid gap-4 md:grid-cols-2">
-                <FormInputField label="Access Token TTL (minutes)" description="1–60 minutes" type="number" value={formValues.access_token_ttl_minutes.toString()} onChange={(e) => handleUpdate({ access_token_ttl_minutes: parseInt(e.target.value) || 1 })} error={errors.access_token_ttl_minutes?.message} disabled={isBusy} />
-                <FormInputField label="Refresh Token TTL (days)" description="1–365 days" type="number" value={formValues.refresh_token_ttl_days.toString()} onChange={(e) => handleUpdate({ refresh_token_ttl_days: parseInt(e.target.value) || 1 })} error={errors.refresh_token_ttl_days?.message} disabled={isBusy} />
+                <FormInputField label={t('security.sessions.form.lifetimes.accessTtl')} description={t('security.sessions.form.lifetimes.accessTtlDescription')} type="number" value={formValues.access_token_ttl_minutes.toString()} onChange={(e) => handleUpdate({ access_token_ttl_minutes: parseInt(e.target.value) || 1 })} error={errors.access_token_ttl_minutes?.message} disabled={isBusy} />
+                <FormInputField label={t('security.sessions.form.lifetimes.refreshTtl')} description={t('security.sessions.form.lifetimes.refreshTtlDescription')} type="number" value={formValues.refresh_token_ttl_days.toString()} onChange={(e) => handleUpdate({ refresh_token_ttl_days: parseInt(e.target.value) || 1 })} error={errors.refresh_token_ttl_days?.message} disabled={isBusy} />
               </div>
             </CardContent>
           </Card>
 
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Timeouts & Concurrency</CardTitle>
-              <p className="text-sm text-muted-foreground">Idle and absolute session limits. Set concurrency to 0 for unlimited.</p>
+              <CardTitle className="text-base">{t('security.sessions.form.timeouts.title')}</CardTitle>
+              <p className="text-sm text-muted-foreground">{t('security.sessions.form.timeouts.description')}</p>
             </CardHeader>
             <CardContent>
               <div className="grid gap-4 md:grid-cols-3">
-                <FormInputField label="Idle Timeout (minutes)" type="number" value={formValues.idle_timeout_minutes.toString()} onChange={(e) => handleUpdate({ idle_timeout_minutes: parseInt(e.target.value) || 1 })} error={errors.idle_timeout_minutes?.message} disabled={isBusy} />
-                <FormInputField label="Absolute Timeout (hours)" type="number" value={formValues.absolute_timeout_hours.toString()} onChange={(e) => handleUpdate({ absolute_timeout_hours: parseInt(e.target.value) || 1 })} error={errors.absolute_timeout_hours?.message} disabled={isBusy} />
-                <FormInputField label="Max Concurrent Sessions" description="0 = unlimited" type="number" value={formValues.max_concurrent_sessions.toString()} onChange={(e) => handleUpdate({ max_concurrent_sessions: parseInt(e.target.value) || 0 })} error={errors.max_concurrent_sessions?.message} disabled={isBusy} />
+                <FormInputField label={t('security.sessions.form.timeouts.idle')} type="number" value={formValues.idle_timeout_minutes.toString()} onChange={(e) => handleUpdate({ idle_timeout_minutes: parseInt(e.target.value) || 1 })} error={errors.idle_timeout_minutes?.message} disabled={isBusy} />
+                <FormInputField label={t('security.sessions.form.timeouts.absolute')} type="number" value={formValues.absolute_timeout_hours.toString()} onChange={(e) => handleUpdate({ absolute_timeout_hours: parseInt(e.target.value) || 1 })} error={errors.absolute_timeout_hours?.message} disabled={isBusy} />
+                <FormInputField label={t('security.sessions.form.timeouts.maxConcurrent')} description={t('security.sessions.form.timeouts.maxConcurrentDescription')} type="number" value={formValues.max_concurrent_sessions.toString()} onChange={(e) => handleUpdate({ max_concurrent_sessions: parseInt(e.target.value) || 0 })} error={errors.max_concurrent_sessions?.message} disabled={isBusy} />
               </div>
             </CardContent>
           </Card>
 
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Refresh Rotation</CardTitle>
-              <p className="text-sm text-muted-foreground">Single-use refresh tokens with reuse detection and family revocation.</p>
+              <CardTitle className="text-base">{t('security.sessions.form.rotation.title')}</CardTitle>
+              <p className="text-sm text-muted-foreground">{t('security.sessions.form.rotation.description')}</p>
             </CardHeader>
             <CardContent className="space-y-4">
-              <FormSwitchSubContainer label="Rotate Refresh Tokens" description="Issue a new refresh token on every refresh; replaying a consumed token revokes the entire token family" checked={formValues.rotate_refresh_tokens} onCheckedChange={(v) => handleUpdate({ rotate_refresh_tokens: v })} disabled={isBusy} />
+              <FormSwitchSubContainer label={t('security.sessions.form.rotation.rotate')} description={t('security.sessions.form.rotation.rotateDescription')} checked={formValues.rotate_refresh_tokens} onCheckedChange={(v) => handleUpdate({ rotate_refresh_tokens: v })} disabled={isBusy} />
               <div className="grid gap-4 md:grid-cols-2">
-                <FormInputField label="Reuse Grace (seconds)" description="Replay window before family revocation (0 = instant)" type="number" value={formValues.refresh_token_reuse_interval_seconds.toString()} onChange={(e) => handleUpdate({ refresh_token_reuse_interval_seconds: parseInt(e.target.value) || 0 })} error={errors.refresh_token_reuse_interval_seconds?.message} disabled={isBusy} />
+                <FormInputField label={t('security.sessions.form.rotation.reuseGrace')} description={t('security.sessions.form.rotation.reuseGraceDescription')} type="number" value={formValues.refresh_token_reuse_interval_seconds.toString()} onChange={(e) => handleUpdate({ refresh_token_reuse_interval_seconds: parseInt(e.target.value) || 0 })} error={errors.refresh_token_reuse_interval_seconds?.message} disabled={isBusy} />
               </div>
             </CardContent>
           </Card>
 
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Cookie Settings</CardTitle>
-              <p className="text-sm text-muted-foreground">Security flags applied to authentication cookies.</p>
+              <CardTitle className="text-base">{t('security.sessions.form.cookies.title')}</CardTitle>
+              <p className="text-sm text-muted-foreground">{t('security.sessions.form.cookies.description')}</p>
             </CardHeader>
             <CardContent>
               <div className="grid gap-3 sm:grid-cols-2">
-                <FormSwitchSubContainer label="Secure" description="Only transmit cookies over HTTPS" checked={formValues.cookie_secure} onCheckedChange={(v) => handleUpdate({ cookie_secure: v })} disabled={isBusy} />
-                <FormSwitchSubContainer label="HttpOnly" description="Block JavaScript access to cookies" checked={formValues.cookie_http_only} onCheckedChange={(v) => handleUpdate({ cookie_http_only: v })} disabled={isBusy} />
-                <FormSwitchSubContainer label="Revoke on Password Change" description="Terminate all other sessions when password is changed" checked={formValues.revoke_sessions_on_password_change} onCheckedChange={(v) => handleUpdate({ revoke_sessions_on_password_change: v })} disabled={isBusy} />
+                <FormSwitchSubContainer label={t('security.sessions.form.cookies.secure')} description={t('security.sessions.form.cookies.secureDescription')} checked={formValues.cookie_secure} onCheckedChange={(v) => handleUpdate({ cookie_secure: v })} disabled={isBusy} />
+                <FormSwitchSubContainer label={t('security.sessions.form.cookies.httpOnly')} description={t('security.sessions.form.cookies.httpOnlyDescription')} checked={formValues.cookie_http_only} onCheckedChange={(v) => handleUpdate({ cookie_http_only: v })} disabled={isBusy} />
+                <FormSwitchSubContainer label={t('security.sessions.form.cookies.revoke')} description={t('security.sessions.form.cookies.revokeDescription')} checked={formValues.revoke_sessions_on_password_change} onCheckedChange={(v) => handleUpdate({ revoke_sessions_on_password_change: v })} disabled={isBusy} />
                 <div data-md-listing-nested className="rounded-md border p-4">
-                  <FormSelectField label="SameSite" options={SAME_SITE_OPTIONS} value={formValues.cookie_same_site} onValueChange={(v) => handleUpdate({ cookie_same_site: v as SessionSettingsFormData['cookie_same_site'] })} error={errors.cookie_same_site?.message} disabled={isBusy} />
+                  <FormSelectField label={t('security.sessions.form.cookies.sameSite')} options={sameSiteOptions} value={formValues.cookie_same_site} onValueChange={(v) => handleUpdate({ cookie_same_site: v as SessionSettingsFormData['cookie_same_site'] })} error={errors.cookie_same_site?.message} disabled={isBusy} />
                 </div>
               </div>
             </CardContent>
@@ -224,9 +229,9 @@ export default function SessionManagementPage() {
           <FormErrorSummary errors={errors} />
           <div className="flex justify-end gap-3">
             <Button type="button" variant="outline" onClick={() => guard(() => navigate(backTo))} disabled={isBusy}>
-              Cancel
+              {t('common.actions.cancel')}
             </Button>
-            <FormSubmitButton isSubmitting={isBusy} submitText="Save Changes" />
+            <FormSubmitButton isSubmitting={isBusy} submitText={t('security.common.saveChanges')} />
           </div>
         </form>
 
@@ -234,10 +239,10 @@ export default function SessionManagementPage() {
           open={isPromptOpen}
           onOpenChange={(open) => { if (!open) cancelLeave() }}
           onConfirm={confirmLeave}
-          title="Discard changes?"
-          description="You have unsaved changes. If you leave now, they will be lost."
-          confirmText="Discard changes"
-          cancelText="Keep editing"
+          title={t('security.common.discard.title')}
+          description={t('security.common.discard.description')}
+          confirmText={t('security.common.discard.confirm')}
+          cancelText={t('security.common.discard.cancel')}
           variant="destructive"
         />
       </div>

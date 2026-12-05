@@ -1,4 +1,5 @@
 import { useLocation, useNavigate } from "react-router-dom"
+import { useTranslation } from "react-i18next"
 import { Eye, Edit, Play, Pause } from "lucide-react"
 import { RowActions, type RowActionItem } from "@/components/data-table"
 import { useUpdateSmsTemplateStatus } from "@/hooks/useSmsTemplates"
@@ -10,12 +11,13 @@ interface SmsTemplateActionsProps {
 }
 
 export function SmsTemplateActions({ template }: SmsTemplateActionsProps) {
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const location = useLocation()
   const { showError } = useToast()
   const updateStatusMutation = useUpdateSmsTemplateStatus()
   const from = `${location.pathname}${location.search}` || "/branding?tab=sms-templates"
-  const listState = { from, backLabel: "Back to SMS Templates" }
+  const listState = { from, backLabel: t("branding.smsTemplates.backToList") }
 
   // The hook confirms success; the error is this caller's to report.
   const changeStatus = async (status: "active" | "inactive") => {
@@ -35,13 +37,13 @@ export function SmsTemplateActions({ template }: SmsTemplateActionsProps) {
   const items: RowActionItem[] = [
     {
       key: "view",
-      label: "View Details",
+      label: t("branding.smsTemplates.actions.viewDetails"),
       icon: Eye,
       onSelect: () => navigate(`/branding/sms-templates/${template.smsTemplateId}`, { state: listState }),
     },
     {
       key: "edit",
-      label: "Edit Template",
+      label: t("branding.smsTemplates.actions.edit"),
       icon: Edit,
       onSelect: () => navigate(`/branding/sms-templates/${template.smsTemplateId}/edit`, { state: listState }),
     },
@@ -49,15 +51,14 @@ export function SmsTemplateActions({ template }: SmsTemplateActionsProps) {
       ? [
           {
             key: "deactivate",
-            label: "Deactivate Template",
+            label: t("branding.smsTemplates.actions.deactivate"),
             icon: Pause,
             destructive: true,
             onSelect: () => changeStatus("inactive"),
             confirm: {
-              title: "Deactivate SMS Template",
-              description:
-                "Are you sure you want to deactivate this SMS template? It will no longer be used for SMS delivery.",
-              confirmText: "Deactivate Template",
+              title: t("branding.smsTemplates.status.deactivateTitle"),
+              description: t("branding.smsTemplates.status.deactivateDescription"),
+              confirmText: t("branding.smsTemplates.actions.deactivate"),
             },
           } satisfies RowActionItem,
         ]
@@ -66,14 +67,13 @@ export function SmsTemplateActions({ template }: SmsTemplateActionsProps) {
       ? [
           {
             key: "activate",
-            label: "Activate Template",
+            label: t("branding.smsTemplates.actions.activate"),
             icon: Play,
             onSelect: () => changeStatus("active"),
             confirm: {
-              title: "Activate SMS Template",
-              description:
-                "Are you sure you want to activate this SMS template? It will be used for SMS delivery.",
-              confirmText: "Activate Template",
+              title: t("branding.smsTemplates.status.activateTitle"),
+              description: t("branding.smsTemplates.status.activateDescription"),
+              confirmText: t("branding.smsTemplates.actions.activate"),
             },
           } satisfies RowActionItem,
         ]

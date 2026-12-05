@@ -33,7 +33,7 @@ export async function fetchWorkloadIdentities(
   }
   const endpoint = `${BASE}${queryParams.toString() ? `?${queryParams.toString()}` : ''}`
   const r = await get<ApiResponse<WorkloadIdentityListResponse>>(endpoint)
-  return unwrap(r, 'fetch workload identity federations')
+  return unwrap(r, 'components.services.failed.fetchWorkloadIdentityFederations')
 }
 
 /**
@@ -43,7 +43,7 @@ export async function fetchWorkloadIdentityById(
   federationId: string,
 ): Promise<WorkloadIdentityFederation> {
   const r = await get<ApiResponse<WorkloadIdentityFederation>>(`${BASE}/${federationId}`)
-  return unwrap(r, 'fetch workload identity federation')
+  return unwrap(r, 'components.services.failed.fetchWorkloadIdentityFederation')
 }
 
 /**
@@ -53,7 +53,7 @@ export async function createWorkloadIdentity(
   data: CreateWorkloadIdentityRequest,
 ): Promise<WorkloadIdentityFederation> {
   const r = await post<ApiResponse<WorkloadIdentityFederation>>(BASE, data)
-  return unwrap(r, 'create workload identity federation')
+  return unwrap(r, 'components.services.failed.createWorkloadIdentityFederation')
 }
 
 /**
@@ -64,7 +64,7 @@ export async function updateWorkloadIdentity(
   data: UpdateWorkloadIdentityRequest,
 ): Promise<WorkloadIdentityFederation> {
   const r = await put<ApiResponse<WorkloadIdentityFederation>>(`${BASE}/${federationId}`, data)
-  return unwrap(r, 'update workload identity federation')
+  return unwrap(r, 'components.services.failed.updateWorkloadIdentityFederation')
 }
 
 /**
@@ -72,5 +72,5 @@ export async function updateWorkloadIdentity(
  */
 export async function deleteWorkloadIdentity(federationId: string): Promise<void> {
   const r = await deleteRequest<ApiResponse<void>>(`${BASE}/${federationId}`)
-  assertSuccess(r, 'delete workload identity federation')
+  assertSuccess(r, 'components.services.failed.deleteWorkloadIdentityFederation')
 }

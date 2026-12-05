@@ -1,4 +1,5 @@
 import { useNavigate } from "react-router-dom"
+import { useTranslation } from "react-i18next"
 import { Eye, Send, Ban } from "lucide-react"
 import { RowActions, type RowActionItem } from "@/components/data-table"
 import { useResendInvite, useRevokeInvite } from "@/hooks/useInvites"
@@ -10,6 +11,7 @@ interface InviteActionsProps {
 }
 
 export function InviteActions({ invite }: InviteActionsProps) {
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const { showSuccess, showError } = useToast()
   const resendMutation = useResendInvite()
@@ -18,7 +20,7 @@ export function InviteActions({ invite }: InviteActionsProps) {
   const items: RowActionItem[] = [
     {
       key: "view",
-      label: "View Details",
+      label: t("invitations.actions.viewDetails"),
       icon: Eye,
       onSelect: () => navigate(`/invites/${invite.invite_id}`),
     },
@@ -29,12 +31,12 @@ export function InviteActions({ invite }: InviteActionsProps) {
     items.push(
       {
         key: "resend",
-        label: "Resend Invitation",
+        label: t("invitations.actions.resend"),
         icon: Send,
         onSelect: async () => {
           try {
             await resendMutation.mutateAsync(invite.invite_id)
-            showSuccess("Invitation resent — a fresh link is on its way")
+            showSuccess(t("invitations.toasts.resent"))
           } catch (error) {
             showError(error)
           }
@@ -42,22 +44,22 @@ export function InviteActions({ invite }: InviteActionsProps) {
       },
       {
         key: "revoke",
-        label: "Revoke Invitation",
+        label: t("invitations.actions.revoke"),
         icon: Ban,
         destructive: true,
         separatorBefore: true,
         onSelect: async () => {
           try {
             await revokeMutation.mutateAsync(invite.invite_id)
-            showSuccess("Invitation revoked")
+            showSuccess(t("invitations.toasts.revoked"))
           } catch (error) {
             showError(error)
           }
         },
         confirm: {
-          title: "Revoke Invitation",
-          description: `Revoke the invitation to ${invite.invited_email}? Their sign-up link will stop working.`,
-          confirmText: "Revoke",
+          title: t("invitations.revokeDialog.title"),
+          description: t("invitations.revokeDialog.description", { email: invite.invited_email }),
+          confirmText: t("invitations.revokeDialog.confirm"),
         },
       },
     )

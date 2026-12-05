@@ -4,6 +4,7 @@
  */
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import i18n from '@/i18n'
 import {
   fetchEmailTemplates,
   fetchEmailTemplateById,
@@ -68,7 +69,7 @@ export function useUpdateEmailTemplate() {
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: emailTemplateKeys.lists() })
       queryClient.invalidateQueries({ queryKey: emailTemplateKeys.detail(variables.id) })
-      showSuccess('Email template updated successfully')
+      showSuccess(i18n.t('components.hooks.emailTemplates.updated'))
     },
   })
 }
@@ -87,7 +88,7 @@ export function useUpdateEmailTemplateStatus() {
     onSuccess: (result) => {
       queryClient.invalidateQueries({ queryKey: emailTemplateKeys.lists() })
       queryClient.invalidateQueries({ queryKey: emailTemplateKeys.detail(result.emailTemplateId) })
-      showSuccess(`Email template ${result.status === 'active' ? 'activated' : 'deactivated'} successfully`)
+      showSuccess(result.status === 'active' ? i18n.t('components.hooks.emailTemplates.activated') : i18n.t('components.hooks.emailTemplates.deactivated'))
     },
   })
 }

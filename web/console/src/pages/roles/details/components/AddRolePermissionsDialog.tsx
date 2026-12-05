@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react"
+import { useTranslation } from "react-i18next"
 import { Search, Plus } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -53,6 +54,7 @@ export function AddRolePermissionsDialog({
   roleId,
   existingPermissionIds,
 }: AddRolePermissionsDialogProps) {
+  const { t } = useTranslation()
   const [apiSearchOpen, setApiSearchOpen] = useState(false)
   const [selectedApi, setSelectedApi] = useState<Api | null>(null)
   const [selectedPermissions, setSelectedPermissions] = useState<string[]>([])
@@ -102,7 +104,7 @@ export function AddRolePermissionsDialog({
   const handleSubmit = async (e?: React.FormEvent) => {
     e?.preventDefault()
     if (selectedPermissions.length === 0) {
-      showError("Please select at least one permission")
+      showError(t("roles.addPermissionsDialog.selectRequired"))
       return
     }
 
@@ -114,7 +116,7 @@ export function AddRolePermissionsDialog({
         }
       })
 
-      showSuccess(`${selectedPermissions.length} permission${selectedPermissions.length !== 1 ? 's' : ''} added successfully`)
+      showSuccess(t("roles.addPermissionsDialog.added", { count: selectedPermissions.length }))
       onOpenChange(false)
     } catch (error) {
       showError(error)
@@ -132,9 +134,9 @@ export function AddRolePermissionsDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Add Permissions to Role</DialogTitle>
+          <DialogTitle>{t("roles.addPermissionsDialog.title")}</DialogTitle>
           <DialogDescription>
-            Select an API and choose which permissions to grant to this role.
+            {t("roles.addPermissionsDialog.description")}
           </DialogDescription>
         </DialogHeader>
 
@@ -142,7 +144,7 @@ export function AddRolePermissionsDialog({
           {/* API Selection */}
           <div className="space-y-2">
             <Label>
-              Select API <span className="text-destructive">*</span>
+              {t("roles.addPermissionsDialog.selectApiLabel")} <span className="text-destructive">*</span>
             </Label>
             <Popover open={apiSearchOpen} onOpenChange={setApiSearchOpen}>
               <PopoverTrigger asChild>
@@ -154,7 +156,7 @@ export function AddRolePermissionsDialog({
                   disabled={isLoading}
                 >
                   <span className={selectedApi ? "" : "text-muted-foreground"}>
-                    {selectedApi ? selectedApi.display_name : "Select an API"}
+                    {selectedApi ? selectedApi.display_name : t("roles.addPermissionsDialog.selectApiPlaceholder")}
                   </span>
                   <Search className="h-4 w-4 opacity-50" />
                 </Button>
@@ -168,13 +170,13 @@ export function AddRolePermissionsDialog({
                 */}
                 <Command shouldFilter={false}>
                   <CommandInput
-                    placeholder="Search APIs…"
+                    placeholder={t("roles.addPermissionsDialog.searchApis")}
                     value={apiSearchInput}
                     onValueChange={handleApiSearchChange}
                   />
                   <CommandList>
                     <CommandEmpty>
-                      {isLoadingApis ? "Loading APIs…" : "No APIs found."}
+                      {isLoadingApis ? t("roles.addPermissionsDialog.loadingApis") : t("roles.addPermissionsDialog.noApis")}
                     </CommandEmpty>
                     <CommandGroup>
                       {apiRows.map((api) => (
@@ -193,7 +195,7 @@ export function AddRolePermissionsDialog({
                   </CommandList>
                   {!isLoadingApis && hasMoreApis && (
                     <p className="border-t px-3 py-2 text-xs text-muted-foreground">
-                      Showing the first {apiRows.length} of {apisData?.total ?? 0} APIs. Refine your search to narrow the list.
+                      {t("roles.addPermissionsDialog.moreApis", { shown: apiRows.length, total: apisData?.total ?? 0 })}
                     </p>
                   )}
                 </Command>
@@ -226,7 +228,7 @@ export function AddRolePermissionsDialog({
               onClick={() => onOpenChange(false)}
               disabled={isLoading}
             >
-              Cancel
+              {t("common.actions.cancel")}
             </Button>
             <Button
               type="submit"
@@ -234,11 +236,11 @@ export function AddRolePermissionsDialog({
               className="gap-2"
             >
               {isLoading ? (
-                <>Adding…</>
+                <>{t("common.actions.adding")}</>
               ) : (
                 <>
                   <Plus className="h-4 w-4" />
-                  Add Permissions
+                  {t("roles.addPermissionsDialog.submit")}
                 </>
               )}
             </Button>
@@ -264,6 +266,7 @@ function PermissionPicker({
   onChange,
   disabled,
 }: PermissionPickerProps) {
+  const { t } = useTranslation()
   // Search is sent to the API (PermissionFilterDTO.Name is matched with ILIKE),
   // not applied to an already-truncated page — filtering the first 100 rows
   // client-side made permission 101 impossible to attach.
@@ -322,7 +325,7 @@ function PermissionPicker({
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between">
-        <Label>Select Permissions</Label>
+        <Label>{t("roles.addPermissionsDialog.selectPermissions")}</Label>
         {availablePermissions.length > 0 && (
           <div className="flex items-center gap-2">
             <Checkbox
@@ -335,7 +338,7 @@ function PermissionPicker({
               htmlFor="select-all-permissions"
               className="cursor-pointer text-xs font-normal"
             >
-              Select all
+              {t("roles.addPermissionsDialog.selectAll")}
             </Label>
           </div>
         )}
@@ -345,7 +348,7 @@ function PermissionPicker({
       <div className="relative">
         <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
         <Input
-          placeholder="Search permissions…"
+          placeholder={t("roles.addPermissionsDialog.searchPermissions")}
           value={searchInput}
           onChange={(e) => handleSearchChange(e.target.value)}
           onKeyDown={handleKeyDown}
@@ -356,14 +359,14 @@ function PermissionPicker({
       {/* Permissions List */}
       <div className="border rounded-lg max-h-[300px] overflow-y-auto">
         {isLoadingPermissions && (
-          <ListSkeleton rows={3} label="Loading permissions…" className="p-3" />
+          <ListSkeleton rows={3} label={t("roles.addPermissionsDialog.loadingPermissions")} className="p-3" />
         )}
 
         {!isLoadingPermissions && availablePermissions.length === 0 && (
           <div className="text-center py-8 text-muted-foreground text-sm">
             {debouncedValue
-              ? "No permissions found matching your search"
-              : "All permissions for this API have already been added to the role"}
+              ? t("roles.addPermissionsDialog.noMatches")
+              : t("roles.addPermissionsDialog.allAdded")}
           </div>
         )}
 
@@ -397,13 +400,13 @@ function PermissionPicker({
 
       {!isLoadingPermissions && hasMoreMatches && (
         <p className="text-sm text-muted-foreground">
-          Showing the first {permissionsData?.rows?.length ?? 0} of {permissionsData?.total ?? 0} permissions. Refine your search to narrow the list.
+          {t("roles.addPermissionsDialog.morePermissions", { shown: permissionsData?.rows?.length ?? 0, total: permissionsData?.total ?? 0 })}
         </p>
       )}
 
       {value.length > 0 && (
         <p className="text-sm text-muted-foreground">
-          {value.length} permission{value.length !== 1 ? 's' : ''} selected
+          {t("roles.addPermissionsDialog.selected", { count: value.length })}
         </p>
       )}
     </div>

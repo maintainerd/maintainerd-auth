@@ -1,5 +1,6 @@
 import { Badge } from "@/components/ui/badge"
 import { Shield } from "lucide-react"
+import { useTranslation } from "react-i18next"
 
 interface SystemBadgeProps {
   isSystem: boolean
@@ -7,12 +8,13 @@ interface SystemBadgeProps {
 }
 
 export function SystemBadge({ isSystem, className }: SystemBadgeProps) {
+  const { t } = useTranslation()
   if (!isSystem) return null
 
   return (
     <Badge variant="secondary" className={`text-xs ${className || ""}`}>
       <Shield className="h-3 w-3 mr-1" />
-      System
+      {t("common.labels.system")}
     </Badge>
   )
 }

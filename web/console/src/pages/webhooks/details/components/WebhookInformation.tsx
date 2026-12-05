@@ -1,4 +1,5 @@
 import { Activity, RefreshCw, ShieldCheck, Timer } from "lucide-react"
+import { useTranslation } from "react-i18next"
 import { InformationCard } from "@/components/card/InformationCard"
 import { Badge } from "@/components/ui/badge"
 import type { Webhook } from "@/services/api/webhooks/types"
@@ -20,61 +21,61 @@ function InfoRow({ label, value }: { label: string; value: React.ReactNode }) {
 }
 
 export function WebhookInformation({ webhook }: WebhookInformationProps) {
+  const { t } = useTranslation()
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,24rem)]">
       <InformationCard
-        title="Endpoint"
+        title={t("webhooks.information.endpoint.title")}
         icon={Activity}
-        description="Delivery destination and subscription scope for this webhook."
+        description={t("webhooks.information.endpoint.description")}
       >
         <dl className="space-y-4">
           <InfoRow
-            label="Payload URL"
+            label={t("webhooks.information.endpoint.payloadUrl")}
             value={<span className="break-all font-mono">{webhook.url}</span>}
           />
           <InfoRow
-            label="Event subscription"
+            label={t("webhooks.information.endpoint.eventSubscription")}
             value={
               <Badge variant="secondary" className="font-normal">
-                {webhook.subscribe_all ? "All event types" : "Selected event types"}
+                {webhook.subscribe_all ? t("webhooks.information.endpoint.allEventTypes") : t("webhooks.information.endpoint.selectedEventTypes")}
               </Badge>
             }
           />
           <InfoRow
-            label="Description"
-            value={webhook.description || <span className="text-muted-foreground">No description</span>}
+            label={t("webhooks.information.endpoint.descriptionLabel")}
+            value={webhook.description || <span className="text-muted-foreground">{t("webhooks.information.endpoint.noDescription")}</span>}
           />
         </dl>
       </InformationCard>
 
       <div className="space-y-4">
         <InformationCard
-          title="Delivery Settings"
+          title={t("webhooks.information.delivery.title")}
           icon={Timer}
-          description="Retry and timeout controls used for each delivery attempt."
+          description={t("webhooks.information.delivery.description")}
         >
           <dl className="space-y-4">
             <InfoRow
-              label="Max retries"
+              label={t("webhooks.information.delivery.maxRetries")}
               value={
                 <span className="inline-flex items-center gap-2">
                   <RefreshCw className="size-3.5 text-muted-foreground" />
-                  {webhook.max_retries} attempt(s)
+                  {t("webhooks.information.delivery.attempts", { count: webhook.max_retries })}
                 </span>
               }
             />
-            <InfoRow label="Request timeout" value={`${webhook.timeout_seconds} second(s)`} />
+            <InfoRow label={t("webhooks.information.delivery.requestTimeout")} value={t("webhooks.information.delivery.seconds", { count: webhook.timeout_seconds })} />
           </dl>
         </InformationCard>
 
         <InformationCard
-          title="Signature"
+          title={t("webhooks.information.signature.title")}
           icon={ShieldCheck}
-          description="Every delivery is signed so receivers can verify its origin."
+          description={t("webhooks.information.signature.description")}
         >
           <p className="text-sm text-muted-foreground">
-            The signing secret is shown once when created. Rotate it from the edit form when the
-            receiver needs a fresh verification key.
+            {t("webhooks.information.signature.body")}
           </p>
         </InformationCard>
       </div>

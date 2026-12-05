@@ -1,5 +1,6 @@
 import { useNavigate } from 'react-router-dom'
 import { ShieldAlert } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { StatusMessage } from '@/components/feedback/StatusMessage'
 import LoginLayout from '@/components/layout/LoginLayout'
@@ -13,6 +14,7 @@ import { resolvePostAuthRoute } from '@/utils/postAuthRoute'
  */
 const NoAccessPage = () => {
   const navigate = useNavigate()
+  const { t } = useTranslation()
   const { isAuthenticated } = useAuth()
   const { currentTenant } = useTenant()
 
@@ -27,10 +29,10 @@ const NoAccessPage = () => {
       <StatusMessage
         icon={ShieldAlert}
         tone="warning"
-        title="You don't have access"
-        description="You're not allowed to view this page. If you think this is a mistake, contact your administrator."
+        title={t('status.noAccess.title')}
+        description={t('status.noAccess.description')}
       >
-        <Button onClick={handleBack}>{isAuthenticated ? 'Back to your dashboard' : 'Sign in'}</Button>
+        <Button onClick={handleBack}>{isAuthenticated ? t('status.noAccess.backToDashboard') : t('status.common.signIn')}</Button>
       </StatusMessage>
     </LoginLayout>
   )

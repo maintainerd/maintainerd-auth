@@ -1,5 +1,6 @@
 import { useState } from "react"
 import { useNavigate } from "react-router-dom"
+import { useTranslation } from "react-i18next"
 import { Server, Eye } from "lucide-react"
 import { InformationCard } from "@/components/card"
 import { EmptyState, ListSkeleton } from "@/components/details"
@@ -14,6 +15,7 @@ interface PolicyServicesTabProps {
 }
 
 export function PolicyServicesTab({ policyId }: PolicyServicesTabProps) {
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const [pagination, setPagination] = useState<PaginationState>({
     pageIndex: 0,
@@ -38,33 +40,33 @@ export function PolicyServicesTab({ policyId }: PolicyServicesTabProps) {
   const serviceActions = (service: Service): RowActionItem[] => [
     {
       key: "view",
-      label: "View Details",
+      label: t("policies.servicesTab.viewDetails"),
       icon: Eye,
       onSelect: () =>
         navigate(`/services/${service.service_id}`, {
-          state: { from: `/policies/${policyId}`, backLabel: "Back to Policy Details" },
+          state: { from: `/policies/${policyId}`, backLabel: t("policies.details.backToPolicyDetails") },
         }),
     },
   ]
 
   return (
     <InformationCard
-      title="Applied Services"
-      description="Services where this policy is applied"
+      title={t("policies.servicesTab.title")}
+      description={t("policies.servicesTab.description")}
       icon={Server}
     >
       <div className="space-y-4">
         {isLoading && <ListSkeleton />}
 
         {isError && (
-          <p className="py-8 text-center text-sm text-destructive">Failed to load services</p>
+          <p className="py-8 text-center text-sm text-destructive">{t("policies.servicesTab.loadFailed")}</p>
         )}
 
         {data && services.length === 0 && (
           <EmptyState
             icon={Server}
-            title="No services"
-            description="This policy is not applied to any services yet."
+            title={t("policies.servicesTab.emptyTitle")}
+            description={t("policies.servicesTab.emptyDescription")}
           />
         )}
 
@@ -79,7 +81,7 @@ export function PolicyServicesTab({ policyId }: PolicyServicesTabProps) {
                   const target = e.target as HTMLElement
                   if (!e.currentTarget.contains(target) || target.closest("button, a")) return
                   navigate(`/services/${service.service_id}`, {
-                    state: { from: `/policies/${policyId}`, backLabel: "Back to Policy Details" },
+                    state: { from: `/policies/${policyId}`, backLabel: t("policies.details.backToPolicyDetails") },
                   })
                 }}
                 onKeyDown={(e) => {
@@ -87,7 +89,7 @@ export function PolicyServicesTab({ policyId }: PolicyServicesTabProps) {
                   if (e.key === "Enter" || e.key === " ") {
                     e.preventDefault()
                     navigate(`/services/${service.service_id}`, {
-                      state: { from: `/policies/${policyId}`, backLabel: "Back to Policy Details" },
+                      state: { from: `/policies/${policyId}`, backLabel: t("policies.details.backToPolicyDetails") },
                     })
                   }
                 }}

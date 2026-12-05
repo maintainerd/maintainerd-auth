@@ -5,9 +5,10 @@ import { DetailTabs } from "@/components/details/DetailTabs"
 import { DetailLayout } from "@/components/details"
 import { useTenantById } from "@/hooks/useTenants"
 import { TenantHeader, TenantMembers, TenantUrls } from "./components"
+import { useTranslation } from "react-i18next"
 
 const TABS = [
-  { value: "members", label: "Members", icon: Users },
+  { value: "members", labelKey: "tenants.details.tabs.members", icon: Users },
 ] as const
 
 type TenantDetailsTab = typeof TABS[number]["value"]
@@ -17,6 +18,7 @@ const TAB_VALUES = new Set<string>(TABS.map((tab) => tab.value))
 export default function TenantDetailsPage() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
+  const { t } = useTranslation()
   const [searchParams, setSearchParams] = useSearchParams()
 
   const requestedTab = searchParams.get("tab")
@@ -30,13 +32,13 @@ export default function TenantDetailsPage() {
 
   return (
     <DetailLayout
-      backLabel="Back to Tenants"
+      backLabel={t("tenants.details.back")}
       onBack={() => navigate(`/tenants`)}
       isLoading={isLoading}
       error={error}
       isError={isError || !tenant}
-      notFoundTitle="Tenant not found"
-      notFoundDescription="The tenant you're looking for doesn't exist or may have been removed."
+      notFoundTitle={t("tenants.details.notFoundTitle")}
+      notFoundDescription={t("tenants.details.notFoundDescription")}
     >
       {tenant && (
         <>
@@ -45,10 +47,10 @@ export default function TenantDetailsPage() {
 
           <DetailTabs value={activeTab} onValueChange={handleTabChange}>
             <TabsList>
-              {TABS.map(({ value, label, icon: Icon }) => (
+              {TABS.map(({ value, labelKey, icon: Icon }) => (
                 <TabsTrigger key={value} value={value} className="gap-2">
                   <Icon className="size-4" />
-                  {label}
+                  {t(labelKey)}
                 </TabsTrigger>
               ))}
             </TabsList>

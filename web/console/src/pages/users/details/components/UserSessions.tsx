@@ -1,6 +1,7 @@
 import { useState, useMemo } from "react"
+import { useTranslation } from "react-i18next"
 import { Monitor, Globe, Calendar, Clock, Trash2 } from "lucide-react"
-import { safeFormat } from "@/lib/formatDate"
+import { formatDateTime } from "@/lib/format"
 import { InformationCard } from "@/components/card"
 import { EmptyState, ListSkeleton } from "@/components/details"
 import { DataTablePagination, usePaginationTable, RowActions, type RowActionItem } from "@/components/data-table"
@@ -14,10 +15,11 @@ interface UserSessionsProps {
 }
 
 function formatDate(value?: string | null) {
-  return safeFormat(value, "PPp")
+  return formatDateTime(value, "dateTime")
 }
 
 export function UserSessions({ userId }: UserSessionsProps) {
+  const { t } = useTranslation()
   const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 10 })
   const { data, isLoading, isError } = useUserSessions(userId)
   const { showSuccess, showError } = useToast()
@@ -29,7 +31,7 @@ export function UserSessions({ userId }: UserSessionsProps) {
   const handleRevokeAll = async () => {
     try {
       await revokeAllMutation.mutateAsync(userId)
-      showSuccess("All sessions revoked")
+      showSuccess(t("users.sessions.allRevoked"))
     } catch (error) {
       showError(error)
     }
@@ -38,15 +40,14 @@ export function UserSessions({ userId }: UserSessionsProps) {
   const revokeAllActions: RowActionItem[] = [
     {
       key: "revoke-all",
-      label: "Revoke all sessions",
+      label: t("users.sessions.revokeAll"),
       icon: Trash2,
       destructive: true,
       onSelect: handleRevokeAll,
       confirm: {
-        title: "Revoke all sessions?",
-        description:
-          "This signs the user out of every device immediately. They will need to sign in again.",
-        confirmText: "Revoke all",
+        title: t("users.sessions.revokeAllTitle"),
+        description: t("users.sessions.revokeAllDescription"),
+        confirmText: t("users.sessions.revokeAllConfirm"),
       },
     },
   ]
@@ -65,7 +66,7 @@ export function UserSessions({ userId }: UserSessionsProps) {
   const revokeSession = async (session: UserSession) => {
     try {
       await revokeMutation.mutateAsync({ userId, sessionId: session.session_id })
-      showSuccess("Session revoked")
+      showSuccess(t("users.sessions.revoked"))
     } catch (error) {
       showError(error)
     }
@@ -74,35 +75,35 @@ export function UserSessions({ userId }: UserSessionsProps) {
   const sessionActions = (session: UserSession): RowActionItem[] => [
     {
       key: "revoke",
-      label: "Revoke session",
+      label: t("users.sessions.revoke"),
       icon: Trash2,
       destructive: true,
       onSelect: () => revokeSession(session),
       confirm: {
-        title: "Revoke session",
-        description: "This signs the user out of this session immediately. Continue?",
-        confirmText: "Revoke",
+        title: t("users.sessions.revoke"),
+        description: t("users.sessions.revokeDescription"),
+        confirmText: t("users.sessions.revokeConfirm"),
       },
     },
   ]
 
   return (
     <InformationCard
-      title="Sessions"
-      description="Active sign-in sessions for this user. Revoke any to sign them out of that device."
+      title={t("users.sessions.title")}
+      description={t("users.sessions.description")}
       icon={Monitor}
       action={sessions.length > 0 ? <RowActions items={revokeAllActions} variant="header" /> : undefined}
     >
       <div className="space-y-4">
         {isLoading && <ListSkeleton />}
 
-        {isError && <p className="py-8 text-center text-sm text-destructive">Failed to load sessions</p>}
+        {isError && <p className="py-8 text-center text-sm text-destructive">{t("users.sessions.loadFailed")}</p>}
 
         {data && data.length === 0 && (
           <EmptyState
             icon={Monitor}
-            title="No active sessions"
-            description="This user has no active sign-in sessions right now."
+            title={t("users.sessions.emptyTitle")}
+            description={t("users.sessions.emptyDescription")}
           />
         )}
 
@@ -119,7 +120,7 @@ export function UserSessions({ userId }: UserSessionsProps) {
                     <Monitor className="size-4" />
                   </div>
                   <div className="min-w-0 space-y-1">
-                    <p className="break-words text-sm font-medium">{session.user_agent || "Unknown device"}</p>
+                    <p className="break-words text-sm font-medium">{session.user_agent || t("users.sessions.unknownDevice")}</p>
                     <div data-md-listing-meta className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                       {session.ip_address && (
                         <span className="inline-flex items-center gap-1 font-mono">
@@ -129,11 +130,11 @@ export function UserSessions({ userId }: UserSessionsProps) {
                       )}
                       <span className="inline-flex items-center gap-1">
                         <Clock className="size-3" />
-                        Last used {formatDate(session.last_used_at)}
+                        {t("users.sessions.lastUsed", { date: formatDate(session.last_used_at) })}
                       </span>
                       <span className="inline-flex items-center gap-1">
                         <Calendar className="size-3" />
-                        Started {formatDate(session.created_at)}
+                        {t("users.sessions.started", { date: formatDate(session.created_at) })}
                       </span>
                     </div>
                   </div>

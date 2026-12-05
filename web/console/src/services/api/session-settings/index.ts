@@ -13,7 +13,7 @@ const API_ENDPOINTS = {
 export async function fetchSessionSettings(): Promise<SessionSettings> {
   const response = await get<SessionSettingsResponse>(API_ENDPOINTS.SESSION_SETTINGS)
 
-  assertSuccess(response, 'fetch session settings')
+  assertSuccess(response, 'components.services.failed.fetchSessionSettings')
 
   return response.data
 }
@@ -26,7 +26,7 @@ export async function updateSessionSettings(
     data
   )
 
-  assertSuccess(response, 'update session settings')
+  assertSuccess(response, 'components.services.failed.updateSessionSettings')
 
   return response.data
 }

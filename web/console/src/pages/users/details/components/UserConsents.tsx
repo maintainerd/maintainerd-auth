@@ -1,11 +1,12 @@
-import { format } from "date-fns"
 import { FileText, Globe, Calendar, Ban } from "lucide-react"
+import { useTranslation } from "react-i18next"
 import { Badge } from "@/components/ui/badge"
 import { InformationCard } from "@/components/card"
 import { EmptyState, ListSkeleton } from "@/components/details"
 import { RowActions, type RowActionItem } from "@/components/data-table"
 import { useUserConsents, useWithdrawUserConsent } from "@/hooks/useUsers"
 import { useToast } from "@/hooks/useToast"
+import { formatDateTime } from "@/lib/format"
 
 interface UserConsentsProps {
   userId: string
@@ -20,16 +21,10 @@ interface ConsentRow {
   created_at: string
 }
 
-function formatDate(value?: string | null) {
-  if (!value) return "—"
-  try {
-    return format(new Date(value), "PPp")
-  } catch {
-    return "—"
-  }
-}
+const formatDate = (value?: string | null) => formatDateTime(value, "dateTime")
 
 export function UserConsents({ userId }: UserConsentsProps) {
+  const { t } = useTranslation()
   const { data, isLoading, isError } = useUserConsents(userId)
   const consents = (data ?? []) as ConsentRow[]
   const { showSuccess, showError } = useToast()
@@ -38,7 +33,7 @@ export function UserConsents({ userId }: UserConsentsProps) {
   const withdraw = async (consent: ConsentRow) => {
     try {
       await withdrawMutation.mutateAsync({ userId, consentType: consent.consent_type })
-      showSuccess("Consent withdrawn")
+      showSuccess(t("users.consents.withdrawnToast"))
     } catch (e) {
       showError(e)
     }
@@ -47,35 +42,34 @@ export function UserConsents({ userId }: UserConsentsProps) {
   const consentActions = (consent: ConsentRow): RowActionItem[] => [
     {
       key: "withdraw",
-      label: "Withdraw consent",
+      label: t("users.consents.withdraw"),
       icon: Ban,
       destructive: true,
       onSelect: () => withdraw(consent),
       confirm: {
-        title: "Withdraw consent",
-        description:
-          "This records a withdrawal of the user's consent (the original acceptance is kept for the audit trail). Per GDPR, withdrawal must be as easy as granting. Continue?",
-        confirmText: "Withdraw",
+        title: t("users.consents.withdraw"),
+        description: t("users.consents.withdrawDescription"),
+        confirmText: t("users.consents.withdrawConfirm"),
       },
     },
   ]
 
   return (
     <InformationCard
-      title="Consents"
-      description="Consent agreements recorded for this user. Withdrawing a consent is logged as a new entry — the original acceptance is preserved for audit."
+      title={t("users.consents.title")}
+      description={t("users.consents.description")}
       icon={FileText}
     >
       <div className="space-y-4">
         {isLoading && <ListSkeleton />}
 
-        {isError && <p className="py-8 text-center text-sm text-destructive">Failed to load consents</p>}
+        {isError && <p className="py-8 text-center text-sm text-destructive">{t("users.consents.loadFailed")}</p>}
 
         {!isLoading && !isError && consents.length === 0 && (
           <EmptyState
             icon={FileText}
-            title="No consents"
-            description="This user has not accepted any consent agreements."
+            title={t("users.consents.emptyTitle")}
+            description={t("users.consents.emptyDescription")}
           />
         )}
 
@@ -97,10 +91,10 @@ export function UserConsents({ userId }: UserConsentsProps) {
                         {consent.consent_type.replace(/_/g, " ")}
                       </p>
                       <Badge variant={consent.accepted ? "default" : "secondary"} className="text-xs">
-                        {consent.accepted ? "Accepted" : "Withdrawn"}
+                        {consent.accepted ? t("users.consents.accepted") : t("users.consents.withdrawn")}
                       </Badge>
                       <Badge variant="outline" className="text-xs font-normal">
-                        v{consent.policy_version}
+                        {t("users.consents.version", { version: consent.policy_version })}
                       </Badge>
                     </div>
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">

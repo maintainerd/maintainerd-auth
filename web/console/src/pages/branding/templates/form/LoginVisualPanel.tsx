@@ -1,4 +1,5 @@
 import type { CSSProperties } from "react"
+import { useTranslation } from "react-i18next"
 import { resolveBrandingLogoUrl } from "@/utils/branding"
 import type { AuthUiTemplatePresentation, AuthUiTemplate, SplitShowcaseVisualStyle } from "@/lib/branding/authUiTemplates"
 import { withAlpha, type TopPanelPreviewBranding } from "./previewStyles"
@@ -18,6 +19,7 @@ export function LoginVisualPanel({
   presentation: AuthUiTemplatePresentation
   visualStyle: SplitShowcaseVisualStyle
 }) {
+  const { t } = useTranslation()
   const usesSplitArtwork =
     template.previewVariant === "split-showcase" ||
     template.previewVariant === "stepper-flow" ||
@@ -47,9 +49,9 @@ export function LoginVisualPanel({
         <p className="text-sm opacity-80">{panelSubtitle}</p>
       </div>
       <div className="relative flex flex-wrap gap-4 text-xs opacity-80">
-        <span>Support</span>
-        <span>Privacy</span>
-        <span>Terms</span>
+        <span>{t("branding.themes.previews.login.support")}</span>
+        <span>{t("branding.themes.previews.login.privacy")}</span>
+        <span>{t("branding.themes.previews.login.terms")}</span>
       </div>
     </div>
   )

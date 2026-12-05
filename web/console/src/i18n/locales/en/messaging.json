@@ -1,0 +1,144 @@
+{
+  "page": {
+    "title": "Messaging",
+    "description": "Configure email and SMS delivery providers for verification codes, notifications, and security alerts.",
+    "tabs": {
+      "email": "Email Delivery",
+      "sms": "SMS Delivery"
+    }
+  },
+  "shared": {
+    "saveChanges": "Save Changes",
+    "testMode": "Test mode",
+    "testModeDescription": "Keep the provider in test mode while you verify the setup. Turn off to deliver to real recipients.",
+    "secretUnchanged": "••••••••  (unchanged)",
+    "secretKeep": "Leave blank to keep the stored value, or enter a new value to replace it.",
+    "secretNew": "Stored encrypted at rest and never shown again after saving.",
+    "discard": {
+      "title": "Discard changes?",
+      "description": "You have unsaved changes. If you leave now, they will be lost.",
+      "confirm": "Discard changes",
+      "cancel": "Keep editing"
+    }
+  },
+  "emailDelivery": {
+    "title": "Email Delivery",
+    "description": "Configure how the platform sends verification, security, and notification emails.",
+    "emptyTitle": "Email delivery is not configured",
+    "emptyDescription": "Connect an email provider so the platform can send verification, password reset, and notification emails.",
+    "configure": "Configure",
+    "testMode": "Test mode",
+    "provider": "Provider",
+    "host": "Host",
+    "port": "Port",
+    "encryption": "Encryption",
+    "username": "Username",
+    "keyId": "Key ID",
+    "fromAddress": "From Address",
+    "fromName": "From Name",
+    "replyTo": "Reply-To",
+    "created": "Created",
+    "lastUpdated": "Last updated"
+  },
+  "smsDelivery": {
+    "title": "SMS Delivery",
+    "description": "Configure how the platform sends one-time codes and security alerts by text message.",
+    "emptyTitle": "SMS delivery is not configured",
+    "emptyDescription": "Connect an SMS provider so the platform can send one-time codes, phone verification, and security alerts.",
+    "configure": "Configure",
+    "testMode": "Test mode",
+    "noSender": "No sender configured",
+    "provider": "Provider",
+    "accountId": "Account / Key ID",
+    "fromNumber": "From Number",
+    "senderId": "Sender ID",
+    "dailySendLimit": "Daily Send Limit",
+    "created": "Created",
+    "lastUpdated": "Last updated"
+  },
+  "emailConfig": {
+    "back": "Back to Email Delivery",
+    "title": "Configure Email Delivery",
+    "shortDescription": "Connect an SMTP relay to send platform emails.",
+    "description": "Connect an SMTP relay so the platform can send verification, security, and notification emails.",
+    "loadError": "Failed to load email configuration. {message}",
+    "saved": "Email delivery settings saved",
+    "smtpTitle": "SMTP Connection",
+    "smtpDescription": "Enter your SMTP relay's connection details. Any provider — Amazon SES, Mailgun, SendGrid, Postmark, or Gmail — works through its SMTP endpoint (use its SMTP credentials, not an API key).",
+    "host": "Host",
+    "port": "Port",
+    "encryption": "Encryption",
+    "encryptionTls": "TLS",
+    "encryptionSsl": "SSL",
+    "encryptionNone": "None",
+    "username": "Username",
+    "password": "Password",
+    "passwordPlaceholder": "Enter password",
+    "senderTitle": "Sender Identity",
+    "senderDescription": "How recipients see messages from your platform.",
+    "fromAddress": "From Address",
+    "fromName": "From Name",
+    "fromNamePlaceholder": "Your App",
+    "replyTo": "Reply-To",
+    "logoUrl": "Logo URL",
+    "validation": {
+      "portRange": "Port must be between 1 and 65535",
+      "email": "Enter a valid email address",
+      "fromAddressRequired": "From address is required",
+      "logoUrlMax": "Logo URL must not exceed {max} characters",
+      "logoUrlProtocol": "Logo URL must start with http:// or https://"
+    }
+  },
+  "smsConfig": {
+    "back": "Back to SMS Delivery",
+    "title": "Configure SMS Delivery",
+    "shortDescription": "Connect an SMS provider to send platform text messages.",
+    "description": "Connect an SMS provider so the platform can send one-time codes and security alerts by text message.",
+    "loadError": "Failed to load SMS configuration. {message}",
+    "saved": "SMS delivery settings saved",
+    "credentialsTitle": "Provider & Credentials",
+    "credentialsDescription": "Choose the service that delivers your text messages and enter its credentials.",
+    "provider": "SMS Provider",
+    "secretPlaceholder": "Enter {secret}",
+    "secretRequired": "Enter the {secret} for {provider} — the previous provider's secret can't be reused.",
+    "secretSwitched": "You switched providers — enter the {secret} for {provider}.",
+    "secretFallback": "secret",
+    "senderTitle": "Sender & Options",
+    "senderDescription": "The originator recipients see and delivery controls.",
+    "fromNumber": "From Number",
+    "fromNumberDescription": "Optional sender phone number shown to recipients",
+    "senderId": "Sender ID",
+    "senderIdPlaceholder": "MyApp",
+    "dailySendLimit": "Daily Send Limit",
+    "dailySendLimitDescription": "Maximum messages per day. Helps cap spend if credentials are misused.",
+    "validation": {
+      "providerRequired": "Provider is required",
+      "maxLength": "Must not exceed {max} characters",
+      "phoneFormat": "Invalid phone number format",
+      "nonNegative": "Must be zero or greater"
+    }
+  },
+  "smsProviders": {
+    "twilio": {
+      "label": "Twilio",
+      "accountSid": "Account SID",
+      "authToken": "Auth Token",
+      "authTokenInSentence": "auth token"
+    },
+    "sns": {
+      "label": "AWS SNS",
+      "accountSid": "Access Key ID",
+      "authToken": "Secret Access Key",
+      "authTokenInSentence": "secret access key"
+    },
+    "vonage": {
+      "label": "Vonage",
+      "accountSid": "API Key",
+      "authToken": "API Secret",
+      "authTokenInSentence": "API secret"
+    },
+    "log": {
+      "label": "Log (testing)"
+    }
+  }
+}

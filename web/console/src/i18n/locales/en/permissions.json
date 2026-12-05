@@ -1,0 +1,42 @@
+{
+  "columns": {
+    "name": "Name",
+    "description": "Description",
+    "api": "API",
+    "status": "Status",
+    "type": "Type",
+    "system": "System",
+    "created": "Created"
+  },
+  "listing": {
+    "filters": {
+      "status": "Status",
+      "type": "Type"
+    },
+    "searchPlaceholder": "Search permissions by name or description…",
+    "emptyTitle": "No permissions yet",
+    "emptyDescription": "Create permissions to define granular access controls for your APIs.",
+    "createLabel": "New Permission"
+  },
+  "createDialog": {
+    "title": "Add Permission",
+    "description": "Create a new permission and assign it to an API.",
+    "statusActive": "Active",
+    "statusInactive": "Inactive",
+    "apiLabel": "API",
+    "apiLoading": "Loading APIs…",
+    "apiPlaceholder": "Select API",
+    "apiEmpty": "No API found.",
+    "apiDescription": "The API this permission belongs to.",
+    "nameLabel": "Permission Name",
+    "namePlaceholder": "e.g., users:read, posts:write",
+    "nameDescription": "Use format: resource:action (lowercase, hyphens allowed)",
+    "descriptionLabel": "Description",
+    "descriptionPlaceholder": "Describe what this permission allows",
+    "statusLabel": "Status",
+    "statusPlaceholder": "Select status",
+    "saving": "Saving…",
+    "submit": "Create Permission",
+    "created": "Permission created successfully"
+  }
+}

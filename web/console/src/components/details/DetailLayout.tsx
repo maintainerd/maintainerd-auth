@@ -1,5 +1,6 @@
 import type { ReactNode } from "react"
 import { ArrowLeft, AlertCircle } from "lucide-react"
+import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -31,17 +32,21 @@ export function DetailLayout({
   isLoading,
   isError,
   error,
-  notFoundTitle = "Not found",
-  notFoundDescription = "The item you're looking for doesn't exist or may have been removed.",
+  notFoundTitle,
+  notFoundDescription,
   children,
 }: DetailLayoutProps) {
+  const { t } = useTranslation()
   const kind = error ? errorKind(error) : "not-found"
   const errorCopy =
     kind === "forbidden"
-      ? { title: "You don't have access", description: "Your role does not allow you to view this. Ask an administrator if you need it." }
+      ? { title: t("components.detailLayout.forbiddenTitle"), description: t("components.detailLayout.forbiddenDescription") }
       : kind === "unavailable" || kind === "rate-limited" || kind === "unknown"
-        ? { title: "Couldn't load this page", description: "The server didn't answer. Try again in a moment." }
-        : { title: notFoundTitle, description: notFoundDescription }
+        ? { title: t("components.detailLayout.unavailableTitle"), description: t("components.detailLayout.unavailableDescription") }
+        : {
+            title: notFoundTitle ?? t("components.detailLayout.notFoundTitle"),
+            description: notFoundDescription ?? t("components.detailLayout.notFoundDescription"),
+          }
   return (
     <DetailsContainer>
       <div className="flex flex-col gap-4">
@@ -114,13 +119,14 @@ function DetailError({
   onBack: () => void
   onRetry?: () => void
 }) {
+  const { t } = useTranslation()
   return (
     <StatusMessage variant="shell" icon={AlertCircle} title={title} description={description}>
       <Button data-md-back-button variant="outline" onClick={onBack}>
         <ArrowLeft className="mr-2 size-4" />
         {backLabel}
       </Button>
-      {onRetry && <Button onClick={onRetry}>Try again</Button>}
+      {onRetry && <Button onClick={onRetry}>{t("common.actions.tryAgain")}</Button>}
     </StatusMessage>
   )
 }

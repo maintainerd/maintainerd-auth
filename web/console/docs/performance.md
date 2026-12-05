@@ -28,6 +28,8 @@ Measured from `npm run build` (production, no source maps). Largest chunks:
 | `util-vendor-*.js` (date-fns / qrcode / clsx / tw-merge / cva) | 76.6 KB | 25.8 KB |
 | `form-vendor-*.js` (react-hook-form / resolvers / yup) | 73.9 KB | 25.5 KB |
 | `react-vendor-*.js` | 48.3 KB | 17.5 KB |
+| `i18n-vendor-*.js` (i18next / react-i18next / ICU) | 118.4 KB | 38.8 KB |
+| `i18n-catalog-*.js` (en messages, UIX-018) | 204.4 KB | 54.9 KB |
 
 All other chunks are lazily-loaded route/component chunks under ~42 KB each.
 

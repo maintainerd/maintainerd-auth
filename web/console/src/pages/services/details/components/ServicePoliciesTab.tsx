@@ -12,6 +12,7 @@ import { useServicePolicyMutations } from "../hooks/useServicePolicyMutations"
 import { useToast } from "@/hooks/useToast"
 import { type PaginationState } from "@tanstack/react-table"
 import type { Policy } from "@/services/api/policies/types"
+import { useTranslation } from "react-i18next"
 
 interface ServicePoliciesTabProps {
   serviceId: string
@@ -19,6 +20,7 @@ interface ServicePoliciesTabProps {
 
 export function ServicePoliciesTab({ serviceId }: ServicePoliciesTabProps) {
   const navigate = useNavigate()
+  const { t } = useTranslation()
   const [pagination, setPagination] = useState<PaginationState>({
     pageIndex: 0,
     pageSize: 10,
@@ -45,20 +47,20 @@ export function ServicePoliciesTab({ serviceId }: ServicePoliciesTabProps) {
   const removePolicy = async (policy: Policy) => {
     try {
       await removePolicyMutation.mutateAsync(policy.policy_id)
-      showSuccess(`Policy "${policy.name}" removed successfully`)
+      showSuccess(t("services.policiesTab.removed", { name: policy.name }))
     } catch (error) {
       showError(error)
     }
   }
 
-  const navState = { from: `/services/${serviceId}`, backLabel: "Back to Service Details" }
+  const navState = { from: `/services/${serviceId}`, backLabel: t("services.header.backToDetails") }
   const existingPolicyIds = data?.rows.map((p) => p.policy_id) ?? []
 
   const policyActions = (policy: Policy): RowActionItem[] => {
     const items: RowActionItem[] = [
       {
         key: "view",
-        label: "View Details",
+        label: t("services.actions.view"),
         icon: Eye,
         onSelect: () => navigate(`/policies/${policy.policy_id}`, { state: navState }),
       },
@@ -66,15 +68,15 @@ export function ServicePoliciesTab({ serviceId }: ServicePoliciesTabProps) {
 
     items.push({
       key: "remove",
-      label: "Remove from Service",
+      label: t("services.policiesTab.remove"),
       icon: Trash2,
       destructive: true,
       separatorBefore: true,
       onSelect: () => removePolicy(policy),
       confirm: {
-        title: "Remove Policy from Service",
-        description: "This removes the policy from this service. The policy itself will not be deleted.",
-        confirmText: "Remove",
+        title: t("services.policiesTab.removeTitle"),
+        description: t("services.policiesTab.removeDescription"),
+        confirmText: t("common.actions.remove"),
       },
     })
 
@@ -84,13 +86,13 @@ export function ServicePoliciesTab({ serviceId }: ServicePoliciesTabProps) {
   return (
     <>
       <InformationCard
-        title="Applied Policies"
-        description="Policies applied to this service for access control and permissions management"
+        title={t("services.policiesTab.title")}
+        description={t("services.policiesTab.description")}
         icon={FileText}
         action={
           <Button size="sm" className="gap-2" onClick={() => setIsDialogOpen(true)}>
             <Plus className="h-4 w-4" />
-            Add Policy
+            {t("services.policiesTab.add")}
           </Button>
         }
       >
@@ -98,14 +100,14 @@ export function ServicePoliciesTab({ serviceId }: ServicePoliciesTabProps) {
           {isLoading && <ListSkeleton />}
 
           {isError && (
-            <p className="py-8 text-center text-sm text-destructive">Failed to load policies</p>
+            <p className="py-8 text-center text-sm text-destructive">{t("services.policiesTab.loadError")}</p>
           )}
 
           {data && data.rows.length === 0 && (
             <EmptyState
               icon={FileText}
-              title="No policies"
-              description="This service has no policies assigned yet. Add a policy to control access and permissions."
+              title={t("services.policiesTab.emptyTitle")}
+              description={t("services.policiesTab.emptyDescription")}
             />
           )}
 

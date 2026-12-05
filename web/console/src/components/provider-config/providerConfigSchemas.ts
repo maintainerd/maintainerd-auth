@@ -13,6 +13,8 @@
  * authenticate *against* Maintainerd and whose credentials Maintainerd issues.
  */
 
+import type { ParseKeys } from "i18next"
+import i18n from "@/i18n"
 import type { ProviderOption } from "@/services/api/identity-providers/types"
 
 export type ProviderFieldType = "text" | "password" | "url" | "list" | "switch" | "scopes" | "textarea"
@@ -168,6 +170,16 @@ export function isAllowedProviderHost(provider: string, url: string | null | und
   return allowed.includes(host)
 }
 
+// Example values shown as placeholders: technical identifiers, not copy.
+const SAMPLE_VALUES = {
+  emailDomains: "example.com, corp.example.com",
+  samlSsoUrl: "https://idp.example.com/saml2/sso",
+  samlEntityId: "https://idp.example.com/saml2/metadata",
+  certificate: "-----BEGIN CERTIFICATE-----\n...\n-----END CERTIFICATE-----",
+  nameIdFormat: "urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress",
+  emailAttribute: "email",
+}
+
 const DEFAULT_ISSUERS: Partial<Record<ProviderOption, string>> = {
   maintainerd: "https://auth.example-org.com",
   cognito: "https://cognito-idp.us-east-1.amazonaws.com/us-east-1_aB12cD34",
@@ -205,13 +217,13 @@ export function getPrefillIssuer(provider: string): string {
   return DEFAULT_ISSUERS[provider as ProviderOption] ?? ""
 }
 
-const CLIENT_ID_LABELS: Partial<Record<ProviderOption, string>> = {
-  cognito: "App Client ID",
-  auth0: "Application Client ID",
+const CLIENT_ID_LABELS: Partial<Record<ProviderOption, ParseKeys>> = {
+  cognito: "components.providerConfig.connection.appClientId",
+  auth0: "components.providerConfig.connection.applicationClientId",
 }
 
-const CLIENT_SECRET_LABELS: Partial<Record<ProviderOption, string>> = {
-  cognito: "App Client Secret",
+const CLIENT_SECRET_LABELS: Partial<Record<ProviderOption, ParseKeys>> = {
+  cognito: "components.providerConfig.connection.appClientSecret",
 }
 
 /** Provider-specific labels for the backend-owned connection columns. */
@@ -234,38 +246,38 @@ export function getProviderConnectionSchema(provider: string): ProviderConnectio
   if (!isOAuth2OnlyProvider(option)) {
     fields.push({
       key: "issuer",
-      label: option === "cognito" ? "User Pool Issuer URL" : "Issuer URL",
+      label: option === "cognito" ? i18n.t("components.providerConfig.connection.userPoolIssuerUrl") : i18n.t("components.providerConfig.connection.issuerUrl"),
       type: "url",
       required: true,
       placeholder: DEFAULT_ISSUERS[option] ?? "https://provider.example.com",
       description:
-        "Issuer or authority URL used by the broker to discover metadata and validate tokens.",
+        i18n.t("components.providerConfig.connection.issuerDescription"),
     })
   }
 
   fields.push(
     {
       key: "provider_client_id",
-      label: CLIENT_ID_LABELS[option] ?? "OAuth Client ID",
+      label: i18n.t(CLIENT_ID_LABELS[option] ?? "components.providerConfig.connection.oauthClientId"),
       type: "text",
       required: true,
       placeholder: option === "cognito" ? "your-app-client-id" : "your-oauth-client-id",
-      description: "OAuth application identifier issued by the external provider.",
+      description: i18n.t("components.providerConfig.connection.clientIdDescription"),
     },
     {
       key: "provider_client_secret",
-      label: CLIENT_SECRET_LABELS[option] ?? "OAuth Client Secret",
+      label: i18n.t(CLIENT_SECRET_LABELS[option] ?? "components.providerConfig.connection.oauthClientSecret"),
       type: "password",
       required: true,
       placeholder: "••••••••",
       description:
-        "Stored encrypted by the backend. Leave blank when editing to keep the existing secret.",
+        i18n.t("components.providerConfig.connection.clientSecretDescription"),
     },
     {
       key: "allow_jit_provisioning",
-      label: "Just-in-Time Provisioning",
+      label: i18n.t("components.providerConfig.connection.jitLabel"),
       type: "switch",
-      description: "Create a local user automatically on first successful broker sign-in.",
+      description: i18n.t("components.providerConfig.connection.jitDescription"),
     },
   )
 
@@ -278,16 +290,16 @@ export function getProviderConnectionSchema(provider: string): ProviderConnectio
   if (schema.kind === "enterprise") {
     fields.push({
       key: "email_domains",
-      label: "Email Domains",
+      label: i18n.t("components.providerConfig.connection.emailDomains"),
       type: "list",
-      placeholder: "example.com, corp.example.com",
-      description: "Domains routed to this provider during home-realm discovery.",
+      placeholder: SAMPLE_VALUES.emailDomains,
+      description: i18n.t("components.providerConfig.connection.emailDomainsDescription"),
     })
   }
 
   return {
     summary:
-      "Connection details are stored as dedicated provider fields. Provider-specific options below are saved into config JSON.",
+      i18n.t("components.providerConfig.connection.summary"),
     fields,
   }
 }
@@ -320,19 +332,19 @@ function scopesGroup(defaultScopes = "openid, profile, email"): ProviderConfigGr
   const isOidc = base.includes("openid")
   const suggestions = Array.from(new Set([...base, ...(isOidc ? COMMON_OIDC_SCOPES : [])]))
   return {
-    title: "OAuth",
-    description: "Scopes requested during sign-in.",
+    title: i18n.t("components.providerConfig.groups.oauth.title"),
+    description: i18n.t("components.providerConfig.groups.oauth.description"),
     fields: [
       {
         key: "scopes",
-        label: "Scopes",
+        label: i18n.t("components.providerConfig.fields.scopes.label"),
         type: "scopes",
         // Pre-filled on create so operators don't have to guess; editable, and
         // never overrides an existing provider's saved scopes on edit.
         default: defaultScopes,
         suggestions,
         placeholder: defaultScopes,
-        description: "Comma-separated scopes requested during sign-in. Use Browse to pick common scopes.",
+        description: i18n.t("components.providerConfig.fields.scopes.description"),
       },
     ],
   }
@@ -351,13 +363,13 @@ interface EndpointDefaults {
  */
 function requiredEndpointsGroup(defaults: EndpointDefaults): ProviderConfigGroup {
   return {
-    title: "Endpoints",
+    title: i18n.t("components.providerConfig.groups.endpoints.title"),
     description:
-      "OAuth2 endpoints used by the broker. Required because this provider has no OIDC discovery document.",
+      i18n.t("components.providerConfig.groups.endpoints.description"),
     fields: [
       {
         key: "authorization_endpoint",
-        label: "Authorization Endpoint",
+        label: i18n.t("components.providerConfig.fields.authorizationEndpoint.label"),
         type: "url",
         required: true,
         default: defaults.authorization_endpoint,
@@ -365,7 +377,7 @@ function requiredEndpointsGroup(defaults: EndpointDefaults): ProviderConfigGroup
       },
       {
         key: "token_endpoint",
-        label: "Token Endpoint",
+        label: i18n.t("components.providerConfig.fields.tokenEndpoint.label"),
         type: "url",
         required: true,
         default: defaults.token_endpoint,
@@ -373,7 +385,7 @@ function requiredEndpointsGroup(defaults: EndpointDefaults): ProviderConfigGroup
       },
       {
         key: "userinfo_endpoint",
-        label: "UserInfo Endpoint",
+        label: i18n.t("components.providerConfig.fields.userinfoEndpoint.label"),
         type: "url",
         required: true,
         default: defaults.userinfo_endpoint,
@@ -397,185 +409,188 @@ function oauth2OnlyGroups(defaultScopes: string, endpoints: EndpointDefaults): P
   return [scopesGroup(defaultScopes), requiredEndpointsGroup(endpoints)]
 }
 
-export const PROVIDER_CONFIG_SCHEMAS: Record<ProviderOption, ProviderConfigSchema> = {
-  maintainerd: {
-    // A user-created Maintainerd provider federates to ANOTHER organization's
-    // self-hosted Maintainerd instance over standard OIDC (enterprise). The
-    // built-in local provider that ships with this system is a separate,
-    // undeletable system record and is shown read-only — it needs no config.
-    kind: "enterprise",
-    summary:
-      "Federate to another organization's self-hosted Maintainerd instance over OpenID Connect. Provide that instance's issuer URL and an OAuth client registered there. (The built-in Maintainerd provider is managed separately and needs no configuration.)",
-    groups: commonExternalGroups("openid, profile, email"),
-  },
+// Built per call so the copy follows the current language.
+function providerConfigSchemas(): Record<ProviderOption, ProviderConfigSchema> {
+  return {
+    maintainerd: {
+      // A user-created Maintainerd provider federates to ANOTHER organization's
+      // self-hosted Maintainerd instance over standard OIDC (enterprise). The
+      // built-in local provider that ships with this system is a separate,
+      // undeletable system record and is shown read-only — it needs no config.
+      kind: "enterprise",
+      summary:
+        i18n.t("components.providerConfig.schemas.maintainerd.summary"),
+      groups: commonExternalGroups("openid, profile, email"),
+    },
 
-  cognito: {
-    kind: "enterprise",
-    summary: "Connect an Amazon Cognito User Pool over OpenID Connect. Provide the pool's issuer URL and OAuth credentials; the broker discovers the rest from its metadata.",
-    docsLabel: "AWS Cognito user pool guide",
-    docsUrl:
-      "https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-identity-pools.html",
-    groups: commonExternalGroups(),
-  },
+    cognito: {
+      kind: "enterprise",
+      summary: i18n.t("components.providerConfig.schemas.cognito.summary"),
+      docsLabel: i18n.t("components.providerConfig.schemas.cognito.docsLabel"),
+      docsUrl:
+        "https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-identity-pools.html",
+      groups: commonExternalGroups(),
+    },
 
-  auth0: {
-    kind: "enterprise",
-    summary: "Connect an Auth0 tenant over OpenID Connect. Provide the tenant issuer URL and application credentials.",
-    docsLabel: "Auth0 application setup",
-    docsUrl: "https://auth0.com/docs/get-started/applications",
-    groups: commonExternalGroups(),
-  },
+    auth0: {
+      kind: "enterprise",
+      summary: i18n.t("components.providerConfig.schemas.auth0.summary"),
+      docsLabel: i18n.t("components.providerConfig.schemas.auth0.docsLabel"),
+      docsUrl: "https://auth0.com/docs/get-started/applications",
+      groups: commonExternalGroups(),
+    },
 
-  microsoft: {
-    kind: "enterprise",
-    summary: "Sign in with Microsoft Entra ID (Azure AD) over OpenID Connect. Provide the tenant issuer URL and application credentials.",
-    docsLabel: "Microsoft Entra ID platform",
-    docsUrl: "https://learn.microsoft.com/en-us/entra/identity-platform/",
-    groups: [
-      ...commonExternalGroups(),
-      {
-        title: "Multi-tenant",
-        description: "Only for the common or organizations authority, which admits users of ANY Entra tenant.",
-        fields: [
-          {
-            key: "allowed_tenant_ids",
-            label: "Allowed tenant IDs",
-            type: "list",
-            placeholder: "00000000-0000-0000-0000-000000000000",
-            description: "Optional. Restrict a multi-tenant issuer to these Entra tenant IDs. Empty admits any tenant.",
-          },
-        ],
-      },
-    ],
-  },
+    microsoft: {
+      kind: "enterprise",
+      summary: i18n.t("components.providerConfig.schemas.microsoft.summary"),
+      docsLabel: i18n.t("components.providerConfig.schemas.microsoft.docsLabel"),
+      docsUrl: "https://learn.microsoft.com/en-us/entra/identity-platform/",
+      groups: [
+        ...commonExternalGroups(),
+        {
+          title: i18n.t("components.providerConfig.groups.multiTenant.title"),
+          description: i18n.t("components.providerConfig.groups.multiTenant.description"),
+          fields: [
+            {
+              key: "allowed_tenant_ids",
+              label: i18n.t("components.providerConfig.fields.allowedTenantIds.label"),
+              type: "list",
+              placeholder: "00000000-0000-0000-0000-000000000000",
+              description: i18n.t("components.providerConfig.fields.allowedTenantIds.description"),
+            },
+          ],
+        },
+      ],
+    },
 
-  google: {
-    kind: "social",
-    summary: "Sign in with Google. Maintainerd uses Google's published OIDC metadata with your OAuth credentials.",
-    docsLabel: "Google OAuth 2.0",
-    docsUrl: "https://developers.google.com/identity/protocols/oauth2",
-    groups: commonExternalGroups(),
-  },
+    google: {
+      kind: "social",
+      summary: i18n.t("components.providerConfig.schemas.google.summary"),
+      docsLabel: i18n.t("components.providerConfig.schemas.google.docsLabel"),
+      docsUrl: "https://developers.google.com/identity/protocols/oauth2",
+      groups: commonExternalGroups(),
+    },
 
-  github: {
-    kind: "social",
-    summary: "Sign in with GitHub using your OAuth App credentials. GitHub has no OIDC discovery, so the OAuth2 endpoints below are required (pre-filled with github.com defaults).",
-    docsLabel: "GitHub OAuth Apps",
-    docsUrl:
-      "https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/creating-an-oauth-app",
-    groups: oauth2OnlyGroups("read:user, user:email", {
-      authorization_endpoint: "https://github.com/login/oauth/authorize",
-      token_endpoint: "https://github.com/login/oauth/access_token",
-      userinfo_endpoint: "https://api.github.com/user",
-    }),
-  },
+    github: {
+      kind: "social",
+      summary: i18n.t("components.providerConfig.schemas.github.summary"),
+      docsLabel: i18n.t("components.providerConfig.schemas.github.docsLabel"),
+      docsUrl:
+        "https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/creating-an-oauth-app",
+      groups: oauth2OnlyGroups("read:user, user:email", {
+        authorization_endpoint: "https://github.com/login/oauth/authorize",
+        token_endpoint: "https://github.com/login/oauth/access_token",
+        userinfo_endpoint: "https://api.github.com/user",
+      }),
+    },
 
-  gitlab: {
-    kind: "social",
-    summary: "Sign in with GitLab using your OAuth application credentials over OpenID Connect.",
-    docsLabel: "GitLab OAuth provider",
-    docsUrl: "https://docs.gitlab.com/ee/integration/oauth_provider.html",
-    groups: commonExternalGroups("openid, profile, email"),
-  },
+    gitlab: {
+      kind: "social",
+      summary: i18n.t("components.providerConfig.schemas.gitlab.summary"),
+      docsLabel: i18n.t("components.providerConfig.schemas.gitlab.docsLabel"),
+      docsUrl: "https://docs.gitlab.com/ee/integration/oauth_provider.html",
+      groups: commonExternalGroups("openid, profile, email"),
+    },
 
-  facebook: {
-    kind: "social",
-    summary: "Sign in with Facebook Login using your app credentials. Facebook has no OIDC discovery, so the OAuth2 endpoints below are required (pre-filled with Graph API defaults).",
-    docsLabel: "Facebook Login setup",
-    docsUrl: "https://developers.facebook.com/docs/facebook-login/",
-    groups: oauth2OnlyGroups("public_profile, email", {
-      authorization_endpoint: "https://www.facebook.com/v25.0/dialog/oauth",
-      token_endpoint: "https://graph.facebook.com/v25.0/oauth/access_token",
-      userinfo_endpoint: "https://graph.facebook.com/v25.0/me?fields=id,name,email",
-    }),
-  },
+    facebook: {
+      kind: "social",
+      summary: i18n.t("components.providerConfig.schemas.facebook.summary"),
+      docsLabel: i18n.t("components.providerConfig.schemas.facebook.docsLabel"),
+      docsUrl: "https://developers.facebook.com/docs/facebook-login/",
+      groups: oauth2OnlyGroups("public_profile, email", {
+        authorization_endpoint: "https://www.facebook.com/v25.0/dialog/oauth",
+        token_endpoint: "https://graph.facebook.com/v25.0/oauth/access_token",
+        userinfo_endpoint: "https://graph.facebook.com/v25.0/me?fields=id,name,email",
+      }),
+    },
 
-  linkedin: {
-    kind: "social",
-    summary: "Sign in with LinkedIn using your OAuth application credentials.",
-    docsLabel: "Sign in with LinkedIn",
-    docsUrl:
-      "https://learn.microsoft.com/en-us/linkedin/consumer/integrations/self-serve/sign-in-with-linkedin",
-    groups: commonExternalGroups("openid, profile, email"),
-  },
+    linkedin: {
+      kind: "social",
+      summary: i18n.t("components.providerConfig.schemas.linkedin.summary"),
+      docsLabel: i18n.t("components.providerConfig.schemas.linkedin.docsLabel"),
+      docsUrl:
+        "https://learn.microsoft.com/en-us/linkedin/consumer/integrations/self-serve/sign-in-with-linkedin",
+      groups: commonExternalGroups("openid, profile, email"),
+    },
 
-  twitter: {
-    kind: "social",
-    summary: "Sign in with X (Twitter) using your OAuth 2.0 application credentials. X has no OIDC discovery, so the OAuth2 endpoints below are required (pre-filled with X API defaults).",
-    docsLabel: "X OAuth 2.0",
-    docsUrl: "https://developer.twitter.com/en/docs/authentication/oauth-2-0",
-    groups: oauth2OnlyGroups("tweet.read, users.read, offline.access, users.email", {
-      authorization_endpoint: "https://x.com/i/oauth2/authorize",
-      token_endpoint: "https://api.x.com/2/oauth2/token",
-      userinfo_endpoint: "https://api.x.com/2/users/me?user.fields=confirmed_email",
-    }),
-  },
+    twitter: {
+      kind: "social",
+      summary: i18n.t("components.providerConfig.schemas.twitter.summary"),
+      docsLabel: i18n.t("components.providerConfig.schemas.twitter.docsLabel"),
+      docsUrl: "https://developer.twitter.com/en/docs/authentication/oauth-2-0",
+      groups: oauth2OnlyGroups("tweet.read, users.read, offline.access, users.email", {
+        authorization_endpoint: "https://x.com/i/oauth2/authorize",
+        token_endpoint: "https://api.x.com/2/oauth2/token",
+        userinfo_endpoint: "https://api.x.com/2/users/me?user.fields=confirmed_email",
+      }),
+    },
 
-  saml: {
-    kind: "saml",
-    // A SAML connection is two-way, and the outbound half was invisible: after
-    // saving, the Connection tab publishes the SP values the IdP needs back.
-    summary: "Connect a SAML 2.0 identity provider. Maintainerd acts as the service provider and validates assertions signed by your enterprise IdP. Save the provider first — its Connection tab then publishes the entity ID, ACS URL and metadata URL your IdP needs in return.",
-    groups: [
-      {
-        title: "Identity Provider",
-        description: "Endpoints and credentials provided by your SAML IdP.",
-        fields: [
-          {
-            key: "sso_url",
-            label: "SSO URL",
-            type: "url",
-            required: true,
-            placeholder: "https://idp.example.com/saml2/sso",
-            description: "Single sign-on URL where Maintainerd sends authentication requests.",
-          },
-          {
-            key: "entity_id",
-            label: "IdP Entity ID",
-            type: "text",
-            required: true,
-            placeholder: "https://idp.example.com/saml2/metadata",
-            description: "Unique identifier for the identity provider (from its metadata).",
-          },
-          {
-            key: "certificate",
-            label: "X.509 Certificate",
-            type: "textarea",
-            required: true,
-            placeholder: "-----BEGIN CERTIFICATE-----\n...\n-----END CERTIFICATE-----",
-            description: "Public certificate (PEM) used to verify SAML assertion signatures.",
-          },
-        ],
-      },
-      {
-        title: "Options",
-        description: "Attribute mapping and assertion handling.",
-        fields: [
-          {
-            key: "name_id_format",
-            label: "NameID Format",
-            type: "text",
-            placeholder: "urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress",
-            description: "NameID format requested in authentication requests. Optional.",
-          },
-          {
-            key: "email_attribute",
-            label: "Email Attribute",
-            type: "text",
-            placeholder: "email",
-            description: "SAML attribute name that carries the user's email. Defaults to NameID.",
-          },
-          {
-            // IDP-018: signs AuthnRequests and LogoutRequests with the SP key.
-            key: "sign_authn_requests",
-            label: "Sign authentication requests",
-            type: "switch",
-            description: "Sign requests sent to the IdP with the service provider key. The IdP must import the current SP metadata first; a key rotation changes it.",
-          },
-        ],
-      },
-    ],
-  },
+    saml: {
+      kind: "saml",
+      // A SAML connection is two-way, and the outbound half was invisible: after
+      // saving, the Connection tab publishes the SP values the IdP needs back.
+      summary: i18n.t("components.providerConfig.schemas.saml.summary"),
+      groups: [
+        {
+          title: i18n.t("components.providerConfig.groups.samlIdp.title"),
+          description: i18n.t("components.providerConfig.groups.samlIdp.description"),
+          fields: [
+            {
+              key: "sso_url",
+              label: i18n.t("components.providerConfig.fields.ssoUrl.label"),
+              type: "url",
+              required: true,
+              placeholder: SAMPLE_VALUES.samlSsoUrl,
+              description: i18n.t("components.providerConfig.fields.ssoUrl.description"),
+            },
+            {
+              key: "entity_id",
+              label: i18n.t("components.providerConfig.fields.entityId.label"),
+              type: "text",
+              required: true,
+              placeholder: SAMPLE_VALUES.samlEntityId,
+              description: i18n.t("components.providerConfig.fields.entityId.description"),
+            },
+            {
+              key: "certificate",
+              label: i18n.t("components.providerConfig.fields.certificate.label"),
+              type: "textarea",
+              required: true,
+              placeholder: SAMPLE_VALUES.certificate,
+              description: i18n.t("components.providerConfig.fields.certificate.description"),
+            },
+          ],
+        },
+        {
+          title: i18n.t("components.providerConfig.groups.samlOptions.title"),
+          description: i18n.t("components.providerConfig.groups.samlOptions.description"),
+          fields: [
+            {
+              key: "name_id_format",
+              label: i18n.t("components.providerConfig.fields.nameIdFormat.label"),
+              type: "text",
+              placeholder: SAMPLE_VALUES.nameIdFormat,
+              description: i18n.t("components.providerConfig.fields.nameIdFormat.description"),
+            },
+            {
+              key: "email_attribute",
+              label: i18n.t("components.providerConfig.fields.emailAttribute.label"),
+              type: "text",
+              placeholder: SAMPLE_VALUES.emailAttribute,
+              description: i18n.t("components.providerConfig.fields.emailAttribute.description"),
+            },
+            {
+              // IDP-018: signs AuthnRequests and LogoutRequests with the SP key.
+              key: "sign_authn_requests",
+              label: i18n.t("components.providerConfig.fields.signAuthnRequests.label"),
+              type: "switch",
+              description: i18n.t("components.providerConfig.fields.signAuthnRequests.description"),
+            },
+          ],
+        },
+      ],
+    },
+  }
 }
 
 /** Select options for the provider dropdown, in display order. */
@@ -586,7 +601,7 @@ export const PROVIDER_SELECT_OPTIONS = PROVIDER_ORDER.map((value) => ({
 
 /** Resolve the config schema for a provider, if one is defined. */
 export function getProviderConfigSchema(provider: string): ProviderConfigSchema | undefined {
-  return PROVIDER_CONFIG_SCHEMAS[provider as ProviderOption]
+  return providerConfigSchemas()[provider as ProviderOption]
 }
 
 /** Flat list of every well-known config field for a provider. */

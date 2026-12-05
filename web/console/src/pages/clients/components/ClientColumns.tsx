@@ -1,7 +1,8 @@
 import type { ColumnDef } from "@tanstack/react-table"
 import { Badge } from "@/components/ui/badge"
 import { AppWindow, Monitor, Smartphone, Globe, Cog, type LucideIcon } from "lucide-react"
-import { formatDistanceToNow } from "date-fns"
+import i18n from "@/i18n"
+import { formatDateTime, formatRelative } from "@/lib/format"
 import { ClientActions } from "./ClientActions"
 import { DataTableColumnHeader } from "@/components/data-table"
 import { DcrBadge, SystemBadge } from "@/components/badges"
@@ -10,21 +11,21 @@ import type { Client, ClientType } from "@/services/api/clients/types"
 
 // Neutral secondary badge + icon, matching the identity-provider "Provider"
 // column — the pastel block variant is retired app-wide.
-const TYPE_CONFIG: Record<ClientType, { icon: LucideIcon; label: string }> = {
-  traditional: { icon: Globe, label: "Traditional Web" },
-  mobile: { icon: Smartphone, label: "Native Mobile" },
-  spa: { icon: Monitor, label: "Single Page App" },
-  m2m: { icon: Cog, label: "Machine to Machine" },
+const TYPE_CONFIG: Record<ClientType, { icon: LucideIcon; labelKey: `clients.columns.types.${ClientType}` }> = {
+  traditional: { icon: Globe, labelKey: "clients.columns.types.traditional" },
+  mobile: { icon: Smartphone, labelKey: "clients.columns.types.mobile" },
+  spa: { icon: Monitor, labelKey: "clients.columns.types.spa" },
+  m2m: { icon: Cog, labelKey: "clients.columns.types.m2m" },
 }
 
 const getTypeBadge = (type: ClientType) => {
-  const config = TYPE_CONFIG[type] ?? { icon: Monitor, label: type }
-  const Icon = config.icon
+  const config = TYPE_CONFIG[type]
+  const Icon = config?.icon ?? Monitor
 
   return (
     <Badge variant="secondary" className="text-xs">
       <Icon className="h-3 w-3 mr-1" />
-      {config.label}
+      {config ? i18n.t(config.labelKey) : type}
     </Badge>
   )
 }
@@ -33,7 +34,7 @@ export const clientColumns: ColumnDef<Client>[] = [
   {
     id: "Client",
     accessorKey: "display_name",
-    header: ({ column }) => <DataTableColumnHeader column={column} title="Client" />,
+    header: ({ column }) => <DataTableColumnHeader column={column} title={i18n.t("clients.columns.client")} />,
     cell: ({ row }) => {
       const client = row.original
       return (
@@ -56,7 +57,7 @@ export const clientColumns: ColumnDef<Client>[] = [
   {
     id: "Type",
     accessorKey: "client_type",
-    header: ({ column }) => <DataTableColumnHeader column={column} title="Type" />,
+    header: ({ column }) => <DataTableColumnHeader column={column} title={i18n.t("clients.columns.type")} />,
     cell: ({ row }) => {
       return (
         <div className="px-3 py-1">
@@ -68,7 +69,7 @@ export const clientColumns: ColumnDef<Client>[] = [
   {
     id: "Status",
     accessorKey: "status",
-    header: ({ column }) => <DataTableColumnHeader column={column} title="Status" />,
+    header: ({ column }) => <DataTableColumnHeader column={column} title={i18n.t("clients.columns.status")} />,
     cell: ({ row }) => {
       return (
         <div className="px-3 py-1">
@@ -80,16 +81,17 @@ export const clientColumns: ColumnDef<Client>[] = [
   {
     id: "Created",
     accessorKey: "created_at",
-    header: ({ column }) => <DataTableColumnHeader column={column} title="Created" />,
+    header: ({ column }) => <DataTableColumnHeader column={column} title={i18n.t("clients.columns.created")} />,
     cell: ({ row }) => {
       const client = row.original
+      const createdDate = formatDateTime(client.created_at, "dateNumeric")
       return (
         <div className="flex flex-col gap-1 px-3 py-1">
           <span className="text-sm font-medium">
-            {formatDistanceToNow(new Date(client.created_at), { addSuffix: true })}
+            {formatRelative(new Date(client.created_at))}
           </span>
           <span className="text-xs text-muted-foreground">
-            {new Date(client.created_at).toLocaleDateString()}
+            {createdDate}
           </span>
         </div>
       )

@@ -1,7 +1,8 @@
 import type { ColumnDef } from "@tanstack/react-table"
 import { Webhook as WebhookIcon } from "lucide-react"
-import { formatDistanceToNow } from "date-fns"
 import { Badge } from "@/components/ui/badge"
+import i18n from "@/i18n"
+import { formatDateTime, formatRelative } from "@/lib/format"
 import { WebhookActions } from "./WebhookActions"
 import { DataTableColumnHeader } from "@/components/data-table"
 import { StatusBadge } from "@/components/details/StatusBadge"
@@ -11,7 +12,7 @@ export const webhookColumns: ColumnDef<Webhook>[] = [
   {
     id: "url",
     accessorKey: "url",
-    header: ({ column }) => <DataTableColumnHeader column={column} title="Endpoint" />,
+    header: ({ column }) => <DataTableColumnHeader column={column} title={i18n.t("webhooks.columns.endpoint")} />,
     cell: ({ row }) => {
       const webhook = row.original
       return (
@@ -33,11 +34,11 @@ export const webhookColumns: ColumnDef<Webhook>[] = [
     id: "events",
     accessorKey: "subscribe_all",
     enableSorting: false,
-    header: ({ column }) => <DataTableColumnHeader column={column} title="Events" />,
+    header: ({ column }) => <DataTableColumnHeader column={column} title={i18n.t("webhooks.columns.events")} />,
     cell: ({ row }) => (
       <div className="px-3 py-1">
         <Badge variant="secondary" className="text-xs font-normal">
-          {row.original.subscribe_all ? "All events" : "Selected events"}
+          {row.original.subscribe_all ? i18n.t("webhooks.columns.allEvents") : i18n.t("webhooks.columns.selectedEvents")}
         </Badge>
       </div>
     ),
@@ -45,7 +46,7 @@ export const webhookColumns: ColumnDef<Webhook>[] = [
   {
     id: "status",
     accessorKey: "status",
-    header: ({ column }) => <DataTableColumnHeader column={column} title="Status" />,
+    header: ({ column }) => <DataTableColumnHeader column={column} title={i18n.t("webhooks.columns.status")} />,
     cell: ({ row }) => (
       <div className="px-3 py-1">
         <StatusBadge status={row.original.status} />
@@ -55,15 +56,15 @@ export const webhookColumns: ColumnDef<Webhook>[] = [
   {
     id: "last_triggered_at",
     accessorKey: "last_triggered_at",
-    header: ({ column }) => <DataTableColumnHeader column={column} title="Last triggered" />,
+    header: ({ column }) => <DataTableColumnHeader column={column} title={i18n.t("webhooks.columns.lastTriggered")} />,
     cell: ({ row }) => {
       const last = row.original.last_triggered_at
       return (
         <div className="px-3 py-1">
           {last ? (
-            <span className="text-sm">{formatDistanceToNow(new Date(last), { addSuffix: true })}</span>
+            <span className="text-sm">{formatRelative(new Date(last))}</span>
           ) : (
-            <span className="text-sm text-muted-foreground">Never</span>
+            <span className="text-sm text-muted-foreground">{i18n.t("webhooks.columns.never")}</span>
           )}
         </div>
       )
@@ -72,16 +73,17 @@ export const webhookColumns: ColumnDef<Webhook>[] = [
   {
     id: "created_at",
     accessorKey: "created_at",
-    header: ({ column }) => <DataTableColumnHeader column={column} title="Created" />,
+    header: ({ column }) => <DataTableColumnHeader column={column} title={i18n.t("webhooks.columns.created")} />,
     cell: ({ row }) => {
       const webhook = row.original
+      const createdDate = formatDateTime(webhook.created_at, "dateNumeric")
       return (
         <div className="flex flex-col gap-1 px-3 py-1">
           <span className="text-sm font-medium">
-            {formatDistanceToNow(new Date(webhook.created_at), { addSuffix: true })}
+            {formatRelative(new Date(webhook.created_at))}
           </span>
           <span className="text-xs text-muted-foreground">
-            {new Date(webhook.created_at).toLocaleDateString()}
+            {createdDate}
           </span>
         </div>
       )

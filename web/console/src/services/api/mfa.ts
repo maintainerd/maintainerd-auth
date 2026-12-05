@@ -58,7 +58,7 @@ const BASE = "/mfa"
 
 export async function fetchMFAStatus(): Promise<MFAStatusResponse> {
   const r: ApiResponse<MFAStatusResponse> = await get<ApiResponse<MFAStatusResponse>>(`${BASE}/status`)
-  return unwrap(r, "fetch MFA status")
+  return unwrap(r, 'components.services.failed.fetchMFAStatus')
 }
 
 // Starts a passkey assertion ceremony (step-up). The returned challenge is
@@ -66,7 +66,7 @@ export async function fetchMFAStatus(): Promise<MFAStatusResponse> {
 // /step-up/verify. The matching server-side session is keyed to the user.
 export async function beginWebAuthnAuthentication(): Promise<WebAuthnAssertionOptions> {
   const r: ApiResponse<WebAuthnAssertionOptions> = await post<ApiResponse<WebAuthnAssertionOptions>>(`${BASE}/webauthn/auth/begin`)
-  return unwrap(r, "begin WebAuthn authentication")
+  return unwrap(r, 'components.services.failed.beginWebAuthnAuthentication')
 }
 
 // ── Step-up authentication ─────────────────────────────────────────────────────
@@ -87,17 +87,17 @@ export interface StepUpVerifyResult {
 
 export async function issueStepUpChallenge(): Promise<StepUpChallenge> {
   const r = await post<ApiResponse<StepUpChallenge>>(`${BASE}/step-up/challenge`)
-  return unwrap(r, "issue step-up challenge")
+  return unwrap(r, 'components.services.failed.issueStepUpChallenge')
 }
 
 export async function sendStepUpSMS(): Promise<void> {
   const r = await post<ApiResponse<void>>(`${BASE}/step-up/send-sms`)
-  assertSuccess(r, "send step-up SMS code")
+  assertSuccess(r, 'components.services.failed.sendStepUpSMSCode')
 }
 
 export async function sendStepUpEmailOtp(): Promise<void> {
   const r = await post<ApiResponse<void>>(`${BASE}/step-up/send-email-otp`)
-  assertSuccess(r, "send step-up Email OTP code")
+  assertSuccess(r, 'components.services.failed.sendStepUpEmailOTPCode')
 }
 
 // Proof for a step-up verification: a typed code (totp/sms/backup_code) or a
@@ -118,5 +118,5 @@ export async function verifyStepUp(
     code: proof.code,
     assertion: proof.assertion,
   }, { headers: { ...TOKEN_DELIVERY_HEADER } })
-  return unwrap(r, "verify step-up authentication")
+  return unwrap(r, 'components.services.failed.verifyStepUpAuthentication')
 }

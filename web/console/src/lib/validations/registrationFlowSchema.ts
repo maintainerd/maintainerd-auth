@@ -19,6 +19,7 @@
  */
 
 import * as yup from 'yup'
+import { lazyT } from '@/i18n'
 
 /**
  * Mirrors registrationFlowNamePattern in internal/idp/validation_registration_flow.go.
@@ -33,28 +34,27 @@ export const REGISTRATION_FLOW_REQUIRED_FIELDS = ['fullname', 'email', 'phone'] 
 export const registrationFlowSchema = yup.object({
   name: yup
     .string()
-    .required('Name is required')
-    .min(2, 'Name must be at least 2 characters')
+    .required(lazyT('validation.registrationFlow.nameRequired'))
+    .min(2, lazyT('validation.registrationFlow.nameMin', { min: 2 }))
     // Length cap mirrors backend validation.Length(1, 100).
-    .max(100, 'Name must not exceed 100 characters')
+    .max(100, lazyT('validation.registrationFlow.nameMax', { max: 100 }))
     .matches(REGISTRATION_FLOW_NAME_PATTERN, {
-      message:
-        'Name must be lowercase letters, numbers, hyphens and underscores (e.g. partner-signup)',
+      message: lazyT('validation.registrationFlow.namePattern'),
       excludeEmptyString: true,
     }),
   description: yup
     .string()
     // Optional, matching the backend's validation.Length(0, 500) — it never
     // required a description, let alone a 10-character minimum.
-    .max(500, 'Description must not exceed 500 characters')
+    .max(500, lazyT('validation.registrationFlow.descriptionMax', { max: 500 }))
     .default(''),
   status: yup
     .string()
-    .oneOf(['active', 'inactive'], 'Invalid status')
-    .required('Status is required'),
+    .oneOf(['active', 'inactive'], lazyT('validation.registrationFlow.statusInvalid'))
+    .required(lazyT('validation.registrationFlow.statusRequired')),
   clientId: yup
     .string()
-    .required('Client is required'),
+    .required(lazyT('validation.registrationFlow.clientIdRequired')),
   verificationRequired: yup
     .boolean()
     .defined()

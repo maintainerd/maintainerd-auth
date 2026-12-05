@@ -1,7 +1,8 @@
 import type { ColumnDef } from "@tanstack/react-table"
 import { ShieldAlert, ShieldCheck } from "lucide-react"
-import { formatDistanceToNow } from "date-fns"
 import { Badge } from "@/components/ui/badge"
+import i18n from "@/i18n"
+import { EMPTY_VALUE, formatDateTime, formatRelative } from "@/lib/format"
 import { DataTableColumnHeader } from "@/components/data-table"
 import type { AuthEvent } from "@/services/api/auth-events/types"
 
@@ -15,7 +16,7 @@ export const authEventColumns: ColumnDef<AuthEvent>[] = [
   {
     id: "event_type",
     accessorKey: "event_type",
-    header: ({ column }) => <DataTableColumnHeader column={column} title="Event" />,
+    header: ({ column }) => <DataTableColumnHeader column={column} title={i18n.t("logMonitoring.columns.event")} />,
     cell: ({ row }) => {
       const event = row.original
       return (
@@ -38,7 +39,7 @@ export const authEventColumns: ColumnDef<AuthEvent>[] = [
   {
     id: "severity",
     accessorKey: "severity",
-    header: ({ column }) => <DataTableColumnHeader column={column} title="Severity" />,
+    header: ({ column }) => <DataTableColumnHeader column={column} title={i18n.t("logMonitoring.columns.severity")} />,
     cell: ({ row }) => (
       <div className="px-3 py-1">
         <Badge variant={severityVariant[row.original.severity] ?? "outline"} className="text-xs font-normal">
@@ -50,7 +51,7 @@ export const authEventColumns: ColumnDef<AuthEvent>[] = [
   {
     id: "result",
     accessorKey: "result",
-    header: ({ column }) => <DataTableColumnHeader column={column} title="Result" />,
+    header: ({ column }) => <DataTableColumnHeader column={column} title={i18n.t("logMonitoring.columns.result")} />,
     cell: ({ row }) => (
       <div className="px-3 py-1">
         <Badge
@@ -65,26 +66,27 @@ export const authEventColumns: ColumnDef<AuthEvent>[] = [
   {
     id: "ip_address",
     accessorKey: "ip_address",
-    header: ({ column }) => <DataTableColumnHeader column={column} title="IP Address" />,
+    header: ({ column }) => <DataTableColumnHeader column={column} title={i18n.t("logMonitoring.columns.ipAddress")} />,
     cell: ({ row }) => (
       <div className="px-3 py-1">
-        <span className="font-mono text-sm">{row.original.ip_address || "—"}</span>
+        <span className="font-mono text-sm">{row.original.ip_address || EMPTY_VALUE}</span>
       </div>
     ),
   },
   {
     id: "created_at",
     accessorKey: "created_at",
-    header: ({ column }) => <DataTableColumnHeader column={column} title="Timestamp" />,
+    header: ({ column }) => <DataTableColumnHeader column={column} title={i18n.t("logMonitoring.columns.timestamp")} />,
     cell: ({ row }) => {
       const event = row.original
+      const createdAtLabel = formatDateTime(event.created_at, "dateTimeNumeric")
       return (
         <div className="flex flex-col gap-1 px-3 py-1">
           <span className="text-sm font-medium">
-            {formatDistanceToNow(new Date(event.created_at), { addSuffix: true })}
+            {formatRelative(new Date(event.created_at))}
           </span>
           <span className="text-xs text-muted-foreground">
-            {new Date(event.created_at).toLocaleString()}
+            {createdAtLabel}
           </span>
         </div>
       )

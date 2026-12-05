@@ -4,6 +4,7 @@
  */
 
 import * as yup from 'yup'
+import { lazyT } from '@/i18n'
 
 // The instance's SETUP_BOOTSTRAP_TOKEN; required when the form's context says
 // the server asks for one (`useForm({ context: { tokenRequired } })`).
@@ -12,7 +13,7 @@ const setupToken = yup
   .default('')
   .when('$tokenRequired', {
     is: true,
-    then: (s) => s.trim().required('Setup token is required'),
+    then: (s) => s.trim().required(lazyT('validation.setup.setupTokenRequired')),
   })
 
 // Setup Tenant Form Schema
@@ -20,18 +21,18 @@ export const setupTenantSchema = yup.object({
   setup_token: setupToken,
   name: yup
     .string()
-    .required('Tenant name is required')
-    .min(2, 'Tenant name must be at least 2 characters')
-    .max(100, 'Tenant name must not exceed 100 characters')
+    .required(lazyT('validation.setup.tenantNameRequired'))
+    .min(2, lazyT('validation.setup.tenantNameMin', { min: 2 }))
+    .max(100, lazyT('validation.setup.tenantNameMax', { max: 100 }))
     .matches(
       /^[a-z0-9-]+$/,
-      'Tenant name can only contain lowercase letters, numbers, and hyphens'
+      lazyT('validation.setup.tenantNamePattern')
     ),
   display_name: yup
     .string()
-    .required('Display name is required')
-    .min(2, 'Display name must be at least 2 characters')
-    .max(100, 'Display name must not exceed 100 characters'),
+    .required(lazyT('validation.setup.displayNameRequired'))
+    .min(2, lazyT('validation.setup.displayNameMin', { min: 2 }))
+    .max(100, lazyT('validation.setup.displayNameMax', { max: 100 })),
 })
 
 // Setup Admin Form Schema
@@ -39,22 +40,22 @@ export const setupAdminSchema = yup.object({
   setup_token: setupToken,
   email: yup
     .string()
-    .required('Email is required')
-    .email('Please enter a valid email address')
-    .max(255, 'Email must not exceed 255 characters'),
+    .required(lazyT('validation.setup.emailRequired'))
+    .email(lazyT('validation.setup.emailInvalid'))
+    .max(255, lazyT('validation.setup.emailMax', { max: 255 })),
   password: yup
     .string()
-    .required('Password is required')
-    .min(8, 'Password must be at least 8 characters')
-    .max(128, 'Password must not exceed 128 characters')
+    .required(lazyT('validation.setup.passwordRequired'))
+    .min(8, lazyT('validation.setup.passwordMin', { min: 8 }))
+    .max(128, lazyT('validation.setup.passwordMax', { max: 128 }))
     .matches(
       /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]/,
-      'Password must contain at least one uppercase letter, one lowercase letter, one number, and one special character'
+      lazyT('validation.setup.passwordPattern')
     ),
   confirmPassword: yup
     .string()
-    .required('Please confirm your password')
-    .oneOf([yup.ref('password')], 'Passwords must match')
+    .required(lazyT('validation.setup.confirmPasswordRequired'))
+    .oneOf([yup.ref('password')], lazyT('validation.setup.confirmPasswordMatch'))
 })
 
 // Type inference from schemas

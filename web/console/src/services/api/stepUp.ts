@@ -13,6 +13,8 @@
  * step-up window pass on the same cookie without prompting again (UIX-002).
  */
 
+import i18n from "@/i18n"
+
 /** Resolves once the session is elevated, or rejects if cancelled. */
 export type StepUpHandler = () => Promise<void>
 
@@ -44,7 +46,7 @@ export function registerStepUpHandler(h: StepUpHandler): () => void {
  */
 export function requestStepUp(): Promise<void> {
   if (!handler) {
-    return Promise.reject(new Error("Step-up authentication is not available"))
+    return Promise.reject(new Error(i18n.t("components.services.stepUpUnavailable")))
   }
   if (!pending) {
     pending = handler().finally(() => {

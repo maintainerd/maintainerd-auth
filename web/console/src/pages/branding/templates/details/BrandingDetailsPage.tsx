@@ -1,4 +1,5 @@
 import { useParams, useNavigate, useSearchParams, useLocation } from "react-router-dom"
+import { useTranslation } from "react-i18next"
 import {
   LayoutTemplate,
   Palette,
@@ -9,8 +10,9 @@ import { TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { DetailTabs } from "@/components/details/DetailTabs"
 import { DetailLayout, ListSkeleton } from "@/components/details"
 import { useBranding } from "@/hooks/useBranding"
+import { EMPTY_VALUE } from "@/lib/format"
 import { useClients } from "@/hooks/useClients"
-import { THEME_TOKENS, tokensFromMetadata, tokenId, isHex } from "../themeTokens"
+import { THEME_TOKENS, tokensFromMetadata, tokenId, tokenLabel, isHex } from "../themeTokens"
 import { BrandingHeader } from "./components/BrandingHeader"
 import type { Branding } from "@/services/api/branding/types"
 import {
@@ -20,9 +22,9 @@ import {
 import { BRANDING_THEMES_LIST_URL } from "../brandingNavigation"
 
 const TABS = [
-  { value: "overview", label: "Overview", icon: LayoutTemplate },
-  { value: "theme", label: "Theme", icon: Palette },
-  { value: "clients", label: "Clients", icon: Users },
+  { value: "overview", labelKey: "branding.themes.details.tabs.overview", icon: LayoutTemplate },
+  { value: "theme", labelKey: "branding.themes.details.tabs.theme", icon: Palette },
+  { value: "clients", labelKey: "branding.themes.details.tabs.clients", icon: Users },
 ] as const
 
 type BrandingDetailsTab = typeof TABS[number]["value"]
@@ -34,13 +36,14 @@ function isBrandingDetailsTab(tab: string): tab is BrandingDetailsTab {
 }
 
 export default function BrandingDetailsPage() {
+  const { t } = useTranslation()
   const { brandingId } = useParams<{ brandingId: string }>()
   const navigate = useNavigate()
   const location = useLocation()
   const [searchParams, setSearchParams] = useSearchParams()
   const navState = location.state as { from?: string; backLabel?: string } | null
   const backTo = navState?.from ?? BRANDING_THEMES_LIST_URL
-  const backLabel = navState?.backLabel ?? "Back to Themes"
+  const backLabel = navState?.backLabel ?? t("branding.themes.backToList")
 
   const requestedTab = searchParams.get("tab") || ""
   const normalizedRequestedTab =
@@ -61,8 +64,8 @@ export default function BrandingDetailsPage() {
       isLoading={isLoading}
       error={error}
       isError={isError || !branding}
-      notFoundTitle="Branding not found"
-      notFoundDescription="The branding template you're looking for doesn't exist or may have been removed."
+      notFoundTitle={t("branding.themes.details.notFoundTitle")}
+      notFoundDescription={t("branding.themes.details.notFoundDescription")}
     >
       {branding && (
         <>
@@ -70,10 +73,10 @@ export default function BrandingDetailsPage() {
 
           <DetailTabs value={activeTab} onValueChange={handleTabChange}>
             <TabsList>
-              {TABS.map(({ value, label, icon: Icon }) => (
+              {TABS.map(({ value, labelKey, icon: Icon }) => (
                 <TabsTrigger key={value} value={value} className="gap-2">
                   <Icon className="size-4" />
-                  {label}
+                  {t(labelKey)}
                 </TabsTrigger>
               ))}
             </TabsList>
@@ -105,14 +108,15 @@ function OverviewTab({ branding }: { branding: Branding }) {
 
 function SelectedLoginTemplateSection({ branding }: { branding: Branding }) {
   const selectedTemplateId = authUiTemplateIdFromMetadata(branding.metadata, branding.layout)
+  const { t } = useTranslation()
   const selectedTemplate = getAuthUiTemplate(selectedTemplateId)
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">Login Template</CardTitle>
+        <CardTitle className="text-base">{t("branding.themes.details.loginTemplate.title")}</CardTitle>
         <p className="text-sm text-muted-foreground">
-          The selected hosted-auth layout shell.
+          {t("branding.themes.details.loginTemplate.description")}
         </p>
       </CardHeader>
       <CardContent>
@@ -131,32 +135,33 @@ function SelectedLoginTemplateSection({ branding }: { branding: Branding }) {
 }
 
 function ThemeTab({ branding }: { branding: Branding }) {
+  const { t } = useTranslation()
   const tokens = tokensFromMetadata(branding.metadata)
-  const colors = THEME_TOKENS.filter((t) => t.kind === "color")
+  const colors = THEME_TOKENS.filter((token) => token.kind === "color")
   const fontFamily = tokens["font.family"]
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">Theme tokens</CardTitle>
+        <CardTitle className="text-base">{t("branding.themes.details.theme.title")}</CardTitle>
         <p className="text-sm text-muted-foreground">
-          The colors and typography applied by this template.
+          {t("branding.themes.details.theme.description")}
         </p>
       </CardHeader>
       <CardContent className="space-y-6">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {colors.map((t) => {
-            const value = tokens[tokenId(t)]
+          {colors.map((token) => {
+            const value = tokens[tokenId(token)]
             return (
-              <div key={tokenId(t)} className="flex items-center gap-3">
+              <div key={tokenId(token)} className="flex items-center gap-3">
                 <span
                   className="size-10 shrink-0 rounded-lg border"
                   style={{ backgroundColor: isHex(value) ? value : "transparent" }}
                   aria-hidden
                 />
                 <div className="min-w-0">
-                  <p className="text-sm font-medium">{t.label}</p>
-                  <p className="font-mono text-xs text-muted-foreground">{value || "—"}</p>
+                  <p className="text-sm font-medium">{tokenLabel(token)}</p>
+                  <p className="font-mono text-xs text-muted-foreground">{value || EMPTY_VALUE}</p>
                 </div>
               </div>
             )
@@ -165,10 +170,10 @@ function ThemeTab({ branding }: { branding: Branding }) {
 
         <div className="border-t pt-4">
           <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-            Font family
+            {t("branding.themes.details.theme.fontFamily")}
           </p>
           <p className="mt-1 text-sm" style={{ fontFamily: fontFamily || undefined }}>
-            {fontFamily || "—"}
+            {fontFamily || EMPTY_VALUE}
           </p>
         </div>
       </CardContent>
@@ -177,40 +182,44 @@ function ThemeTab({ branding }: { branding: Branding }) {
 }
 
 function BrandAssetsLinksSection({ branding }: { branding: Branding }) {
-  const links: { label: string; value: string }[] = [
-    { label: "Company name", value: branding.company_name },
-    { label: "Logo label (console)", value: branding.logo_label },
-    { label: "Logo detail (console)", value: branding.logo_detail },
+  const { t } = useTranslation()
+  const yesNo = (value: boolean) => (value ? t("branding.themes.details.assets.yes") : t("branding.themes.details.assets.no"))
+  const links: { key: string; label: string; value: string; isUrl?: boolean }[] = [
+    { key: "companyName", label: t("branding.themes.details.assets.companyName"), value: branding.company_name },
+    { key: "logoLabel", label: t("branding.themes.details.assets.logoLabel"), value: branding.logo_label },
+    { key: "logoDetail", label: t("branding.themes.details.assets.logoDetail"), value: branding.logo_detail },
     {
-      label: "Show logo label (console)",
-      value: (branding.show_logo_label ?? true) ? "Yes" : "No",
+      key: "showLogoLabel",
+      label: t("branding.themes.details.assets.showLogoLabel"),
+      value: yesNo(branding.show_logo_label ?? true),
     },
-    { label: "Logo label (identity)", value: branding.identity_logo_label },
+    { key: "identityLogoLabel", label: t("branding.themes.details.assets.identityLogoLabel"), value: branding.identity_logo_label },
     {
-      label: "Show logo label (identity)",
-      value: (branding.identity_show_logo_label ?? true) ? "Yes" : "No",
+      key: "identityShowLogoLabel",
+      label: t("branding.themes.details.assets.identityShowLogoLabel"),
+      value: yesNo(branding.identity_show_logo_label ?? true),
     },
-    { label: "Logo URL", value: branding.logo_url },
-    { label: "Favicon URL", value: branding.favicon_url },
-    { label: "Support URL", value: branding.support_url },
-    { label: "Privacy policy URL", value: branding.privacy_policy_url },
-    { label: "Terms of service URL", value: branding.terms_of_service_url },
+    { key: "logoUrl", label: t("branding.themes.details.assets.logoUrl"), value: branding.logo_url, isUrl: true },
+    { key: "faviconUrl", label: t("branding.themes.details.assets.faviconUrl"), value: branding.favicon_url, isUrl: true },
+    { key: "supportUrl", label: t("branding.themes.details.assets.supportUrl"), value: branding.support_url, isUrl: true },
+    { key: "privacyPolicyUrl", label: t("branding.themes.details.assets.privacyPolicyUrl"), value: branding.privacy_policy_url, isUrl: true },
+    { key: "termsOfServiceUrl", label: t("branding.themes.details.assets.termsOfServiceUrl"), value: branding.terms_of_service_url, isUrl: true },
   ]
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">Brand Assets &amp; Links</CardTitle>
+        <CardTitle className="text-base">{t("branding.themes.details.assets.title")}</CardTitle>
         <p className="text-sm text-muted-foreground">
-          Company name and the URLs surfaced across the auth experience.
+          {t("branding.themes.details.assets.description")}
         </p>
       </CardHeader>
       <CardContent className="divide-y">
         {links.map((item) => {
-          const isUrl = item.label.endsWith("URL") && !!item.value
+          const isUrl = !!item.isUrl && !!item.value
           return (
             <div
-              key={item.label}
+              key={item.key}
               className="grid grid-cols-1 gap-1 py-3 sm:grid-cols-[220px_1fr] sm:items-center"
             >
               <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
@@ -226,7 +235,7 @@ function BrandAssetsLinksSection({ branding }: { branding: Branding }) {
                   {item.value}
                 </a>
               ) : (
-                <span className="truncate text-sm">{item.value || "—"}</span>
+                <span className="truncate text-sm">{item.value || EMPTY_VALUE}</span>
               )}
             </div>
           )
@@ -237,6 +246,7 @@ function BrandAssetsLinksSection({ branding }: { branding: Branding }) {
 }
 
 function ClientsTab({ brandingId }: { brandingId: string }) {
+  const { t } = useTranslation()
   const { data: clientsData, isLoading } = useClients({ limit: 200 })
 
   const matchingClients = (clientsData?.rows ?? []).filter(
@@ -246,23 +256,23 @@ function ClientsTab({ brandingId }: { brandingId: string }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">Clients using this branding</CardTitle>
+        <CardTitle className="text-base">{t("branding.themes.details.clients.title")}</CardTitle>
         <p className="text-sm text-muted-foreground">
           {matchingClients.length > 0
-            ? `${matchingClients.length} client${matchingClients.length !== 1 ? "s" : ""} explicitly using this branding.`
-            : "No clients are explicitly using this branding template."}
+            ? t("branding.themes.details.clients.count", { count: matchingClients.length })
+            : t("branding.themes.details.clients.none")}
         </p>
       </CardHeader>
       <CardContent>
         {isLoading ? (
-          <ListSkeleton rows={2} label="Loading clients…" />
+          <ListSkeleton rows={2} label={t("branding.themes.details.clients.loading")} />
         ) : matchingClients.length === 0 ? (
           <div className="py-6 text-center space-y-2">
             <p className="text-sm text-muted-foreground">
-              Clients without an explicit branding template fall back to the tenant's active branding.
+              {t("branding.themes.details.clients.fallback")}
             </p>
             <p className="text-xs text-muted-foreground">
-              Deleting this branding template will return any using clients to the tenant's active branding fallback.
+              {t("branding.themes.details.clients.deleteNoticeEmpty")}
             </p>
           </div>
         ) : (
@@ -278,7 +288,7 @@ function ClientsTab({ brandingId }: { brandingId: string }) {
               ))}
             </ul>
             <p className="text-xs text-muted-foreground">
-              Deleting this branding template will return these clients to the tenant's active branding fallback.
+              {t("branding.themes.details.clients.deleteNotice")}
             </p>
           </div>
         )}

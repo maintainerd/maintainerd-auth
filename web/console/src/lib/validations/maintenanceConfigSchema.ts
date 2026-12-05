@@ -1,8 +1,9 @@
 import * as yup from 'yup'
+import { lazyT } from '@/i18n'
 
 export const maintenanceConfigSchema = yup.object({
   enabled: yup.boolean().required(),
-  message: yup.string().required('Message is required').max(500),
+  message: yup.string().required(lazyT('validation.maintenanceConfig.messageRequired')).max(500),
   scheduled_start: yup.string().nullable().default(null),
   scheduled_end: yup
     .string()
@@ -12,7 +13,7 @@ export const maintenanceConfigSchema = yup.object({
     // a window whose start is not strictly before its end. Checking it here puts
     // the message on the offending field instead of surfacing the rejection as a
     // bare error toast after the round trip.
-    .test('after-scheduled-start', 'Scheduled end must be after scheduled start', function (value) {
+    .test('after-scheduled-start', lazyT('validation.maintenanceConfig.scheduledEndAfterStart'), function (value) {
       const start = this.parent.scheduled_start
       if (!start || !value) return true
       const startTime = new Date(start).getTime()

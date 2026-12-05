@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from "react"
 import { useLocation, useNavigate, useParams } from "react-router-dom"
 import { Controller, useForm } from "react-hook-form"
+import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { DetailsContainer } from "@/components/container"
@@ -13,6 +14,8 @@ import { useToast } from "@/hooks/useToast"
 import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard"
 import { EVENT_ROUTES_LIST_URL } from "../eventRouteNavigation"
 
+const LOADING_PLACEHOLDER = "…"
+
 interface EventRouteFormData {
   eventTypeId: string
   enabled: boolean
@@ -21,6 +24,7 @@ interface EventRouteFormData {
 // Create picks the event type to publish (one route per type); edit turns the
 // route on or off, the one thing the API lets change (D6).
 export default function EventRouteForm() {
+  const { t } = useTranslation()
   const { routeId } = useParams<{ routeId?: string }>()
   const navigate = useNavigate()
   const location = useLocation()
@@ -28,7 +32,7 @@ export default function EventRouteForm() {
   const isEditing = Boolean(routeId)
   const navState = location.state as { from?: string; backLabel?: string } | null
   const backTo = navState?.from ?? EVENT_ROUTES_LIST_URL
-  const backLabel = navState?.backLabel ?? "Back to Event Routes"
+  const backLabel = navState?.backLabel ?? t("eventRoutes.navigation.backToList")
 
   const { data: route, isLoading: isLoadingRoute } = useEventRoute(routeId)
   const { data: routes } = useEventRoutes()
@@ -48,8 +52,8 @@ export default function EventRouteForm() {
   const typeOptions: SelectOption[] = useMemo(() => {
     const routed = new Set((routes ?? []).map((r) => r.event_type_id))
     return (eventTypes ?? [])
-      .filter((t) => !routed.has(t.uuid))
-      .map((t) => ({ value: t.uuid, label: t.key }))
+      .filter((type) => !routed.has(type.uuid))
+      .map((type) => ({ value: type.uuid, label: type.key }))
   }, [routes, eventTypes])
 
   const { guard, isPromptOpen, confirmLeave, cancelLeave } = useUnsavedChangesGuard(isDirty)
@@ -59,14 +63,14 @@ export default function EventRouteForm() {
     try {
       if (isEditing && routeId) {
         await updateMutation.mutateAsync({ uuid: routeId, data: { enabled: data.enabled } })
-        showSuccess("Route updated")
+        showSuccess(t("eventRoutes.form.toast.updated"))
       } else {
         await createMutation.mutateAsync({ event_type_id: data.eventTypeId })
-        showSuccess("Route created")
+        showSuccess(t("eventRoutes.form.toast.created"))
       }
       navigate(backTo)
     } catch (error) {
-      showError(error, "Failed to save route")
+      showError(error, t("eventRoutes.form.toast.saveFailed"))
     }
   }
 
@@ -77,35 +81,35 @@ export default function EventRouteForm() {
           backUrl={backTo}
           backLabel={backLabel}
           onBack={() => guard(() => navigate(backTo))}
-          title={isEditing ? `Edit ${route?.event_type_key ?? "Route"}` : "Create Event Route"}
+          title={isEditing ? t("eventRoutes.form.editTitle", { name: route?.event_type_key ?? t("eventRoutes.form.routeFallback") }) : t("eventRoutes.form.createTitle")}
           description={
             isEditing
-              ? "Turn publishing of this event type on or off"
-              : "Publish an event type to the RabbitMQ message broker"
+              ? t("eventRoutes.form.editDescription")
+              : t("eventRoutes.form.createDescription")
           }
         />
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-6" key={routeId || "create"}>
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Route</CardTitle>
-              <p className="text-sm text-muted-foreground">Events of this type are published to RabbitMQ.</p>
+              <CardTitle className="text-base">{t("eventRoutes.form.card.title")}</CardTitle>
+              <p className="text-sm text-muted-foreground">{t("eventRoutes.form.card.description")}</p>
             </CardHeader>
             <CardContent className="space-y-4">
               {isEditing ? (
                 <div className="space-y-1">
-                  <p className="text-sm font-medium">Event type</p>
-                  <code className="rounded bg-muted px-2 py-0.5 font-mono text-sm">{route?.event_type_key ?? "…"}</code>
+                  <p className="text-sm font-medium">{t("eventRoutes.form.eventType.label")}</p>
+                  <code className="rounded bg-muted px-2 py-0.5 font-mono text-sm">{route?.event_type_key ?? LOADING_PLACEHOLDER}</code>
                 </div>
               ) : (
                 <Controller
                   name="eventTypeId"
                   control={control}
-                  rules={{ required: "Event type is required" }}
+                  rules={{ required: t("eventRoutes.form.eventType.required") }}
                   render={({ field }) => (
                     <FormSelectField
-                      label="Event type"
-                      placeholder={typeOptions.length ? "Select an event type" : "Every event type already has a route"}
+                      label={t("eventRoutes.form.eventType.label")}
+                      placeholder={typeOptions.length ? t("eventRoutes.form.eventType.placeholder") : t("eventRoutes.form.eventType.allRouted")}
                       options={typeOptions}
                       value={field.value}
                       onValueChange={field.onChange}
@@ -122,8 +126,8 @@ export default function EventRouteForm() {
                   control={control}
                   render={({ field }) => (
                     <FormSwitchField
-                      label="Enabled"
-                      description="Publish this event type while the route is enabled."
+                      label={t("eventRoutes.form.enabled.label")}
+                      description={t("eventRoutes.form.enabled.description")}
                       checked={field.value}
                       onCheckedChange={field.onChange}
                       disabled={busy}
@@ -136,12 +140,12 @@ export default function EventRouteForm() {
 
           <div className="flex justify-end gap-3">
             <Button type="button" variant="outline" onClick={() => guard(() => navigate(backTo))} disabled={busy}>
-              Cancel
+              {t("common.actions.cancel")}
             </Button>
             <FormSubmitButton
               isSubmitting={busy}
-              submittingText="Saving…"
-              submitText={isEditing ? "Update Route" : "Create Route"}
+              submittingText={t("eventRoutes.form.saving")}
+              submitText={isEditing ? t("eventRoutes.form.update") : t("eventRoutes.form.create")}
             />
           </div>
         </form>
@@ -150,10 +154,10 @@ export default function EventRouteForm() {
           open={isPromptOpen}
           onOpenChange={(open) => { if (!open) cancelLeave() }}
           onConfirm={confirmLeave}
-          title="Discard changes?"
-          description="You have unsaved changes. If you leave now, they will be lost."
-          confirmText="Discard changes"
-          cancelText="Keep editing"
+          title={t("eventRoutes.form.discard.title")}
+          description={t("eventRoutes.form.discard.description")}
+          confirmText={t("eventRoutes.form.discard.confirm")}
+          cancelText={t("eventRoutes.form.discard.cancel")}
           variant="destructive"
         />
       </div>

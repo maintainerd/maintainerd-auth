@@ -18,6 +18,7 @@ import { useMembershipCandidates } from "@/hooks/useUsers"
 import { useToast } from "@/hooks/useToast"
 import { useAppSelector } from '@/store/hooks'
 import { ListSkeleton } from "@/components/details"
+import { useTranslation } from "react-i18next"
 
 interface AddMemberDialogProps {
   open: boolean
@@ -30,6 +31,7 @@ interface AddMemberDialogProps {
 export function AddMemberDialog({ open, onOpenChange, tenantId: propTenantId, canAssignOwner = false }: AddMemberDialogProps) {
   const currentTenant = useAppSelector((state) => state.tenant.currentTenant)
   const tenantId = propTenantId || currentTenant?.tenant_id || ''
+  const { t } = useTranslation()
   const { showSuccess, showError } = useToast()
   const [selectedUserId, setSelectedUserId] = useState<string>("")
   const [role, setRole] = useState<'owner' | 'admin' | 'member'>('member')
@@ -69,7 +71,7 @@ export function AddMemberDialog({ open, onOpenChange, tenantId: propTenantId, ca
 
   const handleSubmit = async () => {
     if (!selectedUserId) {
-      showError("Please select a user")
+      showError(t("tenants.members.add.selectUserError"))
       return
     }
 
@@ -78,7 +80,7 @@ export function AddMemberDialog({ open, onOpenChange, tenantId: propTenantId, ca
         user_id: selectedUserId,
         role
       })
-      showSuccess("Member added successfully")
+      showSuccess(t("tenants.members.add.success"))
       onOpenChange(false)
     } catch (error) {
       showError(error)
@@ -111,10 +113,9 @@ export function AddMemberDialog({ open, onOpenChange, tenantId: propTenantId, ca
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Add Member to Tenant</DialogTitle>
+          <DialogTitle>{t("tenants.members.add.title")}</DialogTitle>
           <DialogDescription>
-            Select a user and assign them a role for this tenant. Members are
-            drawn from the system tenant's shared user pool.
+            {t("tenants.members.add.description")}
           </DialogDescription>
         </DialogHeader>
 
@@ -125,18 +126,18 @@ export function AddMemberDialog({ open, onOpenChange, tenantId: propTenantId, ca
             <div className="space-y-2">
               <FormSelectField
                 id="role"
-                label="Member Role"
+                label={t("tenants.members.add.roleLabel")}
                 options={[
-                  { value: "member", label: "Member" },
-                  { value: "admin", label: "Admin" },
-                  ...(canAssignOwner ? [{ value: "owner", label: "Owner" }] : []),
+                  { value: "member", label: t("tenants.members.roles.member") },
+                  { value: "admin", label: t("tenants.members.roles.admin") },
+                  ...(canAssignOwner ? [{ value: "owner", label: t("tenants.members.roles.owner") }] : []),
                 ]}
                 value={role}
                 onValueChange={(value) => setRole(value as 'owner' | 'admin' | 'member')}
                 required
               />
               <p className="text-xs text-muted-foreground">
-                Admins can add and remove members. Owners also rename the tenant, change roles and transfer ownership; a tenant has one owner.
+                {t("tenants.members.add.roleHint")}
               </p>
             </div>
           )}
@@ -144,14 +145,14 @@ export function AddMemberDialog({ open, onOpenChange, tenantId: propTenantId, ca
           {/* User Selection */}
           <div className="space-y-3">
             <Label>
-              Select User <span className="text-destructive">*</span>
+              {t("tenants.members.add.selectUser")} <span className="text-destructive">*</span>
             </Label>
 
             {/* Search Users */}
             <div className="relative">
               <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
               <Input
-                placeholder="Search users by name or email…"
+                placeholder={t("tenants.members.add.searchPlaceholder")}
                 value={userSearchQuery}
                 onChange={(e) => setUserSearchQuery(e.target.value)}
                 className="pl-8"
@@ -161,18 +162,18 @@ export function AddMemberDialog({ open, onOpenChange, tenantId: propTenantId, ca
             {/* Users List */}
             <div data-md-checkbox-sub-container className="border rounded-lg max-h-[300px] overflow-y-auto">
               {isLoadingUsers && (
-                <ListSkeleton rows={3} label="Loading users…" className="p-3" />
+                <ListSkeleton rows={3} label={t("tenants.members.add.loadingUsers")} className="p-3" />
               )}
 
               {!isLoadingUsers && availableUsers.length === 0 && (
                 <div className="text-center py-8 text-muted-foreground text-sm">
-                  All active users have already been added as members
+                  {t("tenants.members.add.allAdded")}
                 </div>
               )}
 
               {!isLoadingUsers && availableUsers.length > 0 && filteredUsers.length === 0 && (
                 <div className="text-center py-8 text-muted-foreground text-sm">
-                  No users found matching your search
+                  {t("tenants.members.add.noResults")}
                 </div>
               )}
 
@@ -219,7 +220,7 @@ export function AddMemberDialog({ open, onOpenChange, tenantId: propTenantId, ca
 
             {selectedUserId && (
               <p className="text-sm text-muted-foreground">
-                1 user selected
+                {t("tenants.members.add.oneSelected")}
               </p>
             )}
           </div>
@@ -232,7 +233,7 @@ export function AddMemberDialog({ open, onOpenChange, tenantId: propTenantId, ca
             onClick={() => onOpenChange(false)}
             disabled={isLoading}
           >
-            Cancel
+            {t("common.actions.cancel")}
           </Button>
           <Button
             type="button"
@@ -241,11 +242,11 @@ export function AddMemberDialog({ open, onOpenChange, tenantId: propTenantId, ca
             className="gap-2"
           >
             {isLoading ? (
-              <>Adding…</>
+              <>{t("common.actions.adding")}</>
             ) : (
               <>
                 <Plus className="h-4 w-4" />
-                Add Member
+                {t("tenants.members.add.submit")}
               </>
             )}
           </Button>

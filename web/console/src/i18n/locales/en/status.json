@@ -1,0 +1,53 @@
+{
+  "common": {
+    "redirecting": "Redirecting…",
+    "signIn": "Sign in"
+  },
+  "oauthCallback": {
+    "errors": {
+      "accessDenied": "Sign-in was cancelled.",
+      "loginRequired": "You need to sign in again.",
+      "interactionRequired": "Sign-in needs your input. Try again to continue.",
+      "consentRequired": "Sign-in needs your consent. Try again to continue.",
+      "invalidRequest": "The sign-in request was not valid.",
+      "unauthorizedClient": "This console is not allowed to sign in this way. Contact your administrator.",
+      "serverError": "The sign-in service ran into a problem.",
+      "temporarilyUnavailable": "The sign-in service is busy. Try again in a moment."
+    },
+    "incomplete": "Sign-in did not complete.",
+    "expired": "This sign-in link has expired or was already used.",
+    "completing": "Completing sign-in"
+  },
+  "login": {
+    "startFailed": "Unable to start sign in. Please try again.",
+    "title": "{companyName} Console",
+    "subtitle": "Sign in to administer tenants, users, clients, and security settings."
+  },
+  "logout": {
+    "title": "Sign-out did not complete",
+    "description": "Your single sign-on session has ended, but the console could not end its own session. Try again, or close the browser before leaving this device.",
+    "continue": "Continue to sign in"
+  },
+  "noAccess": {
+    "title": "You don't have access",
+    "description": "You're not allowed to view this page. If you think this is a mistake, contact your administrator.",
+    "backToDashboard": "Back to your dashboard"
+  },
+  "notFound": {
+    "title": "Page not found",
+    "description": "The page you're looking for doesn't exist or may have moved.",
+    "backToDashboard": "Back to dashboard"
+  },
+  "serviceUnavailable": {
+    "misconfiguredTitle": "Console is not configured",
+    "title": "Service unavailable",
+    "misconfiguredDescription": "No sign-in address is configured for this console. Set VITE_AUTH_IDENTITY_BASE_URL in its runtime configuration.",
+    "description": "We're unable to connect to our servers right now. This is usually temporary — please wait a moment and try again."
+  },
+  "tenantUnavailable": {
+    "maintenanceTitle": "Down for maintenance",
+    "title": "This tenant is unavailable",
+    "maintenanceDescription": "This console is in maintenance mode. Try again later.",
+    "description": "Sign-in and management are turned off for this tenant. Platform administrators can change its status from the root tenant’s console."
+  }
+}

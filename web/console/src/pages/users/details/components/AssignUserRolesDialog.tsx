@@ -1,4 +1,5 @@
 import { useState, useEffect, type FormEvent } from "react"
+import { useTranslation } from "react-i18next"
 import { Plus, Search } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -30,6 +31,7 @@ export function AssignUserRolesDialog({
   userId,
   existingRoleIds,
 }: AssignUserRolesDialogProps) {
+  const { t } = useTranslation()
   const [selectedRoles, setSelectedRoles] = useState<string[]>([])
   const [searchQuery, setSearchQuery] = useState("")
 
@@ -79,7 +81,7 @@ export function AssignUserRolesDialog({
   const handleSubmit = async (e?: FormEvent) => {
     e?.preventDefault()
     if (selectedRoles.length === 0) {
-      showError("Please select at least one role")
+      showError(t("users.assignRolesDialog.selectRequired"))
       return
     }
 
@@ -89,7 +91,7 @@ export function AssignUserRolesDialog({
         data: { role_ids: selectedRoles }
       })
 
-      showSuccess(`${selectedRoles.length} role${selectedRoles.length !== 1 ? 's' : ''} assigned successfully`)
+      showSuccess(t("users.assignRolesDialog.assigned", { count: selectedRoles.length }))
       onOpenChange(false)
     } catch (error) {
       showError(error)
@@ -113,9 +115,9 @@ export function AssignUserRolesDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Assign Roles to User</DialogTitle>
+          <DialogTitle>{t("users.assignRolesDialog.title")}</DialogTitle>
           <DialogDescription>
-            Select roles to assign to this user. Already assigned roles are not shown.
+            {t("users.assignRolesDialog.description")}
           </DialogDescription>
         </DialogHeader>
 
@@ -123,7 +125,7 @@ export function AssignUserRolesDialog({
           {/* Search and Select All */}
           <div className="space-y-3">
             <div className="flex items-center justify-between">
-              <Label>Select Roles</Label>
+              <Label>{t("users.assignRolesDialog.selectRoles")}</Label>
               {availableRolesCount > 0 && (
                 <Button
                   type="button"
@@ -133,8 +135,8 @@ export function AssignUserRolesDialog({
                   className="h-7 text-xs"
                 >
                   {selectedRoles.length === availableRolesCount
-                    ? "Deselect All"
-                    : "Select All"}
+                    ? t("users.assignRolesDialog.deselectAll")
+                    : t("users.assignRolesDialog.selectAll")}
                 </Button>
               )}
             </div>
@@ -143,7 +145,7 @@ export function AssignUserRolesDialog({
             <div className="relative">
               <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
               <Input
-                placeholder="Search roles…"
+                placeholder={t("users.assignRolesDialog.searchPlaceholder")}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="pl-8"
@@ -154,14 +156,14 @@ export function AssignUserRolesDialog({
           {/* Roles List */}
           <div className="border rounded-lg max-h-[400px] overflow-y-auto">
             {isLoadingRoles && (
-              <ListSkeleton rows={3} label="Loading roles…" className="p-3" />
+              <ListSkeleton rows={3} label={t("users.assignRolesDialog.loading")} className="p-3" />
             )}
 
             {!isLoadingRoles && filteredRoles.length === 0 && (
               <div className="text-center py-8 text-muted-foreground text-sm">
                 {searchQuery
-                  ? "No roles found matching your search"
-                  : "All available roles are already assigned"}
+                  ? t("users.assignRolesDialog.noMatches")
+                  : t("users.assignRolesDialog.allAssigned")}
               </div>
             )}
 
@@ -186,12 +188,12 @@ export function AssignUserRolesDialog({
                         <span className="font-medium">{role.name}</span>
                         {role.is_system && (
                           <span className="text-xs px-1.5 py-0.5 rounded bg-secondary text-secondary-foreground">
-                            System
+                            {t("common.labels.system")}
                           </span>
                         )}
                         {role.is_default && (
                           <span className="text-xs px-1.5 py-0.5 rounded border">
-                            Default
+                            {t("common.labels.default")}
                           </span>
                         )}
                       </div>
@@ -207,7 +209,7 @@ export function AssignUserRolesDialog({
 
           {selectedRoles.length > 0 && (
             <p className="text-sm text-muted-foreground">
-              {selectedRoles.length} role{selectedRoles.length !== 1 ? 's' : ''} selected
+              {t("users.assignRolesDialog.selected", { count: selectedRoles.length })}
             </p>
           )}
         </div>
@@ -220,7 +222,7 @@ export function AssignUserRolesDialog({
               onClick={() => onOpenChange(false)}
               disabled={isLoading}
             >
-              Cancel
+              {t("common.actions.cancel")}
             </Button>
             <Button
               type="submit"
@@ -228,11 +230,11 @@ export function AssignUserRolesDialog({
               className="gap-2"
             >
               {isLoading ? (
-                <>Assigning…</>
+                <>{t("common.actions.assigning")}</>
               ) : (
                 <>
                   <Plus className="h-4 w-4" />
-                  Assign Roles
+                  {t("users.assignRolesDialog.submit")}
                 </>
               )}
             </Button>

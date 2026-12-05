@@ -1,13 +1,15 @@
 import { useNavigate } from "react-router-dom"
+import { useTranslation } from "react-i18next"
 import { Edit, Pause, Play, Trash2 } from "lucide-react"
 import { RowActions, type RowActionItem } from "@/components/data-table"
 import { useDeleteEventRoute, useUpdateEventRoute } from "@/hooks/useEventRoutes"
 import { useCan } from "@/hooks/useAccess"
 import { useToast } from "@/hooks/useToast"
 import type { EventRoute } from "@/services/api/event-routes/types"
-import { EVENT_ROUTES_BACK_STATE } from "../eventRouteNavigation"
+import { eventRoutesBackState } from "../eventRouteNavigation"
 
 export function EventRouteActions({ route }: { route: EventRoute }) {
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const { showSuccess, showError } = useToast()
   const updateMutation = useUpdateEventRoute()
@@ -18,7 +20,7 @@ export function EventRouteActions({ route }: { route: EventRoute }) {
   const setEnabled = async (enabled: boolean) => {
     try {
       await updateMutation.mutateAsync({ uuid: route.uuid, data: { enabled } })
-      showSuccess(`Route ${enabled ? "enabled" : "disabled"}`)
+      showSuccess(enabled ? t("eventRoutes.actions.toast.enabled") : t("eventRoutes.actions.toast.disabled"))
     } catch (error) {
       showError(error)
     }
@@ -29,44 +31,44 @@ export function EventRouteActions({ route }: { route: EventRoute }) {
     items.push(
       {
         key: "edit",
-        label: "Edit Route",
+        label: t("eventRoutes.actions.edit"),
         icon: Edit,
-        onSelect: () => navigate(`/event-routes/${route.uuid}/edit`, { state: EVENT_ROUTES_BACK_STATE }),
+        onSelect: () => navigate(`/event-routes/${route.uuid}/edit`, { state: eventRoutesBackState() }),
       },
       route.enabled
         ? {
             key: "disable",
-            label: "Disable Route",
+            label: t("eventRoutes.actions.disable"),
             icon: Pause,
             destructive: true,
             onSelect: () => setEnabled(false),
             confirm: {
-              title: "Disable Route",
-              description: `${route.event_type_key} events will stop being published to ${route.channel} until the route is enabled again.`,
-              confirmText: "Disable",
+              title: t("eventRoutes.actions.disable"),
+              description: t("eventRoutes.actions.disableConfirm.description", { key: route.event_type_key, channel: route.channel }),
+              confirmText: t("eventRoutes.actions.disableConfirm.confirm"),
             },
           }
-        : { key: "enable", label: "Enable Route", icon: Play, onSelect: () => setEnabled(true) },
+        : { key: "enable", label: t("eventRoutes.actions.enable"), icon: Play, onSelect: () => setEnabled(true) },
     )
   }
   if (canDelete) {
     items.push({
       key: "delete",
-      label: "Delete Route",
+      label: t("eventRoutes.actions.delete"),
       icon: Trash2,
       destructive: true,
       separatorBefore: items.length > 0,
       onSelect: async () => {
         try {
           await deleteMutation.mutateAsync(route.uuid)
-          showSuccess("Route deleted")
+          showSuccess(t("eventRoutes.actions.toast.deleted"))
         } catch (error) {
           showError(error)
         }
       },
       confirm: {
-        title: "Delete Route",
-        description: "This removes the route. Its events stop being published until a new route is created.",
+        title: t("eventRoutes.actions.delete"),
+        description: t("eventRoutes.actions.deleteConfirm.description"),
         destructive: true,
         itemName: route.event_type_key,
       },

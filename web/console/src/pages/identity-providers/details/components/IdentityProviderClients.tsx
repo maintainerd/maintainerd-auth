@@ -10,13 +10,20 @@ import { useToast } from "@/hooks/useToast"
 import type { Client } from "@/services/api/clients/types"
 import { type PaginationState } from "@tanstack/react-table"
 import { ConnectClientDialog } from "./ConnectClientDialog"
+import { useTranslation } from "react-i18next"
+import i18n from "@/i18n"
 
-const CLIENT_TYPE_LABELS: Record<string, string> = {
-  traditional: "Traditional Web",
-  mobile: "Native Mobile",
-  spa: "Single Page App",
-  m2m: "Machine to Machine",
-}
+const CLIENT_TYPE_LABEL_KEYS = {
+  traditional: "identityProviders.clients.types.traditional",
+  mobile: "identityProviders.clients.types.mobile",
+  spa: "identityProviders.clients.types.spa",
+  m2m: "identityProviders.clients.types.m2m",
+} as const
+
+const clientTypeLabel = (clientType: string) =>
+  clientType in CLIENT_TYPE_LABEL_KEYS
+    ? i18n.t(CLIENT_TYPE_LABEL_KEYS[clientType as keyof typeof CLIENT_TYPE_LABEL_KEYS])
+    : clientType
 
 interface IdentityProviderClientsProps {
   providerId: string
@@ -25,6 +32,7 @@ interface IdentityProviderClientsProps {
 
 export function IdentityProviderClients({ providerId, providerName }: IdentityProviderClientsProps) {
   const navigate = useNavigate()
+  const { t } = useTranslation()
   const { showSuccess, showError } = useToast()
   const removeConnectionMutation = useRemoveClientIdentityProvider()
 
@@ -57,13 +65,13 @@ export function IdentityProviderClients({ providerId, providerName }: IdentityPr
   const disconnectClient = async (client: Client) => {
     const connectionId = getProviderConnection(client)?.client_identity_provider_id
     if (!connectionId) {
-      showError("Unable to find this client connection")
+      showError(t("identityProviders.clients.connectionNotFound"))
       return
     }
 
     try {
       await removeConnectionMutation.mutateAsync({ clientId: client.client_id, connectionId })
-      showSuccess(`Disconnected ${client.display_name} from ${providerName}`)
+      showSuccess(t("identityProviders.clients.disconnected", { client: client.display_name, provider: providerName }))
     } catch (error) {
       showError(error)
     }
@@ -71,13 +79,13 @@ export function IdentityProviderClients({ providerId, providerName }: IdentityPr
 
   return (
     <InformationCard
-      title="Connected Clients"
-      description="Downstream OAuth clients with this identity provider enabled as a login option."
+      title={t("identityProviders.details.tabs.connectedClients")}
+      description={t("identityProviders.clients.description")}
       icon={AppWindow}
       action={
         <Button onClick={() => setConnectDialogOpen(true)} size="sm">
           <Link2 className="mr-2 h-4 w-4" />
-          Connect a client
+          {t("identityProviders.clients.connect")}
         </Button>
       }
     >
@@ -85,14 +93,14 @@ export function IdentityProviderClients({ providerId, providerName }: IdentityPr
         {isLoading && <ListSkeleton />}
 
         {isError && (
-          <p className="py-8 text-center text-sm text-destructive">Failed to load clients</p>
+          <p className="py-8 text-center text-sm text-destructive">{t("identityProviders.clients.loadError")}</p>
         )}
 
         {data && connectedClients.length === 0 && (
           <EmptyState
             icon={AppWindow}
-            title="No connected clients"
-            description={`No downstream clients have ${providerName} enabled as a login option yet.`}
+            title={t("identityProviders.clients.emptyTitle")}
+            description={t("identityProviders.clients.emptyDescription", { provider: providerName })}
           />
         )}
 
@@ -102,7 +110,7 @@ export function IdentityProviderClients({ providerId, providerName }: IdentityPr
           const actions: RowActionItem[] = [
             {
               key: "view",
-              label: "View Client",
+              label: t("identityProviders.clients.view"),
               icon: Eye,
               onSelect: () => navigate(`/clients/${client.client_id}`),
             },
@@ -111,16 +119,16 @@ export function IdentityProviderClients({ providerId, providerName }: IdentityPr
           if (canDisconnect) {
             actions.push({
               key: "disconnect",
-              label: "Disconnect",
+              label: t("identityProviders.clients.disconnect"),
               icon: Unlink,
               destructive: true,
               onSelect: () => disconnectClient(client),
               confirm: {
-                title: "Disconnect Client",
-                description: `This will remove ${providerName} as a login option for this client. The client itself will not be deleted.`,
+                title: t("identityProviders.clients.disconnectTitle"),
+                description: t("identityProviders.clients.disconnectDescription", { provider: providerName }),
                 destructive: true,
                 itemName: client.name,
-                confirmText: "Disconnect",
+                confirmText: t("identityProviders.clients.disconnect"),
               },
             })
           }
@@ -156,7 +164,7 @@ export function IdentityProviderClients({ providerId, providerName }: IdentityPr
                   </div>
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                     <span className="font-mono">{client.name}</span>
-                    <span>{CLIENT_TYPE_LABELS[client.client_type] ?? client.client_type}</span>
+                    <span>{clientTypeLabel(client.client_type)}</span>
                     {client.domain && (
                       <span className="inline-flex items-center gap-1">
                         <Globe className="size-3" />

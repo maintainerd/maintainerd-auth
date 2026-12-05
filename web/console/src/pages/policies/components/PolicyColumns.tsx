@@ -1,16 +1,17 @@
 import type { ColumnDef } from "@tanstack/react-table"
 import { FileText } from "lucide-react"
-import { formatDistanceToNow } from "date-fns"
 import { PolicyActions } from "./PolicyActions"
 import { DataTableColumnHeader } from "@/components/data-table"
 import { SystemBadge, StatusBadge } from "@/components/badges"
 import type { Policy } from "@/services/api/policies/types"
+import i18n from "@/i18n"
+import { formatDateTime, formatRelative } from "@/lib/format"
 
 export const policyColumns: ColumnDef<Policy>[] = [
   {
     id: "Policy",
     accessorKey: "name",
-    header: ({ column }) => <DataTableColumnHeader column={column} title="Policy" />,
+    header: ({ column }) => <DataTableColumnHeader column={column} title={i18n.t("policies.columns.policy")} />,
     cell: ({ row }) => {
       const policy = row.original
       return (
@@ -24,7 +25,7 @@ export const policyColumns: ColumnDef<Policy>[] = [
               <SystemBadge isSystem={policy.is_system} />
             </div>
             <span className="truncate text-sm text-muted-foreground">
-              {policy.description || "No description"}
+              {policy.description || i18n.t("policies.columns.noDescription")}
             </span>
           </div>
         </div>
@@ -34,7 +35,7 @@ export const policyColumns: ColumnDef<Policy>[] = [
   {
     id: "Status",
     accessorKey: "status",
-    header: ({ column }) => <DataTableColumnHeader column={column} title="Status" />,
+    header: ({ column }) => <DataTableColumnHeader column={column} title={i18n.t("policies.columns.status")} />,
     cell: ({ row }) => (
       <div className="px-3 py-1">
         <StatusBadge status={row.original.status} />
@@ -44,7 +45,7 @@ export const policyColumns: ColumnDef<Policy>[] = [
   {
     id: "Version",
     accessorKey: "version",
-    header: ({ column }) => <DataTableColumnHeader column={column} title="Version" />,
+    header: ({ column }) => <DataTableColumnHeader column={column} title={i18n.t("policies.columns.version")} />,
     cell: ({ row }) => (
       <div className="px-3 py-1">
         <span className="font-mono text-sm">{row.original.version}</span>
@@ -54,16 +55,17 @@ export const policyColumns: ColumnDef<Policy>[] = [
   {
     id: "Created",
     accessorKey: "created_at",
-    header: ({ column }) => <DataTableColumnHeader column={column} title="Created" />,
+    header: ({ column }) => <DataTableColumnHeader column={column} title={i18n.t("policies.columns.created")} />,
     cell: ({ row }) => {
       const policy = row.original
+      const createdDate = formatDateTime(policy.created_at, "dateNumeric")
       return (
         <div className="flex flex-col gap-1 px-3 py-1">
           <span className="text-sm font-medium">
-            {formatDistanceToNow(new Date(policy.created_at), { addSuffix: true })}
+            {formatRelative(new Date(policy.created_at))}
           </span>
           <span className="text-xs text-muted-foreground">
-            {new Date(policy.created_at).toLocaleDateString()}
+            {createdDate}
           </span>
         </div>
       )

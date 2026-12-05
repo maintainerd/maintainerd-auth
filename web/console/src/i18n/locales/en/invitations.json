@@ -1,0 +1,76 @@
+{
+  "listing": {
+    "filters": { "status": "Status" },
+    "searchPlaceholder": "Search invitations by email…",
+    "createLabel": "Invite User",
+    "emptyTitle": "No invitations yet",
+    "emptyDescription": "Invite users to register by sending a signed email link with their onboarding flow."
+  },
+  "columns": {
+    "email": "Email",
+    "status": "Status",
+    "registrationFlow": "Registration flow",
+    "defaultRegistration": "Default registration",
+    "expires": "Expires",
+    "invited": "Invited"
+  },
+  "actions": {
+    "viewDetails": "View Details",
+    "resend": "Resend Invitation",
+    "revoke": "Revoke Invitation"
+  },
+  "toasts": {
+    "resent": "Invitation resent — a fresh link is on its way",
+    "revoked": "Invitation revoked",
+    "sent": "Invitation sent to {email}"
+  },
+  "revokeDialog": {
+    "title": "Revoke Invitation",
+    "description": "Revoke the invitation to {email}? Their sign-up link will stop working.",
+    "confirm": "Revoke"
+  },
+  "details": {
+    "backLabel": "Back to Invitations",
+    "notFoundTitle": "Invitation not found",
+    "notFoundDescription": "The invitation you're looking for doesn't exist or may have been removed.",
+    "registrationFlow": "Registration flow",
+    "defaultRegistration": "Default registration",
+    "invited": "Invited",
+    "expires": "Expires",
+    "accepted": "Accepted",
+    "subtitleFlow": "Onboards via the \"{flow}\" registration flow",
+    "subtitleDefault": "Onboards via default registration",
+    "resend": "Resend"
+  },
+  "form": {
+    "backLabel": "Back to Invitations",
+    "title": "Invite User",
+    "description": "Send a signed email invitation. The recipient registers under this email — they can't change it.",
+    "emailNotConfiguredTitle": "Email delivery is not configured",
+    "emailNotConfiguredBody": "Invitations are delivered by email. Configure an email provider so the invitation link can be sent.",
+    "configureEmail": "Configure email delivery",
+    "cardTitle": "Invitation",
+    "cardDescription": "Who to invite and how they onboard.",
+    "emailLabel": "Email address",
+    "emailPlaceholder": "person@example.com",
+    "flowLabel": "Registration flow",
+    "flowPlaceholder": "Select registration flow",
+    "flowNone": "Default registration (no registration flow)",
+    "flowDescription": "Optional — default registration assigns only the registered role. Selecting a flow adds that flow's additional roles on completion.",
+    "callbackLabel": "Post-registration callback URL",
+    "callbackPlaceholder": "Select a callback URL",
+    "callbackNoUris": "No redirect URIs registered on this client",
+    "callbackDescription": "Where the user is redirected after registering — a redirect URI registered on the flow's client.",
+    "submit": "Send Invite",
+    "validation": {
+      "emailRequired": "Email is required",
+      "emailInvalid": "Enter a valid email address"
+    }
+  },
+  "discardDialog": {
+    "title": "Discard changes?",
+    "description": "You have unsaved changes. If you leave now, they will be lost.",
+    "confirm": "Discard changes",
+    "cancel": "Keep editing"
+  }
+}

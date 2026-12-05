@@ -1,5 +1,6 @@
 import { useState } from "react"
 import { useNavigate } from "react-router-dom"
+import { useTranslation } from "react-i18next"
 import {
   CalendarDays,
   Edit,
@@ -23,7 +24,7 @@ import { DetailHeaderCard, StatusBadge, type DetailAttribute } from "@/component
 import { SystemBadge } from "@/components/badges"
 import { useDeleteApi, useUpdateApiStatus } from "@/hooks/useApis"
 import { useToast } from "@/hooks/useToast"
-import { safeFormat } from "@/lib/formatDate"
+import { EMPTY_VALUE, formatDateTime } from "@/lib/format"
 import type { Api, ApiStatus } from "@/services/api/api/types"
 
 interface ApiHeaderProps {
@@ -33,30 +34,28 @@ interface ApiHeaderProps {
 
 interface StatusAction {
   status: ApiStatus
-  label: string
-  title: string
-  description: string
+  labelKey: "apis.statusActions.activate.label" | "apis.statusActions.deactivate.label"
+  descriptionKey: "apis.statusActions.activate.description" | "apis.statusActions.deactivate.description"
   icon: typeof Play
 }
 
 const STATUS_ACTIONS: Record<ApiStatus, StatusAction> = {
   active: {
     status: "active",
-    label: "Activate API",
-    title: "Activate API",
-    description: "Are you sure you want to activate this API? Its permissions will be available for use.",
+    labelKey: "apis.statusActions.activate.label",
+    descriptionKey: "apis.statusActions.activate.description",
     icon: Play,
   },
   inactive: {
     status: "inactive",
-    label: "Deactivate API",
-    title: "Deactivate API",
-    description: "Are you sure you want to deactivate this API? Its permissions will no longer be available.",
+    labelKey: "apis.statusActions.deactivate.label",
+    descriptionKey: "apis.statusActions.deactivate.description",
     icon: XCircle,
   },
 }
 
 export function ApiHeader({ api, apiId }: ApiHeaderProps) {
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const { showSuccess, showError } = useToast()
   const deleteApiMutation = useDeleteApi()
@@ -67,7 +66,7 @@ export function ApiHeader({ api, apiId }: ApiHeaderProps) {
   const handleDelete = async () => {
     try {
       await deleteApiMutation.mutateAsync(apiId)
-      showSuccess("API deleted successfully")
+      showSuccess(t("apis.actions.deleted"))
       navigate(`/apis`)
     } catch (error) {
       showError(error)
@@ -78,7 +77,7 @@ export function ApiHeader({ api, apiId }: ApiHeaderProps) {
     if (!statusAction) return
     try {
       await updateStatusMutation.mutateAsync({ apiId, data: { status: statusAction.status } })
-      showSuccess(`API status updated to ${statusAction.status}`)
+      showSuccess(t("apis.actions.statusUpdated", { status: statusAction.status }))
     } catch (error) {
       showError(error)
     } finally {
@@ -95,33 +94,33 @@ export function ApiHeader({ api, apiId }: ApiHeaderProps) {
   const attributes: DetailAttribute[] = [
     {
       icon: Server,
-      label: "API Name",
+      label: t("apis.header.apiName"),
       value: <span className="font-mono text-xs">{api.name}</span>,
     },
     {
       icon: KeyRound,
-      label: "Identifier",
+      label: t("apis.header.identifier"),
       value: <span className="font-mono text-xs">{api.identifier}</span>,
     },
     {
       icon: Server,
-      label: "Service",
-      value: api.service?.display_name ?? <span className="text-muted-foreground">&mdash;</span>,
+      label: t("apis.header.service"),
+      value: api.service?.display_name ?? <span className="text-muted-foreground">{EMPTY_VALUE}</span>,
     },
     {
       icon: CalendarDays,
-      label: "Created",
-      value: safeFormat(api.created_at, "PP"),
+      label: t("apis.header.created"),
+      value: formatDateTime(api.created_at, "date"),
     },
     {
       icon: CalendarDays,
-      label: "Last updated",
-      value: safeFormat(api.updated_at, "PP"),
+      label: t("apis.header.lastUpdated"),
+      value: formatDateTime(api.updated_at, "date"),
     },
     {
       icon: Server,
-      label: "Type",
-      value: api.is_system ? "System API" : "Custom API",
+      label: t("apis.header.type"),
+      value: api.is_system ? t("apis.header.systemApi") : t("apis.header.customApi"),
     },
   ]
 
@@ -152,17 +151,17 @@ export function ApiHeader({ api, apiId }: ApiHeaderProps) {
                 className="h-9 gap-2"
                 onClick={() =>
                   navigate(`/apis/${apiId}/edit`, {
-                    state: { from: `/apis/${apiId}`, backLabel: "Back to API Details" },
+                    state: { from: `/apis/${apiId}`, backLabel: t("apis.header.backToDetails") },
                   })
                 }
               >
                 <Edit className="size-4" />
-                Edit
+                {t("apis.header.edit")}
               </Button>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button data-md-details-menu-button variant="outline" size="sm" className="h-9 w-9 p-0">
-                    <span className="sr-only">Open actions</span>
+                    <span className="sr-only">{t("common.actions.openActions")}</span>
                     <MoreVertical className="size-4" />
                   </Button>
                 </DropdownMenuTrigger>
@@ -178,7 +177,7 @@ export function ApiHeader({ api, apiId }: ApiHeaderProps) {
                       }
                     >
                       <action.icon className="mr-2 size-4" />
-                      {action.label}
+                      {t(action.labelKey)}
                     </DropdownMenuItem>
                   ))}
                   <DropdownMenuSeparator />
@@ -187,7 +186,7 @@ export function ApiHeader({ api, apiId }: ApiHeaderProps) {
                     className="text-destructive focus:text-destructive"
                   >
                     <Trash2 className="mr-2 size-4" />
-                    Delete API
+                    {t("apis.actions.delete")}
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
@@ -200,12 +199,12 @@ export function ApiHeader({ api, apiId }: ApiHeaderProps) {
         open={!!statusAction}
         onOpenChange={(open) => { if (!open) setStatusAction(null) }}
         onConfirm={handleStatusChange}
-        title={statusAction?.title ?? ""}
-        description={statusAction?.description ?? ""}
+        title={statusAction ? t(statusAction.labelKey) : ""}
+        description={statusAction ? t(statusAction.descriptionKey) : ""}
         // Deactivate takes the API out of use → red confirm. Activate is
         // restorative → normal confirm.
         variant={statusAction && statusAction.status !== "active" ? "destructive" : "default"}
-        confirmText={statusAction?.label}
+        confirmText={statusAction ? t(statusAction.labelKey) : undefined}
         isLoading={updateStatusMutation.isPending}
       />
 
@@ -213,8 +212,8 @@ export function ApiHeader({ api, apiId }: ApiHeaderProps) {
         open={showDeleteDialog}
         onOpenChange={setShowDeleteDialog}
         onConfirm={handleDelete}
-        title="Delete API"
-        description="This action cannot be undone. This will permanently delete the API and all associated data."
+        title={t("apis.actions.delete")}
+        description={t("apis.header.deleteDescription")}
         itemName={api.name}
         isDeleting={deleteApiMutation.isPending}
       />

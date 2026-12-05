@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { LogIn } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import LoginLayout from '@/components/layout/LoginLayout'
 import { useTenant } from '@/hooks/useTenant'
@@ -21,6 +22,7 @@ import { startConsoleOAuthLogin } from '@/services/api/oauth'
 const LoginPage = () => {
   const { currentTenant, consoleClient, identityUrl } = useTenant()
   const { showError } = useToast()
+  const { t } = useTranslation()
   const [redirecting, setRedirecting] = useState(false)
 
   const tenantIdentifier = currentTenant?.name
@@ -37,7 +39,7 @@ const LoginPage = () => {
       })
     } catch (error) {
       console.error('[console-oauth] sign-in failed to start', error)
-      showError('Unable to start sign in. Please try again.')
+      showError(t('status.login.startFailed'))
       setRedirecting(false)
     }
   }
@@ -46,9 +48,9 @@ const LoginPage = () => {
     <LoginLayout branding={currentTenant?.branding}>
       <div className="flex flex-col gap-8 text-center">
         <div className="flex flex-col items-center gap-3">
-          <h1 className="text-2xl font-semibold tracking-tight">{companyName} Console</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">{t('status.login.title', { companyName })}</h1>
           <p className="max-w-xs text-sm text-muted-foreground">
-            Sign in to administer tenants, users, clients, and security settings.
+            {t('status.login.subtitle')}
           </p>
         </div>
         <Button
@@ -57,7 +59,7 @@ const LoginPage = () => {
           disabled={redirecting || !tenantIdentifier}
         >
           <LogIn className="mr-2 size-4" />
-          {redirecting ? 'Redirecting…' : 'Sign in'}
+          {redirecting ? t('status.common.redirecting') : t('status.common.signIn')}
         </Button>
       </div>
     </LoginLayout>

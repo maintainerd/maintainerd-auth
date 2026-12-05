@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { TriangleAlert } from "lucide-react"
+import { Trans, useTranslation } from "react-i18next"
 
 interface DeleteConfirmationDialogProps {
   open: boolean
@@ -36,8 +37,9 @@ export function DeleteConfirmationDialog({
   confirmationText,
   itemName,
   isDeleting = false,
-  confirmLabel = "Delete",
+  confirmLabel,
 }: DeleteConfirmationDialogProps) {
+  const { t } = useTranslation()
   const [inputValue, setInputValue] = useState("")
   const isConfirmEnabled = inputValue.trim() === itemName.trim()
 
@@ -76,7 +78,11 @@ export function DeleteConfirmationDialog({
 
         <div className="space-y-2">
           <Label htmlFor="confirmation-input" className="font-normal text-muted-foreground">
-            Type <span className="font-semibold text-foreground">{itemName}</span> to confirm
+            <Trans
+              i18nKey="components.deleteConfirmationDialog.typeToConfirm"
+              values={{ itemName }}
+              components={{ name: <span className="font-semibold text-foreground" /> }}
+            />
           </Label>
           <Input
             id="confirmation-input"
@@ -91,7 +97,7 @@ export function DeleteConfirmationDialog({
 
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={isDeleting}>
-            Cancel
+            {t("common.actions.cancel")}
           </Button>
           <Button
             variant="destructive"
@@ -99,7 +105,7 @@ export function DeleteConfirmationDialog({
             disabled={!isConfirmEnabled}
             loading={isDeleting}
           >
-            {confirmLabel}
+            {confirmLabel ?? t("common.actions.delete")}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -1,13 +1,16 @@
 import { describe, expect, it } from "vitest"
-import { data } from "./constants"
+import i18n from "@/i18n"
+import { data, translateNavSections } from "./constants"
 import type { NavItem } from "./NavMain"
+
+const navSections = translateNavSections(data.navSections, i18n.t)
 
 function subItems(item: NavItem): NonNullable<NavItem["items"]> {
   return Array.isArray(item.items) ? item.items : []
 }
 
 function allItemTitles() {
-  return data.navSections.flatMap((section) =>
+  return navSections.flatMap((section) =>
     section.items.flatMap((item) => {
       const navItem = item as NavItem
       return [navItem.title, ...subItems(navItem).map((subItem) => subItem.title)]
@@ -17,7 +20,7 @@ function allItemTitles() {
 
 describe("sidebar navigation data", () => {
   it("keeps monitoring as one sidenav item with page-level tabs", () => {
-    const operations = data.navSections.find((section) => section.label === "Operations")
+    const operations = navSections.find((section) => section.label === "Operations")
     const monitoring = operations?.items.find((item) => item.title === "Monitoring")
 
     expect(monitoring).toMatchObject({
@@ -33,7 +36,7 @@ describe("sidebar navigation data", () => {
   })
 
   it("keeps user management as one sidenav item with page-level tabs", () => {
-    const identity = data.navSections.find((section) => section.label === "Identity & Access")
+    const identity = navSections.find((section) => section.label === "Identity & Access")
     const userManagement = identity?.items.find((item) => item.title === "User Management")
 
     expect(userManagement).toMatchObject({
@@ -51,7 +54,7 @@ describe("sidebar navigation data", () => {
   })
 
   it("keeps authentication as one sidenav item with page-level tabs", () => {
-    const identity = data.navSections.find((section) => section.label === "Identity & Access")
+    const identity = navSections.find((section) => section.label === "Identity & Access")
     const authentication = identity?.items.find((item) => item.title === "Authentication")
 
     expect(authentication).toMatchObject({
@@ -68,7 +71,7 @@ describe("sidebar navigation data", () => {
   })
 
   it("keeps applications as one sidenav item with page-level tabs", () => {
-    const applicationsSection = data.navSections.find((section) => section.label === "Applications & APIs")
+    const applicationsSection = navSections.find((section) => section.label === "Applications & APIs")
     const applications = applicationsSection?.items.find((item) => item.title === "Applications")
 
     expect(applications).toMatchObject({
@@ -85,7 +88,7 @@ describe("sidebar navigation data", () => {
   })
 
   it("keeps APIs and resources as one sidenav item with page-level tabs", () => {
-    const applicationsSection = data.navSections.find((section) => section.label === "Applications & APIs")
+    const applicationsSection = navSections.find((section) => section.label === "Applications & APIs")
     const apisResources = applicationsSection?.items.find((item) => item.title === "APIs & Resources")
 
     expect(apisResources).toMatchObject({

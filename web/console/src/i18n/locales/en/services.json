@@ -1,0 +1,141 @@
+{
+  "listing": {
+    "statusFilter": "Status",
+    "typeFilter": "Type",
+    "searchPlaceholder": "Search services by name, display name, description, or version…",
+    "create": "New Service",
+    "emptyTitle": "No services yet",
+    "emptyDescription": "Register your first service to start managing its APIs, permissions, and policies."
+  },
+  "columns": {
+    "service": "Service",
+    "status": "Status",
+    "version": "Version",
+    "apis": "APIs",
+    "policies": "Policies",
+    "created": "Created"
+  },
+  "actions": {
+    "view": "View Details",
+    "edit": "Edit Service",
+    "delete": "Delete Service",
+    "deleteDescription": "This will permanently delete this service and remove all associated APIs, policies, and relationships.",
+    "deleted": "Service deleted successfully",
+    "statusUpdated": "Service status updated to {status}",
+    "status": {
+      "active": {
+        "label": "Activate Service",
+        "title": "Activate Service",
+        "description": "Are you sure you want to activate this service? Its APIs and policies will be available for use."
+      },
+      "maintenance": {
+        "label": "Set Maintenance",
+        "title": "Set Maintenance Mode",
+        "description": "Are you sure you want to put this service into maintenance mode?"
+      },
+      "deprecated": {
+        "label": "Deprecate Service",
+        "title": "Deprecate Service",
+        "description": "Are you sure you want to mark this service as deprecated?"
+      },
+      "inactive": {
+        "label": "Deactivate Service",
+        "title": "Deactivate Service",
+        "description": "Are you sure you want to deactivate this service? Its APIs and policies will no longer be available."
+      }
+    }
+  },
+  "details": {
+    "back": "Back to Services",
+    "notFoundTitle": "Service not found",
+    "notFoundDescription": "The service you're looking for doesn't exist or may have been removed.",
+    "tabs": {
+      "apis": "APIs",
+      "policies": "Policies"
+    }
+  },
+  "header": {
+    "serviceName": "Service Name",
+    "lastUpdated": "Last updated",
+    "type": "Type",
+    "systemService": "System Service",
+    "customService": "Custom Service",
+    "backToDetails": "Back to Service Details",
+    "edit": "Edit",
+    "deleteDescription": "This action cannot be undone. This will permanently delete the service and all associated data."
+  },
+  "apisTab": {
+    "title": "Service APIs",
+    "description": "APIs registered under this service",
+    "loadError": "Failed to load APIs",
+    "emptyTitle": "No APIs",
+    "emptyDescription": "This service has no APIs registered yet."
+  },
+  "policiesTab": {
+    "title": "Applied Policies",
+    "description": "Policies applied to this service for access control and permissions management",
+    "add": "Add Policy",
+    "loadError": "Failed to load policies",
+    "emptyTitle": "No policies",
+    "emptyDescription": "This service has no policies assigned yet. Add a policy to control access and permissions.",
+    "remove": "Remove from Service",
+    "removeTitle": "Remove Policy from Service",
+    "removeDescription": "This removes the policy from this service. The policy itself will not be deleted.",
+    "removed": "Policy \"{name}\" removed successfully"
+  },
+  "assignPolicies": {
+    "title": "Assign Policies to Service",
+    "description": "Select policies to assign to this service. Already assigned policies are not shown.",
+    "selectLabel": "Select Policies",
+    "selectAll": "Select all",
+    "searchPlaceholder": "Search policies…",
+    "loading": "Loading policies…",
+    "noResults": "No policies found matching your search",
+    "allAssigned": "All available policies are already assigned",
+    "moreMatches": "Showing the first {shown} of {total} policies. Refine your search to narrow the list.",
+    "selected": "{count, plural, one {# policy selected} other {# policies selected}}",
+    "submit": "Assign Policies",
+    "selectError": "Please select at least one policy",
+    "success": "{count, plural, one {# policy assigned successfully} other {# policies assigned successfully}}"
+  },
+  "form": {
+    "createTitle": "Create Service",
+    "editTitle": "Edit {name}",
+    "serviceFallback": "Service",
+    "editService": "Edit Service",
+    "update": "Update Service",
+    "createDescription": "Create a new microservice to manage APIs, permissions, and policies",
+    "editDescription": "Update service settings and configuration",
+    "systemWarning": "This is a system service. Some settings may be restricted to prevent system instability.",
+    "created": "Service created successfully",
+    "updated": "Service updated successfully",
+    "basicInfo": {
+      "title": "Basic Information",
+      "description": "The service name, status, and description."
+    },
+    "fields": {
+      "namePlaceholder": "e.g., core, auth, payment",
+      "nameHint": "Used for communications and events (lowercase, numbers, hyphens only)",
+      "displayName": "Display Name",
+      "displayNamePlaceholder": "e.g., Core Service, Authentication Service",
+      "displayNameHint": "Human-readable name shown in the interface",
+      "description": "Description",
+      "descriptionPlaceholder": "Enter service description",
+      "versionPlaceholder": "e.g., v0.1.0, v1.0.0",
+      "versionHint": "Service version number",
+      "statusPlaceholder": "Select status"
+    },
+    "status": {
+      "active": "Active",
+      "maintenance": "Maintenance",
+      "deprecated": "Deprecated",
+      "inactive": "Inactive"
+    },
+    "discard": {
+      "title": "Discard changes?",
+      "description": "You have unsaved changes. If you leave now, they will be lost.",
+      "confirm": "Discard changes",
+      "cancel": "Keep editing"
+    }
+  }
+}

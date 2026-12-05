@@ -1,6 +1,7 @@
 import type { ColumnDef } from "@tanstack/react-table"
 import { FileText, Server } from "lucide-react"
-import { formatDistanceToNow } from "date-fns"
+import i18n from "@/i18n"
+import { formatDateTime, formatRelative } from "@/lib/format"
 import { ServiceActions } from "./ServiceActions"
 import { DataTableColumnHeader } from "@/components/data-table"
 import { StatusBadge, SystemBadge } from "@/components/badges"
@@ -10,7 +11,7 @@ export const serviceColumns: ColumnDef<Service>[] = [
   {
     id: "Service",
     accessorKey: "display_name",
-    header: ({ column }) => <DataTableColumnHeader column={column} title="Service" />,
+    header: ({ column }) => <DataTableColumnHeader column={column} title={i18n.t("services.columns.service")} />,
     cell: ({ row }) => {
       const service = row.original
       return (
@@ -32,7 +33,7 @@ export const serviceColumns: ColumnDef<Service>[] = [
   {
     id: "Status",
     accessorKey: "status",
-    header: ({ column }) => <DataTableColumnHeader column={column} title="Status" />,
+    header: ({ column }) => <DataTableColumnHeader column={column} title={i18n.t("services.columns.status")} />,
     cell: ({ row }) => (
       <div className="px-3 py-1">
         <StatusBadge status={row.original.status} />
@@ -42,7 +43,7 @@ export const serviceColumns: ColumnDef<Service>[] = [
   {
     id: "Version",
     accessorKey: "version",
-    header: ({ column }) => <DataTableColumnHeader column={column} title="Version" />,
+    header: ({ column }) => <DataTableColumnHeader column={column} title={i18n.t("services.columns.version")} />,
     cell: ({ row }) => (
       <div className="px-3 py-1">
         <span className="font-mono text-sm">{row.original.version}</span>
@@ -52,7 +53,7 @@ export const serviceColumns: ColumnDef<Service>[] = [
   {
     id: "APIs",
     accessorKey: "api_count",
-    header: ({ column }) => <DataTableColumnHeader column={column} title="APIs" />,
+    header: ({ column }) => <DataTableColumnHeader column={column} title={i18n.t("services.columns.apis")} />,
     cell: ({ row }) => (
       <div className="flex items-center gap-2 px-3 py-1 text-sm">
         <Server className="size-4 text-muted-foreground" />
@@ -63,7 +64,7 @@ export const serviceColumns: ColumnDef<Service>[] = [
   {
     id: "Policies",
     accessorKey: "policy_count",
-    header: ({ column }) => <DataTableColumnHeader column={column} title="Policies" />,
+    header: ({ column }) => <DataTableColumnHeader column={column} title={i18n.t("services.columns.policies")} />,
     cell: ({ row }) => (
       <div className="flex items-center gap-2 px-3 py-1 text-sm">
         <FileText className="size-4 text-muted-foreground" />
@@ -74,16 +75,17 @@ export const serviceColumns: ColumnDef<Service>[] = [
   {
     id: "Created",
     accessorKey: "created_at",
-    header: ({ column }) => <DataTableColumnHeader column={column} title="Created" />,
+    header: ({ column }) => <DataTableColumnHeader column={column} title={i18n.t("services.columns.created")} />,
     cell: ({ row }) => {
       const createdAt = new Date(row.original.created_at)
+      const createdDate = formatDateTime(createdAt, "dateNumeric")
       return (
         <div className="flex flex-col gap-1 px-3 py-1">
           <span className="text-sm font-medium">
-            {formatDistanceToNow(createdAt, { addSuffix: true })}
+            {formatRelative(createdAt)}
           </span>
           <span className="text-xs text-muted-foreground">
-            {createdAt.toLocaleDateString()}
+            {createdDate}
           </span>
         </div>
       )

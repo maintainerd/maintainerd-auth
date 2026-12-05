@@ -1,4 +1,5 @@
-import { useCallback } from "react"
+import { useCallback, useMemo } from "react"
+import { useTranslation } from "react-i18next"
 import { useNavigate, useSearchParams } from "react-router-dom"
 import { Download } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -11,11 +12,6 @@ import { API_ENDPOINTS } from "@/services/api/config"
 
 const DEFAULT_SORT: SortingState = [{ id: "created_at", desc: false }]
 const SEARCH_FIELDS = ["event_type", "ip_address"]
-const FILTER_GROUPS: readonly FilterGroup[] = [
-  { key: "category", label: "Category", options: ["AUTHN", "AUTHZ", "SESSION", "USER", "SYSTEM"] },
-  { key: "severity", label: "Severity", options: ["INFO", "WARN", "CRITICAL"] },
-  { key: "result", label: "Result", options: ["success", "failure"] },
-]
 
 function buildExportUrl(format: "csv" | "json", searchParams: URLSearchParams): string {
   const params = new URLSearchParams(searchParams)
@@ -26,7 +22,16 @@ function buildExportUrl(format: "csv" | "json", searchParams: URLSearchParams): 
 }
 
 export function AuthEventListing({ tableInCard }: { tableInCard?: boolean } = {}) {
+  const { t } = useTranslation()
   const navigate = useNavigate()
+  const filterGroups: readonly FilterGroup[] = useMemo(
+    () => [
+      { key: "category", label: t("logMonitoring.list.filters.category"), options: ["AUTHN", "AUTHZ", "SESSION", "USER", "SYSTEM"] },
+      { key: "severity", label: t("logMonitoring.list.filters.severity"), options: ["INFO", "WARN", "CRITICAL"] },
+      { key: "result", label: t("logMonitoring.list.filters.result"), options: ["success", "failure"] },
+    ],
+    [t],
+  )
   const [searchParams] = useSearchParams()
 
   const handleExport = useCallback((format: "csv" | "json") => {
@@ -40,17 +45,17 @@ export function AuthEventListing({ tableInCard }: { tableInCard?: boolean } = {}
       columns={authEventColumns}
       defaultSort={DEFAULT_SORT}
       searchFields={SEARCH_FIELDS}
-      searchPlaceholder="Search events by type or IP…"
+      searchPlaceholder={t("logMonitoring.list.searchPlaceholder")}
       useData={useAuthEventsList}
-      filterGroups={FILTER_GROUPS}
-      emptyTitle="No auth events yet"
-      emptyDescription="Authentication and authorization events will appear here as users interact with the system."
+      filterGroups={filterGroups}
+      emptyTitle={t("logMonitoring.list.emptyTitle")}
+      emptyDescription={t("logMonitoring.list.emptyDescription")}
       onRowClick={(event) => navigate(`/logs/${event.auth_event_id}`)}
       extraActions={
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="outline" size="sm" data-md-export-button>
-              <Download className="h-4 w-4 mr-1" /> Export
+              <Download className="h-4 w-4 mr-1" /> {t("logMonitoring.list.export")}
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">

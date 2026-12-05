@@ -1,4 +1,5 @@
 import { useNavigate } from "react-router-dom"
+import { useTranslation } from "react-i18next"
 import { ShieldCheck, Smartphone, Clock, KeyRound, Hash, Settings, Check, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
@@ -11,19 +12,11 @@ import { useMfaConfig } from "@/hooks/useMfaConfig"
 import type { LucideIcon } from "lucide-react"
 import type { ReactNode } from "react"
 
-const METHOD_LABELS: Record<string, string> = {
-  totp: "Authenticator (TOTP)",
-  webauthn: "Passkeys",
-  sms: "SMS",
-  email_otp: "Email OTP",
-  recovery_code: "Recovery Codes",
-}
+const METHODS = ["totp", "webauthn", "sms", "email_otp", "recovery_code"] as const
+const MODES = ["disabled", "optional", "enforced"] as const
 
-const MODE_LABELS: Record<string, string> = {
-  disabled: "Disabled",
-  optional: "Optional",
-  enforced: "Enforced",
-}
+const isMethod = (value: string): value is (typeof METHODS)[number] => (METHODS as readonly string[]).includes(value)
+const isMode = (value: string): value is (typeof MODES)[number] => (MODES as readonly string[]).includes(value)
 
 function Attr({ icon: Icon, label, value }: { icon: LucideIcon; label: string; value: ReactNode }) {
   return (
@@ -42,9 +35,12 @@ function SectionLabel({ children }: { children: ReactNode }) {
 }
 
 export default function MfaViewPage({ standalone = true }: { standalone?: boolean }) {
+  const { t } = useTranslation()
   const navigate = useNavigate()
 
   const { data, isLoading, isError } = useMfaConfig()
+  const modeLabel = (mode: string) => (isMode(mode) ? t(`security.mfa.modes.${mode}`) : mode)
+  const methodLabel = (method: string) => (isMethod(method) ? t(`security.mfa.methods.${method}`) : method)
 
   const configureUrl = `/security/mfa/configure`
 
@@ -55,7 +51,7 @@ export default function MfaViewPage({ standalone = true }: { standalone?: boolea
       {isError && !isLoading && (
         <Card>
           <CardContent className="py-12 text-center text-sm text-destructive">
-            Failed to load MFA configuration.
+            {t("security.mfa.loadFailed")}
           </CardContent>
         </Card>
       )}
@@ -70,7 +66,7 @@ export default function MfaViewPage({ standalone = true }: { standalone?: boolea
                 </div>
                 <div className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-2.5">
-                    <h1 className="text-lg font-semibold tracking-tight">MFA</h1>
+                    <h1 className="text-lg font-semibold tracking-tight">{t("security.mfa.heading")}</h1>
                     <Badge
                       variant="secondary"
                       className={
@@ -81,13 +77,13 @@ export default function MfaViewPage({ standalone = true }: { standalone?: boolea
                             : "gap-1"
                       }
                     >
-                      {MODE_LABELS[data.mode] ?? data.mode}
+                      {modeLabel(data.mode)}
                     </Badge>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     {(data.allowed_methods ?? []).map((m) => (
                       <Badge key={m} variant="secondary" className="text-xs">
-                        {METHOD_LABELS[m] ?? m}
+                        {methodLabel(m)}
                       </Badge>
                     ))}
                   </div>
@@ -100,34 +96,34 @@ export default function MfaViewPage({ standalone = true }: { standalone?: boolea
                 onClick={() => navigate(configureUrl)}
               >
                 <Settings className="size-4" />
-                Configure
+                {t("security.common.configure")}
               </Button>
             </div>
 
             <Separator className="my-5" />
             <div className="grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
-              <Attr icon={ShieldCheck} label="Mode" value={MODE_LABELS[data.mode] ?? data.mode} />
-              <Attr icon={Smartphone} label="Preferred Method" value={METHOD_LABELS[data.preferred_method] ?? data.preferred_method} />
+              <Attr icon={ShieldCheck} label={t("security.mfa.attrs.mode")} value={modeLabel(data.mode)} />
+              <Attr icon={Smartphone} label={t("security.mfa.attrs.preferredMethod")} value={methodLabel(data.preferred_method)} />
             </div>
 
             <Separator className="my-5" />
-            <SectionLabel>TOTP Parameters</SectionLabel>
+            <SectionLabel>{t("security.mfa.sections.totp")}</SectionLabel>
             <div className="mt-3 grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
-              <Attr icon={KeyRound} label="Issuer" value={data.totp_issuer} />
-              <Attr icon={Hash} label="Digits" value={`${data.totp_digits} digits`} />
-              <Attr icon={Clock} label="Period" value={`${data.totp_period_seconds} seconds`} />
+              <Attr icon={KeyRound} label={t("security.mfa.attrs.issuer")} value={data.totp_issuer} />
+              <Attr icon={Hash} label={t("security.mfa.attrs.digits")} value={t("security.mfa.values.digits", { count: data.totp_digits })} />
+              <Attr icon={Clock} label={t("security.mfa.attrs.period")} value={t("security.common.units.seconds", { count: data.totp_period_seconds })} />
             </div>
 
             <Separator className="my-5" />
-            <SectionLabel>Trust, Recovery & Options</SectionLabel>
+            <SectionLabel>{t("security.mfa.sections.trust")}</SectionLabel>
             <div className="mt-3 grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
-              <Attr icon={Clock} label="Trusted Device" value={data.trusted_device_period_days > 0 ? `${data.trusted_device_period_days} days` : "Disabled"} />
-              <Attr icon={Clock} label="Enrollment Grace" value={data.grace_period_days > 0 ? `${data.grace_period_days} days` : "None"} />
-              <Attr icon={KeyRound} label="Recovery Codes" value={data.recovery_codes_count > 0 ? `${data.recovery_codes_count} codes` : "Disabled"} />
-              <Attr icon={Clock} label="Step-Up TTL" value={`${data.step_up_ttl_minutes} minutes`} />
-              <Attr icon={data.allow_sms ? Check : X} label="Allow SMS" value={data.allow_sms ? "Enabled" : "Disabled"} />
-              <Attr icon={data.allow_email_otp ? Check : X} label="Allow Email OTP" value={data.allow_email_otp ? "Enabled" : "Disabled"} />
-              <Attr icon={data.require_mfa_for_sensitive_actions ? Check : X} label="Sensitive Actions" value={data.require_mfa_for_sensitive_actions ? "Step-up required" : "Not required"} />
+              <Attr icon={Clock} label={t("security.mfa.attrs.trustedDevice")} value={data.trusted_device_period_days > 0 ? t("security.common.units.days", { count: data.trusted_device_period_days }) : t("security.common.disabled")} />
+              <Attr icon={Clock} label={t("security.mfa.attrs.enrollmentGrace")} value={data.grace_period_days > 0 ? t("security.common.units.days", { count: data.grace_period_days }) : t("security.mfa.values.none")} />
+              <Attr icon={KeyRound} label={t("security.mfa.attrs.recoveryCodes")} value={data.recovery_codes_count > 0 ? t("security.mfa.values.codes", { count: data.recovery_codes_count }) : t("security.common.disabled")} />
+              <Attr icon={Clock} label={t("security.mfa.attrs.stepUpTtl")} value={t("security.common.units.minutes", { count: data.step_up_ttl_minutes })} />
+              <Attr icon={data.allow_sms ? Check : X} label={t("security.mfa.attrs.allowSms")} value={data.allow_sms ? t("security.common.enabled") : t("security.common.disabled")} />
+              <Attr icon={data.allow_email_otp ? Check : X} label={t("security.mfa.attrs.allowEmailOtp")} value={data.allow_email_otp ? t("security.common.enabled") : t("security.common.disabled")} />
+              <Attr icon={data.require_mfa_for_sensitive_actions ? Check : X} label={t("security.mfa.attrs.sensitiveActions")} value={data.require_mfa_for_sensitive_actions ? t("security.mfa.values.stepUpRequired") : t("security.mfa.values.notRequired")} />
             </div>
           </CardContent>
         </Card>
@@ -141,8 +137,8 @@ export default function MfaViewPage({ standalone = true }: { standalone?: boolea
     <DetailsContainer>
       <div className="flex flex-col gap-6">
         <PageHeader
-          title="Multi-Factor Authentication"
-          description="Configure MFA enforcement, allowed methods, and device trust policies."
+          title={t("security.mfa.title")}
+          description={t("security.mfa.description")}
         />
         {content}
       </div>

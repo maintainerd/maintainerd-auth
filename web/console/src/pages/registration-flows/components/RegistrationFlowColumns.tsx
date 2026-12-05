@@ -1,6 +1,7 @@
 import type { ColumnDef } from "@tanstack/react-table"
 import { Workflow } from "lucide-react"
-import { formatDistanceToNow } from "date-fns"
+import i18n from "@/i18n"
+import { formatDateTime, formatRelative } from "@/lib/format"
 import type { RegistrationFlow } from "@/services/api/registration-flows/types"
 import { RegistrationFlowActions } from "./RegistrationFlowActions"
 import { CopyableCode } from "@/components/inputs"
@@ -12,7 +13,7 @@ export const registrationFlowColumns: ColumnDef<RegistrationFlow>[] = [
   {
     id: "Registration Flow",
     accessorKey: "name",
-    header: ({ column }) => <DataTableColumnHeader column={column} title="Registration Flow" />,
+    header: ({ column }) => <DataTableColumnHeader column={column} title={i18n.t("registrationFlows.columns.flow")} />,
     cell: ({ row }) => {
       const flow = row.original
       return (
@@ -22,7 +23,7 @@ export const registrationFlowColumns: ColumnDef<RegistrationFlow>[] = [
             {/* The name is the public registration-link selector, so it reads as
                 code and is copyable straight from the listing. stopPropagation
                 because the row itself navigates. */}
-            <CopyableCode value={flow.name} label="Flow name" stopPropagation />
+            <CopyableCode value={flow.name} label={i18n.t("registrationFlows.columns.flowName")} stopPropagation />
             <SystemBadge isSystem={flow.is_system} />
           </div>
           <span className="text-sm text-muted-foreground truncate">{flow.description}</span>
@@ -33,7 +34,7 @@ export const registrationFlowColumns: ColumnDef<RegistrationFlow>[] = [
   {
     id: "Status",
     accessorKey: "status",
-    header: ({ column }) => <DataTableColumnHeader column={column} title="Status" />,
+    header: ({ column }) => <DataTableColumnHeader column={column} title={i18n.t("registrationFlows.columns.status")} />,
     cell: ({ row }) => (
       <div className="px-3 py-1">
         <StatusBadge status={row.original.status} />
@@ -43,16 +44,17 @@ export const registrationFlowColumns: ColumnDef<RegistrationFlow>[] = [
   {
     id: "Created",
     accessorKey: "created_at",
-    header: ({ column }) => <DataTableColumnHeader column={column} title="Created" />,
+    header: ({ column }) => <DataTableColumnHeader column={column} title={i18n.t("registrationFlows.columns.created")} />,
     cell: ({ row }) => {
       const flow = row.original
+      const createdDate = formatDateTime(flow.created_at, "dateNumeric")
       return (
         <div className="flex flex-col gap-1 px-3 py-1">
           <span className="text-sm font-medium">
-            {formatDistanceToNow(new Date(flow.created_at), { addSuffix: true })}
+            {formatRelative(new Date(flow.created_at))}
           </span>
           <span className="text-xs text-muted-foreground">
-            {new Date(flow.created_at).toLocaleDateString()}
+            {createdDate}
           </span>
         </div>
       )

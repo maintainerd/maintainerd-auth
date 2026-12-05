@@ -1,0 +1,190 @@
+{
+  "actions": {
+    "viewDetails": "View Details",
+    "edit": "Edit Policy",
+    "activate": "Activate Policy",
+    "deactivate": "Deactivate Policy",
+    "delete": "Delete Policy"
+  },
+  "toasts": {
+    "statusUpdated": "Policy status updated to {status}",
+    "deleted": "Policy deleted successfully",
+    "created": "Policy created successfully",
+    "updated": "Policy updated successfully"
+  },
+  "activateDialog": {
+    "title": "Activate Policy",
+    "description": "Are you sure you want to activate this policy?",
+    "confirm": "Activate"
+  },
+  "deactivateDialog": {
+    "title": "Deactivate Policy",
+    "description": "Are you sure you want to deactivate this policy? Services using it will no longer be governed by its statements.",
+    "confirm": "Deactivate"
+  },
+  "deleteDialog": {
+    "title": "Delete Policy",
+    "description": "This action cannot be undone. This will permanently delete the policy and all associated data."
+  },
+  "columns": {
+    "policy": "Policy",
+    "noDescription": "No description",
+    "status": "Status",
+    "version": "Version",
+    "created": "Created"
+  },
+  "listing": {
+    "filters": {
+      "status": "Status",
+      "type": "Type"
+    },
+    "searchPlaceholder": "Search policies by name, description, or version…",
+    "createLabel": "New Policy",
+    "emptyTitle": "No policies yet",
+    "emptyDescription": "Create your first policy to control service access with allow and deny statements."
+  },
+  "details": {
+    "backLabel": "Back to Policies",
+    "backToPolicyDetails": "Back to Policy Details",
+    "notFoundTitle": "Policy not found",
+    "notFoundDescription": "The policy you're looking for doesn't exist or may have been removed.",
+    "tabs": {
+      "statements": "Statements",
+      "services": "Services",
+      "servicesWithCount": "Services ({count})",
+      "roles": "Roles",
+      "history": "History"
+    }
+  },
+  "header": {
+    "type": "Type",
+    "systemPolicy": "System Policy",
+    "customPolicy": "Custom Policy",
+    "policyVersion": "Policy Version",
+    "documentVersion": "Document Version",
+    "created": "Created",
+    "lastUpdated": "Last updated",
+    "edit": "Edit"
+  },
+  "historyTab": {
+    "title": "Version History",
+    "description": "Previous versions of this policy's document, captured on every change",
+    "loadFailed": "Failed to load history",
+    "emptyTitle": "No history",
+    "emptyDescription": "No previous versions of this policy exist.",
+    "version": "Version {number}",
+    "snapshotBy": "{date} — by {user}",
+    "view": "View",
+    "loadingVersion": "Loading version…",
+    "versionFailed": "Failed to load this version."
+  },
+  "rolesTab": {
+    "title": "Attached Roles",
+    "description": "Roles whose users are principals of this policy",
+    "loadFailedTitle": "Couldn't load the roles",
+    "loadFailedDescription": "Try again in a moment.",
+    "emptyTitle": "No roles",
+    "emptyDescription": "Attach this policy from a role's Policies tab."
+  },
+  "servicesTab": {
+    "title": "Applied Services",
+    "description": "Services where this policy is applied",
+    "viewDetails": "View Details",
+    "loadFailed": "Failed to load services",
+    "emptyTitle": "No services",
+    "emptyDescription": "This policy is not applied to any services yet."
+  },
+  "statementsTab": {
+    "title": "Policy Statements",
+    "emptyCardDescription": "Statements define which actions are allowed or denied against matching resources.",
+    "description": "Review the access rules in evaluation order. A deny statement overrides matching allows; otherwise access requires a matching allow.",
+    "emptyTitle": "No statements",
+    "emptyDescription": "This policy document does not define any allow or deny statements.",
+    "document": "Document {version}",
+    "statement": "Statement {number}",
+    "overridesAllows": "Overrides allows",
+    "summaryAllow": "Grants {actions, plural, one {# action} other {# actions}} against {resources, plural, one {# resource pattern} other {# resource patterns}}.",
+    "summaryDeny": "Blocks {actions, plural, one {# action} other {# actions}} against {resources, plural, one {# resource pattern} other {# resource patterns}}.",
+    "wildcardActions": "{count} wildcard actions",
+    "wildcardResources": "{count} wildcard resources",
+    "patterns": "{count} patterns",
+    "collapse": "Collapse statement",
+    "expand": "Expand statement",
+    "matchedPatterns": "Matched Patterns",
+    "matchedPatternsDescription": "Both an action and a resource pattern must match for this statement to apply.",
+    "resources": "Resources",
+    "resourcesDescription": "Resource patterns the operations apply to.",
+    "actions": "Actions",
+    "actionsDescription": "Operations matched by this statement.",
+    "globalWildcard": "Global wildcard",
+    "wildcard": "Wildcard",
+    "pattern": {
+      "everyAction": "Matches every action.",
+      "everyResource": "Matches every resource.",
+      "wildcard": "Wildcard pattern. Literal text around the wildcard must still match.",
+      "exactAction": "Exact action match.",
+      "exactResource": "Exact resource match.",
+      "namespaceAction": "Namespace {namespace}; operation {target}.",
+      "namespaceResource": "Namespace {namespace}; resource {target}."
+    }
+  },
+  "form": {
+    "backLabel": "Back to Policies",
+    "createTitle": "Create Policy",
+    "editTitle": "Edit {name}",
+    "policyFallback": "Policy",
+    "editPolicy": "Edit Policy",
+    "createDescription": "Create a new AWS-style policy to control access to services and resources",
+    "editDescription": "Update policy settings and configuration",
+    "submitCreate": "Create Policy",
+    "submitUpdate": "Update Policy",
+    "notFoundTitle": "Policy not found",
+    "notFoundDescription": "The policy you're looking for doesn't exist or may have been removed.",
+    "systemWarning": "This is a system policy. Some settings may be restricted to prevent system instability.",
+    "basicInfo": "Basic Information",
+    "basicInfoDescription": "The policy name, version, status, and description.",
+    "nameLabel": "Policy Name",
+    "namePlaceholder": "e.g., user:policy, admin:policy",
+    "nameDescription": "Used for identification (lowercase, numbers, hyphens, colons, underscores only)",
+    "versionLabel": "Version",
+    "versionPlaceholder": "e.g., 1.0.0",
+    "versionDescription": "Semantic version for the policy",
+    "descriptionLabel": "Description",
+    "descriptionPlaceholder": "Enter policy description",
+    "statusLabel": "Status",
+    "statusPlaceholder": "Select status",
+    "statusActive": "Active",
+    "statusInactive": "Inactive",
+    "statementsTitle": "Policy Statements",
+    "statementsDescription": "Define allow or deny rules. Each statement applies only when both resource and action patterns match.",
+    "addStatement": "Add Statement",
+    "changeReasonTitle": "Change Reason",
+    "changeReasonDescription": "Recorded against this edit in the policy's version history, alongside the previous document. Optional, but it is what lets a reviewer tell why the policy changed rather than only what changed.",
+    "changeReasonLabel": "Reason for this change",
+    "changeReasonPlaceholder": "Tightened the billing scope after the access review"
+  },
+  "statementField": {
+    "title": "Statement {number}",
+    "description": "Match resources first, then define which actions are allowed or denied.",
+    "sidLabel": "Statement ID",
+    "sidPlaceholder": "e.g., AllowBillingRead (optional)",
+    "sidHint": "Names this statement in access decisions and the audit log.",
+    "effectLabel": "Effect",
+    "allow": "Allow",
+    "deny": "Deny",
+    "resourcesLabel": "Resources",
+    "addResource": "Add Resource",
+    "resourcePlaceholder": "e.g., auth:users, auth:*, *",
+    "resourceHint": "Format: service-name:api-name (e.g., \"auth:users\", \"auth:*\" for all APIs, or \"*\" for all resources)",
+    "actionsLabel": "Actions",
+    "addAction": "Add Action",
+    "actionPlaceholder": "e.g., users:read, users:write, users:*",
+    "actionHint": "Format: permission (e.g., \"users:read\", \"users:write\", \"users:*\")"
+  },
+  "discardDialog": {
+    "title": "Discard changes?",
+    "description": "You have unsaved changes. If you leave now, they will be lost.",
+    "confirm": "Discard changes",
+    "cancel": "Keep editing"
+  }
+}

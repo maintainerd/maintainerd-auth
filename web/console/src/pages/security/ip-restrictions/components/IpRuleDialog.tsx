@@ -4,6 +4,7 @@
 
 import { useEffect } from 'react'
 import { useForm, Controller } from 'react-hook-form'
+import { useTranslation } from 'react-i18next'
 import { yupResolver } from '@hookform/resolvers/yup'
 import * as yup from 'yup'
 import {
@@ -19,19 +20,20 @@ import { FormInputField } from '@/components/form/FormInputField'
 import { FormSelectField } from '@/components/form/FormSelectField'
 import type { IpRestrictionRule } from '@/services/api/ip-restriction-rules/types'
 import { isIpOrCidr } from '@/lib/ip'
+import { lazyT } from '@/i18n'
 
 const ipRuleSchema = yup.object({
-  description: yup.string().required('Description is required'),
-  type: yup.string().oneOf(['allow', 'deny'] as const).required('Type is required'),
+  description: yup.string().required(lazyT('security.ipRestrictions.dialog.validation.descriptionRequired')),
+  type: yup.string().oneOf(['allow', 'deny'] as const).required(lazyT('security.ipRestrictions.dialog.validation.typeRequired')),
   ipAddress: yup
     .string()
-    .required('IP address is required')
+    .required(lazyT('security.ipRestrictions.dialog.validation.ipRequired'))
     .test(
       'ip-or-cidr',
-      'Enter an IPv4/IPv6 address or CIDR range (e.g., 192.168.1.0/24 or 2001:db8::/32)',
+      lazyT('security.ipRestrictions.dialog.validation.ipInvalid'),
       (value) => !value || isIpOrCidr(value),
     ),
-  status: yup.string().oneOf(['active', 'inactive'] as const).required('Status is required'),
+  status: yup.string().oneOf(['active', 'inactive'] as const).required(lazyT('security.ipRestrictions.dialog.validation.statusRequired')),
 })
 
 type IpRuleFormData = yup.InferType<typeof ipRuleSchema>
@@ -45,6 +47,7 @@ interface IpRuleDialogProps {
 }
 
 export function IpRuleDialog({ open, onOpenChange, onSubmit, rule, isLoading }: IpRuleDialogProps) {
+  const { t } = useTranslation()
   const { handleSubmit, reset, register, control, formState: { errors } } = useForm<IpRuleFormData>({
     resolver: yupResolver(ipRuleSchema),
     defaultValues: {
@@ -86,16 +89,16 @@ export function IpRuleDialog({ open, onOpenChange, onSubmit, rule, isLoading }: 
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[500px]">
         <DialogHeader>
-          <DialogTitle>{rule ? 'Edit IP Rule' : 'Add IP Rule'}</DialogTitle>
+          <DialogTitle>{rule ? t('security.ipRestrictions.dialog.editTitle') : t('security.ipRestrictions.dialog.addTitle')}</DialogTitle>
           <DialogDescription>
-            {rule ? 'Update the IP restriction rule details.' : 'Add a new IP address or range to allow or deny.'}
+            {rule ? t('security.ipRestrictions.dialog.editDescription') : t('security.ipRestrictions.dialog.addDescription')}
           </DialogDescription>
         </DialogHeader>
 
         <form onSubmit={handleFormSubmitWithStopPropagation} className="space-y-4">
           <FormInputField
-            label="IP Address/Range"
-            placeholder="e.g., 192.168.1.0/24 or 2001:db8::/32"
+            label={t('security.ipRestrictions.dialog.ipAddress')}
+            placeholder={t('security.ipRestrictions.dialog.ipAddressPlaceholder')}
             error={errors.ipAddress?.message}
             required
             {...register('ipAddress')}
@@ -106,13 +109,13 @@ export function IpRuleDialog({ open, onOpenChange, onSubmit, rule, isLoading }: 
             control={control}
             render={({ field }) => (
               <FormSelectField
-                label="Type"
-                placeholder="Select type"
+                label={t('security.ipRestrictions.dialog.type')}
+                placeholder={t('security.ipRestrictions.dialog.typePlaceholder')}
                 error={errors.type?.message}
                 required
                 options={[
-                  { value: 'allow', label: 'Allow (Whitelist)' },
-                  { value: 'deny', label: 'Deny (Blacklist)' },
+                  { value: 'allow', label: t('security.ipRestrictions.dialog.typeOptions.allow') },
+                  { value: 'deny', label: t('security.ipRestrictions.dialog.typeOptions.deny') },
                 ]}
                 value={field.value}
                 onValueChange={field.onChange}
@@ -121,8 +124,8 @@ export function IpRuleDialog({ open, onOpenChange, onSubmit, rule, isLoading }: 
           />
 
           <FormInputField
-            label="Description"
-            placeholder="e.g., Office network"
+            label={t('security.ipRestrictions.dialog.description')}
+            placeholder={t('security.ipRestrictions.dialog.descriptionPlaceholder')}
             error={errors.description?.message}
             required
             {...register('description')}
@@ -133,13 +136,13 @@ export function IpRuleDialog({ open, onOpenChange, onSubmit, rule, isLoading }: 
             control={control}
             render={({ field }) => (
               <FormSelectField
-                label="Status"
-                placeholder="Select status"
+                label={t('security.ipRestrictions.dialog.status')}
+                placeholder={t('security.ipRestrictions.dialog.statusPlaceholder')}
                 error={errors.status?.message}
                 required
                 options={[
-                  { value: 'active', label: 'Active' },
-                  { value: 'inactive', label: 'Inactive' },
+                  { value: 'active', label: t('security.ipRestrictions.dialog.statusOptions.active') },
+                  { value: 'inactive', label: t('security.ipRestrictions.dialog.statusOptions.inactive') },
                 ]}
                 value={field.value}
                 onValueChange={field.onChange}
@@ -154,10 +157,10 @@ export function IpRuleDialog({ open, onOpenChange, onSubmit, rule, isLoading }: 
               onClick={() => onOpenChange(false)}
               disabled={isLoading}
             >
-              Cancel
+              {t('common.actions.cancel')}
             </Button>
             <Button type="submit" disabled={isLoading}>
-              {isLoading ? 'Saving…' : rule ? 'Update' : 'Add Rule'}
+              {isLoading ? t('security.ipRestrictions.dialog.saving') : rule ? t('security.ipRestrictions.dialog.update') : t('security.ipRestrictions.dialog.add')}
             </Button>
           </DialogFooter>
         </form>

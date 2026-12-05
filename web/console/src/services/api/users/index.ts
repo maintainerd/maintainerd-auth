@@ -38,7 +38,13 @@ import type {
 
 const userApi = createResourceApi<User, CreateUserRequest, UpdateUserRequest, UserListResponse>(
   API_ENDPOINTS.USER,
-  'user',
+  {
+    list: 'components.services.failed.fetchUsers',
+    getById: 'components.services.failed.fetchUser',
+    create: 'components.services.failed.createUser',
+    update: 'components.services.failed.updateUser',
+    remove: 'components.services.failed.deleteUser',
+  },
 )
 
 // ── Standard CRUD ───────────────────────────────────────────────────────────
@@ -54,11 +60,11 @@ export const deleteUser = (userId: string): Promise<void> => userApi.remove(user
 const base = API_ENDPOINTS.USER
 
 export const updateUserStatus = (userId: string, data: UpdateUserStatusRequest): Promise<User> =>
-  patch<ApiResponse<User>>(`${base}/${userId}/status`, data).then((r) => unwrap(r, 'update user status'))
+  patch<ApiResponse<User>>(`${base}/${userId}/status`, data).then((r) => unwrap(r, 'components.services.failed.updateUserStatus'))
 
 export const fetchUserRoles = (userId: string, params?: UserRolesQueryParams): Promise<UserRolesResponse> =>
   get<ApiResponse<UserRolesResponse>>(`${base}/${userId}/roles${buildQuery(params as Record<string, unknown>)}`).then(
-    (r) => unwrap(r, 'fetch user roles'),
+    (r) => unwrap(r, 'components.services.failed.fetchUserRoles'),
   )
 
 export const fetchUserIdentities = (
@@ -67,14 +73,14 @@ export const fetchUserIdentities = (
 ): Promise<UserIdentitiesResponse> =>
   get<ApiResponse<UserIdentitiesResponse>>(
     `${base}/${userId}/identities${buildQuery(params as Record<string, unknown>)}`,
-  ).then((r) => unwrap(r, 'fetch user identities'))
+  ).then((r) => unwrap(r, 'components.services.failed.fetchUserIdentities'))
 
 export const assignUserRoles = (userId: string, data: { role_ids: string[] }): Promise<void> =>
-  post<ApiResponse<void>>(`${base}/${userId}/roles`, data).then((r) => assertSuccess(r, 'assign roles to user'))
+  post<ApiResponse<void>>(`${base}/${userId}/roles`, data).then((r) => assertSuccess(r, 'components.services.failed.assignRolesToUser'))
 
 export const removeUserRole = (userId: string, roleId: string): Promise<void> =>
   deleteRequest<ApiResponse<void>>(`${base}/${userId}/roles/${roleId}`).then((r) =>
-    assertSuccess(r, 'remove role from user'),
+    assertSuccess(r, 'components.services.failed.removeRoleFromUser'),
   )
 
 export const fetchUserProfiles = (
@@ -83,10 +89,10 @@ export const fetchUserProfiles = (
 ): Promise<UserProfilesResponse> =>
   get<ApiResponse<UserProfilesResponse>>(
     `${base}/${userId}/profiles${buildQuery(params as Record<string, unknown>)}`,
-  ).then((r) => unwrap(r, 'fetch user profiles'))
+  ).then((r) => unwrap(r, 'components.services.failed.fetchUserProfiles'))
 
 export const createUserProfile = (userId: string, data: CreateUserProfileRequest): Promise<UserProfile> =>
-  post<ApiResponse<UserProfile>>(`${base}/${userId}/profiles`, data).then((r) => unwrap(r, 'create user profile'))
+  post<ApiResponse<UserProfile>>(`${base}/${userId}/profiles`, data).then((r) => unwrap(r, 'components.services.failed.createUserProfile'))
 
 export const updateUserProfile = (
   userId: string,
@@ -94,29 +100,29 @@ export const updateUserProfile = (
   data: UpdateUserProfileRequest,
 ): Promise<UserProfile> =>
   put<ApiResponse<UserProfile>>(`${base}/${userId}/profiles/${profileId}`, data).then((r) =>
-    unwrap(r, 'update user profile'),
+    unwrap(r, 'components.services.failed.updateUserProfile'),
   )
 
 export const deleteUserProfile = (userId: string, profileId: string): Promise<void> =>
   deleteRequest<ApiResponse<void>>(`${base}/${userId}/profiles/${profileId}`).then((r) =>
-    assertSuccess(r, 'delete user profile'),
+    assertSuccess(r, 'components.services.failed.deleteUserProfile'),
   )
 
 export const setUserProfileAsDefault = (userId: string, profileId: string): Promise<UserProfile> =>
   put<ApiResponse<UserProfile>>(`${base}/${userId}/profiles/${profileId}/set-default`, {}).then((r) =>
-    unwrap(r, 'set profile as default'),
+    unwrap(r, 'components.services.failed.setProfileAsDefault'),
   )
 
 export const verifyUserEmail = (userId: string): Promise<User> =>
-  patch<ApiResponse<User>>(`${base}/${userId}/verify-email`).then((r) => unwrap(r, 'verify email'))
+  patch<ApiResponse<User>>(`${base}/${userId}/verify-email`).then((r) => unwrap(r, 'components.services.failed.verifyEmail'))
 
 export const verifyUserPhone = (userId: string): Promise<User> =>
-  patch<ApiResponse<User>>(`${base}/${userId}/verify-phone`).then((r) => unwrap(r, 'verify phone'))
+  patch<ApiResponse<User>>(`${base}/${userId}/verify-phone`).then((r) => unwrap(r, 'components.services.failed.verifyPhone'))
 
 // Admin action: reset a user's MFA enrollment (POST /mfa/admin/users/{uuid}/reset).
 // Requires the "user:mfa:reset" permission + step-up; clears every factor at once.
 export const resetUserMfa = (userId: string): Promise<void> =>
-  post<ApiResponse<void>>(`/mfa/admin/users/${userId}/reset`).then((r) => assertSuccess(r, 'reset MFA'))
+  post<ApiResponse<void>>(`/mfa/admin/users/${userId}/reset`).then((r) => assertSuccess(r, 'components.services.failed.resetMFA'))
 
 // The individual MFA factors an admin can reset for a user.
 export type UserMfaMethod = 'totp' | 'sms' | 'email_otp' | 'webauthn' | 'backup_code'
@@ -126,90 +132,90 @@ export type UserMfaMethod = 'totp' | 'sms' | 'email_otp' | 'webauthn' | 'backup_
 // full reset, but leaves the user's other factors intact.
 export const resetUserMfaMethod = (userId: string, method: UserMfaMethod): Promise<void> =>
   post<ApiResponse<void>>(`/mfa/admin/users/${userId}/reset/${method}`).then((r) =>
-    assertSuccess(r, 'reset MFA method'),
+    assertSuccess(r, 'components.services.failed.resetMFAMethod'),
   )
 
 // Activity: the auth-events recorded against this user (read-only audit trail).
 export const fetchUserActivity = (userId: string, params?: UserActivityQueryParams): Promise<UserActivityResponse> =>
   get<ApiResponse<UserActivityResponse>>(
     `${API_ENDPOINTS.AUTH_EVENTS}${buildQuery({ ...params, user: userId } as Record<string, unknown>)}`,
-  ).then((r) => unwrap(r, 'fetch user activity'))
+  ).then((r) => unwrap(r, 'components.services.failed.fetchUserActivity'))
 
 // Recent activity: the latest auth-events across the tenant (no actor filter),
 // backend-scoped to the caller's session. Powers the dashboard activity feed.
 export const fetchRecentActivity = (params?: UserActivityQueryParams): Promise<UserActivityResponse> =>
   get<ApiResponse<UserActivityResponse>>(
     `${API_ENDPOINTS.AUTH_EVENTS}${buildQuery({ ...params } as Record<string, unknown>)}`,
-  ).then((r) => unwrap(r, 'fetch recent activity'))
+  ).then((r) => unwrap(r, 'components.services.failed.fetchRecentActivity'))
 
 // Sessions: active sessions for this user, with admin revoke.
 export const fetchUserSessions = (userId: string): Promise<UserSession[]> =>
-  get<ApiResponse<UserSession[]>>(`${base}/${userId}/sessions`).then((r) => unwrap(r, 'fetch user sessions'))
+  get<ApiResponse<UserSession[]>>(`${base}/${userId}/sessions`).then((r) => unwrap(r, 'components.services.failed.fetchUserSessions'))
 
 export const revokeUserSession = (userId: string, sessionId: string): Promise<void> =>
   deleteRequest<ApiResponse<void>>(`${base}/${userId}/sessions/${sessionId}`).then((r) =>
-    assertSuccess(r, 'revoke session'),
+    assertSuccess(r, 'components.services.failed.revokeSession'),
   )
 
 // Admin: revoke ALL of a user's active sessions (force global sign-out).
 export const revokeAllUserSessions = (userId: string): Promise<void> =>
   deleteRequest<ApiResponse<void>>(`${base}/${userId}/sessions`).then((r) =>
-    assertSuccess(r, 'revoke all sessions'),
+    assertSuccess(r, 'components.services.failed.revokeAllSessions'),
   )
 
 // MFA: the user's MFA configuration (TOTP, WebAuthn keys, backup codes).
 export const fetchUserMFA = (userId: string): Promise<UserMFAResponse> =>
-  get<ApiResponse<UserMFAResponse>>(`${base}/${userId}/mfa`).then((r) => unwrap(r, 'fetch user MFA'))
+  get<ApiResponse<UserMFAResponse>>(`${base}/${userId}/mfa`).then((r) => unwrap(r, 'components.services.failed.fetchUserMFA'))
 
 export const forcePasswordChange = (userId: string): Promise<void> =>
   put<ApiResponse<void>>(`${base}/${userId}/force-password-change`, {}).then((r) =>
-    assertSuccess(r, 'force password change'),
+    assertSuccess(r, 'components.services.failed.forcePasswordChange'),
   )
 
 export const unlinkUserIdentity = (userId: string, identityId: string): Promise<void> =>
   deleteRequest<ApiResponse<void>>(`${base}/${userId}/identities/${identityId}`).then((r) =>
-    assertSuccess(r, 'unlink identity'),
+    assertSuccess(r, 'components.services.failed.unlinkIdentity'),
   )
 
 // The API returns a bare array of all consents for the user (not paginated).
 export const fetchUserConsents = (userId: string): Promise<UserConsent[]> =>
   get<ApiResponse<UserConsent[]>>(`${base}/${userId}/consents`).then((r) =>
-    unwrap(r, 'fetch user consents') ?? [],
+    unwrap(r, 'components.services.failed.fetchUserConsents') ?? [],
   )
 
 // The API returns a bare array of devices (same shape as identity's /me/devices).
 export const fetchUserTrustedDevices = (userId: string): Promise<TrustedDevice[]> =>
   get<ApiResponse<TrustedDevice[]>>(`${base}/${userId}/devices`).then((r) =>
-    unwrap(r, 'fetch user devices') ?? [],
+    unwrap(r, 'components.services.failed.fetchUserDevices') ?? [],
   )
 
 export const createErasureRequest = (userId: string): Promise<void> =>
   post<ApiResponse<void>>(`${base}/${userId}/erasure-requests`).then((r) =>
-    assertSuccess(r, 'create erasure request'),
+    assertSuccess(r, 'components.services.failed.createErasureRequest'),
   )
 
 // Admin: cancel a user's pending self-service deletion and re-enable the account (D1).
 export const cancelUserDeletion = (userId: string): Promise<void> =>
   post<ApiResponse<void>>(`${base}/${userId}/deletion/cancel`).then((r) =>
-    assertSuccess(r, 'cancel account deletion'),
+    assertSuccess(r, 'components.services.failed.cancelAccountDeletion'),
   )
 
 // Admin: revoke a user's trusted device.
 export const revokeUserDevice = (userId: string, deviceId: string): Promise<void> =>
   deleteRequest<ApiResponse<void>>(`${base}/${userId}/devices/${deviceId}`).then((r) =>
-    assertSuccess(r, 'revoke device'),
+    assertSuccess(r, 'components.services.failed.revokeDevice'),
   )
 
 // Admin: withdraw a user's consent (GDPR right to withdraw — logged, not erased).
 export const withdrawUserConsent = (userId: string, consentType: string): Promise<void> =>
   post<ApiResponse<void>>(`${base}/${userId}/consents/withdraw`, { consent_type: consentType }).then((r) =>
-    assertSuccess(r, 'withdraw consent'),
+    assertSuccess(r, 'components.services.failed.withdrawConsent'),
   )
 
 // Admin: clear a user's failed-login lockout.
 export const unlockUser = (userId: string): Promise<void> =>
   post<ApiResponse<void>>(`${base}/${userId}/unlock`).then((r) =>
-    assertSuccess(r, 'unlock account'),
+    assertSuccess(r, 'components.services.failed.unlockAccount'),
   )
 
 /**
@@ -240,4 +246,4 @@ export const fetchMembershipCandidates = (
   get<ApiResponse<MembershipCandidateListResponse>>(
     `${API_ENDPOINTS.USER}/membership-candidates`,
     params as Record<string, unknown> | undefined,
-  ).then((r) => unwrap(r, 'fetch membership candidates'))
+  ).then((r) => unwrap(r, 'components.services.failed.fetchMembershipCandidates'))

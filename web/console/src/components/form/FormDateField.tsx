@@ -9,10 +9,12 @@
 import { forwardRef, useState } from "react"
 import { format } from "date-fns"
 import { ChevronDownIcon } from "lucide-react"
+import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
 import { Calendar } from "@/components/ui/calendar"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { cn } from "@/lib/utils"
+import { formatDateTime } from "@/lib/format"
 import { FieldShell } from "./FieldShell"
 import {
   fieldControlProps,
@@ -40,7 +42,7 @@ export const FormDateField = forwardRef<HTMLButtonElement, FormDateFieldProps>(
       error,
       description,
       required = false,
-      placeholder = "Pick a date",
+      placeholder,
       disabled = false,
       containerClassName,
       labelClassName,
@@ -55,12 +57,15 @@ export const FormDateField = forwardRef<HTMLButtonElement, FormDateFieldProps>(
     },
     ref
   ) => {
+    const { t } = useTranslation()
     const [open, setOpen] = useState(false)
 
     const fieldId = resolveFieldId(id, label)
 
     // Convert string value to Date object
     const selectedDate = value ? new Date(value) : undefined
+    // A date-only value ("1990-01-25") is midnight UTC; show that day.
+    const displayDate = selectedDate ? formatDateTime(selectedDate, "dateNumeric", { timeZone: "UTC" }) : undefined
 
     // Handle date selection
     const handleDateSelect = (date: Date | undefined) => {
@@ -104,10 +109,10 @@ export const FormDateField = forwardRef<HTMLButtonElement, FormDateFieldProps>(
               {...fieldControlProps(fieldId, error, description)}
               {...props}
             >
-              {selectedDate ? (
-                selectedDate.toLocaleDateString()
+              {displayDate ? (
+                displayDate
               ) : (
-                <span>{placeholder}</span>
+                <span>{placeholder ?? t("components.form.pickDate")}</span>
               )}
               <ChevronDownIcon className="h-4 w-4" />
             </Button>

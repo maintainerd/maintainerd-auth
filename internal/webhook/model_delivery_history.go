@@ -9,21 +9,21 @@ import (
 
 // DeliveryHistory records the outcome of a webhook delivery attempt.
 type DeliveryHistory struct {
-	DeliveryHistoryID   int64      `gorm:"column:delivery_history_id;primaryKey;autoIncrement" json:"-"`
-	DeliveryHistoryUUID uuid.UUID  `gorm:"column:delivery_history_uuid;type:uuid;uniqueIndex;not null" json:"delivery_history_id"`
-	WebhookEndpointID   int64      `gorm:"column:webhook_endpoint_id;not null" json:"webhook_endpoint_id"`
-	EventID             uuid.UUID  `gorm:"column:event_id;type:uuid;not null" json:"event_id"`
-	EventType           string     `gorm:"column:event_type;type:varchar(100);not null" json:"event_type"`
-	TenantID            int64      `gorm:"column:tenant_id;not null" json:"tenant_id"`
-	AttemptCount        int        `gorm:"column:attempt_count;not null;default:1" json:"attempt_count"`
-	ResponseStatus      *int       `gorm:"column:response_status" json:"response_status"`
-	ResponseSummary     string     `gorm:"column:response_summary;type:text" json:"response_summary"`
-	ErrorReason         string     `gorm:"column:error_reason;type:text" json:"error_reason"`
-	NextRetryTime       *time.Time `gorm:"column:next_retry_time" json:"next_retry_time"`
-	FinalStatus         string     `gorm:"column:final_status;type:varchar(20);not null;default:'pending'" json:"final_status"`
-	IsReplay            bool       `gorm:"column:is_replay;not null;default:false" json:"is_replay"`
-	CreatedAt           time.Time  `gorm:"column:created_at;autoCreateTime" json:"created_at"`
-	UpdatedAt           time.Time  `gorm:"column:updated_at;autoUpdateTime" json:"updated_at"`
+	DeliveryHistoryID   int64      `gorm:"column:delivery_history_id;primaryKey;autoIncrement"`
+	DeliveryHistoryUUID uuid.UUID  `gorm:"column:delivery_history_uuid;type:uuid;uniqueIndex;not null"`
+	WebhookEndpointID   int64      `gorm:"column:webhook_endpoint_id;not null"`
+	EventID             uuid.UUID  `gorm:"column:event_id;type:uuid;not null"`
+	EventType           string     `gorm:"column:event_type;type:varchar(100);not null"`
+	TenantID            int64      `gorm:"column:tenant_id;not null"`
+	AttemptCount        int        `gorm:"column:attempt_count;not null;default:1"`
+	ResponseStatus      *int       `gorm:"column:response_status"`
+	ResponseSummary     string     `gorm:"column:response_summary;type:text"`
+	ErrorReason         string     `gorm:"column:error_reason;type:text"`
+	NextRetryTime       *time.Time `gorm:"column:next_retry_time"`
+	FinalStatus         string     `gorm:"column:final_status;type:varchar(20);not null;default:'pending'"`
+	IsReplay            bool       `gorm:"column:is_replay;not null;default:false"`
+	CreatedAt           time.Time  `gorm:"column:created_at;autoCreateTime"`
+	UpdatedAt           time.Time  `gorm:"column:updated_at;autoUpdateTime"`
 }
 
 func (DeliveryHistory) TableName() string { return "webhook_delivery_history" }

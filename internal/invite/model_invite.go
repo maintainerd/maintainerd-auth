@@ -22,11 +22,11 @@ type Invite struct {
 	// registration flow's role grants, so persisting it in cleartext turned every
 	// read of this table — a backup, a read replica, a support query, a SQL
 	// injection — into a set of live, unexpired account-creation credentials.
-	// json:"-" keeps the digest out of the audit-log "after" snapshot the handler
-	// marshals from this struct, which previously recorded the raw token.
+	// The audit-log "after" snapshot is inviteAuditSnapshot, which has no field
+	// for it (D11); it once recorded the raw token.
 	// The column keeps its historical `invite_token` name; the value in it is a
 	// digest, never a token.
-	InviteTokenHash string         `gorm:"column:invite_token;unique" json:"-"`
+	InviteTokenHash string         `gorm:"column:invite_token;unique"`
 	CallbackURL     *string        `gorm:"column:callback_url"`
 	Status          string         `gorm:"column:status;not null;default:pending"` // pending, accepted, expired, revoked
 	ExpiresAt       *time.Time     `gorm:"column:expires_at"`

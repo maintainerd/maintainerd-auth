@@ -84,7 +84,7 @@ Routes are mounted on the management/control plane at `/api/v1` behind `RequireM
 | `GET /api/v1/sms-config/status` | `sms-config:read` | `SMSConfigHandler.Status` |
 | `PUT /api/v1/sms-config` | `sms-config:update` | `SMSConfigHandler.Update` |
 
-`Update` is an upsert: a secret (`password` / `auth_token`) is written only when non-empty (blank preserves the stored one); if the provider changes and no new secret is supplied, the stored secret is **cleared** rather than silently reused (`service_email_config.go:176`, `service_sms_config.go:150`). Secrets are encrypted with `crypto.EncryptAtRest` before write and are `json:"-"` (never serialized back out).
+`Update` is an upsert: a secret (`password` / `auth_token`) is written only when non-empty (blank preserves the stored one); if the provider changes and no new secret is supplied, the stored secret is **cleared** rather than silently reused (`service_email_config.go:176`, `service_sms_config.go:150`). Secrets are encrypted with `crypto.EncryptAtRest` before write and never serialized back out (responses go through DTOs that have no secret field).
 
 `GET .../status` reports a lightweight `{configured, provider, status}` with no secrets. Email is "configured" when the row is active and has a provider, `from_address`, and SMTP `host`; SMS when active with a provider, a sender (`from_number` or `sender_id`), and an `auth_token`.
 
@@ -125,7 +125,7 @@ Per-tenant settings (via `PUT /email-config` / `PUT /sms-config`): email — `pr
 
 ## Security considerations
 
-- **Secrets encrypted at rest.** SMTP passwords and SMS auth tokens are stored `*_encrypted` using AES via `crypto.EncryptAtRest`, tagged with a `k1:<key-id>:` envelope so a rotated key still decrypts its own historical rows. They are `json:"-"` and never returned by any read endpoint; `/status` exposes only a boolean + provider + status.
+- **Secrets encrypted at rest.** SMTP passwords and SMS auth tokens are stored `*_encrypted` using AES via `crypto.EncryptAtRest`, tagged with a `k1:<key-id>:` envelope so a rotated key still decrypts its own historical rows. The model is never serialised and no response DTO carries them; `/status` exposes only a boolean + provider + status.
 - **TLS-enforced SMTP.** The dialer pins `MinVersion: TLS 1.2` with `ServerName = host`, so the SMTP session negotiates verified TLS.
 - **Outbound policy (D4).** The SMTP host is tenant-configured, so the SMTP dial and every SMS provider call go through `security.DialOutbound`: the host is resolved once, every answer is checked against the deployment's one outbound policy, and the checked IP is dialled. In production loopback, private, link-local, CGNAT and unique-local relays are refused unless the operator lists them in `OUTBOUND_ALLOWED_HOSTS` / `OUTBOUND_ALLOWED_CIDRS`; cloud metadata addresses are never reachable. Development opens loopback (a local Mailpit).
 - **Tenant isolation with system fallback.** Config lookups are scoped by `tenant_id` and only fall back to the `is_system` tenant when the tenant has no active row — a tenant never reads another tenant's secrets.

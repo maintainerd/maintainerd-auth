@@ -79,3 +79,28 @@ func TestOutboxPayloadUsesTenantSubjectAsFallback(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, tenantUUID.String(), payload["tenant_id"])
 }
+
+// D11: the Outbox model is never encoded; webhook and broker consumers read the
+// envelope DeliveryBody builds. Pin its keys so a model change cannot move them.
+func TestDeliveryBodyShape(t *testing.T) {
+	subjectUUID := uuid.New()
+	outbox := NewIntegrationEvent(EventTypeUserUpdated, 1, 42).
+		SetSubject(&subjectUUID, "user").
+		SetChangedFields("email").
+		ToOutbox()
+
+	body, err := DeliveryBody(context.Background(), outbox, testPublicIDResolver{tenantID: 42, tenant: uuid.New()})
+	require.NoError(t, err)
+	var got map[string]json.RawMessage
+	require.NoError(t, json.Unmarshal(body, &got))
+	keys := make([]string, 0, len(got))
+	for k := range got {
+		keys = append(keys, k)
+	}
+	assert.ElementsMatch(t, []string{
+		"event_id", "event_type", "event_version", "tenant_id", "actor_user_id", "subject_id",
+		"subject_type", "changed_fields", "payload", "occurred_at", "trace_id", "request_id",
+	}, keys)
+	assert.JSONEq(t, `["email"]`, string(got["changed_fields"]))
+	assert.JSONEq(t, `"`+subjectUUID.String()+`"`, string(got["subject_id"]))
+}

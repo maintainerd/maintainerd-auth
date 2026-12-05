@@ -846,11 +846,13 @@ func (s *accountService) ExportAccountData(ctx context.Context, userID int64) (*
 		Records:         map[string][]map[string]any{},
 	}
 
+	// DTOs, not the models: a model's back-reference to User would carry the
+	// password hash into the export (D11).
 	if user.Profile != nil {
-		export.Profile = user.Profile
+		export.Profile = NewProfileResponseDTO(user.Profile)
 	}
 	if user.UserSetting != nil {
-		export.Settings = user.UserSetting
+		export.Settings = toUserSettingResponseDTO(*toUserSettingServiceDataResult(user.UserSetting))
 	}
 
 	for _, src := range accountExportSources {

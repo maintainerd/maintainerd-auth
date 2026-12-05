@@ -116,18 +116,30 @@ func TestInviteHandler_GetInviteContext_EchoesRawTokenNotStoredDigest(t *testing
 	assert.NotContains(t, w.Body.String(), hashInviteToken(rawToken))
 }
 
-// The Send handler marshals the whole Invite into the audit-log "changes" blob.
+// The Send handler writes an invite snapshot into the audit-log "changes" blob.
 // It used to serialise the raw invite token into that log, turning the audit
-// trail into a second store of live account-creation credentials; the field is
-// now both hashed and json:"-".
+// trail into a second store of live account-creation credentials. The snapshot
+// has no field for the digest (D11), and keeps the keys the log always had.
 func TestInvite_IsNeverSerialisedIntoAuditPayload(t *testing.T) {
-	blob, err := json.Marshal(map[string]any{"after": &Invite{
+	blob, err := json.Marshal(map[string]any{"after": newInviteAuditSnapshot(&Invite{
 		InvitedEmail:    "ada@example.com",
 		InviteTokenHash: hashInviteToken("raw-invite-token"),
-	}})
+	})})
 	require.NoError(t, err)
 
 	assert.NotContains(t, string(blob), "raw-invite-token")
 	assert.NotContains(t, string(blob), hashInviteToken("raw-invite-token"))
 	assert.NotContains(t, string(blob), "InviteToken")
+
+	var got map[string]map[string]any
+	require.NoError(t, json.Unmarshal(blob, &got))
+	keys := make([]string, 0, len(got["after"]))
+	for k := range got["after"] {
+		keys = append(keys, k)
+	}
+	assert.ElementsMatch(t, []string{
+		"InviteID", "InviteUUID", "TenantID", "ClientID", "RegistrationFlowID", "InvitedByUserID",
+		"InvitedEmail", "MemberRole", "CallbackURL", "Status", "ExpiresAt", "UsedAt",
+		"CreatedBy", "UpdatedBy", "CreatedAt", "UpdatedAt", "DeletedAt",
+	}, keys)
 }

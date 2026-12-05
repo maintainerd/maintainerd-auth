@@ -9,14 +9,14 @@ import (
 
 // EventRoute represents a per-tenant broker (RabbitMQ) routing configuration.
 type EventRoute struct {
-	EventRouteID   int64     `gorm:"column:event_route_id;primaryKey;autoIncrement" json:"-"`
-	EventRouteUUID uuid.UUID `gorm:"column:event_route_uuid;type:uuid;uniqueIndex;not null" json:"event_route_id"`
-	TenantID       int64     `gorm:"column:tenant_id;not null" json:"tenant_id"`
-	EventTypeID    int64     `gorm:"column:event_type_id;not null" json:"event_type_id"`
-	Channel        string    `gorm:"column:channel;type:varchar(50);not null;default:'rabbitmq'" json:"channel"`
-	Enabled        bool      `gorm:"column:enabled;not null;default:true" json:"enabled"`
-	CreatedAt      time.Time `gorm:"column:created_at;autoCreateTime" json:"created_at"`
-	UpdatedAt      time.Time `gorm:"column:updated_at;autoUpdateTime" json:"updated_at"`
+	EventRouteID   int64     `gorm:"column:event_route_id;primaryKey;autoIncrement"`
+	EventRouteUUID uuid.UUID `gorm:"column:event_route_uuid;type:uuid;uniqueIndex;not null"`
+	TenantID       int64     `gorm:"column:tenant_id;not null"`
+	EventTypeID    int64     `gorm:"column:event_type_id;not null"`
+	Channel        string    `gorm:"column:channel;type:varchar(50);not null;default:'rabbitmq'"`
+	Enabled        bool      `gorm:"column:enabled;not null;default:true"`
+	CreatedAt      time.Time `gorm:"column:created_at;autoCreateTime"`
+	UpdatedAt      time.Time `gorm:"column:updated_at;autoUpdateTime"`
 }
 
 func (EventRoute) TableName() string { return "event_routes" }

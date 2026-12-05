@@ -622,8 +622,9 @@ func TestAccountService_ExportAccountData(t *testing.T) {
 		data, err := svc.ExportAccountData(context.Background(), userID)
 		require.NoError(t, err)
 		assert.Equal(t, "alice", data.Username)
-		assert.NotNil(t, data.Profile)
-		assert.NotNil(t, data.Settings)
+		// D11: DTOs, never the models (whose User back-reference holds the hash).
+		assert.IsType(t, &ProfileResponseDTO{}, data.Profile)
+		assert.IsType(t, UserSettingResponseDTO{}, data.Settings)
 		assert.Len(t, data.Roles, 2)
 	})
 }

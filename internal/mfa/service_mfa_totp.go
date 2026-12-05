@@ -58,7 +58,7 @@ func (s *mfaService) BeginTOTPEnrollment(ctx context.Context, userID int64) (*TO
 		Issuer:      issuer,
 		AccountName: user.Email,
 		Digits:      digits,
-		Period:      uint(period),
+		Period:      uint(period), // #nosec G115 -- period is a positive policy value of seconds
 	})
 	if err != nil {
 		span.RecordError(err)

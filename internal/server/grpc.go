@@ -77,7 +77,7 @@ func startGRPCServerOn(ctx context.Context, application *Application, addr strin
 			"enable_provisioning_with", "CONTROL_PLANE_ENABLED=true")
 		return nil
 	}
-	lis, err := net.Listen("tcp", addr)
+	lis, err := (&net.ListenConfig{}).Listen(ctx, "tcp", addr)
 	if err != nil {
 		return fmt.Errorf("gRPC failed to listen on %s: %w", addr, err)
 	}

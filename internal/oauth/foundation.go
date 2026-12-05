@@ -43,19 +43,19 @@ const (
 	GrantTypeRefreshToken      = "refresh_token"
 
 	GrantTypeDeviceCode    = "urn:ietf:params:oauth:grant-type:device_code"
-	GrantTypeTokenExchange = "urn:ietf:params:oauth:grant-type:token-exchange"
-	GrantTypeCIBA          = "urn:openid:params:grant-type:ciba" // CIBA Core §10.1; what the clients CHECK, discovery and the token route use
+	GrantTypeTokenExchange = "urn:ietf:params:oauth:grant-type:token-exchange" // #nosec G101 -- a protocol identifier or name, not a credential
+	GrantTypeCIBA          = "urn:openid:params:grant-type:ciba"               // CIBA Core §10.1; what the clients CHECK, discovery and the token route use
 
 	TokenAuthMethodSecretBasic = "client_secret_basic"
 	TokenAuthMethodSecretPost  = "client_secret_post"
 	TokenAuthMethodNone        = "none"
 
-	TokenAuthMethodPrivateKeyJWT   = "private_key_jwt"
+	TokenAuthMethodPrivateKeyJWT   = "private_key_jwt" // #nosec G101 -- a protocol identifier or name, not a credential
 	TokenAuthMethodClientSecretJWT = "client_secret_jwt"
 	// Accepted by the client registry and its CHECK constraint, but there is no
 	// certificate-binding implementation behind them yet.
-	TokenAuthMethodTLSClientAuth           = "tls_client_auth"
-	TokenAuthMethodSelfSignedTLSClientAuth = "self_signed_tls_client_auth"
+	TokenAuthMethodTLSClientAuth           = "tls_client_auth"             // #nosec G101 -- a protocol identifier or name, not a credential
+	TokenAuthMethodSelfSignedTLSClientAuth = "self_signed_tls_client_auth" // #nosec G101 -- a protocol identifier or name, not a credential
 
 	ResponseTypeCode = "code"
 )

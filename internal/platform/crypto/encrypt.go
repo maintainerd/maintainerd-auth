@@ -140,9 +140,9 @@ const (
 	PurposeClientSecret    = "clients.secret"
 	PurposeIdPClientSecret = "identity_providers.provider_client_secret_encrypted"
 	PurposeWebhookSecret   = "webhook_endpoints.secret_encrypted"
-	PurposeEmailPassword   = "email_config.password_encrypted"
-	PurposeSMSAuthToken    = "sms_config.auth_token_encrypted"
-	PurposeTOTPSecret      = "user_mfa_totp_secrets.secret"
+	PurposeEmailPassword   = "email_config.password_encrypted" // #nosec G101 -- an at-rest AAD purpose label, not a credential
+	PurposeSMSAuthToken    = "sms_config.auth_token_encrypted" // #nosec G101 -- an at-rest AAD purpose label, not a credential
+	PurposeTOTPSecret      = "user_mfa_totp_secrets.secret"    // #nosec G101 -- an at-rest AAD purpose label, not a credential
 )
 
 // AtRestContext is the AAD for a stored secret: purpose names the table and

@@ -140,7 +140,7 @@ func RefreshTokenFromRequest(r *http.Request) string {
 // refreshTokenCookiePath scopes the refresh-token cookie to the refresh
 // endpoint only, so it is never sent on ordinary API requests. It must match the
 // mounted route path (POST /api/v1/refresh-token).
-const refreshTokenCookiePath = "/api/v1/refresh-token"
+const refreshTokenCookiePath = "/api/v1/refresh-token" // #nosec G101 -- a cookie path, not a credential
 
 type authCookieOptions struct {
 	Secure        *bool

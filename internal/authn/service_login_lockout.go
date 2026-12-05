@@ -18,7 +18,7 @@ func (s *loginService) checkLockout(ctx context.Context, tenantID int64, identif
 	}
 	locked, err := s.lockoutRepo.IsLocked(ctx, tenantID, identifier)
 	if err != nil {
-		return nil
+		return nil //nolint:nilerr // fails open on a lockout-store error; the password check still runs (flagged in TST-024)
 	}
 	if locked {
 		return apperror.NewUnauthorizedWithCode("account_locked", "account is temporarily locked due to too many failed login attempts")

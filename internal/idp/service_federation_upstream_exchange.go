@@ -17,9 +17,9 @@ import (
 
 // RFC 8693 token type URIs an upstream subject_token may carry (IDP-029).
 const (
-	UpstreamTokenTypeAccessToken = "urn:ietf:params:oauth:token-type:access_token"
-	UpstreamTokenTypeJWT         = "urn:ietf:params:oauth:token-type:jwt"
-	UpstreamTokenTypeIDToken     = "urn:ietf:params:oauth:token-type:id_token"
+	UpstreamTokenTypeAccessToken = "urn:ietf:params:oauth:token-type:access_token" // #nosec G101 -- a protocol identifier or name, not a credential
+	UpstreamTokenTypeJWT         = "urn:ietf:params:oauth:token-type:jwt"          // #nosec G101 -- a protocol identifier or name, not a credential
+	UpstreamTokenTypeIDToken     = "urn:ietf:params:oauth:token-type:id_token"     // #nosec G101 -- a protocol identifier or name, not a credential
 )
 
 // UpstreamTokenExchangeInput is an RFC 8693 exchange at /oauth/token of a token

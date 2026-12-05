@@ -19,7 +19,7 @@ const (
 	StatusRevoked  = "revoked"
 
 	// Token types (UserToken.TokenType)
-	TokenTypeEmailVerification = "user:email:verification"
+	TokenTypeEmailVerification = "user:email:verification" // #nosec G101 -- a protocol identifier or name, not a credential
 	TokenTypePasswordReset     = "user:password:reset"
 	TokenTypeMagicLink         = "user:magic_link"
 	TokenTypeSession           = "user:session"

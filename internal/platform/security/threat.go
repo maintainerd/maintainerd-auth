@@ -71,7 +71,7 @@ func CheckRegistrationRateLimit(ctx context.Context, tenantID int64, ip string, 
 	key := registrationRateLimitKey(tenantID, ip)
 	count, err := rateLimiterClient.Incr(ctx, key).Result()
 	if err != nil {
-		return nil
+		return nil //nolint:nilerr // the limiter store is down: fail open for availability (flagged in TST-024)
 	}
 	if count == 1 {
 		_ = rateLimiterClient.Expire(ctx, key, time.Hour).Err()

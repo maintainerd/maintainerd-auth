@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"time"
@@ -21,7 +22,11 @@ var healthcheckURLs = []string{
 func runHealthcheck(urls []string) error {
 	client := &http.Client{Timeout: 4 * time.Second}
 	for _, u := range urls {
-		resp, err := client.Get(u) // #nosec G107 -- fixed localhost probe URLs
+		req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, u, nil) // #nosec G107 -- fixed localhost probe URLs
+		if err != nil {
+			return err
+		}
+		resp, err := client.Do(req)
 		if err != nil {
 			return err
 		}

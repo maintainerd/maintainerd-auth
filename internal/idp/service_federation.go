@@ -685,7 +685,7 @@ func identityToDTO(ui *UserIdentity) *IdentityDTO {
 // discovery and a JWKS endpoint validation. It uses the SSRF-safe
 // idpHTTPClient (http_client.go) so external probes cannot reach local
 // network resources.
-func (s *federationService) TestConnection(_ context.Context, req TestConnectionRequestDTO) (*TestConnectionResultDTO, error) {
+func (s *federationService) TestConnection(ctx context.Context, req TestConnectionRequestDTO) (*TestConnectionResultDTO, error) {
 	client := idpHTTPClientFactory()
 	result := &TestConnectionResultDTO{Success: true}
 
@@ -700,7 +700,7 @@ func (s *federationService) TestConnection(_ context.Context, req TestConnection
 
 	// 1) OIDC Discovery
 	wellKnownURL := strings.TrimRight(req.DiscoveryURL, "/") + "/.well-known/openid-configuration"
-	resp, err := client.Get(wellKnownURL)
+	resp, err := getWithContext(ctx, client, wellKnownURL)
 	if err != nil {
 		addCheck("OIDC discovery", wellKnownURL, false, fmt.Errorf("GET failed: %w", err))
 		return result, nil
@@ -738,7 +738,7 @@ func (s *federationService) TestConnection(_ context.Context, req TestConnection
 	}
 
 	// 3) JWKS probe
-	jwksResp, err := client.Get(metadata.JWKSURI)
+	jwksResp, err := getWithContext(ctx, client, metadata.JWKSURI)
 	if err != nil {
 		addCheck("JWKS probe", metadata.JWKSURI, false, fmt.Errorf("GET failed: %w", err))
 		return result, nil
@@ -760,4 +760,13 @@ func (s *federationService) TestConnection(_ context.Context, req TestConnection
 	addCheck("JWKS probe", metadata.JWKSURI, true, nil)
 
 	return result, nil
+}
+
+// getWithContext is client.Get bound to ctx, so a cancelled request stops the probe.
+func getWithContext(ctx context.Context, client *http.Client, url string) (*http.Response, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	if err != nil {
+		return nil, err
+	}
+	return client.Do(req)
 }

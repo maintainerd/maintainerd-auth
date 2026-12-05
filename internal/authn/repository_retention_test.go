@@ -20,7 +20,7 @@ func TestUserLockoutRepository_DeleteStale(t *testing.T) {
 		WillReturnResult(sqlmock.NewResult(0, 5))
 	mock.ExpectCommit()
 
-	n, err := NewUserLockoutRepository(db).DeleteStale(context.Background(), time.Now())
+	n, err := NewUserLockoutRepository(db, nil).DeleteStale(context.Background(), time.Now())
 	require.NoError(t, err)
 	assert.Equal(t, int64(5), n)
 	assert.NoError(t, mock.ExpectationsWereMet())

@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/authevent"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/clock"
 	platformjwt "github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
@@ -135,7 +136,7 @@ func (s *loginService) loginMFAChallengeResponse(ctx context.Context, user *User
 		}
 		if graceDays > 0 {
 			deadline := user.CreatedAt.AddDate(0, 0, graceDays)
-			if time.Now().Before(deadline) {
+			if clock.Now(s.clock).Before(deadline) {
 				return nil, nil
 			}
 		}

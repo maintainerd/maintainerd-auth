@@ -58,6 +58,6 @@ func (o *OAuthDeviceCode) BeforeCreate(_ *gorm.DB) error {
 	return nil
 }
 
-func (o *OAuthDeviceCode) IsExpired() bool {
-	return time.Now().After(o.ExpiresAt)
+func (o *OAuthDeviceCode) IsExpired(now time.Time) bool {
+	return now.After(o.ExpiresAt)
 }

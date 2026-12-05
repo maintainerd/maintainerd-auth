@@ -5,11 +5,11 @@ import (
 	"crypto/subtle"
 	"errors"
 	"log/slog"
-	"time"
 
 	"github.com/maintainerd/maintainerd-auth/internal/authevent"
 	"github.com/maintainerd/maintainerd-auth/internal/notifier"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/clock"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/email"
 	"github.com/maintainerd/maintainerd-auth/internal/secpolicy"
@@ -48,7 +48,7 @@ func (s *mfaService) EnrollEmailOTP(ctx context.Context, userID int64, emailAddr
 		Channel:   "email",
 		Recipient: emailAddr,
 		OTPHash:   otpHash,
-		ExpiresAt: time.Now().Add(smsStepUpTTL),
+		ExpiresAt: clock.Now(s.clock).Add(smsStepUpTTL),
 	}
 	if _, err := s.smsOtpRepo.Create(ctx, otpRecord); err != nil {
 		return apperror.NewInternal("failed to store email OTP", err)
@@ -125,7 +125,7 @@ func (s *mfaService) VerifyEmailOTP(ctx context.Context, userID int64, emailAddr
 		return apperror.NewInternal("failed to mark email OTP used", err)
 	}
 
-	now := time.Now()
+	now := clock.Now(s.clock)
 	record.IsVerified = true
 	record.VerifiedAt = &now
 	if err := s.emailOTPRepo.Save(ctx, record); err != nil {

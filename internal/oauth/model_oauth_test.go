@@ -140,16 +140,26 @@ func TestOAuthProjectionTableNames(t *testing.T) {
 }
 
 func TestOAuthModelExpiryAndActiveStates(t *testing.T) {
-	past := time.Now().Add(-time.Second)
-	future := time.Now().Add(time.Second)
+	// Boundary at the expiry instant T: alive at T-1s and at T, expired at T+1s.
+	exp := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
+	before, at, after := exp.Add(-time.Second), exp, exp.Add(time.Second)
 
-	assert.True(t, (&OAuthAuthorizationCode{ExpiresAt: past}).IsExpired())
-	assert.False(t, (&OAuthAuthorizationCode{ExpiresAt: future}).IsExpired())
-	assert.True(t, (&OAuthCIBARequest{ExpiresAt: past}).IsExpired())
-	assert.False(t, (&OAuthDeviceCode{ExpiresAt: future}).IsExpired())
-	assert.True(t, (&OAuthPARRequest{ExpiresAt: past}).IsExpired())
+	type expirer interface{ IsExpired(time.Time) bool }
+	for name, m := range map[string]expirer{
+		"auth code":         &OAuthAuthorizationCode{ExpiresAt: exp},
+		"refresh token":     &OAuthRefreshToken{ExpiresAt: exp},
+		"par request":       &OAuthPARRequest{ExpiresAt: exp},
+		"device code":       &OAuthDeviceCode{ExpiresAt: exp},
+		"ciba request":      &OAuthCIBARequest{ExpiresAt: exp},
+		"consent challenge": &OAuthConsentChallenge{ExpiresAt: exp},
+		"authorize request": &OAuthAuthorizeRequest{ExpiresAt: exp},
+	} {
+		assert.False(t, m.IsExpired(before), name+" at T-1s")
+		assert.False(t, m.IsExpired(at), name+" at T")
+		assert.True(t, m.IsExpired(after), name+" at T+1s")
+	}
 
-	assert.True(t, (&OAuthRefreshToken{ExpiresAt: future}).IsActive())
-	assert.False(t, (&OAuthRefreshToken{ExpiresAt: past}).IsActive())
-	assert.False(t, (&OAuthRefreshToken{ExpiresAt: future, IsRevoked: true}).IsActive())
+	assert.True(t, (&OAuthRefreshToken{ExpiresAt: exp}).IsActive(at))
+	assert.False(t, (&OAuthRefreshToken{ExpiresAt: exp}).IsActive(after))
+	assert.False(t, (&OAuthRefreshToken{ExpiresAt: exp, IsRevoked: true}).IsActive(before))
 }

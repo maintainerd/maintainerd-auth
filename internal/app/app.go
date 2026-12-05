@@ -19,6 +19,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/notifier"
 	"github.com/maintainerd/maintainerd-auth/internal/oauth"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/cache"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/clock"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/secpolicy"
@@ -186,9 +187,11 @@ func (a *App) Shutdown() {
 // internal/server builds the handlers, except the two webhook management
 // handlers, which need the delivery path built here.
 func NewApp(ctx context.Context, db *gorm.DB, redisClient *redis.Client) (*App, error) {
-	r := initRepos(db)
+	// The one clock every expiry, TTL and grace-window decision reads (TST-027).
+	clk := clock.Clock(clock.Real{})
+	r := initRepos(db, clk)
 	appCache := cache.New(redisClient)
-	s, err := initServices(ctx, db, r, appCache, redisClient)
+	s, err := initServices(ctx, db, r, appCache, redisClient, clk)
 	if err != nil {
 		return nil, fmt.Errorf("service init failed: %w", err)
 	}

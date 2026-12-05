@@ -13,6 +13,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/authevent"
 	"github.com/maintainerd/maintainerd-auth/internal/notifier"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/clock"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/email"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/geoip"
@@ -131,6 +132,7 @@ type MFAService interface {
 }
 
 type mfaService struct {
+	clock               clock.Clock
 	db                  *gorm.DB
 	userRepo            UserRepository
 	mfaTotpRepo         UserMFATOTPSecretRepository
@@ -153,6 +155,7 @@ func (s *mfaService) SetGeoResolver(r geoip.Resolver) { s.geo = r }
 // NewMFAService constructs a MFAService.
 func NewMFAService(
 	db *gorm.DB,
+	clk clock.Clock,
 	userRepo UserRepository,
 	mfaTotpRepo UserMFATOTPSecretRepository,
 	mfaWebAuthnCredRepo UserMFAWebAuthnCredentialRepository,
@@ -166,6 +169,7 @@ func NewMFAService(
 	minter AccessTokenMinter,
 ) MFAService {
 	return &mfaService{
+		clock:               clk,
 		db:                  db,
 		userRepo:            userRepo,
 		mfaTotpRepo:         mfaTotpRepo,
@@ -465,7 +469,7 @@ func logMFAChange(ctx context.Context, events authevent.AuthEventService, db *go
 // (the TOTP/WebAuthn triggers handle those two). Set-once: only writes when the
 // column is still NULL.
 func (s *mfaService) ensureMFAFlag(ctx context.Context, userID int64) {
-	now := time.Now()
+	now := clock.Now(s.clock)
 	s.db.Model(&User{}).Where("user_id = ? AND first_mfa_enrolled_at IS NULL", userID).
 		Update("first_mfa_enrolled_at", now)
 }

@@ -14,6 +14,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/mfa"
 	"github.com/maintainerd/maintainerd-auth/internal/notifier"
 	"github.com/maintainerd/maintainerd-auth/internal/oauth"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/clock"
 	"github.com/maintainerd/maintainerd-auth/internal/secpolicy"
 	"github.com/maintainerd/maintainerd-auth/internal/tenant"
 	"github.com/maintainerd/maintainerd-auth/internal/user"
@@ -98,7 +99,7 @@ type repos struct {
 	oauthDPoPNonceRepo        oauth.OAuthDPoPNonceRepository
 }
 
-func initRepos(db *gorm.DB) *repos {
+func initRepos(db *gorm.DB, clk clock.Clock) *repos {
 	return &repos{
 		serviceRepo:               iam.NewServiceRepository(db),
 		apiRepo:                   iam.NewAPIRepository(db),
@@ -158,7 +159,7 @@ func initRepos(db *gorm.DB) *repos {
 		totpSecretRepo:            mfa.NewUserMFATOTPSecretRepository(db),
 		mfaWebAuthnCredRepo:       mfa.NewUserMFAWebAuthnCredentialRepository(db),
 		userPasswordHistoryRepo:   user.NewUserPasswordHistoryRepository(db),
-		userLockoutRepo:           authn.NewUserLockoutRepository(db),
+		userLockoutRepo:           authn.NewUserLockoutRepository(db, clk),
 		userSessionRepo:           authn.NewUserSessionRepository(db),
 		userConsentRepo:           user.NewUserConsentRepository(db),
 		userTrustedDeviceRepo:     user.NewUserTrustedDeviceRepository(db),

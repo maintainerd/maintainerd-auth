@@ -13,6 +13,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/authevent"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/cache"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/clock"
 	platformjwt "github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
@@ -73,6 +74,7 @@ type MFATrustedDeviceAuthenticator interface {
 }
 
 type loginService struct {
+	clock                clock.Clock
 	db                   *gorm.DB
 	clientRepo           ClientRepository
 	tenants              TenantResolver
@@ -111,6 +113,8 @@ type LoginServiceDeps struct {
 	LockoutRepo          UserLockoutRepository
 	TokenRevoker         AccessTokenRevoker
 	Minter               AccessTokenMinter
+	// Clock reads the time for expiry and lockout decisions; nil is the wall clock.
+	Clock clock.Clock
 }
 
 // NewLoginService builds the login service, or reports the first missing
@@ -141,6 +145,7 @@ func NewLoginService(d LoginServiceDeps) (LoginService, error) {
 		}
 	}
 	return &loginService{
+		clock:                d.Clock,
 		db:                   d.DB,
 		clientRepo:           d.ClientRepo,
 		tenants:              d.Tenants,
@@ -234,7 +239,7 @@ func (s *loginService) LoginPublic(ctx context.Context, usernameOrEmail, passwor
 		}
 		span.End()
 	}()
-	startTime := time.Now()
+	startTime := clock.Now(s.clock)
 
 	// Resolve client early for rate-limiting scope and threat detection.
 	resolvedClient, resolveErr := resolvePublicClient(ctx, s.tenants, s.clientRepo, clientID, tenantID)
@@ -486,7 +491,7 @@ func (s *loginService) checkPasswordExpiry(ctx context.Context, user *User, tena
 		return
 	}
 	deadline := user.PasswordChangedAt.AddDate(0, 0, policy.ExpiryDays)
-	if time.Now().After(deadline) {
+	if clock.Now(s.clock).After(deadline) {
 		user.ForcePasswordChange = true
 		if _, err := s.userRepo.UpdateByID(ctx, user.UserID, map[string]any{"force_password_change": true}); err != nil {
 			slog.Warn("failed to set force_password_change", "user_id", user.UserID, "err", err)
@@ -498,7 +503,7 @@ func (s *loginService) checkTemporaryPasswordExpiry(ctx context.Context, user *U
 	if user == nil || !user.ForcePasswordChange || user.TemporaryPasswordExpiresAt == nil {
 		return nil
 	}
-	if time.Now().Before(*user.TemporaryPasswordExpiresAt) {
+	if clock.Now(s.clock).Before(*user.TemporaryPasswordExpiresAt) {
 		return nil
 	}
 	slog.Warn("temporary password expired", "user_id", user.UserID, "tenant_id", tenantID)
@@ -721,7 +726,7 @@ func (s *loginService) generateTokenResponseForSession(ctx context.Context, sub 
 		return nil, err
 	}
 
-	resp := buildLoginTokenResponse(accessToken, idToken, refreshToken, time.Now().Unix())
+	resp := buildLoginTokenResponse(accessToken, idToken, refreshToken, clock.Now(s.clock).Unix())
 	applyLoginCookiePolicy(resp, policy)
 	if policy.AccessTokenTTLSeconds > 0 {
 		resp.ExpiresIn = int64(policy.AccessTokenTTLSeconds)
@@ -786,7 +791,7 @@ func (s *loginService) updateLoginTimestamps(ctx context.Context, user *User) {
 	if user == nil || user.UserID == 0 || s.userRepo == nil {
 		return
 	}
-	now := time.Now()
+	now := clock.Now(s.clock)
 	if _, err := s.userRepo.UpdateByID(ctx, user.UserID, map[string]any{
 		"last_login_at": now,
 		"login_count":   gorm.Expr("login_count + 1"),

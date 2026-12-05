@@ -10,9 +10,9 @@ import (
 func TestOAuthServiceConstructors(t *testing.T) {
 	db, _ := newMockDB(t)
 
-	assert.IsType(t, &oauthCIBAService{}, NewOAuthCIBAService(db, &mockClientRepo{}, &mockOAuthCIBARepo{}, &mockUserRepo{}, &mockUserIdentityRepo{}, &mockOAuthRefreshTokenRepo{}, &mockAuthEventService{}, jwt.Minter{}))
-	assert.IsType(t, &oauthDeviceService{}, NewOAuthDeviceService(db, &mockClientRepo{}, &mockOAuthDeviceCodeRepo{}, &mockUserRepo{}, &mockUserIdentityRepo{}, &mockOAuthRefreshTokenRepo{}, &mockAuthEventService{}, jwt.Minter{}))
-	assert.IsType(t, &oauthPARService{}, NewOAuthPARService(db, &mockClientRepo{}, &mockClientURIRepo{}, &mockOAuthPARRepo{}, &mockAuthEventService{}))
+	assert.IsType(t, &oauthCIBAService{}, NewOAuthCIBAService(db, nil, &mockClientRepo{}, &mockOAuthCIBARepo{}, &mockUserRepo{}, &mockUserIdentityRepo{}, &mockOAuthRefreshTokenRepo{}, &mockAuthEventService{}, jwt.Minter{}))
+	assert.IsType(t, &oauthDeviceService{}, NewOAuthDeviceService(db, nil, &mockClientRepo{}, &mockOAuthDeviceCodeRepo{}, &mockUserRepo{}, &mockUserIdentityRepo{}, &mockOAuthRefreshTokenRepo{}, &mockAuthEventService{}, jwt.Minter{}))
+	assert.IsType(t, &oauthPARService{}, NewOAuthPARService(db, nil, &mockClientRepo{}, &mockClientURIRepo{}, &mockOAuthPARRepo{}, &mockAuthEventService{}))
 	assert.IsType(t, &oauthRegisterService{}, NewOAuthRegisterService(db, &mockClientRepo{}, &mockClientURIRepo{}, &mockTenantRepo{}, &mockAuthEventService{}))
 	assert.IsType(t, &oauthSessionService{}, NewOAuthSessionService(db, &mockClientRepo{}, &mockUserRepo{}, &mockOAuthRefreshTokenRepo{}, &mockAuthEventService{}, nil))
 	assert.IsType(t, &oauthTokenExchangeService{}, NewOAuthTokenExchangeService(db, &mockClientRepo{}, &mockUserRepo{}, &mockAuthEventService{}, nil, nil, jwt.Minter{}))

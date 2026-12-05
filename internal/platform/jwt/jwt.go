@@ -15,6 +15,7 @@ import (
 	"time"
 
 	jwtlib "github.com/golang-jwt/jwt/v5"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/clock"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
@@ -462,6 +463,9 @@ type AccessTokenOptions struct {
 
 	// ExtraClaims are merged into the access token after standard claims.
 	ExtraClaims map[string]any
+
+	// Clock stamps iat/nbf/exp. Nil is the wall clock.
+	Clock clock.Clock
 }
 
 // RefreshTokenOptions carries optional per-issuance parameters for refresh tokens.
@@ -494,6 +498,9 @@ type RefreshTokenOptions struct {
 	// AuthTime is the original authentication time, carried through refresh so
 	// rotation never makes the session look freshly authenticated.
 	AuthTime time.Time
+
+	// Clock stamps iat/nbf/exp. Nil is the wall clock.
+	Clock clock.Clock
 }
 
 // GenerateAccessToken is the standard (Bearer) entry point for access token
@@ -585,7 +592,11 @@ func GenerateAccessTokenWithOptionsContext(
 	// Generate secure JTI (ISO27001 A.10.1.1)
 	jti := generateSecureJTI()
 
-	now := time.Now()
+	var clk clock.Clock
+	if opts != nil {
+		clk = opts.Clock
+	}
+	now := clock.Now(clk)
 	ttl := AccessTokenTTL
 	if opts != nil && opts.AccessTokenTTL > 0 {
 		ttl = opts.AccessTokenTTL
@@ -792,6 +803,10 @@ type IDTokenParams struct {
 	// §2.1 makes sid REQUIRED in the ID Token for exactly that reason, and the
 	// discovery document already advertises it in claims_supported.
 	SessionID string
+
+	// Clock stamps iat/exp (and auth_time when AuthTime is zero). Nil is the
+	// wall clock.
+	Clock clock.Clock
 }
 
 // computeAtHash derives the at_hash claim from an access token: the base64url
@@ -871,7 +886,11 @@ func generateIDTokenWithContext(ctx context.Context, userUUID, issuer, clientID,
 	// Generate secure JTI
 	jti := generateSecureJTI()
 
-	now := time.Now()
+	var clk clock.Clock
+	if params != nil {
+		clk = params.Clock
+	}
+	now := clock.Now(clk)
 	// auth_time is the authentication event, not this issuance. See
 	// IDTokenParams.AuthTime — falling back to now is only correct when the token
 	// IS the product of a fresh authentication.
@@ -1011,7 +1030,11 @@ func GenerateRefreshTokenWithOptionsContext(ctx context.Context, userUUID, issue
 	// Generate secure JTI
 	jti := generateSecureJTI()
 
-	now := time.Now()
+	var clk clock.Clock
+	if opts != nil {
+		clk = opts.Clock
+	}
+	now := clock.Now(clk)
 	ttl := RefreshTokenTTL
 	if opts != nil && opts.RefreshTokenTTL > 0 {
 		ttl = opts.RefreshTokenTTL
@@ -1250,12 +1273,26 @@ func ValidateToken(tokenString string) (jwtlib.MapClaims, error) {
 }
 
 func ValidateTokenWithContext(ctx context.Context, tokenString string) (jwtlib.MapClaims, error) {
+	return Validator{}.ValidateToken(ctx, tokenString)
+}
+
+// Validator validates this server's tokens against an injected clock. The
+// zero value uses the wall clock; the package-level Validate* functions are
+// that zero value.
+type Validator struct {
+	Clock clock.Clock
+}
+
+// ValidateToken is ValidateTokenWithContext with the validator's clock.
+func (v Validator) ValidateToken(ctx context.Context, tokenString string) (jwtlib.MapClaims, error) {
 	// Small fixed clock-skew tolerance. See tokenValidationLeeway for why this
 	// is not a per-tenant value.
 	// golang-jwt reads "exp":0 as not set; a token without a real expiry
 	// must not validate forever.
-	return validateToken(ctx, tokenString, jwtlib.WithLeeway(tokenValidationLeeway), jwtlib.WithExpirationRequired())
+	return validateToken(ctx, tokenString, jwtlib.WithLeeway(tokenValidationLeeway), jwtlib.WithExpirationRequired(), jwtlib.WithTimeFunc(v.now))
 }
+
+func (v Validator) now() time.Time { return clock.Now(v.Clock) }
 
 // ValidateIDTokenHint validates an RP-Initiated Logout id_token_hint: signature,
 // key, issuer and required claims as usual, but an expired token is accepted.

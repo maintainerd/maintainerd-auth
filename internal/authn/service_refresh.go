@@ -12,6 +12,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/cache"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/clock"
 	platformjwt "github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
@@ -179,7 +180,7 @@ func (s *loginService) RefreshToken(ctx context.Context, refreshToken string, se
 		return nil, err
 	}
 
-	resp := buildLoginTokenResponse(accessToken, idToken, newRefreshToken, time.Now().Unix())
+	resp := buildLoginTokenResponse(accessToken, idToken, newRefreshToken, clock.Now(s.clock).Unix())
 	applyLoginCookiePolicy(resp, policy)
 	if policy.AccessTokenTTLSeconds > 0 {
 		resp.ExpiresIn = int64(policy.AccessTokenTTLSeconds)
@@ -366,7 +367,7 @@ func (s *loginService) rejectRefreshReuse(ctx context.Context, refreshToken stri
 			ClientID:  middleware.StringClaim(claims, "client_id"),
 			ClientIP:  middleware.ClientIPFromContext(ctx),
 			UserAgent: middleware.UserAgentFromContext(ctx),
-			Timestamp: time.Now(),
+			Timestamp: clock.Now(s.clock),
 			Details:   "Refresh token reuse detected outside the rotation overlap window; token family revoked",
 			Severity:  "HIGH",
 		})

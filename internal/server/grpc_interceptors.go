@@ -309,7 +309,7 @@ func authenticateAndAuthorizeGRPC(ctx context.Context, application *Application,
 	if !limiter.Allow(grpcPrincipalKey(claims), time.Now()) {
 		return ctx, status.Error(codes.ResourceExhausted, "rate limit exceeded")
 	}
-	if grpcRequiresStepUp(method, caller.delegatedUser != "") && (claims.ACR != jwt.ACRLevel2 || !middleware.StepUpIsFresh(claims, middleware.DefaultStepUpTTLSeconds)) {
+	if grpcRequiresStepUp(method, caller.delegatedUser != "") && (claims.ACR != jwt.ACRLevel2 || !middleware.StepUpIsFresh(claims, middleware.DefaultStepUpTTLSeconds, time.Now())) {
 		return ctx, status.Error(codes.PermissionDenied, "step-up authentication required")
 	}
 	if permission != "" {

@@ -169,7 +169,7 @@ func TestAuthCodeMarkUsed_ExactlyOneConcurrentWinner(t *testing.T) {
 // call observes the transition to locked (TST-001 case 8).
 func TestLockoutRecordFailure_ConcurrentAttemptsLockOnce(t *testing.T) {
 	a := seedTenant(t)
-	repo := authn.NewUserLockoutRepository(env.DB)
+	repo := authn.NewUserLockoutRepository(env.DB, nil)
 	rules := authn.LockoutRules{MaxAttempts: 5, BaseDuration: 15 * time.Minute, ObservationWindow: time.Hour, AutoUnlock: true}
 	identifier := "victim@" + uuid.NewString()[:8] + ".test"
 

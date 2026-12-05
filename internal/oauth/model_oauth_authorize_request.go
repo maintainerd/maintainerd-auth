@@ -54,8 +54,8 @@ func (r *OAuthAuthorizeRequest) BeforeCreate(_ *gorm.DB) error {
 	return nil
 }
 
-func (r *OAuthAuthorizeRequest) IsExpired() bool {
-	return time.Now().After(r.ExpiresAt)
+func (r *OAuthAuthorizeRequest) IsExpired(now time.Time) bool {
+	return now.After(r.ExpiresAt)
 }
 
 func (r *OAuthAuthorizeRequest) IsConsumed() bool {

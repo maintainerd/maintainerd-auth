@@ -15,6 +15,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/authevent"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/cache"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/clock"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
@@ -78,6 +79,7 @@ type SessionValidator interface {
 }
 
 type oauthTokenService struct {
+	clock               clock.Clock
 	db                  *gorm.DB
 	clientRepo          ClientRepository
 	authCodeRepo        OAuthAuthorizationCodeRepository
@@ -96,6 +98,7 @@ type oauthTokenService struct {
 // NewOAuthTokenService creates a new OAuthTokenService.
 func NewOAuthTokenService(
 	db *gorm.DB,
+	clk clock.Clock,
 	clientRepo ClientRepository,
 	authCodeRepo OAuthAuthorizationCodeRepository,
 	refreshTokenRepo OAuthRefreshTokenRepository,
@@ -111,6 +114,7 @@ func NewOAuthTokenService(
 		settings = securitySettingRepo[0]
 	}
 	return &oauthTokenService{
+		clock:               clk,
 		db:                  db,
 		clientRepo:          clientRepo,
 		authCodeRepo:        authCodeRepo,
@@ -209,7 +213,7 @@ func (s *oauthTokenService) exchangeAuthorizationCode(ctx context.Context, req O
 	}
 
 	// Check expiry.
-	if authCode.IsExpired() {
+	if authCode.IsExpired(clock.Now(s.clock)) {
 		span.SetStatus(codes.Error, "authorization code expired")
 		return nil, apperror.NewOAuthInvalidGrant("the authorization code has expired")
 	}
@@ -417,7 +421,7 @@ func (s *oauthTokenService) exchangeRefreshToken(ctx context.Context, req OAuthT
 	// compromised.
 	if storedToken.IsRevoked {
 		reuseInterval := oauthEffectiveSessionPolicy(ctx, s.securitySettingRepo, client).RefreshTokenReuseIntervalSeconds
-		if reuseInterval > 0 && storedToken.RevokedAt != nil && time.Since(*storedToken.RevokedAt) <= time.Duration(reuseInterval)*time.Second {
+		if reuseInterval > 0 && storedToken.RevokedAt != nil && clock.Now(s.clock).Sub(*storedToken.RevokedAt) <= time.Duration(reuseInterval)*time.Second {
 			span.SetStatus(codes.Error, "refresh token reused within grace interval")
 			return nil, apperror.NewOAuthInvalidGrant("the refresh token has already been used")
 		}
@@ -438,7 +442,7 @@ func (s *oauthTokenService) exchangeRefreshToken(ctx context.Context, req OAuthT
 	}
 
 	// Check expiry.
-	if storedToken.IsExpired() {
+	if storedToken.IsExpired(clock.Now(s.clock)) {
 		span.SetStatus(codes.Error, "refresh token expired")
 		return nil, apperror.NewOAuthInvalidGrant("the refresh token has expired")
 	}
@@ -585,7 +589,7 @@ func (s *oauthTokenService) exchangeRefreshToken(ctx context.Context, req OAuthT
 				TenantID:  client.TenantID,
 				Scope:     parseScopeFields(scope),
 				// Rotation slides the TTL but never past the family's end (OAU-026).
-				ExpiresAt:         refreshExpiry(rtTTL, storedToken.AbsoluteExpiresAt),
+				ExpiresAt:         refreshExpiry(clock.Now(s.clock), rtTTL, storedToken.AbsoluteExpiresAt),
 				AbsoluteExpiresAt: storedToken.AbsoluteExpiresAt,
 				SubjectType:       storedToken.SubjectType,
 				ACR:               storedToken.ACR,
@@ -970,7 +974,7 @@ func (s *oauthTokenService) introspectFor(ctx context.Context, req OAuthIntrospe
 	// carries the tenant it was issued for.
 	tokenHash := crypto.HashRefreshToken(req.Token)
 	storedRT, lookupErr := s.refreshTokenRepo.FindByTokenHash(ctx, tokenHash)
-	if lookupErr == nil && storedRT != nil && storedRT.IsActive() &&
+	if lookupErr == nil && storedRT != nil && storedRT.IsActive(clock.Now(s.clock)) &&
 		client != nil && storedRT.TenantID == client.TenantID {
 		resp := &OAuthIntrospectResponseDTO{
 			Active:    true,
@@ -1244,7 +1248,7 @@ func (s *oauthTokenService) generateTokens(ctx context.Context, sub string, user
 		// it is rotated (OAU-026).
 		var familyEnd *time.Time
 		if abs := oauthEffectiveSessionPolicy(ctx, s.securitySettingRepo, client).AbsoluteTimeoutSeconds; abs > 0 {
-			end := time.Now().Add(time.Duration(abs) * time.Second)
+			end := clock.Now(s.clock).Add(time.Duration(abs) * time.Second)
 			familyEnd = &end
 		}
 		newRT := &OAuthRefreshToken{
@@ -1254,7 +1258,7 @@ func (s *oauthTokenService) generateTokens(ctx context.Context, sub string, user
 			UserID:            user.UserID,
 			TenantID:          client.TenantID,
 			Scope:             parseScopeFields(scope),
-			ExpiresAt:         refreshExpiry(rtTTL, familyEnd),
+			ExpiresAt:         refreshExpiry(clock.Now(s.clock), rtTTL, familyEnd),
 			AbsoluteExpiresAt: familyEnd,
 			// RFC 9449 §5: bind the refresh token to the proofing key so a stolen
 			// token is useless without the private key that minted it.
@@ -1358,8 +1362,8 @@ func sessionlessFamily(rt *OAuthRefreshToken) *sessionlessGrant {
 }
 
 // refreshExpiry is now + ttl, but never later than the family's end.
-func refreshExpiry(ttl time.Duration, familyEnd *time.Time) time.Time {
-	exp := time.Now().Add(ttl)
+func refreshExpiry(now time.Time, ttl time.Duration, familyEnd *time.Time) time.Time {
+	exp := now.Add(ttl)
 	if familyEnd != nil && familyEnd.Before(exp) {
 		return *familyEnd
 	}

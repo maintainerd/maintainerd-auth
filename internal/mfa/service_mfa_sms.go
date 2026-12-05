@@ -6,11 +6,11 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"time"
 
 	"github.com/maintainerd/maintainerd-auth/internal/authevent"
 	"github.com/maintainerd/maintainerd-auth/internal/notifier"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/clock"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/email"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
@@ -60,7 +60,7 @@ func (s *mfaService) EnrollSMS(ctx context.Context, userID int64, phone string) 
 		Channel:   "sms",
 		Recipient: phone,
 		OTPHash:   otpHash,
-		ExpiresAt: time.Now().Add(smsStepUpTTL),
+		ExpiresAt: clock.Now(s.clock).Add(smsStepUpTTL),
 	}
 	if _, err := s.smsOtpRepo.Create(ctx, otpRecord); err != nil {
 		return apperror.NewInternal("failed to store SMS OTP", err)
@@ -132,7 +132,7 @@ func (s *mfaService) VerifySMS(ctx context.Context, userID int64, phone, code st
 		return apperror.NewInternal("failed to mark SMS OTP used", err)
 	}
 
-	now := time.Now()
+	now := clock.Now(s.clock)
 	record.IsVerified = true
 	record.VerifiedAt = &now
 	if _, err := s.mfaPhoneRepo.CreateOrUpdate(ctx, record); err != nil {

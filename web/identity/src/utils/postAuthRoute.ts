@@ -14,7 +14,7 @@
 
 import type { AccountEntity } from '@/services/api/auth/types'
 import type { TenantEntity } from '@/services/api/tenants/types'
-import { getRequestId, oauthLoginRoute, withRequestId } from '@/utils/oauthRedirect'
+import { getRequestId, oauthLoginRoute, safeAccountReturnTo, withRequestId } from '@/utils/oauthRedirect'
 
 export const VERIFY_EMAIL_ROUTE = '/email-verification'
 export const REGISTER_PROFILE_ROUTE = '/register/profile'
@@ -174,8 +174,12 @@ export function resolveGuardRedirect(ctx: GuardContext): string | null {
   // to the caller's callback URL. Without this, finishing a registration detour
   // (create profile / verify email) during an OAuth flow would be coerced to the
   // profile page before the continuation ran. Detour homes also carry the handle.
+  // An account page that asked for a fresh sign-in (UIX-115) is where the user
+  // goes once signed in, so the guard agrees with finishAuthStep instead of
+  // racing it to the account home.
+  const reauthReturn = safeAccountReturnTo(new URLSearchParams(search).get('return_to'))
   const authenticatedHome = home === LOGIN_SUCCESS_ROUTE
-    ? (pendingContinuation ? withRequestId(LOGIN_SUCCESS_ROUTE, requestId) : ACCOUNT_ROUTE)
+    ? (pendingContinuation ? withRequestId(LOGIN_SUCCESS_ROUTE, requestId) : reauthReturn ?? ACCOUNT_ROUTE)
     : withRequestId(home, requestId)
 
   if (access === 'home') {

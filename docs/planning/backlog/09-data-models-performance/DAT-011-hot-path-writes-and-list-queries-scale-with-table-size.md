@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (items 2, 6, 8 done; test-plan row 3, the 1M-row EXPLAIN load check, not run) |
+| Status | ✅ Done |
 | Type | Performance · Bug |
 | Severity | Medium |
 | Confidence | Confirmed (traced in code); plan-level effects (non-HOT updates, partition scans) are Likely — confirm with `EXPLAIN (ANALYZE, BUFFERS)` and `pg_stat_user_tables.n_tup_hot_upd` on a seeded DB |
@@ -59,7 +59,7 @@ None of these is a single outage. Together they mean throughput falls as data gr
 |---|---|---|---|
 | 1 | Paging auth events with `sort_by=event_type` returns every row exactly once | integration | ⬜ Todo |
 | 2 | Two requests within 60 s cause one session UPDATE | unit | ⬜ Todo |
-| 3 | `EXPLAIN` regression checks for the users list and token issuance on a seeded 1M-row DB | integration (load) | ⬜ Todo |
+| 3 | `EXPLAIN` regression checks for the users list and token issuance on a seeded 1M-row DB | integration (load) | ✅ Done |
 
 ## Related
 PLT-009 (partition drop ignores tenant retention), IAM-007 (REST PDP unreachable), DAT-014 (unused indexes), DAT-015 (FK columns without indexes).
@@ -96,3 +96,16 @@ Items 6 and 8 (owner decision D2): every REST list accepts `include_total=false`
 **Tests:** `internal/iam` TestServiceAuthorization_PolicySetCache (hit, per-key, invalidation by policy/role-policy/service-policy path, user context, tenant, TTL backstop, Redis down never fails open, corrupt entry, TTL 0, service bundle), TestResolvedPolicySet_RoundTrip, TestRoleService_DetachPolicy_InvalidatesPolicySets, policy Update/SetStatus/Delete and service AssignPolicy/RemovePolicy success cases assert the invalidation; `internal/platform/cache` TestPolicySets; `internal/platform/config` TestParsePDPPolicyCacheTTL; `internal/platform/database` TestPagination_IncludeTotal; `internal/platform/pagination` TestIncludeTotal, TestPaginatedResponseDTO_MarshalJSON; `internal/platform/middleware` TestIncludeTotalMiddleware; `internal/platform/grpcutil` TestPageProto, TestIncludeTotalUnaryInterceptor; integration TestListTotal_IncludeTotalFalseOmitsTheCount.
 
 **DB:** none
+
+## Fix 2026-12-05 (test-plan row 3)
+`tests/load/explain_test.go` (build tag `load`, `make test-load-plans`, nightly job **Query plans (1M rows)**) seeds 1,000,000 users across four tenants (50 / 30 / 19 / 1 %) on the real migrations, with a default profile and an identity per user, 600k sessions (a third revoked), 600k refresh tokens, 100k authorization codes and 3M auth events. It captures the SQL the real repositories send through a GORM dry-run session and runs `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)` on it. The test fails on a `Seq Scan` of a large table or a plan that uses none of the expected indexes. Covered: the users list (first page, page 50 and a status filter without a total; username and email filters, and the 1 % tenant, with a total); authorization code and refresh token by hash; a user's active refresh tokens for a client; a session by UUID, a user's active sessions and their count; the auth-event keyset page and first offset page.
+
+The harness lesson: in a dry run GORM does not reset `Statement.SQL`, so a `Find` after a `Count` on the same statement re-sends the COUNT. The recorder resets the SQL after capturing, as a real execution does. It also ignores the dry run GORM uses to render `IN (?)` subqueries.
+
+Findings at 1M users, fixed by editing the create migrations in place:
+- **Auth-event keyset page:** it walked every tenant's events by primary key and filtered by tenant, so its cost grew with the other tenants' volume (134 shared buffers, 1.2 ms for the 1 % tenant). New `idx_auth_events_tenant_event_id (tenant_id, auth_event_id DESC)` (060): 56 buffers, 0.4 ms.
+- **A tenant's exact user count** (users list with a total): a parallel `Seq Scan` of all users, 99 ms for a 10k-user tenant. New `idx_user_identities_tenant_user (tenant_id, user_id)` (030) and `idx_users_live_id (user_id) WHERE deleted_at IS NULL` (029) make it an index-only nested loop (46–76 ms), and the users list's tenant filter reads identities index-only on every page. A count stays O(tenant size); `include_total=false` (D2) remains the answer for very large tenants.
+- Everything else was already index-served: token lookups 3–4 buffers, session lookups 4–5 buffers (via `idx_user_sessions_last_active_at` / `idx_user_sessions_user_active`), users first page 65 buffers / 0.5 ms, page 50 5.9k buffers / 2.8 ms, trigram filters about 630 buffers / 11–16 ms.
+
+`TestIndexHygiene` passes with the new indexes. The integration harness and `server.NewTestRouters` also build under the `load` tag. `docs/operations/load-testing.md` §3 now points at the automated check instead of hand-written EXPLAINs.
+

@@ -180,7 +180,7 @@ A per-tenant `security_settings` row supplies session/token/MFA policy; effectiv
 - **DPoP (RFC 9449)**: any presented proof is validated (no silent bypass), access tokens get `token_type:DPoP` + `cnf.jkt`, refresh tokens are key-bound, and clients with `dpop_required` face the §8 server-nonce gate (`handler_token.go:69`, `:112`).
 - **Client-assertion hardening (RFC 7523)**: `aud` must exactly equal the AS issuer/endpoints (no prefix match), lifetime ≤5 min, `iss`/`sub` must equal `client_id`, single-use `jti`, ≥2048-bit RSA (`authentication.go:206`).
 - **Tenant isolation**: `/authorize` binds `client_id` to the request-host tenant (server-derived, hard-fail); introspection refuses cross-tenant tokens despite the shared signing key (`callerMayIntrospect:853`).
-- **JWTs are RS256 only**; `alg=none` and HS/RS confusion are rejected at verification; unknown `kid` fails (`internal/platform/jwt`, `conformance.md`). ID-token/claim-mapper reserved names are stripped so an operator mapper can't forge `sub`/`exp`/`permissions`.
+- **JWTs are RS256 only**; `alg=none` and HS/RS confusion are rejected at verification; unknown `kid` fails (`internal/platform/jwt`). ID-token/claim-mapper reserved names are stripped so an operator mapper can't forge `sub`/`exp`/`permissions`.
 - **Scope floor, not blanket**: an empty client allowlist grants only baseline OIDC scopes; unknown scopes are `invalid_scope` (`foundation.go:146`).
 - **Least disclosure**: refresh tokens and auth codes are stored hashed; introspection returns `active:false` (never a reason) for invalid/foreign tokens; discovery advertises only publicly reachable endpoints.
 - **Control-plane containment**: DCR and introspection are :8080-only (VPN); a nil internal handler panics rather than silently shipping an unreachable surface (`routes.go:214`).
@@ -188,6 +188,7 @@ A per-tenant `security_settings` row supplies session/token/MFA policy; effectiv
 
 ## Related
 
+- `../operations/conformance.md` — the nightly OpenID Foundation conformance run (plans, results, warning allow-list)
 - `./cryptography-and-keys.md` — DPoP proof validation, nonce gate, sender-constrained tokens (`internal/platform/dpop`)
 - `./cryptography-and-keys.md` — RS256 minting/verification, `kid` rotation, the `signing_keys` lifecycle & JWKS
 - `./clients.md` — the `clients` model, auth methods, redirect URIs, per-client OAuth policy

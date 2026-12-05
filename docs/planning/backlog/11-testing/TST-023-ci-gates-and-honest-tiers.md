@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (branch protection; ZAP, k6 and conformance nightly jobs) |
+| Status | 🟨 Partial (branch protection, an owner action; ZAP and k6 nightly jobs) |
 | Type | CI gate |
 | Severity | Medium |
 | Tier | Unit · Integration · E2E (pipeline) |
@@ -78,3 +78,9 @@ Left open: the branch-protection setting itself (admin), conformance/ZAP/k6 nigh
 - The nightly fuzz job carries each target's corpus between runs (TST-019).
 - The e2e tier grew to about 10 minutes (no `-race`, loaded machine); `make test-e2e` now uses `-timeout=35m` and the `e2e` job 40 minutes.
 Left: **owner action** — require "CI gate" on `main`/`develop` (a workflow cannot set it). The ZAP, k6 and conformance nightly jobs depend on TST-024, TST-026 and TST-016 (a deployed stack and external images) and are not added.
+
+## Fix 2026-12-05 (conformance nightly)
+- Case 10 (conformance part): `.github/workflows/nightly.yml` has a `conformance` job ("OpenID conformance") that runs `make conformance` (`tests/conformance/run.sh`, TST-016) and uploads `tests/conformance/results/` (JUnit, a summary and the suite's HTML exports) as `conformance-results`. A FAILED module or a WARNING missing from the allow-list fails the job.
+- Case 5: `make conformance` and `make test-load-plans` added. The latter is DAT-011 test-plan row 3, run nightly by the new `load-plans` job.
+- Left: **owner action**, require "CI gate" on `main`/`develop` (a workflow cannot set it). The ZAP and k6 nightly jobs depend on TST-024 and TST-026.
+

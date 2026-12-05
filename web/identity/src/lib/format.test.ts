@@ -19,6 +19,7 @@ describe('format (UIX-117): one Intl module, two locales', () => {
     expect(formatDateTime(AT, 'dateTimeSeconds', utc)).toBe('Dec 5, 2026, 3:04:05 PM')
     expect(formatDateTime(AT, 'dateTimeLong', utc)).toBe('December 5, 2026 at 3:04 PM')
     expect(formatDateTime(AT, 'dateTimeNumeric', utc)).toBe('12/5/2026, 3:04:05 PM')
+    expect(formatDateTime(AT, 'monthShort', utc)).toBe('Dec')
   })
 
   it('follows the active language: de-DE orders and punctuates its own way', async () => {

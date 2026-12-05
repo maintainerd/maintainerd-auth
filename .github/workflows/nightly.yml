@@ -138,3 +138,44 @@ jobs:
 
       - name: Every curated guard mutant is killed
         run: make mutation
+
+  # ─────────────────────────────────────────────────────────────────────────────
+  # Operator mutation testing (TST-020 cases 1, 3, 4, 6): every enabled operator
+  # on every line the package's tests cover. One job per security package; a
+  # package whose efficacy drops below its row in docs/testing/mutation-baseline.md
+  # fails. Accepted equivalent mutants live in scripts/mutation-waivers.txt.
+  # ─────────────────────────────────────────────────────────────────────────────
+  mutation-operators:
+    name: Mutation (${{ matrix.package }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        package:
+          - ./internal/platform/jwt
+          - ./internal/platform/middleware
+          - ./internal/platform/dpop
+          - ./internal/platform/crypto
+          - ./internal/oauth
+          - ./internal/authn
+          - ./internal/mfa
+          - ./internal/idp
+          - ./internal/federation
+          - ./internal/iam
+          - ./internal/client
+          - ./internal/webhook
+          - ./internal/server
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Go
+        uses: actions/setup-go@44694675825211faa026b3c33043df3e48a5fa00 # v6.0.0
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Efficacy does not fall below the baseline
+        run: go run ./scripts/mutate -gate docs/testing/mutation-baseline.md ${{ matrix.package }}

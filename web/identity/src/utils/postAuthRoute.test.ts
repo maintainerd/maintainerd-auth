@@ -107,6 +107,26 @@ describe('resolveGuardRedirect OAuth broker routing', () => {
       .toMatch(/^\/login\?/)
   })
 
+  // UIX-115: the guard must agree with finishAuthStep, or it races the fresh
+  // sign-in to the account home.
+  it('sends a signed-in user on /login to the allowlisted re-auth return path', () => {
+    expect(resolveGuardRedirect({
+      ...authenticated,
+      pathname: '/login',
+      search: '?return_to=%2Faccount%2Fdelete',
+    })).toBe('/account/delete')
+  })
+
+  it('ignores a re-auth return path that is not allowlisted', () => {
+    for (const value of ['//evil.example/account/delete', '/account/sessions', 'https://evil.example/']) {
+      expect(resolveGuardRedirect({
+        ...authenticated,
+        pathname: '/login',
+        search: `?return_to=${encodeURIComponent(value)}`,
+      }), value).toBe('/account/profile')
+    }
+  })
+
   it('allows authenticated users to resume authorize instead of no-access', () => {
     expect(resolveGuardRedirect({
       ...authenticated,

@@ -30,14 +30,22 @@ func TestDeleteInvalidatesHoldersOfRemovedPermissions(t *testing.T) {
 		expectAnyUpdate(mock, "permissions").WillReturnResult(sqlmock.NewResult(0, 2))
 		mock.ExpectCommit()
 		var got []int64
-		svc := NewAPIService(db, &mockAPIRepo{
-			findByUUIDAndTenantIDFn: func(_ uuid.UUID, _ int64) (*API, error) { return newAPI(42, "a", tenantID), nil },
-		}, &mockServiceRepo{})
-		SetAPIAuthzInvalidator(svc, &mockAuthzInvalidator{invalidateAPIChangeFn: func(ids ...int64) error { got = ids; return nil }})
+		rec, audit := testAudit(t)
+		svc := mustNewAPIService(APIServiceDeps{Audit: rec,
+			DB: db,
+			APIRepo: &mockAPIRepo{
+				findByUUIDAndTenantIDFn: func(_ uuid.UUID, _ int64) (*API, error) { return newAPI(42, "a", tenantID), nil },
+			},
+			ServiceRepo: &mockServiceRepo{},
+		})
+		svc.(*apiService).authzInvalidator = &mockAuthzInvalidator{invalidateAPIChangeFn: func(ids ...int64) error { got = ids; return nil }}
 
 		_, err := svc.DeleteByUUID(context.Background(), uuid.New(), tenantID)
 		require.NoError(t, err)
 		assert.Equal(t, []int64{42}, got)
+		require.Len(t, audit.entries, 1)
+		assert.Equal(t, "api.delete", audit.entries[0].Action)
+		assert.Contains(t, audit.entries[0].Changes, `"before":{"id":`)
 	})
 
 	t.Run("API delete: invalidation failure is reported", func(t *testing.T) {
@@ -45,13 +53,19 @@ func TestDeleteInvalidatesHoldersOfRemovedPermissions(t *testing.T) {
 		mock.ExpectBegin()
 		expectAnyUpdate(mock, "permissions").WillReturnResult(sqlmock.NewResult(0, 2))
 		mock.ExpectCommit()
-		svc := NewAPIService(db, &mockAPIRepo{
-			findByUUIDAndTenantIDFn: func(_ uuid.UUID, _ int64) (*API, error) { return newAPI(42, "a", tenantID), nil },
-		}, &mockServiceRepo{})
-		SetAPIAuthzInvalidator(svc, &mockAuthzInvalidator{invalidateAPIChangeFn: func(...int64) error { return assert.AnError }})
+		rec, audit := testAudit(t)
+		svc := mustNewAPIService(APIServiceDeps{Audit: rec,
+			DB: db,
+			APIRepo: &mockAPIRepo{
+				findByUUIDAndTenantIDFn: func(_ uuid.UUID, _ int64) (*API, error) { return newAPI(42, "a", tenantID), nil },
+			},
+			ServiceRepo: &mockServiceRepo{},
+		})
+		svc.(*apiService).authzInvalidator = &mockAuthzInvalidator{invalidateAPIChangeFn: func(...int64) error { return assert.AnError }}
 
 		_, err := svc.DeleteByUUID(context.Background(), uuid.New(), tenantID)
 		require.Error(t, err)
+		assert.Empty(t, audit.entries, "a failed delete records no row")
 	})
 
 	t.Run("service delete", func(t *testing.T) {
@@ -63,17 +77,27 @@ func TestDeleteInvalidatesHoldersOfRemovedPermissions(t *testing.T) {
 		expectAnyUpdate(mock, "apis").WillReturnResult(sqlmock.NewResult(0, 2))
 		mock.ExpectCommit()
 		id := uuid.New()
-		svc := NewServiceService(db, &mockServiceRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Service, error) {
-				return &Service{ServiceUUID: id, Name: "svc", TenantID: tenantID}, nil
+		rec, audit := testAudit(t)
+		svc := mustNewServiceService(ServiceServiceDeps{Audit: rec,
+			DB: db,
+			ServiceRepo: &mockServiceRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Service, error) {
+					return &Service{ServiceUUID: id, Name: "svc", TenantID: tenantID}, nil
+				},
 			},
-		}, &mockAPIRepo{}, &mockServicePolicyRepo{}, &mockPolicyRepo{})
+			APIRepo:           &mockAPIRepo{},
+			ServicePolicyRepo: &mockServicePolicyRepo{},
+			PolicyRepo:        &mockPolicyRepo{},
+		})
 		var got []int64
-		SetServiceAuthzInvalidator(svc, &mockAuthzInvalidator{invalidateAPIChangeFn: func(ids ...int64) error { got = ids; return nil }})
+		svc.(*serviceService).authzInvalidator = &mockAuthzInvalidator{invalidateAPIChangeFn: func(ids ...int64) error { got = ids; return nil }}
 
 		_, err := svc.DeleteByUUID(context.Background(), id, tenantID)
 		require.NoError(t, err)
 		assert.Equal(t, []int64{4, 5}, got)
+		require.Len(t, audit.entries, 1)
+		assert.Equal(t, "service.delete", audit.entries[0].Action)
+		assert.Equal(t, id.String(), audit.entries[0].ResourceID)
 	})
 }
 

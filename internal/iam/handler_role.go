@@ -8,7 +8,6 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
-	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/pagination"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
@@ -20,20 +19,12 @@ import (
 // All endpoints are tenant-scoped - the middleware validates user access to the tenant
 // and sets it in the request context. The service layer ensures roles belong to the tenant.
 type RoleHandler struct {
-	service     RoleService
-	auditLogger auditlog.ManagementAuditLogger
+	service RoleService
 }
 
 // NewRoleHandler creates a new instance of RoleHandler.
 func NewRoleHandler(service RoleService) *RoleHandler {
 	return &RoleHandler{service: service}
-}
-
-// SetAuditLogger wires the management audit logger into the handler.
-func (h *RoleHandler) SetAuditLogger(l auditlog.ManagementAuditLogger) { h.auditLogger = l }
-
-func (h *RoleHandler) logAudit(r *http.Request, tenantID int64, actorUserID *int64, action, resourceType, resourceID string, resourceUUID *uuid.UUID, changes, outcome string) {
-	auditlog.Record(r, h.auditLogger, tenantID, actorUserID, action, resourceType, resourceID, resourceUUID, changes, outcome)
 }
 
 // Get retrieves all roles for the tenant with optional filtering and pagination.
@@ -169,7 +160,7 @@ func (h *RoleHandler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Extract authenticated user from context (needed for audit tracking)
+	// Extract authenticated user from context (the acting user)
 	user := middleware.AuthFromRequest(r).User
 	if user == nil {
 		resp.UserNotInContext(w)
@@ -197,8 +188,6 @@ func (h *RoleHandler) Create(w http.ResponseWriter, r *http.Request) {
 	}
 
 	dto := toRoleResponseDTO(*role)
-	changesJSON, _ := json.Marshal(map[string]any{"after": dto})
-	h.logAudit(r, tenant.TenantID, &user.UserID, "role.create", "role", role.RoleUUID.String(), &role.RoleUUID, string(changesJSON), "success")
 	resp.Created(w, dto, "Role created successfully")
 }
 
@@ -213,7 +202,7 @@ func (h *RoleHandler) Update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Extract authenticated user from context (needed for audit tracking)
+	// Extract authenticated user from context (the acting user)
 	user := middleware.AuthFromRequest(r).User
 	if user == nil {
 		resp.UserNotInContext(w)
@@ -248,8 +237,6 @@ func (h *RoleHandler) Update(w http.ResponseWriter, r *http.Request) {
 	}
 
 	dto := toRoleResponseDTO(*role)
-	changesJSON, _ := json.Marshal(map[string]any{"update": req, "after": dto})
-	h.logAudit(r, tenant.TenantID, &user.UserID, "role.update", "role", role.RoleUUID.String(), &role.RoleUUID, string(changesJSON), "success")
 	resp.Success(w, dto, "Role updated successfully")
 }
 
@@ -264,7 +251,7 @@ func (h *RoleHandler) SetStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Extract authenticated user from context (needed for audit tracking)
+	// Extract authenticated user from context (the acting user)
 	user := middleware.AuthFromRequest(r).User
 	if user == nil {
 		resp.UserNotInContext(w)
@@ -297,8 +284,6 @@ func (h *RoleHandler) SetStatus(w http.ResponseWriter, r *http.Request) {
 	}
 
 	dto := toRoleResponseDTO(*role)
-	changesJSON, _ := json.Marshal(map[string]any{"update": map[string]any{"status": req.Status}})
-	h.logAudit(r, tenant.TenantID, &user.UserID, "role.set_status", "role", role.RoleUUID.String(), &role.RoleUUID, string(changesJSON), "success")
 	resp.Success(w, dto, "Role updated successfully")
 }
 
@@ -313,7 +298,7 @@ func (h *RoleHandler) Delete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Extract authenticated user from context (needed for audit tracking)
+	// Extract authenticated user from context (the acting user)
 	user := middleware.AuthFromRequest(r).User
 	if user == nil {
 		resp.UserNotInContext(w)
@@ -335,8 +320,6 @@ func (h *RoleHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	}
 
 	dto := toRoleResponseDTO(*role)
-	changesJSON, _ := json.Marshal(map[string]any{"before": map[string]any{"id": roleUUID.String()}})
-	h.logAudit(r, tenant.TenantID, &user.UserID, "role.delete", "role", roleUUID.String(), &roleUUID, string(changesJSON), "success")
 	resp.Success(w, dto, "Role deleted successfully")
 }
 
@@ -447,7 +430,7 @@ func (h *RoleHandler) AddPermissions(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Extract authenticated user from context (needed for audit tracking)
+	// Extract authenticated user from context (the acting user)
 	user := middleware.AuthFromRequest(r).User
 	if user == nil {
 		resp.UserNotInContext(w)
@@ -482,8 +465,6 @@ func (h *RoleHandler) AddPermissions(w http.ResponseWriter, r *http.Request) {
 	}
 
 	dto := toRoleResponseDTO(*role)
-	changesJSON, _ := json.Marshal(map[string]any{"update": map[string]any{"permissions": req.Permissions}})
-	h.logAudit(r, tenant.TenantID, &user.UserID, "role.add_permissions", "role", roleUUID.String(), &roleUUID, string(changesJSON), "success")
 	resp.Success(w, dto, "Permissions added to role successfully")
 }
 
@@ -498,7 +479,7 @@ func (h *RoleHandler) RemovePermission(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Extract authenticated user from context (needed for audit tracking)
+	// Extract authenticated user from context (the acting user)
 	user := middleware.AuthFromRequest(r).User
 	if user == nil {
 		resp.UserNotInContext(w)
@@ -527,8 +508,6 @@ func (h *RoleHandler) RemovePermission(w http.ResponseWriter, r *http.Request) {
 	}
 
 	dto := toRoleResponseDTO(*role)
-	changesJSON, _ := json.Marshal(map[string]any{"update": map[string]any{"removed_permission": permissionUUID.String()}})
-	h.logAudit(r, tenant.TenantID, &user.UserID, "role.remove_permission", "role", roleUUID.String(), &roleUUID, string(changesJSON), "success")
 	resp.Success(w, dto, "Permission removed from role successfully")
 }
 
@@ -561,16 +540,14 @@ func (h *RoleHandler) changePolicy(w http.ResponseWriter, r *http.Request, attac
 		return
 	}
 
-	action, change, msg := "role.attach_policy", h.service.AttachPolicy, "Policy attached to role successfully"
+	change, msg := h.service.AttachPolicy, "Policy attached to role successfully"
 	if !attach {
-		action, change, msg = "role.detach_policy", h.service.DetachPolicy, "Policy detached from role successfully"
+		change, msg = h.service.DetachPolicy, "Policy detached from role successfully"
 	}
 	if err := change(r.Context(), roleUUID, policyUUID, tenant.TenantID, auth.User.UserID); err != nil {
 		resp.HandleServiceError(w, r, "Failed to change role policy", err)
 		return
 	}
-	changesJSON, _ := json.Marshal(map[string]any{"update": map[string]any{"role_id": roleUUID.String(), "policy_id": policyUUID.String()}})
-	h.logAudit(r, tenant.TenantID, &auth.User.UserID, action, "role", roleUUID.String(), &roleUUID, string(changesJSON), "success")
 	resp.Success(w, nil, msg)
 }
 

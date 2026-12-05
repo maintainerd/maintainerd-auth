@@ -15,7 +15,7 @@ import (
 
 func newServiceSvc(t *testing.T, serviceRepo *mockServiceRepo, apiRepo *mockAPIRepo, spRepo *mockServicePolicyRepo, policyRepo *mockPolicyRepo) ServiceService {
 	db, _ := newMockGormDB(t)
-	return NewServiceService(db, serviceRepo, apiRepo, spRepo, policyRepo)
+	return mustNewServiceService(ServiceServiceDeps{DB: db, ServiceRepo: serviceRepo, APIRepo: apiRepo, ServicePolicyRepo: spRepo, PolicyRepo: policyRepo})
 }
 
 // ---------------------------------------------------------------------------
@@ -145,11 +145,17 @@ func TestServiceService_Create(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := NewServiceService(db, &mockServiceRepo{
-			findByNameAndTenantIDFn: func(_ string, _ int64) (*Service, error) {
-				return nil, errors.New("db error")
+		svc := mustNewServiceService(ServiceServiceDeps{
+			DB: db,
+			ServiceRepo: &mockServiceRepo{
+				findByNameAndTenantIDFn: func(_ string, _ int64) (*Service, error) {
+					return nil, errors.New("db error")
+				},
 			},
-		}, &mockAPIRepo{}, &mockServicePolicyRepo{}, &mockPolicyRepo{})
+			APIRepo:           &mockAPIRepo{},
+			ServicePolicyRepo: &mockServicePolicyRepo{},
+			PolicyRepo:        &mockPolicyRepo{},
+		})
 		_, err := svc.Create(context.Background(), "auth", "Auth", "desc", "v1", false, "active", 1)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "db error")
@@ -159,25 +165,39 @@ func TestServiceService_Create(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := NewServiceService(db, &mockServiceRepo{
-			findByNameAndTenantIDFn: func(_ string, _ int64) (*Service, error) {
-				return &Service{Name: "auth"}, nil
+		rec, audit := testAudit(t)
+		svc := mustNewServiceService(ServiceServiceDeps{Audit: rec,
+			DB: db,
+			ServiceRepo: &mockServiceRepo{
+				findByNameAndTenantIDFn: func(_ string, _ int64) (*Service, error) {
+					return &Service{Name: "auth"}, nil
+				},
 			},
-		}, &mockAPIRepo{}, &mockServicePolicyRepo{}, &mockPolicyRepo{})
+			APIRepo:           &mockAPIRepo{},
+			ServicePolicyRepo: &mockServicePolicyRepo{},
+			PolicyRepo:        &mockPolicyRepo{},
+		})
 		_, err := svc.Create(context.Background(), "auth", "Auth", "desc", "v1", false, "active", 1)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "already exists")
+		assert.Empty(t, audit.entries, "a refused or failed write records no row")
 	})
 
 	t.Run("CreateOrUpdate service error → rollback", func(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := NewServiceService(db, &mockServiceRepo{
-			createOrUpdateFn: func(_ *Service) (*Service, error) {
-				return nil, errors.New("create failed")
+		svc := mustNewServiceService(ServiceServiceDeps{
+			DB: db,
+			ServiceRepo: &mockServiceRepo{
+				createOrUpdateFn: func(_ *Service) (*Service, error) {
+					return nil, errors.New("create failed")
+				},
 			},
-		}, &mockAPIRepo{}, &mockServicePolicyRepo{}, &mockPolicyRepo{})
+			APIRepo:           &mockAPIRepo{},
+			ServicePolicyRepo: &mockServicePolicyRepo{},
+			PolicyRepo:        &mockPolicyRepo{},
+		})
 		_, err := svc.Create(context.Background(), "payments", "Payments", "desc", "v1", false, "active", 1)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "create failed")
@@ -187,10 +207,17 @@ func TestServiceService_Create(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectCommit()
-		svc := NewServiceService(db, &mockServiceRepo{}, &mockAPIRepo{}, &mockServicePolicyRepo{}, &mockPolicyRepo{})
+		rec, audit := testAudit(t)
+		svc := mustNewServiceService(ServiceServiceDeps{Audit: rec, DB: db, ServiceRepo: &mockServiceRepo{}, APIRepo: &mockAPIRepo{}, ServicePolicyRepo: &mockServicePolicyRepo{}, PolicyRepo: &mockPolicyRepo{}})
 		res, err := svc.Create(context.Background(), "payments", "Payments", "desc", "v1", false, "active", 1)
 		require.NoError(t, err)
 		assert.Equal(t, "payments", res.Name)
+		require.Len(t, audit.entries, 1)
+		assert.Equal(t, "service.create", audit.entries[0].Action)
+		assert.Equal(t, "service", audit.entries[0].ResourceType)
+		assert.Equal(t, res.ServiceUUID.String(), audit.entries[0].ResourceID)
+		assert.Equal(t, "success", audit.entries[0].Outcome)
+		assert.Contains(t, audit.entries[0].Changes, `"after":{"service_id"`)
 	})
 }
 
@@ -206,9 +233,15 @@ func TestServiceService_Update(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := NewServiceService(db, &mockServiceRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Service, error) { return nil, nil },
-		}, &mockAPIRepo{}, &mockServicePolicyRepo{}, &mockPolicyRepo{})
+		svc := mustNewServiceService(ServiceServiceDeps{
+			DB: db,
+			ServiceRepo: &mockServiceRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Service, error) { return nil, nil },
+			},
+			APIRepo:           &mockAPIRepo{},
+			ServicePolicyRepo: &mockServicePolicyRepo{},
+			PolicyRepo:        &mockPolicyRepo{},
+		})
 		_, err := svc.Update(context.Background(), id, tid, "new", "New", "d", "v1", false, "active")
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "service not found")
@@ -218,11 +251,17 @@ func TestServiceService_Update(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := NewServiceService(db, &mockServiceRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Service, error) {
-				return nil, errors.New("db error")
+		svc := mustNewServiceService(ServiceServiceDeps{
+			DB: db,
+			ServiceRepo: &mockServiceRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Service, error) {
+					return nil, errors.New("db error")
+				},
 			},
-		}, &mockAPIRepo{}, &mockServicePolicyRepo{}, &mockPolicyRepo{})
+			APIRepo:           &mockAPIRepo{},
+			ServicePolicyRepo: &mockServicePolicyRepo{},
+			PolicyRepo:        &mockPolicyRepo{},
+		})
 		_, err := svc.Update(context.Background(), id, tid, "new", "New", "d", "v1", false, "active")
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "service not found")
@@ -232,12 +271,18 @@ func TestServiceService_Update(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := NewServiceService(db, &mockServiceRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Service, error) {
-				// TenantID=0 != tid=1 → access denied
-				return &Service{ServiceID: 1, ServiceUUID: id}, nil
+		svc := mustNewServiceService(ServiceServiceDeps{
+			DB: db,
+			ServiceRepo: &mockServiceRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Service, error) {
+					// TenantID=0 != tid=1 → access denied
+					return &Service{ServiceID: 1, ServiceUUID: id}, nil
+				},
 			},
-		}, &mockAPIRepo{}, &mockServicePolicyRepo{}, &mockPolicyRepo{})
+			APIRepo:           &mockAPIRepo{},
+			ServicePolicyRepo: &mockServicePolicyRepo{},
+			PolicyRepo:        &mockPolicyRepo{},
+		})
 		_, err := svc.Update(context.Background(), id, tid, "new", "New", "d", "v1", false, "active")
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "not found")
@@ -247,11 +292,17 @@ func TestServiceService_Update(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := NewServiceService(db, &mockServiceRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Service, error) {
-				return &Service{ServiceID: 1, ServiceUUID: id, IsSystem: true, Name: "core", TenantID: tid}, nil
+		svc := mustNewServiceService(ServiceServiceDeps{
+			DB: db,
+			ServiceRepo: &mockServiceRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Service, error) {
+					return &Service{ServiceID: 1, ServiceUUID: id, IsSystem: true, Name: "core", TenantID: tid}, nil
+				},
 			},
-		}, &mockAPIRepo{}, &mockServicePolicyRepo{}, &mockPolicyRepo{})
+			APIRepo:           &mockAPIRepo{},
+			ServicePolicyRepo: &mockServicePolicyRepo{},
+			PolicyRepo:        &mockPolicyRepo{},
+		})
 		_, err := svc.Update(context.Background(), id, tid, "new", "New", "d", "v1", false, "active")
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "system service cannot be updated")
@@ -261,14 +312,20 @@ func TestServiceService_Update(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := NewServiceService(db, &mockServiceRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Service, error) {
-				return &Service{ServiceID: 1, ServiceUUID: id, Name: "old", TenantID: tid}, nil
+		svc := mustNewServiceService(ServiceServiceDeps{
+			DB: db,
+			ServiceRepo: &mockServiceRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Service, error) {
+					return &Service{ServiceID: 1, ServiceUUID: id, Name: "old", TenantID: tid}, nil
+				},
+				findByNameAndTenantIDFn: func(_ string, _ int64) (*Service, error) {
+					return nil, errors.New("db error")
+				},
 			},
-			findByNameAndTenantIDFn: func(_ string, _ int64) (*Service, error) {
-				return nil, errors.New("db error")
-			},
-		}, &mockAPIRepo{}, &mockServicePolicyRepo{}, &mockPolicyRepo{})
+			APIRepo:           &mockAPIRepo{},
+			ServicePolicyRepo: &mockServicePolicyRepo{},
+			PolicyRepo:        &mockPolicyRepo{},
+		})
 		_, err := svc.Update(context.Background(), id, tid, "new", "New", "d", "v1", false, "active")
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "db error")
@@ -279,14 +336,20 @@ func TestServiceService_Update(t *testing.T) {
 		mock.ExpectBegin()
 		mock.ExpectRollback()
 		otherUUID := uuid.New()
-		svc := NewServiceService(db, &mockServiceRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Service, error) {
-				return &Service{ServiceID: 1, ServiceUUID: id, Name: "old", TenantID: tid}, nil
+		svc := mustNewServiceService(ServiceServiceDeps{
+			DB: db,
+			ServiceRepo: &mockServiceRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Service, error) {
+					return &Service{ServiceID: 1, ServiceUUID: id, Name: "old", TenantID: tid}, nil
+				},
+				findByNameAndTenantIDFn: func(_ string, _ int64) (*Service, error) {
+					return &Service{ServiceUUID: otherUUID, Name: "new"}, nil
+				},
 			},
-			findByNameAndTenantIDFn: func(_ string, _ int64) (*Service, error) {
-				return &Service{ServiceUUID: otherUUID, Name: "new"}, nil
-			},
-		}, &mockAPIRepo{}, &mockServicePolicyRepo{}, &mockPolicyRepo{})
+			APIRepo:           &mockAPIRepo{},
+			ServicePolicyRepo: &mockServicePolicyRepo{},
+			PolicyRepo:        &mockPolicyRepo{},
+		})
 		_, err := svc.Update(context.Background(), id, tid, "new", "New", "d", "v1", false, "active")
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "already exists")
@@ -296,14 +359,20 @@ func TestServiceService_Update(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectCommit()
-		svc := NewServiceService(db, &mockServiceRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Service, error) {
-				return &Service{ServiceID: 1, ServiceUUID: id, Name: "old", TenantID: tid}, nil
+		svc := mustNewServiceService(ServiceServiceDeps{
+			DB: db,
+			ServiceRepo: &mockServiceRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Service, error) {
+					return &Service{ServiceID: 1, ServiceUUID: id, Name: "old", TenantID: tid}, nil
+				},
+				findByNameAndTenantIDFn: func(_ string, _ int64) (*Service, error) {
+					return &Service{ServiceUUID: id, Name: "new"}, nil
+				},
 			},
-			findByNameAndTenantIDFn: func(_ string, _ int64) (*Service, error) {
-				return &Service{ServiceUUID: id, Name: "new"}, nil
-			},
-		}, &mockAPIRepo{}, &mockServicePolicyRepo{}, &mockPolicyRepo{})
+			APIRepo:           &mockAPIRepo{},
+			ServicePolicyRepo: &mockServicePolicyRepo{},
+			PolicyRepo:        &mockPolicyRepo{},
+		})
 		res, err := svc.Update(context.Background(), id, tid, "new", "New", "d", "v1", false, "active")
 		require.NoError(t, err)
 		assert.Equal(t, "new", res.Name)
@@ -313,14 +382,20 @@ func TestServiceService_Update(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectCommit()
-		svc := NewServiceService(db, &mockServiceRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Service, error) {
-				return &Service{ServiceID: 1, ServiceUUID: id, Name: "old", TenantID: tid}, nil
+		svc := mustNewServiceService(ServiceServiceDeps{
+			DB: db,
+			ServiceRepo: &mockServiceRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Service, error) {
+					return &Service{ServiceID: 1, ServiceUUID: id, Name: "old", TenantID: tid}, nil
+				},
+				findByNameAndTenantIDFn: func(_ string, _ int64) (*Service, error) {
+					return nil, nil
+				},
 			},
-			findByNameAndTenantIDFn: func(_ string, _ int64) (*Service, error) {
-				return nil, nil
-			},
-		}, &mockAPIRepo{}, &mockServicePolicyRepo{}, &mockPolicyRepo{})
+			APIRepo:           &mockAPIRepo{},
+			ServicePolicyRepo: &mockServicePolicyRepo{},
+			PolicyRepo:        &mockPolicyRepo{},
+		})
 		res, err := svc.Update(context.Background(), id, tid, "new", "New", "d", "v1", false, "active")
 		require.NoError(t, err)
 		assert.Equal(t, "new", res.Name)
@@ -330,14 +405,20 @@ func TestServiceService_Update(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := NewServiceService(db, &mockServiceRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Service, error) {
-				return &Service{ServiceID: 1, ServiceUUID: id, Name: "svc", TenantID: tid}, nil
+		svc := mustNewServiceService(ServiceServiceDeps{
+			DB: db,
+			ServiceRepo: &mockServiceRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Service, error) {
+					return &Service{ServiceID: 1, ServiceUUID: id, Name: "svc", TenantID: tid}, nil
+				},
+				createOrUpdateFn: func(_ *Service) (*Service, error) {
+					return nil, errors.New("save failed")
+				},
 			},
-			createOrUpdateFn: func(_ *Service) (*Service, error) {
-				return nil, errors.New("save failed")
-			},
-		}, &mockAPIRepo{}, &mockServicePolicyRepo{}, &mockPolicyRepo{})
+			APIRepo:           &mockAPIRepo{},
+			ServicePolicyRepo: &mockServicePolicyRepo{},
+			PolicyRepo:        &mockPolicyRepo{},
+		})
 		_, err := svc.Update(context.Background(), id, tid, "svc", "Svc", "d", "v2", false, "active")
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "save failed")
@@ -347,11 +428,17 @@ func TestServiceService_Update(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectCommit()
-		svc := NewServiceService(db, &mockServiceRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Service, error) {
-				return &Service{ServiceID: 1, ServiceUUID: id, Name: "svc", TenantID: tid}, nil
+		svc := mustNewServiceService(ServiceServiceDeps{
+			DB: db,
+			ServiceRepo: &mockServiceRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Service, error) {
+					return &Service{ServiceID: 1, ServiceUUID: id, Name: "svc", TenantID: tid}, nil
+				},
 			},
-		}, &mockAPIRepo{}, &mockServicePolicyRepo{}, &mockPolicyRepo{})
+			APIRepo:           &mockAPIRepo{},
+			ServicePolicyRepo: &mockServicePolicyRepo{},
+			PolicyRepo:        &mockPolicyRepo{},
+		})
 		res, err := svc.Update(context.Background(), id, tid, "svc", "Service", "updated desc", "v2", false, "active")
 		require.NoError(t, err)
 		assert.Equal(t, "Service", res.DisplayName)
@@ -371,9 +458,15 @@ func TestServiceService_SetStatusByUUID(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := NewServiceService(db, &mockServiceRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Service, error) { return nil, nil },
-		}, &mockAPIRepo{}, &mockServicePolicyRepo{}, &mockPolicyRepo{})
+		svc := mustNewServiceService(ServiceServiceDeps{
+			DB: db,
+			ServiceRepo: &mockServiceRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Service, error) { return nil, nil },
+			},
+			APIRepo:           &mockAPIRepo{},
+			ServicePolicyRepo: &mockServicePolicyRepo{},
+			PolicyRepo:        &mockPolicyRepo{},
+		})
 		_, err := svc.SetStatusByUUID(context.Background(), id, tid, "inactive")
 		require.Error(t, err)
 	})
@@ -382,12 +475,18 @@ func TestServiceService_SetStatusByUUID(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := NewServiceService(db, &mockServiceRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Service, error) {
-				// TenantID=0 != tid=1 → access denied
-				return &Service{ServiceID: 1, ServiceUUID: id}, nil
+		svc := mustNewServiceService(ServiceServiceDeps{
+			DB: db,
+			ServiceRepo: &mockServiceRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Service, error) {
+					// TenantID=0 != tid=1 → access denied
+					return &Service{ServiceID: 1, ServiceUUID: id}, nil
+				},
 			},
-		}, &mockAPIRepo{}, &mockServicePolicyRepo{}, &mockPolicyRepo{})
+			APIRepo:           &mockAPIRepo{},
+			ServicePolicyRepo: &mockServicePolicyRepo{},
+			PolicyRepo:        &mockPolicyRepo{},
+		})
 		_, err := svc.SetStatusByUUID(context.Background(), id, tid, "inactive")
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "not found")
@@ -397,11 +496,17 @@ func TestServiceService_SetStatusByUUID(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := NewServiceService(db, &mockServiceRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Service, error) {
-				return &Service{ServiceUUID: id, IsSystem: true, TenantID: tid}, nil
+		svc := mustNewServiceService(ServiceServiceDeps{
+			DB: db,
+			ServiceRepo: &mockServiceRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Service, error) {
+					return &Service{ServiceUUID: id, IsSystem: true, TenantID: tid}, nil
+				},
 			},
-		}, &mockAPIRepo{}, &mockServicePolicyRepo{}, &mockPolicyRepo{})
+			APIRepo:           &mockAPIRepo{},
+			ServicePolicyRepo: &mockServicePolicyRepo{},
+			PolicyRepo:        &mockPolicyRepo{},
+		})
 		_, err := svc.SetStatusByUUID(context.Background(), id, tid, "inactive")
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "system")
@@ -411,15 +516,21 @@ func TestServiceService_SetStatusByUUID(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := NewServiceService(db, &mockServiceRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Service, error) {
-				return &Service{ServiceUUID: id, Status: "active", TenantID: tid}, nil
+		svc := mustNewServiceService(ServiceServiceDeps{
+			DB: db,
+			ServiceRepo: &mockServiceRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Service, error) {
+					return &Service{ServiceUUID: id, Status: "active", TenantID: tid}, nil
+				},
+				updateByIDFn: func(_, data any) (*Service, error) {
+					assert.Equal(t, map[string]any{"status": "inactive"}, data, "status only (DAT-013)")
+					return nil, errors.New("save failed")
+				},
 			},
-			updateByIDFn: func(_, data any) (*Service, error) {
-				assert.Equal(t, map[string]any{"status": "inactive"}, data, "status only (DAT-013)")
-				return nil, errors.New("save failed")
-			},
-		}, &mockAPIRepo{}, &mockServicePolicyRepo{}, &mockPolicyRepo{})
+			APIRepo:           &mockAPIRepo{},
+			ServicePolicyRepo: &mockServicePolicyRepo{},
+			PolicyRepo:        &mockPolicyRepo{},
+		})
 		_, err := svc.SetStatusByUUID(context.Background(), id, tid, "inactive")
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "save failed")
@@ -429,11 +540,17 @@ func TestServiceService_SetStatusByUUID(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectCommit()
-		svc := NewServiceService(db, &mockServiceRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Service, error) {
-				return &Service{ServiceUUID: id, Status: "active", TenantID: tid}, nil
+		svc := mustNewServiceService(ServiceServiceDeps{
+			DB: db,
+			ServiceRepo: &mockServiceRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Service, error) {
+					return &Service{ServiceUUID: id, Status: "active", TenantID: tid}, nil
+				},
 			},
-		}, &mockAPIRepo{}, &mockServicePolicyRepo{}, &mockPolicyRepo{})
+			APIRepo:           &mockAPIRepo{},
+			ServicePolicyRepo: &mockServicePolicyRepo{},
+			PolicyRepo:        &mockPolicyRepo{},
+		})
 		res, err := svc.SetStatusByUUID(context.Background(), id, tid, "inactive")
 		require.NoError(t, err)
 		assert.Equal(t, "inactive", res.Status)
@@ -488,12 +605,18 @@ func TestServiceService_DeleteByUUID(t *testing.T) {
 		mock.ExpectQuery(`SELECT "api_id" FROM "apis".*`).
 			WillReturnRows(sqlmock.NewRows([]string{"api_id"}))
 		mock.ExpectRollback()
-		svc := NewServiceService(db, &mockServiceRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Service, error) {
-				return &Service{ServiceUUID: id, Name: "svc", TenantID: tid}, nil
+		svc := mustNewServiceService(ServiceServiceDeps{
+			DB: db,
+			ServiceRepo: &mockServiceRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Service, error) {
+					return &Service{ServiceUUID: id, Name: "svc", TenantID: tid}, nil
+				},
+				deleteByUUIDFn: func(_ any) error { return errors.New("delete failed") },
 			},
-			deleteByUUIDFn: func(_ any) error { return errors.New("delete failed") },
-		}, &mockAPIRepo{}, &mockServicePolicyRepo{}, &mockPolicyRepo{})
+			APIRepo:           &mockAPIRepo{},
+			ServicePolicyRepo: &mockServicePolicyRepo{},
+			PolicyRepo:        &mockPolicyRepo{},
+		})
 		_, err := svc.DeleteByUUID(context.Background(), id, tid)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "delete failed")
@@ -507,11 +630,17 @@ func TestServiceService_DeleteByUUID(t *testing.T) {
 		mock.ExpectQuery(`SELECT "api_id" FROM "apis".*`).
 			WillReturnRows(sqlmock.NewRows([]string{"api_id"}))
 		mock.ExpectCommit()
-		svc := NewServiceService(db, &mockServiceRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Service, error) {
-				return &Service{ServiceUUID: id, Name: "svc", TenantID: tid}, nil
+		svc := mustNewServiceService(ServiceServiceDeps{
+			DB: db,
+			ServiceRepo: &mockServiceRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Service, error) {
+					return &Service{ServiceUUID: id, Name: "svc", TenantID: tid}, nil
+				},
 			},
-		}, &mockAPIRepo{}, &mockServicePolicyRepo{}, &mockPolicyRepo{})
+			APIRepo:           &mockAPIRepo{},
+			ServicePolicyRepo: &mockServicePolicyRepo{},
+			PolicyRepo:        &mockPolicyRepo{},
+		})
 		res, err := svc.DeleteByUUID(context.Background(), id, tid)
 		require.NoError(t, err)
 		assert.Equal(t, id, res.ServiceUUID)
@@ -531,11 +660,17 @@ func TestServiceService_AssignPolicy(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := NewServiceService(db, &mockServiceRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Service, error) {
-				return nil, errors.New("db error")
+		svc := mustNewServiceService(ServiceServiceDeps{
+			DB: db,
+			ServiceRepo: &mockServiceRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Service, error) {
+					return nil, errors.New("db error")
+				},
 			},
-		}, &mockAPIRepo{}, &mockServicePolicyRepo{}, &mockPolicyRepo{})
+			APIRepo:           &mockAPIRepo{},
+			ServicePolicyRepo: &mockServicePolicyRepo{},
+			PolicyRepo:        &mockPolicyRepo{},
+		})
 		err := svc.AssignPolicy(context.Background(), svcUUID, polUUID, tid, nil)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "db error")
@@ -545,9 +680,15 @@ func TestServiceService_AssignPolicy(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := NewServiceService(db, &mockServiceRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Service, error) { return nil, nil },
-		}, &mockAPIRepo{}, &mockServicePolicyRepo{}, &mockPolicyRepo{})
+		svc := mustNewServiceService(ServiceServiceDeps{
+			DB: db,
+			ServiceRepo: &mockServiceRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Service, error) { return nil, nil },
+			},
+			APIRepo:           &mockAPIRepo{},
+			ServicePolicyRepo: &mockServicePolicyRepo{},
+			PolicyRepo:        &mockPolicyRepo{},
+		})
 		err := svc.AssignPolicy(context.Background(), svcUUID, polUUID, tid, nil)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "service not found")
@@ -557,13 +698,19 @@ func TestServiceService_AssignPolicy(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := NewServiceService(db, &mockServiceRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Service, error) {
-				return &Service{ServiceID: 1, ServiceUUID: svcUUID, TenantID: tid}, nil
+		svc := mustNewServiceService(ServiceServiceDeps{
+			DB: db,
+			ServiceRepo: &mockServiceRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Service, error) {
+					return &Service{ServiceID: 1, ServiceUUID: svcUUID, TenantID: tid}, nil
+				},
 			},
-		}, &mockAPIRepo{}, &mockServicePolicyRepo{}, &mockPolicyRepo{
-			findByUUIDAndTenantIDFn: func(_ uuid.UUID, _ int64) (*Policy, error) {
-				return nil, errors.New("db error")
+			APIRepo:           &mockAPIRepo{},
+			ServicePolicyRepo: &mockServicePolicyRepo{},
+			PolicyRepo: &mockPolicyRepo{
+				findByUUIDAndTenantIDFn: func(_ uuid.UUID, _ int64) (*Policy, error) {
+					return nil, errors.New("db error")
+				},
 			},
 		})
 		err := svc.AssignPolicy(context.Background(), svcUUID, polUUID, tid, nil)
@@ -575,12 +722,18 @@ func TestServiceService_AssignPolicy(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := NewServiceService(db, &mockServiceRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Service, error) {
-				return &Service{ServiceID: 1, ServiceUUID: svcUUID, TenantID: tid}, nil
+		svc := mustNewServiceService(ServiceServiceDeps{
+			DB: db,
+			ServiceRepo: &mockServiceRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Service, error) {
+					return &Service{ServiceID: 1, ServiceUUID: svcUUID, TenantID: tid}, nil
+				},
 			},
-		}, &mockAPIRepo{}, &mockServicePolicyRepo{}, &mockPolicyRepo{
-			findByUUIDAndTenantIDFn: func(_ uuid.UUID, _ int64) (*Policy, error) { return nil, nil },
+			APIRepo:           &mockAPIRepo{},
+			ServicePolicyRepo: &mockServicePolicyRepo{},
+			PolicyRepo: &mockPolicyRepo{
+				findByUUIDAndTenantIDFn: func(_ uuid.UUID, _ int64) (*Policy, error) { return nil, nil },
+			},
 		})
 		err := svc.AssignPolicy(context.Background(), svcUUID, polUUID, tid, nil)
 		require.Error(t, err)
@@ -591,17 +744,23 @@ func TestServiceService_AssignPolicy(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := NewServiceService(db, &mockServiceRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Service, error) {
-				return &Service{ServiceID: 1, ServiceUUID: svcUUID, TenantID: tid}, nil
+		svc := mustNewServiceService(ServiceServiceDeps{
+			DB: db,
+			ServiceRepo: &mockServiceRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Service, error) {
+					return &Service{ServiceID: 1, ServiceUUID: svcUUID, TenantID: tid}, nil
+				},
 			},
-		}, &mockAPIRepo{}, &mockServicePolicyRepo{
-			findByServiceAndPolicyFn: func(_ int64, _ int64) (*ServicePolicy, error) {
-				return nil, errors.New("db error")
+			APIRepo: &mockAPIRepo{},
+			ServicePolicyRepo: &mockServicePolicyRepo{
+				findByServiceAndPolicyFn: func(_ int64, _ int64) (*ServicePolicy, error) {
+					return nil, errors.New("db error")
+				},
 			},
-		}, &mockPolicyRepo{
-			findByUUIDAndTenantIDFn: func(_ uuid.UUID, _ int64) (*Policy, error) {
-				return &Policy{PolicyID: 2, PolicyUUID: polUUID}, nil
+			PolicyRepo: &mockPolicyRepo{
+				findByUUIDAndTenantIDFn: func(_ uuid.UUID, _ int64) (*Policy, error) {
+					return &Policy{PolicyID: 2, PolicyUUID: polUUID}, nil
+				},
 			},
 		})
 		err := svc.AssignPolicy(context.Background(), svcUUID, polUUID, tid, nil)
@@ -613,17 +772,23 @@ func TestServiceService_AssignPolicy(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectCommit()
-		svc := NewServiceService(db, &mockServiceRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Service, error) {
-				return &Service{ServiceID: 1, ServiceUUID: svcUUID, TenantID: tid}, nil
+		svc := mustNewServiceService(ServiceServiceDeps{
+			DB: db,
+			ServiceRepo: &mockServiceRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Service, error) {
+					return &Service{ServiceID: 1, ServiceUUID: svcUUID, TenantID: tid}, nil
+				},
 			},
-		}, &mockAPIRepo{}, &mockServicePolicyRepo{
-			findByServiceAndPolicyFn: func(_ int64, _ int64) (*ServicePolicy, error) {
-				return &ServicePolicy{ServicePolicyUUID: uuid.New()}, nil
+			APIRepo: &mockAPIRepo{},
+			ServicePolicyRepo: &mockServicePolicyRepo{
+				findByServiceAndPolicyFn: func(_ int64, _ int64) (*ServicePolicy, error) {
+					return &ServicePolicy{ServicePolicyUUID: uuid.New()}, nil
+				},
 			},
-		}, &mockPolicyRepo{
-			findByUUIDAndTenantIDFn: func(_ uuid.UUID, _ int64) (*Policy, error) {
-				return &Policy{PolicyID: 2, PolicyUUID: polUUID}, nil
+			PolicyRepo: &mockPolicyRepo{
+				findByUUIDAndTenantIDFn: func(_ uuid.UUID, _ int64) (*Policy, error) {
+					return &Policy{PolicyID: 2, PolicyUUID: polUUID}, nil
+				},
 			},
 		})
 		err := svc.AssignPolicy(context.Background(), svcUUID, polUUID, tid, nil)
@@ -634,17 +799,23 @@ func TestServiceService_AssignPolicy(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := NewServiceService(db, &mockServiceRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Service, error) {
-				return &Service{ServiceID: 1, ServiceUUID: svcUUID, TenantID: tid}, nil
+		svc := mustNewServiceService(ServiceServiceDeps{
+			DB: db,
+			ServiceRepo: &mockServiceRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Service, error) {
+					return &Service{ServiceID: 1, ServiceUUID: svcUUID, TenantID: tid}, nil
+				},
 			},
-		}, &mockAPIRepo{}, &mockServicePolicyRepo{
-			createFn: func(_ *ServicePolicy) (*ServicePolicy, error) {
-				return nil, errors.New("create failed")
+			APIRepo: &mockAPIRepo{},
+			ServicePolicyRepo: &mockServicePolicyRepo{
+				createFn: func(_ *ServicePolicy) (*ServicePolicy, error) {
+					return nil, errors.New("create failed")
+				},
 			},
-		}, &mockPolicyRepo{
-			findByUUIDAndTenantIDFn: func(_ uuid.UUID, _ int64) (*Policy, error) {
-				return &Policy{PolicyID: 2, PolicyUUID: polUUID}, nil
+			PolicyRepo: &mockPolicyRepo{
+				findByUUIDAndTenantIDFn: func(_ uuid.UUID, _ int64) (*Policy, error) {
+					return &Policy{PolicyID: 2, PolicyUUID: polUUID}, nil
+				},
 			},
 		})
 		err := svc.AssignPolicy(context.Background(), svcUUID, polUUID, tid, nil)
@@ -656,17 +827,23 @@ func TestServiceService_AssignPolicy(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectCommit()
-		svc := NewServiceService(db, &mockServiceRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Service, error) {
-				return &Service{ServiceID: 1, ServiceUUID: svcUUID, TenantID: tid}, nil
+		svc := mustNewServiceService(ServiceServiceDeps{
+			DB: db,
+			ServiceRepo: &mockServiceRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Service, error) {
+					return &Service{ServiceID: 1, ServiceUUID: svcUUID, TenantID: tid}, nil
+				},
 			},
-		}, &mockAPIRepo{}, &mockServicePolicyRepo{}, &mockPolicyRepo{
-			findByUUIDAndTenantIDFn: func(_ uuid.UUID, _ int64) (*Policy, error) {
-				return &Policy{PolicyID: 2, PolicyUUID: polUUID}, nil
+			APIRepo:           &mockAPIRepo{},
+			ServicePolicyRepo: &mockServicePolicyRepo{},
+			PolicyRepo: &mockPolicyRepo{
+				findByUUIDAndTenantIDFn: func(_ uuid.UUID, _ int64) (*Policy, error) {
+					return &Policy{PolicyID: 2, PolicyUUID: polUUID}, nil
+				},
 			},
 		})
 		inv := &recordingAuthzInvalidator{}
-		SetServiceAuthzInvalidator(svc, inv)
+		svc.(*serviceService).authzInvalidator = inv
 		err := svc.AssignPolicy(context.Background(), svcUUID, polUUID, tid, nil)
 		require.NoError(t, err)
 		assert.Equal(t, 1, inv.policySets, "the PDP's cached policy sets are retired (D3)")
@@ -686,11 +863,17 @@ func TestServiceService_RemovePolicy(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := NewServiceService(db, &mockServiceRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Service, error) {
-				return nil, errors.New("db error")
+		svc := mustNewServiceService(ServiceServiceDeps{
+			DB: db,
+			ServiceRepo: &mockServiceRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Service, error) {
+					return nil, errors.New("db error")
+				},
 			},
-		}, &mockAPIRepo{}, &mockServicePolicyRepo{}, &mockPolicyRepo{})
+			APIRepo:           &mockAPIRepo{},
+			ServicePolicyRepo: &mockServicePolicyRepo{},
+			PolicyRepo:        &mockPolicyRepo{},
+		})
 		err := svc.RemovePolicy(context.Background(), svcUUID, polUUID, tid, nil)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "db error")
@@ -700,9 +883,15 @@ func TestServiceService_RemovePolicy(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := NewServiceService(db, &mockServiceRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Service, error) { return nil, nil },
-		}, &mockAPIRepo{}, &mockServicePolicyRepo{}, &mockPolicyRepo{})
+		svc := mustNewServiceService(ServiceServiceDeps{
+			DB: db,
+			ServiceRepo: &mockServiceRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Service, error) { return nil, nil },
+			},
+			APIRepo:           &mockAPIRepo{},
+			ServicePolicyRepo: &mockServicePolicyRepo{},
+			PolicyRepo:        &mockPolicyRepo{},
+		})
 		err := svc.RemovePolicy(context.Background(), svcUUID, polUUID, tid, nil)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "service not found")
@@ -712,13 +901,19 @@ func TestServiceService_RemovePolicy(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := NewServiceService(db, &mockServiceRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Service, error) {
-				return &Service{ServiceID: 1, ServiceUUID: svcUUID, TenantID: tid}, nil
+		svc := mustNewServiceService(ServiceServiceDeps{
+			DB: db,
+			ServiceRepo: &mockServiceRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Service, error) {
+					return &Service{ServiceID: 1, ServiceUUID: svcUUID, TenantID: tid}, nil
+				},
 			},
-		}, &mockAPIRepo{}, &mockServicePolicyRepo{}, &mockPolicyRepo{
-			findByUUIDAndTenantIDFn: func(_ uuid.UUID, _ int64) (*Policy, error) {
-				return nil, errors.New("db error")
+			APIRepo:           &mockAPIRepo{},
+			ServicePolicyRepo: &mockServicePolicyRepo{},
+			PolicyRepo: &mockPolicyRepo{
+				findByUUIDAndTenantIDFn: func(_ uuid.UUID, _ int64) (*Policy, error) {
+					return nil, errors.New("db error")
+				},
 			},
 		})
 		err := svc.RemovePolicy(context.Background(), svcUUID, polUUID, tid, nil)
@@ -730,12 +925,18 @@ func TestServiceService_RemovePolicy(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := NewServiceService(db, &mockServiceRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Service, error) {
-				return &Service{ServiceID: 1, ServiceUUID: svcUUID, TenantID: tid}, nil
+		svc := mustNewServiceService(ServiceServiceDeps{
+			DB: db,
+			ServiceRepo: &mockServiceRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Service, error) {
+					return &Service{ServiceID: 1, ServiceUUID: svcUUID, TenantID: tid}, nil
+				},
 			},
-		}, &mockAPIRepo{}, &mockServicePolicyRepo{}, &mockPolicyRepo{
-			findByUUIDAndTenantIDFn: func(_ uuid.UUID, _ int64) (*Policy, error) { return nil, nil },
+			APIRepo:           &mockAPIRepo{},
+			ServicePolicyRepo: &mockServicePolicyRepo{},
+			PolicyRepo: &mockPolicyRepo{
+				findByUUIDAndTenantIDFn: func(_ uuid.UUID, _ int64) (*Policy, error) { return nil, nil },
+			},
 		})
 		err := svc.RemovePolicy(context.Background(), svcUUID, polUUID, tid, nil)
 		require.Error(t, err)
@@ -746,17 +947,23 @@ func TestServiceService_RemovePolicy(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := NewServiceService(db, &mockServiceRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Service, error) {
-				return &Service{ServiceID: 1, ServiceUUID: svcUUID, TenantID: tid}, nil
+		svc := mustNewServiceService(ServiceServiceDeps{
+			DB: db,
+			ServiceRepo: &mockServiceRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Service, error) {
+					return &Service{ServiceID: 1, ServiceUUID: svcUUID, TenantID: tid}, nil
+				},
 			},
-		}, &mockAPIRepo{}, &mockServicePolicyRepo{
-			findByServiceAndPolicyFn: func(_ int64, _ int64) (*ServicePolicy, error) {
-				return nil, errors.New("db error")
+			APIRepo: &mockAPIRepo{},
+			ServicePolicyRepo: &mockServicePolicyRepo{
+				findByServiceAndPolicyFn: func(_ int64, _ int64) (*ServicePolicy, error) {
+					return nil, errors.New("db error")
+				},
 			},
-		}, &mockPolicyRepo{
-			findByUUIDAndTenantIDFn: func(_ uuid.UUID, _ int64) (*Policy, error) {
-				return &Policy{PolicyID: 2, PolicyUUID: polUUID}, nil
+			PolicyRepo: &mockPolicyRepo{
+				findByUUIDAndTenantIDFn: func(_ uuid.UUID, _ int64) (*Policy, error) {
+					return &Policy{PolicyID: 2, PolicyUUID: polUUID}, nil
+				},
 			},
 		})
 		err := svc.RemovePolicy(context.Background(), svcUUID, polUUID, tid, nil)
@@ -768,13 +975,19 @@ func TestServiceService_RemovePolicy(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectCommit()
-		svc := NewServiceService(db, &mockServiceRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Service, error) {
-				return &Service{ServiceID: 1, ServiceUUID: svcUUID, TenantID: tid}, nil
+		svc := mustNewServiceService(ServiceServiceDeps{
+			DB: db,
+			ServiceRepo: &mockServiceRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Service, error) {
+					return &Service{ServiceID: 1, ServiceUUID: svcUUID, TenantID: tid}, nil
+				},
 			},
-		}, &mockAPIRepo{}, &mockServicePolicyRepo{}, &mockPolicyRepo{
-			findByUUIDAndTenantIDFn: func(_ uuid.UUID, _ int64) (*Policy, error) {
-				return &Policy{PolicyID: 2, PolicyUUID: polUUID}, nil
+			APIRepo:           &mockAPIRepo{},
+			ServicePolicyRepo: &mockServicePolicyRepo{},
+			PolicyRepo: &mockPolicyRepo{
+				findByUUIDAndTenantIDFn: func(_ uuid.UUID, _ int64) (*Policy, error) {
+					return &Policy{PolicyID: 2, PolicyUUID: polUUID}, nil
+				},
 			},
 		})
 		err := svc.RemovePolicy(context.Background(), svcUUID, polUUID, tid, nil)
@@ -785,20 +998,26 @@ func TestServiceService_RemovePolicy(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := NewServiceService(db, &mockServiceRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Service, error) {
-				return &Service{ServiceID: 1, ServiceUUID: svcUUID, TenantID: tid}, nil
+		svc := mustNewServiceService(ServiceServiceDeps{
+			DB: db,
+			ServiceRepo: &mockServiceRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Service, error) {
+					return &Service{ServiceID: 1, ServiceUUID: svcUUID, TenantID: tid}, nil
+				},
 			},
-		}, &mockAPIRepo{}, &mockServicePolicyRepo{
-			findByServiceAndPolicyFn: func(_ int64, _ int64) (*ServicePolicy, error) {
-				return &ServicePolicy{ServicePolicyUUID: uuid.New()}, nil
+			APIRepo: &mockAPIRepo{},
+			ServicePolicyRepo: &mockServicePolicyRepo{
+				findByServiceAndPolicyFn: func(_ int64, _ int64) (*ServicePolicy, error) {
+					return &ServicePolicy{ServicePolicyUUID: uuid.New()}, nil
+				},
+				deleteByServiceAndPolicy: func(_ int64, _ int64) error {
+					return errors.New("delete failed")
+				},
 			},
-			deleteByServiceAndPolicy: func(_ int64, _ int64) error {
-				return errors.New("delete failed")
-			},
-		}, &mockPolicyRepo{
-			findByUUIDAndTenantIDFn: func(_ uuid.UUID, _ int64) (*Policy, error) {
-				return &Policy{PolicyID: 2, PolicyUUID: polUUID}, nil
+			PolicyRepo: &mockPolicyRepo{
+				findByUUIDAndTenantIDFn: func(_ uuid.UUID, _ int64) (*Policy, error) {
+					return &Policy{PolicyID: 2, PolicyUUID: polUUID}, nil
+				},
 			},
 		})
 		err := svc.RemovePolicy(context.Background(), svcUUID, polUUID, tid, nil)
@@ -810,21 +1029,27 @@ func TestServiceService_RemovePolicy(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectCommit()
-		svc := NewServiceService(db, &mockServiceRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Service, error) {
-				return &Service{ServiceID: 1, ServiceUUID: svcUUID, TenantID: tid}, nil
+		svc := mustNewServiceService(ServiceServiceDeps{
+			DB: db,
+			ServiceRepo: &mockServiceRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Service, error) {
+					return &Service{ServiceID: 1, ServiceUUID: svcUUID, TenantID: tid}, nil
+				},
 			},
-		}, &mockAPIRepo{}, &mockServicePolicyRepo{
-			findByServiceAndPolicyFn: func(_ int64, _ int64) (*ServicePolicy, error) {
-				return &ServicePolicy{ServicePolicyUUID: uuid.New()}, nil
+			APIRepo: &mockAPIRepo{},
+			ServicePolicyRepo: &mockServicePolicyRepo{
+				findByServiceAndPolicyFn: func(_ int64, _ int64) (*ServicePolicy, error) {
+					return &ServicePolicy{ServicePolicyUUID: uuid.New()}, nil
+				},
 			},
-		}, &mockPolicyRepo{
-			findByUUIDAndTenantIDFn: func(_ uuid.UUID, _ int64) (*Policy, error) {
-				return &Policy{PolicyID: 2, PolicyUUID: polUUID}, nil
+			PolicyRepo: &mockPolicyRepo{
+				findByUUIDAndTenantIDFn: func(_ uuid.UUID, _ int64) (*Policy, error) {
+					return &Policy{PolicyID: 2, PolicyUUID: polUUID}, nil
+				},
 			},
 		})
 		inv := &recordingAuthzInvalidator{}
-		SetServiceAuthzInvalidator(svc, inv)
+		svc.(*serviceService).authzInvalidator = inv
 		err := svc.RemovePolicy(context.Background(), svcUUID, polUUID, tid, nil)
 		require.NoError(t, err)
 		assert.Equal(t, 1, inv.policySets, "the PDP's cached policy sets are retired (D3)")
@@ -873,20 +1098,26 @@ func TestServiceService_Update_DuplicateNameCheckIsTenantScoped(t *testing.T) {
 	mock.ExpectCommit()
 
 	var gotTenantID int64
-	svc := NewServiceService(db, &mockServiceRepo{
-		findByUUIDFn: func(_ any, _ ...string) (*Service, error) {
-			return &Service{ServiceID: 1, ServiceUUID: id, Name: "old", TenantID: tid}, nil
+	svc := mustNewServiceService(ServiceServiceDeps{
+		DB: db,
+		ServiceRepo: &mockServiceRepo{
+			findByUUIDFn: func(_ any, _ ...string) (*Service, error) {
+				return &Service{ServiceID: 1, ServiceUUID: id, Name: "old", TenantID: tid}, nil
+			},
+			findByNameAndTenantIDFn: func(_ string, tenantID int64) (*Service, error) {
+				gotTenantID = tenantID
+				// Another tenant owns this name — it must NOT block this rename.
+				return nil, nil
+			},
+			findByNameFn: func(string) (*Service, error) {
+				t.Fatal("the duplicate check must be tenant-scoped, not global")
+				return nil, nil
+			},
 		},
-		findByNameAndTenantIDFn: func(_ string, tenantID int64) (*Service, error) {
-			gotTenantID = tenantID
-			// Another tenant owns this name — it must NOT block this rename.
-			return nil, nil
-		},
-		findByNameFn: func(string) (*Service, error) {
-			t.Fatal("the duplicate check must be tenant-scoped, not global")
-			return nil, nil
-		},
-	}, &mockAPIRepo{}, &mockServicePolicyRepo{}, &mockPolicyRepo{})
+		APIRepo:           &mockAPIRepo{},
+		ServicePolicyRepo: &mockServicePolicyRepo{},
+		PolicyRepo:        &mockPolicyRepo{},
+	})
 
 	res, err := svc.Update(context.Background(), id, tid, "billing", "Billing", "d", "v1", false, "active")
 	require.NoError(t, err)
@@ -903,17 +1134,23 @@ func TestServiceService_PolicyMutations_AllowSystemPoliciesOnSystemServices(t *t
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectCommit()
-		return NewServiceService(db, &mockServiceRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Service, error) {
-				return &Service{ServiceID: 1, ServiceUUID: serviceUUID, TenantID: tid, IsSystem: true}, nil
+		return mustNewServiceService(ServiceServiceDeps{
+			DB: db,
+			ServiceRepo: &mockServiceRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Service, error) {
+					return &Service{ServiceID: 1, ServiceUUID: serviceUUID, TenantID: tid, IsSystem: true}, nil
+				},
 			},
-		}, &mockAPIRepo{}, &mockServicePolicyRepo{
-			findByServiceAndPolicyFn: func(_ int64, _ int64) (*ServicePolicy, error) {
-				return existingAssignment, nil
+			APIRepo: &mockAPIRepo{},
+			ServicePolicyRepo: &mockServicePolicyRepo{
+				findByServiceAndPolicyFn: func(_ int64, _ int64) (*ServicePolicy, error) {
+					return existingAssignment, nil
+				},
 			},
-		}, &mockPolicyRepo{
-			findByUUIDAndTenantIDFn: func(_ uuid.UUID, _ int64) (*Policy, error) {
-				return &Policy{PolicyID: 2, PolicyUUID: policyUUID, TenantID: tid, IsSystem: true}, nil
+			PolicyRepo: &mockPolicyRepo{
+				findByUUIDAndTenantIDFn: func(_ uuid.UUID, _ int64) (*Policy, error) {
+					return &Policy{PolicyID: 2, PolicyUUID: policyUUID, TenantID: tid, IsSystem: true}, nil
+				},
 			},
 		})
 	}
@@ -946,18 +1183,24 @@ func TestServiceService_RemovePolicy_HumanRefusedOnSystemService(t *testing.T) {
 			mock.ExpectRollback()
 		}
 		deleted := false
-		svc := NewServiceService(db, &mockServiceRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Service, error) {
-				return &Service{ServiceID: 1, ServiceUUID: serviceUUID, TenantID: tid, IsSystem: isSystem}, nil
+		svc := mustNewServiceService(ServiceServiceDeps{
+			DB: db,
+			ServiceRepo: &mockServiceRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Service, error) {
+					return &Service{ServiceID: 1, ServiceUUID: serviceUUID, TenantID: tid, IsSystem: isSystem}, nil
+				},
 			},
-		}, &mockAPIRepo{}, &mockServicePolicyRepo{
-			findByServiceAndPolicyFn: func(_ int64, _ int64) (*ServicePolicy, error) {
-				return &ServicePolicy{ServiceID: 1, PolicyID: 2}, nil
+			APIRepo: &mockAPIRepo{},
+			ServicePolicyRepo: &mockServicePolicyRepo{
+				findByServiceAndPolicyFn: func(_ int64, _ int64) (*ServicePolicy, error) {
+					return &ServicePolicy{ServiceID: 1, PolicyID: 2}, nil
+				},
+				deleteByServiceAndPolicyFn: func(_ int64, _ int64) error { deleted = true; return nil },
 			},
-			deleteByServiceAndPolicyFn: func(_ int64, _ int64) error { deleted = true; return nil },
-		}, &mockPolicyRepo{
-			findByUUIDAndTenantIDFn: func(_ uuid.UUID, _ int64) (*Policy, error) {
-				return &Policy{PolicyID: 2, PolicyUUID: policyUUID, TenantID: tid}, nil
+			PolicyRepo: &mockPolicyRepo{
+				findByUUIDAndTenantIDFn: func(_ uuid.UUID, _ int64) (*Policy, error) {
+					return &Policy{PolicyID: 2, PolicyUUID: policyUUID, TenantID: tid}, nil
+				},
 			},
 		})
 		return svc, &deleted
@@ -997,22 +1240,28 @@ func TestServiceService_AssignPolicy_Containment(t *testing.T) {
 			mock.ExpectRollback()
 		}
 		created := false
-		svc := NewServiceService(db, &mockServiceRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Service, error) {
-				return &Service{ServiceID: 1, ServiceUUID: serviceUUID, TenantID: tid}, nil
+		svc := mustNewServiceService(ServiceServiceDeps{
+			DB: db,
+			ServiceRepo: &mockServiceRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Service, error) {
+					return &Service{ServiceID: 1, ServiceUUID: serviceUUID, TenantID: tid}, nil
+				},
 			},
-		}, &mockAPIRepo{}, &mockServicePolicyRepo{
-			createFn: func(sp *ServicePolicy) (*ServicePolicy, error) { created = true; return sp, nil },
-		}, &mockPolicyRepo{
-			findByUUIDAndTenantIDFn: func(uuid.UUID, int64) (*Policy, error) {
-				return &Policy{PolicyID: 2, PolicyUUID: policyUUID, TenantID: tid, Document: doc}, nil
+			APIRepo: &mockAPIRepo{},
+			ServicePolicyRepo: &mockServicePolicyRepo{
+				createFn: func(sp *ServicePolicy) (*ServicePolicy, error) { created = true; return sp, nil },
+			},
+			PolicyRepo: &mockPolicyRepo{
+				findByUUIDAndTenantIDFn: func(uuid.UUID, int64) (*Policy, error) {
+					return &Policy{PolicyID: 2, PolicyUUID: policyUUID, TenantID: tid, Document: doc}, nil
+				},
 			},
 		})
-		SetServiceUserRepository(svc, &mockUserRepo{effectivePermissionNamesFn: func(uid, tenant int64) ([]string, error) {
+		svc.(*serviceService).userRepo = &mockUserRepo{effectivePermissionNamesFn: func(uid, tenant int64) ([]string, error) {
 			assert.Equal(t, actorID, uid)
 			assert.Equal(t, tid, tenant)
 			return held, nil
-		}})
+		}}
 		return svc, &created
 	}
 

@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/authevent"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
@@ -11,16 +12,6 @@ import (
 	"go.opentelemetry.io/otel/codes"
 	"gorm.io/gorm"
 )
-
-// SetRolePolicyRepositories wires role→policy attachment (IAM-008), setter
-// pattern so NewRoleService callers and tests are unaffected. Without it the
-// attach/detach calls fail closed.
-func SetRolePolicyRepositories(svc RoleService, policies PolicyRepository, rolePolicies RolePolicyRepository) {
-	if s, ok := svc.(*roleService); ok {
-		s.policyRepo = policies
-		s.rolePolicyRepo = rolePolicies
-	}
-}
 
 // AttachPolicy attaches a policy to a role, making every user holding the role
 // a principal of it. Same rules as attaching a policy to a service: both rows in
@@ -105,6 +96,11 @@ func (s *roleService) changeRolePolicy(ctx context.Context, roleUUID, policyUUID
 	})
 	s.authzInvalidator.InvalidatePolicySets(ctx)
 	span.SetStatus(codes.Ok, "")
+	action := "role.detach_policy"
+	if attach {
+		action = "role.attach_policy"
+	}
+	s.recordRole(ctx, tenantID, action, roleUUID, auditlog.Change{After: map[string]any{"role_id": roleUUID.String(), "policy_id": policyUUID.String()}})
 	return nil
 }
 

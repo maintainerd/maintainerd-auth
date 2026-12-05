@@ -14,8 +14,6 @@ import (
 
 	"github.com/maintainerd/maintainerd-auth/internal/authevent"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
-
-	"github.com/maintainerd/maintainerd-auth/internal/platform/cache"
 )
 
 // rolePolicyStub holds one role-policy attachment.
@@ -44,15 +42,24 @@ func TestRoleService_DetachPolicy_InvalidatesPolicySets(t *testing.T) {
 	mock.ExpectCommit()
 	roleUUID, policyUUID := uuid.New(), uuid.New()
 	inv := &recordingAuthzInvalidator{}
-	svc := NewRoleService(db, &mockRoleRepo{
-		findByUUIDFn: func(any, ...string) (*Role, error) {
-			return &Role{RoleID: 3, RoleUUID: roleUUID, TenantID: 1, Name: "ops"}, nil
+	svc := mustNewRoleService(RoleServiceDeps{
+		DB: db,
+		RoleRepo: &mockRoleRepo{
+			findByUUIDFn: func(any, ...string) (*Role, error) {
+				return &Role{RoleID: 3, RoleUUID: roleUUID, TenantID: 1, Name: "ops"}, nil
+			},
 		},
-	}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockUserRepo{}, &mockTenantRepo{}, cache.NopInvalidator{}, nil, nil, inv)
+		PermissionRepo:     &mockPermissionRepo{},
+		RolePermissionRepo: &mockRolePermissionRepo{},
+		UserRepo:           &mockUserRepo{},
+		TenantRepo:         &mockTenantRepo{},
+		AuthzInvalidator:   inv,
+	})
 	attachments := &rolePolicyStub{attached: true}
-	SetRolePolicyRepositories(svc, &mockPolicyRepo{
+	svc.(*roleService).policyRepo = &mockPolicyRepo{
 		findByUUIDAndTenantIDFn: func(uuid.UUID, int64) (*Policy, error) { return &Policy{PolicyID: 9}, nil },
-	}, attachments)
+	}
+	svc.(*roleService).rolePolicyRepo = attachments
 
 	require.NoError(t, svc.DetachPolicy(context.Background(), roleUUID, policyUUID, 1, 42))
 	assert.False(t, attachments.attached)
@@ -147,6 +154,7 @@ func TestRoleService_ChangeRolePolicy(t *testing.T) {
 		err    error
 		inv    *recordingAuthzInvalidator
 		events *recordingAuthEventService
+		audit  *captureAuditLogger
 	}
 	run := func(t *testing.T, f fixture, attach bool) result {
 		t.Helper()
@@ -161,20 +169,31 @@ func TestRoleService_ChangeRolePolicy(t *testing.T) {
 		}
 		inv := &recordingAuthzInvalidator{}
 		events := &recordingAuthEventService{}
-		svc := NewRoleService(db, &mockRoleRepo{
-			findByUUIDFn: func(id any, _ ...string) (*Role, error) {
-				if f.roleLookup != nil {
-					*f.roleLookup = append(*f.roleLookup, id.(uuid.UUID))
-				}
-				if f.role == nil {
-					t.Error("role repository must not be called")
-					return nil, nil
-				}
-				return f.role()
+		rec, audit := testAudit(t)
+		svc := mustNewRoleService(RoleServiceDeps{
+			DB:    db,
+			Audit: rec,
+			RoleRepo: &mockRoleRepo{
+				findByUUIDFn: func(id any, _ ...string) (*Role, error) {
+					if f.roleLookup != nil {
+						*f.roleLookup = append(*f.roleLookup, id.(uuid.UUID))
+					}
+					if f.role == nil {
+						t.Error("role repository must not be called")
+						return nil, nil
+					}
+					return f.role()
+				},
 			},
-		}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockUserRepo{
-			effectivePermissionNamesFn: func(int64, int64) ([]string, error) { return f.held, f.heldErr },
-		}, &mockTenantRepo{}, cache.NopInvalidator{}, events, nil, inv)
+			PermissionRepo:     &mockPermissionRepo{},
+			RolePermissionRepo: &mockRolePermissionRepo{},
+			UserRepo: &mockUserRepo{
+				effectivePermissionNamesFn: func(int64, int64) ([]string, error) { return f.held, f.heldErr },
+			},
+			TenantRepo:       &mockTenantRepo{},
+			AuthEvents:       events,
+			AuthzInvalidator: inv,
+		})
 		if !f.unwired {
 			var policies PolicyRepository = &mockPolicyRepo{
 				findByUUIDAndTenantIDFn: func(id uuid.UUID, tid int64) (*Policy, error) {
@@ -191,7 +210,8 @@ func TestRoleService_ChangeRolePolicy(t *testing.T) {
 			if f.nilPolicy {
 				policies = nil
 			}
-			SetRolePolicyRepositories(svc, policies, f.rp)
+			svc.(*roleService).policyRepo = policies
+			svc.(*roleService).rolePolicyRepo = f.rp
 		}
 		var err error
 		if attach {
@@ -200,12 +220,13 @@ func TestRoleService_ChangeRolePolicy(t *testing.T) {
 			err = svc.DetachPolicy(context.Background(), roleUUID, policyUUID, tenantID, actorUserID)
 		}
 		assert.NoError(t, mock.ExpectationsWereMet())
-		return result{err: err, inv: inv, events: events}
+		return result{err: err, inv: inv, events: events, audit: audit}
 	}
 	assertNoSideEffects := func(t *testing.T, r result, rp *mockRolePolicyRepo) {
 		t.Helper()
 		assert.Zero(t, r.inv.policySets, "nothing changed, so no policy set is retired")
 		assert.Empty(t, r.events.events, "nothing changed, so nothing is logged")
+		assert.Empty(t, r.audit.entries, "a refused change writes no audit row")
 		if rp != nil {
 			assert.Empty(t, rp.created)
 			assert.Empty(t, rp.deleted)
@@ -321,6 +342,14 @@ func TestRoleService_ChangeRolePolicy(t *testing.T) {
 		assert.Equal(t, tenantID, ev.TenantID)
 		assert.Equal(t, actorUserID, *ev.ActorUserID)
 		assert.Equal(t, 1, r.inv.policySets)
+		require.Len(t, r.audit.entries, 1)
+		e := r.audit.entries[0]
+		assert.Equal(t, "role.detach_policy", e.Action)
+		assert.Equal(t, tenantID, e.TenantID)
+		assert.Equal(t, "role", e.ResourceType)
+		assert.Equal(t, roleUUID.String(), e.ResourceID)
+		assert.Equal(t, "success", e.Outcome)
+		assert.JSONEq(t, `{"after":{"role_id":"`+roleUUID.String()+`","policy_id":"`+policyUUID.String()+`"}}`, e.Changes)
 	})
 
 	t.Run("attach of an attached policy is idempotent and skips the authority check", func(t *testing.T) {
@@ -369,22 +398,37 @@ func TestRoleService_ChangeRolePolicy(t *testing.T) {
 		assert.Equal(t, authevent.AuthEventTypeAuthzChange, ev.EventType)
 		assert.Equal(t, authevent.AuthEventResultSuccess, ev.Result)
 		assert.Equal(t, 1, r.inv.policySets)
+		require.Len(t, r.audit.entries, 1)
+		e := r.audit.entries[0]
+		assert.Equal(t, "role.attach_policy", e.Action)
+		assert.Equal(t, tenantID, e.TenantID)
+		assert.Equal(t, "role", e.ResourceType)
+		assert.Equal(t, roleUUID.String(), e.ResourceID)
+		assert.Equal(t, "success", e.Outcome)
+		assert.JSONEq(t, `{"after":{"role_id":"`+roleUUID.String()+`","policy_id":"`+policyUUID.String()+`"}}`, e.Changes)
 	})
 }
 
 func TestRoleService_ListPolicies(t *testing.T) {
 	roleUUID := uuid.New()
 	newSvc := func(t *testing.T, role func() (*Role, error), rp RolePolicyRepository) RoleService {
-		svc := NewRoleService(nil, &mockRoleRepo{findByUUIDFn: func(id any, _ ...string) (*Role, error) {
-			assert.Equal(t, roleUUID, id)
-			if role == nil {
-				t.Error("role repository must not be called")
-				return nil, nil
-			}
-			return role()
-		}}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockUserRepo{}, &mockTenantRepo{}, cache.NopInvalidator{}, nil, nil)
+		svc := mustNewRoleService(RoleServiceDeps{
+			RoleRepo: &mockRoleRepo{findByUUIDFn: func(id any, _ ...string) (*Role, error) {
+				assert.Equal(t, roleUUID, id)
+				if role == nil {
+					t.Error("role repository must not be called")
+					return nil, nil
+				}
+				return role()
+			}},
+			PermissionRepo:     &mockPermissionRepo{},
+			RolePermissionRepo: &mockRolePermissionRepo{},
+			UserRepo:           &mockUserRepo{},
+			TenantRepo:         &mockTenantRepo{},
+		})
 		if rp != nil {
-			SetRolePolicyRepositories(svc, &mockPolicyRepo{}, rp)
+			svc.(*roleService).policyRepo = &mockPolicyRepo{}
+			svc.(*roleService).rolePolicyRepo = rp
 		}
 		return svc
 	}
@@ -451,13 +495,14 @@ func TestRoleService_ListPolicies(t *testing.T) {
 func TestRoleService_ListRolesByPolicy(t *testing.T) {
 	policyUUID := uuid.New()
 	newSvc := func(t *testing.T, policy func() (*Policy, error), rp RolePolicyRepository, wired bool) RoleService {
-		svc := NewRoleService(nil, &mockRoleRepo{}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockUserRepo{}, &mockTenantRepo{}, cache.NopInvalidator{}, nil, nil)
+		svc := mustNewRoleService(RoleServiceDeps{RoleRepo: &mockRoleRepo{}, PermissionRepo: &mockPermissionRepo{}, RolePermissionRepo: &mockRolePermissionRepo{}, UserRepo: &mockUserRepo{}, TenantRepo: &mockTenantRepo{}})
 		if wired {
-			SetRolePolicyRepositories(svc, &mockPolicyRepo{findByUUIDAndTenantIDFn: func(id uuid.UUID, tid int64) (*Policy, error) {
+			svc.(*roleService).policyRepo = &mockPolicyRepo{findByUUIDAndTenantIDFn: func(id uuid.UUID, tid int64) (*Policy, error) {
 				assert.Equal(t, policyUUID, id)
 				assert.Equal(t, tenantID, tid)
 				return policy()
-			}}, rp)
+			}}
+			svc.(*roleService).rolePolicyRepo = rp
 		}
 		return svc
 	}

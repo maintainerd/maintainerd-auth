@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
-	"github.com/maintainerd/maintainerd-auth/internal/platform/cache"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -26,7 +25,7 @@ func newRole(id int64, name string, tenantID int64) *Role {
 }
 
 func newRoleService(roleRepo *mockRoleRepo, permRepo *mockPermissionRepo, rpRepo *mockRolePermissionRepo, userRepo *mockUserRepo, tenantRepo *mockTenantRepo) RoleService {
-	return NewRoleService(nil, roleRepo, permRepo, rpRepo, userRepo, tenantRepo, cache.NopInvalidator{}, nil, nil)
+	return mustNewRoleService(RoleServiceDeps{RoleRepo: roleRepo, PermissionRepo: permRepo, RolePermissionRepo: rpRepo, UserRepo: userRepo, TenantRepo: tenantRepo})
 }
 
 // actor helper: user with default-tenant identity → can access any tenant.
@@ -236,7 +235,7 @@ func TestRoleService_Create(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := NewRoleService(db, &mockRoleRepo{}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockUserRepo{}, &mockTenantRepo{}, cache.NopInvalidator{}, nil, nil)
+		svc := mustNewRoleService(RoleServiceDeps{DB: db, RoleRepo: &mockRoleRepo{}, PermissionRepo: &mockPermissionRepo{}, RolePermissionRepo: &mockRolePermissionRepo{}, UserRepo: &mockUserRepo{}, TenantRepo: &mockTenantRepo{}})
 		_, err := svc.Create(context.Background(), "admin", "desc", false, false, shared.StatusActive, "not-a-uuid", UserActor(actorUUID))
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "invalid tenant UUID")
@@ -246,9 +245,16 @@ func TestRoleService_Create(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := NewRoleService(db, &mockRoleRepo{}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockUserRepo{}, &mockTenantRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Tenant, error) { return nil, nil },
-		}, cache.NopInvalidator{}, nil, nil)
+		svc := mustNewRoleService(RoleServiceDeps{
+			DB:                 db,
+			RoleRepo:           &mockRoleRepo{},
+			PermissionRepo:     &mockPermissionRepo{},
+			RolePermissionRepo: &mockRolePermissionRepo{},
+			UserRepo:           &mockUserRepo{},
+			TenantRepo: &mockTenantRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Tenant, error) { return nil, nil },
+			},
+		})
 		_, err := svc.Create(context.Background(), "admin", "desc", false, false, shared.StatusActive, tenantUUID.String(), UserActor(actorUUID))
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "tenant not found")
@@ -258,11 +264,18 @@ func TestRoleService_Create(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := NewRoleService(db, &mockRoleRepo{}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockUserRepo{}, &mockTenantRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Tenant, error) {
-				return nil, errors.New("db error")
+		svc := mustNewRoleService(RoleServiceDeps{
+			DB:                 db,
+			RoleRepo:           &mockRoleRepo{},
+			PermissionRepo:     &mockPermissionRepo{},
+			RolePermissionRepo: &mockRolePermissionRepo{},
+			UserRepo:           &mockUserRepo{},
+			TenantRepo: &mockTenantRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Tenant, error) {
+					return nil, errors.New("db error")
+				},
 			},
-		}, cache.NopInvalidator{}, nil, nil)
+		})
 		_, err := svc.Create(context.Background(), "admin", "desc", false, false, shared.StatusActive, tenantUUID.String(), UserActor(actorUUID))
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "tenant not found")
@@ -272,13 +285,20 @@ func TestRoleService_Create(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := NewRoleService(db, &mockRoleRepo{}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockUserRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*User, error) { return nil, nil },
-		}, &mockTenantRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Tenant, error) {
-				return &Tenant{TenantID: tenantID, TenantUUID: tenantUUID}, nil
+		svc := mustNewRoleService(RoleServiceDeps{
+			DB:                 db,
+			RoleRepo:           &mockRoleRepo{},
+			PermissionRepo:     &mockPermissionRepo{},
+			RolePermissionRepo: &mockRolePermissionRepo{},
+			UserRepo: &mockUserRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*User, error) { return nil, nil },
 			},
-		}, cache.NopInvalidator{}, nil, nil)
+			TenantRepo: &mockTenantRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Tenant, error) {
+					return &Tenant{TenantID: tenantID, TenantUUID: tenantUUID}, nil
+				},
+			},
+		})
 		_, err := svc.Create(context.Background(), "admin", "desc", false, false, shared.StatusActive, tenantUUID.String(), UserActor(actorUUID))
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "actor user not found")
@@ -288,15 +308,22 @@ func TestRoleService_Create(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := NewRoleService(db, &mockRoleRepo{}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockUserRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*User, error) {
-				return roleActorNoIdentities(), nil
+		svc := mustNewRoleService(RoleServiceDeps{
+			DB:                 db,
+			RoleRepo:           &mockRoleRepo{},
+			PermissionRepo:     &mockPermissionRepo{},
+			RolePermissionRepo: &mockRolePermissionRepo{},
+			UserRepo: &mockUserRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+					return roleActorNoIdentities(), nil
+				},
 			},
-		}, &mockTenantRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Tenant, error) {
-				return &Tenant{TenantID: tenantID, TenantUUID: tenantUUID}, nil
+			TenantRepo: &mockTenantRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Tenant, error) {
+					return &Tenant{TenantID: tenantID, TenantUUID: tenantUUID}, nil
+				},
 			},
-		}, cache.NopInvalidator{}, nil, nil)
+		})
 		_, err := svc.Create(context.Background(), "admin", "desc", false, false, shared.StatusActive, tenantUUID.String(), UserActor(actorUUID))
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "no identities")
@@ -306,19 +333,26 @@ func TestRoleService_Create(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := NewRoleService(db, &mockRoleRepo{
-			findByNameAndTenantIDFn: func(_ string, _ int64) (*Role, error) {
-				return nil, errors.New("db error")
+		svc := mustNewRoleService(RoleServiceDeps{
+			DB: db,
+			RoleRepo: &mockRoleRepo{
+				findByNameAndTenantIDFn: func(_ string, _ int64) (*Role, error) {
+					return nil, errors.New("db error")
+				},
 			},
-		}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockUserRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*User, error) {
-				return roleActorUser(tenantID), nil
+			PermissionRepo:     &mockPermissionRepo{},
+			RolePermissionRepo: &mockRolePermissionRepo{},
+			UserRepo: &mockUserRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+					return roleActorUser(tenantID), nil
+				},
 			},
-		}, &mockTenantRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Tenant, error) {
-				return &Tenant{TenantID: tenantID, TenantUUID: tenantUUID}, nil
+			TenantRepo: &mockTenantRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Tenant, error) {
+					return &Tenant{TenantID: tenantID, TenantUUID: tenantUUID}, nil
+				},
 			},
-		}, cache.NopInvalidator{}, nil, nil)
+		})
 		_, err := svc.Create(context.Background(), "admin", "desc", false, false, shared.StatusActive, tenantUUID.String(), UserActor(actorUUID))
 		require.Error(t, err)
 	})
@@ -327,41 +361,57 @@ func TestRoleService_Create(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := NewRoleService(db, &mockRoleRepo{
-			findByNameAndTenantIDFn: func(_ string, _ int64) (*Role, error) {
-				return &Role{RoleID: 1, Name: "admin"}, nil
+		rec, audit := testAudit(t)
+		svc := mustNewRoleService(RoleServiceDeps{Audit: rec,
+			DB: db,
+			RoleRepo: &mockRoleRepo{
+				findByNameAndTenantIDFn: func(_ string, _ int64) (*Role, error) {
+					return &Role{RoleID: 1, Name: "admin"}, nil
+				},
 			},
-		}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockUserRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*User, error) {
-				return roleActorUser(tenantID), nil
+			PermissionRepo:     &mockPermissionRepo{},
+			RolePermissionRepo: &mockRolePermissionRepo{},
+			UserRepo: &mockUserRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+					return roleActorUser(tenantID), nil
+				},
 			},
-		}, &mockTenantRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Tenant, error) {
-				return &Tenant{TenantID: tenantID, TenantUUID: tenantUUID}, nil
+			TenantRepo: &mockTenantRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Tenant, error) {
+					return &Tenant{TenantID: tenantID, TenantUUID: tenantUUID}, nil
+				},
 			},
-		}, cache.NopInvalidator{}, nil, nil)
+		})
 		_, err := svc.Create(context.Background(), "admin", "desc", false, false, shared.StatusActive, tenantUUID.String(), UserActor(actorUUID))
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "role already exist")
+		assert.Empty(t, audit.entries, "a refused or failed write records no row")
 	})
 
 	t.Run("CreateOrUpdate error → rollback", func(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := NewRoleService(db, &mockRoleRepo{
-			createOrUpdateFn: func(_ *Role) (*Role, error) {
-				return nil, errors.New("create error")
+		svc := mustNewRoleService(RoleServiceDeps{
+			DB: db,
+			RoleRepo: &mockRoleRepo{
+				createOrUpdateFn: func(_ *Role) (*Role, error) {
+					return nil, errors.New("create error")
+				},
 			},
-		}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockUserRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*User, error) {
-				return roleActorUser(tenantID), nil
+			PermissionRepo:     &mockPermissionRepo{},
+			RolePermissionRepo: &mockRolePermissionRepo{},
+			UserRepo: &mockUserRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+					return roleActorUser(tenantID), nil
+				},
 			},
-		}, &mockTenantRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Tenant, error) {
-				return &Tenant{TenantID: tenantID, TenantUUID: tenantUUID}, nil
+			TenantRepo: &mockTenantRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Tenant, error) {
+					return &Tenant{TenantID: tenantID, TenantUUID: tenantUUID}, nil
+				},
 			},
-		}, cache.NopInvalidator{}, nil, nil)
+		})
 		_, err := svc.Create(context.Background(), "admin", "desc", false, false, shared.StatusActive, tenantUUID.String(), UserActor(actorUUID))
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "create error")
@@ -371,18 +421,33 @@ func TestRoleService_Create(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectCommit()
-		svc := NewRoleService(db, &mockRoleRepo{}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockUserRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*User, error) {
-				return roleActorUser(tenantID), nil
+		rec, audit := testAudit(t)
+		svc := mustNewRoleService(RoleServiceDeps{Audit: rec,
+			DB:                 db,
+			RoleRepo:           &mockRoleRepo{},
+			PermissionRepo:     &mockPermissionRepo{},
+			RolePermissionRepo: &mockRolePermissionRepo{},
+			UserRepo: &mockUserRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+					return roleActorUser(tenantID), nil
+				},
 			},
-		}, &mockTenantRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Tenant, error) {
-				return &Tenant{TenantID: tenantID, TenantUUID: tenantUUID}, nil
+			TenantRepo: &mockTenantRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Tenant, error) {
+					return &Tenant{TenantID: tenantID, TenantUUID: tenantUUID}, nil
+				},
 			},
-		}, cache.NopInvalidator{}, nil, nil)
+		})
 		result, err := svc.Create(context.Background(), "admin", "desc", true, false, shared.StatusActive, tenantUUID.String(), UserActor(actorUUID))
 		require.NoError(t, err)
 		assert.Equal(t, "admin", result.Name)
+		require.Len(t, audit.entries, 1)
+		assert.Equal(t, "role.create", audit.entries[0].Action)
+		assert.Equal(t, "role", audit.entries[0].ResourceType)
+		assert.Equal(t, result.RoleUUID.String(), audit.entries[0].ResourceID)
+		assert.Equal(t, "success", audit.entries[0].Outcome)
+		assert.Contains(t, audit.entries[0].Changes, `"after":{"role_id"`)
+		assert.Equal(t, tenantID, audit.entries[0].TenantID, "the tenant resolved from the UUID")
 	})
 }
 
@@ -399,9 +464,16 @@ func TestRoleService_Update(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := NewRoleService(db, &mockRoleRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Role, error) { return nil, nil },
-		}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockUserRepo{}, &mockTenantRepo{}, cache.NopInvalidator{}, nil, nil)
+		svc := mustNewRoleService(RoleServiceDeps{
+			DB: db,
+			RoleRepo: &mockRoleRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Role, error) { return nil, nil },
+			},
+			PermissionRepo:     &mockPermissionRepo{},
+			RolePermissionRepo: &mockRolePermissionRepo{},
+			UserRepo:           &mockUserRepo{},
+			TenantRepo:         &mockTenantRepo{},
+		})
 		_, err := svc.Update(context.Background(), roleUUID, tenantID, "new", "desc", false, false, shared.StatusActive, UserActor(actorUUID))
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "role not found")
@@ -411,11 +483,18 @@ func TestRoleService_Update(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := NewRoleService(db, &mockRoleRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Role, error) {
-				return nil, errors.New("db error")
+		svc := mustNewRoleService(RoleServiceDeps{
+			DB: db,
+			RoleRepo: &mockRoleRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Role, error) {
+					return nil, errors.New("db error")
+				},
 			},
-		}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockUserRepo{}, &mockTenantRepo{}, cache.NopInvalidator{}, nil, nil)
+			PermissionRepo:     &mockPermissionRepo{},
+			RolePermissionRepo: &mockRolePermissionRepo{},
+			UserRepo:           &mockUserRepo{},
+			TenantRepo:         &mockTenantRepo{},
+		})
 		_, err := svc.Update(context.Background(), roleUUID, tenantID, "new", "desc", false, false, shared.StatusActive, UserActor(actorUUID))
 		require.Error(t, err)
 	})
@@ -424,11 +503,18 @@ func TestRoleService_Update(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := NewRoleService(db, &mockRoleRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Role, error) {
-				return newRole(1, "admin", 99), nil
+		svc := mustNewRoleService(RoleServiceDeps{
+			DB: db,
+			RoleRepo: &mockRoleRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Role, error) {
+					return newRole(1, "admin", 99), nil
+				},
 			},
-		}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockUserRepo{}, &mockTenantRepo{}, cache.NopInvalidator{}, nil, nil)
+			PermissionRepo:     &mockPermissionRepo{},
+			RolePermissionRepo: &mockRolePermissionRepo{},
+			UserRepo:           &mockUserRepo{},
+			TenantRepo:         &mockTenantRepo{},
+		})
 		_, err := svc.Update(context.Background(), roleUUID, tenantID, "new", "desc", false, false, shared.StatusActive, UserActor(actorUUID))
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "not found")
@@ -438,13 +524,20 @@ func TestRoleService_Update(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := NewRoleService(db, &mockRoleRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Role, error) {
-				return newRole(1, "admin", tenantID), nil
+		svc := mustNewRoleService(RoleServiceDeps{
+			DB: db,
+			RoleRepo: &mockRoleRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Role, error) {
+					return newRole(1, "admin", tenantID), nil
+				},
 			},
-		}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockUserRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*User, error) { return nil, nil },
-		}, &mockTenantRepo{}, cache.NopInvalidator{}, nil, nil)
+			PermissionRepo:     &mockPermissionRepo{},
+			RolePermissionRepo: &mockRolePermissionRepo{},
+			UserRepo: &mockUserRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*User, error) { return nil, nil },
+			},
+			TenantRepo: &mockTenantRepo{},
+		})
 		_, err := svc.Update(context.Background(), roleUUID, tenantID, "new", "desc", false, false, shared.StatusActive, UserActor(actorUUID))
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "actor user not found")
@@ -454,15 +547,22 @@ func TestRoleService_Update(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := NewRoleService(db, &mockRoleRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Role, error) {
-				return newRole(1, "admin", tenantID), nil
+		svc := mustNewRoleService(RoleServiceDeps{
+			DB: db,
+			RoleRepo: &mockRoleRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Role, error) {
+					return newRole(1, "admin", tenantID), nil
+				},
 			},
-		}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockUserRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*User, error) {
-				return roleActorNoIdentities(), nil
+			PermissionRepo:     &mockPermissionRepo{},
+			RolePermissionRepo: &mockRolePermissionRepo{},
+			UserRepo: &mockUserRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+					return roleActorNoIdentities(), nil
+				},
 			},
-		}, &mockTenantRepo{}, cache.NopInvalidator{}, nil, nil)
+			TenantRepo: &mockTenantRepo{},
+		})
 		_, err := svc.Update(context.Background(), roleUUID, tenantID, "new", "desc", false, false, shared.StatusActive, UserActor(actorUUID))
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "no identities")
@@ -474,13 +574,20 @@ func TestRoleService_Update(t *testing.T) {
 		mock.ExpectRollback()
 		r := newRole(1, "system", tenantID)
 		r.IsSystem = true
-		svc := NewRoleService(db, &mockRoleRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Role, error) { return r, nil },
-		}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockUserRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*User, error) {
-				return roleActorUser(tenantID), nil
+		svc := mustNewRoleService(RoleServiceDeps{
+			DB: db,
+			RoleRepo: &mockRoleRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Role, error) { return r, nil },
 			},
-		}, &mockTenantRepo{}, cache.NopInvalidator{}, nil, nil)
+			PermissionRepo:     &mockPermissionRepo{},
+			RolePermissionRepo: &mockRolePermissionRepo{},
+			UserRepo: &mockUserRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+					return roleActorUser(tenantID), nil
+				},
+			},
+			TenantRepo: &mockTenantRepo{},
+		})
 		_, err := svc.Update(context.Background(), roleUUID, tenantID, "new", "desc", false, false, shared.StatusActive, UserActor(actorUUID))
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "system role")
@@ -490,18 +597,25 @@ func TestRoleService_Update(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := NewRoleService(db, &mockRoleRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Role, error) {
-				return newRole(1, "admin", tenantID), nil
+		svc := mustNewRoleService(RoleServiceDeps{
+			DB: db,
+			RoleRepo: &mockRoleRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Role, error) {
+					return newRole(1, "admin", tenantID), nil
+				},
+				findByNameAndTenantIDFn: func(_ string, _ int64) (*Role, error) {
+					return nil, errors.New("db error")
+				},
 			},
-			findByNameAndTenantIDFn: func(_ string, _ int64) (*Role, error) {
-				return nil, errors.New("db error")
+			PermissionRepo:     &mockPermissionRepo{},
+			RolePermissionRepo: &mockRolePermissionRepo{},
+			UserRepo: &mockUserRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+					return roleActorUser(tenantID), nil
+				},
 			},
-		}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockUserRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*User, error) {
-				return roleActorUser(tenantID), nil
-			},
-		}, &mockTenantRepo{}, cache.NopInvalidator{}, nil, nil)
+			TenantRepo: &mockTenantRepo{},
+		})
 		_, err := svc.Update(context.Background(), roleUUID, tenantID, "newname", "desc", false, false, shared.StatusActive, UserActor(actorUUID))
 		require.Error(t, err)
 	})
@@ -511,18 +625,25 @@ func TestRoleService_Update(t *testing.T) {
 		mock.ExpectBegin()
 		mock.ExpectRollback()
 		otherUUID := uuid.New()
-		svc := NewRoleService(db, &mockRoleRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Role, error) {
-				return newRole(1, "admin", tenantID), nil
+		svc := mustNewRoleService(RoleServiceDeps{
+			DB: db,
+			RoleRepo: &mockRoleRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Role, error) {
+					return newRole(1, "admin", tenantID), nil
+				},
+				findByNameAndTenantIDFn: func(_ string, _ int64) (*Role, error) {
+					return &Role{RoleUUID: otherUUID, Name: "newname"}, nil
+				},
 			},
-			findByNameAndTenantIDFn: func(_ string, _ int64) (*Role, error) {
-				return &Role{RoleUUID: otherUUID, Name: "newname"}, nil
+			PermissionRepo:     &mockPermissionRepo{},
+			RolePermissionRepo: &mockRolePermissionRepo{},
+			UserRepo: &mockUserRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+					return roleActorUser(tenantID), nil
+				},
 			},
-		}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockUserRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*User, error) {
-				return roleActorUser(tenantID), nil
-			},
-		}, &mockTenantRepo{}, cache.NopInvalidator{}, nil, nil)
+			TenantRepo: &mockTenantRepo{},
+		})
 		_, err := svc.Update(context.Background(), roleUUID, tenantID, "newname", "desc", false, false, shared.StatusActive, UserActor(actorUUID))
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "role already exists")
@@ -532,15 +653,22 @@ func TestRoleService_Update(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectCommit()
-		svc := NewRoleService(db, &mockRoleRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Role, error) {
-				return newRole(1, "admin", tenantID), nil
+		svc := mustNewRoleService(RoleServiceDeps{
+			DB: db,
+			RoleRepo: &mockRoleRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Role, error) {
+					return newRole(1, "admin", tenantID), nil
+				},
 			},
-		}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockUserRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*User, error) {
-				return roleActorUser(tenantID), nil
+			PermissionRepo:     &mockPermissionRepo{},
+			RolePermissionRepo: &mockRolePermissionRepo{},
+			UserRepo: &mockUserRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+					return roleActorUser(tenantID), nil
+				},
 			},
-		}, &mockTenantRepo{}, cache.NopInvalidator{}, nil, nil)
+			TenantRepo: &mockTenantRepo{},
+		})
 		result, err := svc.Update(context.Background(), roleUUID, tenantID, "admin", "new desc", false, false, shared.StatusActive, UserActor(actorUUID))
 		require.NoError(t, err)
 		assert.Equal(t, "admin", result.Name)
@@ -552,20 +680,27 @@ func TestRoleService_Update(t *testing.T) {
 		mock.ExpectBegin()
 		mock.ExpectCommit()
 		var gotID, gotData any
-		svc := NewRoleService(db, &mockRoleRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Role, error) {
-				return newRole(7, "admin", tenantID), nil
+		svc := mustNewRoleService(RoleServiceDeps{
+			DB: db,
+			RoleRepo: &mockRoleRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Role, error) {
+					return newRole(7, "admin", tenantID), nil
+				},
+				createOrUpdateFn: func(*Role) (*Role, error) {
+					t.Fatal("a role edit must not save the whole row")
+					return nil, nil
+				},
+				updateByIDFn: func(id, data any) (*Role, error) { gotID, gotData = id, data; return nil, nil },
 			},
-			createOrUpdateFn: func(*Role) (*Role, error) {
-				t.Fatal("a role edit must not save the whole row")
-				return nil, nil
+			PermissionRepo:     &mockPermissionRepo{},
+			RolePermissionRepo: &mockRolePermissionRepo{},
+			UserRepo: &mockUserRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+					return roleActorUser(tenantID), nil
+				},
 			},
-			updateByIDFn: func(id, data any) (*Role, error) { gotID, gotData = id, data; return nil, nil },
-		}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockUserRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*User, error) {
-				return roleActorUser(tenantID), nil
-			},
-		}, &mockTenantRepo{}, cache.NopInvalidator{}, nil, nil)
+			TenantRepo: &mockTenantRepo{},
+		})
 		_, err := svc.Update(context.Background(), roleUUID, tenantID, "admin", "d", false, false, shared.StatusInactive, UserActor(actorUUID))
 		require.NoError(t, err)
 		assert.Equal(t, int64(7), gotID)
@@ -576,15 +711,22 @@ func TestRoleService_Update(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectCommit()
-		svc := NewRoleService(db, &mockRoleRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Role, error) {
-				return newRole(1, "admin", tenantID), nil
+		svc := mustNewRoleService(RoleServiceDeps{
+			DB: db,
+			RoleRepo: &mockRoleRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Role, error) {
+					return newRole(1, "admin", tenantID), nil
+				},
 			},
-		}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockUserRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*User, error) {
-				return roleActorUser(tenantID), nil
+			PermissionRepo:     &mockPermissionRepo{},
+			RolePermissionRepo: &mockRolePermissionRepo{},
+			UserRepo: &mockUserRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+					return roleActorUser(tenantID), nil
+				},
 			},
-		}, &mockTenantRepo{}, cache.NopInvalidator{}, nil, nil)
+			TenantRepo: &mockTenantRepo{},
+		})
 		result, err := svc.Update(context.Background(), roleUUID, tenantID, "editor", "new desc", false, false, shared.StatusActive, UserActor(actorUUID))
 		require.NoError(t, err)
 		assert.Equal(t, "editor", result.Name)
@@ -594,18 +736,25 @@ func TestRoleService_Update(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := NewRoleService(db, &mockRoleRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Role, error) {
-				return newRole(1, "admin", tenantID), nil
+		svc := mustNewRoleService(RoleServiceDeps{
+			DB: db,
+			RoleRepo: &mockRoleRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Role, error) {
+					return newRole(1, "admin", tenantID), nil
+				},
+				updateByIDFn: func(_, _ any) (*Role, error) {
+					return nil, errors.New("save error")
+				},
 			},
-			updateByIDFn: func(_, _ any) (*Role, error) {
-				return nil, errors.New("save error")
+			PermissionRepo:     &mockPermissionRepo{},
+			RolePermissionRepo: &mockRolePermissionRepo{},
+			UserRepo: &mockUserRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+					return roleActorUser(tenantID), nil
+				},
 			},
-		}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockUserRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*User, error) {
-				return roleActorUser(tenantID), nil
-			},
-		}, &mockTenantRepo{}, cache.NopInvalidator{}, nil, nil)
+			TenantRepo: &mockTenantRepo{},
+		})
 		_, err := svc.Update(context.Background(), roleUUID, tenantID, "admin", "desc", false, false, shared.StatusActive, UserActor(actorUUID))
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "save error")
@@ -617,16 +766,23 @@ func TestRoleService_Update(t *testing.T) {
 		mock.ExpectCommit()
 		r := newRole(1, "admin", tenantID)
 		r.RoleUUID = roleUUID // ensure role UUID matches the parameter
-		svc := NewRoleService(db, &mockRoleRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Role, error) { return r, nil },
-			findByNameAndTenantIDFn: func(_ string, _ int64) (*Role, error) {
-				return &Role{RoleUUID: roleUUID, Name: "newname"}, nil // same UUID as current
+		svc := mustNewRoleService(RoleServiceDeps{
+			DB: db,
+			RoleRepo: &mockRoleRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Role, error) { return r, nil },
+				findByNameAndTenantIDFn: func(_ string, _ int64) (*Role, error) {
+					return &Role{RoleUUID: roleUUID, Name: "newname"}, nil // same UUID as current
+				},
 			},
-		}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockUserRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*User, error) {
-				return roleActorUser(tenantID), nil
+			PermissionRepo:     &mockPermissionRepo{},
+			RolePermissionRepo: &mockRolePermissionRepo{},
+			UserRepo: &mockUserRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+					return roleActorUser(tenantID), nil
+				},
 			},
-		}, &mockTenantRepo{}, cache.NopInvalidator{}, nil, nil)
+			TenantRepo: &mockTenantRepo{},
+		})
 		result, err := svc.Update(context.Background(), roleUUID, tenantID, "newname", "desc", false, false, shared.StatusActive, UserActor(actorUUID))
 		require.NoError(t, err)
 		assert.Equal(t, "newname", result.Name)
@@ -646,9 +802,16 @@ func TestRoleService_SetStatusByUUID(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := NewRoleService(db, &mockRoleRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Role, error) { return nil, nil },
-		}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockUserRepo{}, &mockTenantRepo{}, cache.NopInvalidator{}, nil, nil)
+		svc := mustNewRoleService(RoleServiceDeps{
+			DB: db,
+			RoleRepo: &mockRoleRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Role, error) { return nil, nil },
+			},
+			PermissionRepo:     &mockPermissionRepo{},
+			RolePermissionRepo: &mockRolePermissionRepo{},
+			UserRepo:           &mockUserRepo{},
+			TenantRepo:         &mockTenantRepo{},
+		})
 		_, err := svc.SetStatusByUUID(context.Background(), roleUUID, tenantID, shared.StatusInactive, actorUUID)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "role not found")
@@ -658,11 +821,18 @@ func TestRoleService_SetStatusByUUID(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := NewRoleService(db, &mockRoleRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Role, error) {
-				return nil, errors.New("db error")
+		svc := mustNewRoleService(RoleServiceDeps{
+			DB: db,
+			RoleRepo: &mockRoleRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Role, error) {
+					return nil, errors.New("db error")
+				},
 			},
-		}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockUserRepo{}, &mockTenantRepo{}, cache.NopInvalidator{}, nil, nil)
+			PermissionRepo:     &mockPermissionRepo{},
+			RolePermissionRepo: &mockRolePermissionRepo{},
+			UserRepo:           &mockUserRepo{},
+			TenantRepo:         &mockTenantRepo{},
+		})
 		_, err := svc.SetStatusByUUID(context.Background(), roleUUID, tenantID, shared.StatusInactive, actorUUID)
 		require.Error(t, err)
 	})
@@ -671,11 +841,18 @@ func TestRoleService_SetStatusByUUID(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := NewRoleService(db, &mockRoleRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Role, error) {
-				return newRole(1, "admin", 99), nil
+		svc := mustNewRoleService(RoleServiceDeps{
+			DB: db,
+			RoleRepo: &mockRoleRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Role, error) {
+					return newRole(1, "admin", 99), nil
+				},
 			},
-		}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockUserRepo{}, &mockTenantRepo{}, cache.NopInvalidator{}, nil, nil)
+			PermissionRepo:     &mockPermissionRepo{},
+			RolePermissionRepo: &mockRolePermissionRepo{},
+			UserRepo:           &mockUserRepo{},
+			TenantRepo:         &mockTenantRepo{},
+		})
 		_, err := svc.SetStatusByUUID(context.Background(), roleUUID, tenantID, shared.StatusInactive, actorUUID)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "not found")
@@ -685,13 +862,20 @@ func TestRoleService_SetStatusByUUID(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := NewRoleService(db, &mockRoleRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Role, error) {
-				return newRole(1, "admin", tenantID), nil
+		svc := mustNewRoleService(RoleServiceDeps{
+			DB: db,
+			RoleRepo: &mockRoleRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Role, error) {
+					return newRole(1, "admin", tenantID), nil
+				},
 			},
-		}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockUserRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*User, error) { return nil, nil },
-		}, &mockTenantRepo{}, cache.NopInvalidator{}, nil, nil)
+			PermissionRepo:     &mockPermissionRepo{},
+			RolePermissionRepo: &mockRolePermissionRepo{},
+			UserRepo: &mockUserRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*User, error) { return nil, nil },
+			},
+			TenantRepo: &mockTenantRepo{},
+		})
 		_, err := svc.SetStatusByUUID(context.Background(), roleUUID, tenantID, shared.StatusInactive, actorUUID)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "actor user not found")
@@ -701,15 +885,22 @@ func TestRoleService_SetStatusByUUID(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := NewRoleService(db, &mockRoleRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Role, error) {
-				return newRole(1, "admin", tenantID), nil
+		svc := mustNewRoleService(RoleServiceDeps{
+			DB: db,
+			RoleRepo: &mockRoleRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Role, error) {
+					return newRole(1, "admin", tenantID), nil
+				},
 			},
-		}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockUserRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*User, error) {
-				return roleActorNoIdentities(), nil
+			PermissionRepo:     &mockPermissionRepo{},
+			RolePermissionRepo: &mockRolePermissionRepo{},
+			UserRepo: &mockUserRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+					return roleActorNoIdentities(), nil
+				},
 			},
-		}, &mockTenantRepo{}, cache.NopInvalidator{}, nil, nil)
+			TenantRepo: &mockTenantRepo{},
+		})
 		_, err := svc.SetStatusByUUID(context.Background(), roleUUID, tenantID, shared.StatusInactive, actorUUID)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "no identities")
@@ -721,34 +912,50 @@ func TestRoleService_SetStatusByUUID(t *testing.T) {
 		mock.ExpectRollback()
 		r := newRole(1, "system", tenantID)
 		r.IsSystem = true
-		svc := NewRoleService(db, &mockRoleRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Role, error) { return r, nil },
-		}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockUserRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*User, error) {
-				return roleActorUser(tenantID), nil
+		rec, audit := testAudit(t)
+		svc := mustNewRoleService(RoleServiceDeps{Audit: rec,
+			DB: db,
+			RoleRepo: &mockRoleRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Role, error) { return r, nil },
 			},
-		}, &mockTenantRepo{}, cache.NopInvalidator{}, nil, nil)
+			PermissionRepo:     &mockPermissionRepo{},
+			RolePermissionRepo: &mockRolePermissionRepo{},
+			UserRepo: &mockUserRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+					return roleActorUser(tenantID), nil
+				},
+			},
+			TenantRepo: &mockTenantRepo{},
+		})
 		_, err := svc.SetStatusByUUID(context.Background(), roleUUID, tenantID, shared.StatusInactive, actorUUID)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "system role")
+		assert.Empty(t, audit.entries, "a refused or failed write records no row")
 	})
 
 	t.Run("update error → rollback", func(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := NewRoleService(db, &mockRoleRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Role, error) {
-				return newRole(1, "admin", tenantID), nil
+		svc := mustNewRoleService(RoleServiceDeps{
+			DB: db,
+			RoleRepo: &mockRoleRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Role, error) {
+					return newRole(1, "admin", tenantID), nil
+				},
+				updateByIDFn: func(_, _ any) (*Role, error) {
+					return nil, errors.New("save error")
+				},
 			},
-			updateByIDFn: func(_, _ any) (*Role, error) {
-				return nil, errors.New("save error")
+			PermissionRepo:     &mockPermissionRepo{},
+			RolePermissionRepo: &mockRolePermissionRepo{},
+			UserRepo: &mockUserRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+					return roleActorUser(tenantID), nil
+				},
 			},
-		}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockUserRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*User, error) {
-				return roleActorUser(tenantID), nil
-			},
-		}, &mockTenantRepo{}, cache.NopInvalidator{}, nil, nil)
+			TenantRepo: &mockTenantRepo{},
+		})
 		_, err := svc.SetStatusByUUID(context.Background(), roleUUID, tenantID, shared.StatusInactive, actorUUID)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "save error")
@@ -758,19 +965,32 @@ func TestRoleService_SetStatusByUUID(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectCommit()
-		svc := NewRoleService(db, &mockRoleRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Role, error) {
-				return newRole(1, "admin", tenantID), nil
+		rec, audit := testAudit(t)
+		svc := mustNewRoleService(RoleServiceDeps{Audit: rec,
+			DB: db,
+			RoleRepo: &mockRoleRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Role, error) {
+					return newRole(1, "admin", tenantID), nil
+				},
 			},
-		}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockUserRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*User, error) {
-				return roleActorUser(tenantID), nil
+			PermissionRepo:     &mockPermissionRepo{},
+			RolePermissionRepo: &mockRolePermissionRepo{},
+			UserRepo: &mockUserRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+					return roleActorUser(tenantID), nil
+				},
 			},
-		}, &mockTenantRepo{}, cache.NopInvalidator{}, nil, nil)
+			TenantRepo: &mockTenantRepo{},
+		})
 		result, err := svc.SetStatusByUUID(context.Background(), roleUUID, tenantID, shared.StatusInactive, actorUUID)
 		require.NoError(t, err)
 		assert.NotNil(t, result)
 		assert.Equal(t, shared.StatusInactive, result.Status)
+		require.Len(t, audit.entries, 1)
+		assert.Equal(t, "role.set_status", audit.entries[0].Action)
+		assert.Equal(t, "role", audit.entries[0].ResourceType)
+		assert.Equal(t, roleUUID.String(), audit.entries[0].ResourceID)
+		assert.Equal(t, "success", audit.entries[0].Outcome)
 	})
 }
 
@@ -860,16 +1080,23 @@ func TestRoleService_DeleteByUUID(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := NewRoleService(db, &mockRoleRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Role, error) {
-				return newRole(1, "admin", tenantID), nil
+		svc := mustNewRoleService(RoleServiceDeps{
+			DB: db,
+			RoleRepo: &mockRoleRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Role, error) {
+					return newRole(1, "admin", tenantID), nil
+				},
+				deleteByUUIDFn: func(_ any) error { return errors.New("delete failed") },
 			},
-			deleteByUUIDFn: func(_ any) error { return errors.New("delete failed") },
-		}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockUserRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*User, error) {
-				return roleActorUser(tenantID), nil
+			PermissionRepo:     &mockPermissionRepo{},
+			RolePermissionRepo: &mockRolePermissionRepo{},
+			UserRepo: &mockUserRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+					return roleActorUser(tenantID), nil
+				},
 			},
-		}, &mockTenantRepo{}, cache.NopInvalidator{}, nil, nil)
+			TenantRepo: &mockTenantRepo{},
+		})
 		_, err := svc.DeleteByUUID(context.Background(), roleUUID, tenantID, actorUUID)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "delete failed")
@@ -879,15 +1106,22 @@ func TestRoleService_DeleteByUUID(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectCommit()
-		svc := NewRoleService(db, &mockRoleRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Role, error) {
-				return newRole(1, "admin", tenantID), nil
+		svc := mustNewRoleService(RoleServiceDeps{
+			DB: db,
+			RoleRepo: &mockRoleRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Role, error) {
+					return newRole(1, "admin", tenantID), nil
+				},
 			},
-		}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockUserRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*User, error) {
-				return roleActorUser(tenantID), nil
+			PermissionRepo:     &mockPermissionRepo{},
+			RolePermissionRepo: &mockRolePermissionRepo{},
+			UserRepo: &mockUserRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+					return roleActorUser(tenantID), nil
+				},
 			},
-		}, &mockTenantRepo{}, cache.NopInvalidator{}, nil, nil)
+			TenantRepo: &mockTenantRepo{},
+		})
 		result, err := svc.DeleteByUUID(context.Background(), roleUUID, tenantID, actorUUID)
 		require.NoError(t, err)
 		assert.NotNil(t, result)
@@ -900,22 +1134,19 @@ func TestRoleService_InvalidatorErrors(t *testing.T) {
 	actorUUID := uuid.New()
 
 	newSvc := func(db *gorm.DB, roleRepo *mockRoleRepo, permRepo *mockPermissionRepo, rpRepo *mockRolePermissionRepo) RoleService {
-		return NewRoleService(
-			db,
-			roleRepo,
-			permRepo,
-			rpRepo,
-			&mockUserRepo{
+		return mustNewRoleService(RoleServiceDeps{
+			DB:                 db,
+			RoleRepo:           roleRepo,
+			PermissionRepo:     permRepo,
+			RolePermissionRepo: rpRepo,
+			UserRepo: &mockUserRepo{
 				findByUUIDFn: func(_ any, _ ...string) (*User, error) {
 					return roleActorUser(tenantID), nil
 				},
 			},
-			&mockTenantRepo{},
-			cache.NopInvalidator{},
-			nil,
-			nil,
-			failingAuthorizationTokenInvalidator{},
-		)
+			TenantRepo:       &mockTenantRepo{},
+			AuthzInvalidator: failingAuthorizationTokenInvalidator{},
+		})
 	}
 
 	t.Run("update", func(t *testing.T) {
@@ -1035,23 +1266,30 @@ func TestRoleService_RolePermissionIdempotency(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectCommit()
-		svc := NewRoleService(db, &mockRoleRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Role, error) {
-				return role, nil
+		svc := mustNewRoleService(RoleServiceDeps{
+			DB: db,
+			RoleRepo: &mockRoleRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Role, error) {
+					return role, nil
+				},
 			},
-		}, &mockPermissionRepo{
-			findByUUIDsFn: func([]string, ...string) ([]Permission, error) {
-				return []Permission{permission}, nil
+			PermissionRepo: &mockPermissionRepo{
+				findByUUIDsFn: func([]string, ...string) ([]Permission, error) {
+					return []Permission{permission}, nil
+				},
 			},
-		}, &mockRolePermissionRepo{
-			findByRoleAndPermissionFn: func(int64, int64) (*RolePermission, error) {
-				return &RolePermission{RoleID: role.RoleID, PermissionID: permission.PermissionID}, nil
+			RolePermissionRepo: &mockRolePermissionRepo{
+				findByRoleAndPermissionFn: func(int64, int64) (*RolePermission, error) {
+					return &RolePermission{RoleID: role.RoleID, PermissionID: permission.PermissionID}, nil
+				},
 			},
-		}, &mockUserRepo{
-			findByUUIDFn: func(any, ...string) (*User, error) {
-				return roleActorUser(tenantID), nil
+			UserRepo: &mockUserRepo{
+				findByUUIDFn: func(any, ...string) (*User, error) {
+					return roleActorUser(tenantID), nil
+				},
 			},
-		}, &mockTenantRepo{}, cache.NopInvalidator{}, nil, nil)
+			TenantRepo: &mockTenantRepo{},
+		})
 
 		result, err := svc.AddRolePermissions(context.Background(), roleUUID, tenantID, []uuid.UUID{permissionUUID}, UserActor(actorUUID))
 
@@ -1064,19 +1302,26 @@ func TestRoleService_RolePermissionIdempotency(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectCommit()
-		svc := NewRoleService(db, &mockRoleRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Role, error) {
-				return role, nil
+		svc := mustNewRoleService(RoleServiceDeps{
+			DB: db,
+			RoleRepo: &mockRoleRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Role, error) {
+					return role, nil
+				},
 			},
-		}, &mockPermissionRepo{
-			findByUUIDFn: func(any, ...string) (*Permission, error) {
-				return &permission, nil
+			PermissionRepo: &mockPermissionRepo{
+				findByUUIDFn: func(any, ...string) (*Permission, error) {
+					return &permission, nil
+				},
 			},
-		}, &mockRolePermissionRepo{}, &mockUserRepo{
-			findByUUIDFn: func(any, ...string) (*User, error) {
-				return roleActorUser(tenantID), nil
+			RolePermissionRepo: &mockRolePermissionRepo{},
+			UserRepo: &mockUserRepo{
+				findByUUIDFn: func(any, ...string) (*User, error) {
+					return roleActorUser(tenantID), nil
+				},
 			},
-		}, &mockTenantRepo{}, cache.NopInvalidator{}, nil, nil)
+			TenantRepo: &mockTenantRepo{},
+		})
 
 		result, err := svc.RemoveRolePermissions(context.Background(), roleUUID, tenantID, permissionUUID, UserActor(actorUUID))
 
@@ -1099,23 +1344,30 @@ func TestRoleService_RolePermissionResponseRefreshErrors(t *testing.T) {
 		mock.ExpectBegin()
 		mock.ExpectRollback()
 		callCount = 0
-		svc := NewRoleService(db, &mockRoleRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Role, error) {
-				callCount++
-				if callCount == 1 {
-					return role, nil
-				}
-				return nil, assert.AnError
+		svc := mustNewRoleService(RoleServiceDeps{
+			DB: db,
+			RoleRepo: &mockRoleRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Role, error) {
+					callCount++
+					if callCount == 1 {
+						return role, nil
+					}
+					return nil, assert.AnError
+				},
 			},
-		}, &mockPermissionRepo{
-			findByUUIDsFn: func([]string, ...string) ([]Permission, error) {
-				return []Permission{permission}, nil
+			PermissionRepo: &mockPermissionRepo{
+				findByUUIDsFn: func([]string, ...string) ([]Permission, error) {
+					return []Permission{permission}, nil
+				},
 			},
-		}, &mockRolePermissionRepo{}, &mockUserRepo{
-			findByUUIDFn: func(any, ...string) (*User, error) {
-				return roleActorUser(tenantID), nil
+			RolePermissionRepo: &mockRolePermissionRepo{},
+			UserRepo: &mockUserRepo{
+				findByUUIDFn: func(any, ...string) (*User, error) {
+					return roleActorUser(tenantID), nil
+				},
 			},
-		}, &mockTenantRepo{}, cache.NopInvalidator{}, nil, nil)
+			TenantRepo: &mockTenantRepo{},
+		})
 
 		result, err := svc.AddRolePermissions(context.Background(), roleUUID, tenantID, []uuid.UUID{permissionUUID}, UserActor(actorUUID))
 
@@ -1129,27 +1381,34 @@ func TestRoleService_RolePermissionResponseRefreshErrors(t *testing.T) {
 		mock.ExpectBegin()
 		mock.ExpectRollback()
 		callCount = 0
-		svc := NewRoleService(db, &mockRoleRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Role, error) {
-				callCount++
-				if callCount == 1 {
-					return role, nil
-				}
-				return nil, assert.AnError
+		svc := mustNewRoleService(RoleServiceDeps{
+			DB: db,
+			RoleRepo: &mockRoleRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Role, error) {
+					callCount++
+					if callCount == 1 {
+						return role, nil
+					}
+					return nil, assert.AnError
+				},
 			},
-		}, &mockPermissionRepo{
-			findByUUIDFn: func(any, ...string) (*Permission, error) {
-				return &permission, nil
+			PermissionRepo: &mockPermissionRepo{
+				findByUUIDFn: func(any, ...string) (*Permission, error) {
+					return &permission, nil
+				},
 			},
-		}, &mockRolePermissionRepo{
-			findByRoleAndPermissionFn: func(int64, int64) (*RolePermission, error) {
-				return &RolePermission{RoleID: role.RoleID, PermissionID: permission.PermissionID}, nil
+			RolePermissionRepo: &mockRolePermissionRepo{
+				findByRoleAndPermissionFn: func(int64, int64) (*RolePermission, error) {
+					return &RolePermission{RoleID: role.RoleID, PermissionID: permission.PermissionID}, nil
+				},
 			},
-		}, &mockUserRepo{
-			findByUUIDFn: func(any, ...string) (*User, error) {
-				return roleActorUser(tenantID), nil
+			UserRepo: &mockUserRepo{
+				findByUUIDFn: func(any, ...string) (*User, error) {
+					return roleActorUser(tenantID), nil
+				},
 			},
-		}, &mockTenantRepo{}, cache.NopInvalidator{}, nil, nil)
+			TenantRepo: &mockTenantRepo{},
+		})
 
 		result, err := svc.RemoveRolePermissions(context.Background(), roleUUID, tenantID, permissionUUID, UserActor(actorUUID))
 
@@ -1170,17 +1429,24 @@ func TestRoleService_RolePermissionTenantMismatch(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := NewRoleService(db, &mockRoleRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Role, error) { return role, nil },
-		}, &mockPermissionRepo{
-			findByUUIDsFn: func([]string, ...string) ([]Permission, error) {
-				return nil, nil
+		svc := mustNewRoleService(RoleServiceDeps{
+			DB: db,
+			RoleRepo: &mockRoleRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Role, error) { return role, nil },
 			},
-		}, &mockRolePermissionRepo{}, &mockUserRepo{
-			findByUUIDFn: func(any, ...string) (*User, error) {
-				return roleActorUser(tenantID), nil
+			PermissionRepo: &mockPermissionRepo{
+				findByUUIDsFn: func([]string, ...string) ([]Permission, error) {
+					return nil, nil
+				},
 			},
-		}, &mockTenantRepo{}, cache.NopInvalidator{}, nil, nil)
+			RolePermissionRepo: &mockRolePermissionRepo{},
+			UserRepo: &mockUserRepo{
+				findByUUIDFn: func(any, ...string) (*User, error) {
+					return roleActorUser(tenantID), nil
+				},
+			},
+			TenantRepo: &mockTenantRepo{},
+		})
 
 		result, err := svc.AddRolePermissions(context.Background(), roleUUID, tenantID, []uuid.UUID{permissionUUID}, UserActor(actorUUID))
 
@@ -1194,17 +1460,24 @@ func TestRoleService_RolePermissionTenantMismatch(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := NewRoleService(db, &mockRoleRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Role, error) { return role, nil },
-		}, &mockPermissionRepo{
-			findByUUIDFn: func(any, ...string) (*Permission, error) {
-				return &otherTenantPermission, nil
+		svc := mustNewRoleService(RoleServiceDeps{
+			DB: db,
+			RoleRepo: &mockRoleRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Role, error) { return role, nil },
 			},
-		}, &mockRolePermissionRepo{}, &mockUserRepo{
-			findByUUIDFn: func(any, ...string) (*User, error) {
-				return roleActorUser(tenantID), nil
+			PermissionRepo: &mockPermissionRepo{
+				findByUUIDFn: func(any, ...string) (*Permission, error) {
+					return &otherTenantPermission, nil
+				},
 			},
-		}, &mockTenantRepo{}, cache.NopInvalidator{}, nil, nil)
+			RolePermissionRepo: &mockRolePermissionRepo{},
+			UserRepo: &mockUserRepo{
+				findByUUIDFn: func(any, ...string) (*User, error) {
+					return roleActorUser(tenantID), nil
+				},
+			},
+			TenantRepo: &mockTenantRepo{},
+		})
 
 		result, err := svc.RemoveRolePermissions(context.Background(), roleUUID, tenantID, permissionUUID, UserActor(actorUUID))
 
@@ -1276,9 +1549,16 @@ func TestRoleService_AddRolePermissions(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := NewRoleService(db, &mockRoleRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Role, error) { return nil, nil },
-		}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockUserRepo{}, &mockTenantRepo{}, cache.NopInvalidator{}, nil, nil)
+		svc := mustNewRoleService(RoleServiceDeps{
+			DB: db,
+			RoleRepo: &mockRoleRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Role, error) { return nil, nil },
+			},
+			PermissionRepo:     &mockPermissionRepo{},
+			RolePermissionRepo: &mockRolePermissionRepo{},
+			UserRepo:           &mockUserRepo{},
+			TenantRepo:         &mockTenantRepo{},
+		})
 		_, err := svc.AddRolePermissions(context.Background(), roleUUID, tenantID, []uuid.UUID{permUUID1}, UserActor(actorUUID))
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "role not found")
@@ -1288,11 +1568,18 @@ func TestRoleService_AddRolePermissions(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := NewRoleService(db, &mockRoleRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Role, error) {
-				return newRole(1, "admin", 99), nil
+		svc := mustNewRoleService(RoleServiceDeps{
+			DB: db,
+			RoleRepo: &mockRoleRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Role, error) {
+					return newRole(1, "admin", 99), nil
+				},
 			},
-		}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockUserRepo{}, &mockTenantRepo{}, cache.NopInvalidator{}, nil, nil)
+			PermissionRepo:     &mockPermissionRepo{},
+			RolePermissionRepo: &mockRolePermissionRepo{},
+			UserRepo:           &mockUserRepo{},
+			TenantRepo:         &mockTenantRepo{},
+		})
 		_, err := svc.AddRolePermissions(context.Background(), roleUUID, tenantID, []uuid.UUID{permUUID1}, UserActor(actorUUID))
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "not found")
@@ -1302,13 +1589,20 @@ func TestRoleService_AddRolePermissions(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := NewRoleService(db, &mockRoleRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Role, error) {
-				return newRole(1, "admin", tenantID), nil
+		svc := mustNewRoleService(RoleServiceDeps{
+			DB: db,
+			RoleRepo: &mockRoleRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Role, error) {
+					return newRole(1, "admin", tenantID), nil
+				},
 			},
-		}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockUserRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*User, error) { return nil, nil },
-		}, &mockTenantRepo{}, cache.NopInvalidator{}, nil, nil)
+			PermissionRepo:     &mockPermissionRepo{},
+			RolePermissionRepo: &mockRolePermissionRepo{},
+			UserRepo: &mockUserRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*User, error) { return nil, nil },
+			},
+			TenantRepo: &mockTenantRepo{},
+		})
 		_, err := svc.AddRolePermissions(context.Background(), roleUUID, tenantID, []uuid.UUID{permUUID1}, UserActor(actorUUID))
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "actor user not found")
@@ -1318,15 +1612,22 @@ func TestRoleService_AddRolePermissions(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := NewRoleService(db, &mockRoleRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Role, error) {
-				return newRole(1, "admin", tenantID), nil
+		svc := mustNewRoleService(RoleServiceDeps{
+			DB: db,
+			RoleRepo: &mockRoleRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Role, error) {
+					return newRole(1, "admin", tenantID), nil
+				},
 			},
-		}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockUserRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*User, error) {
-				return roleActorNoIdentities(), nil
+			PermissionRepo:     &mockPermissionRepo{},
+			RolePermissionRepo: &mockRolePermissionRepo{},
+			UserRepo: &mockUserRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+					return roleActorNoIdentities(), nil
+				},
 			},
-		}, &mockTenantRepo{}, cache.NopInvalidator{}, nil, nil)
+			TenantRepo: &mockTenantRepo{},
+		})
 		_, err := svc.AddRolePermissions(context.Background(), roleUUID, tenantID, []uuid.UUID{permUUID1}, UserActor(actorUUID))
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "no identities")
@@ -1338,13 +1639,20 @@ func TestRoleService_AddRolePermissions(t *testing.T) {
 		mock.ExpectRollback()
 		r := newRole(1, "system", tenantID)
 		r.IsSystem = true
-		svc := NewRoleService(db, &mockRoleRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Role, error) { return r, nil },
-		}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockUserRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*User, error) {
-				return roleActorUser(tenantID), nil
+		svc := mustNewRoleService(RoleServiceDeps{
+			DB: db,
+			RoleRepo: &mockRoleRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Role, error) { return r, nil },
 			},
-		}, &mockTenantRepo{}, cache.NopInvalidator{}, nil, nil)
+			PermissionRepo:     &mockPermissionRepo{},
+			RolePermissionRepo: &mockRolePermissionRepo{},
+			UserRepo: &mockUserRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+					return roleActorUser(tenantID), nil
+				},
+			},
+			TenantRepo: &mockTenantRepo{},
+		})
 		_, err := svc.AddRolePermissions(context.Background(), roleUUID, tenantID, []uuid.UUID{permUUID1}, UserActor(actorUUID))
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "system role")
@@ -1354,19 +1662,26 @@ func TestRoleService_AddRolePermissions(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := NewRoleService(db, &mockRoleRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Role, error) {
-				return newRole(1, "admin", tenantID), nil
+		svc := mustNewRoleService(RoleServiceDeps{
+			DB: db,
+			RoleRepo: &mockRoleRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Role, error) {
+					return newRole(1, "admin", tenantID), nil
+				},
 			},
-		}, &mockPermissionRepo{
-			findByUUIDsFn: func(_ []string, _ ...string) ([]Permission, error) {
-				return nil, errors.New("perm error")
+			PermissionRepo: &mockPermissionRepo{
+				findByUUIDsFn: func(_ []string, _ ...string) ([]Permission, error) {
+					return nil, errors.New("perm error")
+				},
 			},
-		}, &mockRolePermissionRepo{}, &mockUserRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*User, error) {
-				return roleActorUser(tenantID), nil
+			RolePermissionRepo: &mockRolePermissionRepo{},
+			UserRepo: &mockUserRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+					return roleActorUser(tenantID), nil
+				},
 			},
-		}, &mockTenantRepo{}, cache.NopInvalidator{}, nil, nil)
+			TenantRepo: &mockTenantRepo{},
+		})
 		_, err := svc.AddRolePermissions(context.Background(), roleUUID, tenantID, []uuid.UUID{permUUID1}, UserActor(actorUUID))
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "perm error")
@@ -1376,19 +1691,26 @@ func TestRoleService_AddRolePermissions(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := NewRoleService(db, &mockRoleRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Role, error) {
-				return newRole(1, "admin", tenantID), nil
+		svc := mustNewRoleService(RoleServiceDeps{
+			DB: db,
+			RoleRepo: &mockRoleRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Role, error) {
+					return newRole(1, "admin", tenantID), nil
+				},
 			},
-		}, &mockPermissionRepo{
-			findByUUIDsFn: func(_ []string, _ ...string) ([]Permission, error) {
-				return []Permission{{PermissionID: 1, TenantID: tenantID}}, nil // only 1 found but requested 2
+			PermissionRepo: &mockPermissionRepo{
+				findByUUIDsFn: func(_ []string, _ ...string) ([]Permission, error) {
+					return []Permission{{PermissionID: 1, TenantID: tenantID}}, nil // only 1 found but requested 2
+				},
 			},
-		}, &mockRolePermissionRepo{}, &mockUserRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*User, error) {
-				return roleActorUser(tenantID), nil
+			RolePermissionRepo: &mockRolePermissionRepo{},
+			UserRepo: &mockUserRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+					return roleActorUser(tenantID), nil
+				},
 			},
-		}, &mockTenantRepo{}, cache.NopInvalidator{}, nil, nil)
+			TenantRepo: &mockTenantRepo{},
+		})
 		_, err := svc.AddRolePermissions(context.Background(), roleUUID, tenantID, []uuid.UUID{permUUID1, permUUID2}, UserActor(actorUUID))
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "one or more permissions not found")
@@ -1398,23 +1720,30 @@ func TestRoleService_AddRolePermissions(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := NewRoleService(db, &mockRoleRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Role, error) {
-				return newRole(1, "admin", tenantID), nil
+		svc := mustNewRoleService(RoleServiceDeps{
+			DB: db,
+			RoleRepo: &mockRoleRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Role, error) {
+					return newRole(1, "admin", tenantID), nil
+				},
 			},
-		}, &mockPermissionRepo{
-			findByUUIDsFn: func(_ []string, _ ...string) ([]Permission, error) {
-				return []Permission{{PermissionID: 10, TenantID: tenantID}}, nil
+			PermissionRepo: &mockPermissionRepo{
+				findByUUIDsFn: func(_ []string, _ ...string) ([]Permission, error) {
+					return []Permission{{PermissionID: 10, TenantID: tenantID}}, nil
+				},
 			},
-		}, &mockRolePermissionRepo{
-			findByRoleAndPermissionFn: func(_, _ int64) (*RolePermission, error) {
-				return nil, errors.New("check error")
+			RolePermissionRepo: &mockRolePermissionRepo{
+				findByRoleAndPermissionFn: func(_, _ int64) (*RolePermission, error) {
+					return nil, errors.New("check error")
+				},
 			},
-		}, &mockUserRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*User, error) {
-				return roleActorUser(tenantID), nil
+			UserRepo: &mockUserRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+					return roleActorUser(tenantID), nil
+				},
 			},
-		}, &mockTenantRepo{}, cache.NopInvalidator{}, nil, nil)
+			TenantRepo: &mockTenantRepo{},
+		})
 		_, err := svc.AddRolePermissions(context.Background(), roleUUID, tenantID, []uuid.UUID{permUUID1}, UserActor(actorUUID))
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "check error")
@@ -1424,23 +1753,30 @@ func TestRoleService_AddRolePermissions(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := NewRoleService(db, &mockRoleRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Role, error) {
-				return newRole(1, "admin", tenantID), nil
+		svc := mustNewRoleService(RoleServiceDeps{
+			DB: db,
+			RoleRepo: &mockRoleRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Role, error) {
+					return newRole(1, "admin", tenantID), nil
+				},
 			},
-		}, &mockPermissionRepo{
-			findByUUIDsFn: func(_ []string, _ ...string) ([]Permission, error) {
-				return []Permission{{PermissionID: 10, TenantID: tenantID}}, nil
+			PermissionRepo: &mockPermissionRepo{
+				findByUUIDsFn: func(_ []string, _ ...string) ([]Permission, error) {
+					return []Permission{{PermissionID: 10, TenantID: tenantID}}, nil
+				},
 			},
-		}, &mockRolePermissionRepo{
-			createFn: func(_ *RolePermission) (*RolePermission, error) {
-				return nil, errors.New("create rp error")
+			RolePermissionRepo: &mockRolePermissionRepo{
+				createFn: func(_ *RolePermission) (*RolePermission, error) {
+					return nil, errors.New("create rp error")
+				},
 			},
-		}, &mockUserRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*User, error) {
-				return roleActorUser(tenantID), nil
+			UserRepo: &mockUserRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+					return roleActorUser(tenantID), nil
+				},
 			},
-		}, &mockTenantRepo{}, cache.NopInvalidator{}, nil, nil)
+			TenantRepo: &mockTenantRepo{},
+		})
 		_, err := svc.AddRolePermissions(context.Background(), roleUUID, tenantID, []uuid.UUID{permUUID1}, UserActor(actorUUID))
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "create rp error")
@@ -1451,30 +1787,37 @@ func TestRoleService_AddRolePermissions(t *testing.T) {
 		mock.ExpectBegin()
 		mock.ExpectCommit()
 		callCount := 0
-		svc := NewRoleService(db, &mockRoleRepo{
-			findByUUIDFn: func(_ any, p ...string) (*Role, error) {
-				callCount++
-				if callCount == 1 {
-					return newRole(1, "admin", tenantID), nil
-				}
-				// Second call: fetch with Permissions
-				r := newRole(1, "admin", tenantID)
-				r.Permissions = []Permission{{PermissionID: 10, Name: "read", TenantID: tenantID}}
-				return r, nil
+		svc := mustNewRoleService(RoleServiceDeps{
+			DB: db,
+			RoleRepo: &mockRoleRepo{
+				findByUUIDFn: func(_ any, p ...string) (*Role, error) {
+					callCount++
+					if callCount == 1 {
+						return newRole(1, "admin", tenantID), nil
+					}
+					// Second call: fetch with Permissions
+					r := newRole(1, "admin", tenantID)
+					r.Permissions = []Permission{{PermissionID: 10, Name: "read", TenantID: tenantID}}
+					return r, nil
+				},
 			},
-		}, &mockPermissionRepo{
-			findByUUIDsFn: func(_ []string, _ ...string) ([]Permission, error) {
-				return []Permission{{PermissionID: 10, TenantID: tenantID}}, nil
+			PermissionRepo: &mockPermissionRepo{
+				findByUUIDsFn: func(_ []string, _ ...string) ([]Permission, error) {
+					return []Permission{{PermissionID: 10, TenantID: tenantID}}, nil
+				},
 			},
-		}, &mockRolePermissionRepo{
-			findByRoleAndPermissionFn: func(_, _ int64) (*RolePermission, error) {
-				return &RolePermission{RolePermissionID: 1}, nil // already exists
+			RolePermissionRepo: &mockRolePermissionRepo{
+				findByRoleAndPermissionFn: func(_, _ int64) (*RolePermission, error) {
+					return &RolePermission{RolePermissionID: 1}, nil // already exists
+				},
 			},
-		}, &mockUserRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*User, error) {
-				return roleActorUser(tenantID), nil
+			UserRepo: &mockUserRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+					return roleActorUser(tenantID), nil
+				},
 			},
-		}, &mockTenantRepo{}, cache.NopInvalidator{}, nil, nil)
+			TenantRepo: &mockTenantRepo{},
+		})
 		result, err := svc.AddRolePermissions(context.Background(), roleUUID, tenantID, []uuid.UUID{permUUID1}, UserActor(actorUUID))
 		require.NoError(t, err)
 		assert.NotNil(t, result)
@@ -1485,27 +1828,34 @@ func TestRoleService_AddRolePermissions(t *testing.T) {
 		mock.ExpectBegin()
 		mock.ExpectRollback()
 		callCount := 0
-		svc := NewRoleService(db, &mockRoleRepo{
-			findByUUIDFn: func(_ any, p ...string) (*Role, error) {
-				callCount++
-				if callCount == 1 {
-					return newRole(1, "admin", tenantID), nil
-				}
-				return nil, errors.New("fetch error")
+		svc := mustNewRoleService(RoleServiceDeps{
+			DB: db,
+			RoleRepo: &mockRoleRepo{
+				findByUUIDFn: func(_ any, p ...string) (*Role, error) {
+					callCount++
+					if callCount == 1 {
+						return newRole(1, "admin", tenantID), nil
+					}
+					return nil, errors.New("fetch error")
+				},
 			},
-		}, &mockPermissionRepo{
-			findByUUIDsFn: func(_ []string, _ ...string) ([]Permission, error) {
-				return []Permission{{PermissionID: 10, TenantID: tenantID}}, nil
+			PermissionRepo: &mockPermissionRepo{
+				findByUUIDsFn: func(_ []string, _ ...string) ([]Permission, error) {
+					return []Permission{{PermissionID: 10, TenantID: tenantID}}, nil
+				},
 			},
-		}, &mockRolePermissionRepo{
-			findByRoleAndPermissionFn: func(_, _ int64) (*RolePermission, error) {
-				return &RolePermission{RolePermissionID: 1}, nil
+			RolePermissionRepo: &mockRolePermissionRepo{
+				findByRoleAndPermissionFn: func(_, _ int64) (*RolePermission, error) {
+					return &RolePermission{RolePermissionID: 1}, nil
+				},
 			},
-		}, &mockUserRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*User, error) {
-				return roleActorUser(tenantID), nil
+			UserRepo: &mockUserRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+					return roleActorUser(tenantID), nil
+				},
 			},
-		}, &mockTenantRepo{}, cache.NopInvalidator{}, nil, nil)
+			TenantRepo: &mockTenantRepo{},
+		})
 		_, err := svc.AddRolePermissions(context.Background(), roleUUID, tenantID, []uuid.UUID{permUUID1}, UserActor(actorUUID))
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "fetch error")
@@ -1516,25 +1866,32 @@ func TestRoleService_AddRolePermissions(t *testing.T) {
 		mock.ExpectBegin()
 		mock.ExpectCommit()
 		callCount := 0
-		svc := NewRoleService(db, &mockRoleRepo{
-			findByUUIDFn: func(_ any, p ...string) (*Role, error) {
-				callCount++
-				if callCount == 1 {
-					return newRole(1, "admin", tenantID), nil
-				}
-				r := newRole(1, "admin", tenantID)
-				r.Permissions = []Permission{{PermissionID: 10, Name: "read", TenantID: tenantID}}
-				return r, nil
+		svc := mustNewRoleService(RoleServiceDeps{
+			DB: db,
+			RoleRepo: &mockRoleRepo{
+				findByUUIDFn: func(_ any, p ...string) (*Role, error) {
+					callCount++
+					if callCount == 1 {
+						return newRole(1, "admin", tenantID), nil
+					}
+					r := newRole(1, "admin", tenantID)
+					r.Permissions = []Permission{{PermissionID: 10, Name: "read", TenantID: tenantID}}
+					return r, nil
+				},
 			},
-		}, &mockPermissionRepo{
-			findByUUIDsFn: func(_ []string, _ ...string) ([]Permission, error) {
-				return []Permission{{PermissionID: 10, TenantID: tenantID}}, nil
+			PermissionRepo: &mockPermissionRepo{
+				findByUUIDsFn: func(_ []string, _ ...string) ([]Permission, error) {
+					return []Permission{{PermissionID: 10, TenantID: tenantID}}, nil
+				},
 			},
-		}, &mockRolePermissionRepo{}, &mockUserRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*User, error) {
-				return roleActorUser(tenantID), nil
+			RolePermissionRepo: &mockRolePermissionRepo{},
+			UserRepo: &mockUserRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+					return roleActorUser(tenantID), nil
+				},
 			},
-		}, &mockTenantRepo{}, cache.NopInvalidator{}, nil, nil)
+			TenantRepo: &mockTenantRepo{},
+		})
 		result, err := svc.AddRolePermissions(context.Background(), roleUUID, tenantID, []uuid.UUID{permUUID1}, UserActor(actorUUID))
 		require.NoError(t, err)
 		assert.NotNil(t, result)
@@ -1546,11 +1903,18 @@ func TestRoleService_AddRolePermissions(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := NewRoleService(db, &mockRoleRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Role, error) {
-				return nil, errors.New("db error")
+		svc := mustNewRoleService(RoleServiceDeps{
+			DB: db,
+			RoleRepo: &mockRoleRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Role, error) {
+					return nil, errors.New("db error")
+				},
 			},
-		}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockUserRepo{}, &mockTenantRepo{}, cache.NopInvalidator{}, nil, nil)
+			PermissionRepo:     &mockPermissionRepo{},
+			RolePermissionRepo: &mockRolePermissionRepo{},
+			UserRepo:           &mockUserRepo{},
+			TenantRepo:         &mockTenantRepo{},
+		})
 		_, err := svc.AddRolePermissions(context.Background(), roleUUID, tenantID, []uuid.UUID{permUUID1}, UserActor(actorUUID))
 		require.Error(t, err)
 	})
@@ -1570,9 +1934,16 @@ func TestRoleService_RemoveRolePermissions(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := NewRoleService(db, &mockRoleRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Role, error) { return nil, nil },
-		}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockUserRepo{}, &mockTenantRepo{}, cache.NopInvalidator{}, nil, nil)
+		svc := mustNewRoleService(RoleServiceDeps{
+			DB: db,
+			RoleRepo: &mockRoleRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Role, error) { return nil, nil },
+			},
+			PermissionRepo:     &mockPermissionRepo{},
+			RolePermissionRepo: &mockRolePermissionRepo{},
+			UserRepo:           &mockUserRepo{},
+			TenantRepo:         &mockTenantRepo{},
+		})
 		_, err := svc.RemoveRolePermissions(context.Background(), roleUUID, tenantID, permUUID, UserActor(actorUUID))
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "role not found")
@@ -1582,11 +1953,18 @@ func TestRoleService_RemoveRolePermissions(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := NewRoleService(db, &mockRoleRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Role, error) {
-				return newRole(1, "admin", 99), nil
+		svc := mustNewRoleService(RoleServiceDeps{
+			DB: db,
+			RoleRepo: &mockRoleRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Role, error) {
+					return newRole(1, "admin", 99), nil
+				},
 			},
-		}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockUserRepo{}, &mockTenantRepo{}, cache.NopInvalidator{}, nil, nil)
+			PermissionRepo:     &mockPermissionRepo{},
+			RolePermissionRepo: &mockRolePermissionRepo{},
+			UserRepo:           &mockUserRepo{},
+			TenantRepo:         &mockTenantRepo{},
+		})
 		_, err := svc.RemoveRolePermissions(context.Background(), roleUUID, tenantID, permUUID, UserActor(actorUUID))
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "not found")
@@ -1596,13 +1974,20 @@ func TestRoleService_RemoveRolePermissions(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := NewRoleService(db, &mockRoleRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Role, error) {
-				return newRole(1, "admin", tenantID), nil
+		svc := mustNewRoleService(RoleServiceDeps{
+			DB: db,
+			RoleRepo: &mockRoleRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Role, error) {
+					return newRole(1, "admin", tenantID), nil
+				},
 			},
-		}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockUserRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*User, error) { return nil, nil },
-		}, &mockTenantRepo{}, cache.NopInvalidator{}, nil, nil)
+			PermissionRepo:     &mockPermissionRepo{},
+			RolePermissionRepo: &mockRolePermissionRepo{},
+			UserRepo: &mockUserRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*User, error) { return nil, nil },
+			},
+			TenantRepo: &mockTenantRepo{},
+		})
 		_, err := svc.RemoveRolePermissions(context.Background(), roleUUID, tenantID, permUUID, UserActor(actorUUID))
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "actor user not found")
@@ -1612,15 +1997,22 @@ func TestRoleService_RemoveRolePermissions(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := NewRoleService(db, &mockRoleRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Role, error) {
-				return newRole(1, "admin", tenantID), nil
+		svc := mustNewRoleService(RoleServiceDeps{
+			DB: db,
+			RoleRepo: &mockRoleRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Role, error) {
+					return newRole(1, "admin", tenantID), nil
+				},
 			},
-		}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockUserRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*User, error) {
-				return roleActorNoIdentities(), nil
+			PermissionRepo:     &mockPermissionRepo{},
+			RolePermissionRepo: &mockRolePermissionRepo{},
+			UserRepo: &mockUserRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+					return roleActorNoIdentities(), nil
+				},
 			},
-		}, &mockTenantRepo{}, cache.NopInvalidator{}, nil, nil)
+			TenantRepo: &mockTenantRepo{},
+		})
 		_, err := svc.RemoveRolePermissions(context.Background(), roleUUID, tenantID, permUUID, UserActor(actorUUID))
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "no identities")
@@ -1632,13 +2024,20 @@ func TestRoleService_RemoveRolePermissions(t *testing.T) {
 		mock.ExpectRollback()
 		r := newRole(1, "system", tenantID)
 		r.IsSystem = true
-		svc := NewRoleService(db, &mockRoleRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Role, error) { return r, nil },
-		}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockUserRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*User, error) {
-				return roleActorUser(tenantID), nil
+		svc := mustNewRoleService(RoleServiceDeps{
+			DB: db,
+			RoleRepo: &mockRoleRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Role, error) { return r, nil },
 			},
-		}, &mockTenantRepo{}, cache.NopInvalidator{}, nil, nil)
+			PermissionRepo:     &mockPermissionRepo{},
+			RolePermissionRepo: &mockRolePermissionRepo{},
+			UserRepo: &mockUserRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+					return roleActorUser(tenantID), nil
+				},
+			},
+			TenantRepo: &mockTenantRepo{},
+		})
 		_, err := svc.RemoveRolePermissions(context.Background(), roleUUID, tenantID, permUUID, UserActor(actorUUID))
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "system role")
@@ -1648,19 +2047,26 @@ func TestRoleService_RemoveRolePermissions(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := NewRoleService(db, &mockRoleRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Role, error) {
-				return newRole(1, "admin", tenantID), nil
+		svc := mustNewRoleService(RoleServiceDeps{
+			DB: db,
+			RoleRepo: &mockRoleRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Role, error) {
+					return newRole(1, "admin", tenantID), nil
+				},
 			},
-		}, &mockPermissionRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Permission, error) {
-				return nil, errors.New("perm error")
+			PermissionRepo: &mockPermissionRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Permission, error) {
+					return nil, errors.New("perm error")
+				},
 			},
-		}, &mockRolePermissionRepo{}, &mockUserRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*User, error) {
-				return roleActorUser(tenantID), nil
+			RolePermissionRepo: &mockRolePermissionRepo{},
+			UserRepo: &mockUserRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+					return roleActorUser(tenantID), nil
+				},
 			},
-		}, &mockTenantRepo{}, cache.NopInvalidator{}, nil, nil)
+			TenantRepo: &mockTenantRepo{},
+		})
 		_, err := svc.RemoveRolePermissions(context.Background(), roleUUID, tenantID, permUUID, UserActor(actorUUID))
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "perm error")
@@ -1670,17 +2076,24 @@ func TestRoleService_RemoveRolePermissions(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := NewRoleService(db, &mockRoleRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Role, error) {
-				return newRole(1, "admin", tenantID), nil
+		svc := mustNewRoleService(RoleServiceDeps{
+			DB: db,
+			RoleRepo: &mockRoleRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Role, error) {
+					return newRole(1, "admin", tenantID), nil
+				},
 			},
-		}, &mockPermissionRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Permission, error) { return nil, nil },
-		}, &mockRolePermissionRepo{}, &mockUserRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*User, error) {
-				return roleActorUser(tenantID), nil
+			PermissionRepo: &mockPermissionRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Permission, error) { return nil, nil },
 			},
-		}, &mockTenantRepo{}, cache.NopInvalidator{}, nil, nil)
+			RolePermissionRepo: &mockRolePermissionRepo{},
+			UserRepo: &mockUserRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+					return roleActorUser(tenantID), nil
+				},
+			},
+			TenantRepo: &mockTenantRepo{},
+		})
 		_, err := svc.RemoveRolePermissions(context.Background(), roleUUID, tenantID, permUUID, UserActor(actorUUID))
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "permission not found")
@@ -1690,23 +2103,30 @@ func TestRoleService_RemoveRolePermissions(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := NewRoleService(db, &mockRoleRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Role, error) {
-				return newRole(1, "admin", tenantID), nil
+		svc := mustNewRoleService(RoleServiceDeps{
+			DB: db,
+			RoleRepo: &mockRoleRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Role, error) {
+					return newRole(1, "admin", tenantID), nil
+				},
 			},
-		}, &mockPermissionRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Permission, error) {
-				return &Permission{PermissionID: 10, TenantID: tenantID}, nil
+			PermissionRepo: &mockPermissionRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Permission, error) {
+					return &Permission{PermissionID: 10, TenantID: tenantID}, nil
+				},
 			},
-		}, &mockRolePermissionRepo{
-			findByRoleAndPermissionFn: func(_, _ int64) (*RolePermission, error) {
-				return nil, errors.New("rp error")
+			RolePermissionRepo: &mockRolePermissionRepo{
+				findByRoleAndPermissionFn: func(_, _ int64) (*RolePermission, error) {
+					return nil, errors.New("rp error")
+				},
 			},
-		}, &mockUserRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*User, error) {
-				return roleActorUser(tenantID), nil
+			UserRepo: &mockUserRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+					return roleActorUser(tenantID), nil
+				},
 			},
-		}, &mockTenantRepo{}, cache.NopInvalidator{}, nil, nil)
+			TenantRepo: &mockTenantRepo{},
+		})
 		_, err := svc.RemoveRolePermissions(context.Background(), roleUUID, tenantID, permUUID, UserActor(actorUUID))
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "rp error")
@@ -1717,23 +2137,30 @@ func TestRoleService_RemoveRolePermissions(t *testing.T) {
 		mock.ExpectBegin()
 		mock.ExpectCommit()
 		callCount := 0
-		svc := NewRoleService(db, &mockRoleRepo{
-			findByUUIDFn: func(_ any, p ...string) (*Role, error) {
-				callCount++
-				if callCount == 1 {
+		svc := mustNewRoleService(RoleServiceDeps{
+			DB: db,
+			RoleRepo: &mockRoleRepo{
+				findByUUIDFn: func(_ any, p ...string) (*Role, error) {
+					callCount++
+					if callCount == 1 {
+						return newRole(1, "admin", tenantID), nil
+					}
 					return newRole(1, "admin", tenantID), nil
-				}
-				return newRole(1, "admin", tenantID), nil
+				},
 			},
-		}, &mockPermissionRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Permission, error) {
-				return &Permission{PermissionID: 10, TenantID: tenantID}, nil
+			PermissionRepo: &mockPermissionRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Permission, error) {
+					return &Permission{PermissionID: 10, TenantID: tenantID}, nil
+				},
 			},
-		}, &mockRolePermissionRepo{}, &mockUserRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*User, error) {
-				return roleActorUser(tenantID), nil
+			RolePermissionRepo: &mockRolePermissionRepo{},
+			UserRepo: &mockUserRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+					return roleActorUser(tenantID), nil
+				},
 			},
-		}, &mockTenantRepo{}, cache.NopInvalidator{}, nil, nil)
+			TenantRepo: &mockTenantRepo{},
+		})
 		result, err := svc.RemoveRolePermissions(context.Background(), roleUUID, tenantID, permUUID, UserActor(actorUUID))
 		require.NoError(t, err)
 		assert.NotNil(t, result)
@@ -1744,23 +2171,30 @@ func TestRoleService_RemoveRolePermissions(t *testing.T) {
 		mock.ExpectBegin()
 		mock.ExpectRollback()
 		callCount := 0
-		svc := NewRoleService(db, &mockRoleRepo{
-			findByUUIDFn: func(_ any, p ...string) (*Role, error) {
-				callCount++
-				if callCount == 1 {
-					return newRole(1, "admin", tenantID), nil
-				}
-				return nil, errors.New("fetch error")
+		svc := mustNewRoleService(RoleServiceDeps{
+			DB: db,
+			RoleRepo: &mockRoleRepo{
+				findByUUIDFn: func(_ any, p ...string) (*Role, error) {
+					callCount++
+					if callCount == 1 {
+						return newRole(1, "admin", tenantID), nil
+					}
+					return nil, errors.New("fetch error")
+				},
 			},
-		}, &mockPermissionRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Permission, error) {
-				return &Permission{PermissionID: 10, TenantID: tenantID}, nil
+			PermissionRepo: &mockPermissionRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Permission, error) {
+					return &Permission{PermissionID: 10, TenantID: tenantID}, nil
+				},
 			},
-		}, &mockRolePermissionRepo{}, &mockUserRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*User, error) {
-				return roleActorUser(tenantID), nil
+			RolePermissionRepo: &mockRolePermissionRepo{},
+			UserRepo: &mockUserRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+					return roleActorUser(tenantID), nil
+				},
 			},
-		}, &mockTenantRepo{}, cache.NopInvalidator{}, nil, nil)
+			TenantRepo: &mockTenantRepo{},
+		})
 		_, err := svc.RemoveRolePermissions(context.Background(), roleUUID, tenantID, permUUID, UserActor(actorUUID))
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "fetch error")
@@ -1770,26 +2204,33 @@ func TestRoleService_RemoveRolePermissions(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := NewRoleService(db, &mockRoleRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Role, error) {
-				return newRole(1, "admin", tenantID), nil
+		svc := mustNewRoleService(RoleServiceDeps{
+			DB: db,
+			RoleRepo: &mockRoleRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Role, error) {
+					return newRole(1, "admin", tenantID), nil
+				},
 			},
-		}, &mockPermissionRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Permission, error) {
-				return &Permission{PermissionID: 10, TenantID: tenantID}, nil
+			PermissionRepo: &mockPermissionRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Permission, error) {
+					return &Permission{PermissionID: 10, TenantID: tenantID}, nil
+				},
 			},
-		}, &mockRolePermissionRepo{
-			findByRoleAndPermissionFn: func(_, _ int64) (*RolePermission, error) {
-				return &RolePermission{RolePermissionID: 1}, nil
+			RolePermissionRepo: &mockRolePermissionRepo{
+				findByRoleAndPermissionFn: func(_, _ int64) (*RolePermission, error) {
+					return &RolePermission{RolePermissionID: 1}, nil
+				},
+				removeByRoleAndPermissionFn: func(_, _ int64) error {
+					return errors.New("remove error")
+				},
 			},
-			removeByRoleAndPermissionFn: func(_, _ int64) error {
-				return errors.New("remove error")
+			UserRepo: &mockUserRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+					return roleActorUser(tenantID), nil
+				},
 			},
-		}, &mockUserRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*User, error) {
-				return roleActorUser(tenantID), nil
-			},
-		}, &mockTenantRepo{}, cache.NopInvalidator{}, nil, nil)
+			TenantRepo: &mockTenantRepo{},
+		})
 		_, err := svc.RemoveRolePermissions(context.Background(), roleUUID, tenantID, permUUID, UserActor(actorUUID))
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "remove error")
@@ -1800,27 +2241,34 @@ func TestRoleService_RemoveRolePermissions(t *testing.T) {
 		mock.ExpectBegin()
 		mock.ExpectRollback()
 		callCount := 0
-		svc := NewRoleService(db, &mockRoleRepo{
-			findByUUIDFn: func(_ any, p ...string) (*Role, error) {
-				callCount++
-				if callCount == 1 {
-					return newRole(1, "admin", tenantID), nil
-				}
-				return nil, errors.New("fetch error")
+		svc := mustNewRoleService(RoleServiceDeps{
+			DB: db,
+			RoleRepo: &mockRoleRepo{
+				findByUUIDFn: func(_ any, p ...string) (*Role, error) {
+					callCount++
+					if callCount == 1 {
+						return newRole(1, "admin", tenantID), nil
+					}
+					return nil, errors.New("fetch error")
+				},
 			},
-		}, &mockPermissionRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Permission, error) {
-				return &Permission{PermissionID: 10, TenantID: tenantID}, nil
+			PermissionRepo: &mockPermissionRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Permission, error) {
+					return &Permission{PermissionID: 10, TenantID: tenantID}, nil
+				},
 			},
-		}, &mockRolePermissionRepo{
-			findByRoleAndPermissionFn: func(_, _ int64) (*RolePermission, error) {
-				return &RolePermission{RolePermissionID: 1}, nil
+			RolePermissionRepo: &mockRolePermissionRepo{
+				findByRoleAndPermissionFn: func(_, _ int64) (*RolePermission, error) {
+					return &RolePermission{RolePermissionID: 1}, nil
+				},
 			},
-		}, &mockUserRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*User, error) {
-				return roleActorUser(tenantID), nil
+			UserRepo: &mockUserRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+					return roleActorUser(tenantID), nil
+				},
 			},
-		}, &mockTenantRepo{}, cache.NopInvalidator{}, nil, nil)
+			TenantRepo: &mockTenantRepo{},
+		})
 		_, err := svc.RemoveRolePermissions(context.Background(), roleUUID, tenantID, permUUID, UserActor(actorUUID))
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "fetch error")
@@ -1831,27 +2279,34 @@ func TestRoleService_RemoveRolePermissions(t *testing.T) {
 		mock.ExpectBegin()
 		mock.ExpectCommit()
 		callCount := 0
-		svc := NewRoleService(db, &mockRoleRepo{
-			findByUUIDFn: func(_ any, p ...string) (*Role, error) {
-				callCount++
-				if callCount == 1 {
+		svc := mustNewRoleService(RoleServiceDeps{
+			DB: db,
+			RoleRepo: &mockRoleRepo{
+				findByUUIDFn: func(_ any, p ...string) (*Role, error) {
+					callCount++
+					if callCount == 1 {
+						return newRole(1, "admin", tenantID), nil
+					}
 					return newRole(1, "admin", tenantID), nil
-				}
-				return newRole(1, "admin", tenantID), nil
+				},
 			},
-		}, &mockPermissionRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Permission, error) {
-				return &Permission{PermissionID: 10, TenantID: tenantID}, nil
+			PermissionRepo: &mockPermissionRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Permission, error) {
+					return &Permission{PermissionID: 10, TenantID: tenantID}, nil
+				},
 			},
-		}, &mockRolePermissionRepo{
-			findByRoleAndPermissionFn: func(_, _ int64) (*RolePermission, error) {
-				return &RolePermission{RolePermissionID: 1}, nil
+			RolePermissionRepo: &mockRolePermissionRepo{
+				findByRoleAndPermissionFn: func(_, _ int64) (*RolePermission, error) {
+					return &RolePermission{RolePermissionID: 1}, nil
+				},
 			},
-		}, &mockUserRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*User, error) {
-				return roleActorUser(tenantID), nil
+			UserRepo: &mockUserRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+					return roleActorUser(tenantID), nil
+				},
 			},
-		}, &mockTenantRepo{}, cache.NopInvalidator{}, nil, nil)
+			TenantRepo: &mockTenantRepo{},
+		})
 		result, err := svc.RemoveRolePermissions(context.Background(), roleUUID, tenantID, permUUID, UserActor(actorUUID))
 		require.NoError(t, err)
 		assert.NotNil(t, result)
@@ -1861,11 +2316,18 @@ func TestRoleService_RemoveRolePermissions(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := NewRoleService(db, &mockRoleRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*Role, error) {
-				return nil, errors.New("db error")
+		svc := mustNewRoleService(RoleServiceDeps{
+			DB: db,
+			RoleRepo: &mockRoleRepo{
+				findByUUIDFn: func(_ any, _ ...string) (*Role, error) {
+					return nil, errors.New("db error")
+				},
 			},
-		}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockUserRepo{}, &mockTenantRepo{}, cache.NopInvalidator{}, nil, nil)
+			PermissionRepo:     &mockPermissionRepo{},
+			RolePermissionRepo: &mockRolePermissionRepo{},
+			UserRepo:           &mockUserRepo{},
+			TenantRepo:         &mockTenantRepo{},
+		})
 		_, err := svc.RemoveRolePermissions(context.Background(), roleUUID, tenantID, permUUID, UserActor(actorUUID))
 		require.Error(t, err)
 	})
@@ -1924,21 +2386,23 @@ func TestRoleService_AddRolePermissions_PrivilegeEscalation(t *testing.T) {
 
 	build := func(db *gorm.DB, held []shared.PermissionRef) RoleService {
 		role := newRole(1, "support", tenantID)
-		return NewRoleService(db,
-			&mockRoleRepo{findByUUIDFn: func(_ any, _ ...string) (*Role, error) { return role, nil }},
-			&mockPermissionRepo{
+		return mustNewRoleService(RoleServiceDeps{
+			DB:       db,
+			RoleRepo: &mockRoleRepo{findByUUIDFn: func(_ any, _ ...string) (*Role, error) { return role, nil }},
+			PermissionRepo: &mockPermissionRepo{
 				findByUUIDsFn: func([]string, ...string) ([]Permission, error) {
 					return []Permission{elevated}, nil
 				},
 			},
-			&mockRolePermissionRepo{},
-			&mockUserRepo{
+			RolePermissionRepo: &mockRolePermissionRepo{},
+			UserRepo: &mockUserRepo{
 				findByUUIDFn: func(any, ...string) (*User, error) { return roleActorUser(tenantID), nil },
 				effectivePermissionsFn: func(int64, int64) ([]shared.PermissionRef, error) {
 					return held, nil
 				},
 			},
-			&mockTenantRepo{}, cache.NopInvalidator{}, nil, nil)
+			TenantRepo: &mockTenantRepo{},
+		})
 	}
 
 	t.Run("refuses a permission the actor does not hold", func(t *testing.T) {
@@ -1962,21 +2426,23 @@ func TestRoleService_AddRolePermissions_PrivilegeEscalation(t *testing.T) {
 		mock.ExpectRollback()
 
 		role := newRole(1, "support", tenantID)
-		svc := NewRoleService(db,
-			&mockRoleRepo{findByUUIDFn: func(_ any, _ ...string) (*Role, error) { return role, nil }},
-			&mockPermissionRepo{
+		svc := mustNewRoleService(RoleServiceDeps{
+			DB:       db,
+			RoleRepo: &mockRoleRepo{findByUUIDFn: func(_ any, _ ...string) (*Role, error) { return role, nil }},
+			PermissionRepo: &mockPermissionRepo{
 				findByUUIDsFn: func([]string, ...string) ([]Permission, error) {
 					return []Permission{elevated}, nil
 				},
 			},
-			&mockRolePermissionRepo{},
-			&mockUserRepo{
+			RolePermissionRepo: &mockRolePermissionRepo{},
+			UserRepo: &mockUserRepo{
 				findByUUIDFn: func(any, ...string) (*User, error) { return roleActorUser(tenantID), nil },
 				effectivePermissionNamesFn: func(int64, int64) ([]string, error) {
 					return nil, errors.New("db down")
 				},
 			},
-			&mockTenantRepo{}, cache.NopInvalidator{}, nil, nil)
+			TenantRepo: &mockTenantRepo{},
+		})
 
 		_, err := svc.AddRolePermissions(context.Background(), uuid.New(), tenantID,
 			[]uuid.UUID{permissionUUID}, UserActor(actorUUID))

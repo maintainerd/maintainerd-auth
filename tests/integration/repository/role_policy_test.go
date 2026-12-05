@@ -34,8 +34,15 @@ func TestRolePolicies_UserIsAPolicyPrincipal(t *testing.T) {
 
 	rolePolicies := iam.NewRolePolicyRepository(env.DB)
 	newRoles := func(held ...string) iam.RoleService {
-		svc := iam.NewRoleService(env.DB, iam.NewRoleRepository(env.DB), nil, nil, heldPermissions(held), nil, nil, nil, nil)
-		iam.SetRolePolicyRepositories(svc, iam.NewPolicyRepository(env.DB), rolePolicies)
+		svc, err := iam.NewRoleService(iam.RoleServiceDeps{
+			DB:             env.DB,
+			RoleRepo:       iam.NewRoleRepository(env.DB),
+			UserRepo:       heldPermissions(held),
+			PolicyRepo:     iam.NewPolicyRepository(env.DB),
+			RolePolicyRepo: rolePolicies,
+			Audit:          dbAuditRecorder(t),
+		})
+		require.NoError(t, err)
 		return svc
 	}
 	// IAM-002 containment: an actor who does not hold doc:read cannot attach it.

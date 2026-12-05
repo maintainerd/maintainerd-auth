@@ -28,8 +28,9 @@ func TestAPIIdentifier_UniqueAcrossTenants(t *testing.T) {
 	var bServiceUUID string
 	require.NoError(t, env.DB.Raw(`SELECT service_uuid FROM services WHERE service_id = ?`, b.service).Scan(&bServiceUUID).Error)
 
-	svc := iam.NewAPIService(env.DB, iam.NewAPIRepository(env.DB), iam.NewServiceRepository(env.DB))
-	_, err := svc.Create(context.Background(), b.tenant, "squat", "squat", "", "active", false, bServiceUUID, aIdentifier)
+	svc, err := iam.NewAPIService(iam.APIServiceDeps{DB: env.DB, APIRepo: iam.NewAPIRepository(env.DB), ServiceRepo: iam.NewServiceRepository(env.DB), Audit: dbAuditRecorder(t)})
+	require.NoError(t, err)
+	_, err = svc.Create(context.Background(), b.tenant, "squat", "squat", "", "active", false, bServiceUUID, aIdentifier)
 	var conflict *apperror.ConflictError
 	require.ErrorAs(t, err, &conflict, "tenant B must not register tenant A's API identifier")
 

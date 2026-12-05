@@ -438,6 +438,93 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		return nil, fmt.Errorf("init services: %w", err)
 	}
 
+	// The IAM services record their own management audit rows (ARC-002), and
+	// every collaborator is a deps field rather than a post-construction setter
+	// (ARC-003).
+	serviceSvc, err := iam.NewServiceService(iam.ServiceServiceDeps{
+		DB:                db,
+		ServiceRepo:       r.serviceRepo,
+		APIRepo:           r.apiRepo,
+		ServicePolicyRepo: r.servicePolicyRepo,
+		PolicyRepo:        r.policyRepo,
+		// Actor permissions for the "cannot grant what you do not hold" check on
+		// service→policy attachment (IAM-002).
+		UserRepo:         iamUserRepo,
+		AuthEvents:       authEventSvc,
+		EventService:     eventSvc,
+		AuthzInvalidator: authzInvalidator,
+		Audit:            auditRecorder,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("init services: %w", err)
+	}
+	apiSvc, err := iam.NewAPIService(iam.APIServiceDeps{
+		DB:               db,
+		APIRepo:          r.apiRepo,
+		ServiceRepo:      r.serviceRepo,
+		EventService:     eventSvc,
+		AuthzInvalidator: authzInvalidator,
+		Audit:            auditRecorder,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("init services: %w", err)
+	}
+	permissionSvc, err := iam.NewPermissionService(iam.PermissionServiceDeps{
+		DB:               db,
+		PermissionRepo:   r.permissionRepo,
+		APIRepo:          r.apiRepo,
+		RoleRepo:         r.roleRepo,
+		ClientRepo:       iamClientRepo,
+		EventService:     eventSvc,
+		AuthzInvalidator: authzInvalidator,
+		Audit:            auditRecorder,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("init services: %w", err)
+	}
+	roleSvc, err := iam.NewRoleService(iam.RoleServiceDeps{
+		DB:                 db,
+		RoleRepo:           r.roleRepo,
+		PermissionRepo:     r.permissionRepo,
+		RolePermissionRepo: r.rolePermissionRepo,
+		// Role→policy attachment (IAM-008).
+		PolicyRepo:       r.policyRepo,
+		RolePolicyRepo:   r.rolePolicyRepo,
+		UserRepo:         iamUserRepo,
+		TenantRepo:       iamTenantRepo,
+		AuthEvents:       authEventSvc,
+		EventService:     eventSvc,
+		AuthzInvalidator: authzInvalidator,
+		Audit:            auditRecorder,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("init services: %w", err)
+	}
+	policySvc, err := iam.NewPolicyService(iam.PolicyServiceDeps{
+		DB:               db,
+		PolicyRepo:       r.policyRepo,
+		ServiceRepo:      r.serviceRepo,
+		APIRepo:          r.apiRepo,
+		EventService:     eventSvc,
+		AuthEvents:       authEventSvc,
+		AuthzInvalidator: authzInvalidator,
+		// Every Update snapshots the before-state; it also powers the read
+		// endpoints in PolicyHistoryHandler.
+		History: r.policyVersionHistoryRepo,
+		// The MRN tenant boundary: a regular tenant may only carry MRN resources
+		// scoped to its own tenant segment; "*", platform scope and other
+		// tenants' literals are reserved for the system tenant. Without it
+		// MRN-bearing policies are refused outright (fail closed).
+		TenantDirectory: tenantSvc,
+		// Actor permissions for the containment check on attached-policy edits
+		// (IAM-002), including role attachments (IAM-008).
+		UserRepo:       iamUserRepo,
+		RolePolicyRepo: r.rolePolicyRepo,
+		Audit:          auditRecorder,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("init services: %w", err)
+	}
 	s := &svcs{
 		// Let CORS honour the `cors_origin_uri` entries operators register against
 		// their OAuth clients. Without this a third-party SPA on its own domain
@@ -449,9 +536,9 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		// internal PK); the server installs this on every request so the mint layer
 		// stamps the UUID and the JWT parse layer resolves it back (ARC-003).
 		tenantRefs:          tenantRefResolver,
-		serviceService:      iam.NewServiceService(db, r.serviceRepo, r.apiRepo, r.servicePolicyRepo, r.policyRepo, authEventSvc),
-		apiService:          iam.NewAPIService(db, r.apiRepo, r.serviceRepo, eventSvc),
-		permissionService:   iam.NewPermissionService(db, r.permissionRepo, r.apiRepo, r.roleRepo, iamClientRepo, appCache, eventSvc, authzInvalidator),
+		serviceService:      serviceSvc,
+		apiService:          apiSvc,
+		permissionService:   permissionSvc,
 		tenantService:       tenantSvc,
 		tenantMemberService: tenantMemberSvc,
 		idpService:          idpService,
@@ -461,7 +548,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 			// removed connection must drop cached user contexts immediately
 			// rather than staying live for the cache TTL.
 			appCache),
-		roleService: iam.NewRoleService(db, r.roleRepo, r.permissionRepo, r.rolePermissionRepo, iamUserRepo, iamTenantRepo, appCache, authEventSvc, eventSvc, authzInvalidator),
+		roleService: roleSvc,
 		userService: userSvc,
 		registerService: authn.NewRegistrationService(db, newAuthnClientRepoAdapter(r.clientRepo), tenantResolver, newAuthnUserRepoAdapter(r.userRepo), newAuthnUserRoleRepoAdapter(r.userRoleRepo), newAuthnUserTokenRepoAdapter(r.userTokenRepo), newAuthnUserIdentityRepoAdapter(r.userIdentityRepo), newAuthnRoleRepoAdapter(r.roleRepo), newAuthnInviteRepoAdapter(r.inviteRepo), newAuthnIDPRepoAdapter(r.idpRepo), r.securitySettingRepo, newAuthnPasswordHistoryRepoAdapter(r.userPasswordHistoryRepo), newAuthnRegistrationFlowRoleRepoAdapter(db, r.registrationFlowRoleRepo, r.registrationFlowRepo), tokenMinter,
 			authn.WithEmailVerificationService(emailVerificationSvc),
@@ -516,7 +603,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 			r.securitySettingRepo,
 		),
 		registrationFlowService:  registrationFlowService,
-		policyService:            iam.NewPolicyService(db, r.policyRepo, r.serviceRepo, r.apiRepo, eventSvc, authzInvalidator, authEventSvc),
+		policyService:            policySvc,
 		securitySettingService:   secpolicy.NewSecuritySettingService(db, r.securitySettingRepo, r.securitySettingsAuditRepo),
 		ipRestrictionRuleService: secpolicy.NewIPRestrictionRuleService(db, r.ipRestrictionRuleRepo),
 		emailTemplateService:     branding.NewEmailTemplateService(r.emailTemplateRepo),
@@ -587,26 +674,6 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	// create a confirmation request on email collision instead of silently merging.
 	s.federationService.SetAccountLinkService(s.accountLinkService)
 
-	// Inject event service into ServiceService (uses setter to avoid breaking test constructors)
-	iam.SetServiceEventService(s.serviceService, eventSvc)
-	iam.SetServiceAuthzInvalidator(s.serviceService, authzInvalidator)
-	iam.SetAPIAuthzInvalidator(s.apiService, authzInvalidator)
-	// Inject the policy version history repo (snapshots before-state on every
-	// Update + powers the read endpoints in PolicyHistoryHandler).
-	iam.SetPolicyVersionHistory(s.policyService, r.policyVersionHistoryRepo)
-	// Inject the tenant directory so policy writes can enforce the MRN tenant
-	// boundary: a regular tenant may only carry MRN resources scoped to its own
-	// tenant segment; "*", platform scope, and other tenants' literals are
-	// reserved for the system tenant (the control plane). Without this wiring
-	// MRN-bearing policies are refused outright (fail closed).
-	iam.SetPolicyTenantDirectory(s.policyService, s.tenantService)
-	// Actor permissions for the "cannot grant what you do not hold" check on
-	// service→policy attachment and attached-policy edits (IAM-002).
-	iam.SetServiceUserRepository(s.serviceService, iamUserRepo)
-	iam.SetPolicyUserRepository(s.policyService, iamUserRepo)
-	// Role→policy attachment (IAM-008): attach/detach and the containment check.
-	iam.SetPolicyRoleAttachments(s.policyService, r.rolePolicyRepo)
-	iam.SetRolePolicyRepositories(s.roleService, r.policyRepo, r.rolePolicyRepo)
 	// Wire client permission resolver for M2M token issuance.
 	s.oauthTokenService.SetClientPermissionResolver(newClientPermissionResolver(db))
 	// Magic-link possession is the first factor; delegate MFA policy decisions

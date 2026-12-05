@@ -2,10 +2,12 @@ package iam
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/authevent"
 	"github.com/maintainerd/maintainerd-auth/internal/event"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
@@ -76,53 +78,55 @@ type serviceService struct {
 	authEventService  authevent.AuthEventService
 	eventService      event.EventService
 	authzInvalidator  AuthorizationTokenInvalidator
+	audit             *auditlog.Recorder
 }
 
-func NewServiceService(
-	db *gorm.DB,
-	serviceRepo ServiceRepository,
-	apiRepo APIRepository,
-	servicePolicyRepo ServicePolicyRepository,
-	policyRepo PolicyRepository,
-	authEventService ...authevent.AuthEventService,
-) ServiceService {
-	eventSvc := authevent.NoopService()
-	if len(authEventService) > 0 && authEventService[0] != nil {
-		eventSvc = authEventService[0]
+// ServiceServiceDeps are the service service's collaborators. Audit is
+// required (ARC-002). UserRepo nil means a human may attach no elevated action
+// to a service (IAM-002, fail closed); AuthEvents, EventService and
+// AuthzInvalidator may be nil.
+type ServiceServiceDeps struct {
+	DB                *gorm.DB
+	ServiceRepo       ServiceRepository
+	APIRepo           APIRepository
+	ServicePolicyRepo ServicePolicyRepository
+	PolicyRepo        PolicyRepository
+	UserRepo          UserRepository
+	AuthEvents        authevent.AuthEventService
+	EventService      event.EventService
+	AuthzInvalidator  AuthorizationTokenInvalidator
+	Audit             *auditlog.Recorder
+}
+
+// NewServiceService builds the service service.
+func NewServiceService(d ServiceServiceDeps) (ServiceService, error) {
+	if d.Audit == nil {
+		return nil, errors.New("iam: service service needs an audit recorder")
+	}
+	inv := d.AuthzInvalidator
+	if inv == nil {
+		inv = noopAuthorizationTokenInvalidator{}
 	}
 	return &serviceService{
-		db:                db,
-		serviceRepo:       serviceRepo,
-		apiRepo:           apiRepo,
-		servicePolicyRepo: servicePolicyRepo,
-		policyRepo:        policyRepo,
-		authEventService:  eventSvc,
-		eventService:      nil,
-		authzInvalidator:  noopAuthorizationTokenInvalidator{},
-	}
+		db:                d.DB,
+		serviceRepo:       d.ServiceRepo,
+		apiRepo:           d.APIRepo,
+		servicePolicyRepo: d.ServicePolicyRepo,
+		policyRepo:        d.PolicyRepo,
+		userRepo:          d.UserRepo,
+		authEventService:  authevent.OrNoop(d.AuthEvents),
+		eventService:      d.EventService,
+		authzInvalidator:  inv,
+		audit:             d.Audit,
+	}, nil
 }
 
-// SetServiceAuthzInvalidator wires the cache/session invalidation a service
-// delete needs, since it removes every permission of its APIs (DAT-009).
-func SetServiceAuthzInvalidator(svc ServiceService, inv AuthorizationTokenInvalidator) {
-	if impl, ok := svc.(*serviceService); ok && inv != nil {
-		impl.authzInvalidator = inv
-	}
-}
-
-// SetServiceEventService injects the event service after construction.
-func SetServiceEventService(svc ServiceService, es event.EventService) {
-	if impl, ok := svc.(*serviceService); ok {
-		impl.eventService = es
-	}
-}
-
-// SetServiceUserRepository wires the actor-permission lookup behind the
-// AssignPolicy containment check.
-func SetServiceUserRepository(svc ServiceService, users UserRepository) {
-	if impl, ok := svc.(*serviceService); ok {
-		impl.userRepo = users
-	}
+// recordService writes the audit row of a successful service mutation.
+func (s *serviceService) recordService(ctx context.Context, tenantID int64, action string, serviceUUID uuid.UUID, change auditlog.Change) {
+	s.audit.Record(ctx, auditlog.Event{
+		TenantID: tenantID, Action: action, ResourceType: "service",
+		ResourceID: serviceUUID.String(), ResourceUUID: &serviceUUID, Change: change,
+	})
 }
 
 func (s *serviceService) Get(ctx context.Context, filter ServiceServiceGetFilter) (*ServiceServiceGetResult, error) {
@@ -257,7 +261,9 @@ func (s *serviceService) Create(ctx context.Context, name string, displayName st
 	}
 
 	span.SetStatus(codes.Ok, "")
-	return s.toServiceServiceDataResult(ctx, createdService, tenantID), nil
+	res := s.toServiceServiceDataResult(ctx, createdService, tenantID)
+	s.recordService(ctx, tenantID, "service.create", res.ServiceUUID, auditlog.Change{After: toServiceResponseDTO(*res)})
+	return res, nil
 }
 
 func (s *serviceService) Update(ctx context.Context, serviceUUID uuid.UUID, tenantID int64, name string, displayName string, description string, version string, isSystem bool, status string) (*ServiceServiceDataResult, error) {
@@ -331,7 +337,9 @@ func (s *serviceService) Update(ctx context.Context, serviceUUID uuid.UUID, tena
 
 	s.authzInvalidator.InvalidatePolicySets(ctx)
 	span.SetStatus(codes.Ok, "")
-	return s.toServiceServiceDataResult(ctx, updatedService, tenantID), nil
+	res := s.toServiceServiceDataResult(ctx, updatedService, tenantID)
+	s.recordService(ctx, tenantID, "service.update", serviceUUID, auditlog.Change{After: toServiceResponseDTO(*res)})
+	return res, nil
 }
 
 func (s *serviceService) SetStatusByUUID(ctx context.Context, serviceUUID uuid.UUID, tenantID int64, status string) (*ServiceServiceDataResult, error) {
@@ -386,6 +394,7 @@ func (s *serviceService) SetStatusByUUID(ctx context.Context, serviceUUID uuid.U
 
 	s.authzInvalidator.InvalidatePolicySets(ctx)
 	span.SetStatus(codes.Ok, "")
+	s.recordService(ctx, tenantID, "service.set_status", serviceUUID, auditlog.Change{After: map[string]any{"status": status}})
 	return s.toServiceServiceDataResult(ctx, updatedService, tenantID), nil
 }
 
@@ -461,6 +470,7 @@ func (s *serviceService) DeleteByUUID(ctx context.Context, serviceUUID uuid.UUID
 	}
 	s.authzInvalidator.InvalidatePolicySets(ctx)
 	span.SetStatus(codes.Ok, "")
+	s.recordService(ctx, tenantID, "service.delete", serviceUUID, auditlog.Change{Before: map[string]any{"id": serviceUUID.String()}})
 	return s.toServiceServiceDataResult(ctx, service, tenantID), nil
 }
 
@@ -623,6 +633,7 @@ func (s *serviceService) AssignPolicy(ctx context.Context, serviceUUID uuid.UUID
 		Result:      authevent.AuthEventResultSuccess,
 		Description: ptr.Ptr("Service policy assigned"),
 	})
+	s.recordService(ctx, tenantID, "service.assign_policy", serviceUUID, auditlog.Change{After: map[string]any{"service_id": serviceUUID.String(), "policy_id": policyUUID.String()}})
 	return nil
 }
 
@@ -706,6 +717,7 @@ func (s *serviceService) RemovePolicy(ctx context.Context, serviceUUID uuid.UUID
 		Result:      authevent.AuthEventResultSuccess,
 		Description: ptr.Ptr("Service policy removed"),
 	})
+	s.recordService(ctx, tenantID, "service.remove_policy", serviceUUID, auditlog.Change{After: map[string]any{"service_id": serviceUUID.String(), "policy_id": policyUUID.String()}})
 	return nil
 }
 

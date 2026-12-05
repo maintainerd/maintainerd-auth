@@ -2,14 +2,15 @@ package iam
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/authevent"
 	"github.com/maintainerd/maintainerd-auth/internal/event"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
-	"github.com/maintainerd/maintainerd-auth/internal/platform/cache"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/mrn"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
@@ -134,35 +135,59 @@ type roleService struct {
 	authzInvalidator   AuthorizationTokenInvalidator
 	authEventService   authevent.AuthEventService
 	eventService       event.EventService
+	audit              *auditlog.Recorder
 }
 
-func NewRoleService(
-	db *gorm.DB,
-	roleRepo RoleRepository,
-	permissionRepo PermissionRepository,
-	rolePermissionRepo RolePermissionRepository,
-	userRepo UserRepository,
-	tenantRepo TenantRepository,
-	cacheInvalidator cache.Invalidator,
-	authEventService authevent.AuthEventService,
-	eventService event.EventService,
-	authzInvalidator ...AuthorizationTokenInvalidator,
-) RoleService {
-	invalidator := AuthorizationTokenInvalidator(noopAuthorizationTokenInvalidator{})
-	if len(authzInvalidator) > 0 && authzInvalidator[0] != nil {
-		invalidator = authzInvalidator[0]
+// RoleServiceDeps are the role service's collaborators. Audit is required
+// (ARC-002). PolicyRepo and RolePolicyRepo nil make role→policy attach and
+// detach fail closed (IAM-008); AuthEvents, EventService and AuthzInvalidator
+// may be nil.
+type RoleServiceDeps struct {
+	DB                 *gorm.DB
+	RoleRepo           RoleRepository
+	PermissionRepo     PermissionRepository
+	RolePermissionRepo RolePermissionRepository
+	PolicyRepo         PolicyRepository
+	RolePolicyRepo     RolePolicyRepository
+	UserRepo           UserRepository
+	TenantRepo         TenantRepository
+	AuthEvents         authevent.AuthEventService
+	EventService       event.EventService
+	AuthzInvalidator   AuthorizationTokenInvalidator
+	Audit              *auditlog.Recorder
+}
+
+// NewRoleService builds the role service.
+func NewRoleService(d RoleServiceDeps) (RoleService, error) {
+	if d.Audit == nil {
+		return nil, errors.New("iam: role service needs an audit recorder")
+	}
+	inv := d.AuthzInvalidator
+	if inv == nil {
+		inv = noopAuthorizationTokenInvalidator{}
 	}
 	return &roleService{
-		db:                 db,
-		roleRepo:           roleRepo,
-		permissionRepo:     permissionRepo,
-		rolePermissionRepo: rolePermissionRepo,
-		userRepo:           userRepo,
-		tenantRepo:         tenantRepo,
-		authzInvalidator:   invalidator,
-		authEventService:   authevent.OrNoop(authEventService),
-		eventService:       eventService,
-	}
+		db:                 d.DB,
+		roleRepo:           d.RoleRepo,
+		permissionRepo:     d.PermissionRepo,
+		rolePermissionRepo: d.RolePermissionRepo,
+		policyRepo:         d.PolicyRepo,
+		rolePolicyRepo:     d.RolePolicyRepo,
+		userRepo:           d.UserRepo,
+		tenantRepo:         d.TenantRepo,
+		authzInvalidator:   inv,
+		authEventService:   authevent.OrNoop(d.AuthEvents),
+		eventService:       d.EventService,
+		audit:              d.Audit,
+	}, nil
+}
+
+// recordRole writes the audit row of a successful role mutation.
+func (s *roleService) recordRole(ctx context.Context, tenantID int64, action string, roleUUID uuid.UUID, change auditlog.Change) {
+	s.audit.Record(ctx, auditlog.Event{
+		TenantID: tenantID, Action: action, ResourceType: "role",
+		ResourceID: roleUUID.String(), ResourceUUID: &roleUUID, Change: change,
+	})
 }
 
 func (s *roleService) Get(ctx context.Context, filter RoleServiceGetFilter) (*RoleServiceGetResult, error) {
@@ -385,7 +410,9 @@ func (s *roleService) Create(ctx context.Context, name string, description strin
 		Result:      authevent.AuthEventResultSuccess,
 		Description: ptr.Ptr(roleMutationDescription("Role created", createdRole.Name, actor)),
 	})
-	return toRoleServiceDataResult(createdRole), nil
+	res := toRoleServiceDataResult(createdRole)
+	s.recordRole(ctx, capturedTenantID, "role.create", res.RoleUUID, auditlog.Change{After: toRoleResponseDTO(*res)})
+	return res, nil
 }
 
 // roleMutationDescription names the acting service in the auth-event trail
@@ -533,7 +560,9 @@ func (s *roleService) Update(ctx context.Context, roleUUID uuid.UUID, tenantID i
 		Result:      authevent.AuthEventResultSuccess,
 		Description: ptr.Ptr(roleMutationDescription("Role updated", updatedRole.Name, actor)),
 	})
-	return toRoleServiceDataResult(updatedRole), nil
+	res := toRoleServiceDataResult(updatedRole)
+	s.recordRole(ctx, tenantID, "role.update", roleUUID, auditlog.Change{After: toRoleResponseDTO(*res)})
+	return res, nil
 }
 
 func (s *roleService) SetStatusByUUID(ctx context.Context, roleUUID uuid.UUID, tenantID int64, status string, actorUserUUID uuid.UUID) (*RoleServiceDataResult, error) {
@@ -622,6 +651,7 @@ func (s *roleService) SetStatusByUUID(ctx context.Context, roleUUID uuid.UUID, t
 		Result:      authevent.AuthEventResultSuccess,
 		Description: ptr.Ptr(fmt.Sprintf("Role status set to %s: %s", status, updatedRole.Name)),
 	})
+	s.recordRole(ctx, tenantID, "role.set_status", roleUUID, auditlog.Change{After: map[string]any{"status": status}})
 	return toRoleServiceDataResult(updatedRole), nil
 }
 
@@ -713,6 +743,7 @@ func (s *roleService) DeleteByUUID(ctx context.Context, roleUUID uuid.UUID, tena
 		Result:      authevent.AuthEventResultSuccess,
 		Description: ptr.Ptr(fmt.Sprintf("Role deleted: %s", role.Name)),
 	})
+	s.recordRole(ctx, tenantID, "role.delete", roleUUID, auditlog.Change{Before: map[string]any{"id": roleUUID.String()}})
 	return toRoleServiceDataResult(role), nil
 }
 
@@ -923,6 +954,7 @@ func (s *roleService) AddRolePermissions(ctx context.Context, roleUUID uuid.UUID
 		Result:      authevent.AuthEventResultSuccess,
 		Description: ptr.Ptr(roleMutationDescription("Permissions added to role", roleWithPermissions.Name, actor)),
 	})
+	s.recordRole(ctx, tenantID, "role.add_permissions", roleUUID, auditlog.Change{After: map[string]any{"permissions": permissionUUIDs}})
 	return toRoleServiceDataResult(roleWithPermissions), nil
 }
 
@@ -1056,6 +1088,7 @@ func (s *roleService) RemoveRolePermissions(ctx context.Context, roleUUID uuid.U
 		Result:      authevent.AuthEventResultSuccess,
 		Description: ptr.Ptr(roleMutationDescription("Permission removed from role", roleWithPermissions.Name, actor)),
 	})
+	s.recordRole(ctx, tenantID, "role.remove_permission", roleUUID, auditlog.Change{After: map[string]any{"removed_permission": permissionUUID.String()}})
 	return toRoleServiceDataResult(roleWithPermissions), nil
 }
 

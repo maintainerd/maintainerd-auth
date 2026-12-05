@@ -2,9 +2,11 @@ package iam
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/event"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
@@ -67,33 +69,46 @@ type apiService struct {
 	serviceRepo      ServiceRepository
 	eventService     event.EventService
 	authzInvalidator AuthorizationTokenInvalidator
+	audit            *auditlog.Recorder
 }
 
-// SetAPIAuthzInvalidator wires the cache/session invalidation an API delete
-// needs, since it removes every permission of the API (DAT-009).
-func SetAPIAuthzInvalidator(svc APIService, inv AuthorizationTokenInvalidator) {
-	if impl, ok := svc.(*apiService); ok && inv != nil {
-		impl.authzInvalidator = inv
+// APIServiceDeps are the API service's collaborators. EventService may be nil
+// (no domain events); AuthzInvalidator may be nil (no cache/session drop on
+// delete, DAT-009); Audit is required (ARC-002).
+type APIServiceDeps struct {
+	DB               *gorm.DB
+	APIRepo          APIRepository
+	ServiceRepo      ServiceRepository
+	EventService     event.EventService
+	AuthzInvalidator AuthorizationTokenInvalidator
+	Audit            *auditlog.Recorder
+}
+
+// NewAPIService builds the API service.
+func NewAPIService(d APIServiceDeps) (APIService, error) {
+	if d.Audit == nil {
+		return nil, errors.New("iam: api service needs an audit recorder")
 	}
-}
-
-func NewAPIService(
-	db *gorm.DB,
-	apiRepo APIRepository,
-	serviceRepo ServiceRepository,
-	eventService ...event.EventService,
-) APIService {
-	evtSvc := event.EventService(nil)
-	if len(eventService) > 0 {
-		evtSvc = eventService[0]
+	inv := d.AuthzInvalidator
+	if inv == nil {
+		inv = noopAuthorizationTokenInvalidator{}
 	}
 	return &apiService{
-		db:               db,
-		apiRepo:          apiRepo,
-		serviceRepo:      serviceRepo,
-		eventService:     evtSvc,
-		authzInvalidator: noopAuthorizationTokenInvalidator{},
-	}
+		db:               d.DB,
+		apiRepo:          d.APIRepo,
+		serviceRepo:      d.ServiceRepo,
+		eventService:     d.EventService,
+		authzInvalidator: inv,
+		audit:            d.Audit,
+	}, nil
+}
+
+// recordAPI writes the audit row of a successful API mutation.
+func (s *apiService) recordAPI(ctx context.Context, tenantID int64, action string, apiUUID uuid.UUID, change auditlog.Change) {
+	s.audit.Record(ctx, auditlog.Event{
+		TenantID: tenantID, Action: action, ResourceType: "api",
+		ResourceID: apiUUID.String(), ResourceUUID: &apiUUID, Change: change,
+	})
 }
 
 func (s *apiService) Get(ctx context.Context, filter APIServiceGetFilter) (*APIServiceGetResult, error) {
@@ -268,7 +283,9 @@ func (s *apiService) Create(ctx context.Context, tenantID int64, name string, di
 	}
 
 	span.SetStatus(codes.Ok, "")
-	return toAPIServiceDataResult(createdAPI), nil
+	res := toAPIServiceDataResult(createdAPI)
+	s.recordAPI(ctx, tenantID, "api.create", res.APIUUID, auditlog.Change{After: toAPIResponseDTO(*res)})
+	return res, nil
 }
 
 func (s *apiService) Update(ctx context.Context, apiUUID uuid.UUID, tenantID int64, name string, displayName string, description string, status string, serviceUUID string, includePermissionsInToken *bool) (*APIServiceDataResult, error) {
@@ -376,7 +393,9 @@ func (s *apiService) Update(ctx context.Context, apiUUID uuid.UUID, tenantID int
 	}
 
 	span.SetStatus(codes.Ok, "")
-	return toAPIServiceDataResult(updatedAPI), nil
+	res := toAPIServiceDataResult(updatedAPI)
+	s.recordAPI(ctx, tenantID, "api.update", apiUUID, auditlog.Change{After: toAPIResponseDTO(*res)})
+	return res, nil
 }
 
 func (s *apiService) SetStatusByUUID(ctx context.Context, apiUUID uuid.UUID, tenantID int64, status string) (*APIServiceDataResult, error) {
@@ -434,6 +453,7 @@ func (s *apiService) SetStatusByUUID(ctx context.Context, apiUUID uuid.UUID, ten
 	}
 
 	span.SetStatus(codes.Ok, "")
+	s.recordAPI(ctx, tenantID, "api.set_status", apiUUID, auditlog.Change{After: map[string]any{"status": status}})
 	return toAPIServiceDataResult(updatedAPI), nil
 }
 
@@ -497,6 +517,7 @@ func (s *apiService) DeleteByUUID(ctx context.Context, apiUUID uuid.UUID, tenant
 		return nil, apperror.NewInternal("failed to invalidate affected permission sessions", err)
 	}
 	span.SetStatus(codes.Ok, "")
+	s.recordAPI(ctx, tenantID, "api.delete", apiUUID, auditlog.Change{Before: map[string]any{"id": apiUUID.String()}})
 	return toAPIServiceDataResult(api), nil
 }
 

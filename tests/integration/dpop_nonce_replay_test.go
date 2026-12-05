@@ -139,20 +139,24 @@ func TestDPoPNonce_ReplayAtTheTokenEndpoint(t *testing.T) {
 			results[i] = r
 			mu.Unlock()
 		})
-		var ok, challenged int
+		var ok, refused int
 		for _, r := range results {
 			switch {
 			case r.status == http.StatusOK:
 				ok++
 				assert.NotEmpty(t, r.token)
 			case r.errCode == "use_dpop_nonce":
-				challenged++
+				refused++
 				assert.NotEqual(t, nonce, r.nonce)
+			// A burst from one client may also meet the token endpoint's rate
+			// limit first; that is a refusal too, never a redemption.
+			case r.status == http.StatusTooManyRequests:
+				refused++
 			default:
 				t.Errorf("unexpected response %+v", r)
 			}
 		}
 		assert.Equal(t, 1, ok, "exactly one request redeems the nonce")
-		assert.Equal(t, len(results)-1, challenged, "every other request is challenged again")
+		assert.Equal(t, len(results)-1, refused, "every other request is refused: challenged again or rate limited")
 	})
 }

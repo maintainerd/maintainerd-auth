@@ -87,7 +87,7 @@ func main() {
 			pkg, s.Killed, s.Lived, s.NotCovered, s.NotViable, s.Efficacy())
 	}
 	if *write != "" { // shortcut: rewrites the whole file, so -write every baselined package in one run; merge rows if that gets slow
-		must(os.WriteFile(*write, []byte(baselineMarkdown(rows)), 0o644))
+		must(os.WriteFile(*write, []byte(baselineMarkdown(rows)), 0o600))
 	}
 	if *gate != "" {
 		base := readBaseline(*gate)
@@ -108,7 +108,7 @@ func expand(args []string) []string {
 	if len(args) == 0 {
 		return nil
 	}
-	out, err := exec.CommandContext(context.Background(), "go", append([]string{"list", "-f", "{{.Dir}}"}, args...)...).Output()
+	out, err := exec.CommandContext(context.Background(), "go", append([]string{"list", "-f", "{{.Dir}}"}, args...)...).Output() // #nosec G204 -- developer tool: runs the go toolchain on package paths the developer passed
 	must(err)
 	wd, _ := os.Getwd()
 	var pkgs []string
@@ -126,7 +126,7 @@ func runPackage(pkg, diffRev string) ([]result, error) {
 		if strings.HasSuffix(f, "_test.go") {
 			continue
 		}
-		src, err := os.ReadFile(f)
+		src, err := os.ReadFile(f) // #nosec G304 -- developer tool: reads repo source files and coverage profiles it located itself
 		if err != nil {
 			return nil, err
 		}
@@ -210,7 +210,7 @@ func coverage(pkg string) (map[string]map[int]bool, time.Duration, error) {
 	_ = prof.Close()
 	defer func() { _ = os.Remove(prof.Name()) }()
 	start := time.Now()
-	out, err := exec.CommandContext(context.Background(), "go", "test", "-count=1", "-p", "1", "-coverprofile", prof.Name(), pkg).CombinedOutput()
+	out, err := exec.CommandContext(context.Background(), "go", "test", "-count=1", "-p", "1", "-coverprofile", prof.Name(), pkg).CombinedOutput() // #nosec G204 -- developer tool: runs the go toolchain on package paths the developer passed
 	if err != nil {
 		return nil, 0, fmt.Errorf("the unmutated tests fail:\n%s", out)
 	}
@@ -254,13 +254,13 @@ func runMutant(pkg string, m mutant, tmp string, i int, timeout time.Duration) s
 	must(err)
 	mutated := string(src[:m.offset]) + m.To + string(src[m.offset+m.length:])
 	path := filepath.Join(tmp, fmt.Sprintf("m%d_%s", i, filepath.Base(m.File)))
-	must(os.WriteFile(path, []byte(mutated), 0o644))
+	must(os.WriteFile(path, []byte(mutated), 0o600))
 	abs, _ := filepath.Abs(m.File)
 	overlay := filepath.Join(tmp, fmt.Sprintf("m%d.json", i))
 	b, _ := json.Marshal(map[string]map[string]string{"Replace": {abs: path}})
-	must(os.WriteFile(overlay, b, 0o644))
+	must(os.WriteFile(overlay, b, 0o600))
 	// -vet=off: a vet complaint about the mutant is not a test kill.
-	cmd := exec.CommandContext(context.Background(), "go", "test", "-overlay", overlay, "-count=1", "-p", "1", "-vet=off", "-failfast", pkg)
+	cmd := exec.CommandContext(context.Background(), "go", "test", "-overlay", overlay, "-count=1", "-p", "1", "-vet=off", "-failfast", pkg) // #nosec G204 -- developer tool: runs the go toolchain on package paths the developer passed
 	done := make(chan struct{})
 	var out []byte
 	go func() { out, err = cmd.CombinedOutput(); close(done) }()
@@ -342,7 +342,7 @@ func summarise(pkg string, res []result, waived map[string]bool) summary {
 
 func readWaivers(path string) map[string]bool {
 	out := map[string]bool{}
-	b, err := os.ReadFile(path)
+	b, err := os.ReadFile(path) // #nosec G304 -- developer tool: reads repo source files and coverage profiles it located itself
 	if err != nil {
 		return out
 	}
@@ -370,7 +370,7 @@ func baselineMarkdown(rows []summary) string {
 }
 
 func readBaseline(path string) map[string]float64 {
-	b, err := os.ReadFile(path)
+	b, err := os.ReadFile(path) // #nosec G304 -- developer tool: reads repo source files and coverage profiles it located itself
 	must(err)
 	out := map[string]float64{}
 	for _, l := range strings.Split(string(b), "\n") {

@@ -323,9 +323,14 @@ func TestResetPasswordService_RemainingBranches(t *testing.T) {
 		userRepo := &mockUserRepo{findByIDFn: func(any, ...string) (*User, error) {
 			return &User{UserID: userID, Status: shared.StatusActive}, nil
 		}}
-		svc := NewResetPasswordService(db, nil, userRepo, &mockUserTokenRepo{}, &mockClientRepo{
-			findSystemFn: func() (*Client, error) { return &Client{ClientID: 1}, nil },
-		}, nil, nil, nil, nil)
+		svc := NewResetPasswordService(ResetPasswordServiceDeps{
+			DB:            db,
+			UserRepo:      userRepo,
+			UserTokenRepo: &mockUserTokenRepo{},
+			ClientRepo: &mockClientRepo{
+				findSystemFn: func() (*Client, error) { return &Client{ClientID: 1}, nil },
+			},
+		})
 
 		resp, err := svc.ResetPassword(context.Background(), tok, strongPassword, nil, nil)
 

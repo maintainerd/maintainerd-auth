@@ -23,16 +23,22 @@ func TestResetPassword_LinkFromAnotherTenantIsRefused(t *testing.T) {
 	mock.ExpectRollback()
 
 	writes := 0
-	svc := NewResetPasswordService(db, nil, &mockUserRepo{
-		findByIDFn: func(_ any, _ ...string) (*User, error) {
-			return &User{UserID: userID, UserUUID: uuid.New(), TenantID: 7, Status: shared.StatusActive, Email: "u@test.com"}, nil
+	svc := NewResetPasswordService(ResetPasswordServiceDeps{
+		DB: db,
+		UserRepo: &mockUserRepo{
+			findByIDFn: func(_ any, _ ...string) (*User, error) {
+				return &User{UserID: userID, UserUUID: uuid.New(), TenantID: 7, Status: shared.StatusActive, Email: "u@test.com"}, nil
+			},
+			updateByIDFn: func(any, any) (*User, error) { writes++; return nil, nil },
 		},
-		updateByIDFn: func(any, any) (*User, error) { writes++; return nil, nil },
-	}, &mockUserTokenRepo{}, &mockClientRepo{
-		findSystemFn: func() (*Client, error) {
-			return &Client{ClientID: 1, IdentityProvider: &IdentityProvider{TenantID: 5}}, nil
+		UserTokenRepo: &mockUserTokenRepo{},
+		ClientRepo: &mockClientRepo{
+			findSystemFn: func() (*Client, error) {
+				return &Client{ClientID: 1, IdentityProvider: &IdentityProvider{TenantID: 5}}, nil
+			},
 		},
-	}, nil, nil, nil, &mockUserSessionRepo{})
+		SessionRepo: &mockUserSessionRepo{},
+	})
 
 	resp, err := svc.ResetPassword(context.Background(), tok, strongPassword, nil, nil)
 

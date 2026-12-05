@@ -82,6 +82,9 @@ CREATE INDEX IF NOT EXISTS idx_users_username_trgm ON users USING gin (lower(use
 CREATE INDEX IF NOT EXISTS idx_users_email_trgm ON users USING gin (lower(email) gin_trgm_ops) WHERE deleted_at IS NULL;
 CREATE INDEX IF NOT EXISTS idx_users_phone_trgm ON users USING gin (lower(phone) gin_trgm_ops) WHERE deleted_at IS NULL;
 CREATE INDEX IF NOT EXISTS idx_users_created_at ON users (created_at);
+-- With idx_user_identities_tenant_user, a tenant's exact user COUNT probes live users
+-- index-only instead of scanning the whole table (DAT-011, tests/load).
+CREATE INDEX IF NOT EXISTS idx_users_live_id ON users (user_id) WHERE deleted_at IS NULL;
 CREATE INDEX IF NOT EXISTS idx_users_password_changed_at ON users(password_changed_at)
     WHERE password_changed_at IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_users_temporary_password_expires_at ON users(temporary_password_expires_at)

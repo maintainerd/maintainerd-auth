@@ -118,6 +118,9 @@ END$$;
 
 -- PRIMARY QUERY PATTERN INDEXES
 CREATE INDEX IF NOT EXISTS idx_auth_events_tenant_created ON auth_events (tenant_id, created_at DESC);
+-- The keyset list pages a tenant by id (auth_event_id < cursor ORDER BY auth_event_id DESC);
+-- without it the page walks every tenant's events by primary key (DAT-011).
+CREATE INDEX IF NOT EXISTS idx_auth_events_tenant_event_id ON auth_events (tenant_id, auth_event_id DESC);
 CREATE INDEX IF NOT EXISTS idx_auth_events_actor ON auth_events (actor_user_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_auth_events_target ON auth_events (target_user_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_auth_events_event_type ON auth_events (event_type, created_at DESC);

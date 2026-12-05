@@ -40,6 +40,8 @@ export interface AccountEntity {
   roles: string[]
   permissions: string[]
   tenant: { tenant_id: string; name: string; display_name: string }
+  /** Days DELETE /account waits before erasing the account; 0 = immediately. */
+  account_deletion_grace_days?: number
 }
 
 export interface AccountProfileEntity {

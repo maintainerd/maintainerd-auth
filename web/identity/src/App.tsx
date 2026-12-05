@@ -51,7 +51,9 @@ const TooManyRequestsPage = lazy(() => import('./pages/too-many-requests/TooMany
 const TenantUnavailablePage = lazy(() => import('./pages/tenant-unavailable/TenantUnavailablePage'))
 const NotFoundPage = lazy(() => import('./pages/not-found/NotFoundPage'))
 const AccountLinkPage = lazy(() => import('./pages/account-link/AccountLinkPage'))
-const ErasurePage = lazy(() => import('./pages/account/erasure/ErasurePage'))
+const DeleteAccountPage = lazy(() => import('./pages/account/delete/DeleteAccountPage'))
+const DeletionScheduledPage = lazy(() => import('./pages/account-deletion/DeletionScheduledPage'))
+const CancelDeletionPage = lazy(() => import('./pages/account-deletion/CancelDeletionPage'))
 const AccountProfilesPage = lazy(() => import('./pages/account/profiles/AccountProfilesPage'))
 const AccountProfileFormPage = lazy(() => import('./pages/account/profiles/ProfileFormPage'))
 const AccountSecurityPage = lazy(() => import('./pages/account/security/AccountSecurityPage'))
@@ -126,7 +128,9 @@ function App() {
         <Route path="/too-many-requests" element={<TooManyRequestsPage />} />
         <Route path="/tenant-unavailable" element={<TenantUnavailablePage />} />
         <Route path="/account-link" element={<AccountLinkPage />} />
-        <Route path="/account/erasure" element={<ErasurePage />} />
+        <Route path="/account/delete" element={<DeleteAccountPage />} />
+        <Route path="/account/deletion/scheduled" element={<DeletionScheduledPage />} />
+        <Route path="/account/deletion/cancel" element={<CancelDeletionPage />} />
         <Route path="/account" element={<Navigate to="/account/profile" replace />} />
         <Route path="/account/profile" element={<AccountProfilesPage />} />
         <Route path="/account/profile/new" element={<AccountProfileFormPage />} />

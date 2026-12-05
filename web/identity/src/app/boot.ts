@@ -12,7 +12,7 @@ import type { AuthState } from '@/store/auth/types'
 import { initializeTenantAsync } from '@/store/tenant/actions'
 import type { TenantState } from '@/store/tenant/types'
 import { isOAuthInteractionRoute } from '@/utils/oauthRedirect'
-import { LOGIN_ROUTE, LOGIN_SUCCESS_ROUTE, MAGIC_LINK_ROUTE, REGISTER_PROFILE_ROUTE, SERVICE_UNAVAILABLE_ROUTE } from '@/utils/postAuthRoute'
+import { ACCOUNT_DELETION_CANCEL_ROUTE, ACCOUNT_DELETION_SCHEDULED_ROUTE, LOGIN_ROUTE, LOGIN_SUCCESS_ROUTE, MAGIC_LINK_ROUTE, REGISTER_PROFILE_ROUTE, SERVICE_UNAVAILABLE_ROUTE } from '@/utils/postAuthRoute'
 
 export type BootState = { phase: 'loading' } | { phase: 'service-unavailable' } | { phase: 'ready' }
 
@@ -40,7 +40,9 @@ function rendersWithoutTenant(pathname: string): boolean {
 function needsSession(pathname: string): boolean {
   return (
     pathname === '/account' ||
-    pathname.startsWith('/account/') ||
+    (pathname.startsWith('/account/') &&
+      pathname !== ACCOUNT_DELETION_SCHEDULED_ROUTE &&
+      pathname !== ACCOUNT_DELETION_CANCEL_ROUTE) ||
     pathname === LOGIN_SUCCESS_ROUTE ||
     pathname === REGISTER_PROFILE_ROUTE
   )

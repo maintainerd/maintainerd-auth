@@ -204,3 +204,17 @@ describe('resolveGuardRedirect OAuth broker routing', () => {
     })
   })
 })
+
+// D1: the deletion pages are opened signed out (the session ends with the
+// request, and the cancel link arrives by email), so the guard lets them render.
+describe('resolveGuardRedirect account deletion pages', () => {
+  const signedOut = { search: '', isAuthenticated: false, account: null, tenant: null }
+
+  it.each(['/account/deletion/scheduled', '/account/deletion/cancel'])('renders %s without a session', (pathname) => {
+    expect(resolveGuardRedirect({ ...signedOut, pathname })).toBeNull()
+  })
+
+  it('still sends a signed-out visitor of the delete form to sign in', () => {
+    expect(resolveGuardRedirect({ ...signedOut, pathname: '/account/delete' })).toBe('/login')
+  })
+})

@@ -258,3 +258,27 @@ export const requestDataExport = (): Promise<{ download_url?: string; message?: 
   get<ApiResponse<{ download_url?: string; message?: string }>>('/account/export').then(
     r => (r.data ?? {}) as { download_url?: string; message?: string },
   )
+
+// ---------------------------------------------------------------------------
+// Account deletion (D1)
+// ---------------------------------------------------------------------------
+
+// Mirrors user.AccountDeletionResponseDTO.
+export interface AccountDeletionResult {
+  /** When the account is erased (RFC 3339). */
+  scheduled_for: string
+  /** True when the grace period is 0 and the account is already gone. */
+  erased: boolean
+}
+
+// DELETE /account disables the account at once and erases it after the
+// tenant's grace period. current_password is ignored for a password-less
+// account, which proves itself with a recent sign-in instead.
+export const deleteAccount = (currentPassword: string): Promise<AccountDeletionResult> =>
+  deleteRequest<ApiResponse<AccountDeletionResult>>('/account', { data: { current_password: currentPassword } })
+    .then(r => unwrap(r, 'delete account'))
+
+// The emailed link's token cancels the pending deletion. Unauthenticated: the
+// account is disabled until this succeeds.
+export const cancelAccountDeletion = (token: string): Promise<void> =>
+  post<ApiResponse<void>>('/account/deletion/cancel', { token }).then(r => assertSuccess(r, 'cancel account deletion'))

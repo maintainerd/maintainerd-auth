@@ -36,6 +36,10 @@ export const LOGIN_SUCCESS_ROUTE = '/login-success'
 // Landing point for this app's own federated logins. The page exchanges the
 // authorization code and then routes itself via resolvePostAuthRoute.
 export const OAUTH_CALLBACK_ROUTE = '/callback'
+// Account deletion pages a signed-out browser opens: the confirmation shown
+// after the request (the session is gone) and the emailed cancel link (D1).
+export const ACCOUNT_DELETION_SCHEDULED_ROUTE = '/account/deletion/scheduled'
+export const ACCOUNT_DELETION_CANCEL_ROUTE = '/account/deletion/cancel'
 // Federated account-link confirmation. Arrives from the broker unauthenticated,
 // carrying its token in the query string.
 export const ACCOUNT_LINK_ROUTE = '/account-link'
@@ -129,7 +133,9 @@ export function resolveGuardRedirect(ctx: GuardContext): string | null {
     pathname === SERVICE_UNAVAILABLE_ROUTE ||
     pathname === ACCOUNT_LOCKED_ROUTE ||
     pathname === TOO_MANY_REQUESTS_ROUTE ||
-    pathname === TENANT_UNAVAILABLE_ROUTE
+    pathname === TENANT_UNAVAILABLE_ROUTE ||
+    pathname === ACCOUNT_DELETION_SCHEDULED_ROUTE ||
+    pathname === ACCOUNT_DELETION_CANCEL_ROUTE
   ) {
     return null
   }

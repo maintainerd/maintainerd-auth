@@ -394,13 +394,3 @@ export async function resumeBrokerSession(data: {
   )
   return unwrap(r, 'resume broker session')
 }
-
-// Request erasure of the authenticated user's personal data (GDPR Art.17).
-// Schedules anonymisation in 30 days. Idempotent — repeated calls are safe.
-export async function requestDataErasure(): Promise<{ uuid: string; status: string; scheduled_at: string }> {
-  const r = await post<ApiResponse<{ uuid: string; status: string; scheduled_at: string }>>(
-    API_ENDPOINTS.AUTH.ERASURE_REQUEST,
-    {},
-  )
-  return unwrap(r, 'request data erasure')
-}

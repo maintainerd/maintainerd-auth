@@ -8,14 +8,21 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/authctx"
 	authv1 "github.com/maintainerd/maintainerd-auth/internal/platform/gen/go/maintainerd/auth"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/structpb"
 )
 
+// profileCallerCtx is what the interceptor installs: a token bound to tenantID.
+func profileCallerCtx(tenantID int64) context.Context {
+	return middleware.WithAuthContextValue(context.Background(), &authctx.AuthContext{Tenant: &authctx.AuthTenant{TenantID: tenantID}})
+}
+
 func TestUserProfileGRPCHandler_RPCS(t *testing.T) {
-	ctx := context.Background()
+	ctx := profileCallerCtx(1)
 	tenantUUID := uuid.New()
 	userUUID := uuid.New()
 	profileUUID := uuid.New()
@@ -213,7 +220,7 @@ func TestUserProfileGRPCHandler_RPCS(t *testing.T) {
 // IAM-001: the profile service looks the user up by UUID alone, so the handler
 // must refuse a user outside the request's tenant before any profile call.
 func TestUserProfileGRPCHandler_RefusesUserOutsideTenant(t *testing.T) {
-	ctx := context.Background()
+	ctx := profileCallerCtx(7)
 	tenantUUID := uuid.New()
 	foreignUserUUID := uuid.New()
 	profileUUID := uuid.New()

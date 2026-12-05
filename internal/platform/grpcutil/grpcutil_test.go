@@ -2,6 +2,7 @@ package grpcutil
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"github.com/google/uuid"
@@ -10,7 +11,10 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
+	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/authctx"
 	authv1 "github.com/maintainerd/maintainerd-auth/internal/platform/gen/go/maintainerd/auth"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/pagination"
 )
 
@@ -78,4 +82,65 @@ func TestIncludeTotalUnaryInterceptor(t *testing.T) {
 			assert.Equal(t, tc.want, got)
 		})
 	}
+}
+
+// callerCtx is what the gRPC interceptor installs for a service token bound to
+// callerTenantID, with tenant 1 as the root tenant and a permissive call
+// authorizer, so the boundary alone decides.
+func callerCtx(callerTenantID int64) context.Context {
+	ctx := middleware.ContextWithJWTClaims(context.Background(), &middleware.JWTClaims{Service: "svc", TenantID: callerTenantID})
+	if callerTenantID != 0 {
+		ctx = middleware.WithAuthContextValue(ctx, &authctx.AuthContext{Tenant: &authctx.AuthTenant{TenantID: callerTenantID}})
+	}
+	ctx = middleware.WithCrossTenantPolicy(ctx, middleware.FixedCrossTenantPolicy{RootID: 1}, false)
+	return middleware.WithGRPCCallAuthorizer(ctx, middleware.GRPCCallAuthorizer{
+		Action:   "user:read",
+		Resource: func(context.Context, string) error { return nil },
+	})
+}
+
+func TestResolveTenant(t *testing.T) {
+	const target int64 = 10
+	lookup := func(_ context.Context, id uuid.UUID) (int64, error) { return target, nil }
+	identity := func(id int64) int64 { return id }
+
+	boundary := []struct {
+		name   string
+		caller int64
+		want   codes.Code
+	}{
+		{"own tenant allowed", target, codes.OK},
+		{"system tenant may act on any tenant", 1, codes.OK},
+		{"other tenant refused like a missing one (TST-013)", 20, codes.NotFound},
+		{"token without tenant refused", 0, codes.PermissionDenied},
+	}
+	for _, tc := range boundary {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := ResolveTenant(callerCtx(tc.caller), uuid.NewString(), lookup, identity)
+			require.Equal(t, tc.want, status.Code(err), "%v", err)
+			if tc.want == codes.OK {
+				assert.Equal(t, target, got)
+			}
+		})
+	}
+
+	t.Run("malformed tenant id never reaches the lookup", func(t *testing.T) {
+		called := false
+		_, err := ResolveTenant(callerCtx(target), "nope", func(context.Context, uuid.UUID) (int64, error) {
+			called = true
+			return target, nil
+		}, identity)
+		assert.Equal(t, codes.InvalidArgument, status.Code(err))
+		assert.False(t, called)
+	})
+	t.Run("lookup error is mapped", func(t *testing.T) {
+		_, err := ResolveTenant(callerCtx(target), uuid.NewString(), func(context.Context, uuid.UUID) (int64, error) {
+			return 0, apperror.NewNotFound("Tenant")
+		}, identity)
+		assert.Equal(t, codes.NotFound, status.Code(err))
+		_, err = ResolveTenant(callerCtx(target), uuid.NewString(), func(context.Context, uuid.UUID) (int64, error) {
+			return 0, errors.New("db down")
+		}, identity)
+		assert.Equal(t, codes.Internal, status.Code(err))
+	})
 }

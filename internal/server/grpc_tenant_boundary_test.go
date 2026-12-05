@@ -55,7 +55,7 @@ func boundaryCtx(callerTenantID int64) context.Context {
 // IAM-001, ARC-006: every tenant-taking RPC — user, profile, workload identity
 // federation, client and the IAM services — must refuse a token from tenant B
 // that names tenant A, before reaching a service. One rule decides it
-// (middleware.GRPCAssertCallerMayActOnTenant), whichever resolver applies it.
+// (middleware.GRPCAssertCallerMayActOnTenant), applied by grpcutil.ResolveTenant.
 // The method list comes from the generated service descriptors, so a new RPC is
 // covered automatically. The services are nil: reaching one fails the test.
 func TestGRPCTenantBoundary_ForeignTenantRefusedOnEveryMethod(t *testing.T) {
@@ -115,31 +115,5 @@ func TestGRPCTenantBoundary_ForeignTenantRefusedOnEveryMethod(t *testing.T) {
 				}
 			})
 		}
-	}
-}
-
-func TestGRPCTenantBoundary_Resolvers(t *testing.T) {
-	svc := boundaryTenantService{}
-	cases := []struct {
-		name   string
-		caller int64
-		want   codes.Code
-	}{
-		{"own tenant allowed", boundaryTenantA, codes.OK},
-		{"system tenant may act on any tenant", boundarySystemTenantID, codes.OK},
-		{"other tenant refused like a missing one (TST-013)", boundaryTenantB, codes.NotFound},
-		{"token without tenant refused", 0, codes.PermissionDenied},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			_, err := userTenantResolver{svc}.GetByUUID(boundaryCtx(tc.caller), uuid.New())
-			if code := status.Code(err); code != tc.want {
-				t.Fatalf("user resolver: expected %v, got %v", tc.want, code)
-			}
-			_, err = federationTenantResolver{svc}.GetByUUID(boundaryCtx(tc.caller), uuid.New())
-			if code := status.Code(err); code != tc.want {
-				t.Fatalf("federation resolver: expected %v, got %v", tc.want, code)
-			}
-		})
 	}
 }

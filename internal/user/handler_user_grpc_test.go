@@ -150,7 +150,8 @@ func TestUserGRPCHandler_RPCS(t *testing.T) {
 	// Role assignment reads the acting principal from the token-derived auth
 	// context, so the test context has to carry one.
 	ctx := middleware.WithAuthContextValue(context.Background(), &authctx.AuthContext{
-		User: &authctx.AuthUser{UserID: 1, UserUUID: uuid.New()},
+		User:   &authctx.AuthUser{UserID: 1, UserUUID: uuid.New()},
+		Tenant: &authctx.AuthTenant{TenantID: 1},
 	})
 	tenantUUID := uuid.New()
 	userUUID := uuid.New()
@@ -1017,7 +1018,8 @@ func TestUserGRPCHandler_RPCS(t *testing.T) {
 // (ARC-006). An omitted status on create/update stays allowed.
 func TestUserGRPCHandler_ValidatesLikeREST(t *testing.T) {
 	ctx := middleware.WithAuthContextValue(context.Background(), &authctx.AuthContext{
-		User: &authctx.AuthUser{UserID: 1, UserUUID: uuid.New()},
+		User:   &authctx.AuthUser{UserID: 1, UserUUID: uuid.New()},
+		Tenant: &authctx.AuthTenant{TenantID: 1},
 	})
 	tenantID := uuid.New().String()
 	userID := uuid.New().String()

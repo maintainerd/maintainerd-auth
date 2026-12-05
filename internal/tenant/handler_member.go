@@ -87,13 +87,6 @@ func (h *TenantHandler) AddMember(w http.ResponseWriter, r *http.Request) {
 
 	response := toTenantMemberResponseDTO(*member)
 
-	var actorUserID *int64
-	if auth.User != nil {
-		actorUserID = &auth.User.UserID
-	}
-	changesJSON, _ := json.Marshal(map[string]any{"after": response})
-	h.logAudit(r, tenant.TenantID, actorUserID, "tenant_member.create", "tenant_member", member.TenantMemberUUID.String(), &member.TenantMemberUUID, string(changesJSON), "success")
-
 	resp.Created(w, response, "Member added successfully")
 }
 
@@ -122,10 +115,6 @@ func (h *TenantHandler) InviteMember(w http.ResponseWriter, r *http.Request) {
 		resp.HandleServiceError(w, r, "Failed to invite member", err)
 		return
 	}
-
-	actorUserID := auth.User.UserID
-	changesJSON, _ := json.Marshal(map[string]any{"after": map[string]any{"invite_id": inviteUUID, "email": req.Email, "role": req.Role}})
-	h.logAudit(r, tenant.TenantID, &actorUserID, "tenant_member.invite", "invite", inviteUUID.String(), &inviteUUID, string(changesJSON), "success")
 
 	resp.Created(w, TenantMemberInviteResponseDTO{InviteUUID: inviteUUID}, "Member invited successfully")
 }
@@ -165,13 +154,6 @@ func (h *TenantHandler) UpdateMemberRole(w http.ResponseWriter, r *http.Request)
 
 	response := toTenantMemberResponseDTO(*member)
 
-	var actorUserID *int64
-	if auth.User != nil {
-		actorUserID = &auth.User.UserID
-	}
-	changesJSON, _ := json.Marshal(map[string]any{"update": req, "after": response})
-	h.logAudit(r, tenant.TenantID, actorUserID, "tenant_member.update_role", "tenant_member", member.TenantMemberUUID.String(), &member.TenantMemberUUID, string(changesJSON), "success")
-
 	resp.Success(w, response, "Member role updated successfully")
 }
 
@@ -196,13 +178,6 @@ func (h *TenantHandler) RemoveMember(w http.ResponseWriter, r *http.Request) {
 		resp.HandleServiceError(w, r, "Failed to remove member", err)
 		return
 	}
-
-	var actorUserID *int64
-	if auth.User != nil {
-		actorUserID = &auth.User.UserID
-	}
-	changesJSON, _ := json.Marshal(map[string]any{"before": map[string]any{"id": tenantMemberUUID.String()}})
-	h.logAudit(r, tenant.TenantID, actorUserID, "tenant_member.delete", "tenant_member", tenantMemberUUID.String(), &tenantMemberUUID, string(changesJSON), "success")
 
 	resp.Success(w, nil, "Member removed successfully")
 }

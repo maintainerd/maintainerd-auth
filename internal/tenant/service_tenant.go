@@ -3,10 +3,12 @@ package tenant
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"strconv"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/event"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/cache"
@@ -72,6 +74,7 @@ type tenantService struct {
 	// cacheInvalidator drops the tenant's cached user contexts after a tenant
 	// edit, suspension or delete, so they stop authorizing at once (DAT-009).
 	cacheInvalidator cache.Invalidator
+	audit            *auditlog.Recorder
 }
 
 func (s *tenantService) invalidateTenantCache(ctx context.Context, tenantID int64) {
@@ -84,17 +87,22 @@ func (s *tenantService) invalidateTenantCache(ctx context.Context, tenantID int6
 // without a transaction. Seeder, when set, runs the per-tenant baseline seed
 // inside the create transaction so a new tenant comes up fully provisioned
 // (roles, permissions, client, idp, branding, etc.). CacheInvalidator, when
-// set, drops a tenant's cached user contexts after an edit (DAT-009).
+// set, drops a tenant's cached user contexts after an edit (DAT-009). Audit is
+// required.
 type TenantServiceDeps struct {
 	TenantRepo       TenantRepository
 	UOW              UnitOfWork
 	Events           event.EventService
 	Seeder           TenantSeeder
 	CacheInvalidator cache.Invalidator
+	Audit            *auditlog.Recorder
 }
 
 // NewTenantService builds the tenant service.
-func NewTenantService(d TenantServiceDeps) TenantService {
+func NewTenantService(d TenantServiceDeps) (TenantService, error) {
+	if d.Audit == nil {
+		return nil, errors.New("tenant: tenant service needs an audit recorder")
+	}
 	uow := d.UOW
 	if uow == nil {
 		uow = newDirectUnitOfWork(d.TenantRepo, nil)
@@ -105,7 +113,18 @@ func NewTenantService(d TenantServiceDeps) TenantService {
 		eventService:     d.Events,
 		seeder:           d.Seeder,
 		cacheInvalidator: d.CacheInvalidator,
-	}
+		audit:            d.Audit,
+	}, nil
+}
+
+// recordTenant writes the audit row of a successful tenant mutation, in the
+// tenant it changed; the logger twins it into a cross-tenant actor's own
+// tenant (MTN-013).
+func (s *tenantService) recordTenant(ctx context.Context, action string, t *TenantServiceDataResult, change auditlog.Change) {
+	s.audit.Record(ctx, auditlog.Event{
+		TenantID: t.TenantID, Action: action, ResourceType: "tenant",
+		ResourceID: t.TenantUUID.String(), ResourceUUID: &t.TenantUUID, Change: change,
+	})
 }
 
 func (s *tenantService) Get(ctx context.Context, filter TenantServiceGetFilter) (*TenantServiceGetResult, error) {
@@ -192,6 +211,15 @@ func (s *tenantService) GetByName(ctx context.Context, name string) (*TenantServ
 }
 
 func (s *tenantService) Create(ctx context.Context, name string, displayName string, description string) (*TenantServiceDataResult, error) {
+	t, err := s.create(ctx, name, displayName, description)
+	if err != nil {
+		return nil, err
+	}
+	s.recordTenant(ctx, "tenant.create", t, auditlog.Change{After: toTenantResponseDTO(*t)})
+	return t, nil
+}
+
+func (s *tenantService) create(ctx context.Context, name string, displayName string, description string) (*TenantServiceDataResult, error) {
 	ctx, span := tracer.Start(ctx, "tenant.create")
 	defer span.End()
 	span.SetAttributes(attribute.String("tenant.name", name))
@@ -278,6 +306,15 @@ func (s *tenantService) Create(ctx context.Context, name string, displayName str
 }
 
 func (s *tenantService) Update(ctx context.Context, tenantUUID uuid.UUID, name string, displayName string, description string, status string) (*TenantServiceDataResult, error) {
+	t, err := s.update(ctx, tenantUUID, name, displayName, description, status)
+	if err != nil {
+		return nil, err
+	}
+	s.recordTenant(ctx, "tenant.update", t, auditlog.Change{After: toTenantResponseDTO(*t)})
+	return t, nil
+}
+
+func (s *tenantService) update(ctx context.Context, tenantUUID uuid.UUID, name string, displayName string, description string, status string) (*TenantServiceDataResult, error) {
 	ctx, span := tracer.Start(ctx, "tenant.update")
 	defer span.End()
 	span.SetAttributes(attribute.String("tenant.uuid", tenantUUID.String()))
@@ -416,6 +453,15 @@ func refuseSystemTenantChange(t *Tenant, change string) error {
 }
 
 func (s *tenantService) SetStatusByUUID(ctx context.Context, tenantUUID uuid.UUID, status string) (*TenantServiceDataResult, error) {
+	t, err := s.setStatusByUUID(ctx, tenantUUID, status)
+	if err != nil {
+		return nil, err
+	}
+	s.recordTenant(ctx, "tenant.set_status", t, auditlog.Change{After: toTenantResponseDTO(*t)})
+	return t, nil
+}
+
+func (s *tenantService) setStatusByUUID(ctx context.Context, tenantUUID uuid.UUID, status string) (*TenantServiceDataResult, error) {
 	ctx, span := tracer.Start(ctx, "tenant.setStatus")
 	defer span.End()
 	span.SetAttributes(attribute.String("tenant.uuid", tenantUUID.String()), attribute.String("tenant.status", status))
@@ -470,6 +516,15 @@ func (s *tenantService) SetStatusByUUID(ctx context.Context, tenantUUID uuid.UUI
 }
 
 func (s *tenantService) DeleteByUUID(ctx context.Context, tenantUUID uuid.UUID, actorUserID int64) (*TenantServiceDataResult, error) {
+	t, err := s.deleteByUUID(ctx, tenantUUID, actorUserID)
+	if err != nil {
+		return nil, err
+	}
+	s.recordTenant(ctx, "tenant.delete", t, auditlog.Change{Before: map[string]any{"id": t.TenantUUID.String()}})
+	return t, nil
+}
+
+func (s *tenantService) deleteByUUID(ctx context.Context, tenantUUID uuid.UUID, actorUserID int64) (*TenantServiceDataResult, error) {
 	ctx, span := tracer.Start(ctx, "tenant.delete")
 	defer span.End()
 	span.SetAttributes(attribute.String("tenant.uuid", tenantUUID.String()))

@@ -8,6 +8,7 @@ import (
 
 	sqlmock "github.com/DATA-DOG/go-sqlmock"
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -15,12 +16,15 @@ import (
 )
 
 func newTenantMemberServiceForTest(db *gorm.DB, memberRepo TenantMemberRepository, userRepo UserReader, tenantRepo TenantRepository) TenantMemberService {
-	return NewTenantMemberService(TenantMemberServiceDeps{
+	rec, _ := auditlog.NewRecorder(&captureAuditLogger{})
+	svc, _ := NewTenantMemberService(TenantMemberServiceDeps{
 		MemberRepo: memberRepo,
 		Users:      userRepo,
 		TenantRepo: tenantRepo,
 		UOW:        NewGormUnitOfWork(db, tenantRepo, memberRepo, nil),
+		Audit:      rec,
 	})
+	return svc
 }
 
 type testUserProvisioner struct {
@@ -376,7 +380,7 @@ func TestTenantMemberService_Create(t *testing.T) {
 			assert.Equal(t, "super-admin", role)
 			return nil
 		}}
-		svc := NewTenantMemberService(TenantMemberServiceDeps{
+		svc := newTestMemberService(t, TenantMemberServiceDeps{
 			MemberRepo:  memberRepo,
 			Users:       &mockUserRepo{},
 			TenantRepo:  tenantRepo,
@@ -727,7 +731,7 @@ func TestTenantMemberService_UpdateRole(t *testing.T) {
 				return nil
 			},
 		}
-		svc := NewTenantMemberService(TenantMemberServiceDeps{
+		svc := newTestMemberService(t, TenantMemberServiceDeps{
 			MemberRepo: memberRepo,
 			Users: &mockUserRepo{
 				findByIDFn: func(id int64) (*MemberUser, error) {
@@ -765,7 +769,7 @@ func TestTenantMemberService_UpdateRole(t *testing.T) {
 		tenantRepo := &mockTenantRepo{findByIDFn: func(any, ...string) (*Tenant, error) {
 			return &Tenant{TenantID: 1, IsSystem: true}, nil
 		}}
-		svc := NewTenantMemberService(TenantMemberServiceDeps{
+		svc := newTestMemberService(t, TenantMemberServiceDeps{
 			MemberRepo: memberRepo,
 			Users:      &mockUserRepo{},
 			TenantRepo: tenantRepo,
@@ -866,13 +870,15 @@ func TestTenantMemberService_UpdateRole_OwnerOnly(t *testing.T) {
 		}}
 		var log []string
 		events := &recordingEvents{log: &log}
-		svc := NewTenantMemberService(TenantMemberServiceDeps{
+		rec, audit := testAudit(t)
+		svc := newTestMemberService(t, TenantMemberServiceDeps{
 			MemberRepo:  repo(),
 			Users:       users,
 			TenantRepo:  &mockTenantRepo{},
 			UOW:         NewGormUnitOfWork(db, &mockTenantRepo{}, repo(), nil),
 			Events:      events,
 			Provisioner: provisioner,
+			Audit:       rec,
 		})
 		var noticeTo string
 		svc.(*tenantMemberService).notify = (func(_ context.Context, tenantID int64, to, change string) {
@@ -892,6 +898,15 @@ func TestTenantMemberService_UpdateRole_OwnerOnly(t *testing.T) {
 		require.NotEmpty(t, events.events)
 		assert.Equal(t, "tenant_member.ownership_reassigned", events.events[0].EventType)
 		assert.JSONEq(t, `{"reason":"owner left the company"}`, string(events.events[0].Payload))
+
+		// ARC-002: the service records the role change with its stated reason.
+		require.Len(t, audit.entries, 1)
+		e := audit.entries[0]
+		assert.Equal(t, "tenant_member.update_role", e.Action)
+		assert.Equal(t, "tenant_member", e.ResourceType)
+		assert.Equal(t, int64(1), e.TenantID)
+		assert.Contains(t, e.Changes, `"reason":"owner left the company"`)
+		assert.Contains(t, e.Changes, `"role":"owner"`)
 	})
 
 	t.Run("ownership cannot go to an inactive member", func(t *testing.T) {
@@ -915,7 +930,7 @@ func TestTenantMemberService_IsTenantOwner(t *testing.T) {
 		}
 		return &TenantMember{Role: shared.TenantRoleMember}, nil
 	}}
-	svc := NewTenantMemberService(TenantMemberServiceDeps{
+	svc := newTestMemberService(t, TenantMemberServiceDeps{
 		MemberRepo: repo,
 		Users:      &mockUserRepo{},
 		TenantRepo: &mockTenantRepo{},
@@ -993,8 +1008,13 @@ func TestTenantMemberService_DeleteByUUID_Extra(t *testing.T) {
 	})
 }
 
+func TestNewTenantMemberService_RequiresAnAuditRecorder(t *testing.T) {
+	_, err := NewTenantMemberService(TenantMemberServiceDeps{})
+	require.Error(t, err)
+}
+
 func TestTenantMemberService_NewWithNilUnitOfWork(t *testing.T) {
-	svc := NewTenantMemberService(TenantMemberServiceDeps{
+	svc := newTestMemberService(t, TenantMemberServiceDeps{
 		MemberRepo: &mockTenantMemberRepo{},
 		Users:      &mockUserRepo{},
 		TenantRepo: &mockTenantRepo{},

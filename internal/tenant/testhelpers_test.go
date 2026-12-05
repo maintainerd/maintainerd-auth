@@ -6,6 +6,7 @@ import (
 
 	sqlmock "github.com/DATA-DOG/go-sqlmock"
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
 	"github.com/stretchr/testify/require"
 	"gorm.io/driver/postgres"
@@ -91,4 +92,43 @@ func buildIdentity(tenantID int64, isSystem bool) AccessIdentity {
 		TenantID:       tenantID,
 		TenantIsSystem: isSystem,
 	}
+}
+
+// captureAuditLogger keeps every audit row a service writes.
+type captureAuditLogger struct{ entries []auditlog.LogEntry }
+
+func (c *captureAuditLogger) Log(_ context.Context, e auditlog.LogEntry) error {
+	c.entries = append(c.entries, e)
+	return nil
+}
+
+// testAudit is a service's required recorder, capturing into the logger.
+func testAudit(t *testing.T) (*auditlog.Recorder, *captureAuditLogger) {
+	t.Helper()
+	l := &captureAuditLogger{}
+	rec, err := auditlog.NewRecorder(l)
+	require.NoError(t, err)
+	return rec, l
+}
+
+// newTestTenantService builds the tenant service through its constructor.
+func newTestTenantService(t *testing.T, d TenantServiceDeps) TenantService {
+	t.Helper()
+	if d.Audit == nil {
+		d.Audit, _ = testAudit(t)
+	}
+	svc, err := NewTenantService(d)
+	require.NoError(t, err)
+	return svc
+}
+
+// newTestMemberService builds the member service through its constructor.
+func newTestMemberService(t *testing.T, d TenantMemberServiceDeps) TenantMemberService {
+	t.Helper()
+	if d.Audit == nil {
+		d.Audit, _ = testAudit(t)
+	}
+	svc, err := NewTenantMemberService(d)
+	require.NoError(t, err)
+	return svc
 }

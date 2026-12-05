@@ -117,7 +117,7 @@ func TestTenantMemberService_TenantLocalMembership(t *testing.T) {
 		mock.ExpectBegin()
 		mock.ExpectCommit()
 		prov := &testUserProvisioner{}
-		svc := NewTenantMemberService(TenantMemberServiceDeps{
+		svc := newTestMemberService(t, TenantMemberServiceDeps{
 			MemberRepo:  repo,
 			Users:       users,
 			TenantRepo:  tenants,
@@ -130,7 +130,7 @@ func TestTenantMemberService_TenantLocalMembership(t *testing.T) {
 		assert.Empty(t, prov.ensured, "a tenant-local account is not copied")
 
 		other := &mockUserRepo{findByUUIDFn: func(uuid.UUID) (*MemberUser, error) { return &MemberUser{UserID: 21, TenantID: 55}, nil }}
-		_, err = NewTenantMemberService(TenantMemberServiceDeps{
+		_, err = newTestMemberService(t, TenantMemberServiceDeps{
 			MemberRepo:  repo,
 			Users:       other,
 			TenantRepo:  tenants,
@@ -142,7 +142,7 @@ func TestTenantMemberService_TenantLocalMembership(t *testing.T) {
 
 	t.Run("the owner cannot add a root operator; root IT can", func(t *testing.T) {
 		rootUser := &mockUserRepo{findByUUIDFn: func(uuid.UUID) (*MemberUser, error) { return &MemberUser{UserID: 30, TenantID: 999}, nil }}
-		_, err := NewTenantMemberService(TenantMemberServiceDeps{
+		_, err := newTestMemberService(t, TenantMemberServiceDeps{
 			MemberRepo:  membersOf(roles),
 			Users:       rootUser,
 			TenantRepo:  tenants,
@@ -168,7 +168,7 @@ func TestTenantMemberService_TenantLocalMembership(t *testing.T) {
 			return nil
 		}}
 		db, _ := newMockGormDB(t)
-		svc := NewTenantMemberService(TenantMemberServiceDeps{
+		svc := newTestMemberService(t, TenantMemberServiceDeps{
 			MemberRepo:  repo,
 			Users:       &mockUserRepo{},
 			TenantRepo:  pending,

@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (cases 3, 5, 6, 9) |
+| Status | 🟨 Partial (case 9: the nightly k6 smoke on a deployed stack is CI/owner work tracked with TST-023; cases 3, 5, 6 are written but not run: no k6, ghz or deployed stack here) |
 | Type | Test harness · CI gate |
 | Severity | Low |
 | Tier | Load |
@@ -56,3 +56,13 @@ Left open: cases 3 (auth code under load), 5 (introspect/userinfo with 100k deny
 
 ## Fix 2026-12-03
 Not advanced: k6 and ghz are not available here and the remaining scenarios need a deployed stack. Plan unchanged from sweep 3.
+
+## Fix 2026-12-05
+- Case 3: `tests/load/oauth_code_introspect_load.js` scenario `code_pkce`: each VU signs in once, then per iteration authorizes with a fresh S256 challenge (`k6/crypto`), redeems the code with its verifier, and replays 5 % of the codes, which must answer `invalid_grant` (no code redeemed twice). Thresholds: authorize and token p95 < 300 ms, `checks{name:code_flow}` and `checks{name:code_replay}` == 1.
+- Case 5: `tests/load/seed_jti_denylist.sh 100000` pipes 100k `jti:deny:` keys (the server's prefix, 1 h TTL) into Redis; the same k6 script calls userinfo with each freshly issued user token and introspects a fresh client_credentials token per iteration. Thresholds: introspect and userinfo p95 < 50 ms, readers checks > 99.9 %.
+- Case 6: `tests/load/pdp_ghz.sh` seeds 50 policies × 20 statements on one service through the REST API (the one matching allow is the last statement of the last policy), proves with grpcurl that the benchmark request is allowed (ghz only sees status codes), then runs ghz at 200 rps for 30 s and fails on p95 ≥ 5 ms or any non-OK call.
+- `docs/operations/load-testing.md` lists the three OAuth/PDP scripts and their thresholds.
+
+Verified: `node --check` (as an ES module) and `bash -n`. Not run: no k6, ghz or deployed stack in this environment; the policy action names (`load:read:<d>x<s>`) are unverified against the policy validator.
+
+**DB:** none

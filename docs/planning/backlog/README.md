@@ -172,11 +172,11 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [08-ecosystem-sdk-integration](08-ecosystem-sdk-integration/README.md) | 0 | 5 | 15 | 7 | 27 | 21/27 | 5 |
 | [09-data-models-performance](09-data-models-performance/README.md) | 1 | 8 | 6 | 6 | 21 | 19/21 | 0 |
 | [10-architecture-consistency](10-architecture-consistency/README.md) | 0 | 7 | 11 | 3 | 21 | 7/21 | 1 |
-| [11-testing](11-testing/README.md) | 10 | 8 | 8 | 2 | 28 | 17/28 | 0 |
+| [11-testing](11-testing/README.md) | 10 | 8 | 8 | 2 | 28 | 21/28 | 0 |
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 4 | 6 | 6/6 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 12 | 7 | 22 | 22/22 | 0 |
 | [14-frontend](14-frontend/README.md) | 0 | 7 | 30 | 13 | 50 | 38/50 | 1 |
-| **Total** | **16** | **76** | **171** | **92** | **355** | **310/355** | **29** |
+| **Total** | **16** | **76** | **171** | **92** | **355** | **314/355** | **29** |
 
 ### All tickets (most severe first)
 
@@ -271,8 +271,8 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [TOK-007](01-tok-cross-domain/TOK-007-introspection-unusable-by-resource-servers.md) | 01-tok-cross-domain | 🟠 High | Bug | Token introspection is unusable by resource servers on every transport (HTTP needs a console user's session; gRPC always answers active=false) | Confirmed |
 | ✅ Done | [TOK-020](01-tok-cross-domain/TOK-020-third-party-app-access-tied-to-idp-browser-session-idle-timer.md) | 01-tok-cross-domain | 🟠 High | Bug | A third-party app's access tokens stop working at maintainerd when the user's login-page session goes idle, and refreshing does not help | Confirmed |
 | ✅ Done | [TST-011](11-testing/TST-011-real-integration-harness.md) | 11-testing | 🟠 High | Test harness | The integration tier is not real (sqlmock and miniredis, 2/4 packages do not compile, never run in CI); build a testcontainers harness | — |
-| 🟨 Partial | [TST-012](11-testing/TST-012-single-use-and-concurrency-on-real-db.md) | 11-testing | 🟠 High | Test gap | Single-use and concurrency guarantees have never run against Postgres (codes, refresh rotation, device/CIBA, DPoP nonce, TOTP step, recovery links, setup lock) | — |
-| 🟨 Partial | [TST-013](11-testing/TST-013-tenant-isolation-idor-matrix.md) | 11-testing | 🟠 High | Test gap | Tenant isolation / IDOR is not proven for every tenant-owned resource (several packages have zero cross-tenant tests) | — |
+| ✅ Done | [TST-012](11-testing/TST-012-single-use-and-concurrency-on-real-db.md) | 11-testing | 🟠 High | Test gap | Single-use and concurrency guarantees have never run against Postgres (codes, refresh rotation, device/CIBA, DPoP nonce, TOTP step, recovery links, setup lock) | — |
+| ✅ Done | [TST-013](11-testing/TST-013-tenant-isolation-idor-matrix.md) | 11-testing | 🟠 High | Test gap | Tenant isolation / IDOR is not proven for every tenant-owned resource (several packages have zero cross-tenant tests) | — |
 | ✅ Done | [TST-014](11-testing/TST-014-real-e2e-harness-and-rp-flows.md) | 11-testing | 🟠 High | Test harness | The e2e tier tests stub handlers; build a real-stack e2e harness driven by real OIDC RP libraries and Playwright | — |
 | ✅ Done | [TST-015](11-testing/TST-015-cross-site-spa-e2e.md) | 11-testing | 🟠 High | Test gap | Nothing tests a SPA on a different site (CORS, PKCE, refresh, logout, third-party-cookie blocking); this is the owner's main pain | — |
 | 🟨 Partial | [TST-016](11-testing/TST-016-openid-conformance-suite.md) | 11-testing | 🟠 High | Test harness | No OpenID Foundation conformance testing (OIDC OP Basic, Config, Dynamic, logout profiles; FAPI 2.0 later) | — |
@@ -432,14 +432,14 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | 🔁 Duplicate | [TOK-016](01-tok-cross-domain/TOK-016-global-issuer-cannot-route-rp-to-tenant-login-host.md) | 01-tok-cross-domain | 🟡 Medium | Design change | The single global issuer cannot send an RP to its tenant's login host, and tenant-binding refusals are reported as "unknown client_id" (→ ECO-002) | Confirmed |
 | ✅ Done | [TOK-021](01-tok-cross-domain/TOK-021-rotation-unpublishes-the-key-that-was-signing-until-now.md) | 01-tok-cross-domain | 🟡 Medium | Bug | A rotation can unpublish the key that was signing until a second ago, so external verifiers reject still-valid tokens | Confirmed |
 | ✅ Done | [TOK-022](01-tok-cross-domain/TOK-022-roles-access-claim-offered-and-default-but-never-stamped.md) | 01-tok-cross-domain | 🟡 Medium | Bug | The `roles` access-token claim is offered in the console and on by default, but no access token ever carries it | Confirmed |
-| 🟨 Partial | [TST-018](11-testing/TST-018-iam-property-and-escalation-sql.md) | 11-testing | 🟡 Medium | Test gap | IAM evaluator lacks property tests; the privilege-escalation guard's SQL and the client-role handler are at 0 % | — |
+| ✅ Done | [TST-018](11-testing/TST-018-iam-property-and-escalation-sql.md) | 11-testing | 🟡 Medium | Test gap | IAM evaluator lacks property tests; the privilege-escalation guard's SQL and the client-role handler are at 0 % | — |
 | ✅ Done | [TST-019](11-testing/TST-019-fuzz-target-suite.md) | 11-testing | 🟡 Medium | Test gap | No fuzz targets on the security parsers (MRN, redirect URI, JWT, SAML, scopes, DPoP proof, CORS origin, signed URL) | — |
 | 🟨 Partial | [TST-020](11-testing/TST-020-mutation-testing-security-packages.md) | 11-testing | 🟡 Medium | CI gate | No mutation testing; coverage % hides that 15 of 25 sampled security guards can be deleted without a failing test | — |
 | 🟨 Partial | [TST-021](11-testing/TST-021-contract-core-auth-and-sdk.md) | 11-testing | 🟡 Medium | Test gap | No contract tests between core and auth (the proto copies have drifted) or between the SDKs and the server | — |
 | 🟨 Partial | [TST-022](11-testing/TST-022-frontend-oauth-and-csrf-tests.md) | 11-testing | 🟡 Medium | Test gap | Frontend OAuth pages, the SPA state check and the CSRF wiring are untested; no coverage thresholds | — |
 | 🟨 Partial | [TST-023](11-testing/TST-023-ci-gates-and-honest-tiers.md) | 11-testing | 🟡 Medium | CI gate | CI does not run integration or e2e, has no per-package coverage gate, and Codecov ignores the router authz wiring | — |
 | 🟨 Partial | [TST-024](11-testing/TST-024-dast-zap-and-sast-rules.md) | 11-testing | 🟡 Medium | CI gate | No DAST; SAST has no project-specific rules and golangci-lint enables only govet and staticcheck | — |
-| 🟨 Partial | [TST-025](11-testing/TST-025-at-rest-encryption-and-log-redaction.md) | 11-testing | 🟡 Medium | Test gap | At-rest encryption and log-redaction invariants are only unit-tested; no raw-row or flow-level log capture proof | — |
+| ✅ Done | [TST-025](11-testing/TST-025-at-rest-encryption-and-log-redaction.md) | 11-testing | 🟡 Medium | Test gap | At-rest encryption and log-redaction invariants are only unit-tested; no raw-row or flow-level log capture proof | — |
 | ✅ Done | [UIX-004](14-frontend/UIX-004-one-error-model-codes-404-vs-403-and-limits.md) | 14-frontend | 🟡 Medium | Bug | The console branches on one backend error code; 403, 5xx and the new codes all read as "not found" or a generic toast | Confirmed |
 | ✅ Done | [UIX-005](14-frontend/UIX-005-suspended-tenant-and-oauth-callback-errors-have-no-screen.md) | 14-frontend | 🟡 Medium | Bug | A suspended or unavailable tenant and OAuth callback errors have no screen: admins bounce through SSO or land on "No access" | Confirmed |
 | ✅ Done | [UIX-006](14-frontend/UIX-006-signing-key-lifecycle-has-no-console-page.md) | 14-frontend | 🟡 Medium | Feature gap | The signing-key lifecycle (list, rotate, retire, mark compromised) has no console page | Confirmed |

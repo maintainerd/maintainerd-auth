@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (case 4 open: gRPC matrix with B's UUIDs not built; case 8 covers webhook and invite only) |
+| Status | ✅ Done |
 | Type | Test gap · Test harness |
 | Severity | High |
 | Tier | Integration · Unit |
@@ -114,5 +114,15 @@ Cases added:
 Left open: case 4 (gRPC RPCs with B's UUIDs through `internal/server/grpctest`), case 8 for the remaining services (most use `FindByUUID` + tenant compare, whose result the generated matrix covers end to end).
 
 **Tests:** unit `go test -p 1 ./internal/{webhook,invite,authevent,auditlog,branding,notifier,mfa,dashboard,client,idp}`; integration `-tags integration -run 'TestTenantIsolation_ForeignReferencesOnCreate|TestTenantIsolation_PublicSurfaceAndHostSpoofing|TestTenantIsolation_WebhookOutboxStaysInTenant|TestTenantIsolation_LogsIgnoreAQueryTenant' ./tests/integration/` and `-run TestIntegration_UserContext_TenantIsolation ./tests/integration/cache/`.
+
+**DB:** none
+
+## Fix 2026-12-05
+- Case 4: `tests/integration/grpc_tenant_matrix_test.go` `TestTenantIsolation_GRPCMatrix`. New integration/e2e-only seam `server.NewTestGRPCServer` (beside `NewTestRouters`) serves the production gRPC surface and interceptor chain without TLS; `tests/integration/grpc_harness_test.go` serves it over bufconn as the system IAM instance with the control plane on (restored on cleanup). Tenant A's first service gets, through the REST API, a policy allowing every permission of A on `/maintainerd.auth.v1.*` and A's permission MRNs. Every unary RPC of Tenant, TenantSetting, Service, API, Permission, Policy, Role, Client, User, UserProfile and WorkloadIdentityFederation whose request names an id besides `tenant_id` is built from the proto descriptors (new RPCs join by themselves) with `tenant_id` = A and every other id/ids field = a live tenant-B resource of that kind (found through `information_schema`), and again with ids that exist nowhere. RPCs that act only for a human are retried with A's owner as the delegating actor (`act` claim). Result this run: 79 RPCs, 52 NotFound, 24 InvalidArgument (validation before any lookup, identical for missing ids), 1 Unimplemented (`GetClientSecret`), 2 OK (List filters naming B's id, which answer byte-for-byte like an unknown id). Asserted: B's ids answer with the same code as missing ids, never a success except such a filter, B's ids never echoed in the message or body, and a digest of every tenant-B row in every `tenant_id` table unchanged.
+- Case 8: covered end to end. Every by-id REST route (`TestTenantIsolation_GeneratedMatrix`) and now every by-id gRPC RPC answers another tenant's id exactly like a missing one through the real services and repositories, which is what a fallback to an unscoped `FindByUUID` would break. Per-service unit pins remain for webhook and invite (`…_ScopedMissIsNotFound`).
+
+No bugs found.
+
+**Tests:** `GOMAXPROCS=2 go test -p 1 -count=1 -tags integration -run 'TestTenantIsolation_GRPCMatrix' ./tests/integration/`
 
 **DB:** none

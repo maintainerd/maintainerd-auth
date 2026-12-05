@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (all cases) |
+| Status | 🟨 Partial (cases 1, 4–8 live in core, maintainerd-sdk and maintainerd-sdk-javascript and their CI, outside this repository; case 3 core half likewise) |
 | Type | Test gap · CI gate |
 | Severity | Medium |
 | Tier | Contract |
@@ -55,3 +55,17 @@ Not started: every case is in other repositories (core, maintainerd-sdk, maintai
 
 ## Fix 2026-12-03
 Not advanced: cases 1 and 3–8 live in other repositories (core, maintainerd-sdk, maintainerd-sdk-javascript) and their CI. The auth-side halves that can live here are case 2 (SetupService contract over bufconn with the integration DB) and case 9 (mTLS binding over a real TLS listener); plan to add them under `tests/integration` with `internal/server/grpctest`.
+
+## Fix 2026-12-05
+Auth-side halves, `tests/integration/grpc_contract_test.go` (the gRPC seam `server.NewTestGRPCServer`, integration/e2e tags only, now takes server options):
+- Case 2: `TestSetupService_ContractOverGRPC`. A fresh database and a second `app.App`, served over gRPC with `SETUP_BOOTSTRAP_TOKEN` set, driven in core's order (`internal/setup/orchestrator.go` in core): no token or a wrong one → Unauthenticated and no tenant; `GetSetupStatus` → `CreateTenant` → `RegisterControlService` (control policy attached) → `EnsureControlClient` with a JWKS (`private_key_jwt`, the JWKS stored) → `CreateAdmin` last. A re-run of `RegisterControlService` / `EnsureControlClient` reports `already_existed` with the same ids and creates no second service. After `CreateAdmin` activates the system tenant, `CreateTenant`, `CreateAdmin`, `RegisterControlService` and `EnsureControlClient` are all refused and the tenant, service, client and user counts do not move.
+- Case 9: `TestGRPCCertBinding_RealTLSListener`. The gRPC surface on a real TCP listener with `RequireAndVerifyClientCert` and a throwaway CA; a client whose `config.mtls_bound_cert_thumbprint` (set through the REST API) is one leaf's RFC 8705 thumbprint: that leaf → `ListRoles` OK; another leaf of the same CA → Unauthenticated "bound to a different client certificate"; a leaf of another CA → the handshake fails (Unavailable) before any RPC.
+- Case 3 (auth side) was already covered (`TestControlPolicyCoversEveryCoreProvisioningMethod`).
+
+Left, and why: case 1 (proto drift check in core CI), 3 (core half), 4 (core signing the actor claim; auth's verification of `act` is pinned by `grpc_delegation_test.go` and exercised by the TST-013/TST-018 gRPC tests), 5–6 (Go SDK verifier and live SDK tests in maintainerd-sdk), 7 (JS SDK), 8 (SDK CI). All are in other repositories, which this pass may not touch.
+
+No bugs found.
+
+**Tests:** `GOMAXPROCS=2 go test -p 1 -count=1 -tags integration -run 'TestSetupService_ContractOverGRPC|TestGRPCCertBinding_RealTLSListener' ./tests/integration/`
+
+**DB:** none

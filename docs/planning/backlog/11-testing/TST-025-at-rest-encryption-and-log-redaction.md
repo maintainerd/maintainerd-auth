@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (case 1 for TOTP and DCR, cases 6 and 8 open: time; a TOTP enrol needs a code generator in the harness, AMQP/webhook body and OTel span scans need a capturing exporter) |
+| Status | ✅ Done |
 | Type | Test gap |
 | Severity | Medium |
 | Tier | Integration · Unit |
@@ -68,5 +68,17 @@ Cases added (real stack):
 **Bug found and fixed** (commits `fix(security): MAINTAINERD_DEV_LOG_OTP is ignored outside APP_ENV=development` and `fix(security): read APP_ENV for the OTP echo gate from config, not the environment`): `internal/platform/security/otp_logging.go:10,17` honoured `MAINTAINERD_DEV_LOG_OTP=true` in any environment, so a production deployment with the flag set logged every OTP (SMS log provider, delivery failures). `RedactedOTP` now echoes only when `config.AppEnv` is `development` (unset APP_ENV resolves to production), mirroring the `TRUST_ALL_PROXIES` rule. `TestDevOTPEcho_OnlyInDevelopment` drives `RedactedOTP` with the flag set in production (it returned the code before the fix).
 
 **Tests:** `-tags integration -run 'TestAtRest_ProviderSecretsAreEncryptedInTheirRows|TestAtRest_KeyRotationKeepsOldRowsReadable' ./tests/integration/`; unit `./internal/platform/security`.
+
+**DB:** none
+
+## Fix 2026-12-05
+`tests/integration/at_rest_flows_test.go` (real Postgres, Redis, routers and relay):
+- Case 1, TOTP and DCR: `TestAtRest_TOTPSeedAndDCRSecretsAreEncrypted`. A user enrols TOTP through `POST /mfa/totp/enroll` + `/verify` (the code is computed from the shown seed); the raw `user_mfa_totp_secrets.secret` is an at-rest envelope under the current key id that opens to the seed under its user context and not under another user's; `GET /mfa/status` echoes neither. DCR (`client_secret_basic` and `client_secret_post`; DCR offers no `client_secret_jwt`) stores only a hash, no reversible copy, shows the secret once in the registration response and never on `GET /oauth/register/{id}`.
+- Cases 6 and 8: `TestEvents_NoCredentialsInOutboxDeliveriesOrSpans`. An in-memory OTel exporter (`tracetest.SpanRecorder` on the global provider) records the whole run: webhook endpoint, SMTP password, user creation, wrong and right password logins, TOTP enrolment, confidential client creation and secret rotation, `client_credentials` with Basic auth, code + PKCE, refresh, userinfo. 20 credentials (passwords, seeds, client secrets, Basic header, codes, verifier, access/refresh/id tokens, webhook signing secret) appear in none of: the new `integration_event_outbox` rows (`row_to_json`, the exact columns `event.DeliveryBody` serialises for both the webhook and the AMQP arm; `user.created` and `client.created` must be among them), the new `webhook_delivery_history` rows (a real relay attempt to a subscribe-all endpoint), or any span attribute, span event attribute or status description (> 20 spans, `jwt.generate_access_token` among them).
+- "Time" in the old status meant effort, not clock behaviour: no TST-025 case depends on the clock. The TOTP code is computed from the seed at enrolment time; the TST-027 fake clock covers the TOTP step window at unit level (`TestMFAService_VerifyTOTP_StepWindowOnTheInjectedClock`).
+
+Finding (not fixed, documented design): creating a tenant's first webhook endpoint does not invalidate the event write gate, so integration events of that tenant are dropped for up to the gate's 25 s tick (`internal/event/write_gate.go`, noted as DAT-009 in the code). The test publishes the cross-replica invalidation and waits for a probe event. A one-line `InvalidateTenant` on endpoint create/update/delete would close it.
+
+**Tests:** `GOMAXPROCS=2 go test -p 1 -count=1 -tags integration -run 'TestAtRest_TOTPSeedAndDCRSecretsAreEncrypted|TestEvents_NoCredentialsInOutboxDeliveriesOrSpans|TestLogs_NoCredentialsInTheLogStream' ./tests/integration/`
 
 **DB:** none

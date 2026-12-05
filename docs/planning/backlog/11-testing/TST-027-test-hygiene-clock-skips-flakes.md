@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (case 1 open: a repo-wide `platform/clock` injected into jwt, oauth, mfa, authn and middleware is a cross-cutting refactor, not done; case 7 migrated only the first three status-only tests) |
+| Status | ✅ Done |
 | Type | Test quality |
 | Severity | Low |
 | Tier | Unit |
@@ -67,5 +67,21 @@ Not advanced. Cases 1–3 need production code (a `platform/clock` seam and a bl
 - Case 7: new `internal/platform/response/resptest` `AssertEnvelope(t, rr, status, wantData)` (status, `application/json`, `Cache-Control: no-store`, `success=true`, data compared as JSON). Migrated `TestInviteHandler_Send_Success` (also asserts tenant, email and inviter, and that nothing about the invite is echoed), `TestWebhookEndpointHandler_Create_Success` (full DTO: secret returned once, no tenant id), `TestSMSConfigHandler_Update_Success` (full DTO; auth token never echoed).
 
 **Tests:** unit `./internal/authn ./internal/invite ./internal/webhook ./internal/notifier ./tests/arch`.
+
+**DB:** none
+
+## Fix 2026-12-05
+Case 1: new `internal/platform/clock` (`Clock`, `Real`, `Fake` with `Set`/`Advance`, nil-safe `clock.Now(c)`). `app.NewApp` builds one `clock.Real{}` and injects it through constructors and deps structs (no package globals, no new setters):
+- jwt: `Minter{Clock}` and a `Clock` field on `AccessTokenOptions`, `RefreshTokenOptions`, `IDTokenParams` stamp iat/nbf/exp/auth_time; new `jwt.Validator{Clock}` (`ValidateToken`, `ValidateAccessToken`) validates through `jwtlib.WithTimeFunc`. The package-level `Validate*` functions are the zero `Validator` (wall clock).
+- oauth: the token, authorize, PAR, device and CIBA services take `clk` after `db`; code, refresh, PAR, device, CIBA, consent-challenge and authorize-request expiry, the refresh reuse grace window, the family absolute end, slow-down polling and `max_age` read it. Model `IsExpired()` became `IsExpired(now)` (and refresh `IsActive(now)`).
+- mfa: `NewMFAService(db, clk, …)`: TOTP step window, SMS/email OTP expiry, trusted devices, step-up elevation.
+- authn: `LoginServiceDeps.Clock` (password/temporary-password expiry, MFA challenge deadline, login timestamps), `NewSessionService(clk, …)` (session expiry), `NewResetPasswordService(db, clk, …)` (reset-link expiry), `NewUserLockoutRepository(db, clk)` (lock windows).
+- middleware: `RequireStepUpAt(clk)`; `StepUpIsFresh(claims, ttl, now)` takes the time explicitly (gRPC interceptor, cross-tenant gate, MFA handler, authorize pass theirs).
+
+Boundary tests on the fake clock (T-1s / T / T+1s, no sleeps): `TestValidator_ExpiryBoundaryOnTheInjectedClock`, `TestRefreshAndIDTokens_UseTheOptionsClock` (jwt); `TestRequireStepUpAt_FreshnessBoundary` (middleware); `TestMFAService_VerifyTOTP_StepWindowOnTheInjectedClock` (mfa); `TestOAuthModelExpiryAndActiveStates` (rewritten for every oauth model), `TestOAuthTokenService_RefreshExpiryBoundaryOnTheInjectedClock`, `TestOAuthPARService_RequestURIExpiryBoundaryOnTheInjectedClock` (oauth); `TestResetPasswordService_ExpiryBoundaryOnTheInjectedClock` (authn); `TestFake`, `TestFake_ConcurrentAdvance`, `TestNow` (clock). `docs/contributing/testing.md` names the seam.
+
+Still on the wall clock (deliberately, documented here): repository SQL predicates (`expires_at > now`), the step-up/login-MFA challenge JWTs, Redis denylist TTLs, rate limiters, the broker session and account-link models, and the forgot-password timing floor (already faked through its own seam, case 2). Production routes still mount `RequireStepUp` (wall clock); `RequireStepUpAt` is the seam.
+
+**Tests:** unit `./internal/platform/clock ./internal/platform/jwt ./internal/platform/middleware ./internal/mfa ./internal/oauth ./internal/authn ./internal/app ./internal/server ./cmd/server ./tests/arch`; integration `-run 'TestLockoutRecordFailure_ConcurrentAttemptsLockOnce|TestLockout_ProgressiveEscalationIsCapped|TestLockout_ResetExpiredLockoutsClearsOnlyExpired' ./tests/integration/repository/` (constructor call sites changed).
 
 **DB:** none

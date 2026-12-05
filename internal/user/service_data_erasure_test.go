@@ -103,15 +103,15 @@ func TestDataErasureService_RequestErasure(t *testing.T) {
 	})
 
 	// IDP-019: the subject hears about an admin-requested erasure before it runs.
-	t.Run("an admin request emails the subject; a self request does not", func(t *testing.T) {
+	t.Run("an admin request emails the subject; one without an admin does not", func(t *testing.T) {
 		sent := captureSecurityNotices(t)
 		db, _ := newMockGormDB(t)
 		svc := NewDataErasureService(&mockErasureRepo{}, &mockAnonymizer{}, db, nil)
-		admin, self := int64(5), int64(10)
+		admin := int64(5)
 
 		_, err := svc.RequestErasure(context.Background(), RequestErasureInput{TenantID: 1, UserID: 9, RequestedByAdminID: &admin, NotifyEmail: "subject@example.com"})
 		require.NoError(t, err)
-		_, err = svc.RequestErasure(context.Background(), RequestErasureInput{TenantID: 1, UserID: 10, RequestedByUserID: &self, NotifyEmail: "self@example.com"})
+		_, err = svc.RequestErasure(context.Background(), RequestErasureInput{TenantID: 1, UserID: 10, NotifyEmail: "self@example.com"})
 		require.NoError(t, err)
 
 		require.Len(t, *sent, 1)

@@ -318,7 +318,6 @@ func buildPublicRouter(h *handlers, application *Application) http.Handler {
 			user.UserSettingRoute(cookieAuth, h.userSetting, userProvider, application.Cache, tenantRuntimeMiddleware...)
 			user.AccountRoute(cookieAuth, h.account, h.userConsent, userProvider, application.Cache, h.mfa.RequirePolicyStepUp, tenantRuntimeMiddleware...)
 			user.UserTrustedDeviceRoute(cookieAuth, h.userTrustedDevice, userProvider, application.Cache, tenantRuntimeMiddleware...)
-			user.DataErasureSelfRoute(cookieAuth, h.dataErasure, userProvider, application.Cache, tenantRuntimeMiddleware...)
 			mfa.MFAPublicRoute(cookieAuth, h.mfa, userProvider, application.Cache, tenantRuntimeMiddleware...)
 			idp.FederationIdentityRoute(cookieAuth, h.federation, userProvider, application.Cache, tenantRuntimeMiddleware...)
 			// Account-link confirmation attaches a provider identity to the

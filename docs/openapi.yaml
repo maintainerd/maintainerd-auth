@@ -5889,20 +5889,6 @@ paths:
           description: Success
         default:
           description: Error envelope (see the error schemas)
-  /me/erasure-request:
-    servers:
-      - url: http://localhost:8081/api/v1
-        description: Data plane (public identity API)
-    post:
-      tags: [Users]
-      summary: Request Self (Data Erasure)
-      operationId: userDataErasureRequestSelf
-      description: Requires a step-up (acr 2) session.
-      responses:
-        '2XX':
-          description: Success
-        default:
-          description: Error envelope (see the error schemas)
   /mfa/backup-codes/count:
     servers:
       - url: http://localhost:8081/api/v1

@@ -94,22 +94,23 @@ func identityFrameAncestors(consoleHost string) string {
 }
 
 // identityMounts are the identity SPA's same-origin API mounts plus the
-// form-POST logout bridge on every end-session route the SPA serves.
+// form-POST bridge on every authorize and end-session route the SPA serves.
 func identityMounts(data http.Handler) []mount {
 	mounts := []mount{
 		{pattern: "/api/", handler: data},
 		{pattern: "/.well-known/", handler: data},
 	}
-	for _, p := range []string{"/oauth/end_session", "/oauth/end-session", "/end-session"} {
-		mounts = append(mounts, mount{pattern: "POST " + p, handler: endSessionPostBridge()})
+	for _, p := range []string{"/oauth/authorize", "/authorize", "/oauth/end_session", "/oauth/end-session", "/end-session"} {
+		mounts = append(mounts, mount{pattern: "POST " + p, handler: formPostBridge()})
 	}
 	return mounts
 }
 
-// endSessionPostBridge turns a form-POST RP-Initiated Logout (§2 allows POST)
-// into the same GET the static SPA route can read: a 303 to the same path with
-// the form fields as the query (OAU-002).
-func endSessionPostBridge() http.Handler {
+// formPostBridge turns a form POST to a front-channel endpoint into the same
+// GET the static SPA route can read: a 303 to the same path with the form
+// fields as the query. OIDC Core 3.1.2.1 requires POST at the authorization
+// endpoint; RP-Initiated Logout §2 allows it at end_session (OAU-002).
+func formPostBridge() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
 		if err := r.ParseForm(); err != nil {

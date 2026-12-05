@@ -258,7 +258,7 @@ func TestServiceAuthorization_PolicySetCache(t *testing.T) {
 			NewDBAuthorizationTokenInvalidator(nil, c, c).InvalidatePolicySets(context.Background())
 		},
 		"role assignment or membership change (user context)": func(c *cache.Cache) { c.InvalidateUserAll(context.Background(), "sub") },
-		"tenant-wide change":                                    func(c *cache.Cache) { c.InvalidateTenant(context.Background(), 7) },
+		"tenant-wide change": func(c *cache.Cache) { c.InvalidateTenant(context.Background(), 7) },
 	}
 	for name, invalidate := range invalidations {
 		t.Run("invalidation on "+name, func(t *testing.T) {

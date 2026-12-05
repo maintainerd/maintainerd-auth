@@ -90,3 +90,24 @@ func TestOAuthSessionService_EndSession_ClientFromHintAudience(t *testing.T) {
 	require.NotNil(t, oerr)
 	assert.Equal(t, "invalid_request", oerr.Code)
 }
+
+// RP-initiated logout ends only the session the hint names: its refresh tokens
+// are revoked, not every token the user holds on other devices.
+func TestOAuthSessionService_EndSession_RevokesOnlyTheHintedSession(t *testing.T) {
+	initTestJWTKeysService(t)
+	ctx := context.Background()
+	sid := uuid.New()
+	tokens := &mockOAuthRefreshTokenRepo{}
+	svc := newOAuthSessionSvc(nil,
+		&mockUserRepo{findBySubAndClientIDFn: func(string, string) (*User, error) {
+			return &User{UserID: 42, UserUUID: uuid.New()}, nil
+		}},
+		tokens, &mockAuthEventService{})
+
+	idToken, err := jwt.GenerateIDTokenWithContext(ctx, "user-sub", "https://auth.example.com", "my-client", "default-provider",
+		&jwt.UserProfile{}, "", &jwt.IDTokenParams{SessionID: sid.String()})
+	require.NoError(t, err)
+	_, oerr := svc.EndSession(ctx, OAuthEndSessionRequestDTO{IDTokenHint: idToken})
+	require.Nil(t, oerr)
+	assert.Equal(t, []uuid.UUID{sid}, tokens.revokedSessions)
+}

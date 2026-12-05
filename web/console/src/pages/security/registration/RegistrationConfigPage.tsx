@@ -220,7 +220,7 @@ export default function RegistrationConfigPage() {
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid gap-4 md:grid-cols-2">
-                <FormInputField label="Deletion Grace Period (days)" type="number" min={0} max={30} value={formValues.account_deletion_grace_days.toString()} onChange={(e) => { const n = parseInt(e.target.value); handleUpdate({ account_deletion_grace_days: Number.isNaN(n) ? 0 : n }) }} error={errors.account_deletion_grace_days?.message} disabled={isBusy} />
+                <FormInputField label="Deletion Grace Period (days)" type="number" value={formValues.account_deletion_grace_days.toString()} onChange={(e) => { const n = parseInt(e.target.value); handleUpdate({ account_deletion_grace_days: Number.isNaN(n) ? 0 : n }) }} error={errors.account_deletion_grace_days?.message} disabled={isBusy} />
               </div>
             </CardContent>
           </Card>

@@ -302,7 +302,36 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	federationSvc.SetIdentityLinkStore(identityLinkStoreAdapter{sessions: oauth.NewOAuthBrokerSessionRepository(db)})
 	federationSvc.SetTokenAudienceResolver(idpTokenAudienceResolver{db: db})
 
-	tenantMemberSvc := tenant.NewTenantMemberService(r.tenantMemberRepo, newTenantUserReader(r.userRepo), r.tenantRepo, tenantUOW, eventSvc, newTenantUserProvisioner(userSvc))
+	auditLogger := auditlog.NewManagementAuditLogger(r.auditLogRepo)
+	auditRecorder, err := auditlog.NewRecorder(auditLogger)
+	if err != nil {
+		return nil, fmt.Errorf("init services: %w", err)
+	}
+	inviteService, err := invite.NewInviteService(invite.InviteServiceDeps{
+		DB:                   db,
+		InviteRepo:           r.inviteRepo,
+		ClientRepo:           newInviteClientRepo(db),
+		EmailTemplateRepo:    r.emailTemplateRepo,
+		RegistrationFlowRepo: newInviteRegistrationFlowRepo(db),
+		TTL:                  time.Duration(config.InviteTTLHours) * time.Hour,
+		Audit:                auditRecorder,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("init services: %w", err)
+	}
+	tenantMemberSvc := tenant.NewTenantMemberService(tenant.TenantMemberServiceDeps{
+		MemberRepo:  r.tenantMemberRepo,
+		Users:       newTenantUserReader(r.userRepo),
+		TenantRepo:  r.tenantRepo,
+		UOW:         tenantUOW,
+		Events:      eventSvc,
+		Provisioner: newTenantUserProvisioner(userSvc),
+		Inviter:     tenantMemberInviter{inviteService},
+		Notify: func(ctx context.Context, tenantID int64, to, change string) {
+			email.SendSecurityNotice(ctx, db, tenantID, to, change)
+		},
+		AccessInvalidator: authzInvalidator,
+	})
 
 	tokenRevocationSvc := oauth.NewTokenRevocationService(r.tokenRevocationRepo)
 	loginSvc, err := authn.NewLoginService(authn.LoginServiceDeps{
@@ -328,23 +357,6 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		return nil, fmt.Errorf("init services: %w", err)
 	}
 
-	auditLogger := auditlog.NewManagementAuditLogger(r.auditLogRepo)
-	auditRecorder, err := auditlog.NewRecorder(auditLogger)
-	if err != nil {
-		return nil, fmt.Errorf("init services: %w", err)
-	}
-	inviteService, err := invite.NewInviteService(invite.InviteServiceDeps{
-		DB:                   db,
-		InviteRepo:           r.inviteRepo,
-		ClientRepo:           newInviteClientRepo(db),
-		EmailTemplateRepo:    r.emailTemplateRepo,
-		RegistrationFlowRepo: newInviteRegistrationFlowRepo(db),
-		TTL:                  time.Duration(config.InviteTTLHours) * time.Hour,
-		Audit:                auditRecorder,
-	})
-	if err != nil {
-		return nil, fmt.Errorf("init services: %w", err)
-	}
 	wifService, err := federation.NewWorkloadIdentityFederationService(federation.WorkloadIdentityFederationDeps{
 		DB:              db,
 		Repo:            r.wifRepo,
@@ -513,11 +525,6 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	iam.SetServiceEventService(s.serviceService, eventSvc)
 	iam.SetServiceAuthzInvalidator(s.serviceService, authzInvalidator)
 	iam.SetAPIAuthzInvalidator(s.apiService, authzInvalidator)
-	tenant.SetMemberAccessInvalidator(s.tenantMemberService, authzInvalidator)
-	tenant.SetMemberInviter(s.tenantMemberService, tenantMemberInviter{s.inviteService})
-	tenant.SetMemberSecurityNotifier(s.tenantMemberService, func(ctx context.Context, tenantID int64, to, change string) {
-		email.SendSecurityNotice(ctx, db, tenantID, to, change)
-	})
 	tenant.SetTenantCacheInvalidator(s.tenantService, appCache)
 	// Inject the policy version history repo (snapshots before-state on every
 	// Update + powers the read endpoints in PolicyHistoryHandler).

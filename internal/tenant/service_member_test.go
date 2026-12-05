@@ -15,7 +15,12 @@ import (
 )
 
 func newTenantMemberServiceForTest(db *gorm.DB, memberRepo TenantMemberRepository, userRepo UserReader, tenantRepo TenantRepository) TenantMemberService {
-	return NewTenantMemberService(memberRepo, userRepo, tenantRepo, NewGormUnitOfWork(db, tenantRepo, memberRepo, nil), nil)
+	return NewTenantMemberService(TenantMemberServiceDeps{
+		MemberRepo: memberRepo,
+		Users:      userRepo,
+		TenantRepo: tenantRepo,
+		UOW:        NewGormUnitOfWork(db, tenantRepo, memberRepo, nil),
+	})
 }
 
 type testUserProvisioner struct {
@@ -371,7 +376,13 @@ func TestTenantMemberService_Create(t *testing.T) {
 			assert.Equal(t, "super-admin", role)
 			return nil
 		}}
-		svc := NewTenantMemberService(memberRepo, &mockUserRepo{}, tenantRepo, NewGormUnitOfWork(db, tenantRepo, memberRepo, nil), nil, provisioner)
+		svc := NewTenantMemberService(TenantMemberServiceDeps{
+			MemberRepo:  memberRepo,
+			Users:       &mockUserRepo{},
+			TenantRepo:  tenantRepo,
+			UOW:         NewGormUnitOfWork(db, tenantRepo, memberRepo, nil),
+			Provisioner: provisioner,
+		})
 
 		result, err := svc.Create(rootITOn(1), 1, 2, "owner", 99)
 
@@ -716,11 +727,17 @@ func TestTenantMemberService_UpdateRole(t *testing.T) {
 				return nil
 			},
 		}
-		svc := NewTenantMemberService(memberRepo, &mockUserRepo{
-			findByIDFn: func(id int64) (*MemberUser, error) {
-				return &MemberUser{UserID: id, UserUUID: uuid.New(), Status: shared.StatusActive}, nil
+		svc := NewTenantMemberService(TenantMemberServiceDeps{
+			MemberRepo: memberRepo,
+			Users: &mockUserRepo{
+				findByIDFn: func(id int64) (*MemberUser, error) {
+					return &MemberUser{UserID: id, UserUUID: uuid.New(), Status: shared.StatusActive}, nil
+				},
 			},
-		}, &mockTenantRepo{}, NewGormUnitOfWork(db, &mockTenantRepo{}, memberRepo, nil), nil, provisioner)
+			TenantRepo:  &mockTenantRepo{},
+			UOW:         NewGormUnitOfWork(db, &mockTenantRepo{}, memberRepo, nil),
+			Provisioner: provisioner,
+		})
 
 		result, err := svc.UpdateRole(context.Background(), 1, tmUUID, "owner", "", 4)
 
@@ -748,7 +765,12 @@ func TestTenantMemberService_UpdateRole(t *testing.T) {
 		tenantRepo := &mockTenantRepo{findByIDFn: func(any, ...string) (*Tenant, error) {
 			return &Tenant{TenantID: 1, IsSystem: true}, nil
 		}}
-		svc := NewTenantMemberService(memberRepo, &mockUserRepo{}, tenantRepo, NewGormUnitOfWork(db, tenantRepo, memberRepo, nil), nil)
+		svc := NewTenantMemberService(TenantMemberServiceDeps{
+			MemberRepo: memberRepo,
+			Users:      &mockUserRepo{},
+			TenantRepo: tenantRepo,
+			UOW:        NewGormUnitOfWork(db, tenantRepo, memberRepo, nil),
+		})
 
 		_, err := svc.UpdateRole(rootITOn(1), 1, tmUUID, "owner", "", 99)
 
@@ -844,9 +866,16 @@ func TestTenantMemberService_UpdateRole_OwnerOnly(t *testing.T) {
 		}}
 		var log []string
 		events := &recordingEvents{log: &log}
-		svc := NewTenantMemberService(repo(), users, &mockTenantRepo{}, NewGormUnitOfWork(db, &mockTenantRepo{}, repo(), nil), events, provisioner)
+		svc := NewTenantMemberService(TenantMemberServiceDeps{
+			MemberRepo:  repo(),
+			Users:       users,
+			TenantRepo:  &mockTenantRepo{},
+			UOW:         NewGormUnitOfWork(db, &mockTenantRepo{}, repo(), nil),
+			Events:      events,
+			Provisioner: provisioner,
+		})
 		var noticeTo string
-		SetMemberSecurityNotifier(svc, func(_ context.Context, tenantID int64, to, change string) {
+		svc.(*tenantMemberService).notify = (func(_ context.Context, tenantID int64, to, change string) {
 			noticeTo = to
 			assert.Equal(t, int64(1), tenantID)
 			assert.Equal(t, NoticeOwnershipReassigned, change)
@@ -886,7 +915,11 @@ func TestTenantMemberService_IsTenantOwner(t *testing.T) {
 		}
 		return &TenantMember{Role: shared.TenantRoleMember}, nil
 	}}
-	svc := NewTenantMemberService(repo, &mockUserRepo{}, &mockTenantRepo{}, nil, nil)
+	svc := NewTenantMemberService(TenantMemberServiceDeps{
+		MemberRepo: repo,
+		Users:      &mockUserRepo{},
+		TenantRepo: &mockTenantRepo{},
+	})
 	ok, err := svc.IsTenantOwner(context.Background(), 4, 1)
 	require.NoError(t, err)
 	assert.True(t, ok)
@@ -961,7 +994,11 @@ func TestTenantMemberService_DeleteByUUID_Extra(t *testing.T) {
 }
 
 func TestTenantMemberService_NewWithNilUnitOfWork(t *testing.T) {
-	svc := NewTenantMemberService(&mockTenantMemberRepo{}, &mockUserRepo{}, &mockTenantRepo{}, nil, nil)
+	svc := NewTenantMemberService(TenantMemberServiceDeps{
+		MemberRepo: &mockTenantMemberRepo{},
+		Users:      &mockUserRepo{},
+		TenantRepo: &mockTenantRepo{},
+	})
 
 	result, err := svc.Create(rootITOn(1), 1, 2, "member", 99)
 

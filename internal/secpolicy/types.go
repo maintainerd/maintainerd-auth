@@ -133,6 +133,7 @@ type RegistrationConfigDTO struct {
 	VerificationTokenTTLHours         *int     `json:"verification_token_ttl_hours,omitempty"`
 	CaptchaOnSignup                   *bool    `json:"captcha_on_signup,omitempty"`
 	RegistrationRateLimitPerIPPerHour *int     `json:"registration_rate_limit_per_ip_per_hour,omitempty"`
+	AccountDeletionGraceDays          *int     `json:"account_deletion_grace_days,omitempty"`
 }
 
 type ThreatConfigDTO struct {

@@ -400,6 +400,9 @@ func validateRegistrationConfig(d RegistrationConfigDTO) error {
 	if d.RegistrationRateLimitPerIPPerHour != nil && *d.RegistrationRateLimitPerIPPerHour < 1 {
 		return fmt.Errorf("registration_rate_limit_per_ip_per_hour must be at least 1")
 	}
+	if d.AccountDeletionGraceDays != nil && (*d.AccountDeletionGraceDays < 0 || *d.AccountDeletionGraceDays > MaxAccountDeletionGraceDays) {
+		return fmt.Errorf("account_deletion_grace_days must be between 0 and %d", MaxAccountDeletionGraceDays)
+	}
 	return nil
 }
 

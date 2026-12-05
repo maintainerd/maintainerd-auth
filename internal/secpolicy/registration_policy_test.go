@@ -85,3 +85,10 @@ func TestInitialUserStatus_ActivationPolicy(t *testing.T) {
 		})
 	}
 }
+
+func TestMapToRegistrationPolicy_AccountDeletionGraceDays(t *testing.T) {
+	assert.Equal(t, 14, mapToRegistrationPolicy(map[string]any{}).AccountDeletionGraceDays, "default")
+	assert.Equal(t, 0, mapToRegistrationPolicy(map[string]any{"account_deletion_grace_days": 0}).AccountDeletionGraceDays, "0 means immediate")
+	assert.Equal(t, 30, mapToRegistrationPolicy(map[string]any{"account_deletion_grace_days": float64(30)}).AccountDeletionGraceDays)
+	assert.Equal(t, 14, mapToRegistrationPolicy(map[string]any{"account_deletion_grace_days": 99}).AccountDeletionGraceDays, "out of range falls back")
+}

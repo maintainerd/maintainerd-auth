@@ -69,12 +69,7 @@ func (h *WorkloadIdentityFederationGRPCHandler) ListWorkloadIdentityFederations(
 	}
 	return &authv1.ListWorkloadIdentityFederationsResponse{
 		Federations: out,
-		Page: &authv1.PageMetadata{
-			Total:      result.Total,
-			Page:       int32(result.Page),
-			Limit:      int32(result.Limit),
-			TotalPages: int32(result.TotalPages),
-		},
+		Page:        grpcutil.PageProto(result.Total, result.Page, result.Limit, result.TotalPages),
 	}, nil
 }
 

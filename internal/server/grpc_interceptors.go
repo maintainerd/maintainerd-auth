@@ -17,6 +17,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/authctx"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/grpcutil"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
@@ -126,6 +127,7 @@ func grpcUnaryInterceptors(application *Application, limiter *grpcLimiter) []grp
 		// After auth so the claims are in context, and outermost of the business
 		// handlers so it sees the final outcome.
 		grpcAuditUnaryInterceptor(application),
+		grpcutil.IncludeTotalUnaryInterceptor,
 	}
 }
 

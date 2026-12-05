@@ -348,11 +348,14 @@ func (x *TenantMember) GetUpdatedAt() *timestamppb.Timestamp {
 }
 
 type Pagination struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Page          int32                  `protobuf:"varint,1,opt,name=page,proto3" json:"page,omitempty"`
-	Limit         int32                  `protobuf:"varint,2,opt,name=limit,proto3" json:"limit,omitempty"`
-	SortBy        string                 `protobuf:"bytes,3,opt,name=sort_by,json=sortBy,proto3" json:"sort_by,omitempty"`
-	SortOrder     string                 `protobuf:"bytes,4,opt,name=sort_order,json=sortOrder,proto3" json:"sort_order,omitempty"`
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	Page      int32                  `protobuf:"varint,1,opt,name=page,proto3" json:"page,omitempty"`
+	Limit     int32                  `protobuf:"varint,2,opt,name=limit,proto3" json:"limit,omitempty"`
+	SortBy    string                 `protobuf:"bytes,3,opt,name=sort_by,json=sortBy,proto3" json:"sort_by,omitempty"`
+	SortOrder string                 `protobuf:"bytes,4,opt,name=sort_order,json=sortOrder,proto3" json:"sort_order,omitempty"`
+	// false skips the COUNT query behind total and total_pages; unset means
+	// true. The response then sets PageMetadata.total_omitted.
+	IncludeTotal  *bool `protobuf:"varint,5,opt,name=include_total,json=includeTotal,proto3,oneof" json:"include_total,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -415,12 +418,22 @@ func (x *Pagination) GetSortOrder() string {
 	return ""
 }
 
+func (x *Pagination) GetIncludeTotal() bool {
+	if x != nil && x.IncludeTotal != nil {
+		return *x.IncludeTotal
+	}
+	return false
+}
+
 type PageMetadata struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Total         int64                  `protobuf:"varint,1,opt,name=total,proto3" json:"total,omitempty"`
-	Page          int32                  `protobuf:"varint,2,opt,name=page,proto3" json:"page,omitempty"`
-	Limit         int32                  `protobuf:"varint,3,opt,name=limit,proto3" json:"limit,omitempty"`
-	TotalPages    int32                  `protobuf:"varint,4,opt,name=total_pages,json=totalPages,proto3" json:"total_pages,omitempty"`
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	Total      int64                  `protobuf:"varint,1,opt,name=total,proto3" json:"total,omitempty"`
+	Page       int32                  `protobuf:"varint,2,opt,name=page,proto3" json:"page,omitempty"`
+	Limit      int32                  `protobuf:"varint,3,opt,name=limit,proto3" json:"limit,omitempty"`
+	TotalPages int32                  `protobuf:"varint,4,opt,name=total_pages,json=totalPages,proto3" json:"total_pages,omitempty"`
+	// true when the request set include_total=false: total and total_pages are
+	// then 0 and carry no meaning.
+	TotalOmitted  bool `protobuf:"varint,5,opt,name=total_omitted,json=totalOmitted,proto3" json:"total_omitted,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -481,6 +494,13 @@ func (x *PageMetadata) GetTotalPages() int32 {
 		return x.TotalPages
 	}
 	return 0
+}
+
+func (x *PageMetadata) GetTotalOmitted() bool {
+	if x != nil {
+		return x.TotalOmitted
+	}
+	return false
 }
 
 type GetDefaultTenantRequest struct {
@@ -2264,20 +2284,23 @@ const file_maintainerd_auth_v1_tenant_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
 	"\n" +
-	"updated_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"n\n" +
+	"updated_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"\xaa\x01\n" +
 	"\n" +
 	"Pagination\x12\x12\n" +
 	"\x04page\x18\x01 \x01(\x05R\x04page\x12\x14\n" +
 	"\x05limit\x18\x02 \x01(\x05R\x05limit\x12\x17\n" +
 	"\asort_by\x18\x03 \x01(\tR\x06sortBy\x12\x1d\n" +
 	"\n" +
-	"sort_order\x18\x04 \x01(\tR\tsortOrder\"o\n" +
+	"sort_order\x18\x04 \x01(\tR\tsortOrder\x12(\n" +
+	"\rinclude_total\x18\x05 \x01(\bH\x00R\fincludeTotal\x88\x01\x01B\x10\n" +
+	"\x0e_include_total\"\x94\x01\n" +
 	"\fPageMetadata\x12\x14\n" +
 	"\x05total\x18\x01 \x01(\x03R\x05total\x12\x12\n" +
 	"\x04page\x18\x02 \x01(\x05R\x04page\x12\x14\n" +
 	"\x05limit\x18\x03 \x01(\x05R\x05limit\x12\x1f\n" +
 	"\vtotal_pages\x18\x04 \x01(\x05R\n" +
-	"totalPages\"\x19\n" +
+	"totalPages\x12#\n" +
+	"\rtotal_omitted\x18\x05 \x01(\bR\ftotalOmitted\"\x19\n" +
 	"\x17GetDefaultTenantRequest\"O\n" +
 	"\x18GetDefaultTenantResponse\x123\n" +
 	"\x06tenant\x18\x01 \x01(\v2\x1b.maintainerd.auth.v1.TenantR\x06tenant\"\xf6\x01\n" +
@@ -2537,6 +2560,7 @@ func file_maintainerd_auth_v1_tenant_proto_init() {
 	if File_maintainerd_auth_v1_tenant_proto != nil {
 		return
 	}
+	file_maintainerd_auth_v1_tenant_proto_msgTypes[3].OneofWrappers = []any{}
 	file_maintainerd_auth_v1_tenant_proto_msgTypes[7].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{

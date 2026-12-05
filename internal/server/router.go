@@ -378,6 +378,9 @@ func mountCommonMiddleware(r chi.Router, cors func(http.Handler) http.Handler) {
 	// CORS allow-list and Content-Type enforcement
 	r.Use(cors)
 	r.Use(securityMiddleware.EnforceJSONContentType)
+
+	// ?include_total=false on any list endpoint skips its COUNT (D2).
+	r.Use(securityMiddleware.IncludeTotalMiddleware)
 }
 
 type stepUpTTLAdapter struct {

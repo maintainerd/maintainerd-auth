@@ -604,7 +604,7 @@ All cross-cutting infrastructure lives under `internal/platform/`. Domains impor
 | `platform/jwt` | JWT signing/verification, JWK set, the token issuer (`APP_PUBLIC_HOSTNAME`) |
 | `platform/logging` | slog setup + PII redaction handler |
 | `platform/middleware` | Shared HTTP middleware (auth, CORS, rate limit, permissions, headers, …) |
-| `platform/pagination` | Shared pagination helpers (REST + gRPC) |
+| `platform/pagination` | Shared pagination helpers (REST + gRPC). Every list accepts `include_total=false` (REST query, gRPC `Pagination.include_total`) to skip the COUNT: the request context carries the switch, `database.CountTotal` honours it, and the response omits `total`/`total_pages` (gRPC sets `PageMetadata.total_omitted`). |
 | `platform/ptr` | Pointer helpers |
 | `platform/response` | Shared HTTP response helpers (JSON encoding, error mapping) |
 | `platform/retry` | Retry/backoff helpers |

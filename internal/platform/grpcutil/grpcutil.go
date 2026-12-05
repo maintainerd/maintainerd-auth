@@ -4,7 +4,10 @@
 package grpcutil
 
 import (
+	"context"
+
 	"github.com/google/uuid"
+	"google.golang.org/grpc"
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	authv1 "github.com/maintainerd/maintainerd-auth/internal/platform/gen/go/maintainerd/auth"
@@ -59,7 +62,23 @@ func Pagination(req *authv1.Pagination) pagination.PaginationRequestDTO {
 	return pagination.PaginationRequestDTO{Page: page, Limit: limit, SortBy: req.GetSortBy(), SortOrder: req.GetSortOrder()}
 }
 
-// PageProto is the response's page metadata.
+// PageProto is the response's page metadata. A skipped COUNT
+// (pagination.TotalOmitted) sets total_omitted and leaves the totals 0.
 func PageProto(total int64, page, limit, totalPages int) *authv1.PageMetadata {
+	if total == pagination.TotalOmitted {
+		return &authv1.PageMetadata{Page: int32(page), Limit: int32(limit), TotalOmitted: true}
+	}
 	return &authv1.PageMetadata{Total: total, Page: int32(page), Limit: int32(limit), TotalPages: int32(totalPages)}
+}
+
+// IncludeTotalUnaryInterceptor is REST's include_total=false for gRPC (D2):
+// a list request whose Pagination sets include_total=false runs under a
+// context that tells the shared COUNT helper to skip its query.
+func IncludeTotalUnaryInterceptor(ctx context.Context, req any, _ *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (any, error) {
+	if paged, ok := req.(interface{ GetPagination() *authv1.Pagination }); ok {
+		if p := paged.GetPagination(); p != nil && p.IncludeTotal != nil && !*p.IncludeTotal {
+			ctx = pagination.WithoutTotal(ctx)
+		}
+	}
+	return handler(ctx, req)
 }

@@ -268,7 +268,8 @@ func (r *BaseRepository[T]) Paginate(ctx context.Context, conditions map[string]
 		query = query.Where(conditions)
 	}
 
-	if err := query.Count(&total).Error; err != nil {
+	total, totalPages, err := countPages(ctx, query, limit)
+	if err != nil {
 		return nil, err
 	}
 
@@ -276,8 +277,6 @@ func (r *BaseRepository[T]) Paginate(ctx context.Context, conditions map[string]
 	if err := query.Limit(limit).Offset(offset).Find(&entities).Error; err != nil {
 		return nil, err
 	}
-
-	totalPages := int((total + int64(limit) - 1) / int64(limit))
 
 	return &PaginationResult[T]{
 		Data:       entities,
@@ -336,11 +335,32 @@ func SanitizeOrderIn(allowed map[string]struct{}, sortBy, sortOrder, defaultCol 
 	return col + " " + order
 }
 
+// CountTotal is the COUNT of a list query, or pagination.TotalOmitted when
+// the caller asked to skip it (include_total=false, D2). Every list total goes
+// through here so the switch is honoured in one place.
+func CountTotal(ctx context.Context, query *gorm.DB) (int64, error) {
+	if !pagination.IncludeTotal(ctx) {
+		return pagination.TotalOmitted, nil
+	}
+	var total int64
+	err := query.Count(&total).Error
+	return total, err
+}
+
+// countPages is CountTotal plus the page count it implies.
+func countPages(ctx context.Context, query *gorm.DB, limit int) (int64, int, error) {
+	total, err := CountTotal(ctx, query)
+	if err != nil || total == pagination.TotalOmitted {
+		return total, pagination.TotalOmitted, err
+	}
+	return total, int((total + int64(limit) - 1) / int64(limit)), nil
+}
+
 func PaginateQuery[T any](query *gorm.DB, page, limit int) (*PaginationResult[T], error) {
 	page, limit = normalizePagination(page, limit)
 
-	var total int64
-	if err := query.Count(&total).Error; err != nil {
+	total, totalPages, err := countPages(query.Statement.Context, query, limit)
+	if err != nil {
 		return nil, err
 	}
 
@@ -350,7 +370,6 @@ func PaginateQuery[T any](query *gorm.DB, page, limit int) (*PaginationResult[T]
 		return nil, err
 	}
 
-	totalPages := int((total + int64(limit) - 1) / int64(limit))
 	return &PaginationResult[T]{
 		Data:       entities,
 		Total:      total,

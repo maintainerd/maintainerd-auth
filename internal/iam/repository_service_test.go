@@ -87,7 +87,7 @@ func TestServiceRepository(t *testing.T) {
 
 	t.Run("FindServicesByPolicyUUID applies filters", func(t *testing.T) {
 		db, mock := newMockGormDB(t)
-		expectAnyCount(mock, "services").WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(1))
+		// One COUNT, the paginator's: the repository's own duplicate is gone (D2).
 		expectAnyCount(mock, "services").WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(1))
 		expectAnySelect(mock, "services").WillReturnRows(serviceRows())
 		name := "service"

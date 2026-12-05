@@ -161,12 +161,6 @@ func (r *serviceRepository) FindServicesByPolicyUUID(ctx context.Context, policy
 		query = query.Where("services.is_system = ?", *filter.IsSystem)
 	}
 
-	// Count total records
-	var total int64
-	if err := query.Count(&total).Error; err != nil {
-		return nil, err
-	}
-
 	// Apply sorting — protected against SQL injection via allowlist
 	query = query.Order(database.SanitizeOrderInPrefixed(serviceSortColumns, "services.", filter.SortBy, filter.SortOrder, "services.created_at DESC"))
 

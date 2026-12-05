@@ -144,6 +144,7 @@ func TestOAuthErrorConstructors(t *testing.T) {
 		{"LoginRequired", NewOAuthLoginRequired, "login_required", 401},
 		{"ConsentRequired", NewOAuthConsentRequired, "consent_required", 403},
 		{"InteractionRequired", NewOAuthInteractionRequired, "interaction_required", 403},
+		{"RequestNotSupported", NewOAuthRequestNotSupported, "request_not_supported", 400},
 	}
 
 	for _, tc := range cases {

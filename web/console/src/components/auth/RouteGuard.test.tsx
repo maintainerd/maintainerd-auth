@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest"
 import { render, screen } from "@testing-library/react"
-import { MemoryRouter, Route, Routes } from "react-router-dom"
+import { createMemoryRouter, Outlet, RouterProvider } from "react-router-dom"
 import { RouteGuard } from "./RouteGuard"
 
 const session = vi.hoisted(() => ({ isAuthenticated: false }))
@@ -17,18 +17,21 @@ vi.mock("./ConsoleOAuthRedirect", () => ({
   ConsoleOAuthRedirect: ({ returnTo }: { returnTo: string }) => <p>oauth to {returnTo || "(home)"}</p>,
 }))
 
+// Access is read from the matched route's handle, as in app/routes.tsx.
 function renderAt(path: string) {
-  return render(
-    <MemoryRouter initialEntries={[path]}>
-      <RouteGuard>
-        <Routes>
-          <Route path="/" element={<p>login page</p>} />
-          <Route path="/dashboard" element={<p>dashboard</p>} />
-          <Route path="/users" element={<p>users</p>} />
-        </Routes>
-      </RouteGuard>
-    </MemoryRouter>,
+  const router = createMemoryRouter(
+    [{
+      element: <RouteGuard><Outlet /></RouteGuard>,
+      children: [
+        { path: "/", element: <p>login page</p>, handle: { access: "guest" } },
+        { path: "/dashboard", element: <p>dashboard</p> },
+        { path: "/users", element: <p>users</p> },
+        { path: "/no-access", element: <p>no access</p>, handle: { access: "open" } },
+      ],
+    }],
+    { initialEntries: [path] },
   )
+  return render(<RouterProvider router={router} />)
 }
 
 // The routing half of the boot (UIX-011): after boot settles, RouteGuard alone
@@ -46,6 +49,11 @@ describe("RouteGuard (UIX-011)", () => {
   it("renders the public landing page for an anonymous visitor", () => {
     renderAt("/")
     expect(screen.getByText("login page")).toBeInTheDocument()
+  })
+
+  it("leaves an open page to an anonymous visitor, without the hosted sign-in", () => {
+    renderAt("/no-access")
+    expect(screen.getByText("no access")).toBeInTheDocument()
   })
 
   it("sends a signed-in user from the landing page home", () => {

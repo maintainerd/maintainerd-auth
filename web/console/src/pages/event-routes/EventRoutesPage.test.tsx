@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest"
 import { screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { createTestStore, renderWithProviders } from "@/test/utils"
+import { renderWithProviders } from "@/test/utils"
 import EventRoutesPage from "./EventRoutesPage"
 
 const { deleteMock, updateMock, navigateMock } = vi.hoisted(() => ({
@@ -27,7 +27,7 @@ vi.mock("react-router-dom", async () => {
 const u = () => userEvent.setup({ pointerEventsCheck: 0 })
 const ALL = ["event-route:read", "event-route:create", "event-route:update", "event-route:delete"]
 const render = (permissions = ALL) =>
-  renderWithProviders(<EventRoutesPage standalone={false} />, { store: createTestStore({ permissions }) })
+  renderWithProviders(<EventRoutesPage standalone={false} />, { session: { permissions } })
 
 describe("EventRoutesPage (D6)", () => {
   beforeEach(() => vi.clearAllMocks())

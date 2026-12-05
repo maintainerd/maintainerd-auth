@@ -11,7 +11,7 @@ import { CopyableCode } from "@/components/inputs"
 import { authMethodRequiresSecret } from "@/lib/validations"
 import { useRotateClientSecret } from "@/hooks/useClients"
 import type { ClientResponse } from "@/services/api/clients/types"
-import { useAppSelector } from "@/store/hooks"
+import { useTenant } from "@/hooks/useTenant"
 import { API_CONFIG } from "@/services/api/config"
 
 interface ClientCredentialsProps {
@@ -41,7 +41,7 @@ export function ClientCredentials({ client }: ClientCredentialsProps) {
 
   // ECO-002: one issuer serves every tenant, but each tenant logs in on its own
   // host. The tenant bootstrap knows that host; the env origin is the fallback.
-  const tenantIdentityUrl = useAppSelector((state) => state.tenant.identityUrl)
+  const tenantIdentityUrl = useTenant().identityUrl
   const identityUrl = (tenantIdentityUrl || API_CONFIG.IDENTITY_BASE_URL || "").replace(/\/$/, "")
   const loginUrl =
     identityUrl && client.identifier

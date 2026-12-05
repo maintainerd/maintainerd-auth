@@ -35,10 +35,7 @@ vi.mock("@/hooks/useToast", () => ({
   useToast: () => ({ showSuccess: vi.fn(), showError: vi.fn() }),
 }))
 
-vi.mock("@/store/hooks", () => ({
-  useAppSelector: (selector: (state: never) => unknown) =>
-    selector({ tenant: { identityUrl: "https://auth.tenant.example.com" } } as never),
-}))
+vi.mock("@/hooks/useTenant", () => ({ useTenant: () => ({ identityUrl: "https://auth.tenant.example.com" }) }))
 
 function makeFlow(overrides: Partial<RegistrationFlowDetail> = {}): RegistrationFlowDetail {
   return {

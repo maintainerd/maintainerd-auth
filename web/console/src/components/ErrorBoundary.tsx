@@ -1,22 +1,11 @@
-import { Component, type ErrorInfo, type ReactNode } from 'react'
+import { useEffect } from 'react'
+import { useLocation, useNavigate, useRouteError } from 'react-router-dom'
 import { AlertCircle, RefreshCw } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { StatusMessage } from '@/components/feedback/StatusMessage'
 import LoginLayout from '@/components/layout/LoginLayout'
 import { useTenant } from '@/hooks/useTenant'
-
-interface ErrorBoundaryProps {
-  children: ReactNode
-  /** `shell` keeps the signed-in shell around the error; `page` is the root. */
-  variant?: 'page' | 'shell'
-  /** A change (the route) clears the error, so navigating away recovers. */
-  resetKey?: string
-}
-
-interface ErrorBoundaryState {
-  error: Error | null
-}
 
 // A lazy page whose chunk is gone: the app was redeployed under the open tab.
 function isChunkLoadError(error: unknown): boolean {
@@ -25,42 +14,28 @@ function isChunkLoadError(error: unknown): boolean {
 }
 
 /**
- * The one error page (UIX-013). At the root it is the full-page error, outside
- * the boot gate, so a crash while booting is never a white screen. Around the
- * shell's outlet it keeps the sidebar and top bar and offers a retry.
+ * The one error page (UIX-013), as a route `errorElement` (UIX-011). On the
+ * root route it is the full-page error, outside the boot gate, so a crash while
+ * booting is never a white screen. Around the shell's outlet it keeps the
+ * sidebar and top bar and offers a retry; navigating away clears it.
  */
-class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
-  state: ErrorBoundaryState = { error: null }
+export function RouteErrorBoundary({ variant = 'page' }: { variant?: 'page' | 'shell' }) {
+  const error = useRouteError()
+  const location = useLocation()
+  const navigate = useNavigate()
 
-  static getDerivedStateFromError(error: Error): ErrorBoundaryState {
-    return { error }
-  }
-
-  componentDidCatch(error: Error, info: ErrorInfo): void {
+  useEffect(() => {
     // Surface the error for diagnostics; a real telemetry sink can hook in here.
-    console.error('Unhandled application error:', error, info.componentStack)
-  }
+    console.error('Unhandled application error:', error)
+  }, [error])
 
-  componentDidUpdate(prevProps: ErrorBoundaryProps): void {
-    if (this.state.error && prevProps.resetKey !== this.props.resetKey) {
-      this.setState({ error: null })
-    }
-  }
-
-  render(): ReactNode {
-    const { error } = this.state
-    if (!error) return this.props.children
-    return (
-      <ErrorState
-        error={error}
-        variant={this.props.variant ?? 'page'}
-        onRetry={() => this.setState({ error: null })}
-      />
-    )
-  }
+  // The router clears a route's error on a new location, so re-entering the
+  // same URL re-renders the page in place.
+  const retry = () => navigate({ pathname: location.pathname, search: location.search, hash: location.hash }, { replace: true })
+  return <ErrorState error={error} variant={variant} onRetry={retry} />
 }
 
-function ErrorState({ error, variant, onRetry }: { error: Error; variant: 'page' | 'shell'; onRetry: () => void }) {
+function ErrorState({ error, variant, onRetry }: { error: unknown; variant: 'page' | 'shell'; onRetry: () => void }) {
   const { currentTenant } = useTenant()
   const { t } = useTranslation()
   const chunk = isChunkLoadError(error)
@@ -87,4 +62,3 @@ function ErrorState({ error, variant, onRetry }: { error: Error; variant: 'page'
   return variant === 'page' ? <LoginLayout branding={currentTenant?.branding}>{message}</LoginLayout> : message
 }
 
-export default ErrorBoundary

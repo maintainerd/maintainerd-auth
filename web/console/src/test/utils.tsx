@@ -1,64 +1,70 @@
 import type { ReactElement } from "react"
 import { render } from "@testing-library/react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { MemoryRouter, Routes, Route } from "react-router-dom"
-import { Provider } from "react-redux"
-import { configureStore } from "@reduxjs/toolkit"
-import { authReducer } from "@/store/auth/reducers"
-import { tenantReducer } from "@/store/tenant/reducers"
+import { createMemoryRouter, RouterProvider } from "react-router-dom"
 import { ACCESS_PERMISSIONS } from "@/lib/access"
 import { http, HttpResponse } from "msw"
-import { AppRoutes } from "@/App"
-import { AppBootstrap } from "@/components/auth/AppBootstrap"
+import { routes } from "@/app/routes"
+import { bootKeys, type TenantBoot } from "@/app/boot"
 import type { AccountEntity } from "@/services/api/auth/types"
 import type { TenantBootstrapTenant } from "@/services/api/tenants/types"
 import { server } from "./msw"
 
-/**
- * A Redux store for tests. By default the caller is a full admin on the root
- * tenant, so pages render every action; pass `permissions` / `isRootTenant` to
- * test the gating (UIX-009).
- */
-export function createTestStore({
-  permissions = ACCESS_PERMISSIONS,
-  isRootTenant = true,
-  userId,
-}: { permissions?: readonly string[]; isRootTenant?: boolean; userId?: string } = {}) {
-  const store = configureStore({ reducer: { auth: authReducer, tenant: tenantReducer } })
-  const state = store.getState()
-  return configureStore({
-    reducer: { auth: authReducer, tenant: tenantReducer },
-    preloadedState: {
-      auth: {
-        ...state.auth,
-        permissions: [...permissions],
-        account: userId ? ({ ...state.auth.account, user_id: userId } as typeof state.auth.account) : state.auth.account,
-      },
-      tenant: {
-        ...state.tenant,
-        currentTenant: {
-          tenant_id: "t-test",
-          name: isRootTenant ? "system" : "acme",
-          display_name: isRootTenant ? "System" : "Acme",
-          description: "",
-          status: "active" as const,
-          is_system: isRootTenant,
-          created_at: "",
-          updated_at: "",
-        },
-      },
-    },
-  })
+export interface TestSession {
+  /** The caller's permissions (defaults to every permission the console checks). */
+  permissions?: readonly string[]
+  /** Whether the host is the root tenant's console. */
+  isRootTenant?: boolean
+  userId?: string
 }
 
-/** A QueryClient with retries/logging disabled for deterministic tests. */
-export function createTestQueryClient() {
-  return new QueryClient({
+/**
+ * Seeds the boot queries (app/boot.ts) as a finished boot would leave them. By
+ * default the caller is a full admin on the root tenant, so pages render every
+ * action; pass `permissions` / `isRootTenant` to test the gating (UIX-009).
+ */
+function seedBoot(queryClient: QueryClient, { permissions = ACCESS_PERMISSIONS, isRootTenant = true, userId = "u-test" }: TestSession) {
+  // The boot results never go stale and are never collected, as in the app.
+  for (const key of [bootKeys.tenant, bootKeys.session]) {
+    queryClient.setQueryDefaults(key, { staleTime: Infinity, gcTime: Infinity })
+  }
+  const tenant: TenantBoot = {
+    currentTenant: {
+      tenant_id: "t-test",
+      name: isRootTenant ? "system" : "acme",
+      display_name: isRootTenant ? "System" : "Acme",
+      description: "",
+      status: "active" as const,
+      is_system: isRootTenant,
+      created_at: "",
+      updated_at: "",
+    },
+    surface: null,
+    identityUrl: null,
+    consoleUrl: null,
+    consoleClient: null,
+    error: null,
+    setupRoute: null,
+    unavailableCode: null,
+  }
+  queryClient.setQueryData(bootKeys.tenant, tenant)
+  queryClient.setQueryData(bootKeys.session, { user_id: userId, permissions: [...permissions] } as AccountEntity)
+}
+
+/**
+ * A QueryClient with retries/logging disabled for deterministic tests, holding
+ * a booted session (see TestSession). Pass `null` for a client with no boot
+ * results, as on first load.
+ */
+export function createTestQueryClient(session: TestSession | null = {}) {
+  const queryClient = new QueryClient({
     defaultOptions: {
       queries: { retry: false, gcTime: 0 },
       mutations: { retry: false },
     },
   })
+  if (session) seedBoot(queryClient, session)
+  return queryClient
 }
 
 interface RenderOptions {
@@ -67,29 +73,29 @@ interface RenderOptions {
   /** Route pattern that `ui` is mounted under. */
   path?: string
   queryClient?: QueryClient
-  store?: ReturnType<typeof createTestStore>
+  /** The booted session, when no `queryClient` is given. */
+  session?: TestSession
+  /** The route's error element, for tests of the error boundaries. */
+  errorElement?: ReactElement
 }
 
 /**
  * Renders a component inside the providers it depends on:
- * QueryClientProvider + a MemoryRouter route (so useParams/useNavigate work).
+ * QueryClientProvider + a memory data router with one route (so useParams,
+ * useNavigate and the data-router hooks work).
  */
 export function renderWithProviders(
   ui: ReactElement,
-  { route = "/", path = "/*", queryClient = createTestQueryClient(), store = createTestStore() }: RenderOptions = {},
+  { route = "/", path = "/*", session = {}, queryClient = createTestQueryClient(session), errorElement }: RenderOptions = {},
 ) {
+  const router = createMemoryRouter([{ path, element: ui, errorElement }], { initialEntries: [route] })
   return {
     queryClient,
+    router,
     ...render(
-      <Provider store={store}>
       <QueryClientProvider client={queryClient}>
-        <MemoryRouter initialEntries={[route]}>
-          <Routes>
-            <Route path={path} element={ui} />
-          </Routes>
-        </MemoryRouter>
-      </QueryClientProvider>
-      </Provider>,
+        <RouterProvider router={router} />
+      </QueryClientProvider>,
     ),
   }
 }
@@ -106,8 +112,8 @@ interface RenderAppOptions {
 }
 
 /**
- * Renders the real console: the boot gate (AppBootstrap → RouteGuard) and the
- * full route table over an empty store, with the boot requests answered by MSW
+ * Renders the real console: the route table (app/routes.tsx) with its boot
+ * gate (AppBootstrap → RouteGuard) over an empty query cache, with the boot requests answered by MSW
  * (`setupMswServer()` must run in the calling file). Add handlers for whatever
  * the page under test fetches with `server.use`.
  */
@@ -153,11 +159,15 @@ export function renderApp({
       })
     }),
   )
-  const store = configureStore({ reducer: { auth: authReducer, tenant: tenantReducer } })
-  return renderWithProviders(
-    <AppBootstrap>
-      <AppRoutes />
-    </AppBootstrap>,
-    { route, store: store as ReturnType<typeof createTestStore> },
-  )
+  const queryClient = createTestQueryClient(null)
+  const router = createMemoryRouter(routes, { initialEntries: [route] })
+  return {
+    queryClient,
+    router,
+    ...render(
+      <QueryClientProvider client={queryClient}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>,
+    ),
+  }
 }

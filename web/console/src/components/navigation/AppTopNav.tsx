@@ -14,7 +14,8 @@ import { SidebarTrigger } from "@/components/ui/sidebar"
 import { Badge } from "@/components/ui/badge"
 import { FeatureSearch } from "@/components/navigation/FeatureSearch"
 import { CreateMenu } from "@/components/navigation/CreateMenu"
-import { useAppSelector } from "@/store/hooks"
+import { useAuth } from "@/hooks/useAuth"
+import { useTenant } from "@/hooks/useTenant"
 import { logout } from "@/services/api/auth"
 import { resolveBrandingLogoUrl } from "@/utils/branding"
 import { openIdentityAccount } from "@/lib/identityAccountUrl"
@@ -38,10 +39,9 @@ const resourceLinks: { titleKey: ParseKeys; icon: typeof BookOpen; href: string 
 
 export function AppTopNav() {
   const { t } = useTranslation()
-  const profile = useAppSelector((state) => state.auth.profile)
-  const branding = useAppSelector((state) => state.tenant.currentTenant?.branding)
-  const tenantIdentityUrl = useAppSelector((state) => state.tenant.identityUrl)
-  const currentTenant = useAppSelector((state) => state.tenant.currentTenant)
+  const { profile } = useAuth()
+  const { currentTenant, identityUrl: tenantIdentityUrl } = useTenant()
+  const branding = currentTenant?.branding
 
   const displayName = profile?.display_name || profile?.email || t("components.topNav.defaultUser")
   const initials = displayName.slice(0, 2).toUpperCase()

@@ -30,7 +30,7 @@ import { useToast } from "@/hooks/useToast"
 import { useMetadataFields } from "@/hooks/useMetadataFields"
 import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard"
 import { ConfirmationDialog } from "@/components/dialog"
-import { useAppSelector } from "@/store/hooks"
+import { useTenant } from "@/hooks/useTenant"
 import type { UserStatus } from "@/services/api/users/types"
 import { StatusMessage } from "@/components/feedback/StatusMessage"
 
@@ -66,10 +66,8 @@ export default function UserAddOrUpdateForm() {
   const { data: userData, isLoading: isFetchingUser } = useUser(userId || '')
   const createUserMutation = useCreateUser()
 
-  // Read tenant password config from Redux (populated by AppBootstrap after bootstrap)
-  const passwordConfig = useAppSelector(
-    (state) => state.tenant.currentTenant?.password_config
-  )
+  // The tenant's password config, resolved by the boot sequence.
+  const passwordConfig = useTenant().currentTenant?.password_config
   const updateUserMutation = useUpdateUser()
 
   // Honour where the user came from (e.g. the details page) so the back button,

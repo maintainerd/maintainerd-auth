@@ -14,8 +14,7 @@ import {
 import type { BrandingRequest } from '@/services/api/branding/types'
 import type { Branding } from '@/services/api/branding/types'
 import type { BrandingPublic } from '@/services/api/tenants/types'
-import { useAppDispatch } from '@/store/hooks'
-import { setTenantBranding } from '@/store/tenant/slice'
+import { setTenantBranding } from '@/app/boot'
 
 export const brandingKeys = {
   all: ['branding'] as const,
@@ -66,14 +65,13 @@ export function useCreateBranding() {
 
 export function useUpdateBranding() {
   const queryClient = useQueryClient()
-  const dispatch = useAppDispatch()
   return useMutation({
     mutationFn: ({ brandingId, data }: { brandingId: string; data: BrandingRequest }) =>
       updateBranding(brandingId, data),
     onSuccess: (branding) => {
       queryClient.invalidateQueries({ queryKey: brandingKeys.list() })
       if (branding.is_active) {
-        dispatch(setTenantBranding(toPublicBranding(branding)))
+        setTenantBranding(queryClient, toPublicBranding(branding))
       }
     },
   })
@@ -81,25 +79,23 @@ export function useUpdateBranding() {
 
 export function useActivateBranding() {
   const queryClient = useQueryClient()
-  const dispatch = useAppDispatch()
   return useMutation({
     mutationFn: (brandingId: string) => activateBranding(brandingId),
     onSuccess: (branding) => {
       queryClient.invalidateQueries({ queryKey: brandingKeys.list() })
-      dispatch(setTenantBranding(toPublicBranding(branding)))
+      setTenantBranding(queryClient, toPublicBranding(branding))
     },
   })
 }
 
 export function useRestoreBranding() {
   const queryClient = useQueryClient()
-  const dispatch = useAppDispatch()
   return useMutation({
     mutationFn: (brandingId: string) => restoreBranding(brandingId),
     onSuccess: (branding) => {
       queryClient.invalidateQueries({ queryKey: brandingKeys.list() })
       if (branding.is_active) {
-        dispatch(setTenantBranding(toPublicBranding(branding)))
+        setTenantBranding(queryClient, toPublicBranding(branding))
       }
     },
   })

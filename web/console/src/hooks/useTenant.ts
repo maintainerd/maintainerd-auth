@@ -1,13 +1,21 @@
 /**
  * Tenant Hook
- * The host's tenant, resolved once by the boot sequence (app/boot.ts).
+ * The host's tenant, resolved once by the boot sequence (app/boot.ts) and held
+ * in the query cache.
  */
 
-import { useAppSelector } from '@/store/hooks'
+import { useQuery } from '@tanstack/react-query'
+import { tenantQuery } from '@/app/boot'
 
 export function useTenant() {
-  const { currentTenant, surface, identityUrl, consoleUrl, consoleClient, error } = useAppSelector(
-    (state) => state.tenant,
-  )
-  return { currentTenant, surface, identityUrl, consoleUrl, consoleClient, error }
+  // Read-only: AppBootstrap alone runs the boot requests, in their order.
+  const { data } = useQuery({ ...tenantQuery, enabled: false })
+  return {
+    currentTenant: data?.currentTenant ?? null,
+    surface: data?.surface ?? null,
+    identityUrl: data?.identityUrl ?? null,
+    consoleUrl: data?.consoleUrl ?? null,
+    consoleClient: data?.consoleClient ?? null,
+    error: data?.error ?? null,
+  }
 }

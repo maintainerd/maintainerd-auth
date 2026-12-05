@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (done: typed `auditlog.Recorder` with `Change{Before,After}`, required by the workload-identity-federation, invite, tenant (tenant, member, setting) and idp (provider, registration flow, federation) services. Open: rows 1, 2, 6, 11–17 still audit from handlers or not at all, the in-transaction write, and the gRPC interceptor as a backstop only) |
+| Status | 🟨 Partial (done: typed `auditlog.Recorder` with `Change{Before,After}`, required by the workload-identity-federation, invite, tenant (tenant, member, setting), idp (provider, registration flow, federation) and iam (api, permission, policy, role, service) services. Open: rows 2, 6, 11–17 still audit from handlers or not at all, the in-transaction write, and the gRPC interceptor as a backstop only) |
 | Type | Security-relevant design · Consistency |
 | Severity | High |
 | Confidence | Confirmed |
@@ -45,14 +45,14 @@ TARGET-ARCHITECTURE R17. Use one `Auditor` port (kernel interface in `auditlog`)
 ## Checklist
 | # | File / package | Current style | Status |
 |---|---|---|---|
-| 1 | `internal/iam/handler_{api,permission,policy,role,service}.go` | handler `logAudit` copy + `SetAuditLogger` | ⬜ Todo |
+| 1 | `internal/iam/handler_{api,permission,policy,role,service}.go` | handler `logAudit` copy + `SetAuditLogger` | ✅ Done |
 | 2 | `internal/client/handler_client.go:32`, `handler_client_role.go` | handler `logAudit` copy (15 hand-built `changes` JSON) | ⬜ Todo |
 | 3 | `internal/tenant/handler_tenant.go`, `handler_member.go`, `handler_setting.go` | handler `logAudit` copy | ✅ Done |
 | 4 | `internal/idp/handler_provider.go`, `handler_registration_flow.go`, `handler_federation.go` | handler `logAudit` copy | ✅ Done |
 | 5 | `internal/invite/handler_invite.go` | handler `logAudit` copy | ✅ Done |
 | 6 | `internal/user/handler_user.go`, `handler_account.go`, `handler_profile.go:56`, `handler_setting.go`, `handler_user_consent.go`, `handler_user_trusted_device.go`, `handler_data_erasure.go` | 7 handler `logAudit` copies | ⬜ Todo |
 | 7 | `internal/federation/handler_workload_identity_federation.go` | handler `logAudit` copy (was unwired until recently) | ✅ Done |
-| 8 | `internal/server/handlers.go:157-192` | 20 `SetAuditLogger` calls by hand | 🟨 Partial (13 left) |
+| 8 | `internal/server/handlers.go:157-192` | 20 `SetAuditLogger` calls by hand | 🟨 Partial (9 left) |
 | 9 | `internal/server/grpc_audit_interceptor.go` | single interceptor (good shape, wrong layer) | 🟨 Partial |
 | 10 | `internal/secpolicy/service_setting.go:290-343`, `repository_settings_audit.go` | separate `security_settings_audit` table, in-tx (good shape, separate store) | 🟨 Partial |
 | 11 | `internal/mfa/service_mfa.go:850-901` (`AdminResetMFA*`) | privileged admin action recorded only as an auth event | ⬜ Todo |
@@ -139,5 +139,28 @@ Commits f6e7763, 6f5ba33 (branch `arc-group-1-part2`). Rows 3 and 4 done, with t
 - `TestRootITAction_AuditedInBothTenants` (MTN-013) now runs the handler over the real tenant service.
 - `tests/arch`: `TestHandlersDoNotWriteAudit` allow-list −5; setter-injection allow-list −5; `TestConstructorsTakeNoVariadicDeps` allow-list −2 (`NewIdentityProviderService`, `NewFederationService`).
 - Unit: idp, tenant, auditlog, invite, federation, app, server, cmd/server, tests/arch. The route golden is unchanged.
+
+**DB:** none
+
+## Fix 2026-12-05
+Branch `arc-group-1` (third pass). Row 1 (iam) done, with the recipe of the earlier passes: the service takes a required `*auditlog.Recorder`, records after a successful write, and the handler's `logAudit` and `SetAuditLogger` are deleted.
+- `NewAPIService(APIServiceDeps)`, `NewPermissionService(PermissionServiceDeps)`, `NewPolicyService(PolicyServiceDeps)`, `NewRoleService(RoleServiceDeps)` and `NewServiceService(ServiceServiceDeps)` replace the positional and variadic constructors. Each returns an error when `Audit` is nil. The iam package setters went into the same deps structs (ARC-003).
+- Actions recorded, same names, resource types, ids and tenants as the handlers wrote: `api.create|update|set_status|delete`, `permission.create|update|set_status|delete`, `policy.create|update|set_status|delete`, `role.create|update|set_status|delete|add_permissions|remove_permission|attach_policy|detach_policy`, `service.create|update|set_status|delete|assign_policy|remove_policy`.
+- Row 8: the five iam `SetAuditLogger` calls in `internal/server/handlers.go` are gone (9 left). The services are built once in `internal/app/services.go` with the shared recorder.
+- **Audit content changes.** Only the `changes` JSON changes:
+  - An update row carries `{"after":…}`. It used to carry `{"update":<request>,"after":…}`. The after-state is the same response DTO as before.
+  - A set-status, add/remove-permission, role attach/detach-policy and service assign/remove-policy row carries `{"after":{…}}`. It used to carry `{"update":{…}}`. The keys inside are the same.
+  - Create (`{"after":…}`) and delete (`{"before":{"id":…}}`) rows are unchanged.
+  - api, permission, policy, role and service writes over **gRPC** now also get this detailed row, next to the interceptor's floor row. This is additive, as for tenant and WIF.
+- Unchanged: a refused or failed call writes no detailed row (the route backstop's floor row records it). An idempotent role attach of an attached policy, or detach of an unattached one, still records its row, as the handler did. The actor comes from the verified request context, which is where the handler read it.
+- shortcut: the row is still written after the write, not inside its transaction (same limit as the earlier passes).
+- Left: client, user ×7 and mfa (the `TestHandlersDoNotWriteAudit` allow-list, now 9); rows 11–17; the interceptor as a pure backstop. `NewClientService` has 117 call sites and 19 hand-built `changes` payloads, so it is the next slice on its own.
+
+**Tests:**
+- `TestNewIAMServices_RequireAnAuditRecorder` (all five constructors refuse a nil recorder) and `TestNewIAMServices_WireTheirDeps` (`internal/iam/audit_test.go`).
+- Success cases assert the row and a refused or failed case asserts none: `TestPermissionService_SetStatus`, `TestPolicyService_SetStatusByUUID`, `TestRoleService_SetStatusByUUID`, `TestRoleService_Create` (the tenant is the one resolved from the UUID), `TestAPIService_Create`, `TestServiceService_Create`, `TestDeleteInvalidatesHoldersOfRemovedPermissions` (API and service delete; a failed invalidation records nothing).
+- `TestRoleService_ChangeRolePolicy` asserts the attach and detach rows with their payload, and no row on every refused path. It replaces the handler-level audit assertions in `TestRoleHandler_AttachDetachPolicy`.
+- `tests/arch`: `TestHandlersDoNotWriteAudit` allow-list −5; setter-injection allow-list −5; `TestConstructorsTakeNoVariadicDeps` allow-list −5.
+- Unit: iam, auditlog, app, server, cmd/server, tests/arch. Integration tests touched (`TestAPIIdentifier_UniqueAcrossTenants`, the role-policy test in `tests/integration/repository`) are vetted with `-tags integration` but were not run: no Docker here. The route golden is unchanged.
 
 **DB:** none

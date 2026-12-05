@@ -50,18 +50,18 @@ TARGET-ARCHITECTURE R15.
 ## Checklist
 | # | File / package | Current style | Status |
 |---|---|---|---|
-| 1 | `internal/user/service_account.go:165` `NewAccountService` | 17 positional deps | ⬜ Todo |
+| 1 | `internal/user/service_account.go:165` `NewAccountService` | 17 positional deps | ✅ Done |
 | 2 | `internal/client/service_client.go:435` `NewClientService` | 15 positional deps | ⬜ Todo |
-| 3 | `internal/user/service_user.go:175` `NewUserService` (+ `:169-172` nil → defaults/skip history/skip events) | 14 deps, nil-optional | ⬜ Todo |
+| 3 | `internal/user/service_user.go:175` `NewUserService` (+ `:169-172` nil → defaults/skip history/skip events) | 14 deps, nil-optional | ✅ Done |
 | 4 | `internal/idp/service_federation.go:271`, `internal/authn/service_register.go:73` (+`:63-64` nil comments) | 13 deps each | ⬜ Todo |
 | 5 | `internal/mfa/service_mfa.go:214` (+ `SetGeoResolver`), `internal/setup/service_setup.go:76`, `internal/iam/service_role.go:130`, `internal/authn/service_login.go:93`, `internal/idp/service_registration_flow.go:132`, `internal/oauth/service_authorize.go:205` and the oauth token-service constructor (`:83`) | 9–11 deps | ⬜ Todo |
 | 6 | `internal/authn/service_login.go:86-90,125-137` | `SetMFAFactorAuthenticator`/`SetUserLockoutRepository`/`SetTokenRevoker`, nil disables controls | ⬜ Todo |
 | 7 | `internal/authn/service_reset_password.go:26-27`, `service_session.go:54,60`, `service_email_verification.go:59-61`, `service_magic_link.go` (`SetLoginCoordinator`), `service_sms_login.go` (`SetMFACoordinator`) | nil-optional / variadic / setter | ⬜ Todo |
 | 8 | `internal/tenant/service_tenant.go:75`, `service_member.go:70` | variadic `seeder`/`userProvisioner`; silent `newDirectUnitOfWork` fallback whose `DeleteTenantCascade` is a no-op (`unit_of_work.go:55-57`) | ⬜ Todo |
-| 9 | `internal/authevent/service_event.go:92`, `internal/user/handler_user.go:45` | variadic optional deps | ⬜ Todo |
+| 9 | `internal/authevent/service_event.go:92`, `internal/user/handler_user.go:45` | variadic optional deps | 🟨 Partial (`NewUserHandler` done) |
 | 10 | `internal/iam/service_policy.go:158,168`, `service_service.go:99` | package-level type-assertion setters | ⬜ Todo |
-| 11 | `internal/tenant/handler_tenant.go` (`SetSurfaceClientReader`, `SetClientBrandingReader`, `SetSurfaceConnectionsReader`), `internal/user/handler_profile.go:34` (`SetUserRepo`), `internal/user/handler_user.go` (`SetLockoutClearer`), the oauth token handler's `SetDPoPNonceGate` (`internal/server/handlers.go:213`) | handler setters | ⬜ Todo |
-| 12 | 20 × `SetAuditLogger` (see ARC-002) | handler setters | ⬜ Todo |
+| 11 | `internal/tenant/handler_tenant.go` (`SetSurfaceClientReader`, `SetClientBrandingReader`, `SetSurfaceConnectionsReader`), `internal/user/handler_profile.go:34` (`SetUserRepo`), `internal/user/handler_user.go` (`SetLockoutClearer`), the oauth token handler's `SetDPoPNonceGate` (`internal/server/handlers.go:213`) | handler setters | 🟨 Partial (`SetLockoutClearer` done) |
+| 12 | 20 × `SetAuditLogger` (see ARC-002) | handler setters | ✅ Done |
 | 13 | `internal/client/service_client.go:604,1086` (`Create` 17, `Update` 19) | positional method params | ⬜ Todo |
 | 14 | `internal/user/service_profile.go:198,280,433`, `service_user.go:351,558` | 9–14 positional params | ⬜ Todo |
 | 15 | `internal/branding/service_branding.go:186,416,456`, `service_email_template.go:56`, `service_sms_template.go:55` | 10–11 positional params | ⬜ Todo |
@@ -97,5 +97,18 @@ Branch `arc-group-1` (with ARC-002). Row 5 started:
 - The other row-5 constructors are not touched.
 
 **Tests:** `TestNewMFAService_RequiresAnAuditRecorder`, `TestNewUserServices_RequireAnAuditRecorder`; tests/arch.
+
+**DB:** none
+
+## Fix 2026-12-05
+Branch `arc-group-1` (with ARC-002, sixth pass).
+- Row 1: `NewAccountService(AccountServiceDeps)` replaces the 18-argument positional constructor, including the variadic refresh revoker. It returns an error without `Audit` or `Sessions`.
+- Row 3: `NewUserService(UserServiceDeps)` replaces the 14-argument positional constructor. Its nil-optional collaborators are documented on the struct: no event service skips integration events, no lockout clearer makes unlock unavailable, no identity unlinker makes admin unlink fail closed.
+- Row 9 (part): `NewUserHandler` takes only the user service. The identity unlinker is a `UserServiceDeps` field.
+- Row 11 (part): `UserHandler.SetLockoutClearer` is gone; the clearer is a `UserServiceDeps` field.
+- Row 12: the last three `SetAuditLogger` setters (account, profile and user handlers) are gone, so none is left.
+- Left: rows 2, 4–11 (rest) and 13–16 as listed. `NewProfileService` keeps its variadic options and now takes the recorder positionally.
+
+**Tests:** `TestNewAccountService` (each required dep), `TestUserService_RecordsAudit` (nil recorder). `tests/arch`: setter-injection allow-list −4, variadic-constructor allow-list −2.
 
 **DB:** none

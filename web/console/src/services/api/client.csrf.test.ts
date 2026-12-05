@@ -44,6 +44,20 @@ describe('CSRF double-submit header (UIX-001)', () => {
     expect(seen[0].headers.get('X-CSRF-Token')).toBeFalsy()
   })
 
+  it('still sends it to this host on another port (cookies ignore ports)', async () => {
+    setCookie('tok-123')
+    const { seen, adapter } = capture()
+    await post(`${window.location.protocol}//${window.location.hostname}:9443/x`, {}, { adapter })
+    expect(seen[0].headers.get('X-CSRF-Token')).toBe('tok-123')
+  })
+
+  it('never sends the token to another host', async () => {
+    setCookie('tok-123')
+    const { seen, adapter } = capture()
+    await post('https://evil.example/collect', {}, { adapter })
+    expect(seen[0].headers.get('X-CSRF-Token')).toBeFalsy()
+  })
+
   it('ensureCsrfToken probes a public CSRF-protected GET only when the cookie is missing', async () => {
     setCookie(null)
     const { seen, adapter } = capture()

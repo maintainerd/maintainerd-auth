@@ -45,6 +45,15 @@ describe('console OAuth flow', () => {
     expect(url.pathname).toBe('/authorize')
   })
 
+  it('a callback with the wrong state gets nothing and spends the stored flow (TST-022)', async () => {
+    const authorizeURL = await buildConsoleAuthorizeUrl({ clientId: 'console-client', tenantId: 'tenant-a', returnTo: '' })
+    const state = new URL(authorizeURL).searchParams.get('state')!
+
+    expect(consumePendingOAuthFlow('forged')).toBeNull()
+    // The real callback arriving afterwards finds nothing left to redeem.
+    expect(consumePendingOAuthFlow(state)).toBeNull()
+  })
+
   it('only discards the pending request for the matching state', async () => {
     const authorizeURL = await buildConsoleAuthorizeUrl({
       clientId: 'console-client',

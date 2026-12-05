@@ -84,15 +84,16 @@ function readCsrfToken(): string | null {
   return null
 }
 
+// The __Host- cookie is host-only: it pairs only with requests to this page's
+// host (any port, as cookies ignore ports). Sending it to another host leaks it.
+function isSameHost(config: InternalAxiosRequestConfig): boolean {
+  return new URL(axiosInstance.getUri(config), window.location.href).hostname === window.location.hostname
+}
+
 axiosInstance.interceptors.request.use((config) => {
-  const method = (config.method ?? 'get').toLowerCase()
-  if (!CSRF_SAFE_METHODS.has(method)) {
-    const token = readCsrfToken()
-    if (token) {
-      config.headers = config.headers ?? {}
-      config.headers[CSRF_HEADER_NAME] = token
-    }
-  }
+  if (CSRF_SAFE_METHODS.has((config.method ?? 'get').toLowerCase()) || !isSameHost(config)) return config
+  const token = readCsrfToken()
+  if (token) config.headers.set(CSRF_HEADER_NAME, token)
   return config
 })
 

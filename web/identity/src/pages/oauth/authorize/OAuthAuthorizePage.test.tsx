@@ -79,6 +79,17 @@ describe('OAuthAuthorizePage (UIX-103)', () => {
     expect(target.searchParams.get('prompt')).toBeNull()
   })
 
+  it("a pushed request's ui_locales, returned with login_required, reaches the login URL (UIX-117)", async () => {
+    authState.isAuthenticated = false
+    authorizeMock.mockRejectedValue(new ApiError({ message: 'm', code: 'login_required', status: 401, requestId: 'req-1', uiLocales: 'fr-CA fr' }))
+    renderPage()
+
+    await waitFor(() => expect(navigateMock).toHaveBeenCalled())
+    const target = new URL(navigateMock.mock.calls[0][0], 'http://x')
+    expect(target.pathname).toBe('/login')
+    expect(target.searchParams.get('ui_locales')).toBe('fr-CA fr')
+  })
+
   it('step_up_required runs the step-up and retries once on the elevated session cookie', async () => {
     authorizeMock
       .mockRejectedValueOnce(oauthError('step_up_required', 403))

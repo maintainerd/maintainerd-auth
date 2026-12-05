@@ -26,7 +26,7 @@ func TestIdentityProviderService_Update_LocksBeforeRead(t *testing.T) {
 			return nil, nil
 		},
 	}
-	svc := NewIdentityProviderService(gormDB, idpRepo, &mockIdentityProviderEmailDomainRepo{}, nil, &mockTenantRepo{}, &mockUserRepo{})
+	svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: &mockTenantRepo{}, UserRepo: &mockUserRepo{}})
 	_, err := svc.Update(context.Background(), updateInput(uuid.New(), "n", "d", "local", "password", datatypes.JSON(`{}`), "active", 1, uuid.New()))
 
 	require.Error(t, err)

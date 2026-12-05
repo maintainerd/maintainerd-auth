@@ -7,7 +7,6 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
-	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/pagination"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
@@ -24,7 +23,6 @@ import (
 // middleware validates tenant access and stores it in the request context.
 type RegistrationFlowHandler struct {
 	registrationFlowService RegistrationFlowService
-	auditLogger             auditlog.ManagementAuditLogger
 }
 
 // NewRegistrationFlowHandler creates a new registration flow handler instance.
@@ -32,12 +30,6 @@ func NewRegistrationFlowHandler(registrationFlowService RegistrationFlowService)
 	return &RegistrationFlowHandler{
 		registrationFlowService: registrationFlowService,
 	}
-}
-
-func (h *RegistrationFlowHandler) SetAuditLogger(l auditlog.ManagementAuditLogger) { h.auditLogger = l }
-
-func (h *RegistrationFlowHandler) logAudit(r *http.Request, tenantID int64, actorUserID *int64, action, resourceType, resourceID string, resourceUUID *uuid.UUID, changes, outcome string) {
-	auditlog.Record(r, h.auditLogger, tenantID, actorUserID, action, resourceType, resourceID, resourceUUID, changes, outcome)
 }
 
 // Get retrieves all registration flows for the tenant with pagination and filters.
@@ -206,9 +198,6 @@ func (h *RegistrationFlowHandler) Create(w http.ResponseWriter, r *http.Request)
 	}
 
 	dtoRes := toRegistrationFlowDetailResponseDTO(*registrationFlow)
-	flowUUID := registrationFlow.RegistrationFlowUUID
-	changesJSON, _ := json.Marshal(map[string]any{"after": dtoRes})
-	h.logAudit(r, tenant.TenantID, &user.UserID, "registration_flow.create", "registration_flow", flowUUID.String(), &flowUUID, string(changesJSON), "success")
 
 	resp.Created(w, dtoRes, "Registration flow created successfully")
 }
@@ -266,8 +255,6 @@ func (h *RegistrationFlowHandler) Update(w http.ResponseWriter, r *http.Request)
 	}
 
 	dtoRes := toRegistrationFlowDetailResponseDTO(*registrationFlow)
-	changesJSON, _ := json.Marshal(map[string]any{"update": req, "after": dtoRes})
-	h.logAudit(r, tenant.TenantID, &user.UserID, "registration_flow.update", "registration_flow", registrationFlowUUID.String(), &registrationFlowUUID, string(changesJSON), "success")
 
 	resp.Success(w, dtoRes, "Registration flow updated successfully")
 }
@@ -302,9 +289,6 @@ func (h *RegistrationFlowHandler) Delete(w http.ResponseWriter, r *http.Request)
 		resp.HandleServiceError(w, r, "Failed to delete registration flow", err)
 		return
 	}
-
-	changesJSON, _ := json.Marshal(map[string]any{"before": map[string]any{"id": registrationFlowUUID.String()}})
-	h.logAudit(r, tenant.TenantID, &user.UserID, "registration_flow.delete", "registration_flow", registrationFlowUUID.String(), &registrationFlowUUID, string(changesJSON), "success")
 
 	resp.Success(w, toRegistrationFlowDetailResponseDTO(*registrationFlow), "Registration flow deleted successfully")
 }
@@ -350,9 +334,6 @@ func (h *RegistrationFlowHandler) SetStatus(w http.ResponseWriter, r *http.Reque
 		resp.HandleServiceError(w, r, "Failed to update registration flow status", err)
 		return
 	}
-
-	changesJSON, _ := json.Marshal(map[string]any{"update": map[string]any{"status": req.Status}})
-	h.logAudit(r, tenant.TenantID, &user.UserID, "registration_flow.set_status", "registration_flow", registrationFlowUUID.String(), &registrationFlowUUID, string(changesJSON), "success")
 
 	resp.Success(w, toRegistrationFlowDetailResponseDTO(*registrationFlow), "Registration flow status updated successfully")
 }
@@ -404,9 +385,6 @@ func (h *RegistrationFlowHandler) AssignRoles(w http.ResponseWriter, r *http.Req
 		resp.HandleServiceError(w, r, "Failed to assign roles", err)
 		return
 	}
-
-	changesJSON, _ := json.Marshal(map[string]any{"update": map[string]any{"role_uuids": req.RoleUUIDs}})
-	h.logAudit(r, tenant.TenantID, &user.UserID, "registration_flow.assign_roles", "registration_flow", registrationFlowUUID.String(), &registrationFlowUUID, string(changesJSON), "success")
 
 	resp.Success(w, toRegistrationFlowRoleResponseDTOList(roles), "Roles assigned successfully")
 }
@@ -483,9 +461,6 @@ func (h *RegistrationFlowHandler) RemoveRole(w http.ResponseWriter, r *http.Requ
 		resp.HandleServiceError(w, r, "Failed to remove role", err)
 		return
 	}
-
-	changesJSON, _ := json.Marshal(map[string]any{"before": map[string]any{"role_id": roleUUID.String()}})
-	h.logAudit(r, tenant.TenantID, &user.UserID, "registration_flow.remove_role", "registration_flow", registrationFlowUUID.String(), &registrationFlowUUID, string(changesJSON), "success")
 
 	resp.Success(w, toRegistrationFlowDetailResponseDTO(*registrationFlow), "Role removed successfully")
 }

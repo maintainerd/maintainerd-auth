@@ -9,7 +9,6 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
-	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/pagination"
@@ -32,33 +31,11 @@ func idpCallbackURL(providerType, identifier string) string {
 }
 
 type IdentityProviderHandler struct {
-	idpService  IdentityProviderService
-	auditLogger auditlog.ManagementAuditLogger
+	idpService IdentityProviderService
 }
 
 func NewIdentityProviderHandler(idpService IdentityProviderService) *IdentityProviderHandler {
 	return &IdentityProviderHandler{idpService: idpService}
-}
-
-func (h *IdentityProviderHandler) SetAuditLogger(l auditlog.ManagementAuditLogger) { h.auditLogger = l }
-
-// redactedSecretPlaceholder replaces the plaintext client secret in audit
-// payloads so it is never persisted to the audit log.
-const redactedSecretPlaceholder = "***REDACTED***"
-
-// redactUpdateSecret returns a copy of the update request safe to record in the
-// audit "Changes" payload: the write-only client secret is masked when present.
-// The persisted value is unaffected — the service already applies write-only
-// secret semantics.
-func redactUpdateSecret(req IdentityProviderUpdateRequestDTO) IdentityProviderUpdateRequestDTO {
-	if req.ProviderClientSecret != "" {
-		req.ProviderClientSecret = redactedSecretPlaceholder
-	}
-	return req
-}
-
-func (h *IdentityProviderHandler) logAudit(r *http.Request, tenantID int64, actorUserID *int64, action, resourceType, resourceID string, resourceUUID *uuid.UUID, changes, outcome string) {
-	auditlog.Record(r, h.auditLogger, tenantID, actorUserID, action, resourceType, resourceID, resourceUUID, changes, outcome)
 }
 
 // Get identity provider with pagination
@@ -243,10 +220,6 @@ func (h *IdentityProviderHandler) Create(w http.ResponseWriter, r *http.Request)
 
 	dtoRes := toIdpDetailResponseDTO(*idp)
 
-	changesJSON, _ := json.Marshal(map[string]any{"after": dtoRes})
-	idpUUIDVal := idp.IdentityProviderUUID
-	h.logAudit(r, tenant.TenantID, &user.UserID, "identity_provider.create", "identity_provider", idpUUIDVal.String(), &idpUUIDVal, string(changesJSON), "success")
-
 	resp.Created(w, dtoRes, "Identity provider created successfully")
 }
 
@@ -309,12 +282,6 @@ func (h *IdentityProviderHandler) Update(w http.ResponseWriter, r *http.Request)
 
 	dtoRes := toIdpDetailResponseDTO(*idp)
 
-	// Never write the plaintext client secret to the audit log. The service
-	// already handles the write-only secret semantics for persistence; here we
-	// only scrub the "Changes" payload that gets recorded.
-	changesJSON, _ := json.Marshal(map[string]any{"update": redactUpdateSecret(req), "after": dtoRes})
-	h.logAudit(r, tenant.TenantID, &user.UserID, "identity_provider.update", "identity_provider", idpUUID.String(), &idpUUID, string(changesJSON), "success")
-
 	resp.Success(w, dtoRes, "Identity provider updated successfully")
 }
 
@@ -359,9 +326,6 @@ func (h *IdentityProviderHandler) SetStatus(w http.ResponseWriter, r *http.Reque
 
 	dtoRes := toIdpDetailResponseDTO(*idp)
 
-	changesJSON, _ := json.Marshal(map[string]any{"update": map[string]any{"status": req.Status}})
-	h.logAudit(r, tenant.TenantID, &user.UserID, "identity_provider.set_status", "identity_provider", idpUUID.String(), &idpUUID, string(changesJSON), "success")
-
 	resp.Success(w, dtoRes, "Identity provider status updated successfully")
 }
 
@@ -393,9 +357,6 @@ func (h *IdentityProviderHandler) Delete(w http.ResponseWriter, r *http.Request)
 	}
 
 	dtoRes := toIdpDetailResponseDTO(*idp)
-
-	changesJSON, _ := json.Marshal(map[string]any{"before": map[string]any{"id": idpUUID.String()}})
-	h.logAudit(r, tenant.TenantID, &user.UserID, "identity_provider.delete", "identity_provider", idpUUID.String(), &idpUUID, string(changesJSON), "success")
 
 	resp.Success(w, dtoRes, "Identity provider deleted successfully")
 }

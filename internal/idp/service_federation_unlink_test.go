@@ -28,7 +28,8 @@ func TestFederationService_UnlinkIdentity_KeepsASignInMethod(t *testing.T) {
 		mock.ExpectBegin()
 		mock.ExpectCommit()
 		return &federationService{
-			db: gdb,
+			audit: noopAudit(t),
+			db:    gdb,
 			userIdentityRepo: &mockFederationUserIdentityRepo{
 				findByUserIDFn: func(int64) ([]UserIdentity, error) { return identities, nil },
 				deleteByIDFn:   func(any) error { deleted = true; return nil },
@@ -81,6 +82,7 @@ func TestFederationService_UnlinkIdentity(t *testing.T) {
 			},
 		}
 		svc := &federationService{
+			audit:            noopAudit(t),
 			samlStore:        newFakeSAMLStore(),
 			userIdentityRepo: identityRepo,
 			authEventService: &mockAuthEventService{},
@@ -97,6 +99,7 @@ func TestFederationService_UnlinkIdentity(t *testing.T) {
 			},
 		}
 		svc := &federationService{
+			audit:            noopAudit(t),
 			samlStore:        newFakeSAMLStore(),
 			userIdentityRepo: identityRepo,
 			authEventService: &mockAuthEventService{},
@@ -119,6 +122,7 @@ func TestFederationService_UnlinkIdentity(t *testing.T) {
 			},
 		}
 		svc := &federationService{
+			audit:            noopAudit(t),
 			samlStore:        newFakeSAMLStore(),
 			userIdentityRepo: identityRepo,
 			authEventService: &mockAuthEventService{},
@@ -145,6 +149,7 @@ func TestFederationService_UnlinkIdentity(t *testing.T) {
 		mock.ExpectBegin()
 		mock.ExpectRollback()
 		svc := &federationService{
+			audit:            noopAudit(t),
 			samlStore:        newFakeSAMLStore(),
 			db:               gdb,
 			userRepo:         withPassword,
@@ -171,7 +176,9 @@ func TestFederationService_UnlinkIdentity(t *testing.T) {
 		gdb, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectCommit()
+		rec, audit := testAudit(t)
 		svc := &federationService{
+			audit:            rec,
 			samlStore:        newFakeSAMLStore(),
 			db:               gdb,
 			userRepo:         withPassword,
@@ -180,6 +187,15 @@ func TestFederationService_UnlinkIdentity(t *testing.T) {
 		}
 		err := svc.UnlinkIdentity(context.Background(), userID, identUUID.String())
 		require.NoError(t, err)
+
+		// ARC-002: the service records the unlink, with no tenant, as the handler did.
+		require.Len(t, audit.entries, 1)
+		e := audit.entries[0]
+		assert.Equal(t, "federated_identity.unlink", e.Action)
+		assert.Equal(t, "federated_identity", e.ResourceType)
+		assert.Equal(t, identUUID.String(), e.ResourceID)
+		assert.Equal(t, int64(0), e.TenantID)
+		assert.JSONEq(t, `{"before":{"id":"`+identUUID.String()+`"}}`, e.Changes)
 	})
 
 	// An EXTERNAL maintainerd federated identity (provider="maintainerd" but
@@ -209,6 +225,7 @@ func TestFederationService_UnlinkIdentity(t *testing.T) {
 		mock.ExpectBegin()
 		mock.ExpectCommit()
 		svc := &federationService{
+			audit:            noopAudit(t),
 			samlStore:        newFakeSAMLStore(),
 			db:               gdb,
 			userRepo:         withPassword,
@@ -243,6 +260,7 @@ func TestFederationService_UnlinkIdentity(t *testing.T) {
 			},
 		}
 		svc := &federationService{
+			audit:            noopAudit(t),
 			samlStore:        newFakeSAMLStore(),
 			userIdentityRepo: identityRepo,
 			idpRepo:          idpRepo,
@@ -266,6 +284,7 @@ func TestFederationService_AdminUnlinkIdentity(t *testing.T) {
 			findByUUIDFn: func(any, ...string) (*User, error) { return nil, nil },
 		}
 		svc := &federationService{
+			audit:            noopAudit(t),
 			samlStore:        newFakeSAMLStore(),
 			userRepo:         userRepo,
 			userIdentityRepo: &mockFederationUserIdentityRepo{},
@@ -281,6 +300,7 @@ func TestFederationService_AdminUnlinkIdentity(t *testing.T) {
 			findByUUIDFn: func(any, ...string) (*User, error) { return nil, errors.New("db error") },
 		}
 		svc := &federationService{
+			audit:            noopAudit(t),
 			samlStore:        newFakeSAMLStore(),
 			userRepo:         userRepo,
 			userIdentityRepo: &mockFederationUserIdentityRepo{},
@@ -298,6 +318,7 @@ func TestFederationService_AdminUnlinkIdentity(t *testing.T) {
 			},
 		}
 		svc := &federationService{
+			audit:            noopAudit(t),
 			samlStore:        newFakeSAMLStore(),
 			userRepo:         userRepo,
 			userIdentityRepo: &mockFederationUserIdentityRepo{},
@@ -318,6 +339,7 @@ func TestFederationService_AdminUnlinkIdentity(t *testing.T) {
 			findByUserIDFn: func(int64) ([]UserIdentity, error) { return nil, errors.New("db error") },
 		}
 		svc := &federationService{
+			audit:            noopAudit(t),
 			samlStore:        newFakeSAMLStore(),
 			userRepo:         userRepo,
 			userIdentityRepo: identityRepo,
@@ -340,6 +362,7 @@ func TestFederationService_AdminUnlinkIdentity(t *testing.T) {
 			},
 		}
 		svc := &federationService{
+			audit:            noopAudit(t),
 			samlStore:        newFakeSAMLStore(),
 			userRepo:         userRepo,
 			userIdentityRepo: identityRepo,
@@ -368,6 +391,7 @@ func TestFederationService_AdminUnlinkIdentity(t *testing.T) {
 			},
 		}
 		svc := &federationService{
+			audit:            noopAudit(t),
 			samlStore:        newFakeSAMLStore(),
 			userRepo:         userRepo,
 			userIdentityRepo: identityRepo,
@@ -396,6 +420,7 @@ func TestFederationService_AdminUnlinkIdentity(t *testing.T) {
 			},
 		}
 		svc := &federationService{
+			audit:            noopAudit(t),
 			samlStore:        newFakeSAMLStore(),
 			userRepo:         userRepo,
 			userIdentityRepo: identityRepo,
@@ -428,6 +453,7 @@ func TestFederationService_AdminUnlinkIdentity(t *testing.T) {
 		mock.ExpectBegin()
 		mock.ExpectRollback()
 		svc := &federationService{
+			audit:            noopAudit(t),
 			samlStore:        newFakeSAMLStore(),
 			db:               gdb,
 			userRepo:         userRepo,
@@ -465,6 +491,7 @@ func TestFederationService_AdminUnlinkIdentity(t *testing.T) {
 		mock.ExpectBegin()
 		mock.ExpectCommit()
 		svc := &federationService{
+			audit:            noopAudit(t),
 			samlStore:        newFakeSAMLStore(),
 			db:               gdb,
 			userRepo:         userRepo,

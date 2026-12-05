@@ -7,6 +7,7 @@ import (
 
 	sqlmock "github.com/DATA-DOG/go-sqlmock"
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"github.com/stretchr/testify/assert"
@@ -60,6 +61,7 @@ type rfSvcMocks struct {
 	userRoleRepo   *mockUserRoleRepo
 	inviteCounter  *mockRegistrationFlowInviteCounter
 	permNameReader *mockRolePermissionNameReader
+	audit          *captureAuditLogger
 }
 
 func newRFSvcMocks() *rfSvcMocks {
@@ -74,12 +76,18 @@ func newRFSvcMocks() *rfSvcMocks {
 		userRoleRepo:   &mockUserRoleRepo{},
 		inviteCounter:  &mockRegistrationFlowInviteCounter{},
 		permNameReader: &mockRolePermissionNameReader{},
+		audit:          &captureAuditLogger{},
 	}
 }
 
 func (m *rfSvcMocks) svc(db *gorm.DB) RegistrationFlowService {
-	return NewRegistrationFlowService(db, m.flowRepo, m.flowRoleRepo, m.roleRepo,
-		m.clientRepo, m.userRepo, m.userRoleRepo, m.inviteCounter, m.permNameReader)
+	rec, _ := auditlog.NewRecorder(m.audit)
+	svc, _ := NewRegistrationFlowService(RegistrationFlowServiceDeps{
+		DB: db, RegistrationFlowRepo: m.flowRepo, RegistrationFlowRoleRepo: m.flowRoleRepo, RoleRepo: m.roleRepo,
+		ClientRepo: m.clientRepo, UserRepo: m.userRepo, UserRoleRepo: m.userRoleRepo,
+		InviteCounter: m.inviteCounter, RolePermissionReader: m.permNameReader, Audit: rec,
+	})
+	return svc
 }
 
 // grantsRole makes the acting user a holder of every role, satisfying the
@@ -577,6 +585,7 @@ func TestRegistrationFlowService_Create(t *testing.T) {
 		_, err := m.svc(db).Create(context.Background(), validCreateInput())
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "create err")
+		assert.Empty(t, m.audit.entries, "a failed create records nothing, as before")
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 
@@ -620,6 +629,15 @@ func TestRegistrationFlowService_Create(t *testing.T) {
 		require.NotNil(t, created.UpdatedBy)
 		assert.Equal(t, testActorUserID, *created.CreatedBy)
 		assert.Equal(t, testActorUserID, *created.UpdatedBy)
+		// ARC-002: the service records the create, whatever the transport.
+		require.Len(t, m.audit.entries, 1)
+		e := m.audit.entries[0]
+		assert.Equal(t, "registration_flow.create", e.Action)
+		assert.Equal(t, "registration_flow", e.ResourceType)
+		assert.Equal(t, flow.RegistrationFlowUUID.String(), e.ResourceID)
+		assert.Equal(t, tenantID, e.TenantID)
+		assert.Equal(t, "success", e.Outcome)
+		assert.Contains(t, e.Changes, `"after":`)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 
@@ -1539,6 +1557,9 @@ func TestRegistrationFlowService_Delete(t *testing.T) {
 		require.NotNil(t, res.ClientUUID)
 		assert.Equal(t, flow.Client.ClientUUID, *res.ClientUUID)
 		assert.Equal(t, []string{"Client"}, gotPreloads)
+		require.Len(t, m.audit.entries, 1)
+		assert.Equal(t, "registration_flow.delete", m.audit.entries[0].Action)
+		assert.JSONEq(t, `{"before":{"id":"`+flow.RegistrationFlowUUID.String()+`"}}`, m.audit.entries[0].Changes)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 }
@@ -1749,6 +1770,9 @@ func TestRegistrationFlowService_AssignRoles(t *testing.T) {
 		assert.Equal(t, shared.StatusActive, res[0].RoleStatus)
 		assert.True(t, res[0].RoleIsDefault)
 		assert.False(t, res[0].RoleIsSystem)
+		require.Len(t, m.audit.entries, 1)
+		assert.Equal(t, "registration_flow.assign_roles", m.audit.entries[0].Action)
+		assert.JSONEq(t, `{"after":{"role_uuids":["`+roleUUID.String()+`"]}}`, m.audit.entries[0].Changes)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 
@@ -2015,6 +2039,9 @@ func TestRegistrationFlowService_RemoveRole(t *testing.T) {
 func TestNewRegistrationFlowService(t *testing.T) {
 	db, _ := newMockGormDB(t)
 	assert.NotNil(t, newRFSvcMocks().svc(db))
+
+	_, err := NewRegistrationFlowService(RegistrationFlowServiceDeps{DB: db})
+	require.Error(t, err, "the audit recorder is required")
 }
 
 // syncRoles writes membership inside the caller's transaction: either write

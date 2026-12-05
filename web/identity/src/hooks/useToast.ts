@@ -53,7 +53,7 @@ export function useToast(options: UseToastOptions = {}) {
           if (typeof details === 'string') {
             // Simple string details
             errorMessage = withDetail(apiErrorMessage, details)
-          } else if (typeof details === 'object' && details !== null) {
+          } else if (typeof details === 'object') {
             // Field errors: the sentences only. Backend field keys
             // ("password: …") are not words a user should read (UIX-104).
             const fieldErrors = Object.values(details).map(String).join(' ')
@@ -114,7 +114,7 @@ export function useToast(options: UseToastOptions = {}) {
           if (typeof details === 'string') {
             // Simple string details
             message = withDetail(apiErrorMessage, details)
-          } else if (typeof details === 'object' && details !== null) {
+          } else if (typeof details === 'object') {
             // Object with field-specific errors - this is a validation error
             fieldErrors = details as Record<string, string>
             message = apiErrorMessage

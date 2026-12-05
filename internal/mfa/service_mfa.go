@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/authevent"
 	"github.com/maintainerd/maintainerd-auth/internal/notifier"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
@@ -126,9 +127,6 @@ type MFAService interface {
 	EnrollEmailOTP(ctx context.Context, userID int64, emailAddr string) error
 	VerifyEmailOTP(ctx context.Context, userID int64, emailAddr, code string) error
 	DisableEmailOTP(ctx context.Context, userID int64) error
-
-	// SetGeoResolver injects the IP→location resolver for trusted-device labels.
-	SetGeoResolver(r geoip.Resolver)
 }
 
 type mfaService struct {
@@ -146,43 +144,53 @@ type mfaService struct {
 	authEventService    authevent.AuthEventService
 	minter              AccessTokenMinter
 	geo                 geoip.Resolver
+	audit               *auditlog.Recorder
 }
 
-// SetGeoResolver injects the IP→location resolver used to label trusted devices.
-// Optional: when unset, devices are stored without a location.
-func (s *mfaService) SetGeoResolver(r geoip.Resolver) { s.geo = r }
+// MFAServiceDeps are the collaborators of NewMFAService. Audit is required.
+type MFAServiceDeps struct {
+	DB                  *gorm.DB
+	Clock               clock.Clock
+	UserRepo            UserRepository
+	TOTPRepo            UserMFATOTPSecretRepository
+	WebAuthnCredRepo    UserMFAWebAuthnCredentialRepository
+	WebAuthn            WebAuthnService
+	BackupCodeRepo      UserMFABackupCodeRepository
+	PhoneRepo           UserMFAPhoneRepository
+	EmailOTPRepo        UserMFAEmailRepository
+	SMSOTPRepo          notifier.UserOTPRepository
+	SecuritySettingRepo secpolicy.SecuritySettingRepository
+	AuthEvents          authevent.AuthEventService
+	Minter              AccessTokenMinter
+	// Geo labels trusted devices with a location. Nil stores none.
+	Geo geoip.Resolver
+	// Audit records the admin MFA resets (ARC-002).
+	Audit *auditlog.Recorder
+}
 
-// NewMFAService constructs a MFAService.
-func NewMFAService(
-	db *gorm.DB,
-	clk clock.Clock,
-	userRepo UserRepository,
-	mfaTotpRepo UserMFATOTPSecretRepository,
-	mfaWebAuthnCredRepo UserMFAWebAuthnCredentialRepository,
-	webAuthnSvc WebAuthnService,
-	mfaBackupCodeRepo UserMFABackupCodeRepository,
-	mfaPhoneRepo UserMFAPhoneRepository,
-	emailOTPRepo UserMFAEmailRepository,
-	smsOtpRepo notifier.UserOTPRepository,
-	secSettingRepo secpolicy.SecuritySettingRepository,
-	authEventService authevent.AuthEventService,
-	minter AccessTokenMinter,
-) MFAService {
-	return &mfaService{
-		clock:               clk,
-		db:                  db,
-		userRepo:            userRepo,
-		mfaTotpRepo:         mfaTotpRepo,
-		mfaWebAuthnCredRepo: mfaWebAuthnCredRepo,
-		webAuthnSvc:         webAuthnSvc,
-		mfaBackupCodeRepo:   mfaBackupCodeRepo,
-		mfaPhoneRepo:        mfaPhoneRepo,
-		emailOTPRepo:        emailOTPRepo,
-		smsOtpRepo:          smsOtpRepo,
-		secSettingRepo:      secSettingRepo,
-		authEventService:    authEventService,
-		minter:              minter,
+// NewMFAService constructs a MFAService. It refuses a nil audit recorder, so a
+// forgotten wiring fails at boot instead of leaving admin resets unaudited.
+func NewMFAService(d MFAServiceDeps) (MFAService, error) {
+	if d.Audit == nil {
+		return nil, errors.New("mfa: the MFA service needs an audit recorder")
 	}
+	return &mfaService{
+		clock:               d.Clock,
+		db:                  d.DB,
+		userRepo:            d.UserRepo,
+		mfaTotpRepo:         d.TOTPRepo,
+		mfaWebAuthnCredRepo: d.WebAuthnCredRepo,
+		webAuthnSvc:         d.WebAuthn,
+		mfaBackupCodeRepo:   d.BackupCodeRepo,
+		mfaPhoneRepo:        d.PhoneRepo,
+		emailOTPRepo:        d.EmailOTPRepo,
+		smsOtpRepo:          d.SMSOTPRepo,
+		secSettingRepo:      d.SecuritySettingRepo,
+		authEventService:    d.AuthEvents,
+		minter:              d.Minter,
+		geo:                 d.Geo,
+		audit:               d.Audit,
+	}, nil
 }
 
 // ──────────────────────────────────────────────────────────────────────────────

@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/authctx"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/stretchr/testify/assert"
@@ -43,7 +44,10 @@ func TestUserConsentService_Withdraw_RecordsLatestVersionAndActor(t *testing.T) 
 		{ConsentType: "privacy_policy", PolicyVersion: "v1", Accepted: true},
 	}}
 	admin := int64(99)
-	require.NoError(t, NewUserConsentService(repo).Withdraw(context.Background(), 7, 1, &admin, "privacy_policy", "10.0.0.1", "ua"))
+	rec, _ := testAudit(t)
+	svc, err := NewUserConsentService(repo, rec)
+	require.NoError(t, err)
+	require.NoError(t, svc.Withdraw(context.Background(), ConsentWithdrawal{UserID: 7, TenantID: 1, ActorUserID: &admin, ConsentType: "privacy_policy", IPAddress: "10.0.0.1", UserAgent: "ua"}))
 
 	require.Len(t, repo.created, 1)
 	got := repo.created[0]
@@ -66,9 +70,10 @@ func TestUserConsentHandler_SelfService(t *testing.T) {
 	t.Run("withdraw own consent, no actor", func(t *testing.T) {
 		var gotUser, gotTenant int64
 		var gotActor *int64
-		svc := &mockUserConsentService{withdrawFn: func(_ context.Context, userID, tenantID int64, actor *int64, consentType, _, _ string) error {
-			gotUser, gotTenant, gotActor = userID, tenantID, actor
-			assert.Equal(t, "privacy_policy", consentType)
+		svc := &mockUserConsentService{withdrawFn: func(_ context.Context, in ConsentWithdrawal) error {
+			gotUser, gotTenant, gotActor = in.UserID, in.TenantID, in.ActorUserID
+			assert.Equal(t, "privacy_policy", in.ConsentType)
+			assert.Equal(t, uuid.Nil, in.UserUUID, "a self-service withdrawal names no resource")
 			return nil
 		}}
 		w := httptest.NewRecorder()

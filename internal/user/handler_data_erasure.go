@@ -6,7 +6,6 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
-	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	resp "github.com/maintainerd/maintainerd-auth/internal/platform/response"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
@@ -41,32 +40,13 @@ type ErasureResponseDTO struct {
 // DataErasureHandler handles GDPR Article 17 erasure-request endpoints on the
 // internal port (admin) and public port (self-service).
 type DataErasureHandler struct {
-	service     DataErasureService
-	userRepo    UserRepository
-	auditLogger auditlog.ManagementAuditLogger
+	service  DataErasureService
+	userRepo UserRepository
 }
 
 // NewDataErasureHandler creates a new DataErasureHandler.
 func NewDataErasureHandler(service DataErasureService, userRepo UserRepository) *DataErasureHandler {
 	return &DataErasureHandler{service: service, userRepo: userRepo}
-}
-
-// SetAuditLogger injects the audit logger (called by the wiring layer).
-func (h *DataErasureHandler) SetAuditLogger(l auditlog.ManagementAuditLogger) { h.auditLogger = l }
-
-func (h *DataErasureHandler) logErasureAudit(r *http.Request, tenantID int64, actorUserID *int64, action string, changes map[string]any, outcome string) {
-	if h.auditLogger == nil {
-		return
-	}
-	diff, _ := json.Marshal(changes)
-	_ = h.auditLogger.Log(r.Context(), auditlog.LogEntry{
-		TenantID:     tenantID,
-		ActorUserID:  actorUserID,
-		Action:       action,
-		ResourceType: "data_erasure_request",
-		Changes:      string(diff),
-		Outcome:      outcome,
-	})
 }
 
 // ──────────────────────────────────────────────────────────────────────────────
@@ -135,6 +115,7 @@ func (h *DataErasureHandler) RequestAdmin(w http.ResponseWriter, r *http.Request
 	result, err := h.service.RequestErasure(r.Context(), RequestErasureInput{
 		TenantID:           tenantID,
 		UserID:             target.UserID,
+		UserUUID:           userUUID,
 		RequestedByAdminID: actorUserID,
 		Reason:             body.Reason,
 		NotifyEmail:        target.Email,
@@ -143,9 +124,6 @@ func (h *DataErasureHandler) RequestAdmin(w http.ResponseWriter, r *http.Request
 		resp.HandleServiceError(w, r, "Failed to create erasure request", err)
 		return
 	}
-
-	changes := map[string]any{"action": "erasure_request_created", "target_user_id": userUUID.String(), "reason": body.Reason}
-	h.logErasureAudit(r, tenantID, actorUserID, "erasure.request_create", changes, "success")
 
 	resp.Success(w, toErasureDTO(result), "Data erasure request created successfully")
 }

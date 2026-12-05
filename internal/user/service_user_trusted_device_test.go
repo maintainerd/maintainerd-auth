@@ -53,7 +53,9 @@ func TestUserTrustedDeviceService_ListDevices_ExcludesExpired(t *testing.T) {
 		all:    []UserTrustedDevice{active, expired},
 		active: []UserTrustedDevice{active},
 	}
-	svc := NewUserTrustedDeviceService(repo)
+	rec, _ := testAudit(t)
+	svc, err := NewUserTrustedDeviceService(repo, rec)
+	require.NoError(t, err)
 
 	got, err := svc.ListDevices(context.Background(), 42)
 

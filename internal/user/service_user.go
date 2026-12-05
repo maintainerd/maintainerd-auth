@@ -637,6 +637,9 @@ func (s *userService) Update(ctx context.Context, userUUID uuid.UUID, tenantID i
 		if err := assertCanManageUser(ctx, txUserRepo, updaterUser, user, tenantID); err != nil {
 			return err
 		}
+		if err := refuseActivationWhileDeletionPending(user, status); err != nil {
+			return err
+		}
 		capturedActorID = updaterUser.UserID
 
 		// Check if username is taken by another user in the same tenant
@@ -898,6 +901,9 @@ func (s *userService) SetStatus(ctx context.Context, userUUID uuid.UUID, tenantI
 		return nil, err
 	}
 	if err := assertCanManageUser(ctx, s.userRepo, updaterUser, user, tenantID); err != nil {
+		return nil, err
+	}
+	if err := refuseActivationWhileDeletionPending(user, status); err != nil {
 		return nil, err
 	}
 

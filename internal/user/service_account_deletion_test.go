@@ -318,3 +318,57 @@ func TestAccountDeletionCancelURL(t *testing.T) {
 	assert.True(t, strings.HasPrefix(got, "https://acme."), got)
 	assert.True(t, strings.HasSuffix(got, "/account/deletion/cancel?token=a%2Bb%2Fc"), got)
 }
+
+// D1 review: re-enabling a pending-deletion account through an admin status
+// change would leave the erasure scheduled; every path that sets a user
+// active refuses with 409 so Cancel stays the only way back. REST and gRPC
+// reach these through the same two service methods.
+func TestUserService_ActivationRefusedWhileDeletionPending(t *testing.T) {
+	scheduled := time.Now().AddDate(0, 0, 3)
+	pendingTarget := func() *User {
+		return &User{UserID: 1, Username: "u", Status: shared.StatusInactive, DeletionScheduledFor: &scheduled,
+			UserIdentities: []UserIdentity{{TenantID: 1, Tenant: &Tenant{TenantID: 1}}}}
+	}
+	repo := func(setStatus *bool) *mockUserRepo {
+		ur, _, _, _, _, _, _ := defaultMocks()
+		calls := 0
+		ur.findByUUIDFn = func(any, ...string) (*User, error) {
+			calls++
+			if calls == 1 {
+				return pendingTarget(), nil
+			}
+			return userWithAccess(2, 1), nil
+		}
+		ur.setStatusFn = func(uuid.UUID, string) error { *setStatus = true; return nil }
+		return ur
+	}
+
+	t.Run("SetStatus (PATCH /users/{uuid}/status, gRPC SetStatus)", func(t *testing.T) {
+		var wrote bool
+		_, ui, urr, rr, tr, idp, cr := defaultMocks()
+		_, svc := fullUserSvc(t, repo(&wrote), ui, urr, rr, tr, idp, cr)
+		_, err := svc.SetStatus(context.Background(), uuid.New(), 1, shared.StatusActive, uuid.New())
+		var conflict *apperror.ConflictError
+		require.ErrorAs(t, err, &conflict)
+		assert.Contains(t, err.Error(), "a deletion is scheduled for this account; cancel it first")
+		assert.False(t, wrote)
+	})
+
+	t.Run("Update (PUT /users/{uuid}, gRPC Update)", func(t *testing.T) {
+		var wrote bool
+		_, ui, urr, rr, tr, idp, cr := defaultMocks()
+		_, mock, svc := fullUserSvcWithMock(t, repo(&wrote), ui, urr, rr, tr, idp, cr)
+		mock.ExpectBegin()
+		mock.ExpectRollback()
+		_, err := svc.Update(context.Background(), uuid.New(), 1, "u", nil, nil, shared.StatusActive, nil, uuid.New())
+		var conflict *apperror.ConflictError
+		require.ErrorAs(t, err, &conflict)
+		assert.Contains(t, err.Error(), "cancel it first")
+		require.NoError(t, mock.ExpectationsWereMet())
+	})
+
+	t.Run("a non-active status is still allowed", func(t *testing.T) {
+		assert.NoError(t, refuseActivationWhileDeletionPending(pendingTarget(), shared.StatusSuspended))
+		assert.NoError(t, refuseActivationWhileDeletionPending(&User{}, shared.StatusActive))
+	})
+}

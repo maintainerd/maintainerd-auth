@@ -37,6 +37,16 @@ const accountDeletionCancelPath = "/account/deletion/cancel"
 // unknown, expired, spent or too-late tokens look the same (no oracle).
 var errDeletionCancelInvalid = apperror.NewUnauthorized("invalid or expired cancellation link")
 
+// refuseActivationWhileDeletionPending stops an admin status change from
+// re-enabling an account whose erasure is still scheduled: it would be erased
+// anyway. Cancelling the deletion is the one way back.
+func refuseActivationWhileDeletionPending(user *User, status string) error {
+	if status == shared.StatusActive && user.DeletionScheduledFor != nil {
+		return apperror.NewConflict("a deletion is scheduled for this account; cancel it first")
+	}
+	return nil
+}
+
 // AccountDeletionResult says when the account is erased.
 type AccountDeletionResult struct {
 	ScheduledFor time.Time

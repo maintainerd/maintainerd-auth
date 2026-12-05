@@ -220,4 +220,19 @@ describe("UserHeader", () => {
     await waitFor(() => expect(showErrorMock).toHaveBeenCalledWith(err))
     expect(navigateMock).not.toHaveBeenCalledWith("/users")
   })
+
+  // D1 review: activating a pending-deletion account answers 409; the admin
+  // sees the server's message telling them to cancel the deletion first.
+  it("shows the 409 when activation is refused for a pending deletion", async () => {
+    const u = user()
+    const err = new Error("a deletion is scheduled for this account; cancel it first")
+    updateStatusMutateAsync.mockRejectedValueOnce(err)
+    setup({ status: "inactive", deletion_scheduled_for: "2026-12-19T10:00:00Z" })
+    await u.click(getActionsButton())
+    await u.click(await screen.findByText("Activate User"))
+    await u.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Activate" }))
+
+    await waitFor(() => expect(showErrorMock).toHaveBeenCalledWith(err))
+    expect(showSuccessMock).not.toHaveBeenCalled()
+  })
 })

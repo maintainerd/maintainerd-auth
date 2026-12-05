@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (done: typed `auditlog.Recorder` with `Change{Before,After}`, required by the workload-identity-federation, invite, tenant (tenant, member, setting), idp (provider, registration flow, federation) and iam (api, permission, policy, role, service) services. Open: rows 2, 6, 11–17 still audit from handlers or not at all, the in-transaction write, and the gRPC interceptor as a backstop only) |
+| Status | 🟨 Partial (done: typed `auditlog.Recorder` with `Change{Before,After}`, required by the workload-identity-federation, invite, tenant (tenant, member, setting), idp (provider, registration flow, federation), iam (api, permission, policy, role, service), client and user-setting services. Open: row 6 (user ×6 and mfa still audit from handlers), rows 11–17, the in-transaction write, and the gRPC interceptor as a backstop only) |
 | Type | Security-relevant design · Consistency |
 | Severity | High |
 | Confidence | Confirmed |
@@ -46,13 +46,13 @@ TARGET-ARCHITECTURE R17. Use one `Auditor` port (kernel interface in `auditlog`)
 | # | File / package | Current style | Status |
 |---|---|---|---|
 | 1 | `internal/iam/handler_{api,permission,policy,role,service}.go` | handler `logAudit` copy + `SetAuditLogger` | ✅ Done |
-| 2 | `internal/client/handler_client.go:32`, `handler_client_role.go` | handler `logAudit` copy (15 hand-built `changes` JSON) | ⬜ Todo |
+| 2 | `internal/client/handler_client.go:32`, `handler_client_role.go` | handler `logAudit` copy (15 hand-built `changes` JSON) | ✅ Done |
 | 3 | `internal/tenant/handler_tenant.go`, `handler_member.go`, `handler_setting.go` | handler `logAudit` copy | ✅ Done |
 | 4 | `internal/idp/handler_provider.go`, `handler_registration_flow.go`, `handler_federation.go` | handler `logAudit` copy | ✅ Done |
 | 5 | `internal/invite/handler_invite.go` | handler `logAudit` copy | ✅ Done |
-| 6 | `internal/user/handler_user.go`, `handler_account.go`, `handler_profile.go:56`, `handler_setting.go`, `handler_user_consent.go`, `handler_user_trusted_device.go`, `handler_data_erasure.go` | 7 handler `logAudit` copies | ⬜ Todo |
+| 6 | `internal/user/handler_user.go`, `handler_account.go`, `handler_profile.go:56`, `handler_setting.go`, `handler_user_consent.go`, `handler_user_trusted_device.go`, `handler_data_erasure.go` | 7 handler `logAudit` copies | 🟨 Partial (`handler_setting.go` done) |
 | 7 | `internal/federation/handler_workload_identity_federation.go` | handler `logAudit` copy (was unwired until recently) | ✅ Done |
-| 8 | `internal/server/handlers.go:157-192` | 20 `SetAuditLogger` calls by hand | 🟨 Partial (9 left) |
+| 8 | `internal/server/handlers.go:157-192` | 20 `SetAuditLogger` calls by hand | 🟨 Partial (7 left) |
 | 9 | `internal/server/grpc_audit_interceptor.go` | single interceptor (good shape, wrong layer) | 🟨 Partial |
 | 10 | `internal/secpolicy/service_setting.go:290-343`, `repository_settings_audit.go` | separate `security_settings_audit` table, in-tx (good shape, separate store) | 🟨 Partial |
 | 11 | `internal/mfa/service_mfa.go:850-901` (`AdminResetMFA*`) | privileged admin action recorded only as an auth event | ⬜ Todo |
@@ -162,5 +162,31 @@ Branch `arc-group-1` (third pass). Row 1 (iam) done, with the recipe of the earl
 - `TestRoleService_ChangeRolePolicy` asserts the attach and detach rows with their payload, and no row on every refused path. It replaces the handler-level audit assertions in `TestRoleHandler_AttachDetachPolicy`.
 - `tests/arch`: `TestHandlersDoNotWriteAudit` allow-list −5; setter-injection allow-list −5; `TestConstructorsTakeNoVariadicDeps` allow-list −5.
 - Unit: iam, auditlog, app, server, cmd/server, tests/arch. Integration tests touched (`TestAPIIdentifier_UniqueAcrossTenants`, the role-policy test in `tests/integration/repository`) are vetted with `-tags integration` but were not run: no Docker here. The route golden is unchanged.
+
+**DB:** none
+
+## Fix 2026-12-05
+Branch `arc-group-1` (fourth pass). Row 2 (client) done and row 6 started (user setting), with the recipe of the earlier passes: the service takes a required `*auditlog.Recorder`, records after a successful write, and the handler's `logAudit` and `SetAuditLogger` are deleted.
+- `NewClientService(ClientServiceDeps)` replaces the 15-argument positional constructor and returns an error when `Audit` is nil. The variadic cache invalidator became `ClientServiceDeps.CacheInvalidator`; `firstCacheInvalidator` is deleted.
+- Client actions recorded, same names, resource types, ids and tenants as the handler wrote: `create|update|set_status|rotate_secret|delete|add_apis|remove_api|add_api_permissions|remove_api_permission|add_connection|update_connection|remove_connection|assign_role|remove_role` on `client`, and `create|update|delete` on `client_uri` (`update` covers both a single URI update and the replace-all call, as before).
+- `NewUserSettingService(db, repo, userRepo, audit)` records `user_setting.create_or_update` and `user_setting.delete`. The tenant is the request's, or 0 on a route without one, as the handler wrote it.
+- Row 8: the `h.client` and `h.userSetting` `SetAuditLogger` calls are gone (7 left). Both services are built once in `internal/app/services.go` with the shared recorder.
+- **Audit content changes.** Only the `changes` JSON and one resource id change:
+  - A client or client-URI update row carries `{"after":…}`. It used to carry `{"update":<request>,"after":…}`. The after-state is the same response DTO as before.
+  - Set-status, rotate-secret, remove-api, remove-api-permission, remove-connection and role rows carry `{"after":{…}}`. They used to carry `{"update":{…}}`. The keys inside are the same.
+  - add-apis, add-api-permissions, add-connection and update-connection rows carry `{"after":{…}}` built from the service arguments with the request's JSON keys. They used to carry `{"update":<request>}`. add-api-permissions adds `api_id` (it was only in the URL); update-connection adds `connection_id`; add-connection records the resolved `enabled` (an omitted field is `true`, which is what was stored).
+  - **Fix:** a client-URI create row now names the URI just written. The handler named `(*ClientURIs)[0]`, the client's first URI, which is a different row whenever the client already had one.
+  - Create, delete and the replace-all URI rows are unchanged. The user-setting rows are unchanged.
+  - Client writes over **gRPC** now also get this detailed row, next to the interceptor's floor row. This is additive, as for iam and tenant. User settings have no gRPC surface.
+- Unchanged: a refused or failed call writes no detailed row (the route backstop's floor row records it). The actor comes from the verified request context, which is where the handler read it.
+- shortcut: the row is still written after the write, not inside its transaction (same limit as the earlier passes).
+- Left: user ×6 (account, profile, user, consent, trusted device, data erasure; 48 `logAudit` calls, several of them failure rows) and mfa — the `TestHandlersDoNotWriteAudit` allow-list, now 7; rows 11–17; the interceptor as a pure backstop.
+
+**Tests:**
+- `TestNewClientService_RequiresAnAuditRecorder` and `TestClientService_RecordsAudit` (`internal/client/audit_test.go`): set-status payload, a failed write records nothing, the URI-create row names the created URI, role assign/remove rows, and no row on a refused or failed role change.
+- `TestUserSettingService_RecordsAudit`: the delete row under the request tenant, no row when the setting is another user's, and the nil-recorder refusal.
+- Test call sites moved mechanically to `newTestClientService` (positional, supplies a discarding recorder) and `newUserSettingSvcDB`.
+- `tests/arch`: `TestHandlersDoNotWriteAudit` allow-list −2; setter-injection allow-list −2 (`ClientHandler.SetAuditLogger`, `UserSettingHandler.SetAuditLogger`); `TestConstructorsTakeNoVariadicDeps` allow-list −1 (`NewClientService`).
+- Unit: client, user, auditlog, app, server, cmd/server, tests/arch. `go vet -tags integration ./tests/integration/...` and `-tags e2e ./tests/e2e/` are clean; no integration test touches these constructors. The route golden is unchanged.
 
 **DB:** none

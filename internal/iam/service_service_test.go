@@ -665,8 +665,11 @@ func TestServiceService_AssignPolicy(t *testing.T) {
 				return &Policy{PolicyID: 2, PolicyUUID: polUUID}, nil
 			},
 		})
+		inv := &recordingAuthzInvalidator{}
+		SetServiceAuthzInvalidator(svc, inv)
 		err := svc.AssignPolicy(context.Background(), svcUUID, polUUID, tid, nil)
 		require.NoError(t, err)
+		assert.Equal(t, 1, inv.policySets, "the PDP's cached policy sets are retired (D3)")
 	})
 }
 
@@ -820,8 +823,11 @@ func TestServiceService_RemovePolicy(t *testing.T) {
 				return &Policy{PolicyID: 2, PolicyUUID: polUUID}, nil
 			},
 		})
+		inv := &recordingAuthzInvalidator{}
+		SetServiceAuthzInvalidator(svc, inv)
 		err := svc.RemovePolicy(context.Background(), svcUUID, polUUID, tid, nil)
 		require.NoError(t, err)
+		assert.Equal(t, 1, inv.policySets, "the PDP's cached policy sets are retired (D3)")
 	})
 }
 

@@ -103,6 +103,7 @@ func (s *roleService) changeRolePolicy(ctx context.Context, roleUUID, policyUUID
 		Result:      authevent.AuthEventResultSuccess,
 		Description: ptr.Ptr(verb + ": " + roleName),
 	})
+	s.authzInvalidator.InvalidatePolicySets(ctx)
 	span.SetStatus(codes.Ok, "")
 	return nil
 }

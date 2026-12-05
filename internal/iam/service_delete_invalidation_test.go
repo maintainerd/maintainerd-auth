@@ -80,7 +80,7 @@ func TestDeleteInvalidatesHoldersOfRemovedPermissions(t *testing.T) {
 func TestDBAuthorizationTokenInvalidator_InvalidateAPIChange(t *testing.T) {
 	db, mock := newMockGormDB(t)
 	cacheInvalidator := &recordingInvalidator{}
-	invalidator := NewDBAuthorizationTokenInvalidator(db, cacheInvalidator)
+	invalidator := NewDBAuthorizationTokenInvalidator(db, cacheInvalidator, nil)
 
 	mock.ExpectQuery(`SELECT DISTINCT "role_permissions"."role_id" FROM "role_permissions" JOIN permissions ON permissions.permission_id = role_permissions.permission_id WHERE permissions.api_id IN \(\$1,\$2\)`).
 		WithArgs(int64(4), int64(5)).

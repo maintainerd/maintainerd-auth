@@ -414,9 +414,12 @@ func TestPolicyService_Update(t *testing.T) {
 			findByUUIDAndTenantIDFn: func(_ uuid.UUID, _ int64) (*Policy, error) { return p, nil },
 		}
 		svc := NewPolicyService(db, policyRepo, &mockServiceRepo{}, &mockAPIRepo{}, nil)
+		inv := &recordingAuthzInvalidator{}
+		SetPolicyAuthzInvalidator(svc, inv)
 		result, err := svc.Update(context.Background(), policyUUID, tenantID, "read-only", nil, nil, "v1", shared.StatusActive, PolicyChangeContext{})
 		require.NoError(t, err)
 		assert.Equal(t, "read-only", result.Name)
+		assert.Equal(t, 1, inv.policySets, "the PDP's cached policy sets are retired (D3)")
 	})
 
 	t.Run("success name changed no conflict → commit", func(t *testing.T) {
@@ -539,9 +542,12 @@ func TestPolicyService_SetStatusByUUID(t *testing.T) {
 			},
 		}
 		svc := NewPolicyService(db, policyRepo, &mockServiceRepo{}, &mockAPIRepo{}, nil)
+		inv := &recordingAuthzInvalidator{}
+		SetPolicyAuthzInvalidator(svc, inv)
 		result, err := svc.SetStatusByUUID(context.Background(), policyUUID, tenantID, shared.StatusInactive, nil)
 		require.NoError(t, err)
 		assert.Equal(t, shared.StatusInactive, result.Status)
+		assert.Equal(t, 1, inv.policySets, "the PDP's cached policy sets are retired (D3)")
 	})
 }
 
@@ -622,9 +628,12 @@ func TestPolicyService_DeleteByUUID(t *testing.T) {
 			findByUUIDAndTenantIDFn: func(_ uuid.UUID, _ int64) (*Policy, error) { return p, nil },
 		}
 		svc := NewPolicyService(db, policyRepo, &mockServiceRepo{}, &mockAPIRepo{}, nil)
+		inv := &recordingAuthzInvalidator{}
+		SetPolicyAuthzInvalidator(svc, inv)
 		result, err := svc.DeleteByUUID(context.Background(), policyUUID, tenantID)
 		require.NoError(t, err)
 		assert.Equal(t, p.Name, result.Name)
+		assert.Equal(t, 1, inv.policySets, "the PDP's cached policy sets are retired (D3)")
 	})
 }
 

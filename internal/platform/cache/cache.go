@@ -267,12 +267,57 @@ func (c *Cache) InvalidateAllUsers(ctx context.Context) {
 	span.SetStatus(codes.Ok, "")
 }
 
-// bumpGeneration increments a generation counter and refreshes its TTL.
+// bumpGeneration increments a generation counter and refreshes its TTL. A
+// user's cached context changing (role assignment, membership, status) can
+// change their resolved policy set too, so it also retires every cached set.
 func (c *Cache) bumpGeneration(ctx context.Context, key string) {
 	pipe := c.rdb.TxPipeline()
 	pipe.Incr(ctx, key)
 	pipe.Expire(ctx, key, userContextGenTTL)
+	pipe.Incr(ctx, policySetGenKey)
 	_, _ = pipe.Exec(ctx)
+}
+
+// ---------------------------------------------------------------------------
+// Policy sets — the PDP's resolved policies per principal (D3)
+// ---------------------------------------------------------------------------
+
+// policySetGenKey is the one version every cached policy set is keyed under.
+// It never expires: an expired counter would read as an old value again.
+//
+// shortcut: one deployment-wide version, so an IAM change in any tenant
+// refreshes every tenant's cached sets; move to per-tenant counters if IAM
+// churn shows up as PDP database load.
+const policySetGenKey = "pdp:gen"
+
+func policySetKey(gen, key string) string { return "pdp:set:" + gen + ":" + key }
+
+// PolicySetGeneration returns the current policy-set version. ok is false when
+// Redis could not be read; callers then skip the cache.
+func (c *Cache) PolicySetGeneration(ctx context.Context) (string, bool) {
+	gen, err := c.rdb.Get(ctx, policySetGenKey).Result()
+	if err == redis.Nil {
+		return "0", true
+	}
+	return gen, err == nil
+}
+
+// GetPolicySet returns the policy set cached under gen, if any.
+func (c *Cache) GetPolicySet(ctx context.Context, gen, key string) ([]byte, bool) {
+	raw, err := c.rdb.Get(ctx, policySetKey(gen, key)).Bytes()
+	return raw, err == nil
+}
+
+// SetPolicySet caches a policy set under gen. Errors are dropped: the cache is
+// an optimisation and a failed write only costs the next reader a DB read.
+func (c *Cache) SetPolicySet(ctx context.Context, gen, key string, raw []byte, ttl time.Duration) {
+	_ = c.rdb.Set(ctx, policySetKey(gen, key), raw, ttl).Err()
+}
+
+// InvalidatePolicySets retires every cached policy set (a policy document,
+// role-policy or service-policy change).
+func (c *Cache) InvalidatePolicySets(ctx context.Context) {
+	_ = c.rdb.Incr(ctx, policySetGenKey).Err()
 }
 
 // ---------------------------------------------------------------------------

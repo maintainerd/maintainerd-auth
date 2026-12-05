@@ -63,6 +63,12 @@ var (
 	// abandoned provision fail closed on its own; re-provisioning is a restart.
 	SetupWindowTTL time.Duration
 
+	// PDPPolicyCacheTTL (PDP_POLICY_CACHE_TTL) is how long the PDP may serve a
+	// principal's resolved policy set from Redis. Invalidation retires a set at
+	// once; the TTL is the backstop for a lost invalidation, so it is capped at
+	// maxPDPPolicyCacheTTL (D3). 0 disables the cache.
+	PDPPolicyCacheTTL time.Duration
+
 	// Application Encryption Key (AES-256)
 	AppEncryptionKey []byte
 
@@ -233,6 +239,9 @@ func Init() error {
 		// exists to prevent. Disabling it has to be a deliberate, documented value,
 		// not a typo that silently removes the bound.
 		return fmt.Errorf("SETUP_WINDOW_TTL must be positive (got %s)", SetupWindowTTL)
+	}
+	if PDPPolicyCacheTTL, err = parsePDPPolicyCacheTTL(GetEnvOrDefault("PDP_POLICY_CACHE_TTL", "60s")); err != nil {
+		return err
 	}
 	if ControlPlaneEnabled {
 		// Not an operator choice. The channel that can create tenants, services and
@@ -520,6 +529,21 @@ func checkEncryptionKeyMaterial(appEnv string, key []byte) error {
 		}
 	}
 	return fmt.Errorf("APP_ENCRYPTION_KEY is printable text, not random key material; generate one with: openssl rand -base64 32, set as base64:<value>")
+}
+
+// maxPDPPolicyCacheTTL caps how long a lost invalidation can keep a revoked
+// grant alive in the PDP cache (D3: no longer than 60 seconds).
+const maxPDPPolicyCacheTTL = 60 * time.Second
+
+func parsePDPPolicyCacheTTL(raw string) (time.Duration, error) {
+	ttl, err := time.ParseDuration(strings.TrimSpace(raw))
+	if err != nil {
+		return 0, fmt.Errorf("PDP_POLICY_CACHE_TTL is not a valid duration: %w", err)
+	}
+	if ttl < 0 || ttl > maxPDPPolicyCacheTTL {
+		return 0, fmt.Errorf("PDP_POLICY_CACHE_TTL must be between 0 (cache off) and %s (got %s)", maxPDPPolicyCacheTTL, ttl)
+	}
+	return ttl, nil
 }
 
 func checkTrustAllProxies(appEnv, value string) error {

@@ -25,7 +25,7 @@ func (r *recordingInvalidator) InvalidateTenant(context.Context, int64)        {
 func TestDBAuthorizationTokenInvalidator_InvalidateRoleChange(t *testing.T) {
 	db, mock := newMockGormDB(t)
 	cacheInvalidator := &recordingInvalidator{}
-	invalidator := NewDBAuthorizationTokenInvalidator(db, cacheInvalidator)
+	invalidator := NewDBAuthorizationTokenInvalidator(db, cacheInvalidator, nil)
 
 	mock.ExpectQuery(`SELECT DISTINCT "user_id" FROM "user_roles" WHERE role_id IN \(\$1\)`).
 		WithArgs(int64(7)).
@@ -47,7 +47,7 @@ func TestDBAuthorizationTokenInvalidator_InvalidateRoleChange(t *testing.T) {
 func TestDBAuthorizationTokenInvalidator_EdgeCases(t *testing.T) {
 	t.Run("constructor uses nop invalidator when nil", func(t *testing.T) {
 		db, _ := newMockGormDB(t)
-		got := NewDBAuthorizationTokenInvalidator(db, nil)
+		got := NewDBAuthorizationTokenInvalidator(db, nil, nil)
 		assert.NotNil(t, got)
 	})
 
@@ -66,7 +66,7 @@ func TestDBAuthorizationTokenInvalidator_EdgeCases(t *testing.T) {
 
 	t.Run("role lookup error is returned", func(t *testing.T) {
 		db, mock := newMockGormDB(t)
-		invalidator := NewDBAuthorizationTokenInvalidator(db, nil)
+		invalidator := NewDBAuthorizationTokenInvalidator(db, nil, nil)
 		mock.ExpectQuery(`SELECT DISTINCT "user_id" FROM "user_roles".*`).
 			WillReturnError(errors.New("pluck error"))
 
@@ -78,7 +78,7 @@ func TestDBAuthorizationTokenInvalidator_EdgeCases(t *testing.T) {
 
 	t.Run("permission lookup error is returned", func(t *testing.T) {
 		db, mock := newMockGormDB(t)
-		invalidator := NewDBAuthorizationTokenInvalidator(db, nil)
+		invalidator := NewDBAuthorizationTokenInvalidator(db, nil, nil)
 		mock.ExpectQuery(`SELECT DISTINCT "role_id" FROM "role_permissions".*`).
 			WillReturnError(errors.New("pluck error"))
 
@@ -90,7 +90,7 @@ func TestDBAuthorizationTokenInvalidator_EdgeCases(t *testing.T) {
 
 	t.Run("permission change with no roles is noop after lookup", func(t *testing.T) {
 		db, mock := newMockGormDB(t)
-		invalidator := NewDBAuthorizationTokenInvalidator(db, nil)
+		invalidator := NewDBAuthorizationTokenInvalidator(db, nil, nil)
 		mock.ExpectQuery(`SELECT DISTINCT "role_id" FROM "role_permissions".*`).
 			WillReturnRows(sqlmock.NewRows([]string{"role_id"}))
 

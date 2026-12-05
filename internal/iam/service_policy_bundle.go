@@ -8,6 +8,7 @@ import (
 	"errors"
 	"log/slog"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -42,17 +43,64 @@ type serviceAuthorizationService struct {
 	serviceRepo       ServiceRepository
 	servicePolicyRepo ServicePolicyRepository
 	rolePolicyRepo    RolePolicyRepository
+	policySets        PolicySetCache // nil or policySetTTL <= 0: every decision reads the database
+	policySetTTL      time.Duration
 	clock             func() time.Time
 }
 
 // NewServiceAuthorizationService creates the IAM enforcement service.
-func NewServiceAuthorizationService(serviceRepo ServiceRepository, servicePolicyRepo ServicePolicyRepository, rolePolicyRepo RolePolicyRepository) ServiceAuthorizationService {
+// policySets caches each principal's resolved policy set for at most
+// policySetTTL (PDP_POLICY_CACHE_TTL); nil or 0 disables the cache.
+func NewServiceAuthorizationService(serviceRepo ServiceRepository, servicePolicyRepo ServicePolicyRepository, rolePolicyRepo RolePolicyRepository, policySets PolicySetCache, policySetTTL time.Duration) ServiceAuthorizationService {
 	return &serviceAuthorizationService{
 		serviceRepo:       serviceRepo,
 		servicePolicyRepo: servicePolicyRepo,
 		rolePolicyRepo:    rolePolicyRepo,
+		policySets:        policySets,
+		policySetTTL:      policySetTTL,
 		clock:             time.Now,
 	}
+}
+
+// resolvedPolicySet is what the PDP caches per principal: the parsed active
+// documents and their version, never a decision (D3).
+type resolvedPolicySet struct {
+	Service  string           `json:"service,omitempty"`
+	Version  string           `json:"version"`
+	Policies []PolicyDocument `json:"policies"`
+}
+
+func policySetCacheKey(tenantID int64, principalType, principal string) string {
+	return strconv.FormatInt(tenantID, 10) + ":" + principalType + ":" + principal
+}
+
+// resolvePolicySet serves a principal's policy set from the cache under the
+// current version, or loads it from the database and caches it under the
+// version read BEFORE the load, so an invalidation that lands during the load
+// leaves the entry under a retired version. Any cache failure falls through
+// to the database; a load error is returned, never turned into a set.
+func (s *serviceAuthorizationService) resolvePolicySet(ctx context.Context, key string, load func() (*resolvedPolicySet, error)) (*resolvedPolicySet, error) {
+	if s.policySets == nil || s.policySetTTL <= 0 {
+		return load()
+	}
+	gen, ok := s.policySets.PolicySetGeneration(ctx)
+	if !ok {
+		return load()
+	}
+	if raw, hit := s.policySets.GetPolicySet(ctx, gen, key); hit {
+		var set resolvedPolicySet
+		if err := json.Unmarshal(raw, &set); err == nil {
+			return &set, nil
+		}
+	}
+	set, err := load()
+	if err != nil {
+		return nil, err
+	}
+	if raw, err := json.Marshal(set); err == nil {
+		s.policySets.SetPolicySet(ctx, gen, key, raw, s.policySetTTL)
+	}
+	return set, nil
 }
 
 func (s *serviceAuthorizationService) PolicyBundle(ctx context.Context, identity ServiceIdentity) (*PolicyBundle, string, error) {
@@ -64,29 +112,34 @@ func (s *serviceAuthorizationService) PolicyBundle(ctx context.Context, identity
 	if identity.TenantID <= 0 {
 		return nil, "", apperror.NewForbidden("this token is not bound to a tenant")
 	}
-	service, err := s.serviceRepo.FindByNameAndTenantID(ctx, identity.ServiceName, identity.TenantID)
-	if err != nil {
-		return nil, "", err
-	}
-	if service == nil || service.Status != shared.StatusActive {
-		return nil, "", apperror.NewNotFoundWithReason("service principal not found or inactive")
-	}
-
-	policies, err := s.servicePolicyRepo.FindPoliciesByServiceID(ctx, service.ServiceID)
-	if err != nil {
-		return nil, "", err
-	}
-
-	docs, version, err := activePolicyDocuments(policies)
+	key := policySetCacheKey(identity.TenantID, PrincipalTypeService, identity.ServiceName)
+	set, err := s.resolvePolicySet(ctx, key, func() (*resolvedPolicySet, error) {
+		service, err := s.serviceRepo.FindByNameAndTenantID(ctx, identity.ServiceName, identity.TenantID)
+		if err != nil {
+			return nil, err
+		}
+		if service == nil || service.Status != shared.StatusActive {
+			return nil, apperror.NewNotFoundWithReason("service principal not found or inactive")
+		}
+		policies, err := s.servicePolicyRepo.FindPoliciesByServiceID(ctx, service.ServiceID)
+		if err != nil {
+			return nil, err
+		}
+		docs, version, err := activePolicyDocuments(policies)
+		if err != nil {
+			return nil, err
+		}
+		return &resolvedPolicySet{Service: service.Name, Version: version, Policies: docs}, nil
+	})
 	if err != nil {
 		return nil, "", err
 	}
 	return &PolicyBundle{
-		Service:     service.Name,
-		Version:     version,
-		Policies:    docs,
+		Service:     set.Service,
+		Version:     set.Version,
+		Policies:    set.Policies,
 		GeneratedAt: s.clock().UTC(),
-	}, `"` + version + `"`, nil
+	}, `"` + set.Version + `"`, nil
 }
 
 // activePolicyDocuments parses a principal's active policies and versions the
@@ -125,11 +178,22 @@ func (s *serviceAuthorizationService) userPolicies(ctx context.Context, req Auth
 	if s.rolePolicyRepo == nil {
 		return nil, "", apperror.NewInternal("user principals are not wired", nil)
 	}
-	policies, err := s.rolePolicyRepo.FindPoliciesByUserUUID(ctx, userUUID, req.TenantID)
+	key := policySetCacheKey(req.TenantID, PrincipalTypeUser, userUUID.String())
+	set, err := s.resolvePolicySet(ctx, key, func() (*resolvedPolicySet, error) {
+		policies, err := s.rolePolicyRepo.FindPoliciesByUserUUID(ctx, userUUID, req.TenantID)
+		if err != nil {
+			return nil, err
+		}
+		docs, version, err := activePolicyDocuments(policies)
+		if err != nil {
+			return nil, err
+		}
+		return &resolvedPolicySet{Version: version, Policies: docs}, nil
+	})
 	if err != nil {
 		return nil, "", err
 	}
-	return activePolicyDocuments(policies)
+	return set.Policies, set.Version, nil
 }
 
 func (s *serviceAuthorizationService) Authorize(ctx context.Context, req AuthzRequest) Decision {

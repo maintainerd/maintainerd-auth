@@ -1119,3 +1119,13 @@ func (m *mockHistoryRepo) FindByPolicyIDAndVersion(_ context.Context, policyID i
 	}
 	return nil, nil
 }
+
+func (failingAuthorizationTokenInvalidator) InvalidatePolicySets(context.Context) {}
+
+// recordingAuthzInvalidator counts the PDP policy-set invalidations (D3).
+type recordingAuthzInvalidator struct {
+	noopAuthorizationTokenInvalidator
+	policySets int
+}
+
+func (r *recordingAuthzInvalidator) InvalidatePolicySets(context.Context) { r.policySets++ }

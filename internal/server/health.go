@@ -1,7 +1,6 @@
 package server
 
 import (
-	"encoding/json"
 	"log/slog"
 	"net/http"
 	"sync/atomic"
@@ -9,6 +8,7 @@ import (
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
+	resp "github.com/maintainerd/maintainerd-auth/internal/platform/response"
 )
 
 type healthResponse struct {
@@ -41,15 +41,15 @@ type dependencyStatus struct {
 }
 
 func handleHealth(w http.ResponseWriter, _ *http.Request) {
-	writeJSON(w, http.StatusOK, healthResponse{Status: "ok"})
+	resp.JSON(w, http.StatusOK, healthResponse{Status: "ok"})
 }
 
 func handleHealthz(w http.ResponseWriter, _ *http.Request) {
-	writeJSON(w, http.StatusOK, healthResponse{Status: "ok"})
+	resp.JSON(w, http.StatusOK, healthResponse{Status: "ok"})
 }
 
 func handleLivez(w http.ResponseWriter, _ *http.Request) {
-	writeJSON(w, http.StatusOK, healthResponse{
+	resp.JSON(w, http.StatusOK, healthResponse{
 		Status:  "ok",
 		Version: config.AppVersion,
 	})
@@ -60,7 +60,7 @@ func handleLivez(w http.ResponseWriter, _ *http.Request) {
 func handleReady(application *Application, detail bool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if draining.Load() {
-			writeJSON(w, http.StatusServiceUnavailable, healthResponse{Status: "not ready", Reason: "shutting down"})
+			resp.JSON(w, http.StatusServiceUnavailable, healthResponse{Status: "not ready", Reason: "shutting down"})
 			return
 		}
 		ctx := r.Context()
@@ -106,19 +106,13 @@ func handleReady(application *Application, detail bool) http.HandlerFunc {
 		}
 
 		if !detail {
-			writeJSON(w, httpStatus, healthResponse{Status: status})
+			resp.JSON(w, httpStatus, healthResponse{Status: status})
 			return
 		}
-		writeJSON(w, httpStatus, healthResponse{
+		resp.JSON(w, httpStatus, healthResponse{
 			Status:     status,
 			Version:    config.AppVersion,
 			Dependency: deps,
 		})
 	}
-}
-
-func writeJSON(w http.ResponseWriter, status int, v any) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(v)
 }

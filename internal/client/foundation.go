@@ -16,13 +16,6 @@ type PaginatedResponseDTO[T any] = pagination.PaginatedResponseDTO[T]
 type SuccessResponseDTO = pagination.SuccessResponseDTO
 type AuthEventService = authevent.AuthEventService
 
-func coalesceAuthEventService(svc authevent.AuthEventService) authevent.AuthEventService {
-	if svc != nil {
-		return svc
-	}
-	return authevent.NoopService()
-}
-
 const (
 	SortOrderAsc  = pagination.SortOrderAsc
 	SortOrderDesc = pagination.SortOrderDesc

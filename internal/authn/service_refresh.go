@@ -362,8 +362,8 @@ func (s *loginService) rejectRefreshReuse(ctx context.Context, refreshToken stri
 		_ = s.jtiDenylist.DenyJTI(ctx, refreshFamilyKey(familyID), ttl)
 		security.LogSecurityEvent(security.SecurityEvent{
 			EventType: "refresh_token_reuse",
-			UserID:    stringClaim(claims, "sub"),
-			ClientID:  stringClaim(claims, "client_id"),
+			UserID:    middleware.StringClaim(claims, "sub"),
+			ClientID:  middleware.StringClaim(claims, "client_id"),
 			ClientIP:  middleware.ClientIPFromContext(ctx),
 			UserAgent: middleware.UserAgentFromContext(ctx),
 			Timestamp: time.Now(),
@@ -400,11 +400,6 @@ func refreshUsedKey(jti string) string { return "rtused:" + strings.TrimSpace(jt
 func refreshGraceKey(jti string) string { return "rtgrace:" + strings.TrimSpace(jti) }
 
 func refreshFamilyKey(familyID string) string { return "rtfam:" + strings.TrimSpace(familyID) }
-
-func stringClaim(claims jwtlib.MapClaims, key string) string {
-	value, _ := claims[key].(string)
-	return value
-}
 
 // sessionIDFromAccessToken extracts the sid claim from a (typically expired)
 // access token without verifying its signature or expiry. This lets

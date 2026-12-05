@@ -17,6 +17,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/valid"
 	"github.com/maintainerd/maintainerd-auth/internal/secpolicy"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"go.opentelemetry.io/otel/attribute"
@@ -233,7 +234,7 @@ func NewUserService(
 		userTokenRepo:        userTokenRepo,
 		securitySettingRepo:  securitySettingRepo,
 		passwordHistoryRepo:  passwordHistoryRepo,
-		authEventService:     coalesceAuthEventService(authEventService),
+		authEventService:     authevent.OrNoop(authEventService),
 		eventService:         eventService,
 	}
 }
@@ -388,7 +389,7 @@ func (s *userService) Create(ctx context.Context, username string, email *string
 	// The admin and gRPC create paths apply the same username rule as
 	// registration and rename, so no path can mint an email-shaped username
 	// that captures someone's email login (IDP-013).
-	if err := validateUsernameCharset(username); err != nil {
+	if err := valid.UsernameCharset(username); err != nil {
 		return nil, apperror.NewValidation(err.Error())
 	}
 
@@ -639,7 +640,7 @@ func (s *userService) Update(ctx context.Context, userUUID uuid.UUID, tenantID i
 		if username != user.Username {
 			// A rename follows the registration rule (IDP-013); an unchanged
 			// legacy name is left alone so the rest of the row stays editable.
-			if err := validateUsernameCharset(username); err != nil {
+			if err := valid.UsernameCharset(username); err != nil {
 				return apperror.NewValidation(err.Error())
 			}
 			existingUser, err := txUserRepo.FindByUsernameAndTenantID(ctx, username, user.TenantID)

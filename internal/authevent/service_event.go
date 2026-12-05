@@ -124,6 +124,15 @@ func NoopService() AuthEventService {
 	return noopAuthEventService{}
 }
 
+// OrNoop returns svc, or NoopService when svc is nil: the one fallback every
+// constructor that takes an optional auth-event service uses (ARC-005).
+func OrNoop(svc AuthEventService) AuthEventService {
+	if svc != nil {
+		return svc
+	}
+	return NoopService()
+}
+
 // Log records a new auth event. The trace ID is extracted from the span
 // context automatically so it appears in both the DB and OTel.
 func (s *authEventService) Log(ctx context.Context, input AuthEventInput) {

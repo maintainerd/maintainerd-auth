@@ -13,13 +13,13 @@ func TestCoalesceAuthEventService(t *testing.T) {
 	t.Run("keeps provided service", func(t *testing.T) {
 		provided := authevent.NoopService()
 
-		got := coalesceAuthEventService(provided)
+		got := authevent.OrNoop(provided)
 
 		assert.Equal(t, provided, got)
 	})
 
 	t.Run("uses noop service when nil", func(t *testing.T) {
-		got := coalesceAuthEventService(nil)
+		got := authevent.OrNoop(nil)
 
 		require.NotNil(t, got)
 		got.Log(context.Background(), authevent.AuthEventInput{})

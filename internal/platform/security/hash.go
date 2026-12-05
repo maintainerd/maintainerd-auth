@@ -127,6 +127,13 @@ func CompareClientSecret(plaintext, hash string) bool {
 	}
 }
 
+// IsBcryptHash reports whether a stored hash is a bcrypt hash: the one format
+// the MFA backup-code verifiers in mfa and user understand (ARC-005).
+func IsBcryptHash(hash string) bool {
+	_, err := bcrypt.Cost([]byte(hash))
+	return err == nil
+}
+
 // compareBcrypt verifies a secret against a bcrypt hash of its sha256 prehash,
 // the only form HashPassword/HashClientSecret write. It runs exactly one bcrypt:
 // a raw-input fallback made a wrong password for an existing user cost two,

@@ -327,7 +327,7 @@ func NewClientService(
 		userRepo:             userRepo,
 		tenantRepo:           tenantRepo,
 		cacheInvalidator:     firstCacheInvalidator(cacheInvalidator),
-		authEventService:     coalesceAuthEventService(authEventService),
+		authEventService:     authevent.OrNoop(authEventService),
 		eventService:         eventService,
 	}
 }

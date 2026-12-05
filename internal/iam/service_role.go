@@ -160,7 +160,7 @@ func NewRoleService(
 		userRepo:           userRepo,
 		tenantRepo:         tenantRepo,
 		authzInvalidator:   invalidator,
-		authEventService:   coalesceAuthEventService(authEventService),
+		authEventService:   authevent.OrNoop(authEventService),
 		eventService:       eventService,
 	}
 }

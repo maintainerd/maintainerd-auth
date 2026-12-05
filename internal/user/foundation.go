@@ -1,7 +1,6 @@
 package user
 
 import (
-	"github.com/maintainerd/maintainerd-auth/internal/authevent"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/pagination"
 	"go.opentelemetry.io/otel"
@@ -14,13 +13,6 @@ type PaginationResult[T any] = database.PaginationResult[T]
 type PaginationRequestDTO = pagination.PaginationRequestDTO
 type PaginatedResponseDTO[T any] = pagination.PaginatedResponseDTO[T]
 type SuccessResponseDTO = pagination.SuccessResponseDTO
-
-func coalesceAuthEventService(svc authevent.AuthEventService) authevent.AuthEventService {
-	if svc != nil {
-		return svc
-	}
-	return authevent.NoopService()
-}
 
 const (
 	SortOrderAsc  = pagination.SortOrderAsc

@@ -30,11 +30,11 @@ func (m *mockAuthEventService) Shutdown() {}
 func TestCoalesceAuthEventService(t *testing.T) {
 	t.Run("returns provided service when not nil", func(t *testing.T) {
 		svc := &mockAuthEventService{}
-		result := coalesceAuthEventService(svc)
+		result := authevent.OrNoop(svc)
 		assert.Same(t, svc, result)
 	})
 	t.Run("returns NoopService when nil", func(t *testing.T) {
-		result := coalesceAuthEventService(nil)
+		result := authevent.OrNoop(nil)
 		assert.NotNil(t, result)
 	})
 }

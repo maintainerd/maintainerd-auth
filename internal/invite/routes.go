@@ -1,7 +1,6 @@
 package invite
 
 import (
-	"net/http"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -43,17 +42,10 @@ func InviteRoute(
 	})
 }
 
-func publicAuthSurface(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		next.ServeHTTP(w, r)
-	})
-}
-
 func InvitePublicRoute(r chi.Router, inviteHandler *InviteHandler) {
 	r.Group(func(r chi.Router) {
 		r.Use(middleware.RequestSizeLimitMiddleware(1024 * 1024))
 		r.Use(middleware.TimeoutMiddleware(30 * time.Second))
-		r.Use(publicAuthSurface)
 
 		r.Get("/invite", inviteHandler.GetInviteContext)
 	})

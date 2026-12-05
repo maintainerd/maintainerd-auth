@@ -75,7 +75,12 @@ type AccountService interface {
 	ChangePassword(ctx context.Context, userID int64, currentPassword, newPassword string, callerSessionUUID *uuid.UUID) (*ChangePasswordResponseDTO, error)
 	// RevokeOtherSessions is "sign out my other devices" — see the method.
 	RevokeOtherSessions(ctx context.Context, userID int64, keepSessionUUID uuid.UUID) error
-	DeleteAccount(ctx context.Context, userID int64, currentPassword string) error
+	// DeleteAccount schedules the caller's account for erasure (D1).
+	DeleteAccount(ctx context.Context, userID int64, currentPassword string) (*AccountDeletionResult, error)
+	// CancelAccountDeletion spends an emailed cancel token and restores the account.
+	CancelAccountDeletion(ctx context.Context, token string) error
+	// CancelAccountDeletionByAdmin cancels a user's pending deletion for an admin.
+	CancelAccountDeletionByAdmin(ctx context.Context, userUUID uuid.UUID, tenantID, actorUserID int64) error
 	ExportAccountData(ctx context.Context, userID int64) (*AccountExportDTO, error)
 	VerifyBackupCode(ctx context.Context, req VerifyBackupCodeDTO) (*LoginResponseDTO, error)
 	SendPhoneVerification(ctx context.Context, userID int64, phone string) error
@@ -116,6 +121,9 @@ type accountService struct {
 	// does — identities, all MFA factors, trusted devices, tokens, sessions and
 	// refresh tokens — rather than a partial subset.
 	anonymizer UserAnonymizer
+	// erasureRepo is the erasure pipeline's work list: a self-service deletion
+	// files its request there and the erasure worker runs it (D1).
+	erasureRepo DataErasureRequestRepository
 	// cacheInvalidator drops the cached user context after a change it serves
 	// (email, phone, username: /oauth/userinfo reads them). Nil skips it.
 	cacheInvalidator cache.Invalidator
@@ -194,12 +202,14 @@ func NewAccountService(
 	smsOtpRepo notifier.UserOTPRepository,
 	passwordHistoryRepo UserPasswordHistoryRepository,
 	anonymizer UserAnonymizer,
+	erasureRepo DataErasureRequestRepository,
 	sessionRepo SessionRevoker,
 	refreshRevoker ...RefreshTokenRevoker,
 ) AccountService {
 	svc := &accountService{
 		passwordHistoryRepo:  passwordHistoryRepo,
 		anonymizer:           anonymizer,
+		erasureRepo:          erasureRepo,
 		sessionRepo:          sessionRepo,
 		db:                   db,
 		userRepo:             userRepo,
@@ -773,45 +783,6 @@ func (s *accountService) logPasswordChangeEvent(ctx context.Context, user *User,
 		Result:      result,
 		Description: ptr.Ptr(description),
 	})
-}
-
-// DeleteAccount verifies the current password, anonymizes direct PII, and
-// revokes/removes account data that should not survive GDPR erasure.
-func (s *accountService) DeleteAccount(ctx context.Context, userID int64, currentPassword string) error {
-	ctx, span := tracer.Start(ctx, "account.deleteAccount")
-	defer span.End()
-
-	user, err := s.userRepo.FindByID(ctx, userID)
-	if err != nil || user == nil {
-		return apperror.NewNotFound("user")
-	}
-
-	// A password account proves it again here. A password-less (federated)
-	// account has none to give; the route's recent-authentication gate is its
-	// proof (IDP-020).
-	if user.Password != nil && !security.ComparePassword([]byte(*user.Password), []byte(currentPassword)) {
-		return apperror.NewUnauthorized("invalid current password")
-	}
-
-	// Route through the canonical anonymization cascade so a self-service deletion
-	// erases exactly the same PII + credentials as an admin GDPR erasure:
-	// identities, all MFA factors, trusted devices, tokens, OTPs, password
-	// history, settings, profile + avatar, plus revocation of every session and
-	// refresh token. Previously this method cleared only a partial subset and
-	// left MFA/device PII behind.
-	if s.anonymizer == nil {
-		return apperror.NewInternal("account deletion is unavailable", nil)
-	}
-	// The cascade also deactivates the account (status 'inactive') in its own
-	// transaction. A second write here used status 'deleted', which
-	// chk_users_status rejects, failing every deletion after the erase had
-	// committed (IDP-020).
-	if err := s.anonymizer.AnonymizeUser(ctx, user.UserID); err != nil {
-		return err
-	}
-
-	span.SetStatus(codes.Ok, "")
-	return nil
 }
 
 // ExportAccountData collects and returns all personal data for a user.

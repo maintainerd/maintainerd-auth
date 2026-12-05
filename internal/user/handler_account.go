@@ -344,7 +344,8 @@ func (h *AccountHandler) ChangePassword(w http.ResponseWriter, r *http.Request) 
 	resp.Success(w, result, message)
 }
 
-// DeleteAccount permanently deletes the authenticated user's account.
+// DeleteAccount schedules the authenticated user's account for erasure after
+// the tenant's grace period, or erases it now when the period is 0 (D1).
 //
 // DELETE /account
 func (h *AccountHandler) DeleteAccount(w http.ResponseWriter, r *http.Request) {
@@ -368,7 +369,8 @@ func (h *AccountHandler) DeleteAccount(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := h.accountService.DeleteAccount(r.Context(), user.UserID, req.CurrentPassword); err != nil {
+	result, err := h.accountService.DeleteAccount(r.Context(), user.UserID, req.CurrentPassword)
+	if err != nil {
 		security.RecordFailedAttempt(accountPasswordThrottleKey(user.UserUUID))
 		resp.HandleServiceError(w, r, "Failed to delete account", err)
 		return
@@ -380,11 +382,67 @@ func (h *AccountHandler) DeleteAccount(w http.ResponseWriter, r *http.Request) {
 		tenantIDDA = t.TenantID
 	}
 	actorUserIDDA := &user.UserID
-	changesJSONDA, _ := json.Marshal(map[string]any{"before": map[string]any{"id": user.UserUUID.String()}})
+	changesJSONDA, _ := json.Marshal(map[string]any{"update": map[string]any{
+		"deletion_scheduled_for": result.ScheduledFor, "erased": result.Erased,
+	}})
 	userUUIDDA := user.UserUUID
 	h.logAudit(r, tenantIDDA, actorUserIDDA, "account.delete", "account", userUUIDDA.String(), &userUUIDDA, string(changesJSONDA), "success")
 
-	resp.Success(w, nil, "Account deleted successfully")
+	message := "Account deletion scheduled"
+	if result.Erased {
+		message = "Account deleted"
+	}
+	resp.Success(w, AccountDeletionResponseDTO{ScheduledFor: result.ScheduledFor, Erased: result.Erased}, message)
+}
+
+// CancelAccountDeletion cancels a pending deletion with the emailed token. It
+// is unauthenticated (the account is disabled), rate-limited like reset
+// password, and every failure answers the same generic error.
+//
+// POST /account/deletion/cancel
+func (h *AccountHandler) CancelAccountDeletion(w http.ResponseWriter, r *http.Request) {
+	var req AccountDeletionCancelDTO
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		resp.BadRequestBody(w)
+		return
+	}
+	if err := req.Validate(); err != nil {
+		resp.ValidationError(w, err)
+		return
+	}
+	if err := h.accountService.CancelAccountDeletion(r.Context(), req.Token); err != nil {
+		resp.Error(w, http.StatusBadRequest, "This cancellation link is invalid or has expired")
+		return
+	}
+	resp.Success(w, nil, "Account deletion cancelled. You can sign in again.")
+}
+
+// CancelAccountDeletionAdmin cancels a user's pending deletion (D1).
+//
+// POST /users/{user_uuid}/deletion/cancel
+func (h *AccountHandler) CancelAccountDeletionAdmin(w http.ResponseWriter, r *http.Request) {
+	userUUID, err := uuid.Parse(chi.URLParam(r, "user_uuid"))
+	if err != nil {
+		resp.Error(w, http.StatusBadRequest, "Invalid user UUID")
+		return
+	}
+	tenant := tenancy.FromContext(r.Context())
+	if tenant == nil {
+		resp.TenantNotInContext(w)
+		return
+	}
+	actor := middleware.AuthFromRequest(r).User
+	if actor == nil {
+		resp.Error(w, http.StatusUnauthorized, "Unauthorized")
+		return
+	}
+	if err := h.accountService.CancelAccountDeletionByAdmin(r.Context(), userUUID, tenant.TenantID, actor.UserID); err != nil {
+		resp.HandleServiceError(w, r, "Failed to cancel account deletion", err)
+		return
+	}
+	changesJSON, _ := json.Marshal(map[string]any{"update": map[string]any{"deletion": "cancelled"}})
+	h.logAudit(r, tenant.TenantID, &actor.UserID, "user.deletion_cancel", "user", userUUID.String(), &userUUID, string(changesJSON), "success")
+	resp.Success(w, nil, "Account deletion cancelled")
 }
 
 // ExportAccountData returns all personal data for the authenticated user.

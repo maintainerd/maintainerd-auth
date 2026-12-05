@@ -782,6 +782,9 @@ func toUserResponseDTO(u UserServiceDataResult) UserResponseDTO {
 		CreatedAt:       u.CreatedAt,
 		UpdatedAt:       u.UpdatedAt,
 		DeletedAt:       u.DeletedAt,
+
+		DeletionRequestedAt:  u.DeletionRequestedAt,
+		DeletionScheduledFor: u.DeletionScheduledFor,
 	}
 
 	// Map Tenant if present

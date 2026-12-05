@@ -1084,6 +1084,15 @@ type mockUserTokenRepo struct {
 	revokeSessionByUUIDFn       func(int64, uuid.UUID) error
 	revokeAllSessionsByUserIDFn func(int64) error
 	createFn                    func(*UserToken) (*UserToken, error)
+	findLiveByTokenFn           func(tokenType, tokenHash string) (*UserToken, error)
+	consumeByUUIDFn             func(uuid.UUID) (bool, error)
+}
+
+func (m *mockUserTokenRepo) FindLiveByToken(_ context.Context, tokenType, tokenHash string) (*UserToken, error) {
+	if m.findLiveByTokenFn != nil {
+		return m.findLiveByTokenFn(tokenType, tokenHash)
+	}
+	return nil, nil
 }
 
 func (m *mockUserTokenRepo) WithTx(_ *gorm.DB) UserTokenRepository { return m }
@@ -1111,7 +1120,12 @@ func (m *mockUserTokenRepo) FindByUserIDAndTokenType(_ context.Context, userID i
 	}
 	return nil, nil
 }
-func (m *mockUserTokenRepo) ConsumeByUUID(context.Context, uuid.UUID) (bool, error) { return true, nil }
+func (m *mockUserTokenRepo) ConsumeByUUID(_ context.Context, id uuid.UUID) (bool, error) {
+	if m.consumeByUUIDFn != nil {
+		return m.consumeByUUIDFn(id)
+	}
+	return true, nil
+}
 func (m *mockUserTokenRepo) RevokeByUUID(_ context.Context, tokenUUID uuid.UUID) error {
 	if m.revokeByUUIDFn != nil {
 		return m.revokeByUUIDFn(tokenUUID)

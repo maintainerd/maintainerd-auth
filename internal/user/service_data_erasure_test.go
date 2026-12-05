@@ -19,6 +19,14 @@ type mockErasureRepo struct {
 	markInProgressFn func(int64, time.Time) (int64, error)
 	markCompletedFn  func(int64, time.Time) error
 	markPendingFn    func(int64) error
+	cancelPendingFn  func(int64) (int64, error)
+}
+
+func (m *mockErasureRepo) CancelPendingByUserID(_ context.Context, userID int64) (int64, error) {
+	if m.cancelPendingFn != nil {
+		return m.cancelPendingFn(userID)
+	}
+	return 1, nil
 }
 
 func (m *mockErasureRepo) Create(_ context.Context, e *DataErasureRequest) (*DataErasureRequest, error) {

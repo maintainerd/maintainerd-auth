@@ -25,7 +25,9 @@ type mockAccountService struct {
 	changeUsernameFn      func(userID int64, newUsername, currentPassword string) error
 	changePasswordFn      func(userID int64, currentPassword, newPassword string, callerSessionUUID *uuid.UUID) (*ChangePasswordResponseDTO, error)
 	revokeOtherSessionsFn func(userID int64, keepSessionUUID uuid.UUID) error
-	deleteAccountFn       func(userID int64, currentPassword string) error
+	deleteAccountFn       func(userID int64, currentPassword string) (*AccountDeletionResult, error)
+	cancelDeletionFn      func(token string) error
+	cancelDeletionAdminFn func(userUUID uuid.UUID, tenantID, actorUserID int64) error
 	exportAccountDataFn   func(userID int64) (*AccountExportDTO, error)
 	verifyBackupCodeFn    func(req VerifyBackupCodeDTO) (*LoginResponseDTO, error)
 	sendPhoneVerifyFn     func(userID int64, phone string) error
@@ -66,9 +68,21 @@ func (m *mockAccountService) RevokeOtherSessions(_ context.Context, userID int64
 	}
 	return nil
 }
-func (m *mockAccountService) DeleteAccount(_ context.Context, userID int64, currentPassword string) error {
+func (m *mockAccountService) DeleteAccount(_ context.Context, userID int64, currentPassword string) (*AccountDeletionResult, error) {
 	if m.deleteAccountFn != nil {
 		return m.deleteAccountFn(userID, currentPassword)
+	}
+	return &AccountDeletionResult{ScheduledFor: time.Now().AddDate(0, 0, 14)}, nil
+}
+func (m *mockAccountService) CancelAccountDeletion(_ context.Context, token string) error {
+	if m.cancelDeletionFn != nil {
+		return m.cancelDeletionFn(token)
+	}
+	return nil
+}
+func (m *mockAccountService) CancelAccountDeletionByAdmin(_ context.Context, userUUID uuid.UUID, tenantID, actorUserID int64) error {
+	if m.cancelDeletionAdminFn != nil {
+		return m.cancelDeletionAdminFn(userUUID, tenantID, actorUserID)
 	}
 	return nil
 }
@@ -293,7 +307,7 @@ func TestAccountHandler_DeleteAccount(t *testing.T) {
 
 	t.Run("service error returns 500", func(t *testing.T) {
 		svc := &mockAccountService{
-			deleteAccountFn: func(int64, string) error { return errors.New("db error") },
+			deleteAccountFn: func(int64, string) (*AccountDeletionResult, error) { return nil, errors.New("db error") },
 		}
 		r := withAuthUser(jsonReq(t, http.MethodDelete, "/account", map[string]string{"current_password": "pass"}))
 		w := httptest.NewRecorder()

@@ -24,7 +24,7 @@ CREATE TABLE IF NOT EXISTS data_erasure_requests (
     created_at                  TIMESTAMPTZ  NOT NULL DEFAULT now(),
     updated_at                  TIMESTAMPTZ  NOT NULL DEFAULT now(),
     CONSTRAINT chk_data_erasure_requests_status CHECK (
-        status IN ('pending', 'in_progress', 'completed', 'rejected', 'on_hold')
+        status IN ('pending', 'in_progress', 'completed', 'rejected', 'on_hold', 'cancelled')
     )
 );
 

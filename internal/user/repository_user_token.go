@@ -28,6 +28,9 @@ type UserTokenRepository interface {
 	FindByUserIDAndTokenType(ctx context.Context, userID int64, tokenType string) ([]UserToken, error)
 	RevokeByUUID(ctx context.Context, tokenUUID uuid.UUID) error
 	ConsumeByUUID(ctx context.Context, tokenUUID uuid.UUID) (bool, error)
+	// FindLiveByToken returns the unrevoked, unexpired token of tokenType whose
+	// stored hash is tokenHash, or nil, nil when there is none.
+	FindLiveByToken(ctx context.Context, tokenType, tokenHash string) (*UserToken, error)
 	RevokeAllByUserID(ctx context.Context, userID int64) error
 	DeleteByUserID(ctx context.Context, userID int64) error
 	DeleteExpiredTokens(ctx context.Context, before time.Time) error
@@ -93,6 +96,20 @@ func (r *userTokenRepository) ConsumeByUUID(ctx context.Context, tokenUUID uuid.
 		Where("user_token_uuid = ? AND is_revoked = false", tokenUUID).
 		Update("is_revoked", true)
 	return res.RowsAffected == 1, res.Error
+}
+
+func (r *userTokenRepository) FindLiveByToken(ctx context.Context, tokenType, tokenHash string) (*UserToken, error) {
+	var token UserToken
+	err := r.DB().WithContext(ctx).
+		Where("token_type = ? AND token = ? AND is_revoked = false AND (expires_at IS NULL OR expires_at > ?)", tokenType, tokenHash, time.Now()).
+		Take(&token).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &token, nil
 }
 
 func (r *userTokenRepository) RevokeAllByUserID(ctx context.Context, userID int64) error {

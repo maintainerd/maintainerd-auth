@@ -91,7 +91,7 @@ func enumChecks() map[string][]string {
 		"chk_user_identities_provisioning_source": {"jit", "scim", "manual", "invite", "import", "admin_link"},
 		"chk_user_identities_provider":            idpProviders,
 		"chk_user_tokens_token_type": {shared.TokenTypeSession, shared.TokenTypeEmailVerification, shared.TokenTypePasswordReset,
-			shared.TokenTypeMagicLink, shared.TokenTypeMFATrustedDevice},
+			shared.TokenTypeMagicLink, shared.TokenTypeMFATrustedDevice, shared.TokenTypeAccountDeletionCancel},
 		"chk_user_otps_channel":             {"sms", "email", "sms_login", "email_change", "phone_verify"}, // mfa, authn, user
 		"chk_profiles_gender":               {shared.GenderMale, shared.GenderFemale, shared.GenderOther, shared.GenderPreferNotToSay},
 		"chk_profile_pictures_type":         {"image/png", "image/jpeg", "image/webp", "image/gif"},
@@ -99,7 +99,7 @@ func enumChecks() map[string][]string {
 		"chk_user_consents_type":            {"terms_of_service", "privacy_policy", "data_processing"},
 		"chk_user_sessions_revoked_reason":  sessionReasons,
 		"chk_account_link_requests_status":  {"pending", "confirmed", "rejected", "expired", "used"},
-		"chk_data_erasure_requests_status":  {"pending", "in_progress", "completed", "rejected", "on_hold"},
+		"chk_data_erasure_requests_status":  {"pending", "in_progress", "completed", "rejected", "on_hold", "cancelled"},
 		"chk_tenant_members_role":           {shared.TenantRoleOwner, shared.TenantRoleAdmin, shared.TenantRoleMember},
 		"chk_invites_member_role":           {shared.TenantRoleOwner, shared.TenantRoleAdmin, shared.TenantRoleMember},
 		"chk_invites_status":                {shared.StatusPending, shared.StatusAccepted, "expired", shared.StatusRevoked},

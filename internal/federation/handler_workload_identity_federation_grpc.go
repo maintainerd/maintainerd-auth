@@ -7,6 +7,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	authv1 "github.com/maintainerd/maintainerd-auth/internal/platform/gen/go/maintainerd/auth"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/grpcutil"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )
@@ -82,7 +83,7 @@ func (h *WorkloadIdentityFederationGRPCHandler) GetWorkloadIdentityFederation(ct
 	if err != nil {
 		return nil, err
 	}
-	federationUUID, err := parseFederationUUID(req.GetWorkloadIdentityFederationId())
+	federationUUID, err := grpcutil.ParseUUID(req.GetWorkloadIdentityFederationId(), "Workload identity federation UUID")
 	if err != nil {
 		return nil, err
 	}
@@ -130,7 +131,7 @@ func (h *WorkloadIdentityFederationGRPCHandler) UpdateWorkloadIdentityFederation
 	if err != nil {
 		return nil, err
 	}
-	federationUUID, err := parseFederationUUID(req.GetWorkloadIdentityFederationId())
+	federationUUID, err := grpcutil.ParseUUID(req.GetWorkloadIdentityFederationId(), "Workload identity federation UUID")
 	if err != nil {
 		return nil, err
 	}
@@ -156,7 +157,7 @@ func (h *WorkloadIdentityFederationGRPCHandler) DeleteWorkloadIdentityFederation
 	if err != nil {
 		return nil, err
 	}
-	federationUUID, err := parseFederationUUID(req.GetWorkloadIdentityFederationId())
+	federationUUID, err := grpcutil.ParseUUID(req.GetWorkloadIdentityFederationId(), "Workload identity federation UUID")
 	if err != nil {
 		return nil, err
 	}
@@ -168,23 +169,15 @@ func (h *WorkloadIdentityFederationGRPCHandler) DeleteWorkloadIdentityFederation
 }
 
 func (h *WorkloadIdentityFederationGRPCHandler) resolveTenant(ctx context.Context, tenantUUID string) (int64, error) {
-	parsed, err := uuid.Parse(tenantUUID)
+	parsed, err := grpcutil.ParseUUID(tenantUUID, "Tenant UUID")
 	if err != nil {
-		return 0, status.Error(codes.InvalidArgument, "tenant_uuid is not a valid UUID")
+		return 0, err
 	}
 	tenantID, err := h.tenantResolver.GetByUUID(ctx, parsed)
 	if err != nil {
 		return 0, apperror.ToGRPCError(err)
 	}
 	return tenantID, nil
-}
-
-func parseFederationUUID(value string) (uuid.UUID, error) {
-	parsed, err := uuid.Parse(value)
-	if err != nil {
-		return uuid.Nil, status.Error(codes.InvalidArgument, "workload_identity_federation_uuid is not a valid UUID")
-	}
-	return parsed, nil
 }
 
 func federationProto(in *WorkloadIdentityFederationServiceDataResult) *authv1.WorkloadIdentityFederation {

@@ -7,8 +7,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	authv1 "github.com/maintainerd/maintainerd-auth/internal/platform/gen/go/maintainerd/auth"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/grpcutil"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
-	"github.com/maintainerd/maintainerd-auth/internal/platform/pagination"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
 	"google.golang.org/protobuf/types/known/structpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -116,12 +116,12 @@ func (h *TenantGRPCHandler) GetDefaultTenant(ctx context.Context, _ *authv1.GetD
 
 func (h *TenantGRPCHandler) ListTenants(ctx context.Context, req *authv1.ListTenantsRequest) (*authv1.ListTenantsResponse, error) {
 	dto := TenantFilterDTO{
-		Name:                 optionalString(req.GetName()),
-		DisplayName:          optionalString(req.GetDisplayName()),
-		Description:          optionalString(req.GetDescription()),
+		Name:                 grpcutil.OptionalString(req.GetName()),
+		DisplayName:          grpcutil.OptionalString(req.GetDisplayName()),
+		Description:          grpcutil.OptionalString(req.GetDescription()),
 		Status:               req.GetStatus(),
 		IsSystem:             optionalBool(req.IsSystem),
-		PaginationRequestDTO: paginationDTO(req.GetPagination()),
+		PaginationRequestDTO: grpcutil.Pagination(req.GetPagination()),
 	}
 	if err := dto.Validate(); err != nil {
 		return nil, apperror.ToGRPCError(apperror.NewValidation(err.Error()))
@@ -163,11 +163,11 @@ func (h *TenantGRPCHandler) ListTenants(ctx context.Context, req *authv1.ListTen
 	for i := range result.Data {
 		rows[i] = tenantProto(&result.Data[i])
 	}
-	return &authv1.ListTenantsResponse{Tenants: rows, Page: tenantPageProto(result.Total, result.Page, result.Limit, result.TotalPages)}, nil
+	return &authv1.ListTenantsResponse{Tenants: rows, Page: grpcutil.PageProto(result.Total, result.Page, result.Limit, result.TotalPages)}, nil
 }
 
 func (h *TenantGRPCHandler) GetTenant(ctx context.Context, req *authv1.GetTenantRequest) (*authv1.GetTenantResponse, error) {
-	tenantUUID, err := parseGRPCUUID(req.GetTenantId(), "Tenant UUID")
+	tenantUUID, err := grpcutil.ParseUUID(req.GetTenantId(), "Tenant UUID")
 	if err != nil {
 		return nil, err
 	}
@@ -224,7 +224,7 @@ func (h *TenantGRPCHandler) CreateTenant(ctx context.Context, req *authv1.Tenant
 }
 
 func (h *TenantGRPCHandler) UpdateTenant(ctx context.Context, req *authv1.TenantServiceUpdateTenantRequest) (*authv1.TenantServiceUpdateTenantResponse, error) {
-	tenantUUID, err := parseGRPCUUID(req.GetTenantId(), "Tenant UUID")
+	tenantUUID, err := grpcutil.ParseUUID(req.GetTenantId(), "Tenant UUID")
 	if err != nil {
 		return nil, err
 	}
@@ -255,7 +255,7 @@ func (h *TenantGRPCHandler) UpdateTenant(ctx context.Context, req *authv1.Tenant
 }
 
 func (h *TenantGRPCHandler) SetTenantStatus(ctx context.Context, req *authv1.SetTenantStatusRequest) (*authv1.SetTenantStatusResponse, error) {
-	tenantUUID, err := parseGRPCUUID(req.GetTenantId(), "Tenant UUID")
+	tenantUUID, err := grpcutil.ParseUUID(req.GetTenantId(), "Tenant UUID")
 	if err != nil {
 		return nil, err
 	}
@@ -278,7 +278,7 @@ func (h *TenantGRPCHandler) SetTenantStatus(ctx context.Context, req *authv1.Set
 }
 
 func (h *TenantGRPCHandler) DeleteTenant(ctx context.Context, req *authv1.DeleteTenantRequest) (*authv1.DeleteTenantResponse, error) {
-	tenantUUID, err := parseGRPCUUID(req.GetTenantId(), "Tenant UUID")
+	tenantUUID, err := grpcutil.ParseUUID(req.GetTenantId(), "Tenant UUID")
 	if err != nil {
 		return nil, err
 	}
@@ -310,8 +310,8 @@ func (h *TenantGRPCHandler) ListTenantMembers(ctx context.Context, req *authv1.L
 		return nil, err
 	}
 	dto := TenantMemberFilterDTO{
-		Role:                 optionalString(req.GetRole()),
-		PaginationRequestDTO: paginationDTO(req.GetPagination()),
+		Role:                 grpcutil.OptionalString(req.GetRole()),
+		PaginationRequestDTO: grpcutil.Pagination(req.GetPagination()),
 	}
 	if err := dto.Validate(); err != nil {
 		return nil, apperror.ToGRPCError(apperror.NewValidation(err.Error()))
@@ -331,7 +331,7 @@ func (h *TenantGRPCHandler) ListTenantMembers(ctx context.Context, req *authv1.L
 	for i := range members.Data {
 		rows[i] = tenantMemberProto(&members.Data[i])
 	}
-	return &authv1.ListTenantMembersResponse{Members: rows, Page: tenantPageProto(members.Total, members.Page, members.Limit, members.TotalPages)}, nil
+	return &authv1.ListTenantMembersResponse{Members: rows, Page: grpcutil.PageProto(members.Total, members.Page, members.Limit, members.TotalPages)}, nil
 }
 
 func (h *TenantGRPCHandler) AddTenantMember(ctx context.Context, req *authv1.AddTenantMemberRequest) (*authv1.AddTenantMemberResponse, error) {
@@ -339,7 +339,7 @@ func (h *TenantGRPCHandler) AddTenantMember(ctx context.Context, req *authv1.Add
 	if err != nil {
 		return nil, err
 	}
-	userUUID, err := parseGRPCUUID(req.GetUserId(), "User UUID")
+	userUUID, err := grpcutil.ParseUUID(req.GetUserId(), "User UUID")
 	if err != nil {
 		return nil, err
 	}
@@ -363,7 +363,7 @@ func (h *TenantGRPCHandler) UpdateTenantMemberRole(ctx context.Context, req *aut
 	if err != nil {
 		return nil, err
 	}
-	memberUUID, err := parseGRPCUUID(req.GetTenantMemberId(), "Tenant member UUID")
+	memberUUID, err := grpcutil.ParseUUID(req.GetTenantMemberId(), "Tenant member UUID")
 	if err != nil {
 		return nil, err
 	}
@@ -387,7 +387,7 @@ func (h *TenantGRPCHandler) RemoveTenantMember(ctx context.Context, req *authv1.
 	if err != nil {
 		return nil, err
 	}
-	memberUUID, err := parseGRPCUUID(req.GetTenantMemberId(), "Tenant member UUID")
+	memberUUID, err := grpcutil.ParseUUID(req.GetTenantMemberId(), "Tenant member UUID")
 	if err != nil {
 		return nil, err
 	}
@@ -408,41 +408,11 @@ func (h *TenantGRPCHandler) RemoveTenantMember(ctx context.Context, req *authv1.
 // members — the same gate authorizeTenantManagement already applied to
 // UpdateTenant/SetTenantStatus.
 func (h *TenantGRPCHandler) resolveManagedTenant(ctx context.Context, tenantUUID string) (context.Context, *TenantServiceDataResult, error) {
-	parsed, err := parseGRPCUUID(tenantUUID, "Tenant UUID")
+	parsed, err := grpcutil.ParseUUID(tenantUUID, "Tenant UUID")
 	if err != nil {
 		return ctx, nil, err
 	}
 	return h.authorizeTenantManagement(ctx, parsed)
-}
-
-func parseGRPCUUID(value string, label string) (uuid.UUID, error) {
-	if value == "" {
-		return uuid.Nil, apperror.ToGRPCError(apperror.NewValidation(label + " is required"))
-	}
-	parsed, err := uuid.Parse(value)
-	if err != nil {
-		return uuid.Nil, apperror.ToGRPCError(apperror.NewValidation("Invalid " + label))
-	}
-	return parsed, nil
-}
-
-func paginationDTO(req *authv1.Pagination) PaginationRequestDTO {
-	if req == nil {
-		return PaginationRequestDTO{Page: 1, Limit: pagination.DefaultPageSize}
-	}
-	page := int(req.GetPage())
-	limit := int(req.GetLimit())
-	if page == 0 {
-		page = 1
-	}
-	if limit == 0 {
-		limit = pagination.DefaultPageSize
-	}
-	return PaginationRequestDTO{Page: page, Limit: limit, SortBy: req.GetSortBy(), SortOrder: req.GetSortOrder()}
-}
-
-func tenantPageProto(total int64, page int, limit int, totalPages int) *authv1.PageMetadata {
-	return &authv1.PageMetadata{Total: total, Page: int32(page), Limit: int32(limit), TotalPages: int32(totalPages)}
 }
 
 func tenantProto(tenant *TenantServiceDataResult) *authv1.Tenant {
@@ -504,13 +474,6 @@ func jsonStruct(raw []byte) *structpb.Struct {
 	}
 	result, _ := structpb.NewStruct(values)
 	return result
-}
-
-func optionalString(value string) *string {
-	if value == "" {
-		return nil
-	}
-	return &value
 }
 
 func optionalBool(value *bool) *bool {

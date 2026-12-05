@@ -131,7 +131,6 @@ var rootComparisonAllowList = []string{
 // Both entries echo the MRN parser's complaint about the caller's own input.
 var errorEchoAllowList = []string{
 	"internal/iam/handler_authorization.go",
-	"internal/iam/handler_authorization_grpc.go",
 }
 
 // DAT-012: repository methods that do not take ctx first yet.

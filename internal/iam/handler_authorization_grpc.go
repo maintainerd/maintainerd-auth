@@ -9,8 +9,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/mrn"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
-	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/status"
 )
 
 type AuthorizationGRPCHandler struct {
@@ -32,11 +30,11 @@ func (h *AuthorizationGRPCHandler) Authorize(ctx context.Context, req *authv1.Au
 	// not, answered "principal bundle unavailable".
 	claims := middleware.JWTClaimsFromContext(ctx)
 	if claims == nil {
-		return nil, status.Error(codes.Unauthenticated, "authentication required")
+		return nil, apperror.ToGRPCError(apperror.NewUnauthorized("authentication required"))
 	}
 	principal := authorizationPrincipal(claims)
 	if principal == "" {
-		return nil, status.Error(codes.PermissionDenied, "this token has no principal to authorize")
+		return nil, apperror.ToGRPCError(apperror.NewForbidden("this token has no principal to authorize"))
 	}
 	tenantID := claims.TenantID
 	if scope := tenancy.FromContext(ctx); scope != nil {
@@ -45,7 +43,7 @@ func (h *AuthorizationGRPCHandler) Authorize(ctx context.Context, req *authv1.Au
 	if tenantID == 0 {
 		// A tenant-less decision would be evaluated against whichever tenant's
 		// policies happened to be found first.
-		return nil, status.Error(codes.PermissionDenied, "this token is not bound to a tenant")
+		return nil, apperror.ToGRPCError(apperror.NewForbidden("this token is not bound to a tenant"))
 	}
 	// Transport parity with the REST twin: a resource claiming the MRN scheme
 	// that cannot be parsed is a malformed question, refused as a validation
@@ -53,7 +51,7 @@ func (h *AuthorizationGRPCHandler) Authorize(ctx context.Context, req *authv1.Au
 	// flat-string matching.
 	if trimmed := strings.TrimSpace(req.GetResource()); mrn.IsMRN(trimmed) {
 		if _, err := mrn.Parse(trimmed); err != nil {
-			return nil, status.Error(codes.InvalidArgument, "requested resource is not a valid MRN: "+err.Error())
+			return nil, apperror.ToGRPCError(apperror.NewValidation("requested resource is not a valid MRN: " + err.Error()))
 		}
 	}
 
@@ -74,7 +72,7 @@ func (h *AuthorizationGRPCHandler) Authorize(ctx context.Context, req *authv1.Au
 	}
 	decision := h.authorizationService.Authorize(ctx, authzReq)
 	if decision.Unavailable {
-		return nil, status.Error(codes.Unavailable, "authorization decision could not be evaluated")
+		return nil, apperror.ToGRPCError(errDecisionUnavailable)
 	}
 	auditDecisionQuery(ctx, caller, authzReq, decision)
 	// Delegated token (act, IAM-019): the actor service's policy decided above,

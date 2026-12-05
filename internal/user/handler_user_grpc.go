@@ -7,8 +7,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	authv1 "github.com/maintainerd/maintainerd-auth/internal/platform/gen/go/maintainerd/auth"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/grpcutil"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
-	"github.com/maintainerd/maintainerd-auth/internal/platform/pagination"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"google.golang.org/protobuf/types/known/structpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -34,15 +34,15 @@ func (h *UserGRPCHandler) ListUsers(ctx context.Context, req *authv1.ListUsersRe
 	if err != nil {
 		return nil, err
 	}
-	dto := grpcPagination(req.GetPagination())
+	dto := grpcutil.Pagination(req.GetPagination())
 	if err := dto.Validate(); err != nil {
 		return nil, apperror.ToGRPCError(apperror.NewValidation(err.Error()))
 	}
 	result, err := h.userService.Get(ctx, UserServiceGetFilter{
 		TenantID:  tenant.TenantID,
-		Username:  optionalStr(req.GetUsername()),
-		Email:     optionalEmail(req.GetEmail()),
-		Phone:     optionalPhone(req.GetPhone()),
+		Username:  grpcutil.OptionalString(req.GetUsername()),
+		Email:     grpcutil.OptionalString(req.GetEmail()),
+		Phone:     grpcutil.OptionalString(req.GetPhone()),
 		Status:    req.GetStatus(),
 		Deleted:   req.GetDeleted(),
 		Page:      dto.Page,
@@ -57,7 +57,7 @@ func (h *UserGRPCHandler) ListUsers(ctx context.Context, req *authv1.ListUsersRe
 	for i := range result.Data {
 		rows[i] = toUserProto(&result.Data[i])
 	}
-	return &authv1.ListUsersResponse{Users: rows, Page: grpcPageProto(result.Total, result.Page, result.Limit, result.TotalPages)}, nil
+	return &authv1.ListUsersResponse{Users: rows, Page: grpcutil.PageProto(result.Total, result.Page, result.Limit, result.TotalPages)}, nil
 }
 
 func (h *UserGRPCHandler) GetUser(ctx context.Context, req *authv1.GetUserRequest) (*authv1.GetUserResponse, error) {
@@ -65,7 +65,7 @@ func (h *UserGRPCHandler) GetUser(ctx context.Context, req *authv1.GetUserReques
 	if err != nil {
 		return nil, err
 	}
-	userUUID, err := grpcUUID(req.GetUserId(), "User UUID")
+	userUUID, err := grpcutil.ParseUUID(req.GetUserId(), "User UUID")
 	if err != nil {
 		return nil, err
 	}
@@ -89,7 +89,7 @@ func (h *UserGRPCHandler) CreateUser(ctx context.Context, req *authv1.CreateUser
 	if err != nil {
 		return nil, err
 	}
-	dto := UserCreateRequestDTO{Username: req.GetUsername(), Email: optionalEmail(req.GetEmail()), Phone: optionalPhone(req.GetPhone()), Password: req.GetPassword(), Status: req.GetStatus()}
+	dto := UserCreateRequestDTO{Username: req.GetUsername(), Email: grpcutil.OptionalString(req.GetEmail()), Phone: grpcutil.OptionalString(req.GetPhone()), Password: req.GetPassword(), Status: req.GetStatus()}
 	check := dto
 	check.Status = grpcStatusToValidate(dto.Status)
 	if err := check.Validate(); err != nil {
@@ -108,7 +108,7 @@ func (h *UserGRPCHandler) UpdateUser(ctx context.Context, req *authv1.UpdateUser
 	if err != nil {
 		return nil, err
 	}
-	userUUID, err := grpcUUID(req.GetUserId(), "User UUID")
+	userUUID, err := grpcutil.ParseUUID(req.GetUserId(), "User UUID")
 	if err != nil {
 		return nil, err
 	}
@@ -116,7 +116,7 @@ func (h *UserGRPCHandler) UpdateUser(ctx context.Context, req *authv1.UpdateUser
 	if err != nil {
 		return nil, err
 	}
-	dto := UserUpdateRequestDTO{Username: req.GetUsername(), Email: optionalEmail(req.GetEmail()), Phone: optionalPhone(req.GetPhone()), Status: req.GetStatus()}
+	dto := UserUpdateRequestDTO{Username: req.GetUsername(), Email: grpcutil.OptionalString(req.GetEmail()), Phone: grpcutil.OptionalString(req.GetPhone()), Status: req.GetStatus()}
 	check := dto
 	check.Status = grpcStatusToValidate(dto.Status)
 	if err := check.Validate(); err != nil {
@@ -135,7 +135,7 @@ func (h *UserGRPCHandler) SetUserStatus(ctx context.Context, req *authv1.SetUser
 	if err != nil {
 		return nil, err
 	}
-	userUUID, err := grpcUUID(req.GetUserId(), "User UUID")
+	userUUID, err := grpcutil.ParseUUID(req.GetUserId(), "User UUID")
 	if err != nil {
 		return nil, err
 	}
@@ -158,7 +158,7 @@ func (h *UserGRPCHandler) VerifyUserEmail(ctx context.Context, req *authv1.Verif
 	if err != nil {
 		return nil, err
 	}
-	userUUID, err := grpcUUID(req.GetUserId(), "User UUID")
+	userUUID, err := grpcutil.ParseUUID(req.GetUserId(), "User UUID")
 	if err != nil {
 		return nil, err
 	}
@@ -178,7 +178,7 @@ func (h *UserGRPCHandler) VerifyUserPhone(ctx context.Context, req *authv1.Verif
 	if err != nil {
 		return nil, err
 	}
-	userUUID, err := grpcUUID(req.GetUserId(), "User UUID")
+	userUUID, err := grpcutil.ParseUUID(req.GetUserId(), "User UUID")
 	if err != nil {
 		return nil, err
 	}
@@ -198,7 +198,7 @@ func (h *UserGRPCHandler) CompleteUserAccount(ctx context.Context, req *authv1.C
 	if err != nil {
 		return nil, err
 	}
-	userUUID, err := grpcUUID(req.GetUserId(), "User UUID")
+	userUUID, err := grpcutil.ParseUUID(req.GetUserId(), "User UUID")
 	if err != nil {
 		return nil, err
 	}
@@ -214,7 +214,7 @@ func (h *UserGRPCHandler) DeleteUser(ctx context.Context, req *authv1.DeleteUser
 	if err != nil {
 		return nil, err
 	}
-	userUUID, err := grpcUUID(req.GetUserId(), "User UUID")
+	userUUID, err := grpcutil.ParseUUID(req.GetUserId(), "User UUID")
 	if err != nil {
 		return nil, err
 	}
@@ -234,7 +234,7 @@ func (h *UserGRPCHandler) ForceUserPasswordChange(ctx context.Context, req *auth
 	if err != nil {
 		return nil, err
 	}
-	userUUID, err := grpcUUID(req.GetUserId(), "User UUID")
+	userUUID, err := grpcutil.ParseUUID(req.GetUserId(), "User UUID")
 	if err != nil {
 		return nil, err
 	}
@@ -253,11 +253,11 @@ func (h *UserGRPCHandler) ListUserRoles(ctx context.Context, req *authv1.ListUse
 	if err != nil {
 		return nil, err
 	}
-	userUUID, err := grpcUUID(req.GetUserId(), "User UUID")
+	userUUID, err := grpcutil.ParseUUID(req.GetUserId(), "User UUID")
 	if err != nil {
 		return nil, err
 	}
-	dto := grpcPagination(req.GetPagination())
+	dto := grpcutil.Pagination(req.GetPagination())
 	roles, total, err := h.userService.GetUserRoles(ctx, userUUID, tenant.TenantID, GetUserRolesFilter{Page: dto.Page, Limit: dto.Limit, SortBy: dto.SortBy, SortOrder: dto.SortOrder})
 	if err != nil {
 		return nil, apperror.ToGRPCError(err)
@@ -273,7 +273,7 @@ func (h *UserGRPCHandler) ListUserRoles(ctx context.Context, req *authv1.ListUse
 			totalPages++
 		}
 	}
-	return &authv1.ListUserRolesResponse{Roles: rows, Page: grpcPageProto(total, dto.Page, dto.Limit, totalPages)}, nil
+	return &authv1.ListUserRolesResponse{Roles: rows, Page: grpcutil.PageProto(total, dto.Page, dto.Limit, totalPages)}, nil
 }
 
 func (h *UserGRPCHandler) ListUserIdentities(ctx context.Context, req *authv1.ListUserIdentitiesRequest) (*authv1.ListUserIdentitiesResponse, error) {
@@ -281,11 +281,11 @@ func (h *UserGRPCHandler) ListUserIdentities(ctx context.Context, req *authv1.Li
 	if err != nil {
 		return nil, err
 	}
-	userUUID, err := grpcUUID(req.GetUserId(), "User UUID")
+	userUUID, err := grpcutil.ParseUUID(req.GetUserId(), "User UUID")
 	if err != nil {
 		return nil, err
 	}
-	dto := grpcPagination(req.GetPagination())
+	dto := grpcutil.Pagination(req.GetPagination())
 	identities, total, err := h.userService.GetUserIdentities(ctx, userUUID, tenant.TenantID, GetUserIdentitiesFilter{Page: dto.Page, Limit: dto.Limit, SortBy: dto.SortBy, SortOrder: dto.SortOrder})
 	if err != nil {
 		return nil, apperror.ToGRPCError(err)
@@ -301,7 +301,7 @@ func (h *UserGRPCHandler) ListUserIdentities(ctx context.Context, req *authv1.Li
 			totalPages++
 		}
 	}
-	return &authv1.ListUserIdentitiesResponse{Identities: rows, Page: grpcPageProto(total, dto.Page, dto.Limit, totalPages)}, nil
+	return &authv1.ListUserIdentitiesResponse{Identities: rows, Page: grpcutil.PageProto(total, dto.Page, dto.Limit, totalPages)}, nil
 }
 
 func (h *UserGRPCHandler) AssignUserRoles(ctx context.Context, req *authv1.AssignUserRolesRequest) (*authv1.AssignUserRolesResponse, error) {
@@ -309,13 +309,13 @@ func (h *UserGRPCHandler) AssignUserRoles(ctx context.Context, req *authv1.Assig
 	if err != nil {
 		return nil, err
 	}
-	userUUID, err := grpcUUID(req.GetUserId(), "User UUID")
+	userUUID, err := grpcutil.ParseUUID(req.GetUserId(), "User UUID")
 	if err != nil {
 		return nil, err
 	}
 	roleUUIDs := make([]uuid.UUID, len(req.GetRoleIds()))
 	for i, r := range req.GetRoleIds() {
-		parsed, err := grpcUUID(r, "Role UUID")
+		parsed, err := grpcutil.ParseUUID(r, "Role UUID")
 		if err != nil {
 			return nil, err
 		}
@@ -347,11 +347,11 @@ func (h *UserGRPCHandler) RemoveUserRole(ctx context.Context, req *authv1.Remove
 	if err != nil {
 		return nil, err
 	}
-	userUUID, err := grpcUUID(req.GetUserId(), "User UUID")
+	userUUID, err := grpcutil.ParseUUID(req.GetUserId(), "User UUID")
 	if err != nil {
 		return nil, err
 	}
-	roleUUID, err := grpcUUID(req.GetRoleId(), "Role UUID")
+	roleUUID, err := grpcutil.ParseUUID(req.GetRoleId(), "Role UUID")
 	if err != nil {
 		return nil, err
 	}
@@ -371,7 +371,7 @@ func (h *UserGRPCHandler) RemoveUserRole(ctx context.Context, req *authv1.Remove
 // tenant unless it belongs to the system tenant); the interceptor only checks
 // the permission against the token's tenant.
 func (h *UserGRPCHandler) resolveTenant(ctx context.Context, tenantUUID string) (*TenantServiceDataResult, error) {
-	parsed, err := grpcUUID(tenantUUID, "Tenant UUID")
+	parsed, err := grpcutil.ParseUUID(tenantUUID, "Tenant UUID")
 	if err != nil {
 		return nil, err
 	}
@@ -382,24 +382,6 @@ func (h *UserGRPCHandler) resolveTenant(ctx context.Context, tenantUUID string) 
 	return result, nil
 }
 
-func grpcUUID(value string, label string) (uuid.UUID, error) {
-	if value == "" {
-		return uuid.Nil, apperror.ToGRPCError(apperror.NewValidation(label + " is required"))
-	}
-	parsed, err := uuid.Parse(value)
-	if err != nil {
-		return uuid.Nil, apperror.ToGRPCError(apperror.NewValidation("Invalid " + label))
-	}
-	return parsed, nil
-}
-
-func optionalStr(value string) *string {
-	if value == "" {
-		return nil
-	}
-	return &value
-}
-
 // grpcStatusToValidate lets gRPC create/update omit status as it always could
 // (the service keeps today's behaviour), while a sent status must be in the
 // same enum REST requires.
@@ -408,39 +390,6 @@ func grpcStatusToValidate(status string) string {
 		return shared.StatusActive
 	}
 	return status
-}
-
-func optionalEmail(value string) *string {
-	if value == "" {
-		return nil
-	}
-	return &value
-}
-
-func optionalPhone(value string) *string {
-	if value == "" {
-		return nil
-	}
-	return &value
-}
-
-func grpcPagination(req *authv1.Pagination) PaginationRequestDTO {
-	if req == nil {
-		return PaginationRequestDTO{Page: 1, Limit: pagination.DefaultPageSize}
-	}
-	page := int(req.GetPage())
-	limit := int(req.GetLimit())
-	if page == 0 {
-		page = 1
-	}
-	if limit == 0 {
-		limit = int(pagination.DefaultPageSize)
-	}
-	return PaginationRequestDTO{Page: page, Limit: limit, SortBy: req.GetSortBy(), SortOrder: req.GetSortOrder()}
-}
-
-func grpcPageProto(total int64, page int, limit int, totalPages int) *authv1.PageMetadata {
-	return &authv1.PageMetadata{Total: total, Page: int32(page), Limit: int32(limit), TotalPages: int32(totalPages)}
 }
 
 func structToJSON(s *structpb.Struct) datatypes.JSON {

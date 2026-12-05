@@ -10,6 +10,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/authctx"
 	authv1 "github.com/maintainerd/maintainerd-auth/internal/platform/gen/go/maintainerd/auth"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/grpcutil"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/tenant"
 	"github.com/stretchr/testify/assert"
@@ -160,22 +161,22 @@ func TestIAMActorUserUUID(t *testing.T) {
 
 func TestIAMGRPCHelpers(t *testing.T) {
 	id := uuid.New()
-	parsed, err := iamParseUUID(id.String(), "Test UUID")
+	parsed, err := grpcutil.ParseUUID(id.String(), "Test UUID")
 	require.NoError(t, err)
 	assert.Equal(t, id, parsed)
-	_, err = iamParseUUID("", "Test UUID")
+	_, err = grpcutil.ParseUUID("", "Test UUID")
 	assert.Equal(t, codes.InvalidArgument, status.Code(err))
-	_, err = iamParseUUID("bad", "Test UUID")
+	_, err = grpcutil.ParseUUID("bad", "Test UUID")
 	assert.Equal(t, codes.InvalidArgument, status.Code(err))
 
-	defaultPage := iamPaginationDTO(nil)
+	defaultPage := grpcutil.Pagination(nil)
 	assert.Equal(t, 1, defaultPage.Page)
-	pagination := iamPaginationDTO(&authv1.Pagination{SortBy: "created_at", SortOrder: SortOrderDesc})
+	pagination := grpcutil.Pagination(&authv1.Pagination{SortBy: "created_at", SortOrder: SortOrderDesc})
 	assert.Equal(t, 1, pagination.Page)
 	assert.Equal(t, "created_at", pagination.SortBy)
-	assert.Equal(t, int32(3), iamPageProto(12, 2, 5, 3).TotalPages)
-	assert.Nil(t, iamOptionalString(""))
-	require.NotNil(t, iamOptionalString("value"))
+	assert.Equal(t, int32(3), grpcutil.PageProto(12, 2, 5, 3).TotalPages)
+	assert.Nil(t, grpcutil.OptionalString(""))
+	require.NotNil(t, grpcutil.OptionalString("value"))
 
 	assert.Nil(t, serviceProto(nil))
 	assert.Nil(t, apiProto(nil))
@@ -200,7 +201,7 @@ func TestAccessGRPCHelpers(t *testing.T) {
 	assert.Empty(t, policyDocumentProto(datatypes.JSON(`bad`)).AsMap())
 	_, err := policyDocumentJSON(nil)
 	assert.Equal(t, codes.InvalidArgument, status.Code(err))
-	ids, err := parseIAMUUIDs([]string{testResourceUUID.String()}, "Permission UUID")
+	ids, err := grpcutil.ParseUUIDs([]string{testResourceUUID.String()}, "Permission UUID")
 	require.NoError(t, err)
 	assert.Equal(t, testResourceUUID, ids[0])
 }

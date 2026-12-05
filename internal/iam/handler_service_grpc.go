@@ -6,6 +6,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	authv1 "github.com/maintainerd/maintainerd-auth/internal/platform/gen/go/maintainerd/auth"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/grpcutil"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/tenant"
 	"google.golang.org/protobuf/types/known/structpb"
@@ -49,13 +50,13 @@ func (h *ServiceGRPCHandler) ListServices(ctx context.Context, req *authv1.ListS
 		return nil, err
 	}
 	dto := ServiceFilterDTO{
-		Name:                 iamOptionalString(req.GetName()),
-		DisplayName:          iamOptionalString(req.GetDisplayName()),
-		Description:          iamOptionalString(req.GetDescription()),
-		Version:              iamOptionalString(req.GetVersion()),
+		Name:                 grpcutil.OptionalString(req.GetName()),
+		DisplayName:          grpcutil.OptionalString(req.GetDisplayName()),
+		Description:          grpcutil.OptionalString(req.GetDescription()),
+		Version:              grpcutil.OptionalString(req.GetVersion()),
 		Status:               req.GetStatus(),
 		IsSystem:             req.IsSystem,
-		PaginationRequestDTO: iamPaginationDTO(req.GetPagination()),
+		PaginationRequestDTO: grpcutil.Pagination(req.GetPagination()),
 	}
 	if err := dto.Validate(); err != nil {
 		return nil, apperror.ToGRPCError(apperror.NewValidation(err.Error()))
@@ -80,7 +81,7 @@ func (h *ServiceGRPCHandler) ListServices(ctx context.Context, req *authv1.ListS
 	for i := range result.Data {
 		rows[i] = serviceProto(&result.Data[i])
 	}
-	return &authv1.ListServicesResponse{Services: rows, Page: iamPageProto(result.Total, result.Page, result.Limit, result.TotalPages)}, nil
+	return &authv1.ListServicesResponse{Services: rows, Page: grpcutil.PageProto(result.Total, result.Page, result.Limit, result.TotalPages)}, nil
 }
 
 func serviceIdentityFromContext(ctx context.Context) (ServiceIdentity, bool) {
@@ -262,7 +263,7 @@ func (h *ServiceGRPCHandler) RemoveServicePolicy(ctx context.Context, req *authv
 }
 
 func (h *ServiceGRPCHandler) resolveTenant(ctx context.Context, tenantUUID string) (*tenant.TenantServiceDataResult, error) {
-	parsed, err := iamParseUUID(tenantUUID, "Tenant UUID")
+	parsed, err := grpcutil.ParseUUID(tenantUUID, "Tenant UUID")
 	if err != nil {
 		return nil, err
 	}
@@ -284,7 +285,7 @@ func (h *ServiceGRPCHandler) resolveTenantAndUUID(ctx context.Context, tenantUUI
 	if err != nil {
 		return nil, uuid.Nil, err
 	}
-	parsed, err := iamParseUUID(value, label)
+	parsed, err := grpcutil.ParseUUID(value, label)
 	if err != nil {
 		return nil, uuid.Nil, err
 	}
@@ -296,7 +297,7 @@ func (h *ServiceGRPCHandler) resolveServicePolicyScope(ctx context.Context, tena
 	if err != nil {
 		return nil, uuid.Nil, uuid.Nil, err
 	}
-	policyUUID, err := iamParseUUID(policyValue, "Policy UUID")
+	policyUUID, err := grpcutil.ParseUUID(policyValue, "Policy UUID")
 	if err != nil {
 		return nil, uuid.Nil, uuid.Nil, err
 	}

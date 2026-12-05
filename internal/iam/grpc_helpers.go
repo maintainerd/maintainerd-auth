@@ -7,8 +7,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	authv1 "github.com/maintainerd/maintainerd-auth/internal/platform/gen/go/maintainerd/auth"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/grpcutil"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
-	"github.com/maintainerd/maintainerd-auth/internal/platform/pagination"
 	"github.com/maintainerd/maintainerd-auth/internal/tenant"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -26,43 +26,6 @@ type tenantScope struct {
 	TenantUUID uuid.UUID
 }
 
-func iamParseUUID(value string, label string) (uuid.UUID, error) {
-	if value == "" {
-		return uuid.Nil, apperror.ToGRPCError(apperror.NewValidation(label + " is required"))
-	}
-	parsed, err := uuid.Parse(value)
-	if err != nil {
-		return uuid.Nil, apperror.ToGRPCError(apperror.NewValidation("Invalid " + label))
-	}
-	return parsed, nil
-}
-
-func iamPaginationDTO(req *authv1.Pagination) PaginationRequestDTO {
-	if req == nil {
-		return PaginationRequestDTO{Page: 1, Limit: pagination.DefaultPageSize}
-	}
-	page := int(req.GetPage())
-	limit := int(req.GetLimit())
-	if page == 0 {
-		page = 1
-	}
-	if limit == 0 {
-		limit = pagination.DefaultPageSize
-	}
-	return PaginationRequestDTO{Page: page, Limit: limit, SortBy: req.GetSortBy(), SortOrder: req.GetSortOrder()}
-}
-
-func iamPageProto(total int64, page int, limit int, totalPages int) *authv1.PageMetadata {
-	return &authv1.PageMetadata{Total: total, Page: int32(page), Limit: int32(limit), TotalPages: int32(totalPages)}
-}
-
-func iamOptionalString(value string) *string {
-	if value == "" {
-		return nil
-	}
-	return &value
-}
-
 // resolveIAMTenant resolves the target tenant from the request AND checks the caller
 // is allowed to act on it.
 //
@@ -77,7 +40,7 @@ func iamOptionalString(value string) *string {
 // configure a tenant remotely without a human in this app's frontend; it is not a
 // blanket grant, because a tenant principal is now pinned to its own tenant.
 func resolveIAMTenant(ctx context.Context, tenantService TenantResolver, tenantUUID string) (*tenantScope, error) {
-	parsed, err := iamParseUUID(tenantUUID, "Tenant UUID")
+	parsed, err := grpcutil.ParseUUID(tenantUUID, "Tenant UUID")
 	if err != nil {
 		return nil, err
 	}
@@ -102,7 +65,7 @@ func resolveIAMTenantAndUUID(ctx context.Context, tenantService TenantResolver, 
 	if err != nil {
 		return nil, uuid.Nil, err
 	}
-	parsed, err := iamParseUUID(value, label)
+	parsed, err := grpcutil.ParseUUID(value, label)
 	if err != nil {
 		return nil, uuid.Nil, err
 	}
@@ -210,18 +173,6 @@ func resolveIAMTenantRolePrincipal(ctx context.Context, tenantService TenantReso
 		return nil, uuid.Nil, RoleActor{}, err
 	}
 	return scope, roleUUID, actor, nil
-}
-
-func parseIAMUUIDs(values []string, label string) ([]uuid.UUID, error) {
-	result := make([]uuid.UUID, len(values))
-	for i, value := range values {
-		parsed, err := iamParseUUID(value, label)
-		if err != nil {
-			return nil, err
-		}
-		result[i] = parsed
-	}
-	return result, nil
 }
 
 func serviceProto(result *ServiceServiceDataResult) *authv1.Service {

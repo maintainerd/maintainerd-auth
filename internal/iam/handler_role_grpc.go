@@ -5,6 +5,7 @@ import (
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	authv1 "github.com/maintainerd/maintainerd-auth/internal/platform/gen/go/maintainerd/auth"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/grpcutil"
 )
 
 type RoleGRPCHandler struct {
@@ -27,12 +28,12 @@ func (h *RoleGRPCHandler) ListRoles(ctx context.Context, req *authv1.ListRolesRe
 		grpcStatus = []string{s}
 	}
 	dto := RoleFilterDTO{
-		Name:                 iamOptionalString(req.GetName()),
-		Description:          iamOptionalString(req.GetDescription()),
+		Name:                 grpcutil.OptionalString(req.GetName()),
+		Description:          grpcutil.OptionalString(req.GetDescription()),
 		IsDefault:            req.IsDefault,
 		IsSystem:             req.IsSystem,
 		Status:               grpcStatus,
-		PaginationRequestDTO: iamPaginationDTO(req.GetPagination()),
+		PaginationRequestDTO: grpcutil.Pagination(req.GetPagination()),
 	}
 	if err := dto.Validate(); err != nil {
 		return nil, apperror.ToGRPCError(apperror.NewValidation(err.Error()))
@@ -56,7 +57,7 @@ func (h *RoleGRPCHandler) ListRoles(ctx context.Context, req *authv1.ListRolesRe
 	for i := range result.Data {
 		rows[i] = roleProto(&result.Data[i])
 	}
-	return &authv1.ListRolesResponse{Roles: rows, Page: iamPageProto(result.Total, result.Page, result.Limit, result.TotalPages)}, nil
+	return &authv1.ListRolesResponse{Roles: rows, Page: grpcutil.PageProto(result.Total, result.Page, result.Limit, result.TotalPages)}, nil
 }
 
 func (h *RoleGRPCHandler) GetRole(ctx context.Context, req *authv1.GetRoleRequest) (*authv1.GetRoleResponse, error) {
@@ -138,13 +139,13 @@ func (h *RoleGRPCHandler) ListRolePermissions(ctx context.Context, req *authv1.L
 	if err != nil {
 		return nil, err
 	}
-	dto := PaginationRequestDTO{Page: iamPaginationDTO(req.GetPagination()).Page, Limit: iamPaginationDTO(req.GetPagination()).Limit, SortBy: iamPaginationDTO(req.GetPagination()).SortBy, SortOrder: iamPaginationDTO(req.GetPagination()).SortOrder}
+	dto := PaginationRequestDTO{Page: grpcutil.Pagination(req.GetPagination()).Page, Limit: grpcutil.Pagination(req.GetPagination()).Limit, SortBy: grpcutil.Pagination(req.GetPagination()).SortBy, SortOrder: grpcutil.Pagination(req.GetPagination()).SortOrder}
 	if err := dto.Validate(); err != nil {
 		return nil, apperror.ToGRPCError(apperror.NewValidation(err.Error()))
 	}
 	result, err := h.roleService.GetRolePermissions(ctx, RoleServiceGetPermissionsFilter{
 		RoleUUID:  roleUUID,
-		Status:    iamOptionalString(req.GetStatus()),
+		Status:    grpcutil.OptionalString(req.GetStatus()),
 		TenantID:  scope.TenantID,
 		Page:      dto.Page,
 		Limit:     dto.Limit,
@@ -158,7 +159,7 @@ func (h *RoleGRPCHandler) ListRolePermissions(ctx context.Context, req *authv1.L
 	for i := range result.Data {
 		rows[i] = permissionProto(&result.Data[i])
 	}
-	return &authv1.ListRolePermissionsResponse{Permissions: rows, Page: iamPageProto(result.Total, result.Page, result.Limit, result.TotalPages)}, nil
+	return &authv1.ListRolePermissionsResponse{Permissions: rows, Page: grpcutil.PageProto(result.Total, result.Page, result.Limit, result.TotalPages)}, nil
 }
 
 func (h *RoleGRPCHandler) AddRolePermissions(ctx context.Context, req *authv1.AddRolePermissionsRequest) (*authv1.AddRolePermissionsResponse, error) {
@@ -166,7 +167,7 @@ func (h *RoleGRPCHandler) AddRolePermissions(ctx context.Context, req *authv1.Ad
 	if err != nil {
 		return nil, err
 	}
-	permissionUUIDs, err := parseIAMUUIDs(req.GetPermissionIds(), "Permission UUID")
+	permissionUUIDs, err := grpcutil.ParseUUIDs(req.GetPermissionIds(), "Permission UUID")
 	if err != nil {
 		return nil, err
 	}
@@ -186,7 +187,7 @@ func (h *RoleGRPCHandler) RemoveRolePermission(ctx context.Context, req *authv1.
 	if err != nil {
 		return nil, err
 	}
-	permissionUUID, err := iamParseUUID(req.GetPermissionId(), "Permission UUID")
+	permissionUUID, err := grpcutil.ParseUUID(req.GetPermissionId(), "Permission UUID")
 	if err != nil {
 		return nil, err
 	}

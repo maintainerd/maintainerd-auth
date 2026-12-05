@@ -44,6 +44,7 @@ func Classify(err error) Classified {
 	var validation *ValidationError
 	var unavailable *ServiceUnavailableError
 	var throttled *TooManyRequestsError
+	var oauthErr *OAuthError
 
 	switch {
 	case errors.As(err, &notFound):
@@ -62,6 +63,12 @@ func Classify(err error) Classified {
 		return Classified{Kind: KindUnavailable, Message: unavailable.Error()}
 	case errors.As(err, &throttled):
 		return Classified{Kind: KindTooManyRequests, Message: throttled.Error(), RetryAfter: throttled.RetryAfter}
+	// An OAuth protocol error keeps the class its HTTP status gives it, so a
+	// gRPC twin of an OAuth endpoint answers like the REST one (ARC-006).
+	case errors.As(err, &oauthErr) && oauthErr.StatusCode < 500:
+		return Classified{Kind: oauthKind(oauthErr.StatusCode), Message: oauthErr.Error(), Code: oauthErr.Code}
+	case errors.As(err, &oauthErr) && oauthErr.StatusCode == 503:
+		return Classified{Kind: KindUnavailable, Message: oauthErr.Error(), Code: oauthErr.Code}
 	// The gorm sentinels come before the internal fallback because services wrap
 	// driver errors in an InternalError, which unwraps to them. A unique index
 	// is the backstop for the race a uniqueness pre-check cannot close.
@@ -71,4 +78,20 @@ func Classify(err error) Classified {
 		return Classified{Kind: KindValidation, Message: "A referenced record does not exist"}
 	}
 	return Classified{Kind: KindInternal}
+}
+
+func oauthKind(httpStatus int) Kind {
+	switch httpStatus {
+	case 401:
+		return KindUnauthorized
+	case 403:
+		return KindForbidden
+	case 404:
+		return KindNotFound
+	case 409:
+		return KindConflict
+	case 429:
+		return KindTooManyRequests
+	}
+	return KindValidation
 }

@@ -58,6 +58,6 @@ func (o *OAuthAuthorizationCode) BeforeCreate(_ *gorm.DB) error {
 }
 
 // IsExpired returns true if the authorization code has passed its expiry time.
-func (o *OAuthAuthorizationCode) IsExpired() bool {
-	return time.Now().After(o.ExpiresAt)
+func (o *OAuthAuthorizationCode) IsExpired(now time.Time) bool {
+	return now.After(o.ExpiresAt)
 }

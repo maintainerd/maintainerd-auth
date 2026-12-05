@@ -11,7 +11,7 @@ import (
 // before the move is still cleaned, in the same way.
 func TestExpiredRowPurges_CoverTheOtherDomainsTables(t *testing.T) {
 	var tables []string
-	for _, p := range expiredRowPurges(initRepos(nil), nil) {
+	for _, p := range expiredRowPurges(initRepos(nil, nil), nil) {
 		assert.NotNil(t, p.Purge, p.Table)
 		tables = append(tables, p.Table)
 	}

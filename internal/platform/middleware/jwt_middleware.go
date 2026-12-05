@@ -2,12 +2,14 @@ package middleware
 
 import (
 	"context"
-	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
-	"github.com/maintainerd/maintainerd-auth/internal/platform/cookie"
 	"log/slog"
 	"net/http"
 	"strings"
 	"time"
+
+	"github.com/maintainerd/maintainerd-auth/internal/platform/clock"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/cookie"
 
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
@@ -271,22 +273,29 @@ func SetStepUpTTLReader(reader StepUpTTLReader) {
 // It must run after JWTAuthMiddleware so JWTClaims are already present in
 // the request context.
 func RequireStepUp(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		claims := JWTClaimsFromRequest(r)
-		if claims == nil {
-			resp.Error(w, http.StatusUnauthorized, "No valid authentication found")
-			return
-		}
-		if claims.ACR != jwt.ACRLevel2 {
-			resp.ErrorWithCode(w, http.StatusForbidden, "step_up_required", "Step-up authentication required")
-			return
-		}
-		if !StepUpIsFresh(claims, StepUpTTLSeconds(r)) {
-			resp.ErrorWithCode(w, http.StatusForbidden, "step_up_required", "Step-up authentication has expired; please re-authenticate")
-			return
-		}
-		next.ServeHTTP(w, r)
-	})
+	return RequireStepUpAt(nil)(next)
+}
+
+// RequireStepUpAt is RequireStepUp measuring freshness on clk (nil: the wall clock).
+func RequireStepUpAt(clk clock.Clock) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			claims := JWTClaimsFromRequest(r)
+			if claims == nil {
+				resp.Error(w, http.StatusUnauthorized, "No valid authentication found")
+				return
+			}
+			if claims.ACR != jwt.ACRLevel2 {
+				resp.ErrorWithCode(w, http.StatusForbidden, "step_up_required", "Step-up authentication required")
+				return
+			}
+			if !StepUpIsFresh(claims, StepUpTTLSeconds(r), clock.Now(clk)) {
+				resp.ErrorWithCode(w, http.StatusForbidden, "step_up_required", "Step-up authentication has expired; please re-authenticate")
+				return
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
 }
 
 // StepUpTTLSeconds is the tenant's step-up freshness window in seconds.
@@ -318,7 +327,7 @@ func RequireRecentAuthentication(next http.Handler) http.Handler {
 			resp.Error(w, http.StatusUnauthorized, "No valid authentication found")
 			return
 		}
-		if !StepUpIsFresh(claims, StepUpTTLSeconds(r)) {
+		if !StepUpIsFresh(claims, StepUpTTLSeconds(r), time.Now()) {
 			if claims.ACR == jwt.ACRLevel2 {
 				resp.ErrorWithCode(w, http.StatusForbidden, "step_up_required", "Step-up authentication has expired; please re-authenticate")
 				return
@@ -331,11 +340,11 @@ func RequireRecentAuthentication(next http.Handler) http.Handler {
 }
 
 // StepUpIsFresh reports whether the factor behind claims was proven within ttl
-// seconds. It reads auth_time, never iat: refresh mints a new token (new iat)
+// seconds of now. It reads auth_time, never iat: refresh mints a new token (new iat)
 // that carries acr=2 forward, so iat says nothing about when MFA happened. A
 // token with no auth_time is not fresh — fail closed and re-challenge.
-func StepUpIsFresh(claims *JWTClaims, ttl int64) bool {
-	return claims != nil && claims.AuthTime > 0 && time.Now().Unix()-claims.AuthTime <= ttl
+func StepUpIsFresh(claims *JWTClaims, ttl int64, now time.Time) bool {
+	return claims != nil && claims.AuthTime > 0 && now.Unix()-claims.AuthTime <= ttl
 }
 
 func numericDateClaim(v any) int64 {

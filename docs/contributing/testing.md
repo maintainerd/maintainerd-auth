@@ -79,7 +79,7 @@ unit-test it. Everything else under `internal/` is in scope.
 **Coverage & structure**
 - 100% of branches in the unit under test
 - Table-driven sub-tests; one named sub-test per distinct case
-- Deterministic — inject clock/RNG/UUID; no real `time.Now()`/`rand` so reruns are stable
+- Deterministic — inject clock/RNG/UUID; no real `time.Now()`/`rand` so reruns are stable. Time comes from `internal/platform/clock`: services take a `clock.Clock` through their constructor or deps struct (nil is the wall clock), and boundary tests pass `clock.NewFake(t)` and `Set`/`Advance` it to T-1s / T / T+1s instead of sleeping
 - Passes under `-race`
 - No shared/global state leaks between sub-tests; `t.Parallel()` where safe
 

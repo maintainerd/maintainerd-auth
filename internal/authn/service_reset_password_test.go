@@ -74,7 +74,7 @@ func TestResetPasswordService_ResetPassword(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := NewResetPasswordService(db, &mockUserRepo{}, &mockUserTokenRepo{}, &mockClientRepo{
+		svc := NewResetPasswordService(db, nil, &mockUserRepo{}, &mockUserTokenRepo{}, &mockClientRepo{
 			findSystemFn: func() (*Client, error) { return nil, errors.New("db error") },
 		}, nil, nil, nil, &mockUserSessionRepo{})
 		resp, err := svc.ResetPassword(context.Background(), tok, strongPassword, nil, nil)
@@ -88,7 +88,7 @@ func TestResetPasswordService_ResetPassword(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := NewResetPasswordService(db, &mockUserRepo{}, &mockUserTokenRepo{}, &mockClientRepo{
+		svc := NewResetPasswordService(db, nil, &mockUserRepo{}, &mockUserTokenRepo{}, &mockClientRepo{
 			findSystemFn: func() (*Client, error) { return nil, nil },
 		}, nil, nil, nil, &mockUserSessionRepo{})
 		resp, err := svc.ResetPassword(context.Background(), tok, strongPassword, nil, nil)
@@ -102,7 +102,7 @@ func TestResetPasswordService_ResetPassword(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := NewResetPasswordService(db, &mockUserRepo{}, &mockUserTokenRepo{}, &mockClientRepo{
+		svc := NewResetPasswordService(db, nil, &mockUserRepo{}, &mockUserTokenRepo{}, &mockClientRepo{
 			findByClientIDAndIdentityProviderFn: func(_, _ string) (*Client, error) {
 				return nil, errors.New("client lookup error")
 			},
@@ -118,7 +118,7 @@ func TestResetPasswordService_ResetPassword(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := NewResetPasswordService(db, &mockUserRepo{}, &mockUserTokenRepo{}, &mockClientRepo{
+		svc := NewResetPasswordService(db, nil, &mockUserRepo{}, &mockUserTokenRepo{}, &mockClientRepo{
 			findByClientIDAndIdentityProviderFn: func(_, _ string) (*Client, error) {
 				return nil, nil
 			},
@@ -138,7 +138,7 @@ func TestResetPasswordService_ResetPassword(t *testing.T) {
 		mock.ExpectQuery(`SELECT \* FROM "user_tokens"`).
 			WillReturnError(errors.New("query error"))
 		mock.ExpectRollback()
-		svc := NewResetPasswordService(db, &mockUserRepo{}, &mockUserTokenRepo{}, &mockClientRepo{
+		svc := NewResetPasswordService(db, nil, &mockUserRepo{}, &mockUserTokenRepo{}, &mockClientRepo{
 			findSystemFn: func() (*Client, error) {
 				return &Client{ClientID: 1}, nil
 			},
@@ -156,7 +156,7 @@ func TestResetPasswordService_ResetPassword(t *testing.T) {
 		mock.ExpectQuery(`SELECT \* FROM "user_tokens"`).
 			WillReturnRows(sqlmock.NewRows(tokenColumns))
 		mock.ExpectRollback()
-		svc := NewResetPasswordService(db, &mockUserRepo{}, &mockUserTokenRepo{}, &mockClientRepo{
+		svc := NewResetPasswordService(db, nil, &mockUserRepo{}, &mockUserTokenRepo{}, &mockClientRepo{
 			findSystemFn: func() (*Client, error) {
 				return &Client{ClientID: 1}, nil
 			},
@@ -176,7 +176,7 @@ func TestResetPasswordService_ResetPassword(t *testing.T) {
 		mock.ExpectQuery(`SELECT \* FROM "user_tokens"`).
 			WillReturnRows(expiredTokenRow(tok, userID, tokenUUID))
 		mock.ExpectRollback()
-		svc := NewResetPasswordService(db, &mockUserRepo{}, &mockUserTokenRepo{}, &mockClientRepo{
+		svc := NewResetPasswordService(db, nil, &mockUserRepo{}, &mockUserTokenRepo{}, &mockClientRepo{
 			findSystemFn: func() (*Client, error) {
 				return &Client{ClientID: 1}, nil
 			},
@@ -194,7 +194,7 @@ func TestResetPasswordService_ResetPassword(t *testing.T) {
 		mock.ExpectQuery(`SELECT \* FROM "user_tokens"`).
 			WillReturnRows(revokedTokenRow(tok, userID, tokenUUID))
 		mock.ExpectRollback()
-		svc := NewResetPasswordService(db, &mockUserRepo{}, &mockUserTokenRepo{}, &mockClientRepo{
+		svc := NewResetPasswordService(db, nil, &mockUserRepo{}, &mockUserTokenRepo{}, &mockClientRepo{
 			findSystemFn: func() (*Client, error) {
 				return &Client{ClientID: 1}, nil
 			},
@@ -214,7 +214,7 @@ func TestResetPasswordService_ResetPassword(t *testing.T) {
 		mock.ExpectQuery(`SELECT \* FROM "user_tokens"`).
 			WillReturnRows(validTokenRow(tok, userID, tokenUUID))
 		mock.ExpectRollback()
-		svc := NewResetPasswordService(db, &mockUserRepo{
+		svc := NewResetPasswordService(db, nil, &mockUserRepo{
 			findByIDFn: func(_ any, _ ...string) (*User, error) {
 				return nil, errors.New("user db error")
 			},
@@ -236,7 +236,7 @@ func TestResetPasswordService_ResetPassword(t *testing.T) {
 		mock.ExpectQuery(`SELECT \* FROM "user_tokens"`).
 			WillReturnRows(validTokenRow(tok, userID, tokenUUID))
 		mock.ExpectRollback()
-		svc := NewResetPasswordService(db, &mockUserRepo{
+		svc := NewResetPasswordService(db, nil, &mockUserRepo{
 			findByIDFn: func(_ any, _ ...string) (*User, error) {
 				return nil, nil
 			},
@@ -260,7 +260,7 @@ func TestResetPasswordService_ResetPassword(t *testing.T) {
 		mock.ExpectQuery(`SELECT \* FROM "user_tokens"`).
 			WillReturnRows(validTokenRow(tok, userID, tokenUUID))
 		mock.ExpectRollback()
-		svc := NewResetPasswordService(db, &mockUserRepo{
+		svc := NewResetPasswordService(db, nil, &mockUserRepo{
 			findByIDFn: func(_ any, _ ...string) (*User, error) {
 				return &User{UserID: userID, UserUUID: userUUID, Status: shared.StatusInactive}, nil
 			},
@@ -284,7 +284,7 @@ func TestResetPasswordService_ResetPassword(t *testing.T) {
 		mock.ExpectQuery(`SELECT \* FROM "user_tokens"`).
 			WillReturnRows(validTokenRow(tok, userID, tokenUUID))
 		mock.ExpectRollback()
-		svc := NewResetPasswordService(db, &mockUserRepo{
+		svc := NewResetPasswordService(db, nil, &mockUserRepo{
 			findByIDFn: func(_ any, _ ...string) (*User, error) {
 				return &User{UserID: userID, UserUUID: userUUID, Status: shared.StatusActive}, nil
 			},
@@ -308,7 +308,7 @@ func TestResetPasswordService_ResetPassword(t *testing.T) {
 		mock.ExpectQuery(`SELECT \* FROM "user_tokens"`).
 			WillReturnRows(validTokenRow(tok, userID, tokenUUID))
 		mock.ExpectRollback()
-		svc := NewResetPasswordService(db, &mockUserRepo{
+		svc := NewResetPasswordService(db, nil, &mockUserRepo{
 			findByIDFn: func(_ any, _ ...string) (*User, error) {
 				return &User{UserID: userID, UserUUID: userUUID, Status: shared.StatusActive}, nil
 			},
@@ -335,7 +335,7 @@ func TestResetPasswordService_ResetPassword(t *testing.T) {
 		mock.ExpectQuery(`SELECT \* FROM "user_tokens"`).
 			WillReturnRows(validTokenRow(tok, userID, tokenUUID))
 		mock.ExpectRollback()
-		svc := NewResetPasswordService(db, &mockUserRepo{
+		svc := NewResetPasswordService(db, nil, &mockUserRepo{
 			findByIDFn: func(_ any, _ ...string) (*User, error) {
 				return &User{UserID: userID, UserUUID: userUUID, Status: shared.StatusActive}, nil
 			},
@@ -363,7 +363,7 @@ func TestResetPasswordService_ResetPassword(t *testing.T) {
 		mock.ExpectQuery(`SELECT \* FROM "user_tokens"`).
 			WillReturnRows(validTokenRow(tok, userID, tokenUUID))
 		mock.ExpectRollback()
-		svc := NewResetPasswordService(db, &mockUserRepo{
+		svc := NewResetPasswordService(db, nil, &mockUserRepo{
 			findByIDFn: func(_ any, _ ...string) (*User, error) {
 				return &User{UserID: userID, UserUUID: userUUID, Status: shared.StatusActive}, nil
 			},
@@ -389,7 +389,7 @@ func TestResetPasswordService_ResetPassword(t *testing.T) {
 		mock.ExpectQuery(`SELECT \* FROM "user_tokens"`).
 			WillReturnRows(validTokenRow(tok, userID, tokenUUID))
 		mock.ExpectRollback()
-		svc := NewResetPasswordService(db, &mockUserRepo{
+		svc := NewResetPasswordService(db, nil, &mockUserRepo{
 			findByIDFn: func(_ any, _ ...string) (*User, error) {
 				return &User{UserID: userID, UserUUID: userUUID, Status: shared.StatusActive}, nil
 			},
@@ -418,7 +418,7 @@ func TestResetPasswordService_ResetPassword(t *testing.T) {
 		mock.ExpectQuery(`SELECT \* FROM "user_tokens"`).
 			WillReturnRows(validTokenRow(tok, userID, tokenUUID))
 		mock.ExpectRollback()
-		svc := NewResetPasswordService(db, &mockUserRepo{
+		svc := NewResetPasswordService(db, nil, &mockUserRepo{
 			findByIDFn: func(_ any, _ ...string) (*User, error) {
 				return &User{UserID: userID, UserUUID: userUUID, Status: shared.StatusActive}, nil
 			},
@@ -455,7 +455,7 @@ func TestResetPasswordService_ResetPassword(t *testing.T) {
 			WillReturnRows(validTokenRow(tok, userID, tokenUUID))
 		mock.ExpectCommit()
 		var updateData map[string]any
-		svc := NewResetPasswordService(db, &mockUserRepo{
+		svc := NewResetPasswordService(db, nil, &mockUserRepo{
 			findByIDFn: func(_ any, _ ...string) (*User, error) {
 				return &User{UserID: userID, UserUUID: userUUID, Status: shared.StatusActive, Email: "test@test.com"}, nil
 			},
@@ -491,7 +491,7 @@ func TestResetPasswordService_ResetPassword(t *testing.T) {
 		mock.ExpectQuery(`SELECT \* FROM "user_tokens"`).
 			WillReturnRows(validTokenRow(tok, userID, tokenUUID))
 		mock.ExpectCommit()
-		svc := NewResetPasswordService(db, &mockUserRepo{
+		svc := NewResetPasswordService(db, nil, &mockUserRepo{
 			findByIDFn: func(_ any, _ ...string) (*User, error) {
 				return &User{UserID: userID, UserUUID: userUUID, Status: shared.StatusActive, Email: "test@test.com"}, nil
 			},
@@ -518,7 +518,7 @@ func TestResetPasswordService_ResetPassword(t *testing.T) {
 		mock.ExpectQuery(`SELECT \* FROM "user_tokens"`).
 			WillReturnRows(validTokenRow(tok, userID, tokenUUID))
 		mock.ExpectCommit()
-		svc := NewResetPasswordService(db, &mockUserRepo{
+		svc := NewResetPasswordService(db, nil, &mockUserRepo{
 			findByIDFn: func(_ any, _ ...string) (*User, error) {
 				return &User{UserID: userID, UserUUID: userUUID, Status: shared.StatusActive, Email: "test@test.com"}, nil
 			},
@@ -552,7 +552,7 @@ func TestResetPasswordService_ResetPassword(t *testing.T) {
 		)
 		mock.ExpectQuery(`SELECT \* FROM "user_tokens"`).WillReturnRows(rows)
 		mock.ExpectCommit()
-		svc := NewResetPasswordService(db, &mockUserRepo{
+		svc := NewResetPasswordService(db, nil, &mockUserRepo{
 			findByIDFn: func(_ any, _ ...string) (*User, error) {
 				return &User{UserID: userID, UserUUID: userUUID, Status: shared.StatusActive, Email: "test@test.com"}, nil
 			},
@@ -586,7 +586,7 @@ func TestResetPasswordService_ResetPassword(t *testing.T) {
 
 		sessionRevokedFor := int64(0)
 		tokenRepoRevokeCalled := false
-		svc := NewResetPasswordService(db, &mockUserRepo{
+		svc := NewResetPasswordService(db, nil, &mockUserRepo{
 			findByIDFn: func(_ any, _ ...string) (*User, error) {
 				return &User{UserID: userID, UserUUID: userUUID, Status: shared.StatusActive}, nil
 			},
@@ -622,7 +622,7 @@ func TestResetPasswordService_ResetPassword(t *testing.T) {
 		mock.ExpectQuery(`SELECT \* FROM "user_tokens"`).
 			WillReturnRows(validTokenRow(tok, userID, tokenUUID))
 		mock.ExpectRollback()
-		svc := NewResetPasswordService(db, &mockUserRepo{
+		svc := NewResetPasswordService(db, nil, &mockUserRepo{
 			findByIDFn: func(_ any, _ ...string) (*User, error) {
 				return &User{UserID: userID, UserUUID: userUUID, Status: shared.StatusActive}, nil
 			},
@@ -652,7 +652,7 @@ func TestResetPasswordService_ResetPassword(t *testing.T) {
 		mock.ExpectQuery(`SELECT \* FROM "user_tokens"`).
 			WillReturnRows(validTokenRow(tok, userID, tokenUUID))
 		mock.ExpectCommit()
-		svc := NewResetPasswordService(db, &mockUserRepo{
+		svc := NewResetPasswordService(db, nil, &mockUserRepo{
 			findByIDFn: func(_ any, _ ...string) (*User, error) {
 				return &User{UserID: userID, UserUUID: userUUID, TenantID: 5, Status: shared.StatusActive, Email: "test@test.com"}, nil
 			},
@@ -700,7 +700,7 @@ func TestResetPasswordService_CheckPasswordHistoryError(t *testing.T) {
 			return nil, errors.New("history db error")
 		},
 	}
-	svc := NewResetPasswordService(db, &mockUserRepo{
+	svc := NewResetPasswordService(db, nil, &mockUserRepo{
 		findByIDFn: func(_ any, _ ...string) (*User, error) {
 			return &User{UserID: userID, UserUUID: userUUID, Status: shared.StatusActive, Email: "test@test.com"}, nil
 		},

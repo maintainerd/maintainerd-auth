@@ -51,6 +51,6 @@ func (o *OAuthPARRequest) BeforeCreate(_ *gorm.DB) error {
 	return nil
 }
 
-func (o *OAuthPARRequest) IsExpired() bool {
-	return time.Now().After(o.ExpiresAt)
+func (o *OAuthPARRequest) IsExpired(now time.Time) bool {
+	return now.After(o.ExpiresAt)
 }

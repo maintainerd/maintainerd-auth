@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/clock"
 	platformjwt "github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/signedurl"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
@@ -33,7 +34,7 @@ func (s *loginService) passwordChangeRequiredLoginResponse(ctx context.Context, 
 		return nil, apperror.NewInternal("cannot issue password change ticket: client has no identifier", nil)
 	}
 	ticket := generateSecureToken(32)
-	expiresAt := time.Now().Add(passwordChangeTicketTTL)
+	expiresAt := clock.Now(s.clock).Add(passwordChangeTicketTTL)
 	if _, err := s.userTokenRepo.Create(ctx, &UserToken{
 		UserID:    user.UserID,
 		TokenType: shared.TokenTypePasswordReset,

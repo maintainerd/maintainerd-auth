@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/maintainerd/maintainerd-auth/internal/platform/clock"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/email"
 
 	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
@@ -138,9 +139,9 @@ func (c *listenerChecker) HasAnyActiveListener(ctx context.Context, tenantID int
 	return len(routes) > 0, nil
 }
 
-func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Cache, redisClient *redis.Client) (*svcs, error) {
+func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Cache, redisClient *redis.Client, clk clock.Clock) (*svcs, error) {
 	// The one access-token minter every login, grant and exchange flow uses (ARC-022).
-	tokenMinter := jwt.Minter{}
+	tokenMinter := jwt.Minter{Clock: clk}
 
 	// Create event infrastructure first — write gate, relay, event service
 	lc := &listenerChecker{
@@ -229,7 +230,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		notifier:                    logoutNotifier,
 	}
 	refreshRevoker := refreshRevokerAdapter{tokens: logoutRefreshRepo}
-	sessionSvc := authn.NewSessionService(r.userSessionRepo, refreshRevoker)
+	sessionSvc := authn.NewSessionService(clk, r.userSessionRepo, refreshRevoker)
 	iamClientRepo := newIAMClientRepo(db)
 	iamTenantRepo := newIAMTenantRepo(db)
 	iamUserRepo := newIAMUserRepo(db, r.userRepo)
@@ -266,7 +267,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 
 	// Built before the login service so login can verify the MFA second step
 	// (acr=2 elevation) via the MFAFactorAuthenticator interface.
-	mfaSvc := mfa.NewMFAService(db, mfaUserRepo, r.totpSecretRepo, r.mfaWebAuthnCredRepo, webAuthnSvc, r.userBackupCodeRepo, r.mfaPhoneRepo, r.emailOTPRepo, r.smsOtpRepo, r.securitySettingRepo, authEventSvc, tokenMinter)
+	mfaSvc := mfa.NewMFAService(db, clk, mfaUserRepo, r.totpSecretRepo, r.mfaWebAuthnCredRepo, webAuthnSvc, r.userBackupCodeRepo, r.mfaPhoneRepo, r.emailOTPRepo, r.smsOtpRepo, r.securitySettingRepo, authEventSvc, tokenMinter)
 	// Trusted-device geolocation uses a local MaxMind GeoLite2 DB (GEOIP_DB_PATH),
 	// so no client IP leaves the server. Disabled (no-op) when unset/unreadable.
 	if geoResolver, geoErr := geoip.New(config.GetEnvOrDefault("GEOIP_DB_PATH", "")); geoErr != nil {
@@ -306,6 +307,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	tokenRevocationSvc := oauth.NewTokenRevocationService(r.tokenRevocationRepo)
 	loginSvc, err := authn.NewLoginService(authn.LoginServiceDeps{
 		DB:                   db,
+		Clock:                clk,
 		ClientRepo:           newAuthnClientRepoAdapter(r.clientRepo),
 		Tenants:              tenantResolver,
 		UserRepo:             newAuthnUserRepoAdapter(r.userRepo),
@@ -370,7 +372,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		userTrustedDeviceService: user.NewUserTrustedDeviceService(r.userTrustedDeviceRepo),
 		inviteService:            invite.NewInviteService(db, r.inviteRepo, newInviteClientRepo(db), r.emailTemplateRepo, newInviteRegistrationFlowRepo(db), time.Duration(config.InviteTTLHours)*time.Hour),
 		forgotPasswordService:    authn.NewForgotPasswordService(db, newAuthnUserRepoAdapter(r.userRepo), newAuthnUserTokenRepoAdapter(r.userTokenRepo), newAuthnClientRepoAdapter(r.clientRepo), tenantResolver, r.emailTemplateRepo),
-		resetPasswordService:     authn.NewResetPasswordService(db, newAuthnUserRepoAdapter(r.userRepo), newAuthnUserTokenRepoAdapter(r.userTokenRepo), newAuthnClientRepoAdapter(r.clientRepo), tenantResolver, r.securitySettingRepo, newAuthnPasswordHistoryRepoAdapter(r.userPasswordHistoryRepo), userSessionRepo, refreshRevoker),
+		resetPasswordService:     authn.NewResetPasswordService(db, clk, newAuthnUserRepoAdapter(r.userRepo), newAuthnUserTokenRepoAdapter(r.userTokenRepo), newAuthnClientRepoAdapter(r.clientRepo), tenantResolver, r.securitySettingRepo, newAuthnPasswordHistoryRepoAdapter(r.userPasswordHistoryRepo), userSessionRepo, refreshRevoker),
 		emailVerificationService: emailVerificationSvc,
 		magicLinkService:         authn.NewMagicLinkService(db, newAuthnUserRepoAdapter(r.userRepo), newAuthnUserTokenRepoAdapter(r.userTokenRepo), newAuthnClientRepoAdapter(r.clientRepo), tenantResolver, newAuthnUserIdentityRepoAdapter(r.userIdentityRepo), newAuthnIDPRepoAdapter(r.idpRepo), r.emailTemplateRepo, tokenMinter),
 		setupService: setup.NewSetupService(db, r.userRepo, r.tenantRepo, r.tenantMemberRepo, r.clientRepo, r.roleRepo, r.userRoleRepo, r.userIdentityRepo, r.profileRepo,
@@ -403,7 +405,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		webhookEndpointService:   webhook.NewWebhookEndpointService(r.webhookEndpointRepo),
 		authEventService:         authEventSvc,
 		authorizationService:     iam.NewServiceAuthorizationService(r.serviceRepo, r.servicePolicyRepo, r.rolePolicyRepo, appCache, config.PDPPolicyCacheTTL),
-		oauthAuthorizeService: oauth.NewOAuthAuthorizeService(db, oauthClientRepo, oauthClientURIRepo, r.oauthAuthCodeRepo, r.oauthConsentGrantRepo, r.oauthConsentChallengeRepo, authEventSvc, oauth.NewOAuthAuthorizeRequestRepository(db), tenantResolver, oauth.BrokerDeps{
+		oauthAuthorizeService: oauth.NewOAuthAuthorizeService(db, clk, oauthClientRepo, oauthClientURIRepo, r.oauthAuthCodeRepo, r.oauthConsentGrantRepo, r.oauthConsentChallengeRepo, authEventSvc, oauth.NewOAuthAuthorizeRequestRepository(db), tenantResolver, oauth.BrokerDeps{
 			// The broker flow (idp_hint → upstream provider) resolves providers and
 			// users through the federation service without importing idp.
 			Providers: &oauthBrokerProviderResolver{federation: federationSvc},
@@ -415,10 +417,10 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 			AccountLinks: &accountLinkVerifierAdapter{repo: r.accountLinkRequestRepo},
 		}, r.securitySettingRepo),
 		oauthConnectionsService: oauth.NewOAuthConnectionsService(db, oauthClientRepo, r.securitySettingRepo, branding.NewClientBrandingResolver(db)),
-		oauthTokenService:       oauth.NewOAuthTokenService(db, oauthClientRepo, r.oauthAuthCodeRepo, r.oauthRefreshTokenRepo, oauthUserRepo, oauthUserIdentityRepo, authEventSvc, appCache, tokenMinter, r.securitySettingRepo),
+		oauthTokenService:       oauth.NewOAuthTokenService(db, clk, oauthClientRepo, r.oauthAuthCodeRepo, r.oauthRefreshTokenRepo, oauthUserRepo, oauthUserIdentityRepo, authEventSvc, appCache, tokenMinter, r.securitySettingRepo),
 		oauthConsentService:     oauth.NewOAuthConsentService(r.oauthConsentGrantRepo, r.oauthRefreshTokenRepo, authEventSvc),
-		oauthPARService:         oauth.NewOAuthPARService(db, oauthClientRepo, oauthClientURIRepo, r.oauthPARRequestRepo, authEventSvc, r.securitySettingRepo),
-		oauthDeviceService:      oauth.NewOAuthDeviceService(db, oauthClientRepo, r.oauthDeviceCodeRepo, oauthUserRepo, oauthUserIdentityRepo, r.oauthRefreshTokenRepo, authEventSvc, tokenMinter, r.securitySettingRepo),
+		oauthPARService:         oauth.NewOAuthPARService(db, clk, oauthClientRepo, oauthClientURIRepo, r.oauthPARRequestRepo, authEventSvc, r.securitySettingRepo),
+		oauthDeviceService:      oauth.NewOAuthDeviceService(db, clk, oauthClientRepo, r.oauthDeviceCodeRepo, oauthUserRepo, oauthUserIdentityRepo, r.oauthRefreshTokenRepo, authEventSvc, tokenMinter, r.securitySettingRepo),
 		oauthTokenExchangeService: oauth.NewOAuthTokenExchangeService(db, oauthClientRepo, oauthUserRepo, authEventSvc, r.tokenExchangeRepo,
 			// RFC 8693 with subject_issuer: an upstream IdP's token exchanged at
 			// /oauth/token (IDP-029).
@@ -427,7 +429,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 			// OIDC Back-Channel Logout §2.6: a logout token's jti is single-use
 			// across replicas, held in the store access-token revocation uses.
 			appCache),
-		oauthCIBAService:             oauth.NewOAuthCIBAService(db, oauthClientRepo, r.oauthCIBARequestRepo, oauthUserRepo, oauthUserIdentityRepo, r.oauthRefreshTokenRepo, authEventSvc, tokenMinter, r.securitySettingRepo),
+		oauthCIBAService:             oauth.NewOAuthCIBAService(db, clk, oauthClientRepo, r.oauthCIBARequestRepo, oauthUserRepo, oauthUserIdentityRepo, r.oauthRefreshTokenRepo, authEventSvc, tokenMinter, r.securitySettingRepo),
 		oauthRegisterService:         oauth.NewOAuthRegisterService(db, oauthClientRepo, oauthClientURIRepo, oauthTenantRepo, authEventSvc),
 		accountService:               user.NewAccountService(db, r.userRepo, r.userTokenRepo, r.profileRepo, r.userSettingRepo, userRoleRepo, userClientRepo, userBackupCodeRepo, r.userIdentityRepo, userIDPRepo, authEventSvc, r.securitySettingRepo, r.smsOtpRepo, r.userPasswordHistoryRepo, userSvc, r.dataErasureRequestRepo, sessionRevokerAdapter{sessions: userSessionRepo}, refreshRevoker),
 		smsLoginService:              authn.NewSMSLoginService(db, newAuthnUserRepoAdapter(r.userRepo), r.smsOtpRepo, newAuthnClientRepoAdapter(r.clientRepo), tenantResolver, newAuthnUserIdentityRepoAdapter(r.userIdentityRepo), newAuthnIDPRepoAdapter(r.idpRepo), authEventSvc, tokenMinter, sessionSvc, r.securitySettingRepo),

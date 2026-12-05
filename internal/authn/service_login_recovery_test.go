@@ -22,7 +22,7 @@ func TestIssueRecoveryCodeSession_UsesTenantPolicyAndACR2(t *testing.T) {
 	initTestJWTKeysService(t)
 
 	var created *UserSession
-	sessions := NewSessionService(&mockUserSessionRepo{
+	sessions := NewSessionService(nil, &mockUserSessionRepo{
 		createFn: func(s *UserSession) error {
 			s.UserSessionUUID = uuid.New()
 			created = s

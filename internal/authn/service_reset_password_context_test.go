@@ -28,7 +28,7 @@ func TestResetPasswordService_ResetPasswordContext(t *testing.T) {
 	t.Run("live link: username and email, token untouched", func(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectQuery(`SELECT \* FROM "user_tokens"`).WillReturnRows(validTokenRow(tok, userID, uuid.New()))
-		svc := NewResetPasswordService(db, &mockUserRepo{findByIDFn: activeUser}, &mockUserTokenRepo{}, client, nil, nil, nil, &mockUserSessionRepo{})
+		svc := NewResetPasswordService(db, nil, &mockUserRepo{findByIDFn: activeUser}, &mockUserTokenRepo{}, client, nil, nil, nil, &mockUserSessionRepo{})
 		got, err := svc.ResetPasswordContext(context.Background(), tok, &clientID)
 		require.NoError(t, err)
 		assert.Equal(t, &ResetPasswordContextResponseDTO{Username: "jdoe", Email: "jdoe@example.com"}, got)
@@ -56,7 +56,7 @@ func TestResetPasswordService_ResetPasswordContext(t *testing.T) {
 		t.Run(tc.name+" answers the one generic error", func(t *testing.T) {
 			db, mock := newMockGormDB(t)
 			mock.ExpectQuery(`SELECT \* FROM "user_tokens"`).WillReturnRows(tc.rows())
-			svc := NewResetPasswordService(db, &mockUserRepo{findByIDFn: tc.user}, &mockUserTokenRepo{}, client, nil, nil, nil, &mockUserSessionRepo{})
+			svc := NewResetPasswordService(db, nil, &mockUserRepo{findByIDFn: tc.user}, &mockUserTokenRepo{}, client, nil, nil, nil, &mockUserSessionRepo{})
 			got, err := svc.ResetPasswordContext(context.Background(), tok, &clientID)
 			assert.Nil(t, got)
 			var unauthorized *apperror.UnauthorizedError
@@ -69,7 +69,7 @@ func TestResetPasswordService_ResetPasswordContext(t *testing.T) {
 	t.Run("database failure stays internal", func(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectQuery(`SELECT \* FROM "user_tokens"`).WillReturnError(errors.New("down"))
-		svc := NewResetPasswordService(db, &mockUserRepo{}, &mockUserTokenRepo{}, client, nil, nil, nil, &mockUserSessionRepo{})
+		svc := NewResetPasswordService(db, nil, &mockUserRepo{}, &mockUserTokenRepo{}, client, nil, nil, nil, &mockUserSessionRepo{})
 		_, err := svc.ResetPasswordContext(context.Background(), tok, &clientID)
 		var internal *apperror.InternalError
 		require.ErrorAs(t, err, &internal)

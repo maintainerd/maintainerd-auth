@@ -56,6 +56,6 @@ func (o *OAuthCIBARequest) BeforeCreate(_ *gorm.DB) error {
 	return nil
 }
 
-func (o *OAuthCIBARequest) IsExpired() bool {
-	return time.Now().After(o.ExpiresAt)
+func (o *OAuthCIBARequest) IsExpired(now time.Time) bool {
+	return now.After(o.ExpiresAt)
 }

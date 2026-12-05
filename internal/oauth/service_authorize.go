@@ -14,6 +14,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/authevent"
 	"github.com/maintainerd/maintainerd-auth/internal/branding"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/clock"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
@@ -181,6 +182,7 @@ type BrokerResumeResult struct {
 }
 
 type oauthAuthorizeService struct {
+	clock               clock.Clock
 	db                  *gorm.DB
 	clientRepo          ClientRepository
 	clientURIRepo       ClientURIRepository
@@ -199,6 +201,7 @@ type oauthAuthorizeService struct {
 // NewOAuthAuthorizeService creates a new OAuthAuthorizeService.
 func NewOAuthAuthorizeService(
 	db *gorm.DB,
+	clk clock.Clock,
 	clientRepo ClientRepository,
 	clientURIRepo ClientURIRepository,
 	authCodeRepo OAuthAuthorizationCodeRepository,
@@ -215,6 +218,7 @@ func NewOAuthAuthorizeService(
 		settings = securitySettingRepo[0]
 	}
 	return &oauthAuthorizeService{
+		clock:               clk,
 		db:                  db,
 		clientRepo:          clientRepo,
 		clientURIRepo:       clientURIRepo,
@@ -329,7 +333,7 @@ func (s *oauthAuthorizeService) Authorize(ctx context.Context, req OAuthAuthoriz
 		// refreshed token has a new iat and would make an old MFA look fresh
 		// (AUN-021). No auth_time fails closed. The hosted login answers this
 		// with the step-up ceremony in place (UIX-103).
-		if !middleware.StepUpIsFresh(claims, mfaPolicy.StepUpTTLSeconds()) {
+		if !middleware.StepUpIsFresh(claims, mfaPolicy.StepUpTTLSeconds(), clock.Now(s.clock)) {
 			span.SetStatus(codes.Error, "step-up expired")
 			return nil, &apperror.OAuthError{
 				Code:        "step_up_required",
@@ -516,7 +520,7 @@ func (s *oauthAuthorizeService) enforceRequestedAuthContext(ctx context.Context,
 		if !ok {
 			return apperror.NewOAuthLoginRequired("re-authentication required")
 		}
-		if time.Since(authTime) > time.Duration(req.MaxAgeSeconds)*time.Second {
+		if clock.Now(s.clock).Sub(authTime) > time.Duration(req.MaxAgeSeconds)*time.Second {
 			return apperror.NewOAuthLoginRequired("re-authentication required")
 		}
 	}
@@ -678,7 +682,7 @@ func (s *oauthAuthorizeService) GetConsentChallenge(ctx context.Context, challen
 		return nil, apperror.NewForbidden("consent challenge does not belong to the authenticated user")
 	}
 
-	if challenge.IsExpired() {
+	if challenge.IsExpired(clock.Now(s.clock)) {
 		span.SetStatus(codes.Error, "consent challenge expired")
 		return nil, apperror.NewValidation("consent challenge has expired")
 	}
@@ -749,7 +753,7 @@ func (s *oauthAuthorizeService) HandleConsent(ctx context.Context, decision OAut
 		return nil, apperror.NewOAuthServerError("an unexpected error occurred")
 	}
 
-	if challenge == nil || challenge.IsExpired() {
+	if challenge == nil || challenge.IsExpired(clock.Now(s.clock)) {
 		span.SetStatus(codes.Error, "challenge not found or expired")
 		return nil, apperror.NewOAuthInvalidRequest("consent challenge not found or expired")
 	}
@@ -841,7 +845,7 @@ func (s *oauthAuthorizeService) HandleConsent(ctx context.Context, decision OAut
 			CodeChallengeMethod: challenge.CodeChallengeMethod,
 			// Validated against client_apis when the challenge was created.
 			Audience:        challenge.Audience,
-			ExpiresAt:       time.Now().Add(authorizationCodeTTL),
+			ExpiresAt:       clock.Now(s.clock).Add(authorizationCodeTTL),
 			UserSessionUUID: callerSessionUUID(ctx),
 		}
 		if _, err := txAuthCodeRepo.Create(ctx, authCode); err != nil {
@@ -989,7 +993,7 @@ func (s *oauthAuthorizeService) createConsentChallenge(ctx context.Context, clie
 		CodeChallengeMethod: req.CodeChallengeMethod,
 		ResponseType:        req.ResponseType,
 		Audience:            audience,
-		ExpiresAt:           time.Now().Add(consentChallengeTTL),
+		ExpiresAt:           clock.Now(s.clock).Add(consentChallengeTTL),
 	}
 
 	if req.State != "" {
@@ -1063,7 +1067,7 @@ func (s *oauthAuthorizeService) issueAuthorizationCode(ctx context.Context, clie
 		CodeChallenge:       req.CodeChallenge,
 		CodeChallengeMethod: req.CodeChallengeMethod,
 		Audience:            audience,
-		ExpiresAt:           time.Now().Add(authorizationCodeTTL),
+		ExpiresAt:           clock.Now(s.clock).Add(authorizationCodeTTL),
 		UserSessionUUID:     sessionUUID,
 	}
 
@@ -1206,7 +1210,7 @@ func (s *oauthAuthorizeService) PrepareAuthorizeSignup(ctx context.Context, req 
 		ACRValues:           ptr.PtrOrNil(req.ACRValues),
 		RegistrationFlowID:  regFlowID,
 		Status:              "pending",
-		ExpiresAt:           time.Now().Add(authorizeRequestTTL),
+		ExpiresAt:           clock.Now(s.clock).Add(authorizeRequestTTL),
 	}
 	if req.MaxAgeSet {
 		maxAge := req.MaxAgeSeconds
@@ -1237,7 +1241,7 @@ func (s *oauthAuthorizeService) ContinueAuthorize(ctx context.Context, requestID
 	if savedReq == nil {
 		return nil, apperror.NewOAuthInvalidRequest("authorize request not found or already used")
 	}
-	if savedReq.IsExpired() {
+	if savedReq.IsExpired(clock.Now(s.clock)) {
 		return nil, apperror.NewOAuthInvalidRequest("authorize request has expired")
 	}
 
@@ -1311,7 +1315,7 @@ func (s *oauthAuthorizeService) ContinueAuthorize(ctx context.Context, requestID
 	var authOErr *apperror.OAuthError
 	if txErr := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		txConsumeRepo := s.authReqRepo.WithTx(tx)
-		if err := txConsumeRepo.Consume(ctx, savedReq.OAuthAuthorizeRequestID, tenantID, time.Now()); err != nil {
+		if err := txConsumeRepo.Consume(ctx, savedReq.OAuthAuthorizeRequestID, tenantID, clock.Now(s.clock)); err != nil {
 			return err
 		}
 		txSvc := *s

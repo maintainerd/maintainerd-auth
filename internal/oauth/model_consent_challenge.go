@@ -50,6 +50,6 @@ func (o *OAuthConsentChallenge) BeforeCreate(_ *gorm.DB) error {
 }
 
 // IsExpired returns true if the consent challenge has passed its expiry time.
-func (o *OAuthConsentChallenge) IsExpired() bool {
-	return time.Now().After(o.ExpiresAt)
+func (o *OAuthConsentChallenge) IsExpired(now time.Time) bool {
+	return now.After(o.ExpiresAt)
 }

@@ -5,21 +5,25 @@ import (
 	"errors"
 	"time"
 
+	"github.com/maintainerd/maintainerd-auth/internal/platform/clock"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
 
 type userLockoutRepository struct {
-	db *gorm.DB
+	db    *gorm.DB
+	clock clock.Clock
 }
 
-func NewUserLockoutRepository(db *gorm.DB) UserLockoutRepository {
-	return &userLockoutRepository{db: db}
+// NewUserLockoutRepository builds the lockout repository; clk (nil: the wall
+// clock) decides lock windows and expiry.
+func NewUserLockoutRepository(db *gorm.DB, clk clock.Clock) UserLockoutRepository {
+	return &userLockoutRepository{db: db, clock: clk}
 }
 
 func (r *userLockoutRepository) WithTx(tx *gorm.DB) UserLockoutRepository {
-	return &userLockoutRepository{db: tx}
+	return &userLockoutRepository{db: tx, clock: r.clock}
 }
 
 // IsLocked reports whether the identifier is currently locked. Two lock states
@@ -36,7 +40,7 @@ func (r *userLockoutRepository) IsLocked(ctx context.Context, tenantID int64, id
 	if err != nil {
 		return false, err
 	}
-	return lockout.isCurrentlyLocked(time.Now()), nil
+	return lockout.isCurrentlyLocked(clock.Now(r.clock)), nil
 }
 
 func (l *UserLockout) isCurrentlyLocked(now time.Time) bool {
@@ -76,7 +80,7 @@ func (r *userLockoutRepository) RecordFailure(ctx context.Context, tenantID int6
 			return err
 		}
 
-		now := time.Now()
+		now := clock.Now(r.clock)
 		wasLocked := lockout.isCurrentlyLocked(now)
 
 		lockout.FailedCount = nextFailedCount(lockout.FailedCount, lockout.LastFailedAt, now, rules.ObservationWindow)
@@ -187,7 +191,7 @@ func (r *userLockoutRepository) DeleteStale(ctx context.Context, before time.Tim
 func (r *userLockoutRepository) ResetExpiredLockouts(ctx context.Context) (int64, error) {
 	result := r.db.WithContext(ctx).
 		Model(&UserLockout{}).
-		Where("locked = false AND locked_until IS NOT NULL AND locked_until < ?", time.Now()).
+		Where("locked = false AND locked_until IS NOT NULL AND locked_until < ?", clock.Now(r.clock)).
 		Updates(map[string]any{
 			"failed_count":   0,
 			"locked_until":   nil,

@@ -58,7 +58,7 @@ func TestTenantMemberService_TenantLocalMembership(t *testing.T) {
 		db, _ := newMockGormDB(t)
 		svc := newTenantMemberServiceForTest(db, repo, &mockUserRepo{}, tenants)
 		inv := &recordingInviter{}
-		SetMemberInviter(svc, inv)
+		svc.(*tenantMemberService).inviter = (inv)
 		return svc, inv
 	}
 
@@ -117,21 +117,37 @@ func TestTenantMemberService_TenantLocalMembership(t *testing.T) {
 		mock.ExpectBegin()
 		mock.ExpectCommit()
 		prov := &testUserProvisioner{}
-		svc := NewTenantMemberService(repo, users, tenants, NewGormUnitOfWork(db, tenants, repo, nil), nil, prov)
+		svc := NewTenantMemberService(TenantMemberServiceDeps{
+			MemberRepo:  repo,
+			Users:       users,
+			TenantRepo:  tenants,
+			UOW:         NewGormUnitOfWork(db, tenants, repo, nil),
+			Provisioner: prov,
+		})
 		res, err := svc.CreateByUserUUID(context.Background(), 1, uuid.New(), shared.TenantRoleMember, admin)
 		require.NoError(t, err)
 		assert.Equal(t, int64(20), res.UserID)
 		assert.Empty(t, prov.ensured, "a tenant-local account is not copied")
 
 		other := &mockUserRepo{findByUUIDFn: func(uuid.UUID) (*MemberUser, error) { return &MemberUser{UserID: 21, TenantID: 55}, nil }}
-		_, err = NewTenantMemberService(repo, other, tenants, nil, nil, prov).CreateByUserUUID(context.Background(), 1, uuid.New(), shared.TenantRoleMember, admin)
+		_, err = NewTenantMemberService(TenantMemberServiceDeps{
+			MemberRepo:  repo,
+			Users:       other,
+			TenantRepo:  tenants,
+			Provisioner: prov,
+		}).CreateByUserUUID(context.Background(), 1, uuid.New(), shared.TenantRoleMember, admin)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "user not found")
 	})
 
 	t.Run("the owner cannot add a root operator; root IT can", func(t *testing.T) {
 		rootUser := &mockUserRepo{findByUUIDFn: func(uuid.UUID) (*MemberUser, error) { return &MemberUser{UserID: 30, TenantID: 999}, nil }}
-		_, err := NewTenantMemberService(membersOf(roles), rootUser, tenants, nil, nil, &testUserProvisioner{}).
+		_, err := NewTenantMemberService(TenantMemberServiceDeps{
+			MemberRepo:  membersOf(roles),
+			Users:       rootUser,
+			TenantRepo:  tenants,
+			Provisioner: &testUserProvisioner{},
+		}).
 			CreateByUserUUID(context.Background(), 1, uuid.New(), shared.TenantRoleMember, owner)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "only root IT can add a platform operator")
@@ -152,7 +168,12 @@ func TestTenantMemberService_TenantLocalMembership(t *testing.T) {
 			return nil
 		}}
 		db, _ := newMockGormDB(t)
-		svc := NewTenantMemberService(repo, &mockUserRepo{}, pending, nil, nil, prov)
+		svc := NewTenantMemberService(TenantMemberServiceDeps{
+			MemberRepo:  repo,
+			Users:       &mockUserRepo{},
+			TenantRepo:  pending,
+			Provisioner: prov,
+		})
 		require.NoError(t, svc.JoinByInvite(context.Background(), db, 1, 40, shared.TenantRoleOwner))
 		assert.Equal(t, int64(40), granted)
 		assert.Equal(t, shared.StatusActive, activated)

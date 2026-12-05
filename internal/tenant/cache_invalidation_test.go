@@ -55,13 +55,19 @@ func TestTenantMemberService_OwnershipTransfer_InvalidatesBothOwners(t *testing.
 		revokeFn: func(context.Context, *gorm.DB, int64, int64, string) error { return nil },
 		grantFn:  func(context.Context, *gorm.DB, int64, int64, string) error { return nil },
 	}
-	svc := NewTenantMemberService(memberRepo, &mockUserRepo{
-		findByIDFn: func(id int64) (*MemberUser, error) {
-			return &MemberUser{UserID: id, UserUUID: uuid.New(), Status: shared.StatusActive}, nil
+	svc := NewTenantMemberService(TenantMemberServiceDeps{
+		MemberRepo: memberRepo,
+		Users: &mockUserRepo{
+			findByIDFn: func(id int64) (*MemberUser, error) {
+				return &MemberUser{UserID: id, UserUUID: uuid.New(), Status: shared.StatusActive}, nil
+			},
 		},
-	}, &mockTenantRepo{}, NewGormUnitOfWork(db, &mockTenantRepo{}, memberRepo, nil), nil, provisioner)
+		TenantRepo:  &mockTenantRepo{},
+		UOW:         NewGormUnitOfWork(db, &mockTenantRepo{}, memberRepo, nil),
+		Provisioner: provisioner,
+	})
 	inv := &recordingAccessInvalidator{}
-	SetMemberAccessInvalidator(svc, inv)
+	svc.(*tenantMemberService).accessInvalidator = (inv)
 
 	_, err := svc.UpdateRole(context.Background(), 1, tmUUID, "owner", "", 4)
 	require.NoError(t, err)
@@ -72,12 +78,18 @@ func TestTenantMemberService_OwnershipTransfer_InvalidatesBothOwners(t *testing.
 	db2, mock2 := newMockGormDB(t)
 	mock2.ExpectBegin()
 	mock2.ExpectCommit()
-	svc = NewTenantMemberService(memberRepo, &mockUserRepo{
-		findByIDFn: func(id int64) (*MemberUser, error) {
-			return &MemberUser{UserID: id, UserUUID: uuid.New(), Status: shared.StatusActive}, nil
+	svc = NewTenantMemberService(TenantMemberServiceDeps{
+		MemberRepo: memberRepo,
+		Users: &mockUserRepo{
+			findByIDFn: func(id int64) (*MemberUser, error) {
+				return &MemberUser{UserID: id, UserUUID: uuid.New(), Status: shared.StatusActive}, nil
+			},
 		},
-	}, &mockTenantRepo{}, NewGormUnitOfWork(db2, &mockTenantRepo{}, memberRepo, nil), nil, provisioner)
-	SetMemberAccessInvalidator(svc, inv)
+		TenantRepo:  &mockTenantRepo{},
+		UOW:         NewGormUnitOfWork(db2, &mockTenantRepo{}, memberRepo, nil),
+		Provisioner: provisioner,
+	})
+	svc.(*tenantMemberService).accessInvalidator = (inv)
 	_, err = svc.UpdateRole(context.Background(), 1, tmUUID, "owner", "", 4)
 	require.Error(t, err, "a failed invalidation is reported, as for IAM role changes")
 }
@@ -96,7 +108,7 @@ func TestTenantMemberService_Delete_InvalidatesRemovedMember(t *testing.T) {
 		},
 	}, &mockUserRepo{}, &mockTenantRepo{})
 	inv := &recordingAccessInvalidator{}
-	SetMemberAccessInvalidator(svc, inv)
+	svc.(*tenantMemberService).accessInvalidator = (inv)
 
 	require.NoError(t, svc.DeleteByUUID(rootITOn(1), 1, uuid.New(), 99))
 	assert.Equal(t, []int64{42}, inv.users)

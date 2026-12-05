@@ -201,7 +201,6 @@ var variadicConstructorAllowList = []string{
 	"internal/oauth.NewOAuthTokenExchangeService",
 	"internal/oauth.NewOAuthTokenService",
 	"internal/setup.NewSetupService",
-	"internal/tenant.NewTenantMemberService",
 	"internal/tenant.NewTenantService",
 	"internal/tenant.NewTenantSettingHandler",
 	"internal/user.NewAccountService",

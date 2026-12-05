@@ -80,7 +80,7 @@ func (h *DataErasureHandler) RequestAdmin(w http.ResponseWriter, r *http.Request
 	auth := middleware.AuthFromRequest(r)
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
+		resp.TenantNotInContext(w)
 		return
 	}
 	tenantID := tenant.TenantID

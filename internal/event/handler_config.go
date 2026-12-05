@@ -39,7 +39,7 @@ type eventTypeResponseDTO struct {
 func (h *ConfigHandler) ListEventTypes(w http.ResponseWriter, r *http.Request) {
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
+		resp.TenantNotInContext(w)
 		return
 	}
 
@@ -74,7 +74,7 @@ type tenantEventTypeRequestDTO struct {
 func (h *ConfigHandler) GetTenantEventTypes(w http.ResponseWriter, r *http.Request) {
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
+		resp.TenantNotInContext(w)
 		return
 	}
 
@@ -91,7 +91,7 @@ func (h *ConfigHandler) GetTenantEventTypes(w http.ResponseWriter, r *http.Reque
 func (h *ConfigHandler) SetTenantEventType(w http.ResponseWriter, r *http.Request) {
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
+		resp.TenantNotInContext(w)
 		return
 	}
 

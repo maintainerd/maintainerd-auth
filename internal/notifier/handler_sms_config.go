@@ -24,7 +24,7 @@ func NewSMSConfigHandler(smsConfigService SMSConfigService) *SMSConfigHandler {
 func (h *SMSConfigHandler) Get(w http.ResponseWriter, r *http.Request) {
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
+		resp.TenantNotInContext(w)
 		return
 	}
 
@@ -44,7 +44,7 @@ func (h *SMSConfigHandler) Get(w http.ResponseWriter, r *http.Request) {
 func (h *SMSConfigHandler) Status(w http.ResponseWriter, r *http.Request) {
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
+		resp.TenantNotInContext(w)
 		return
 	}
 
@@ -67,7 +67,7 @@ func (h *SMSConfigHandler) Status(w http.ResponseWriter, r *http.Request) {
 func (h *SMSConfigHandler) Update(w http.ResponseWriter, r *http.Request) {
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
+		resp.TenantNotInContext(w)
 		return
 	}
 

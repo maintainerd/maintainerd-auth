@@ -7,6 +7,8 @@ import (
 	"io"
 	"regexp"
 	"strings"
+
+	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 )
 
 var validSecuritySettingConfigTypes = map[string]bool{
@@ -47,9 +49,12 @@ const (
 	minPasswordMinLength = 1
 )
 
+// DecodeSecuritySettingUpdateConfig decodes and validates a config update. A
+// rule violation is an *apperror.ValidationError carrying its message; any
+// other error is a malformed body.
 func DecodeSecuritySettingUpdateConfig(configType string, body io.Reader) (map[string]any, error) {
 	if !validSecuritySettingConfigTypes[configType] {
-		return nil, fmt.Errorf("invalid config type")
+		return nil, apperror.NewValidation("invalid config type")
 	}
 
 	raw, err := io.ReadAll(body)
@@ -57,7 +62,7 @@ func DecodeSecuritySettingUpdateConfig(configType string, body io.Reader) (map[s
 		return nil, err
 	}
 	if len(bytes.TrimSpace(raw)) == 0 {
-		return nil, fmt.Errorf("config cannot be empty")
+		return nil, apperror.NewValidation("config cannot be empty")
 	}
 
 	patch, err := decodeSecuritySettingPatch(configType, raw)
@@ -65,7 +70,7 @@ func DecodeSecuritySettingUpdateConfig(configType string, body io.Reader) (map[s
 		return nil, err
 	}
 	if len(patch) == 0 {
-		return nil, fmt.Errorf("config cannot be empty")
+		return nil, apperror.NewValidation("config cannot be empty")
 	}
 	return patch, nil
 }
@@ -73,7 +78,7 @@ func DecodeSecuritySettingUpdateConfig(configType string, body io.Reader) (map[s
 func NormalizeSecuritySettingConfig(configType string, existing, patch map[string]any) (map[string]any, error) {
 	defaults, ok := DefaultSecuritySettingConfig(configType)
 	if !ok {
-		return nil, fmt.Errorf("invalid config type")
+		return nil, apperror.NewValidation("invalid config type")
 	}
 
 	merged := defaults
@@ -96,7 +101,7 @@ func NormalizeSecuritySettingConfig(configType string, existing, patch map[strin
 			return nil, err
 		}
 		if len(typedPatch) == 0 {
-			return nil, fmt.Errorf("config cannot be empty")
+			return nil, apperror.NewValidation("config cannot be empty")
 		}
 		for k, v := range typedPatch {
 			merged[k] = v
@@ -163,14 +168,16 @@ func decodeSecuritySettingPatch(configType string, raw []byte) (map[string]any, 
 		}
 		dto = d
 	default:
-		return nil, fmt.Errorf("invalid config type")
+		return nil, apperror.NewValidation("invalid config type")
 	}
 	if decoder.Decode(&struct{}{}) != io.EOF {
-		return nil, fmt.Errorf("request body must contain a single JSON object")
+		return nil, apperror.NewValidation("request body must contain a single JSON object")
 	}
 
+	// The rule texts below are client-facing; a decode error (syntax, unknown
+	// key) stays a plain error the handler answers generically (ARC-007).
 	if err := validateSecuritySettingDTO(configType, dto); err != nil {
-		return nil, err
+		return nil, apperror.NewValidation(err.Error())
 	}
 	return dtoToMap(dto)
 }

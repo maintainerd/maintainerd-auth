@@ -36,7 +36,7 @@ func (h *PermissionHandler) Get(w http.ResponseWriter, r *http.Request) {
 	// Get tenant from context
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
+		resp.TenantNotInContext(w)
 		return
 	}
 
@@ -118,7 +118,7 @@ func (h *PermissionHandler) GetByUUID(w http.ResponseWriter, r *http.Request) {
 	// Get tenant from context
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
+		resp.TenantNotInContext(w)
 		return
 	}
 
@@ -144,7 +144,7 @@ func (h *PermissionHandler) Create(w http.ResponseWriter, r *http.Request) {
 	// Get tenant from context
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
+		resp.TenantNotInContext(w)
 		return
 	}
 
@@ -180,7 +180,7 @@ func (h *PermissionHandler) Update(w http.ResponseWriter, r *http.Request) {
 	// Get tenant from context
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
+		resp.TenantNotInContext(w)
 		return
 	}
 
@@ -222,7 +222,7 @@ func (h *PermissionHandler) SetStatus(w http.ResponseWriter, r *http.Request) {
 	// Get tenant from context
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
+		resp.TenantNotInContext(w)
 		return
 	}
 
@@ -264,7 +264,7 @@ func (h *PermissionHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	// Get tenant from context
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
+		resp.TenantNotInContext(w)
 		return
 	}
 

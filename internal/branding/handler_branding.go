@@ -46,7 +46,7 @@ func NewBrandingHandler(brandingService BrandingService, appCache ...*cache.Cach
 func (h *BrandingHandler) List(w http.ResponseWriter, r *http.Request) {
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
+		resp.TenantNotInContext(w)
 		return
 	}
 
@@ -69,7 +69,7 @@ func (h *BrandingHandler) List(w http.ResponseWriter, r *http.Request) {
 func (h *BrandingHandler) Create(w http.ResponseWriter, r *http.Request) {
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
+		resp.TenantNotInContext(w)
 		return
 	}
 
@@ -196,7 +196,7 @@ func (h *BrandingHandler) deleteLogoCache(ctx context.Context, brandingUUID uuid
 func (h *BrandingHandler) Update(w http.ResponseWriter, r *http.Request) {
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
+		resp.TenantNotInContext(w)
 		return
 	}
 
@@ -247,7 +247,7 @@ func (h *BrandingHandler) Update(w http.ResponseWriter, r *http.Request) {
 func (h *BrandingHandler) Activate(w http.ResponseWriter, r *http.Request) {
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
+		resp.TenantNotInContext(w)
 		return
 	}
 
@@ -272,7 +272,7 @@ func (h *BrandingHandler) Activate(w http.ResponseWriter, r *http.Request) {
 func (h *BrandingHandler) RestoreSystem(w http.ResponseWriter, r *http.Request) {
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
+		resp.TenantNotInContext(w)
 		return
 	}
 
@@ -298,7 +298,7 @@ func (h *BrandingHandler) RestoreSystem(w http.ResponseWriter, r *http.Request) 
 func (h *BrandingHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, resp.MsgTenantNotInContext)
+		resp.TenantNotInContext(w)
 		return
 	}
 

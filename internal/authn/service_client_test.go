@@ -5,6 +5,7 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -145,6 +146,10 @@ func TestResolvePublicClient_Subdomain_MismatchedClientHardRejects(t *testing.T)
 	require.Error(t, err)
 	assert.True(t, errors.Is(err, ErrClientTenantMismatch))
 	assert.Nil(t, client)
+	// ARC-007: a plain errors.New sentinel was a 500 wherever a caller wrapped
+	// it (SMS login: NewInternal("failed to find auth client", err)).
+	assert.Equal(t, apperror.KindUnauthorized, apperror.Classify(err).Kind)
+	assert.Equal(t, apperror.KindUnauthorized, apperror.Classify(apperror.NewInternal("failed to find auth client", err)).Kind)
 }
 
 // tenant_id (slug) + no client_id (direct nav) → acting tenant is the subdomain

@@ -7,13 +7,8 @@
 import type { ReactElement } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
-import { Provider } from 'react-redux'
-import { configureStore } from '@reduxjs/toolkit'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import { authReducer } from '@/store/auth/reducers'
-import { tenantReducer } from '@/store/tenant/reducers'
-import { initializeAuthAsync } from '@/store/auth/actions'
 import { createTestQueryClient } from '@/test/utils'
 import { seriousA11yViolations } from './axe'
 import LoginPage from '@/pages/login/LoginPage'
@@ -40,18 +35,14 @@ vi.mock('@/services/api/oauth', async () => {
 })
 
 function renderPage(ui: ReactElement, route: string, path: string) {
-  const store = configureStore({ reducer: { auth: authReducer, tenant: tenantReducer } })
-  store.dispatch(initializeAuthAsync.fulfilled(null, '', undefined))
   return render(
-    <Provider store={store}>
-      <QueryClientProvider client={createTestQueryClient()}>
-        <MemoryRouter initialEntries={[route]}>
-          <Routes>
-            <Route path={path} element={ui} />
-          </Routes>
-        </MemoryRouter>
-      </QueryClientProvider>
-    </Provider>,
+    <QueryClientProvider client={createTestQueryClient({ account: null })}>
+      <MemoryRouter initialEntries={[route]}>
+        <Routes>
+          <Route path={path} element={ui} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
   )
 }
 

@@ -197,9 +197,7 @@
     "registrationFailed": "Registration failed",
     "sendResetEmailFailed": "Failed to send reset email",
     "resetPasswordFailed": "Failed to reset password",
-    "loginFailed": "Login failed",
-    "logoutFailed": "Logout failed",
-    "initializeTenantFailed": "Failed to initialize tenant"
+    "loginFailed": "Login failed"
   },
   "appLoadingScreen": {
     "loading": "Loading"

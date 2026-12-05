@@ -14,55 +14,79 @@
 
 import type { AccountEntity } from '@/services/api/auth/types'
 import type { TenantEntity } from '@/services/api/tenants/types'
-import { getRequestId, isOAuthAuthorizeRoute, isOAuthInteractionRoute, oauthLoginRoute, withRequestId } from '@/utils/oauthRedirect'
+import { getRequestId, oauthLoginRoute, withRequestId } from '@/utils/oauthRedirect'
 
 export const VERIFY_EMAIL_ROUTE = '/email-verification'
 export const REGISTER_PROFILE_ROUTE = '/register/profile'
-export const REGISTER_ROUTE = '/register'
-export const REGISTER_INVITE_ROUTE = '/register/invite'
+const REGISTER_ROUTE = '/register'
 export const LOGIN_ROUTE = '/login'
-export const MAGIC_LINK_ROUTE = '/magic-link'
-export const NO_ACCESS_ROUTE = '/no-access'
-export const SERVICE_UNAVAILABLE_ROUTE = '/service-unavailable'
-// Terminal status pages. The user is sent here BY the API layer (423/429), so
-// the guard must let them sit there and read the message instead of bouncing
-// them straight to /login.
-export const ACCOUNT_LOCKED_ROUTE = '/account-locked'
-export const TOO_MANY_REQUESTS_ROUTE = '/too-many-requests'
-// A suspended or inactive tenant (403 tenant_unavailable): sent here by the API
-// layer, and it must render with or without a session (UIX-104).
-export const TENANT_UNAVAILABLE_ROUTE = '/tenant-unavailable'
 export const LOGIN_SUCCESS_ROUTE = '/login-success'
-// Landing point for this app's own federated logins. The page exchanges the
-// authorization code and then routes itself via resolvePostAuthRoute.
-export const OAUTH_CALLBACK_ROUTE = '/callback'
-// Account deletion pages a signed-out browser opens: the confirmation shown
-// after the request (the session is gone) and the emailed cancel link (D1).
+// Shown after an account deletion request, when the session is already gone (D1).
 export const ACCOUNT_DELETION_SCHEDULED_ROUTE = '/account/deletion/scheduled'
-export const ACCOUNT_DELETION_CANCEL_ROUTE = '/account/deletion/cancel'
-// Federated account-link confirmation. Arrives from the broker unauthenticated,
-// carrying its token in the query string.
-export const ACCOUNT_LINK_ROUTE = '/account-link'
-const END_SESSION_ROUTES = ['/oauth/end_session', '/oauth/end-session', '/end-session']
 // The self-service account profile — where a fully-registered, authenticated
 // user lands when there is no OAuth redirect (or invite callback) to continue.
 export const ACCOUNT_ROUTE = '/account/profile'
 
-// Public auth pages an authenticated, fully-registered user should never sit on.
-// NOTE: /register/invite is deliberately NOT here — an invite is addressed to a
-// specific (possibly different) identity, so it must render regardless of who is
-// currently signed in. It is handled by an explicit early return in
-// resolveGuardRedirect instead of the "bounce authenticated users home" rule.
-const AUTH_PAGES = [
-  LOGIN_ROUTE,
-  REGISTER_ROUTE,
-  '/forgot-password',
-  '/reset-password',
-  MAGIC_LINK_ROUTE,
-]
+/**
+ * Who may open a route, declared on the route itself (`handle.access` in
+ * app/routes.tsx) rather than kept in path lists (UIX-110):
+ *
+ *  - `open`         renders for anyone, signed in or not:
+ *                   - terminal status pages (no access, outage, locked, rate
+ *                     limited, tenant unavailable). The API layer sends the user
+ *                     there, so they must be able to sit and read the message;
+ *                   - the federated-login callback, which still has to exchange
+ *                     its code and routes itself afterwards;
+ *                   - account linking, reached from the broker with no session
+ *                     by design, its token only in the query string;
+ *                   - RP-initiated logout, which must run with the session
+ *                     already gone and still send the browser back to the RP;
+ *                   - an invite, addressed to an email that may differ from
+ *                     whoever is signed in (the form handles that case);
+ *                   - the account-deletion pages a signed-out browser opens.
+ *  - `home`         `/`: the account, a registration detour, or sign-in.
+ *  - `guest`        sign-in pages a fully-registered session never sits on.
+ *  - `verify-email` / `profile-setup`  the registration detours.
+ *  - `continuation` `/login-success`, which resumes a pending OAuth flow.
+ *  - `authorize`    the authorize endpoint, which asks the server first.
+ *  - `oauth`        consent, device, CIBA and grants: a visitor signs in and
+ *                   comes back.
+ *  - `session`      needs a session but can render without the account.
+ *  - `account`      the default: the self-service account area.
+ */
+export type RouteAccess =
+  | 'open'
+  | 'home'
+  | 'guest'
+  | 'verify-email'
+  | 'profile-setup'
+  | 'continuation'
+  | 'authorize'
+  | 'oauth'
+  | 'session'
+  | 'account'
 
-function isAuthPage(pathname: string): boolean {
-  return AUTH_PAGES.includes(pathname)
+export interface RouteHandle {
+  access?: RouteAccess
+  /** Renders when the domain lookup failed, from an explicit client_id. */
+  tenantOptional?: boolean
+}
+
+/** The deepest declaration among the matched routes; undeclared routes are account pages. */
+export function routeHandleOf(matches: readonly { handle?: unknown }[]): Required<RouteHandle> {
+  let access: RouteAccess | undefined
+  let tenantOptional: boolean | undefined
+  for (let i = matches.length - 1; i >= 0; i--) {
+    const handle = matches[i].handle as RouteHandle | undefined
+    access ??= handle?.access
+    tenantOptional ??= handle?.tenantOptional
+  }
+  return { access: access ?? 'account', tenantOptional: tenantOptional ?? false }
+}
+
+/** Pages that show the signed-in account and are meaningless without it. */
+export function needsSession(access: RouteAccess): boolean {
+  return access === 'account' || access === 'continuation' || access === 'profile-setup'
 }
 
 function loginMustRender(search: string): boolean {
@@ -97,6 +121,8 @@ export function resolvePostAuthRoute(
 }
 
 export interface GuardContext {
+  /** The matched route's declared access. */
+  access: RouteAccess
   pathname: string
   search?: string
   isAuthenticated: boolean
@@ -127,53 +153,9 @@ export interface GuardContext {
  * (otherwise account/tenant are not yet known).
  */
 export function resolveGuardRedirect(ctx: GuardContext): string | null {
-  const { pathname, search = '', isAuthenticated, account, tenant, registrationEnabled, verificationRequired, pendingContinuation } = ctx
+  const { access, pathname, search = '', isAuthenticated, account, tenant, registrationEnabled, verificationRequired, pendingContinuation } = ctx
 
-  if (
-    pathname === NO_ACCESS_ROUTE ||
-    pathname === SERVICE_UNAVAILABLE_ROUTE ||
-    pathname === ACCOUNT_LOCKED_ROUTE ||
-    pathname === TOO_MANY_REQUESTS_ROUTE ||
-    pathname === TENANT_UNAVAILABLE_ROUTE ||
-    pathname === ACCOUNT_DELETION_SCHEDULED_ROUTE ||
-    pathname === ACCOUNT_DELETION_CANCEL_ROUTE
-  ) {
-    return null
-  }
-
-  // The federated-login callback must always render: it still has to exchange
-  // its authorization code, and it decides where to go afterwards via
-  // resolvePostAuthRoute. Bouncing it — to /login when the cookie session has
-  // not landed yet, or to a registration detour when it has — would strand the
-  // flow with an unspent code.
-  if (pathname === OAUTH_CALLBACK_ROUTE) {
-    return null
-  }
-
-  // Account linking is reached from the broker with NO session by design (the
-  // backend withholds the token until the user confirms the link), and its
-  // token + broker_session live only in the query string. Redirecting to /login
-  // dropped both and made the page unreachable for the only user who can use it.
-  if (pathname === ACCOUNT_LINK_ROUTE) {
-    return null
-  }
-
-  // RP-initiated logout must run without a session too: the relying party may
-  // already have ended it (the console does), and the server still has to send
-  // the browser back to the registered post_logout_redirect_uri. Bouncing it to
-  // /login stranded the user there, and signing in logged them straight out.
-  if (END_SESSION_ROUTES.includes(pathname)) {
-    return null
-  }
-
-  // An invite link is an explicit onboarding action addressed to a specific
-  // email, which may differ from whoever is currently signed in. Always let it
-  // render — anonymous invitees complete registration here, and a signed-in user
-  // opening an invite for someone else is handled by the form (sign-out prompt)
-  // rather than being silently bounced to their own account profile.
-  if (pathname === REGISTER_INVITE_ROUTE) {
-    return null
-  }
+  if (access === 'open') return null
 
   // `home` is the sentinel used to detect incomplete-registration detours
   // (verify email / create profile). A fully-registered session resolves to
@@ -196,7 +178,7 @@ export function resolveGuardRedirect(ctx: GuardContext): string | null {
     ? (pendingContinuation ? withRequestId(LOGIN_SUCCESS_ROUTE, requestId) : ACCOUNT_ROUTE)
     : withRequestId(home, requestId)
 
-  if (pathname === '/') {
+  if (access === 'home') {
     return authenticatedHome
   }
 
@@ -208,7 +190,7 @@ export function resolveGuardRedirect(ctx: GuardContext): string | null {
     return LOGIN_ROUTE
   }
 
-  if (isAuthPage(pathname)) {
+  if (access === 'guest') {
     // prompt=login / select_account must show the form even over a live session,
     // or the continuation answers login_required forever (OAU-014); a federated
     // sign-in's MFA step must render too (OAU-006).
@@ -216,17 +198,17 @@ export function resolveGuardRedirect(ctx: GuardContext): string | null {
     return isAuthenticated ? authenticatedHome : null
   }
 
-  if (pathname === VERIFY_EMAIL_ROUTE) {
+  if (access === 'verify-email') {
     if (!isAuthenticated) return null
     return home === VERIFY_EMAIL_ROUTE ? null : authenticatedHome
   }
 
-  if (pathname === REGISTER_PROFILE_ROUTE) {
+  if (access === 'profile-setup') {
     if (!isAuthenticated) return LOGIN_ROUTE
     return home === REGISTER_PROFILE_ROUTE ? null : authenticatedHome
   }
 
-  if (pathname === LOGIN_SUCCESS_ROUTE) {
+  if (access === 'continuation') {
     if (!isAuthenticated) return LOGIN_ROUTE
     return null
   }
@@ -236,12 +218,8 @@ export function resolveGuardRedirect(ctx: GuardContext): string | null {
     // a resumable request_id for an interactive request, and returns
     // prompt=none and invalid-request errors to the client instead of a login
     // form (OIDC Core 3.1.2.6; OpenID conformance oidcc-prompt-none-not-logged-in).
-    if (isOAuthAuthorizeRoute(pathname)) {
-      return null
-    }
-    if (isOAuthInteractionRoute(pathname)) {
-      return oauthLoginRoute(pathname, search)
-    }
+    if (access === 'authorize') return null
+    if (access === 'oauth') return oauthLoginRoute(pathname, search)
     return LOGIN_ROUTE
   }
 
@@ -253,10 +231,8 @@ export function resolveGuardRedirect(ctx: GuardContext): string | null {
     return ACCOUNT_ROUTE
   }
 
-  // Fully-registered authenticated user on a non-auth route: OAuth interaction
+  // Fully-registered authenticated user on any other route: OAuth interaction
   // routes (authorize / consent / device / …) render as-is so the OAuth2
   // redirect continues; every other valid account route renders too.
-  // The identity app uses flat routes with no /:tenantId/ prefix, so there is
-  // no URL-level tenant to check.
   return null
 }

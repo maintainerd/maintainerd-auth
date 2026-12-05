@@ -1,13 +1,10 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { Provider } from 'react-redux'
-import { configureStore } from '@reduxjs/toolkit'
 import { QueryClientProvider } from '@tanstack/react-query'
 import i18n from '@/i18n'
-import { authReducer } from '@/store/auth/reducers'
-import { tenantReducer } from '@/store/tenant/reducers'
-import type { TenantEntity } from '@/services/api/tenants/types'
+import type { AccountEntity } from '@/services/api/auth/types'
+import type { TenantBootstrap } from '@/services/api/tenants/types'
 import { createTestQueryClient } from '@/test/utils'
 import NotFoundPage from '@/pages/not-found/NotFoundPage'
 import fr from '@/test/fixtures/fr.json'
@@ -42,22 +39,16 @@ function Sync() {
 }
 
 function renderAt(route: string, { signedIn = false, tenantDefault }: { signedIn?: boolean; tenantDefault?: string } = {}) {
-  const base = configureStore({ reducer: { auth: authReducer, tenant: tenantReducer } }).getState()
-  const store = configureStore({
-    reducer: { auth: authReducer, tenant: tenantReducer },
-    preloadedState: {
-      auth: { ...base.auth, status: signedIn ? ('authenticated' as const) : ('anonymous' as const), isAuthenticated: signedIn },
-      tenant: { ...base.tenant, currentTenant: { branding: { metadata: { default_locale: tenantDefault } } } as unknown as TenantEntity },
-    },
+  const queryClient = createTestQueryClient({
+    account: signedIn ? ({ user_id: 'u-1' } as AccountEntity) : null,
+    tenant: { tenant: { tenant_id: 't-1', name: 'acme' }, branding: { metadata: { default_locale: tenantDefault } } } as unknown as TenantBootstrap,
   })
   return render(
-    <Provider store={store}>
-      <QueryClientProvider client={createTestQueryClient()}>
-        <MemoryRouter initialEntries={[route]}>
-          <Sync />
-        </MemoryRouter>
-      </QueryClientProvider>
-    </Provider>,
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter initialEntries={[route]}>
+        <Sync />
+      </MemoryRouter>
+    </QueryClientProvider>,
   )
 }
 

@@ -1,22 +1,17 @@
-import { render, screen, waitFor } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
-import { Provider } from 'react-redux'
-import { configureStore } from '@reduxjs/toolkit'
+import { act, render, screen, waitFor } from '@testing-library/react'
+import { createMemoryRouter, matchRoutes, RouterProvider } from 'react-router-dom'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { createTestQueryClient } from '@/test/utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { authReducer } from '@/store/auth/reducers'
-import { tenantReducer } from '@/store/tenant/reducers'
-import type { AuthStatus } from '@/store/auth/types'
-import type { TenantEntity } from '@/services/api/tenants/types'
+import { bootKeys, type AuthStatus } from '@/app/boot'
+import { routes } from '@/app/routes'
+import { bootstrapToTenantEntity } from '@/services'
+import type { TenantBootstrap } from '@/services/api/tenants/types'
+import { routeHandleOf } from '@/utils/postAuthRoute'
 import { AppBootstrap } from './AppBootstrap'
 
-// The boot requests themselves are covered in app/boot.test.ts.
-const bootAsyncMock = vi.hoisted(() => vi.fn(() => () => Promise.resolve()))
-vi.mock('@/app/boot', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/app/boot')>()),
-  bootAsync: bootAsyncMock,
-}))
+const services = vi.hoisted(() => ({ fetchTenantBootstrap: vi.fn(), validateAuthentication: vi.fn() }))
+vi.mock('@/services', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/services')>()), ...services }))
 
 // The language preference read by useLocaleSync.
 vi.mock('@/services/api/account', () => ({ fetchUserSettings: vi.fn().mockResolvedValue({}) }))
@@ -26,6 +21,7 @@ vi.mock('./RouteGuard', () => ({
 }))
 
 const tenant = {
+  tenant: { tenant_id: 't-1', name: 'acme', display_name: 'Acme', description: '', is_system: false },
   branding: {
     layout: 'centered',
     company_name: 'Acme',
@@ -47,32 +43,44 @@ const tenant = {
       gradient: 'linear-gradient(180deg, #f5f3ff 0%, #ddd6fe 100%)',
     },
   },
-} as TenantEntity
+} as unknown as TenantBootstrap
 
+const never = () => new Promise<never>(() => {})
+
+/**
+ * Boots the gate at `route` with the real route table's handle for that path;
+ * the boot requests answer as asked (an `unknown` session never answers).
+ */
 function renderAt(route: string, { status = 'authenticated', tenantError = null }: { status?: AuthStatus; tenantError?: string | null } = {}) {
-  const base = configureStore({ reducer: { auth: authReducer, tenant: tenantReducer } }).getState()
-  const store = configureStore({
-    reducer: { auth: authReducer, tenant: tenantReducer },
-    preloadedState: {
-      auth: { ...base.auth, status, isAuthenticated: status === 'authenticated' },
-      tenant: { ...base.tenant, currentTenant: tenantError ? null : tenant, error: tenantError },
-    },
+  services.fetchTenantBootstrap.mockImplementation(() => (tenantError ? Promise.reject(new Error(tenantError)) : Promise.resolve(tenant)))
+  services.validateAuthentication.mockImplementation(() => {
+    if (status === 'unknown') return never()
+    if (status === 'error') return Promise.reject(new Error('503'))
+    return Promise.resolve(status === 'authenticated' ? { user_id: 'u-1' } : null)
   })
-  return render(
-    <Provider store={store}>
-      <QueryClientProvider client={createTestQueryClient()}>
-        <MemoryRouter initialEntries={[route]}>
-          <AppBootstrap>
-            <div data-testid="route-tree">routes</div>
-          </AppBootstrap>
-        </MemoryRouter>
-      </QueryClientProvider>
-    </Provider>,
+  const pathname = route.split('?')[0]
+  const handle = routeHandleOf((matchRoutes(routes, pathname) ?? []).map((m) => ({ handle: m.route.handle })))
+  const queryClient = createTestQueryClient()
+  const router = createMemoryRouter(
+    [{
+      element: <AppBootstrap><div data-testid="route-tree">routes</div></AppBootstrap>,
+      children: [{ path: '*', handle }],
+    }],
+    { initialEntries: [route] },
   )
+  return {
+    queryClient,
+    router,
+    ...render(
+      <QueryClientProvider client={queryClient}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>,
+    ),
+  }
 }
 
 afterEach(() => {
-  bootAsyncMock.mockClear()
+  vi.clearAllMocks()
   document.documentElement.removeAttribute('style')
 })
 
@@ -99,12 +107,17 @@ describe('AppBootstrap branding', () => {
     expect(document.documentElement.style.getPropertyValue('--auth-page-background')).toBe('')
   })
 
-  it('boots once, passing the URL client_id', async () => {
-    renderAt('/oauth/authorize?client_id=client-abc')
+  it('boots once, passing the URL client_id, then reads the session', async () => {
+    const { queryClient } = renderAt('/oauth/authorize?client_id=client-abc')
 
     expect(await screen.findByTestId('route-tree')).toBeInTheDocument()
-    expect(bootAsyncMock).toHaveBeenCalledTimes(1)
-    expect(bootAsyncMock).toHaveBeenCalledWith('client-abc')
+    expect(services.fetchTenantBootstrap).toHaveBeenCalledTimes(1)
+    expect(services.fetchTenantBootstrap).toHaveBeenCalledWith(window.location.host, 'client-abc')
+    expect(services.validateAuthentication).toHaveBeenCalledTimes(1)
+    expect(services.fetchTenantBootstrap.mock.invocationCallOrder[0]).toBeLessThan(services.validateAuthentication.mock.invocationCallOrder[0])
+    // One query key holds each result (UIX-110).
+    expect(bootstrapToTenantEntity(queryClient.getQueryData(bootKeys.tenant) as TenantBootstrap).name).toBe('acme')
+    expect(queryClient.getQueryData(bootKeys.session)).toEqual({ user_id: 'u-1' })
   })
 })
 
@@ -120,24 +133,41 @@ describe('AppBootstrap gate (UIX-110)', () => {
     expect(screen.queryByTestId('route-tree')).not.toBeInTheDocument()
   })
 
-  it('renders the route tree once the verdict is in', () => {
+  it('renders the route tree once the verdict is in', async () => {
     renderAt('/login', { status: 'anonymous' })
-    expect(screen.getByTestId('route-tree')).toBeInTheDocument()
+    expect(await screen.findByTestId('route-tree')).toBeInTheDocument()
   })
 
-  it('an account page with an undetermined session offers a retry instead of rendering without an account', () => {
+  it('an account page with an undetermined session offers a retry instead of rendering without an account', async () => {
     renderAt('/account/profile', { status: 'error' })
-    expect(screen.getByRole('heading', { name: /service unavailable/i })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /service unavailable/i })).toBeInTheDocument()
     expect(screen.queryByTestId('route-tree')).not.toBeInTheDocument()
   })
 
-  it('a sign-in page still renders with an undetermined session', () => {
+  it('a sign-in page still renders with an undetermined session', async () => {
     renderAt('/login', { status: 'error' })
-    expect(screen.getByTestId('route-tree')).toBeInTheDocument()
+    expect(await screen.findByTestId('route-tree')).toBeInTheDocument()
   })
 
-  it('a failed tenant lookup is an outage, except where an explicit client can carry the flow', () => {
+  it('a failed tenant lookup is an outage, except where an explicit client can carry the flow', async () => {
     renderAt('/account/profile', { tenantError: 'down' })
-    expect(screen.getByRole('heading', { name: /service unavailable/i })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /service unavailable/i })).toBeInTheDocument()
+  })
+
+  it('a sign-in page renders without a tenant, from its route handle', async () => {
+    renderAt('/login?client_id=app', { tenantError: 'down', status: 'anonymous' })
+    expect(await screen.findByTestId('route-tree')).toBeInTheDocument()
+  })
+
+  it('a later client_id re-resolves the tenant in place, without the splash', async () => {
+    const { router } = renderAt('/login', { status: 'anonymous' })
+    expect(await screen.findByTestId('route-tree')).toBeInTheDocument()
+    expect(services.fetchTenantBootstrap).toHaveBeenLastCalledWith(window.location.host, undefined)
+
+    await act(() => router.navigate('/login?client_id=shop'))
+
+    await waitFor(() => expect(services.fetchTenantBootstrap).toHaveBeenLastCalledWith(window.location.host, 'shop'))
+    expect(screen.getByTestId('route-tree')).toBeInTheDocument()
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
   })
 })

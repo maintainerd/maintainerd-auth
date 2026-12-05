@@ -88,7 +88,9 @@ func (h *AccountHandler) GetAccount(w http.ResponseWriter, r *http.Request) {
 	}
 
 	tenant := AccountTenantDTO{}
+	graceDays := 0
 	if auth.Tenant != nil {
+		graceDays = h.accountService.DeletionGraceDays(r.Context(), auth.Tenant.TenantID)
 		tenant = AccountTenantDTO{
 			UUID:        auth.Tenant.TenantUUID.String(),
 			Name:        auth.Tenant.Name,
@@ -127,6 +129,8 @@ func (h *AccountHandler) GetAccount(w http.ResponseWriter, r *http.Request) {
 		Roles:         roleNames,
 		Permissions:   permissions,
 		Tenant:        tenant,
+
+		AccountDeletionGraceDays: graceDays,
 	}, "Account retrieved")
 }
 
@@ -140,6 +144,9 @@ type AccountResponseDTO struct {
 	Roles         []string            `json:"roles"`
 	Permissions   []string            `json:"permissions"`
 	Tenant        AccountTenantDTO    `json:"tenant"`
+	// AccountDeletionGraceDays is how long DELETE /account waits before the
+	// erasure (0 = immediately), so the account page can say so (D1).
+	AccountDeletionGraceDays int `json:"account_deletion_grace_days"`
 }
 
 type AccountProfileDTO struct {

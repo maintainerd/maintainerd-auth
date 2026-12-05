@@ -20,6 +20,8 @@ const DATE_PRESETS = {
   dateTimeSeconds: { dateStyle: 'medium', timeStyle: 'medium' },
   /** December 5, 2026 at 3:04 PM */
   dateTimeLong: { dateStyle: 'long', timeStyle: 'short' },
+  /** Dec (a month picker's label) */
+  monthShort: { month: 'short' },
   /** 12/5/2026, 3:04:05 PM */
   dateTimeNumeric: { year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' },
 } satisfies Record<string, Intl.DateTimeFormatOptions>

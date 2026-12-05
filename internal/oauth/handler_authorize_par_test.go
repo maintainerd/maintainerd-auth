@@ -62,6 +62,52 @@ func TestOAuthAuthorizeHandler_RequestURI(t *testing.T) {
 		assert.Equal(t, "urn:ietf:params:oauth:request-uri:abc", par.consumed)
 	})
 
+	// The browser URL holds only client_id and request_uri, so the hosted login
+	// learns a pushed ui_locales from the login_required answer (UIX-117).
+	t.Run("login_required carries the pushed ui_locales with the request_id", func(t *testing.T) {
+		par := &stubPARService{consumeFn: func(context.Context, string) (*OAuthAuthorizeRequestDTO, *apperror.OAuthError) {
+			return &OAuthAuthorizeRequestDTO{
+				ResponseType: "code", ClientID: "my-client", RedirectURI: "https://app.example.com/cb",
+				Scope: "openid", State: "s", UILocales: "fr-CA fr",
+			}, nil
+		}}
+		authorizeSvc := &mockOAuthAuthorizeService{
+			prepareAuthSignupFn: func(context.Context, OAuthAuthorizeRequestDTO) (string, string, *apperror.OAuthError) {
+				return "req-123", "binding", nil
+			},
+		}
+		h := NewOAuthAuthorizeHandler(authorizeSvc)
+		h.AttachPARService(par)
+
+		r := httptest.NewRequest(http.MethodGet,
+			"/oauth/authorize?client_id=my-client&request_uri=urn:ietf:params:oauth:request-uri:abc", nil)
+		w := httptest.NewRecorder()
+		h.Authorize(w, r)
+
+		var body map[string]string
+		require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
+		assert.Equal(t, "login_required", body["error"])
+		assert.Equal(t, "req-123", body["request_id"])
+		assert.Equal(t, "fr-CA fr", body["ui_locales"])
+	})
+
+	t.Run("login_required omits ui_locales the request did not send", func(t *testing.T) {
+		authorizeSvc := &mockOAuthAuthorizeService{
+			prepareAuthSignupFn: func(context.Context, OAuthAuthorizeRequestDTO) (string, string, *apperror.OAuthError) {
+				return "req-123", "binding", nil
+			},
+		}
+		h := NewOAuthAuthorizeHandler(authorizeSvc)
+		h.AttachPARService(&stubPARService{})
+
+		r := httptest.NewRequest(http.MethodGet,
+			"/oauth/authorize?client_id=my-client&request_uri=urn:ietf:params:oauth:request-uri:abc", nil)
+		w := httptest.NewRecorder()
+		h.Authorize(w, r)
+
+		assert.NotContains(t, w.Body.String(), "ui_locales")
+	})
+
 	t.Run("a client_id that disagrees with the pushed request is refused", func(t *testing.T) {
 		h := NewOAuthAuthorizeHandler(&mockOAuthAuthorizeService{})
 		h.AttachPARService(&stubPARService{})

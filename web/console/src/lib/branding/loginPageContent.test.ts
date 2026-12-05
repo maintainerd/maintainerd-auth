@@ -65,10 +65,8 @@ describe("loginPageContent", () => {
       title: "Verify Phone",
       group: "Account",
     })
-    expect(pages.find((page) => page.id === "account-erasure-confirm")).toMatchObject({
-      title: "Request account deletion",
-      group: "Account",
-    })
+    // D1: the erasure-request pages are gone; DELETE /account replaced them.
+    expect(pages.some((page) => page.id.startsWith("account-erasure"))).toBe(false)
   })
 
   it("does not expose dialog-only identity components as hosted page previews", () => {

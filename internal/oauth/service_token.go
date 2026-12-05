@@ -697,6 +697,14 @@ func (s *oauthTokenService) exchangeClientCredentials(ctx context.Context, req O
 	opts := s.clientAccessTokenOpts(ctx, client, nil) // client_credentials: no user, no roles
 	opts.Service = serviceName
 	opts.SubjectType = subjectType
+	// RFC 9449 §5: a validated proof binds the token (cnf.jkt), as on every
+	// other grant; issuing Bearer here let a dpop_required client hold an
+	// unbound token (TST-012).
+	opts.DPoPThumbprint = req.DPoPThumbprint
+	tokenType := "Bearer"
+	if req.DPoPThumbprint != "" {
+		tokenType = jwt.TokenTypeDPoP
+	}
 
 	// Resolve inherited permissions (client_roles → role_permissions) +
 	// direct client_permissions for M2M tokens.
@@ -759,7 +767,7 @@ func (s *oauthTokenService) exchangeClientCredentials(ctx context.Context, req O
 	span.SetStatus(codes.Ok, "")
 	return &OAuthTokenResult{
 		AccessToken: accessToken,
-		TokenType:   "Bearer",
+		TokenType:   tokenType,
 		ExpiresIn:   expiresIn,
 		Scope:       scope,
 	}, nil

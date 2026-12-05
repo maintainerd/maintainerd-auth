@@ -1,11 +1,13 @@
 import { useForm } from "react-hook-form"
 import { yupResolver } from "@hookform/resolvers/yup"
 import { FieldGroup } from "@/components/ui/field"
-import { FormInputField, FormSubmitButton } from "@/components/form"
+import { FormInputField, FormPasswordField, FormSubmitButton } from "@/components/form"
 import { setupTenantSchema, type SetupTenantFormData } from "@/lib/validations"
 import { useSetupTenant } from "@/hooks/useSetup"
+import { getSetupToken, setSetupToken } from "@/services"
 
-const SetupTenantForm = () => {
+// tokenRequired: the instance has SETUP_BOOTSTRAP_TOKEN set (from /setup/status).
+const SetupTenantForm = ({ tokenRequired = false }: { tokenRequired?: boolean }) => {
   const { isLoading, createTenantWithDefaults } = useSetupTenant()
 
   const {
@@ -14,14 +16,17 @@ const SetupTenantForm = () => {
     formState: { errors }
   } = useForm<SetupTenantFormData>({
     resolver: yupResolver(setupTenantSchema),
+    context: { tokenRequired },
     mode: 'onChange',
     defaultValues: {
+      setup_token: getSetupToken(),
       name: "",
       display_name: "",
     }
   })
 
   const onSubmit = async (data: SetupTenantFormData) => {
+    if (tokenRequired) setSetupToken(data.setup_token)
     await createTenantWithDefaults(data.name, data.display_name, "")
   }
 
@@ -36,6 +41,17 @@ const SetupTenantForm = () => {
 
       <form onSubmit={handleSubmit(onSubmit)}>
         <FieldGroup>
+          {tokenRequired && (
+            <FormPasswordField
+              label="Setup token"
+              description="The SETUP_BOOTSTRAP_TOKEN this instance was started with."
+              autoComplete="off"
+              disabled={isLoading}
+              error={errors.setup_token?.message}
+              required
+              {...register("setup_token")}
+            />
+          )}
           <FormInputField
             label="Tenant name"
             placeholder="e.g. my-org-1"

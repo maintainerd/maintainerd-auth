@@ -35,7 +35,7 @@ const SetupTenantPage = () => {
 
   return (
     <LoginLayout>
-      <SetupTenantForm />
+      <SetupTenantForm tokenRequired={status.setup_token_required === true} />
     </LoginLayout>
   )
 }

@@ -1,10 +1,14 @@
 package setup
 
 import (
+	"crypto/subtle"
 	"encoding/json"
+	"net"
 	"net/http"
+	"strings"
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 	resp "github.com/maintainerd/maintainerd-auth/internal/platform/response"
 )
 
@@ -18,23 +22,58 @@ func NewSetupHandler(setupService SetupService) *SetupHandler {
 	}
 }
 
-// refuseWhenOrchestrated closes the unauthenticated REST wizard on an instance
-// an orchestrator provisioned, and reports whether it answered the request.
+// SetupTokenHeader carries SETUP_BOOTSTRAP_TOKEN on REST setup mutations.
+const SetupTokenHeader = "X-Setup-Token"
+
+// guardSetupMutation decides whether a REST setup mutation may run and answers
+// the request itself when it may not (Keycloak's bootstrap-admin model):
+//   - control plane on and a credential issued: REST is closed, the
+//     orchestrator bootstraps over gRPC;
+//   - a credential issued: the caller presents it in X-Setup-Token;
+//   - no credential outside development: only a loopback peer may set up.
 //
-// The single-use credential only protects the gRPC surface. On an instance with
-// the control plane on AND a credential issued, these REST endpoints are the same
-// "whoever gets here first creates the system tenant and the first admin" race
-// the credential exists to close — reachable by anything on the network, with no
-// credential to present. Both conditions are required: with the control plane off
-// there is no gRPC listener, so closing REST too would leave an instance holding
-// a credential with no way to bootstrap at all.
-func (h *SetupHandler) refuseWhenOrchestrated(w http.ResponseWriter, r *http.Request) bool {
-	if !bootstrapControlPlaneEnabled() || !bootstrapCredentialConfigured() {
+// Development stays open so a fresh checkout bootstraps from the browser.
+func (h *SetupHandler) guardSetupMutation(w http.ResponseWriter, r *http.Request) bool {
+	if bootstrapCredentialConfigured() {
+		if bootstrapControlPlaneEnabled() {
+			resp.HandleServiceError(w, r, "Setup is orchestrator-managed", apperror.NewForbidden(
+				"this instance is provisioned by an orchestrator: bootstrap it through the gRPC SetupService with its bootstrap credential, not the REST setup wizard"))
+			return true
+		}
+		provided := strings.TrimSpace(r.Header.Get(SetupTokenHeader))
+		if provided == "" || subtle.ConstantTimeCompare([]byte(provided), []byte(config.SetupBootstrapToken)) != 1 {
+			resp.HandleServiceError(w, r, "Setup token required", apperror.NewUnauthorized(
+				"a valid setup token is required: send the SETUP_BOOTSTRAP_TOKEN value in the "+SetupTokenHeader+" header"))
+			return true
+		}
 		return false
 	}
-	resp.HandleServiceError(w, r, "Setup is orchestrator-managed", apperror.NewForbidden(
-		"this instance is provisioned by an orchestrator: bootstrap it through the gRPC SetupService with its bootstrap credential, not the REST setup wizard"))
-	return true
+	// Fail closed: anything but an explicit development environment is production.
+	if config.AppEnv != "development" && !fromLoopbackPeer(r) {
+		resp.HandleServiceError(w, r, "Setup is restricted", apperror.NewForbidden(
+			"first-run setup is accepted only from this host: set SETUP_BOOTSTRAP_TOKEN and send it in the "+
+				SetupTokenHeader+" header, or run setup from the host itself (http://localhost)"))
+		return true
+	}
+	return false
+}
+
+// fromLoopbackPeer reports whether the TCP peer is loopback and the request was
+// not relayed. It reads r.RemoteAddr, never X-Forwarded-For, and treats any
+// forwarding header as remote: a reverse proxy on the same host connects from
+// loopback on behalf of the whole internet.
+func fromLoopbackPeer(r *http.Request) bool {
+	for _, h := range []string{"Forwarded", "X-Forwarded-For", "X-Real-IP", "CF-Connecting-IP"} {
+		if r.Header.Get(h) != "" {
+			return false
+		}
+	}
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		host = r.RemoteAddr
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
 }
 
 // GetSetupStatus checks the current setup status
@@ -49,7 +88,7 @@ func (h *SetupHandler) GetSetupStatus(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *SetupHandler) CompleteSetup(w http.ResponseWriter, r *http.Request) {
-	if h.refuseWhenOrchestrated(w, r) {
+	if h.guardSetupMutation(w, r) {
 		return
 	}
 
@@ -63,7 +102,7 @@ func (h *SetupHandler) CompleteSetup(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *SetupHandler) RegisterControlService(w http.ResponseWriter, r *http.Request) {
-	if h.refuseWhenOrchestrated(w, r) {
+	if h.guardSetupMutation(w, r) {
 		return
 	}
 
@@ -90,7 +129,7 @@ func (h *SetupHandler) RegisterControlService(w http.ResponseWriter, r *http.Req
 
 // CreateTenant creates the initial tenant and runs all seeders
 func (h *SetupHandler) CreateTenant(w http.ResponseWriter, r *http.Request) {
-	if h.refuseWhenOrchestrated(w, r) {
+	if h.guardSetupMutation(w, r) {
 		return
 	}
 
@@ -119,7 +158,7 @@ func (h *SetupHandler) CreateTenant(w http.ResponseWriter, r *http.Request) {
 
 // CreateAdmin creates the initial admin user
 func (h *SetupHandler) CreateAdmin(w http.ResponseWriter, r *http.Request) {
-	if h.refuseWhenOrchestrated(w, r) {
+	if h.guardSetupMutation(w, r) {
 		return
 	}
 

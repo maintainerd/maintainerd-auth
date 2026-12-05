@@ -185,10 +185,17 @@ If `APP_ENCRYPTION_KEY` is lost:
 ### First-run setup
 
 If the database is fresh:
-1. `GET /setup/status` — check setup step
+1. `GET /setup/status` — check setup step (`setup_token_required` says whether the token is needed)
 2. `POST /setup/create_tenant` — create initial tenant (one-time)
 3. `POST /setup/create_admin` — create super-admin user
-4. `POST /setup/create_profile` — create admin profile
+4. `POST /setup/complete` — lock setup
+
+Setup is gated so the first visitor to a fresh public instance cannot become root admin.
+Set `SETUP_BOOTSTRAP_TOKEN` (at least 32 random bytes, e.g. `openssl rand -hex 32`) and send
+it in the `X-Setup-Token` header (the console wizard asks for it). Without a token, an
+`APP_ENV=production` instance accepts setup only from a direct loopback peer, for example
+`curl http://127.0.0.1:8080/api/v1/setup/...` on the host; a request relayed by a proxy is
+refused with 403. Development (`APP_ENV=development`) stays open.
 
 ## Monitoring
 

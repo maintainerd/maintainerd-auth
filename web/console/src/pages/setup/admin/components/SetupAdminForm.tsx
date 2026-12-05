@@ -5,9 +5,14 @@ import { FormPasswordField, FormSubmitButton } from "@/components/form"
 import { FormEmailField } from "@/components/inputs"
 import { setupAdminSchema, type SetupAdminFormData } from "@/lib/validations"
 import { useSetupAdmin } from "@/hooks/useSetup"
+import { getSetupToken, setSetupToken } from "@/services"
 
-const SetupAdminForm = () => {
+// tokenRequired: the instance has SETUP_BOOTSTRAP_TOKEN set (from /setup/status).
+// The token typed on the tenant step is reused, so the field only appears again
+// after a reload.
+const SetupAdminForm = ({ tokenRequired = false }: { tokenRequired?: boolean }) => {
   const { isLoading, createAdminAccount } = useSetupAdmin()
+  const askToken = tokenRequired && !getSetupToken()
 
   const {
     register,
@@ -15,8 +20,10 @@ const SetupAdminForm = () => {
     formState: { errors }
   } = useForm<SetupAdminFormData>({
     resolver: yupResolver(setupAdminSchema),
+    context: { tokenRequired: askToken },
     mode: 'onChange',
     defaultValues: {
+      setup_token: "",
       email: "",
       password: "",
       confirmPassword: ""
@@ -24,6 +31,7 @@ const SetupAdminForm = () => {
   })
 
   const onSubmit = async (data: SetupAdminFormData) => {
+    if (askToken) setSetupToken(data.setup_token)
     await createAdminAccount({
       email: data.email,
       password: data.password
@@ -41,6 +49,17 @@ const SetupAdminForm = () => {
 
       <form onSubmit={handleSubmit(onSubmit)}>
         <FieldGroup>
+          {askToken && (
+            <FormPasswordField
+              label="Setup token"
+              description="The SETUP_BOOTSTRAP_TOKEN this instance was started with."
+              autoComplete="off"
+              disabled={isLoading}
+              error={errors.setup_token?.message}
+              required
+              {...register("setup_token")}
+            />
+          )}
           <FormEmailField
             label="Email"
             placeholder="admin@acme.com"

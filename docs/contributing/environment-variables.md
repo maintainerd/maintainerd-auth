@@ -127,7 +127,7 @@ The default deployment is **standalone**; leave these unset unless an orchestrat
 | `GRPC_REQUIRE_MTLS` | `false` | mTLS on the gRPC listener. Forced `true` whenever the control plane is enabled. |
 | `GRPC_TLS_CERT_FILE` / `GRPC_TLS_KEY_FILE` / `GRPC_CLIENT_CA_FILE` | (empty) | gRPC server cert/key and client CA (required when mTLS is on). |
 | `INSTANCE_ROLE` | `system` | This instance's role. |
-| `SETUP_BOOTSTRAP_TOKEN` | (unset ⇒ gRPC setup disabled) | Per-instance bootstrap credential gating the gRPC SetupService. **Never log.** Standalone instances bootstrap via the REST setup wizard instead. |
+| `SETUP_BOOTSTRAP_TOKEN` | (unset ⇒ gRPC setup disabled) | Per-instance bootstrap credential. Gates the gRPC SetupService and every REST setup-wizard mutation (sent in the `X-Setup-Token` header; the console wizard asks for it). Unset: in production the REST wizard accepts only a direct loopback peer; development stays open. Use at least 32 random bytes. **Never log.** |
 | `SETUP_WINDOW_TTL` | `30m` | How long the orchestrated setup surface stays open after boot. Must be a positive Go duration. |
 
 ## Observability

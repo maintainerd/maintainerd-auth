@@ -13,12 +13,28 @@ import type {
   CompleteSetupResponse,
 } from './types'
 
+// The instance's SETUP_BOOTSTRAP_TOKEN, when status says one is required. Held
+// in memory only (never storage), so it lives for this wizard run and no longer.
+let setupToken = ''
+
+export function setSetupToken(token: string): void {
+  setupToken = token.trim()
+}
+
+export function getSetupToken(): string {
+  return setupToken
+}
+
+function setupHeaders() {
+  return setupToken ? { headers: { 'X-Setup-Token': setupToken } } : undefined
+}
+
 export async function createTenant(data: CreateTenantRequest): Promise<CreateTenantResponse> {
-  return post<CreateTenantResponse>(API_ENDPOINTS.SETUP.CREATE_TENANT, data)
+  return post<CreateTenantResponse>(API_ENDPOINTS.SETUP.CREATE_TENANT, data, setupHeaders())
 }
 
 export async function createAdmin(data: CreateAdminRequest): Promise<CreateAdminResponse> {
-  return post<CreateAdminResponse>(API_ENDPOINTS.SETUP.CREATE_ADMIN, data)
+  return post<CreateAdminResponse>(API_ENDPOINTS.SETUP.CREATE_ADMIN, data, setupHeaders())
 }
 
 export async function getSetupStatus(): Promise<SetupStatusResponse> {
@@ -26,7 +42,7 @@ export async function getSetupStatus(): Promise<SetupStatusResponse> {
 }
 
 export async function completeSetup(): Promise<CompleteSetupResponse> {
-  return post<CompleteSetupResponse>(API_ENDPOINTS.SETUP.COMPLETE, {})
+  return post<CompleteSetupResponse>(API_ENDPOINTS.SETUP.COMPLETE, {}, setupHeaders())
 }
 
 export async function getDefaultTenantMetadata() {

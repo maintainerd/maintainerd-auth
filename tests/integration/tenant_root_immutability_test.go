@@ -49,7 +49,7 @@ func mutatingRoutes(t *testing.T) []string {
 	r := chi.NewRouter()
 	tenant.TenantRoute(r, &tenant.TenantHandler{}, nil, nil)
 	tenant.TenantSettingRoute(r, &tenant.TenantSettingHandler{}, nil, nil)
-	setup.SetupRoute(r, &setup.SetupHandler{})
+	setup.SetupRoute(r, &setup.SetupHandler{}, func(h http.Handler) http.Handler { return h })
 	var out []string
 	require.NoError(t, chi.Walk(r, func(method, route string, _ http.Handler, _ ...func(http.Handler) http.Handler) error {
 		if method != http.MethodGet && method != http.MethodHead && method != http.MethodOptions {

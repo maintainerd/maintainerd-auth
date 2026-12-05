@@ -4122,6 +4122,12 @@ paths:
       summary: Complete Setup (Setup)
       operationId: setupSetupCompleteSetup
       security: []
+      description: |
+        Gated first-run mutation (D13). With SETUP_BOOTSTRAP_TOKEN set, send it in
+        X-Setup-Token (401 otherwise; 403 on an orchestrated instance). Without a
+        token, production accepts only a direct loopback peer (403 otherwise).
+      parameters:
+        - $ref: '#/components/parameters/setup_token'
       responses:
         '2XX':
           description: Success
@@ -4133,6 +4139,12 @@ paths:
       summary: Create Admin (Setup)
       operationId: setupSetupCreateAdmin
       security: []
+      description: |
+        Gated first-run mutation (D13). With SETUP_BOOTSTRAP_TOKEN set, send it in
+        X-Setup-Token (401 otherwise; 403 on an orchestrated instance). Without a
+        token, production accepts only a direct loopback peer (403 otherwise).
+      parameters:
+        - $ref: '#/components/parameters/setup_token'
       responses:
         '2XX':
           description: Success
@@ -4144,6 +4156,12 @@ paths:
       summary: Create Tenant (Setup)
       operationId: setupSetupCreateTenant
       security: []
+      description: |
+        Gated first-run mutation (D13). With SETUP_BOOTSTRAP_TOKEN set, send it in
+        X-Setup-Token (401 otherwise; 403 on an orchestrated instance). Without a
+        token, production accepts only a direct loopback peer (403 otherwise).
+      parameters:
+        - $ref: '#/components/parameters/setup_token'
       responses:
         '2XX':
           description: Success
@@ -4155,6 +4173,12 @@ paths:
       summary: Register Control Service (Setup)
       operationId: setupSetupRegisterControlService
       security: []
+      description: |
+        Gated first-run mutation (D13). With SETUP_BOOTSTRAP_TOKEN set, send it in
+        X-Setup-Token (401 otherwise; 403 on an orchestrated instance). Without a
+        token, production accepts only a direct loopback peer (403 otherwise).
+      parameters:
+        - $ref: '#/components/parameters/setup_token'
       responses:
         '2XX':
           description: Success
@@ -4166,6 +4190,9 @@ paths:
       summary: Get Setup Status (Setup)
       operationId: setupSetupGetSetupStatus
       security: []
+      description: |
+        Always readable. `setup_token_required` is true when the instance has
+        SETUP_BOOTSTRAP_TOKEN set, so the wizard must send it in X-Setup-Token.
       responses:
         '2XX':
           description: Success
@@ -8487,6 +8514,14 @@ components:
   # Reusable Parameters
   # ────────────────────────────────────────────────────────────
   parameters:
+    setup_token:
+      name: X-Setup-Token
+      in: header
+      required: false
+      schema:
+        type: string
+      description: The instance's SETUP_BOOTSTRAP_TOKEN. Required when /setup/status reports setup_token_required.
+
     page:
       name: page
       in: query

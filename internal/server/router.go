@@ -78,7 +78,7 @@ func buildInternalRouter(h *handlers, application *Application) http.Handler {
 			api.Use(auditlog.Backstop(application.AuditLogger))
 
 			// Setup Routes (no authentication required)
-			setup.SetupRoute(api, h.setup)
+			setup.SetupRoute(api, h.setup, securityMiddleware.IPRateLimitMiddleware(application.RedisClient, 10, time.Minute))
 
 			// Interactive authentication and account self-management are
 			// public-only (the console signs in through the hosted identity app);

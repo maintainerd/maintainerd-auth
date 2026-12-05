@@ -30,7 +30,8 @@ export {
   completeSetup,
   
   createTenantWithDefaults,
-  
+  setSetupToken,
+  getSetupToken,
 } from './api/setup'
 
 // Authentication service functions

@@ -1,16 +1,16 @@
 import type { ReactNode } from 'react'
-import { Navigate, useLocation } from 'react-router-dom'
+import { Navigate, useLocation, useMatches } from 'react-router-dom'
 import { useAuth } from '@/hooks/useAuth'
 import { useTenant } from '@/hooks/useTenant'
-import { resolveGuardRedirect } from '@/utils/postAuthRoute'
+import { resolveGuardRedirect, routeHandleOf } from '@/utils/postAuthRoute'
 import { getRequestId, hasPendingOAuthReturnTo, hasPendingInviteCallback } from '@/utils/oauthRedirect'
 import AppLoadingScreen from '@/components/layout/AppLoadingScreen'
 import { useOAuthConnections } from '@/hooks/useOAuthConnections'
 
 /**
  * Single runtime redirect authority. Wraps the whole route tree and, on every
- * navigation, asks resolveGuardRedirect() whether the current path is allowed
- * for the current session — redirecting if not. Replaces the per-page guards
+ * navigation, asks resolveGuardRedirect() whether the matched route's declared
+ * access (`handle.access`) allows the current session, redirecting if not. Replaces the per-page guards
  * (RedirectIfAuthenticated / ProtectedRoute / inline page checks).
  *
  * It runs only after AppBootstrap has finished initialization, so account and
@@ -18,6 +18,7 @@ import { useOAuthConnections } from '@/hooks/useOAuthConnections'
  */
 export function RouteGuard({ children }: { children: ReactNode }) {
   const location = useLocation()
+  const { access } = routeHandleOf(useMatches())
   const { isAuthenticated, account, status } = useAuth()
   const { currentTenant } = useTenant()
   const registrationEntry = !isAuthenticated && location.pathname === '/register'
@@ -49,6 +50,7 @@ export function RouteGuard({ children }: { children: ReactNode }) {
     hasPendingInviteCallback()
 
   const target = resolveGuardRedirect({
+    access,
     pathname: location.pathname,
     search: location.search,
     isAuthenticated,

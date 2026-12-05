@@ -1,5 +1,60 @@
 import { describe, expect, it } from 'vitest'
-import { resolveGuardRedirect } from './postAuthRoute'
+import { matchRoutes } from 'react-router-dom'
+import { routes } from '@/app/routes'
+import { needsSession, resolveGuardRedirect as resolveWithAccess, routeHandleOf, type GuardContext } from './postAuthRoute'
+
+// The handle the real route table declares for a path (UIX-110).
+const handleAt = (pathname: string) => routeHandleOf((matchRoutes(routes, pathname) ?? []).map((m) => ({ handle: m.route.handle })))
+
+// The guard as RouteGuard runs it: with the matched route's declared access.
+const resolveGuardRedirect = (ctx: Omit<GuardContext, 'access'>) => resolveWithAccess({ ...ctx, access: handleAt(ctx.pathname).access })
+
+describe('route access (handle.access)', () => {
+  it('declares status, callback, linking, logout, invite and deletion pages open', () => {
+    for (const pathname of [
+      '/no-access', '/service-unavailable', '/account-locked', '/too-many-requests', '/tenant-unavailable',
+      '/callback', '/account-link', '/oauth/end_session', '/oauth/end-session', '/end-session', '/register/invite',
+      '/account/deletion/scheduled', '/account/deletion/cancel',
+    ]) {
+      expect(handleAt(pathname).access, pathname).toBe('open')
+    }
+  })
+
+  it('declares sign-in pages guest and the detours by their own access', () => {
+    for (const pathname of ['/login', '/register', '/forgot-password', '/reset-password', '/magic-link']) {
+      expect(handleAt(pathname).access, pathname).toBe('guest')
+    }
+    expect(handleAt('/').access).toBe('home')
+    expect(handleAt('/email-verification').access).toBe('verify-email')
+    expect(handleAt('/register/profile').access).toBe('profile-setup')
+    expect(handleAt('/login-success').access).toBe('continuation')
+    expect(handleAt('/authorize').access).toBe('authorize')
+    expect(handleAt('/oauth/consent/c1').access).toBe('oauth')
+  })
+
+  it('defaults the account area to account, and an unknown path to session', () => {
+    for (const pathname of ['/account', '/account/profile', '/account/profile/p1/edit', '/account/delete', '/account/mfa/totp']) {
+      expect(handleAt(pathname).access, pathname).toBe('account')
+    }
+    expect(handleAt('/no/such/page').access).toBe('session')
+  })
+
+  it('marks exactly the account pages, the continuation and profile setup as needing the account', () => {
+    expect(needsSession(handleAt('/account/security').access)).toBe(true)
+    expect(needsSession(handleAt('/login-success').access)).toBe(true)
+    expect(needsSession(handleAt('/register/profile').access)).toBe(true)
+    expect(needsSession(handleAt('/account/deletion/cancel').access)).toBe(false)
+    expect(needsSession(handleAt('/sms-login').access)).toBe(false)
+  })
+
+  it('lets sign-in and OAuth pages render without a tenant, account pages not', () => {
+    for (const pathname of ['/login', '/magic-link', '/reset-password', '/register', '/register/profile', '/oauth/authorize', '/device', '/service-unavailable']) {
+      expect(handleAt(pathname).tenantOptional, pathname).toBe(true)
+    }
+    expect(handleAt('/forgot-password').tenantOptional).toBe(false)
+    expect(handleAt('/account/profile').tenantOptional).toBe(false)
+  })
+})
 
 describe('resolveGuardRedirect OAuth broker routing', () => {
   const unauthenticated = {

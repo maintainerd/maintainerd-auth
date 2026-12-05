@@ -1,7 +1,8 @@
 import { useLayoutEffect } from 'react'
 import { useLocation } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { useAppSelector } from '@/store/hooks'
+import { useAuth } from '@/hooks/useAuth'
+import { useTenant } from '@/hooks/useTenant'
 import { fetchUserSettings } from '@/services/api/account'
 import i18n, { DEFAULT_LOCALE, supportedLanguages } from '@/i18n'
 import { resolveLocale, uiLocalesFrom } from './locale'
@@ -15,8 +16,8 @@ import { resolveLocale, uiLocalesFrom } from './locale'
  */
 export function useLocaleSync(): void {
   const { search } = useLocation()
-  const signedIn = useAppSelector((state) => state.auth.status === 'authenticated')
-  const tenantDefault = useAppSelector((state) => state.tenant.currentTenant?.branding?.metadata?.default_locale)
+  const signedIn = useAuth().status === 'authenticated'
+  const tenantDefault = useTenant().currentTenant?.branding?.metadata?.default_locale
   const { data: settings } = useQuery({
     queryKey: ['account', 'settings'],
     queryFn: fetchUserSettings,

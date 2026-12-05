@@ -1,18 +1,14 @@
 /**
- * UIX-101: the forced password change must render on /login with the real store
- * and RouteGuard (the reducer used to mark the user signed in with no account,
+ * UIX-101: the forced password change must render on /login with the real
+ * session query and RouteGuard (the reducer used to mark the user signed in with no account,
  * and the guard redirected away), then sign in without a second MFA prompt.
  */
 import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { Provider } from 'react-redux'
-import { configureStore } from '@reduxjs/toolkit'
-import { QueryClientProvider } from '@tanstack/react-query'
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
-import { authReducer } from '@/store/auth/reducers'
-import { tenantReducer } from '@/store/tenant/reducers'
-import { initializeAuthAsync } from '@/store/auth/actions'
+import { QueryClientProvider, type QueryClient } from '@tanstack/react-query'
+import { createMemoryRouter, Outlet, RouterProvider, useLocation } from 'react-router-dom'
+import { authStatusOf, bootKeys } from '@/app/boot'
 import { RouteGuard } from '@/components/auth/RouteGuard'
 import { createTestQueryClient } from '@/test/utils'
 import LoginForm from './LoginForm'
@@ -52,24 +48,28 @@ function Where() {
   return <div data-testid="where">{location.pathname + location.search}</div>
 }
 
+// The session verdict as the guard reads it.
+const sessionStatus = (queryClient: QueryClient) => authStatusOf(queryClient.getQueryState(bootKeys.session) as never)
+
 function renderLogin(route: string) {
-  const store = configureStore({ reducer: { auth: authReducer, tenant: tenantReducer } })
-  store.dispatch(initializeAuthAsync.fulfilled(null, '', undefined))
-  render(
-    <Provider store={store}>
-      <QueryClientProvider client={createTestQueryClient()}>
-        <MemoryRouter initialEntries={[route]}>
-          <RouteGuard>
-            <Routes>
-              <Route path="/login" element={<LoginForm />} />
-              <Route path="*" element={<Where />} />
-            </Routes>
-          </RouteGuard>
-        </MemoryRouter>
-      </QueryClientProvider>
-    </Provider>,
+  const queryClient = createTestQueryClient({ account: null })
+  const router = createMemoryRouter(
+    [{
+      element: <RouteGuard><Outlet /></RouteGuard>,
+      children: [
+        { path: '/login', element: <LoginForm />, handle: { access: 'guest' } },
+        { path: '/login-success', element: <Where />, handle: { access: 'continuation' } },
+        { path: '*', element: <Where /> },
+      ],
+    }],
+    { initialEntries: [route] },
   )
-  return store
+  render(
+    <QueryClientProvider client={queryClient}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  )
+  return queryClient
 }
 
 async function signIn() {
@@ -94,7 +94,7 @@ describe('LoginForm forced password change (UIX-101)', () => {
 
   it('shows the change step on /login and stays anonymous', async () => {
     loginMock.mockResolvedValue({ success: true, data: { require_password_change: true, password_change_params: ticket } })
-    const store = renderLogin('/login?request_id=req-1')
+    const queryClient = renderLogin('/login?request_id=req-1')
 
     await signIn()
 
@@ -102,7 +102,7 @@ describe('LoginForm forced password change (UIX-101)', () => {
     // UIX-112: the step change moves focus to the new heading.
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Set a new password' })).toHaveFocus())
     expect(screen.queryByTestId('where')).not.toBeInTheDocument()
-    expect(store.getState().auth.status).toBe('anonymous')
+    expect(sessionStatus(queryClient)).toBe('anonymous')
     expect(fetchAccountMock).not.toHaveBeenCalled()
   })
 
@@ -114,14 +114,14 @@ describe('LoginForm forced password change (UIX-101)', () => {
     verifyMFALoginMock.mockResolvedValue({ success: true, data: { require_password_change: true, password_change_params: ticket } })
     completeMock.mockResolvedValue({ success: true, data: {} })
     fetchAccountMock.mockResolvedValue(account)
-    const store = renderLogin('/login?request_id=req-1')
+    const queryClient = renderLogin('/login?request_id=req-1')
 
     const user = await signIn()
     await user.type(await screen.findByLabelText(/code/i), '123456')
     await user.click(screen.getByRole('button', { name: /verify/i }))
 
     expect(await screen.findByRole('heading', { name: 'Set a new password' })).toBeInTheDocument()
-    expect(store.getState().auth.status).toBe('anonymous')
+    expect(sessionStatus(queryClient)).toBe('anonymous')
 
     await setNewPassword(user)
 
@@ -129,6 +129,6 @@ describe('LoginForm forced password change (UIX-101)', () => {
     expect(completeMock).toHaveBeenCalledWith({ new_password: 'N3w-Passw0rd!x' }, ticket)
     expect(loginMock).toHaveBeenCalledTimes(1)
     expect(verifyMFALoginMock).toHaveBeenCalledTimes(1)
-    expect(store.getState().auth.status).toBe('authenticated')
+    expect(sessionStatus(queryClient)).toBe('authenticated')
   })
 })

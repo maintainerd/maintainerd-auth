@@ -2,64 +2,98 @@
  * The identity app's one boot sequence (UIX-110), the same shape as the
  * console's: tenant resolution, then the session, then render.
  *
- * `bootAsync` runs the requests in that order and records the results in the
- * `tenant` and `auth` slices; `resolveBootState` is the only reader that turns
- * them into what the app shows. AppBootstrap renders by its answer.
+ * Both results are server state, so they live in the TanStack Query cache under
+ * `bootKeys` and nowhere else. AppBootstrap runs the two queries in that order;
+ * `resolveBootState` is the only reader that turns them into what the app
+ * shows.
  */
-import { createAsyncThunk } from '@reduxjs/toolkit'
-import { initializeAuthAsync } from '@/store/auth/actions'
-import type { AuthState } from '@/store/auth/types'
-import { initializeTenantAsync } from '@/store/tenant/actions'
-import type { TenantState } from '@/store/tenant/types'
-import { isOAuthInteractionRoute } from '@/utils/oauthRedirect'
-import { ACCOUNT_DELETION_CANCEL_ROUTE, ACCOUNT_DELETION_SCHEDULED_ROUTE, LOGIN_ROUTE, LOGIN_SUCCESS_ROUTE, MAGIC_LINK_ROUTE, REGISTER_PROFILE_ROUTE, SERVICE_UNAVAILABLE_ROUTE } from '@/utils/postAuthRoute'
+import { queryOptions, type QueryClient } from '@tanstack/react-query'
+import { fetchTenantBootstrap, validateAuthentication } from '@/services'
+import type { AccountEntity } from '@/services/api/auth/types'
+import type { TenantBootstrap } from '@/services/api/tenants/types'
+import { setTenantBootstrapContext } from '@/utils/clientContext'
+import { needsSession, type RouteHandle } from '@/utils/postAuthRoute'
 
 export type BootState = { phase: 'loading' } | { phase: 'service-unavailable' } | { phase: 'ready' }
 
-export const bootAsync = createAsyncThunk('app/boot', async (clientId: string | undefined, { dispatch }) => {
-  // The tenant first: it publishes the client context the session probe uses.
-  await dispatch(initializeTenantAsync({ clientId }))
-  // Last, so a settled session verdict means the whole sequence has finished.
-  await dispatch(initializeAuthAsync())
-})
+/**
+ * Where the session stands.
+ *
+ *  - `unknown`       boot has not resolved yet. NEVER treat as anonymous.
+ *  - `authenticated` the backend confirmed a session.
+ *  - `anonymous`     the backend said there is no session (401/403).
+ *  - `error`         we could not reach the backend, so we do not know. Also
+ *                    not anonymous: bouncing the user to sign-in here logs out
+ *                    a good session over a transient blip.
+ */
+export type AuthStatus = 'unknown' | 'authenticated' | 'anonymous' | 'error'
 
-// Sign-in and OAuth pages still work from an explicit client_id when the
-// domain lookup fails, so they render without a tenant.
-function rendersWithoutTenant(pathname: string): boolean {
-  return (
-    pathname === SERVICE_UNAVAILABLE_ROUTE ||
-    pathname === LOGIN_ROUTE ||
-    pathname === MAGIC_LINK_ROUTE ||
-    pathname === '/reset-password' ||
-    pathname.startsWith('/register') ||
-    isOAuthInteractionRoute(pathname)
-  )
+export const bootKeys = {
+  tenant: ['boot', 'tenant'] as const,
+  session: ['boot', 'session'] as const,
 }
 
-// Pages that show the signed-in account and are meaningless without it.
-function needsSession(pathname: string): boolean {
-  return (
-    pathname === '/account' ||
-    (pathname.startsWith('/account/') &&
-      pathname !== ACCOUNT_DELETION_SCHEDULED_ROUTE &&
-      pathname !== ACCOUNT_DELETION_CANCEL_ROUTE) ||
-    pathname === LOGIN_SUCCESS_ROUTE ||
-    pathname === REGISTER_PROFILE_ROUTE
-  )
+// The host never changes for the page's life, so neither result goes stale on
+// its own: a sign-in, a sign-out or a refresh writes the session explicitly.
+const BOOT_QUERY = { staleTime: Infinity, gcTime: Infinity, retry: false } as const
+
+/**
+ * The host's tenant. The full window host is sent as `?domain=` and the backend
+ * resolves the tenant; an explicit OAuth client_id only lets it pick a
+ * client-attached theme. The resolved tenant slug and default identity client
+ * are published to the client-context registry so the public API layer can
+ * attach the right context to later calls. One key whatever the client_id, so
+ * a re-resolve for a new client keeps showing the current tenant meanwhile.
+ */
+export function tenantQuery(clientId?: string) {
+  return queryOptions({
+    queryKey: bootKeys.tenant,
+    queryFn: async (): Promise<TenantBootstrap> => {
+      const bootstrap = await fetchTenantBootstrap(window.location.host, clientId)
+      setTenantBootstrapContext({ tenantSlug: bootstrap.tenant.name, defaultClientId: bootstrap.client?.client_id })
+      return bootstrap
+    },
+    ...BOOT_QUERY,
+  })
+}
+
+export const sessionQuery = queryOptions({
+  queryKey: bootKeys.session,
+  queryFn: async (): Promise<AccountEntity | null> => (await validateAuthentication()) ?? null,
+  ...BOOT_QUERY,
+})
+
+/** The four-state session verdict from the session query's state. */
+export function authStatusOf(query: { status: 'pending' | 'error' | 'success'; data?: AccountEntity | null }): AuthStatus {
+  if (query.status === 'pending') return 'unknown'
+  if (query.status === 'error') return 'error'
+  return query.data ? 'authenticated' : 'anonymous'
+}
+
+/**
+ * Sign-out on this side: the session is gone and so is every per-user query.
+ * The tenant stays: it belongs to the host, not the session.
+ */
+export function endSession(queryClient: QueryClient): void {
+  queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== 'boot' })
+  queryClient.setQueryData(bootKeys.session, null)
 }
 
 interface BootInput {
-  pathname: string
-  tenant: Pick<TenantState, 'currentTenant' | 'error'>
-  auth: Pick<AuthState, 'status'>
+  /** The matched route's handle: its access, and whether it renders without a tenant. */
+  route: Required<RouteHandle>
+  tenant: { currentTenant: unknown; error: unknown }
+  auth: { status: AuthStatus }
 }
 
-export function resolveBootState({ pathname, tenant, auth }: BootInput): BootState {
+export function resolveBootState({ route, tenant, auth }: BootInput): BootState {
   if (auth.status === 'unknown') return { phase: 'loading' }
-  if (!tenant.currentTenant && tenant.error && !rendersWithoutTenant(pathname)) return { phase: 'service-unavailable' }
+  // Sign-in and OAuth pages still work from an explicit client_id when the
+  // domain lookup fails, so they render without a tenant.
+  if (!tenant.currentTenant && tenant.error && !route.tenantOptional) return { phase: 'service-unavailable' }
   // An undetermined session (429/5xx on /account) is not "signed out": flow
   // pages render and the guard holds them in place, but an account page has
   // nothing to show, so it says the service is unreachable and offers a retry.
-  if (auth.status === 'error' && needsSession(pathname)) return { phase: 'service-unavailable' }
+  if (auth.status === 'error' && needsSession(route.access)) return { phase: 'service-unavailable' }
   return { phase: 'ready' }
 }

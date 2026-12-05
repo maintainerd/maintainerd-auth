@@ -2,10 +2,13 @@ package user
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"gorm.io/gorm"
@@ -35,18 +38,39 @@ type userSettingService struct {
 	db              *gorm.DB
 	userSettingRepo UserSettingRepository
 	userRepo        UserRepository
+	audit           *auditlog.Recorder
 }
 
+// NewUserSettingService builds the user setting service. The audit recorder is
+// required (ARC-002).
 func NewUserSettingService(
 	db *gorm.DB,
 	userSettingRepo UserSettingRepository,
 	userRepo UserRepository,
-) UserSettingService {
+	audit *auditlog.Recorder,
+) (UserSettingService, error) {
+	if audit == nil {
+		return nil, errors.New("user: user setting service needs an audit recorder")
+	}
 	return &userSettingService{
 		db:              db,
 		userSettingRepo: userSettingRepo,
 		userRepo:        userRepo,
+		audit:           audit,
+	}, nil
+}
+
+// record writes the audit row of a successful setting change. The tenant is
+// the request's, or 0 on a route without one, as the handler recorded it.
+func (s *userSettingService) record(ctx context.Context, action string, id uuid.UUID, change auditlog.Change) {
+	tenantID := int64(0)
+	if t := tenancy.FromContext(ctx); t != nil {
+		tenantID = t.TenantID
 	}
+	s.audit.Record(ctx, auditlog.Event{
+		TenantID: tenantID, Action: action, ResourceType: "user_setting",
+		ResourceID: id.String(), ResourceUUID: &id, Change: change,
+	})
 }
 
 func (s *userSettingService) CreateOrUpdateUserSetting(
@@ -127,7 +151,9 @@ func (s *userSettingService) CreateOrUpdateUserSetting(
 	}
 
 	span.SetStatus(codes.Ok, "")
-	return toUserSettingServiceDataResult(updatedUserSetting), nil
+	result := toUserSettingServiceDataResult(updatedUserSetting)
+	s.record(ctx, "user_setting.create_or_update", result.UserSettingUUID, auditlog.Change{After: result})
+	return result, nil
 }
 
 func (s *userSettingService) GetByUUID(ctx context.Context, userSettingUUID uuid.UUID, userID int64) (*UserSettingServiceDataResult, error) {
@@ -198,6 +224,7 @@ func (s *userSettingService) DeleteByUUID(ctx context.Context, userSettingUUID u
 	}
 
 	span.SetStatus(codes.Ok, "")
+	s.record(ctx, "user_setting.delete", userSettingUUID, auditlog.Change{Before: map[string]any{"id": userSettingUUID.String()}})
 	return toUserSettingServiceDataResult(userSetting), nil
 }
 

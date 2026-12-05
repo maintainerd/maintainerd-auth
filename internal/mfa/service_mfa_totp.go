@@ -10,8 +10,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/email"
-	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
-	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
 	"github.com/maintainerd/maintainerd-auth/internal/secpolicy"
 	"github.com/pquerna/otp"
@@ -173,16 +171,7 @@ func (s *mfaService) FinishTOTPEnrollment(ctx context.Context, userID int64, cod
 		return nil, err
 	}
 
-	s.authEventService.Log(ctx, authevent.AuthEventInput{
-		ActorUserID: &userID,
-		IPAddress:   middleware.ClientIPFromContext(ctx),
-		UserAgent:   ptr.PtrOrNil(middleware.UserAgentFromContext(ctx)),
-		Category:    authevent.AuthEventCategoryAuthn,
-		EventType:   authevent.AuthEventTypeMFAEnrolled,
-		Severity:    authevent.AuthEventSeverityInfo,
-		Result:      authevent.AuthEventResultSuccess,
-		Description: ptr.Ptr("TOTP enrollment completed"),
-	})
+	logMFAChange(ctx, s.authEventService, s.db, userID, authevent.AuthEventTypeMFAEnrolled, authevent.AuthEventSeverityInfo, "TOTP enrollment completed")
 	notifyMFAChange(ctx, s.db, s.userRepo, userID, email.NoticeMFAEnabled)
 
 	span.SetStatus(codes.Ok, "")
@@ -294,16 +283,7 @@ func (s *mfaService) DisableTOTP(ctx context.Context, userID int64) error {
 		return err
 	}
 
-	s.authEventService.Log(ctx, authevent.AuthEventInput{
-		ActorUserID: &userID,
-		IPAddress:   middleware.ClientIPFromContext(ctx),
-		UserAgent:   ptr.PtrOrNil(middleware.UserAgentFromContext(ctx)),
-		Category:    authevent.AuthEventCategoryAuthn,
-		EventType:   authevent.AuthEventTypeTokenCreated,
-		Severity:    authevent.AuthEventSeverityWarn,
-		Result:      authevent.AuthEventResultSuccess,
-		Description: ptr.Ptr("TOTP disabled by user"),
-	})
+	logMFAChange(ctx, s.authEventService, s.db, userID, authevent.AuthEventTypeMFARemoved, authevent.AuthEventSeverityWarn, "TOTP disabled by user")
 	notifyMFAChange(ctx, s.db, s.userRepo, userID, email.NoticeMFARemoved)
 
 	span.SetStatus(codes.Ok, "")

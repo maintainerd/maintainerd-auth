@@ -225,16 +225,7 @@ func (s *mfaService) SelfResetMFA(ctx context.Context, userID int64) error {
 		return err
 	}
 
-	s.authEventService.Log(ctx, authevent.AuthEventInput{
-		ActorUserID: &userID,
-		IPAddress:   middleware.ClientIPFromContext(ctx),
-		UserAgent:   ptr.PtrOrNil(middleware.UserAgentFromContext(ctx)),
-		Category:    authevent.AuthEventCategoryAuthn,
-		EventType:   authevent.AuthEventTypeMFAReset,
-		Severity:    authevent.AuthEventSeverityWarn,
-		Result:      authevent.AuthEventResultSuccess,
-		Description: ptr.Ptr("User reset their own MFA"),
-	})
+	logMFAChange(ctx, s.authEventService, s.db, userID, authevent.AuthEventTypeMFAReset, authevent.AuthEventSeverityWarn, "User reset their own MFA")
 	notifyMFAChange(ctx, s.db, s.userRepo, userID, email.NoticeMFARemoved)
 
 	span.SetStatus(codes.Ok, "")

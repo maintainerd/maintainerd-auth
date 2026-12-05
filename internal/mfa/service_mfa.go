@@ -17,6 +17,8 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/email"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/geoip"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
 	"github.com/maintainerd/maintainerd-auth/internal/secpolicy"
 	"github.com/pquerna/otp"
@@ -436,6 +438,26 @@ func notifyMFAChange(ctx context.Context, db *gorm.DB, users UserRepository, use
 		return
 	}
 	email.SendSecurityNotice(ctx, db, user.TenantID, user.Email, change)
+}
+
+// logMFAChange records a self-service MFA change in the user's auth-event
+// trail (D9). The tenant is resolved here because auth_events.tenant_id is a
+// required foreign key: an event logged with tenant 0 is never stored.
+func logMFAChange(ctx context.Context, events authevent.AuthEventService, db *gorm.DB, userID int64, eventType, severity, description string) {
+	if events == nil {
+		return
+	}
+	events.Log(ctx, authevent.AuthEventInput{
+		TenantID:    mfaUserTenantID(ctx, db, userID),
+		ActorUserID: &userID,
+		IPAddress:   middleware.ClientIPFromContext(ctx),
+		UserAgent:   ptr.PtrOrNil(middleware.UserAgentFromContext(ctx)),
+		Category:    authevent.AuthEventCategoryAuthn,
+		EventType:   eventType,
+		Severity:    severity,
+		Result:      authevent.AuthEventResultSuccess,
+		Description: ptr.Ptr(description),
+	})
 }
 
 // ensureMFAFlag stamps first_mfa_enrolled_at the first time any factor is

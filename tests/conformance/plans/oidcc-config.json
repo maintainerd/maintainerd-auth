@@ -1,0 +1,7 @@
+{
+  "alias": "${ALIAS}",
+  "description": "maintainerd-auth: discovery and JWKS",
+  "server": {
+    "discoveryUrl": "${ISSUER}/.well-known/openid-configuration"
+  }
+}

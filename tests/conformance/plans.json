@@ -1,0 +1,34 @@
+[
+  {
+    "label": "oidcc-config",
+    "plan": "oidcc-config-certification-test-plan",
+    "variant": {},
+    "config_file": "plans/oidcc-config.json"
+  },
+  {
+    "label": "oidcc-basic",
+    "plan": "oidcc-basic-certification-test-plan",
+    "variant": {"server_metadata": "discovery", "client_registration": "static_client"},
+    "config_file": "plans/oidcc-secret.json"
+  },
+  {
+    "label": "oidcc-rp-initiated-logout",
+    "plan": "oidcc-rp-initiated-logout-certification-test-plan",
+    "variant": {"client_registration": "static_client", "response_type": "code"},
+    "config_file": "plans/oidcc-secret.json"
+  },
+  {
+    "label": "oidcc-client-secret-post",
+    "plan": "oidcc-test-plan",
+    "variant": {"client_registration": "static_client", "client_auth_type": "client_secret_post", "response_type": "code", "response_mode": "default"},
+    "modules": ["oidcc-server", "oidcc-refresh-token", "oidcc-codereuse"],
+    "config_file": "plans/oidcc-secret.json"
+  },
+  {
+    "label": "oidcc-private-key-jwt",
+    "plan": "oidcc-test-plan",
+    "variant": {"client_registration": "static_client", "client_auth_type": "private_key_jwt", "response_type": "code", "response_mode": "default"},
+    "modules": ["oidcc-server", "oidcc-refresh-token", "oidcc-codereuse"],
+    "config_file": "plans/oidcc-private-key-jwt.json"
+  }
+]

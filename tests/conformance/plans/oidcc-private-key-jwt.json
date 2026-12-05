@@ -1,0 +1,15 @@
+{
+  "alias": "${ALIAS}",
+  "description": "maintainerd-auth: static private_key_jwt clients",
+  "server": {
+    "discoveryUrl": "${ISSUER}/.well-known/openid-configuration"
+  },
+  "client": {
+    "client_id": "${PKJWT_CLIENT_ID}",
+    "jwks": ${PKJWT_JWKS}
+  },
+  "client2": {
+    "client_id": "${PKJWT2_CLIENT_ID}",
+    "jwks": ${PKJWT2_JWKS}
+  }
+}

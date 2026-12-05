@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (rows 6, 9–19, 21, 22 and the function seams open; rows 1–5, 7, 8, 20 done) |
+| Status | 🟨 Partial (rows 6, 9–19, 21, 22 and the function seams open; rows 1–5, 7, 8, 20 done; the package-setter ratchet is down to 13) |
 | Type | Architecture · Security-relevant design · Testability |
 | Severity | High |
 | Confidence | Confirmed (the race/ordering risk is inferred from the code shape and was not reproduced) |
@@ -135,5 +135,18 @@ Commits d0384640, a4d50b46. Rows 3, 4, 5, 8 and 20 done; `app.NewApp` no longer 
 - Left, and why: row 6 (in-memory singletons) and `SetClientAssertionReplayStore` need the store threaded through `authenticateOAuthClient` (11 callers across oauth services); rows 11, 13, 14 (`middleware.OnAccessDenied`, `security.rateLimiterClient`, `security.On*`) live in the free-function security package and need it turned into an injected component; rows 9, 17 (`SetStepUpTTLReader`, `email/sms.RedisClient`) are still written by `internal/server/rest.go`; rows 15, 16, 19, 22 and the function seams untouched. All are pinned by the new arch rule below.
 
 **Tests:** new `tests/arch` rule `TestCompositionRootInstallsNoPackageState` (internal/app and internal/server may not assign another package's var or call a Set* that writes one; 8 entries left, may only shrink). `TestPackageSettersOnlyShrink` allow-list shrank by 9. Route golden regenerated: the only change is `TenantRefsMiddleware` inserted after `CrossTenantPolicyMiddleware` on all 482 internal/public routes (checked by script; no guard lost or weakened). Unit: shared, platform/middleware, server, app, federation, authn, oauth, client, tests/arch. Integration: `-run 'TestSetup_ConcurrentBootstrapHasOneWinner|TestTenantSuspension_LocksOutTheTenantButNotRootIT'` passes without the workaround.
+
+**DB:** none
+
+## Fix 2026-12-05 (arc-group-1)
+Commits 752c00ad, 7d64e93d, d6e64b4d, c9360318 (branch `arc-group-1`). Seven package-level type-assertion setters are gone. Each collaborator is now a field of a constructor deps struct, wired once in `internal/app/services.go`:
+- `federation.SetAccessTokenLifetime` → `WorkloadIdentityFederationDeps.Lifetime` (shared with ARC-002).
+- `authn.SetResetLockoutRepository`, `authn.SetResetTrustedDeviceRevoker` → `ResetPasswordServiceDeps.LockoutRepo` / `.TrustedDevices`. The variadic `refreshRevoker` became `.RefreshRevoker`.
+- `tenant.SetMemberInviter`, `SetMemberSecurityNotifier`, `SetMemberAccessInvalidator` → `TenantMemberServiceDeps.Inviter` / `.Notify` / `.AccessInvalidator`. The variadic provisioner became `.Provisioner`. The invite service is now built before the member service so it can be passed in.
+- `tenant.SetTenantCacheInvalidator` → `TenantServiceDeps.CacheInvalidator`. The variadic seeder became `.Seeder`.
+- Preserved: a nil collaborator keeps its old meaning in each case (no lockout clear, no trusted-device revoke, no invite sender, no notice, no cache drop). The setters skipped nil, and an unset field is nil.
+- Left: the nine iam setters (row 22 and `SetPolicyUserRepository`, `SetPolicyRoleAttachments`, `SetRolePolicyRepositories`, `SetAPIAuthzInvalidator`, `SetServiceAuthzInvalidator`, `SetServiceUserRepository`); their constructors have 37–78 call sites each and belong with the ARC-012 deps-struct pass. Also left: `oauth.SetClientAssertionReplayStore`, `jwt.SetJTIChecker`/`SetKeyRefresher`, and `middleware.SetStepUpTTLReader` (row 9; moving it to the request means a new root middleware on every route, which changes the route golden). Rows 6, 10–19, 21 and the function seams are untouched.
+
+**Tests:** `TestPackageSettersOnlyShrink` allow-list −7. `TestConstructorsTakeNoVariadicDeps` allow-list −3 (`NewResetPasswordService`, `NewTenantMemberService`, `NewTenantService`). Test call sites moved to the deps structs mechanically. Tests that rewired a built service now set the field (same package). Unit: authn, tenant, federation, app, server, cmd/server, tests/arch.
 
 **DB:** none

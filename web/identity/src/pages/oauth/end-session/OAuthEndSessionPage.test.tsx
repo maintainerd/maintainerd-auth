@@ -1,6 +1,7 @@
 /**
  * UIX-118: RP-initiated logout. With an id_token_hint it signs out at once;
- * without one the user confirms first (RP-Initiated Logout 1.0 §2).
+ * without one the user confirms first (RP-Initiated Logout 1.0 §2); with no
+ * session there is nothing to confirm.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { screen } from '@testing-library/react'
@@ -9,6 +10,8 @@ import { renderWithProviders } from '@/test/utils'
 import OAuthEndSessionPage from './OAuthEndSessionPage'
 
 vi.mock('@/hooks/useTenant', () => ({ useTenant: () => ({ currentTenant: null }) }))
+const auth = vi.hoisted(() => ({ isAuthenticated: true }))
+vi.mock('@/hooks/useAuth', () => ({ useAuth: () => auth }))
 
 const { clientNameMock } = vi.hoisted(() => ({ clientNameMock: vi.fn() }))
 vi.mock('@/services/api/oauth', async () => {
@@ -27,7 +30,10 @@ function at(search: string) {
   })
 }
 
-beforeEach(() => vi.clearAllMocks())
+beforeEach(() => {
+  vi.clearAllMocks()
+  auth.isAuthenticated = true
+})
 afterEach(() => Object.defineProperty(window, 'location', { configurable: true, value: originalLocation }))
 
 describe('OAuthEndSessionPage', () => {
@@ -50,6 +56,14 @@ describe('OAuthEndSessionPage', () => {
     expect(assignMock).not.toHaveBeenCalled()
     await user.click(screen.getByRole('button', { name: 'Sign out' }))
     expect(assignMock).toHaveBeenCalledWith(expect.stringContaining('/oauth/end_session?client_id=app'))
+  })
+
+  it('goes straight to the server when there is no session to confirm ending', () => {
+    auth.isAuthenticated = false
+    at('?client_id=console&post_logout_redirect_uri=https%3A%2F%2Fconsole.example%2Flogout')
+    renderWithProviders(<OAuthEndSessionPage />, { route: '/oauth/end_session', path: '/oauth/end_session' })
+    expect(screen.queryByRole('heading', { name: 'Sign out?' })).not.toBeInTheDocument()
+    expect(assignMock).toHaveBeenCalledWith(expect.stringContaining('/oauth/end_session?client_id=console&post_logout_redirect_uri='))
   })
 
   it('keeps the generic copy when the client cannot be named', async () => {

@@ -94,6 +94,14 @@ describe('resolveGuardRedirect OAuth broker routing', () => {
   })
 
   // UIX-104: a suspended tenant's status page renders with or without a session.
+  it.each(['/oauth/end_session', '/oauth/end-session', '/end-session'])(
+    'lets %s render without a session, so RP-initiated logout reaches the server', (pathname) => {
+      const search = '?client_id=console&post_logout_redirect_uri=https%3A%2F%2Fconsole.example%2Flogout'
+      expect(resolveGuardRedirect({ ...unauthenticated, pathname, search })).toBeNull()
+      expect(resolveGuardRedirect({ ...authenticated, pathname, search })).toBeNull()
+    },
+  )
+
   it('lets the tenant-unavailable page render for any session state', () => {
     expect(resolveGuardRedirect({ ...authenticated, pathname: '/tenant-unavailable' })).toBeNull()
     expect(resolveGuardRedirect({ ...authenticated, isAuthenticated: false, account: null, pathname: '/tenant-unavailable' })).toBeNull()

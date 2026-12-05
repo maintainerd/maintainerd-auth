@@ -43,6 +43,7 @@ export const ACCOUNT_DELETION_CANCEL_ROUTE = '/account/deletion/cancel'
 // Federated account-link confirmation. Arrives from the broker unauthenticated,
 // carrying its token in the query string.
 export const ACCOUNT_LINK_ROUTE = '/account-link'
+const END_SESSION_ROUTES = ['/oauth/end_session', '/oauth/end-session', '/end-session']
 // The self-service account profile — where a fully-registered, authenticated
 // user lands when there is no OAuth redirect (or invite callback) to continue.
 export const ACCOUNT_ROUTE = '/account/profile'
@@ -154,6 +155,14 @@ export function resolveGuardRedirect(ctx: GuardContext): string | null {
   // token + broker_session live only in the query string. Redirecting to /login
   // dropped both and made the page unreachable for the only user who can use it.
   if (pathname === ACCOUNT_LINK_ROUTE) {
+    return null
+  }
+
+  // RP-initiated logout must run without a session too: the relying party may
+  // already have ended it (the console does), and the server still has to send
+  // the browser back to the registered post_logout_redirect_uri. Bouncing it to
+  // /login stranded the user there, and signing in logged them straight out.
+  if (END_SESSION_ROUTES.includes(pathname)) {
     return null
   }
 

@@ -788,7 +788,8 @@ func (s *accountService) logPasswordChangeEvent(ctx context.Context, user *User,
 }
 
 // ExportAccountData collects and returns all personal data for a user.
-const accountExportSchemaVersion = "2"
+// 3: profile and settings are their response DTOs (snake_case keys), not the models (D11).
+const accountExportSchemaVersion = "3"
 
 // accountExportRowLimit bounds each category (auth events in particular grow
 // without limit); the newest rows come first.

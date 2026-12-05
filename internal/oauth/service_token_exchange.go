@@ -503,7 +503,9 @@ func amrClaimValues(raw any) []string {
 // domain validates the token against the provider (an access token by its
 // accepted audiences, an ID token by our upstream client id), enforces the
 // provider's and the client connection's allow_token_exchange, makes the token
-// single-use and resolves (or provisions) its user.
+// single-use and resolves (or provisions) its user. It is the only way an
+// upstream token reaches auth's API; see
+// docs/adr/0004-upstream-idp-tokens-via-token-exchange.md.
 func exchangeUpstreamToken(ctx context.Context, upstreamTokenExchanger UpstreamTokenExchanger, req OAuthTokenExchangeRequestDTO, client *Client) (*OAuthTokenExchangeResponseDTO, *apperror.OAuthError) {
 	if upstreamTokenExchanger == nil {
 		return nil, apperror.NewOAuthInvalidRequest("subject_issuer is not supported")

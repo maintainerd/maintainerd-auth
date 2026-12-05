@@ -74,6 +74,8 @@ SAML SP-initiated and IdP-honoring **Single Logout** is also implemented — `GE
 
 `internal/platform/middleware/multi_issuer_middleware.go` lets a resource-server request present an **external IdP token directly** as its bearer credential. When the token's `iss` is not first-party, the middleware looks up the IdP by issuer and accepts it only if `status = active` **and** `allow_token_federation = true`, validates the token audience against `identity_provider_allowed_audiences`, then resolves/JIT-provisions the principal (`ResolveFederatedPrincipal`, `token_use` must be `id`). This is distinct from the login flows above — no maintainerd token is issued; the external token authorizes the call in place.
 
+> **Decision (ADR-0004, D5):** auth's own API does not accept upstream tokens as bearers: every route re-runs `JWTAuthMiddleware`, which takes only auth-issued access tokens, so a token resolved by this middleware is still refused on the route. Use RFC 8693 token exchange (`grant_type=urn:ietf:params:oauth:grant-type:token-exchange` with `subject_issuer`) to turn an upstream token into an auth token. See [ADR-0004](../adr/0004-upstream-idp-tokens-via-token-exchange.md).
+
 ### Provisioning & JIT
 
 `provisionUser` (`service_federation.go`) is the single enforcement point for every path above:

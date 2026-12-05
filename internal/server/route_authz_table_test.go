@@ -153,6 +153,14 @@ var selfServicePrefixes = []string{
 	"/api/v1/user-settings", "/api/v1/trusted-devices", "/api/v1/account-link",
 }
 
+// signedOutTokenRoutes sit under a self-service prefix but act on no signed-in
+// subject: an emailed single-use token authorizes them, from a signed-out
+// browser that holds no session or CSRF cookie. They are in the strict per-IP
+// credential group instead, like reset password (D1).
+var signedOutTokenRoutes = map[string]bool{
+	"POST /api/v1/account/deletion/cancel": true,
+}
+
 func isSelfService(path string) bool {
 	for _, p := range selfServicePrefixes {
 		if path == p || strings.HasPrefix(path, p+"/") || strings.HasPrefix(path, p+"s/") {
@@ -167,7 +175,7 @@ func isSelfService(path string) bool {
 func TestRouteAuthz_SelfServiceIsFirstPartyAndCSRF(t *testing.T) {
 	seen := 0
 	for _, e := range walkRoutes(t) {
-		if e.router != "public" || !isSelfService(e.path) {
+		if e.router != "public" || !isSelfService(e.path) || signedOutTokenRoutes[e.method+" "+e.path] {
 			continue
 		}
 		seen++

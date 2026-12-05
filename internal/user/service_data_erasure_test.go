@@ -23,7 +23,7 @@ type mockErasureRepo struct {
 	cancelPendingFn  func(int64) (int64, error)
 }
 
-func (m *mockErasureRepo) CancelPendingByUserID(_ context.Context, userID int64) (int64, error) {
+func (m *mockErasureRepo) CancelPendingByUserID(_ context.Context, _, userID int64) (int64, error) {
 	if m.cancelPendingFn != nil {
 		return m.cancelPendingFn(userID)
 	}

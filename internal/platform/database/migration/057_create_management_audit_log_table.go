@@ -1,9 +1,7 @@
 package migration
 
-import "gorm.io/gorm"
-
-func CreateManagementAuditLogTable(db *gorm.DB) error {
-	return db.Exec(`
+// CreateManagementAuditLogTable is the SQL of migration 057.
+var CreateManagementAuditLogTable = Migration{`
 CREATE TABLE IF NOT EXISTS management_audit_log (
     management_audit_log_id   BIGSERIAL    PRIMARY KEY,
     management_audit_log_uuid UUID         NOT NULL UNIQUE DEFAULT gen_random_uuid(),
@@ -82,5 +80,4 @@ CREATE INDEX IF NOT EXISTS idx_management_audit_log_trace_id
 -- DAT-015: every foreign key leads an index, so a parent delete's
 -- CASCADE / SET NULL / RESTRICT check is an index lookup, not a scan.
 CREATE INDEX IF NOT EXISTS idx_management_audit_log_actor_client_id_fk ON management_audit_log (actor_client_id) WHERE actor_client_id IS NOT NULL;
-`).Error
-}
+`}

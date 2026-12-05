@@ -1,9 +1,7 @@
 package migration
 
-import "gorm.io/gorm"
-
-func CreateUserMFAWebAuthnCredentialsTable(db *gorm.DB) error {
-	return db.Exec(`
+// CreateUserMFAWebAuthnCredentialsTable is the SQL of migration 039.
+var CreateUserMFAWebAuthnCredentialsTable = Migration{`
 CREATE TABLE IF NOT EXISTS user_mfa_webauthn_credentials (
     credential_id      BIGSERIAL    PRIMARY KEY,
     credential_uuid    UUID         NOT NULL UNIQUE DEFAULT gen_random_uuid(),
@@ -39,5 +37,4 @@ DROP TRIGGER IF EXISTS trg_sync_webauthn_flag ON user_mfa_webauthn_credentials;
 CREATE TRIGGER trg_sync_webauthn_flag
     AFTER INSERT OR DELETE ON user_mfa_webauthn_credentials
     FOR EACH ROW EXECUTE FUNCTION sync_webauthn_flag();
-`).Error
-}
+`}

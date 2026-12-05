@@ -150,7 +150,7 @@ func Boot(ctx context.Context) (env *Env, err error) {
 		return nil, err
 	}
 	security.InitRateLimiter(env.Redis)
-	if err := runner.RunMigrations(env.DB); err != nil {
+	if err := runner.RunMigrations(env.DB, config.MigrationsValidate); err != nil {
 		return nil, fmt.Errorf("migrations: %w", err)
 	}
 	if env.App, err = app.NewApp(ctx, env.DB, env.Redis); err != nil {

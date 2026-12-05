@@ -1,9 +1,7 @@
 package migration
 
-import "gorm.io/gorm"
-
-func CreateDataErasureRequestsTable(db *gorm.DB) error {
-	return db.Exec(`
+// CreateDataErasureRequestsTable is the SQL of migration 049.
+var CreateDataErasureRequestsTable = Migration{`
 CREATE TABLE IF NOT EXISTS data_erasure_requests (
     data_erasure_request_id     BIGSERIAL    PRIMARY KEY,
     data_erasure_request_uuid   UUID         NOT NULL UNIQUE DEFAULT gen_random_uuid(),
@@ -40,5 +38,4 @@ CREATE INDEX IF NOT EXISTS idx_data_erasure_requests_scheduled_at
 CREATE INDEX IF NOT EXISTS idx_data_erasure_requests_requested_by_admin_id_fk ON data_erasure_requests (requested_by_admin_id) WHERE requested_by_admin_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_data_erasure_requests_requested_by_user_id_fk ON data_erasure_requests (requested_by_user_id) WHERE requested_by_user_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_data_erasure_requests_tenant_id_fk ON data_erasure_requests (tenant_id);
-`).Error
-}
+`}

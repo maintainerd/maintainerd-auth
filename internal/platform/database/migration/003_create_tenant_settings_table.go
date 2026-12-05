@@ -1,15 +1,10 @@
 package migration
 
-import (
-	"gorm.io/gorm"
-)
-
 // CreateTenantSettingsTable creates the tenant_settings table for tenant-level
 // operational configuration (rate limits, audit, maintenance).
 // This is a 1:1 config row per tenant — no soft delete or audit columns since
 // the row's lifecycle is bound to the parent tenant via ON DELETE CASCADE.
-func CreateTenantSettingsTable(db *gorm.DB) error {
-	sql := `
+var CreateTenantSettingsTable = Migration{`
 -- CREATE TABLE
 CREATE TABLE IF NOT EXISTS tenant_settings (
     tenant_setting_id   BIGSERIAL PRIMARY KEY,
@@ -42,7 +37,4 @@ END$$;
 -- CREATE INDEXES
 CREATE UNIQUE INDEX IF NOT EXISTS idx_tenant_settings_tenant_id ON tenant_settings (tenant_id);
 CREATE INDEX IF NOT EXISTS idx_tenant_settings_created_at ON tenant_settings (created_at);
-`
-
-	return db.Exec(sql).Error
-}
+`}

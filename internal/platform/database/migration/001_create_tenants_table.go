@@ -1,11 +1,7 @@
 package migration
 
-import (
-	"gorm.io/gorm"
-)
-
-func CreateTenantTable(db *gorm.DB) error {
-	sql := `
+// CreateTenantTable is the SQL of migration 001.
+var CreateTenantTable = Migration{`
 -- CREATE TABLE
 CREATE TABLE IF NOT EXISTS tenants (
     tenant_id      BIGSERIAL PRIMARY KEY,
@@ -76,6 +72,4 @@ DROP TRIGGER IF EXISTS trg_tenants_protect_system ON tenants;
 CREATE TRIGGER trg_tenants_protect_system
     BEFORE UPDATE OR DELETE ON tenants
     FOR EACH ROW EXECUTE FUNCTION protect_system_tenant();
-`
-	return db.Exec(sql).Error
-}
+`}

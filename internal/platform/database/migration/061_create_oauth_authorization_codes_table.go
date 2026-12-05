@@ -1,14 +1,9 @@
 package migration
 
-import (
-	"gorm.io/gorm"
-)
-
 // CreateOAuthAuthorizationCodesTable creates the oauth_authorization_codes
 // table which stores pending authorization codes. Codes are short-lived
 // (10 minutes), single-use, and bound to a PKCE challenge.
-func CreateOAuthAuthorizationCodesTable(db *gorm.DB) error {
-	sql := `
+var CreateOAuthAuthorizationCodesTable = Migration{`
 -- CREATE TABLE
 CREATE TABLE IF NOT EXISTS oauth_authorization_codes (
     oauth_authorization_code_id   BIGSERIAL     PRIMARY KEY,
@@ -74,6 +69,4 @@ CREATE INDEX IF NOT EXISTS idx_oauth_auth_codes_client_user ON oauth_authorizati
 -- DAT-015: every foreign key leads an index, so a parent delete's
 -- CASCADE / SET NULL / RESTRICT check is an index lookup, not a scan.
 CREATE INDEX IF NOT EXISTS idx_oauth_authorization_codes_tenant_id_fk ON oauth_authorization_codes (tenant_id);
-`
-	return db.Exec(sql).Error
-}
+`}

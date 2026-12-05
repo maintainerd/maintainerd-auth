@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/runner"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
@@ -36,7 +37,7 @@ func TestPurgeExpiredHistory_RealDB(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := runner.RunMigrations(db); err != nil {
+	if err := runner.RunMigrations(db, config.MigrationsValidateStrict); err != nil {
 		t.Fatal(err)
 	}
 

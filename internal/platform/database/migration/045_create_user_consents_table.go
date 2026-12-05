@@ -1,9 +1,7 @@
 package migration
 
-import "gorm.io/gorm"
-
-func CreateUserConsentsTable(db *gorm.DB) error {
-	return db.Exec(`
+// CreateUserConsentsTable is the SQL of migration 045.
+var CreateUserConsentsTable = Migration{`
 CREATE TABLE IF NOT EXISTS user_consents (
     user_consent_id   BIGSERIAL    PRIMARY KEY,
     user_consent_uuid UUID         NOT NULL UNIQUE DEFAULT gen_random_uuid(),
@@ -36,5 +34,4 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_user_consents_accepted_version
 -- DAT-015: every foreign key leads an index, so a parent delete's
 -- CASCADE / SET NULL / RESTRICT check is an index lookup, not a scan.
 CREATE INDEX IF NOT EXISTS idx_user_consents_tenant_id_fk ON user_consents (tenant_id);
-`).Error
-}
+`}

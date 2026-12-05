@@ -1,9 +1,7 @@
 package migration
 
-import "gorm.io/gorm"
-
-func CreateUserLockoutsTable(db *gorm.DB) error {
-	return db.Exec(`
+// CreateUserLockoutsTable is the SQL of migration 044.
+var CreateUserLockoutsTable = Migration{`
 CREATE TABLE IF NOT EXISTS user_lockouts (
     user_lockout_id   BIGSERIAL    PRIMARY KEY,
     user_lockout_uuid UUID         NOT NULL UNIQUE DEFAULT gen_random_uuid(),
@@ -40,5 +38,4 @@ CREATE INDEX IF NOT EXISTS idx_user_lockouts_stale
     ON user_lockouts (updated_at) WHERE locked = false;
 CREATE INDEX IF NOT EXISTS idx_user_lockouts_locked_until
     ON user_lockouts (locked_until) WHERE locked_until IS NOT NULL;
-`).Error
-}
+`}

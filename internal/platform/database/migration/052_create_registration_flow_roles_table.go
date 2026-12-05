@@ -1,11 +1,7 @@
 package migration
 
-import (
-	"gorm.io/gorm"
-)
-
-func CreateRegistrationFlowRoleTable(db *gorm.DB) error {
-	sql := `
+// CreateRegistrationFlowRoleTable is the SQL of migration 052.
+var CreateRegistrationFlowRoleTable = Migration{`
 -- CREATE TABLE
 CREATE TABLE IF NOT EXISTS registration_flow_roles (
     registration_flow_role_id    BIGSERIAL PRIMARY KEY,
@@ -52,6 +48,4 @@ CREATE INDEX IF NOT EXISTS idx_registration_flow_roles_role_id ON registration_f
 DROP TRIGGER IF EXISTS trg_registration_flow_roles_tenant_id ON registration_flow_roles;
 CREATE TRIGGER trg_registration_flow_roles_tenant_id BEFORE INSERT ON registration_flow_roles
     FOR EACH ROW EXECUTE FUNCTION fill_tenant_id_from_parent('registration_flows', 'registration_flow_id');
-`
-	return db.Exec(sql).Error
-}
+`}

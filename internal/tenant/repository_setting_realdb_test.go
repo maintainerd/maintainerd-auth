@@ -8,6 +8,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/runner"
 	"github.com/maintainerd/maintainerd-auth/internal/tenant"
 	"gorm.io/driver/postgres"
@@ -39,7 +40,7 @@ func TestTenantSettingMergeConfig_ConcurrentSections_RealDB(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := runner.RunMigrations(db); err != nil {
+	if err := runner.RunMigrations(db, config.MigrationsValidateStrict); err != nil {
 		t.Fatal(err)
 	}
 	var tid int64

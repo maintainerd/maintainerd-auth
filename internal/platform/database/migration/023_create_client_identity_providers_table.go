@@ -1,9 +1,7 @@
 package migration
 
-import "gorm.io/gorm"
-
-func CreateClientIdentityProvidersTable(db *gorm.DB) error {
-	sql := `
+// CreateClientIdentityProvidersTable is the SQL of migration 023.
+var CreateClientIdentityProvidersTable = Migration{`
 CREATE TABLE IF NOT EXISTS client_identity_providers (
     client_identity_provider_id   BIGSERIAL PRIMARY KEY,
     client_identity_provider_uuid UUID NOT NULL UNIQUE,
@@ -70,6 +68,4 @@ CREATE INDEX IF NOT EXISTS idx_client_identity_providers_enabled
 -- DAT-015: every foreign key leads an index, so a parent delete's
 -- CASCADE / SET NULL / RESTRICT check is an index lookup, not a scan.
 CREATE INDEX IF NOT EXISTS idx_client_identity_providers_client_id_fk ON client_identity_providers (client_id);
-`
-	return db.Exec(sql).Error
-}
+`}

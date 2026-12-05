@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/runner"
 	"github.com/maintainerd/maintainerd-auth/internal/tenant"
 	"gorm.io/driver/postgres"
@@ -37,7 +38,7 @@ func TestTenantRetention_PurgesTenantWithHistory_RealDB(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := runner.RunMigrations(db); err != nil {
+	if err := runner.RunMigrations(db, config.MigrationsValidateStrict); err != nil {
 		t.Fatal(err)
 	}
 

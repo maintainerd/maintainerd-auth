@@ -1,9 +1,7 @@
 package migration
 
-import "gorm.io/gorm"
-
-func CreateOAuthTokenRevocationsTable(db *gorm.DB) error {
-	return db.Exec(`
+// CreateOAuthTokenRevocationsTable is the SQL of migration 070.
+var CreateOAuthTokenRevocationsTable = Migration{`
 CREATE TABLE IF NOT EXISTS oauth_token_revocations (
     oauth_token_revocation_id   BIGSERIAL    PRIMARY KEY,
     oauth_token_revocation_uuid UUID         NOT NULL UNIQUE DEFAULT gen_random_uuid(),
@@ -28,5 +26,4 @@ CREATE INDEX IF NOT EXISTS idx_oauth_token_revocations_expires_at
 -- CASCADE / SET NULL / RESTRICT check is an index lookup, not a scan.
 CREATE INDEX IF NOT EXISTS idx_oauth_token_revocations_revoked_by_client_id_fk ON oauth_token_revocations (revoked_by_client_id) WHERE revoked_by_client_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_oauth_token_revocations_revoked_by_user_id_fk ON oauth_token_revocations (revoked_by_user_id) WHERE revoked_by_user_id IS NOT NULL;
-`).Error
-}
+`}

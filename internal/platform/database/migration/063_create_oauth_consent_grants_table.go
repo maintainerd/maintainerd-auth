@@ -1,14 +1,9 @@
 package migration
 
-import (
-	"gorm.io/gorm"
-)
-
 // CreateOAuthConsentGrantsTable creates the oauth_consent_grants table which
 // stores user consent decisions per client. Each user-client pair has at most
 // one row tracking the space-delimited scopes the user has approved.
-func CreateOAuthConsentGrantsTable(db *gorm.DB) error {
-	sql := `
+var CreateOAuthConsentGrantsTable = Migration{`
 -- CREATE TABLE
 CREATE TABLE IF NOT EXISTS oauth_consent_grants (
     oauth_consent_grant_id   BIGSERIAL     PRIMARY KEY,
@@ -59,6 +54,4 @@ END$$;
 -- CASCADE / SET NULL / RESTRICT check is an index lookup, not a scan.
 CREATE INDEX IF NOT EXISTS idx_oauth_consent_grants_client_id_fk ON oauth_consent_grants (client_id);
 CREATE INDEX IF NOT EXISTS idx_oauth_consent_grants_tenant_id_fk ON oauth_consent_grants (tenant_id);
-`
-	return db.Exec(sql).Error
-}
+`}

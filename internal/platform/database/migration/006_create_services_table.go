@@ -1,11 +1,7 @@
 package migration
 
-import (
-	"gorm.io/gorm"
-)
-
-func CreateServiceTable(db *gorm.DB) error {
-	sql := `
+// CreateServiceTable is the SQL of migration 006.
+var CreateServiceTable = Migration{`
 -- CREATE TABLE
 --
 -- A service is a first-party or tenant-registered application that participates in
@@ -69,6 +65,4 @@ CREATE INDEX IF NOT EXISTS idx_services_tenant_created_at ON services (tenant_id
 -- DAT-001: target of the composite (tenant_id, service_id) foreign keys that keep
 -- every row referencing this table inside the same tenant.
 CREATE UNIQUE INDEX IF NOT EXISTS uq_services_tenant_pk ON services (tenant_id, service_id);
-`
-	return db.Exec(sql).Error
-}
+`}

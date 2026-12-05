@@ -1,9 +1,7 @@
 package migration
 
-import "gorm.io/gorm"
-
-func CreateWorkloadIdentityFederationsTable(db *gorm.DB) error {
-	return db.Exec(`
+// CreateWorkloadIdentityFederationsTable is the SQL of migration 028.
+var CreateWorkloadIdentityFederationsTable = Migration{`
 CREATE TABLE IF NOT EXISTS workload_identity_federations (
     workload_identity_federation_id     BIGSERIAL    PRIMARY KEY,
     workload_identity_federation_uuid   UUID         NOT NULL UNIQUE DEFAULT gen_random_uuid(),
@@ -87,5 +85,4 @@ CREATE INDEX IF NOT EXISTS idx_workload_identity_federations_client
 -- CASCADE / SET NULL / RESTRICT check is an index lookup, not a scan.
 CREATE INDEX IF NOT EXISTS idx_workload_identity_federations_client_id_fk ON workload_identity_federations (client_id);
 CREATE INDEX IF NOT EXISTS idx_workload_identity_federations_tenant_id_fk ON workload_identity_federations (tenant_id);
-`).Error
-}
+`}

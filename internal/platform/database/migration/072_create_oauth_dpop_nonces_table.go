@@ -1,9 +1,7 @@
 package migration
 
-import "gorm.io/gorm"
-
-func CreateOAuthDPoPNoncesTable(db *gorm.DB) error {
-	return db.Exec(`
+// CreateOAuthDPoPNoncesTable is the SQL of migration 072.
+var CreateOAuthDPoPNoncesTable = Migration{`
 CREATE TABLE IF NOT EXISTS oauth_dpop_nonces (
     oauth_dpop_nonce_id     BIGSERIAL    PRIMARY KEY,
     oauth_dpop_nonce_uuid   UUID         NOT NULL UNIQUE DEFAULT gen_random_uuid(),
@@ -27,5 +25,4 @@ CREATE INDEX IF NOT EXISTS idx_oauth_dpop_nonces_client
 -- DAT-015: every foreign key leads an index, so a parent delete's
 -- CASCADE / SET NULL / RESTRICT check is an index lookup, not a scan.
 CREATE INDEX IF NOT EXISTS idx_oauth_dpop_nonces_tenant_id_fk ON oauth_dpop_nonces (tenant_id);
-`).Error
-}
+`}

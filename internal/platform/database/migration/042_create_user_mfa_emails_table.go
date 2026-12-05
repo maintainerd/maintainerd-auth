@@ -1,9 +1,7 @@
 package migration
 
-import "gorm.io/gorm"
-
-func CreateUserMFAEmailsTable(db *gorm.DB) error {
-	sql := `
+// CreateUserMFAEmailsTable is the SQL of migration 042.
+var CreateUserMFAEmailsTable = Migration{`
 CREATE TABLE IF NOT EXISTS user_mfa_emails (
     mfa_email_id   BIGSERIAL PRIMARY KEY,
     mfa_email_uuid UUID NOT NULL UNIQUE,
@@ -19,6 +17,4 @@ CREATE TABLE IF NOT EXISTS user_mfa_emails (
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS uq_user_mfa_emails_user_id ON user_mfa_emails (user_id);
-`
-	return db.Exec(sql).Error
-}
+`}

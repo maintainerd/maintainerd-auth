@@ -1,11 +1,8 @@
 package migration
 
-import "gorm.io/gorm"
-
 // CreateUserMFABackupCodesTable stores hashed one-time backup codes for account recovery.
 // code_hash is TEXT (not VARCHAR) to accommodate any hash algorithm output length.
-func CreateUserMFABackupCodesTable(db *gorm.DB) error {
-	return db.Exec(`
+var CreateUserMFABackupCodesTable = Migration{`
 CREATE TABLE IF NOT EXISTS user_mfa_backup_codes (
     backup_code_id   BIGSERIAL PRIMARY KEY,
     backup_code_uuid UUID NOT NULL UNIQUE DEFAULT gen_random_uuid(),
@@ -17,5 +14,4 @@ CREATE TABLE IF NOT EXISTS user_mfa_backup_codes (
 );
 CREATE INDEX IF NOT EXISTS idx_user_mfa_backup_codes_user_id ON user_mfa_backup_codes(user_id);
 CREATE INDEX IF NOT EXISTS idx_user_mfa_backup_codes_code_hash ON user_mfa_backup_codes(code_hash);
-`).Error
-}
+`}

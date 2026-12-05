@@ -19,6 +19,6 @@ func TestCreateClientTable(t *testing.T) {
 	require.NoError(t, err)
 
 	mock.ExpectExec("CREATE TABLE IF NOT EXISTS clients").WillReturnResult(sqlmock.NewResult(0, 0))
-	require.NoError(t, CreateClientTable(db))
+	require.NoError(t, CreateClientTable.Apply(db))
 	require.NoError(t, mock.ExpectationsWereMet())
 }

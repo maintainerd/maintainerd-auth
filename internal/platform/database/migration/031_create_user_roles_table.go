@@ -1,11 +1,7 @@
 package migration
 
-import (
-	"gorm.io/gorm"
-)
-
-func CreateUserRoleTable(db *gorm.DB) error {
-	sql := `
+// CreateUserRoleTable is the SQL of migration 031.
+var CreateUserRoleTable = Migration{`
 -- CREATE TABLE
 CREATE TABLE IF NOT EXISTS user_roles (
     user_role_id      BIGSERIAL PRIMARY KEY,
@@ -51,6 +47,4 @@ CREATE INDEX IF NOT EXISTS idx_user_roles_role_id ON user_roles (role_id);
 DROP TRIGGER IF EXISTS trg_user_roles_tenant_id ON user_roles;
 CREATE TRIGGER trg_user_roles_tenant_id BEFORE INSERT ON user_roles
     FOR EACH ROW EXECUTE FUNCTION fill_tenant_id_from_parent('users', 'user_id');
-`
-	return db.Exec(sql).Error
-}
+`}

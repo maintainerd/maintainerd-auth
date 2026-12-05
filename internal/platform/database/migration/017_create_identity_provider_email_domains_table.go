@@ -1,9 +1,7 @@
 package migration
 
-import "gorm.io/gorm"
-
-func CreateIdentityProviderEmailDomainsTable(db *gorm.DB) error {
-	sql := `
+// CreateIdentityProviderEmailDomainsTable is the SQL of migration 017.
+var CreateIdentityProviderEmailDomainsTable = Migration{`
 -- CREATE TABLE
 CREATE TABLE IF NOT EXISTS identity_provider_email_domains (
     identity_provider_email_domain_id BIGSERIAL PRIMARY KEY,
@@ -45,6 +43,4 @@ CREATE INDEX IF NOT EXISTS idx_idp_email_domain_provider
 -- DAT-015: every foreign key leads an index, so a parent delete's
 -- CASCADE / SET NULL / RESTRICT check is an index lookup, not a scan.
 CREATE INDEX IF NOT EXISTS idx_identity_provider_email_domains_tenant_id_fk ON identity_provider_email_domains (tenant_id);
-`
-	return db.Exec(sql).Error
-}
+`}

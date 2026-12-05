@@ -1,11 +1,8 @@
 package migration
 
-import "gorm.io/gorm"
-
 // CreateUserPasswordHistoryTable stores previous password hashes per user so
 // services can enforce PasswordPolicy.HistoryCount (no re-use of last N passwords).
-func CreateUserPasswordHistoryTable(db *gorm.DB) error {
-	return db.Exec(`
+var CreateUserPasswordHistoryTable = Migration{`
 CREATE TABLE IF NOT EXISTS user_password_history (
     history_id    BIGSERIAL   PRIMARY KEY,
     history_uuid  UUID        NOT NULL UNIQUE DEFAULT gen_random_uuid(),
@@ -28,5 +25,4 @@ DROP TRIGGER IF EXISTS trg_deny_uph_update ON user_password_history;
 CREATE TRIGGER trg_deny_uph_update
     BEFORE UPDATE ON user_password_history
     FOR EACH ROW EXECUTE FUNCTION deny_password_history_update();
-`).Error
-}
+`}

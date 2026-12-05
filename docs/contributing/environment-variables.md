@@ -69,6 +69,7 @@ The process refuses to start (with a clear error) if any of these is missing.
 | `DB_MAX_IDLE_CONNS` | `10` | Max idle connections. |
 | `DB_CONN_MAX_LIFETIME_SEC` | `300` | Connection max lifetime (seconds). |
 | `DB_STATEMENT_TIMEOUT_MS` | `30000` | Per-statement timeout (ms). |
+| `MIGRATIONS_VALIDATE` | `strict` | What boot does when `schema_migrations` disagrees with this build: an applied migration whose SQL checksum differs from the code, a row with no checksum (a v0.1.0-era database), or an applied version this build does not know. `strict` (the default in every environment) refuses to start and names the migration. `warn` logs each problem at error level and starts anyway. **`warn` is dangerous**: the code then runs against a schema it was not written for, which can fail at runtime or corrupt data. Use it only to get a broken deployment up long enough to investigate, then remove it. Any other value fails startup. See the [operator runbook](../operations/operator-runbook.md#migration-checksums). |
 
 ## Redis (sessions, rate-limit, replay stores)
 

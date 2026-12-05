@@ -1,11 +1,7 @@
 package migration
 
-import (
-	"gorm.io/gorm"
-)
-
-func CreateClientAPIsTable(db *gorm.DB) error {
-	sql := `
+// CreateClientAPIsTable is the SQL of migration 021.
+var CreateClientAPIsTable = Migration{`
 -- CREATE TABLE
 CREATE TABLE IF NOT EXISTS client_apis (
     client_api_id   BIGSERIAL PRIMARY KEY,
@@ -54,7 +50,4 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_client_apis_tenant_pk ON client_apis (tenan
 DROP TRIGGER IF EXISTS trg_client_apis_tenant_id ON client_apis;
 CREATE TRIGGER trg_client_apis_tenant_id BEFORE INSERT ON client_apis
     FOR EACH ROW EXECUTE FUNCTION fill_tenant_id_from_parent('clients', 'client_id');
-`
-
-	return db.Exec(sql).Error
-}
+`}

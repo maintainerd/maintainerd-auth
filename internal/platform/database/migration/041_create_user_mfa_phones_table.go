@@ -1,13 +1,10 @@
 package migration
 
-import "gorm.io/gorm"
-
 // CreateUserMFAPhonesTable stores verified SMS MFA phone numbers.
 // One row per user — UNIQUE constraint on user_id ensures a single
 // active MFA phone at any time. The users.phone column remains
 // informational (profile display, notifications) and is unrelated.
-func CreateUserMFAPhonesTable(db *gorm.DB) error {
-	return db.Exec(`
+var CreateUserMFAPhonesTable = Migration{`
 CREATE TABLE IF NOT EXISTS user_mfa_phones (
     mfa_phone_id   BIGSERIAL PRIMARY KEY,
     mfa_phone_uuid UUID NOT NULL UNIQUE DEFAULT gen_random_uuid(),
@@ -21,5 +18,4 @@ CREATE TABLE IF NOT EXISTS user_mfa_phones (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS uq_user_mfa_phones_user_id ON user_mfa_phones(user_id);
 CREATE INDEX IF NOT EXISTS idx_user_mfa_phones_phone ON user_mfa_phones(phone);
-`).Error
-}
+`}

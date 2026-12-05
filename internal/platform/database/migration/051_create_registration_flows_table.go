@@ -1,11 +1,7 @@
 package migration
 
-import (
-	"gorm.io/gorm"
-)
-
-func CreateRegistrationFlowTable(db *gorm.DB) error {
-	sql := `
+// CreateRegistrationFlowTable is the SQL of migration 051.
+var CreateRegistrationFlowTable = Migration{`
 -- CREATE TABLE
 CREATE TABLE IF NOT EXISTS registration_flows (
     registration_flow_id   BIGSERIAL PRIMARY KEY,
@@ -86,6 +82,4 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_registration_flows_tenant_pk ON registratio
 -- CASCADE / SET NULL / RESTRICT check is an index lookup, not a scan.
 CREATE INDEX IF NOT EXISTS idx_registration_flows_created_by_fk ON registration_flows (created_by) WHERE created_by IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_registration_flows_updated_by_fk ON registration_flows (updated_by) WHERE updated_by IS NOT NULL;
-`
-	return db.Exec(sql).Error
-}
+`}

@@ -18,6 +18,7 @@ import (
 	"gorm.io/gorm/logger"
 
 	"github.com/maintainerd/maintainerd-auth/internal/app"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/runner"
 	"github.com/maintainerd/maintainerd-auth/internal/setup"
 )
@@ -27,7 +28,15 @@ import (
 // race needs an instance nobody has set up yet.
 func freshDatabase(t *testing.T) *gorm.DB {
 	t.Helper()
-	name := "setup_race_" + uuid.NewString()[:8]
+	db := emptyDatabase(t, "setup_race_")
+	require.NoError(t, runner.RunMigrations(db, config.MigrationsValidateStrict))
+	return db
+}
+
+// emptyDatabase creates a database with nothing in it, dropped at cleanup.
+func emptyDatabase(t *testing.T, prefix string) *gorm.DB {
+	t.Helper()
+	name := prefix + uuid.NewString()[:8]
 	require.NoError(t, env.DB.Exec(`CREATE DATABASE `+name).Error)
 	dsn := fmt.Sprintf("host=%s port=%s user=%s password=%s dbname=%s sslmode=disable",
 		os.Getenv("DB_HOST"), os.Getenv("DB_PORT"), os.Getenv("DB_USER"), os.Getenv("DB_PASSWORD"), name)
@@ -39,7 +48,6 @@ func freshDatabase(t *testing.T) *gorm.DB {
 		}
 		_ = env.DB.Exec(`DROP DATABASE IF EXISTS ` + name + ` WITH (FORCE)`).Error
 	})
-	require.NoError(t, runner.RunMigrations(db))
 	return db
 }
 

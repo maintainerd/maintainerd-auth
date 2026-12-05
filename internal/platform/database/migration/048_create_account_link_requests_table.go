@@ -1,9 +1,7 @@
 package migration
 
-import "gorm.io/gorm"
-
-func CreateAccountLinkRequestsTable(db *gorm.DB) error {
-	return db.Exec(`
+// CreateAccountLinkRequestsTable is the SQL of migration 048.
+var CreateAccountLinkRequestsTable = Migration{`
 CREATE TABLE IF NOT EXISTS account_link_requests (
     account_link_request_id     BIGSERIAL    PRIMARY KEY,
     account_link_request_uuid   UUID         NOT NULL UNIQUE DEFAULT gen_random_uuid(),
@@ -47,5 +45,4 @@ CREATE INDEX IF NOT EXISTS idx_account_link_requests_expires_at
 -- CASCADE / SET NULL / RESTRICT check is an index lookup, not a scan.
 CREATE INDEX IF NOT EXISTS idx_account_link_requests_identity_provider_id_fk ON account_link_requests (identity_provider_id);
 CREATE INDEX IF NOT EXISTS idx_account_link_requests_tenant_id_fk ON account_link_requests (tenant_id);
-`).Error
-}
+`}

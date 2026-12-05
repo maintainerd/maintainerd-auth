@@ -1,9 +1,7 @@
 package migration
 
-import "gorm.io/gorm"
-
-func CreateUserSessionsTable(db *gorm.DB) error {
-	return db.Exec(`
+// CreateUserSessionsTable is the SQL of migration 047.
+var CreateUserSessionsTable = Migration{`
 CREATE TABLE IF NOT EXISTS user_sessions (
     user_session_id      BIGSERIAL    PRIMARY KEY,
     user_session_uuid    UUID         NOT NULL UNIQUE DEFAULT gen_random_uuid(),
@@ -62,5 +60,4 @@ CREATE INDEX IF NOT EXISTS idx_user_sessions_client_id_fk ON user_sessions (clie
 CREATE INDEX IF NOT EXISTS idx_user_sessions_identity_provider_id_fk ON user_sessions (identity_provider_id) WHERE identity_provider_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_user_sessions_tenant_id_fk ON user_sessions (tenant_id);
 CREATE INDEX IF NOT EXISTS idx_user_sessions_user_id_fk ON user_sessions (user_id);
-`).Error
-}
+`}

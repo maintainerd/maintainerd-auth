@@ -1,9 +1,5 @@
 package migration
 
-import (
-	"gorm.io/gorm"
-)
-
 // CreateUserTokenTable stores short-lived URL tokens and session records for users.
 // Token types (enforced by chk_user_tokens_token_type):
 //   - user:session            — live login session (rerouted to user_sessions after §3.15)
@@ -12,8 +8,7 @@ import (
 //   - user:magic_link         — link for passwordless login
 //   - user:mfa:trusted_device — cookie for MFA step-down (rerouted to user_trusted_devices after §3.12)
 //   - user:account:deletion_cancel — emailed link that cancels a pending self-service account deletion
-func CreateUserTokenTable(db *gorm.DB) error {
-	sql := `
+var CreateUserTokenTable = Migration{`
 -- CREATE TABLE
 CREATE TABLE IF NOT EXISTS user_tokens (
     user_token_id         BIGSERIAL PRIMARY KEY,
@@ -69,6 +64,4 @@ CREATE INDEX IF NOT EXISTS idx_user_tokens_created_at ON user_tokens (created_at
 CREATE INDEX IF NOT EXISTS idx_user_tokens_expires_at ON user_tokens (expires_at) WHERE expires_at IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_user_tokens_session_active ON user_tokens (user_id, token_type, is_revoked, absolute_expires_at);
 CREATE INDEX IF NOT EXISTS idx_user_tokens_active ON user_tokens (user_id, token_type) WHERE is_revoked = false;
-`
-	return db.Exec(sql).Error
-}
+`}

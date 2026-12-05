@@ -351,6 +351,38 @@ func TestInit(t *testing.T) {
 			})
 		}
 	})
+
+	// strict is the default in every environment; a typo must fail rather than
+	// fall back to warn.
+	t.Run("MIGRATIONS_VALIDATE", func(t *testing.T) {
+		orig := MigrationsValidate
+		t.Cleanup(func() { MigrationsValidate = orig })
+		for _, tc := range []struct{ appEnv, value, want, wantErr string }{
+			{appEnv: "production", value: "", want: MigrationsValidateStrict},
+			{appEnv: "development", value: "", want: MigrationsValidateStrict},
+			{appEnv: "production", value: " WARN ", want: MigrationsValidateWarn},
+			{appEnv: "development", value: "strict", want: MigrationsValidateStrict},
+			{appEnv: "development", value: "repair", wantErr: "MIGRATIONS_VALIDATE"},
+			{appEnv: "development", value: "off", wantErr: "MIGRATIONS_VALIDATE"},
+		} {
+			t.Run(tc.appEnv+"/"+tc.value, func(t *testing.T) {
+				saveGlobals(t)
+				setRequiredEnv(t)
+				t.Setenv("DB_SSLMODE", "require")
+				t.Setenv("APP_ENV", tc.appEnv)
+				t.Setenv("MIGRATIONS_VALIDATE", tc.value)
+
+				err := Init()
+				if tc.wantErr != "" {
+					require.Error(t, err)
+					assert.Contains(t, err.Error(), tc.wantErr)
+					return
+				}
+				require.NoError(t, err)
+				assert.Equal(t, tc.want, MigrationsValidate)
+			})
+		}
+	})
 }
 
 func TestGetConfig(t *testing.T) {

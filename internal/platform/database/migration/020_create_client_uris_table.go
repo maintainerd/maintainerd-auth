@@ -1,11 +1,7 @@
 package migration
 
-import (
-	"gorm.io/gorm"
-)
-
-func CreateClientURIsTable(db *gorm.DB) error {
-	sql := `
+// CreateClientURIsTable is the SQL of migration 020.
+var CreateClientURIsTable = Migration{`
 -- CREATE TABLE
 CREATE TABLE IF NOT EXISTS client_uris (
     client_uri_id   BIGSERIAL PRIMARY KEY,
@@ -61,6 +57,4 @@ CREATE INDEX IF NOT EXISTS idx_client_uris_client_id ON client_uris (client_id);
 CREATE UNIQUE INDEX IF NOT EXISTS uq_client_uris_client_type_uri ON client_uris (client_id, type, uri) WHERE deleted_at IS NULL;
 CREATE INDEX IF NOT EXISTS idx_client_uris_type ON client_uris (type);
 CREATE INDEX IF NOT EXISTS idx_client_uris_client_id_type ON client_uris (client_id, type);
-`
-	return db.Exec(sql).Error
-}
+`}

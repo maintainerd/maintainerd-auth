@@ -108,7 +108,6 @@ export const API_ENDPOINTS = {
     ACCOUNT_PHONE_VERIFY: '/account/phone/verify',
     RECOVERY_BACKUP_CODE: '/recovery/backup-code',
     BROKER_RESUME: '/oauth/broker/resume',
-    ERASURE_REQUEST: '/me/erasure-request',
     MAGIC_LINK_SEND: '/magic-link/send',
     MAGIC_LINK_VERIFY: '/magic-link/verify',
     FORGOT_PASSWORD: '/forgot-password',

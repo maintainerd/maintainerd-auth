@@ -76,10 +76,10 @@ export default function AccountDataPage() {
           <SettingsActionRow
             icon={Trash2}
             title="Delete account"
-            description="Permanently delete your account and all associated data."
+            description="Disable your account now and erase it with all associated data."
             action={(
               <Button variant="destructive" asChild>
-                <Link to="/account/erasure">Delete my account</Link>
+                <Link to="/account/delete">Delete my account</Link>
               </Button>
             )}
           />

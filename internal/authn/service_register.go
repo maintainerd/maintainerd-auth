@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/logging"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
@@ -623,7 +624,7 @@ func (s *registerService) RegisterPublic(
 
 	if email != nil && *email != "" && needEmailVerification && s.emailVerificationSvc != nil {
 		if _, err := s.emailVerificationSvc.SendVerificationEmail(ctx, *email, clientID, tenantID); err != nil {
-			slog.Warn("failed to send verification email during registration", "email", *email, "err", err)
+			slog.Warn("failed to send verification email during registration", "email", logging.Sanitize(*email), "err", err)
 		}
 	}
 

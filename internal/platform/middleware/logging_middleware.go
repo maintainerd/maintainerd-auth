@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/maintainerd/maintainerd-auth/internal/platform/logging"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/response"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/telemetry"
 )
@@ -61,11 +62,11 @@ func LoggingMiddleware(next http.Handler) http.Handler {
 		// Structured access log — emitted after the handler returns so the
 		// status code and latency are both known.
 		logger.Info("request",
-			"method", r.Method,
-			"path", r.URL.Path,
+			"method", logging.Sanitize(r.Method),
+			"path", logging.Sanitize(r.URL.Path),
 			"status", rec.status,
 			"latency_ms", time.Since(start).Milliseconds(),
-			"remote_addr", r.RemoteAddr,
+			"remote_addr", logging.Sanitize(r.RemoteAddr),
 		)
 	})
 }

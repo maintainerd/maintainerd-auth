@@ -69,7 +69,7 @@ func (h *PIIRedactHandler) Enabled(ctx context.Context, level slog.Level) bool {
 }
 
 func (h *PIIRedactHandler) Handle(ctx context.Context, r slog.Record) error {
-	sanitised := slog.NewRecord(r.Time, r.Level, scrubValue(neutralizeLogString(r.Message)), r.PC)
+	sanitised := slog.NewRecord(r.Time, r.Level, scrubValue(Sanitize(r.Message)), r.PC)
 	r.Attrs(func(a slog.Attr) bool {
 		sanitised.AddAttrs(redactAttr(a))
 		return true
@@ -107,7 +107,7 @@ func redactAttr(a slog.Attr) slog.Attr {
 	// logs under keys like user_id that the key list cannot know (PLT-014).
 	if a.Value.Kind() == slog.KindString {
 		s := a.Value.String()
-		if cleaned := scrubValue(neutralizeLogString(s)); cleaned != s {
+		if cleaned := scrubValue(Sanitize(s)); cleaned != s {
 			return slog.String(a.Key, cleaned)
 		}
 	}

@@ -2,16 +2,21 @@ package logging
 
 import "strings"
 
-// neutralizeLogString removes characters that let untrusted input forge or
-// break log records (CWE-117, Log Injection / Log Forging). Carriage returns
-// and line feeds are stripped so a value can never introduce a fake log line,
-// and other ASCII control characters are dropped so terminal escape sequences
-// cannot be smuggled through log viewers.
+// Sanitize removes characters that let untrusted input forge or break log
+// records (CWE-117, Log Injection / Log Forging). Carriage returns and line
+// feeds are stripped so a value can never introduce a fake log line, and other
+// ASCII control characters are dropped so terminal escape sequences cannot be
+// smuggled through log viewers.
 //
-// It is applied centrally by PIIRedactHandler to every string attribute value
-// and to the record message, so no individual call site has to remember to
-// sanitise user-provided data before logging it.
-func neutralizeLogString(s string) string {
+// PIIRedactHandler applies it to every string attribute and the record message.
+// Call sites also wrap request-derived values in it directly: the handler does
+// not reach error or Stringer values, and static analysis cannot see through a
+// slog.Handler.
+func Sanitize(s string) string {
+	// CR/LF go through strings.ReplaceAll so CodeQL's go/log-injection query
+	// recognises this function as a sanitiser; strings.Map alone is not.
+	s = strings.ReplaceAll(s, "\r", "")
+	s = strings.ReplaceAll(s, "\n", "")
 	if !strings.ContainsFunc(s, isUnsafeLogRune) {
 		return s
 	}

@@ -13,6 +13,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/clock"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/email"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/logging"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/sms"
 	"github.com/maintainerd/maintainerd-auth/internal/secpolicy"
@@ -85,7 +86,7 @@ func (s *mfaService) EnrollSMS(ctx context.Context, userID int64, phone string) 
 	tenantID := mfaUserTenantID(ctx, s.db, userID)
 	provider, smsErr := sms.NewProviderFromDB(ctx, s.db, tenantID)
 	if smsErr != nil {
-		slog.Warn("SMS provider init failed; MFA enrollment OTP not delivered", "err", smsErr, "phone", phone, "otp", security.RedactedOTP(otpCode))
+		slog.Warn("SMS provider init failed; MFA enrollment OTP not delivered", "err", smsErr, "phone", logging.Sanitize(phone), "otp", security.RedactedOTP(otpCode))
 	} else if provider != nil {
 		data := struct{ OTP string }{OTP: otpCode}
 		msg, tplErr := sms.RenderTemplate(s.db, "sms:mfa:enroll", tenantID, data)
@@ -94,10 +95,10 @@ func (s *mfaService) EnrollSMS(ctx context.Context, userID int64, phone string) 
 			msg = fmt.Sprintf("Your MFA verification code is: %s", otpCode)
 		}
 		if sendErr := provider.Send(ctx, phone, msg); sendErr != nil {
-			slog.Error("SMS enrollment send failed", "err", sendErr, "phone", phone, "otp", security.RedactedOTP(otpCode))
+			slog.Error("SMS enrollment send failed", "err", sendErr, "phone", logging.Sanitize(phone), "otp", security.RedactedOTP(otpCode))
 		}
 	} else {
-		slog.Warn("no SMS provider configured; MFA enrollment OTP not delivered", "phone", phone, "otp", security.RedactedOTP(otpCode))
+		slog.Warn("no SMS provider configured; MFA enrollment OTP not delivered", "phone", logging.Sanitize(phone), "otp", security.RedactedOTP(otpCode))
 	}
 
 	span.SetStatus(codes.Ok, "")

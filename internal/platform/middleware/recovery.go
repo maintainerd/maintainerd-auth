@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"runtime/debug"
 
+	"github.com/maintainerd/maintainerd-auth/internal/platform/logging"
 	resp "github.com/maintainerd/maintainerd-auth/internal/platform/response"
 )
 
@@ -19,8 +20,8 @@ func RecoveryMiddleware(next http.Handler) http.Handler {
 				slog.Error("panic recovered",
 					"panic", rvr,
 					"stack", string(debug.Stack()),
-					"method", r.Method,
-					"path", r.URL.Path,
+					"method", logging.Sanitize(r.Method),
+					"path", logging.Sanitize(r.URL.Path),
 					"request_id", requestID,
 				)
 				resp.Error(w, http.StatusInternalServerError, "Internal server error")

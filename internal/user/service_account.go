@@ -16,6 +16,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/cache"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/email"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/logging"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
@@ -1107,7 +1108,7 @@ func (s *accountService) SendPhoneVerification(ctx context.Context, userID int64
 	tenantID := user.TenantID
 	provider, smsErr := accountNewSMSProvider(ctx, s.db, tenantID)
 	if smsErr != nil {
-		slog.Warn("SMS provider init failed; phone-verification OTP not delivered", "err", smsErr, "phone", phone, "otp", security.RedactedOTP(otpCode))
+		slog.Warn("SMS provider init failed; phone-verification OTP not delivered", "err", smsErr, "phone", logging.Sanitize(phone), "otp", security.RedactedOTP(otpCode))
 	} else if provider != nil {
 		data := struct{ OTP string }{OTP: otpCode}
 		msg, tplErr := sms.RenderTemplate(s.db, "sms:phone:verify", tenantID, data)
@@ -1116,10 +1117,10 @@ func (s *accountService) SendPhoneVerification(ctx context.Context, userID int64
 			msg = fmt.Sprintf("Your phone verification code is: %s", otpCode)
 		}
 		if sendErr := provider.Send(ctx, phone, msg); sendErr != nil {
-			slog.Error("SMS phone verification send failed", "err", sendErr, "phone", phone, "otp", security.RedactedOTP(otpCode))
+			slog.Error("SMS phone verification send failed", "err", sendErr, "phone", logging.Sanitize(phone), "otp", security.RedactedOTP(otpCode))
 		}
 	} else {
-		slog.Warn("no SMS provider configured; phone-verification OTP not delivered", "phone", phone, "otp", security.RedactedOTP(otpCode))
+		slog.Warn("no SMS provider configured; phone-verification OTP not delivered", "phone", logging.Sanitize(phone), "otp", security.RedactedOTP(otpCode))
 	}
 
 	span.SetStatus(codes.Ok, "")

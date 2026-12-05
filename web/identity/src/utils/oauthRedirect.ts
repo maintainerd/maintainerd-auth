@@ -59,11 +59,6 @@ export function brokerHintFromParams(params: URLSearchParams): string | null {
   return null
 }
 
-export function isBrokerAuthorizeRoute(pathname: string, search: string): boolean {
-  if (!isOAuthAuthorizeRoute(pathname)) return false
-  return brokerHintFromParams(new URLSearchParams(search)) !== null
-}
-
 export function normalizeOAuthAuthorizeSearch(search: string): string {
   const params = new URLSearchParams(search)
   const hint = brokerHintFromParams(params)

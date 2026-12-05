@@ -14,7 +14,7 @@
 
 import type { AccountEntity } from '@/services/api/auth/types'
 import type { TenantEntity } from '@/services/api/tenants/types'
-import { getRequestId, isBrokerAuthorizeRoute, isOAuthInteractionRoute, oauthLoginRoute, withRequestId } from '@/utils/oauthRedirect'
+import { getRequestId, isOAuthAuthorizeRoute, isOAuthInteractionRoute, oauthLoginRoute, withRequestId } from '@/utils/oauthRedirect'
 
 export const VERIFY_EMAIL_ROUTE = '/email-verification'
 export const REGISTER_PROFILE_ROUTE = '/register/profile'
@@ -223,7 +223,11 @@ export function resolveGuardRedirect(ctx: GuardContext): string | null {
   }
 
   if (!isAuthenticated) {
-    if (isBrokerAuthorizeRoute(pathname, search)) {
+    // The authorize page asks the server first: it answers login_required with
+    // a resumable request_id for an interactive request, and returns
+    // prompt=none and invalid-request errors to the client instead of a login
+    // form (OIDC Core 3.1.2.6; OpenID conformance oidcc-prompt-none-not-logged-in).
+    if (isOAuthAuthorizeRoute(pathname)) {
       return null
     }
     if (isOAuthInteractionRoute(pathname)) {

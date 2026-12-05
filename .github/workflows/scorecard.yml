@@ -36,10 +36,11 @@ jobs:
         with:
           results_file: scorecard.sarif
           results_format: sarif
-          # The default GITHUB_TOKEN can't read branch-protection settings, which makes
-          # the Branch-Protection check error (-1). A PAT with repo/administration:read
-          # fixes it. Create a secret named SCORECARD_TOKEN; falls back to github.token.
-          repo_token: ${{ secrets.SCORECARD_TOKEN || github.token }}
+          # The built-in token, so a rotated or expired personal token can never
+          # break the job (a stale SCORECARD_TOKEN failed every run with 401). The
+          # cost: the Branch-Protection check reports -1, since this token cannot
+          # read branch-protection settings.
+          repo_token: ${{ github.token }}
           # Publish results so they appear on https://scorecard.dev
           publish_results: true
 

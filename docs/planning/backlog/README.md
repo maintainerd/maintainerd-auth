@@ -175,8 +175,8 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [11-testing](11-testing/README.md) | 10 | 8 | 8 | 2 | 28 | 21/28 | 0 |
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 4 | 6 | 6/6 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 12 | 7 | 22 | 22/22 | 0 |
-| [14-frontend](14-frontend/README.md) | 0 | 7 | 30 | 13 | 50 | 43/50 | 1 |
-| **Total** | **16** | **76** | **171** | **92** | **355** | **321/355** | **29** |
+| [14-frontend](14-frontend/README.md) | 0 | 7 | 30 | 13 | 50 | 46/50 | 1 |
+| **Total** | **16** | **76** | **171** | **92** | **355** | **324/355** | **29** |
 
 ### All tickets (most severe first)
 
@@ -552,14 +552,14 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [TOK-019](01-tok-cross-domain/TOK-019-public-hostname-not-validated-issuer-string-inconsistent.md) | 01-tok-cross-domain | ⚪ Low | Spec compliance | APP_PUBLIC_HOSTNAME is neither validated nor normalized, and the issuer string differs between discovery, tokens, logout tokens and step-up tokens | Confirmed |
 | 🟨 Partial | [TST-026](11-testing/TST-026-load-suite-oauth-and-pdp.md) | 11-testing | ⚪ Low | Test harness | The k6 load script does not exercise OAuth or the PDP, treats 401 as success, and is not in CI | — |
 | ✅ Done | [TST-027](11-testing/TST-027-test-hygiene-clock-skips-flakes.md) | 11-testing | ⚪ Low | Test quality | Test hygiene: wall-clock dependence, a permanent skip, a timing-flaky test, conditional and status-only assertions | — |
-| 🟨 Partial | [UIX-014](14-frontend/UIX-014-console-data-access-one-service-style-and-hooks-only.md) | 14-frontend | ⚪ Low | Consistency | Console data access mixes three service styles, Redux thunks, raw axios and page-level service calls | Confirmed |
+| ✅ Done | [UIX-014](14-frontend/UIX-014-console-data-access-one-service-style-and-hooks-only.md) | 14-frontend | ⚪ Low | Consistency | Console data access mixes three service styles, Redux thunks, raw axios and page-level service calls | Confirmed |
 | ✅ Done | [UIX-015](14-frontend/UIX-015-console-dead-code-after-the-identity-split.md) | 14-frontend | ⚪ Low | Tech debt | Dead console code left by the move of self-service and sign-in to the identity app | Confirmed |
-| 🟨 Partial | [UIX-016](14-frontend/UIX-016-oversized-forms-and-copied-server-error-mapping.md) | 14-frontend | ⚪ Low | Maintainability | Two forms are thousands of lines of `useState`, and the server-field-error mapping is copied into ten forms | Confirmed |
+| ✅ Done | [UIX-016](14-frontend/UIX-016-oversized-forms-and-copied-server-error-mapping.md) | 14-frontend | ⚪ Low | Maintainability | Two forms are thousands of lines of `useState`, and the server-field-error mapping is copied into ten forms | Confirmed |
 | ✅ Done | [UIX-018](14-frontend/UIX-018-console-is-not-i18n-ready.md) | 14-frontend | ⚪ Low | Internationalisation | The console is not i18n-ready: inline English everywhere, three date-formatting paths, messages built by concatenation | Confirmed |
 | ✅ Done | [UIX-020](14-frontend/UIX-020-email-preview-in-console-dom-and-window-open-without-noopener.md) | 14-frontend | ⚪ Low | Security (hardening) | The email-template preview injects sanitised HTML into the console's own DOM; the export opens a tab without `noopener` | Confirmed |
 | ✅ Done | [UIX-021](14-frontend/UIX-021-dcr-clients-and-deleted-users-are-invisible-in-the-console.md) | 14-frontend | ⚪ Low | Parity | Dynamically registered clients look like hand-made ones, and soft-deleted users (now erasable) cannot be found | Confirmed |
 | ✅ Done | [UIX-114](14-frontend/UIX-114-url-storage-and-in-page-credential-hygiene.md) | 14-frontend | ⚪ Low | Security | URL, storage and in-page credential hygiene | Confirmed |
-| 🟨 Partial | [UIX-115](14-frontend/UIX-115-account-area-parity-consents-deletion-sessions-layouts.md) | 14-frontend | ⚪ Low | Parity / UX | Account area parity: consent records, account deletion, "sign out other devices", re-auth return path, and layouts | Confirmed |
+| ✅ Done | [UIX-115](14-frontend/UIX-115-account-area-parity-consents-deletion-sessions-layouts.md) | 14-frontend | ⚪ Low | Parity / UX | Account area parity: consent records, account deletion, "sign out other devices", re-auth return path, and layouts | Confirmed |
 | 🔁 Duplicate | [UIX-116](14-frontend/UIX-116-dead-code-and-three-copies-of-every-ui-primitive.md) | 14-frontend | ⚪ Low | Hygiene / Consistency | Dead code, stale console endpoints, and three copies of every UI primitive | Confirmed |
 | ✅ Done | [UIX-117](14-frontend/UIX-117-identity-app-is-not-i18n-ready.md) | 14-frontend | ⚪ Low | Enhancement | The identity app is not i18n-ready: inline English strings, `ui_locales` ignored, locale-less dates | Confirmed |
 | ✅ Done | [UIX-206](14-frontend/UIX-206-component-states-radius-shadow-and-table-refinements.md) | 14-frontend | ⚪ Low | Design system | Refine component states, radius, shadows and table header hierarchy without changing shapes or sizes | Confirmed |

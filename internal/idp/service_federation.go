@@ -14,6 +14,7 @@ import (
 
 	oidclib "github.com/coreos/go-oidc/v3/oidc"
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/authevent"
 	"github.com/maintainerd/maintainerd-auth/internal/authn"
 	"github.com/maintainerd/maintainerd-auth/internal/event"
@@ -246,6 +247,7 @@ type federationService struct {
 	// audienceResolver validates a requested API audience and lists the user's
 	// permissions on it. Nil refuses any requested audience.
 	audienceResolver TokenAudienceResolver
+	audit            *auditlog.Recorder
 
 	providerCache sync.Map
 }
@@ -263,42 +265,58 @@ func (s *federationService) SetIdentityLinkStore(store IdentityLinkRequestStore)
 	s.linkStore = store
 }
 
-func NewFederationService(
-	db *gorm.DB,
-	userRepo UserRepository,
-	userIdentityRepo UserIdentityRepository,
-	idpRepo IdentityProviderRepository,
-	emailDomainRepo IdentityProviderEmailDomainRepository,
-	clientRepo ClientRepository,
-	userRoleRepo UserRoleRepository,
-	roleRepo RoleRepository,
-	authEventService authevent.AuthEventService,
-	eventService event.EventService,
-	securitySettingRepo secpolicy.SecuritySettingRepository,
-	samlStore SAMLSessionStore,
-	minter AccessTokenMinter,
-	sessionService ...authn.SessionService,
-) FederationService {
-	var sessions authn.SessionService
-	if len(sessionService) > 0 {
-		sessions = sessionService[0]
+// FederationServiceDeps are the federation service's collaborators.
+// SessionService may be nil (no upstream session is recorded); Audit is
+// required.
+type FederationServiceDeps struct {
+	DB                  *gorm.DB
+	UserRepo            UserRepository
+	UserIdentityRepo    UserIdentityRepository
+	IdpRepo             IdentityProviderRepository
+	EmailDomainRepo     IdentityProviderEmailDomainRepository
+	ClientRepo          ClientRepository
+	UserRoleRepo        UserRoleRepository
+	RoleRepo            RoleRepository
+	AuthEventService    authevent.AuthEventService
+	EventService        event.EventService
+	SecuritySettingRepo secpolicy.SecuritySettingRepository
+	SAMLStore           SAMLSessionStore
+	Minter              AccessTokenMinter
+	SessionService      authn.SessionService
+	Audit               *auditlog.Recorder
+}
+
+// NewFederationService builds the federation service.
+func NewFederationService(d FederationServiceDeps) (FederationService, error) {
+	if d.Audit == nil {
+		return nil, errors.New("idp: federation service needs an audit recorder")
 	}
 	return &federationService{
-		db:                  db,
-		userRepo:            userRepo,
-		userIdentityRepo:    userIdentityRepo,
-		idpRepo:             idpRepo,
-		emailDomainRepo:     emailDomainRepo,
-		clientRepo:          clientRepo,
-		userRoleRepo:        userRoleRepo,
-		roleRepo:            roleRepo,
-		authEventService:    authEventService,
-		sessionService:      sessions,
-		eventService:        eventService,
-		securitySettingRepo: securitySettingRepo,
-		samlStore:           samlStore,
-		minter:              minter,
-	}
+		db:                  d.DB,
+		userRepo:            d.UserRepo,
+		userIdentityRepo:    d.UserIdentityRepo,
+		idpRepo:             d.IdpRepo,
+		emailDomainRepo:     d.EmailDomainRepo,
+		clientRepo:          d.ClientRepo,
+		userRoleRepo:        d.UserRoleRepo,
+		roleRepo:            d.RoleRepo,
+		authEventService:    d.AuthEventService,
+		sessionService:      d.SessionService,
+		eventService:        d.EventService,
+		securitySettingRepo: d.SecuritySettingRepo,
+		samlStore:           d.SAMLStore,
+		minter:              d.Minter,
+		audit:               d.Audit,
+	}, nil
+}
+
+// recordIdentity writes the audit row of a successful federated-identity
+// link or unlink. The resource is named by its provider or identity id.
+func (s *federationService) recordIdentity(ctx context.Context, tenantID int64, action, resourceID string, change auditlog.Change) {
+	s.audit.Record(ctx, auditlog.Event{
+		TenantID: tenantID, Action: action, ResourceType: "federated_identity",
+		ResourceID: resourceID, Change: change,
+	})
 }
 
 // SetAccountLinkService implements FederationService.
@@ -327,6 +345,16 @@ func buildOIDCConfig(idp *IdentityProvider) (OIDCProviderConfig, error) {
 // Identity linking / unlinking
 
 func (s *federationService) LinkIdentity(ctx context.Context, userID, tenantID int64, req LinkIdentityRequestDTO) (*IdentityDTO, error) {
+	identity, err := s.linkIdentity(ctx, userID, tenantID, req)
+	if err != nil {
+		return nil, err
+	}
+	s.recordIdentity(ctx, tenantID, "federated_identity.link", req.ProviderIdentifier,
+		auditlog.Change{After: map[string]any{"provider_identifier": req.ProviderIdentifier}})
+	return identity, nil
+}
+
+func (s *federationService) linkIdentity(ctx context.Context, userID, tenantID int64, req LinkIdentityRequestDTO) (*IdentityDTO, error) {
 	ctx, span := tracer.Start(ctx, "federation.link_identity")
 	defer span.End()
 	span.SetAttributes(

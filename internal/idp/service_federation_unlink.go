@@ -3,6 +3,7 @@ package idp
 import (
 	"context"
 	"fmt"
+	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/authevent"
@@ -15,7 +16,18 @@ import (
 	"gorm.io/gorm"
 )
 
+// UnlinkIdentity removes one of the user's federated identities. The audit
+// row carries no tenant (0), as it did when the handler wrote it.
 func (s *federationService) UnlinkIdentity(ctx context.Context, userID int64, identityUUIDStr string) error {
+	if err := s.unlinkIdentity(ctx, userID, identityUUIDStr); err != nil {
+		return err
+	}
+	s.recordIdentity(ctx, 0, "federated_identity.unlink", identityUUIDStr,
+		auditlog.Change{Before: map[string]any{"id": identityUUIDStr}})
+	return nil
+}
+
+func (s *federationService) unlinkIdentity(ctx context.Context, userID int64, identityUUIDStr string) error {
 	ctx, span := tracer.Start(ctx, "federation.unlink_identity")
 	defer span.End()
 	span.SetAttributes(

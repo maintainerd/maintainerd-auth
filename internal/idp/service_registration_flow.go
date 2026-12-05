@@ -3,10 +3,12 @@ package idp
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"strings"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"go.opentelemetry.io/otel/attribute"
@@ -126,30 +128,49 @@ type registrationFlowService struct {
 	userRoleRepo             UserRoleRepository
 	inviteCounter            RegistrationFlowInviteCounter
 	rolePermissionReader     RolePermissionNameReader
+	audit                    *auditlog.Recorder
 }
 
-func NewRegistrationFlowService(
-	db *gorm.DB,
-	registrationFlowRepo RegistrationFlowRepository,
-	registrationFlowRoleRepo RegistrationFlowRoleRepository,
-	roleRepo RoleRepository,
-	clientRepo ClientRepository,
-	userRepo UserRepository,
-	userRoleRepo UserRoleRepository,
-	inviteCounter RegistrationFlowInviteCounter,
-	rolePermissionReader RolePermissionNameReader,
-) RegistrationFlowService {
-	return &registrationFlowService{
-		db:                       db,
-		registrationFlowRepo:     registrationFlowRepo,
-		registrationFlowRoleRepo: registrationFlowRoleRepo,
-		roleRepo:                 roleRepo,
-		clientRepo:               clientRepo,
-		userRepo:                 userRepo,
-		userRoleRepo:             userRoleRepo,
-		inviteCounter:            inviteCounter,
-		rolePermissionReader:     rolePermissionReader,
+// RegistrationFlowServiceDeps are the registration flow service's
+// collaborators. Audit is required.
+type RegistrationFlowServiceDeps struct {
+	DB                       *gorm.DB
+	RegistrationFlowRepo     RegistrationFlowRepository
+	RegistrationFlowRoleRepo RegistrationFlowRoleRepository
+	RoleRepo                 RoleRepository
+	ClientRepo               ClientRepository
+	UserRepo                 UserRepository
+	UserRoleRepo             UserRoleRepository
+	InviteCounter            RegistrationFlowInviteCounter
+	RolePermissionReader     RolePermissionNameReader
+	Audit                    *auditlog.Recorder
+}
+
+// NewRegistrationFlowService builds the registration flow service.
+func NewRegistrationFlowService(d RegistrationFlowServiceDeps) (RegistrationFlowService, error) {
+	if d.Audit == nil {
+		return nil, errors.New("idp: registration flow service needs an audit recorder")
 	}
+	return &registrationFlowService{
+		db:                       d.DB,
+		registrationFlowRepo:     d.RegistrationFlowRepo,
+		registrationFlowRoleRepo: d.RegistrationFlowRoleRepo,
+		roleRepo:                 d.RoleRepo,
+		clientRepo:               d.ClientRepo,
+		userRepo:                 d.UserRepo,
+		userRoleRepo:             d.UserRoleRepo,
+		inviteCounter:            d.InviteCounter,
+		rolePermissionReader:     d.RolePermissionReader,
+		audit:                    d.Audit,
+	}, nil
+}
+
+// recordFlow writes the audit row of a successful registration flow mutation.
+func (s *registrationFlowService) recordFlow(ctx context.Context, tenantID int64, action string, flowUUID uuid.UUID, change auditlog.Change) {
+	s.audit.Record(ctx, auditlog.Event{
+		TenantID: tenantID, Action: action, ResourceType: "registration_flow",
+		ResourceID: flowUUID.String(), ResourceUUID: &flowUUID, Change: change,
+	})
 }
 
 // loadActorForTenant resolves the acting user and asserts they hold an identity
@@ -365,6 +386,15 @@ func (s *registrationFlowService) GetByUUID(ctx context.Context, registrationFlo
 }
 
 func (s *registrationFlowService) Create(ctx context.Context, in RegistrationFlowCreateInput) (*RegistrationFlowServiceDataResult, error) {
+	flow, err := s.create(ctx, in)
+	if err != nil {
+		return nil, err
+	}
+	s.recordFlow(ctx, in.TenantID, "registration_flow.create", flow.RegistrationFlowUUID, auditlog.Change{After: toRegistrationFlowDetailResponseDTO(*flow)})
+	return flow, nil
+}
+
+func (s *registrationFlowService) create(ctx context.Context, in RegistrationFlowCreateInput) (*RegistrationFlowServiceDataResult, error) {
 	ctx, span := tracer.Start(ctx, "registrationFlow.create")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", in.TenantID))
@@ -439,6 +469,15 @@ func (s *registrationFlowService) Create(ctx context.Context, in RegistrationFlo
 }
 
 func (s *registrationFlowService) Update(ctx context.Context, in RegistrationFlowUpdateInput) (*RegistrationFlowServiceDataResult, error) {
+	flow, err := s.update(ctx, in)
+	if err != nil {
+		return nil, err
+	}
+	s.recordFlow(ctx, in.TenantID, "registration_flow.update", in.RegistrationFlowUUID, auditlog.Change{After: toRegistrationFlowDetailResponseDTO(*flow)})
+	return flow, nil
+}
+
+func (s *registrationFlowService) update(ctx context.Context, in RegistrationFlowUpdateInput) (*RegistrationFlowServiceDataResult, error) {
 	ctx, span := tracer.Start(ctx, "registrationFlow.update")
 	defer span.End()
 	span.SetAttributes(attribute.String("registrationFlow.uuid", in.RegistrationFlowUUID.String()), attribute.Int64("tenant.id", in.TenantID))
@@ -520,6 +559,15 @@ func (s *registrationFlowService) Update(ctx context.Context, in RegistrationFlo
 }
 
 func (s *registrationFlowService) SetStatus(ctx context.Context, registrationFlowUUID uuid.UUID, tenantID int64, actorUserUUID uuid.UUID, status string) (*RegistrationFlowServiceDataResult, error) {
+	flow, err := s.setStatus(ctx, registrationFlowUUID, tenantID, actorUserUUID, status)
+	if err != nil {
+		return nil, err
+	}
+	s.recordFlow(ctx, tenantID, "registration_flow.set_status", registrationFlowUUID, auditlog.Change{After: map[string]any{"status": status}})
+	return flow, nil
+}
+
+func (s *registrationFlowService) setStatus(ctx context.Context, registrationFlowUUID uuid.UUID, tenantID int64, actorUserUUID uuid.UUID, status string) (*RegistrationFlowServiceDataResult, error) {
 	ctx, span := tracer.Start(ctx, "registrationFlow.setStatus")
 	defer span.End()
 	span.SetAttributes(attribute.String("registrationFlow.uuid", registrationFlowUUID.String()), attribute.Int64("tenant.id", tenantID))
@@ -570,6 +618,15 @@ func (s *registrationFlowService) SetStatus(ctx context.Context, registrationFlo
 }
 
 func (s *registrationFlowService) Delete(ctx context.Context, registrationFlowUUID uuid.UUID, tenantID int64, actorUserUUID uuid.UUID) (*RegistrationFlowServiceDataResult, error) {
+	flow, err := s.delete(ctx, registrationFlowUUID, tenantID, actorUserUUID)
+	if err != nil {
+		return nil, err
+	}
+	s.recordFlow(ctx, tenantID, "registration_flow.delete", registrationFlowUUID, auditlog.Change{Before: map[string]any{"id": registrationFlowUUID.String()}})
+	return flow, nil
+}
+
+func (s *registrationFlowService) delete(ctx context.Context, registrationFlowUUID uuid.UUID, tenantID int64, actorUserUUID uuid.UUID) (*RegistrationFlowServiceDataResult, error) {
 	ctx, span := tracer.Start(ctx, "registrationFlow.delete")
 	defer span.End()
 	span.SetAttributes(attribute.String("registrationFlow.uuid", registrationFlowUUID.String()), attribute.Int64("tenant.id", tenantID))
@@ -677,6 +734,15 @@ func toRegistrationFlowServiceDataResult(sf *RegistrationFlow) *RegistrationFlow
 }
 
 func (s *registrationFlowService) AssignRoles(ctx context.Context, registrationFlowUUID uuid.UUID, tenantID int64, actorUserUUID uuid.UUID, roleUUIDs []uuid.UUID) ([]RegistrationFlowRoleServiceDataResult, error) {
+	roles, err := s.assignRoles(ctx, registrationFlowUUID, tenantID, actorUserUUID, roleUUIDs)
+	if err != nil {
+		return nil, err
+	}
+	s.recordFlow(ctx, tenantID, "registration_flow.assign_roles", registrationFlowUUID, auditlog.Change{After: map[string]any{"role_uuids": roleUUIDs}})
+	return roles, nil
+}
+
+func (s *registrationFlowService) assignRoles(ctx context.Context, registrationFlowUUID uuid.UUID, tenantID int64, actorUserUUID uuid.UUID, roleUUIDs []uuid.UUID) ([]RegistrationFlowRoleServiceDataResult, error) {
 	ctx, span := tracer.Start(ctx, "registrationFlow.assignRoles")
 	defer span.End()
 	span.SetAttributes(attribute.String("registrationFlow.uuid", registrationFlowUUID.String()), attribute.Int64("tenant.id", tenantID))
@@ -806,6 +872,15 @@ func (s *registrationFlowService) GetRoles(ctx context.Context, registrationFlow
 }
 
 func (s *registrationFlowService) RemoveRole(ctx context.Context, registrationFlowUUID uuid.UUID, tenantID int64, actorUserUUID uuid.UUID, roleUUID uuid.UUID) (*RegistrationFlowServiceDataResult, error) {
+	flow, err := s.removeRole(ctx, registrationFlowUUID, tenantID, actorUserUUID, roleUUID)
+	if err != nil {
+		return nil, err
+	}
+	s.recordFlow(ctx, tenantID, "registration_flow.remove_role", registrationFlowUUID, auditlog.Change{Before: map[string]any{"role_id": roleUUID.String()}})
+	return flow, nil
+}
+
+func (s *registrationFlowService) removeRole(ctx context.Context, registrationFlowUUID uuid.UUID, tenantID int64, actorUserUUID uuid.UUID, roleUUID uuid.UUID) (*RegistrationFlowServiceDataResult, error) {
 	ctx, span := tracer.Start(ctx, "registrationFlow.removeRole")
 	defer span.End()
 	span.SetAttributes(attribute.String("registrationFlow.uuid", registrationFlowUUID.String()), attribute.Int64("tenant.id", tenantID))

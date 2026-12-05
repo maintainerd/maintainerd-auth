@@ -3,11 +3,13 @@ package idp
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/cache"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
@@ -136,6 +138,7 @@ type identityProviderService struct {
 	// provider revokes every identity it issued, so it must take effect on the
 	// next request rather than after the cache TTL.
 	cacheInvalidator cache.Invalidator
+	audit            *auditlog.Recorder
 }
 
 // invalidateUserContexts drops the tenant's cached user contexts; other
@@ -146,29 +149,43 @@ func (s *identityProviderService) invalidateUserContexts(ctx context.Context, te
 	}
 }
 
-func NewIdentityProviderService(
-	db *gorm.DB,
-	idpRepo IdentityProviderRepository,
-	emailDomainRepo IdentityProviderEmailDomainRepository,
-	allowedAudienceRepo IdentityProviderAllowedAudienceRepository,
-	tenantRepo TenantRepository,
-	userRepo UserRepository,
-	// Variadic so existing call sites need no change.
-	cacheInvalidator ...cache.Invalidator,
-) IdentityProviderService {
-	var invalidator cache.Invalidator
-	if len(cacheInvalidator) > 0 {
-		invalidator = cacheInvalidator[0]
+// IdentityProviderServiceDeps are the identity provider service's
+// collaborators. CacheInvalidator may be nil (no cache drop); Audit is required.
+type IdentityProviderServiceDeps struct {
+	DB                  *gorm.DB
+	IdpRepo             IdentityProviderRepository
+	EmailDomainRepo     IdentityProviderEmailDomainRepository
+	AllowedAudienceRepo IdentityProviderAllowedAudienceRepository
+	TenantRepo          TenantRepository
+	UserRepo            UserRepository
+	CacheInvalidator    cache.Invalidator
+	Audit               *auditlog.Recorder
+}
+
+// NewIdentityProviderService builds the identity provider service.
+func NewIdentityProviderService(d IdentityProviderServiceDeps) (IdentityProviderService, error) {
+	if d.Audit == nil {
+		return nil, errors.New("idp: identity provider service needs an audit recorder")
 	}
 	return &identityProviderService{
-		db:                  db,
-		idpRepo:             idpRepo,
-		emailDomainRepo:     emailDomainRepo,
-		allowedAudienceRepo: allowedAudienceRepo,
-		tenantRepo:          tenantRepo,
-		userRepo:            userRepo,
-		cacheInvalidator:    invalidator,
-	}
+		db:                  d.DB,
+		idpRepo:             d.IdpRepo,
+		emailDomainRepo:     d.EmailDomainRepo,
+		allowedAudienceRepo: d.AllowedAudienceRepo,
+		tenantRepo:          d.TenantRepo,
+		userRepo:            d.UserRepo,
+		cacheInvalidator:    d.CacheInvalidator,
+		audit:               d.Audit,
+	}, nil
+}
+
+// recordProvider writes the audit row of a successful provider mutation. The
+// snapshot is the response DTO, which never carries the client secret.
+func (s *identityProviderService) recordProvider(ctx context.Context, tenantID int64, action string, idpUUID uuid.UUID, change auditlog.Change) {
+	s.audit.Record(ctx, auditlog.Event{
+		TenantID: tenantID, Action: action, ResourceType: "identity_provider",
+		ResourceID: idpUUID.String(), ResourceUUID: &idpUUID, Change: change,
+	})
 }
 
 func (s *identityProviderService) Get(ctx context.Context, filter IdentityProviderServiceGetFilter) (*IdentityProviderServiceGetResult, error) {
@@ -245,6 +262,15 @@ func (s *identityProviderService) GetByUUID(ctx context.Context, idpUUID uuid.UU
 }
 
 func (s *identityProviderService) Create(ctx context.Context, in IdentityProviderCreateInput) (*IdentityProviderServiceDataResult, error) {
+	idp, err := s.create(ctx, in)
+	if err != nil {
+		return nil, err
+	}
+	s.recordProvider(ctx, in.TenantID, "identity_provider.create", idp.IdentityProviderUUID, auditlog.Change{After: toIdpDetailResponseDTO(*idp)})
+	return idp, nil
+}
+
+func (s *identityProviderService) create(ctx context.Context, in IdentityProviderCreateInput) (*IdentityProviderServiceDataResult, error) {
 	ctx, span := tracer.Start(ctx, "identityProvider.create")
 	defer span.End()
 	span.SetAttributes(
@@ -386,6 +412,15 @@ func (s *identityProviderService) Create(ctx context.Context, in IdentityProvide
 }
 
 func (s *identityProviderService) Update(ctx context.Context, in IdentityProviderUpdateInput) (*IdentityProviderServiceDataResult, error) {
+	idp, err := s.update(ctx, in)
+	if err != nil {
+		return nil, err
+	}
+	s.recordProvider(ctx, in.TenantID, "identity_provider.update", in.IdpUUID, auditlog.Change{After: toIdpDetailResponseDTO(*idp)})
+	return idp, nil
+}
+
+func (s *identityProviderService) update(ctx context.Context, in IdentityProviderUpdateInput) (*IdentityProviderServiceDataResult, error) {
 	ctx, span := tracer.Start(ctx, "identityProvider.update")
 	defer span.End()
 	span.SetAttributes(
@@ -531,6 +566,15 @@ func (s *identityProviderService) Update(ctx context.Context, in IdentityProvide
 }
 
 func (s *identityProviderService) SetStatusByUUID(ctx context.Context, idpUUID uuid.UUID, status string, tenantID int64, actorUserUUID uuid.UUID) (*IdentityProviderServiceDataResult, error) {
+	idp, err := s.setStatusByUUID(ctx, idpUUID, status, tenantID, actorUserUUID)
+	if err != nil {
+		return nil, err
+	}
+	s.recordProvider(ctx, tenantID, "identity_provider.set_status", idpUUID, auditlog.Change{After: map[string]any{"status": status}})
+	return idp, nil
+}
+
+func (s *identityProviderService) setStatusByUUID(ctx context.Context, idpUUID uuid.UUID, status string, tenantID int64, actorUserUUID uuid.UUID) (*IdentityProviderServiceDataResult, error) {
 	ctx, span := tracer.Start(ctx, "identityProvider.setStatus")
 	defer span.End()
 	span.SetAttributes(
@@ -614,6 +658,15 @@ func (s *identityProviderService) SetStatusByUUID(ctx context.Context, idpUUID u
 }
 
 func (s *identityProviderService) DeleteByUUID(ctx context.Context, idpUUID uuid.UUID, tenantID int64, actorUserUUID uuid.UUID) (*IdentityProviderServiceDataResult, error) {
+	idp, err := s.deleteByUUID(ctx, idpUUID, tenantID, actorUserUUID)
+	if err != nil {
+		return nil, err
+	}
+	s.recordProvider(ctx, tenantID, "identity_provider.delete", idpUUID, auditlog.Change{Before: map[string]any{"id": idpUUID.String()}})
+	return idp, nil
+}
+
+func (s *identityProviderService) deleteByUUID(ctx context.Context, idpUUID uuid.UUID, tenantID int64, actorUserUUID uuid.UUID) (*IdentityProviderServiceDataResult, error) {
 	ctx, span := tracer.Start(ctx, "identityProvider.delete")
 	defer span.End()
 	span.SetAttributes(

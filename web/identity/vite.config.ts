@@ -79,7 +79,7 @@ export default defineConfig({
         'src/services/**',
         'src/utils/**',
         'src/lib/**',
-        'src/store/**',
+        'src/app/**',
       ],
       exclude: [
         '**/*.test.{ts,tsx}',

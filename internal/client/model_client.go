@@ -87,16 +87,16 @@ type Client struct {
 	Status     string         `gorm:"column:status;not null;default:'inactive'"`
 	IsDefault  bool           `gorm:"column:is_default;not null;default:false"`
 	IsSystem   bool           `gorm:"column:is_system;not null;default:false"`
-	BrandingID *int64         `gorm:"column:branding_id" json:"branding_id,omitempty"`
+	BrandingID *int64         `gorm:"column:branding_id"`
 	// AllowRegistration: pointer for the same reason as RequirePKCE below — a
 	// non-pointer bool with a `default:` tag makes an explicit false
 	// indistinguishable from "unset", and GORM omits zero values for defaulted
 	// fields on INSERT, so the DB default (TRUE) would silently win and
 	// self-registration would stay enabled on a client the operator locked down.
-	AllowRegistration *bool `gorm:"column:allow_registration;not null;default:true" json:"allow_registration"`
+	AllowRegistration *bool `gorm:"column:allow_registration;not null;default:true"`
 	// AllowMagicLink: pointer for the same reason as AllowRegistration. Default
 	// FALSE — passwordless email sign-in is opt-in per client.
-	AllowMagicLink *bool `gorm:"column:allow_magic_link;not null;default:false" json:"allow_magic_link"`
+	AllowMagicLink *bool `gorm:"column:allow_magic_link;not null;default:false"`
 
 	// OIDC Session Management (RP-Initiated / Back-Channel Logout)
 	BackchannelLogoutURI             *string `gorm:"column:backchannel_logout_uri"`

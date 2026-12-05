@@ -528,6 +528,18 @@ func (s *oauthAuthorizeService) enforceRequestedAuthContext(ctx context.Context,
 	return nil
 }
 
+// authenticatedSince reports whether the session behind this request actively
+// authenticated at or after t, i.e. for a request persisted at t (one second of
+// slack for the clock granularity of auth_time).
+func (s *oauthAuthorizeService) authenticatedSince(ctx context.Context, t time.Time) bool {
+	sessionID := ""
+	if claims := middleware.JWTClaimsFromContext(ctx); claims != nil {
+		sessionID = claims.SessionID
+	}
+	authTime, ok := s.sessionAuthTime(ctx, sessionID)
+	return ok && !authTime.Before(t.Add(-time.Second))
+}
+
 // sessionAuthTime reads when the session behind this request last actively
 // authenticated. ok=false means "unknown", which callers must treat as a
 // failure, not as "recent".
@@ -1273,16 +1285,10 @@ func (s *oauthAuthorizeService) ContinueAuthorize(ctx context.Context, requestID
 	// the request asked for the login may finish it (OAU-014). The request was
 	// persisted at that moment, so its created_at is the bar.
 	savedPrompt := ptrOrEmpty(savedReq.Prompt)
-	if promptWantsLogin(savedPrompt) {
-		sessionID := ""
-		if claims := middleware.JWTClaimsFromContext(ctx); claims != nil {
-			sessionID = claims.SessionID
-		}
-		authTime, ok := s.sessionAuthTime(ctx, sessionID)
-		if !ok || authTime.Before(savedReq.CreatedAt.Add(-time.Second)) {
-			span.SetStatus(codes.Error, "fresh login required")
-			return nil, apperror.NewOAuthLoginRequired("re-authentication required")
-		}
+	authenticatedForRequest := s.authenticatedSince(ctx, savedReq.CreatedAt)
+	if promptWantsLogin(savedPrompt) && !authenticatedForRequest {
+		span.SetStatus(codes.Error, "fresh login required")
+		return nil, apperror.NewOAuthLoginRequired("re-authentication required")
 	}
 	resumedPrompt := ""
 	if promptHas(savedPrompt, "consent") {
@@ -1307,7 +1313,11 @@ func (s *oauthAuthorizeService) ContinueAuthorize(ctx context.Context, requestID
 		// finishes the request, not only the one that started it (UIX-103).
 		ACRValues: ptrOrEmpty(savedReq.ACRValues),
 	}
-	if savedReq.MaxAge != nil {
+	// A session that authenticated for this request satisfies any max_age,
+	// 0 included (equivalent to prompt=login, OIDC Core 3.1.2.1). Measured
+	// against "now" instead, max_age=0 could never be met and the user was sent
+	// back to the login form for ever.
+	if savedReq.MaxAge != nil && !authenticatedForRequest {
 		req.MaxAgeSet, req.MaxAgeSeconds = true, *savedReq.MaxAge
 	}
 

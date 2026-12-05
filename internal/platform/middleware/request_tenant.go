@@ -201,6 +201,7 @@ func requestClientIDs(r *http.Request) []string {
 	// Unverified is enough here: naming a client can only add policy.
 	for _, a := range r.Form["client_assertion"] {
 		claims := jwtlib.MapClaims{}
+		// CodeQL false positive: sub only picks which tenant's gate to add; the token endpoint verifies the signature (oauth/authentication.go).
 		if _, _, err := jwtlib.NewParser().ParseUnverified(a, claims); err == nil {
 			sub, _ := claims["sub"].(string)
 			ids = append(ids, sub)

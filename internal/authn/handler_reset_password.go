@@ -258,6 +258,7 @@ func resetTokenLogRef(token string) string {
 	if token == "" {
 		return "none"
 	}
+	// Not a password hash: the token is 32 random bytes (generateSecureToken), so a truncated SHA-256 cannot be brute-forced back.
 	sum := sha256.Sum256([]byte(token))
 	return "reset:" + hex.EncodeToString(sum[:4])
 }

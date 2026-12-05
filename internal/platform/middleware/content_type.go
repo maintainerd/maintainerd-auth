@@ -53,6 +53,9 @@ func isFormEncodedPath(path string) bool {
 		"/oauth/ciba/approve",
 		"/oauth/ciba/deny",
 		"/oauth/logout/backchannel",
+		// OIDC Core 5.3.1: UserInfo accepts POST, which a conformant RP sends
+		// form-encoded or with no body; 415 here broke every POST caller.
+		"/oauth/userinfo",
 	}
 	for _, p := range formPaths {
 		if strings.HasSuffix(path, p) {

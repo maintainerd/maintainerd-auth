@@ -55,7 +55,7 @@ func TestTenantMemberService_OwnershipTransfer_InvalidatesBothOwners(t *testing.
 		revokeFn: func(context.Context, *gorm.DB, int64, int64, string) error { return nil },
 		grantFn:  func(context.Context, *gorm.DB, int64, int64, string) error { return nil },
 	}
-	svc := NewTenantMemberService(TenantMemberServiceDeps{
+	svc := newTestMemberService(t, TenantMemberServiceDeps{
 		MemberRepo: memberRepo,
 		Users: &mockUserRepo{
 			findByIDFn: func(id int64) (*MemberUser, error) {
@@ -78,7 +78,7 @@ func TestTenantMemberService_OwnershipTransfer_InvalidatesBothOwners(t *testing.
 	db2, mock2 := newMockGormDB(t)
 	mock2.ExpectBegin()
 	mock2.ExpectCommit()
-	svc = NewTenantMemberService(TenantMemberServiceDeps{
+	svc = newTestMemberService(t, TenantMemberServiceDeps{
 		MemberRepo: memberRepo,
 		Users: &mockUserRepo{
 			findByIDFn: func(id int64) (*MemberUser, error) {
@@ -122,7 +122,7 @@ func TestTenantService_SetStatus_InvalidatesTenantCache(t *testing.T) {
 	mock.ExpectExec(`UPDATE user_sessions`).WillReturnResult(sqlmock.NewResult(0, 0))
 	mock.ExpectExec(`UPDATE oauth_refresh_tokens`).WillReturnResult(sqlmock.NewResult(0, 0))
 	mock.ExpectCommit()
-	svc := NewTenantService(TenantServiceDeps{
+	svc := newTestTenantService(t, TenantServiceDeps{
 		TenantRepo: repo,
 		UOW:        NewGormUnitOfWork(db, repo, &mockTenantMemberRepo{}, testCascadeModels()),
 	})

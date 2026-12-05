@@ -211,7 +211,17 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	tenantEventTypeConfigSvc := event.NewTenantEventTypeConfigService(db, r.tenantEventTypeRepo, r.eventTypeRepo, writeGate)
 	eventRouteSvc := event.NewEventRouteService(db, r.eventRouteRepo, r.eventTypeRepo, writeGate)
 
-	tenantSettingSvc := tenant.NewTenantSettingService(r.tenantSettingRepo)
+	// Management audit: every service that mutates management state records
+	// through this one recorder (ARC-002).
+	auditLogger := auditlog.NewManagementAuditLogger(r.auditLogRepo)
+	auditRecorder, err := auditlog.NewRecorder(auditLogger)
+	if err != nil {
+		return nil, fmt.Errorf("init services: %w", err)
+	}
+	tenantSettingSvc, err := tenant.NewTenantSettingService(r.tenantSettingRepo, auditRecorder)
+	if err != nil {
+		return nil, fmt.Errorf("init services: %w", err)
+	}
 
 	// Create authEventService — it is injected into other services that
 	// need structured audit logging.
@@ -275,13 +285,17 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	} else {
 		mfaSvc.SetGeoResolver(geoResolver)
 	}
-	tenantSvc := tenant.NewTenantService(tenant.TenantServiceDeps{
+	tenantSvc, err := tenant.NewTenantService(tenant.TenantServiceDeps{
 		TenantRepo:       r.tenantRepo,
 		UOW:              tenantUOW,
 		Events:           eventSvc,
 		Seeder:           tenantSeederAdapter{},
 		CacheInvalidator: appCache,
+		Audit:            auditRecorder,
 	})
+	if err != nil {
+		return nil, fmt.Errorf("init services: %w", err)
+	}
 	// The public surface's host-to-tenant resolver, injected into every authn
 	// service that resolves a public client (ARC-003).
 	tenantResolver := tenantResolverAdapter{svc: tenantSvc}
@@ -301,11 +315,6 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	// (home-realm discovery + create/update domain membership).
 	idpEmailDomainRepo := idp.NewIdentityProviderEmailDomainRepository(db)
 
-	auditLogger := auditlog.NewManagementAuditLogger(r.auditLogRepo)
-	auditRecorder, err := auditlog.NewRecorder(auditLogger)
-	if err != nil {
-		return nil, fmt.Errorf("init services: %w", err)
-	}
 	federationSvc, err := idp.NewFederationService(idp.FederationServiceDeps{
 		DB:                  db,
 		UserRepo:            idpUserRepo,
@@ -372,7 +381,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	if err != nil {
 		return nil, fmt.Errorf("init services: %w", err)
 	}
-	tenantMemberSvc := tenant.NewTenantMemberService(tenant.TenantMemberServiceDeps{
+	tenantMemberSvc, err := tenant.NewTenantMemberService(tenant.TenantMemberServiceDeps{
 		MemberRepo:  r.tenantMemberRepo,
 		Users:       newTenantUserReader(r.userRepo),
 		TenantRepo:  r.tenantRepo,
@@ -384,7 +393,11 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 			email.SendSecurityNotice(ctx, db, tenantID, to, change)
 		},
 		AccessInvalidator: authzInvalidator,
+		Audit:             auditRecorder,
 	})
+	if err != nil {
+		return nil, fmt.Errorf("init services: %w", err)
+	}
 
 	tokenRevocationSvc := oauth.NewTokenRevocationService(r.tokenRevocationRepo)
 	loginSvc, err := authn.NewLoginService(authn.LoginServiceDeps{

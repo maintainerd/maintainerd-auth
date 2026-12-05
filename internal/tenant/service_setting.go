@@ -3,9 +3,12 @@ package tenant
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"strconv"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jsonutil"
 	"go.opentelemetry.io/otel/attribute"
@@ -36,11 +39,16 @@ type TenantSettingService interface {
 
 type tenantSettingService struct {
 	tenantSettingRepo TenantSettingRepository
+	audit             *auditlog.Recorder
 }
 
-// NewTenantSettingService creates a new TenantSettingService.
-func NewTenantSettingService(tenantSettingRepo TenantSettingRepository) TenantSettingService {
-	return &tenantSettingService{tenantSettingRepo: tenantSettingRepo}
+// NewTenantSettingService creates a new TenantSettingService. The audit
+// recorder is required.
+func NewTenantSettingService(tenantSettingRepo TenantSettingRepository, audit *auditlog.Recorder) (TenantSettingService, error) {
+	if audit == nil {
+		return nil, errors.New("tenant: tenant setting service needs an audit recorder")
+	}
+	return &tenantSettingService{tenantSettingRepo: tenantSettingRepo, audit: audit}, nil
 }
 
 // toTenantSettingServiceDataResult converts a TenantSetting into its
@@ -141,7 +149,8 @@ func (s *tenantSettingService) updateConfig(ctx context.Context, tenantID int64,
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID))
 
-	if _, err := s.getOrCreate(ctx, tenantID); err != nil {
+	before, err := s.getOrCreate(ctx, tenantID)
+	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "get tenant setting for update failed")
 		return nil, err
@@ -185,8 +194,29 @@ func (s *tenantSettingService) updateConfig(ctx context.Context, tenantID int64,
 		return nil, err
 	}
 
+	result := toTenantSettingServiceDataResult(updated)
+	s.audit.Record(ctx, auditlog.Event{
+		TenantID: tenantID, Action: "tenant_setting.update_" + configType, ResourceType: "tenant_setting",
+		ResourceID: strconv.FormatInt(tenantID, 10),
+		Change: auditlog.Change{
+			Before: settingSection(toTenantSettingServiceDataResult(before), configType),
+			After:  settingSection(result, configType),
+		},
+	})
 	span.SetStatus(codes.Ok, "")
-	return toTenantSettingServiceDataResult(updated), nil
+	return result, nil
+}
+
+// settingSection is the one config section an update changed.
+func settingSection(r *TenantSettingServiceDataResult, configType string) map[string]any {
+	switch configType {
+	case "rate_limit":
+		return r.RateLimitConfig
+	case "audit":
+		return r.AuditConfig
+	default:
+		return r.MaintenanceConfig
+	}
 }
 
 // getOrCreate retrieves the tenant setting record for the given tenant,

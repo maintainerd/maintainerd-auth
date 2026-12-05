@@ -160,14 +160,12 @@ func initHandlers(application *Application) *handlers {
 	h.permission.SetAuditLogger(al)
 	h.policy.SetAuditLogger(al)
 	h.role.SetAuditLogger(al)
-	h.tenant.SetAuditLogger(al)
 	// Domain-bootstrap endpoint: resolve a tenant's seeded system client per surface.
 	h.tenant.SetSurfaceClientReader(surfaceClientReaderAdapter{svc: application.ClientService})
 	h.tenant.SetClientBrandingReader(application.TenantClientBrandingReader)
 	// …and the federated login options enabled on that client, so the hosted
 	// login page can render its provider buttons straight from initialization.
 	h.tenant.SetSurfaceConnectionsReader(surfaceConnectionsReaderAdapter{svc: application.OAuthConnectionsService})
-	h.tenantSetting.SetAuditLogger(al)
 	h.client.SetAuditLogger(al)
 	h.user.SetAuditLogger(al)
 	h.user.SetLockoutClearer(application.UserLockoutClearer)

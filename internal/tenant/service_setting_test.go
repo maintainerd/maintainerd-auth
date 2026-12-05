@@ -6,13 +6,16 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gorm.io/datatypes"
 )
 
 func newTenantSettingSvc(repo *mockTenantSettingRepo) TenantSettingService {
-	return NewTenantSettingService(repo)
+	rec, _ := auditlog.NewRecorder(&captureAuditLogger{})
+	svc, _ := NewTenantSettingService(repo, rec)
+	return svc
 }
 
 func newTenantSetting(tenantID int64) *TenantSetting {
@@ -271,4 +274,43 @@ func TestTenantSettingService_updateConfig_marshalError(t *testing.T) {
 	_, err := svc.updateConfig(context.Background(), 1, "rate_limit", map[string]any{"bad": make(chan int)})
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "invalid config payload")
+}
+
+// ARC-002: a settings update records the changed section before and after,
+// whatever the transport; a failed merge records nothing.
+func TestTenantSettingService_RecordsAudit(t *testing.T) {
+	before := newTenantSetting(7)
+	after := newTenantSetting(7)
+	after.RateLimitConfig = datatypes.JSON([]byte(`{"max_rps":5}`))
+	var mergeErr error
+	repo := &mockTenantSettingRepo{
+		findByTenantIDFn: func(_ int64) (*TenantSetting, error) { return before, nil },
+		mergeConfigFn: func(int64, string, []byte) (*TenantSetting, error) {
+			if mergeErr != nil {
+				return nil, mergeErr
+			}
+			return after, nil
+		},
+	}
+	rec, audit := testAudit(t)
+	svc, err := NewTenantSettingService(repo, rec)
+	require.NoError(t, err)
+
+	_, err = svc.UpdateRateLimitConfig(context.Background(), 7, map[string]any{"max_rps": 5})
+	require.NoError(t, err)
+	require.Len(t, audit.entries, 1)
+	e := audit.entries[0]
+	assert.Equal(t, "tenant_setting.update_rate_limit", e.Action)
+	assert.Equal(t, "tenant_setting", e.ResourceType)
+	assert.Equal(t, int64(7), e.TenantID)
+	assert.Equal(t, "7", e.ResourceID)
+	assert.JSONEq(t, `{"before":{"max_rps":100},"after":{"max_rps":5}}`, e.Changes)
+
+	mergeErr = errors.New("db down")
+	_, err = svc.UpdateRateLimitConfig(context.Background(), 7, map[string]any{"max_rps": 5})
+	require.Error(t, err)
+	assert.Len(t, audit.entries, 1, "a failed update records nothing")
+
+	_, err = NewTenantSettingService(repo, nil)
+	require.Error(t, err, "the audit recorder is required")
 }

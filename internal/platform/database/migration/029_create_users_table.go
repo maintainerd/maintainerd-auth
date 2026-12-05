@@ -1,11 +1,7 @@
 package migration
 
-import (
-	"gorm.io/gorm"
-)
-
-func CreateUserTable(db *gorm.DB) error {
-	sql := `
+// CreateUserTable is the SQL of migration 029.
+var CreateUserTable = Migration{`
 -- CREATE TABLE
 -- Note: ` + "`fullname`" + ` was removed. Use Profile.first_name/last_name/display_name instead.
 CREATE TABLE IF NOT EXISTS users (
@@ -223,6 +219,4 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_users_tenant_pk ON users (tenant_id, user_i
 -- CASCADE / SET NULL / RESTRICT check is an index lookup, not a scan.
 CREATE INDEX IF NOT EXISTS idx_users_created_by_fk ON users (created_by) WHERE created_by IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_users_updated_by_fk ON users (updated_by) WHERE updated_by IS NOT NULL;
-`
-	return db.Exec(sql).Error
-}
+`}

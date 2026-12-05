@@ -109,7 +109,7 @@ func freshMigratedDB(t *testing.T) *gorm.DB {
 		t.Fatalf("schema_migrations still present after reset; database is not empty")
 	}
 
-	if err := runner.RunMigrations(db); err != nil {
+	if err := runner.RunMigrations(db, config.MigrationsValidateStrict); err != nil {
 		t.Fatalf("RunMigrations: %v", err)
 	}
 	return db

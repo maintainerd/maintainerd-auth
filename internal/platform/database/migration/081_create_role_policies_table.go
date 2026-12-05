@@ -1,15 +1,10 @@
 package migration
 
-import (
-	"gorm.io/gorm"
-)
-
 // CreateRolePoliciesTable creates role_policies, the attachment that makes a
 // role (and every user holding it) a PDP principal (IAM-008). It mirrors
 // service_policies: tenant-consistent composite foreign keys, tenant_id filled
 // from the role.
-func CreateRolePoliciesTable(db *gorm.DB) error {
-	sql := `
+var CreateRolePoliciesTable = Migration{`
 -- CREATE TABLE
 CREATE TABLE IF NOT EXISTS role_policies (
     role_policy_id   BIGSERIAL PRIMARY KEY,
@@ -49,7 +44,4 @@ CREATE INDEX IF NOT EXISTS idx_role_policies_policy_id ON role_policies (policy_
 DROP TRIGGER IF EXISTS trg_role_policies_tenant_id ON role_policies;
 CREATE TRIGGER trg_role_policies_tenant_id BEFORE INSERT ON role_policies
     FOR EACH ROW EXECUTE FUNCTION fill_tenant_id_from_parent('roles', 'role_id');
-`
-
-	return db.Exec(sql).Error
-}
+`}

@@ -1,9 +1,7 @@
 package migration
 
-import "gorm.io/gorm"
-
-func CreatePolicyVersionHistoryTable(db *gorm.DB) error {
-	return db.Exec(`
+// CreatePolicyVersionHistoryTable is the SQL of migration 010.
+var CreatePolicyVersionHistoryTable = Migration{`
 CREATE TABLE IF NOT EXISTS policy_version_history (
     policy_version_history_id   BIGSERIAL    PRIMARY KEY,
     policy_version_history_uuid UUID         NOT NULL UNIQUE DEFAULT gen_random_uuid(),
@@ -49,5 +47,4 @@ CREATE INDEX IF NOT EXISTS idx_policy_version_history_tenant_created
 CREATE INDEX IF NOT EXISTS idx_policy_version_history_changed_by
     ON policy_version_history (changed_by_user_id, snapshot_at DESC)
     WHERE changed_by_user_id IS NOT NULL;
-`).Error
-}
+`}

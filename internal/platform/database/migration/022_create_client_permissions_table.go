@@ -1,11 +1,7 @@
 package migration
 
-import (
-	"gorm.io/gorm"
-)
-
-func CreateClientPermissionTable(db *gorm.DB) error {
-	sql := `
+// CreateClientPermissionTable is the SQL of migration 022.
+var CreateClientPermissionTable = Migration{`
 -- CREATE TABLE
 CREATE TABLE IF NOT EXISTS client_permissions (
     client_permission_id   BIGSERIAL PRIMARY KEY,
@@ -51,7 +47,4 @@ CREATE INDEX IF NOT EXISTS idx_client_permissions_permission_id ON client_permis
 DROP TRIGGER IF EXISTS trg_client_permissions_tenant_id ON client_permissions;
 CREATE TRIGGER trg_client_permissions_tenant_id BEFORE INSERT ON client_permissions
     FOR EACH ROW EXECUTE FUNCTION fill_tenant_id_from_parent('client_apis', 'client_api_id');
-`
-
-	return db.Exec(sql).Error
-}
+`}

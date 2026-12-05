@@ -1,11 +1,7 @@
 package migration
 
-import (
-	"gorm.io/gorm"
-)
-
-func CreatePermissionTable(db *gorm.DB) error {
-	sql := `
+// CreatePermissionTable is the SQL of migration 012.
+var CreatePermissionTable = Migration{`
 -- CREATE TABLE
 CREATE TABLE IF NOT EXISTS permissions (
     permission_id       BIGSERIAL PRIMARY KEY,
@@ -108,6 +104,4 @@ CREATE INDEX IF NOT EXISTS idx_permissions_tenant_name ON permissions (tenant_id
 -- DAT-001: target of the composite (tenant_id, permission_id) foreign keys that keep
 -- every row referencing this table inside the same tenant.
 CREATE UNIQUE INDEX IF NOT EXISTS uq_permissions_tenant_pk ON permissions (tenant_id, permission_id);
-`
-	return db.Exec(sql).Error
-}
+`}

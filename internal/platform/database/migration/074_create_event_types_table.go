@@ -1,12 +1,7 @@
 package migration
 
-import (
-	"gorm.io/gorm"
-)
-
 // CreateEventTypesTable creates the event_types canonical catalog table.
-func CreateEventTypesTable(db *gorm.DB) error {
-	sql := `
+var CreateEventTypesTable = Migration{`
 -- CREATE TABLE
 CREATE TABLE IF NOT EXISTS event_types (
     event_type_id           BIGSERIAL PRIMARY KEY,
@@ -35,7 +30,4 @@ CREATE INDEX IF NOT EXISTS idx_event_types_is_active ON event_types (is_active);
 -- DAT-001: target of the composite (tenant_id, event_type_id) foreign keys that keep
 -- every row referencing this table inside the same tenant.
 CREATE UNIQUE INDEX IF NOT EXISTS uq_event_types_tenant_pk ON event_types (tenant_id, event_type_id);
-`
-
-	return db.Exec(sql).Error
-}
+`}

@@ -1,11 +1,7 @@
 package migration
 
-import (
-	"gorm.io/gorm"
-)
-
-func CreateTenantMembersTable(db *gorm.DB) error {
-	sql := `
+// CreateTenantMembersTable is the SQL of migration 050.
+var CreateTenantMembersTable = Migration{`
 -- CREATE TABLE
 CREATE TABLE IF NOT EXISTS tenant_members (
     tenant_member_id   BIGSERIAL PRIMARY KEY,
@@ -108,6 +104,4 @@ CREATE TRIGGER trg_tenant_members_protect_system_owner
 -- CASCADE / SET NULL / RESTRICT check is an index lookup, not a scan.
 CREATE INDEX IF NOT EXISTS idx_tenant_members_created_by_fk ON tenant_members (created_by) WHERE created_by IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_tenant_members_updated_by_fk ON tenant_members (updated_by) WHERE updated_by IS NOT NULL;
-`
-	return db.Exec(sql).Error
-}
+`}

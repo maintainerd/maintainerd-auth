@@ -1,14 +1,9 @@
 package migration
 
-import (
-	"gorm.io/gorm"
-)
-
 // CreateUserSettingsTable creates the user_settings table (1:1 with user).
 // Cascade-deletes with the parent user, so no soft delete is needed.
 // preferred_language was removed — use locale (BCP-47) as the single source of truth.
-func CreateUserSettingsTable(db *gorm.DB) error {
-	sql := `
+var CreateUserSettingsTable = Migration{`
 -- CREATE TABLE
 CREATE TABLE IF NOT EXISTS user_settings (
     user_setting_id            BIGSERIAL PRIMARY KEY,
@@ -39,6 +34,4 @@ CREATE INDEX IF NOT EXISTS idx_user_settings_created_at ON user_settings (create
 
 COMMENT ON COLUMN user_settings.timezone IS 'User timezone (e.g., America/New_York, Europe/London)';
 COMMENT ON COLUMN user_settings.locale IS 'BCP-47 locale code (e.g., en-US, es-ES, fr-FR)';
-`
-	return db.Exec(sql).Error
-}
+`}

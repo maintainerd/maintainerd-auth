@@ -1,11 +1,7 @@
 package migration
 
-import (
-	"gorm.io/gorm"
-)
-
-func CreateInvitesTable(db *gorm.DB) error {
-	sql := `
+// CreateInvitesTable is the SQL of migration 053.
+var CreateInvitesTable = Migration{`
 -- CREATE TABLE
 CREATE TABLE IF NOT EXISTS invites (
     invite_id           BIGSERIAL PRIMARY KEY,
@@ -110,6 +106,4 @@ CREATE INDEX IF NOT EXISTS idx_invites_created_at ON invites (created_at);
 -- CASCADE / SET NULL / RESTRICT check is an index lookup, not a scan.
 CREATE INDEX IF NOT EXISTS idx_invites_created_by_fk ON invites (created_by) WHERE created_by IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_invites_updated_by_fk ON invites (updated_by) WHERE updated_by IS NOT NULL;
-`
-	return db.Exec(sql).Error
-}
+`}

@@ -1,9 +1,7 @@
 package migration
 
-import "gorm.io/gorm"
-
-func CreateUserMFATOTPSecretsTable(db *gorm.DB) error {
-	return db.Exec(`
+// CreateUserMFATOTPSecretsTable is the SQL of migration 038.
+var CreateUserMFATOTPSecretsTable = Migration{`
 CREATE TABLE IF NOT EXISTS user_mfa_totp_secrets (
     totp_secret_id   BIGSERIAL PRIMARY KEY,
     totp_secret_uuid UUID        NOT NULL UNIQUE DEFAULT gen_random_uuid(),
@@ -33,5 +31,4 @@ DROP TRIGGER IF EXISTS trg_sync_totp_flag ON user_mfa_totp_secrets;
 CREATE TRIGGER trg_sync_totp_flag
     AFTER INSERT OR UPDATE OR DELETE ON user_mfa_totp_secrets
     FOR EACH ROW EXECUTE FUNCTION sync_totp_flag();
-`).Error
-}
+`}

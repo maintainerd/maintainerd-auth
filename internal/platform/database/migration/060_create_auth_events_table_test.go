@@ -21,6 +21,6 @@ func TestCreateAuthEventsTableAddsImmutabilityTrigger(t *testing.T) {
 	mock.ExpectExec(`CREATE TABLE IF NOT EXISTS auth_events[\s\S]*CREATE OR REPLACE FUNCTION protect_auth_events_immutable\(\)[\s\S]*CREATE TRIGGER trg_protect_auth_events_immutable`).
 		WillReturnResult(sqlmock.NewResult(0, 0))
 
-	require.NoError(t, CreateAuthEventsTable(db))
+	require.NoError(t, CreateAuthEventsTable.Apply(db))
 	require.NoError(t, mock.ExpectationsWereMet())
 }

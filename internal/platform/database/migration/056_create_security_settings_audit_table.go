@@ -1,14 +1,9 @@
 package migration
 
-import (
-	"gorm.io/gorm"
-)
-
 // CreateSecuritySettingsAuditTable creates the security_settings_audit table
 // for tracking changes to tenant-level security configuration.
 // Append-only log — no soft delete, no updated_at.
-func CreateSecuritySettingsAuditTable(db *gorm.DB) error {
-	sql := `
+var CreateSecuritySettingsAuditTable = Migration{`
 -- CREATE TABLE
 CREATE TABLE IF NOT EXISTS security_settings_audit (
     security_settings_audit_id   BIGSERIAL PRIMARY KEY,
@@ -64,7 +59,4 @@ CREATE INDEX IF NOT EXISTS idx_security_settings_audit_security_setting_id ON se
 CREATE INDEX IF NOT EXISTS idx_security_settings_audit_change_type ON security_settings_audit (change_type);
 CREATE INDEX IF NOT EXISTS idx_security_settings_audit_created_by ON security_settings_audit (created_by);
 CREATE INDEX IF NOT EXISTS idx_security_settings_audit_created_at ON security_settings_audit (created_at);
-`
-
-	return db.Exec(sql).Error
-}
+`}

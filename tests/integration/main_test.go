@@ -38,7 +38,7 @@ func TestMain(m *testing.M) {
 func TestHarness_MigrationsAreIdempotent(t *testing.T) {
 	// Boot already applied the registry to a fresh database; a second run on
 	// the migrated schema must be a no-op, not an error.
-	require.NoError(t, runner.RunMigrations(env.DB))
+	require.NoError(t, runner.RunMigrations(env.DB, config.MigrationsValidateStrict))
 }
 
 func TestHarness_PublicRouterServesHealthAndDiscovery(t *testing.T) {

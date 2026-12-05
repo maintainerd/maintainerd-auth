@@ -1,11 +1,7 @@
 package migration
 
-import (
-	"gorm.io/gorm"
-)
-
-func CreateIdentityProviderTable(db *gorm.DB) error {
-	sql := `
+// CreateIdentityProviderTable is the SQL of migration 016.
+var CreateIdentityProviderTable = Migration{`
 -- CREATE TABLE
 CREATE TABLE IF NOT EXISTS identity_providers (
     identity_provider_id    BIGSERIAL PRIMARY KEY,
@@ -103,6 +99,4 @@ CREATE INDEX IF NOT EXISTS idx_identity_providers_cert_expires ON identity_provi
 -- DAT-001: target of the composite (tenant_id, identity_provider_id) foreign keys that keep
 -- every row referencing this table inside the same tenant.
 CREATE UNIQUE INDEX IF NOT EXISTS uq_identity_providers_tenant_pk ON identity_providers (tenant_id, identity_provider_id);
-`
-	return db.Exec(sql).Error
-}
+`}

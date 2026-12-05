@@ -1,9 +1,7 @@
 package migration
 
-import "gorm.io/gorm"
-
-func CreateSigningKeysTable(db *gorm.DB) error {
-	return db.Exec(`
+// CreateSigningKeysTable is the SQL of migration 073.
+var CreateSigningKeysTable = Migration{`
 CREATE TABLE IF NOT EXISTS signing_keys (
     signing_key_id          BIGSERIAL    PRIMARY KEY,
     signing_key_uuid        UUID         NOT NULL UNIQUE DEFAULT gen_random_uuid(),
@@ -33,5 +31,4 @@ CREATE INDEX IF NOT EXISTS idx_signing_keys_expires_at
 -- CASCADE / SET NULL / RESTRICT check is an index lookup, not a scan.
 CREATE INDEX IF NOT EXISTS idx_signing_keys_created_by_fk ON signing_keys (created_by) WHERE created_by IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_signing_keys_tenant_id_fk ON signing_keys (tenant_id) WHERE tenant_id IS NOT NULL;
-`).Error
-}
+`}

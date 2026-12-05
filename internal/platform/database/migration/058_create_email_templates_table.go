@@ -1,11 +1,7 @@
 package migration
 
-import (
-	"gorm.io/gorm"
-)
-
-func CreateEmailTemplatesTable(db *gorm.DB) error {
-	sql := `
+// CreateEmailTemplatesTable is the SQL of migration 058.
+var CreateEmailTemplatesTable = Migration{`
 -- CREATE TABLE
 CREATE TABLE IF NOT EXISTS email_templates (
     email_template_id   BIGSERIAL PRIMARY KEY,
@@ -65,7 +61,4 @@ CREATE INDEX IF NOT EXISTS idx_email_templates_created_at ON email_templates (cr
 -- CASCADE / SET NULL / RESTRICT check is an index lookup, not a scan.
 CREATE INDEX IF NOT EXISTS idx_email_templates_created_by_fk ON email_templates (created_by) WHERE created_by IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_email_templates_updated_by_fk ON email_templates (updated_by) WHERE updated_by IS NOT NULL;
-`
-
-	return db.Exec(sql).Error
-}
+`}

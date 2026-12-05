@@ -5,8 +5,10 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"sort"
 	"time"
 
+	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/database/migration"
 	"gorm.io/gorm"
 )
@@ -16,22 +18,24 @@ import (
 // when multiple instances start against the same database simultaneously.
 const advisoryLockKey = 7316949
 
-// migrationEntry pairs a unique version string with its migration function.
+// migrationEntry pairs a unique version string with the SQL it executes.
 // The version string is what gets written to schema_migrations — it must never
-// be changed after a migration has been applied.
+// be changed after a migration has been applied. The SQL's checksum is written
+// beside it and checked on every boot.
 type migrationEntry struct {
 	Version string
-	Fn      func(db *gorm.DB) error
+	SQL     migration.Migration
 }
 
 // migrations is the ordered list of all migrations.
 //
-// Schema policy (pre-release / not deployed) — see
-// docs/contributing/database-migrations.md: migrations are CREATE-ONLY, one
-// canonical create migration per table. To change a table, edit its create
-// migration in place; do NOT add *_add_/*_alter_/*_drop_ migrations. Only
-// brand-new TABLES get a new entry appended at the bottom.
-// This policy freezes at first production deployment (then: forward-only).
+// Schema policy — see docs/contributing/database-migrations.md. Until the
+// v0.2.0 tag, migrations are CREATE-ONLY, one canonical create migration per
+// table: to change a table, edit its create migration in place; do NOT add
+// *_add_/*_alter_/*_drop_ migrations. Only brand-new TABLES get a new entry
+// appended at the bottom. From the v0.2.0 tag on, every entry here is frozen
+// and schema changes ship as new forward migrations: the checksum guard in
+// RunMigrations refuses to start on a database whose applied SQL differs.
 var migrations = []migrationEntry{
 	// Block 1: Tenant core
 	{"001_create_tenants_table", migration.CreateTenantTable},
@@ -117,8 +121,11 @@ var migrations = []migrationEntry{
 
 // RunMigrations bootstraps the schema_migrations tracking table, acquires a
 // PostgreSQL session-level advisory lock so only one pod runs migrations at a
-// time, then applies every unapplied migration in order.
-func RunMigrations(db *gorm.DB) (err error) {
+// time, checks every applied migration against the code (see
+// validateApplied), then applies every unapplied migration in order.
+// validate is config.MigrationsValidate: strict refuses to start on any
+// problem, warn logs each one and carries on.
+func RunMigrations(db *gorm.DB, validate string) (err error) {
 	ctx := context.Background()
 
 	sqlDB, err := db.DB()
@@ -164,21 +171,31 @@ func RunMigrations(db *gorm.DB) (err error) {
 
 	slog.Info("migration: advisory lock acquired")
 
-	for _, m := range migrations {
-		applied, err := isMigrationApplied(db, m.Version)
-		if err != nil {
-			return err
+	applied, err := loadApplied(db)
+	if err != nil {
+		return err
+	}
+	if problems := validateApplied(migrations, applied); len(problems) > 0 {
+		if validate != config.MigrationsValidateWarn {
+			return fmt.Errorf("migration: refusing to start, schema_migrations does not match this build (MIGRATIONS_VALIDATE=%s):\n%w",
+				validate, errors.Join(problems...))
 		}
-		if applied {
+		for _, p := range problems {
+			slog.Error("migration: MIGRATIONS_VALIDATE=warn, starting despite a schema_migrations problem", "problem", p.Error())
+		}
+	}
+
+	for _, m := range migrations {
+		if _, ok := applied[m.Version]; ok {
 			slog.Debug("migration: already applied, skipping", "version", m.Version)
 			continue
 		}
 
 		start := time.Now()
-		if err := m.Fn(db); err != nil {
+		if err := m.SQL.Apply(db); err != nil {
 			return fmt.Errorf("migration: %s failed: %w", m.Version, err)
 		}
-		if err := recordMigration(db, m.Version); err != nil {
+		if err := recordMigration(db, m.Version, m.SQL.Checksum()); err != nil {
 			return err
 		}
 		slog.Info("migration: applied", "version", m.Version, "duration_ms", time.Since(start).Milliseconds())
@@ -189,31 +206,86 @@ func RunMigrations(db *gorm.DB) (err error) {
 }
 
 // bootstrapTrackingTable creates the schema_migrations table if it does not
-// already exist. This runs before the advisory lock is acquired because it must
-// succeed for any migration logic to work, and CREATE TABLE IF NOT EXISTS is
-// itself safe to run concurrently in PostgreSQL.
+// already exist, and adds the checksum column to a table created before it
+// existed. This runs before the advisory lock is acquired because it must
+// succeed for any migration logic to work, and both statements are IF NOT
+// EXISTS. checksum stays nullable: a NULL is how validateApplied recognises a
+// v0.1.0-era row.
 func bootstrapTrackingTable(db *gorm.DB) error {
 	sql := `
 CREATE TABLE IF NOT EXISTS schema_migrations (
     version    VARCHAR(255) PRIMARY KEY,
     applied_at TIMESTAMPTZ NOT NULL DEFAULT now()
-);`
+);
+ALTER TABLE schema_migrations ADD COLUMN IF NOT EXISTS checksum CHAR(64);`
 	if err := db.Exec(sql).Error; err != nil {
 		return fmt.Errorf("migration: bootstrap schema_migrations table: %w", err)
 	}
 	return nil
 }
 
-func isMigrationApplied(db *gorm.DB, version string) (bool, error) {
-	var count int64
-	if err := db.Raw("SELECT COUNT(1) FROM schema_migrations WHERE version = ?", version).Scan(&count).Error; err != nil {
-		return false, fmt.Errorf("migration: check applied status for %s: %w", version, err)
+// loadApplied returns every recorded version and its stored checksum (nil
+// for a row written before checksums existed).
+func loadApplied(db *gorm.DB) (map[string]*string, error) {
+	var rows []struct {
+		Version  string
+		Checksum *string
 	}
-	return count > 0, nil
+	if err := db.Raw("SELECT version, checksum FROM schema_migrations ORDER BY version").Scan(&rows).Error; err != nil {
+		return nil, fmt.Errorf("migration: read schema_migrations: %w", err)
+	}
+	applied := make(map[string]*string, len(rows))
+	for _, r := range rows {
+		applied[r.Version] = r.Checksum
+	}
+	return applied, nil
 }
 
-func recordMigration(db *gorm.DB, version string) error {
-	if err := db.Exec("INSERT INTO schema_migrations (version) VALUES (?)", version).Error; err != nil {
+// upgradeNotes is where an operator with a v0.1.0-era database is sent.
+const upgradeNotes = "docs/operations/operator-runbook.md#upgrading-from-v010-to-v020"
+
+// validateApplied compares what the database says ran with what this build
+// would run. Every applied version must be known to the code and carry the
+// checksum of the code's SQL; anything else means the schema is not the one
+// the code expects, and the runner — which skips applied versions — would
+// never notice on its own.
+func validateApplied(registry []migrationEntry, applied map[string]*string) []error {
+	known := make(map[string]migration.Migration, len(registry))
+	for _, m := range registry {
+		known[m.Version] = m.SQL
+	}
+	versions := make([]string, 0, len(applied))
+	for v := range applied {
+		versions = append(versions, v)
+	}
+	sort.Strings(versions)
+
+	var problems []error
+	var legacy []string
+	for _, v := range versions {
+		stored := applied[v]
+		m, ok := known[v]
+		switch {
+		case !ok:
+			problems = append(problems, fmt.Errorf(
+				"migration %s is recorded as applied but this build does not know it: the database was migrated by a newer or different build; run that build, or point this one at a database it created", v))
+		case stored == nil:
+			legacy = append(legacy, v)
+		case *stored != m.Checksum():
+			problems = append(problems, fmt.Errorf(
+				"migration %s was applied with different SQL (stored checksum %s, code %s): its migration file was edited after it ran. In development, reset the database. Once migrations are frozen (from v0.2.0), revert the edit and ship the change as a new forward migration", v, *stored, m.Checksum()))
+		}
+	}
+	if len(legacy) > 0 {
+		// One message, not one per row: every row of such a database is NULL.
+		problems = append(problems, fmt.Errorf(
+			"%d applied migration(s) have no checksum (first: %s): this database was created by v0.1.0 or an earlier build of main, whose migrations were since edited in place. v0.2.0 requires a fresh database; see %s", len(legacy), legacy[0], upgradeNotes))
+	}
+	return problems
+}
+
+func recordMigration(db *gorm.DB, version, checksum string) error {
+	if err := db.Exec("INSERT INTO schema_migrations (version, checksum) VALUES (?, ?)", version, checksum).Error; err != nil {
 		return fmt.Errorf("migration: record %s in schema_migrations: %w", version, err)
 	}
 	return nil

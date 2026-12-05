@@ -1,9 +1,7 @@
 package migration
 
-import "gorm.io/gorm"
-
-func CreateOAuthAuthorizeRequestsTable(db *gorm.DB) error {
-	sql := `
+// CreateOAuthAuthorizeRequestsTable is the SQL of migration 069.
+var CreateOAuthAuthorizeRequestsTable = Migration{`
 -- CREATE TABLE
 CREATE TABLE IF NOT EXISTS oauth_authorize_requests (
     oauth_authorize_request_id   BIGSERIAL    PRIMARY KEY,
@@ -102,6 +100,4 @@ CREATE INDEX IF NOT EXISTS idx_oauth_authorize_requests_registration_flow_id
 -- DAT-015: every foreign key leads an index, so a parent delete's
 -- CASCADE / SET NULL / RESTRICT check is an index lookup, not a scan.
 CREATE INDEX IF NOT EXISTS idx_oauth_authorize_requests_tenant_id_fk ON oauth_authorize_requests (tenant_id);
-`
-	return db.Exec(sql).Error
-}
+`}

@@ -1,9 +1,7 @@
 package migration
 
-import "gorm.io/gorm"
-
-func CreateClientRolesTable(db *gorm.DB) error {
-	return db.Exec(`
+// CreateClientRolesTable is the SQL of migration 024.
+var CreateClientRolesTable = Migration{`
 CREATE TABLE IF NOT EXISTS client_roles (
     client_role_id   BIGSERIAL   PRIMARY KEY,
     client_role_uuid UUID        NOT NULL UNIQUE DEFAULT gen_random_uuid(),
@@ -27,5 +25,4 @@ CREATE INDEX IF NOT EXISTS idx_client_roles_role_id
 DROP TRIGGER IF EXISTS trg_client_roles_tenant_id ON client_roles;
 CREATE TRIGGER trg_client_roles_tenant_id BEFORE INSERT ON client_roles
     FOR EACH ROW EXECUTE FUNCTION fill_tenant_id_from_parent('clients', 'client_id');
-`).Error
-}
+`}

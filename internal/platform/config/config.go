@@ -13,6 +13,14 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/signedurl"
 )
 
+// MIGRATIONS_VALIDATE values.
+const (
+	MigrationsValidateStrict = "strict"
+	// MigrationsValidateWarn starts on a schema the code may not match. It exists
+	// to get a broken deployment up long enough to investigate, never as a default.
+	MigrationsValidateWarn = "warn"
+)
+
 // Package-level configuration variables are populated exactly once by Init()
 // at application startup and are read-only thereafter. Tests that need to
 // override values should use t.Setenv before calling Init() or manipulate
@@ -142,6 +150,11 @@ var (
 
 	// DB Statement Timeout
 	DBStatementTimeoutMs int // DB_STATEMENT_TIMEOUT_MS; default 30000
+
+	// MigrationsValidate (MIGRATIONS_VALIDATE) is what the migration runner does
+	// when schema_migrations disagrees with the code: MigrationsValidateStrict
+	// (default) refuses to start, MigrationsValidateWarn logs and starts.
+	MigrationsValidate string
 
 	// Cookie Config
 	CookieSecure   bool   // defaults true; set COOKIE_SECURE=false for local dev
@@ -375,6 +388,13 @@ func Init() error {
 	DBMaxIdleConns = parseIntDefault(GetEnvOrDefault("DB_MAX_IDLE_CONNS", "10"), 10)
 	DBConnMaxLifetimeSec = parseIntDefault(GetEnvOrDefault("DB_CONN_MAX_LIFETIME_SEC", "300"), 300)
 	DBStatementTimeoutMs = parseIntDefault(GetEnvOrDefault("DB_STATEMENT_TIMEOUT_MS", "30000"), 30000)
+	MigrationsValidate = strings.ToLower(strings.TrimSpace(GetEnvOrDefault("MIGRATIONS_VALIDATE", MigrationsValidateStrict)))
+	switch MigrationsValidate {
+	case MigrationsValidateStrict, MigrationsValidateWarn:
+	default:
+		// A typo must not quietly become warn and start on a drifted schema.
+		return fmt.Errorf("MIGRATIONS_VALIDATE=%q is not supported: use strict or warn", MigrationsValidate)
+	}
 
 	// Cookie Config
 	CookieSecure = GetEnvOrDefault("COOKIE_SECURE", "true") != "false"

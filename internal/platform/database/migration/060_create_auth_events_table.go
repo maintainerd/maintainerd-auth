@@ -1,17 +1,12 @@
 package migration
 
-import (
-	"gorm.io/gorm"
-)
-
 // CreateAuthEventsTable creates the auth_events table which stores security
 // events following the OWASP Logging Vocabulary standard. This replaces the
 // former auth_logs table with a standards-compliant schema.
 //
 // The table is range-partitioned by created_at (monthly partitions) so that
 // retention can drop entire partitions instead of running expensive DELETEs.
-func CreateAuthEventsTable(db *gorm.DB) error {
-	sql := `
+var CreateAuthEventsTable = Migration{`
 -- CREATE TABLE (partitioned parent — no data stored here)
 CREATE TABLE IF NOT EXISTS auth_events (
     auth_event_id     BIGINT         NOT NULL,
@@ -167,6 +162,4 @@ CREATE TRIGGER trg_protect_auth_events_immutable
     BEFORE UPDATE OR DELETE ON auth_events
     FOR EACH ROW
     EXECUTE FUNCTION protect_auth_events_immutable();
-`
-	return db.Exec(sql).Error
-}
+`}

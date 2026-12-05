@@ -1,16 +1,11 @@
 package migration
 
-import (
-	"gorm.io/gorm"
-)
-
 // CreateIPRestrictionRulesTable creates the ip_restriction_rules table.
 // Changes from prior versions:
 //   - ip_address: VARCHAR(50) → INET (native Postgres type, supports IPv4/IPv6 + CIDR)
 //   - type enum deduped: dropped 'whitelist' (== 'allow') and 'blacklist' (== 'deny')
 //   - added deleted_at for soft delete
-func CreateIPRestrictionRulesTable(db *gorm.DB) error {
-	sql := `
+var CreateIPRestrictionRulesTable = Migration{`
 -- CREATE TABLE
 CREATE TABLE IF NOT EXISTS ip_restriction_rules (
     ip_restriction_rule_id   BIGSERIAL PRIMARY KEY,
@@ -82,7 +77,4 @@ CREATE INDEX IF NOT EXISTS idx_ip_restriction_rules_created_at ON ip_restriction
 -- CASCADE / SET NULL / RESTRICT check is an index lookup, not a scan.
 CREATE INDEX IF NOT EXISTS idx_ip_restriction_rules_created_by_fk ON ip_restriction_rules (created_by) WHERE created_by IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_ip_restriction_rules_updated_by_fk ON ip_restriction_rules (updated_by) WHERE updated_by IS NOT NULL;
-`
-
-	return db.Exec(sql).Error
-}
+`}

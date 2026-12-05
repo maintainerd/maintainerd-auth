@@ -1,11 +1,7 @@
 package migration
 
-import (
-	"gorm.io/gorm"
-)
-
-func CreateSMSTemplatesTable(db *gorm.DB) error {
-	sql := `
+// CreateSMSTemplatesTable is the SQL of migration 059.
+var CreateSMSTemplatesTable = Migration{`
 -- CREATE TABLE
 CREATE TABLE IF NOT EXISTS sms_templates (
     sms_template_id   BIGSERIAL PRIMARY KEY,
@@ -70,7 +66,4 @@ CREATE INDEX IF NOT EXISTS idx_sms_templates_created_at ON sms_templates (create
 -- CASCADE / SET NULL / RESTRICT check is an index lookup, not a scan.
 CREATE INDEX IF NOT EXISTS idx_sms_templates_created_by_fk ON sms_templates (created_by) WHERE created_by IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_sms_templates_updated_by_fk ON sms_templates (updated_by) WHERE updated_by IS NOT NULL;
-`
-
-	return db.Exec(sql).Error
-}
+`}

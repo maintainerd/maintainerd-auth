@@ -1,12 +1,7 @@
 package migration
 
-import (
-	"gorm.io/gorm"
-)
-
 // CreateTenantEventTypesTable creates the per-tenant master switch table.
-func CreateTenantEventTypesTable(db *gorm.DB) error {
-	sql := `
+var CreateTenantEventTypesTable = Migration{`
 -- CREATE TABLE
 CREATE TABLE IF NOT EXISTS tenant_event_types (
     tenant_event_type_id        BIGSERIAL PRIMARY KEY,
@@ -45,7 +40,4 @@ CREATE INDEX IF NOT EXISTS idx_tenant_event_types_tenant_enabled ON tenant_event
 -- DAT-015: every foreign key leads an index, so a parent delete's
 -- CASCADE / SET NULL / RESTRICT check is an index lookup, not a scan.
 CREATE INDEX IF NOT EXISTS idx_tenant_event_types_event_type_id_fk ON tenant_event_types (event_type_id);
-`
-
-	return db.Exec(sql).Error
-}
+`}

@@ -1,11 +1,7 @@
 package migration
 
-import (
-	"gorm.io/gorm"
-)
-
-func CreateUserIdentityTable(db *gorm.DB) error {
-	sql := `
+// CreateUserIdentityTable is the SQL of migration 030.
+var CreateUserIdentityTable = Migration{`
 -- CREATE TABLE
 CREATE TABLE IF NOT EXISTS user_identities (
     user_identity_id      BIGSERIAL PRIMARY KEY,
@@ -100,6 +96,4 @@ CREATE INDEX IF NOT EXISTS idx_user_identities_idp_id ON user_identities (identi
 CREATE INDEX IF NOT EXISTS idx_user_identities_user_id ON user_identities (user_id);
 CREATE INDEX IF NOT EXISTS idx_user_identities_created_at ON user_identities (created_at);
 CREATE INDEX IF NOT EXISTS idx_user_identities_idp_provider ON user_identities (identity_provider_id, provider);
-`
-	return db.Exec(sql).Error
-}
+`}

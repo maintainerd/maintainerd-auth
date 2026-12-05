@@ -1,9 +1,7 @@
 package migration
 
-import "gorm.io/gorm"
-
-func CreateUserTrustedDevicesTable(db *gorm.DB) error {
-	return db.Exec(`
+// CreateUserTrustedDevicesTable is the SQL of migration 046.
+var CreateUserTrustedDevicesTable = Migration{`
 CREATE TABLE IF NOT EXISTS user_trusted_devices (
     user_trusted_device_id   BIGSERIAL    PRIMARY KEY,
     user_trusted_device_uuid UUID         NOT NULL UNIQUE DEFAULT gen_random_uuid(),
@@ -40,5 +38,4 @@ CREATE INDEX IF NOT EXISTS idx_user_trusted_devices_active
 -- CASCADE / SET NULL / RESTRICT check is an index lookup, not a scan.
 CREATE INDEX IF NOT EXISTS idx_user_trusted_devices_tenant_id_fk ON user_trusted_devices (tenant_id);
 CREATE INDEX IF NOT EXISTS idx_user_trusted_devices_user_id_fk ON user_trusted_devices (user_id);
-`).Error
-}
+`}

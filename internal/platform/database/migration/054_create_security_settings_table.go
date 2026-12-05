@@ -1,15 +1,10 @@
 package migration
 
-import (
-	"gorm.io/gorm"
-)
-
 // CreateSecuritySettingsTable creates the security_settings table scoped to a
 // tenant. Each tenant gets exactly one row that holds JSONB configs for MFA,
 // passwords, sessions, threat detection, lockout, registration, and tokens.
 // 1:1 with tenant, cascade-deletes with parent — no soft delete needed.
-func CreateSecuritySettingsTable(db *gorm.DB) error {
-	sql := `
+var CreateSecuritySettingsTable = Migration{`
 -- CREATE TABLE
 CREATE TABLE IF NOT EXISTS security_settings (
     security_setting_id     BIGSERIAL PRIMARY KEY,
@@ -78,7 +73,4 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_security_settings_tenant_pk ON security_set
 -- CASCADE / SET NULL / RESTRICT check is an index lookup, not a scan.
 CREATE INDEX IF NOT EXISTS idx_security_settings_created_by_fk ON security_settings (created_by) WHERE created_by IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_security_settings_updated_by_fk ON security_settings (updated_by) WHERE updated_by IS NOT NULL;
-`
-
-	return db.Exec(sql).Error
-}
+`}

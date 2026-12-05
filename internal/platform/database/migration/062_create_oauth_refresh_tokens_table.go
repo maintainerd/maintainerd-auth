@@ -1,13 +1,8 @@
 package migration
 
-import (
-	"gorm.io/gorm"
-)
-
 // CreateOAuthRefreshTokensTable creates the oauth_refresh_tokens table which
 // stores refresh tokens with family tracking for rotation and reuse detection.
-func CreateOAuthRefreshTokensTable(db *gorm.DB) error {
-	sql := `
+var CreateOAuthRefreshTokensTable = Migration{`
 -- CREATE TABLE
 CREATE TABLE IF NOT EXISTS oauth_refresh_tokens (
     oauth_refresh_token_id   BIGSERIAL    PRIMARY KEY,
@@ -97,6 +92,4 @@ CREATE INDEX IF NOT EXISTS idx_oauth_refresh_session       ON oauth_refresh_toke
 -- CASCADE / SET NULL / RESTRICT check is an index lookup, not a scan.
 CREATE INDEX IF NOT EXISTS idx_oauth_refresh_tokens_client_id_fk ON oauth_refresh_tokens (client_id);
 CREATE INDEX IF NOT EXISTS idx_oauth_refresh_tokens_tenant_id_fk ON oauth_refresh_tokens (tenant_id);
-`
-	return db.Exec(sql).Error
-}
+`}

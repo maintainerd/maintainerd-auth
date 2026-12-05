@@ -1,11 +1,7 @@
 package migration
 
-import (
-	"gorm.io/gorm"
-)
-
-func CreateClientTable(db *gorm.DB) error {
-	sql := `
+// CreateClientTable is the SQL of migration 019.
+var CreateClientTable = Migration{`
 -- CREATE TABLE
 --
 -- A client row represents a DOWNSTREAM relying-party application (SPA, traditional
@@ -262,6 +258,4 @@ CREATE INDEX IF NOT EXISTS idx_clients_tenant_created_at ON clients (tenant_id, 
 -- DAT-001: target of the composite (tenant_id, client_id) foreign keys that keep
 -- every row referencing this table inside the same tenant.
 CREATE UNIQUE INDEX IF NOT EXISTS uq_clients_tenant_pk ON clients (tenant_id, client_id);
-`
-	return db.Exec(sql).Error
-}
+`}

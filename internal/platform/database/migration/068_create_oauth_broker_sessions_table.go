@@ -1,15 +1,12 @@
 package migration
 
-import "gorm.io/gorm"
-
 // CreateOAuthBrokerSessionsTable creates the oauth_broker_sessions table which
 // correlates the two OAuth2 legs of a brokered login: the downstream app's
 // /oauth/authorize request (OAuth #1) and maintainerd's request to the upstream
 // identity provider (OAuth #2). Each row stores the original app request (to
 // resume after the provider callback) plus the per-attempt state and PKCE
 // verifier used against the provider. Rows are single-use and short-lived.
-func CreateOAuthBrokerSessionsTable(db *gorm.DB) error {
-	sql := `
+var CreateOAuthBrokerSessionsTable = Migration{`
 -- CREATE TABLE
 CREATE TABLE IF NOT EXISTS oauth_broker_sessions (
     oauth_broker_session_id   BIGSERIAL    PRIMARY KEY,
@@ -116,6 +113,4 @@ CREATE INDEX IF NOT EXISTS idx_oauth_broker_sessions_client_id     ON oauth_brok
 CREATE INDEX IF NOT EXISTS idx_oauth_broker_sessions_identity_provider_id_fk ON oauth_broker_sessions (identity_provider_id);
 CREATE INDEX IF NOT EXISTS idx_oauth_broker_sessions_tenant_id_fk ON oauth_broker_sessions (tenant_id);
 CREATE INDEX IF NOT EXISTS idx_oauth_broker_sessions_user_id_fk ON oauth_broker_sessions (user_id) WHERE user_id IS NOT NULL;
-`
-	return db.Exec(sql).Error
-}
+`}

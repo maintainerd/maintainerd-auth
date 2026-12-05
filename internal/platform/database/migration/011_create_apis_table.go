@@ -1,11 +1,7 @@
 package migration
 
-import (
-	"gorm.io/gorm"
-)
-
-func CreateAPITable(db *gorm.DB) error {
-	sql := `
+// CreateAPITable is the SQL of migration 011.
+var CreateAPITable = Migration{`
 -- CREATE TABLE
 CREATE TABLE IF NOT EXISTS apis (
     api_id          BIGSERIAL PRIMARY KEY,
@@ -91,6 +87,4 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_apis_tenant_pk ON apis (tenant_id, api_id);
 -- DAT-015: every foreign key leads an index, so a parent delete's
 -- CASCADE / SET NULL / RESTRICT check is an index lookup, not a scan.
 CREATE INDEX IF NOT EXISTS idx_apis_service_id_fk ON apis (service_id);
-`
-	return db.Exec(sql).Error
-}
+`}

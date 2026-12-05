@@ -1,9 +1,5 @@
 package migration
 
-import (
-	"gorm.io/gorm"
-)
-
 // CreateProfileTable creates the profiles table.
 // Removed columns (vs prior versions):
 //   - email     → use users.email (auth identifier)
@@ -11,8 +7,7 @@ import (
 //   - language  → use user_settings.locale (preference, BCP-47)
 //   - suffix, address, city, country → store in profiles.metadata (OIDC address claim is structured JSON per §5.1.1)
 //   - bio, social_links → not OIDC standard claims; removed
-func CreateProfileTable(db *gorm.DB) error {
-	sql := `
+var CreateProfileTable = Migration{`
 -- CREATE TABLE
 CREATE TABLE IF NOT EXISTS profiles (
     profile_id      BIGSERIAL PRIMARY KEY,
@@ -107,6 +102,4 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_profiles_one_default_per_user ON profiles 
 -- CASCADE / SET NULL / RESTRICT check is an index lookup, not a scan.
 CREATE INDEX IF NOT EXISTS idx_profiles_created_by_fk ON profiles (created_by) WHERE created_by IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_profiles_updated_by_fk ON profiles (updated_by) WHERE updated_by IS NOT NULL;
-`
-	return db.Exec(sql).Error
-}
+`}

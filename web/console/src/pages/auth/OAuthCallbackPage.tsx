@@ -84,6 +84,7 @@ const OAuthCallbackPage = () => {
       })
 
       await refreshAccount()
+      // Safe: flow came from sessionStorage only when its stored state matched (the OAuth CSRF check); returnTo passes safeReturnTo.
       navigate(safeReturnTo(flow.returnTo) || resolvePostAuthRoute(), { replace: true })
     }
 

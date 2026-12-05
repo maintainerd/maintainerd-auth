@@ -1,0 +1,73 @@
+# ARC-016: Architecture rules are prose only — nothing in CI enforces layering, boundaries, size, globals or dead code
+
+| Field | Value |
+|---|---|
+| Status | 🟨 Partial (arch tests for R2, R3, R4, R13, R15, R18, R19, R20, R22, R27 and the mint rule; linters, R5/R8/R25 and the CI deadcode/semgrep steps left) |
+| Type | Architecture · Tech debt |
+| Severity | Medium |
+| Confidence | Confirmed |
+| Component | `.golangci.yml`, `Makefile`, `.github/workflows/ci.yml`, `codecov.yml`, (new) `tests/arch/` |
+
+## Summary
+Every convention in `docs/contributing` is enforced by review only. `.golangci.yml` enables `govet` and `staticcheck` and nothing else. Security scanning (gosec, semgrep, gitleaks) exists, but no structural check does. The tooling to enforce the architecture is already present: `golangci-lint` 2.11 and `deadcode` are installed on the dev machine, and semgrep runs in `security.yml`. A scratch depguard config written for this audit (kept outside the repo) found 151 boundary violations in seconds. `deadcode ./cmd/server` reports 81 unreachable functions. This ticket is the multiplier for all the others: without it, every fix regresses.
+
+## Evidence
+`.golangci.yml:1-9` (entire file):
+```yaml
+version: "2"
+
+run:
+  timeout: 5m
+
+linters:
+  enable:
+    - govet
+    - staticcheck
+```
+`Makefile:51-57`:
+```make
+	go vet ./...
+staticcheck:
+	go install honnef.co/go/tools/cmd/staticcheck@v0.7.0
+	staticcheck ./...
+lint: vet staticcheck
+```
+By contrast, `internal/setup/seeder/004_permission_enforcement_test.go` is the one existing architecture-style test: it regex-matches every `PermissionMiddleware([]string{…})` literal against the seeded catalog. This proves the team will accept tests of this kind.
+
+## Target pattern
+TARGET-ARCHITECTURE "Enforced by" column. Linters run with `issues.new-from-rev` (a ratchet), so existing debt is visible but new debt fails. Arch tests live in `tests/arch` (build tag `arch`, run in CI) and use shrinking allow-lists.
+
+## Checklist
+| # | Mechanism | Covers rule(s) | Current | Status |
+|---|---|---|---|---|
+| 1 | golangci `depguard`: platform-is-domain-agnostic, sibling-domain deny with kernel allow-list, handlers-no-gorm, services-no-transport, domain-no-config | R1–R3, R6, R7, R20 | absent (scratch run: 151 issues) | ⬜ Todo |
+| 2 | golangci `forbidigo`: `fmt.Errorf`/`errors.New` in `service_*.go`; `os.Getenv` outside config; ctx-less `slog`; package `Set*` funcs; `go` in `internal/app` | R7, R13, R15, R19, R20 | absent | ⬜ Todo |
+| 3 | golangci `funlen`, `gocyclo`, `gocognit`, `revive` (`argument-limit`, `file-length-limit`) | R21 | absent | ⬜ Todo |
+| 4 | golangci `dupl`, `gocritic` (`captLocal`), `goconst`, `contextcheck`, `sloglint`, `paralleltest` | R18, R23, R13, R24 | absent | ⬜ Todo |
+| 5 | CI step `deadcode ./cmd/server` + ban `lint:ignore U1000` | R22 | absent (81 findings, 9 suppressions) | ⬜ Todo |
+| 6 | `tests/arch/tables_test.go` — one struct per table, no foreign `Table("…")` | R4 | absent | ⬜ Todo |
+| 7 | `tests/arch/repo_ctx_test.go` — repo methods ctx-first | R8 | absent | ⬜ Todo |
+| 8 | `tests/arch/globals_test.go` — package-level mutable vars allow-list | R15 | absent | ⬜ Todo |
+| 9 | `tests/arch/files_test.go` — file-role allow-list, DTOs only in `types.go`, test name mirrors source | R5, R24 | absent | ⬜ Todo |
+| 10 | Route-inventory test (`chi.Walk`) for step-up/audit; gRPC tenant-boundary test | R16, R17 | absent | ⬜ Todo |
+| 11 | Semgrep rules: `_, span := …Start(`, `otel.Tracer("service")`, `resp.Error(…, err.Error())`, `json.NewEncoder(w)` outside allowed files | R9, R10, R13 | absent (semgrep CI exists) | ⬜ Todo |
+| 12 | `codecov.yml` ignore list gated by "no cc > 5" arch test | R25 | ignore list claims "no branching" | ⬜ Todo |
+| 13 | Docs path checker | R27 | absent | ⬜ Todo |
+| 14 | Web: eslint `no-restricted-imports` (`pages/**` ↛ `services/api`), duplicate-file check across `web/console` and `web/identity` | R28 | absent | ⬜ Todo |
+| 15 | `setup/seeder/004_permission_enforcement_test.go` | permission literals ↔ catalog | present | ✅ Done |
+
+## How to enforce going forward
+This ticket *is* the enforcement. Land rows 1–5 first as a single `.golangci.yml` + CI PR with `new-from-rev`. Add the arch tests one at a time with today's allow-lists. A test may only ever delete entries from its allow-list.
+
+## Related
+All other ARC tickets · ARC-015 (docs must name the enforcement)
+
+## Fix 2026-11-28
+Branch commit 9f09749d. New `tests/arch/arch_test.go` and `tests/arch/allowlist_test.go`. They parse `internal/` with `go/parser` (no `go list`) and run in well under a second:
+- `TestOnlyTheMinterMintsAccessTokens`: only `internal/platform/jwt` may reference `GenerateAccessToken*`. Empty allow-list.
+- `TestPlatformImportsOnlyPlatform` (R2): 7 allowed edges.
+- `TestDomainsDoNotImportSiblings` (R3): the kernel is auditlog, authevent, event, secpolicy, shared and authctx. 25 allowed edges.
+- `TestOneStructPerTable` (R4): 78 allowed table/package pairs.
+`ratchet()` fails on any new violation and also on any allow-list entry that no longer occurs, so the lists can only shrink. Deviation from the ticket: there is no `arch` build tag. The tests are cheap, so the normal test run includes them and no CI change is needed. Not done: depguard and the other linters (out of scope by instruction), and the R5/R8/R15/R25 arch tests.
+
+Rows 6 (R4, now also raw `Table()` use), 8 (R15, setters), 13 (docs paths) → ✅ Done; row 5 → 🟨 (U1000 ban as a test; the `deadcode` CI step is not added).

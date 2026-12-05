@@ -99,6 +99,7 @@ The image serves each surface on its own port so browser origins stay isolated a
 | [Architecture](docs/contributing/architecture.md) | System design, code layout, and data flow |
 | [API Reference](docs/openapi.yaml) | OpenAPI 3.1 spec — every routed path, tested against the routers in both directions; request/response schemas for the core resources only. Served at `/openapi.json` on the internal ports 8080 and 8082 only |
 | [Getting Started (contributors)](docs/contributing/getting-started.md) | Local development environment |
+| [Working on the backlog](docs/contributing/working-on-the-backlog.md) | The improvement backlog, decisions, and how to close a ticket |
 
 ---
 

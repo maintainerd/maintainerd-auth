@@ -1,0 +1,99 @@
+# ARC-004: Domain boundaries are bypassed at the persistence layer — 52 shadow GORM mappings, 29 shadow repositories in `internal/app`, raw SQL on other domains' tables
+
+| Field | Value |
+|---|---|
+| Status | 🟨 Partial (row 19 done and raw-SQL growth frozen; rows 1–18, 20–21 left) |
+| Type | Architecture · Security-relevant design · Tech debt |
+| Severity | High |
+| Confidence | Confirmed |
+| Component | `internal/{authn,client,federation,iam,idp,invite,mfa,oauth,user}/deps.go`, `internal/app/adapters_*.go`, `internal/{user,mfa,invite,oauth,dashboard,authn}/service_*.go`, `internal/platform/{email,sms}`, `internal/oauth/cleanup_runner.go` |
+
+## Summary
+The documented decoupling ("consumer interface in `deps.go`, adapter in `internal/app` bound to the upstream **service**") is in practice decoupling of *imports* only. Nine domains declare GORM projection structs with `TableName()` pointing at tables they do not own:
+- `tenants` is mapped by 8 Go structs in 8 packages;
+- `clients` by 8;
+- `users` by 6.
+
+`internal/app` then builds 29 second repository implementations (`database.NewBaseRepository[idp.Tenant]…`) over those shadow structs, instead of calling the owning service. Services and platform helpers issue raw `tx.Table("…")` writes against foreign tables. Owner invariants, soft-delete rules, tenant scoping and the tenant-isolation predicate (ARC-005) are therefore re-implemented per consumer, and the compiler cannot tell you when a schema change breaks a consumer. A dropped column has already forced edits across several projections.
+
+## Evidence
+A shadow model whose comment records the schema-drift cost (`internal/authn/deps.go:24-40`):
+```go
+	// Identifier is the tenant slug. The tenants.identifier COLUMN was dropped —
+	// the DNS-safe name is now the slug — so this must be gorm:"-" or every
+	// SELECT through this projection asks for a column that no longer exists.
+	// Mirrored from Name in AfterFind, matching internal/oauth's projection.
+	Identifier string `gorm:"-"`
+	…
+func (Tenant) TableName() string { return "tenants" }
+```
+The "adapter" is really a second repository (`internal/app/adapters_idp.go:16-17,28-29`):
+```go
+func newIDPTenantRepo(db *gorm.DB) idp.TenantRepository {
+	return &idpTenantRepo{database.NewBaseRepository[idp.Tenant](db, "tenant_uuid", "tenant_id")}
+func newIDPUserRepo(db *gorm.DB) idp.UserRepository {
+	return &idpUserRepo{database.NewBaseRepository[idp.User](db, "user_uuid", "user_id")}
+```
+A user service writing authn's and oauth's tables (`internal/user/service_user.go:764-772`):
+```go
+	if e := tx.Table("user_sessions").
+		Where("user_id = ? AND revoked_at IS NULL", userID).
+		Updates(map[string]any{"revoked_at": now, "revoked_reason": reason}).Error; e != nil {
+	if e := tx.Table("oauth_refresh_tokens").
+```
+A platform helper reading notifier's table and encoding the system-tenant fallback rule (`internal/platform/sms/factory.go:22-37`). An oauth worker constructing five other domains' repositories (`internal/oauth/cleanup_runner.go:26-35`).
+
+Contrast with the reference `internal/tenant/deps.go`: consumer interfaces (`UserReader`, `AccessActor`) and projections with no `TableName`.
+
+## Target pattern
+TARGET-ARCHITECTURE R4 + R14.
+- **One Go struct per table**, in the owning package.
+- `deps.go` projections are plain structs without gorm tags or hooks.
+- Adapters in `internal/app` call the **owner's service**, or a narrow owner-exported reader. They never call `NewBaseRepository` over a foreign table.
+- Cross-domain side effects (revoke sessions on password change, purge expired rows) are owner-service calls or owner-side event subscribers, inside a shared `UnitOfWork` when they must be atomic.
+- Navigation across aggregates uses IDs + service calls, not `Preload` of foreign relations.
+
+## Checklist
+| # | File / package | Current style | Status |
+|---|---|---|---|
+| 1 | `internal/authn/deps.go` | maps `tenants identity_providers clients client_identity_providers users user_identities user_tokens user_roles roles invites` (10) | ⬜ Todo |
+| 2 | `internal/idp/deps.go` | maps `tenants user_identities users clients roles client_uris branding user_roles` (8) | ⬜ Todo |
+| 3 | `internal/client/deps.go` | maps `apis permissions tenants identity_providers users user_identities roles` (7) | ⬜ Todo |
+| 4 | `internal/oauth/deps.go`, `api_audience.go:34,46` | maps `tenants identity_providers client_identity_providers clients services client_uris user_identities` + `apis client_apis` (9) | ⬜ Todo |
+| 5 | `internal/user/deps.go` | maps `tenants permissions roles role_permissions clients identity_providers user_mfa_backup_codes` (7) | ⬜ Todo |
+| 6 | `internal/iam/deps.go` | maps `tenants user_identities users clients user_roles user_tokens` (6) | ⬜ Todo |
+| 7 | `internal/invite/deps.go` | maps `tenants identity_providers clients roles registration_flows` (5) | ⬜ Todo |
+| 8 | `internal/mfa/deps.go`, `service_mfa.go:211` | maps `users`, `user_trusted_devices` | ⬜ Todo |
+| 9 | `internal/federation/deps.go`, `internal/client/service_binding.go:20` | maps `clients`; `services` | ⬜ Todo |
+| 10 | `internal/app/adapters_idp.go`, `adapters_user.go`, `adapters_oauth.go`, `adapters_client.go`, `adapters_iam.go`, `adapters_invite.go`, `adapters_tenant.go`, `adapters_mfa.go`, `adapters_authn_{client,identity,idp,invite,role,tokens,user}.go` | 29 `NewBaseRepository` shadow repos + 38 raw query calls | ⬜ Todo |
+| 11 | `internal/app/adapters_oauth_client_perms.go:20-98` | permission resolution via raw `client_permissions`/`client_roles` queries (79-line func, cc 11, coverage-ignored) | ⬜ Todo |
+| 12 | `internal/user/service_user.go:764,770,1038,1221,1430,2244,2260,2390` | raw writes/reads on `user_sessions`, `oauth_refresh_tokens`, `tenant_members`, `user_mfa_*` | ⬜ Todo |
+| 13 | `internal/mfa/service_mfa.go:376,505,892,958,968,1935` | `s.db.Model(&User{})` writes on `users`; reads `user_identities` | ⬜ Todo |
+| 14 | `internal/invite/service_invite.go:156-188` | raw `registration_flows`, `clients`, `registration_flow_roles`, `user_roles` | ⬜ Todo |
+| 15 | `internal/oauth/service_authorize.go:466,536`, `service_session.go:338`, `service_backchannel_logout.go:76` and the token service's `permissions` read | raw `user_sessions`, `registration_flows`, `clients`, `permissions` | ⬜ Todo |
+| 16 | `internal/authn/service_sms_login.go:351` | raw `sms_config` (notifier's table) | ⬜ Todo |
+| 17 | `internal/dashboard/service.go:51-83` | raw `users`, `auth_events` counts | ⬜ Todo |
+| 18 | `internal/platform/email/{email.go:55,63, factory.go:28,38, template.go:99}`, `internal/platform/sms/{factory.go:23,33, template.go:67}` | platform reads `email_config`, `sms_config`, `email_templates`, `sms_templates`, `tenants` | ⬜ Todo |
+| 19 | `internal/oauth/cleanup_runner.go:26-35` | constructs `user`, `notifier`, `invite`, `mfa`, `authn` repositories | ⬜ Todo |
+| 20 | `internal/app/issuer_allowlist.go`, `adapters_oauth_dpop.go` | raw `clients` queries in the composition root | ⬜ Todo |
+| 21 | Cross-aggregate `Preload` — `internal/client/repository_client.go` (31), `internal/user/repository_user.go` (6), `internal/app/adapters_oauth.go` (5), `internal/iam/repository_{api,permission}.go`, `internal/oauth/repository_*` | 93 `Preload` calls, 21× `Preload("Tenant")`; 89 call sites pass relation names from callers, including handlers | ⬜ Todo |
+| 22 | `internal/tenant/deps.go` | interfaces + untagged projections (reference) | ✅ Done |
+
+## How to enforce going forward
+- `tests/arch/tables_test.go`: collect every `TableName()` return value and every `Table("…")` literal outside `repository_*.go`/`migration/`. Fail on a table claimed by two packages, or touched outside its owner. Seed the allow-list with today's list and shrink it.
+- Semgrep rule: `database.NewBaseRepository[$PKG.$T](...)` in `internal/app` → error.
+- Review rule: a PR that adds a field to an owner model must not need edits in another package's `deps.go`.
+
+## Related
+ARC-005 (duplicated tenant-access predicate that rides on these projections), ARC-010 (import-level coupling), ARC-011 (composition root as dumping ground), PLT-015, PLT-016, IDP-016
+
+## Fix 2026-11-28
+Not touched. `tests/arch` `TestOneStructPerTable` now holds the 78 shadow table mappings as a shrinking allow-list, so new ones fail.
+
+## Fix 2026-11-28
+Not touched. Time went to the minter- and resolver-blocked IAM items.
+
+## Fix 2026-11-28 (follow-up)
+Not reached in this pass; no code changed for them on this branch. ARC-006 row 4 (user/profile gRPC `resolveTenant` without a boundary) is already closed by the shared `GRPCAssertCallerMayActOnTenant`, which now also carries the IAM-013 target check.
+
+Checklist row 19 (`internal/oauth/cleanup_runner.go` constructs user/notifier/invite/mfa/authn repositories) → ✅ Done.

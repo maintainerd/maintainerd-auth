@@ -10,6 +10,7 @@ import (
 
 	"github.com/maintainerd/maintainerd-auth/internal/authevent"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/clock"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/email"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
@@ -53,6 +54,7 @@ type OAuthCIBAService interface {
 }
 
 type oauthCIBAService struct {
+	clock               clock.Clock
 	db                  *gorm.DB
 	clientRepo          ClientRepository
 	cibaRepo            OAuthCIBARequestRepository
@@ -67,6 +69,7 @@ type oauthCIBAService struct {
 // NewOAuthCIBAService creates a new OAuthCIBAService.
 func NewOAuthCIBAService(
 	db *gorm.DB,
+	clk clock.Clock,
 	clientRepo ClientRepository,
 	cibaRepo OAuthCIBARequestRepository,
 	userRepo UserRepository,
@@ -81,6 +84,7 @@ func NewOAuthCIBAService(
 		settings = securitySettingRepo[0]
 	}
 	return &oauthCIBAService{
+		clock:               clk,
 		db:                  db,
 		clientRepo:          clientRepo,
 		cibaRepo:            cibaRepo,
@@ -152,7 +156,7 @@ func (s *oauthCIBAService) Initiate(ctx context.Context, req OAuthCIBARequestDTO
 		Audience:      ptr.PtrOrNil(apiAudience),
 		Status:        CIBAStatusPending,
 		Interval:      cibaInterval,
-		ExpiresAt:     time.Now().Add(cibaRequestTTL),
+		ExpiresAt:     clock.Now(s.clock).Add(cibaRequestTTL),
 	}
 	if req.BindingMessage != "" {
 		cibaReq.BindingMessage = &req.BindingMessage
@@ -217,7 +221,7 @@ func (s *oauthCIBAService) DescribeRequest(ctx context.Context, authReqID string
 	if err != nil {
 		return nil, apperror.NewOAuthServerError("an unexpected error occurred")
 	}
-	if record == nil || time.Now().After(record.ExpiresAt) {
+	if record == nil || clock.Now(s.clock).After(record.ExpiresAt) {
 		return nil, apperror.NewOAuthInvalidGrant("auth_req_id not found")
 	}
 	if oerr := authorizeCIBAActor(record, userID, tenantID); oerr != nil {
@@ -241,7 +245,7 @@ func (s *oauthCIBAService) ApproveRequest(ctx context.Context, authReqID string,
 	if record == nil {
 		return apperror.NewOAuthInvalidGrant("auth_req_id not found")
 	}
-	if record.IsExpired() {
+	if record.IsExpired(clock.Now(s.clock)) {
 		_ = s.cibaRepo.UpdateStatus(ctx, record.OAuthCIBARRequestID, CIBAStatusExpired)
 		return apperror.NewOAuthInvalidGrant("auth_req_id has expired")
 	}
@@ -348,7 +352,7 @@ func (s *oauthCIBAService) ExchangeToken(ctx context.Context, req OAuthCIBAToken
 		return nil, apperror.NewOAuthInvalidGrant("auth_req_id does not belong to this client")
 	}
 
-	if record.IsExpired() || record.Status == CIBAStatusExpired {
+	if record.IsExpired(clock.Now(s.clock)) || record.Status == CIBAStatusExpired {
 		return nil, &apperror.OAuthError{
 			Code:        "expired_token",
 			Description: "the auth_req_id has expired; restart the CIBA flow",
@@ -357,7 +361,7 @@ func (s *oauthCIBAService) ExchangeToken(ctx context.Context, req OAuthCIBAToken
 	}
 
 	// Enforce slow-down on polling interval.
-	if record.LastPollAt != nil && time.Since(*record.LastPollAt) < time.Duration(record.Interval)*time.Second {
+	if record.LastPollAt != nil && clock.Now(s.clock).Sub(*record.LastPollAt) < time.Duration(record.Interval)*time.Second {
 		_ = s.cibaRepo.UpdateLastPollAt(ctx, record.OAuthCIBARRequestID)
 		return nil, &apperror.OAuthError{
 			Code:        "slow_down",

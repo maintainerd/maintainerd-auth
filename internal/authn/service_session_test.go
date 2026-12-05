@@ -80,7 +80,7 @@ func (m *mockUserSessionRepo) DeleteExpired(_ context.Context) (int64, error) {
 }
 
 func TestNewSessionService(t *testing.T) {
-	svc := NewSessionService(&mockUserSessionRepo{})
+	svc := NewSessionService(nil, &mockUserSessionRepo{})
 	assert.NotNil(t, svc)
 }
 
@@ -96,7 +96,7 @@ func TestSessionService_ListSessions(t *testing.T) {
 				}, nil
 			},
 		}
-		svc := NewSessionService(repo)
+		svc := NewSessionService(nil, repo)
 		result, err := svc.ListSessions(context.Background(), 1)
 		require.NoError(t, err)
 		require.Len(t, result, 1)
@@ -109,7 +109,7 @@ func TestSessionService_ListSessions(t *testing.T) {
 				return []UserSession{}, nil
 			},
 		}
-		svc := NewSessionService(repo)
+		svc := NewSessionService(nil, repo)
 		result, err := svc.ListSessions(context.Background(), 1)
 		require.NoError(t, err)
 		assert.Empty(t, result)
@@ -121,7 +121,7 @@ func TestSessionService_ListSessions(t *testing.T) {
 				return nil, errors.New("db error")
 			},
 		}
-		svc := NewSessionService(repo)
+		svc := NewSessionService(nil, repo)
 		result, err := svc.ListSessions(context.Background(), 1)
 		require.Error(t, err)
 		assert.Nil(t, result)
@@ -137,7 +137,7 @@ func TestSessionService_RevokeSession(t *testing.T) {
 				return &UserSession{UserSessionUUID: sessionUUID}, nil
 			},
 		}
-		svc := NewSessionService(repo)
+		svc := NewSessionService(nil, repo)
 		err := svc.RevokeSession(context.Background(), 1, sessionUUID)
 		require.NoError(t, err)
 	})
@@ -148,7 +148,7 @@ func TestSessionService_RevokeSession(t *testing.T) {
 				return nil, nil
 			},
 		}
-		svc := NewSessionService(repo)
+		svc := NewSessionService(nil, repo)
 		err := svc.RevokeSession(context.Background(), 1, sessionUUID)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "not found")
@@ -160,7 +160,7 @@ func TestSessionService_RevokeSession(t *testing.T) {
 				return nil, errors.New("db error")
 			},
 		}
-		svc := NewSessionService(repo)
+		svc := NewSessionService(nil, repo)
 		err := svc.RevokeSession(context.Background(), 1, sessionUUID)
 		require.Error(t, err)
 	})
@@ -174,7 +174,7 @@ func TestSessionService_RevokeSession(t *testing.T) {
 				return errors.New("revoke error")
 			},
 		}
-		svc := NewSessionService(repo)
+		svc := NewSessionService(nil, repo)
 		err := svc.RevokeSession(context.Background(), 1, sessionUUID)
 		require.Error(t, err)
 	})
@@ -183,7 +183,7 @@ func TestSessionService_RevokeSession(t *testing.T) {
 func TestSessionService_RevokeAllSessions(t *testing.T) {
 	t.Run("success", func(t *testing.T) {
 		repo := &mockUserSessionRepo{}
-		svc := NewSessionService(repo)
+		svc := NewSessionService(nil, repo)
 		err := svc.RevokeAllSessions(context.Background(), 1, "logout")
 		require.NoError(t, err)
 	})
@@ -194,7 +194,7 @@ func TestSessionService_RevokeAllSessions(t *testing.T) {
 				return errors.New("revoke error")
 			},
 		}
-		svc := NewSessionService(repo)
+		svc := NewSessionService(nil, repo)
 		err := svc.RevokeAllSessions(context.Background(), 1, "logout")
 		require.Error(t, err)
 	})
@@ -208,7 +208,7 @@ func TestSessionService_CreateSession(t *testing.T) {
 				return nil
 			},
 		}
-		svc := NewSessionService(repo)
+		svc := NewSessionService(nil, repo)
 		result, err := svc.CreateSession(context.Background(), 1, 1, "192.168.1.1", "UA/1.0")
 		require.NoError(t, err)
 		assert.NotNil(t, result)
@@ -221,7 +221,7 @@ func TestSessionService_CreateSession(t *testing.T) {
 				return errors.New("db error")
 			},
 		}
-		svc := NewSessionService(repo)
+		svc := NewSessionService(nil, repo)
 		result, err := svc.CreateSession(context.Background(), 1, 1, "", "")
 		require.Error(t, err)
 		assert.Nil(t, result)
@@ -236,7 +236,7 @@ func TestSessionService_CreateSession(t *testing.T) {
 				return nil
 			},
 		}
-		svc := NewSessionService(repo).(*sessionService)
+		svc := NewSessionService(nil, repo).(*sessionService)
 		result, err := svc.CreateSessionWithPolicy(context.Background(), 1, 1, "", "", secpolicy.EffectiveSessionPolicy{
 			IdleTimeoutSeconds:     600,
 			AbsoluteTimeoutSeconds: 7200,
@@ -256,7 +256,7 @@ func TestSessionService_EnforceConcurrentLimit(t *testing.T) {
 				return 2, nil
 			},
 		}
-		svc := NewSessionService(repo)
+		svc := NewSessionService(nil, repo)
 		err := svc.EnforceConcurrentLimit(context.Background(), userUUID, 1)
 		require.NoError(t, err)
 	})
@@ -271,7 +271,7 @@ func TestSessionService_EnforceConcurrentLimit(t *testing.T) {
 				return nil, nil
 			},
 		}
-		svc := NewSessionService(repo).(*sessionService)
+		svc := NewSessionService(nil, repo).(*sessionService)
 		err := svc.EnforceConcurrentLimitWithPolicy(context.Background(), userUUID, 1, secpolicy.EffectiveSessionPolicy{MaxConcurrentSessions: 0})
 		require.NoError(t, err)
 	})
@@ -290,7 +290,7 @@ func TestSessionService_EnforceConcurrentLimit(t *testing.T) {
 				return nil
 			},
 		}
-		svc := NewSessionService(repo).(*sessionService)
+		svc := NewSessionService(nil, repo).(*sessionService)
 		err := svc.EnforceConcurrentLimitWithPolicy(context.Background(), userUUID, 1, secpolicy.EffectiveSessionPolicy{MaxConcurrentSessions: 1})
 		require.NoError(t, err)
 		assert.True(t, revoked)
@@ -302,7 +302,7 @@ func TestSessionService_EnforceConcurrentLimit(t *testing.T) {
 				return 0, errors.New("db error")
 			},
 		}
-		svc := NewSessionService(repo)
+		svc := NewSessionService(nil, repo)
 		err := svc.EnforceConcurrentLimit(context.Background(), userUUID, 1)
 		require.Error(t, err)
 	})
@@ -318,7 +318,7 @@ func TestSessionService_EnforceConcurrentLimit(t *testing.T) {
 				}, nil
 			},
 		}
-		svc := NewSessionService(repo)
+		svc := NewSessionService(nil, repo)
 		err := svc.EnforceConcurrentLimit(context.Background(), userUUID, 1)
 		require.NoError(t, err)
 	})
@@ -332,7 +332,7 @@ func TestSessionService_EnforceConcurrentLimit(t *testing.T) {
 				return nil, errors.New("db error")
 			},
 		}
-		svc := NewSessionService(repo)
+		svc := NewSessionService(nil, repo)
 		err := svc.EnforceConcurrentLimit(context.Background(), userUUID, 1)
 		require.Error(t, err)
 	})
@@ -351,7 +351,7 @@ func TestSessionService_EnforceConcurrentLimit(t *testing.T) {
 				return errors.New("revoke error")
 			},
 		}
-		svc := NewSessionService(repo)
+		svc := NewSessionService(nil, repo)
 		err := svc.EnforceConcurrentLimit(context.Background(), userUUID, 1)
 		require.Error(t, err)
 	})
@@ -365,7 +365,7 @@ func TestSessionService_EnforceConcurrentLimit(t *testing.T) {
 				return []UserSession{}, nil
 			},
 		}
-		svc := NewSessionService(repo)
+		svc := NewSessionService(nil, repo)
 		err := svc.EnforceConcurrentLimit(context.Background(), userUUID, 1)
 		require.NoError(t, err)
 	})
@@ -407,7 +407,7 @@ func TestSessionService_EnforceConcurrentLimit(t *testing.T) {
 				return nil
 			},
 		}
-		svc := NewSessionService(repo).(*sessionService)
+		svc := NewSessionService(nil, repo).(*sessionService)
 		err := svc.EnforceConcurrentLimitWithPolicy(context.Background(), userUUID, 1,
 			secpolicy.EffectiveSessionPolicy{MaxConcurrentSessions: 3})
 		require.NoError(t, err)
@@ -436,7 +436,7 @@ func TestSessionService_ValidateAndTouch(t *testing.T) {
 				}, nil
 			},
 		}
-		svc := NewSessionService(repo)
+		svc := NewSessionService(nil, repo)
 		err := svc.ValidateAndTouch(context.Background(), sessionUUID, 1)
 		require.NoError(t, err)
 	})
@@ -447,7 +447,7 @@ func TestSessionService_ValidateAndTouch(t *testing.T) {
 				return nil, nil
 			},
 		}
-		svc := NewSessionService(repo)
+		svc := NewSessionService(nil, repo)
 		err := svc.ValidateAndTouch(context.Background(), sessionUUID, 1)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "revoked")
@@ -459,7 +459,7 @@ func TestSessionService_ValidateAndTouch(t *testing.T) {
 				return nil, errors.New("db error")
 			},
 		}
-		svc := NewSessionService(repo)
+		svc := NewSessionService(nil, repo)
 		err := svc.ValidateAndTouch(context.Background(), sessionUUID, 1)
 		require.Error(t, err)
 	})
@@ -476,7 +476,7 @@ func TestSessionService_ValidateAndTouch(t *testing.T) {
 				return nil
 			},
 		}
-		svc := NewSessionService(repo)
+		svc := NewSessionService(nil, repo)
 		err := svc.ValidateAndTouch(context.Background(), sessionUUID, 1)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "expired")
@@ -500,7 +500,7 @@ func TestSessionService_ValidateAndTouch(t *testing.T) {
 				return nil
 			},
 		}
-		svc := NewSessionService(repo)
+		svc := NewSessionService(nil, repo)
 		err := svc.ValidateAndTouch(context.Background(), sessionUUID, 1)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "inactivity")
@@ -525,7 +525,7 @@ func TestSessionService_ValidateAndTouch(t *testing.T) {
 				return errors.New("touch error")
 			},
 		}
-		svc := NewSessionService(repo)
+		svc := NewSessionService(nil, repo)
 		err := svc.ValidateAndTouch(context.Background(), sessionUUID, 1)
 		require.NoError(t, err)
 		assert.Equal(t, int64(42), touched)
@@ -545,7 +545,7 @@ func TestSessionService_ValidateAndTouch(t *testing.T) {
 			},
 			touchFn: func(int64, time.Time) error { touches++; return nil },
 		}
-		svc := NewSessionService(repo)
+		svc := NewSessionService(nil, repo)
 		require.NoError(t, svc.ValidateAndTouch(context.Background(), sessionUUID, 1))
 		assert.Equal(t, 0, touches, "a session touched 10 s ago must not be written again (DAT-011)")
 	})

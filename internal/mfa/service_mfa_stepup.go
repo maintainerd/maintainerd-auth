@@ -11,6 +11,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/authevent"
 	"github.com/maintainerd/maintainerd-auth/internal/notifier"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/clock"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/email"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
@@ -88,7 +89,7 @@ func (s *mfaService) SendStepUpSMS(ctx context.Context, userID int64) error {
 		Channel:   "sms",
 		Recipient: phoneRecord.Phone,
 		OTPHash:   otpHash,
-		ExpiresAt: time.Now().Add(smsStepUpTTL),
+		ExpiresAt: clock.Now(s.clock).Add(smsStepUpTTL),
 	}
 	if _, err := s.smsOtpRepo.Create(ctx, record); err != nil {
 		return apperror.NewInternal("failed to store SMS OTP", err)
@@ -147,7 +148,7 @@ func (s *mfaService) SendStepUpEmailOTP(ctx context.Context, userID int64) error
 		Channel:   "email",
 		Recipient: emailRecord.Email,
 		OTPHash:   otpHash,
-		ExpiresAt: time.Now().Add(smsStepUpTTL),
+		ExpiresAt: clock.Now(s.clock).Add(smsStepUpTTL),
 	}
 	if _, err := s.smsOtpRepo.Create(ctx, record); err != nil {
 		return apperror.NewInternal("failed to store email OTP", err)
@@ -270,7 +271,7 @@ func (s *mfaService) VerifyStepUp(ctx context.Context, req StepUpVerifyRequestDT
 			ACR:       jwt.ACRLevel2,
 			SessionID: sessionID,
 			// The factor was proven just now; this is what step-up gates read.
-			AuthTime:       time.Now(),
+			AuthTime:       clock.Now(s.clock),
 			AccessTokenTTL: ttl,
 		},
 	})
@@ -314,7 +315,7 @@ func (s *mfaService) elevateSession(ctx context.Context, userID int64, sessionID
 		`UPDATE user_sessions SET acr = ?, auth_time = ?,
 		   amr = ARRAY(SELECT DISTINCT unnest(amr || ?::text[]))
 		 WHERE user_session_uuid = ? AND user_id = ? AND revoked_at IS NULL`,
-		jwt.ACRLevel2, time.Now(), pq.StringArray(amr), sessionUUID, userID,
+		jwt.ACRLevel2, clock.Now(s.clock), pq.StringArray(amr), sessionUUID, userID,
 	).Error; err != nil {
 		slog.WarnContext(ctx, "step-up: could not elevate the session", "error", err)
 	}

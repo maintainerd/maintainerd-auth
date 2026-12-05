@@ -9,6 +9,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/authevent"
 	clientpkg "github.com/maintainerd/maintainerd-auth/internal/client"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/clock"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
@@ -39,6 +40,7 @@ type OAuthPARService interface {
 }
 
 type oauthPARService struct {
+	clock               clock.Clock
 	db                  *gorm.DB
 	clientRepo          ClientRepository
 	clientURIRepo       ClientURIRepository
@@ -50,6 +52,7 @@ type oauthPARService struct {
 // NewOAuthPARService creates a new OAuthPARService.
 func NewOAuthPARService(
 	db *gorm.DB,
+	clk clock.Clock,
 	clientRepo ClientRepository,
 	clientURIRepo ClientURIRepository,
 	parRepo OAuthPARRequestRepository,
@@ -61,6 +64,7 @@ func NewOAuthPARService(
 		settings = securitySettingRepo[0]
 	}
 	return &oauthPARService{
+		clock:               clk,
 		db:                  db,
 		clientRepo:          clientRepo,
 		clientURIRepo:       clientURIRepo,
@@ -146,7 +150,7 @@ func (s *oauthPARService) Push(ctx context.Context, req OAuthPARRequestDTO, cred
 		CodeChallengeMethod: req.CodeChallengeMethod,
 		Audience:            ptr.PtrOrNil(audience),
 		ExtraParams:         map[string]string{},
-		ExpiresAt:           time.Now().Add(parRequestTTL),
+		ExpiresAt:           clock.Now(s.clock).Add(parRequestTTL),
 	}
 	for key, value := range map[string]string{
 		"prompt": req.Prompt, "max_age": req.MaxAge, "acr_values": req.ACRValues,
@@ -213,7 +217,7 @@ func (s *oauthPARService) ConsumeRequestURI(ctx context.Context, requestURI stri
 		return nil, apperror.NewOAuthInvalidRequest("request_uri not found or already used")
 	}
 
-	if parReq.IsExpired() {
+	if parReq.IsExpired(clock.Now(s.clock)) {
 		span.SetStatus(codes.Error, "par expired")
 		return nil, apperror.NewOAuthInvalidRequest("request_uri has expired")
 	}

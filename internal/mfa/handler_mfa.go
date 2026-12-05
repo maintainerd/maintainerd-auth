@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-webauthn/webauthn/protocol"
@@ -131,7 +132,7 @@ func (h *MFAHandler) callerSteppedUp(w http.ResponseWriter, r *http.Request, use
 		return false
 	}
 	ttl := h.mfaSvc.StepUpTTLSeconds(r.Context(), userID)
-	if !middleware.StepUpIsFresh(claims, ttl) {
+	if !middleware.StepUpIsFresh(claims, ttl, time.Now()) {
 		resp.ErrorWithCode(w, http.StatusForbidden, "step_up_required", "Step-up authentication has expired; please re-authenticate")
 		return false
 	}

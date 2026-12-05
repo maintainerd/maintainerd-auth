@@ -60,7 +60,12 @@ func ValidateAccessToken(tokenString string) (jwtlib.MapClaims, error) {
 // ID token is an authentication receipt for the client, never an authorization
 // credential for a resource server.
 func ValidateAccessTokenWithContext(ctx context.Context, tokenString string) (jwtlib.MapClaims, error) {
-	claims, err := ValidateTokenWithContext(ctx, tokenString)
+	return Validator{}.ValidateAccessToken(ctx, tokenString)
+}
+
+// ValidateAccessToken is ValidateAccessTokenWithContext with the validator's clock.
+func (v Validator) ValidateAccessToken(ctx context.Context, tokenString string) (jwtlib.MapClaims, error) {
+	claims, err := v.ValidateToken(ctx, tokenString)
 	if err != nil {
 		return nil, err
 	}

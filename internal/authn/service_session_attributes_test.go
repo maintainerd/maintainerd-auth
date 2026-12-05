@@ -29,7 +29,7 @@ func TestCreateSessionWithPolicy_RecordsAuthenticationFacts(t *testing.T) {
 		},
 	}
 
-	svc := NewSessionService(repo).(*sessionService)
+	svc := NewSessionService(nil, repo).(*sessionService)
 	_, err := svc.CreateSessionWithPolicy(
 		context.Background(), 1, 1, "203.0.113.7", "Mozilla/5.0",
 		secpolicy.EffectiveSessionPolicy{IdleTimeoutSeconds: 600, AbsoluteTimeoutSeconds: 7200},
@@ -66,7 +66,7 @@ func TestCreateSessionWithPolicy_DefaultsACRWhenUnset(t *testing.T) {
 		},
 	}
 
-	svc := NewSessionService(repo).(*sessionService)
+	svc := NewSessionService(nil, repo).(*sessionService)
 	_, err := svc.CreateSessionWithPolicy(
 		context.Background(), 1, 1, "", "",
 		secpolicy.EffectiveSessionPolicy{IdleTimeoutSeconds: 600, AbsoluteTimeoutSeconds: 7200},

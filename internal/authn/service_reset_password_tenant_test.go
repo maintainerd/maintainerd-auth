@@ -23,7 +23,7 @@ func TestResetPassword_LinkFromAnotherTenantIsRefused(t *testing.T) {
 	mock.ExpectRollback()
 
 	writes := 0
-	svc := NewResetPasswordService(db, &mockUserRepo{
+	svc := NewResetPasswordService(db, nil, &mockUserRepo{
 		findByIDFn: func(_ any, _ ...string) (*User, error) {
 			return &User{UserID: userID, UserUUID: uuid.New(), TenantID: 7, Status: shared.StatusActive, Email: "u@test.com"}, nil
 		},

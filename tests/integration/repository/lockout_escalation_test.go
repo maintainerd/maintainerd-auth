@@ -41,7 +41,7 @@ func expireLock(t *testing.T, tenant int64, identifier string) {
 // is level × base, capped at max_lockout_duration.
 func TestLockout_ProgressiveEscalationIsCapped(t *testing.T) {
 	a := seedTenant(t)
-	repo := authn.NewUserLockoutRepository(env.DB)
+	repo := authn.NewUserLockoutRepository(env.DB, nil)
 	ctx := context.Background()
 	rules := authn.LockoutRules{MaxAttempts: 2, BaseDuration: time.Minute, ObservationWindow: time.Hour,
 		Progressive: true, MaxDuration: 3 * time.Minute, ProgressionReset: time.Hour, AutoUnlock: true}
@@ -84,7 +84,7 @@ func TestLockout_ProgressiveEscalationIsCapped(t *testing.T) {
 // timed lock and a permanent (auto_unlock=false) lock alone.
 func TestLockout_ResetExpiredLockoutsClearsOnlyExpired(t *testing.T) {
 	a := seedTenant(t)
-	repo := authn.NewUserLockoutRepository(env.DB)
+	repo := authn.NewUserLockoutRepository(env.DB, nil)
 	ctx := context.Background()
 	timed := authn.LockoutRules{MaxAttempts: 1, BaseDuration: 15 * time.Minute, ObservationWindow: time.Hour, AutoUnlock: true}
 	permanent := timed

@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"strings"
+
+	"github.com/maintainerd/maintainerd-auth/internal/platform/clock"
 )
 
 // AccessTokenRequest is what a flow decides about an access token. The minter
@@ -31,10 +33,13 @@ type AccessTokenRequest struct {
 
 // Minter is the one component that issues access tokens. Domains consume it
 // through an AccessTokenMinter interface in their deps.go.
-type Minter struct{}
+// Clock stamps iat/nbf/exp; nil is the wall clock.
+type Minter struct {
+	Clock clock.Clock
+}
 
 // MintAccessToken applies the issuer and audience rules and signs the token.
-func (Minter) MintAccessToken(ctx context.Context, req AccessTokenRequest) (string, error) {
+func (m Minter) MintAccessToken(ctx context.Context, req AccessTokenRequest) (string, error) {
 	aud := req.Audience
 	if aud == "" {
 		aud = req.ClientID
@@ -44,6 +49,9 @@ func (Minter) MintAccessToken(ctx context.Context, req AccessTokenRequest) (stri
 		opts = *req.Options
 	}
 	opts.TenantUUID = req.TenantUUID
+	if opts.Clock == nil {
+		opts.Clock = m.Clock
+	}
 	return GenerateAccessTokenWithOptionsContext(ctx, req.Subject, req.Scope, TokenIssuerPtr(req.ClientDomain), aud, req.ClientID, req.Realm, &opts)
 }
 

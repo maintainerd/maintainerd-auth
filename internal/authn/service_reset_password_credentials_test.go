@@ -37,7 +37,7 @@ func resetWithSessionPolicy(t *testing.T, revokeSessions bool, refresh *recordin
 	settings := &mockSecuritySettingRepo{findDefaultByTenantIDFn: func(int64) (*secpolicy.SecuritySetting, error) {
 		return &secpolicy.SecuritySetting{SessionConfig: datatypes.JSON([]byte(sessionCfg))}, nil
 	}}
-	svc := NewResetPasswordService(db, &mockUserRepo{
+	svc := NewResetPasswordService(db, nil, &mockUserRepo{
 		findByIDFn: func(any, ...string) (*User, error) {
 			return &User{UserID: userID, UserUUID: uuid.New(), Status: shared.StatusActive, Username: "reset-user", Email: "reset-user@example.com"}, nil
 		},

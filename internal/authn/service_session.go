@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/lib/pq"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/clock"
 	"github.com/maintainerd/maintainerd-auth/internal/secpolicy"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
@@ -49,6 +50,7 @@ type RefreshTokenRevoker interface {
 }
 
 type sessionService struct {
+	clock          clock.Clock
 	sessionRepo    UserSessionRepository
 	refreshRevoker RefreshTokenRevoker // optional; nil disables refresh revocation
 }
@@ -56,8 +58,8 @@ type sessionService struct {
 // NewSessionService builds the session service. refreshRevoker is variadic so
 // existing callers and tests that do not care about OAuth refresh tokens keep
 // compiling; when omitted, refresh revocation is skipped.
-func NewSessionService(sessionRepo UserSessionRepository, refreshRevoker ...RefreshTokenRevoker) SessionService {
-	s := &sessionService{sessionRepo: sessionRepo}
+func NewSessionService(clk clock.Clock, sessionRepo UserSessionRepository, refreshRevoker ...RefreshTokenRevoker) SessionService {
+	s := &sessionService{clock: clk, sessionRepo: sessionRepo}
 	if len(refreshRevoker) > 0 {
 		s.refreshRevoker = refreshRevoker[0]
 	}
@@ -181,7 +183,7 @@ func (s *sessionService) CreateSessionWithPolicy(ctx context.Context, userID, te
 	defer span.End()
 	span.SetAttributes(attribute.Int64("user.id", userID))
 
-	now := time.Now()
+	now := clock.Now(s.clock)
 	if policy.IdleTimeoutSeconds <= 0 {
 		policy.IdleTimeoutSeconds = defaultIdleTimeoutSeconds
 	}
@@ -302,7 +304,7 @@ func (s *sessionService) ValidateAndTouch(ctx context.Context, sessionUUID uuid.
 		return apperror.NewUnauthorized("session not found or has been revoked")
 	}
 
-	now := time.Now()
+	now := clock.Now(s.clock)
 
 	if !sess.ExpiresAt.IsZero() && now.After(sess.ExpiresAt) {
 		_ = s.sessionRepo.RevokeByUUID(ctx, userID, sessionUUID, "session_expired")

@@ -5,9 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"time"
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/clock"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/email"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
 	"github.com/maintainerd/maintainerd-auth/internal/secpolicy"
@@ -24,6 +24,7 @@ type ResetPasswordService interface {
 }
 
 type resetPasswordService struct {
+	clock               clock.Clock
 	db                  *gorm.DB
 	userRepo            UserRepository
 	userTokenRepo       UserTokenRepository
@@ -70,6 +71,7 @@ func SetResetTrustedDeviceRevoker(svc ResetPasswordService, r TrustedDeviceRevok
 
 func NewResetPasswordService(
 	db *gorm.DB,
+	clk clock.Clock,
 	userRepo UserRepository,
 	userTokenRepo UserTokenRepository,
 	clientRepo ClientRepository,
@@ -80,6 +82,7 @@ func NewResetPasswordService(
 	refreshRevoker ...RefreshTokenRevoker,
 ) ResetPasswordService {
 	s := &resetPasswordService{
+		clock:               clk,
 		db:                  db,
 		userRepo:            userRepo,
 		userTokenRepo:       userTokenRepo,
@@ -133,7 +136,7 @@ func (s *resetPasswordService) ResetPassword(ctx context.Context, token, newPass
 			return apperror.NewInternal("failed to hash password", txErr)
 		}
 
-		now := time.Now()
+		now := clock.Now(s.clock)
 		// Update user password using the base repository method
 		_, txErr = txUserRepo.UpdateByID(ctx, user.UserID, map[string]any{
 			"password":                      string(hashedPassword),
@@ -240,7 +243,7 @@ func (s *resetPasswordService) ResetPassword(ctx context.Context, token, newPass
 			UserID:    failureSubject,
 			Details:   fmt.Sprintf("Password reset failed: %v", err),
 			Severity:  "HIGH",
-			Timestamp: time.Now(),
+			Timestamp: clock.Now(s.clock),
 		})
 		return nil, err
 	}
@@ -251,7 +254,7 @@ func (s *resetPasswordService) ResetPassword(ctx context.Context, token, newPass
 		UserID:    user.UserUUID.String(),
 		Details:   "Password reset completed successfully",
 		Severity:  "INFO",
-		Timestamp: time.Now(),
+		Timestamp: clock.Now(s.clock),
 	})
 
 	// A completed reset is account recovery, so it unlocks the account —
@@ -320,7 +323,7 @@ func (s *resetPasswordService) findResetAccount(ctx context.Context, tx *gorm.DB
 		return nil, nil, nil, apperror.NewUnauthorized("invalid or expired reset token")
 	}
 	userToken := &tokens[0]
-	if userToken.ExpiresAt != nil && time.Now().After(*userToken.ExpiresAt) {
+	if userToken.ExpiresAt != nil && clock.Now(s.clock).After(*userToken.ExpiresAt) {
 		return nil, nil, nil, apperror.NewUnauthorized("reset token has expired")
 	}
 	if userToken.IsRevoked {

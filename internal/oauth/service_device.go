@@ -10,6 +10,7 @@ import (
 
 	"github.com/maintainerd/maintainerd-auth/internal/authevent"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/clock"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/email"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
@@ -58,6 +59,7 @@ type OAuthDeviceService interface {
 }
 
 type oauthDeviceService struct {
+	clock               clock.Clock
 	db                  *gorm.DB
 	clientRepo          ClientRepository
 	deviceCodeRepo      OAuthDeviceCodeRepository
@@ -72,6 +74,7 @@ type oauthDeviceService struct {
 // NewOAuthDeviceService creates a new OAuthDeviceService.
 func NewOAuthDeviceService(
 	db *gorm.DB,
+	clk clock.Clock,
 	clientRepo ClientRepository,
 	deviceCodeRepo OAuthDeviceCodeRepository,
 	userRepo UserRepository,
@@ -86,6 +89,7 @@ func NewOAuthDeviceService(
 		settings = securitySettingRepo[0]
 	}
 	return &oauthDeviceService{
+		clock:               clk,
 		db:                  db,
 		clientRepo:          clientRepo,
 		deviceCodeRepo:      deviceCodeRepo,
@@ -148,7 +152,7 @@ func (s *oauthDeviceService) Authorize(ctx context.Context, req OAuthDeviceAutho
 		Audience:       ptr.PtrOrNil(apiAudience),
 		Status:         DeviceCodeStatusPending,
 		Interval:       devicePollInterval,
-		ExpiresAt:      time.Now().Add(deviceCodeTTL),
+		ExpiresAt:      clock.Now(s.clock).Add(deviceCodeTTL),
 	}
 
 	if _, err := s.deviceCodeRepo.Create(ctx, deviceCode); err != nil {
@@ -217,7 +221,7 @@ func (s *oauthDeviceService) VerifyUserCode(ctx context.Context, req OAuthDevice
 	if record == nil {
 		return apperror.NewOAuthInvalidGrant("invalid or expired user_code")
 	}
-	if record.IsExpired() {
+	if record.IsExpired(clock.Now(s.clock)) {
 		_ = s.deviceCodeRepo.UpdateStatus(ctx, record.OAuthDeviceCodeID, DeviceCodeStatusExpired, nil)
 		return apperror.NewOAuthInvalidGrant("user_code has expired")
 	}
@@ -258,7 +262,7 @@ func (s *oauthDeviceService) DescribeUserCode(ctx context.Context, req OAuthDevi
 	if err != nil {
 		return nil, apperror.NewOAuthServerError("an unexpected error occurred")
 	}
-	if record == nil || record.IsExpired() {
+	if record == nil || record.IsExpired(clock.Now(s.clock)) {
 		return nil, apperror.NewOAuthInvalidGrant("invalid or expired user_code")
 	}
 	if oerr := authorizeDeviceActor(record, tenantID); oerr != nil {
@@ -339,7 +343,7 @@ func (s *oauthDeviceService) ExchangeToken(ctx context.Context, req OAuthDeviceT
 		return nil, apperror.NewOAuthInvalidGrant("device_code does not belong to this client")
 	}
 
-	if record.IsExpired() || record.Status == DeviceCodeStatusExpired {
+	if record.IsExpired(clock.Now(s.clock)) || record.Status == DeviceCodeStatusExpired {
 		return nil, &apperror.OAuthError{
 			Code:        "expired_token",
 			Description: "the device_code has expired; restart the device authorization flow",
@@ -348,7 +352,7 @@ func (s *oauthDeviceService) ExchangeToken(ctx context.Context, req OAuthDeviceT
 	}
 
 	// Enforce slow-down: if the client is polling too quickly, return slow_down.
-	if record.LastPollAt != nil && time.Since(*record.LastPollAt) < time.Duration(record.Interval)*time.Second {
+	if record.LastPollAt != nil && clock.Now(s.clock).Sub(*record.LastPollAt) < time.Duration(record.Interval)*time.Second {
 		_ = s.deviceCodeRepo.UpdateLastPollAt(ctx, record.OAuthDeviceCodeID)
 		return nil, &apperror.OAuthError{
 			Code:        "slow_down",

@@ -75,10 +75,10 @@ func (o *OAuthRefreshToken) BeforeCreate(_ *gorm.DB) error {
 	return nil
 }
 
-func (o *OAuthRefreshToken) IsExpired() bool {
-	return time.Now().After(o.ExpiresAt)
+func (o *OAuthRefreshToken) IsExpired(now time.Time) bool {
+	return now.After(o.ExpiresAt)
 }
 
-func (o *OAuthRefreshToken) IsActive() bool {
-	return !o.IsRevoked && !o.IsExpired()
+func (o *OAuthRefreshToken) IsActive(now time.Time) bool {
+	return !o.IsRevoked && !o.IsExpired(now)
 }

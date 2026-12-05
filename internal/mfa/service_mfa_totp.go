@@ -8,6 +8,7 @@ import (
 
 	"github.com/maintainerd/maintainerd-auth/internal/authevent"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/clock"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/email"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
@@ -130,7 +131,7 @@ func (s *mfaService) FinishTOTPEnrollment(ctx context.Context, userID int64, cod
 	if period <= 0 {
 		period = totpPeriod
 	}
-	_, valid, validationErr := validateTOTPAndStep(code, dec, time.Now(), digits, period)
+	_, valid, validationErr := validateTOTPAndStep(code, dec, clock.Now(s.clock), digits, period)
 	if validationErr != nil {
 		span.RecordError(validationErr)
 		return nil, apperror.NewValidation("invalid TOTP code")
@@ -146,7 +147,7 @@ func (s *mfaService) FinishTOTPEnrollment(ctx context.Context, userID int64, cod
 	}
 
 	// Mark the user as having TOTP enabled.
-	now := time.Now()
+	now := clock.Now(s.clock)
 	// The sync_totp_flag trigger also maintains these on the is_enabled UPDATE
 	// above; this explicit write is a belt-and-suspenders on the same values.
 	if err := s.db.Model(&User{}).Where("user_id = ?", userID).
@@ -205,7 +206,7 @@ func (s *mfaService) VerifyTOTP(ctx context.Context, userID int64, code string) 
 	if period <= 0 {
 		period = totpPeriod
 	}
-	step, valid, validationErr := validateTOTPAndStep(code, dec, time.Now(), digits, period)
+	step, valid, validationErr := validateTOTPAndStep(code, dec, clock.Now(s.clock), digits, period)
 	if validationErr != nil {
 		span.RecordError(validationErr)
 		return false, apperror.NewValidation("invalid TOTP code")

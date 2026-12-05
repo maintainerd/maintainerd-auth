@@ -37,7 +37,7 @@ func newOAuthTokenSvc(
 	userIdentityRepo *mockUserIdentityRepo,
 	authEventSvc *mockAuthEventService,
 ) OAuthTokenService {
-	return NewOAuthTokenService(db, clientRepo, authCodeRepo, refreshTokenRepo, userRepo, userIdentityRepo, authEventSvc, cache.NopJTIDenylister{}, jwt.Minter{})
+	return NewOAuthTokenService(db, nil, clientRepo, authCodeRepo, refreshTokenRepo, userRepo, userIdentityRepo, authEventSvc, cache.NopJTIDenylister{}, jwt.Minter{})
 }
 
 type recordingJTIDenylister struct {
@@ -1669,7 +1669,7 @@ func TestOAuthTokenService_Exchange_ClientCredentials(t *testing.T) {
 		mock.ExpectQuery(`FROM "services"`).WillReturnRows(sqlmock.NewRows([]string{"service_id", "name", "status"}).AddRow(42, "serviceA", "active"))
 
 		// The tenant's token policy does not ask for tenant_id.
-		svc := NewOAuthTokenService(db, &mockClientRepo{}, &mockOAuthAuthCodeRepo{}, &mockOAuthRefreshTokenRepo{}, &mockUserRepo{},
+		svc := NewOAuthTokenService(db, nil, &mockClientRepo{}, &mockOAuthAuthCodeRepo{}, &mockOAuthRefreshTokenRepo{}, &mockUserRepo{},
 			&mockUserIdentityRepo{findByUserIDAndClientIDFn: func(_, _ int64) (*UserIdentity, error) { return nil, nil }},
 			&mockAuthEventService{}, cache.NopJTIDenylister{}, jwt.Minter{},
 			tokenPolicyRepo{config: datatypes.JSON(`{"additional_access_token_claims":["roles"]}`)})

@@ -50,7 +50,7 @@ func TestSessionService_RevokeScopesRefreshTokens(t *testing.T) {
 			},
 			revokeByUUIDFn: func(int64, uuid.UUID, string) error { return nil },
 		}
-		svc := NewSessionService(repo, revoker)
+		svc := NewSessionService(nil, repo, revoker)
 
 		require.NoError(t, svc.RevokeSession(ctx, userID, sessionUUID))
 
@@ -64,7 +64,7 @@ func TestSessionService_RevokeScopesRefreshTokens(t *testing.T) {
 		repo := &mockUserSessionRepo{
 			revokeAllByUserIDFn: func(int64, string) error { return nil },
 		}
-		svc := NewSessionService(repo, revoker)
+		svc := NewSessionService(nil, repo, revoker)
 
 		require.NoError(t, svc.RevokeAllSessions(ctx, userID, "user_revoke"))
 
@@ -82,7 +82,7 @@ func TestSessionService_RevokeScopesRefreshTokens(t *testing.T) {
 			},
 			revokeByUUIDFn: func(int64, uuid.UUID, string) error { return nil },
 		}
-		svc := NewSessionService(repo, revoker)
+		svc := NewSessionService(nil, repo, revoker)
 
 		// The session row is already gone, which is what actually ends the login.
 		// Reporting a failure here would tell the user logout did not work when it
@@ -94,6 +94,6 @@ func TestSessionService_RevokeScopesRefreshTokens(t *testing.T) {
 		repo := &mockUserSessionRepo{
 			revokeAllByUserIDFn: func(int64, string) error { return nil },
 		}
-		assert.NoError(t, NewSessionService(repo).RevokeAllSessions(ctx, userID, "logout"))
+		assert.NoError(t, NewSessionService(nil, repo).RevokeAllSessions(ctx, userID, "logout"))
 	})
 }

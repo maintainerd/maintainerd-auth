@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/clock"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
@@ -30,7 +31,7 @@ func (s *mfaService) TrustedDeviceValid(ctx context.Context, userID, tenantID in
 	if s.db == nil || strings.TrimSpace(token) == "" {
 		return false, nil
 	}
-	now := time.Now()
+	now := clock.Now(s.clock)
 	hash := crypto.HashAuthorizationCode(strings.TrimSpace(token))
 	var rec trustedDeviceRecord
 	err := s.db.WithContext(ctx).
@@ -69,7 +70,7 @@ func (s *mfaService) IssueTrustedDevice(ctx context.Context, userID, tenantID in
 		return "", apperror.NewInternal("trusted device token generation failed", err)
 	}
 
-	now := time.Now()
+	now := clock.Now(s.clock)
 	ip := middleware.ClientIPFromContext(ctx)
 	fingerprint := deviceFingerprint(userID, deviceID, middleware.UserAgentFromContext(ctx))
 	rec := &trustedDeviceRecord{

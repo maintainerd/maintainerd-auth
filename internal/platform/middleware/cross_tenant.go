@@ -3,6 +3,7 @@ package middleware
 import (
 	"context"
 	"net/http"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -129,7 +130,7 @@ func AuthorizeCrossTenant(ctx context.Context, action string, targetTenantID int
 	if err := in.policy.AllowOnTenant(ctx, principal, action, targetTenantID); err != nil {
 		return ctx, err
 	}
-	if auth.User != nil && in.mutating && (claims == nil || claims.ACR != jwt.ACRLevel2 || !StepUpIsFresh(claims, DefaultStepUpTTLSeconds)) {
+	if auth.User != nil && in.mutating && (claims == nil || claims.ACR != jwt.ACRLevel2 || !StepUpIsFresh(claims, DefaultStepUpTTLSeconds, time.Now())) {
 		return ctx, apperror.NewForbidden("step-up authentication required")
 	}
 	AuditTrailFromContext(ctx).SetTarget(targetTenantID)

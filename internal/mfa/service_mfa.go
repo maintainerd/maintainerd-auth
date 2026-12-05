@@ -278,7 +278,7 @@ func (s *mfaService) GetMFAPolicy(ctx context.Context, tenantID int64) (*MFAPoli
 	}
 	setting, err := s.secSettingRepo.FindByTenantID(ctx, tenantID)
 	if err != nil || setting == nil {
-		return defaultMFAPolicy(), nil
+		return defaultMFAPolicy(), nil //nolint:nilerr // an unreadable policy row falls back to the default policy (flagged in TST-024)
 	}
 	policy := defaultMFAPolicy()
 	var raw struct {
@@ -288,7 +288,7 @@ func (s *mfaService) GetMFAPolicy(ctx context.Context, tenantID int64) (*MFAPoli
 		AllowedMethods []string `json:"allowed_methods"`
 	}
 	if err := json.Unmarshal(setting.MFAConfig, &raw); err != nil {
-		return defaultMFAPolicy(), nil
+		return defaultMFAPolicy(), nil //nolint:nilerr // a malformed mfa_config falls back to the default policy (flagged in TST-024)
 	}
 	if raw.Required != nil {
 		policy.Required = *raw.Required

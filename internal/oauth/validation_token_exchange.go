@@ -19,10 +19,10 @@ func (r *OAuthTokenExchangeRequestDTO) Validate() error {
 	r.SubjectIssuer = security.SanitizeInput(r.SubjectIssuer)
 
 	const (
-		tokenTypeAccessToken  = "urn:ietf:params:oauth:token-type:access_token"
-		tokenTypeRefreshToken = "urn:ietf:params:oauth:token-type:refresh_token"
-		tokenTypeIDToken      = "urn:ietf:params:oauth:token-type:id_token"
-		tokenTypeJWT          = "urn:ietf:params:oauth:token-type:jwt"
+		tokenTypeAccessToken  = "urn:ietf:params:oauth:token-type:access_token"  // #nosec G101 -- a protocol identifier or name, not a credential
+		tokenTypeRefreshToken = "urn:ietf:params:oauth:token-type:refresh_token" // #nosec G101 -- a protocol identifier or name, not a credential
+		tokenTypeIDToken      = "urn:ietf:params:oauth:token-type:id_token"      // #nosec G101 -- a protocol identifier or name, not a credential
+		tokenTypeJWT          = "urn:ietf:params:oauth:token-type:jwt"           // #nosec G101 -- a protocol identifier or name, not a credential
 	)
 
 	return validation.ValidateStruct(r,

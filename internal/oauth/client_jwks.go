@@ -125,7 +125,7 @@ func fetchClientJWKS(rawURI string) ([]byte, error) {
 		return entry.raw, nil
 	}
 
-	resp, err := clientJWKSHTTPClient.Get(uri)
+	resp, err := clientJWKSHTTPClient.Get(uri) //nolint:noctx // shortcut: no request context reaches client authentication (see authentication.go); the client carries its own timeout
 	if err != nil {
 		return nil, fmt.Errorf("jwks_uri fetch failed")
 	}

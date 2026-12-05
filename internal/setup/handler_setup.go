@@ -23,7 +23,7 @@ func NewSetupHandler(setupService SetupService) *SetupHandler {
 }
 
 // SetupTokenHeader carries SETUP_BOOTSTRAP_TOKEN on REST setup mutations.
-const SetupTokenHeader = "X-Setup-Token"
+const SetupTokenHeader = "X-Setup-Token" // #nosec G101 -- a header name, not a credential
 
 // guardSetupMutation decides whether a REST setup mutation may run and answers
 // the request itself when it may not (Keycloak's bootstrap-admin model):

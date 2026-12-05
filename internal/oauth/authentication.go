@@ -121,7 +121,7 @@ func clientHasGrant(client *Client, grantType string) bool {
 }
 
 const (
-	assertionTypeJWTBearer = "urn:ietf:params:oauth:client-assertion-type:jwt-bearer"
+	assertionTypeJWTBearer = "urn:ietf:params:oauth:client-assertion-type:jwt-bearer" // #nosec G101 -- a protocol identifier or name, not a credential
 	assertionMaxAge        = 5 * time.Minute
 	// assertionClockSkew is the only slack allowed on an assertion's time claims.
 	// It used to be assertionMaxAge, handed to jwtlib.WithLeeway, which does not

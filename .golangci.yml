@@ -7,3 +7,23 @@ linters:
   enable:
     - govet
     - staticcheck
+    # TST-024 case 8: clean on non-test code; each deliberate exception carries
+    # a //nolint:<linter> // <reason>. gosec runs as its own CI step.
+    - bodyclose
+    - noctx
+    - nilerr
+    - exhaustive
+    - sqlclosecheck
+    - rowserrcheck
+  settings:
+    exhaustive:
+      # A default branch is a deliberate catch-all, not a missed case.
+      default-signifies-exhaustive: true
+  exclusions:
+    rules:
+      # Tests drive httptest servers and in-process listeners: the background
+      # context and an unread body are deliberate there.
+      - path: _test\.go
+        linters:
+          - bodyclose
+          - noctx

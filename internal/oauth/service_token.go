@@ -824,7 +824,7 @@ func (s *oauthTokenService) revokeAccessToken(ctx context.Context, rawToken stri
 
 	claims, err := oauthTokenValidateTokenWithContext(ctx, rawToken)
 	if err != nil || claims == nil {
-		return nil
+		return nil //nolint:nilerr // RFC 7009 2.2: an invalid token is not a revocation error
 	}
 
 	// A DPoP-bound access token carries token_type "DPoP" (RFC 9449 §6.1), so an

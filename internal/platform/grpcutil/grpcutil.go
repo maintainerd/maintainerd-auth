@@ -66,9 +66,9 @@ func Pagination(req *authv1.Pagination) pagination.PaginationRequestDTO {
 // (pagination.TotalOmitted) sets total_omitted and leaves the totals 0.
 func PageProto(total int64, page, limit, totalPages int) *authv1.PageMetadata {
 	if total == pagination.TotalOmitted {
-		return &authv1.PageMetadata{Page: int32(page), Limit: int32(limit), TotalOmitted: true}
+		return &authv1.PageMetadata{Page: int32(page), Limit: int32(limit), TotalOmitted: true} // #nosec G115 -- page and limit come from int32 request fields (limit <= pagination.MaxPageSize); totalPages <= page count of a COUNT
 	}
-	return &authv1.PageMetadata{Total: total, Page: int32(page), Limit: int32(limit), TotalPages: int32(totalPages)}
+	return &authv1.PageMetadata{Total: total, Page: int32(page), Limit: int32(limit), TotalPages: int32(totalPages)} // #nosec G115 -- page and limit come from int32 request fields (limit <= pagination.MaxPageSize); totalPages <= page count of a COUNT
 }
 
 // IncludeTotalUnaryInterceptor is REST's include_total=false for gRPC (D2):

@@ -9,7 +9,7 @@ type requestContextKey string
 
 const (
 	registrationCaptchaTokenKey requestContextKey = "registration_captcha_token"
-	loginTrustedDeviceTokenKey  requestContextKey = "login_trusted_device_token"
+	loginTrustedDeviceTokenKey  requestContextKey = "login_trusted_device_token" // #nosec G101 -- a context key name, not a credential
 	loginRememberDeviceKey      requestContextKey = "login_remember_device"
 	loginDeviceIDKey            requestContextKey = "login_device_id"
 	publicAuthSurfaceKey        requestContextKey = "public_auth_surface"

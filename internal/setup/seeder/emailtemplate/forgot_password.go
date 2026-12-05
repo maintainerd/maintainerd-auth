@@ -1,5 +1,6 @@
 package emailtemplate
 
+// #nosec G101 -- email template markup, not a credential
 const ForgotPasswordEmailHTML = `<!DOCTYPE html>
 <html>
 <body style="font-family: Arial, sans-serif; text-align: center;">

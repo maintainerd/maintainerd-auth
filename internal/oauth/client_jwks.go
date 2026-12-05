@@ -59,9 +59,9 @@ func clientJWKSResolveAndValidate(ctx context.Context, network, addr string) (ne
 		return nil, fmt.Errorf("jwks_uri transport: no addresses resolved")
 	}
 	for _, ipAddr := range ips {
-		// The shared outbound block-list, except loopback: validateClientJWKSURI
-		// permits an http loopback jwks_uri for local development.
-		if !ipAddr.IP.IsLoopback() && security.IsDisallowedOutboundIP(ipAddr.IP) {
+		// The shared outbound policy: loopback only in development or when an
+		// operator allow-listed it (D4, TST-006 case 7).
+		if security.IsDisallowedOutbound(host, ipAddr.IP) {
 			return nil, fmt.Errorf("jwks_uri resolves to a restricted address")
 		}
 	}
@@ -186,7 +186,7 @@ func validateClientJWKSURI(raw string) error {
 	}
 
 	if ip := net.ParseIP(host); ip != nil {
-		if ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsUnspecified() {
+		if security.IsDisallowedOutbound(host, ip) {
 			return fmt.Errorf("jwks_uri must not point at a private or loopback address")
 		}
 	}

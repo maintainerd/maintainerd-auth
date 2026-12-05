@@ -18,7 +18,9 @@ func newSNSProvider(ctx context.Context, cfg ProviderConfig) (Provider, error) {
 	if err != nil {
 		return nil, fmt.Errorf("sms/sns: load aws config: %w", err)
 	}
-	return &snsProvider{client: sns.NewFromConfig(awsCfg)}, nil
+	// The SNS API call takes the policy-checked client; the credential chain keeps
+	// the SDK default (it may need instance metadata, which the policy never opens).
+	return &snsProvider{client: sns.NewFromConfig(awsCfg, func(o *sns.Options) { o.HTTPClient = httpClient })}, nil
 }
 
 func (p *snsProvider) Send(ctx context.Context, to, body string) error {

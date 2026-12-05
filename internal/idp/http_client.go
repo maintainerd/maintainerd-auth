@@ -65,7 +65,7 @@ func resolveAndValidate(ctx context.Context, network, addr string) (net.Conn, er
 		return nil, fmt.Errorf("idp validated transport: no addresses resolved for %s", host)
 	}
 	for _, ipAddr := range ips {
-		if security.IsDisallowedOutboundIP(ipAddr.IP) {
+		if security.IsDisallowedOutbound(host, ipAddr.IP) {
 			return nil, fmt.Errorf("idp validated transport: %s resolves to a restricted address", host) // never echo the IP (TST-006)
 		}
 	}
@@ -107,7 +107,7 @@ func (t *idpValidatedTransport) RoundTrip(req *http.Request) (*http.Response, er
 		return nil, fmt.Errorf("idp validated transport: host resolution failed for %s: %w", host, err)
 	}
 	for _, ipAddr := range ips {
-		if security.IsDisallowedOutboundIP(ipAddr.IP) {
+		if security.IsDisallowedOutbound(host, ipAddr.IP) {
 			return nil, fmt.Errorf("idp validated transport: %s resolves to a restricted address", host) // never echo the IP (TST-006)
 		}
 	}

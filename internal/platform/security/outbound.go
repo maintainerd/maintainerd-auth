@@ -1,6 +1,57 @@
 package security
 
-import "net"
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net"
+
+	"github.com/maintainerd/maintainerd-auth/internal/platform/outbound"
+)
+
+// outboundLookupIPAddr is the one DNS lookup of DialOutbound; a var so tests
+// can play a rebinding or multi-answer resolver.
+var outboundLookupIPAddr = net.DefaultResolver.LookupIPAddr
+
+// DialOutbound is the pinned dial for a server-side connection: it resolves the
+// host once, refuses if ANY answer is disallowed (so a multi-answer response
+// cannot smuggle a private address), then dials the checked IP literals, never
+// the name, so a second resolution cannot rebind it. Errors never echo the IP.
+func DialOutbound(ctx context.Context, dialer *net.Dialer, network, addr string) (net.Conn, error) {
+	host, port, err := net.SplitHostPort(addr)
+	if err != nil {
+		return nil, fmt.Errorf("outbound dial: invalid address %q: %w", addr, err)
+	}
+	var ips []net.IP
+	if literal := net.ParseIP(host); literal != nil {
+		ips = []net.IP{literal}
+	} else {
+		resolved, rerr := outboundLookupIPAddr(ctx, host)
+		if rerr != nil {
+			return nil, fmt.Errorf("outbound dial: resolve %s: %w", host, rerr)
+		}
+		for _, a := range resolved {
+			ips = append(ips, a.IP)
+		}
+	}
+	if len(ips) == 0 {
+		return nil, fmt.Errorf("outbound dial: no addresses for %s", host)
+	}
+	for _, ip := range ips {
+		if IsDisallowedOutbound(host, ip) {
+			return nil, fmt.Errorf("outbound dial: %s resolves to a restricted address; an operator can open it with OUTBOUND_ALLOWED_HOSTS or OUTBOUND_ALLOWED_CIDRS", host)
+		}
+	}
+	var lastErr error
+	for _, ip := range ips {
+		conn, derr := dialer.DialContext(ctx, network, net.JoinHostPort(ip.String(), port))
+		if derr == nil {
+			return conn, nil
+		}
+		lastErr = derr
+	}
+	return nil, errors.Join(errors.New("outbound dial: no usable address for "+host), lastErr)
+}
 
 // blockedOutboundNets are the unsafe ranges net.IP's helpers do not classify.
 var blockedOutboundNets = func() []*net.IPNet {
@@ -28,17 +79,26 @@ var blockedOutboundNets = func() []*net.IPNet {
 	return nets
 }()
 
-// IsDisallowedOutboundIP reports whether a server-side fetch of a URL someone
-// else chose (webhook delivery, federation issuer discovery/JWKS, client
-// jwks_uri, IdP calls) must refuse to connect to ip: loopback, private,
-// link-local (cloud metadata), multicast, unspecified, reserved, and the IPv6
-// forms that tunnel to an IPv4 address. The single list for every such fetch.
-func IsDisallowedOutboundIP(ip net.IP) bool {
+// IsDisallowedOutboundIP is IsDisallowedOutbound for a destination known only
+// by address (an IP-literal URL, or a check with no host at hand).
+func IsDisallowedOutboundIP(ip net.IP) bool { return IsDisallowedOutbound("", ip) }
+
+// IsDisallowedOutbound reports whether a server-side fetch (webhook delivery,
+// federation discovery/JWKS, client jwks_uri, IdP calls, SMTP, SMS) must refuse
+// to connect to ip, reached as host: loopback, private, link-local (cloud
+// metadata), CGNAT, multicast, unspecified, reserved, and the IPv6 forms that
+// tunnel to an IPv4 address. The single list for every such fetch. The
+// deployment policy (OUTBOUND_ALLOWED_CIDRS / OUTBOUND_ALLOWED_HOSTS, loopback
+// in development) may open some of it, never a cloud metadata address (D4).
+func IsDisallowedOutbound(host string, ip net.IP) bool {
 	if ip == nil {
 		return true
 	}
 	if v4 := ip.To4(); v4 != nil {
 		ip = v4 // ::ffff:a.b.c.d is a.b.c.d
+	}
+	if outbound.Current().Opens(host, ip) {
+		return false
 	}
 	if ip.IsLoopback() || ip.IsPrivate() || ip.IsUnspecified() ||
 		ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() ||

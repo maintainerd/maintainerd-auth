@@ -8,15 +8,21 @@ import AuthPageHeading from '@/components/auth/AuthPageHeading'
 import { Button } from '@/components/ui/button'
 import { fetchClientName, oauthEndSessionURL } from '@/services/api/oauth'
 import { useTenant } from '@/hooks/useTenant'
+import { useAuth } from '@/hooks/useAuth'
 
 export default function OAuthEndSessionPage() {
   const { t } = useTranslation()
   const { currentTenant } = useTenant()
   const navigate = useNavigate()
+  const { isAuthenticated } = useAuth()
   // Without an id_token_hint nothing proves the relying party asked for this
   // logout, so the user confirms it first (RP-Initiated Logout 1.0 §2, as
-  // Keycloak does). With a hint, sign out straight away.
-  const [confirmed, setConfirmed] = useState(() => new URLSearchParams(window.location.search).has('id_token_hint'))
+  // Keycloak does). With a hint, sign out straight away. With no session there
+  // is nothing to confirm (the console ends it before coming here); the server
+  // still only follows a post_logout_redirect_uri registered for the client.
+  const [confirmed, setConfirmed] = useState(
+    () => !isAuthenticated || new URLSearchParams(window.location.search).has('id_token_hint'),
+  )
   // Name the app that asked, when it identified itself (UIX-105).
   const clientId = new URLSearchParams(window.location.search).get('client_id')
   const { data: clientName } = useQuery({

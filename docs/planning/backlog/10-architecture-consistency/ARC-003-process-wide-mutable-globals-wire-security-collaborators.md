@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (rows 6, 9–19, 21, 22 and the function seams open; rows 1–5, 7, 8, 20 done; the package-setter ratchet is down to 13) |
+| Status | 🟨 Partial (rows 6, 9–19, 21 and the function seams open; rows 1–5, 7, 8, 20, 22 done; the package-setter ratchet is down to 4) |
 | Type | Architecture · Security-relevant design · Testability |
 | Severity | High |
 | Confidence | Confirmed (the race/ordering risk is inferred from the code shape and was not reproduced) |
@@ -72,7 +72,7 @@ TARGET-ARCHITECTURE R15. Every collaborator is a constructor argument of the mid
 | 19 | `config` secret-manager singleton (`platform/config`, `activeSecretManager`) | config init | n/a | none | ⬜ Todo |
 | 20 | `shared.tenantRefResolver` (`internal/shared/tenant_ref.go:21`) | `internal/app/services.go:259` | `uuid.Nil` / `0` returned (`tenant_ref.go:31-33,53`) | none | ⬜ Todo |
 | 21 | `authn.warnedCaptchaUnenforceableTenants` (`service_register.go:173`) | runtime | n/a | `sync.Map` | 🟨 Partial |
-| 22 | iam package-level setters on interface values `SetPolicyTenantDirectory`, `SetPolicyVersionHistory`, `SetServiceEventService` (`service_policy.go:158,168`, `service_service.go:99`) | `internal/app/services.go:417-426` | silently no-op if the value is not the concrete type | n/a | ⬜ Todo |
+| 22 | iam package-level setters on interface values `SetPolicyTenantDirectory`, `SetPolicyVersionHistory`, `SetServiceEventService` (`service_policy.go:158,168`, `service_service.go:99`) | `internal/app/services.go:417-426` | silently no-op if the value is not the concrete type | n/a | ✅ Done |
 
 ## Checklist — function-variable seams (94 total; production code)
 | # | Package | Seams (declaration lines) | Status |
@@ -148,5 +148,19 @@ Commits 752c00ad, 7d64e93d, d6e64b4d, c9360318 (branch `arc-group-1`). Seven pac
 - Left: the nine iam setters (row 22 and `SetPolicyUserRepository`, `SetPolicyRoleAttachments`, `SetRolePolicyRepositories`, `SetAPIAuthzInvalidator`, `SetServiceAuthzInvalidator`, `SetServiceUserRepository`); their constructors have 37–78 call sites each and belong with the ARC-012 deps-struct pass. Also left: `oauth.SetClientAssertionReplayStore`, `jwt.SetJTIChecker`/`SetKeyRefresher`, and `middleware.SetStepUpTTLReader` (row 9; moving it to the request means a new root middleware on every route, which changes the route golden). Rows 6, 10–19, 21 and the function seams are untouched.
 
 **Tests:** `TestPackageSettersOnlyShrink` allow-list −7. `TestConstructorsTakeNoVariadicDeps` allow-list −3 (`NewResetPasswordService`, `NewTenantMemberService`, `NewTenantService`). Test call sites moved to the deps structs mechanically. Tests that rewired a built service now set the field (same package). Unit: authn, tenant, federation, app, server, cmd/server, tests/arch.
+
+**DB:** none
+
+## Fix 2026-12-05 (arc-group-1, iam)
+Branch `arc-group-1` (third pass, shared with ARC-002 row 1). Row 22 is done, and so are the other six iam setters the previous pass left. All nine package-level type-assertion setters are gone; each collaborator is a field of the service's new deps struct, wired once in `internal/app/services.go`:
+- `SetPolicyTenantDirectory`, `SetPolicyVersionHistory`, `SetPolicyUserRepository`, `SetPolicyRoleAttachments` → `PolicyServiceDeps.TenantDirectory` / `.History` / `.UserRepo` / `.RolePolicyRepo`.
+- `SetServiceEventService`, `SetServiceAuthzInvalidator`, `SetServiceUserRepository` → `ServiceServiceDeps.EventService` / `.AuthzInvalidator` / `.UserRepo`.
+- `SetAPIAuthzInvalidator` → `APIServiceDeps.AuthzInvalidator`.
+- `SetRolePolicyRepositories` → `RoleServiceDeps.PolicyRepo` / `.RolePolicyRepo`.
+- The variadic `eventService`, `authEventService` and `authzInvalidator` arguments became deps fields. The `cacheInvalidator` argument of `NewRoleService` and `NewPermissionService` was accepted and never stored, so it is dropped.
+- Preserved: a nil collaborator keeps its old meaning in each case (no directory → MRN resources refused, no user repo → containment fails closed, no history → history disabled, no role-policy repos → attach/detach fail closed, no invalidator → the no-op one, no auth-event service → the no-op one). The setters skipped a non-matching type, and an unset field is nil.
+- Left: `oauth.SetClientAssertionReplayStore`, `jwt.SetJTIChecker`/`SetKeyRefresher` and `middleware.SetStepUpTTLReader` (the 4 entries left in `TestPackageSettersOnlyShrink`); rows 6, 9–19, 21 and the function seams.
+
+**Tests:** `TestPackageSettersOnlyShrink` allow-list −9. `TestNewIAMServices_WireTheirDeps` checks the deps reach the service, and that an unset invalidator is the no-op one. `TestSetPolicyRoleAttachments` went with the setter it tested. Test call sites moved to the deps structs mechanically, through `mustNew<Kind>Service` helpers that supply a discarding recorder; tests that rewired a built service now set the field (same package). Unit: iam, app, server, cmd/server, tests/arch.
 
 **DB:** none

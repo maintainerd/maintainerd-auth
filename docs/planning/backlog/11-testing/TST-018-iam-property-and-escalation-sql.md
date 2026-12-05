@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (case 14 gRPC half open: `AssignServicePolicy` passes the human actor so containment applies and lets a service principal through by design; the iam gRPC mock drops `actorUserID`, so pinning it needs a mock signature change) |
+| Status | ✅ Done |
 | Type | Test gap |
 | Severity | Medium |
 | Tier | Property · Integration · Unit |
@@ -71,5 +71,14 @@ Cases added (real stack, `tests/integration/escalation_test.go` `TestEscalation_
 No bugs found.
 
 **Tests:** `GOMAXPROCS=2 go test -p 1 -count=1 -tags integration -run TestEscalation_AssignmentSurfaces ./tests/integration/`.
+
+**DB:** none
+
+## Fix 2026-12-05
+Case 14, gRPC half: `tests/integration/escalation_grpc_test.go` `TestEscalation_GRPCServicePolicy`, on the real gRPC surface and interceptor chain (the bufconn seam added for TST-013) against real Postgres, so no mock is involved and the iam gRPC mock's dropped `actorUserID` no longer matters. A tenant user holding `service:policy:assign` and `client:role:create` but not `user:delete` delegates to the tenant's service principal (RFC 8693 `act` token): `AssignServicePolicy` with a policy allowing `user:delete` → PermissionDenied and no `service_policies` row; with a policy allowing `client:role:create` → OK and one row. A bare service principal (no human) attaching the `user:delete` policy succeeds: pinned as the documented design (a service principal's grant is the PDP decision on the RPC). Dropping the `actorUserID` hand-off in `internal/iam/handler_service_grpc.go` would make the first subtest fail.
+
+No bugs found.
+
+**Tests:** `GOMAXPROCS=2 go test -p 1 -count=1 -tags integration -run 'TestEscalation_GRPCServicePolicy' ./tests/integration/`
 
 **DB:** none

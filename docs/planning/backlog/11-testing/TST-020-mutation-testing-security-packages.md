@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (cases 1, 3, 4, 5, 6) |
+| Status | 🟨 Partial (case 1: baseline measured for dpop and crypto only; the other 11 security packages get their first numbers from the nightly job, then need rows; case 6: CODEOWNERS for the waiver file is owner work, there is no `.github/CODEOWNERS`) |
 | Type | CI gate · Test quality |
 | Severity | Medium |
 | Tier | Mutation |
@@ -46,3 +46,18 @@ Left open: cases 1, 3, 4, 5, 6 (gremlins baseline, efficacy gate, operator confi
 
 ## Fix 2026-12-03
 Not advanced. Every remaining case depends on a mutation engine (gremlins or go-mutesting) installed at a pinned version, which cannot be downloaded and verified here. The curated `-overlay` guard mutants (case 2) keep running nightly. Plan: pin `gremlins` by version and checksum in the nightly job, record a per-package baseline, then add the efficacy gate, operator config, diff-scoped PR runs and the waiver file.
+
+## Fix 2026-12-05
+gremlins could not be installed at a pinned, verified version here, so the engine is in-repo: `scripts/mutate` (Go, standard library). It tokenises each non-test file with `go/scanner` (comments and strings are never mutated), applies one operator change at a time and runs the package's tests with `go test -overlay` (the tree is never edited), like the curated runner. Verdicts KILLED / LIVED / NOT COVERED (no test executes the line, from one `-coverprofile` run; not run) / NOT VIABLE (does not compile) / TIMED OUT (3× the clean run, min 60 s; counted as killed). Unit tests `scripts/mutate/main_test.go` (no comment or string is touched; efficacy and waivers).
+- Case 4 (operators): conditionals-negation, conditionals-boundary, increment-decrement, invert-negatives (unary minus dropped), arithmetic-base, invert-logical, remove-self-assignments, all on by default (the operator table in `main.go` is the committed config).
+- Case 1 (baseline): `docs/testing/mutation-baseline.md`, written by `-write`. `./internal/platform/dpop` 48 killed / 0 lived / 2 waived, `./internal/platform/crypto` 45 / 0 / 1: 100 % each after triage. The run took ~5 min for both on this laptop; the larger packages (oauth, authn, middleware) are hour-scale, which this machine must not run.
+- Case 6 (triage): every survivor got a test or a waiver. Tests: `dpop` "iat within the future skew is accepted" (killed `-30*time.Second` → `-30/time.Second`); `crypto` `TestAtRest_MutationSurvivors` (two retired keys, the "no encryption key configured" error, an empty key id is not an envelope). Waivers in `scripts/mutation-waivers.txt` (`file:line:operator  # reason`), each an equivalent mutant: the DPoP age bounds (a nanosecond wall-clock difference is never exactly the bound) and the GCM short-ciphertext bound (a nonce-only value fails `gcm.Open` anyway).
+- Case 3 (gate): nightly `mutation-operators` job, one matrix entry per security package, runs `go run ./scripts/mutate -gate docs/testing/mutation-baseline.md <pkg>`; a baselined package whose efficacy drops fails it. `make mutation-operators PKGS=…` runs the same locally.
+- Case 5 (PR): `ci.yml` `mutation-diff` (pull requests only, `continue-on-error`, not in `ci-gate`): `-diff origin/$GITHUB_BASE_REF` mutates only the changed lines of the security packages and writes the result to the job summary. Packages with no changed lines skip even the coverage run.
+- Case 2 maintenance: the curated guard runner (`make mutation`) had four stale snippets (M12, M13, M15, M16: code moved or changed signature), so the nightly guard job was failing on "STALE". Refreshed; all four KILLED.
+
+Not verified: the nightly and PR jobs were not run in GitHub Actions (YAML parses; the commands are the ones run locally).
+
+**Tests:** `go run ./scripts/mutate -write docs/testing/mutation-baseline.md ./internal/platform/dpop ./internal/platform/crypto`; `python3 scripts/mutation_guards.py M12 M13 M15 M16`; unit `./scripts/mutate ./internal/platform/dpop ./internal/platform/crypto ./tests/arch`.
+
+**DB:** none

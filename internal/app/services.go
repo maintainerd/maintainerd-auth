@@ -390,27 +390,43 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 			newAuthnRegistrationFlowRoleRepoAdapter(db, r.registrationFlowRoleRepo, r.registrationFlowRepo),
 			r.securitySettingRepo,
 		),
-		registrationFlowService:      idp.NewRegistrationFlowService(db, r.registrationFlowRepo, r.registrationFlowRoleRepo, idpRoleRepo, idpClientRepo, idpUserRepo, idpUserRoleRepo, newIDPRegistrationFlowInviteCounter(db), newIDPRolePermissionNameReader(db)),
-		policyService:                iam.NewPolicyService(db, r.policyRepo, r.serviceRepo, r.apiRepo, eventSvc, authEventSvc),
-		securitySettingService:       secpolicy.NewSecuritySettingService(db, r.securitySettingRepo, r.securitySettingsAuditRepo),
-		ipRestrictionRuleService:     secpolicy.NewIPRestrictionRuleService(db, r.ipRestrictionRuleRepo),
-		emailTemplateService:         branding.NewEmailTemplateService(r.emailTemplateRepo),
-		smsTemplateService:           branding.NewSMSTemplateService(r.smsTemplateRepo),
-		brandingService:              branding.NewBrandingService(r.brandingRepo),
-		tenantSettingService:         tenantSettingSvc,
-		emailConfigService:           notifier.NewEmailConfigService(r.emailConfigRepo),
-		smsConfigService:             notifier.NewSMSConfigService(r.smsConfigRepo),
-		webhookEndpointService:       webhook.NewWebhookEndpointService(r.webhookEndpointRepo),
-		authEventService:             authEventSvc,
-		authorizationService:         iam.NewServiceAuthorizationService(r.serviceRepo, r.servicePolicyRepo, r.rolePolicyRepo),
-		oauthAuthorizeService:        oauth.NewOAuthAuthorizeService(db, oauthClientRepo, oauthClientURIRepo, r.oauthAuthCodeRepo, r.oauthConsentGrantRepo, r.oauthConsentChallengeRepo, authEventSvc, oauth.NewOAuthAuthorizeRequestRepository(db), tenantResolver, r.securitySettingRepo),
-		oauthConnectionsService:      oauth.NewOAuthConnectionsService(db, oauthClientRepo, r.securitySettingRepo, branding.NewClientBrandingResolver(db)),
-		oauthTokenService:            oauth.NewOAuthTokenService(db, oauthClientRepo, r.oauthAuthCodeRepo, r.oauthRefreshTokenRepo, oauthUserRepo, oauthUserIdentityRepo, authEventSvc, appCache, tokenMinter, r.securitySettingRepo),
-		oauthConsentService:          oauth.NewOAuthConsentService(r.oauthConsentGrantRepo, r.oauthRefreshTokenRepo, authEventSvc),
-		oauthPARService:              oauth.NewOAuthPARService(db, oauthClientRepo, oauthClientURIRepo, r.oauthPARRequestRepo, authEventSvc, r.securitySettingRepo),
-		oauthDeviceService:           oauth.NewOAuthDeviceService(db, oauthClientRepo, r.oauthDeviceCodeRepo, oauthUserRepo, oauthUserIdentityRepo, r.oauthRefreshTokenRepo, authEventSvc, tokenMinter, r.securitySettingRepo),
-		oauthTokenExchangeService:    oauth.NewOAuthTokenExchangeService(db, oauthClientRepo, oauthUserRepo, authEventSvc, r.tokenExchangeRepo, tokenMinter, r.securitySettingRepo),
-		oauthSessionService:          oauth.NewOAuthSessionService(db, oauthClientRepo, oauthUserRepo, logoutRefreshRepo, authEventSvc),
+		registrationFlowService:  idp.NewRegistrationFlowService(db, r.registrationFlowRepo, r.registrationFlowRoleRepo, idpRoleRepo, idpClientRepo, idpUserRepo, idpUserRoleRepo, newIDPRegistrationFlowInviteCounter(db), newIDPRolePermissionNameReader(db)),
+		policyService:            iam.NewPolicyService(db, r.policyRepo, r.serviceRepo, r.apiRepo, eventSvc, authEventSvc),
+		securitySettingService:   secpolicy.NewSecuritySettingService(db, r.securitySettingRepo, r.securitySettingsAuditRepo),
+		ipRestrictionRuleService: secpolicy.NewIPRestrictionRuleService(db, r.ipRestrictionRuleRepo),
+		emailTemplateService:     branding.NewEmailTemplateService(r.emailTemplateRepo),
+		smsTemplateService:       branding.NewSMSTemplateService(r.smsTemplateRepo),
+		brandingService:          branding.NewBrandingService(r.brandingRepo),
+		tenantSettingService:     tenantSettingSvc,
+		emailConfigService:       notifier.NewEmailConfigService(r.emailConfigRepo),
+		smsConfigService:         notifier.NewSMSConfigService(r.smsConfigRepo),
+		webhookEndpointService:   webhook.NewWebhookEndpointService(r.webhookEndpointRepo),
+		authEventService:         authEventSvc,
+		authorizationService:     iam.NewServiceAuthorizationService(r.serviceRepo, r.servicePolicyRepo, r.rolePolicyRepo),
+		oauthAuthorizeService: oauth.NewOAuthAuthorizeService(db, oauthClientRepo, oauthClientURIRepo, r.oauthAuthCodeRepo, r.oauthConsentGrantRepo, r.oauthConsentChallengeRepo, authEventSvc, oauth.NewOAuthAuthorizeRequestRepository(db), tenantResolver, oauth.BrokerDeps{
+			// The broker flow (idp_hint → upstream provider) resolves providers and
+			// users through the federation service without importing idp.
+			Providers: &oauthBrokerProviderResolver{federation: federationSvc},
+			Callbacks: &oauthBrokerCallbackResolver{federation: federationSvc},
+			// A tenant or client that requires MFA gets the login MFA step after a
+			// federated sign-in (OAU-006).
+			MFA: &oauthBrokerMFAChallenger{login: loginSvc},
+			// BrokerResume validates confirmed account-link tokens.
+			AccountLinks: &accountLinkVerifierAdapter{repo: r.accountLinkRequestRepo},
+		}, r.securitySettingRepo),
+		oauthConnectionsService: oauth.NewOAuthConnectionsService(db, oauthClientRepo, r.securitySettingRepo, branding.NewClientBrandingResolver(db)),
+		oauthTokenService:       oauth.NewOAuthTokenService(db, oauthClientRepo, r.oauthAuthCodeRepo, r.oauthRefreshTokenRepo, oauthUserRepo, oauthUserIdentityRepo, authEventSvc, appCache, tokenMinter, r.securitySettingRepo),
+		oauthConsentService:     oauth.NewOAuthConsentService(r.oauthConsentGrantRepo, r.oauthRefreshTokenRepo, authEventSvc),
+		oauthPARService:         oauth.NewOAuthPARService(db, oauthClientRepo, oauthClientURIRepo, r.oauthPARRequestRepo, authEventSvc, r.securitySettingRepo),
+		oauthDeviceService:      oauth.NewOAuthDeviceService(db, oauthClientRepo, r.oauthDeviceCodeRepo, oauthUserRepo, oauthUserIdentityRepo, r.oauthRefreshTokenRepo, authEventSvc, tokenMinter, r.securitySettingRepo),
+		oauthTokenExchangeService: oauth.NewOAuthTokenExchangeService(db, oauthClientRepo, oauthUserRepo, authEventSvc, r.tokenExchangeRepo,
+			// RFC 8693 with subject_issuer: an upstream IdP's token exchanged at
+			// /oauth/token (IDP-029).
+			&oauthUpstreamTokenExchanger{federation: federationSvc}, tokenMinter, r.securitySettingRepo),
+		oauthSessionService: oauth.NewOAuthSessionService(db, oauthClientRepo, oauthUserRepo, logoutRefreshRepo, authEventSvc,
+			// OIDC Back-Channel Logout §2.6: a logout token's jti is single-use
+			// across replicas, held in the store access-token revocation uses.
+			appCache),
 		oauthCIBAService:             oauth.NewOAuthCIBAService(db, oauthClientRepo, r.oauthCIBARequestRepo, oauthUserRepo, oauthUserIdentityRepo, r.oauthRefreshTokenRepo, authEventSvc, tokenMinter, r.securitySettingRepo),
 		oauthRegisterService:         oauth.NewOAuthRegisterService(db, oauthClientRepo, oauthClientURIRepo, oauthTenantRepo, authEventSvc),
 		accountService:               user.NewAccountService(db, r.userRepo, r.userTokenRepo, r.profileRepo, r.userSettingRepo, userRoleRepo, userClientRepo, userBackupCodeRepo, r.userIdentityRepo, userIDPRepo, authEventSvc, r.securitySettingRepo, r.smsOtpRepo, r.userPasswordHistoryRepo, userSvc, sessionRevokerAdapter{sessions: userSessionRepo}, refreshRevoker),
@@ -442,27 +458,9 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		dataErasureService: user.NewDataErasureService(r.dataErasureRequestRepo, userSvc, db),
 		accountLinkService: authn.NewAccountLinkRequestService(r.accountLinkRequestRepo, newAuthnUserRepoAdapter(r.userRepo), newAccountLinkIdentityLinker(r.userIdentityRepo, db)),
 	}
-	// Wire the broker provider resolver so the oauth broker flow (idp_hint →
-	// upstream provider) can resolve provider authorize endpoints + client_ids
-	// without importing the idp package directly.
-	oauth.SetBrokerProviderResolver(&oauthBrokerProviderResolver{federation: s.federationService})
-
-	// Wire the broker callback resolver so the oauth broker flow can exchange an
-	// upstream provider code and resolve/provision the user.
-	oauth.SetBrokerCallbackResolver(&oauthBrokerCallbackResolver{federation: s.federationService})
-	// RFC 8693 with subject_issuer: an upstream IdP's token exchanged at
-	// /oauth/token (IDP-029).
-	oauth.SetUpstreamTokenExchanger(&oauthUpstreamTokenExchanger{federation: s.federationService})
-	// A tenant or client that requires MFA gets the login MFA step after a
-	// federated sign-in (OAU-006).
-	oauth.SetBrokerMFAChallenger(&oauthBrokerMFAChallenger{login: s.loginService})
-
 	// Inject the account-link service so the federation provisioning path can
 	// create a confirmation request on email collision instead of silently merging.
 	s.federationService.SetAccountLinkService(s.accountLinkService)
-
-	// Wire the account-link verifier so BrokerResume can validate confirmed tokens.
-	oauth.SetBrokerAccountLinkVerifier(&accountLinkVerifierAdapter{repo: r.accountLinkRequestRepo})
 
 	// Inject event service into ServiceService (uses setter to avoid breaking test constructors)
 	iam.SetServiceEventService(s.serviceService, eventSvc)
@@ -498,9 +496,6 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	authn.SetResetLockoutRepository(s.resetPasswordService, r.userLockoutRepo)
 	// Wire client permission resolver for M2M token issuance.
 	s.oauthTokenService.SetClientPermissionResolver(newClientPermissionResolver(db))
-	// Wire the workload identity federation exchanger so the /oauth/token
-	// endpoint can exchange external OIDC workload tokens (section 3.21).
-	oauth.SetWorkloadIdentityExchanger(newOAuthWorkloadIdentityExchanger(s.wifService))
 	// Magic-link possession is the first factor; delegate MFA policy decisions
 	// and policy-aware session issuance to the normal login service.
 	s.magicLinkService.SetLoginCoordinator(s.loginService)
@@ -577,10 +572,6 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	s.oauthTokenService.SetSessionAuthContextResolver(oauth.NewUserSessionAuthContextResolver(db))
 	s.oauthTokenService.SetSessionValidator(s.sessionService)
 
-	// OIDC Back-Channel Logout §2.6 requires a logout token's jti to be
-	// single-use. The in-process guard cannot hold that across replicas, so back
-	// it with the same shared store used for access-token revocation.
-	oauth.SetLogoutTokenReplayStore(appCache)
 	// Same for client assertions (RFC 7523 §3), or each replica accepts one replay.
 	oauth.SetClientAssertionReplayStore(appCache)
 

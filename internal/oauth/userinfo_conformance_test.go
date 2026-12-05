@@ -22,7 +22,7 @@ func TestUserInfoRoute_PostAndBearerChallenge(t *testing.T) {
 	OAuthPublicRoute(public,
 		NewOAuthAuthorizeHandler(&mockOAuthAuthorizeService{}), NewOAuthConnectionsHandler(nil),
 		NewOAuthTokenHandler(&mockOAuthTokenService{}, nil),
-		NewOAuthTokenExchangeHandler(&mockOAuthTokenExchangeService{}), NewOAuthConsentHandler(&mockOAuthConsentService{}),
+		NewOAuthTokenExchangeHandler(&mockOAuthTokenExchangeService{}, nil), NewOAuthConsentHandler(&mockOAuthConsentService{}),
 		NewOAuthUserInfoHandler(), NewOAuthPARHandler(&mockOAuthPARService{}), NewOAuthDeviceHandler(&mockOAuthDeviceService{}),
 		NewOAuthSessionHandler(&mockOAuthSessionService{}), NewOAuthCIBAHandler(&mockOAuthCIBAService{}),
 		NewOAuthRegisterHandler(&mockOAuthRegisterService{}), nil, nil, nil, nil)

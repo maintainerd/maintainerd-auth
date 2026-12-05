@@ -110,11 +110,14 @@ type App struct {
 	TokenRevocationService            oauth.TokenRevocationService
 	TokenRevocationRepo               oauth.OAuthTokenRevocationRepository
 	WorkloadIdentityFederationService federation.WorkloadIdentityFederationService
-	DataErasureService                user.DataErasureService
-	AccountLinkService                authn.AccountLinkRequestService
-	OAuthDPoPNonceRepo                oauth.OAuthDPoPNonceRepository
-	DPoPRequirementResolver           oauth.DPoPRequirementResolver
-	TenantGateResolver                middleware.TenantGateResolver
+	// OAuthWorkloadExchanger lets /oauth/token exchange external OIDC workload
+	// tokens (section 3.21) without oauth importing federation.
+	OAuthWorkloadExchanger  oauth.WorkloadIdentityExchanger
+	DataErasureService      user.DataErasureService
+	AccountLinkService      authn.AccountLinkRequestService
+	OAuthDPoPNonceRepo      oauth.OAuthDPoPNonceRepository
+	DPoPRequirementResolver oauth.DPoPRequirementResolver
+	TenantGateResolver      middleware.TenantGateResolver
 	// TenantStatusReader backs the post-auth tenant status check on session-less
 	// credentials (MTN-003).
 	TenantStatusReader middleware.TenantStatusReader
@@ -269,6 +272,7 @@ func NewApp(ctx context.Context, db *gorm.DB, redisClient *redis.Client) (*App, 
 		TokenRevocationService:            s.tokenRevocationService,
 		TokenRevocationRepo:               s.tokenRevocationRepo,
 		WorkloadIdentityFederationService: s.wifService,
+		OAuthWorkloadExchanger:            newOAuthWorkloadIdentityExchanger(s.wifService),
 		DataErasureService:                s.dataErasureService,
 		AccountLinkService:                s.accountLinkService,
 		OAuthDPoPNonceRepo:                r.oauthDPoPNonceRepo,

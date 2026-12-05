@@ -55,6 +55,9 @@ type oauthTokenExchangeService struct {
 	exchangeRepo        OAuthTokenExchangeRepository
 	securitySettingRepo secpolicy.SecuritySettingRepository
 	minter              AccessTokenMinter
+	// upstream performs the external-to-internal exchange (subject_issuer)
+	// through the idp domain; nil refuses subject_issuer.
+	upstream UpstreamTokenExchanger
 }
 
 // NewOAuthTokenExchangeService creates a new OAuthTokenExchangeService.
@@ -64,6 +67,7 @@ func NewOAuthTokenExchangeService(
 	userRepo UserRepository,
 	authEventService authevent.AuthEventService,
 	exchangeRepo OAuthTokenExchangeRepository,
+	upstream UpstreamTokenExchanger,
 	minter AccessTokenMinter,
 	securitySettingRepo ...secpolicy.SecuritySettingRepository,
 ) OAuthTokenExchangeService {
@@ -79,6 +83,7 @@ func NewOAuthTokenExchangeService(
 		exchangeRepo:        exchangeRepo,
 		securitySettingRepo: settings,
 		minter:              minter,
+		upstream:            upstream,
 	}
 }
 
@@ -104,7 +109,7 @@ func (s *oauthTokenExchangeService) Exchange(ctx context.Context, req OAuthToken
 	}
 
 	if req.SubjectIssuer != "" {
-		return exchangeUpstreamToken(ctx, req, client)
+		return exchangeUpstreamToken(ctx, s.upstream, req, client)
 	}
 
 	// RFC 8693 §2.1: subject_token_type declares what was presented, and the server
@@ -492,17 +497,6 @@ func amrClaimValues(raw any) []string {
 	return amr
 }
 
-// upstreamTokenExchanger performs the upstream (external-to-internal) token
-// exchange. Set once at startup via SetUpstreamTokenExchanger so the oauth
-// package never imports the idp domain; nil refuses subject_issuer.
-var upstreamTokenExchanger UpstreamTokenExchanger
-
-// SetUpstreamTokenExchanger installs the upstream token exchanger. Call once
-// during app startup before serving requests.
-func SetUpstreamTokenExchanger(e UpstreamTokenExchanger) {
-	upstreamTokenExchanger = e
-}
-
 // exchangeUpstreamToken is RFC 8693 with a subject_token from an upstream
 // identity provider (Keycloak's external-to-internal exchange, IDP-029). The
 // client is already authenticated and holds the token-exchange grant; the idp
@@ -510,7 +504,7 @@ func SetUpstreamTokenExchanger(e UpstreamTokenExchanger) {
 // accepted audiences, an ID token by our upstream client id), enforces the
 // provider's and the client connection's allow_token_exchange, makes the token
 // single-use and resolves (or provisions) its user.
-func exchangeUpstreamToken(ctx context.Context, req OAuthTokenExchangeRequestDTO, client *Client) (*OAuthTokenExchangeResponseDTO, *apperror.OAuthError) {
+func exchangeUpstreamToken(ctx context.Context, upstreamTokenExchanger UpstreamTokenExchanger, req OAuthTokenExchangeRequestDTO, client *Client) (*OAuthTokenExchangeResponseDTO, *apperror.OAuthError) {
 	if upstreamTokenExchanger == nil {
 		return nil, apperror.NewOAuthInvalidRequest("subject_issuer is not supported")
 	}

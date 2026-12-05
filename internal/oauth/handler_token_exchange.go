@@ -15,11 +15,14 @@ type OAuthTokenExchangeHandler struct {
 	// dpopStore is the token endpoint's DPoP proof replay store, shared by route
 	// wiring (OAuthPublicRoute); nil skips the proof jti replay check.
 	dpopStore dpop.JTIStore
+	// workload exchanges an external OIDC workload token (section 3.21) without
+	// importing the federation domain; nil turns the keyless path off.
+	workload WorkloadIdentityExchanger
 }
 
 // NewOAuthTokenExchangeHandler creates a new OAuthTokenExchangeHandler.
-func NewOAuthTokenExchangeHandler(tokenExchangeService OAuthTokenExchangeService) *OAuthTokenExchangeHandler {
-	return &OAuthTokenExchangeHandler{tokenExchangeService: tokenExchangeService}
+func NewOAuthTokenExchangeHandler(tokenExchangeService OAuthTokenExchangeService, workload WorkloadIdentityExchanger) *OAuthTokenExchangeHandler {
+	return &OAuthTokenExchangeHandler{tokenExchangeService: tokenExchangeService, workload: workload}
 }
 
 // Exchange handles POST /oauth/token with grant_type=urn:ietf:params:oauth:grant-type:token-exchange.
@@ -36,7 +39,7 @@ func (h *OAuthTokenExchangeHandler) Exchange(w http.ResponseWriter, r *http.Requ
 	// A subject_issuer names an upstream identity provider: that is the
 	// authenticated upstream exchange below, never workload identity (IDP-029).
 	subjectIssuer := strings.TrimSpace(r.PostFormValue("subject_issuer"))
-	if workloadIdentityExchanger != nil && subjectIssuer == "" && subjectTokenType == subjectTokenTypeJWT && subjectToken != "" {
+	if h.workload != nil && subjectIssuer == "" && subjectTokenType == subjectTokenTypeJWT && subjectToken != "" {
 		// This path is keyless — no client credentials are presented — so the
 		// audience the caller names is the only thing standing between it and a
 		// token addressed at some other resource server. Collapse `audience` and
@@ -50,7 +53,7 @@ func (h *OAuthTokenExchangeHandler) Exchange(w http.ResponseWriter, r *http.Requ
 			return
 		}
 
-		wifResult, oerr := workloadIdentityExchanger.ExchangeWorkloadToken(r.Context(), WorkloadTokenExchangeInput{
+		wifResult, oerr := h.workload.ExchangeWorkloadToken(r.Context(), WorkloadTokenExchangeInput{
 			// Public, optional: names the tenant the exchange is for (IAM-017).
 			ClientID:     strings.TrimSpace(r.PostFormValue("client_id")),
 			SubjectToken: subjectToken,

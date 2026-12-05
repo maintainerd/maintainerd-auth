@@ -42,14 +42,14 @@ func TestOAuthAuthorizeService_HandleCallback_RefusesReplayedOrForeignState(t *t
 			mock.ExpectQuery(lookup).WillReturnRows(tc.rows)
 
 			resolved := false
-			orig := brokerCallbackResolver
-			brokerCallbackResolver = &mockBrokerCallbackResolver{
+			orig := testBroker.Callbacks
+			testBroker.Callbacks = &mockBrokerCallbackResolver{
 				resolveFn: func(context.Context, int64, string, string, string, string, int64, bool) (*BrokerResolvedUser, error) {
 					resolved = true
 					return &BrokerResolvedUser{UserID: 50}, nil
 				},
 			}
-			t.Cleanup(func() { brokerCallbackResolver = orig })
+			t.Cleanup(func() { testBroker.Callbacks = orig })
 
 			codeIssued := false
 			svc := newOAuthAuthorizeSvc(db,

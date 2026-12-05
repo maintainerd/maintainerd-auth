@@ -44,17 +44,17 @@ func TestOAuthAuthorizeService_HandleCallback_AccountLinkIsBrowserBound(t *testi
 			"state-1", bindingHash, time.Now().Add(time.Minute),
 		))
 
-	origResolver := brokerCallbackResolver
-	brokerCallbackResolver = &mockBrokerCallbackResolver{
+	origResolver := testBroker.Callbacks
+	testBroker.Callbacks = &mockBrokerCallbackResolver{
 		resolveFn: func(context.Context, int64, string, string, string, string, int64, bool) (*BrokerResolvedUser, error) {
 			return &BrokerResolvedUser{AccountLinkToken: "link-tok", AccountLinkProvider: "google", AccountLinkEmail: "victim@example.com"}, nil
 		},
 	}
-	t.Cleanup(func() { brokerCallbackResolver = origResolver })
+	t.Cleanup(func() { testBroker.Callbacks = origResolver })
 	verifier := &recordingLinkVerifier{}
-	origVerifier := brokerAccountLinkVerifier
-	brokerAccountLinkVerifier = verifier
-	t.Cleanup(func() { brokerAccountLinkVerifier = origVerifier })
+	origVerifier := testBroker.AccountLinks
+	testBroker.AccountLinks = verifier
+	t.Cleanup(func() { testBroker.AccountLinks = origVerifier })
 
 	svc := newOAuthAuthorizeSvc(db,
 		&mockClientRepo{findByIDFn: func(any, ...string) (*Client, error) { return activeClient(), nil }},

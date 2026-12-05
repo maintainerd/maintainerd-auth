@@ -83,6 +83,7 @@ func (a *App) ServerApplication() *server.Application {
 		KeyRotationService:                a.KeyRotationService,
 		TokenRevocationService:            a.TokenRevocationService,
 		WorkloadIdentityFederationService: a.WorkloadIdentityFederationService,
+		OAuthWorkloadExchanger:            a.OAuthWorkloadExchanger,
 		DataErasureService:                a.DataErasureService,
 		AccountLinkService:                a.AccountLinkService,
 		OAuthDPoPNonceRepo:                a.OAuthDPoPNonceRepo,

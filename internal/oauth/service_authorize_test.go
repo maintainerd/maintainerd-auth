@@ -25,6 +25,10 @@ import (
 
 // ── helpers ─────────────────────────────────────────────────────────────────
 
+// testBroker is what newOAuthAuthorizeSvc injects as BrokerDeps; a test sets
+// a field (and restores it) before building its service.
+var testBroker BrokerDeps
+
 func newOAuthAuthorizeSvc(
 	db *gorm.DB,
 	clientRepo *mockClientRepo,
@@ -34,7 +38,7 @@ func newOAuthAuthorizeSvc(
 	consentChallRepo *mockOAuthConsentChallRepo,
 	authEventSvc *mockAuthEventService,
 ) OAuthAuthorizeService {
-	return NewOAuthAuthorizeService(db, clientRepo, clientURIRepo, authCodeRepo, consentGrantRepo, consentChallRepo, authEventSvc, NewOAuthAuthorizeRequestRepository(db), testAuthorizeTenantResolver)
+	return NewOAuthAuthorizeService(db, clientRepo, clientURIRepo, authCodeRepo, consentGrantRepo, consentChallRepo, authEventSvc, NewOAuthAuthorizeRequestRepository(db), testAuthorizeTenantResolver, testBroker)
 }
 
 func validAuthorizeRequest() OAuthAuthorizeRequestDTO {
@@ -189,8 +193,8 @@ func TestOAuthAuthorizeService_StartBroker(t *testing.T) {
 	req.IdpHint = "google"
 
 	// Resolver returns a provider with explicit endpoints.
-	origResolver := brokerProviderResolver
-	brokerProviderResolver = &mockBrokerProviderResolver{
+	origResolver := testBroker.Providers
+	testBroker.Providers = &mockBrokerProviderResolver{
 		resolveFn: func(_ context.Context, idpHint string) (*BrokerProvider, error) {
 			assert.Equal(t, "google", idpHint)
 			return &BrokerProvider{
@@ -200,7 +204,7 @@ func TestOAuthAuthorizeService_StartBroker(t *testing.T) {
 			}, nil
 		},
 	}
-	t.Cleanup(func() { brokerProviderResolver = origResolver })
+	t.Cleanup(func() { testBroker.Providers = origResolver })
 
 	origHost := config.AppPublicHostname
 	config.AppPublicHostname = "https://auth.id.app"
@@ -268,7 +272,7 @@ func TestOAuthAuthorizeService_StartBroker(t *testing.T) {
 
 		samlReq := req
 		samlReq.IdpHint = "okta-saml"
-		brokerProviderResolver = &mockBrokerProviderResolver{
+		testBroker.Providers = &mockBrokerProviderResolver{
 			resolveFn: func(context.Context, string) (*BrokerProvider, error) {
 				t.Fatal("a SAML connection has no OAuth authorize endpoint to resolve")
 				return nil, nil
@@ -323,8 +327,8 @@ func TestOAuthAuthorizeService_HandleCallback(t *testing.T) {
 		mock.ExpectCommit()
 
 		federatedSessionUUID := uuid.New()
-		origResolver := brokerCallbackResolver
-		brokerCallbackResolver = &mockBrokerCallbackResolver{
+		origResolver := testBroker.Callbacks
+		testBroker.Callbacks = &mockBrokerCallbackResolver{
 			resolveFn: func(_ context.Context, idpID int64, code, pkceVerifier, nonce, redirectURI string, clientID int64, _ bool) (*BrokerResolvedUser, error) {
 				assert.Equal(t, int64(100), idpID)
 				assert.Equal(t, "provider-code", code)
@@ -335,7 +339,7 @@ func TestOAuthAuthorizeService_HandleCallback(t *testing.T) {
 				return &BrokerResolvedUser{UserID: 50, UserUUID: uuid.New(), IdentitySub: "internal-sub", SessionID: federatedSessionUUID.String()}, nil
 			},
 		}
-		t.Cleanup(func() { brokerCallbackResolver = origResolver })
+		t.Cleanup(func() { testBroker.Callbacks = origResolver })
 
 		identifier := "my-client"
 		appClient := activeClient()
@@ -389,13 +393,13 @@ func TestOAuthAuthorizeService_HandleCallback(t *testing.T) {
 		mock.ExpectCommit()
 
 		federatedSessionUUID := uuid.New()
-		origResolver := brokerCallbackResolver
-		brokerCallbackResolver = &mockBrokerCallbackResolver{
+		origResolver := testBroker.Callbacks
+		testBroker.Callbacks = &mockBrokerCallbackResolver{
 			resolveFn: func(_ context.Context, _ int64, _, _, _, _ string, _ int64, _ bool) (*BrokerResolvedUser, error) {
 				return &BrokerResolvedUser{UserID: 50, UserUUID: uuid.New(), IdentitySub: "cognito-sub", SessionID: federatedSessionUUID.String()}, nil
 			},
 		}
-		t.Cleanup(func() { brokerCallbackResolver = origResolver })
+		t.Cleanup(func() { testBroker.Callbacks = origResolver })
 
 		externalID := "external-app"
 		externalClient := activeClient()
@@ -438,9 +442,9 @@ func TestOAuthAuthorizeService_HandleCallback(t *testing.T) {
 			WillReturnResult(sqlmock.NewResult(0, 0))
 		mock.ExpectRollback()
 
-		origResolver := brokerCallbackResolver
-		brokerCallbackResolver = &mockBrokerCallbackResolver{}
-		t.Cleanup(func() { brokerCallbackResolver = origResolver })
+		origResolver := testBroker.Callbacks
+		testBroker.Callbacks = &mockBrokerCallbackResolver{}
+		t.Cleanup(func() { testBroker.Callbacks = origResolver })
 
 		identifier := "my-client"
 		appClient := activeClient()

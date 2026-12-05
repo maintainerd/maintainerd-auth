@@ -27,14 +27,14 @@ func TestOAuthTokenExchangeHandler_Exchange(t *testing.T) {
 		r := httptest.NewRequest(http.MethodPost, "/oauth/token", errReader{})
 		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		w := httptest.NewRecorder()
-		NewOAuthTokenExchangeHandler(&mockOAuthTokenExchangeService{}).Exchange(w, r)
+		NewOAuthTokenExchangeHandler(&mockOAuthTokenExchangeService{}, nil).Exchange(w, r)
 		assert.Equal(t, http.StatusBadRequest, w.Code)
 	})
 
 	t.Run("validation error returns 400", func(t *testing.T) {
 		r := formPost(t, "/oauth/token", url.Values{})
 		w := httptest.NewRecorder()
-		NewOAuthTokenExchangeHandler(&mockOAuthTokenExchangeService{}).Exchange(w, r)
+		NewOAuthTokenExchangeHandler(&mockOAuthTokenExchangeService{}, nil).Exchange(w, r)
 		assert.Equal(t, http.StatusBadRequest, w.Code)
 	})
 
@@ -50,7 +50,7 @@ func TestOAuthTokenExchangeHandler_Exchange(t *testing.T) {
 			"subject_token_type": {"urn:ietf:params:oauth:token-type:access_token"},
 		})
 		w := httptest.NewRecorder()
-		NewOAuthTokenExchangeHandler(svc).Exchange(w, r)
+		NewOAuthTokenExchangeHandler(svc, nil).Exchange(w, r)
 		assert.Equal(t, http.StatusUnauthorized, w.Code)
 	})
 
@@ -69,7 +69,7 @@ func TestOAuthTokenExchangeHandler_Exchange(t *testing.T) {
 			"subject_token_type": {"urn:ietf:params:oauth:token-type:access_token"},
 		})
 		w := httptest.NewRecorder()
-		NewOAuthTokenExchangeHandler(svc).Exchange(w, r)
+		NewOAuthTokenExchangeHandler(svc, nil).Exchange(w, r)
 		assert.Equal(t, http.StatusOK, w.Code)
 	})
 }
@@ -86,15 +86,6 @@ func (f *fakeWorkloadIdentityExchanger) ExchangeWorkloadToken(_ context.Context,
 	return f.result, nil
 }
 
-// installWorkloadExchanger swaps the package-level exchanger for the duration of
-// a test. The token endpoint reads it directly, so there is no seam to inject.
-func installWorkloadExchanger(t *testing.T, e WorkloadIdentityExchanger) {
-	t.Helper()
-	orig := workloadIdentityExchanger
-	t.Cleanup(func() { workloadIdentityExchanger = orig })
-	workloadIdentityExchanger = e
-}
-
 // The workload identity path is keyless — no client credentials are presented —
 // so the `aud` of the token it mints is decided entirely by request parameters.
 // The exchanger read only `audience`, so `resource` was accepted and then
@@ -105,7 +96,6 @@ func TestOAuthTokenExchangeHandler_WorkloadIdentityTargetIsValidated(t *testing.
 
 	t.Run("a resource that is not an absolute URI is invalid_target", func(t *testing.T) {
 		exchanger := &fakeWorkloadIdentityExchanger{}
-		installWorkloadExchanger(t, exchanger)
 
 		r := formPost(t, "/oauth/token", url.Values{
 			"grant_type":         {"urn:ietf:params:oauth:grant-type:token-exchange"},
@@ -114,7 +104,7 @@ func TestOAuthTokenExchangeHandler_WorkloadIdentityTargetIsValidated(t *testing.
 			"resource":           {"not-an-absolute-uri"},
 		})
 		w := httptest.NewRecorder()
-		NewOAuthTokenExchangeHandler(&mockOAuthTokenExchangeService{}).Exchange(w, r)
+		NewOAuthTokenExchangeHandler(&mockOAuthTokenExchangeService{}, exchanger).Exchange(w, r)
 
 		assert.Equal(t, http.StatusBadRequest, w.Code)
 		assert.Contains(t, w.Body.String(), "invalid_target")
@@ -123,7 +113,6 @@ func TestOAuthTokenExchangeHandler_WorkloadIdentityTargetIsValidated(t *testing.
 
 	t.Run("audience and resource naming different targets is invalid_target", func(t *testing.T) {
 		exchanger := &fakeWorkloadIdentityExchanger{}
-		installWorkloadExchanger(t, exchanger)
 
 		r := formPost(t, "/oauth/token", url.Values{
 			"grant_type":         {"urn:ietf:params:oauth:grant-type:token-exchange"},
@@ -133,7 +122,7 @@ func TestOAuthTokenExchangeHandler_WorkloadIdentityTargetIsValidated(t *testing.
 			"resource":           {"https://api.b.example.com"},
 		})
 		w := httptest.NewRecorder()
-		NewOAuthTokenExchangeHandler(&mockOAuthTokenExchangeService{}).Exchange(w, r)
+		NewOAuthTokenExchangeHandler(&mockOAuthTokenExchangeService{}, exchanger).Exchange(w, r)
 
 		assert.Equal(t, http.StatusBadRequest, w.Code)
 		assert.Contains(t, w.Body.String(), "invalid_target")
@@ -144,7 +133,6 @@ func TestOAuthTokenExchangeHandler_WorkloadIdentityTargetIsValidated(t *testing.
 		exchanger := &fakeWorkloadIdentityExchanger{
 			result: &WorkloadTokenExchangeResult{AccessToken: "at", TokenType: "Bearer", ExpiresIn: 60},
 		}
-		installWorkloadExchanger(t, exchanger)
 
 		r := formPost(t, "/oauth/token", url.Values{
 			"grant_type":         {"urn:ietf:params:oauth:grant-type:token-exchange"},
@@ -153,7 +141,7 @@ func TestOAuthTokenExchangeHandler_WorkloadIdentityTargetIsValidated(t *testing.
 			"resource":           {"https://api.example.com"},
 		})
 		w := httptest.NewRecorder()
-		NewOAuthTokenExchangeHandler(&mockOAuthTokenExchangeService{}).Exchange(w, r)
+		NewOAuthTokenExchangeHandler(&mockOAuthTokenExchangeService{}, exchanger).Exchange(w, r)
 
 		assert.Equal(t, http.StatusOK, w.Code)
 		assert.True(t, exchanger.called)

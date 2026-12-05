@@ -146,3 +146,23 @@ func TestPermissionFilterDto_Validate(t *testing.T) {
 		assert.NoError(t, f.Validate())
 	})
 }
+
+// IAM-003: setup's resource-API registration asks the same question as the
+// permission create path.
+func TestReservedPermissionName(t *testing.T) {
+	for name, tc := range map[string]struct {
+		in   string
+		want bool
+	}{
+		"seeded namespace is reserved":                       {"tenant:delete", true},
+		"reserved namespace is matched case-insensitively":   {"Permission:Create", true},
+		"surrounding whitespace does not hide the namespace": {"  client:read  ", true},
+		"custom namespace is free":                           {"reports:read", false},
+		"a name without a namespace is not reserved":         {"tenant", false},
+		"empty name is not reserved":                         {"", false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			assert.Equal(t, tc.want, ReservedPermissionName(tc.in))
+		})
+	}
+}

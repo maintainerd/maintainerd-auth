@@ -38,17 +38,17 @@ const (
 	AuthEventTypeLoginLock             = "authn_login_lock"
 	AuthEventTypePasswordChange        = "authn_password_change"
 	AuthEventTypePasswordChangeFail    = "authn_password_change_fail"
-	AuthEventTypeTokenCreated          = "authn_token_created"
-	AuthEventTypeTokenReuse            = "authn_token_reuse"
+	AuthEventTypeTokenCreated          = "authn_token_created" // #nosec G101 -- a protocol identifier or name, not a credential
+	AuthEventTypeTokenReuse            = "authn_token_reuse"   // #nosec G101 -- a protocol identifier or name, not a credential
 	AuthEventTypeImpossibleTravel      = "authn_impossible_travel"
 	AuthEventTypeNewDevice             = "authn_new_device"
 	AuthEventTypeOAuthAuthorize        = "authn_oauth_authorize"
 	AuthEventTypeOAuthConsent          = "authn_oauth_consent"
 	AuthEventTypeOAuthConsentDeny      = "authn_oauth_consent_deny"
 	AuthEventTypeOAuthConsentRevoke    = "authn_oauth_consent_revoke"
-	AuthEventTypeOAuthTokenExchange    = "authn_oauth_token_exchange"
-	AuthEventTypeOAuthTokenRefresh     = "authn_oauth_token_refresh"
-	AuthEventTypeOAuthTokenRevoke      = "authn_oauth_token_revoke"
+	AuthEventTypeOAuthTokenExchange    = "authn_oauth_token_exchange" // #nosec G101 -- a protocol identifier or name, not a credential
+	AuthEventTypeOAuthTokenRefresh     = "authn_oauth_token_refresh"  // #nosec G101 -- a protocol identifier or name, not a credential
+	AuthEventTypeOAuthTokenRevoke      = "authn_oauth_token_revoke"   // #nosec G101 -- a protocol identifier or name, not a credential
 	AuthEventTypeOAuthClientAuth       = "authn_oauth_client_auth"
 	AuthEventTypeOAuthClientAuthFail   = "authn_oauth_client_auth_fail"
 )

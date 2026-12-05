@@ -22,12 +22,12 @@ import (
 
 const (
 	// tokenTypeAccessToken is the RFC 8693 token type URI for access tokens.
-	tokenTypeAccessToken = "urn:ietf:params:oauth:token-type:access_token"
+	tokenTypeAccessToken = "urn:ietf:params:oauth:token-type:access_token" // #nosec G101 -- a protocol identifier or name, not a credential
 	// tokenTypeIDTokenURI and tokenTypeRefreshTokenURI are accepted by the DTO
 	// validator as syntactically valid subject_token_type values, so the service
 	// has to name them to refuse them.
-	tokenTypeIDTokenURI      = "urn:ietf:params:oauth:token-type:id_token"
-	tokenTypeRefreshTokenURI = "urn:ietf:params:oauth:token-type:refresh_token"
+	tokenTypeIDTokenURI      = "urn:ietf:params:oauth:token-type:id_token"      // #nosec G101 -- a protocol identifier or name, not a credential
+	tokenTypeRefreshTokenURI = "urn:ietf:params:oauth:token-type:refresh_token" // #nosec G101 -- a protocol identifier or name, not a credential
 )
 
 var (

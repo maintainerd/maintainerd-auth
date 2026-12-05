@@ -122,7 +122,7 @@ func (s *forgotPasswordService) SendPasswordResetEmail(ctx context.Context, emai
 		user, txErr = txUserRepo.FindByEmailAndTenantID(ctx, email, clientTenantID(Client))
 		if txErr != nil {
 			// Don't reveal if email exists or not for security
-			return nil
+			return nil //nolint:nilerr // anti-enumeration: a failed lookup answers like an unknown address
 		}
 		if user == nil {
 			// Don't reveal if email exists or not for security

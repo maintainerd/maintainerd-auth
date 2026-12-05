@@ -216,10 +216,10 @@ func verifyPasswordKDF(stored string, password []byte) bool {
 func derivePasswordKDF(input, salt []byte, algorithm string, params map[string]int, keyLen int) ([]byte, error) {
 	switch algorithm {
 	case "argon2id":
-		memory := uint32(paramOrDefault(params, "m", 64*1024))
-		timeCost := uint32(paramOrDefault(params, "t", 3))
-		threads := uint8(paramOrDefault(params, "p", 4))
-		return argon2.IDKey(input, salt, timeCost, memory, threads, uint32(keyLen)), nil
+		memory := uint32(paramOrDefault(params, "m", 64*1024))                           // #nosec G115 -- KDF parameters parsed from our own stored hash (positive, small); key length is a hash length
+		timeCost := uint32(paramOrDefault(params, "t", 3))                               // #nosec G115 -- KDF parameters parsed from our own stored hash (positive, small); key length is a hash length
+		threads := uint8(paramOrDefault(params, "p", 4))                                 // #nosec G115 -- KDF parameters parsed from our own stored hash (positive, small); key length is a hash length
+		return argon2.IDKey(input, salt, timeCost, memory, threads, uint32(keyLen)), nil // #nosec G115 -- KDF parameters parsed from our own stored hash (positive, small); key length is a hash length
 	case "scrypt":
 		return scrypt.Key(input, salt, paramOrDefault(params, "n", 32768), paramOrDefault(params, "r", 8), paramOrDefault(params, "p", 1), keyLen)
 	case "pbkdf2":

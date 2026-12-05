@@ -121,7 +121,7 @@ func (s *emailVerificationService) SendVerificationEmail(ctx context.Context, em
 		// the address is registered.
 		user, txErr = txUserRepo.FindByEmailAndTenantID(ctx, emailAddr, clientTenantID(authClient))
 		if txErr != nil {
-			return nil
+			return nil //nolint:nilerr // anti-enumeration: a failed lookup answers like an unknown address
 		}
 		if user == nil {
 			return nil

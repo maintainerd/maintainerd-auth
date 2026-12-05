@@ -24,9 +24,9 @@ import (
 
 const (
 	// tokenTypeAccessToken is the RFC 8693 issued_token_type URI for access tokens.
-	wifTokenTypeAccessToken = "urn:ietf:params:oauth:token-type:access_token"
+	wifTokenTypeAccessToken = "urn:ietf:params:oauth:token-type:access_token" // #nosec G101 -- a protocol identifier or name, not a credential
 	// subjectTokenTypeJWT is the RFC 8693 subject_token_type for a generic JWT.
-	wifSubjectTokenTypeJWT = "urn:ietf:params:oauth:token-type:jwt"
+	wifSubjectTokenTypeJWT = "urn:ietf:params:oauth:token-type:jwt" // #nosec G101 -- a protocol identifier or name, not a credential
 	// providerCacheTTL bounds how long a discovered OIDC provider (and its
 	// cached JWKS) is reused before re-discovery. RFC 9449 §8 and general key
 	// rotation hygiene favour a short window.

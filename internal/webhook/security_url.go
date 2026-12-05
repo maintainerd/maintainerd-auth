@@ -65,7 +65,7 @@ func validateWebhookURL(ctx context.Context, raw string, resolve bool, resolver 
 func ValidateResolvedHostSafe(ctx context.Context, raw string) error {
 	parsed, err := url.Parse(raw)
 	if err != nil || parsed.Hostname() == "" {
-		return nil
+		return nil //nolint:nilerr // best-effort: an unparsable URL is rejected by validateWebhookURL
 	}
 	host := parsed.Hostname()
 	if net.ParseIP(host) != nil {
@@ -73,7 +73,7 @@ func ValidateResolvedHostSafe(ctx context.Context, raw string) error {
 	}
 	addrs, err := net.DefaultResolver.LookupIPAddr(ctx, host)
 	if err != nil {
-		return nil
+		return nil //nolint:nilerr // best-effort: transient DNS must not block registration; delivery dialing is the guard
 	}
 	for _, a := range addrs {
 		if security.IsDisallowedOutbound(host, a.IP) {

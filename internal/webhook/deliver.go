@@ -262,7 +262,7 @@ func jitteredBackoff(attempt int) time.Duration {
 	if exp > 6 {
 		exp = 6 // cap the shift; 2^6 = 64 already exceeds the 60s cap
 	}
-	base := time.Second * time.Duration(1<<uint(exp))
+	base := time.Second * time.Duration(1<<uint(exp)) // #nosec G115 -- exp is capped at 6 above
 	if base > webhookMaxBackoff {
 		base = webhookMaxBackoff
 	}
@@ -290,7 +290,7 @@ func NewRetryDeliveryFn(
 		eventID, err := uuid.Parse(rec.EventID)
 		if err != nil {
 			_ = historyRepo.MoveToDeadLetter(ctx, rec.DeliveryHistoryID, "invalid event id")
-			return nil
+			return nil //nolint:nilerr // dead-lettered: retrying cannot fix a malformed event id
 		}
 		outbox, err := outboxRepo.FindByEventID(ctx, eventID)
 		if err != nil {
@@ -303,7 +303,7 @@ func NewRetryDeliveryFn(
 		body, err := event.DeliveryBody(ctx, outbox, publicIDs)
 		if err != nil {
 			_ = historyRepo.MoveToDeadLetter(ctx, rec.DeliveryHistoryID, "payload marshal failed")
-			return nil
+			return nil //nolint:nilerr // dead-lettered: retrying cannot fix an unmarshalable payload
 		}
 
 		deliveryUUID, _ := uuid.Parse(rec.DeliveryHistoryUUID)

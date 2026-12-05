@@ -5,7 +5,7 @@ import { Skeleton } from "@/components/ui/skeleton"
  * Loading state of a settings view card (security policies, message delivery):
  * a title and a grid of six attributes. One copy for every view (UIX-013).
  */
-// shortcut: an app component; move to @maintainerd/ui skeleton-patterns with UIX-210.
+// shortcut: an app component; move to @maintainerd/maintainerd-ui skeleton-patterns with UIX-210.
 export function SettingsViewSkeleton() {
   return (
     <Card aria-hidden="true">

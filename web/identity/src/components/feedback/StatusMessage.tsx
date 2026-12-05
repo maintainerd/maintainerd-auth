@@ -18,7 +18,7 @@ const TONES = {
  *  - `shell`: a card inside a signed-in shell, so its navigation stays.
  * Both apps carry this same file.
  */
-// shortcut: an app copy; move to @maintainerd/ui with UIX-210.
+// shortcut: an app copy; move to @maintainerd/maintainerd-ui with UIX-210.
 export function StatusMessage({
   icon: Icon,
   tone = "neutral",

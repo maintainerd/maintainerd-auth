@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (one shared tenant resolver: the per-handler `resolveTenant` methods in user, profile, federation, client and iam remain) |
+| Status | ✅ Done (the tenant and tenant-setting gRPC handlers keep their membership-based tenant-management rule, which is a different, stricter rule — see ARC-001 row 18) |
 | Type | Consistency · Security-relevant design |
 | Severity | High |
 | Confidence | Confirmed (re-audit 2026-11-28: `SetUserStatus` checked — the service does not re-validate the status enum) |
@@ -99,5 +99,17 @@ Commit 3df241dd. Rows 1–3 were done by c1fc717e; row 12 (one `apperror.Classif
 - Left: rows 4–7 "own `resolveTenant`" — the boundary rule itself is already one (`middleware.GRPCAssertCallerMayActOnTenant`, pinned for every tenant-taking RPC by `TestGRPCTenantBoundary_ForeignTenantRefusedOnEveryMethod`), but it is applied in three places (iam/client handlers, the server adapters for user/profile/federation). A generic `grpcutil.ResolveTenant` is the next step. REST still caps an oversized `limit` at 100 while gRPC refuses it with `InvalidArgument` (pagination DTO validation); not changed.
 
 **Tests:** new `tests/arch` rule `TestGRPCHandlersUseTheSharedHelpers` (no `*_grpc.go`/`grpc_helpers.go` may define a UUID/paging/optional-string helper; allow-list empty). `TestResponsesDoNotEchoErrorText` allow-list shrank by `internal/iam/handler_authorization_grpc.go` (the MRN parse detail now travels in an `apperror.NewValidation`, the same way `service_policy.go` reports MRN pattern errors). Unit: platform/grpcutil (new), platform/apperror, user, client, tenant, iam, setup, federation, oauth, server, tests/arch.
+
+**DB:** none
+
+## Fix 2026-12-05
+Commit 3714b342 (branch `arc-group-1`). Rows 4–7 "own `resolveTenant`" are done.
+- New `grpcutil.ResolveTenant(ctx, tenant_id, lookup, tenantID)`: parse the UUID, look the tenant up, then apply `middleware.GRPCAssertCallerMayActOnTenant`. It is the one gRPC tenant resolver, with the boundary always on.
+- Deleted: `UserGRPCHandler.resolveTenant`, `UserProfileGRPCHandler.resolveTenant`, `WorkloadIdentityFederationGRPCHandler.resolveTenant`, `ClientGRPCHandler.resolveTenant` and `.assertCallerMayActOnTenant`, `APIGRPCHandler.resolveTenant`/`resolveTenantAndUUID`, `ServiceGRPCHandler.resolveTenant`/`resolveTenantAndUUID`. iam's `resolveIAMTenant` now delegates to `grpcutil.ResolveTenant`; the api/service handlers use it like the other iam handlers.
+- The boundary moved out of the server adapters (`userTenantResolver`, `federationTenantResolver` in `internal/server/grpc.go`), which now only map the tenant service. Every handler gets the check from the same function instead of from three places.
+- Behaviour: unchanged. `TestGRPCTenantBoundary_ForeignTenantRefusedOnEveryMethod` still refuses a foreign tenant on every tenant-taking RPC with `NotFound`.
+- Not changed: `tenant/handler_tenant_grpc.go` and `handler_setting_grpc.go` resolve the target through `authorizeTenantManagement` (membership plus the cross-tenant rule). That is the tenant-management rule, not this resolver.
+
+**Tests:** new `TestResolveTenant` (platform/grpcutil: own tenant, system tenant, foreign tenant → NotFound, no tenant → PermissionDenied, malformed id never reaches the lookup, lookup errors mapped). It replaces `TestGRPCTenantBoundary_Resolvers` (server) and the source-grep `TestEveryIAMGRPCTenantEntryPointChecksTheBoundary` (iam). `tests/arch` `TestGRPCHandlersUseTheSharedHelpers` now also forbids a `resolveTenant`/`resolveTenantAndUUID` in any gRPC handler file (allow-list stays empty). The user and profile gRPC unit tests now carry a tenant-bound caller, as the interceptor provides. Unit: platform/grpcutil, user, client, iam, federation, server, tests/arch.
 
 **DB:** none

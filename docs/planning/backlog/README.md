@@ -171,12 +171,12 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [07-platform-infra](07-platform-infra/README.md) | 0 | 2 | 14 | 14 | 30 | 30/30 | 2 |
 | [08-ecosystem-sdk-integration](08-ecosystem-sdk-integration/README.md) | 0 | 5 | 15 | 7 | 27 | 21/27 | 5 |
 | [09-data-models-performance](09-data-models-performance/README.md) | 1 | 8 | 6 | 6 | 21 | 19/21 | 0 |
-| [10-architecture-consistency](10-architecture-consistency/README.md) | 0 | 7 | 11 | 3 | 21 | 7/21 | 1 |
+| [10-architecture-consistency](10-architecture-consistency/README.md) | 0 | 7 | 11 | 3 | 21 | 9/21 | 1 |
 | [11-testing](11-testing/README.md) | 10 | 8 | 8 | 2 | 28 | 21/28 | 0 |
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 4 | 6 | 6/6 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 12 | 7 | 22 | 22/22 | 0 |
 | [14-frontend](14-frontend/README.md) | 0 | 7 | 30 | 13 | 50 | 40/50 | 1 |
-| **Total** | **16** | **76** | **171** | **92** | **355** | **316/355** | **29** |
+| **Total** | **16** | **76** | **171** | **92** | **355** | **318/355** | **29** |
 
 ### All tickets (most severe first)
 
@@ -203,11 +203,11 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [TST-009](11-testing/TST-009-mfa-verify-and-reset-paths.md) | 11-testing | 🔴 Critical | Test gap | MFA verify and reset paths are at 0 % (SMS/email OTP verify, factor verify, self and admin reset) | — |
 | ✅ Done | [TST-010](11-testing/TST-010-recovery-link-tenant-binding-and-expiry.md) | 11-testing | 🔴 Critical | Test gap | Password-reset tenant binding is untested; recovery and invite link semantics (single-use, expiry, binding) are not tested as a matrix | — |
 | ✅ Done | [ARC-001](10-architecture-consistency/ARC-001-security-guards-composed-per-route-and-diverge-between-siblings.md) | 10-architecture-consistency | 🟠 High | Security-relevant design | Security guards (step-up, tenant boundary, rate limiting) are composed by hand per route/handler, so sibling paths diverge | Confirmed |
-| 🟨 Partial | [ARC-002](10-architecture-consistency/ARC-002-audit-recorded-four-ways-from-handlers-with-silent-gaps.md) | 10-architecture-consistency | 🟠 High | Security-relevant design | Audit and security events are recorded four different ways, from handlers, through optional setters that silently no-op | Confirmed |
+| ✅ Done | [ARC-002](10-architecture-consistency/ARC-002-audit-recorded-four-ways-from-handlers-with-silent-gaps.md) | 10-architecture-consistency | 🟠 High | Security-relevant design | Audit and security events are recorded four different ways, from handlers, through optional setters that silently no-op | Confirmed |
 | ✅ Done | [ARC-003](10-architecture-consistency/ARC-003-process-wide-mutable-globals-wire-security-collaborators.md) | 10-architecture-consistency | 🟠 High | Architecture | Process-wide mutable globals and function-variable seams wire security collaborators, set from five places, with different nil semantics | Confirmed |
 | ✅ Done | [ARC-004](10-architecture-consistency/ARC-004-domain-boundaries-bypassed-through-shadow-tables-and-foreign-sql.md) | 10-architecture-consistency | 🟠 High | Architecture | Domain boundaries are bypassed at the persistence layer — 52 shadow GORM mappings, 29 shadow repositories in `internal/app`, raw SQL on other domains' tables | Confirmed |
 | 🟨 Partial | [ARC-005](10-architecture-consistency/ARC-005-same-rule-implemented-several-times-and-already-drifted.md) | 10-architecture-consistency | 🟠 High | Consistency | The same rule or helper is implemented in several packages, and the copies have already drifted | Confirmed |
-| 🟨 Partial | [ARC-006](10-architecture-consistency/ARC-006-rest-and-grpc-paths-diverge-on-validation-and-tenant-resolution.md) | 10-architecture-consistency | 🟠 High | Consistency | REST and gRPC paths to the same service diverge on validation, tenant resolution, helpers and error mapping | Confirmed |
+| ✅ Done | [ARC-006](10-architecture-consistency/ARC-006-rest-and-grpc-paths-diverge-on-validation-and-tenant-resolution.md) | 10-architecture-consistency | 🟠 High | Consistency | REST and gRPC paths to the same service diverge on validation, tenant resolution, helpers and error mapping | Confirmed |
 | ✅ Done | [ARC-022](10-architecture-consistency/ARC-022-access-jwts-minted-at-ten-sites-with-their-own-issuer-audience-rules.md) | 10-architecture-consistency | 🟠 High | Consistency | Access tokens are minted at ten call sites in six packages, and each site picks its own issuer, audience and realm | Confirmed |
 | ✅ Done | [AUN-002](03-authn-mfa-sessions/AUN-002-credential-rate-limiters-never-fire.md) | 03-authn-mfa-sessions | 🟠 High | Security | Every pre-auth rate-limit check in internal/authn reads a counter that nothing increments, so none of them can ever trigger | Confirmed |
 | ✅ Done | [AUN-003](03-authn-mfa-sessions/AUN-003-credential-routes-outside-strict-rate-limit.md) | 03-authn-mfa-sessions | 🟠 High | Security | Magic-link, email-verification and SMS-login endpoints are mounted outside the strict credential rate-limit group | Confirmed |

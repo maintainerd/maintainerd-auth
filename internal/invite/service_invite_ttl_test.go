@@ -12,7 +12,7 @@ import (
 func TestInviteService_TTLIsInjected(t *testing.T) {
 	t.Setenv("INVITE_TTL_HOURS", "1") // ignored: config owns the env
 
-	svc := newTestInviteService(t, InviteServiceDeps{TTL: 5*time.Hour})
+	svc := newTestInviteService(t, InviteServiceDeps{TTL: 5 * time.Hour})
 	assert.Equal(t, 5*time.Hour, svc.inviteTTL())
 
 	svc = newTestInviteService(t, InviteServiceDeps{TTL: 0})

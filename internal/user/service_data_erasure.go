@@ -46,7 +46,6 @@ type DataErasureRequestResult struct {
 type RequestErasureInput struct {
 	TenantID           int64
 	UserID             int64
-	RequestedByUserID  *int64
 	RequestedByAdminID *int64
 	Reason             string
 	// NotifyEmail is the subject's address, told about an admin-requested
@@ -113,7 +112,6 @@ func (s *dataErasureService) RequestErasure(ctx context.Context, in RequestErasu
 	req := &DataErasureRequest{
 		TenantID:           in.TenantID,
 		UserID:             in.UserID,
-		RequestedByUserID:  in.RequestedByUserID,
 		RequestedByAdminID: in.RequestedByAdminID,
 		Status:             "pending",
 		Reason:             in.Reason,

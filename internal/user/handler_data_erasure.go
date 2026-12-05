@@ -16,9 +16,9 @@ import (
 // DTO + validation
 // ──────────────────────────────────────────────────────────────────────────────
 
-// ErasureRequestDTO is the POST body for /users/{uuid}/erasure-requests and
-// /me/erasure-request. Every field is optional — when the body is empty a
-// default request is still created.
+// ErasureRequestDTO is the POST body for /users/{uuid}/erasure-requests. Every
+// field is optional — when the body is empty a default request is still
+// created. A user deletes their own account with DELETE /account (D1).
 type ErasureRequestDTO struct {
 	Reason string `json:"reason"`
 }
@@ -145,49 +145,6 @@ func (h *DataErasureHandler) RequestAdmin(w http.ResponseWriter, r *http.Request
 	}
 
 	changes := map[string]any{"action": "erasure_request_created", "target_user_id": userUUID.String(), "reason": body.Reason}
-	h.logErasureAudit(r, tenantID, actorUserID, "erasure.request_create", changes, "success")
-
-	resp.Success(w, toErasureDTO(result), "Data erasure request created successfully")
-}
-
-// ──────────────────────────────────────────────────────────────────────────────
-// Self-service endpoint
-// ──────────────────────────────────────────────────────────────────────────────
-
-// RequestSelf creates an erasure request for the calling user.
-//
-// POST /me/erasure-request
-func (h *DataErasureHandler) RequestSelf(w http.ResponseWriter, r *http.Request) {
-	auth := middleware.AuthFromRequest(r)
-	tenant := tenancy.FromContext(r.Context())
-	if auth.User == nil || tenant == nil {
-		resp.Error(w, http.StatusUnauthorized, "Unauthorized")
-		return
-	}
-	tenantID := tenant.TenantID
-	userID := auth.User.UserID
-
-	var body ErasureRequestDTO
-	if r.Body != nil && r.ContentLength > 0 {
-		if derr := json.NewDecoder(r.Body).Decode(&body); derr != nil {
-			resp.BadRequestBody(w)
-			return
-		}
-	}
-
-	result, err := h.service.RequestErasure(r.Context(), RequestErasureInput{
-		TenantID:          tenantID,
-		UserID:            userID,
-		RequestedByUserID: &userID,
-		Reason:            body.Reason,
-	})
-	if err != nil {
-		resp.HandleServiceError(w, r, "Failed to create erasure request", err)
-		return
-	}
-
-	actorUserID := &userID
-	changes := map[string]any{"action": "erasure_request_created", "reason": body.Reason}
 	h.logErasureAudit(r, tenantID, actorUserID, "erasure.request_create", changes, "success")
 
 	resp.Success(w, toErasureDTO(result), "Data erasure request created successfully")

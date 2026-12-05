@@ -13,7 +13,7 @@ import (
 // accountExportExclusions are the tables holding a user reference that the
 // self-service export deliberately leaves out, each with the reason.
 var accountExportExclusions = map[string]string{
-	"data_erasure_requests":     "the erasure ledger; the user reads it at GET /me/erasure-request",
+	"data_erasure_requests":     "the erasure ledger; the account's pending deletion is on the user (deletion_scheduled_for)",
 	"integration_event_outbox":  "transient delivery queue, drained within seconds",
 	"invites":                   "the invitee's data, not the inviting user's",
 	"management_audit_log":      "administrator audit trail of actions BY the user as an admin",

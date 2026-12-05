@@ -155,17 +155,6 @@ func TestAccountRoute_IdentifierChangesRequireStepUp(t *testing.T) {
 	assert.False(t, routeHasStepUp(t, r, "GET /account/export"))
 }
 
-// POST /me/erasure-request schedules an irreversible multi-table anonymisation
-// of the caller's own account. It used to carry only a permission check while
-// the strictly LESS destructive DELETE /account demanded step-up, so a hijacked
-// acr=1 session could permanently destroy the victim's account.
-func TestDataErasureSelfRoute_RequiresStepUp(t *testing.T) {
-	r := chi.NewRouter()
-	DataErasureSelfRoute(r, NewDataErasureHandler(nil, nil), nil, nil)
-
-	assert.True(t, routeHasStepUp(t, r, "POST /me/erasure-request"))
-}
-
 func TestUserSettingRoute(t *testing.T) {
 	r := chi.NewRouter()
 	h := NewUserSettingHandler(&mockUserSettingService{})

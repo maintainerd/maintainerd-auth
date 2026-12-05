@@ -117,11 +117,10 @@ func TestDataErasureHandler_RequestAdmin_Success(t *testing.T) {
 	svc := &mockDataErasureService{requestFn: func(in RequestErasureInput) (*DataErasureRequestResult, error) {
 		assert.Equal(t, tenantID, in.TenantID)
 		assert.Equal(t, int64(99), in.UserID)
-		// Admin-initiated: requested_by_admin_id set, requested_by_user_id nil.
+		// Admin-initiated: requested_by_admin_id set.
 		if assert.NotNil(t, in.RequestedByAdminID) {
 			assert.Equal(t, int64(5), *in.RequestedByAdminID)
 		}
-		assert.Nil(t, in.RequestedByUserID)
 		assert.Equal(t, "gdpr", in.Reason)
 		return erasureResult(), nil
 	}}
@@ -173,64 +172,6 @@ func TestDataErasureHandler_RequestAdmin_EmptyBodyOK(t *testing.T) {
 	w := httptest.NewRecorder()
 	h.RequestAdmin(w, r)
 	assert.Equal(t, http.StatusOK, w.Code)
-}
-
-// ──────────────────────────────────────────────────────────────────────────────
-// Self endpoint — POST /me/erasure-request
-// ──────────────────────────────────────────────────────────────────────────────
-
-func TestDataErasureHandler_RequestSelf_NoAuth(t *testing.T) {
-	h := NewDataErasureHandler(&mockDataErasureService{}, &mockUserRepo{})
-	w := httptest.NewRecorder()
-	h.RequestSelf(w, httptest.NewRequest(http.MethodPost, "/me/erasure-request", nil))
-	assert.Equal(t, http.StatusUnauthorized, w.Code)
-}
-
-func TestDataErasureHandler_RequestSelf_NoTenant(t *testing.T) {
-	h := NewDataErasureHandler(&mockDataErasureService{}, &mockUserRepo{})
-	// User present but no tenant.
-	r := withUserNoTenant(httptest.NewRequest(http.MethodPost, "/me/erasure-request", nil))
-	w := httptest.NewRecorder()
-	h.RequestSelf(w, r)
-	assert.Equal(t, http.StatusUnauthorized, w.Code)
-}
-
-func TestDataErasureHandler_RequestSelf_BadJSON(t *testing.T) {
-	h := NewDataErasureHandler(&mockDataErasureService{}, &mockUserRepo{})
-	r := withTenantAndActor(badJSONReq(t, http.MethodPost, "/me/erasure-request"), 7)
-	w := httptest.NewRecorder()
-	h.RequestSelf(w, r)
-	assert.Equal(t, http.StatusBadRequest, w.Code)
-}
-
-func TestDataErasureHandler_RequestSelf_ServiceError(t *testing.T) {
-	svc := &mockDataErasureService{requestFn: func(RequestErasureInput) (*DataErasureRequestResult, error) {
-		return nil, assert.AnError
-	}}
-	h := NewDataErasureHandler(svc, &mockUserRepo{})
-	r := withTenantAndActor(jsonReq(t, http.MethodPost, "/me/erasure-request", map[string]any{"reason": "x"}), 7)
-	w := httptest.NewRecorder()
-	h.RequestSelf(w, r)
-	assert.Equal(t, http.StatusInternalServerError, w.Code)
-}
-
-func TestDataErasureHandler_RequestSelf_Success(t *testing.T) {
-	svc := &mockDataErasureService{requestFn: func(in RequestErasureInput) (*DataErasureRequestResult, error) {
-		assert.Equal(t, tenantID, in.TenantID)
-		assert.Equal(t, int64(7), in.UserID)
-		// Self-initiated: requested_by_user_id set, requested_by_admin_id nil.
-		if assert.NotNil(t, in.RequestedByUserID) {
-			assert.Equal(t, int64(7), *in.RequestedByUserID)
-		}
-		assert.Nil(t, in.RequestedByAdminID)
-		return erasureResult(), nil
-	}}
-	h := NewDataErasureHandler(svc, &mockUserRepo{})
-	r := withTenantAndActor(jsonReq(t, http.MethodPost, "/me/erasure-request", map[string]any{"reason": "bye"}), 7)
-	w := httptest.NewRecorder()
-	h.RequestSelf(w, r)
-	assert.Equal(t, http.StatusOK, w.Code)
-	assert.Contains(t, w.Body.String(), "pending")
 }
 
 // erasureActor is the acting admin (user 5) the RequestAdmin tests sign in as.

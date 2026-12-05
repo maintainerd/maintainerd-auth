@@ -491,32 +491,6 @@ func DataErasureAdminRoute(
 	})
 }
 
-// DataErasureSelfRoute mounts the self-service GDPR erasure endpoint under /me.
-// It coexists with the /me subrouter registered by UserTrustedDeviceRoute.
-func DataErasureSelfRoute(
-	r chi.Router,
-	handler *DataErasureHandler,
-	userService middleware.UserContextProvider,
-	appCache *cache.Cache,
-	rateLimitMiddleware ...middleware.Middleware,
-) {
-	r.Group(func(r chi.Router) {
-		r.Use(middleware.JWTAuthMiddleware)
-		r.Use(middleware.UserContextMiddleware(userService, appCache))
-		r.Use(middleware.OptionalMiddleware(rateLimitMiddleware...))
-
-		// Authenticated user requests erasure of their own account (GDPR Art.17).
-		//
-		// Step-up required, matching DELETE /account and the admin erasure endpoint.
-		// This schedules an irreversible multi-table anonymisation of the caller's
-		// account; carrying a weaker gate than the strictly less destructive
-		// DELETE /account meant a hijacked acr=1 session could permanently destroy
-		// the victim's account with a single unauthenticated-strength request.
-		r.With(middleware.PermissionMiddleware([]string{"account:user:delete:self"}), middleware.RequireRecentAuthentication).
-			Post("/me/erasure-request", handler.RequestSelf)
-	})
-}
-
 func UserSettingRoute(
 	r chi.Router,
 	userSettingHandler *UserSettingHandler,

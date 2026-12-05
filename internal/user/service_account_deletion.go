@@ -22,9 +22,9 @@ import (
 	"gorm.io/gorm"
 )
 
-// AccountDeletionTemplate is the seeded email that confirms a scheduled
+// accountDeletionTemplate is the seeded email that confirms a scheduled
 // self-service deletion and carries its cancel link (D1).
-const AccountDeletionTemplate = "user:account:deletion"
+const accountDeletionTemplate = "user:account:deletion"
 
 // accountDeletionReason is the reason recorded on the erasure request a
 // self-service deletion files.
@@ -326,7 +326,7 @@ func (s *accountService) sendDeletionScheduledEmail(ctx context.Context, user *U
 		ScheduledFor: scheduledFor.UTC().Format("January 2, 2006 15:04 MST"),
 		LogoURL:      email.GetLogoURL(ctx, s.db, user.TenantID),
 	}
-	msg, err := email.RenderTemplate(s.db, AccountDeletionTemplate, user.TenantID, data)
+	msg, err := email.RenderTemplate(s.db, accountDeletionTemplate, user.TenantID, data)
 	if err != nil {
 		text := "Your account is scheduled for deletion on " + data.ScheduledFor + ". To keep it, cancel the deletion before then: " + data.CancelURL
 		msg = &email.RenderedEmail{

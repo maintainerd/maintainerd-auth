@@ -101,3 +101,21 @@ func TestSeededEmailTemplatesCoverTheEmailChangedNotice(t *testing.T) {
 	// Distinct from user:email:change, the OTP sent to the NEW address.
 	assert.Contains(t, names, "user:email:change")
 }
+
+func TestSeededEmailTemplatesCoverTheAccountDeletionNotice(t *testing.T) {
+	var found bool
+	for _, tpl := range defaultEmailTemplates(1) {
+		if tpl.Name != "user:account:deletion" {
+			continue
+		}
+		found = true
+		require.NotNil(t, tpl.BodyPlain)
+		require.NotNil(t, tpl.ParametersDoc)
+		for _, param := range []string{"{{.ScheduledFor}}", "{{.CancelURL}}"} {
+			assert.Contains(t, tpl.BodyHTML, param)
+			assert.Contains(t, *tpl.BodyPlain, param)
+			assert.Contains(t, *tpl.ParametersDoc, param)
+		}
+	}
+	require.True(t, found, "the account-deletion notice must be seeded (D1)")
+}

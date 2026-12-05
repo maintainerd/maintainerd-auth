@@ -38,6 +38,22 @@ const securityNoticeEmailHTML = `<!DOCTYPE html>
 
 const securityNoticeEmailPlain = `{{.Change}} If you did not make this change, contact your administrator immediately.`
 
+// The account-deletion notice confirms a self-service deletion and carries the
+// single-use link that cancels it until the erasure runs (D1).
+const accountDeletionEmailHTML = `<!DOCTYPE html>
+<html>
+<body style="font-family: Arial, sans-serif; text-align: center;">
+{{if .LogoURL}}<img src="{{.LogoURL}}" alt="Logo" style="max-height: 50px; margin: 20px auto;" />{{end}}
+<h2>Your Account Is Scheduled for Deletion</h2>
+<p>Your account has been disabled and will be permanently deleted on <strong>{{.ScheduledFor}}</strong>.</p>
+<p>Changed your mind? Cancel the deletion before then to keep your account:</p>
+<p><a href="{{.CancelURL}}" style="display: inline-block; padding: 10px 20px; background: #2563eb; color: #ffffff; text-decoration: none; border-radius: 4px;">Keep my account</a></p>
+<p>If you did not ask to delete your account, use the link above and contact your administrator.</p>
+</body>
+</html>`
+
+const accountDeletionEmailPlain = `Your account has been disabled and will be permanently deleted on {{.ScheduledFor}}. To keep it, cancel the deletion before then: {{.CancelURL}} If you did not ask to delete your account, use the link and contact your administrator.`
+
 func SeedEmailTemplates(db *gorm.DB, tenantID int64) error {
 	for _, t := range defaultEmailTemplates(tenantID) {
 		var existing model.EmailTemplate
@@ -185,6 +201,18 @@ func defaultEmailTemplates(tenantID int64) []model.EmailTemplate {
 			`| Parameter | Description |
 |-----------|-------------|
 | `+"`{{.Change}}`"+` | One sentence naming the change (password changed, verification method added or removed, username or phone changed, identity provider linked) |
+| `+"`{{.LogoURL}}`"+` | Your organization's logo URL from the email delivery config |`,
+		),
+		newEmailTemplate(
+			tenantID,
+			"user:account:deletion",
+			"Your account is scheduled for deletion",
+			accountDeletionEmailHTML,
+			accountDeletionEmailPlain,
+			`| Parameter | Description |
+|-----------|-------------|
+| `+"`{{.ScheduledFor}}`"+` | When the account is erased (UTC) |
+| `+"`{{.CancelURL}}`"+` | Single-use link that cancels the deletion; it expires at the erasure |
 | `+"`{{.LogoURL}}`"+` | Your organization's logo URL from the email delivery config |`,
 		),
 	}

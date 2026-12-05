@@ -455,7 +455,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		tokenRevocationRepo:    r.tokenRevocationRepo,
 		wifService:             federation.NewWorkloadIdentityFederationService(db, r.wifRepo, newFederationExchangeAuditor(r.tokenExchangeRepo), federationAudienceVerifier{db: db}, newClientPermissionResolver(db), tokenMinter),
 		// The erasure service emails the subject of an admin-requested erasure (IDP-019).
-		dataErasureService: user.NewDataErasureService(r.dataErasureRequestRepo, userSvc, db),
+		dataErasureService: user.NewDataErasureService(r.dataErasureRequestRepo, userSvc, db, authEventSvc),
 		accountLinkService: authn.NewAccountLinkRequestService(r.accountLinkRequestRepo, newAuthnUserRepoAdapter(r.userRepo), newAccountLinkIdentityLinker(r.userIdentityRepo, db)),
 	}
 	// Inject the account-link service so the federation provisioning path can

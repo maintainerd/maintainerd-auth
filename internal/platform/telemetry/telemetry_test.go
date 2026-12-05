@@ -7,6 +7,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"go.opentelemetry.io/otel"
+	lognoop "go.opentelemetry.io/otel/log/noop"
+	sdklog "go.opentelemetry.io/otel/sdk/log"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/trace"
 	"go.opentelemetry.io/otel/trace/noop"
@@ -112,5 +114,30 @@ func TestInit_Enabled_DefaultServiceName(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, shutdown)
 
+	assert.NoError(t, shutdown(context.Background()))
+}
+
+func TestInitLogs_Disabled(t *testing.T) {
+	t.Setenv("OTEL_ENABLED", "false")
+
+	shutdown, err := InitLogs(context.Background())
+	require.NoError(t, err)
+	require.NotNil(t, shutdown)
+
+	assert.IsType(t, lognoop.NewLoggerProvider(), otel.GetLoggerProvider())
+	assert.NoError(t, shutdown(context.Background()))
+}
+
+func TestInitLogs_Enabled(t *testing.T) {
+	t.Setenv("OTEL_ENABLED", "true")
+	t.Setenv("OTEL_EXPORTER_OTLP_ENDPOINT", "http://127.0.0.1:0")
+	t.Setenv("OTEL_SERVICE_NAME", "test-logs")
+
+	shutdown, err := InitLogs(context.Background())
+	require.NoError(t, err)
+	require.NotNil(t, shutdown)
+
+	// The SDK provider is installed globally, so the slog bridge ships over OTLP.
+	assert.IsType(t, &sdklog.LoggerProvider{}, otel.GetLoggerProvider())
 	assert.NoError(t, shutdown(context.Background()))
 }

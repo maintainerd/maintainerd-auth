@@ -180,13 +180,16 @@ func TestGRPCInterceptors_AuthContextAndActorGate(t *testing.T) {
 		return token
 	}
 
+	// The resolver the server installs on every call (ARC-003): on the
+	// Application for the interceptor, on the ctx for direct claim parsing.
+	var refs shared.TenantRefResolver
 	withTenantResolver := func(t *testing.T) uuid.UUID {
 		t.Helper()
 		tenantUUID := uuid.New()
-		shared.SetTenantRefResolver(staticServerTenantRef{id: callerTenantID, id2uuid: tenantUUID})
-		t.Cleanup(func() { shared.SetTenantRefResolver(nil) })
+		refs = staticServerTenantRef{id: callerTenantID, id2uuid: tenantUUID}
 		return tenantUUID
 	}
+	refsCtx := func() context.Context { return shared.WithTenantRefs(context.Background(), refs) }
 
 	t.Run("the tenant claim reaches handlers as an AuthContext", func(t *testing.T) {
 		initServerTestJWTKeys(t)
@@ -198,7 +201,7 @@ func TestGRPCInterceptors_AuthContextAndActorGate(t *testing.T) {
 		ctx := metadata.NewIncomingContext(context.Background(),
 			metadata.Pairs("authorization", "Bearer "+serviceToken(t, tenantUUID, "")))
 
-		authCtx, err := authenticateAndAuthorizeGRPC(ctx, &Application{}, newGRPCLimiter(2, time.Minute), method)
+		authCtx, err := authenticateAndAuthorizeGRPC(ctx, &Application{TenantRefs: refs}, newGRPCLimiter(2, time.Minute), method)
 		require.NoError(t, err)
 		auth := middleware.AuthFromContext(authCtx)
 		require.NotNil(t, auth.Tenant)
@@ -224,7 +227,7 @@ func TestGRPCInterceptors_AuthContextAndActorGate(t *testing.T) {
 			metadata.Pairs("authorization", "Bearer "+serviceToken(t, tenantUUID, "")))
 
 		_, err := authenticateAndAuthorizeGRPC(ctx,
-			&Application{AuthorizationService: mockGRPCAuthz{allowed: true}}, newGRPCLimiter(2, time.Minute), method)
+			&Application{AuthorizationService: mockGRPCAuthz{allowed: true}, TenantRefs: refs}, newGRPCLimiter(2, time.Minute), method)
 		require.Error(t, err)
 		assert.Equal(t, codes.PermissionDenied, status.Code(err))
 		assert.Contains(t, status.Convert(err).Message(), grpcActClaim)
@@ -270,7 +273,7 @@ func TestGRPCInterceptors_AuthContextAndActorGate(t *testing.T) {
 		tenantUUID := withTenantResolver(t)
 		actorUUID := uuid.NewString()
 
-		ctx := metadata.NewIncomingContext(context.Background(),
+		ctx := metadata.NewIncomingContext(refsCtx(),
 			metadata.Pairs("authorization", "Bearer "+serviceToken(t, tenantUUID, actorUUID)))
 
 		caller, err := grpcVerifiedCaller(ctx)
@@ -289,7 +292,7 @@ func TestGRPCInterceptors_AuthContextAndActorGate(t *testing.T) {
 			ExtraClaims: map[string]any{"tenant_id": tenantUUID.String(), grpcActClaim: map[string]any{"sub": "someone-else"}},
 		})
 		require.NoError(t, err)
-		_, err = grpcVerifiedCaller(metadata.NewIncomingContext(context.Background(), metadata.Pairs("authorization", "Bearer "+token)))
+		_, err = grpcVerifiedCaller(metadata.NewIncomingContext(refsCtx(), metadata.Pairs("authorization", "Bearer "+token)))
 		assert.Equal(t, codes.Unauthenticated, status.Code(err))
 	})
 
@@ -303,7 +306,7 @@ func TestGRPCInterceptors_AuthContextAndActorGate(t *testing.T) {
 			ExtraClaims: map[string]any{"tenant_id": tenantUUID.String(), "on_behalf_of": uuid.NewString()},
 		})
 		require.NoError(t, err)
-		caller, err := grpcVerifiedCaller(metadata.NewIncomingContext(context.Background(), metadata.Pairs("authorization", "Bearer "+token)))
+		caller, err := grpcVerifiedCaller(metadata.NewIncomingContext(refsCtx(), metadata.Pairs("authorization", "Bearer "+token)))
 		require.NoError(t, err)
 		assert.Empty(t, caller.delegatedUser)
 	})
@@ -314,7 +317,7 @@ func TestGRPCInterceptors_AuthContextAndActorGate(t *testing.T) {
 		initServerTestJWTKeys(t)
 		tenantUUID := withTenantResolver(t)
 
-		ctx := metadata.NewIncomingContext(context.Background(), metadata.Pairs(
+		ctx := metadata.NewIncomingContext(refsCtx(), metadata.Pairs(
 			"authorization", "Bearer "+serviceToken(t, tenantUUID, ""),
 			"on_behalf_of", uuid.NewString(),
 			"x-on-behalf-of", uuid.NewString(),
@@ -347,7 +350,7 @@ func TestGRPCInterceptors_AuthContextAndActorGate(t *testing.T) {
 		call := func(u *user.User) error {
 			ctx := metadata.NewIncomingContext(context.Background(),
 				metadata.Pairs("authorization", "Bearer "+serviceToken(t, tenantUUID, userUUID.String())))
-			app := &Application{AuthorizationService: mockGRPCAuthz{allowed: true}, UserRepo: fakeUserRepository{actor: u}}
+			app := &Application{AuthorizationService: mockGRPCAuthz{allowed: true}, UserRepo: fakeUserRepository{actor: u}, TenantRefs: refs}
 			_, err := authenticateAndAuthorizeGRPC(ctx, app, newGRPCLimiter(5, time.Minute), method)
 			return err
 		}
@@ -376,8 +379,7 @@ func (f fakeUserRepository) FindByUUID(context.Context, any, ...string) (*user.U
 func TestGRPCInterceptors_MissingPDPFailsClosed(t *testing.T) {
 	initServerTestJWTKeys(t)
 	tenantUUID := uuid.New()
-	shared.SetTenantRefResolver(staticServerTenantRef{id: 7, id2uuid: tenantUUID})
-	t.Cleanup(func() { shared.SetTenantRefResolver(nil) })
+	refs := staticServerTenantRef{id: 7, id2uuid: tenantUUID}
 
 	const method = "/test.Service/NeedsPDP"
 	grpcServicePermissions[method] = "tenant:read"
@@ -391,14 +393,14 @@ func TestGRPCInterceptors_MissingPDPFailsClosed(t *testing.T) {
 	require.NoError(t, err)
 	ctx := metadata.NewIncomingContext(context.Background(), metadata.Pairs("authorization", "Bearer "+token))
 
-	_, err = authenticateAndAuthorizeGRPC(ctx, &Application{}, newGRPCLimiter(2, time.Minute), method)
+	_, err = authenticateAndAuthorizeGRPC(ctx, &Application{TenantRefs: refs}, newGRPCLimiter(2, time.Minute), method)
 	require.Error(t, err)
 	assert.Equal(t, codes.Internal, status.Code(err))
 	assert.True(t, strings.Contains(status.Convert(err).Message(), "authorization service unavailable"))
 
 	// And the handler must never run.
 	handlerRan := false
-	interceptor := grpcAuthUnaryInterceptor(&Application{}, newGRPCLimiter(2, time.Minute))
+	interceptor := grpcAuthUnaryInterceptor(&Application{TenantRefs: refs}, newGRPCLimiter(2, time.Minute))
 	_, err = interceptor(ctx, nil, &grpc.UnaryServerInfo{FullMethod: method}, func(context.Context, any) (any, error) {
 		handlerRan = true
 		return "ok", nil

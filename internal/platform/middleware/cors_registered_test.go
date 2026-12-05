@@ -27,13 +27,12 @@ func (s *stubCORSResolver) IsAllowedCORSOrigin(_ context.Context, origin string)
 // origin as a `cors_origin_uri` in the admin console had no effect because
 // nothing read those rows.
 func TestCORSMiddleware_RegisteredClientOrigins(t *testing.T) {
-	t.Cleanup(func() { SetCORSOriginResolver(nil) })
-
+	var registry CORSOriginResolver
 	call := func(origin string) *httptest.ResponseRecorder {
 		r := httptest.NewRequest(http.MethodPost, "/api/v1/oauth/token", nil)
 		r.Header.Set("Origin", origin)
 		w := httptest.NewRecorder()
-		CORSMiddleware(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {})).ServeHTTP(w, r)
+		CORSMiddleware(registry)(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {})).ServeHTTP(w, r)
 		return w
 	}
 
@@ -45,7 +44,7 @@ func TestCORSMiddleware_RegisteredClientOrigins(t *testing.T) {
 	// credentials here would reopen the cross-tenant read primitive the per-tenant
 	// scope used to guard.
 	t.Run("a registered third-party origin is reflected WITHOUT credentials", func(t *testing.T) {
-		SetCORSOriginResolver(&stubCORSResolver{allow: map[string]bool{"https://app.thirdparty.example": true}})
+		registry = &stubCORSResolver{allow: map[string]bool{"https://app.thirdparty.example": true}}
 		w := call("https://app.thirdparty.example")
 		assert.Equal(t, "https://app.thirdparty.example", w.Header().Get("Access-Control-Allow-Origin"))
 		assert.Empty(t, w.Header().Get("Access-Control-Allow-Credentials"),
@@ -54,14 +53,14 @@ func TestCORSMiddleware_RegisteredClientOrigins(t *testing.T) {
 	})
 
 	t.Run("an unregistered origin is denied", func(t *testing.T) {
-		SetCORSOriginResolver(&stubCORSResolver{allow: map[string]bool{"https://app.thirdparty.example": true}})
+		registry = &stubCORSResolver{allow: map[string]bool{"https://app.thirdparty.example": true}}
 		w := call("https://evil.example")
 		assert.Empty(t, w.Header().Get("Access-Control-Allow-Origin"))
 	})
 
 	// Fail closed rather than falling back to permissive behaviour.
 	t.Run("no resolver wired denies unknown origins", func(t *testing.T) {
-		SetCORSOriginResolver(nil)
+		registry = nil
 		w := call("https://app.thirdparty.example")
 		assert.Empty(t, w.Header().Get("Access-Control-Allow-Origin"))
 	})
@@ -69,12 +68,11 @@ func TestCORSMiddleware_RegisteredClientOrigins(t *testing.T) {
 	// The browser sends the preflight before the real request; if OPTIONS does
 	// not carry the header the POST never happens.
 	t.Run("the preflight also carries the header", func(t *testing.T) {
-		SetCORSOriginResolver(&stubCORSResolver{allow: map[string]bool{"https://app.thirdparty.example": true}})
 		r := httptest.NewRequest(http.MethodOptions, "/api/v1/oauth/token", nil)
 		r.Header.Set("Origin", "https://app.thirdparty.example")
 		w := httptest.NewRecorder()
 		reached := false
-		CORSMiddleware(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { reached = true })).ServeHTTP(w, r)
+		CORSMiddleware(&stubCORSResolver{allow: map[string]bool{"https://app.thirdparty.example": true}})(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { reached = true })).ServeHTTP(w, r)
 
 		assert.Equal(t, http.StatusNoContent, w.Code)
 		assert.Equal(t, "https://app.thirdparty.example", w.Header().Get("Access-Control-Allow-Origin"))
@@ -83,10 +81,9 @@ func TestCORSMiddleware_RegisteredClientOrigins(t *testing.T) {
 
 	t.Run("a request with no Origin skips the resolver entirely", func(t *testing.T) {
 		stub := &stubCORSResolver{}
-		SetCORSOriginResolver(stub)
 		r := httptest.NewRequest(http.MethodGet, "/api/v1/health", nil)
 		w := httptest.NewRecorder()
-		CORSMiddleware(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {})).ServeHTTP(w, r)
+		CORSMiddleware(stub)(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {})).ServeHTTP(w, r)
 		assert.Zero(t, stub.calls, "same-origin traffic must not pay for a registry lookup")
 	})
 }
@@ -95,10 +92,7 @@ func TestCORSMiddleware_RegisteredClientOrigins(t *testing.T) {
 // reached same-origin, so it must not reflect client-registered origins. The env
 // allow-list still applies there.
 func TestInternalCORSMiddleware_IgnoresTheClientRegistry(t *testing.T) {
-	t.Cleanup(func() { SetCORSOriginResolver(nil) })
-	stub := &stubCORSResolver{allow: map[string]bool{"https://app.thirdparty.example": true}}
-	SetCORSOriginResolver(stub)
-
+	// InternalCORSMiddleware takes no registry, so only the env list can allow.
 	call := func(origin string) *httptest.ResponseRecorder {
 		r := httptest.NewRequest(http.MethodOptions, "/api/v1/clients", nil)
 		r.Header.Set("Origin", origin)
@@ -109,7 +103,6 @@ func TestInternalCORSMiddleware_IgnoresTheClientRegistry(t *testing.T) {
 
 	t.Setenv("CORS_ALLOWED_ORIGINS", "https://ops.example.com")
 	assert.Empty(t, call("https://app.thirdparty.example").Header().Get("Access-Control-Allow-Origin"))
-	assert.Zero(t, stub.calls, "the registry must not be consulted on the internal plane")
 	assert.Equal(t, "https://ops.example.com", call("https://ops.example.com").Header().Get("Access-Control-Allow-Origin"))
 }
 
@@ -121,7 +114,7 @@ func TestCORSMiddleware_EnvOriginsCompareNormalized(t *testing.T) {
 		r := httptest.NewRequest(http.MethodGet, "/", nil)
 		r.Header.Set("Origin", origin)
 		w := httptest.NewRecorder()
-		CORSMiddleware(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {})).ServeHTTP(w, r)
+		CORSMiddleware(nil)(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {})).ServeHTTP(w, r)
 		return w.Header().Get("Access-Control-Allow-Origin")
 	}
 	assert.Equal(t, "https://app.example.com", call("https://app.example.com"))
@@ -136,7 +129,7 @@ func TestCORSMiddleware_AllowsDPoP(t *testing.T) {
 	r.Header.Set("Origin", "https://app.example.com")
 	r.Header.Set("Access-Control-Request-Headers", "dpop")
 	w := httptest.NewRecorder()
-	CORSMiddleware(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {})).ServeHTTP(w, r)
+	CORSMiddleware(nil)(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {})).ServeHTTP(w, r)
 	assert.Contains(t, w.Header().Get("Access-Control-Allow-Headers"), "DPoP")
 	assert.Contains(t, w.Header().Get("Access-Control-Expose-Headers"), "DPoP-Nonce")
 }

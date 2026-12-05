@@ -59,10 +59,8 @@ func (p askedPDP) Authorize(_ context.Context, r iam.AuthzRequest) iam.Decision 
 // tenant's MRN, asked as the credential's service, else its user.
 func TestCrossTenantPolicy_AsksAboutTheTargetTenant(t *testing.T) {
 	acme := uuid.New()
-	shared.SetTenantRefResolver(crossTenantRef{id: 5, u: acme})
-	t.Cleanup(func() { shared.SetTenantRefResolver(nil) })
 	acmeMRN := "mrn:auth:acme::tenant/" + acme.String()
-	ctx := context.Background()
+	ctx := shared.WithTenantRefs(context.Background(), crossTenantRef{id: 5, u: acme})
 
 	var asked []iam.AuthzRequest
 	p := newCrossTenantPolicy(crossTenants{acme: acme}, askedPDP{asked: &asked, allow: true})

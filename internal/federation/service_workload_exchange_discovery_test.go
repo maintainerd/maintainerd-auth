@@ -50,7 +50,7 @@ func TestExchangeWorkloadToken_LookAlikeDiscovery(t *testing.T) {
 	orig := federationHTTPClientFactory
 	federationHTTPClientFactory = srv.Client
 	t.Cleanup(func() { federationHTTPClientFactory = orig })
-	withTenantRefResolver(t, map[int64]uuid.UUID{1: uuid.New()})
+	ctx := withTenantRefResolver(t, map[int64]uuid.UUID{1: uuid.New()})
 
 	const aud = "https://auth.example.com"
 	fed := WorkloadIdentityFederation{
@@ -73,7 +73,7 @@ func TestExchangeWorkloadToken_LookAlikeDiscovery(t *testing.T) {
 	raw, err := tok.SignedString(key)
 	require.NoError(t, err)
 
-	res, oerr := svc.ExchangeWorkloadToken(context.Background(), WorkloadExchangeInput{SubjectToken: raw})
+	res, oerr := svc.ExchangeWorkloadToken(ctx, WorkloadExchangeInput{SubjectToken: raw})
 	require.NotNil(t, oerr)
 	assert.Nil(t, res)
 	assert.Equal(t, "invalid_grant", oerr.Code, oerr.Description)

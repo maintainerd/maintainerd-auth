@@ -1503,9 +1503,9 @@ func buildIDTokenParamsWithPolicy(ctx context.Context, repo secpolicy.SecuritySe
 		switch claim {
 		case "tenant_id":
 			// Stamp the tenant's opaque UUID, never the internal PK (least-disclosure
-			// per RFC 9068). Resolver is a cached, ctx-agnostic lookup.
+			// per RFC 9068). The resolver rides on the request ctx (ARC-003).
 			if client != nil && client.TenantID > 0 {
-				if s := shared.TenantUUIDStringByID(context.Background(), client.TenantID); s != "" {
+				if s := shared.TenantUUIDStringByID(ctx, client.TenantID); s != "" {
 					if params.ExtraClaims == nil {
 						params.ExtraClaims = map[string]any{}
 					}

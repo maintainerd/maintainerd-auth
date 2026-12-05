@@ -11,7 +11,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/client"
 	"github.com/maintainerd/maintainerd-auth/internal/iam"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
-	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -39,10 +38,8 @@ func (pdpStubAuthz) Authorize(context.Context, iam.AuthzRequest) iam.Decision {
 func TestInternalRouterPDPAdmitsServiceTokens(t *testing.T) {
 	initServerTestJWTKeys(t)
 	tenantUUID := uuid.New()
-	shared.SetTenantRefResolver(staticServerTenantRef{id: 3, id2uuid: tenantUUID})
-	t.Cleanup(func() { shared.SetTenantRefResolver(nil) })
-
-	application := &Application{ClientService: consoleOnlyClientService{}, AuthorizationService: pdpStubAuthz{}}
+	application := &Application{ClientService: consoleOnlyClientService{}, AuthorizationService: pdpStubAuthz{},
+		TenantRefs: staticServerTenantRef{id: 3, id2uuid: tenantUUID}}
 	router := buildInternalRouter(initHandlers(application), application)
 
 	mint := func(t *testing.T, aud, clientID string, opts *jwt.AccessTokenOptions) string {

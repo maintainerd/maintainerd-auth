@@ -10,7 +10,7 @@ import (
 )
 
 func TestCORSMiddleware_NoOriginHeader(t *testing.T) {
-	handler := CORSMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	handler := CORSMiddleware(nil)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 	}))
 
@@ -27,7 +27,7 @@ func TestCORSMiddleware_NoOriginHeader(t *testing.T) {
 func TestCORSMiddleware_WildcardOrigin(t *testing.T) {
 	t.Setenv("CORS_ALLOWED_ORIGINS", "*")
 
-	handler := CORSMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	handler := CORSMiddleware(nil)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 	}))
 
@@ -46,7 +46,7 @@ func TestCORSMiddleware_WildcardOrigin(t *testing.T) {
 func TestCORSMiddleware_ExplicitOriginMatch(t *testing.T) {
 	t.Setenv("CORS_ALLOWED_ORIGINS", "https://app.example.com,https://admin.example.com")
 
-	handler := CORSMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	handler := CORSMiddleware(nil)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 	}))
 
@@ -66,7 +66,7 @@ func TestCORSMiddleware_ExplicitOriginMatch(t *testing.T) {
 func TestCORSMiddleware_OriginNotAllowed(t *testing.T) {
 	t.Setenv("CORS_ALLOWED_ORIGINS", "https://app.example.com")
 
-	handler := CORSMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	handler := CORSMiddleware(nil)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 	}))
 
@@ -85,7 +85,7 @@ func TestCORSMiddleware_OriginNotAllowed(t *testing.T) {
 func TestCORSMiddleware_OptionsPreflight(t *testing.T) {
 	t.Setenv("CORS_ALLOWED_ORIGINS", "https://app.example.com")
 
-	handler := CORSMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	handler := CORSMiddleware(nil)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 	}))
 
@@ -123,7 +123,7 @@ func TestCORSMiddleware_TenantSubdomainOriginNotSpecialCased(t *testing.T) {
 	// No static origins configured and no registry wired → nothing can allow it.
 	t.Setenv("CORS_ALLOWED_ORIGINS", "")
 
-	handler := CORSMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	handler := CORSMiddleware(nil)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 	}))
 
@@ -148,7 +148,7 @@ func TestCORSMiddleware_RandomOriginRejected(t *testing.T) {
 	setTenantBases(t)
 	t.Setenv("CORS_ALLOWED_ORIGINS", "https://app.example.com")
 
-	handler := CORSMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	handler := CORSMiddleware(nil)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 	}))
 

@@ -97,6 +97,8 @@ type svcs struct {
 	tenantEventTypeConfigService event.TenantEventTypeConfigService
 	eventRouteService            event.EventRouteService
 	writeGate                    *event.WriteGate
+	corsOrigins                  middleware.CORSOriginResolver
+	tenantRefs                   shared.TenantRefResolver
 	amqpClose                    func()
 	relay                        *event.Relay
 	retrier                      *event.BackgroundRetrier
@@ -257,18 +259,6 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	authzInvalidator := iam.NewDBAuthorizationTokenInvalidator(db, appCache)
 	tenantUOW := tenant.NewGormUnitOfWork(db, r.tenantRepo, r.tenantMemberRepo, tenantCascadeModels())
 
-	// Let CORS honour the `cors_origin_uri` entries operators register against
-	// their OAuth clients. Without this a third-party SPA on its own domain
-	// cannot POST to /oauth/token, so authorization-code + PKCE dies at the
-	// exchange even though the code is valid — and registering the origin in the
-	// admin console has no effect.
-	middleware.SetCORSOriginResolver(client.NewCORSOriginResolver(db))
-
-	// Tokens carry the tenant's opaque UUID in the `tenant_id` claim (never the
-	// internal PK); this resolver lets the mint layer stamp the UUID and the JWT
-	// parse layer resolve it back to the internal id every scoping check expects.
-	shared.SetTenantRefResolver(tenantRefResolver)
-
 	webAuthnSvc, err := mfa.NewWebAuthnService(db, mfaUserRepo, r.mfaWebAuthnCredRepo, appCache, authEventSvc, r.webauthnChallengeRepo)
 	if err != nil {
 		return nil, err
@@ -337,6 +327,16 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	}
 
 	s := &svcs{
+		// Let CORS honour the `cors_origin_uri` entries operators register against
+		// their OAuth clients. Without this a third-party SPA on its own domain
+		// cannot POST to /oauth/token, so authorization-code + PKCE dies at the
+		// exchange even though the code is valid — and registering the origin in
+		// the admin console has no effect.
+		corsOrigins: client.NewCORSOriginResolver(db),
+		// Tokens carry the tenant's opaque UUID in the `tenant_id` claim (never the
+		// internal PK); the server installs this on every request so the mint layer
+		// stamps the UUID and the JWT parse layer resolves it back (ARC-003).
+		tenantRefs:          tenantRefResolver,
 		serviceService:      iam.NewServiceService(db, r.serviceRepo, r.apiRepo, r.servicePolicyRepo, r.policyRepo, authEventSvc),
 		apiService:          iam.NewAPIService(db, r.apiRepo, r.serviceRepo, eventSvc),
 		permissionService:   iam.NewPermissionService(db, r.permissionRepo, r.apiRepo, r.roleRepo, iamClientRepo, appCache, eventSvc, authzInvalidator),

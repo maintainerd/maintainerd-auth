@@ -141,7 +141,6 @@ var setterInjectionAllowList = []string{
 	"internal/authn.magicLinkService.SetLoginCoordinator",
 	"internal/authn.smsLoginService.SetMFACoordinator",
 	"internal/client.ClientHandler.SetAuditLogger",
-	"internal/federation.WorkloadIdentityFederationHandler.SetAuditLogger",
 	"internal/iam.APIHandler.SetAuditLogger",
 	"internal/iam.PermissionHandler.SetAuditLogger",
 	"internal/iam.PolicyHandler.SetAuditLogger",

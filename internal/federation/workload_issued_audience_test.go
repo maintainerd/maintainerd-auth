@@ -44,7 +44,8 @@ func TestWorkloadFederation_IssuedAudienceMustBeALinkedAPI(t *testing.T) {
 			sqlmock.NewRows([]string{"client_id", "client_uuid", "tenant_id", "status"}).AddRow(9, uuid.New(), 4, "active"))
 
 		verifier := &stubAudienceVerifier{tenantID: 4, clientID: 9, target: "orders-api"}
-		svc := &workloadIdentityFederationService{db: db, audiences: verifier}
+		rec, audit := testRecorder(t)
+		svc := &workloadIdentityFederationService{db: db, audiences: verifier, audit: rec}
 		_, err = svc.Create(context.Background(), 4, WorkloadIdentityFederationCreateInput{
 			ClientUUID: uuid.New(),
 			IssuerURL:  "https://token.actions.githubusercontent.com",
@@ -54,6 +55,10 @@ func TestWorkloadFederation_IssuedAudienceMustBeALinkedAPI(t *testing.T) {
 		var vErr *apperror.ValidationError
 		require.ErrorAs(t, err, &vErr)
 		assert.Equal(t, 1, verifier.calls)
+		// ARC-002: the refused create is audited by the service, for every transport.
+		require.Len(t, audit.entries, 1)
+		assert.Equal(t, "create", audit.entries[0].Action)
+		assert.Equal(t, "failure", audit.entries[0].Outcome)
 	})
 
 	t.Run("a linked API passes", func(t *testing.T) {

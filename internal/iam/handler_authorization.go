@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/logging"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/mrn"
 	resp "github.com/maintainerd/maintainerd-auth/internal/platform/response"
@@ -184,8 +185,9 @@ func auditDecisionQuery(ctx context.Context, caller string, req AuthzRequest, d 
 		return
 	}
 	slog.InfoContext(ctx, "pdp decision queried for another principal",
-		"caller", caller, "principal", req.Principal, "principal_type", req.PrincipalType, "action", req.Action,
-		"resource", req.Resource, "tenant_id", req.TenantID, "allowed", d.Allowed,
+		"caller", logging.Sanitize(caller), "principal", logging.Sanitize(req.Principal),
+		"principal_type", logging.Sanitize(req.PrincipalType), "action", logging.Sanitize(req.Action),
+		"resource", logging.Sanitize(req.Resource), "tenant_id", req.TenantID, "allowed", d.Allowed,
 		"matched_statements", d.MatchedStatements, "policy_version", d.PolicyVersion)
 }
 

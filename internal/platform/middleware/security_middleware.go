@@ -13,6 +13,7 @@ import (
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/logging"
 )
 
 // SecurityContextKey represents security context keys
@@ -81,7 +82,7 @@ func SecurityContextMiddleware(next http.Handler) http.Handler {
 		// Debug only: the access log already records every request, and an INFO
 		// security event per request (health probes included) doubled log
 		// volume (PLT-014).
-		slog.DebugContext(ctx, "request_received", "request_id", requestID, "method", r.Method, "path", r.URL.Path)
+		slog.DebugContext(ctx, "request_received", "request_id", requestID, "method", logging.Sanitize(r.Method), "path", logging.Sanitize(r.URL.Path))
 
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})

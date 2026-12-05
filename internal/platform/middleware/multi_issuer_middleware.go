@@ -10,6 +10,7 @@ import (
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/authctx"
 	jwtlib "github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/logging"
 	resp "github.com/maintainerd/maintainerd-auth/internal/platform/response"
 )
 
@@ -168,7 +169,7 @@ func MultiIssuerAuthMiddleware(
 				if len(found) == 1 && found[0].Status == "active" && found[0].AllowTokenFederation {
 					idp = &found[0]
 				} else if len(found) > 1 {
-					slog.WarnContext(r.Context(), "federated token matches identity providers in more than one tenant", "issuer", iss, "matches", len(found))
+					slog.WarnContext(r.Context(), "federated token matches identity providers in more than one tenant", "issuer", logging.Sanitize(iss), "matches", len(found))
 				}
 				cache.set(key, idp)
 			}

@@ -29,10 +29,15 @@ import (
 // on (both restored on cleanup).
 func grpcConn(t *testing.T) *grpc.ClientConn {
 	t.Helper()
-	prevCP, prevRole := config.ControlPlaneEnabled, config.InstanceRole
-	config.ControlPlaneEnabled, config.InstanceRole = true, config.InstanceRoleSystem
+	return grpcConnTo(t, env.App.ServerApplication())
+}
+
+// grpcConnTo is grpcConn for another app (a second instance on its own DB).
+func grpcConnTo(t *testing.T, application *server.Application) *grpc.ClientConn {
+	t.Helper()
+	asSystemControlPlane(t)
 	lis := bufconn.Listen(1 << 20)
-	s := server.NewTestGRPCServer(env.App.ServerApplication())
+	s := server.NewTestGRPCServer(application)
 	go func() { _ = s.Serve(lis) }()
 	conn, err := grpc.NewClient("passthrough:///bufnet",
 		grpc.WithContextDialer(func(ctx context.Context, _ string) (net.Conn, error) { return lis.DialContext(ctx) }),
@@ -41,9 +46,17 @@ func grpcConn(t *testing.T) *grpc.ClientConn {
 	t.Cleanup(func() {
 		_ = conn.Close()
 		s.Stop()
-		config.ControlPlaneEnabled, config.InstanceRole = prevCP, prevRole
 	})
 	return conn
+}
+
+// asSystemControlPlane runs the test as the ecosystem's system IAM instance
+// with the control plane on, restoring both afterwards.
+func asSystemControlPlane(t *testing.T) {
+	t.Helper()
+	prevCP, prevRole := config.ControlPlaneEnabled, config.InstanceRole
+	config.ControlPlaneEnabled, config.InstanceRole = true, config.InstanceRoleSystem
+	t.Cleanup(func() { config.ControlPlaneEnabled, config.InstanceRole = prevCP, prevRole })
 }
 
 // servicePrincipal is a service of a tenant that may call every gRPC

@@ -1,89 +1,124 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest'
+import { http, HttpResponse } from 'msw'
+import { server, setupMswServer } from '@/test/msw'
 
 /**
- * Regression cover for the cold-start redirect loop.
+ * What the axios client does with a 401 (UIX-019, TST-022 case 11), driven
+ * through real requests answered by MSW.
  *
- * Visiting the console logged-out made the URL flicker between / and /login a
- * dozen-plus times before settling. Bootstrap issues two calls in parallel — the
- * tenant lookup (200) and the session probe (401) — and the interceptor acted on
- * the 401 immediately, reloading the page. Any 200 cleared the reload guard, so
- * whichever response landed last decided whether the guard survived; when it did
- * not, the reload repeated.
- *
- * The rule these tests pin down: nothing navigates until bootstrap says the
- * session verdict is in.
+ * Regression cover for the cold-start redirect loop: visiting the console
+ * logged-out made the URL flicker between / and /login a dozen-plus times.
+ * Bootstrap issues the tenant lookup (200) and the session probe (401) in
+ * parallel, the interceptor acted on the 401 at once, and a parallel 200 wiped
+ * the reload guard. The rules pinned here: nothing navigates until bootstrap has
+ * settled; one re-authorization per page; a second 401 on the same page signs
+ * the user out instead of reloading again.
  */
-describe('reauthentication gating', () => {
-  const replace = vi.fn()
-  const reload = vi.fn()
+setupMswServer()
 
-  beforeEach(() => {
-    vi.resetModules()
-    vi.stubGlobal('location', {
-      pathname: '/dashboard',
-      replace,
-      reload,
-      origin: 'https://console.test',
-      href: 'https://console.test/dashboard',
-    })
+const GUARD = 'maintainerd.console.reauth-attempted'
+const replace = vi.fn()
+const reload = vi.fn()
+let client: typeof import('./client')
+
+function at(pathname: string) {
+  vi.stubGlobal('location', {
+    pathname,
+    replace,
+    reload,
+    origin: 'https://console.test',
+    href: `https://console.test${pathname}`,
+  })
+}
+
+const answer = (path: string, status: number) =>
+  server.use(http.get(`*/api/v1${path}`, () => HttpResponse.json({ success: status < 400 }, { status })))
+
+// Each test gets a fresh client: its once-per-page and bootstrap flags are module state.
+async function freshClient(pathname: string) {
+  vi.resetModules()
+  at(pathname)
+  client = await import('./client')
+}
+
+const settle = (authenticated: boolean) => client.setBootstrapSettled(authenticated)
+const request = (path: string) => client.get(path).catch(() => undefined)
+
+describe('re-authentication on 401', () => {
+  beforeEach(async () => {
     window.sessionStorage.clear()
     replace.mockClear()
     reload.mockClear()
+    await freshClient('/dashboard')
   })
 
   afterEach(() => {
     vi.unstubAllGlobals()
   })
 
-  it('exports a bootstrap-settled signal for AppBootstrap to call', async () => {
-    const mod = await import('./client')
-    expect(typeof mod.setBootstrapSettled).toBe('function')
+  it('does not navigate while bootstrap is still deciding', async () => {
+    answer('/users', 401)
+    await request('/users')
+    expect(reload).not.toHaveBeenCalled()
+    expect(replace).not.toHaveBeenCalled()
   })
 
-  it('treats the landing route as exact — "/" must not prefix-match every path', async () => {
-    const src = (await import('fs')).readFileSync('src/services/api/client.ts', 'utf-8')
-    // '/' inside a startsWith() list would exempt the whole app and silently
-    // disable re-authentication everywhere.
-    const listMatch = src.match(/const UNAUTHENTICATED_ROUTES = \[(.*?)\]/s)
-    expect(listMatch).toBeTruthy()
-    expect(listMatch![1]).not.toMatch(/(^|[^/\w])'\/'/)
-    expect(src).toContain('const LANDING_ROUTE')
+  it('reloads once to re-authorize silently, however many requests 401 together', async () => {
+    settle(false)
+    answer('/users', 401)
+    await Promise.all([request('/users'), request('/users'), request('/users')])
+    expect(reload).toHaveBeenCalledTimes(1)
+    expect(replace).not.toHaveBeenCalled()
+    expect(window.sessionStorage.getItem(GUARD)).toBe('/dashboard')
   })
 
-  it('does not clear the reload guard on an arbitrary successful response', async () => {
-    const src = (await import('fs')).readFileSync('src/services/api/client.ts', 'utf-8')
-    const successHandler = src.slice(
-      src.indexOf('axiosInstance.interceptors.response.use'),
-      src.indexOf('async (error: AxiosError)'),
-    )
-    // A parallel 200 wiping the guard set by a parallel 401 is precisely the race
-    // that made the reload unbounded.
-    expect(successHandler).not.toContain('removeItem')
+  it('signs the user out instead of reloading again when the same page 401s after re-authorizing', async () => {
+    window.sessionStorage.setItem(GUARD, '/dashboard')
+    settle(false)
+    answer('/users', 401)
+    await request('/users')
+    expect(replace).toHaveBeenCalledWith('/login')
+    expect(reload).not.toHaveBeenCalled()
+    expect(window.sessionStorage.getItem(GUARD)).toBeNull()
   })
 
-  it('only clears the reload guard on an authenticated bootstrap', async () => {
-    const mod = await import('./client')
-    window.sessionStorage.setItem('maintainerd.console.reauth-attempted', '/dashboard')
-
-    mod.setBootstrapSettled(false)
-    expect(window.sessionStorage.getItem('maintainerd.console.reauth-attempted')).toBe('/dashboard')
-
-    mod.setBootstrapSettled(true)
-    expect(window.sessionStorage.getItem('maintainerd.console.reauth-attempted')).toBeNull()
+  it.each(['/', '/login', '/logout', '/auth/callback', '/setup/tenant'])('stays put on the public route %s', async (route) => {
+    await freshClient(route)
+    settle(false)
+    answer('/users', 401)
+    await request('/users')
+    expect(reload).not.toHaveBeenCalled()
+    expect(replace).not.toHaveBeenCalled()
   })
 
-  it('exempts the session probe so a logged-out boot is not a recovery attempt', async () => {
-    const src = (await import('fs')).readFileSync('src/services/api/client.ts', 'utf-8')
-    const list = src.slice(src.indexOf('const NO_REAUTH_ENDPOINTS'), src.indexOf('// Routes that are allowed'))
-    expect(list).toContain('AUTH.ACCOUNT')
+  it('matches the landing route exactly: a page under it still re-authenticates', async () => {
+    await freshClient('/users')
+    settle(false)
+    answer('/users', 401)
+    await request('/users')
+    expect(reload).toHaveBeenCalledTimes(1)
   })
 
-  it('gates every navigation behind the bootstrap verdict', async () => {
-    const src = (await import('fs')).readFileSync('src/services/api/client.ts', 'utf-8')
-    const fn = src.slice(src.indexOf('function reauthenticate()'), src.indexOf('type RetriableRequestConfig'))
-    // The guard must be the FIRST thing checked, before any navigation path.
-    expect(fn.indexOf('bootstrapSettled')).toBeGreaterThan(-1)
-    expect(fn.indexOf('bootstrapSettled')).toBeLessThan(fn.indexOf('location.reload'))
-    expect(fn.indexOf('bootstrapSettled')).toBeLessThan(fn.indexOf('location.replace'))
+  it('takes a 401 from the session probe as the verdict, not an expired session', async () => {
+    settle(false)
+    answer('/account', 401)
+    await request('/account')
+    expect(reload).not.toHaveBeenCalled()
+    expect(replace).not.toHaveBeenCalled()
+  })
+
+  it('a successful response in parallel leaves the reload guard alone', async () => {
+    window.sessionStorage.setItem(GUARD, '/dashboard')
+    answer('/tenant', 200)
+    await request('/tenant')
+    expect(window.sessionStorage.getItem(GUARD)).toBe('/dashboard')
+  })
+
+  it('only an authenticated bootstrap clears the reload guard', () => {
+    window.sessionStorage.setItem(GUARD, '/dashboard')
+    settle(false)
+    expect(window.sessionStorage.getItem(GUARD)).toBe('/dashboard')
+    settle(true)
+    expect(window.sessionStorage.getItem(GUARD)).toBeNull()
   })
 })

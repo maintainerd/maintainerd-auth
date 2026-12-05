@@ -108,6 +108,15 @@ export default defineConfig({
         'src/test/**',
         'src/components/ui/**',
       ],
+      // The floor CI enforces through `npm run test:cov` (UIX-019): the numbers
+      // measured on 2026-12-05 (59.03 / 81.19 / 63.53 / 59.03), rounded down.
+      // Raise them as coverage grows; never lower them to make a PR pass.
+      thresholds: {
+        statements: 59,
+        branches: 81,
+        functions: 63,
+        lines: 59,
+      },
     },
   },
 })

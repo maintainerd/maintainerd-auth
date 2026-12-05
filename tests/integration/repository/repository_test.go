@@ -20,6 +20,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
 
+	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/authn"
 	"github.com/maintainerd/maintainerd-auth/internal/client"
 	"github.com/maintainerd/maintainerd-auth/internal/iam"
@@ -71,6 +72,15 @@ func seedTenant(t *testing.T) tenantRows {
 		VALUES (gen_random_uuid(), ?, ?, 'a', 'a', ?) RETURNING api_id`, r.tenant, r.service, "https://"+name+".example")
 	r.perm = id(`INSERT INTO permissions (permission_uuid, tenant_id, api_id, name) VALUES (gen_random_uuid(), ?, ?, 'p:read') RETURNING permission_id`, r.tenant, r.api)
 	return r
+}
+
+// dbAuditRecorder is a service's required audit recorder (ARC-002), writing to
+// the real management audit table.
+func dbAuditRecorder(t *testing.T) *auditlog.Recorder {
+	t.Helper()
+	rec, err := auditlog.NewRecorder(auditlog.NewManagementAuditLogger(auditlog.NewManagementAuditLogRepository(env.DB)))
+	require.NoError(t, err)
+	return rec
 }
 
 func requireFKViolation(t *testing.T, name string, err error) {

@@ -155,11 +155,6 @@ func initHandlers(application *Application) *handlers {
 
 	// Inject the management audit logger into every write-path internal handler.
 	al := application.AuditLogger
-	h.service.SetAuditLogger(al)
-	h.api.SetAuditLogger(al)
-	h.permission.SetAuditLogger(al)
-	h.policy.SetAuditLogger(al)
-	h.role.SetAuditLogger(al)
 	// Domain-bootstrap endpoint: resolve a tenant's seeded system client per surface.
 	h.tenant.SetSurfaceClientReader(surfaceClientReaderAdapter{svc: application.ClientService})
 	h.tenant.SetClientBrandingReader(application.TenantClientBrandingReader)

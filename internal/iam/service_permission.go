@@ -6,9 +6,9 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/event"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
-	"github.com/maintainerd/maintainerd-auth/internal/platform/cache"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"gorm.io/gorm"
@@ -68,31 +68,49 @@ type permissionService struct {
 	clientRepo       ClientRepository
 	authzInvalidator AuthorizationTokenInvalidator
 	eventService     event.EventService
+	audit            *auditlog.Recorder
 }
 
-func NewPermissionService(
-	db *gorm.DB,
-	permissionRepo PermissionRepository,
-	apiRepo APIRepository,
-	roleRepo RoleRepository,
-	clientRepo ClientRepository,
-	cacheInvalidator cache.Invalidator,
-	eventService event.EventService,
-	authzInvalidator ...AuthorizationTokenInvalidator,
-) PermissionService {
-	invalidator := AuthorizationTokenInvalidator(noopAuthorizationTokenInvalidator{})
-	if len(authzInvalidator) > 0 && authzInvalidator[0] != nil {
-		invalidator = authzInvalidator[0]
+// PermissionServiceDeps are the permission service's collaborators.
+// EventService and AuthzInvalidator may be nil; Audit is required (ARC-002).
+type PermissionServiceDeps struct {
+	DB               *gorm.DB
+	PermissionRepo   PermissionRepository
+	APIRepo          APIRepository
+	RoleRepo         RoleRepository
+	ClientRepo       ClientRepository
+	EventService     event.EventService
+	AuthzInvalidator AuthorizationTokenInvalidator
+	Audit            *auditlog.Recorder
+}
+
+// NewPermissionService builds the permission service.
+func NewPermissionService(d PermissionServiceDeps) (PermissionService, error) {
+	if d.Audit == nil {
+		return nil, errors.New("iam: permission service needs an audit recorder")
+	}
+	inv := d.AuthzInvalidator
+	if inv == nil {
+		inv = noopAuthorizationTokenInvalidator{}
 	}
 	return &permissionService{
-		db:               db,
-		permissionRepo:   permissionRepo,
-		apiRepo:          apiRepo,
-		roleRepo:         roleRepo,
-		clientRepo:       clientRepo,
-		authzInvalidator: invalidator,
-		eventService:     eventService,
-	}
+		db:               d.DB,
+		permissionRepo:   d.PermissionRepo,
+		apiRepo:          d.APIRepo,
+		roleRepo:         d.RoleRepo,
+		clientRepo:       d.ClientRepo,
+		authzInvalidator: inv,
+		eventService:     d.EventService,
+		audit:            d.Audit,
+	}, nil
+}
+
+// recordPermission writes the audit row of a successful permission mutation.
+func (s *permissionService) recordPermission(ctx context.Context, tenantID int64, action string, permissionUUID uuid.UUID, change auditlog.Change) {
+	s.audit.Record(ctx, auditlog.Event{
+		TenantID: tenantID, Action: action, ResourceType: "permission",
+		ResourceID: permissionUUID.String(), ResourceUUID: &permissionUUID, Change: change,
+	})
 }
 
 func (s *permissionService) Get(ctx context.Context, filter PermissionServiceGetFilter) (*PermissionServiceGetResult, error) {
@@ -271,7 +289,9 @@ func (s *permissionService) Create(ctx context.Context, tenantID int64, name str
 	}
 
 	span.SetStatus(codes.Ok, "")
-	return toPermissionServiceDataResult(createdPermission), nil
+	res := toPermissionServiceDataResult(createdPermission)
+	s.recordPermission(ctx, tenantID, "permission.create", res.PermissionUUID, auditlog.Change{After: toPermissionResponseDTO(*res)})
+	return res, nil
 }
 
 func (s *permissionService) Update(ctx context.Context, permissionUUID uuid.UUID, tenantID int64, name string, description string, status string) (*PermissionServiceDataResult, error) {
@@ -360,7 +380,9 @@ func (s *permissionService) Update(ctx context.Context, permissionUUID uuid.UUID
 		return nil, apperror.NewInternal("failed to invalidate affected permission sessions", err)
 	}
 	span.SetStatus(codes.Ok, "")
-	return toPermissionServiceDataResult(updatedPermission), nil
+	res := toPermissionServiceDataResult(updatedPermission)
+	s.recordPermission(ctx, tenantID, "permission.update", permissionUUID, auditlog.Change{After: toPermissionResponseDTO(*res)})
+	return res, nil
 }
 
 func (s *permissionService) SetStatus(ctx context.Context, permissionUUID uuid.UUID, tenantID int64, status string) (*PermissionServiceDataResult, error) {
@@ -411,6 +433,7 @@ func (s *permissionService) SetStatus(ctx context.Context, permissionUUID uuid.U
 		return nil, apperror.NewInternal("failed to invalidate affected permission sessions", err)
 	}
 	span.SetStatus(codes.Ok, "")
+	s.recordPermission(ctx, tenantID, "permission.set_status", permissionUUID, auditlog.Change{After: map[string]any{"status": status}})
 	return toPermissionServiceDataResult(updatedPermission), nil
 }
 
@@ -459,6 +482,7 @@ func (s *permissionService) DeleteByUUID(ctx context.Context, permissionUUID uui
 		return nil, apperror.NewInternal("failed to invalidate affected permission sessions", err)
 	}
 	span.SetStatus(codes.Ok, "")
+	s.recordPermission(ctx, tenantID, "permission.delete", permissionUUID, auditlog.Change{Before: map[string]any{"id": permissionUUID.String()}})
 	return toPermissionServiceDataResult(permission), nil
 }
 

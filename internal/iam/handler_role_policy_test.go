@@ -1,7 +1,6 @@
 package iam
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -9,23 +8,12 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
-	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/authctx"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
-
-// recordingAuditLogger captures the management audit entries a handler writes.
-type recordingAuditLogger struct {
-	entries []auditlog.LogEntry
-}
-
-func (r *recordingAuditLogger) Log(_ context.Context, e auditlog.LogEntry) error {
-	r.entries = append(r.entries, e)
-	return nil
-}
 
 // IAM-008: POST/DELETE /roles/{role_uuid}/policies/{policy_uuid}.
 func TestRoleHandler_AttachDetachPolicy(t *testing.T) {
@@ -59,11 +47,10 @@ func TestRoleHandler_AttachDetachPolicy(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
 		attach bool
-		action string
 		msg    string
 	}{
-		{"attach", true, "role.attach_policy", "Policy attached to role successfully"},
-		{"detach", false, "role.detach_policy", "Policy detached from role successfully"},
+		{"attach", true, "Policy attached to role successfully"},
+		{"detach", false, "Policy detached from role successfully"},
 	} {
 		invoke := func(h *RoleHandler, w http.ResponseWriter, r *http.Request) {
 			if tc.attach {
@@ -125,19 +112,16 @@ func TestRoleHandler_AttachDetachPolicy(t *testing.T) {
 				} else {
 					svc.detachPolicyFn = fail
 				}
-				audit := &recordingAuditLogger{}
 				h := NewRoleHandler(svc)
-				h.SetAuditLogger(audit)
 				w := httptest.NewRecorder()
 				invoke(h, w, withActor(req(method, testResourceUUID.String(), policyUUID.String())))
 				assert.Equal(t, se.status, w.Code)
 				assert.Contains(t, w.Body.String(), se.body)
 				assert.NotContains(t, w.Body.String(), "connection refused")
-				assert.Empty(t, audit.entries, "a failed change is not audited as a success")
 			})
 		}
 
-		t.Run(tc.name+": success returns 200 and audits the change", func(t *testing.T) {
+		t.Run(tc.name+": success returns 200", func(t *testing.T) {
 			var got []call
 			record := func(role, policy uuid.UUID, tenant, user int64) error {
 				got = append(got, call{role, policy, tenant, user})
@@ -149,9 +133,7 @@ func TestRoleHandler_AttachDetachPolicy(t *testing.T) {
 			} else {
 				svc.detachPolicyFn = record
 			}
-			audit := &recordingAuditLogger{}
 			h := NewRoleHandler(svc)
-			h.SetAuditLogger(audit)
 			w := httptest.NewRecorder()
 			invoke(h, w, withActor(req(method, testResourceUUID.String(), policyUUID.String())))
 
@@ -162,16 +144,6 @@ func TestRoleHandler_AttachDetachPolicy(t *testing.T) {
 			assert.Equal(t, tc.msg, body["message"])
 			assert.Equal(t, []call{{testResourceUUID, policyUUID, tenantID, actorUserID}}, got)
 
-			require.Len(t, audit.entries, 1)
-			e := audit.entries[0]
-			assert.Equal(t, tc.action, e.Action)
-			assert.Equal(t, tenantID, e.TenantID)
-			require.NotNil(t, e.ActorUserID)
-			assert.Equal(t, actorUserID, *e.ActorUserID)
-			assert.Equal(t, "role", e.ResourceType)
-			assert.Equal(t, testResourceUUID.String(), e.ResourceID)
-			assert.Equal(t, "success", e.Outcome)
-			assert.JSONEq(t, `{"update":{"role_id":"`+testResourceUUID.String()+`","policy_id":"`+policyUUID.String()+`"}}`, e.Changes)
 		})
 	}
 }

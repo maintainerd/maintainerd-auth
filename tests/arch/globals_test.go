@@ -29,15 +29,6 @@ func TestPackageSettersOnlyShrink(t *testing.T) {
 		}
 	}
 	ratchet(t, "R15 package-level setter", got, []string{
-		"internal/iam.SetAPIAuthzInvalidator",
-		"internal/iam.SetPolicyRoleAttachments",
-		"internal/iam.SetPolicyTenantDirectory",
-		"internal/iam.SetPolicyUserRepository",
-		"internal/iam.SetPolicyVersionHistory",
-		"internal/iam.SetRolePolicyRepositories",
-		"internal/iam.SetServiceAuthzInvalidator",
-		"internal/iam.SetServiceEventService",
-		"internal/iam.SetServiceUserRepository",
 		"internal/oauth.SetClientAssertionReplayStore",
 		"internal/platform/jwt.SetJTIChecker",
 		"internal/platform/jwt.SetKeyRefresher",

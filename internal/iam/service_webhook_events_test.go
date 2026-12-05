@@ -53,18 +53,25 @@ func TestServiceService_AssignAndRemovePolicy_EmitWebhookEvents(t *testing.T) {
 	db, mock := newMockGormDB(t)
 	mock.ExpectBegin()
 	mock.ExpectCommit()
-	svc := NewServiceService(db, &mockServiceRepo{
-		findByUUIDFn: func(any, ...string) (*Service, error) {
-			return &Service{ServiceID: 1, ServiceUUID: svcUUID, TenantID: tenantID}, nil
+	svc := mustNewServiceService(ServiceServiceDeps{
+		DB: db,
+		ServiceRepo: &mockServiceRepo{
+			findByUUIDFn: func(any, ...string) (*Service, error) {
+				return &Service{ServiceID: 1, ServiceUUID: svcUUID, TenantID: tenantID}, nil
+			},
 		},
-	}, &mockAPIRepo{}, &mockServicePolicyRepo{
-		findByServiceAndPolicyFn: func(int64, int64) (*ServicePolicy, error) { return nil, nil },
-		createFn:                 func(sp *ServicePolicy) (*ServicePolicy, error) { return sp, nil },
-	}, &mockPolicyRepo{
-		findByUUIDAndTenantIDFn: func(uuid.UUID, int64) (*Policy, error) {
-			return &Policy{PolicyID: 2, PolicyUUID: polUUID}, nil
+		APIRepo: &mockAPIRepo{},
+		ServicePolicyRepo: &mockServicePolicyRepo{
+			findByServiceAndPolicyFn: func(int64, int64) (*ServicePolicy, error) { return nil, nil },
+			createFn:                 func(sp *ServicePolicy) (*ServicePolicy, error) { return sp, nil },
 		},
-	}, events)
+		PolicyRepo: &mockPolicyRepo{
+			findByUUIDAndTenantIDFn: func(uuid.UUID, int64) (*Policy, error) {
+				return &Policy{PolicyID: 2, PolicyUUID: polUUID}, nil
+			},
+		},
+		AuthEvents: events,
+	})
 	require.NoError(t, svc.AssignPolicy(context.Background(), svcUUID, polUUID, tenantID, nil))
 	require.Len(t, events.events, 1)
 	require.Equal(t, authevent.AuthEventTypeIAMServicePolicyAssigned, events.events[0].EventType)
@@ -72,20 +79,27 @@ func TestServiceService_AssignAndRemovePolicy_EmitWebhookEvents(t *testing.T) {
 	db, mock = newMockGormDB(t)
 	mock.ExpectBegin()
 	mock.ExpectCommit()
-	svc = NewServiceService(db, &mockServiceRepo{
-		findByUUIDFn: func(any, ...string) (*Service, error) {
-			return &Service{ServiceID: 1, ServiceUUID: svcUUID, TenantID: tenantID}, nil
+	svc = mustNewServiceService(ServiceServiceDeps{
+		DB: db,
+		ServiceRepo: &mockServiceRepo{
+			findByUUIDFn: func(any, ...string) (*Service, error) {
+				return &Service{ServiceID: 1, ServiceUUID: svcUUID, TenantID: tenantID}, nil
+			},
 		},
-	}, &mockAPIRepo{}, &mockServicePolicyRepo{
-		findByServiceAndPolicyFn: func(int64, int64) (*ServicePolicy, error) {
-			return &ServicePolicy{ServicePolicyID: 3}, nil
+		APIRepo: &mockAPIRepo{},
+		ServicePolicyRepo: &mockServicePolicyRepo{
+			findByServiceAndPolicyFn: func(int64, int64) (*ServicePolicy, error) {
+				return &ServicePolicy{ServicePolicyID: 3}, nil
+			},
+			deleteByServiceAndPolicyFn: func(int64, int64) error { return nil },
 		},
-		deleteByServiceAndPolicyFn: func(int64, int64) error { return nil },
-	}, &mockPolicyRepo{
-		findByUUIDAndTenantIDFn: func(uuid.UUID, int64) (*Policy, error) {
-			return &Policy{PolicyID: 2, PolicyUUID: polUUID}, nil
+		PolicyRepo: &mockPolicyRepo{
+			findByUUIDAndTenantIDFn: func(uuid.UUID, int64) (*Policy, error) {
+				return &Policy{PolicyID: 2, PolicyUUID: polUUID}, nil
+			},
 		},
-	}, events)
+		AuthEvents: events,
+	})
 	require.NoError(t, svc.RemovePolicy(context.Background(), svcUUID, polUUID, tenantID, nil))
 	require.Len(t, events.events, 2)
 	require.Equal(t, authevent.AuthEventTypeIAMServicePolicyRemoved, events.events[1].EventType)
@@ -99,13 +113,19 @@ func TestPolicyService_Update_EmitsPolicyUpdatedEvent(t *testing.T) {
 	mock.ExpectBegin()
 	mock.ExpectCommit()
 
-	svc := NewPolicyService(db, &mockPolicyRepo{
-		findByUUIDAndTenantIDFn: func(uuid.UUID, int64) (*Policy, error) { return policy, nil },
-		findByNameAndVersionFn:  func(string, string, int64) (*Policy, error) { return nil, nil },
-		updateByUUIDFn: func(any, any) (*Policy, error) {
-			return policy, nil
+	svc := mustNewPolicyService(PolicyServiceDeps{
+		DB: db,
+		PolicyRepo: &mockPolicyRepo{
+			findByUUIDAndTenantIDFn: func(uuid.UUID, int64) (*Policy, error) { return policy, nil },
+			findByNameAndVersionFn:  func(string, string, int64) (*Policy, error) { return nil, nil },
+			updateByUUIDFn: func(any, any) (*Policy, error) {
+				return policy, nil
+			},
 		},
-	}, &mockServiceRepo{}, &mockAPIRepo{}, nil, nil, events)
+		ServiceRepo: &mockServiceRepo{},
+		APIRepo:     &mockAPIRepo{},
+		AuthEvents:  events,
+	})
 	_, err := svc.Update(context.Background(), policyUUID, tenantID, "new", nil, policy.Document, "v1", "active", PolicyChangeContext{})
 	require.NoError(t, err)
 	require.Len(t, events.events, 1)
@@ -128,17 +148,24 @@ func TestPolicyService_SetStatusByUUID_EmitsEvents(t *testing.T) {
 		mock.ExpectCommit()
 		calls := 0
 
-		svc := NewPolicyService(db, &mockPolicyRepo{
-			findByUUIDAndTenantIDFn: func(uuid.UUID, int64) (*Policy, error) {
-				calls++
-				if calls == 1 {
-					return active, nil
-				}
-				inactive := *active
-				inactive.Status = "inactive"
-				return &inactive, nil
+		svc := mustNewPolicyService(PolicyServiceDeps{
+			DB: db,
+			PolicyRepo: &mockPolicyRepo{
+				findByUUIDAndTenantIDFn: func(uuid.UUID, int64) (*Policy, error) {
+					calls++
+					if calls == 1 {
+						return active, nil
+					}
+					inactive := *active
+					inactive.Status = "inactive"
+					return &inactive, nil
+				},
 			},
-		}, &mockServiceRepo{}, &mockAPIRepo{}, integration, nil, events)
+			ServiceRepo:  &mockServiceRepo{},
+			APIRepo:      &mockAPIRepo{},
+			EventService: integration,
+			AuthEvents:   events,
+		})
 
 		_, err := svc.SetStatusByUUID(context.Background(), policyUUID, tenantID, "inactive", nil)
 
@@ -157,9 +184,15 @@ func TestPolicyService_SetStatusByUUID_EmitsEvents(t *testing.T) {
 		mock.ExpectBegin()
 		mock.ExpectCommit()
 
-		svc := NewPolicyService(db, &mockPolicyRepo{
-			findByUUIDAndTenantIDFn: func(uuid.UUID, int64) (*Policy, error) { return active, nil },
-		}, &mockServiceRepo{}, &mockAPIRepo{}, integration, nil)
+		svc := mustNewPolicyService(PolicyServiceDeps{
+			DB: db,
+			PolicyRepo: &mockPolicyRepo{
+				findByUUIDAndTenantIDFn: func(uuid.UUID, int64) (*Policy, error) { return active, nil },
+			},
+			ServiceRepo:  &mockServiceRepo{},
+			APIRepo:      &mockAPIRepo{},
+			EventService: integration,
+		})
 
 		_, err := svc.SetStatusByUUID(context.Background(), policyUUID, tenantID, "active", nil)
 

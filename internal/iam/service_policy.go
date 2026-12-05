@@ -3,11 +3,13 @@ package iam
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/authevent"
 	"github.com/maintainerd/maintainerd-auth/internal/event"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
@@ -146,6 +148,7 @@ type policyService struct {
 	userRepo         UserRepository                 // nil → a human may not widen an attached policy (fail closed)
 	rolePolicyRepo   RolePolicyRepository           // nil → role attachments are not seen by containment
 	authzInvalidator AuthorizationTokenInvalidator  // retires the PDP's cached policy sets (D3)
+	audit            *auditlog.Recorder
 }
 
 // PolicyTenantDirectory resolves tenants for the MRN tenant-boundary check on
@@ -155,61 +158,61 @@ type PolicyTenantDirectory interface {
 	GetByName(ctx context.Context, name string) (*tenant.TenantServiceDataResult, error)
 }
 
-// SetPolicyTenantDirectory injects the tenant directory used to enforce the
-// MRN tenant boundary on policy Create/Update (setter pattern, mirroring
-// SetPolicyVersionHistory, so NewPolicyService callers and tests are
-// unaffected). When it is absent, any policy carrying an MRN resource is
-// REFUSED — without a directory the boundary cannot be verified, and the only
-// safe answer for an unverifiable cross-tenant grant is no.
-func SetPolicyTenantDirectory(svc PolicyService, dir PolicyTenantDirectory) {
-	if s, ok := svc.(*policyService); ok {
-		s.tenantDirectory = dir
-	}
+// PolicyServiceDeps are the policy service's collaborators. Audit is
+// required (ARC-002); every other field may be nil:
+//   - History nil disables policy version history (Update snapshots nothing and
+//     the two history reads fail);
+//   - TenantDirectory nil REFUSES any policy carrying an MRN resource, since the
+//     tenant boundary cannot be verified without it (fail closed);
+//   - UserRepo nil means a human may not widen an attached policy (IAM-002);
+//   - RolePolicyRepo nil hides role attachments from that containment check (IAM-008);
+//   - AuthzInvalidator nil retires no cached PDP policy sets (D3).
+type PolicyServiceDeps struct {
+	DB               *gorm.DB
+	PolicyRepo       PolicyRepository
+	ServiceRepo      ServiceRepository
+	APIRepo          APIRepository
+	EventService     event.EventService
+	AuthEvents       authevent.AuthEventService
+	AuthzInvalidator AuthorizationTokenInvalidator
+	History          PolicyVersionHistoryRepository
+	TenantDirectory  PolicyTenantDirectory
+	UserRepo         UserRepository
+	RolePolicyRepo   RolePolicyRepository
+	Audit            *auditlog.Recorder
 }
 
-// SetPolicyUserRepository wires the actor-permission lookup behind the
-// containment check on document updates to attached policies (IAM-002).
-func SetPolicyUserRepository(svc PolicyService, users UserRepository) {
-	if s, ok := svc.(*policyService); ok {
-		s.userRepo = users
+// NewPolicyService builds the policy service.
+func NewPolicyService(d PolicyServiceDeps) (PolicyService, error) {
+	if d.Audit == nil {
+		return nil, errors.New("iam: policy service needs an audit recorder")
 	}
-}
-
-// SetPolicyVersionHistory injects the append-only policy version history repo
-// into an existing PolicyService (setter pattern, so NewPolicyService callers
-// and tests are unaffected). When set, every policy Update snapshots the
-// before-state; the two history read endpoints also require it.
-func SetPolicyVersionHistory(svc PolicyService, repo PolicyVersionHistoryRepository) {
-	if s, ok := svc.(*policyService); ok {
-		s.historyRepo = repo
-	}
-}
-
-func NewPolicyService(
-	db *gorm.DB,
-	policyRepo PolicyRepository,
-	serviceRepo ServiceRepository,
-	apiRepo APIRepository,
-	eventService event.EventService,
-	authzInvalidator AuthorizationTokenInvalidator, // retires the PDP's cached policy sets (D3); nil = none
-	authEventService ...authevent.AuthEventService,
-) PolicyService {
-	eventSvc := authevent.NoopService()
-	if len(authEventService) > 0 && authEventService[0] != nil {
-		eventSvc = authEventService[0]
-	}
-	if authzInvalidator == nil {
-		authzInvalidator = noopAuthorizationTokenInvalidator{}
+	inv := d.AuthzInvalidator
+	if inv == nil {
+		inv = noopAuthorizationTokenInvalidator{}
 	}
 	return &policyService{
-		db:               db,
-		policyRepo:       policyRepo,
-		serviceRepo:      serviceRepo,
-		apiRepo:          apiRepo,
-		authEventService: eventSvc,
-		eventService:     eventService,
-		authzInvalidator: authzInvalidator,
-	}
+		db:               d.DB,
+		policyRepo:       d.PolicyRepo,
+		serviceRepo:      d.ServiceRepo,
+		apiRepo:          d.APIRepo,
+		authEventService: authevent.OrNoop(d.AuthEvents),
+		eventService:     d.EventService,
+		historyRepo:      d.History,
+		tenantDirectory:  d.TenantDirectory,
+		userRepo:         d.UserRepo,
+		rolePolicyRepo:   d.RolePolicyRepo,
+		authzInvalidator: inv,
+		audit:            d.Audit,
+	}, nil
+}
+
+// recordPolicy writes the audit row of a successful policy mutation.
+func (s *policyService) recordPolicy(ctx context.Context, tenantID int64, action string, policyUUID uuid.UUID, change auditlog.Change) {
+	s.audit.Record(ctx, auditlog.Event{
+		TenantID: tenantID, Action: action, ResourceType: "policy",
+		ResourceID: policyUUID.String(), ResourceUUID: &policyUUID, Change: change,
+	})
 }
 
 func (s *policyService) Get(ctx context.Context, filter PolicyServiceGetFilter) (*PolicyServiceGetResult, error) {
@@ -418,7 +421,7 @@ func (s *policyService) Create(ctx context.Context, tenantID int64, name string,
 	}
 
 	span.SetStatus(codes.Ok, "")
-	return &PolicyServiceDataResult{
+	res := &PolicyServiceDataResult{
 		PolicyUUID:  createdPolicy.PolicyUUID,
 		Name:        createdPolicy.Name,
 		Description: createdPolicy.Description,
@@ -428,7 +431,9 @@ func (s *policyService) Create(ctx context.Context, tenantID int64, name string,
 		IsSystem:    createdPolicy.IsSystem,
 		CreatedAt:   createdPolicy.CreatedAt,
 		UpdatedAt:   createdPolicy.UpdatedAt,
-	}, nil
+	}
+	s.recordPolicy(ctx, tenantID, "policy.create", res.PolicyUUID, auditlog.Change{After: toPolicyDetailResponseDTO(*res)})
+	return res, nil
 }
 
 func (s *policyService) Update(ctx context.Context, policyUUID uuid.UUID, tenantID int64, name string, description *string, document datatypes.JSON, version string, status string, change PolicyChangeContext) (*PolicyServiceDataResult, error) {
@@ -575,7 +580,7 @@ func (s *policyService) Update(ctx context.Context, policyUUID uuid.UUID, tenant
 		Result:      authevent.AuthEventResultSuccess,
 		Description: ptr.Ptr("IAM policy updated"),
 	})
-	return &PolicyServiceDataResult{
+	res := &PolicyServiceDataResult{
 		PolicyUUID:  updatedPolicy.PolicyUUID,
 		Name:        updatedPolicy.Name,
 		Description: updatedPolicy.Description,
@@ -585,7 +590,9 @@ func (s *policyService) Update(ctx context.Context, policyUUID uuid.UUID, tenant
 		IsSystem:    updatedPolicy.IsSystem,
 		CreatedAt:   updatedPolicy.CreatedAt,
 		UpdatedAt:   updatedPolicy.UpdatedAt,
-	}, nil
+	}
+	s.recordPolicy(ctx, tenantID, "policy.update", policyUUID, auditlog.Change{After: toPolicyDetailResponseDTO(*res)})
+	return res, nil
 }
 
 // assertAttachedPolicyWithinActorAuthority applies the AssignPolicy
@@ -614,14 +621,6 @@ func (s *policyService) assertAttachedPolicyWithinActorAuthority(ctx context.Con
 		}
 	}
 	return assertPolicyWithinActorAuthority(ctx, s.userRepo, actorUserID, tenantID, document)
-}
-
-// SetPolicyRoleAttachments lets the containment check above see role
-// attachments (IAM-008).
-func SetPolicyRoleAttachments(svc PolicyService, rolePolicies RolePolicyRepository) {
-	if s, ok := svc.(*policyService); ok {
-		s.rolePolicyRepo = rolePolicies
-	}
 }
 
 func (s *policyService) SetStatusByUUID(ctx context.Context, policyUUID uuid.UUID, tenantID int64, status string, actorUserID *int64) (*PolicyServiceDataResult, error) {
@@ -698,6 +697,7 @@ func (s *policyService) SetStatusByUUID(ctx context.Context, policyUUID uuid.UUI
 		Result:      authevent.AuthEventResultSuccess,
 		Description: ptr.Ptr("IAM policy status set to " + updatedPolicy.Status),
 	})
+	s.recordPolicy(ctx, tenantID, "policy.set_status", policyUUID, auditlog.Change{After: map[string]any{"status": status}})
 	return &PolicyServiceDataResult{
 		PolicyUUID:  updatedPolicy.PolicyUUID,
 		Name:        updatedPolicy.Name,
@@ -759,6 +759,7 @@ func (s *policyService) DeleteByUUID(ctx context.Context, policyUUID uuid.UUID, 
 
 	s.authzInvalidator.InvalidatePolicySets(ctx)
 	span.SetStatus(codes.Ok, "")
+	s.recordPolicy(ctx, tenantID, "policy.delete", policyUUID, auditlog.Change{Before: map[string]any{"id": policyUUID.String()}})
 	return &PolicyServiceDataResult{
 		PolicyUUID:  deletedPolicy.PolicyUUID,
 		Name:        deletedPolicy.Name,

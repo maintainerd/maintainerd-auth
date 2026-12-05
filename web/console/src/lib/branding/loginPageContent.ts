@@ -58,8 +58,6 @@ export const LOGIN_PAGE_PREVIEW_IDS = [
   "oauth-grants-list",
   "oauth-grants-error",
   "oauth-end-session",
-  "login-success",
-  "login-success-mfa-nudge",
   "account-locked",
   "too-many-requests",
   "no-access-authenticated",
@@ -109,15 +107,6 @@ export type LoginPagePreview = LoginPageCopy & {
   group: LoginPagePreviewGroup
   elements: LoginPageElement[]
 }
-
-const accountTiles = [
-  { title: "Profile", description: "Names & avatar" },
-  { title: "Security", description: "Password & email" },
-  { title: "Sessions", description: "Active sign-ins" },
-  { title: "Two-Factor", description: "MFA settings" },
-  { title: "Linked Accounts", description: "Social logins" },
-  { title: "Preferences", description: "App settings" },
-]
 
 // Keep fields/states aligned to maintainerd-auth-identity because those flows are
 // already wired there. Layout, ordering, and visual treatment remain owned by
@@ -807,33 +796,6 @@ export const DEFAULT_LOGIN_PAGE_PREVIEWS: Record<LoginPagePreviewId, LoginPagePr
     title: "Signing out",
     subtitle: "Completing the logout request.",
     elements: [],
-  },
-  "login-success": {
-    id: "login-success",
-    label: "Login Success",
-    group: "Status",
-    title: "You're signed in",
-    subtitle: "You can continue from this session or sign out when you are done.",
-    elements: [
-      { type: "tile-list", items: accountTiles },
-      { type: "button", label: "Sign out", variant: "outline" },
-      { type: "link", label: "Delete account" },
-    ],
-  },
-  "login-success-mfa-nudge": {
-    id: "login-success-mfa-nudge",
-    label: "Login Success: MFA Nudge",
-    group: "Status",
-    title: "You're signed in",
-    subtitle: "You can continue from this session or sign out when you are done.",
-    elements: [
-      { type: "section", title: "Add an extra layer of security", description: "Your account has no two-factor authentication set up. Enable it to better protect your account." },
-      { type: "button", label: "Set up MFA" },
-      { type: "button", label: "Not now", variant: "ghost" },
-      { type: "tile-list", items: accountTiles },
-      { type: "button", label: "Sign out", variant: "outline" },
-      { type: "link", label: "Delete account" },
-    ],
   },
   "account-locked": {
     id: "account-locked",

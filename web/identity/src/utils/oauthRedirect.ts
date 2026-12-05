@@ -129,6 +129,35 @@ export function safeAccountLinkReturnTo(value: string | null | undefined): strin
   }
 }
 
+// Account pages that send the user to sign in again and expect them back
+// (UIX-115). An allowlist, so a crafted return_to can only reach these.
+const REAUTH_RETURN_ROUTES = ['/account/delete']
+
+/**
+ * Guard for an account page's re-authentication return path: a same-origin,
+ * path-only value naming an allowlisted account route. Anything else — another
+ * origin, a scheme-relative `//host` or `/\host`, a non-account path — is
+ * dropped, so the login page can never be turned into an open redirect.
+ */
+export function safeAccountReturnTo(value: string | null | undefined): string | null {
+  if (!value || !value.startsWith('/') || value.startsWith('//') || value.startsWith('/\\')) return null
+  try {
+    const url = new URL(value, window.location.origin)
+    if (url.origin !== window.location.origin) return null
+    return REAUTH_RETURN_ROUTES.includes(url.pathname) ? url.pathname : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * The sign-in that re-authenticates the user for `returnTo` (an action the
+ * server answered `reauthentication_required`) and lands back on it.
+ */
+export function reauthenticateRoute(returnTo: string): string {
+  return `/login?${new URLSearchParams({ return_to: returnTo })}`
+}
+
 export function rememberOAuthReturnTo(value: string | null | undefined): string | null {
   const safe = safeOAuthReturnTo(value)
   if (safe) sessionStorage.setItem(OAUTH_RETURN_KEY, safe)

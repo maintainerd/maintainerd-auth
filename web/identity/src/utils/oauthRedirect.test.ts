@@ -8,8 +8,10 @@ import {
   normalizeOAuthAuthorizeSearch,
   oauthLoginRoute,
   rememberInviteCallback,
+  reauthenticateRoute,
   rememberOAuthReturnTo,
   safeAccountLinkReturnTo,
+  safeAccountReturnTo,
   safeAuthorizeContinuation,
   safeInviteCallback,
   safeOAuthReturnTo,
@@ -70,6 +72,31 @@ describe('oauthRedirect', () => {
     expect(safeOAuthReturnTo(link)).toBeNull()
     expect(safeAccountLinkReturnTo('//evil.example/account-link')).toBeNull()
     expect(safeAccountLinkReturnTo('https://evil.example/account-link')).toBeNull()
+  })
+
+  // UIX-115: an account page's re-authentication return path.
+  it('accepts only allowlisted same-origin account paths as a re-auth return', () => {
+    expect(safeAccountReturnTo('/account/delete')).toBe('/account/delete')
+    expect(safeAccountReturnTo(`${window.location.origin}/account/delete`)).toBeNull()
+    for (const value of [
+      '//evil.example/account/delete',
+      '/\\evil.example/account/delete',
+      'https://evil.example/account/delete',
+      'javascript:alert(1)',
+      '/account/profile',
+      '/account/delete/../../oauth/authorize',
+      '/authorize?client_id=x',
+      '',
+      null,
+    ]) {
+      expect(safeAccountReturnTo(value), String(value)).toBeNull()
+    }
+  })
+
+  it('builds the re-auth sign-in URL carrying the return path', () => {
+    const route = reauthenticateRoute('/account/delete')
+    expect(route).toBe('/login?return_to=%2Faccount%2Fdelete')
+    expect(safeAccountReturnTo(new URLSearchParams(route.split('?')[1]).get('return_to'))).toBe('/account/delete')
   })
 
   it('stores and consumes OAuth return targets once', () => {

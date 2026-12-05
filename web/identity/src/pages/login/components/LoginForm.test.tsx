@@ -166,6 +166,28 @@ describe('LoginForm passwordless sign-in', () => {
     expect(sessionStorage.getItem('maintainerd_auth_oauth_return_to')).toBeNull()
   })
 
+  // UIX-115: a re-authentication asked for by an account page lands back on it.
+  it('returns to the account page that asked for a fresh sign-in', async () => {
+    const user = userEvent.setup()
+    loginMock.mockResolvedValueOnce({
+      mfaRequired: false,
+      account: {
+        user_id: 'user-1',
+        email: 'user@example.com',
+        email_verified: true,
+        profiles: [{ profile_id: 'profile-1', first_name: 'Test', display_name: 'Test', default: true }],
+      },
+    })
+    renderWithProviders(<LoginForm />, { route: '/login?return_to=%2Faccount%2Fdelete', path: '/login' })
+
+    await user.type(screen.getByRole('textbox', { name: /email/i }), 'user@example.com')
+    await user.type(screen.getByLabelText(/password/i), 'Password123!')
+    await user.click(screen.getByRole('button', { name: 'Sign in' }))
+
+    await waitFor(() => expect(navigateMock).toHaveBeenCalledWith('/account/delete', { replace: true }))
+    expect(navigateMock).not.toHaveBeenCalledWith('/login-success', expect.anything())
+  })
+
   // UIX-103: OIDC login_hint pre-fills the identifier.
   it('pre-fills the identifier from login_hint', () => {
     renderWithProviders(<LoginForm />, { route: '/login?login_hint=alice%40example.com', path: '/login' })

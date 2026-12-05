@@ -37,7 +37,8 @@ export interface Seed {
     | 'consent'
     | 'logout'
     | 'logoutRedirect'
-    | 'recovery',
+    | 'recovery'
+    | 'reauthReturn',
     SeedUser
   >
 }

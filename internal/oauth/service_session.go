@@ -176,41 +176,44 @@ func (s *oauthSessionService) EndSession(ctx context.Context, req OAuthEndSessio
 		claims, err := oauthSessionValidateIDTokenHint(ctx, req.IDTokenHint)
 		// Only an ID token names the session to end. An access token is a
 		// credential clients and APIs hold for the user, and must not log them
-		// out (OAU-007).
-		if err == nil && claims["token_type"] == jwt.TokenTypeID {
-			// The hint names its client (the ID token's aud). client_id may be
-			// omitted; if given it must be that client (RP-Initiated Logout §2).
-			hintClient := idTokenAudience(claims)
-			if req.ClientID == "" {
-				req.ClientID = hintClient
-			} else if hintClient != "" && req.ClientID != hintClient {
-				return "", apperror.NewOAuthInvalidRequest("client_id does not match the id_token_hint audience")
-			}
-			if sub, ok := claims["sub"].(string); ok && sub != "" {
-				user, _ := s.userRepo.FindBySubAndClientID(ctx, sub, req.ClientID)
-				if user != nil {
-					userID = &user.UserID
-					sid, _ := claims["sid"].(string)
-					// Terminating the SESSION is what makes this a logout. Revoking
-					// refresh tokens alone left the user_sessions row live, so the very
-					// next /oauth/authorize saw a valid session and issued a fresh code
-					// with no re-authentication — the browser was never logged out.
-					s.terminateSessions(ctx, user.UserID, sid)
-					if sessionUUID, parseErr := uuid.Parse(sid); parseErr == nil {
-						// Scoped to the session the RP asked to end. Revoking every
-						// refresh token for the user would also sign them out on their
-						// other browsers and devices, which is what "sign out everywhere"
-						// is for and RP-initiated logout is not.
-						_, _ = s.refreshTokenRepo.RevokeBySession(ctx, sessionUUID)
-					} else {
-						// No usable sid: fall back to the whole user rather than leaving
-						// refresh tokens alive after an explicit logout.
-						_, _ = s.refreshTokenRepo.RevokeByUserID(ctx, user.UserID)
-					}
+		// out (OAU-007). A hint that is not a valid ID token from this OP is
+		// refused: the hosted login signs out without asking when a hint is
+		// present, so ignoring a bad one let any page log a browser out
+		// (RP-Initiated Logout 1.0 §2 requires asking the user then).
+		if err != nil || claims["token_type"] != jwt.TokenTypeID {
+			return "", apperror.NewOAuthInvalidRequest("id_token_hint is not a valid ID token issued by this server")
+		}
+		// The hint names its client (the ID token's aud). client_id may be
+		// omitted; if given it must be that client (RP-Initiated Logout §2).
+		hintClient := idTokenAudience(claims)
+		if req.ClientID == "" {
+			req.ClientID = hintClient
+		} else if hintClient != "" && req.ClientID != hintClient {
+			return "", apperror.NewOAuthInvalidRequest("client_id does not match the id_token_hint audience")
+		}
+		if sub, ok := claims["sub"].(string); ok && sub != "" {
+			user, _ := s.userRepo.FindBySubAndClientID(ctx, sub, req.ClientID)
+			if user != nil {
+				userID = &user.UserID
+				sid, _ := claims["sid"].(string)
+				// Terminating the SESSION is what makes this a logout. Revoking
+				// refresh tokens alone left the user_sessions row live, so the very
+				// next /oauth/authorize saw a valid session and issued a fresh code
+				// with no re-authentication — the browser was never logged out.
+				s.terminateSessions(ctx, user.UserID, sid)
+				if sessionUUID, parseErr := uuid.Parse(sid); parseErr == nil {
+					// Scoped to the session the RP asked to end. Revoking every
+					// refresh token for the user would also sign them out on their
+					// other browsers and devices, which is what "sign out everywhere"
+					// is for and RP-initiated logout is not.
+					_, _ = s.refreshTokenRepo.RevokeBySession(ctx, sessionUUID)
+				} else {
+					// No usable sid: fall back to the whole user rather than leaving
+					// refresh tokens alive after an explicit logout.
+					_, _ = s.refreshTokenRepo.RevokeByUserID(ctx, user.UserID)
 				}
 			}
 		}
-		// Validation failure is silently ignored per OIDC Session Mgmt §5.
 	}
 
 	if userID != nil {

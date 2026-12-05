@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
-	"net/http"
 
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
@@ -38,25 +37,6 @@ type LogEntry struct {
 // ManagementAuditLogger is the service interface for writing audit log entries.
 type ManagementAuditLogger interface {
 	Log(ctx context.Context, entry LogEntry) error
-}
-
-// Record is the one way a handler writes a management audit entry. A nil
-// logger records nothing, and a failed write never fails the request: the
-// logger already counts and logs it (telemetry.RecordAuditWriteFailure).
-func Record(r *http.Request, l ManagementAuditLogger, tenantID int64, actorUserID *int64, action, resourceType, resourceID string, resourceUUID *uuid.UUID, changes, outcome string) {
-	if l == nil {
-		return
-	}
-	_ = l.Log(r.Context(), LogEntry{
-		TenantID:     tenantID,
-		ActorUserID:  actorUserID,
-		Action:       action,
-		ResourceType: resourceType,
-		ResourceID:   resourceID,
-		ResourceUUID: resourceUUID,
-		Changes:      changes,
-		Outcome:      outcome,
-	})
 }
 
 type managementAuditLogger struct {

@@ -101,7 +101,7 @@ func initHandlers(application *Application) *handlers {
 		identityProvider:    idp.NewIdentityProviderHandler(application.IdentityProviderService),
 		client:              client.NewClientHandler(application.ClientService),
 		role:                iam.NewRoleHandler(application.RoleService),
-		user:                user.NewUserHandler(application.UserService, application.FederationService),
+		user:                user.NewUserHandler(application.UserService),
 		register:            authn.NewRegisterHandler(application.RegisterService),
 		registrationContext: authn.NewRegistrationContextHandler(application.RegistrationContextService),
 		login:               authn.NewLoginHandler(application.LoginService),
@@ -153,16 +153,12 @@ func initHandlers(application *Application) *handlers {
 		accountLink:         authn.NewAccountLinkHandler(application.AccountLinkService),
 	}
 
-	// Inject the management audit logger into every write-path internal handler.
-	al := application.AuditLogger
 	// Domain-bootstrap endpoint: resolve a tenant's seeded system client per surface.
 	h.tenant.SetSurfaceClientReader(surfaceClientReaderAdapter{svc: application.ClientService})
 	h.tenant.SetClientBrandingReader(application.TenantClientBrandingReader)
 	// …and the federated login options enabled on that client, so the hosted
 	// login page can render its provider buttons straight from initialization.
 	h.tenant.SetSurfaceConnectionsReader(surfaceConnectionsReaderAdapter{svc: application.OAuthConnectionsService})
-	h.user.SetAuditLogger(al)
-	h.user.SetLockoutClearer(application.UserLockoutClearer)
 	h.profile.SetUserRepo(application.UserRepo)
 
 	// Resource-side DPoP enforcement (RFC 9449 §7.1): a token issued with a

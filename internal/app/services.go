@@ -317,11 +317,6 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	// session methods are backed by user_sessions while token methods are unchanged.
 	userSessionRepo := authn.NewUserSessionRepository(db)
 	userSessionTokenRepo := newUserSessionBackedTokenRepo(r.userTokenRepo, userSessionRepo)
-	userSvc := user.NewUserService(db, r.userRepo, r.userIdentityRepo, r.userRoleRepo, userRoleRepo, userTenantRepo, userIDPRepo, userClientRepo, appCache, userSessionTokenRepo, r.securitySettingRepo, r.userPasswordHistoryRepo, authEventSvc, eventSvc)
-	// Admin disable, delete, password reset and erasure revoke with SQL in their
-	// own transaction, so they tell the relying parties directly (OAU-021).
-	userSvc.SetLogoutNotifier(logoutNotifier)
-
 	// idpEmailDomainRepo backs the identity_provider_email_domains child table
 	// (home-realm discovery + create/update domain membership).
 	idpEmailDomainRepo := idp.NewIdentityProviderEmailDomainRepository(db)
@@ -346,6 +341,19 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	if err != nil {
 		return nil, fmt.Errorf("init services: %w", err)
 	}
+	userSvc, err := user.NewUserService(user.UserServiceDeps{
+		DB: db, UserRepo: r.userRepo, UserIdentityRepo: r.userIdentityRepo, UserRoleRepo: r.userRoleRepo,
+		RoleRepo: userRoleRepo, TenantRepo: userTenantRepo, IdentityProviderRepo: userIDPRepo, ClientRepo: userClientRepo,
+		CacheInvalidator: appCache, UserTokenRepo: userSessionTokenRepo, SecuritySettingRepo: r.securitySettingRepo,
+		PasswordHistoryRepo: r.userPasswordHistoryRepo, AuthEvents: authEventSvc, EventService: eventSvc,
+		LockoutClearer: r.userLockoutRepo, IdentityUnlinker: federationSvc, Audit: auditRecorder,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("init services: %w", err)
+	}
+	// Admin disable, delete, password reset and erasure revoke with SQL in their
+	// own transaction, so they tell the relying parties directly (OAU-021).
+	userSvc.SetLogoutNotifier(logoutNotifier)
 	// Account linking parks its in-flight state in the OAuth broker-session
 	// table, discriminated by purpose. idp cannot import oauth, so the adapter
 	// is supplied here.

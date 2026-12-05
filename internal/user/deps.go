@@ -26,6 +26,13 @@ type IdentityUnlinker interface {
 	AdminUnlinkIdentity(ctx context.Context, tenantID int64, actorUserID int64, userUUID uuid.UUID, identityUUID string) error
 }
 
+// UserLockoutClearer clears a user's failed-login lockout state. Implemented by
+// the authn user-lockout repository (structurally satisfied) and injected by the
+// wiring layer, so the user package doesn't depend on authn.
+type UserLockoutClearer interface {
+	ClearLockout(ctx context.Context, tenantID int64, identifier string) error
+}
+
 type Tenant struct {
 	TenantID    int64
 	TenantUUID  uuid.UUID

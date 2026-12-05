@@ -112,7 +112,7 @@ func (s *userService) GetUserIdentities(ctx context.Context, userUUID uuid.UUID,
 // live login from one account to another), and the provider must be an active,
 // non-deleted provider OF THIS TENANT, so this cannot be used to attach an
 // identity from a provider the tenant does not own.
-func (s *userService) AdminLinkIdentity(ctx context.Context, userUUID uuid.UUID, tenantID int64, providerUUID uuid.UUID, sub string, actorUserUUID uuid.UUID) (*UserIdentityServiceDataResult, error) {
+func (s *userService) adminLinkIdentity(ctx context.Context, userUUID uuid.UUID, tenantID int64, providerUUID uuid.UUID, sub string, actorUserUUID uuid.UUID) (*UserIdentityServiceDataResult, error) {
 	ctx, span := tracer.Start(ctx, "user.adminLinkIdentity")
 	defer span.End()
 	span.SetAttributes(attribute.String("user.uuid", userUUID.String()), attribute.Int64("tenant.id", tenantID))

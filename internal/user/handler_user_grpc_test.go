@@ -107,6 +107,10 @@ func (m *testUserService) RevokeUserSession(_ context.Context, _ uuid.UUID, _ in
 func (m *testUserService) RevokeAllUserSessions(_ context.Context, _ uuid.UUID, _ int64) error {
 	return nil
 }
+func (m *testUserService) AdminUnlinkIdentity(context.Context, uuid.UUID, int64, uuid.UUID, int64, uuid.UUID) error {
+	return nil
+}
+func (m *testUserService) UnlockUser(context.Context, uuid.UUID, int64) error { return nil }
 func (m *testUserService) AssertCanManage(_ context.Context, _ uuid.UUID, _ int64, _ uuid.UUID) error {
 	return nil
 }

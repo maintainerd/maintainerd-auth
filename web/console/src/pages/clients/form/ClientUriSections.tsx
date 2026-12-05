@@ -2,38 +2,42 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Plus } from "lucide-react"
 import { useTranslation } from "react-i18next"
+import { useFormContext } from "react-hook-form"
 import { MetadataFieldEditor } from "@/components/inputs"
 import { hasApplicationUris, type ClientTypeCapability } from "./clientTypeConfig"
-import { UriListField } from "./UriListField"
-import type { ClientFormState } from "./useClientFormState"
+import { UriListField, type UriEntry } from "./UriListField"
+import type { ClientFormData } from "@/lib/validations"
+import { useSetClientField, type ClientMetadataEditor } from "./useClientForm"
 
 /** Application URIs, web origins and metadata cards of the client form (UIX-016). */
 export function ClientUriSections({
-  state,
+  metadata,
   capability,
   isLoading,
   isSystemClient,
 }: {
-  state: ClientFormState
+  metadata: ClientMetadataEditor
   capability: ClientTypeCapability
   isLoading: boolean
   isSystemClient: boolean
 }) {
   const { t } = useTranslation()
-  const {
-    redirectUris,
-    allowedLogoutUrls,
-    corsAllowedOrigins,
-    markDirty,
-    customFields,
-    metadataError,
-    addCustomField,
-    removeCustomField,
-    updateCustomField,
-    redirectUriHandlers,
-    allowedLogoutHandlers,
-    corsOriginHandlers,
-  } = state
+  const { watch } = useFormContext<ClientFormData>()
+  const set = useSetClientField()
+  // Add, remove and edit handlers for one repeatable URI list.
+  const uriList = (name: "redirectUris" | "allowedLogoutUrls" | "corsAllowedOrigins") => {
+    const items: UriEntry[] = watch(name)
+    return {
+      items,
+      onAdd: () => set(name, [...items, { uri: "" }]),
+      onRemove: (index: number) => set(name, items.filter((_, i) => i !== index)),
+      onChange: (index: number, value: string) =>
+        set(name, items.map((item, i) => (i === index ? { ...item, uri: value } : item))),
+    }
+  }
+  const redirectUris = uriList("redirectUris")
+  const allowedLogoutUrls = uriList("allowedLogoutUrls")
+  const corsAllowedOrigins = uriList("corsAllowedOrigins")
   const showUriCard = hasApplicationUris(capability)
 
   return (
@@ -54,9 +58,8 @@ export function ClientUriSections({
                 description={t("clients.form.uris.redirect.description")}
                 placeholder={t("clients.form.uris.redirect.placeholder")}
                 addLabel={t("clients.form.uris.redirect.add")}
-                items={redirectUris}
                 disabled={isSystemClient || isLoading}
-                {...redirectUriHandlers}
+                {...redirectUris}
               />
             )}
 
@@ -66,9 +69,8 @@ export function ClientUriSections({
                 description={t("clients.form.uris.logout.description")}
                 placeholder={t("clients.form.uris.logout.placeholder")}
                 addLabel={t("clients.form.uris.logout.add")}
-                items={allowedLogoutUrls}
                 disabled={isSystemClient || isLoading}
-                {...allowedLogoutHandlers}
+                {...allowedLogoutUrls}
               />
             )}
           </CardContent>
@@ -91,9 +93,8 @@ export function ClientUriSections({
               description={t("clients.form.origins.fieldDescription")}
               placeholder={t("clients.form.origins.placeholder")}
               addLabel={t("clients.form.origins.add")}
-              items={corsAllowedOrigins}
               disabled={isSystemClient || isLoading}
-              {...corsOriginHandlers}
+              {...corsAllowedOrigins}
             />
           </CardContent>
         </Card>
@@ -113,7 +114,7 @@ export function ClientUriSections({
               type="button"
               variant="outline"
               size="sm"
-              onClick={() => { markDirty(); addCustomField() }}
+              onClick={metadata.add}
               disabled={isSystemClient || isLoading}
               className="h-9 shrink-0 gap-2"
             >
@@ -124,12 +125,12 @@ export function ClientUriSections({
         </CardHeader>
         <CardContent>
           <MetadataFieldEditor
-            fields={customFields}
-            error={metadataError}
+            fields={metadata.fields}
+            error={metadata.error}
             disabled={isSystemClient || isLoading}
-            onAdd={() => { markDirty(); addCustomField() }}
-            onUpdate={(id, key, value) => { markDirty(); updateCustomField(id, key, value) }}
-            onRemove={(id) => { markDirty(); removeCustomField(id) }}
+            onAdd={metadata.add}
+            onUpdate={metadata.update}
+            onRemove={metadata.remove}
           />
         </CardContent>
       </Card>

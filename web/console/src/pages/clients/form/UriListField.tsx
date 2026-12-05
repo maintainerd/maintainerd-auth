@@ -4,10 +4,9 @@ import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { FormUrlField } from "@/components/inputs"
 
-/** A single URI row, tracking its server-side id when it already exists. */
+/** A single URI row. */
 export interface UriEntry {
   uri: string
-  id?: string
 }
 
 interface UriListFieldProps {

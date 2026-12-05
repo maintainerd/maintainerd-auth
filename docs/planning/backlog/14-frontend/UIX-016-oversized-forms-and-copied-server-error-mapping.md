@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (client form state still outside react-hook-form; BrandingForm's main component is 784 lines, not split per tab) |
+| Status | ✅ Done |
 | Type | Maintainability |
 | Severity | Low |
 | Confidence | Confirmed |
@@ -48,5 +48,16 @@ UIX-003, UIX-004, UIX-010.
 - Left: moving the client form's ~30 `useState` fields into react-hook-form + a yup schema (a behaviour-bearing rewrite with its own review), and splitting BrandingForm's main component per tab with a form context.
 
 **Tests:** pure refactor; existing suites unchanged and green: `npx vitest run --pool=forks --poolOptions.forks.singleFork src/pages/clients` (113 passed), `src/pages/branding` (20 passed); `tsc -b --noEmit` and lint clean.
+
+**DB:** none
+
+## Fix 2026-12-06
+- **Client form on react-hook-form.** `pages/clients/form/useClientFormState.ts` (31 `useState`) is replaced by `useClientForm.ts`: one `useForm` with `clientSchema` (`yupResolver`). One `reset()` hydrates from the fetched client and its config (`keepDirtyValues`, so an edit made before the config arrives is kept). The client-type change applies the type's OAuth defaults, and `buildConfig`/metadata come from the form values. `ClientOAuthSections.tsx` and `ClientUriSections.tsx` read the form through `useFormContext`; the URI lists are field arrays. `ClientAddOrUpdateForm.tsx` is 485 lines; every file in `pages/clients/form` is under 600. Save payloads are unchanged: the new exact-body create and update tests also pass against the previous code.
+- **One schema per rule.** `lib/validations/clientSchema.ts` absorbs the imperative `validateClientOAuthConfig`/`validateClientKeys` checks (both deleted). The rules: name, display name and domain lengths; at least one grant type; `client_credentials` refused on public clients and with auth method `none`; `authorization_code` refused on M2M; a response type where the type uses them; an auth method, `none` refused on confidential clients, secret methods refused on public ones; `client_credentials` needs scopes; no wildcard scopes; access and refresh lifetimes above 0, refresh at least access; session timeouts blank or a number, absolute at least idle; back-channel session needs a URI; redirect URIs per client type; one key source; `private_key_jwt` needs keys; JWKS shape; JWKS URL. Capability rules stay in `clientTypeConfig.ts`. Three messages moved from `clients.form.errors.*` to `validation.client.*`.
+- **BrandingForm split per section with one form context.** `BrandingForm.tsx` 789 → 349 lines; `BrandingLogoFields.tsx`, `BrandingLinkFields.tsx`, `BrandingThemeSections.tsx` and `LoginPageSettings.tsx` share it through `FormProvider`. `brandingSchema.ts` now holds the editor state too (tokens, logo mode and data, login page copy, presentation) with defaults; the existing rules are unchanged.
+- **Behaviour changes (deliberate).** (1) A client settings-rule error still shows the same toast in the same order, and now also appears under its field (auth method, scopes, lifetimes, timeouts, keys, back-channel switch) and counts in the "fields need attention" summary, like every other RHF form. (2) The branding unsaved-changes guard now covers theme-token edits, the logo URL/upload switch and a logo upload; before, these could be lost without a prompt (a limitation noted in the old code). (3) Undoing a change on the client form leaves it clean; before, any touch kept it dirty. The metadata editor keeps its old behaviour.
+- Known limit: `clientSchema.ts` imports `clientTypeConfig` from `pages/clients/form` and `brandingSchema.ts` imports `themeTokens` from `pages/branding/templates`, as `lib/branding/consoleTheme.ts` already does.
+
+**Tests:** `clientSchema.test.ts` and `brandingSchema.test.ts`: one valid and one invalid case per rule. `ClientAddOrUpdateForm.test.tsx`: "reports a settings rule as a toast and blocks the save", "shows a session timeout rule on its field and saves once it is fixed", "applies the new client type's OAuth defaults when the type changes", plus whole-body create and update assertions. New `BrandingForm.test.tsx`: a link rule blocks the save, the create payload, logo upload, edit hydration with saved tokens and page copy, and both cancel-guard cases.
 
 **DB:** none

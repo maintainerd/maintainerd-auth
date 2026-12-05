@@ -56,7 +56,7 @@ export {
 // Client schemas
 export {
   clientSchema,
-  validateClientOAuthConfig,
+  optionalSeconds,
   
   
   authMethodRequiresSecret,
@@ -85,7 +85,8 @@ export {
 // Branding schemas
 export {
   brandingSchema,
-  type BrandingFormData
+  loginPageCopyDraft,
+  type BrandingFormData,
 } from './brandingSchema'
 
 // User schemas

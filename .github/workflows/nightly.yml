@@ -166,6 +166,41 @@ jobs:
           - ./internal/client
           - ./internal/webhook
           - ./internal/server
+  # OpenID Foundation conformance suite (TST-016, TST-023 case 10): the release
+  # image behind TLS with a per-run job CA, seeded through its real API, runs
+  # the plans in tests/conformance/plans.json. Any FAILED module, or a WARNING
+  # missing from warnings-allowlist.json, fails the job.
+  # ─────────────────────────────────────────────────────────────────────────────
+  conformance:
+    name: OpenID conformance
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Run the conformance plans
+        run: make conformance
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: conformance-results
+          path: tests/conformance/results/
+          retention-days: 30
+          if-no-files-found: warn
+
+  # ─────────────────────────────────────────────────────────────────────────────
+  # Query plans at scale (DAT-011 test-plan row 3): ~1M users on the real
+  # migrations; EXPLAIN ANALYZE of the hot repository queries must use their
+  # indexes and never sequentially scan a large table.
+  # ─────────────────────────────────────────────────────────────────────────────
+  load-plans:
+    name: Query plans (1M rows)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
 
     steps:
       - name: Checkout code
@@ -179,3 +214,13 @@ jobs:
 
       - name: Efficacy does not fall below the baseline
         run: go run ./scripts/mutate -gate docs/testing/mutation-baseline.md ${{ matrix.package }}
+      - name: EXPLAIN the hot paths on a 1M-user database
+        run: make test-load-plans 2>&1 | tee load-plans.log
+
+      - name: Upload the plans
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: load-plans
+          path: load-plans.log
+          retention-days: 30

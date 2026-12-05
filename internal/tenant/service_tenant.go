@@ -74,37 +74,38 @@ type tenantService struct {
 	cacheInvalidator cache.Invalidator
 }
 
-// SetTenantCacheInvalidator wires the user-context cache invalidator.
-func SetTenantCacheInvalidator(svc TenantService, inv cache.Invalidator) {
-	if impl, ok := svc.(*tenantService); ok && inv != nil {
-		impl.cacheInvalidator = inv
-	}
-}
-
 func (s *tenantService) invalidateTenantCache(ctx context.Context, tenantID int64) {
 	if s.cacheInvalidator != nil {
 		s.cacheInvalidator.InvalidateTenant(ctx, tenantID)
 	}
 }
 
-// NewTenantService builds the tenant service. The optional seeder, when
-// provided, runs the per-tenant baseline seed inside the create transaction so
-// a newly created tenant comes up fully provisioned (roles, permissions,
-// client, idp, branding, etc.). It is variadic so existing callers/tests that
-// do not need seeding remain unchanged.
-func NewTenantService(tenantRepo TenantRepository, uow UnitOfWork, eventService event.EventService, seeder ...TenantSeeder) TenantService {
+// TenantServiceDeps are the tenant service's collaborators. A nil UOW writes
+// without a transaction. Seeder, when set, runs the per-tenant baseline seed
+// inside the create transaction so a new tenant comes up fully provisioned
+// (roles, permissions, client, idp, branding, etc.). CacheInvalidator, when
+// set, drops a tenant's cached user contexts after an edit (DAT-009).
+type TenantServiceDeps struct {
+	TenantRepo       TenantRepository
+	UOW              UnitOfWork
+	Events           event.EventService
+	Seeder           TenantSeeder
+	CacheInvalidator cache.Invalidator
+}
+
+// NewTenantService builds the tenant service.
+func NewTenantService(d TenantServiceDeps) TenantService {
+	uow := d.UOW
 	if uow == nil {
-		uow = newDirectUnitOfWork(tenantRepo, nil)
+		uow = newDirectUnitOfWork(d.TenantRepo, nil)
 	}
-	s := &tenantService{
-		tenantRepo:   tenantRepo,
-		uow:          uow,
-		eventService: eventService,
+	return &tenantService{
+		tenantRepo:       d.TenantRepo,
+		uow:              uow,
+		eventService:     d.Events,
+		seeder:           d.Seeder,
+		cacheInvalidator: d.CacheInvalidator,
 	}
-	if len(seeder) > 0 {
-		s.seeder = seeder[0]
-	}
-	return s
 }
 
 func (s *tenantService) Get(ctx context.Context, filter TenantServiceGetFilter) (*TenantServiceGetResult, error) {

@@ -122,9 +122,12 @@ func TestTenantService_SetStatus_InvalidatesTenantCache(t *testing.T) {
 	mock.ExpectExec(`UPDATE user_sessions`).WillReturnResult(sqlmock.NewResult(0, 0))
 	mock.ExpectExec(`UPDATE oauth_refresh_tokens`).WillReturnResult(sqlmock.NewResult(0, 0))
 	mock.ExpectCommit()
-	svc := NewTenantService(repo, NewGormUnitOfWork(db, repo, &mockTenantMemberRepo{}, testCascadeModels()), nil)
+	svc := NewTenantService(TenantServiceDeps{
+		TenantRepo: repo,
+		UOW:        NewGormUnitOfWork(db, repo, &mockTenantMemberRepo{}, testCascadeModels()),
+	})
 	rec := &recordingTenantCache{}
-	SetTenantCacheInvalidator(svc, rec)
+	svc.(*tenantService).cacheInvalidator = rec
 
 	_, err := svc.SetStatusByUUID(context.Background(), uuid.New(), "suspended")
 	require.NoError(t, err)

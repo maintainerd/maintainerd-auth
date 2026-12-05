@@ -184,6 +184,7 @@ func auditDecisionQuery(ctx context.Context, caller string, req AuthzRequest, d 
 	if req.Principal == caller {
 		return
 	}
+	// tenant_id is an int64, so it cannot carry CR/LF; the strings are sanitised.
 	slog.InfoContext(ctx, "pdp decision queried for another principal",
 		"caller", logging.Sanitize(caller), "principal", logging.Sanitize(req.Principal),
 		"principal_type", logging.Sanitize(req.PrincipalType), "action", logging.Sanitize(req.Action),

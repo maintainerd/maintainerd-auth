@@ -12,7 +12,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/authctx"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/cache"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
 )
@@ -375,5 +377,167 @@ func TestAccountService_RecordsAudit(t *testing.T) {
 		require.Len(t, log.entries, 1)
 		assert.Equal(t, "account.revoke_other_sessions", log.entries[0].Action)
 		assert.JSONEq(t, `{"after":{"other_sessions_revoked":true}}`, log.entries[0].Changes)
+	})
+}
+
+// ARC-002: the user service records the admin user actions the handler used
+// to write; a refused or failed call records nothing.
+func TestUserService_RecordsAudit(t *testing.T) {
+	targetUUID := uuid.New()
+
+	t.Run("set password records no password material", func(t *testing.T) {
+		ur := &mockUserRepo{}
+		adminTargetAndActor(ur, adminTargetUser())
+		ur.updateByIDFn = func(any, any) (*User, error) { return &User{}, nil }
+		db, mock := newMockGormDB(t)
+		rec, log := testAudit(t)
+		svc := mustUserService(UserServiceDeps{DB: db, UserRepo: ur, UserIdentityRepo: &mockUserIdentityRepo{},
+			UserRoleRepo: &mockUserRoleRepo{}, RoleRepo: &mockRoleRepo{}, TenantRepo: &mockTenantRepo{},
+			IdentityProviderRepo: &mockIdentityProviderRepo{}, ClientRepo: &mockClientRepo{},
+			CacheInvalidator: cache.NopInvalidator{}, PasswordHistoryRepo: &stubPasswordHistoryRepo{}, Audit: rec})
+		mock.ExpectBegin()
+		expectCredentialRevocation(mock)
+		mock.ExpectCommit()
+
+		require.NoError(t, svc.SetPassword(auditCtx(), targetUUID, 1, adminSetPlaintext, true, uuid.New()))
+
+		require.Len(t, log.entries, 1)
+		e := log.entries[0]
+		assert.Equal(t, "user.set_password", e.Action)
+		assert.Equal(t, "user", e.ResourceType)
+		assert.Equal(t, targetUUID.String(), e.ResourceID)
+		assert.Equal(t, int64(1), e.TenantID)
+		assert.JSONEq(t, `{"after":{"password_set":true,"temporary":true}}`, e.Changes)
+		assert.NotContains(t, e.Changes, adminSetPlaintext)
+	})
+	t.Run("a refused set password records nothing", func(t *testing.T) {
+		ur := &mockUserRepo{findByUUIDFn: func(any, ...string) (*User, error) { return nil, nil }}
+		rec, log := testAudit(t)
+		svc := mustUserService(UserServiceDeps{UserRepo: ur, Audit: rec})
+		require.Error(t, svc.SetPassword(auditCtx(), targetUUID, 1, adminSetPlaintext, false, uuid.New()))
+		assert.Empty(t, log.entries)
+	})
+	t.Run("requires a recorder", func(t *testing.T) {
+		_, err := NewUserService(UserServiceDeps{})
+		assert.Error(t, err)
+	})
+}
+
+type recordingLockoutClearer struct {
+	cleared []string
+	err     error
+}
+
+func (c *recordingLockoutClearer) ClearLockout(_ context.Context, _ int64, identifier string) error {
+	c.cleared = append(c.cleared, identifier)
+	return c.err
+}
+
+func TestUserService_UnlockUser(t *testing.T) {
+	target := userWithAccess(7, 3)
+	target.Username, target.Email = "ann", "ann@example.com"
+	users := &mockUserRepo{findByUUIDFn: func(any, ...string) (*User, error) { return target, nil }}
+
+	t.Run("clears both identifiers and records the unlock", func(t *testing.T) {
+		clearer := &recordingLockoutClearer{}
+		rec, log := testAudit(t)
+		svc := mustUserService(UserServiceDeps{UserRepo: users, LockoutClearer: clearer, Audit: rec})
+
+		require.NoError(t, svc.UnlockUser(auditCtx(), target.UserUUID, 3))
+
+		assert.Equal(t, []string{"ann", "ann@example.com"}, clearer.cleared)
+		require.Len(t, log.entries, 1)
+		assert.Equal(t, "user.unlock", log.entries[0].Action)
+		assert.Equal(t, target.UserUUID.String(), log.entries[0].ResourceID)
+		assert.JSONEq(t, `{"after":{"lockout":"cleared"}}`, log.entries[0].Changes)
+	})
+	t.Run("unavailable without a clearer", func(t *testing.T) {
+		rec, log := testAudit(t)
+		svc := mustUserService(UserServiceDeps{UserRepo: users, Audit: rec})
+		var unavailable *apperror.ServiceUnavailableError
+		require.ErrorAs(t, svc.UnlockUser(auditCtx(), target.UserUUID, 3), &unavailable)
+		assert.Empty(t, log.entries)
+	})
+	t.Run("a user outside the tenant is not found and nothing is cleared", func(t *testing.T) {
+		clearer := &recordingLockoutClearer{}
+		rec, log := testAudit(t)
+		svc := mustUserService(UserServiceDeps{UserRepo: users, LockoutClearer: clearer, Audit: rec})
+		var nf *apperror.NotFoundError
+		require.ErrorAs(t, svc.UnlockUser(auditCtx(), target.UserUUID, 99), &nf)
+		assert.Empty(t, clearer.cleared)
+		assert.Empty(t, log.entries)
+	})
+	t.Run("a failed clear records nothing", func(t *testing.T) {
+		rec, log := testAudit(t)
+		svc := mustUserService(UserServiceDeps{UserRepo: users, LockoutClearer: &recordingLockoutClearer{err: errors.New("redis down")}, Audit: rec})
+		require.Error(t, svc.UnlockUser(auditCtx(), target.UserUUID, 3))
+		assert.Empty(t, log.entries)
+	})
+}
+
+func TestUserService_AdminUnlinkIdentity(t *testing.T) {
+	actorUUID, targetUUID, identityUUID := uuid.New(), uuid.New(), uuid.New()
+	users := &mockUserRepo{
+		findByUUIDFn: func(id any, _ ...string) (*User, error) {
+			if id == actorUUID {
+				return guardUser(guardActorID), nil
+			}
+			return guardUser(guardTargetID), nil
+		},
+		effectivePermissionNamesFn: func(int64, int64) ([]string, error) { return []string{"user:update"}, nil },
+	}
+
+	t.Run("unlinks and records the row", func(t *testing.T) {
+		var got string
+		unlinker := &mockIdentityUnlinker{adminUnlinkIdentityFn: func(_ context.Context, tenantID, actorUserID int64, userUUID uuid.UUID, identity string) error {
+			assert.Equal(t, guardTenantID, tenantID)
+			assert.Equal(t, int64(42), actorUserID)
+			assert.Equal(t, targetUUID, userUUID)
+			got = identity
+			return nil
+		}}
+		rec, log := testAudit(t)
+		svc := mustUserService(UserServiceDeps{UserRepo: users, IdentityUnlinker: unlinker, Audit: rec})
+
+		require.NoError(t, svc.AdminUnlinkIdentity(auditCtx(), targetUUID, guardTenantID, identityUUID, 42, actorUUID))
+
+		assert.Equal(t, identityUUID.String(), got)
+		require.Len(t, log.entries, 1)
+		e := log.entries[0]
+		assert.Equal(t, "user.unlink_identity", e.Action)
+		assert.Equal(t, "user_identity", e.ResourceType)
+		assert.Equal(t, identityUUID.String(), e.ResourceID)
+		assert.JSONEq(t, `{"after":{"identity_id":"`+identityUUID.String()+`"}}`, e.Changes)
+	})
+	t.Run("a more privileged target is refused before anything is unlinked", func(t *testing.T) {
+		privileged := *users
+		privileged.effectivePermissionNamesFn = func(userID, _ int64) ([]string, error) {
+			if userID == guardTargetID {
+				return []string{"user:update", "role:assign"}, nil
+			}
+			return []string{"user:update"}, nil
+		}
+		unlinker := &mockIdentityUnlinker{adminUnlinkIdentityFn: func(context.Context, int64, int64, uuid.UUID, string) error {
+			t.Fatal("nothing may be unlinked")
+			return nil
+		}}
+		rec, log := testAudit(t)
+		svc := mustUserService(UserServiceDeps{UserRepo: &privileged, IdentityUnlinker: unlinker, Audit: rec})
+		var forbidden *apperror.ForbiddenError
+		require.ErrorAs(t, svc.AdminUnlinkIdentity(auditCtx(), targetUUID, guardTenantID, identityUUID, 42, actorUUID), &forbidden)
+		assert.Empty(t, log.entries)
+	})
+	t.Run("a failed unlink records nothing", func(t *testing.T) {
+		unlinker := &mockIdentityUnlinker{adminUnlinkIdentityFn: func(context.Context, int64, int64, uuid.UUID, string) error { return errNotFound }}
+		rec, log := testAudit(t)
+		svc := mustUserService(UserServiceDeps{UserRepo: users, IdentityUnlinker: unlinker, Audit: rec})
+		require.Error(t, svc.AdminUnlinkIdentity(auditCtx(), targetUUID, guardTenantID, identityUUID, 42, actorUUID))
+		assert.Empty(t, log.entries)
+	})
+	t.Run("fails closed without an unlinker", func(t *testing.T) {
+		rec, log := testAudit(t)
+		svc := mustUserService(UserServiceDeps{UserRepo: users, Audit: rec})
+		require.Error(t, svc.AdminUnlinkIdentity(auditCtx(), targetUUID, guardTenantID, identityUUID, 42, actorUUID))
+		assert.Empty(t, log.entries)
 	})
 }

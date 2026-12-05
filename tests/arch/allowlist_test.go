@@ -150,8 +150,6 @@ var setterInjectionAllowList = []string{
 	"internal/tenant.TenantHandler.SetSurfaceClientReader",
 	"internal/tenant.TenantHandler.SetSurfaceConnectionsReader",
 	"internal/user.ProfileHandler.SetUserRepo",
-	"internal/user.UserHandler.SetAuditLogger",
-	"internal/user.UserHandler.SetLockoutClearer",
 	"internal/user.accountService.SetCacheInvalidator",
 	"internal/user.accountService.SetRecoveryLoginIssuer",
 	"internal/user.userService.SetLogoutNotifier",
@@ -176,7 +174,6 @@ var variadicConstructorAllowList = []string{
 	"internal/setup.NewSetupService",
 	"internal/tenant.NewTenantSettingHandler",
 	"internal/user.NewProfileService",
-	"internal/user.NewUserHandler",
 }
 
 // R6: handler structs that hold a repository (ARC-009).

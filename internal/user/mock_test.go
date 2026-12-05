@@ -768,6 +768,8 @@ func (m *mockUserRoleRepo) DeleteByUserIDAndRoleID(_ context.Context, userID, ro
 }
 
 type mockUserService struct {
+	adminUnlinkIdentityFn      func(userUUID uuid.UUID, tenantID int64, identityUUID uuid.UUID, actorUserID int64, actorUserUUID uuid.UUID) error
+	unlockUserFn               func(userUUID uuid.UUID, tenantID int64) error
 	assertCanManageFn          func(uuid.UUID, int64, uuid.UUID) error
 	listMembershipCandidatesFn func(*string, int, int) ([]MembershipCandidateDTO, int64, error)
 	getFn                      func(UserServiceGetFilter) (*UserServiceGetResult, error)
@@ -899,6 +901,18 @@ func (m *mockUserService) RevokeUserSession(_ context.Context, _ uuid.UUID, _ in
 	return nil
 }
 func (m *mockUserService) RevokeAllUserSessions(_ context.Context, _ uuid.UUID, _ int64) error {
+	return nil
+}
+func (m *mockUserService) AdminUnlinkIdentity(_ context.Context, userUUID uuid.UUID, tenantID int64, identityUUID uuid.UUID, actorUserID int64, actorUserUUID uuid.UUID) error {
+	if m.adminUnlinkIdentityFn != nil {
+		return m.adminUnlinkIdentityFn(userUUID, tenantID, identityUUID, actorUserID, actorUserUUID)
+	}
+	return nil
+}
+func (m *mockUserService) UnlockUser(_ context.Context, userUUID uuid.UUID, tenantID int64) error {
+	if m.unlockUserFn != nil {
+		return m.unlockUserFn(userUUID, tenantID)
+	}
 	return nil
 }
 func (m *mockUserService) AssertCanManage(_ context.Context, userUUID uuid.UUID, tenantID int64, actorUserUUID uuid.UUID) error {

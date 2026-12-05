@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/authevent"
 	"github.com/maintainerd/maintainerd-auth/internal/event"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
@@ -162,6 +163,11 @@ type UserService interface {
 	// to a user on behalf of an administrator — the operator remedy for a
 	// duplicate account created through a new IdP.
 	AdminLinkIdentity(ctx context.Context, userUUID uuid.UUID, tenantID int64, providerUUID uuid.UUID, sub string, actorUserUUID uuid.UUID) (*UserIdentityServiceDataResult, error)
+	// AdminUnlinkIdentity unlinks a federated identity from a user the actor
+	// may manage.
+	AdminUnlinkIdentity(ctx context.Context, userUUID uuid.UUID, tenantID int64, identityUUID uuid.UUID, actorUserID int64, actorUserUUID uuid.UUID) error
+	// UnlockUser clears a user's failed-login lockout (admin remediation).
+	UnlockUser(ctx context.Context, userUUID uuid.UUID, tenantID int64) error
 	GetUserMFA(ctx context.Context, userUUID uuid.UUID, tenantID int64) (*UserMFAResponseDTO, error)
 	// EnsureUserInTenant copies the user identified by userUUID into the target
 	// tenant if they do not already have a record there. Returns the userID in
@@ -189,6 +195,9 @@ type userService struct {
 	authEventService     authevent.AuthEventService
 	eventService         event.EventService // nil → skip integration events
 	logoutNotifier       LogoutNotifier     // nil → no back-channel logout
+	lockoutClearer       UserLockoutClearer // nil → UnlockUser unavailable
+	identityUnlinker     IdentityUnlinker   // nil → AdminUnlinkIdentity fails closed
+	audit                *auditlog.Recorder
 }
 
 // LogoutNotifier sends the OIDC back-channel logout to the relying parties of
@@ -208,38 +217,54 @@ func (s *userService) notifyLogout(ctx context.Context, userID int64) {
 	}
 }
 
-func NewUserService(
-	db *gorm.DB,
-	userRepo UserRepository,
-	userIdentityRepo UserIdentityRepository,
-	userRoleRepo UserRoleRepository,
-	roleRepo RoleRepository,
-	tenantRepo TenantRepository,
-	identityProviderRepo IdentityProviderRepository,
-	clientRepo ClientRepository,
-	cacheInvalidator cache.Invalidator,
-	userTokenRepo UserTokenRepository,
-	securitySettingRepo secpolicy.SecuritySettingRepository,
-	passwordHistoryRepo UserPasswordHistoryRepository,
-	authEventService authevent.AuthEventService,
-	eventService event.EventService,
-) UserService {
-	return &userService{
-		db:                   db,
-		userRepo:             userRepo,
-		userIdentityRepo:     userIdentityRepo,
-		userRoleRepo:         userRoleRepo,
-		roleRepo:             roleRepo,
-		tenantRepo:           tenantRepo,
-		identityProviderRepo: identityProviderRepo,
-		clientRepo:           clientRepo,
-		cacheInvalidator:     cacheInvalidator,
-		userTokenRepo:        userTokenRepo,
-		securitySettingRepo:  securitySettingRepo,
-		passwordHistoryRepo:  passwordHistoryRepo,
-		authEventService:     authevent.OrNoop(authEventService),
-		eventService:         eventService,
+// UserServiceDeps are the user service's collaborators. Audit is required
+// (ARC-002); a nil EventService skips integration events, a nil
+// LockoutClearer makes UnlockUser unavailable and a nil IdentityUnlinker makes
+// AdminUnlinkIdentity fail closed.
+type UserServiceDeps struct {
+	DB                   *gorm.DB
+	UserRepo             UserRepository
+	UserIdentityRepo     UserIdentityRepository
+	UserRoleRepo         UserRoleRepository
+	RoleRepo             RoleRepository
+	TenantRepo           TenantRepository
+	IdentityProviderRepo IdentityProviderRepository
+	ClientRepo           ClientRepository
+	CacheInvalidator     cache.Invalidator
+	UserTokenRepo        UserTokenRepository
+	SecuritySettingRepo  secpolicy.SecuritySettingRepository
+	PasswordHistoryRepo  UserPasswordHistoryRepository
+	AuthEvents           authevent.AuthEventService
+	EventService         event.EventService
+	LockoutClearer       UserLockoutClearer
+	IdentityUnlinker     IdentityUnlinker
+	Audit                *auditlog.Recorder
+}
+
+// NewUserService builds the user service.
+func NewUserService(d UserServiceDeps) (UserService, error) {
+	if d.Audit == nil {
+		return nil, errors.New("user: user service needs an audit recorder")
 	}
+	return &userService{
+		db:                   d.DB,
+		userRepo:             d.UserRepo,
+		userIdentityRepo:     d.UserIdentityRepo,
+		userRoleRepo:         d.UserRoleRepo,
+		roleRepo:             d.RoleRepo,
+		tenantRepo:           d.TenantRepo,
+		identityProviderRepo: d.IdentityProviderRepo,
+		clientRepo:           d.ClientRepo,
+		cacheInvalidator:     d.CacheInvalidator,
+		userTokenRepo:        d.UserTokenRepo,
+		securitySettingRepo:  d.SecuritySettingRepo,
+		passwordHistoryRepo:  d.PasswordHistoryRepo,
+		authEventService:     authevent.OrNoop(d.AuthEvents),
+		eventService:         d.EventService,
+		lockoutClearer:       d.LockoutClearer,
+		identityUnlinker:     d.IdentityUnlinker,
+		audit:                d.Audit,
+	}, nil
 }
 
 // invalidateUserCache clears all cached user-context entries for the given
@@ -385,7 +410,7 @@ func (s *userService) GetByUUID(ctx context.Context, userUUID uuid.UUID, tenantI
 	return toUserServiceDataResult(user), nil
 }
 
-func (s *userService) Create(ctx context.Context, username string, email *string, phone *string, password string, status string, metadata datatypes.JSON, tenantUUID string, creatorUserUUID uuid.UUID) (*UserServiceDataResult, error) {
+func (s *userService) createUser(ctx context.Context, username string, email *string, phone *string, password string, status string, metadata datatypes.JSON, tenantUUID string, creatorUserUUID uuid.UUID) (*UserServiceDataResult, int64, error) {
 	ctx, span := tracer.Start(ctx, "user.create")
 	defer span.End()
 	span.SetAttributes(attribute.String("user.username", username))
@@ -393,7 +418,7 @@ func (s *userService) Create(ctx context.Context, username string, email *string
 	// registration and rename, so no path can mint an email-shaped username
 	// that captures someone's email login (IDP-013).
 	if err := valid.UsernameCharset(username); err != nil {
-		return nil, apperror.NewValidation(err.Error())
+		return nil, 0, apperror.NewValidation(err.Error())
 	}
 
 	var createdUser *User
@@ -579,7 +604,7 @@ func (s *userService) Create(ctx context.Context, username string, email *string
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "create user failed")
-		return nil, err
+		return nil, 0, err
 	}
 
 	span.SetStatus(codes.Ok, "")
@@ -595,10 +620,10 @@ func (s *userService) Create(ctx context.Context, username string, email *string
 		Result:       authevent.AuthEventResultSuccess,
 		Description:  ptr.Ptr(fmt.Sprintf("User created: %s", createdUser.Username)),
 	})
-	return toUserServiceDataResult(createdUser), nil
+	return toUserServiceDataResult(createdUser), capturedTenantID, nil
 }
 
-func (s *userService) Update(ctx context.Context, userUUID uuid.UUID, tenantID int64, username string, email *string, phone *string, status string, metadata datatypes.JSON, updaterUserUUID uuid.UUID) (*UserServiceDataResult, error) {
+func (s *userService) updateUser(ctx context.Context, userUUID uuid.UUID, tenantID int64, username string, email *string, phone *string, status string, metadata datatypes.JSON, updaterUserUUID uuid.UUID) (*UserServiceDataResult, error) {
 	ctx, span := tracer.Start(ctx, "user.update")
 	defer span.End()
 	span.SetAttributes(attribute.String("user.uuid", userUUID.String()), attribute.Int64("tenant.id", tenantID))
@@ -873,7 +898,7 @@ func (s *userService) notifyEmailReplacedByAdmin(ctx context.Context, user *User
 	}
 }
 
-func (s *userService) SetStatus(ctx context.Context, userUUID uuid.UUID, tenantID int64, status string, updaterUserUUID uuid.UUID) (*UserServiceDataResult, error) {
+func (s *userService) setUserStatus(ctx context.Context, userUUID uuid.UUID, tenantID int64, status string, updaterUserUUID uuid.UUID) (*UserServiceDataResult, error) {
 	ctx, span := tracer.Start(ctx, "user.setStatus")
 	defer span.End()
 	span.SetAttributes(attribute.String("user.uuid", userUUID.String()), attribute.Int64("tenant.id", tenantID), attribute.String("user.status", status))
@@ -959,7 +984,7 @@ func (s *userService) SetStatus(ctx context.Context, userUUID uuid.UUID, tenantI
 	return toUserServiceDataResult(updatedUser), nil
 }
 
-func (s *userService) VerifyEmail(ctx context.Context, userUUID uuid.UUID, tenantID int64, actorUserUUID uuid.UUID) (*UserServiceDataResult, error) {
+func (s *userService) verifyUserEmail(ctx context.Context, userUUID uuid.UUID, tenantID int64, actorUserUUID uuid.UUID) (*UserServiceDataResult, error) {
 	ctx, span := tracer.Start(ctx, "user.verifyEmail")
 	defer span.End()
 	span.SetAttributes(attribute.String("user.uuid", userUUID.String()), attribute.Int64("tenant.id", tenantID))
@@ -1001,7 +1026,7 @@ func (s *userService) VerifyEmail(ctx context.Context, userUUID uuid.UUID, tenan
 	return toUserServiceDataResult(updatedUser), nil
 }
 
-func (s *userService) VerifyPhone(ctx context.Context, userUUID uuid.UUID, tenantID int64, actorUserUUID uuid.UUID) (*UserServiceDataResult, error) {
+func (s *userService) verifyUserPhone(ctx context.Context, userUUID uuid.UUID, tenantID int64, actorUserUUID uuid.UUID) (*UserServiceDataResult, error) {
 	ctx, span := tracer.Start(ctx, "user.verifyPhone")
 	defer span.End()
 	span.SetAttributes(attribute.String("user.uuid", userUUID.String()), attribute.Int64("tenant.id", tenantID))
@@ -1078,7 +1103,7 @@ func (s *userService) CompleteAccount(ctx context.Context, userUUID uuid.UUID, t
 	return toUserServiceDataResult(updatedUser), nil
 }
 
-func (s *userService) DeleteByUUID(ctx context.Context, userUUID uuid.UUID, tenantID int64, deleterUserUUID uuid.UUID) (*UserServiceDataResult, error) {
+func (s *userService) deleteUser(ctx context.Context, userUUID uuid.UUID, tenantID int64, deleterUserUUID uuid.UUID) (*UserServiceDataResult, error) {
 	ctx, span := tracer.Start(ctx, "user.delete")
 	defer span.End()
 	span.SetAttributes(attribute.String("user.uuid", userUUID.String()), attribute.Int64("tenant.id", tenantID))

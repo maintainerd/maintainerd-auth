@@ -1,7 +1,6 @@
 package user
 
 import (
-	"context"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -12,7 +11,6 @@ import (
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 	"gorm.io/datatypes"
 )
 
@@ -859,7 +857,7 @@ func TestUserHandler_UnlinkUserIdentity(t *testing.T) {
 	t.Run("no user returns 401", func(t *testing.T) {
 		r := withTenant(unlinkIdentityReq(testResourceUUID.String(), identityUUID.String()))
 		w := httptest.NewRecorder()
-		NewUserHandler(&mockUserService{}, &mockIdentityUnlinker{}).UnlinkUserIdentity(w, r)
+		NewUserHandler(&mockUserService{}).UnlinkUserIdentity(w, r)
 		assert.Equal(t, http.StatusUnauthorized, w.Code)
 	})
 
@@ -867,7 +865,7 @@ func TestUserHandler_UnlinkUserIdentity(t *testing.T) {
 	t.Run("no tenant returns 401", func(t *testing.T) {
 		r := withUserNoTenant(unlinkIdentityReq(testResourceUUID.String(), identityUUID.String()))
 		w := httptest.NewRecorder()
-		NewUserHandler(&mockUserService{}, &mockIdentityUnlinker{}).UnlinkUserIdentity(w, r)
+		NewUserHandler(&mockUserService{}).UnlinkUserIdentity(w, r)
 		assert.Equal(t, http.StatusUnauthorized, w.Code)
 	})
 
@@ -875,103 +873,61 @@ func TestUserHandler_UnlinkUserIdentity(t *testing.T) {
 	t.Run("invalid user UUID returns 400", func(t *testing.T) {
 		r := withTenantAndActor(unlinkIdentityReq("bad", identityUUID.String()), 42)
 		w := httptest.NewRecorder()
-		NewUserHandler(&mockUserService{}, &mockIdentityUnlinker{}).UnlinkUserIdentity(w, r)
+		NewUserHandler(&mockUserService{}).UnlinkUserIdentity(w, r)
 		assert.Equal(t, http.StatusBadRequest, w.Code)
 	})
 
 	t.Run("invalid identity UUID returns 400", func(t *testing.T) {
 		r := withTenantAndActor(unlinkIdentityReq(testResourceUUID.String(), "bad"), 42)
 		w := httptest.NewRecorder()
-		NewUserHandler(&mockUserService{}, &mockIdentityUnlinker{}).UnlinkUserIdentity(w, r)
-		assert.Equal(t, http.StatusBadRequest, w.Code)
-	})
-
-	// 6. Dependency availability — unlinker not wired.
-	t.Run("nil unlinker returns 500", func(t *testing.T) {
-		r := withTenantAndActor(unlinkIdentityReq(testResourceUUID.String(), identityUUID.String()), 42)
-		w := httptest.NewRecorder()
 		NewUserHandler(&mockUserService{}).UnlinkUserIdentity(w, r)
-		assert.Equal(t, http.StatusInternalServerError, w.Code)
-	})
-
-	// 7. Business rule (IDP-005): no unlinking an identity of a user the actor
-	// may not manage; nothing is unlinked.
-	t.Run("more privileged target returns 403", func(t *testing.T) {
-		unlinked := false
-		unlinker := &mockIdentityUnlinker{
-			adminUnlinkIdentityFn: func(context.Context, int64, int64, uuid.UUID, string) error { unlinked = true; return nil },
-		}
-		svc := &mockUserService{assertCanManageFn: func(uuid.UUID, int64, uuid.UUID) error {
-			return errForbidden
-		}}
-		r := withTenantAndActor(unlinkIdentityReq(testResourceUUID.String(), identityUUID.String()), 42)
-		w := httptest.NewRecorder()
-		NewUserHandler(svc, unlinker).UnlinkUserIdentity(w, r)
-		assert.Equal(t, http.StatusForbidden, w.Code)
-		assert.False(t, unlinked)
-
-		// The same guard fronts admin session revocation.
-		w = httptest.NewRecorder()
-		NewUserHandler(svc).RevokeAllUserSessions(w, withChiParam(withTenantAndActor(httptest.NewRequest(http.MethodDelete, "/", nil), 42), "user_uuid", testResourceUUID.String()))
-		assert.Equal(t, http.StatusForbidden, w.Code)
+		assert.Equal(t, http.StatusBadRequest, w.Code)
 	})
 
 	// 8. Service error mapping.
-	t.Run("service not-found returns 404", func(t *testing.T) {
-		unlinker := &mockIdentityUnlinker{
-			adminUnlinkIdentityFn: func(context.Context, int64, int64, uuid.UUID, string) error { return errNotFound },
-		}
-		r := withTenantAndActor(unlinkIdentityReq(testResourceUUID.String(), identityUUID.String()), 42)
-		w := httptest.NewRecorder()
-		NewUserHandler(&mockUserService{}, unlinker).UnlinkUserIdentity(w, r)
-		assert.Equal(t, http.StatusNotFound, w.Code)
-	})
+	for name, tc := range map[string]struct {
+		err  error
+		code int
+	}{
+		"forbidden returns 403":          {errForbidden, http.StatusForbidden},
+		"not found returns 404":          {errNotFound, http.StatusNotFound},
+		"built-in rejection returns 400": {errValidation, http.StatusBadRequest},
+		"service error returns 500":      {errors.New("db error"), http.StatusInternalServerError},
+	} {
+		t.Run(name, func(t *testing.T) {
+			svc := &mockUserService{adminUnlinkIdentityFn: func(uuid.UUID, int64, uuid.UUID, int64, uuid.UUID) error { return tc.err }}
+			r := withTenantAndActor(unlinkIdentityReq(testResourceUUID.String(), identityUUID.String()), 42)
+			w := httptest.NewRecorder()
+			NewUserHandler(svc).UnlinkUserIdentity(w, r)
+			assert.Equal(t, tc.code, w.Code)
+		})
+	}
 
-	t.Run("built-in rejection returns 400", func(t *testing.T) {
-		unlinker := &mockIdentityUnlinker{
-			adminUnlinkIdentityFn: func(context.Context, int64, int64, uuid.UUID, string) error { return errValidation },
-		}
-		r := withTenantAndActor(unlinkIdentityReq(testResourceUUID.String(), identityUUID.String()), 42)
+	// The IDP-005 guard also fronts admin session revocation.
+	t.Run("more privileged target refuses session revocation", func(t *testing.T) {
+		svc := &mockUserService{assertCanManageFn: func(uuid.UUID, int64, uuid.UUID) error { return errForbidden }}
 		w := httptest.NewRecorder()
-		NewUserHandler(&mockUserService{}, unlinker).UnlinkUserIdentity(w, r)
-		assert.Equal(t, http.StatusBadRequest, w.Code)
-	})
-
-	t.Run("service error returns 500", func(t *testing.T) {
-		unlinker := &mockIdentityUnlinker{
-			adminUnlinkIdentityFn: func(context.Context, int64, int64, uuid.UUID, string) error {
-				return errors.New("db error")
-			},
-		}
-		r := withTenantAndActor(unlinkIdentityReq(testResourceUUID.String(), identityUUID.String()), 42)
-		w := httptest.NewRecorder()
-		NewUserHandler(&mockUserService{}, unlinker).UnlinkUserIdentity(w, r)
-		assert.Equal(t, http.StatusInternalServerError, w.Code)
+		NewUserHandler(svc).RevokeAllUserSessions(w, withChiParam(withTenantAndActor(httptest.NewRequest(http.MethodDelete, "/", nil), 42), "user_uuid", testResourceUUID.String()))
+		assert.Equal(t, http.StatusForbidden, w.Code)
 	})
 
 	// 9. Success — status + arguments passed through.
 	t.Run("success returns 200 with admin actor and tenant scope", func(t *testing.T) {
 		var gotTenantID, gotActorID int64
-		var gotUserUUID uuid.UUID
-		var gotIdentityUUID string
-		unlinker := &mockIdentityUnlinker{
-			adminUnlinkIdentityFn: func(_ context.Context, tenantID, actorUserID int64, userUUID uuid.UUID, identUUID string) error {
-				gotTenantID = tenantID
-				gotActorID = actorUserID
-				gotUserUUID = userUUID
-				gotIdentityUUID = identUUID
-				return nil
-			},
-		}
+		var gotUserUUID, gotIdentityUUID uuid.UUID
+		svc := &mockUserService{adminUnlinkIdentityFn: func(userUUID uuid.UUID, tenantID int64, identUUID uuid.UUID, actorUserID int64, _ uuid.UUID) error {
+			gotTenantID, gotActorID, gotUserUUID, gotIdentityUUID = tenantID, actorUserID, userUUID, identUUID
+			return nil
+		}}
 		r := withTenantAndActor(unlinkIdentityReq(testResourceUUID.String(), identityUUID.String()), 42)
 		w := httptest.NewRecorder()
-		NewUserHandler(&mockUserService{}, unlinker).UnlinkUserIdentity(w, r)
+		NewUserHandler(svc).UnlinkUserIdentity(w, r)
 
 		assert.Equal(t, http.StatusOK, w.Code)
 		assert.Equal(t, tenantID, gotTenantID)
 		assert.Equal(t, int64(42), gotActorID)
 		assert.Equal(t, testResourceUUID, gotUserUUID)
-		assert.Equal(t, identityUUID.String(), gotIdentityUUID)
+		assert.Equal(t, identityUUID, gotIdentityUUID)
 	})
 }
 
@@ -1143,17 +1099,6 @@ func TestUserHandler_SetUserPassword(t *testing.T) {
 		assert.Equal(t, testUserUUID, gotActor)
 	})
 
-	// The plaintext must never reach the management audit log, which is readable
-	// by anyone holding the audit read permission.
-	t.Run("the audit trail never records the password", func(t *testing.T) {
-		logger := &captureAuditLogger{}
-		h := NewUserHandler(&mockUserService{})
-		h.SetAuditLogger(logger)
-		r := withTenantAndActor(withChiParam(jsonReq(t, http.MethodPut, "/", body), "user_uuid", testResourceUUID.String()), 7)
-		h.SetUserPassword(httptest.NewRecorder(), r)
-		require.NotEmpty(t, logger.changes)
-		assert.NotContains(t, logger.changes[0], adminSetPlaintext)
-	})
 }
 
 func TestUserHandler_LinkUserIdentity(t *testing.T) {

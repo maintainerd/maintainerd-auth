@@ -24,6 +24,9 @@ const (
 	TokenTypeMagicLink         = "user:magic_link"
 	TokenTypeSession           = "user:session"
 	TokenTypeMFATrustedDevice  = "user:mfa:trusted_device"
+	// TokenTypeAccountDeletionCancel is the emailed link that cancels a
+	// pending self-service account deletion (D1).
+	TokenTypeAccountDeletionCancel = "user:account:deletion_cancel"
 
 	// Default OAuth token response values.
 	DefaultAccessTokenExpiresIn = 3600

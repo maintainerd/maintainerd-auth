@@ -11,6 +11,7 @@ import (
 //   - user:password:reset     — link emailed to user to reset password
 //   - user:magic_link         — link for passwordless login
 //   - user:mfa:trusted_device — cookie for MFA step-down (rerouted to user_trusted_devices after §3.12)
+//   - user:account:deletion_cancel — emailed link that cancels a pending self-service account deletion
 func CreateUserTokenTable(db *gorm.DB) error {
 	sql := `
 -- CREATE TABLE
@@ -54,7 +55,8 @@ BEGIN
                 'user:email:verification',
                 'user:password:reset',
                 'user:magic_link',
-                'user:mfa:trusted_device'
+                'user:mfa:trusted_device',
+                'user:account:deletion_cancel'
             ));
     END IF;
 END$$;

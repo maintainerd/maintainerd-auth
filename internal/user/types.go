@@ -47,6 +47,18 @@ type AccountDeleteDTO struct {
 	CurrentPassword string `json:"current_password"`
 }
 
+// AccountDeletionResponseDTO says when the account is erased (D1).
+type AccountDeletionResponseDTO struct {
+	ScheduledFor time.Time `json:"scheduled_for"`
+	// Erased is true when the grace period is 0 and the account is already gone.
+	Erased bool `json:"erased"`
+}
+
+// AccountDeletionCancelDTO carries the emailed cancel token.
+type AccountDeletionCancelDTO struct {
+	Token string `json:"token"`
+}
+
 // AccountExportDTO is the response payload for account data export.
 type AccountExportDTO struct {
 	// SchemaVersion lets a consumer of the machine-readable export detect
@@ -191,6 +203,10 @@ type UserResponseDTO struct {
 	UpdatedAt       time.Time          `json:"updated_at"`
 	// DeletedAt is set only on a soft-deleted user (listed with deleted=true).
 	DeletedAt *time.Time `json:"deleted_at,omitempty"`
+	// Set while a self-service deletion is pending; the account is erased at
+	// deletion_scheduled_for unless the user or an admin cancels (D1).
+	DeletionRequestedAt  *time.Time `json:"deletion_requested_at,omitempty"`
+	DeletionScheduledFor *time.Time `json:"deletion_scheduled_for,omitempty"`
 }
 
 type UserIdentityResponseDTO struct {

@@ -77,6 +77,10 @@ const (
 	AuthEventTypeUserCreated = "user_created"
 	AuthEventTypeUserUpdated = "user_updated"
 	AuthEventTypeUserDeleted = "user_deleted"
+	// Self-service account deletion (D1, D9): requested, cancelled, erased.
+	AuthEventTypeUserDeletionRequested = "user_deletion_requested"
+	AuthEventTypeUserDeletionCancelled = "user_deletion_cancelled"
+	AuthEventTypeUserErased            = "user_erased"
 )
 
 // OWASP Logging Vocabulary event type constants for the PRIVILEGE category.

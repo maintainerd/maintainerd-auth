@@ -51,6 +51,12 @@ func (r *AccountDeleteDTO) Validate() error {
 	)
 }
 
+func (r *AccountDeletionCancelDTO) Validate() error {
+	return validation.ValidateStruct(r,
+		validation.Field(&r.Token, validation.Required, validation.Length(1, 256)),
+	)
+}
+
 func (r *SendPhoneVerificationDTO) Validate() error {
 	r.Phone = security.SanitizeInput(r.Phone)
 	return validation.ValidateStruct(r,

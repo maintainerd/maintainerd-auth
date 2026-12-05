@@ -32,6 +32,10 @@ type DataErasureRequestRepository interface {
 	// worker retries on the next tick). 'failed' is intentionally not used — it
 	// is not an allowed status per chk_data_erasure_requests_status.
 	MarkPending(ctx context.Context, id int64) error
+	// CancelPendingByUserID cancels the user's pending requests and reports the
+	// rows changed. A request the worker already claimed is not touched: 0
+	// means it is too late to cancel.
+	CancelPendingByUserID(ctx context.Context, userID int64) (int64, error)
 }
 
 type dataErasureRequestRepository struct {
@@ -99,4 +103,11 @@ func (r *dataErasureRequestRepository) MarkPending(ctx context.Context, id int64
 	return r.DB().WithContext(ctx).Model(&DataErasureRequest{}).
 		Where("data_erasure_request_id = ?", id).
 		Update("status", "pending").Error
+}
+
+func (r *dataErasureRequestRepository) CancelPendingByUserID(ctx context.Context, userID int64) (int64, error) {
+	res := r.DB().WithContext(ctx).Model(&DataErasureRequest{}).
+		Where("user_id = ? AND status = ?", userID, "pending").
+		Update("status", "cancelled")
+	return res.RowsAffected, res.Error
 }

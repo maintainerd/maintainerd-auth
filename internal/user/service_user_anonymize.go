@@ -65,6 +65,9 @@ func (s *userService) AnonymizeUser(ctx context.Context, userID int64) error {
 			"metadata":            datatypes.JSON(`{}`),
 			"external_id":         nil,
 			"last_login_at":       nil,
+			// Erased: nothing is pending any more (D1).
+			"deletion_requested_at":  nil,
+			"deletion_scheduled_for": nil,
 		}).Error; e != nil {
 			return e
 		}

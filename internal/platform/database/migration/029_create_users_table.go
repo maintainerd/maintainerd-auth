@@ -40,6 +40,11 @@ CREATE TABLE IF NOT EXISTS users (
     force_password_change       BOOLEAN NOT NULL DEFAULT FALSE,
     password_changed_at         TIMESTAMPTZ,
     temporary_password_expires_at TIMESTAMPTZ,
+    -- Self-service account deletion (D1): set when the user asks for deletion
+    -- and the account is disabled; the erasure worker runs at
+    -- deletion_scheduled_for unless the user or an admin cancels first.
+    deletion_requested_at       TIMESTAMPTZ,
+    deletion_scheduled_for      TIMESTAMPTZ,
     -- Email-change OTPs are routed through user_otps (channel='email_change',
     -- metadata->>'pending_email'); they are intentionally NOT stored on users.
 

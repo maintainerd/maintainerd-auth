@@ -51,6 +51,9 @@ type UserServiceDataResult struct {
 	CreatedAt       time.Time
 	UpdatedAt       time.Time
 	DeletedAt       *time.Time
+	// Set while a self-service deletion is pending (D1).
+	DeletionRequestedAt  *time.Time
+	DeletionScheduledFor *time.Time
 }
 
 type UserIdentityServiceDataResult struct {
@@ -1221,6 +1224,9 @@ func toUserServiceDataResult(user *User) *UserServiceDataResult {
 		UpdatedBy:       user.UpdatedBy,
 		CreatedAt:       user.CreatedAt,
 		UpdatedAt:       user.UpdatedAt,
+
+		DeletionRequestedAt:  user.DeletionRequestedAt,
+		DeletionScheduledFor: user.DeletionScheduledFor,
 	}
 	if user.DeletedAt.Valid {
 		result.DeletedAt = &user.DeletedAt.Time

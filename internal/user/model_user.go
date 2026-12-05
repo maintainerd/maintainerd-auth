@@ -28,19 +28,22 @@ type User struct {
 	ForcePasswordChange        bool           `gorm:"column:force_password_change;default:false"`
 	PasswordChangedAt          *time.Time     `gorm:"column:password_changed_at"`
 	TemporaryPasswordExpiresAt *time.Time     `gorm:"column:temporary_password_expires_at"`
-	IsTOTPEnabled              bool           `gorm:"column:is_totp_enabled;default:false"`
-	IsWebAuthnEnabled          bool           `gorm:"column:is_webauthn_enabled;default:false"`
-	FirstMFAEnrolledAt         *time.Time     `gorm:"column:first_mfa_enrolled_at"`
-	LastLoginAt                *time.Time     `gorm:"column:last_login_at"`
-	LoginCount                 int            `gorm:"column:login_count;not null;default:0"`
-	EmailVerifiedAt            *time.Time     `gorm:"column:email_verified_at"`
-	PhoneVerifiedAt            *time.Time     `gorm:"column:phone_verified_at"`
-	ExternalID                 *string        `gorm:"column:external_id"`
-	CreatedBy                  *int64         `gorm:"column:created_by"`
-	UpdatedBy                  *int64         `gorm:"column:updated_by"`
-	CreatedAt                  time.Time      `gorm:"column:created_at;not null;autoCreateTime"`
-	UpdatedAt                  time.Time      `gorm:"column:updated_at;not null;autoUpdateTime"`
-	DeletedAt                  gorm.DeletedAt `gorm:"column:deleted_at;index"`
+	// Set while a self-service deletion is pending (D1); cleared on cancel.
+	DeletionRequestedAt  *time.Time     `gorm:"column:deletion_requested_at"`
+	DeletionScheduledFor *time.Time     `gorm:"column:deletion_scheduled_for"`
+	IsTOTPEnabled        bool           `gorm:"column:is_totp_enabled;default:false"`
+	IsWebAuthnEnabled    bool           `gorm:"column:is_webauthn_enabled;default:false"`
+	FirstMFAEnrolledAt   *time.Time     `gorm:"column:first_mfa_enrolled_at"`
+	LastLoginAt          *time.Time     `gorm:"column:last_login_at"`
+	LoginCount           int            `gorm:"column:login_count;not null;default:0"`
+	EmailVerifiedAt      *time.Time     `gorm:"column:email_verified_at"`
+	PhoneVerifiedAt      *time.Time     `gorm:"column:phone_verified_at"`
+	ExternalID           *string        `gorm:"column:external_id"`
+	CreatedBy            *int64         `gorm:"column:created_by"`
+	UpdatedBy            *int64         `gorm:"column:updated_by"`
+	CreatedAt            time.Time      `gorm:"column:created_at;not null;autoCreateTime"`
+	UpdatedAt            time.Time      `gorm:"column:updated_at;not null;autoUpdateTime"`
+	DeletedAt            gorm.DeletedAt `gorm:"column:deleted_at;index"`
 
 	UserIdentities []UserIdentity `gorm:"foreignKey:UserID;references:UserID;constraint:OnDelete:CASCADE"`
 	UserRoles      []UserRole     `gorm:"foreignKey:UserID;references:UserID;constraint:OnDelete:CASCADE"`

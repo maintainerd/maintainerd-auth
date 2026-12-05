@@ -211,6 +211,14 @@ func RecoveryRoute(
 	})
 }
 
+// AccountDeletionCancelRoute mounts the emailed cancel link of a pending
+// account deletion (D1). It is unauthenticated (the account is disabled while
+// the deletion is pending), so it belongs in the strict per-IP credential group
+// with forgot and reset password.
+func AccountDeletionCancelRoute(r chi.Router, accountHandler *AccountHandler) {
+	r.Post("/account/deletion/cancel", accountHandler.CancelAccountDeletion)
+}
+
 func ProfileRoute(
 	r chi.Router,
 	profileHandler *ProfileHandler,
@@ -460,6 +468,7 @@ func UserRoute(
 func DataErasureAdminRoute(
 	r chi.Router,
 	handler *DataErasureHandler,
+	accountHandler *AccountHandler,
 	userService middleware.UserContextProvider,
 	appCache *cache.Cache,
 	rateLimitMiddleware ...middleware.Middleware,
@@ -473,6 +482,12 @@ func DataErasureAdminRoute(
 		// required — this is the most destructive action on a user.
 		r.With(middleware.PermissionMiddleware([]string{"user:delete"}), middleware.RequireStepUp).
 			Post("/users/{user_uuid}/erasure-requests", handler.RequestAdmin)
+
+		// Cancel a user's pending self-service deletion and re-enable the
+		// account (D1). Restoring an account is a user:update, step-up like the
+		// other admin changes to a user.
+		r.With(middleware.PermissionMiddleware([]string{"user:update"}), middleware.RequireStepUp).
+			Post("/users/{user_uuid}/deletion/cancel", accountHandler.CancelAccountDeletionAdmin)
 	})
 }
 

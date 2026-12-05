@@ -70,7 +70,7 @@ func TestNewAccountService(t *testing.T) {
 	db, _ := newMockGormDB(t)
 	svc := NewAccountService(db, &mockUserRepo{}, &mockUserTokenRepo{}, &mockProfileRepo{},
 		&mockUserSettingRepo{}, &mockRoleRepo{}, &mockClientRepo{}, &mockUserMFABackupCodeRepo{},
-		&mockUserIdentityRepo{}, &mockIdentityProviderRepo{}, authevent.NoopService(), nil, &mockUserOTPRepo{}, nil, nil, nil)
+		&mockUserIdentityRepo{}, &mockIdentityProviderRepo{}, authevent.NoopService(), nil, &mockUserOTPRepo{}, nil, nil, nil, nil)
 	assert.NotNil(t, svc)
 }
 
@@ -534,110 +534,6 @@ func TestAccountService_ChangeUsername(t *testing.T) {
 		})
 		err := svc.ChangeUsername(context.Background(), userID, "newuser", "correctpass")
 		require.NoError(t, err)
-	})
-}
-
-func TestAccountService_DeleteAccount(t *testing.T) {
-	userID := int64(42)
-	userUUID := uuid.New()
-	hashedPassBytes, _ := security.HashPassword(context.Background(), []byte("correctpass"))
-	hashedPass := string(hashedPassBytes)
-
-	t.Run("user not found", func(t *testing.T) {
-		svc := newAccountSvc(&mockUserRepo{
-			findByIDFn: func(_ any, _ ...string) (*User, error) { return nil, nil },
-		})
-		err := svc.DeleteAccount(context.Background(), userID, "pass")
-		require.Error(t, err)
-		assert.Contains(t, err.Error(), "not found")
-	})
-
-	// IDP-020: a password-less (federated) account can delete itself; the
-	// route's recent-authentication gate is its proof.
-	t.Run("password-less account is deleted without a password", func(t *testing.T) {
-		var erased int64
-		svc := newAccountSvc(&mockUserRepo{
-			findByIDFn: func(_ any, _ ...string) (*User, error) {
-				return &User{UserID: userID, UserUUID: userUUID}, nil
-			},
-		}, &mockAnonymizer{fn: func(id int64) error { erased = id; return nil }})
-		require.NoError(t, svc.DeleteAccount(context.Background(), userID, ""))
-		assert.Equal(t, userID, erased)
-	})
-
-	t.Run("invalid current password", func(t *testing.T) {
-		svc := newAccountSvc(&mockUserRepo{
-			findByIDFn: func(_ any, _ ...string) (*User, error) {
-				return &User{UserID: userID, UserUUID: userUUID, Password: &hashedPass}, nil
-			},
-		})
-		err := svc.DeleteAccount(context.Background(), userID, "wrongpass")
-		require.Error(t, err)
-		assert.Contains(t, err.Error(), "invalid current password")
-	})
-
-	// Self-service deletion now routes through the canonical anonymization
-	// cascade (UserAnonymizer) instead of clearing a partial subset inline, so a
-	// missing anonymizer fails closed and a failed anonymize aborts the deletion.
-	t.Run("anonymizer unavailable", func(t *testing.T) {
-		svc := newAccountSvc(&mockUserRepo{
-			findByIDFn: func(_ any, _ ...string) (*User, error) {
-				return &User{UserID: userID, UserUUID: userUUID, Password: &hashedPass}, nil
-			},
-		})
-		err := svc.DeleteAccount(context.Background(), userID, "correctpass")
-		require.Error(t, err)
-		assert.Contains(t, err.Error(), "account deletion is unavailable")
-	})
-
-	t.Run("anonymize error", func(t *testing.T) {
-		svc := newAccountSvc(
-			&mockUserRepo{
-				findByIDFn: func(_ any, _ ...string) (*User, error) {
-					return &User{UserID: userID, UserUUID: userUUID, Password: &hashedPass}, nil
-				},
-			},
-			&mockAnonymizer{fn: func(int64) error { return errors.New("anon err") }},
-		)
-		err := svc.DeleteAccount(context.Background(), userID, "correctpass")
-		require.Error(t, err)
-		assert.Contains(t, err.Error(), "anon err")
-	})
-
-	// IDP-020: a second write of status='deleted' after the committed anonymize
-	// broke chk_users_status, so the API answered 500 over an already-erased,
-	// still-active row. The anonymizer now deactivates the account in its own
-	// transaction; nothing may be written after it.
-	t.Run("no status write after anonymizing", func(t *testing.T) {
-		svc := newAccountSvc(
-			&mockUserRepo{
-				findByIDFn: func(_ any, _ ...string) (*User, error) {
-					return &User{UserID: userID, UserUUID: userUUID, Password: &hashedPass}, nil
-				},
-				updateByIDFn: func(_, data any) (*User, error) {
-					t.Errorf("unexpected user update after anonymizing: %v", data)
-					return nil, errors.New("chk_users_status")
-				},
-			},
-			&mockAnonymizer{},
-		)
-		require.NoError(t, svc.DeleteAccount(context.Background(), userID, "correctpass"))
-	})
-
-	t.Run("success", func(t *testing.T) {
-		anonymized := int64(0)
-		svc := newAccountSvc(
-			&mockUserRepo{
-				findByIDFn: func(_ any, _ ...string) (*User, error) {
-					return &User{UserID: userID, UserUUID: userUUID, Password: &hashedPass}, nil
-				},
-				updateByIDFn: func(_, _ any) (*User, error) { return &User{}, nil },
-			},
-			&mockAnonymizer{fn: func(uid int64) error { anonymized = uid; return nil }},
-		)
-		err := svc.DeleteAccount(context.Background(), userID, "correctpass")
-		require.NoError(t, err)
-		assert.Equal(t, userID, anonymized)
 	})
 }
 

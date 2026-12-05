@@ -98,7 +98,7 @@ func buildInternalRouter(h *handlers, application *Application) http.Handler {
 			user.UserTrustedDeviceRoute(api, h.userTrustedDevice, userProvider, application.Cache, tenantRateLimit)
 			// Admin erasure only. Erasing your OWN account is self-service and is
 			// mounted on the public surface for the identity app.
-			user.DataErasureAdminRoute(api, h.dataErasure, userProvider, application.Cache, tenantRateLimit)
+			user.DataErasureAdminRoute(api, h.dataErasure, h.account, userProvider, application.Cache, tenantRateLimit)
 			invite.InviteRoute(api, h.invite, userProvider, application.Cache, tenantRateLimit)
 			idp.RegistrationFlowRoute(api, h.registrationFlow, userProvider, application.Cache, tenantRateLimit)
 			secpolicy.SecuritySettingRoute(api, h.securitySetting, userProvider, application.Cache, tenantRateLimit)
@@ -290,6 +290,9 @@ func buildPublicRouter(h *handlers, application *Application) http.Handler {
 			// password and mints a full token set, so it belongs behind the same
 			// per-IP ceiling and tenant gates as every other credential endpoint.
 			user.RecoveryRoute(rl, h.account)
+			// Cancelling a pending account deletion spends an emailed token,
+			// so it shares the reset-password ceiling (D1).
+			user.AccountDeletionCancelRoute(rl, h.account)
 			authn.ResetPasswordPublicRoute(rl, h.resetPassword)
 			// Email verification and magic link send mail and accept short
 			// codes/tokens, so they share the strict per-IP ceiling (AUN-003).

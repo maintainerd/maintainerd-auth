@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (protocol axios client; sign-in/sign-out/boot/step-up flows still call services directly; Redux auth/tenant thunks; createResourceApi not adopted beyond users) |
+| Status | 🟨 Partial (protocol axios client; sign-in/sign-out/boot/step-up flows still call services directly; createResourceApi not adopted beyond users) |
 | Type | Consistency · Maintainability |
 | Severity | Low |
 | Confidence | Confirmed |
@@ -53,5 +53,13 @@ ARC-017, HYG-006, UIX-011, UIX-015, UIX-004.
 - Left open: the sign-in/sign-out/boot/step-up flows (`pages/auth`, `pages/login`, `pages/logout`, `components/auth`, `components/stepup`, `AppTopNav`) are exempt from the import rule and still call `oauth`/`auth`/`mfa`/`stepUp` services directly; the public-plane calls (token exchange, SAML SP metadata) still use raw axios — a shared `protocolClient` is the remaining item; Redux `auth`/`tenant` thunks (UIX-011); moving the remaining services to `createResourceApi`.
 
 **Tests:** lint rules verified to fire (service import from a page, both envelope forms in a service). Existing suites green: `npx vitest run --pool=forks --poolOptions.forks.singleFork src/services src/hooks src/pages/{policies,webhooks,messaging,identity-providers,dashboard,tenants,tenant-settings} src/test/a11y.test.tsx`; one test mock fixed (`registration-flows/index.test.ts` mocked `ApiError` ignored its constructor argument). `tsc -b --noEmit`, `npm run lint` clean.
+
+**DB:** none
+
+## Fix 2026-12-06
+- The Redux `auth`/`tenant` thunks are gone (UIX-011, UIX-110). The console's boot runs as two TanStack queries in `app/boot.ts`, and `useAuth`/`useTenant` read them.
+- Still open: a shared `protocolClient` for the public-plane calls (token exchange, logout, SAML SP metadata); routing the sign-in, sign-out, boot and step-up flows through hooks instead of service imports; `createResourceApi` beyond users.
+
+**Tests:** see UIX-011.
 
 **DB:** none

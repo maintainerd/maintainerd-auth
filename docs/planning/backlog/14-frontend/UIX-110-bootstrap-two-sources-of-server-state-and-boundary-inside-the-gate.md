@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (Redux store still holds tenant/session; route access is path lists in resolveGuardRedirect, not handle.access on routes; no data router) |
+| Status | ✅ Done |
 | Type | Architecture |
 | Severity | Medium |
 | Confidence | Confirmed (traced in code) |
@@ -48,5 +48,18 @@ UIX-101, UIX-104, UIX-111, UIX-116, UIX-208, UIX-210, and the console bootstrap 
 No code change in this batch. Already on main (`82ff2ba1`, `b6fd2cbe`): one boot sequence and `BootState` like the console, error boundary outside the gate, account held only by the auth store, outage page in the boot shell, legacy regex and dead boot code removed. The remaining items are structural (store removal, route `handle.access`, data router) and belong with a router migration in both apps and UIX-210's shared runtime, not a cleanup pass.
 
 **Tests:** none added (no change).
+
+**DB:** none
+
+## Fix 2026-12-06
+The structural items are done in both apps, on one shape (console: UIX-011).
+
+- **Store removed.** The identity app has no Redux. The tenant and the session are TanStack queries (`app/boot.ts`): `bootKeys.tenant` holds the domain bootstrap and `bootKeys.session` holds the account, and nothing else stores the account. `AppBootstrap` runs them in order (tenant, then session). A later `client_id` in the URL re-resolves the tenant in place, so the current tenant keeps rendering and no splash shows. `useAuth`'s sign-in actions (password, MFA, register, invite, forgot/reset) call the services directly. They throw the same `{message, code, retryAfter, status, responseData}` shape as before and write the session query when a session is issued. Sign-out (`endSession`) drops every per-user query, sets the session to none, and keeps the host's tenant. Before, `queryClient.clear()` also wiped data the boot had loaded. `@reduxjs/toolkit` and `react-redux` are uninstalled.
+- **Data router.** `createBrowserRouter` with route objects in `app/routes.tsx`. The root layout route mounts the step-up provider, the boot gate, the route announcer and the chunk splash. The root `errorElement` is the shared branded error page (`RouteErrorBoundary`). It sits outside the gate, offers a reload for a missing chunk, and now clears on navigation.
+- **Route access on routes.** Pages are grouped into pathless layout routes by who may open them. Each group declares `handle.access`: `open`, `home`, `guest`, `verify-email`, `profile-setup`, `continuation`, `authorize`, `oauth`, `session`, and `account` by default. Pages an explicit `client_id` carries without a tenant declare `handle.tenantOptional`. `resolveGuardRedirect` and `resolveBootState` stay pure and read the matched handle (`routeHandleOf`). The path lists (`AUTH_PAGES`, the status-page and end-session lists, `rendersWithoutTenant`, `needsSession`) are gone.
+- **Decision.** The groups are by access, not by visual shell. The page layouts (`LoginLayout`, `AccountLayout`) are still chosen by each page. Moving them into layout routes is a visual change, and UIX-115 covers account layouts.
+- **Behaviour notes.** `/end-session` now renders without a tenant, like its `/oauth/end-session` aliases. The error page now clears when the user navigates away.
+
+**Tests:** `utils/postAuthRoute.test.ts` (34) runs every guard case through the access the real route table declares, plus checks on the declarations, `needsSession` and `tenantOptional`. `app/boot.test.ts` covers the boot state from route handles, the tenant query (host, `client_id`, client context), the session query (the four states) and `endSession`. `AppBootstrap.test.tsx` covers branding, tenant-then-session order and cache keys, the splash, outages, the tenant-optional sign-in page, and the `client_id` re-resolve without a splash. `LoginForm.passwordChange.test.tsx` (UIX-101) runs on the session query and a data router. Identity: 439 tests pass. `tsc -b --noEmit`, `npm run lint` (eslint + knip) and `npm run build` are clean.
 
 **DB:** none

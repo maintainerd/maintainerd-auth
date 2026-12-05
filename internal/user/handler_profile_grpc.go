@@ -142,7 +142,7 @@ func (h *UserProfileGRPCHandler) profileRequestIDs(ctx context.Context, tenantUU
 // every profile on the instance was reachable through any tenant. Mirrors
 // ProfileHandler.assertAdminTenantAccess on the REST side.
 func (h *UserProfileGRPCHandler) tenantUserUUID(ctx context.Context, tenantUUID string, userUUID string) (uuid.UUID, error) {
-	tenant, err := h.resolveTenant(ctx, tenantUUID)
+	tenant, err := grpcutil.ResolveTenant(ctx, tenantUUID, h.tenantResolver.GetByUUID, tenantIDOf)
 	if err != nil {
 		return uuid.Nil, err
 	}
@@ -154,18 +154,6 @@ func (h *UserProfileGRPCHandler) tenantUserUUID(ctx context.Context, tenantUUID 
 		return uuid.Nil, apperror.ToGRPCError(err)
 	}
 	return parsed, nil
-}
-
-func (h *UserProfileGRPCHandler) resolveTenant(ctx context.Context, tenantUUID string) (*TenantServiceDataResult, error) {
-	parsed, err := grpcutil.ParseUUID(tenantUUID, "Tenant UUID")
-	if err != nil {
-		return nil, err
-	}
-	result, err := h.tenantResolver.GetByUUID(ctx, parsed)
-	if err != nil {
-		return nil, apperror.ToGRPCError(err)
-	}
-	return result, nil
 }
 
 func profileRequestDTOFromCreate(req *authv1.CreateUserProfileRequest) ProfileRequestDTO {

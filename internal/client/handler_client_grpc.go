@@ -32,7 +32,7 @@ func NewClientGRPCHandler(tenantResolver TenantResolver, clientService ClientSer
 }
 
 func (h *ClientGRPCHandler) ListClients(ctx context.Context, req *authv1.ListClientsRequest) (*authv1.ListClientsResponse, error) {
-	tenant, err := h.resolveTenant(ctx, req.GetTenantId())
+	tenant, err := grpcutil.ResolveTenant(ctx, req.GetTenantId(), h.tenantResolver.GetByUUID, tenantIDOf)
 	if err != nil {
 		return nil, err
 	}
@@ -76,7 +76,7 @@ func (h *ClientGRPCHandler) ListClients(ctx context.Context, req *authv1.ListCli
 }
 
 func (h *ClientGRPCHandler) GetClient(ctx context.Context, req *authv1.GetClientRequest) (*authv1.GetClientResponse, error) {
-	tenant, err := h.resolveTenant(ctx, req.GetTenantId())
+	tenant, err := grpcutil.ResolveTenant(ctx, req.GetTenantId(), h.tenantResolver.GetByUUID, tenantIDOf)
 	if err != nil {
 		return nil, err
 	}
@@ -104,7 +104,7 @@ func (h *ClientGRPCHandler) GetClientSecret(ctx context.Context, req *authv1.Get
 }
 
 func (h *ClientGRPCHandler) RotateClientSecret(ctx context.Context, req *authv1.RotateClientSecretRequest) (*authv1.RotateClientSecretResponse, error) {
-	tenant, err := h.resolveTenant(ctx, req.GetTenantId())
+	tenant, err := grpcutil.ResolveTenant(ctx, req.GetTenantId(), h.tenantResolver.GetByUUID, tenantIDOf)
 	if err != nil {
 		return nil, err
 	}
@@ -124,7 +124,7 @@ func (h *ClientGRPCHandler) RotateClientSecret(ctx context.Context, req *authv1.
 }
 
 func (h *ClientGRPCHandler) GetClientConfig(ctx context.Context, req *authv1.GetClientConfigRequest) (*authv1.GetClientConfigResponse, error) {
-	tenant, err := h.resolveTenant(ctx, req.GetTenantId())
+	tenant, err := grpcutil.ResolveTenant(ctx, req.GetTenantId(), h.tenantResolver.GetByUUID, tenantIDOf)
 	if err != nil {
 		return nil, err
 	}
@@ -154,7 +154,7 @@ func (h *ClientGRPCHandler) GetClientConfig(ctx context.Context, req *authv1.Get
 // create a spare client — it strands a live credential the caller never sees
 // again and cannot rotate, because it does not know the client is there.
 func (h *ClientGRPCHandler) CreateClient(ctx context.Context, req *authv1.CreateClientRequest) (*authv1.CreateClientResponse, error) {
-	tenant, err := h.resolveTenant(ctx, req.GetTenantId())
+	tenant, err := grpcutil.ResolveTenant(ctx, req.GetTenantId(), h.tenantResolver.GetByUUID, tenantIDOf)
 	if err != nil {
 		return nil, err
 	}
@@ -208,7 +208,7 @@ func (h *ClientGRPCHandler) CreateClient(ctx context.Context, req *authv1.Create
 }
 
 func (h *ClientGRPCHandler) UpdateClient(ctx context.Context, req *authv1.UpdateClientRequest) (*authv1.UpdateClientResponse, error) {
-	tenant, err := h.resolveTenant(ctx, req.GetTenantId())
+	tenant, err := grpcutil.ResolveTenant(ctx, req.GetTenantId(), h.tenantResolver.GetByUUID, tenantIDOf)
 	if err != nil {
 		return nil, err
 	}
@@ -258,7 +258,7 @@ func (h *ClientGRPCHandler) UpdateClient(ctx context.Context, req *authv1.Update
 }
 
 func (h *ClientGRPCHandler) SetClientStatus(ctx context.Context, req *authv1.SetClientStatusRequest) (*authv1.SetClientStatusResponse, error) {
-	tenant, err := h.resolveTenant(ctx, req.GetTenantId())
+	tenant, err := grpcutil.ResolveTenant(ctx, req.GetTenantId(), h.tenantResolver.GetByUUID, tenantIDOf)
 	if err != nil {
 		return nil, err
 	}
@@ -282,7 +282,7 @@ func (h *ClientGRPCHandler) SetClientStatus(ctx context.Context, req *authv1.Set
 }
 
 func (h *ClientGRPCHandler) DeleteClient(ctx context.Context, req *authv1.DeleteClientRequest) (*authv1.DeleteClientResponse, error) {
-	tenant, err := h.resolveTenant(ctx, req.GetTenantId())
+	tenant, err := grpcutil.ResolveTenant(ctx, req.GetTenantId(), h.tenantResolver.GetByUUID, tenantIDOf)
 	if err != nil {
 		return nil, err
 	}
@@ -302,7 +302,7 @@ func (h *ClientGRPCHandler) DeleteClient(ctx context.Context, req *authv1.Delete
 }
 
 func (h *ClientGRPCHandler) ListClientURIs(ctx context.Context, req *authv1.ListClientURIsRequest) (*authv1.ListClientURIsResponse, error) {
-	tenant, err := h.resolveTenant(ctx, req.GetTenantId())
+	tenant, err := grpcutil.ResolveTenant(ctx, req.GetTenantId(), h.tenantResolver.GetByUUID, tenantIDOf)
 	if err != nil {
 		return nil, err
 	}
@@ -328,7 +328,7 @@ func (h *ClientGRPCHandler) ListClientURIs(ctx context.Context, req *authv1.List
 // retry with a conflict that core cannot distinguish from "another operator
 // registered this redirect URI".
 func (h *ClientGRPCHandler) CreateClientURI(ctx context.Context, req *authv1.CreateClientURIRequest) (*authv1.CreateClientURIResponse, error) {
-	tenant, err := h.resolveTenant(ctx, req.GetTenantId())
+	tenant, err := grpcutil.ResolveTenant(ctx, req.GetTenantId(), h.tenantResolver.GetByUUID, tenantIDOf)
 	if err != nil {
 		return nil, err
 	}
@@ -351,7 +351,7 @@ func (h *ClientGRPCHandler) CreateClientURI(ctx context.Context, req *authv1.Cre
 }
 
 func (h *ClientGRPCHandler) UpdateClientURI(ctx context.Context, req *authv1.UpdateClientURIRequest) (*authv1.UpdateClientURIResponse, error) {
-	tenant, err := h.resolveTenant(ctx, req.GetTenantId())
+	tenant, err := grpcutil.ResolveTenant(ctx, req.GetTenantId(), h.tenantResolver.GetByUUID, tenantIDOf)
 	if err != nil {
 		return nil, err
 	}
@@ -382,7 +382,7 @@ func (h *ClientGRPCHandler) UpdateClientURI(ctx context.Context, req *authv1.Upd
 }
 
 func (h *ClientGRPCHandler) DeleteClientURI(ctx context.Context, req *authv1.DeleteClientURIRequest) (*authv1.DeleteClientURIResponse, error) {
-	tenant, err := h.resolveTenant(ctx, req.GetTenantId())
+	tenant, err := grpcutil.ResolveTenant(ctx, req.GetTenantId(), h.tenantResolver.GetByUUID, tenantIDOf)
 	if err != nil {
 		return nil, err
 	}
@@ -406,7 +406,7 @@ func (h *ClientGRPCHandler) DeleteClientURI(ctx context.Context, req *authv1.Del
 }
 
 func (h *ClientGRPCHandler) ListClientAPIs(ctx context.Context, req *authv1.ListClientAPIsRequest) (*authv1.ListClientAPIsResponse, error) {
-	tenant, err := h.resolveTenant(ctx, req.GetTenantId())
+	tenant, err := grpcutil.ResolveTenant(ctx, req.GetTenantId(), h.tenantResolver.GetByUUID, tenantIDOf)
 	if err != nil {
 		return nil, err
 	}
@@ -444,7 +444,7 @@ func (h *ClientGRPCHandler) ListClientAPIs(ctx context.Context, req *authv1.List
 }
 
 func (h *ClientGRPCHandler) AddClientAPIs(ctx context.Context, req *authv1.AddClientAPIsRequest) (*authv1.AddClientAPIsResponse, error) {
-	tenant, err := h.resolveTenant(ctx, req.GetTenantId())
+	tenant, err := grpcutil.ResolveTenant(ctx, req.GetTenantId(), h.tenantResolver.GetByUUID, tenantIDOf)
 	if err != nil {
 		return nil, err
 	}
@@ -471,7 +471,7 @@ func (h *ClientGRPCHandler) AddClientAPIs(ctx context.Context, req *authv1.AddCl
 }
 
 func (h *ClientGRPCHandler) RemoveClientAPI(ctx context.Context, req *authv1.RemoveClientAPIRequest) (*authv1.RemoveClientAPIResponse, error) {
-	tenant, err := h.resolveTenant(ctx, req.GetTenantId())
+	tenant, err := grpcutil.ResolveTenant(ctx, req.GetTenantId(), h.tenantResolver.GetByUUID, tenantIDOf)
 	if err != nil {
 		return nil, err
 	}
@@ -494,7 +494,7 @@ func (h *ClientGRPCHandler) RemoveClientAPI(ctx context.Context, req *authv1.Rem
 }
 
 func (h *ClientGRPCHandler) ListClientAPIPermissions(ctx context.Context, req *authv1.ListClientAPIPermissionsRequest) (*authv1.ListClientAPIPermissionsResponse, error) {
-	tenant, err := h.resolveTenant(ctx, req.GetTenantId())
+	tenant, err := grpcutil.ResolveTenant(ctx, req.GetTenantId(), h.tenantResolver.GetByUUID, tenantIDOf)
 	if err != nil {
 		return nil, err
 	}
@@ -518,7 +518,7 @@ func (h *ClientGRPCHandler) ListClientAPIPermissions(ctx context.Context, req *a
 }
 
 func (h *ClientGRPCHandler) AddClientAPIPermissions(ctx context.Context, req *authv1.AddClientAPIPermissionsRequest) (*authv1.AddClientAPIPermissionsResponse, error) {
-	tenant, err := h.resolveTenant(ctx, req.GetTenantId())
+	tenant, err := grpcutil.ResolveTenant(ctx, req.GetTenantId(), h.tenantResolver.GetByUUID, tenantIDOf)
 	if err != nil {
 		return nil, err
 	}
@@ -549,7 +549,7 @@ func (h *ClientGRPCHandler) AddClientAPIPermissions(ctx context.Context, req *au
 }
 
 func (h *ClientGRPCHandler) RemoveClientAPIPermission(ctx context.Context, req *authv1.RemoveClientAPIPermissionRequest) (*authv1.RemoveClientAPIPermissionResponse, error) {
-	tenant, err := h.resolveTenant(ctx, req.GetTenantId())
+	tenant, err := grpcutil.ResolveTenant(ctx, req.GetTenantId(), h.tenantResolver.GetByUUID, tenantIDOf)
 	if err != nil {
 		return nil, err
 	}
@@ -575,35 +575,8 @@ func (h *ClientGRPCHandler) RemoveClientAPIPermission(ctx context.Context, req *
 	return &authv1.RemoveClientAPIPermissionResponse{Message: "Permission removed from client API successfully"}, nil
 }
 
-// resolveTenant resolves the target tenant from the request AND checks the caller
-// is allowed to act on it.
-//
-// Every RPC on this service takes the target tenant from the request body, and the
-// interceptor authorizes an ACTION only — it never compares the requested tenant
-// against the token. Existence was therefore the only check, so any principal
-// holding `client:*` in its own tenant could pass another tenant's UUID and list,
-// mutate, delete, or rotate the secret of that tenant's OAuth clients. Mirrors
-// iam/grpc_helpers.go resolveIAMTenant.
-func (h *ClientGRPCHandler) resolveTenant(ctx context.Context, tenantUUID string) (*TenantServiceDataResult, error) {
-	parsed, err := grpcutil.ParseUUID(tenantUUID, "Tenant UUID")
-	if err != nil {
-		return nil, err
-	}
-	result, err := h.tenantResolver.GetByUUID(ctx, parsed)
-	if err != nil {
-		return nil, apperror.ToGRPCError(err)
-	}
-	if err := h.assertCallerMayActOnTenant(ctx, result.TenantID); err != nil {
-		return nil, err
-	}
-	return result, nil
-}
-
-// assertCallerMayActOnTenant applies the one gRPC tenant boundary, the
-// cross-tenant rule (middleware.GRPCAssertCallerMayActOnTenant).
-func (h *ClientGRPCHandler) assertCallerMayActOnTenant(ctx context.Context, targetTenantID int64) error {
-	return middleware.GRPCAssertCallerMayActOnTenant(ctx, targetTenantID)
-}
+// tenantIDOf is the tenant id grpcutil.ResolveTenant checks the boundary on.
+func tenantIDOf(t *TenantServiceDataResult) int64 { return t.TenantID }
 
 // clientActorUserUUID resolves the acting user from the VERIFIED token.
 //
@@ -643,7 +616,7 @@ func clientActorUserUUID(ctx context.Context) (uuid.UUID, error) {
 //   - the token's own tenant must BE the target tenant. A human actor's
 //     membership is checked in the service layer (ValidateTenantAccess), but a
 //     service has no membership rows, so the token's tenant binding is the only
-//     boundary there is. This also deliberately withholds resolveTenant's
+//     boundary there is. This also deliberately withholds grpcutil.ResolveTenant's
 //     system-tenant override from bare machine tokens: provisioning INTO a
 //     tenant remotely still requires acting as a user of that tenant.
 //

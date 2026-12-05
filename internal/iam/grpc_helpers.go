@@ -40,24 +40,11 @@ type tenantScope struct {
 // configure a tenant remotely without a human in this app's frontend; it is not a
 // blanket grant, because a tenant principal is now pinned to its own tenant.
 func resolveIAMTenant(ctx context.Context, tenantService TenantResolver, tenantUUID string) (*tenantScope, error) {
-	parsed, err := grpcutil.ParseUUID(tenantUUID, "Tenant UUID")
+	result, err := grpcutil.ResolveTenant(ctx, tenantUUID, tenantService.GetByUUID, func(t *tenant.TenantServiceDataResult) int64 { return t.TenantID })
 	if err != nil {
-		return nil, err
-	}
-	result, err := tenantService.GetByUUID(ctx, parsed)
-	if err != nil {
-		return nil, apperror.ToGRPCError(err)
-	}
-	if err := assertCallerMayActOnTenant(ctx, result.TenantID); err != nil {
 		return nil, err
 	}
 	return &tenantScope{TenantID: result.TenantID, TenantUUID: result.TenantUUID}, nil
-}
-
-// assertCallerMayActOnTenant applies the one gRPC tenant boundary, the
-// cross-tenant rule (middleware.GRPCAssertCallerMayActOnTenant).
-func assertCallerMayActOnTenant(ctx context.Context, targetTenantID int64) error {
-	return middleware.GRPCAssertCallerMayActOnTenant(ctx, targetTenantID)
 }
 
 func resolveIAMTenantAndUUID(ctx context.Context, tenantService TenantResolver, tenantUUID string, value string, label string) (*tenantScope, uuid.UUID, error) {

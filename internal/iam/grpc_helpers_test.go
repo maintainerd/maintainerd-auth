@@ -2,8 +2,6 @@ package iam
 
 import (
 	"context"
-	"os"
-	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -267,25 +265,4 @@ func TestResolveIAMTenant_EnforcesTheTenantBoundary(t *testing.T) {
 		require.Error(t, err)
 		assert.Equal(t, codes.PermissionDenied, status.Code(err))
 	})
-}
-
-// Guards the failure mode this fix actually had: the boundary lived in ONE resolver
-// while two handlers resolved tenants themselves and were unaffected. Any new tenant
-// entry point on the IAM gRPC surface must apply the check.
-func TestEveryIAMGRPCTenantEntryPointChecksTheBoundary(t *testing.T) {
-	for _, path := range []string{
-		"grpc_helpers.go",
-		"handler_service_grpc.go",
-		"handler_api_grpc.go",
-	} {
-		body, err := os.ReadFile(path)
-		require.NoError(t, err, path)
-		source := string(body)
-
-		if !strings.Contains(source, "tenantService.GetByUUID(ctx, parsed)") {
-			continue // no longer a tenant entry point
-		}
-		assert.Contains(t, source, "assertCallerMayActOnTenant",
-			"%s resolves a tenant from the request but never checks the caller may act on it", path)
-	}
 }

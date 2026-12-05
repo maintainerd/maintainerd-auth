@@ -632,12 +632,6 @@ func TestClientGRPCHandler_AllErrorPaths(t *testing.T) {
 
 	cfgStruct, _ := structpb.NewStruct(map[string]any{"foo": "bar"})
 
-	t.Run("resolveTenant error on tenant resolver failure", func(t *testing.T) {
-		h := NewClientGRPCHandler(failResolver, &testClientService{})
-		_, err := h.resolveTenant(ctx, tUUID.String())
-		assertGRPCErrCode(t, err, codes.Internal)
-	})
-
 	t.Run("tenant resolver errors across handlers", func(t *testing.T) {
 		h := NewClientGRPCHandler(failResolver, &testClientService{})
 		_, err := h.ListClients(ctx, &authv1.ListClientsRequest{TenantId: tUUID.String()})

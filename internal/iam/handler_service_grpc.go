@@ -8,7 +8,6 @@ import (
 	authv1 "github.com/maintainerd/maintainerd-auth/internal/platform/gen/go/maintainerd/auth"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/grpcutil"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
-	"github.com/maintainerd/maintainerd-auth/internal/tenant"
 	"google.golang.org/protobuf/types/known/structpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
@@ -45,7 +44,7 @@ func (h *ServiceGRPCHandler) GetMyPolicyBundle(ctx context.Context, req *authv1.
 }
 
 func (h *ServiceGRPCHandler) ListServices(ctx context.Context, req *authv1.ListServicesRequest) (*authv1.ListServicesResponse, error) {
-	scope, err := h.resolveTenant(ctx, req.GetTenantId())
+	scope, err := resolveIAMTenant(ctx, h.tenantService, req.GetTenantId())
 	if err != nil {
 		return nil, err
 	}
@@ -147,7 +146,7 @@ func stringValues(values []string) []any {
 }
 
 func (h *ServiceGRPCHandler) GetService(ctx context.Context, req *authv1.GetServiceRequest) (*authv1.GetServiceResponse, error) {
-	scope, id, err := h.resolveTenantAndUUID(ctx, req.GetTenantId(), req.GetServiceId(), "Service UUID")
+	scope, id, err := resolveIAMTenantAndUUID(ctx, h.tenantService, req.GetTenantId(), req.GetServiceId(), "Service UUID")
 	if err != nil {
 		return nil, err
 	}
@@ -159,7 +158,7 @@ func (h *ServiceGRPCHandler) GetService(ctx context.Context, req *authv1.GetServ
 }
 
 func (h *ServiceGRPCHandler) CreateService(ctx context.Context, req *authv1.CreateServiceRequest) (*authv1.CreateServiceResponse, error) {
-	scope, err := h.resolveTenant(ctx, req.GetTenantId())
+	scope, err := resolveIAMTenant(ctx, h.tenantService, req.GetTenantId())
 	if err != nil {
 		return nil, err
 	}
@@ -177,7 +176,7 @@ func (h *ServiceGRPCHandler) CreateService(ctx context.Context, req *authv1.Crea
 }
 
 func (h *ServiceGRPCHandler) UpdateService(ctx context.Context, req *authv1.UpdateServiceRequest) (*authv1.UpdateServiceResponse, error) {
-	scope, id, err := h.resolveTenantAndUUID(ctx, req.GetTenantId(), req.GetServiceId(), "Service UUID")
+	scope, id, err := resolveIAMTenantAndUUID(ctx, h.tenantService, req.GetTenantId(), req.GetServiceId(), "Service UUID")
 	if err != nil {
 		return nil, err
 	}
@@ -193,7 +192,7 @@ func (h *ServiceGRPCHandler) UpdateService(ctx context.Context, req *authv1.Upda
 }
 
 func (h *ServiceGRPCHandler) SetServiceStatus(ctx context.Context, req *authv1.SetServiceStatusRequest) (*authv1.SetServiceStatusResponse, error) {
-	scope, id, err := h.resolveTenantAndUUID(ctx, req.GetTenantId(), req.GetServiceId(), "Service UUID")
+	scope, id, err := resolveIAMTenantAndUUID(ctx, h.tenantService, req.GetTenantId(), req.GetServiceId(), "Service UUID")
 	if err != nil {
 		return nil, err
 	}
@@ -209,7 +208,7 @@ func (h *ServiceGRPCHandler) SetServiceStatus(ctx context.Context, req *authv1.S
 }
 
 func (h *ServiceGRPCHandler) DeleteService(ctx context.Context, req *authv1.DeleteServiceRequest) (*authv1.DeleteServiceResponse, error) {
-	scope, id, err := h.resolveTenantAndUUID(ctx, req.GetTenantId(), req.GetServiceId(), "Service UUID")
+	scope, id, err := resolveIAMTenantAndUUID(ctx, h.tenantService, req.GetTenantId(), req.GetServiceId(), "Service UUID")
 	if err != nil {
 		return nil, err
 	}
@@ -262,38 +261,8 @@ func (h *ServiceGRPCHandler) RemoveServicePolicy(ctx context.Context, req *authv
 	return &authv1.RemoveServicePolicyResponse{Removed: true}, nil
 }
 
-func (h *ServiceGRPCHandler) resolveTenant(ctx context.Context, tenantUUID string) (*tenant.TenantServiceDataResult, error) {
-	parsed, err := grpcutil.ParseUUID(tenantUUID, "Tenant UUID")
-	if err != nil {
-		return nil, err
-	}
-	result, err := h.tenantService.GetByUUID(ctx, parsed)
-	if err != nil {
-		return nil, apperror.ToGRPCError(err)
-	}
-	// This handler resolves the tenant itself rather than through resolveIAMTenant,
-	// so the boundary check has to be applied here too — otherwise the service RPCs
-	// would be the one IAM surface where a caller can still name any tenant.
-	if err := assertCallerMayActOnTenant(ctx, result.TenantID); err != nil {
-		return nil, err
-	}
-	return result, nil
-}
-
-func (h *ServiceGRPCHandler) resolveTenantAndUUID(ctx context.Context, tenantUUID string, value string, label string) (*tenant.TenantServiceDataResult, uuid.UUID, error) {
-	scope, err := h.resolveTenant(ctx, tenantUUID)
-	if err != nil {
-		return nil, uuid.Nil, err
-	}
-	parsed, err := grpcutil.ParseUUID(value, label)
-	if err != nil {
-		return nil, uuid.Nil, err
-	}
-	return scope, parsed, nil
-}
-
-func (h *ServiceGRPCHandler) resolveServicePolicyScope(ctx context.Context, tenantUUID string, serviceValue string, policyValue string) (*tenant.TenantServiceDataResult, uuid.UUID, uuid.UUID, error) {
-	scope, serviceUUID, err := h.resolveTenantAndUUID(ctx, tenantUUID, serviceValue, "Service UUID")
+func (h *ServiceGRPCHandler) resolveServicePolicyScope(ctx context.Context, tenantUUID string, serviceValue string, policyValue string) (*tenantScope, uuid.UUID, uuid.UUID, error) {
+	scope, serviceUUID, err := resolveIAMTenantAndUUID(ctx, h.tenantService, tenantUUID, serviceValue, "Service UUID")
 	if err != nil {
 		return nil, uuid.Nil, uuid.Nil, err
 	}

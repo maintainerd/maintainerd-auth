@@ -1,12 +1,7 @@
 package migration
 
-import (
-	"gorm.io/gorm"
-)
-
 // CreateWebhookDeliveryHistoryTable creates the durable delivery tracking table.
-func CreateWebhookDeliveryHistoryTable(db *gorm.DB) error {
-	sql := `
+var CreateWebhookDeliveryHistoryTable = Migration{`
 -- CREATE TABLE
 CREATE TABLE IF NOT EXISTS webhook_delivery_history (
     delivery_history_id     BIGSERIAL PRIMARY KEY,
@@ -53,7 +48,4 @@ CREATE INDEX IF NOT EXISTS idx_webhook_delivery_history_event_id ON webhook_deli
 CREATE INDEX IF NOT EXISTS idx_webhook_delivery_history_tenant_id ON webhook_delivery_history (tenant_id);
 CREATE INDEX IF NOT EXISTS idx_webhook_delivery_history_next_retry ON webhook_delivery_history (next_retry_time) WHERE final_status = 'pending';
 CREATE INDEX IF NOT EXISTS idx_webhook_delivery_history_created_at ON webhook_delivery_history (created_at);
-`
-
-	return db.Exec(sql).Error
-}
+`}

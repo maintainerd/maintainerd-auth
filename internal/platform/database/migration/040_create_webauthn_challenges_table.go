@@ -1,9 +1,7 @@
 package migration
 
-import "gorm.io/gorm"
-
-func CreateWebAuthnChallengesTable(db *gorm.DB) error {
-	return db.Exec(`
+// CreateWebAuthnChallengesTable is the SQL of migration 040.
+var CreateWebAuthnChallengesTable = Migration{`
 CREATE TABLE IF NOT EXISTS webauthn_challenges (
     webauthn_challenge_id   BIGSERIAL    PRIMARY KEY,
     webauthn_challenge_uuid UUID         NOT NULL UNIQUE DEFAULT gen_random_uuid(),
@@ -29,5 +27,4 @@ CREATE INDEX IF NOT EXISTS idx_webauthn_challenges_user_id
 -- DAT-015: every foreign key leads an index, so a parent delete's
 -- CASCADE / SET NULL / RESTRICT check is an index lookup, not a scan.
 CREATE INDEX IF NOT EXISTS idx_webauthn_challenges_tenant_id_fk ON webauthn_challenges (tenant_id);
-`).Error
-}
+`}

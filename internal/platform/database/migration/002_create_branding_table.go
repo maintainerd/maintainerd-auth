@@ -1,9 +1,5 @@
 package migration
 
-import (
-	"gorm.io/gorm"
-)
-
 // CreateBrandingTable creates the branding table — per-tenant visual identity
 // (logo + colors) consumed by both auth-console and auth-identity. A tenant has
 // many branding rows: one immutable system record (is_system) and any number of
@@ -13,8 +9,7 @@ import (
 // the `metadata` JSONB so the palette can grow without schema changes. Only
 // stable, first-class fields get columns (logo, favicon, legal URLs). Custom
 // CSS remains unsupported.
-func CreateBrandingTable(db *gorm.DB) error {
-	sql := `
+var CreateBrandingTable = Migration{`
 -- CREATE TABLE
 CREATE TABLE IF NOT EXISTS branding (
     branding_id          BIGSERIAL PRIMARY KEY,
@@ -67,7 +62,4 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_branding_active_per_tenant
 -- DAT-001: target of the composite (tenant_id, branding_id) foreign keys that keep
 -- every row referencing this table inside the same tenant.
 CREATE UNIQUE INDEX IF NOT EXISTS uq_branding_tenant_pk ON branding (tenant_id, branding_id);
-`
-
-	return db.Exec(sql).Error
-}
+`}

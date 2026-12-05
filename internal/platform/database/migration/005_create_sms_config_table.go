@@ -1,13 +1,8 @@
 package migration
 
-import (
-	"gorm.io/gorm"
-)
-
 // CreateSMSConfigTable creates the sms_config table for tenant-level
 // SMS delivery configuration (Twilio, SNS, Vonage, etc.).
-func CreateSMSConfigTable(db *gorm.DB) error {
-	sql := `
+var CreateSMSConfigTable = Migration{`
 -- CREATE TABLE
 CREATE TABLE IF NOT EXISTS sms_config (
     sms_config_id           BIGSERIAL PRIMARY KEY,
@@ -61,7 +56,4 @@ END$$;
 CREATE INDEX IF NOT EXISTS idx_sms_config_tenant_id ON sms_config (tenant_id);
 CREATE INDEX IF NOT EXISTS idx_sms_config_status ON sms_config (status);
 CREATE INDEX IF NOT EXISTS idx_sms_config_created_at ON sms_config (created_at);
-`
-
-	return db.Exec(sql).Error
-}
+`}

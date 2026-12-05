@@ -1,13 +1,8 @@
 package migration
 
-import (
-	"gorm.io/gorm"
-)
-
 // CreateWebhookEndpointEventsTable creates the M:N junction for
 // webhook endpoint ↔ event type subscriptions.
-func CreateWebhookEndpointEventsTable(db *gorm.DB) error {
-	sql := `
+var CreateWebhookEndpointEventsTable = Migration{`
 -- CREATE TABLE
 CREATE TABLE IF NOT EXISTS webhook_endpoint_events (
     webhook_endpoint_event_id   BIGSERIAL PRIMARY KEY,
@@ -47,7 +42,4 @@ CREATE INDEX IF NOT EXISTS idx_webhook_endpoint_events_event_type_id ON webhook_
 DROP TRIGGER IF EXISTS trg_webhook_endpoint_events_tenant_id ON webhook_endpoint_events;
 CREATE TRIGGER trg_webhook_endpoint_events_tenant_id BEFORE INSERT ON webhook_endpoint_events
     FOR EACH ROW EXECUTE FUNCTION fill_tenant_id_from_parent('webhook_endpoints', 'webhook_endpoint_id');
-`
-
-	return db.Exec(sql).Error
-}
+`}

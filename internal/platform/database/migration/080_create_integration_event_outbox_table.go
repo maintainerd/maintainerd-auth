@@ -1,13 +1,8 @@
 package migration
 
-import (
-	"gorm.io/gorm"
-)
-
 // CreateIntegrationEventOutboxTable creates the durable transactional outbox
 // for integration events.
-func CreateIntegrationEventOutboxTable(db *gorm.DB) error {
-	sql := `
+var CreateIntegrationEventOutboxTable = Migration{`
 -- CREATE TABLE
 CREATE TABLE IF NOT EXISTS integration_event_outbox (
     outbox_id           BIGSERIAL PRIMARY KEY,
@@ -68,7 +63,4 @@ CREATE INDEX IF NOT EXISTS idx_outbox_claim ON integration_event_outbox (claimed
 CREATE INDEX IF NOT EXISTS idx_outbox_tenant_unpublished ON integration_event_outbox (tenant_id, is_published) WHERE NOT is_published;
 CREATE INDEX IF NOT EXISTS idx_outbox_created_at ON integration_event_outbox (created_at);
 CREATE INDEX IF NOT EXISTS idx_outbox_subject_uuid ON integration_event_outbox (subject_uuid);
-`
-
-	return db.Exec(sql).Error
-}
+`}

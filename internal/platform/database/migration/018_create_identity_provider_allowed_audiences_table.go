@@ -1,9 +1,7 @@
 package migration
 
-import "gorm.io/gorm"
-
-func CreateIdentityProviderAllowedAudiencesTable(db *gorm.DB) error {
-	sql := `
+// CreateIdentityProviderAllowedAudiencesTable is the SQL of migration 018.
+var CreateIdentityProviderAllowedAudiencesTable = Migration{`
 -- CREATE TABLE
 CREATE TABLE IF NOT EXISTS identity_provider_allowed_audiences (
     identity_provider_allowed_audience_id BIGSERIAL PRIMARY KEY,
@@ -45,6 +43,4 @@ CREATE INDEX IF NOT EXISTS idx_idp_allowed_audiences_provider
 -- DAT-015: every foreign key leads an index, so a parent delete's
 -- CASCADE / SET NULL / RESTRICT check is an index lookup, not a scan.
 CREATE INDEX IF NOT EXISTS idx_identity_provider_allowed_audiences_tenant_id_fk ON identity_provider_allowed_audiences (tenant_id);
-`
-	return db.Exec(sql).Error
-}
+`}

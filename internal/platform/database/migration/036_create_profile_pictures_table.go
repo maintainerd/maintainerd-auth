@@ -1,9 +1,5 @@
 package migration
 
-import (
-	"gorm.io/gorm"
-)
-
 // CreateProfilePicturesTable stores uploaded avatar bytes in a table of their
 // own, separate from profiles.
 //
@@ -24,8 +20,7 @@ import (
 // and set profile_url to that URL instead — the profile model, the API
 // response and every client stay exactly as they are, and this table is
 // drained and dropped.
-func CreateProfilePicturesTable(db *gorm.DB) error {
-	sql := `
+var CreateProfilePicturesTable = Migration{`
 -- CREATE TABLE
 CREATE TABLE IF NOT EXISTS profile_pictures (
     profile_picture_id   BIGSERIAL PRIMARY KEY,
@@ -84,6 +79,4 @@ END $$;
 -- endpoint and the guarantee that a profile cannot accumulate avatars.
 CREATE UNIQUE INDEX IF NOT EXISTS uq_profile_pictures_profile_id
     ON profile_pictures (profile_id);
-`
-	return db.Exec(sql).Error
-}
+`}

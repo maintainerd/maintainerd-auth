@@ -1,13 +1,10 @@
 package migration
 
-import "gorm.io/gorm"
-
 // CreateOAuthDeviceCodesTable creates the oauth_device_codes table which stores
 // device authorization requests per RFC 8628. A device_code is issued to the
 // client; the corresponding user_code is displayed to the user who then approves
 // or denies access at the verification URI.
-func CreateOAuthDeviceCodesTable(db *gorm.DB) error {
-	sql := `
+var CreateOAuthDeviceCodesTable = Migration{`
 -- CREATE TABLE
 CREATE TABLE IF NOT EXISTS oauth_device_codes (
     oauth_device_code_id   BIGSERIAL    PRIMARY KEY,
@@ -68,6 +65,4 @@ CREATE INDEX IF NOT EXISTS idx_oauth_device_codes_status     ON oauth_device_cod
 -- CASCADE / SET NULL / RESTRICT check is an index lookup, not a scan.
 CREATE INDEX IF NOT EXISTS idx_oauth_device_codes_tenant_id_fk ON oauth_device_codes (tenant_id);
 CREATE INDEX IF NOT EXISTS idx_oauth_device_codes_user_id_fk ON oauth_device_codes (user_id) WHERE user_id IS NOT NULL;
-`
-	return db.Exec(sql).Error
-}
+`}

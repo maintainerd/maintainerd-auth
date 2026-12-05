@@ -82,7 +82,7 @@ func run(ctx context.Context) error {
 
 	// Migrations run before dependency wiring so repositories and services only
 	// start after the database schema is current.
-	if err := runner.RunMigrations(db); err != nil {
+	if err := runner.RunMigrations(db, config.MigrationsValidate); err != nil {
 		return fmt.Errorf("run database migrations: %w", err)
 	}
 

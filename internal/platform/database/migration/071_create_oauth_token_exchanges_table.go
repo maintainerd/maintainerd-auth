@@ -1,9 +1,7 @@
 package migration
 
-import "gorm.io/gorm"
-
-func CreateOAuthTokenExchangesTable(db *gorm.DB) error {
-	return db.Exec(`
+// CreateOAuthTokenExchangesTable is the SQL of migration 071.
+var CreateOAuthTokenExchangesTable = Migration{`
 CREATE TABLE IF NOT EXISTS oauth_token_exchanges (
     oauth_token_exchange_id     BIGSERIAL    PRIMARY KEY,
     oauth_token_exchange_uuid   UUID         NOT NULL UNIQUE DEFAULT gen_random_uuid(),
@@ -59,5 +57,4 @@ CREATE TRIGGER trg_oauth_token_exchanges_immutable
 -- DAT-015: every foreign key leads an index, so a parent delete's
 -- CASCADE / SET NULL / RESTRICT check is an index lookup, not a scan.
 CREATE INDEX IF NOT EXISTS idx_oauth_token_exchanges_subject_client_id_fk ON oauth_token_exchanges (subject_client_id) WHERE subject_client_id IS NOT NULL;
-`).Error
-}
+`}

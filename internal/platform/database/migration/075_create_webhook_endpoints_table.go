@@ -1,13 +1,8 @@
 package migration
 
-import (
-	"gorm.io/gorm"
-)
-
 // CreateWebhookEndpointsTable creates the webhook_endpoints table for
 // tenant-level outbound event notification subscriptions.
-func CreateWebhookEndpointsTable(db *gorm.DB) error {
-	sql := `
+var CreateWebhookEndpointsTable = Migration{`
 -- CREATE TABLE
 CREATE TABLE IF NOT EXISTS webhook_endpoints (
     webhook_endpoint_id     BIGSERIAL PRIMARY KEY,
@@ -80,7 +75,4 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_webhook_endpoints_tenant_pk ON webhook_endp
 -- CASCADE / SET NULL / RESTRICT check is an index lookup, not a scan.
 CREATE INDEX IF NOT EXISTS idx_webhook_endpoints_created_by_fk ON webhook_endpoints (created_by) WHERE created_by IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_webhook_endpoints_updated_by_fk ON webhook_endpoints (updated_by) WHERE updated_by IS NOT NULL;
-`
-
-	return db.Exec(sql).Error
-}
+`}

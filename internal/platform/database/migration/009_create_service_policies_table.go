@@ -1,11 +1,7 @@
 package migration
 
-import (
-	"gorm.io/gorm"
-)
-
-func CreateServicePoliciesTable(db *gorm.DB) error {
-	sql := `
+// CreateServicePoliciesTable is the SQL of migration 009.
+var CreateServicePoliciesTable = Migration{`
 -- CREATE TABLE
 CREATE TABLE IF NOT EXISTS service_policies (
     service_policy_id   BIGSERIAL PRIMARY KEY,
@@ -62,7 +58,4 @@ $$ LANGUAGE plpgsql;
 DROP TRIGGER IF EXISTS trg_service_policies_tenant_id ON service_policies;
 CREATE TRIGGER trg_service_policies_tenant_id BEFORE INSERT ON service_policies
     FOR EACH ROW EXECUTE FUNCTION fill_tenant_id_from_parent('services', 'service_id');
-`
-
-	return db.Exec(sql).Error
-}
+`}

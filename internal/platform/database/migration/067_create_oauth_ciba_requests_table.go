@@ -1,13 +1,10 @@
 package migration
 
-import "gorm.io/gorm"
-
 // CreateOAuthCIBARequestsTable creates the oauth_ciba_requests table which
 // stores Client-Initiated Backchannel Authentication requests. The server
 // notifies the identified user out-of-band; the client polls /oauth/token
 // with the auth_req_id until the user approves, denies, or the request expires.
-func CreateOAuthCIBARequestsTable(db *gorm.DB) error {
-	sql := `
+var CreateOAuthCIBARequestsTable = Migration{`
 -- CREATE TABLE
 CREATE TABLE IF NOT EXISTS oauth_ciba_requests (
     oauth_ciba_request_id   BIGSERIAL    PRIMARY KEY,
@@ -69,6 +66,4 @@ CREATE INDEX IF NOT EXISTS idx_oauth_ciba_requests_status     ON oauth_ciba_requ
 -- DAT-015: every foreign key leads an index, so a parent delete's
 -- CASCADE / SET NULL / RESTRICT check is an index lookup, not a scan.
 CREATE INDEX IF NOT EXISTS idx_oauth_ciba_requests_tenant_id_fk ON oauth_ciba_requests (tenant_id);
-`
-	return db.Exec(sql).Error
-}
+`}

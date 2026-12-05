@@ -1,12 +1,7 @@
 package migration
 
-import (
-	"gorm.io/gorm"
-)
-
 // CreateEventRoutesTable creates the broker (RabbitMQ) routing table per tenant.
-func CreateEventRoutesTable(db *gorm.DB) error {
-	sql := `
+var CreateEventRoutesTable = Migration{`
 -- CREATE TABLE
 CREATE TABLE IF NOT EXISTS event_routes (
     event_route_id      BIGSERIAL PRIMARY KEY,
@@ -45,7 +40,4 @@ END$$;
 -- CREATE INDEXES
 CREATE INDEX IF NOT EXISTS idx_event_routes_event_type_id ON event_routes (event_type_id);
 CREATE INDEX IF NOT EXISTS idx_event_routes_enabled ON event_routes (enabled);
-`
-
-	return db.Exec(sql).Error
-}
+`}

@@ -1,11 +1,7 @@
 package migration
 
-import (
-	"gorm.io/gorm"
-)
-
-func CreateRoleTable(db *gorm.DB) error {
-	sql := `
+// CreateRoleTable is the SQL of migration 014.
+var CreateRoleTable = Migration{`
 -- CREATE TABLE
 CREATE TABLE IF NOT EXISTS roles (
     role_id     BIGSERIAL PRIMARY KEY,
@@ -47,6 +43,4 @@ CREATE INDEX IF NOT EXISTS idx_roles_created_at ON roles (created_at);
 -- DAT-001: target of the composite (tenant_id, role_id) foreign keys that keep
 -- every row referencing this table inside the same tenant.
 CREATE UNIQUE INDEX IF NOT EXISTS uq_roles_tenant_pk ON roles (tenant_id, role_id);
-`
-	return db.Exec(sql).Error
-}
+`}

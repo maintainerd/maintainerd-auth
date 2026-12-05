@@ -1,15 +1,10 @@
 package migration
 
-import (
-	"gorm.io/gorm"
-)
-
 // CreateOAuthConsentChallengesTable creates the oauth_consent_challenges table
 // which stores pending consent challenges. Created when the authorization
 // endpoint determines consent is needed, consumed when the frontend submits
 // the user's decision. Short-lived (10 minutes).
-func CreateOAuthConsentChallengesTable(db *gorm.DB) error {
-	sql := `
+var CreateOAuthConsentChallengesTable = Migration{`
 -- CREATE TABLE
 CREATE TABLE IF NOT EXISTS oauth_consent_challenges (
     oauth_consent_challenge_id   BIGSERIAL     PRIMARY KEY,
@@ -69,6 +64,4 @@ CREATE INDEX IF NOT EXISTS idx_oauth_consent_challenges_expires ON oauth_consent
 CREATE INDEX IF NOT EXISTS idx_oauth_consent_challenges_client_id_fk ON oauth_consent_challenges (client_id);
 CREATE INDEX IF NOT EXISTS idx_oauth_consent_challenges_tenant_id_fk ON oauth_consent_challenges (tenant_id);
 CREATE INDEX IF NOT EXISTS idx_oauth_consent_challenges_user_id_fk ON oauth_consent_challenges (user_id);
-`
-	return db.Exec(sql).Error
-}
+`}

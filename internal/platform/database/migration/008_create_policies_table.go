@@ -1,11 +1,7 @@
 package migration
 
-import (
-	"gorm.io/gorm"
-)
-
-func CreatePoliciesTable(db *gorm.DB) error {
-	sql := `
+// CreatePoliciesTable is the SQL of migration 008.
+var CreatePoliciesTable = Migration{`
 -- CREATE TABLE
 CREATE TABLE IF NOT EXISTS policies (
     policy_id       BIGSERIAL PRIMARY KEY,
@@ -68,7 +64,4 @@ CREATE INDEX IF NOT EXISTS idx_policies_document ON policies USING GIN (document
 -- DAT-001: target of the composite (tenant_id, policy_id) foreign keys that keep
 -- every row referencing this table inside the same tenant.
 CREATE UNIQUE INDEX IF NOT EXISTS uq_policies_tenant_pk ON policies (tenant_id, policy_id);
-`
-
-	return db.Exec(sql).Error
-}
+`}

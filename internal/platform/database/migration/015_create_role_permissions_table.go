@@ -1,11 +1,7 @@
 package migration
 
-import (
-	"gorm.io/gorm"
-)
-
-func CreateRolePermissionTable(db *gorm.DB) error {
-	sql := `
+// CreateRolePermissionTable is the SQL of migration 015.
+var CreateRolePermissionTable = Migration{`
 -- CREATE TABLE
 CREATE TABLE IF NOT EXISTS role_permissions (
     role_permission_id      BIGSERIAL PRIMARY KEY,
@@ -51,6 +47,4 @@ CREATE INDEX IF NOT EXISTS idx_role_permissions_permission_id ON role_permission
 DROP TRIGGER IF EXISTS trg_role_permissions_tenant_id ON role_permissions;
 CREATE TRIGGER trg_role_permissions_tenant_id BEFORE INSERT ON role_permissions
     FOR EACH ROW EXECUTE FUNCTION fill_tenant_id_from_parent('roles', 'role_id');
-`
-	return db.Exec(sql).Error
-}
+`}

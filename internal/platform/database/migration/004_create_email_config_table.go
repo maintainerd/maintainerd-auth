@@ -1,14 +1,9 @@
 package migration
 
-import (
-	"gorm.io/gorm"
-)
-
 // CreateEmailConfigTable creates the email_config table for tenant-level
 // SMTP delivery configuration. maintainerd sends over SMTP only; any provider
 // (SES, Mailgun, SendGrid, …) is reached through its SMTP relay.
-func CreateEmailConfigTable(db *gorm.DB) error {
-	sql := `
+var CreateEmailConfigTable = Migration{`
 -- CREATE TABLE
 CREATE TABLE IF NOT EXISTS email_config (
     email_config_id     BIGSERIAL PRIMARY KEY,
@@ -73,7 +68,4 @@ END$$;
 CREATE INDEX IF NOT EXISTS idx_email_config_tenant_id ON email_config (tenant_id);
 CREATE INDEX IF NOT EXISTS idx_email_config_status ON email_config (status);
 CREATE INDEX IF NOT EXISTS idx_email_config_created_at ON email_config (created_at);
-`
-
-	return db.Exec(sql).Error
-}
+`}

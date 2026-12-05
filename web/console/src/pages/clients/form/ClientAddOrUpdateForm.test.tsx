@@ -126,22 +126,35 @@ describe("ClientAddOrUpdateForm", () => {
     await u().type(screen.getByLabelText(/^domain/i), "app.example.com")
     await u().click(screen.getByRole("button", { name: /create client/i }))
 
+    // The whole body, so the create defaults stay exactly as they were.
     await waitFor(() =>
-      expect(createMutateAsync).toHaveBeenCalledWith(
-        expect.objectContaining({
-          name: "my-client",
-          display_name: "My Client App",
-          domain: "app.example.com",
-          client_type: "spa",
-          status: "active",
-          allow_registration: true,
-          allow_magic_link: false,
-          config: expect.objectContaining({
-            grant_types: ["authorization_code", "refresh_token"],
-            pkce_required: true,
-          }),
-        }),
-      ),
+      expect(createMutateAsync).toHaveBeenCalledWith({
+        name: "my-client",
+        display_name: "My Client App",
+        domain: "app.example.com",
+        client_type: "spa",
+        status: "active",
+        branding_id: undefined,
+        allow_registration: true,
+        allow_magic_link: false,
+        config: {
+          grant_types: ["authorization_code", "refresh_token"],
+          response_types: ["code"],
+          token_endpoint_auth_method: "none",
+          require_consent: true,
+          pkce_required: true,
+          allowed_scopes: [],
+          access_token_lifetime: 3600,
+          refresh_token_lifetime: 604800,
+          refresh_token_rotation: false,
+          multi_resource_refresh_token: false,
+        },
+        backchannel_logout_uri: "",
+        frontchannel_logout_uri: "",
+        backchannel_logout_session_required: false,
+        dpop_required: false,
+        service_id: "",
+      }),
     )
     expect(showSuccessMock).toHaveBeenCalledWith("Client created successfully")
     expect(navigateMock).toHaveBeenCalledWith("/clients")
@@ -187,6 +200,74 @@ describe("ClientAddOrUpdateForm", () => {
 
     expect(await screen.findByText("display name is already taken")).toBeInTheDocument()
     expect(showErrorMock).toHaveBeenCalledWith(err)
+  })
+
+  // ── Settings rules (clientSchema) ────────────────────────────────────────
+  it("reports a settings rule as a toast and blocks the save", async () => {
+    renderWithProviders(<ClientAddOrUpdateForm />)
+    await u().type(screen.getByLabelText(/^name/i), "my-client")
+    await u().type(screen.getByLabelText(/^display name/i), "My Client App")
+    await u().type(screen.getByPlaceholderText("https://your-app.com/callback"), "http://app.example.com/cb")
+    await u().click(screen.getByRole("button", { name: /create client/i }))
+
+    await waitFor(() =>
+      expect(showErrorMock).toHaveBeenCalledWith(
+        "Redirect URI must use https (http is only allowed for 127.0.0.1 and [::1])",
+      ),
+    )
+    expect(createMutateAsync).not.toHaveBeenCalled()
+  })
+
+  it("shows a session timeout rule on its field and saves once it is fixed", async () => {
+    createMutateAsync.mockResolvedValueOnce({ client: { client_id: "c9" } })
+    renderWithProviders(<ClientAddOrUpdateForm />)
+    await u().type(screen.getByLabelText(/^name/i), "my-client")
+    await u().type(screen.getByLabelText(/^display name/i), "My Client App")
+    await u().type(screen.getByLabelText(/^session idle timeout/i), "3600")
+    await u().type(screen.getByLabelText(/^session absolute timeout/i), "600")
+    await u().click(screen.getByRole("button", { name: /create client/i }))
+
+    const message = "Absolute timeout must be greater than or equal to the idle timeout"
+    expect(await screen.findByText(message)).toBeInTheDocument()
+    expect(showErrorMock).toHaveBeenCalledWith(message)
+    expect(createMutateAsync).not.toHaveBeenCalled()
+
+    await u().type(screen.getByLabelText(/^session absolute timeout/i), "0")
+    await waitFor(() => expect(screen.queryByText(message)).not.toBeInTheDocument())
+    await u().click(screen.getByRole("button", { name: /create client/i }))
+    await waitFor(() =>
+      expect(createMutateAsync).toHaveBeenCalledWith(
+        expect.objectContaining({
+          config: expect.objectContaining({ session_idle_timeout: 3600, session_absolute_timeout: 6000 }),
+        }),
+      ),
+    )
+  })
+
+  it("applies the new client type's OAuth defaults when the type changes", async () => {
+    createMutateAsync.mockResolvedValueOnce({ client: { client_id: "c9" } })
+    renderWithProviders(<ClientAddOrUpdateForm />)
+    await u().type(screen.getByLabelText(/^name/i), "my-service")
+    await u().type(screen.getByLabelText(/^display name/i), "My Service App")
+    await u().click(screen.getByRole("combobox", { name: /client type/i }))
+    await u().click(await screen.findByRole("option", { name: /machine/i }))
+    await u().type(screen.getByLabelText(/allowed scopes/i), "api:read")
+    await u().click(screen.getByRole("button", { name: /create client/i }))
+
+    await waitFor(() =>
+      expect(createMutateAsync).toHaveBeenCalledWith(
+        expect.objectContaining({
+          client_type: "m2m",
+          config: expect.objectContaining({
+            grant_types: ["client_credentials"],
+            response_types: [],
+            token_endpoint_auth_method: "client_secret_basic",
+            pkce_required: false,
+            allowed_scopes: ["api:read"],
+          }),
+        }),
+      ),
+    )
   })
 
   // ── One-time secret and the URI write (UIX-003) ─────────────────────────
@@ -309,7 +390,17 @@ describe("ClientAddOrUpdateForm", () => {
     setEditMode()
     useClientMock.mockReturnValue({ data: makeClient(), isLoading: false })
     useClientConfigMock.mockReturnValue({
-      data: { grant_types: ["authorization_code"], access_token_lifetime: 3600 },
+      data: {
+        grant_types: ["authorization_code"],
+        access_token_lifetime: 3600,
+        allowed_scopes: ["openid", "profile"],
+        required_acr: "2",
+        session_idle_timeout: 900,
+        jwks_uri: "https://app.example.com/jwks.json",
+        // Not edited by the form, so carried through untouched.
+        mtls_bound_cert_thumbprint: "abc123",
+        custom: { region: "eu" },
+      },
     })
     updateMutateAsync.mockResolvedValueOnce(undefined)
     renderWithProviders(<ClientAddOrUpdateForm />)
@@ -319,14 +410,43 @@ describe("ClientAddOrUpdateForm", () => {
 
     await u().click(screen.getByRole("button", { name: /update client/i }))
 
+    // The whole body, so hydration and the saved config stay exactly as they were.
     await waitFor(() =>
       expect(updateMutateAsync).toHaveBeenCalledWith({
         clientId: "c1",
-        data: expect.objectContaining({
+        data: {
           name: "console",
           display_name: "Console App",
           client_type: "traditional",
-        }),
+          domain: "app.example.com",
+          status: "active",
+          branding_id: undefined,
+          allow_registration: true,
+          allow_magic_link: false,
+          config: {
+            mtls_bound_cert_thumbprint: "abc123",
+            grant_types: ["authorization_code"],
+            response_types: ["code"],
+            token_endpoint_auth_method: "client_secret_basic",
+            require_consent: true,
+            pkce_required: true,
+            allowed_scopes: ["openid", "profile"],
+            access_token_lifetime: 3600,
+            refresh_token_lifetime: 604800,
+            refresh_token_rotation: false,
+            multi_resource_refresh_token: false,
+            required_acr: "2",
+            session_idle_timeout: 900,
+            jwks_uri: "https://app.example.com/jwks.json",
+            custom: { region: "eu" },
+          },
+          backchannel_logout_uri: "",
+          frontchannel_logout_uri: "",
+          backchannel_logout_session_required: false,
+          dpop_required: false,
+          service_id: "",
+          expected_updated_at: "2024-01-01T00:00:00Z",
+        },
       }),
     )
     expect(showSuccessMock).toHaveBeenCalledWith("Client updated successfully")

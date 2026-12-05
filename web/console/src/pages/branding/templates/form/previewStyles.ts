@@ -2,6 +2,10 @@ import type { CSSProperties } from "react"
 import { hexToRgba } from "../themeTokens"
 
 // Inline-style helpers the branding previews share (split out of BrandingForm, UIX-016).
+
+// The console's product name, shown when a theme sets no logo label: a value, not copy.
+export const DEFAULT_CONSOLE_LOGO_LABEL = "Maintainerd-Auth"
+
 export type TopPanelPreviewBranding = {
   logoLabel: string
   logoDetail?: string
@@ -77,4 +81,9 @@ export function badgeSizeStyle(size: string | undefined): CSSProperties {
   if (size === "md") return { fontSize: "0.875rem", padding: "0.1875rem 0.625rem" }
   if (size === "lg") return { fontSize: "1rem", padding: "0.25rem 0.75rem" }
   return { fontSize: "0.75rem", padding: "0.125rem 0.5rem" }
+}
+
+/** The uploaded logo as a data URL, or null before a file is chosen. */
+export function uploadedLogoUrl(data: string, contentType: string): string | null {
+  return data ? `data:${contentType};base64,${data}` : null
 }

@@ -361,9 +361,6 @@
     "statusInactive": "Inactive",
     "errors": {
       "noTenant": "Tenant information not available",
-      "responseType": "Select at least one response type",
-      "idleTimeout": "Session idle timeout must be a number of seconds",
-      "absoluteTimeout": "Session absolute timeout must be a number of seconds",
       "urisNotSaved": "Client created, but its URIs were not saved: {reason}"
     },
     "created": "Client created successfully",

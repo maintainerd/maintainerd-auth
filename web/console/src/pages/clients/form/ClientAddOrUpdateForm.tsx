@@ -1,8 +1,7 @@
-import { useEffect } from "react"
+import { useState } from "react"
 import { useParams, useNavigate, useLocation } from "react-router-dom"
 import { useTranslation } from "react-i18next"
-import { useForm, Controller, type Resolver } from "react-hook-form"
-import { yupResolver } from "@hookform/resolvers/yup"
+import { Controller, FormProvider, type FieldErrors } from "react-hook-form"
 import { ArrowLeft, AlertCircle } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -19,7 +18,7 @@ import {
 } from "@/components/form"
 import { FormSlugField } from "@/components/inputs"
 import { ConfirmationDialog } from "@/components/dialog"
-import { clientSchema, validateClientOAuthConfig, type ClientFormData } from "@/lib/validations"
+import type { ClientFormData } from "@/lib/validations"
 import { useTenant } from "@/hooks/useTenant"
 import {
   useClient,
@@ -43,11 +42,7 @@ import type { UriEntry } from "./UriListField"
 import { ClientCredentialsPanel } from "./ClientCredentialsPanel"
 import { ClientOAuthSections } from "./ClientOAuthSections"
 import { ClientUriSections } from "./ClientUriSections"
-import {
-  NO_BRANDING,
-  NO_SERVICE,
-  useClientFormState,
-} from "./useClientFormState"
+import { NO_BRANDING, NO_SERVICE, useClientForm } from "./useClientForm"
 import { StatusMessage } from "@/components/feedback/StatusMessage"
 
 
@@ -62,6 +57,25 @@ const BACKEND_FIELD_MAP: Record<string, keyof ClientFormData> = {
   domain: "domain",
   status: "status",
 }
+
+// The Basic Information fields show their errors inline. The OAuth, token, key,
+// logout and session settings report the first failing rule as a toast, in this
+// order, once the basics are valid.
+const BASIC_FIELDS = Object.values(BACKEND_FIELD_MAP)
+const SETTINGS_FIELDS_IN_ORDER: (keyof ClientFormData)[] = [
+  "responseTypes",
+  "sessionIdleTimeout",
+  "sessionAbsoluteTimeout",
+  "tokenEndpointAuthMethod",
+  "grantTypes",
+  "allowedScopes",
+  "accessTokenLifetime",
+  "refreshTokenLifetime",
+  "backchannelLogoutSessionRequired",
+  "redirectUris",
+  "jwks",
+  "jwksUri",
+]
 
 export default function ClientAddOrUpdateForm() {
   const { t } = useTranslation()
@@ -94,27 +108,23 @@ export default function ClientAddOrUpdateForm() {
   // The URI set is saved in one replace-set write (UIX-003).
   const replaceClientUrisMutation = useReplaceClientUris()
 
-  // React Hook Form setup
+  const { form, metadata, isMetadataDirty, applyClientTypeDefaults, buildConfig } =
+    useClientForm({ isEditing, clientData, clientConfigData })
   const {
     register,
     handleSubmit,
     control,
-    reset,
     watch,
     setError,
     formState: { errors, isSubmitting, isDirty }
-  } = useForm<ClientFormData>({
-    resolver: yupResolver(clientSchema) as Resolver<ClientFormData>,
-    defaultValues: {
-      name: "",
-      displayName: "",
-      clientType: "spa",
-      domain: "",
-      status: "active",
-    },
-    mode: 'onTouched',
-    reValidateMode: 'onChange',
-  })
+  } = form
+
+  // The one-time plaintext credentials from creation. Held so the operator can copy
+  // them before leaving; the secret is unrecoverable afterwards.
+  const [issuedSecret, setIssuedSecret] = useState<ClientCredentialsResponse | null>(null)
+  // Set when the client was created but its URIs were not saved, so the
+  // credentials panel can say so instead of losing the secret to an error.
+  const [uriSaveError, setUriSaveError] = useState<string | null>(null)
 
   // The selected client type drives which OAuth flows, credential model, and
   // application URIs are relevant. A single capability object replaces scattered
@@ -122,55 +132,17 @@ export default function ClientAddOrUpdateForm() {
   const clientType = (watch("clientType") || "spa") as ClientType
   const capability = getClientTypeCapability(clientType)
 
-  // Load existing client data if editing (the rest of its state hydrates in useClientFormState).
-  useEffect(() => {
-    if (isEditing && clientData) {
-      reset({
-        name: clientData.name,
-        displayName: clientData.display_name,
-        clientType: clientData.client_type,
-        domain: clientData.domain ?? "",
-        status: clientData.status,
-      })
-    }
-  }, [isEditing, clientData, reset])
-
-  const clientFormState = useClientFormState({ isEditing, clientData, clientConfigData, clientType })
-  const {
-    issuedSecret,
-    uriSaveError,
-    redirectUris,
-    setIssuedSecret,
-    setUriSaveError,
-    allowedLogoutUrls,
-    corsAllowedOrigins,
-    grantTypes,
-    responseTypes,
-    tokenEndpointAuthMethod,
-    allowedScopes,
-    accessTokenLifetime,
-    refreshTokenLifetime,
-    allowRegistration,
-    allowMagicLink,
-    brandingId,
-    serviceId,
-    dpopRequired,
-    backchannelLogoutUri,
-    frontchannelLogoutUri,
-    backchannelLogoutSessionRequired,
-    jwks,
-    jwksUri,
-    sessionIdleTimeout,
-    sessionAbsoluteTimeout,
-    isLocalDirty,
-    metadataError,
-    buildConfig,
-  } = clientFormState
-
   const isLoading = createClientMutation.isPending || updateClientMutation.isPending || isSubmitting
 
   // Warn before discarding unsaved edits (browser close/refresh + guarded exits).
-  const { guard, isPromptOpen, confirmLeave, cancelLeave } = useUnsavedChangesGuard(isDirty || isLocalDirty)
+  const { guard, isPromptOpen, confirmLeave, cancelLeave } = useUnsavedChangesGuard(isDirty || isMetadataDirty)
+
+  const onInvalid = (formErrors: FieldErrors<ClientFormData>) => {
+    if (BASIC_FIELDS.some((field) => formErrors[field])) return
+    const message = metadata.error ||
+      SETTINGS_FIELDS_IN_ORDER.map((field) => formErrors[field]?.message).find(Boolean)
+    if (message) showError(message)
+  }
 
   const onSubmit = async (formData: ClientFormData) => {
     let issuedCredentials: ClientCredentialsResponse | null = null
@@ -179,58 +151,14 @@ export default function ClientAddOrUpdateForm() {
       return
     }
 
-    if (metadataError) {
-      showError(metadataError)
-      return
-    }
-
-    if (capability.showResponseTypes && responseTypes.length === 0) {
-      showError(t("clients.form.errors.responseType"))
-      return
-    }
-
-    const idleTimeout = sessionIdleTimeout.trim() === "" ? null : Number(sessionIdleTimeout)
-    const absoluteTimeout = sessionAbsoluteTimeout.trim() === "" ? null : Number(sessionAbsoluteTimeout)
-    if (idleTimeout !== null && !Number.isFinite(idleTimeout)) {
-      showError(t("clients.form.errors.idleTimeout"))
-      return
-    }
-    if (absoluteTimeout !== null && !Number.isFinite(absoluteTimeout)) {
-      showError(t("clients.form.errors.absoluteTimeout"))
-      return
-    }
-
-    // These fields live in component state, so the react-hook-form resolver cannot
-    // see them. validateClientOAuthConfig holds the same cross-field rules the
-    // backend enforces (ValidateClientOAuthMatrix plus the DB CHECK constraints),
-    // so an invalid combination is reported here rather than as a 400 on save.
-    const oauthErrors = validateClientOAuthConfig({
-      clientType: formData.clientType,
-      tokenEndpointAuthMethod: capability.authMethodOptions.length > 0 ? tokenEndpointAuthMethod : undefined,
-      grantTypes,
-      allowedScopes: allowedScopes
-        .split(/[\s,]+/)
-        .map((sc) => sc.trim())
-        .filter(Boolean),
-      accessTokenTtl: accessTokenLifetime,
-      refreshTokenTtl: refreshTokenLifetime,
-      sessionIdleTimeout: idleTimeout ?? undefined,
-      sessionAbsoluteTimeout: absoluteTimeout ?? undefined,
-      backchannelLogoutUri,
-      backchannelLogoutSessionRequired,
-      redirectUris: capability.showRedirectUris ? redirectUris.map((u) => u.uri) : [],
-      jwks,
-      jwksUri,
-    })
-    const firstOAuthError = Object.values(oauthErrors)[0]
-    if (firstOAuthError) {
-      showError(firstOAuthError)
+    if (metadata.error) {
+      showError(metadata.error)
       return
     }
 
     try {
       // Throws on unparseable JWKS JSON; reported like a failed save.
-      const config = buildConfig(capability, idleTimeout, absoluteTimeout)
+      const config = buildConfig(formData, capability)
 
       let targetClientId = clientId
 
@@ -240,19 +168,19 @@ export default function ClientAddOrUpdateForm() {
         client_type: formData.clientType as ClientType,
         domain: formData.domain ?? "",
         status: formData.status as ClientStatus,
-        branding_id: brandingId !== NO_BRANDING ? brandingId : undefined,
-        allow_registration: allowRegistration,
-        allow_magic_link: allowMagicLink,
+        branding_id: formData.brandingId !== NO_BRANDING ? formData.brandingId : undefined,
+        allow_registration: formData.allowRegistration,
+        allow_magic_link: formData.allowMagicLink,
         config,
         // Always sent, empty included: the server reads an omitted key as
         // "unchanged" and an empty string as "clear", so sending "" is the only way
         // to remove a logout URI.
-        backchannel_logout_uri: backchannelLogoutUri.trim(),
-        frontchannel_logout_uri: frontchannelLogoutUri.trim(),
-        backchannel_logout_session_required: backchannelLogoutSessionRequired,
-        dpop_required: dpopRequired,
+        backchannel_logout_uri: formData.backchannelLogoutUri.trim(),
+        frontchannel_logout_uri: formData.frontchannelLogoutUri.trim(),
+        backchannel_logout_session_required: formData.backchannelLogoutSessionRequired,
+        dpop_required: formData.dpopRequired,
         // "" unbinds; the server refuses a binding on a non-m2m client.
-        service_id: clientType === "m2m" && serviceId !== NO_SERVICE ? serviceId : "",
+        service_id: clientType === "m2m" && formData.serviceId !== NO_SERVICE ? formData.serviceId : "",
       }
 
       if (isEditing && clientId) {
@@ -279,9 +207,9 @@ export default function ClientAddOrUpdateForm() {
       if (targetClientId) {
         const list = (items: UriEntry[]) => items.map((item) => item.uri.trim()).filter(Boolean)
         const uris: ReplaceClientUrisRequest = {}
-        if (capability.showRedirectUris) uris.redirect_uri = list(redirectUris)
-        if (capability.showLogoutUrls) uris.logout_uri = list(allowedLogoutUrls)
-        if (capability.showCors) uris.cors_origin_uri = list(corsAllowedOrigins)
+        if (capability.showRedirectUris) uris.redirect_uri = list(formData.redirectUris)
+        if (capability.showLogoutUrls) uris.logout_uri = list(formData.allowedLogoutUrls)
+        if (capability.showCors) uris.cors_origin_uri = list(formData.corsAllowedOrigins)
         // A new client has no URIs yet, so an all-empty set needs no write.
         if (isEditing ? Object.keys(uris).length > 0 : Object.values(uris).some((l) => l.length > 0)) {
           try {
@@ -415,127 +343,131 @@ export default function ClientAddOrUpdateForm() {
           warningMessage={t("clients.form.systemWarning")}
         />
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-6" key={clientId || 'create'}>
-          {/* Basic Information */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">{t("clients.form.basicInfo.title")}</CardTitle>
-              <p className="text-sm text-muted-foreground">
-                {t("clients.form.basicInfo.description")}
-              </p>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <FormSlugField
-                label={t("clients.form.nameLabel")}
-                placeholder={t("clients.form.namePlaceholder")}
-                description={t("clients.form.nameDescription")}
-                sanitize={sanitizeClientName}
-                disabled={isSystemClient || isLoading}
-                error={errors.name?.message}
-                required
-                {...register("name")}
-              />
-
-              <FormInputField
-                label={t("clients.form.displayNameLabel")}
-                placeholder={t("clients.form.displayNamePlaceholder")}
-                description={t("clients.form.displayNameDescription")}
-                disabled={isSystemClient || isLoading}
-                error={errors.displayName?.message}
-                required
-                {...register("displayName")}
-              />
-
-              <div className="grid gap-4 md:grid-cols-2">
-                <Controller
-                  name="clientType"
-                  control={control}
-                  render={({ field }) => (
-                    <FormSelectField
-                      key={`clientType-${field.value || 'empty'}`}
-                      label={t("clients.header.clientType")}
-                      placeholder={t("clients.form.clientTypePlaceholder")}
-                      options={localizeOptions(CLIENT_TYPE_OPTIONS)}
-                      value={field.value}
-                      onValueChange={field.onChange}
-                      disabled={isSystemClient || isLoading}
-                      error={errors.clientType?.message}
-                      description={t("clients.form.clientTypeDescription")}
-                      required
-                    />
-                  )}
+        <FormProvider {...form}>
+          <form onSubmit={handleSubmit(onSubmit, onInvalid)} className="space-y-6" key={clientId || 'create'}>
+            {/* Basic Information */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">{t("clients.form.basicInfo.title")}</CardTitle>
+                <p className="text-sm text-muted-foreground">
+                  {t("clients.form.basicInfo.description")}
+                </p>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <FormSlugField
+                  label={t("clients.form.nameLabel")}
+                  placeholder={t("clients.form.namePlaceholder")}
+                  description={t("clients.form.nameDescription")}
+                  sanitize={sanitizeClientName}
+                  disabled={isSystemClient || isLoading}
+                  error={errors.name?.message}
+                  required
+                  {...register("name")}
                 />
 
-                <Controller
-                  name="status"
-                  control={control}
-                  render={({ field }) => (
-                    <FormSelectField
-                      key={`status-${field.value || 'empty'}`}
-                      label={t("clients.form.statusLabel")}
-                      placeholder={t("clients.form.statusPlaceholder")}
-                      options={statusOptions}
-                      value={field.value}
-                      onValueChange={field.onChange}
-                      disabled={isLoading}
-                      error={errors.status?.message}
-                      required
-                    />
-                  )}
+                <FormInputField
+                  label={t("clients.form.displayNameLabel")}
+                  placeholder={t("clients.form.displayNamePlaceholder")}
+                  description={t("clients.form.displayNameDescription")}
+                  disabled={isSystemClient || isLoading}
+                  error={errors.displayName?.message}
+                  required
+                  {...register("displayName")}
                 />
-              </div>
 
-              <p data-md-listing-nested className="rounded-md px-3 py-2 text-sm text-muted-foreground">
-                {t(capability.summaryKey)}
-              </p>
+                <div className="grid gap-4 md:grid-cols-2">
+                  <Controller
+                    name="clientType"
+                    control={control}
+                    render={({ field }) => (
+                      <FormSelectField
+                        key={`clientType-${field.value || 'empty'}`}
+                        label={t("clients.header.clientType")}
+                        placeholder={t("clients.form.clientTypePlaceholder")}
+                        options={localizeOptions(CLIENT_TYPE_OPTIONS)}
+                        value={field.value}
+                        onValueChange={(value) => {
+                          if (value !== field.value) applyClientTypeDefaults(value as ClientType)
+                          field.onChange(value)
+                        }}
+                        disabled={isSystemClient || isLoading}
+                        error={errors.clientType?.message}
+                        description={t("clients.form.clientTypeDescription")}
+                        required
+                      />
+                    )}
+                  />
 
-              <FormInputField
-                label={t("clients.header.domain")}
-                placeholder={t("clients.form.domainPlaceholder")}
-                description={t("clients.form.domainDescription")}
-                disabled={isLoading}
-                error={errors.domain?.message}
-                {...register("domain")}
-              />
+                  <Controller
+                    name="status"
+                    control={control}
+                    render={({ field }) => (
+                      <FormSelectField
+                        key={`status-${field.value || 'empty'}`}
+                        label={t("clients.form.statusLabel")}
+                        placeholder={t("clients.form.statusPlaceholder")}
+                        options={statusOptions}
+                        value={field.value}
+                        onValueChange={field.onChange}
+                        disabled={isLoading}
+                        error={errors.status?.message}
+                        required
+                      />
+                    )}
+                  />
+                </div>
 
-            </CardContent>
-          </Card>
+                <p data-md-listing-nested className="rounded-md px-3 py-2 text-sm text-muted-foreground">
+                  {t(capability.summaryKey)}
+                </p>
 
-          <ClientOAuthSections
-            state={clientFormState}
-            capability={capability}
-            clientType={clientType}
-            isLoading={isLoading}
-            isSystemClient={isSystemClient}
-          />
+                <FormInputField
+                  label={t("clients.header.domain")}
+                  placeholder={t("clients.form.domainPlaceholder")}
+                  description={t("clients.form.domainDescription")}
+                  disabled={isLoading}
+                  error={errors.domain?.message}
+                  {...register("domain")}
+                />
 
-          <ClientUriSections
-            state={clientFormState}
-            capability={capability}
-            isLoading={isLoading}
-            isSystemClient={isSystemClient}
-          />
+              </CardContent>
+            </Card>
 
-
-          {/* Form Actions */}
-          <FormErrorSummary errors={errors} />
-          <div className="flex justify-end gap-3">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => guard(() => navigate(backTo))}
-              disabled={isLoading}
-            >
-              {t("common.actions.cancel")}
-            </Button>
-            <FormSubmitButton
-              isSubmitting={isLoading}
-              disabled={isSystemClient}
-              submittingText={t("clients.form.saving")}
-              submitText={isEditing ? t("clients.form.update") : t("clients.form.createTitle")}
+            <ClientOAuthSections
+              capability={capability}
+              clientType={clientType}
+              isLoading={isLoading}
+              isSystemClient={isSystemClient}
             />
-          </div>
-        </form>
+
+            <ClientUriSections
+              metadata={metadata}
+              capability={capability}
+              isLoading={isLoading}
+              isSystemClient={isSystemClient}
+            />
+
+
+            {/* Form Actions */}
+            <FormErrorSummary errors={errors} />
+            <div className="flex justify-end gap-3">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => guard(() => navigate(backTo))}
+                disabled={isLoading}
+              >
+                {t("common.actions.cancel")}
+              </Button>
+              <FormSubmitButton
+                isSubmitting={isLoading}
+                disabled={isSystemClient}
+                submittingText={t("clients.form.saving")}
+                submitText={isEditing ? t("clients.form.update") : t("clients.form.createTitle")}
+              />
+            </div>
+          </form>
+        </FormProvider>
 
         <ConfirmationDialog
           open={isPromptOpen}

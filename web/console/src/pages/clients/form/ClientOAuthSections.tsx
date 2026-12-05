@@ -1,4 +1,5 @@
 import { Trans, useTranslation } from "react-i18next"
+import { useFormContext } from "react-hook-form"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Label } from "@/components/ui/label"
 import {
@@ -9,9 +10,18 @@ import {
   type SelectOption,
 } from "@/components/form"
 import { FormScopeField, FormSwitchSubContainer, FormUrlField } from "@/components/inputs"
+import { useBrandings } from "@/hooks/useBranding"
+import { useServices } from "@/hooks/useServices"
+import type { ClientFormData } from "@/lib/validations"
 import type { ClientType } from "@/services/api/clients/types"
 import { localizeOptions, type ClientTypeCapability } from "./clientTypeConfig"
-import { ID_TOKEN_ALG_INHERIT, REQUIRED_ACR_INHERIT, type ClientFormState } from "./useClientFormState"
+import {
+  ID_TOKEN_ALG_INHERIT,
+  NO_BRANDING,
+  NO_SERVICE,
+  REQUIRED_ACR_INHERIT,
+  useSetClientField,
+} from "./useClientForm"
 
 const ID_TOKEN_ALGS = ["RS256", "PS256"]
 
@@ -21,19 +31,20 @@ const JWKS_PLACEHOLDER = '{\n  "keys": [\n    { "kty": "RSA", "kid": "...", "n":
 
 /** OAuth flow, tokens, keys, service identity, logout and step-up cards of the client form (UIX-016). */
 export function ClientOAuthSections({
-  state,
   capability,
   clientType,
   isLoading,
   isSystemClient,
 }: {
-  state: ClientFormState
   capability: ClientTypeCapability
   clientType: ClientType
   isLoading: boolean
   isSystemClient: boolean
 }) {
   const { t } = useTranslation()
+  const { watch, formState: { errors } } = useFormContext<ClientFormData>()
+  const values = watch()
+  const set = useSetClientField()
   const idTokenAlgOptions: SelectOption[] = [
     { value: ID_TOKEN_ALG_INHERIT, label: t("clients.form.inheritTenantDefault") },
     ...ID_TOKEN_ALGS.map((alg) => ({ value: alg, label: alg })),
@@ -43,60 +54,54 @@ export function ClientOAuthSections({
     { value: "1", label: t("clients.information.acr1") },
     { value: "2", label: t("clients.form.stepUp.acr2Option") },
   ]
+  const { data: brandings } = useBrandings()
+  const brandingOptions: SelectOption[] = [
+    { value: NO_BRANDING, label: t("clients.form.brandingDefault") },
+    ...(brandings ?? []).map((b) => ({
+      value: b.branding_id,
+      label: b.is_active ? t("clients.form.brandingActive", { name: b.name }) : b.name,
+    })),
+  ]
+  // The service this client authenticates AS. Only meaningful for m2m: binding is
+  // what makes the token carry `svc`, the principal the policy bundle resolves.
+  const { data: servicesData } = useServices({ page: 1, limit: 100 })
+  const serviceOptions: SelectOption[] = [
+    { value: NO_SERVICE, label: t("clients.form.serviceIdentity.none") },
+    ...(servicesData?.rows ?? []).map((service: { service_id: string; name: string; display_name?: string }) => ({
+      value: service.service_id,
+      label: service.display_name || service.name,
+    })),
+  ]
   const {
     grantTypes,
-    setGrantTypes,
     responseTypes,
-    setResponseTypes,
     tokenEndpointAuthMethod,
-    setTokenEndpointAuthMethod,
     allowedScopes,
-    setAllowedScopes,
     requireConsent,
-    setRequireConsent,
     pkceRequired,
-    setPkceRequired,
     accessTokenLifetime,
-    setAccessTokenLifetime,
     refreshTokenLifetime,
-    setRefreshTokenLifetime,
     allowRegistration,
-    setAllowRegistration,
     allowMagicLink,
-    setAllowMagicLink,
     brandingId,
-    setBrandingId,
-    brandingOptions,
     refreshTokenRotation,
-    setRefreshTokenRotation,
     multiResourceRefreshToken,
-    setMultiResourceRefreshToken,
     serviceId,
-    setServiceId,
-    serviceOptions,
     dpopRequired,
-    setDpopRequired,
     backchannelLogoutUri,
-    setBackchannelLogoutUri,
     frontchannelLogoutUri,
-    setFrontchannelLogoutUri,
     backchannelLogoutSessionRequired,
-    setBackchannelLogoutSessionRequired,
     jwks,
-    setJwks,
     jwksUri,
-    setJwksUri,
     requiredAcr,
-    setRequiredAcr,
     idTokenAlg,
-    setIdTokenAlg,
     sessionIdleTimeout,
-    setSessionIdleTimeout,
     sessionAbsoluteTimeout,
-    setSessionAbsoluteTimeout,
-    markDirty,
-    toggleConfigValue,
-  } = state
+  } = values
+  const toggle = (name: "grantTypes" | "responseTypes", value: string) => {
+    const selected = values[name]
+    set(name, selected.includes(value) ? selected.filter((item) => item !== value) : [...selected, value])
+  }
   const pkceForced = capability.pkce === "required"
   // Shown for private_key_jwt (which cannot authenticate without keys) and whenever
   // keys are already registered, so they stay visible and removable.
@@ -128,7 +133,7 @@ export function ClientOAuthSections({
                   id={`grant-${option.value}`}
                   label={option.label}
                   checked={grantTypes.includes(option.value)}
-                  onCheckedChange={() => toggleConfigValue(option.value, grantTypes, setGrantTypes)}
+                  onCheckedChange={() => toggle("grantTypes", option.value)}
                   disabled={isSystemClient || isLoading}
                 />
               ))}
@@ -148,7 +153,7 @@ export function ClientOAuthSections({
                   id="response-code"
                   label={t("clients.form.oauth.code")}
                   checked={responseTypes.includes("code")}
-                  onCheckedChange={() => toggleConfigValue("code", responseTypes, setResponseTypes)}
+                  onCheckedChange={() => toggle("responseTypes", "code")}
                   disabled={isSystemClient || isLoading}
                 />
               </div>
@@ -160,7 +165,8 @@ export function ClientOAuthSections({
             placeholder={t("clients.form.oauth.authMethodPlaceholder")}
             options={localizeOptions(capability.authMethodOptions)}
             value={tokenEndpointAuthMethod}
-            onValueChange={(value) => { markDirty(); setTokenEndpointAuthMethod(value) }}
+            onValueChange={(value) => set("tokenEndpointAuthMethod", value)}
+            error={errors.tokenEndpointAuthMethod?.message}
             disabled={isSystemClient || isLoading || capability.isPublic}
             description={capability.isPublic
               ? t("clients.form.oauth.authMethodPublic")
@@ -172,7 +178,8 @@ export function ClientOAuthSections({
             label={t("clients.form.oauth.scopes")}
             placeholder={t("clients.form.oauth.scopesPlaceholder")}
             value={allowedScopes}
-            onValueChange={(value) => { markDirty(); setAllowedScopes(value) }}
+            onValueChange={(value) => set("allowedScopes", value)}
+            error={errors.allowedScopes?.message}
             disabled={isSystemClient || isLoading}
             description={t("clients.form.oauth.scopesDescription")}
           />
@@ -183,7 +190,7 @@ export function ClientOAuthSections({
               label={t("clients.form.oauth.requireConsent")}
               description={t("clients.form.oauth.requireConsentDescription")}
               checked={requireConsent}
-              onCheckedChange={(checked) => { markDirty(); setRequireConsent(checked) }}
+              onCheckedChange={(checked) => set("requireConsent", checked)}
               disabled={isSystemClient || isLoading}
             />
 
@@ -193,7 +200,7 @@ export function ClientOAuthSections({
                 placeholder={t("clients.form.oauth.brandingPlaceholder")}
                 options={brandingOptions}
                 value={brandingId}
-                onValueChange={(value) => { markDirty(); setBrandingId(value) }}
+                onValueChange={(value) => set("brandingId", value)}
                 disabled={isLoading}
                 description={t("clients.form.oauth.brandingDescription")}
               />
@@ -204,7 +211,7 @@ export function ClientOAuthSections({
               label={t("clients.header.allowRegistration")}
               description={t("clients.form.oauth.allowRegistrationDescription")}
               checked={allowRegistration}
-              onCheckedChange={(checked) => { markDirty(); setAllowRegistration(checked) }}
+              onCheckedChange={(checked) => set("allowRegistration", checked)}
               disabled={isLoading}
             />
 
@@ -213,7 +220,7 @@ export function ClientOAuthSections({
               label={t("clients.form.oauth.magicLink")}
               description={t("clients.form.oauth.magicLinkDescription")}
               checked={allowMagicLink}
-              onCheckedChange={(checked) => { markDirty(); setAllowMagicLink(checked) }}
+              onCheckedChange={(checked) => set("allowMagicLink", checked)}
               disabled={isLoading}
             />
 
@@ -225,7 +232,7 @@ export function ClientOAuthSections({
                   ? t("clients.form.oauth.pkceForced")
                   : t("clients.form.oauth.pkceOptional")}
                 checked={pkceForced ? true : pkceRequired}
-                onCheckedChange={(checked) => { markDirty(); setPkceRequired(checked) }}
+                onCheckedChange={(checked) => set("pkceRequired", checked)}
                 disabled={pkceForced || isSystemClient || isLoading}
               />
             )}
@@ -249,7 +256,8 @@ export function ClientOAuthSections({
               min={300}
               max={86400}
               value={accessTokenLifetime}
-              onChange={(e) => { markDirty(); setAccessTokenLifetime(parseInt(e.target.value) || 3600) }}
+              onChange={(e) => set("accessTokenLifetime", parseInt(e.target.value) || 3600)}
+              error={errors.accessTokenLifetime?.message}
               disabled={isLoading}
               description={t("clients.form.tokens.accessLifetimeCurrent", { hours: String(accessTokenLifetime / 3600) })}
             />
@@ -259,7 +267,8 @@ export function ClientOAuthSections({
               type="number"
               min={3600}
               value={refreshTokenLifetime}
-              onChange={(e) => { markDirty(); setRefreshTokenLifetime(parseInt(e.target.value) || 604800) }}
+              onChange={(e) => set("refreshTokenLifetime", parseInt(e.target.value) || 604800)}
+              error={errors.refreshTokenLifetime?.message}
               disabled={isLoading}
               description={t("clients.form.tokens.refreshLifetimeCurrent", { days: String(refreshTokenLifetime / 86400) })}
             />
@@ -270,7 +279,7 @@ export function ClientOAuthSections({
             label={t("clients.form.tokens.rotation")}
             description={t("clients.form.tokens.rotationDescription")}
             checked={refreshTokenRotation}
-            onCheckedChange={(checked) => { markDirty(); setRefreshTokenRotation(checked) }}
+            onCheckedChange={(checked) => set("refreshTokenRotation", checked)}
             disabled={isLoading}
           />
 
@@ -279,7 +288,7 @@ export function ClientOAuthSections({
             label={t("clients.form.tokens.mrrt")}
             description={t("clients.form.tokens.mrrtDescription")}
             checked={multiResourceRefreshToken}
-            onCheckedChange={(checked) => { markDirty(); setMultiResourceRefreshToken(checked) }}
+            onCheckedChange={(checked) => set("multiResourceRefreshToken", checked)}
             disabled={isLoading}
           />
         </CardContent>
@@ -301,7 +310,8 @@ export function ClientOAuthSections({
               placeholder={t("clients.form.keys.jwksUrlPlaceholder")}
               description={t("clients.form.keys.jwksUrlDescription")}
               value={jwksUri}
-              onChange={(e) => { markDirty(); setJwksUri(e.target.value) }}
+              onChange={(e) => set("jwksUri", e.target.value)}
+              error={errors.jwksUri?.message}
               disabled={isLoading || !!jwks.trim()}
             />
 
@@ -312,7 +322,8 @@ export function ClientOAuthSections({
               placeholder={JWKS_PLACEHOLDER}
               description={t("clients.form.keys.inlineJwksDescription")}
               value={jwks}
-              onChange={(e) => { markDirty(); setJwks(e.target.value) }}
+              onChange={(e) => set("jwks", e.target.value)}
+              error={errors.jwks?.message}
               disabled={isLoading || !!jwksUri.trim()}
             />
           </CardContent>
@@ -334,7 +345,7 @@ export function ClientOAuthSections({
               placeholder={t("clients.form.serviceIdentity.none")}
               options={serviceOptions}
               value={serviceId}
-              onValueChange={(value) => { markDirty(); setServiceId(value) }}
+              onValueChange={(value) => set("serviceId", value)}
               disabled={isSystemClient || isLoading}
               description={t("clients.form.serviceIdentity.fieldDescription")}
             />
@@ -357,7 +368,7 @@ export function ClientOAuthSections({
             label={t("clients.form.logout.dpop")}
             description={t("clients.form.logout.dpopDescription")}
             checked={dpopRequired}
-            onCheckedChange={(checked) => { markDirty(); setDpopRequired(checked) }}
+            onCheckedChange={(checked) => set("dpopRequired", checked)}
             disabled={isSystemClient || isLoading}
           />
 
@@ -366,7 +377,7 @@ export function ClientOAuthSections({
             placeholder={t("clients.form.logout.backchannelPlaceholder")}
             description={t("clients.form.logout.backchannelDescription")}
             value={backchannelLogoutUri}
-            onChange={(e) => { markDirty(); setBackchannelLogoutUri(e.target.value) }}
+            onChange={(e) => set("backchannelLogoutUri", e.target.value)}
             disabled={isLoading}
           />
 
@@ -375,7 +386,8 @@ export function ClientOAuthSections({
             label={t("clients.form.logout.sessionRequired")}
             description={t("clients.form.logout.sessionRequiredDescription")}
             checked={backchannelLogoutSessionRequired}
-            onCheckedChange={(checked) => { markDirty(); setBackchannelLogoutSessionRequired(checked) }}
+            onCheckedChange={(checked) => set("backchannelLogoutSessionRequired", checked)}
+            error={errors.backchannelLogoutSessionRequired?.message}
             disabled={isLoading || !backchannelLogoutUri.trim()}
           />
 
@@ -384,7 +396,7 @@ export function ClientOAuthSections({
             placeholder={t("clients.form.logout.frontchannelPlaceholder")}
             description={t("clients.form.logout.frontchannelDescription")}
             value={frontchannelLogoutUri}
-            onChange={(e) => { markDirty(); setFrontchannelLogoutUri(e.target.value) }}
+            onChange={(e) => set("frontchannelLogoutUri", e.target.value)}
             disabled={isLoading}
           />
         </CardContent>
@@ -404,7 +416,7 @@ export function ClientOAuthSections({
             placeholder={t("clients.form.inheritTenantDefault")}
             options={requiredAcrOptions}
             value={requiredAcr}
-            onValueChange={(value) => { markDirty(); setRequiredAcr(value) }}
+            onValueChange={(value) => set("requiredAcr", value)}
             disabled={isSystemClient || isLoading}
             description={t("clients.form.stepUp.acrDescription")}
           />
@@ -414,7 +426,7 @@ export function ClientOAuthSections({
             placeholder={t("clients.form.inheritTenantDefault")}
             options={idTokenAlgOptions}
             value={idTokenAlg}
-            onValueChange={(value) => { markDirty(); setIdTokenAlg(value) }}
+            onValueChange={(value) => set("idTokenAlg", value)}
             disabled={isSystemClient || isLoading}
             description={t("clients.form.stepUp.idTokenAlgDescription")}
           />
@@ -425,7 +437,8 @@ export function ClientOAuthSections({
               type="number"
               min={1}
               value={sessionIdleTimeout}
-              onChange={(e) => { markDirty(); setSessionIdleTimeout(e.target.value) }}
+              onChange={(e) => set("sessionIdleTimeout", e.target.value)}
+              error={errors.sessionIdleTimeout?.message}
               placeholder={t("clients.form.inheritTenantDefault")}
               disabled={isSystemClient || isLoading}
               description={t("clients.form.stepUp.idleTimeoutDescription")}
@@ -436,7 +449,8 @@ export function ClientOAuthSections({
               type="number"
               min={1}
               value={sessionAbsoluteTimeout}
-              onChange={(e) => { markDirty(); setSessionAbsoluteTimeout(e.target.value) }}
+              onChange={(e) => set("sessionAbsoluteTimeout", e.target.value)}
+              error={errors.sessionAbsoluteTimeout?.message}
               placeholder={t("clients.form.inheritTenantDefault")}
               disabled={isSystemClient || isLoading}
               description={t("clients.form.stepUp.absoluteTimeoutDescription")}

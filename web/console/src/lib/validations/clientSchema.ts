@@ -17,6 +17,7 @@
 
 import * as yup from 'yup'
 import i18n, { lazyT } from '@/i18n'
+import { getClientTypeCapability } from '@/pages/clients/form/clientTypeConfig'
 
 // ─── Enumerations (mirror the DB CHECK constraints) ─────────────────────────
 
@@ -124,6 +125,34 @@ export function validateRedirectUri(
 }
 
 // ─── The form schema ────────────────────────────────────────────────────────
+//
+// One schema for the whole client form (UIX-016): the identity fields, and the
+// OAuth, token, key, logout and session settings whose cross-field rules mirror
+// ValidateClientOAuthMatrix and the DB CHECK constraints. Where a field has more
+// than one rule, the first failing one is shown, so the rules are declared in the
+// order of precedence the server's messages have.
+//
+// Deliberately NOT enforced: "an authorization_code client must have at least
+// one redirect URI". It is true at runtime (MatchClientRedirectURI fails closed),
+// but the form saves URIs in a second step after the client exists, so blocking
+// creation on it would make that workflow impossible. What matters for security
+// is the FORMAT of any URI that is provided, which is enforced below.
+
+/** Scopes as the operator typed them: comma- or space-separated. */
+const scopeList = (raw: string): string[] =>
+  raw.split(/[\s,]+/).map((scope) => scope.trim()).filter(Boolean)
+
+/** An optional seconds field: blank means "inherit the tenant policy". */
+export const optionalSeconds = (raw: string): number | null =>
+  raw.trim() === '' ? null : Number(raw)
+
+const isBlankOrSeconds = (raw: string) => {
+  const seconds = optionalSeconds(raw)
+  return seconds === null || Number.isFinite(seconds)
+}
+
+/** A repeatable URI list (redirect, logout, web origins). */
+const uriListSchema = yup.array(yup.object({ uri: yup.string().defined() })).defined()
 
 export const clientSchema = yup.object({
   name: yup
@@ -159,135 +188,152 @@ export const clientSchema = yup.object({
     .string()
     .required(lazyT('validation.client.statusRequired'))
     .oneOf(['active', 'inactive'], lazyT('validation.client.statusInvalid')),
+
+  // ── OAuth flow ──
+  grantTypes: yup
+    .array(yup.string().defined())
+    .defined()
+    .test('authorization-code-m2m', lazyT('validation.client.authorizationCodeM2m'), function (grants) {
+      return !(grants.includes('authorization_code') && this.parent.clientType === 'm2m')
+    })
+    .test('client-credentials-public', lazyT('validation.client.clientCredentialsPublic'), function (grants) {
+      return !(grants.includes('client_credentials') && isPublicClientType(this.parent.clientType))
+    })
+    // "none" would let anyone holding the public client ID mint tokens.
+    .test('client-credentials-none', lazyT('validation.client.clientCredentialsNone'), function (grants) {
+      return !(
+        grants.includes('client_credentials') &&
+        !isPublicClientType(this.parent.clientType) &&
+        this.parent.tokenEndpointAuthMethod === 'none'
+      )
+    })
+    .min(1, lazyT('validation.client.grantTypesRequired')),
+  responseTypes: yup
+    .array(yup.string().defined())
+    .defined()
+    .test('response-types-required', lazyT('validation.client.responseTypesRequired'), function (types) {
+      return !getClientTypeCapability(this.parent.clientType).showResponseTypes || types.length > 0
+    }),
+  tokenEndpointAuthMethod: yup
+    .string()
+    .defined()
+    .required(lazyT('validation.client.authMethodRequired'))
+    // client_id is public, so "none" on a confidential client leaves the token endpoint open.
+    .test('none-confidential', lazyT('validation.client.authMethodNoneConfidential'), function (method) {
+      return !(method === 'none' && !isPublicClientType(this.parent.clientType))
+    })
+    .test('secret-public', lazyT('validation.client.authMethodSecretPublic'), function (method) {
+      return !(authMethodRequiresSecret(method) && isPublicClientType(this.parent.clientType))
+    }),
+  allowedScopes: yup
+    .string()
+    .defined()
+    .test('client-credentials-scopes', lazyT('validation.client.allowedScopesClientCredentials'), function (raw) {
+      return !(this.parent.grantTypes?.includes('client_credentials') && scopeList(raw).length === 0)
+    })
+    // A wildcard scope ("*", "*:*") is refused by the server (ECO-019,
+    // internal/client/client_matrix.go): resource servers read it as every permission.
+    .test('no-wildcard', function (raw) {
+      const wildcard = scopeList(raw).find((scope) => scope.includes('*') && scope.replace(/^[*:]+|[*:]+$/g, '') === '')
+      return wildcard === undefined ||
+        this.createError({ message: i18n.t('validation.client.allowedScopesWildcard', { scope: wildcard }) })
+    }),
+  requireConsent: yup.boolean().defined(),
+  pkceRequired: yup.boolean().defined(),
+  allowRegistration: yup.boolean().defined(),
+  allowMagicLink: yup.boolean().defined(),
+  brandingId: yup.string().defined(),
+
+  // ── Tokens (chk_clients_token_ttl_order) ──
+  accessTokenLifetime: yup
+    .number()
+    .defined()
+    .moreThan(0, lazyT('validation.client.accessTokenTtlPositive')),
+  refreshTokenLifetime: yup
+    .number()
+    .defined()
+    // A refresh token shorter than the access token can never be used.
+    .test('refresh-after-access', lazyT('validation.client.refreshTokenTtlOrder'), function (ttl) {
+      return ttl >= this.parent.accessTokenLifetime
+    })
+    .moreThan(0, lazyT('validation.client.refreshTokenTtlPositive')),
+  refreshTokenRotation: yup.boolean().defined(),
+  multiResourceRefreshToken: yup.boolean().defined(),
+
+  // ── Keys (validateAdvancedClientConfig, the private_key_jwt arm of the matrix) ──
+  jwks: yup
+    .string()
+    .defined()
+    // RFC 7591 §2: with both set, which source verifies an assertion depends on
+    // lookup order rather than on intent.
+    .test('one-key-source', lazyT('validation.client.jwksBoth'), function (jwks) {
+      return !(jwks.trim() && this.parent.jwksUri.trim())
+    })
+    // Without keys the token endpoint rejects every client assertion.
+    .test('keys-for-private-key-jwt', lazyT('validation.client.jwksRequired'), function (jwks) {
+      return this.parent.tokenEndpointAuthMethod !== 'private_key_jwt' || !!jwks.trim() || !!this.parent.jwksUri.trim()
+    })
+    .test('jwks-shape', function (jwks) {
+      const reason = jwks.trim() ? describeInvalidJwks(jwks.trim()) : null
+      return reason === null || this.createError({ message: reason })
+    }),
+  jwksUri: yup
+    .string()
+    .defined()
+    .test('jwks-uri', function (raw) {
+      // Both sources set is reported on the JWK Set alone.
+      const uri = raw.trim()
+      const reason = uri && !this.parent.jwks.trim() ? describeInvalidJwksUri(uri) : null
+      return reason === null || this.createError({ message: reason })
+    }),
+
+  // ── Service identity, token binding and logout ──
+  serviceId: yup.string().defined(),
+  dpopRequired: yup.boolean().defined(),
+  backchannelLogoutUri: yup.string().defined(),
+  // A session requirement is meaningless without an endpoint to notify.
+  backchannelLogoutSessionRequired: yup
+    .boolean()
+    .defined()
+    .test('needs-backchannel-uri', lazyT('validation.client.backchannelLogoutUriRequired'), function (required) {
+      return !required || !!this.parent.backchannelLogoutUri.trim()
+    }),
+  frontchannelLogoutUri: yup.string().defined(),
+
+  // ── Step-up and session overrides (chk_clients_session_timeout_order) ──
+  requiredAcr: yup.string().defined(),
+  idTokenAlg: yup.string().defined(),
+  sessionIdleTimeout: yup
+    .string()
+    .defined()
+    .test('seconds', lazyT('validation.client.sessionIdleTimeoutNumber'), isBlankOrSeconds),
+  sessionAbsoluteTimeout: yup
+    .string()
+    .defined()
+    .test('seconds', lazyT('validation.client.sessionAbsoluteTimeoutNumber'), isBlankOrSeconds)
+    .test('absolute-after-idle', lazyT('validation.client.sessionAbsoluteTimeoutOrder'), function (raw) {
+      const idle = optionalSeconds(this.parent.sessionIdleTimeout)
+      const absolute = optionalSeconds(raw)
+      return idle === null || absolute === null || Number.isNaN(idle) || absolute >= idle
+    }),
+
+  // ── Application URIs ──
+  // Redirect URIs follow per-type rules: a mobile app may use a private-use
+  // scheme or an ephemeral loopback port; a browser client must use https.
+  redirectUris: uriListSchema.test('redirect-uris', function (entries) {
+    const clientType = this.parent.clientType
+    if (!getClientTypeCapability(clientType).showRedirectUris) return true
+    for (const { uri } of entries) {
+      const reason = uri.trim() ? validateRedirectUri(clientType, uri) : null
+      if (reason) return this.createError({ message: reason })
+    }
+    return true
+  }),
+  allowedLogoutUrls: uriListSchema,
+  corsAllowedOrigins: uriListSchema,
 })
 
 export type ClientFormData = yup.InferType<typeof clientSchema>
-
-// ─── Cross-field OAuth rules ────────────────────────────────────────────────
-//
-// These fields are held in component state rather than react-hook-form, so they
-// cannot be validated by the resolver above. They are validated here instead and
-// called explicitly at submit, which keeps every rule in one file alongside the
-// backend references — the alternative (rules scattered as ad-hoc checks in the
-// submit handler) is how the FE and BE drifted apart in the first place.
-
-export interface ClientOAuthConfigValues {
-  clientType?: string
-  tokenEndpointAuthMethod?: string
-  grantTypes?: string[]
-  allowedScopes?: string[]
-  accessTokenTtl?: number
-  refreshTokenTtl?: number
-  sessionIdleTimeout?: number
-  sessionAbsoluteTimeout?: number
-  backchannelLogoutUri?: string
-  backchannelLogoutSessionRequired?: boolean
-  redirectUris?: string[]
-  /** Inline JWK Set, as the operator typed it. Verified for shape, not for keys. */
-  jwks?: string
-  jwksUri?: string
-}
-
-/**
- * Returns a message per invalid field, or an empty object when the combination is
- * valid. Mirrors ValidateClientOAuthMatrix and the DB CHECK constraints, so the
- * operator sees the same verdict the server would give — before saving.
- */
-export function validateClientOAuthConfig(
-  v: ClientOAuthConfigValues
-): Record<string, string> {
-  const errors: Record<string, string> = {}
-  const publicClient = isPublicClientType(v.clientType)
-  const method = v.tokenEndpointAuthMethod
-  const grants = v.grantTypes ?? []
-
-  // "none" means no credential, which only a client incapable of holding one may
-  // use — client_id is public, so anything else leaves the token endpoint open.
-  if (method === 'none' && !publicClient) {
-    errors.tokenEndpointAuthMethod = i18n.t('validation.client.authMethodNoneConfidential')
-  }
-  if (authMethodRequiresSecret(method) && publicClient) {
-    errors.tokenEndpointAuthMethod = i18n.t('validation.client.authMethodSecretPublic')
-  }
-  if (!method) {
-    errors.tokenEndpointAuthMethod = i18n.t('validation.client.authMethodRequired')
-  }
-
-  if (grants.length === 0) {
-    errors.grantTypes = i18n.t('validation.client.grantTypesRequired')
-  }
-  if (grants.includes('client_credentials')) {
-    if (publicClient) {
-      errors.grantTypes = i18n.t('validation.client.clientCredentialsPublic')
-    } else if (method === 'none') {
-      errors.grantTypes = i18n.t('validation.client.clientCredentialsNone')
-    }
-    if ((v.allowedScopes?.length ?? 0) === 0) {
-      errors.allowedScopes = i18n.t('validation.client.allowedScopesClientCredentials')
-    }
-  }
-  // A wildcard scope ("*", "*:*") is refused by the server (ECO-019,
-  // internal/client/client_matrix.go): resource servers read it as every permission.
-  const wildcard = v.allowedScopes?.find((scope) => {
-    const t = scope.trim()
-    return t.includes('*') && t.replace(/^[*:]+|[*:]+$/g, '') === ''
-  })
-  if (wildcard !== undefined && !errors.allowedScopes) {
-    errors.allowedScopes = i18n.t('validation.client.allowedScopesWildcard', { scope: wildcard })
-  }
-  if (grants.includes('authorization_code') && v.clientType === 'm2m') {
-    errors.grantTypes = i18n.t('validation.client.authorizationCodeM2m')
-  }
-
-  // Mirrors chk_clients_token_ttl_order and chk_clients_session_timeout_order.
-  if (v.accessTokenTtl != null && v.accessTokenTtl <= 0) {
-    errors.accessTokenTtl = i18n.t('validation.client.accessTokenTtlPositive')
-  }
-  if (v.refreshTokenTtl != null && v.refreshTokenTtl <= 0) {
-    errors.refreshTokenTtl = i18n.t('validation.client.refreshTokenTtlPositive')
-  }
-  if (
-    v.accessTokenTtl != null &&
-    v.refreshTokenTtl != null &&
-    v.refreshTokenTtl < v.accessTokenTtl
-  ) {
-    errors.refreshTokenTtl = i18n.t('validation.client.refreshTokenTtlOrder')
-  }
-  if (
-    v.sessionIdleTimeout != null &&
-    v.sessionAbsoluteTimeout != null &&
-    v.sessionAbsoluteTimeout < v.sessionIdleTimeout
-  ) {
-    errors.sessionAbsoluteTimeout = i18n.t('validation.client.sessionAbsoluteTimeoutOrder')
-  }
-
-  // A session requirement is meaningless without an endpoint to notify.
-  if (v.backchannelLogoutSessionRequired && !v.backchannelLogoutUri?.trim()) {
-    errors.backchannelLogoutSessionRequired = i18n.t('validation.client.backchannelLogoutUriRequired')
-  }
-
-  // Redirect URIs follow per-type rules: a mobile app may use a private-use
-  // scheme or an ephemeral loopback port; a browser client must use https.
-  for (const uri of v.redirectUris ?? []) {
-    if (!uri.trim()) continue
-    const reason = validateRedirectUri(v.clientType, uri)
-    if (reason) {
-      errors.redirectUris = reason
-      break
-    }
-  }
-
-  Object.assign(errors, validateClientKeys(v))
-
-  // Deliberately NOT enforced here: "an authorization_code client must have at
-  // least one redirect URI". It is true at runtime — MatchClientRedirectURI fails
-  // closed with "no redirect URIs registered" — but the form creates URIs in a
-  // second step after the client exists, so blocking creation on it would make a
-  // legitimate two-phase workflow impossible. What matters for security is the
-  // FORMAT of any URI that is provided, which is enforced above.
-
-  return errors
-}
 
 /**
  * Private-key components that must never be pasted into a JWKS. A JWK Set is the
@@ -295,43 +341,6 @@ export function validateClientOAuthConfig(
  * signing key, which the server rejects and which would be a credential leak.
  */
 const JWK_PRIVATE_COMPONENTS = ['d', 'p', 'q', 'dp', 'dq', 'qi', 'k'] as const
-
-/**
- * Mirrors validateAdvancedClientConfig and the private_key_jwt arm of
- * ValidateClientOAuthMatrix. Without registered keys the token endpoint rejects
- * every client assertion, so a private_key_jwt client saved without them can never
- * authenticate — the server refuses the write, and this reports it before the round
- * trip.
- */
-export function validateClientKeys(v: ClientOAuthConfigValues): Record<string, string> {
-  const errors: Record<string, string> = {}
-  const jwks = v.jwks?.trim() ?? ''
-  const jwksUri = v.jwksUri?.trim() ?? ''
-
-  // RFC 7591 §2 — with both set, which source verifies an assertion depends on
-  // lookup order rather than on intent.
-  if (jwks && jwksUri) {
-    errors.jwks = i18n.t('validation.client.jwksBoth')
-    return errors
-  }
-
-  if (v.tokenEndpointAuthMethod === 'private_key_jwt' && !jwks && !jwksUri) {
-    errors.jwks = i18n.t('validation.client.jwksRequired')
-    return errors
-  }
-
-  if (jwks) {
-    const reason = describeInvalidJwks(jwks)
-    if (reason) errors.jwks = reason
-  }
-
-  if (jwksUri) {
-    const reason = describeInvalidJwksUri(jwksUri)
-    if (reason) errors.jwksUri = reason
-  }
-
-  return errors
-}
 
 function describeInvalidJwks(raw: string): string | null {
   let parsed: unknown

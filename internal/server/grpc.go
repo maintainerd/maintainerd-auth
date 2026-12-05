@@ -19,7 +19,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 	authv1 "github.com/maintainerd/maintainerd-auth/internal/platform/gen/go/maintainerd/auth"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
-	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/setup"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"github.com/maintainerd/maintainerd-auth/internal/tenant"
@@ -424,9 +423,6 @@ func (r userTenantResolver) GetByUUID(ctx context.Context, tenantUUID uuid.UUID)
 	if err != nil {
 		return nil, err
 	}
-	if err := assertGRPCCallerMayActOnTenant(ctx, t.TenantID); err != nil {
-		return nil, err
-	}
 	return &user.TenantServiceDataResult{
 		TenantID:    t.TenantID,
 		TenantUUID:  t.TenantUUID,
@@ -451,18 +447,5 @@ func (r federationTenantResolver) GetByUUID(ctx context.Context, tenantUUID uuid
 	if err != nil {
 		return 0, err
 	}
-	if err := assertGRPCCallerMayActOnTenant(ctx, t.TenantID); err != nil {
-		return 0, err
-	}
 	return t.TenantID, nil
-}
-
-// assertGRPCCallerMayActOnTenant is the gRPC tenant boundary for the handlers
-// whose resolver is wired here (user, user profile, workload identity
-// federation). The interceptor authorizes the ACTION against the token's own
-// tenant and never looks at the tenant named in the request, so without this a
-// principal holding user:read in tenant B could pass tenant A's UUID and read
-// A's users. The rule itself is middleware.GRPCAssertCallerMayActOnTenant.
-func assertGRPCCallerMayActOnTenant(ctx context.Context, targetTenantID int64) error {
-	return middleware.GRPCAssertCallerMayActOnTenant(ctx, targetTenantID)
 }

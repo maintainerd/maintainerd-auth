@@ -30,7 +30,7 @@ func NewUserGRPCHandler(tenantResolver TenantResolver, userService UserService) 
 }
 
 func (h *UserGRPCHandler) ListUsers(ctx context.Context, req *authv1.ListUsersRequest) (*authv1.ListUsersResponse, error) {
-	tenant, err := h.resolveTenant(ctx, req.GetTenantId())
+	tenant, err := grpcutil.ResolveTenant(ctx, req.GetTenantId(), h.tenantResolver.GetByUUID, tenantIDOf)
 	if err != nil {
 		return nil, err
 	}
@@ -61,7 +61,7 @@ func (h *UserGRPCHandler) ListUsers(ctx context.Context, req *authv1.ListUsersRe
 }
 
 func (h *UserGRPCHandler) GetUser(ctx context.Context, req *authv1.GetUserRequest) (*authv1.GetUserResponse, error) {
-	tenant, err := h.resolveTenant(ctx, req.GetTenantId())
+	tenant, err := grpcutil.ResolveTenant(ctx, req.GetTenantId(), h.tenantResolver.GetByUUID, tenantIDOf)
 	if err != nil {
 		return nil, err
 	}
@@ -81,7 +81,7 @@ func (h *UserGRPCHandler) GetUser(ctx context.Context, req *authv1.GetUserReques
 // indistinguishable from "another caller took this name" — so core cannot tell
 // its own duplicate from a race. The ledger returns the original response.
 func (h *UserGRPCHandler) CreateUser(ctx context.Context, req *authv1.CreateUserRequest) (*authv1.CreateUserResponse, error) {
-	tenant, err := h.resolveTenant(ctx, req.GetTenantId())
+	tenant, err := grpcutil.ResolveTenant(ctx, req.GetTenantId(), h.tenantResolver.GetByUUID, tenantIDOf)
 	if err != nil {
 		return nil, err
 	}
@@ -104,7 +104,7 @@ func (h *UserGRPCHandler) CreateUser(ctx context.Context, req *authv1.CreateUser
 }
 
 func (h *UserGRPCHandler) UpdateUser(ctx context.Context, req *authv1.UpdateUserRequest) (*authv1.UpdateUserResponse, error) {
-	tenant, err := h.resolveTenant(ctx, req.GetTenantId())
+	tenant, err := grpcutil.ResolveTenant(ctx, req.GetTenantId(), h.tenantResolver.GetByUUID, tenantIDOf)
 	if err != nil {
 		return nil, err
 	}
@@ -131,7 +131,7 @@ func (h *UserGRPCHandler) UpdateUser(ctx context.Context, req *authv1.UpdateUser
 }
 
 func (h *UserGRPCHandler) SetUserStatus(ctx context.Context, req *authv1.SetUserStatusRequest) (*authv1.SetUserStatusResponse, error) {
-	tenant, err := h.resolveTenant(ctx, req.GetTenantId())
+	tenant, err := grpcutil.ResolveTenant(ctx, req.GetTenantId(), h.tenantResolver.GetByUUID, tenantIDOf)
 	if err != nil {
 		return nil, err
 	}
@@ -154,7 +154,7 @@ func (h *UserGRPCHandler) SetUserStatus(ctx context.Context, req *authv1.SetUser
 }
 
 func (h *UserGRPCHandler) VerifyUserEmail(ctx context.Context, req *authv1.VerifyUserEmailRequest) (*authv1.VerifyUserEmailResponse, error) {
-	tenant, err := h.resolveTenant(ctx, req.GetTenantId())
+	tenant, err := grpcutil.ResolveTenant(ctx, req.GetTenantId(), h.tenantResolver.GetByUUID, tenantIDOf)
 	if err != nil {
 		return nil, err
 	}
@@ -174,7 +174,7 @@ func (h *UserGRPCHandler) VerifyUserEmail(ctx context.Context, req *authv1.Verif
 }
 
 func (h *UserGRPCHandler) VerifyUserPhone(ctx context.Context, req *authv1.VerifyUserPhoneRequest) (*authv1.VerifyUserPhoneResponse, error) {
-	tenant, err := h.resolveTenant(ctx, req.GetTenantId())
+	tenant, err := grpcutil.ResolveTenant(ctx, req.GetTenantId(), h.tenantResolver.GetByUUID, tenantIDOf)
 	if err != nil {
 		return nil, err
 	}
@@ -194,7 +194,7 @@ func (h *UserGRPCHandler) VerifyUserPhone(ctx context.Context, req *authv1.Verif
 }
 
 func (h *UserGRPCHandler) CompleteUserAccount(ctx context.Context, req *authv1.CompleteUserAccountRequest) (*authv1.CompleteUserAccountResponse, error) {
-	tenant, err := h.resolveTenant(ctx, req.GetTenantId())
+	tenant, err := grpcutil.ResolveTenant(ctx, req.GetTenantId(), h.tenantResolver.GetByUUID, tenantIDOf)
 	if err != nil {
 		return nil, err
 	}
@@ -210,7 +210,7 @@ func (h *UserGRPCHandler) CompleteUserAccount(ctx context.Context, req *authv1.C
 }
 
 func (h *UserGRPCHandler) DeleteUser(ctx context.Context, req *authv1.DeleteUserRequest) (*authv1.DeleteUserResponse, error) {
-	tenant, err := h.resolveTenant(ctx, req.GetTenantId())
+	tenant, err := grpcutil.ResolveTenant(ctx, req.GetTenantId(), h.tenantResolver.GetByUUID, tenantIDOf)
 	if err != nil {
 		return nil, err
 	}
@@ -230,7 +230,7 @@ func (h *UserGRPCHandler) DeleteUser(ctx context.Context, req *authv1.DeleteUser
 }
 
 func (h *UserGRPCHandler) ForceUserPasswordChange(ctx context.Context, req *authv1.ForceUserPasswordChangeRequest) (*authv1.ForceUserPasswordChangeResponse, error) {
-	tenant, err := h.resolveTenant(ctx, req.GetTenantId())
+	tenant, err := grpcutil.ResolveTenant(ctx, req.GetTenantId(), h.tenantResolver.GetByUUID, tenantIDOf)
 	if err != nil {
 		return nil, err
 	}
@@ -249,7 +249,7 @@ func (h *UserGRPCHandler) ForceUserPasswordChange(ctx context.Context, req *auth
 }
 
 func (h *UserGRPCHandler) ListUserRoles(ctx context.Context, req *authv1.ListUserRolesRequest) (*authv1.ListUserRolesResponse, error) {
-	tenant, err := h.resolveTenant(ctx, req.GetTenantId())
+	tenant, err := grpcutil.ResolveTenant(ctx, req.GetTenantId(), h.tenantResolver.GetByUUID, tenantIDOf)
 	if err != nil {
 		return nil, err
 	}
@@ -277,7 +277,7 @@ func (h *UserGRPCHandler) ListUserRoles(ctx context.Context, req *authv1.ListUse
 }
 
 func (h *UserGRPCHandler) ListUserIdentities(ctx context.Context, req *authv1.ListUserIdentitiesRequest) (*authv1.ListUserIdentitiesResponse, error) {
-	tenant, err := h.resolveTenant(ctx, req.GetTenantId())
+	tenant, err := grpcutil.ResolveTenant(ctx, req.GetTenantId(), h.tenantResolver.GetByUUID, tenantIDOf)
 	if err != nil {
 		return nil, err
 	}
@@ -305,7 +305,7 @@ func (h *UserGRPCHandler) ListUserIdentities(ctx context.Context, req *authv1.Li
 }
 
 func (h *UserGRPCHandler) AssignUserRoles(ctx context.Context, req *authv1.AssignUserRolesRequest) (*authv1.AssignUserRolesResponse, error) {
-	tenant, err := h.resolveTenant(ctx, req.GetTenantId())
+	tenant, err := grpcutil.ResolveTenant(ctx, req.GetTenantId(), h.tenantResolver.GetByUUID, tenantIDOf)
 	if err != nil {
 		return nil, err
 	}
@@ -343,7 +343,7 @@ func (h *UserGRPCHandler) AssignUserRoles(ctx context.Context, req *authv1.Assig
 }
 
 func (h *UserGRPCHandler) RemoveUserRole(ctx context.Context, req *authv1.RemoveUserRoleRequest) (*authv1.RemoveUserRoleResponse, error) {
-	tenant, err := h.resolveTenant(ctx, req.GetTenantId())
+	tenant, err := grpcutil.ResolveTenant(ctx, req.GetTenantId(), h.tenantResolver.GetByUUID, tenantIDOf)
 	if err != nil {
 		return nil, err
 	}
@@ -366,21 +366,8 @@ func (h *UserGRPCHandler) RemoveUserRole(ctx context.Context, req *authv1.Remove
 	return &authv1.RemoveUserRoleResponse{User: toUserProto(result)}, nil
 }
 
-// resolveTenant resolves the request's tenant. The resolver wired in
-// internal/server also enforces the tenant boundary (a token acts on its own
-// tenant unless it belongs to the system tenant); the interceptor only checks
-// the permission against the token's tenant.
-func (h *UserGRPCHandler) resolveTenant(ctx context.Context, tenantUUID string) (*TenantServiceDataResult, error) {
-	parsed, err := grpcutil.ParseUUID(tenantUUID, "Tenant UUID")
-	if err != nil {
-		return nil, err
-	}
-	result, err := h.tenantResolver.GetByUUID(ctx, parsed)
-	if err != nil {
-		return nil, apperror.ToGRPCError(err)
-	}
-	return result, nil
-}
+// tenantIDOf is the tenant id grpcutil.ResolveTenant checks the boundary on.
+func tenantIDOf(t *TenantServiceDataResult) int64 { return t.TenantID }
 
 // grpcStatusToValidate lets gRPC create/update omit status as it always could
 // (the service keeps today's behaviour), while a sent status must be in the

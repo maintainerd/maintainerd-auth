@@ -11,6 +11,7 @@ import (
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	authv1 "github.com/maintainerd/maintainerd-auth/internal/platform/gen/go/maintainerd/auth"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/pagination"
 )
 
@@ -25,6 +26,27 @@ func ParseUUID(value, label string) (uuid.UUID, error) {
 		return uuid.Nil, apperror.ToGRPCError(apperror.NewValidation("Invalid " + label))
 	}
 	return parsed, nil
+}
+
+// ResolveTenant is the one way a gRPC handler turns the request's tenant_id
+// into a tenant: parse it, look it up, then apply the gRPC tenant boundary
+// (middleware.GRPCAssertCallerMayActOnTenant). The interceptor authorizes the
+// action against the token's own tenant only, so skipping the boundary would
+// let tenant B's token act on tenant A.
+func ResolveTenant[T any](ctx context.Context, tenantUUID string, lookup func(context.Context, uuid.UUID) (T, error), tenantID func(T) int64) (T, error) {
+	var zero T
+	parsed, err := ParseUUID(tenantUUID, "Tenant UUID")
+	if err != nil {
+		return zero, err
+	}
+	result, err := lookup(ctx, parsed)
+	if err != nil {
+		return zero, apperror.ToGRPCError(err)
+	}
+	if err := middleware.GRPCAssertCallerMayActOnTenant(ctx, tenantID(result)); err != nil {
+		return zero, err
+	}
+	return result, nil
 }
 
 // ParseUUIDs is ParseUUID for every element of a repeated field.

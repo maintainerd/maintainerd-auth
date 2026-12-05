@@ -3,11 +3,9 @@ package iam
 import (
 	"context"
 
-	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	authv1 "github.com/maintainerd/maintainerd-auth/internal/platform/gen/go/maintainerd/auth"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/grpcutil"
-	"github.com/maintainerd/maintainerd-auth/internal/tenant"
 )
 
 type APIGRPCHandler struct {
@@ -21,7 +19,7 @@ func NewAPIGRPCHandler(tenantService TenantResolver, apiService APIService) *API
 }
 
 func (h *APIGRPCHandler) ListAPIs(ctx context.Context, req *authv1.ListAPIsRequest) (*authv1.ListAPIsResponse, error) {
-	scope, err := h.resolveTenant(ctx, req.GetTenantId())
+	scope, err := resolveIAMTenant(ctx, h.tenantService, req.GetTenantId())
 	if err != nil {
 		return nil, err
 	}
@@ -73,7 +71,7 @@ func (h *APIGRPCHandler) ListAPIs(ctx context.Context, req *authv1.ListAPIsReque
 }
 
 func (h *APIGRPCHandler) GetAPI(ctx context.Context, req *authv1.GetAPIRequest) (*authv1.GetAPIResponse, error) {
-	scope, id, err := h.resolveTenantAndUUID(ctx, req.GetTenantId(), req.GetApiId(), "API UUID")
+	scope, id, err := resolveIAMTenantAndUUID(ctx, h.tenantService, req.GetTenantId(), req.GetApiId(), "API UUID")
 	if err != nil {
 		return nil, err
 	}
@@ -85,7 +83,7 @@ func (h *APIGRPCHandler) GetAPI(ctx context.Context, req *authv1.GetAPIRequest) 
 }
 
 func (h *APIGRPCHandler) CreateAPI(ctx context.Context, req *authv1.CreateAPIRequest) (*authv1.CreateAPIResponse, error) {
-	scope, err := h.resolveTenant(ctx, req.GetTenantId())
+	scope, err := resolveIAMTenant(ctx, h.tenantService, req.GetTenantId())
 	if err != nil {
 		return nil, err
 	}
@@ -103,7 +101,7 @@ func (h *APIGRPCHandler) CreateAPI(ctx context.Context, req *authv1.CreateAPIReq
 }
 
 func (h *APIGRPCHandler) UpdateAPI(ctx context.Context, req *authv1.UpdateAPIRequest) (*authv1.UpdateAPIResponse, error) {
-	scope, id, err := h.resolveTenantAndUUID(ctx, req.GetTenantId(), req.GetApiId(), "API UUID")
+	scope, id, err := resolveIAMTenantAndUUID(ctx, h.tenantService, req.GetTenantId(), req.GetApiId(), "API UUID")
 	if err != nil {
 		return nil, err
 	}
@@ -119,7 +117,7 @@ func (h *APIGRPCHandler) UpdateAPI(ctx context.Context, req *authv1.UpdateAPIReq
 }
 
 func (h *APIGRPCHandler) SetAPIStatus(ctx context.Context, req *authv1.SetAPIStatusRequest) (*authv1.SetAPIStatusResponse, error) {
-	scope, id, err := h.resolveTenantAndUUID(ctx, req.GetTenantId(), req.GetApiId(), "API UUID")
+	scope, id, err := resolveIAMTenantAndUUID(ctx, h.tenantService, req.GetTenantId(), req.GetApiId(), "API UUID")
 	if err != nil {
 		return nil, err
 	}
@@ -135,7 +133,7 @@ func (h *APIGRPCHandler) SetAPIStatus(ctx context.Context, req *authv1.SetAPISta
 }
 
 func (h *APIGRPCHandler) DeleteAPI(ctx context.Context, req *authv1.DeleteAPIRequest) (*authv1.DeleteAPIResponse, error) {
-	scope, id, err := h.resolveTenantAndUUID(ctx, req.GetTenantId(), req.GetApiId(), "API UUID")
+	scope, id, err := resolveIAMTenantAndUUID(ctx, h.tenantService, req.GetTenantId(), req.GetApiId(), "API UUID")
 	if err != nil {
 		return nil, err
 	}
@@ -144,34 +142,4 @@ func (h *APIGRPCHandler) DeleteAPI(ctx context.Context, req *authv1.DeleteAPIReq
 		return nil, apperror.ToGRPCError(err)
 	}
 	return &authv1.DeleteAPIResponse{Api: apiProto(result)}, nil
-}
-
-func (h *APIGRPCHandler) resolveTenant(ctx context.Context, tenantUUID string) (*tenant.TenantServiceDataResult, error) {
-	parsed, err := grpcutil.ParseUUID(tenantUUID, "Tenant UUID")
-	if err != nil {
-		return nil, err
-	}
-	result, err := h.tenantService.GetByUUID(ctx, parsed)
-	if err != nil {
-		return nil, apperror.ToGRPCError(err)
-	}
-	// Third tenant entry point on the IAM gRPC surface (with resolveIAMTenant and the
-	// service handler's own resolver). Each one has to apply the boundary check, or
-	// it becomes the way around the other two.
-	if err := assertCallerMayActOnTenant(ctx, result.TenantID); err != nil {
-		return nil, err
-	}
-	return result, nil
-}
-
-func (h *APIGRPCHandler) resolveTenantAndUUID(ctx context.Context, tenantUUID string, value string, label string) (*tenant.TenantServiceDataResult, uuid.UUID, error) {
-	scope, err := h.resolveTenant(ctx, tenantUUID)
-	if err != nil {
-		return nil, uuid.Nil, err
-	}
-	parsed, err := grpcutil.ParseUUID(value, label)
-	if err != nil {
-		return nil, uuid.Nil, err
-	}
-	return scope, parsed, nil
 }

@@ -44,7 +44,7 @@ func NewWorkloadIdentityFederationGRPCHandler(tenantResolver TenantResolver, ser
 }
 
 func (h *WorkloadIdentityFederationGRPCHandler) ListWorkloadIdentityFederations(ctx context.Context, req *authv1.ListWorkloadIdentityFederationsRequest) (*authv1.ListWorkloadIdentityFederationsResponse, error) {
-	tenantID, err := h.resolveTenant(ctx, req.GetTenantId())
+	tenantID, err := grpcutil.ResolveTenant(ctx, req.GetTenantId(), h.tenantResolver.GetByUUID, tenantIDIdentity)
 	if err != nil {
 		return nil, err
 	}
@@ -74,7 +74,7 @@ func (h *WorkloadIdentityFederationGRPCHandler) ListWorkloadIdentityFederations(
 }
 
 func (h *WorkloadIdentityFederationGRPCHandler) GetWorkloadIdentityFederation(ctx context.Context, req *authv1.GetWorkloadIdentityFederationRequest) (*authv1.GetWorkloadIdentityFederationResponse, error) {
-	tenantID, err := h.resolveTenant(ctx, req.GetTenantId())
+	tenantID, err := grpcutil.ResolveTenant(ctx, req.GetTenantId(), h.tenantResolver.GetByUUID, tenantIDIdentity)
 	if err != nil {
 		return nil, err
 	}
@@ -90,7 +90,7 @@ func (h *WorkloadIdentityFederationGRPCHandler) GetWorkloadIdentityFederation(ct
 }
 
 func (h *WorkloadIdentityFederationGRPCHandler) CreateWorkloadIdentityFederation(ctx context.Context, req *authv1.CreateWorkloadIdentityFederationRequest) (*authv1.CreateWorkloadIdentityFederationResponse, error) {
-	tenantID, err := h.resolveTenant(ctx, req.GetTenantId())
+	tenantID, err := grpcutil.ResolveTenant(ctx, req.GetTenantId(), h.tenantResolver.GetByUUID, tenantIDIdentity)
 	if err != nil {
 		return nil, err
 	}
@@ -122,7 +122,7 @@ func (h *WorkloadIdentityFederationGRPCHandler) CreateWorkloadIdentityFederation
 }
 
 func (h *WorkloadIdentityFederationGRPCHandler) UpdateWorkloadIdentityFederation(ctx context.Context, req *authv1.UpdateWorkloadIdentityFederationRequest) (*authv1.UpdateWorkloadIdentityFederationResponse, error) {
-	tenantID, err := h.resolveTenant(ctx, req.GetTenantId())
+	tenantID, err := grpcutil.ResolveTenant(ctx, req.GetTenantId(), h.tenantResolver.GetByUUID, tenantIDIdentity)
 	if err != nil {
 		return nil, err
 	}
@@ -148,7 +148,7 @@ func (h *WorkloadIdentityFederationGRPCHandler) UpdateWorkloadIdentityFederation
 }
 
 func (h *WorkloadIdentityFederationGRPCHandler) DeleteWorkloadIdentityFederation(ctx context.Context, req *authv1.DeleteWorkloadIdentityFederationRequest) (*authv1.DeleteWorkloadIdentityFederationResponse, error) {
-	tenantID, err := h.resolveTenant(ctx, req.GetTenantId())
+	tenantID, err := grpcutil.ResolveTenant(ctx, req.GetTenantId(), h.tenantResolver.GetByUUID, tenantIDIdentity)
 	if err != nil {
 		return nil, err
 	}
@@ -163,17 +163,8 @@ func (h *WorkloadIdentityFederationGRPCHandler) DeleteWorkloadIdentityFederation
 	return &authv1.DeleteWorkloadIdentityFederationResponse{Federation: federationProto(result)}, nil
 }
 
-func (h *WorkloadIdentityFederationGRPCHandler) resolveTenant(ctx context.Context, tenantUUID string) (int64, error) {
-	parsed, err := grpcutil.ParseUUID(tenantUUID, "Tenant UUID")
-	if err != nil {
-		return 0, err
-	}
-	tenantID, err := h.tenantResolver.GetByUUID(ctx, parsed)
-	if err != nil {
-		return 0, apperror.ToGRPCError(err)
-	}
-	return tenantID, nil
-}
+// tenantIDIdentity: the federation resolver already answers the tenant id.
+func tenantIDIdentity(id int64) int64 { return id }
 
 func federationProto(in *WorkloadIdentityFederationServiceDataResult) *authv1.WorkloadIdentityFederation {
 	if in == nil {

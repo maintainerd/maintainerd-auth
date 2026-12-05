@@ -37,7 +37,7 @@ export async function switchToPseudoLocale(): Promise<void> {
 }
 
 // The product name is a brand, not copy; it shows where a tenant has none.
-const BRAND = /Maintainerd/g
+const BRAND = /Maintainerd(-Auth)?/g
 
 /** Text and labels on the page that still contain a plain ASCII letter. */
 export function untranslatedText(root: HTMLElement = document.body): string[] {

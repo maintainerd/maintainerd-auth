@@ -18,7 +18,7 @@ func TestResolveFederatedPrincipal_Refusals(t *testing.T) {
 	allowApp := func(aud string) bool { return aud == "app" }
 	type writes struct{ users, identities int }
 
-	run := func(t *testing.T, claims map[string]any, idp *IdentityProvider, audAllowed func(string) bool, existingEmail bool) (*FederatedPrincipal, error, writes) {
+	run := func(t *testing.T, claims map[string]any, idp *IdentityProvider, audAllowed func(string) bool, existingEmail bool) (*FederatedPrincipal, writes, error) {
 		t.Helper()
 		stubOIDCClaims(t, claims)
 		gdb, mock := newMockGormDB(t)
@@ -42,7 +42,7 @@ func TestResolveFederatedPrincipal_Refusals(t *testing.T) {
 			},
 		}
 		p, err := svc.ResolveFederatedPrincipal(context.Background(), "raw", idp, audAllowed)
-		return p, err, w
+		return p, w, err
 	}
 	unauthorized := func(t *testing.T, err error, msg string) {
 		t.Helper()
@@ -52,30 +52,30 @@ func TestResolveFederatedPrincipal_Refusals(t *testing.T) {
 	}
 
 	t.Run("case 16: no audience allow-list fails closed", func(t *testing.T) {
-		p, err, w := run(t, map[string]any{"sub": "ext-1", "aud": "anything"}, activeOIDCProvider("idp-1"), nil, false)
+		p, w, err := run(t, map[string]any{"sub": "ext-1", "aud": "anything"}, activeOIDCProvider("idp-1"), nil, false)
 		assert.Nil(t, p)
 		unauthorized(t, err, "invalid token audience")
 		assert.Equal(t, writes{}, w)
 	})
 	t.Run("audience outside the allow-list", func(t *testing.T) {
-		p, err, _ := run(t, map[string]any{"sub": "ext-1", "aud": []any{"other", ""}}, activeOIDCProvider("idp-1"), allowApp, false)
+		p, _, err := run(t, map[string]any{"sub": "ext-1", "aud": []any{"other", ""}}, activeOIDCProvider("idp-1"), allowApp, false)
 		assert.Nil(t, p)
 		unauthorized(t, err, "invalid token audience")
 	})
 	t.Run("azp of another client", func(t *testing.T) {
-		p, err, _ := run(t, map[string]any{"sub": "ext-1", "aud": "app", "azp": "attacker-client"}, activeOIDCProvider("idp-1"), allowApp, false)
+		p, _, err := run(t, map[string]any{"sub": "ext-1", "aud": "app", "azp": "attacker-client"}, activeOIDCProvider("idp-1"), allowApp, false)
 		assert.Nil(t, p)
 		unauthorized(t, err, "invalid token azp")
 	})
 	t.Run("case 17: a Cognito access token is not an ID token", func(t *testing.T) {
-		p, err, _ := run(t, map[string]any{"sub": "ext-1", "aud": "app", "token_use": "access"}, activeOIDCProvider("idp-1"), allowApp, false)
+		p, _, err := run(t, map[string]any{"sub": "ext-1", "aud": "app", "token_use": "access"}, activeOIDCProvider("idp-1"), allowApp, false)
 		assert.Nil(t, p)
 		unauthorized(t, err, "token_use must be 'id'")
 	})
 	t.Run("case 18: JIT disabled refuses a new subject", func(t *testing.T) {
 		idp := activeOIDCProvider("idp-1")
 		idp.AllowJITProvisioning = false
-		p, err, w := run(t, map[string]any{"sub": "brand-new", "aud": "app"}, idp, allowApp, false)
+		p, w, err := run(t, map[string]any{"sub": "brand-new", "aud": "app"}, idp, allowApp, false)
 		assert.Nil(t, p)
 		unauthorized(t, err, "JIT provisioning is disabled")
 		assert.Equal(t, writes{}, w, "no user or identity row")
@@ -85,7 +85,7 @@ func TestResolveFederatedPrincipal_Refusals(t *testing.T) {
 			idp := activeOIDCProvider("idp-1")
 			idp.AllowJITProvisioning = true
 			idp.ProviderType = providerType
-			p, err, w := run(t, map[string]any{"sub": "ext-2", "aud": "app", "email": "victim@example.com"}, idp, allowApp, true)
+			p, w, err := run(t, map[string]any{"sub": "ext-2", "aud": "app", "email": "victim@example.com"}, idp, allowApp, true)
 			assert.Nil(t, p)
 			var c *apperror.ConflictError
 			require.ErrorAs(t, err, &c)

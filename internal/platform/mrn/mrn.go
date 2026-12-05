@@ -234,7 +234,7 @@ func validResourcePathLiteral(path string, prefix bool) error {
 		if seg == "" && !last && i > 0 {
 			return errors.New("resource-path must not contain empty segments (//)")
 		}
-		if (seg == "." || seg == "..") && !(last && prefix) {
+		if (seg == "." || seg == "..") && (!last || !prefix) {
 			return errors.New("resource-path must not contain . or .. segments")
 		}
 	}

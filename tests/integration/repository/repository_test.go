@@ -1,7 +1,7 @@
 //go:build integration
 
 // Package repository_test runs the production repositories against a real,
-// fully migrated Postgres 17 (TST-011). It replaces the former go-sqlmock
+// fully migrated Postgres 17 (TST-011). It replaces the former mock-based
 // suites, which only checked that SQL text was emitted.
 package repository_test
 

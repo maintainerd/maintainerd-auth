@@ -6,7 +6,6 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"net/http"
-	"net/http/httptest"
 	"net/url"
 	"strings"
 	"testing"
@@ -151,15 +150,10 @@ func TestBackchannelLogout_DeliveryAndInboundReplay(t *testing.T) {
 	adm, op := admin(t)
 
 	t.Run("case 10: logout notifies the RP the session signed in to", func(t *testing.T) {
-		got := make(chan string, 4)
-		rp := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			_ = r.ParseForm()
-			got <- r.PostFormValue("logout_token")
-		}))
-		defer rp.Close()
+		rpURL, got := harness.BackchannelReceiver(t)
 		spa := publicSPA(t, "bcl-rp")
 		require.NoError(t, env.DB.Exec(`UPDATE clients SET backchannel_logout_uri = ? WHERE identifier = ?`,
-			rp.URL+"/backchannel-logout", spa.ClientID).Error)
+			rpURL+"/backchannel-logout", spa.ClientID).Error)
 
 		user, pass := newUser(t, op)
 		b := browserLogin(t, identityClientID(t), user, pass)

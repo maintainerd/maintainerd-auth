@@ -609,11 +609,6 @@ func TestNewFederationService(t *testing.T) {
 // ExchangeExternalToken — early error paths
 // ---------------------------------------------------------------------------
 
-type readErrorCloser struct{}
-
-func (readErrorCloser) Read([]byte) (int, error) { return 0, errors.New("read failed") }
-func (readErrorCloser) Close() error             { return nil }
-
 // ---------------------------------------------------------------------------
 // LinkIdentity — early error paths
 // ---------------------------------------------------------------------------

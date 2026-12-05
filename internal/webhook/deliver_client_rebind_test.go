@@ -105,7 +105,7 @@ func TestSafeDeliveryClient_Redirects(t *testing.T) {
 func TestPinnedSafeDialContext_NumericHostForms(t *testing.T) {
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	require.NoError(t, err)
-	defer ln.Close()
+	defer func() { _ = ln.Close() }()
 	_, port, _ := net.SplitHostPort(ln.Addr().String())
 	for _, host := range []string{"2130706433", "0x7f.1", "017700000001", "0x7f000001", "127.1"} {
 		t.Run(host, func(t *testing.T) {

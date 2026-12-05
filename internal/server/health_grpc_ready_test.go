@@ -53,7 +53,7 @@ func TestStartGRPCServer_ListenFailureMarksDown(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer held.Close()
+	defer func() { _ = held.Close() }()
 
 	err = startGRPCServerOn(t.Context(), &Application{}, held.Addr().String())
 	assert.Error(t, err)

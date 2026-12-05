@@ -445,13 +445,18 @@ func TestOAuthSessionService_validateClientPostLogoutRedirect(t *testing.T) {
 func TestOAuthSessionService_EndSession_Additional(t *testing.T) {
 	ctx := context.Background()
 
-	t.Run("invalid id_token_hint silently ignored", func(t *testing.T) {
+	// RP-Initiated Logout 1.0 §2; OpenID conformance oidcc-rp-initiated-logout-
+	// bad-id-token-hint / -modified-id-token-hint: an invalid hint is refused, so
+	// the handler neither ends the session nor clears the browser's cookies.
+	t.Run("invalid id_token_hint is refused", func(t *testing.T) {
 		svc := newOAuthSessionSvc(nil, &mockUserRepo{}, &mockOAuthRefreshTokenRepo{}, &mockAuthEventService{})
 
 		redirect, oerr := svc.EndSession(ctx, OAuthEndSessionRequestDTO{
-			IDTokenHint: "garbage",
+			IDTokenHint:           "garbage",
+			PostLogoutRedirectURI: "https://app.example.com/logged-out",
 		})
-		require.Nil(t, oerr)
+		require.NotNil(t, oerr)
+		assert.Equal(t, "invalid_request", oerr.Code)
 		assert.Empty(t, redirect)
 	})
 

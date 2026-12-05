@@ -29,7 +29,8 @@ func TestOAuthSessionService_EndSession_HintMustBeIDToken(t *testing.T) {
 	accessToken, err := jwt.GenerateAccessToken("user-sub", "openid", "https://auth.example.com", "my-client", "my-client", "default-provider")
 	require.NoError(t, err)
 	_, oerr := svc.EndSession(ctx, OAuthEndSessionRequestDTO{IDTokenHint: accessToken, ClientID: "my-client"})
-	require.Nil(t, oerr)
+	require.NotNil(t, oerr, "an access token is not a logout hint: refused, nothing ended")
+	assert.Equal(t, "invalid_request", oerr.Code)
 	assert.Zero(t, lookups, "an access token must not identify the user to log out")
 
 	idToken, err := jwt.GenerateIDTokenWithContext(ctx, "user-sub", "https://auth.example.com", "my-client", "default-provider", &jwt.UserProfile{}, "", nil)

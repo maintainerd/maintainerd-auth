@@ -65,7 +65,8 @@ yarn-error.log*
 
 # AI tools (local only)
 .agents/
-.claude/
+.claude/*
+!.claude/settings.json
 .codex/
 .opencode/
 AGENTS.md

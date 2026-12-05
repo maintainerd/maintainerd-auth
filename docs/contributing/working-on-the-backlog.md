@@ -23,6 +23,32 @@ The project owner has delegated product decisions: choose the industry standard 
 - No half-built features and no "UI slop". New pages use the existing components and tokens, and look like their neighbours.
 - No dead code. A hook, endpoint or helper with no caller is either wired up or deleted.
 
+## Engineering standard
+
+The repo enables the `ponytail` Claude Code plugin in `.claude/settings.json`, so agents work in its "lazy senior developer" mode. If an agent's environment cannot load the plugin, it follows the same standard from this list:
+
+- **Smallest complete change.** Solve the whole problem with the least new code. Before writing anything, list every place the change must reach: callers, tests, fixtures, config, docs and exports. That list is the scope; extra features are not.
+- **Reuse first.** Prefer, in this order:
+  1. something that already exists in this codebase, used the way the surrounding code uses it;
+  2. the standard library or platform;
+  3. an installed dependency.
+
+  Never add a dependency for a few lines.
+- **No speculative code.** No abstraction, wrapper, option or "for later" code that nobody asked for. Deleting code beats adding it. Keep the existing layers, interfaces and conventions.
+- **Fix bugs once, at the root.** Before editing a function, find every caller, then fix the shared code once. Code you move keeps its error handling and validation.
+- **Every non-trivial branch gets a test.** That includes loops, parsers, and security or money logic.
+- **Known limits are written down.** Mark a shortcut in the code as `shortcut: <the limit>, <when to upgrade>`.
+- **Never cut corners on:**
+  - validation at trust boundaries;
+  - error handling that prevents data loss;
+  - security;
+  - accessibility;
+  - anything the ticket asks for.
+- **Comments explain why.** Write only the reason the code cannot show, in one line.
+- **Report plainly.** End a PR description with what you skipped or did not check, and any risk a reviewer must know.
+
+Before opening a PR, review your own diff for correctness, security, simplicity, and whether every line is needed. Use the `/code-review` and `/security-review` commands if your environment has them.
+
 ## Rules the code must keep
 
 - **Layers.** Handler → service → repository, as in `code-structure.md`. Handlers do not write audit records. Repositories take `context.Context` first. Database models are never serialised: responses go through DTOs.

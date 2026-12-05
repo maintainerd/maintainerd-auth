@@ -4,7 +4,8 @@
  */
 
 import i18n from '@/i18n'
-import { get, post, put, patch, deleteRequest } from '../client'
+import { get, post, patch, deleteRequest } from '../client'
+import { createResourceApi } from '../_lib/resource'
 import { API_ENDPOINTS } from '../config'
 import type { ApiResponse } from '../types'
 import type {
@@ -19,66 +20,21 @@ import type {
 } from './types'
 import { unwrap, assertSuccess } from '../_lib/unwrap'
 
-/**
- * Fetch webhook endpoints with optional filters and pagination.
- */
-export async function fetchWebhooks(params?: WebhookQueryParams): Promise<WebhookListResponse> {
-  const queryParams = new URLSearchParams()
+const webhookResource = createResourceApi<Webhook, CreateWebhookRequest, UpdateWebhookRequest, WebhookListResponse>(API_ENDPOINTS.WEBHOOK_ENDPOINT, {
+  list: 'components.services.failed.fetchWebhooks',
+  getById: 'components.services.failed.fetchWebhook',
+  create: 'components.services.failed.createWebhook',
+  update: 'components.services.failed.updateWebhook',
+  remove: 'components.services.failed.deleteWebhook',
+})
 
-  if (params) {
-    Object.entries(params).forEach(([key, value]) => {
-      if (value !== undefined && value !== null && value !== '') {
-        queryParams.append(key, String(value))
-      }
-    })
-  }
-
-  const endpoint = `${API_ENDPOINTS.WEBHOOK_ENDPOINT}${queryParams.toString() ? `?${queryParams.toString()}` : ''}`
-  const response = await get<ApiResponse<WebhookListResponse>>(endpoint)
-
-  return unwrap(response, 'components.services.failed.fetchWebhooks')
-}
-
-/**
- * Fetch a single webhook endpoint by id.
- */
-export async function fetchWebhookById(webhookId: string): Promise<Webhook> {
-  const endpoint = `${API_ENDPOINTS.WEBHOOK_ENDPOINT}/${webhookId}`
-  const response = await get<ApiResponse<Webhook>>(endpoint)
-
-  return unwrap(response, 'components.services.failed.fetchWebhook')
-}
-
-/**
- * Create a new webhook endpoint. The signing secret is returned exactly once.
- */
-export async function createWebhook(data: CreateWebhookRequest): Promise<Webhook> {
-  const endpoint = API_ENDPOINTS.WEBHOOK_ENDPOINT
-  const response = await post<ApiResponse<Webhook>>(endpoint, data)
-
-  return unwrap(response, 'components.services.failed.createWebhook')
-}
-
-/**
- * Update an existing webhook endpoint. When `rotate_secret` is set, the new
- * signing secret is returned exactly once.
- */
-export async function updateWebhook(webhookId: string, data: UpdateWebhookRequest): Promise<Webhook> {
-  const endpoint = `${API_ENDPOINTS.WEBHOOK_ENDPOINT}/${webhookId}`
-  const response = await put<ApiResponse<Webhook>>(endpoint, data)
-
-  return unwrap(response, 'components.services.failed.updateWebhook')
-}
-
-/**
- * Delete a webhook endpoint.
- */
-export async function deleteWebhook(webhookId: string): Promise<void> {
-  const endpoint = `${API_ENDPOINTS.WEBHOOK_ENDPOINT}/${webhookId}`
-  const response = await deleteRequest<ApiResponse<void>>(endpoint)
-
-  assertSuccess(response, 'components.services.failed.deleteWebhook')
-}
+export const fetchWebhooks = (params?: WebhookQueryParams): Promise<WebhookListResponse> =>
+  webhookResource.list(params as Record<string, unknown> | undefined)
+export const fetchWebhookById = (webhookId: string): Promise<Webhook> => webhookResource.getById(webhookId)
+export const createWebhook = (data: CreateWebhookRequest): Promise<Webhook> => webhookResource.create(data)
+export const updateWebhook = (webhookId: string, data: UpdateWebhookRequest): Promise<Webhook> =>
+  webhookResource.update(webhookId, data)
+export const deleteWebhook = (webhookId: string): Promise<void> => webhookResource.remove(webhookId)
 
 /**
  * Update a webhook endpoint's status (enable/disable). Uses PATCH.

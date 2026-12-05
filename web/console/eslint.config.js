@@ -67,17 +67,7 @@ export default defineConfig([
   // import service types, plus the API config constants and error helpers.
   {
     files: ['src/pages/**/*.{ts,tsx}', 'src/components/**/*.{ts,tsx}'],
-    // Sign-in, sign-out, boot and step-up are protocol flows, not data access;
-    // they still call their services directly (UIX-011 / UIX-014 open part).
-    ignores: [
-      '**/*.test.{ts,tsx}',
-      'src/pages/auth/**',
-      'src/pages/login/**',
-      'src/pages/logout/**',
-      'src/components/auth/**',
-      'src/components/stepup/**',
-      'src/components/navigation/AppTopNav.tsx',
-    ],
+    ignores: ['**/*.test.{ts,tsx}'],
     rules: {
       '@typescript-eslint/no-restricted-imports': ['error', {
         patterns: [{

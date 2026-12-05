@@ -16,7 +16,7 @@ import { FeatureSearch } from "@/components/navigation/FeatureSearch"
 import { CreateMenu } from "@/components/navigation/CreateMenu"
 import { useAuth } from "@/hooks/useAuth"
 import { useTenant } from "@/hooks/useTenant"
-import { logout } from "@/services/api/auth"
+import { useSignOut } from "@/hooks/useSignOut"
 import { resolveBrandingLogoUrl } from "@/utils/branding"
 import { openIdentityAccount } from "@/lib/identityAccountUrl"
 import {
@@ -41,6 +41,7 @@ export function AppTopNav() {
   const { t } = useTranslation()
   const { profile } = useAuth()
   const { currentTenant, identityUrl: tenantIdentityUrl } = useTenant()
+  const { signOut } = useSignOut()
   const branding = currentTenant?.branding
 
   const displayName = profile?.display_name || profile?.email || t("components.topNav.defaultUser")
@@ -167,7 +168,7 @@ export function AppTopNav() {
               <ExternalLink className="ml-auto h-3.5 w-3.5 text-muted-foreground" />
             </DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem className="cursor-pointer" onClick={() => logout(tenantIdentityUrl)}>
+            <DropdownMenuItem className="cursor-pointer" onClick={() => void signOut()}>
               <LogOut className="mr-2 h-4 w-4" />
               {t("components.topNav.logOut")}
             </DropdownMenuItem>

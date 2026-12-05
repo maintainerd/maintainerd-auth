@@ -3,10 +3,9 @@
  * Handles identity provider-related API calls
  */
 
-import axios from 'axios'
 import i18n from '@/i18n'
-import { get, post, put, deleteRequest } from '../client'
-import { API_CONFIG, API_ENDPOINTS } from '../config'
+import { get, post, put, deleteRequest, protocolClient } from '../client'
+import { API_ENDPOINTS } from '../config'
 import {
   parseSamlServiceProviderMetadata,
   type SamlServiceProviderMetadata,
@@ -149,19 +148,17 @@ export interface SamlServiceProviderDetails extends SamlServiceProviderMetadata 
  * which the console does not know. Deriving them here would risk advertising an
  * endpoint that never receives the assertion.
  *
- * The endpoint lives on the PUBLIC (data) plane and is unauthenticated — it is
- * fetched with plain axios rather than the control-plane client so that a 404
- * (e.g. the provider was renamed) cannot trip the session-recovery interceptor.
+ * The endpoint lives on the PUBLIC (data) plane and is unauthenticated, so it
+ * goes through the protocol client: a 404 (e.g. the provider was renamed)
+ * cannot trip the control plane's session-recovery interceptor.
  */
 export async function fetchSamlServiceProviderMetadata(identifier: string): Promise<SamlServiceProviderDetails> {
-  const url = `${API_CONFIG.PUBLIC_BASE_URL}${API_ENDPOINTS.SAML_SP_METADATA(identifier)}`
-  const response = await axios.get<string>(url, {
+  const response = await protocolClient.get<string>(API_ENDPOINTS.SAML_SP_METADATA(identifier), {
     // Axios sniffs XML-ish payloads into a Document under jsdom; force text so
     // the parser below always receives the raw bytes the IdP would also read.
     responseType: 'text',
     transformResponse: [(data: unknown) => data],
     headers: { Accept: 'application/samlmetadata+xml, application/xml, text/xml' },
-    timeout: API_CONFIG.TIMEOUT,
   })
 
   const xml = typeof response.data === 'string' ? response.data : String(response.data ?? '')

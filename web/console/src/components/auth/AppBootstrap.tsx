@@ -1,10 +1,9 @@
 import { useEffect, type ReactNode } from 'react'
 import { Navigate, useLocation, useMatches } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { authStatusOf, isSetupPath, markTenantUnavailable, resolveBootState, sessionQuery, tenantQuery } from '@/app/boot'
+import { authStatusOf, isSetupPath, markTenantUnavailable, resolveBootState, sessionQuery, tenantQuery, useReportBootVerdict } from '@/app/boot'
 import AppLoadingScreen from '@/components/layout/AppLoadingScreen'
 import { API_CONFIG } from '@/services/api/config'
-import { setBootstrapSettled } from '@/services/api/client'
 import { onTenantUnavailable } from '@/services/api/errors'
 import TenantUnavailablePage from '@/pages/tenant-unavailable/TenantUnavailablePage'
 import ServiceUnavailablePage from '@/pages/service-unavailable/ServiceUnavailablePage'
@@ -38,14 +37,7 @@ export function AppBootstrap({ children }: { children: ReactNode }) {
     auth: { status: authStatusOf(session) },
     identityFallback: API_CONFIG.IDENTITY_BASE_URL,
   })
-  const settled = boot.phase === 'ready' || boot.phase === 'anonymous'
-
-  // Tell the API layer the verdict is in. Until then the axios interceptor must
-  // not navigate on a 401: during boot that is the expected answer for a
-  // signed-out visitor, and acting on it raced this gate into a reload loop.
-  useEffect(() => {
-    if (settled) setBootstrapSettled(boot.phase === 'ready')
-  }, [settled, boot.phase])
+  useReportBootVerdict(boot.phase)
 
   switch (boot.phase) {
     case 'loading':

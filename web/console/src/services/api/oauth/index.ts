@@ -1,6 +1,5 @@
-import axios, { type AxiosError } from 'axios'
 import i18n from '@/i18n'
-import { ApiError } from '../client'
+import { ApiError, protocolClient } from '../client'
 import { API_CONFIG, TOKEN_DELIVERY_HEADER } from '../config'
 import { storeOAuthSession } from '../oauth-session'
 import { buildConsoleAuthorizeUrl, consumePendingOAuthFlow, discardPendingOAuthFlow } from '@/utils/oauthFlow'
@@ -150,18 +149,19 @@ export async function exchangeAuthorizationCode(params: {
   // NEVER persisted in localStorage — only a non-secret client marker is.
   // The backend sets those cookies on this grant (internal/oauth/cookie_delivery.go).
   try {
-    await axios.post<OAuthTokenResponse>(`${API_CONFIG.PUBLIC_BASE_URL}/oauth/token`, form, {
+    await protocolClient.post<OAuthTokenResponse>('/oauth/token', form, {
       headers: { 'Content-Type': 'application/x-www-form-urlencoded', ...TOKEN_DELIVERY_HEADER },
-      withCredentials: true,
     })
   } catch (error) {
-    // The token endpoint answers in the RFC 6749 shape; surface its
-    // error_description instead of a bare axios error (UIX-005).
-    const response = (error as AxiosError<{ error?: string; error_description?: string }>).response
+    // The token endpoint answers in the RFC 6749 shape; its error_description
+    // is the message (UIX-005). Without one, the sign-in copy beats a generic
+    // per-status sentence.
+    if (error instanceof ApiError && error.serverMessage) throw error
+    const status = error instanceof ApiError ? error.status : 0
     throw new ApiError({
-      message: response?.data?.error_description || i18n.t('components.services.signInIncomplete'),
-      status: response?.status ?? 0,
-      code: response?.data?.error ?? 'NETWORK_ERROR',
+      message: i18n.t('components.services.signInIncomplete'),
+      status,
+      code: (error instanceof ApiError && error.code) || 'NETWORK_ERROR',
     })
   }
 

@@ -75,7 +75,7 @@ func TestOAuthPublicRoute_ClientTokenIsNotAnInteractiveSession(t *testing.T) {
 		NewOAuthAuthorizeHandler(authzSvc),
 		NewOAuthConnectionsHandler(nil),
 		NewOAuthTokenHandler(&mockOAuthTokenService{}, nil),
-		NewOAuthTokenExchangeHandler(&mockOAuthTokenExchangeService{}),
+		NewOAuthTokenExchangeHandler(&mockOAuthTokenExchangeService{}, nil),
 		NewOAuthConsentHandler(&mockOAuthConsentService{}),
 		NewOAuthUserInfoHandler(),
 		NewOAuthPARHandler(&mockOAuthPARService{}),

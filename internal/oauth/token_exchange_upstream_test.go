@@ -29,14 +29,14 @@ func (s *stubUpstreamExchanger) ExchangeUpstreamToken(_ context.Context, in Upst
 // upstream token to the idp domain, and maps its refusals to OAuth errors.
 func TestOAuthTokenExchangeService_SubjectIssuer(t *testing.T) {
 	stub := &stubUpstreamExchanger{}
-	SetUpstreamTokenExchanger(stub)
-	t.Cleanup(func() { SetUpstreamTokenExchanger(nil) })
+	var upstream UpstreamTokenExchanger = stub
 
 	exchange := func(t *testing.T, req OAuthTokenExchangeRequestDTO) (*OAuthTokenExchangeResponseDTO, *apperror.OAuthError) {
 		t.Helper()
 		db, mock := newMockDB(t)
 		expectTokenExchangeClientLookup(mock)
 		svc := newOAuthTokenExchangeSvc(db, &mockUserRepo{}, &mockAuthEventService{})
+		svc.(*oauthTokenExchangeService).upstream = upstream
 		req.SubjectIssuer = "google-idp"
 		req.SubjectToken = "upstream-at"
 		if req.SubjectTokenType == "" {
@@ -87,8 +87,8 @@ func TestOAuthTokenExchangeService_SubjectIssuer(t *testing.T) {
 	})
 
 	t.Run("without an exchanger subject_issuer is refused", func(t *testing.T) {
-		SetUpstreamTokenExchanger(nil)
-		t.Cleanup(func() { SetUpstreamTokenExchanger(stub) })
+		upstream = nil
+		t.Cleanup(func() { upstream = stub })
 		_, oerr := exchange(t, OAuthTokenExchangeRequestDTO{})
 		require.NotNil(t, oerr)
 		assert.Equal(t, "invalid_request", oerr.Code)
@@ -98,9 +98,6 @@ func TestOAuthTokenExchangeService_SubjectIssuer(t *testing.T) {
 // The handler passes subject_issuer through and never routes such a request to
 // workload identity federation, even for a JWT subject token.
 func TestOAuthTokenExchangeHandler_SubjectIssuer(t *testing.T) {
-	prev := workloadIdentityExchanger
-	SetWorkloadIdentityExchanger(failingWIF{t})
-	t.Cleanup(func() { SetWorkloadIdentityExchanger(prev) })
 	var got OAuthTokenExchangeRequestDTO
 	svc := &mockOAuthTokenExchangeService{
 		exchangeFn: func(_ context.Context, req OAuthTokenExchangeRequestDTO, _ OAuthClientCredentials) (*OAuthTokenExchangeResponseDTO, *apperror.OAuthError) {
@@ -112,7 +109,7 @@ func TestOAuthTokenExchangeHandler_SubjectIssuer(t *testing.T) {
 		"client_id": {"app"}, "subject_token": {"a.b.c"}, "subject_token_type": {subjectTokenTypeJWT}, "subject_issuer": {"google-idp"},
 	})
 	w := httptest.NewRecorder()
-	NewOAuthTokenExchangeHandler(svc).Exchange(w, r)
+	NewOAuthTokenExchangeHandler(svc, failingWIF{t}).Exchange(w, r)
 	assert.Equal(t, http.StatusOK, w.Code)
 	assert.Equal(t, "google-idp", got.SubjectIssuer)
 }

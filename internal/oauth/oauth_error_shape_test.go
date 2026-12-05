@@ -35,7 +35,7 @@ func newProtocolTestRouter(device OAuthDeviceService, ciba OAuthCIBAService) *ch
 		NewOAuthAuthorizeHandler(&mockOAuthAuthorizeService{}),
 		NewOAuthConnectionsHandler(nil),
 		NewOAuthTokenHandler(&mockOAuthTokenService{}, nil),
-		NewOAuthTokenExchangeHandler(&mockOAuthTokenExchangeService{}),
+		NewOAuthTokenExchangeHandler(&mockOAuthTokenExchangeService{}, nil),
 		NewOAuthConsentHandler(&mockOAuthConsentService{}),
 		NewOAuthUserInfoHandler(),
 		NewOAuthPARHandler(&mockOAuthPARService{}),

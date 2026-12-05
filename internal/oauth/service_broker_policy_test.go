@@ -18,9 +18,9 @@ import (
 // rules as /authorize.
 func TestOAuthAuthorizeService_StartBroker_Policy(t *testing.T) {
 	ctx := context.Background()
-	origResolver := brokerProviderResolver
-	brokerProviderResolver = &mockBrokerProviderResolver{}
-	t.Cleanup(func() { brokerProviderResolver = origResolver })
+	origResolver := testBroker.Providers
+	testBroker.Providers = &mockBrokerProviderResolver{}
+	t.Cleanup(func() { testBroker.Providers = origResolver })
 
 	start := func(t *testing.T, client *Client, req OAuthAuthorizeRequestDTO, setup func(sqlmock.Sqlmock)) string {
 		db, mock := newMockDB(t)
@@ -82,13 +82,13 @@ func TestOAuthAuthorizeService_HandleCallback_CarriesAudience(t *testing.T) {
 	mock.ExpectQuery(`SELECT count\(\*\) FROM "apis"`).WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(1))
 	mock.ExpectCommit()
 
-	origResolver := brokerCallbackResolver
-	brokerCallbackResolver = &mockBrokerCallbackResolver{
+	origResolver := testBroker.Callbacks
+	testBroker.Callbacks = &mockBrokerCallbackResolver{
 		resolveFn: func(context.Context, int64, string, string, string, string, int64, bool) (*BrokerResolvedUser, error) {
 			return &BrokerResolvedUser{UserID: 50, SessionID: uuid.New().String()}, nil
 		},
 	}
-	t.Cleanup(func() { brokerCallbackResolver = origResolver })
+	t.Cleanup(func() { testBroker.Callbacks = origResolver })
 
 	var created *OAuthAuthorizationCode
 	svc := newOAuthAuthorizeSvc(db,
@@ -120,9 +120,9 @@ func TestOAuthAuthorizeService_HandleCallback_ConsentRequiredFailsClosed(t *test
 			"state-1", time.Now().Add(time.Minute),
 		))
 
-	origResolver := brokerCallbackResolver
-	brokerCallbackResolver = &mockBrokerCallbackResolver{}
-	t.Cleanup(func() { brokerCallbackResolver = origResolver })
+	origResolver := testBroker.Callbacks
+	testBroker.Callbacks = &mockBrokerCallbackResolver{}
+	t.Cleanup(func() { testBroker.Callbacks = origResolver })
 
 	codeIssued := false
 	svc := newOAuthAuthorizeSvc(db,
@@ -172,8 +172,8 @@ func TestOAuthAuthorizeService_HandleCallback_MFARequiredRunsMFAStep(t *testing.
 		WillReturnRows(sqlmock.NewRows([]string{"name", "is_system"}).AddRow("acme", false))
 
 	var gotPending bool
-	origResolver, origChallenger := brokerCallbackResolver, brokerMFAChallenger
-	brokerCallbackResolver = &mockBrokerCallbackResolver{
+	origResolver, origChallenger := testBroker.Callbacks, testBroker.MFA
+	testBroker.Callbacks = &mockBrokerCallbackResolver{
 		resolveFn: func(_ context.Context, _ int64, _, _, _, _ string, _ int64, mfaPending bool) (*BrokerResolvedUser, error) {
 			gotPending = mfaPending
 			return &BrokerResolvedUser{UserID: 50}, nil
@@ -184,12 +184,12 @@ func TestOAuthAuthorizeService_HandleCallback_MFARequiredRunsMFAStep(t *testing.
 	client.Identifier = &identifier
 	acr := "2"
 	client.RequiredACR = &acr
-	brokerMFAChallenger = &mockBrokerMFAChallenger{fn: func(userID int64, clientUUID uuid.UUID, _ int64) (*BrokerMFAChallenge, error) {
+	testBroker.MFA = &mockBrokerMFAChallenger{fn: func(userID int64, clientUUID uuid.UUID, _ int64) (*BrokerMFAChallenge, error) {
 		assert.Equal(t, int64(50), userID)
 		assert.Equal(t, client.ClientUUID, clientUUID)
 		return &BrokerMFAChallenge{Token: "challenge-token", AllowedMethods: []string{"totp", "webauthn"}, TOTPDigits: 6}, nil
 	}}
-	t.Cleanup(func() { brokerCallbackResolver, brokerMFAChallenger = origResolver, origChallenger })
+	t.Cleanup(func() { testBroker.Callbacks, testBroker.MFA = origResolver, origChallenger })
 
 	codeIssued := false
 	svc := newOAuthAuthorizeSvc(db,
@@ -242,17 +242,17 @@ func TestOAuthAuthorizeService_HandleCallback_ACRValuesRunMFAStep(t *testing.T) 
 		WillReturnRows(sqlmock.NewRows([]string{"name", "is_system"}).AddRow("acme", false))
 
 	var gotPending bool
-	origResolver, origChallenger := brokerCallbackResolver, brokerMFAChallenger
-	brokerCallbackResolver = &mockBrokerCallbackResolver{
+	origResolver, origChallenger := testBroker.Callbacks, testBroker.MFA
+	testBroker.Callbacks = &mockBrokerCallbackResolver{
 		resolveFn: func(_ context.Context, _ int64, _, _, _, _ string, _ int64, mfaPending bool) (*BrokerResolvedUser, error) {
 			gotPending = mfaPending
 			return &BrokerResolvedUser{UserID: 50}, nil
 		},
 	}
-	brokerMFAChallenger = &mockBrokerMFAChallenger{fn: func(int64, uuid.UUID, int64) (*BrokerMFAChallenge, error) {
+	testBroker.MFA = &mockBrokerMFAChallenger{fn: func(int64, uuid.UUID, int64) (*BrokerMFAChallenge, error) {
 		return &BrokerMFAChallenge{Token: "challenge-token", AllowedMethods: []string{"totp"}, TOTPDigits: 6}, nil
 	}}
-	t.Cleanup(func() { brokerCallbackResolver, brokerMFAChallenger = origResolver, origChallenger })
+	t.Cleanup(func() { testBroker.Callbacks, testBroker.MFA = origResolver, origChallenger })
 
 	svc := newOAuthAuthorizeSvc(db,
 		&mockClientRepo{findByIDFn: func(any, ...string) (*Client, error) { return activeClient(), nil }},

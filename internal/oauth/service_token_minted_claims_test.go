@@ -391,7 +391,7 @@ func TestExternalClientRoundTrip_TokenThenUserInfo(t *testing.T) {
 		NewOAuthAuthorizeHandler(&mockOAuthAuthorizeService{}),
 		NewOAuthConnectionsHandler(nil),
 		NewOAuthTokenHandler(svc, nil),
-		NewOAuthTokenExchangeHandler(&mockOAuthTokenExchangeService{}),
+		NewOAuthTokenExchangeHandler(&mockOAuthTokenExchangeService{}, nil),
 		NewOAuthConsentHandler(&mockOAuthConsentService{}),
 		NewOAuthUserInfoHandler(),
 		NewOAuthPARHandler(&mockOAuthPARService{}),

@@ -21,47 +21,20 @@ import (
 
 const brokerSessionTTL = 10 * time.Minute
 
-// brokerProviderResolver resolves upstream provider authorize parameters for the
-// broker flow. Set once at startup via SetBrokerProviderResolver so the oauth
-// package never imports the idp domain or handles provider secrets.
-var brokerProviderResolver BrokerProviderResolver
-
-// SetBrokerProviderResolver installs the provider resolver that StartBroker uses
-// to obtain the upstream authorize endpoint, client_id, and scopes. Call once
-// during app startup before serving requests.
-func SetBrokerProviderResolver(r BrokerProviderResolver) {
-	brokerProviderResolver = r
-}
-
-// brokerCallbackResolver resolves the maintainerd user for the broker callback
-// by exchanging the upstream provider's authorization code and provisioning the
-// identity. Set once at startup.
-var brokerCallbackResolver BrokerCallbackResolver
-
-// SetBrokerCallbackResolver installs the callback resolver. Call once during
-// app startup before serving requests.
-func SetBrokerCallbackResolver(r BrokerCallbackResolver) {
-	brokerCallbackResolver = r
-}
-
-// brokerMFAChallenger issues the login MFA challenge after a federated sign-in
-// of a tenant or client that requires MFA. Set once at startup.
-var brokerMFAChallenger BrokerMFAChallenger
-
-// SetBrokerMFAChallenger installs the challenger. Call once during app startup
-// before serving requests.
-func SetBrokerMFAChallenger(c BrokerMFAChallenger) {
-	brokerMFAChallenger = c
-}
-
-// brokerAccountLinkVerifier checks whether a confirmation token has been
-// confirmed and returns the linked user's ID. Set once at startup.
-var brokerAccountLinkVerifier AccountLinkVerifier
-
-// SetBrokerAccountLinkVerifier installs the account-link verifier used by
-// BrokerResume. Call once during app startup before serving requests.
-func SetBrokerAccountLinkVerifier(v AccountLinkVerifier) {
-	brokerAccountLinkVerifier = v
+// BrokerDeps are the federation collaborators of the broker flow, injected
+// through NewOAuthAuthorizeService so the oauth package never imports the idp
+// domain or handles provider secrets (ARC-003). A nil field fails its step
+// closed.
+type BrokerDeps struct {
+	// Providers resolves the upstream authorize endpoint, client_id and scopes.
+	Providers BrokerProviderResolver
+	// Callbacks exchanges the upstream code and resolves/provisions the user.
+	Callbacks BrokerCallbackResolver
+	// MFA issues the login MFA challenge after a federated sign-in of a tenant
+	// or client that requires MFA.
+	MFA BrokerMFAChallenger
+	// AccountLinks checks confirmation tokens for BrokerResume.
+	AccountLinks AccountLinkVerifier
 }
 
 // HandleCallback implements OAuthAuthorizeService.
@@ -73,7 +46,7 @@ func (s *oauthAuthorizeService) StartBroker(ctx context.Context, req OAuthAuthor
 		attribute.String("oauth.idp_hint", req.IdpHint),
 	)
 
-	if brokerProviderResolver == nil {
+	if s.broker.Providers == nil {
 		span.SetStatus(codes.Error, "broker resolver not configured")
 		return nil, apperror.NewOAuthServerError("identity provider brokering is not configured")
 	}
@@ -131,7 +104,7 @@ func (s *oauthAuthorizeService) StartBroker(ctx context.Context, req OAuthAuthor
 	var provider *BrokerProvider
 	if !isSAML {
 		var perr error
-		provider, perr = brokerProviderResolver.ResolveBrokerProvider(ctx, req.IdpHint)
+		provider, perr = s.broker.Providers.ResolveBrokerProvider(ctx, req.IdpHint)
 		if perr != nil {
 			span.RecordError(perr)
 			span.SetStatus(codes.Error, "provider resolution failed")
@@ -201,7 +174,7 @@ func (s *oauthAuthorizeService) StartBroker(ctx context.Context, req OAuthAuthor
 	var redirectURL string
 	if isSAML {
 		var serr error
-		redirectURL, serr = brokerProviderResolver.BrokerSAMLRequestURL(ctx, req.IdpHint, idpState)
+		redirectURL, serr = s.broker.Providers.BrokerSAMLRequestURL(ctx, req.IdpHint, idpState)
 		if serr != nil {
 			span.RecordError(serr)
 			return nil, apperror.NewOAuthServerError("failed to start the SAML sign-in")
@@ -382,7 +355,7 @@ func (s *oauthAuthorizeService) HandleCallback(ctx context.Context, idpIdentifie
 		return "", "", apperror.NewOAuthInvalidRequest("broker callback identity provider does not match the login session")
 	}
 	// Exchange the provider code and resolve the user.
-	if brokerCallbackResolver == nil {
+	if s.broker.Callbacks == nil {
 		return "", "", apperror.NewOAuthServerError("broker callback not configured")
 	}
 	nonce := ""
@@ -408,7 +381,7 @@ func (s *oauthAuthorizeService) HandleCallback(ctx context.Context, idpIdentifie
 		!acrValuesAccept(ptrOrEmpty(session.AppACRValues), "1")
 
 	callbackURL := buildBrokerCallbackURL(idpIdentifier)
-	resolved, perr := brokerCallbackResolver.ResolveBrokerUser(ctx, session.IdentityProviderID, code, session.IdpPKCEVerifier, nonce, callbackURL, session.ClientID, mfaPending)
+	resolved, perr := s.broker.Callbacks.ResolveBrokerUser(ctx, session.IdentityProviderID, code, session.IdpPKCEVerifier, nonce, callbackURL, session.ClientID, mfaPending)
 	if perr != nil {
 		span.RecordError(perr)
 		span.SetStatus(codes.Error, "provider user resolution failed")
@@ -421,10 +394,10 @@ func (s *oauthAuthorizeService) HandleCallback(ctx context.Context, idpIdentifie
 		// Only the browser that started this sign-in may confirm the link, and
 		// the URL carries no email or provider: the page reads them over the
 		// bound GET /account-link/{token} (IDP-003).
-		if brokerAccountLinkVerifier == nil || session.BrowserBindingHash == nil {
+		if s.broker.AccountLinks == nil || session.BrowserBindingHash == nil {
 			return "", "", apperror.NewOAuthServerError("account linking is not available")
 		}
-		if err := brokerAccountLinkVerifier.BindLinkToBrowser(ctx, resolved.AccountLinkToken, *session.BrowserBindingHash); err != nil {
+		if err := s.broker.AccountLinks.BindLinkToBrowser(ctx, resolved.AccountLinkToken, *session.BrowserBindingHash); err != nil {
 			span.RecordError(err)
 			return "", "", apperror.NewOAuthServerError("an unexpected error occurred")
 		}
@@ -567,7 +540,7 @@ func (s *oauthAuthorizeService) identityFrontendURL(tenantID int64, path string)
 // resumes the original authorize request (return_to) from its new acr=2
 // session, so consent, step-up and audience run through the normal pipeline.
 func (s *oauthAuthorizeService) brokerMFARedirect(ctx context.Context, sessionRepo OAuthBrokerSessionRepository, session *OAuthBrokerSession, appClient *Client, resolved *BrokerResolvedUser, req OAuthAuthorizeRequestDTO) (string, *apperror.OAuthError) {
-	if brokerMFAChallenger == nil {
+	if s.broker.MFA == nil {
 		return "", apperror.NewOAuthServerError("federated MFA is not configured")
 	}
 	if err := sessionRepo.Consume(ctx, session.OAuthBrokerSessionID, time.Now()); err != nil {
@@ -576,7 +549,7 @@ func (s *oauthAuthorizeService) brokerMFARedirect(ctx context.Context, sessionRe
 		}
 		return "", apperror.NewOAuthServerError("an unexpected error occurred")
 	}
-	challenge, err := brokerMFAChallenger.FederatedMFAChallenge(ctx, resolved.UserID, appClient.ClientUUID, appClient.TenantID, session.IdentityProviderID, resolved.UpstreamSID)
+	challenge, err := s.broker.MFA.FederatedMFAChallenge(ctx, resolved.UserID, appClient.ClientUUID, appClient.TenantID, session.IdentityProviderID, resolved.UpstreamSID)
 	if err != nil {
 		return "", brokerUserError(err)
 	}
@@ -635,12 +608,12 @@ func (s *oauthAuthorizeService) BrokerResume(ctx context.Context, req BrokerResu
 	ctx, span := tracer.Start(ctx, "oauth_authorize.broker_resume")
 	defer span.End()
 
-	if brokerAccountLinkVerifier == nil {
+	if s.broker.AccountLinks == nil {
 		return nil, apperror.NewOAuthServerError("account link verifier not configured")
 	}
 
 	// Validate the link token is confirmed and belongs to the authenticated user.
-	linkedUserID, found, err := brokerAccountLinkVerifier.FindConfirmedLink(ctx, req.AccountLinkToken)
+	linkedUserID, found, err := s.broker.AccountLinks.FindConfirmedLink(ctx, req.AccountLinkToken)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "link token lookup failed")
@@ -716,7 +689,7 @@ func (s *oauthAuthorizeService) BrokerResume(ctx context.Context, req BrokerResu
 			}
 			return nil, apperror.NewOAuthServerError("an unexpected error occurred")
 		}
-		_, _ = brokerAccountLinkVerifier.ConsumeConfirmedLink(ctx, req.AccountLinkToken)
+		_, _ = s.broker.AccountLinks.ConsumeConfirmedLink(ctx, req.AccountLinkToken)
 		span.SetStatus(codes.Ok, "consent_required")
 		return &BrokerResumeResult{
 			RedirectURL: s.identityFrontendURL(session.TenantID, "/oauth/authorize") + "?" + brokerAuthorizeQuery(ptrOrEmpty(appClient.Identifier), authorizeReq).Encode(),
@@ -759,7 +732,7 @@ func (s *oauthAuthorizeService) BrokerResume(ctx context.Context, req BrokerResu
 	// The broker session is already consumed (above), so a replayed token is
 	// inert, but retiring it makes the single-use property explicit rather than
 	// incidental. Best-effort — the redirect has already been produced.
-	_, _ = brokerAccountLinkVerifier.ConsumeConfirmedLink(ctx, req.AccountLinkToken)
+	_, _ = s.broker.AccountLinks.ConsumeConfirmedLink(ctx, req.AccountLinkToken)
 
 	// No new SSO cookie is minted here: the resume route is only reachable with
 	// a live first-party session (the user authenticated to confirm the link),

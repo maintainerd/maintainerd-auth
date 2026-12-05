@@ -5,6 +5,8 @@ import (
 	"errors"
 	"testing"
 	"time"
+
+	"github.com/maintainerd/maintainerd-auth/internal/platform/cache"
 )
 
 type fakeJTIStore struct {
@@ -36,15 +38,14 @@ func (f *fakeJTIStore) DenyJTI(_ context.Context, jti string, _ time.Duration) e
 // same token replayed against another instance saw an empty map and was
 // accepted, so the property vanished the moment the service was scaled.
 func TestLogoutTokenReplayUsesTheSharedStore(t *testing.T) {
-	restore := func() { logoutTokenReplayStore = nil }
-	t.Cleanup(restore)
+	var store cache.JTIDenylister
 
 	t.Run("first use is accepted, replay is refused", func(t *testing.T) {
-		logoutTokenReplayStore = &fakeJTIStore{}
-		if !rememberLogoutTokenJTI(context.Background(), "jti-1") {
+		store = &fakeJTIStore{}
+		if !rememberLogoutTokenJTI(context.Background(), store, "jti-1") {
 			t.Fatal("the first use of a jti must be accepted")
 		}
-		if rememberLogoutTokenJTI(context.Background(), "jti-1") {
+		if rememberLogoutTokenJTI(context.Background(), store, "jti-1") {
 			t.Fatal("a replayed jti must be refused")
 		}
 	})
@@ -53,13 +54,13 @@ func TestLogoutTokenReplayUsesTheSharedStore(t *testing.T) {
 	// which is the whole point of moving off the in-process map.
 	t.Run("a replay against another replica is refused", func(t *testing.T) {
 		shared := &fakeJTIStore{}
-		logoutTokenReplayStore = shared
-		if !rememberLogoutTokenJTI(context.Background(), "jti-2") {
+		store = shared
+		if !rememberLogoutTokenJTI(context.Background(), store, "jti-2") {
 			t.Fatal("first use must be accepted")
 		}
 		// Same shared store, as a different process would see it.
-		logoutTokenReplayStore = shared
-		if rememberLogoutTokenJTI(context.Background(), "jti-2") {
+		store = shared
+		if rememberLogoutTokenJTI(context.Background(), store, "jti-2") {
 			t.Fatal("the replay must be refused on every replica, not just the first")
 		}
 	})
@@ -67,26 +68,26 @@ func TestLogoutTokenReplayUsesTheSharedStore(t *testing.T) {
 	// Fail CLOSED: an unreachable store must not turn single-use into
 	// unlimited-use for a token that ends sessions.
 	t.Run("a read error refuses the token", func(t *testing.T) {
-		logoutTokenReplayStore = &fakeJTIStore{failOn: "is"}
-		if rememberLogoutTokenJTI(context.Background(), "jti-3") {
+		store = &fakeJTIStore{failOn: "is"}
+		if rememberLogoutTokenJTI(context.Background(), store, "jti-3") {
 			t.Fatal("an unreadable replay store must refuse, not accept")
 		}
 	})
 
 	t.Run("a write error refuses the token", func(t *testing.T) {
-		logoutTokenReplayStore = &fakeJTIStore{denyErr: errors.New("redis unavailable")}
-		if rememberLogoutTokenJTI(context.Background(), "jti-4") {
+		store = &fakeJTIStore{denyErr: errors.New("redis unavailable")}
+		if rememberLogoutTokenJTI(context.Background(), store, "jti-4") {
 			t.Fatal("a jti that could not be recorded must refuse, not accept")
 		}
 	})
 
 	// With no shared store wired, the in-process guard still applies.
 	t.Run("falls back to the in-process guard", func(t *testing.T) {
-		logoutTokenReplayStore = nil
-		if !rememberLogoutTokenJTI(context.Background(), "jti-5") {
+		store = nil
+		if !rememberLogoutTokenJTI(context.Background(), store, "jti-5") {
 			t.Fatal("first use must be accepted by the fallback guard")
 		}
-		if rememberLogoutTokenJTI(context.Background(), "jti-5") {
+		if rememberLogoutTokenJTI(context.Background(), store, "jti-5") {
 			t.Fatal("the fallback guard must still refuse a replay")
 		}
 	})

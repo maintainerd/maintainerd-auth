@@ -193,6 +193,7 @@ type oauthAuthorizeService struct {
 	// tenantResolver binds the request host to a tenant. nil leaves the
 	// session-tenant binding in force (unit tests that do not set a host).
 	tenantResolver TenantResolver
+	broker         BrokerDeps
 }
 
 // NewOAuthAuthorizeService creates a new OAuthAuthorizeService.
@@ -206,6 +207,7 @@ func NewOAuthAuthorizeService(
 	authEventService authevent.AuthEventService,
 	authReqRepo OAuthAuthorizeRequestRepository,
 	tenantResolver TenantResolver,
+	broker BrokerDeps,
 	securitySettingRepo ...secpolicy.SecuritySettingRepository,
 ) OAuthAuthorizeService {
 	var settings secpolicy.SecuritySettingRepository
@@ -223,6 +225,7 @@ func NewOAuthAuthorizeService(
 		securitySettingRepo: settings,
 		authReqRepo:         authReqRepo,
 		tenantResolver:      tenantResolver,
+		broker:              broker,
 	}
 }
 

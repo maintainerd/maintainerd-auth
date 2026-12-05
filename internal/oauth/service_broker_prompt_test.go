@@ -56,9 +56,9 @@ func TestOAuthAuthorizeService_Broker_PromptConsent(t *testing.T) {
 	t.Run("callback: prompt=consent is not skipped by a covering grant", func(t *testing.T) {
 		db, mock := newMockDB(t)
 		sessionRow(mock, "consent")
-		origResolver := brokerCallbackResolver
-		brokerCallbackResolver = &mockBrokerCallbackResolver{}
-		t.Cleanup(func() { brokerCallbackResolver = origResolver })
+		origResolver := testBroker.Callbacks
+		testBroker.Callbacks = &mockBrokerCallbackResolver{}
+		t.Cleanup(func() { testBroker.Callbacks = origResolver })
 		codeIssued := false
 		svc := newOAuthAuthorizeSvc(db,
 			&mockClientRepo{findByIDFn: func(any, ...string) (*Client, error) { return activeClientWithConsent(), nil }},
@@ -80,8 +80,8 @@ func TestOAuthAuthorizeService_Broker_PromptConsent(t *testing.T) {
 		mock.ExpectCommit()
 		mock.ExpectQuery(`SELECT "name","is_system" FROM "tenants"`).
 			WillReturnRows(sqlmock.NewRows([]string{"name", "is_system"}).AddRow("acme", false))
-		origResolver, origChallenger := brokerCallbackResolver, brokerMFAChallenger
-		brokerCallbackResolver = &mockBrokerCallbackResolver{
+		origResolver, origChallenger := testBroker.Callbacks, testBroker.MFA
+		testBroker.Callbacks = &mockBrokerCallbackResolver{
 			resolveFn: func(context.Context, int64, string, string, string, string, int64, bool) (*BrokerResolvedUser, error) {
 				return &BrokerResolvedUser{UserID: 50, UpstreamSID: "upstream-sid"}, nil
 			},
@@ -89,8 +89,8 @@ func TestOAuthAuthorizeService_Broker_PromptConsent(t *testing.T) {
 		challenger := &mockBrokerMFAChallenger{fn: func(int64, uuid.UUID, int64) (*BrokerMFAChallenge, error) {
 			return &BrokerMFAChallenge{Token: "challenge-token", AllowedMethods: []string{"totp"}, TOTPDigits: 6}, nil
 		}}
-		brokerMFAChallenger = challenger
-		t.Cleanup(func() { brokerCallbackResolver, brokerMFAChallenger = origResolver, origChallenger })
+		testBroker.MFA = challenger
+		t.Cleanup(func() { testBroker.Callbacks, testBroker.MFA = origResolver, origChallenger })
 		client := activeClientWithConsent()
 		acr := "2"
 		client.RequiredACR = &acr
@@ -130,9 +130,9 @@ func TestOAuthAuthorizeService_Broker_PromptConsent(t *testing.T) {
 		mock.ExpectQuery(`SELECT "name","is_system" FROM "tenants"`).
 			WillReturnRows(sqlmock.NewRows([]string{"name", "is_system"}).AddRow("acme", false))
 		verifier := &confirmedLinkVerifier{userID: 50}
-		origVerifier := brokerAccountLinkVerifier
-		brokerAccountLinkVerifier = verifier
-		t.Cleanup(func() { brokerAccountLinkVerifier = origVerifier })
+		origVerifier := testBroker.AccountLinks
+		testBroker.AccountLinks = verifier
+		t.Cleanup(func() { testBroker.AccountLinks = origVerifier })
 		client := activeClientWithConsent()
 		identifier := "app-client"
 		client.Identifier = &identifier

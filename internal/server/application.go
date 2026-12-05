@@ -111,6 +111,7 @@ type Application struct {
 	KeyRotationService                oauth.KeyRotationService
 	TokenRevocationService            oauth.TokenRevocationService
 	WorkloadIdentityFederationService federation.WorkloadIdentityFederationService
+	OAuthWorkloadExchanger            oauth.WorkloadIdentityExchanger
 	DataErasureService                user.DataErasureService
 	AccountLinkService                authn.AccountLinkRequestService
 	OAuthDPoPNonceRepo                oauth.OAuthDPoPNonceRepository

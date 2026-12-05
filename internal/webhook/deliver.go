@@ -307,8 +307,12 @@ func NewRetryDeliveryFn(
 		}
 
 		deliveryUUID, _ := uuid.Parse(rec.DeliveryHistoryUUID)
+		// TenantID is required: the signing secret is sealed with the tenant in
+		// its AAD, so without it every retry failed to decrypt and was
+		// dead-lettered.
 		ep := &WebhookEndpoint{
 			WebhookEndpointID: rec.WebhookEndpointID,
+			TenantID:          rec.TenantID,
 			URL:               rec.URL,
 			SecretEncrypted:   rec.SecretEncrypted,
 			TimeoutSeconds:    rec.TimeoutSeconds,

@@ -199,7 +199,11 @@ func (s *accountService) CancelAccountDeletion(ctx context.Context, token string
 			return errDeletionCancelInvalid
 		}
 		userID = live.UserID
-		return s.cancelPendingDeletion(ctx, tx, userID)
+		user, e := s.userRepo.WithTx(tx).FindByID(ctx, userID)
+		if e != nil || user == nil {
+			return errDeletionCancelInvalid
+		}
+		return s.cancelPendingDeletion(ctx, tx, user)
 	})
 	if err != nil {
 		span.RecordError(err)
@@ -232,7 +236,7 @@ func (s *accountService) CancelAccountDeletionByAdmin(ctx context.Context, userU
 		return apperror.NewNotFound("pending account deletion")
 	}
 	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		if e := s.cancelPendingDeletion(ctx, tx, target.UserID); e != nil {
+		if e := s.cancelPendingDeletion(ctx, tx, target); e != nil {
 			return e
 		}
 		// The emailed link is spent with the deletion it would cancel.
@@ -250,15 +254,15 @@ func (s *accountService) CancelAccountDeletionByAdmin(ctx context.Context, userU
 
 // cancelPendingDeletion cancels the erasure request and re-enables the
 // account. A request the worker already claimed cannot be cancelled.
-func (s *accountService) cancelPendingDeletion(ctx context.Context, tx *gorm.DB, userID int64) error {
-	cancelled, err := s.erasureRepo.WithTx(tx).CancelPendingByUserID(ctx, userID)
+func (s *accountService) cancelPendingDeletion(ctx context.Context, tx *gorm.DB, user *User) error {
+	cancelled, err := s.erasureRepo.WithTx(tx).CancelPendingByUserID(ctx, user.TenantID, user.UserID)
 	if err != nil {
 		return err
 	}
 	if cancelled == 0 {
 		return apperror.NewConflict("the account deletion can no longer be cancelled")
 	}
-	_, err = s.userRepo.WithTx(tx).UpdateByID(ctx, userID, map[string]any{
+	_, err = s.userRepo.WithTx(tx).UpdateByID(ctx, user.UserID, map[string]any{
 		"status":                 shared.StatusActive,
 		"deletion_requested_at":  nil,
 		"deletion_scheduled_for": nil,

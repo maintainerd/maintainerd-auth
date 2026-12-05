@@ -6,8 +6,10 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/authevent"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/email"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"gorm.io/gorm"
@@ -70,12 +72,14 @@ type dataErasureService struct {
 	// mailDB reaches the tenant's email config for the subject notice; nil
 	// sends nothing.
 	mailDB *gorm.DB
+	// events records each erasure the worker runs (D9). Nil records nothing.
+	events authevent.AuthEventService
 }
 
 // NewDataErasureService creates a new DataErasureService. mailDB lets it email
 // the subject of an admin-requested erasure (IDP-019).
-func NewDataErasureService(repo DataErasureRequestRepository, anonymizer UserAnonymizer, mailDB *gorm.DB) DataErasureService {
-	return &dataErasureService{repo: repo, anonymizer: anonymizer, mailDB: mailDB}
+func NewDataErasureService(repo DataErasureRequestRepository, anonymizer UserAnonymizer, mailDB *gorm.DB, events authevent.AuthEventService) DataErasureService {
+	return &dataErasureService{repo: repo, anonymizer: anonymizer, mailDB: mailDB, events: events}
 }
 
 func toErasureResult(r *DataErasureRequest) *DataErasureRequestResult {
@@ -166,6 +170,19 @@ func (s *dataErasureService) ProcessPendingErasureRequests(ctx context.Context) 
 			continue
 		}
 		slog.Info("erasure worker: user anonymized", "request_id", req.DataErasureRequestID, "user_id", req.UserID)
+		if s.events != nil {
+			userID := req.UserID
+			s.events.Log(ctx, authevent.AuthEventInput{
+				TenantID:     req.TenantID,
+				TargetUserID: &userID,
+				IPAddress:    "0.0.0.0", // the worker, not a client
+				Category:     authevent.AuthEventCategoryUser,
+				EventType:    authevent.AuthEventTypeUserErased,
+				Severity:     authevent.AuthEventSeverityWarn,
+				Result:       authevent.AuthEventResultSuccess,
+				Description:  ptr.Ptr("Account erased by the scheduled erasure worker"),
+			})
+		}
 	}
 	return nil
 }

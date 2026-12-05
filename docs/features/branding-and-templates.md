@@ -110,7 +110,7 @@ System templates (`is_system=true`) reject `Update`/`UpdateStatus`/`Delete` in t
 
 **Table columns:** `email_template_id` (BIGSERIAL PK), `email_template_uuid`, `tenant_id` (FK CASCADE), `name`, `subject`, `body_html`, `body_plain`, `parameters_doc`, `status` (CHECK `active|inactive`, default `active`), `is_default`, `is_system`, `created_by`/`updated_by`, timestamps, `deleted_at`.
 
-**Seeded template names** (per tenant, `is_system`, `010_email_template.go`): `user:invite`, `user:password:reset`, `user:email:verification`, `user:magic_link`, `user:ciba:notification`, `user:device:approved`, `user:email:change`, `user:email:changed`, `user:mfa:enroll`, `user:mfa:stepup`.
+**Seeded template names** (per tenant, `is_system`, `010_email_template.go`): `user:invite`, `user:password:reset`, `user:email:verification`, `user:magic_link`, `user:ciba:notification`, `user:device:approved`, `user:email:change`, `user:email:changed`, `user:mfa:enroll`, `user:mfa:stepup`, `user:security:notice`, `user:account:deletion` (the scheduled-deletion notice with its cancel link, D1).
 
 **Email endpoints (control API, `/api/v1`):**
 

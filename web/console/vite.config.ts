@@ -32,7 +32,7 @@ export default defineConfig({
           'i18n-vendor': ['i18next', 'react-i18next', 'i18next-icu', 'intl-messageformat'],
           // The English catalog: one cacheable chunk, so the entry stays under budget.
           'i18n-catalog': ['./src/i18n/locales/en/index.ts'],
-          'data-vendor': ['@tanstack/react-query', '@tanstack/react-table', '@reduxjs/toolkit', 'react-redux', 'axios'],
+          'data-vendor': ['@tanstack/react-query', '@tanstack/react-table', 'axios'],
           'form-vendor': ['react-hook-form', '@hookform/resolvers', 'yup'],
           'ui-vendor': [
             '@radix-ui/react-avatar', '@radix-ui/react-checkbox', '@radix-ui/react-dialog',

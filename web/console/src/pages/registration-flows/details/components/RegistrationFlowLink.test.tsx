@@ -14,10 +14,7 @@ vi.mock("@/hooks/useToast", () => ({
   useToast: () => ({ showSuccess: showSuccessMock, showError: vi.fn() }),
 }))
 
-vi.mock("@/store/hooks", () => ({
-  useAppSelector: (selector: (state: never) => unknown) =>
-    selector({ tenant: { identityUrl: identityUrlRef.current } } as never),
-}))
+vi.mock("@/hooks/useTenant", () => ({ useTenant: () => ({ identityUrl: identityUrlRef.current }) }))
 
 vi.mock("@/services/api/config", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/services/api/config")>()

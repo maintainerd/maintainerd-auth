@@ -1,5 +1,7 @@
 import { describe, it, expect } from "vitest"
-import { resolvePostAuthRoute, resolveGuardRedirect } from "./postAuthRoute"
+import { matchRoutes } from "react-router-dom"
+import { routes } from "@/app/routes"
+import { accessOf, resolvePostAuthRoute, resolveGuardRedirect } from "./postAuthRoute"
 import type { AccountEntity } from "@/services/api/auth/types"
 import type { TenantEntity } from "@/services/api/tenants/types"
 
@@ -27,13 +29,34 @@ describe("resolvePostAuthRoute", () => {
   })
 })
 
+// The access the real route table declares for a path (UIX-110).
+const accessAt = (pathname: string) => accessOf((matchRoutes(routes, pathname) ?? []).map((m) => ({ handle: m.route.handle })))
+
+describe("route access (handle.access)", () => {
+  it("is declared on the routes: status and setup pages open, landing guest, logout public", () => {
+    expect(accessAt("/setup/tenant")).toBe("open")
+    expect(accessAt("/auth/callback")).toBe("open")
+    expect(accessAt("/no-access")).toBe("open")
+    expect(accessAt("/service-unavailable")).toBe("open")
+    expect(accessAt("/")).toBe("guest")
+    expect(accessAt("/login")).toBe("guest")
+    expect(accessAt("/logout")).toBe("public")
+  })
+
+  it("defaults every shell page, and unknown paths, to protected", () => {
+    expect(accessAt("/dashboard")).toBe("protected")
+    expect(accessAt("/users/u-1/edit")).toBe("protected")
+    expect(accessAt("/no/such/page")).toBe("protected")
+  })
+})
+
 describe("resolveGuardRedirect", () => {
   const guard = (
     pathname: string,
     isAuthenticated: boolean,
     acc: AccountEntity | null,
     hostTenant: TenantEntity | null = tenant(),
-  ) => resolveGuardRedirect({ pathname, isAuthenticated, account: acc, tenant: hostTenant })
+  ) => resolveGuardRedirect({ access: accessAt(pathname), isAuthenticated, account: acc, tenant: hostTenant })
 
   it("never gates setup or no-access pages", () => {
     expect(guard("/setup/tenant", false, null)).toBeNull()
@@ -68,6 +91,15 @@ describe("resolveGuardRedirect", () => {
 
   it("allows access when the host's resolved tenant matches the user's tenant", () => {
     expect(guard("/users", true, account(), tenant({ name: "acme" }))).toBeNull()
+  })
+
+  it("signs a session out of the logout page only through the tenant check", () => {
+    expect(guard("/logout", false, null)).toBeNull()
+    expect(guard("/logout", true, account(), tenant({ name: "other" }))).toBe("/no-access")
+  })
+
+  it("never gates the OAuth callback mid-exchange, even across tenants", () => {
+    expect(guard("/auth/callback", true, account(), tenant({ name: "other" }))).toBeNull()
   })
 
   it("does not block when the host tenant is unresolved", () => {

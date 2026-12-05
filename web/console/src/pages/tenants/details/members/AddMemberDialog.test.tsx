@@ -29,10 +29,7 @@ vi.mock("@/hooks/useToast", () => ({
   useToast: () => ({ showSuccess: showSuccessMock, showError: showErrorMock }),
 }))
 
-vi.mock("@/store/hooks", () => ({
-  useAppSelector: (selector: (state: { tenant: { currentTenant: TenantEntity | null } }) => unknown) =>
-    selector({ tenant: { currentTenant: currentTenantMock() } }),
-}))
+vi.mock("@/hooks/useTenant", () => ({ useTenant: () => ({ currentTenant: currentTenantMock() }) }))
 
 function makeTenant(is_system: boolean): TenantEntity {
   return {

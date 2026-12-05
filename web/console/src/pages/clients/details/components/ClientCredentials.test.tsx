@@ -19,10 +19,7 @@ vi.mock("@/hooks/useToast", () => ({
   useToast: () => ({ showSuccess: showSuccessMock, showError: showErrorMock }),
 }))
 
-vi.mock("@/store/hooks", () => ({
-  useAppSelector: (selector: (state: never) => unknown) =>
-    selector({ tenant: { identityUrl: "https://acme.identity.example.com/" } } as never),
-}))
+vi.mock("@/hooks/useTenant", () => ({ useTenant: () => ({ identityUrl: "https://acme.identity.example.com/" }) }))
 
 function makeClient(overrides: Partial<ClientResponse> = {}): ClientResponse {
   return {

@@ -35,9 +35,7 @@ vi.mock("@/hooks/useToast", () => ({
   useToast: () => ({ showSuccess: showSuccessMock, showError: showErrorMock }),
 }))
 
-vi.mock("@/store/hooks", () => ({
-  useAppSelector: () => null,
-}))
+vi.mock("@/hooks/useTenant", () => ({ useTenant: () => ({ currentTenant: null }) }))
 
 function makeMember(n: number): TenantMember {
   return {

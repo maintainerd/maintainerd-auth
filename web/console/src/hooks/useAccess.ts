@@ -1,11 +1,14 @@
 import { useCallback } from "react"
-import { useAppSelector } from "@/store/hooks"
+import { useAuth } from "@/hooks/useAuth"
+import { useTenant } from "@/hooks/useTenant"
 import { canAccess, hasAnyPermission, type AccessContext } from "@/lib/access"
+
+const NO_PERMISSIONS: string[] = []
 
 /** The caller's permissions and whether this console is the root tenant's. */
 export function useAccessContext(): AccessContext {
-  const permissions = useAppSelector((state) => state.auth.permissions)
-  const isRootTenant = useAppSelector((state) => state.tenant.currentTenant?.is_system ?? false)
+  const permissions = useAuth().account?.permissions ?? NO_PERMISSIONS
+  const isRootTenant = useTenant().currentTenant?.is_system ?? false
   return { permissions, isRootTenant }
 }
 

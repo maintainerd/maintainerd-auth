@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest"
 import { screen } from "@testing-library/react"
-import { createTestStore, renderWithProviders } from "@/test/utils"
+import { renderWithProviders } from "@/test/utils"
 import DashboardPage from "./DashboardPage"
 
 const { countMock } = vi.hoisted(() => ({ countMock: vi.fn() }))
@@ -29,14 +29,14 @@ describe("DashboardPage lockout count", () => {
 
   it("shows the lockouts to date beside the 24h failures", () => {
     countMock.mockReturnValue({ data: 4 })
-    renderWithProviders(<DashboardPage />, { store: createTestStore({ permissions: ["auth_event:read"] }) })
+    renderWithProviders(<DashboardPage />, { session: { permissions: ["auth_event:read"] } })
     expect(countMock).toHaveBeenCalledWith("authn_login_lock")
     expect(screen.getByText("4 account lockouts to date")).toBeInTheDocument()
   })
 
   it("does not ask for the count without auth_event:read", () => {
     countMock.mockReturnValue({ data: undefined })
-    renderWithProviders(<DashboardPage />, { store: createTestStore({ permissions: [] }) })
+    renderWithProviders(<DashboardPage />, { session: { permissions: [] } })
     expect(countMock).toHaveBeenCalledWith("")
     expect(screen.getByText("Watch for brute-force activity")).toBeInTheDocument()
   })

@@ -14,51 +14,42 @@
 
 import type { AccountEntity } from '@/services/api/auth/types'
 import type { TenantEntity } from '@/services/api/tenants/types'
-import { OAUTH_CALLBACK_ROUTE } from '@/utils/oauthFlow'
 
 export const LOGIN_ROUTE = '/login'
-export const NO_ACCESS_ROUTE = '/no-access'
-export const SERVICE_UNAVAILABLE_ROUTE = '/service-unavailable'
-// Post-logout landing. The hosted-identity RP-initiated logout redirects here
-// (a registered post_logout_redirect_uri); the route just bounces to /login.
-export const LOGOUT_ROUTE = '/logout'
-// Public landing page. Unauthenticated users rest here (instead of being
-// auto-redirected into the hosted identity OAuth flow) so that logging out
-// doesn't immediately bounce back through SSO and re-authenticate.
-export const LANDING_ROUTE = '/'
-
+const NO_ACCESS_ROUTE = '/no-access'
 export const DASHBOARD_ROUTE = '/dashboard'
 
 /**
- * Public (unprotected) console routes. Unauthenticated users may rest on these
- * WITHOUT being auto-redirected into the hosted-identity OAuth flow:
+ * Who may open a route, declared on the route itself (`handle.access` in
+ * app/routes.tsx) rather than kept in path lists here (UIX-110):
  *
- *  - the landing / login page (`/`, `/login`) — shows a Sign in button
- *  - the first-run setup wizard (`/setup/*`)
- *  - the no-access / service-unavailable / OAuth callback pages
+ *  - `open`      never gated: the setup wizard, no-access, service-unavailable,
+ *                and the OAuth callback, which routes itself after the exchange.
+ *  - `guest`     the landing / login page: shows a Sign in button to a
+ *                visitor, sends a signed-in user home.
+ *  - `public`    renders for a visitor without starting the hosted sign-in
+ *                (the post-logout landing); a session still gets the tenant check.
+ *  - `protected` the default: a visitor starts the hosted-identity OAuth flow.
  *
- * Any other route is protected: an unauthenticated visit starts the OAuth flow.
- *
- * This is the single source of truth shared by the bootstrap gate (loading
- * screen) and the runtime route guard, so they always agree on what is public
- * and logout reliably lands on the login page instead of looping through SSO.
+ * Public routes let logout land on the login page instead of looping through SSO.
  */
-export function isPublicConsoleRoute(pathname: string): boolean {
-  return (
-    pathname === LANDING_ROUTE ||
-    pathname === LOGIN_ROUTE ||
-    pathname === LOGOUT_ROUTE ||
-    pathname === NO_ACCESS_ROUTE ||
-    pathname === SERVICE_UNAVAILABLE_ROUTE ||
-    pathname === OAUTH_CALLBACK_ROUTE ||
-    pathname.startsWith('/setup')
-  )
+export type RouteAccess = 'open' | 'guest' | 'public' | 'protected'
+
+export interface RouteHandle {
+  access?: RouteAccess
 }
 
-// The login page is an auth page an authenticated user should never sit on —
-// bounce them to their dashboard.
-function isAuthPage(pathname: string): boolean {
-  return pathname === LOGIN_ROUTE
+/** The deepest access a matched route declares; undeclared routes are protected. */
+export function accessOf(matches: readonly { handle?: unknown }[]): RouteAccess {
+  for (let i = matches.length - 1; i >= 0; i--) {
+    const access = (matches[i].handle as RouteHandle | undefined)?.access
+    if (access) return access
+  }
+  return 'protected'
+}
+
+export function isPublicAccess(access: RouteAccess): boolean {
+  return access !== 'protected'
 }
 
 export function dashboardRoute(): string {
@@ -72,7 +63,7 @@ export function resolvePostAuthRoute(): string {
 }
 
 export interface GuardContext {
-  pathname: string
+  access: RouteAccess
   isAuthenticated: boolean
   account: AccountEntity | null | undefined
   tenant: TenantEntity | null | undefined
@@ -92,35 +83,20 @@ export interface GuardContext {
  * (otherwise account/tenant are not yet known).
  */
 export function resolveGuardRedirect(ctx: GuardContext): string | null {
-  const { pathname, isAuthenticated, account, tenant } = ctx
+  const { access, isAuthenticated, account, tenant } = ctx
 
-  // First-run setup and the no-access page are never gated.
-  if (pathname === NO_ACCESS_ROUTE || pathname === SERVICE_UNAVAILABLE_ROUTE || pathname.startsWith('/setup')) {
-    return null
-  }
+  // First-run setup, the status pages and the OAuth callback are never gated.
+  // The callback owns its own routing: it exchanges the code, refreshes the
+  // account, then navigates to the caller's return_to; the tenant-isolation
+  // rule here mid-exchange preempted that with /no-access.
+  if (access === 'open') return null
 
-  // The OAuth callback owns its own routing: it exchanges the code, refreshes
-  // the account, then navigates to the caller's return_to. Evaluating the
-  // tenant-isolation rule here mid-exchange preempted that with /no-access.
-  if (pathname === OAUTH_CALLBACK_ROUTE) {
-    return null
-  }
+  // The landing / login page is off-limits to authenticated users: send them
+  // home. Unauthenticated visitors rest there.
+  if (access === 'guest') return isAuthenticated ? resolvePostAuthRoute() : null
 
-  const home = resolvePostAuthRoute()
-
-  // Root → resolved home. Unauthenticated routing is handled by RouteGuard,
-  // which starts the hosted identity OAuth flow.
-  if (pathname === '/') {
-    return isAuthenticated ? home : null
-  }
-
-  // The login page is off-limits to authenticated users — send them home.
-  // Unauthenticated users are picked up by RouteGuard's OAuth redirector.
-  if (isAuthPage(pathname)) {
-    return isAuthenticated ? home : null
-  }
-
-  // Everything else is a tenant-scoped protected page.
+  // Unauthenticated visits to protected pages are RouteGuard's: it starts the
+  // hosted identity OAuth flow.
   if (!isAuthenticated) return null
 
   // Tenant isolation (defense-in-depth): the host's resolved tenant must match

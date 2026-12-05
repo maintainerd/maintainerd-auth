@@ -12,7 +12,7 @@ import { TransferOwnershipDialog } from "./TransferOwnershipDialog"
 import { useTenantMembers, useDeleteTenantMember, useMemberPermissions } from "@/hooks/useTenantMembers"
 import { InviteMemberDialog, UpdateMemberRoleDialog } from "./MemberRoleDialogs"
 import { useToast } from "@/hooks/useToast"
-import { useAppSelector } from '@/store/hooks'
+import { useTenant } from '@/hooks/useTenant'
 import type { TenantMember } from "@/services/api/tenants/members"
 import { useTranslation } from "react-i18next"
 import {
@@ -27,7 +27,7 @@ interface MembersSettingsProps {
 }
 
 export function MembersSettings({ tenantId: propTenantId, isSystemTenant }: MembersSettingsProps = {}) {
-  const currentTenant = useAppSelector((state) => state.tenant.currentTenant)
+  const { currentTenant } = useTenant()
   const tenantId = propTenantId || currentTenant?.tenant_id || ''
   
   const [searchQuery, setSearchQuery] = useState("")

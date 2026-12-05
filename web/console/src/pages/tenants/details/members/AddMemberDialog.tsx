@@ -16,7 +16,7 @@ import {
 import { useAddTenantMember, useTenantMembers } from "@/hooks/useTenantMembers"
 import { useMembershipCandidates } from "@/hooks/useUsers"
 import { useToast } from "@/hooks/useToast"
-import { useAppSelector } from '@/store/hooks'
+import { useTenant } from '@/hooks/useTenant'
 import { ListSkeleton } from "@/components/details"
 import { useTranslation } from "react-i18next"
 
@@ -29,7 +29,7 @@ interface AddMemberDialogProps {
 }
 
 export function AddMemberDialog({ open, onOpenChange, tenantId: propTenantId, canAssignOwner = false }: AddMemberDialogProps) {
-  const currentTenant = useAppSelector((state) => state.tenant.currentTenant)
+  const { currentTenant } = useTenant()
   const tenantId = propTenantId || currentTenant?.tenant_id || ''
   const { t } = useTranslation()
   const { showSuccess, showError } = useToast()

@@ -8,7 +8,8 @@ import {
   inviteTenantMember,
 } from '@/services/api/tenants/members'
 import type { TenantMembersListParams } from '@/services/api/tenants/members'
-import { useAppSelector } from '@/store/hooks'
+import { useAuth } from '@/hooks/useAuth'
+import { useTenant } from '@/hooks/useTenant'
 
 export function useTenantMembers(tenantId: string, params: TenantMembersListParams = {}) {
   return useQuery({
@@ -75,8 +76,8 @@ export function useInviteTenantMember(tenantId: string) {
  * tenant; otherwise the caller's own member role decides.
  */
 export function useMemberPermissions(tenantId: string) {
-  const viewerId = useAppSelector((state) => state.auth.account?.user_id)
-  const rootIT = useAppSelector((state) => state.tenant.currentTenant?.is_system ?? false)
+  const viewerId = useAuth().account?.user_id
+  const rootIT = useTenant().currentTenant?.is_system ?? false
   const { data: owners } = useTenantMembers(tenantId, { role: 'owner', limit: 1 })
   const { data: admins } = useTenantMembers(tenantId, { role: 'admin', limit: 100 })
   const isOwner = !!viewerId && (owners?.data?.rows ?? []).some((m) => m.user.user_id === viewerId)

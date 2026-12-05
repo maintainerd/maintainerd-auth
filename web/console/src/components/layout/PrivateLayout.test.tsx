@@ -1,21 +1,23 @@
 import type { ReactNode } from "react"
 import { describe, it, expect, vi } from "vitest"
-import { screen, within } from "@testing-library/react"
-import { Route, Routes } from "react-router-dom"
-import { renderWithProviders, createTestStore } from "@/test/utils"
+import { render, screen, within } from "@testing-library/react"
+import { QueryClientProvider } from "@tanstack/react-query"
+import { createMemoryRouter, Route, RouterProvider, Routes } from "react-router-dom"
+import { createTestQueryClient, renderWithProviders, type TestSession } from "@/test/utils"
 import NotFoundPage from "@/pages/not-found/NotFoundPage"
+import { RouteErrorBoundary } from "@/components/ErrorBoundary"
 import { PrivateLayout } from "./PrivateLayout"
 
 vi.mock("@/components/navigation/FeatureSearch", () => ({ FeatureSearch: () => null }))
 
-function renderAt(route: string, store = createTestStore()) {
+function renderAt(route: string, session: TestSession = {}) {
   return renderWithProviders(
     <Routes>
       <Route element={<PrivateLayout />}>
         <Route path="*" element={<div>page body</div>} />
       </Route>
     </Routes>,
-    { route, store },
+    { route, session },
   )
 }
 
@@ -29,25 +31,25 @@ describe("PrivateLayout (UIX-099, UIX-009)", () => {
   })
 
   it("a regular tenant's sidebar has no Tenants item", () => {
-    renderAt("/dashboard", createTestStore({ isRootTenant: false }))
+    renderAt("/dashboard", { isRootTenant: false })
     expect(screen.queryByRole("link", { name: /^tenants$/i })).not.toBeInTheDocument()
     expect(screen.getByRole("link", { name: /dashboard/i })).toBeInTheDocument()
   })
 
   it("the sidebar drops areas the caller has no permission for", () => {
-    renderAt("/dashboard", createTestStore({ permissions: ["client:read"] }))
+    renderAt("/dashboard", { permissions: ["client:read"] })
     expect(screen.getByRole("link", { name: /applications/i })).toBeInTheDocument()
     expect(screen.queryByRole("link", { name: /user management/i })).not.toBeInTheDocument()
   })
 
   it("a direct visit to a page the caller may not open shows the forbidden state", () => {
-    renderAt("/clients/create", createTestStore({ permissions: ["client:read"] }))
+    renderAt("/clients/create", { permissions: ["client:read"] })
     expect(screen.getByRole("heading", { name: "You don't have access" })).toBeInTheDocument()
     expect(screen.queryByText("page body")).not.toBeInTheDocument()
   })
 
   it("a permitted page renders", () => {
-    renderAt("/clients", createTestStore({ permissions: ["client:read"] }))
+    renderAt("/clients", { permissions: ["client:read"] })
     expect(screen.getByText("page body")).toBeInTheDocument()
   })
 })
@@ -56,14 +58,17 @@ function Crash({ error }: { error: Error }): never {
   throw error
 }
 
+// The shell's layout route as app/routes.tsx declares it: the error element
+// sits inside the layout, around the pages.
 function renderPageAt(route: string, page: ReactNode) {
-  return renderWithProviders(
-    <Routes>
-      <Route element={<PrivateLayout />}>
-        <Route path="*" element={page} />
-      </Route>
-    </Routes>,
-    { route },
+  const router = createMemoryRouter(
+    [{ element: <PrivateLayout />, children: [{ errorElement: <RouteErrorBoundary variant="shell" />, children: [{ path: "*", element: page }] }] }],
+    { initialEntries: [route] },
+  )
+  return render(
+    <QueryClientProvider client={createTestQueryClient()}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
   )
 }
 

@@ -20,7 +20,7 @@ import {
 import { FormSlugField } from "@/components/inputs"
 import { ConfirmationDialog } from "@/components/dialog"
 import { clientSchema, validateClientOAuthConfig, type ClientFormData } from "@/lib/validations"
-import { useAppSelector } from "@/store/hooks"
+import { useTenant } from "@/hooks/useTenant"
 import {
   useClient,
   useCreateClient,
@@ -73,7 +73,7 @@ export default function ClientAddOrUpdateForm() {
   const navigate = useNavigate()
   const location = useLocation()
   const { showSuccess, showError, parseError } = useToast()
-  const currentTenant = useAppSelector((state) => state.tenant.currentTenant)
+  const { currentTenant } = useTenant()
 
   const isEditing = Boolean(clientId)
 

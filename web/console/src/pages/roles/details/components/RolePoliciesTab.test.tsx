@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest"
 import { screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { renderWithProviders, createTestStore } from "@/test/utils"
+import { renderWithProviders } from "@/test/utils"
 import { RolePoliciesTab } from "./RolePoliciesTab"
 
 const api = vi.hoisted(() => ({
@@ -32,7 +32,7 @@ describe("RolePoliciesTab (UIX-007)", () => {
   })
 
   it("a system role offers no attach or detach, and says why", async () => {
-    renderWithProviders(<RolePoliciesTab roleId="r1" isSystem />, { store: createTestStore({ permissions: ["role:permission:create", "role:permission:delete"] }) })
+    renderWithProviders(<RolePoliciesTab roleId="r1" isSystem />, { session: { permissions: ["role:permission:create", "role:permission:delete"] } })
     await screen.findByText("billing-read")
     expect(screen.queryByRole("button", { name: /attach policy/i })).not.toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "Detach" })).not.toBeInTheDocument()
@@ -40,14 +40,14 @@ describe("RolePoliciesTab (UIX-007)", () => {
   })
 
   it("without the role permission write rights, nothing is offered", async () => {
-    renderWithProviders(<RolePoliciesTab roleId="r1" isSystem={false} />, { store: createTestStore({ permissions: ["role:read"] }) })
+    renderWithProviders(<RolePoliciesTab roleId="r1" isSystem={false} />, { session: { permissions: ["role:read"] } })
     await screen.findByText("billing-read")
     expect(screen.queryByRole("button", { name: /attach policy/i })).not.toBeInTheDocument()
   })
 
   it("detaches after confirmation", async () => {
     api.detachRolePolicy.mockResolvedValue(undefined)
-    renderWithProviders(<RolePoliciesTab roleId="r1" isSystem={false} />, { store: createTestStore({ permissions: ["role:permission:create", "role:permission:delete"] }) })
+    renderWithProviders(<RolePoliciesTab roleId="r1" isSystem={false} />, { session: { permissions: ["role:permission:create", "role:permission:delete"] } })
     await screen.findByText("billing-read")
     await u().click(screen.getByRole("button", { name: "Detach" }))
     await u().click(within(screen.getByRole("dialog")).getByRole("button", { name: "Detach" }))

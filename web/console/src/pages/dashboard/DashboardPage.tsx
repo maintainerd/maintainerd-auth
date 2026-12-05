@@ -23,7 +23,7 @@ import {
   ChevronRight,
 } from "lucide-react"
 import { useNavigate } from "react-router-dom"
-import { useAppSelector } from "@/store/hooks"
+import { useTenant } from "@/hooks/useTenant"
 import { openIdentityAccount } from "@/lib/identityAccountUrl"
 import { useMfaStatus } from "@/hooks/useMfaStatus"
 import { DetailsContainer } from "@/components/container"
@@ -142,7 +142,7 @@ const DashboardPage = () => {
   const { data: lockouts } = useAuthEventCount(canReadAuthEvents ? "authn_login_lock" : "")
 
   const to = (path: string) => navigate(`${path}`)
-  const tenantIdentityUrl = useAppSelector((state) => state.tenant.identityUrl)
+  const tenantIdentityUrl = useTenant().identityUrl
 
   const stats = [
     {

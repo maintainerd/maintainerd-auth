@@ -59,10 +59,7 @@ vi.mock("@/hooks/useToast", () => ({
   }),
 }))
 
-vi.mock("@/store/hooks", () => ({
-  useAppSelector: (selector: (state: never) => unknown) =>
-    selector({ tenant: { currentTenant: { tenant_id: "t1" } } } as never),
-}))
+vi.mock("@/hooks/useTenant", () => ({ useTenant: () => ({ currentTenant: { tenant_id: "t1" } }) }))
 
 const u = () => userEvent.setup({ pointerEventsCheck: 0 })
 

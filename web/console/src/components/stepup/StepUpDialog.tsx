@@ -6,13 +6,12 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { cn } from "@/lib/utils"
-import { getAssertion } from "@/lib/webauthn"
-import { MFA_METHOD_META as METHOD_META, extractMFACode } from "@/lib/mfaMethods"
+import { MFA_METHOD_META as METHOD_META } from "@/lib/mfaMethods"
 import { useToast } from "@/hooks/useToast"
 import { useTenant } from "@/hooks/useTenant"
 import { openIdentityAccount } from "@/lib/identityAccountUrl"
-import { beginWebAuthnAuthentication, issueStepUpChallenge, sendStepUpSMS, sendStepUpEmailOtp, verifyStepUp, fetchMFAStatus } from "@/services/api/mfa"
-import { useMutation, useQuery } from "@tanstack/react-query"
+import { useMfaStatus } from "@/hooks/useMfaStatus"
+import { useSendStepUpEmailOtp, useSendStepUpSms, useStepUpChallenge, useVerifyStepUp } from "@/hooks/useStepUp"
 
 interface StepUpDialogProps {
   open: boolean
@@ -42,8 +41,7 @@ export function StepUpDialog({ open, onOpenChange, onVerified, onCancel, title, 
   const [smsSent, setSmsSent] = useState(false)
   const [emailOtpSent, setEmailOtpSent] = useState(false)
 
-  const challengeMutation = useMutation({
-    mutationFn: issueStepUpChallenge,
+  const challengeMutation = useStepUpChallenge({
     onSuccess: (res) => {
       const allowed = res.allowed_methods?.filter((m) => METHOD_META[m]) ?? []
       setChallengeToken(res.challenge_token)
@@ -53,27 +51,17 @@ export function StepUpDialog({ open, onOpenChange, onVerified, onCancel, title, 
     onError: (e) => { showError(e); onOpenChange(false) },
   })
 
-  const smsMutation = useMutation({
-    mutationFn: sendStepUpSMS,
+  const smsMutation = useSendStepUpSms({
     onSuccess: () => setSmsSent(true),
     onError: (e) => showError(e),
   })
 
-  const emailOtpMutation = useMutation({
-    mutationFn: sendStepUpEmailOtp,
+  const emailOtpMutation = useSendStepUpEmailOtp({
     onSuccess: () => setEmailOtpSent(true),
     onError: (e) => showError(e),
   })
 
-  const verifyMutation = useMutation({
-    mutationFn: async () => {
-      if (METHOD_META[method]?.webauthn) {
-        const options = await beginWebAuthnAuthentication()
-        const assertion = await getAssertion(options)
-        return verifyStepUp(challengeToken, method, { assertion })
-      }
-      return verifyStepUp(challengeToken, method, { code: extractMFACode(method, code) })
-    },
+  const verifyMutation = useVerifyStepUp({
     onSuccess: () => { onVerified(); onOpenChange(false) },
     // Shown inline next to the code (UIX-017): a toast is missed by screen
     // readers and disappears while the user is still typing.
@@ -103,12 +91,7 @@ export function StepUpDialog({ open, onOpenChange, onVerified, onCancel, title, 
   // authenticated user, so the policy is readable here — unlike the login second
   // step, which has to be told. Assuming 6 would make step-up impossible on a
   // totp_digits=8 tenant: the submit button never enables.
-  const { data: mfaStatus } = useQuery({
-    queryKey: ["mfa", "status"],
-    queryFn: fetchMFAStatus,
-    enabled: open,
-    staleTime: 5 * 60 * 1000,
-  })
+  const { data: mfaStatus } = useMfaStatus({ enabled: open, staleTime: 5 * 60 * 1000 })
   // Only the authenticator honours the digit policy; SMS and email OTP are
   // always 6, set by the sender's own format.
   const codeLength = method === "totp" ? (mfaStatus?.totp_digits ?? 6) : 6
@@ -223,7 +206,7 @@ export function StepUpDialog({ open, onOpenChange, onVerified, onCancel, title, 
 
         <DialogFooter>
           <Button variant="ghost" onClick={() => handleOpenChange(false)}>{t("common.actions.cancel")}</Button>
-          <Button onClick={() => verifyMutation.mutate()} disabled={!canSubmit}>
+          <Button onClick={() => verifyMutation.mutate({ challengeToken, method, code })} disabled={!canSubmit}>
             {verifyMutation.isPending
               ? (isWebAuthn ? t("components.stepUp.waitingForDevice") : t("components.stepUp.verifying"))
               : (isWebAuthn ? t("components.stepUp.usePasskey") : t("components.stepUp.verify"))}

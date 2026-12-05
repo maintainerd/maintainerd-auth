@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (protocol axios client; sign-in/sign-out/boot/step-up flows still call services directly; createResourceApi not adopted beyond users) |
+| Status | ✅ Done |
 | Type | Consistency · Maintainability |
 | Severity | Low |
 | Confidence | Confirmed |
@@ -61,5 +61,14 @@ ARC-017, HYG-006, UIX-011, UIX-015, UIX-004.
 - Still open: a shared `protocolClient` for the public-plane calls (token exchange, logout, SAML SP metadata); routing the sign-in, sign-out, boot and step-up flows through hooks instead of service imports; `createResourceApi` beyond users.
 
 **Tests:** see UIX-011.
+
+**DB:** none
+
+## Fix 2026-12-06
+- **One protocol client.** `protocolClient` in `services/api/client.ts` is the public-plane axios instance (base `PUBLIC_BASE_URL`, cookies on). It shares the CSRF double-submit interceptor and the error parser (`toApiError`, now one function used by both instances), and has none of the control plane's 401 re-authentication or step-up retry: a 401/403 on a protocol endpoint is the protocol's answer, not a lapsed console session. The token exchange (`services/api/oauth`), `/logout` and the CSRF probe (`services/api/auth`, `ensureCsrfToken`) and the SAML SP metadata (`services/api/identity-providers`) use it; no service imports `axios` any more. `ApiError.serverMessage` records the server's own sentence, so the token exchange keeps its UIX-005 contract (the RFC 6749 `error_description`, else the sign-in copy).
+- **Flows through hooks.** `hooks/useConsoleSignIn.ts` (start, silent `prompt=none`, code exchange; options built once from the boot's tenant), `hooks/useSignOut.ts` (sign-out and the "sign-out incomplete" state for `/logout`), `hooks/useStepUp.ts` (the step-up bridge and the challenge/SMS/email OTP/verify mutations, passkey included), `useMfaStatus` takes `enabled`/`staleTime`, and `useReportBootVerdict` in `app/boot.ts`. `LoginPage`, `OAuthCallbackPage`, `LogoutPage`, `ConsoleOAuthRedirect`, `AppBootstrap`, `StepUpProvider`, `StepUpDialog` and `AppTopNav` call them. The exemptions are removed from `eslint.config.js`: every page and component now passes the service-import rule.
+- **`createResourceApi` beyond users.** `api`, `services`, `roles` and `webhooks` CRUD now come from the factory (same endpoints, verbs, query building and failure keys; exported function names unchanged). Kept hand-written on purpose: `policies`, `clients`, `identity-providers` and `registration-flows` return a different row type per verb (detail vs list row vs create response, or a post-processing step), which the factory's single `TRow` does not model; `permissions` has no get-by-id; `tenants` deletes with a confirmation body.
+
+**Tests:** `services/api/client.protocol.test.ts` (MSW: public base URL, RFC 6749 body → code/message/serverMessage, per-status fallback, network error, Retry-After, suspended-tenant report, no re-auth on 401, no step-up on 403 `step_up_required`, CSRF header); `services/api/oauth/exchange.test.ts` (form-encoded grant with cookie delivery, description surfaced, sign-in copy without one, network failure); `hooks/useConsoleSignIn.test.tsx` (options from the boot, refuses without a tenant). `logout.test.ts`, `validateAuthentication.test.ts` and `samlMetadata.test.ts` mock the protocol client. Existing hook, page and service suites green.
 
 **DB:** none

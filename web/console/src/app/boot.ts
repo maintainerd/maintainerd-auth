@@ -7,9 +7,11 @@
  * `resolveBootState` is the only reader that turns them into what the app
  * shows.
  */
+import { useEffect } from 'react'
 import { queryOptions, type QueryClient } from '@tanstack/react-query'
 import i18n from '@/i18n'
 import { validateAuthentication } from '@/services'
+import { setBootstrapSettled } from '@/services/api/client'
 import { errorKind } from '@/services/api/errors'
 import { getSetupStatus } from '@/services/api/setup'
 import { fetchTenantBootstrap } from '@/services/api/tenants'
@@ -184,4 +186,16 @@ export function resolveBootState({ pathname, isPublic, tenant, auth, identityFal
   // render, so the sign-in page stays reachable.
   if (auth.status === 'error' && !isPublic) return { phase: 'service-unavailable' }
   return { phase: signedIn ? 'ready' : 'anonymous' }
+}
+
+/**
+ * Tells the API client the boot verdict is in. Until then its interceptor must
+ * not navigate on a 401: during boot that is the expected answer for a
+ * signed-out visitor, and acting on it raced the boot gate into a reload loop.
+ */
+export function useReportBootVerdict(phase: BootState['phase']): void {
+  const settled = phase === 'ready' || phase === 'anonymous'
+  useEffect(() => {
+    if (settled) setBootstrapSettled(phase === 'ready')
+  }, [settled, phase])
 }

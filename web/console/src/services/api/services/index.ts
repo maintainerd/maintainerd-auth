@@ -3,7 +3,8 @@
  * Handles service-related API calls
  */
 
-import { get, post, put, deleteRequest } from '../client'
+import { post, put, deleteRequest } from '../client'
+import { createResourceApi } from '../_lib/resource'
 import { API_ENDPOINTS } from '../config'
 import type { ApiResponse } from '../types'
 import type {
@@ -16,65 +17,21 @@ import type {
 } from './types'
 import { unwrap, assertSuccess } from '../_lib/unwrap'
 
-/**
- * Fetch services with optional filters and pagination
- */
-export async function fetchServices(params?: ServiceQueryParams): Promise<ServiceListResponse> {
-  const queryParams = new URLSearchParams()
+const serviceResource = createResourceApi<ServiceResponse, CreateServiceRequest, UpdateServiceRequest, ServiceListResponse>(API_ENDPOINTS.SERVICE, {
+  list: 'components.services.failed.fetchServices',
+  getById: 'components.services.failed.fetchService',
+  create: 'components.services.failed.createService',
+  update: 'components.services.failed.updateService',
+  remove: 'components.services.failed.deleteService',
+})
 
-  if (params) {
-    Object.entries(params).forEach(([key, value]) => {
-      if (value !== undefined && value !== null && value !== '') {
-        queryParams.append(key, String(value))
-      }
-    })
-  }
-
-  const endpoint = `${API_ENDPOINTS.SERVICE}${queryParams.toString() ? `?${queryParams.toString()}` : ''}`
-  const response = await get<ApiResponse<ServiceListResponse>>(endpoint)
-
-  return unwrap(response, 'components.services.failed.fetchServices')
-}
-
-/**
- * Fetch a single service by ID
- */
-export async function fetchServiceById(serviceId: string): Promise<ServiceResponse> {
-  const endpoint = `${API_ENDPOINTS.SERVICE}/${serviceId}`
-  const response = await get<ApiResponse<ServiceResponse>>(endpoint)
-
-  return unwrap(response, 'components.services.failed.fetchService')
-}
-
-/**
- * Create a new service
- */
-export async function createService(data: CreateServiceRequest): Promise<ServiceResponse> {
-  const endpoint = API_ENDPOINTS.SERVICE
-  const response = await post<ApiResponse<ServiceResponse>>(endpoint, data)
-
-  return unwrap(response, 'components.services.failed.createService')
-}
-
-/**
- * Update an existing service
- */
-export async function updateService(serviceId: string, data: UpdateServiceRequest): Promise<ServiceResponse> {
-  const endpoint = `${API_ENDPOINTS.SERVICE}/${serviceId}`
-  const response = await put<ApiResponse<ServiceResponse>>(endpoint, data)
-
-  return unwrap(response, 'components.services.failed.updateService')
-}
-
-/**
- * Delete a service
- */
-export async function deleteService(serviceId: string): Promise<void> {
-  const endpoint = `${API_ENDPOINTS.SERVICE}/${serviceId}`
-  const response = await deleteRequest<ApiResponse<void>>(endpoint)
-
-  assertSuccess(response, 'components.services.failed.deleteService')
-}
+export const fetchServices = (params?: ServiceQueryParams): Promise<ServiceListResponse> =>
+  serviceResource.list(params as Record<string, unknown> | undefined)
+export const fetchServiceById = (serviceId: string): Promise<ServiceResponse> => serviceResource.getById(serviceId)
+export const createService = (data: CreateServiceRequest): Promise<ServiceResponse> => serviceResource.create(data)
+export const updateService = (serviceId: string, data: UpdateServiceRequest): Promise<ServiceResponse> =>
+  serviceResource.update(serviceId, data)
+export const deleteService = (serviceId: string): Promise<void> => serviceResource.remove(serviceId)
 
 /**
  * Update service status

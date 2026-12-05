@@ -3,7 +3,7 @@
  * Base HTTP client with common functionality like error handling, timeouts, etc.
  */
 
-import axios, { type AxiosError, type AxiosRequestConfig, type InternalAxiosRequestConfig } from 'axios'
+import axios, { type AxiosError, type AxiosInstance, type AxiosRequestConfig, type InternalAxiosRequestConfig } from 'axios'
 import { API_CONFIG, API_ENDPOINTS } from './config'
 import { clearOAuthSession } from './oauth-session'
 import { requestStepUp, StepUpCancelledError } from './stepUp'
@@ -20,6 +20,8 @@ export class ApiError extends Error {
   public status: number
   public code?: string
   public retryAfter?: number
+  /** The sentence the server sent, when it sent one (absent for fallbacks). */
+  public serverMessage?: string
   public responseData?: {
     error: string | object
     details?: string | object
@@ -103,15 +105,34 @@ export function readCsrfToken(): string | null {
 
 // The __Host- cookie is host-only: it pairs only with requests to this page's
 // host (any port, as cookies ignore ports). Sending it to another host leaks it.
-function isSameHost(config: InternalAxiosRequestConfig): boolean {
-  return new URL(axiosInstance.getUri(config), window.location.href).hostname === window.location.hostname
+function attachCsrfToken(instance: AxiosInstance) {
+  instance.interceptors.request.use((config) => {
+    if (CSRF_SAFE_METHODS.has((config.method ?? 'get').toLowerCase())) return config
+    if (new URL(instance.getUri(config), window.location.href).hostname !== window.location.hostname) return config
+    const token = readCsrfToken()
+    if (token) config.headers.set(CSRF_HEADER_NAME, token)
+    return config
+  })
 }
 
-axiosInstance.interceptors.request.use((config) => {
-  if (CSRF_SAFE_METHODS.has((config.method ?? 'get').toLowerCase()) || !isSameHost(config)) return config
-  const token = readCsrfToken()
-  if (token) config.headers.set(CSRF_HEADER_NAME, token)
-  return config
+attachCsrfToken(axiosInstance)
+
+/**
+ * The public (data) plane: the OAuth token endpoint, the console's /logout and
+ * the SAML SP metadata. It shares the CSRF header and the error parsing with
+ * the control-plane client, but not its 401 re-authentication or step-up
+ * handling: a 401 or 403 here is the protocol's answer, not a lapsed session.
+ */
+export const protocolClient = axios.create({
+  baseURL: API_CONFIG.PUBLIC_BASE_URL,
+  timeout: API_CONFIG.TIMEOUT,
+  headers: API_CONFIG.HEADERS,
+  withCredentials: true,
+})
+
+attachCsrfToken(protocolClient)
+protocolClient.interceptors.response.use(undefined, (error: AxiosError) => {
+  throw toApiError(error)
 })
 
 /**
@@ -122,9 +143,7 @@ axiosInstance.interceptors.request.use((config) => {
  */
 export async function ensureCsrfToken(config?: AxiosRequestConfig): Promise<void> {
   if (readCsrfToken()) return
-  await axiosInstance
-    .get(API_ENDPOINTS.AUTH.ACCOUNT, { ...config, baseURL: API_CONFIG.PUBLIC_BASE_URL })
-    .catch(() => undefined)
+  await protocolClient.get(API_ENDPOINTS.AUTH.ACCOUNT, config).catch(() => undefined)
 }
 
 // Authentication now rides entirely on httpOnly cookies (withCredentials above).
@@ -236,6 +255,81 @@ function reauthenticate(): void {
   window.location.reload()
 }
 
+/**
+ * Turns a failed axios request into an ApiError with a user-facing message.
+ * Shared by both clients, so the control and protocol planes fail the same way.
+ */
+function toApiError(error: AxiosError): ApiError {
+  if (error.response) {
+    // Server responded with error status
+    const status = error.response.status
+    const data = error.response.data as {
+      error?: string
+      error_description?: string
+      details?: string | object
+      success?: boolean
+      code?: string
+    } | undefined
+    // RFC 6749 bodies (protocol endpoints) carry the code in `error` and the
+    // sentence in `error_description`.
+    const oauthBody = typeof data?.error_description === 'string'
+    const code = data?.code ?? (oauthBody ? data?.error : undefined)
+
+    const retryAfter = status === 429
+      ? parseRetryAfter(error.response.headers?.['retry-after'])
+      : undefined
+
+    // Prefer a meaningful message from the backend; otherwise fall back to a
+    // distinct per-status message. Never expose the raw `HTTP <status>` text.
+    const backendSentence = oauthBody ? data?.error_description : data?.error
+    const backendMessage = typeof backendSentence === 'string' && backendSentence.trim() !== '' ? backendSentence : undefined
+    let errorMessage = backendMessage || friendlyMessageForStatus(status)
+    if (status === 429 && !backendMessage && retryAfter && retryAfter > 0) {
+      errorMessage = i18n.t('errors.api.tooManyRequestsRetry', { seconds: retryAfter })
+    }
+    const errorDetails = data?.details || undefined
+
+    const apiError = new ApiError({
+      message: errorMessage,
+      status,
+      code,
+      retryAfter,
+    })
+    apiError.serverMessage = backendMessage
+    if (errorKind(apiError) === 'tenant-unavailable' && code) reportTenantUnavailable(code)
+
+    // Attach the original response data for more detailed error handling
+    apiError.responseData = {
+      error: errorMessage,
+      details: errorDetails,
+      success: data?.success
+    }
+
+    return apiError
+  } else if (error.code === 'ECONNABORTED') {
+    // Request timeout
+    return new ApiError({
+      message: i18n.t('errors.api.timeout'),
+      status: 408,
+      code: 'TIMEOUT',
+    })
+  } else if (error.request) {
+    // Request was made but no response received
+    return new ApiError({
+      message: error.message || i18n.t('errors.api.network'),
+      status: 0,
+      code: 'NETWORK_ERROR',
+    })
+  } else {
+    // Something else happened
+    return new ApiError({
+      message: error.message || i18n.t('errors.api.unknown'),
+      status: 0,
+      code: 'UNKNOWN_ERROR',
+    })
+  }
+}
+
 type RetriableRequestConfig = InternalAxiosRequestConfig & { _retry?: boolean; _stepUpRetry?: boolean }
 
 // Response interceptor for error handling
@@ -287,73 +381,7 @@ axiosInstance.interceptors.response.use(
       }
     }
 
-    if (error.response) {
-      // Server responded with error status
-      const status = error.response.status
-      const data = error.response.data as {
-        error?: string
-        error_description?: string
-        details?: string | object
-        success?: boolean
-        code?: string
-      } | undefined
-      // RFC 6749 bodies (protocol endpoints) carry the code in `error` and the
-      // sentence in `error_description`.
-      const oauthBody = typeof data?.error_description === 'string'
-      const code = data?.code ?? (oauthBody ? data?.error : undefined)
-
-      const retryAfter = status === 429
-        ? parseRetryAfter(error.response.headers?.['retry-after'])
-        : undefined
-
-      // Prefer a meaningful message from the backend; otherwise fall back to a
-      // distinct per-status message. Never expose the raw `HTTP <status>` text.
-      const backendSentence = oauthBody ? data?.error_description : data?.error
-      const backendMessage = typeof backendSentence === 'string' && backendSentence.trim() !== '' ? backendSentence : undefined
-      let errorMessage = backendMessage || friendlyMessageForStatus(status)
-      if (status === 429 && !backendMessage && retryAfter && retryAfter > 0) {
-        errorMessage = i18n.t('errors.api.tooManyRequestsRetry', { seconds: retryAfter })
-      }
-      const errorDetails = data?.details || undefined
-
-      const apiError = new ApiError({
-        message: errorMessage,
-        status,
-        code,
-        retryAfter,
-      })
-      if (errorKind(apiError) === 'tenant-unavailable' && code) reportTenantUnavailable(code)
-
-      // Attach the original response data for more detailed error handling
-      apiError.responseData = {
-        error: errorMessage,
-        details: errorDetails,
-        success: data?.success
-      }
-
-      throw apiError
-    } else if (error.code === 'ECONNABORTED') {
-      // Request timeout
-      throw new ApiError({
-        message: i18n.t('errors.api.timeout'),
-        status: 408,
-        code: 'TIMEOUT',
-      })
-    } else if (error.request) {
-      // Request was made but no response received
-      throw new ApiError({
-        message: error.message || i18n.t('errors.api.network'),
-        status: 0,
-        code: 'NETWORK_ERROR',
-      })
-    } else {
-      // Something else happened
-      throw new ApiError({
-        message: error.message || i18n.t('errors.api.unknown'),
-        status: 0,
-        code: 'UNKNOWN_ERROR',
-      })
-    }
+    throw toApiError(error)
   }
 )
 

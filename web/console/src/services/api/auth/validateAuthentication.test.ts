@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 const get = vi.fn()
-vi.mock('../client', () => ({ get: (...a: unknown[]) => get(...a), post: vi.fn(), ensureCsrfToken: vi.fn() }))
+vi.mock('../client', () => ({ get: (...a: unknown[]) => get(...a), protocolClient: { post: vi.fn() }, ensureCsrfToken: vi.fn() }))
 
 import { validateAuthentication } from './index'
 

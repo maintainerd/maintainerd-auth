@@ -4,6 +4,7 @@
  */
 
 import { get, post, put, deleteRequest } from '../client'
+import { createResourceApi } from '../_lib/resource'
 import { API_ENDPOINTS } from '../config'
 import type { ApiResponse } from '../types'
 import type {
@@ -18,67 +19,21 @@ import type {
 } from './types'
 import { unwrap, assertSuccess } from '../_lib/unwrap'
 
-/**
- * Fetch Roles with optional filters and pagination
- */
-export async function fetchRoles(params?: RoleQueryParams): Promise<RoleListResponse> {
-  const queryParams = new URLSearchParams()
+const roleResource = createResourceApi<RoleResponse, CreateRoleRequest, UpdateRoleRequest, RoleListResponse>(API_ENDPOINTS.ROLE, {
+  list: 'components.services.failed.fetchRoles',
+  getById: 'components.services.failed.fetchRole',
+  create: 'components.services.failed.createRole',
+  update: 'components.services.failed.updateRole',
+  remove: 'components.services.failed.deleteRole',
+})
 
-  if (params) {
-    Object.entries(params).forEach(([key, value]) => {
-      if (value !== undefined && value !== null && value !== '') {
-        queryParams.append(key, String(value))
-      }
-    })
-  }
-
-  const endpoint = `${API_ENDPOINTS.ROLE}${queryParams.toString() ? `?${queryParams.toString()}` : ''}`
-  const response = await get<ApiResponse<RoleListResponse>>(endpoint)
-
-  return unwrap(response, 'components.services.failed.fetchRoles')
-}
-
-/**
- * Fetch a single Role by ID
- */
-export async function fetchRoleById(roleId: string): Promise<RoleResponse> {
-  const endpoint = `${API_ENDPOINTS.ROLE}/${roleId}`
-  const response = await get<ApiResponse<RoleResponse>>(endpoint)
-
-  return unwrap(response, 'components.services.failed.fetchRole')
-}
-
-/**
- * Create a new Role
- */
-export async function createRole(data: CreateRoleRequest): Promise<RoleResponse> {
-  const response = await post<ApiResponse<RoleResponse>>(API_ENDPOINTS.ROLE, data)
-
-  return unwrap(response, 'components.services.failed.createRole')
-}
-
-/**
- * Update an existing Role
- */
-export async function updateRole(
-  roleId: string,
-  data: UpdateRoleRequest
-): Promise<RoleResponse> {
-  const endpoint = `${API_ENDPOINTS.ROLE}/${roleId}`
-  const response = await put<ApiResponse<RoleResponse>>(endpoint, data)
-
-  return unwrap(response, 'components.services.failed.updateRole')
-}
-
-/**
- * Delete a Role
- */
-export async function deleteRole(roleId: string): Promise<void> {
-  const endpoint = `${API_ENDPOINTS.ROLE}/${roleId}`
-  const response = await deleteRequest<ApiResponse<void>>(endpoint)
-
-  assertSuccess(response, 'components.services.failed.deleteRole')
-}
+export const fetchRoles = (params?: RoleQueryParams): Promise<RoleListResponse> =>
+  roleResource.list(params as Record<string, unknown> | undefined)
+export const fetchRoleById = (roleId: string): Promise<RoleResponse> => roleResource.getById(roleId)
+export const createRole = (data: CreateRoleRequest): Promise<RoleResponse> => roleResource.create(data)
+export const updateRole = (roleId: string, data: UpdateRoleRequest): Promise<RoleResponse> =>
+  roleResource.update(roleId, data)
+export const deleteRole = (roleId: string): Promise<void> => roleResource.remove(roleId)
 
 /**
  * Update Role status

@@ -15,7 +15,7 @@ import (
 )
 
 func newPolicyService(policyRepo *mockPolicyRepo, serviceRepo *mockServiceRepo, apiRepo *mockAPIRepo) PolicyService {
-	return NewPolicyService(nil, policyRepo, serviceRepo, apiRepo, nil)
+	return NewPolicyService(nil, policyRepo, serviceRepo, apiRepo, nil, nil)
 }
 
 func newPolicy(tenantID int64, name, version string) *Policy {
@@ -250,7 +250,7 @@ func TestPolicyService_Create(t *testing.T) {
 				return nil, errors.New("lookup failed")
 			},
 		}
-		svc := NewPolicyService(db, policyRepo, &mockServiceRepo{}, &mockAPIRepo{}, nil)
+		svc := NewPolicyService(db, policyRepo, &mockServiceRepo{}, &mockAPIRepo{}, nil, nil)
 		_, err := svc.Create(context.Background(), tenantID, "p", nil, nil, "v1", shared.StatusActive, false)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "lookup failed")
@@ -265,7 +265,7 @@ func TestPolicyService_Create(t *testing.T) {
 				return newPolicy(tenantID, "read-only", "v1"), nil
 			},
 		}
-		svc := NewPolicyService(db, policyRepo, &mockServiceRepo{}, &mockAPIRepo{}, nil)
+		svc := NewPolicyService(db, policyRepo, &mockServiceRepo{}, &mockAPIRepo{}, nil, nil)
 		_, err := svc.Create(context.Background(), tenantID, "read-only", nil, nil, "v1", shared.StatusActive, false)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "already exists")
@@ -280,7 +280,7 @@ func TestPolicyService_Create(t *testing.T) {
 				return nil, errors.New("insert failed")
 			},
 		}
-		svc := NewPolicyService(db, policyRepo, &mockServiceRepo{}, &mockAPIRepo{}, nil)
+		svc := NewPolicyService(db, policyRepo, &mockServiceRepo{}, &mockAPIRepo{}, nil, nil)
 		_, err := svc.Create(context.Background(), tenantID, "new-policy", nil, nil, "v1", shared.StatusActive, false)
 		require.Error(t, err)
 	})
@@ -289,7 +289,7 @@ func TestPolicyService_Create(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectCommit()
-		svc := NewPolicyService(db, &mockPolicyRepo{}, &mockServiceRepo{}, &mockAPIRepo{}, nil)
+		svc := NewPolicyService(db, &mockPolicyRepo{}, &mockServiceRepo{}, &mockAPIRepo{}, nil, nil)
 		result, err := svc.Create(context.Background(), tenantID, "new-policy", nil, nil, "v1", shared.StatusActive, false)
 		require.NoError(t, err)
 		assert.Equal(t, "new-policy", result.Name)
@@ -313,7 +313,7 @@ func TestPolicyService_Update(t *testing.T) {
 				return nil, errors.New("db error")
 			},
 		}
-		svc := NewPolicyService(db, policyRepo, &mockServiceRepo{}, &mockAPIRepo{}, nil)
+		svc := NewPolicyService(db, policyRepo, &mockServiceRepo{}, &mockAPIRepo{}, nil, nil)
 		_, err := svc.Update(context.Background(), policyUUID, tenantID, "n", nil, nil, "v1", shared.StatusActive, PolicyChangeContext{})
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "db error")
@@ -326,7 +326,7 @@ func TestPolicyService_Update(t *testing.T) {
 		policyRepo := &mockPolicyRepo{
 			findByUUIDAndTenantIDFn: func(_ uuid.UUID, _ int64) (*Policy, error) { return nil, nil },
 		}
-		svc := NewPolicyService(db, policyRepo, &mockServiceRepo{}, &mockAPIRepo{}, nil)
+		svc := NewPolicyService(db, policyRepo, &mockServiceRepo{}, &mockAPIRepo{}, nil, nil)
 		_, err := svc.Update(context.Background(), policyUUID, tenantID, "n", nil, nil, "v1", shared.StatusActive, PolicyChangeContext{})
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "not found")
@@ -341,7 +341,7 @@ func TestPolicyService_Update(t *testing.T) {
 		policyRepo := &mockPolicyRepo{
 			findByUUIDAndTenantIDFn: func(_ uuid.UUID, _ int64) (*Policy, error) { return p, nil },
 		}
-		svc := NewPolicyService(db, policyRepo, &mockServiceRepo{}, &mockAPIRepo{}, nil)
+		svc := NewPolicyService(db, policyRepo, &mockServiceRepo{}, &mockAPIRepo{}, nil, nil)
 		_, err := svc.Update(context.Background(), policyUUID, tenantID, "n", nil, nil, "v1", shared.StatusActive, PolicyChangeContext{})
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "system policy")
@@ -359,7 +359,7 @@ func TestPolicyService_Update(t *testing.T) {
 				return nil, errors.New("lookup error")
 			},
 		}
-		svc := NewPolicyService(db, policyRepo, &mockServiceRepo{}, &mockAPIRepo{}, nil)
+		svc := NewPolicyService(db, policyRepo, &mockServiceRepo{}, &mockAPIRepo{}, nil, nil)
 		_, err := svc.Update(context.Background(), policyUUID, tenantID, "new-name", nil, nil, "v1", shared.StatusActive, PolicyChangeContext{})
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "lookup error")
@@ -380,7 +380,7 @@ func TestPolicyService_Update(t *testing.T) {
 				return dup, nil
 			},
 		}
-		svc := NewPolicyService(db, policyRepo, &mockServiceRepo{}, &mockAPIRepo{}, nil)
+		svc := NewPolicyService(db, policyRepo, &mockServiceRepo{}, &mockAPIRepo{}, nil, nil)
 		_, err := svc.Update(context.Background(), policyUUID, tenantID, "new-name", nil, nil, "v1", shared.StatusActive, PolicyChangeContext{})
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "already exists")
@@ -398,7 +398,7 @@ func TestPolicyService_Update(t *testing.T) {
 				return nil, errors.New("update failed")
 			},
 		}
-		svc := NewPolicyService(db, policyRepo, &mockServiceRepo{}, &mockAPIRepo{}, nil)
+		svc := NewPolicyService(db, policyRepo, &mockServiceRepo{}, &mockAPIRepo{}, nil, nil)
 		_, err := svc.Update(context.Background(), policyUUID, tenantID, "read-only", nil, nil, "v1", shared.StatusActive, PolicyChangeContext{})
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "update failed")
@@ -413,9 +413,8 @@ func TestPolicyService_Update(t *testing.T) {
 		policyRepo := &mockPolicyRepo{
 			findByUUIDAndTenantIDFn: func(_ uuid.UUID, _ int64) (*Policy, error) { return p, nil },
 		}
-		svc := NewPolicyService(db, policyRepo, &mockServiceRepo{}, &mockAPIRepo{}, nil)
 		inv := &recordingAuthzInvalidator{}
-		SetPolicyAuthzInvalidator(svc, inv)
+		svc := NewPolicyService(db, policyRepo, &mockServiceRepo{}, &mockAPIRepo{}, nil, inv)
 		result, err := svc.Update(context.Background(), policyUUID, tenantID, "read-only", nil, nil, "v1", shared.StatusActive, PolicyChangeContext{})
 		require.NoError(t, err)
 		assert.Equal(t, "read-only", result.Name)
@@ -431,7 +430,7 @@ func TestPolicyService_Update(t *testing.T) {
 		policyRepo := &mockPolicyRepo{
 			findByUUIDAndTenantIDFn: func(_ uuid.UUID, _ int64) (*Policy, error) { return p, nil },
 		}
-		svc := NewPolicyService(db, policyRepo, &mockServiceRepo{}, &mockAPIRepo{}, nil)
+		svc := NewPolicyService(db, policyRepo, &mockServiceRepo{}, &mockAPIRepo{}, nil, nil)
 		result, err := svc.Update(context.Background(), policyUUID, tenantID, "new-name", nil, nil, "v2", shared.StatusActive, PolicyChangeContext{})
 		require.NoError(t, err)
 		assert.Equal(t, "new-name", result.Name)
@@ -455,7 +454,7 @@ func TestPolicyService_SetStatusByUUID(t *testing.T) {
 				return nil, errors.New("db error")
 			},
 		}
-		svc := NewPolicyService(db, policyRepo, &mockServiceRepo{}, &mockAPIRepo{}, nil)
+		svc := NewPolicyService(db, policyRepo, &mockServiceRepo{}, &mockAPIRepo{}, nil, nil)
 		_, err := svc.SetStatusByUUID(context.Background(), policyUUID, tenantID, shared.StatusInactive, nil)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "db error")
@@ -468,7 +467,7 @@ func TestPolicyService_SetStatusByUUID(t *testing.T) {
 		policyRepo := &mockPolicyRepo{
 			findByUUIDAndTenantIDFn: func(_ uuid.UUID, _ int64) (*Policy, error) { return nil, nil },
 		}
-		svc := NewPolicyService(db, policyRepo, &mockServiceRepo{}, &mockAPIRepo{}, nil)
+		svc := NewPolicyService(db, policyRepo, &mockServiceRepo{}, &mockAPIRepo{}, nil, nil)
 		_, err := svc.SetStatusByUUID(context.Background(), policyUUID, tenantID, shared.StatusInactive, nil)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "not found")
@@ -483,7 +482,7 @@ func TestPolicyService_SetStatusByUUID(t *testing.T) {
 		policyRepo := &mockPolicyRepo{
 			findByUUIDAndTenantIDFn: func(_ uuid.UUID, _ int64) (*Policy, error) { return p, nil },
 		}
-		svc := NewPolicyService(db, policyRepo, &mockServiceRepo{}, &mockAPIRepo{}, nil)
+		svc := NewPolicyService(db, policyRepo, &mockServiceRepo{}, &mockAPIRepo{}, nil, nil)
 		_, err := svc.SetStatusByUUID(context.Background(), policyUUID, tenantID, shared.StatusInactive, nil)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "system policy")
@@ -500,7 +499,7 @@ func TestPolicyService_SetStatusByUUID(t *testing.T) {
 				return errors.New("status update failed")
 			},
 		}
-		svc := NewPolicyService(db, policyRepo, &mockServiceRepo{}, &mockAPIRepo{}, nil)
+		svc := NewPolicyService(db, policyRepo, &mockServiceRepo{}, &mockAPIRepo{}, nil, nil)
 		_, err := svc.SetStatusByUUID(context.Background(), policyUUID, tenantID, shared.StatusInactive, nil)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "status update failed")
@@ -521,7 +520,7 @@ func TestPolicyService_SetStatusByUUID(t *testing.T) {
 				return nil, errors.New("re-fetch failed")
 			},
 		}
-		svc := NewPolicyService(db, policyRepo, &mockServiceRepo{}, &mockAPIRepo{}, nil)
+		svc := NewPolicyService(db, policyRepo, &mockServiceRepo{}, &mockAPIRepo{}, nil, nil)
 		_, err := svc.SetStatusByUUID(context.Background(), policyUUID, tenantID, shared.StatusInactive, nil)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "re-fetch failed")
@@ -541,9 +540,8 @@ func TestPolicyService_SetStatusByUUID(t *testing.T) {
 				return &updated, nil
 			},
 		}
-		svc := NewPolicyService(db, policyRepo, &mockServiceRepo{}, &mockAPIRepo{}, nil)
 		inv := &recordingAuthzInvalidator{}
-		SetPolicyAuthzInvalidator(svc, inv)
+		svc := NewPolicyService(db, policyRepo, &mockServiceRepo{}, &mockAPIRepo{}, nil, inv)
 		result, err := svc.SetStatusByUUID(context.Background(), policyUUID, tenantID, shared.StatusInactive, nil)
 		require.NoError(t, err)
 		assert.Equal(t, shared.StatusInactive, result.Status)
@@ -568,7 +566,7 @@ func TestPolicyService_DeleteByUUID(t *testing.T) {
 				return nil, errors.New("db error")
 			},
 		}
-		svc := NewPolicyService(db, policyRepo, &mockServiceRepo{}, &mockAPIRepo{}, nil)
+		svc := NewPolicyService(db, policyRepo, &mockServiceRepo{}, &mockAPIRepo{}, nil, nil)
 		_, err := svc.DeleteByUUID(context.Background(), policyUUID, tenantID)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "db error")
@@ -581,7 +579,7 @@ func TestPolicyService_DeleteByUUID(t *testing.T) {
 		policyRepo := &mockPolicyRepo{
 			findByUUIDAndTenantIDFn: func(_ uuid.UUID, _ int64) (*Policy, error) { return nil, nil },
 		}
-		svc := NewPolicyService(db, policyRepo, &mockServiceRepo{}, &mockAPIRepo{}, nil)
+		svc := NewPolicyService(db, policyRepo, &mockServiceRepo{}, &mockAPIRepo{}, nil, nil)
 		_, err := svc.DeleteByUUID(context.Background(), policyUUID, tenantID)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "not found")
@@ -596,7 +594,7 @@ func TestPolicyService_DeleteByUUID(t *testing.T) {
 		policyRepo := &mockPolicyRepo{
 			findByUUIDAndTenantIDFn: func(_ uuid.UUID, _ int64) (*Policy, error) { return p, nil },
 		}
-		svc := NewPolicyService(db, policyRepo, &mockServiceRepo{}, &mockAPIRepo{}, nil)
+		svc := NewPolicyService(db, policyRepo, &mockServiceRepo{}, &mockAPIRepo{}, nil, nil)
 		_, err := svc.DeleteByUUID(context.Background(), policyUUID, tenantID)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "system")
@@ -613,7 +611,7 @@ func TestPolicyService_DeleteByUUID(t *testing.T) {
 				return errors.New("delete failed")
 			},
 		}
-		svc := NewPolicyService(db, policyRepo, &mockServiceRepo{}, &mockAPIRepo{}, nil)
+		svc := NewPolicyService(db, policyRepo, &mockServiceRepo{}, &mockAPIRepo{}, nil, nil)
 		_, err := svc.DeleteByUUID(context.Background(), policyUUID, tenantID)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "delete failed")
@@ -627,9 +625,8 @@ func TestPolicyService_DeleteByUUID(t *testing.T) {
 		policyRepo := &mockPolicyRepo{
 			findByUUIDAndTenantIDFn: func(_ uuid.UUID, _ int64) (*Policy, error) { return p, nil },
 		}
-		svc := NewPolicyService(db, policyRepo, &mockServiceRepo{}, &mockAPIRepo{}, nil)
 		inv := &recordingAuthzInvalidator{}
-		SetPolicyAuthzInvalidator(svc, inv)
+		svc := NewPolicyService(db, policyRepo, &mockServiceRepo{}, &mockAPIRepo{}, nil, inv)
 		result, err := svc.DeleteByUUID(context.Background(), policyUUID, tenantID)
 		require.NoError(t, err)
 		assert.Equal(t, p.Name, result.Name)
@@ -668,7 +665,7 @@ func TestPolicyService_Update_RecordsChangeAttribution(t *testing.T) {
 				Document: datatypes.JSON(`{"version":"v1","statement":[]}`),
 			}, nil
 		},
-	}, &mockServiceRepo{}, &mockAPIRepo{}, nil)
+	}, &mockServiceRepo{}, &mockAPIRepo{}, nil, nil)
 	SetPolicyVersionHistory(svc, historyRepo)
 
 	_, err := svc.Update(context.Background(), policyUUID, tenantID, "billing", nil,
@@ -737,7 +734,7 @@ func TestPolicyService_Create_MRNTenantBoundary(t *testing.T) {
 			mock.ExpectBegin()
 			mock.ExpectCommit()
 		}
-		svc := NewPolicyService(db, &mockPolicyRepo{}, &mockServiceRepo{}, &mockAPIRepo{}, nil)
+		svc := NewPolicyService(db, &mockPolicyRepo{}, &mockServiceRepo{}, &mockAPIRepo{}, nil, nil)
 		if dir != nil {
 			SetPolicyTenantDirectory(svc, dir)
 		}
@@ -852,7 +849,7 @@ func TestPolicyService_Update_MRNTenantBoundary(t *testing.T) {
 			t.Fatal("the boundary must be enforced before the policy is even loaded")
 			return nil, nil
 		},
-	}, &mockServiceRepo{}, &mockAPIRepo{}, nil)
+	}, &mockServiceRepo{}, &mockAPIRepo{}, nil, nil)
 	SetPolicyTenantDirectory(svc, directory)
 
 	doc := datatypes.JSON(`{"version":"v1","statement":[{"effect":"allow","action":["storage:read"],"resource":["mrn:storage:tenant-b:billing:bucket/*"]}]}`)
@@ -887,7 +884,7 @@ func TestPolicyService_Update_AttachedPolicyContainment(t *testing.T) {
 			findServicesByPolicyUUIDFn: func(uuid.UUID, ServiceRepositoryGetFilter) (*PaginationResult[Service], error) {
 				return &PaginationResult[Service]{Total: attachedServices}, nil
 			},
-		}, &mockAPIRepo{}, nil)
+		}, &mockAPIRepo{}, nil, nil)
 		SetPolicyUserRepository(svc, &mockUserRepo{effectivePermissionNamesFn: func(int64, int64) ([]string, error) { return held, nil }})
 		_, err := svc.Update(context.Background(), policyUUID, tenantID, "p", nil, widened, "v1", "active",
 			PolicyChangeContext{ActorUserID: &actorUserID})
@@ -934,7 +931,7 @@ func TestPolicyService_SetStatus_ReactivationContainment(t *testing.T) {
 			findServicesByPolicyUUIDFn: func(uuid.UUID, ServiceRepositoryGetFilter) (*PaginationResult[Service], error) {
 				return &PaginationResult[Service]{Total: 1}, nil
 			},
-		}, &mockAPIRepo{}, nil)
+		}, &mockAPIRepo{}, nil, nil)
 		SetPolicyUserRepository(svc, &mockUserRepo{effectivePermissionNamesFn: func(int64, int64) ([]string, error) { return held, nil }})
 		_, err := svc.SetStatusByUUID(context.Background(), policyUUID, tenantID, shared.StatusActive, &actorUserID)
 		return err
@@ -975,7 +972,7 @@ func TestPolicyService_GetHistory(t *testing.T) {
 				}, nil
 			},
 		}
-		svc := NewPolicyService(nil, policyRepo, &mockServiceRepo{}, &mockAPIRepo{}, nil)
+		svc := NewPolicyService(nil, policyRepo, &mockServiceRepo{}, &mockAPIRepo{}, nil, nil)
 		SetPolicyVersionHistory(svc, historyRepo)
 		res, err := svc.GetHistory(context.Background(), policyUUID, 1, 1, 10)
 		assert.NoError(t, err)
@@ -984,14 +981,14 @@ func TestPolicyService_GetHistory(t *testing.T) {
 	})
 
 	t.Run("returns error when historyRepo is nil", func(t *testing.T) {
-		svc := NewPolicyService(nil, &mockPolicyRepo{}, &mockServiceRepo{}, &mockAPIRepo{}, nil)
+		svc := NewPolicyService(nil, &mockPolicyRepo{}, &mockServiceRepo{}, &mockAPIRepo{}, nil, nil)
 		_, err := svc.GetHistory(context.Background(), uuid.New(), 1, 1, 10)
 		assert.Error(t, err)
 	})
 
 	t.Run("policy not found returns error", func(t *testing.T) {
 		policyRepo := &mockPolicyRepo{findByUUIDAndTenantIDFn: func(uuid.UUID, int64) (*Policy, error) { return nil, nil }}
-		svc := NewPolicyService(nil, policyRepo, &mockServiceRepo{}, &mockAPIRepo{}, nil)
+		svc := NewPolicyService(nil, policyRepo, &mockServiceRepo{}, &mockAPIRepo{}, nil, nil)
 		SetPolicyVersionHistory(svc, &mockHistoryRepo{})
 		_, err := svc.GetHistory(context.Background(), uuid.New(), 1, 1, 10)
 		assert.Error(t, err)
@@ -1013,7 +1010,7 @@ func TestPolicyService_GetHistoryVersion(t *testing.T) {
 				return &PolicyVersionHistory{Name: "v3-snapshot", VersionNumber: 3}, nil
 			},
 		}
-		svc := NewPolicyService(nil, policyRepo, &mockServiceRepo{}, &mockAPIRepo{}, nil)
+		svc := NewPolicyService(nil, policyRepo, &mockServiceRepo{}, &mockAPIRepo{}, nil, nil)
 		SetPolicyVersionHistory(svc, historyRepo)
 		res, err := svc.GetHistoryVersion(context.Background(), policyUUID, 1, 3)
 		assert.NoError(t, err)
@@ -1026,7 +1023,7 @@ func TestPolicyService_GetHistoryVersion(t *testing.T) {
 			findByUUIDAndTenantIDFn: func(uuid.UUID, int64) (*Policy, error) { return &Policy{PolicyID: 42}, nil },
 		}
 		historyRepo := &mockHistoryRepo{findByVersionFn: func(int64, int) (*PolicyVersionHistory, error) { return nil, nil }}
-		svc := NewPolicyService(nil, policyRepo, &mockServiceRepo{}, &mockAPIRepo{}, nil)
+		svc := NewPolicyService(nil, policyRepo, &mockServiceRepo{}, &mockAPIRepo{}, nil, nil)
 		SetPolicyVersionHistory(svc, historyRepo)
 		_, err := svc.GetHistoryVersion(context.Background(), uuid.New(), 1, 99)
 		assert.Error(t, err)

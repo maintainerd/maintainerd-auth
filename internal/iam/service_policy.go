@@ -191,11 +191,15 @@ func NewPolicyService(
 	serviceRepo ServiceRepository,
 	apiRepo APIRepository,
 	eventService event.EventService,
+	authzInvalidator AuthorizationTokenInvalidator, // retires the PDP's cached policy sets (D3); nil = none
 	authEventService ...authevent.AuthEventService,
 ) PolicyService {
 	eventSvc := authevent.NoopService()
 	if len(authEventService) > 0 && authEventService[0] != nil {
 		eventSvc = authEventService[0]
+	}
+	if authzInvalidator == nil {
+		authzInvalidator = noopAuthorizationTokenInvalidator{}
 	}
 	return &policyService{
 		db:               db,
@@ -204,15 +208,7 @@ func NewPolicyService(
 		apiRepo:          apiRepo,
 		authEventService: eventSvc,
 		eventService:     eventService,
-		authzInvalidator: noopAuthorizationTokenInvalidator{},
-	}
-}
-
-// SetPolicyAuthzInvalidator wires the invalidation a policy document, status
-// or delete change needs: the PDP caches each principal's policy set (D3).
-func SetPolicyAuthzInvalidator(svc PolicyService, inv AuthorizationTokenInvalidator) {
-	if impl, ok := svc.(*policyService); ok && inv != nil {
-		impl.authzInvalidator = inv
+		authzInvalidator: authzInvalidator,
 	}
 }
 

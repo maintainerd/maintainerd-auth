@@ -60,6 +60,13 @@ describe('DeletionScheduledPage', () => {
     expect(screen.getByText(/signed out.*emailed you a link to cancel/)).toBeInTheDocument()
   })
 
+  it('keeps the generic copy when the date is missing or malformed', () => {
+    renderWithProviders(<DeletionScheduledPage />, { route: `${scheduled}?on=not-a-date`, path: scheduled })
+    expect(screen.getByText('Your account is scheduled for deletion')).toBeInTheDocument()
+    expect(screen.queryByText(/Invalid Date|not-a-date/)).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Back to sign in' })).toHaveAttribute('href', '/login')
+  })
+
   it('says the account is gone after an immediate erasure', () => {
     renderWithProviders(<DeletionScheduledPage />, { route: `${scheduled}?erased=1`, path: scheduled })
     expect(screen.getByText('Your account was deleted')).toBeInTheDocument()

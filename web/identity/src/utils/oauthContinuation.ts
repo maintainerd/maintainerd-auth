@@ -170,6 +170,7 @@ function resumedMomentsAgo(target: string): boolean {
     last = {}
   }
   const loop = last.target === target && typeof last.at === 'number' && now - last.at < RESUME_LOOP_WINDOW_MS
+  // Not a secret: target is an /oauth/* return path (safeOAuthReturnTo) holding only public authorize parameters, no token or verifier.
   sessionStorage.setItem(LAST_RESUME_KEY, JSON.stringify({ target, at: now }))
   return loop
 }

@@ -768,6 +768,8 @@ func (m *mockUserRoleRepo) DeleteByUserIDAndRoleID(_ context.Context, userID, ro
 }
 
 type mockUserService struct {
+	adminUnlinkIdentityFn      func(userUUID uuid.UUID, tenantID int64, identityUUID uuid.UUID, actorUserID int64, actorUserUUID uuid.UUID) error
+	unlockUserFn               func(userUUID uuid.UUID, tenantID int64) error
 	assertCanManageFn          func(uuid.UUID, int64, uuid.UUID) error
 	listMembershipCandidatesFn func(*string, int, int) ([]MembershipCandidateDTO, int64, error)
 	getFn                      func(UserServiceGetFilter) (*UserServiceGetResult, error)
@@ -901,6 +903,18 @@ func (m *mockUserService) RevokeUserSession(_ context.Context, _ uuid.UUID, _ in
 func (m *mockUserService) RevokeAllUserSessions(_ context.Context, _ uuid.UUID, _ int64) error {
 	return nil
 }
+func (m *mockUserService) AdminUnlinkIdentity(_ context.Context, userUUID uuid.UUID, tenantID int64, identityUUID uuid.UUID, actorUserID int64, actorUserUUID uuid.UUID) error {
+	if m.adminUnlinkIdentityFn != nil {
+		return m.adminUnlinkIdentityFn(userUUID, tenantID, identityUUID, actorUserID, actorUserUUID)
+	}
+	return nil
+}
+func (m *mockUserService) UnlockUser(_ context.Context, userUUID uuid.UUID, tenantID int64) error {
+	if m.unlockUserFn != nil {
+		return m.unlockUserFn(userUUID, tenantID)
+	}
+	return nil
+}
 func (m *mockUserService) AssertCanManage(_ context.Context, userUUID uuid.UUID, tenantID int64, actorUserUUID uuid.UUID) error {
 	if m.assertCanManageFn != nil {
 		return m.assertCanManageFn(userUUID, tenantID, actorUserUUID)
@@ -974,6 +988,8 @@ func (m *mockIdentityUnlinker) AdminUnlinkIdentity(ctx context.Context, tenantID
 }
 
 type mockProfileService struct {
+	// ops records the audit op of each write, in call order.
+	ops                      []ProfileOp
 	createOrUpdateFn         func(uuid.UUID, string, *string, *string, *string, *time.Time, *string, *string, *string, *string, *string, map[string]any) (*ProfileServiceDataResult, error)
 	createOrUpdateSpecificFn func(uuid.UUID, uuid.UUID, string, *string, *string, *string, *time.Time, *string, *string, *string, *string, *string, map[string]any) (*ProfileServiceDataResult, error)
 	getByUUIDFn              func(uuid.UUID, uuid.UUID) (*ProfileServiceDataResult, error)
@@ -995,7 +1011,8 @@ func (m *mockProfileService) CreateOrUpdateProfile(_ context.Context, userUUID u
 	}
 	return &ProfileServiceDataResult{}, nil
 }
-func (m *mockProfileService) CreateOrUpdateSpecificProfile(_ context.Context, profileUUID uuid.UUID, userUUID uuid.UUID, firstName string, middleName, lastName, displayName *string, birthdate *time.Time, gender *string, email *string, timezone, language *string, profileURL *string, metadata map[string]any) (*ProfileServiceDataResult, error) {
+func (m *mockProfileService) CreateOrUpdateSpecificProfile(_ context.Context, op ProfileOp, profileUUID uuid.UUID, userUUID uuid.UUID, firstName string, middleName, lastName, displayName *string, birthdate *time.Time, gender *string, email *string, timezone, language *string, profileURL *string, metadata map[string]any) (*ProfileServiceDataResult, error) {
+	m.ops = append(m.ops, op)
 	if m.createOrUpdateSpecificFn != nil {
 		return m.createOrUpdateSpecificFn(profileUUID, userUUID, firstName, middleName, lastName, displayName, birthdate, gender, email, timezone, language, profileURL, metadata)
 	}
@@ -1025,7 +1042,8 @@ func (m *mockProfileService) SetDefault(_ context.Context, profileUUID uuid.UUID
 	}
 	return &ProfileServiceDataResult{}, nil
 }
-func (m *mockProfileService) DeleteByUUID(_ context.Context, profileUUID uuid.UUID, userUUID uuid.UUID) (*ProfileServiceDataResult, error) {
+func (m *mockProfileService) DeleteByUUID(_ context.Context, op ProfileOp, profileUUID uuid.UUID, userUUID uuid.UUID) (*ProfileServiceDataResult, error) {
+	m.ops = append(m.ops, op)
 	if m.deleteByUUIDFn != nil {
 		return m.deleteByUUIDFn(profileUUID, userUUID)
 	}
@@ -1321,6 +1339,15 @@ func (c *captureAuditLogger) Log(_ context.Context, e auditlog.LogEntry) error {
 	c.changes = append(c.changes, e.Changes)
 	c.entries = append(c.entries, e)
 	return nil
+}
+
+// discardAudit is a required recorder whose rows nobody reads.
+func discardAudit() *auditlog.Recorder {
+	rec, err := auditlog.NewRecorder(&captureAuditLogger{})
+	if err != nil {
+		panic(err)
+	}
+	return rec
 }
 
 // testAudit is a service's required recorder, capturing into the logger.

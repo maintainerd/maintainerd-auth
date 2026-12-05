@@ -83,7 +83,8 @@ func newDeletionFixture(t *testing.T, graceDays string, passwordless bool) *dele
 	}}
 	f.tokens = &mockUserTokenRepo{createFn: func(tok *UserToken) (*UserToken, error) { f.token = tok; return tok, nil }}
 	f.svc = &accountService{
-		db: db,
+		audit: discardAudit(),
+		db:    db,
 		userRepo: &mockUserRepo{
 			findByIDFn: func(any, ...string) (*User, error) { return u, nil },
 			updateByIDFn: func(_, data any) (*User, error) {

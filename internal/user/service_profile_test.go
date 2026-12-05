@@ -10,10 +10,26 @@ import (
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
+
+	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 )
 
 func newProfileSvc(profileRepo *mockProfileRepo, userRepo *mockUserRepo) ProfileService {
-	return NewProfileService(nil, profileRepo, userRepo)
+	return newTestProfileService(nil, profileRepo, userRepo)
+}
+
+// newTestProfileService builds the service with a recorder that discards its rows.
+func newTestProfileService(db *gorm.DB, profileRepo ProfileRepository, userRepo UserRepository, opts ...ProfileServiceOption) ProfileService {
+	rec, err := auditlog.NewRecorder(&captureAuditLogger{})
+	if err != nil {
+		panic(err)
+	}
+	svc, err := NewProfileService(db, profileRepo, userRepo, rec, opts...)
+	if err != nil {
+		panic(err)
+	}
+	return svc
 }
 
 // ---------------------------------------------------------------------------
@@ -28,7 +44,7 @@ func TestProfileService_CreateOrUpdateProfile(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := NewProfileService(db, &mockProfileRepo{}, &mockUserRepo{
+		svc := newTestProfileService(db, &mockProfileRepo{}, &mockUserRepo{
 			findByUUIDFn: func(_ any, _ ...string) (*User, error) { return nil, nil },
 		})
 		_, err := svc.CreateOrUpdateProfile(context.Background(), userUUID, "John", nil, nil, nil, nil, nil, nil, nil, nil, nil, nil)
@@ -40,7 +56,7 @@ func TestProfileService_CreateOrUpdateProfile(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := NewProfileService(db, &mockProfileRepo{
+		svc := newTestProfileService(db, &mockProfileRepo{
 			findDefaultByUserIDFn: func(_ int64) (*Profile, error) {
 				return nil, errors.New("db error")
 			},
@@ -58,7 +74,7 @@ func TestProfileService_CreateOrUpdateProfile(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := NewProfileService(db, &mockProfileRepo{
+		svc := newTestProfileService(db, &mockProfileRepo{
 			findDefaultByUserIDFn: func(_ int64) (*Profile, error) { return nil, nil },
 			createFn: func(_ *Profile) (*Profile, error) {
 				return nil, errors.New("create failed")
@@ -77,7 +93,7 @@ func TestProfileService_CreateOrUpdateProfile(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectCommit()
-		svc := NewProfileService(db, &mockProfileRepo{
+		svc := newTestProfileService(db, &mockProfileRepo{
 			findDefaultByUserIDFn: func(_ int64) (*Profile, error) { return nil, nil },
 		}, &mockUserRepo{
 			findByUUIDFn: func(_ any, _ ...string) (*User, error) {
@@ -96,7 +112,7 @@ func TestProfileService_CreateOrUpdateProfile(t *testing.T) {
 		mock.ExpectBegin()
 		mock.ExpectCommit()
 		meta := map[string]any{"key": "value"}
-		svc := NewProfileService(db, &mockProfileRepo{
+		svc := newTestProfileService(db, &mockProfileRepo{
 			findDefaultByUserIDFn: func(_ int64) (*Profile, error) { return nil, nil },
 		}, &mockUserRepo{
 			findByUUIDFn: func(_ any, _ ...string) (*User, error) {
@@ -113,7 +129,7 @@ func TestProfileService_CreateOrUpdateProfile(t *testing.T) {
 		mock.ExpectBegin()
 		mock.ExpectRollback()
 		badMeta := map[string]any{"bad": math.Inf(1)}
-		svc := NewProfileService(db, &mockProfileRepo{
+		svc := newTestProfileService(db, &mockProfileRepo{
 			findDefaultByUserIDFn: func(_ int64) (*Profile, error) { return nil, nil },
 		}, &mockUserRepo{
 			findByUUIDFn: func(_ any, _ ...string) (*User, error) {
@@ -129,7 +145,7 @@ func TestProfileService_CreateOrUpdateProfile(t *testing.T) {
 		mock.ExpectBegin()
 		mock.ExpectRollback()
 		existing := &Profile{ProfileID: 10, ProfileUUID: uuid.New(), UserID: userID}
-		svc := NewProfileService(db, &mockProfileRepo{
+		svc := newTestProfileService(db, &mockProfileRepo{
 			findDefaultByUserIDFn: func(_ int64) (*Profile, error) { return existing, nil },
 			updateByUserIDFn: func(_ int64, _ *Profile) error {
 				return errors.New("update failed")
@@ -149,7 +165,7 @@ func TestProfileService_CreateOrUpdateProfile(t *testing.T) {
 		mock.ExpectBegin()
 		mock.ExpectCommit()
 		existing := &Profile{ProfileID: 10, ProfileUUID: uuid.New(), UserID: userID}
-		svc := NewProfileService(db, &mockProfileRepo{
+		svc := newTestProfileService(db, &mockProfileRepo{
 			findDefaultByUserIDFn: func(_ int64) (*Profile, error) { return existing, nil },
 		}, &mockUserRepo{
 			findByUUIDFn: func(_ any, _ ...string) (*User, error) {
@@ -175,10 +191,10 @@ func TestProfileService_CreateOrUpdateSpecificProfile(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := NewProfileService(db, &mockProfileRepo{}, &mockUserRepo{
+		svc := newTestProfileService(db, &mockProfileRepo{}, &mockUserRepo{
 			findByUUIDFn: func(_ any, _ ...string) (*User, error) { return nil, nil },
 		})
-		_, err := svc.CreateOrUpdateSpecificProfile(context.Background(), profileUUID, userUUID, "John", nil, nil, nil, nil, nil, nil, nil, nil, nil, nil)
+		_, err := svc.CreateOrUpdateSpecificProfile(context.Background(), ProfileOpUpdate, profileUUID, userUUID, "John", nil, nil, nil, nil, nil, nil, nil, nil, nil, nil)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "user not found")
 	})
@@ -187,7 +203,7 @@ func TestProfileService_CreateOrUpdateSpecificProfile(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := NewProfileService(db, &mockProfileRepo{
+		svc := newTestProfileService(db, &mockProfileRepo{
 			findByUUIDFn: func(_ any, _ ...string) (*Profile, error) {
 				return nil, errors.New("db error")
 			},
@@ -196,7 +212,7 @@ func TestProfileService_CreateOrUpdateSpecificProfile(t *testing.T) {
 				return &User{UserID: userID, UserUUID: userUUID}, nil
 			},
 		})
-		_, err := svc.CreateOrUpdateSpecificProfile(context.Background(), profileUUID, userUUID, "John", nil, nil, nil, nil, nil, nil, nil, nil, nil, nil)
+		_, err := svc.CreateOrUpdateSpecificProfile(context.Background(), ProfileOpUpdate, profileUUID, userUUID, "John", nil, nil, nil, nil, nil, nil, nil, nil, nil, nil)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "db error")
 	})
@@ -205,7 +221,7 @@ func TestProfileService_CreateOrUpdateSpecificProfile(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := NewProfileService(db, &mockProfileRepo{
+		svc := newTestProfileService(db, &mockProfileRepo{
 			findByUserIDFn: func(_ int64) (*Profile, error) {
 				return nil, errors.New("find user prof err")
 			},
@@ -214,7 +230,7 @@ func TestProfileService_CreateOrUpdateSpecificProfile(t *testing.T) {
 				return &User{UserID: userID, UserUUID: userUUID}, nil
 			},
 		})
-		_, err := svc.CreateOrUpdateSpecificProfile(context.Background(), profileUUID, userUUID, "John", nil, nil, nil, nil, nil, nil, nil, nil, nil, nil)
+		_, err := svc.CreateOrUpdateSpecificProfile(context.Background(), ProfileOpUpdate, profileUUID, userUUID, "John", nil, nil, nil, nil, nil, nil, nil, nil, nil, nil)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "find user prof err")
 	})
@@ -223,7 +239,7 @@ func TestProfileService_CreateOrUpdateSpecificProfile(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := NewProfileService(db, &mockProfileRepo{
+		svc := newTestProfileService(db, &mockProfileRepo{
 			createFn: func(_ *Profile) (*Profile, error) {
 				return nil, errors.New("create failed")
 			},
@@ -232,7 +248,7 @@ func TestProfileService_CreateOrUpdateSpecificProfile(t *testing.T) {
 				return &User{UserID: userID, UserUUID: userUUID}, nil
 			},
 		})
-		_, err := svc.CreateOrUpdateSpecificProfile(context.Background(), profileUUID, userUUID, "John", nil, nil, nil, nil, nil, nil, nil, nil, nil, nil)
+		_, err := svc.CreateOrUpdateSpecificProfile(context.Background(), ProfileOpUpdate, profileUUID, userUUID, "John", nil, nil, nil, nil, nil, nil, nil, nil, nil, nil)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "create failed")
 	})
@@ -241,12 +257,12 @@ func TestProfileService_CreateOrUpdateSpecificProfile(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectCommit()
-		svc := NewProfileService(db, &mockProfileRepo{}, &mockUserRepo{
+		svc := newTestProfileService(db, &mockProfileRepo{}, &mockUserRepo{
 			findByUUIDFn: func(_ any, _ ...string) (*User, error) {
 				return &User{UserID: userID, UserUUID: userUUID}, nil
 			},
 		})
-		res, err := svc.CreateOrUpdateSpecificProfile(context.Background(), profileUUID, userUUID, "John", nil, nil, nil, nil, nil, nil, nil, nil, nil, nil)
+		res, err := svc.CreateOrUpdateSpecificProfile(context.Background(), ProfileOpUpdate, profileUUID, userUUID, "John", nil, nil, nil, nil, nil, nil, nil, nil, nil, nil)
 		require.NoError(t, err)
 		assert.Equal(t, "John", res.FirstName)
 		// Invariant: the user's first profile becomes the default.
@@ -257,7 +273,7 @@ func TestProfileService_CreateOrUpdateSpecificProfile(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectCommit()
-		svc := NewProfileService(db, &mockProfileRepo{
+		svc := newTestProfileService(db, &mockProfileRepo{
 			findByUserIDFn: func(_ int64) (*Profile, error) {
 				return &Profile{ProfileID: 99}, nil // existing profile exists
 			},
@@ -266,7 +282,7 @@ func TestProfileService_CreateOrUpdateSpecificProfile(t *testing.T) {
 				return &User{UserID: userID, UserUUID: userUUID}, nil
 			},
 		})
-		res, err := svc.CreateOrUpdateSpecificProfile(context.Background(), profileUUID, userUUID, "John", nil, nil, nil, nil, nil, nil, nil, nil, nil, nil)
+		res, err := svc.CreateOrUpdateSpecificProfile(context.Background(), ProfileOpUpdate, profileUUID, userUUID, "John", nil, nil, nil, nil, nil, nil, nil, nil, nil, nil)
 		require.NoError(t, err)
 		// Invariant: a subsequent profile is NOT default (must be promoted explicitly).
 		assert.False(t, res.IsDefault, "subsequent profiles must not be default")
@@ -277,12 +293,12 @@ func TestProfileService_CreateOrUpdateSpecificProfile(t *testing.T) {
 		mock.ExpectBegin()
 		mock.ExpectCommit()
 		meta := map[string]any{"role": "admin"}
-		svc := NewProfileService(db, &mockProfileRepo{}, &mockUserRepo{
+		svc := newTestProfileService(db, &mockProfileRepo{}, &mockUserRepo{
 			findByUUIDFn: func(_ any, _ ...string) (*User, error) {
 				return &User{UserID: userID, UserUUID: userUUID}, nil
 			},
 		})
-		res, err := svc.CreateOrUpdateSpecificProfile(context.Background(), profileUUID, userUUID, "John", nil, nil, nil, nil, nil, nil, nil, nil, nil, meta)
+		res, err := svc.CreateOrUpdateSpecificProfile(context.Background(), ProfileOpUpdate, profileUUID, userUUID, "John", nil, nil, nil, nil, nil, nil, nil, nil, nil, meta)
 		require.NoError(t, err)
 		assert.Equal(t, "admin", res.Metadata["role"])
 	})
@@ -292,12 +308,12 @@ func TestProfileService_CreateOrUpdateSpecificProfile(t *testing.T) {
 		mock.ExpectBegin()
 		mock.ExpectRollback()
 		badMeta := map[string]any{"bad": math.Inf(1)}
-		svc := NewProfileService(db, &mockProfileRepo{}, &mockUserRepo{
+		svc := newTestProfileService(db, &mockProfileRepo{}, &mockUserRepo{
 			findByUUIDFn: func(_ any, _ ...string) (*User, error) {
 				return &User{UserID: userID, UserUUID: userUUID}, nil
 			},
 		})
-		_, err := svc.CreateOrUpdateSpecificProfile(context.Background(), profileUUID, userUUID, "John", nil, nil, nil, nil, nil, nil, nil, nil, nil, badMeta)
+		_, err := svc.CreateOrUpdateSpecificProfile(context.Background(), ProfileOpUpdate, profileUUID, userUUID, "John", nil, nil, nil, nil, nil, nil, nil, nil, nil, badMeta)
 		require.Error(t, err)
 	})
 
@@ -305,7 +321,7 @@ func TestProfileService_CreateOrUpdateSpecificProfile(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := NewProfileService(db, &mockProfileRepo{
+		svc := newTestProfileService(db, &mockProfileRepo{
 			findByUUIDFn: func(_ any, _ ...string) (*Profile, error) {
 				return &Profile{ProfileID: 10, ProfileUUID: profileUUID, UserID: 999}, nil
 			},
@@ -314,7 +330,7 @@ func TestProfileService_CreateOrUpdateSpecificProfile(t *testing.T) {
 				return &User{UserID: userID, UserUUID: userUUID}, nil
 			},
 		})
-		_, err := svc.CreateOrUpdateSpecificProfile(context.Background(), profileUUID, userUUID, "John", nil, nil, nil, nil, nil, nil, nil, nil, nil, nil)
+		_, err := svc.CreateOrUpdateSpecificProfile(context.Background(), ProfileOpUpdate, profileUUID, userUUID, "John", nil, nil, nil, nil, nil, nil, nil, nil, nil, nil)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "does not belong")
 	})
@@ -324,7 +340,7 @@ func TestProfileService_CreateOrUpdateSpecificProfile(t *testing.T) {
 		mock.ExpectBegin()
 		mock.ExpectRollback()
 		existing := &Profile{ProfileID: 10, ProfileUUID: profileUUID, UserID: userID}
-		svc := NewProfileService(db, &mockProfileRepo{
+		svc := newTestProfileService(db, &mockProfileRepo{
 			findByUUIDFn: func(_ any, _ ...string) (*Profile, error) { return existing, nil },
 			createOrUpdateFn: func(_ *Profile) (*Profile, error) {
 				return nil, errors.New("update failed")
@@ -334,7 +350,7 @@ func TestProfileService_CreateOrUpdateSpecificProfile(t *testing.T) {
 				return &User{UserID: userID, UserUUID: userUUID}, nil
 			},
 		})
-		_, err := svc.CreateOrUpdateSpecificProfile(context.Background(), profileUUID, userUUID, "Jane", nil, nil, nil, nil, nil, nil, nil, nil, nil, nil)
+		_, err := svc.CreateOrUpdateSpecificProfile(context.Background(), ProfileOpUpdate, profileUUID, userUUID, "Jane", nil, nil, nil, nil, nil, nil, nil, nil, nil, nil)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "update failed")
 	})
@@ -344,14 +360,14 @@ func TestProfileService_CreateOrUpdateSpecificProfile(t *testing.T) {
 		mock.ExpectBegin()
 		mock.ExpectCommit()
 		existing := &Profile{ProfileID: 10, ProfileUUID: profileUUID, UserID: userID}
-		svc := NewProfileService(db, &mockProfileRepo{
+		svc := newTestProfileService(db, &mockProfileRepo{
 			findByUUIDFn: func(_ any, _ ...string) (*Profile, error) { return existing, nil },
 		}, &mockUserRepo{
 			findByUUIDFn: func(_ any, _ ...string) (*User, error) {
 				return &User{UserID: userID, UserUUID: userUUID}, nil
 			},
 		})
-		res, err := svc.CreateOrUpdateSpecificProfile(context.Background(), profileUUID, userUUID, "Jane", nil, nil, nil, nil, nil, nil, nil, nil, nil, nil)
+		res, err := svc.CreateOrUpdateSpecificProfile(context.Background(), ProfileOpUpdate, profileUUID, userUUID, "Jane", nil, nil, nil, nil, nil, nil, nil, nil, nil, nil)
 		require.NoError(t, err)
 		assert.Equal(t, "Jane", res.FirstName)
 	})
@@ -511,7 +527,7 @@ func TestProfileService_DeleteByUUID(t *testing.T) {
 		svc := newProfileSvc(&mockProfileRepo{}, &mockUserRepo{
 			findByUUIDFn: func(_ any, _ ...string) (*User, error) { return nil, nil },
 		})
-		_, err := svc.DeleteByUUID(context.Background(), profileUUID, userUUID)
+		_, err := svc.DeleteByUUID(context.Background(), ProfileOpDelete, profileUUID, userUUID)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "user not found")
 	})
@@ -524,7 +540,7 @@ func TestProfileService_DeleteByUUID(t *testing.T) {
 				return &User{UserID: userID}, nil
 			},
 		})
-		_, err := svc.DeleteByUUID(context.Background(), profileUUID, userUUID)
+		_, err := svc.DeleteByUUID(context.Background(), ProfileOpDelete, profileUUID, userUUID)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "profile not found")
 	})
@@ -539,7 +555,7 @@ func TestProfileService_DeleteByUUID(t *testing.T) {
 				return &User{UserID: userID}, nil
 			},
 		})
-		_, err := svc.DeleteByUUID(context.Background(), profileUUID, userUUID)
+		_, err := svc.DeleteByUUID(context.Background(), ProfileOpDelete, profileUUID, userUUID)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "does not belong")
 	})
@@ -548,7 +564,7 @@ func TestProfileService_DeleteByUUID(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := NewProfileService(db, &mockProfileRepo{
+		svc := newTestProfileService(db, &mockProfileRepo{
 			findByUUIDFn: func(_ any, _ ...string) (*Profile, error) {
 				return &Profile{ProfileUUID: profileUUID, UserID: userID}, nil
 			},
@@ -558,7 +574,7 @@ func TestProfileService_DeleteByUUID(t *testing.T) {
 				return &User{UserID: userID}, nil
 			},
 		})
-		_, err := svc.DeleteByUUID(context.Background(), profileUUID, userUUID)
+		_, err := svc.DeleteByUUID(context.Background(), ProfileOpDelete, profileUUID, userUUID)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "delete failed")
 	})
@@ -567,7 +583,7 @@ func TestProfileService_DeleteByUUID(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectCommit()
-		svc := NewProfileService(db, &mockProfileRepo{
+		svc := newTestProfileService(db, &mockProfileRepo{
 			findByUUIDFn: func(_ any, _ ...string) (*Profile, error) {
 				return &Profile{ProfileUUID: profileUUID, UserID: userID, IsDefault: false}, nil
 			},
@@ -581,7 +597,7 @@ func TestProfileService_DeleteByUUID(t *testing.T) {
 				return &User{UserID: userID}, nil
 			},
 		})
-		res, err := svc.DeleteByUUID(context.Background(), profileUUID, userUUID)
+		res, err := svc.DeleteByUUID(context.Background(), ProfileOpDelete, profileUUID, userUUID)
 		require.NoError(t, err)
 		assert.Equal(t, profileUUID, res.ProfileUUID)
 	})
@@ -594,7 +610,7 @@ func TestProfileService_DeleteByUUID(t *testing.T) {
 		mock.ExpectExec(`UPDATE "profiles" SET`).WillReturnResult(sqlmock.NewResult(0, 1))
 		mock.ExpectCommit()
 		unsetCalled := false
-		svc := NewProfileService(db, &mockProfileRepo{
+		svc := newTestProfileService(db, &mockProfileRepo{
 			findByUUIDFn: func(_ any, _ ...string) (*Profile, error) {
 				return &Profile{ProfileUUID: profileUUID, UserID: userID, IsDefault: true}, nil
 			},
@@ -608,7 +624,7 @@ func TestProfileService_DeleteByUUID(t *testing.T) {
 				return &User{UserID: userID}, nil
 			},
 		})
-		res, err := svc.DeleteByUUID(context.Background(), profileUUID, userUUID)
+		res, err := svc.DeleteByUUID(context.Background(), ProfileOpDelete, profileUUID, userUUID)
 		require.NoError(t, err)
 		assert.Equal(t, profileUUID, res.ProfileUUID)
 		assert.True(t, unsetCalled, "stray defaults must be cleared before promoting")
@@ -618,7 +634,7 @@ func TestProfileService_DeleteByUUID(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectCommit()
-		svc := NewProfileService(db, &mockProfileRepo{
+		svc := newTestProfileService(db, &mockProfileRepo{
 			findByUUIDFn: func(_ any, _ ...string) (*Profile, error) {
 				return &Profile{ProfileUUID: profileUUID, UserID: userID, IsDefault: true}, nil
 			},
@@ -629,7 +645,7 @@ func TestProfileService_DeleteByUUID(t *testing.T) {
 				return &User{UserID: userID}, nil
 			},
 		})
-		res, err := svc.DeleteByUUID(context.Background(), profileUUID, userUUID)
+		res, err := svc.DeleteByUUID(context.Background(), ProfileOpDelete, profileUUID, userUUID)
 		require.NoError(t, err)
 		assert.Equal(t, profileUUID, res.ProfileUUID)
 	})

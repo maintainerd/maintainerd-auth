@@ -61,6 +61,7 @@ func TestAccountService_VerifyEmailChange_LostUniquenessRace(t *testing.T) {
 	otpRepo := &emailChangeOTPRepo{record: pendingEmailChangeOTP(t, userID, otp, "new@example.com")}
 	db, _ := newMockGormDB(t)
 	svc := &accountService{
+		audit:            discardAudit(),
 		db:               db,
 		authEventService: authevent.NoopService(),
 		smsOtpRepo:       otpRepo,
@@ -105,6 +106,7 @@ func TestAccountService_VerifyEmailChange_NotifiesPreviousAddress(t *testing.T) 
 	otpRepo := &emailChangeOTPRepo{record: pendingEmailChangeOTP(t, userID, otp, "new@example.com")}
 	db, _ := newMockGormDB(t)
 	svc := &accountService{
+		audit:            discardAudit(),
 		db:               db,
 		authEventService: authevent.NoopService(),
 		smsOtpRepo:       otpRepo,
@@ -139,6 +141,7 @@ func TestAccountService_VerifyEmailChange_SendFailureDoesNotFailTheChange(t *tes
 	otpRepo := &emailChangeOTPRepo{record: pendingEmailChangeOTP(t, userID, otp, "new@example.com")}
 	db, _ := newMockGormDB(t)
 	svc := &accountService{
+		audit:            discardAudit(),
 		db:               db,
 		authEventService: authevent.NoopService(),
 		smsOtpRepo:       otpRepo,
@@ -162,6 +165,7 @@ func TestAccountService_ChangeUsername_LostUniquenessRaceIsConflict(t *testing.T
 
 	db, _ := newMockGormDB(t)
 	svc := &accountService{
+		audit:            discardAudit(),
 		db:               db,
 		authEventService: authevent.NoopService(),
 		userRepo: &mockUserRepo{

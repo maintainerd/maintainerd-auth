@@ -208,7 +208,7 @@ func TestGetPictureAccessScope(t *testing.T) {
 func TestProfileService_EnsureProfileInTenant(t *testing.T) {
 	profiles := &mockProfileRepo{findByUUIDFn: func(any, ...string) (*Profile, error) { return &Profile{ProfileID: 1, UserID: 5}, nil }}
 	users := &mockUserRepo{findByIDFn: func(any, ...string) (*User, error) { return &User{UserID: 5, TenantID: 2}, nil }}
-	svc := NewProfileService(nil, profiles, users)
+	svc := newTestProfileService(nil, profiles, users)
 	assert.NoError(t, svc.EnsureProfileInTenant(context.Background(), uuid.New(), 2))
 	var notFound *apperror.NotFoundError
 	assert.ErrorAs(t, svc.EnsureProfileInTenant(context.Background(), uuid.New(), 3), &notFound)

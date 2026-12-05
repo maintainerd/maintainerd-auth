@@ -9,6 +9,19 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 )
 
+// mustUserService builds the user service with a recorder that discards its
+// rows, unless the deps carry one.
+func mustUserService(d UserServiceDeps) UserService {
+	if d.Audit == nil {
+		d.Audit = discardAudit()
+	}
+	svc, err := NewUserService(d)
+	if err != nil {
+		panic(err)
+	}
+	return svc
+}
+
 // adminUserSvc builds a userService with the repos the administrative paths
 // touch, plus the sqlmock the raw table writes/reads run against.
 func adminUserSvc(
@@ -19,8 +32,7 @@ func adminUserSvc(
 ) (sqlmock.Sqlmock, UserService) {
 	t.Helper()
 	db, mock := newMockGormDB(t)
-	svc := NewUserService(db, userRepo, uiRepo, &mockUserRoleRepo{}, &mockRoleRepo{}, &mockTenantRepo{},
-		&mockIdentityProviderRepo{}, &mockClientRepo{}, cache.NopInvalidator{}, nil, nil, history, nil, nil)
+	svc := mustUserService(UserServiceDeps{DB: db, UserRepo: userRepo, UserIdentityRepo: uiRepo, UserRoleRepo: &mockUserRoleRepo{}, RoleRepo: &mockRoleRepo{}, TenantRepo: &mockTenantRepo{}, IdentityProviderRepo: &mockIdentityProviderRepo{}, ClientRepo: &mockClientRepo{}, CacheInvalidator: cache.NopInvalidator{}, PasswordHistoryRepo: history})
 	return mock, svc
 }
 

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/authevent"
 	"github.com/maintainerd/maintainerd-auth/internal/notifier"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
@@ -76,6 +77,10 @@ type AccountService interface {
 	ChangePassword(ctx context.Context, userID int64, currentPassword, newPassword string, callerSessionUUID *uuid.UUID) (*ChangePasswordResponseDTO, error)
 	// RevokeOtherSessions is "sign out my other devices" — see the method.
 	RevokeOtherSessions(ctx context.Context, userID int64, keepSessionUUID uuid.UUID) error
+	// RevokeSession ends one of the caller's own sessions.
+	RevokeSession(ctx context.Context, userID int64, sessionUUID uuid.UUID) error
+	// RevokeAllSessions ends every session the caller holds.
+	RevokeAllSessions(ctx context.Context, userID int64) error
 	// DeleteAccount schedules the caller's account for erasure (D1).
 	DeleteAccount(ctx context.Context, userID int64, currentPassword string) (*AccountDeletionResult, error)
 	// CancelAccountDeletion spends an emailed cancel token and restores the account.
@@ -130,6 +135,9 @@ type accountService struct {
 	// cacheInvalidator drops the cached user context after a change it serves
 	// (email, phone, username: /oauth/userinfo reads them). Nil skips it.
 	cacheInvalidator cache.Invalidator
+	// sessions ends the caller's own sessions on request.
+	sessions SessionService
+	audit    *auditlog.Recorder
 }
 
 // SetRecoveryLoginIssuer wires the issuer used to complete recovery logins.
@@ -189,49 +197,61 @@ type SessionRevoker interface {
 	RevokeAllExceptUUID(ctx context.Context, userID int64, keepSessionUUID uuid.UUID, reason string) error
 }
 
-func NewAccountService(
-	db *gorm.DB,
-	userRepo UserRepository,
-	userTokenRepo UserTokenRepository,
-	profileRepo ProfileRepository,
-	userSettingRepo UserSettingRepository,
-	roleRepo RoleRepository,
-	clientRepo ClientRepository,
-	mfaBackupCodeRepo UserMFABackupCodeRepository,
-	userIdentityRepo UserIdentityRepository,
-	identityProviderRepo IdentityProviderRepository,
-	authEventService authevent.AuthEventService,
-	securitySettingRepo secpolicy.SecuritySettingRepository,
-	smsOtpRepo notifier.UserOTPRepository,
-	passwordHistoryRepo UserPasswordHistoryRepository,
-	anonymizer UserAnonymizer,
-	erasureRepo DataErasureRequestRepository,
-	sessionRepo SessionRevoker,
-	refreshRevoker ...RefreshTokenRevoker,
-) AccountService {
-	svc := &accountService{
-		passwordHistoryRepo:  passwordHistoryRepo,
-		anonymizer:           anonymizer,
-		erasureRepo:          erasureRepo,
-		sessionRepo:          sessionRepo,
-		db:                   db,
-		userRepo:             userRepo,
-		userTokenRepo:        userTokenRepo,
-		profileRepo:          profileRepo,
-		userSettingRepo:      userSettingRepo,
-		roleRepo:             roleRepo,
-		clientRepo:           clientRepo,
-		mfaBackupCodeRepo:    mfaBackupCodeRepo,
-		userIdentityRepo:     userIdentityRepo,
-		identityProviderRepo: identityProviderRepo,
-		authEventService:     authEventService,
-		securitySettingRepo:  securitySettingRepo,
-		smsOtpRepo:           smsOtpRepo,
+// AccountServiceDeps are the account service's collaborators. Audit and
+// Sessions are required (ARC-002); RefreshRevoker is optional (nil disables it).
+type AccountServiceDeps struct {
+	DB                   *gorm.DB
+	UserRepo             UserRepository
+	UserTokenRepo        UserTokenRepository
+	ProfileRepo          ProfileRepository
+	UserSettingRepo      UserSettingRepository
+	RoleRepo             RoleRepository
+	ClientRepo           ClientRepository
+	MFABackupCodeRepo    UserMFABackupCodeRepository
+	UserIdentityRepo     UserIdentityRepository
+	IdentityProviderRepo IdentityProviderRepository
+	AuthEvents           authevent.AuthEventService
+	SecuritySettingRepo  secpolicy.SecuritySettingRepository
+	SMSOTPRepo           notifier.UserOTPRepository
+	PasswordHistoryRepo  UserPasswordHistoryRepository
+	Anonymizer           UserAnonymizer
+	ErasureRepo          DataErasureRequestRepository
+	SessionRepo          SessionRevoker
+	RefreshRevoker       RefreshTokenRevoker
+	Sessions             SessionService
+	Audit                *auditlog.Recorder
+}
+
+// NewAccountService builds the account service.
+func NewAccountService(d AccountServiceDeps) (AccountService, error) {
+	if d.Audit == nil {
+		return nil, errors.New("user: account service needs an audit recorder")
 	}
-	if len(refreshRevoker) > 0 {
-		svc.refreshRevoker = refreshRevoker[0]
+	if d.Sessions == nil {
+		return nil, errors.New("user: account service needs a session service")
 	}
-	return svc
+	return &accountService{
+		passwordHistoryRepo:  d.PasswordHistoryRepo,
+		anonymizer:           d.Anonymizer,
+		erasureRepo:          d.ErasureRepo,
+		sessionRepo:          d.SessionRepo,
+		db:                   d.DB,
+		userRepo:             d.UserRepo,
+		userTokenRepo:        d.UserTokenRepo,
+		profileRepo:          d.ProfileRepo,
+		userSettingRepo:      d.UserSettingRepo,
+		roleRepo:             d.RoleRepo,
+		clientRepo:           d.ClientRepo,
+		mfaBackupCodeRepo:    d.MFABackupCodeRepo,
+		userIdentityRepo:     d.UserIdentityRepo,
+		identityProviderRepo: d.IdentityProviderRepo,
+		authEventService:     d.AuthEvents,
+		securitySettingRepo:  d.SecuritySettingRepo,
+		smsOtpRepo:           d.SMSOTPRepo,
+		refreshRevoker:       d.RefreshRevoker,
+		sessions:             d.Sessions,
+		audit:                d.Audit,
+	}, nil
 }
 
 // InitiateEmailChange verifies the current password and sends an OTP to the new email address.
@@ -305,6 +325,7 @@ func (s *accountService) InitiateEmailChange(ctx context.Context, userID int64, 
 	}
 
 	span.SetStatus(codes.Ok, "")
+	s.recordSelf(ctx, "account.initiate_email_change", map[string]any{"new_email": newEmail})
 	return nil
 }
 
@@ -408,6 +429,7 @@ func (s *accountService) VerifyEmailChange(ctx context.Context, userID int64, ot
 	s.revokeOtherSessionsAfterIdentifierChange(ctx, userID, user.TenantID)
 
 	span.SetStatus(codes.Ok, "")
+	s.recordSelf(ctx, "account.verify_email_change", map[string]any{"email_changed": true})
 	return nil
 }
 
@@ -497,6 +519,7 @@ func (s *accountService) ChangeUsername(ctx context.Context, userID int64, newUs
 	email.SendSecurityNotice(ctx, s.db, user.TenantID, user.Email, email.NoticeUsernameChanged)
 
 	span.SetStatus(codes.Ok, "")
+	s.recordSelf(ctx, "account.change_username", map[string]any{"new_username": newUsername})
 	return nil
 }
 
@@ -661,6 +684,9 @@ func (s *accountService) ChangePassword(
 	s.logPasswordChangeEvent(ctx, user, true, "password changed by the account owner")
 	email.SendSecurityNotice(ctx, s.db, user.TenantID, user.Email, email.NoticePasswordChanged)
 
+	// The audit row carries no password material of any kind — not the value,
+	// not its length, not a prefix.
+	s.recordSelf(ctx, "account.change_password", map[string]any{"password_changed": true})
 	span.SetStatus(codes.Ok, "")
 	return &ChangePasswordResponseDTO{
 		OtherSessionsRevoked:     revokeSessions,
@@ -708,8 +734,42 @@ func (s *accountService) RevokeOtherSessions(ctx context.Context, userID int64, 
 		return apperror.NewInternal("failed to revoke other sessions", err)
 	}
 
+	s.recordSelf(ctx, "account.revoke_other_sessions", map[string]any{"other_sessions_revoked": true})
 	span.SetStatus(codes.Ok, "")
 	return nil
+}
+
+// RevokeSession ends one of the caller's own sessions.
+func (s *accountService) RevokeSession(ctx context.Context, userID int64, sessionUUID uuid.UUID) error {
+	if err := s.sessions.RevokeSession(ctx, userID, sessionUUID); err != nil {
+		return err
+	}
+	s.audit.Record(ctx, auditlog.Event{
+		TenantID: requestTenantID(ctx), Action: "account.revoke_session", ResourceType: "session",
+		ResourceID: sessionUUID.String(), ResourceUUID: &sessionUUID,
+		Change: auditlog.Change{After: map[string]any{"session_id": sessionUUID.String()}},
+	})
+	return nil
+}
+
+// RevokeAllSessions ends every session the caller holds ("sign out everywhere").
+func (s *accountService) RevokeAllSessions(ctx context.Context, userID int64) error {
+	if err := s.sessions.RevokeAllSessions(ctx, userID, shared.SessionRevokeUserRevoke); err != nil {
+		return err
+	}
+	s.recordSelf(ctx, "account.revoke_all_sessions", map[string]any{"all_sessions_revoked": true})
+	return nil
+}
+
+// recordSelf writes the audit row of a successful change to the caller's own
+// account. The row names the caller's account, as the handlers did.
+func (s *accountService) recordSelf(ctx context.Context, action string, after map[string]any) {
+	e := auditlog.Event{TenantID: requestTenantID(ctx), Action: action, ResourceType: "account", Change: auditlog.Change{After: after}}
+	if u := middleware.AuthFromContext(ctx).User; u != nil {
+		id := u.UserUUID
+		e.ResourceID, e.ResourceUUID = id.String(), &id
+	}
+	s.audit.Record(ctx, e)
 }
 
 // revokeOtherSessionsAfterIdentifierChange ends the account's other sessions
@@ -1024,6 +1084,9 @@ func (s *accountService) VerifyBackupCode(ctx context.Context, req VerifyBackupC
 	}
 	s.logRecoveryLogin(ctx, user, client, authevent.AuthEventResultSuccess)
 	span.SetStatus(codes.Ok, "")
+	// An unauthenticated recovery: the row names no tenant, actor or resource.
+	s.audit.Record(ctx, auditlog.Event{Action: "account.verify_backup_code", ResourceType: "account",
+		Change: auditlog.Change{After: map[string]any{"backup_code_used": true}}})
 	return res, nil
 }
 
@@ -1124,6 +1187,7 @@ func (s *accountService) SendPhoneVerification(ctx context.Context, userID int64
 	}
 
 	span.SetStatus(codes.Ok, "")
+	s.recordSelf(ctx, "account.send_phone_verification", map[string]any{"phone": phone})
 	return nil
 }
 
@@ -1172,6 +1236,7 @@ func (s *accountService) VerifyPhone(ctx context.Context, userID int64, phone, c
 	}
 
 	span.SetStatus(codes.Ok, "")
+	s.recordSelf(ctx, "account.verify_phone", map[string]any{"phone": phone, "is_phone_verified": true})
 	return nil
 }
 

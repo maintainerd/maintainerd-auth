@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (done: typed `auditlog.Recorder` with `Change{Before,After}`, required by the workload-identity-federation, invite, tenant (tenant, member, setting), idp (provider, registration flow, federation), iam (api, permission, policy, role, service), client, user-setting, user-consent, trusted-device, data-erasure and MFA services; row 11. Open: row 6 (user, account and profile still audit from handlers), rows 12–17, the in-transaction write, and the gRPC interceptor as a backstop only) |
+| Status | 🟨 Partial (done: every management handler — no `handler_*.go` imports `auditlog`; each service takes a required `auditlog.Recorder` with `Change{Before,After}`; rows 1–8 and 11. Open: rows 12–17 (detailed rows for branding, notifier, webhook, event config, signing keys; `LogSecurityEvent`), the in-transaction write (row 10 shape), and the gRPC interceptor as a backstop only (row 9)) |
 | Type | Security-relevant design · Consistency |
 | Severity | High |
 | Confidence | Confirmed |
@@ -50,9 +50,9 @@ TARGET-ARCHITECTURE R17. Use one `Auditor` port (kernel interface in `auditlog`)
 | 3 | `internal/tenant/handler_tenant.go`, `handler_member.go`, `handler_setting.go` | handler `logAudit` copy | ✅ Done |
 | 4 | `internal/idp/handler_provider.go`, `handler_registration_flow.go`, `handler_federation.go` | handler `logAudit` copy | ✅ Done |
 | 5 | `internal/invite/handler_invite.go` | handler `logAudit` copy | ✅ Done |
-| 6 | `internal/user/handler_user.go`, `handler_account.go`, `handler_profile.go:56`, `handler_setting.go`, `handler_user_consent.go`, `handler_user_trusted_device.go`, `handler_data_erasure.go` | 7 handler `logAudit` copies | 🟨 Partial (setting, consent, trusted device and data erasure done; user, account, profile left) |
+| 6 | `internal/user/handler_user.go`, `handler_account.go`, `handler_profile.go:56`, `handler_setting.go`, `handler_user_consent.go`, `handler_user_trusted_device.go`, `handler_data_erasure.go` | 7 handler `logAudit` copies | ✅ Done |
 | 7 | `internal/federation/handler_workload_identity_federation.go` | handler `logAudit` copy (was unwired until recently) | ✅ Done |
-| 8 | `internal/server/handlers.go:157-192` | 20 `SetAuditLogger` calls by hand | 🟨 Partial (3 left) |
+| 8 | `internal/server/handlers.go:157-192` | 20 `SetAuditLogger` calls by hand | ✅ Done |
 | 9 | `internal/server/grpc_audit_interceptor.go` | single interceptor (good shape, wrong layer) | 🟨 Partial |
 | 10 | `internal/secpolicy/service_setting.go:290-343`, `repository_settings_audit.go` | separate `security_settings_audit` table, in-tx (good shape, separate store) | 🟨 Partial |
 | 11 | `internal/mfa/service_mfa.go:850-901` (`AdminResetMFA*`) | privileged admin action recorded only as an auth event | ✅ Done |
@@ -225,5 +225,41 @@ Branch `arc-group-1` (fifth pass). Row 11 is done and row 6 moved forward (conse
 - Unit tests pass for mfa, user, app, server, cmd/server and tests/arch.
 - `go vet -tags integration ./tests/integration/...` and `go vet -tags e2e ./tests/e2e/` are clean. No integration test builds these services.
 - The route golden is unchanged.
+
+**DB:** none
+
+## Fix 2026-12-05
+Branch `arc-group-1` (sixth pass). Row 6 is done, and with it row 8: no handler writes audit any more. The recipe is the one of the earlier passes: the service takes a required `*auditlog.Recorder` and records after a successful write, and the handler's `logAudit` and `SetAuditLogger` are deleted.
+- Profile: `NewProfileService(db, profileRepo, userRepo, audit, opts...)` returns an error without the recorder.
+  - The earlier pass stopped here because one service call serves six actions. The new `ProfileOp` (`profile.create|update|delete|admin_create|admin_update|admin_delete`) is the first argument of `CreateOrUpdateSpecificProfile` and `DeleteByUUID`; each REST route passes the op it serves. `CreateOrUpdateProfile` records `profile.create_or_update`.
+  - The gRPC profile handler is an admin surface, so it passes the `admin_*` ops.
+- Account: `NewAccountService(AccountServiceDeps)` replaces the 18-argument positional constructor (ARC-012 row 1). It returns an error without `Audit` or `Sessions`.
+  - It records `account.initiate_email_change|verify_email_change|change_username|change_password|delete|send_phone_verification|verify_phone|revoke_other_sessions|revoke_session|revoke_all_sessions|verify_backup_code` and `user.deletion_cancel`, on the caller's own account as the handler did. `verify_backup_code` is unauthenticated and still names no tenant, actor or resource.
+  - Revoking one or all of the caller's sessions now goes through the new `AccountService.RevokeSession` / `RevokeAllSessions`, which call the same session service and record the row. To inject that session service, the `user.SessionService` adapter over authn moved from `internal/server` to `internal/app/adapters_user_sessions.go` and is handed to the server as `Application.UserSessionService`.
+- User: `NewUserService(UserServiceDeps)` replaces the 14-argument positional constructor (ARC-012 row 3). It returns an error without `Audit`.
+  - It records `user.create|update|set_status|verify_email|verify_phone|set_password|delete|assign_roles|remove_role|force_password_change|revoke_all_sessions|link_identity` on `user`/`user_identity`, and `user.revoke_session` on `session`. The audited methods are thin wrappers in `service_user_audit.go` over the unchanged implementations.
+  - Unlock and admin identity unlink were orchestrated in the handler. They are now `UserService.UnlockUser` and `UserService.AdminUnlinkIdentity`, which record `user.unlock` / `user.unlink_identity`. The lockout clearer and the identity unlinker are `UserServiceDeps` fields; `UserHandler.SetLockoutClearer` and the variadic `NewUserHandler(…, identityUnlinker)` are gone.
+- `auditlog.Record`, the handler-side helper, had no caller left and is deleted with its test. `internal/server/handlers_test.go` lost the test that checked every handler's `auditLogger` was wired: no handler has one, and `TestHandlersDoNotWriteAudit` now refuses any handler that imports `auditlog`.
+- **Audit content changes.** Actions, resource types, ids, tenants and actors are the same. Only the `changes` JSON changes, in the same way as the earlier passes:
+  - Rows that carried `{"update":{…}}` now carry `{"after":{…}}` with the same keys (account rows, set-status, verify, set-password, remove-role, force-password-change, revoke-session, unlock, link, unlink, deletion-cancel, backup-code).
+  - Update rows (`user.update`, `profile.update`, `profile.admin_update`) carry `{"after":…}`. They used to carry `{"update":<request>,"after":…}`. The after-state is the same result as before.
+  - `user.assign_roles` carries `{"after":{"role_ids":[…]}}`, the request's key. `user.set_status` carries `{"after":{"status":…}}`.
+  - `user.remove_role` names the role by its parsed UUID, so a role id sent in upper case is recorded in lower case.
+  - `user.force_password_change` records the flag the call set. REST always sets `true`, as before; gRPC can clear it, and its row then says `false`.
+  - User, profile and force-password writes over **gRPC** now also get this detailed row, next to the interceptor's floor row. This is additive, as for the other domains.
+- Unchanged: a refused or failed call writes no detailed row; the route backstop's floor row records it. The unlock refusal without a clearer is still 503 "Unlock is not available".
+- One response text changed, on a path production never takes: an admin unlink with no identity unlinker wired now answers 500 "Failed to unlink identity" instead of 500 "Identity unlink service unavailable". `internal/app` always wires the idp federation service.
+- shortcut: the row is still written after the write, not inside its transaction. This is the same limit as in the earlier passes.
+- Left: rows 9, 10 and 12–17.
+
+**Tests:**
+- `internal/user/audit_test.go`:
+  - `TestProfileService_RecordsAudit` (every op, the delete payload, a refused delete, the nil recorder) and `TestProfileHandlers_NameTheirAuditOp` (each REST route passes its op). The gRPC profile tests assert the `admin_*` ops.
+  - `TestAccountService_RecordsAudit`: deletion, a refused deletion, the admin cancel, session revocation (one, all, others) and failed revocations. `TestAccountService_VerifyBackupCode_IssuesThroughLoginAndLogsEvent` asserts the unauthenticated row, and none on a wrong code. `TestNewAccountService` refuses a missing recorder or session service.
+  - `TestUserService_RecordsAudit` (the set-password row holds no password; a refused call records nothing; the nil recorder). It replaces the handler-level "the audit trail never records the password" case.
+  - `TestUserService_UnlockUser`: both identifiers cleared; unavailable without a clearer; a user outside the tenant; a failed clear.
+  - `TestUserService_AdminUnlinkIdentity`: the row and the unlinker's arguments; a more privileged target is refused before anything is unlinked; a failed unlink; no unlinker. The handler test now covers only parsing and error mapping.
+- `tests/arch`: the `TestHandlersDoNotWriteAudit` allow-list is empty. The setter-injection allow-list is down by 4 (`SetAuditLogger` on the account, profile and user handlers; `UserHandler.SetLockoutClearer`). The variadic-constructor allow-list is down by 2 (`NewAccountService`, `NewUserHandler`).
+- Unit: user, auditlog, app, server, cmd/server, tests/arch. `go vet -tags integration ./tests/integration/...` and `go vet -tags e2e ./tests/e2e/` are clean; no integration test builds these services. No Docker here, so no integration test was run. The route golden is unchanged.
 
 **DB:** none

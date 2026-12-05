@@ -101,7 +101,7 @@ func initHandlers(application *Application) *handlers {
 		identityProvider:    idp.NewIdentityProviderHandler(application.IdentityProviderService),
 		client:              client.NewClientHandler(application.ClientService),
 		role:                iam.NewRoleHandler(application.RoleService),
-		user:                user.NewUserHandler(application.UserService, application.FederationService),
+		user:                user.NewUserHandler(application.UserService),
 		register:            authn.NewRegisterHandler(application.RegisterService),
 		registrationContext: authn.NewRegistrationContextHandler(application.RegistrationContextService),
 		login:               authn.NewLoginHandler(application.LoginService),
@@ -138,7 +138,7 @@ func initHandlers(application *Application) *handlers {
 		oauthCIBA:           oauth.NewOAuthCIBAHandler(application.OAuthCIBAService),
 		oauthRegister:       oauth.NewOAuthRegisterHandler(application.OAuthRegisterService),
 		oauthSigningKey:     oauth.NewOAuthSigningKeyHandler(application.KeyRotationService),
-		account:             user.NewAccountHandler(application.AccountService, newUserSessionServiceAdapter(application.SessionService), application.ProfileRepo),
+		account:             user.NewAccountHandler(application.AccountService, application.UserSessionService, application.ProfileRepo),
 		userConsent:         user.NewUserConsentHandler(application.UserConsentService, application.UserService, application.UserRepo),
 		userTrustedDevice:   user.NewUserTrustedDeviceHandler(application.UserTrustedDeviceService, application.UserService, application.UserRepo),
 		smsLogin:            authn.NewSMSLoginHandler(application.SMSLoginService),
@@ -153,19 +153,13 @@ func initHandlers(application *Application) *handlers {
 		accountLink:         authn.NewAccountLinkHandler(application.AccountLinkService),
 	}
 
-	// Inject the management audit logger into every write-path internal handler.
-	al := application.AuditLogger
 	// Domain-bootstrap endpoint: resolve a tenant's seeded system client per surface.
 	h.tenant.SetSurfaceClientReader(surfaceClientReaderAdapter{svc: application.ClientService})
 	h.tenant.SetClientBrandingReader(application.TenantClientBrandingReader)
 	// …and the federated login options enabled on that client, so the hosted
 	// login page can render its provider buttons straight from initialization.
 	h.tenant.SetSurfaceConnectionsReader(surfaceConnectionsReaderAdapter{svc: application.OAuthConnectionsService})
-	h.user.SetAuditLogger(al)
-	h.user.SetLockoutClearer(application.UserLockoutClearer)
-	h.profile.SetAuditLogger(al)
 	h.profile.SetUserRepo(application.UserRepo)
-	h.account.SetAuditLogger(al)
 
 	// Resource-side DPoP enforcement (RFC 9449 §7.1): a token issued with a
 	// cnf.jkt binding is refused without a matching proof, or the binding would

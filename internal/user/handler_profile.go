@@ -8,7 +8,6 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
-	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jsonutil"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/pagination"
@@ -20,15 +19,11 @@ import (
 type ProfileHandler struct {
 	profileService ProfileService
 	userRepo       UserRepository
-	auditLogger    auditlog.ManagementAuditLogger
 }
 
 func NewProfileHandler(profileService ProfileService) *ProfileHandler {
 	return &ProfileHandler{profileService: profileService}
 }
-
-// SetAuditLogger injects the audit logger (called by the wiring layer).
-func (h *ProfileHandler) SetAuditLogger(l auditlog.ManagementAuditLogger) { h.auditLogger = l }
 
 // SetUserRepo injects the user repository used to enforce tenant isolation on the
 // admin profile endpoints (called by the wiring layer).
@@ -50,10 +45,6 @@ func (h *ProfileHandler) assertAdminTenantAccess(w http.ResponseWriter, r *http.
 		return false
 	}
 	return true
-}
-
-func (h *ProfileHandler) logAudit(r *http.Request, tenantID int64, actorUserID *int64, action, resourceType, resourceID string, resourceUUID *uuid.UUID, changes, outcome string) {
-	auditlog.Record(r, h.auditLogger, tenantID, actorUserID, action, resourceType, resourceID, resourceUUID, changes, outcome)
 }
 
 func (h *ProfileHandler) CreateOrUpdate(w http.ResponseWriter, r *http.Request) {
@@ -93,18 +84,6 @@ func (h *ProfileHandler) CreateOrUpdate(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	tenantIDCOU := int64(0)
-	if t := tenancy.FromContext(r.Context()); t != nil {
-		tenantIDCOU = t.TenantID
-	}
-	var actorUserIDCOU *int64
-	if user != nil {
-		actorUserIDCOU = &user.UserID
-	}
-	changesJSONCOU, _ := json.Marshal(map[string]any{"after": profile})
-	profileUUIDCOU := profile.ProfileUUID
-	h.logAudit(r, tenantIDCOU, actorUserIDCOU, "profile.create_or_update", "profile", profileUUIDCOU.String(), &profileUUIDCOU, string(changesJSONCOU), "success")
-
 	resp.Success(w, toProfileResponseDTO(*profile), "Profile saved successfully")
 }
 
@@ -134,6 +113,7 @@ func (h *ProfileHandler) CreateProfile(w http.ResponseWriter, r *http.Request) {
 
 	profile, err := h.profileService.CreateOrUpdateSpecificProfile(
 		r.Context(),
+		ProfileOpCreate,
 		profileUUID,
 		user.UserUUID,
 		req.FirstName,
@@ -149,17 +129,6 @@ func (h *ProfileHandler) CreateProfile(w http.ResponseWriter, r *http.Request) {
 		resp.HandleServiceError(w, r, "Create profile failed", err)
 		return
 	}
-
-	tenantIDCP := int64(0)
-	if t := tenancy.FromContext(r.Context()); t != nil {
-		tenantIDCP = t.TenantID
-	}
-	var actorUserIDCP *int64
-	if user != nil {
-		actorUserIDCP = &user.UserID
-	}
-	changesJSONCP, _ := json.Marshal(map[string]any{"after": profile})
-	h.logAudit(r, tenantIDCP, actorUserIDCP, "profile.create", "profile", profileUUID.String(), &profileUUID, string(changesJSONCP), "success")
 
 	resp.Created(w, toProfileResponseDTO(*profile), "Profile created successfully")
 }
@@ -194,6 +163,7 @@ func (h *ProfileHandler) UpdateProfile(w http.ResponseWriter, r *http.Request) {
 	user := middleware.AuthFromRequest(r).User
 	profile, err := h.profileService.CreateOrUpdateSpecificProfile(
 		r.Context(),
+		ProfileOpUpdate,
 		profileUUID,
 		user.UserUUID,
 		req.FirstName,
@@ -209,17 +179,6 @@ func (h *ProfileHandler) UpdateProfile(w http.ResponseWriter, r *http.Request) {
 		resp.HandleServiceError(w, r, "Update profile failed", err)
 		return
 	}
-
-	tenantIDUP := int64(0)
-	if t := tenancy.FromContext(r.Context()); t != nil {
-		tenantIDUP = t.TenantID
-	}
-	var actorUserIDUP *int64
-	if user != nil {
-		actorUserIDUP = &user.UserID
-	}
-	changesJSONUP, _ := json.Marshal(map[string]any{"update": req, "after": profile})
-	h.logAudit(r, tenantIDUP, actorUserIDUP, "profile.update", "profile", profileUUID.String(), &profileUUID, string(changesJSONUP), "success")
 
 	resp.Success(w, toProfileResponseDTO(*profile), "Profile updated successfully")
 }
@@ -306,23 +265,11 @@ func (h *ProfileHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Delete by profile UUID
-	deletedProfile, err := h.profileService.DeleteByUUID(r.Context(), profile.ProfileUUID, user.UserUUID)
+	deletedProfile, err := h.profileService.DeleteByUUID(r.Context(), ProfileOpDelete, profile.ProfileUUID, user.UserUUID)
 	if err != nil {
 		resp.HandleServiceError(w, r, "Delete profile failed", err)
 		return
 	}
-
-	tenantIDDel := int64(0)
-	if t := tenancy.FromContext(r.Context()); t != nil {
-		tenantIDDel = t.TenantID
-	}
-	var actorUserIDDel *int64
-	if user != nil {
-		actorUserIDDel = &user.UserID
-	}
-	changesJSONDel, _ := json.Marshal(map[string]any{"before": map[string]any{"id": deletedProfile.ProfileUUID.String()}})
-	delUUID := deletedProfile.ProfileUUID
-	h.logAudit(r, tenantIDDel, actorUserIDDel, "profile.delete", "profile", delUUID.String(), &delUUID, string(changesJSONDel), "success")
 
 	resp.Success(w, toProfileResponseDTO(*deletedProfile), "Profile deleted successfully")
 }
@@ -360,22 +307,11 @@ func (h *ProfileHandler) DeleteByUUID(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Delete by profile UUID with ownership verification
-	deletedProfile, err := h.profileService.DeleteByUUID(r.Context(), profileUUID, user.UserUUID)
+	deletedProfile, err := h.profileService.DeleteByUUID(r.Context(), ProfileOpDelete, profileUUID, user.UserUUID)
 	if err != nil {
 		resp.HandleServiceError(w, r, "Failed to delete profile", err)
 		return
 	}
-
-	tenantIDDBU := int64(0)
-	if t := tenancy.FromContext(r.Context()); t != nil {
-		tenantIDDBU = t.TenantID
-	}
-	var actorUserIDDBU *int64
-	if user != nil {
-		actorUserIDDBU = &user.UserID
-	}
-	changesJSONDBU, _ := json.Marshal(map[string]any{"before": map[string]any{"id": profileUUID.String()}})
-	h.logAudit(r, tenantIDDBU, actorUserIDDBU, "profile.delete", "profile", profileUUID.String(), &profileUUID, string(changesJSONDBU), "success")
 
 	resp.Success(w, toProfileResponseDTO(*deletedProfile), "Profile deleted successfully")
 }
@@ -511,6 +447,7 @@ func (h *ProfileHandler) AdminCreateProfile(w http.ResponseWriter, r *http.Reque
 
 	profile, err := h.profileService.CreateOrUpdateSpecificProfile(
 		r.Context(),
+		ProfileOpAdminCreate,
 		profileUUID,
 		userUUID,
 		req.FirstName,
@@ -526,17 +463,6 @@ func (h *ProfileHandler) AdminCreateProfile(w http.ResponseWriter, r *http.Reque
 		resp.HandleServiceError(w, r, "Create profile failed", err)
 		return
 	}
-
-	tenantIDACP := int64(0)
-	if t := tenancy.FromContext(r.Context()); t != nil {
-		tenantIDACP = t.TenantID
-	}
-	var actorUserIDACP *int64
-	if u := middleware.AuthFromRequest(r).User; u != nil {
-		actorUserIDACP = &u.UserID
-	}
-	changesJSONACP, _ := json.Marshal(map[string]any{"after": profile})
-	h.logAudit(r, tenantIDACP, actorUserIDACP, "profile.admin_create", "profile", profileUUID.String(), &profileUUID, string(changesJSONACP), "success")
 
 	resp.Created(w, toProfileResponseDTO(*profile), "Profile created successfully")
 }
@@ -582,6 +508,7 @@ func (h *ProfileHandler) AdminUpdateProfile(w http.ResponseWriter, r *http.Reque
 
 	profile, err := h.profileService.CreateOrUpdateSpecificProfile(
 		r.Context(),
+		ProfileOpAdminUpdate,
 		profileUUID,
 		userUUID,
 		req.FirstName,
@@ -597,17 +524,6 @@ func (h *ProfileHandler) AdminUpdateProfile(w http.ResponseWriter, r *http.Reque
 		resp.HandleServiceError(w, r, "Update profile failed", err)
 		return
 	}
-
-	tenantIDAUP := int64(0)
-	if t := tenancy.FromContext(r.Context()); t != nil {
-		tenantIDAUP = t.TenantID
-	}
-	var actorUserIDAUP *int64
-	if u := middleware.AuthFromRequest(r).User; u != nil {
-		actorUserIDAUP = &u.UserID
-	}
-	changesJSONAUP, _ := json.Marshal(map[string]any{"update": req, "after": profile})
-	h.logAudit(r, tenantIDAUP, actorUserIDAUP, "profile.admin_update", "profile", profileUUID.String(), &profileUUID, string(changesJSONAUP), "success")
 
 	resp.Success(w, toProfileResponseDTO(*profile), "Profile updated successfully")
 }
@@ -634,22 +550,11 @@ func (h *ProfileHandler) AdminDeleteProfile(w http.ResponseWriter, r *http.Reque
 	}
 
 	// Delete by profile UUID (tenant access verified above)
-	deletedProfile, err := h.profileService.DeleteByUUID(r.Context(), profileUUID, userUUID)
+	deletedProfile, err := h.profileService.DeleteByUUID(r.Context(), ProfileOpAdminDelete, profileUUID, userUUID)
 	if err != nil {
 		resp.HandleServiceError(w, r, "Delete profile failed", err)
 		return
 	}
-
-	tenantIDADP := int64(0)
-	if t := tenancy.FromContext(r.Context()); t != nil {
-		tenantIDADP = t.TenantID
-	}
-	var actorUserIDADP *int64
-	if u := middleware.AuthFromRequest(r).User; u != nil {
-		actorUserIDADP = &u.UserID
-	}
-	changesJSONADP, _ := json.Marshal(map[string]any{"before": map[string]any{"id": profileUUID.String()}})
-	h.logAudit(r, tenantIDADP, actorUserIDADP, "profile.admin_delete", "profile", profileUUID.String(), &profileUUID, string(changesJSONADP), "success")
 
 	resp.Success(w, toProfileResponseDTO(*deletedProfile), "Profile deleted successfully")
 }

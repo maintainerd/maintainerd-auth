@@ -56,7 +56,6 @@ type App struct {
 	UserSettingService           user.UserSettingService
 	UserConsentService           user.UserConsentService
 	UserTrustedDeviceService     user.UserTrustedDeviceService
-	UserLockoutClearer           user.UserLockoutClearer
 	UserRepo                     user.UserRepository
 	InviteService                invite.InviteService
 	ForgotPasswordService        authn.ForgotPasswordService
@@ -88,6 +87,7 @@ type App struct {
 	OAuthRegisterService         oauth.OAuthRegisterService
 	AccountService               user.AccountService
 	SessionService               authn.SessionService
+	UserSessionService           user.SessionService
 	SMSLoginService              authn.SMSLoginService
 	MFAService                   mfa.MFAService
 	WebAuthnService              mfa.WebAuthnService
@@ -221,7 +221,6 @@ func NewApp(ctx context.Context, db *gorm.DB, redisClient *redis.Client) (*App, 
 		UserSettingService:                s.userSettingService,
 		UserConsentService:                s.userConsentService,
 		UserTrustedDeviceService:          s.userTrustedDeviceService,
-		UserLockoutClearer:                r.userLockoutRepo,
 		UserRepo:                          r.userRepo,
 		InviteService:                     s.inviteService,
 		ForgotPasswordService:             s.forgotPasswordService,
@@ -253,6 +252,7 @@ func NewApp(ctx context.Context, db *gorm.DB, redisClient *redis.Client) (*App, 
 		OAuthRegisterService:              s.oauthRegisterService,
 		AccountService:                    s.accountService,
 		SessionService:                    s.sessionService,
+		UserSessionService:                s.userSessionService,
 		SMSLoginService:                   s.smsLoginService,
 		MFAService:                        s.mfaService,
 		WebAuthnService:                   s.webAuthnService,

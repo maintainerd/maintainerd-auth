@@ -49,7 +49,6 @@ type Application struct {
 	ClientService                client.ClientService
 	RoleService                  iam.RoleService
 	UserService                  user.UserService
-	UserLockoutClearer           user.UserLockoutClearer
 	RegisterService              authn.RegisterService
 	RegistrationContextService   authn.RegistrationContextService
 	LoginService                 authn.LoginService
@@ -89,6 +88,7 @@ type Application struct {
 	OAuthRegisterService         oauth.OAuthRegisterService
 	AccountService               user.AccountService
 	SessionService               authn.SessionService
+	UserSessionService           user.SessionService
 	SMSLoginService              authn.SMSLoginService
 	MFAService                   mfa.MFAService
 	WebAuthnService              mfa.WebAuthnService

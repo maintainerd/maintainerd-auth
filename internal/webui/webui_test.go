@@ -130,6 +130,24 @@ func TestBuildSPA_APIMountAndStrip(t *testing.T) {
 	}
 }
 
+// OIDC Core 3.1.2.1 (OpenID conformance oidcc-ensure-post-request-succeeds): a
+// form-POST authorization request is re-issued as the GET the SPA route reads.
+func TestIdentitySPA_AuthorizePostBecomesGet(t *testing.T) {
+	h := buildFramedSPA(newTestFS(), nil, identityMounts(http.NotFoundHandler()), "'self'")
+	for _, p := range []string{"/oauth/authorize", "/authorize"} {
+		req := httptest.NewRequest(http.MethodPost, p, strings.NewReader("client_id=c1&response_type=code&scope=openid&state=s%26t"))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		if rec.Code != http.StatusSeeOther {
+			t.Fatalf("%s: status = %d, want 303", p, rec.Code)
+		}
+		if got := rec.Header().Get("Location"); got != p+"?client_id=c1&response_type=code&scope=openid&state=s%26t" {
+			t.Errorf("%s: Location = %q", p, got)
+		}
+	}
+}
+
 // OAU-002: a form-POST logout is re-issued as the GET the SPA route reads.
 func TestIdentitySPA_EndSessionPostBecomesGet(t *testing.T) {
 	h := buildFramedSPA(newTestFS(), nil, identityMounts(http.NotFoundHandler()), "'self'")

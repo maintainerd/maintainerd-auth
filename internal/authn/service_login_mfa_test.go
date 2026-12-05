@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	platformjwt "github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"github.com/maintainerd/maintainerd-auth/internal/secpolicy"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
@@ -358,9 +357,9 @@ func TestFederatedMFAChallenge(t *testing.T) {
 		require.NotNil(t, resp)
 		assert.True(t, resp.MFARequired)
 		assert.Equal(t, []string{"totp"}, resp.MFAAllowedMethods)
-		claims, err := jwt.ValidateLoginMFAChallengeToken(*resp.MFAChallengeToken)
+		claims, err := platformjwt.ValidateLoginMFAChallengeToken(*resp.MFAChallengeToken)
 		require.NoError(t, err)
-		assert.Equal(t, jwt.AMRFederated, claims["primary_amr"])
+		assert.Equal(t, platformjwt.AMRFederated, claims["primary_amr"])
 	})
 
 	t.Run("refuses when the user has no second factor", func(t *testing.T) {
@@ -424,9 +423,9 @@ func TestMagicLinkMFAChallenge(t *testing.T) {
 		require.NotNil(t, resp)
 		assert.True(t, resp.MFARequired)
 		assert.Equal(t, []string{"totp"}, resp.MFAAllowedMethods)
-		claims, err := jwt.ValidateLoginMFAChallengeToken(*resp.MFAChallengeToken)
+		claims, err := platformjwt.ValidateLoginMFAChallengeToken(*resp.MFAChallengeToken)
 		require.NoError(t, err)
-		assert.Equal(t, jwt.AMRMagicLink, claims["primary_amr"])
+		assert.Equal(t, platformjwt.AMRMagicLink, claims["primary_amr"])
 	})
 
 	t.Run("email OTP alone cannot satisfy magic-link MFA", func(t *testing.T) {
@@ -502,9 +501,9 @@ func TestSMSMFAChallenge(t *testing.T) {
 		// sms is excluded — it is the same phone the OTP arrived on, not a
 		// distinct factor.
 		assert.Equal(t, []string{"totp"}, resp.MFAAllowedMethods)
-		claims, err := jwt.ValidateLoginMFAChallengeToken(*resp.MFAChallengeToken)
+		claims, err := platformjwt.ValidateLoginMFAChallengeToken(*resp.MFAChallengeToken)
 		require.NoError(t, err)
-		assert.Equal(t, jwt.AMRSMS, claims["primary_amr"])
+		assert.Equal(t, platformjwt.AMRSMS, claims["primary_amr"])
 	})
 
 	// SMS is the only enrolled factor and the tenant enforces MFA: because sms

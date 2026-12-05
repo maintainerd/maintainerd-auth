@@ -47,7 +47,7 @@ func validateAPIIdentifier(value any) error {
 	}
 	u, err := url.Parse(s)
 	if err != nil || u.Fragment != "" || strings.TrimSpace(s) != s ||
-		!((u.Scheme == "https" && u.Host != "") || (u.Scheme == "urn" && u.Opaque != "")) {
+		(u.Scheme != "https" || u.Host == "") && (u.Scheme != "urn" || u.Opaque == "") {
 		return validation.NewError("validation_error", "Identifier must be an absolute https:// URI or a urn: without a fragment")
 	}
 	return nil

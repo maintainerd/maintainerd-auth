@@ -141,7 +141,8 @@ func TestVerifyEmail_ThrottlesWrongCodesAndResetsOnSuccess(t *testing.T) {
 
 	fail = false
 	for i := 0; i < security.MaxLoginAttempts-1; i++ {
-		mr.Incr("rl:count:"+emailThrottleKey(0, "email-verification:verify", "a@x.com"), 1)
+		_, err := mr.Incr("rl:count:"+emailThrottleKey(0, "email-verification:verify", "a@x.com"), 1)
+		require.NoError(t, err)
 	}
 	require.Equal(t, http.StatusOK, verify())
 	assert.False(t, mr.Exists("rl:count:"+emailThrottleKey(0, "email-verification:verify", "a@x.com")), "success resets the counter")

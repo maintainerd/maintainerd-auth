@@ -28,7 +28,7 @@ func TestDeriveUsername_FollowsTheUsernameRule(t *testing.T) {
 		{"an @-name cannot impersonate an email", "Alice@Corp.com", "x@attacker.com", "alicecorp.com"},
 		{"spaces become underscores", "John Smith", "", "john_smith"},
 		{"over-long names are cut to 50", strings.Repeat("a", 300), "", strings.Repeat("a", 50)},
-		{"bidi and zero-width characters are dropped", "‮evil​name", "", "evilname"},
+		{"bidi and zero-width characters are dropped", "\u202eevil\u200bname", "", "evilname"},
 		{"a name with nothing usable falls back to the email", "李小龍", "bruce@example.com", "bruce"},
 		{"nothing usable at all is a random handle", "", "", ""},
 	}

@@ -75,14 +75,14 @@ func TestTenantMemberService_TenantLocalMembership(t *testing.T) {
 	})
 
 	t.Run("only root IT invites an owner, and only into an ownerless tenant", func(t *testing.T) {
-		svc, inv := build(membersOf(roles))
+		svc, _ := build(membersOf(roles))
 		_, err := svc.InviteMember(context.Background(), 1, "x@acme.test", shared.TenantRoleOwner, owner)
 		require.Error(t, err)
 		_, err = svc.InviteMember(rootITOn(1), 1, "x@acme.test", shared.TenantRoleOwner, 99)
 		require.Error(t, err, "the tenant already has an owner")
 		assert.Contains(t, err.Error(), "already has an owner")
 
-		svc, inv = build(membersOf(map[int64]string{}))
+		svc, inv := build(membersOf(map[int64]string{}))
 		_, err = svc.InviteMember(rootITOn(1), 1, "first@acme.test", shared.TenantRoleOwner, 99)
 		require.NoError(t, err)
 		assert.Equal(t, []string{"first@acme.test:owner"}, inv.sent)

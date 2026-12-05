@@ -3,6 +3,7 @@ package crypto
 import (
 	"crypto/sha256"
 	"encoding/base64"
+	"strings"
 	"testing"
 )
 
@@ -28,11 +29,8 @@ func FuzzPKCEVerifier(f *testing.F) {
 		if n := len(verifier); n < 43 || n > 128 {
 			t.Fatalf("accepted verifier of length %d", n)
 		}
-		for i := 0; i < len(verifier); i++ {
-			c := verifier[i]
-			if !(c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '-' || c == '.' || c == '_' || c == '~') {
-				t.Fatalf("accepted verifier byte %q", c)
-			}
+		if i := strings.IndexFunc(verifier, func(r rune) bool { return !strings.ContainsRune(pkceUnreserved, r) }); i >= 0 {
+			t.Fatalf("accepted verifier byte %q", verifier[i])
 		}
 		sum := sha256.Sum256([]byte(verifier))
 		if base64.RawURLEncoding.EncodeToString(sum[:]) != challenge {
@@ -40,3 +38,6 @@ func FuzzPKCEVerifier(f *testing.F) {
 		}
 	})
 }
+
+// pkceUnreserved is the RFC 7636 §4.1 unreserved character set.
+const pkceUnreserved = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~"

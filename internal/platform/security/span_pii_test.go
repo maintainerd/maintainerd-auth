@@ -22,7 +22,7 @@ func TestCheckRateLimit_SpanCarriesNoIdentifier(t *testing.T) {
 	spans := rec.Ended()
 	if assert.NotEmpty(t, spans) {
 		for _, kv := range spans[0].Attributes() {
-			assert.NotContains(t, kv.Value.Emit(), "alice@example.com", "attribute %s", kv.Key)
+			assert.NotContains(t, kv.Value.String(), "alice@example.com", "attribute %s", kv.Key)
 		}
 	}
 }

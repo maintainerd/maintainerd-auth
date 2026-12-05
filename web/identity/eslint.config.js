@@ -45,7 +45,7 @@ export default defineConfig([
           include: ['^(title|subtitle|description|label|placeholder|alt|heading|message|hint|helperText|tooltip|aria-label|aria-description|aria-roledescription|aria-valuetext)$', '^[a-z]+(Label|Text|Title|Message|Description|Placeholder)$'],
         },
         // react-hook-form field names, not copy.
-        callees: { exclude: ['i18n(ext)?', 't', 'require', 'addEventListener', 'removeEventListener', 'postMessage', 'getElementById', 'dispatch', 'commit', 'includes', 'indexOf', 'endsWith', 'startsWith', 'register', 'watch', 'setValue', 'getValues', 'trigger'] },
+        callees: { exclude: ['i18n(ext)?', 't', 'require', 'addEventListener', 'removeEventListener', 'postMessage', 'getElementById', 'dispatch', 'commit', 'includes', 'indexOf', 'endsWith', 'startsWith', 'register', 'watch', 'setValue', 'getValues', 'trigger', 'formatDateTime', 'formatRelative', 'formatNumber'] },
         words: {
           // Defaults (punctuation, CONSTANT_CASE), plus lowercase tokens with no
           // spaces: query keys, routes and enum values compared inside JSX.

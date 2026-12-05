@@ -256,7 +256,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	oauthTenantRepo := newOAuthTenantRepo(db)
 	oauthUserRepo := newOAuthUserRepo(db)
 	oauthUserIdentityRepo := newOAuthUserIdentityRepo(db)
-	authzInvalidator := iam.NewDBAuthorizationTokenInvalidator(db, appCache)
+	authzInvalidator := iam.NewDBAuthorizationTokenInvalidator(db, appCache, appCache)
 	tenantUOW := tenant.NewGormUnitOfWork(db, r.tenantRepo, r.tenantMemberRepo, tenantCascadeModels())
 
 	webAuthnSvc, err := mfa.NewWebAuthnService(db, mfaUserRepo, r.mfaWebAuthnCredRepo, appCache, authEventSvc, r.webauthnChallengeRepo)
@@ -402,7 +402,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		smsConfigService:         notifier.NewSMSConfigService(r.smsConfigRepo),
 		webhookEndpointService:   webhook.NewWebhookEndpointService(r.webhookEndpointRepo),
 		authEventService:         authEventSvc,
-		authorizationService:     iam.NewServiceAuthorizationService(r.serviceRepo, r.servicePolicyRepo, r.rolePolicyRepo),
+		authorizationService:     iam.NewServiceAuthorizationService(r.serviceRepo, r.servicePolicyRepo, r.rolePolicyRepo, appCache, config.PDPPolicyCacheTTL),
 		oauthAuthorizeService: oauth.NewOAuthAuthorizeService(db, oauthClientRepo, oauthClientURIRepo, r.oauthAuthCodeRepo, r.oauthConsentGrantRepo, r.oauthConsentChallengeRepo, authEventSvc, oauth.NewOAuthAuthorizeRequestRepository(db), tenantResolver, oauth.BrokerDeps{
 			// The broker flow (idp_hint → upstream provider) resolves providers and
 			// users through the federation service without importing idp.
@@ -465,6 +465,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	// Inject event service into ServiceService (uses setter to avoid breaking test constructors)
 	iam.SetServiceEventService(s.serviceService, eventSvc)
 	iam.SetServiceAuthzInvalidator(s.serviceService, authzInvalidator)
+	iam.SetPolicyAuthzInvalidator(s.policyService, authzInvalidator)
 	iam.SetAPIAuthzInvalidator(s.apiService, authzInvalidator)
 	tenant.SetMemberAccessInvalidator(s.tenantMemberService, authzInvalidator)
 	tenant.SetMemberInviter(s.tenantMemberService, tenantMemberInviter{s.inviteService})

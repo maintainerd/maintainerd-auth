@@ -372,3 +372,40 @@ func TestSetSessionNXAndGetDelSession(t *testing.T) {
 	assert.Equal(t, "v1", got)
 	assert.ErrorIs(t, c.GetDelSession(ctx, "k", &got), redis.Nil, "the key is gone after one read")
 }
+
+// D3: policy sets live under one version; every invalidation retires them.
+func TestPolicySets(t *testing.T) {
+	c, mr := newTestCache(t)
+	ctx := context.Background()
+
+	gen, ok := c.PolicySetGeneration(ctx)
+	require.True(t, ok)
+	c.SetPolicySet(ctx, gen, "7:user:u", []byte(`{"version":"v1"}`), time.Minute)
+	raw, hit := c.GetPolicySet(ctx, gen, "7:user:u")
+	require.True(t, hit)
+	assert.JSONEq(t, `{"version":"v1"}`, string(raw))
+	_, hit = c.GetPolicySet(ctx, gen, "7:user:other")
+	assert.False(t, hit)
+
+	for name, bump := range map[string]func(){
+		"InvalidatePolicySets": func() { c.InvalidatePolicySets(ctx) },
+		"InvalidateUserAll":    func() { c.InvalidateUserAll(ctx, "sub") },
+		"InvalidateTenant":     func() { c.InvalidateTenant(ctx, 7) },
+		"InvalidateAllUsers":   func() { c.InvalidateAllUsers(ctx) },
+	} {
+		before, _ := c.PolicySetGeneration(ctx)
+		bump()
+		after, ok := c.PolicySetGeneration(ctx)
+		require.True(t, ok)
+		assert.NotEqual(t, before, after, name)
+	}
+	assert.Zero(t, mr.TTL(policySetGenKey), "the version never expires")
+
+	mr.FastForward(2 * time.Minute)
+	_, hit = c.GetPolicySet(ctx, gen, "7:user:u")
+	assert.False(t, hit, "the TTL expires an entry")
+
+	mr.Close()
+	_, ok = c.PolicySetGeneration(ctx)
+	assert.False(t, ok, "Redis down reports not-ok so callers read the database")
+}

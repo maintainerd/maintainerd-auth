@@ -18,6 +18,10 @@ type AuthorizationTokenInvalidator interface {
 	// InvalidateUsers covers users whose access changed outside IAM, such as
 	// a tenant ownership transfer or member removal.
 	InvalidateUsers(ctx context.Context, userIDs ...int64) error
+	// InvalidatePolicySets retires every policy set the PDP cached (D3), for a
+	// policy, role-policy or service-policy change. User changes reach it
+	// through the user-context cache, which bumps the same version.
+	InvalidatePolicySets(ctx context.Context)
 }
 
 type noopAuthorizationTokenInvalidator struct{}
@@ -38,18 +42,28 @@ func (noopAuthorizationTokenInvalidator) InvalidateUsers(context.Context, ...int
 	return nil
 }
 
+func (noopAuthorizationTokenInvalidator) InvalidatePolicySets(context.Context) {}
+
 type dbAuthorizationTokenInvalidator struct {
 	db               *gorm.DB
 	cacheInvalidator cache.Invalidator
+	policySets       PolicySetInvalidator
 }
 
-func NewDBAuthorizationTokenInvalidator(db *gorm.DB, cacheInvalidator cache.Invalidator) AuthorizationTokenInvalidator {
+func NewDBAuthorizationTokenInvalidator(db *gorm.DB, cacheInvalidator cache.Invalidator, policySets PolicySetInvalidator) AuthorizationTokenInvalidator {
 	if cacheInvalidator == nil {
 		cacheInvalidator = cache.NopInvalidator{}
 	}
 	return &dbAuthorizationTokenInvalidator{
 		db:               db,
 		cacheInvalidator: cacheInvalidator,
+		policySets:       policySets,
+	}
+}
+
+func (i *dbAuthorizationTokenInvalidator) InvalidatePolicySets(ctx context.Context) {
+	if i != nil && i.policySets != nil {
+		i.policySets.InvalidatePolicySets(ctx)
 	}
 }
 

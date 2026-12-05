@@ -98,3 +98,17 @@ type ClientRepository interface {
 	WithTx(tx *gorm.DB) ClientRepository
 	FindByUUID(ctx context.Context, uuid any, preloads ...string) (*Client, error)
 }
+
+// PolicySetCache stores the PDP's resolved policy set per principal, keyed by
+// a version that every IAM invalidation bumps (D3). Implemented by
+// *cache.Cache; ok=false and misses mean "read the database".
+type PolicySetCache interface {
+	PolicySetGeneration(ctx context.Context) (gen string, ok bool)
+	GetPolicySet(ctx context.Context, gen, key string) ([]byte, bool)
+	SetPolicySet(ctx context.Context, gen, key string, raw []byte, ttl time.Duration)
+}
+
+// PolicySetInvalidator retires every cached policy set.
+type PolicySetInvalidator interface {
+	InvalidatePolicySets(ctx context.Context)
+}

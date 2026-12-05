@@ -2,6 +2,7 @@ package config
 
 import (
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -412,6 +413,19 @@ func TestNormalizeIssuer(t *testing.T) {
 	}
 	_, err = normalizeIssuer("http://localhost:8081", "production")
 	assert.Error(t, err, "plain http is for local development only")
+}
+
+// D3: the PDP policy-set cache TTL is a backstop capped at 60s; 0 turns it off.
+func TestParsePDPPolicyCacheTTL(t *testing.T) {
+	for raw, want := range map[string]time.Duration{"60s": time.Minute, "0": 0, " 15s ": 15 * time.Second, "500ms": 500 * time.Millisecond} {
+		got, err := parsePDPPolicyCacheTTL(raw)
+		require.NoError(t, err, raw)
+		assert.Equal(t, want, got, raw)
+	}
+	for _, raw := range []string{"61s", "1h", "-1s", "soon", ""} {
+		_, err := parsePDPPolicyCacheTTL(raw)
+		assert.ErrorContains(t, err, "PDP_POLICY_CACHE_TTL", raw)
+	}
 }
 
 // PLT-018: production refuses a typed passphrase as the master key.

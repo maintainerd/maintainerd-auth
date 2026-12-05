@@ -145,6 +145,7 @@ type policyService struct {
 	tenantDirectory  PolicyTenantDirectory          // nil → MRN resources are refused (fail closed)
 	userRepo         UserRepository                 // nil → a human may not widen an attached policy (fail closed)
 	rolePolicyRepo   RolePolicyRepository           // nil → role attachments are not seen by containment
+	authzInvalidator AuthorizationTokenInvalidator  // retires the PDP's cached policy sets (D3)
 }
 
 // PolicyTenantDirectory resolves tenants for the MRN tenant-boundary check on
@@ -203,6 +204,15 @@ func NewPolicyService(
 		apiRepo:          apiRepo,
 		authEventService: eventSvc,
 		eventService:     eventService,
+		authzInvalidator: noopAuthorizationTokenInvalidator{},
+	}
+}
+
+// SetPolicyAuthzInvalidator wires the invalidation a policy document, status
+// or delete change needs: the PDP caches each principal's policy set (D3).
+func SetPolicyAuthzInvalidator(svc PolicyService, inv AuthorizationTokenInvalidator) {
+	if impl, ok := svc.(*policyService); ok && inv != nil {
+		impl.authzInvalidator = inv
 	}
 }
 
@@ -559,6 +569,7 @@ func (s *policyService) Update(ctx context.Context, policyUUID uuid.UUID, tenant
 		return nil, err
 	}
 
+	s.authzInvalidator.InvalidatePolicySets(ctx)
 	span.SetStatus(codes.Ok, "")
 	s.authEventService.Log(ctx, authevent.AuthEventInput{
 		TenantID:    tenantID,
@@ -681,6 +692,7 @@ func (s *policyService) SetStatusByUUID(ctx context.Context, policyUUID uuid.UUI
 		return nil, err
 	}
 
+	s.authzInvalidator.InvalidatePolicySets(ctx)
 	span.SetStatus(codes.Ok, "")
 	s.authEventService.Log(ctx, authevent.AuthEventInput{
 		TenantID:    tenantID,
@@ -749,6 +761,7 @@ func (s *policyService) DeleteByUUID(ctx context.Context, policyUUID uuid.UUID, 
 		return nil, err
 	}
 
+	s.authzInvalidator.InvalidatePolicySets(ctx)
 	span.SetStatus(codes.Ok, "")
 	return &PolicyServiceDataResult{
 		PolicyUUID:  deletedPolicy.PolicyUUID,

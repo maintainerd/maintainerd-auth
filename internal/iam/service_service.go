@@ -329,6 +329,7 @@ func (s *serviceService) Update(ctx context.Context, serviceUUID uuid.UUID, tena
 		return nil, err
 	}
 
+	s.authzInvalidator.InvalidatePolicySets(ctx)
 	span.SetStatus(codes.Ok, "")
 	return s.toServiceServiceDataResult(ctx, updatedService, tenantID), nil
 }
@@ -383,6 +384,7 @@ func (s *serviceService) SetStatusByUUID(ctx context.Context, serviceUUID uuid.U
 		return nil, err
 	}
 
+	s.authzInvalidator.InvalidatePolicySets(ctx)
 	span.SetStatus(codes.Ok, "")
 	return s.toServiceServiceDataResult(ctx, updatedService, tenantID), nil
 }
@@ -457,6 +459,7 @@ func (s *serviceService) DeleteByUUID(ctx context.Context, serviceUUID uuid.UUID
 		span.SetStatus(codes.Error, "invalidate service permission sessions failed")
 		return nil, apperror.NewInternal("failed to invalidate affected permission sessions", err)
 	}
+	s.authzInvalidator.InvalidatePolicySets(ctx)
 	span.SetStatus(codes.Ok, "")
 	return s.toServiceServiceDataResult(ctx, service, tenantID), nil
 }
@@ -610,6 +613,7 @@ func (s *serviceService) AssignPolicy(ctx context.Context, serviceUUID uuid.UUID
 		span.SetStatus(codes.Error, "assign policy failed")
 		return err
 	}
+	s.authzInvalidator.InvalidatePolicySets(ctx)
 	span.SetStatus(codes.Ok, "")
 	s.authEventService.Log(ctx, authevent.AuthEventInput{
 		TenantID:    tenantID,
@@ -692,6 +696,7 @@ func (s *serviceService) RemovePolicy(ctx context.Context, serviceUUID uuid.UUID
 		span.SetStatus(codes.Error, "remove policy failed")
 		return err
 	}
+	s.authzInvalidator.InvalidatePolicySets(ctx)
 	span.SetStatus(codes.Ok, "")
 	s.authEventService.Log(ctx, authevent.AuthEventInput{
 		TenantID:    tenantID,

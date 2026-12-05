@@ -41,7 +41,7 @@ func TestRolePolicies_UserIsAPolicyPrincipal(t *testing.T) {
 	// IAM-002 containment: an actor who does not hold doc:read cannot attach it.
 	assert.Error(t, newRoles().AttachPolicy(ctx, a.roleUUID, policyUUID, a.tenant, a.user))
 	roles := newRoles("doc:read")
-	pdp := iam.NewServiceAuthorizationService(nil, nil, rolePolicies)
+	pdp := iam.NewServiceAuthorizationService(nil, nil, rolePolicies, nil, 0)
 	ask := func(tenantID int64) iam.Decision {
 		return pdp.Authorize(ctx, iam.AuthzRequest{Principal: userUUID.String(), PrincipalType: iam.PrincipalTypeUser,
 			Action: "doc:read", Resource: "x", TenantID: tenantID})

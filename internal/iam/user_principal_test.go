@@ -53,7 +53,7 @@ func TestServiceAuthorization_UserPrincipal(t *testing.T) {
 		{PolicyUUID: uuid.New(), Status: "active", Document: datatypes.JSON(`{"version":"v1","statement":[{"sid":"Guard","effect":"deny","action":["doc:read"],"resource":["secret"]}]}`)},
 		{PolicyUUID: uuid.New(), Status: "inactive", Document: datatypes.JSON(`{"version":"v1","statement":[{"effect":"allow","action":["doc:write"],"resource":["*"]}]}`)},
 	}}
-	svc := NewServiceAuthorizationService(&mockServiceRepo{}, &mockServicePolicyRepo{}, roles)
+	svc := NewServiceAuthorizationService(&mockServiceRepo{}, &mockServicePolicyRepo{}, roles, nil, 0)
 	ask := func(action, resource string) Decision {
 		return svc.Authorize(context.Background(), AuthzRequest{Principal: userUUID.String(), PrincipalType: PrincipalTypeUser, Action: action, Resource: resource, TenantID: 7})
 	}

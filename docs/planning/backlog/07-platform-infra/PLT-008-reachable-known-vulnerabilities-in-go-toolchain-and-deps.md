@@ -56,3 +56,10 @@ Commit `ef673a6f`.
 - Required follow-ons, beyond the list: `go.opentelemetry.io/contrib/bridges/otelslog` v0.19.0 → v0.20.0 (v0.19 does not compile against `otel/log` v0.21), and `semconv` v1.41.0 → v1.43.0 in `internal/platform/telemetry` (sdk v1.45's default resource uses schema 1.43; mixing them made `telemetry.Init` fail with "conflicting Schema URL", caught by `TestInit_Enabled`). `pgx/v5` moved from indirect to direct (it is imported directly since `49a7c3d7`).
 - Tested: telemetry, shared, server, server/grpctest, cmd/server, app, logging, config, iam and federation pass on go1.26.9.
 Not run (forbidden here): `govulncheck`; the CI gate will confirm 0 called vulnerabilities. Not done: paging on a failing scheduled govulncheck run.
+
+## Fix 2026-12-05 (third pass)
+govulncheck found four new called advisories. This pass closes them.
+- `go.mod`: `go 1.26.11` (was 1.26.9), which closes GO-2026-6859 (`net/http` MaxBytesReader race). The CI matrix (`ci.yml`) is now `1.26.11`. The release `Dockerfile` already used `golang:1.26.11-alpine`. `Dockerfile.local` still uses `GOTOOLCHAIN=auto`.
+- `github.com/crewjam/saml` v0.5.1 → v0.5.2 closes GO-2026-6909. v0.5.2 requires a bearer SubjectConfirmation, Conditions and SubjectConfirmationData, and makes assertion parsing namespace-aware. Our own AudienceRestriction check is unchanged. New test: `TestHandleSAMLResponse_RequiresBearerSubjectConfirmation` in `internal/idp/service_saml_acs_test.go`. It fails on v0.5.1, which accepts or panics.
+- The OpenTelemetry family moved to v1.47.0 (`otel`, `sdk`, `trace`, `metric`, `log`, `sdk/log`, `sdk/metric`, `otlptrace`, `otlptracegrpc`), with `otlploggrpc` v0.23.0, `exporters/prometheus` v0.69.0, `contrib/bridges/otelslog` v0.21.0, and `otelhttp`/`otelgrpc` v0.72.0. This closes GO-2026-6975 and GO-2026-6974. MVS raised some transitive modules; `go mod tidy` was run.
+Not run here: `govulncheck` (vuln.go.dev is blocked by the sandbox proxy). The four advisories' OSV ranges were checked by hand against the new versions. The CI gate will confirm.

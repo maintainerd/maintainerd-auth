@@ -8,6 +8,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/email"
 	securityMiddleware "github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/sms"
+	"google.golang.org/grpc"
 )
 
 // NewTestRouters builds the real internal and public routers exactly as
@@ -21,4 +22,20 @@ func NewTestRouters(application *Application) (internal, public http.Handler) {
 	email.RedisClient = application.RedisClient
 	sms.RedisClient = application.RedisClient
 	return buildInternalRouter(h, application), buildPublicRouter(h, application)
+}
+
+// NewTestGRPCServer registers the full gRPC surface behind the production
+// interceptor chain (authentication, PDP, tenant, actor and step-up gates)
+// exactly as serveGRPC does, without TLS or a listener, so tests can serve it
+// over bufconn. Control-plane and instance-role gates still read config.
+func NewTestGRPCServer(application *Application) *grpc.Server {
+	limiter := newGRPCLimiter(defaultGRPCRateLimit, defaultGRPCWindow)
+	s := grpc.NewServer(
+		grpc.ChainUnaryInterceptor(grpcUnaryInterceptors(application, limiter)...),
+		grpc.ChainStreamInterceptor(grpcStreamInterceptors(application, limiter)...),
+	)
+	for _, svc := range allGRPCServices(application) {
+		svc.register(s)
+	}
+	return s
 }

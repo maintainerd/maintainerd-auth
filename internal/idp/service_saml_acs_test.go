@@ -457,6 +457,39 @@ func TestHandleSAMLResponse_XMLSignatureWrapping(t *testing.T) {
 	})
 }
 
+// TestHandleSAMLResponse_RequiresBearerSubjectConfirmation covers GO-2026-6909:
+// without a bearer SubjectConfirmation the Recipient, InResponseTo and expiry
+// checks never run, so a signed assertion minted for another SP or request
+// must still be rejected. Each case is signed by the trusted IdP key.
+func TestHandleSAMLResponse_RequiresBearerSubjectConfirmation(t *testing.T) {
+	cases := map[string]func(a *etree.Element){
+		"no SubjectConfirmation": func(a *etree.Element) {
+			subj := a.FindElement("./saml:Subject")
+			subj.RemoveChild(subj.FindElement("./saml:SubjectConfirmation"))
+		},
+		"non-bearer SubjectConfirmation Method": func(a *etree.Element) {
+			a.FindElement("./saml:Subject/saml:SubjectConfirmation").
+				CreateAttr("Method", "urn:oasis:names:tc:SAML:2.0:cm:holder-of-key")
+		},
+		"SubjectConfirmation without SubjectConfirmationData": func(a *etree.Element) {
+			sc := a.FindElement("./saml:Subject/saml:SubjectConfirmation")
+			sc.RemoveChild(sc.FindElement("./saml:SubjectConfirmationData"))
+		},
+		"no Conditions": func(a *etree.Element) {
+			a.RemoveChild(a.FindElement("./saml:Conditions"))
+		},
+	}
+	for name, mutate := range cases {
+		t.Run(name, func(t *testing.T) {
+			f := newACSFixture(t)
+			o := f.validOpts()
+			a := assertionEl("_a-1", o)
+			mutate(a)
+			f.requireRejected(t, f.post(t, serialize(t, responseEl(o, f.sign(t, f.signer, a)))))
+		})
+	}
+}
+
 func TestHandleSAMLResponse_RelayStateGates(t *testing.T) {
 	t.Run("the same Response and RelayState posted twice: second is rejected (case 10)", func(t *testing.T) {
 		f := newACSFixture(t)

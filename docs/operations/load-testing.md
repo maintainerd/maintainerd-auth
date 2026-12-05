@@ -47,6 +47,16 @@ k6 run \
 | Auth-events list (partitioned) | < 300 ms |
 | Overall error rate | < 1% |
 
+## 5a. OAuth and PDP hot paths
+
+Each script documents its variables in its header; checks are strict (a wrong status fails the check, and a failed threshold fails the run).
+
+| Script | Covers | Threshold |
+|---|---|---|
+| `tests/load/oauth_load.js` | client_credentials at 500 rps, refresh rotation per VU, discovery/JWKS at 2k rps, per-IP 429 | p95 < 150 ms / 300 ms / 20 ms |
+| `tests/load/oauth_code_introspect_load.js` | authorization code + PKCE (with a sampled replay that must be `invalid_grant`), userinfo, introspect; run `tests/load/seed_jti_denylist.sh 100000` first | p95 < 300 ms (code), < 50 ms (introspect, userinfo) |
+| `tests/load/pdp_ghz.sh` | gRPC `AuthorizationService/Authorize` against 50 policies × 20 statements (seeds them, checks the request is allowed, then `ghz`) | p95 < 5 ms, every call OK |
+
 ## 6. Sign-off
 
 Attach the k6 summary and the `EXPLAIN ANALYZE` plans to the release checklist item K7 before tagging. Re-run whenever a hot-path query or index changes.

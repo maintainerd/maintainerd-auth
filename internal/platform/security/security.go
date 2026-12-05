@@ -50,6 +50,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/maintainerd/maintainerd-auth/internal/platform/logging"
 	"github.com/redis/go-redis/v9"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/codes"
@@ -135,14 +136,14 @@ func LogSecurityEvent(event SecurityEvent) {
 	}
 
 	slog.Info("security_event",
-		"event_type", event.EventType,
-		"severity", event.Severity,
-		"client_ip", event.ClientIP,
-		"user_id", event.UserID,
-		"request_id", event.RequestID,
-		"endpoint", event.Endpoint,
-		"method", event.Method,
-		"details", event.Details,
+		"event_type", logging.Sanitize(event.EventType),
+		"severity", logging.Sanitize(event.Severity),
+		"client_ip", logging.Sanitize(event.ClientIP),
+		"user_id", logging.Sanitize(event.UserID),
+		"request_id", logging.Sanitize(event.RequestID),
+		"endpoint", logging.Sanitize(event.Endpoint),
+		"method", logging.Sanitize(event.Method),
+		"details", logging.Sanitize(event.Details),
 		"timestamp", event.Timestamp.Format(time.RFC3339),
 	)
 }

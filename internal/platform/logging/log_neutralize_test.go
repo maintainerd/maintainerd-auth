@@ -8,9 +8,9 @@ import (
 	"testing"
 )
 
-func TestNeutralizeLogString(t *testing.T) {
+func TestSanitize(t *testing.T) {
 	t.Run("strips CR and LF", func(t *testing.T) {
-		got := neutralizeLogString("GET /login\r\nInjected: fake-line")
+		got := Sanitize("GET /login\r\nInjected: fake-line")
 		if strings.ContainsAny(got, "\r\n") {
 			t.Fatalf("CR/LF not stripped: %q", got)
 		}
@@ -23,21 +23,21 @@ func TestNeutralizeLogString(t *testing.T) {
 		// The C1 control (U+009B) is built at runtime so the source file holds
 		// no literal control character (staticcheck ST1018).
 		in := "val\x00\x07\x1b[31m" + string(rune(0x9b))
-		if got := neutralizeLogString(in); got != "val[31m" {
+		if got := Sanitize(in); got != "val[31m" {
 			t.Fatalf("control chars not stripped: %q", got)
 		}
 	})
 
 	t.Run("preserves tab and printable/unicode text", func(t *testing.T) {
 		in := "col1\tcol2 café 名前 🚀"
-		if got := neutralizeLogString(in); got != in {
+		if got := Sanitize(in); got != in {
 			t.Fatalf("legitimate text altered: %q", got)
 		}
 	})
 
 	t.Run("returns input unchanged when already safe", func(t *testing.T) {
 		in := "nothing to strip"
-		if got := neutralizeLogString(in); got != in {
+		if got := Sanitize(in); got != in {
 			t.Fatalf("safe string altered: %q", got)
 		}
 	})

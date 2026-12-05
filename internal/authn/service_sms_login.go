@@ -13,6 +13,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/logging"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/sms"
@@ -174,7 +175,7 @@ func (s *smsLoginService) SendOTP(ctx context.Context, phone string, clientID, t
 
 	provider, smsErr := newSMSProvider(ctx, s.db, tenantIDVal)
 	if smsErr != nil {
-		slog.Warn("SMS provider init failed; login OTP not delivered", "err", smsErr, "phone", phone, "otp", security.RedactedOTP(otp))
+		slog.Warn("SMS provider init failed; login OTP not delivered", "err", smsErr, "phone", logging.Sanitize(phone), "otp", security.RedactedOTP(otp))
 	} else if provider != nil {
 		data := struct{ OTP string }{OTP: otp}
 		msg, tplErr := sms.RenderTemplate(s.db, "sms:login:otp", tenantIDVal, data)

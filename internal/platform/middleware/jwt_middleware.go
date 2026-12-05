@@ -13,6 +13,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/logging"
 	resp "github.com/maintainerd/maintainerd-auth/internal/platform/response"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 )
@@ -154,7 +155,7 @@ func writeInvalidToken(w http.ResponseWriter, r *http.Request, scheme string, ca
 		challenge = "DPoP"
 	}
 	w.Header().Set("WWW-Authenticate", challenge+` realm="`+config.AppPublicHostname+`", error="invalid_token"`)
-	slog.InfoContext(r.Context(), "access token rejected", "path", r.URL.Path, "error", cause)
+	slog.InfoContext(r.Context(), "access token rejected", "path", logging.Sanitize(r.URL.Path), "error", logging.Sanitize(cause.Error()))
 	resp.ErrorWithCode(w, http.StatusUnauthorized, "invalid_token", "Invalid or expired token")
 }
 

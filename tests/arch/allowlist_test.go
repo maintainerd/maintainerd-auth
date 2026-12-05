@@ -182,7 +182,6 @@ var variadicConstructorAllowList = []string{
 	"internal/authn.NewEmailVerificationService",
 	"internal/authn.NewRegistrationService",
 	"internal/authn.NewResetPasswordHandler",
-	"internal/authn.NewResetPasswordService",
 	"internal/authn.NewSMSLoginService",
 	"internal/authn.NewSessionService",
 	"internal/branding.NewBrandingHandler",

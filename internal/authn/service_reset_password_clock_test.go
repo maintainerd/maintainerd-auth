@@ -33,9 +33,16 @@ func TestResetPasswordService_ExpiryBoundaryOnTheInjectedClock(t *testing.T) {
 			mock.ExpectQuery(`SELECT \* FROM "user_tokens"`).WillReturnRows(sqlmock.NewRows(tokenColumns).AddRow(
 				int64(1), uuid.New(), int64(7), shared.TokenTypePasswordReset, "h", nil, nil, true, &exp, exp, nil))
 			mock.ExpectRollback()
-			svc := NewResetPasswordService(db, clock.NewFake(tc.at), &mockUserRepo{}, &mockUserTokenRepo{}, &mockClientRepo{
-				findSystemFn: func() (*Client, error) { return &Client{ClientID: 1}, nil },
-			}, nil, nil, nil, &mockUserSessionRepo{})
+			svc := NewResetPasswordService(ResetPasswordServiceDeps{
+				DB:            db,
+				Clock:         clock.NewFake(tc.at),
+				UserRepo:      &mockUserRepo{},
+				UserTokenRepo: &mockUserTokenRepo{},
+				ClientRepo: &mockClientRepo{
+					findSystemFn: func() (*Client, error) { return &Client{ClientID: 1}, nil },
+				},
+				SessionRepo: &mockUserSessionRepo{},
+			})
 
 			_, err := svc.ResetPassword(context.Background(), "raw-token", strongPassword, nil, nil)
 

@@ -40,19 +40,11 @@ type resetPasswordService struct {
 	// disables it. Sessions alone are not enough — see ResetPassword.
 	refreshRevoker RefreshTokenRevoker
 	// trustedDevices withdraws "trusted device" MFA skips granted under the
-	// old credentials; nil disables it (wired by SetResetTrustedDeviceRevoker).
+	// old credentials; nil disables it (ResetPasswordServiceDeps.TrustedDevices).
 	trustedDevices TrustedDeviceRevoker
 	// lockoutRepo is cleared on a successful reset (recovery unlocks the
-	// account); nil disables it (wired by SetResetLockoutRepository).
+	// account); nil disables it (ResetPasswordServiceDeps.LockoutRepo).
 	lockoutRepo UserLockoutRepository
-}
-
-// SetResetLockoutRepository injects the login lockout store into a
-// ResetPasswordService so a successful reset unlocks the account.
-func SetResetLockoutRepository(svc ResetPasswordService, r UserLockoutRepository) {
-	if s, ok := svc.(*resetPasswordService); ok {
-		s.lockoutRepo = r
-	}
 }
 
 // TrustedDeviceRevoker withdraws every trusted-device MFA skip for a user.
@@ -60,42 +52,43 @@ type TrustedDeviceRevoker interface {
 	RevokeAllTrustedDevices(ctx context.Context, userID int64) error
 }
 
-// SetResetTrustedDeviceRevoker injects the trusted-device revoker (the MFA
-// service) into a ResetPasswordService. A separate setter keeps the
-// constructor and its many call sites unchanged.
-func SetResetTrustedDeviceRevoker(svc ResetPasswordService, r TrustedDeviceRevoker) {
-	if s, ok := svc.(*resetPasswordService); ok {
-		s.trustedDevices = r
-	}
+// ResetPasswordServiceDeps are the reset service's collaborators.
+// RefreshRevoker, TrustedDevices and LockoutRepo may be nil: a reset then
+// leaves refresh tokens, trusted-device MFA skips and the login lockout as
+// they are.
+type ResetPasswordServiceDeps struct {
+	DB *gorm.DB
+	// Clock reads the time for token expiry; nil is the wall clock.
+	Clock               clock.Clock
+	UserRepo            UserRepository
+	UserTokenRepo       UserTokenRepository
+	ClientRepo          ClientRepository
+	Tenants             TenantResolver
+	SecuritySettingRepo secpolicy.SecuritySettingRepository
+	PasswordHistoryRepo UserPasswordHistoryRepository
+	SessionRepo         UserSessionRepository
+	RefreshRevoker      RefreshTokenRevoker
+	// TrustedDevices withdraws trusted-device MFA skips (AUN-018).
+	TrustedDevices TrustedDeviceRevoker
+	// LockoutRepo is cleared on a successful reset: recovery unlocks (AUN-013).
+	LockoutRepo UserLockoutRepository
 }
 
-func NewResetPasswordService(
-	db *gorm.DB,
-	clk clock.Clock,
-	userRepo UserRepository,
-	userTokenRepo UserTokenRepository,
-	clientRepo ClientRepository,
-	tenants TenantResolver,
-	securitySettingRepo secpolicy.SecuritySettingRepository,
-	passwordHistoryRepo UserPasswordHistoryRepository,
-	sessionRepo UserSessionRepository,
-	refreshRevoker ...RefreshTokenRevoker,
-) ResetPasswordService {
-	s := &resetPasswordService{
-		clock:               clk,
-		db:                  db,
-		userRepo:            userRepo,
-		userTokenRepo:       userTokenRepo,
-		clientRepo:          clientRepo,
-		tenants:             tenants,
-		securitySettingRepo: securitySettingRepo,
-		passwordHistoryRepo: passwordHistoryRepo,
-		sessionRepo:         sessionRepo,
+func NewResetPasswordService(d ResetPasswordServiceDeps) ResetPasswordService {
+	return &resetPasswordService{
+		clock:               d.Clock,
+		db:                  d.DB,
+		userRepo:            d.UserRepo,
+		userTokenRepo:       d.UserTokenRepo,
+		clientRepo:          d.ClientRepo,
+		tenants:             d.Tenants,
+		securitySettingRepo: d.SecuritySettingRepo,
+		passwordHistoryRepo: d.PasswordHistoryRepo,
+		sessionRepo:         d.SessionRepo,
+		refreshRevoker:      d.RefreshRevoker,
+		trustedDevices:      d.TrustedDevices,
+		lockoutRepo:         d.LockoutRepo,
 	}
-	if len(refreshRevoker) > 0 {
-		s.refreshRevoker = refreshRevoker[0]
-	}
-	return s
 }
 
 var resetHashPasswordWithPolicy = security.HashPasswordWithPolicy

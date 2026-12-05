@@ -163,3 +163,41 @@ func TestContinueAuthorize_EnforcesPersistedMaxAge(t *testing.T) {
 	require.NotNil(t, oerr)
 	assert.Equal(t, "login_required", oerr.Code, oerr.Description)
 }
+
+// max_age=0 is prompt=login (OIDC Core 3.1.2.1): the session that signed in for
+// the persisted request finishes it. Measured against "now", max_age=0 was never
+// met and the hosted login looped back to its form (found by the Playwright
+// protocol smoke, UIX-118).
+func TestContinueAuthorize_MaxAgeZeroMetByTheLoginItAskedFor(t *testing.T) {
+	reqUUID := uuid.New()
+	sid := uuid.New()
+	db, mock := newMockDB(t)
+	client := activeClient()
+	identifier := "app"
+	client.Identifier = &identifier
+	svc := newOAuthAuthorizeSvc(db,
+		&mockClientRepo{
+			findByIDFn:                          func(any, ...string) (*Client, error) { return client, nil },
+			findByClientIDAndIdentityProviderFn: func(_, _ string) (*Client, error) { return client, nil },
+		},
+		&mockClientURIRepo{}, &mockOAuthAuthCodeRepo{}, &mockOAuthConsentGrantRepo{}, &mockOAuthConsentChallRepo{}, &mockAuthEventService{})
+	created := time.Now().Add(-time.Minute)
+	mock.ExpectQuery(regexp.QuoteMeta(`SELECT`)).WillReturnRows(sqlmock.NewRows([]string{
+		"oauth_authorize_request_id", "oauth_authorize_request_uuid", "client_id", "tenant_id",
+		"redirect_uri", "response_type", "status", "binding_hash", "expires_at", "max_age", "created_at",
+		"code_challenge", "code_challenge_method",
+	}).AddRow(int64(1), reqUUID, int64(10), int64(1), "https://example.com/callback", "code", "pending",
+		crypto.HashOAuthBindingToken("secret"), time.Now().Add(5*time.Minute), int64(0), created,
+		"E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM", "S256"))
+	mock.MatchExpectationsInOrder(false)
+	// The user signed in after the request was persisted, a few seconds ago.
+	mock.ExpectQuery(`user_sessions`).WillReturnRows(sqlmock.NewRows([]string{"auth_time"}).AddRow(time.Now().Add(-3 * time.Second)))
+	mock.ExpectBegin()
+	mock.ExpectExec(`UPDATE`).WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectCommit()
+
+	ctx := middleware.ContextWithJWTClaims(context.Background(), &middleware.JWTClaims{SessionID: sid.String(), ACR: "1"})
+	result, oerr := svc.ContinueAuthorize(ctx, reqUUID.String(), "secret", 5, 1)
+	require.Nil(t, oerr, "%+v", oerr)
+	require.NotNil(t, result)
+}

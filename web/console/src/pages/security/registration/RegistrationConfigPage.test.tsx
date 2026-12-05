@@ -49,6 +49,7 @@ function makeConfig(overrides: Partial<RegistrationConfig> = {}): RegistrationCo
     verification_token_ttl_hours: 24,
     captcha_on_signup: false,
     registration_rate_limit_per_ip_per_hour: 10,
+    account_deletion_grace_days: 14,
     allowed_email_domains: [],
     blocked_email_domains: [],
     ...overrides,
@@ -122,5 +123,40 @@ describe("RegistrationConfigPage — CAPTCHA on Signup", () => {
     await u().click(captchaSwitch())
 
     expect(captchaSwitch()).not.toBeChecked()
+  })
+})
+
+describe("RegistrationConfigPage — account deletion grace period", () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    parseErrorMock.mockReturnValue({ message: "", fieldErrors: undefined })
+  })
+
+  const graceInput = () => screen.getByLabelText(/deletion grace period/i)
+
+  it("saves 0 (immediate erasure) rather than coercing it to a minimum", async () => {
+    updateMutateAsync.mockResolvedValueOnce(undefined)
+    renderWithConfig(makeConfig({ account_deletion_grace_days: 14 }))
+    await waitFor(() => expect(graceInput()).toHaveValue(14))
+
+    await u().clear(graceInput())
+    await u().type(graceInput(), "0")
+    await u().click(screen.getByRole("button", { name: /save changes/i }))
+
+    await waitFor(() =>
+      expect(updateMutateAsync).toHaveBeenCalledWith(expect.objectContaining({ account_deletion_grace_days: 0 })),
+    )
+  })
+
+  it("rejects a grace period over 30 days without saving", async () => {
+    renderWithConfig(makeConfig({ account_deletion_grace_days: 14 }))
+    await waitFor(() => expect(graceInput()).toHaveValue(14))
+
+    await u().clear(graceInput())
+    await u().type(graceInput(), "31")
+    await u().click(screen.getByRole("button", { name: /save changes/i }))
+
+    expect(await screen.findAllByText(/must be at most 30/i)).not.toHaveLength(0)
+    expect(updateMutateAsync).not.toHaveBeenCalled()
   })
 })

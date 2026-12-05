@@ -23,6 +23,7 @@ const BACKEND_FIELD_MAP: Record<string, keyof RegistrationConfigFormData> = {
   verification_token_ttl_hours: 'verification_token_ttl_hours',
   captcha_on_signup: 'captcha_on_signup',
   registration_rate_limit_per_ip_per_hour: 'registration_rate_limit_per_ip_per_hour',
+  account_deletion_grace_days: 'account_deletion_grace_days',
   allowed_email_domains: 'allowed_email_domains',
   blocked_email_domains: 'blocked_email_domains',
 }
@@ -45,6 +46,7 @@ export default function RegistrationConfigPage() {
       verification_token_ttl_hours: 24,
       captcha_on_signup: false,
       registration_rate_limit_per_ip_per_hour: 10,
+      account_deletion_grace_days: 14,
       allowed_email_domains: [],
       blocked_email_domains: [],
     },
@@ -63,6 +65,7 @@ export default function RegistrationConfigPage() {
         verification_token_ttl_hours: savedConfig.verification_token_ttl_hours ?? 24,
         captcha_on_signup: savedConfig.captcha_on_signup ?? false,
         registration_rate_limit_per_ip_per_hour: savedConfig.registration_rate_limit_per_ip_per_hour ?? 10,
+        account_deletion_grace_days: savedConfig.account_deletion_grace_days ?? 14,
         allowed_email_domains: savedConfig.allowed_email_domains ?? [],
         blocked_email_domains: savedConfig.blocked_email_domains ?? [],
       })
@@ -90,6 +93,7 @@ export default function RegistrationConfigPage() {
       applyServerErrors(parseError(error), setError, BACKEND_FIELD_MAP, [
         ['registration_rate_limit_per_ip_per_hour', 'registration_rate_limit_per_ip_per_hour'],
         ['verification_token_ttl_hours', 'verification_token_ttl_hours'],
+        ['account_deletion_grace_days', 'account_deletion_grace_days'],
         ['self_registration_enabled', 'self_registration_enabled'],
         ['require_phone_verification', 'require_phone_verification'],
         ['require_email_verification', 'require_email_verification'],
@@ -205,6 +209,18 @@ export default function RegistrationConfigPage() {
               </div>
               <div className="grid gap-4 md:grid-cols-2">
                 <FormInputField label="Verification Token TTL (hours)" type="number" value={formValues.verification_token_ttl_hours.toString()} onChange={(e) => handleUpdate({ verification_token_ttl_hours: parseInt(e.target.value) || 1 })} error={errors.verification_token_ttl_hours?.message} disabled={isBusy} />
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Account Deletion</CardTitle>
+              <p className="text-sm text-muted-foreground">How long a self-service account deletion waits before the account is erased. The user can cancel until then. 0 erases at once.</p>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid gap-4 md:grid-cols-2">
+                <FormInputField label="Deletion Grace Period (days)" type="number" min={0} max={30} value={formValues.account_deletion_grace_days.toString()} onChange={(e) => { const n = parseInt(e.target.value); handleUpdate({ account_deletion_grace_days: Number.isNaN(n) ? 0 : n }) }} error={errors.account_deletion_grace_days?.message} disabled={isBusy} />
               </div>
             </CardContent>
           </Card>

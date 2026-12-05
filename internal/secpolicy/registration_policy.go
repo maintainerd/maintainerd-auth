@@ -19,7 +19,14 @@ type RegistrationPolicy struct {
 	VerificationTokenTTLHours         int
 	CaptchaOnSignup                   bool
 	RegistrationRateLimitPerIPPerHour int
+	// AccountDeletionGraceDays is how long a self-service deletion waits before
+	// erasure (0 = immediately).
+	AccountDeletionGraceDays int
 }
+
+// MaxAccountDeletionGraceDays caps the grace period: GDPR Art. 17 asks for
+// erasure "without undue delay", and 30 days is the outer bound.
+const MaxAccountDeletionGraceDays = 30
 
 // LoadRegistrationPolicy returns the effective registration policy for a tenant,
 // falling back to the seeded defaults when settings are missing or unreadable.
@@ -42,6 +49,7 @@ func mapToRegistrationPolicy(cfg map[string]any) *RegistrationPolicy {
 		VerificationTokenTTLHours:         24,
 		CaptchaOnSignup:                   true,
 		RegistrationRateLimitPerIPPerHour: 10,
+		AccountDeletionGraceDays:          14,
 	}
 	if v, ok := cfg["self_registration_enabled"]; ok {
 		p.SelfRegistrationEnabled = boolValue(v)
@@ -75,6 +83,12 @@ func mapToRegistrationPolicy(cfg map[string]any) *RegistrationPolicy {
 	}
 	if p.RegistrationRateLimitPerIPPerHour <= 0 {
 		p.RegistrationRateLimitPerIPPerHour = 10
+	}
+	if v, ok := cfg["account_deletion_grace_days"]; ok {
+		p.AccountDeletionGraceDays = intValue(v)
+	}
+	if p.AccountDeletionGraceDays < 0 || p.AccountDeletionGraceDays > MaxAccountDeletionGraceDays {
+		p.AccountDeletionGraceDays = 14
 	}
 	return p
 }

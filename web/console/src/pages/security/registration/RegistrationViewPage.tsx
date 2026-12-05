@@ -104,6 +104,12 @@ export default function RegistrationViewPage({ standalone = true }: { standalone
               <Attr icon={data.auto_confirm_enabled ? Check : X} label="Auto-Confirm" value={data.auto_confirm_enabled ? "Enabled" : "Disabled"} />
               <Attr icon={Clock} label="Verification Token TTL" value={`${data.verification_token_ttl_hours} hours`} />
             </div>
+
+            <Separator className="my-5" />
+            <SectionLabel>Account Deletion</SectionLabel>
+            <div className="mt-3 grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
+              <Attr icon={Clock} label="Deletion Grace Period" value={data.account_deletion_grace_days === 0 ? 'Immediate' : `${data.account_deletion_grace_days} days`} />
+            </div>
           </CardContent>
         </Card>
       )}

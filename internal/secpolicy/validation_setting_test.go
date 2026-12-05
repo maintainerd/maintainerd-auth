@@ -116,6 +116,8 @@ func TestSecuritySettingValidationRules(t *testing.T) {
 		{name: "token rejects ES256 the key store cannot sign", configType: "token", patch: map[string]any{"signing_algorithm": "ES256"}, want: "signing_algorithm"},
 		{name: "lockout max duration must cap duration", configType: "lockout", patch: map[string]any{"lockout_duration_minutes": 30, "max_lockout_duration_minutes": 10}, want: "max_lockout_duration_minutes"},
 		{name: "registration disallows auto-confirm with verification", configType: "registration", patch: map[string]any{"auto_confirm_enabled": true}, want: "auto_confirm_enabled"},
+		{name: "registration deletion grace over 30 days", configType: "registration", patch: map[string]any{"account_deletion_grace_days": 31}, want: "account_deletion_grace_days"},
+		{name: "registration deletion grace negative", configType: "registration", patch: map[string]any{"account_deletion_grace_days": -1}, want: "account_deletion_grace_days"},
 		{name: "threat step up cannot exceed block", configType: "threat", patch: map[string]any{"risk_step_up_threshold": 90}, want: "risk_step_up_threshold"},
 		// Thresholds above the 0-100 score range are inert (can never fire); reject them.
 		{name: "threat block threshold over 100 is inert", configType: "threat", patch: map[string]any{"risk_block_threshold": 150}, want: "risk_block_threshold"},

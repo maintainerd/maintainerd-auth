@@ -84,6 +84,9 @@ var defaultSecuritySettingConfigs = map[string]map[string]any{
 		// no way to turn it off. It must default off until the feature ships.
 		"captcha_on_signup":                       false,
 		"registration_rate_limit_per_ip_per_hour": 10,
+		// Days a self-service account deletion waits before erasure; 0 erases at
+		// once (Keycloak). The user can cancel from the emailed link until then.
+		"account_deletion_grace_days": 14,
 	},
 	"threat": {
 		"brute_force_detection_enabled":             true,

@@ -148,6 +148,46 @@ func TestOAuthAuthorizeRequestDTO_RejectsJAR(t *testing.T) {
 	assert.Contains(t, err.Error(), "request_not_supported")
 }
 
+// OIDC Core 3.1.2.6 (OpenID conformance oidcc-unsigned-request-object-
+// supported-correctly-or-rejected-as-unsupported): an unsupported request
+// object is refused with request_not_supported at the client's redirect_uri,
+// after the client and redirect_uri are validated.
+func TestOAuthAuthorizeHandler_RequestObjectReturnsRequestNotSupportedToClient(t *testing.T) {
+	prepared := false
+	h := NewOAuthAuthorizeHandler(&mockOAuthAuthorizeService{
+		prepareAuthorizeFn: func(_ context.Context, req OAuthAuthorizeRequestDTO) *apperror.OAuthError {
+			prepared = true
+			assert.Equal(t, "https://app.example.com/cb", req.RedirectURI)
+			return nil
+		},
+	})
+	r := httptest.NewRequest(http.MethodGet, "/oauth/authorize?"+validAuthorizeQuery()+"&request=eyJhbGciOiJub25lIn0.e30.", nil)
+	w := httptest.NewRecorder()
+	h.Authorize(w, r)
+
+	require.True(t, prepared, "client and redirect_uri are checked before redirecting")
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	var body struct {
+		Data OAuthAuthorizeResponseDTO `json:"data"`
+	}
+	require.NoError(t, json.NewDecoder(w.Body).Decode(&body))
+	assert.Contains(t, body.Data.RedirectURI, "https://app.example.com/cb?")
+	assert.Contains(t, body.Data.RedirectURI, "error=request_not_supported")
+	assert.Contains(t, body.Data.RedirectURI, "state=abc")
+
+	t.Run("an unregistered redirect_uri is never redirected to", func(t *testing.T) {
+		h := NewOAuthAuthorizeHandler(&mockOAuthAuthorizeService{
+			prepareAuthorizeFn: func(context.Context, OAuthAuthorizeRequestDTO) *apperror.OAuthError {
+				return apperror.NewOAuthInvalidRequest("redirect_uri is not registered")
+			},
+		})
+		w := httptest.NewRecorder()
+		h.Authorize(w, httptest.NewRequest(http.MethodGet, "/oauth/authorize?"+validAuthorizeQuery()+"&request=x.y.", nil))
+		assert.Equal(t, http.StatusBadRequest, w.Code)
+		assert.NotContains(t, w.Body.String(), "request_not_supported")
+	})
+}
+
 func TestOAuthAuthorizeRequestDTO_OIDCParameters(t *testing.T) {
 	base := func() OAuthAuthorizeRequestDTO {
 		return OAuthAuthorizeRequestDTO{

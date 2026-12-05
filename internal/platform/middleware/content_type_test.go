@@ -93,6 +93,7 @@ func TestEnforceJSONContentType_OAuthFormEncodedPathsExempt(t *testing.T) {
 		"/oauth/introspect",
 		"/oauth/par",
 		"/oauth/end_session",
+		"/api/v1/oauth/userinfo", // OpenID conformance oidcc-userinfo-post-header (TST-016)
 	}
 	for _, path := range oauthPaths {
 		t.Run(path, func(t *testing.T) {

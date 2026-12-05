@@ -165,7 +165,12 @@ func TestValidateOIDCToken_KeyRotation(t *testing.T) {
 	before := up.jwksFetch.Load()
 
 	up.publish(rsaPublicJWK(newKey, "new"))
-	require.NoError(t, validate(signUpstream(t, jwtlib.SigningMethodRS256, newKey, "new", claims())),
+	// go-oidc hands a finished JWKS fetch to its waiters before it clears the
+	// in-flight marker, so a verify landing in that instant reuses the old key
+	// set; the next verify refetches. Production behaves the same way: the
+	// rotated-in key verifies on retry, so allow a short retry window.
+	rotated := signUpstream(t, jwtlib.SigningMethodRS256, newKey, "new", claims())
+	require.Eventually(t, func() bool { return validate(rotated) == nil }, 5*time.Second, 20*time.Millisecond,
 		"a token under the rotated-in key must verify")
 	assert.Greater(t, up.jwksFetch.Load(), before, "the JWKS is refetched for the unknown kid")
 

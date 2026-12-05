@@ -2405,7 +2405,14 @@ paths:
       tags: [Users]
       summary: Delete Account (Account)
       operationId: userAccountDeleteAccount
-      description: Requires a step-up (acr 2) session.
+      description: >-
+        Schedules the caller's account for erasure after the tenant's
+        `account_deletion_grace_days` (registration security setting, 0-30,
+        default 14; 0 erases at once). Body: `current_password` (ignored for a
+        password-less account). Requires an authentication within the step-up
+        window. The account is disabled and every session, refresh token and
+        consent grant revoked at once; the user is emailed a single-use cancel
+        link. Returns `scheduled_for` and `erased`.
       servers:
         - url: http://localhost:8081/api/v1
           description: Data plane (public identity API)
@@ -4569,6 +4576,25 @@ paths:
           description: Success
         default:
           description: Error envelope (see the error schemas)
+  /users/{user_uuid}/deletion/cancel:
+    parameters:
+      - name: user_uuid
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      tags: [Users]
+      summary: Cancel Account Deletion Admin (Account)
+      operationId: userAccountCancelAccountDeletionAdmin
+      description: >-
+        Cancels the user's pending self-service deletion and re-enables the
+        account. Needs `user:update`. Requires a step-up (acr 2) session.
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
   /users/:
     get:
       tags: [Users]
@@ -6310,6 +6336,24 @@ paths:
       tags: [Branding]
       summary: Serve Logo (Branding)
       operationId: brandingBrandingServeLogo
+      security: []
+      responses:
+        '2XX':
+          description: Success
+        default:
+          description: Error envelope (see the error schemas)
+  /account/deletion/cancel:
+    servers:
+      - url: http://localhost:8081/api/v1
+        description: Data plane (public identity API)
+    post:
+      tags: [Users]
+      summary: Cancel Account Deletion (Account)
+      operationId: userAccountCancelAccountDeletion
+      description: >-
+        Cancels a pending account deletion with the emailed token (body:
+        `token`) and re-enables the account. Unauthenticated and rate-limited
+        like reset password; every failure answers the same 400.
       security: []
       responses:
         '2XX':

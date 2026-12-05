@@ -250,6 +250,37 @@ jobs:
           gosec -exclude-dir=internal/platform/gen ./...
 
   # ─────────────────────────────────────────────────────────────────────────────
+  # Mutation, changed lines only (TST-020 case 5). Advisory: it never blocks
+  # (not in ci-gate); surviving mutants are listed in the job summary.
+  # ─────────────────────────────────────────────────────────────────────────────
+  mutation-diff:
+    name: Mutation (changed lines, advisory)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Set up Go
+        uses: actions/setup-go@44694675825211faa026b3c33043df3e48a5fa00 # v6.0.0
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Mutate the lines this PR changed in the security packages
+        run: |
+          go run ./scripts/mutate -diff "origin/${GITHUB_BASE_REF}" \
+            ./internal/platform/jwt ./internal/platform/middleware ./internal/platform/dpop ./internal/platform/crypto \
+            ./internal/oauth ./internal/authn ./internal/mfa ./internal/idp ./internal/federation ./internal/iam \
+            ./internal/client ./internal/webhook ./internal/server | tee mutation.txt
+          { echo '### Mutation testing of changed lines'; echo '```'; cat mutation.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+  # ─────────────────────────────────────────────────────────────────────────────
   # Build — ensure the binary compiles cleanly
   # ─────────────────────────────────────────────────────────────────────────────
   build:

@@ -1,0 +1,10 @@
+# Equivalent-mutant waivers for scripts/mutate (TST-020 case 6).
+#
+# One entry per line: <file>:<line>:<operator>  # <why no test can tell the
+# mutant from the original>. A waived mutant that LIVES is reported but not
+# counted against the package's efficacy. Every entry needs a security
+# reviewer's approval on the PR that adds it; re-check entries when the line
+# moves (a stale entry no longer matches and the mutant counts again).
+
+internal/platform/dpop/dpop.go:169:conditionals-boundary  # age is a nanosecond wall-clock difference: never exactly proofMaxAge or -30 s
+internal/platform/crypto/encrypt.go:68:conditionals-boundary  # a 12-byte value (nonce, no tag) fails gcm.Open anyway: rejected either way

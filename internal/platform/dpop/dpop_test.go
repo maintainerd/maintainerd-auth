@@ -191,6 +191,17 @@ func TestValidateProof(t *testing.T) {
 			wantErr:    "too old or in the future",
 		},
 		{
+			// TST-020 survivor: the 30 s skew allowance must admit a client clock
+			// a little ahead of ours (iat is whole seconds, so 10 s, not 1 s).
+			name: "iat within the future skew is accepted",
+			proofHeader: signDPoPProof(t, key, proofOptions{
+				jti: "jti-skew", htm: testMethod, htu: testRequestURL, iat: time.Now().Add(10 * time.Second), typ: "dpop+jwt", header: ecJWK(t, &key.PublicKey),
+			}),
+			method:     testMethod,
+			requestURL: testRequestURL,
+			store:      &memoryJTIStore{},
+		},
+		{
 			name: "ath mismatch",
 			proofHeader: signDPoPProof(t, key, proofOptions{
 				jti: "jti-ath", htm: testMethod, htu: testRequestURL, iat: time.Now(), ath: "wrong", typ: "dpop+jwt", header: ecJWK(t, &key.PublicKey),

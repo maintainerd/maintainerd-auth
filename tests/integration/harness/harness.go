@@ -1,4 +1,4 @@
-//go:build integration || e2e
+//go:build integration || e2e || load
 
 // Package harness boots the real dependencies the integration and e2e tiers
 // run against: Postgres 17 and Redis 7 in testcontainers, the live migration

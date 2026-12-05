@@ -94,6 +94,9 @@ CREATE INDEX IF NOT EXISTS idx_user_identities_idp_id ON user_identities (identi
 
 -- ADD INDEXES
 CREATE INDEX IF NOT EXISTS idx_user_identities_user_id ON user_identities (user_id);
+-- The users list's tenant filter (users.user_id IN (SELECT user_id ... WHERE tenant_id = ?))
+-- reads it index-only (DAT-011, tests/load).
+CREATE INDEX IF NOT EXISTS idx_user_identities_tenant_user ON user_identities (tenant_id, user_id);
 CREATE INDEX IF NOT EXISTS idx_user_identities_created_at ON user_identities (created_at);
 CREATE INDEX IF NOT EXISTS idx_user_identities_idp_provider ON user_identities (identity_provider_id, provider);
 `}

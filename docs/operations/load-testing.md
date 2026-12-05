@@ -1,6 +1,6 @@
 # Load Testing & Scale Validation
 
-Validates that the scalability design (cleanup runners, hot-path indexes, keyset pagination, `auth_events` monthly partitioning) holds at **1M+ users**. This is a **manual pre-release gate** run against a throwaway database, not part of CI.
+Validates that the scalability design (cleanup runners, hot-path indexes, keyset pagination, `auth_events` monthly partitioning) holds at **1M+ users**. The query-plan check runs nightly (step 3); the k6 run is a **manual pre-release gate** against a throwaway database.
 
 ## 1. Provision a throwaway DB and run migrations
 
@@ -16,16 +16,14 @@ This inserts ~1,000,000 `users` and ~5,000,000 `auth_events` spread across 12 mo
 
 ## 3. Verify query plans (no full-table scans on hot paths)
 
-```sql
-EXPLAIN (ANALYZE, BUFFERS) SELECT * FROM users
-  WHERE tenant_id = <t> AND email = 'loaduser_500000@load.test';        -- expect Index Scan on uq_users_tenant_email
-EXPLAIN (ANALYZE, BUFFERS) SELECT * FROM users
-  WHERE tenant_id = <t> AND user_id < 999999 ORDER BY user_id DESC LIMIT 50; -- keyset: Index Scan, no large sort
-EXPLAIN (ANALYZE, BUFFERS) SELECT * FROM auth_events
-  WHERE tenant_id = <t> ORDER BY auth_event_id DESC LIMIT 50;            -- expect partition pruning + index
-```
+This step is automated: `make test-load-plans` (and the nightly **Query plans (1M rows)** job) runs `tests/load/explain_test.go`. It starts Postgres 17 in a container, applies the real migrations, seeds about 1,000,000 users across four tenants (50 / 30 / 19 / 1 %) with profiles, identities, sessions, refresh tokens, authorization codes and three auth events per user, then captures the SQL the real repositories send (a GORM dry-run session, not hand-written SQL) and runs `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)` on it. It fails when a plan sequentially scans a large table or uses none of the indexes the query is meant to use. The queries covered:
 
-Record the plans in the release notes. Any `Seq Scan` on `users`/`auth_events` for these queries is a failure.
+- users list: first page and page 50 without a total, a status filter, username and email filters with a total, and the smallest tenant with a total;
+- token issuance: authorization code by hash, refresh token by hash, active refresh tokens of a user and client;
+- session lookup: active session by UUID, a user's active sessions and their count;
+- auth events: the keyset page (`cursor`) and the first offset page.
+
+The test log ends with each plan's outline, execution time and shared buffers. `LOAD_USERS=100000` gives a quick local run. Attach the log of the release run to K7.
 
 ## 4. Run the load test
 

@@ -192,6 +192,7 @@ func (h *OAuthAuthorizeHandler) askForLoginAndResume(w http.ResponseWriter, r *h
 	cookie.SetAuthorizeBindingCookie(w, bindingSecret)
 	loginErr := apperror.NewOAuthLoginRequired("authentication required")
 	loginErr.RequestID = requestID
+	loginErr.UILocales = req.UILocales
 	loginErr.WriteJSON(w)
 }
 

@@ -49,7 +49,7 @@ func TestInviteService_RevokeInvite_RefusesNonPending(t *testing.T) {
 	for _, status := range []string{shared.StatusAccepted, shared.StatusRevoked, statusExpired} {
 		t.Run(status, func(t *testing.T) {
 			repo := &stubInviteRepo{invite: &Invite{InviteUUID: uuid.New(), Status: status}}
-			svc := &inviteService{inviteRepo: repo}
+			svc := &inviteService{audit: noopAudit(t), inviteRepo: repo}
 
 			err := svc.RevokeInvite(context.Background(), repo.invite.InviteUUID, 1)
 
@@ -62,10 +62,20 @@ func TestInviteService_RevokeInvite_RefusesNonPending(t *testing.T) {
 
 func TestInviteService_RevokeInvite_AllowsPending(t *testing.T) {
 	repo := &stubInviteRepo{invite: &Invite{InviteUUID: uuid.New(), Status: shared.StatusPending}}
-	svc := &inviteService{inviteRepo: repo}
+	rec, audit := testAudit(t)
+	svc := &inviteService{audit: rec, inviteRepo: repo}
 
 	require.NoError(t, svc.RevokeInvite(context.Background(), repo.invite.InviteUUID, 1))
 	assert.True(t, repo.revokeCalled)
+
+	// ARC-002: the service records the revoke, whatever the transport.
+	require.Len(t, audit.entries, 1)
+	e := audit.entries[0]
+	assert.Equal(t, "invite.revoke", e.Action)
+	assert.Equal(t, "invite", e.ResourceType)
+	assert.Equal(t, int64(1), e.TenantID)
+	assert.Equal(t, repo.invite.InviteUUID.String(), e.ResourceID)
+	assert.JSONEq(t, `{"before":{"id":"`+repo.invite.InviteUUID.String()+`"}}`, e.Changes)
 }
 
 // A concurrent acceptance between the read and the write makes the repository's
@@ -75,12 +85,14 @@ func TestInviteService_RevokeInvite_LosesRaceToAcceptance(t *testing.T) {
 		invite:    &Invite{InviteUUID: uuid.New(), Status: shared.StatusPending},
 		revokeErr: ErrInviteNotPending,
 	}
-	svc := &inviteService{inviteRepo: repo}
+	rec, audit := testAudit(t)
+	svc := &inviteService{audit: rec, inviteRepo: repo}
 
 	err := svc.RevokeInvite(context.Background(), repo.invite.InviteUUID, 1)
 
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "settled before it could be revoked")
+	assert.Empty(t, audit.entries, "a refused revoke is left to the route backstop, as before")
 }
 
 // Regression: ResendInvite never checked the status, so a revoked or accepted
@@ -90,7 +102,7 @@ func TestInviteService_ResendInvite_RefusesSettledInvites(t *testing.T) {
 	for _, status := range []string{shared.StatusAccepted, shared.StatusRevoked} {
 		t.Run(status, func(t *testing.T) {
 			repo := &stubInviteRepo{invite: &Invite{InviteUUID: uuid.New(), Status: status}}
-			svc := &inviteService{inviteRepo: repo}
+			svc := &inviteService{audit: noopAudit(t), inviteRepo: repo}
 
 			_, err := svc.ResendInvite(context.Background(), repo.invite.InviteUUID, 1)
 
@@ -115,7 +127,7 @@ func TestInviteService_ResendInvite_AllowsUnsettledStatuses(t *testing.T) {
 
 func TestInviteService_ResendInvite_NotFound(t *testing.T) {
 	repo := &stubInviteRepo{invite: nil}
-	svc := &inviteService{inviteRepo: repo}
+	svc := &inviteService{audit: noopAudit(t), inviteRepo: repo}
 
 	_, err := svc.ResendInvite(context.Background(), uuid.New(), 1)
 
@@ -154,7 +166,7 @@ func TestInviteService_ResendInvite_HandsRepositoryTheRawToken(t *testing.T) {
 		InvitedEmail:    "ada@example.com",
 		InviteTokenHash: hashInviteToken("previous-token"),
 	}}
-	svc := &inviteService{inviteRepo: repo, clientRepo: stubInviteClientRepo{}}
+	svc := &inviteService{audit: noopAudit(t), inviteRepo: repo, clientRepo: stubInviteClientRepo{}}
 
 	_, err := svc.ResendInvite(context.Background(), repo.invite.InviteUUID, 7)
 
@@ -212,7 +224,7 @@ func TestInviteService_SendInvite_PersistsOnlyTheDigest(t *testing.T) {
 	mock.ExpectQuery(`SELECT "name","is_system" FROM "invites"`).WillReturnError(assert.AnError)
 
 	repo := &capturingInviteRepo{}
-	svc := &inviteService{
+	svc := &inviteService{audit: noopAudit(t), 
 		db:                   db,
 		inviteRepo:           repo,
 		clientRepo:           activeIdentityClientRepo{tenantID: 7},

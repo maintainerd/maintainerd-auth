@@ -42,7 +42,7 @@ func TestInviteService_ScopedMissIsNotFound(t *testing.T) {
 	for name, op := range ops {
 		t.Run(name, func(t *testing.T) {
 			repo := &scopedMissRepo{}
-			err := op(&inviteService{inviteRepo: repo})
+			err := op(&inviteService{audit: noopAudit(t), inviteRepo: repo})
 			require.Error(t, err)
 			var nf *apperror.NotFoundError
 			assert.ErrorAs(t, err, &nf)

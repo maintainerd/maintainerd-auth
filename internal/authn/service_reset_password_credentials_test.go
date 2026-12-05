@@ -30,6 +30,10 @@ func resetWithSessionPolicy(t *testing.T, revokeSessions bool, refresh *recordin
 	mock.ExpectQuery(`SELECT \* FROM "user_tokens"`).WillReturnRows(validTokenRow(tok, userID, tokenUUID))
 	mock.ExpectCommit()
 
+	var lockout UserLockoutRepository
+	if len(lockouts) > 0 {
+		lockout = lockouts[0]
+	}
 	sessionCfg := `{"revoke_sessions_on_password_change":false}`
 	if revokeSessions {
 		sessionCfg = `{"revoke_sessions_on_password_change":true}`
@@ -37,21 +41,26 @@ func resetWithSessionPolicy(t *testing.T, revokeSessions bool, refresh *recordin
 	settings := &mockSecuritySettingRepo{findDefaultByTenantIDFn: func(int64) (*secpolicy.SecuritySetting, error) {
 		return &secpolicy.SecuritySetting{SessionConfig: datatypes.JSON([]byte(sessionCfg))}, nil
 	}}
-	svc := NewResetPasswordService(db, nil, &mockUserRepo{
-		findByIDFn: func(any, ...string) (*User, error) {
-			return &User{UserID: userID, UserUUID: uuid.New(), Status: shared.StatusActive, Username: "reset-user", Email: "reset-user@example.com"}, nil
+	svc := NewResetPasswordService(ResetPasswordServiceDeps{
+		DB: db,
+		UserRepo: &mockUserRepo{
+			findByIDFn: func(any, ...string) (*User, error) {
+				return &User{UserID: userID, UserUUID: uuid.New(), Status: shared.StatusActive, Username: "reset-user", Email: "reset-user@example.com"}, nil
+			},
+			updateByIDFn: func(any, any) (*User, error) { return &User{UserID: userID}, nil },
 		},
-		updateByIDFn: func(any, any) (*User, error) { return &User{UserID: userID}, nil },
-	}, &mockUserTokenRepo{
-		findByUserIDAndTokenTypeFn: func(int64, string) ([]UserToken, error) {
-			return []UserToken{{UserTokenUUID: tokenUUID}}, nil
+		UserTokenRepo: &mockUserTokenRepo{
+			findByUserIDAndTokenTypeFn: func(int64, string) ([]UserToken, error) {
+				return []UserToken{{UserTokenUUID: tokenUUID}}, nil
+			},
 		},
-	}, &mockClientRepo{findSystemFn: func() (*Client, error) { return &Client{ClientID: 1}, nil }},
-		nil, settings, nil, &mockUserSessionRepo{}, refresh)
-	SetResetTrustedDeviceRevoker(svc, trusted)
-	if len(lockouts) > 0 {
-		SetResetLockoutRepository(svc, lockouts[0])
-	}
+		ClientRepo:          &mockClientRepo{findSystemFn: func() (*Client, error) { return &Client{ClientID: 1}, nil }},
+		SecuritySettingRepo: settings,
+		SessionRepo:         &mockUserSessionRepo{},
+		RefreshRevoker:      refresh,
+		TrustedDevices:      trusted,
+		LockoutRepo:         lockout,
+	})
 
 	_, err := svc.ResetPassword(context.Background(), tok, strongPassword, nil, nil)
 	require.NoError(t, err)

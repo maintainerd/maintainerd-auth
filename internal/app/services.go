@@ -404,7 +404,20 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		userTrustedDeviceService: user.NewUserTrustedDeviceService(r.userTrustedDeviceRepo),
 		inviteService:            inviteService,
 		forgotPasswordService:    authn.NewForgotPasswordService(db, newAuthnUserRepoAdapter(r.userRepo), newAuthnUserTokenRepoAdapter(r.userTokenRepo), newAuthnClientRepoAdapter(r.clientRepo), tenantResolver, r.emailTemplateRepo),
-		resetPasswordService:     authn.NewResetPasswordService(db, clk, newAuthnUserRepoAdapter(r.userRepo), newAuthnUserTokenRepoAdapter(r.userTokenRepo), newAuthnClientRepoAdapter(r.clientRepo), tenantResolver, r.securitySettingRepo, newAuthnPasswordHistoryRepoAdapter(r.userPasswordHistoryRepo), userSessionRepo, refreshRevoker),
+		resetPasswordService: authn.NewResetPasswordService(authn.ResetPasswordServiceDeps{
+			DB:                  db,
+			Clock:               clk,
+			UserRepo:            newAuthnUserRepoAdapter(r.userRepo),
+			UserTokenRepo:       newAuthnUserTokenRepoAdapter(r.userTokenRepo),
+			ClientRepo:          newAuthnClientRepoAdapter(r.clientRepo),
+			Tenants:             tenantResolver,
+			SecuritySettingRepo: r.securitySettingRepo,
+			PasswordHistoryRepo: newAuthnPasswordHistoryRepoAdapter(r.userPasswordHistoryRepo),
+			SessionRepo:         userSessionRepo,
+			RefreshRevoker:      refreshRevoker,
+			TrustedDevices:      mfaSvc,
+			LockoutRepo:         r.userLockoutRepo,
+		}),
 		emailVerificationService: emailVerificationSvc,
 		magicLinkService:         authn.NewMagicLinkService(db, newAuthnUserRepoAdapter(r.userRepo), newAuthnUserTokenRepoAdapter(r.userTokenRepo), newAuthnClientRepoAdapter(r.clientRepo), tenantResolver, newAuthnUserIdentityRepoAdapter(r.userIdentityRepo), newAuthnIDPRepoAdapter(r.idpRepo), r.emailTemplateRepo, tokenMinter),
 		setupService: setup.NewSetupService(db, r.userRepo, r.tenantRepo, r.tenantMemberRepo, r.clientRepo, r.roleRepo, r.userRoleRepo, r.userIdentityRepo, r.profileRepo,
@@ -522,10 +535,6 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	// Role→policy attachment (IAM-008): attach/detach and the containment check.
 	iam.SetPolicyRoleAttachments(s.policyService, r.rolePolicyRepo)
 	iam.SetRolePolicyRepositories(s.roleService, r.policyRepo, r.rolePolicyRepo)
-	// A password reset withdraws trusted-device MFA skips (AUN-018).
-	authn.SetResetTrustedDeviceRevoker(s.resetPasswordService, mfaSvc)
-	// A completed password reset unlocks the account (AUN-013).
-	authn.SetResetLockoutRepository(s.resetPasswordService, r.userLockoutRepo)
 	// Wire client permission resolver for M2M token issuance.
 	s.oauthTokenService.SetClientPermissionResolver(newClientPermissionResolver(db))
 	// Magic-link possession is the first factor; delegate MFA policy decisions

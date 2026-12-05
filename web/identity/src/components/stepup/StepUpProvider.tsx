@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react"
+import i18n from "@/i18n"
 import { registerStepUpHandler } from "@/services/api/stepUp"
 import { StepUpDialog } from "./StepUpDialog"
 
@@ -34,7 +35,7 @@ export function StepUpProvider({ children }: { children: React.ReactNode }) {
   }
 
   const handleCancel = () => {
-    resolverRef.current?.reject(new Error("Step-up authentication was cancelled"))
+    resolverRef.current?.reject(new Error(i18n.t("components.stepUp.cancelled")))
     resolverRef.current = null
   }
 

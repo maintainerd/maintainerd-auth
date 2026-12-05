@@ -4,6 +4,8 @@ import { useForm } from "react-hook-form"
 import * as yup from 'yup'
 import { yupResolver } from "@hookform/resolvers/yup"
 import { AlertCircle, Mail, CheckCircle } from "lucide-react"
+import { Trans, useTranslation } from "react-i18next"
+import { lazyT } from "@/i18n"
 import { FieldGroup } from "@/components/ui/field"
 import { Button } from "@/components/ui/button"
 import { FormSubmitButton } from "@/components/form"
@@ -19,13 +21,14 @@ import { finishAuthStep } from "@/utils/oauthContinuation"
 import { useFlowLink } from '@/utils/flowContext'
 
 const schema = yup.object({
-  code: yup.string().required('Code is required').min(6).max(6),
+  code: yup.string().required(lazyT('register.verifyEmail.codeRequired')).min(6).max(6),
 })
 
 type FormData = yup.InferType<typeof schema>
 
 export default function VerifyEmailPage() {
   const navigate = useNavigate()
+  const { t } = useTranslation()
   const [searchParams] = useSearchParams()
   const flowTo = useFlowLink()
   const { currentTenant } = useTenant()
@@ -74,7 +77,7 @@ export default function VerifyEmailPage() {
       sessionStorage.removeItem('register_email')
       setVerified(true)
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Verification failed'
+      const msg = err instanceof Error ? err.message : t('register.verifyEmail.failed')
       setError(msg)
     }
   }
@@ -84,10 +87,10 @@ export default function VerifyEmailPage() {
     setError(null)
     try {
       await post(`/email-verification/send?${publicAuthQuery()}`, { email })
-      showSuccess('A new verification code has been sent to your email.')
+      showSuccess(t('register.verifyEmail.resent'))
     } catch (err: unknown) {
       // Inline only: a flow error is not also a toast (UIX-111).
-      setError(err instanceof Error ? err.message : 'Could not resend the verification code. Please try again.')
+      setError(err instanceof Error ? err.message : t('register.verifyEmail.resendFailed'))
     } finally {
       setResending(false)
     }
@@ -101,13 +104,13 @@ export default function VerifyEmailPage() {
             <div className="flex size-14 items-center justify-center rounded-full bg-success-subtle">
               <CheckCircle className="size-7 text-success-text" />
             </div>
-            <h1 className="text-2xl font-semibold tracking-tight">Email verified</h1>
+            <h1 className="text-2xl font-semibold tracking-tight">{t('loginPages.verify-email-success.title')}</h1>
             <p className="text-sm text-muted-foreground max-w-xs">
-              Your email has been confirmed. You can now sign in to your account.
+              {t('loginPages.verify-email-success.subtitle')}
             </p>
           </div>
           <Button className="w-full" onClick={() => navigate(flowTo('/login'), { replace: true })}>
-            Sign in
+            {t('common.actions.signIn')}
           </Button>
         </div>
       </LoginLayout>
@@ -121,9 +124,13 @@ export default function VerifyEmailPage() {
           <div className="flex size-14 items-center justify-center rounded-full bg-primary/10">
             <Mail className="size-7 text-primary" />
           </div>
-          <h1 className="text-2xl font-semibold tracking-tight">Verify your email</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">{t('loginPages.verify-email-form.title')}</h1>
           <p className="text-sm text-muted-foreground">
-            Enter the code sent to <strong>{email || 'your email'}</strong>.
+            <Trans
+              i18nKey="register.verifyEmail.codeSentTo"
+              values={{ email: email || t('register.verifyEmail.yourEmail') }}
+              components={{ strong: <strong /> }}
+            />
           </p>
         </div>
 
@@ -137,7 +144,7 @@ export default function VerifyEmailPage() {
         <form onSubmit={handleSubmit(onSubmit)}>
           <FieldGroup>
             <FormCodeField
-              label="Verification code"
+              label={t('register.verifyEmail.codeLabel')}
               placeholder="000000"
               numeric
               disabled={isSubmitting}
@@ -147,8 +154,8 @@ export default function VerifyEmailPage() {
             />
             <FormSubmitButton
               isSubmitting={isSubmitting}
-              submitText="Verify email"
-              submittingText="Verifying…"
+              submitText={t('register.verifyEmail.submit')}
+              submittingText={t('register.verifyEmail.submitting')}
               className="w-full"
             />
           </FieldGroup>
@@ -156,7 +163,7 @@ export default function VerifyEmailPage() {
 
         <div className="flex flex-col items-center gap-1">
           <Button variant="link" size="sm" onClick={handleResend} loading={resending} className="text-muted-foreground">
-            Didn't receive a code? Resend
+            {t('register.verifyEmail.resend')}
           </Button>
           <Button
             type="button"
@@ -165,7 +172,7 @@ export default function VerifyEmailPage() {
             onClick={() => navigate(flowTo('/login'))}
             className="text-muted-foreground"
           >
-            Back to login
+            {t('common.actions.backToLogin')}
           </Button>
         </div>
       </div>

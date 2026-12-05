@@ -1,6 +1,7 @@
 import { Link, useSearchParams } from 'react-router-dom'
 import { useMutation } from '@tanstack/react-query'
 import { AlertCircle, CheckCircle2, LifeBuoy } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import LoginLayout from '@/components/layout/LoginLayout'
 import { StatusMessage } from '@/components/feedback/StatusMessage'
 import { Button } from '@/components/ui/button'
@@ -11,6 +12,7 @@ import { useFlowLink } from '@/utils/flowContext'
 // click rather than cancelling on load, so a mail scanner that opens links
 // does not spend the token.
 export default function CancelDeletionPage() {
+  const { t } = useTranslation()
   const [params] = useSearchParams()
   const flowTo = useFlowLink()
   const token = params.get('token') ?? ''
@@ -18,7 +20,7 @@ export default function CancelDeletionPage() {
 
   const backToSignIn = (
     <Button variant="outline" asChild>
-      <Link to={flowTo('/login')}>Back to sign in</Link>
+      <Link to={flowTo('/login')}>{t('common.actions.backToSignIn')}</Link>
     </Button>
   )
 
@@ -28,11 +30,11 @@ export default function CancelDeletionPage() {
         <StatusMessage
           icon={CheckCircle2}
           tone="success"
-          title="Your account is restored"
-          description="The deletion is cancelled. Sign in again; apps you used will ask for your consent again."
+          title={t('status.cancelDeletion.restoredTitle')}
+          description={t('status.cancelDeletion.restoredDescription')}
         >
           <Button asChild>
-            <Link to={flowTo('/login')}>Sign in</Link>
+            <Link to={flowTo('/login')}>{t('common.actions.signIn')}</Link>
           </Button>
         </StatusMessage>
       </LoginLayout>
@@ -46,8 +48,8 @@ export default function CancelDeletionPage() {
           icon={AlertCircle}
           tone="danger"
           alert={mutation.isError}
-          title="This link cannot be used"
-          description="The cancellation link is invalid, was already used, or has expired. If your account still exists, contact your administrator."
+          title={t('status.cancelDeletion.invalidTitle')}
+          description={t('status.cancelDeletion.invalidDescription')}
         >
           {backToSignIn}
         </StatusMessage>
@@ -60,11 +62,11 @@ export default function CancelDeletionPage() {
       <StatusMessage
         icon={LifeBuoy}
         tone="warning"
-        title="Keep your account?"
-        description="Your account is scheduled for deletion. Cancel the deletion to restore it."
+        title={t('status.cancelDeletion.title')}
+        description={t('status.cancelDeletion.description')}
       >
         <Button onClick={() => mutation.mutate()} disabled={mutation.isPending}>
-          {mutation.isPending ? 'Cancelling…' : 'Cancel the deletion'}
+          {mutation.isPending ? t('status.cancelDeletion.cancelling') : t('status.cancelDeletion.cancel')}
         </Button>
         {backToSignIn}
       </StatusMessage>

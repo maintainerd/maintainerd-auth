@@ -3,6 +3,7 @@
  * Async thunk reducers for auth slice
  */
 
+import i18n from '@/i18n'
 import type { ActionReducerMapBuilder } from '@reduxjs/toolkit'
 import { loginAsync, completeMFALoginAsync, registerAsync, logoutAsync, initializeAuthAsync, refreshAccountAsync, forgotPasswordAsync, resetPasswordAsync } from './actions'
 import type { AuthState } from './types'
@@ -55,7 +56,7 @@ export const authExtraReducers = (builder: ActionReducerMapBuilder<AuthState>) =
     })
     .addCase(loginAsync.rejected, (state, action) => {
       state.isLoading = false
-      state.error = action.error.message || 'Login failed'
+      state.error = action.error.message || i18n.t('components.store.loginFailed')
     })
     // Complete MFA login (second step → acr=2 session)
     .addCase(completeMFALoginAsync.pending, (state) => {
@@ -74,7 +75,7 @@ export const authExtraReducers = (builder: ActionReducerMapBuilder<AuthState>) =
     })
     .addCase(completeMFALoginAsync.rejected, (state, action) => {
       state.isLoading = false
-      state.error = action.error.message || 'MFA verification failed'
+      state.error = action.error.message || i18n.t('components.store.mfaVerificationFailed')
     })
     // Register
     .addCase(registerAsync.pending, (state) => {
@@ -89,7 +90,7 @@ export const authExtraReducers = (builder: ActionReducerMapBuilder<AuthState>) =
     })
     .addCase(registerAsync.rejected, (state, action) => {
       state.isLoading = false
-      state.error = action.error.message || 'Registration failed'
+      state.error = action.error.message || i18n.t('components.store.registrationFailed')
     })
     // Logout
     .addCase(logoutAsync.pending, (state) => {
@@ -105,7 +106,7 @@ export const authExtraReducers = (builder: ActionReducerMapBuilder<AuthState>) =
       state.isLoading = false
       populateAccount(state, null)
       setAuthed(state, false)
-      state.error = action.error.message || 'Logout failed'
+      state.error = action.error.message || i18n.t('components.store.logoutFailed')
     })
     // Initialize
     .addCase(initializeAuthAsync.pending, (state) => {
@@ -145,7 +146,7 @@ export const authExtraReducers = (builder: ActionReducerMapBuilder<AuthState>) =
     })
     .addCase(forgotPasswordAsync.rejected, (state, action) => {
       state.isLoading = false
-      state.error = action.error.message || 'Failed to send reset email'
+      state.error = action.error.message || i18n.t('components.store.sendResetEmailFailed')
     })
     // Reset Password
     .addCase(resetPasswordAsync.pending, (state) => {
@@ -158,6 +159,6 @@ export const authExtraReducers = (builder: ActionReducerMapBuilder<AuthState>) =
     })
     .addCase(resetPasswordAsync.rejected, (state, action) => {
       state.isLoading = false
-      state.error = action.error.message || 'Failed to reset password'
+      state.error = action.error.message || i18n.t('components.store.resetPasswordFailed')
     })
 }

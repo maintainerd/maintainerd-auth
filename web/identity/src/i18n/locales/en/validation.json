@@ -1,0 +1,32 @@
+{
+  "consent": {
+    "required": "You must accept the Terms of Service and Privacy Policy"
+  },
+  "password": {
+    "required": "Password is required",
+    "minLength": "Password must be at least {min, plural, one {{min} character} other {{min} characters}}",
+    "maxLength": "Password must not exceed {max, plural, one {{max} character} other {{max} characters}}",
+    "uppercase": "Password must contain at least one uppercase letter",
+    "lowercase": "Password must contain at least one lowercase letter",
+    "digit": "Password must contain at least one digit",
+    "symbol": "Password must contain at least one special character",
+    "complexity": "Password must contain uppercase, lowercase, number, and special character",
+    "confirmRequired": "Please confirm your password",
+    "mismatch": "Passwords must match"
+  },
+  "login": {
+    "identifierRequired": "Email or username is required",
+    "identifierMaxLength": "Must not exceed {max} characters"
+  },
+  "register": {
+    "phoneFormat": "Enter a phone number with country code, e.g. +1 212 555 1234",
+    "fullnameRequired": "Full name is required",
+    "fullnameMaxLength": "Full name must not exceed {max} characters",
+    "phoneRequired": "Phone number is required"
+  },
+  "email": {
+    "required": "Email is required",
+    "invalid": "Please enter a valid email address",
+    "maxLength": "Email must not exceed {max} characters"
+  }
+}

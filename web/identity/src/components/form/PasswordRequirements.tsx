@@ -9,6 +9,7 @@
  * (UIX-113). Only the breach check is left for submit.
  */
 import { Check, Info, Loader2, X } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import type { PasswordConfigPublic } from '@/services/api/tenants/types'
 import { cn } from '@/lib/utils'
 import { buildPasswordRules } from './passwordRules'
@@ -27,6 +28,7 @@ function sentence(message: string): string {
 }
 
 export function PasswordRequirements({ password, config, identity, className }: PasswordRequirementsProps) {
+  const { t } = useTranslation()
   const rules = buildPasswordRules(password, config)
   const localOk = rules.every((rule) => rule.met)
   const { result, checking } = usePasswordCheck(password, identity, localOk)
@@ -35,7 +37,7 @@ export function PasswordRequirements({ password, config, identity, className }: 
   const serverRows: { label: string; met: boolean; pending?: boolean }[] = []
   if (minScore > 0) {
     serverRows.push({
-      label: 'Hard to guess',
+      label: t('components.passwordRequirements.hardToGuess'),
       met: !!result && result.strength_score >= minScore,
       pending: localOk && checking,
     })
@@ -67,14 +69,14 @@ export function PasswordRequirements({ password, config, identity, className }: 
           )}
           <span>
             {rule.label}
-            <span className="sr-only">{rule.met ? ' (met)' : ' (not met)'}</span>
+            <span className="sr-only">{rule.met ? t('components.passwordRequirements.met') : t('components.passwordRequirements.notMet')}</span>
           </span>
         </li>
       ))}
       {config?.check_hibp && (
         <li className="mt-1 flex items-start gap-2 text-xs text-muted-foreground">
           <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-          <span>We also check that the password has not appeared in a known data breach when you submit.</span>
+          <span>{t('components.passwordRequirements.breachCheck')}</span>
         </li>
       )}
     </ul>

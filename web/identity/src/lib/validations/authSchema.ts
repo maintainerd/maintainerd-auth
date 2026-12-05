@@ -4,9 +4,10 @@
  */
 
 import * as yup from 'yup'
+import { lazyT } from '@/i18n'
 import type { PasswordConfigPublic } from '@/services/api/tenants/types'
 
-const CONSENT_REQUIRED_MESSAGE = 'You must accept the Terms of Service and Privacy Policy'
+const CONSENT_REQUIRED_MESSAGE = lazyT('validation.consent.required')
 
 // Required Terms-of-Service / Privacy acceptance. Used on account-creation forms
 // so the consent the backend records at registration reflects an explicit,
@@ -19,33 +20,33 @@ export function acceptTermsValidation() {
 }
 
 export function buildPasswordValidation(cfg?: PasswordConfigPublic) {
-  let schema = yup.string().required('Password is required')
+  let schema = yup.string().required(lazyT('validation.password.required'))
 
   const minLen = cfg?.min_length ?? 12
   const maxLen = cfg?.max_length ?? 128
   schema = schema.test(
     'minimum-character-length',
-    `Password must be at least ${minLen} characters`,
+    lazyT('validation.password.minLength', { min: minLen }),
     (value) => !value || Array.from(value).length >= minLen,
   )
   if (maxLen > 0) {
     schema = schema.test(
       'maximum-character-length',
-      `Password must not exceed ${maxLen} characters`,
+      lazyT('validation.password.maxLength', { max: maxLen }),
       (value) => !value || Array.from(value).length <= maxLen,
     )
   }
   if (cfg?.require_uppercase) {
-    schema = schema.matches(/[A-Z]/, 'Password must contain at least one uppercase letter')
+    schema = schema.matches(/[A-Z]/, lazyT('validation.password.uppercase'))
   }
   if (cfg?.require_lowercase) {
-    schema = schema.matches(/[a-z]/, 'Password must contain at least one lowercase letter')
+    schema = schema.matches(/[a-z]/, lazyT('validation.password.lowercase'))
   }
   if (cfg?.require_number) {
-    schema = schema.matches(/[0-9]/, 'Password must contain at least one digit')
+    schema = schema.matches(/[0-9]/, lazyT('validation.password.digit'))
   }
   if (cfg?.require_symbol) {
-    schema = schema.matches(/[!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?]/, 'Password must contain at least one special character')
+    schema = schema.matches(/[!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?]/, lazyT('validation.password.symbol'))
   }
   return schema
 }
@@ -60,12 +61,12 @@ export function buildLoginSchema() {
     // was ever sent, and the field label said "Email", so there was no clue.
     email: yup
       .string()
-      .required('Email or username is required')
-      .max(255, 'Must not exceed 255 characters'),
+      .required(lazyT('validation.login.identifierRequired'))
+      .max(255, lazyT('validation.login.identifierMaxLength', { max: 255 })),
     // Existing passwords remain valid after an administrator strengthens the
     // tenant policy. Complexity rules apply only when a password is created or
     // changed; login should validate presence and let the server authenticate.
-    password: yup.string().required('Password is required'),
+    password: yup.string().required(lazyT('validation.password.required')),
   })
 }
 
@@ -88,7 +89,7 @@ export interface RegisterFieldRequirements {
 // 7-15 digit count. A leading zero is rejected there, so the message says how to
 // satisfy it rather than just declaring the value invalid.
 const PHONE_SHAPE = /^[+]?[1-9][\d\s\-().]{6,20}$/
-const PHONE_MESSAGE = 'Enter a phone number with country code, e.g. +1 212 555 1234'
+const PHONE_MESSAGE = lazyT('validation.register.phoneFormat')
 
 function isBackendValidPhone(value: string): boolean {
   const digits = value.replace(/\D/g, '')
@@ -99,13 +100,13 @@ function isBackendValidPhone(value: string): boolean {
 export function buildRegisterSchema(cfg?: PasswordConfigPublic, required?: RegisterFieldRequirements) {
   return yup.object({
     fullname: required?.fullname
-      ? yup.string().trim().required('Full name is required').max(255, 'Full name must not exceed 255 characters')
-      : yup.string().trim().max(255, 'Full name must not exceed 255 characters').optional(),
+      ? yup.string().trim().required(lazyT('validation.register.fullnameRequired')).max(255, lazyT('validation.register.fullnameMaxLength', { max: 255 }))
+      : yup.string().trim().max(255, lazyT('validation.register.fullnameMaxLength', { max: 255 })).optional(),
     phone: required?.phone
       ? yup
           .string()
           .trim()
-          .required('Phone number is required')
+          .required(lazyT('validation.register.phoneRequired'))
           .test('phone-format', PHONE_MESSAGE, (v) => !!v && isBackendValidPhone(v))
       : yup
           .string()
@@ -114,14 +115,14 @@ export function buildRegisterSchema(cfg?: PasswordConfigPublic, required?: Regis
           .test('phone-format', PHONE_MESSAGE, (v) => !v || isBackendValidPhone(v)),
     email: yup
       .string()
-      .required('Email is required')
-      .email('Please enter a valid email address')
-      .max(255, 'Email must not exceed 255 characters'),
+      .required(lazyT('validation.email.required'))
+      .email(lazyT('validation.email.invalid'))
+      .max(255, lazyT('validation.email.maxLength', { max: 255 })),
     password: buildPasswordValidation(cfg),
     confirmPassword: yup
       .string()
-      .required('Please confirm your password')
-      .oneOf([yup.ref('password')], 'Passwords must match'),
+      .required(lazyT('validation.password.confirmRequired'))
+      .oneOf([yup.ref('password')], lazyT('validation.password.mismatch')),
     acceptTerms: acceptTermsValidation(),
   })
 }
@@ -130,21 +131,21 @@ export function buildRegisterSchema(cfg?: PasswordConfigPublic, required?: Regis
 export const registerSchema = yup.object({
   email: yup
     .string()
-    .required('Email is required')
-    .email('Please enter a valid email address')
-    .max(255, 'Email must not exceed 255 characters'),
+    .required(lazyT('validation.email.required'))
+    .email(lazyT('validation.email.invalid'))
+    .max(255, lazyT('validation.email.maxLength', { max: 255 })),
   password: yup
     .string()
-    .required('Password is required')
-    .min(8, 'Password must be at least 8 characters')
+    .required(lazyT('validation.password.required'))
+    .min(8, lazyT('validation.password.minLength', { min: 8 }))
     .matches(
       /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]/,
-      'Password must contain uppercase, lowercase, number, and special character'
+      lazyT('validation.password.complexity'),
     ),
   confirmPassword: yup
     .string()
-    .required('Please confirm your password')
-    .oneOf([yup.ref('password')], 'Passwords must match'),
+    .required(lazyT('validation.password.confirmRequired'))
+    .oneOf([yup.ref('password')], lazyT('validation.password.mismatch')),
   acceptTerms: acceptTermsValidation(),
 })
 
@@ -160,9 +161,9 @@ export type RegisterFormData = yup.InferType<typeof registerSchema> & {
 export const forgotPasswordSchema = yup.object({
   email: yup
     .string()
-    .required('Email is required')
-    .email('Please enter a valid email address')
-    .max(255, 'Email must not exceed 255 characters')
+    .required(lazyT('validation.email.required'))
+    .email(lazyT('validation.email.invalid'))
+    .max(255, lazyT('validation.email.maxLength', { max: 255 }))
 })
 
 export type ForgotPasswordFormData = yup.InferType<typeof forgotPasswordSchema>
@@ -172,8 +173,8 @@ export function buildResetPasswordSchema(cfg?: PasswordConfigPublic) {
     password: buildPasswordValidation(cfg),
     confirmPassword: yup
       .string()
-      .required('Please confirm your password')
-      .oneOf([yup.ref('password')], 'Passwords must match'),
+      .required(lazyT('validation.password.confirmRequired'))
+      .oneOf([yup.ref('password')], lazyT('validation.password.mismatch')),
   })
 }
 

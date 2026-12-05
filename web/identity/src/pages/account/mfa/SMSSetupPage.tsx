@@ -1,5 +1,6 @@
 import { useState } from "react"
 import { useNavigate } from "react-router-dom"
+import { useTranslation } from "react-i18next"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { MessageSquare, Phone, ShieldCheck, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -12,6 +13,7 @@ import { MFASetupShell, ConfirmRemoveDialog, MfaSetupSkeleton, MFA_HUB_ROUTE } f
 
 export default function SMSSetupPage() {
   const navigate = useNavigate()
+  const { t } = useTranslation()
   const { showSuccess, showError } = useToast()
   const queryClient = useQueryClient()
 
@@ -25,7 +27,7 @@ export default function SMSSetupPage() {
 
   const sendMutation = useMutation({
     mutationFn: (p: string) => beginSMSEnrollment(p),
-    onSuccess: () => { setStep("verify"); showSuccess("Verification code sent to your phone") },
+    onSuccess: () => { setStep("verify"); showSuccess(t("mfa.sms.codeSent")) },
   })
   // Send and verify errors show on their field, not as toasts (UIX-111).
 
@@ -33,7 +35,7 @@ export default function SMSSetupPage() {
     mutationFn: (vars: { phone: string; code: string }) => verifySMSEnrollment(vars.phone, vars.code),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["mfa", "status"] })
-      showSuccess("SMS authentication enabled")
+      showSuccess(t("mfa.sms.enabled"))
       navigate(MFA_HUB_ROUTE)
     },
   })
@@ -42,7 +44,7 @@ export default function SMSSetupPage() {
     mutationFn: disableSMS,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["mfa", "status"] })
-      showSuccess("SMS authentication removed")
+      showSuccess(t("mfa.sms.removed"))
       navigate(MFA_HUB_ROUTE)
     },
     onError: (e) => showError(e),
@@ -63,8 +65,8 @@ export default function SMSSetupPage() {
                 <ShieldCheck className="size-5" />
               </ListingItemIcon>
               <div>
-                <CardTitle className="text-base">SMS authentication is active</CardTitle>
-                <CardDescription>One-time codes are sent to your verified phone at sign-in.</CardDescription>
+                <CardTitle className="text-base">{t("mfa.sms.activeTitle")}</CardTitle>
+                <CardDescription>{t("mfa.sms.activeDescription")}</CardDescription>
               </div>
             </div>
           </CardHeader>
@@ -75,7 +77,7 @@ export default function SMSSetupPage() {
               onClick={() => setShowDisable(true)}
               disabled={disableMutation.isPending}
             >
-              <Trash2 className="mr-2 size-4" /> Remove SMS authentication
+              <Trash2 className="mr-2 size-4" /> {t("mfa.sms.remove")}
             </Button>
           </CardContent>
         </Card>
@@ -84,8 +86,8 @@ export default function SMSSetupPage() {
           open={showDisable}
           onOpenChange={setShowDisable}
           onConfirm={() => disableMutation.mutate()}
-          title="Remove SMS authentication"
-          description="You'll no longer receive sign-in codes by text message. You can set it up again at any time."
+          title={t("mfa.sms.remove")}
+          description={t("mfa.sms.removeDescription")}
           isLoading={disableMutation.isPending}
         />
       </MFASetupShell>
@@ -103,27 +105,27 @@ export default function SMSSetupPage() {
                 <MessageSquare className="size-5 text-muted-foreground" />
               </ListingItemIcon>
               <div>
-                <CardTitle className="text-base">Set up text message authentication</CardTitle>
-                <CardDescription>Verify your phone number to receive sign-in codes by SMS.</CardDescription>
+                <CardTitle className="text-base">{t("mfa.sms.setupTitle")}</CardTitle>
+                <CardDescription>{t("mfa.sms.setupDescription")}</CardDescription>
               </div>
             </div>
           </CardHeader>
           <CardContent className="space-y-4">
             <FormInputField
               id="phone"
-              label="Phone number"
+              label={t("mfa.sms.phoneLabel")}
               type="tel"
-              placeholder="+1 555 123 4567"
+              placeholder={t("mfa.sms.phonePlaceholder")}
               value={phone}
               error={sendMutation.error?.message}
               onChange={(e) => setPhone(e.target.value)}
-              description="We'll send a 6-digit verification code to this number."
+              description={t("mfa.sms.phoneDescription")}
             />
             <div className="flex justify-end gap-2">
-              <Button variant="outline" onClick={() => navigate(MFA_HUB_ROUTE)}>Cancel</Button>
+              <Button variant="outline" onClick={() => navigate(MFA_HUB_ROUTE)}>{t("common.actions.cancel")}</Button>
               <Button onClick={() => sendMutation.mutate(phone.trim())} disabled={!phone.trim() || sendMutation.isPending}>
                 <Phone className="mr-2 size-4" />
-                {sendMutation.isPending ? "Sending code…" : "Send verification code"}
+                {sendMutation.isPending ? t("mfa.sms.sending") : t("mfa.sms.send")}
               </Button>
             </div>
           </CardContent>
@@ -133,13 +135,13 @@ export default function SMSSetupPage() {
       {step === "verify" && (
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Enter verification code</CardTitle>
-          <CardDescription>Enter the 6-digit code sent to {phone}.</CardDescription>
+            <CardTitle className="text-base">{t("mfa.sms.verifyTitle")}</CardTitle>
+          <CardDescription>{t("mfa.sms.verifyDescription", { phone })}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <FormInputField
               id="sms-code"
-              label="Verification code"
+              label={t("mfa.sms.codeLabel")}
               inputMode="numeric"
               autoComplete="one-time-code"
               placeholder="000000"
@@ -150,9 +152,9 @@ export default function SMSSetupPage() {
               onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
             />
             <div className="flex justify-between gap-2">
-              <Button variant="ghost" onClick={() => { setStep("idle"); setCode("") }}>Back</Button>
+              <Button variant="ghost" onClick={() => { setStep("idle"); setCode("") }}>{t("common.actions.back")}</Button>
               <Button disabled={code.length !== 6 || verifyMutation.isPending} onClick={() => verifyMutation.mutate({ phone, code })}>
-                {verifyMutation.isPending ? "Verifying…" : "Verify & enable"}
+                {verifyMutation.isPending ? t("mfa.sms.verifying") : t("mfa.sms.verifyAndEnable")}
               </Button>
             </div>
           </CardContent>

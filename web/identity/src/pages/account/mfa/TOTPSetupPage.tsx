@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react"
 import { useNavigate } from "react-router-dom"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import QRCode from "qrcode"
+import { useTranslation } from "react-i18next"
 import { Smartphone, ShieldCheck, RefreshCw, Copy, Check, Trash2, Download, EyeOff } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
@@ -27,6 +28,7 @@ import { MFASetupShell, ConfirmRemoveDialog, MfaSetupSkeleton, MFA_HUB_ROUTE } f
  * console has always done.
  */
 function QRCodeImage({ url }: { url: string }) {
+  const { t } = useTranslation()
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [failed, setFailed] = useState(false)
 
@@ -46,15 +48,16 @@ function QRCodeImage({ url }: { url: string }) {
   if (failed) {
     return (
       <p className="text-sm text-muted-foreground">
-        Could not draw the QR code — use the manual entry key below.
+        {t("mfa.totp.qrFailed")}
       </p>
     )
   }
-  return <canvas ref={canvasRef} aria-label="Authenticator QR code" role="img" />
+  return <canvas ref={canvasRef} aria-label={t("mfa.totp.qrAlt")} role="img" />
 }
 
 export default function TOTPSetupPage() {
   const navigate = useNavigate()
+  const { t } = useTranslation()
   const { showSuccess, showError } = useToast()
   const queryClient = useQueryClient()
 
@@ -101,7 +104,7 @@ export default function TOTPSetupPage() {
         setReturnToHub(true)
         setShowCodes(true)
       } else {
-        showSuccess("Authenticator app enabled")
+        showSuccess(t("mfa.totp.enabled"))
         navigate(MFA_HUB_ROUTE)
       }
     },
@@ -112,7 +115,7 @@ export default function TOTPSetupPage() {
     mutationFn: disableTOTP,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["mfa", "status"] })
-      showSuccess("Authenticator app removed")
+      showSuccess(t("mfa.totp.removed"))
       navigate(MFA_HUB_ROUTE)
     },
     onError: (e) => showError(e),
@@ -137,7 +140,7 @@ export default function TOTPSetupPage() {
       setCopied(true)
       setTimeout(() => setCopied(false), 2000)
     } catch {
-      showError(new Error("Couldn't copy codes to clipboard"))
+      showError(new Error(t("mfa.totp.copyFailed")))
     }
   }
 
@@ -156,7 +159,7 @@ export default function TOTPSetupPage() {
   const closeCodes = (open: boolean) => {
     setShowCodes(open)
     if (!open && returnToHub) {
-      showSuccess("Authenticator app enabled")
+      showSuccess(t("mfa.totp.enabled"))
       navigate(MFA_HUB_ROUTE)
     }
   }
@@ -165,18 +168,18 @@ export default function TOTPSetupPage() {
     <Dialog open={showCodes} onOpenChange={closeCodes}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Save your backup codes</DialogTitle>
+          <DialogTitle>{t("mfa.totp.codesTitle")}</DialogTitle>
           <DialogDescription>
-            Store these somewhere safe. Each code works once, and you won&apos;t be able to see them again.
+            {t("mfa.totp.codesDescription")}
           </DialogDescription>
         </DialogHeader>
         {!codesRevealed ? (
           <div className="flex flex-col items-center gap-4 py-6">
             <EyeOff className="size-12 text-muted-foreground" />
             <p className="text-center text-sm text-muted-foreground">
-              Backup codes are hidden for security. Reveal them only when you&apos;re ready to save them.
+              {t("mfa.totp.codesHidden")}
             </p>
-            <Button onClick={() => setCodesRevealed(true)}>Reveal codes</Button>
+            <Button onClick={() => setCodesRevealed(true)}>{t("mfa.totp.revealCodes")}</Button>
           </div>
         ) : (
           <div className="grid max-h-48 grid-cols-2 gap-2 overflow-y-auto rounded-lg bg-muted p-4 font-mono text-sm">
@@ -188,13 +191,13 @@ export default function TOTPSetupPage() {
             <div className="flex gap-2">
               <Button variant="outline" size="sm" onClick={copyCodes}>
                 {copied ? <Check className="mr-2 size-4" /> : <Copy className="mr-2 size-4" />}
-                {copied ? "Copied!" : "Copy all"}
+                {copied ? t("mfa.totp.copied") : t("mfa.totp.copyAll")}
               </Button>
               <Button variant="outline" size="sm" onClick={downloadCodes}>
-                <Download className="mr-2 size-4" />Download
+                <Download className="mr-2 size-4" />{t("mfa.totp.download")}
               </Button>
             </div>
-            <Button size="sm" onClick={() => closeCodes(false)}>Done</Button>
+            <Button size="sm" onClick={() => closeCodes(false)}>{t("common.actions.done")}</Button>
           </DialogFooter>
         )}
       </DialogContent>
@@ -217,8 +220,8 @@ export default function TOTPSetupPage() {
                   <ShieldCheck className="size-5" />
                 </ListingItemIcon>
                 <div>
-                  <CardTitle className="text-base">Authenticator app is active</CardTitle>
-                  <CardDescription>Your authenticator app generates sign-in codes for this account.</CardDescription>
+                  <CardTitle className="text-base">{t("mfa.totp.activeTitle")}</CardTitle>
+                  <CardDescription>{t("mfa.totp.activeDescription")}</CardDescription>
                 </div>
               </div>
             </CardHeader>
@@ -229,7 +232,7 @@ export default function TOTPSetupPage() {
                 onClick={() => setShowDisable(true)}
                 disabled={disableMutation.isPending}
               >
-                <Trash2 className="mr-2 size-4" /> Remove authenticator app
+                <Trash2 className="mr-2 size-4" /> {t("mfa.totp.remove")}
               </Button>
             </CardContent>
           </Card>
@@ -242,14 +245,14 @@ export default function TOTPSetupPage() {
                     <RefreshCw className="size-5 text-muted-foreground" />
                   </ListingItemIcon>
                   <div>
-                    <CardTitle className="text-base">Backup codes</CardTitle>
+                    <CardTitle className="text-base">{t("mfa.totp.backupCodesTitle")}</CardTitle>
                     <CardDescription>
-                      {backupCount > 0 ? `${backupCount} unused code${backupCount !== 1 ? "s" : ""} remaining` : "No backup codes available"}
+                      {backupCount > 0 ? t("mfa.totp.backupCodesRemaining", { count: backupCount }) : t("mfa.totp.noBackupCodes")}
                     </CardDescription>
                   </div>
                 </div>
                 <Button variant="outline" size="sm" onClick={() => regenerateMutation.mutate()} disabled={regenerateMutation.isPending}>
-                  {regenerateMutation.isPending ? "Generating…" : "Regenerate"}
+                  {regenerateMutation.isPending ? t("mfa.totp.generating") : t("mfa.totp.regenerate")}
                 </Button>
               </div>
             </CardHeader>
@@ -260,8 +263,8 @@ export default function TOTPSetupPage() {
           open={showDisable}
           onOpenChange={setShowDisable}
           onConfirm={() => disableMutation.mutate()}
-          title="Remove authenticator app"
-          description="You'll no longer be asked for a code from your authenticator app. Your backup codes will also stop working."
+          title={t("mfa.totp.remove")}
+          description={t("mfa.totp.removeDescription")}
           isLoading={disableMutation.isPending}
         />
         {backupCodesDialog}
@@ -280,21 +283,21 @@ export default function TOTPSetupPage() {
                 <Smartphone className="size-5 text-muted-foreground" />
               </ListingItemIcon>
               <div>
-                <CardTitle className="text-base">Set up authenticator app</CardTitle>
-                <CardDescription>Works with Google Authenticator, Authy, 1Password, or any TOTP app.</CardDescription>
+                <CardTitle className="text-base">{t("mfa.totp.setupTitle")}</CardTitle>
+                <CardDescription>{t("mfa.totp.setupDescription")}</CardDescription>
               </div>
             </div>
           </CardHeader>
           <CardContent className="space-y-4">
             <ol className="list-decimal space-y-2 pl-5 text-sm text-muted-foreground">
-              <li>Install an authenticator app on your phone if you don&apos;t have one.</li>
-              <li>Scan the QR code we&apos;ll show you on the next step.</li>
-              <li>Enter the {digits}-digit code from the app to confirm.</li>
+              <li>{t("mfa.totp.stepInstall")}</li>
+              <li>{t("mfa.totp.stepScan")}</li>
+              <li>{t("mfa.totp.stepEnter", { digits })}</li>
             </ol>
             <div className="flex justify-end gap-2">
-              <Button variant="outline" onClick={() => navigate(MFA_HUB_ROUTE)}>Cancel</Button>
+              <Button variant="outline" onClick={() => navigate(MFA_HUB_ROUTE)}>{t("common.actions.cancel")}</Button>
               <Button onClick={() => enrollMutation.mutate()} disabled={enrollMutation.isPending}>
-                {enrollMutation.isPending ? "Preparing…" : "Begin setup"}
+                {enrollMutation.isPending ? t("mfa.totp.preparing") : t("mfa.totp.beginSetup")}
               </Button>
             </div>
           </CardContent>
@@ -304,8 +307,8 @@ export default function TOTPSetupPage() {
       {step === "scan" && (
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Scan the QR code</CardTitle>
-            <CardDescription>Open your authenticator app and scan this code, or enter the key manually.</CardDescription>
+            <CardTitle className="text-base">{t("mfa.totp.scanTitle")}</CardTitle>
+            <CardDescription>{t("mfa.totp.scanDescription")}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="flex justify-center">
@@ -314,12 +317,12 @@ export default function TOTPSetupPage() {
               </div>
             </div>
             <div className="space-y-2">
-              <Label>Manual entry key</Label>
+              <Label>{t("mfa.totp.manualKey")}</Label>
               <div className="select-all break-all rounded-md bg-muted px-3 py-2 font-mono text-sm">{secret}</div>
             </div>
             <div className="flex justify-between gap-2">
-              <Button variant="ghost" onClick={() => setStep("idle")}>Back</Button>
-              <Button onClick={() => setStep("verify")}>I&apos;ve scanned the code</Button>
+              <Button variant="ghost" onClick={() => setStep("idle")}>{t("common.actions.back")}</Button>
+              <Button onClick={() => setStep("verify")}>{t("mfa.totp.scanned")}</Button>
             </div>
           </CardContent>
         </Card>
@@ -328,13 +331,13 @@ export default function TOTPSetupPage() {
       {step === "verify" && (
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Enter verification code</CardTitle>
-          <CardDescription>Enter the {digits}-digit code from your authenticator app.</CardDescription>
+            <CardTitle className="text-base">{t("mfa.totp.verifyTitle")}</CardTitle>
+          <CardDescription>{t("mfa.totp.verifyDescription", { digits })}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <FormCodeField
               id="totp-code"
-              label="Verification code"
+              label={t("mfa.totp.codeLabel")}
               numeric
               placeholder="000000"
               maxLength={digits}
@@ -343,9 +346,9 @@ export default function TOTPSetupPage() {
               onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, digits))}
             />
             <div className="flex justify-between gap-2">
-              <Button variant="ghost" onClick={() => { setStep("scan"); setCode("") }}>Back</Button>
+              <Button variant="ghost" onClick={() => { setStep("scan"); setCode("") }}>{t("common.actions.back")}</Button>
               <Button disabled={code.length !== digits || verifyMutation.isPending} onClick={() => verifyMutation.mutate(code)}>
-                {verifyMutation.isPending ? "Verifying…" : "Verify & enable"}
+                {verifyMutation.isPending ? t("mfa.totp.verifying") : t("mfa.totp.verifyAndEnable")}
               </Button>
             </div>
           </CardContent>

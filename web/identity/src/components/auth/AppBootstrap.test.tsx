@@ -2,6 +2,8 @@ import { render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
+import { QueryClientProvider } from '@tanstack/react-query'
+import { createTestQueryClient } from '@/test/utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { authReducer } from '@/store/auth/reducers'
 import { tenantReducer } from '@/store/tenant/reducers'
@@ -15,6 +17,9 @@ vi.mock('@/app/boot', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/app/boot')>()),
   bootAsync: bootAsyncMock,
 }))
+
+// The language preference read by useLocaleSync.
+vi.mock('@/services/api/account', () => ({ fetchUserSettings: vi.fn().mockResolvedValue({}) }))
 
 vi.mock('./RouteGuard', () => ({
   RouteGuard: ({ children }: { children: React.ReactNode }) => children,
@@ -55,11 +60,13 @@ function renderAt(route: string, { status = 'authenticated', tenantError = null 
   })
   return render(
     <Provider store={store}>
-      <MemoryRouter initialEntries={[route]}>
-        <AppBootstrap>
-          <div data-testid="route-tree">routes</div>
-        </AppBootstrap>
-      </MemoryRouter>
+      <QueryClientProvider client={createTestQueryClient()}>
+        <MemoryRouter initialEntries={[route]}>
+          <AppBootstrap>
+            <div data-testid="route-tree">routes</div>
+          </AppBootstrap>
+        </MemoryRouter>
+      </QueryClientProvider>
     </Provider>,
   )
 }

@@ -7,6 +7,7 @@ import axios, { type AxiosError, type AxiosRequestConfig, type InternalAxiosRequ
 import { API_CONFIG, API_ENDPOINTS, TOKEN_DELIVERY_HEADER } from './config'
 import { requestStepUp } from './stepUp'
 import { errorCopy } from './errorCopy'
+import i18n from '@/i18n'
 
 // Debug utilities are development-only. Dynamically importing them behind the
 // DEV flag keeps the debug helper out of the production bundle entirely.
@@ -19,6 +20,9 @@ export class ApiError extends Error {
   public status: number
   public code?: string
   public requestId?: string
+  // A pushed (PAR) authorize request's ui_locales, which the browser URL does
+  // not carry; returned with login_required so the login page can honour it.
+  public uiLocales?: string
   // Seconds to wait before retrying, parsed from the `Retry-After` response
   // header (present on 429/503). Undefined when the server did not send one.
   public retryAfter?: number
@@ -28,13 +32,14 @@ export class ApiError extends Error {
     success?: boolean
   }
 
-  constructor({ message, status, code, requestId, retryAfter }: { message: string; status: number; code?: string; requestId?: string; retryAfter?: number }) {
+  constructor({ message, status, code, requestId, retryAfter, uiLocales }: { message: string; status: number; code?: string; requestId?: string; retryAfter?: number; uiLocales?: string }) {
     super(message)
     this.name = 'ApiError'
     this.status = status
     this.code = code
     this.requestId = requestId
     this.retryAfter = retryAfter
+    this.uiLocales = uiLocales
   }
 }
 
@@ -164,22 +169,19 @@ type RetriableRequestConfig = InternalAxiosRequestConfig & { _retry?: boolean; _
 function defaultMessageForStatus(status: number): string {
   switch (status) {
     case 400:
-      return 'The request was invalid. Please check your input and try again.'
+      return i18n.t('errors.status.badRequest')
     case 401:
-      return 'Your session has expired or your credentials are invalid. Please sign in again.'
+      return i18n.t('errors.status.unauthorized')
     case 403:
-      return "You don't have permission to perform this action."
+      return i18n.t('errors.status.forbidden')
     case 404:
-      return 'The requested resource could not be found.'
+      return i18n.t('errors.status.notFound')
     case 409:
-      return 'This action conflicts with the current state. Please refresh and try again.'
+      return i18n.t('errors.status.conflict')
     case 422:
-      return 'Some of the information provided is invalid. Please review and try again.'
+      return i18n.t('errors.status.unprocessable')
     default:
-      if (status >= 500) {
-        return 'Something went wrong on our end. Please try again in a moment.'
-      }
-      return 'Something went wrong. Please try again.'
+      return status >= 500 ? i18n.t('errors.status.server') : i18n.t('errors.status.other')
   }
 }
 
@@ -225,8 +227,8 @@ axiosInstance.interceptors.response.use(
         const retryAfter = parseRetryAfter(error.response.headers?.['retry-after'])
         return Promise.reject(new ApiError({
           message: retryAfter !== undefined
-            ? `Too many attempts. Wait ${retryAfter} seconds and try again.`
-            : 'Too many attempts. Wait a short while and try again.',
+            ? i18n.t('errors.api.tooManyAttemptsRetry', { seconds: retryAfter })
+            : i18n.t('errors.api.tooManyAttempts'),
           status: 429,
           code: 'rate_limited',
           retryAfter,
@@ -235,7 +237,7 @@ axiosInstance.interceptors.response.use(
 
       if (error.response.status === 423) {
         return Promise.reject(new ApiError({
-          message: 'Your account is temporarily locked after too many attempts.',
+          message: i18n.t('errors.api.accountLocked'),
           status: 423,
           code: 'account_locked',
           retryAfter: parseRetryAfter(error.response.headers?.['retry-after']),
@@ -250,7 +252,7 @@ axiosInstance.interceptors.response.use(
         if (body?.code === 'maintenance_mode') {
           limitRedirect('maintenance')
           return Promise.reject(new ApiError({
-            message: body.error ?? body.message ?? 'The system is currently undergoing maintenance.',
+            message: body.error ?? body.message ?? i18n.t('errors.api.maintenance'),
             status: 503,
             code: 'maintenance_mode',
           }))
@@ -269,6 +271,7 @@ axiosInstance.interceptors.response.use(
         success?: boolean
         code?: string
         request_id?: string
+        ui_locales?: string
       } | undefined
       const isProtocolError = data?.success === undefined && typeof data?.error === 'string'
       const code = isProtocolError ? data?.error : data?.code
@@ -285,6 +288,7 @@ axiosInstance.interceptors.response.use(
         status: error.response.status,
         code,
         requestId: data?.request_id,
+        uiLocales: data?.ui_locales,
       })
 
       // Attach the original response data for more detailed error handling
@@ -298,21 +302,21 @@ axiosInstance.interceptors.response.use(
     } else if (error.code === 'ECONNABORTED') {
       // Request timeout
       throw new ApiError({
-        message: 'Request timeout',
+        message: i18n.t('errors.api.timeout'),
         status: 408,
         code: 'TIMEOUT',
       })
     } else if (error.request) {
       // Request was made but no response received
       throw new ApiError({
-        message: error.message || 'Network error',
+        message: error.message || i18n.t('errors.api.network'),
         status: 0,
         code: 'NETWORK_ERROR',
       })
     } else {
       // Something else happened
       throw new ApiError({
-        message: error.message || 'Unknown error occurred',
+        message: error.message || i18n.t('errors.api.unknown'),
         status: 0,
         code: 'UNKNOWN_ERROR',
       })

@@ -1,0 +1,270 @@
+{
+  "login": {
+    "title": "Welcome back",
+    "subtitle": "Sign in to your account to continue."
+  },
+  "login-methods-loading": {
+    "title": "Welcome back",
+    "subtitle": "Loading the sign-in methods available for this application."
+  },
+  "login-methods-unavailable": {
+    "title": "Welcome back",
+    "subtitle": "No sign-in methods are available for this application."
+  },
+  "login-error": {
+    "title": "Welcome back",
+    "subtitle": "Sign in to your account to continue."
+  },
+  "login-magic-link-sent": {
+    "title": "Check your email",
+    "subtitle": "A secure sign-in link will arrive shortly."
+  },
+  "login-mfa-code": {
+    "title": "Two-step verification",
+    "subtitle": "Confirm your second factor to finish signing in."
+  },
+  "login-mfa-passkey": {
+    "title": "Two-step verification",
+    "subtitle": "Confirm with your passkey to finish signing in."
+  },
+  "login-mfa-backup-code": {
+    "title": "Two-step verification",
+    "subtitle": "Enter one backup code to finish signing in."
+  },
+  "login-mfa-no-methods": {
+    "title": "Two-step verification",
+    "subtitle": "MFA is required but no supported factor is available. Contact your administrator."
+  },
+  "magic-link-verifying": {
+    "title": "Signing you in",
+    "subtitle": "We're securely verifying your magic link."
+  },
+  "magic-link-success": {
+    "title": "You're signed in",
+    "subtitle": "Your magic link was verified successfully. We're taking you to the app."
+  },
+  "magic-link-mfa": {
+    "title": "Two-step verification",
+    "subtitle": "Your magic link was accepted. Confirm a different factor to finish signing in."
+  },
+  "magic-link-error": {
+    "title": "Magic link unavailable",
+    "subtitle": "The magic link is invalid or has expired. Please request a new one."
+  },
+  "sms-login-phone": {
+    "title": "Sign in with SMS",
+    "subtitle": "Enter your phone number to receive a one-time code"
+  },
+  "sms-login-phone-required": {
+    "title": "Sign in with SMS",
+    "subtitle": "Enter your phone number to receive a one-time code"
+  },
+  "sms-login-code": {
+    "title": "Sign in with SMS",
+    "subtitle": "Enter the verification code sent to +1234567890"
+  },
+  "registration": {
+    "title": "Create your account",
+    "subtitle": "Sign up to get started."
+  },
+  "registration-loading": {
+    "title": "Loading registration",
+    "subtitle": "Preparing the registration experience."
+  },
+  "registration-invalid-link": {
+    "title": "This sign-up link is no longer valid",
+    "subtitle": "It may have been renamed, deactivated, or replaced. Ask whoever sent it for an up-to-date link."
+  },
+  "registration-requirements-warning": {
+    "title": "Create your account",
+    "subtitle": "Sign up to get started."
+  },
+  "invite-accept": {
+    "title": "Accept your invitation",
+    "subtitle": "Set up your password to complete registration."
+  },
+  "invite-session-mismatch": {
+    "title": "Accept your invitation",
+    "subtitle": "You're signed in as sam@company.com. This invitation is for alex@company.com. Sign out to accept it."
+  },
+  "invite-invalid": {
+    "title": "Invalid invite link",
+    "subtitle": "This invite link is missing the email parameter. Please request a new invitation."
+  },
+  "profile-form": {
+    "title": "Complete your profile",
+    "subtitle": "Just a few details to get started."
+  },
+  "profile-success": {
+    "title": "All set!",
+    "subtitle": "Your profile has been created. You can now access the app."
+  },
+  "verify-email-form": {
+    "title": "Verify your email",
+    "subtitle": "Enter the code sent to alex@company.com."
+  },
+  "verify-email-success": {
+    "title": "Email verified",
+    "subtitle": "Your email has been confirmed. You can now sign in to your account."
+  },
+  "forgot-password-form": {
+    "title": "Forgot your password?",
+    "subtitle": "Enter your email and we'll send reset instructions."
+  },
+  "forgot-password-sent": {
+    "title": "Check your email",
+    "subtitle": "If an account exists with this email, password reset instructions will arrive shortly."
+  },
+  "reset-password-form": {
+    "title": "Reset your password",
+    "subtitle": "Enter your new password below."
+  },
+  "reset-password-success": {
+    "title": "Password reset",
+    "subtitle": "You can now sign in with your new password."
+  },
+  "reset-password-invalid": {
+    "title": "Invalid reset link",
+    "subtitle": "This password reset link is invalid or has expired. Please request a new one."
+  },
+  "backup-code-recovery": {
+    "title": "Backup Code Recovery",
+    "subtitle": "Enter one of your saved backup codes to regain access to your account."
+  },
+  "phone-verification-loading": {
+    "title": "Verify Phone",
+    "subtitle": "Confirm your phone number with a one-time code sent by SMS."
+  },
+  "phone-verification-send": {
+    "title": "Verify Phone",
+    "subtitle": "Confirm your phone number with a one-time code sent by SMS."
+  },
+  "phone-verification-code": {
+    "title": "Verify Phone",
+    "subtitle": "Confirm your phone number with a one-time code sent by SMS."
+  },
+  "phone-verification-verified": {
+    "title": "Your phone is verified",
+    "subtitle": "+15551234567"
+  },
+  "account-link-invalid": {
+    "title": "Invalid Link",
+    "subtitle": "This account link URL is incomplete or has expired."
+  },
+  "account-link-loading": {
+    "title": "Link your Google account",
+    "subtitle": "Checking sign-in status..."
+  },
+  "account-link-signed-out": {
+    "title": "Link your Google account",
+    "subtitle": "Your Google account uses alex@company.com which is already registered. Sign in to confirm you own this account and link them."
+  },
+  "account-link-confirm": {
+    "title": "Link your Google account",
+    "subtitle": "Your Google account uses alex@company.com which is already registered. Sign in to confirm you own this account and link them."
+  },
+  "account-link-success": {
+    "title": "Accounts linked!",
+    "subtitle": "Redirecting you to the app..."
+  },
+  "oauth-authorize-loading": {
+    "title": "Authorizing",
+    "subtitle": "Preparing the secure redirect."
+  },
+  "oauth-authorize-error": {
+    "title": "Authorization unavailable",
+    "subtitle": "Authorization failed."
+  },
+  "oauth-consent-loading": {
+    "title": "Loading request",
+    "subtitle": ""
+  },
+  "oauth-consent-request": {
+    "title": "Example App",
+    "subtitle": "wants access to your account."
+  },
+  "oauth-consent-error": {
+    "title": "Consent unavailable",
+    "subtitle": "Consent request unavailable."
+  },
+  "oauth-device-authorize": {
+    "title": "Authorize device",
+    "subtitle": "Enter the code shown on your device."
+  },
+  "oauth-device-approved": {
+    "title": "Device approved",
+    "subtitle": ""
+  },
+  "oauth-device-denied": {
+    "title": "Device denied",
+    "subtitle": ""
+  },
+  "oauth-ciba-confirm": {
+    "title": "Confirm sign in",
+    "subtitle": "Confirm this sign-in request from Example App."
+  },
+  "oauth-ciba-error": {
+    "title": "Confirm sign in",
+    "subtitle": ""
+  },
+  "oauth-ciba-approved": {
+    "title": "Request approved",
+    "subtitle": ""
+  },
+  "oauth-ciba-denied": {
+    "title": "Request denied",
+    "subtitle": ""
+  },
+  "oauth-grants-loading": {
+    "title": "Connected apps",
+    "subtitle": "Review applications you have authorized."
+  },
+  "oauth-grants-empty": {
+    "title": "Connected apps",
+    "subtitle": "Review applications you have authorized."
+  },
+  "oauth-grants-list": {
+    "title": "Connected apps",
+    "subtitle": "Review applications you have authorized."
+  },
+  "oauth-grants-error": {
+    "title": "Connected apps",
+    "subtitle": "Review applications you have authorized."
+  },
+  "oauth-end-session": {
+    "title": "Signing out",
+    "subtitle": "Completing the logout request."
+  },
+  "login-success": {
+    "title": "You're signed in",
+    "subtitle": "You can continue from this session or sign out when you are done."
+  },
+  "login-success-mfa-nudge": {
+    "title": "You're signed in",
+    "subtitle": "You can continue from this session or sign out when you are done."
+  },
+  "account-locked": {
+    "title": "Account Temporarily Locked",
+    "subtitle": "Your account has been locked due to too many failed login attempts. Please wait a few minutes and try again."
+  },
+  "too-many-requests": {
+    "title": "Too Many Requests",
+    "subtitle": "You've made too many attempts in a short period. Please wait a moment before trying again."
+  },
+  "no-access-authenticated": {
+    "title": "You don't have access",
+    "subtitle": "You're not allowed to view this page. If you think this is a mistake, contact your administrator."
+  },
+  "no-access-guest": {
+    "title": "You don't have access",
+    "subtitle": "You're not allowed to view this page. If you think this is a mistake, contact your administrator."
+  },
+  "service-unavailable": {
+    "title": "Service Unavailable",
+    "subtitle": "We're unable to connect to our servers right now. This is usually temporary - please wait a moment and try again."
+  },
+  "not-found": {
+    "title": "Page not found",
+    "subtitle": "The page you're looking for doesn't exist or may have moved."
+  }
+}

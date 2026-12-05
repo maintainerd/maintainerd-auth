@@ -1,4 +1,5 @@
 import { forwardRef } from "react"
+import { Trans } from "react-i18next"
 import { Field, FieldError } from "@/components/ui/field"
 import { cn } from "@/lib/utils"
 
@@ -9,6 +10,17 @@ export interface FormConsentCheckboxProps
   privacyUrl?: string
 }
 
+const linkClass = "font-medium text-primary underline-offset-4 hover:underline"
+
+// A policy link opened in a new tab; <Trans> supplies its text from the catalog.
+function PolicyLink({ href, children }: { href: string; children?: React.ReactNode }) {
+  return (
+    <a href={href} target="_blank" rel="noopener noreferrer" className={linkClass}>
+      {children}
+    </a>
+  )
+}
+
 /**
  * Required Terms-of-Service / Privacy acceptance for account-creation forms.
  * Works with react-hook-form via a forwarded ref (`{...register("acceptTerms")}`).
@@ -17,7 +29,6 @@ export interface FormConsentCheckboxProps
  */
 export const FormConsentCheckbox = forwardRef<HTMLInputElement, FormConsentCheckboxProps>(
   ({ error, termsUrl, privacyUrl, id = "accept-terms", ...props }, ref) => {
-    const linkClass = "font-medium text-primary underline-offset-4 hover:underline"
     return (
       <Field>
         <label htmlFor={id} className="flex items-start gap-2.5 text-sm text-muted-foreground">
@@ -34,23 +45,21 @@ export const FormConsentCheckbox = forwardRef<HTMLInputElement, FormConsentCheck
             {...props}
           />
           <span>
-            I agree to the{" "}
-            {termsUrl ? (
-              <a href={termsUrl} target="_blank" rel="noopener noreferrer" className={linkClass}>
-                Terms of Service
-              </a>
-            ) : (
-              <span className="font-medium text-foreground">Terms of Service</span>
-            )}{" "}
-            and{" "}
-            {privacyUrl ? (
-              <a href={privacyUrl} target="_blank" rel="noopener noreferrer" className={linkClass}>
-                Privacy Policy
-              </a>
-            ) : (
-              <span className="font-medium text-foreground">Privacy Policy</span>
-            )}
-            .
+            <Trans
+              i18nKey="components.consentCheckbox.agree"
+              components={{
+                terms: termsUrl ? (
+                  <PolicyLink href={termsUrl} />
+                ) : (
+                  <span className="font-medium text-foreground" />
+                ),
+                privacy: privacyUrl ? (
+                  <PolicyLink href={privacyUrl} />
+                ) : (
+                  <span className="font-medium text-foreground" />
+                ),
+              }}
+            />
           </span>
         </label>
         {error && <FieldError id={`${id}-error`}>{error}</FieldError>}

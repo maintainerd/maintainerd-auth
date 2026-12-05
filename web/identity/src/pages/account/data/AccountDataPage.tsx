@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { Download, Trash2 } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 import AccountLayout from '@/components/layout/AccountLayout'
 import { SettingsCard } from '@/components/card'
 import { SettingsActionRow } from '@/components/settings'
@@ -11,21 +12,22 @@ import { requestDataExport } from '@/services/api/account'
 import { ConsentsCard } from './ConsentsCard'
 
 export default function AccountDataPage() {
+  const { t } = useTranslation()
   const { showError } = useToast()
   const [exportResult, setExportResult] = useState<{ download_url?: string; message?: string } | null>(null)
 
   const exportMutation = useMutation({
     mutationFn: requestDataExport,
     onSuccess: (result) => setExportResult(result),
-    onError: (err) => showError(err, 'Could not request data export'),
+    onError: (err) => showError(err, t('account.data.export.error')),
   })
 
   return (
-    <AccountLayout title="Data & Privacy">
+    <AccountLayout title={t('account.data.title')}>
       <div className="grid gap-6">
         <SettingsCard
-          title="Export your data"
-          description="Download a copy of your account data."
+          title={t('account.data.export.title')}
+          description={t('account.data.export.description')}
           icon={Download}
           contentClassName="space-y-2"
         >
@@ -38,26 +40,26 @@ export default function AccountDataPage() {
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  Download your export
+                  {t('account.data.export.download')}
                 </a>
               ) : (
                 <p className="text-sm text-success-text">
-                  {exportResult.message ?? 'Your export is being prepared. You will receive an email when it is ready.'}
+                  {exportResult.message ?? t('account.data.export.preparing')}
                 </p>
               )}
             </div>
           ) : (
             <SettingsActionRow
               icon={Download}
-              title="Personal data export"
-              description="Download a copy of your profile, sessions, and activity."
+              title={t('account.data.export.rowTitle')}
+              description={t('account.data.export.rowDescription')}
               action={(
               <Button
                 variant="outline"
                 onClick={() => exportMutation.mutate()}
                 disabled={exportMutation.isPending}
               >
-                {exportMutation.isPending ? 'Requesting…' : 'Request export'}
+                {exportMutation.isPending ? t('account.data.export.requesting') : t('account.data.export.request')}
               </Button>
               )}
             />
@@ -67,19 +69,19 @@ export default function AccountDataPage() {
         <ConsentsCard />
 
         <SettingsCard
-          title="Delete account"
-          description="Irreversible actions for your account."
+          title={t('account.data.delete.title')}
+          description={t('account.data.delete.description')}
           icon={Trash2}
           className="border-destructive/30"
           contentClassName="space-y-2"
         >
           <SettingsActionRow
             icon={Trash2}
-            title="Delete account"
-            description="Disable your account now and erase it with all associated data."
+            title={t('account.data.delete.title')}
+            description={t('account.data.delete.rowDescription')}
             action={(
               <Button variant="destructive" asChild>
-                <Link to="/account/delete">Delete my account</Link>
+                <Link to="/account/delete">{t('account.data.delete.action')}</Link>
               </Button>
             )}
           />

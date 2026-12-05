@@ -3,6 +3,7 @@
  * Handles authentication API calls and storage operations
  */
 
+import i18n from '@/i18n'
 import { post, get } from '../client'
 import { API_ENDPOINTS, TOKEN_DELIVERY_HEADER } from '../config'
 import type { ApiResponse } from '../types'
@@ -78,7 +79,7 @@ export async function sendMagicLink(email: string, context: SendMagicLinkContext
   const endpoint = `${API_ENDPOINTS.AUTH.MAGIC_LINK_SEND}${query ? `?${query}` : ''}`
   const response = await post<ApiResponse<unknown>>(endpoint, { email })
   if (!response.success) {
-    throw new Error(typeof response.error === 'string' ? response.error : 'Failed to send sign-in link')
+    throw new Error(typeof response.error === 'string' ? response.error : i18n.t('components.api.sendSignInLinkFailed'))
   }
 }
 
@@ -88,7 +89,7 @@ export async function beginMFALoginWebAuthn(challengeToken: string, context?: Pu
     mfa_challenge_token: challengeToken,
   })
   if (!r.success || !r.data) {
-    throw new Error(typeof r.error === 'string' ? r.error : 'Failed to begin WebAuthn authentication')
+    throw new Error(typeof r.error === 'string' ? r.error : i18n.t('components.api.failedTo.beginWebAuthnAuthentication'))
   }
   return r.data
 }
@@ -118,7 +119,7 @@ export async function fetchRegistrationContext(
     `${API_ENDPOINTS.AUTH.REGISTRATION_CONTEXT}?${params.toString()}`,
   )
   if (response.success && response.data) return response.data
-  throw new Error(response.message || 'Failed to load registration context')
+  throw new Error(response.message || i18n.t('components.api.loadRegistrationContextFailed'))
 }
 
 /**
@@ -306,7 +307,7 @@ export interface ResetPasswordContext {
  */
 export async function fetchResetPasswordContext(queryParams: ResetPasswordQueryParams): Promise<ResetPasswordContext> {
   const response = await post<ApiResponse<ResetPasswordContext>>(`${API_ENDPOINTS.AUTH.RESET_PASSWORD_CONTEXT}?${resetLinkQuery(queryParams)}`, {})
-  return unwrap(response, 'reset password context')
+  return unwrap(response, 'resetPasswordContext')
 }
 
 /**
@@ -339,7 +340,7 @@ export interface PasswordCheckResult {
  */
 export async function checkPassword(data: { password: string; email?: string; username?: string }): Promise<PasswordCheckResult> {
   const response = await post<ApiResponse<PasswordCheckResult>>(`${API_ENDPOINTS.AUTH.PASSWORD_CHECK}?${publicAuthQuery()}`, data)
-  return unwrap(response, 'check password')
+  return unwrap(response, 'checkPassword')
 }
 
 export interface InviteContextResponse {
@@ -360,7 +361,7 @@ export interface InviteContextResponse {
  */
 export async function fetchInviteContext(inviteToken: string): Promise<InviteContextResponse> {
   const response = await get<ApiResponse<InviteContextResponse>>(`/invite?invite_token=${encodeURIComponent(inviteToken)}`)
-  return unwrap(response, 'load this invitation')
+  return unwrap(response, 'loadThisInvitation')
 }
 
 // Confirm a pending account link request. Requires an authenticated session as
@@ -371,7 +372,7 @@ export async function fetchAccountLink(token: string): Promise<{ provider: strin
   const r = await get<ApiResponse<{ provider: string; email?: string; display_name?: string }>>(
     `/account-link/${encodeURIComponent(token)}`,
   )
-  return unwrap(r, 'read account link')
+  return unwrap(r, 'readAccountLink')
 }
 
 export async function confirmAccountLink(token: string): Promise<{ provider: string; status: string }> {
@@ -379,7 +380,7 @@ export async function confirmAccountLink(token: string): Promise<{ provider: str
     `/account-link/${token}/confirm`,
     {},
   )
-  return unwrap(r, 'confirm account link')
+  return unwrap(r, 'confirmAccountLink')
 }
 
 // Resume a brokered OAuth flow after a user has confirmed an account link.
@@ -392,5 +393,5 @@ export async function resumeBrokerSession(data: {
     API_ENDPOINTS.AUTH.BROKER_RESUME,
     data,
   )
-  return unwrap(r, 'resume broker session')
+  return unwrap(r, 'resumeBrokerSession')
 }

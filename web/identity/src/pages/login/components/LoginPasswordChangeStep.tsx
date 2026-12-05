@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react"
+import { useTranslation } from "react-i18next"
 import { useForm } from "react-hook-form"
 import { yupResolver } from "@hookform/resolvers/yup"
 import { AlertCircle } from "lucide-react"
@@ -29,6 +30,7 @@ interface LoginPasswordChangeStepProps {
  * already proved, so the user is not asked for MFA again (UIX-101).
  */
 export function LoginPasswordChangeStep({ params, identifier, onChanged, onCancel }: LoginPasswordChangeStepProps) {
+  const { t } = useTranslation()
   const { refreshAccount } = useAuth()
   const passwordConfig = useTenant().getCurrentTenant()?.password_config
   const schema = useMemo(() => buildResetPasswordSchema(passwordConfig), [passwordConfig])
@@ -54,7 +56,7 @@ export function LoginPasswordChangeStep({ params, identifier, onChanged, onCance
       // A policy refusal goes next to the new password (UIX-113).
       const parsed = parseError(err)
       if (!applyServerErrors(parsed, setFieldError, { new_password: "password" }, [["password", "password"]])) {
-        setError(parsed.message || "Failed to change password. Please sign in again.")
+        setError(parsed.message || t("login.passwordChange.failed"))
       }
       return
     }
@@ -64,9 +66,7 @@ export function LoginPasswordChangeStep({ params, identifier, onChanged, onCance
   return (
     <form className="space-y-4" onSubmit={handleSubmit(onSubmit)}>
       <p className="text-sm text-muted-foreground">
-        You need to set a new password before you can continue. This happens when your administrator gave you a
-        temporary password or asked you to change it, when your password has expired, or when it was found in a
-        known data breach.
+        {t("login.passwordChange.explanation")}
       </p>
       {/* Hidden identifier so password managers update the right saved entry. */}
       <input type="text" name="username" autoComplete="username" value={identifier} readOnly hidden />
@@ -80,8 +80,8 @@ export function LoginPasswordChangeStep({ params, identifier, onChanged, onCance
         </div>
       )}
       <FormPasswordField
-        label="New password"
-        placeholder="Enter your new password"
+        label={t("login.passwordChange.newPasswordLabel")}
+        placeholder={t("login.passwordChange.newPasswordPlaceholder")}
         autoComplete="new-password"
         disabled={isSubmitting}
         error={errors.password?.message}
@@ -90,8 +90,8 @@ export function LoginPasswordChangeStep({ params, identifier, onChanged, onCance
         {...register("password")}
       />
       <FormPasswordField
-        label="Confirm password"
-        placeholder="Confirm your new password"
+        label={t("login.passwordChange.confirmPasswordLabel")}
+        placeholder={t("login.passwordChange.confirmPasswordPlaceholder")}
         autoComplete="new-password"
         disabled={isSubmitting}
         error={errors.confirmPassword?.message}
@@ -100,12 +100,12 @@ export function LoginPasswordChangeStep({ params, identifier, onChanged, onCance
       />
       <FormSubmitButton
         isSubmitting={isSubmitting}
-        submitText="Set new password"
-        submittingText="Saving…"
+        submitText={t("login.passwordChange.submit")}
+        submittingText={t("common.actions.saving")}
         className="w-full"
       />
       <Button type="button" variant="outline" className="w-full" disabled={isSubmitting} onClick={onCancel}>
-        Back to sign in
+        {t("common.actions.backToSignIn")}
       </Button>
     </form>
   )

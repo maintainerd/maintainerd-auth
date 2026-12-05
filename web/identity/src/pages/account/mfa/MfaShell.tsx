@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom"
 import { ArrowLeft } from "lucide-react"
+import { useTranslation } from "react-i18next"
 import AccountLayout from "@/components/layout/AccountLayout"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
@@ -14,13 +15,14 @@ export const MFA_HUB_ROUTE = "/account/mfa"
 // topnav) plus a "Back" link to the MFA hub, matching the console's dedicated
 // setup pages.
 export function MFASetupShell({ children }: { children: React.ReactNode }) {
+  const { t } = useTranslation()
   return (
-    <AccountLayout title="Two-Factor Authentication">
+    <AccountLayout title={t("mfa.shell.title")}>
       <Link
         to={MFA_HUB_ROUTE}
         className="mb-6 inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
       >
-        <ArrowLeft className="size-4" /> Back to Two-Factor Authentication
+        <ArrowLeft className="size-4" /> {t("mfa.shell.backToHub")}
       </Link>
       {children}
     </AccountLayout>
@@ -28,7 +30,7 @@ export function MFASetupShell({ children }: { children: React.ReactNode }) {
 }
 
 export function ConfirmRemoveDialog({
-  open, onOpenChange, onConfirm, title, description, confirmText = "Remove", loadingText = "Removing…", isLoading,
+  open, onOpenChange, onConfirm, title, description, confirmText, loadingText, isLoading,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -39,6 +41,7 @@ export function ConfirmRemoveDialog({
   loadingText?: string
   isLoading?: boolean
 }) {
+  const { t } = useTranslation()
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
@@ -47,9 +50,9 @@ export function ConfirmRemoveDialog({
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
         <DialogFooter>
-          <Button variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button>
+          <Button variant="ghost" onClick={() => onOpenChange(false)}>{t("common.actions.cancel")}</Button>
           <Button variant="destructive" onClick={onConfirm} disabled={isLoading}>
-            {isLoading ? loadingText : confirmText}
+            {isLoading ? (loadingText ?? t("mfa.shell.removing")) : (confirmText ?? t("common.actions.remove"))}
           </Button>
         </DialogFooter>
       </DialogContent>

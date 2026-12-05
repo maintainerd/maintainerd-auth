@@ -3,6 +3,7 @@ import { useForm } from 'react-hook-form'
 import { useMutation } from '@tanstack/react-query'
 import { Link, useNavigate } from 'react-router-dom'
 import { AlertCircle, ArrowLeft, ShieldAlert, Trash2 } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import AccountLayout from '@/components/layout/AccountLayout'
 import { SettingsCard } from '@/components/card'
 import { FormPasswordField } from '@/components/form'
@@ -15,12 +16,6 @@ import { ACCOUNT_DELETION_SCHEDULED_ROUTE } from '@/utils/postAuthRoute'
 
 const DATA_ROUTE = '/account/data'
 
-/** The grace period in words, as the warning and the button state it. */
-function graceLabel(days: number): string {
-  if (days <= 0) return 'immediately'
-  return days === 1 ? 'after 1 day' : `after ${days} days`
-}
-
 interface DeleteForm {
   current_password: string
 }
@@ -30,6 +25,7 @@ interface DeleteForm {
 // cancels it until then. The request needs the current password, or a recent
 // sign-in for an account that has none.
 export default function DeleteAccountPage() {
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const { account, logout } = useAuth()
   const graceDays = account?.account_deletion_grace_days ?? 14
@@ -56,27 +52,27 @@ export default function DeleteAccountPage() {
         return
       }
       if ((err as { status?: number }).status === 401) {
-        form.setError('current_password', { message: 'Current password is incorrect.' })
+        form.setError('current_password', { message: t('account.delete.passwordIncorrect') })
         return
       }
-      setFormError(err instanceof Error && err.message ? err.message : 'Could not delete your account')
+      setFormError(err instanceof Error && err.message ? err.message : t('account.delete.error'))
     },
   })
   // IDP-020: an account with no password proves itself with a recent sign-in.
   const needsReauth = mutation.error instanceof ApiError && mutation.error.code === 'reauthentication_required'
 
   return (
-    <AccountLayout title="Data & Privacy">
+    <AccountLayout title={t('account.data.title')}>
       <Link
         to={DATA_ROUTE}
         className="mb-6 inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
       >
-        <ArrowLeft className="size-4" /> Back to data & privacy
+        <ArrowLeft className="size-4" /> {t('account.delete.back')}
       </Link>
 
       <SettingsCard
-        title="Delete account"
-        description="Disable your account now and erase it with all its personal data."
+        title={t('account.data.delete.title')}
+        description={t('account.delete.description')}
         icon={Trash2}
         className="border-destructive/30"
         contentClassName="space-y-6"
@@ -84,18 +80,15 @@ export default function DeleteAccountPage() {
         <div className="flex gap-3 rounded-lg border border-warning/30 bg-warning-subtle p-4">
           <ShieldAlert className="mt-0.5 size-5 shrink-0 text-warning-text" />
           <div className="space-y-1 text-sm text-warning-text">
-            <p className="font-medium">Before you continue</p>
+            <p className="font-medium">{t('account.delete.warning.title')}</p>
             <ul className="list-inside list-disc space-y-0.5">
-              <li>You are signed out everywhere and cannot sign in again.</li>
+              <li>{t('account.delete.warning.signedOut')}</li>
               {graceDays > 0 ? (
-                <li>
-                  Your account and personal data are erased {graceLabel(graceDays)}. Until then you can cancel
-                  with the link we email you.
-                </li>
+                <li>{t('account.delete.warning.erasedAfter', { days: graceDays })}</li>
               ) : (
-                <li>Your account and personal data are erased immediately. This cannot be undone.</li>
+                <li>{t('account.delete.warning.erasedNow')}</li>
               )}
-              <li>Apps you signed in to lose access, and you will be asked to consent again if you cancel.</li>
+              <li>{t('account.delete.warning.appsLoseAccess')}</li>
             </ul>
           </div>
         </div>
@@ -104,7 +97,7 @@ export default function DeleteAccountPage() {
           <div className="space-y-3">
             <div className="flex items-start gap-2 rounded-md border border-warning/30 bg-warning-subtle p-3 text-sm text-warning-text">
               <AlertCircle className="mt-0.5 size-4 shrink-0" />
-              <span>For your security, sign in again, then come back here to delete your account.</span>
+              <span>{t('account.delete.reauth.message')}</span>
             </div>
             <Button
               className="w-full sm:w-auto"
@@ -116,7 +109,7 @@ export default function DeleteAccountPage() {
                 }
               }}
             >
-              Sign in again
+              {t('account.delete.reauth.action')}
             </Button>
           </div>
         ) : (
@@ -137,15 +130,15 @@ export default function DeleteAccountPage() {
               </p>
             )}
             <FormPasswordField
-              label="Current password"
+              label={t('account.delete.currentPassword')}
               autoComplete="current-password"
-              description="Leave it blank if you sign in without a password."
+              description={t('account.delete.currentPasswordHint')}
               error={form.formState.errors.current_password?.message}
               {...form.register('current_password')}
             />
             {confirming && (
               <p className="text-sm font-medium text-destructive">
-                Are you sure? Your account will be disabled now and erased {graceLabel(graceDays)}.
+                {t('account.delete.confirm', { days: Math.max(graceDays, 0) })}
               </p>
             )}
             <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
@@ -156,10 +149,12 @@ export default function DeleteAccountPage() {
                 onClick={() => (confirming ? setConfirming(false) : navigate(DATA_ROUTE))}
                 disabled={mutation.isPending}
               >
-                Cancel
+                {t('common.actions.cancel')}
               </Button>
               <Button type="submit" variant="destructive" className="w-full sm:w-auto" disabled={mutation.isPending}>
-                {mutation.isPending ? 'Deleting…' : confirming ? 'Yes, delete my account' : 'Delete my account'}
+                {mutation.isPending
+                  ? t('account.delete.deleting')
+                  : confirming ? t('account.delete.confirmAction') : t('account.data.delete.action')}
               </Button>
             </div>
           </form>

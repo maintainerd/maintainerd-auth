@@ -1,0 +1,29 @@
+{
+  "actions": {
+    "cancel": "Cancel",
+    "back": "Back",
+    "backToSignIn": "Back to sign in",
+    "backToLogin": "Back to login",
+    "tryAgain": "Try again",
+    "continue": "Continue",
+    "save": "Save",
+    "saving": "Saving…",
+    "signIn": "Sign in",
+    "signOut": "Sign out",
+    "reloadPage": "Reload page",
+    "close": "Close",
+    "done": "Done",
+    "remove": "Remove",
+    "verify": "Verify",
+    "reset": "Reset"
+  },
+  "status": {
+    "loading": "Loading…",
+    "loadingPage": "Loading page",
+    "splash": "{message}…",
+    "loadingDefault": "Loading"
+  },
+  "a11y": {
+    "authenticationForm": "Authentication form"
+  }
+}

@@ -5,6 +5,7 @@
 
 import { useCallback } from "react"
 import { toast } from "react-toastify"
+import i18n from "@/i18n"
 
 export interface UseToastOptions {
   defaultErrorTitle?: string
@@ -17,9 +18,14 @@ export interface ParsedError {
   isValidationError: boolean
 }
 
+// "Saved: 3 fields updated" — one catalog pattern, not concatenation (UIX-117).
+function withDetail(message: string, detail: string): string {
+  return i18n.t("errors.withDetail", { message, detail })
+}
+
 export function useToast(options: UseToastOptions = {}) {
   const {
-    defaultErrorDescription = "An unexpected error occurred"
+    defaultErrorDescription = i18n.t("errors.unexpected")
   } = options
 
   // The second positional argument is the caller's fallback message. It was
@@ -46,7 +52,7 @@ export function useToast(options: UseToastOptions = {}) {
         if (details) {
           if (typeof details === 'string') {
             // Simple string details
-            errorMessage = `${apiErrorMessage}: ${details}`
+            errorMessage = withDetail(apiErrorMessage, details)
           } else if (typeof details === 'object' && details !== null) {
             // Field errors: the sentences only. Backend field keys
             // ("password: …") are not words a user should read (UIX-104).
@@ -70,7 +76,7 @@ export function useToast(options: UseToastOptions = {}) {
     title: string,
     description?: string
   ) => {
-    const message = description ? `${title}: ${description}` : title
+    const message = description ? withDetail(title, description) : title
     toast.success(message)
   }, [])
 
@@ -78,7 +84,7 @@ export function useToast(options: UseToastOptions = {}) {
     title: string,
     description?: string
   ) => {
-    const message = description ? `${title}: ${description}` : title
+    const message = description ? withDetail(title, description) : title
     toast.info(message)
   }, [])
 
@@ -86,7 +92,7 @@ export function useToast(options: UseToastOptions = {}) {
     title: string,
     description?: string
   ) => {
-    const message = description ? `${title}: ${description}` : title
+    const message = description ? withDetail(title, description) : title
     toast.warning(message)
   }, [])
 
@@ -107,7 +113,7 @@ export function useToast(options: UseToastOptions = {}) {
         if (details) {
           if (typeof details === 'string') {
             // Simple string details
-            message = `${apiErrorMessage}: ${details}`
+            message = withDetail(apiErrorMessage, details)
           } else if (typeof details === 'object' && details !== null) {
             // Object with field-specific errors - this is a validation error
             fieldErrors = details as Record<string, string>

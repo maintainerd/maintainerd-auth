@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { AlertCircle, CheckCircle2 } from 'lucide-react'
+import { Trans, useTranslation } from 'react-i18next'
+import i18n from '@/i18n'
 import LoginLayout from '@/components/layout/LoginLayout'
 import { Button } from '@/components/ui/button'
 import { FormCodeField } from '@/components/inputs'
@@ -18,6 +20,7 @@ import { useTenant } from '@/hooks/useTenant'
 export default function OAuthDevicePage() {
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
+  const { t } = useTranslation()
   const { currentTenant } = useTenant()
   const initialCode = useMemo(() => searchParams.get('user_code') || '', [searchParams])
   const [userCode, setUserCode] = useState(initialCode)
@@ -29,7 +32,7 @@ export default function OAuthDevicePage() {
 
   const lookup = useCallback(async (code: string) => {
     if (!code) {
-      setError('Enter the code shown on your device.')
+      setError(i18n.t('loginPages.oauth-device-authorize.subtitle'))
       return
     }
     setError(null)
@@ -37,7 +40,7 @@ export default function OAuthDevicePage() {
     try {
       setRequest(await lookupOAuthDevice(code))
     } catch (err) {
-      setError(errorMessage(err, 'This code is not valid or has expired. Check the code on your device.'))
+      setError(errorMessage(err, i18n.t('oauth.device.invalidCode')))
     } finally {
       setLooking(false)
     }
@@ -67,7 +70,7 @@ export default function OAuthDevicePage() {
         setStatus('denied')
       }
     } catch (err) {
-      setError(errorMessage(err, 'The request could not be completed.'))
+      setError(errorMessage(err, t('oauth.ciba.failed')))
       setPending(null)
     }
   }
@@ -81,11 +84,11 @@ export default function OAuthDevicePage() {
               <CheckCircle2 className="size-7 text-success-text" />
             </div>
             <h1 className="text-2xl font-semibold tracking-tight">
-              {status === 'approved' ? 'Device approved' : 'Device denied'}
+              {status === 'approved' ? t('loginPages.oauth-device-approved.title') : t('loginPages.oauth-device-denied.title')}
             </h1>
           </div>
           <Button className="w-full" onClick={() => navigate('/login-success', { replace: true })}>
-            Continue
+            {t('common.actions.continue')}
           </Button>
         </div>
       </LoginLayout>
@@ -104,30 +107,37 @@ export default function OAuthDevicePage() {
       <LoginLayout branding={currentTenant?.branding}>
         <div className="flex flex-col gap-8">
           <div className="flex flex-col items-center gap-2 text-center">
-            <h1 className="text-2xl font-semibold tracking-tight">Authorize {request.client_name || 'this device'}</h1>
+            <h1 className="text-2xl font-semibold tracking-tight">
+              {request.client_name ? t('oauth.device.titleNamed', { client: request.client_name }) : t('oauth.device.title')}
+            </h1>
             <p className="text-sm text-muted-foreground">
-              Only approve if you started this on your own device and it shows the code{' '}
-              <span className="font-mono font-medium text-foreground">{userCode.trim()}</span>.
+              <Trans
+                i18nKey="oauth.device.warning"
+                values={{ code: userCode.trim() }}
+                components={{ code: <span className="font-mono font-medium text-foreground" /> }}
+              />
             </p>
           </div>
 
           {errorAlert}
 
           <div className="space-y-2">
-            <p className="text-sm font-medium">{request.client_name || 'The application'} will be able to:</p>
+            <p className="text-sm font-medium">
+              {request.client_name ? t('oauth.device.scopesNamed', { client: request.client_name }) : t('oauth.device.scopes')}
+            </p>
             <RequestedAccess scopes={request.scopes} />
           </div>
 
           <div className="flex items-center gap-2">
             <Button className="flex-1" onClick={() => submit(true)} disabled={pending !== null}>
-              {pending === 'approve' ? 'Approving…' : 'Approve'}
+              {pending === 'approve' ? t('oauth.common.approving') : t('oauth.common.approve')}
             </Button>
             <Button variant="outline" className="flex-1" onClick={() => submit(false)} disabled={pending !== null}>
-              {pending === 'deny' ? 'Denying…' : 'Deny'}
+              {pending === 'deny' ? t('oauth.common.denying') : t('oauth.common.deny')}
             </Button>
           </div>
           <Button variant="link" className="text-sm" onClick={() => { setRequest(null); setError(null) }} disabled={pending !== null}>
-            Use a different code
+            {t('oauth.device.differentCode')}
           </Button>
         </div>
       </LoginLayout>
@@ -138,8 +148,8 @@ export default function OAuthDevicePage() {
     <LoginLayout branding={currentTenant?.branding}>
       <form className="flex flex-col gap-8" onSubmit={onLookup} noValidate>
         <div className="flex flex-col items-center gap-2 text-center">
-          <h1 className="text-2xl font-semibold tracking-tight">Authorize device</h1>
-          <p className="text-sm text-muted-foreground">Enter the code shown on your device.</p>
+          <h1 className="text-2xl font-semibold tracking-tight">{t('loginPages.oauth-device-authorize.title')}</h1>
+          <p className="text-sm text-muted-foreground">{t('loginPages.oauth-device-authorize.subtitle')}</p>
         </div>
 
         {errorAlert}
@@ -147,7 +157,7 @@ export default function OAuthDevicePage() {
         <div>
           <FormCodeField
             id="oauth-device-code"
-            label="User code"
+            label={t('oauth.device.codeLabel')}
             value={userCode}
             onChange={(event) => setUserCode(event.target.value.toUpperCase())}
             className="uppercase tracking-[0.3em]"
@@ -156,7 +166,7 @@ export default function OAuthDevicePage() {
         </div>
 
         <Button type="submit" className="w-full" loading={looking}>
-          Continue
+          {t('common.actions.continue')}
         </Button>
       </form>
     </LoginLayout>

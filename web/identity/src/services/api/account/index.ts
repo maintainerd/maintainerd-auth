@@ -1,3 +1,4 @@
+import i18n from '@/i18n'
 import { ApiError, get, post, put, deleteRequest } from '@/services/api/client'
 import { unwrap, assertSuccess } from '@/services/api/_lib/unwrap'
 import type { ApiResponse } from '@/services/api/types'
@@ -47,16 +48,16 @@ export interface ProfileRequest {
 }
 
 export const fetchProfiles = (): Promise<UserProfile[]> =>
-  get<ApiResponse<UserProfile[]>>('/profiles').then(r => unwrap(r, 'fetch profiles') as UserProfile[])
+  get<ApiResponse<UserProfile[]>>('/profiles').then(r => unwrap(r, 'fetchProfiles') as UserProfile[])
 
 export const createProfile = (data: ProfileRequest): Promise<UserProfile> =>
-  post<ApiResponse<UserProfile>>('/profiles', data).then(r => unwrap(r, 'create profile') as UserProfile)
+  post<ApiResponse<UserProfile>>('/profiles', data).then(r => unwrap(r, 'createProfile') as UserProfile)
 
 export const updateProfile = (uuid: string, data: ProfileRequest): Promise<UserProfile> =>
-  put<ApiResponse<UserProfile>>(`/profiles/${uuid}`, data).then(r => unwrap(r, 'update profile') as UserProfile)
+  put<ApiResponse<UserProfile>>(`/profiles/${uuid}`, data).then(r => unwrap(r, 'updateProfile') as UserProfile)
 
 export const deleteProfile = (uuid: string): Promise<void> =>
-  deleteRequest<ApiResponse<void>>(`/profiles/${uuid}`).then(r => assertSuccess(r, 'delete profile'))
+  deleteRequest<ApiResponse<void>>(`/profiles/${uuid}`).then(r => assertSuccess(r, 'deleteProfile'))
 
 /**
  * Uploads an avatar and returns the URL the profile now points at.
@@ -79,15 +80,15 @@ export const uploadProfilePicture = (uuid: string, file: File): Promise<{ profil
   return post<ApiResponse<{ profile_url: string }>>(`/profiles/${uuid}/picture`, form, {
     headers: { 'Content-Type': undefined },
   })
-    .then(r => unwrap(r, 'upload profile picture') as { profile_url: string })
+    .then(r => unwrap(r, 'uploadProfilePicture') as { profile_url: string })
 }
 
 /** Removes an uploaded avatar. A linked URL is unaffected. */
 export const deleteProfilePicture = (uuid: string): Promise<void> =>
-  deleteRequest<ApiResponse<void>>(`/profiles/${uuid}/picture`).then(r => assertSuccess(r, 'delete profile picture'))
+  deleteRequest<ApiResponse<void>>(`/profiles/${uuid}/picture`).then(r => assertSuccess(r, 'deleteProfilePicture'))
 
 export const setDefaultProfile = (uuid: string): Promise<UserProfile> =>
-  put<ApiResponse<UserProfile>>(`/profiles/${uuid}/set-default`, {}).then(r => unwrap(r, 'set default profile') as UserProfile)
+  put<ApiResponse<UserProfile>>(`/profiles/${uuid}/set-default`, {}).then(r => unwrap(r, 'setDefaultProfile') as UserProfile)
 
 // ---------------------------------------------------------------------------
 // Username change
@@ -101,7 +102,7 @@ export const changeUsername = (newUsername: string, currentPassword: string): Pr
   put<ApiResponse<void>>('/account/username', {
     new_username: newUsername,
     current_password: currentPassword,
-  }).then(r => assertSuccess(r, 'change username'))
+  }).then(r => assertSuccess(r, 'changeUsername'))
 
 // ---------------------------------------------------------------------------
 // Password change (authenticated self-service)
@@ -133,7 +134,7 @@ export const changePassword = (current_password: string, new_password: string): 
     const result = r.success ? r.data : undefined
     if (!result) {
       throw new ApiError({
-        message: 'Your password may have been changed, but we could not confirm it. Sign in again to check before retrying.',
+        message: i18n.t('components.api.passwordChangeUnconfirmed'),
         status: 0,
       })
     }
@@ -150,12 +151,12 @@ export const initiateEmailChange = (newEmail: string, currentPassword: string): 
   post<ApiResponse<void>>('/account/email/change', {
     new_email: newEmail,
     current_password: currentPassword,
-  }).then(r => assertSuccess(r, 'initiate email change'))
+  }).then(r => assertSuccess(r, 'initiateEmailChange'))
 
 // user.VerifyEmailChangeDTO reads `otp`, not `token` — sending the wrong key
 // meant the server saw an empty code and rejected every confirmation.
 export const verifyEmailChange = (otp: string): Promise<void> =>
-  post<ApiResponse<void>>('/account/email/verify', { otp }).then(r => assertSuccess(r, 'verify email change'))
+  post<ApiResponse<void>>('/account/email/verify', { otp }).then(r => assertSuccess(r, 'verifyEmailChange'))
 
 // ---------------------------------------------------------------------------
 // Sessions
@@ -181,14 +182,14 @@ export const fetchSessions = (): Promise<UserSession[]> =>
   get<ApiResponse<UserSession[]>>('/account/sessions').then(r => (r.data ?? []) as UserSession[])
 
 export const revokeSession = (uuid: string): Promise<void> =>
-  deleteRequest<ApiResponse<void>>(`/account/sessions/${uuid}`).then(r => assertSuccess(r, 'revoke session'))
+  deleteRequest<ApiResponse<void>>(`/account/sessions/${uuid}`).then(r => assertSuccess(r, 'revokeSession'))
 
 export const revokeAllSessions = (): Promise<void> =>
-  deleteRequest<ApiResponse<void>>('/account/sessions').then(r => assertSuccess(r, 'revoke all sessions'))
+  deleteRequest<ApiResponse<void>>('/account/sessions').then(r => assertSuccess(r, 'revokeAllSessions'))
 
 /** Ends every session except the caller's own (DELETE /account/sessions/others). */
 export const revokeOtherSessions = (): Promise<void> =>
-  deleteRequest<ApiResponse<void>>('/account/sessions/others').then(r => assertSuccess(r, 'revoke other sessions'))
+  deleteRequest<ApiResponse<void>>('/account/sessions/others').then(r => assertSuccess(r, 'revokeOtherSessions'))
 
 // ---------------------------------------------------------------------------
 // Consents (GDPR Art. 7): the caller's own ledger, newest decisions included
@@ -209,7 +210,7 @@ export const fetchConsents = (): Promise<UserConsent[]> =>
   get<ApiResponse<UserConsent[]>>('/account/consents').then(r => (r.data ?? []) as UserConsent[])
 
 export const withdrawConsent = (consentType: ConsentType): Promise<void> =>
-  post<ApiResponse<void>>('/account/consents/withdraw', { consent_type: consentType }).then(r => assertSuccess(r, 'withdraw consent'))
+  post<ApiResponse<void>>('/account/consents/withdraw', { consent_type: consentType }).then(r => assertSuccess(r, 'withdrawConsent'))
 
 // ---------------------------------------------------------------------------
 // Trusted devices
@@ -233,7 +234,7 @@ export const fetchTrustedDevices = (): Promise<TrustedDevice[]> =>
   get<ApiResponse<TrustedDevice[]>>('/me/devices').then(r => (r.data ?? []) as TrustedDevice[])
 
 export const revokeTrustedDevice = (uuid: string): Promise<void> =>
-  deleteRequest<ApiResponse<void>>(`/me/devices/${uuid}`).then(r => assertSuccess(r, 'revoke device'))
+  deleteRequest<ApiResponse<void>>(`/me/devices/${uuid}`).then(r => assertSuccess(r, 'revokeDevice'))
 
 // ---------------------------------------------------------------------------
 // User settings
@@ -248,7 +249,7 @@ export const fetchUserSettings = (): Promise<UserSettings> =>
   get<ApiResponse<UserSettings>>('/user-settings').then(r => (r.data ?? {}) as UserSettings)
 
 export const updateUserSettings = (data: UserSettings): Promise<void> =>
-  post<ApiResponse<void>>('/user-settings', data).then(r => assertSuccess(r, 'update settings'))
+  post<ApiResponse<void>>('/user-settings', data).then(r => assertSuccess(r, 'updateSettings'))
 
 // ---------------------------------------------------------------------------
 // Data export
@@ -276,9 +277,9 @@ export interface AccountDeletionResult {
 // account, which proves itself with a recent sign-in instead.
 export const deleteAccount = (currentPassword: string): Promise<AccountDeletionResult> =>
   deleteRequest<ApiResponse<AccountDeletionResult>>('/account', { data: { current_password: currentPassword } })
-    .then(r => unwrap(r, 'delete account'))
+    .then(r => unwrap(r, 'deleteAccount'))
 
 // The emailed link's token cancels the pending deletion. Unauthenticated: the
 // account is disabled until this succeeds.
 export const cancelAccountDeletion = (token: string): Promise<void> =>
-  post<ApiResponse<void>>('/account/deletion/cancel', { token }).then(r => assertSuccess(r, 'cancel account deletion'))
+  post<ApiResponse<void>>('/account/deletion/cancel', { token }).then(r => assertSuccess(r, 'cancelAccountDeletion'))

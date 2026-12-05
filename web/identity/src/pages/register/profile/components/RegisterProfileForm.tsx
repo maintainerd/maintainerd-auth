@@ -3,6 +3,8 @@ import { useForm } from "react-hook-form"
 import { yupResolver } from "@hookform/resolvers/yup"
 import * as yup from 'yup'
 import { AlertCircle } from "lucide-react"
+import { useTranslation } from "react-i18next"
+import { lazyT } from "@/i18n"
 import { FieldGroup } from "@/components/ui/field"
 import { FormInputField, FormSelectField, FormSubmitButton, applyServerErrors } from "@/components/form"
 import { useProfile } from "@/hooks/useProfile"
@@ -13,9 +15,9 @@ import type { CreateProfileRequest } from "@/services/api/auth/types"
 import RegisterProfileSuccess from "./RegisterProfileSuccess"
 
 const profileSchema = yup.object({
-  first_name: yup.string().required('First name is required').min(1).max(100),
-  last_name: yup.string().required('Last name is required').min(1).max(100),
-  gender: yup.string().required('Please select a gender'),
+  first_name: yup.string().required(lazyT('register.profile.firstNameRequired')).min(1).max(100),
+  last_name: yup.string().required(lazyT('register.profile.lastNameRequired')).min(1).max(100),
+  gender: yup.string().required(lazyT('register.profile.genderRequired')),
 })
 
 type ProfileFormData = yup.InferType<typeof profileSchema>
@@ -37,6 +39,7 @@ function prefillFromSignup(): { first_name: string; last_name: string; gender: s
 }
 
 const RegisterProfileForm = () => {
+  const { t } = useTranslation()
   const { isLoading, createProfileForRegister } = useProfile()
   const { refreshAccount } = useAuth()
   const { parseError } = useToast()
@@ -87,7 +90,7 @@ const RegisterProfileForm = () => {
       const parsed = parseError(err)
       const fields = { first_name: "first_name", last_name: "last_name", gender: "gender" } as const
       const placed = applyServerErrors(parsed, setFieldError, fields)
-      setError(placed ? null : parsed.fieldErrors ? Object.values(parsed.fieldErrors).join(' ') : parsed.message || 'Failed to create profile')
+      setError(placed ? null : parsed.fieldErrors ? Object.values(parsed.fieldErrors).join(' ') : parsed.message || t('register.profile.failed'))
     }
   }
 
@@ -98,9 +101,9 @@ const RegisterProfileForm = () => {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col items-center gap-1 text-center">
-        <h1 className="text-2xl font-semibold tracking-tight">Complete your profile</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{t('loginPages.profile-form.title')}</h1>
         <p className="text-sm text-muted-foreground">
-          Just a few details to get started.
+          {t('loginPages.profile-form.subtitle')}
         </p>
       </div>
 
@@ -113,8 +116,8 @@ const RegisterProfileForm = () => {
             </div>
           )}
           <FormInputField
-            label="First Name"
-            placeholder="John"
+            label={t('register.profile.firstNameLabel')}
+            placeholder={t('register.profile.firstNamePlaceholder')}
             autoComplete="given-name"
             disabled={isSubmitting}
             error={errors.first_name?.message}
@@ -122,8 +125,8 @@ const RegisterProfileForm = () => {
             {...register("first_name")}
           />
           <FormInputField
-            label="Last Name"
-            placeholder="Doe"
+            label={t('register.profile.lastNameLabel')}
+            placeholder={t('register.profile.lastNamePlaceholder')}
             autoComplete="family-name"
             disabled={isSubmitting}
             error={errors.last_name?.message}
@@ -131,8 +134,8 @@ const RegisterProfileForm = () => {
             {...register("last_name")}
           />
           <FormSelectField
-            label="Gender"
-            placeholder="Select gender"
+            label={t('register.profile.genderLabel')}
+            placeholder={t('register.profile.genderPlaceholder')}
             options={genderOptions}
             value={watchedValues.gender || ""}
             onValueChange={(v) => setValue("gender", v, { shouldValidate: true })}
@@ -141,8 +144,8 @@ const RegisterProfileForm = () => {
           />
           <FormSubmitButton
             isSubmitting={isSubmitting || isLoading}
-            submitText="Create Profile"
-            submittingText="Creating…"
+            submitText={t('register.profile.submit')}
+            submittingText={t('register.profile.submitting')}
             className="mt-1 w-full"
           />
         </FieldGroup>

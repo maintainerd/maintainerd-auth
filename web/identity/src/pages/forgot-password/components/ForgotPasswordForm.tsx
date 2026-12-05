@@ -9,10 +9,12 @@ import { forgotPasswordSchema, type ForgotPasswordFormData } from "@/lib/validat
 import { useAuth } from "@/hooks/useAuth"
 import { useToast } from "@/hooks/useToast"
 import { AlertCircle, CheckCircle2 } from "lucide-react"
+import { Trans, useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
 import { useFlowLink } from '@/utils/flowContext'
 
 const ForgotPasswordForm = () => {
+  const { t } = useTranslation()
   const flowTo = useFlowLink()
   const [searchParams] = useSearchParams()
   const { forgotPassword } = useAuth()
@@ -39,13 +41,13 @@ const ForgotPasswordForm = () => {
     try {
       await forgotPassword(data.email, searchParams.get("request_id") || undefined)
       setEmailSent(true)
-      showSuccess("Password reset instructions have been sent to your email")
+      showSuccess(t('password.forgot.sent'))
     } catch (error: unknown) {
       // Inline only: a flow error is not also a toast (UIX-111); validation
       // details go on the email field (UIX-104).
       const parsed = parseError(error)
       const placed = applyServerErrors(parsed, setError, { email: "email" })
-      setForgotPasswordError(placed ? null : parsed.message || "Failed to send reset email. Please try again.")
+      setForgotPasswordError(placed ? null : parsed.message || t('password.forgot.failed'))
     }
   }
 
@@ -56,14 +58,14 @@ const ForgotPasswordForm = () => {
           <div className="flex size-14 items-center justify-center rounded-full bg-success-subtle">
             <CheckCircle2 className="size-7 text-success-text" />
           </div>
-          <h1 className="text-2xl font-semibold tracking-tight">Check your email</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">{t('loginPages.forgot-password-sent.title')}</h1>
           <p className="max-w-xs text-sm text-muted-foreground">
-            If an account exists with this email, password reset instructions will arrive shortly.
+            {t('loginPages.forgot-password-sent.subtitle')}
           </p>
         </div>
 
         <Button asChild className="w-full">
-          <Link to={flowTo('/login')}>Back to login</Link>
+          <Link to={flowTo('/login')}>{t('common.actions.backToLogin')}</Link>
         </Button>
       </div>
     )
@@ -72,9 +74,9 @@ const ForgotPasswordForm = () => {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col items-center gap-1 text-center">
-        <h1 className="text-2xl font-semibold tracking-tight">Forgot your password?</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{t('loginPages.forgot-password-form.title')}</h1>
         <p className="text-sm text-muted-foreground">
-          Enter your email and we'll send reset instructions.
+          {t('loginPages.forgot-password-form.subtitle')}
         </p>
       </div>
 
@@ -90,8 +92,8 @@ const ForgotPasswordForm = () => {
             </div>
           )}
           <FormEmailField
-            label="Email"
-            placeholder="you@company.com"
+            label={t('password.forgot.emailLabel')}
+            placeholder={t('password.forgot.emailPlaceholder')}
             disabled={isSubmitting}
             error={errors.email?.message}
             required
@@ -99,18 +101,20 @@ const ForgotPasswordForm = () => {
           />
           <FormSubmitButton
             isSubmitting={isSubmitting}
-            submitText="Send reset instructions"
-            submittingText="Sending…"
+            submitText={t('password.forgot.submit')}
+            submittingText={t('password.forgot.submitting')}
             className="mt-1 w-full"
           />
         </FieldGroup>
       </form>
 
       <div className="text-center text-sm text-muted-foreground">
-        Remember your password?{" "}
-        <Link to={flowTo('/login')} className="font-medium text-primary underline-offset-4 hover:underline">
-          Back to login
-        </Link>
+        <Trans
+          i18nKey="password.forgot.rememberPassword"
+          components={{
+            anchor: <Link to={flowTo('/login')} className="font-medium text-primary underline-offset-4 hover:underline" />,
+          }}
+        />
       </div>
     </div>
   )

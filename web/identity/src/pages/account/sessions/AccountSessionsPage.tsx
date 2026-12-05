@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Globe, Monitor, Smartphone, Trash2 } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
+import i18n from '@/i18n'
 import AccountLayout from '@/components/layout/AccountLayout'
 import { SettingsCard } from '@/components/card'
 import { ListingItemCard, ListingItemMeta } from '@/components/details'
@@ -19,13 +21,14 @@ import {
   type UserSession,
 } from '@/services/api/account'
 import { ListSkeleton } from '@/components/details'
+import { formatDateTime } from '@/lib/format'
 
 function deviceLabel(userAgent?: string): { label: string; icon: typeof Monitor } {
-  if (!userAgent) return { label: 'Unknown device', icon: Globe }
+  if (!userAgent) return { label: i18n.t('account.sessions.device.unknownDevice'), icon: Globe }
 
   const value = userAgent.toLowerCase()
   const mobile = /iphone|android|mobile|ipad/.test(value)
-  let os = 'Unknown OS'
+  let os = i18n.t('account.sessions.device.unknownOs')
   if (value.includes('windows')) os = 'Windows'
   else if (value.includes('mac os') || value.includes('macintosh')) os = 'macOS'
   else if (value.includes('iphone') || value.includes('ipad')) os = 'iOS'
@@ -38,16 +41,7 @@ function deviceLabel(userAgent?: string): { label: string; icon: typeof Monitor 
   else if (value.includes('firefox')) browser = 'Firefox'
   else if (value.includes('safari')) browser = 'Safari'
 
-  return { label: browser ? `${browser} on ${os}` : os, icon: mobile ? Smartphone : Monitor }
-}
-
-function fmt(value?: string | null) {
-  if (!value) return '—'
-  try {
-    return new Date(value).toLocaleDateString()
-  } catch {
-    return '—'
-  }
+  return { label: browser ? i18n.t('account.sessions.device.browserOnOs', { browser, os }) : os, icon: mobile ? Smartphone : Monitor }
 }
 
 function SessionRow({
@@ -59,6 +53,7 @@ function SessionRow({
   onRevoke: (uuid: string) => void
   revoking: boolean
 }) {
+  const { t } = useTranslation()
   const [confirming, setConfirming] = useState(false)
   const { label, icon: Icon } = deviceLabel(session.user_agent)
 
@@ -81,7 +76,7 @@ function SessionRow({
                   setConfirming(false)
                 }}
               >
-                Confirm revoke
+                {t('account.sessions.confirmRevoke')}
               </Button>
               <Button
                 size="sm"
@@ -89,7 +84,7 @@ function SessionRow({
                 className="h-9 sm:h-7 text-xs"
                 onClick={() => setConfirming(false)}
               >
-                Cancel
+                {t('common.actions.cancel')}
               </Button>
             </>
           ) : (
@@ -101,7 +96,7 @@ function SessionRow({
               onClick={() => setConfirming(true)}
             >
               <Trash2 className="size-3" />
-              Revoke
+              {t('account.sessions.revoke')}
             </Button>
           )}
         </div>
@@ -115,9 +110,9 @@ function SessionRow({
           <p className="truncate text-sm font-medium">{label}</p>
         </div>
         <ListingItemMeta>
-          <span className="break-all">{session.ip_address ?? 'Unknown IP'}</span>
-          {session.created_at && <span>Signed in {fmt(session.created_at)}</span>}
-          {session.last_used_at && <span>Last active {fmt(session.last_used_at)}</span>}
+          <span className="break-all">{session.ip_address ?? t('account.sessions.unknownIp')}</span>
+          {session.created_at && <span>{t('account.sessions.signedIn', { date: formatDateTime(session.created_at, 'dateNumeric') })}</span>}
+          {session.last_used_at && <span>{t('account.sessions.lastActive', { date: formatDateTime(session.last_used_at, 'dateNumeric') })}</span>}
         </ListingItemMeta>
       </div>
     </ListingItemCard>
@@ -125,6 +120,7 @@ function SessionRow({
 }
 
 export default function AccountSessionsPage() {
+  const { t } = useTranslation()
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const { logout } = useAuth()
@@ -139,10 +135,10 @@ export default function AccountSessionsPage() {
   const revokeMutation = useMutation({
     mutationFn: (uuid: string) => revokeSession(uuid),
     onSuccess: () => {
-      showSuccess('Session revoked')
+      showSuccess(t('account.sessions.revoked'))
       queryClient.invalidateQueries({ queryKey: ['account', 'sessions'] })
     },
-    onError: (err) => showError(err, 'Could not revoke session'),
+    onError: (err) => showError(err, t('account.sessions.revokeError')),
   })
 
   // DELETE /account/sessions calls RevokeAllSessions, which revokes EVERY
@@ -156,7 +152,7 @@ export default function AccountSessionsPage() {
   const revokeAllMutation = useMutation({
     mutationFn: revokeAllSessions,
     onSuccess: async () => {
-      showSuccess('Signed out on every device')
+      showSuccess(t('account.sessions.revokeAll.success'))
       setConfirmingAll(false)
       queryClient.removeQueries({ queryKey: ['account'] })
       try {
@@ -167,17 +163,17 @@ export default function AccountSessionsPage() {
       }
       navigate('/login', { replace: true })
     },
-    onError: (err) => showError(err, 'Could not sign out everywhere'),
+    onError: (err) => showError(err, t('account.sessions.revokeAll.error')),
   })
 
   // Spares this browser's own session (UIX-115).
   const revokeOthersMutation = useMutation({
     mutationFn: revokeOtherSessions,
     onSuccess: () => {
-      showSuccess('Signed out on your other devices')
+      showSuccess(t('account.sessions.revokeOthers.success'))
       queryClient.invalidateQueries({ queryKey: ['account', 'sessions'] })
     },
-    onError: (err) => showError(err, 'Could not sign out your other devices'),
+    onError: (err) => showError(err, t('account.sessions.revokeOthers.error')),
   })
 
   const revokeAllAction = sessions.length > 0 ? (
@@ -190,7 +186,7 @@ export default function AccountSessionsPage() {
           disabled={revokeOthersMutation.isPending}
           onClick={() => revokeOthersMutation.mutate()}
         >
-          {revokeOthersMutation.isPending ? 'Signing out…' : 'Sign out other devices'}
+          {revokeOthersMutation.isPending ? t('account.sessions.signingOut') : t('account.sessions.revokeOthers.action')}
         </Button>
       )}
       <Button
@@ -199,25 +195,25 @@ export default function AccountSessionsPage() {
         className="h-9 sm:h-7 w-full text-xs text-destructive hover:text-destructive sm:w-auto"
         onClick={() => setConfirmingAll(true)}
       >
-        Sign out everywhere
+        {t('account.sessions.revokeAll.action')}
       </Button>
     </div>
   ) : undefined
 
   return (
-    <AccountLayout title="Sessions">
+    <AccountLayout title={t('account.sessions.title')}>
       <SettingsCard
-        title="Active sign-ins"
-        description="Devices and browsers currently signed in to your account."
+        title={t('account.sessions.cardTitle')}
+        description={t('account.sessions.cardDescription')}
         icon={Monitor}
         action={revokeAllAction}
       >
         <div className="space-y-4">
-          {isLoading && <ListSkeleton rows={3} label="Loading sessions…" />}
+          {isLoading && <ListSkeleton rows={3} label={t('account.sessions.loading')} />}
           {!isLoading && sessions.length === 0 && (
             <div className="flex flex-col items-center gap-3 py-8 text-center">
               <Monitor className="size-8 text-muted-foreground/50" />
-              <p className="text-sm text-muted-foreground">No active sessions found.</p>
+              <p className="text-sm text-muted-foreground">{t('account.sessions.empty')}</p>
             </div>
           )}
           {!isLoading && sessions.length > 0 && (
@@ -241,21 +237,17 @@ export default function AccountSessionsPage() {
       <Dialog open={confirmingAll} onOpenChange={(open) => { if (!open) setConfirmingAll(false) }}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Sign out everywhere?</DialogTitle>
-            <DialogDescription>
-              This ends every session on your account — including this one, on this device.
-              Apps you have connected will also need you to sign in again. You will be returned
-              to the sign-in page.
-            </DialogDescription>
+            <DialogTitle>{t('account.sessions.revokeAll.confirmTitle')}</DialogTitle>
+            <DialogDescription>{t('account.sessions.revokeAll.confirmDescription')}</DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button variant="ghost" onClick={() => setConfirmingAll(false)}>Cancel</Button>
+            <Button variant="ghost" onClick={() => setConfirmingAll(false)}>{t('common.actions.cancel')}</Button>
             <Button
               variant="destructive"
               disabled={revokeAllMutation.isPending}
               onClick={() => revokeAllMutation.mutate()}
             >
-              {revokeAllMutation.isPending ? 'Signing out…' : 'Sign out everywhere'}
+              {revokeAllMutation.isPending ? t('account.sessions.signingOut') : t('account.sessions.revokeAll.action')}
             </Button>
           </DialogFooter>
         </DialogContent>

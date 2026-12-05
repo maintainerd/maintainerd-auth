@@ -6,6 +6,7 @@
  * same defaults and symbol set — so the live checklist matches what the schema
  * actually enforces.
  */
+import i18n from '@/i18n'
 import type { PasswordConfigPublic } from '@/services/api/tenants/types'
 
 // Keep this identical to the symbol matcher in buildPasswordValidation.
@@ -22,22 +23,22 @@ export function buildPasswordRules(password: string, config?: PasswordConfigPubl
   const passwordLength = Array.from(password).length
 
   const rules: PasswordRule[] = [
-    { label: `At least ${minLen} characters`, met: passwordLength >= minLen },
+    { label: i18n.t('components.passwordRules.minLength', { min: minLen }), met: passwordLength >= minLen },
   ]
   if (maxLen > 0) {
-    rules.push({ label: `No more than ${maxLen} characters`, met: passwordLength <= maxLen })
+    rules.push({ label: i18n.t('components.passwordRules.maxLength', { max: maxLen }), met: passwordLength <= maxLen })
   }
   if (config?.require_uppercase) {
-    rules.push({ label: 'One uppercase letter', met: /[A-Z]/.test(password) })
+    rules.push({ label: i18n.t('components.passwordRules.uppercase'), met: /[A-Z]/.test(password) })
   }
   if (config?.require_lowercase) {
-    rules.push({ label: 'One lowercase letter', met: /[a-z]/.test(password) })
+    rules.push({ label: i18n.t('components.passwordRules.lowercase'), met: /[a-z]/.test(password) })
   }
   if (config?.require_number) {
-    rules.push({ label: 'One number', met: /[0-9]/.test(password) })
+    rules.push({ label: i18n.t('components.passwordRules.number'), met: /[0-9]/.test(password) })
   }
   if (config?.require_symbol) {
-    rules.push({ label: 'One special character', met: PASSWORD_SYMBOL_REGEX.test(password) })
+    rules.push({ label: i18n.t('components.passwordRules.symbol'), met: PASSWORD_SYMBOL_REGEX.test(password) })
   }
   return rules
 }

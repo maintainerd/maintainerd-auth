@@ -6,7 +6,7 @@
 |---|---|
 | **Status** | Implemented. RabbitMQ broker arm is **inert until `RABBITMQ_URL` is set** (cleanly no-ops); webhook arm works independently. |
 | **Code** | `internal/event` (outbox, relay, write gate, RabbitMQ publisher, AMQP, retention, config/route APIs); wired in `internal/app/services.go`; broker filter in `internal/event/deliver_broker.go` |
-| **Endpoints** | Control port `:8080`, `/api/v1`: `GET /event-types`, `GET|PUT /tenant-event-types`, `GET|POST|PUT|DELETE /event-routes` (all require `webhook-endpoint:*` permissions) |
+| **Endpoints** | Control port `:8080`, `/api/v1`: `GET /event-types`, `GET|PUT /tenant-event-types`, `GET|POST|PUT|DELETE /event-routes` (event routes require `event-route:*`, event types `webhook-endpoint:read` or `event-route:read`, tenant event-type switches `webhook-endpoint:*`) |
 | **Storage** | `integration_event_outbox`, `event_types`, `tenant_event_types`, `event_routes` (migrations 074, 078, 079, 080) |
 | **Config** | `RABBITMQ_URL` (env; unset = broker disabled). Per-tenant: event-type master switch + per-type broker routes. No `RABBITMQ_EXCHANGE` / `RABBITMQ_TLS` env vars exist. |
 
@@ -109,14 +109,14 @@ All under control port `:8080`, prefix `/api/v1` (`internal/server/router.go:105
 
 | Method & path | Permission | Purpose |
 |---|---|---|
-| `GET /event-types` | `webhook-endpoint:read` | List active event types for the tenant |
+| `GET /event-types` | `webhook-endpoint:read` or `event-route:read` | List active event types for the tenant |
 | `GET /tenant-event-types` | `webhook-endpoint:read` | Get per-tenant master-switch config |
 | `PUT /tenant-event-types` | `webhook-endpoint:update` | Enable/disable a type for the tenant. Body: `{ "event_type_uuid": "...", "enabled": bool }` |
-| `GET /event-routes` | `webhook-endpoint:read` | List the tenant's broker routes |
-| `GET /event-routes/{event_route_uuid}` | `webhook-endpoint:read` | Get one route |
-| `POST /event-routes` | `webhook-endpoint:create` | Enable a broker route. Body: `{ "event_type_uuid": "..." }`; `channel` is always `rabbitmq` (`service_event_route.go`) |
-| `PUT /event-routes/{event_route_uuid}` | `webhook-endpoint:update` | Toggle `enabled` |
-| `DELETE /event-routes/{event_route_uuid}` | `webhook-endpoint:delete` | Remove a route |
+| `GET /event-routes` | `event-route:read` | List the tenant's broker routes |
+| `GET /event-routes/{event_route_uuid}` | `event-route:read` | Get one route |
+| `POST /event-routes` | `event-route:create` | Enable a broker route. Body: `{ "event_type_uuid": "..." }`; `channel` is always `rabbitmq` (`service_event_route.go`) |
+| `PUT /event-routes/{event_route_uuid}` | `event-route:update` | Toggle `enabled` |
+| `DELETE /event-routes/{event_route_uuid}` | `event-route:delete` | Remove a route |
 
 ### Storage
 
@@ -148,7 +148,7 @@ There is **no** `RABBITMQ_EXCHANGE` or `RABBITMQ_TLS` variable — the exchange 
 - **Publisher confirms + mandatory.** Publishes block on broker ack and flag unroutable messages (`amqp.go:97-113,137-143`); a nack/return leaves the outbox row unpublished for safe re-claim, so a broker crash before persistence never silently loses an event while the row is marked published.
 - **Exactly-once insert, at-least-once delivery.** The outbox row is written in the business transaction (no dual-write gap). Delivery is at-least-once and unordered; consumers **must** dedup on `event_id`. Per-arm decoupling prevents duplicate webhook fan-out during a broker outage (`relay.go:117-124`).
 - **Concurrency safety.** `FOR UPDATE SKIP LOCKED` + a 5-minute claim visibility timeout make the relay safe to run in multiple replicas without double-delivery (`repository_outbox.go:64-79`).
-- **Authorization.** All config/route mutations require `webhook-endpoint:*` permissions and are tenant-scoped via JWT + tenant-context middleware (`routes.go`), so one tenant cannot read or route another tenant's events.
+- **Authorization.** Event routes require their own `event-route:create`/`read`/`update`/`delete` permissions (seeded to super-admin, D10); event-type config requires `webhook-endpoint:*` and are tenant-scoped via JWT + tenant-context middleware (`routes.go`), so one tenant cannot read or route another tenant's events.
 - **Tenant isolation on publish.** Every message body carries `tenant_id`; consumers on the shared exchange must filter by it.
 
 ## Related

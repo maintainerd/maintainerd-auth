@@ -20,7 +20,7 @@ func ConfigRoute(
 		r.Use(middleware.UserContextMiddleware(userService, appCache))
 		r.Use(middleware.OptionalMiddleware(rateLimitMiddleware...))
 
-		r.With(middleware.PermissionMiddleware([]string{"webhook-endpoint:read"})).
+		r.With(middleware.PermissionMiddleware([]string{"webhook-endpoint:read", "event-route:read"})).
 			Get("/", configHandler.ListEventTypes)
 	})
 
@@ -41,19 +41,19 @@ func ConfigRoute(
 		r.Use(middleware.UserContextMiddleware(userService, appCache))
 		r.Use(middleware.OptionalMiddleware(rateLimitMiddleware...))
 
-		r.With(middleware.PermissionMiddleware([]string{"webhook-endpoint:read"})).
+		r.With(middleware.PermissionMiddleware([]string{"event-route:read"})).
 			Get("/", managementHandler.ListEventRoutes)
 
-		r.With(middleware.PermissionMiddleware([]string{"webhook-endpoint:read"})).
+		r.With(middleware.PermissionMiddleware([]string{"event-route:read"})).
 			Get("/{event_route_uuid}", managementHandler.GetEventRoute)
 
-		r.With(middleware.PermissionMiddleware([]string{"webhook-endpoint:create"}), middleware.RequireStepUp).
+		r.With(middleware.PermissionMiddleware([]string{"event-route:create"}), middleware.RequireStepUp).
 			Post("/", managementHandler.CreateEventRoute)
 
-		r.With(middleware.PermissionMiddleware([]string{"webhook-endpoint:update"}), middleware.RequireStepUp).
+		r.With(middleware.PermissionMiddleware([]string{"event-route:update"}), middleware.RequireStepUp).
 			Put("/{event_route_uuid}", managementHandler.UpdateEventRoute)
 
-		r.With(middleware.PermissionMiddleware([]string{"webhook-endpoint:delete"}), middleware.RequireStepUp).
+		r.With(middleware.PermissionMiddleware([]string{"event-route:delete"}), middleware.RequireStepUp).
 			Delete("/{event_route_uuid}", managementHandler.DeleteEventRoute)
 	})
 }

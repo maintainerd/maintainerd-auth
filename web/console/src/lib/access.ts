@@ -49,6 +49,8 @@ const RULES: Rule[] = [
   ...crud("/policies", "policy"),
   ["/permissions", { any: ["permission:read"] }],
   ...crud("/webhooks", "webhook-endpoint"),
+  // Event routes have their own permissions (D10); event types are readable with either.
+  ["/events", { any: ["webhook-endpoint:read", "event-route:read"] }],
   ["/security/keys", { any: ["security:rotate-keys"], rootOnly: true }],
   ["/security/*", { any: ["security-setting:read", "ip-restriction-rule:read"] }],
   ...crud("/branding/templates", "branding"),

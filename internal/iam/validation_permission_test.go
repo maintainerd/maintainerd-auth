@@ -65,7 +65,7 @@ func TestPermissionCreateRequestDto_Validate(t *testing.T) {
 		for _, name := range []string{
 			"tenant:delete", "tenant:create", "user:delete", "role:update",
 			"permission:create", "client:secret:read", "public:login",
-			"account:user:read:self", "system:read",
+			"account:user:read:self", "system:read", "event-route:delete",
 		} {
 			d := valid
 			d.Name = name

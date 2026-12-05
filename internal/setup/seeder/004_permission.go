@@ -362,6 +362,13 @@ func defaultPermissions(tenantID, apiID int64) []model.Permission {
 		newPermission("webhook-endpoint:update", "Update webhook endpoint", tenantID, apiID),
 		newPermission("webhook-endpoint:delete", "Delete webhook endpoint", tenantID, apiID),
 
+		// Event Routes (broker delivery of integration events; least privilege
+		// apart from webhook endpoints, D10)
+		newPermission("event-route:read", "Read event routes and the event types they route", tenantID, apiID),
+		newPermission("event-route:create", "Create event route", tenantID, apiID),
+		newPermission("event-route:update", "Update event route", tenantID, apiID),
+		newPermission("event-route:delete", "Delete event route", tenantID, apiID),
+
 		// Workload Identity Federations (keyless external workload auth: K8s, GitHub Actions, GitLab CI)
 		newPermission("workload-identity-federation:read", "Read workload identity federations", tenantID, apiID),
 		newPermission("workload-identity-federation:create", "Create workload identity federation", tenantID, apiID),

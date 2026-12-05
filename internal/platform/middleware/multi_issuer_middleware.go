@@ -145,6 +145,11 @@ func MultiIssuerAuthMiddleware(
 				return
 			}
 
+			// No API route accepts an upstream token: each re-runs JWTAuthMiddleware,
+			// which takes only auth-issued tokens. Upstream tokens reach the API
+			// through RFC 8693 exchange. See
+			// docs/adr/0004-upstream-idp-tokens-via-token-exchange.md.
+			//
 			// Keyed by (issuer, audiences): the unverified aud only picks which
 			// tenant's IdP verifies the token; resolvePrincipal re-checks it.
 			key := iss + "\n" + strings.Join(auds, "\n")

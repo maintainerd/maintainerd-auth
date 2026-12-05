@@ -219,7 +219,7 @@ func TestRouteAuthz_InternalRoutesAuthenticate(t *testing.T) {
 			continue
 		}
 		if why, ok := exceptions[e.method+" "+e.path]; ok {
-			if why == "" || !(e.has("requireSelfAudience") || e.has("RequireManagementClient")) {
+			if why == "" || (!e.has("requireSelfAudience") && !e.has("RequireManagementClient")) {
 				t.Errorf("%s %s: exception without its stand-in guard: %v", e.method, e.path, e.mws)
 			}
 			continue

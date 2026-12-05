@@ -40,7 +40,7 @@ func TestOutboundDialGuards_ShareOneDenylist(t *testing.T) {
 			if guard {
 				found[fn.Name.Name] = true
 				if !callsSelector(fn.Body, "security", "IsDisallowedOutbound") && !callsSelector(fn.Body, "security", "DialOutbound") &&
-					!(f.ast.Name.Name == "security" && callsIdent(fn.Body, "IsDisallowedOutbound")) {
+					(f.ast.Name.Name != "security" || !callsIdent(fn.Body, "IsDisallowedOutbound")) {
 					t.Errorf("%s: dial guard %s does not use security.IsDisallowedOutbound", f.path, fn.Name.Name)
 				}
 			}

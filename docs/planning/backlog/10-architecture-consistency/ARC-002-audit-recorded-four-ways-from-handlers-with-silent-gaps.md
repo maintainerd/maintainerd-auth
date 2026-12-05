@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (open: audit as a required service dependency with a typed `Change{Before,After}` written in the unit of work, rows 1–7 and 11–16 moving into services, and the `security.LogSecurityEvent` channel, row 17) |
+| Status | 🟨 Partial (done: typed `auditlog.Recorder` with `Change{Before,After}`, required by the workload-identity-federation and invite services. Open: rows 1–4, 6, 11–17 still audit from handlers or not at all, the in-transaction write, and the gRPC interceptor as a backstop only) |
 | Type | Security-relevant design · Consistency |
 | Severity | High |
 | Confidence | Confirmed |
@@ -87,5 +87,22 @@ Commit 56e18231. Enforcement only; no audit path moved.
 - Why not more: moving audit into services means a required `Auditor` constructor argument on ~20 services plus a typed `Change` design; that is one decision (the Change shape, redaction) and then ARC-012-sized constructor churn. Rows 12–16 already have a floor row through `auditlog.Backstop` (PLT-013).
 
 **Tests:** tests/arch.
+
+**DB:** none
+
+## Fix 2026-12-05
+Commits 752c00ad, dfa50c4e, e5455d5d (branch `arc-group-1`). This is the first step of "audit as a required service dependency".
+- New `auditlog.Recorder` (`internal/auditlog/recorder.go`). `NewRecorder` refuses a nil logger. `Record(ctx, Event)` writes a typed `Change{Before, After}`: each side is a snapshot the service builds from non-secret fields. The actor comes from the verified request context, and a non-nil `Err` records `failure` without the error text.
+- Row 7 (workload identity federation) is done. `NewWorkloadIdentityFederationService(WorkloadIdentityFederationDeps)` requires `Audit` and returns an error without it. `Create`/`Update`/`Delete` record their own rows: create keeps today's failure row, named by the requested name. The handler no longer imports `auditlog` and has no `SetAuditLogger`.
+- Row 5 (invite) is done. `NewInviteService(InviteServiceDeps)` requires `Audit`. `SendInvite`/`ResendInvite`/`RevokeInvite` record on success, as the handler did, so a refused call still gets only the route backstop's floor row. `SendMemberInvite` (tenant member path) records nothing, as before. The handler no longer imports `auditlog`.
+- Row 8: the `h.wif` and `h.invite` `SetAuditLogger` calls in `internal/server/handlers.go` are gone. The audit logger and recorder are built once in `internal/app/services.go`.
+- **Audit content changes:**
+  - A WIF update row now carries `{"before":…,"after":…}`, where it used to carry the flat after-snapshot. Create carries `{"after":…}` and delete carries `{"before":…}`; both used to be flat. The snapshot keys are the same.
+  - An invite resend row carries `{"after":{"invite_id":…}}` instead of `{"update":{"invite_id":…}}`.
+  - WIF CRUD over **gRPC** now also writes this detailed row, next to the interceptor's floor row. This is additive, and it is the point of moving audit into the service. Invite has no gRPC surface.
+- shortcut: the row is written right after the repository write, not inside the same transaction. The WIF and invite services have no unit of work, and `ManagementAuditLogger` writes through its own repository. Upgrade when the logger can take a tx-bound repository (the secpolicy pattern).
+- Left: iam ×5, client, tenant ×2, user ×7, idp ×3 and mfa handlers (the `TestHandlersDoNotWriteAudit` allow-list, now 19); rows 11–16 detailed rows (the backstop still writes a floor row); row 17 `LogSecurityEvent`; the interceptor becoming a pure backstop. Each domain follows the same recipe: add `Audit *auditlog.Recorder` to its deps, record in the service, and delete the handler's `logAudit`.
+
+**Tests:** `TestNewRecorder_RequiresALogger` and `TestRecorder_Record` (auditlog): change encoding, one-sided change, failure without payload or user, unencodable snapshot, failed write. `TestWorkloadFederation_ServiceRecordsAudit` (federation): before/after on update, delete, a failed delete, and the nil-recorder refusal. The failed-create case is added to `TestWorkloadFederation_IssuedAudienceMustBeALinkedAPI`. `TestInviteService_RevokeInvite_AllowsPending` now asserts the row; `…_LosesRaceToAcceptance` asserts that none is written. New `TestNewInviteService_RequiresAnAuditRecorder`. `tests/arch`: `TestHandlersDoNotWriteAudit` allow-list −2; the setter-injection allow-list −2 (`WorkloadIdentityFederationHandler.SetAuditLogger`, `InviteHandler.SetAuditLogger`). Unit: auditlog, federation, invite, app, server, tests/arch.
 
 **DB:** none

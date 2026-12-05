@@ -1,3 +1,4 @@
+import i18n from '@/i18n'
 import type { BrandingLayout, BrandingMetadata } from '@/services/api/tenants/types'
 
 export const AUTH_UI_TEMPLATE_IDS = [
@@ -37,10 +38,11 @@ export const DEFAULT_AUTH_UI_TEMPLATE_PRESENTATION: AuthTemplatePresentation = {
   // Brand above the card, so the logo reads as the page's identity rather than
   // as a row inside the form. Kept in step with the backend seeder default.
   logoPlacement: 'above-form',
-  logoDetail: 'Open-source Cloud Platform',
+  // The default copy is read in the current language each time it is used.
+  get logoDetail() { return i18n.t('components.authUiTemplates.logoDetail') },
   splitShowcaseVisualStyle: 'default',
-  splitShowcaseTitle: 'Secure access for your workspace',
-  splitShowcaseSubtitle: 'Sign in with the protections, policies, and identity controls your team expects.',
+  get splitShowcaseTitle() { return i18n.t('components.authUiTemplates.splitShowcaseTitle') },
+  get splitShowcaseSubtitle() { return i18n.t('components.authUiTemplates.splitShowcaseSubtitle') },
   splitShowcaseImageUrl: '',
 }
 

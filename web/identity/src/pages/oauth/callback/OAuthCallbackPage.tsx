@@ -13,6 +13,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { AlertCircle } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
+import i18n from '@/i18n'
 import LoginLayout from '@/components/layout/LoginLayout'
 import AppLoadingScreen from '@/components/layout/AppLoadingScreen'
 import { Button } from '@/components/ui/button'
@@ -29,6 +31,7 @@ import { errorCopy as copyFor } from '@/services/api/errors'
 
 export default function OAuthCallbackPage() {
   const [searchParams] = useSearchParams()
+  const { t } = useTranslation()
   const flowTo = useFlowLink()
   const navigate = useNavigate()
   const { refreshAccount } = useAuth()
@@ -55,13 +58,13 @@ export default function OAuthCallbackPage() {
       const providerError = searchParams.get('error')
       if (providerError) {
         clearPendingOAuthFlow()
-        setError(copyFor(providerError) ?? 'The identity provider declined the sign-in request.')
+        setError(copyFor(providerError) ?? i18n.t('oauth.callback.providerDeclined'))
         return
       }
 
       if (!code || !state) {
         clearPendingOAuthFlow()
-        setError('This sign-in link is incomplete. Please start again.')
+        setError(i18n.t('oauth.callback.incomplete'))
         return
       }
 
@@ -69,7 +72,7 @@ export default function OAuthCallbackPage() {
       // a code injected by a third party has no matching stashed state.
       const flow = consumePendingOAuthFlow(state)
       if (!flow) {
-        setError('This sign-in request has expired or was already used. Please start again.')
+        setError(i18n.t('oauth.callback.expired'))
         return
       }
 
@@ -101,7 +104,7 @@ export default function OAuthCallbackPage() {
     }
 
     run().catch((err: unknown) => {
-      setError(err instanceof Error ? err.message : 'Sign-in could not be completed.')
+      setError(err instanceof Error ? err.message : i18n.t('oauth.callback.failed'))
     })
   }, [currentTenant, navigate, refreshAccount, searchParams])
 
@@ -122,7 +125,7 @@ export default function OAuthCallbackPage() {
 
           <div className="space-y-4">
             <Button className="w-full" onClick={() => navigate(flowTo('/login'), { replace: true })}>
-              Back to sign in
+              {t('common.actions.backToSignIn')}
             </Button>
           </div>
         </div>

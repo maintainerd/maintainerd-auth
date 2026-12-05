@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import { AlertCircle, Trash2 } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
+import i18n from '@/i18n'
 import { ListSkeleton } from '@/components/details'
 import AccountLayout from '@/components/layout/AccountLayout'
 import { Button } from '@/components/ui/button'
@@ -9,6 +11,7 @@ import { useToast } from '@/hooks/useToast'
 import { describeScope } from '@/lib/scopes'
 
 export default function OAuthGrantsPage() {
+  const { t } = useTranslation()
   const { showError, showSuccess } = useToast()
   const [grants, setGrants] = useState<OAuthConsentGrant[]>([])
   const [loading, setLoading] = useState(true)
@@ -21,7 +24,7 @@ export default function OAuthGrantsPage() {
     try {
       setGrants(await listOAuthConsentGrants())
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load connected applications.')
+      setError(err instanceof Error ? err.message : i18n.t('oauth.grants.loadFailed'))
     } finally {
       setLoading(false)
     }
@@ -36,7 +39,7 @@ export default function OAuthGrantsPage() {
     try {
       await revokeOAuthConsentGrant(grantId)
       setGrants((items) => items.filter((item) => item.consent_grant_id !== grantId))
-      showSuccess('Access revoked')
+      showSuccess(t('oauth.grants.revoked'))
     } catch (err) {
       showError(err)
     } finally {
@@ -46,11 +49,11 @@ export default function OAuthGrantsPage() {
 
   return (
     // Part of the account area, with its nav, not a sign-in screen (UIX-115).
-    <AccountLayout title="Connected apps">
+    <AccountLayout title={t('loginPages.oauth-grants-list.title')}>
       <div className="flex flex-col gap-6">
-        <p className="text-sm text-muted-foreground">Review applications you have authorized.</p>
+        <p className="text-sm text-muted-foreground">{t('loginPages.oauth-grants-list.subtitle')}</p>
 
-        {loading && <ListSkeleton rows={2} label="Loading…" />}
+        {loading && <ListSkeleton rows={2} label={t('common.status.loading')} />}
 
         {error && (
           <div role="alert" className="flex items-start gap-2.5 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
@@ -61,7 +64,7 @@ export default function OAuthGrantsPage() {
 
         {!loading && !error && grants.length === 0 && (
           <p className="rounded-md border p-4 text-center text-sm text-muted-foreground">
-            No connected applications.
+            {t('oauth.grants.empty')}
           </p>
         )}
 
@@ -84,7 +87,7 @@ export default function OAuthGrantsPage() {
                   size="sm"
                   onClick={() => revoke(grant.consent_grant_id)}
                   disabled={revoking === grant.consent_grant_id}
-                  aria-label={`Revoke access for ${grant.client_name}`}
+                  aria-label={t('oauth.grants.revokeLabel', { client: grant.client_name })}
                 >
                   <Trash2 className="size-4" />
                 </Button>

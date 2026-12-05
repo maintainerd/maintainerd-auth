@@ -1,6 +1,7 @@
 import { Controller, useForm } from 'react-hook-form'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Globe } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import AccountLayout from '@/components/layout/AccountLayout'
 import { SettingsCard } from '@/components/card'
 import { Button } from '@/components/ui/button'
@@ -22,6 +23,7 @@ function toForm(settings: UserSettings): PreferencesForm {
 }
 
 export default function AccountSettingsPage() {
+  const { t } = useTranslation()
   const { data: settings, isLoading } = useQuery({
     queryKey: ['account', 'settings'],
     queryFn: fetchUserSettings,
@@ -29,8 +31,8 @@ export default function AccountSettingsPage() {
 
   if (isLoading) {
     return (
-      <AccountLayout title="Preferences">
-        <p className="text-sm text-muted-foreground">Loading preferences…</p>
+      <AccountLayout title={t('account.settings.title')}>
+        <p className="text-sm text-muted-foreground">{t('account.settings.loading')}</p>
       </AccountLayout>
     )
   }
@@ -39,6 +41,7 @@ export default function AccountSettingsPage() {
 }
 
 function PreferencesFormInner({ initial }: { initial: UserSettings }) {
+  const { t } = useTranslation()
   const queryClient = useQueryClient()
   const { showError, showSuccess } = useToast()
   const { control, handleSubmit, reset, formState: { isDirty } } = useForm<PreferencesForm>({
@@ -55,18 +58,18 @@ function PreferencesFormInner({ initial }: { initial: UserSettings }) {
     },
     onSuccess: (_result, variables) => {
       reset(variables)
-      showSuccess('Preferences saved')
+      showSuccess(t('account.settings.saved'))
       queryClient.invalidateQueries({ queryKey: ['account', 'settings'] })
     },
-    onError: (err) => showError(err, 'Could not save preferences'),
+    onError: (err) => showError(err, t('account.settings.saveError')),
   })
 
   return (
-    <AccountLayout title="Preferences">
+    <AccountLayout title={t('account.settings.title')}>
       <form onSubmit={handleSubmit((data) => saveMutation.mutate(data))} className="grid gap-6">
         <SettingsCard
-          title="Localization"
-          description="Your timezone and language preferences."
+          title={t('account.settings.localization.title')}
+          description={t('account.settings.localization.description')}
           icon={Globe}
         >
           <div className="grid gap-4 sm:grid-cols-2">
@@ -75,8 +78,8 @@ function PreferencesFormInner({ initial }: { initial: UserSettings }) {
               name="timezone"
               render={({ field }) => (
                 <FormSelectField
-                  label="Timezone"
-                  placeholder="Select timezone"
+                  label={t('account.settings.localization.timezone')}
+                  placeholder={t('account.settings.localization.timezonePlaceholder')}
                   options={timezoneOptions}
                   value={field.value}
                   onValueChange={field.onChange}
@@ -88,8 +91,8 @@ function PreferencesFormInner({ initial }: { initial: UserSettings }) {
               name="language"
               render={({ field }) => (
                 <FormSelectField
-                  label="Language"
-                  placeholder="Select language"
+                  label={t('account.settings.localization.language')}
+                  placeholder={t('account.settings.localization.languagePlaceholder')}
                   options={languageOptions}
                   value={field.value}
                   onValueChange={field.onChange}
@@ -101,10 +104,10 @@ function PreferencesFormInner({ initial }: { initial: UserSettings }) {
 
         <div className="flex justify-end gap-2">
           <Button type="button" variant="outline" disabled={!isDirty || saveMutation.isPending} onClick={() => reset()}>
-            Cancel
+            {t('common.actions.cancel')}
           </Button>
           <Button type="submit" disabled={!isDirty || saveMutation.isPending}>
-            {saveMutation.isPending ? 'Saving…' : 'Save preferences'}
+            {saveMutation.isPending ? t('common.actions.saving') : t('account.settings.save')}
           </Button>
         </div>
       </form>

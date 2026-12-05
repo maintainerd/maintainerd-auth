@@ -1,5 +1,6 @@
 import { useNavigate } from 'react-router-dom'
 import { Compass } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { StatusMessage } from '@/components/feedback/StatusMessage'
 import LoginLayout from '@/components/layout/LoginLayout'
@@ -10,15 +11,16 @@ import LoginLayout from '@/components/layout/LoginLayout'
  */
 const NotFoundPage = () => {
   const navigate = useNavigate()
+  const { t } = useTranslation()
 
   return (
     <LoginLayout>
       <StatusMessage
         icon={Compass}
-        title="Page not found"
-        description="The page you're looking for doesn't exist or may have moved."
+        title={t('loginPages.not-found.title')}
+        description={t('loginPages.not-found.subtitle')}
       >
-        <Button onClick={() => navigate('/login', { replace: true })}>Back to sign in</Button>
+        <Button onClick={() => navigate('/login', { replace: true })}>{t('common.actions.backToSignIn')}</Button>
       </StatusMessage>
     </LoginLayout>
   )

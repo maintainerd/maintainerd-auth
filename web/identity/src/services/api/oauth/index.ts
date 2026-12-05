@@ -28,7 +28,7 @@ export async function authorizeOAuth(queryString: string): Promise<OAuthAuthoriz
   // After an in-place step-up the session cookie already holds the elevated
   // (acr=2, fresh auth_time) token (UIX-103, UIX-114).
   const response = await get<ApiResponse<OAuthAuthorizeResult>>(endpoint)
-  return unwrap(response, 'authorize OAuth request')
+  return unwrap(response, 'authorizeOAuthRequest')
 }
 
 /**
@@ -63,20 +63,20 @@ export async function exchangeAuthorizationCode(params: {
 export async function fetchOAuthConnections(clientId: string): Promise<OAuthConnections> {
   const params = new URLSearchParams({ client_id: clientId })
   const response = await get<ApiResponse<OAuthConnections>>(`${BASE}/connections?${params.toString()}`)
-  return unwrap(response, 'fetch OAuth connections')
+  return unwrap(response, 'fetchOAuthConnections')
 }
 
 /** A client's public name (GET /client), for copy that names the app (UIX-105). */
 export async function fetchClientName(clientId: string): Promise<string> {
   const params = new URLSearchParams({ client_id: clientId })
   const response = await get<ApiResponse<{ name: string; display_name?: string }>>(`/client?${params.toString()}`)
-  const client = unwrap(response, 'fetch client')
+  const client = unwrap(response, 'fetchClient')
   return client.display_name || client.name
 }
 
 export async function fetchOAuthConsentChallenge(challengeId: string): Promise<OAuthConsentChallenge> {
   const response = await get<ApiResponse<OAuthConsentChallenge>>(`${BASE}/consent/${encodeURIComponent(challengeId)}`)
-  return unwrap(response, 'fetch OAuth consent challenge')
+  return unwrap(response, 'fetchOAuthConsentChallenge')
 }
 
 export async function submitOAuthConsent(challengeId: string, approved: boolean): Promise<OAuthConsentDecisionResult> {
@@ -84,29 +84,29 @@ export async function submitOAuthConsent(challengeId: string, approved: boolean)
     challenge_id: challengeId,
     approved,
   })
-  return unwrap(response, 'submit OAuth consent')
+  return unwrap(response, 'submitOAuthConsent')
 }
 
 export async function listOAuthConsentGrants(): Promise<OAuthConsentGrant[]> {
   const response = await get<ApiResponse<OAuthConsentGrant[]>>(`${BASE}/consent/grants`)
-  return unwrap(response, 'list OAuth consent grants')
+  return unwrap(response, 'listOAuthConsentGrants')
 }
 
 export async function revokeOAuthConsentGrant(grantId: string): Promise<void> {
   const response = await deleteRequest<ApiResponse<void>>(`${BASE}/consent/grants/${encodeURIComponent(grantId)}`)
-  assertSuccess(response, 'revoke OAuth consent grant')
+  assertSuccess(response, 'revokeOAuthConsentGrant')
 }
 
 /** What a pending device code would authorize, before Approve (UIX-108). */
 export async function lookupOAuthDevice(userCode: string): Promise<OAuthPendingRequest> {
   const response = await get<ApiResponse<OAuthPendingRequest>>(`${BASE}/device/lookup?${new URLSearchParams({ user_code: userCode })}`)
-  return unwrap(response, 'look up OAuth device request')
+  return unwrap(response, 'lookUpOAuthDeviceRequest')
 }
 
 /** A pending CIBA request with the server's binding message (UIX-108). */
 export async function lookupOAuthCIBA(authReqId: string): Promise<OAuthPendingRequest> {
   const response = await get<ApiResponse<OAuthPendingRequest>>(`${BASE}/ciba/lookup?${new URLSearchParams({ auth_req_id: authReqId })}`)
-  return unwrap(response, 'look up OAuth CIBA request')
+  return unwrap(response, 'lookUpOAuthCIBARequest')
 }
 
 export async function approveOAuthDevice(userCode: string): Promise<void> {
@@ -115,7 +115,7 @@ export async function approveOAuthDevice(userCode: string): Promise<void> {
     formBody({ user_code: userCode }),
     { headers: FORM_HEADERS },
   )
-  assertSuccess(response, 'approve OAuth device request')
+  assertSuccess(response, 'approveOAuthDeviceRequest')
 }
 
 export async function denyOAuthDevice(userCode: string): Promise<void> {
@@ -124,7 +124,7 @@ export async function denyOAuthDevice(userCode: string): Promise<void> {
     formBody({ user_code: userCode }),
     { headers: FORM_HEADERS },
   )
-  assertSuccess(response, 'deny OAuth device request')
+  assertSuccess(response, 'denyOAuthDeviceRequest')
 }
 
 export async function approveOAuthCIBA(authReqId: string): Promise<void> {
@@ -133,7 +133,7 @@ export async function approveOAuthCIBA(authReqId: string): Promise<void> {
     formBody({ auth_req_id: authReqId }),
     { headers: FORM_HEADERS },
   )
-  assertSuccess(response, 'approve OAuth CIBA request')
+  assertSuccess(response, 'approveOAuthCIBARequest')
 }
 
 export async function denyOAuthCIBA(authReqId: string): Promise<void> {
@@ -142,7 +142,7 @@ export async function denyOAuthCIBA(authReqId: string): Promise<void> {
     formBody({ auth_req_id: authReqId }),
     { headers: FORM_HEADERS },
   )
-  assertSuccess(response, 'deny OAuth CIBA request')
+  assertSuccess(response, 'denyOAuthCIBARequest')
 }
 
 export function oauthEndSessionURL(queryString: string): string {
@@ -155,5 +155,5 @@ export async function continueOAuth(requestId: string): Promise<OAuthAuthorizeRe
   const response = await post<ApiResponse<OAuthAuthorizeResult>>(`${BASE}/authorize/continue`, {
     request_id: requestId,
   })
-  return unwrap(response, 'continue OAuth authorize')
+  return unwrap(response, 'continueOAuthAuthorize')
 }

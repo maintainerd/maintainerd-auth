@@ -26,6 +26,8 @@ export default defineConfig({
         // so the app shell and lazily-loaded route chunks stay small.
         manualChunks: {
           'react-vendor': ['react', 'react-dom', 'react-router-dom'],
+          // The message layer (UIX-018, UIX-117): cached apart from app code.
+          'i18n-vendor': ['i18next', 'react-i18next', 'i18next-icu', 'intl-messageformat'],
         },
       },
     },

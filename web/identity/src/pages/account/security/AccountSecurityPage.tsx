@@ -1,5 +1,6 @@
 import { useNavigate } from 'react-router-dom'
 import { AtSign, KeyRound, Mail } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import AccountLayout from '@/components/layout/AccountLayout'
 import { SettingsCard } from '@/components/card'
 import { SettingsActionRow } from '@/components/settings'
@@ -14,36 +15,37 @@ import { SettingsActionRow } from '@/components/settings'
  * chrome and responsive behaviour stay identical.
  */
 export default function AccountSecurityPage() {
+  const { t } = useTranslation()
   const navigate = useNavigate()
 
   return (
-    <AccountLayout title="Security">
+    <AccountLayout title={t('account.security.title')}>
       <SettingsCard
-        title="Sign-in details"
-        description="Manage the identifiers and password used to access your account."
+        title={t('account.security.hub.title')}
+        description={t('account.security.hub.description')}
         icon={AtSign}
         contentClassName="space-y-2"
       >
         <div className="space-y-2">
           <SettingsActionRow
             icon={Mail}
-            title="Email address"
-            description="Change the email address you use for sign-in."
-            actionLabel="Change"
+            title={t('account.security.hub.email.title')}
+            description={t('account.security.hub.email.description')}
+            actionLabel={t('account.security.hub.change')}
             onAction={() => navigate('/account/security/email')}
           />
           <SettingsActionRow
             icon={AtSign}
-            title="Username"
-            description="Update the username attached to your account."
-            actionLabel="Change"
+            title={t('account.security.hub.username.title')}
+            description={t('account.security.hub.username.description')}
+            actionLabel={t('account.security.hub.change')}
             onAction={() => navigate('/account/security/username')}
           />
           <SettingsActionRow
             icon={KeyRound}
-            title="Password"
-            description="Change your password without leaving your account."
-            actionLabel="Change"
+            title={t('account.security.hub.password.title')}
+            description={t('account.security.hub.password.description')}
+            actionLabel={t('account.security.hub.change')}
             onAction={() => navigate('/account/security/password')}
           />
         </div>

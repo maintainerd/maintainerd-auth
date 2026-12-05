@@ -1,0 +1,65 @@
+{
+  "authorize": {
+    "cannotContinue": "Authorization could not continue.",
+    "errorWithDetail": "{copy} {detail}",
+    "errorWithReference": "{message} Reference: {reference}",
+    "stepUpTitle": "Two-step verification required",
+    "stepUpSubtitle": "This application asks you to confirm a second factor. Verify with one you have set up, or set one up in your account and try again.",
+    "setUpMfa": "Set up two-step verification"
+  },
+  "callback": {
+    "providerDeclined": "The identity provider declined the sign-in request.",
+    "incomplete": "This sign-in link is incomplete. Please start again.",
+    "expired": "This sign-in request has expired or was already used. Please start again.",
+    "failed": "Sign-in could not be completed."
+  },
+  "common": {
+    "approving": "Approving…",
+    "approve": "Approve",
+    "denying": "Denying…",
+    "deny": "Deny"
+  },
+  "ciba": {
+    "missing": "Authentication request is missing.",
+    "notPending": "This request is no longer pending.",
+    "failed": "The request could not be completed.",
+    "titleNamed": "Confirm sign in to {client}",
+    "bindingMessage": "Check that your other screen shows: <message>{message}</message>"
+  },
+  "consent": {
+    "submitFailed": "This request can no longer be completed.",
+    "website": "Website",
+    "privacyPolicy": "Privacy policy",
+    "termsOfService": "Terms of service",
+    "logoAlt": "{client} logo",
+    "returnedTo": "You will be returned to <host>{host}</host>",
+    "signedInAs": "Signed in as <email>{email}</email>",
+    "notYou": "Not you?",
+    "allow": "This will allow {client} to:",
+    "allowWithAudience": "This will allow {client} to use <audience>{audience}</audience> and to:",
+    "returnTo": "Return to {host}",
+    "allowButton": "Allow"
+  },
+  "device": {
+    "invalidCode": "This code is not valid or has expired. Check the code on your device.",
+    "titleNamed": "Authorize {client}",
+    "title": "Authorize this device",
+    "warning": "Only approve if you started this on your own device and it shows the code <code>{code}</code>.",
+    "scopesNamed": "{client} will be able to:",
+    "scopes": "The application will be able to:",
+    "differentCode": "Use a different code",
+    "codeLabel": "User code"
+  },
+  "endSession": {
+    "title": "Sign out?",
+    "subtitleNamed": "{client} asked to sign you out of your account.",
+    "subtitle": "An application asked to sign you out of your account.",
+    "stay": "Stay signed in"
+  },
+  "grants": {
+    "loadFailed": "Failed to load connected applications.",
+    "revoked": "Access revoked",
+    "empty": "No connected applications.",
+    "revokeLabel": "Revoke access for {client}"
+  }
+}

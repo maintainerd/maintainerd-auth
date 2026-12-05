@@ -7,6 +7,7 @@
  * public app — the domain bootstrap below is the only tenant lookup here.
  */
 
+import i18n from '@/i18n'
 import { get } from '../client'
 import { API_ENDPOINTS } from '../config'
 import type { ApiResponse } from '../types'
@@ -36,7 +37,7 @@ export async function fetchTenantBootstrap(host: string, clientId?: string): Pro
     return response.data
   }
 
-  throw new Error('Failed to bootstrap tenant from domain')
+  throw new Error(i18n.t('components.api.tenantBootstrapFailed'))
 }
 
 /**

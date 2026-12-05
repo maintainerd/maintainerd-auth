@@ -1,5 +1,6 @@
 import { Link, useSearchParams } from 'react-router-dom'
 import { useState } from 'react'
+import { Trans, useTranslation } from 'react-i18next'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Link2, CheckCircle2, AlertCircle, ArrowLeft } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -10,6 +11,7 @@ import { StatusMessage } from '@/components/feedback/StatusMessage'
 import { useFlowLink } from '@/utils/flowContext'
 
 export default function AccountLinkPage() {
+  const { t } = useTranslation()
   const [searchParams] = useSearchParams()
   const flowTo = useFlowLink()
   const token = searchParams.get('token') ?? ''
@@ -50,7 +52,7 @@ export default function AccountLinkPage() {
     },
     // Shown inline above the button, not also as a toast (UIX-111).
     onError: (error: unknown) => {
-      setErrorMsg(error instanceof Error ? error.message : 'Failed to link accounts')
+      setErrorMsg(error instanceof Error ? error.message : t('login.accountLink.linkFailed'))
     },
   })
 
@@ -60,12 +62,12 @@ export default function AccountLinkPage() {
         <StatusMessage
           icon={AlertCircle}
           tone="danger"
-          title="Invalid link"
-          description="This account link has expired or was opened in a different browser. Open it in the browser where you signed in with the provider."
+          title={t('login.accountLink.invalidTitle')}
+          description={t('login.accountLink.invalidDescription')}
         >
           <Button variant="outline" asChild>
             <Link to={flowTo('/login')}>
-              <ArrowLeft className="h-4 w-4 mr-2" />Back to sign in
+              <ArrowLeft className="h-4 w-4 mr-2" />{t('common.actions.backToSignIn')}
             </Link>
           </Button>
         </StatusMessage>
@@ -75,12 +77,12 @@ export default function AccountLinkPage() {
 
   const providerLabel = provider
     ? provider.charAt(0).toUpperCase() + provider.slice(1)
-    : 'Social'
+    : t('login.accountLink.genericProvider')
 
   if (done) {
     return (
       <LoginLayout>
-        <StatusMessage icon={CheckCircle2} tone="success" title="Accounts linked" description="Redirecting you to the app…" />
+        <StatusMessage icon={CheckCircle2} tone="success" title={t('login.accountLink.linkedTitle')} description={t('login.accountLink.linkedDescription')} />
       </LoginLayout>
     )
   }
@@ -94,28 +96,30 @@ export default function AccountLinkPage() {
           </div>
         </div>
         <h1 className="text-2xl font-bold text-center mb-2">
-          Link your {providerLabel} account
+          {t('login.accountLink.title', { provider: providerLabel })}
         </h1>
         <p className="text-center text-muted-foreground mb-8">
-          Your <span className="font-medium text-foreground">{providerLabel}</span> account
-          {link?.display_name && (
-            <>
-              {' '}(<span className="font-medium text-foreground">{link.display_name}</span>)
-            </>
-          )}{' '}
-          uses{' '}
-          {email && (
-            <>
-              <span className="font-medium text-foreground">{email}</span>{' '}
-            </>
-          )}
-          which is already registered. Sign in to confirm you own this account and link them.
+          <Trans
+            i18nKey="login.accountLink.description"
+            values={{
+              provider: providerLabel,
+              hasDisplayName: link?.display_name ? 'yes' : 'no',
+              displayName: link?.display_name ?? '',
+              hasEmail: email ? 'yes' : 'no',
+              email: email,
+            }}
+            components={{
+              provider: <span className="font-medium text-foreground" />,
+              displayName: <span className="font-medium text-foreground" />,
+              email: <span className="font-medium text-foreground" />,
+            }}
+          />
         </p>
 
         {!account ? (
           <div className="space-y-4">
             <p className="text-center text-sm text-muted-foreground">
-              You need to be signed in to confirm this link.
+              {t('login.accountLink.signInRequired')}
             </p>
             <Button className="w-full" asChild>
               <a
@@ -123,12 +127,12 @@ export default function AccountLinkPage() {
                   window.location.pathname + window.location.search,
                 )}`}
               >
-                Sign in to continue
+                {t('login.accountLink.signInToContinue')}
               </a>
             </Button>
             <div className="text-center">
               <Link to={flowTo('/login')} className="text-sm text-muted-foreground hover:text-foreground">
-                <ArrowLeft className="h-3 w-3 inline mr-1" />Back to sign in
+                <ArrowLeft className="h-3 w-3 inline mr-1" />{t('common.actions.backToSignIn')}
               </Link>
             </div>
           </div>
@@ -145,11 +149,11 @@ export default function AccountLinkPage() {
               onClick={() => linkMutation.mutate()}
               disabled={linkMutation.isPending}
             >
-              {linkMutation.isPending ? 'Linking accounts…' : `Link ${providerLabel} account`}
+              {linkMutation.isPending ? t('login.accountLink.linking') : t('login.accountLink.linkButton', { provider: providerLabel })}
             </Button>
             <div className="text-center">
               <Link to={flowTo('/login')} className="text-sm text-muted-foreground hover:text-foreground">
-                <ArrowLeft className="h-3 w-3 inline mr-1" />Cancel
+                <ArrowLeft className="h-3 w-3 inline mr-1" />{t('common.actions.cancel')}
               </Link>
             </div>
           </div>

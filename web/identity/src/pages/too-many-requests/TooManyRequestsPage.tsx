@@ -1,12 +1,14 @@
 import { useEffect, useState } from "react"
 import { Link, useLocation } from "react-router-dom"
 import { AlertTriangle } from "lucide-react"
+import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
 import { StatusMessage } from "@/components/feedback/StatusMessage"
 import LoginLayout from "@/components/layout/LoginLayout"
 import { useFlowLink } from '@/utils/flowContext'
 
 export default function TooManyRequestsPage() {
+  const { t } = useTranslation()
   const flowTo = useFlowLink()
   // The axios interceptor forwards the parsed `Retry-After` value (seconds) via
   // navigation state when the backend supplies one; we count it down so the user
@@ -28,16 +30,15 @@ export default function TooManyRequestsPage() {
       <StatusMessage
         icon={AlertTriangle}
         tone="danger"
-        title="Too many requests"
+        title={t('status.tooManyRequests.title')}
         description={
-          "You've made too many attempts in a short period." +
-          (remaining !== undefined && remaining > 0
-            ? ` Please wait ${remaining} second${remaining === 1 ? "" : "s"} before trying again.`
-            : " Please wait a moment before trying again.")
+          remaining !== undefined && remaining > 0
+            ? t('status.tooManyRequests.waitSeconds', { seconds: remaining })
+            : t('loginPages.too-many-requests.subtitle')
         }
       >
         <Button variant="outline" asChild>
-          <Link to={flowTo('/login')}>Back to sign in</Link>
+          <Link to={flowTo('/login')}>{t('common.actions.backToSignIn')}</Link>
         </Button>
       </StatusMessage>
     </LoginLayout>

@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { AppSplash } from '@/components/ui/app-splash'
 import { BrandLockup } from '@/components/brand/BrandLockup'
 import { useTenant } from '@/hooks/useTenant'
@@ -18,7 +19,8 @@ type Props = {
  * spinner and one line of text, so consecutive transition screens never
  * change design — only the message changes.
  */
-const AppLoadingScreen = ({ branding, message = 'Loading' }: Props) => {
+const AppLoadingScreen = ({ branding, message }: Props) => {
+  const { t } = useTranslation()
   const { currentTenant } = useTenant()
   const resolvedBranding = branding === undefined ? currentTenant?.branding : branding
   const companyName = resolvedBranding?.company_name || 'Maintainerd'
@@ -33,7 +35,7 @@ const AppLoadingScreen = ({ branding, message = 'Loading' }: Props) => {
 
   return (
     <AppSplash
-      message={message}
+      message={message ?? t('components.appLoadingScreen.loading')}
       lockup={
         <BrandLockup
           companyName={companyName}

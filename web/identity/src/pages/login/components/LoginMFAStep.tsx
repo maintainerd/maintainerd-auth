@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react"
+import { useTranslation } from "react-i18next"
 import { AlertCircle } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
@@ -41,13 +42,14 @@ interface LoginMFAStepProps {
  * acr=2 session so every step-up-gated action works for the whole session.
  */
 export function LoginMFAStep({ challengeToken, allowedMethods, tenantId, clientId, onVerified, onCancel, totpDigits = 6 }: LoginMFAStepProps) {
+  const { t } = useTranslation()
   const { completeMFALogin } = useAuth()
   // Errors stay in the step, not in a 5-second toast; a throttle counts down
   // and keeps the challenge on screen (UIX-107, UIX-112).
   const [error, setError] = useState<string | null>(null)
   const { secondsLeft, start: startCooldown } = useCooldown()
   const onError = (e: unknown) => {
-    setError(errorMessage(e, "Verification failed. Please try again."))
+    setError(errorMessage(e, t("login.mfa.verifyFailed")))
     if (errorCode(e) === "rate_limited") startCooldown((e as { retryAfter?: number }).retryAfter)
   }
 
@@ -105,9 +107,9 @@ export function LoginMFAStep({ challengeToken, allowedMethods, tenantId, clientI
     return (
       <div className="flex flex-col gap-4">
         <p className="text-sm text-muted-foreground">
-          MFA is required but no supported factor is available. Contact your administrator.
+          {t("login.mfa.noMethods")}
         </p>
-        <Button variant="ghost" onClick={onCancel}>Back to login</Button>
+        <Button variant="ghost" onClick={onCancel}>{t("common.actions.backToLogin")}</Button>
       </div>
     )
   }
@@ -130,12 +132,12 @@ export function LoginMFAStep({ challengeToken, allowedMethods, tenantId, clientI
       )}
       {secondsLeft > 0 && (
         <p role="status" aria-live="polite" className="text-sm text-muted-foreground">
-          You can try again in {secondsLeft} {secondsLeft === 1 ? "second" : "seconds"}.
+          {t("login.mfa.retryIn", { seconds: secondsLeft })}
         </p>
       )}
       {methods.length > 1 && (
         <div className="space-y-2">
-          <Label id="mfa-method-label">Verification method</Label>
+          <Label id="mfa-method-label">{t("login.mfa.methodLabel")}</Label>
           <div className="grid gap-2" role="radiogroup" aria-labelledby="mfa-method-label">
             {methods.map((m) => {
               const Icon = METHOD_META[m].icon
@@ -165,32 +167,32 @@ export function LoginMFAStep({ challengeToken, allowedMethods, tenantId, clientI
 
       {isWebAuthn ? (
               <p className="auth-security-panel rounded-lg border p-3 text-sm text-muted-foreground">
-          Use your passkey to continue.
+          {t("login.mfa.passkeyPrompt")}
         </p>
       ) : (
         <>
           {method === "sms" && (
             <Button type="button" variant="outline" size="sm" onClick={() => smsMutation.mutate()} disabled={smsMutation.isPending || secondsLeft > 0}>
-              {smsMutation.isPending ? "Sending…" : smsSent ? "Resend code" : "Send code to my phone"}
+              {smsMutation.isPending ? t("login.mfa.sending") : smsSent ? t("login.mfa.resendCode") : t("login.mfa.sendToPhone")}
             </Button>
           )}
           {method === "email_otp" && (
             <Button type="button" variant="outline" size="sm" onClick={() => emailOtpMutation.mutate()} disabled={emailOtpMutation.isPending || secondsLeft > 0}>
-              {emailOtpMutation.isPending ? "Sending…" : emailOtpSent ? "Resend code" : "Send code to my email"}
+              {emailOtpMutation.isPending ? t("login.mfa.sending") : emailOtpSent ? t("login.mfa.resendCode") : t("login.mfa.sendToEmail")}
             </Button>
           )}
           <div>
             <FormCodeField
               id="login-mfa-code"
-              label={numeric ? `${meta?.label} code` : (meta?.label ?? "Code")}
+              label={meta?.codeLabel ?? t("login.mfa.codeFallbackLabel")}
               numeric={numeric}
-              placeholder={numeric ? "0".repeat(codeLength) : "Enter one backup code"}
+              placeholder={numeric ? "0".repeat(codeLength) : t("login.mfa.backupCodePlaceholder")}
               value={code}
               onChange={(e) => setCode(numeric ? e.target.value.replace(/\D/g, "").slice(0, codeLength) : e.target.value)}
             />
             {method === "backup_code" && (
               <p className="text-xs text-muted-foreground">
-                Enter a single code from your saved list — each one works only once.
+                {t("login.mfa.backupCodeHint")}
               </p>
             )}
           </div>
@@ -206,16 +208,16 @@ export function LoginMFAStep({ challengeToken, allowedMethods, tenantId, clientI
           onChange={(e) => setRememberDevice(e.target.checked)}
           disabled={verifyMutation.isPending}
         />
-        Trust this device — skip verification here next time
+        {t("login.mfa.trustDevice")}
       </label>
 
       <div className="flex items-center gap-2">
         <Button type="submit" disabled={!canSubmit || secondsLeft > 0} className="flex-1">
           {verifyMutation.isPending
-            ? (isWebAuthn ? "Waiting for device…" : "Verifying…")
-            : (isWebAuthn ? "Use passkey" : "Verify")}
+            ? (isWebAuthn ? t("login.mfa.waitingForDevice") : t("login.mfa.verifying"))
+            : (isWebAuthn ? t("login.mfa.usePasskey") : t("common.actions.verify"))}
         </Button>
-        <Button type="button" variant="ghost" onClick={onCancel} disabled={verifyMutation.isPending}>Cancel</Button>
+        <Button type="button" variant="ghost" onClick={onCancel} disabled={verifyMutation.isPending}>{t("common.actions.cancel")}</Button>
       </div>
     </form>
   )

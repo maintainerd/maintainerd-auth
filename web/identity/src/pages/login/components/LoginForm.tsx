@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react"
+import { Trans, useTranslation } from "react-i18next"
 import { useForm } from "react-hook-form"
 import { yupResolver } from "@hookform/resolvers/yup"
 import { AlertCircle, CheckCircle2, KeyRound, Mail } from "lucide-react"
@@ -31,6 +32,7 @@ import { useLoginPageCopy } from '@/hooks/useLoginPageCopy'
 import { useCooldown } from '@/hooks/useCooldown'
 import { errorCopy } from '@/services/api/errors'
 import { focusPageHeading } from '@/utils/focusPageHeading'
+import i18n from '@/i18n'
 
 type OAuthAuthorizeTarget = {
   pathname: string
@@ -62,10 +64,11 @@ function federatedMfaChallengeFromParams(searchParams: URLSearchParams): { token
 
 function providerButtonLabel(connection: OAuthConnection): string {
   const name = connection.display_name || connection.provider || connection.identifier
-  return `Continue with ${name}`
+  return i18n.t('login.form.providerButton', { name })
 }
 
 const LoginForm = () => {
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const { login, account } = useAuth()
@@ -152,7 +155,7 @@ const LoginForm = () => {
       })
       .catch((err: unknown) => {
         if (cancelled) return
-        setConnectionsError(err instanceof Error ? err.message : 'Failed to load sign-in methods.')
+        setConnectionsError(err instanceof Error ? err.message : i18n.t('login.form.connectionsLoadFailed'))
       })
 
     return () => {
@@ -234,7 +237,7 @@ const LoginForm = () => {
     // Only celebrate a completed direct sign-in; the OAuth continuation and the
     // verify/profile detours are not a finished first-party login.
     if (outcome === 'dashboard') {
-      showSuccess('Login successful!')
+      showSuccess(t('login.form.loginSuccess'))
     }
   }
 
@@ -253,7 +256,7 @@ const LoginForm = () => {
         if (response.passwordChangeParams) {
           setPasswordChange({ identifier: data.email, params: response.passwordChangeParams })
         } else {
-          setLoginError('You must change your password before signing in. Use "Forgot password?" to set a new one.')
+          setLoginError(t('login.form.passwordChangeRequired'))
         }
         return
       }
@@ -261,7 +264,7 @@ const LoginForm = () => {
     } catch (err: unknown) {
       // The thunk rejects with a plain {message, code, retryAfter} object.
       const failure = (err ?? {}) as { message?: string; code?: string; retryAfter?: number }
-      const errorMessage = failure.message || "Invalid email or password"
+      const errorMessage = failure.message || t('login.form.invalidCredentials')
 
       if (failure.code === 'email_not_verified') {
         sessionStorage.setItem('register_email', data.email)
@@ -291,7 +294,8 @@ const LoginForm = () => {
   }
 
   const handleMagicLink = async () => {
-    const identifierIsValid = await trigger('email')
+    const identifierField = 'email' as const
+    const identifierIsValid = await trigger(identifierField)
     if (!identifierIsValid) return
 
     // The shared field accepts a username OR an email because that is what
@@ -300,7 +304,7 @@ const LoginForm = () => {
     // so it does not leak back onto the password path.
     const identifier = getValues('email').trim()
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(identifier)) {
-      setError('email', { message: 'Enter an email address to receive a sign-in link.' })
+      setError(identifierField, { message: t('login.form.magicLinkEmailRequired') })
       return
     }
 
@@ -313,7 +317,7 @@ const LoginForm = () => {
       })
       setMagicLinkSent(true)
     } catch (err: unknown) {
-      setLoginError(err instanceof Error ? err.message : 'Failed to send sign-in link. Please try again.')
+      setLoginError(err instanceof Error ? err.message : t('login.form.magicLinkSendFailed'))
     } finally {
       setIsSendingMagicLink(false)
     }
@@ -340,7 +344,7 @@ const LoginForm = () => {
     const surfaceClientId = bootstrap?.client?.client_id
     if (!surfaceClientId) {
       setStartingProvider(null)
-      setLoginError('Sign-in with this provider is unavailable right now. Please use your email and password.')
+      setLoginError(t('login.form.providerUnavailable'))
       return
     }
 
@@ -352,14 +356,14 @@ const LoginForm = () => {
       navigate(authorizeUrl, { replace: true })
     } catch {
       setStartingProvider(null)
-      setLoginError('Could not start sign-in with this provider. Please try again.')
+      setLoginError(t('login.form.providerStartFailed'))
     }
   }
 
   if (passwordChange) {
     return (
       <div className="space-y-6">
-        <AuthPageHeading title="Set a new password" subtitle="Choose a new password to finish signing in." />
+        <AuthPageHeading title={t('login.passwordChange.title')} subtitle={t('login.passwordChange.subtitle')} />
         <LoginPasswordChangeStep
           params={passwordChange.params}
           identifier={passwordChange.identifier}
@@ -388,7 +392,7 @@ const LoginForm = () => {
               if (result.passwordChangeParams) {
                 setPasswordChange({ identifier: getValues('email'), params: result.passwordChangeParams })
               } else {
-                setLoginError('You must change your password before signing in. Use "Forgot password?" to set a new one.')
+                setLoginError(t('login.form.passwordChangeRequired'))
               }
               return
             }
@@ -414,7 +418,7 @@ const LoginForm = () => {
 
         <div className="space-y-4">
           <Button type="button" variant="outline" className="w-full" onClick={() => setMagicLinkSent(false)}>
-            Back to password sign in
+            {t('login.form.backToPasswordSignIn')}
           </Button>
         </div>
       </div>
@@ -435,7 +439,7 @@ const LoginForm = () => {
             className="flex items-start gap-2.5 rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive"
           >
             <AlertCircle className="mt-0.5 size-4 shrink-0" />
-            <span>{errorCopy(brokerError) ?? 'Sign-in with the identity provider could not be completed.'}</span>
+            <span>{errorCopy(brokerError) ?? t('login.form.brokerError')}</span>
           </div>
         )}
 
@@ -443,8 +447,9 @@ const LoginForm = () => {
           <div className="flex items-start gap-2.5 rounded-md border p-3 text-sm text-muted-foreground">
             <KeyRound className="mt-0.5 size-4 shrink-0" />
             <span>
-              Sign in with your email and password to confirm linking your{' '}
-              {accountLinkProvider ?? 'external'} account.
+              {accountLinkProvider
+                ? t('login.form.accountLinkNotice', { provider: accountLinkProvider })
+                : t('login.form.accountLinkNoticeExternal')}
             </span>
           </div>
         )}
@@ -462,7 +467,7 @@ const LoginForm = () => {
         {isLoadingConnections && (
           <div role="status">
             <Skeleton className="h-10 w-full" />
-            <span className="sr-only">Loading sign-in methods…</span>
+            <span className="sr-only">{t('login.form.loadingMethods')}</span>
           </div>
         )}
 
@@ -476,7 +481,7 @@ const LoginForm = () => {
                 className="w-full"
                 disabled={isSubmitting || isSendingMagicLink || startingProvider !== null}
                 loading={startingProvider === connection.identifier}
-                loadingText="Redirecting…"
+                loadingText={t('login.form.redirecting')}
                 onClick={() => void handleBrokerLogin(connection)}
               >
                 <ProviderIcon provider={connection.provider} className="mr-2 size-4" />
@@ -484,7 +489,7 @@ const LoginForm = () => {
               </Button>
             ))}
 
-            {passwordEnabled && <AuthDivider label="or continue with email" />}
+            {passwordEnabled && <AuthDivider label={t('login.form.orContinueWithEmail')} />}
           </>
         )}
 
@@ -507,14 +512,13 @@ const LoginForm = () => {
                   {loginLimit === 'locked' && (
                     <>
                       {' '}
-                      <Link to={{ pathname: '/forgot-password', search: searchParams.toString() }} className="font-medium underline underline-offset-4">
-                        Reset your password
-                      </Link>{' '}
-                      or{' '}
-                      <Link to={{ pathname: '/recovery', search: searchParams.toString() }} className="font-medium underline underline-offset-4">
-                        use a backup code
-                      </Link>
-                      .
+                      <Trans
+                        i18nKey="login.form.lockedHelp"
+                        components={{
+                          reset: <Link to={{ pathname: '/forgot-password', search: searchParams.toString() }} className="font-medium underline underline-offset-4" />,
+                          recovery: <Link to={{ pathname: '/recovery', search: searchParams.toString() }} className="font-medium underline underline-offset-4" />,
+                        }}
+                      />
                     </>
                   )}
                 </span>
@@ -522,7 +526,7 @@ const LoginForm = () => {
             )}
             {secondsLeft > 0 && (
               <p role="status" aria-live="polite" className="text-sm text-muted-foreground">
-                You can try again in {secondsLeft} {secondsLeft === 1 ? 'second' : 'seconds'}.
+                {t('login.form.retryIn', { seconds: secondsLeft })}
               </p>
             )}
 
@@ -532,8 +536,8 @@ const LoginForm = () => {
                 token for a sign-in identifier even when it holds an email —
                 it is what pairs with current-password for password managers. */}
             <FormInputField
-              label="Email or username"
-              placeholder="you@company.com"
+              label={t('login.form.identifierLabel')}
+              placeholder={t('login.form.identifierPlaceholder')}
               autoComplete="username"
               disabled={isSubmitting || isLoadingConnections}
               error={errors.email?.message}
@@ -543,8 +547,8 @@ const LoginForm = () => {
 
             <FormPasswordField
               id="password"
-              label="Password"
-              placeholder="Enter your password"
+              label={t('login.form.passwordLabel')}
+              placeholder={t('login.form.passwordPlaceholder')}
               autoComplete="current-password"
               disabled={isSubmitting || isLoadingConnections}
               error={errors.password?.message}
@@ -554,7 +558,7 @@ const LoginForm = () => {
                   to={{ pathname: '/forgot-password', search: searchParams.toString() }}
                   className="text-sm font-medium text-primary underline-offset-4 hover:underline"
                 >
-                  Forgot password?
+                  {t('login.form.forgotPassword')}
                 </Link>
               }
               {...register("password")}
@@ -562,8 +566,8 @@ const LoginForm = () => {
 
             <FormSubmitButton
               isSubmitting={isSubmitting}
-              submitText="Sign in"
-              submittingText="Signing in…"
+              submitText={t('common.actions.signIn')}
+              submittingText={t('login.form.signingIn')}
               disabled={secondsLeft > 0}
               className="w-full"
             />
@@ -575,11 +579,11 @@ const LoginForm = () => {
                 className="w-full"
                 disabled={isSubmitting || isLoadingConnections}
                 loading={isSendingMagicLink}
-                loadingText="Sending sign-in link…"
+                loadingText={t('login.form.sendingMagicLink')}
                 onClick={handleMagicLink}
               >
                 <Mail className="mr-2 size-4" />
-                Email me a sign-in link
+                {t('login.form.emailMagicLink')}
               </Button>
             )}
           </form>
@@ -595,13 +599,17 @@ const LoginForm = () => {
             prompt reads as a sentence, with only the action as the link. */}
         {showSignUp && (
           <div className="text-center text-sm text-muted-foreground">
-            Don&apos;t have an account?{" "}
-            <Link
-              to={{ pathname: "/register", search: searchParams.toString() }}
-              className="font-medium text-primary underline-offset-4 hover:underline"
-            >
-              Sign up
-            </Link>
+            <Trans
+              i18nKey="login.form.noAccount"
+              components={{
+                signUp: (
+                  <Link
+                    to={{ pathname: "/register", search: searchParams.toString() }}
+                    className="font-medium text-primary underline-offset-4 hover:underline"
+                  />
+                ),
+              }}
+            />
           </div>
         )}
       </div>

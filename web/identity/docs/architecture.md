@@ -283,6 +283,17 @@ Pages and hooks should narrow on `ApiError` rather than parsing string messages.
 
 ---
 
+## Copy and Formatting
+
+All user-visible copy is in the message catalog (UIX-117), shared in design with the console (UIX-018):
+
+- `src/i18n/index.ts` sets up i18next with ICU MessageFormat. `src/i18n/locales/en/<area>.json` holds the English catalog, one file per area; keys are `<area>.<screen or component>.<element>` and are type-checked, so a missing key fails `tsc`.
+- Components use `useTranslation().t`; code outside React imports `i18n` and calls `i18n.t` when it runs, never at module load. yup messages use `lazyT(key)`, so they are looked up at validation time.
+- Counts and durations are ICU plurals (`{count, plural, one {# role} other {# roles}`), never `'s'` concatenation; a sentence is one message with placeholders, never joined fragments.
+- `src/lib/format.ts` is the only date and number formatter: `formatDateTime(value, preset)`, `formatRelative(value)`, `formatNumber(value, options)`, all on `Intl` in the active locale.
+- `eslint-plugin-i18next` (`no-literal-string`) and `no-restricted-syntax` sinks (toasts, `setError`, yup messages) reject new literals in the linted scope; see `eslint.config.js`.
+- The locale is resolved by `src/i18n/locale.ts` in the order OIDC `ui_locales` (Core §3.1.2.1) → the user's `language` setting → the tenant default (`branding.metadata.default_locale`) → the browser, and `useLocaleSync` keeps it and `<html lang>` current. A pushed (PAR) request's `ui_locales` comes back with the `login_required` answer. Tenant copy overrides (`branding.metadata.login_page_content[page].title`) are per locale, `{ "en": "…", "fr": "…" }`, with English as the fallback and a plain string read as English.
+
 ## Path Aliases
 
 `@/*` maps to `src/*` in both `tsconfig.json` and `vite.config.ts`. Always import via the alias:
@@ -311,7 +322,8 @@ Relative imports (`../../services/...`) are reserved for sibling files inside th
 | UI primitives    | Radix UI, Tailwind CSS 4, `tw-animate-css`           |
 | Icons            | `lucide-react`, `@tabler/icons-react`                |
 | Charts           | recharts                                             |
-| Date utilities   | `date-fns`, `react-day-picker`                       |
+| Messages         | `i18next` + `react-i18next` + `i18next-icu` (ICU)    |
+| Dates, numbers   | `Intl` via `src/lib/format.ts`; `date-fns` for date math, `react-day-picker` |
 | Toasts           | `react-toastify`                                     |
 | Lint             | ESLint 9 + `typescript-eslint`                       |
 

@@ -9,12 +9,14 @@ import { useAuth } from "@/hooks/useAuth"
 import { useTenant } from "@/hooks/useTenant"
 import { useToast } from "@/hooks/useToast"
 import { AlertCircle, CheckCircle2 } from "lucide-react"
+import { Trans, useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
 import { useFlowLink } from '@/utils/flowContext'
 import { fetchResetPasswordContext, type ResetPasswordContext } from '@/services/api/auth'
 
 const ResetPasswordForm = () => {
   const navigate = useNavigate()
+  const { t } = useTranslation()
   const [searchParams] = useSearchParams()
   const flowTo = useFlowLink()
   const { resetPassword } = useAuth()
@@ -85,7 +87,7 @@ const ResetPasswordForm = () => {
 
   const onSubmit = async (data: ResetPasswordFormData) => {
     if (!hasValidParams) {
-      setResetPasswordError("Invalid or expired reset link")
+      setResetPasswordError(t('password.reset.invalidLink'))
       return
     }
 
@@ -103,13 +105,13 @@ const ResetPasswordForm = () => {
         }
       })
       setPasswordReset(true)
-      showSuccess("Password has been reset successfully")
+      showSuccess(t('password.reset.success'))
     } catch (error: unknown) {
       // Inline only: a flow error is not also a toast (UIX-111). A policy
       // refusal goes next to the new password (UIX-113).
       const parsed = parseError(error)
       const placed = applyServerErrors(parsed, setError, { new_password: "password" }, [["password", "password"]])
-      setResetPasswordError(placed ? null : parsed.message || "Failed to reset password. Please try again.")
+      setResetPasswordError(placed ? null : parsed.message || t('password.reset.failed'))
     }
   }
 
@@ -120,9 +122,9 @@ const ResetPasswordForm = () => {
           <div className="flex size-14 items-center justify-center rounded-full bg-destructive/10">
             <AlertCircle className="size-7 text-destructive" />
           </div>
-          <h1 className="text-2xl font-semibold tracking-tight">Invalid reset link</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">{t('loginPages.reset-password-invalid.title')}</h1>
           <p className="max-w-xs text-sm text-muted-foreground">
-            This password reset link is invalid or has expired. Please request a new one.
+            {t('loginPages.reset-password-invalid.subtitle')}
           </p>
         </div>
 
@@ -132,7 +134,7 @@ const ResetPasswordForm = () => {
             onClick={() => navigate('/forgot-password')}
             className="w-full"
           >
-            Request new reset link
+            {t('password.reset.requestNewLink')}
           </Button>
           <Button
             type="button"
@@ -140,7 +142,7 @@ const ResetPasswordForm = () => {
             onClick={() => navigate(flowTo('/login'))}
             className="w-full"
           >
-            Back to login
+            {t('common.actions.backToLogin')}
           </Button>
         </div>
       </div>
@@ -154,9 +156,9 @@ const ResetPasswordForm = () => {
           <div className="flex size-14 items-center justify-center rounded-full bg-success-subtle">
             <CheckCircle2 className="size-7 text-success-text" />
           </div>
-          <h1 className="text-2xl font-semibold tracking-tight">Password reset</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">{t('loginPages.reset-password-success.title')}</h1>
           <p className="max-w-xs text-sm text-muted-foreground">
-            You can now sign in with your new password.
+            {t('loginPages.reset-password-success.subtitle')}
           </p>
         </div>
 
@@ -165,18 +167,28 @@ const ResetPasswordForm = () => {
           onClick={() => navigate(flowTo('/login'))}
           className="w-full"
         >
-          Go to login
+          {t('password.reset.goToLogin')}
         </Button>
       </div>
     )
   }
 
+  const confirmPasswordField = register("confirmPassword")
+
   return (
     <div className="flex flex-col gap-8">
       <div className="flex flex-col items-center gap-2 text-center">
-        <h1 className="text-2xl font-semibold tracking-tight">Reset your password</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{t('loginPages.reset-password-form.title')}</h1>
         <p className="text-sm text-muted-foreground">
-          {account ? <>Enter a new password for <span className="font-medium text-foreground">{account.email || account.username}</span>.</> : "Enter your new password below."}
+          {account ? (
+            <Trans
+              i18nKey="password.reset.subtitleForAccount"
+              values={{ account: account.email || account.username }}
+              components={{ account: <span className="font-medium text-foreground" /> }}
+            />
+          ) : (
+            t('loginPages.reset-password-form.subtitle')
+          )}
         </p>
       </div>
 
@@ -194,8 +206,8 @@ const ResetPasswordForm = () => {
             </div>
           )}
           <FormPasswordField
-            label="New password"
-            placeholder="Enter your new password"
+            label={t('password.reset.newPasswordLabel')}
+            placeholder={t('password.reset.newPasswordPlaceholder')}
             autoComplete="new-password"
             disabled={isSubmitting}
             error={errors.password?.message}
@@ -208,18 +220,18 @@ const ResetPasswordForm = () => {
             {...register("password")}
           />
           <FormPasswordField
-            label="Confirm password"
-            placeholder="Confirm your new password"
+            label={t('password.reset.confirmPasswordLabel')}
+            placeholder={t('password.reset.confirmPasswordPlaceholder')}
             autoComplete="new-password"
             disabled={isSubmitting}
             error={errors.confirmPassword?.message}
             required
-            {...register("confirmPassword")}
+            {...confirmPasswordField}
           />
           <FormSubmitButton
             isSubmitting={isSubmitting}
-            submitText="Reset password"
-            submittingText="Resetting…"
+            submitText={t('password.reset.submit')}
+            submittingText={t('password.reset.submitting')}
             className="mt-1 w-full"
           />
         </FieldGroup>

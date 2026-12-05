@@ -1,0 +1,4 @@
+{
+  "common": { "actions": { "backToSignIn": "Retour à la connexion" } },
+  "loginPages": { "not-found": { "title": "Page introuvable" } }
+}

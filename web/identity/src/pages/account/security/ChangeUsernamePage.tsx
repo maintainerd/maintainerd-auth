@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useMutation } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 import { FormInputField, FormPasswordField, applyServerErrors } from '@/components/form'
 import { useToast } from '@/hooks/useToast'
 import { changeUsername } from '@/services/api/account'
@@ -14,6 +15,7 @@ interface UsernameForm {
 }
 
 export default function ChangeUsernamePage() {
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const { showSuccess, parseError } = useToast()
   const [formError, setFormError] = useState<string | null>(null)
@@ -22,7 +24,7 @@ export default function ChangeUsernamePage() {
   const mutation = useMutation({
     mutationFn: (data: UsernameForm) => changeUsername(data.username.trim(), data.current_password),
     onSuccess: () => {
-      showSuccess('Username updated')
+      showSuccess(t('account.security.username.success'))
       navigate(SECURITY_ROUTE)
     },
     onError: (err) => {
@@ -34,46 +36,46 @@ export default function ChangeUsernamePage() {
         return
       }
       if ((err as { status?: number }).status === 401) {
-        form.setError('current_password', { message: 'Current password is incorrect.' })
+        form.setError('current_password', { message: t('account.security.passwordIncorrect') })
         return
       }
       // Surface a conflict on the field itself rather than only in a toast —
       // "already taken" is about this input and the user needs to edit it.
       const fields = { username: 'username', current_password: 'current_password' } as const
-      if (applyServerErrors(parseError(err), form.setError, fields, [['already taken', 'username', 'That username is already taken.']])) return
-      setFormError(err instanceof Error && err.message ? err.message : 'Could not update username')
+      if (applyServerErrors(parseError(err), form.setError, fields, [['already taken', 'username', t('account.security.username.taken')]])) return
+      setFormError(err instanceof Error && err.message ? err.message : t('account.security.username.error'))
     },
   })
 
   return (
     <SecurityFormPage
-      title="Change username"
-      description="Update the username attached to your account. You will use it to sign in."
+      title={t('account.security.username.title')}
+      description={t('account.security.username.description')}
       onSubmit={form.handleSubmit((data) => { setFormError(null); mutation.mutate(data) })}
-      submitLabel="Save"
-      pendingLabel="Saving…"
+      submitLabel={t('common.actions.save')}
+      pendingLabel={t('common.actions.saving')}
       pending={mutation.isPending}
       alert={formError}
     >
       <FormInputField
-        label="New username"
-        placeholder="New username"
+        label={t('account.security.username.newUsername')}
+        placeholder={t('account.security.username.newUsername')}
         autoComplete="username"
         error={form.formState.errors.username?.message}
         {...form.register('username', {
-          required: 'Username is required.',
+          required: t('account.security.username.required'),
           // Mirrors the backend rule so the user is told before a round trip.
-          minLength: { value: 3, message: 'Username must be at least 3 characters.' },
-          maxLength: { value: 50, message: 'Username must be at most 50 characters.' },
+          minLength: { value: 3, message: t('account.security.username.minLength', { min: 3 }) },
+          maxLength: { value: 50, message: t('account.security.username.maxLength', { max: 50 }) },
         })}
       />
       {/* Required by user.ChangeUsernameDTO — the service re-checks it against
           the stored hash before allowing an identifier change. */}
       <FormPasswordField
-        label="Current password"
+        label={t('account.security.currentPassword')}
         autoComplete="current-password"
         error={form.formState.errors.current_password?.message}
-        {...form.register('current_password', { required: 'Current password is required.' })}
+        {...form.register('current_password', { required: t('account.security.currentPasswordRequired') })}
       />
     </SecurityFormPage>
   )

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { AlertCircle, ShieldCheck } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
+import i18n from '@/i18n'
 import LoginLayout from '@/components/layout/LoginLayout'
 import AppLoadingScreen from '@/components/layout/AppLoadingScreen'
 import { Button } from '@/components/ui/button'
@@ -29,6 +31,7 @@ function withForcedLogin(loginRoute: string): string {
 export default function OAuthAuthorizePage() {
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
+  const { t } = useTranslation()
   const flowTo = useFlowLink()
   const { currentTenant, defaultClient, isLoading: tenantLoading } = useTenant()
   const { isAuthenticated } = useAuth()
@@ -149,7 +152,7 @@ export default function OAuthAuthorizePage() {
             navigate(`/oauth/consent/${encodeURIComponent(result.consent_challenge)}`, { replace: true })
             return
           }
-          setError('Authorization could not continue.')
+          setError(i18n.t('oauth.authorize.cannotContinue'))
         }
         try {
           finish(await authorizeOAuth(query))
@@ -184,7 +187,11 @@ export default function OAuthAuthorizePage() {
             navigate({ pathname: '/register', search: params.toString() }, { replace: true })
             return
           }
-          const loginRoute = oauthLoginRoute(window.location.pathname, window.location.search)
+          // A pushed (PAR) request's ui_locales is not on this URL; the server
+          // returns it with login_required so the login page keeps the language.
+          const search = new URLSearchParams(window.location.search)
+          if (err instanceof ApiError && err.uiLocales && !search.has('ui_locales')) search.set('ui_locales', err.uiLocales)
+          const loginRoute = oauthLoginRoute(window.location.pathname, `?${search.toString()}`)
           // A live session answered login_required (max_age, or a session the
           // RP will not accept): the form must render over it, or the guard
           // sends the browser straight back here in a loop (UIX-103).
@@ -193,10 +200,13 @@ export default function OAuthAuthorizePage() {
         }
         // Never a bare code: the copy for the code, the server's explanation,
         // and a reference support can look up.
-        const reference = err instanceof ApiError && err.requestId ? ` Reference: ${err.requestId}` : ''
+        const reference = err instanceof ApiError && err.requestId ? err.requestId : ''
         const copy = copyFor(codeOf(err))
         const detail = err instanceof Error && err.message && err.message !== copy ? err.message : ''
-        setError(`${[copy, detail].filter(Boolean).join(' ') || 'Authorization failed.'}${reference}`)
+        const summary = copy && detail
+          ? i18n.t('oauth.authorize.errorWithDetail', { copy, detail })
+          : copy || detail || i18n.t('loginPages.oauth-authorize-error.subtitle')
+        setError(reference ? i18n.t('oauth.authorize.errorWithReference', { message: summary, reference }) : summary)
       }
     }
 
@@ -214,17 +224,17 @@ export default function OAuthAuthorizePage() {
               </div>
             </div>
             <AuthPageHeading
-              title="Two-step verification required"
-              subtitle="This application asks you to confirm a second factor. Verify with one you have set up, or set one up in your account and try again."
+              title={t('oauth.authorize.stepUpTitle')}
+              subtitle={t('oauth.authorize.stepUpSubtitle')}
             />
           </div>
 
           <div className="space-y-4">
             <Button className="w-full" onClick={() => { setStepUpUnavailable(false); setAttempt((n) => n + 1) }}>
-              Try again
+              {t('common.actions.tryAgain')}
             </Button>
             <Button variant="outline" className="w-full" onClick={() => navigate('/account/mfa')}>
-              Set up two-step verification
+              {t('oauth.authorize.setUpMfa')}
             </Button>
           </div>
         </div>
@@ -249,7 +259,7 @@ export default function OAuthAuthorizePage() {
 
           <div className="space-y-4">
             <Button className="w-full" onClick={() => navigate(flowTo('/login'), { replace: true })}>
-              Back to sign in
+              {t('common.actions.backToSignIn')}
             </Button>
           </div>
         </div>

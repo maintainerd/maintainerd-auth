@@ -3,6 +3,7 @@ import { useForm } from "react-hook-form"
 import { yupResolver } from "@hookform/resolvers/yup"
 import { useNavigate, useSearchParams, Link } from "react-router-dom"
 import { AlertCircle, Mail } from "lucide-react"
+import { Trans, useTranslation } from "react-i18next"
 import { FormSkeleton } from "@/components/ui/skeleton-patterns"
 import { FormSubmitButton, FormPasswordField, PasswordRequirements, FormConsentCheckbox, applyServerErrors } from "@/components/form"
 import { Field, FieldLabel } from "@/components/ui/field"
@@ -15,6 +16,7 @@ import { resolvePostAuthRoute, loginSuccessRoute } from "@/utils/postAuthRoute"
 import { rememberOAuthReturnTo, clearOAuthReturnTo, rememberInviteCallback } from "@/utils/oauthRedirect"
 import { fetchInviteContext } from "@/services/api/auth"
 import * as yup from "yup"
+import { lazyT } from "@/i18n"
 import { buildPasswordValidation, acceptTermsValidation } from "@/lib/validations/authSchema"
 import type { PasswordConfigPublic } from "@/services/api/tenants/types"
 
@@ -31,14 +33,15 @@ function buildInviteSchema(cfg?: PasswordConfigPublic) {
     password: buildPasswordValidation(cfg),
     confirmPassword: yup
       .string()
-      .required('Please confirm your password')
-      .oneOf([yup.ref('password')], 'Passwords must match'),
+      .required(lazyT('register.invite.confirmPasswordRequired'))
+      .oneOf([yup.ref('password')], lazyT('register.invite.passwordsMustMatch')),
     acceptTerms: acceptTermsValidation(),
   })
 }
 
 const RegisterInviteForm = () => {
   const navigate = useNavigate()
+  const { t } = useTranslation()
   const [searchParams] = useSearchParams()
   const { registerInvite, refreshAccount, isAuthenticated, account, logout } = useAuth()
   const { getCurrentTenant } = useTenant()
@@ -56,7 +59,7 @@ const RegisterInviteForm = () => {
   // pressed submit. Verifying up front costs one request and turns that dead end
   // into something the user can act on.
   const [inviteCheck, setInviteCheck] = useState<
-    { state: 'checking' } | { state: 'valid'; email?: string; callbackUrl?: string | null } | { state: 'invalid'; message: string }
+    { state: 'checking' } | { state: 'valid'; email?: string; callbackUrl?: string | null } | { state: 'invalid'; message?: string }
   >(inviteToken ? { state: 'checking' } : { state: 'valid' })
 
   useEffect(() => {
@@ -75,9 +78,8 @@ const RegisterInviteForm = () => {
         if (cancelled) return
         setInviteCheck({
           state: 'invalid',
-          message: error instanceof Error && error.message
-            ? error.message
-            : 'This invitation is no longer valid.',
+          // No server message: the render falls back to the catalog copy.
+          message: error instanceof Error && error.message ? error.message : undefined,
         })
       })
     return () => { cancelled = true }
@@ -134,7 +136,7 @@ const RegisterInviteForm = () => {
       if (invitedEmail) {
         sessionStorage.setItem('register_email', invitedEmail)
       }
-      showSuccess('Account created successfully!')
+      showSuccess(t('register.invite.accountCreated'))
 
       // Store the guard's own output, never the caller's string, so the value a
       // registration detour later resumes is byte-for-byte the one that passed
@@ -158,7 +160,7 @@ const RegisterInviteForm = () => {
       // A password-policy refusal goes on the password; the rest above the form.
       const parsed = parseError(error)
       const placed = applyServerErrors(parsed, setError, { password: "password" }, [["password", "password"]])
-      setRegisterError(placed ? null : parsed.message || "Registration failed. Please try again.")
+      setRegisterError(placed ? null : parsed.message || t('register.invite.failed'))
     }
   }
 
@@ -166,7 +168,7 @@ const RegisterInviteForm = () => {
     return (
       <div role="status">
         <FormSkeleton fields={3} />
-        <span className="sr-only">Checking your invitation…</span>
+        <span className="sr-only">{t('register.invite.checking')}</span>
       </div>
     )
   }
@@ -178,14 +180,14 @@ const RegisterInviteForm = () => {
           <div className="flex size-14 items-center justify-center rounded-full bg-destructive/10">
             <AlertCircle className="size-7 text-destructive" />
           </div>
-          <h1 className="text-2xl font-semibold tracking-tight">This invitation can't be used</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">{t('register.invite.unusableTitle')}</h1>
           <p className="max-w-xs text-sm text-muted-foreground">
-            {inviteCheck.message} Ask whoever invited you to send a new invitation.
+            {t('register.invite.unusableDescription', { message: inviteCheck.message ?? t('register.invite.noLongerValid') })}
           </p>
         </div>
 
         <Button asChild className="w-full">
-          <Link to="/login">Back to sign in</Link>
+          <Link to="/login">{t('common.actions.backToSignIn')}</Link>
         </Button>
       </div>
     )
@@ -211,16 +213,21 @@ const RegisterInviteForm = () => {
           <div className="flex size-14 items-center justify-center rounded-full bg-primary/10">
             <Mail className="size-7 text-primary" />
           </div>
-          <h1 className="text-2xl font-semibold tracking-tight">Accept your invitation</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">{t('loginPages.invite-session-mismatch.title')}</h1>
           <p className="max-w-xs text-sm text-muted-foreground">
-            You're signed in as <span className="font-medium text-foreground">{account?.email}</span>.
-            This invitation is for <span className="font-medium text-foreground">{invitedEmail}</span>.
-            Sign out to accept it.
+            <Trans
+              i18nKey="register.invite.sessionMismatch"
+              values={{ currentEmail: account?.email ?? '', invitedEmail }}
+              components={{
+                current: <span className="font-medium text-foreground" />,
+                invited: <span className="font-medium text-foreground" />,
+              }}
+            />
           </p>
         </div>
 
         <Button className="w-full" onClick={handleSignOut} disabled={signingOut}>
-          {signingOut ? 'Signing out…' : 'Sign out to continue'}
+          {signingOut ? t('register.invite.signingOut') : t('register.invite.signOutToContinue')}
         </Button>
       </div>
     )
@@ -233,25 +240,28 @@ const RegisterInviteForm = () => {
           <div className="flex size-14 items-center justify-center rounded-full bg-destructive/10">
             <AlertCircle className="size-7 text-destructive" />
           </div>
-          <h1 className="text-2xl font-semibold tracking-tight">Invalid invite link</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">{t('loginPages.invite-invalid.title')}</h1>
           <p className="max-w-xs text-sm text-muted-foreground">
-            This invite link is missing the email parameter. Please request a new invitation.
+            {t('loginPages.invite-invalid.subtitle')}
           </p>
         </div>
 
         <Button asChild className="w-full">
-          <Link to="/login">Back to sign in</Link>
+          <Link to="/login">{t('common.actions.backToSignIn')}</Link>
         </Button>
       </div>
     )
   }
 
+  const confirmPasswordField = register("confirmPassword")
+  const acceptTermsField = register("acceptTerms")
+
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col items-center gap-1 text-center">
-        <h1 className="text-2xl font-semibold tracking-tight">Accept your invitation</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{t('loginPages.invite-accept.title')}</h1>
         <p className="text-sm text-muted-foreground">
-          Set up your password to complete registration.
+          {t('loginPages.invite-accept.subtitle')}
         </p>
       </div>
 
@@ -270,7 +280,7 @@ const RegisterInviteForm = () => {
           {/* Read-only email: uses the shared Field scaffold so its label sits
               the same distance above its control as every other field. */}
           <Field>
-            <FieldLabel>Email</FieldLabel>
+            <FieldLabel>{t('register.invite.emailLabel')}</FieldLabel>
             <div className="flex h-9 items-center gap-2 rounded-md border border-input bg-muted/50 px-3 text-sm text-muted-foreground">
               <Mail className="size-4 shrink-0" />
               <span>{invitedEmail}</span>
@@ -278,8 +288,8 @@ const RegisterInviteForm = () => {
           </Field>
 
           <FormPasswordField
-            label="Password"
-            placeholder="Enter a strong password"
+            label={t('register.invite.passwordLabel')}
+            placeholder={t('register.invite.passwordPlaceholder')}
             autoComplete="new-password"
             disabled={isSubmitting}
             error={errors.password?.message}
@@ -292,34 +302,36 @@ const RegisterInviteForm = () => {
             {...register("password")}
           />
           <FormPasswordField
-            label="Confirm password"
-            placeholder="Re-enter your password"
+            label={t('register.invite.confirmPasswordLabel')}
+            placeholder={t('register.invite.confirmPasswordPlaceholder')}
             autoComplete="new-password"
             disabled={isSubmitting}
             error={errors.confirmPassword?.message}
             required
-            {...register("confirmPassword")}
+            {...confirmPasswordField}
           />
           <FormConsentCheckbox
             error={errors.acceptTerms?.message}
             termsUrl={getCurrentTenant()?.branding?.terms_of_service_url}
             privacyUrl={getCurrentTenant()?.branding?.privacy_policy_url}
-            {...register("acceptTerms")}
+            {...acceptTermsField}
           />
           <FormSubmitButton
             isSubmitting={isSubmitting}
-            submitText="Create account"
-            submittingText="Creating account…"
+            submitText={t('register.invite.submit')}
+            submittingText={t('register.invite.submitting')}
             className="mt-1 w-full"
           />
         </FieldGroup>
       </form>
 
       <div className="text-center text-sm text-muted-foreground">
-        Already have an account?{" "}
-        <Link to="/login" className="font-medium text-primary underline-offset-4 hover:underline">
-          Sign in
-        </Link>
+        <Trans
+          i18nKey="register.invite.haveAccount"
+          components={{
+            anchor: <Link to="/login" className="font-medium text-primary underline-offset-4 hover:underline" />,
+          }}
+        />
       </div>
     </div>
   )

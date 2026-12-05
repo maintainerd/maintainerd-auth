@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react"
 import { Link, useNavigate, useSearchParams } from "react-router-dom"
+import { useTranslation } from "react-i18next"
 import { MessageSquare, ArrowLeft, AlertCircle } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { FormCodeField, FormPhoneField } from "@/components/inputs"
@@ -15,6 +16,7 @@ import type { LoginResponse } from "@/services/api/auth/types"
 import { publicAuthQuery } from "@/utils/clientContext"
 
 export default function SMSLoginPage() {
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const { currentTenant } = useTenant()
@@ -54,9 +56,9 @@ export default function SMSLoginPage() {
       // tenant slug, which this endpoint rejects outright.
       await post(`${API_ENDPOINTS.AUTH.SMS_LOGIN_SEND}?${publicAuthQuery()}`, { phone })
       setOtpSent(true)
-      showSuccess("Verification code sent")
+      showSuccess(t("login.sms.codeSent"))
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : "Failed to send code")
+      setError(e instanceof Error ? e.message : t("login.sms.sendFailed"))
     } finally {
       setSending(false)
     }
@@ -84,12 +86,12 @@ export default function SMSLoginPage() {
       }
       const account = await refreshAccount()
       if (!account) {
-        setError("We could not sign you in on this device. Please try again.")
+        setError(t("login.sms.signInFailed"))
         return
       }
       finishSignIn(account)
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : "Verification failed")
+      setError(e instanceof Error ? e.message : t("login.sms.verifyFailed"))
     } finally {
       setVerifying(false)
     }
@@ -105,8 +107,8 @@ export default function SMSLoginPage() {
       <LoginLayout branding={currentTenant?.branding}>
         <div className="space-y-6 w-full max-w-sm">
           <div className="space-y-2 text-center">
-            <h1 className="text-2xl font-bold">Two-step verification</h1>
-            <p className="text-muted-foreground">Your code was accepted. Confirm a second factor to finish signing in.</p>
+            <h1 className="text-2xl font-bold">{t("login.sms.mfaTitle")}</h1>
+            <p className="text-muted-foreground">{t("login.sms.mfaSubtitle")}</p>
           </div>
           <LoginMFAStep
             challengeToken={mfaChallenge.token}
@@ -125,14 +127,12 @@ export default function SMSLoginPage() {
     <LoginLayout branding={currentTenant?.branding}>
       <div className="space-y-6 w-full max-w-sm">
         <Link to={loginLink} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-          <ArrowLeft className="h-3 w-3" /> Back to login
+          <ArrowLeft className="h-3 w-3" /> {t("common.actions.backToLogin")}
         </Link>
 
         {phoneVerificationRequired && (
           <div className="rounded-md border border-warning/30 bg-warning-subtle p-3 text-sm text-foreground">
-            Your phone must be verified before you can sign in. Enter your number to receive a code;
-            verifying it completes sign-in. If your email address is not verified yet, verify it first
-            from the link we emailed you.
+            {t("login.sms.phoneVerificationRequired")}
           </div>
         )}
 
@@ -140,11 +140,11 @@ export default function SMSLoginPage() {
           <div className="mx-auto flex size-12 items-center justify-center rounded-full bg-muted">
             <MessageSquare className="size-6" />
           </div>
-          <h1 className="text-2xl font-bold">Sign in with SMS</h1>
+          <h1 className="text-2xl font-bold">{t("loginPages.sms-login-phone.title")}</h1>
           <p className="text-muted-foreground">
             {otpSent
-              ? `Enter the verification code sent to ${phone}`
-              : "Enter your phone number to receive a one-time code"}
+              ? t("login.sms.codeSentTo", { phone })
+              : t("loginPages.sms-login-phone.subtitle")}
           </p>
         </div>
 
@@ -160,7 +160,7 @@ export default function SMSLoginPage() {
           )}
 
           <FormPhoneField
-            label="Phone number"
+            label={t("login.sms.phoneLabel")}
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
             placeholder="+1234567890"
@@ -169,7 +169,7 @@ export default function SMSLoginPage() {
 
           {otpSent && (
             <FormCodeField
-              label="Verification code"
+              label={t("login.sms.codeLabel")}
               numeric
               value={code}
               onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
@@ -181,17 +181,17 @@ export default function SMSLoginPage() {
 
           {!otpSent ? (
             <Button type="submit" className="w-full" disabled={sending || !phone}>
-              {sending ? "Sending…" : "Send Code"}
+              {sending ? t("login.sms.sending") : t("login.sms.sendCode")}
             </Button>
           ) : (
             <Button type="submit" className="w-full" disabled={verifying || code.length < 6}>
-              {verifying ? "Verifying…" : "Verify & Sign In"}
+              {verifying ? t("login.sms.verifying") : t("login.sms.verifyAndSignIn")}
             </Button>
           )}
 
           {otpSent && (
             <Button type="button" variant="link" className="w-full text-sm" onClick={handleSendCode} disabled={sending}>
-              Resend code
+              {t("login.sms.resendCode")}
             </Button>
           )}
         </form>

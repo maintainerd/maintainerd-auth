@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import { useSearchParams } from "react-router-dom"
+import { useTranslation } from "react-i18next"
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import { Link2, Trash2, Plus } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -61,6 +62,7 @@ function linkRedirectURI(): string {
 }
 
 export default function LinkedIdentitiesPage() {
+  const { t } = useTranslation()
   const queryClient = useQueryClient()
   const { showError, showSuccess } = useToast()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -96,12 +98,12 @@ export default function LinkedIdentitiesPage() {
         API_ENDPOINTS.AUTH.ACCOUNT_IDENTITIES_LINK_START,
         { provider_identifier: providerIdentifier, redirect_uri: linkRedirectURI() },
       )
-      if (!res.data?.authorization_url) throw new Error("Could not start linking")
+      if (!res.data?.authorization_url) throw new Error(t("mfa.identities.startFailed"))
       return res.data
     },
     // Full navigation, not a router push: we are leaving for the provider.
     onSuccess: (data) => { window.location.assign(data.authorization_url) },
-    onError: (err) => showError(err, "Could not start linking"),
+    onError: (err) => showError(err, t("mfa.identities.startFailed")),
   })
 
   const completeMut = useMutation({
@@ -111,14 +113,14 @@ export default function LinkedIdentitiesPage() {
         code: params.code,
         redirect_uri: linkRedirectURI(),
       }),
-    onSuccess: () => { showSuccess("Account connected"); invalidate() },
-    onError: (err) => showError(err, "Could not connect that account"),
+    onSuccess: () => { showSuccess(t("mfa.identities.connected")); invalidate() },
+    onError: (err) => showError(err, t("mfa.identities.connectFailed")),
   })
 
   const unlinkMut = useMutation({
     mutationFn: (uuid: string) => deleteRequest(`${API_ENDPOINTS.AUTH.ACCOUNT_IDENTITIES}/${uuid}`),
-    onSuccess: () => { showSuccess("Account disconnected"); invalidate() },
-    onError: (err) => showError(err, "Could not disconnect that account"),
+    onSuccess: () => { showSuccess(t("mfa.identities.disconnected")); invalidate() },
+    onError: (err) => showError(err, t("mfa.identities.disconnectFailed")),
   })
 
   // Returning from the provider. Strip code/state from the URL immediately so a
@@ -153,15 +155,15 @@ export default function LinkedIdentitiesPage() {
   )
 
   return (
-    <AccountLayout title="Linked accounts">
+    <AccountLayout title={t("mfa.identities.title")}>
       <SettingsCard
-        title="Connected accounts"
-        description="Sign in with these providers as well as your password."
+        title={t("mfa.identities.cardTitle")}
+        description={t("mfa.identities.cardDescription")}
         icon={Link2}
         action={
           <Button variant="outline" size="sm" onClick={() => setAddOpen(true)}>
             <Plus className="size-4" />
-            Add account
+            {t("mfa.identities.add")}
           </Button>
         }
         contentClassName="space-y-3"
@@ -169,18 +171,18 @@ export default function LinkedIdentitiesPage() {
         {isLoading && <ListSkeleton rows={2} />}
         {isError && (
           <p className="py-6 text-center text-sm text-destructive">
-            Could not load your connected accounts.
+            {t("mfa.identities.loadError")}
           </p>
         )}
         {!isLoading && !isError && identities.length === 0 && (
           <p className="py-6 text-center text-sm text-muted-foreground">
-            You have not connected any accounts yet.
+            {t("mfa.identities.empty")}
           </p>
         )}
         {identities.map((identity: LinkedIdentity) => {
           const builtin = isBuiltinIdentity(identity)
           const name = providerName(identity, connections?.connections)
-          const detail = identity.email || identity.name || (builtin ? "Your sign-in account" : identity.sub)
+          const detail = identity.email || identity.name || (builtin ? t("mfa.identities.builtinDetail") : identity.sub)
           return (
             <ListingItemCard
               key={identity.identity_id}
@@ -188,14 +190,14 @@ export default function LinkedIdentitiesPage() {
               action={
                 builtin ? (
                   <span className="shrink-0 rounded-full border px-2 py-0.5 text-xs text-muted-foreground">
-                    Built-in
+                    {t("mfa.identities.builtin")}
                   </span>
                 ) : (
                   <Button
                     variant="ghost"
                     size="sm"
                     className="size-10 text-destructive hover:text-destructive sm:size-8"
-                    aria-label={`Disconnect ${name}`}
+                    aria-label={t("mfa.identities.disconnect", { name })}
                     disabled={unlinkMut.isPending}
                     onClick={() => unlinkMut.mutate(identity.identity_id)}
                   >
@@ -208,9 +210,7 @@ export default function LinkedIdentitiesPage() {
               <p className="break-all text-xs text-muted-foreground">{detail}</p>
               {!builtin && externalCount === 1 && (
                 <p className="mt-1 text-xs text-muted-foreground">
-                  This is your only connected account. If you have no password, set one with
-                  “Forgot password” on the sign-in page before disconnecting it, or you will
-                  not be able to sign in.
+                  {t("mfa.identities.onlyAccountWarning")}
                 </p>
               )}
             </ListingItemCard>
@@ -221,18 +221,17 @@ export default function LinkedIdentitiesPage() {
       <Dialog open={addOpen} onOpenChange={setAddOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Add an account</DialogTitle>
+            <DialogTitle>{t("mfa.identities.addTitle")}</DialogTitle>
             <DialogDescription>
-              Choose a sign-in provider. You will be sent to the provider to authorize, then
-              returned here.
+              {t("mfa.identities.addDescription")}
             </DialogDescription>
           </DialogHeader>
           <div className="grid grid-cols-1 gap-2">
             {available.length === 0 ? (
               <p className="py-6 text-center text-sm text-muted-foreground">
                 {connections?.connections?.length
-                  ? "Every available provider is already connected."
-                  : "Your organization has not enabled any sign-in providers."}
+                  ? t("mfa.identities.allConnected")
+                  : t("mfa.identities.noneEnabled")}
               </p>
             ) : (
               available.map((connection: OAuthConnection) => (
@@ -249,8 +248,8 @@ export default function LinkedIdentitiesPage() {
                   <Link2 className="size-4 shrink-0" />
                   <span className="truncate">
                     {startMut.isPending && startMut.variables === connection.identifier
-                      ? "Redirecting…"
-                      : `Connect ${connection.display_name}`}
+                      ? t("mfa.identities.redirecting")
+                      : t("mfa.identities.connect", { name: connection.display_name })}
                   </span>
                 </Button>
               ))

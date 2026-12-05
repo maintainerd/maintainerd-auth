@@ -9,6 +9,7 @@ import { RouteGuard } from './RouteGuard'
 import { rememberPublicAuthContext } from '@/utils/clientContext'
 import { applyBranding } from '@/utils/branding'
 import { setLimitRedirectHandler } from '@/services/api/client'
+import { useLocaleSync } from '@/i18n/useLocaleSync'
 
 /**
  * The boot gate: starts the one boot sequence (app/boot.ts) on first load and
@@ -22,6 +23,8 @@ export function AppBootstrap({ children }: { children: ReactNode }) {
   const tenant = useAppSelector((state) => state.tenant)
   const auth = useAppSelector((state) => state.auth)
   const bootKeyRef = useRef<string | null>(null)
+
+  useLocaleSync()
 
   const boot = resolveBootState({ pathname: location.pathname, tenant, auth })
   const settled = boot.phase !== 'loading'

@@ -1,3 +1,4 @@
+import i18n from '@/i18n'
 import { createAsyncThunk } from '@reduxjs/toolkit'
 import {
   login as authLogin,
@@ -92,7 +93,7 @@ export const loginAsync = createAsyncThunk<LoginThunkResult, LoginRequest>(
 			const account = await fetchAccount()
 			return { data: account, message: response.message }
 		} catch (error: unknown) {
-			const errorMessage = error instanceof Error ? error.message : 'Login failed'
+			const errorMessage = error instanceof Error ? error.message : i18n.t('components.store.loginFailed')
 			return thunkAPI.rejectWithValue(rejection(error, errorMessage))
 		}
   }
@@ -119,7 +120,7 @@ export const completeMFALoginAsync = createAsyncThunk<LoginThunkResult, MFALogin
       const account = await fetchAccount()
       return { data: account, message: response.message }
     } catch (error: unknown) {
-      const errorMessage = error instanceof Error ? error.message : 'MFA verification failed'
+      const errorMessage = error instanceof Error ? error.message : i18n.t('components.store.mfaVerificationFailed')
       return thunkAPI.rejectWithValue(rejection(error, errorMessage))
     }
   }
@@ -132,7 +133,7 @@ export const registerAsync = createAsyncThunk(
       const response = await authRegister(data)
       return { data: response.data }
     } catch (error: unknown) {
-      const errorMessage = error instanceof Error ? error.message : 'Registration failed'
+      const errorMessage = error instanceof Error ? error.message : i18n.t('components.store.registrationFailed')
       // Carry the status through. rejectWithValue makes unwrap() throw this plain
       // object rather than an Error, so a caller testing `instanceof Error` sees
       // nothing and falls back to a generic string — which discarded every
@@ -160,7 +161,7 @@ export const registerInviteAsync = createAsyncThunk(
       )
       return { data: response.data }
     } catch (error: unknown) {
-      const errorMessage = error instanceof Error ? error.message : 'Registration failed'
+      const errorMessage = error instanceof Error ? error.message : i18n.t('components.store.registrationFailed')
       return thunkAPI.rejectWithValue(rejection(error, errorMessage))
     }
   }
@@ -198,7 +199,7 @@ export const forgotPasswordAsync = createAsyncThunk(
     try {
       await authForgotPassword(data)
     } catch (error: unknown) {
-      const errorMessage = error instanceof Error ? error.message : 'Failed to send reset email'
+      const errorMessage = error instanceof Error ? error.message : i18n.t('components.store.sendResetEmailFailed')
       return thunkAPI.rejectWithValue({ message: errorMessage })
     }
   }
@@ -215,7 +216,7 @@ export const resetPasswordAsync = createAsyncThunk(
     try {
       await authResetPassword(data.password, data.queryParams)
     } catch (error: unknown) {
-      const errorMessage = error instanceof Error ? error.message : 'Failed to reset password'
+      const errorMessage = error instanceof Error ? error.message : i18n.t('components.store.resetPasswordFailed')
       return thunkAPI.rejectWithValue({ message: errorMessage })
     }
   }

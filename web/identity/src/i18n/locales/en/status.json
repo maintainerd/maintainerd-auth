@@ -1,0 +1,40 @@
+{
+  "serviceUnavailable": {
+    "title": "Service unavailable",
+    "description": "We're unable to connect to our servers right now. This is usually temporary — please wait a moment and try again."
+  },
+  "noAccess": {
+    "backToApp": "Back to the app"
+  },
+  "tooManyRequests": {
+    "title": "Too many requests",
+    "waitSeconds": "You've made too many attempts in a short period. Please wait {seconds, plural, one {# second} other {# seconds}} before trying again."
+  },
+  "tenantUnavailable": {
+    "title": "Sign-in is unavailable",
+    "descriptionNamed": "Sign-in for <name>{name}</name> is not available right now. Contact your administrator.",
+    "description": "Sign-in for this organization is not available right now. Contact your administrator."
+  },
+  "accountLocked": {
+    "title": "Account temporarily locked",
+    "description": "Your account has been locked due to too many failed sign-in attempts. Please wait a few minutes and try again.",
+    "recovery": "If you're locked out, you can use the <anchor>backup code recovery</anchor> option."
+  },
+  "deletionScheduled": {
+    "title": "Your account is scheduled for deletion",
+    "erasedTitle": "Your account was deleted",
+    "erasedDescription": "Your account and its personal data have been erased. You have been signed out.",
+    "descriptionOn": "You have been signed out and your account is disabled. It will be erased on {when}. We emailed you a link to cancel the deletion before then.",
+    "description": "You have been signed out and your account is disabled. It will be erased. We emailed you a link to cancel the deletion before then."
+  },
+  "cancelDeletion": {
+    "title": "Keep your account?",
+    "description": "Your account is scheduled for deletion. Cancel the deletion to restore it.",
+    "restoredTitle": "Your account is restored",
+    "restoredDescription": "The deletion is cancelled. Sign in again; apps you used will ask for your consent again.",
+    "invalidTitle": "This link cannot be used",
+    "invalidDescription": "The cancellation link is invalid, was already used, or has expired. If your account still exists, contact your administrator.",
+    "cancelling": "Cancelling…",
+    "cancel": "Cancel the deletion"
+  }
+}

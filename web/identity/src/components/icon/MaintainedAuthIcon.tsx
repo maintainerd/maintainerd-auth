@@ -1,3 +1,5 @@
+import { useTranslation } from 'react-i18next'
+
 interface MaintainedAuthIconProps {
   width?: number | string
   height?: number | string
@@ -9,12 +11,13 @@ const MaintainedAuthIcon = ({
   width = 24,
   height = 24,
   className = '',
-  alt = 'Maintainerd Auth logo',
+  alt,
 }: MaintainedAuthIconProps) => {
+  const { t } = useTranslation()
   return (
     <img
       src="/logo.png"
-      alt={alt}
+      alt={alt ?? t('components.icon.logoAlt')}
       width={width}
       height={height}
       className={`object-contain ${className}`.trim()}

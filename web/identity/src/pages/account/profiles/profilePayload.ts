@@ -1,3 +1,4 @@
+import i18n from '@/i18n'
 import type { ProfileRequest } from '@/services/api/account'
 
 /** The subset of a profile this form actually lets the user edit. */
@@ -72,6 +73,6 @@ export function buildProfilePayload(
 export function validateNotCleared(label: string, storedValue?: string | null) {
   return (value: string): string | true => {
     if (value.trim() || !storedValue?.trim()) return true
-    return `${label} can't be removed here yet. Enter a value, or restore the previous one.`
+    return i18n.t('account.profiles.form.cannotClear', { label })
   }
 }

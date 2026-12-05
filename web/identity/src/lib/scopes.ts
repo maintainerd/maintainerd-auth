@@ -4,15 +4,21 @@
  * One table for consent, device and CIBA approval and connected apps
  * (UIX-108, UIX-109).
  */
-const SCOPE_COPY: Record<string, string> = {
-  openid: 'Sign you in with your account',
-  profile: 'See your name and profile details',
-  email: 'See your email address',
-  phone: 'See your phone number',
-  address: 'See your postal address',
-  offline_access: 'Stay signed in and access your account while you are away',
+import i18n from '@/i18n'
+
+const SCOPE_COPY = {
+  openid: 'components.scopes.openid',
+  profile: 'components.scopes.profile',
+  email: 'components.scopes.email',
+  phone: 'components.scopes.phone',
+  address: 'components.scopes.address',
+  offline_access: 'components.scopes.offlineAccess',
+} as const
+
+function hasCopy(scope: string): scope is keyof typeof SCOPE_COPY {
+  return Object.hasOwn(SCOPE_COPY, scope)
 }
 
 export function describeScope(scope: string): string | undefined {
-  return SCOPE_COPY[scope]
+  return hasCopy(scope) ? i18n.t(SCOPE_COPY[scope]) : undefined
 }

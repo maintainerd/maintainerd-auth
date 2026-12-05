@@ -1,5 +1,7 @@
 import * as React from "react"
 
+import { useTranslation } from "react-i18next"
+
 import { cn } from "@/lib/utils"
 
 /**
@@ -10,6 +12,7 @@ import { cn } from "@/lib/utils"
  * nothing; under reduced motion the bar is a static segment.
  */
 function RouteProgress({ delayMs = 150, className }: { delayMs?: number; className?: string }) {
+  const { t } = useTranslation()
   const [visible, setVisible] = React.useState(delayMs <= 0)
 
   React.useEffect(() => {
@@ -22,7 +25,7 @@ function RouteProgress({ delayMs = 150, className }: { delayMs?: number; classNa
     <div
       data-slot="route-progress"
       role="progressbar"
-      aria-label="Loading page"
+      aria-label={t("common.status.loadingPage")}
       aria-busy="true"
       className={cn("relative h-0.5 w-full overflow-hidden", className)}
     >

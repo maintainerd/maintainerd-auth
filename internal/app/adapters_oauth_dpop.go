@@ -25,7 +25,9 @@ func (a *oauthDPoPRequirementResolver) ResolveDPoPRequirement(_ context.Context,
 		return oauth.DPoPRequirement{}, false
 	}
 	var row struct {
-		DPoPRequired bool
+		// GORM names an untagged DPoPRequired "d_po_p_required", so the
+		// selected column never landed and the nonce gate never fired (TST-012).
+		DPoPRequired bool `gorm:"column:dpop_required"`
 		TenantID     int64
 		ClientID     int64
 	}

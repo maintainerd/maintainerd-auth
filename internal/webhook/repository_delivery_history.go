@@ -12,10 +12,8 @@ import (
 // DeliveryHistoryRepository defines persistence for webhook_delivery_history.
 type DeliveryHistoryRepository interface {
 	BaseRepositoryMethods[DeliveryHistory]
-	FindByEventID(ctx context.Context, eventID uuid.UUID, endpointID int64) ([]DeliveryHistory, error)
 	FindPendingRetries(ctx context.Context) ([]DeliveryHistory, error)
 	FindByEndpointID(ctx context.Context, endpointID int64, limit int) ([]DeliveryHistory, error)
-	FindByTenantID(ctx context.Context, tenantID int64, page, limit int) (*PaginationResult[DeliveryHistory], error)
 	MoveToDeadLetter(ctx context.Context, deliveryHistoryID int64, errorReason string) error
 	// DeadLetterPendingByEndpoint transitions all still-pending deliveries for an
 	// endpoint to dead_letter. Called when an endpoint is quarantined so its
@@ -42,16 +40,6 @@ func (r *deliveryHistoryRepository) WithTx(tx *gorm.DB) DeliveryHistoryRepositor
 	return &deliveryHistoryRepository{
 		BaseRepository: r.BaseRepository.WithTx(tx),
 	}
-}
-
-func (r *deliveryHistoryRepository) FindByEventID(ctx context.Context, eventID uuid.UUID, endpointID int64) ([]DeliveryHistory, error) {
-	var history []DeliveryHistory
-	query := r.DB().WithContext(ctx).Where("event_id = ?", eventID)
-	if endpointID > 0 {
-		query = query.Where("webhook_endpoint_id = ?", endpointID)
-	}
-	err := query.Order("created_at DESC").Find(&history).Error
-	return history, err
 }
 
 // retryClaimLease is how far a claimed retry's next_retry_time is pushed, hiding
@@ -87,11 +75,6 @@ func (r *deliveryHistoryRepository) FindByEndpointID(ctx context.Context, endpoi
 		Limit(limit).
 		Find(&history).Error
 	return history, err
-}
-
-func (r *deliveryHistoryRepository) FindByTenantID(ctx context.Context, tenantID int64, page, limit int) (*PaginationResult[DeliveryHistory], error) {
-	query := r.DB().WithContext(ctx).Model(&DeliveryHistory{}).Scopes(database.TenantScope(tenantID)).Order("created_at DESC")
-	return database.PaginateQuery[DeliveryHistory](query, page, limit)
 }
 
 func (r *deliveryHistoryRepository) MoveToDeadLetter(ctx context.Context, deliveryHistoryID int64, errorReason string) error {

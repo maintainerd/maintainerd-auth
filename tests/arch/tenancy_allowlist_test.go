@@ -204,7 +204,6 @@ var repositoryUnscopedAllowList = []unscoped{
 	{"internal/webhook/repository_delivery_history.go: deliveryHistoryRepository.DeleteBySubjectUUID", byOwnerKey},
 	{"internal/webhook/repository_delivery_history.go: deliveryHistoryRepository.DeleteOlderThan", sweep},
 	{"internal/webhook/repository_delivery_history.go: deliveryHistoryRepository.FindByEndpointID", byOwnerKey},
-	{"internal/webhook/repository_delivery_history.go: deliveryHistoryRepository.FindByEventID", byOwnerKey},
 	{"internal/webhook/repository_delivery_history.go: deliveryHistoryRepository.FindPendingRetries", sweep},
 	{"internal/webhook/repository_delivery_history.go: deliveryHistoryRepository.MoveToDeadLetter", byOwnerKey},
 	{"internal/webhook/repository_delivery_history.go: deliveryHistoryRepository.UpdateAttempt", byOwnerKey},

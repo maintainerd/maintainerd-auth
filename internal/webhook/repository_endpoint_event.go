@@ -14,10 +14,7 @@ type WebhookEndpointEventRepository interface {
 	// ExistsByEndpointAndEventKey reports whether the endpoint subscribes to the
 	// exact event type (resolved via the event_types catalog by canonical key).
 	ExistsByEndpointAndEventKey(ctx context.Context, webhookEndpointID int64, eventTypeKey string) (bool, error)
-	FindByEndpointIDAndEventTypeID(ctx context.Context, webhookEndpointID, eventTypeID int64) (*WebhookEndpointEvent, error)
 	DeleteByEndpointIDAndEventTypeID(ctx context.Context, webhookEndpointID, eventTypeID int64) error
-	DeleteByEndpointID(ctx context.Context, webhookEndpointID int64) error
-	BulkCreate(ctx context.Context, entries []WebhookEndpointEvent) error
 	WithTx(tx *gorm.DB) WebhookEndpointEventRepository
 }
 
@@ -53,29 +50,6 @@ func (r *webhookEndpointEventRepository) ExistsByEndpointAndEventKey(ctx context
 	return count > 0, err
 }
 
-func (r *webhookEndpointEventRepository) FindByEndpointIDAndEventTypeID(ctx context.Context, webhookEndpointID, eventTypeID int64) (*WebhookEndpointEvent, error) {
-	var sub WebhookEndpointEvent
-	err := r.DB().WithContext(ctx).Where("webhook_endpoint_id = ? AND event_type_id = ?", webhookEndpointID, eventTypeID).First(&sub).Error
-	if err != nil {
-		if err == gorm.ErrRecordNotFound {
-			return nil, nil
-		}
-		return nil, err
-	}
-	return &sub, nil
-}
-
 func (r *webhookEndpointEventRepository) DeleteByEndpointIDAndEventTypeID(ctx context.Context, webhookEndpointID, eventTypeID int64) error {
 	return r.DB().WithContext(ctx).Where("webhook_endpoint_id = ? AND event_type_id = ?", webhookEndpointID, eventTypeID).Delete(&WebhookEndpointEvent{}).Error
-}
-
-func (r *webhookEndpointEventRepository) DeleteByEndpointID(ctx context.Context, webhookEndpointID int64) error {
-	return r.DB().WithContext(ctx).Where("webhook_endpoint_id = ?", webhookEndpointID).Delete(&WebhookEndpointEvent{}).Error
-}
-
-func (r *webhookEndpointEventRepository) BulkCreate(ctx context.Context, entries []WebhookEndpointEvent) error {
-	if len(entries) == 0 {
-		return nil
-	}
-	return r.DB().WithContext(ctx).Create(&entries).Error
 }

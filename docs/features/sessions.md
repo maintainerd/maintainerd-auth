@@ -75,6 +75,7 @@ The idempotent in-window branch means a stolen token replayed inside the window 
 | Revoke one session | `RevokeSession` | Single UUID, reason `logout` | `RevokeBySession` |
 | Sign out other devices (`DELETE /account/sessions/others`) | `accountService.RevokeOtherSessions` → `RevokeAllExceptUUID` | All except caller's signed `sid`, reason `user_revoke` | n/a (session rows) |
 | Sign out everywhere (`DELETE /account/sessions`) | `RevokeAllSessions` | All sessions for user, reason `user_revoke` | `RevokeByUserID` (best-effort) |
+| Account deletion (`DELETE /account`, D1) | `accountService.DeleteAccount` | All sessions for user, reason `user_deleted`, with the account disabled and its consent grants deleted in one transaction | `RevokeByUserID` (same transaction) |
 | Password change / reset, MFA change | `RevokeAllExceptUUID` / `RevokeAllSessions` (via `internal/user`) | All (or all-except-caller for self-service change) | family revoked |
 
 `RevokeSession` and `RevokeAllSessions` are the two places OAuth refresh tokens are also revoked, through the optional `RefreshTokenRevoker` interface (nil = revocation skipped); `internal/app` binds the real OAuth repository as the adapter. Global refresh revocation is deliberately confined to the "everywhere"/credential-change path — an ordinary per-session logout must never reach it.

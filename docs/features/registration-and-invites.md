@@ -128,6 +128,7 @@ Resend and revoke are **idempotent under races**: the status predicate lives in 
 | `verification_token_ttl_hours` | `24` | Verification-token lifetime (floored to 24 if ≤0) |
 | `captcha_on_signup` | `true` | Require CAPTCHA on signup (only enforced when a provider is configured) |
 | `registration_rate_limit_per_ip_per_hour` | `10` | Per-IP signup ceiling (floored to 10 if ≤0) |
+| `account_deletion_grace_days` | `14` | Days a self-service `DELETE /account` waits before the erasure runs; 0-30, 0 erases at once. The account is disabled at once and the user is emailed a single-use cancel link (D1) |
 
 **Root tenant sign-up (MTN-010).** As in Keycloak's `master` realm, the root tenant's own `self_registration_enabled` is the opt-in: re-opening sign-up there means a root administrator sets it to `true` through `PUT /security-settings/registration`, which needs `security-setting:update` plus step-up (there is no gRPC write for it), and turns on `allow_registration` for the client. No other tenant can write the root tenant's settings. A deployment set up before this default keeps its open root; close it and review the accounts strangers may have created:
 

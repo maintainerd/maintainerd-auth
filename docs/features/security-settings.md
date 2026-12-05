@@ -152,7 +152,7 @@ Loader tolerates legacy short keys (`require_upper`, `history_count`, `expiry_da
 
 - `session_config`: `access_token_ttl_minutes` 15, `refresh_token_ttl_days` 30, `max_concurrent_sessions` 5, `idle_timeout_minutes` 30, `absolute_timeout_hours` 24, `rotate_refresh_tokens` true, `refresh_token_reuse_interval_seconds` 10, `cookie_secure` true, `cookie_http_only` true, `cookie_same_site` `Lax`, `revoke_sessions_on_password_change` true. → see ./sessions.md
 - `mfa_config`: `mode` `optional`, `allowed_methods` `[totp, webauthn, recovery_code]`, `totp_issuer` `Maintainerd-Auth`, `trusted_device_period_days` 14, `grace_period_days` 30, `preferred_method` `webauthn`, `allow_sms` false, `allow_email_otp` false, `totp_digits` 6, `totp_period_seconds` 30, `recovery_codes_count` 10, `require_mfa_for_sensitive_actions` true, `admin_grace_period_days` 0, `step_up_ttl_minutes` 5. → see ./multi-factor-auth.md
-- `registration_config`: `self_registration_enabled` true, `require_email_verification` true, `require_phone_verification` false, allow/block domain lists empty, `auto_confirm_enabled` false, `verification_token_ttl_hours` 24, `captcha_on_signup` **false** (deferred; no form emits a captcha token), `registration_rate_limit_per_ip_per_hour` 10. → see ./registration.md
+- `registration_config`: `self_registration_enabled` true, `require_email_verification` true, `require_phone_verification` false, allow/block domain lists empty, `auto_confirm_enabled` false, `verification_token_ttl_hours` 24, `captcha_on_signup` **false** (deferred; no form emits a captcha token), `registration_rate_limit_per_ip_per_hour` 10, `account_deletion_grace_days` 14 (0-30; 0 erases at once). → see ./registration.md
 
 ## Security considerations
 

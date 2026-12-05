@@ -78,6 +78,7 @@ paths:
       operationId: listTenants
       parameters:
         - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/include_total'
         - $ref: '#/components/parameters/limit'
         - $ref: '#/components/parameters/sort_by'
         - $ref: '#/components/parameters/sort_order'
@@ -232,6 +233,7 @@ paths:
       operationId: listUsers
       parameters:
         - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/include_total'
         - $ref: '#/components/parameters/limit'
         - $ref: '#/components/parameters/sort_by'
         - $ref: '#/components/parameters/sort_order'
@@ -388,6 +390,7 @@ paths:
       operationId: getUserRoles
       parameters:
         - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/include_total'
         - $ref: '#/components/parameters/limit'
         - $ref: '#/components/parameters/sort_by'
         - $ref: '#/components/parameters/sort_order'
@@ -451,6 +454,7 @@ paths:
       operationId: listRoles
       parameters:
         - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/include_total'
         - $ref: '#/components/parameters/limit'
         - $ref: '#/components/parameters/sort_by'
         - $ref: '#/components/parameters/sort_order'
@@ -582,6 +586,7 @@ paths:
       operationId: getRolePermissions
       parameters:
         - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/include_total'
         - $ref: '#/components/parameters/limit'
         - $ref: '#/components/parameters/sort_by'
         - $ref: '#/components/parameters/sort_order'
@@ -699,6 +704,7 @@ paths:
       operationId: listClients
       parameters:
         - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/include_total'
         - $ref: '#/components/parameters/limit'
         - $ref: '#/components/parameters/sort_by'
         - $ref: '#/components/parameters/sort_order'
@@ -971,6 +977,7 @@ paths:
       operationId: listIdentityProviders
       parameters:
         - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/include_total'
         - $ref: '#/components/parameters/limit'
         - $ref: '#/components/parameters/sort_by'
         - $ref: '#/components/parameters/sort_order'
@@ -1775,6 +1782,7 @@ paths:
       operationId: listConsentGrants
       parameters:
         - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/include_total'
         - $ref: '#/components/parameters/limit'
       responses:
         '200':
@@ -1938,6 +1946,7 @@ paths:
       operationId: listWebhookEndpoints
       parameters:
         - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/include_total'
         - $ref: '#/components/parameters/limit'
         - $ref: '#/components/parameters/sort_by'
         - $ref: '#/components/parameters/sort_order'
@@ -2065,6 +2074,7 @@ paths:
       operationId: listAuthEvents
       parameters:
         - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/include_total'
         - $ref: '#/components/parameters/limit'
         - $ref: '#/components/parameters/sort_by'
         - $ref: '#/components/parameters/sort_order'
@@ -6525,6 +6535,7 @@ paths:
       operationId: rootITListClients
       parameters:
       - $ref: '#/components/parameters/page'
+      - $ref: '#/components/parameters/include_total'
       - $ref: '#/components/parameters/limit'
       - $ref: '#/components/parameters/sort_by'
       - $ref: '#/components/parameters/sort_order'
@@ -7379,6 +7390,7 @@ paths:
       operationId: rootITListRoles
       parameters:
       - $ref: '#/components/parameters/page'
+      - $ref: '#/components/parameters/include_total'
       - $ref: '#/components/parameters/limit'
       - $ref: '#/components/parameters/sort_by'
       - $ref: '#/components/parameters/sort_order'
@@ -7516,6 +7528,7 @@ paths:
       operationId: rootITGetRolePermissions
       parameters:
       - $ref: '#/components/parameters/page'
+      - $ref: '#/components/parameters/include_total'
       - $ref: '#/components/parameters/limit'
       - $ref: '#/components/parameters/sort_by'
       - $ref: '#/components/parameters/sort_order'
@@ -7827,6 +7840,7 @@ paths:
       operationId: rootITListUsers
       parameters:
       - $ref: '#/components/parameters/page'
+      - $ref: '#/components/parameters/include_total'
       - $ref: '#/components/parameters/limit'
       - $ref: '#/components/parameters/sort_by'
       - $ref: '#/components/parameters/sort_order'
@@ -8284,6 +8298,7 @@ paths:
       operationId: rootITGetUserRoles
       parameters:
       - $ref: '#/components/parameters/page'
+      - $ref: '#/components/parameters/include_total'
       - $ref: '#/components/parameters/limit'
       - $ref: '#/components/parameters/sort_by'
       - $ref: '#/components/parameters/sort_order'
@@ -8514,6 +8529,16 @@ components:
   # Reusable Parameters
   # ────────────────────────────────────────────────────────────
   parameters:
+    include_total:
+      name: include_total
+      in: query
+      schema:
+        type: boolean
+        default: true
+      description: |
+        false skips the COUNT query: the response omits total and total_pages.
+        Any value other than true/false (1/0) is a 400.
+
     setup_token:
       name: X-Setup-Token
       in: header
@@ -8701,6 +8726,11 @@ components:
 
     PaginatedResponse:
       type: object
+      description: |
+        A page of a list. `total` and `total_pages` are present by default and
+        omitted when the request sets `include_total=false` (the COUNT is skipped);
+        a page shorter than `limit` is then the last one.
+      required: [rows, page, limit]
       properties:
         rows:
           type: array
@@ -8709,7 +8739,7 @@ components:
         total:
           type: integer
           format: int64
-          description: Total number of matching records
+          description: Total number of matching records (omitted when include_total=false)
         page:
           type: integer
           description: Current page number
@@ -8718,7 +8748,7 @@ components:
           description: Records per page
         total_pages:
           type: integer
-          description: Total number of pages
+          description: Total number of pages (omitted when include_total=false)
 
     # ── Common ───────────────────────────────────────────────
     StatusUpdateRequest:

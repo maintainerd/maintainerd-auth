@@ -1,6 +1,7 @@
 package grpcutil
 
 import (
+	"context"
 	"testing"
 
 	"github.com/google/uuid"
@@ -48,4 +49,33 @@ func TestPagination(t *testing.T) {
 
 func TestPageProto(t *testing.T) {
 	assert.Equal(t, &authv1.PageMetadata{Total: 9, Page: 2, Limit: 5, TotalPages: 2}, PageProto(9, 2, 5, 2))
+	assert.Equal(t, &authv1.PageMetadata{Page: 2, Limit: 5, TotalOmitted: true},
+		PageProto(pagination.TotalOmitted, 2, 5, pagination.TotalOmitted), "a skipped COUNT sets total_omitted (D2)")
+}
+
+// D2: Pagination.include_total=false reaches the services as the same context
+// switch REST's include_total=false sets; unset or true keeps the COUNT.
+func TestIncludeTotalUnaryInterceptor(t *testing.T) {
+	no, yes := false, true
+	cases := map[string]struct {
+		req  any
+		want bool
+	}{
+		"include_total=false": {&authv1.ListRolesRequest{Pagination: &authv1.Pagination{IncludeTotal: &no}}, false},
+		"include_total=true":  {&authv1.ListRolesRequest{Pagination: &authv1.Pagination{IncludeTotal: &yes}}, true},
+		"include_total unset": {&authv1.ListRolesRequest{Pagination: &authv1.Pagination{}}, true},
+		"no pagination":       {&authv1.ListRolesRequest{}, true},
+		"not a list request":  {&authv1.GetDefaultTenantRequest{}, true},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			got := true
+			_, err := IncludeTotalUnaryInterceptor(context.Background(), tc.req, nil, func(ctx context.Context, _ any) (any, error) {
+				got = pagination.IncludeTotal(ctx)
+				return nil, nil
+			})
+			require.NoError(t, err)
+			assert.Equal(t, tc.want, got)
+		})
+	}
 }

@@ -78,8 +78,8 @@ func (r *managementAuditLogRepository) FindPaginated(ctx context.Context, tenant
 		query = query.Where("management_audit_log.actor_user_id = ?", *filter.ActorUserID)
 	}
 
-	var total int64
-	if err := query.Model(&ManagementAuditLog{}).Count(&total).Error; err != nil {
+	total, err := database.CountTotal(ctx, query.Model(&ManagementAuditLog{}))
+	if err != nil {
 		return nil, 0, err
 	}
 

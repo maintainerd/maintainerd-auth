@@ -71,6 +71,9 @@ message Pagination {
   int32 limit = 2;
   string sort_by = 3;
   string sort_order = 4;
+  // false skips the COUNT query behind total and total_pages; unset means
+  // true. The response then sets PageMetadata.total_omitted.
+  optional bool include_total = 5;
 }
 
 message PageMetadata {
@@ -78,6 +81,9 @@ message PageMetadata {
   int32 page = 2;
   int32 limit = 3;
   int32 total_pages = 4;
+  // true when the request set include_total=false: total and total_pages are
+  // then 0 and carry no meaning.
+  bool total_omitted = 5;
 }
 
 message GetDefaultTenantRequest {}

@@ -154,8 +154,8 @@ func (r *authEventRepository) FindPaginated(ctx context.Context, filter AuthEven
 	// PaginateQuery). This replaces a whole-table reltuples estimate that ignored
 	// the tenant filter — which was both wrong per-tenant and a cross-tenant
 	// volume disclosure (every tenant saw the global row count).
-	var total int64
-	if err := query.Count(&total).Error; err != nil {
+	total, err := database.CountTotal(ctx, query)
+	if err != nil {
 		return nil, err
 	}
 

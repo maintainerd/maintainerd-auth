@@ -15,7 +15,7 @@ input rendering.
 - listing cards, icon containers, and status badges
 
 `toast.css` maps react-toastify's CSS variables onto the design tokens (popover
-surface, semantic accents, 3px radius) and is a copy of `@maintainerd/ui`
+surface, semantic accents, 3px radius) and is a copy of `@maintainerd/maintainerd-ui`
 styles/toast.css; the container props come from `src/lib/toaster.ts`.
 
 When adding a themeable component, prefer a stable `data-md-*` or

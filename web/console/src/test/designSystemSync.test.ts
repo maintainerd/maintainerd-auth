@@ -1,5 +1,5 @@
 /**
- * UIX-210 drift guard. Until the console consumes @maintainerd/ui from npm it
+ * UIX-210 drift guard. Until the console consumes @maintainerd/maintainerd-ui from npm it
  * carries copies of the library's palette, brand CSS and primitives. This test
  * fails when a copy drifts from the library source.
  *
@@ -36,7 +36,7 @@ const cssRules = (css: string) =>
     .filter((line) => line.trim() !== "" && !line.startsWith("@import"))
     .join("\n")
 
-describe.skipIf(!LIB)("console copies match @maintainerd/ui", () => {
+describe.skipIf(!LIB)("console copies match @maintainerd/maintainerd-ui", () => {
   const lib = (...p: string[]) => join(LIB!, "src", ...p)
 
   it("primitives in src/components/ui", () => {

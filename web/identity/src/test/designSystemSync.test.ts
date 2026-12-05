@@ -1,5 +1,5 @@
 /**
- * UIX-210 drift guard. Until identity consumes @maintainerd/ui from npm it
+ * UIX-210 drift guard. Until identity consumes @maintainerd/maintainerd-ui from npm it
  * carries copies of the library's palette and primitives (its brand layer is
  * still a fork under data-identity-theme). This test fails when a copy drifts.
  *
@@ -37,7 +37,7 @@ function declarations(css: string, header: string): Record<string, string> {
   return Object.fromEntries([...body.matchAll(/(--[a-z0-9-]+)\s*:\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()]))
 }
 
-describe.skipIf(!LIB)("identity copies match @maintainerd/ui", () => {
+describe.skipIf(!LIB)("identity copies match @maintainerd/maintainerd-ui", () => {
   const lib = (...p: string[]) => join(LIB!, "src", ...p)
 
   it("primitives in src/components/ui", () => {

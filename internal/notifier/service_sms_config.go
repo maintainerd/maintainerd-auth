@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"go.opentelemetry.io/otel/attribute"
@@ -69,7 +70,7 @@ func (s *smsConfigService) Get(ctx context.Context, tenantID int64) (*SMSConfigS
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "get sms config failed")
-		return nil, err
+		return nil, apperror.NewInternal("sms config lookup failed", err)
 	}
 	if config == nil {
 		span.SetStatus(codes.Ok, "")
@@ -93,7 +94,7 @@ func (s *smsConfigService) GetStatus(ctx context.Context, tenantID int64) (*Conf
 	config, err := s.smsConfigRepo.FindByTenantID(ctx, tenantID)
 	if err != nil {
 		span.RecordError(err)
-		return nil, err
+		return nil, apperror.NewInternal("sms config lookup failed", err)
 	}
 	if config == nil {
 		return &ConfigStatusResult{Configured: false}, nil
@@ -122,7 +123,7 @@ func (s *smsConfigService) Update(ctx context.Context, tenantID int64, provider,
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "find sms config for update failed")
-		return nil, err
+		return nil, apperror.NewInternal("sms config lookup failed", err)
 	}
 
 	if config == nil {
@@ -143,7 +144,7 @@ func (s *smsConfigService) Update(ctx context.Context, tenantID int64, provider,
 		if encErr != nil {
 			span.RecordError(encErr)
 			span.SetStatus(codes.Error, "encrypt sms auth token failed")
-			return nil, encErr
+			return nil, apperror.NewInternal("credential encryption failed", encErr)
 		}
 		config.AuthTokenEncrypted = enc
 	} else if previousProvider != "" && previousProvider != provider {
@@ -159,7 +160,7 @@ func (s *smsConfigService) Update(ctx context.Context, tenantID int64, provider,
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "update sms config failed")
-		return nil, err
+		return nil, apperror.NewInternal("sms config save failed", err)
 	}
 
 	span.SetStatus(codes.Ok, "")

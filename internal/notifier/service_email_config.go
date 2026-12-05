@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"go.opentelemetry.io/otel/attribute"
@@ -88,7 +89,7 @@ func (s *emailConfigService) Get(ctx context.Context, tenantID int64) (*EmailCon
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "get email config failed")
-		return nil, err
+		return nil, apperror.NewInternal("email config lookup failed", err)
 	}
 	if config == nil {
 		span.SetStatus(codes.Ok, "")
@@ -111,7 +112,7 @@ func (s *emailConfigService) GetStatus(ctx context.Context, tenantID int64) (*Co
 	config, err := s.emailConfigRepo.FindByTenantID(ctx, tenantID)
 	if err != nil {
 		span.RecordError(err)
-		return nil, err
+		return nil, apperror.NewInternal("email config lookup failed", err)
 	}
 	if config == nil {
 		return &ConfigStatusResult{Configured: false}, nil
@@ -140,7 +141,7 @@ func (s *emailConfigService) Update(ctx context.Context, tenantID int64, provide
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "find email config for update failed")
-		return nil, err
+		return nil, apperror.NewInternal("email config lookup failed", err)
 	}
 
 	if config == nil {
@@ -169,7 +170,7 @@ func (s *emailConfigService) Update(ctx context.Context, tenantID int64, provide
 		if encErr != nil {
 			span.RecordError(encErr)
 			span.SetStatus(codes.Error, "encrypt email password failed")
-			return nil, encErr
+			return nil, apperror.NewInternal("credential encryption failed", encErr)
 		}
 		config.PasswordEncrypted = enc
 	} else if previousProvider != "" && previousProvider != provider {
@@ -185,7 +186,7 @@ func (s *emailConfigService) Update(ctx context.Context, tenantID int64, provide
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "update email config failed")
-		return nil, err
+		return nil, apperror.NewInternal("email config save failed", err)
 	}
 
 	span.SetStatus(codes.Ok, "")

@@ -158,7 +158,6 @@ var setterInjectionAllowList = []string{
 	"internal/user.UserConsentHandler.SetAuditLogger",
 	"internal/user.UserHandler.SetAuditLogger",
 	"internal/user.UserHandler.SetLockoutClearer",
-	"internal/user.UserSettingHandler.SetAuditLogger",
 	"internal/user.UserTrustedDeviceHandler.SetAuditLogger",
 	"internal/user.accountService.SetCacheInvalidator",
 	"internal/user.accountService.SetRecoveryLoginIssuer",

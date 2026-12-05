@@ -1312,9 +1312,22 @@ func namedRefs(names []string) []shared.PermissionRef {
 
 // captureAuditLogger records the serialized change payloads so a test can assert
 // what does — and does not — reach the management audit log.
-type captureAuditLogger struct{ changes []string }
+type captureAuditLogger struct {
+	changes []string
+	entries []auditlog.LogEntry
+}
 
 func (c *captureAuditLogger) Log(_ context.Context, e auditlog.LogEntry) error {
 	c.changes = append(c.changes, e.Changes)
+	c.entries = append(c.entries, e)
 	return nil
+}
+
+// testAudit is a service's required recorder, capturing into the logger.
+func testAudit(t *testing.T) (*auditlog.Recorder, *captureAuditLogger) {
+	t.Helper()
+	l := &captureAuditLogger{}
+	rec, err := auditlog.NewRecorder(l)
+	require.NoError(t, err)
+	return rec, l
 }

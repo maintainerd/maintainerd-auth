@@ -23,6 +23,10 @@ func (m *mockUserTrustedDeviceService) ListDevices(ctx context.Context, userID i
 	return nil, nil
 }
 
+func (m *mockUserTrustedDeviceService) RevokeUserDevice(ctx context.Context, deviceUUID string) error {
+	return m.DeleteDevice(ctx, deviceUUID)
+}
+
 func (m *mockUserTrustedDeviceService) DeleteDevice(ctx context.Context, deviceUUID string) error {
 	if m.deleteDeviceFn != nil {
 		return m.deleteDeviceFn(ctx, deviceUUID)

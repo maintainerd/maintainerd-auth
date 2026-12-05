@@ -378,7 +378,8 @@ func TestMFAService_SensitiveActionStepUpRequired(t *testing.T) {
 
 func TestNewMFAService(t *testing.T) {
 	db, _ := newMockGormDB(t)
-	svc := NewMFAService(db, nil, &mockUserRepo{}, &mockMFATOTPSecretRepo{}, &mockMFAWebAuthnCredentialRepo{}, &mockWebAuthnService{}, &mockMFABackupCodeRepo{}, &mockMFAPhoneRepo{}, &mockMFAEmailRepo{}, &mockSMSOtpRepo{}, &mockSecuritySettingRepo{}, &mockAuthEventService{}, authjwt.Minter{})
+	svc, err := NewMFAService(MFAServiceDeps{DB: db, UserRepo: &mockUserRepo{}, TOTPRepo: &mockMFATOTPSecretRepo{}, WebAuthnCredRepo: &mockMFAWebAuthnCredentialRepo{}, WebAuthn: &mockWebAuthnService{}, BackupCodeRepo: &mockMFABackupCodeRepo{}, PhoneRepo: &mockMFAPhoneRepo{}, EmailOTPRepo: &mockMFAEmailRepo{}, SMSOTPRepo: &mockSMSOtpRepo{}, SecuritySettingRepo: &mockSecuritySettingRepo{}, AuthEvents: &mockAuthEventService{}, Minter: authjwt.Minter{}, Audit: discardRecorder(t)})
+	require.NoError(t, err)
 	require.NotNil(t, svc)
 	assert.IsType(t, &mfaService{}, svc)
 }

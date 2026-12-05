@@ -91,7 +91,7 @@ func TestDataErasureService_RequestErasure(t *testing.T) {
 			e.DataErasureRequestID = 1
 			return e, nil
 		}}
-		svc := NewDataErasureService(repo, &mockAnonymizer{}, nil, nil)
+		svc := newErasureSvc(t, DataErasureServiceDeps{Repo: repo, Anonymizer: &mockAnonymizer{}})
 		res, err := svc.RequestErasure(context.Background(), RequestErasureInput{TenantID: 1, UserID: 9, Reason: "gdpr"})
 		assert.NoError(t, err)
 		assert.Equal(t, "pending", res.Status)
@@ -106,7 +106,7 @@ func TestDataErasureService_RequestErasure(t *testing.T) {
 	t.Run("an admin request emails the subject; one without an admin does not", func(t *testing.T) {
 		sent := captureSecurityNotices(t)
 		db, _ := newMockGormDB(t)
-		svc := NewDataErasureService(&mockErasureRepo{}, &mockAnonymizer{}, db, nil)
+		svc := newErasureSvc(t, DataErasureServiceDeps{Repo: &mockErasureRepo{}, Anonymizer: &mockAnonymizer{}, MailDB: db})
 		admin := int64(5)
 
 		_, err := svc.RequestErasure(context.Background(), RequestErasureInput{TenantID: 1, UserID: 9, RequestedByAdminID: &admin, NotifyEmail: "subject@example.com"})
@@ -129,7 +129,7 @@ func TestDataErasureService_RequestErasure(t *testing.T) {
 				return e, nil
 			},
 		}
-		svc := NewDataErasureService(repo, &mockAnonymizer{}, nil, nil)
+		svc := newErasureSvc(t, DataErasureServiceDeps{Repo: repo, Anonymizer: &mockAnonymizer{}})
 		res, err := svc.RequestErasure(context.Background(), RequestErasureInput{TenantID: 1, UserID: 9})
 		assert.NoError(t, err)
 		assert.Equal(t, "pending", res.Status)
@@ -149,7 +149,7 @@ func TestDataErasureService_ProcessPendingErasureRequests(t *testing.T) {
 		anonymizedUser := int64(0)
 		anon := &mockAnonymizer{fn: func(userID int64) error { anonymizedUser = userID; return nil }}
 		events := &recordingAuthEvents{}
-		svc := NewDataErasureService(repo, anon, nil, events)
+		svc := newErasureSvc(t, DataErasureServiceDeps{Repo: repo, Anonymizer: anon, Events: events})
 		assert.NoError(t, svc.ProcessPendingErasureRequests(context.Background()))
 		assert.Equal(t, int64(42), anonymizedUser)
 		assert.True(t, completed)
@@ -169,7 +169,7 @@ func TestDataErasureService_ProcessPendingErasureRequests(t *testing.T) {
 			markInProgressFn: func(int64, time.Time) (int64, error) { return 0, nil },
 		}
 		anon := &mockAnonymizer{fn: func(int64) error { t.Fatal("must not anonymize an unclaimed request"); return nil }}
-		assert.NoError(t, NewDataErasureService(repo, anon, nil, nil).ProcessPendingErasureRequests(context.Background()))
+		assert.NoError(t, newErasureSvc(t, DataErasureServiceDeps{Repo: repo, Anonymizer: anon}).ProcessPendingErasureRequests(context.Background()))
 	})
 
 	t.Run("reverts to pending when anonymize fails (no 'failed' status)", func(t *testing.T) {
@@ -184,10 +184,21 @@ func TestDataErasureService_ProcessPendingErasureRequests(t *testing.T) {
 		}
 		anon := &mockAnonymizer{fn: func(int64) error { return assert.AnError }}
 		events := &recordingAuthEvents{}
-		svc := NewDataErasureService(repo, anon, nil, events)
+		svc := newErasureSvc(t, DataErasureServiceDeps{Repo: repo, Anonymizer: anon, Events: events})
 		assert.NoError(t, svc.ProcessPendingErasureRequests(context.Background()))
 		assert.Empty(t, events.events, "no erase event for an erasure that did not run")
 		assert.True(t, reverted, "failed request must revert to pending for retry")
 		assert.False(t, completed, "failed request must not be marked completed")
 	})
+}
+
+// newErasureSvc builds the service with a discarding recorder unless d has one.
+func newErasureSvc(t *testing.T, d DataErasureServiceDeps) DataErasureService {
+	t.Helper()
+	if d.Audit == nil {
+		d.Audit, _ = testAudit(t)
+	}
+	svc, err := NewDataErasureService(d)
+	require.NoError(t, err)
+	return svc
 }

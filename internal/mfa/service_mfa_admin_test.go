@@ -23,6 +23,7 @@ func TestMFAService_AdminResetMFA(t *testing.T) {
 		mock.ExpectCommit()
 		events := &mockAuthEventService{}
 		svc := &mfaService{
+			audit:               discardRecorder(t),
 			db:                  db,
 			userRepo:            &mockUserRepo{findByUUID: &User{UserID: mfaTestUserID}},
 			mfaTotpRepo:         &mockMFATOTPSecretRepo{},
@@ -71,6 +72,7 @@ func TestMFAService_AdminResetMFA(t *testing.T) {
 				mock.ExpectRollback()
 			}
 			svc := &mfaService{
+				audit:               discardRecorder(t),
 				db:                  db,
 				userRepo:            &mockUserRepo{findByUUID: tt.user, findUUIDErr: tt.userErr},
 				mfaTotpRepo:         &mockMFATOTPSecretRepo{disableErr: tt.totpErr},
@@ -105,6 +107,7 @@ func TestMFAService_AdminResetMFAMethod(t *testing.T) {
 		mock.ExpectCommit()
 		events := &mockAuthEventService{}
 		svc := &mfaService{
+			audit:               discardRecorder(t),
 			db:                  db,
 			userRepo:            &mockUserRepo{findByUUID: &User{UserID: mfaTestUserID}, findByID: &User{UserID: mfaTestUserID}},
 			mfaTotpRepo:         &mockMFATOTPSecretRepo{},
@@ -121,7 +124,7 @@ func TestMFAService_AdminResetMFAMethod(t *testing.T) {
 	})
 
 	t.Run("missing user", func(t *testing.T) {
-		svc := &mfaService{userRepo: &mockUserRepo{findByUUID: nil}}
+		svc := &mfaService{audit: discardRecorder(t), userRepo: &mockUserRepo{findByUUID: nil}}
 		err := svc.AdminResetMFAMethod(t.Context(), mfaTestUserUUID.String(), "totp", 99, 1)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "target user not found")
@@ -130,7 +133,7 @@ func TestMFAService_AdminResetMFAMethod(t *testing.T) {
 	t.Run("unsupported method", func(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		expectUserTenantIDLookup(mock, 1)
-		svc := &mfaService{db: db, userRepo: &mockUserRepo{findByUUID: &User{UserID: mfaTestUserID}}}
+		svc := &mfaService{audit: discardRecorder(t), db: db, userRepo: &mockUserRepo{findByUUID: &User{UserID: mfaTestUserID}}}
 		err := svc.AdminResetMFAMethod(t.Context(), mfaTestUserUUID.String(), "carrier-pigeon", 99, 1)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "unsupported MFA method")
@@ -156,6 +159,7 @@ func TestMFAService_AdminResetMFAMethod(t *testing.T) {
 			db, mock := newMockGormDB(t)
 			expectUserTenantIDLookup(mock, 1)
 			svc := &mfaService{
+				audit:               discardRecorder(t),
 				db:                  db,
 				userRepo:            &mockUserRepo{findByUUID: &User{UserID: mfaTestUserID}},
 				mfaTotpRepo:         &mockMFATOTPSecretRepo{disableErr: tt.totpErr},
@@ -184,6 +188,7 @@ func TestMFAService_SelfResetMFA(t *testing.T) {
 		mock.ExpectCommit()
 		events := &mockAuthEventService{}
 		svc := &mfaService{
+			audit:               discardRecorder(t),
 			db:                  db,
 			mfaTotpRepo:         &mockMFATOTPSecretRepo{},
 			mfaBackupCodeRepo:   &mockMFABackupCodeRepo{},
@@ -222,6 +227,7 @@ func TestMFAService_SelfResetMFA(t *testing.T) {
 				mock.ExpectRollback()
 			}
 			svc := &mfaService{
+				audit:               discardRecorder(t),
 				db:                  db,
 				mfaTotpRepo:         &mockMFATOTPSecretRepo{disableErr: tt.totpErr},
 				mfaBackupCodeRepo:   &mockMFABackupCodeRepo{deleteAllErr: tt.codeErr},
@@ -255,6 +261,7 @@ func TestMFAService_AdminReset_CrossTenantRefused(t *testing.T) {
 		t.Cleanup(func() { assertExpectationsMet(t, mock) })
 		touched := errors.New("a factor store was touched across tenants")
 		return &mfaService{
+			audit:               discardRecorder(t),
 			db:                  db,
 			userRepo:            &mockUserRepo{findByUUID: target, findByID: target},
 			mfaTotpRepo:         &mockMFATOTPSecretRepo{disableErr: touched},

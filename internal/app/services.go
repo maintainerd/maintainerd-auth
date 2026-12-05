@@ -275,15 +275,25 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		return nil, err
 	}
 
-	// Built before the login service so login can verify the MFA second step
-	// (acr=2 elevation) via the MFAFactorAuthenticator interface.
-	mfaSvc := mfa.NewMFAService(db, clk, mfaUserRepo, r.totpSecretRepo, r.mfaWebAuthnCredRepo, webAuthnSvc, r.userBackupCodeRepo, r.mfaPhoneRepo, r.emailOTPRepo, r.smsOtpRepo, r.securitySettingRepo, authEventSvc, tokenMinter)
 	// Trusted-device geolocation uses a local MaxMind GeoLite2 DB (GEOIP_DB_PATH),
 	// so no client IP leaves the server. Disabled (no-op) when unset/unreadable.
-	if geoResolver, geoErr := geoip.New(config.GetEnvOrDefault("GEOIP_DB_PATH", "")); geoErr != nil {
+	var geoResolver geoip.Resolver
+	if g, geoErr := geoip.New(config.GetEnvOrDefault("GEOIP_DB_PATH", "")); geoErr != nil {
 		slog.Warn("geoip: trusted-device geolocation disabled", "error", geoErr)
 	} else {
-		mfaSvc.SetGeoResolver(geoResolver)
+		geoResolver = g
+	}
+	// Built before the login service so login can verify the MFA second step
+	// (acr=2 elevation) via the MFAFactorAuthenticator interface.
+	mfaSvc, err := mfa.NewMFAService(mfa.MFAServiceDeps{
+		DB: db, Clock: clk, UserRepo: mfaUserRepo, TOTPRepo: r.totpSecretRepo,
+		WebAuthnCredRepo: r.mfaWebAuthnCredRepo, WebAuthn: webAuthnSvc, BackupCodeRepo: r.userBackupCodeRepo,
+		PhoneRepo: r.mfaPhoneRepo, EmailOTPRepo: r.emailOTPRepo, SMSOTPRepo: r.smsOtpRepo,
+		SecuritySettingRepo: r.securitySettingRepo, AuthEvents: authEventSvc, Minter: tokenMinter,
+		Geo: geoResolver, Audit: auditRecorder,
+	})
+	if err != nil {
+		return nil, err
 	}
 	tenantSvc, err := tenant.NewTenantService(tenant.TenantServiceDeps{
 		TenantRepo:       r.tenantRepo,
@@ -544,6 +554,20 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	if err != nil {
 		return nil, fmt.Errorf("init services: %w", err)
 	}
+	userConsentSvc, err := user.NewUserConsentService(r.userConsentRepo, auditRecorder)
+	if err != nil {
+		return nil, fmt.Errorf("init services: %w", err)
+	}
+	userTrustedDeviceSvc, err := user.NewUserTrustedDeviceService(r.userTrustedDeviceRepo, auditRecorder)
+	if err != nil {
+		return nil, fmt.Errorf("init services: %w", err)
+	}
+	dataErasureSvc, err := user.NewDataErasureService(user.DataErasureServiceDeps{
+		Repo: r.dataErasureRequestRepo, Anonymizer: userSvc, MailDB: db, Events: authEventSvc, Audit: auditRecorder,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("init services: %w", err)
+	}
 	s := &svcs{
 		// Let CORS honour the `cors_origin_uri` entries operators register against
 		// their OAuth clients. Without this a third-party SPA on its own domain
@@ -566,7 +590,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		userService:         userSvc,
 		registerService: authn.NewRegistrationService(db, newAuthnClientRepoAdapter(r.clientRepo), tenantResolver, newAuthnUserRepoAdapter(r.userRepo), newAuthnUserRoleRepoAdapter(r.userRoleRepo), newAuthnUserTokenRepoAdapter(r.userTokenRepo), newAuthnUserIdentityRepoAdapter(r.userIdentityRepo), newAuthnRoleRepoAdapter(r.roleRepo), newAuthnInviteRepoAdapter(r.inviteRepo), newAuthnIDPRepoAdapter(r.idpRepo), r.securitySettingRepo, newAuthnPasswordHistoryRepoAdapter(r.userPasswordHistoryRepo), newAuthnRegistrationFlowRoleRepoAdapter(db, r.registrationFlowRoleRepo, r.registrationFlowRepo), tokenMinter,
 			authn.WithEmailVerificationService(emailVerificationSvc),
-			authn.WithConsentRecorder(user.NewUserConsentService(r.userConsentRepo)),
+			authn.WithConsentRecorder(userConsentSvc),
 			// An accepted membership invite joins its tenant (MTN-006).
 			authn.WithTenantMembershipJoiner(tenantMemberSvc),
 			// Registration signs the user in, so it gets the same session
@@ -579,8 +603,8 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		profileService:           user.NewProfileService(db, r.profileRepo, r.userRepo, user.WithProfilePictureRepository(r.profilePictureRepo)),
 		profileRepo:              r.profileRepo,
 		userSettingService:       userSettingSvc,
-		userConsentService:       user.NewUserConsentService(r.userConsentRepo),
-		userTrustedDeviceService: user.NewUserTrustedDeviceService(r.userTrustedDeviceRepo),
+		userConsentService:       userConsentSvc,
+		userTrustedDeviceService: userTrustedDeviceSvc,
 		inviteService:            inviteService,
 		forgotPasswordService:    authn.NewForgotPasswordService(db, newAuthnUserRepoAdapter(r.userRepo), newAuthnUserTokenRepoAdapter(r.userTokenRepo), newAuthnClientRepoAdapter(r.clientRepo), tenantResolver, r.emailTemplateRepo),
 		resetPasswordService: authn.NewResetPasswordService(authn.ResetPasswordServiceDeps{
@@ -681,7 +705,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		tokenRevocationRepo:    r.tokenRevocationRepo,
 		wifService:             wifService,
 		// The erasure service emails the subject of an admin-requested erasure (IDP-019).
-		dataErasureService: user.NewDataErasureService(r.dataErasureRequestRepo, userSvc, db, authEventSvc),
+		dataErasureService: dataErasureSvc,
 		accountLinkService: authn.NewAccountLinkRequestService(r.accountLinkRequestRepo, newAuthnUserRepoAdapter(r.userRepo), newAccountLinkIdentityLinker(r.userIdentityRepo, db)),
 	}
 	// Inject the account-link service so the federation provisioning path can

@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/authevent"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/email"
@@ -14,7 +16,27 @@ import (
 )
 
 // AdminResetMFA clears all MFA factors for the target user identified by UUID.
+// The audit row is written on success and on failure (PLT-013).
 func (s *mfaService) AdminResetMFA(ctx context.Context, targetUserUUID string, actorUserID int64, tenantID int64) error {
+	err := s.adminResetMFA(ctx, targetUserUUID, actorUserID, tenantID)
+	s.recordAdminReset(ctx, tenantID, "mfa.admin_reset", targetUserUUID, "all", err)
+	return err
+}
+
+// recordAdminReset writes the audit row of an admin MFA reset of another user.
+func (s *mfaService) recordAdminReset(ctx context.Context, tenantID int64, action, targetUUID, method string, err error) {
+	var resourceUUID *uuid.UUID
+	if id, perr := uuid.Parse(targetUUID); perr == nil {
+		resourceUUID = &id
+	}
+	s.audit.Record(ctx, auditlog.Event{
+		TenantID: tenantID, Action: action, ResourceType: "user_mfa",
+		ResourceID: targetUUID, ResourceUUID: resourceUUID,
+		Change: auditlog.Change{After: map[string]string{"method": method}}, Err: err,
+	})
+}
+
+func (s *mfaService) adminResetMFA(ctx context.Context, targetUserUUID string, actorUserID int64, tenantID int64) error {
 	ctx, span := tracer.Start(ctx, "mfa.admin_reset")
 	defer span.End()
 	span.SetAttributes(
@@ -93,7 +115,14 @@ func (s *mfaService) AdminResetMFA(ctx context.Context, targetUserUUID string, a
 // factor a user lost access to — e.g. wiping TOTP/SMS for a lost phone while
 // leaving a registered passkey intact. After removing the factor it reconciles
 // recovery state so the account is left clean when no primary factor remains.
+// The audit row is written on success and on failure (PLT-013).
 func (s *mfaService) AdminResetMFAMethod(ctx context.Context, targetUserUUID, method string, actorUserID int64, tenantID int64) error {
+	err := s.adminResetMFAMethod(ctx, targetUserUUID, method, actorUserID, tenantID)
+	s.recordAdminReset(ctx, tenantID, "mfa.admin_reset_method", targetUserUUID, method, err)
+	return err
+}
+
+func (s *mfaService) adminResetMFAMethod(ctx context.Context, targetUserUUID, method string, actorUserID int64, tenantID int64) error {
 	ctx, span := tracer.Start(ctx, "mfa.admin_reset_method")
 	defer span.End()
 	span.SetAttributes(

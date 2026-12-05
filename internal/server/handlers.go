@@ -165,12 +165,7 @@ func initHandlers(application *Application) *handlers {
 	h.user.SetLockoutClearer(application.UserLockoutClearer)
 	h.profile.SetAuditLogger(al)
 	h.profile.SetUserRepo(application.UserRepo)
-	h.userConsent.SetAuditLogger(al)
-	h.userTrustedDevice.SetAuditLogger(al)
 	h.account.SetAuditLogger(al)
-	h.dataErasure.SetAuditLogger(al)
-	// Admin MFA resets of another user (PLT-013).
-	h.mfa.SetAuditLogger(al)
 
 	// Resource-side DPoP enforcement (RFC 9449 §7.1): a token issued with a
 	// cnf.jkt binding is refused without a matching proof, or the binding would

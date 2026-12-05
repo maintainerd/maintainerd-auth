@@ -9520,12 +9520,40 @@ components:
           type: boolean
         name:
           type: string
+        given_name:
+          type: string
+        family_name:
+          type: string
+        middle_name:
+          type: string
+        preferred_username:
+          type: string
         picture:
           type: string
           format: uri
+        birthdate:
+          type: string
+          description: YYYY-MM-DD
+        gender:
+          type: string
+        zoneinfo:
+          type: string
+        locale:
+          type: string
         updated_at:
           type: integer
           format: int64
+          description: Seconds since the epoch
+        address:
+          type: object
+          description: OIDC Core §5.1.1 address claim
+          properties:
+            formatted: {type: string}
+            street_address: {type: string}
+            locality: {type: string}
+            region: {type: string}
+            postal_code: {type: string}
+            country: {type: string}
 
     AuthzRequest:
       type: object

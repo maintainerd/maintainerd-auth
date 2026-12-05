@@ -102,7 +102,7 @@ func toUserContext(u *user.User, sub string, requestClient *user.Client) *authct
 	}
 
 	return &authctx.UserContext{
-		User:     toAuthUser(u, tenantID),
+		User:     ToAuthUser(u, tenantID),
 		Tenant:   tenant,
 		Provider: provider,
 		Client:   client,
@@ -134,12 +134,15 @@ func toUserContextByTenant(u *user.User, tenantID int64) *authctx.UserContext {
 	}
 
 	return &authctx.UserContext{
-		User:   toAuthUser(u, tenantID),
+		User:   ToAuthUser(u, tenantID),
 		Tenant: tenant,
 	}
 }
 
-func toAuthUser(u *user.User, tenantID int64) *authctx.AuthUser {
+// ToAuthUser maps a user row to the request/token user shape. tenantID 0 keeps
+// roles from every tenant; the OAuth user repository maps through it too, so
+// request context and token claims never disagree.
+func ToAuthUser(u *user.User, tenantID int64) *authctx.AuthUser {
 	if u == nil {
 		return nil
 	}
@@ -200,6 +203,7 @@ func toAuthUser(u *user.User, tenantID int64) *authctx.AuthUser {
 	return &authctx.AuthUser{
 		UserID:          u.UserID,
 		UserUUID:        u.UserUUID,
+		Username:        u.Username,
 		Status:          u.Status,
 		Roles:           roles,
 		Email:           u.Email,

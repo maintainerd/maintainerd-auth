@@ -87,14 +87,8 @@ func (h *OAuthDiscoveryHandler) Discovery(w http.ResponseWriter, r *http.Request
 		// protocol level. Without it there is no discoverable way to request MFA.
 		ACRValuesSupported:    []string{jwt.ACRLevel1, jwt.ACRLevel2},
 		PromptValuesSupported: []string{"none", "login", "consent", "select_account"},
-		ClaimsSupported: []string{
-			"sub", "iss", "aud", "exp", "iat", "nbf", "jti", "auth_time",
-			"nonce", "acr", "amr", "sid", "scope", "client_id",
-			"email", "email_verified", "phone_number", "phone_number_verified",
-			"name", "given_name", "family_name", "middle_name", "picture", "updated_at",
-			"gender", "birthdate", "zoneinfo", "locale", "address",
-		},
-		CodeChallengeMethods: []string{"S256"},
+		ClaimsSupported:       jwt.ClaimsSupported,
+		CodeChallengeMethods:  []string{"S256"},
 		// Request objects are not implemented, by value (`request`) or by an
 		// RP-hosted reference (`request_uri`, which is what this OIDC member
 		// means); only PAR's urn request_uri works, advertised by the PAR

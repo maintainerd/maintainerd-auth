@@ -2688,8 +2688,8 @@ func TestBuildUserProfile(t *testing.T) {
 		p := buildUserProfile(user)
 		assert.Equal(t, "test@example.com", p.Email)
 		assert.True(t, p.EmailVerified)
-		assert.Equal(t, "+1234567890", p.Phone)
-		assert.True(t, p.PhoneVerified)
+		assert.Equal(t, "+1234567890", p.PhoneNumber)
+		assert.True(t, p.PhoneNumberVerified)
 		assert.Equal(t, "Fallback Name", p.Name)
 	})
 
@@ -2707,8 +2707,8 @@ func TestBuildUserProfile(t *testing.T) {
 			},
 		}
 		p := buildUserProfile(user)
-		assert.Equal(t, "John", p.FirstName)
-		assert.Equal(t, "Doe", p.LastName)
+		assert.Equal(t, "John", p.GivenName)
+		assert.Equal(t, "Doe", p.FamilyName)
 		assert.Equal(t, "https://example.com/avatar.jpg", p.Picture)
 		assert.Equal(t, "John Doe", p.Name)
 	})
@@ -2722,8 +2722,8 @@ func TestBuildUserProfile(t *testing.T) {
 			},
 		}
 		p := buildUserProfile(user)
-		assert.Equal(t, "Jane", p.FirstName)
-		assert.Equal(t, "", p.LastName)
+		assert.Equal(t, "Jane", p.GivenName)
+		assert.Equal(t, "", p.FamilyName)
 		assert.Equal(t, "Jane", p.Name)
 	})
 

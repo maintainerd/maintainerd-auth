@@ -71,7 +71,7 @@ https://identity.auth.example.com/oauth/authorize
 - Scopes: `openid`, `profile`, `email`, `offline_access`. A refresh token is issued only with `offline_access`.
 - Exchange the code at `token_endpoint`. Public clients send `client_id` and `code_verifier`; confidential clients authenticate as registered.
 - **Refresh tokens rotate.** Send each refresh once and keep the new one. A second use within the reuse window (10 s by default) gets `invalid_grant`; a later reuse revokes the whole token family and signs the user out. Do not refresh concurrently from several tabs.
-- Profile claims: `/userinfo` uses the OIDC names (`given_name`, `family_name`, `middle_name`, `phone_number`, `phone_number_verified`, structured `address`). The ID token still uses maintainerd's names (`first_name`, `last_name`, `phone`, `phone_verified`); read profile data from userinfo.
+- Profile claims use the OIDC Core §5.1 names in both the ID token and `/userinfo`, released per scope (§5.4): `profile` → `name`, `given_name`, `family_name`, `middle_name`, `preferred_username`, `picture`, `birthdate`, `gender`, `zoneinfo`, `locale`, `updated_at` (seconds since the epoch); `email` → `email`, `email_verified`; `phone` → `phone_number`, `phone_number_verified`; `address` → `address` (an object with `formatted`, `street_address`, `locality`, `region`, `postal_code`, `country`). Discovery's `claims_supported` lists exactly these plus the protocol claims.
 - Log out by sending the browser to `end_session_endpoint` with `id_token_hint` and `post_logout_redirect_uri`. No access token is needed. Back-channel logout (a signed logout token posted to the client's registered URI) is also supported.
 
 ## 4. Tokens for your API (`audience`)

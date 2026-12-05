@@ -180,13 +180,18 @@ func generateTokenSetWithAuthContext(ctx context.Context, minter AccessTokenMint
 }
 
 func buildAuthNUserProfile(user *User) *jwt.UserProfile {
-	return &jwt.UserProfile{
-		Name:          user.Fullname,
-		Email:         user.Email,
-		EmailVerified: user.IsEmailVerified,
-		Phone:         user.Phone,
-		PhoneVerified: user.IsPhoneVerified,
+	p := &jwt.UserProfile{
+		Name:                user.Fullname,
+		PreferredUsername:   user.Username,
+		Email:               user.Email,
+		EmailVerified:       user.IsEmailVerified,
+		PhoneNumber:         user.Phone,
+		PhoneNumberVerified: user.IsPhoneVerified,
 	}
+	if !user.UpdatedAt.IsZero() {
+		p.UpdatedAt = user.UpdatedAt.Unix()
+	}
+	return p
 }
 
 func buildLoginTokenResponse(accessToken, idToken, refreshToken string, issuedAt int64) *LoginResponseDTO {

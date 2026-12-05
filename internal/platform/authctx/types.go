@@ -40,8 +40,12 @@ type AuthProfile struct {
 	Address    map[string]any `json:"address,omitempty"`
 }
 
+// addressMembers are the OIDC address claim members (Core §5.1.1).
+var addressMembers = []string{"formatted", "street_address", "locality", "region", "postal_code", "country"}
+
 // ProfileAddress returns the OIDC address claim (Core §5.1.1) stored under
-// profiles.metadata.address: an object as is, a plain string as "formatted".
+// profiles.metadata.address: an object keeps only its non-empty §5.1.1 string
+// members, and a plain string becomes "formatted".
 func ProfileAddress(metadata []byte) map[string]any {
 	var m struct {
 		Address any `json:"address"`
@@ -51,8 +55,14 @@ func ProfileAddress(metadata []byte) map[string]any {
 	}
 	switch v := m.Address.(type) {
 	case map[string]any:
-		if len(v) > 0 {
-			return v
+		out := map[string]any{}
+		for _, k := range addressMembers {
+			if s, ok := v[k].(string); ok && s != "" {
+				out[k] = s
+			}
+		}
+		if len(out) > 0 {
+			return out
 		}
 	case string:
 		if v != "" {
@@ -65,6 +75,7 @@ func ProfileAddress(metadata []byte) map[string]any {
 type AuthUser struct {
 	UserID   int64     `json:"user_id"`
 	UserUUID uuid.UUID `json:"user_uuid"`
+	Username string    `json:"username,omitempty"`
 	// Status is carried so every authenticated request can refuse a user who is
 	// no longer active. Deactivating, suspending or soft-deleting an account has
 	// to take effect on the next request — without this it only took effect when

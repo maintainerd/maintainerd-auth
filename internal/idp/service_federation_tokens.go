@@ -171,10 +171,14 @@ func (s *federationService) generateTokens(ctx context.Context, user *User, clie
 	}
 
 	profile := &jwtlib.UserProfile{
-		Email:         user.Email,
-		EmailVerified: user.IsEmailVerified,
-		Phone:         user.Phone,
-		PhoneVerified: user.IsPhoneVerified,
+		PreferredUsername:   user.Username,
+		Email:               user.Email,
+		EmailVerified:       user.IsEmailVerified,
+		PhoneNumber:         user.Phone,
+		PhoneNumberVerified: user.IsPhoneVerified,
+	}
+	if !user.UpdatedAt.IsZero() {
+		profile.UpdatedAt = user.UpdatedAt.Unix()
 	}
 	idToken, err := idpGenerateIDTokenWithContext(ctx, sub, jwtlib.TokenIssuerPtr(client.Domain), *client.Identifier, realm, profile, "", &jwtlib.IDTokenParams{
 		RequestedScopes: strings.Fields(shared.DefaultTokenScope),

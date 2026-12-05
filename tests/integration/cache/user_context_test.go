@@ -171,5 +171,8 @@ func TestIntegration_UserContext_InvalidateTenantIsScoped(t *testing.T) {
 
 	assert.Nil(t, c.GetUserContext(ctx, "a", "client1"))
 	assert.NotNil(t, c.GetUserContext(ctx, "b", "client1"))
-	assert.Equal(t, before+1, r.DBSize(ctx).Val(), "only the tenant counter is written")
+	// The tenant counter, plus the policy-set version (D3): a context change can
+	// change the resolved policy set. No per-user key is touched.
+	assert.Equal(t, before+2, r.DBSize(ctx).Val(), "only the tenant counter and pdp:gen are written")
+	assert.Equal(t, int64(1), r.Exists(ctx, "pdp:gen").Val())
 }

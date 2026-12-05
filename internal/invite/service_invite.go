@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/branding"
 	clientpkg "github.com/maintainerd/maintainerd-auth/internal/client"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
@@ -64,26 +65,44 @@ type inviteService struct {
 	emailTemplateRepo    branding.EmailTemplateRepository
 	registrationFlowRepo RegistrationFlowRepository
 	ttl                  time.Duration
+	audit                *auditlog.Recorder
 }
 
-// NewInviteService builds the invite service. ttl is the invitation lifetime
-// (INVITE_TTL_HOURS, read once by config); zero or less means 72 h.
-func NewInviteService(
-	db *gorm.DB,
-	inviteRepo InviteRepository,
-	clientRepo ClientRepository,
-	emailTemplateRepo branding.EmailTemplateRepository,
-	registrationFlowRepo RegistrationFlowRepository,
-	ttl time.Duration,
-) InviteService {
-	return &inviteService{
-		db:                   db,
-		inviteRepo:           inviteRepo,
-		clientRepo:           clientRepo,
-		emailTemplateRepo:    emailTemplateRepo,
-		registrationFlowRepo: registrationFlowRepo,
-		ttl:                  ttl,
+// InviteServiceDeps are the invite service's collaborators. TTL is the
+// invitation lifetime (INVITE_TTL_HOURS, read once by config); zero or less
+// means 72 h. Audit is required.
+type InviteServiceDeps struct {
+	DB                   *gorm.DB
+	InviteRepo           InviteRepository
+	ClientRepo           ClientRepository
+	EmailTemplateRepo    branding.EmailTemplateRepository
+	RegistrationFlowRepo RegistrationFlowRepository
+	TTL                  time.Duration
+	Audit                *auditlog.Recorder
+}
+
+// NewInviteService builds the invite service.
+func NewInviteService(d InviteServiceDeps) (InviteService, error) {
+	if d.Audit == nil {
+		return nil, errors.New("invite: invite service needs an audit recorder")
 	}
+	return &inviteService{
+		db:                   d.DB,
+		inviteRepo:           d.InviteRepo,
+		clientRepo:           d.ClientRepo,
+		emailTemplateRepo:    d.EmailTemplateRepo,
+		registrationFlowRepo: d.RegistrationFlowRepo,
+		ttl:                  d.TTL,
+		audit:                d.Audit,
+	}, nil
+}
+
+// recordInvite writes the audit row of a successful admin invite action.
+func (s *inviteService) recordInvite(ctx context.Context, tenantID int64, action string, inviteUUID uuid.UUID, change auditlog.Change) {
+	s.audit.Record(ctx, auditlog.Event{
+		TenantID: tenantID, Action: action, ResourceType: "invite",
+		ResourceID: inviteUUID.String(), ResourceUUID: &inviteUUID, Change: change,
+	})
 }
 
 func (s *inviteService) SendInvite(
@@ -94,7 +113,12 @@ func (s *inviteService) SendInvite(
 	registrationFlowUUID *string,
 	callbackURL *string,
 ) (*Invite, error) {
-	return s.send(ctx, tenantID, email, userID, registrationFlowUUID, callbackURL, nil)
+	inv, err := s.send(ctx, tenantID, email, userID, registrationFlowUUID, callbackURL, nil)
+	if err != nil {
+		return nil, err
+	}
+	s.recordInvite(ctx, tenantID, "invite.send", inv.InviteUUID, auditlog.Change{After: newInviteAuditSnapshot(inv)})
+	return inv, nil
 }
 
 func (s *inviteService) SendMemberInvite(ctx context.Context, tenantID int64, email string, inviterUserID int64, role string) (*Invite, error) {
@@ -290,6 +314,15 @@ func (s *inviteService) ResendInvite(
 	inviteUUID uuid.UUID,
 	tenantID int64,
 ) (*Invite, error) {
+	inv, err := s.resendInvite(ctx, inviteUUID, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	s.recordInvite(ctx, tenantID, "invite.resend", inv.InviteUUID, auditlog.Change{After: map[string]any{"invite_id": inviteUUID.String()}})
+	return inv, nil
+}
+
+func (s *inviteService) resendInvite(ctx context.Context, inviteUUID uuid.UUID, tenantID int64) (*Invite, error) {
 	ctx, span := tracer.Start(ctx, "invite.resend")
 	defer span.End()
 
@@ -451,6 +484,14 @@ func (s *inviteService) GetByUUID(ctx context.Context, inviteUUID uuid.UUID, ten
 // RevokeInvite marks a pending invitation as revoked. Scoped to the tenant so an
 // admin can only revoke invites belonging to their own tenant.
 func (s *inviteService) RevokeInvite(ctx context.Context, inviteUUID uuid.UUID, tenantID int64) error {
+	if err := s.revokeInvite(ctx, inviteUUID, tenantID); err != nil {
+		return err
+	}
+	s.recordInvite(ctx, tenantID, "invite.revoke", inviteUUID, auditlog.Change{Before: map[string]any{"id": inviteUUID.String()}})
+	return nil
+}
+
+func (s *inviteService) revokeInvite(ctx context.Context, inviteUUID uuid.UUID, tenantID int64) error {
 	ctx, span := tracer.Start(ctx, "invite.revoke")
 	defer span.End()
 

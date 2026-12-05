@@ -333,6 +333,18 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	if err != nil {
 		return nil, fmt.Errorf("init services: %w", err)
 	}
+	inviteService, err := invite.NewInviteService(invite.InviteServiceDeps{
+		DB:                   db,
+		InviteRepo:           r.inviteRepo,
+		ClientRepo:           newInviteClientRepo(db),
+		EmailTemplateRepo:    r.emailTemplateRepo,
+		RegistrationFlowRepo: newInviteRegistrationFlowRepo(db),
+		TTL:                  time.Duration(config.InviteTTLHours) * time.Hour,
+		Audit:                auditRecorder,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("init services: %w", err)
+	}
 	wifService, err := federation.NewWorkloadIdentityFederationService(federation.WorkloadIdentityFederationDeps{
 		DB:              db,
 		Repo:            r.wifRepo,
@@ -390,7 +402,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		userSettingService:       user.NewUserSettingService(db, r.userSettingRepo, r.userRepo),
 		userConsentService:       user.NewUserConsentService(r.userConsentRepo),
 		userTrustedDeviceService: user.NewUserTrustedDeviceService(r.userTrustedDeviceRepo),
-		inviteService:            invite.NewInviteService(db, r.inviteRepo, newInviteClientRepo(db), r.emailTemplateRepo, newInviteRegistrationFlowRepo(db), time.Duration(config.InviteTTLHours)*time.Hour),
+		inviteService:            inviteService,
 		forgotPasswordService:    authn.NewForgotPasswordService(db, newAuthnUserRepoAdapter(r.userRepo), newAuthnUserTokenRepoAdapter(r.userTokenRepo), newAuthnClientRepoAdapter(r.clientRepo), tenantResolver, r.emailTemplateRepo),
 		resetPasswordService:     authn.NewResetPasswordService(db, clk, newAuthnUserRepoAdapter(r.userRepo), newAuthnUserTokenRepoAdapter(r.userTokenRepo), newAuthnClientRepoAdapter(r.clientRepo), tenantResolver, r.securitySettingRepo, newAuthnPasswordHistoryRepoAdapter(r.userPasswordHistoryRepo), userSessionRepo, refreshRevoker),
 		emailVerificationService: emailVerificationSvc,

@@ -61,7 +61,7 @@ export function useToast(options: UseToastOptions = {}) {
           if (typeof details === 'string') {
             // Simple string details
             errorMessage = withDetail(apiErrorMessage, details)
-          } else if (typeof details === 'object' && details !== null) {
+          } else if (typeof details === 'object') {
             // Field errors, labelled for a person rather than by backend key
             // (UIX-004); forms also place them on the fields.
             errorMessage = withDetail(apiErrorMessage, describeFieldErrors(details))
@@ -121,7 +121,7 @@ export function useToast(options: UseToastOptions = {}) {
           if (typeof details === 'string') {
             // Simple string details
             message = withDetail(apiErrorMessage, details)
-          } else if (typeof details === 'object' && details !== null) {
+          } else if (typeof details === 'object') {
             // Object with field-specific errors - this is a validation error
             fieldErrors = details as Record<string, string>
             message = apiErrorMessage

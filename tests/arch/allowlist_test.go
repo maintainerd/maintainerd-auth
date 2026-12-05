@@ -140,7 +140,6 @@ var repoWithoutContextAllowList = []string{}
 var setterInjectionAllowList = []string{
 	"internal/authn.magicLinkService.SetLoginCoordinator",
 	"internal/authn.smsLoginService.SetMFACoordinator",
-	"internal/client.ClientHandler.SetAuditLogger",
 	"internal/idp.federationService.SetAccountLinkService",
 	"internal/idp.federationService.SetIdentityLinkStore",
 	"internal/idp.federationService.SetTokenAudienceResolver",
@@ -175,7 +174,6 @@ var variadicConstructorAllowList = []string{
 	"internal/authn.NewSMSLoginService",
 	"internal/authn.NewSessionService",
 	"internal/branding.NewBrandingHandler",
-	"internal/client.NewClientService",
 	"internal/oauth.NewKeyRotationService",
 	"internal/oauth.NewOAuthAuthorizeService",
 	"internal/oauth.NewOAuthCIBAService",

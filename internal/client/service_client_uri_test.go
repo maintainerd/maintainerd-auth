@@ -27,7 +27,7 @@ func TestClientService_CreateURI(t *testing.T) {
 		gormDB, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := NewClientService(gormDB, &mockClientRepo{}, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
+		svc := newTestClientService(gormDB, &mockClientRepo{}, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
 			&mockPermissionRepo{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleRepo{},
 			&mockAPIRepo{}, actorUserRepo(tenantID), &mockTenantRepo{}, nil, nil)
 		_, err := svc.CreateURI(context.Background(), cUUID, tenantID, "https://cb.test", shared.ClientURITypeRedirect, actorUUID)
@@ -46,7 +46,7 @@ func TestClientService_CreateURI(t *testing.T) {
 		userRepo := &mockUserRepo{
 			findByUUIDFn: func(_ any, _ ...string) (*User, error) { return nil, nil },
 		}
-		svc := NewClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
+		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
 			&mockPermissionRepo{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleRepo{},
 			&mockAPIRepo{}, userRepo, &mockTenantRepo{}, nil, nil)
 		_, err := svc.CreateURI(context.Background(), cUUID, tenantID, "https://cb.test", shared.ClientURITypeRedirect, actorUUID)
@@ -65,7 +65,7 @@ func TestClientService_CreateURI(t *testing.T) {
 		userRepo := &mockUserRepo{
 			findByUUIDFn: func(_ any, _ ...string) (*User, error) { return actorUser(tenantID), nil },
 		}
-		svc := NewClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
+		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
 			&mockPermissionRepo{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleRepo{},
 			&mockAPIRepo{}, userRepo, &mockTenantRepo{}, nil, nil)
 		_, err := svc.CreateURI(context.Background(), cUUID, tenantID, "https://cb.test", shared.ClientURITypeRedirect, actorUUID)
@@ -85,7 +85,7 @@ func TestClientService_CreateURI(t *testing.T) {
 		userRepo := &mockUserRepo{
 			findByUUIDFn: func(_ any, _ ...string) (*User, error) { return actorUser(tenantID), nil },
 		}
-		svc := NewClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
+		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
 			&mockPermissionRepo{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleRepo{},
 			&mockAPIRepo{}, userRepo, &mockTenantRepo{}, nil, nil)
 		res, err := svc.CreateURI(context.Background(), cUUID, tenantID, "https://cb.test", shared.ClientURITypeRedirect, actorUUID)
@@ -104,7 +104,7 @@ func TestClientService_UpdateURI(t *testing.T) {
 		gormDB, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := NewClientService(gormDB, &mockClientRepo{}, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
+		svc := newTestClientService(gormDB, &mockClientRepo{}, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
 			&mockPermissionRepo{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleRepo{},
 			&mockAPIRepo{}, actorUserRepo(tenantID), &mockTenantRepo{}, nil, nil)
 		_, err := svc.UpdateURI(context.Background(), cUUID, tenantID, uriUUID, "https://new.test", shared.ClientURITypeRedirect, actorUUID)
@@ -123,7 +123,7 @@ func TestClientService_UpdateURI(t *testing.T) {
 		userRepo := &mockUserRepo{
 			findByUUIDFn: func(_ any, _ ...string) (*User, error) { return nil, nil },
 		}
-		svc := NewClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
+		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
 			&mockPermissionRepo{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleRepo{},
 			&mockAPIRepo{}, userRepo, &mockTenantRepo{}, nil, nil)
 		_, err := svc.UpdateURI(context.Background(), cUUID, tenantID, uriUUID, "https://new.test", shared.ClientURITypeRedirect, actorUUID)
@@ -145,7 +145,7 @@ func TestClientService_UpdateURI(t *testing.T) {
 		uriRepo := &mockClientURIRepo{
 			findByUUIDAndTenantIDFn: func(_ string, _ int64) (*ClientURI, error) { return nil, nil },
 		}
-		svc := NewClientService(gormDB, clientRepo, uriRepo, &mockIdentityProviderRepo{},
+		svc := newTestClientService(gormDB, clientRepo, uriRepo, &mockIdentityProviderRepo{},
 			&mockPermissionRepo{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleRepo{},
 			&mockAPIRepo{}, userRepo, &mockTenantRepo{}, nil, nil)
 		_, err := svc.UpdateURI(context.Background(), cUUID, tenantID, uriUUID, "https://new.test", shared.ClientURITypeRedirect, actorUUID)
@@ -170,7 +170,7 @@ func TestClientService_UpdateURI(t *testing.T) {
 				return &ClientURI{ClientID: 999}, nil // different client
 			},
 		}
-		svc := NewClientService(gormDB, clientRepo, uriRepo, &mockIdentityProviderRepo{},
+		svc := newTestClientService(gormDB, clientRepo, uriRepo, &mockIdentityProviderRepo{},
 			&mockPermissionRepo{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleRepo{},
 			&mockAPIRepo{}, userRepo, &mockTenantRepo{}, nil, nil)
 		_, err := svc.UpdateURI(context.Background(), cUUID, tenantID, uriUUID, "https://new.test", shared.ClientURITypeRedirect, actorUUID)
@@ -195,7 +195,7 @@ func TestClientService_UpdateURI(t *testing.T) {
 				return &ClientURI{ClientID: 1}, nil
 			},
 		}
-		svc := NewClientService(gormDB, clientRepo, uriRepo, &mockIdentityProviderRepo{},
+		svc := newTestClientService(gormDB, clientRepo, uriRepo, &mockIdentityProviderRepo{},
 			&mockPermissionRepo{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleRepo{},
 			&mockAPIRepo{}, userRepo, &mockTenantRepo{}, nil, nil)
 		res, err := svc.UpdateURI(context.Background(), cUUID, tenantID, uriUUID, "https://new.test", shared.ClientURITypeRedirect, actorUUID)
@@ -214,7 +214,7 @@ func TestClientService_DeleteURI(t *testing.T) {
 		gormDB, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := NewClientService(gormDB, &mockClientRepo{}, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
+		svc := newTestClientService(gormDB, &mockClientRepo{}, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
 			&mockPermissionRepo{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleRepo{},
 			&mockAPIRepo{}, actorUserRepo(tenantID), &mockTenantRepo{}, nil, nil)
 		_, err := svc.DeleteURI(context.Background(), cUUID, tenantID, uriUUID, actorUUID)
@@ -233,7 +233,7 @@ func TestClientService_DeleteURI(t *testing.T) {
 		userRepo := &mockUserRepo{
 			findByUUIDFn: func(_ any, _ ...string) (*User, error) { return nil, nil },
 		}
-		svc := NewClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
+		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
 			&mockPermissionRepo{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleRepo{},
 			&mockAPIRepo{}, userRepo, &mockTenantRepo{}, nil, nil)
 		_, err := svc.DeleteURI(context.Background(), cUUID, tenantID, uriUUID, actorUUID)
@@ -252,7 +252,7 @@ func TestClientService_DeleteURI(t *testing.T) {
 		userRepo := &mockUserRepo{
 			findByUUIDFn: func(_ any, _ ...string) (*User, error) { return actorUser(tenantID), nil },
 		}
-		svc := NewClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
+		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
 			&mockPermissionRepo{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleRepo{},
 			&mockAPIRepo{}, userRepo, &mockTenantRepo{}, nil, nil)
 		_, err := svc.DeleteURI(context.Background(), cUUID, tenantID, uriUUID, actorUUID)
@@ -276,7 +276,7 @@ func TestClientService_DeleteURI(t *testing.T) {
 				return &ClientURI{ClientID: 999}, nil
 			},
 		}
-		svc := NewClientService(gormDB, clientRepo, uriRepo, &mockIdentityProviderRepo{},
+		svc := newTestClientService(gormDB, clientRepo, uriRepo, &mockIdentityProviderRepo{},
 			&mockPermissionRepo{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleRepo{},
 			&mockAPIRepo{}, userRepo, &mockTenantRepo{}, nil, nil)
 		_, err := svc.DeleteURI(context.Background(), cUUID, tenantID, uriUUID, actorUUID)
@@ -300,7 +300,7 @@ func TestClientService_DeleteURI(t *testing.T) {
 				return &ClientURI{ClientID: 1}, nil
 			},
 		}
-		svc := NewClientService(gormDB, clientRepo, uriRepo, &mockIdentityProviderRepo{},
+		svc := newTestClientService(gormDB, clientRepo, uriRepo, &mockIdentityProviderRepo{},
 			&mockPermissionRepo{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleRepo{},
 			&mockAPIRepo{}, userRepo, &mockTenantRepo{}, nil, nil)
 		res, err := svc.DeleteURI(context.Background(), cUUID, tenantID, uriUUID, actorUUID)
@@ -331,7 +331,7 @@ func TestClientService_CreateURI_EdgeCases(t *testing.T) {
 				return nil, errors.New("create err")
 			},
 		}
-		svc := NewClientService(gormDB, clientRepo, uriRepo, &mockIdentityProviderRepo{},
+		svc := newTestClientService(gormDB, clientRepo, uriRepo, &mockIdentityProviderRepo{},
 			&mockPermissionRepo{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleRepo{},
 			&mockAPIRepo{}, userRepo, &mockTenantRepo{}, nil, nil)
 		_, err := svc.CreateURI(context.Background(), cUUID, tenantID, "https://cb.test", shared.ClientURITypeRedirect, actorUUID)
@@ -355,7 +355,7 @@ func TestClientService_CreateURI_EdgeCases(t *testing.T) {
 		userRepo := &mockUserRepo{
 			findByUUIDFn: func(_ any, _ ...string) (*User, error) { return actorUser(tenantID), nil },
 		}
-		svc := NewClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
+		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
 			&mockPermissionRepo{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleRepo{},
 			&mockAPIRepo{}, userRepo, &mockTenantRepo{}, nil, nil)
 		_, err := svc.CreateURI(context.Background(), cUUID, tenantID, "https://cb.test", shared.ClientURITypeRedirect, actorUUID)
@@ -374,7 +374,7 @@ func TestClientService_CreateURI_EdgeCases(t *testing.T) {
 		userRepo := &mockUserRepo{
 			findByUUIDFn: func(_ any, _ ...string) (*User, error) { return actorUser(tenantID), nil },
 		}
-		svc := NewClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
+		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
 			&mockPermissionRepo{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleRepo{},
 			&mockAPIRepo{}, userRepo, &mockTenantRepo{}, nil, nil)
 		_, err := svc.CreateURI(context.Background(), cUUID, tenantID, "https://cb.test", shared.ClientURITypeRedirect, actorUUID)
@@ -401,7 +401,7 @@ func TestClientService_UpdateURI_EdgeCases(t *testing.T) {
 		userRepo := &mockUserRepo{
 			findByUUIDFn: func(_ any, _ ...string) (*User, error) { return actorUser(tenantID), nil },
 		}
-		svc := NewClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
+		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
 			&mockPermissionRepo{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleRepo{},
 			&mockAPIRepo{}, userRepo, &mockTenantRepo{}, nil, nil)
 		_, err := svc.UpdateURI(context.Background(), cUUID, tenantID, uriUUID, "https://new.test", shared.ClientURITypeRedirect, actorUUID)
@@ -429,7 +429,7 @@ func TestClientService_UpdateURI_EdgeCases(t *testing.T) {
 				return nil, errors.New("save err")
 			},
 		}
-		svc := NewClientService(gormDB, clientRepo, uriRepo, &mockIdentityProviderRepo{},
+		svc := newTestClientService(gormDB, clientRepo, uriRepo, &mockIdentityProviderRepo{},
 			&mockPermissionRepo{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleRepo{},
 			&mockAPIRepo{}, userRepo, &mockTenantRepo{}, nil, nil)
 		_, err := svc.UpdateURI(context.Background(), cUUID, tenantID, uriUUID, "https://new.test", shared.ClientURITypeRedirect, actorUUID)
@@ -458,7 +458,7 @@ func TestClientService_UpdateURI_EdgeCases(t *testing.T) {
 				return &ClientURI{ClientID: 1}, nil
 			},
 		}
-		svc := NewClientService(gormDB, clientRepo, uriRepo, &mockIdentityProviderRepo{},
+		svc := newTestClientService(gormDB, clientRepo, uriRepo, &mockIdentityProviderRepo{},
 			&mockPermissionRepo{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleRepo{},
 			&mockAPIRepo{}, userRepo, &mockTenantRepo{}, nil, nil)
 		_, err := svc.UpdateURI(context.Background(), cUUID, tenantID, uriUUID, "https://new.test", shared.ClientURITypeRedirect, actorUUID)
@@ -484,7 +484,7 @@ func TestClientService_DeleteURI_EdgeCases(t *testing.T) {
 		userRepo := &mockUserRepo{
 			findByUUIDFn: func(_ any, _ ...string) (*User, error) { return actorUser(tenantID), nil },
 		}
-		svc := NewClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
+		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
 			&mockPermissionRepo{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleRepo{},
 			&mockAPIRepo{}, userRepo, &mockTenantRepo{}, nil, nil)
 		_, err := svc.DeleteURI(context.Background(), cUUID, tenantID, uriUUID, actorUUID)
@@ -510,7 +510,7 @@ func TestClientService_DeleteURI_EdgeCases(t *testing.T) {
 			},
 			deleteByUUIDAndTenantIDFn: func(_ string, _ int64) error { return errors.New("del err") },
 		}
-		svc := NewClientService(gormDB, clientRepo, uriRepo, &mockIdentityProviderRepo{},
+		svc := newTestClientService(gormDB, clientRepo, uriRepo, &mockIdentityProviderRepo{},
 			&mockPermissionRepo{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleRepo{},
 			&mockAPIRepo{}, userRepo, &mockTenantRepo{}, nil, nil)
 		_, err := svc.DeleteURI(context.Background(), cUUID, tenantID, uriUUID, actorUUID)
@@ -551,7 +551,7 @@ func (h *replaceURIsHarness) service(t *testing.T, c *Client, commit bool) Clien
 		deleteByUUIDAndTenantIDFn: func(id string, _ int64) error { h.deleted = append(h.deleted, id); return nil },
 		createOrUpdateFn:          func(u *ClientURI) (*ClientURI, error) { h.created = append(h.created, *u); return u, nil },
 	}
-	return NewClientService(gormDB, clientRepo, uriRepo, &mockIdentityProviderRepo{},
+	return newTestClientService(gormDB, clientRepo, uriRepo, &mockIdentityProviderRepo{},
 		&mockPermissionRepo{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleRepo{},
 		&mockAPIRepo{}, userRepo, &mockTenantRepo{}, nil, nil)
 }
@@ -720,7 +720,7 @@ func uriGuardSvc(t *testing.T, c *Client) ClientService {
 	clientRepo := &mockClientRepo{
 		findByUUIDAndTenantIDFn: func(uuid.UUID, int64) (*Client, error) { return c, nil },
 	}
-	return NewClientService(gormDB, clientRepo, uriRepo, &mockIdentityProviderRepo{},
+	return newTestClientService(gormDB, clientRepo, uriRepo, &mockIdentityProviderRepo{},
 		&mockPermissionRepo{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleRepo{},
 		&mockAPIRepo{}, actorUserRepo(c.TenantID), &mockTenantRepo{}, nil, nil)
 }

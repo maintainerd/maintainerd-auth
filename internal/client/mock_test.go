@@ -812,7 +812,7 @@ func withGrantAuthority(svc ClientService, repo GrantAuthorityRepository) Client
 // The connection repo is constructed internally over gormDB, so connection
 // operations are driven through the supplied sqlmock.
 func buildConnSvc(gormDB *gorm.DB, clientRepo *mockClientRepo, idpRepo *mockIdentityProviderRepo, userRepo *mockUserRepo) ClientService {
-	return NewClientService(gormDB, clientRepo, &mockClientURIRepo{}, idpRepo,
+	return newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, idpRepo,
 		&mockPermissionRepo{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleRepo{},
 		&mockAPIRepo{}, userRepo, &mockTenantRepo{}, nil, nil)
 }

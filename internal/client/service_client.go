@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/authevent"
 	"github.com/maintainerd/maintainerd-auth/internal/event"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
@@ -274,6 +275,7 @@ type clientService struct {
 	// an authorization change — without this, a disabled connection keeps
 	// authenticating from cache for the full TTL.
 	cacheInvalidator cache.Invalidator
+	audit            *auditlog.Recorder
 }
 
 // invalidateUserContexts drops the tenant's cached user contexts after an
@@ -286,50 +288,63 @@ func (s *clientService) invalidateUserContexts(ctx context.Context, tenantID int
 	}
 }
 
-func NewClientService(
-	db *gorm.DB,
-	clientRepo ClientRepository,
-	clientURIRepo ClientURIRepository,
-	idpRepo IdentityProviderRepository,
-	permissionRepo PermissionRepository,
-	clientPermissionRepo ClientPermissionRepository,
-	clientAPIRepo ClientAPIRepository,
-	clientRoleRepo ClientRoleRepository,
-	roleRepo RoleRepository,
-	apiRepo APIRepository,
-	userRepo UserRepository,
-	tenantRepo TenantRepository,
-	authEventService authevent.AuthEventService,
-	eventService event.EventService,
-	// Variadic so the many existing call sites need no change; pass one to make
-	// connection changes take effect immediately rather than after the cache TTL.
-	cacheInvalidator ...cache.Invalidator,
-) ClientService {
-	return &clientService{
-		db:            db,
-		clientRepo:    clientRepo,
-		clientURIRepo: clientURIRepo,
-		// The connection repo is an internal detail of the client service: the
-		// client_identity_providers table is owned here, so it is constructed over
-		// the same db rather than injected (which would ripple through every
-		// NewClientService call site for no added value).
-		clientIdentityProviderRepo: NewClientIdentityProviderRepository(db),
-		// Same reasoning for the grant-authority queries: they exist only to serve
-		// the escalation guard in this file.
-		grantAuthorityRepo:   NewGrantAuthorityRepository(db),
-		idpRepo:              idpRepo,
-		permissionRepo:       permissionRepo,
-		clientPermissionRepo: clientPermissionRepo,
-		clientAPIRepo:        clientAPIRepo,
-		clientRoleRepo:       clientRoleRepo,
-		roleRepo:             roleRepo,
-		apiRepo:              apiRepo,
-		userRepo:             userRepo,
-		tenantRepo:           tenantRepo,
-		cacheInvalidator:     firstCacheInvalidator(cacheInvalidator),
-		authEventService:     authevent.OrNoop(authEventService),
-		eventService:         eventService,
+// ClientServiceDeps are the client service's collaborators. Audit is required
+// (ARC-002). AuthEvents, EventService and CacheInvalidator may be nil; a nil
+// CacheInvalidator leaves connection changes to the user-context cache TTL.
+type ClientServiceDeps struct {
+	DB                   *gorm.DB
+	ClientRepo           ClientRepository
+	ClientURIRepo        ClientURIRepository
+	IdpRepo              IdentityProviderRepository
+	PermissionRepo       PermissionRepository
+	ClientPermissionRepo ClientPermissionRepository
+	ClientAPIRepo        ClientAPIRepository
+	ClientRoleRepo       ClientRoleRepository
+	RoleRepo             RoleRepository
+	APIRepo              APIRepository
+	UserRepo             UserRepository
+	TenantRepo           TenantRepository
+	AuthEvents           authevent.AuthEventService
+	EventService         event.EventService
+	CacheInvalidator     cache.Invalidator
+	Audit                *auditlog.Recorder
+}
+
+// NewClientService builds the client service.
+func NewClientService(d ClientServiceDeps) (ClientService, error) {
+	if d.Audit == nil {
+		return nil, errors.New("client: client service needs an audit recorder")
 	}
+	return &clientService{
+		db:            d.DB,
+		clientRepo:    d.ClientRepo,
+		clientURIRepo: d.ClientURIRepo,
+		// The client_identity_providers table and the grant-authority queries are
+		// internal details of the client service, so they are built over its db.
+		clientIdentityProviderRepo: NewClientIdentityProviderRepository(d.DB),
+		grantAuthorityRepo:         NewGrantAuthorityRepository(d.DB),
+		idpRepo:                    d.IdpRepo,
+		permissionRepo:             d.PermissionRepo,
+		clientPermissionRepo:       d.ClientPermissionRepo,
+		clientAPIRepo:              d.ClientAPIRepo,
+		clientRoleRepo:             d.ClientRoleRepo,
+		roleRepo:                   d.RoleRepo,
+		apiRepo:                    d.APIRepo,
+		userRepo:                   d.UserRepo,
+		tenantRepo:                 d.TenantRepo,
+		cacheInvalidator:           d.CacheInvalidator,
+		authEventService:           authevent.OrNoop(d.AuthEvents),
+		eventService:               d.EventService,
+		audit:                      d.Audit,
+	}, nil
+}
+
+// record writes the audit row of a successful client mutation.
+func (s *clientService) record(ctx context.Context, tenantID int64, action, resourceType string, id uuid.UUID, change auditlog.Change) {
+	s.audit.Record(ctx, auditlog.Event{
+		TenantID: tenantID, Action: action, ResourceType: resourceType,
+		ResourceID: id.String(), ResourceUUID: &id, Change: change,
+	})
 }
 
 func (s *clientService) Get(ctx context.Context, filter ClientServiceGetFilter) (*ClientServiceGetResult, error) {
@@ -674,8 +689,10 @@ func (s *clientService) Create(ctx context.Context, tenantID int64, name string,
 		Result:      authevent.AuthEventResultSuccess,
 		Description: ptr.Ptr(clientMutationDescription("Client created", createdClient.Name, actor)),
 	})
+	result := ToClientServiceDataResult(createdClient)
+	s.record(ctx, tenantID, "create", "client", result.ClientUUID, auditlog.Change{After: toClientResponseDTO(*result)})
 	return &ClientCreateServiceResult{
-		Client:           ToClientServiceDataResult(createdClient),
+		Client:           result,
 		ClientIdentifier: identifier,
 		PlaintextSecret:  plaintextSecret,
 	}, nil
@@ -971,7 +988,9 @@ func (s *clientService) Update(ctx context.Context, ClientUUID uuid.UUID, tenant
 		Result:      authevent.AuthEventResultSuccess,
 		Description: ptr.Ptr(clientMutationDescription("Client updated", updatedClient.Name, actor)),
 	})
-	return ToClientServiceDataResult(updatedClient), nil
+	result := ToClientServiceDataResult(updatedClient)
+	s.record(ctx, tenantID, "update", "client", ClientUUID, auditlog.Change{After: toClientResponseDTO(*result)})
+	return result, nil
 }
 
 func (s *clientService) SetStatusByUUID(ctx context.Context, ClientUUID uuid.UUID, tenantID int64, status string, actorUserUUID uuid.UUID) (*ClientServiceDataResult, error) {
@@ -1057,6 +1076,7 @@ func (s *clientService) SetStatusByUUID(ctx context.Context, ClientUUID uuid.UUI
 		Result:      authevent.AuthEventResultSuccess,
 		Description: ptr.Ptr(fmt.Sprintf("Client status set to %s: %s", status, updatedClient.Name)),
 	})
+	s.record(ctx, tenantID, "set_status", "client", ClientUUID, auditlog.Change{After: map[string]any{"status": status}})
 	return ToClientServiceDataResult(updatedClient), nil
 }
 
@@ -1168,6 +1188,7 @@ func (s *clientService) DeleteByUUID(ctx context.Context, ClientUUID uuid.UUID, 
 		Result:      authevent.AuthEventResultSuccess,
 		Description: ptr.Ptr(fmt.Sprintf("Client deleted: %s", deletedClient.Name)),
 	})
+	s.record(ctx, tenantID, "delete", "client", ClientUUID, auditlog.Change{Before: map[string]any{"id": ClientUUID.String()}})
 	return ToClientServiceDataResult(deletedClient), nil
 }
 
@@ -1320,11 +1341,3 @@ func assertClientUnchangedSince(client *Client, expectedUpdatedAt *time.Time) er
 // ──────────────────────────────────────────────────────────────────────────────
 // Client role assignment
 // ──────────────────────────────────────────────────────────────────────────────
-
-// firstCacheInvalidator unwraps the optional variadic invalidator.
-func firstCacheInvalidator(in []cache.Invalidator) cache.Invalidator {
-	if len(in) > 0 {
-		return in[0]
-	}
-	return nil
-}

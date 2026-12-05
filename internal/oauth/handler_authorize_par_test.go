@@ -175,6 +175,14 @@ func TestOAuthAuthorizeHandler_RequestObjectReturnsRequestNotSupportedToClient(t
 	assert.Contains(t, body.Data.RedirectURI, "error=request_not_supported")
 	assert.Contains(t, body.Data.RedirectURI, "state=abc")
 
+	t.Run("a request object on a malformed request is a plain validation error", func(t *testing.T) {
+		h := NewOAuthAuthorizeHandler(&mockOAuthAuthorizeService{})
+		w := httptest.NewRecorder()
+		h.Authorize(w, httptest.NewRequest(http.MethodGet, "/oauth/authorize?response_type=code&request=x.y.", nil))
+		assert.Equal(t, http.StatusBadRequest, w.Code)
+		assert.Contains(t, w.Body.String(), "client_id is required")
+	})
+
 	t.Run("an unregistered redirect_uri is never redirected to", func(t *testing.T) {
 		h := NewOAuthAuthorizeHandler(&mockOAuthAuthorizeService{
 			prepareAuthorizeFn: func(context.Context, OAuthAuthorizeRequestDTO) *apperror.OAuthError {

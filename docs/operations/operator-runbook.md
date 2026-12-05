@@ -240,7 +240,29 @@ Maintainerd Auth follows semantic versioning; images are published to Docker Hub
 1. **Read the release notes** in [`CHANGELOG.md`](../../CHANGELOG.md) for the target version and note any `BREAKING` entries.
 2. **Back up the database** (see Backups above) before any upgrade.
 3. **Pull the new image** by its immutable version tag (never rely on `:latest` in production), e.g. `docker pull <org>/maintainerd-auth:<version>`.
-4. **Migrations run automatically at startup** (ordered registry in `internal/platform/runner/migration.go`, guarded by a Postgres advisory lock and the `schema_migrations` table, so concurrent replicas are safe). Migrations are create-only and forward-compatible within a minor series. For a large deployment, run one instance first to apply migrations, then roll the rest.
+4. **Migrations run automatically at startup** (ordered registry in `internal/platform/runner/migration.go`, guarded by a Postgres advisory lock and the `schema_migrations` table, so concurrent replicas are safe). Before applying anything, boot checks every applied migration's checksum against the code (see [Migration checksums](#migration-checksums)). From v0.2.0, migrations are forward-only: an upgrade only ever adds migrations. For a large deployment, run one instance first to apply migrations, then roll the rest.
 5. **Roll instances** one at a time behind the load balancer; readiness is gated by `/readyz`, and graceful shutdown drains in-flight requests, so rolling restarts drop no traffic.
 6. **Verify** `/livez`, `/readyz`, and the reported version (`APP_VERSION` or the build-injected value) after the roll.
-7. **Rollback:** redeploy the previous image tag. Because migrations are create-only and additive, the prior binary continues to run against the newer schema; restore from backup only if a release explicitly documents a non-additive migration.
+7. **Rollback:** redeploy the previous image tag. If the newer release applied a migration the previous one does not know, the previous binary refuses to start under the default `MIGRATIONS_VALIDATE=strict` ("recorded as applied but this build does not know it"). Restore the pre-upgrade backup, or, when the release notes say its new migrations are additive, start the previous binary with `MIGRATIONS_VALIDATE=warn` until you roll forward again. The same applies to an old replica that restarts in the middle of a rolling upgrade.
+
+### Upgrading from v0.1.0 to v0.2.0
+
+**v0.2.0 requires a fresh database.** Before v0.2.0, migrations were edited in place (the pre-release create-only policy), and a database only records which migration versions ran, not what they contained. A database created by v0.1.0 therefore has an older schema that no upgrade can reconcile. v0.2.0 detects it — its `schema_migrations` rows have no checksum — and refuses to start with "v0.2.0 requires a fresh database".
+
+1. Export anything you need to keep through the API (tenants, clients, users) or plan to recreate it; there is no in-place data migration.
+2. Back up the v0.1.0 database, then point v0.2.0 at a new, empty database (or drop and recreate the old one).
+3. Start v0.2.0: it applies every migration and records their checksums, then run [first-run setup](#first-run-setup).
+
+Do not set `MIGRATIONS_VALIDATE=warn` to get past this check: the schema really is different, and the server would fail or misbehave on the first query that touches an edited table.
+
+### Migration checksums
+
+`schema_migrations` stores, for each applied migration, a SHA-256 checksum of the SQL it executed. On every boot, under the migration advisory lock and before anything is applied, the server compares the table with the migrations built into the binary and, with `MIGRATIONS_VALIDATE=strict` (the default), refuses to start when:
+
+| Log message | Meaning | Fix |
+|---|---|---|
+| `migration NNN_… was applied with different SQL` | That migration's SQL was edited after this database applied it. | Development: reset the database. Released versions: this is a bug in the release — migrations are frozen from v0.2.0 and a change must ship as a new forward migration. Report it, and run the release that created the database meanwhile. |
+| `… applied migration(s) have no checksum` | The database was created by v0.1.0 (or a build of main before checksums). | See [Upgrading from v0.1.0 to v0.2.0](#upgrading-from-v010-to-v020). |
+| `migration NNN_… is recorded as applied but this build does not know it` | A newer (or different) build migrated this database. | Run that build, or restore a backup taken before it ran. See Rollback above. |
+
+`MIGRATIONS_VALIDATE=warn` logs each of these at error level and starts anyway. It is dangerous — the code may not match the schema — and exists only to get a deployment up long enough to investigate.

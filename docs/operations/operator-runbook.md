@@ -235,7 +235,7 @@ Recommended RPO: 24 hours (daily backup). RTO: 1 hour (restore + verify).
 
 ## Upgrading
 
-Maintainerd Auth follows semantic versioning; images are published to Docker Hub as `:<version>` and `:latest`.
+Maintainerd Auth follows semantic versioning; images are published to Docker Hub as `:<version>` and `:latest` (releases only). Every push to `main` that passes CI also publishes `:edge` and `:sha-<short>` (`.github/workflows/edge.yml`): current main for development, never for production.
 
 1. **Read the release notes** in [`CHANGELOG.md`](../../CHANGELOG.md) for the target version and note any `BREAKING` entries.
 2. **Back up the database** (see Backups above) before any upgrade.

@@ -17,6 +17,8 @@ One image bundles the Go backend, the admin console, and the hosted login UI (co
 |-----|---------|
 | `latest` | Current build — used by the quick start |
 | `0.1.0` | The pre-release version (moving during testing; pin `latest` for the newest) |
+| `edge` | Current `main` after CI passes, for development only; not a release |
+| `sha-<short>` | One `main` commit, for pinning a development environment |
 
 **Architectures:** `linux/amd64`, `linux/arm64`. Each image carries SLSA provenance + an SBOM attestation.
 

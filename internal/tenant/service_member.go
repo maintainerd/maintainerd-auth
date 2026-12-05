@@ -86,32 +86,9 @@ type tenantMemberService struct {
 	inviter MemberInviter
 }
 
-// SetMemberInviter wires the invite sender InviteMember uses.
-func SetMemberInviter(svc TenantMemberService, inv MemberInviter) {
-	if impl, ok := svc.(*tenantMemberService); ok && inv != nil {
-		impl.inviter = inv
-	}
-}
-
 // NoticeOwnershipReassigned tells a tenant's previous owner that root IT
 // reassigned the tenant's ownership (MTN-007).
 const NoticeOwnershipReassigned = "A platform administrator reassigned the ownership of your organization to another member. You are now a member."
-
-// SetMemberSecurityNotifier wires the notice sent to an owner whose tenant
-// root IT reassigned.
-func SetMemberSecurityNotifier(svc TenantMemberService, n SecurityNotifier) {
-	if impl, ok := svc.(*tenantMemberService); ok && n != nil {
-		impl.notify = n
-	}
-}
-
-// SetMemberAccessInvalidator wires the invalidator that ownership transfer and
-// member removal call after commit.
-func SetMemberAccessInvalidator(svc TenantMemberService, inv UserAccessInvalidator) {
-	if impl, ok := svc.(*tenantMemberService); ok && inv != nil {
-		impl.accessInvalidator = inv
-	}
-}
 
 // invalidateAccess drops the cached authorization of the given users. The
 // write has committed, so a failure is reported rather than rolled back.
@@ -125,21 +102,37 @@ func (s *tenantMemberService) invalidateAccess(ctx context.Context, userIDs ...i
 	return nil
 }
 
-func NewTenantMemberService(tenantMemberRepo TenantMemberRepository, userRepo UserReader, tenantRepo TenantRepository, uow UnitOfWork, eventService event.EventService, userProvisioner ...UserProvisioner) TenantMemberService {
+// TenantMemberServiceDeps are the member service's collaborators. A nil UOW
+// writes without a transaction; Provisioner, Inviter, Notify and
+// AccessInvalidator may be nil (no first-login provisioning, no member
+// invites (MTN-006), no ownership notice (MTN-007), no cache drop (DAT-009)).
+type TenantMemberServiceDeps struct {
+	MemberRepo        TenantMemberRepository
+	Users             UserReader
+	TenantRepo        TenantRepository
+	UOW               UnitOfWork
+	Events            event.EventService
+	Provisioner       UserProvisioner
+	Inviter           MemberInviter
+	Notify            SecurityNotifier
+	AccessInvalidator UserAccessInvalidator
+}
+
+func NewTenantMemberService(d TenantMemberServiceDeps) TenantMemberService {
+	uow := d.UOW
 	if uow == nil {
-		uow = newDirectUnitOfWork(tenantRepo, tenantMemberRepo)
-	}
-	var up UserProvisioner
-	if len(userProvisioner) > 0 {
-		up = userProvisioner[0]
+		uow = newDirectUnitOfWork(d.TenantRepo, d.MemberRepo)
 	}
 	return &tenantMemberService{
-		tenantMemberRepo: tenantMemberRepo,
-		userRepo:         userRepo,
-		userProvisioner:  up,
-		tenantRepo:       tenantRepo,
-		uow:              uow,
-		eventService:     eventService,
+		tenantMemberRepo:  d.MemberRepo,
+		userRepo:          d.Users,
+		userProvisioner:   d.Provisioner,
+		tenantRepo:        d.TenantRepo,
+		uow:               uow,
+		eventService:      d.Events,
+		inviter:           d.Inviter,
+		notify:            d.Notify,
+		accessInvalidator: d.AccessInvalidator,
 	}
 }
 

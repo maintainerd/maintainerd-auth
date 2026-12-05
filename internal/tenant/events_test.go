@@ -61,7 +61,11 @@ func TestTenantEvents_ReachTheRootTenant(t *testing.T) {
 	t.Run("status change goes to the tenant and the root", func(t *testing.T) {
 		var log []string
 		ev := &recordingEvents{log: &log}
-		svc := NewTenantService(repo, &recordingUoW{repo: repo, log: &log}, ev)
+		svc := NewTenantService(TenantServiceDeps{
+			TenantRepo: repo,
+			UOW:        &recordingUoW{repo: repo, log: &log},
+			Events:     ev,
+		})
 		_, err := svc.SetStatusByUUID(context.Background(), tenantUUID, "inactive")
 		require.NoError(t, err)
 		assert.Equal(t, []string{"emit tenant.status_changed@5", "emit tenant.status_changed@999"}, log)
@@ -70,7 +74,11 @@ func TestTenantEvents_ReachTheRootTenant(t *testing.T) {
 
 	t.Run("delete emits before the cascade", func(t *testing.T) {
 		var log []string
-		svc := NewTenantService(repo, &recordingUoW{repo: repo, log: &log}, &recordingEvents{log: &log})
+		svc := NewTenantService(TenantServiceDeps{
+			TenantRepo: repo,
+			UOW:        &recordingUoW{repo: repo, log: &log},
+			Events:     &recordingEvents{log: &log},
+		})
 		_, err := svc.DeleteByUUID(context.Background(), tenantUUID, 1)
 		require.NoError(t, err)
 		assert.Equal(t, []string{"emit tenant.deleted@5", "emit tenant.deleted@999", "cascade"}, log)
@@ -82,7 +90,11 @@ func TestTenantEvents_ReachTheRootTenant(t *testing.T) {
 			return &Tenant{TenantID: 999, IsSystem: true, Name: "platform", Status: "active"}, nil
 		}
 		root := &mockTenantRepo{findByUUIDFn: rootRow, findByIDFn: rootRow}
-		svc := NewTenantService(root, &recordingUoW{repo: root, log: &log}, &recordingEvents{log: &log})
+		svc := NewTenantService(TenantServiceDeps{
+			TenantRepo: root,
+			UOW:        &recordingUoW{repo: root, log: &log},
+			Events:     &recordingEvents{log: &log},
+		})
 		_, err := svc.Update(context.Background(), uuid.New(), "platform", "Platform", "", "active")
 		require.NoError(t, err)
 		assert.Equal(t, []string{"emit tenant.updated@999"}, log)

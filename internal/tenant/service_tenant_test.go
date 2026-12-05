@@ -65,7 +65,9 @@ func TestTenantService_GetByUUID(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			repo := &mockTenantRepo{}
 			tc.setupRepo(repo)
-			svc := NewTenantService(repo, nil, nil)
+			svc := NewTenantService(TenantServiceDeps{
+				TenantRepo: repo,
+			})
 			result, err := svc.GetByUUID(context.Background(), uuid.New())
 			if tc.expectError {
 				require.Error(t, err)
@@ -118,7 +120,9 @@ func TestTenantService_GetSystem(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			repo := &mockTenantRepo{}
 			tc.setupRepo(repo)
-			svc := NewTenantService(repo, nil, nil)
+			svc := NewTenantService(TenantServiceDeps{
+				TenantRepo: repo,
+			})
 			result, err := svc.GetSystem(context.Background())
 			if tc.expectError {
 				require.Error(t, err)
@@ -172,7 +176,9 @@ func TestTenantService_GetByName(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			repo := &mockTenantRepo{}
 			tc.setupRepo(repo)
-			svc := NewTenantService(repo, nil, nil)
+			svc := NewTenantService(TenantServiceDeps{
+				TenantRepo: repo,
+			})
 			result, err := svc.GetByName(context.Background(), tc.tenantName)
 			if tc.expectError {
 				require.Error(t, err)
@@ -191,7 +197,9 @@ func TestTenantService_GetByName(t *testing.T) {
 func TestTenantService_Get(t *testing.T) {
 	t.Run("success – empty result", func(t *testing.T) {
 		repo := &mockTenantRepo{}
-		svc := NewTenantService(repo, nil, nil)
+		svc := NewTenantService(TenantServiceDeps{
+			TenantRepo: repo,
+		})
 		result, err := svc.Get(context.Background(), TenantServiceGetFilter{Page: 1, Limit: 10})
 		require.NoError(t, err)
 		assert.NotNil(t, result)
@@ -204,7 +212,9 @@ func TestTenantService_Get(t *testing.T) {
 				return nil, errors.New("db error")
 			},
 		}
-		svc := NewTenantService(repo, nil, nil)
+		svc := NewTenantService(TenantServiceDeps{
+			TenantRepo: repo,
+		})
 		result, err := svc.Get(context.Background(), TenantServiceGetFilter{Page: 1, Limit: 10})
 		require.Error(t, err)
 		assert.Nil(t, result)
@@ -285,7 +295,10 @@ func TestTenantService_DeleteByUUID(t *testing.T) {
 			tc.setupSQL(mock)
 			repo := &mockTenantRepo{}
 			tc.setupRepo(repo)
-			svc := NewTenantService(repo, NewGormUnitOfWork(db, repo, &mockTenantMemberRepo{}, testCascadeModels()), nil)
+			svc := NewTenantService(TenantServiceDeps{
+				TenantRepo: repo,
+				UOW:        NewGormUnitOfWork(db, repo, &mockTenantMemberRepo{}, testCascadeModels()),
+			})
 			result, err := svc.DeleteByUUID(context.Background(), tenantUUID, 99)
 			if tc.expectError {
 				require.Error(t, err)
@@ -344,7 +357,9 @@ func TestTenantService_SetStatusByUUID(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			repo := &mockTenantRepo{}
 			tc.setupRepo(repo)
-			svc := NewTenantService(repo, nil, nil)
+			svc := NewTenantService(TenantServiceDeps{
+				TenantRepo: repo,
+			})
 			result, err := svc.SetStatusByUUID(context.Background(), tenantUUID, shared.StatusActive)
 			if tc.expectError {
 				require.Error(t, err)
@@ -372,7 +387,10 @@ func TestTenantService_SetStatusByUUID_RevokesSessionsOnSuspend(t *testing.T) {
 	mock.ExpectExec(`UPDATE oauth_refresh_tokens SET is_revoked = TRUE, revoked_at = now\(\) WHERE tenant_id = \$1 AND is_revoked = FALSE`).
 		WithArgs(int64(7)).WillReturnResult(sqlmock.NewResult(0, 2))
 	mock.ExpectCommit()
-	svc := NewTenantService(repo, NewGormUnitOfWork(db, repo, &mockTenantMemberRepo{}, testCascadeModels()), nil)
+	svc := NewTenantService(TenantServiceDeps{
+		TenantRepo: repo,
+		UOW:        NewGormUnitOfWork(db, repo, &mockTenantMemberRepo{}, testCascadeModels()),
+	})
 	_, err := svc.SetStatusByUUID(context.Background(), uuid.New(), "suspended")
 	require.NoError(t, err)
 	assert.NoError(t, mock.ExpectationsWereMet())
@@ -380,7 +398,10 @@ func TestTenantService_SetStatusByUUID_RevokesSessionsOnSuspend(t *testing.T) {
 	db, mock = newMockGormDB(t)
 	mock.ExpectBegin()
 	mock.ExpectCommit()
-	svc = NewTenantService(repo, NewGormUnitOfWork(db, repo, &mockTenantMemberRepo{}, testCascadeModels()), nil)
+	svc = NewTenantService(TenantServiceDeps{
+		TenantRepo: repo,
+		UOW:        NewGormUnitOfWork(db, repo, &mockTenantMemberRepo{}, testCascadeModels()),
+	})
 	_, err = svc.SetStatusByUUID(context.Background(), uuid.New(), shared.StatusActive)
 	require.NoError(t, err)
 	assert.NoError(t, mock.ExpectationsWereMet())
@@ -398,7 +419,9 @@ func TestTenantService_SetStatusByUUID_Extra(t *testing.T) {
 				return errors.New("set status err")
 			},
 		}
-		svc := NewTenantService(repo, nil, nil)
+		svc := NewTenantService(TenantServiceDeps{
+			TenantRepo: repo,
+		})
 		_, err := svc.SetStatusByUUID(context.Background(), tenantUUID, "inactive")
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "set status err")
@@ -415,7 +438,9 @@ func TestTenantService_SetStatusByUUID_Extra(t *testing.T) {
 				return nil, errors.New("fetch err")
 			},
 		}
-		svc := NewTenantService(repo, nil, nil)
+		svc := NewTenantService(TenantServiceDeps{
+			TenantRepo: repo,
+		})
 		_, err := svc.SetStatusByUUID(context.Background(), tenantUUID, "inactive")
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "fetch err")
@@ -438,7 +463,9 @@ func TestTenantService_Get_WithData(t *testing.T) {
 			}, nil
 		},
 	}
-	svc := NewTenantService(repo, nil, nil)
+	svc := NewTenantService(TenantServiceDeps{
+		TenantRepo: repo,
+	})
 	res, err := svc.Get(context.Background(), TenantServiceGetFilter{Page: 1, Limit: 10})
 	require.NoError(t, err)
 	assert.Len(t, res.Data, 2)
@@ -457,7 +484,10 @@ func TestTenantService_Create(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := NewTenantService(repo, NewGormUnitOfWork(db, repo, &mockTenantMemberRepo{}, testCascadeModels()), nil)
+		svc := NewTenantService(TenantServiceDeps{
+			TenantRepo: repo,
+			UOW:        NewGormUnitOfWork(db, repo, &mockTenantMemberRepo{}, testCascadeModels()),
+		})
 		_, err := svc.Create(context.Background(), "acme", "Acme Corp", "desc")
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "name err")
@@ -470,7 +500,10 @@ func TestTenantService_Create(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := NewTenantService(repo, NewGormUnitOfWork(db, repo, &mockTenantMemberRepo{}, testCascadeModels()), nil)
+		svc := NewTenantService(TenantServiceDeps{
+			TenantRepo: repo,
+			UOW:        NewGormUnitOfWork(db, repo, &mockTenantMemberRepo{}, testCascadeModels()),
+		})
 		_, err := svc.Create(context.Background(), "acme", "Acme Corp", "desc")
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "already exists")
@@ -479,7 +512,10 @@ func TestTenantService_Create(t *testing.T) {
 	t.Run("reserved slug rejected", func(t *testing.T) {
 		repo := &mockTenantRepo{}
 		db, _ := newMockGormDB(t)
-		svc := NewTenantService(repo, NewGormUnitOfWork(db, repo, &mockTenantMemberRepo{}, testCascadeModels()), nil)
+		svc := NewTenantService(TenantServiceDeps{
+			TenantRepo: repo,
+			UOW:        NewGormUnitOfWork(db, repo, &mockTenantMemberRepo{}, testCascadeModels()),
+		})
 		_, err := svc.Create(context.Background(), "console", "Console", "desc")
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "reserved")
@@ -492,7 +528,10 @@ func TestTenantService_Create(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := NewTenantService(repo, NewGormUnitOfWork(db, repo, &mockTenantMemberRepo{}, testCascadeModels()), nil)
+		svc := NewTenantService(TenantServiceDeps{
+			TenantRepo: repo,
+			UOW:        NewGormUnitOfWork(db, repo, &mockTenantMemberRepo{}, testCascadeModels()),
+		})
 		_, err := svc.Create(context.Background(), "acme", "Acme Corp", "desc")
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "create err")
@@ -505,7 +544,10 @@ func TestTenantService_Create(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := NewTenantService(repo, NewGormUnitOfWork(db, repo, &mockTenantMemberRepo{}, testCascadeModels()), nil)
+		svc := NewTenantService(TenantServiceDeps{
+			TenantRepo: repo,
+			UOW:        NewGormUnitOfWork(db, repo, &mockTenantMemberRepo{}, testCascadeModels()),
+		})
 		_, err := svc.Create(context.Background(), "acme", "Acme Corp", "desc")
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "fetch err")
@@ -520,7 +562,10 @@ func TestTenantService_Create(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectCommit()
-		svc := NewTenantService(repo, NewGormUnitOfWork(db, repo, &mockTenantMemberRepo{}, testCascadeModels()), nil)
+		svc := NewTenantService(TenantServiceDeps{
+			TenantRepo: repo,
+			UOW:        NewGormUnitOfWork(db, repo, &mockTenantMemberRepo{}, testCascadeModels()),
+		})
 		res, err := svc.Create(context.Background(), "acme", "Acme Corp", "desc")
 		require.NoError(t, err)
 		assert.Equal(t, "acme", res.Name)
@@ -550,7 +595,10 @@ func TestTenantService_SlugNamedByPolicies(t *testing.T) {
 			t.Fatal("tenant must not be saved")
 			return nil, nil
 		}
-		return fn(NewTenantService(repo, NewGormUnitOfWork(db, repo, &mockTenantMemberRepo{}, testCascadeModels()), nil))
+		return fn(NewTenantService(TenantServiceDeps{
+			TenantRepo: repo,
+			UOW:        NewGormUnitOfWork(db, repo, &mockTenantMemberRepo{}, testCascadeModels()),
+		}))
 	}
 
 	t.Run("create with a slug other tenants' grants name", func(t *testing.T) {
@@ -605,7 +653,10 @@ func TestTenantService_Update(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := NewTenantService(repo, NewGormUnitOfWork(db, repo, &mockTenantMemberRepo{}, testCascadeModels()), nil)
+		svc := NewTenantService(TenantServiceDeps{
+			TenantRepo: repo,
+			UOW:        NewGormUnitOfWork(db, repo, &mockTenantMemberRepo{}, testCascadeModels()),
+		})
 		_, err := svc.Update(context.Background(), tenantUUID, "new", "New", "desc", "active")
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "find err")
@@ -618,7 +669,10 @@ func TestTenantService_Update(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := NewTenantService(repo, NewGormUnitOfWork(db, repo, &mockTenantMemberRepo{}, testCascadeModels()), nil)
+		svc := NewTenantService(TenantServiceDeps{
+			TenantRepo: repo,
+			UOW:        NewGormUnitOfWork(db, repo, &mockTenantMemberRepo{}, testCascadeModels()),
+		})
 		_, err := svc.Update(context.Background(), tenantUUID, "new", "New", "desc", "active")
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "tenant not found")
@@ -634,7 +688,10 @@ func TestTenantService_Update(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := NewTenantService(repo, NewGormUnitOfWork(db, repo, &mockTenantMemberRepo{}, testCascadeModels()), nil)
+		svc := NewTenantService(TenantServiceDeps{
+			TenantRepo: repo,
+			UOW:        NewGormUnitOfWork(db, repo, &mockTenantMemberRepo{}, testCascadeModels()),
+		})
 		_, err := svc.Update(context.Background(), tenantUUID, "new", "New", "desc", "active")
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "name err")
@@ -650,7 +707,10 @@ func TestTenantService_Update(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := NewTenantService(repo, NewGormUnitOfWork(db, repo, &mockTenantMemberRepo{}, testCascadeModels()), nil)
+		svc := NewTenantService(TenantServiceDeps{
+			TenantRepo: repo,
+			UOW:        NewGormUnitOfWork(db, repo, &mockTenantMemberRepo{}, testCascadeModels()),
+		})
 		_, err := svc.Update(context.Background(), tenantUUID, "new", "New", "desc", "active")
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "already exists")
@@ -666,7 +726,10 @@ func TestTenantService_Update(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := NewTenantService(repo, NewGormUnitOfWork(db, repo, &mockTenantMemberRepo{}, testCascadeModels()), nil)
+		svc := NewTenantService(TenantServiceDeps{
+			TenantRepo: repo,
+			UOW:        NewGormUnitOfWork(db, repo, &mockTenantMemberRepo{}, testCascadeModels()),
+		})
 		_, err := svc.Update(context.Background(), tenantUUID, "old", "New", "desc", "active") // same name → no conflict check
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "save err")
@@ -693,7 +756,10 @@ func TestTenantService_Update(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectCommit()
-		svc := NewTenantService(repo, NewGormUnitOfWork(db, repo, &mockTenantMemberRepo{}, testCascadeModels()), nil)
+		svc := NewTenantService(TenantServiceDeps{
+			TenantRepo: repo,
+			UOW:        NewGormUnitOfWork(db, repo, &mockTenantMemberRepo{}, testCascadeModels()),
+		})
 		res, err := svc.Update(context.Background(), tenantUUID, "old", "New", "desc", "active")
 		require.NoError(t, err)
 		assert.Equal(t, "New", res.DisplayName)
@@ -715,7 +781,10 @@ func TestTenantService_Update(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := NewTenantService(repo, NewGormUnitOfWork(db, repo, &mockTenantMemberRepo{}, testCascadeModels()), nil)
+		svc := NewTenantService(TenantServiceDeps{
+			TenantRepo: repo,
+			UOW:        NewGormUnitOfWork(db, repo, &mockTenantMemberRepo{}, testCascadeModels()),
+		})
 		_, err := svc.Update(context.Background(), tenantUUID, "acme", "Acme", "desc", "suspended")
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "status endpoint")
@@ -730,7 +799,10 @@ func TestTenantService_Update(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectCommit()
-		svc := NewTenantService(repo, NewGormUnitOfWork(db, repo, &mockTenantMemberRepo{}, testCascadeModels()), nil)
+		svc := NewTenantService(TenantServiceDeps{
+			TenantRepo: repo,
+			UOW:        NewGormUnitOfWork(db, repo, &mockTenantMemberRepo{}, testCascadeModels()),
+		})
 		res, err := svc.Update(context.Background(), tenantUUID, "acme", "Acme Corp", "desc", "active")
 		require.NoError(t, err)
 		assert.Equal(t, "Acme Corp", res.DisplayName)
@@ -761,7 +833,10 @@ func TestTenantService_Update(t *testing.T) {
 				WillReturnResult(sqlmock.NewResult(0, 1))
 		}
 		mock.ExpectCommit()
-		svc := NewTenantService(repo, NewGormUnitOfWork(db, repo, &mockTenantMemberRepo{}, testCascadeModels()), nil)
+		svc := NewTenantService(TenantServiceDeps{
+			TenantRepo: repo,
+			UOW:        NewGormUnitOfWork(db, repo, &mockTenantMemberRepo{}, testCascadeModels()),
+		})
 		res, err := svc.Update(context.Background(), tenantUUID, "new-name", "New Name", "desc", "active")
 		require.NoError(t, err)
 		assert.Equal(t, "new-name", res.Name)
@@ -786,7 +861,10 @@ func TestTenantService_DeleteByUUID_DeleteError(t *testing.T) {
 		findByUUIDFn:   func(_ any, _ ...string) (*Tenant, error) { return newTenant(1, "acme"), nil },
 		deleteByUUIDFn: func(_ any) error { return errors.New("delete err") },
 	}
-	svc := NewTenantService(repo, NewGormUnitOfWork(db, repo, &mockTenantMemberRepo{}, testCascadeModels()), nil)
+	svc := NewTenantService(TenantServiceDeps{
+		TenantRepo: repo,
+		UOW:        NewGormUnitOfWork(db, repo, &mockTenantMemberRepo{}, testCascadeModels()),
+	})
 	_, err := svc.DeleteByUUID(context.Background(), tenantUUID, 99)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "delete err")
@@ -805,7 +883,10 @@ func TestTenantService_DeleteByUUID_AdditionalErrors(t *testing.T) {
 				return nil, errors.New("fetch err")
 			},
 		}
-		svc := NewTenantService(repo, NewGormUnitOfWork(db, repo, &mockTenantMemberRepo{}, testCascadeModels()), nil)
+		svc := NewTenantService(TenantServiceDeps{
+			TenantRepo: repo,
+			UOW:        NewGormUnitOfWork(db, repo, &mockTenantMemberRepo{}, testCascadeModels()),
+		})
 
 		_, err := svc.DeleteByUUID(context.Background(), tenantUUID, 99)
 
@@ -824,7 +905,10 @@ func TestTenantService_DeleteByUUID_AdditionalErrors(t *testing.T) {
 				return newTenant(1, "acme"), nil
 			},
 		}
-		svc := NewTenantService(repo, NewGormUnitOfWork(db, repo, &mockTenantMemberRepo{}, testCascadeModels()), nil)
+		svc := NewTenantService(TenantServiceDeps{
+			TenantRepo: repo,
+			UOW:        NewGormUnitOfWork(db, repo, &mockTenantMemberRepo{}, testCascadeModels()),
+		})
 
 		_, err := svc.DeleteByUUID(context.Background(), tenantUUID, 99)
 
@@ -991,7 +1075,9 @@ func TestTenantService_SystemTenantImmutable(t *testing.T) {
 			findByUUIDFn:      func(_ any, _ ...string) (*Tenant, error) { return systemTenant(), nil },
 			setStatusByUUIDFn: func(uuid.UUID, string) error { written = true; return nil },
 		}
-		_, err := NewTenantService(repo, nil, nil).SetStatusByUUID(context.Background(), tenantUUID, shared.StatusSuspended)
+		_, err := NewTenantService(TenantServiceDeps{
+			TenantRepo: repo,
+		}).SetStatusByUUID(context.Background(), tenantUUID, shared.StatusSuspended)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "system tenant")
 		assert.False(t, written, "status must be left unchanged")
@@ -1010,7 +1096,10 @@ func TestTenantService_SystemTenantImmutable(t *testing.T) {
 			db, mock := newMockGormDB(t)
 			mock.ExpectBegin()
 			mock.ExpectRollback()
-			svc := NewTenantService(repo, NewGormUnitOfWork(db, repo, &mockTenantMemberRepo{}, testCascadeModels()), nil)
+			svc := NewTenantService(TenantServiceDeps{
+				TenantRepo: repo,
+				UOW:        NewGormUnitOfWork(db, repo, &mockTenantMemberRepo{}, testCascadeModels()),
+			})
 			_, err := svc.Update(context.Background(), tenantUUID, args[0], "Maintainerd", "desc", args[1])
 			require.Error(t, err)
 			assert.Contains(t, err.Error(), "system tenant")
@@ -1025,7 +1114,10 @@ func TestTenantService_SystemTenantImmutable(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectCommit()
-		svc := NewTenantService(repo, NewGormUnitOfWork(db, repo, &mockTenantMemberRepo{}, testCascadeModels()), nil)
+		svc := NewTenantService(TenantServiceDeps{
+			TenantRepo: repo,
+			UOW:        NewGormUnitOfWork(db, repo, &mockTenantMemberRepo{}, testCascadeModels()),
+		})
 		res, err := svc.Update(context.Background(), tenantUUID, "maintainerd", "New Display", "new desc", shared.StatusActive)
 		require.NoError(t, err)
 		assert.Equal(t, "New Display", res.DisplayName)

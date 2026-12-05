@@ -275,7 +275,13 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	} else {
 		mfaSvc.SetGeoResolver(geoResolver)
 	}
-	tenantSvc := tenant.NewTenantService(r.tenantRepo, tenantUOW, eventSvc, tenantSeederAdapter{})
+	tenantSvc := tenant.NewTenantService(tenant.TenantServiceDeps{
+		TenantRepo:       r.tenantRepo,
+		UOW:              tenantUOW,
+		Events:           eventSvc,
+		Seeder:           tenantSeederAdapter{},
+		CacheInvalidator: appCache,
+	})
 	// The public surface's host-to-tenant resolver, injected into every authn
 	// service that resolves a public client (ARC-003).
 	tenantResolver := tenantResolverAdapter{svc: tenantSvc}
@@ -525,7 +531,6 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	iam.SetServiceEventService(s.serviceService, eventSvc)
 	iam.SetServiceAuthzInvalidator(s.serviceService, authzInvalidator)
 	iam.SetAPIAuthzInvalidator(s.apiService, authzInvalidator)
-	tenant.SetTenantCacheInvalidator(s.tenantService, appCache)
 	// Inject the policy version history repo (snapshots before-state on every
 	// Update + powers the read endpoints in PolicyHistoryHandler).
 	iam.SetPolicyVersionHistory(s.policyService, r.policyVersionHistoryRepo)

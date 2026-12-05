@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/authevent"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
@@ -62,6 +63,15 @@ type AccountDeletionResult struct {
 // emailed a single-use cancel link that works until the erasure runs. With a
 // grace period of 0 the erasure runs now.
 func (s *accountService) DeleteAccount(ctx context.Context, userID int64, currentPassword string) (*AccountDeletionResult, error) {
+	result, err := s.deleteAccount(ctx, userID, currentPassword)
+	if err != nil {
+		return nil, err
+	}
+	s.recordSelf(ctx, "account.delete", map[string]any{"deletion_scheduled_for": result.ScheduledFor, "erased": result.Erased})
+	return result, nil
+}
+
+func (s *accountService) deleteAccount(ctx context.Context, userID int64, currentPassword string) (*AccountDeletionResult, error) {
 	ctx, span := tracer.Start(ctx, "account.deleteAccount")
 	defer span.End()
 
@@ -259,6 +269,11 @@ func (s *accountService) CancelAccountDeletionByAdmin(ctx context.Context, userU
 	}
 	s.afterDeletionCancelled(ctx, target.UserID, &actorUserID)
 	span.SetStatus(codes.Ok, "")
+	s.audit.Record(ctx, auditlog.Event{
+		TenantID: tenantID, Action: "user.deletion_cancel", ResourceType: "user",
+		ResourceID: userUUID.String(), ResourceUUID: &userUUID,
+		Change: auditlog.Change{After: map[string]any{"deletion": "cancelled"}},
+	})
 	return nil
 }
 

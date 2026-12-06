@@ -163,7 +163,7 @@ func TestExchangeWorkloadToken_ClientTenantMustMatchFederation(t *testing.T) {
 // before audience verification (IAM-004), which has its own tests.
 type allowAudience struct{}
 
-func (allowAudience) VerifyClientAudience(int64, int64, string) error { return nil }
+func (allowAudience) VerifyClientAudience(context.Context, int64, int64, string) error { return nil }
 
 // IAM-017: tenant 2 registers a rule overlapping tenant 1's. Without a tenant
 // signal the exchange is refused as ambiguous; naming tenant 1's client_id

@@ -273,6 +273,28 @@ type AccessTokenMinter interface {
 	MintAccessToken(ctx context.Context, req jwt.AccessTokenRequest) (string, error)
 }
 
+// ClientAudienceChecker is the client domain's API-audience rule: whether target
+// names an active API of tenantID linked to clientID through client_apis.
+// client.ClientService satisfies it (ADR-0005).
+type ClientAudienceChecker interface {
+	IsClientAudience(ctx context.Context, tenantID, clientID int64, target string) (bool, error)
+}
+
+// ConsentAudiences is the audience rule plus the API name the consent screen
+// shows (UIX-109). client.ClientService satisfies it.
+type ConsentAudiences interface {
+	ClientAudienceChecker
+	APIDisplayName(ctx context.Context, tenantID int64, identifier string) (string, error)
+}
+
+// ExchangeAudiences is the audience rule plus the check that a subject token's
+// aud is an API of the requester's service (RFC 8693). client.ClientService
+// satisfies it.
+type ExchangeAudiences interface {
+	ClientAudienceChecker
+	IsServiceAPI(ctx context.Context, tenantID, serviceID int64, identifiers []string) (bool, error)
+}
+
 type ClientRepository interface {
 	BaseRepositoryMethods[Client]
 	FindByID(ctx context.Context, id any, preloads ...string) (*Client, error)

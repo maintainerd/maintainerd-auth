@@ -48,9 +48,11 @@ type OAuthTokenExchangeService interface {
 }
 
 type oauthTokenExchangeService struct {
-	assertionReplay     *ClientAssertionReplay // nil → every client assertion is refused
-	db                  *gorm.DB
-	clientRepo          ClientRepository
+	assertionReplay *ClientAssertionReplay // nil → every client assertion is refused
+	db              *gorm.DB
+	clientRepo      ClientRepository
+	// audiences is the client domain's API-audience rule (client_apis).
+	audiences           ExchangeAudiences
 	userRepo            UserRepository
 	authEventService    authevent.AuthEventService
 	exchangeRepo        OAuthTokenExchangeRepository
@@ -65,6 +67,7 @@ type oauthTokenExchangeService struct {
 func NewOAuthTokenExchangeService(
 	db *gorm.DB,
 	clientRepo ClientRepository,
+	audiences ExchangeAudiences,
 	userRepo UserRepository,
 	authEventService authevent.AuthEventService,
 	exchangeRepo OAuthTokenExchangeRepository,
@@ -81,6 +84,7 @@ func NewOAuthTokenExchangeService(
 		assertionReplay:     assertionReplay,
 		db:                  db,
 		clientRepo:          clientRepo,
+		audiences:           audiences,
 		userRepo:            userRepo,
 		authEventService:    authEventService,
 		exchangeRepo:        exchangeRepo,
@@ -156,7 +160,7 @@ func (s *oauthTokenExchangeService) Exchange(ctx context.Context, req OAuthToken
 	// The subject token must be the requester's own: issued to it, or addressed
 	// to it or to an API of the service it runs. Same-tenant alone let any
 	// client holding the grant turn another app's token into its own (OAU-019).
-	if !subjectTokenAddressedTo(s.db, claims, client) {
+	if !subjectTokenAddressedTo(ctx, s.audiences, claims, client) {
 		span.SetStatus(codes.Error, "subject token not addressed to the requester")
 		return nil, apperror.NewOAuthInvalidGrant("subject_token was not issued to or addressed to this client")
 	}
@@ -179,7 +183,7 @@ func (s *oauthTokenExchangeService) Exchange(ctx context.Context, req OAuthToken
 	// so a client could mint a token addressed to any resource server it liked and
 	// that resource server's `aud` check would pass. It must name an API the client
 	// is actually granted (client_apis), or nothing at all.
-	audience, oerr := resolveRequestedAudience(s.db, client, req.Audience, req.Resource)
+	audience, oerr := resolveRequestedAudience(ctx, s.audiences, client, req.Audience, req.Resource)
 	if oerr != nil {
 		span.SetStatus(codes.Error, "audience not allowed")
 		return nil, oerr
@@ -352,7 +356,7 @@ func (s *oauthTokenExchangeService) Exchange(ctx context.Context, req OAuthToken
 // client: its client_id or aud is the requester, or its aud is an API of the
 // service the requester is linked to (a resource server exchanging the token
 // it received, on behalf of the user).
-func subjectTokenAddressedTo(db *gorm.DB, claims map[string]any, client *Client) bool {
+func subjectTokenAddressedTo(ctx context.Context, audiences ExchangeAudiences, claims map[string]any, client *Client) bool {
 	id := resolveClientIdentifier(client)
 	if id == "" {
 		return false
@@ -366,14 +370,11 @@ func subjectTokenAddressedTo(db *gorm.DB, claims map[string]any, client *Client)
 			return true
 		}
 	}
-	if client.ServiceID == nil || len(auds) == 0 || db == nil {
+	if client.ServiceID == nil || len(auds) == 0 || audiences == nil {
 		return false
 	}
-	var n int64
-	err := db.Table("apis").
-		Where("tenant_id = ? AND service_id = ? AND identifier IN ? AND deleted_at IS NULL", client.TenantID, *client.ServiceID, auds).
-		Count(&n).Error
-	return err == nil && n > 0
+	ok, err := audiences.IsServiceAPI(ctx, client.TenantID, *client.ServiceID, auds)
+	return err == nil && ok
 }
 
 // exchangeActor is the authenticated party acting on the subject's behalf.

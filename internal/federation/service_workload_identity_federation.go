@@ -217,11 +217,11 @@ const errWIFAudienceNotLinked = "audience must be the identifier of an active AP
 // audience a federation mints for (IAM-004). federation.audience is free text the
 // tenant admin types; without this a federation could mint platform-signed
 // tokens addressed to another tenant's or a platform API.
-func (s *workloadIdentityFederationService) verifyIssuedAudience(tenantID, clientID int64, audience string) error {
+func (s *workloadIdentityFederationService) verifyIssuedAudience(ctx context.Context, tenantID, clientID int64, audience string) error {
 	if s.audiences == nil {
 		return errors.New("no audience verifier is wired")
 	}
-	return s.audiences.VerifyClientAudience(tenantID, clientID, audience)
+	return s.audiences.VerifyClientAudience(ctx, tenantID, clientID, audience)
 }
 
 func toServiceResult(f *WorkloadIdentityFederation, clientUUID uuid.UUID) WorkloadIdentityFederationServiceDataResult {
@@ -418,7 +418,7 @@ func (s *workloadIdentityFederationService) create(ctx context.Context, tenantID
 	if client.Status != shared.StatusActive {
 		return nil, apperror.NewValidation("client is not active")
 	}
-	if err := s.verifyIssuedAudience(tenantID, client.ClientID, in.Audience); err != nil {
+	if err := s.verifyIssuedAudience(ctx, tenantID, client.ClientID, in.Audience); err != nil {
 		return nil, apperror.NewValidation(errWIFAudienceNotLinked)
 	}
 
@@ -495,7 +495,7 @@ func (s *workloadIdentityFederationService) update(ctx context.Context, tenantID
 	if f == nil {
 		return nil, nil, apperror.NewNotFoundWithReason("workload identity federation not found")
 	}
-	if err := s.verifyIssuedAudience(tenantID, f.ClientID, in.Audience); err != nil {
+	if err := s.verifyIssuedAudience(ctx, tenantID, f.ClientID, in.Audience); err != nil {
 		return nil, nil, apperror.NewValidation(errWIFAudienceNotLinked)
 	}
 

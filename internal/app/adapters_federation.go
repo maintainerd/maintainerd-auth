@@ -8,7 +8,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jsonutil"
 	"github.com/maintainerd/maintainerd-auth/internal/secpolicy"
-	"gorm.io/gorm"
 )
 
 // ---------------------------------------------------------------------------
@@ -41,19 +40,6 @@ func (a *federationExchangeAuditor) RecordExchange(ctx context.Context, entry fe
 		IssuedJTI:          entry.IssuedJTI,
 		IPAddress:          entry.IPAddress,
 	})
-}
-
-// ---------------------------------------------------------------------------
-// federation.ClientAudienceVerifier ← oauth.VerifyClientAudience
-// ---------------------------------------------------------------------------
-
-type federationAudienceVerifier struct{ db *gorm.DB }
-
-func (v federationAudienceVerifier) VerifyClientAudience(tenantID, clientID int64, target string) error {
-	if oerr := oauth.VerifyClientAudience(v.db, tenantID, clientID, target); oerr != nil {
-		return oerr
-	}
-	return nil
 }
 
 // ---------------------------------------------------------------------------

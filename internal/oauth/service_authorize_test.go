@@ -38,7 +38,7 @@ func newOAuthAuthorizeSvc(
 	consentChallRepo *mockOAuthConsentChallRepo,
 	authEventSvc *mockAuthEventService,
 ) OAuthAuthorizeService {
-	return NewOAuthAuthorizeService(db, nil, clientRepo, clientURIRepo, authCodeRepo, consentGrantRepo, consentChallRepo, authEventSvc, NewOAuthAuthorizeRequestRepository(db), testAuthorizeTenantResolver, testBroker)
+	return NewOAuthAuthorizeService(db, nil, clientRepo, sqlAudiences{db: db}, clientURIRepo, authCodeRepo, consentGrantRepo, consentChallRepo, authEventSvc, NewOAuthAuthorizeRequestRepository(db), testAuthorizeTenantResolver, testBroker)
 }
 
 func validAuthorizeRequest() OAuthAuthorizeRequestDTO {

@@ -70,10 +70,9 @@ func (r *idpUserIdentityRepo) FindByUserIDAndClientReachable(ctx context.Context
 
 // idpTokenAudienceResolver gives the federation token builder the OAuth token
 // endpoint's audience and permissions rules (idp cannot import oauth).
-type idpTokenAudienceResolver struct{ db *gorm.DB }
-
-func (a idpTokenAudienceResolver) ResolveAudience(tenantID, clientID int64, audience, resource string) (string, error) {
-	return oauth.ResolveClientAudience(a.db, tenantID, clientID, audience, resource)
+type idpTokenAudienceResolver struct {
+	oauth.AudienceRule
+	db *gorm.DB
 }
 
 func (a idpTokenAudienceResolver) PermissionNames(ctx context.Context, userID, tenantID, clientID int64, apiAudience string) ([]string, error) {

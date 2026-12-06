@@ -200,6 +200,16 @@ type ClientService interface {
 	GetClientAPIs(ctx context.Context, tenantID int64, ClientUUID uuid.UUID) ([]ClientAPIServiceDataResult, error)
 	AddClientAPIs(ctx context.Context, tenantID int64, ClientUUID uuid.UUID, apiUUIDs []uuid.UUID, actorUserUUID uuid.UUID) error
 	RemoveClientAPI(ctx context.Context, tenantID int64, ClientUUID uuid.UUID, apiUUID uuid.UUID, actorUserUUID uuid.UUID) error
+	// IsClientAudience reports whether target is the identifier of an active API
+	// of tenantID that clientID is linked to: the one audience rule for every
+	// token the server mints (oauth.VerifyClientAudience).
+	IsClientAudience(ctx context.Context, tenantID, clientID int64, target string) (bool, error)
+	// APIDisplayName is the name a person is shown for tenantID's API named by
+	// identifier (its display name, else its name), or "" when there is none.
+	APIDisplayName(ctx context.Context, tenantID int64, identifier string) (string, error)
+	// IsServiceAPI reports whether any of identifiers names an API of tenantID's
+	// service serviceID (a resource server exchanging a token it received).
+	IsServiceAPI(ctx context.Context, tenantID, serviceID int64, identifiers []string) (bool, error)
 
 	// Auth Client API Permission methods
 	GetClientAPIPermissions(ctx context.Context, tenantID int64, ClientUUID uuid.UUID, apiUUID uuid.UUID) ([]PermissionServiceDataResult, error)

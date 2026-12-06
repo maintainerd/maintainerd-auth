@@ -63,7 +63,7 @@ type ExchangeAuditEntry struct {
 // applies (oauth.VerifyClientAudience): target must be an active API in tenantID,
 // linked to clientID through client_apis. nil means allowed.
 type ClientAudienceVerifier interface {
-	VerifyClientAudience(tenantID, clientID int64, target string) error
+	VerifyClientAudience(ctx context.Context, tenantID, clientID int64, target string) error
 }
 
 // ClientPermissionResolver resolves a client's permissions for an audience — the

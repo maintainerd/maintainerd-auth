@@ -324,6 +324,23 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	authzInvalidator := iam.NewDBAuthorizationTokenInvalidator(db, appCache, appCache)
 	tenantUOW := tenant.NewGormUnitOfWork(db, r.tenantRepo, r.tenantMemberRepo, tenantCascadeModels())
 
+	// Built first: the client domain owns the API-audience rule every token
+	// path (oauth, idp federation, workload identity) applies.
+	clientSvc, err := client.NewClientService(client.ClientServiceDeps{
+		DB: db, ClientRepo: r.clientRepo, ClientURIRepo: r.clientURIRepo, IdpRepo: clientIDPRepo,
+		PermissionRepo: clientPermissionRepo, ClientPermissionRepo: r.clientPermissionRepo, ClientAPIRepo: r.clientAPIRepo,
+		ClientRoleRepo: r.clientRoleRepo, RoleRepo: clientRoleRepo, APIRepo: clientAPIRepo, UserRepo: clientUserRepo,
+		TenantRepo: clientTenantRepo, AuthEvents: authEventSvc, EventService: eventSvc,
+		// Connection changes are authorization changes: reachability is
+		// resolved through client_identity_providers, so a disabled or removed
+		// connection must drop cached user contexts immediately rather than
+		// staying live for the cache TTL.
+		CacheInvalidator: appCache,
+		Audit:            auditRecorder,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("init services: %w", err)
+	}
 	webAuthnSvc, err := mfa.NewWebAuthnService(db, mfaUserRepo, r.mfaWebAuthnCredRepo, appCache, authEventSvc, r.webauthnChallengeRepo, emailTemplates)
 	if err != nil {
 		return nil, err
@@ -417,7 +434,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	// table, discriminated by purpose. idp cannot import oauth, so the adapter
 	// is supplied here.
 	federationSvc.SetIdentityLinkStore(identityLinkStoreAdapter{sessions: oauth.NewOAuthBrokerSessionRepository(db)})
-	federationSvc.SetTokenAudienceResolver(idpTokenAudienceResolver{db: db})
+	federationSvc.SetTokenAudienceResolver(idpTokenAudienceResolver{AudienceRule: oauth.AudienceRule{Audiences: clientSvc}, db: db})
 
 	idpService, err := idp.NewIdentityProviderService(idp.IdentityProviderServiceDeps{
 		DB:                  db,
@@ -505,8 +522,9 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		DB:              db,
 		Repo:            r.wifRepo,
 		ExchangeAuditor: newFederationExchangeAuditor(r.tokenExchangeRepo),
-		Audiences:       federationAudienceVerifier{db: db},
-		Perms:           newClientPermissionResolver(db),
+		// The one audience rule, owned by the client domain (oauth.VerifyClientAudience).
+		Audiences: oauth.AudienceRule{Audiences: clientSvc},
+		Perms:     newClientPermissionResolver(db),
 		// The tenant session policy bounds workload-token lifetime (IAM-018).
 		Lifetime: federationAccessTokenLifetime{repo: r.securitySettingRepo},
 		Minter:   tokenMinter,
@@ -599,21 +617,6 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		UserRepo:       iamUserRepo,
 		RolePolicyRepo: r.rolePolicyRepo,
 		Audit:          auditRecorder,
-	})
-	if err != nil {
-		return nil, fmt.Errorf("init services: %w", err)
-	}
-	clientSvc, err := client.NewClientService(client.ClientServiceDeps{
-		DB: db, ClientRepo: r.clientRepo, ClientURIRepo: r.clientURIRepo, IdpRepo: clientIDPRepo,
-		PermissionRepo: clientPermissionRepo, ClientPermissionRepo: r.clientPermissionRepo, ClientAPIRepo: r.clientAPIRepo,
-		ClientRoleRepo: r.clientRoleRepo, RoleRepo: clientRoleRepo, APIRepo: clientAPIRepo, UserRepo: clientUserRepo,
-		TenantRepo: clientTenantRepo, AuthEvents: authEventSvc, EventService: eventSvc,
-		// Connection changes are authorization changes: reachability is
-		// resolved through client_identity_providers, so a disabled or removed
-		// connection must drop cached user contexts immediately rather than
-		// staying live for the cache TTL.
-		CacheInvalidator: appCache,
-		Audit:            auditRecorder,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("init services: %w", err)
@@ -745,7 +748,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		webhookEndpointService:   webhookEndpointSvc,
 		authEventService:         authEventSvc,
 		authorizationService:     iam.NewServiceAuthorizationService(r.serviceRepo, r.servicePolicyRepo, r.rolePolicyRepo, appCache, config.PDPPolicyCacheTTL),
-		oauthAuthorizeService: oauth.NewOAuthAuthorizeService(db, clk, oauthClientRepo, oauthClientURIRepo, r.oauthAuthCodeRepo, r.oauthConsentGrantRepo, r.oauthConsentChallengeRepo, authEventSvc, oauth.NewOAuthAuthorizeRequestRepository(db), tenantResolver, oauth.BrokerDeps{
+		oauthAuthorizeService: oauth.NewOAuthAuthorizeService(db, clk, oauthClientRepo, clientSvc, oauthClientURIRepo, r.oauthAuthCodeRepo, r.oauthConsentGrantRepo, r.oauthConsentChallengeRepo, authEventSvc, oauth.NewOAuthAuthorizeRequestRepository(db), tenantResolver, oauth.BrokerDeps{
 			// The broker flow (idp_hint → upstream provider) resolves providers and
 			// users through the federation service without importing idp.
 			Providers: &oauthBrokerProviderResolver{federation: federationSvc},
@@ -758,11 +761,11 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 			AccountLinks: &accountLinkVerifierAdapter{repo: r.accountLinkRequestRepo},
 		}, r.securitySettingRepo),
 		oauthConnectionsService: oauth.NewOAuthConnectionsService(db, oauthClientRepo, r.securitySettingRepo, branding.NewClientBrandingResolver(db)),
-		oauthTokenService:       oauth.NewOAuthTokenService(db, clk, oauthClientRepo, r.oauthAuthCodeRepo, r.oauthRefreshTokenRepo, oauthUserRepo, oauthUserIdentityRepo, authEventSvc, appCache, tokenMinter, assertionReplay, r.securitySettingRepo),
+		oauthTokenService:       oauth.NewOAuthTokenService(db, clk, oauthClientRepo, clientSvc, r.oauthAuthCodeRepo, r.oauthRefreshTokenRepo, oauthUserRepo, oauthUserIdentityRepo, authEventSvc, appCache, tokenMinter, assertionReplay, r.securitySettingRepo),
 		oauthConsentService:     oauth.NewOAuthConsentService(r.oauthConsentGrantRepo, r.oauthRefreshTokenRepo, authEventSvc),
-		oauthPARService:         oauth.NewOAuthPARService(db, clk, oauthClientRepo, oauthClientURIRepo, r.oauthPARRequestRepo, authEventSvc, assertionReplay, r.securitySettingRepo),
-		oauthDeviceService:      oauth.NewOAuthDeviceService(db, clk, oauthClientRepo, r.oauthDeviceCodeRepo, oauthUserRepo, oauthUserIdentityRepo, r.oauthRefreshTokenRepo, authEventSvc, tokenMinter, assertionReplay, emailTemplates, r.securitySettingRepo),
-		oauthTokenExchangeService: oauth.NewOAuthTokenExchangeService(db, oauthClientRepo, oauthUserRepo, authEventSvc, r.tokenExchangeRepo,
+		oauthPARService:         oauth.NewOAuthPARService(db, clk, oauthClientRepo, clientSvc, oauthClientURIRepo, r.oauthPARRequestRepo, authEventSvc, assertionReplay, r.securitySettingRepo),
+		oauthDeviceService:      oauth.NewOAuthDeviceService(db, clk, oauthClientRepo, clientSvc, r.oauthDeviceCodeRepo, oauthUserRepo, oauthUserIdentityRepo, r.oauthRefreshTokenRepo, authEventSvc, tokenMinter, assertionReplay, emailTemplates, r.securitySettingRepo),
+		oauthTokenExchangeService: oauth.NewOAuthTokenExchangeService(db, oauthClientRepo, clientSvc, oauthUserRepo, authEventSvc, r.tokenExchangeRepo,
 			// RFC 8693 with subject_issuer: an upstream IdP's token exchanged at
 			// /oauth/token (IDP-029).
 			&oauthUpstreamTokenExchanger{federation: federationSvc}, tokenMinter, assertionReplay, r.securitySettingRepo),
@@ -770,7 +773,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 			// OIDC Back-Channel Logout §2.6: a logout token's jti is single-use
 			// across replicas, held in the store access-token revocation uses.
 			appCache),
-		oauthCIBAService:             oauth.NewOAuthCIBAService(db, clk, oauthClientRepo, r.oauthCIBARequestRepo, oauthUserRepo, oauthUserIdentityRepo, r.oauthRefreshTokenRepo, authEventSvc, tokenMinter, assertionReplay, emailTemplates, r.securitySettingRepo),
+		oauthCIBAService:             oauth.NewOAuthCIBAService(db, clk, oauthClientRepo, clientSvc, r.oauthCIBARequestRepo, oauthUserRepo, oauthUserIdentityRepo, r.oauthRefreshTokenRepo, authEventSvc, tokenMinter, assertionReplay, emailTemplates, r.securitySettingRepo),
 		oauthRegisterService:         oauth.NewOAuthRegisterService(db, oauthClientRepo, oauthClientURIRepo, oauthTenantRepo, authEventSvc),
 		accountService:               accountSvc,
 		userSessionService:           userSessionLister{sessionService: sessionSvc},

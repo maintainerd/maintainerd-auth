@@ -250,7 +250,7 @@ type TokenAudienceResolver interface {
 	// ResolveAudience returns the requested API identifier once it is verified
 	// as an active API linked to the client, "" when none was requested, or a
 	// validation error.
-	ResolveAudience(tenantID, clientID int64, audience, resource string) (string, error)
+	ResolveAudience(ctx context.Context, tenantID, clientID int64, audience, resource string) (string, error)
 	// PermissionNames is the `permissions` claim for an access token addressed
 	// to apiAudience.
 	PermissionNames(ctx context.Context, userID, tenantID, clientID int64, apiAudience string) ([]string, error)

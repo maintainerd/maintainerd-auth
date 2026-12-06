@@ -75,14 +75,14 @@ func (s *federationService) federationSub(ctx context.Context, userID, clientID 
 // resolveTokenAudience applies the OAuth token endpoint's rule: a requested API
 // audience must be verified against the client's linked APIs; nothing
 // requested keeps aud = client_id.
-func (s *federationService) resolveTokenAudience(client *Client, audience, resource string) (string, error) {
+func (s *federationService) resolveTokenAudience(ctx context.Context, client *Client, audience, resource string) (string, error) {
 	if strings.TrimSpace(audience) == "" && strings.TrimSpace(resource) == "" {
 		return "", nil
 	}
 	if s.audienceResolver == nil {
 		return "", apperror.NewValidation("the requested audience could not be verified")
 	}
-	return s.audienceResolver.ResolveAudience(client.TenantID, client.ClientID, audience, resource)
+	return s.audienceResolver.ResolveAudience(ctx, client.TenantID, client.ClientID, audience, resource)
 }
 
 // generateTokens mints the federated login's tokens. issueRefresh is false for
@@ -101,7 +101,7 @@ func (s *federationService) generateTokens(ctx context.Context, user *User, clie
 	if err != nil {
 		return nil, err
 	}
-	apiAudience, err := s.resolveTokenAudience(client, audience, resource)
+	apiAudience, err := s.resolveTokenAudience(ctx, client, audience, resource)
 	if err != nil {
 		return nil, err
 	}

@@ -80,10 +80,12 @@ type SessionValidator interface {
 }
 
 type oauthTokenService struct {
-	assertionReplay     *ClientAssertionReplay // nil → every client assertion is refused
-	clock               clock.Clock
-	db                  *gorm.DB
-	clientRepo          ClientRepository
+	assertionReplay *ClientAssertionReplay // nil → every client assertion is refused
+	clock           clock.Clock
+	db              *gorm.DB
+	clientRepo      ClientRepository
+	// audiences is the client domain's API-audience rule (client_apis).
+	audiences           ClientAudienceChecker
 	authCodeRepo        OAuthAuthorizationCodeRepository
 	refreshTokenRepo    OAuthRefreshTokenRepository
 	userRepo            UserRepository
@@ -102,6 +104,7 @@ func NewOAuthTokenService(
 	db *gorm.DB,
 	clk clock.Clock,
 	clientRepo ClientRepository,
+	audiences ClientAudienceChecker,
 	authCodeRepo OAuthAuthorizationCodeRepository,
 	refreshTokenRepo OAuthRefreshTokenRepository,
 	userRepo UserRepository,
@@ -121,6 +124,7 @@ func NewOAuthTokenService(
 		clock:               clk,
 		db:                  db,
 		clientRepo:          clientRepo,
+		audiences:           audiences,
 		authCodeRepo:        authCodeRepo,
 		refreshTokenRepo:    refreshTokenRepo,
 		userRepo:            userRepo,
@@ -355,7 +359,7 @@ func (s *oauthTokenService) exchangeAuthorizationCode(ctx context.Context, req O
 		}
 		requestedTarget = *authCode.Audience
 	}
-	apiAudience, oerr := resolveRequestedAudience(s.db, client, requestedTarget, "")
+	apiAudience, oerr := resolveRequestedAudience(ctx, s.audiences, client, requestedTarget, "")
 	if oerr != nil {
 		span.SetStatus(codes.Error, "audience not allowed")
 		return nil, oerr
@@ -566,7 +570,7 @@ func (s *oauthTokenService) exchangeRefreshToken(ctx context.Context, req OAuthT
 			}
 			requestedTarget = *storedToken.Audience
 		}
-		apiAudience, audErr := resolveRequestedAudience(s.db, client, requestedTarget, "")
+		apiAudience, audErr := resolveRequestedAudience(ctx, s.audiences, client, requestedTarget, "")
 		if audErr != nil {
 			return audErr
 		}
@@ -686,7 +690,7 @@ func (s *oauthTokenService) exchangeClientCredentials(ctx context.Context, req O
 	// RFC 8707: an m2m client naming a registered API gets a token addressed to
 	// that API instead of to itself, which is the only way an api_permissions-
 	// gated resource server can ever be handed a usable token.
-	apiAudience, oerr := resolveRequestedAudience(s.db, client, req.Audience, req.Resource)
+	apiAudience, oerr := resolveRequestedAudience(ctx, s.audiences, client, req.Audience, req.Resource)
 	if oerr != nil {
 		span.SetStatus(codes.Error, "audience not allowed")
 		return nil, oerr

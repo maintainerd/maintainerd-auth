@@ -1,51 +1,12 @@
 package oauth
 
 import (
+	"context"
 	"net/url"
 	"strings"
-	"time"
 
-	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
-	"github.com/maintainerd/maintainerd-auth/internal/shared"
-	"gorm.io/gorm"
 )
-
-// API projects the apis table so a token request can name a registered resource
-// server as its audience. It carries no json tags: like the other projections in
-// deps.go it never touches the wire, it exists so the oauth package does not
-// import the api domain.
-type API struct {
-	APIID     int64     `gorm:"column:api_id;primaryKey"`
-	APIUUID   uuid.UUID `gorm:"column:api_uuid"`
-	TenantID  int64     `gorm:"column:tenant_id"`
-	ServiceID int64     `gorm:"column:service_id"`
-	Name      string    `gorm:"column:name"`
-	// DisplayName is what a person is shown (the consent screen, UIX-109).
-	DisplayName string `gorm:"column:display_name"`
-	// Identifier is the API's externally-addressable name and is what an RFC 8707
-	// `resource` / RFC 8693 `audience` parameter names. It is unique across all
-	// tenants (migration 011, uq_apis_identifier; MTN-002).
-	Identifier string         `gorm:"column:identifier"`
-	Status     string         `gorm:"column:status"`
-	CreatedAt  time.Time      `gorm:"column:created_at"`
-	UpdatedAt  time.Time      `gorm:"column:updated_at"`
-	DeletedAt  gorm.DeletedAt `gorm:"column:deleted_at"`
-}
-
-func (API) TableName() string { return "apis" }
-
-// ClientAPI projects the client_apis join: which registered APIs a client may
-// request a token for.
-type ClientAPI struct {
-	ClientAPIID   int64     `gorm:"column:client_api_id;primaryKey"`
-	ClientAPIUUID uuid.UUID `gorm:"column:client_api_uuid"`
-	ClientID      int64     `gorm:"column:client_id"`
-	APIID         int64     `gorm:"column:api_id"`
-	CreatedAt     time.Time `gorm:"column:created_at"`
-}
-
-func (ClientAPI) TableName() string { return "client_apis" }
 
 // newOAuthInvalidTarget builds the RFC 8707 §2 / RFC 8693 §2.2.2 `invalid_target`
 // error. It is not in apperror's constructor set because only the audience path
@@ -71,10 +32,10 @@ func newOAuthInvalidTarget(description string) *apperror.OAuthError {
 // its own default. Anything the caller DID name must resolve to an API that is
 // (a) registered in the caller's own tenant, (b) active and not soft-deleted,
 // and (c) linked to this client through client_apis. Every other outcome —
-// including a nil db or a query error — is invalid_target, because an audience
+// including a nil checker or a query error — is invalid_target, because an audience
 // that cannot be verified must never be minted onto a token: `aud` is what a
 // resource server trusts to decide the token was meant for it.
-func resolveRequestedAudience(db *gorm.DB, client *Client, audience, resource string) (string, *apperror.OAuthError) {
+func resolveRequestedAudience(ctx context.Context, audiences ClientAudienceChecker, client *Client, audience, resource string) (string, *apperror.OAuthError) {
 	target, oerr := normalizeRequestedTarget(audience, resource)
 	if oerr != nil {
 		return "", oerr
@@ -86,7 +47,7 @@ func resolveRequestedAudience(db *gorm.DB, client *Client, audience, resource st
 	if client == nil {
 		return "", newOAuthInvalidTarget("the requested audience could not be verified")
 	}
-	if oerr := VerifyClientAudience(db, client.TenantID, client.ClientID, target); oerr != nil {
+	if oerr := VerifyClientAudience(ctx, audiences, client.TenantID, client.ClientID, target); oerr != nil {
 		return "", oerr
 	}
 	return target, nil
@@ -103,12 +64,30 @@ func derefAudience(a *string) string {
 // ResolveClientAudience is resolveRequestedAudience for the federation token
 // endpoints (internal/idp, through an internal/app adapter), so both token
 // builders apply one audience rule. It returns "" when nothing was requested.
-func ResolveClientAudience(db *gorm.DB, tenantID, clientID int64, audience, resource string) (string, error) {
-	target, oerr := resolveRequestedAudience(db, &Client{TenantID: tenantID, ClientID: clientID}, audience, resource)
+func ResolveClientAudience(ctx context.Context, audiences ClientAudienceChecker, tenantID, clientID int64, audience, resource string) (string, error) {
+	target, oerr := resolveRequestedAudience(ctx, audiences, &Client{TenantID: tenantID, ClientID: clientID}, audience, resource)
 	if oerr != nil {
 		return "", apperror.NewValidation(oerr.Description)
 	}
 	return target, nil
+}
+
+// AudienceRule is the one audience rule as a value that other domains' ports
+// take as is (federation.ClientAudienceVerifier, idp.TokenAudienceResolver's
+// ResolveAudience); internal/app wires it with the client domain's checker.
+type AudienceRule struct{ Audiences ClientAudienceChecker }
+
+// VerifyClientAudience is the package's VerifyClientAudience with a plain error.
+func (r AudienceRule) VerifyClientAudience(ctx context.Context, tenantID, clientID int64, target string) error {
+	if oerr := VerifyClientAudience(ctx, r.Audiences, tenantID, clientID, target); oerr != nil {
+		return oerr
+	}
+	return nil
+}
+
+// ResolveAudience is ResolveClientAudience.
+func (r AudienceRule) ResolveAudience(ctx context.Context, tenantID, clientID int64, audience, resource string) (string, error) {
+	return ResolveClientAudience(ctx, r.Audiences, tenantID, clientID, audience, resource)
 }
 
 // normalizeRequestedTarget collapses the caller's `audience` (RFC 8693 §2.1) and
@@ -159,28 +138,19 @@ func normalizeRequestedTarget(audience, resource string) (string, *apperror.OAut
 // checks that a caller-requested target equals the federation's audience.
 // API identifiers are unique across tenants (MTN-002); resource servers still
 // check tenant_id as well as aud, because every tenant shares one issuer.
-func VerifyClientAudience(db *gorm.DB, tenantID, clientID int64, target string) *apperror.OAuthError {
-	// A blank target or a missing handle is not "no restriction": it is an
+func VerifyClientAudience(ctx context.Context, audiences ClientAudienceChecker, tenantID, clientID int64, target string) *apperror.OAuthError {
+	// A blank target or a missing checker is not "no restriction": it is an
 	// audience nobody checked, and stamping it would tell a resource server the
 	// token was meant for it on no evidence at all.
-	if strings.TrimSpace(target) == "" || db == nil {
+	if strings.TrimSpace(target) == "" || audiences == nil {
 		return newOAuthInvalidTarget("the requested audience could not be verified")
 	}
 
-	var count int64
-	err := db.
-		Model(&API{}).
-		Joins("JOIN client_apis ON client_apis.api_id = apis.api_id").
-		Where("apis.tenant_id = ?", tenantID).
-		Where("apis.identifier = ?", target).
-		Where("apis.status = ?", shared.StatusActive).
-		Where("apis.deleted_at IS NULL").
-		Where("client_apis.client_id = ?", clientID).
-		Count(&count).Error
+	linked, err := audiences.IsClientAudience(ctx, tenantID, clientID, target)
 	if err != nil {
 		return newOAuthInvalidTarget("the requested audience could not be verified")
 	}
-	if count == 0 {
+	if !linked {
 		return newOAuthInvalidTarget("the requested audience is not an API this client may request a token for")
 	}
 	return nil

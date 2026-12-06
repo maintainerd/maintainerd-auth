@@ -26,6 +26,7 @@ func newOAuthTokenExchangeSvc(
 	return &oauthTokenExchangeService{
 		db:               db,
 		clientRepo:       &mockClientRepo{},
+		audiences:        sqlAudiences{db: db},
 		userRepo:         userRepo,
 		authEventService: authEventSvc,
 		minter:           jwt.Minter{},

@@ -96,6 +96,8 @@ type AccountService interface {
 }
 
 type accountService struct {
+	emailTemplates       *email.TemplateCache
+	smsTemplates         *sms.TemplateCache
 	db                   *gorm.DB
 	userRepo             UserRepository
 	userTokenRepo        UserTokenRepository
@@ -220,6 +222,10 @@ type AccountServiceDeps struct {
 	RefreshRevoker       RefreshTokenRevoker
 	Sessions             SessionService
 	Audit                *auditlog.Recorder
+	// EmailTemplates and SMSTemplates cache the template sources the service
+	// renders; nil reads the database.
+	EmailTemplates *email.TemplateCache
+	SMSTemplates   *sms.TemplateCache
 }
 
 // NewAccountService builds the account service.
@@ -231,6 +237,8 @@ func NewAccountService(d AccountServiceDeps) (AccountService, error) {
 		return nil, errors.New("user: account service needs a session service")
 	}
 	return &accountService{
+		emailTemplates:       d.EmailTemplates,
+		smsTemplates:         d.SMSTemplates,
 		passwordHistoryRepo:  d.PasswordHistoryRepo,
 		anonymizer:           d.Anonymizer,
 		erasureRepo:          d.ErasureRepo,
@@ -338,7 +346,7 @@ func (s *accountService) sendEmailChangeOTP(ctx context.Context, sendEmail func(
 		LogoURL: email.GetLogoURL(ctx, s.db, tenantID),
 	}
 
-	rendered, err := email.RenderTemplate(s.db, "user:email:change", tenantID, data)
+	rendered, err := email.RenderTemplate(s.db, s.emailTemplates, "user:email:change", tenantID, data)
 	if err != nil {
 		return fmt.Errorf("failed to render email change template: %w", err)
 	}
@@ -516,7 +524,7 @@ func (s *accountService) ChangeUsername(ctx context.Context, userID int64, newUs
 	}
 	s.invalidateUserContext(ctx, userID)
 	s.revokeOtherSessionsAfterIdentifierChange(ctx, userID, user.TenantID)
-	email.SendSecurityNotice(ctx, s.db, user.TenantID, user.Email, email.NoticeUsernameChanged)
+	email.SendSecurityNotice(ctx, s.db, s.emailTemplates, user.TenantID, user.Email, email.NoticeUsernameChanged)
 
 	span.SetStatus(codes.Ok, "")
 	s.recordSelf(ctx, "account.change_username", map[string]any{"new_username": newUsername})
@@ -682,7 +690,7 @@ func (s *accountService) ChangePassword(
 	}
 
 	s.logPasswordChangeEvent(ctx, user, true, "password changed by the account owner")
-	email.SendSecurityNotice(ctx, s.db, user.TenantID, user.Email, email.NoticePasswordChanged)
+	email.SendSecurityNotice(ctx, s.db, s.emailTemplates, user.TenantID, user.Email, email.NoticePasswordChanged)
 
 	// The audit row carries no password material of any kind — not the value,
 	// not its length, not a prefix.
@@ -1174,7 +1182,7 @@ func (s *accountService) SendPhoneVerification(ctx context.Context, userID int64
 		slog.Warn("SMS provider init failed; phone-verification OTP not delivered", "err", smsErr, "phone", logging.Sanitize(phone), "otp", security.RedactedOTP(otpCode))
 	} else if provider != nil {
 		data := struct{ OTP string }{OTP: otpCode}
-		msg, tplErr := sms.RenderTemplate(s.db, "sms:phone:verify", tenantID, data)
+		msg, tplErr := sms.RenderTemplate(s.db, s.smsTemplates, "sms:phone:verify", tenantID, data)
 		if tplErr != nil {
 			slog.Warn("SMS template render failed, using fallback", "err", tplErr)
 			msg = fmt.Sprintf("Your phone verification code is: %s", otpCode)
@@ -1232,7 +1240,7 @@ func (s *accountService) VerifyPhone(ctx context.Context, userID int64, phone, c
 		s.revokeOtherSessionsAfterIdentifierChange(ctx, userID, user.TenantID)
 		// The email is the out-of-band channel an attacker who moved the phone
 		// does not hold.
-		email.SendSecurityNotice(ctx, s.db, user.TenantID, user.Email, email.NoticePhoneChanged)
+		email.SendSecurityNotice(ctx, s.db, s.emailTemplates, user.TenantID, user.Email, email.NoticePhoneChanged)
 	}
 
 	span.SetStatus(codes.Ok, "")

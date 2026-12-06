@@ -42,7 +42,7 @@ Email is **SMTP-only**. There are no dedicated email-provider (SES / SendGrid / 
 Both channels store templates per tenant in DB and cache them in Redis for 15 min.
 - Email: `email.RenderTemplate` (`template.go:41`) reads `email_templates` (`subject`, `body_html`, `body_plain`) and executes with **`html/template`** (auto-escaping). Cache key `email_tpl:<tenant>:<name>`.
 - SMS: `sms.RenderTemplate` (`template.go:31`) reads `sms_templates` (`message`) and executes with **`text/template`**. Cache key `sms_tpl:<tenant>:<name>`.
-- `InvalidateTemplateCache(tenantID, name)` drops the cached entry. Redis is optional — `RedisClient == nil` falls straight through to the DB.
+- The cache is a `TemplateCache` (`email.NewTemplateCache(redis)` / `sms.NewTemplateCache(redis)`), built once in `internal/app/services.go` and passed to every service that renders or edits templates. `TemplateCache.Invalidate(tenantID, name)` drops the cached entry. Redis is optional: a nil cache falls straight through to the DB.
 
 Template names in use include `user:email:verification`, `user:mfa:stepup`, `user:mfa:enroll`, `user:ciba:notification`, `user:device:approved`, `user:email:change`; SMS `sms:login:otp`, `sms:mfa:stepup`, `sms:mfa:enroll`, `sms:phone:verify`.
 
@@ -55,7 +55,7 @@ Template names in use include `user:email:verification`, `user:mfa:stepup`, `use
 | `internal/platform/email/factory.go` | `NewProviderFromDB`, `NewProvider` (SMTP-only switch) |
 | `internal/platform/email/smtp.go` | `smtpProvider.Send` (gomail, TLS 1.2 min) |
 | `internal/platform/email/provider.go` | `Provider` interface, `ProviderConfig`, `ResolveFrom` |
-| `internal/platform/email/template.go` | `RenderTemplate`, Redis cache, `InvalidateTemplateCache` |
+| `internal/platform/email/template.go` | `RenderTemplate`, `TemplateCache` (Redis) |
 | `internal/platform/sms/factory.go` | `NewProviderFromDB`, `NewProvider`, `logProvider` |
 | `internal/platform/sms/twilio.go` | Twilio REST (`api.twilio.com/.../Messages.json`, basic auth) |
 | `internal/platform/sms/sns.go` | AWS SNS `Publish` (uses `LoadDefaultConfig` + region) |

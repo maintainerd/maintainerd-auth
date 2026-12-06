@@ -11,7 +11,7 @@ import (
 )
 
 func newEmailTemplateSvc(repo *mockEmailTemplateRepo) EmailTemplateService {
-	return must(NewEmailTemplateService(repo, discardAudit()))
+	return must(NewEmailTemplateService(repo, nil, discardAudit()))
 }
 
 func TestEmailTemplateService_GetByUUID(t *testing.T) {

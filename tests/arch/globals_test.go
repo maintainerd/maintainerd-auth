@@ -134,8 +134,6 @@ func TestCompositionRootInstallsNoPackageState(t *testing.T) {
 		"internal/app assigns internal/platform/security.OnAccountLockout",
 		"internal/app assigns internal/platform/security.OnImpossibleTravel",
 		"internal/app assigns internal/platform/security.OnNewDeviceLogin",
-		"internal/server assigns internal/platform/email.RedisClient",
-		"internal/server assigns internal/platform/sms.RedisClient",
 		"internal/server calls internal/platform/middleware.SetStepUpTTLReader",
 	})
 }

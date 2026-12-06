@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (rows 9–19, 21, the `clientJWKSCache` part of row 6 and the function seams open; rows 1–5, 7, 8, 20, 22 and the replay guards of row 6 done; the package-setter ratchet is down to 3) |
+| Status | 🟨 Partial (rows 9–16, 18, 19, 21, the `clientJWKSCache` part of row 6 and the function seams open; rows 1–5, 7, 8, 17, 20, 22 and the replay guards of row 6 done; the package-setter ratchet is down to 3) |
 | Type | Architecture · Security-relevant design · Testability |
 | Severity | High |
 | Confidence | Confirmed (the race/ordering risk is inferred from the code shape and was not reproduced) |
@@ -67,7 +67,7 @@ TARGET-ARCHITECTURE R15. Every collaborator is a constructor argument of the mid
 | 14 | `security.OnAccountLockout` (`security.go:342`), `OnNewDeviceLogin`/`OnImpossibleTravel` (`threat.go:25-26`) | `internal/app/services.go:443,455,469` | no event | none | ⬜ Todo |
 | 15 | `jwt` key store `defaultKeyStore` (`jwt.go:78`), `jtiChecker` (`jwt.go:183`) | `InitJWTKeys`, `cmd/server/bootstrap.go:108` | denylist not consulted | RWMutex | 🟨 Partial |
 | 16 | `jwt` accepted-issuer allowlist (set via `jwt.SetAcceptedIssuers`) | `internal/app/issuer_allowlist.go:59` | see TOK-013 | n/a (file not reviewed) | ⬜ Todo |
-| 17 | `email.RedisClient` (`platform/email/template.go:15`), `sms.RedisClient` (`platform/sms/template.go:15`) | `internal/server/rest.go:59-60` | template cache off | none | ⬜ Todo |
+| 17 | `email.RedisClient` (`platform/email/template.go:15`), `sms.RedisClient` (`platform/sms/template.go:15`) | `internal/server/rest.go:59-60` | template cache off | none | ✅ Done |
 | 18 | `signedurl.defaultSigner` (`signedurl.go:59`) | init | n/a | RWMutex | 🟨 Partial |
 | 19 | `config` secret-manager singleton (`platform/config`, `activeSecretManager`) | config init | n/a | none | ⬜ Todo |
 | 20 | `shared.tenantRefResolver` (`internal/shared/tenant_ref.go:21`) | `internal/app/services.go:259` | `uuid.Nil` / `0` returned (`tenant_ref.go:31-33,53`) | none | ⬜ Todo |
@@ -180,5 +180,24 @@ Branch `arc-group-1` (eighth pass of the group). `oauth.SetClientAssertionReplay
 - `internal/oauth/logout_replay_test.go`: `TestLogoutTokenReplayUsesTheSharedStore` uses the injected type, plus an "unwired check refuses the token" case.
 - `tests/arch`: `TestPackageSettersOnlyShrink` allow-list −1 (`oauth.SetClientAssertionReplayStore`); `TestCompositionRootInstallsNoPackageState` allow-list −1.
 - Unit: oauth, app, server, cmd/server, tests/arch. `go vet -tags integration ./tests/integration/...` and `go vet -tags e2e ./tests/e2e/` are clean; no integration test builds these services. The route golden is unchanged.
+
+**DB:** none
+
+## Fix 2026-12-05 (arc-group-1, template caches)
+Branch `arc-group-1`. Row 17 is done: `email.RedisClient` and `sms.RedisClient` are deleted, and `internal/server` no longer writes them.
+- `email.TemplateCache` and `sms.TemplateCache` (`internal/platform/{email,sms}/template.go`) wrap the Redis client. `NewTemplateCache(nil)` is nil, and a nil cache reads the database every time and invalidates nothing, which is what an unset global did.
+- `RenderTemplate(db, cache, name, tenantID, data)` and `email.SendSecurityNotice(ctx, db, cache, …)` take the cache; `InvalidateTemplateCache(tenantID, name)` became `(*TemplateCache).Invalidate(tenantID, name)`.
+- `internal/app/services.go` builds one email and one SMS cache over the app's Redis client and passes them to every service that renders or edits a template:
+  - deps-struct fields: `MFAServiceDeps.EmailTemplates`/`.SMSTemplates`, `AccountServiceDeps.EmailTemplates`/`.SMSTemplates`, `UserServiceDeps.EmailTemplates`, `DataErasureServiceDeps.EmailTemplates`, `idp.FederationServiceDeps.EmailTemplates`, `ResetPasswordServiceDeps.EmailTemplates`;
+  - positional arguments: `NewEmailTemplateService(repo, cache, audit)`, `NewSMSTemplateService(repo, cache, audit)`, `NewOAuthCIBAService`/`NewOAuthDeviceService` (after the replay check), `NewSMSLoginService` (after the minter), `mfa.NewWebAuthnService` (last);
+  - the tenant member notice closure and the authn account-link adapter (`newAccountLinkIdentityLinker`).
+- Preserved: cache keys, TTL and the nil fallback are unchanged. One difference: the caches used to be installed by `StartRESTServer`, so a render before it ran (gRPC-only or worker paths in tests) read the database. They now exist from `initServices`, for every path. This affects only how often the database is read.
+- Left: rows 9–16, 18, 19, 21, the `clientJWKSCache` part of row 6 and the function seams. `TestCompositionRootInstallsNoPackageState` still lists `middleware.OnAccessDenied`, the three `security.On*` hooks and `middleware.SetStepUpTTLReader`; those reach free-function middleware, so moving them needs a request-scoped carrier (a route-golden change) or the middleware-struct reshaping.
+
+**Tests:**
+- `internal/platform/sms/template_test.go` and `internal/platform/email/template_plain_test.go` pass the cache instead of swapping the global; new `TestNewTemplateCache_NilClientIsNoCache`.
+- `internal/branding/service_template_cache_test.go` (`TestTemplateDelete_InvalidatesRenderCache`) builds both template services with an injected cache over miniredis and checks a delete drops only that entry.
+- `tests/arch`: the `TestCompositionRootInstallsNoPackageState` allow-list is down by 2 (`email.RedisClient`, `sms.RedisClient`).
+- Unit: platform/email, platform/sms, branding, oauth, authn, user, mfa, idp, app, server, cmd/server, tests/arch. `go vet -tags integration ./tests/integration/... ./internal/server` and `go vet -tags e2e ./tests/e2e/` are clean. The route golden is unchanged.
 
 **DB:** none

@@ -46,16 +46,18 @@ type EmailTemplateService interface {
 
 type emailTemplateService struct {
 	emailTemplateRepo EmailTemplateRepository
+	cache             *email.TemplateCache
 	audit             *auditlog.Recorder
 }
 
-// NewEmailTemplateService creates a new EmailTemplateService. The audit recorder is
+// NewEmailTemplateService creates a new EmailTemplateService. cache is the
+// render-side template cache a change invalidates (nil: none). The audit recorder is
 // required: every template change records its own audit row (ARC-002).
-func NewEmailTemplateService(emailTemplateRepo EmailTemplateRepository, audit *auditlog.Recorder) (EmailTemplateService, error) {
+func NewEmailTemplateService(emailTemplateRepo EmailTemplateRepository, cache *email.TemplateCache, audit *auditlog.Recorder) (EmailTemplateService, error) {
 	if audit == nil {
 		return nil, errors.New("branding: email_template service needs an audit recorder")
 	}
-	return &emailTemplateService{emailTemplateRepo: emailTemplateRepo, audit: audit}, nil
+	return &emailTemplateService{emailTemplateRepo: emailTemplateRepo, cache: cache, audit: audit}, nil
 }
 
 // emailTemplateSnapshot is the audited view of a template.
@@ -208,7 +210,7 @@ func (s *emailTemplateService) Update(ctx context.Context, emailTemplateUUID uui
 		return nil, err
 	}
 
-	email.InvalidateTemplateCache(tenantID, template.Name)
+	s.cache.Invalidate(tenantID, template.Name)
 
 	s.record(ctx, tenantID, "update", updatedTemplate, auditlog.Change{Before: before, After: emailTemplateSnapshot(updatedTemplate)})
 	span.SetStatus(codes.Ok, "")
@@ -252,7 +254,7 @@ func (s *emailTemplateService) UpdateStatus(ctx context.Context, emailTemplateUU
 		return nil, err
 	}
 
-	email.InvalidateTemplateCache(tenantID, template.Name)
+	s.cache.Invalidate(tenantID, template.Name)
 
 	s.record(ctx, tenantID, "set_status", updatedTemplate, auditlog.Change{Before: map[string]any{"status": before["status"]}, After: map[string]any{"status": updatedTemplate.Status}})
 	span.SetStatus(codes.Ok, "")
@@ -293,7 +295,7 @@ func (s *emailTemplateService) Delete(ctx context.Context, emailTemplateUUID uui
 		return nil, err
 	}
 	// A deleted override must stop rendering now, not after the cache TTL (DAT-009).
-	email.InvalidateTemplateCache(tenantID, template.Name)
+	s.cache.Invalidate(tenantID, template.Name)
 
 	s.record(ctx, tenantID, "delete", template, auditlog.Change{Before: emailTemplateSnapshot(template)})
 	span.SetStatus(codes.Ok, "")

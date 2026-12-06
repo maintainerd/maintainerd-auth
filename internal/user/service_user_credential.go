@@ -198,7 +198,7 @@ func (s *userService) setUserPassword(ctx context.Context, userUUID uuid.UUID, t
 		Result:       authevent.AuthEventResultSuccess,
 		Description:  ptr.Ptr(fmt.Sprintf("Password set by an administrator: %s", user.Username)),
 	})
-	email.SendSecurityNotice(ctx, s.db, tenantID, user.Email, email.NoticePasswordSetByAdmin)
+	email.SendSecurityNotice(ctx, s.db, s.emailTemplates, tenantID, user.Email, email.NoticePasswordSetByAdmin)
 	span.SetStatus(codes.Ok, "")
 	return nil
 }

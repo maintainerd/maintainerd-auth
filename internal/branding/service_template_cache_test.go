@@ -18,28 +18,28 @@ import (
 func TestTemplateDelete_InvalidatesRenderCache(t *testing.T) {
 	mr := miniredis.RunT(t)
 	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
-	origEmail, origSMS := email.RedisClient, sms.RedisClient
-	email.RedisClient, sms.RedisClient = rdb, rdb
-	t.Cleanup(func() { email.RedisClient, sms.RedisClient = origEmail, origSMS })
+	t.Cleanup(func() { _ = rdb.Close() })
 
 	require.NoError(t, mr.Set("email_tpl:7:welcome", "{}"))
 	require.NoError(t, mr.Set("sms_tpl:7:otp", "{}"))
 
-	_, err := newEmailTemplateSvc(&mockEmailTemplateRepo{
+	emailSvc := must(NewEmailTemplateService(&mockEmailTemplateRepo{
 		findByUUIDAndTenantIDFn: func(i uuid.UUID, _ int64, _ ...string) (*EmailTemplate, error) {
 			return &EmailTemplate{EmailTemplateUUID: i, Name: "welcome"}, nil
 		},
 		deleteByUUIDFn: func(any) error { return nil },
-	}).Delete(context.Background(), uuid.New(), 7)
+	}, email.NewTemplateCache(rdb), discardAudit()))
+	_, err := emailSvc.Delete(context.Background(), uuid.New(), 7)
 	require.NoError(t, err)
 	assert.False(t, mr.Exists("email_tpl:7:welcome"), "email template cache survived delete")
 
-	_, err = newSMSTemplateSvc(&mockSMSTemplateRepo{
+	smsSvc := must(NewSMSTemplateService(&mockSMSTemplateRepo{
 		findByUUIDAndTenantIDFn: func(string, int64) (*SMSTemplate, error) {
 			return &SMSTemplate{Name: "otp"}, nil
 		},
 		deleteByUUIDFn: func(any) error { return nil },
-	}).Delete(context.Background(), uuid.New(), 7)
+	}, sms.NewTemplateCache(rdb), discardAudit()))
+	_, err = smsSvc.Delete(context.Background(), uuid.New(), 7)
 	require.NoError(t, err)
 	assert.False(t, mr.Exists("sms_tpl:7:otp"), "sms template cache survived delete")
 }

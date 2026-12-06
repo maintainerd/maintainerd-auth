@@ -180,6 +180,7 @@ type UserService interface {
 }
 
 type userService struct {
+	emailTemplates       *email.TemplateCache
 	db                   *gorm.DB
 	userRepo             UserRepository
 	userIdentityRepo     UserIdentityRepository
@@ -239,6 +240,8 @@ type UserServiceDeps struct {
 	LockoutClearer       UserLockoutClearer
 	IdentityUnlinker     IdentityUnlinker
 	Audit                *auditlog.Recorder
+	// EmailTemplates caches the template sources the service renders; nil reads the database.
+	EmailTemplates *email.TemplateCache
 }
 
 // NewUserService builds the user service.
@@ -247,6 +250,7 @@ func NewUserService(d UserServiceDeps) (UserService, error) {
 		return nil, errors.New("user: user service needs an audit recorder")
 	}
 	return &userService{
+		emailTemplates:       d.EmailTemplates,
 		db:                   d.DB,
 		userRepo:             d.UserRepo,
 		userIdentityRepo:     d.UserIdentityRepo,

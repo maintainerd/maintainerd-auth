@@ -360,7 +360,7 @@ func (s *accountService) sendDeletionScheduledEmail(ctx context.Context, user *U
 		ScheduledFor: scheduledFor.UTC().Format("January 2, 2006 15:04 MST"),
 		LogoURL:      email.GetLogoURL(ctx, s.db, user.TenantID),
 	}
-	msg, err := email.RenderTemplate(s.db, accountDeletionTemplate, user.TenantID, data)
+	msg, err := email.RenderTemplate(s.db, s.emailTemplates, accountDeletionTemplate, user.TenantID, data)
 	if err != nil {
 		text := "Your account is scheduled for deletion on " + data.ScheduledFor + ". To keep it, cancel the deletion before then: " + data.CancelURL
 		msg = &email.RenderedEmail{

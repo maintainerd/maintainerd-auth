@@ -67,6 +67,7 @@ type webAuthnService struct {
 	sessionStore        cache.WebAuthnSessionStore
 	challengeRepo       WebAuthnChallengeRepository
 	authEventService    authevent.AuthEventService
+	emailTemplates      *email.TemplateCache // nil → notice template read from the database
 }
 
 // NewWebAuthnService constructs a WebAuthnService.
@@ -77,6 +78,7 @@ func NewWebAuthnService(
 	sessionStore cache.WebAuthnSessionStore,
 	authEventService authevent.AuthEventService,
 	challengeRepo WebAuthnChallengeRepository,
+	emailTemplates *email.TemplateCache,
 ) (WebAuthnService, error) {
 	rpID := rpIDFromHostname(config.AppPublicHostname)
 	if overrideID := config.GetEnvOrDefault("WEBAUTHN_RP_ID", ""); overrideID != "" {
@@ -111,6 +113,7 @@ func NewWebAuthnService(
 		sessionStore:        sessionStore,
 		challengeRepo:       challengeRepo,
 		authEventService:    authEventService,
+		emailTemplates:      emailTemplates,
 	}, nil
 }
 
@@ -258,7 +261,7 @@ func (s *webAuthnService) FinishRegistration(ctx context.Context, userID int64, 
 		Result:      authevent.AuthEventResultSuccess,
 		Description: ptr.Ptr("WebAuthn credential registered"),
 	})
-	notifyMFAChange(ctx, s.db, s.userRepo, userID, email.NoticeMFAEnabled)
+	notifyMFAChange(ctx, s.db, s.emailTemplates, s.userRepo, userID, email.NoticeMFAEnabled)
 
 	span.SetStatus(codes.Ok, "")
 	return storedCred, nil
@@ -421,7 +424,7 @@ func (s *webAuthnService) DeleteCredential(ctx context.Context, credentialUUIDSt
 		}
 	}
 	logMFAChange(ctx, s.authEventService, s.db, userID, authevent.AuthEventTypeMFARemoved, authevent.AuthEventSeverityWarn, "WebAuthn credential removed by user")
-	notifyMFAChange(ctx, s.db, s.userRepo, userID, email.NoticeMFARemoved)
+	notifyMFAChange(ctx, s.db, s.emailTemplates, s.userRepo, userID, email.NoticeMFARemoved)
 
 	span.SetStatus(codes.Ok, "")
 	return nil

@@ -3,7 +3,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom"
 import { Trans, useTranslation } from "react-i18next"
 import { DetailTabs } from "@/components/details/DetailTabs"
 import { PageHeader } from "@/components/layout"
-import { TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { TabsContent, TabsList, TabsTrigger } from "@maintainerd/maintainerd-ui"
 import { IdentityProviderListing } from "@/pages/identity-providers/components/IdentityProviderListing"
 import { RegistrationFlowListing } from "@/pages/registration-flows/components/RegistrationFlowListing"
 

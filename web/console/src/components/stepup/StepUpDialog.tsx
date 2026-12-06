@@ -1,11 +1,18 @@
 import { useEffect, useState } from "react"
 import { ExternalLink, ShieldCheck } from "lucide-react"
 import { useTranslation } from "react-i18next"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { cn } from "@/lib/utils"
+import {
+  Button,
+  Input,
+  Label,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  cn,
+} from "@maintainerd/maintainerd-ui"
 import { MFA_METHOD_META as METHOD_META } from "@/lib/mfaMethods"
 import { useToast } from "@/hooks/useToast"
 import { useTenant } from "@/hooks/useTenant"

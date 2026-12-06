@@ -3,9 +3,14 @@
  * A flexible switch field with label, description, and error handling
  */
 
-import { Switch } from "@/components/ui/switch"
-import { Field, FieldLabel, FieldDescription, FieldError } from "@/components/ui/field"
-import { cn } from "@/lib/utils"
+import {
+  Switch,
+  Field,
+  FieldLabel,
+  FieldDescription,
+  FieldError,
+  cn,
+} from "@maintainerd/maintainerd-ui"
 
 export interface FormSwitchFieldProps {
   label: string

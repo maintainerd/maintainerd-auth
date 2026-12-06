@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 import { Key, Plus, Edit, Trash2 } from "lucide-react"
-import { Button } from "@/components/ui/button"
+import { Button } from "@maintainerd/maintainerd-ui"
 import { InformationCard } from "@/components/card"
 import { SystemBadge } from "@/components/badges"
 import { EmptyState, ListSkeleton, StatusBadge } from "@/components/details"

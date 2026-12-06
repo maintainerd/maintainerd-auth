@@ -1,18 +1,25 @@
 import { useEffect } from 'react'
 import { AlertTriangle, RotateCcw } from 'lucide-react'
-import { Skeleton } from '@/components/ui/skeleton'
+import {
+  Skeleton,
+  Button,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from '@maintainerd/maintainerd-ui'
 import { PasswordRequirements } from '@/components/inputs'
 import { useNavigate } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { yupResolver } from '@hookform/resolvers/yup'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { DetailsContainer } from '@/components/container'
 import { FormPageHeader } from '@/components/header'
 import { FormInputField, FormSelectField, FormSubmitButton, applyServerErrors, hintsFromFieldMap, FormErrorSummary } from '@/components/form'
 import { FormSwitchSubContainer } from '@/components/inputs'
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { ConfirmationDialog } from '@/components/dialog'
 import { usePasswordPolicies, useUpdatePasswordPolicies } from '@/hooks/usePasswordPolicies'
 import { useToast } from '@/hooks/useToast'

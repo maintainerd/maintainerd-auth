@@ -12,8 +12,14 @@
 
 import { ExternalLink, Info } from "lucide-react"
 import { useTranslation } from "react-i18next"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Alert, AlertDescription } from "@/components/ui/alert"
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  Alert,
+  AlertDescription,
+} from "@maintainerd/maintainerd-ui"
 import { FormInputField, FormPasswordField, FormSwitchField, FormTextareaField } from "@/components/form"
 import { FormUrlField, FormScopeField } from "@/components/inputs"
 import { PROVIDER_LABELS } from "./providerConfigSchemas"

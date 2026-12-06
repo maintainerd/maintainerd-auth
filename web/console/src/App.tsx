@@ -2,8 +2,6 @@ import { createBrowserRouter, RouterProvider } from 'react-router-dom'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { ToastContainer } from 'react-toastify'
 import { toasterProps, useColorMode } from "@/lib/toaster"
-import 'react-toastify/dist/ReactToastify.css'
-import '@/styles/toast.css'
 import { queryClient } from '@/lib/queryClient'
 import { routes } from '@/app/routes'
 import { ConsoleBrandingProvider } from './components/theme/ConsoleBrandingProvider'

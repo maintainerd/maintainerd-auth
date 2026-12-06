@@ -1,18 +1,18 @@
 import { useState, useEffect, type FormEvent } from "react"
 import { useTranslation } from "react-i18next"
 import { Plus, Search } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Checkbox } from "@/components/ui/checkbox"
 import {
+  Button,
+  Input,
+  Label,
+  Checkbox,
   Dialog,
   DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog"
+} from "@maintainerd/maintainerd-ui"
 import { useRoles } from "@/hooks/useRoles"
 import { useAssignUserRoles } from "@/hooks/useUsers"
 import { useToast } from "@/hooks/useToast"

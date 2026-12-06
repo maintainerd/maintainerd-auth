@@ -3,10 +3,13 @@ import { useState } from "react"
 import { useLocation, useNavigate } from "react-router-dom"
 import { useTranslation } from "react-i18next"
 import { Edit, MoreVertical, Play, Pause, MessageSquare, CalendarDays } from "lucide-react"
-import { Button } from "@/components/ui/button"
 import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
+  Button,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@maintainerd/maintainerd-ui"
 import { ConfirmationDialog } from "@/components/dialog"
 import { DetailHeaderCard, StatusBadge, type DetailAttribute } from "@/components/details"
 import { useUpdateSmsTemplateStatus } from "@/hooks/useSmsTemplates"

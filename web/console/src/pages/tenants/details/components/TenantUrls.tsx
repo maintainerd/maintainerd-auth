@@ -1,7 +1,13 @@
 import { ExternalLink } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Label } from "@/components/ui/label"
+import {
+  Button,
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  Label,
+} from "@maintainerd/maintainerd-ui"
 import { CopyableCode } from "@/components/inputs"
 import { useTranslation } from "react-i18next"
 

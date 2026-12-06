@@ -1,7 +1,6 @@
 import { Upload } from "lucide-react"
 import { useTranslation } from "react-i18next"
-import { Field, FieldLabel, FieldDescription, FieldError } from "@/components/ui/field"
-import { cn } from "@/lib/utils"
+import { Field, FieldLabel, FieldDescription, FieldError, cn } from "@maintainerd/maintainerd-ui"
 
 export interface FormFileUploadFieldProps {
   label: string

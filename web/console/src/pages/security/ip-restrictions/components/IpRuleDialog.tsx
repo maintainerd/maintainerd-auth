@@ -14,8 +14,8 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/dialog'
-import { Button } from '@/components/ui/button'
+  Button,
+} from '@maintainerd/maintainerd-ui'
 import { FormInputField } from '@/components/form/FormInputField'
 import { FormSelectField } from '@/components/form/FormSelectField'
 import type { IpRestrictionRule } from '@/services/api/ip-restriction-rules/types'

@@ -1,7 +1,6 @@
 import type { ReactNode } from "react"
 import type { LucideIcon } from "lucide-react"
-import { Card, CardContent } from "@/components/ui/card"
-import { Separator } from "@/components/ui/separator"
+import { Card, CardContent, Separator } from "@maintainerd/maintainerd-ui"
 
 export interface DetailAttribute {
   icon: LucideIcon

@@ -5,8 +5,15 @@ import {
   Palette,
   Users,
 } from "lucide-react"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "@maintainerd/maintainerd-ui"
 import { DetailTabs } from "@/components/details/DetailTabs"
 import { DetailLayout, ListSkeleton } from "@/components/details"
 import { useBranding } from "@/hooks/useBranding"

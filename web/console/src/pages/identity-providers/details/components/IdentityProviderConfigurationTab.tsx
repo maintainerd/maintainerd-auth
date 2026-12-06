@@ -1,7 +1,7 @@
 import { ExternalLink, Settings2, ShieldCheck } from "lucide-react"
 import { InformationCard } from "@/components/card"
 import { EmptyState } from "@/components/details"
-import { Badge } from "@/components/ui/badge"
+import { Badge } from "@maintainerd/maintainerd-ui"
 import {
   getPromotedProviderFieldKeys,
   getProviderConfigSchema,

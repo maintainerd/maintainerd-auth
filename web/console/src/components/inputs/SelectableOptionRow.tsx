@@ -1,5 +1,5 @@
 import { Check } from "lucide-react"
-import { cn } from "@/lib/utils"
+import { cn } from "@maintainerd/maintainerd-ui"
 
 export interface SelectableOptionRowProps {
   selected: boolean

@@ -1,6 +1,6 @@
 import type { ColumnDef } from "@tanstack/react-table"
 import { FileText, ShieldAlert, ShieldCheck } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
+import { Badge } from "@maintainerd/maintainerd-ui"
 import i18n from "@/i18n"
 import { EMPTY_VALUE, formatDateTime, formatRelative } from "@/lib/format"
 import { DataTableColumnHeader } from "@/components/data-table"

@@ -7,15 +7,15 @@
  */
 
 import { forwardRef } from "react"
-import { Textarea } from "@/components/ui/textarea"
-import { cn } from "@/lib/utils"
-import { FieldShell } from "./FieldShell"
 import {
+  Textarea,
+  cn,
+  FieldShell,
   fieldControlProps,
   resolveFieldId,
   FIELD_INVALID_CONTROL_CLASS,
   type FieldShellOwnProps,
-} from "./fieldControl"
+} from "@maintainerd/maintainerd-ui"
 
 export interface FormTextareaFieldProps
   extends React.ComponentProps<typeof Textarea>,

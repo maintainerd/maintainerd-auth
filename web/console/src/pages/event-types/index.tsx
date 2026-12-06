@@ -1,18 +1,22 @@
 import { useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { Info, Radio, Search } from "lucide-react"
-import { Input } from "@/components/ui/input"
-import { Card, CardContent } from "@/components/ui/card"
-import { Alert, AlertDescription } from "@/components/ui/alert"
-import { Skeleton } from "@/components/ui/skeleton"
-import { Switch } from "@/components/ui/switch"
+import {
+  Input,
+  Card,
+  CardContent,
+  Alert,
+  AlertDescription,
+  Skeleton,
+  Switch,
+  cn,
+} from "@maintainerd/maintainerd-ui"
 import { PageContainer, PageHeader } from "@/components/layout"
 import { DetailsContainer } from "@/components/container"
 import { EmptyState } from "@/components/details"
 import { InformationCard } from "@/components/card/InformationCard"
 import { useEventTypes, useTenantEventTypes, useSetTenantEventType } from "@/hooks/useEventTypes"
 import { useToast } from "@/hooks/useToast"
-import { cn } from "@/lib/utils"
 import type { EventType } from "@/services/api/event-types/types"
 
 /** Group event types by category, preserving a stable alphabetical order. */

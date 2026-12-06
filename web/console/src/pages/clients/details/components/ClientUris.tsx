@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next"
 import { formatDateTime } from "@/lib/format"
 import { InformationCard } from "@/components/card"
 import { EmptyState } from "@/components/details"
-import { Badge } from "@/components/ui/badge"
+import { Badge } from "@maintainerd/maintainerd-ui"
 import type { ClientResponse, ClientUriType } from "@/services/api/clients/types"
 import { getClientTypeCapability } from "../../form/clientTypeConfig"
 

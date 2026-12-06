@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { LogIn } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Button } from '@/components/ui/button'
+import { Button } from '@maintainerd/maintainerd-ui'
 import LoginLayout from '@/components/layout/LoginLayout'
 import { useConsoleSignIn } from '@/hooks/useConsoleSignIn'
 import { useTenant } from '@/hooks/useTenant'

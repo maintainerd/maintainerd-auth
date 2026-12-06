@@ -1,6 +1,6 @@
 import { useNavigate } from "react-router-dom"
 import { useTranslation } from "react-i18next"
-import { Card } from "@/components/ui/card"
+import { Card } from "@maintainerd/maintainerd-ui"
 import { EMPTY_VALUE } from "@/lib/format"
 import { StatusBadge } from "@/components/details"
 import { SystemBadge } from "@/components/badges"

@@ -2,12 +2,19 @@ import { useState } from "react"
 import { useNavigate } from "react-router-dom"
 import { useTranslation } from "react-i18next"
 import { FileText, Plus } from "lucide-react"
-import { Button } from "@/components/ui/button"
+import {
+  Button,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@maintainerd/maintainerd-ui"
 import { InformationCard } from "@/components/card"
 import { ConfirmationDialog } from "@/components/dialog"
 import { EmptyState, ListSkeleton, ListingItemCard } from "@/components/details"
 import { FormSelectField } from "@/components/form"
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { useAttachRolePolicy, useDetachRolePolicy, useRolePolicies } from "@/hooks/useRolePolicies"
 import { usePolicies } from "@/hooks/usePolicies"
 import { useCan } from "@/hooks/useAccess"

@@ -3,12 +3,16 @@ import type { ReactNode } from "react"
 import type { Table } from "@tanstack/react-table"
 import { Filter, Plus } from "lucide-react"
 import { useTranslation } from "react-i18next"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Badge } from "@/components/ui/badge"
-import { Label } from "@/components/ui/label"
-import { Checkbox } from "@/components/ui/checkbox"
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import {
+  Button,
+  Input,
+  Badge,
+  Label,
+  Checkbox,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@maintainerd/maintainerd-ui"
 import { useDebouncedSearch } from "@/hooks/useDebouncedSearch"
 import { DataTableViewOptions } from "./DataTableViewOptions"
 import type { FilterGroup, ListingFilters } from "./useServerDataTable"

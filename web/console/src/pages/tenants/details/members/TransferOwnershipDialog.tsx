@@ -1,19 +1,21 @@
 import { useState, useEffect, useMemo } from "react"
 import { Search, ArrowRightLeft, User, AlertTriangle } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Checkbox } from "@/components/ui/checkbox"
-import { Badge } from "@/components/ui/badge"
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import {
+  Button,
+  Input,
+  Label,
+  Checkbox,
+  Badge,
+  Alert,
+  AlertDescription,
+  AlertTitle,
   Dialog,
   DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog"
+} from "@maintainerd/maintainerd-ui"
 import { useTransferTenantOwnership, useTenantMembers } from "@/hooks/useTenantMembers"
 import { useToast } from "@/hooks/useToast"
 import type { TenantMember } from "@/services/api/tenants/members"

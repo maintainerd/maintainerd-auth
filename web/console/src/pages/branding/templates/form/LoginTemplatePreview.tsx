@@ -1,7 +1,7 @@
 import { type CSSProperties, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { ChevronDown, Eye, Hash, LayoutTemplate, Lock, Mail, Maximize2, Phone, Trash2, X } from "lucide-react"
-import { Button } from "@/components/ui/button"
+import { Button } from "@maintainerd/maintainerd-ui"
 import type { AuthUiTemplatePresentation, AuthUiTemplate, LoginFormLogoPlacement } from "@/lib/branding/authUiTemplates"
 import type { LoginPageElement, LoginPagePreview } from "@/lib/branding/loginPageContent"
 import { InputPreviewField } from "./InputPreviews"

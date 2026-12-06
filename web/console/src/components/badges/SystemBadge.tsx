@@ -1,4 +1,4 @@
-import { Badge } from "@/components/ui/badge"
+import { Badge } from "@maintainerd/maintainerd-ui"
 import { Shield } from "lucide-react"
 import { useTranslation } from "react-i18next"
 

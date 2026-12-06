@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next"
-import { Badge } from "@/components/ui/badge"
+import { Badge } from "@maintainerd/maintainerd-ui"
 
 /** Marks a client that registered itself through RFC 7591 dynamic registration (UIX-021). */
 export function DcrBadge({ registeredVia }: { registeredVia?: string }) {

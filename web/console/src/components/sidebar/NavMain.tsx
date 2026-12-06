@@ -12,8 +12,8 @@ import {
   SidebarMenuSub,
   SidebarMenuSubItem,
   SidebarMenuSubButton,
-} from "@/components/ui/sidebar"
-import { cn } from "@/lib/utils"
+  cn,
+} from "@maintainerd/maintainerd-ui"
 
 export type NavSubItem = {
   title: string

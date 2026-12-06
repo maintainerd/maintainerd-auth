@@ -5,8 +5,6 @@ package arch
 var rawTableAllowList = []string{
 	"auth_events in internal/dashboard",
 	"branding in internal/branding",
-	"client_permissions in internal/app",
-	"client_roles in internal/app",
 	"clients in internal/app",
 	"clients in internal/invite",
 	"email_config in internal/platform/email",

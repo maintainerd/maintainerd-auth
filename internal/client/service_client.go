@@ -210,6 +210,11 @@ type ClientService interface {
 	// IsServiceAPI reports whether any of identifiers names an API of tenantID's
 	// service serviceID (a resource server exchanging a token it received).
 	IsServiceAPI(ctx context.Context, tenantID, serviceID int64, identifiers []string) (bool, error)
+	// ResolvePermissions lists, deduplicated, the permissions a machine client
+	// holds directly (client_permissions) and through its roles (client_roles);
+	// when audience is not empty, only those of that API. It is what a
+	// client_credentials token carries.
+	ResolvePermissions(ctx context.Context, clientID int64, audience string) ([]string, error)
 
 	// Auth Client API Permission methods
 	GetClientAPIPermissions(ctx context.Context, tenantID int64, ClientUUID uuid.UUID, apiUUID uuid.UUID) ([]PermissionServiceDataResult, error)

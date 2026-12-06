@@ -437,3 +437,27 @@ func (s *clientService) IsServiceAPI(ctx context.Context, tenantID, serviceID in
 	count, err := s.clientAPIRepo.CountServiceAPIs(ctx, tenantID, serviceID, identifiers)
 	return err == nil && count > 0, err
 }
+
+// ResolvePermissions implements ClientService.
+func (s *clientService) ResolvePermissions(ctx context.Context, clientID int64, audience string) ([]string, error) {
+	audience = strings.TrimSpace(audience)
+	names, err := s.clientPermissionRepo.FindGrantedPermissionNames(ctx, clientID, audience)
+	if err != nil {
+		return nil, err
+	}
+	inherited, err := s.clientRoleRepo.FindInheritedPermissionNames(ctx, clientID, audience)
+	if err != nil {
+		return nil, err
+	}
+	seen := make(map[string]struct{}, len(names))
+	for _, n := range names {
+		seen[n] = struct{}{}
+	}
+	for _, n := range inherited {
+		if _, ok := seen[n]; !ok {
+			seen[n] = struct{}{}
+			names = append(names, n)
+		}
+	}
+	return names, nil
+}

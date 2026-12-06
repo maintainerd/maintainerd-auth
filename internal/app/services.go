@@ -523,7 +523,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		ExchangeAuditor: newFederationExchangeAuditor(r.tokenExchangeRepo),
 		// The one audience rule, owned by the client domain (oauth.VerifyClientAudience).
 		Audiences: oauth.AudienceRule{Audiences: clientSvc},
-		Perms:     newClientPermissionResolver(db),
+		Perms:     clientSvc,
 		// The tenant session policy bounds workload-token lifetime (IAM-018).
 		Lifetime: federationAccessTokenLifetime{repo: r.securitySettingRepo},
 		Minter:   tokenMinter,
@@ -808,8 +808,8 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	// create a confirmation request on email collision instead of silently merging.
 	s.federationService.SetAccountLinkService(s.accountLinkService)
 
-	// Wire client permission resolver for M2M token issuance.
-	s.oauthTokenService.SetClientPermissionResolver(newClientPermissionResolver(db))
+	// M2M token permissions are the client domain's (client_permissions, client_roles).
+	s.oauthTokenService.SetClientPermissionResolver(s.clientService)
 	// Magic-link possession is the first factor; delegate MFA policy decisions
 	// and policy-aware session issuance to the normal login service.
 	s.magicLinkService.SetLoginCoordinator(s.loginService)

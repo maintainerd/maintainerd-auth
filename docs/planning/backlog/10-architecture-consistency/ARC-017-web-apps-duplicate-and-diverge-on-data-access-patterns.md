@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | 🟨 Partial (rows 4, 8 and 11: console loose service files, the shared web platform package, raw forms) |
 | Type | Consistency · Maintainability |
 | Severity | Medium |
 | Confidence | Confirmed |
@@ -50,16 +50,16 @@ TARGET-ARCHITECTURE R28.
 ## Checklist
 | # | File / area | Current style | Status |
 |---|---|---|---|
-| 1 | `web/console/src/services/api/{roles,clients,services,tenants,permissions,policies,apis,identity-providers,email-templates,sms-templates,webhooks,ip-restriction-rules,registration-flows,audit-log,auth-events,*-config,…}/index.ts` (about 28 modules) | hand-rolled `success && data` / `throw new Error(response.message …)` | ⬜ Todo |
-| 2 | `web/console/src/services/api/{branding,dashboard,event-routes,event-types,invites,workload-identity}/index.ts` | `unwrap` | 🟨 Partial |
+| 1 | `web/console/src/services/api/{roles,clients,services,tenants,permissions,policies,apis,identity-providers,email-templates,sms-templates,webhooks,ip-restriction-rules,registration-flows,audit-log,auth-events,*-config,…}/index.ts` (about 28 modules) | hand-rolled `success && data` / `throw new Error(response.message …)` | ✅ Done |
+| 2 | `web/console/src/services/api/{branding,dashboard,event-routes,event-types,invites,workload-identity}/index.ts` | `unwrap` | ✅ Done |
 | 3 | `web/console/src/services/api/users/index.ts` | `createResourceApi` (target) | ✅ Done |
 | 4 | `web/console/src/services/api/{mfa,notifier,oauth-session}.ts` | loose files beside resource folders | ⬜ Todo |
-| 5 | `web/identity/src/services/api/{auth,tenants,public-client}/index.ts` | hand-rolled (9 sites) | ⬜ Todo |
-| 6 | `web/identity/src/pages/**` — 20 pages import `@/services/api` (e.g. `account/security/ChangeEmailPage.tsx:8`, `login-success/LoginSuccessPage.tsx`, `account-link/AccountLinkPage.tsx`, `oauth/authorize/OAuthAuthorizePage.tsx:7`) | pages call services directly; 5 use `useEffect` fetch | ⬜ Todo |
-| 7 | `web/console/src/pages/**` — 4 pages import services, 8 use `useQuery` directly | mostly hooks | 🟨 Partial |
+| 5 | `web/identity/src/services/api/{auth,tenants,public-client}/index.ts` | hand-rolled (9 sites) | ✅ Done |
+| 6 | `web/identity/src/pages/**` — 20 pages import `@/services/api` (e.g. `account/security/ChangeEmailPage.tsx:8`, `login-success/LoginSuccessPage.tsx`, `account-link/AccountLinkPage.tsx`, `oauth/authorize/OAuthAuthorizePage.tsx:7`) | pages call services directly; 5 use `useEffect` fetch | ✅ Done |
+| 7 | `web/console/src/pages/**` — 4 pages import services, 8 use `useQuery` directly | mostly hooks | ✅ Done |
 | 8 | 85 same-path files in both apps, 55 diverged (e.g. `services/api/client.ts`, `services/api/config.ts`, `services/api/mfa.ts`, `components/stepup/StepUpDialog.tsx`, `components/auth/RouteGuard.tsx`, `components/inputs/*`, `components/ui/dialog.tsx`, `lib/branding/*`, `store/tenant/actions.ts`, `hooks/useAuth.ts`, `App.tsx`, `main.tsx`) | copy-and-diverge | ⬜ Todo |
-| 9 | `web/console/src/components/ui` (25) vs `web/identity/src/components/ui` (9) | separate shadcn copies, not `@maintainerd/ui` | ⬜ Todo |
-| 10 | `web/{console,identity}/tsconfig.app.json` | differ (`resolveJsonModule`) | ⬜ Todo |
+| 9 | `web/console/src/components/ui` (25) vs `web/identity/src/components/ui` (9) | separate shadcn copies, not `@maintainerd/ui` | ✅ Done |
+| 10 | `web/{console,identity}/tsconfig.app.json` | differ (`resolveJsonModule`) | ✅ Done |
 | 11 | 5 console pages / 1 identity page with raw `<form>` and no react-hook-form | mixed form style | ⬜ Todo |
 
 ## How to enforce going forward
@@ -69,3 +69,60 @@ TARGET-ARCHITECTURE R28.
 
 ## Related
 ECO-007 (console logout route), plan/15 "shared UI library" rules, ARC-015
+
+## Fix 2026-12-06
+
+**Target.** It is the console's pattern, which is already TanStack Query's documented one and matches TARGET-ARCHITECTURE R28. Both apps now follow it:
+- **HTTP/API client.** One axios client per app. Every envelope goes through `services/api/_lib/unwrap.ts` (`unwrap` / `assertSuccess`), and CRUD resources use `createResourceApi`. A page never calls `get`/`post` itself.
+- **Data access.** Pages and components reach the server only through `src/hooks/use<Resource>.ts`. Reads are `useQuery` with a query-key factory; writes are `useMutation`. A page's own `pages/**/hooks/` folder counts as the hook layer for that page.
+- **Shared code.** It goes to `@maintainerd/maintainerd-ui` when it is presentational, and to a shared workspace package when it is client/runtime code. That package is not built yet (row 8 below).
+
+Each rule is enforced by lint in both apps, so no new copy of the old styles can come back. The rules:
+- `no-restricted-syntax` bans `x.success && x.data` and any `!x.success` in `services/api/**`. In the console, this second selector replaces the narrower `IfStatement` one, which missed `!res.success || !res.data`.
+- `@typescript-eslint/no-restricted-imports` covers `src/pages/**` and `src/components/**`. Only `import type` and the helper modules are allowed: `config` and `errors` in both apps, plus `rateLimit` in identity. The regex now also catches the bare `@/services` barrel, which the console's two setup forms used to get around the rule.
+
+**Unwrap semantics (both apps).** The server's text is used only for a failed envelope: `message` first, then a string `error`. A success envelope without data now throws the catalog copy, not the server's success sentence ("… fetched successfully"). Identity's `unwrap` now also takes a full catalog key, as the console's already did. Tests: `services/api/_lib/unwrap.test.ts` in both apps; identity's is new.
+
+**Rows.**
+- **1–3.** The console's last hand-rolled site, `fetchTenantBootstrap`, now uses `unwrap` (`services/api/tenants/index.test.ts` is new). The rest of the console was already converted, apart from the soft reads in row 5.
+- **5.** Identity's `auth` (magic link, WebAuthn login, registration context, account reads) and `tenants` now use `unwrap`/`assertSuccess`, with the same catalog copy. These calls now throw `ApiError` with status 0 where they used to throw a plain `Error`.
+  - `validateAuthentication`/`fetchAccount` (both apps) and `fetchAuthEventCount` (console) are deliberate soft reads: an envelope without data is null/0, not an error. They keep a `success ? data : null` read, which the lint rules allow.
+- **6.** All 40 identity pages and components that imported a service value now use hooks. New hooks, each with a test file:
+  - `useAccount`, `useLinkedIdentities`, `useMfa`, `useStepUp` (the same shape as the console's `useStepUpBridge`), `useOAuth`, `useLogin`, `useEmailVerification`.
+  - `useInviteContext`, `usePasswordReset` and `useAccountLink` are covered through their pages' tests.
+
+  How behaviour was kept the same:
+  - Reads that used to be `useEffect` fetches use `retry: false`, `staleTime: 0` and `gcTime: 0`, so they still fetch once per mount and do not retry.
+  - Calls with side effects on mount (authorize, code exchange, magic-link verify) stay mutations fired from the same once-guarded effect.
+  - Literal query keys that other code reads (`['account','settings']`, `['client-name', id]`, `['account-link', token]`) are unchanged.
+  - Raw client calls in pages now live in service functions:
+    - account: `fetchLinkedIdentities`, `startIdentityLink`, `completeIdentityLink`, `unlinkIdentity`, `sendPhoneVerification`, `verifyPhone`;
+    - mfa: `recoverWithBackupCode`;
+    - auth: `verifyEmail`, `sendEmailVerification`, `sendSMSLoginCode`, `verifySMSLogin`.
+  - The limit-redirect registration moved from `AppBootstrap` to `routeLimitRedirects()` in `app/boot.ts`.
+  - `ApiError` is re-exported from `services/api/errors`, so pages can branch on it without importing the client.
+- **7.** The console's two setup forms imported the setup-token accessors through the `@/services` barrel. They now take them from `hooks/useSetup`. The page-local hooks (`pages/*/details/hooks/`) are the hook layer and stay where they are.
+- **9.** Already closed by UIX-210 (PR #98): neither app has `src/components/ui` any more, and both consume `@maintainerd/maintainerd-ui` 0.2.0.
+- **10.** `web/identity/tsconfig.app.json` sets `resolveJsonModule` explicitly. The two `tsconfig.app.json` files are now identical.
+
+**Coverage.**
+- Identity rose from 70.8 / 78.2 / 61.8 / 70.8 to 73.0 / 80.4 / 70.0 / 73.0 (statements / branches / functions / lines). Its floor in `vite.config.ts` was raised to 72 / 80 / 69 / 72. The console is unchanged at 63.1 / 81.7 / 63.3 / 63.1.
+- Changed-line coverage, measured on `lcov.info` against `origin/main`, is 91.4% for identity and 90.0% for the console.
+
+**Left open.**
+- **Row 4.** Move the console's `services/api/{mfa,notifier,oauth-session}.ts` into resource folders. It is a mechanical rename across about 12 importers, kept out to hold this PR's size down.
+- **Row 8: the shared platform package.** 94 same-path files exist today; 8 are identical and 86 have diverged. A `web/shared` workspace package cannot land from `web/**` alone, because the root `Dockerfile` builds each app from its own directory (`COPY web/console/ ./`, `COPY web/identity/ ./`), and CI caches per app. The next step changes the Dockerfile build context and the CI `cache-dependency-path`, and then moves the client/runtime code into the package:
+  - `services/api/client.ts` core (`ApiError`, CSRF double-submit, refresh, step-up retry);
+  - `services/api/{errors,stepUp,debug,types}.ts`, `_lib/{unwrap,query,resource}.ts`;
+  - `utils/oauthFlow.ts` (PKCE), `lib/{webauthn,format,userAgent,mfaMethods}.ts`, `lib/queryClient.ts`;
+  - `i18n/index.ts` setup, `test/{setup,pseudo,axe}.ts`.
+
+  After that, a CI check should fail when the same-path count grows.
+- **Design-system candidates, for a later `@maintainerd/maintainerd-ui` release (not moved here).** These are presentational and duplicated in both apps:
+  - `components/form/{FormInputField,FormPasswordField,FormSelectField,FormSubmitButton}`, `components/inputs/{FormEmailField,FormPhoneField,FormUrlField,FormPasswordFieldWithPolicy}`;
+  - `components/card/SettingsCard`, `components/details/ListingItemCard`, `components/brand/BrandLockup`, `components/icon/MaintainedAuthIcon`;
+  - `components/layout/AppLoadingScreen`, `components/ErrorBoundary`;
+  - the step-up dialog's view (`components/stepup/StepUpDialog`);
+  - the status pages' layout (`pages/{not-found,service-unavailable,tenant-unavailable,no-access}`).
+- **Row 11.** Raw `<form>` without react-hook-form is not touched.
+

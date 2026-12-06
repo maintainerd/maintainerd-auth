@@ -52,6 +52,11 @@ Before opening a PR, review your own diff for correctness, security, simplicity,
 ## Rules the code must keep
 
 - **Layers.** Handler → service → repository, as in `code-structure.md`. Handlers do not write audit records. Repositories take `context.Context` first. Database models are never serialised: responses go through DTOs.
+- **Cross-domain access ([ADR-0005](../adr/0005-narrow-ports-shared-kernel.md)).**
+  - Ports list only the calls the consumer makes.
+  - Shared read types live in `internal/shared`; never copy a whole model.
+  - Transactions travel in the context (`database.RunInTx` / `database.Conn`), so no port takes a `*gorm.DB`.
+  - Cross a domain through its service, not its repository.
 - **Arch tests.** `go test ./tests/arch` enforces these rules. Allow-lists in it may only shrink.
 - **Migrations.** They are create-only until the v0.2.0 tag. To change a table, edit its original `NNN_create_<table>_table.go` and the matching GORM model in place. Only a brand-new table gets a new migration, appended to `internal/platform/runner/migration.go`. After v0.2.0 every schema change is a new forward migration.
 - **Route snapshot.** `internal/server/testdata/route_authz.golden` records every route's middleware chain. If it changes, the diff must contain only the routes you meant to change.

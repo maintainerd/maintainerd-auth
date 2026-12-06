@@ -12,11 +12,10 @@ import (
 )
 
 func TestUserMFAWebAuthnCredentialRepository(t *testing.T) {
-	t.Run("constructor and WithTx", func(t *testing.T) {
+	t.Run("constructor", func(t *testing.T) {
 		db, _ := newMockGormDB(t)
 		repo := NewUserMFAWebAuthnCredentialRepository(db)
 		require.NotNil(t, repo)
-		assert.NotNil(t, repo.(*userMFAWebAuthnCredentialRepository).WithTx(db))
 	})
 
 	t.Run("FindByUserID returns rows", func(t *testing.T) {

@@ -10,7 +10,6 @@ import (
 
 type UserMFAPhoneRepository interface {
 	BaseRepositoryMethods[UserMFAPhone]
-	WithTx(tx *gorm.DB) UserMFAPhoneRepository
 	FindByUserID(ctx context.Context, userID int64) (*UserMFAPhone, error)
 	DeleteByUserID(ctx context.Context, userID int64) error
 }
@@ -25,15 +24,9 @@ func NewUserMFAPhoneRepository(db *gorm.DB) UserMFAPhoneRepository {
 	}
 }
 
-func (r *userMFAPhoneRepository) WithTx(tx *gorm.DB) UserMFAPhoneRepository {
-	return &userMFAPhoneRepository{
-		BaseRepository: r.BaseRepository.WithTx(tx),
-	}
-}
-
 func (r *userMFAPhoneRepository) FindByUserID(ctx context.Context, userID int64) (*UserMFAPhone, error) {
 	var phone UserMFAPhone
-	err := r.DB().WithContext(ctx).Where("user_id = ?", userID).First(&phone).Error
+	err := r.Conn(ctx).Where("user_id = ?", userID).First(&phone).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, nil
@@ -44,5 +37,5 @@ func (r *userMFAPhoneRepository) FindByUserID(ctx context.Context, userID int64)
 }
 
 func (r *userMFAPhoneRepository) DeleteByUserID(ctx context.Context, userID int64) error {
-	return r.DB().WithContext(ctx).Where("user_id = ?", userID).Delete(&UserMFAPhone{}).Error
+	return r.Conn(ctx).Where("user_id = ?", userID).Delete(&UserMFAPhone{}).Error
 }

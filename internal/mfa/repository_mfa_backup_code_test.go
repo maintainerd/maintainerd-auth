@@ -12,11 +12,10 @@ import (
 )
 
 func TestUserMFABackupCodeRepository(t *testing.T) {
-	t.Run("constructor and WithTx", func(t *testing.T) {
+	t.Run("constructor", func(t *testing.T) {
 		db, _ := newMockGormDB(t)
 		repo := NewUserMFABackupCodeRepository(db)
 		require.NotNil(t, repo)
-		assert.NotNil(t, repo.(*userMFABackupCodeRepository).WithTx(db))
 	})
 
 	t.Run("CreateBulk stores codes", func(t *testing.T) {

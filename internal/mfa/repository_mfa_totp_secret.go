@@ -11,7 +11,6 @@ import (
 
 type UserMFATOTPSecretRepository interface {
 	BaseRepositoryMethods[UserMFATOTPSecret]
-	WithTx(tx *gorm.DB) UserMFATOTPSecretRepository
 	FindByUserID(ctx context.Context, userID int64) (*UserMFATOTPSecret, error)
 	Upsert(ctx context.Context, secret *UserMFATOTPSecret) error
 	Enable(ctx context.Context, userID int64) error
@@ -31,13 +30,9 @@ func NewUserMFATOTPSecretRepository(db *gorm.DB) UserMFATOTPSecretRepository {
 	}
 }
 
-func (r *userMFATOTPSecretRepository) WithTx(tx *gorm.DB) UserMFATOTPSecretRepository {
-	return &userMFATOTPSecretRepository{BaseRepository: r.BaseRepository.WithTx(tx)}
-}
-
 func (r *userMFATOTPSecretRepository) FindByUserID(ctx context.Context, userID int64) (*UserMFATOTPSecret, error) {
 	var s UserMFATOTPSecret
-	err := r.DB().WithContext(ctx).Where("user_id = ?", userID).First(&s).Error
+	err := r.Conn(ctx).Where("user_id = ?", userID).First(&s).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, nil
@@ -49,14 +44,14 @@ func (r *userMFATOTPSecretRepository) FindByUserID(ctx context.Context, userID i
 
 func (r *userMFATOTPSecretRepository) Upsert(ctx context.Context, secret *UserMFATOTPSecret) error {
 	var existing UserMFATOTPSecret
-	err := r.DB().WithContext(ctx).Where("user_id = ?", secret.UserID).First(&existing).Error
+	err := r.Conn(ctx).Where("user_id = ?", secret.UserID).First(&existing).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return r.DB().WithContext(ctx).Create(secret).Error
+			return r.Conn(ctx).Create(secret).Error
 		}
 		return err
 	}
-	return r.DB().WithContext(ctx).Model(&existing).Updates(map[string]any{
+	return r.Conn(ctx).Model(&existing).Updates(map[string]any{
 		"secret":     secret.Secret,
 		"is_enabled": secret.IsEnabled,
 		"updated_at": time.Now(),
@@ -65,7 +60,7 @@ func (r *userMFATOTPSecretRepository) Upsert(ctx context.Context, secret *UserMF
 
 func (r *userMFATOTPSecretRepository) Enable(ctx context.Context, userID int64) error {
 	now := time.Now()
-	return r.DB().WithContext(ctx).Model(&UserMFATOTPSecret{}).
+	return r.Conn(ctx).Model(&UserMFATOTPSecret{}).
 		Where("user_id = ?", userID).
 		Updates(map[string]any{
 			"is_enabled":  true,
@@ -75,7 +70,7 @@ func (r *userMFATOTPSecretRepository) Enable(ctx context.Context, userID int64) 
 }
 
 func (r *userMFATOTPSecretRepository) Disable(ctx context.Context, userID int64) error {
-	return r.DB().WithContext(ctx).Model(&UserMFATOTPSecret{}).
+	return r.Conn(ctx).Model(&UserMFATOTPSecret{}).
 		Where("user_id = ?", userID).
 		Updates(map[string]any{
 			"is_enabled": false,
@@ -85,7 +80,7 @@ func (r *userMFATOTPSecretRepository) Disable(ctx context.Context, userID int64)
 
 func (r *userMFATOTPSecretRepository) UpdateLastUsed(ctx context.Context, userID int64) error {
 	now := time.Now()
-	return r.DB().WithContext(ctx).Model(&UserMFATOTPSecret{}).
+	return r.Conn(ctx).Model(&UserMFATOTPSecret{}).
 		Where("user_id = ?", userID).
 		Updates(map[string]any{
 			"last_used_at": now,
@@ -95,7 +90,7 @@ func (r *userMFATOTPSecretRepository) UpdateLastUsed(ctx context.Context, userID
 
 func (r *userMFATOTPSecretRepository) MarkStepUsed(ctx context.Context, userID int64, step int64) (bool, error) {
 	now := time.Now()
-	result := r.DB().WithContext(ctx).Model(&UserMFATOTPSecret{}).
+	result := r.Conn(ctx).Model(&UserMFATOTPSecret{}).
 		Where("user_id = ? AND (last_used_step IS NULL OR last_used_step < ?)", userID, step).
 		Updates(map[string]any{
 			"last_used_step": step,
@@ -106,5 +101,5 @@ func (r *userMFATOTPSecretRepository) MarkStepUsed(ctx context.Context, userID i
 }
 
 func (r *userMFATOTPSecretRepository) DeleteByUserID(ctx context.Context, userID int64) error {
-	return r.DB().WithContext(ctx).Where("user_id = ?", userID).Delete(&UserMFATOTPSecret{}).Error
+	return r.Conn(ctx).Where("user_id = ?", userID).Delete(&UserMFATOTPSecret{}).Error
 }

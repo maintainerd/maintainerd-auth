@@ -11,7 +11,6 @@ import (
 
 type UserMFABackupCodeRepository interface {
 	BaseRepositoryMethods[UserMFABackupCode]
-	WithTx(tx *gorm.DB) UserMFABackupCodeRepository
 	CreateBulk(ctx context.Context, codes []*UserMFABackupCode) error
 	FindUnusedByUserID(ctx context.Context, userID int64) ([]UserMFABackupCode, error)
 	// FindByUserIDAndCodeHash is gone. Backup codes are stored bcrypt-hashed, so
@@ -34,19 +33,13 @@ func NewUserMFABackupCodeRepository(db *gorm.DB) UserMFABackupCodeRepository {
 	}
 }
 
-func (r *userMFABackupCodeRepository) WithTx(tx *gorm.DB) UserMFABackupCodeRepository {
-	return &userMFABackupCodeRepository{
-		BaseRepository: r.BaseRepository.WithTx(tx),
-	}
-}
-
 func (r *userMFABackupCodeRepository) CreateBulk(ctx context.Context, codes []*UserMFABackupCode) error {
-	return r.DB().WithContext(ctx).Create(&codes).Error
+	return r.Conn(ctx).Create(&codes).Error
 }
 
 func (r *userMFABackupCodeRepository) FindUnusedByUserID(ctx context.Context, userID int64) ([]UserMFABackupCode, error) {
 	var codes []UserMFABackupCode
-	err := r.DB().WithContext(ctx).
+	err := r.Conn(ctx).
 		Where("user_id = ? AND used = false", userID).
 		Find(&codes).Error
 	return codes, err
@@ -54,7 +47,7 @@ func (r *userMFABackupCodeRepository) FindUnusedByUserID(ctx context.Context, us
 
 func (r *userMFABackupCodeRepository) MarkUsed(ctx context.Context, id int64) error {
 	now := time.Now()
-	result := r.DB().WithContext(ctx).Model(&UserMFABackupCode{}).
+	result := r.Conn(ctx).Model(&UserMFABackupCode{}).
 		Where("backup_code_id = ? AND used = false", id).
 		Updates(map[string]interface{}{
 			"used":    true,
@@ -70,7 +63,7 @@ func (r *userMFABackupCodeRepository) MarkUsed(ctx context.Context, id int64) er
 }
 
 func (r *userMFABackupCodeRepository) DeleteAllByUserID(ctx context.Context, userID int64) error {
-	return r.DB().WithContext(ctx).
+	return r.Conn(ctx).
 		Where("user_id = ?", userID).
 		Delete(&UserMFABackupCode{}).Error
 }

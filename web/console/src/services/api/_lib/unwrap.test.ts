@@ -24,6 +24,21 @@ describe("unwrap", () => {
     const res: ApiResponse<number> = { success: true }
     expect(() => unwrap(res, "components.services.failed.fetchUsers")).toThrow("Failed to fetch users")
   })
+
+  it("never turns a success envelope's message into the error", () => {
+    const res: ApiResponse<number> = { success: true, message: "Fetched successfully" }
+    expect(() => unwrap(res, "components.services.failed.fetchUsers")).toThrow("Failed to fetch users")
+  })
+
+  it("falls back to a string error field on a failed envelope", () => {
+    const res: ApiResponse<number> = { success: false, error: "Unknown domain" }
+    expect(() => unwrap(res, "components.services.failed.fetchUsers")).toThrow("Unknown domain")
+  })
+
+  it("ignores a structured error field", () => {
+    const res: ApiResponse<number> = { success: false, error: { field: "x" } }
+    expect(() => unwrap(res, "components.services.failed.fetchUsers")).toThrow("Failed to fetch users")
+  })
 })
 
 describe("assertSuccess", () => {

@@ -15,6 +15,9 @@ import {
 } from '@/services'
 import type { CreateAdminRequest, SetupStatusData } from '@/services/api/setup/types'
 
+// The wizard's in-memory setup token travels with the setup hooks (ARC-017).
+export { getSetupToken, setSetupToken } from '@/services'
+
 export function useSetupStatus() {
   const [status, setStatus] = useState<SetupStatusData | null>(null)
   const [isLoading, setIsLoading] = useState(false)

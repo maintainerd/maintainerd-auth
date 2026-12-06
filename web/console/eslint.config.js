@@ -69,8 +69,9 @@ export default defineConfig([
           message: 'Use unwrap() from services/api/_lib/unwrap instead of checking the envelope by hand (UIX-014).',
         },
         {
-          selector: "IfStatement[test.type='UnaryExpression'][test.argument.property.name='success']",
-          message: 'Use assertSuccess() from services/api/_lib/unwrap instead of checking the envelope by hand (UIX-014).',
+          // `if (!res.success)` and `!res.success || !res.data` alike (ARC-017).
+          selector: "UnaryExpression[operator='!'][argument.property.name='success']",
+          message: 'Use unwrap()/assertSuccess() from services/api/_lib/unwrap instead of checking the envelope by hand (ARC-017).',
         },
       ],
     },
@@ -79,11 +80,13 @@ export default defineConfig([
   // import service types, plus the API config constants and error helpers.
   {
     files: ['src/pages/**/*.{ts,tsx}', 'src/components/**/*.{ts,tsx}'],
-    ignores: ['**/*.test.{ts,tsx}'],
+    // A page's own hooks folder is the hook layer for that page.
+    ignores: ['**/*.test.{ts,tsx}', 'src/pages/**/hooks/**'],
     rules: {
       '@typescript-eslint/no-restricted-imports': ['error', {
         patterns: [{
-          regex: '^@/services/(?!api/(config|errors)$)',
+          // The `@/services` barrel too, which used to slip past (ARC-017).
+          regex: '^@/services(?!/api/(config|errors)$)',
           allowTypeImports: true,
           message: 'Use a hook from @/hooks; pages and components import service types only (UIX-014).',
         }],

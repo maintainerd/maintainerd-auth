@@ -4,8 +4,7 @@ import { yupResolver } from "@hookform/resolvers/yup"
 import { FieldGroup } from "@maintainerd/maintainerd-ui"
 import { FormInputField, FormPasswordField, FormSubmitButton } from "@/components/form"
 import { setupTenantSchema, type SetupTenantFormData } from "@/lib/validations"
-import { useSetupTenant } from "@/hooks/useSetup"
-import { getSetupToken, setSetupToken } from "@/services"
+import { useSetupTenant, getSetupToken, setSetupToken } from "@/hooks/useSetup"
 
 // tokenRequired: the instance has SETUP_BOOTSTRAP_TOKEN set (from /setup/status).
 const SetupTenantForm = ({ tokenRequired = false }: { tokenRequired?: boolean }) => {

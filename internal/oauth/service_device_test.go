@@ -103,7 +103,6 @@ type mockOAuthDeviceCodeRepo struct {
 	updateLastPollAtFn     func(int64) error
 }
 
-func (m *mockOAuthDeviceCodeRepo) WithTx(_ *gorm.DB) OAuthDeviceCodeRepository { return m }
 func (m *mockOAuthDeviceCodeRepo) FindByDeviceCodeHash(_ context.Context, hash string) (*OAuthDeviceCode, error) {
 	if m.findByDeviceCodeHashFn != nil {
 		return m.findByDeviceCodeHashFn(hash)

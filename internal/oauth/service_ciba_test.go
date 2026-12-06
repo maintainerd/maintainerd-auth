@@ -55,7 +55,6 @@ func (m *mockOAuthCIBARepo) ConsumeApproved(_ context.Context, id int64) error {
 	return nil
 }
 
-func (m *mockOAuthCIBARepo) WithTx(_ *gorm.DB) OAuthCIBARequestRepository { return m }
 func (m *mockOAuthCIBARepo) FindByAuthReqIDHash(_ context.Context, hash string) (*OAuthCIBARequest, error) {
 	if m.findCIBAReqByHashFn != nil {
 		return m.findCIBAReqByHashFn(hash)

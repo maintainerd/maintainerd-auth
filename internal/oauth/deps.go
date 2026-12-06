@@ -272,7 +272,6 @@ type AccessTokenMinter interface {
 
 type ClientRepository interface {
 	BaseRepositoryMethods[Client]
-	WithTx(tx *gorm.DB) ClientRepository
 	FindByID(ctx context.Context, id any, preloads ...string) (*Client, error)
 	FindSystem(ctx context.Context) (*Client, error)
 	FindByIdentifier(ctx context.Context, identifier string) (*Client, error)
@@ -282,19 +281,16 @@ type ClientRepository interface {
 
 type ClientURIRepository interface {
 	BaseRepositoryMethods[ClientURI]
-	WithTx(tx *gorm.DB) ClientURIRepository
 }
 
 type TenantRepository interface {
 	BaseRepositoryMethods[Tenant]
-	WithTx(tx *gorm.DB) TenantRepository
 	FindSystem(ctx context.Context) (*Tenant, error)
 }
 
 type UserRepository interface {
 	BaseRepositoryMethods[User]
 	FindByID(ctx context.Context, id any, preloads ...string) (*User, error)
-	WithTx(tx *gorm.DB) UserRepository
 	// FindByEmailAndTenantID scopes the lookup to a tenant; users are isolated
 	// per tenant and no unscoped email lookup is exposed.
 	FindByEmailAndTenantID(ctx context.Context, email string, tenantID int64) (*User, error)
@@ -303,7 +299,6 @@ type UserRepository interface {
 
 type UserIdentityRepository interface {
 	BaseRepositoryMethods[UserIdentity]
-	WithTx(tx *gorm.DB) UserIdentityRepository
 	FindByUserIDAndClientReachable(ctx context.Context, userID, clientID int64) (*UserIdentity, error)
 }
 

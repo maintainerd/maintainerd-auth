@@ -12,7 +12,6 @@ import (
 // grants per client.
 type OAuthConsentGrantRepository interface {
 	BaseRepositoryMethods[OAuthConsentGrant]
-	WithTx(tx *gorm.DB) OAuthConsentGrantRepository
 	FindByUserAndClient(ctx context.Context, userID, clientID int64) (*OAuthConsentGrant, error)
 	Upsert(ctx context.Context, grant *OAuthConsentGrant) (*OAuthConsentGrant, error)
 	DeleteByUserAndClient(ctx context.Context, userID, clientID int64) error
@@ -30,17 +29,11 @@ func NewOAuthConsentGrantRepository(db *gorm.DB) OAuthConsentGrantRepository {
 	}
 }
 
-func (r *oauthConsentGrantRepository) WithTx(tx *gorm.DB) OAuthConsentGrantRepository {
-	return &oauthConsentGrantRepository{
-		BaseRepository: r.BaseRepository.WithTx(tx),
-	}
-}
-
 // FindByUserAndClient looks up the consent grant for a user-client pair.
 // Returns nil, nil when no consent exists.
 func (r *oauthConsentGrantRepository) FindByUserAndClient(ctx context.Context, userID, clientID int64) (*OAuthConsentGrant, error) {
 	var grant OAuthConsentGrant
-	err := r.DB().WithContext(ctx).
+	err := r.Conn(ctx).
 		Where("user_id = ? AND client_id = ?", userID, clientID).
 		First(&grant).Error
 	if err != nil {
@@ -61,7 +54,7 @@ func (r *oauthConsentGrantRepository) Upsert(ctx context.Context, grant *OAuthCo
 	}
 	if existing != nil {
 		existing.Scopes = grant.Scopes
-		if err := r.DB().WithContext(ctx).Save(existing).Error; err != nil {
+		if err := r.Conn(ctx).Save(existing).Error; err != nil {
 			return nil, err
 		}
 		return existing, nil
@@ -71,7 +64,7 @@ func (r *oauthConsentGrantRepository) Upsert(ctx context.Context, grant *OAuthCo
 
 // DeleteByUserAndClient removes the consent grant for a user-client pair.
 func (r *oauthConsentGrantRepository) DeleteByUserAndClient(ctx context.Context, userID, clientID int64) error {
-	return r.DB().WithContext(ctx).
+	return r.Conn(ctx).
 		Where("user_id = ? AND client_id = ?", userID, clientID).
 		Delete(&OAuthConsentGrant{}).Error
 }
@@ -79,7 +72,7 @@ func (r *oauthConsentGrantRepository) DeleteByUserAndClient(ctx context.Context,
 // FindByUserID returns all consent grants for a user.
 func (r *oauthConsentGrantRepository) FindByUserID(ctx context.Context, userID int64) ([]OAuthConsentGrant, error) {
 	var grants []OAuthConsentGrant
-	err := r.DB().WithContext(ctx).
+	err := r.Conn(ctx).
 		Preload("Client").
 		Where("user_id = ?", userID).
 		Find(&grants).Error

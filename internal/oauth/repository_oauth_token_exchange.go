@@ -18,5 +18,5 @@ func NewOAuthTokenExchangeRepository(db *gorm.DB) OAuthTokenExchangeRepository {
 }
 
 func (r *oauthTokenExchangeRepository) Record(ctx context.Context, exchange *OAuthTokenExchange) error {
-	return r.DB().WithContext(ctx).Create(exchange).Error
+	return r.Conn(ctx).Create(exchange).Error
 }

@@ -41,7 +41,6 @@ type mockOAuthPARRepo struct {
 	createFn               func(*OAuthPARRequest) (*OAuthPARRequest, error)
 }
 
-func (m *mockOAuthPARRepo) WithTx(_ *gorm.DB) OAuthPARRequestRepository { return m }
 func (m *mockOAuthPARRepo) FindByRequestURIHash(_ context.Context, hash string) (*OAuthPARRequest, error) {
 	if m.findByRequestURIHashFn != nil {
 		return m.findByRequestURIHashFn(hash)

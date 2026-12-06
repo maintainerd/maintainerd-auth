@@ -14,7 +14,6 @@ import (
 // authorization codes.
 type OAuthAuthorizationCodeRepository interface {
 	BaseRepositoryMethods[OAuthAuthorizationCode]
-	WithTx(tx *gorm.DB) OAuthAuthorizationCodeRepository
 	FindByCodeHash(ctx context.Context, codeHash string) (*OAuthAuthorizationCode, error)
 	MarkUsed(ctx context.Context, codeID int64) error
 	DeleteExpired(ctx context.Context, before time.Time) (int64, error)
@@ -31,17 +30,11 @@ func NewOAuthAuthorizationCodeRepository(db *gorm.DB) OAuthAuthorizationCodeRepo
 	}
 }
 
-func (r *oauthAuthorizationCodeRepository) WithTx(tx *gorm.DB) OAuthAuthorizationCodeRepository {
-	return &oauthAuthorizationCodeRepository{
-		BaseRepository: r.BaseRepository.WithTx(tx),
-	}
-}
-
 // FindByCodeHash looks up an authorization code by its SHA-256 hash.
 // Returns nil, nil when no matching code exists.
 func (r *oauthAuthorizationCodeRepository) FindByCodeHash(ctx context.Context, codeHash string) (*OAuthAuthorizationCode, error) {
 	var code OAuthAuthorizationCode
-	err := r.DB().WithContext(ctx).
+	err := r.Conn(ctx).
 		Preload("Client").
 		Preload("Client.Tenant").
 		Where("code_hash = ?", codeHash).
@@ -60,7 +53,7 @@ func (r *oauthAuthorizationCodeRepository) FindByCodeHash(ctx context.Context, c
 // finds 0 rows affected and receives an error rather than silently succeeding.
 func (r *oauthAuthorizationCodeRepository) MarkUsed(ctx context.Context, codeID int64) error {
 	now := time.Now()
-	result := r.DB().WithContext(ctx).Model(&OAuthAuthorizationCode{}).
+	result := r.Conn(ctx).Model(&OAuthAuthorizationCode{}).
 		Where("oauth_authorization_code_id = ? AND used = false", codeID).
 		Updates(map[string]any{
 			"used":    true,
@@ -80,6 +73,6 @@ func (r *oauthAuthorizationCodeRepository) MarkUsed(ctx context.Context, codeID 
 func (r *oauthAuthorizationCodeRepository) DeleteExpired(ctx context.Context, before time.Time) (int64, error) {
 	// Hard delete in bounded batches: GORM drops LIMIT on a Postgres DELETE,
 	// and on soft-delete models it only set deleted_at, so rows stayed (DAT-008).
-	return database.DeleteInBatches(r.DB().WithContext(ctx), &OAuthAuthorizationCode{}, "oauth_authorization_code_id", database.CleanupBatchSize,
+	return database.DeleteInBatches(r.Conn(ctx), &OAuthAuthorizationCode{}, "oauth_authorization_code_id", database.CleanupBatchSize,
 		"expires_at < ?", before)
 }

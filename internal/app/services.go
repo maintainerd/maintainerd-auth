@@ -280,14 +280,17 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 
 	// Revoking a session must also revoke the OAuth refresh tokens minted from
 	// it, or the session ends while a long-lived credential keeps issuing fresh
-	// access tokens. The scope of each revoke is chosen by the caller — see
-	// refreshRevokerAdapter.
+	// access tokens. The scope of each revoke is chosen by the caller:
+	// RevokeBySession for an ordinary logout (one browser), RevokeByUserID only
+	// for an explicit "everywhere" act or a credential change. authn and user
+	// cannot import internal/oauth (a cycle), so each declares its own port and
+	// this repository satisfies both.
 	logoutNotifier := oauth.NewBackchannelLogoutNotifier(db, newOAuthUserIdentityRepo(db))
 	logoutRefreshRepo := logoutNotifyingRefreshRepo{
 		OAuthRefreshTokenRepository: r.oauthRefreshTokenRepo,
 		notifier:                    logoutNotifier,
 	}
-	refreshRevoker := refreshRevokerAdapter{tokens: logoutRefreshRepo}
+	refreshRevoker := logoutRefreshRepo
 	sessionSvc := authn.NewSessionService(clk, r.userSessionRepo, refreshRevoker)
 	iamClientRepo := newIAMClientRepo(db)
 	iamTenantRepo := newIAMTenantRepo(db)

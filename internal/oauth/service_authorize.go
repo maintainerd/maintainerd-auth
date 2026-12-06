@@ -16,6 +16,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/clock"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
@@ -816,19 +817,15 @@ func (s *oauthAuthorizeService) HandleConsent(ctx context.Context, decision OAut
 
 	// User approved consent — save grant and issue code in a transaction.
 	var redirectURI string
-	txErr := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		txConsentGrantRepo := s.consentGrantRepo.WithTx(tx)
-		txAuthCodeRepo := s.authCodeRepo.WithTx(tx)
-		txConsentChallRepo := s.consentChallRepo.WithTx(tx)
-
+	txErr := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
 		// Claim the challenge first: a parallel approval that lost the claim
 		// mints nothing (OAU-035).
-		if err := txConsentChallRepo.DeleteChallengeByUUID(ctx, challengeUUID); err != nil {
+		if err := s.consentChallRepo.DeleteChallengeByUUID(txCtx, challengeUUID); err != nil {
 			return err
 		}
 
 		// Persist the consent grant (upsert to handle scope expansion).
-		if _, err := txConsentGrantRepo.Upsert(ctx, &OAuthConsentGrant{
+		if _, err := s.consentGrantRepo.Upsert(txCtx, &OAuthConsentGrant{
 			UserID:   userID,
 			ClientID: challenge.ClientID,
 			TenantID: challenge.TenantID,
@@ -860,7 +857,7 @@ func (s *oauthAuthorizeService) HandleConsent(ctx context.Context, decision OAut
 			ExpiresAt:       clock.Now(s.clock).Add(authorizationCodeTTL),
 			UserSessionUUID: callerSessionUUID(ctx),
 		}
-		if _, err := txAuthCodeRepo.Create(ctx, authCode); err != nil {
+		if _, err := s.authCodeRepo.Create(txCtx, authCode); err != nil {
 			return err
 		}
 
@@ -1323,19 +1320,11 @@ func (s *oauthAuthorizeService) ContinueAuthorize(ctx context.Context, requestID
 
 	var result *OAuthAuthorizeResult
 	var authOErr *apperror.OAuthError
-	if txErr := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		txConsumeRepo := s.authReqRepo.WithTx(tx)
-		if err := txConsumeRepo.Consume(ctx, savedReq.OAuthAuthorizeRequestID, tenantID, clock.Now(s.clock)); err != nil {
+	if txErr := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
+		if err := s.authReqRepo.Consume(txCtx, savedReq.OAuthAuthorizeRequestID, tenantID, clock.Now(s.clock)); err != nil {
 			return err
 		}
-		txSvc := *s
-		txSvc.clientRepo = s.clientRepo.WithTx(tx)
-		txSvc.clientURIRepo = s.clientURIRepo.WithTx(tx)
-		txSvc.authCodeRepo = s.authCodeRepo.WithTx(tx)
-		txSvc.consentGrantRepo = s.consentGrantRepo.WithTx(tx)
-		txSvc.consentChallRepo = s.consentChallRepo.WithTx(tx)
-		txSvc.authReqRepo = txConsumeRepo
-		result, authOErr = txSvc.Authorize(ctx, req, userID, tenantID)
+		result, authOErr = s.Authorize(txCtx, req, userID, tenantID)
 		if authOErr != nil {
 			return authOErr
 		}

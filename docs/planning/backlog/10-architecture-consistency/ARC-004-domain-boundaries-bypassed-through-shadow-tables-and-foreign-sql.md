@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (row 19 done and raw-SQL growth frozen; row 1 `users` projection gone (ADR-0005 unit A); rows 1 (other tables)–18, 20–21 left) |
+| Status | 🟨 Partial (row 19 done and raw-SQL growth frozen; row 1 `users` projection gone (ADR-0005 unit A); oauth transactions in ctx, no `WithTx` (unit C, part 1); rows 1 (other tables)–18, 20–21 left) |
 | Type | Architecture · Security-relevant design · Tech debt |
 | Severity | High |
 | Confidence | Confirmed |
@@ -111,3 +111,17 @@ ADR-0005 unit A (branch `arc-a-foundation`): the foundation and the `authn` <-> 
 Counts (non-test `WithTx` methods and interface entries under `internal/`; non-test lines in `internal/app/adapters_*.go`): `WithTx` 222 -> 212; adapter lines 3,734 -> 3,237; ports in a `deps.go` that mention `*gorm.DB` 45 -> 39.
 
 Left for unit C: authn's client, IdP, role, invite and registration-flow ports still take `WithTx(tx)` with `tx := database.Conn(txCtx, s.db)`; the user domain's own services still use `WithTx` internally; authn still reads `user_tokens` with raw `tx.Where(...)` in email verification and reset password; the identity, token and user-role adapters remain (shapes differ) until those types move to the kernel.
+
+## Fix 2026-12-06
+
+ADR-0005 unit C, part 1 (branch `arc-c-oauth-tx`): the `oauth` domain and the `user` -> `oauth` refresh-revoker port move to transactions in the context.
+
+- `internal/oauth`: every repository reaches the database through `r.Conn(ctx)` / `database.Conn(ctx, r.db)` instead of `r.DB().WithContext(ctx)`, so it joins a `database.RunInTx` transaction. `WithTx` is gone from the nine oauth repository interfaces that had it (authorization code, broker session, CIBA, consent challenge, consent grant, device code, authorize request, PAR, refresh token) and from the five cross-domain ports in `deps.go` (`ClientRepository`, `ClientURIRepository`, `TenantRepository`, `UserRepository`, `UserIdentityRepository`).
+- The six oauth transactions use `database.RunInTx`: consent approval (`HandleConsent`), `ContinueAuthorize`, the two broker completions (callback and `BrokerResume`), refresh-token rotation, and dynamic client registration. Only the calls that were bound to the transaction before receive the transaction ctx, with one exception: `ContinueAuthorize` used to run `Authorize` on a copy of the service whose six repositories were bound; it now runs `Authorize` with the transaction ctx, so `Authorize`'s other reads and its `oauth_authorize` auth event also join that transaction (the event is only logged on success, which then commits).
+- `internal/app/adapters_oauth.go`: the five adapters lose `WithTx` and query through `r.Conn(ctx)`; the client-URI adapter is gone (the base repository satisfies the port). `internal/app/adapters_refresh_revoker.go`: `refreshRevokerAdapter` (pure forwarding plus `WithTx`) is deleted; `logoutNotifyingRefreshRepo` satisfies both `authn.RefreshTokenRevoker` and `user.RefreshTokenRevoker` directly.
+- `user.RefreshTokenRevoker` loses `WithTx`. The password change (`service_account.go`) and the account-deletion request (`service_account_deletion.go`) open their transaction with `database.RunInTx` and pass the transaction ctx to `RevokeByUserID`, so the revocation still commits or rolls back with the password update / deletion request. The user repositories in those transactions still use `WithTx(tx)` with `tx := database.Conn(txCtx, s.db)` until the user domain moves.
+- Tests: oauth mocks and repository tests drop their `WithTx` cases; `go test ./internal/oauth ./internal/user ./internal/authn`, `tests/arch`, and the integration tests `TestExternalClientRoundTrip`, `TestPAR_RequestURIIsSingleUse`, `TestDPoPNonce_ReplayAtTheTokenEndpoint`, `TestIntegration_PKCE_ChallengeVerifierBinding`, `TestSessionRevocation_AdminSuspendsUser`, `TestAccountDeletion_RequestCancelAndErase` pass.
+
+Counts: `WithTx` methods 210 -> 179; adapter lines in `internal/app/adapters_*.go` 3,237 -> 3,172; ports in a `deps.go` that mention `*gorm.DB` lose the five oauth entries.
+
+Left for later unit C parts: oauth still declares its shadow projections (row 4) and raw SQL (rows 11, 15, 20); `resolveRequestedAudience(s.db, ...)` and the registration's IdP lookup still query foreign tables; iam, tenant, client, idp, mfa, invite, federation, event, webhook and branding are not migrated.

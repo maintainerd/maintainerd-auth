@@ -23,7 +23,7 @@ func NewSigningKeyRepository(db *gorm.DB) SigningKeyRepository {
 
 func (r *signingKeyRepository) FindActiveByTenantID(ctx context.Context, tenantID int64) ([]SigningKey, error) {
 	var keys []SigningKey
-	err := r.DB().WithContext(ctx).
+	err := r.Conn(ctx).
 		Where("(tenant_id = ? OR tenant_id IS NULL) AND status = ?", tenantID, shared.StatusActive).
 		Order("tenant_id DESC NULLS LAST, created_at DESC").
 		Find(&keys).Error
@@ -32,7 +32,7 @@ func (r *signingKeyRepository) FindActiveByTenantID(ctx context.Context, tenantI
 
 func (r *signingKeyRepository) FindByKID(ctx context.Context, kid string) (*SigningKey, error) {
 	var key SigningKey
-	err := r.DB().WithContext(ctx).Where("kid = ?", kid).First(&key).Error
+	err := r.Conn(ctx).Where("kid = ?", kid).First(&key).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, nil
@@ -43,16 +43,16 @@ func (r *signingKeyRepository) FindByKID(ctx context.Context, kid string) (*Sign
 }
 
 func (r *signingKeyRepository) Create(ctx context.Context, key *SigningKey) error {
-	return r.DB().WithContext(ctx).Create(key).Error
+	return r.Conn(ctx).Create(key).Error
 }
 
 func (r *signingKeyRepository) RetireByKID(ctx context.Context, kid string) error {
-	return r.DB().WithContext(ctx).Model(&SigningKey{}).Where("kid = ?", kid).Updates(map[string]any{
+	return r.Conn(ctx).Model(&SigningKey{}).Where("kid = ?", kid).Updates(map[string]any{
 		"status":     "retired",
 		"rotated_at": time.Now(),
 	}).Error
 }
 
 func (r *signingKeyRepository) MarkCompromised(ctx context.Context, kid string) error {
-	return r.DB().WithContext(ctx).Model(&SigningKey{}).Where("kid = ?", kid).Update("status", "compromised").Error
+	return r.Conn(ctx).Model(&SigningKey{}).Where("kid = ?", kid).Update("status", "compromised").Error
 }

@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/lib/pq"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"gorm.io/gorm"
 )
 
@@ -55,7 +56,7 @@ func (r *userSessionAuthRepository) ResolveSessionAuthContext(ctx context.Contex
 		AMR      pq.StringArray `gorm:"column:amr;type:text[]"`
 		AuthTime time.Time      `gorm:"column:auth_time"`
 	}
-	err := r.db.WithContext(ctx).
+	err := database.Conn(ctx, r.db).
 		Table("user_sessions").
 		Select("acr", "amr", "auth_time").
 		Where("user_session_uuid = ? AND revoked_at IS NULL", sessionUUID).

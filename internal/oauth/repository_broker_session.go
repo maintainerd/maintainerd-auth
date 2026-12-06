@@ -15,7 +15,6 @@ import (
 // (OAuth #2) legs of a brokered login.
 type OAuthBrokerSessionRepository interface {
 	BaseRepositoryMethods[OAuthBrokerSession]
-	WithTx(tx *gorm.DB) OAuthBrokerSessionRepository
 	FindByIdpState(ctx context.Context, idpState string) (*OAuthBrokerSession, error)
 	FindByUUID(ctx context.Context, sessionUUID uuid.UUID) (*OAuthBrokerSession, error)
 	Consume(ctx context.Context, id int64, at time.Time) error
@@ -33,17 +32,11 @@ func NewOAuthBrokerSessionRepository(db *gorm.DB) OAuthBrokerSessionRepository {
 	}
 }
 
-func (r *oauthBrokerSessionRepository) WithTx(tx *gorm.DB) OAuthBrokerSessionRepository {
-	return &oauthBrokerSessionRepository{
-		BaseRepository: r.BaseRepository.WithTx(tx),
-	}
-}
-
 // FindByIdpState looks up an unconsumed broker session by the state value
 // maintainerd sent to the upstream provider. Returns nil, nil when none match.
 func (r *oauthBrokerSessionRepository) FindByIdpState(ctx context.Context, idpState string) (*OAuthBrokerSession, error) {
 	var session OAuthBrokerSession
-	err := r.DB().WithContext(ctx).
+	err := r.Conn(ctx).
 		Where("idp_state = ? AND consumed_at IS NULL", idpState).
 		First(&session).Error
 	if err != nil {
@@ -59,7 +52,7 @@ func (r *oauthBrokerSessionRepository) FindByIdpState(ctx context.Context, idpSt
 // when no row matches.
 func (r *oauthBrokerSessionRepository) FindByUUID(ctx context.Context, sessionUUID uuid.UUID) (*OAuthBrokerSession, error) {
 	var session OAuthBrokerSession
-	err := r.DB().WithContext(ctx).Where("oauth_broker_session_uuid = ?", sessionUUID).First(&session).Error
+	err := r.Conn(ctx).Where("oauth_broker_session_uuid = ?", sessionUUID).First(&session).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, nil
@@ -73,7 +66,7 @@ func (r *oauthBrokerSessionRepository) FindByUUID(ctx context.Context, sessionUU
 // replay the same idp_state. It fails with ErrAlreadyConsumed when the row
 // was already consumed (RowsAffected == 0).
 func (r *oauthBrokerSessionRepository) Consume(ctx context.Context, id int64, at time.Time) error {
-	result := r.DB().WithContext(ctx).Model(&OAuthBrokerSession{}).
+	result := r.Conn(ctx).Model(&OAuthBrokerSession{}).
 		Where("oauth_broker_session_id = ? AND consumed_at IS NULL", id).
 		Update("consumed_at", at)
 	if result.Error != nil {
@@ -93,6 +86,6 @@ var ErrAlreadyConsumed = errors.New("broker session already consumed")
 func (r *oauthBrokerSessionRepository) DeleteExpired(ctx context.Context, before time.Time) (int64, error) {
 	// Hard delete in bounded batches: GORM drops LIMIT on a Postgres DELETE,
 	// and on soft-delete models it only set deleted_at, so rows stayed (DAT-008).
-	return database.DeleteInBatches(r.DB().WithContext(ctx), &OAuthBrokerSession{}, "oauth_broker_session_id", database.CleanupBatchSize,
+	return database.DeleteInBatches(r.Conn(ctx), &OAuthBrokerSession{}, "oauth_broker_session_id", database.CleanupBatchSize,
 		"expires_at < ?", before)
 }

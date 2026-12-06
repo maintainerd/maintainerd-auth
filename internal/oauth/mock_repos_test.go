@@ -8,7 +8,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/authevent"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
-	"gorm.io/gorm"
 )
 
 // ---------------------------------------------------------------------------
@@ -24,7 +23,6 @@ type mockClientRepo struct {
 	createFn                              func(*Client) (*Client, error)
 }
 
-func (m *mockClientRepo) WithTx(_ *gorm.DB) ClientRepository { return m }
 func (m *mockClientRepo) Create(_ context.Context, e *Client) (*Client, error) {
 	if m.createFn != nil {
 		return m.createFn(e)
@@ -76,7 +74,6 @@ type mockClientURIRepo struct {
 	createFn func(*ClientURI) (*ClientURI, error)
 }
 
-func (m *mockClientURIRepo) WithTx(_ *gorm.DB) ClientURIRepository { return m }
 func (m *mockClientURIRepo) Create(_ context.Context, e *ClientURI) (*ClientURI, error) {
 	if m.createFn != nil {
 		return m.createFn(e)
@@ -110,7 +107,6 @@ type mockOAuthAuthCodeRepo struct {
 	markUsedFn       func(int64) error
 }
 
-func (m *mockOAuthAuthCodeRepo) WithTx(_ *gorm.DB) OAuthAuthorizationCodeRepository { return m }
 func (m *mockOAuthAuthCodeRepo) Create(_ context.Context, e *OAuthAuthorizationCode) (*OAuthAuthorizationCode, error) {
 	if m.createFn != nil {
 		return m.createFn(e)
@@ -169,7 +165,6 @@ type mockOAuthConsentChallRepo struct {
 	deleteChallengeByUUIDFn func(uuid.UUID) error
 }
 
-func (m *mockOAuthConsentChallRepo) WithTx(_ *gorm.DB) OAuthConsentChallengeRepository { return m }
 func (m *mockOAuthConsentChallRepo) Create(_ context.Context, e *OAuthConsentChallenge) (*OAuthConsentChallenge, error) {
 	if m.createFn != nil {
 		return m.createFn(e)
@@ -229,7 +224,6 @@ type mockOAuthConsentGrantRepo struct {
 	findByUserIDFn          func(int64) ([]OAuthConsentGrant, error)
 }
 
-func (m *mockOAuthConsentGrantRepo) WithTx(_ *gorm.DB) OAuthConsentGrantRepository { return m }
 func (m *mockOAuthConsentGrantRepo) FindByUserAndClient(_ context.Context, userID, clientID int64) (*OAuthConsentGrant, error) {
 	if m.findByUserAndClientFn != nil {
 		return m.findByUserAndClientFn(userID, clientID)
@@ -297,7 +291,6 @@ type mockOAuthRefreshTokenRepo struct {
 	revokedUserClient [][2]int64
 }
 
-func (m *mockOAuthRefreshTokenRepo) WithTx(_ *gorm.DB) OAuthRefreshTokenRepository { return m }
 func (m *mockOAuthRefreshTokenRepo) FindByTokenHash(_ context.Context, hash string) (*OAuthRefreshToken, error) {
 	if m.findByTokenHashFn != nil {
 		return m.findByTokenHashFn(hash)
@@ -380,7 +373,6 @@ type mockUserRepo struct {
 	findBySubAndClientIDFn func(string, string) (*User, error)
 }
 
-func (m *mockUserRepo) WithTx(_ *gorm.DB) UserRepository { return m }
 func (m *mockUserRepo) FindByEmail(email string) (*User, error) {
 	if m.findByEmailFn != nil {
 		return m.findByEmailFn(email)
@@ -428,7 +420,6 @@ type mockUserIdentityRepo struct {
 	findByUserIDAndClientIDFn func(int64, int64) (*UserIdentity, error)
 }
 
-func (m *mockUserIdentityRepo) WithTx(_ *gorm.DB) UserIdentityRepository { return m }
 func (m *mockUserIdentityRepo) FindByUserIDAndClientReachable(_ context.Context, userID, clientID int64) (*UserIdentity, error) {
 	if m.findByUserIDAndClientIDFn != nil {
 		return m.findByUserIDAndClientIDFn(userID, clientID)

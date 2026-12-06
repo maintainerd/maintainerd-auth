@@ -16,6 +16,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/cache"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/email"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/logging"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
@@ -171,11 +172,11 @@ func (s *accountService) invalidateUserContext(ctx context.Context, userID int64
 
 // RefreshTokenRevoker is the slice of the OAuth refresh-token store this
 // service needs. Declared here rather than importing internal/oauth, which
-// already imports this package — internal/app supplies the adapter.
+// already imports this package — internal/app supplies the repository.
+//
+// RevokeByUserID joins the transaction ctx carries (database.RunInTx), so the
+// password update and the revocation commit or roll back together.
 type RefreshTokenRevoker interface {
-	// WithTx joins the caller's transaction so the password update and the
-	// revocation commit or roll back together.
-	WithTx(tx *gorm.DB) RefreshTokenRevoker
 	RevokeByUserID(ctx context.Context, userID int64) (int64, error)
 }
 
@@ -624,7 +625,8 @@ func (s *accountService) ChangePassword(
 	reauthRequired := revokeSessions && callerSessionUUID == nil
 
 	now := time.Now()
-	txErr := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+	txErr := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
+		tx := database.Conn(txCtx, s.db)
 		if _, err := s.userRepo.WithTx(tx).UpdateByID(ctx, user.UserID, map[string]any{
 			"password":              string(hashed),
 			"force_password_change": false,
@@ -655,7 +657,7 @@ func (s *accountService) ChangePassword(
 		// every browser is challenged for MFA again.
 		revokeRefreshTokens := func(tx *gorm.DB) error {
 			if s.refreshRevoker != nil {
-				if _, err := s.refreshRevoker.WithTx(tx).RevokeByUserID(ctx, user.UserID); err != nil {
+				if _, err := s.refreshRevoker.RevokeByUserID(txCtx, user.UserID); err != nil {
 					return apperror.NewInternal("failed to revoke refresh tokens on password change", err)
 				}
 			}

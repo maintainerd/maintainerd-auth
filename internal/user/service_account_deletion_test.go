@@ -18,7 +18,6 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gorm.io/datatypes"
-	"gorm.io/gorm"
 )
 
 // stubGraceSettings serves a registration config with the given grace period.
@@ -33,7 +32,6 @@ func (s stubGraceSettings) FindByTenantID(context.Context, int64) (*secpolicy.Se
 
 type stubRefreshRevoker struct{ called bool }
 
-func (s *stubRefreshRevoker) WithTx(*gorm.DB) RefreshTokenRevoker { return s }
 func (s *stubRefreshRevoker) RevokeByUserID(context.Context, int64) (int64, error) {
 	s.called = true
 	return 1, nil

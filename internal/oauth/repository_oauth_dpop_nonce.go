@@ -19,7 +19,7 @@ func NewOAuthDPoPNonceRepository(db *gorm.DB) OAuthDPoPNonceRepository {
 }
 
 func (r *oauthDPoPNonceRepository) SaveNonce(ctx context.Context, tenantID, clientID int64, nonce string, expiresAt time.Time) error {
-	return r.db.WithContext(ctx).Create(&OAuthDPoPNonce{
+	return database.Conn(ctx, r.db).Create(&OAuthDPoPNonce{
 		TenantID:  tenantID,
 		ClientID:  clientID,
 		Nonce:     nonce,
@@ -31,7 +31,7 @@ func (r *oauthDPoPNonceRepository) SaveNonce(ctx context.Context, tenantID, clie
 // with used_at IS NULL AND expires_at > now() guarantees single-use even under
 // concurrent requests (only one UPDATE affects the row).
 func (r *oauthDPoPNonceRepository) ConsumeNonce(ctx context.Context, nonce string) (bool, error) {
-	result := r.db.WithContext(ctx).Model(&OAuthDPoPNonce{}).
+	result := database.Conn(ctx, r.db).Model(&OAuthDPoPNonce{}).
 		Where("nonce = ? AND used_at IS NULL AND expires_at > ?", nonce, time.Now()).
 		Update("used_at", time.Now())
 	if result.Error != nil {
@@ -43,6 +43,6 @@ func (r *oauthDPoPNonceRepository) ConsumeNonce(ctx context.Context, nonce strin
 func (r *oauthDPoPNonceRepository) DeleteExpired(ctx context.Context) (int64, error) {
 	// Hard delete in bounded batches: GORM drops LIMIT on a Postgres DELETE,
 	// and on soft-delete models it only set deleted_at, so rows stayed (DAT-008).
-	return database.DeleteInBatches(r.db.WithContext(ctx), &OAuthDPoPNonce{}, "oauth_dpop_nonce_id", database.CleanupBatchSize,
+	return database.DeleteInBatches(database.Conn(ctx, r.db), &OAuthDPoPNonce{}, "oauth_dpop_nonce_id", database.CleanupBatchSize,
 		"expires_at < ?", time.Now())
 }

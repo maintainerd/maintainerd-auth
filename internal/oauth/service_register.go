@@ -13,6 +13,7 @@ import (
 	clientpkg "github.com/maintainerd/maintainerd-auth/internal/client"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
@@ -261,8 +262,9 @@ func (s *oauthRegisterService) Register(ctx context.Context, req OAuthClientRegi
 	// The client and its redirect URIs are one write: a URI that fails to insert
 	// must not leave a client nobody can redirect to (OAU-034).
 	var createdClient *Client
-	if err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		created, err := s.clientRepo.WithTx(tx).Create(ctx, client)
+	if err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
+		tx := database.Conn(txCtx, s.db)
+		created, err := s.clientRepo.Create(txCtx, client)
 		if err != nil {
 			return err
 		}
@@ -283,9 +285,8 @@ func (s *oauthRegisterService) Register(ctx context.Context, req OAuthClientRegi
 		}).Error; err != nil {
 			return err
 		}
-		uriRepo := s.clientURIRepo.WithTx(tx)
 		for _, safeURI := range redirectURIs {
-			if _, err := uriRepo.Create(ctx, &ClientURI{
+			if _, err := s.clientURIRepo.Create(txCtx, &ClientURI{
 				TenantID: tenantID,
 				ClientID: created.ClientID,
 				URI:      safeURI,

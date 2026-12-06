@@ -14,7 +14,6 @@ import (
 // Authorization Requests (RFC 9126).
 type OAuthPARRequestRepository interface {
 	BaseRepositoryMethods[OAuthPARRequest]
-	WithTx(tx *gorm.DB) OAuthPARRequestRepository
 	FindByRequestURIHash(ctx context.Context, hash string) (*OAuthPARRequest, error)
 	MarkUsed(ctx context.Context, id int64) error
 	DeleteExpired(ctx context.Context, before time.Time) (int64, error)
@@ -31,17 +30,11 @@ func NewOAuthPARRequestRepository(db *gorm.DB) OAuthPARRequestRepository {
 	}
 }
 
-func (r *oauthPARRequestRepository) WithTx(tx *gorm.DB) OAuthPARRequestRepository {
-	return &oauthPARRequestRepository{
-		BaseRepository: r.BaseRepository.WithTx(tx),
-	}
-}
-
 // FindByRequestURIHash looks up a PAR request by the SHA-256 hash of its
 // request_uri token. Returns nil, nil when no matching record exists.
 func (r *oauthPARRequestRepository) FindByRequestURIHash(ctx context.Context, hash string) (*OAuthPARRequest, error) {
 	var req OAuthPARRequest
-	err := r.DB().WithContext(ctx).
+	err := r.Conn(ctx).
 		Preload("Client").
 		Preload("Client.ClientURIs").
 		Where("request_uri_hash = ? AND used = false", hash).
@@ -59,7 +52,7 @@ func (r *oauthPARRequestRepository) FindByRequestURIHash(ctx context.Context, ha
 // The WHERE clause includes used = false so concurrent redemption attempts
 // find 0 rows affected and receive an error rather than silently succeeding.
 func (r *oauthPARRequestRepository) MarkUsed(ctx context.Context, id int64) error {
-	result := r.DB().WithContext(ctx).Model(&OAuthPARRequest{}).
+	result := r.Conn(ctx).Model(&OAuthPARRequest{}).
 		Where("oauth_par_request_id = ? AND used = false", id).
 		Update("used", true)
 	if result.Error != nil {
@@ -75,6 +68,6 @@ func (r *oauthPARRequestRepository) MarkUsed(ctx context.Context, id int64) erro
 func (r *oauthPARRequestRepository) DeleteExpired(ctx context.Context, before time.Time) (int64, error) {
 	// Hard delete in bounded batches: GORM drops LIMIT on a Postgres DELETE,
 	// and on soft-delete models it only set deleted_at, so rows stayed (DAT-008).
-	return database.DeleteInBatches(r.DB().WithContext(ctx), &OAuthPARRequest{}, "oauth_par_request_id", database.CleanupBatchSize,
+	return database.DeleteInBatches(r.Conn(ctx), &OAuthPARRequest{}, "oauth_par_request_id", database.CleanupBatchSize,
 		"expires_at < ?", before)
 }

@@ -14,7 +14,6 @@ import (
 // consent challenges.
 type OAuthConsentChallengeRepository interface {
 	BaseRepositoryMethods[OAuthConsentChallenge]
-	WithTx(tx *gorm.DB) OAuthConsentChallengeRepository
 	FindChallengeByUUID(ctx context.Context, challengeUUID uuid.UUID) (*OAuthConsentChallenge, error)
 	DeleteChallengeByUUID(ctx context.Context, challengeUUID uuid.UUID) error
 	DeleteExpired(ctx context.Context, before time.Time) (int64, error)
@@ -31,17 +30,11 @@ func NewOAuthConsentChallengeRepository(db *gorm.DB) OAuthConsentChallengeReposi
 	}
 }
 
-func (r *oauthConsentChallengeRepository) WithTx(tx *gorm.DB) OAuthConsentChallengeRepository {
-	return &oauthConsentChallengeRepository{
-		BaseRepository: r.BaseRepository.WithTx(tx),
-	}
-}
-
 // FindChallengeByUUID looks up a consent challenge by its UUID. Returns nil, nil when
 // no matching challenge exists.
 func (r *oauthConsentChallengeRepository) FindChallengeByUUID(ctx context.Context, challengeUUID uuid.UUID) (*OAuthConsentChallenge, error) {
 	var challenge OAuthConsentChallenge
-	err := r.DB().WithContext(ctx).
+	err := r.Conn(ctx).
 		Preload("Client").
 		Preload("Client.Tenant").
 		Where("oauth_consent_challenge_uuid = ?", challengeUUID).
@@ -59,7 +52,7 @@ func (r *oauthConsentChallengeRepository) FindChallengeByUUID(ctx context.Contex
 // It is the claim on the challenge: ErrAlreadyConsumed when no row was
 // removed, so of two parallel approvals only one mints a code (OAU-035).
 func (r *oauthConsentChallengeRepository) DeleteChallengeByUUID(ctx context.Context, challengeUUID uuid.UUID) error {
-	result := r.DB().WithContext(ctx).
+	result := r.Conn(ctx).
 		Where("oauth_consent_challenge_uuid = ?", challengeUUID).
 		Delete(&OAuthConsentChallenge{})
 	if result.Error != nil {
@@ -76,6 +69,6 @@ func (r *oauthConsentChallengeRepository) DeleteChallengeByUUID(ctx context.Cont
 func (r *oauthConsentChallengeRepository) DeleteExpired(ctx context.Context, before time.Time) (int64, error) {
 	// Hard delete in bounded batches: GORM drops LIMIT on a Postgres DELETE,
 	// and on soft-delete models it only set deleted_at, so rows stayed (DAT-008).
-	return database.DeleteInBatches(r.DB().WithContext(ctx), &OAuthConsentChallenge{}, "oauth_consent_challenge_id", database.CleanupBatchSize,
+	return database.DeleteInBatches(r.Conn(ctx), &OAuthConsentChallenge{}, "oauth_consent_challenge_id", database.CleanupBatchSize,
 		"expires_at < ?", before)
 }

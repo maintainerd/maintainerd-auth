@@ -66,7 +66,6 @@ var wiringComplexityAllowList = []string{
 	"internal/app/adapters_cross_tenant.go: crossTenantPolicy.AllowOnTenant",                       // ARC-011
 	"internal/app/adapters_event_public_ids.go: eventPublicIDResolver.UserUUIDByID",                // ARC-011
 	"internal/app/adapters_identity_link.go: identityLinkStoreAdapter.FindByState",                 // ARC-011
-	"internal/app/adapters_oauth_client_perms.go: clientPermissionResolver.ResolvePermissions",     // ARC-011
 	"internal/app/adapters_tenant_branding.go: tenantClientBrandingReader.GetPublicClientBranding", // ARC-011
 	"internal/app/services.go: initServices",                                                       // ARC-011
 }

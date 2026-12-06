@@ -103,10 +103,3 @@ func TestIdentityProviderAllowedAudienceRepository_FindByProviderID(t *testing.T
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 }
-
-func TestIdentityProviderAllowedAudienceRepository_WithTx(t *testing.T) {
-	gdb, _ := newMockGormDB(t)
-	repo := NewIdentityProviderAllowedAudienceRepository(gdb)
-	txRepo := repo.WithTx(gdb)
-	assert.NotNil(t, txRepo)
-}

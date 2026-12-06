@@ -133,7 +133,7 @@ func TestMagicLinkService_RemainingBranches(t *testing.T) {
 		mock.ExpectBegin()
 		mock.ExpectRollback()
 		clientRepo := &mockClientRepo{findSystemFn: func() (*Client, error) { return nil, errors.New("client error") }}
-		svc := NewMagicLinkService(db, &mockUserRepo{}, &mockUserTokenRepo{}, clientRepo, nil, &mockUserIdentityRepo{}, &mockIdentityProviderRepo{}, &mockEmailTemplateRepo{}, jwtplatform.Minter{})
+		svc := NewMagicLinkService(db, &mockUserRepo{}, &mockUserTokenRepo{}, clientRepo, nil, &mockUserIdentityRepo{}, &mockEmailTemplateRepo{}, jwtplatform.Minter{})
 
 		resp, err := svc.SendMagicLink(context.Background(), "user@example.com", nil, nil, true)
 
@@ -165,7 +165,7 @@ func TestMagicLinkService_RemainingBranches(t *testing.T) {
 		templateRepo := &mockEmailTemplateRepo{findByNameFn: func(string) (*branding.EmailTemplate, error) {
 			return &branding.EmailTemplate{Subject: "Magic", BodyHTML: `{{.MagicLinkURL}}`}, nil
 		}}
-		svc := NewMagicLinkService(db, userRepo, tokenRepo, clientRepo, nil, &mockUserIdentityRepo{}, &mockIdentityProviderRepo{}, templateRepo, jwtplatform.Minter{})
+		svc := NewMagicLinkService(db, userRepo, tokenRepo, clientRepo, nil, &mockUserIdentityRepo{}, templateRepo, jwtplatform.Minter{})
 
 		resp, err := svc.SendMagicLink(context.Background(), "user@example.com", nil, nil, true)
 
@@ -198,7 +198,7 @@ func TestMagicLinkService_RemainingBranches(t *testing.T) {
 		templateRepo := &mockEmailTemplateRepo{findByNameFn: func(string) (*branding.EmailTemplate, error) {
 			return &branding.EmailTemplate{Subject: "Magic", BodyHTML: `{{.MagicLinkURL}}`}, nil
 		}}
-		svc := NewMagicLinkService(db, userRepo, tokenRepo, clientRepo, nil, &mockUserIdentityRepo{}, &mockIdentityProviderRepo{}, templateRepo, jwtplatform.Minter{})
+		svc := NewMagicLinkService(db, userRepo, tokenRepo, clientRepo, nil, &mockUserIdentityRepo{}, templateRepo, jwtplatform.Minter{})
 
 		resp, err := svc.SendMagicLink(context.Background(), "user@example.com", nil, nil, true)
 
@@ -222,7 +222,7 @@ func TestSMSLoginService_RemainingBranches(t *testing.T) {
 		otpRepo := &mockSMSOtpRepo{createFn: func(otp *notifier.UserOTP) (*notifier.UserOTP, error) {
 			return otp, nil
 		}}
-		svc := NewSMSLoginService(nil, userRepo, otpRepo, &mockClientRepo{}, nil, &mockUserIdentityRepo{}, &mockIdentityProviderRepo{}, nil, jwtplatform.Minter{}, nil)
+		svc := NewSMSLoginService(nil, userRepo, otpRepo, &mockClientRepo{}, nil, &mockUserIdentityRepo{}, nil, jwtplatform.Minter{}, nil)
 
 		err := svc.SendOTP(context.Background(), "+1234567890", nil, nil)
 
@@ -244,7 +244,7 @@ func TestSMSLoginService_RemainingBranches(t *testing.T) {
 		otpRepo := &mockSMSOtpRepo{createFn: func(otp *notifier.UserOTP) (*notifier.UserOTP, error) {
 			return otp, nil
 		}}
-		svc := NewSMSLoginService(nil, userRepo, otpRepo, &mockClientRepo{}, nil, &mockUserIdentityRepo{}, &mockIdentityProviderRepo{}, nil, jwtplatform.Minter{}, nil)
+		svc := NewSMSLoginService(nil, userRepo, otpRepo, &mockClientRepo{}, nil, &mockUserIdentityRepo{}, nil, jwtplatform.Minter{}, nil)
 
 		err := svc.SendOTP(context.Background(), "+1234567890", nil, nil)
 
@@ -263,7 +263,7 @@ func TestSMSLoginService_RemainingBranches(t *testing.T) {
 		clientRepo := &mockClientRepo{findByClientIDAndIdentityProviderFn: func(string, string) (*Client, error) {
 			return &Client{TenantID: 1}, nil
 		}}
-		svc := NewSMSLoginService(nil, userRepo, &mockSMSOtpRepo{}, clientRepo, nil, &mockUserIdentityRepo{}, &mockIdentityProviderRepo{}, nil, jwtplatform.Minter{}, nil)
+		svc := NewSMSLoginService(nil, userRepo, &mockSMSOtpRepo{}, clientRepo, nil, &mockUserIdentityRepo{}, nil, jwtplatform.Minter{}, nil)
 
 		err := svc.SendOTP(context.Background(), "+1234567890", &coverageClientID, nil)
 
@@ -280,16 +280,13 @@ func TestSMSLoginService_RemainingBranches(t *testing.T) {
 		clientRepo := &mockClientRepo{findByClientIDAndIdentityProviderFn: func(string, string) (*Client, error) {
 			return &Client{ClientID: 1, Status: shared.StatusActive, Domain: &domain}, nil
 		}}
-		idpRepo := &mockIdentityProviderRepo{findByIdentifierFn: func(string) (*IdentityProvider, error) {
-			return &IdentityProvider{IdentityProviderID: 1}, nil
-		}}
 		userRepo := &mockUserRepo{findByPhoneFn: func(string) (*User, error) {
 			return &User{UserID: 1, Phone: "+1234567890", Status: shared.StatusActive}, nil
 		}}
 		otpRepo := &mockSMSOtpRepo{findValidByPhoneFn: func(string) (*notifier.UserOTP, error) {
 			return nil, errors.New("otp lookup error")
 		}}
-		svc := NewSMSLoginService(db, userRepo, otpRepo, clientRepo, nil, &mockUserIdentityRepo{}, idpRepo, nil, jwtplatform.Minter{}, nil)
+		svc := NewSMSLoginService(db, userRepo, otpRepo, clientRepo, nil, &mockUserIdentityRepo{}, nil, jwtplatform.Minter{}, nil)
 
 		resp, err := svc.VerifyOTP(context.Background(), "+1234567890", "123456", &clientID, nil)
 
@@ -348,7 +345,7 @@ func TestRegisterService_RemainingBranches(t *testing.T) {
 		mock.ExpectRollback()
 		m := defaultRegPublicMocks()
 		m.user.findByUsernameFn = func(string) (*User, error) { return nil, errors.New("username error") }
-		svc := NewRegistrationService(db, m.client, nil, m.user, m.userRole, m.userToken, m.userIdentity, m.role, m.invite, m.idp, nil, nil, nil, jwtplatform.Minter{})
+		svc := NewRegistrationService(db, m.client, nil, m.user, m.userRole, m.userToken, m.userIdentity, m.role, m.invite, nil, nil, nil, jwtplatform.Minter{})
 
 		resp, err := svc.RegisterPublic(context.Background(), "u", "User", "P@ssW0rd!", nil, nil, &cid, &pid, "")
 
@@ -363,7 +360,7 @@ func TestRegisterService_RemainingBranches(t *testing.T) {
 		email := "user@example.com"
 		m := defaultRegPublicMocks()
 		m.user.findByEmailFn = func(string) (*User, error) { return nil, errors.New("email error") }
-		svc := NewRegistrationService(db, m.client, nil, m.user, m.userRole, m.userToken, m.userIdentity, m.role, m.invite, m.idp, nil, nil, nil, jwtplatform.Minter{})
+		svc := NewRegistrationService(db, m.client, nil, m.user, m.userRole, m.userToken, m.userIdentity, m.role, m.invite, nil, nil, nil, jwtplatform.Minter{})
 
 		resp, err := svc.RegisterPublic(context.Background(), "u", "User", "P@ssW0rd!", &email, nil, &cid, &pid, "")
 
@@ -378,7 +375,7 @@ func TestRegisterService_RemainingBranches(t *testing.T) {
 		phone := "+1234567890"
 		m := defaultRegPublicMocks()
 		m.user.findByPhoneFn = func(string) (*User, error) { return nil, errors.New("phone error") }
-		svc := NewRegistrationService(db, m.client, nil, m.user, m.userRole, m.userToken, m.userIdentity, m.role, m.invite, m.idp, nil, nil, nil, jwtplatform.Minter{})
+		svc := NewRegistrationService(db, m.client, nil, m.user, m.userRole, m.userToken, m.userIdentity, m.role, m.invite, nil, nil, nil, jwtplatform.Minter{})
 
 		resp, err := svc.RegisterPublic(context.Background(), "u", "User", "P@ssW0rd!", nil, &phone, &cid, &pid, "")
 
@@ -407,7 +404,7 @@ func TestRegisterService_RemainingBranches(t *testing.T) {
 			mock.ExpectBegin()
 			mock.ExpectRollback()
 			m := tc.m()
-			svc := NewRegistrationService(db, m.client, nil, m.user, m.userRole, m.userToken, m.userIdentity, m.role, m.invite, m.idp, nil, nil, nil, jwtplatform.Minter{})
+			svc := NewRegistrationService(db, m.client, nil, m.user, m.userRole, m.userToken, m.userIdentity, m.role, m.invite, nil, nil, nil, jwtplatform.Minter{})
 
 			resp, err := tc.run(svc)
 
@@ -429,7 +426,7 @@ func TestRegisterService_RemainingBranches(t *testing.T) {
 		mock.ExpectBegin()
 		mock.ExpectRollback()
 		m := defaultRegPublicMocks()
-		svc := NewRegistrationService(db, m.client, nil, m.user, m.userRole, m.userToken, m.userIdentity, m.role, m.invite, m.idp, nil, nil, nil, jwtplatform.Minter{})
+		svc := NewRegistrationService(db, m.client, nil, m.user, m.userRole, m.userToken, m.userIdentity, m.role, m.invite, nil, nil, nil, jwtplatform.Minter{})
 
 		cidPolicy := "client"
 		pidPolicy := "provider"
@@ -473,7 +470,7 @@ func TestRegisterService_RemainingBranches(t *testing.T) {
 			m.invite.findByTokenFn = func(string) (*Invite, error) { return validInvite(), nil }
 			m.user.findByUsernameFn = func(string) (*User, error) { return nil, nil }
 			m.user.findByEmailFn = func(string) (*User, error) { return nil, nil }
-			svc := NewRegistrationService(db, m.client, nil, m.user, m.userRole, m.userToken, m.userIdentity, m.role, m.invite, m.idp, nil, nil, nil, jwtplatform.Minter{})
+			svc := NewRegistrationService(db, m.client, nil, m.user, m.userRole, m.userToken, m.userIdentity, m.role, m.invite, nil, nil, nil, jwtplatform.Minter{})
 
 			resp, err := tc.run(svc)
 

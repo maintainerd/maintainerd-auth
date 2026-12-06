@@ -13,6 +13,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/cache"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
@@ -300,11 +301,7 @@ func (s *identityProviderService) create(ctx context.Context, in IdentityProvide
 
 	var createdIdp *IdentityProvider
 
-	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		txIdpRepo := s.idpRepo.WithTx(tx)
-		txEmailDomainRepo := s.emailDomainRepo.WithTx(tx)
-		txTenantRepo := s.tenantRepo.WithTx(tx)
-		txUserRepo := s.userRepo.WithTx(tx)
+	err := database.RunInTx(ctx, s.db, func(ctx context.Context) error {
 
 		// Parse and check if tenant UUID is valid
 		tenantUUIDParsed, err := uuid.Parse(in.TenantUUID)
@@ -313,14 +310,14 @@ func (s *identityProviderService) create(ctx context.Context, in IdentityProvide
 		}
 
 		// Check if tenant exist
-		tenant, err := txTenantRepo.FindByUUID(ctx, tenantUUIDParsed)
+		tenant, err := s.tenantRepo.FindByUUID(ctx, tenantUUIDParsed)
 		// Another tenant answers like a missing one (no existence oracle).
 		if err != nil || tenant == nil || tenant.TenantID != in.TenantID {
 			return apperror.NewNotFound("tenant")
 		}
 
 		// Get actor user with tenant info
-		actorUser, err := txUserRepo.FindByUUID(ctx, in.ActorUserUUID, "UserIdentities.Tenant")
+		actorUser, err := s.userRepo.FindByUUID(ctx, in.ActorUserUUID, "UserIdentities.Tenant")
 		if err != nil || actorUser == nil {
 			return apperror.NewNotFoundWithReason("actor user not found")
 		}
@@ -331,7 +328,7 @@ func (s *identityProviderService) create(ctx context.Context, in IdentityProvide
 		}
 
 		// Check if idp already exists
-		existingIdp, err := txIdpRepo.FindByName(ctx, in.Name, tenant.TenantID)
+		existingIdp, err := s.idpRepo.FindByName(ctx, in.Name, tenant.TenantID)
 		if err != nil {
 			return err
 		}
@@ -381,20 +378,20 @@ func (s *identityProviderService) create(ctx context.Context, in IdentityProvide
 			}
 		}
 
-		if _, err := txIdpRepo.CreateOrUpdate(ctx, newIdp); err != nil {
+		if _, err := s.idpRepo.CreateOrUpdate(ctx, newIdp); err != nil {
 			return err
 		}
 
-		if err := txEmailDomainRepo.ReplaceForProvider(ctx, tenant.TenantID, newIdp.IdentityProviderID, in.EmailDomains); err != nil {
+		if err := s.emailDomainRepo.ReplaceForProvider(ctx, tenant.TenantID, newIdp.IdentityProviderID, in.EmailDomains); err != nil {
 			return err
 		}
 		if s.allowedAudienceRepo != nil {
-			if err := s.allowedAudienceRepo.WithTx(tx).ReplaceForProvider(ctx, tenant.TenantID, newIdp.IdentityProviderID, in.AllowedAudiences); err != nil {
+			if err := s.allowedAudienceRepo.ReplaceForProvider(ctx, tenant.TenantID, newIdp.IdentityProviderID, in.AllowedAudiences); err != nil {
 				return err
 			}
 		}
 
-		createdIdp, err = txIdpRepo.FindByUUIDSafe(ctx, newIdp.IdentityProviderUUID, "Tenant", "EmailDomains", "AllowedAudiences")
+		createdIdp, err = s.idpRepo.FindByUUIDSafe(ctx, newIdp.IdentityProviderUUID, "Tenant", "EmailDomains", "AllowedAudiences")
 		if err != nil {
 			return err
 		}
@@ -448,20 +445,17 @@ func (s *identityProviderService) update(ctx context.Context, in IdentityProvide
 
 	var updatedIdp *IdentityProvider
 
-	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		txIdpRepo := s.idpRepo.WithTx(tx)
-		txEmailDomainRepo := s.emailDomainRepo.WithTx(tx)
-		txUserRepo := s.userRepo.WithTx(tx)
+	err := database.RunInTx(ctx, s.db, func(ctx context.Context) error {
 
 		// Lock first: the full-row save below would otherwise write back a stale
 		// copy over a concurrent edit (DAT-013). Under READ COMMITTED the read
 		// that follows the lock sees the latest committed row.
-		if err := txIdpRepo.LockByUUID(ctx, in.IdpUUID); err != nil {
+		if err := s.idpRepo.LockByUUID(ctx, in.IdpUUID); err != nil {
 			return err
 		}
 		// Full read — needs the existing encrypted secret to honor the write-only
 		// preserve contract, and re-saving the full row avoids nulling it.
-		idp, err := txIdpRepo.FindByUUID(ctx, in.IdpUUID, "Tenant")
+		idp, err := s.idpRepo.FindByUUID(ctx, in.IdpUUID, "Tenant")
 		if err != nil || idp == nil {
 			return apperror.NewNotFound("identity provider")
 		}
@@ -472,7 +466,7 @@ func (s *identityProviderService) update(ctx context.Context, in IdentityProvide
 		}
 
 		// Get actor user with tenant info
-		actorUser, err := txUserRepo.FindByUUID(ctx, in.ActorUserUUID, "UserIdentities.Tenant")
+		actorUser, err := s.userRepo.FindByUUID(ctx, in.ActorUserUUID, "UserIdentities.Tenant")
 		if err != nil || actorUser == nil {
 			return apperror.NewNotFoundWithReason("actor user not found")
 		}
@@ -492,7 +486,7 @@ func (s *identityProviderService) update(ctx context.Context, in IdentityProvide
 
 		// Check if idp already exist
 		if idp.Name != in.Name {
-			existingIdp, err := txIdpRepo.FindByName(ctx, in.Name, idp.TenantID)
+			existingIdp, err := s.idpRepo.FindByName(ctx, in.Name, idp.TenantID)
 			if err != nil {
 				return err
 			}
@@ -532,20 +526,20 @@ func (s *identityProviderService) update(ctx context.Context, in IdentityProvide
 			}
 		}
 
-		if _, err := txIdpRepo.CreateOrUpdate(ctx, idp); err != nil {
+		if _, err := s.idpRepo.CreateOrUpdate(ctx, idp); err != nil {
 			return err
 		}
 
-		if err := txEmailDomainRepo.ReplaceForProvider(ctx, idp.TenantID, idp.IdentityProviderID, in.EmailDomains); err != nil {
+		if err := s.emailDomainRepo.ReplaceForProvider(ctx, idp.TenantID, idp.IdentityProviderID, in.EmailDomains); err != nil {
 			return err
 		}
 		if s.allowedAudienceRepo != nil {
-			if err := s.allowedAudienceRepo.WithTx(tx).ReplaceForProvider(ctx, idp.TenantID, idp.IdentityProviderID, in.AllowedAudiences); err != nil {
+			if err := s.allowedAudienceRepo.ReplaceForProvider(ctx, idp.TenantID, idp.IdentityProviderID, in.AllowedAudiences); err != nil {
 				return err
 			}
 		}
 
-		updatedIdp, err = txIdpRepo.FindByUUIDSafe(ctx, in.IdpUUID, "Tenant", "EmailDomains", "AllowedAudiences")
+		updatedIdp, err = s.idpRepo.FindByUUIDSafe(ctx, in.IdpUUID, "Tenant", "EmailDomains", "AllowedAudiences")
 		if err != nil {
 			return err
 		}
@@ -585,12 +579,10 @@ func (s *identityProviderService) setStatusByUUID(ctx context.Context, idpUUID u
 
 	var updatedIdp *IdentityProvider
 
-	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		txIdpRepo := s.idpRepo.WithTx(tx)
-		txUserRepo := s.userRepo.WithTx(tx)
+	err := database.RunInTx(ctx, s.db, func(ctx context.Context) error {
 
 		// Full read so re-saving the row does not null the encrypted secret.
-		idp, err := txIdpRepo.FindByUUID(ctx, idpUUID, "Tenant")
+		idp, err := s.idpRepo.FindByUUID(ctx, idpUUID, "Tenant")
 		if err != nil || idp == nil {
 			return apperror.NewNotFound("identity provider")
 		}
@@ -601,7 +593,7 @@ func (s *identityProviderService) setStatusByUUID(ctx context.Context, idpUUID u
 		}
 
 		// Get actor user with tenant info
-		actorUser, err := txUserRepo.FindByUUID(ctx, actorUserUUID, "UserIdentities.Tenant")
+		actorUser, err := s.userRepo.FindByUUID(ctx, actorUserUUID, "UserIdentities.Tenant")
 		if err != nil || actorUser == nil {
 			return apperror.NewNotFoundWithReason("actor user not found")
 		}
@@ -634,12 +626,12 @@ func (s *identityProviderService) setStatusByUUID(ctx context.Context, idpUUID u
 		idp.Status = status
 
 		// Status only: a full-row save would revert a concurrent edit (DAT-013).
-		if _, err := txIdpRepo.UpdateByID(ctx, idp.IdentityProviderID, map[string]any{"status": status}); err != nil {
+		if _, err := s.idpRepo.UpdateByID(ctx, idp.IdentityProviderID, map[string]any{"status": status}); err != nil {
 			return err
 		}
 
 		// Re-fetch safe (no secret) for the response.
-		updatedIdp, err = txIdpRepo.FindByUUIDSafe(ctx, idpUUID, "Tenant", "EmailDomains", "AllowedAudiences")
+		updatedIdp, err = s.idpRepo.FindByUUIDSafe(ctx, idpUUID, "Tenant", "EmailDomains", "AllowedAudiences")
 		if err != nil {
 			return err
 		}
@@ -715,12 +707,12 @@ func (s *identityProviderService) deleteByUUID(ctx context.Context, idpUUID uuid
 	// and allowed_audiences rows would be left live — later blocking domain reuse
 	// (unique-constraint violation) and misrouting home-realm discovery to a deleted
 	// IdP. Clear the children and soft-delete the provider atomically.
-	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		if err := s.emailDomainRepo.WithTx(tx).ReplaceForProvider(ctx, idp.TenantID, idp.IdentityProviderID, nil); err != nil {
+	err = database.RunInTx(ctx, s.db, func(ctx context.Context) error {
+		if err := s.emailDomainRepo.ReplaceForProvider(ctx, idp.TenantID, idp.IdentityProviderID, nil); err != nil {
 			return err
 		}
 		if s.allowedAudienceRepo != nil {
-			if err := s.allowedAudienceRepo.WithTx(tx).ReplaceForProvider(ctx, idp.TenantID, idp.IdentityProviderID, nil); err != nil {
+			if err := s.allowedAudienceRepo.ReplaceForProvider(ctx, idp.TenantID, idp.IdentityProviderID, nil); err != nil {
 				return err
 			}
 		}
@@ -729,14 +721,14 @@ func (s *identityProviderService) deleteByUUID(ctx context.Context, idpUUID uuid
 		// they are no longer an access path — but leaving them would show a
 		// deleted provider as still connected in the admin UI, and they would
 		// come back to life if the row were ever restored.
-		if err := tx.Exec(`
+		if err := database.Conn(ctx, s.db).Exec(`
 			UPDATE client_identity_providers
 			SET deleted_at = now(), enabled = FALSE
 			WHERE identity_provider_id = ? AND deleted_at IS NULL`,
 			idp.IdentityProviderID).Error; err != nil {
 			return err
 		}
-		return s.idpRepo.WithTx(tx).DeleteByUUID(ctx, idpUUID)
+		return s.idpRepo.DeleteByUUID(ctx, idpUUID)
 	})
 	if err != nil {
 		span.RecordError(err)

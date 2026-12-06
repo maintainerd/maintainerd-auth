@@ -479,17 +479,16 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 
 	tokenRevocationSvc := oauth.NewTokenRevocationService(r.tokenRevocationRepo)
 	loginSvc, err := authn.NewLoginService(authn.LoginServiceDeps{
-		DB:                   db,
-		Clock:                clk,
-		ClientRepo:           newAuthnClientRepoAdapter(r.clientRepo),
-		Tenants:              tenantResolver,
-		UserRepo:             signInAccounts,
-		UserTokenRepo:        newAuthnUserTokenRepoAdapter(r.userTokenRepo),
-		UserIdentityRepo:     newAuthnUserIdentityRepoAdapter(r.userIdentityRepo),
-		IdentityProviderRepo: newAuthnIDPRepoAdapter(r.idpRepo),
-		AuthEventService:     authEventSvc,
-		SessionService:       sessionSvc,
-		SecuritySettingRepo:  r.securitySettingRepo,
+		DB:                  db,
+		Clock:               clk,
+		ClientRepo:          newAuthnClientRepoAdapter(r.clientRepo),
+		Tenants:             tenantResolver,
+		UserRepo:            signInAccounts,
+		UserTokenRepo:       newAuthnUserTokenRepoAdapter(r.userTokenRepo),
+		UserIdentityRepo:    newAuthnUserIdentityRepoAdapter(r.userIdentityRepo),
+		AuthEventService:    authEventSvc,
+		SessionService:      sessionSvc,
+		SecuritySettingRepo: r.securitySettingRepo,
 		// Verifies the login MFA second step (acr=2).
 		MFAAuthenticator: mfaSvc,
 		JTIDenylist:      appCache,
@@ -680,7 +679,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		clientService:       clientSvc,
 		roleService:         roleSvc,
 		userService:         userSvc,
-		registerService: authn.NewRegistrationService(db, newAuthnClientRepoAdapter(r.clientRepo), tenantResolver, signInAccounts, newAuthnUserRoleRepoAdapter(r.userRoleRepo), newAuthnUserTokenRepoAdapter(r.userTokenRepo), newAuthnUserIdentityRepoAdapter(r.userIdentityRepo), newAuthnRoleRepoAdapter(r.roleRepo), newAuthnInviteRepoAdapter(r.inviteRepo), newAuthnIDPRepoAdapter(r.idpRepo), r.securitySettingRepo, r.userPasswordHistoryRepo, newAuthnRegistrationFlowRoleRepoAdapter(db, r.registrationFlowRoleRepo, r.registrationFlowRepo), tokenMinter,
+		registerService: authn.NewRegistrationService(db, newAuthnClientRepoAdapter(r.clientRepo), tenantResolver, signInAccounts, newAuthnUserRoleRepoAdapter(r.userRoleRepo), newAuthnUserTokenRepoAdapter(r.userTokenRepo), newAuthnUserIdentityRepoAdapter(r.userIdentityRepo), newAuthnRoleRepoAdapter(r.roleRepo), newAuthnInviteRepoAdapter(r.inviteRepo), r.securitySettingRepo, r.userPasswordHistoryRepo, newAuthnRegistrationFlowRoleRepoAdapter(db, r.registrationFlowRepo), tokenMinter,
 			authn.WithEmailVerificationService(emailVerificationSvc),
 			authn.WithConsentRecorder(userConsentSvc),
 			// An accepted membership invite joins its tenant (MTN-006).
@@ -715,7 +714,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 			LockoutRepo:         r.userLockoutRepo,
 		}),
 		emailVerificationService: emailVerificationSvc,
-		magicLinkService:         authn.NewMagicLinkService(db, signInAccounts, newAuthnUserTokenRepoAdapter(r.userTokenRepo), newAuthnClientRepoAdapter(r.clientRepo), tenantResolver, newAuthnUserIdentityRepoAdapter(r.userIdentityRepo), newAuthnIDPRepoAdapter(r.idpRepo), r.emailTemplateRepo, tokenMinter),
+		magicLinkService:         authn.NewMagicLinkService(db, signInAccounts, newAuthnUserTokenRepoAdapter(r.userTokenRepo), newAuthnClientRepoAdapter(r.clientRepo), tenantResolver, newAuthnUserIdentityRepoAdapter(r.userIdentityRepo), r.emailTemplateRepo, tokenMinter),
 		setupService: setup.NewSetupService(db, r.userRepo, r.tenantRepo, r.tenantMemberRepo, r.clientRepo, r.roleRepo, r.userRoleRepo, r.userIdentityRepo, r.profileRepo,
 			setup.ControlRegistrationDeps{
 				ServiceRepo:        r.serviceRepo,
@@ -730,7 +729,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		registrationContextService: authn.NewRegistrationContextService(
 			newAuthnClientRepoAdapter(r.clientRepo),
 			tenantResolver,
-			newAuthnRegistrationFlowRoleRepoAdapter(db, r.registrationFlowRoleRepo, r.registrationFlowRepo),
+			newAuthnRegistrationFlowRoleRepoAdapter(db, r.registrationFlowRepo),
 			r.securitySettingRepo,
 		),
 		registrationFlowService:  registrationFlowService,
@@ -774,7 +773,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		oauthRegisterService:         oauth.NewOAuthRegisterService(db, oauthClientRepo, oauthClientURIRepo, oauthTenantRepo, authEventSvc),
 		accountService:               accountSvc,
 		userSessionService:           userSessions,
-		smsLoginService:              authn.NewSMSLoginService(db, signInAccounts, r.smsOtpRepo, newAuthnClientRepoAdapter(r.clientRepo), tenantResolver, newAuthnUserIdentityRepoAdapter(r.userIdentityRepo), newAuthnIDPRepoAdapter(r.idpRepo), authEventSvc, tokenMinter, smsTemplates, sessionSvc, r.securitySettingRepo),
+		smsLoginService:              authn.NewSMSLoginService(db, signInAccounts, r.smsOtpRepo, newAuthnClientRepoAdapter(r.clientRepo), tenantResolver, newAuthnUserIdentityRepoAdapter(r.userIdentityRepo), authEventSvc, tokenMinter, smsTemplates, sessionSvc, r.securitySettingRepo),
 		mfaService:                   mfaSvc,
 		webAuthnService:              webAuthnSvc,
 		federationService:            federationSvc,

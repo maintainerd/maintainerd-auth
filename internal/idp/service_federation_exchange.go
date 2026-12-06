@@ -11,13 +11,13 @@ import (
 
 	"github.com/maintainerd/maintainerd-auth/internal/authevent"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
-	"gorm.io/gorm"
 )
 
 func (s *federationService) ExchangeExternalToken(ctx context.Context, req FederationTokenRequestDTO) (*LoginResponseDTO, error) {
@@ -134,24 +134,22 @@ func (s *federationService) exchangeExternalToken(ctx context.Context, req Feder
 	var user *User
 	var isNew bool
 
-	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		txUserIdentityRepo := s.userIdentityRepo.WithTx(tx)
-		txUserRepo := s.userRepo.WithTx(tx)
+	err = database.RunInTx(ctx, s.db, func(ctx context.Context) error {
 
-		existing, err := txUserIdentityRepo.FindByIdentityProviderAndSub(ctx, idp.TenantID, idp.IdentityProviderID, externalSub)
+		existing, err := s.userIdentityRepo.FindByIdentityProviderAndSub(ctx, idp.TenantID, idp.IdentityProviderID, externalSub)
 		if err != nil {
 			return apperror.NewInternal("identity lookup failed", err)
 		}
 
 		if existing != nil {
-			user, err = txUserRepo.FindByID(ctx, existing.UserID)
+			user, err = s.userRepo.FindByID(ctx, existing.UserID)
 			if err != nil || user == nil {
 				return apperror.NewInternal("user not found for existing identity", err)
 			}
 			if err := assertUserCanAuthenticate(user); err != nil {
 				return err
 			}
-			_ = s.refreshMetadata(tx, existing, meta)
+			_ = s.refreshMetadata(ctx, existing, meta)
 		} else {
 			// JIT is NOT gated here. provisionUser enforces it in ONE place, and
 			// crucially it checks the email collision FIRST — so an existing account
@@ -164,7 +162,7 @@ func (s *federationService) exchangeExternalToken(ctx context.Context, req Feder
 				return clientErr
 			}
 			var provisionErr error
-			user, isNew, provisionErr = s.provisionUser(ctx, tx, idp, externalSub, email, meta, &resolvedClient.ClientID)
+			user, isNew, provisionErr = s.provisionUser(ctx, idp, externalSub, email, meta, &resolvedClient.ClientID)
 			if provisionErr != nil {
 				return provisionErr
 			}

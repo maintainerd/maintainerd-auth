@@ -75,22 +75,21 @@ type MFATrustedDeviceAuthenticator interface {
 }
 
 type loginService struct {
-	clock                clock.Clock
-	db                   *gorm.DB
-	clientRepo           ClientRepository
-	tenants              TenantResolver
-	userRepo             UserRepository
-	userTokenRepo        UserTokenRepository
-	userIdentityRepo     UserIdentityRepository
-	identityProviderRepo IdentityProviderRepository
-	authEventService     authevent.AuthEventService
-	sessionService       SessionService
-	securitySettingRepo  secpolicy.SecuritySettingRepository
-	mfaAuthenticator     MFAFactorAuthenticator
-	jtiDenylist          cache.JTIDenylister
-	lockoutRepo          UserLockoutRepository
-	tokenRevoker         AccessTokenRevoker
-	minter               AccessTokenMinter
+	clock               clock.Clock
+	db                  *gorm.DB
+	clientRepo          ClientRepository
+	tenants             TenantResolver
+	userRepo            UserRepository
+	userTokenRepo       UserTokenRepository
+	userIdentityRepo    UserIdentityRepository
+	authEventService    authevent.AuthEventService
+	sessionService      SessionService
+	securitySettingRepo secpolicy.SecuritySettingRepository
+	mfaAuthenticator    MFAFactorAuthenticator
+	jtiDenylist         cache.JTIDenylister
+	lockoutRepo         UserLockoutRepository
+	tokenRevoker        AccessTokenRevoker
+	minter              AccessTokenMinter
 }
 
 // LoginServiceDeps is everything the login service needs. Every collaborator
@@ -99,21 +98,20 @@ type loginService struct {
 // switching the control off (ARC-012). DB is the one exception: the wiring
 // test builds the graph without a database.
 type LoginServiceDeps struct {
-	DB                   *gorm.DB
-	ClientRepo           ClientRepository
-	Tenants              TenantResolver
-	UserRepo             UserRepository
-	UserTokenRepo        UserTokenRepository
-	UserIdentityRepo     UserIdentityRepository
-	IdentityProviderRepo IdentityProviderRepository
-	AuthEventService     authevent.AuthEventService
-	SessionService       SessionService
-	SecuritySettingRepo  secpolicy.SecuritySettingRepository
-	MFAAuthenticator     MFAFactorAuthenticator
-	JTIDenylist          cache.JTIDenylister
-	LockoutRepo          UserLockoutRepository
-	TokenRevoker         AccessTokenRevoker
-	Minter               AccessTokenMinter
+	DB                  *gorm.DB
+	ClientRepo          ClientRepository
+	Tenants             TenantResolver
+	UserRepo            UserRepository
+	UserTokenRepo       UserTokenRepository
+	UserIdentityRepo    UserIdentityRepository
+	AuthEventService    authevent.AuthEventService
+	SessionService      SessionService
+	SecuritySettingRepo secpolicy.SecuritySettingRepository
+	MFAAuthenticator    MFAFactorAuthenticator
+	JTIDenylist         cache.JTIDenylister
+	LockoutRepo         UserLockoutRepository
+	TokenRevoker        AccessTokenRevoker
+	Minter              AccessTokenMinter
 	// Clock reads the time for expiry and lockout decisions; nil is the wall clock.
 	Clock clock.Clock
 }
@@ -130,7 +128,6 @@ func NewLoginService(d LoginServiceDeps) (LoginService, error) {
 		{"UserRepo", d.UserRepo == nil},
 		{"UserTokenRepo", d.UserTokenRepo == nil},
 		{"UserIdentityRepo", d.UserIdentityRepo == nil},
-		{"IdentityProviderRepo", d.IdentityProviderRepo == nil},
 		{"AuthEventService", d.AuthEventService == nil},
 		{"SessionService", d.SessionService == nil},
 		{"SecuritySettingRepo", d.SecuritySettingRepo == nil},
@@ -146,22 +143,21 @@ func NewLoginService(d LoginServiceDeps) (LoginService, error) {
 		}
 	}
 	return &loginService{
-		clock:                d.Clock,
-		db:                   d.DB,
-		clientRepo:           d.ClientRepo,
-		tenants:              d.Tenants,
-		userRepo:             d.UserRepo,
-		userTokenRepo:        d.UserTokenRepo,
-		userIdentityRepo:     d.UserIdentityRepo,
-		identityProviderRepo: d.IdentityProviderRepo,
-		authEventService:     d.AuthEventService,
-		sessionService:       d.SessionService,
-		securitySettingRepo:  d.SecuritySettingRepo,
-		mfaAuthenticator:     d.MFAAuthenticator,
-		jtiDenylist:          d.JTIDenylist,
-		lockoutRepo:          d.LockoutRepo,
-		tokenRevoker:         d.TokenRevoker,
-		minter:               d.Minter,
+		clock:               d.Clock,
+		db:                  d.DB,
+		clientRepo:          d.ClientRepo,
+		tenants:             d.Tenants,
+		userRepo:            d.UserRepo,
+		userTokenRepo:       d.UserTokenRepo,
+		userIdentityRepo:    d.UserIdentityRepo,
+		authEventService:    d.AuthEventService,
+		sessionService:      d.SessionService,
+		securitySettingRepo: d.SecuritySettingRepo,
+		mfaAuthenticator:    d.MFAAuthenticator,
+		jtiDenylist:         d.JTIDenylist,
+		lockoutRepo:         d.LockoutRepo,
+		tokenRevoker:        d.TokenRevoker,
+		minter:              d.Minter,
 	}, nil
 }
 

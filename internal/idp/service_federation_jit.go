@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"github.com/maintainerd/maintainerd-auth/internal/secpolicy"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"gorm.io/datatypes"
@@ -50,15 +51,12 @@ func resolveFederatedEmailVerified(idp *IdentityProvider, email string, meta Ide
 // a first-time external login. Runs inside the caller's transaction.
 func (s *federationService) provisionUser(
 	ctx context.Context,
-	tx *gorm.DB,
 	idp *IdentityProvider,
 	externalSub string,
 	email string,
 	meta IdentityMetadata,
 	clientID *int64,
 ) (*User, bool, error) {
-	txUserRepo := s.userRepo.WithTx(tx)
-	txUserIdentityRepo := s.userIdentityRepo.WithTx(tx)
 
 	// Email-collision detection uses the upstream email to find a candidate
 	// existing account. Every collision is surfaced (never merged): the broker
@@ -73,7 +71,7 @@ func (s *federationService) provisionUser(
 	var user *User
 	var isNew bool
 	if email != "" {
-		existing, err := txUserRepo.FindByEmailAndTenantID(ctx, email, idp.TenantID)
+		existing, err := s.userRepo.FindByEmailAndTenantID(ctx, email, idp.TenantID)
 		if err != nil {
 			return nil, false, apperror.NewInternal("email lookup failed", err)
 		}
@@ -132,7 +130,7 @@ func (s *federationService) provisionUser(
 		// explicitly — otherwise the insert writes a zero UUID / empty status /
 		// NULL metadata and fails the metadata NOT NULL constraint. A user vouched
 		// for by a configured, admin-enabled IdP is provisioned active.
-		username, err := availableUsername(ctx, txUserRepo, deriveUsername(meta, email), idp.TenantID)
+		username, err := availableUsername(ctx, s.userRepo, deriveUsername(meta, email), idp.TenantID)
 		if err != nil {
 			return nil, false, err
 		}
@@ -145,7 +143,7 @@ func (s *federationService) provisionUser(
 			Status:          shared.StatusActive,
 			Metadata:        datatypes.JSON([]byte("{}")),
 		}
-		created, err := txUserRepo.Create(ctx, newUser)
+		created, err := s.userRepo.Create(ctx, newUser)
 		if err != nil || created == nil {
 			// Defense in depth: the collision check above already routes an existing
 			// email to the account-link flow, so reaching a uniqueness violation here
@@ -159,7 +157,7 @@ func (s *federationService) provisionUser(
 					// the name. Never look up '' — it matched a stranger's account.
 					return nil, false, apperror.NewConflict("could not allocate a username; try again")
 				}
-				existing, lookupErr := txUserRepo.FindByEmailAndTenantID(ctx, email, idp.TenantID)
+				existing, lookupErr := s.userRepo.FindByEmailAndTenantID(ctx, email, idp.TenantID)
 				if lookupErr == nil && existing != nil && resolveFederatedEmailVerified(idp, email, meta) {
 					return nil, false, &errEmailCollision{
 						tenantID:           idp.TenantID,
@@ -179,8 +177,8 @@ func (s *federationService) provisionUser(
 		isNew = true
 
 		// Assign default role if available.
-		if defaultRole, _ := s.findDefaultRole(ctx, s.roleRepo.WithTx(tx), idp.TenantID); defaultRole != nil {
-			if err := tx.Create(&UserRole{UserRoleUUID: uuid.New(), UserID: user.UserID, RoleID: defaultRole.RoleID}).Error; err != nil {
+		if defaultRole, _ := s.findDefaultRole(ctx, s.roleRepo, idp.TenantID); defaultRole != nil {
+			if err := database.Conn(ctx, s.db).Create(&UserRole{UserRoleUUID: uuid.New(), UserID: user.UserID, RoleID: defaultRole.RoleID}).Error; err != nil {
 				return nil, false, apperror.NewInternal("failed to assign default role", err)
 			}
 		}
@@ -198,7 +196,7 @@ func (s *federationService) provisionUser(
 	if systemIDP == nil {
 		return nil, false, apperror.NewInternal("tenant has no system identity provider", nil)
 	}
-	defaultIdentity, err := txUserIdentityRepo.FindByUserIDAndIdentityProviderID(ctx, user.UserID, systemIDP.IdentityProviderID)
+	defaultIdentity, err := s.userIdentityRepo.FindByUserIDAndIdentityProviderID(ctx, user.UserID, systemIDP.IdentityProviderID)
 	if err != nil {
 		return nil, false, apperror.NewInternal("default identity lookup failed", err)
 	}
@@ -213,7 +211,7 @@ func (s *federationService) provisionUser(
 			Sub:                uuid.New().String(),
 			Metadata:           datatypes.JSON([]byte(`{}`)),
 		}
-		if _, err := txUserIdentityRepo.Create(ctx, defIdentity); err != nil {
+		if _, err := s.userIdentityRepo.Create(ctx, defIdentity); err != nil {
 			return nil, false, apperror.NewInternal("failed to create default identity", err)
 		}
 	}
@@ -234,7 +232,7 @@ func (s *federationService) provisionUser(
 		JITProvisionedAt:   &jitNow,
 		ProvisioningSource: &provisioningSource,
 	}
-	existing, created, err := txUserIdentityRepo.CreateByTenantProviderSubIfAbsent(ctx, extIdentity)
+	existing, created, err := s.userIdentityRepo.CreateByTenantProviderSubIfAbsent(ctx, extIdentity)
 	if err != nil {
 		return nil, false, apperror.NewInternal("failed to create external identity", err)
 	}

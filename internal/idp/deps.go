@@ -202,13 +202,11 @@ type SAMLSessionStore interface {
 
 type TenantRepository interface {
 	BaseRepositoryMethods[Tenant]
-	WithTx(tx *gorm.DB) TenantRepository
 	FindByUUID(ctx context.Context, uuid any, preloads ...string) (*Tenant, error)
 }
 
 type UserRepository interface {
 	BaseRepositoryMethods[User]
-	WithTx(tx *gorm.DB) UserRepository
 	FindByUUID(ctx context.Context, uuid any, preloads ...string) (*User, error)
 	FindByID(ctx context.Context, id any, preloads ...string) (*User, error)
 	FindByEmailAndTenantID(ctx context.Context, email string, tenantID int64) (*User, error)
@@ -220,7 +218,6 @@ type UserRepository interface {
 type UserIdentityRepository interface {
 	BaseRepositoryMethods[UserIdentity]
 	DeleteByID(ctx context.Context, id any) error
-	WithTx(tx *gorm.DB) UserIdentityRepository
 	FindByUserID(ctx context.Context, userID int64) ([]UserIdentity, error)
 	// FindByIdentityProviderAndSub resolves an external identity by the
 	// configured IdP that issued it. `sub` is unique only per issuer (OIDC Core
@@ -267,7 +264,6 @@ type AccessTokenMinter interface {
 
 type ClientRepository interface {
 	BaseRepositoryMethods[Client]
-	WithTx(tx *gorm.DB) ClientRepository
 	FindByUUID(ctx context.Context, uuid any, preloads ...string) (*Client, error)
 	FindByID(ctx context.Context, id any, preloads ...string) (*Client, error)
 	FindByClientIDAndIdentityProvider(ctx context.Context, clientID, identityProviderIdentifier string) (*Client, error)
@@ -283,7 +279,6 @@ type ClientRepository interface {
 
 type UserRoleRepository interface {
 	BaseRepositoryMethods[UserRole]
-	WithTx(tx *gorm.DB) UserRoleRepository
 	FindByUserID(ctx context.Context, userID int64) ([]UserRole, error)
 	FindByUserIDAndRoleID(ctx context.Context, userID, roleID int64) (*UserRole, error)
 	DeleteByUserIDAndRoleID(ctx context.Context, userID, roleID int64) error
@@ -291,7 +286,6 @@ type UserRoleRepository interface {
 
 type RoleRepository interface {
 	BaseRepositoryMethods[Role]
-	WithTx(tx *gorm.DB) RoleRepository
 	FindByUUID(ctx context.Context, uuid any, preloads ...string) (*Role, error)
 	FindByNameAndTenantID(ctx context.Context, name string, tenantID int64) (*Role, error)
 	FindPaginated(ctx context.Context, filter RoleRepositoryGetFilter) (*PaginationResult[Role], error)
@@ -301,16 +295,14 @@ type RoleRepository interface {
 // by a pending invite" so a flow cannot be deleted out from under one. Invites
 // are owned by the invite domain; this is the read-only edge idp needs.
 type RegistrationFlowInviteCounter interface {
-	WithTx(tx *gorm.DB) RegistrationFlowInviteCounter
-	CountPendingByRegistrationFlowID(registrationFlowID int64) (int64, error)
+	CountPendingByRegistrationFlowID(ctx context.Context, registrationFlowID int64) (int64, error)
 }
 
 // RolePermissionNameReader lists the permission names a role carries, so the
 // grantable-role cap can tell a self-service role from a management-plane one.
 // Permissions are owned by iam; this is the read-only edge idp needs.
 type RolePermissionNameReader interface {
-	WithTx(tx *gorm.DB) RolePermissionNameReader
-	FindPermissionNamesByRoleID(roleID int64) ([]string, error)
+	FindPermissionNamesByRoleID(ctx context.Context, roleID int64) ([]string, error)
 }
 
 func ValidateTenantAccess(actor *User, target *Tenant) error {

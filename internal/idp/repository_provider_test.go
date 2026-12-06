@@ -18,13 +18,6 @@ func TestNewIdentityProviderRepository(t *testing.T) {
 	assert.NotNil(t, repo)
 }
 
-func TestIdentityProviderRepository_WithTx(t *testing.T) {
-	gdb, _ := newMockGormDBRegex(t)
-	repo := NewIdentityProviderRepository(gdb)
-	txRepo := repo.WithTx(gdb)
-	assert.NotNil(t, txRepo)
-}
-
 func TestIdentityProviderRepository_FindByName(t *testing.T) {
 	now := time.Now()
 

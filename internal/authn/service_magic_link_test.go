@@ -120,7 +120,7 @@ func TestSendMagicLink(t *testing.T) {
 			},
 		}
 
-		svc := NewMagicLinkService(gormDB, userRepo, userTokenRepo, clientRepo, nil, &mockUserIdentityRepo{}, &mockIdentityProviderRepo{}, emailTemplateRepo, jwt.Minter{})
+		svc := NewMagicLinkService(gormDB, userRepo, userTokenRepo, clientRepo, nil, &mockUserIdentityRepo{}, emailTemplateRepo, jwt.Minter{})
 		resp, err := svc.SendMagicLink(context.Background(), emailAddr, clientID, providerID, false)
 
 		require.NoError(t, err)
@@ -141,7 +141,7 @@ func TestSendMagicLink(t *testing.T) {
 			},
 		}
 
-		svc := NewMagicLinkService(gormDB, &mockUserRepo{}, &mockUserTokenRepo{}, clientRepo, nil, &mockUserIdentityRepo{}, &mockIdentityProviderRepo{}, &mockEmailTemplateRepo{}, jwt.Minter{})
+		svc := NewMagicLinkService(gormDB, &mockUserRepo{}, &mockUserTokenRepo{}, clientRepo, nil, &mockUserIdentityRepo{}, &mockEmailTemplateRepo{}, jwt.Minter{})
 		resp, err := svc.SendMagicLink(context.Background(), emailAddr, clientID, providerID, false)
 
 		require.Error(t, err)
@@ -174,7 +174,7 @@ func TestSendMagicLink(t *testing.T) {
 			findByEmailFn: func(_ string) (*User, error) { return nil, nil },
 		}
 
-		svc := NewMagicLinkService(gormDB, userRepo, &mockUserTokenRepo{}, clientRepo, nil, &mockUserIdentityRepo{}, &mockIdentityProviderRepo{}, &mockEmailTemplateRepo{}, jwt.Minter{})
+		svc := NewMagicLinkService(gormDB, userRepo, &mockUserTokenRepo{}, clientRepo, nil, &mockUserIdentityRepo{}, &mockEmailTemplateRepo{}, jwt.Minter{})
 		resp, err := svc.SendMagicLink(context.Background(), emailAddr, clientID, providerID, false)
 
 		// AUN-006: an unknown address gets the generic success, not a 404.
@@ -210,7 +210,7 @@ func TestSendMagicLink(t *testing.T) {
 			},
 		}
 
-		svc := NewMagicLinkService(gormDB, userRepo, &mockUserTokenRepo{}, clientRepo, nil, &mockUserIdentityRepo{}, &mockIdentityProviderRepo{}, &mockEmailTemplateRepo{}, jwt.Minter{})
+		svc := NewMagicLinkService(gormDB, userRepo, &mockUserTokenRepo{}, clientRepo, nil, &mockUserIdentityRepo{}, &mockEmailTemplateRepo{}, jwt.Minter{})
 		resp, err := svc.SendMagicLink(context.Background(), emailAddr, clientID, providerID, false)
 
 		require.NoError(t, err)
@@ -235,13 +235,7 @@ func TestLoginWithMagicLink(t *testing.T) {
 		mock.ExpectBegin()
 		mock.ExpectRollback()
 
-		idpRepo := &mockIdentityProviderRepo{
-			findByIdentifierFn: func(_ string) (*IdentityProvider, error) {
-				return nil, nil
-			},
-		}
-
-		svc := NewMagicLinkService(gormDB, &mockUserRepo{}, &mockUserTokenRepo{}, &mockClientRepo{}, nil, &mockUserIdentityRepo{}, idpRepo, &mockEmailTemplateRepo{}, jwt.Minter{})
+		svc := NewMagicLinkService(gormDB, &mockUserRepo{}, &mockUserTokenRepo{}, &mockClientRepo{}, nil, &mockUserIdentityRepo{}, &mockEmailTemplateRepo{}, jwt.Minter{})
 		resp, err := svc.LoginWithMagicLink(context.Background(), token, &clientID, nil)
 
 		require.Error(t, err)
@@ -255,13 +249,7 @@ func TestLoginWithMagicLink(t *testing.T) {
 		mock.ExpectBegin()
 		mock.ExpectRollback()
 
-		idpRepo := &mockIdentityProviderRepo{
-			findByIdentifierFn: func(_ string) (*IdentityProvider, error) {
-				return nil, errors.New("db error")
-			},
-		}
-
-		svc := NewMagicLinkService(gormDB, &mockUserRepo{}, &mockUserTokenRepo{}, &mockClientRepo{}, nil, &mockUserIdentityRepo{}, idpRepo, &mockEmailTemplateRepo{}, jwt.Minter{})
+		svc := NewMagicLinkService(gormDB, &mockUserRepo{}, &mockUserTokenRepo{}, &mockClientRepo{}, nil, &mockUserIdentityRepo{}, &mockEmailTemplateRepo{}, jwt.Minter{})
 		resp, err := svc.LoginWithMagicLink(context.Background(), token, &clientID, nil)
 
 		require.Error(t, err)
@@ -275,18 +263,13 @@ func TestLoginWithMagicLink(t *testing.T) {
 		mock.ExpectBegin()
 		mock.ExpectRollback()
 
-		idpRepo := &mockIdentityProviderRepo{
-			findByIdentifierFn: func(_ string) (*IdentityProvider, error) {
-				return buildActiveIdentityProvider(), nil
-			},
-		}
 		clientRepo := &mockClientRepo{
 			findByClientIDAndIdentityProviderFn: func(_, _ string) (*Client, error) {
 				return nil, nil
 			},
 		}
 
-		svc := NewMagicLinkService(gormDB, &mockUserRepo{}, &mockUserTokenRepo{}, clientRepo, nil, &mockUserIdentityRepo{}, idpRepo, &mockEmailTemplateRepo{}, jwt.Minter{})
+		svc := NewMagicLinkService(gormDB, &mockUserRepo{}, &mockUserTokenRepo{}, clientRepo, nil, &mockUserIdentityRepo{}, &mockEmailTemplateRepo{}, jwt.Minter{})
 		resp, err := svc.LoginWithMagicLink(context.Background(), token, &clientID, nil)
 
 		require.Error(t, err)
@@ -300,11 +283,6 @@ func TestLoginWithMagicLink(t *testing.T) {
 		mock.ExpectBegin()
 		mock.ExpectRollback()
 
-		idpRepo := &mockIdentityProviderRepo{
-			findByIdentifierFn: func(_ string) (*IdentityProvider, error) {
-				return buildActiveIdentityProvider(), nil
-			},
-		}
 		clientRepo := &mockClientRepo{
 			findByClientIDAndIdentityProviderFn: func(_, _ string) (*Client, error) {
 				c := buildActiveClient()
@@ -313,7 +291,7 @@ func TestLoginWithMagicLink(t *testing.T) {
 			},
 		}
 
-		svc := NewMagicLinkService(gormDB, &mockUserRepo{}, &mockUserTokenRepo{}, clientRepo, nil, &mockUserIdentityRepo{}, idpRepo, &mockEmailTemplateRepo{}, jwt.Minter{})
+		svc := NewMagicLinkService(gormDB, &mockUserRepo{}, &mockUserTokenRepo{}, clientRepo, nil, &mockUserIdentityRepo{}, &mockEmailTemplateRepo{}, jwt.Minter{})
 		resp, err := svc.LoginWithMagicLink(context.Background(), token, &clientID, nil)
 
 		require.Error(t, err)
@@ -330,18 +308,13 @@ func TestLoginWithMagicLink(t *testing.T) {
 			WillReturnRows(sqlmock.NewRows([]string{"user_token_id", "user_token_uuid", "user_id", "token_type", "token", "expires_at", "is_revoked", "ip_address", "user_agent", "last_used_at", "idle_timeout_seconds", "absolute_expires_at", "created_at", "updated_at"}))
 		mock.ExpectRollback()
 
-		idpRepo := &mockIdentityProviderRepo{
-			findByIdentifierFn: func(_ string) (*IdentityProvider, error) {
-				return buildActiveIdentityProvider(), nil
-			},
-		}
 		clientRepo := &mockClientRepo{
 			findByClientIDAndIdentityProviderFn: func(_, _ string) (*Client, error) {
 				return buildActiveClient(), nil
 			},
 		}
 
-		svc := NewMagicLinkService(gormDB, &mockUserRepo{}, &mockUserTokenRepo{}, clientRepo, nil, &mockUserIdentityRepo{}, idpRepo, &mockEmailTemplateRepo{}, jwt.Minter{})
+		svc := NewMagicLinkService(gormDB, &mockUserRepo{}, &mockUserTokenRepo{}, clientRepo, nil, &mockUserIdentityRepo{}, &mockEmailTemplateRepo{}, jwt.Minter{})
 		resp, err := svc.LoginWithMagicLink(context.Background(), token, &clientID, nil)
 
 		require.Error(t, err)
@@ -360,18 +333,13 @@ func TestLoginWithMagicLink(t *testing.T) {
 				AddRow(1, uuid.New(), 1, "user:magic_link", tokenHash, pastTime, false, nil, nil, nil, nil, nil, time.Now(), time.Now()))
 		mock.ExpectRollback()
 
-		idpRepo := &mockIdentityProviderRepo{
-			findByIdentifierFn: func(_ string) (*IdentityProvider, error) {
-				return buildActiveIdentityProvider(), nil
-			},
-		}
 		clientRepo := &mockClientRepo{
 			findByClientIDAndIdentityProviderFn: func(_, _ string) (*Client, error) {
 				return buildActiveClient(), nil
 			},
 		}
 
-		svc := NewMagicLinkService(gormDB, &mockUserRepo{}, &mockUserTokenRepo{}, clientRepo, nil, &mockUserIdentityRepo{}, idpRepo, &mockEmailTemplateRepo{}, jwt.Minter{})
+		svc := NewMagicLinkService(gormDB, &mockUserRepo{}, &mockUserTokenRepo{}, clientRepo, nil, &mockUserIdentityRepo{}, &mockEmailTemplateRepo{}, jwt.Minter{})
 		resp, err := svc.LoginWithMagicLink(context.Background(), token, &clientID, nil)
 
 		require.Error(t, err)
@@ -391,11 +359,6 @@ func TestLoginWithMagicLink(t *testing.T) {
 				AddRow(1, uuid.New(), userID, "user:magic_link", tokenHash, futureTime, false, nil, nil, nil, nil, nil, time.Now(), time.Now()))
 		mock.ExpectRollback()
 
-		idpRepo := &mockIdentityProviderRepo{
-			findByIdentifierFn: func(_ string) (*IdentityProvider, error) {
-				return buildActiveIdentityProvider(), nil
-			},
-		}
 		clientRepo := &mockClientRepo{
 			findByClientIDAndIdentityProviderFn: func(_, _ string) (*Client, error) {
 				return buildActiveClient(), nil
@@ -407,7 +370,7 @@ func TestLoginWithMagicLink(t *testing.T) {
 			},
 		}
 
-		svc := NewMagicLinkService(gormDB, userRepo, &mockUserTokenRepo{}, clientRepo, nil, &mockUserIdentityRepo{}, idpRepo, &mockEmailTemplateRepo{}, jwt.Minter{})
+		svc := NewMagicLinkService(gormDB, userRepo, &mockUserTokenRepo{}, clientRepo, nil, &mockUserIdentityRepo{}, &mockEmailTemplateRepo{}, jwt.Minter{})
 		resp, err := svc.LoginWithMagicLink(context.Background(), token, &clientID, nil)
 
 		require.Error(t, err)
@@ -427,11 +390,6 @@ func TestLoginWithMagicLink(t *testing.T) {
 				AddRow(1, uuid.New(), userID, "user:magic_link", tokenHash, futureTime, false, nil, nil, nil, nil, nil, time.Now(), time.Now()))
 		mock.ExpectRollback()
 
-		idpRepo := &mockIdentityProviderRepo{
-			findByIdentifierFn: func(_ string) (*IdentityProvider, error) {
-				return buildActiveIdentityProvider(), nil
-			},
-		}
 		clientRepo := &mockClientRepo{
 			findByClientIDAndIdentityProviderFn: func(_, _ string) (*Client, error) {
 				return buildActiveClient(), nil
@@ -448,7 +406,7 @@ func TestLoginWithMagicLink(t *testing.T) {
 			},
 		}
 
-		svc := NewMagicLinkService(gormDB, userRepo, &mockUserTokenRepo{}, clientRepo, nil, userIdentityRepo, idpRepo, &mockEmailTemplateRepo{}, jwt.Minter{})
+		svc := NewMagicLinkService(gormDB, userRepo, &mockUserTokenRepo{}, clientRepo, nil, userIdentityRepo, &mockEmailTemplateRepo{}, jwt.Minter{})
 		resp, err := svc.LoginWithMagicLink(context.Background(), token, &clientID, nil)
 
 		require.Error(t, err)
@@ -470,11 +428,6 @@ func TestLoginWithMagicLink(t *testing.T) {
 				AddRow(1, uuid.New(), userID, "user:magic_link", tokenHash, futureTime, false, nil, nil, nil, nil, nil, time.Now(), time.Now()))
 		mock.ExpectCommit()
 
-		idpRepo := &mockIdentityProviderRepo{
-			findByIdentifierFn: func(_ string) (*IdentityProvider, error) {
-				return buildActiveIdentityProvider(), nil
-			},
-		}
 		clientRepo := &mockClientRepo{
 			findByClientIDAndIdentityProviderFn: func(_, _ string) (*Client, error) {
 				return buildActiveClient(), nil
@@ -497,7 +450,7 @@ func TestLoginWithMagicLink(t *testing.T) {
 			},
 		}
 
-		svc := NewMagicLinkService(gormDB, userRepo, userTokenRepo, clientRepo, nil, userIdentityRepo, idpRepo, &mockEmailTemplateRepo{}, jwt.Minter{})
+		svc := NewMagicLinkService(gormDB, userRepo, userTokenRepo, clientRepo, nil, userIdentityRepo, &mockEmailTemplateRepo{}, jwt.Minter{})
 		svc.SetLoginCoordinator(&mockMagicLinkLoginCoordinator{
 			challengeFn: func(gotUser *User, tenantID int64) (*LoginResponseDTO, error) {
 				assert.Equal(t, userID, gotUser.UserID)
@@ -544,7 +497,7 @@ func TestSendMagicLink_DisabledForClient(t *testing.T) {
 		},
 	}
 
-	svc := NewMagicLinkService(gormDB, &mockUserRepo{}, &mockUserTokenRepo{}, clientRepo, nil, &mockUserIdentityRepo{}, &mockIdentityProviderRepo{}, &mockEmailTemplateRepo{}, jwt.Minter{})
+	svc := NewMagicLinkService(gormDB, &mockUserRepo{}, &mockUserTokenRepo{}, clientRepo, nil, &mockUserIdentityRepo{}, &mockEmailTemplateRepo{}, jwt.Minter{})
 	_, err := svc.SendMagicLink(context.Background(), "user@example.com", strPtr("test-client"), nil, false)
 
 	require.Error(t, err)
@@ -571,7 +524,7 @@ func TestSendMagicLink_DisabledStillAllowsInternalCaller(t *testing.T) {
 		findByEmailAndTenantIDFn: func(_ string, _ int64) (*User, error) { return nil, nil },
 	}
 
-	svc := NewMagicLinkService(gormDB, userRepo, &mockUserTokenRepo{}, clientRepo, nil, &mockUserIdentityRepo{}, &mockIdentityProviderRepo{}, &mockEmailTemplateRepo{}, jwt.Minter{})
+	svc := NewMagicLinkService(gormDB, userRepo, &mockUserTokenRepo{}, clientRepo, nil, &mockUserIdentityRepo{}, &mockEmailTemplateRepo{}, jwt.Minter{})
 	_, err := svc.SendMagicLink(context.Background(), "user@example.com", strPtr("test-client"), nil, true)
 
 	// Passes the gate and fails later on the missing user, not on the toggle.
@@ -623,7 +576,7 @@ func TestSendMagicLink_DefaultClient(t *testing.T) {
 		},
 	}
 
-	svc := NewMagicLinkService(gormDB, userRepo, userTokenRepo, clientRepo, nil, &mockUserIdentityRepo{}, &mockIdentityProviderRepo{}, emailTemplateRepo, jwt.Minter{})
+	svc := NewMagicLinkService(gormDB, userRepo, userTokenRepo, clientRepo, nil, &mockUserIdentityRepo{}, emailTemplateRepo, jwt.Minter{})
 	resp, err := svc.SendMagicLink(context.Background(), emailAddr, nil, nil, false)
 
 	require.NoError(t, err)
@@ -672,7 +625,7 @@ func TestSendMagicLink_ExistingTokensError(t *testing.T) {
 		},
 	}
 
-	svc := NewMagicLinkService(gormDB, userRepo, userTokenRepo, clientRepo, nil, &mockUserIdentityRepo{}, &mockIdentityProviderRepo{}, &mockEmailTemplateRepo{}, jwt.Minter{})
+	svc := NewMagicLinkService(gormDB, userRepo, userTokenRepo, clientRepo, nil, &mockUserIdentityRepo{}, &mockEmailTemplateRepo{}, jwt.Minter{})
 	resp, err := svc.SendMagicLink(context.Background(), emailAddr, clientID, providerID, false)
 
 	require.Error(t, err)
@@ -723,7 +676,7 @@ func TestSendMagicLink_RevokeError(t *testing.T) {
 		},
 	}
 
-	svc := NewMagicLinkService(gormDB, userRepo, userTokenRepo, clientRepo, nil, &mockUserIdentityRepo{}, &mockIdentityProviderRepo{}, &mockEmailTemplateRepo{}, jwt.Minter{})
+	svc := NewMagicLinkService(gormDB, userRepo, userTokenRepo, clientRepo, nil, &mockUserIdentityRepo{}, &mockEmailTemplateRepo{}, jwt.Minter{})
 	resp, err := svc.SendMagicLink(context.Background(), emailAddr, clientID, providerID, false)
 
 	require.Error(t, err)
@@ -770,7 +723,7 @@ func TestSendMagicLink_TokenCreateError(t *testing.T) {
 		createFn:                   func(_ *UserToken) (*UserToken, error) { return nil, errors.New("create error") },
 	}
 
-	svc := NewMagicLinkService(gormDB, userRepo, userTokenRepo, clientRepo, nil, &mockUserIdentityRepo{}, &mockIdentityProviderRepo{}, &mockEmailTemplateRepo{}, jwt.Minter{})
+	svc := NewMagicLinkService(gormDB, userRepo, userTokenRepo, clientRepo, nil, &mockUserIdentityRepo{}, &mockEmailTemplateRepo{}, jwt.Minter{})
 	resp, err := svc.SendMagicLink(context.Background(), emailAddr, clientID, providerID, false)
 
 	require.Error(t, err)
@@ -830,7 +783,7 @@ func TestSendMagicLink_Internal(t *testing.T) {
 		},
 	}
 
-	svc := NewMagicLinkService(gormDB, userRepo, userTokenRepo, clientRepo, nil, &mockUserIdentityRepo{}, &mockIdentityProviderRepo{}, emailTemplateRepo, jwt.Minter{})
+	svc := NewMagicLinkService(gormDB, userRepo, userTokenRepo, clientRepo, nil, &mockUserIdentityRepo{}, emailTemplateRepo, jwt.Minter{})
 	resp, err := svc.SendMagicLink(context.Background(), emailAddr, clientID, providerID, true)
 
 	require.NoError(t, err)
@@ -887,7 +840,7 @@ func TestSendMagicLink_TemplateFindByNameError(t *testing.T) {
 		},
 	}
 
-	svc := NewMagicLinkService(gormDB, userRepo, userTokenRepo, clientRepo, nil, &mockUserIdentityRepo{}, &mockIdentityProviderRepo{}, emailTemplateRepo, jwt.Minter{})
+	svc := NewMagicLinkService(gormDB, userRepo, userTokenRepo, clientRepo, nil, &mockUserIdentityRepo{}, emailTemplateRepo, jwt.Minter{})
 	resp, err := svc.SendMagicLink(context.Background(), emailAddr, clientID, providerID, false)
 
 	require.NoError(t, err)
@@ -946,7 +899,7 @@ func TestSendMagicLink_TemplateParseError(t *testing.T) {
 		},
 	}
 
-	svc := NewMagicLinkService(gormDB, userRepo, userTokenRepo, clientRepo, nil, &mockUserIdentityRepo{}, &mockIdentityProviderRepo{}, emailTemplateRepo, jwt.Minter{})
+	svc := NewMagicLinkService(gormDB, userRepo, userTokenRepo, clientRepo, nil, &mockUserIdentityRepo{}, emailTemplateRepo, jwt.Minter{})
 	resp, err := svc.SendMagicLink(context.Background(), emailAddr, clientID, providerID, false)
 
 	require.NoError(t, err)
@@ -1005,7 +958,7 @@ func TestSendMagicLink_TemplateExecuteError(t *testing.T) {
 		},
 	}
 
-	svc := NewMagicLinkService(gormDB, userRepo, userTokenRepo, clientRepo, nil, &mockUserIdentityRepo{}, &mockIdentityProviderRepo{}, emailTemplateRepo, jwt.Minter{})
+	svc := NewMagicLinkService(gormDB, userRepo, userTokenRepo, clientRepo, nil, &mockUserIdentityRepo{}, emailTemplateRepo, jwt.Minter{})
 	resp, err := svc.SendMagicLink(context.Background(), emailAddr, clientID, providerID, false)
 
 	require.NoError(t, err)
@@ -1066,7 +1019,7 @@ func TestSendMagicLink_PlaintextParseError(t *testing.T) {
 		},
 	}
 
-	svc := NewMagicLinkService(gormDB, userRepo, userTokenRepo, clientRepo, nil, &mockUserIdentityRepo{}, &mockIdentityProviderRepo{}, emailTemplateRepo, jwt.Minter{})
+	svc := NewMagicLinkService(gormDB, userRepo, userTokenRepo, clientRepo, nil, &mockUserIdentityRepo{}, emailTemplateRepo, jwt.Minter{})
 	resp, err := svc.SendMagicLink(context.Background(), emailAddr, clientID, providerID, false)
 
 	require.NoError(t, err)
@@ -1127,7 +1080,7 @@ func TestSendMagicLink_PlaintextExecuteError(t *testing.T) {
 		},
 	}
 
-	svc := NewMagicLinkService(gormDB, userRepo, userTokenRepo, clientRepo, nil, &mockUserIdentityRepo{}, &mockIdentityProviderRepo{}, emailTemplateRepo, jwt.Minter{})
+	svc := NewMagicLinkService(gormDB, userRepo, userTokenRepo, clientRepo, nil, &mockUserIdentityRepo{}, emailTemplateRepo, jwt.Minter{})
 	resp, err := svc.SendMagicLink(context.Background(), emailAddr, clientID, providerID, false)
 
 	require.NoError(t, err)
@@ -1152,18 +1105,13 @@ func TestLoginWithMagicLink_TokenQueryError(t *testing.T) {
 		WillReturnError(errors.New("db error"))
 	mock.ExpectRollback()
 
-	idpRepo := &mockIdentityProviderRepo{
-		findByIdentifierFn: func(_ string) (*IdentityProvider, error) {
-			return buildActiveIdentityProvider(), nil
-		},
-	}
 	clientRepo := &mockClientRepo{
 		findByClientIDAndIdentityProviderFn: func(_, _ string) (*Client, error) {
 			return buildActiveClient(), nil
 		},
 	}
 
-	svc := NewMagicLinkService(gormDB, &mockUserRepo{}, &mockUserTokenRepo{}, clientRepo, nil, &mockUserIdentityRepo{}, idpRepo, &mockEmailTemplateRepo{}, jwt.Minter{})
+	svc := NewMagicLinkService(gormDB, &mockUserRepo{}, &mockUserTokenRepo{}, clientRepo, nil, &mockUserIdentityRepo{}, &mockEmailTemplateRepo{}, jwt.Minter{})
 	resp, err := svc.LoginWithMagicLink(context.Background(), token, &clientID, nil)
 
 	require.Error(t, err)
@@ -1191,11 +1139,6 @@ func TestLoginWithMagicLink_UserIdentityNotFound(t *testing.T) {
 			AddRow(1, uuid.New(), userID, "user:magic_link", tokenHash, futureTime, false, nil, nil, nil, nil, nil, time.Now(), time.Now()))
 	mock.ExpectRollback()
 
-	idpRepo := &mockIdentityProviderRepo{
-		findByIdentifierFn: func(_ string) (*IdentityProvider, error) {
-			return buildActiveIdentityProvider(), nil
-		},
-	}
 	clientRepo := &mockClientRepo{
 		findByClientIDAndIdentityProviderFn: func(_, _ string) (*Client, error) {
 			return buildActiveClient(), nil
@@ -1212,7 +1155,7 @@ func TestLoginWithMagicLink_UserIdentityNotFound(t *testing.T) {
 		},
 	}
 
-	svc := NewMagicLinkService(gormDB, userRepo, &mockUserTokenRepo{}, clientRepo, nil, userIdentityRepo, idpRepo, &mockEmailTemplateRepo{}, jwt.Minter{})
+	svc := NewMagicLinkService(gormDB, userRepo, &mockUserTokenRepo{}, clientRepo, nil, userIdentityRepo, &mockEmailTemplateRepo{}, jwt.Minter{})
 	resp, err := svc.LoginWithMagicLink(context.Background(), token, &clientID, nil)
 
 	require.Error(t, err)
@@ -1240,11 +1183,6 @@ func TestLoginWithMagicLink_ExistingTokensError(t *testing.T) {
 			AddRow(1, uuid.New(), userID, "user:magic_link", tokenHash, futureTime, false, nil, nil, nil, nil, nil, time.Now(), time.Now()))
 	mock.ExpectRollback()
 
-	idpRepo := &mockIdentityProviderRepo{
-		findByIdentifierFn: func(_ string) (*IdentityProvider, error) {
-			return buildActiveIdentityProvider(), nil
-		},
-	}
 	clientRepo := &mockClientRepo{
 		findByClientIDAndIdentityProviderFn: func(_, _ string) (*Client, error) {
 			return buildActiveClient(), nil
@@ -1266,7 +1204,7 @@ func TestLoginWithMagicLink_ExistingTokensError(t *testing.T) {
 		},
 	}
 
-	svc := NewMagicLinkService(gormDB, userRepo, userTokenRepo, clientRepo, nil, userIdentityRepo, idpRepo, &mockEmailTemplateRepo{}, jwt.Minter{})
+	svc := NewMagicLinkService(gormDB, userRepo, userTokenRepo, clientRepo, nil, userIdentityRepo, &mockEmailTemplateRepo{}, jwt.Minter{})
 	resp, err := svc.LoginWithMagicLink(context.Background(), token, &clientID, nil)
 
 	require.Error(t, err)
@@ -1294,11 +1232,6 @@ func TestLoginWithMagicLink_RevokeByUUIDError(t *testing.T) {
 			AddRow(1, uuid.New(), userID, "user:magic_link", tokenHash, futureTime, false, nil, nil, nil, nil, nil, time.Now(), time.Now()))
 	mock.ExpectRollback()
 
-	idpRepo := &mockIdentityProviderRepo{
-		findByIdentifierFn: func(_ string) (*IdentityProvider, error) {
-			return buildActiveIdentityProvider(), nil
-		},
-	}
 	clientRepo := &mockClientRepo{
 		findByClientIDAndIdentityProviderFn: func(_, _ string) (*Client, error) {
 			return buildActiveClient(), nil
@@ -1323,7 +1256,7 @@ func TestLoginWithMagicLink_RevokeByUUIDError(t *testing.T) {
 		},
 	}
 
-	svc := NewMagicLinkService(gormDB, userRepo, userTokenRepo, clientRepo, nil, userIdentityRepo, idpRepo, &mockEmailTemplateRepo{}, jwt.Minter{})
+	svc := NewMagicLinkService(gormDB, userRepo, userTokenRepo, clientRepo, nil, userIdentityRepo, &mockEmailTemplateRepo{}, jwt.Minter{})
 	resp, err := svc.LoginWithMagicLink(context.Background(), token, &clientID, nil)
 
 	require.Error(t, err)
@@ -1360,7 +1293,7 @@ func TestLoginWithMagicLink_AlreadySpentByConcurrentRequest(t *testing.T) {
 	}
 	userTokenRepo := &mockUserTokenRepo{consumeByUUIDFn: func(uuid.UUID) (bool, error) { return false, nil }}
 
-	svc := NewMagicLinkService(gormDB, userRepo, userTokenRepo, clientRepo, nil, userIdentityRepo, &mockIdentityProviderRepo{}, &mockEmailTemplateRepo{}, jwt.Minter{})
+	svc := NewMagicLinkService(gormDB, userRepo, userTokenRepo, clientRepo, nil, userIdentityRepo, &mockEmailTemplateRepo{}, jwt.Minter{})
 	resp, err := svc.LoginWithMagicLink(context.Background(), token, &clientID, nil)
 
 	require.Error(t, err)
@@ -1395,11 +1328,6 @@ func TestLoginWithMagicLink_GenerateTokenResponseError(t *testing.T) {
 			AddRow(1, uuid.New(), userID, "user:magic_link", tokenHash, futureTime, false, nil, nil, nil, nil, nil, time.Now(), time.Now()))
 	mock.ExpectCommit()
 
-	idpRepo := &mockIdentityProviderRepo{
-		findByIdentifierFn: func(_ string) (*IdentityProvider, error) {
-			return buildActiveIdentityProvider(), nil
-		},
-	}
 	clientRepo := &mockClientRepo{
 		findByClientIDAndIdentityProviderFn: func(_, _ string) (*Client, error) {
 			return buildActiveClient(), nil
@@ -1419,7 +1347,7 @@ func TestLoginWithMagicLink_GenerateTokenResponseError(t *testing.T) {
 		findByUserIDAndTokenTypeFn: func(_ int64, _ string) ([]UserToken, error) { return nil, nil },
 	}
 
-	svc := NewMagicLinkService(gormDB, userRepo, userTokenRepo, clientRepo, nil, userIdentityRepo, idpRepo, &mockEmailTemplateRepo{}, jwt.Minter{})
+	svc := NewMagicLinkService(gormDB, userRepo, userTokenRepo, clientRepo, nil, userIdentityRepo, &mockEmailTemplateRepo{}, jwt.Minter{})
 	resp, err := svc.LoginWithMagicLink(context.Background(), token, &clientID, nil)
 
 	require.Error(t, err)
@@ -1479,7 +1407,7 @@ func TestSendMagicLink_SignedURLError(t *testing.T) {
 		},
 	}
 
-	svc := NewMagicLinkService(gormDB, userRepo, userTokenRepo, clientRepo, nil, &mockUserIdentityRepo{}, &mockIdentityProviderRepo{}, emailTemplateRepo, jwt.Minter{})
+	svc := NewMagicLinkService(gormDB, userRepo, userTokenRepo, clientRepo, nil, &mockUserIdentityRepo{}, emailTemplateRepo, jwt.Minter{})
 	resp, err := svc.SendMagicLink(context.Background(), emailAddr, clientID, providerID, false)
 
 	require.NoError(t, err)
@@ -1541,7 +1469,7 @@ func TestSendMagicLink_ConvertToFrontendURLError(t *testing.T) {
 		},
 	}
 
-	svc := NewMagicLinkService(gormDB, userRepo, userTokenRepo, clientRepo, nil, &mockUserIdentityRepo{}, &mockIdentityProviderRepo{}, emailTemplateRepo, jwt.Minter{})
+	svc := NewMagicLinkService(gormDB, userRepo, userTokenRepo, clientRepo, nil, &mockUserIdentityRepo{}, emailTemplateRepo, jwt.Minter{})
 	resp, err := svc.SendMagicLink(context.Background(), emailAddr, clientID, providerID, false)
 
 	require.NoError(t, err)
@@ -1565,11 +1493,6 @@ func TestLoginWithMagicLink_UpdateByIDError(t *testing.T) {
 			AddRow(1, uuid.New(), userID, "user:magic_link", tokenHash, futureTime, false, nil, nil, nil, nil, nil, time.Now(), time.Now()))
 	mock.ExpectRollback()
 
-	idpRepo := &mockIdentityProviderRepo{
-		findByIdentifierFn: func(_ string) (*IdentityProvider, error) {
-			return buildActiveIdentityProvider(), nil
-		},
-	}
 	clientRepo := &mockClientRepo{
 		findByClientIDAndIdentityProviderFn: func(_, _ string) (*Client, error) {
 			return buildActiveClient(), nil
@@ -1592,7 +1515,7 @@ func TestLoginWithMagicLink_UpdateByIDError(t *testing.T) {
 		findByUserIDAndTokenTypeFn: func(_ int64, _ string) ([]UserToken, error) { return nil, nil },
 	}
 
-	svc := NewMagicLinkService(gormDB, userRepo, userTokenRepo, clientRepo, nil, userIdentityRepo, idpRepo, &mockEmailTemplateRepo{}, jwt.Minter{})
+	svc := NewMagicLinkService(gormDB, userRepo, userTokenRepo, clientRepo, nil, userIdentityRepo, &mockEmailTemplateRepo{}, jwt.Minter{})
 	resp, err := svc.LoginWithMagicLink(context.Background(), token, &clientID, nil)
 
 	require.Error(t, err)
@@ -1631,7 +1554,7 @@ func TestSendMagicLink_FindByEmailError(t *testing.T) {
 		},
 	}
 
-	svc := NewMagicLinkService(gormDB, userRepo, &mockUserTokenRepo{}, clientRepo, nil, &mockUserIdentityRepo{}, &mockIdentityProviderRepo{}, &mockEmailTemplateRepo{}, jwt.Minter{})
+	svc := NewMagicLinkService(gormDB, userRepo, &mockUserTokenRepo{}, clientRepo, nil, &mockUserIdentityRepo{}, &mockEmailTemplateRepo{}, jwt.Minter{})
 	resp, err := svc.SendMagicLink(context.Background(), emailAddr, clientID, providerID, false)
 
 	require.Error(t, err)

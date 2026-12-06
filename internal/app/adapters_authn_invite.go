@@ -8,26 +8,22 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/authn"
 	"github.com/maintainerd/maintainerd-auth/internal/idp"
 	"github.com/maintainerd/maintainerd-auth/internal/invite"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"gorm.io/gorm"
 )
 
 // ---------------------------------------------------------------------------
-// authn.RegistrationFlowRoleRepository adapter — wraps idp.RegistrationFlowRoleRepository
+// authn.RegistrationFlowRoleRepository adapter — wraps idp.RegistrationFlowRepository
 // ---------------------------------------------------------------------------
 
 type authnRegistrationFlowRoleRepoAdapter struct {
-	repo     idp.RegistrationFlowRoleRepository
 	flowRepo idp.RegistrationFlowRepository
 	db       *gorm.DB
 }
 
-func newAuthnRegistrationFlowRoleRepoAdapter(db *gorm.DB, repo idp.RegistrationFlowRoleRepository, flowRepo idp.RegistrationFlowRepository) authn.RegistrationFlowRoleRepository {
-	return &authnRegistrationFlowRoleRepoAdapter{repo: repo, flowRepo: flowRepo, db: db}
-}
-
-func (a *authnRegistrationFlowRoleRepoAdapter) WithTx(tx *gorm.DB) authn.RegistrationFlowRoleRepository {
-	return &authnRegistrationFlowRoleRepoAdapter{repo: a.repo.WithTx(tx), flowRepo: a.flowRepo.WithTx(tx), db: tx}
+func newAuthnRegistrationFlowRoleRepoAdapter(db *gorm.DB, flowRepo idp.RegistrationFlowRepository) authn.RegistrationFlowRoleRepository {
+	return &authnRegistrationFlowRoleRepoAdapter{flowRepo: flowRepo, db: db}
 }
 
 func (a *authnRegistrationFlowRoleRepoAdapter) FindByID(ctx context.Context, registrationFlowID int64) (*authn.RegistrationFlow, error) {
@@ -71,7 +67,7 @@ func (a *authnRegistrationFlowRoleRepoAdapter) FindGrantableRoleIDsByRegistratio
 		Name   string
 	}
 	var rows []roleRow
-	if err := a.db.
+	if err := database.Conn(ctx, a.db).
 		Table("registration_flow_roles AS rfr").
 		Select("r.role_id AS role_id, r.name AS name").
 		Joins("JOIN roles r ON r.role_id = rfr.role_id").
@@ -88,7 +84,7 @@ func (a *authnRegistrationFlowRoleRepoAdapter) FindGrantableRoleIDsByRegistratio
 	ids := make([]int64, 0, len(rows))
 	for _, row := range rows {
 		var permNames []string
-		if err := a.db.
+		if err := database.Conn(ctx, a.db).
 			Table("role_permissions AS rp").
 			Joins("JOIN permissions p ON p.permission_id = rp.permission_id").
 			Where("rp.role_id = ? AND p.deleted_at IS NULL", row.RoleID).

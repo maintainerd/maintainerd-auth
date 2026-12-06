@@ -10,7 +10,6 @@ import (
 
 type RegistrationFlowRoleRepository interface {
 	BaseRepositoryMethods[RegistrationFlowRole]
-	WithTx(tx *gorm.DB) RegistrationFlowRoleRepository
 	FindByRegistrationFlowID(ctx context.Context, registrationFlowID int64) ([]RegistrationFlowRole, error)
 	FindByRegistrationFlowIDPaginated(ctx context.Context, registrationFlowID int64, page, limit int) (*PaginationResult[RegistrationFlowRole], error)
 	DeleteByRegistrationFlowIDAndRoleID(ctx context.Context, registrationFlowID, roleID int64) error
@@ -28,15 +27,9 @@ func NewRegistrationFlowRoleRepository(db *gorm.DB) RegistrationFlowRoleReposito
 	}
 }
 
-func (r *registrationFlowRoleRepository) WithTx(tx *gorm.DB) RegistrationFlowRoleRepository {
-	return &registrationFlowRoleRepository{
-		BaseRepository: r.BaseRepository.WithTx(tx),
-	}
-}
-
 func (r *registrationFlowRoleRepository) FindByRegistrationFlowID(ctx context.Context, registrationFlowID int64) ([]RegistrationFlowRole, error) {
 	var registrationFlowRoles []RegistrationFlowRole
-	err := r.DB().WithContext(ctx).Where("registration_flow_id = ?", registrationFlowID).Preload("Role").Find(&registrationFlowRoles).Error
+	err := r.Conn(ctx).Where("registration_flow_id = ?", registrationFlowID).Preload("Role").Find(&registrationFlowRoles).Error
 	if err != nil {
 		return nil, err
 	}
@@ -44,7 +37,7 @@ func (r *registrationFlowRoleRepository) FindByRegistrationFlowID(ctx context.Co
 }
 
 func (r *registrationFlowRoleRepository) FindByRegistrationFlowIDPaginated(ctx context.Context, registrationFlowID int64, page, limit int) (*PaginationResult[RegistrationFlowRole], error) {
-	query := r.DB().WithContext(ctx).
+	query := r.Conn(ctx).
 		Model(&RegistrationFlowRole{}).
 		Where("registration_flow_id = ?", registrationFlowID).
 		Order("registration_flow_role_id ASC").
@@ -54,7 +47,7 @@ func (r *registrationFlowRoleRepository) FindByRegistrationFlowIDPaginated(ctx c
 }
 
 func (r *registrationFlowRoleRepository) DeleteByRegistrationFlowIDAndRoleID(ctx context.Context, registrationFlowID, roleID int64) error {
-	return r.DB().WithContext(ctx).Where("registration_flow_id = ? AND role_id = ?", registrationFlowID, roleID).Delete(&RegistrationFlowRole{}).Error
+	return r.Conn(ctx).Where("registration_flow_id = ? AND role_id = ?", registrationFlowID, roleID).Delete(&RegistrationFlowRole{}).Error
 }
 
 // DeleteByRegistrationFlowID clears a flow's entire role membership. Needed on
@@ -62,12 +55,12 @@ func (r *registrationFlowRoleRepository) DeleteByRegistrationFlowIDAndRoleID(ctx
 // fire the ON DELETE CASCADE on registration_flow_roles, so the children would
 // otherwise outlive the parent.
 func (r *registrationFlowRoleRepository) DeleteByRegistrationFlowID(ctx context.Context, registrationFlowID int64) error {
-	return r.DB().WithContext(ctx).Where("registration_flow_id = ?", registrationFlowID).Delete(&RegistrationFlowRole{}).Error
+	return r.Conn(ctx).Where("registration_flow_id = ?", registrationFlowID).Delete(&RegistrationFlowRole{}).Error
 }
 
 func (r *registrationFlowRoleRepository) FindByRegistrationFlowIDAndRoleID(ctx context.Context, registrationFlowID, roleID int64) (*RegistrationFlowRole, error) {
 	var registrationFlowRole RegistrationFlowRole
-	err := r.DB().WithContext(ctx).Where("registration_flow_id = ? AND role_id = ?", registrationFlowID, roleID).First(&registrationFlowRole).Error
+	err := r.Conn(ctx).Where("registration_flow_id = ? AND role_id = ?", registrationFlowID, roleID).First(&registrationFlowRole).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, nil

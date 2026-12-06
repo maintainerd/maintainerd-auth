@@ -18,7 +18,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
-	"gorm.io/gorm"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 )
 
 const samlExchangeCodeTTL = 60 * time.Second
@@ -256,24 +256,22 @@ func (s *federationService) finishSAMLSSO(ctx context.Context, idp *IdentityProv
 	var user *User
 	var isNew bool
 
-	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		txUserIdentityRepo := s.userIdentityRepo.WithTx(tx)
-		txUserRepo := s.userRepo.WithTx(tx)
+	err = database.RunInTx(ctx, s.db, func(ctx context.Context) error {
 
-		existing, txErr := txUserIdentityRepo.FindByIdentityProviderAndSub(ctx, idp.TenantID, idp.IdentityProviderID, externalSub)
+		existing, txErr := s.userIdentityRepo.FindByIdentityProviderAndSub(ctx, idp.TenantID, idp.IdentityProviderID, externalSub)
 		if txErr != nil {
 			return apperror.NewInternal("identity lookup failed", txErr)
 		}
 
 		if existing != nil {
-			user, txErr = txUserRepo.FindByID(ctx, existing.UserID)
+			user, txErr = s.userRepo.FindByID(ctx, existing.UserID)
 			if txErr != nil || user == nil {
 				return apperror.NewInternal("user lookup failed", txErr)
 			}
 			if txErr = assertUserCanAuthenticate(user); txErr != nil {
 				return txErr
 			}
-			_ = s.refreshMetadata(tx, existing, meta)
+			_ = s.refreshMetadata(ctx, existing, meta)
 		} else {
 			// JIT is enforced inside provisionUser (single source of truth), which
 			// runs the email-collision check FIRST — so a SAML user whose email
@@ -281,7 +279,7 @@ func (s *federationService) finishSAMLSSO(ctx context.Context, idp *IdentityProv
 			// (handleEmailCollision below) instead of being refused by a premature
 			// JIT check when JIT is off. provisionUser still refuses a genuinely new
 			// user when JIT is disabled.
-			user, isNew, txErr = s.provisionUser(ctx, tx, idp, externalSub, email, meta, &client.ClientID)
+			user, isNew, txErr = s.provisionUser(ctx, idp, externalSub, email, meta, &client.ClientID)
 			if txErr != nil {
 				return txErr
 			}

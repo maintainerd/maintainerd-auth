@@ -26,6 +26,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
@@ -58,10 +59,6 @@ type mockFederationUserIdentityRepo struct {
 	createFn                         func(*UserIdentity) (*UserIdentity, error)
 	createIfAbsentFn                 func(*UserIdentity) (*UserIdentity, bool, error)
 	deleteByIDFn                     func(any) error
-}
-
-func (m *mockFederationUserIdentityRepo) WithTx(_ *gorm.DB) UserIdentityRepository {
-	return m
 }
 
 func (m *mockFederationUserIdentityRepo) FindByUserID(_ context.Context, userID int64) ([]UserIdentity, error) {
@@ -393,7 +390,8 @@ func TestFederationServiceProvisionUser_UnverifiedEmailCollisionRefusesLink(t *t
 		roleRepo:         &mockRoleRepo{},
 	}
 
-	user, isNew, err := svc.provisionUser(context.Background(), gormDB, &IdentityProvider{
+	svc.db = gormDB
+	user, isNew, err := svc.provisionUser(context.Background(), &IdentityProvider{
 		IdentityProviderID:   10,
 		TenantID:             20,
 		Provider:             "auth0",
@@ -434,7 +432,8 @@ func TestFederationServiceProvisionUser_JITDisabledRefusesNewUser(t *testing.T) 
 		userIdentityRepo: &mockFederationUserIdentityRepo{},
 	}
 
-	user, isNew, err := svc.provisionUser(context.Background(), gormDB, &IdentityProvider{
+	svc.db = gormDB
+	user, isNew, err := svc.provisionUser(context.Background(), &IdentityProvider{
 		IdentityProviderID: 10,
 		TenantID:           20,
 		Provider:           "auth0",
@@ -472,7 +471,8 @@ func TestFederationServiceProvisionUser_JITDisabledStillSurfacesCollision(t *tes
 		userIdentityRepo: &mockFederationUserIdentityRepo{},
 	}
 
-	user, isNew, err := svc.provisionUser(context.Background(), gormDB, &IdentityProvider{
+	svc.db = gormDB
+	user, isNew, err := svc.provisionUser(context.Background(), &IdentityProvider{
 		IdentityProviderID: 10,
 		TenantID:           20,
 		Provider:           "auth0",
@@ -531,7 +531,8 @@ func TestFederationServiceProvisionUser_VerifiedEmailCollisionFailsClosed(t *tes
 		roleRepo:         &mockRoleRepo{},
 	}
 
-	user, isNew, err := svc.provisionUser(context.Background(), gormDB, &IdentityProvider{
+	svc.db = gormDB
+	user, isNew, err := svc.provisionUser(context.Background(), &IdentityProvider{
 		IdentityProviderID: 10,
 		TenantID:           20,
 		Provider:           "google",
@@ -574,7 +575,8 @@ func TestFederationServiceProvisionUser_VerifiedEmailLookupErrorFailsClosed(t *t
 		roleRepo:         &mockRoleRepo{},
 	}
 
-	user, isNew, err := svc.provisionUser(context.Background(), gormDB, &IdentityProvider{
+	svc.db = gormDB
+	user, isNew, err := svc.provisionUser(context.Background(), &IdentityProvider{
 		TenantID: 20,
 		Provider: "google",
 	}, "external-sub", "owner@example.com", IdentityMetadata{
@@ -969,9 +971,9 @@ func TestFederationService_RefreshMetadata(t *testing.T) {
 		WillReturnResult(sqlmock.NewResult(0, 1))
 	mock.ExpectCommit()
 
-	svc := &federationService{}
-	err := gdb.Transaction(func(tx *gorm.DB) error {
-		return svc.refreshMetadata(tx, &UserIdentity{UserIdentityID: 1}, IdentityMetadata{Email: "user@example.com"})
+	svc := &federationService{db: gdb}
+	err := database.RunInTx(context.Background(), gdb, func(ctx context.Context) error {
+		return svc.refreshMetadata(ctx, &UserIdentity{UserIdentityID: 1}, IdentityMetadata{Email: "user@example.com"})
 	})
 	require.NoError(t, err)
 	assert.NoError(t, mock.ExpectationsWereMet())
@@ -1272,7 +1274,8 @@ func TestFederationServiceProvisionUser_CreateUserFails(t *testing.T) {
 		roleRepo:         &mockRoleRepo{},
 	}
 
-	user, isNew, err := svc.provisionUser(context.Background(), gormDB, &IdentityProvider{
+	svc.db = gormDB
+	user, isNew, err := svc.provisionUser(context.Background(), &IdentityProvider{
 		IdentityProviderID: 10,
 		TenantID:           20,
 		Provider:           "google",
@@ -1303,7 +1306,8 @@ func TestFederationServiceProvisionUser_CreateUserReturnsNil(t *testing.T) {
 		roleRepo:         &mockRoleRepo{},
 	}
 
-	user, isNew, err := svc.provisionUser(context.Background(), gormDB, &IdentityProvider{
+	svc.db = gormDB
+	user, isNew, err := svc.provisionUser(context.Background(), &IdentityProvider{
 		IdentityProviderID: 10,
 		TenantID:           20,
 		Provider:           "google",
@@ -1343,7 +1347,8 @@ func TestFederationServiceProvisionUser_ExternalIdentityCreateFails(t *testing.T
 		roleRepo:         &mockRoleRepo{},
 	}
 
-	user, isNew, err := svc.provisionUser(context.Background(), gormDB, &IdentityProvider{
+	svc.db = gormDB
+	user, isNew, err := svc.provisionUser(context.Background(), &IdentityProvider{
 		IdentityProviderID: 10,
 		TenantID:           20,
 		Provider:           "google",
@@ -1400,7 +1405,8 @@ func TestFederationServiceProvisionUser_WithDefaultRole(t *testing.T) {
 		roleRepo: roleRepo,
 	}
 
-	user, isNew, err := svc.provisionUser(context.Background(), gormDB, &IdentityProvider{
+	svc.db = gormDB
+	user, isNew, err := svc.provisionUser(context.Background(), &IdentityProvider{
 		IdentityProviderID:   10,
 		TenantID:             20,
 		Provider:             "google",

@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial — SDKs done; owner action in maintainerd (core) |
+| Status | 🟨 Partial — SDKs done; core half deferred until core is built (ADR-0006) |
 | Type | Bug |
 | Severity | Medium |
 | Confidence | Confirmed (traced in code) |
@@ -78,3 +78,7 @@ SDK: `auth.Claims.HasScope` is scope-only again and `HasPermission`/`RequirePerm
 ## Fix 2026-12-03
 - maintainerd-sdk 8da5fb1 `fix(auth): introspection reads tenant_id and permissions`. Found while writing the contract test: auth's introspection answers `tenant_id` and `permissions` (TOK-007), but `auth.Introspection.Tenant` read `tenant`, so it was always empty. It now reads `tenant_id`, and `Permissions` is added. The JS `introspect()` returns the raw body, so it was not affected. Test: `auth` `TestIntrospectActive` (its fixture now has auth's real shape). It failed before the fix (`subject/tenant = "u1"/""`).
 - **Owner action (core)**: core's uncommitted work *adds* `PermissionsByService` parsing of `permissions_by_service` (`internal/platform/authz/authz.go`, `internal/grpcserver/server.go` `SDKVerifyForService`). Auth never mints that claim (`docs/integration.md` §5), so that branch is dead input. Drop it, or keep it only with a comment that it is reserved. Flat `permissions` under the verified `aud` is the contract. The `Scopes` half is ECO-019.
+
+## Update 2026-12-06 (ADR-0006)
+- **Deferred**: the only open item (drop core's `permissions_by_service` parsing) is in core, which is not built yet. The claim contract core must follow is [`docs/integration.md`](../../../integration.md) §5 and [`docs/integration/core.md`](../../../integration/core.md) §10: `tenant_id` and flat `permissions` under the verified `aud`.
+- Related new gap: IAM-029 (the PDP judges users on role policies only, not on the `permissions` their tokens carry).

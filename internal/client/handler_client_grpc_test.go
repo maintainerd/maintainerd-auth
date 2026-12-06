@@ -15,6 +15,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/grpcutil"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/pagination"
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -1280,4 +1281,14 @@ func (m *testClientService) ListClientRoles(context.Context, uuid.UUID, int64) (
 
 func (m *testClientService) CountByStatus(context.Context, int64, string) (int64, error) {
 	return 0, nil
+}
+
+func (m *testClientService) SystemIdentityClient(context.Context, int64) (*shared.ClientRef, error) {
+	return nil, nil
+}
+func (m *testClientService) ClientRef(context.Context, int64) (*shared.ClientRef, error) {
+	return nil, nil
+}
+func (m *testClientService) MatchRedirectURI(context.Context, int64, int64, string) (error, error) {
+	return nil, nil
 }

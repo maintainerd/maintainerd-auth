@@ -493,3 +493,28 @@ func TestUserService_GrantRoleByName_PropagatesTheGrant(t *testing.T) {
 		assert.Empty(t, tokens.revoked)
 	})
 }
+
+// An inviter may only hand out a registration flow's roles they hold.
+func TestUserService_HoldsRole(t *testing.T) {
+	cases := []struct {
+		name string
+		row  *UserRole
+		err  error
+		want bool
+	}{
+		{"held", &UserRole{UserID: 2, RoleID: 11}, nil, true},
+		{"not held", nil, nil, false},
+		{"read error", nil, assert.AnError, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			repo := &mockUserRoleRepo{findByUserIDAndRoleIDFn: func(userID, roleID int64) (*UserRole, error) {
+				assert.Equal(t, []int64{2, 11}, []int64{userID, roleID})
+				return tc.row, tc.err
+			}}
+			held, err := (&userService{userRoleRepo: repo}).HoldsRole(context.Background(), 2, 11)
+			require.ErrorIs(t, err, tc.err)
+			assert.Equal(t, tc.want, held)
+		})
+	}
+}

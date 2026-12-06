@@ -434,6 +434,8 @@ type mockClientRepo struct {
 	existsByIdentifierFn                func(string) (bool, error)
 	findSystemByTenantIdentifierFn      func(string) (*Client, error)
 	findSystemByTenantIdentifierNameFn  func(string, string) (*Client, error)
+	findActiveSystemByTenantIDNameFn    func(int64, string) (*Client, error)
+	findByIDFn                          func(any) (*Client, error)
 	deleteByUUIDAndTenantIDFn           func(uuid.UUID, int64) error
 	createFn                            func(*Client) (*Client, error)
 	createOrUpdateFn                    func(*Client) (*Client, error)
@@ -574,6 +576,13 @@ func (m *mockClientRepo) FindSystemByTenantIdentifierAndName(ctx context.Context
 		return m.findSystemByTenantIdentifierNameFn(tenantIdentifier, name)
 	}
 	return m.FindSystemByTenantIdentifier(ctx, tenantIdentifier)
+}
+
+func (m *mockClientRepo) FindActiveSystemByTenantIDAndName(_ context.Context, tenantID int64, name string) (*Client, error) {
+	if m.findActiveSystemByTenantIDNameFn != nil {
+		return m.findActiveSystemByTenantIDNameFn(tenantID, name)
+	}
+	return nil, nil
 }
 
 func (m *mockClientRepo) DeleteByUUIDAndTenantID(_ context.Context, id uuid.UUID, tenantID int64) error {
@@ -886,4 +895,21 @@ func (m *mockClientRepo) CountByStatus(_ context.Context, tenantID int64, status
 
 func (m *mockClientService) CountByStatus(context.Context, int64, string) (int64, error) {
 	return 0, nil
+}
+
+func (m *mockClientService) SystemIdentityClient(context.Context, int64) (*shared.ClientRef, error) {
+	return nil, nil
+}
+func (m *mockClientService) ClientRef(context.Context, int64) (*shared.ClientRef, error) {
+	return nil, nil
+}
+func (m *mockClientService) MatchRedirectURI(context.Context, int64, int64, string) (error, error) {
+	return nil, nil
+}
+
+func (m *mockClientRepo) FindByID(_ context.Context, id any, _ ...string) (*Client, error) {
+	if m.findByIDFn != nil {
+		return m.findByIDFn(id)
+	}
+	return nil, nil
 }

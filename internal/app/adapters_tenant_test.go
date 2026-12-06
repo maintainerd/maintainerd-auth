@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/DATA-DOG/go-sqlmock"
-	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
@@ -51,35 +50,5 @@ func TestTenantSeederAdapter_SeedsInATransaction(t *testing.T) {
 
 	err := tenantSeederAdapter{db: db}.SeedTenant(context.Background(), 7)
 	require.ErrorContains(t, err, "seed step failed")
-	require.NoError(t, mock.ExpectationsWereMet())
-}
-
-// ADR-0005: invite's client and registration-flow reads join the invite's
-// transaction.
-func TestInviteAdapters_JoinCtxTransaction(t *testing.T) {
-	db, mock, done := newIdentityAdapterDB(t)
-	defer done()
-	none := func() *sqlmock.Rows { return sqlmock.NewRows([]string{"client_id"}) }
-	mock.ExpectBegin()
-	mock.ExpectQuery(`FROM "clients" WHERE is_system = \$1`).WillReturnRows(none())
-	mock.ExpectQuery(`FROM "clients" WHERE \(tenant_id = \$1 AND is_system = \$2`).WillReturnRows(none())
-	mock.ExpectQuery(`FROM "registration_flows" WHERE \(?registration_flow_uuid = \$1 AND tenant_id = \$2`).
-		WillReturnRows(sqlmock.NewRows([]string{"registration_flow_id"}))
-	mock.ExpectCommit()
-
-	clients, flows := newInviteClientRepo(db), newInviteRegistrationFlowRepo(db)
-	err := database.RunInTx(context.Background(), db, func(ctx context.Context) error {
-		c, err := clients.FindSystem(ctx)
-		require.NoError(t, err)
-		require.Nil(t, c)
-		c, err = clients.FindSystemIdentityByTenantID(ctx, 7)
-		require.NoError(t, err)
-		require.Nil(t, c)
-		f, err := flows.FindByUUIDAndTenantID(ctx, uuid.New(), 7)
-		require.NoError(t, err)
-		require.Nil(t, f)
-		return nil
-	})
-	require.NoError(t, err)
 	require.NoError(t, mock.ExpectationsWereMet())
 }

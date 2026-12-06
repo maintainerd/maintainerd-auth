@@ -16,7 +16,7 @@ const (
 	maxWithTxMethods = 0
 	// Lines in internal/app/adapters_*.go (tests excluded). An adapter stays only
 	// where the shapes really differ.
-	maxAdapterLines = 2446
+	maxAdapterLines = 2383
 )
 
 func countRatchet(t *testing.T, rule string, got, limit int) {

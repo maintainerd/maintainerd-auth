@@ -14,10 +14,9 @@ func TestInviteService_SendInvite_HonoursCancelledContext(t *testing.T) {
 	db, _ := newMockGormDB(t) // no expectations: nothing may reach the database
 	repo := &capturingInviteRepo{}
 	svc := &inviteService{audit: noopAudit(t),
-		db:                   db,
-		inviteRepo:           repo,
-		clientRepo:           activeIdentityClientRepo{tenantID: 7},
-		registrationFlowRepo: noopRegistrationFlowRepo{},
+		db:         db,
+		inviteRepo: repo,
+		clients:    activeIdentityClients(),
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()

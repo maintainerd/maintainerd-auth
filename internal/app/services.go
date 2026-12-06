@@ -471,13 +471,15 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		return nil, fmt.Errorf("init services: %w", err)
 	}
 	inviteService, err := invite.NewInviteService(invite.InviteServiceDeps{
-		DB:                   db,
-		InviteRepo:           r.inviteRepo,
-		ClientRepo:           newInviteClientRepo(db),
-		EmailTemplateRepo:    r.emailTemplateRepo,
-		RegistrationFlowRepo: newInviteRegistrationFlowRepo(db),
-		TTL:                  time.Duration(config.InviteTTLHours) * time.Hour,
-		Audit:                auditRecorder,
+		DB:                db,
+		InviteRepo:        r.inviteRepo,
+		Clients:           clientSvc,
+		EmailTemplateRepo: r.emailTemplateRepo,
+		RegistrationFlows: registrationFlowService,
+		Roles:             userSvc,
+		Tenants:           tenantSvc,
+		TTL:               time.Duration(config.InviteTTLHours) * time.Hour,
+		Audit:             auditRecorder,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("init services: %w", err)

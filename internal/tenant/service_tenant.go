@@ -59,6 +59,9 @@ type TenantService interface {
 	GetByUUID(ctx context.Context, tenantUUID uuid.UUID) (*TenantServiceDataResult, error)
 	GetSystem(ctx context.Context) (*TenantServiceDataResult, error)
 	GetByName(ctx context.Context, name string) (*TenantServiceDataResult, error)
+	// TenantSlug returns the live tenant's name (its DNS slug) and whether it
+	// is the system tenant; name is "" when there is no such tenant.
+	TenantSlug(ctx context.Context, tenantID int64) (name string, isSystem bool, err error)
 	// Create makes a pending tenant; its first owner activates it (MTN-018).
 	Create(ctx context.Context, name string, displayName string, description string) (*TenantServiceDataResult, error)
 	Update(ctx context.Context, tenantUUID uuid.UUID, name string, displayName string, description string, status string) (*TenantServiceDataResult, error)
@@ -190,6 +193,15 @@ func (s *tenantService) GetSystem(ctx context.Context) (*TenantServiceDataResult
 
 	span.SetStatus(codes.Ok, "")
 	return toTenantServiceDataResult(tenant), nil
+}
+
+// TenantSlug implements TenantService.
+func (s *tenantService) TenantSlug(ctx context.Context, tenantID int64) (string, bool, error) {
+	t, err := s.tenantRepo.FindByID(ctx, tenantID)
+	if err != nil || t == nil {
+		return "", false, err
+	}
+	return t.Name, t.IsSystem, nil
 }
 
 func (s *tenantService) GetByName(ctx context.Context, name string) (*TenantServiceDataResult, error) {

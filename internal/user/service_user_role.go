@@ -399,3 +399,9 @@ func (s *userService) GrantRoleByName(ctx context.Context, userUUID uuid.UUID, t
 	span.SetStatus(codes.Ok, "")
 	return nil
 }
+
+// HoldsRole implements UserService.
+func (s *userService) HoldsRole(ctx context.Context, userID, roleID int64) (bool, error) {
+	ur, err := s.userRoleRepo.FindByUserIDAndRoleID(ctx, userID, roleID)
+	return ur != nil, err
+}

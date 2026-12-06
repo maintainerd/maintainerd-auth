@@ -50,7 +50,14 @@ services:
       postgres: { condition: service_healthy }
       redis: { condition: service_started }
     env_file: .run/auth.env # secrets + SETUP_BOOTSTRAP_TOKEN, from gen-secrets.sh
+    # Back-channel logout POSTs to the suite (TST-016 case 6): Go trusts the job
+    # CA through SSL_CERT_FILE, and the outbound guard, which refuses private
+    # addresses, lets this one host through.
+    volumes:
+      - ./.run/ca.crt:/job-ca.crt:ro
     environment:
+      SSL_CERT_FILE: /job-ca.crt
+      OUTBOUND_ALLOWED_HOSTS: suite.conformance.test
       APP_ENV: production # setup then needs X-Setup-Token, as in a real deployment
       APP_PUBLIC_HOSTNAME: https://op.conformance.test
       APP_FRONTEND_IDENTITY_HOSTNAME: https://login.conformance.test

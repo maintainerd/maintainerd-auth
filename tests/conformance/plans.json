@@ -18,6 +18,12 @@
     "config_file": "plans/oidcc-secret.json"
   },
   {
+    "label": "oidcc-backchannel-logout",
+    "plan": "oidcc-backchannel-rp-initiated-logout-certification-test-plan",
+    "variant": {"client_registration": "static_client", "response_type": "code"},
+    "config_file": "plans/oidcc-backchannel.json"
+  },
+  {
     "label": "oidcc-client-secret-post",
     "plan": "oidcc-test-plan",
     "variant": {"client_registration": "static_client", "client_auth_type": "client_secret_post", "response_type": "code", "response_mode": "default"},
@@ -30,5 +36,11 @@
     "variant": {"client_registration": "static_client", "client_auth_type": "private_key_jwt", "response_type": "code", "response_mode": "default"},
     "modules": ["oidcc-server", "oidcc-refresh-token", "oidcc-codereuse"],
     "config_file": "plans/oidcc-private-key-jwt.json"
+  },
+  {
+    "label": "fapi2-security-profile",
+    "plan": "fapi2-security-profile-final-test-plan",
+    "variant": {"client_auth_type": "private_key_jwt", "sender_constrain": "dpop", "openid": "openid_connect", "fapi_profile": "plain_fapi"},
+    "config_file": "plans/fapi2-security-profile.json"
   }
 ]

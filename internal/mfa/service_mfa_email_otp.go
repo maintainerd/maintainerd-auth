@@ -63,7 +63,7 @@ func (s *mfaService) EnrollEmailOTP(ctx context.Context, userID int64, emailAddr
 		OTP:     otpCode,
 		LogoURL: email.GetLogoURL(ctx, s.db, tenantID),
 	}
-	rendered, renderErr := email.RenderTemplate(s.db, "user:mfa:enroll", tenantID, data)
+	rendered, renderErr := email.RenderTemplate(s.db, s.emailTemplates, "user:mfa:enroll", tenantID, data)
 	if renderErr != nil {
 		slog.Warn("email OTP enroll template render failed", "err", renderErr)
 		return apperror.NewInternal("failed to render email OTP template", renderErr)
@@ -135,7 +135,7 @@ func (s *mfaService) VerifyEmailOTP(ctx context.Context, userID int64, emailAddr
 
 	s.ensureMFAFlag(ctx, userID)
 	logMFAChange(ctx, s.authEventService, s.db, userID, authevent.AuthEventTypeMFAEnrolled, authevent.AuthEventSeverityInfo, "Email OTP enrollment completed")
-	notifyMFAChange(ctx, s.db, s.userRepo, userID, email.NoticeMFAEnabled)
+	notifyMFAChange(ctx, s.db, s.emailTemplates, s.userRepo, userID, email.NoticeMFAEnabled)
 
 	span.SetStatus(codes.Ok, "")
 	return nil
@@ -146,7 +146,7 @@ func (s *mfaService) DisableEmailOTP(ctx context.Context, userID int64) error {
 		return apperror.NewInternal("failed to disable email OTP MFA", err)
 	}
 	logMFAChange(ctx, s.authEventService, s.db, userID, authevent.AuthEventTypeMFARemoved, authevent.AuthEventSeverityWarn, "Email OTP MFA disabled by user")
-	notifyMFAChange(ctx, s.db, s.userRepo, userID, email.NoticeMFARemoved)
+	notifyMFAChange(ctx, s.db, s.emailTemplates, s.userRepo, userID, email.NoticeMFARemoved)
 	return s.SyncMFAState(ctx, userID)
 }
 

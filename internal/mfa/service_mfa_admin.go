@@ -103,7 +103,7 @@ func (s *mfaService) adminResetMFA(ctx context.Context, targetUserUUID string, a
 		Result:      authevent.AuthEventResultSuccess,
 		Description: ptr.Ptr(fmt.Sprintf("Admin reset MFA for user %s", targetUserUUID)),
 	})
-	notifyMFAChange(ctx, s.db, s.userRepo, targetUserID, email.NoticeMFAResetByAdmin)
+	notifyMFAChange(ctx, s.db, s.emailTemplates, s.userRepo, targetUserID, email.NoticeMFAResetByAdmin)
 
 	span.SetStatus(codes.Ok, "")
 	return nil
@@ -203,7 +203,7 @@ func (s *mfaService) adminResetMFAMethod(ctx context.Context, targetUserUUID, me
 		Result:      authevent.AuthEventResultSuccess,
 		Description: ptr.Ptr(fmt.Sprintf("Admin reset %s MFA for user %s", method, targetUserUUID)),
 	})
-	notifyMFAChange(ctx, s.db, s.userRepo, targetUserID, email.NoticeMFAResetByAdmin)
+	notifyMFAChange(ctx, s.db, s.emailTemplates, s.userRepo, targetUserID, email.NoticeMFAResetByAdmin)
 
 	span.SetStatus(codes.Ok, "")
 	return nil
@@ -255,7 +255,7 @@ func (s *mfaService) SelfResetMFA(ctx context.Context, userID int64) error {
 	}
 
 	logMFAChange(ctx, s.authEventService, s.db, userID, authevent.AuthEventTypeMFAReset, authevent.AuthEventSeverityWarn, "User reset their own MFA")
-	notifyMFAChange(ctx, s.db, s.userRepo, userID, email.NoticeMFARemoved)
+	notifyMFAChange(ctx, s.db, s.emailTemplates, s.userRepo, userID, email.NoticeMFARemoved)
 
 	span.SetStatus(codes.Ok, "")
 	return nil

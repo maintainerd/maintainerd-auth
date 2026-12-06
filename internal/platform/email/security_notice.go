@@ -34,7 +34,7 @@ const securityNoticeFooter = "If you did not make this change, contact your admi
 // user:security:notice template and falls back to a built-in message when the
 // tenant has none. Best effort: a failure is logged, never returned, so the
 // change itself is never undone by a mail outage.
-func SendSecurityNotice(ctx context.Context, db *gorm.DB, tenantID int64, to, change string) {
+func SendSecurityNotice(ctx context.Context, db *gorm.DB, cache *TemplateCache, tenantID int64, to, change string) {
 	to = strings.TrimSpace(to)
 	if to == "" {
 		return
@@ -45,7 +45,7 @@ func SendSecurityNotice(ctx context.Context, db *gorm.DB, tenantID int64, to, ch
 		BodyHTML:  "<p>" + html.EscapeString(change) + "</p><p>" + securityNoticeFooter + "</p>",
 		BodyPlain: change + "\n\n" + securityNoticeFooter,
 	}
-	if rendered, err := RenderTemplate(db, SecurityNoticeTemplate, tenantID, data); err == nil {
+	if rendered, err := RenderTemplate(db, cache, SecurityNoticeTemplate, tenantID, data); err == nil {
 		msg = rendered
 	}
 	if err := SendEmail(ctx, db, SendEmailParams{

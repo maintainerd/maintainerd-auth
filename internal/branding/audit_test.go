@@ -55,9 +55,9 @@ func auditChanges(t *testing.T, e auditlog.LogEntry) map[string]map[string]any {
 func TestNewBrandingServices_RequireAnAuditRecorder(t *testing.T) {
 	_, err := NewBrandingService(&mockBrandingRepo{}, nil)
 	require.Error(t, err)
-	_, err = NewEmailTemplateService(&mockEmailTemplateRepo{}, nil)
+	_, err = NewEmailTemplateService(&mockEmailTemplateRepo{}, nil, nil)
 	require.Error(t, err)
-	_, err = NewSMSTemplateService(&mockSMSTemplateRepo{}, nil)
+	_, err = NewSMSTemplateService(&mockSMSTemplateRepo{}, nil, nil)
 	require.Error(t, err)
 }
 
@@ -162,7 +162,7 @@ func TestTemplateServices_RecordAudit(t *testing.T) {
 			},
 			updateByUUIDFn: func(_, data any) (*EmailTemplate, error) { return data.(*EmailTemplate), nil },
 		}
-		svc := must(NewEmailTemplateService(repo, rec))
+		svc := must(NewEmailTemplateService(repo, nil, rec))
 		_, err := svc.Update(ctx, id, 2, "New", "<p>hi</p>", nil, "active")
 		require.NoError(t, err)
 		_, err = svc.UpdateStatus(ctx, id, 2, "inactive")
@@ -185,7 +185,7 @@ func TestTemplateServices_RecordAudit(t *testing.T) {
 		repo := &mockEmailTemplateRepo{findByUUIDAndTenantIDFn: func(uuid.UUID, int64, ...string) (*EmailTemplate, error) {
 			return &EmailTemplate{EmailTemplateUUID: id, IsSystem: true}, nil
 		}}
-		svc := must(NewEmailTemplateService(repo, rec))
+		svc := must(NewEmailTemplateService(repo, nil, rec))
 		_, err := svc.Delete(ctx, id, 2)
 		require.Error(t, err)
 		assert.Empty(t, logs.entries)
@@ -198,7 +198,7 @@ func TestTemplateServices_RecordAudit(t *testing.T) {
 				return &SMSTemplate{SMSTemplateUUID: id, Name: "otp", Message: "code {{code}}"}, nil
 			},
 		}
-		svc := must(NewSMSTemplateService(repo, rec))
+		svc := must(NewSMSTemplateService(repo, nil, rec))
 		_, err := svc.Create(ctx, 2, "otp", nil, "code {{code}}", "active")
 		require.NoError(t, err)
 		_, err = svc.Delete(ctx, id, 2)
@@ -214,7 +214,7 @@ func TestTemplateServices_RecordAudit(t *testing.T) {
 	t.Run("a failed template write records nothing", func(t *testing.T) {
 		rec, logs := testAudit(t)
 		repo := &mockSMSTemplateRepo{createFn: func(*SMSTemplate) (*SMSTemplate, error) { return nil, errors.New("db down") }}
-		svc := must(NewSMSTemplateService(repo, rec))
+		svc := must(NewSMSTemplateService(repo, nil, rec))
 		_, err := svc.Create(ctx, 2, "otp", nil, "x", "active")
 		require.Error(t, err)
 		assert.Empty(t, logs.entries)

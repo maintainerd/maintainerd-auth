@@ -74,7 +74,8 @@ type dataErasureService struct {
 	anonymizer UserAnonymizer
 	// mailDB reaches the tenant's email config for the subject notice; nil
 	// sends nothing.
-	mailDB *gorm.DB
+	mailDB         *gorm.DB
+	emailTemplates *email.TemplateCache
 	// events records each erasure the worker runs (D9). Nil records nothing.
 	events authevent.AuthEventService
 	audit  *auditlog.Recorder
@@ -87,6 +88,8 @@ type DataErasureServiceDeps struct {
 	// MailDB lets the service email the subject of an admin-requested erasure
 	// (IDP-019). Nil sends nothing.
 	MailDB *gorm.DB
+	// EmailTemplates caches the notice template; nil reads the database.
+	EmailTemplates *email.TemplateCache
 	// Events records each erasure the worker runs (D9). Nil records nothing.
 	Events authevent.AuthEventService
 	// Audit records each erasure request (ARC-002). Required.
@@ -99,7 +102,7 @@ func NewDataErasureService(d DataErasureServiceDeps) (DataErasureService, error)
 	if d.Audit == nil {
 		return nil, errors.New("user: data erasure service needs an audit recorder")
 	}
-	return &dataErasureService{repo: d.Repo, anonymizer: d.Anonymizer, mailDB: d.MailDB, events: d.Events, audit: d.Audit}, nil
+	return &dataErasureService{repo: d.Repo, anonymizer: d.Anonymizer, mailDB: d.MailDB, emailTemplates: d.EmailTemplates, events: d.Events, audit: d.Audit}, nil
 }
 
 // recordRequest writes the audit row of an erasure request, including an
@@ -155,7 +158,7 @@ func (s *dataErasureService) RequestErasure(ctx context.Context, in RequestErasu
 		return nil, err
 	}
 	if s.mailDB != nil && in.RequestedByAdminID != nil {
-		email.SendSecurityNotice(ctx, s.mailDB, in.TenantID, in.NotifyEmail, email.NoticeErasureRequested)
+		email.SendSecurityNotice(ctx, s.mailDB, s.emailTemplates, in.TenantID, in.NotifyEmail, email.NoticeErasureRequested)
 	}
 	s.recordRequest(ctx, in)
 

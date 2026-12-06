@@ -45,16 +45,18 @@ type SMSTemplateService interface {
 
 type smsTemplateService struct {
 	smsTemplateRepo SMSTemplateRepository
+	cache           *sms.TemplateCache
 	audit           *auditlog.Recorder
 }
 
-// NewSMSTemplateService creates a new SMSTemplateService. The audit recorder is
+// NewSMSTemplateService creates a new SMSTemplateService. cache is the
+// render-side template cache a change invalidates (nil: none). The audit recorder is
 // required: every template change records its own audit row (ARC-002).
-func NewSMSTemplateService(smsTemplateRepo SMSTemplateRepository, audit *auditlog.Recorder) (SMSTemplateService, error) {
+func NewSMSTemplateService(smsTemplateRepo SMSTemplateRepository, cache *sms.TemplateCache, audit *auditlog.Recorder) (SMSTemplateService, error) {
 	if audit == nil {
 		return nil, errors.New("branding: sms_template service needs an audit recorder")
 	}
-	return &smsTemplateService{smsTemplateRepo: smsTemplateRepo, audit: audit}, nil
+	return &smsTemplateService{smsTemplateRepo: smsTemplateRepo, cache: cache, audit: audit}, nil
 }
 
 // smsTemplateSnapshot is the audited view of a template.
@@ -195,7 +197,7 @@ func (s *smsTemplateService) Update(ctx context.Context, smsTemplateUUID uuid.UU
 		return nil, err
 	}
 
-	sms.InvalidateTemplateCache(tenantID, template.Name)
+	s.cache.Invalidate(tenantID, template.Name)
 
 	s.record(ctx, tenantID, "update", updatedTemplate, auditlog.Change{Before: before, After: smsTemplateSnapshot(updatedTemplate)})
 	span.SetStatus(codes.Ok, "")
@@ -236,7 +238,7 @@ func (s *smsTemplateService) UpdateStatus(ctx context.Context, smsTemplateUUID u
 		return nil, err
 	}
 
-	sms.InvalidateTemplateCache(tenantID, template.Name)
+	s.cache.Invalidate(tenantID, template.Name)
 
 	s.record(ctx, tenantID, "set_status", updatedTemplate, auditlog.Change{Before: map[string]any{"status": before["status"]}, After: map[string]any{"status": updatedTemplate.Status}})
 	span.SetStatus(codes.Ok, "")
@@ -274,7 +276,7 @@ func (s *smsTemplateService) Delete(ctx context.Context, smsTemplateUUID uuid.UU
 		return nil, err
 	}
 	// A deleted override must stop rendering now, not after the cache TTL (DAT-009).
-	sms.InvalidateTemplateCache(tenantID, template.Name)
+	s.cache.Invalidate(tenantID, template.Name)
 
 	s.record(ctx, tenantID, "delete", template, auditlog.Change{Before: smsTemplateSnapshot(template)})
 	span.SetStatus(codes.Ok, "")

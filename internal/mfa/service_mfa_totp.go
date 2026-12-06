@@ -173,7 +173,7 @@ func (s *mfaService) FinishTOTPEnrollment(ctx context.Context, userID int64, cod
 	}
 
 	logMFAChange(ctx, s.authEventService, s.db, userID, authevent.AuthEventTypeMFAEnrolled, authevent.AuthEventSeverityInfo, "TOTP enrollment completed")
-	notifyMFAChange(ctx, s.db, s.userRepo, userID, email.NoticeMFAEnabled)
+	notifyMFAChange(ctx, s.db, s.emailTemplates, s.userRepo, userID, email.NoticeMFAEnabled)
 
 	span.SetStatus(codes.Ok, "")
 	return plainCodes, nil
@@ -285,7 +285,7 @@ func (s *mfaService) DisableTOTP(ctx context.Context, userID int64) error {
 	}
 
 	logMFAChange(ctx, s.authEventService, s.db, userID, authevent.AuthEventTypeMFARemoved, authevent.AuthEventSeverityWarn, "TOTP disabled by user")
-	notifyMFAChange(ctx, s.db, s.userRepo, userID, email.NoticeMFARemoved)
+	notifyMFAChange(ctx, s.db, s.emailTemplates, s.userRepo, userID, email.NoticeMFARemoved)
 
 	span.SetStatus(codes.Ok, "")
 	return nil

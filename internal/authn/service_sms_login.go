@@ -61,6 +61,7 @@ type smsLoginService struct {
 	securitySettingRepo  secpolicy.SecuritySettingRepository
 	mfaCoordinator       SMSMFACoordinator
 	minter               AccessTokenMinter
+	smsTemplates         *sms.TemplateCache // nil → templates read from the database every time
 }
 
 func (s *smsLoginService) SetMFACoordinator(coordinator SMSMFACoordinator) {
@@ -77,6 +78,7 @@ func NewSMSLoginService(
 	identityProviderRepo IdentityProviderRepository,
 	authEventService authevent.AuthEventService,
 	minter AccessTokenMinter,
+	smsTemplates *sms.TemplateCache,
 	options ...any,
 ) SMSLoginService {
 	var sessions SessionService
@@ -101,6 +103,7 @@ func NewSMSLoginService(
 		sessionService:       sessions,
 		securitySettingRepo:  settings,
 		minter:               minter,
+		smsTemplates:         smsTemplates,
 	}
 }
 
@@ -178,7 +181,7 @@ func (s *smsLoginService) SendOTP(ctx context.Context, phone string, clientID, t
 		slog.Warn("SMS provider init failed; login OTP not delivered", "err", smsErr, "phone", logging.Sanitize(phone), "otp", security.RedactedOTP(otp))
 	} else if provider != nil {
 		data := struct{ OTP string }{OTP: otp}
-		msg, tplErr := sms.RenderTemplate(s.db, "sms:login:otp", tenantIDVal, data)
+		msg, tplErr := sms.RenderTemplate(s.db, s.smsTemplates, "sms:login:otp", tenantIDVal, data)
 		if tplErr != nil {
 			slog.Warn("SMS template render failed, using fallback", "err", tplErr)
 			msg = fmt.Sprintf("Your verification code is: %s", otp)

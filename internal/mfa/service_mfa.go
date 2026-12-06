@@ -22,6 +22,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/sms"
 	"github.com/maintainerd/maintainerd-auth/internal/secpolicy"
 	"github.com/pquerna/otp"
 	"github.com/pquerna/otp/totp"
@@ -130,6 +131,8 @@ type MFAService interface {
 }
 
 type mfaService struct {
+	emailTemplates      *email.TemplateCache
+	smsTemplates        *sms.TemplateCache
 	clock               clock.Clock
 	db                  *gorm.DB
 	userRepo            UserRepository
@@ -166,6 +169,10 @@ type MFAServiceDeps struct {
 	Geo geoip.Resolver
 	// Audit records the admin MFA resets (ARC-002).
 	Audit *auditlog.Recorder
+	// EmailTemplates and SMSTemplates cache the template sources the service
+	// renders; nil reads the database.
+	EmailTemplates *email.TemplateCache
+	SMSTemplates   *sms.TemplateCache
 }
 
 // NewMFAService constructs a MFAService. It refuses a nil audit recorder, so a
@@ -175,6 +182,8 @@ func NewMFAService(d MFAServiceDeps) (MFAService, error) {
 		return nil, errors.New("mfa: the MFA service needs an audit recorder")
 	}
 	return &mfaService{
+		emailTemplates:      d.EmailTemplates,
+		smsTemplates:        d.SMSTemplates,
 		clock:               d.Clock,
 		db:                  d.DB,
 		userRepo:            d.UserRepo,
@@ -441,7 +450,7 @@ const (
 // notifyMFAChange emails the account holder that a sign-in verification method
 // changed (Keycloak's UPDATE_TOTP/REMOVE_TOTP notices, IDP-005/IDP-022): the
 // owner learns of a factor an attacker added or removed. Best effort.
-func notifyMFAChange(ctx context.Context, db *gorm.DB, users UserRepository, userID int64, change string) {
+func notifyMFAChange(ctx context.Context, db *gorm.DB, templates *email.TemplateCache, users UserRepository, userID int64, change string) {
 	if users == nil {
 		return
 	}
@@ -449,7 +458,7 @@ func notifyMFAChange(ctx context.Context, db *gorm.DB, users UserRepository, use
 	if err != nil || user == nil {
 		return
 	}
-	email.SendSecurityNotice(ctx, db, user.TenantID, user.Email, change)
+	email.SendSecurityNotice(ctx, db, templates, user.TenantID, user.Email, change)
 }
 
 // logMFAChange records a self-service MFA change in the user's auth-event

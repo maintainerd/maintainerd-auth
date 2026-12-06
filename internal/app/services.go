@@ -8,6 +8,7 @@ import (
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/clock"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/email"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/sms"
 
 	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/authevent"
@@ -143,6 +144,10 @@ func (c *listenerChecker) HasAnyActiveListener(ctx context.Context, tenantID int
 func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Cache, redisClient *redis.Client, clk clock.Clock) (*svcs, error) {
 	// The one access-token minter every login, grant and exchange flow uses (ARC-022).
 	tokenMinter := jwt.Minter{Clock: clk}
+	// The render-side template caches every mail and SMS sender shares; a
+	// template change invalidates them (ARC-003 row 17).
+	emailTemplates := email.NewTemplateCache(redisClient)
+	smsTemplates := sms.NewTemplateCache(redisClient)
 
 	// Create event infrastructure first — write gate, relay, event service
 	lc := &listenerChecker{
@@ -225,11 +230,11 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	if err != nil {
 		return nil, fmt.Errorf("init services: %w", err)
 	}
-	emailTemplateSvc, err := branding.NewEmailTemplateService(r.emailTemplateRepo, auditRecorder)
+	emailTemplateSvc, err := branding.NewEmailTemplateService(r.emailTemplateRepo, emailTemplates, auditRecorder)
 	if err != nil {
 		return nil, fmt.Errorf("init services: %w", err)
 	}
-	smsTemplateSvc, err := branding.NewSMSTemplateService(r.smsTemplateRepo, auditRecorder)
+	smsTemplateSvc, err := branding.NewSMSTemplateService(r.smsTemplateRepo, smsTemplates, auditRecorder)
 	if err != nil {
 		return nil, fmt.Errorf("init services: %w", err)
 	}
@@ -305,7 +310,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	authzInvalidator := iam.NewDBAuthorizationTokenInvalidator(db, appCache, appCache)
 	tenantUOW := tenant.NewGormUnitOfWork(db, r.tenantRepo, r.tenantMemberRepo, tenantCascadeModels())
 
-	webAuthnSvc, err := mfa.NewWebAuthnService(db, mfaUserRepo, r.mfaWebAuthnCredRepo, appCache, authEventSvc, r.webauthnChallengeRepo)
+	webAuthnSvc, err := mfa.NewWebAuthnService(db, mfaUserRepo, r.mfaWebAuthnCredRepo, appCache, authEventSvc, r.webauthnChallengeRepo, emailTemplates)
 	if err != nil {
 		return nil, err
 	}
@@ -321,7 +326,9 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	// Built before the login service so login can verify the MFA second step
 	// (acr=2 elevation) via the MFAFactorAuthenticator interface.
 	mfaSvc, err := mfa.NewMFAService(mfa.MFAServiceDeps{
-		DB: db, Clock: clk, UserRepo: mfaUserRepo, TOTPRepo: r.totpSecretRepo,
+		EmailTemplates: emailTemplates,
+		SMSTemplates:   smsTemplates,
+		DB:             db, Clock: clk, UserRepo: mfaUserRepo, TOTPRepo: r.totpSecretRepo,
 		WebAuthnCredRepo: r.mfaWebAuthnCredRepo, WebAuthn: webAuthnSvc, BackupCodeRepo: r.userBackupCodeRepo,
 		PhoneRepo: r.mfaPhoneRepo, EmailOTPRepo: r.emailOTPRepo, SMSOTPRepo: r.smsOtpRepo,
 		SecuritySettingRepo: r.securitySettingRepo, AuthEvents: authEventSvc, Minter: tokenMinter,
@@ -356,6 +363,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	idpEmailDomainRepo := idp.NewIdentityProviderEmailDomainRepository(db)
 
 	federationSvc, err := idp.NewFederationService(idp.FederationServiceDeps{
+		EmailTemplates:      emailTemplates,
 		DB:                  db,
 		UserRepo:            idpUserRepo,
 		UserIdentityRepo:    idpUserIdentityRepo,
@@ -376,7 +384,8 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		return nil, fmt.Errorf("init services: %w", err)
 	}
 	userSvc, err := user.NewUserService(user.UserServiceDeps{
-		DB: db, UserRepo: r.userRepo, UserIdentityRepo: r.userIdentityRepo, UserRoleRepo: r.userRoleRepo,
+		EmailTemplates: emailTemplates,
+		DB:             db, UserRepo: r.userRepo, UserIdentityRepo: r.userIdentityRepo, UserRoleRepo: r.userRoleRepo,
 		RoleRepo: userRoleRepo, TenantRepo: userTenantRepo, IdentityProviderRepo: userIDPRepo, ClientRepo: userClientRepo,
 		CacheInvalidator: appCache, UserTokenRepo: userSessionTokenRepo, SecuritySettingRepo: r.securitySettingRepo,
 		PasswordHistoryRepo: r.userPasswordHistoryRepo, AuthEvents: authEventSvc, EventService: eventSvc,
@@ -443,7 +452,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		Provisioner: newTenantUserProvisioner(userSvc),
 		Inviter:     tenantMemberInviter{inviteService},
 		Notify: func(ctx context.Context, tenantID int64, to, change string) {
-			email.SendSecurityNotice(ctx, db, tenantID, to, change)
+			email.SendSecurityNotice(ctx, db, emailTemplates, tenantID, to, change)
 		},
 		AccessInvalidator: authzInvalidator,
 		Audit:             auditRecorder,
@@ -603,7 +612,9 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	}
 	userSessions := newUserSessionServiceAdapter(sessionSvc)
 	accountSvc, err := user.NewAccountService(user.AccountServiceDeps{
-		DB: db, UserRepo: r.userRepo, UserTokenRepo: r.userTokenRepo, ProfileRepo: r.profileRepo,
+		EmailTemplates: emailTemplates,
+		SMSTemplates:   smsTemplates,
+		DB:             db, UserRepo: r.userRepo, UserTokenRepo: r.userTokenRepo, ProfileRepo: r.profileRepo,
 		UserSettingRepo: r.userSettingRepo, RoleRepo: userRoleRepo, ClientRepo: userClientRepo,
 		MFABackupCodeRepo: userBackupCodeRepo, UserIdentityRepo: r.userIdentityRepo, IdentityProviderRepo: userIDPRepo,
 		AuthEvents: authEventSvc, SecuritySettingRepo: r.securitySettingRepo, SMSOTPRepo: r.smsOtpRepo,
@@ -623,7 +634,8 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		return nil, fmt.Errorf("init services: %w", err)
 	}
 	dataErasureSvc, err := user.NewDataErasureService(user.DataErasureServiceDeps{
-		Repo: r.dataErasureRequestRepo, Anonymizer: userSvc, MailDB: db, Events: authEventSvc, Audit: auditRecorder,
+		EmailTemplates: emailTemplates,
+		Repo:           r.dataErasureRequestRepo, Anonymizer: userSvc, MailDB: db, Events: authEventSvc, Audit: auditRecorder,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("init services: %w", err)
@@ -672,6 +684,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		inviteService:            inviteService,
 		forgotPasswordService:    authn.NewForgotPasswordService(db, newAuthnUserRepoAdapter(r.userRepo), newAuthnUserTokenRepoAdapter(r.userTokenRepo), newAuthnClientRepoAdapter(r.clientRepo), tenantResolver, r.emailTemplateRepo),
 		resetPasswordService: authn.NewResetPasswordService(authn.ResetPasswordServiceDeps{
+			EmailTemplates:      emailTemplates,
 			DB:                  db,
 			Clock:               clk,
 			UserRepo:            newAuthnUserRepoAdapter(r.userRepo),
@@ -732,7 +745,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		oauthTokenService:       oauth.NewOAuthTokenService(db, clk, oauthClientRepo, r.oauthAuthCodeRepo, r.oauthRefreshTokenRepo, oauthUserRepo, oauthUserIdentityRepo, authEventSvc, appCache, tokenMinter, assertionReplay, r.securitySettingRepo),
 		oauthConsentService:     oauth.NewOAuthConsentService(r.oauthConsentGrantRepo, r.oauthRefreshTokenRepo, authEventSvc),
 		oauthPARService:         oauth.NewOAuthPARService(db, clk, oauthClientRepo, oauthClientURIRepo, r.oauthPARRequestRepo, authEventSvc, assertionReplay, r.securitySettingRepo),
-		oauthDeviceService:      oauth.NewOAuthDeviceService(db, clk, oauthClientRepo, r.oauthDeviceCodeRepo, oauthUserRepo, oauthUserIdentityRepo, r.oauthRefreshTokenRepo, authEventSvc, tokenMinter, assertionReplay, r.securitySettingRepo),
+		oauthDeviceService:      oauth.NewOAuthDeviceService(db, clk, oauthClientRepo, r.oauthDeviceCodeRepo, oauthUserRepo, oauthUserIdentityRepo, r.oauthRefreshTokenRepo, authEventSvc, tokenMinter, assertionReplay, emailTemplates, r.securitySettingRepo),
 		oauthTokenExchangeService: oauth.NewOAuthTokenExchangeService(db, oauthClientRepo, oauthUserRepo, authEventSvc, r.tokenExchangeRepo,
 			// RFC 8693 with subject_issuer: an upstream IdP's token exchanged at
 			// /oauth/token (IDP-029).
@@ -741,11 +754,11 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 			// OIDC Back-Channel Logout §2.6: a logout token's jti is single-use
 			// across replicas, held in the store access-token revocation uses.
 			appCache),
-		oauthCIBAService:             oauth.NewOAuthCIBAService(db, clk, oauthClientRepo, r.oauthCIBARequestRepo, oauthUserRepo, oauthUserIdentityRepo, r.oauthRefreshTokenRepo, authEventSvc, tokenMinter, assertionReplay, r.securitySettingRepo),
+		oauthCIBAService:             oauth.NewOAuthCIBAService(db, clk, oauthClientRepo, r.oauthCIBARequestRepo, oauthUserRepo, oauthUserIdentityRepo, r.oauthRefreshTokenRepo, authEventSvc, tokenMinter, assertionReplay, emailTemplates, r.securitySettingRepo),
 		oauthRegisterService:         oauth.NewOAuthRegisterService(db, oauthClientRepo, oauthClientURIRepo, oauthTenantRepo, authEventSvc),
 		accountService:               accountSvc,
 		userSessionService:           userSessions,
-		smsLoginService:              authn.NewSMSLoginService(db, newAuthnUserRepoAdapter(r.userRepo), r.smsOtpRepo, newAuthnClientRepoAdapter(r.clientRepo), tenantResolver, newAuthnUserIdentityRepoAdapter(r.userIdentityRepo), newAuthnIDPRepoAdapter(r.idpRepo), authEventSvc, tokenMinter, sessionSvc, r.securitySettingRepo),
+		smsLoginService:              authn.NewSMSLoginService(db, newAuthnUserRepoAdapter(r.userRepo), r.smsOtpRepo, newAuthnClientRepoAdapter(r.clientRepo), tenantResolver, newAuthnUserIdentityRepoAdapter(r.userIdentityRepo), newAuthnIDPRepoAdapter(r.idpRepo), authEventSvc, tokenMinter, smsTemplates, sessionSvc, r.securitySettingRepo),
 		mfaService:                   mfaSvc,
 		webAuthnService:              webAuthnSvc,
 		federationService:            federationSvc,
@@ -771,7 +784,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		wifService:             wifService,
 		// The erasure service emails the subject of an admin-requested erasure (IDP-019).
 		dataErasureService: dataErasureSvc,
-		accountLinkService: authn.NewAccountLinkRequestService(r.accountLinkRequestRepo, newAuthnUserRepoAdapter(r.userRepo), newAccountLinkIdentityLinker(r.userIdentityRepo, db)),
+		accountLinkService: authn.NewAccountLinkRequestService(r.accountLinkRequestRepo, newAuthnUserRepoAdapter(r.userRepo), newAccountLinkIdentityLinker(r.userIdentityRepo, db, emailTemplates)),
 	}
 	// Inject the account-link service so the federation provisioning path can
 	// create a confirmation request on email collision instead of silently merging.

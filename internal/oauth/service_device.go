@@ -70,6 +70,7 @@ type oauthDeviceService struct {
 	authEventService    authevent.AuthEventService
 	securitySettingRepo secpolicy.SecuritySettingRepository
 	minter              AccessTokenMinter
+	emailTemplates      *email.TemplateCache // nil → templates read from the database every time
 }
 
 // NewOAuthDeviceService creates a new OAuthDeviceService.
@@ -84,6 +85,7 @@ func NewOAuthDeviceService(
 	authEventService authevent.AuthEventService,
 	minter AccessTokenMinter,
 	assertionReplay *ClientAssertionReplay,
+	emailTemplates *email.TemplateCache,
 	securitySettingRepo ...secpolicy.SecuritySettingRepository,
 ) OAuthDeviceService {
 	var settings secpolicy.SecuritySettingRepository
@@ -102,6 +104,7 @@ func NewOAuthDeviceService(
 		authEventService:    authEventService,
 		securitySettingRepo: settings,
 		minter:              minter,
+		emailTemplates:      emailTemplates,
 	}
 }
 
@@ -511,7 +514,7 @@ func (s *oauthDeviceService) sendDeviceApprovalEmail(ctx context.Context, user *
 		ClientName: clientName,
 		LogoURL:    email.GetLogoURL(ctx, s.db, tenantID),
 	}
-	rendered, err := email.RenderTemplate(s.db, "user:device:approved", tenantID, data)
+	rendered, err := email.RenderTemplate(s.db, s.emailTemplates, "user:device:approved", tenantID, data)
 	if err != nil {
 		return fmt.Errorf("failed to render device approval email template: %w", err)
 	}

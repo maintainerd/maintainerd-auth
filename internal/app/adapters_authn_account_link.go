@@ -19,10 +19,12 @@ type accountLinkIdentityLinker struct {
 	// db reaches the account's email and the tenant's mail config for the
 	// owner notice; nil sends none.
 	db *gorm.DB
+	// emailTemplates caches the notice template; nil reads the database.
+	emailTemplates *email.TemplateCache
 }
 
-func newAccountLinkIdentityLinker(repo user.UserIdentityRepository, db *gorm.DB) authn.AccountIdentityLinker {
-	return &accountLinkIdentityLinker{repo: repo, db: db}
+func newAccountLinkIdentityLinker(repo user.UserIdentityRepository, db *gorm.DB, emailTemplates *email.TemplateCache) authn.AccountIdentityLinker {
+	return &accountLinkIdentityLinker{repo: repo, db: db, emailTemplates: emailTemplates}
 }
 
 func (a *accountLinkIdentityLinker) FindLinkedUserID(ctx context.Context, tenantID int64, provider, sub string) (int64, bool, error) {
@@ -54,7 +56,7 @@ func (a *accountLinkIdentityLinker) LinkIdentity(ctx context.Context, tenantID, 
 	if a.db != nil {
 		var to string
 		if a.db.Table("users").Select("email").Where("user_id = ?", userID).Scan(&to).Error == nil {
-			email.SendSecurityNotice(context.Background(), a.db, tenantID, to, email.NoticeIdentityLinked)
+			email.SendSecurityNotice(context.Background(), a.db, a.emailTemplates, tenantID, to, email.NoticeIdentityLinked)
 		}
 	}
 	return nil

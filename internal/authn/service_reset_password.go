@@ -24,6 +24,7 @@ type ResetPasswordService interface {
 }
 
 type resetPasswordService struct {
+	emailTemplates      *email.TemplateCache
 	clock               clock.Clock
 	db                  *gorm.DB
 	userRepo            UserRepository
@@ -72,10 +73,13 @@ type ResetPasswordServiceDeps struct {
 	TrustedDevices TrustedDeviceRevoker
 	// LockoutRepo is cleared on a successful reset: recovery unlocks (AUN-013).
 	LockoutRepo UserLockoutRepository
+	// EmailTemplates caches the password-changed notice template; nil reads the database.
+	EmailTemplates *email.TemplateCache
 }
 
 func NewResetPasswordService(d ResetPasswordServiceDeps) ResetPasswordService {
 	return &resetPasswordService{
+		emailTemplates:      d.EmailTemplates,
 		clock:               d.Clock,
 		db:                  d.DB,
 		userRepo:            d.UserRepo,
@@ -268,7 +272,7 @@ func (s *resetPasswordService) ResetPassword(ctx context.Context, token, newPass
 		}
 	}
 
-	email.SendSecurityNotice(ctx, s.db, user.TenantID, user.Email, email.NoticePasswordChanged)
+	email.SendSecurityNotice(ctx, s.db, s.emailTemplates, user.TenantID, user.Email, email.NoticePasswordChanged)
 
 	span.SetStatus(codes.Ok, "")
 	return &ResetPasswordResponseDTO{

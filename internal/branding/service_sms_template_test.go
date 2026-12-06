@@ -11,7 +11,7 @@ import (
 )
 
 func newSMSTemplateSvc(repo *mockSMSTemplateRepo) SMSTemplateService {
-	return must(NewSMSTemplateService(repo, discardAudit()))
+	return must(NewSMSTemplateService(repo, nil, discardAudit()))
 }
 
 func TestSMSTemplateService_GetByUUID(t *testing.T) {

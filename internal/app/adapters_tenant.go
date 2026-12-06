@@ -19,22 +19,13 @@ func newTenantUserReader(repo user.UserRepository) tenant.UserReader {
 	return &tenantUserReader{repo: repo}
 }
 
-type tenantUserProvisioner struct {
-	svc user.UserService
-	db  *gorm.DB
+// tenantOwnerRoles is tenant.OwnerRoleGranter over the user_roles table. Both
+// calls join the membership transaction ctx carries.
+type tenantOwnerRoles struct {
+	db *gorm.DB
 }
 
-func newTenantUserProvisioner(svc user.UserService, db *gorm.DB) tenant.UserProvisioner {
-	return &tenantUserProvisioner{svc: svc, db: db}
-}
-
-func (p *tenantUserProvisioner) EnsureUserInTenant(ctx context.Context, userUUID uuid.UUID, targetTenantID int64) (int64, error) {
-	return p.svc.EnsureUserInTenant(ctx, userUUID, targetTenantID)
-}
-
-// GrantRoleByName and RevokeRoleByName join the membership transaction ctx
-// carries.
-func (p *tenantUserProvisioner) GrantRoleByName(ctx context.Context, userID, tenantID int64, roleName string) error {
+func (p tenantOwnerRoles) GrantRoleByName(ctx context.Context, userID, tenantID int64, roleName string) error {
 	tx := database.Conn(ctx, p.db)
 	var role user.Role
 	if err := tx.
@@ -48,7 +39,7 @@ func (p *tenantUserProvisioner) GrantRoleByName(ctx context.Context, userID, ten
 	}).Error
 }
 
-func (p *tenantUserProvisioner) RevokeRoleByName(ctx context.Context, userID, tenantID int64, roleName string) error {
+func (p tenantOwnerRoles) RevokeRoleByName(ctx context.Context, userID, tenantID int64, roleName string) error {
 	tx := database.Conn(ctx, p.db)
 	return tx.
 		Where("user_id = ? AND role_id IN (?)", userID,

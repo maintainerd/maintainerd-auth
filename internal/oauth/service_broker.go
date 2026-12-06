@@ -28,6 +28,8 @@ const brokerSessionTTL = 10 * time.Minute
 type BrokerDeps struct {
 	// Providers resolves the upstream authorize endpoint, client_id and scopes.
 	Providers BrokerProviderResolver
+	// SAML builds the AuthnRequest redirect for a SAML connection.
+	SAML BrokerSAMLRequester
 	// Callbacks exchanges the upstream code and resolves/provisions the user.
 	Callbacks BrokerCallbackResolver
 	// MFA issues the login MFA challenge after a federated sign-in of a tenant
@@ -173,8 +175,10 @@ func (s *oauthAuthorizeService) StartBroker(ctx context.Context, req OAuthAuthor
 	// Build the upstream provider's authorize URL.
 	var redirectURL string
 	if isSAML {
-		var serr error
-		redirectURL, serr = s.broker.Providers.BrokerSAMLRequestURL(ctx, req.IdpHint, idpState)
+		serr := errors.New("SAML brokering is not configured")
+		if s.broker.SAML != nil {
+			redirectURL, serr = s.broker.SAML.BrokerSAMLRequestURL(ctx, req.IdpHint, idpState)
+		}
 		if serr != nil {
 			span.RecordError(serr)
 			return nil, apperror.NewOAuthServerError("failed to start the SAML sign-in")

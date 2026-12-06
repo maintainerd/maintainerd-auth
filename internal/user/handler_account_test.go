@@ -131,9 +131,6 @@ type mockSessionService struct {
 	listSessionsFn      func(userID int64) ([]*SessionDataResult, error)
 	revokeSessionFn     func(userID int64, sessionUUID uuid.UUID) error
 	revokeAllSessionsFn func(userID int64) error
-	createSessionFn     func(userID int64, ipAddress, userAgent string) (*UserToken, error)
-	enforceConcurrentFn func(userUUID uuid.UUID, userID int64) error
-	validateAndTouchFn  func(sessionUUID uuid.UUID, userID int64) error
 }
 
 func (m *mockSessionService) ListSessions(_ context.Context, userID int64) ([]*SessionDataResult, error) {
@@ -151,24 +148,6 @@ func (m *mockSessionService) RevokeSession(_ context.Context, userID int64, sess
 func (m *mockSessionService) RevokeAllSessions(_ context.Context, userID int64, reason string) error {
 	if m.revokeAllSessionsFn != nil {
 		return m.revokeAllSessionsFn(userID)
-	}
-	return nil
-}
-func (m *mockSessionService) CreateSession(_ context.Context, userID, tenantID int64, ipAddress, userAgent string) (*UserToken, error) {
-	if m.createSessionFn != nil {
-		return m.createSessionFn(userID, ipAddress, userAgent)
-	}
-	return nil, nil
-}
-func (m *mockSessionService) EnforceConcurrentLimit(_ context.Context, userUUID uuid.UUID, userID int64) error {
-	if m.enforceConcurrentFn != nil {
-		return m.enforceConcurrentFn(userUUID, userID)
-	}
-	return nil
-}
-func (m *mockSessionService) ValidateAndTouch(_ context.Context, sessionUUID uuid.UUID, userID int64) error {
-	if m.validateAndTouchFn != nil {
-		return m.validateAndTouchFn(sessionUUID, userID)
 	}
 	return nil
 }

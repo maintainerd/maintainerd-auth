@@ -386,6 +386,7 @@ func TestTenantMemberService_Create(t *testing.T) {
 			TenantRepo:  tenantRepo,
 			UOW:         NewGormUnitOfWork(db, tenantRepo, memberRepo, nil),
 			Provisioner: provisioner,
+			OwnerRoles:  provisioner,
 		})
 
 		result, err := svc.Create(rootITOn(1), 1, 2, "owner", 99)
@@ -741,6 +742,7 @@ func TestTenantMemberService_UpdateRole(t *testing.T) {
 			TenantRepo:  &mockTenantRepo{},
 			UOW:         NewGormUnitOfWork(db, &mockTenantRepo{}, memberRepo, nil),
 			Provisioner: provisioner,
+			OwnerRoles:  provisioner,
 		})
 
 		result, err := svc.UpdateRole(context.Background(), 1, tmUUID, "owner", "", 4)
@@ -878,6 +880,7 @@ func TestTenantMemberService_UpdateRole_OwnerOnly(t *testing.T) {
 			UOW:         NewGormUnitOfWork(db, &mockTenantRepo{}, repo(), nil),
 			Events:      events,
 			Provisioner: provisioner,
+			OwnerRoles:  provisioner,
 			Audit:       rec,
 		})
 		var noticeTo string

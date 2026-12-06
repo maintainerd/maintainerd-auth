@@ -29,10 +29,6 @@ func (r *oauthBrokerProviderResolver) ResolveBrokerProvider(ctx context.Context,
 	}, nil
 }
 
-func (r *oauthBrokerProviderResolver) BrokerSAMLRequestURL(ctx context.Context, idpIdentifier, brokerState string) (string, error) {
-	return r.federation.BrokerSAMLRequestURL(ctx, idpIdentifier, brokerState)
-}
-
 // oauthBrokerCallbackResolver bridges idp.FederationService.ResolveBrokerUser
 // to the oauth.BrokerCallbackResolver consumer interface.
 type oauthBrokerCallbackResolver struct {

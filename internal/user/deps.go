@@ -9,13 +9,16 @@ import (
 	"gorm.io/gorm"
 )
 
+// SessionService is the authn session service as the account service uses it:
+// revoke one or every session of the caller. authn.SessionService satisfies it.
 type SessionService interface {
-	ListSessions(ctx context.Context, userID int64) ([]*SessionDataResult, error)
 	RevokeSession(ctx context.Context, userID int64, sessionUUID uuid.UUID) error
 	RevokeAllSessions(ctx context.Context, userID int64, reason string) error
-	CreateSession(ctx context.Context, userID, tenantID int64, ipAddress, userAgent string) (*UserToken, error)
-	EnforceConcurrentLimit(ctx context.Context, userUUID uuid.UUID, userID int64) error
-	ValidateAndTouch(ctx context.Context, sessionUUID uuid.UUID, userID int64) error
+}
+
+// SessionLister lists the caller's active sessions for the account handler.
+type SessionLister interface {
+	ListSessions(ctx context.Context, userID int64) ([]*SessionDataResult, error)
 }
 
 // IdentityUnlinker is the consumer-side view of the idp federation service that

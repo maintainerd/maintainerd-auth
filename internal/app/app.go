@@ -87,7 +87,7 @@ type App struct {
 	OAuthRegisterService         oauth.OAuthRegisterService
 	AccountService               user.AccountService
 	SessionService               authn.SessionService
-	UserSessionService           user.SessionService
+	UserSessionService           user.SessionLister
 	SMSLoginService              authn.SMSLoginService
 	MFAService                   mfa.MFAService
 	WebAuthnService              mfa.WebAuthnService

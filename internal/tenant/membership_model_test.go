@@ -122,6 +122,7 @@ func TestTenantMemberService_TenantLocalMembership(t *testing.T) {
 			TenantRepo:  tenants,
 			UOW:         NewGormUnitOfWork(db, tenants, repo, nil),
 			Provisioner: prov,
+			OwnerRoles:  prov,
 		})
 		res, err := svc.CreateByUserUUID(context.Background(), 1, uuid.New(), shared.TenantRoleMember, admin)
 		require.NoError(t, err)
@@ -134,6 +135,7 @@ func TestTenantMemberService_TenantLocalMembership(t *testing.T) {
 			Users:       other,
 			TenantRepo:  tenants,
 			Provisioner: prov,
+			OwnerRoles:  prov,
 		}).CreateByUserUUID(context.Background(), 1, uuid.New(), shared.TenantRoleMember, admin)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "user not found")
@@ -146,6 +148,7 @@ func TestTenantMemberService_TenantLocalMembership(t *testing.T) {
 			Users:       rootUser,
 			TenantRepo:  tenants,
 			Provisioner: &testUserProvisioner{},
+			OwnerRoles:  &testUserProvisioner{},
 		}).
 			CreateByUserUUID(context.Background(), 1, uuid.New(), shared.TenantRoleMember, owner)
 		require.Error(t, err)
@@ -171,6 +174,7 @@ func TestTenantMemberService_TenantLocalMembership(t *testing.T) {
 			Users:       &mockUserRepo{},
 			TenantRepo:  pending,
 			Provisioner: prov,
+			OwnerRoles:  prov,
 		})
 		require.NoError(t, svc.JoinByInvite(context.Background(), 1, 40, shared.TenantRoleOwner))
 		assert.Equal(t, int64(40), granted)

@@ -5,68 +5,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/user"
 )
 
-func toAuthnUser(u *user.User) *authn.User {
-	if u == nil {
-		return nil
-	}
-	return &authn.User{
-		UserID:                     u.UserID,
-		UserUUID:                   u.UserUUID,
-		TenantID:                   u.TenantID,
-		Username:                   u.Username,
-		Fullname:                   u.Fullname,
-		Email:                      u.Email,
-		Phone:                      u.Phone,
-		Password:                   u.Password,
-		IsEmailVerified:            u.IsEmailVerified,
-		IsPhoneVerified:            u.IsPhoneVerified,
-		Status:                     u.Status,
-		ForcePasswordChange:        u.ForcePasswordChange,
-		PasswordChangedAt:          u.PasswordChangedAt,
-		TemporaryPasswordExpiresAt: u.TemporaryPasswordExpiresAt,
-		IsTOTPEnabled:              u.IsTOTPEnabled,
-		IsWebAuthnEnabled:          u.IsWebAuthnEnabled,
-		FirstMFAEnrolledAt:         u.FirstMFAEnrolledAt,
-		CreatedAt:                  u.CreatedAt,
-		UpdatedAt:                  u.UpdatedAt,
-	}
-}
-
-func toUserUser(u *authn.User) *user.User {
-	if u == nil {
-		return nil
-	}
-	return &user.User{
-		UserID:                     u.UserID,
-		UserUUID:                   u.UserUUID,
-		TenantID:                   u.TenantID,
-		Username:                   u.Username,
-		Fullname:                   u.Fullname,
-		Email:                      u.Email,
-		Phone:                      u.Phone,
-		Password:                   u.Password,
-		IsEmailVerified:            u.IsEmailVerified,
-		IsPhoneVerified:            u.IsPhoneVerified,
-		Status:                     u.Status,
-		ForcePasswordChange:        u.ForcePasswordChange,
-		PasswordChangedAt:          u.PasswordChangedAt,
-		TemporaryPasswordExpiresAt: u.TemporaryPasswordExpiresAt,
-		IsTOTPEnabled:              u.IsTOTPEnabled,
-		IsWebAuthnEnabled:          u.IsWebAuthnEnabled,
-		FirstMFAEnrolledAt:         u.FirstMFAEnrolledAt,
-		CreatedAt:                  u.CreatedAt,
-		UpdatedAt:                  u.UpdatedAt,
-	}
-}
-
-func mapAuthnUsers(items []user.User) []authn.User {
-	out := make([]authn.User, len(items))
-	for i := range items {
-		out[i] = *toAuthnUser(&items[i])
-	}
-	return out
-}
-
 func toAuthnUserIdentity(u *user.UserIdentity) *authn.UserIdentity {
 	if u == nil {
 		return nil

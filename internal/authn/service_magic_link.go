@@ -11,6 +11,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/branding"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/email"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/signedurl"
@@ -97,9 +98,8 @@ func (s *magicLinkService) sendMagicLink(ctx context.Context, emailAddr string, 
 	var token string
 	var linkTenantID *string
 
-	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		txUserRepo := s.userRepo.WithTx(tx)
-		txUserTokenRepo := s.userTokenRepo.WithTx(tx)
+	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
+		tx := database.Conn(txCtx, s.db)
 		txClientRepo := s.clientRepo.WithTx(tx)
 
 		// Resolve the client: public surface requires client_id; internal/system
@@ -126,7 +126,7 @@ func (s *magicLinkService) sendMagicLink(ctx context.Context, emailAddr string, 
 		// Find the user by email within the resolved tenant. An unknown address
 		// gets the same generic answer as a known one, so this public endpoint is
 		// not an account-existence oracle (AUN-006).
-		user, txErr = txUserRepo.FindByEmailAndTenantID(ctx, emailAddr, clientTenantID(Client))
+		user, txErr = s.userRepo.FindByEmailAndTenantID(txCtx, emailAddr, clientTenantID(Client))
 		if txErr != nil {
 			return apperror.NewInternal("failed to find user", txErr)
 		}
@@ -141,12 +141,12 @@ func (s *magicLinkService) sendMagicLink(ctx context.Context, emailAddr string, 
 		}
 
 		// Revoke any existing magic-link tokens for this user.
-		existingTokens, txErr := txUserTokenRepo.FindByUserIDAndTokenType(ctx, user.UserID, shared.TokenTypeMagicLink)
+		existingTokens, txErr := s.userTokenRepo.FindByUserIDAndTokenType(txCtx, user.UserID, shared.TokenTypeMagicLink)
 		if txErr != nil {
 			return apperror.NewInternal("failed to find existing tokens", txErr)
 		}
 		for _, t := range existingTokens {
-			if txErr := txUserTokenRepo.RevokeByUUID(ctx, t.UserTokenUUID); txErr != nil {
+			if txErr := s.userTokenRepo.RevokeByUUID(txCtx, t.UserTokenUUID); txErr != nil {
 				return apperror.NewInternal("failed to revoke existing token", txErr)
 			}
 		}
@@ -155,7 +155,7 @@ func (s *magicLinkService) sendMagicLink(ctx context.Context, emailAddr string, 
 		token = generateSecureToken(32)
 
 		expiresAt := time.Now().Add(MagicLinkTokenTTL)
-		if _, txErr := txUserTokenRepo.Create(ctx, &UserToken{
+		if _, txErr := s.userTokenRepo.Create(txCtx, &UserToken{
 			UserID:    user.UserID,
 			TokenType: shared.TokenTypeMagicLink,
 			Token:     hashUserBearerToken(token),
@@ -211,11 +211,9 @@ func (s *magicLinkService) LoginWithMagicLink(ctx context.Context, token string,
 	var Client *Client
 	var userIdentitySub string
 
-	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		txUserRepo := s.userRepo.WithTx(tx)
-		txUserTokenRepo := s.userTokenRepo.WithTx(tx)
+	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
+		tx := database.Conn(txCtx, s.db)
 		txClientRepo := s.clientRepo.WithTx(tx)
-		txUserIdentityRepo := s.userIdentityRepo.WithTx(tx)
 
 		// Resolve client using the same pattern as login (client_id or tenant_id).
 		var txErr error
@@ -244,7 +242,7 @@ func (s *magicLinkService) LoginWithMagicLink(ctx context.Context, token string,
 		}
 
 		// Resolve user.
-		user, txErr = txUserRepo.FindByID(ctx, match.UserID)
+		user, txErr = s.userRepo.FindByID(txCtx, match.UserID)
 		if txErr != nil || user == nil {
 			return apperror.NewUnauthorized("authentication failed")
 		}
@@ -256,7 +254,7 @@ func (s *magicLinkService) LoginWithMagicLink(ctx context.Context, token string,
 		}
 
 		// Resolve user identity sub for token issuance.
-		userIdentity, txErr := txUserIdentityRepo.FindByUserIDAndClientReachable(ctx, user.UserID, Client.ClientID)
+		userIdentity, txErr := s.userIdentityRepo.FindByUserIDAndClientReachable(txCtx, user.UserID, Client.ClientID)
 		if txErr != nil || userIdentity == nil {
 			return apperror.NewUnauthorized("authentication failed")
 		}
@@ -265,24 +263,24 @@ func (s *magicLinkService) LoginWithMagicLink(ctx context.Context, token string,
 		// Single-use: spend this token with a compare-and-set first, so a
 		// concurrent request with the same link loses (AUN-010), then revoke
 		// any other outstanding magic-link tokens.
-		if spent, txErr := txUserTokenRepo.ConsumeByUUID(ctx, match.UserTokenUUID); txErr != nil {
+		if spent, txErr := s.userTokenRepo.ConsumeByUUID(txCtx, match.UserTokenUUID); txErr != nil {
 			return apperror.NewInternal("failed to consume magic link token", txErr)
 		} else if !spent {
 			return apperror.NewUnauthorized("this link or code has already been used")
 		}
-		existingTokens, txErr := txUserTokenRepo.FindByUserIDAndTokenType(ctx, user.UserID, shared.TokenTypeMagicLink)
+		existingTokens, txErr := s.userTokenRepo.FindByUserIDAndTokenType(txCtx, user.UserID, shared.TokenTypeMagicLink)
 		if txErr != nil {
 			return apperror.NewInternal("failed to find existing tokens", txErr)
 		}
 		for _, t := range existingTokens {
-			if txErr := txUserTokenRepo.RevokeByUUID(ctx, t.UserTokenUUID); txErr != nil {
+			if txErr := s.userTokenRepo.RevokeByUUID(txCtx, t.UserTokenUUID); txErr != nil {
 				return apperror.NewInternal("failed to revoke magic link token", txErr)
 			}
 		}
 
 		// Possessing the magic-link implies email ownership; mark verified if not already.
 		if !user.IsEmailVerified {
-			if _, txErr := txUserRepo.UpdateByID(ctx, user.UserID, map[string]any{
+			if txErr := s.userRepo.UpdateByID(txCtx, user.UserID, map[string]any{
 				"is_email_verified": true,
 				"email_verified_at": time.Now(),
 				"phone":             gorm.Expr(shared.ClearUnverifiedPhoneSQL),

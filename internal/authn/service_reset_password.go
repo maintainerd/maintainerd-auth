@@ -8,6 +8,7 @@ import (
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/clock"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/email"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
 	"github.com/maintainerd/maintainerd-auth/internal/secpolicy"
@@ -104,13 +105,12 @@ func (s *resetPasswordService) ResetPassword(ctx context.Context, token, newPass
 	var user *User
 	var userToken *UserToken
 
-	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		txUserRepo := s.userRepo.WithTx(tx)
-		txUserTokenRepo := s.userTokenRepo.WithTx(tx)
+	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
+		tx := database.Conn(txCtx, s.db)
 
 		var Client *Client
 		var txErr error
-		Client, user, userToken, txErr = s.findResetAccount(ctx, tx, token, clientID, tenantID)
+		Client, user, userToken, txErr = s.findResetAccount(ctx, txCtx, token, clientID, tenantID)
 		if txErr != nil {
 			return txErr
 		}
@@ -135,7 +135,7 @@ func (s *resetPasswordService) ResetPassword(ctx context.Context, token, newPass
 
 		now := clock.Now(s.clock)
 		// Update user password using the base repository method
-		_, txErr = txUserRepo.UpdateByID(ctx, user.UserID, map[string]any{
+		txErr = s.userRepo.UpdateByID(txCtx, user.UserID, map[string]any{
 			"password":                      string(hashedPassword),
 			"force_password_change":         false,
 			"password_changed_at":           now,
@@ -149,11 +149,7 @@ func (s *resetPasswordService) ResetPassword(ctx context.Context, token, newPass
 		// dropped entry is invisible and permanent: the row that was supposed
 		// to stop the user cycling straight back to this password would simply
 		// not exist, and nothing would ever report it.
-		historyRepo := s.passwordHistoryRepo
-		if historyRepo != nil {
-			historyRepo = historyRepo.WithTx(tx)
-		}
-		if txErr = secpolicy.RecordPasswordHistory(ctx, historyRepo, user.UserID, policy.HistoryCount, string(hashedPassword)); txErr != nil {
+		if txErr = secpolicy.RecordPasswordHistory(txCtx, s.passwordHistoryRepo, user.UserID, policy.HistoryCount, string(hashedPassword)); txErr != nil {
 			return apperror.NewInternal("failed to record password history", txErr)
 		}
 
@@ -199,20 +195,20 @@ func (s *resetPasswordService) ResetPassword(ctx context.Context, token, newPass
 
 		// Spend the reset token with a compare-and-set, so a concurrent reset with
 		// the same link loses (AUN-010).
-		if spent, txErr := txUserTokenRepo.ConsumeByUUID(ctx, userToken.UserTokenUUID); txErr != nil {
+		if spent, txErr := s.userTokenRepo.ConsumeByUUID(txCtx, userToken.UserTokenUUID); txErr != nil {
 			return apperror.NewInternal("failed to revoke reset token", txErr)
 		} else if !spent {
 			return apperror.NewUnauthorized("this link or code has already been used")
 		}
 
 		// Revoke all other password reset tokens for this user
-		existingTokens, txErr := txUserTokenRepo.FindByUserIDAndTokenType(ctx, user.UserID, shared.TokenTypePasswordReset)
+		existingTokens, txErr := s.userTokenRepo.FindByUserIDAndTokenType(txCtx, user.UserID, shared.TokenTypePasswordReset)
 		if txErr != nil {
 			return apperror.NewInternal("failed to find existing tokens", txErr)
 		}
 		for _, existingToken := range existingTokens {
 			if existingToken.UserTokenUUID != userToken.UserTokenUUID {
-				if txErr := txUserTokenRepo.RevokeByUUID(ctx, existingToken.UserTokenUUID); txErr != nil {
+				if txErr := s.userTokenRepo.RevokeByUUID(txCtx, existingToken.UserTokenUUID); txErr != nil {
 					return apperror.NewInternal("failed to revoke existing token", txErr)
 				}
 			}
@@ -284,8 +280,10 @@ func (s *resetPasswordService) ResetPassword(ctx context.Context, token, newPass
 
 // findResetAccount resolves the client and the account a reset token belongs
 // to, and checks that the token is live (not expired, revoked or spent) and
-// the account active and in the client's tenant. It only reads.
-func (s *resetPasswordService) findResetAccount(ctx context.Context, tx *gorm.DB, token string, clientID, tenantID *string) (*Client, *User, *UserToken, error) {
+// the account active and in the client's tenant. It only reads; its user and
+// token reads run in the transaction txCtx carries, if any.
+func (s *resetPasswordService) findResetAccount(ctx, txCtx context.Context, token string, clientID, tenantID *string) (*Client, *User, *UserToken, error) {
+	tx := database.Conn(txCtx, s.db)
 	txClientRepo := s.clientRepo.WithTx(tx)
 
 	var client *Client
@@ -327,7 +325,7 @@ func (s *resetPasswordService) findResetAccount(ctx context.Context, tx *gorm.DB
 		return nil, nil, nil, apperror.NewUnauthorized("reset token has been revoked")
 	}
 
-	user, err := s.userRepo.WithTx(tx).FindByID(ctx, userToken.UserID)
+	user, err := s.userRepo.FindByID(txCtx, userToken.UserID)
 	if err != nil {
 		return nil, nil, nil, apperror.NewInternal("failed to find user", err)
 	}
@@ -348,7 +346,7 @@ func (s *resetPasswordService) findResetAccount(ctx context.Context, tx *gorm.DB
 // it (UIX-113). It never spends the token, and every reason the link is not
 // usable answers with the same error, so it is no oracle for token state.
 func (s *resetPasswordService) ResetPasswordContext(ctx context.Context, token string, clientID *string) (*ResetPasswordContextResponseDTO, error) {
-	_, user, _, err := s.findResetAccount(ctx, s.db.WithContext(ctx), token, clientID, nil)
+	_, user, _, err := s.findResetAccount(ctx, ctx, token, clientID, nil)
 	if err != nil {
 		var internal *apperror.InternalError
 		if errors.As(err, &internal) {

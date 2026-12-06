@@ -45,13 +45,13 @@ func (r *userRoleRepository) WithTx(tx *gorm.DB) UserRoleRepository {
 
 func (r *userRoleRepository) FindByUserID(ctx context.Context, userID int64) ([]UserRole, error) {
 	var userRoles []UserRole
-	err := r.DB().WithContext(ctx).Where("user_id = ?", userID).Find(&userRoles).Error
+	err := r.Conn(ctx).Where("user_id = ?", userID).Find(&userRoles).Error
 	return userRoles, err
 }
 
 func (r *userRoleRepository) FindByUserIDAndRoleID(ctx context.Context, userID int64, roleID int64) (*UserRole, error) {
 	var ur UserRole
-	err := r.DB().WithContext(ctx).
+	err := r.Conn(ctx).
 		Where("user_id = ? AND role_id = ?", userID, roleID).
 		First(&ur).Error
 	if err != nil {
@@ -65,18 +65,18 @@ func (r *userRoleRepository) FindByUserIDAndRoleID(ctx context.Context, userID i
 
 func (r *userRoleRepository) FindDefaultRolesByUserID(ctx context.Context, userID int64) ([]UserRole, error) {
 	var userRoles []UserRole
-	err := r.DB().WithContext(ctx).
+	err := r.Conn(ctx).
 		Where("user_id = ? AND is_default = true", userID).
 		Find(&userRoles).Error
 	return userRoles, err
 }
 
 func (r *userRoleRepository) DeleteByUserID(ctx context.Context, userID int64) error {
-	return r.DB().WithContext(ctx).Where("user_id = ?", userID).Delete(&UserRole{}).Error
+	return r.Conn(ctx).Where("user_id = ?", userID).Delete(&UserRole{}).Error
 }
 
 func (r *userRoleRepository) DeleteByUserIDAndRoleID(ctx context.Context, userID int64, roleID int64) error {
-	return r.DB().WithContext(ctx).
+	return r.Conn(ctx).
 		Where("user_id = ? AND role_id = ?", userID, roleID).
 		Delete(&UserRole{}).Error
 }

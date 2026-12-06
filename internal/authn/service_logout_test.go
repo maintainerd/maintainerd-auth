@@ -11,12 +11,12 @@ import (
 	"time"
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
 
 	jwtlib "github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 	platformjwt "github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
-	"gorm.io/gorm"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -27,31 +27,17 @@ type mockLogoutUserRepo struct {
 	findByUUIDFn     func(uuid.UUID) (*User, error)
 	findByIDFn       func(interface{}, ...string) (*User, error)
 	findByUsernameFn func(string) (*User, error)
-	findByEmailFn    func(string) (*User, error)
 }
 
-func (m *mockLogoutUserRepo) WithTx(_ *gorm.DB) UserRepository { return m }
-func (m *mockLogoutUserRepo) FindByUUID(_ context.Context, id any, p ...string) (*User, error) {
+func (m *mockLogoutUserRepo) FindByUUID(_ context.Context, id any) (*User, error) {
 	if m.findByUUIDFn != nil {
 		return m.findByUUIDFn(id.(uuid.UUID))
 	}
 	return nil, nil
 }
-func (m *mockLogoutUserRepo) FindByID(_ context.Context, id interface{}, p ...string) (*User, error) {
+func (m *mockLogoutUserRepo) FindByID(_ context.Context, id int64) (*User, error) {
 	if m.findByIDFn != nil {
-		return m.findByIDFn(id, p...)
-	}
-	return nil, nil
-}
-func (m *mockLogoutUserRepo) FindByUsername(username string) (*User, error) {
-	if m.findByUsernameFn != nil {
-		return m.findByUsernameFn(username)
-	}
-	return nil, nil
-}
-func (m *mockLogoutUserRepo) FindByEmail(email string) (*User, error) {
-	if m.findByEmailFn != nil {
-		return m.findByEmailFn(email)
+		return m.findByIDFn(id)
 	}
 	return nil, nil
 }
@@ -67,9 +53,7 @@ func (m *mockLogoutUserRepo) FindByUsernameAndTenantID(_ context.Context, userna
 func (m *mockLogoutUserRepo) FindByPhoneAndTenantID(_ context.Context, phone string, tenantID int64) (*User, error) {
 	return nil, nil
 }
-func (m *mockLogoutUserRepo) FindByPhone(phone string) (*User, error)         { return nil, nil }
-func (m *mockLogoutUserRepo) FindSuperAdmin(_ context.Context) (*User, error) { return nil, nil }
-func (m *mockLogoutUserRepo) FindRoles(_ context.Context, userID int64) ([]Role, error) {
+func (m *mockLogoutUserRepo) FindRoles(_ context.Context, userID int64) ([]shared.RoleRef, error) {
 	return nil, nil
 }
 func (m *mockLogoutUserRepo) FindBySubAndClientID(_ context.Context, sub, clientID string) (*User, error) {
@@ -78,39 +62,9 @@ func (m *mockLogoutUserRepo) FindBySubAndClientID(_ context.Context, sub, client
 	}
 	return nil, nil
 }
-func (m *mockLogoutUserRepo) FindPaginated(_ context.Context, filter UserRepositoryGetFilter) (*PaginationResult[User], error) {
-	return nil, nil
-}
-func (m *mockLogoutUserRepo) SetEmailVerified(_ context.Context, id uuid.UUID, verified bool) error {
-	return nil
-}
-func (m *mockLogoutUserRepo) SetStatus(_ context.Context, id uuid.UUID, status string) error {
-	return nil
-}
-func (m *mockLogoutUserRepo) SetForcePasswordChange(_ context.Context, id uuid.UUID, force bool) error {
-	return nil
-}
-func (m *mockLogoutUserRepo) ClearEmailChange(id uuid.UUID) error { return nil }
-func (m *mockLogoutUserRepo) UpdateEmail(_ context.Context, id uuid.UUID, email string) error {
-	return nil
-}
-func (m *mockLogoutUserRepo) UpdateUsername(_ context.Context, id uuid.UUID, username string) error {
-	return nil
-}
 func (m *mockLogoutUserRepo) Create(_ context.Context, e *User) (*User, error) { return e, nil }
-func (m *mockLogoutUserRepo) CreateOrUpdate(e *User) (*User, error)            { return e, nil }
-func (m *mockLogoutUserRepo) FindAll(p ...string) ([]User, error)              { return nil, nil }
-func (m *mockLogoutUserRepo) FindByUUIDs(ids []string, p ...string) ([]User, error) {
-	return nil, nil
-}
-func (m *mockLogoutUserRepo) UpdateByUUID(id, data any) (*User, error) { return nil, nil }
-func (m *mockLogoutUserRepo) UpdateByID(_ context.Context, id, data any) (*User, error) {
-	return nil, nil
-}
-func (m *mockLogoutUserRepo) DeleteByUUID(id any) error { return nil }
-func (m *mockLogoutUserRepo) DeleteByID(id any) error   { return nil }
-func (m *mockLogoutUserRepo) Paginate(c map[string]any, pg, lim int, p ...string) (*PaginationResult[User], error) {
-	return nil, nil
+func (m *mockLogoutUserRepo) UpdateByID(_ context.Context, id int64, data map[string]any) error {
+	return nil
 }
 
 type mockLogoutSessionService struct {

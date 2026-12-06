@@ -9,7 +9,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/idp"
 	"github.com/maintainerd/maintainerd-auth/internal/invite"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
-	"github.com/maintainerd/maintainerd-auth/internal/user"
 	"gorm.io/gorm"
 )
 
@@ -186,28 +185,4 @@ func (a *authnInviteRepoAdapter) FindByTokenForUpdate(ctx context.Context, token
 
 func (a *authnInviteRepoAdapter) MarkAsUsed(ctx context.Context, inviteUUID uuid.UUID) error {
 	return a.repo.MarkAsUsed(ctx, inviteUUID)
-}
-
-type authnPasswordHistoryRepoAdapter struct {
-	repo user.UserPasswordHistoryRepository
-}
-
-func newAuthnPasswordHistoryRepoAdapter(repo user.UserPasswordHistoryRepository) authn.UserPasswordHistoryRepository {
-	return &authnPasswordHistoryRepoAdapter{repo: repo}
-}
-
-func (a *authnPasswordHistoryRepoAdapter) WithTx(tx *gorm.DB) authn.UserPasswordHistoryRepository {
-	return &authnPasswordHistoryRepoAdapter{repo: a.repo.WithTx(tx)}
-}
-
-func (a *authnPasswordHistoryRepoAdapter) AddEntry(ctx context.Context, userID int64, hash string) error {
-	return a.repo.AddEntry(ctx, userID, hash)
-}
-
-func (a *authnPasswordHistoryRepoAdapter) FindRecentHashes(ctx context.Context, userID int64, count int) ([]string, error) {
-	return a.repo.FindRecentHashes(ctx, userID, count)
-}
-
-func (a *authnPasswordHistoryRepoAdapter) PruneExcess(ctx context.Context, userID int64, keepCount int) error {
-	return a.repo.PruneExcess(ctx, userID, keepCount)
 }

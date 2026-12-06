@@ -351,7 +351,9 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	// The public surface's host-to-tenant resolver, injected into every authn
 	// service that resolves a public client (ARC-003).
 	tenantResolver := tenantResolverAdapter{svc: tenantSvc}
-	emailVerificationSvc := authn.NewEmailVerificationService(db, newAuthnUserRepoAdapter(r.userRepo), newAuthnUserTokenRepoAdapter(r.userTokenRepo), newAuthnClientRepoAdapter(r.clientRepo), tenantResolver, r.emailTemplateRepo, newAuthnUserIdentityRepoAdapter(r.userIdentityRepo), appCache, r.securitySettingRepo)
+	// authn reads and writes accounts through the user domain (ADR-0005).
+	signInAccounts := user.NewSignInAccountService(r.userRepo)
+	emailVerificationSvc := authn.NewEmailVerificationService(db, signInAccounts, newAuthnUserTokenRepoAdapter(r.userTokenRepo), newAuthnClientRepoAdapter(r.clientRepo), tenantResolver, r.emailTemplateRepo, newAuthnUserIdentityRepoAdapter(r.userIdentityRepo), appCache, r.securitySettingRepo)
 	// The user service's session-admin operations (list/revoke) must read the
 	// canonical user_sessions store (owned by authn), not the legacy user_tokens
 	// session rows the login flow no longer writes. Wrap the token repo so its
@@ -467,7 +469,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		Clock:                clk,
 		ClientRepo:           newAuthnClientRepoAdapter(r.clientRepo),
 		Tenants:              tenantResolver,
-		UserRepo:             newAuthnUserRepoAdapter(r.userRepo),
+		UserRepo:             signInAccounts,
 		UserTokenRepo:        newAuthnUserTokenRepoAdapter(r.userTokenRepo),
 		UserIdentityRepo:     newAuthnUserIdentityRepoAdapter(r.userIdentityRepo),
 		IdentityProviderRepo: newAuthnIDPRepoAdapter(r.idpRepo),
@@ -664,7 +666,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		clientService:       clientSvc,
 		roleService:         roleSvc,
 		userService:         userSvc,
-		registerService: authn.NewRegistrationService(db, newAuthnClientRepoAdapter(r.clientRepo), tenantResolver, newAuthnUserRepoAdapter(r.userRepo), newAuthnUserRoleRepoAdapter(r.userRoleRepo), newAuthnUserTokenRepoAdapter(r.userTokenRepo), newAuthnUserIdentityRepoAdapter(r.userIdentityRepo), newAuthnRoleRepoAdapter(r.roleRepo), newAuthnInviteRepoAdapter(r.inviteRepo), newAuthnIDPRepoAdapter(r.idpRepo), r.securitySettingRepo, newAuthnPasswordHistoryRepoAdapter(r.userPasswordHistoryRepo), newAuthnRegistrationFlowRoleRepoAdapter(db, r.registrationFlowRoleRepo, r.registrationFlowRepo), tokenMinter,
+		registerService: authn.NewRegistrationService(db, newAuthnClientRepoAdapter(r.clientRepo), tenantResolver, signInAccounts, newAuthnUserRoleRepoAdapter(r.userRoleRepo), newAuthnUserTokenRepoAdapter(r.userTokenRepo), newAuthnUserIdentityRepoAdapter(r.userIdentityRepo), newAuthnRoleRepoAdapter(r.roleRepo), newAuthnInviteRepoAdapter(r.inviteRepo), newAuthnIDPRepoAdapter(r.idpRepo), r.securitySettingRepo, r.userPasswordHistoryRepo, newAuthnRegistrationFlowRoleRepoAdapter(db, r.registrationFlowRoleRepo, r.registrationFlowRepo), tokenMinter,
 			authn.WithEmailVerificationService(emailVerificationSvc),
 			authn.WithConsentRecorder(userConsentSvc),
 			// An accepted membership invite joins its tenant (MTN-006).
@@ -682,24 +684,24 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		userConsentService:       userConsentSvc,
 		userTrustedDeviceService: userTrustedDeviceSvc,
 		inviteService:            inviteService,
-		forgotPasswordService:    authn.NewForgotPasswordService(db, newAuthnUserRepoAdapter(r.userRepo), newAuthnUserTokenRepoAdapter(r.userTokenRepo), newAuthnClientRepoAdapter(r.clientRepo), tenantResolver, r.emailTemplateRepo),
+		forgotPasswordService:    authn.NewForgotPasswordService(db, signInAccounts, newAuthnUserTokenRepoAdapter(r.userTokenRepo), newAuthnClientRepoAdapter(r.clientRepo), tenantResolver, r.emailTemplateRepo),
 		resetPasswordService: authn.NewResetPasswordService(authn.ResetPasswordServiceDeps{
 			EmailTemplates:      emailTemplates,
 			DB:                  db,
 			Clock:               clk,
-			UserRepo:            newAuthnUserRepoAdapter(r.userRepo),
+			UserRepo:            signInAccounts,
 			UserTokenRepo:       newAuthnUserTokenRepoAdapter(r.userTokenRepo),
 			ClientRepo:          newAuthnClientRepoAdapter(r.clientRepo),
 			Tenants:             tenantResolver,
 			SecuritySettingRepo: r.securitySettingRepo,
-			PasswordHistoryRepo: newAuthnPasswordHistoryRepoAdapter(r.userPasswordHistoryRepo),
+			PasswordHistoryRepo: r.userPasswordHistoryRepo,
 			SessionRepo:         userSessionRepo,
 			RefreshRevoker:      refreshRevoker,
 			TrustedDevices:      mfaSvc,
 			LockoutRepo:         r.userLockoutRepo,
 		}),
 		emailVerificationService: emailVerificationSvc,
-		magicLinkService:         authn.NewMagicLinkService(db, newAuthnUserRepoAdapter(r.userRepo), newAuthnUserTokenRepoAdapter(r.userTokenRepo), newAuthnClientRepoAdapter(r.clientRepo), tenantResolver, newAuthnUserIdentityRepoAdapter(r.userIdentityRepo), newAuthnIDPRepoAdapter(r.idpRepo), r.emailTemplateRepo, tokenMinter),
+		magicLinkService:         authn.NewMagicLinkService(db, signInAccounts, newAuthnUserTokenRepoAdapter(r.userTokenRepo), newAuthnClientRepoAdapter(r.clientRepo), tenantResolver, newAuthnUserIdentityRepoAdapter(r.userIdentityRepo), newAuthnIDPRepoAdapter(r.idpRepo), r.emailTemplateRepo, tokenMinter),
 		setupService: setup.NewSetupService(db, r.userRepo, r.tenantRepo, r.tenantMemberRepo, r.clientRepo, r.roleRepo, r.userRoleRepo, r.userIdentityRepo, r.profileRepo,
 			setup.ControlRegistrationDeps{
 				ServiceRepo:        r.serviceRepo,
@@ -758,7 +760,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		oauthRegisterService:         oauth.NewOAuthRegisterService(db, oauthClientRepo, oauthClientURIRepo, oauthTenantRepo, authEventSvc),
 		accountService:               accountSvc,
 		userSessionService:           userSessions,
-		smsLoginService:              authn.NewSMSLoginService(db, newAuthnUserRepoAdapter(r.userRepo), r.smsOtpRepo, newAuthnClientRepoAdapter(r.clientRepo), tenantResolver, newAuthnUserIdentityRepoAdapter(r.userIdentityRepo), newAuthnIDPRepoAdapter(r.idpRepo), authEventSvc, tokenMinter, smsTemplates, sessionSvc, r.securitySettingRepo),
+		smsLoginService:              authn.NewSMSLoginService(db, signInAccounts, r.smsOtpRepo, newAuthnClientRepoAdapter(r.clientRepo), tenantResolver, newAuthnUserIdentityRepoAdapter(r.userIdentityRepo), newAuthnIDPRepoAdapter(r.idpRepo), authEventSvc, tokenMinter, smsTemplates, sessionSvc, r.securitySettingRepo),
 		mfaService:                   mfaSvc,
 		webAuthnService:              webAuthnSvc,
 		federationService:            federationSvc,
@@ -784,7 +786,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		wifService:             wifService,
 		// The erasure service emails the subject of an admin-requested erasure (IDP-019).
 		dataErasureService: dataErasureSvc,
-		accountLinkService: authn.NewAccountLinkRequestService(r.accountLinkRequestRepo, newAuthnUserRepoAdapter(r.userRepo), newAccountLinkIdentityLinker(r.userIdentityRepo, db, emailTemplates)),
+		accountLinkService: authn.NewAccountLinkRequestService(r.accountLinkRequestRepo, signInAccounts, newAccountLinkIdentityLinker(r.userIdentityRepo, db, emailTemplates)),
 	}
 	// Inject the account-link service so the federation provisioning path can
 	// create a confirmation request on email collision instead of silently merging.

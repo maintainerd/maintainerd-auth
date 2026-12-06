@@ -171,31 +171,13 @@ type mockUserRepo struct {
 	findByEmailAndTenantIDFn func(email string, tenantID int64) (*User, error)
 	findByUUIDFn             func(id any, preloads ...string) (*User, error)
 	findByIDFn               func(id any, preloads ...string) (*User, error)
-	findSuperAdminFn         func() (*User, error)
-	findPaginatedFn          func(UserRepositoryGetFilter) (*PaginationResult[User], error)
 	createFn                 func(*User) (*User, error)
-	updateByUUIDFn           func(id, data any) (*User, error)
 	updateByIDFn             func(id, data any) (*User, error)
-	findRolesFn              func(userID int64) ([]Role, error)
+	findRolesFn              func(userID int64) ([]shared.RoleRef, error)
 	findByPhoneFn            func(phone string) (*User, error)
-	setStatusFn              func(id uuid.UUID, s string) error
-	deleteByUUIDFn           func(id any) error
 	findBySubAndClientIDFn   func(sub, clientID string) (*User, error)
 }
 
-func (m *mockUserRepo) WithTx(_ *gorm.DB) UserRepository { return m }
-func (m *mockUserRepo) FindByUsername(u string) (*User, error) {
-	if m.findByUsernameFn != nil {
-		return m.findByUsernameFn(u)
-	}
-	return nil, nil
-}
-func (m *mockUserRepo) FindByEmail(e string) (*User, error) {
-	if m.findByEmailFn != nil {
-		return m.findByEmailFn(e)
-	}
-	return nil, nil
-}
 func (m *mockUserRepo) FindByEmailAndTenantID(_ context.Context, e string, tID int64) (*User, error) {
 	if m.findByEmailAndTenantIDFn != nil {
 		return m.findByEmailAndTenantIDFn(e, tID)
@@ -223,59 +205,29 @@ func (m *mockUserRepo) Create(_ context.Context, e *User) (*User, error) {
 	}
 	return e, nil
 }
-func (m *mockUserRepo) CreateOrUpdate(e *User) (*User, error) { return nil, nil }
-func (m *mockUserRepo) FindAll(p ...string) ([]User, error)   { return nil, nil }
-func (m *mockUserRepo) FindByUUID(_ context.Context, id any, p ...string) (*User, error) {
+func (m *mockUserRepo) FindByUUID(_ context.Context, id any) (*User, error) {
 	if m.findByUUIDFn != nil {
-		return m.findByUUIDFn(id, p...)
+		return m.findByUUIDFn(id)
 	}
 	return nil, nil
 }
-func (m *mockUserRepo) FindByUUIDs(ids []string, p ...string) ([]User, error) { return nil, nil }
-func (m *mockUserRepo) FindByID(_ context.Context, id any, p ...string) (*User, error) {
+func (m *mockUserRepo) FindByID(_ context.Context, id int64) (*User, error) {
 	if m.findByIDFn != nil {
-		return m.findByIDFn(id, p...)
+		return m.findByIDFn(id)
 	}
 	if m.findByEmailFn != nil {
 		return m.findByEmailFn("")
 	}
 	return nil, nil
 }
-func (m *mockUserRepo) UpdateByUUID(id, data any) (*User, error) {
-	if m.updateByUUIDFn != nil {
-		return m.updateByUUIDFn(id, data)
-	}
-	return nil, nil
-}
-func (m *mockUserRepo) UpdateByID(_ context.Context, id, data any) (*User, error) {
+func (m *mockUserRepo) UpdateByID(_ context.Context, id int64, data map[string]any) error {
 	if m.updateByIDFn != nil {
-		return m.updateByIDFn(id, data)
-	}
-	return nil, nil
-}
-func (m *mockUserRepo) DeleteByUUID(id any) error {
-	if m.deleteByUUIDFn != nil {
-		return m.deleteByUUIDFn(id)
+		_, err := m.updateByIDFn(id, data)
+		return err
 	}
 	return nil
 }
-func (m *mockUserRepo) DeleteByID(id any) error { return nil }
-func (m *mockUserRepo) Paginate(c map[string]any, pg, lim int, p ...string) (*PaginationResult[User], error) {
-	return nil, nil
-}
-func (m *mockUserRepo) FindByPhone(phone string) (*User, error) {
-	if m.findByPhoneFn != nil {
-		return m.findByPhoneFn(phone)
-	}
-	return nil, nil
-}
-func (m *mockUserRepo) FindSuperAdmin(_ context.Context) (*User, error) {
-	if m.findSuperAdminFn != nil {
-		return m.findSuperAdminFn()
-	}
-	return nil, nil
-}
-func (m *mockUserRepo) FindRoles(_ context.Context, userID int64) ([]Role, error) {
+func (m *mockUserRepo) FindRoles(_ context.Context, userID int64) ([]shared.RoleRef, error) {
 	if m.findRolesFn != nil {
 		return m.findRolesFn(userID)
 	}
@@ -287,25 +239,6 @@ func (m *mockUserRepo) FindBySubAndClientID(_ context.Context, sub, cID string) 
 	}
 	return nil, nil
 }
-func (m *mockUserRepo) FindPaginated(_ context.Context, f UserRepositoryGetFilter) (*PaginationResult[User], error) {
-	if m.findPaginatedFn != nil {
-		return m.findPaginatedFn(f)
-	}
-	return &PaginationResult[User]{}, nil
-}
-func (m *mockUserRepo) SetEmailVerified(_ context.Context, id uuid.UUID, v bool) error { return nil }
-func (m *mockUserRepo) SetStatus(_ context.Context, id uuid.UUID, s string) error {
-	if m.setStatusFn != nil {
-		return m.setStatusFn(id, s)
-	}
-	return nil
-}
-func (m *mockUserRepo) SetForcePasswordChange(_ context.Context, _ uuid.UUID, _ bool) error {
-	return nil
-}
-func (m *mockUserRepo) ClearEmailChange(_ uuid.UUID) error                            { return nil }
-func (m *mockUserRepo) UpdateEmail(_ context.Context, _ uuid.UUID, _ string) error    { return nil }
-func (m *mockUserRepo) UpdateUsername(_ context.Context, _ uuid.UUID, _ string) error { return nil }
 
 // ---------------------------------------------------------------------------
 // Mock: UserIdentityRepository
@@ -317,7 +250,6 @@ type mockUserIdentityRepo struct {
 	findByUserIDFn            func(int64) ([]UserIdentity, error)
 }
 
-func (m *mockUserIdentityRepo) WithTx(_ *gorm.DB) UserIdentityRepository { return m }
 func (m *mockUserIdentityRepo) FindByUserIDAndClientReachable(_ context.Context, uID, cID int64) (*UserIdentity, error) {
 	return m.findByUserIDAndClientIDFn(uID, cID)
 }
@@ -462,7 +394,6 @@ type mockUserTokenRepo struct {
 	touchSessionFn              func(int64, uuid.UUID, time.Time) error
 }
 
-func (m *mockUserTokenRepo) WithTx(_ *gorm.DB) UserTokenRepository { return m }
 func (m *mockUserTokenRepo) Create(_ context.Context, e *UserToken) (*UserToken, error) {
 	if m.createFn != nil {
 		return m.createFn(e)
@@ -1703,8 +1634,8 @@ func TestLoginMFAChallengeResponse(t *testing.T) {
 		}
 		user := &User{UserID: 1, CreatedAt: time.Now()}
 		svc := &loginService{
-			userRepo: &mockUserRepo{findRolesFn: func(int64) ([]Role, error) {
-				return []Role{{TenantID: 1, Name: shared.RoleSuperAdmin}}, nil
+			userRepo: &mockUserRepo{findRolesFn: func(int64) ([]shared.RoleRef, error) {
+				return []shared.RoleRef{{TenantID: 1, Name: shared.RoleSuperAdmin}}, nil
 			}},
 			securitySettingRepo: settingRepo,
 			mfaAuthenticator:    &mockMFAAuthenticator{enrolledFn: func(int64) ([]string, error) { return nil, nil }},
@@ -1715,8 +1646,8 @@ func TestLoginMFAChallengeResponse(t *testing.T) {
 		require.NoError(t, err)
 		assert.Nil(t, resp)
 
-		svc.userRepo = &mockUserRepo{findRolesFn: func(int64) ([]Role, error) {
-			return []Role{{TenantID: 2, Name: shared.RoleSuperAdmin}}, nil
+		svc.userRepo = &mockUserRepo{findRolesFn: func(int64) ([]shared.RoleRef, error) {
+			return []shared.RoleRef{{TenantID: 2, Name: shared.RoleSuperAdmin}}, nil
 		}}
 		resp, err = svc.loginMFAChallengeResponse(context.Background(), user, &Client{TenantID: 1}, false)
 

@@ -58,7 +58,7 @@ func (r *dataErasureRequestRepository) WithTx(tx *gorm.DB) DataErasureRequestRep
 
 func (r *dataErasureRequestRepository) FindActiveByUserID(ctx context.Context, userID int64) (*DataErasureRequest, error) {
 	var req DataErasureRequest
-	err := r.DB().WithContext(ctx).
+	err := r.Conn(ctx).
 		Where("user_id = ? AND status IN ?", userID, []string{"pending", "in_progress"}).
 		Order("created_at DESC").
 		First(&req).Error
@@ -73,7 +73,7 @@ func (r *dataErasureRequestRepository) FindActiveByUserID(ctx context.Context, u
 
 func (r *dataErasureRequestRepository) FindDueForProcessing(ctx context.Context, now, staleBefore time.Time, limit int) ([]DataErasureRequest, error) {
 	var requests []DataErasureRequest
-	err := r.DB().WithContext(ctx).
+	err := r.Conn(ctx).
 		Where("(status = ? OR (status = ? AND started_at < ?)) AND scheduled_at <= ? AND legal_hold = ?",
 			"pending", "in_progress", staleBefore, now, false).
 		Order("scheduled_at ASC").
@@ -86,7 +86,7 @@ func (r *dataErasureRequestRepository) FindDueForProcessing(ctx context.Context,
 }
 
 func (r *dataErasureRequestRepository) MarkInProgress(ctx context.Context, id int64, startedAt, staleBefore time.Time) (int64, error) {
-	res := r.DB().WithContext(ctx).Model(&DataErasureRequest{}).
+	res := r.Conn(ctx).Model(&DataErasureRequest{}).
 		Where("data_erasure_request_id = ? AND (status = ? OR (status = ? AND started_at < ?))",
 			id, "pending", "in_progress", staleBefore).
 		Updates(map[string]any{"status": "in_progress", "started_at": startedAt})
@@ -94,19 +94,19 @@ func (r *dataErasureRequestRepository) MarkInProgress(ctx context.Context, id in
 }
 
 func (r *dataErasureRequestRepository) MarkCompleted(ctx context.Context, id int64, completedAt time.Time) error {
-	return r.DB().WithContext(ctx).Model(&DataErasureRequest{}).
+	return r.Conn(ctx).Model(&DataErasureRequest{}).
 		Where("data_erasure_request_id = ?", id).
 		Updates(map[string]any{"status": "completed", "completed_at": completedAt}).Error
 }
 
 func (r *dataErasureRequestRepository) MarkPending(ctx context.Context, id int64) error {
-	return r.DB().WithContext(ctx).Model(&DataErasureRequest{}).
+	return r.Conn(ctx).Model(&DataErasureRequest{}).
 		Where("data_erasure_request_id = ?", id).
 		Update("status", "pending").Error
 }
 
 func (r *dataErasureRequestRepository) CancelPendingByUserID(ctx context.Context, tenantID, userID int64) (int64, error) {
-	res := r.DB().WithContext(ctx).Model(&DataErasureRequest{}).Scopes(database.TenantScope(tenantID)).
+	res := r.Conn(ctx).Model(&DataErasureRequest{}).Scopes(database.TenantScope(tenantID)).
 		Where("user_id = ? AND status = ?", userID, "pending").
 		Update("status", "cancelled")
 	return res.RowsAffected, res.Error

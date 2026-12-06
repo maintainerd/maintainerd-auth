@@ -94,7 +94,6 @@ func projectionModels() []any {
 		&authn.Invite{},
 		&authn.Role{},
 		&authn.Tenant{},
-		&authn.User{},
 		&authn.UserIdentity{},
 		&authn.UserLockout{},
 		&authn.UserRole{},

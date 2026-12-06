@@ -7,13 +7,13 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
-	"gorm.io/gorm"
 )
 
 type UserConsentService interface {
-	// Record writes a consent row, inside tx when given. Registration uses it
-	// inside its own transaction; it writes no management audit row.
-	Record(ctx context.Context, tx *gorm.DB, userID, tenantID int64, consentType, policyVersion, ipAddress, userAgent string) error
+	// Record writes a consent row, inside the transaction ctx carries
+	// (database.RunInTx). Registration uses it inside its own transaction; it
+	// writes no management audit row.
+	Record(ctx context.Context, userID, tenantID int64, consentType, policyVersion, ipAddress, userAgent string) error
 	// Grant records the caller's own consent and audits it (POST /me/consent).
 	Grant(ctx context.Context, userID, tenantID int64, consentType, policyVersion, ipAddress, userAgent string) error
 	FindByUserID(ctx context.Context, userID int64) ([]UserConsent, error)
@@ -51,7 +51,7 @@ func NewUserConsentService(repo UserConsentRepository, audit *auditlog.Recorder)
 }
 
 func (s *userConsentService) Grant(ctx context.Context, userID, tenantID int64, consentType, policyVersion, ipAddress, userAgent string) error {
-	if err := s.Record(ctx, nil, userID, tenantID, consentType, policyVersion, ipAddress, userAgent); err != nil {
+	if err := s.Record(ctx, userID, tenantID, consentType, policyVersion, ipAddress, userAgent); err != nil {
 		return err
 	}
 	s.audit.Record(ctx, auditlog.Event{
@@ -61,7 +61,7 @@ func (s *userConsentService) Grant(ctx context.Context, userID, tenantID int64, 
 	return nil
 }
 
-func (s *userConsentService) Record(ctx context.Context, tx *gorm.DB, userID, tenantID int64, consentType, policyVersion, ipAddress, userAgent string) error {
+func (s *userConsentService) Record(ctx context.Context, userID, tenantID int64, consentType, policyVersion, ipAddress, userAgent string) error {
 	consent := &UserConsent{
 		UserID:        userID,
 		TenantID:      tenantID,
@@ -72,14 +72,7 @@ func (s *userConsentService) Record(ctx context.Context, tx *gorm.DB, userID, te
 		UserAgent:     &userAgent,
 	}
 
-	var err error
-	if tx != nil {
-		err = tx.WithContext(ctx).Create(consent).Error
-	} else {
-		err = s.repo.CreateConsent(ctx, consent)
-	}
-
-	if err != nil {
+	if err := s.repo.CreateConsent(ctx, consent); err != nil {
 		slog.ErrorContext(ctx, "failed to record user consent",
 			"user_id", userID,
 			"consent_type", consentType,

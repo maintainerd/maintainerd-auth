@@ -106,9 +106,15 @@ func (r *BaseRepository[T]) DB() *gorm.DB {
 	return r.db
 }
 
+// Conn returns the handle for ctx: the transaction RunInTx put in ctx, unless
+// this repository was bound to one with WithTx (ADR-0005).
+func (r *BaseRepository[T]) Conn(ctx context.Context) *gorm.DB {
+	return Conn(ctx, r.db)
+}
+
 // Create a new record and return it with populated fields (e.g., auto-generated ID)
 func (r *BaseRepository[T]) Create(ctx context.Context, entity *T) (*T, error) {
-	if err := r.db.WithContext(ctx).Create(entity).Error; err != nil {
+	if err := Conn(ctx, r.db).Create(entity).Error; err != nil {
 		return nil, err
 	}
 	return entity, nil
@@ -119,7 +125,7 @@ func (r *BaseRepository[T]) Create(ctx context.Context, entity *T) (*T, error) {
 // into a broken upsert — GORM would otherwise emit "ON CONFLICT DO UPDATE"
 // without a conflict target and Postgres rejects it (SQLSTATE 42601).
 func (r *BaseRepository[T]) CreateOrUpdate(ctx context.Context, entity *T) (*T, error) {
-	if err := r.db.WithContext(ctx).Omit(clause.Associations).Save(entity).Error; err != nil {
+	if err := Conn(ctx, r.db).Omit(clause.Associations).Save(entity).Error; err != nil {
 		return nil, err
 	}
 	return entity, nil
@@ -128,7 +134,7 @@ func (r *BaseRepository[T]) CreateOrUpdate(ctx context.Context, entity *T) (*T, 
 // FindAll with optional preloads
 func (r *BaseRepository[T]) FindAll(ctx context.Context, preloads ...string) ([]T, error) {
 	var entities []T
-	query := r.db.WithContext(ctx).Model(new(T))
+	query := Conn(ctx, r.db).Model(new(T))
 	for _, preload := range preloads {
 		query = query.Preload(preload)
 	}
@@ -141,7 +147,7 @@ func (r *BaseRepository[T]) FindAll(ctx context.Context, preloads ...string) ([]
 // FindByUUID with optional preloads. Returns nil, nil when the record does not exist.
 func (r *BaseRepository[T]) FindByUUID(ctx context.Context, uuid any, preloads ...string) (*T, error) {
 	var entity T
-	query := r.db.WithContext(ctx).Model(new(T))
+	query := Conn(ctx, r.db).Model(new(T))
 	for _, preload := range preloads {
 		query = query.Preload(preload)
 	}
@@ -157,7 +163,7 @@ func (r *BaseRepository[T]) FindByUUID(ctx context.Context, uuid any, preloads .
 // FindByUUIDs with optional preloads.
 func (r *BaseRepository[T]) FindByUUIDs(ctx context.Context, uuids []string, preloads ...string) ([]T, error) {
 	var entities []T
-	query := r.db.WithContext(ctx).Model(new(T))
+	query := Conn(ctx, r.db).Model(new(T))
 	for _, preload := range preloads {
 		query = query.Preload(preload)
 	}
@@ -170,7 +176,7 @@ func (r *BaseRepository[T]) FindByUUIDs(ctx context.Context, uuids []string, pre
 // FindByID with optional preloads. Returns nil, nil when the record does not exist.
 func (r *BaseRepository[T]) FindByID(ctx context.Context, id any, preloads ...string) (*T, error) {
 	var entity T
-	query := r.db.WithContext(ctx).Model(new(T))
+	query := Conn(ctx, r.db).Model(new(T))
 	for _, preload := range preloads {
 		query = query.Preload(preload)
 	}
@@ -186,7 +192,7 @@ func (r *BaseRepository[T]) FindByID(ctx context.Context, id any, preloads ...st
 // UpdateByUUID and return the updated entity (atomic: update + re-fetch in one transaction).
 func (r *BaseRepository[T]) UpdateByUUID(ctx context.Context, uuid any, updatedData any) (*T, error) {
 	var result *T
-	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+	err := Conn(ctx, r.db).Transaction(func(tx *gorm.DB) error {
 		if err := tx.Model(new(T)).Where(r.uuidFieldName+" = ?", uuid).Updates(updatedData).Error; err != nil {
 			return err
 		}
@@ -203,7 +209,7 @@ func (r *BaseRepository[T]) UpdateByUUID(ctx context.Context, uuid any, updatedD
 // UpdateByID and return the updated entity (atomic: update + re-fetch in one transaction).
 func (r *BaseRepository[T]) UpdateByID(ctx context.Context, id any, updatedData any) (*T, error) {
 	var result *T
-	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+	err := Conn(ctx, r.db).Transaction(func(tx *gorm.DB) error {
 		if err := tx.Model(new(T)).Where(r.idFieldName+" = ?", id).Updates(updatedData).Error; err != nil {
 			return err
 		}
@@ -220,7 +226,7 @@ func (r *BaseRepository[T]) UpdateByID(ctx context.Context, id any, updatedData 
 // DeleteByUUID deletes the record matching the given UUID.
 // Returns gorm.ErrRecordNotFound when no row matches.
 func (r *BaseRepository[T]) DeleteByUUID(ctx context.Context, uuid any) error {
-	result := r.db.WithContext(ctx).Where(r.uuidFieldName+" = ?", uuid).Delete(new(T))
+	result := Conn(ctx, r.db).Where(r.uuidFieldName+" = ?", uuid).Delete(new(T))
 	if result.Error != nil {
 		return result.Error
 	}
@@ -233,7 +239,7 @@ func (r *BaseRepository[T]) DeleteByUUID(ctx context.Context, uuid any) error {
 // DeleteByID deletes the record matching the given ID.
 // Returns gorm.ErrRecordNotFound when no row matches.
 func (r *BaseRepository[T]) DeleteByID(ctx context.Context, id any) error {
-	result := r.db.WithContext(ctx).Where(r.idFieldName+" = ?", id).Delete(new(T))
+	result := Conn(ctx, r.db).Where(r.idFieldName+" = ?", id).Delete(new(T))
 	if result.Error != nil {
 		return result.Error
 	}
@@ -260,7 +266,7 @@ func (r *BaseRepository[T]) Paginate(ctx context.Context, conditions map[string]
 	var entities []T
 	var total int64
 
-	query := r.db.WithContext(ctx).Model(new(T))
+	query := Conn(ctx, r.db).Model(new(T))
 	for _, preload := range preloads {
 		query = query.Preload(preload)
 	}

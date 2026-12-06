@@ -20,8 +20,8 @@ vi.mock('@/hooks/useTenant', () => ({
 vi.mock('@/services/api/oauth', () => ({ exchangeAuthorizationCode: exchange, startConsoleOAuthLogin: startLogin }))
 
 const PENDING_KEY = 'maintainerd.auth.console.oauth.pending'
-const pending = (state: string) =>
-  sessionStorage.setItem(PENDING_KEY, JSON.stringify({ state, codeVerifier: 'v', clientId: 'cc', tenantId: 'acme', returnTo: '', redirectUri: 'r' }))
+const pending = (state: string, returnTo = '') =>
+  sessionStorage.setItem(PENDING_KEY, JSON.stringify({ state, codeVerifier: 'v', clientId: 'cc', tenantId: 'acme', returnTo, redirectUri: 'r', createdAt: Date.now() }))
 
 describe('OAuthCallbackPage (UIX-005)', () => {
   beforeEach(() => {
@@ -66,5 +66,49 @@ describe('OAuthCallbackPage (UIX-005)', () => {
     exchange.mockRejectedValue(new Error('authorization code expired'))
     renderWithProviders(<OAuthCallbackPage />, { route: '/auth/callback?code=c&state=s1' })
     expect(await screen.findByText('authorization code expired')).toBeInTheDocument()
+  })
+
+  // TST-022 case 2: a flow older than the server's authorize-request lifetime.
+  it('a callback for a flow older than ten minutes never reaches /token', async () => {
+    sessionStorage.setItem(PENDING_KEY, JSON.stringify({ state: 's1', codeVerifier: 'v', clientId: 'cc', tenantId: 'acme', returnTo: '', redirectUri: 'r', createdAt: Date.now() - 10 * 60 * 1000 - 1 }))
+    renderWithProviders(<OAuthCallbackPage />, { route: '/auth/callback?code=c&state=s1' })
+    expect(await screen.findByRole('heading', { name: /expired or was already used/i })).toBeInTheDocument()
+    expect(exchange).not.toHaveBeenCalled()
+    expect(sessionStorage.getItem(PENDING_KEY)).toBeNull()
+  })
+
+  // TST-022 case 4: "Try again" resumes the failed flow's return path, only a safe one.
+  describe('return_to on the error path', () => {
+    const tryAgain = async () => (await screen.findByRole('button', { name: 'Try again' })).click()
+
+    it('keeps a local return path from the flow the error belongs to', async () => {
+      pending('s1', '/acme/users?page=2')
+      renderWithProviders(<OAuthCallbackPage />, { route: '/auth/callback?error=login_required&state=s1' })
+      await tryAgain()
+      expect(startLogin).toHaveBeenCalledWith(expect.objectContaining({ returnTo: '/acme/users?page=2' }))
+    })
+
+    it.each(['//evil.test/x', '/\\evil.test/x', 'https://evil.test/x'])('drops the unsafe return path %s', async (returnTo) => {
+      pending('s1', returnTo)
+      renderWithProviders(<OAuthCallbackPage />, { route: '/auth/callback?error=login_required&state=s1' })
+      await tryAgain()
+      expect(startLogin).toHaveBeenCalledWith(expect.objectContaining({ returnTo: undefined }))
+    })
+
+    it('ignores, and keeps, a flow that belongs to another state', async () => {
+      pending('real', '/acme/users')
+      renderWithProviders(<OAuthCallbackPage />, { route: '/auth/callback?error=access_denied&state=forged' })
+      await tryAgain()
+      expect(startLogin).toHaveBeenCalledWith(expect.objectContaining({ returnTo: undefined }))
+      expect(sessionStorage.getItem(PENDING_KEY)).not.toBeNull()
+    })
+
+    it('keeps it when the token exchange fails', async () => {
+      exchange.mockRejectedValue(new Error('invalid_grant'))
+      pending('s1', '/acme/users')
+      renderWithProviders(<OAuthCallbackPage />, { route: '/auth/callback?code=c&state=s1' })
+      await tryAgain()
+      expect(startLogin).toHaveBeenCalledWith(expect.objectContaining({ returnTo: '/acme/users' }))
+    })
   })
 })

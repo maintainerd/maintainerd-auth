@@ -14,6 +14,7 @@ import {
   AlertDescription,
   Label,
   Checkbox,
+  StatusMessage,
 } from "@maintainerd/maintainerd-ui"
 import { DetailsContainer } from "@/components/container"
 import { FormPageHeader } from "@/components/header"
@@ -41,7 +42,6 @@ import { useToast } from "@/hooks/useToast"
 import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard"
 import { ConfirmationDialog } from "@/components/dialog"
 import type { RegistrationFlowStatus } from "@/services/api/registration-flows/types"
-import { StatusMessage } from "@/components/feedback/StatusMessage"
 import { Trans, useTranslation } from "react-i18next"
 import type { TFunction } from "i18next"
 

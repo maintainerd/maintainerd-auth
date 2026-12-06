@@ -10,12 +10,12 @@ import {
   DialogTitle,
   Input,
   Label,
+  ListSkeleton,
 } from "@maintainerd/maintainerd-ui"
 import { useAddClientIdentityProvider, useClients } from "@/hooks/useClients"
 import { useToast } from "@/hooks/useToast"
 import { SelectableOptionRow } from "@/components/inputs"
 import type { Client } from "@/services/api/clients/types"
-import { ListSkeleton } from "@/components/details"
 import { useTranslation } from "react-i18next"
 import i18n from "@/i18n"
 

@@ -21,6 +21,7 @@ import {
   Popover,
   PopoverContent,
   PopoverTrigger,
+  ListSkeleton,
 } from "@maintainerd/maintainerd-ui"
 import { useApis } from "@/hooks/useApis"
 import { useDebouncedSearch } from "@/hooks/useDebouncedSearch"
@@ -28,7 +29,6 @@ import { usePermissions } from "@/hooks/usePermissions"
 import { useAddRolePermissions } from "@/hooks/useRoles"
 import { useToast } from "@/hooks/useToast"
 import type { Api } from "@/services/api/api/types"
-import { ListSkeleton } from "@/components/details"
 
 /**
  * One page is all a picker fetches. Both the API and the permission search are
@@ -171,9 +171,7 @@ export function AddRolePermissionsDialog({
                     onValueChange={handleApiSearchChange}
                   />
                   <CommandList>
-                    <CommandEmpty>
-                      {isLoadingApis ? t("roles.addPermissionsDialog.loadingApis") : t("roles.addPermissionsDialog.noApis")}
-                    </CommandEmpty>
+                    {!isLoadingApis && <CommandEmpty>{t("roles.addPermissionsDialog.noApis")}</CommandEmpty>}
                     <CommandGroup>
                       {apiRows.map((api) => (
                         <CommandItem
@@ -189,6 +187,10 @@ export function AddRolePermissionsDialog({
                       ))}
                     </CommandGroup>
                   </CommandList>
+                  {/* Outside the listbox, which may only hold options (UIX-111). */}
+                  {isLoadingApis && (
+                    <ListSkeleton rows={3} label={t("roles.addPermissionsDialog.loadingApis")} className="p-2" />
+                  )}
                   {!isLoadingApis && hasMoreApis && (
                     <p className="border-t px-3 py-2 text-xs text-muted-foreground">
                       {t("roles.addPermissionsDialog.moreApis", { shown: apiRows.length, total: apisData?.total ?? 0 })}

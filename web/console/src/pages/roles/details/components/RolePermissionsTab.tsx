@@ -1,11 +1,11 @@
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 import { Key, Plus, Trash2 } from "lucide-react"
-import { Button } from "@maintainerd/maintainerd-ui"
+import { Button, ListSkeleton } from "@maintainerd/maintainerd-ui"
 import { formatDateTime } from "@/lib/format"
 import { InformationCard } from "@/components/card"
 import { SystemBadge } from "@/components/badges"
-import { EmptyState, ListSkeleton } from "@/components/details"
+import { EmptyState } from "@/components/details"
 import { DataTablePagination, usePaginationTable, RowActions, type RowActionItem } from "@/components/data-table"
 import { AddRolePermissionsDialog } from "./AddRolePermissionsDialog"
 import { useRolePermissions, useRemoveRolePermission } from "@/hooks/useRoles"
@@ -60,7 +60,7 @@ export function RolePermissionsTab({ roleId }: RolePermissionsTabProps) {
         }
       >
         <div className="space-y-4">
-          {isLoading && <ListSkeleton />}
+          {isLoading && <ListSkeleton label={t("components.loadingScreen.loading")} />}
 
           {isError && (
             <p className="py-8 text-center text-sm text-destructive">{t("roles.permissionsTab.loadFailed")}</p>

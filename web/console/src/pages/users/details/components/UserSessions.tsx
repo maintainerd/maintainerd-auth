@@ -3,12 +3,13 @@ import { useTranslation } from "react-i18next"
 import { Monitor, Globe, Calendar, Clock, Trash2 } from "lucide-react"
 import { formatDateTime } from "@/lib/format"
 import { InformationCard } from "@/components/card"
-import { EmptyState, ListSkeleton } from "@/components/details"
+import { EmptyState } from "@/components/details"
 import { DataTablePagination, usePaginationTable, RowActions, type RowActionItem } from "@/components/data-table"
 import { useUserSessions, useRevokeUserSession, useRevokeAllUserSessions } from "@/hooks/useUsers"
 import { useToast } from "@/hooks/useToast"
 import type { UserSession } from "@/services/api/users/types"
 import { type PaginationState } from "@tanstack/react-table"
+import { ListSkeleton } from "@maintainerd/maintainerd-ui"
 
 interface UserSessionsProps {
   userId: string
@@ -95,7 +96,7 @@ export function UserSessions({ userId }: UserSessionsProps) {
       action={sessions.length > 0 ? <RowActions items={revokeAllActions} variant="header" /> : undefined}
     >
       <div className="space-y-4">
-        {isLoading && <ListSkeleton />}
+        {isLoading && <ListSkeleton label={t("components.loadingScreen.loading")} />}
 
         {isError && <p className="py-8 text-center text-sm text-destructive">{t("users.sessions.loadFailed")}</p>}
 

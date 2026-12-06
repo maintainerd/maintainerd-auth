@@ -2,9 +2,10 @@ import { useNavigate } from "react-router-dom"
 import { useTranslation } from "react-i18next"
 import { Shield } from "lucide-react"
 import { InformationCard } from "@/components/card"
-import { EmptyState, ListSkeleton, ListingItemCard } from "@/components/details"
+import { EmptyState, ListingItemCard } from "@/components/details"
 import { SystemBadge } from "@/components/badges"
 import { usePolicyRoles } from "@/hooks/useRolePolicies"
+import { ListSkeleton } from "@maintainerd/maintainerd-ui"
 
 /** The roles a policy is attached to (IAM-008, UIX-007). Changed from the role's page. */
 export function PolicyRolesTab({ policyId }: { policyId: string }) {
@@ -15,7 +16,7 @@ export function PolicyRolesTab({ policyId }: { policyId: string }) {
   return (
     <InformationCard title={t("policies.rolesTab.title")} description={t("policies.rolesTab.description")} icon={Shield}>
       <div className="space-y-2">
-        {isLoading && <ListSkeleton />}
+        {isLoading && <ListSkeleton label={t("components.loadingScreen.loading")} />}
         {isError && <EmptyState icon={Shield} title={t("policies.rolesTab.loadFailedTitle")} description={t("policies.rolesTab.loadFailedDescription")} />}
         {roles?.length === 0 && (
           <EmptyState icon={Shield} title={t("policies.rolesTab.emptyTitle")} description={t("policies.rolesTab.emptyDescription")} />

@@ -13,6 +13,7 @@ import {
   Alert,
   AlertDescription,
   Skeleton,
+  StatusMessage,
 } from "@maintainerd/maintainerd-ui"
 import { DetailsContainer } from "@/components/container"
 import { FormPageHeader } from "@/components/header"
@@ -38,7 +39,6 @@ import { useToast } from "@/hooks/useToast"
 import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard"
 import type { CreateWebhookRequest, UpdateWebhookRequest } from "@/services/api/webhooks/types"
 import { webhooksBackState, WEBHOOKS_LIST_URL } from "../webhookNavigation"
-import { StatusMessage } from "@/components/feedback/StatusMessage"
 
 const STATUS_VALUES = ["active", "inactive"] as const
 

@@ -1,9 +1,9 @@
 import { useState } from "react"
 import { useNavigate } from "react-router-dom"
 import { AppWindow, Eye, Globe, Link2, Unlink } from "lucide-react"
-import { Button } from "@maintainerd/maintainerd-ui"
+import { Button, ListSkeleton } from "@maintainerd/maintainerd-ui"
 import { InformationCard } from "@/components/card"
-import { EmptyState, ListSkeleton, StatusBadge } from "@/components/details"
+import { EmptyState, StatusBadge } from "@/components/details"
 import { DataTablePagination, usePaginationTable, RowActions, type RowActionItem } from "@/components/data-table"
 import { useClients, useRemoveClientIdentityProvider } from "@/hooks/useClients"
 import { useToast } from "@/hooks/useToast"
@@ -90,7 +90,7 @@ export function IdentityProviderClients({ providerId, providerName }: IdentityPr
       }
     >
       <div className="space-y-4">
-        {isLoading && <ListSkeleton />}
+        {isLoading && <ListSkeleton label={t("components.loadingScreen.loading")} />}
 
         {isError && (
           <p className="py-8 text-center text-sm text-destructive">{t("identityProviders.clients.loadError")}</p>

@@ -1,11 +1,11 @@
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 import { Key, Calendar, Globe, Unlink } from "lucide-react"
-import { cn } from "@maintainerd/maintainerd-ui"
+import { cn, ListSkeleton } from "@maintainerd/maintainerd-ui"
 import { getProviderBrand } from "@/components/provider-config/providerBrand"
 import { formatDateTime } from "@/lib/format"
 import { InformationCard } from "@/components/card"
-import { EmptyState, ListSkeleton } from "@/components/details"
+import { EmptyState } from "@/components/details"
 import { DataTablePagination, RowActions, usePaginationTable, type RowActionItem } from "@/components/data-table"
 import { useUserIdentities, useUnlinkUserIdentity } from "@/hooks/useUsers"
 import { useToast } from "@/hooks/useToast"
@@ -78,7 +78,7 @@ export function UserIdentities({ userId }: UserIdentitiesProps) {
       icon={Key}
     >
       <div className="space-y-4">
-        {isLoading && <ListSkeleton />}
+        {isLoading && <ListSkeleton label={t("components.loadingScreen.loading")} />}
 
         {isError && (
           <p className="py-8 text-center text-sm text-destructive">{t("users.identities.loadFailed")}</p>

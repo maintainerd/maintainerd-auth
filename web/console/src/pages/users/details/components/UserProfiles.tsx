@@ -1,10 +1,10 @@
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
-import { Badge, Button } from "@maintainerd/maintainerd-ui"
+import { Badge, Button, ListSkeleton } from "@maintainerd/maintainerd-ui"
 import { User, Calendar, Mail, Globe, Clock, Languages, Check, Plus, type LucideIcon } from "lucide-react"
 import { formatDateTime } from "@/lib/format"
 import { InformationCard } from "@/components/card"
-import { EmptyState, ListSkeleton } from "@/components/details"
+import { EmptyState } from "@/components/details"
 import { DataTablePagination, usePaginationTable } from "@/components/data-table"
 import { ConfirmationDialog, DeleteConfirmationDialog } from "@/components/dialog"
 import { useUserProfiles, useDeleteUserProfile, useSetUserProfileAsDefault } from "@/hooks/useUsers"
@@ -124,7 +124,7 @@ export function UserProfiles({ userId }: UserProfilesProps) {
         }
       >
       <div className="space-y-4">
-        {isLoading && <ListSkeleton />}
+        {isLoading && <ListSkeleton label={t("components.loadingScreen.loading")} />}
 
           {isError && (
             <p className="py-8 text-center text-sm text-destructive">{t("users.profiles.loadFailed")}</p>

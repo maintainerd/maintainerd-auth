@@ -6,7 +6,8 @@ copy them back into the app; change them in the package.
 
 The branding rules are scoped under `html[data-console-theme="active"]`.
 `consoleTheme.ts` sets that attribute and the tenant's `--md-*` values at
-runtime. The toast container props come from `src/lib/toaster.ts`.
+runtime. The toast container props (`toasterProps`, `useColorMode`) come from the
+package too.
 
 When adding a themeable component, prefer a stable `data-md-*` or
 `data-console-*` attribute on the component over styling Tailwind utility

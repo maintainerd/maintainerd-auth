@@ -12,11 +12,11 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  ListSkeleton,
 } from "@maintainerd/maintainerd-ui"
 import { usePermissions } from "@/hooks/usePermissions"
 import { useAddClientApiPermissions } from "@/hooks/useClients"
 import { useToast } from "@/hooks/useToast"
-import { ListSkeleton } from "@/components/details"
 
 interface AddClientApiPermissionsDialogProps {
   open: boolean

@@ -10,10 +10,11 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  ListSkeleton,
 } from "@maintainerd/maintainerd-ui"
 import { InformationCard } from "@/components/card"
 import { ConfirmationDialog } from "@/components/dialog"
-import { EmptyState, ListSkeleton, ListingItemCard } from "@/components/details"
+import { EmptyState, ListingItemCard } from "@/components/details"
 import { FormSelectField } from "@/components/form"
 import { useAttachRolePolicy, useDetachRolePolicy, useRolePolicies } from "@/hooks/useRolePolicies"
 import { usePolicies } from "@/hooks/usePolicies"
@@ -87,7 +88,7 @@ export function RolePoliciesTab({ roleId, isSystem }: { roleId: string; isSystem
               </div>
             )
           )}
-          {isLoading && <ListSkeleton />}
+          {isLoading && <ListSkeleton label={t("components.loadingScreen.loading")} />}
           {isError && <EmptyState icon={FileText} title={t("roles.policiesTab.loadFailedTitle")} description={t("roles.policiesTab.loadFailedDescription")} />}
           {policies?.length === 0 && <EmptyState icon={FileText} title={t("roles.policiesTab.emptyTitle")} description={t("roles.policiesTab.emptyDescription")} />}
           <div className="space-y-2">

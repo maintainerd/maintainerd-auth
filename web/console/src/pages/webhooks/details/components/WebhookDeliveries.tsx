@@ -1,9 +1,9 @@
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 import { CheckCircle2, Clock3, RefreshCw, RotateCcw, TriangleAlert } from "lucide-react"
-import { Badge, Button } from "@maintainerd/maintainerd-ui"
+import { Badge, Button, ListSkeleton } from "@maintainerd/maintainerd-ui"
 import { InformationCard } from "@/components/card"
-import { EmptyState, ListSkeleton } from "@/components/details"
+import { EmptyState } from "@/components/details"
 import { useToast } from "@/hooks/useToast"
 import { formatDateTime } from "@/lib/format"
 import type { DeliveryHistoryItem } from "@/services/api/webhooks"
@@ -63,7 +63,7 @@ export function WebhookDeliveries({ webhookId }: Props) {
       }
     >
       <div className="space-y-4">
-        {isLoading && <ListSkeleton />}
+        {isLoading && <ListSkeleton label={t("components.loadingScreen.loading")} />}
 
         {isError && (
           <p className="py-8 text-center text-sm text-destructive">

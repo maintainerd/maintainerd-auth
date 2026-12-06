@@ -15,6 +15,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  ListSkeleton,
 } from '@maintainerd/maintainerd-ui'
 import { useAuth } from '@/hooks/useAuth'
 import { useToast } from '@/hooks/useToast'
@@ -25,7 +26,6 @@ import {
   revokeSession,
   type UserSession,
 } from '@/services/api/account'
-import { ListSkeleton } from '@/components/details'
 import { formatDateTime } from '@/lib/format'
 
 function deviceLabel(userAgent?: string): { label: string; icon: typeof Monitor } {

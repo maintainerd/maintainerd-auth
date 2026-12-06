@@ -11,6 +11,7 @@ import {
   CardHeader,
   CardTitle,
   Skeleton,
+  StatusMessage,
 } from "@maintainerd/maintainerd-ui"
 import { DetailsContainer } from "@/components/container"
 import { FormPageHeader } from "@/components/header"
@@ -29,7 +30,6 @@ import { useRole, useCreateRole, useUpdateRole } from "@/hooks/useRoles"
 import { useToast } from "@/hooks/useToast"
 import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard"
 import { ConfirmationDialog } from "@/components/dialog"
-import { StatusMessage } from "@/components/feedback/StatusMessage"
 
 // Backend field keys match the form's field names one to one.
 const ROLE_FIELDS = ["name", "description", "status"] as const

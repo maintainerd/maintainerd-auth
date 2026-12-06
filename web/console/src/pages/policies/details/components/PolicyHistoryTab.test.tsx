@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest"
-import { screen, waitFor } from "@testing-library/react"
+import { screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { renderWithProviders } from "@/test/utils"
 import { PolicyHistoryTab } from "./PolicyHistoryTab"
@@ -89,6 +89,22 @@ describe("PolicyHistoryTab", () => {
     // The document must come from the per-version fetch, not the list row.
     expect(fetchPolicyHistoryVersionMock).toHaveBeenCalledWith("p1", 2)
     await waitFor(() => expect(dialog).toHaveTextContent("users:read"))
+  })
+
+  it("shows the form skeleton, announced, while the version loads (UIX-111)", async () => {
+    usePolicyHistoryMock.mockReturnValue({
+      data: { rows: [makeVersion()] },
+      isLoading: false,
+      isError: false,
+    })
+    fetchPolicyHistoryVersionMock.mockReturnValue(new Promise(() => {}))
+    renderWithProviders(<PolicyHistoryTab policyId="p1" />)
+    await u().click(screen.getByRole("button", { name: /view/i }))
+
+    const dialog = await screen.findByRole("dialog")
+    const status = within(dialog).getByRole("status")
+    expect(status).toHaveTextContent("Loading version…")
+    expect(status.querySelector("[data-slot=form-skeleton]")).toBeTruthy()
   })
 
   it("surfaces a failure to load the selected version", async () => {

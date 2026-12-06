@@ -12,11 +12,11 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  ListSkeleton,
 } from "@maintainerd/maintainerd-ui"
 import { useRoles } from "@/hooks/useRoles"
 import { useAddClientRole } from "@/hooks/useClients"
 import { useToast } from "@/hooks/useToast"
-import { ListSkeleton } from "@/components/details"
 
 interface AssignClientRolesDialogProps {
   open: boolean

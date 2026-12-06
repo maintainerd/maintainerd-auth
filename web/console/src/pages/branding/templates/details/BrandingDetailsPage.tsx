@@ -13,9 +13,10 @@ import {
   TabsContent,
   TabsList,
   TabsTrigger,
+  ListSkeleton,
 } from "@maintainerd/maintainerd-ui"
 import { DetailTabs } from "@/components/details/DetailTabs"
-import { DetailLayout, ListSkeleton } from "@/components/details"
+import { DetailLayout } from "@/components/details"
 import { useBranding } from "@/hooks/useBranding"
 import { EMPTY_VALUE } from "@/lib/format"
 import { useClients } from "@/hooks/useClients"

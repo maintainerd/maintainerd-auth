@@ -1,10 +1,11 @@
 import { Braces } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { InformationCard } from "@/components/card"
-import { EmptyState, ListSkeleton } from "@/components/details"
+import { EmptyState } from "@/components/details"
 import { useClientConfig } from "@/hooks/useClients"
 import { EMPTY_VALUE } from "@/lib/format"
 import { formatClientConfigValue, getClientMetadataEntries } from "../../clientConfig"
+import { ListSkeleton } from "@maintainerd/maintainerd-ui"
 
 interface ClientMetadataProps {
   clientId: string
@@ -22,7 +23,7 @@ export function ClientMetadata({ clientId }: ClientMetadataProps) {
       description={t("clients.metadata.description")}
       icon={Braces}
     >
-      {isLoading && <ListSkeleton />}
+      {isLoading && <ListSkeleton label={t("components.loadingScreen.loading")} />}
 
       {isError && (
         <p className="py-8 text-center text-sm text-destructive">{t("clients.metadata.loadError")}</p>

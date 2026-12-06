@@ -1,10 +1,11 @@
 import { Settings } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { InformationCard } from "@/components/card"
-import { EmptyState, ListSkeleton } from "@/components/details"
+import { EmptyState } from "@/components/details"
 import { useClientConfig } from "@/hooks/useClients"
 import { EMPTY_VALUE } from "@/lib/format"
 import { formatClientConfigValue, getClientConfigSections } from "../../clientConfig"
+import { ListSkeleton } from "@maintainerd/maintainerd-ui"
 
 interface ClientConfigProps {
   clientId: string
@@ -23,7 +24,7 @@ export function ClientConfig({ clientId }: ClientConfigProps) {
       description={t("clients.config.description")}
       icon={Settings}
     >
-      {isLoading && <ListSkeleton />}
+      {isLoading && <ListSkeleton label={t("components.loadingScreen.loading")} />}
 
       {isError && (
         <p className="py-8 text-center text-sm text-destructive">{t("clients.config.loadError")}</p>

@@ -1,11 +1,11 @@
 import { Suspense, type CSSProperties } from "react"
 import { Outlet, useLocation } from "react-router-dom"
+import { useTranslation } from "react-i18next"
 import { useCanAccess } from "@/hooks/useAccess"
 import { ForbiddenState } from "@/components/details/ForbiddenState"
 import { AppSidebar } from "@/components/sidebar/AppSideBar"
 import { AppTopNav } from "@/components/navigation/AppTopNav"
-import { SidebarProvider, SidebarInset, cn } from "@maintainerd/maintainerd-ui"
-import { RouteProgress } from "@/components/ui/route-progress"
+import { SidebarProvider, SidebarInset, cn, RouteProgress } from "@maintainerd/maintainerd-ui"
 import { StepUpProvider } from "@/components/stepup/StepUpProvider"
 
 interface PrivateLayoutProps {
@@ -19,6 +19,7 @@ interface PrivateLayoutProps {
 // Chrome: the brand bar spans the full app, while the sidebar and content sit
 // beneath it on the same calm canvas color as the login side-panel template.
 export function PrivateLayout({ fullWidth = false }: PrivateLayoutProps) {
+  const { t } = useTranslation()
   const { pathname } = useLocation()
   const canAccess = useCanAccess()
   return (
@@ -37,7 +38,7 @@ export function PrivateLayout({ fullWidth = false }: PrivateLayoutProps) {
             {/* A page that crashes, or whose chunk is gone after a deploy, keeps the shell:
                 the shell's error element renders in this outlet (UIX-011, UIX-013). */}
             {/* Route tier (UIX-208): a lazy page keeps the shell and shows a bar under the top panel. */}
-            <Suspense fallback={<RouteProgress className="fixed inset-x-0 top-14 z-40" />}>
+            <Suspense fallback={<RouteProgress label={t("common.status.loadingPage")} className="fixed inset-x-0 top-14 z-40" />}>
               {/* A page the caller may not open shows the forbidden state, inside the shell (UIX-009). */}
             {canAccess(pathname) ? <Outlet /> : <ForbiddenState />}
             </Suspense>

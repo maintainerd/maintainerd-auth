@@ -28,17 +28,16 @@ const copySinks = [
 ]
 
 export default defineConfig([
-  // dist + coverage are build/test output; src/components/ui is vendored shadcn
-  // (prebuilt primitives we don't author), so none of them are linted.
-  globalIgnores(['dist', 'coverage', 'src/components/ui']),
-  // Primitives come from the package (UIX-210); src/components/ui keeps only
-  // what the package does not export, so a new copy there fails lint.
+  // dist + coverage are build/test output, so they are not linted.
+  globalIgnores(['dist', 'coverage']),
+  // Primitives, loading tiers and status messages come from the package
+  // (UIX-210); a new copy under src/components/ui fails lint.
   {
     files: ['**/*.{ts,tsx}'],
     rules: {
       'no-restricted-imports': ['error', {
         patterns: [{
-          regex: '^@/components/ui/(?!(app-splash|route-progress|skeleton-patterns)$)',
+          regex: '^@/components/ui/',
           message: 'Import primitives from @maintainerd/maintainerd-ui (UIX-210).',
         }],
       }],

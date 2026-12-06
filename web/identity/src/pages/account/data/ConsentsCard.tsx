@@ -3,11 +3,10 @@ import { FileCheck } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { SettingsCard } from '@/components/card'
 import { SettingsActionRow } from '@/components/settings'
-import { Button } from '@maintainerd/maintainerd-ui'
+import { Button, ListSkeleton } from '@maintainerd/maintainerd-ui'
 import { useToast } from '@/hooks/useToast'
 import { fetchConsents, withdrawConsent, type ConsentType } from '@/services/api/account'
 import { currentConsents } from './currentConsents'
-import { ListSkeleton } from '@/components/details'
 import { formatDateTime } from '@/lib/format'
 
 const CONSENT_LABEL_KEYS = {

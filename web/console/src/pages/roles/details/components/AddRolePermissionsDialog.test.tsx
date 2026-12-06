@@ -305,6 +305,18 @@ describe("AddRolePermissionsDialog", () => {
     expect(screen.queryByText(/Showing the first/)).not.toBeInTheDocument()
   })
 
+  it("announces the API list wait with the list skeleton, not an empty message (UIX-111)", async () => {
+    useApisMock.mockReturnValue({ data: undefined, isLoading: true })
+    setPermissions([])
+    renderWithProviders(<AddRolePermissionsDialog {...baseProps} />)
+    await u().click(screen.getByRole("combobox"))
+
+    const status = await screen.findByRole("status")
+    expect(status).toHaveTextContent("Loading APIs…")
+    expect(status.querySelector("[data-slot=list-skeleton]")).toBeTruthy()
+    expect(screen.queryByText("No APIs found.")).not.toBeInTheDocument()
+  })
+
   it("shows the loading state while permissions load", async () => {
     setPermissions([], { data: undefined, isLoading: true })
     renderWithProviders(<AddRolePermissionsDialog {...baseProps} />)

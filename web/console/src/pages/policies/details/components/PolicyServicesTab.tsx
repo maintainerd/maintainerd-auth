@@ -3,12 +3,13 @@ import { useNavigate } from "react-router-dom"
 import { useTranslation } from "react-i18next"
 import { Server, Eye } from "lucide-react"
 import { InformationCard } from "@/components/card"
-import { EmptyState, ListSkeleton } from "@/components/details"
+import { EmptyState } from "@/components/details"
 import { SystemBadge } from "@/components/badges"
 import { DataTablePagination, usePaginationTable, RowActions, type RowActionItem } from "@/components/data-table"
 import { useServicesByPolicy } from "../hooks/useServicesByPolicy"
 import { type PaginationState } from "@tanstack/react-table"
 import type { Service } from "@/services/api/services/types"
+import { ListSkeleton } from "@maintainerd/maintainerd-ui"
 
 interface PolicyServicesTabProps {
   policyId: string
@@ -56,7 +57,7 @@ export function PolicyServicesTab({ policyId }: PolicyServicesTabProps) {
       icon={Server}
     >
       <div className="space-y-4">
-        {isLoading && <ListSkeleton />}
+        {isLoading && <ListSkeleton label={t("components.loadingScreen.loading")} />}
 
         {isError && (
           <p className="py-8 text-center text-sm text-destructive">{t("policies.servicesTab.loadFailed")}</p>

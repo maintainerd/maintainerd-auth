@@ -1,11 +1,11 @@
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 import { useNavigate } from "react-router-dom"
-import { Badge, Button } from "@maintainerd/maintainerd-ui"
+import { Badge, Button, ListSkeleton } from "@maintainerd/maintainerd-ui"
 import { Shield, Calendar, Plus, Trash2, Eye } from "lucide-react"
 import { formatDateTime } from "@/lib/format"
 import { InformationCard } from "@/components/card"
-import { EmptyState, ListSkeleton, StatusBadge } from "@/components/details"
+import { EmptyState, StatusBadge } from "@/components/details"
 import { DataTablePagination, RowActions, usePaginationTable, type RowActionItem } from "@/components/data-table"
 import { useUserRoles, useRemoveUserRole } from "@/hooks/useUsers"
 import { useToast } from "@/hooks/useToast"
@@ -92,7 +92,7 @@ export function UserRoles({ userId }: UserRolesProps) {
         }
       >
       <div className="space-y-4">
-        {isLoading && <ListSkeleton />}
+        {isLoading && <ListSkeleton label={t("components.loadingScreen.loading")} />}
 
         {isError && (
           <p className="py-8 text-center text-sm text-destructive">{t("users.roles.loadFailed")}</p>

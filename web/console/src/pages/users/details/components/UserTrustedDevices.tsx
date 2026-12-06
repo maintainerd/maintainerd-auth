@@ -3,12 +3,13 @@ import { useTranslation } from "react-i18next"
 import { MonitorSmartphone, Globe, MapPin, Calendar, Clock, ShieldCheck, Trash2 } from "lucide-react"
 import { formatDateTime } from "@/lib/format"
 import { InformationCard } from "@/components/card"
-import { EmptyState, ListSkeleton } from "@/components/details"
+import { EmptyState } from "@/components/details"
 import { RowActions, type RowActionItem } from "@/components/data-table"
 import { useUserTrustedDevices, useRevokeUserDevice } from "@/hooks/useUsers"
 import { useToast } from "@/hooks/useToast"
 import { formatUserAgent } from "@/lib/userAgent"
 import type { TrustedDevice } from "@/services/api/users/types"
+import { ListSkeleton } from "@maintainerd/maintainerd-ui"
 
 interface UserTrustedDevicesProps {
   userId: string
@@ -56,7 +57,7 @@ export function UserTrustedDevices({ userId }: UserTrustedDevicesProps) {
       icon={MonitorSmartphone}
     >
       <div className="space-y-4">
-        {isLoading && <ListSkeleton />}
+        {isLoading && <ListSkeleton label={t("components.loadingScreen.loading")} />}
 
         {isError && <p className="py-8 text-center text-sm text-destructive">{t("users.devices.loadFailed")}</p>}
 

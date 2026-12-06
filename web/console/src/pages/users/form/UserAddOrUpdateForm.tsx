@@ -12,6 +12,7 @@ import {
   CardHeader,
   CardTitle,
   Skeleton,
+  StatusMessage,
 } from "@maintainerd/maintainerd-ui"
 import { DetailsContainer } from "@/components/container"
 import { FormPageHeader } from "@/components/header"
@@ -37,7 +38,6 @@ import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard"
 import { ConfirmationDialog } from "@/components/dialog"
 import { useTenant } from "@/hooks/useTenant"
 import type { UserStatus } from "@/services/api/users/types"
-import { StatusMessage } from "@/components/feedback/StatusMessage"
 
 export default function UserAddOrUpdateForm() {
   const { t } = useTranslation()

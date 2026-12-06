@@ -11,13 +11,13 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  ListSkeleton,
 } from "@maintainerd/maintainerd-ui"
 import { FormSelectField } from "@/components/form"
 import { useAddTenantMember, useTenantMembers } from "@/hooks/useTenantMembers"
 import { useMembershipCandidates } from "@/hooks/useUsers"
 import { useToast } from "@/hooks/useToast"
 import { useTenant } from '@/hooks/useTenant'
-import { ListSkeleton } from "@/components/details"
 import { useTranslation } from "react-i18next"
 
 interface AddMemberDialogProps {

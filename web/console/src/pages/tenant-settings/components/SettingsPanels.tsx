@@ -3,7 +3,7 @@ import { useForm } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 import { yupResolver } from "@hookform/resolvers/yup"
 import { Save } from "lucide-react"
-import { Button } from "@maintainerd/maintainerd-ui"
+import { Button, FormSkeleton } from "@maintainerd/maintainerd-ui"
 import { FormInputField, FormSelectField } from "@/components/form"
 import { FormSwitchSubContainer } from "@/components/inputs"
 import { SettingsCard } from "@/components/card"
@@ -30,14 +30,6 @@ function FailedSettings({ label }: { label: string }) {
   return (
     <div className="flex min-h-[320px] flex-col items-center justify-center gap-4">
       <p className="text-sm text-destructive">{label}</p>
-    </div>
-  )
-}
-
-function LoadingSettings({ label }: { label: string }) {
-  return (
-    <div className="flex min-h-[320px] flex-col items-center justify-center gap-4">
-      <p className="text-muted-foreground">{label}</p>
     </div>
   )
 }
@@ -82,7 +74,7 @@ export function RateLimitSettingsPanel() {
     }
   }
 
-  if (isLoading) return <LoadingSettings label={t("tenantSettings.rateLimit.loading")} />
+  if (isLoading) return <FormSkeleton fields={4} label={t("tenantSettings.rateLimit.loading")} />
   if (isError) return <FailedSettings label={t("tenantSettings.rateLimit.loadFailed")} />
 
   return (
@@ -178,7 +170,7 @@ export function AuditSettingsPanel() {
     }
   }
 
-  if (isLoading) return <LoadingSettings label={t("tenantSettings.audit.loading")} />
+  if (isLoading) return <FormSkeleton fields={4} label={t("tenantSettings.audit.loading")} />
   if (isError) return <FailedSettings label={t("tenantSettings.audit.loadFailed")} />
 
   return (
@@ -281,7 +273,7 @@ export function MaintenanceSettingsPanel() {
     }
   }
 
-  if (isLoading) return <LoadingSettings label={t("tenantSettings.maintenance.loading")} />
+  if (isLoading) return <FormSkeleton fields={4} label={t("tenantSettings.maintenance.loading")} />
   if (isError) return <FailedSettings label={t("tenantSettings.maintenance.loadFailed")} />
 
   return (

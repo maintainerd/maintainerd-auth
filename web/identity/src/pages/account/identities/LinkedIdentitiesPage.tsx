@@ -10,8 +10,8 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
+  ListSkeleton,
 } from "@maintainerd/maintainerd-ui"
-import { ListSkeleton } from '@/components/details'
 import { SettingsCard } from "@/components/card"
 import { ListingItemCard } from "@/components/details"
 import AccountLayout from "@/components/layout/AccountLayout"
@@ -174,7 +174,7 @@ export default function LinkedIdentitiesPage() {
         }
         contentClassName="space-y-3"
       >
-        {isLoading && <ListSkeleton rows={2} />}
+        {isLoading && <ListSkeleton rows={2} label={t("components.listSkeleton.loading")} />}
         {isError && (
           <p className="py-6 text-center text-sm text-destructive">
             {t("mfa.identities.loadError")}

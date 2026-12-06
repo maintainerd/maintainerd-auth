@@ -13,6 +13,7 @@ import {
   Alert,
   AlertDescription,
   AlertTitle,
+  StatusMessage,
 } from "@maintainerd/maintainerd-ui"
 import { DetailsContainer } from "@/components/container"
 import { FormPageHeader } from "@/components/header"
@@ -46,7 +47,6 @@ import { useIdentityProvider, useCreateIdentityProvider, useUpdateIdentityProvid
 import { useToast } from "@/hooks/useToast"
 import type { TestConnectionResult } from "@/services/api/identity-providers"
 import type { ProviderOption, IdentityProviderStatus } from "@/services/api/identity-providers/types"
-import { StatusMessage } from "@/components/feedback/StatusMessage"
 import { useTranslation } from "react-i18next"
 import type { TFunction } from "i18next"
 

@@ -12,6 +12,7 @@ import {
   CardHeader,
   CardTitle,
   Skeleton,
+  StatusMessage,
 } from "@maintainerd/maintainerd-ui"
 import { DetailsContainer } from "@/components/container"
 import { FormPageHeader } from "@/components/header"
@@ -30,7 +31,6 @@ import { useSmsTemplate, useUpdateSmsTemplate } from "@/hooks/useSmsTemplates"
 import { useToast } from "@/hooks/useToast"
 import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard"
 import type { SmsTemplateStatus } from "@/services/api/sms-templates/types"
-import { StatusMessage } from "@/components/feedback/StatusMessage"
 import { lazyT } from "@/i18n"
 
 const smsTemplateSchema = yup.object({

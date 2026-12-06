@@ -2,13 +2,15 @@ import { useState } from "react"
 import { useTranslation } from "react-i18next"
 import { History, Eye } from "lucide-react"
 import { InformationCard } from "@/components/card"
-import { EmptyState, ListSkeleton } from "@/components/details"
+import { EmptyState } from "@/components/details"
 import {
   Button,
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
+  FormSkeleton,
+  ListSkeleton,
 } from "@maintainerd/maintainerd-ui"
 import { usePolicyHistory, usePolicyHistoryVersion } from "@/hooks/usePolicies"
 import { formatDateTime } from "@/lib/format"
@@ -44,7 +46,7 @@ export function PolicyHistoryTab({ policyId }: PolicyHistoryTabProps) {
         icon={History}
       >
         <div className="space-y-4">
-          {isLoading && <ListSkeleton />}
+          {isLoading && <ListSkeleton label={t("components.loadingScreen.loading")} />}
 
           {isError && (
             <p className="py-8 text-center text-sm text-destructive">{t("policies.historyTab.loadFailed")}</p>
@@ -98,9 +100,7 @@ export function PolicyHistoryTab({ policyId }: PolicyHistoryTabProps) {
           <DialogHeader>
             <DialogTitle>{t("policies.historyTab.version", { number: selected?.version_number ?? "" })}</DialogTitle>
           </DialogHeader>
-          {isVersionLoading && (
-            <p className="py-6 text-center text-sm text-muted-foreground">{t("policies.historyTab.loadingVersion")}</p>
-          )}
+          {isVersionLoading && <FormSkeleton fields={3} label={t("policies.historyTab.loadingVersion")} />}
           {isVersionError && (
             <p className="py-6 text-center text-sm text-destructive">{t("policies.historyTab.versionFailed")}</p>
           )}

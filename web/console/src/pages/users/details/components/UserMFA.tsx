@@ -12,13 +12,14 @@ import {
 import type { LucideIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { InformationCard } from "@/components/card"
-import { ListSkeleton, StatusBadge } from "@/components/details"
+import { StatusBadge } from "@/components/details"
 import { RowActions, type RowActionItem } from "@/components/data-table"
 import { useUserMFA, useResetUserMfa, useResetUserMfaMethod } from "@/hooks/useUsers"
 import { useToast } from "@/hooks/useToast"
 import { formatDateTime } from "@/lib/format"
 import type { UserMfaMethod } from "@/services/api/users"
 import type { UserMFAWebAuthnKey } from "@/services/api/users/types"
+import { ListSkeleton } from "@maintainerd/maintainerd-ui"
 
 interface UserMFAProps {
   userId: string
@@ -130,7 +131,7 @@ export function UserMFA({ userId }: UserMFAProps) {
       icon={ShieldCheck}
       action={hasAnyMfa ? <RowActions items={resetAllActions} variant="header" /> : undefined}
     >
-      {isLoading && <ListSkeleton />}
+      {isLoading && <ListSkeleton label={t("components.loadingScreen.loading")} />}
 
       {isError && (
         <p className="py-8 text-center text-sm text-destructive">

@@ -11,8 +11,7 @@
 
 import { useTranslation } from "react-i18next"
 import { SelectableOptionRow } from "./SelectableOptionRow"
-import { cn } from "@maintainerd/maintainerd-ui"
-import { ListSkeleton } from "@/components/details"
+import { cn, ListSkeleton } from "@maintainerd/maintainerd-ui"
 
 export interface CheckboxSubContainerOption {
   value: string

@@ -1,8 +1,8 @@
 import { FileText, Globe, Calendar, Ban } from "lucide-react"
 import { useTranslation } from "react-i18next"
-import { Badge } from "@maintainerd/maintainerd-ui"
+import { Badge, ListSkeleton } from "@maintainerd/maintainerd-ui"
 import { InformationCard } from "@/components/card"
-import { EmptyState, ListSkeleton } from "@/components/details"
+import { EmptyState } from "@/components/details"
 import { RowActions, type RowActionItem } from "@/components/data-table"
 import { useUserConsents, useWithdrawUserConsent } from "@/hooks/useUsers"
 import { useToast } from "@/hooks/useToast"
@@ -61,7 +61,7 @@ export function UserConsents({ userId }: UserConsentsProps) {
       icon={FileText}
     >
       <div className="space-y-4">
-        {isLoading && <ListSkeleton />}
+        {isLoading && <ListSkeleton label={t("components.loadingScreen.loading")} />}
 
         {isError && <p className="py-8 text-center text-sm text-destructive">{t("users.consents.loadFailed")}</p>}
 

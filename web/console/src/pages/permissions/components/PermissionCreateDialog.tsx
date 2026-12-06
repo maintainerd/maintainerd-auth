@@ -131,7 +131,8 @@ export function PermissionCreateDialog({
               <FormSearchableSelectField
                 id="permission-api"
                 label={t("permissions.createDialog.apiLabel")}
-                placeholder={isFetchingApis ? t("permissions.createDialog.apiLoading") : t("permissions.createDialog.apiPlaceholder")}
+                placeholder={t("permissions.createDialog.apiPlaceholder")}
+                loadingText={t("permissions.createDialog.apiLoading")}
                 emptyText={t("permissions.createDialog.apiEmpty")}
                 description={t("permissions.createDialog.apiDescription")}
                 options={apiOptions}

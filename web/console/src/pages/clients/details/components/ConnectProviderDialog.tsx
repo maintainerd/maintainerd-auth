@@ -11,6 +11,7 @@ import {
   DialogTitle,
   Input,
   Label,
+  ListSkeleton,
 } from "@maintainerd/maintainerd-ui"
 import { PROVIDER_LABELS } from "@/components/provider-config"
 import { SelectableOptionRow } from "@/components/inputs"
@@ -18,7 +19,6 @@ import { useAddClientIdentityProvider } from "@/hooks/useClients"
 import { useIdentityProviders } from "@/hooks/useIdentityProviders"
 import { useToast } from "@/hooks/useToast"
 import type { IdentityProvider } from "@/services/api/identity-providers/types"
-import { ListSkeleton } from "@/components/details"
 
 interface ConnectProviderDialogProps {
   open: boolean

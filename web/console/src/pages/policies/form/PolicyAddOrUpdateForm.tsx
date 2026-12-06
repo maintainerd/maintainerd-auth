@@ -11,6 +11,7 @@ import {
   CardHeader,
   CardTitle,
   Skeleton,
+  StatusMessage,
 } from "@maintainerd/maintainerd-ui"
 import { DetailsContainer } from "@/components/container"
 import { FormPageHeader } from "@/components/header"
@@ -29,7 +30,6 @@ import { usePolicy, useCreatePolicy, useUpdatePolicy } from "@/hooks/usePolicies
 import { useToast } from "@/hooks/useToast"
 import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard"
 import { StatementField } from "./components"
-import { StatusMessage } from "@/components/feedback/StatusMessage"
 
 
 // Backend snake_case field keys → form field names, for routing structured

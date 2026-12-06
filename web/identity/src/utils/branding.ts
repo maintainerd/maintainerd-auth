@@ -5,7 +5,7 @@ import type {
   BrandingPublic,
 } from '@/services/api/tenants/types'
 import { API_CONFIG } from '@/services/api/config'
-import { readableOn, relativeLuminance } from '@/lib/contrast'
+import { readableOn, relativeLuminance } from "@maintainerd/maintainerd-ui"
 
 type PreviousProperty = {
   value: string

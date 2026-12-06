@@ -169,14 +169,14 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [05-iam-pdp-grpc-federation](05-iam-pdp-grpc-federation/README.md) | 1 | 9 | 16 | 6 | 32 | 26/32 | 0 |
 | [06-idp-users-privacy](06-idp-users-privacy/README.md) | 1 | 5 | 14 | 7 | 27 | 27/27 | 8 |
 | [07-platform-infra](07-platform-infra/README.md) | 0 | 3 | 18 | 15 | 36 | 30/36 | 2 |
-| [08-ecosystem-sdk-integration](08-ecosystem-sdk-integration/README.md) | 0 | 7 | 19 | 8 | 34 | 17/34 | 5 |
+| [08-ecosystem-sdk-integration](08-ecosystem-sdk-integration/README.md) | 0 | 7 | 19 | 8 | 34 | 18/34 | 5 |
 | [09-data-models-performance](09-data-models-performance/README.md) | 1 | 8 | 6 | 6 | 21 | 19/21 | 0 |
 | [10-architecture-consistency](10-architecture-consistency/README.md) | 0 | 7 | 11 | 4 | 22 | 3/22 | 0 |
 | [11-testing](11-testing/README.md) | 10 | 8 | 9 | 2 | 29 | 22/29 | 0 |
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 5 | 7 | 6/7 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 12 | 7 | 22 | 22/22 | 0 |
 | [14-frontend](14-frontend/README.md) | 0 | 7 | 30 | 14 | 51 | 49/51 | 0 |
-| **Total** | **16** | **80** | **183** | **98** | **377** | **317/377** | **27** |
+| **Total** | **16** | **80** | **183** | **98** | **377** | **318/377** | **27** |
 
 ### All tickets (most severe first)
 
@@ -335,7 +335,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [ECO-024](08-ecosystem-sdk-integration/ECO-024-go-sdk-defaults-to-plaintext-grpc-and-hides-auth-errors.md) | 08-ecosystem-sdk-integration | 🟡 Medium | Security | Go SDK `sdk.New` defaults to plaintext gRPC and attaches bearer credentials through an interceptor that bypasses gRPC's transport-security guard and silently drops minting errors | Confirmed |
 | 🟨 Partial | [ECO-025](08-ecosystem-sdk-integration/ECO-025-js-sdk-documents-identity-ui-host-as-issuer.md) | 08-ecosystem-sdk-integration | 🟡 Medium | Bug | The JS SDK tells integrators to use the hosted identity UI host as the OIDC `issuer`, and skips the discovery issuer check that would have caught it | Confirmed |
 | 🟨 Partial | [ECO-026](08-ecosystem-sdk-integration/ECO-026-no-relying-party-integration-guide.md) | 08-ecosystem-sdk-integration | 🟡 Medium | Docs | There is no relying-party integration guide; the facts an app developer needs are scattered across code comments, the dev README, and core's source | Confirmed |
-| 🟨 Partial | [ECO-027](08-ecosystem-sdk-integration/ECO-027-no-sdk-to-auth-contract-tests.md) | 08-ecosystem-sdk-integration | 🟡 Medium | Test gap | No contract tests between the SDKs (or core) and a real maintainerd-auth; the mocked unit tests encode the bugs, and the Go verifier has no tests at all | Confirmed |
+| ✅ Done | [ECO-027](08-ecosystem-sdk-integration/ECO-027-no-sdk-to-auth-contract-tests.md) | 08-ecosystem-sdk-integration | 🟡 Medium | Test gap | No contract tests between the SDKs (or core) and a real maintainerd-auth; the mocked unit tests encode the bugs, and the Go verifier has no tests at all | Confirmed |
 | ✅ Done | [ECO-033](08-ecosystem-sdk-integration/ECO-033-sdk-verifiers-accept-dpop-bound-jwts-as-plain-bearer.md) | 08-ecosystem-sdk-integration | 🟡 Medium | Security | Both SDK verifiers accept a DPoP-bound access JWT as a plain Bearer, and the Go guards refuse the correct `DPoP` scheme | Confirmed |
 | ⬜ Todo | [ECO-038](08-ecosystem-sdk-integration/ECO-038-no-grpc-way-to-give-a-new-tenant-its-owner.md) | 08-ecosystem-sdk-integration | 🟡 Medium | Missing feature | Core can create a customer tenant over gRPC but cannot give it an owner: the owner invite is REST-only and AddTenantMember needs a delegated human | Confirmed |
 | ⬜ Todo | [ECO-039](08-ecosystem-sdk-integration/ECO-039-control-client-not-certificate-bound-by-default.md) | 08-ecosystem-sdk-integration | 🟡 Medium | Security | Core's control client is not bound to core's certificate by default: EnsureControlClient cannot set the thumbprint, so the binding is a manual step | Confirmed |

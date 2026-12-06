@@ -154,9 +154,12 @@ jobs:
           fi
 
       - name: Run Gitleaks
+        # Scan the history of the commit under test only: fetch-depth 0 also
+        # fetches every other branch, and each branch gets its own scan anyway.
         run: |
           gitleaks detect \
             --source . \
+            --log-opts="HEAD" \
             --redact \
             --no-banner \
             --config .gitleaks.toml \

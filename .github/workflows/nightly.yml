@@ -183,17 +183,26 @@ jobs:
   # ─────────────────────────────────────────────────────────────────────────────
   # OpenID Foundation conformance suite (TST-016, TST-023 case 10): the release
   # image behind TLS with a per-run job CA, seeded through its real API, runs
-  # the plans in tests/conformance/plans.json. Any FAILED module, or a WARNING
-  # missing from warnings-allowlist.json, fails the job.
+  # the plans in tests/conformance/plans.json. Any FAILED module not listed in
+  # expected-failures.json, or a WARNING missing from warnings-allowlist.json,
+  # fails the job. A module that passed in the previous nightly run and does
+  # not now opens (or comments on) a GitHub issue (TST-016 case 9).
   # ─────────────────────────────────────────────────────────────────────────────
   conformance:
     name: OpenID conformance
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 150 # the FAPI 2.0 plan adds ~50 modules to the OIDC plans
+    permissions:
+      contents: read
+      actions: read # gh run download of the previous night's results
+      issues: write # the regression issue
 
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Test the harness
+        run: python3 -I -m unittest discover -s tests/conformance -p 'test_*.py'
 
       - name: Run the conformance plans
         run: make conformance
@@ -206,6 +215,32 @@ jobs:
           path: tests/conformance/results/
           retention-days: 30
           if-no-files-found: warn
+
+      # Only main's own history is a baseline; a dispatch on a branch compares nothing.
+      - name: Open or update an issue on a regression
+        if: always() && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          prev=""
+          for id in $(gh run list -R "$GITHUB_REPOSITORY" --workflow nightly.yml --branch main --status completed --limit 10 --json databaseId -q '.[].databaseId'); do
+            [ "$id" = "$GITHUB_RUN_ID" ] && continue
+            if gh run download "$id" -R "$GITHUB_REPOSITORY" -n conformance-results -D prev-results >/dev/null 2>&1; then prev=$id; break; fi
+          done
+          if [ -z "$prev" ]; then echo "no earlier conformance results on main; nothing to compare"; exit 0; fi
+          python3 -I tests/conformance/regressions.py prev-results/summary.json tests/conformance/results/summary.json \
+            "$RUN_URL" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$prev" > regressions.md
+          if [ ! -s regressions.md ]; then echo "no regression against run $prev"; exit 0; fi
+          cat regressions.md
+          title="Nightly OpenID conformance regression"
+          issue=$(gh issue list -R "$GITHUB_REPOSITORY" --state open --search "\"$title\" in:title" --json number,title \
+            -q "map(select(.title == \"$title\")) | .[0].number // empty")
+          if [ -n "$issue" ]; then
+            gh issue comment "$issue" -R "$GITHUB_REPOSITORY" --body-file regressions.md
+          else
+            gh issue create -R "$GITHUB_REPOSITORY" --title "$title" --body-file regressions.md
+          fi
 
   # ─────────────────────────────────────────────────────────────────────────────
   # Query plans at scale (DAT-011 test-plan row 3): ~1M users on the real

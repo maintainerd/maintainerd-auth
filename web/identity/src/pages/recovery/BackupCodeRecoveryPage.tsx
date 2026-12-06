@@ -1,4 +1,5 @@
-import { useState, type FormEvent } from "react"
+import { useState } from "react"
+import { useForm } from "react-hook-form"
 import { useNavigate, Link, useSearchParams } from "react-router-dom"
 import { useTranslation } from "react-i18next"
 import { AlertCircle, KeyRound, ArrowLeft } from "lucide-react"
@@ -14,6 +15,12 @@ import { resolvePublicAuthContext } from "@/utils/clientContext"
 import { useFlowLink } from '@/utils/flowContext'
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+interface RecoveryForm {
+  email: string
+  password: string
+  code: string
+}
 
 /** Heading + explanation shared by every terminal state on this page. */
 function RecoveryNotice({
@@ -51,12 +58,14 @@ export default function BackupCodeRecoveryPage() {
   const flowTo = useFlowLink()
   const recoverMutation = useRecoverWithBackupCode()
 
-  const [email, setEmail] = useState(searchParams.get("email")?.trim() ?? "")
-  const [password, setPassword] = useState("")
-  const [code, setCode] = useState("")
+  const { register, handleSubmit, watch, clearErrors, formState: { errors, isSubmitting } } = useForm<RecoveryForm>({
+    defaultValues: { email: searchParams.get("email")?.trim() ?? "", password: "", code: "" },
+    // The email error is shown on submit and cleared on the next keystroke.
+    reValidateMode: "onSubmit",
+  })
+  const password = watch("password")
+  const code = watch("code")
   const [error, setError] = useState<string | null>(null)
-  const [emailError, setEmailError] = useState<string | null>(null)
-  const [loading, setLoading] = useState(false)
   const [recoveredWithoutSession, setRecoveredWithoutSession] = useState(false)
   const [throttled, setThrottled] = useState<string | null>(null)
 
@@ -69,24 +78,16 @@ export default function BackupCodeRecoveryPage() {
   }).clientId
   const providerId = searchParams.get("provider_id")?.trim() || undefined
 
-  const handleRecover = async (e: FormEvent) => {
-    e.preventDefault()
-    const trimmedEmail = email.trim()
-    if (!EMAIL_PATTERN.test(trimmedEmail)) {
-      setEmailError(t("login.recovery.emailInvalid"))
-      return
-    }
-    setEmailError(null)
+  const handleRecover = async (values: RecoveryForm) => {
     setThrottled(null)
     setError(null)
-    if (!password || !code.trim() || !clientId) return
+    if (!values.password || !values.code.trim() || !clientId) return
 
-    setLoading(true)
     try {
       await recoverMutation.mutateAsync({
-        email: trimmedEmail,
-        password,
-        code: code.trim(),
+        email: values.email.trim(),
+        password: values.password,
+        code: values.code.trim(),
         client_id: clientId,
         provider_id: providerId,
       })
@@ -109,8 +110,6 @@ export default function BackupCodeRecoveryPage() {
         return
       }
       setError(e instanceof Error ? e.message : t("login.recovery.failed"))
-    } finally {
-      setLoading(false)
     }
   }
 
@@ -170,7 +169,7 @@ export default function BackupCodeRecoveryPage() {
           </p>
         </div>
 
-        <form className="space-y-3" onSubmit={handleRecover} noValidate>
+        <form className="space-y-3" onSubmit={handleSubmit(handleRecover)} noValidate>
           {(throttled || error) && (
             <p
               role="alert"
@@ -182,30 +181,30 @@ export default function BackupCodeRecoveryPage() {
 
           <FormEmailField
             label={t("login.recovery.emailLabel")}
-            value={email}
-            onChange={(e) => { setEmail(e.target.value); setEmailError(null) }}
-            error={emailError ?? undefined}
+            {...register("email", {
+              validate: (v) => EMAIL_PATTERN.test(v.trim()) || t("login.recovery.emailInvalid"),
+              onChange: () => clearErrors("email"),
+            })}
+            error={errors.email?.message}
             autoComplete="username"
           />
 
           <FormPasswordField
             label={t("login.recovery.passwordLabel")}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
+            {...register("password")}
             autoComplete="current-password"
             required
           />
 
           <FormCodeField
             label={t("login.recovery.codeLabel")}
-            value={code}
-            onChange={(e) => setCode(e.target.value)}
+            {...register("code")}
             placeholder={t("login.recovery.codePlaceholder")}
             autoComplete="off"
           />
 
-          <Button type="submit" className="w-full" disabled={loading || !password || !code.trim()}>
-            {loading ? t("login.recovery.verifying") : t("login.recovery.submit")}
+          <Button type="submit" className="w-full" disabled={isSubmitting || !password || !code.trim()}>
+            {isSubmitting ? t("login.recovery.verifying") : t("login.recovery.submit")}
           </Button>
         </form>
       </div>

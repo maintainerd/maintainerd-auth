@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (both apps render the same splash/status and themed toasts, but from identical app copies: `@maintainerd/maintainerd-ui` 0.1.0 does not export AppSplash or StatusMessage; text-only waits in select placeholders and the policy version viewer) |
+| Status | ✅ Done |
 | Type | UX / Consistency |
 | Severity | Medium |
 | Confidence | Confirmed (traced in code) |
@@ -53,3 +53,14 @@ UIX-104, UIX-107, UIX-110, UIX-112, UIX-116, UIX-208 (one loading language), UIX
 - **Themed toasts, shared:** both apps now take the toast styles from the package (`styles/toast.css`, via `styles.css` in the console and the toast layer in identity). The app copies of `toast.css` are deleted. `ReactToastify.css` loads before `index.css` so the package's rules win, as before. The container props (`toasterProps`, `useColorMode`) stay in `lib/toaster.ts` because 0.1.0 does not export them (`shortcut:` comment).
 - **Splash and status:** both apps render the same `AppSplash`, `RouteProgress`, skeleton patterns and `StatusMessage`, but from app copies. 0.1.0 ships `app-splash`, `route-progress` and `skeleton-patterns` without exporting them, with hard-coded English labels, and has no `StatusMessage`. The copies carry `shortcut:` comments pointing at the release that should export them.
 - Left: a package release that exports the splash, route progress, skeleton patterns, toaster helpers and a status message with translatable labels; then both apps import them and delete the copies. Text-only waits are unchanged.
+
+## Fix 2026-12-06
+- **One shared component for both apps:** the splash (`AppSplash`), route bar (`RouteProgress`), skeleton patterns and `StatusMessage` now come from `@maintainerd/maintainerd-ui` 0.2.0, with every label passed through the app's `t()`. The app copies are deleted (see the second UIX-210 Fix 2026-12-06). Toast props (`toasterProps`, `useColorMode`) come from the package too.
+- **Text-only waits replaced with the shared loading tier (console):**
+  - `FormSearchableSelectField`: while `loading` and nothing is listed, a `ListSkeleton` with a `role="status"` label replaces the "Loading…" empty line. It sits after the `CommandList`, because a listbox may only hold options. A new `loadingText` prop carries the specific label; `PermissionCreateDialog` ("Loading APIs…") and `ApiAddOrUpdateForm` ("Loading services…") pass theirs instead of swapping the trigger placeholder.
+  - `AddRolePermissionsDialog` and `AddClientApiDialog` API pickers: the same `ListSkeleton` replaces the "Loading APIs…" `CommandEmpty`.
+  - Policy version viewer (`PolicyHistoryTab`): a labelled `FormSkeleton` replaces the "Loading version…" paragraph.
+  - Tenant settings panels (rate limit, audit, maintenance): a labelled `FormSkeleton` replaces the centred "Loading … configuration…" text (same class of wait, found while sweeping).
+- Every wait keeps announcing its text: the skeleton rows are `aria-hidden` and the label is an sr-only line in a `role="status"` region.
+
+**Tests:** `components/inputs/FormSearchableSelectField.test.tsx` (new: filtering, empty, labelled skeleton, fallback label, options kept while refetching, error wiring); `PolicyHistoryTab.test.tsx` (version skeleton); `AddRolePermissionsDialog.test.tsx` (API list skeleton, no empty text while loading); `SettingsPanels.test.tsx` (settings skeletons).

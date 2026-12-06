@@ -8,7 +8,9 @@
  * shows.
  */
 import { queryOptions, type QueryClient } from '@tanstack/react-query'
+import type { NavigateFunction } from 'react-router-dom'
 import { fetchTenantBootstrap, validateAuthentication } from '@/services'
+import { setLimitRedirectHandler } from '@/services/api/client'
 import type { AccountEntity } from '@/services/api/auth/types'
 import type { TenantBootstrap } from '@/services/api/tenants/types'
 import { setTenantBootstrapContext } from '@/utils/clientContext'
@@ -77,6 +79,18 @@ export function authStatusOf(query: { status: 'pending' | 'error' | 'success'; d
 export function endSession(queryClient: QueryClient): void {
   queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== 'boot' })
   queryClient.setQueryData(bootKeys.session, null)
+}
+
+/**
+ * Routes the client's service-level redirects (maintenance, suspended tenant)
+ * through the router: the module-level interceptor cannot navigate. A state
+ * seen before registration is replayed on it. Returns the unregister.
+ */
+export function routeLimitRedirects(navigate: NavigateFunction): () => void {
+  setLimitRedirectHandler((kind) => {
+    navigate(kind === 'tenant_unavailable' ? '/tenant-unavailable' : '/service-unavailable', { replace: true })
+  })
+  return () => setLimitRedirectHandler(null)
 }
 
 interface BootInput {

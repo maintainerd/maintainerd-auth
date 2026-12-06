@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 import { Globe, Monitor, Smartphone, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import i18n from '@/i18n'
@@ -19,13 +19,8 @@ import {
 } from '@maintainerd/maintainerd-ui'
 import { useAuth } from '@/hooks/useAuth'
 import { useToast } from '@/hooks/useToast'
-import {
-  fetchSessions,
-  revokeAllSessions,
-  revokeOtherSessions,
-  revokeSession,
-  type UserSession,
-} from '@/services/api/account'
+import { accountKeys, useRevokeAllSessions, useRevokeOtherSessions, useRevokeSession, useSessions } from '@/hooks/useAccount'
+import type { UserSession } from '@/services/api/account'
 import { formatDateTime } from '@/lib/format'
 
 function deviceLabel(userAgent?: string): { label: string; icon: typeof Monitor } {
@@ -132,17 +127,10 @@ export default function AccountSessionsPage() {
   const { showError, showSuccess } = useToast()
   const [confirmingAll, setConfirmingAll] = useState(false)
 
-  const { data: sessions = [], isLoading } = useQuery({
-    queryKey: ['account', 'sessions'],
-    queryFn: fetchSessions,
-  })
+  const { data: sessions = [], isLoading } = useSessions()
 
-  const revokeMutation = useMutation({
-    mutationFn: (uuid: string) => revokeSession(uuid),
-    onSuccess: () => {
-      showSuccess(t('account.sessions.revoked'))
-      queryClient.invalidateQueries({ queryKey: ['account', 'sessions'] })
-    },
+  const revokeMutation = useRevokeSession({
+    onSuccess: () => showSuccess(t('account.sessions.revoked')),
     onError: (err) => showError(err, t('account.sessions.revokeError')),
   })
 
@@ -154,12 +142,11 @@ export default function AccountSessionsPage() {
   // it had been spared. The copy now states what happens, and this browser
   // follows the server: local auth state is cleared and we land on /login
   // instead of leaving a dead session rendering account pages.
-  const revokeAllMutation = useMutation({
-    mutationFn: revokeAllSessions,
+  const revokeAllMutation = useRevokeAllSessions({
     onSuccess: async () => {
       showSuccess(t('account.sessions.revokeAll.success'))
       setConfirmingAll(false)
-      queryClient.removeQueries({ queryKey: ['account'] })
+      queryClient.removeQueries({ queryKey: accountKeys.all })
       try {
         await logout()
       } catch {
@@ -172,12 +159,8 @@ export default function AccountSessionsPage() {
   })
 
   // Spares this browser's own session (UIX-115).
-  const revokeOthersMutation = useMutation({
-    mutationFn: revokeOtherSessions,
-    onSuccess: () => {
-      showSuccess(t('account.sessions.revokeOthers.success'))
-      queryClient.invalidateQueries({ queryKey: ['account', 'sessions'] })
-    },
+  const revokeOthersMutation = useRevokeOtherSessions({
+    onSuccess: () => showSuccess(t('account.sessions.revokeOthers.success')),
     onError: (err) => showError(err, t('account.sessions.revokeOthers.error')),
   })
 

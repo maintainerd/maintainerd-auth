@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderWithProviders } from '@/test/utils'
-import { ApiError } from '@/services/api/client'
+import { ApiError } from '@/services/api/errors'
 import AccountLinkPage from './AccountLinkPage'
 
 const { fetchLinkMock, confirmMock, resumeMock, auth } = vi.hoisted(() => ({

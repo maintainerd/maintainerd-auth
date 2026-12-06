@@ -3,7 +3,7 @@ import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderWithProviders } from '@/test/utils'
 import RegisterForm from './RegisterForm'
-import { ApiError } from '@/services/api/client'
+import { ApiError } from '@/services/api/errors'
 
 const {
   fetchRegistrationContextMock,

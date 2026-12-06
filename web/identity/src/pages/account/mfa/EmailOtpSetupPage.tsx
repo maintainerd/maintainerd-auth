@@ -1,7 +1,6 @@
 import { useState } from "react"
 import { useNavigate } from "react-router-dom"
 import { useTranslation } from "react-i18next"
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Mail, ShieldCheck, Trash2 } from "lucide-react"
 import {
   Button,
@@ -15,7 +14,7 @@ import { FormCodeField, FormEmailField } from "@/components/inputs"
 import { ListingItemIcon } from "@/components/details/ListingItemCard"
 import { useAuth } from "@/hooks/useAuth"
 import { useToast } from "@/hooks/useToast"
-import { beginEmailOtpEnrollment, verifyEmailOtpEnrollment, disableEmailOtp, fetchMFAStatus } from "@/services/api/mfa"
+import { useMfaStatus, useBeginEmailOtpEnrollment, useVerifyEmailOtpEnrollment, useDisableEmailOtp } from "@/hooks/useMfa"
 import { MFASetupShell, ConfirmRemoveDialog, MfaSetupSkeleton, MFA_HUB_ROUTE } from "./MfaShell"
 
 export default function EmailOtpSetupPage() {
@@ -23,9 +22,8 @@ export default function EmailOtpSetupPage() {
   const { t } = useTranslation()
   const { account } = useAuth()
   const { showSuccess, showError } = useToast()
-  const queryClient = useQueryClient()
 
-  const { data, isLoading } = useQuery({ queryKey: ["mfa", "status"], queryFn: fetchMFAStatus, retry: false })
+  const { data, isLoading } = useMfaStatus({ retry: false })
   const enabled = data?.is_email_otp_available ?? false
 
   const [step, setStep] = useState<"idle" | "verify">("idle")
@@ -33,25 +31,20 @@ export default function EmailOtpSetupPage() {
   const [code, setCode] = useState("")
   const [showDisable, setShowDisable] = useState(false)
 
-  const sendMutation = useMutation({
-    mutationFn: (e: string) => beginEmailOtpEnrollment(e),
+  const sendMutation = useBeginEmailOtpEnrollment({
     onSuccess: () => { setStep("verify"); showSuccess(t("mfa.emailOtp.codeSent")) },
   })
   // Send and verify errors show on their field, not as toasts (UIX-111).
 
-  const verifyMutation = useMutation({
-    mutationFn: (vars: { email: string; code: string }) => verifyEmailOtpEnrollment(vars.email, vars.code),
+  const verifyMutation = useVerifyEmailOtpEnrollment({
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["mfa", "status"] })
       showSuccess(t("mfa.emailOtp.enabled"))
       navigate(MFA_HUB_ROUTE)
     },
   })
 
-  const disableMutation = useMutation({
-    mutationFn: disableEmailOtp,
+  const disableMutation = useDisableEmailOtp({
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["mfa", "status"] })
       showSuccess(t("mfa.emailOtp.removed"))
       navigate(MFA_HUB_ROUTE)
     },

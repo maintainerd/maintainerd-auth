@@ -13,11 +13,10 @@ import {
   cn,
 } from "@maintainerd/maintainerd-ui"
 import { FormCodeField } from "@/components/inputs"
-import { getAssertion } from "@/lib/webauthn"
-import { MFA_METHOD_META as METHOD_META, extractMFACode } from "@/lib/mfaMethods"
+import { MFA_METHOD_META as METHOD_META } from "@/lib/mfaMethods"
 import { useToast } from "@/hooks/useToast"
-import { beginWebAuthnAuthentication, issueStepUpChallenge, sendStepUpSMS, sendStepUpEmailOtp, verifyStepUp, fetchMFAStatus } from "@/services/api/mfa"
-import { useMutation, useQuery } from "@tanstack/react-query"
+import { useMfaStatus } from "@/hooks/useMfa"
+import { useStepUpChallenge, useSendStepUpSms, useSendStepUpEmailOtp, useVerifyStepUp } from "@/hooks/useStepUp"
 
 interface StepUpDialogProps {
   open: boolean
@@ -46,8 +45,7 @@ export function StepUpDialog({ open, onOpenChange, onVerified, onCancel, title, 
   const [smsSent, setSmsSent] = useState(false)
   const [emailOtpSent, setEmailOtpSent] = useState(false)
 
-  const challengeMutation = useMutation({
-    mutationFn: issueStepUpChallenge,
+  const challengeMutation = useStepUpChallenge({
     onSuccess: (res) => {
       const allowed = res.allowed_methods?.filter((m) => METHOD_META[m]) ?? []
       setChallengeToken(res.challenge_token)
@@ -63,25 +61,15 @@ export function StepUpDialog({ open, onOpenChange, onVerified, onCancel, title, 
 
   // Sending and verifying fail inline, next to the code, like the console's
   // dialog: a toast is missed by screen readers and vanishes mid-typing (UIX-111).
-  const smsMutation = useMutation({
-    mutationFn: sendStepUpSMS,
+  const smsMutation = useSendStepUpSms({
     onSuccess: () => setSmsSent(true),
   })
 
-  const emailOtpMutation = useMutation({
-    mutationFn: sendStepUpEmailOtp,
+  const emailOtpMutation = useSendStepUpEmailOtp({
     onSuccess: () => setEmailOtpSent(true),
   })
 
-  const verifyMutation = useMutation({
-    mutationFn: async () => {
-      if (METHOD_META[method]?.webauthn) {
-        const options = await beginWebAuthnAuthentication()
-        const assertion = await getAssertion(options)
-        return verifyStepUp(challengeToken, method, { assertion })
-      }
-      return verifyStepUp(challengeToken, method, { code: extractMFACode(method, code) })
-    },
+  const verifyMutation = useVerifyStepUp({
     onSuccess: () => { onVerified(); onOpenChange(false) },
   })
   const failed = verifyMutation.error ?? smsMutation.error ?? emailOtpMutation.error
@@ -108,12 +96,7 @@ export function StepUpDialog({ open, onOpenChange, onVerified, onCancel, title, 
   // authenticated user, so the policy is readable here — unlike the login second
   // step, which has to be told. Assuming 6 would make step-up impossible on a
   // totp_digits=8 tenant: the submit button never enables.
-  const { data: mfaStatus } = useQuery({
-    queryKey: ["mfa", "status"],
-    queryFn: fetchMFAStatus,
-    enabled: open,
-    staleTime: 5 * 60 * 1000,
-  })
+  const { data: mfaStatus } = useMfaStatus({ enabled: open, staleTime: 5 * 60 * 1000 })
   // Only the authenticator honours the digit policy; SMS and email OTP are
   // always 6, set by the sender's own format.
   const codeLength = method === "totp" ? (mfaStatus?.totp_digits ?? 6) : 6
@@ -149,7 +132,7 @@ export function StepUpDialog({ open, onOpenChange, onVerified, onCancel, title, 
             id="stepup-form"
             className="space-y-4"
             noValidate
-            onSubmit={(e) => { e.preventDefault(); if (canSubmit) verifyMutation.mutate() }}
+            onSubmit={(e) => { e.preventDefault(); if (canSubmit) verifyMutation.mutate({ challengeToken, method, code }) }}
           >
             {methods.length > 1 && (
               <div className="space-y-2">

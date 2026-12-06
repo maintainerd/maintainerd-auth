@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { checkPassword, type PasswordCheckResult } from '@/services/api/auth'
+import type { PasswordCheckResult } from '@/services/api/auth'
+import { useCheckPassword } from '@/hooks/usePasswordReset'
 
 /**
  * Asks the server what the tenant's enforced policy says about a candidate
@@ -14,6 +15,7 @@ export function usePasswordCheck(
 ): { result: PasswordCheckResult | null; checking: boolean } {
   const [result, setResult] = useState<PasswordCheckResult | null>(null)
   const [checking, setChecking] = useState(false)
+  const { mutateAsync: checkPassword } = useCheckPassword()
   const email = identity?.email
   const username = identity?.username
 
@@ -36,7 +38,7 @@ export function usePasswordCheck(
       cancelled = true
       window.clearTimeout(timer)
     }
-  }, [password, email, username, enabled])
+  }, [password, email, username, enabled, checkPassword])
 
   return { result, checking }
 }

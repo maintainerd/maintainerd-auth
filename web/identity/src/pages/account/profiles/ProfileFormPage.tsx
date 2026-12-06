@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import i18n from '@/i18n'
@@ -13,7 +13,15 @@ import { FormSelectField } from '@/components/form'
 import { FormUrlField } from '@/components/inputs'
 import { useToast } from '@/hooks/useToast'
 import { genderOptions } from '@/lib/constants'
-import { fetchProfiles, createProfile, updateProfile, uploadProfilePicture, deleteProfilePicture, type UserProfile } from '@/services/api/account'
+import {
+  accountKeys,
+  useCreateProfile,
+  useDeleteProfilePicture,
+  useProfiles,
+  useUpdateProfile,
+  useUploadProfilePicture,
+} from '@/hooks/useAccount'
+import type { UserProfile } from '@/services/api/account'
 import { AvatarField, type AvatarMode } from './AvatarField'
 import { buildProfilePayload, validateNotCleared, type ProfileFormValues } from './profilePayload'
 
@@ -49,11 +57,7 @@ export default function ProfileFormPage() {
   const qc = useQueryClient()
   const { showError, showSuccess, parseError } = useToast()
 
-  const { data: profiles = [], isLoading } = useQuery({
-    queryKey: ['account', 'profiles'],
-    queryFn: fetchProfiles,
-    enabled: isEdit,
-  })
+  const { data: profiles = [], isLoading } = useProfiles({ enabled: isEdit })
   const editing = isEdit ? profiles.find((p: UserProfile) => p.profile_id === profileId) : undefined
 
   const form = useForm<ProfileFormValues>({
@@ -81,7 +85,11 @@ export default function ProfileFormPage() {
   const [pendingFile, setPendingFile] = useState<File | null>(null)
   const [removePicture, setRemovePicture] = useState(false)
 
-  const invalidate = () => qc.invalidateQueries({ queryKey: ['account', 'profiles'] })
+  const invalidate = () => qc.invalidateQueries({ queryKey: accountKeys.profiles() })
+  const createProfile = useCreateProfile()
+  const updateProfile = useUpdateProfile()
+  const uploadPicture = useUploadProfilePicture()
+  const deletePicture = useDeleteProfilePicture()
 
   /**
    * Applies the avatar after the profile itself is saved.
@@ -93,8 +101,8 @@ export default function ProfileFormPage() {
    */
   const applyAvatar = async (uuid: string) => {
     try {
-      if (pendingFile) await uploadProfilePicture(uuid, pendingFile)
-      else if (removePicture) await deleteProfilePicture(uuid)
+      if (pendingFile) await uploadPicture.mutateAsync({ uuid, file: pendingFile })
+      else if (removePicture) await deletePicture.mutateAsync(uuid)
     } catch (err) {
       showError(err, t('account.profiles.form.avatarError'))
       return
@@ -111,7 +119,7 @@ export default function ProfileFormPage() {
 
   const createMutation = useMutation({
     mutationFn: async (data: ProfileFormValues) => {
-      const created = await createProfile(buildProfilePayload(data))
+      const created = await createProfile.mutateAsync(buildProfilePayload(data))
       await applyAvatar(created.profile_id)
       return created
     },
@@ -123,7 +131,7 @@ export default function ProfileFormPage() {
     // Only the fields the user touched are sent, so a concurrent edit from
     // another device is not reverted — see buildProfilePayload.
     mutationFn: async (data: ProfileFormValues) => {
-      const updated = await updateProfile(profileId!, buildProfilePayload(data, form.formState.dirtyFields))
+      const updated = await updateProfile.mutateAsync({ uuid: profileId!, data: buildProfilePayload(data, form.formState.dirtyFields) })
       await applyAvatar(profileId!)
       return updated
     },

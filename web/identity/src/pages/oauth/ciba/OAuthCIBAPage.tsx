@@ -1,15 +1,14 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { AlertCircle, CheckCircle2 } from 'lucide-react'
 import { Trans, useTranslation } from 'react-i18next'
 import i18n from '@/i18n'
 import LoginLayout from '@/components/layout/LoginLayout'
 import { Button } from '@maintainerd/maintainerd-ui'
-import { approveOAuthCIBA, denyOAuthCIBA, lookupOAuthCIBA } from '@/services/api/oauth'
-import type { OAuthPendingRequest } from '@/services/api/oauth/types'
 import { errorMessage } from '@/services/api/errors'
 import { RequestedAccess } from '@/components/oauth/RequestedAccess'
 import { useTenant } from '@/hooks/useTenant'
+import { useDecideOAuthCIBA, useOAuthCIBARequest } from '@/hooks/useOAuth'
 
 export default function OAuthCIBAPage() {
   const [searchParams] = useSearchParams()
@@ -20,19 +19,14 @@ export default function OAuthCIBAPage() {
   // The binding message comes from the server's record of auth_req_id, never
   // from the URL: whoever crafts the link must not choose what the user reads
   // when matching the two screens (UIX-108).
-  const [request, setRequest] = useState<OAuthPendingRequest | null>(null)
+  const requestQuery = useOAuthCIBARequest(authReqId)
+  const request = requestQuery.data ?? null
   const [status, setStatus] = useState<'idle' | 'approved' | 'denied'>('idle')
   const [pending, setPending] = useState<'approve' | 'deny' | null>(null)
-  const [error, setError] = useState<string | null>(authReqId ? null : t('oauth.ciba.missing'))
-
-  useEffect(() => {
-    if (!authReqId) return
-    let cancelled = false
-    lookupOAuthCIBA(authReqId)
-      .then((r) => { if (!cancelled) setRequest(r) })
-      .catch((err) => { if (!cancelled) setError(errorMessage(err, i18n.t('oauth.ciba.notPending'))) })
-    return () => { cancelled = true }
-  }, [authReqId])
+  const [submitError, setError] = useState<string | null>(authReqId ? null : t('oauth.ciba.missing'))
+  // A failed submit replaces the lookup failure, as it did when both shared one state.
+  const error = submitError ?? (requestQuery.error ? errorMessage(requestQuery.error, i18n.t('oauth.ciba.notPending')) : null)
+  const { mutateAsync: decideOAuthCIBA } = useDecideOAuthCIBA()
 
   const submit = async (approved: boolean) => {
     if (!authReqId) {
@@ -41,13 +35,8 @@ export default function OAuthCIBAPage() {
     }
     setPending(approved ? 'approve' : 'deny')
     try {
-      if (approved) {
-        await approveOAuthCIBA(authReqId)
-        setStatus('approved')
-      } else {
-        await denyOAuthCIBA(authReqId)
-        setStatus('denied')
-      }
+      await decideOAuthCIBA({ authReqId, approved })
+      setStatus(approved ? 'approved' : 'denied')
     } catch (err) {
       setError(errorMessage(err, t('oauth.ciba.failed')))
       setPending(null)

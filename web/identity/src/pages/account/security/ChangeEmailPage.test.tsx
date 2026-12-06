@@ -2,7 +2,7 @@ import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderWithProviders } from '@/test/utils'
-import { ApiError } from '@/services/api/client'
+import { ApiError } from '@/services/api/errors'
 import ChangeEmailPage from './ChangeEmailPage'
 
 const { initiateEmailChangeMock, showErrorMock, navigateMock } = vi.hoisted(() => ({

@@ -1,43 +1,29 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { AlertCircle, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import i18n from '@/i18n'
 import AccountLayout from '@/components/layout/AccountLayout'
 import { Button, ListSkeleton } from '@maintainerd/maintainerd-ui'
-import { listOAuthConsentGrants, revokeOAuthConsentGrant } from '@/services/api/oauth'
-import type { OAuthConsentGrant } from '@/services/api/oauth/types'
 import { useToast } from '@/hooks/useToast'
+import { useOAuthConsentGrants, useRevokeOAuthConsentGrant } from '@/hooks/useOAuth'
 import { describeScope } from '@/lib/scopes'
 
 export default function OAuthGrantsPage() {
   const { t } = useTranslation()
   const { showError, showSuccess } = useToast()
-  const [grants, setGrants] = useState<OAuthConsentGrant[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
+  const grantsQuery = useOAuthConsentGrants()
+  const grants = grantsQuery.data ?? []
+  const loading = grantsQuery.isPending
+  const error = grantsQuery.error
+    ? (grantsQuery.error instanceof Error ? grantsQuery.error.message : i18n.t('oauth.grants.loadFailed'))
+    : null
+  const { mutateAsync: revokeOAuthConsentGrant } = useRevokeOAuthConsentGrant()
   const [revoking, setRevoking] = useState<string | null>(null)
-
-  const load = async () => {
-    setLoading(true)
-    setError(null)
-    try {
-      setGrants(await listOAuthConsentGrants())
-    } catch (err) {
-      setError(err instanceof Error ? err.message : i18n.t('oauth.grants.loadFailed'))
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  useEffect(() => {
-    load()
-  }, [])
 
   const revoke = async (grantId: string) => {
     setRevoking(grantId)
     try {
       await revokeOAuthConsentGrant(grantId)
-      setGrants((items) => items.filter((item) => item.consent_grant_id !== grantId))
       showSuccess(t('oauth.grants.revoked'))
     } catch (err) {
       showError(err)

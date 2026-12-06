@@ -9,7 +9,7 @@ import { buildResetPasswordSchema, type ResetPasswordFormData } from "@/lib/vali
 import { useTenant } from "@/hooks/useTenant"
 import { useAuth } from "@/hooks/useAuth"
 import { useToast } from "@/hooks/useToast"
-import { completePasswordChangeLogin } from "@/services/api/auth"
+import { useCompletePasswordChange } from "@/hooks/useLogin"
 import type { AccountEntity, ResetPasswordQueryParams } from "@/services/api/auth/types"
 
 interface LoginPasswordChangeStepProps {
@@ -32,6 +32,7 @@ interface LoginPasswordChangeStepProps {
 export function LoginPasswordChangeStep({ params, identifier, onChanged, onCancel }: LoginPasswordChangeStepProps) {
   const { t } = useTranslation()
   const { refreshAccount } = useAuth()
+  const completePasswordChange = useCompletePasswordChange()
   const passwordConfig = useTenant().getCurrentTenant()?.password_config
   const schema = useMemo(() => buildResetPasswordSchema(passwordConfig), [passwordConfig])
   const { parseError } = useToast()
@@ -51,7 +52,7 @@ export function LoginPasswordChangeStep({ params, identifier, onChanged, onCance
   const onSubmit = async (data: ResetPasswordFormData) => {
     setError(null)
     try {
-      await completePasswordChangeLogin({ new_password: data.password }, params)
+      await completePasswordChange.mutateAsync({ password: { new_password: data.password }, ticket: params })
     } catch (err: unknown) {
       // A policy refusal goes next to the new password (UIX-113).
       const parsed = parseError(err)

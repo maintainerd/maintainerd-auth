@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { MonitorSmartphone, Trash2, Globe, MapPin, Clock, Calendar, ShieldCheck } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import AccountLayout from '@/components/layout/AccountLayout'
@@ -9,11 +8,8 @@ import { ListingItemCard, ListingItemMeta } from '@/components/details'
 import { useToast } from '@/hooks/useToast'
 import { formatDateTime } from '@/lib/format'
 import { formatUserAgent } from '@/lib/userAgent'
-import {
-  fetchTrustedDevices,
-  revokeTrustedDevice,
-  type TrustedDevice,
-} from '@/services/api/account'
+import { useRevokeTrustedDevice, useTrustedDevices } from '@/hooks/useAccount'
+import type { TrustedDevice } from '@/services/api/account'
 
 function DeviceRow({
   device,
@@ -117,20 +113,12 @@ function DeviceRow({
 
 export default function AccountDevicesPage() {
   const { t } = useTranslation()
-  const qc = useQueryClient()
   const { showError, showSuccess } = useToast()
 
-  const { data: devices = [], isLoading } = useQuery({
-    queryKey: ['account', 'devices'],
-    queryFn: fetchTrustedDevices,
-  })
+  const { data: devices = [], isLoading } = useTrustedDevices()
 
-  const revokeMutation = useMutation({
-    mutationFn: (uuid: string) => revokeTrustedDevice(uuid),
-    onSuccess: () => {
-      showSuccess(t('account.devices.revoked'))
-      qc.invalidateQueries({ queryKey: ['account', 'devices'] })
-    },
+  const revokeMutation = useRevokeTrustedDevice({
+    onSuccess: () => showSuccess(t('account.devices.revoked')),
     onError: (err) => showError(err, t('account.devices.revokeError')),
   })
 

@@ -4,7 +4,8 @@ import { matchRoutes } from 'react-router-dom'
 import type { TenantEntity } from '@/services/api/tenants/types'
 import { routeHandleOf } from '@/utils/postAuthRoute'
 import { routes } from './routes'
-import { authStatusOf, bootKeys, endSession, resolveBootState, sessionQuery, tenantQuery } from './boot'
+import { authStatusOf, bootKeys, endSession, resolveBootState, routeLimitRedirects, sessionQuery, tenantQuery } from './boot'
+import { setLimitRedirectHandler } from '@/services/api/client'
 
 const tenant = { currentTenant: { name: 'acme' } as TenantEntity, error: null }
 // The boot state for a path, with the handle the real route table declares for it.
@@ -41,6 +42,8 @@ describe('resolveBootState', () => {
     }
   })
 })
+
+vi.mock('@/services/api/client', () => ({ setLimitRedirectHandler: vi.fn() }))
 
 vi.mock('@/services', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/services')>()),
@@ -98,5 +101,21 @@ describe('boot queries', () => {
     expect(queryClient.getQueryData(bootKeys.tenant)).toEqual({ tenant: { name: 'acme' } })
     expect(queryClient.getQueryData(bootKeys.session)).toBeNull()
     expect(queryClient.getQueryData(['account', 'settings'])).toBeUndefined()
+  })
+})
+
+describe('routeLimitRedirects', () => {
+  it('sends a suspended tenant and an outage to their pages, and unregisters', () => {
+    const navigate = vi.fn()
+    const unregister = routeLimitRedirects(navigate)
+    const handler = vi.mocked(setLimitRedirectHandler).mock.calls[0][0]!
+
+    handler('tenant_unavailable')
+    expect(navigate).toHaveBeenLastCalledWith('/tenant-unavailable', { replace: true })
+    handler('maintenance')
+    expect(navigate).toHaveBeenLastCalledWith('/service-unavailable', { replace: true })
+
+    unregister()
+    expect(setLimitRedirectHandler).toHaveBeenLastCalledWith(null)
   })
 })

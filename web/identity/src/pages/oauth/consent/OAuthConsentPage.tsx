@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { AlertCircle, X } from 'lucide-react'
 import { Trans, useTranslation } from 'react-i18next'
@@ -6,10 +6,9 @@ import i18n from '@/i18n'
 import LoginLayout from '@/components/layout/LoginLayout'
 import AppLoadingScreen from '@/components/layout/AppLoadingScreen'
 import { Button } from '@maintainerd/maintainerd-ui'
-import { fetchOAuthConsentChallenge, submitOAuthConsent } from '@/services/api/oauth'
-import type { OAuthConsentChallenge } from '@/services/api/oauth/types'
 import { useTenant } from '@/hooks/useTenant'
 import { useAuth } from '@/hooks/useAuth'
+import { useOAuthConsentChallenge, useSubmitOAuthConsent } from '@/hooks/useOAuth'
 import { RequestedAccess } from '@/components/oauth/RequestedAccess'
 import { errorMessage } from '@/services/api/errors'
 
@@ -19,31 +18,21 @@ export default function OAuthConsentPage() {
   const { t } = useTranslation()
   const { currentTenant } = useTenant()
   const { account, logout } = useAuth()
-  const [challenge, setChallenge] = useState<OAuthConsentChallenge | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const challengeQuery = useOAuthConsentChallenge(challengeId)
+  const challenge = challengeQuery.data ?? null
+  const error = challengeQuery.error
+    ? (challengeQuery.error instanceof Error ? challengeQuery.error.message : i18n.t('loginPages.oauth-consent-error.subtitle'))
+    : null
+  const { mutateAsync: submitOAuthConsent } = useSubmitOAuthConsent()
   const [pending, setPending] = useState<'approve' | 'deny' | null>(null)
   // A consent challenge is single-use: once a submit fails it cannot be
   // retried, so the buttons stay off and the way out is back to the app.
   const [submitError, setSubmitError] = useState<string | null>(null)
 
-  useEffect(() => {
-    let alive = true
-    async function load() {
-      try {
-        const result = await fetchOAuthConsentChallenge(challengeId)
-        if (alive) setChallenge(result)
-      } catch (err) {
-        if (alive) setError(err instanceof Error ? err.message : i18n.t('loginPages.oauth-consent-error.subtitle'))
-      }
-    }
-    load()
-    return () => { alive = false }
-  }, [challengeId])
-
   const decide = async (approved: boolean) => {
     setPending(approved ? 'approve' : 'deny')
     try {
-      const result = await submitOAuthConsent(challengeId, approved)
+      const result = await submitOAuthConsent({ challengeId, approved })
       window.location.assign(result.redirect_uri)
     } catch (err) {
       setSubmitError(errorMessage(err, t('oauth.consent.submitFailed')))

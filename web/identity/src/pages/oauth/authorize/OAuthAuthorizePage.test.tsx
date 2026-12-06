@@ -6,7 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { screen, waitFor } from '@testing-library/react'
 import { renderWithProviders } from '@/test/utils'
-import { ApiError } from '@/services/api/client'
+import { ApiError } from '@/services/api/errors'
 import OAuthAuthorizePage from './OAuthAuthorizePage'
 
 const { authorizeMock, requestStepUpMock, navigateMock, authState } = vi.hoisted(() => ({

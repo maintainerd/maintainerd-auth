@@ -11,7 +11,7 @@ import { useToast } from "@/hooks/useToast"
 import { AlertCircle, CheckCircle2 } from "lucide-react"
 import { Trans, useTranslation } from "react-i18next"
 import { useFlowLink } from '@/utils/flowContext'
-import { fetchResetPasswordContext, type ResetPasswordContext } from '@/services/api/auth'
+import { useResetPasswordContext } from '@/hooks/usePasswordReset'
 
 const ResetPasswordForm = () => {
   const navigate = useNavigate()
@@ -24,9 +24,6 @@ const ResetPasswordForm = () => {
   const [resetPasswordError, setResetPasswordError] = useState<string | null>(null)
   const [passwordReset, setPasswordReset] = useState(false)
   const [passwordTyped, setPasswordTyped] = useState(false)
-  // The account this link resets (UIX-113); a dead link shows the invalid page.
-  const [account, setAccount] = useState<ResetPasswordContext | null>(null)
-  const [linkDead, setLinkDead] = useState(false)
 
   // Get query params
   const clientId = searchParams.get('client_id')
@@ -35,9 +32,25 @@ const ResetPasswordForm = () => {
   const sig = searchParams.get('sig')
   const token = searchParams.get('token')
 
+  const requestId = searchParams.get('request_id')
+  const resetLink = useMemo(() => (expires && sig && token && (clientId ? 1 : 0) + (tenantId ? 1 : 0) === 1
+    ? {
+        client_id: clientId || undefined,
+        tenant_id: tenantId || undefined,
+        expires, sig, token,
+        request_id: requestId || undefined,
+      }
+    : null), [clientId, tenantId, expires, sig, token, requestId])
+  // The account this link resets (UIX-113); a dead link shows the invalid page.
+  const resetContext = useResetPasswordContext(resetLink)
+  const account = resetContext.data ?? null
+  // 400/401: the link is unusable. Anything else (rate limit, network) leaves
+  // the form usable without the account name.
+  const linkDeadStatus = (resetContext.error as { status?: number } | null)?.status
+  const linkDead = linkDeadStatus === 400 || linkDeadStatus === 401
+
   // Check if all required query params are present
   const hasValidParams = Boolean((clientId ? 1 : 0) + (tenantId ? 1 : 0) === 1 && expires && sig && token) && !linkDead
-  const requestId = searchParams.get('request_id')
   const passwordConfig = getCurrentTenant()?.password_config
   const resetSchema = useMemo(() => buildResetPasswordSchema(passwordConfig), [passwordConfig])
 
@@ -58,25 +71,6 @@ const ResetPasswordForm = () => {
   })
 
   const passwordValue = watch("password") || ""
-
-  useEffect(() => {
-    if (!expires || !sig || !token || (clientId ? 1 : 0) + (tenantId ? 1 : 0) !== 1) return
-    let cancelled = false
-    fetchResetPasswordContext({
-      client_id: clientId || undefined,
-      tenant_id: tenantId || undefined,
-      expires, sig, token,
-      request_id: requestId || undefined,
-    })
-      .then((ctx) => { if (!cancelled) setAccount(ctx) })
-      .catch((err: unknown) => {
-        // 400/401: the link is unusable. Anything else (rate limit, network)
-        // leaves the form usable without the account name.
-        const status = (err as { status?: number })?.status
-        if (!cancelled && (status === 400 || status === 401)) setLinkDead(true)
-      })
-    return () => { cancelled = true }
-  }, [clientId, tenantId, expires, sig, token, requestId])
 
   const identity = account ? { email: account.email || undefined, username: account.username || undefined } : undefined
 

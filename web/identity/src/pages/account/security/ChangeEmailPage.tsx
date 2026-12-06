@@ -1,12 +1,11 @@
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
-import { useMutation } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { FormPasswordField, applyServerErrors } from '@/components/form'
 import { FormCodeField, FormEmailField } from '@/components/inputs'
 import { useToast } from '@/hooks/useToast'
-import { initiateEmailChange, verifyEmailChange } from '@/services/api/account'
+import { useInitiateEmailChange, useVerifyEmailChange } from '@/hooks/useAccount'
 import { isRateLimitError, rateLimitMessage } from '@/services/api/rateLimit'
 import { SecurityFormPage, SECURITY_ROUTE } from './components/SecurityFormPage'
 
@@ -28,10 +27,9 @@ export default function ChangeEmailPage() {
   const [formError, setFormError] = useState<string | null>(null)
   const form = useForm<EmailForm>({ defaultValues: { new_email: '', current_password: '' } })
 
-  const mutation = useMutation({
-    mutationFn: (data: EmailForm) => initiateEmailChange(data.new_email.trim(), data.current_password),
+  const mutation = useInitiateEmailChange({
     onSuccess: (_data, vars) => {
-      setPendingEmail(vars.new_email.trim())
+      setPendingEmail(vars.newEmail)
       setSent(true)
     },
     onError: (err) => {
@@ -62,8 +60,7 @@ export default function ChangeEmailPage() {
 
   const codeForm = useForm<CodeForm>({ defaultValues: { otp: '' } })
 
-  const verifyMutation = useMutation({
-    mutationFn: (data: CodeForm) => verifyEmailChange(data.otp.trim()),
+  const verifyMutation = useVerifyEmailChange({
     onSuccess: () => {
       showSuccess(t('account.security.email.success'))
       navigate(SECURITY_ROUTE)
@@ -85,7 +82,7 @@ export default function ChangeEmailPage() {
       <SecurityFormPage
         title={t('account.security.email.code.title')}
         description={t('account.security.email.code.description', { email: pendingEmail })}
-        onSubmit={codeForm.handleSubmit((data) => { setFormError(null); verifyMutation.mutate(data) })}
+        onSubmit={codeForm.handleSubmit((data) => { setFormError(null); verifyMutation.mutate(data.otp.trim()) })}
         submitLabel={t('account.security.email.code.submit')}
         pendingLabel={t('account.security.email.code.pending')}
         pending={verifyMutation.isPending}
@@ -118,7 +115,7 @@ export default function ChangeEmailPage() {
     <SecurityFormPage
       title={t('account.security.email.title')}
       description={t('account.security.email.description')}
-      onSubmit={form.handleSubmit((data) => { setFormError(null); mutation.mutate(data) })}
+      onSubmit={form.handleSubmit((data) => { setFormError(null); mutation.mutate({ newEmail: data.new_email.trim(), currentPassword: data.current_password }) })}
       submitLabel={t('account.security.email.submit')}
       pendingLabel={t('account.security.email.pending')}
       pending={mutation.isPending}

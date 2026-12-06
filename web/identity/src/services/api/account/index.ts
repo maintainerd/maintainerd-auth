@@ -1,5 +1,6 @@
 import i18n from '@/i18n'
 import { ApiError, get, post, put, deleteRequest } from '@/services/api/client'
+import { API_ENDPOINTS } from '@/services/api/config'
 import { unwrap, assertSuccess } from '@/services/api/_lib/unwrap'
 import type { ApiResponse } from '@/services/api/types'
 
@@ -283,3 +284,72 @@ export const deleteAccount = (currentPassword: string): Promise<AccountDeletionR
 // account is disabled until this succeeds.
 export const cancelAccountDeletion = (token: string): Promise<void> =>
   post<ApiResponse<void>>('/account/deletion/cancel', { token }).then(r => assertSuccess(r, 'cancelAccountDeletion'))
+
+// ---------------------------------------------------------------------------
+// Linked identities (external sign-in providers)
+// ---------------------------------------------------------------------------
+
+// Mirrors idp.IdentityDTO (internal/idp/types.go). `identity_provider_name` does
+// not exist on the wire — the friendly name is resolved from the connections
+// list.
+export interface LinkedIdentity {
+  identity_id: string
+  provider: string
+  sub?: string
+  is_default?: boolean
+  created_at?: string
+  email?: string
+  name?: string
+  picture?: string
+}
+
+interface StartLinkResult {
+  authorization_url: string
+  state: string
+}
+
+/** Where the provider sends the user back. Must be a registered redirect URI. */
+const LINK_RETURN_PATH = '/account/identities'
+
+function linkRedirectURI(): string {
+  return `${window.location.origin}${LINK_RETURN_PATH}`
+}
+
+export const fetchLinkedIdentities = (): Promise<LinkedIdentity[]> =>
+  get<ApiResponse<LinkedIdentity[]>>(API_ENDPOINTS.AUTH.ACCOUNT_IDENTITIES).then(r => r.data ?? [])
+
+// The page leaves for authorization_url, so a response without one is a failure.
+export const startIdentityLink = (providerIdentifier: string): Promise<StartLinkResult> =>
+  post<ApiResponse<StartLinkResult>>(API_ENDPOINTS.AUTH.ACCOUNT_IDENTITIES_LINK_START, {
+    provider_identifier: providerIdentifier,
+    redirect_uri: linkRedirectURI(),
+  }).then(r => {
+    const link = unwrap(r, 'mfa.identities.startFailed')
+    if (!link.authorization_url) {
+      throw new ApiError({ message: i18n.t('mfa.identities.startFailed'), status: 0 })
+    }
+    return link
+  })
+
+export const completeIdentityLink = (state: string, code: string): Promise<void> =>
+  post<ApiResponse<unknown>>(API_ENDPOINTS.AUTH.ACCOUNT_IDENTITIES_LINK_CALLBACK, {
+    state,
+    code,
+    redirect_uri: linkRedirectURI(),
+  }).then(r => assertSuccess(r, 'mfa.identities.connectFailed'))
+
+export const unlinkIdentity = (uuid: string): Promise<void> =>
+  deleteRequest<ApiResponse<void>>(`${API_ENDPOINTS.AUTH.ACCOUNT_IDENTITIES}/${uuid}`)
+    .then(r => assertSuccess(r, 'mfa.identities.disconnectFailed'))
+
+// ---------------------------------------------------------------------------
+// Phone verification (self-service)
+// ---------------------------------------------------------------------------
+
+// Errors surface as the HTTP client's ApiError; the page shows its message on
+// the field, and the catalog has no "failed to" copy for these calls.
+export const sendPhoneVerification = (phone: string): Promise<void> =>
+  post<ApiResponse<void>>(API_ENDPOINTS.AUTH.ACCOUNT_PHONE_SEND_VERIFICATION, { phone }).then(() => undefined)
+
+export const verifyPhone = (phone: string, code: string): Promise<void> =>
+  post<ApiResponse<void>>(API_ENDPOINTS.AUTH.ACCOUNT_PHONE_VERIFY, { phone, code }).then(() => undefined)

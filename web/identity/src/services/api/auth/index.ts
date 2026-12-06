@@ -3,11 +3,10 @@
  * Handles authentication API calls and storage operations
  */
 
-import i18n from '@/i18n'
 import { post, get } from '../client'
 import { API_ENDPOINTS, TOKEN_DELIVERY_HEADER } from '../config'
 import type { ApiResponse } from '../types'
-import { unwrap } from '../_lib/unwrap'
+import { assertSuccess, unwrap } from '../_lib/unwrap'
 import type { WebAuthnAssertionOptions } from '@/lib/webauthn'
 import type { AccountEntity, LoginRequest, LoginResponse, MFALoginVerifyRequest, LogoutResponse, RegisterRequest, RegisterResponse, RegisterInviteRequest, RegisterInviteQueryParams, CreateProfileRequest, CreateProfileResponse, ForgotPasswordRequest, ForgotPasswordResponse, ResetPasswordRequest, ResetPasswordResponse, ResetPasswordQueryParams, RegistrationContext } from './types'
 import { appendPublicAuthContext, publicAuthQuery, type PublicAuthContext } from '@/utils/clientContext'
@@ -78,9 +77,7 @@ export async function sendMagicLink(email: string, context: SendMagicLinkContext
   const query = publicAuthQuery(context)
   const endpoint = `${API_ENDPOINTS.AUTH.MAGIC_LINK_SEND}${query ? `?${query}` : ''}`
   const response = await post<ApiResponse<unknown>>(endpoint, { email })
-  if (!response.success) {
-    throw new Error(typeof response.error === 'string' ? response.error : i18n.t('components.api.sendSignInLinkFailed'))
-  }
+  assertSuccess(response, 'components.api.sendSignInLinkFailed')
 }
 
 /** Begin a passkey assertion ceremony for the in-flight login MFA challenge. */
@@ -88,10 +85,7 @@ export async function beginMFALoginWebAuthn(challengeToken: string, context?: Pu
   const r = await post<ApiResponse<WebAuthnAssertionOptions>>(`${API_ENDPOINTS.AUTH.LOGIN_MFA_WEBAUTHN_BEGIN}?${publicAuthQuery(context)}`, {
     mfa_challenge_token: challengeToken,
   })
-  if (!r.success || !r.data) {
-    throw new Error(typeof r.error === 'string' ? r.error : i18n.t('components.api.failedTo.beginWebAuthnAuthentication'))
-  }
-  return r.data
+  return unwrap(r, 'beginWebAuthnAuthentication')
 }
 
 // Extended register request with optional query parameters
@@ -118,8 +112,7 @@ export async function fetchRegistrationContext(
   const response = await get<ApiResponse<RegistrationContext>>(
     `${API_ENDPOINTS.AUTH.REGISTRATION_CONTEXT}?${params.toString()}`,
   )
-  if (response.success && response.data) return response.data
-  throw new Error(response.message || i18n.t('components.api.loadRegistrationContextFailed'))
+  return unwrap(response, 'components.api.loadRegistrationContextFailed')
 }
 
 /**
@@ -229,10 +222,9 @@ export async function createRegisterProfile(data: CreateProfileRequest): Promise
  * @returns Promise<ProfileEntity | null> - Returns profile if authenticated, null otherwise
  */
 export async function validateAuthentication(): Promise<AccountEntity | null> {
+  let response: AccountResponse
   try {
-    const response = await get<AccountResponse>(API_ENDPOINTS.AUTH.ACCOUNT)
-    if (response.success && response.data) return response.data
-    return null
+    response = await get<AccountResponse>(API_ENDPOINTS.AUTH.ACCOUNT)
   } catch (err: unknown) {
     const apiErr = err as { status?: number }
     // 401/403 is the server's verdict: there is no session. Anything else — a
@@ -242,14 +234,23 @@ export async function validateAuthentication(): Promise<AccountEntity | null> {
     if (apiErr?.status === 401 || apiErr?.status === 403) return null
     throw err
   }
+  return accountOrNull(response)
 }
 
 export async function fetchAccount(): Promise<AccountEntity | null> {
   try {
-    const response = await get<AccountResponse>(API_ENDPOINTS.AUTH.ACCOUNT)
-    if (response.success && response.data) return response.data
-    return null
+    return accountOrNull(await get<AccountResponse>(API_ENDPOINTS.AUTH.ACCOUNT))
   } catch { return null }
+}
+
+// An answered /account without an account is no session, not a failure; the
+// thrown copy is never shown.
+function accountOrNull(response: AccountResponse): AccountEntity | null {
+  try {
+    return unwrap(response, 'errors.status.unauthorized')
+  } catch {
+    return null
+  }
 }
 
 /**
@@ -394,4 +395,34 @@ export async function resumeBrokerSession(data: {
     data,
   )
   return unwrap(r, 'resumeBrokerSession')
+}
+
+/** Confirm the emailed sign-up code. */
+export async function verifyEmail(email: string, otp: string): Promise<void> {
+  await post<ApiResponse<unknown>>(`/email-verification/verify?${publicAuthQuery()}`, { email, otp })
+}
+
+/** Send a fresh sign-up verification code. */
+export async function sendEmailVerification(email: string): Promise<void> {
+  await post<ApiResponse<unknown>>(`/email-verification/send?${publicAuthQuery()}`, { email })
+}
+
+// SMS sign-in: auth context belongs in the QUERY STRING. The backend reads it
+// with authenticationContextQuery and the request DTO has no client_id /
+// tenant_id fields, so body values were silently discarded. publicAuthQuery
+// also resolves to the surface client rather than a tenant slug, which these
+// endpoints reject outright.
+export async function sendSMSLoginCode(phone: string): Promise<void> {
+  await post<ApiResponse<unknown>>(`${API_ENDPOINTS.AUTH.SMS_LOGIN_SEND}?${publicAuthQuery()}`, { phone })
+}
+
+/**
+ * Sign in with an SMS code. Cookie delivery like every other sign-in
+ * (UIX-102): the session lands as httpOnly cookies and no bearer value reaches
+ * page script.
+ */
+export async function verifySMSLogin(phone: string, otp: string): Promise<LoginResponse> {
+  return post<LoginResponse>(`${API_ENDPOINTS.AUTH.SMS_LOGIN_VERIFY}?${publicAuthQuery()}`, { phone, otp }, {
+    headers: TOKEN_DELIVERY_HEADER,
+  })
 }

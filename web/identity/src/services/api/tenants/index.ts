@@ -7,10 +7,10 @@
  * public app — the domain bootstrap below is the only tenant lookup here.
  */
 
-import i18n from '@/i18n'
 import { get } from '../client'
 import { API_ENDPOINTS } from '../config'
 import type { ApiResponse } from '../types'
+import { unwrap } from '../_lib/unwrap'
 import type { TenantBootstrap, TenantEntity } from './types'
 
 /**
@@ -32,12 +32,7 @@ export async function fetchTenantBootstrap(host: string, clientId?: string): Pro
   }
 
   const response = await get<ApiResponse<TenantBootstrap>>(`${API_ENDPOINTS.TENANT}?${params.toString()}`)
-
-  if (response.success && response.data) {
-    return response.data
-  }
-
-  throw new Error(i18n.t('components.api.tenantBootstrapFailed'))
+  return unwrap(response, 'components.api.tenantBootstrapFailed')
 }
 
 /**

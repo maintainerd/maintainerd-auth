@@ -1,11 +1,10 @@
 import { Link, useSearchParams } from 'react-router-dom'
 import { useState } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
-import { useMutation, useQuery } from '@tanstack/react-query'
 import { Link2, CheckCircle2, AlertCircle, ArrowLeft } from 'lucide-react'
 import { Button, StatusMessage } from '@maintainerd/maintainerd-ui'
 import LoginLayout from '@/components/layout/LoginLayout'
-import { fetchAccountLink, confirmAccountLink, resumeBrokerSession } from '@/services/api/auth'
+import { useAccountLink, useConfirmAccountLink } from '@/hooks/useAccountLink'
 import { useAuth } from '@/hooks/useAuth'
 import { useFlowLink } from '@/utils/flowContext'
 
@@ -22,26 +21,12 @@ export default function AccountLinkPage() {
   // The signed-in account lives in one place, the auth store (UIX-110).
   const { account } = useAuth()
 
-  // The upstream identity is read over a call bound to this browser, never
-  // from the URL (IDP-003). It fails in any other browser.
-  const { data: link, isError: linkError } = useQuery({
-    queryKey: ['account-link', token],
-    queryFn: () => fetchAccountLink(token),
-    enabled: !!token,
-    retry: false,
-  })
+  const { data: link, isError: linkError } = useAccountLink(token)
   const provider = link?.provider ?? ''
   const email = link?.email ?? ''
 
-  const linkMutation = useMutation({
-    mutationFn: async () => {
-      await confirmAccountLink(token)
-      const result = await resumeBrokerSession({
-        broker_session_id: brokerSession,
-        account_link_token: token,
-      })
-      return result
-    },
+  const linkMutation = useConfirmAccountLink()
+  const confirmLink = () => linkMutation.mutate({ token, brokerSession }, {
     onSuccess: (result) => {
       setDone(true)
       // Small delay so user sees success state
@@ -145,7 +130,7 @@ export default function AccountLinkPage() {
             )}
             <Button
               className="w-full"
-              onClick={() => linkMutation.mutate()}
+              onClick={confirmLink}
               disabled={linkMutation.isPending}
             >
               {linkMutation.isPending ? t('login.accountLink.linking') : t('login.accountLink.linkButton', { provider: providerLabel })}

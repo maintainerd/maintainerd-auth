@@ -20,7 +20,7 @@ import AppLoadingScreen from '@/components/layout/AppLoadingScreen'
 import { Button } from '@maintainerd/maintainerd-ui'
 import { useAuth } from '@/hooks/useAuth'
 import { useTenant } from '@/hooks/useTenant'
-import { exchangeAuthorizationCode } from '@/services/api/oauth'
+import { useExchangeAuthorizationCode } from '@/hooks/useOAuth'
 import { finishAuthStep } from '@/utils/oauthContinuation'
 import { clearPendingOAuthFlow, consumePendingOAuthFlow, type PendingOAuthFlow } from '@/utils/oauthFlow'
 import { reauthenticateRoute, safeAccountReturnTo, safeAuthorizeContinuation } from '@/utils/oauthRedirect'
@@ -44,6 +44,7 @@ export default function OAuthCallbackPage() {
   const navigate = useNavigate()
   const { refreshAccount } = useAuth()
   const { currentTenant } = useTenant()
+  const { mutateAsync: exchangeAuthorizationCode } = useExchangeAuthorizationCode()
   const [error, setError] = useState<string | null>(null)
   const [backTo, setBackTo] = useState<string | null>(null)
   const loadingCopy = useLoginPageCopy('oauth-authorize-loading')
@@ -118,7 +119,7 @@ export default function OAuthCallbackPage() {
     run().catch((err: unknown) => {
       setError(err instanceof Error ? err.message : i18n.t('oauth.callback.failed'))
     })
-  }, [currentTenant, navigate, refreshAccount, searchParams])
+  }, [currentTenant, navigate, refreshAccount, searchParams, exchangeAuthorizationCode])
 
   if (error) {
     return (

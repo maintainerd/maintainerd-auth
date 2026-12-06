@@ -1,18 +1,34 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { post } from '../client'
+import { ApiError, get, post } from '../client'
 import { TOKEN_DELIVERY_HEADER } from '../config'
 import {
   beginMFALoginWebAuthn,
+  fetchAccount,
+  fetchRegistrationContext,
+  sendEmailVerification,
   sendMagicLink,
   sendMFALoginEmailOtp,
   sendMFALoginSMS,
+  sendSMSLoginCode,
+  validateAuthentication,
+  verifyEmail,
   verifyMagicLink,
   verifyMFALogin,
+  verifySMSLogin,
 } from './index'
 
 vi.mock('../client', () => ({
   get: vi.fn(),
   post: vi.fn(),
+  // unwrap throws the client's error type; a stand-in keeps the real client
+  // (and its dev-only debug helper) out of this suite.
+  ApiError: class ApiError extends Error {
+    status: number
+    constructor({ message, status }: { message: string; status: number }) {
+      super(message)
+      this.status = status
+    }
+  },
 }))
 
 describe('verifyMagicLink', () => {
@@ -119,5 +135,93 @@ describe('login MFA challenge helpers', () => {
     expect(post).toHaveBeenCalledWith('/login/mfa/webauthn/begin?tenant_id=acme', {
       mfa_challenge_token: 'challenge',
     })
+  })
+})
+
+describe('envelope failures keep their copy', () => {
+  beforeEach(() => {
+    vi.mocked(get).mockReset()
+    vi.mocked(post).mockReset()
+  })
+
+  it('sendMagicLink throws the server error, else the sign-in link copy', async () => {
+    vi.mocked(post).mockResolvedValueOnce({ success: false, error: 'Unknown mailbox' })
+    await expect(sendMagicLink('user@example.com')).rejects.toThrow('Unknown mailbox')
+    vi.mocked(post).mockResolvedValueOnce({ success: false })
+    await expect(sendMagicLink('user@example.com')).rejects.toThrow('Failed to send sign-in link')
+  })
+
+  it('beginMFALoginWebAuthn throws the server error, else the WebAuthn copy', async () => {
+    vi.mocked(post).mockResolvedValueOnce({ success: false, error: 'Challenge expired' })
+    await expect(beginMFALoginWebAuthn('challenge')).rejects.toThrow('Challenge expired')
+    vi.mocked(post).mockResolvedValueOnce({ success: true })
+    await expect(beginMFALoginWebAuthn('challenge')).rejects.toThrow('Failed to begin WebAuthn authentication')
+  })
+
+  it('fetchRegistrationContext throws the server message, else the registration copy', async () => {
+    vi.mocked(get).mockResolvedValueOnce({ success: false, message: 'Unknown flow' })
+    await expect(fetchRegistrationContext('app', 'beta')).rejects.toThrow('Unknown flow')
+    vi.mocked(get).mockResolvedValueOnce({ success: true })
+    await expect(fetchRegistrationContext('app')).rejects.toThrow(ApiError)
+    vi.mocked(get).mockResolvedValueOnce({ success: true })
+    await expect(fetchRegistrationContext('app')).rejects.toThrow('Failed to load registration context')
+    expect(get).toHaveBeenLastCalledWith('/registration_context?client_id=app')
+  })
+})
+
+describe('session reads', () => {
+  const account = { user_id: 'u-1', email: 'user@example.com' }
+
+  beforeEach(() => {
+    vi.mocked(get).mockReset()
+  })
+
+  it('validateAuthentication returns the account, or null for an answer without one', async () => {
+    vi.mocked(get).mockResolvedValueOnce({ success: true, data: account })
+    await expect(validateAuthentication()).resolves.toEqual(account)
+    vi.mocked(get).mockResolvedValueOnce({ success: false })
+    await expect(validateAuthentication()).resolves.toBeNull()
+  })
+
+  it('validateAuthentication treats 401/403 as no session and rethrows anything else', async () => {
+    vi.mocked(get).mockRejectedValueOnce({ status: 401 })
+    await expect(validateAuthentication()).resolves.toBeNull()
+    const outage = { status: 503 }
+    vi.mocked(get).mockRejectedValueOnce(outage)
+    await expect(validateAuthentication()).rejects.toBe(outage)
+  })
+
+  it('fetchAccount returns null for an answer without an account or a failed call', async () => {
+    vi.mocked(get).mockResolvedValueOnce({ success: true, data: account })
+    await expect(fetchAccount()).resolves.toEqual(account)
+    vi.mocked(get).mockResolvedValueOnce({ success: true })
+    await expect(fetchAccount()).resolves.toBeNull()
+    vi.mocked(get).mockRejectedValueOnce(new Error('offline'))
+    await expect(fetchAccount()).resolves.toBeNull()
+  })
+})
+
+describe('email verification and SMS sign-in', () => {
+  beforeEach(() => {
+    vi.mocked(post).mockReset()
+    vi.mocked(post).mockResolvedValue({ success: true })
+  })
+
+  it('verifies and resends the sign-up code', async () => {
+    await verifyEmail('user@example.com', '123456')
+    expect(post).toHaveBeenCalledWith(expect.stringMatching(/^\/email-verification\/verify\?/), { email: 'user@example.com', otp: '123456' })
+    await sendEmailVerification('user@example.com')
+    expect(post).toHaveBeenCalledWith(expect.stringMatching(/^\/email-verification\/send\?/), { email: 'user@example.com' })
+  })
+
+  it('sends and verifies an SMS sign-in code with cookie delivery', async () => {
+    await sendSMSLoginCode('+15550100')
+    expect(post).toHaveBeenCalledWith(expect.stringMatching(/^\/sms-login\/send\?/), { phone: '+15550100' })
+    await verifySMSLogin('+15550100', '123456')
+    expect(post).toHaveBeenCalledWith(
+      expect.stringMatching(/^\/sms-login\/verify\?/),
+      { phone: '+15550100', otp: '123456' },
+      { headers: TOKEN_DELIVERY_HEADER },
+    )
   })
 })

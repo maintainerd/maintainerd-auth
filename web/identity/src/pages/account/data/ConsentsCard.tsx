@@ -1,11 +1,11 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { FileCheck } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { SettingsCard } from '@/components/card'
 import { SettingsActionRow } from '@/components/settings'
 import { Button, ListSkeleton } from '@maintainerd/maintainerd-ui'
 import { useToast } from '@/hooks/useToast'
-import { fetchConsents, withdrawConsent, type ConsentType } from '@/services/api/account'
+import { useConsents, useWithdrawConsent } from '@/hooks/useAccount'
+import type { ConsentType } from '@/services/api/account'
 import { currentConsents } from './currentConsents'
 import { formatDateTime } from '@/lib/format'
 
@@ -21,15 +21,10 @@ const CONSENT_LABEL_KEYS = {
  */
 export function ConsentsCard() {
   const { t } = useTranslation()
-  const queryClient = useQueryClient()
   const { showError, showSuccess } = useToast()
-  const { data: ledger = [], isLoading } = useQuery({ queryKey: ['account', 'consents'], queryFn: fetchConsents })
-  const withdraw = useMutation({
-    mutationFn: (type: ConsentType) => withdrawConsent(type),
-    onSuccess: () => {
-      showSuccess(t('account.data.consents.withdrawn'))
-      queryClient.invalidateQueries({ queryKey: ['account', 'consents'] })
-    },
+  const { data: ledger = [], isLoading } = useConsents()
+  const withdraw = useWithdrawConsent({
+    onSuccess: () => showSuccess(t('account.data.consents.withdrawn')),
     onError: (err) => showError(err, t('account.data.consents.withdrawError')),
   })
   const consents = currentConsents(ledger)

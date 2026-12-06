@@ -2,7 +2,7 @@ import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderWithProviders } from '@/test/utils'
-import { ApiError } from '@/services/api/client'
+import { ApiError } from '@/services/api/errors'
 import RegisterInviteForm from './RegisterInviteForm'
 
 const { fetchInviteContextMock, registerInviteMock, navigateMock, refreshAccountMock } = vi.hoisted(() => ({

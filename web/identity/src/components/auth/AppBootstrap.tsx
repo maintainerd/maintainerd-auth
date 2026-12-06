@@ -1,15 +1,14 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocation, useMatches, useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { authStatusOf, resolveBootState, sessionQuery, tenantQuery } from '@/app/boot'
+import { authStatusOf, resolveBootState, routeLimitRedirects, sessionQuery, tenantQuery } from '@/app/boot'
 import AppLoadingScreen from '@/components/layout/AppLoadingScreen'
 import ServiceUnavailablePage from '@/pages/service-unavailable/ServiceUnavailablePage'
 import { RouteGuard } from './RouteGuard'
 import { rememberPublicAuthContext } from '@/utils/clientContext'
 import { applyBranding } from '@/utils/branding'
 import { routeHandleOf } from '@/utils/postAuthRoute'
-import { setLimitRedirectHandler } from '@/services/api/client'
-import { bootstrapToTenantEntity } from '@/services'
+import { useTenant } from '@/hooks/useTenant'
 import { useLocaleSync } from '@/i18n/useLocaleSync'
 
 const clientIdIn = (search: string) => new URLSearchParams(search).get('client_id')?.trim() || undefined
@@ -35,7 +34,8 @@ export function AppBootstrap({ children }: { children: ReactNode }) {
 
   useLocaleSync()
 
-  const currentTenant = useMemo(() => (tenant.data ? bootstrapToTenantEntity(tenant.data) : null), [tenant.data])
+  // The same tenant query, mapped once for the app.
+  const { currentTenant } = useTenant()
   const boot = resolveBootState({ route, tenant: { currentTenant, error: tenant.error }, auth: { status: authStatusOf(session) } })
   const settled = boot.phase !== 'loading'
   const branding = currentTenant?.branding
@@ -53,10 +53,7 @@ export function AppBootstrap({ children }: { children: ReactNode }) {
   // settled; a state seen during boot is replayed on registration.
   useEffect(() => {
     if (!settled) return
-    setLimitRedirectHandler((kind) => {
-      navigate(kind === 'tenant_unavailable' ? '/tenant-unavailable' : '/service-unavailable', { replace: true })
-    })
-    return () => setLimitRedirectHandler(null)
+    return routeLimitRedirects(navigate)
   }, [navigate, settled])
 
   // Persist the URL client_id for later same-session calls. A later client_id

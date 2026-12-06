@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react"
 import { useNavigate } from "react-router-dom"
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import QRCode from "qrcode"
 import { useTranslation } from "react-i18next"
 import { Smartphone, ShieldCheck, RefreshCw, Copy, Check, Trash2, Download, EyeOff } from "lucide-react"
@@ -23,8 +22,8 @@ import { FormCodeField } from "@/components/inputs"
 import { ListingItemIcon } from "@/components/details/ListingItemCard"
 import { useToast } from "@/hooks/useToast"
 import {
-  beginTOTPEnrollment, finishTOTPEnrollment, disableTOTP, regenerateBackupCodes, fetchMFAStatus,
-} from "@/services/api/mfa"
+  useMfaStatus, useBeginTotpEnrollment, useFinishTotpEnrollment, useDisableTotp, useRegenerateBackupCodes,
+} from "@/hooks/useMfa"
 import { MFASetupShell, ConfirmRemoveDialog, MfaSetupSkeleton, MFA_HUB_ROUTE } from "./MfaShell"
 
 /**
@@ -68,9 +67,8 @@ export default function TOTPSetupPage() {
   const navigate = useNavigate()
   const { t } = useTranslation()
   const { showSuccess, showError } = useToast()
-  const queryClient = useQueryClient()
 
-  const { data, isLoading } = useQuery({ queryKey: ["mfa", "status"], queryFn: fetchMFAStatus, retry: false })
+  const { data, isLoading } = useMfaStatus({ retry: false })
   const enabled = data?.is_totp_enabled ?? false
   const backupCount = data?.backup_codes_count ?? 0
 
@@ -92,8 +90,7 @@ export default function TOTPSetupPage() {
   const [copied, setCopied] = useState(false)
   const [showDisable, setShowDisable] = useState(false)
 
-  const enrollMutation = useMutation({
-    mutationFn: beginTOTPEnrollment,
+  const enrollMutation = useBeginTotpEnrollment({
     onSuccess: (res) => {
       setSecret(res.secret)
       setQrUrl(res.qr_code_url)
@@ -103,10 +100,8 @@ export default function TOTPSetupPage() {
     onError: (e) => showError(e),
   })
 
-  const verifyMutation = useMutation({
-    mutationFn: (c: string) => finishTOTPEnrollment({ code: c }),
+  const verifyMutation = useFinishTotpEnrollment({
     onSuccess: (res) => {
-      queryClient.invalidateQueries({ queryKey: ["mfa", "status"] })
       if (res.codes?.length) {
         setBackupCodes(res.codes)
         setCodesRevealed(false)
@@ -120,25 +115,21 @@ export default function TOTPSetupPage() {
     // A wrong code shows on the code field, not as a toast (UIX-111).
   })
 
-  const disableMutation = useMutation({
-    mutationFn: disableTOTP,
+  const disableMutation = useDisableTotp({
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["mfa", "status"] })
       showSuccess(t("mfa.totp.removed"))
       navigate(MFA_HUB_ROUTE)
     },
     onError: (e) => showError(e),
   })
 
-  const regenerateMutation = useMutation({
-    mutationFn: regenerateBackupCodes,
+  const regenerateMutation = useRegenerateBackupCodes({
     onSuccess: (res) => {
       setBackupCodes(res.codes)
       // Regenerated codes are just as sensitive as the first set.
       setCodesRevealed(false)
       setReturnToHub(false)
       setShowCodes(true)
-      queryClient.invalidateQueries({ queryKey: ["mfa", "status"] })
     },
     onError: (e) => showError(e),
   })

@@ -7,10 +7,10 @@ import LoginLayout from '@/components/layout/LoginLayout'
 import { Button } from '@maintainerd/maintainerd-ui'
 import { FormCodeField } from '@/components/inputs'
 import { RequestedAccess } from '@/components/oauth/RequestedAccess'
-import { approveOAuthDevice, denyOAuthDevice, lookupOAuthDevice } from '@/services/api/oauth'
 import type { OAuthPendingRequest } from '@/services/api/oauth/types'
 import { errorMessage } from '@/services/api/errors'
 import { useTenant } from '@/hooks/useTenant'
+import { useDecideOAuthDevice, useLookupOAuthDevice } from '@/hooks/useOAuth'
 
 /**
  * Device authorization (RFC 8628). Two steps: enter the code, then review the
@@ -29,6 +29,8 @@ export default function OAuthDevicePage() {
   const [status, setStatus] = useState<'idle' | 'approved' | 'denied'>('idle')
   const [pending, setPending] = useState<'approve' | 'deny' | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const { mutateAsync: lookupOAuthDevice } = useLookupOAuthDevice()
+  const { mutateAsync: decideOAuthDevice } = useDecideOAuthDevice()
 
   const lookup = useCallback(async (code: string) => {
     if (!code) {
@@ -44,7 +46,7 @@ export default function OAuthDevicePage() {
     } finally {
       setLooking(false)
     }
-  }, [])
+  }, [lookupOAuthDevice])
 
   // A verification_uri_complete link carries the code: describe it straight
   // away, but never approve without the user's click.
@@ -62,13 +64,8 @@ export default function OAuthDevicePage() {
     setError(null)
     setPending(approved ? 'approve' : 'deny')
     try {
-      if (approved) {
-        await approveOAuthDevice(code)
-        setStatus('approved')
-      } else {
-        await denyOAuthDevice(code)
-        setStatus('denied')
-      }
+      await decideOAuthDevice({ userCode: code, approved })
+      setStatus(approved ? 'approved' : 'denied')
     } catch (err) {
       setError(errorMessage(err, t('oauth.ciba.failed')))
       setPending(null)

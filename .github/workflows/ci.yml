@@ -211,7 +211,8 @@ jobs:
         run: make test-e2e
 
   # ─────────────────────────────────────────────────────────────────────────────
-  # Lint — static analysis with golangci-lint
+  # Lint — static analysis with golangci-lint, and the architecture rules
+  # (ARC-016: .golangci.yml allow-lists and tests/arch)
   # ─────────────────────────────────────────────────────────────────────────────
   lint:
     name: Lint
@@ -227,11 +228,37 @@ jobs:
           go-version-file: go.mod
           cache: true
 
-      - name: Run golangci-lint
+      - name: Install golangci-lint
         uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
         with:
           version: v2.11.4
-          args: --timeout=5m
+          install-only: true
+
+      # ARC-016: .golangci.yml lists today's architecture findings as
+      # exclusion rules that may only shrink. warn-unused reports an entry that
+      # no longer matches anything ("Skipped 0 issues by rules"); fail on it so
+      # a fix also deletes its entry.
+      - name: Run golangci-lint
+        run: |
+          set +e
+          golangci-lint run 2> golangci-warnings.log
+          status=$?
+          set -e
+          cat golangci-warnings.log >&2
+          if grep -q 'Skipped 0 issues by rules' golangci-warnings.log; then
+            echo "::error::.golangci.yml has allow-list entries that no longer match; delete them and lower lintAllowListSize in tests/arch/lint_allowlist_test.go"
+            exit 1
+          fi
+          exit "${status}"
+
+      # ARC-016: the architecture tests, with the deadcode ratchet (R22) that
+      # skips in the plain test job because deadcode is not installed there.
+      - name: Architecture tests (tests/arch, deadcode required)
+        env:
+          ARCH_REQUIRE_DEADCODE: "1"
+        run: |
+          go install golang.org/x/tools/cmd/deadcode@v0.53.0
+          go test -count=1 ./tests/arch/...
 
       - name: Run go vet
         run: go vet ./...

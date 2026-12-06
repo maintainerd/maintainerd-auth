@@ -977,7 +977,6 @@ func (s *accountService) VerifyBackupCode(ctx context.Context, req VerifyBackupC
 	}
 
 	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
-
 		// Resolve the client. provider_id is optional (UIX-102): the hosted
 		// login's lockout page knows only its client_id, which is unique on its
 		// own; legacy links that carry the provider are still checked against it.

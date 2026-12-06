@@ -4,7 +4,7 @@ import { ArrowLeft } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import AccountLayout from '@/components/layout/AccountLayout'
 import { SettingsCard } from '@/components/card'
-import { Button } from '@/components/ui/button'
+import { Button } from '@maintainerd/maintainerd-ui'
 
 const SECURITY_ROUTE = '/account/security'
 

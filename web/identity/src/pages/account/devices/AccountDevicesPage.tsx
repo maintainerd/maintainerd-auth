@@ -4,7 +4,7 @@ import { MonitorSmartphone, Trash2, Globe, MapPin, Clock, Calendar, ShieldCheck 
 import { useTranslation } from 'react-i18next'
 import AccountLayout from '@/components/layout/AccountLayout'
 import { SettingsCard } from '@/components/card'
-import { Button } from '@/components/ui/button'
+import { Button } from '@maintainerd/maintainerd-ui'
 import { ListingItemCard, ListingItemMeta } from '@/components/details'
 import { useToast } from '@/hooks/useToast'
 import { formatDateTime } from '@/lib/format'

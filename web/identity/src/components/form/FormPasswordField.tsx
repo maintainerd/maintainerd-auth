@@ -8,17 +8,17 @@
 
 import { forwardRef, useState } from "react"
 import { useTranslation } from "react-i18next"
-import { Input } from "@/components/ui/input"
-import { Button } from "@/components/ui/button"
-import { Eye, EyeOff } from "lucide-react"
-import { cn } from "@/lib/utils"
-import { FieldShell } from "./FieldShell"
 import {
+  Input,
+  Button,
+  cn,
+  FieldShell,
   fieldControlProps,
   resolveFieldId,
   FIELD_INVALID_CONTROL_CLASS,
   type FieldShellOwnProps,
-} from "./fieldControl"
+} from "@maintainerd/maintainerd-ui"
+import { Eye, EyeOff } from "lucide-react"
 
 export interface FormPasswordFieldProps
   extends Omit<React.ComponentProps<typeof Input>, "type">,

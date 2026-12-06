@@ -1,5 +1,6 @@
-import { cn } from "@/lib/utils"
-import { Skeleton } from "./skeleton"
+import { cn, Skeleton } from "@maintainerd/maintainerd-ui"
+
+// shortcut: @maintainerd/maintainerd-ui 0.1.0 ships this file but does not export it; import it from the package once a release exports it (UIX-210).
 
 /*
  * Loading tier 3, section (DESIGN-SYSTEM.md 5): skeletons that mirror the

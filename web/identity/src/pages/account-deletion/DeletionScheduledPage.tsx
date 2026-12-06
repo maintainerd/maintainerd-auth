@@ -3,7 +3,7 @@ import { MailCheck, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import LoginLayout from '@/components/layout/LoginLayout'
 import { StatusMessage } from '@/components/feedback/StatusMessage'
-import { Button } from '@/components/ui/button'
+import { Button } from '@maintainerd/maintainerd-ui'
 import { useFlowLink } from '@/utils/flowContext'
 import { EMPTY_VALUE, formatDateTime } from '@/lib/format'
 

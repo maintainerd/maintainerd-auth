@@ -1,3 +1,4 @@
+// shortcut: @maintainerd/maintainerd-ui 0.1.0 ships this file but does not export it; import it from the package once a release exports it (UIX-210).
 /**
  * WCAG 2.x contrast helpers for runtime branding: a tenant picks a fill colour,
  * and the text drawn on it must stay readable (UIX-204).

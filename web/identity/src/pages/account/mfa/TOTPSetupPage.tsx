@@ -4,14 +4,23 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import QRCode from "qrcode"
 import { useTranslation } from "react-i18next"
 import { Smartphone, ShieldCheck, RefreshCw, Copy, Check, Trash2, Download, EyeOff } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import { Label } from "@/components/ui/label"
-import { FormCodeField } from "@/components/inputs"
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
-import { ListingItemIcon } from "@/components/details/ListingItemCard"
 import {
-  Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
-} from "@/components/ui/dialog"
+  Button,
+  Label,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@maintainerd/maintainerd-ui"
+import { FormCodeField } from "@/components/inputs"
+import { ListingItemIcon } from "@/components/details/ListingItemCard"
 import { useToast } from "@/hooks/useToast"
 import {
   beginTOTPEnrollment, finishTOTPEnrollment, disableTOTP, regenerateBackupCodes, fetchMFAStatus,

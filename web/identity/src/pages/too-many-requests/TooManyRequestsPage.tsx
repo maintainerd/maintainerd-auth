@@ -2,7 +2,7 @@ import { useEffect, useState } from "react"
 import { Link, useLocation } from "react-router-dom"
 import { AlertTriangle } from "lucide-react"
 import { useTranslation } from "react-i18next"
-import { Button } from "@/components/ui/button"
+import { Button } from "@maintainerd/maintainerd-ui"
 import { StatusMessage } from "@/components/feedback/StatusMessage"
 import LoginLayout from "@/components/layout/LoginLayout"
 import { useFlowLink } from '@/utils/flowContext'

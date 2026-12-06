@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import { Plus } from 'lucide-react'
 import { describe, expect, it } from 'vitest'
-import { Button } from '@/components/ui/button'
+import { Button } from '@maintainerd/maintainerd-ui'
 import { SettingsCard } from './SettingsCard'
 
 describe('SettingsCard', () => {

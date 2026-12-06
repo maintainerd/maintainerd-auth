@@ -3,16 +3,20 @@
  * A flexible select field with label, validation, and error handling
  */
 
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { useTranslation } from "react-i18next"
-import { cn } from "@/lib/utils"
-import { FieldShell } from "./FieldShell"
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  cn,
+  FieldShell,
   fieldControlProps,
   resolveFieldId,
   FIELD_INVALID_CONTROL_CLASS,
   type FieldShellOwnProps,
-} from "./fieldControl"
+} from "@maintainerd/maintainerd-ui"
+import { useTranslation } from "react-i18next"
 
 export interface SelectOption {
   value: string

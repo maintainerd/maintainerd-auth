@@ -79,6 +79,7 @@ type SessionValidator interface {
 }
 
 type oauthTokenService struct {
+	assertionReplay     *ClientAssertionReplay // nil → every client assertion is refused
 	clock               clock.Clock
 	db                  *gorm.DB
 	clientRepo          ClientRepository
@@ -107,6 +108,7 @@ func NewOAuthTokenService(
 	authEventService authevent.AuthEventService,
 	jtiDenylist cache.JTIDenylister,
 	minter AccessTokenMinter,
+	assertionReplay *ClientAssertionReplay,
 	securitySettingRepo ...secpolicy.SecuritySettingRepository,
 ) OAuthTokenService {
 	var settings secpolicy.SecuritySettingRepository
@@ -114,6 +116,7 @@ func NewOAuthTokenService(
 		settings = securitySettingRepo[0]
 	}
 	return &oauthTokenService{
+		assertionReplay:     assertionReplay,
 		clock:               clk,
 		db:                  db,
 		clientRepo:          clientRepo,
@@ -160,7 +163,7 @@ func (s *oauthTokenService) exchangeAuthorizationCode(ctx context.Context, req O
 	}
 
 	// Authenticate the client.
-	client, oerr := authenticateOAuthClient(ctx, s.db, s.authEventService, creds)
+	client, oerr := authenticateOAuthClient(ctx, s.db, s.authEventService, s.assertionReplay, creds)
 	if oerr != nil {
 		return nil, oerr
 	}
@@ -394,7 +397,7 @@ func (s *oauthTokenService) exchangeRefreshToken(ctx context.Context, req OAuthT
 	}
 
 	// Authenticate the client.
-	client, oerr := authenticateOAuthClient(ctx, s.db, s.authEventService, creds)
+	client, oerr := authenticateOAuthClient(ctx, s.db, s.authEventService, s.assertionReplay, creds)
 	if oerr != nil {
 		return nil, oerr
 	}
@@ -653,7 +656,7 @@ func (s *oauthTokenService) exchangeClientCredentials(ctx context.Context, req O
 	defer span.End()
 
 	// Authenticate the client.
-	client, oerr := authenticateOAuthClient(ctx, s.db, s.authEventService, creds)
+	client, oerr := authenticateOAuthClient(ctx, s.db, s.authEventService, s.assertionReplay, creds)
 	if oerr != nil {
 		return nil, oerr
 	}
@@ -779,7 +782,7 @@ func (s *oauthTokenService) Revoke(ctx context.Context, req OAuthRevokeRequestDT
 	defer span.End()
 
 	// Authenticate the client.
-	client, oerr := authenticateOAuthClient(ctx, s.db, s.authEventService, creds)
+	client, oerr := authenticateOAuthClient(ctx, s.db, s.authEventService, s.assertionReplay, creds)
 	if oerr != nil {
 		return oerr
 	}
@@ -892,7 +895,7 @@ func (s *oauthTokenService) Introspect(ctx context.Context, req OAuthIntrospectR
 	ctx, span := tracer.Start(ctx, "oauth_token.introspect")
 	defer span.End()
 
-	client, oerr := authenticateOAuthClient(ctx, s.db, s.authEventService, creds)
+	client, oerr := authenticateOAuthClient(ctx, s.db, s.authEventService, s.assertionReplay, creds)
 	if oerr != nil {
 		return nil, oerr
 	}

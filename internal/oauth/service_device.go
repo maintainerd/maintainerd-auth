@@ -59,6 +59,7 @@ type OAuthDeviceService interface {
 }
 
 type oauthDeviceService struct {
+	assertionReplay     *ClientAssertionReplay // nil → every client assertion is refused
 	clock               clock.Clock
 	db                  *gorm.DB
 	clientRepo          ClientRepository
@@ -82,6 +83,7 @@ func NewOAuthDeviceService(
 	refreshTokenRepo OAuthRefreshTokenRepository,
 	authEventService authevent.AuthEventService,
 	minter AccessTokenMinter,
+	assertionReplay *ClientAssertionReplay,
 	securitySettingRepo ...secpolicy.SecuritySettingRepository,
 ) OAuthDeviceService {
 	var settings secpolicy.SecuritySettingRepository
@@ -89,6 +91,7 @@ func NewOAuthDeviceService(
 		settings = securitySettingRepo[0]
 	}
 	return &oauthDeviceService{
+		assertionReplay:     assertionReplay,
 		clock:               clk,
 		db:                  db,
 		clientRepo:          clientRepo,
@@ -108,7 +111,7 @@ func (s *oauthDeviceService) Authorize(ctx context.Context, req OAuthDeviceAutho
 	defer span.End()
 	span.SetAttributes(attribute.String("oauth.client_id", creds.ClientID))
 
-	client, oerr := authenticateOAuthClient(ctx, s.db, s.authEventService, creds)
+	client, oerr := authenticateOAuthClient(ctx, s.db, s.authEventService, s.assertionReplay, creds)
 	if oerr != nil {
 		span.SetStatus(codes.Error, "client auth failed")
 		return nil, oerr
@@ -322,7 +325,7 @@ func (s *oauthDeviceService) ExchangeToken(ctx context.Context, req OAuthDeviceT
 	defer span.End()
 	span.SetAttributes(attribute.String("oauth.client_id", creds.ClientID))
 
-	client, oerr := authenticateOAuthClient(ctx, s.db, s.authEventService, creds)
+	client, oerr := authenticateOAuthClient(ctx, s.db, s.authEventService, s.assertionReplay, creds)
 	if oerr != nil {
 		span.SetStatus(codes.Error, "client auth failed")
 		return nil, oerr

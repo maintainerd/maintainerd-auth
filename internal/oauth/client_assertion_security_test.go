@@ -1,6 +1,7 @@
 package oauth
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -35,7 +36,7 @@ func TestValidateAssertionClaims_Security(t *testing.T) {
 	t.Run("an assertion addressed to the client's own domain is refused", func(t *testing.T) {
 		claims := base()
 		claims["aud"] = domain
-		err := validateAssertionClaims(claims, client)
+		err := validateAssertionClaims(context.Background(), testAssertionReplay, claims, client)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "audience")
 	})
@@ -43,7 +44,7 @@ func TestValidateAssertionClaims_Security(t *testing.T) {
 	t.Run("a host that merely shares the domain prefix is refused", func(t *testing.T) {
 		claims := base()
 		claims["aud"] = domain + ".evil.test"
-		err := validateAssertionClaims(claims, client)
+		err := validateAssertionClaims(context.Background(), testAssertionReplay, claims, client)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "audience")
 	})
@@ -51,22 +52,22 @@ func TestValidateAssertionClaims_Security(t *testing.T) {
 	t.Run("the token endpoint URL is an accepted audience", func(t *testing.T) {
 		claims := base()
 		claims["aud"] = config.AppPublicHostname + "/api/v1/oauth/token"
-		require.NoError(t, validateAssertionClaims(claims, client))
+		require.NoError(t, validateAssertionClaims(context.Background(), testAssertionReplay, claims, client))
 	})
 
 	t.Run("aud may be an array containing the authorization server", func(t *testing.T) {
 		claims := base()
 		claims["aud"] = []any{"https://elsewhere.example", config.AppPublicHostname}
-		require.NoError(t, validateAssertionClaims(claims, client))
+		require.NoError(t, validateAssertionClaims(context.Background(), testAssertionReplay, claims, client))
 	})
 
 	t.Run("a jti may authenticate only once", func(t *testing.T) {
 		claims := base()
-		require.NoError(t, validateAssertionClaims(claims, client))
+		require.NoError(t, validateAssertionClaims(context.Background(), testAssertionReplay, claims, client))
 
 		replay := base()
 		replay["jti"] = claims["jti"]
-		err := validateAssertionClaims(replay, client)
+		err := validateAssertionClaims(context.Background(), testAssertionReplay, replay, client)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "already been used")
 	})
@@ -74,7 +75,7 @@ func TestValidateAssertionClaims_Security(t *testing.T) {
 	t.Run("an assertion with no jti is refused", func(t *testing.T) {
 		claims := base()
 		delete(claims, "jti")
-		require.Error(t, validateAssertionClaims(claims, client))
+		require.Error(t, validateAssertionClaims(context.Background(), testAssertionReplay, claims, client))
 	})
 
 	// jwtlib.WithLeeway(assertionMaxAge) widened the exp window instead of
@@ -83,7 +84,7 @@ func TestValidateAssertionClaims_Security(t *testing.T) {
 	t.Run("an assertion whose lifetime exceeds the maximum is refused", func(t *testing.T) {
 		claims := base()
 		claims["exp"] = float64(time.Now().Add(24 * time.Hour).Unix())
-		err := validateAssertionClaims(claims, client)
+		err := validateAssertionClaims(context.Background(), testAssertionReplay, claims, client)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "lifetime")
 	})
@@ -91,7 +92,7 @@ func TestValidateAssertionClaims_Security(t *testing.T) {
 	t.Run("an assertion older than the maximum is refused", func(t *testing.T) {
 		claims := base()
 		claims["iat"] = float64(time.Now().Add(-time.Hour).Unix())
-		err := validateAssertionClaims(claims, client)
+		err := validateAssertionClaims(context.Background(), testAssertionReplay, claims, client)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "older")
 	})
@@ -105,7 +106,7 @@ func TestValidateAssertionClaims_Security(t *testing.T) {
 
 		claims := base()
 		claims["aud"] = orig
-		err := validateAssertionClaims(claims, client)
+		err := validateAssertionClaims(context.Background(), testAssertionReplay, claims, client)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "cannot be verified")
 	})

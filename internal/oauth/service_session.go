@@ -27,12 +27,6 @@ var oauthSessionValidateTokenWithContext = jwt.ValidateTokenWithContext
 // (OAU-007).
 var oauthSessionValidateIDTokenHint = jwt.ValidateIDTokenHint
 
-// logoutTokenReplayGuard remembers spent logout-token `jti` values.
-// OIDC Back-Channel Logout §2.6 point 7 requires it: without replay protection a
-// captured logout token keeps terminating the user's sessions forever, which is
-// a denial-of-service against that account.
-var logoutTokenReplayGuard = &clientAssertionReplayGuard{seen: map[string]time.Time{}}
-
 // validateLogoutTokenShape applies OIDC Back-Channel Logout 1.0 §2.6 to an
 // already signature-verified logout token.
 //
@@ -46,7 +40,7 @@ var logoutTokenReplayGuard = &clientAssertionReplayGuard{seen: map[string]time.T
 //	                   forbidding it is precisely how the spec stops an ID token
 //	                   being replayed here.
 //	§2.6 point 7:      a jti, used exactly once.
-func validateLogoutTokenShape(ctx context.Context, replayStore cache.JTIDenylister, claims jwtlib.MapClaims) *apperror.OAuthError {
+func validateLogoutTokenShape(ctx context.Context, replay *logoutTokenReplay, claims jwtlib.MapClaims) *apperror.OAuthError {
 	sub, _ := claims["sub"].(string)
 	sid, _ := claims["sid"].(string)
 	if sub == "" && sid == "" {
@@ -73,44 +67,50 @@ func validateLogoutTokenShape(ctx context.Context, replayStore cache.JTIDenylist
 	if jti == "" {
 		return apperror.NewOAuthInvalidRequest("logout_token is missing the jti claim")
 	}
-	if !rememberLogoutTokenJTI(ctx, replayStore, jti) {
+	if !replay.remember(ctx, jti) {
 		return apperror.NewOAuthInvalidRequest("logout_token has already been used")
 	}
 
 	return nil
 }
 
-// OIDC Back-Channel Logout 1.0 §2.6 requires a logout token's `jti` to be
-// single-use. The in-process guard cannot deliver that across replicas: the same
-// token replayed against a different instance sees an empty map and is accepted,
-// so the property silently disappears the moment the service is scaled — which
-// packaging it as an image invites. Redis is already the shared JTI denylist for
-// access-token revocation, so it is the natural home: the composition root
-// passes it to NewOAuthSessionService. A nil store falls back to the in-process
-// guard.
+// logoutTokenReplay makes a logout token's `jti` single-use. OIDC Back-Channel
+// Logout 1.0 §2.6 point 7 requires it: without replay protection a captured
+// logout token keeps terminating the user's sessions forever, which is a
+// denial-of-service against that account.
 //
-// rememberLogoutTokenJTI records a logout token's jti and reports whether it was
-// previously unseen.
-//
-// Fails CLOSED on a store error: an unreachable Redis must not turn single-use
-// into unlimited-use for a token that ends sessions.
-func rememberLogoutTokenJTI(ctx context.Context, logoutTokenReplayStore cache.JTIDenylister, jti string) bool {
-	if logoutTokenReplayStore == nil {
+// The in-process guard cannot deliver that across replicas: the same token
+// replayed against a different instance sees an empty map and is accepted. Redis
+// is already the shared JTI denylist for access-token revocation, so the
+// composition root passes it to NewOAuthSessionService; a nil store falls back to
+// the in-process guard.
+type logoutTokenReplay struct {
+	store cache.JTIDenylister
+	local *clientAssertionReplayGuard
+}
+
+func newLogoutTokenReplay(store cache.JTIDenylister) *logoutTokenReplay {
+	return &logoutTokenReplay{store: store, local: &clientAssertionReplayGuard{seen: map[string]time.Time{}}}
+}
+
+// remember records a logout token's jti and reports whether it was previously
+// unseen. Fails CLOSED on a store error, so an unreachable Redis does not turn
+// single-use into unlimited-use for a token that ends sessions, and when no
+// replay check was wired at all.
+func (r *logoutTokenReplay) remember(ctx context.Context, jti string) bool {
+	if r == nil || jti == "" {
+		return false
+	}
+	if r.store == nil {
 		now := time.Now()
-		return jti != "" && logoutTokenReplayGuard.remember(jti, now, now.Add(assertionMaxAge))
+		return r.local.remember(jti, now, now.Add(assertionMaxAge))
 	}
 	key := "logout_token:" + jti
-	seen, err := logoutTokenReplayStore.IsJTIDenied(ctx, key)
-	if err != nil {
+	seen, err := r.store.IsJTIDenied(ctx, key)
+	if err != nil || seen {
 		return false
 	}
-	if seen {
-		return false
-	}
-	if err := logoutTokenReplayStore.DenyJTI(ctx, key, logoutTokenReplayTTL); err != nil {
-		return false
-	}
-	return true
+	return r.store.DenyJTI(ctx, key, logoutTokenReplayTTL) == nil
 }
 
 // logoutTokenReplayTTL bounds how long a spent jti is remembered. It only has to
@@ -141,8 +141,8 @@ type oauthSessionService struct {
 	userRepo         UserRepository
 	refreshTokenRepo OAuthRefreshTokenRepository
 	authEventService authevent.AuthEventService
-	// replayStore makes a logout token's jti single-use across replicas.
-	replayStore cache.JTIDenylister
+	// replay makes a logout token's jti single-use; nil refuses every token.
+	replay *logoutTokenReplay
 }
 
 // NewOAuthSessionService creates a new OAuthSessionService.
@@ -155,7 +155,7 @@ func NewOAuthSessionService(
 	replayStore cache.JTIDenylister,
 ) OAuthSessionService {
 	return &oauthSessionService{
-		replayStore:      replayStore,
+		replay:           newLogoutTokenReplay(replayStore),
 		db:               db,
 		clientRepo:       clientRepo,
 		userRepo:         userRepo,
@@ -262,7 +262,7 @@ func (s *oauthSessionService) BackchannelLogout(ctx context.Context, req OAuthBa
 	// validation IS the authentication: without it any JWT this server signed that
 	// merely carried a `sub` — including an ID token every relying party is handed
 	// by design — revoked all of that user's refresh tokens across every client.
-	if oerr := validateLogoutTokenShape(ctx, s.replayStore, claims); oerr != nil {
+	if oerr := validateLogoutTokenShape(ctx, s.replay, claims); oerr != nil {
 		span.SetStatus(codes.Error, "logout token failed §2.6 validation")
 		return oerr
 	}

@@ -40,6 +40,7 @@ type OAuthPARService interface {
 }
 
 type oauthPARService struct {
+	assertionReplay     *ClientAssertionReplay // nil → every client assertion is refused
 	clock               clock.Clock
 	db                  *gorm.DB
 	clientRepo          ClientRepository
@@ -57,6 +58,7 @@ func NewOAuthPARService(
 	clientURIRepo ClientURIRepository,
 	parRepo OAuthPARRequestRepository,
 	authEventService authevent.AuthEventService,
+	assertionReplay *ClientAssertionReplay,
 	securitySettingRepo ...secpolicy.SecuritySettingRepository,
 ) OAuthPARService {
 	var settings secpolicy.SecuritySettingRepository
@@ -64,6 +66,7 @@ func NewOAuthPARService(
 		settings = securitySettingRepo[0]
 	}
 	return &oauthPARService{
+		assertionReplay:     assertionReplay,
 		clock:               clk,
 		db:                  db,
 		clientRepo:          clientRepo,
@@ -83,7 +86,7 @@ func (s *oauthPARService) Push(ctx context.Context, req OAuthPARRequestDTO, cred
 		attribute.String("oauth.response_type", req.ResponseType),
 	)
 
-	client, oerr := s.resolveAndAuthenticateClient(creds)
+	client, oerr := s.resolveAndAuthenticateClient(ctx, creds)
 	if oerr != nil {
 		span.SetStatus(codes.Error, "client auth failed")
 		return nil, oerr
@@ -270,7 +273,7 @@ func (s *oauthPARService) ConsumeRequestURI(ctx context.Context, requestURI stri
 // Helpers shared across PAR and other OAuth services
 // ──────────────────────────────────────────────────────────────────────────────
 
-func (s *oauthPARService) resolveAndAuthenticateClient(creds OAuthClientCredentials) (*Client, *apperror.OAuthError) {
+func (s *oauthPARService) resolveAndAuthenticateClient(ctx context.Context, creds OAuthClientCredentials) (*Client, *apperror.OAuthError) {
 	var client Client
 	err := s.db.
 		Preload("Tenant").
@@ -287,7 +290,7 @@ func (s *oauthPARService) resolveAndAuthenticateClient(creds OAuthClientCredenti
 	// The registered method, exactly as at the token endpoint: it used to check a
 	// secret only when one was stored, so a confidential client without a secret
 	// hash pushed requests unauthenticated (OAU-017).
-	return verifyClientCredentials(&client, creds)
+	return verifyClientCredentials(ctx, s.assertionReplay, &client, creds)
 }
 
 // validateClientRedirectURI is the one redirect_uri check for /authorize and

@@ -13,7 +13,7 @@ import (
 )
 
 func newBrandingSvc(repo *mockBrandingRepo) BrandingService {
-	return NewBrandingService(repo)
+	return must(NewBrandingService(repo, discardAudit()))
 }
 
 func testBrandingMetadata(values map[string]any) datatypes.JSON {

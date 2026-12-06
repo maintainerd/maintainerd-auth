@@ -60,7 +60,7 @@ func TestWebhookEndpointService_ScopedMissIsNotFound(t *testing.T) {
 					return nil, nil
 				},
 			}}
-			got, err := op(NewWebhookEndpointService(repo))
+			got, err := op(must(NewWebhookEndpointService(repo, discardAudit())))
 			require.Error(t, err)
 			var nf *apperror.NotFoundError
 			assert.ErrorAs(t, err, &nf)

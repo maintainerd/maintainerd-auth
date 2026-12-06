@@ -3,11 +3,13 @@ package branding
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"go.opentelemetry.io/otel/attribute"
@@ -57,10 +59,44 @@ type BrandingService interface {
 
 type brandingService struct {
 	brandingRepo BrandingRepository
+	audit        *auditlog.Recorder
 }
 
-func NewBrandingService(brandingRepo BrandingRepository) BrandingService {
-	return &brandingService{brandingRepo: brandingRepo}
+// NewBrandingService creates a new BrandingService. The audit recorder is
+// required: every theme change records its own audit row (ARC-002).
+func NewBrandingService(brandingRepo BrandingRepository, audit *auditlog.Recorder) (BrandingService, error) {
+	if audit == nil {
+		return nil, errors.New("branding: branding service needs an audit recorder")
+	}
+	return &brandingService{brandingRepo: brandingRepo, audit: audit}, nil
+}
+
+// brandingSnapshot is the audited view of a theme: everything but the logo
+// bytes, which are recorded by size only.
+func brandingSnapshot(b *Branding) map[string]any {
+	if b == nil {
+		return nil
+	}
+	return map[string]any{
+		"name": b.Name, "company_name": b.CompanyName, "is_system": b.IsSystem, "is_active": b.IsActive,
+		"logo_url": b.LogoURL, "favicon_url": b.FaviconURL, "support_url": b.SupportURL,
+		"privacy_policy_url": b.PrivacyPolicyURL, "terms_of_service_url": b.TermsOfServiceURL,
+		"metadata": json.RawMessage(metadataOrNull(b.Metadata)),
+	}
+}
+
+func metadataOrNull(m datatypes.JSON) []byte {
+	if len(m) == 0 || !json.Valid(m) {
+		return []byte("null")
+	}
+	return m
+}
+
+func (s *brandingService) record(ctx context.Context, tenantID int64, action string, b *Branding, change auditlog.Change) {
+	s.audit.Record(ctx, auditlog.Event{
+		TenantID: tenantID, Action: "branding." + action, ResourceType: "branding",
+		ResourceID: b.BrandingUUID.String(), ResourceUUID: &b.BrandingUUID, Change: change,
+	})
 }
 
 func toBrandingServiceDataResult(b *Branding) *BrandingServiceDataResult {
@@ -200,6 +236,7 @@ func (s *brandingService) Update(ctx context.Context, tenantID int64, name, comp
 		return nil, apperror.NewValidation("system branding cannot be modified — create a custom branding instead")
 	}
 
+	before := brandingSnapshot(branding)
 	isNew := branding == nil
 	if isNew {
 		branding = &Branding{TenantID: tenantID}
@@ -228,6 +265,7 @@ func (s *brandingService) Update(ctx context.Context, tenantID int64, name, comp
 		return nil, err
 	}
 
+	s.record(ctx, tenantID, "update", updated, auditlog.Change{Before: before, After: brandingSnapshot(updated)})
 	span.SetStatus(codes.Ok, "")
 	return toBrandingServiceDataResult(updated), nil
 }
@@ -260,6 +298,7 @@ func (s *brandingService) Activate(ctx context.Context, brandingUUID uuid.UUID, 
 		return nil, err
 	}
 
+	s.record(ctx, tenantID, "activate", b, auditlog.Change{After: map[string]any{"is_active": true}})
 	span.SetStatus(codes.Ok, "")
 	return toBrandingServiceDataResult(updated), nil
 }
@@ -284,6 +323,7 @@ func (s *brandingService) RestoreSystem(ctx context.Context, brandingUUID uuid.U
 		return nil, apperror.NewValidation("system branding theme does not have a seeded default")
 	}
 
+	before := brandingSnapshot(b)
 	b.CompanyName = "Maintainerd"
 	b.LogoURL = ""
 	b.LogoData = nil
@@ -305,6 +345,7 @@ func (s *brandingService) RestoreSystem(ctx context.Context, brandingUUID uuid.U
 		return nil, err
 	}
 
+	s.record(ctx, tenantID, "restore_system", b, auditlog.Change{Before: before, After: brandingSnapshot(b)})
 	span.SetStatus(codes.Ok, "")
 	return toBrandingServiceDataResult(updated), nil
 }
@@ -335,7 +376,11 @@ func (s *brandingService) Delete(ctx context.Context, brandingUUID uuid.UUID, te
 		return apperror.NewValidation("system branding cannot be deleted")
 	}
 
-	return s.brandingRepo.DeleteByUUID(ctx, brandingUUID)
+	if err := s.brandingRepo.DeleteByUUID(ctx, brandingUUID); err != nil {
+		return err
+	}
+	s.record(ctx, tenantID, "delete", b, auditlog.Change{Before: brandingSnapshot(b)})
+	return nil
 }
 
 // GetPublic returns the active branding for public (unauthenticated) consumption.
@@ -395,10 +440,15 @@ func (s *brandingService) SetLogoData(ctx context.Context, brandingUUID uuid.UUI
 	b.LogoContentType = contentType
 	b.LogoURL = fmt.Sprintf("/public/branding/%s/logo", brandingUUID.String())
 
-	_, err = s.brandingRepo.UpdateByID(ctx, b.BrandingID, map[string]any{
+	if _, err = s.brandingRepo.UpdateByID(ctx, b.BrandingID, map[string]any{
 		"logo_data": b.LogoData, "logo_content_type": b.LogoContentType, "logo_url": b.LogoURL,
-	})
-	return err
+	}); err != nil {
+		return err
+	}
+	s.record(ctx, b.TenantID, "set_logo", b, auditlog.Change{After: map[string]any{
+		"logo_url": b.LogoURL, "content_type": contentType, "size": len(data),
+	}})
+	return nil
 }
 
 // List returns every branding record (themes) for a tenant.
@@ -456,6 +506,7 @@ func (s *brandingService) Create(ctx context.Context, tenantID int64, name, comp
 		span.SetStatus(codes.Error, "create branding failed")
 		return nil, err
 	}
+	s.record(ctx, tenantID, "create", created, auditlog.Change{After: brandingSnapshot(created)})
 	return toBrandingServiceDataResult(created), nil
 }
 
@@ -477,6 +528,7 @@ func (s *brandingService) UpdateByUUID(ctx context.Context, brandingUUID uuid.UU
 		}
 	}
 
+	before := brandingSnapshot(b)
 	if !b.IsSystem {
 		b.Name = name
 	}
@@ -495,6 +547,7 @@ func (s *brandingService) UpdateByUUID(ctx context.Context, brandingUUID uuid.UU
 		span.SetStatus(codes.Error, "update branding failed")
 		return nil, err
 	}
+	s.record(ctx, tenantID, "update", b, auditlog.Change{Before: before, After: brandingSnapshot(b)})
 	return toBrandingServiceDataResult(b), nil
 }
 

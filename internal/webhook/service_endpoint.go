@@ -2,9 +2,11 @@ package webhook
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
@@ -50,11 +52,32 @@ type WebhookEndpointService interface {
 
 type webhookEndpointService struct {
 	webhookEndpointRepo WebhookEndpointRepository
+	audit               *auditlog.Recorder
 }
 
-// NewWebhookEndpointService creates a new WebhookEndpointService.
-func NewWebhookEndpointService(webhookEndpointRepo WebhookEndpointRepository) WebhookEndpointService {
-	return &webhookEndpointService{webhookEndpointRepo: webhookEndpointRepo}
+// NewWebhookEndpointService creates a new WebhookEndpointService. The audit
+// recorder is required: every endpoint change records its own audit row.
+func NewWebhookEndpointService(webhookEndpointRepo WebhookEndpointRepository, audit *auditlog.Recorder) (WebhookEndpointService, error) {
+	if audit == nil {
+		return nil, errors.New("webhook: endpoint service needs an audit recorder")
+	}
+	return &webhookEndpointService{webhookEndpointRepo: webhookEndpointRepo, audit: audit}, nil
+}
+
+// webhookEndpointSnapshot is the audited view of an endpoint: never the
+// signing secret.
+func webhookEndpointSnapshot(we *WebhookEndpoint) map[string]any {
+	return map[string]any{
+		"url": we.URL, "subscribe_all": we.SubscribeAll, "max_retries": we.MaxRetries,
+		"timeout_seconds": we.TimeoutSeconds, "status": we.Status, "description": we.Description,
+	}
+}
+
+func (s *webhookEndpointService) record(ctx context.Context, tenantID int64, action string, we *WebhookEndpoint, change auditlog.Change) {
+	s.audit.Record(ctx, auditlog.Event{
+		TenantID: tenantID, Action: "webhook_endpoint." + action, ResourceType: "webhook_endpoint",
+		ResourceID: we.WebhookEndpointUUID.String(), ResourceUUID: &we.WebhookEndpointUUID, Change: change,
+	})
 }
 
 func toWebhookEndpointServiceDataResult(we *WebhookEndpoint) WebhookEndpointServiceDataResult {
@@ -178,6 +201,7 @@ func (s *webhookEndpointService) Create(ctx context.Context, tenantID int64, url
 		return nil, err
 	}
 
+	s.record(ctx, tenantID, "create", created, auditlog.Change{After: webhookEndpointSnapshot(created)})
 	result := toWebhookEndpointServiceDataResult(created)
 	result.SigningSecret = rawSecret
 
@@ -210,6 +234,7 @@ func (s *webhookEndpointService) Update(ctx context.Context, tenantID int64, web
 	// otherwise the counter is still at the quarantine threshold and the endpoint
 	// re-quarantines on the very next failed delivery — a no-op re-arm.
 	reactivating := status == shared.StatusActive && ep.Status != shared.StatusActive
+	before := webhookEndpointSnapshot(ep)
 	ep.URL = url
 	ep.SubscribeAll = subscribeAll
 	ep.Description = description
@@ -248,6 +273,9 @@ func (s *webhookEndpointService) Update(ctx context.Context, tenantID int64, web
 		}
 	}
 
+	after := webhookEndpointSnapshot(updated)
+	after["secret_rotated"] = rotateSecret
+	s.record(ctx, tenantID, "update", updated, auditlog.Change{Before: before, After: after})
 	span.SetStatus(codes.Ok, "")
 	result := toWebhookEndpointServiceDataResult(updated)
 	return &result, nil
@@ -274,6 +302,7 @@ func (s *webhookEndpointService) UpdateStatus(ctx context.Context, tenantID int6
 	}
 
 	reactivating := status == shared.StatusActive && ep.Status != shared.StatusActive
+	previous := ep.Status
 	ep.Status = status
 
 	updated, err := s.webhookEndpointRepo.UpdateByUUID(ctx, webhookEndpointUUID, ep)
@@ -290,6 +319,9 @@ func (s *webhookEndpointService) UpdateStatus(ctx context.Context, tenantID int6
 		}
 	}
 
+	s.record(ctx, tenantID, "set_status", updated, auditlog.Change{
+		Before: map[string]any{"status": previous}, After: map[string]any{"status": updated.Status},
+	})
 	span.SetStatus(codes.Ok, "")
 	result := toWebhookEndpointServiceDataResult(updated)
 	return &result, nil
@@ -321,6 +353,7 @@ func (s *webhookEndpointService) Delete(ctx context.Context, tenantID int64, web
 		return nil, err
 	}
 
+	s.record(ctx, tenantID, "delete", ep, auditlog.Change{Before: webhookEndpointSnapshot(ep)})
 	span.SetStatus(codes.Ok, "")
 	result := toWebhookEndpointServiceDataResult(ep)
 	return &result, nil

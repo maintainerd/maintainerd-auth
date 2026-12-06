@@ -209,13 +209,47 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	eventSvc := event.NewEventService(r.outboxRepo, writeGate)
 
 	eventTypeSvc := event.NewEventTypeService(r.eventTypeRepo)
-	tenantEventTypeConfigSvc := event.NewTenantEventTypeConfigService(db, r.tenantEventTypeRepo, r.eventTypeRepo, writeGate)
-	eventRouteSvc := event.NewEventRouteService(db, r.eventRouteRepo, r.eventTypeRepo, writeGate)
 
 	// Management audit: every service that mutates management state records
 	// through this one recorder (ARC-002).
 	auditLogger := auditlog.NewManagementAuditLogger(r.auditLogRepo)
 	auditRecorder, err := auditlog.NewRecorder(auditLogger)
+	if err != nil {
+		return nil, fmt.Errorf("init services: %w", err)
+	}
+	tenantEventTypeConfigSvc, err := event.NewTenantEventTypeConfigService(db, r.tenantEventTypeRepo, r.eventTypeRepo, writeGate, auditRecorder)
+	if err != nil {
+		return nil, fmt.Errorf("init services: %w", err)
+	}
+	eventRouteSvc, err := event.NewEventRouteService(db, r.eventRouteRepo, r.eventTypeRepo, writeGate, auditRecorder)
+	if err != nil {
+		return nil, fmt.Errorf("init services: %w", err)
+	}
+	emailTemplateSvc, err := branding.NewEmailTemplateService(r.emailTemplateRepo, auditRecorder)
+	if err != nil {
+		return nil, fmt.Errorf("init services: %w", err)
+	}
+	smsTemplateSvc, err := branding.NewSMSTemplateService(r.smsTemplateRepo, auditRecorder)
+	if err != nil {
+		return nil, fmt.Errorf("init services: %w", err)
+	}
+	brandingSvc, err := branding.NewBrandingService(r.brandingRepo, auditRecorder)
+	if err != nil {
+		return nil, fmt.Errorf("init services: %w", err)
+	}
+	emailConfigSvc, err := notifier.NewEmailConfigService(r.emailConfigRepo, auditRecorder)
+	if err != nil {
+		return nil, fmt.Errorf("init services: %w", err)
+	}
+	smsConfigSvc, err := notifier.NewSMSConfigService(r.smsConfigRepo, auditRecorder)
+	if err != nil {
+		return nil, fmt.Errorf("init services: %w", err)
+	}
+	webhookEndpointSvc, err := webhook.NewWebhookEndpointService(r.webhookEndpointRepo, auditRecorder)
+	if err != nil {
+		return nil, fmt.Errorf("init services: %w", err)
+	}
+	keyRotationSvc, err := oauth.NewKeyRotationService(oauth.KeyRotationServiceDeps{Repo: r.signingKeyRepo, DB: db, Audit: auditRecorder})
 	if err != nil {
 		return nil, fmt.Errorf("init services: %w", err)
 	}
@@ -670,13 +704,13 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		policyService:            policySvc,
 		securitySettingService:   secpolicy.NewSecuritySettingService(db, r.securitySettingRepo, r.securitySettingsAuditRepo),
 		ipRestrictionRuleService: secpolicy.NewIPRestrictionRuleService(db, r.ipRestrictionRuleRepo),
-		emailTemplateService:     branding.NewEmailTemplateService(r.emailTemplateRepo),
-		smsTemplateService:       branding.NewSMSTemplateService(r.smsTemplateRepo),
-		brandingService:          branding.NewBrandingService(r.brandingRepo),
+		emailTemplateService:     emailTemplateSvc,
+		smsTemplateService:       smsTemplateSvc,
+		brandingService:          brandingSvc,
 		tenantSettingService:     tenantSettingSvc,
-		emailConfigService:       notifier.NewEmailConfigService(r.emailConfigRepo),
-		smsConfigService:         notifier.NewSMSConfigService(r.smsConfigRepo),
-		webhookEndpointService:   webhook.NewWebhookEndpointService(r.webhookEndpointRepo),
+		emailConfigService:       emailConfigSvc,
+		smsConfigService:         smsConfigSvc,
+		webhookEndpointService:   webhookEndpointSvc,
 		authEventService:         authEventSvc,
 		authorizationService:     iam.NewServiceAuthorizationService(r.serviceRepo, r.servicePolicyRepo, r.rolePolicyRepo, appCache, config.PDPPolicyCacheTTL),
 		oauthAuthorizeService: oauth.NewOAuthAuthorizeService(db, clk, oauthClientRepo, oauthClientURIRepo, r.oauthAuthCodeRepo, r.oauthConsentGrantRepo, r.oauthConsentChallengeRepo, authEventSvc, oauth.NewOAuthAuthorizeRequestRepository(db), tenantResolver, oauth.BrokerDeps{
@@ -727,7 +761,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		auditLogger:                  auditLogger,
 		// db is what makes Rotate work: without it the service is JWKS-serving only
 		// and the operator-triggered rotation endpoint returns "no database handle".
-		keyRotationService:     oauth.NewKeyRotationService(r.signingKeyRepo, db),
+		keyRotationService:     keyRotationSvc,
 		tokenRevocationService: tokenRevocationSvc,
 		tokenRevocationRepo:    r.tokenRevocationRepo,
 		wifService:             wifService,

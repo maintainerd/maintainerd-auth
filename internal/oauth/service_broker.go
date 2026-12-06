@@ -12,11 +12,11 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
-	"gorm.io/gorm"
 )
 
 const brokerSessionTTL = 10 * time.Minute
@@ -461,14 +461,12 @@ func (s *oauthAuthorizeService) HandleCallback(ctx context.Context, idpIdentifie
 	// code bound to the app client + resolved user.
 	redirectURL := ""
 	var issueOErr *apperror.OAuthError
-	if err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		if err := sessionRepo.WithTx(tx).Consume(ctx, session.OAuthBrokerSessionID, time.Now()); err != nil {
+	if err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
+		if err := sessionRepo.Consume(txCtx, session.OAuthBrokerSessionID, time.Now()); err != nil {
 			return err
 		}
-		txSvc := *s
-		txSvc.authCodeRepo = s.authCodeRepo.WithTx(tx)
 		var oerr *apperror.OAuthError
-		redirectURL, oerr = txSvc.issueAuthorizationCode(ctx, appClient, resolved.UserID, req, brokerSessionUUID)
+		redirectURL, oerr = s.issueAuthorizationCode(txCtx, appClient, resolved.UserID, req, brokerSessionUUID)
 		if oerr != nil {
 			issueOErr = oerr
 			return oerr
@@ -703,14 +701,12 @@ func (s *oauthAuthorizeService) BrokerResume(ctx context.Context, req BrokerResu
 	// be bound to.
 	var redirectURL string
 	var issueOErr *apperror.OAuthError
-	if txErr := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		if err := sessionRepo.WithTx(tx).Consume(ctx, session.OAuthBrokerSessionID, time.Now()); err != nil {
+	if txErr := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
+		if err := sessionRepo.Consume(txCtx, session.OAuthBrokerSessionID, time.Now()); err != nil {
 			return err
 		}
-		txSvc := *s
-		txSvc.authCodeRepo = s.authCodeRepo.WithTx(tx)
 		var oerr *apperror.OAuthError
-		redirectURL, oerr = txSvc.issueAuthorizationCode(ctx, appClient, userID, authorizeReq, callerSessionUUID(ctx))
+		redirectURL, oerr = s.issueAuthorizationCode(txCtx, appClient, userID, authorizeReq, callerSessionUUID(ctx))
 		if oerr != nil {
 			issueOErr = oerr
 			return oerr

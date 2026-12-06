@@ -17,6 +17,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/cache"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/clock"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
@@ -512,12 +513,12 @@ func (s *oauthTokenService) exchangeRefreshToken(ctx context.Context, req OAuthT
 	rotate := sessionPolicy.RotateRefreshTokens
 
 	var result *OAuthTokenResult
-	txErr := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		txRefreshRepo := s.refreshTokenRepo.WithTx(tx)
-
+	// Only the refresh-token writes take txCtx; the reads and the token minting
+	// keep ctx and stay outside the transaction, as before.
+	txErr := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
 		if rotate {
 			// Revoke old token.
-			if err := txRefreshRepo.RevokeByID(ctx, storedToken.OAuthRefreshTokenID); err != nil {
+			if err := s.refreshTokenRepo.RevokeByID(txCtx, storedToken.OAuthRefreshTokenID); err != nil {
 				return err
 			}
 		}
@@ -605,7 +606,7 @@ func (s *oauthTokenService) exchangeRefreshToken(ctx context.Context, req OAuthT
 				UserSessionUUID: storedToken.UserSessionUUID,
 				Audience:        ptr.PtrOrNil(apiAudience),
 			}
-			if _, err := txRefreshRepo.Create(ctx, newToken); err != nil {
+			if _, err := s.refreshTokenRepo.Create(txCtx, newToken); err != nil {
 				return err
 			}
 

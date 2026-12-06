@@ -16,7 +16,6 @@ import (
 // authorization codes (RFC 8628).
 type OAuthDeviceCodeRepository interface {
 	BaseRepositoryMethods[OAuthDeviceCode]
-	WithTx(tx *gorm.DB) OAuthDeviceCodeRepository
 	FindByDeviceCodeHash(ctx context.Context, hash string) (*OAuthDeviceCode, error)
 	FindByUserCode(ctx context.Context, userCode string) (*OAuthDeviceCode, error)
 	UpdateStatus(ctx context.Context, id int64, status string, userID *int64) error
@@ -37,17 +36,11 @@ func NewOAuthDeviceCodeRepository(db *gorm.DB) OAuthDeviceCodeRepository {
 	}
 }
 
-func (r *oauthDeviceCodeRepository) WithTx(tx *gorm.DB) OAuthDeviceCodeRepository {
-	return &oauthDeviceCodeRepository{
-		BaseRepository: r.BaseRepository.WithTx(tx),
-	}
-}
-
 // FindByDeviceCodeHash looks up a device code record by the SHA-256 hash of the
 // raw device_code. Returns nil, nil when not found.
 func (r *oauthDeviceCodeRepository) FindByDeviceCodeHash(ctx context.Context, hash string) (*OAuthDeviceCode, error) {
 	var code OAuthDeviceCode
-	err := r.DB().WithContext(ctx).
+	err := r.Conn(ctx).
 		Preload("Client").
 		Preload("Client.Tenant").
 		Where("device_code_hash = ?", hash).
@@ -65,7 +58,7 @@ func (r *oauthDeviceCodeRepository) FindByDeviceCodeHash(ctx context.Context, ha
 // Returns nil, nil when not found.
 func (r *oauthDeviceCodeRepository) FindByUserCode(ctx context.Context, userCode string) (*OAuthDeviceCode, error) {
 	var code OAuthDeviceCode
-	err := r.DB().WithContext(ctx).
+	err := r.Conn(ctx).
 		Preload("Client").
 		Where("user_code = ? AND status = 'pending'", userCode).
 		First(&code).Error
@@ -81,7 +74,7 @@ func (r *oauthDeviceCodeRepository) FindByUserCode(ctx context.Context, userCode
 // ConsumeApproved atomically transitions a device code from approved → consumed.
 // Returns apperror.Conflict if the code was already consumed by a concurrent request.
 func (r *oauthDeviceCodeRepository) ConsumeApproved(ctx context.Context, id int64) error {
-	result := r.DB().WithContext(ctx).Model(&OAuthDeviceCode{}).
+	result := r.Conn(ctx).Model(&OAuthDeviceCode{}).
 		Where("oauth_device_code_id = ? AND status = ?", id, DeviceCodeStatusApproved).
 		Update("status", DeviceCodeStatusConsumed)
 	if result.Error != nil {
@@ -101,7 +94,7 @@ func (r *oauthDeviceCodeRepository) UpdateStatus(ctx context.Context, id int64, 
 	if userID != nil {
 		updates["user_id"] = *userID
 	}
-	result := r.DB().WithContext(ctx).Model(&OAuthDeviceCode{}).
+	result := r.Conn(ctx).Model(&OAuthDeviceCode{}).
 		Where("oauth_device_code_id = ? AND status = ?", id, DeviceCodeStatusPending).
 		Updates(updates)
 	if result.Error != nil {
@@ -118,7 +111,7 @@ func (r *oauthDeviceCodeRepository) UpdateStatus(ctx context.Context, id int64, 
 // to approved and the device could redeem it again (DAT-005).
 func (r *oauthDeviceCodeRepository) UpdateApproval(ctx context.Context, id int64, userID int64, acr string, amr []string) error {
 	amrJSON, _ := json.Marshal(amr)
-	result := r.DB().WithContext(ctx).Model(&OAuthDeviceCode{}).
+	result := r.Conn(ctx).Model(&OAuthDeviceCode{}).
 		Where("oauth_device_code_id = ? AND status = ? AND expires_at > ?", id, DeviceCodeStatusPending, time.Now()).
 		Updates(map[string]any{
 			"status":   DeviceCodeStatusApproved,
@@ -139,7 +132,7 @@ func (r *oauthDeviceCodeRepository) UpdateApproval(ctx context.Context, id int64
 // polling interval.
 func (r *oauthDeviceCodeRepository) UpdateLastPollAt(ctx context.Context, id int64) error {
 	now := time.Now()
-	return r.DB().WithContext(ctx).Model(&OAuthDeviceCode{}).
+	return r.Conn(ctx).Model(&OAuthDeviceCode{}).
 		Where("oauth_device_code_id = ?", id).
 		Update("last_poll_at", now).Error
 }
@@ -148,6 +141,6 @@ func (r *oauthDeviceCodeRepository) UpdateLastPollAt(ctx context.Context, id int
 func (r *oauthDeviceCodeRepository) DeleteExpired(ctx context.Context, before time.Time) (int64, error) {
 	// Hard delete in bounded batches: GORM drops LIMIT on a Postgres DELETE,
 	// and on soft-delete models it only set deleted_at, so rows stayed (DAT-008).
-	return database.DeleteInBatches(r.DB().WithContext(ctx), &OAuthDeviceCode{}, "oauth_device_code_id", database.CleanupBatchSize,
+	return database.DeleteInBatches(r.Conn(ctx), &OAuthDeviceCode{}, "oauth_device_code_id", database.CleanupBatchSize,
 		"expires_at < ?", before)
 }

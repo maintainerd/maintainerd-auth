@@ -15,7 +15,6 @@ import (
 // tokens with family-based rotation tracking.
 type OAuthRefreshTokenRepository interface {
 	BaseRepositoryMethods[OAuthRefreshToken]
-	WithTx(tx *gorm.DB) OAuthRefreshTokenRepository
 	FindByTokenHash(ctx context.Context, tokenHash string) (*OAuthRefreshToken, error)
 	FindActiveByUserAndClient(ctx context.Context, userID, clientID int64) ([]OAuthRefreshToken, error)
 	RevokeByID(ctx context.Context, tokenID int64) error
@@ -39,17 +38,11 @@ func NewOAuthRefreshTokenRepository(db *gorm.DB) OAuthRefreshTokenRepository {
 	}
 }
 
-func (r *oauthRefreshTokenRepository) WithTx(tx *gorm.DB) OAuthRefreshTokenRepository {
-	return &oauthRefreshTokenRepository{
-		BaseRepository: r.BaseRepository.WithTx(tx),
-	}
-}
-
 // FindByTokenHash looks up a refresh token by its SHA-256 hash.
 // Returns nil, nil when no matching token exists.
 func (r *oauthRefreshTokenRepository) FindByTokenHash(ctx context.Context, tokenHash string) (*OAuthRefreshToken, error) {
 	var token OAuthRefreshToken
-	err := r.DB().WithContext(ctx).
+	err := r.Conn(ctx).
 		Preload("Client").
 		Preload("Client.Tenant").
 		Where("token_hash = ?", tokenHash).
@@ -67,7 +60,7 @@ func (r *oauthRefreshTokenRepository) FindByTokenHash(ctx context.Context, token
 // for a user-client pair.
 func (r *oauthRefreshTokenRepository) FindActiveByUserAndClient(ctx context.Context, userID, clientID int64) ([]OAuthRefreshToken, error) {
 	var tokens []OAuthRefreshToken
-	err := r.DB().WithContext(ctx).
+	err := r.Conn(ctx).
 		Where("user_id = ? AND client_id = ? AND is_revoked = false AND expires_at > ?", userID, clientID, time.Now()).
 		Find(&tokens).Error
 	return tokens, err
@@ -79,7 +72,7 @@ func (r *oauthRefreshTokenRepository) FindActiveByUserAndClient(ctx context.Cont
 // (OAU-016), as MarkUsed does for codes.
 func (r *oauthRefreshTokenRepository) RevokeByID(ctx context.Context, tokenID int64) error {
 	now := time.Now()
-	result := r.DB().WithContext(ctx).Model(&OAuthRefreshToken{}).
+	result := r.Conn(ctx).Model(&OAuthRefreshToken{}).
 		Where("oauth_refresh_token_id = ? AND is_revoked = false", tokenID).
 		Updates(map[string]any{
 			"is_revoked": true,
@@ -99,7 +92,7 @@ func (r *oauthRefreshTokenRepository) RevokeByID(ctx context.Context, tokenID in
 // is considered compromised. Returns the number of tokens revoked.
 func (r *oauthRefreshTokenRepository) RevokeByFamily(ctx context.Context, familyID uuid.UUID) (int64, error) {
 	now := time.Now()
-	result := r.DB().WithContext(ctx).Model(&OAuthRefreshToken{}).
+	result := r.Conn(ctx).Model(&OAuthRefreshToken{}).
 		Where("family_id = ? AND is_revoked = false", familyID).
 		Updates(map[string]any{
 			"is_revoked": true,
@@ -112,7 +105,7 @@ func (r *oauthRefreshTokenRepository) RevokeByFamily(ctx context.Context, family
 // Returns the number of tokens revoked.
 func (r *oauthRefreshTokenRepository) RevokeByUserAndClient(ctx context.Context, userID, clientID int64) (int64, error) {
 	now := time.Now()
-	result := r.DB().WithContext(ctx).Model(&OAuthRefreshToken{}).
+	result := r.Conn(ctx).Model(&OAuthRefreshToken{}).
 		Where("user_id = ? AND client_id = ? AND is_revoked = false", userID, clientID).
 		Updates(map[string]any{
 			"is_revoked": true,
@@ -125,7 +118,7 @@ func (r *oauthRefreshTokenRepository) RevokeByUserAndClient(ctx context.Context,
 // Returns the number of tokens revoked.
 func (r *oauthRefreshTokenRepository) RevokeByUserID(ctx context.Context, userID int64) (int64, error) {
 	now := time.Now()
-	result := r.DB().WithContext(ctx).Model(&OAuthRefreshToken{}).
+	result := r.Conn(ctx).Model(&OAuthRefreshToken{}).
 		Where("user_id = ? AND is_revoked = false", userID).
 		Updates(map[string]any{
 			"is_revoked": true,
@@ -144,7 +137,7 @@ func (r *oauthRefreshTokenRepository) RevokeByUserID(ctx context.Context, userID
 // Returns the number of tokens revoked.
 func (r *oauthRefreshTokenRepository) RevokeBySession(ctx context.Context, sessionUUID uuid.UUID) (int64, error) {
 	now := time.Now()
-	result := r.DB().WithContext(ctx).Model(&OAuthRefreshToken{}).
+	result := r.Conn(ctx).Model(&OAuthRefreshToken{}).
 		Where("user_session_uuid = ? AND is_revoked = false", sessionUUID).
 		Updates(map[string]any{
 			"is_revoked": true,
@@ -155,7 +148,7 @@ func (r *oauthRefreshTokenRepository) RevokeBySession(ctx context.Context, sessi
 
 // UpdateLastUsed records when a refresh token was last used at token exchange.
 func (r *oauthRefreshTokenRepository) UpdateLastUsed(ctx context.Context, tokenID int64) error {
-	return r.DB().WithContext(ctx).Model(&OAuthRefreshToken{}).
+	return r.Conn(ctx).Model(&OAuthRefreshToken{}).
 		Where("oauth_refresh_token_id = ?", tokenID).
 		Update("last_used_at", time.Now()).Error
 }
@@ -165,7 +158,7 @@ func (r *oauthRefreshTokenRepository) UpdateLastUsed(ctx context.Context, tokenI
 func (r *oauthRefreshTokenRepository) DeleteExpired(ctx context.Context, before time.Time) (int64, error) {
 	// Hard delete in bounded batches: GORM drops LIMIT on a Postgres DELETE,
 	// and on soft-delete models it only set deleted_at, so rows stayed (DAT-008).
-	return database.DeleteInBatches(r.DB().WithContext(ctx), &OAuthRefreshToken{}, "oauth_refresh_token_id", database.CleanupBatchSize,
+	return database.DeleteInBatches(r.Conn(ctx), &OAuthRefreshToken{}, "oauth_refresh_token_id", database.CleanupBatchSize,
 		"expires_at < ?", before)
 }
 
@@ -173,7 +166,7 @@ func (r *oauthRefreshTokenRepository) DeleteExpired(ctx context.Context, before 
 // a given user-client pair. Used to enforce token count limits.
 func (r *oauthRefreshTokenRepository) CountByUserAndClient(ctx context.Context, userID, clientID int64) (int64, error) {
 	var count int64
-	err := r.DB().WithContext(ctx).Model(&OAuthRefreshToken{}).
+	err := r.Conn(ctx).Model(&OAuthRefreshToken{}).
 		Where("user_id = ? AND client_id = ? AND is_revoked = false AND expires_at > ?", userID, clientID, time.Now()).
 		Count(&count).Error
 	return count, err

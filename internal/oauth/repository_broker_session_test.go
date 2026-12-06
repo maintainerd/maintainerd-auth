@@ -32,7 +32,6 @@ func TestOAuthBrokerSessionRepository(t *testing.T) {
 	db, mock := newOAuthRepoMockDB(t)
 	repo := NewOAuthBrokerSessionRepository(db)
 	require.NotNil(t, repo)
-	assert.NotNil(t, repo.(*oauthBrokerSessionRepository).WithTx(db))
 
 	expectOAuthSelect(mock, "oauth_broker_sessions").WillReturnRows(brokerSessionRows())
 	expectOAuthSelect(mock, "oauth_broker_sessions").WillReturnError(gorm.ErrRecordNotFound)

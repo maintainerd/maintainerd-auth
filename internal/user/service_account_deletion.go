@@ -13,6 +13,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/authevent"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/email"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
@@ -97,7 +98,8 @@ func (s *accountService) deleteAccount(ctx context.Context, userID int64, curren
 	}
 
 	var request *DataErasureRequest
-	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+	err = database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
+		tx := database.Conn(txCtx, s.db)
 		requests := s.erasureRepo.WithTx(tx)
 		active, e := requests.FindActiveByUserID(ctx, userID)
 		if e != nil {
@@ -134,7 +136,7 @@ func (s *accountService) deleteAccount(ctx context.Context, userID int64, curren
 			}
 		}
 		if s.refreshRevoker != nil {
-			if _, e = s.refreshRevoker.WithTx(tx).RevokeByUserID(ctx, userID); e != nil {
+			if _, e = s.refreshRevoker.RevokeByUserID(txCtx, userID); e != nil {
 				return e
 			}
 		}

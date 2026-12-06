@@ -19,13 +19,9 @@ func newOAuthClientRepo(db *gorm.DB) oauth.ClientRepository {
 	return &oauthClientRepo{database.NewBaseRepository[oauth.Client](db, "client_uuid", "client_id")}
 }
 
-func (r *oauthClientRepo) WithTx(tx *gorm.DB) oauth.ClientRepository {
-	return &oauthClientRepo{r.BaseRepository.WithTx(tx)}
-}
-
 func (r *oauthClientRepo) FindSystem(ctx context.Context) (*oauth.Client, error) {
 	var c oauth.Client
-	err := r.DB().Where("is_system = ?", true).First(&c).Error
+	err := r.Conn(ctx).Where("is_system = ?", true).First(&c).Error
 	if err != nil {
 		return nil, firstOrNil(err)
 	}
@@ -33,7 +29,7 @@ func (r *oauthClientRepo) FindSystem(ctx context.Context) (*oauth.Client, error)
 }
 
 func (r *oauthClientRepo) FindByClientIDAndIdentityProvider(ctx context.Context, clientID, identityProviderIdentifier string) (*oauth.Client, error) {
-	query := r.DB().Model(&oauth.Client{}).
+	query := r.Conn(ctx).Model(&oauth.Client{}).
 		Where("clients.identifier = ?", clientID).
 		Where("clients.status = ?", shared.StatusActive)
 	if identityProviderIdentifier != "" {
@@ -60,7 +56,7 @@ func (r *oauthClientRepo) FindByIdentifier(ctx context.Context, identifier strin
 
 func (r *oauthClientRepo) FindSystemByTenantIdentifierAndName(ctx context.Context, tenantIdentifier, name string) (*oauth.Client, error) {
 	var c oauth.Client
-	err := r.DB().
+	err := r.Conn(ctx).
 		Joins("JOIN tenants ON tenants.tenant_id = clients.tenant_id").
 		Where("clients.is_system = ? AND clients.status = ?", true, shared.StatusActive).
 		Where("clients.name = ?", name).
@@ -75,16 +71,8 @@ func (r *oauthClientRepo) FindSystemByTenantIdentifierAndName(ctx context.Contex
 	return &c, nil
 }
 
-type oauthClientURIRepo struct {
-	*database.BaseRepository[oauth.ClientURI]
-}
-
 func newOAuthClientURIRepo(db *gorm.DB) oauth.ClientURIRepository {
-	return &oauthClientURIRepo{database.NewBaseRepository[oauth.ClientURI](db, "client_uri_uuid", "client_uri_id")}
-}
-
-func (r *oauthClientURIRepo) WithTx(tx *gorm.DB) oauth.ClientURIRepository {
-	return &oauthClientURIRepo{r.BaseRepository.WithTx(tx)}
+	return database.NewBaseRepository[oauth.ClientURI](db, "client_uri_uuid", "client_uri_id")
 }
 
 type oauthTenantRepo struct {
@@ -95,13 +83,9 @@ func newOAuthTenantRepo(db *gorm.DB) oauth.TenantRepository {
 	return &oauthTenantRepo{database.NewBaseRepository[oauth.Tenant](db, "tenant_uuid", "tenant_id")}
 }
 
-func (r *oauthTenantRepo) WithTx(tx *gorm.DB) oauth.TenantRepository {
-	return &oauthTenantRepo{r.BaseRepository.WithTx(tx)}
-}
-
 func (r *oauthTenantRepo) FindSystem(ctx context.Context) (*oauth.Tenant, error) {
 	var t oauth.Tenant
-	err := r.DB().Where("is_system = ?", true).First(&t).Error
+	err := r.Conn(ctx).Where("is_system = ?", true).First(&t).Error
 	if err != nil {
 		return nil, firstOrNil(err)
 	}
@@ -116,10 +100,6 @@ func newOAuthUserRepo(db *gorm.DB) oauth.UserRepository {
 	return &oauthUserRepo{database.NewBaseRepository[oauth.User](db, "user_uuid", "user_id")}
 }
 
-func (r *oauthUserRepo) WithTx(tx *gorm.DB) oauth.UserRepository {
-	return &oauthUserRepo{r.BaseRepository.WithTx(tx)}
-}
-
 // FindByID loads a user (with roles + permissions + profile) by user_id and
 // maps it to the oauth/authctx user shape used for token claims.
 //
@@ -130,7 +110,7 @@ func (r *oauthUserRepo) WithTx(tx *gorm.DB) oauth.UserRepository {
 // the result instead of relying on the embedded BaseRepository.
 func (r *oauthUserRepo) FindByID(ctx context.Context, id any, _ ...string) (*oauth.User, error) {
 	var u user.User
-	err := userWithRolesQuery(r.DB()).Where("user_id = ?", id).First(&u).Error
+	err := userWithRolesQuery(r.Conn(ctx)).Where("user_id = ?", id).First(&u).Error
 	if err != nil {
 		return nil, firstOrNil(err)
 	}
@@ -143,7 +123,7 @@ func (r *oauthUserRepo) FindByEmailAndTenantID(ctx context.Context, email string
 		return nil, nil
 	}
 	var u user.User
-	err := userWithRolesQuery(r.DB()).Where("lower(email) = lower(?) AND tenant_id = ?", email, tenantID).First(&u).Error
+	err := userWithRolesQuery(r.Conn(ctx)).Where("lower(email) = lower(?) AND tenant_id = ?", email, tenantID).First(&u).Error
 	if err != nil {
 		return nil, firstOrNil(err)
 	}
@@ -152,7 +132,7 @@ func (r *oauthUserRepo) FindByEmailAndTenantID(ctx context.Context, email string
 
 func (r *oauthUserRepo) FindBySubAndClientID(ctx context.Context, sub, clientID string) (*oauth.User, error) {
 	var u user.User
-	err := userWithRolesQuery(r.DB()).
+	err := userWithRolesQuery(r.Conn(ctx)).
 		Joins("JOIN user_identities ON user_identities.user_id = users.user_id").
 		Joins(`JOIN clients ON clients.identifier = ?
 			AND clients.tenant_id = user_identities.tenant_id
@@ -204,13 +184,9 @@ func newOAuthUserIdentityRepo(db *gorm.DB) oauth.UserIdentityRepository {
 	return &oauthUserIdentityRepo{database.NewBaseRepository[oauth.UserIdentity](db, "user_identity_uuid", "user_identity_id")}
 }
 
-func (r *oauthUserIdentityRepo) WithTx(tx *gorm.DB) oauth.UserIdentityRepository {
-	return &oauthUserIdentityRepo{r.BaseRepository.WithTx(tx)}
-}
-
 func (r *oauthUserIdentityRepo) FindByUserIDAndClientReachable(ctx context.Context, userID, clientID int64) (*oauth.UserIdentity, error) {
 	var identity oauth.UserIdentity
-	err := clientReachableIdentityQuery(r.DB(), userID, clientID).First(&identity).Error
+	err := clientReachableIdentityQuery(r.Conn(ctx), userID, clientID).First(&identity).Error
 	if err != nil {
 		return nil, firstOrNil(err)
 	}

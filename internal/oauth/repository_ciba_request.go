@@ -15,7 +15,6 @@ import (
 // Client-Initiated Backchannel Authentication requests.
 type OAuthCIBARequestRepository interface {
 	BaseRepositoryMethods[OAuthCIBARequest]
-	WithTx(tx *gorm.DB) OAuthCIBARequestRepository
 	FindByAuthReqIDHash(ctx context.Context, hash string) (*OAuthCIBARequest, error)
 	UpdateStatus(ctx context.Context, id int64, status string) error
 	// ConsumeApproved atomically spends an approved request so its auth_req_id
@@ -39,17 +38,11 @@ func NewOAuthCIBARequestRepository(db *gorm.DB) OAuthCIBARequestRepository {
 	}
 }
 
-func (r *oauthCIBARequestRepository) WithTx(tx *gorm.DB) OAuthCIBARequestRepository {
-	return &oauthCIBARequestRepository{
-		BaseRepository: r.BaseRepository.WithTx(tx),
-	}
-}
-
 // FindByAuthReqIDHash looks up a CIBA request by the SHA-256 hash of the
 // auth_req_id. Returns nil, nil when not found.
 func (r *oauthCIBARequestRepository) FindByAuthReqIDHash(ctx context.Context, hash string) (*OAuthCIBARequest, error) {
 	var req OAuthCIBARequest
-	err := r.DB().WithContext(ctx).
+	err := r.Conn(ctx).
 		Preload("Client").
 		Preload("Client.Tenant").
 		Where("auth_req_id_hash = ?", hash).
@@ -66,7 +59,7 @@ func (r *oauthCIBARequestRepository) FindByAuthReqIDHash(ctx context.Context, ha
 // UpdateStatus moves a still-pending CIBA request to status (denied, expired).
 // Returns apperror.Conflict when it is no longer pending (DAT-005).
 func (r *oauthCIBARequestRepository) UpdateStatus(ctx context.Context, id int64, status string) error {
-	result := r.DB().WithContext(ctx).Model(&OAuthCIBARequest{}).
+	result := r.Conn(ctx).Model(&OAuthCIBARequest{}).
 		Where("oauth_ciba_request_id = ? AND status = ?", id, CIBAStatusPending).
 		Update("status", status)
 	if result.Error != nil {
@@ -88,7 +81,7 @@ func (r *oauthCIBARequestRepository) UpdateStatus(ctx context.Context, id int64,
 // means "no longer redeemable", and ExchangeToken already maps it to the RFC's
 // expired_token response.
 func (r *oauthCIBARequestRepository) ConsumeApproved(ctx context.Context, id int64) error {
-	result := r.DB().WithContext(ctx).Model(&OAuthCIBARequest{}).
+	result := r.Conn(ctx).Model(&OAuthCIBARequest{}).
 		Where("oauth_ciba_request_id = ? AND status = ?", id, CIBAStatusApproved).
 		Update("status", CIBAStatusExpired)
 	if result.Error != nil {
@@ -120,7 +113,7 @@ func (r *oauthCIBARequestRepository) UpdateApprovalContext(ctx context.Context, 
 	// Only a pending, unexpired request can be approved: a redeemed one is
 	// 'expired', and approving it again would let the client poll a second
 	// token (DAT-005).
-	result := r.DB().WithContext(ctx).Model(&OAuthCIBARequest{}).
+	result := r.Conn(ctx).Model(&OAuthCIBARequest{}).
 		Where("oauth_ciba_request_id = ? AND status = ? AND expires_at > ?", id, CIBAStatusPending, time.Now()).
 		Updates(updates)
 	if result.Error != nil {
@@ -135,7 +128,7 @@ func (r *oauthCIBARequestRepository) UpdateApprovalContext(ctx context.Context, 
 // UpdateLastPollAt records when the client last polled.
 func (r *oauthCIBARequestRepository) UpdateLastPollAt(ctx context.Context, id int64) error {
 	now := time.Now()
-	return r.DB().WithContext(ctx).Model(&OAuthCIBARequest{}).
+	return r.Conn(ctx).Model(&OAuthCIBARequest{}).
 		Where("oauth_ciba_request_id = ?", id).
 		Update("last_poll_at", now).Error
 }
@@ -143,7 +136,7 @@ func (r *oauthCIBARequestRepository) UpdateLastPollAt(ctx context.Context, id in
 // MarkNotificationSent sets the notification_sent_at timestamp.
 func (r *oauthCIBARequestRepository) MarkNotificationSent(ctx context.Context, id int64) error {
 	now := time.Now()
-	return r.DB().WithContext(ctx).Model(&OAuthCIBARequest{}).
+	return r.Conn(ctx).Model(&OAuthCIBARequest{}).
 		Where("oauth_ciba_request_id = ?", id).
 		Update("notification_sent_at", now).Error
 }
@@ -152,6 +145,6 @@ func (r *oauthCIBARequestRepository) MarkNotificationSent(ctx context.Context, i
 func (r *oauthCIBARequestRepository) DeleteExpired(ctx context.Context, before time.Time) (int64, error) {
 	// Hard delete in bounded batches: GORM drops LIMIT on a Postgres DELETE,
 	// and on soft-delete models it only set deleted_at, so rows stayed (DAT-008).
-	return database.DeleteInBatches(r.DB().WithContext(ctx), &OAuthCIBARequest{}, "oauth_ciba_request_id", database.CleanupBatchSize,
+	return database.DeleteInBatches(r.Conn(ctx), &OAuthCIBARequest{}, "oauth_ciba_request_id", database.CleanupBatchSize,
 		"expires_at < ?", before)
 }

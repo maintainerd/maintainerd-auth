@@ -36,12 +36,12 @@ func TestPartitionDropCutoff_UsesLongestTenantRetention(t *testing.T) {
 	now := time.Date(2030, 1, 1, 0, 0, 0, 0, time.UTC)
 
 	mock.ExpectQuery(`SELECT COALESCE\(MAX`).WillReturnRows(sqlmock.NewRows([]string{"max"}).AddRow(3650))
-	cutoff, err := partitionDropCutoff(context.Background(), db, now, DefaultRetentionPeriod)
+	cutoff, err := NewPartitionStore(db).PartitionDropCutoff(context.Background(), now, DefaultRetentionPeriod)
 	require.NoError(t, err)
 	assert.Equal(t, now.Add(-3650*24*time.Hour), cutoff, "a 10-year tenant keeps its partitions")
 
 	mock.ExpectQuery(`SELECT COALESCE\(MAX`).WillReturnRows(sqlmock.NewRows([]string{"max"}).AddRow(90))
-	cutoff, err = partitionDropCutoff(context.Background(), db, now, DefaultRetentionPeriod)
+	cutoff, err = NewPartitionStore(db).PartitionDropCutoff(context.Background(), now, DefaultRetentionPeriod)
 	require.NoError(t, err)
 	assert.Equal(t, now.Add(-DefaultRetentionPeriod), cutoff, "never shorter than the default")
 	assert.NoError(t, mock.ExpectationsWereMet())

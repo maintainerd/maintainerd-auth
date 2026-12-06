@@ -11,7 +11,7 @@ import (
 )
 
 func TestTenantRetentionRunner(t *testing.T) {
-	t.Run("nil db returns", func(t *testing.T) {
+	t.Run("nil purger returns", func(t *testing.T) {
 		StartRetentionRunner(context.Background(), nil, 0, 0)
 	})
 
@@ -21,7 +21,7 @@ func TestTenantRetentionRunner(t *testing.T) {
 		ctx, cancel := context.WithCancel(context.Background())
 		cancel()
 
-		StartRetentionRunner(ctx, db, 0, 0)
+		StartRetentionRunner(ctx, NewRetentionStore(db), 0, 0)
 
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -35,7 +35,7 @@ func TestTenantRetentionRunner(t *testing.T) {
 		// Expired slug tombstones are pruned (MTN-018).
 		mock.ExpectExec(`DELETE FROM tenant_slug_history WHERE released_at < \$1`).WillReturnResult(sqlmock.NewResult(0, 1))
 
-		runTenantRetention(context.Background(), db, time.Hour)
+		runTenantRetention(context.Background(), NewRetentionStore(db), time.Hour)
 
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -48,7 +48,7 @@ func TestTenantRetentionRunner(t *testing.T) {
 		ticks := make(chan time.Time)
 		done := make(chan struct{})
 		go func() {
-			runTenantRetentionLoop(ctx, db, time.Hour, ticks)
+			runTenantRetentionLoop(ctx, NewRetentionStore(db), time.Hour, ticks)
 			close(done)
 		}()
 
@@ -66,7 +66,7 @@ func TestTenantRetentionRunner(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectQuery(`SELECT "tenant_id" FROM "tenants"`).WillReturnError(assert.AnError)
 
-		runTenantRetention(context.Background(), db, time.Hour)
+		runTenantRetention(context.Background(), NewRetentionStore(db), time.Hour)
 
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})

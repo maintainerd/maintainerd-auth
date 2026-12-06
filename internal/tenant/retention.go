@@ -13,8 +13,19 @@ const (
 	DefaultTenantRetentionInterval = 24 * time.Hour
 )
 
-func StartRetentionRunner(ctx context.Context, db *gorm.DB, retentionPeriod, interval time.Duration) {
-	if db == nil {
+// RetentionPurger is what the tenant retention runner needs; the runner takes
+// it instead of a *gorm.DB (ARC-014).
+type RetentionPurger interface {
+	// ExpiredTenantIDs lists the non-system tenants soft-deleted before cutoff.
+	ExpiredTenantIDs(ctx context.Context, cutoff time.Time) ([]int64, error)
+	// PurgeTenant hard-deletes one tenant, cascading to its tenant-scoped rows.
+	PurgeTenant(ctx context.Context, tenantID int64) error
+	// PruneSlugHistory frees the slugs released before releasedBefore.
+	PruneSlugHistory(ctx context.Context, releasedBefore time.Time) error
+}
+
+func StartRetentionRunner(ctx context.Context, purger RetentionPurger, retentionPeriod, interval time.Duration) {
+	if purger == nil {
 		return
 	}
 	if retentionPeriod <= 0 {
@@ -24,21 +35,59 @@ func StartRetentionRunner(ctx context.Context, db *gorm.DB, retentionPeriod, int
 		interval = DefaultTenantRetentionInterval
 	}
 
-	runTenantRetention(ctx, db, retentionPeriod)
+	runTenantRetention(ctx, purger, retentionPeriod)
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
-	runTenantRetentionLoop(ctx, db, retentionPeriod, ticker.C)
+	runTenantRetentionLoop(ctx, purger, retentionPeriod, ticker.C)
 }
 
-func runTenantRetentionLoop(ctx context.Context, db *gorm.DB, retentionPeriod time.Duration, ticks <-chan time.Time) {
+func runTenantRetentionLoop(ctx context.Context, purger RetentionPurger, retentionPeriod time.Duration, ticks <-chan time.Time) {
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case <-ticks:
-			runTenantRetention(ctx, db, retentionPeriod)
+			runTenantRetention(ctx, purger, retentionPeriod)
 		}
 	}
+}
+
+func runTenantRetention(ctx context.Context, purger RetentionPurger, retentionPeriod time.Duration) {
+	cutoff := time.Now().Add(-retentionPeriod)
+
+	// Each tenant gets its own transaction so one that cannot be purged does not
+	// keep every other expired tenant (and its users' PII) forever (DAT-006).
+	ids, err := purger.ExpiredTenantIDs(ctx, cutoff)
+	if err != nil {
+		slog.Error("tenant retention purge failed", "error", err)
+		return
+	}
+	var purged int
+	for _, id := range ids {
+		if err := purger.PurgeTenant(ctx, id); err != nil {
+			slog.Error("tenant retention purge failed", "tenant_id", id, "error", err)
+			continue
+		}
+		purged++
+	}
+	if purged > 0 {
+		slog.Info("tenant retention purged deleted tenants", "count", purged)
+	}
+	// Released slugs past their reservation are free again (MTN-018).
+	if err := purger.PruneSlugHistory(ctx, time.Now().Add(-SlugReservationPeriod)); err != nil {
+		slog.Error("tenant slug history prune failed", "error", err)
+	}
+}
+
+// RetentionStore is the database side of tenant retention. The composition
+// root builds it from the pool and hands it to the runner as a RetentionPurger.
+type RetentionStore struct {
+	db *gorm.DB
+}
+
+// NewRetentionStore returns a RetentionStore over db.
+func NewRetentionStore(db *gorm.DB) *RetentionStore {
+	return &RetentionStore{db: db}
 }
 
 // purgeGUCs are the transaction-local flags that let a tenant purge cascade
@@ -51,43 +100,28 @@ var purgeGUCs = []string{
 	"maintainerd.allow_oauth_token_exchange_delete",
 }
 
-func runTenantRetention(ctx context.Context, db *gorm.DB, retentionPeriod time.Duration) {
-	cutoff := time.Now().Add(-retentionPeriod)
-
-	// The physical purge hard-deletes the tenant row, which cascades ON DELETE to
-	// every tenant-scoped table, including the append-only ones whose triggers
-	// block it unless the purge GUCs are set. Each tenant gets its own
-	// transaction so one that cannot be purged does not keep every other expired
-	// tenant (and its users' PII) forever (DAT-006).
+func (s *RetentionStore) ExpiredTenantIDs(ctx context.Context, cutoff time.Time) ([]int64, error) {
 	var ids []int64
-	if err := db.WithContext(ctx).Unscoped().Model(&Tenant{}).
+	err := s.db.WithContext(ctx).Unscoped().Model(&Tenant{}).
 		Where("deleted_at IS NOT NULL AND deleted_at < ? AND is_system = false", cutoff).
-		Pluck("tenant_id", &ids).Error; err != nil {
-		slog.Error("tenant retention purge failed", "error", err)
-		return
-	}
-	var purged int
-	for _, id := range ids {
-		err := db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-			for _, guc := range purgeGUCs {
-				if err := tx.Exec("SELECT set_config(?, 'tenant_delete', true)", guc).Error; err != nil {
-					return err
-				}
+		Pluck("tenant_id", &ids).Error
+	return ids, err
+}
+
+// PurgeTenant hard-deletes the tenant row, which cascades ON DELETE to every
+// tenant-scoped table, including the append-only ones whose triggers block it
+// unless the purge GUCs are set in the same transaction.
+func (s *RetentionStore) PurgeTenant(ctx context.Context, tenantID int64) error {
+	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		for _, guc := range purgeGUCs {
+			if err := tx.Exec("SELECT set_config(?, 'tenant_delete', true)", guc).Error; err != nil {
+				return err
 			}
-			return tx.Unscoped().Where("tenant_id = ? AND is_system = false", id).Delete(&Tenant{}).Error
-		})
-		if err != nil {
-			slog.Error("tenant retention purge failed", "tenant_id", id, "error", err)
-			continue
 		}
-		purged++
-	}
-	if purged > 0 {
-		slog.Info("tenant retention purged deleted tenants", "count", purged)
-	}
-	// Released slugs past their reservation are free again (MTN-018).
-	if err := db.WithContext(ctx).Exec(`DELETE FROM tenant_slug_history WHERE released_at < ?`,
-		time.Now().Add(-SlugReservationPeriod)).Error; err != nil {
-		slog.Error("tenant slug history prune failed", "error", err)
-	}
+		return tx.Unscoped().Where("tenant_id = ? AND is_system = false", tenantID).Delete(&Tenant{}).Error
+	})
+}
+
+func (s *RetentionStore) PruneSlugHistory(ctx context.Context, releasedBefore time.Time) error {
+	return s.db.WithContext(ctx).Exec(`DELETE FROM tenant_slug_history WHERE released_at < ?`, releasedBefore).Error
 }

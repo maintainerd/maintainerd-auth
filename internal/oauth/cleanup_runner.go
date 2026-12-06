@@ -13,8 +13,22 @@ import (
 // cleanupLockKey is the advisory lock that keeps cleanup on one replica.
 const cleanupLockKey int64 = 0x6d61696e74636c6e // "maintcln"
 
-// oauthExpiredRowPurges are the purges of oauth's own short-lived tables.
-func oauthExpiredRowPurges(db *gorm.DB) []database.ExpiredRowPurge {
+// CleanupLock runs fn only on the replica that wins the cleanup lock; it
+// reports whether fn ran.
+type CleanupLock func(ctx context.Context, fn func()) (bool, error)
+
+// NewCleanupLock is the advisory lock that keeps cleanup on one replica
+// (DAT-008), built by the composition root so the runner takes no *gorm.DB.
+func NewCleanupLock(db *gorm.DB) CleanupLock {
+	return func(ctx context.Context, fn func()) (bool, error) {
+		return database.RunExclusive(ctx, db, cleanupLockKey, fn)
+	}
+}
+
+// ExpiredRowPurges are the purges of oauth's own short-lived tables, each
+// through oauth's own repository. The composition root builds them and hands
+// them to the cleanup runner with the other domains' purges (ARC-004, ARC-014).
+func ExpiredRowPurges(db *gorm.DB) []database.ExpiredRowPurge {
 	authCodeRepo := NewOAuthAuthorizationCodeRepository(db)
 	refreshTokenRepo := NewOAuthRefreshTokenRepository(db)
 	consentChallengeRepo := NewOAuthConsentChallengeRepository(db)
@@ -49,13 +63,11 @@ func oauthExpiredRowPurges(db *gorm.DB) []database.ExpiredRowPurge {
 	}
 }
 
-// StartCleanupRunner deletes expired short-lived rows on every interval until
-// ctx is cancelled: oauth's own tables, then the purges other domains supply
-// from their own repositories through the composition root (ARC-004). It
+// StartCleanupRunner runs purges on every interval until ctx is cancelled,
+// on one replica at a time. The composition root supplies oauth's purges and
+// the other domains', each through the table owner's repository (ARC-004). It
 // blocks; run it in its own goroutine.
-func StartCleanupRunner(ctx context.Context, db *gorm.DB, interval time.Duration, others []database.ExpiredRowPurge) {
-	purges := append(oauthExpiredRowPurges(db), others...)
-
+func StartCleanupRunner(ctx context.Context, lock CleanupLock, interval time.Duration, purges []database.ExpiredRowPurge) {
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
 	for {
@@ -64,7 +76,7 @@ func StartCleanupRunner(ctx context.Context, db *gorm.DB, interval time.Duration
 			return
 		case <-ticker.C:
 			// One replica per tick: N replicas ran every delete N times (DAT-008).
-			ran, err := database.RunExclusive(ctx, db, cleanupLockKey, func() {
+			ran, err := lock(ctx, func() {
 				now := time.Now()
 				for _, p := range purges {
 					n, err := p.Purge(ctx, now)

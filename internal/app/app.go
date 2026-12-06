@@ -131,9 +131,13 @@ type App struct {
 	// every request (ARC-003).
 	TenantRefs shared.TenantRefResolver
 
-	// ExpiredRowPurges are other domains' purges for the oauth cleanup runner,
-	// each through the table owner's repository (ARC-004).
-	ExpiredRowPurges []database.ExpiredRowPurge
+	// Ports cmd/server hands to the background workers, so none of them takes a
+	// *gorm.DB (ARC-014). ExpiredRowPurges are oauth's purges, then the other
+	// domains', each through the table owner's repository (ARC-004).
+	ExpiredRowPurges    []database.ExpiredRowPurge
+	CleanupLock         oauth.CleanupLock
+	AuthEventPartitions *authevent.PartitionStore
+	TenantRetention     tenant.RetentionPurger
 
 	// Event workers NewApp built idle; cmd/server runs them (ARC-014).
 	relay           *event.Relay
@@ -197,10 +201,13 @@ func NewApp(ctx context.Context, db *gorm.DB, redisClient *redis.Client) (*App, 
 	}
 
 	return &App{
-		DB:               db,
-		RedisClient:      redisClient,
-		Cache:            appCache,
-		ExpiredRowPurges: expiredRowPurges(r, db),
+		DB:                  db,
+		RedisClient:         redisClient,
+		Cache:               appCache,
+		ExpiredRowPurges:    expiredRowPurges(r, db),
+		CleanupLock:         oauth.NewCleanupLock(db),
+		AuthEventPartitions: authevent.NewPartitionStore(db),
+		TenantRetention:     tenant.NewRetentionStore(db),
 		// Services
 		ServiceService:                    s.serviceService,
 		APIService:                        s.apiService,

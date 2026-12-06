@@ -61,10 +61,10 @@ func startBackgroundWorkers(ctx context.Context, application *app.App) (wait fun
 
 	// Retention runs periodically and exits when ctx is cancelled.
 	run(func() {
-		retention(ctx, application.AuthEventService, application.DB, authevent.DefaultRetentionPeriod, authevent.DefaultRetentionInterval)
+		retention(ctx, application.AuthEventService, application.AuthEventPartitions, authevent.DefaultRetentionPeriod, authevent.DefaultRetentionInterval)
 	})
 	run(func() {
-		tenantRetention(ctx, application.DB, tenant.DefaultTenantRetentionPeriod, tenant.DefaultTenantRetentionInterval)
+		tenantRetention(ctx, application.TenantRetention, tenant.DefaultTenantRetentionPeriod, tenant.DefaultTenantRetentionInterval)
 	})
 	// Audit/history tables age out by each tenant's audit retention (DAT-010).
 	run(func() { history(ctx, application.DB, auditlog.DefaultHistoryRetentionInterval) })
@@ -72,7 +72,7 @@ func startBackgroundWorkers(ctx context.Context, application *app.App) (wait fun
 	// Ephemeral-row cleanup runs at 5-minute intervals to prevent unbounded
 	// growth of short-lived tables (OAuth codes, tokens, challenges, OTPs,
 	// broker sessions, etc.).
-	run(func() { cleanup(ctx, application.DB, 5*time.Minute, application.ExpiredRowPurges) })
+	run(func() { cleanup(ctx, application.CleanupLock, 5*time.Minute, application.ExpiredRowPurges) })
 
 	// GDPR Article 17 erasure worker: anonymizes users whose erasure request is
 	// due and not under legal hold. Distinct from the DELETE-expired cleanup jobs
@@ -81,15 +81,15 @@ func startBackgroundWorkers(ctx context.Context, application *app.App) (wait fun
 
 	// auth_events has no DEFAULT partition, so the current month is ensured
 	// before anything serves; the manager then pre-creates the next months daily.
-	if err := authevent.EnsurePartitions(ctx, application.DB); err != nil {
+	if err := application.AuthEventPartitions.EnsurePartitions(ctx); err != nil {
 		slog.Warn("partition manager: initial ensure failed", "err", err)
 	}
-	run(func() { partitions(ctx, application.DB, 24*time.Hour) })
+	run(func() { partitions(ctx, application.AuthEventPartitions, 24*time.Hour) })
 
 	// Every replica reloads the shared signing-key set, so a key rotated, retired
 	// or marked compromised on one replica takes effect on all of them. Rotation
 	// itself is manual (POST /oauth/signing-keys/rotate); nothing rotates on a timer.
-	run(func() { keySync(ctx, application.DB, oauth.SigningKeySyncInterval) })
+	run(func() { keySync(ctx, application.KeyRotationService, oauth.SigningKeySyncInterval) })
 
 	secretRefreshPeriod := time.Duration(config.SecretRefreshPeriodSeconds) * time.Second
 	if secretRefreshPeriod <= 0 {

@@ -45,6 +45,10 @@ type KeyRotationService interface {
 	// within SigningKeySyncInterval, accepting that live tokens signed with it
 	// break. If it was signing, a fresh key is rotated in to replace it.
 	MarkCompromised(ctx context.Context, kid string) error
+
+	// SyncKeys makes this process's key set equal the shared active rows, so a
+	// change made on another replica takes effect here.
+	SyncKeys(ctx context.Context) error
 }
 
 // SigningKeyResponseDTO is the operator-facing view of a signing key. It
@@ -246,6 +250,10 @@ func (s *keyRotationService) guardNotLastActiveKey(ctx context.Context, kid stri
 		return apperror.NewConflict("refusing to retire the last active signing key; rotate first")
 	}
 	return nil
+}
+
+func (s *keyRotationService) SyncKeys(ctx context.Context) error {
+	return syncSigningKeys(ctx, s.repo)
 }
 
 func (s *keyRotationService) ListJWKS(ctx context.Context, tenantID int64) ([]JWKKeyDTO, error) {

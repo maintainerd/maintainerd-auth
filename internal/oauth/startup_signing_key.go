@@ -62,13 +62,18 @@ func InitSigningKeys(ctx context.Context, db *gorm.DB) error {
 	return nil
 }
 
+// SigningKeySyncer is what the signing-key sync worker needs; KeyRotationService
+// satisfies it, so the worker takes no *gorm.DB (ARC-014).
+type SigningKeySyncer interface {
+	SyncKeys(ctx context.Context) error
+}
+
 // StartSigningKeySync reloads the key set every period until ctx is cancelled.
-func StartSigningKeySync(ctx context.Context, db *gorm.DB, period time.Duration) {
-	if db == nil {
-		slog.ErrorContext(ctx, "signing key sync: no database handle; keys changed on other replicas are not picked up")
+func StartSigningKeySync(ctx context.Context, keys SigningKeySyncer, period time.Duration) {
+	if keys == nil {
+		slog.ErrorContext(ctx, "signing key sync: no key service; keys changed on other replicas are not picked up")
 		return
 	}
-	repo := NewSigningKeyRepository(db)
 	ticker := time.NewTicker(period)
 	defer ticker.Stop()
 	for {
@@ -76,7 +81,7 @@ func StartSigningKeySync(ctx context.Context, db *gorm.DB, period time.Duration)
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			if err := syncSigningKeys(ctx, repo); err != nil {
+			if err := keys.SyncKeys(ctx); err != nil {
 				slog.ErrorContext(ctx, "signing key sync failed", "error", err)
 			}
 		}

@@ -4,8 +4,6 @@ import (
 	"context"
 	"log/slog"
 	"time"
-
-	"gorm.io/gorm"
 )
 
 const (
@@ -30,7 +28,7 @@ type auditConfigRetentionDeleter interface {
 // StartRetentionRunner starts a background goroutine that periodically deletes
 // auth events older than the configured retention period. It respects context
 // cancellation for graceful shutdown.
-func StartRetentionRunner(ctx context.Context, deleter RetentionDeleter, db *gorm.DB, retention, interval time.Duration) {
+func StartRetentionRunner(ctx context.Context, deleter RetentionDeleter, partitions PartitionDropper, retention, interval time.Duration) {
 	if retention <= 0 {
 		retention = DefaultRetentionPeriod
 	}
@@ -66,12 +64,12 @@ func StartRetentionRunner(ctx context.Context, deleter RetentionDeleter, db *gor
 			// A partition is dropped only when every tenant's retention allows
 			// it: a fixed global cutoff dropped the history of tenants that keep
 			// events longer than the default (PLT-009).
-			cutoffForPartitions, err := partitionDropCutoff(ctx, db, now, retention)
+			cutoffForPartitions, err := partitions.PartitionDropCutoff(ctx, now, retention)
 			if err != nil {
 				slog.Error("retention: cannot read tenant retention; not dropping partitions", "error", err)
 				continue
 			}
-			dropped, err := DropExpiredPartitions(ctx, db, cutoffForPartitions)
+			dropped, err := partitions.DropExpiredPartitions(ctx, cutoffForPartitions)
 			if err != nil {
 				slog.Error("retention: failed to drop expired partitions", "error", err)
 			} else if dropped > 0 {
@@ -90,22 +88,4 @@ func deleteExpiredAuthEvents(ctx context.Context, deleter RetentionDeleter, now 
 	cutoff := now.Add(-retention)
 	count, err := deleter.DeleteOlderThan(ctx, cutoff)
 	return count, cutoff, err
-}
-
-// partitionDropCutoff is now minus the longest retention any tenant configured
-// (audit_config.retention_days), and never less than the default retention.
-func partitionDropCutoff(ctx context.Context, db *gorm.DB, now time.Time, retention time.Duration) (time.Time, error) {
-	var maxDays int64
-	if db != nil {
-		if err := db.WithContext(ctx).Raw(`
-			SELECT COALESCE(MAX(CASE WHEN audit_config->>'retention_days' ~ '^[0-9]{1,5}$'
-				THEN (audit_config->>'retention_days')::integer END), 0)
-			FROM tenant_settings`).Scan(&maxDays).Error; err != nil {
-			return time.Time{}, err
-		}
-	}
-	if longest := time.Duration(maxDays) * 24 * time.Hour; longest > retention {
-		retention = longest
-	}
-	return now.Add(-retention), nil
 }

@@ -8,7 +8,6 @@ import (
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"gorm.io/gorm"
 
 	"github.com/maintainerd/maintainerd-auth/internal/event"
 )
@@ -19,7 +18,7 @@ type recordingEvents struct {
 	events []*event.IntegrationEvent
 }
 
-func (r *recordingEvents) Emit(_ context.Context, _ *gorm.DB, e *event.IntegrationEvent) (*event.IntegrationEvent, error) {
+func (r *recordingEvents) Emit(_ context.Context, e *event.IntegrationEvent) (*event.IntegrationEvent, error) {
 	*r.log = append(*r.log, fmt.Sprintf("emit %s@%d", e.EventType, e.TenantID))
 	r.events = append(r.events, e)
 	return e, nil
@@ -33,8 +32,8 @@ type recordingUoW struct {
 	log        *[]string
 }
 
-func (u *recordingUoW) Do(_ context.Context, fn func(tx Transaction) error) error {
-	return fn(&recordingTx{directTransaction{tenantRepo: u.repo, tenantMemberRepo: u.memberRepo}, u.log})
+func (u *recordingUoW) Do(ctx context.Context, fn func(ctx context.Context, tx Transaction) error) error {
+	return fn(ctx, &recordingTx{directTransaction{tenantRepo: u.repo, tenantMemberRepo: u.memberRepo}, u.log})
 }
 
 type recordingTx struct {

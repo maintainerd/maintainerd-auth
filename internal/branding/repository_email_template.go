@@ -46,7 +46,7 @@ func NewEmailTemplateRepository(db *gorm.DB) EmailTemplateRepository {
 // FindByUUIDAndTenantID retrieves an email template by UUID and tenant ID
 func (r *emailTemplateRepository) FindByUUIDAndTenantID(ctx context.Context, emailTemplateUUID uuid.UUID, tenantID int64, preloads ...string) (*EmailTemplate, error) {
 	var template EmailTemplate
-	query := r.DB().WithContext(ctx).Where("email_template_uuid = ?", emailTemplateUUID).Scopes(database.TenantScope(tenantID))
+	query := r.Conn(ctx).Where("email_template_uuid = ?", emailTemplateUUID).Scopes(database.TenantScope(tenantID))
 
 	for _, preload := range preloads {
 		query = query.Preload(preload)
@@ -68,7 +68,7 @@ func (r *emailTemplateRepository) FindByUUIDAndTenantID(ctx context.Context, ema
 // template was mailed another tenant's content (TEN-011).
 func (r *emailTemplateRepository) FindByName(ctx context.Context, name string) (*EmailTemplate, error) {
 	var template EmailTemplate
-	err := r.DB().WithContext(ctx).
+	err := r.Conn(ctx).
 		Where("name = ? AND status = ? AND tenant_id = (SELECT tenant_id FROM tenants WHERE is_system = true AND deleted_at IS NULL LIMIT 1)", name, shared.StatusActive).
 		First(&template).Error
 	if err != nil {
@@ -82,7 +82,7 @@ func (r *emailTemplateRepository) FindByName(ctx context.Context, name string) (
 
 func (r *emailTemplateRepository) FindByNameAndTenantID(ctx context.Context, name string, tenantID int64) (*EmailTemplate, error) {
 	var template EmailTemplate
-	err := r.DB().WithContext(ctx).
+	err := r.Conn(ctx).
 		Where("name = ? AND status = ?", name, shared.StatusActive).Scopes(database.TenantScope(tenantID)).
 		First(&template).Error
 	if err != nil {
@@ -100,7 +100,7 @@ func (r *emailTemplateRepository) FindPaginated(ctx context.Context, filter Emai
 		return nil, fmt.Errorf("tenant_id is required")
 	}
 
-	query := r.DB().WithContext(ctx).Model(&EmailTemplate{})
+	query := r.Conn(ctx).Model(&EmailTemplate{})
 
 	// Apply filters
 	query = database.ApplyILike(query, "name", filter.Name)

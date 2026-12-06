@@ -25,7 +25,6 @@ type BrandingRepository interface {
 	DeleteByUUID(ctx context.Context, uuid any) error
 	// UpdateByID writes only the given columns (DAT-013).
 	UpdateByID(ctx context.Context, id any, updatedData any) (*Branding, error)
-	WithTx(tx *gorm.DB) BrandingRepository
 	FindByTenantID(ctx context.Context, tenantID int64) (*Branding, error)
 	FindAllByTenantID(ctx context.Context, tenantID int64) ([]Branding, error)
 	FindActive(ctx context.Context, tenantID int64) (*Branding, error)
@@ -46,13 +45,6 @@ func NewBrandingRepository(db *gorm.DB) BrandingRepository {
 	}
 }
 
-// WithTx returns a copy of the repository bound to the supplied transaction.
-func (r *brandingRepository) WithTx(tx *gorm.DB) BrandingRepository {
-	return &brandingRepository{
-		BaseRepository: r.BaseRepository.WithTx(tx),
-	}
-}
-
 // FindByTenantID retrieves the FIRST branding record for a tenant. Returns
 // nil, nil when no record exists.
 // brandingPublicColumns is every column except logo_data — the theming read
@@ -65,7 +57,7 @@ var brandingPublicColumns = []string{
 
 func (r *brandingRepository) FindPublicByID(ctx context.Context, id int64) (*Branding, error) {
 	var b Branding
-	err := r.DB().WithContext(ctx).Select(brandingPublicColumns).Where("branding_id = ?", id).First(&b).Error
+	err := r.Conn(ctx).Select(brandingPublicColumns).Where("branding_id = ?", id).First(&b).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, nil
 	}
@@ -77,7 +69,7 @@ func (r *brandingRepository) FindPublicByID(ctx context.Context, id int64) (*Bra
 
 func (r *brandingRepository) FindByTenantID(ctx context.Context, tenantID int64) (*Branding, error) {
 	var branding Branding
-	err := r.DB().WithContext(ctx).Scopes(database.TenantScope(tenantID)).First(&branding).Error
+	err := r.Conn(ctx).Scopes(database.TenantScope(tenantID)).First(&branding).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, nil
@@ -91,7 +83,7 @@ func (r *brandingRepository) FindByTenantID(ctx context.Context, tenantID int64)
 // first, then newest. Used by the admin branding list.
 func (r *brandingRepository) FindAllByTenantID(ctx context.Context, tenantID int64) ([]Branding, error) {
 	var brandings []Branding
-	err := r.DB().WithContext(ctx).
+	err := r.Conn(ctx).
 		Where("deleted_at IS NULL").Scopes(database.TenantScope(tenantID)).
 		Order("is_system DESC, created_at ASC").
 		Find(&brandings).Error
@@ -106,7 +98,7 @@ func (r *brandingRepository) FindActive(ctx context.Context, tenantID int64) (*B
 		return r.FindSystemDefault(ctx)
 	}
 	var b Branding
-	err := r.DB().WithContext(ctx).
+	err := r.Conn(ctx).
 		Where("is_active = ? AND deleted_at IS NULL", true).Scopes(database.TenantScope(tenantID)).
 		First(&b).Error
 	if err == nil {
@@ -120,7 +112,7 @@ func (r *brandingRepository) FindActive(ctx context.Context, tenantID int64) (*B
 
 func (r *brandingRepository) FindSystemDefault(ctx context.Context) (*Branding, error) {
 	var b Branding
-	err := r.DB().WithContext(ctx).
+	err := r.Conn(ctx).
 		Where("is_system = true AND is_active = true AND deleted_at IS NULL").
 		First(&b).Error
 	if err != nil {
@@ -135,7 +127,7 @@ func (r *brandingRepository) FindSystemDefault(ctx context.Context) (*Branding, 
 // FindSystem returns the immutable system branding record.
 func (r *brandingRepository) FindSystem(ctx context.Context, tenantID int64) (*Branding, error) {
 	var b Branding
-	err := r.DB().WithContext(ctx).
+	err := r.Conn(ctx).
 		Where("is_system = ? AND deleted_at IS NULL", true).Scopes(database.TenantScope(tenantID)).
 		First(&b).Error
 	if err != nil {
@@ -151,7 +143,7 @@ func (r *brandingRepository) FindSystem(ctx context.Context, tenantID int64) (*B
 // tenant (including system records) so a different one can become active —
 // system themes (e.g. light/dark) are switchable, just not deletable.
 func (r *brandingRepository) DeactivateAll(ctx context.Context, tenantID int64) error {
-	return r.DB().WithContext(ctx).
+	return r.Conn(ctx).
 		Model(&Branding{}).
 		Scopes(database.TenantScope(tenantID)).
 		Update("is_active", false).Error

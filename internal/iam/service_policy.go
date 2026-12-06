@@ -374,8 +374,6 @@ func (s *policyService) Create(ctx context.Context, tenantID int64, name string,
 
 	var res *PolicyServiceDataResult
 	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
-		tx := database.Conn(txCtx, s.db)
-
 		// Check if policy with same name and version already exists
 		existingPolicy, err := s.policyRepo.FindByNameAndVersion(txCtx, name, version, tenantID)
 		if err != nil {
@@ -406,7 +404,7 @@ func (s *policyService) Create(ctx context.Context, tenantID int64, name string,
 
 		// Emit policy.created integration event inside the transaction
 		if s.eventService != nil {
-			if _, emitErr := s.eventService.Emit(txCtx, tx, event.NewIntegrationEvent(
+			if _, emitErr := s.eventService.Emit(txCtx, event.NewIntegrationEvent(
 				event.EventTypePolicyCreated, 1, tenantID,
 			).SetSubject(&createdPolicy.PolicyUUID, "policy")); emitErr != nil {
 				return emitErr
@@ -454,8 +452,6 @@ func (s *policyService) Update(ctx context.Context, policyUUID uuid.UUID, tenant
 
 	var res *PolicyServiceDataResult
 	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
-		tx := database.Conn(txCtx, s.db)
-
 		// Check if policy exists and belongs to tenant
 		policy, err := s.policyRepo.FindByUUIDAndTenantID(txCtx, policyUUID, tenantID)
 		if err != nil {
@@ -555,7 +551,7 @@ func (s *policyService) Update(ctx context.Context, policyUUID uuid.UUID, tenant
 
 		// Emit policy.updated integration event inside the transaction
 		if s.eventService != nil && len(changed) > 0 {
-			if _, emitErr := s.eventService.Emit(txCtx, tx, event.NewIntegrationEvent(
+			if _, emitErr := s.eventService.Emit(txCtx, event.NewIntegrationEvent(
 				event.EventTypeIAMPolicyUpdated, 1, tenantID,
 			).SetSubject(&updatedPolicy.PolicyUUID, "policy").
 				SetChangedFields(changed...)); emitErr != nil {
@@ -632,8 +628,6 @@ func (s *policyService) SetStatusByUUID(ctx context.Context, policyUUID uuid.UUI
 	var updatedPolicy *Policy
 
 	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
-		tx := database.Conn(txCtx, s.db)
-
 		// Check if policy exists and belongs to tenant
 		policy, err := s.policyRepo.FindByUUIDAndTenantID(txCtx, policyUUID, tenantID)
 		if err != nil {
@@ -672,7 +666,7 @@ func (s *policyService) SetStatusByUUID(ctx context.Context, policyUUID uuid.UUI
 		// the revocation path, the change downstream bundle consumers most need to
 		// hear about — was invisible to both the outbox and the audit trail.
 		if s.eventService != nil && statusChanged {
-			if _, emitErr := s.eventService.Emit(txCtx, tx, event.NewIntegrationEvent(
+			if _, emitErr := s.eventService.Emit(txCtx, event.NewIntegrationEvent(
 				event.EventTypeIAMPolicyUpdated, 1, tenantID,
 			).SetSubject(&updatedPolicy.PolicyUUID, "policy").
 				SetChangedFields("status")); emitErr != nil {
@@ -720,8 +714,6 @@ func (s *policyService) DeleteByUUID(ctx context.Context, policyUUID uuid.UUID, 
 	var deletedPolicy *Policy
 
 	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
-		tx := database.Conn(txCtx, s.db)
-
 		// Check if policy exists and belongs to tenant
 		policy, err := s.policyRepo.FindByUUIDAndTenantID(txCtx, policyUUID, tenantID)
 		if err != nil {
@@ -744,7 +736,7 @@ func (s *policyService) DeleteByUUID(ctx context.Context, policyUUID uuid.UUID, 
 		}
 
 		if s.eventService != nil {
-			if _, emitErr := s.eventService.Emit(txCtx, tx, event.NewIntegrationEvent(
+			if _, emitErr := s.eventService.Emit(txCtx, event.NewIntegrationEvent(
 				event.EventTypePolicyDeleted, 1, tenantID,
 			).SetSubject(&policy.PolicyUUID, "policy")); emitErr != nil {
 				return emitErr

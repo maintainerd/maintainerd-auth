@@ -657,7 +657,7 @@ func (s *clientService) Create(ctx context.Context, tenantID int64, name string,
 			return err
 		}
 		if s.eventService != nil {
-			if _, emitErr := s.eventService.Emit(txCtx, tx, event.NewIntegrationEvent(
+			if _, emitErr := s.eventService.Emit(txCtx, event.NewIntegrationEvent(
 				event.EventTypeClientCreated, 1, tenantID,
 			).SetActor(capturedActorID).SetSubject(&createdClient.ClientUUID, "client")); emitErr != nil {
 				return emitErr
@@ -960,7 +960,7 @@ func (s *clientService) Update(ctx context.Context, ClientUUID uuid.UUID, tenant
 		updatedClient = Client
 
 		if s.eventService != nil {
-			if _, emitErr := s.eventService.Emit(txCtx, tx, event.NewIntegrationEvent(
+			if _, emitErr := s.eventService.Emit(txCtx, event.NewIntegrationEvent(
 				event.EventTypeClientUpdated, 1, tenantID,
 			).SetActor(capturedActorID).SetSubject(&updatedClient.ClientUUID, "client")); emitErr != nil {
 				return emitErr
@@ -1006,8 +1006,6 @@ func (s *clientService) SetStatusByUUID(ctx context.Context, ClientUUID uuid.UUI
 	var capturedActorID int64
 
 	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
-		tx := database.Conn(txCtx, s.db)
-
 		// Get auth client
 		Client, err := s.clientRepo.FindByUUIDAndTenantIDForUpdate(txCtx, ClientUUID, tenantID)
 		if err != nil || Client == nil {
@@ -1046,7 +1044,7 @@ func (s *clientService) SetStatusByUUID(ctx context.Context, ClientUUID uuid.UUI
 		updatedClient = Client
 
 		if s.eventService != nil {
-			if _, emitErr := s.eventService.Emit(txCtx, tx, event.NewIntegrationEvent(
+			if _, emitErr := s.eventService.Emit(txCtx, event.NewIntegrationEvent(
 				event.EventTypeClientStatusChanged, 1, tenantID,
 			).SetActor(&capturedActorID).SetSubject(&updatedClient.ClientUUID, "client").
 				SetChangedFields("status")); emitErr != nil {
@@ -1158,7 +1156,7 @@ func (s *clientService) DeleteByUUID(ctx context.Context, ClientUUID uuid.UUID, 
 		deletedClient = Client
 
 		if s.eventService != nil {
-			if _, emitErr := s.eventService.Emit(txCtx, tx, event.NewIntegrationEvent(
+			if _, emitErr := s.eventService.Emit(txCtx, event.NewIntegrationEvent(
 				event.EventTypeClientDeleted, 1, tenantID,
 			).SetSubject(&Client.ClientUUID, "client")); emitErr != nil {
 				return emitErr

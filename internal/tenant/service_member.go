@@ -16,7 +16,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
-	"gorm.io/gorm"
 )
 
 type TenantMemberServiceListFilter struct {
@@ -68,8 +67,8 @@ type TenantMemberService interface {
 	// InviteMember emails an invite to join the tenant with role (MTN-006).
 	InviteMember(ctx context.Context, tenantID int64, email, role string, actorUserID int64) (uuid.UUID, error)
 	// JoinByInvite adds a just-registered account from a membership invite,
-	// inside the registration transaction.
-	JoinByInvite(ctx context.Context, tx *gorm.DB, tenantID, userID int64, role string) error
+	// inside the registration transaction ctx carries.
+	JoinByInvite(ctx context.Context, tenantID, userID int64, role string) error
 }
 
 type tenantMemberService struct {
@@ -170,9 +169,9 @@ func (s *tenantMemberService) Create(ctx context.Context, tenantID int64, userID
 	}
 
 	var created *TenantMember
-	err := s.uow.Do(ctx, func(tx Transaction) error {
+	err := s.uow.Do(ctx, func(txCtx context.Context, tx Transaction) error {
 		var err error
-		created, err = s.addMember(ctx, tx, tenantID, userID, role)
+		created, err = s.addMember(txCtx, tx, tenantID, userID, role)
 		return err
 	})
 	if err != nil {
@@ -253,14 +252,16 @@ func (s *tenantMemberService) addMember(ctx context.Context, tx Transaction, ten
 
 // JoinByInvite makes userID, the account just registered from a membership
 // invite, a member of tenantID with role inside the registration transaction
-// (MTN-006). The accepted invite is the authorization: whoever sent it passed
-// InviteMember's rule.
-func (s *tenantMemberService) JoinByInvite(ctx context.Context, tx *gorm.DB, tenantID, userID int64, role string) error {
+// ctx carries, which the unit of work joins (MTN-006). The accepted invite is
+// the authorization: whoever sent it passed InviteMember's rule.
+func (s *tenantMemberService) JoinByInvite(ctx context.Context, tenantID, userID int64, role string) error {
 	if err := validateMemberRole(role); err != nil {
 		return err
 	}
-	_, err := s.addMember(ctx, &gormTransaction{tx: tx, tenantRepo: s.tenantRepo, tenantMemberRepo: s.tenantMemberRepo}, tenantID, userID, role)
-	return err
+	return s.uow.Do(ctx, func(txCtx context.Context, tx Transaction) error {
+		_, err := s.addMember(txCtx, tx, tenantID, userID, role)
+		return err
+	})
 }
 
 // InviteMember emails an invitation to join tenantID with role (MTN-006). The
@@ -506,7 +507,7 @@ func (s *tenantMemberService) updateRole(ctx context.Context, tenantID int64, te
 	var updated *TenantMember
 	var affected []int64
 	var previousOwner int64 // set by a root-IT reassignment, notified after commit
-	err = s.uow.Do(ctx, func(tx Transaction) error {
+	err = s.uow.Do(ctx, func(txCtx context.Context, tx Transaction) error {
 		repo := tx.TenantMemberRepository()
 		tu, err := repo.FindByTenantMemberUUID(ctx, tenantMemberUUID)
 		if err != nil {
@@ -601,7 +602,7 @@ func (s *tenantMemberService) updateRole(ctx context.Context, tenantID int64, te
 		// the transaction so it commits atomically with the role and super-admin
 		// reassignment.
 		if ownershipTransferred {
-			if err := emitTenantEvent(ctx, s.eventService, tx, tenantID, func(id int64) *event.IntegrationEvent {
+			if err := emitTenantEvent(txCtx, s.eventService, tx, tenantID, func(id int64) *event.IntegrationEvent {
 				if reassigned {
 					payload, _ := json.Marshal(map[string]string{"reason": reason})
 					return event.NewIntegrationEvent(event.EventTypeTenantOwnershipReassigned, 1, id).SetSubject(&updated.TenantMemberUUID, "tenant_member").SetPayload(payload)
@@ -683,7 +684,7 @@ func (s *tenantMemberService) deleteByUUID(ctx context.Context, tenantID int64, 
 		return apperror.NewValidation("cannot remove a tenant owner directly — transfer ownership first")
 	}
 
-	err = s.uow.Do(ctx, func(tx Transaction) error {
+	err = s.uow.Do(ctx, func(txCtx context.Context, tx Transaction) error {
 		repo := tx.TenantMemberRepository()
 		if err := repo.DeleteByUUID(ctx, tenantMemberUUID); err != nil {
 			return err
@@ -694,7 +695,7 @@ func (s *tenantMemberService) deleteByUUID(ctx context.Context, tenantID int64, 
 			}
 		}
 
-		if err := emitTenantEvent(ctx, s.eventService, tx, tenantID, func(id int64) *event.IntegrationEvent {
+		if err := emitTenantEvent(txCtx, s.eventService, tx, tenantID, func(id int64) *event.IntegrationEvent {
 			return event.NewIntegrationEvent(event.EventTypeTenantMemberRemoved, 1, id).SetSubject(&tenantMemberUUID, "tenant_member")
 		}); err != nil {
 			return err

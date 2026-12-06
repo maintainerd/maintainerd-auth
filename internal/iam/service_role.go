@@ -316,8 +316,6 @@ func (s *roleService) Create(ctx context.Context, name string, description strin
 	// Transaction
 	var res *RoleServiceDataResult
 	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
-		tx := database.Conn(txCtx, s.db)
-
 		// Parse tenant UUID
 		tenantUUIDParsed, err := uuid.Parse(tenantUUID)
 		if err != nil {
@@ -382,7 +380,7 @@ func (s *roleService) Create(ctx context.Context, name string, description strin
 
 		// Emit role.created integration event inside the transaction
 		if s.eventService != nil {
-			if _, emitErr := s.eventService.Emit(txCtx, tx, event.NewIntegrationEvent(
+			if _, emitErr := s.eventService.Emit(txCtx, event.NewIntegrationEvent(
 				event.EventTypeRoleCreated, 1, targetTenant.TenantID,
 			).SetActor(capturedActorID).SetSubject(&createdRole.RoleUUID, "role")); emitErr != nil {
 				return emitErr
@@ -437,8 +435,6 @@ func (s *roleService) Update(ctx context.Context, roleUUID uuid.UUID, tenantID i
 	// Transaction
 	var res *RoleServiceDataResult
 	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
-		tx := database.Conn(txCtx, s.db)
-
 		// Find existing role
 		role, err := s.roleRepo.FindByUUID(txCtx, roleUUID, "Tenant")
 		if err != nil {
@@ -524,7 +520,7 @@ func (s *roleService) Update(ctx context.Context, roleUUID uuid.UUID, tenantID i
 
 		// Emit role.updated integration event inside the transaction
 		if s.eventService != nil && len(changed) > 0 {
-			if _, emitErr := s.eventService.Emit(txCtx, tx, event.NewIntegrationEvent(
+			if _, emitErr := s.eventService.Emit(txCtx, event.NewIntegrationEvent(
 				event.EventTypeRoleUpdated, 1, tenantID,
 			).SetActor(capturedActorID).
 				SetSubject(&updatedRole.RoleUUID, "role").
@@ -705,12 +701,11 @@ func (s *roleService) DeleteByUUID(ctx context.Context, roleUUID uuid.UUID, tena
 	// Delete role + emit role.deleted atomically; cache invalidation and the
 	// audit log run after the commit.
 	err = database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
-		tx := database.Conn(txCtx, s.db)
 		if err := s.roleRepo.DeleteByUUID(txCtx, roleUUID); err != nil {
 			return err
 		}
 		if s.eventService != nil {
-			if _, emitErr := s.eventService.Emit(txCtx, tx, event.NewIntegrationEvent(
+			if _, emitErr := s.eventService.Emit(txCtx, event.NewIntegrationEvent(
 				event.EventTypeRoleDeleted, 1, tenantID,
 			).SetActor(&actorUser.UserID).SetSubject(&role.RoleUUID, "role")); emitErr != nil {
 				return emitErr
@@ -812,8 +807,6 @@ func (s *roleService) AddRolePermissions(ctx context.Context, roleUUID uuid.UUID
 
 	// Transaction
 	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
-		tx := database.Conn(txCtx, s.db)
-
 		// Find existing role
 		role, err := s.roleRepo.FindByUUID(txCtx, roleUUID, "Tenant")
 		if err != nil {
@@ -916,7 +909,7 @@ func (s *roleService) AddRolePermissions(ctx context.Context, roleUUID uuid.UUID
 		}
 
 		if s.eventService != nil {
-			if _, emitErr := s.eventService.Emit(txCtx, tx, event.NewIntegrationEvent(
+			if _, emitErr := s.eventService.Emit(txCtx, event.NewIntegrationEvent(
 				event.EventTypeRolePermissionsChanged, 1, tenantID,
 			).SetActor(capturedActorID).SetSubject(&roleWithPermissions.RoleUUID, "role").
 				SetChangedFields("permissions")); emitErr != nil {
@@ -965,8 +958,6 @@ func (s *roleService) RemoveRolePermissions(ctx context.Context, roleUUID uuid.U
 
 	// Transaction
 	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
-		tx := database.Conn(txCtx, s.db)
-
 		// Find existing role
 		role, err := s.roleRepo.FindByUUID(txCtx, roleUUID, "Tenant")
 		if err != nil {
@@ -1048,7 +1039,7 @@ func (s *roleService) RemoveRolePermissions(ctx context.Context, roleUUID uuid.U
 		}
 
 		if s.eventService != nil {
-			if _, emitErr := s.eventService.Emit(txCtx, tx, event.NewIntegrationEvent(
+			if _, emitErr := s.eventService.Emit(txCtx, event.NewIntegrationEvent(
 				event.EventTypeRolePermissionsChanged, 1, tenantID,
 			).SetActor(capturedActorID).SetSubject(&roleWithPermissions.RoleUUID, "role").
 				SetChangedFields("permissions")); emitErr != nil {

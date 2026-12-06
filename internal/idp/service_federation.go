@@ -19,6 +19,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/authn"
 	"github.com/maintainerd/maintainerd-auth/internal/event"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/email"
 	jwtlib "github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
@@ -438,14 +439,15 @@ func (s *federationService) attachResolvedIdentity(ctx context.Context, userID i
 	}
 
 	var created *UserIdentity
-	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+	err = database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
+		tx := database.Conn(txCtx, s.db)
 		c, e := s.userIdentityRepo.WithTx(tx).Create(ctx, identity)
 		if e != nil {
 			return e
 		}
 		created = c
 		if s.eventService != nil {
-			if _, emitErr := s.eventService.Emit(ctx, tx, event.NewIntegrationEvent(
+			if _, emitErr := s.eventService.Emit(txCtx, event.NewIntegrationEvent(
 				event.EventTypeIdentityLinked, 1, idp.TenantID,
 			).SetActor(&userID).SetSubject(&created.UserIdentityUUID, "identity")); emitErr != nil {
 				return emitErr

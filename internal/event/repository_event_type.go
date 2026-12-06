@@ -24,7 +24,6 @@ type EventTypeRepository interface {
 	FindByKeyAndTenantID(ctx context.Context, key string, tenantID int64) (*EventType, error)
 	FindByKeys(ctx context.Context, keys []string) ([]EventType, error)
 	FindByCategory(ctx context.Context, category string) ([]EventType, error)
-	WithTx(tx *gorm.DB) EventTypeRepository
 }
 
 type eventTypeRepository struct {
@@ -37,27 +36,21 @@ func NewEventTypeRepository(db *gorm.DB) EventTypeRepository {
 	}
 }
 
-func (r *eventTypeRepository) WithTx(tx *gorm.DB) EventTypeRepository {
-	return &eventTypeRepository{
-		BaseRepository: r.BaseRepository.WithTx(tx),
-	}
-}
-
 func (r *eventTypeRepository) FindAllActive(ctx context.Context) ([]EventType, error) {
 	var types []EventType
-	err := r.DB().WithContext(ctx).Where("is_active = ?", true).Order("key ASC").Find(&types).Error
+	err := r.Conn(ctx).Where("is_active = ?", true).Order("key ASC").Find(&types).Error
 	return types, err
 }
 
 func (r *eventTypeRepository) FindActiveByTenantID(ctx context.Context, tenantID int64) ([]EventType, error) {
 	var types []EventType
-	err := r.DB().WithContext(ctx).Where("is_active = ?", true).Scopes(database.TenantScope(tenantID)).Order("key ASC").Find(&types).Error
+	err := r.Conn(ctx).Where("is_active = ?", true).Scopes(database.TenantScope(tenantID)).Order("key ASC").Find(&types).Error
 	return types, err
 }
 
 func (r *eventTypeRepository) FindByKey(ctx context.Context, key string) (*EventType, error) {
 	var et EventType
-	err := r.DB().WithContext(ctx).Where("key = ?", key).First(&et).Error
+	err := r.Conn(ctx).Where("key = ?", key).First(&et).Error
 	if err != nil {
 		if err == gorm.ErrRecordNotFound {
 			return nil, nil
@@ -69,7 +62,7 @@ func (r *eventTypeRepository) FindByKey(ctx context.Context, key string) (*Event
 
 func (r *eventTypeRepository) FindByKeyAndTenantID(ctx context.Context, key string, tenantID int64) (*EventType, error) {
 	var et EventType
-	err := r.DB().WithContext(ctx).Where("key = ?", key).Scopes(database.TenantScope(tenantID)).First(&et).Error
+	err := r.Conn(ctx).Where("key = ?", key).Scopes(database.TenantScope(tenantID)).First(&et).Error
 	if err != nil {
 		if err == gorm.ErrRecordNotFound {
 			return nil, nil
@@ -81,12 +74,12 @@ func (r *eventTypeRepository) FindByKeyAndTenantID(ctx context.Context, key stri
 
 func (r *eventTypeRepository) FindByKeys(ctx context.Context, keys []string) ([]EventType, error) {
 	var types []EventType
-	err := r.DB().WithContext(ctx).Where("key IN ?", keys).Find(&types).Error
+	err := r.Conn(ctx).Where("key IN ?", keys).Find(&types).Error
 	return types, err
 }
 
 func (r *eventTypeRepository) FindByCategory(ctx context.Context, category string) ([]EventType, error) {
 	var types []EventType
-	err := r.DB().WithContext(ctx).Where("category = ? AND is_active = ?", category, true).Order("key ASC").Find(&types).Error
+	err := r.Conn(ctx).Where("category = ? AND is_active = ?", category, true).Order("key ASC").Find(&types).Error
 	return types, err
 }

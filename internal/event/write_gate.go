@@ -2,6 +2,7 @@ package event
 
 import (
 	"context"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"log/slog"
 	"sync"
 	"time"
@@ -110,6 +111,9 @@ func (wg *WriteGate) listenInvalidation(ctx context.Context, ch <-chan *redis.Me
 // ShouldEmit checks whether an event of the given type for the given tenant
 // should be written to the outbox.
 func (wg *WriteGate) ShouldEmit(ctx context.Context, eventType string, tenantID int64) bool {
+	// The cache fill is process-wide: it must not join, or abort, the emitting
+	// mutation's transaction.
+	ctx = database.WithoutTx(ctx)
 	if wg.needsRefresh() {
 		wg.refreshActiveTypes(ctx)
 	}

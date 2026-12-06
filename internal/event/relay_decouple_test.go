@@ -8,7 +8,6 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
-	"gorm.io/gorm"
 )
 
 // relayMockOutboxRepo records the per-arm mark calls so the decoupling behaviour
@@ -53,7 +52,6 @@ func (m *relayMockOutboxRepo) DeleteOlderThan(context.Context, time.Time) (int64
 func (m *relayMockOutboxRepo) DeleteBySubjectUUID(context.Context, uuid.UUID) (int64, error) {
 	return 0, nil
 }
-func (m *relayMockOutboxRepo) WithTx(*gorm.DB) OutboxRepository { return m }
 
 // TestRelay_DeliverOne_ArmsAreDecoupled verifies the F6 fix: when the broker arm
 // fails but the webhook arm succeeds, the webhook arm is marked done and the row

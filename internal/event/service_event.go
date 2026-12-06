@@ -7,15 +7,14 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/trace"
-	"gorm.io/gorm"
 )
 
 // EventService emits integration events to the transactional outbox.
 type EventService interface {
-	// Emit writes a new integration event to the outbox inside the given transaction.
+	// Emit writes a new integration event to the outbox inside the transaction
+	// ctx carries (database.RunInTx), so it commits with the caller's mutation.
 	// The write gate is checked before writing. Returns the event if emitted, nil if gated.
-	// Callers must pass a tx that is part of their mutation transaction.
-	Emit(ctx context.Context, tx *gorm.DB, event *IntegrationEvent) (*IntegrationEvent, error)
+	Emit(ctx context.Context, event *IntegrationEvent) (*IntegrationEvent, error)
 }
 
 type eventService struct {
@@ -34,9 +33,9 @@ func NewEventService(
 	}
 }
 
-// Emit writes a new integration event to the outbox inside the given transaction.
-// The write gate is checked first — if the gate is closed, nothing is written.
-func (s *eventService) Emit(ctx context.Context, tx *gorm.DB, event *IntegrationEvent) (*IntegrationEvent, error) {
+// Emit writes a new integration event to the outbox inside the transaction ctx
+// carries. The write gate is checked first — if the gate is closed, nothing is written.
+func (s *eventService) Emit(ctx context.Context, event *IntegrationEvent) (*IntegrationEvent, error) {
 	ctx, span := tracer.Start(ctx, "event.emit")
 	defer span.End()
 	span.SetAttributes(
@@ -59,12 +58,7 @@ func (s *eventService) Emit(ctx context.Context, tx *gorm.DB, event *Integration
 
 	outbox := event.ToOutbox()
 
-	repo := s.outboxRepo
-	if tx != nil {
-		repo = repo.WithTx(tx)
-	}
-
-	created, err := repo.Create(ctx, outbox)
+	created, err := s.outboxRepo.Create(ctx, outbox)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "outbox write failed")

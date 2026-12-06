@@ -3,6 +3,8 @@ package tenant
 import (
 	"context"
 
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
+
 	"gorm.io/gorm"
 )
 
@@ -16,8 +18,10 @@ type Transaction interface {
 }
 
 // UnitOfWork wraps transaction management so services do not depend on GORM.
+// fn's ctx carries the transaction (database.RunInTx), so a write reached
+// through database.Conn, such as an outbox event, commits with it.
 type UnitOfWork interface {
-	Do(ctx context.Context, fn func(tx Transaction) error) error
+	Do(ctx context.Context, fn func(ctx context.Context, tx Transaction) error) error
 }
 
 type directUnitOfWork struct {
@@ -32,8 +36,8 @@ func newDirectUnitOfWork(tenantRepo TenantRepository, tenantMemberRepo TenantMem
 	}
 }
 
-func (u *directUnitOfWork) Do(ctx context.Context, fn func(tx Transaction) error) error {
-	return fn(&directTransaction{
+func (u *directUnitOfWork) Do(ctx context.Context, fn func(ctx context.Context, tx Transaction) error) error {
+	return fn(ctx, &directTransaction{
 		tenantRepo:       u.tenantRepo,
 		tenantMemberRepo: u.tenantMemberRepo,
 	})
@@ -74,19 +78,19 @@ func NewGormUnitOfWork(db *gorm.DB, tenantRepo TenantRepository, tenantMemberRep
 	}
 }
 
-func (u *gormUnitOfWork) Do(ctx context.Context, fn func(tx Transaction) error) error {
+func (u *gormUnitOfWork) Do(ctx context.Context, fn func(ctx context.Context, tx Transaction) error) error {
 	if u == nil || u.db == nil {
 		if u == nil {
-			return fn(&directTransaction{})
+			return fn(ctx, &directTransaction{})
 		}
-		return fn(&directTransaction{
+		return fn(ctx, &directTransaction{
 			tenantRepo:       u.tenantRepo,
 			tenantMemberRepo: u.tenantMemberRepo,
 		})
 	}
-	return u.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		return fn(&gormTransaction{
-			tx:               tx,
+	return database.RunInTx(ctx, u.db, func(txCtx context.Context) error {
+		return fn(txCtx, &gormTransaction{
+			tx:               database.Conn(txCtx, u.db),
 			tenantRepo:       u.tenantRepo,
 			tenantMemberRepo: u.tenantMemberRepo,
 			cascadeModels:    u.cascadeModels,

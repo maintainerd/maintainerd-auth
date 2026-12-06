@@ -10,7 +10,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/event"
 	"github.com/stretchr/testify/require"
 	"gorm.io/datatypes"
-	"gorm.io/gorm"
 )
 
 type recordingAuthEventService struct {
@@ -39,7 +38,7 @@ type recordingEventService struct {
 	emitted []*event.IntegrationEvent
 }
 
-func (r *recordingEventService) Emit(_ context.Context, _ *gorm.DB, e *event.IntegrationEvent) (*event.IntegrationEvent, error) {
+func (r *recordingEventService) Emit(_ context.Context, e *event.IntegrationEvent) (*event.IntegrationEvent, error) {
 	r.emitted = append(r.emitted, e)
 	return e, nil
 }

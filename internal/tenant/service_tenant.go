@@ -234,7 +234,7 @@ func (s *tenantService) create(ctx context.Context, name string, displayName str
 		return nil, err
 	}
 
-	err := s.uow.Do(ctx, func(tx Transaction) error {
+	err := s.uow.Do(ctx, func(txCtx context.Context, tx Transaction) error {
 		txTenantRepo := tx.TenantRepository()
 		// Check if tenant already exists
 		existingTenant, err := txTenantRepo.FindByName(ctx, name)
@@ -286,7 +286,7 @@ func (s *tenantService) create(ctx context.Context, name string, displayName str
 		}
 
 		// Emit tenant.created inside the transaction
-		if err := emitTenantEvent(ctx, s.eventService, tx, createdTenant.TenantID, func(id int64) *event.IntegrationEvent {
+		if err := emitTenantEvent(txCtx, s.eventService, tx, createdTenant.TenantID, func(id int64) *event.IntegrationEvent {
 			return event.NewIntegrationEvent(event.EventTypeTenantCreated, 1, id).SetSubject(&createdTenant.TenantUUID, "tenant")
 		}); err != nil {
 			return err
@@ -321,7 +321,7 @@ func (s *tenantService) update(ctx context.Context, tenantUUID uuid.UUID, name s
 
 	var updatedTenant *Tenant
 
-	err := s.uow.Do(ctx, func(tx Transaction) error {
+	err := s.uow.Do(ctx, func(txCtx context.Context, tx Transaction) error {
 		txTenantRepo := tx.TenantRepository()
 		// Find existing tenant
 		tenant, err := txTenantRepo.FindByUUID(ctx, tenantUUID)
@@ -419,7 +419,7 @@ func (s *tenantService) update(ctx context.Context, tenantUUID uuid.UUID, name s
 
 		// Emit tenant.updated inside the transaction
 		if len(changed) > 0 {
-			if err := emitTenantEvent(ctx, s.eventService, tx, updatedTenant.TenantID, func(id int64) *event.IntegrationEvent {
+			if err := emitTenantEvent(txCtx, s.eventService, tx, updatedTenant.TenantID, func(id int64) *event.IntegrationEvent {
 				return event.NewIntegrationEvent(event.EventTypeTenantUpdated, 1, id).SetSubject(&updatedTenant.TenantUUID, "tenant").
 					SetChangedFields(changed...)
 			}); err != nil {
@@ -467,7 +467,7 @@ func (s *tenantService) setStatusByUUID(ctx context.Context, tenantUUID uuid.UUI
 	span.SetAttributes(attribute.String("tenant.uuid", tenantUUID.String()), attribute.String("tenant.status", status))
 
 	var updatedTenant *Tenant
-	err := s.uow.Do(ctx, func(tx Transaction) error {
+	err := s.uow.Do(ctx, func(txCtx context.Context, tx Transaction) error {
 		txTenantRepo := tx.TenantRepository()
 
 		tenant, err := txTenantRepo.FindByUUID(ctx, tenantUUID)
@@ -496,7 +496,7 @@ func (s *tenantService) setStatusByUUID(ctx context.Context, tenantUUID uuid.UUI
 		}
 
 		// Emit tenant.status_changed inside the transaction.
-		if err := emitTenantEvent(ctx, s.eventService, tx, updatedTenant.TenantID, func(id int64) *event.IntegrationEvent {
+		if err := emitTenantEvent(txCtx, s.eventService, tx, updatedTenant.TenantID, func(id int64) *event.IntegrationEvent {
 			return event.NewIntegrationEvent(event.EventTypeTenantStatusChanged, 1, id).SetSubject(&updatedTenant.TenantUUID, "tenant").
 				SetChangedFields("status")
 		}); err != nil {
@@ -531,7 +531,7 @@ func (s *tenantService) deleteByUUID(ctx context.Context, tenantUUID uuid.UUID, 
 
 	var result *TenantServiceDataResult
 
-	err := s.uow.Do(ctx, func(tx Transaction) error {
+	err := s.uow.Do(ctx, func(txCtx context.Context, tx Transaction) error {
 		txTenantRepo := tx.TenantRepository()
 		tenant, err := txTenantRepo.FindByUUID(ctx, tenantUUID)
 		if err != nil {
@@ -550,7 +550,7 @@ func (s *tenantService) deleteByUUID(ctx context.Context, tenantUUID uuid.UUID, 
 
 		// tenant.deleted goes out before the cascade removes the tenant's
 		// webhook endpoints, and to the root tenant (MTN-013).
-		if err := emitTenantEvent(ctx, s.eventService, tx, id, func(tid int64) *event.IntegrationEvent {
+		if err := emitTenantEvent(txCtx, s.eventService, tx, id, func(tid int64) *event.IntegrationEvent {
 			return event.NewIntegrationEvent(event.EventTypeTenantDeleted, 1, tid).SetSubject(&tenant.TenantUUID, "tenant")
 		}); err != nil {
 			return err
@@ -594,7 +594,7 @@ func emitTenantEvent(ctx context.Context, es event.EventService, tx Transaction,
 	if es == nil {
 		return nil
 	}
-	if _, err := es.Emit(ctx, tx.Tx(), build(tenantID)); err != nil {
+	if _, err := es.Emit(ctx, build(tenantID)); err != nil {
 		return err
 	}
 	t, err := tx.TenantRepository().FindByID(ctx, tenantID)
@@ -606,7 +606,7 @@ func emitTenantEvent(ctx context.Context, es event.EventService, tx Transaction,
 		return err
 	}
 	payload, _ := json.Marshal(map[string]string{"tenant_uuid": t.TenantUUID.String()})
-	_, err = es.Emit(ctx, tx.Tx(), build(root.TenantID).SetPayload(payload))
+	_, err = es.Emit(ctx, build(root.TenantID).SetPayload(payload))
 	return err
 }
 

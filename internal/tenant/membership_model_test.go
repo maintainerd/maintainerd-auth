@@ -167,17 +167,16 @@ func TestTenantMemberService_TenantLocalMembership(t *testing.T) {
 			assert.Equal(t, shared.RoleSuperAdmin, role)
 			return nil
 		}}
-		db, _ := newMockGormDB(t)
 		svc := newTestMemberService(t, TenantMemberServiceDeps{
 			MemberRepo:  repo,
 			Users:       &mockUserRepo{},
 			TenantRepo:  pending,
 			Provisioner: prov,
 		})
-		require.NoError(t, svc.JoinByInvite(context.Background(), db, 1, 40, shared.TenantRoleOwner))
+		require.NoError(t, svc.JoinByInvite(context.Background(), 1, 40, shared.TenantRoleOwner))
 		assert.Equal(t, int64(40), granted)
 		assert.Equal(t, shared.StatusActive, activated)
-		require.Error(t, svc.JoinByInvite(context.Background(), db, 1, 41, "superuser"))
+		require.Error(t, svc.JoinByInvite(context.Background(), 1, 41, "superuser"))
 	})
 }
 

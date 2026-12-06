@@ -44,6 +44,13 @@ func AfterCommit(ctx context.Context, fn func()) {
 	fn()
 }
 
+// WithoutTx returns ctx without the transaction RunInTx put in it, so a read
+// made with it (a process-wide cache fill) neither joins nor can abort the
+// caller's transaction.
+func WithoutTx(ctx context.Context) context.Context {
+	return context.WithValue(context.WithValue(ctx, txKey{}, nil), afterCommitKey{}, nil)
+}
+
 // Conn returns the handle a repository uses for ctx, bound to ctx. A db that is
 // already a transaction (a repository built with WithTx) is kept; otherwise the
 // transaction RunInTx put in ctx wins, and db is the fallback.

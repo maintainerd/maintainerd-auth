@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (seeder copy removed; authn `users` projection and its lossy adapter removed (ADR-0005 unit A); authn role port narrowed to its two calls (unit C, part 2); other cross-domain projections stay with ARC-004) |
+| Status | 🟨 Partial (seeder copy removed; authn `users` projection and its lossy adapter removed (ADR-0005 unit A); authn role port narrowed to its two calls (unit C, part 2); authn client port narrowed to its five calls (unit C, part 3); other cross-domain projections stay with ARC-004) |
 | Type | Tech debt · Data integrity |
 | Severity | Low |
 | Confidence | Confirmed (counted every `TableName()` outside tests and migrations) |
@@ -81,3 +81,7 @@ The `authn.User` projection of `users` is gone: it is now an alias of `shared.Us
 ## Fix 2026-12-06
 
 ADR-0005 unit C, part 2 (branch `arc-c-iam-mfa-tx`): `authn.RoleRepository` loses `WithTx`, and `internal/app/adapters_authn_role.go` keeps only the two calls authn makes (`FindPaginated`, `FindByNameAndTenantID`). Nine forwarding methods over `iam.RoleRepository` that no caller reached (`FindAll`, `FindByUUID`, `FindByUUIDs`, `FindByID`, `UpdateByUUID`, `UpdateByID`, `DeleteByUUID`, `DeleteByID`, `Paginate`) are deleted. The `authn.Role` projection itself stays until roles get a kernel reference type.
+
+## Fix 2026-12-06
+
+ADR-0005 unit C, part 3 (branch `arc-c-client-tx`): `authn.ClientRepository` lists only the five reads authn makes (`FindByClientIDAndIdentityProvider`, `FindByIdentifier`, `FindSystem`, `FindSystemByTenantIdentifierAndName`, `FindByUUIDAndTenantID`) and loses `WithTx`. `internal/app/adapters_authn_client.go` drops 18 methods no caller reached (nine base-repository forwards, `FindSystemByTenantIdentifier`, `FindByNameAndIdentityProvider`, `FindByNameAndTenantID`, `FindByClientID`, `FindAllByTenantID`, `FindDefaultByTenantID`, `FindPaginated`, `SetStatusByUUID`, `DeleteByUUIDAndTenantID`), along with `mapAuthnClients` and the unused `authn.ClientRepositoryGetFilter`. The `authn.Client` projection itself stays (shapes differ) until clients get a kernel reference type.

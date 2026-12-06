@@ -20,14 +20,6 @@ func toAuthnInvite(i *invite.Invite) *authn.Invite {
 	}
 }
 
-func mapAuthnInvites(items []invite.Invite) []authn.Invite {
-	out := make([]authn.Invite, len(items))
-	for i := range items {
-		out[i] = *toAuthnInvite(&items[i])
-	}
-	return out
-}
-
 // tenantMemberInviter sends tenant-membership invites through the invite
 // service (MTN-006); tenant cannot import invite.
 type tenantMemberInviter struct{ svc invite.InviteService }

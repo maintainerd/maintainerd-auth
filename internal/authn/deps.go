@@ -305,7 +305,6 @@ type UserRoleRepository interface {
 
 type InviteRepository interface {
 	// Read-only projection (DAT-019).
-	WithTx(tx *gorm.DB) InviteRepository
 	FindByToken(ctx context.Context, token string) (*Invite, error)
 	FindByTokenForUpdate(ctx context.Context, token string) (*Invite, error)
 	MarkAsUsed(ctx context.Context, inviteUUID uuid.UUID) error

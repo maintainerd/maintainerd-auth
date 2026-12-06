@@ -63,44 +63,18 @@ type Client struct {
 
 func (Client) TableName() string { return "clients" }
 
-type Role struct {
-	RoleID    int64
-	RoleUUID  uuid.UUID
-	TenantID  int64
-	Name      string
-	Status    string
-	IsDefault bool
-	IsSystem  bool
-	CreatedAt time.Time
-	UpdatedAt time.Time
-	// DeletedAt is REQUIRED on this projection, not decorative: GORM applies
-	// the soft-delete scope only when the scanned struct declares it. Without
-	// it, preloading this table returned rows that had been deleted — so
-	// revoking a role or permission granted it forever.
-	DeletedAt gorm.DeletedAt `gorm:"column:deleted_at;index"`
-}
-
-func (Role) TableName() string { return "roles" }
-
 // ---------------------------------------------------------------------------
 // Consumer repository interfaces
 // ---------------------------------------------------------------------------
 
 type ClientRepository interface {
 	BaseRepositoryMethods[Client]
-	WithTx(tx *gorm.DB) ClientRepository
 	FindSystem(ctx context.Context) (*Client, error)
 	// FindSystemIdentityByTenantID returns the given tenant's active system
 	// identity client (auth-identity). Invites open the identity app, so the
 	// link is scoped to the *initiating* tenant's identity client — which also
 	// determines the tenant subdomain the link points to.
 	FindSystemIdentityByTenantID(ctx context.Context, tenantID int64) (*Client, error)
-}
-
-type RoleRepository interface {
-	BaseRepositoryMethods[Role]
-	WithTx(tx *gorm.DB) RoleRepository
-	FindByUUIDs(ctx context.Context, uuids []string, preloads ...string) ([]Role, error)
 }
 
 type RegistrationFlow struct {
@@ -120,6 +94,5 @@ func (RegistrationFlow) TableName() string { return "registration_flows" }
 type RegistrationFlowRepository interface {
 	BaseRepositoryMethods[RegistrationFlow]
 	FindByID(ctx context.Context, id any, preloads ...string) (*RegistrationFlow, error)
-	WithTx(tx *gorm.DB) RegistrationFlowRepository
 	FindByUUIDAndTenantID(ctx context.Context, id uuid.UUID, tenantID int64, preloads ...string) (*RegistrationFlow, error)
 }

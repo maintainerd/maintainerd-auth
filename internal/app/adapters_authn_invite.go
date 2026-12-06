@@ -123,56 +123,6 @@ func newAuthnInviteRepoAdapter(repo invite.InviteRepository) authn.InviteReposit
 	return &authnInviteRepoAdapter{repo: repo}
 }
 
-func (a *authnInviteRepoAdapter) WithTx(tx *gorm.DB) authn.InviteRepository {
-	return &authnInviteRepoAdapter{repo: a.repo.WithTx(tx)}
-}
-
-func (a *authnInviteRepoAdapter) FindAll(ctx context.Context, p ...string) ([]authn.Invite, error) {
-	r, err := a.repo.FindAll(ctx, p...)
-	return mapAuthnInvites(r), err
-}
-
-func (a *authnInviteRepoAdapter) FindByUUID(ctx context.Context, id any, p ...string) (*authn.Invite, error) {
-	r, err := a.repo.FindByUUID(ctx, id, p...)
-	return toAuthnInvite(r), err
-}
-
-func (a *authnInviteRepoAdapter) FindByUUIDs(ctx context.Context, ids []string, p ...string) ([]authn.Invite, error) {
-	r, err := a.repo.FindByUUIDs(ctx, ids, p...)
-	return mapAuthnInvites(r), err
-}
-
-func (a *authnInviteRepoAdapter) FindByID(ctx context.Context, id any, p ...string) (*authn.Invite, error) {
-	r, err := a.repo.FindByID(ctx, id, p...)
-	return toAuthnInvite(r), err
-}
-
-func (a *authnInviteRepoAdapter) UpdateByUUID(ctx context.Context, id, data any) (*authn.Invite, error) {
-	r, err := a.repo.UpdateByUUID(ctx, id, data)
-	return toAuthnInvite(r), err
-}
-
-func (a *authnInviteRepoAdapter) UpdateByID(ctx context.Context, id, data any) (*authn.Invite, error) {
-	r, err := a.repo.UpdateByID(ctx, id, data)
-	return toAuthnInvite(r), err
-}
-
-func (a *authnInviteRepoAdapter) DeleteByUUID(ctx context.Context, id any) error {
-	return a.repo.DeleteByUUID(ctx, id)
-}
-
-func (a *authnInviteRepoAdapter) DeleteByID(ctx context.Context, id any) error {
-	return a.repo.DeleteByID(ctx, id)
-}
-
-func (a *authnInviteRepoAdapter) Paginate(ctx context.Context, c map[string]any, page, limit int, p ...string) (*authn.PaginationResult[authn.Invite], error) {
-	r, err := a.repo.Paginate(ctx, c, page, limit, p...)
-	if err != nil || r == nil {
-		return nil, err
-	}
-	return &authn.PaginationResult[authn.Invite]{Data: mapAuthnInvites(r.Data), Total: r.Total, Page: r.Page, Limit: r.Limit, TotalPages: r.TotalPages}, nil
-}
-
 func (a *authnInviteRepoAdapter) FindByToken(ctx context.Context, token string) (*authn.Invite, error) {
 	r, err := a.repo.FindByToken(ctx, token)
 	return toAuthnInvite(r), err

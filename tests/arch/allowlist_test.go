@@ -77,7 +77,6 @@ var tableAllowList = []string{
 	"roles in internal/client",
 	"roles in internal/iam",
 	"roles in internal/idp",
-	"roles in internal/invite",
 	"roles in internal/user",
 	"services in internal/client",
 	"services in internal/iam",

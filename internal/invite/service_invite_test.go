@@ -10,7 +10,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"gorm.io/gorm"
 )
 
 // stubInviteRepo implements only the methods the lifecycle guards touch. The
@@ -183,8 +182,6 @@ type capturingInviteRepo struct {
 	created *Invite
 }
 
-func (c *capturingInviteRepo) WithTx(*gorm.DB) InviteRepository { return c }
-
 func (c *capturingInviteRepo) Create(_ context.Context, i *Invite) (*Invite, error) {
 	c.created = i
 	return i, nil
@@ -195,16 +192,12 @@ type activeIdentityClientRepo struct {
 	tenantID int64
 }
 
-func (a activeIdentityClientRepo) WithTx(*gorm.DB) ClientRepository { return a }
-
 func (a activeIdentityClientRepo) FindSystemIdentityByTenantID(_ context.Context, tenantID int64) (*Client, error) {
 	identifier := "identity-client"
 	return &Client{ClientID: 5, TenantID: tenantID, Status: shared.StatusActive, Identifier: &identifier}, nil
 }
 
 type noopRegistrationFlowRepo struct{ RegistrationFlowRepository }
-
-func (n noopRegistrationFlowRepo) WithTx(*gorm.DB) RegistrationFlowRepository { return n }
 
 // The row must never hold the raw invite token. Any read of the invites table —
 // a backup, a replica, a support query, a SQL injection — used to yield live

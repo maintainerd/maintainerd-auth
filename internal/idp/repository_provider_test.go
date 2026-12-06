@@ -559,3 +559,31 @@ func TestIdpSafeColumns_OmitsSecret(t *testing.T) {
 	assert.Contains(t, idpSafeColumns, "provider_client_id")
 	assert.Contains(t, idpSafeColumns, "allow_jit_provisioning")
 }
+
+func TestIdentityProviderRepository_CountByStatus(t *testing.T) {
+	const q = `SELECT count\(\*\) FROM "identity_providers" WHERE `
+	t.Run("all live rows in the tenant", func(t *testing.T) {
+		db, mock := newMockGormDB(t)
+		mock.ExpectQuery(q + `tenant_id = \$1 AND "identity_providers"."deleted_at" IS NULL$`).
+			WithArgs(int64(9)).WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(4))
+		n, err := NewIdentityProviderRepository(db).CountByStatus(context.Background(), 9, "")
+		require.NoError(t, err)
+		assert.Equal(t, int64(4), n)
+		assert.NoError(t, mock.ExpectationsWereMet())
+	})
+	t.Run("one status", func(t *testing.T) {
+		db, mock := newMockGormDB(t)
+		mock.ExpectQuery(q+`status = \$1 AND tenant_id = \$2 AND "identity_providers"."deleted_at" IS NULL$`).
+			WithArgs("active", int64(9)).WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(3))
+		n, err := NewIdentityProviderRepository(db).CountByStatus(context.Background(), 9, "active")
+		require.NoError(t, err)
+		assert.Equal(t, int64(3), n)
+		assert.NoError(t, mock.ExpectationsWereMet())
+	})
+	t.Run("query error", func(t *testing.T) {
+		db, mock := newMockGormDB(t)
+		mock.ExpectQuery(q).WillReturnError(errors.New("db down"))
+		_, err := NewIdentityProviderRepository(db).CountByStatus(context.Background(), 9, "active")
+		require.Error(t, err)
+	})
+}

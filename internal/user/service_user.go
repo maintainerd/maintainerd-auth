@@ -178,6 +178,8 @@ type UserService interface {
 	// the user identified by userUUID. Used by tenant member provisioning to
 	// grant the super-admin role when a user is added as an owner.
 	GrantRoleByName(ctx context.Context, userUUID uuid.UUID, tenantID int64, roleName string) error
+	// CountByStatus counts the tenant's live users (those with an identity in it); status "" counts them all.
+	CountByStatus(ctx context.Context, tenantID int64, status string) (int64, error)
 }
 
 type userService struct {
@@ -1341,4 +1343,8 @@ func (s *userService) FindClientByIdentifier(ctx context.Context, identifier str
 // cannot accidentally admit a missing user.
 func isAuthenticatable(user *User) bool {
 	return user != nil && user.Status == shared.StatusActive
+}
+
+func (s *userService) CountByStatus(ctx context.Context, tenantID int64, status string) (int64, error) {
+	return s.userRepo.CountByStatus(ctx, tenantID, status)
 }

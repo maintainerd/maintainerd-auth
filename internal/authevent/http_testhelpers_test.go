@@ -49,6 +49,9 @@ func (m *mockAuthEventService) FindByUUID(ctx context.Context, tenantID int64, e
 	return nil, nil
 }
 
+func (m *mockAuthEventService) CountByEventTypeSince(context.Context, string, int64, time.Time) (int64, error) {
+	return 0, nil
+}
 func (m *mockAuthEventService) CountByEventType(ctx context.Context, eventType string, tenantID int64) (int64, error) {
 	if m.countByEventTypeFn != nil {
 		return m.countByEventTypeFn(ctx, eventType, tenantID)

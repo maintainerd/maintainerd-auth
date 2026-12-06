@@ -2473,3 +2473,14 @@ func TestRoleService_AddRolePermissions_PrivilegeEscalation(t *testing.T) {
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 }
+
+func TestRoleService_CountByStatus_AsksTheRepository(t *testing.T) {
+	repo := &mockRoleRepo{countByStatusFn: func(tenantID int64, status string) (int64, error) {
+		assert.Equal(t, int64(9), tenantID)
+		assert.Equal(t, "active", status)
+		return 4, nil
+	}}
+	n, err := (&roleService{roleRepo: repo}).CountByStatus(context.Background(), 9, "active")
+	require.NoError(t, err)
+	assert.Equal(t, int64(4), n)
+}

@@ -67,6 +67,8 @@ type ClientRepository interface {
 	SetStatusByUUID(ctx context.Context, clientUUID uuid.UUID, tenantID int64, status string) error
 	FindByClientIDAndIdentityProvider(ctx context.Context, clientID, identityProviderIdentifier string) (*Client, error)
 	DeleteByUUIDAndTenantID(ctx context.Context, clientUUID uuid.UUID, tenantID int64) error
+	// CountByStatus counts the tenant's live clients; status "" counts them all.
+	CountByStatus(ctx context.Context, tenantID int64, status string) (int64, error)
 }
 
 type clientRepository struct {
@@ -371,4 +373,8 @@ func (r *clientRepository) DeleteByUUIDAndTenantID(ctx context.Context, clientUU
 		return gorm.ErrRecordNotFound
 	}
 	return nil
+}
+
+func (r *clientRepository) CountByStatus(ctx context.Context, tenantID int64, status string) (int64, error) {
+	return database.CountByStatus(r.Conn(ctx).Model(&Client{}).Scopes(database.TenantScope(tenantID)), "status", status)
 }

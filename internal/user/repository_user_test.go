@@ -693,3 +693,31 @@ func TestUserRepository_UpdateUsername(t *testing.T) {
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 }
+
+func TestUserRepository_CountByStatus(t *testing.T) {
+	const q = `SELECT COUNT\(DISTINCT\("users"."user_id"\)\) FROM "users" JOIN user_identities ON users.user_id = user_identities.user_id WHERE `
+	t.Run("all live users with an identity in the tenant", func(t *testing.T) {
+		db, mock := newMockGormDB(t)
+		mock.ExpectQuery(q + `user_identities.tenant_id = \$1 AND "users"."deleted_at" IS NULL$`).
+			WithArgs(int64(9)).WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(4))
+		n, err := NewUserRepository(db).CountByStatus(context.Background(), 9, "")
+		require.NoError(t, err)
+		assert.Equal(t, int64(4), n)
+		assert.NoError(t, mock.ExpectationsWereMet())
+	})
+	t.Run("one status", func(t *testing.T) {
+		db, mock := newMockGormDB(t)
+		mock.ExpectQuery(q+`users.status = \$1 AND user_identities.tenant_id = \$2 AND "users"."deleted_at" IS NULL$`).
+			WithArgs("suspended", int64(9)).WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(1))
+		n, err := NewUserRepository(db).CountByStatus(context.Background(), 9, "suspended")
+		require.NoError(t, err)
+		assert.Equal(t, int64(1), n)
+		assert.NoError(t, mock.ExpectationsWereMet())
+	})
+	t.Run("query error", func(t *testing.T) {
+		db, mock := newMockGormDB(t)
+		mock.ExpectQuery(`SELECT COUNT`).WillReturnError(errors.New("db down"))
+		_, err := NewUserRepository(db).CountByStatus(context.Background(), 9, "")
+		require.Error(t, err)
+	})
+}

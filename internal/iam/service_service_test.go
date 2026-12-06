@@ -1285,3 +1285,14 @@ func TestServiceService_AssignPolicy_Containment(t *testing.T) {
 		assert.True(t, *created)
 	})
 }
+
+func TestServiceService_CountByStatus_AsksTheRepository(t *testing.T) {
+	repo := &mockServiceRepo{countByStatusFn: func(tenantID int64, status string) (int64, error) {
+		assert.Equal(t, int64(9), tenantID)
+		assert.Equal(t, "active", status)
+		return 4, nil
+	}}
+	n, err := (&serviceService{serviceRepo: repo}).CountByStatus(context.Background(), 9, "active")
+	require.NoError(t, err)
+	assert.Equal(t, int64(4), n)
+}

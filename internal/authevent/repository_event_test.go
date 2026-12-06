@@ -297,3 +297,23 @@ func TestAuthEventRepository_JoinsTheTransactionInCtx(t *testing.T) {
 	assert.Equal(t, int64(2), n)
 	assert.NoError(t, mock.ExpectationsWereMet())
 }
+
+func TestAuthEventRepository_CountByEventTypeSince(t *testing.T) {
+	since := time.Date(2026, 12, 5, 10, 0, 0, 0, time.UTC)
+	const q = `SELECT count\(\*\) FROM "auth_events" WHERE \(event_type = \$1 AND created_at >= \$2\) AND tenant_id = \$3$`
+	t.Run("success", func(t *testing.T) {
+		db, mock := newAuthEventMockGormDB(t)
+		mock.ExpectQuery(q).WithArgs(AuthEventTypeLoginFail, since, int64(1)).
+			WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(5))
+		n, err := NewAuthEventRepository(db).CountByEventTypeSince(context.Background(), AuthEventTypeLoginFail, 1, since)
+		require.NoError(t, err)
+		assert.Equal(t, int64(5), n)
+		assert.NoError(t, mock.ExpectationsWereMet())
+	})
+	t.Run("repo error", func(t *testing.T) {
+		db, mock := newAuthEventMockGormDB(t)
+		mock.ExpectQuery(q).WillReturnError(assert.AnError)
+		_, err := NewAuthEventRepository(db).CountByEventTypeSince(context.Background(), AuthEventTypeLoginFail, 1, since)
+		require.Error(t, err)
+	})
+}

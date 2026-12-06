@@ -977,3 +977,11 @@ func namedRefs(names []string) []shared.PermissionRef {
 	}
 	return refs
 }
+
+func (m *mockServiceRepo) CountByStatus(context.Context, int64, string) (int64, error) { return 0, nil }
+
+func (m *mockUserRepo) CountByStatus(context.Context, int64, string) (int64, error) { return 0, nil }
+
+func (m *mockClientRepo) CountByStatus(context.Context, int64, string) (int64, error) { return 0, nil }
+
+func (m *mockRoleRepo) CountByStatus(context.Context, int64, string) (int64, error) { return 0, nil }

@@ -210,6 +210,7 @@ type mockUserRepo struct {
 	updateByUUIDFn           func(any, any) (*User, error)
 	updateByIDFn             func(any, any) (*User, error)
 	deleteByUUIDFn           func(any) error
+	countByStatusFn          func(tenantID int64, status string) (int64, error)
 }
 
 func (m *mockUserRepo) Create(_ context.Context, e *User) (*User, error) {
@@ -1362,3 +1363,9 @@ func (m *mockEventService) Emit(_ context.Context, e *event.IntegrationEvent) (*
 	}
 	return e, nil
 }
+
+func (m *mockUserRepo) CountByStatus(_ context.Context, tenantID int64, status string) (int64, error) {
+	return m.countByStatusFn(tenantID, status)
+}
+
+func (m *mockUserService) CountByStatus(context.Context, int64, string) (int64, error) { return 0, nil }

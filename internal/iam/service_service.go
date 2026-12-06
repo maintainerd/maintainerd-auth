@@ -67,6 +67,8 @@ type ServiceService interface {
 	AssignPolicy(ctx context.Context, serviceUUID uuid.UUID, policyUUID uuid.UUID, tenantID int64, actorUserID *int64) error
 	// A human (non-nil actorUserID) may not detach policies from an is_system service.
 	RemovePolicy(ctx context.Context, serviceUUID uuid.UUID, policyUUID uuid.UUID, tenantID int64, actorUserID *int64) error
+	// CountByStatus counts the tenant's live services; status "" counts them all.
+	CountByStatus(ctx context.Context, tenantID int64, status string) (int64, error)
 }
 
 type serviceService struct {
@@ -744,4 +746,8 @@ func assertPolicyWithinActorAuthority(ctx context.Context, users ActorReader, ac
 		return apperror.NewForbidden(fmt.Sprintf("you cannot grant %q because you do not hold it", unheld))
 	}
 	return nil
+}
+
+func (s *serviceService) CountByStatus(ctx context.Context, tenantID int64, status string) (int64, error) {
+	return s.serviceRepo.CountByStatus(ctx, tenantID, status)
 }

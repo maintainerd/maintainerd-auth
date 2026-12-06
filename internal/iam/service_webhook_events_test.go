@@ -25,6 +25,9 @@ func (r *recordingAuthEventService) FindPaginated(context.Context, authevent.Aut
 func (r *recordingAuthEventService) FindByUUID(context.Context, int64, uuid.UUID) (*authevent.AuthEventServiceDataResult, error) {
 	return nil, nil
 }
+func (r *recordingAuthEventService) CountByEventTypeSince(context.Context, string, int64, time.Time) (int64, error) {
+	return 0, nil
+}
 func (r *recordingAuthEventService) CountByEventType(context.Context, string, int64) (int64, error) {
 	return 0, nil
 }

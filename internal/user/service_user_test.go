@@ -1574,3 +1574,14 @@ func TestUserService_SetStatus_DisableSendsBackchannelLogout(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, []int64{1}, notifier.users)
 }
+
+func TestUserService_CountByStatus_AsksTheRepository(t *testing.T) {
+	repo := &mockUserRepo{countByStatusFn: func(tenantID int64, status string) (int64, error) {
+		assert.Equal(t, int64(9), tenantID)
+		assert.Equal(t, "active", status)
+		return 4, nil
+	}}
+	n, err := (&userService{userRepo: repo}).CountByStatus(context.Background(), 9, "active")
+	require.NoError(t, err)
+	assert.Equal(t, int64(4), n)
+}

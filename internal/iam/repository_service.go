@@ -37,6 +37,8 @@ type ServiceRepository interface {
 	SetStatusByUUID(ctx context.Context, serviceUUID uuid.UUID, tenantID int64, status string) error
 	CountPoliciesByServiceID(ctx context.Context, serviceID int64) (int64, error)
 	CountPoliciesByServiceIDs(ctx context.Context, serviceIDs []int64) (map[int64]int64, error)
+	// CountByStatus counts the tenant's live services; status "" counts them all.
+	CountByStatus(ctx context.Context, tenantID int64, status string) (int64, error)
 }
 
 type serviceRepository struct {
@@ -197,4 +199,8 @@ func (r *serviceRepository) CountPoliciesByServiceID(ctx context.Context, servic
 		Where("service_id = ?", serviceID).
 		Count(&count).Error
 	return count, err
+}
+
+func (r *serviceRepository) CountByStatus(ctx context.Context, tenantID int64, status string) (int64, error) {
+	return database.CountByStatus(r.Conn(ctx).Model(&Service{}).Scopes(database.TenantScope(tenantID)), "status", status)
 }

@@ -58,6 +58,8 @@ type RoleRepository interface {
 	// run through roleService.SetStatusByUUID → CreateOrUpdate).
 	FindRegisteredRoleForSetup(ctx context.Context, tenantID int64) (*Role, error)
 	FindSuperAdminRoleForSetup(ctx context.Context, tenantID int64) (*Role, error)
+	// CountByStatus counts the tenant's live roles; status "" counts them all.
+	CountByStatus(ctx context.Context, tenantID int64, status string) (int64, error)
 }
 
 type roleRepository struct {
@@ -193,4 +195,8 @@ func (r *roleRepository) GetPermissionsByRoleUUID(ctx context.Context, filter Ro
 	query = query.Order(database.SanitizeOrderInPrefixed(permissionSortColumns, "permissions.", filter.SortBy, filter.SortOrder, "permissions.created_at DESC")).Preload("API")
 
 	return database.PaginateQuery[Permission](query, filter.Page, filter.Limit)
+}
+
+func (r *roleRepository) CountByStatus(ctx context.Context, tenantID int64, status string) (int64, error) {
+	return database.CountByStatus(r.Conn(ctx).Model(&Role{}).Scopes(database.TenantScope(tenantID)), "status", status)
 }

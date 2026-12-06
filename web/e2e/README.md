@@ -54,3 +54,10 @@ show-report` and the traces in `test-results/` show what happened.
   login routes budget per IP.
 - TOTP codes come from the enrolled secret (`lib/totp.ts`), never the same step
   twice for one user.
+- SMS codes come from the server's log. No SMS provider is configured, so the
+  development build logs each login code it could not deliver
+  (`MAINTAINERD_DEV_LOG_OTP=true`, set by `scripts/stack.sh`, which also writes
+  the log to `.stack/server.log`); `lib/sms.ts` reads it.
+- Social sign-in has no upstream IdP: the backend's IdP client refuses loopback
+  addresses, so `tests/identity/social-mfa.spec.ts` answers the broker leg with
+  `page.route` in the shapes the backend sends, and asserts what the SPA does.

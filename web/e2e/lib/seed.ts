@@ -15,6 +15,7 @@ export const RP = 'https://rp.e2e.localhost:4002'
 export interface SeedUser {
   username: string
   password: string
+  phone?: string
   totpSecret?: string
   totpLastStep?: number
   backupCodes?: string[]
@@ -38,7 +39,9 @@ export interface Seed {
     | 'logout'
     | 'logoutRedirect'
     | 'recovery'
-    | 'reauthReturn',
+    | 'reauthReturn'
+    | 'stateTamper'
+    | 'sms',
     SeedUser
   >
 }

@@ -64,14 +64,26 @@ func TestNewBrandingRepository(t *testing.T) {
 // transaction database.RunInTx puts in ctx (ADR-0005).
 func TestBrandingRepository_JoinsRunInTxTransaction(t *testing.T) {
 	gdb, mock := newMockGormDBRegex(t)
+	none := func() *sqlmock.Rows { return sqlmock.NewRows([]string{"branding_id"}) }
 	mock.ExpectBegin()
-	mock.ExpectQuery(`SELECT \* FROM "branding" WHERE \(is_system = \$1 AND deleted_at IS NULL\) AND tenant_id = \$2`).
-		WillReturnRows(sqlmock.NewRows([]string{"branding_id"}))
+	mock.ExpectQuery(`FROM "branding" WHERE branding_id = \$1`).WillReturnRows(none())
+	mock.ExpectQuery(`FROM "branding" WHERE deleted_at IS NULL AND tenant_id = \$1`).WillReturnRows(none())
+	mock.ExpectQuery(`FROM "branding" WHERE \(is_active = \$1 AND deleted_at IS NULL\) AND tenant_id = \$2`).WillReturnRows(none())
+	mock.ExpectQuery(`SELECT \* FROM "branding" WHERE \(is_system = \$1 AND deleted_at IS NULL\) AND tenant_id = \$2`).WillReturnRows(none())
 	mock.ExpectCommit()
 
+	repo := NewBrandingRepository(gdb)
 	err := database.RunInTx(context.Background(), gdb, func(ctx context.Context) error {
-		_, err := NewBrandingRepository(gdb).FindSystem(ctx, 1)
-		return err
+		b, err := repo.FindPublicByID(ctx, 1)
+		require.NoError(t, err)
+		require.Nil(t, b)
+		_, err = repo.FindAllByTenantID(ctx, 1)
+		require.NoError(t, err)
+		// No active custom theme: FindActive falls back to the system one.
+		b, err = repo.FindActive(ctx, 1)
+		require.NoError(t, err)
+		require.Nil(t, b)
+		return nil
 	})
 	require.NoError(t, err)
 	require.NoError(t, mock.ExpectationsWereMet())

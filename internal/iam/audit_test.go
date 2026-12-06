@@ -62,12 +62,20 @@ func mustNewAPIService(d APIServiceDeps) APIService {
 	if d.Audit == nil {
 		d.Audit = discardAudit()
 	}
+	if d.EventService == nil {
+		// Production always wires one, so its Emit runs inside each transaction.
+		d.EventService = &recordingEventService{}
+	}
 	return must(NewAPIService(d))
 }
 
 func mustNewPermissionService(d PermissionServiceDeps) PermissionService {
 	if d.Audit == nil {
 		d.Audit = discardAudit()
+	}
+	if d.EventService == nil {
+		// Production always wires one, so its Emit runs inside each transaction.
+		d.EventService = &recordingEventService{}
 	}
 	return must(NewPermissionService(d))
 }
@@ -76,6 +84,10 @@ func mustNewPolicyService(d PolicyServiceDeps) PolicyService {
 	if d.Audit == nil {
 		d.Audit = discardAudit()
 	}
+	if d.EventService == nil {
+		// Production always wires one, so its Emit runs inside each transaction.
+		d.EventService = &recordingEventService{}
+	}
 	return must(NewPolicyService(d))
 }
 
@@ -83,12 +95,20 @@ func mustNewRoleService(d RoleServiceDeps) RoleService {
 	if d.Audit == nil {
 		d.Audit = discardAudit()
 	}
+	if d.EventService == nil {
+		// Production always wires one, so its Emit runs inside each transaction.
+		d.EventService = &recordingEventService{}
+	}
 	return must(NewRoleService(d))
 }
 
 func mustNewServiceService(d ServiceServiceDeps) ServiceService {
 	if d.Audit == nil {
 		d.Audit = discardAudit()
+	}
+	if d.EventService == nil {
+		// Production always wires one, so its Emit runs inside each transaction.
+		d.EventService = &recordingEventService{}
 	}
 	return must(NewServiceService(d))
 }

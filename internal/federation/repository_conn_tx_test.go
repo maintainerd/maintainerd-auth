@@ -22,10 +22,17 @@ func TestWorkloadIdentityFederationRepository_JoinsRunInTxTransaction(t *testing
 
 	mock.ExpectBegin()
 	mock.ExpectQuery(`FROM "workload_identity_federations"`).WillReturnRows(sqlmock.NewRows([]string{"workload_identity_federation_id"}))
+	mock.ExpectQuery(`SELECT count\(\*\) FROM "workload_identity_federations"`).WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(0))
+	mock.ExpectQuery(`FROM "workload_identity_federations"`).WillReturnRows(sqlmock.NewRows([]string{"workload_identity_federation_id"}))
 	mock.ExpectCommit()
 
+	repo := NewWorkloadIdentityFederationRepository(db)
+	tenantID := int64(1)
 	err = database.RunInTx(context.Background(), db, func(ctx context.Context) error {
-		_, err := NewWorkloadIdentityFederationRepository(db).FindActiveByIssuer(ctx, "https://issuer.test")
+		if _, err := repo.FindActiveByIssuer(ctx, "https://issuer.test"); err != nil {
+			return err
+		}
+		_, err := repo.FindPaginated(ctx, WorkloadIdentityFederationRepositoryGetFilter{TenantID: &tenantID, Page: 1, Limit: 10})
 		return err
 	})
 	require.NoError(t, err)

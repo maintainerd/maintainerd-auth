@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial — owner actions in maintainerd (core); core's vendored api.proto must first gain `identifier = 8` |
+| Status | 🟨 Partial — auth half done; core half deferred until core is built (ADR-0006); see ECO-036, ECO-037 |
 | Type | Bug |
 | Severity | High |
 | Confidence | Confirmed (traced in code; the limitation is acknowledged in an in-code NOTE) |
@@ -68,3 +68,7 @@ Commit 85deb6b4 (see ECO-017): `CreateAPIRequest.identifier` (field 8) lets Core
 2. `internal/authctrl/applier.go:299` `EnsureResourceAPI`: pass `Identifier: spec.Identifier` in `CreateAPIRequest`, and delete the NOTE at `:292-298`. When `api != nil` and `api.GetIdentifier() != spec.Identifier`, record a drift failure (`a.fail(... fmt.Errorf("API %q has identifier %q, catalog wants %q", ...))`) instead of `StatusEnsured`. Auth identifiers have no update path, so drift is reported, not fixed.
 3. `EnsureServiceClient`: link the client to the API whose identifier is `spec.Audience`, with `AddClientAPIs` on both the create and the already-exists paths. Without the link, auth refuses the client's `audience` with `invalid_target`. ECO-005 item 3 uses the same helper.
 4. Tests: an applier fake asserts that `CreateAPIRequest.Identifier == spec.Identifier`, that a mismatching existing API is reported as failed, and that `AddClientAPIs` is called for `spec.Audience`.
+
+## Update 2026-12-06 (ADR-0006)
+- **Core half deferred** until core is built. Contract: [`docs/integration/core.md`](../../../integration/core.md) §5 (register a first-party app; `CreateAPI.identifier`) and §8 (idempotency: list by natural key, report drift, never delete and recreate).
+- **New auth-side blockers found by the ADR-0006 audit:** ECO-036 (core cannot update or delete anything it provisioned, so "repair" is impossible) and ECO-037 (no idempotent create after setup). Drift must be *reported*, not repaired, until ECO-036 lands.

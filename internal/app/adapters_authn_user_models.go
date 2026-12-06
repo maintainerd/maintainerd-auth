@@ -52,11 +52,3 @@ func toUserUserRole(u *authn.UserRole) *user.UserRole {
 	}
 	return &user.UserRole{UserRoleID: u.UserRoleID, UserID: u.UserID, RoleID: u.RoleID, CreatedAt: u.CreatedAt}
 }
-
-func mapAuthnUserRoles(items []user.UserRole) []authn.UserRole {
-	out := make([]authn.UserRole, len(items))
-	for i := range items {
-		out[i] = *toAuthnUserRole(&items[i])
-	}
-	return out
-}

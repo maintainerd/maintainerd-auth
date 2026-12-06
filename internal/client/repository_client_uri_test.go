@@ -103,7 +103,7 @@ func TestClientURIRepository_FindByClientIDAndType(t *testing.T) {
 
 	t.Run("success", func(t *testing.T) {
 		gdb, mock := newMockGormDBRegex(t)
-		mock.ExpectQuery(`SELECT \* FROM "client_uris" WHERE.*client_id = \$1.*type = \$2.*tenant_id = \$3`).
+		mock.ExpectQuery(`SELECT \* FROM "client_uris" WHERE.*client_id = \$1.*type = \$2.*tenant_id = \$3.*"client_uris"\."deleted_at" IS NULL`).
 			WithArgs(int64(1), "redirect_uri", int64(1)).
 			WillReturnRows(sqlmock.NewRows([]string{"client_uri_id", "client_uri_uuid", "tenant_id", "client_id", "uri", "type", "created_at", "updated_at"}).
 				AddRow(1, id, 1, 1, "https://example.com/callback", "redirect_uri", now, now))
@@ -115,7 +115,7 @@ func TestClientURIRepository_FindByClientIDAndType(t *testing.T) {
 
 	t.Run("empty returns empty", func(t *testing.T) {
 		gdb, mock := newMockGormDBRegex(t)
-		mock.ExpectQuery(`SELECT \* FROM "client_uris" WHERE.*client_id = \$1.*type = \$2.*tenant_id = \$3`).
+		mock.ExpectQuery(`SELECT \* FROM "client_uris" WHERE.*client_id = \$1.*type = \$2.*tenant_id = \$3.*"client_uris"\."deleted_at" IS NULL`).
 			WithArgs(int64(1), "redirect_uri", int64(1)).
 			WillReturnRows(sqlmock.NewRows([]string{"client_uri_id", "client_uri_uuid", "tenant_id"}))
 		result, err := NewClientURIRepository(gdb).FindByClientIDAndType(context.Background(), 1, "redirect_uri", 1)
@@ -127,7 +127,7 @@ func TestClientURIRepository_FindByClientIDAndType(t *testing.T) {
 
 	t.Run("repo error", func(t *testing.T) {
 		gdb, mock := newMockGormDBRegex(t)
-		mock.ExpectQuery(`SELECT \* FROM "client_uris" WHERE.*client_id = \$1.*type = \$2.*tenant_id = \$3`).
+		mock.ExpectQuery(`SELECT \* FROM "client_uris" WHERE.*client_id = \$1.*type = \$2.*tenant_id = \$3.*"client_uris"\."deleted_at" IS NULL`).
 			WithArgs(int64(1), "redirect_uri", int64(1)).
 			WillReturnError(assert.AnError)
 		result, err := NewClientURIRepository(gdb).FindByClientIDAndType(context.Background(), 1, "redirect_uri", 1)

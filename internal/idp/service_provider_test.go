@@ -33,13 +33,8 @@ func newIDP(tenantID int64, name string) *IdentityProvider {
 	}
 }
 
-func actorUserWithDefaultTenant(tenantID int64) *User {
-	return &User{
-		UserID: 1,
-		UserIdentities: []UserIdentity{
-			{TenantID: tenantID, Tenant: &Tenant{TenantID: tenantID, IsSystem: true}},
-		},
-	}
+func actorUserWithDefaultTenant(tenantID int64) *shared.ActorRef {
+	return &shared.ActorRef{UserID: 1, TenantIDs: []int64{tenantID}}
 }
 
 // createInput / updateInput keep the positional test call sites compact while the
@@ -71,7 +66,7 @@ func TestIdentityProviderService_Get(t *testing.T) {
 				return nil, errors.New("db error")
 			},
 		}
-		svc := newTestIDPService(t, IdentityProviderServiceDeps{IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: &mockTenantRepo{}, UserRepo: &mockUserRepo{}})
+		svc := newTestIDPService(t, IdentityProviderServiceDeps{IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: &mockTenantRepo{}, Actors: &mockActorReader{}})
 		_, err := svc.Get(context.Background(), IdentityProviderServiceGetFilter{TenantID: tenantID, Page: 1, Limit: 10})
 		require.Error(t, err)
 	})
@@ -85,7 +80,7 @@ func TestIdentityProviderService_Get(t *testing.T) {
 				}, nil
 			},
 		}
-		svc := newTestIDPService(t, IdentityProviderServiceDeps{IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: &mockTenantRepo{}, UserRepo: &mockUserRepo{}})
+		svc := newTestIDPService(t, IdentityProviderServiceDeps{IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: &mockTenantRepo{}, Actors: &mockActorReader{}})
 		result, err := svc.Get(context.Background(), IdentityProviderServiceGetFilter{TenantID: tenantID, Page: 1, Limit: 10})
 		require.NoError(t, err)
 		assert.Len(t, result.Data, 1)
@@ -105,7 +100,7 @@ func TestIdentityProviderService_GetByUUID(t *testing.T) {
 		idpRepo := &mockIdentityProviderRepo{
 			findByUUIDFn: func(_ any, _ ...string) (*IdentityProvider, error) { return nil, nil },
 		}
-		svc := newTestIDPService(t, IdentityProviderServiceDeps{IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: &mockTenantRepo{}, UserRepo: &mockUserRepo{}})
+		svc := newTestIDPService(t, IdentityProviderServiceDeps{IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: &mockTenantRepo{}, Actors: &mockActorReader{}})
 		_, err := svc.GetByUUID(context.Background(), idpUUID, tenantID)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "not found")
@@ -117,7 +112,7 @@ func TestIdentityProviderService_GetByUUID(t *testing.T) {
 				return newIDP(999, "other"), nil // different tenant
 			},
 		}
-		svc := newTestIDPService(t, IdentityProviderServiceDeps{IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: &mockTenantRepo{}, UserRepo: &mockUserRepo{}})
+		svc := newTestIDPService(t, IdentityProviderServiceDeps{IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: &mockTenantRepo{}, Actors: &mockActorReader{}})
 		_, err := svc.GetByUUID(context.Background(), idpUUID, tenantID)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "not found")
@@ -128,7 +123,7 @@ func TestIdentityProviderService_GetByUUID(t *testing.T) {
 		idpRepo := &mockIdentityProviderRepo{
 			findByUUIDFn: func(_ any, _ ...string) (*IdentityProvider, error) { return idp, nil },
 		}
-		svc := newTestIDPService(t, IdentityProviderServiceDeps{IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: &mockTenantRepo{}, UserRepo: &mockUserRepo{}})
+		svc := newTestIDPService(t, IdentityProviderServiceDeps{IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: &mockTenantRepo{}, Actors: &mockActorReader{}})
 		result, err := svc.GetByUUID(context.Background(), idpUUID, tenantID)
 		require.NoError(t, err)
 		assert.Equal(t, "local", result.Name)
@@ -145,7 +140,7 @@ func TestIdentityProviderService_GetByUUID(t *testing.T) {
 				return newIDP(tenantID, "local"), nil
 			},
 		}
-		svc := newTestIDPService(t, IdentityProviderServiceDeps{IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: &mockTenantRepo{}, UserRepo: &mockUserRepo{}})
+		svc := newTestIDPService(t, IdentityProviderServiceDeps{IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: &mockTenantRepo{}, Actors: &mockActorReader{}})
 		_, err := svc.GetByUUID(context.Background(), idpUUID, tenantID)
 		require.NoError(t, err)
 		assert.Contains(t, preloads, "EmailDomains")
@@ -166,7 +161,7 @@ func TestIdentityProviderService_DeleteByUUID(t *testing.T) {
 		idpRepo := &mockIdentityProviderRepo{
 			findByUUIDFn: func(_ any, _ ...string) (*IdentityProvider, error) { return nil, nil },
 		}
-		svc := newTestIDPService(t, IdentityProviderServiceDeps{IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: &mockTenantRepo{}, UserRepo: &mockUserRepo{}})
+		svc := newTestIDPService(t, IdentityProviderServiceDeps{IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: &mockTenantRepo{}, Actors: &mockActorReader{}})
 		_, err := svc.DeleteByUUID(context.Background(), idpUUID, tenantID, actorUUID)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "not found")
@@ -178,7 +173,7 @@ func TestIdentityProviderService_DeleteByUUID(t *testing.T) {
 				return newIDP(999, "other"), nil
 			},
 		}
-		svc := newTestIDPService(t, IdentityProviderServiceDeps{IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: &mockTenantRepo{}, UserRepo: &mockUserRepo{}})
+		svc := newTestIDPService(t, IdentityProviderServiceDeps{IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: &mockTenantRepo{}, Actors: &mockActorReader{}})
 		_, err := svc.DeleteByUUID(context.Background(), idpUUID, tenantID, actorUUID)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "not found")
@@ -190,10 +185,10 @@ func TestIdentityProviderService_DeleteByUUID(t *testing.T) {
 				return newIDP(tenantID, "local"), nil
 			},
 		}
-		userRepo := &mockUserRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*User, error) { return nil, nil },
+		actors := &mockActorReader{
+			findActorFn: func(_ uuid.UUID) (*shared.ActorRef, error) { return nil, nil },
 		}
-		svc := newTestIDPService(t, IdentityProviderServiceDeps{IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: &mockTenantRepo{}, UserRepo: userRepo})
+		svc := newTestIDPService(t, IdentityProviderServiceDeps{IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: &mockTenantRepo{}, Actors: actors})
 		_, err := svc.DeleteByUUID(context.Background(), idpUUID, tenantID, actorUUID)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "actor user not found")
@@ -205,12 +200,12 @@ func TestIdentityProviderService_DeleteByUUID(t *testing.T) {
 		idpRepo := &mockIdentityProviderRepo{
 			findByUUIDFn: func(_ any, _ ...string) (*IdentityProvider, error) { return idp, nil },
 		}
-		userRepo := &mockUserRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+		actors := &mockActorReader{
+			findActorFn: func(_ uuid.UUID) (*shared.ActorRef, error) {
 				return actorUserWithDefaultTenant(tenantID), nil
 			},
 		}
-		svc := newTestIDPService(t, IdentityProviderServiceDeps{IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: &mockTenantRepo{}, UserRepo: userRepo})
+		svc := newTestIDPService(t, IdentityProviderServiceDeps{IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: &mockTenantRepo{}, Actors: actors})
 		_, err := svc.DeleteByUUID(context.Background(), idpUUID, tenantID, actorUUID)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "system idp")
@@ -242,14 +237,14 @@ func TestIdentityProviderService_DeleteByUUID(t *testing.T) {
 				return nil
 			},
 		}
-		userRepo := &mockUserRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+		actors := &mockActorReader{
+			findActorFn: func(_ uuid.UUID) (*shared.ActorRef, error) {
 				return actorUserWithDefaultTenant(tenantID), nil
 			},
 		}
 		rec, audit := testAudit(t)
 		audit.db = gormDB
-		svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: idpRepo, EmailDomainRepo: emailRepo, AllowedAudienceRepo: audienceRepo, TenantRepo: &mockTenantRepo{}, UserRepo: userRepo, Audit: rec})
+		svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: idpRepo, EmailDomainRepo: emailRepo, AllowedAudienceRepo: audienceRepo, TenantRepo: &mockTenantRepo{}, Actors: actors, Audit: rec})
 		result, err := svc.DeleteByUUID(context.Background(), idpUUID, tenantID, actorUUID)
 		require.NoError(t, err)
 		assert.Equal(t, "local", result.Name)
@@ -268,12 +263,12 @@ func TestIdentityProviderService_DeleteByUUID(t *testing.T) {
 		idpRepo := &mockIdentityProviderRepo{
 			findByUUIDFn: func(_ any, _ ...string) (*IdentityProvider, error) { return idp, nil },
 		}
-		userRepo := &mockUserRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+		actors := &mockActorReader{
+			findActorFn: func(_ uuid.UUID) (*shared.ActorRef, error) {
 				return actorUserWithDefaultTenant(tenantID), nil
 			},
 		}
-		svc := newTestIDPService(t, IdentityProviderServiceDeps{IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: &mockTenantRepo{}, UserRepo: userRepo})
+		svc := newTestIDPService(t, IdentityProviderServiceDeps{IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: &mockTenantRepo{}, Actors: actors})
 		_, err := svc.DeleteByUUID(context.Background(), idpUUID, tenantID, actorUUID)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "default idp")
@@ -291,12 +286,12 @@ func TestIdentityProviderService_DeleteByUUID(t *testing.T) {
 			findByUUIDFn:   func(_ any, _ ...string) (*IdentityProvider, error) { return idp, nil },
 			deleteByUUIDFn: func(_ any) error { return errors.New("del err") },
 		}
-		userRepo := &mockUserRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+		actors := &mockActorReader{
+			findActorFn: func(_ uuid.UUID) (*shared.ActorRef, error) {
 				return actorUserWithDefaultTenant(tenantID), nil
 			},
 		}
-		svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: &mockTenantRepo{}, UserRepo: userRepo})
+		svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: &mockTenantRepo{}, Actors: actors})
 		_, err := svc.DeleteByUUID(context.Background(), idpUUID, tenantID, actorUUID)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "del err")
@@ -308,17 +303,12 @@ func TestIdentityProviderService_DeleteByUUID(t *testing.T) {
 			findByUUIDFn: func(_ any, _ ...string) (*IdentityProvider, error) { return idp, nil },
 		}
 		// Non-default tenant user trying to access a different tenant
-		userRepo := &mockUserRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*User, error) {
-				return &User{
-					UserID: 1,
-					UserIdentities: []UserIdentity{
-						{TenantID: 999, Tenant: &Tenant{TenantID: 999, IsSystem: false}},
-					},
-				}, nil
+		actors := &mockActorReader{
+			findActorFn: func(_ uuid.UUID) (*shared.ActorRef, error) {
+				return &shared.ActorRef{UserID: 1, TenantIDs: []int64{999}}, nil
 			},
 		}
-		svc := newTestIDPService(t, IdentityProviderServiceDeps{IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: &mockTenantRepo{}, UserRepo: userRepo})
+		svc := newTestIDPService(t, IdentityProviderServiceDeps{IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: &mockTenantRepo{}, Actors: actors})
 		_, err := svc.DeleteByUUID(context.Background(), idpUUID, tenantID, actorUUID)
 		require.Error(t, err)
 	})
@@ -338,7 +328,7 @@ func TestIdentityProviderService_Create(t *testing.T) {
 		gormDB, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: &mockIdentityProviderRepo{}, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: &mockTenantRepo{}, UserRepo: &mockUserRepo{}})
+		svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: &mockIdentityProviderRepo{}, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: &mockTenantRepo{}, Actors: &mockActorReader{}})
 		_, err := svc.Create(context.Background(), createInput("idp", "IDP", "local", "password", cfg, "active", "invalid-uuid", tenantID, actorUUID))
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "invalid tenant UUID")
@@ -349,7 +339,7 @@ func TestIdentityProviderService_Create(t *testing.T) {
 		// which guarantees exactly one built-in provider per tenant. The guard
 		// returns before the DB transaction, so no mock expectations are needed.
 		gormDB, _ := newMockGormDB(t)
-		svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: &mockIdentityProviderRepo{}, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: &mockTenantRepo{}, UserRepo: &mockUserRepo{}})
+		svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: &mockIdentityProviderRepo{}, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: &mockTenantRepo{}, Actors: &mockActorReader{}})
 		_, err := svc.Create(context.Background(), createInput("maintainerd", "Built-in", shared.IDPProviderMaintainerd, shared.IDPTypeSystem, cfg, "active", tenantUUID.String(), tenantID, actorUUID))
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "reserved for the built-in")
@@ -365,8 +355,8 @@ func TestIdentityProviderService_Create(t *testing.T) {
 		tenantRepo := &mockTenantRepo{
 			findByUUIDFn: func(_ any, _ ...string) (*Tenant, error) { return tenant, nil },
 		}
-		userRepo := &mockUserRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+		actors := &mockActorReader{
+			findActorFn: func(_ uuid.UUID) (*shared.ActorRef, error) {
 				return actorUserWithDefaultTenant(tenantID), nil
 			},
 		}
@@ -380,7 +370,7 @@ func TestIdentityProviderService_Create(t *testing.T) {
 				return &IdentityProvider{Name: "idp", TenantID: tenantID, Tenant: tenant}, nil
 			},
 		}
-		svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: tenantRepo, UserRepo: userRepo})
+		svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: tenantRepo, Actors: actors})
 		_, err := svc.Create(context.Background(), createInput("idp", "IDP", "local", "password", nil, "active", tenantUUID.String(), tenantID, actorUUID))
 		require.NoError(t, err)
 		assert.Equal(t, "{}", string(savedConfig))
@@ -402,7 +392,7 @@ func TestIdentityProviderService_Create(t *testing.T) {
 		tenantRepo := &mockTenantRepo{
 			findByUUIDFn: func(_ any, _ ...string) (*Tenant, error) { return nil, nil },
 		}
-		svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: &mockIdentityProviderRepo{}, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: tenantRepo, UserRepo: &mockUserRepo{}})
+		svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: &mockIdentityProviderRepo{}, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: tenantRepo, Actors: &mockActorReader{}})
 		_, err := svc.Create(context.Background(), createInput("idp", "IDP", "local", "password", cfg, "active", tenantUUID.String(), tenantID, actorUUID))
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "tenant not found")
@@ -415,7 +405,7 @@ func TestIdentityProviderService_Create(t *testing.T) {
 		tenantRepo := &mockTenantRepo{
 			findByUUIDFn: func(_ any, _ ...string) (*Tenant, error) { return nil, errors.New("db err") },
 		}
-		svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: &mockIdentityProviderRepo{}, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: tenantRepo, UserRepo: &mockUserRepo{}})
+		svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: &mockIdentityProviderRepo{}, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: tenantRepo, Actors: &mockActorReader{}})
 		_, err := svc.Create(context.Background(), createInput("idp", "IDP", "local", "password", cfg, "active", tenantUUID.String(), tenantID, actorUUID))
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "tenant not found")
@@ -430,7 +420,7 @@ func TestIdentityProviderService_Create(t *testing.T) {
 				return &Tenant{TenantID: 999}, nil // different from tenantID=1
 			},
 		}
-		svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: &mockIdentityProviderRepo{}, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: tenantRepo, UserRepo: &mockUserRepo{}})
+		svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: &mockIdentityProviderRepo{}, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: tenantRepo, Actors: &mockActorReader{}})
 		_, err := svc.Create(context.Background(), createInput("idp", "IDP", "local", "password", cfg, "active", tenantUUID.String(), tenantID, actorUUID))
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "not found")
@@ -445,10 +435,10 @@ func TestIdentityProviderService_Create(t *testing.T) {
 				return &Tenant{TenantID: tenantID, IsSystem: true}, nil
 			},
 		}
-		userRepo := &mockUserRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*User, error) { return nil, nil },
+		actors := &mockActorReader{
+			findActorFn: func(_ uuid.UUID) (*shared.ActorRef, error) { return nil, nil },
 		}
-		svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: &mockIdentityProviderRepo{}, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: tenantRepo, UserRepo: userRepo})
+		svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: &mockIdentityProviderRepo{}, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: tenantRepo, Actors: actors})
 		_, err := svc.Create(context.Background(), createInput("idp", "IDP", "local", "password", cfg, "active", tenantUUID.String(), tenantID, actorUUID))
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "actor user not found")
@@ -463,17 +453,12 @@ func TestIdentityProviderService_Create(t *testing.T) {
 				return &Tenant{TenantID: tenantID, IsSystem: false}, nil
 			},
 		}
-		userRepo := &mockUserRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*User, error) {
-				return &User{
-					UserID: 1,
-					UserIdentities: []UserIdentity{
-						{TenantID: 999, Tenant: &Tenant{TenantID: 999, IsSystem: false}},
-					},
-				}, nil
+		actors := &mockActorReader{
+			findActorFn: func(_ uuid.UUID) (*shared.ActorRef, error) {
+				return &shared.ActorRef{UserID: 1, TenantIDs: []int64{999}}, nil
 			},
 		}
-		svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: &mockIdentityProviderRepo{}, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: tenantRepo, UserRepo: userRepo})
+		svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: &mockIdentityProviderRepo{}, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: tenantRepo, Actors: actors})
 		_, err := svc.Create(context.Background(), createInput("idp", "IDP", "local", "password", cfg, "active", tenantUUID.String(), tenantID, actorUUID))
 		require.Error(t, err)
 	})
@@ -487,8 +472,8 @@ func TestIdentityProviderService_Create(t *testing.T) {
 				return &Tenant{TenantID: tenantID, IsSystem: true}, nil
 			},
 		}
-		userRepo := &mockUserRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+		actors := &mockActorReader{
+			findActorFn: func(_ uuid.UUID) (*shared.ActorRef, error) {
 				return actorUserWithDefaultTenant(tenantID), nil
 			},
 		}
@@ -497,7 +482,7 @@ func TestIdentityProviderService_Create(t *testing.T) {
 				return nil, errors.New("db err")
 			},
 		}
-		svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: tenantRepo, UserRepo: userRepo})
+		svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: tenantRepo, Actors: actors})
 		_, err := svc.Create(context.Background(), createInput("idp", "IDP", "local", "password", cfg, "active", tenantUUID.String(), tenantID, actorUUID))
 		require.Error(t, err)
 	})
@@ -511,8 +496,8 @@ func TestIdentityProviderService_Create(t *testing.T) {
 				return &Tenant{TenantID: tenantID, IsSystem: true}, nil
 			},
 		}
-		userRepo := &mockUserRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+		actors := &mockActorReader{
+			findActorFn: func(_ uuid.UUID) (*shared.ActorRef, error) {
 				return actorUserWithDefaultTenant(tenantID), nil
 			},
 		}
@@ -521,7 +506,7 @@ func TestIdentityProviderService_Create(t *testing.T) {
 				return &IdentityProvider{Name: "idp"}, nil
 			},
 		}
-		svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: tenantRepo, UserRepo: userRepo})
+		svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: tenantRepo, Actors: actors})
 		_, err := svc.Create(context.Background(), createInput("idp", "IDP", "local", "password", cfg, "active", tenantUUID.String(), tenantID, actorUUID))
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "already exists")
@@ -540,13 +525,13 @@ func TestIdentityProviderService_Create(t *testing.T) {
 				return &Tenant{TenantID: tenantID, IsSystem: true}, nil
 			},
 		}
-		userRepo := &mockUserRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+		actors := &mockActorReader{
+			findActorFn: func(_ uuid.UUID) (*shared.ActorRef, error) {
 				return actorUserWithDefaultTenant(tenantID), nil
 			},
 		}
 		idpRepo := &mockIdentityProviderRepo{}
-		svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: tenantRepo, UserRepo: userRepo})
+		svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: tenantRepo, Actors: actors})
 		_, err := svc.Create(context.Background(), createInput("idp", "IDP", "local", "password", cfg, "active", tenantUUID.String(), tenantID, actorUUID))
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "rand failure")
@@ -561,8 +546,8 @@ func TestIdentityProviderService_Create(t *testing.T) {
 				return &Tenant{TenantID: tenantID, IsSystem: true}, nil
 			},
 		}
-		userRepo := &mockUserRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+		actors := &mockActorReader{
+			findActorFn: func(_ uuid.UUID) (*shared.ActorRef, error) {
 				return actorUserWithDefaultTenant(tenantID), nil
 			},
 		}
@@ -571,7 +556,7 @@ func TestIdentityProviderService_Create(t *testing.T) {
 				return nil, errors.New("create err")
 			},
 		}
-		svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: tenantRepo, UserRepo: userRepo})
+		svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: tenantRepo, Actors: actors})
 		_, err := svc.Create(context.Background(), createInput("idp", "IDP", "local", "password", cfg, "active", tenantUUID.String(), tenantID, actorUUID))
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "create err")
@@ -590,12 +575,12 @@ func TestIdentityProviderService_Create(t *testing.T) {
 		tenantRepo := &mockTenantRepo{
 			findByUUIDFn: func(_ any, _ ...string) (*Tenant, error) { return tenant, nil },
 		}
-		userRepo := &mockUserRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+		actors := &mockActorReader{
+			findActorFn: func(_ uuid.UUID) (*shared.ActorRef, error) {
 				return actorUserWithDefaultTenant(tenantID), nil
 			},
 		}
-		svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: &mockIdentityProviderRepo{}, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: tenantRepo, UserRepo: userRepo})
+		svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: &mockIdentityProviderRepo{}, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: tenantRepo, Actors: actors})
 		in := createInput("idp", "IDP", "local", "password", cfgWithSecret, "active", tenantUUID.String(), tenantID, actorUUID)
 		in.ProviderClientSecret = "secret"
 		_, err := svc.Create(context.Background(), in)
@@ -612,8 +597,8 @@ func TestIdentityProviderService_Create(t *testing.T) {
 				return &Tenant{TenantID: tenantID, IsSystem: true}, nil
 			},
 		}
-		userRepo := &mockUserRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+		actors := &mockActorReader{
+			findActorFn: func(_ uuid.UUID) (*shared.ActorRef, error) {
 				return actorUserWithDefaultTenant(tenantID), nil
 			},
 		}
@@ -622,7 +607,7 @@ func TestIdentityProviderService_Create(t *testing.T) {
 				return nil, errors.New("fetch err")
 			},
 		}
-		svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: tenantRepo, UserRepo: userRepo})
+		svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: tenantRepo, Actors: actors})
 		_, err := svc.Create(context.Background(), createInput("idp", "IDP", "local", "password", cfg, "active", tenantUUID.String(), tenantID, actorUUID))
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "fetch err")
@@ -636,8 +621,8 @@ func TestIdentityProviderService_Create(t *testing.T) {
 		tenantRepo := &mockTenantRepo{
 			findByUUIDFn: func(_ any, _ ...string) (*Tenant, error) { return tenant, nil },
 		}
-		userRepo := &mockUserRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+		actors := &mockActorReader{
+			findActorFn: func(_ uuid.UUID) (*shared.ActorRef, error) {
 				return actorUserWithDefaultTenant(tenantID), nil
 			},
 		}
@@ -651,7 +636,7 @@ func TestIdentityProviderService_Create(t *testing.T) {
 		}
 		rec, audit := testAudit(t)
 		audit.db = gormDB
-		svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: tenantRepo, UserRepo: userRepo, Audit: rec})
+		svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: tenantRepo, Actors: actors, Audit: rec})
 		res, err := svc.Create(context.Background(), createInput("idp", "IDP", "local", "password", cfg, "active", tenantUUID.String(), tenantID, actorUUID))
 		require.NoError(t, err)
 		assert.Equal(t, "idp", res.Name)
@@ -680,7 +665,7 @@ func TestIdentityProviderService_Update(t *testing.T) {
 		idpRepo := &mockIdentityProviderRepo{
 			findByUUIDFn: func(_ any, _ ...string) (*IdentityProvider, error) { return nil, nil },
 		}
-		svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: &mockTenantRepo{}, UserRepo: &mockUserRepo{}})
+		svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: &mockTenantRepo{}, Actors: &mockActorReader{}})
 		_, err := svc.Update(context.Background(), updateInput(idpUUID, "n", "d", "local", "password", cfg, "active", tenantID, actorUUID))
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "not found")
@@ -695,7 +680,7 @@ func TestIdentityProviderService_Update(t *testing.T) {
 				return newIDP(999, "other"), nil
 			},
 		}
-		svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: &mockTenantRepo{}, UserRepo: &mockUserRepo{}})
+		svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: &mockTenantRepo{}, Actors: &mockActorReader{}})
 		_, err := svc.Update(context.Background(), updateInput(idpUUID, "n", "d", "local", "password", cfg, "active", tenantID, actorUUID))
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "not found")
@@ -710,10 +695,10 @@ func TestIdentityProviderService_Update(t *testing.T) {
 				return newIDP(tenantID, "local"), nil
 			},
 		}
-		userRepo := &mockUserRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*User, error) { return nil, nil },
+		actors := &mockActorReader{
+			findActorFn: func(_ uuid.UUID) (*shared.ActorRef, error) { return nil, nil },
 		}
-		svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: &mockTenantRepo{}, UserRepo: userRepo})
+		svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: &mockTenantRepo{}, Actors: actors})
 		_, err := svc.Update(context.Background(), updateInput(idpUUID, "n", "d", "local", "password", cfg, "active", tenantID, actorUUID))
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "actor user not found")
@@ -728,17 +713,12 @@ func TestIdentityProviderService_Update(t *testing.T) {
 				return newIDP(tenantID, "local"), nil
 			},
 		}
-		userRepo := &mockUserRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*User, error) {
-				return &User{
-					UserID: 1,
-					UserIdentities: []UserIdentity{
-						{TenantID: 999, Tenant: &Tenant{TenantID: 999, IsSystem: false}},
-					},
-				}, nil
+		actors := &mockActorReader{
+			findActorFn: func(_ uuid.UUID) (*shared.ActorRef, error) {
+				return &shared.ActorRef{UserID: 1, TenantIDs: []int64{999}}, nil
 			},
 		}
-		svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: &mockTenantRepo{}, UserRepo: userRepo})
+		svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: &mockTenantRepo{}, Actors: actors})
 		_, err := svc.Update(context.Background(), updateInput(idpUUID, "n", "d", "local", "password", cfg, "active", tenantID, actorUUID))
 		require.Error(t, err)
 	})
@@ -752,12 +732,12 @@ func TestIdentityProviderService_Update(t *testing.T) {
 		idpRepo := &mockIdentityProviderRepo{
 			findByUUIDFn: func(_ any, _ ...string) (*IdentityProvider, error) { return idp, nil },
 		}
-		userRepo := &mockUserRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+		actors := &mockActorReader{
+			findActorFn: func(_ uuid.UUID) (*shared.ActorRef, error) {
 				return actorUserWithDefaultTenant(tenantID), nil
 			},
 		}
-		svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: &mockTenantRepo{}, UserRepo: userRepo})
+		svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: &mockTenantRepo{}, Actors: actors})
 		_, err := svc.Update(context.Background(), updateInput(idpUUID, "n", "d", "local", "password", cfg, "active", tenantID, actorUUID))
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "system idp")
@@ -772,12 +752,12 @@ func TestIdentityProviderService_Update(t *testing.T) {
 		idpRepo := &mockIdentityProviderRepo{
 			findByUUIDFn: func(_ any, _ ...string) (*IdentityProvider, error) { return idp, nil },
 		}
-		userRepo := &mockUserRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+		actors := &mockActorReader{
+			findActorFn: func(_ uuid.UUID) (*shared.ActorRef, error) {
 				return actorUserWithDefaultTenant(tenantID), nil
 			},
 		}
-		svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: &mockTenantRepo{}, UserRepo: userRepo})
+		svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: &mockTenantRepo{}, Actors: actors})
 		_, err := svc.Update(context.Background(), updateInput(idpUUID, "n", "d", "local", "password", cfg, "active", tenantID, actorUUID))
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "default idp")
@@ -794,12 +774,12 @@ func TestIdentityProviderService_Update(t *testing.T) {
 				return nil, errors.New("db err")
 			},
 		}
-		userRepo := &mockUserRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+		actors := &mockActorReader{
+			findActorFn: func(_ uuid.UUID) (*shared.ActorRef, error) {
 				return actorUserWithDefaultTenant(tenantID), nil
 			},
 		}
-		svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: &mockTenantRepo{}, UserRepo: userRepo})
+		svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: &mockTenantRepo{}, Actors: actors})
 		_, err := svc.Update(context.Background(), updateInput(idpUUID, "new-name", "d", "local", "password", cfg, "active", tenantID, actorUUID))
 		require.Error(t, err)
 	})
@@ -816,12 +796,12 @@ func TestIdentityProviderService_Update(t *testing.T) {
 				return &IdentityProvider{IdentityProviderUUID: otherUUID}, nil
 			},
 		}
-		userRepo := &mockUserRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+		actors := &mockActorReader{
+			findActorFn: func(_ uuid.UUID) (*shared.ActorRef, error) {
 				return actorUserWithDefaultTenant(tenantID), nil
 			},
 		}
-		svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: &mockTenantRepo{}, UserRepo: userRepo})
+		svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: &mockTenantRepo{}, Actors: actors})
 		_, err := svc.Update(context.Background(), updateInput(idpUUID, "new-name", "d", "local", "password", cfg, "active", tenantID, actorUUID))
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "already exists")
@@ -838,12 +818,12 @@ func TestIdentityProviderService_Update(t *testing.T) {
 				return nil, errors.New("save err")
 			},
 		}
-		userRepo := &mockUserRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+		actors := &mockActorReader{
+			findActorFn: func(_ uuid.UUID) (*shared.ActorRef, error) {
 				return actorUserWithDefaultTenant(tenantID), nil
 			},
 		}
-		svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: &mockTenantRepo{}, UserRepo: userRepo})
+		svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: &mockTenantRepo{}, Actors: actors})
 		_, err := svc.Update(context.Background(), updateInput(idpUUID, "local", "d", "local", "password", cfg, "active", tenantID, actorUUID))
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "save err")
@@ -857,12 +837,12 @@ func TestIdentityProviderService_Update(t *testing.T) {
 		idpRepo := &mockIdentityProviderRepo{
 			findByUUIDFn: func(_ any, _ ...string) (*IdentityProvider, error) { return idp, nil },
 		}
-		userRepo := &mockUserRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+		actors := &mockActorReader{
+			findActorFn: func(_ uuid.UUID) (*shared.ActorRef, error) {
 				return actorUserWithDefaultTenant(tenantID), nil
 			},
 		}
-		svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: &mockTenantRepo{}, UserRepo: userRepo})
+		svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: &mockTenantRepo{}, Actors: actors})
 		res, err := svc.Update(context.Background(), updateInput(idpUUID, "local", "New Display", "local", "password", cfg, "active", tenantID, actorUUID))
 		require.NoError(t, err)
 		assert.Equal(t, "New Display", res.DisplayName)
@@ -877,12 +857,12 @@ func TestIdentityProviderService_Update(t *testing.T) {
 			findByUUIDFn: func(_ any, _ ...string) (*IdentityProvider, error) { return idp, nil },
 			findByNameFn: func(_ string, _ int64) (*IdentityProvider, error) { return nil, nil },
 		}
-		userRepo := &mockUserRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+		actors := &mockActorReader{
+			findActorFn: func(_ uuid.UUID) (*shared.ActorRef, error) {
 				return actorUserWithDefaultTenant(tenantID), nil
 			},
 		}
-		svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: &mockTenantRepo{}, UserRepo: userRepo})
+		svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: &mockTenantRepo{}, Actors: actors})
 		res, err := svc.Update(context.Background(), updateInput(idpUUID, "new-name", "d", "local", "password", cfg, "active", tenantID, actorUUID))
 		require.NoError(t, err)
 		assert.Equal(t, "new-name", res.Name)
@@ -903,12 +883,12 @@ func TestIdentityProviderService_Update(t *testing.T) {
 				return e, nil
 			},
 		}
-		userRepo := &mockUserRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+		actors := &mockActorReader{
+			findActorFn: func(_ uuid.UUID) (*shared.ActorRef, error) {
 				return actorUserWithDefaultTenant(tenantID), nil
 			},
 		}
-		svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: &mockTenantRepo{}, UserRepo: userRepo})
+		svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: &mockTenantRepo{}, Actors: actors})
 		// nil config in the input must not reach the DB as NULL.
 		res, err := svc.Update(context.Background(), updateInput(idpUUID, "local", "d", "local", "password", nil, "active", tenantID, actorUUID))
 		require.NoError(t, err)
@@ -929,12 +909,12 @@ func TestIdentityProviderService_Update(t *testing.T) {
 		idpRepo := &mockIdentityProviderRepo{
 			findByUUIDFn: func(_ any, _ ...string) (*IdentityProvider, error) { return idp, nil },
 		}
-		userRepo := &mockUserRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+		actors := &mockActorReader{
+			findActorFn: func(_ uuid.UUID) (*shared.ActorRef, error) {
 				return actorUserWithDefaultTenant(tenantID), nil
 			},
 		}
-		svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: &mockTenantRepo{}, UserRepo: userRepo})
+		svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: &mockTenantRepo{}, Actors: actors})
 		in := updateInput(idpUUID, "local", "d", "local", "password", cfgWithSecret, "active", tenantID, actorUUID)
 		in.ProviderClientSecret = "secret"
 		_, err := svc.Update(context.Background(), in)
@@ -959,7 +939,7 @@ func TestIdentityProviderService_SetStatusByUUID(t *testing.T) {
 		idpRepo := &mockIdentityProviderRepo{
 			findByUUIDFn: func(_ any, _ ...string) (*IdentityProvider, error) { return nil, nil },
 		}
-		svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: &mockTenantRepo{}, UserRepo: &mockUserRepo{}})
+		svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: &mockTenantRepo{}, Actors: &mockActorReader{}})
 		_, err := svc.SetStatusByUUID(context.Background(), idpUUID, "active", tenantID, actorUUID)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "not found")
@@ -974,7 +954,7 @@ func TestIdentityProviderService_SetStatusByUUID(t *testing.T) {
 				return newIDP(999, "other"), nil
 			},
 		}
-		svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: &mockTenantRepo{}, UserRepo: &mockUserRepo{}})
+		svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: &mockTenantRepo{}, Actors: &mockActorReader{}})
 		_, err := svc.SetStatusByUUID(context.Background(), idpUUID, "active", tenantID, actorUUID)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "not found")
@@ -989,10 +969,10 @@ func TestIdentityProviderService_SetStatusByUUID(t *testing.T) {
 				return newIDP(tenantID, "local"), nil
 			},
 		}
-		userRepo := &mockUserRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*User, error) { return nil, nil },
+		actors := &mockActorReader{
+			findActorFn: func(_ uuid.UUID) (*shared.ActorRef, error) { return nil, nil },
 		}
-		svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: &mockTenantRepo{}, UserRepo: userRepo})
+		svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: &mockTenantRepo{}, Actors: actors})
 		_, err := svc.SetStatusByUUID(context.Background(), idpUUID, "active", tenantID, actorUUID)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "actor user not found")
@@ -1007,17 +987,12 @@ func TestIdentityProviderService_SetStatusByUUID(t *testing.T) {
 				return newIDP(tenantID, "local"), nil
 			},
 		}
-		userRepo := &mockUserRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*User, error) {
-				return &User{
-					UserID: 1,
-					UserIdentities: []UserIdentity{
-						{TenantID: 999, Tenant: &Tenant{TenantID: 999, IsSystem: false}},
-					},
-				}, nil
+		actors := &mockActorReader{
+			findActorFn: func(_ uuid.UUID) (*shared.ActorRef, error) {
+				return &shared.ActorRef{UserID: 1, TenantIDs: []int64{999}}, nil
 			},
 		}
-		svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: &mockTenantRepo{}, UserRepo: userRepo})
+		svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: &mockTenantRepo{}, Actors: actors})
 		_, err := svc.SetStatusByUUID(context.Background(), idpUUID, "active", tenantID, actorUUID)
 		require.Error(t, err)
 	})
@@ -1031,12 +1006,12 @@ func TestIdentityProviderService_SetStatusByUUID(t *testing.T) {
 		idpRepo := &mockIdentityProviderRepo{
 			findByUUIDFn: func(_ any, _ ...string) (*IdentityProvider, error) { return idp, nil },
 		}
-		userRepo := &mockUserRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+		actors := &mockActorReader{
+			findActorFn: func(_ uuid.UUID) (*shared.ActorRef, error) {
 				return actorUserWithDefaultTenant(tenantID), nil
 			},
 		}
-		svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: &mockTenantRepo{}, UserRepo: userRepo})
+		svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: &mockTenantRepo{}, Actors: actors})
 		_, err := svc.SetStatusByUUID(context.Background(), idpUUID, "active", tenantID, actorUUID)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "system idp")
@@ -1051,12 +1026,12 @@ func TestIdentityProviderService_SetStatusByUUID(t *testing.T) {
 		idpRepo := &mockIdentityProviderRepo{
 			findByUUIDFn: func(_ any, _ ...string) (*IdentityProvider, error) { return idp, nil },
 		}
-		userRepo := &mockUserRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+		actors := &mockActorReader{
+			findActorFn: func(_ uuid.UUID) (*shared.ActorRef, error) {
 				return actorUserWithDefaultTenant(tenantID), nil
 			},
 		}
-		svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: &mockTenantRepo{}, UserRepo: userRepo})
+		svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: &mockTenantRepo{}, Actors: actors})
 		_, err := svc.SetStatusByUUID(context.Background(), idpUUID, "active", tenantID, actorUUID)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "default idp")
@@ -1074,12 +1049,12 @@ func TestIdentityProviderService_SetStatusByUUID(t *testing.T) {
 				return nil, errors.New("save err")
 			},
 		}
-		userRepo := &mockUserRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+		actors := &mockActorReader{
+			findActorFn: func(_ uuid.UUID) (*shared.ActorRef, error) {
 				return actorUserWithDefaultTenant(tenantID), nil
 			},
 		}
-		svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: &mockTenantRepo{}, UserRepo: userRepo})
+		svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: &mockTenantRepo{}, Actors: actors})
 		_, err := svc.SetStatusByUUID(context.Background(), idpUUID, "active", tenantID, actorUUID)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "save err")
@@ -1093,12 +1068,12 @@ func TestIdentityProviderService_SetStatusByUUID(t *testing.T) {
 		idpRepo := &mockIdentityProviderRepo{
 			findByUUIDFn: func(_ any, _ ...string) (*IdentityProvider, error) { return idp, nil },
 		}
-		userRepo := &mockUserRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+		actors := &mockActorReader{
+			findActorFn: func(_ uuid.UUID) (*shared.ActorRef, error) {
 				return actorUserWithDefaultTenant(tenantID), nil
 			},
 		}
-		svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: &mockTenantRepo{}, UserRepo: userRepo})
+		svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: &mockTenantRepo{}, Actors: actors})
 		res, err := svc.SetStatusByUUID(context.Background(), idpUUID, "inactive", tenantID, actorUUID)
 		require.NoError(t, err)
 		assert.Equal(t, "local", res.Name)
@@ -1127,12 +1102,12 @@ func TestIdentityProviderService_SetStatusByUUID(t *testing.T) {
 		idpRepo := &mockIdentityProviderRepo{
 			findByUUIDFn: func(_ any, _ ...string) (*IdentityProvider, error) { return draftExternal(), nil },
 		}
-		userRepo := &mockUserRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+		actors := &mockActorReader{
+			findActorFn: func(_ uuid.UUID) (*shared.ActorRef, error) {
 				return actorUserWithDefaultTenant(tenantID), nil
 			},
 		}
-		svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: &mockTenantRepo{}, UserRepo: userRepo})
+		svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: &mockTenantRepo{}, Actors: actors})
 		_, err := svc.SetStatusByUUID(context.Background(), idpUUID, shared.StatusActive, tenantID, actorUUID)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "issuer is required")
@@ -1147,12 +1122,12 @@ func TestIdentityProviderService_SetStatusByUUID(t *testing.T) {
 		idpRepo := &mockIdentityProviderRepo{
 			findByUUIDFn: func(_ any, _ ...string) (*IdentityProvider, error) { return idp, nil },
 		}
-		userRepo := &mockUserRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+		actors := &mockActorReader{
+			findActorFn: func(_ uuid.UUID) (*shared.ActorRef, error) {
 				return actorUserWithDefaultTenant(tenantID), nil
 			},
 		}
-		svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: &mockTenantRepo{}, UserRepo: userRepo})
+		svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: &mockTenantRepo{}, Actors: actors})
 		_, err := svc.SetStatusByUUID(context.Background(), idpUUID, shared.StatusInactive, tenantID, actorUUID)
 		require.NoError(t, err)
 	})
@@ -1170,12 +1145,12 @@ func TestIdentityProviderService_SetStatusByUUID(t *testing.T) {
 		idpRepo := &mockIdentityProviderRepo{
 			findByUUIDFn: func(_ any, _ ...string) (*IdentityProvider, error) { return idp, nil },
 		}
-		userRepo := &mockUserRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+		actors := &mockActorReader{
+			findActorFn: func(_ uuid.UUID) (*shared.ActorRef, error) {
 				return actorUserWithDefaultTenant(tenantID), nil
 			},
 		}
-		svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: &mockTenantRepo{}, UserRepo: userRepo})
+		svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: &mockTenantRepo{}, Actors: actors})
 		_, err := svc.SetStatusByUUID(context.Background(), idpUUID, shared.StatusActive, tenantID, actorUUID)
 		require.NoError(t, err)
 	})
@@ -1241,7 +1216,7 @@ func TestIdentityProviderService_Create_ExternalActiveRejected(t *testing.T) {
 	tenantUUID := uuid.New()
 	cfg := datatypes.JSON([]byte(`{}`))
 	// nil db is safe: the guard runs before any transaction.
-	svc := newTestIDPService(t, IdentityProviderServiceDeps{IdpRepo: &mockIdentityProviderRepo{}, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: &mockTenantRepo{}, UserRepo: &mockUserRepo{}})
+	svc := newTestIDPService(t, IdentityProviderServiceDeps{IdpRepo: &mockIdentityProviderRepo{}, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: &mockTenantRepo{}, Actors: &mockActorReader{}})
 
 	in := createInput("g", "Google Display", shared.IDPProviderGoogle, shared.IDPTypeSocial, cfg, shared.StatusActive, tenantUUID.String(), tenantID, actorUUID)
 	in.ProviderClientID = "client-1" // issuer still missing
@@ -1302,7 +1277,7 @@ func TestIdentityProviderService_Create_ReplacesEmailDomains(t *testing.T) {
 	mock.ExpectCommit()
 	tenant := &Tenant{TenantID: tenantID, TenantUUID: tenantUUID, IsSystem: true}
 	tenantRepo := &mockTenantRepo{findByUUIDFn: func(_ any, _ ...string) (*Tenant, error) { return tenant, nil }}
-	userRepo := &mockUserRepo{findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+	actors := &mockActorReader{findActorFn: func(_ uuid.UUID) (*shared.ActorRef, error) {
 		return actorUserWithDefaultTenant(tenantID), nil
 	}}
 	idpRepo := &mockIdentityProviderRepo{
@@ -1317,7 +1292,7 @@ func TestIdentityProviderService_Create_ReplacesEmailDomains(t *testing.T) {
 			return nil
 		},
 	}
-	svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: idpRepo, EmailDomainRepo: emailRepo, TenantRepo: tenantRepo, UserRepo: userRepo})
+	svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: idpRepo, EmailDomainRepo: emailRepo, TenantRepo: tenantRepo, Actors: actors})
 	in := createInput("idp", "IDP", "local", "password", cfg, "active", tenantUUID.String(), tenantID, actorUUID)
 	in.Issuer = "https://idp.example.com"
 	in.ProviderClientID = "client-1"
@@ -1338,7 +1313,7 @@ func TestIdentityProviderService_Create_EmailDomainReplaceError(t *testing.T) {
 	mock.ExpectRollback()
 	tenant := &Tenant{TenantID: tenantID, TenantUUID: tenantUUID, IsSystem: true}
 	tenantRepo := &mockTenantRepo{findByUUIDFn: func(_ any, _ ...string) (*Tenant, error) { return tenant, nil }}
-	userRepo := &mockUserRepo{findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+	actors := &mockActorReader{findActorFn: func(_ uuid.UUID) (*shared.ActorRef, error) {
 		return actorUserWithDefaultTenant(tenantID), nil
 	}}
 	emailRepo := &mockIdentityProviderEmailDomainRepo{
@@ -1346,7 +1321,7 @@ func TestIdentityProviderService_Create_EmailDomainReplaceError(t *testing.T) {
 			return errors.New("domain err")
 		},
 	}
-	svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: &mockIdentityProviderRepo{}, EmailDomainRepo: emailRepo, TenantRepo: tenantRepo, UserRepo: userRepo})
+	svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: &mockIdentityProviderRepo{}, EmailDomainRepo: emailRepo, TenantRepo: tenantRepo, Actors: actors})
 	in := createInput("idp", "IDP", "local", "password", cfg, "active", tenantUUID.String(), tenantID, actorUUID)
 	in.EmailDomains = []string{"example.com"}
 	_, err := svc.Create(context.Background(), in)
@@ -1374,14 +1349,14 @@ func TestIdentityProviderService_RecordsAudit(t *testing.T) {
 			findByUUIDFn: func(_ any, _ ...string) (*IdentityProvider, error) { return idp, nil },
 			updateByIDFn: func(_ any, _ any) (*IdentityProvider, error) { return idp, mockErr },
 		}
-		userRepo := &mockUserRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+		actors := &mockActorReader{
+			findActorFn: func(_ uuid.UUID) (*shared.ActorRef, error) {
 				return actorUserWithDefaultTenant(tenantID), nil
 			},
 		}
 		rec, audit := testAudit(t)
 		audit.db = gormDB
-		return newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: &mockTenantRepo{}, UserRepo: userRepo, Audit: rec}), audit
+		return newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: &mockTenantRepo{}, Actors: actors, Audit: rec}), audit
 	}
 
 	t.Run("update records the after-state without the secret", func(t *testing.T) {

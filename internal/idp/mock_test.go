@@ -20,6 +20,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"github.com/stretchr/testify/require"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
@@ -495,6 +496,19 @@ type mockTenantRepo struct {
 func (m *mockTenantRepo) FindByUUID(_ context.Context, id any, p ...string) (*Tenant, error) {
 	if m.findByUUIDFn != nil {
 		return m.findByUUIDFn(id, p...)
+	}
+	return nil, nil
+}
+
+// mockActorReader serves the provider and registration-flow services' actor
+// lookups (user.ActorService in production).
+type mockActorReader struct {
+	findActorFn func(uuid.UUID) (*shared.ActorRef, error)
+}
+
+func (m *mockActorReader) FindActor(_ context.Context, id uuid.UUID) (*shared.ActorRef, error) {
+	if m.findActorFn != nil {
+		return m.findActorFn(id)
 	}
 	return nil, nil
 }

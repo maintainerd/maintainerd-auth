@@ -125,7 +125,7 @@ type registrationFlowService struct {
 	registrationFlowRoleRepo RegistrationFlowRoleRepository
 	roleRepo                 RoleRepository
 	clientRepo               ClientRepository
-	userRepo                 UserRepository
+	actors                   ActorReader
 	userRoleRepo             UserRoleRepository
 	inviteCounter            RegistrationFlowInviteCounter
 	rolePermissionReader     RolePermissionNameReader
@@ -140,7 +140,7 @@ type RegistrationFlowServiceDeps struct {
 	RegistrationFlowRoleRepo RegistrationFlowRoleRepository
 	RoleRepo                 RoleRepository
 	ClientRepo               ClientRepository
-	UserRepo                 UserRepository
+	Actors                   ActorReader
 	UserRoleRepo             UserRoleRepository
 	InviteCounter            RegistrationFlowInviteCounter
 	RolePermissionReader     RolePermissionNameReader
@@ -158,7 +158,7 @@ func NewRegistrationFlowService(d RegistrationFlowServiceDeps) (RegistrationFlow
 		registrationFlowRoleRepo: d.RegistrationFlowRoleRepo,
 		roleRepo:                 d.RoleRepo,
 		clientRepo:               d.ClientRepo,
-		userRepo:                 d.UserRepo,
+		actors:                   d.Actors,
 		userRoleRepo:             d.UserRoleRepo,
 		inviteCounter:            d.InviteCounter,
 		rolePermissionReader:     d.RolePermissionReader,
@@ -180,8 +180,8 @@ func (s *registrationFlowService) recordFlow(ctx context.Context, tenantID int64
 // in the target tenant. This is the defence-in-depth layer behind the
 // middleware-supplied tenant: the tenant in context proves the request was
 // routed for a tenant, not that this user belongs to it.
-func (s *registrationFlowService) loadActorForTenant(ctx context.Context, actorUserUUID uuid.UUID, tenantID int64) (*User, error) {
-	actorUser, err := s.userRepo.FindByUUID(ctx, actorUserUUID, "UserIdentities.Tenant")
+func (s *registrationFlowService) loadActorForTenant(ctx context.Context, actorUserUUID uuid.UUID, tenantID int64) (*shared.ActorRef, error) {
+	actorUser, err := s.actors.FindActor(ctx, actorUserUUID)
 	if err != nil || actorUser == nil {
 		return nil, apperror.NewNotFoundWithReason("actor user not found")
 	}
@@ -229,7 +229,7 @@ func assertFlowMutable(flow *RegistrationFlow, action string) error {
 //  4. the acting admin may only grant roles they themselves possess — without
 //     it, `registration-flow:update` would confer strictly more power than
 //     `user:invite`, which is the real escalation path.
-func (s *registrationFlowService) assertRolesGrantable(ctx context.Context, actorUser *User, roles []*Role) error {
+func (s *registrationFlowService) assertRolesGrantable(ctx context.Context, actorUser *shared.ActorRef, roles []*Role) error {
 
 	for _, role := range roles {
 		if role.IsSystem {
@@ -263,7 +263,7 @@ func (s *registrationFlowService) assertRolesGrantable(ctx context.Context, acto
 
 // resolveGrantableRoles loads each role, asserts same-tenant ownership, and
 // applies the grantable cap.
-func (s *registrationFlowService) resolveGrantableRoles(ctx context.Context, actorUser *User, tenantID int64, roleUUIDs []uuid.UUID) ([]*Role, error) {
+func (s *registrationFlowService) resolveGrantableRoles(ctx context.Context, actorUser *shared.ActorRef, tenantID int64, roleUUIDs []uuid.UUID) ([]*Role, error) {
 	roles := make([]*Role, 0, len(roleUUIDs))
 	for _, ru := range roleUUIDs {
 		role, err := s.roleRepo.FindByUUID(ctx, ru)
@@ -284,7 +284,7 @@ func (s *registrationFlowService) resolveGrantableRoles(ctx context.Context, act
 
 // syncRoles replaces the flow's role membership to exactly roleUUIDs (adds
 // missing, removes extra). Runs inside the supplied transaction.
-func (s *registrationFlowService) syncRoles(ctx context.Context, actorUser *User, registrationFlow *RegistrationFlow, roleUUIDs []uuid.UUID) error {
+func (s *registrationFlowService) syncRoles(ctx context.Context, actorUser *shared.ActorRef, registrationFlow *RegistrationFlow, roleUUIDs []uuid.UUID) error {
 
 	roles, err := s.resolveGrantableRoles(ctx, actorUser, registrationFlow.TenantID, roleUUIDs)
 	if err != nil {

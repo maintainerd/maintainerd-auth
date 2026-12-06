@@ -29,38 +29,32 @@ func TestValidateTenantAccess(t *testing.T) {
 	})
 
 	t.Run("nil target returns not found", func(t *testing.T) {
-		err := ValidateTenantAccess(&User{}, nil)
+		err := ValidateTenantAccess(&shared.ActorRef{}, nil)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "tenant not found")
 	})
 
 	t.Run("actor with no identities returns forbidden", func(t *testing.T) {
-		err := ValidateTenantAccess(&User{}, &Tenant{TenantID: tenantID})
+		err := ValidateTenantAccess(&shared.ActorRef{}, &Tenant{TenantID: tenantID})
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "no identities")
 	})
 
 	t.Run("matching tenant grants access", func(t *testing.T) {
-		err := ValidateTenantAccess(&User{
-			UserIdentities: []UserIdentity{{TenantID: tenantID}},
-		}, &Tenant{TenantID: tenantID})
+		err := ValidateTenantAccess(&shared.ActorRef{TenantIDs: []int64{tenantID}}, &Tenant{TenantID: tenantID})
 		require.NoError(t, err)
 	})
 
 	t.Run("system tenant identity denied cross-tenant", func(t *testing.T) {
 		// Lockdown: a system-tenant identity no longer grants cross-tenant
 		// access here. The system override is confined to the tenant package.
-		err := ValidateTenantAccess(&User{
-			UserIdentities: []UserIdentity{{TenantID: 99, Tenant: &Tenant{IsSystem: true}}},
-		}, &Tenant{TenantID: tenantID})
+		err := ValidateTenantAccess(&shared.ActorRef{TenantIDs: []int64{99}}, &Tenant{TenantID: tenantID})
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "tenant access denied")
 	})
 
 	t.Run("non-matching tenant without system access returns forbidden", func(t *testing.T) {
-		err := ValidateTenantAccess(&User{
-			UserIdentities: []UserIdentity{{TenantID: 99}},
-		}, &Tenant{TenantID: tenantID})
+		err := ValidateTenantAccess(&shared.ActorRef{TenantIDs: []int64{99}}, &Tenant{TenantID: tenantID})
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "tenant access denied")
 	})

@@ -441,7 +441,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		EmailDomainRepo:     idpEmailDomainRepo,
 		AllowedAudienceRepo: r.idpAllowedAudienceRepo,
 		TenantRepo:          idpTenantRepo,
-		UserRepo:            idpUserRepo,
+		Actors:              actors,
 		CacheInvalidator:    appCache,
 		Audit:               auditRecorder,
 	})
@@ -454,7 +454,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		RegistrationFlowRoleRepo: r.registrationFlowRoleRepo,
 		RoleRepo:                 idpRoleRepo,
 		ClientRepo:               idpClientRepo,
-		UserRepo:                 idpUserRepo,
+		Actors:                   actors,
 		UserRoleRepo:             idpUserRoleRepo,
 		InviteCounter:            newIDPRegistrationFlowInviteCounter(db),
 		RolePermissionReader:     newIDPRolePermissionNameReader(db),

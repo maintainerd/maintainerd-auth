@@ -41,13 +41,8 @@ func defaultCR() *mockClientRepo {
 
 // testActor is the acting admin: a real user holding an identity in the target
 // tenant, which is what loadActorForTenant demands of every mutation.
-func testActor() *User {
-	return &User{
-		UserID:         testActorUserID,
-		UserUUID:       testUserUUID,
-		TenantID:       tenantID,
-		UserIdentities: []UserIdentity{{TenantID: tenantID}},
-	}
+func testActor() *shared.ActorRef {
+	return &shared.ActorRef{UserID: testActorUserID, TenantIDs: []int64{tenantID}}
 }
 
 // rfSvcMocks bundles the eight dependencies of NewRegistrationFlowService,
@@ -57,7 +52,7 @@ type rfSvcMocks struct {
 	flowRoleRepo   *mockRegistrationFlowRoleRepo
 	roleRepo       *mockRoleRepo
 	clientRepo     *mockClientRepo
-	userRepo       *mockUserRepo
+	actors         *mockActorReader
 	userRoleRepo   *mockUserRoleRepo
 	inviteCounter  *mockRegistrationFlowInviteCounter
 	permNameReader *mockRolePermissionNameReader
@@ -70,8 +65,8 @@ func newRFSvcMocks() *rfSvcMocks {
 		flowRoleRepo: &mockRegistrationFlowRoleRepo{},
 		roleRepo:     &mockRoleRepo{},
 		clientRepo:   defaultCR(),
-		userRepo: &mockUserRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*User, error) { return testActor(), nil },
+		actors: &mockActorReader{
+			findActorFn: func(uuid.UUID) (*shared.ActorRef, error) { return testActor(), nil },
 		},
 		userRoleRepo:   &mockUserRoleRepo{},
 		inviteCounter:  &mockRegistrationFlowInviteCounter{},
@@ -85,7 +80,7 @@ func (m *rfSvcMocks) svc(db *gorm.DB) RegistrationFlowService {
 	rec, _ := auditlog.NewRecorder(m.audit)
 	svc, _ := NewRegistrationFlowService(RegistrationFlowServiceDeps{
 		DB: db, RegistrationFlowRepo: m.flowRepo, RegistrationFlowRoleRepo: m.flowRoleRepo, RoleRepo: m.roleRepo,
-		ClientRepo: m.clientRepo, UserRepo: m.userRepo, UserRoleRepo: m.userRoleRepo,
+		ClientRepo: m.clientRepo, Actors: m.actors, UserRoleRepo: m.userRoleRepo,
 		InviteCounter: m.inviteCounter, RolePermissionReader: m.permNameReader, Audit: rec,
 	})
 	return svc
@@ -368,7 +363,7 @@ func TestRegistrationFlowService_Create(t *testing.T) {
 		mock.ExpectBegin()
 		mock.ExpectRollback()
 		m := newRFSvcMocks()
-		m.userRepo.findByUUIDFn = func(_ any, _ ...string) (*User, error) { return nil, nil }
+		m.actors.findActorFn = func(uuid.UUID) (*shared.ActorRef, error) { return nil, nil }
 		clientCalled := false
 		m.clientRepo.findByUUIDFn = func(_ any, _ ...string) (*Client, error) {
 			clientCalled = true
@@ -386,30 +381,28 @@ func TestRegistrationFlowService_Create(t *testing.T) {
 		mock.ExpectBegin()
 		mock.ExpectRollback()
 		m := newRFSvcMocks()
-		m.userRepo.findByUUIDFn = func(_ any, _ ...string) (*User, error) { return nil, errors.New("db error") }
+		m.actors.findActorFn = func(uuid.UUID) (*shared.ActorRef, error) { return nil, errors.New("db error") }
 		_, err := m.svc(db).Create(context.Background(), validCreateInput())
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "actor user not found")
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 
-	t.Run("actor is loaded with its tenant identities", func(t *testing.T) {
+	t.Run("actor is looked up by the acting user uuid", func(t *testing.T) {
 		db, mock := newMockGormDBRegex(t)
 		mock.ExpectBegin()
 		expectTenantSelect(mock, tenantID)
 		mock.ExpectRollback()
 		m := newRFSvcMocks()
-		var gotUUID any
-		var gotPreloads []string
-		m.userRepo.findByUUIDFn = func(id any, p ...string) (*User, error) {
-			gotUUID, gotPreloads = id, p
+		var gotUUID uuid.UUID
+		m.actors.findActorFn = func(id uuid.UUID) (*shared.ActorRef, error) {
+			gotUUID = id
 			return testActor(), nil
 		}
 		m.clientRepo.findByUUIDFn = func(_ any, _ ...string) (*Client, error) { return nil, nil }
 		_, err := m.svc(db).Create(context.Background(), validCreateInput())
 		require.Error(t, err)
 		assert.Equal(t, testUserUUID, gotUUID)
-		assert.Equal(t, []string{"UserIdentities.Tenant"}, gotPreloads)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 
@@ -433,8 +426,8 @@ func TestRegistrationFlowService_Create(t *testing.T) {
 		expectTenantSelect(mock, tenantID)
 		mock.ExpectRollback()
 		m := newRFSvcMocks()
-		m.userRepo.findByUUIDFn = func(_ any, _ ...string) (*User, error) {
-			return &User{UserID: testActorUserID, UserUUID: testUserUUID, UserIdentities: []UserIdentity{{TenantID: 999}}}, nil
+		m.actors.findActorFn = func(uuid.UUID) (*shared.ActorRef, error) {
+			return &shared.ActorRef{UserID: testActorUserID, TenantIDs: []int64{999}}, nil
 		}
 		_, err := m.svc(db).Create(context.Background(), validCreateInput())
 		require.Error(t, err)
@@ -448,8 +441,8 @@ func TestRegistrationFlowService_Create(t *testing.T) {
 		expectTenantSelect(mock, tenantID)
 		mock.ExpectRollback()
 		m := newRFSvcMocks()
-		m.userRepo.findByUUIDFn = func(_ any, _ ...string) (*User, error) {
-			return &User{UserID: testActorUserID, UserUUID: testUserUUID}, nil
+		m.actors.findActorFn = func(uuid.UUID) (*shared.ActorRef, error) {
+			return &shared.ActorRef{UserID: testActorUserID}, nil
 		}
 		_, err := m.svc(db).Create(context.Background(), validCreateInput())
 		require.Error(t, err)
@@ -780,7 +773,7 @@ func TestRegistrationFlowService_Update(t *testing.T) {
 		flow := buildRegistrationFlow()
 		flow.IsSystem = true
 		m.flowRepo.findByUUIDAndTenantIDFn = func(uuid.UUID, int64, ...string) (*RegistrationFlow, error) { return flow, nil }
-		m.userRepo.findByUUIDFn = func(_ any, _ ...string) (*User, error) { return nil, nil }
+		m.actors.findActorFn = func(uuid.UUID) (*shared.ActorRef, error) { return nil, nil }
 		_, err := m.svc(db).Update(context.Background(), validUpdateInput(flow.RegistrationFlowUUID))
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "actor user not found")
@@ -1314,7 +1307,7 @@ func TestRegistrationFlowService_SetStatus(t *testing.T) {
 		flow := buildRegistrationFlow()
 		flow.IsSystem = true
 		m.flowRepo.findByUUIDAndTenantIDFn = func(uuid.UUID, int64, ...string) (*RegistrationFlow, error) { return flow, nil }
-		m.userRepo.findByUUIDFn = func(_ any, _ ...string) (*User, error) { return nil, nil }
+		m.actors.findActorFn = func(uuid.UUID) (*shared.ActorRef, error) { return nil, nil }
 		_, err := m.svc(db).SetStatus(context.Background(), flow.RegistrationFlowUUID, tenantID, testUserUUID, shared.StatusInactive)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "actor user not found")
@@ -1406,7 +1399,7 @@ func TestRegistrationFlowService_Delete(t *testing.T) {
 		flow := buildRegistrationFlow()
 		flow.IsSystem = true
 		m.flowRepo.findByUUIDAndTenantIDFn = func(uuid.UUID, int64, ...string) (*RegistrationFlow, error) { return flow, nil }
-		m.userRepo.findByUUIDFn = func(_ any, _ ...string) (*User, error) { return nil, nil }
+		m.actors.findActorFn = func(uuid.UUID) (*shared.ActorRef, error) { return nil, nil }
 		_, err := m.svc(db).Delete(context.Background(), flow.RegistrationFlowUUID, tenantID, testUserUUID)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "actor user not found")
@@ -1600,7 +1593,7 @@ func TestRegistrationFlowService_AssignRoles(t *testing.T) {
 		flow := buildRegistrationFlow()
 		flow.IsSystem = true
 		m.flowRepo.findByUUIDAndTenantIDFn = func(uuid.UUID, int64, ...string) (*RegistrationFlow, error) { return flow, nil }
-		m.userRepo.findByUUIDFn = func(_ any, _ ...string) (*User, error) { return nil, nil }
+		m.actors.findActorFn = func(uuid.UUID) (*shared.ActorRef, error) { return nil, nil }
 		_, err := m.svc(db).AssignRoles(context.Background(), flow.RegistrationFlowUUID, tenantID, testUserUUID, []uuid.UUID{roleUUID})
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "actor user not found")
@@ -1928,7 +1921,7 @@ func TestRegistrationFlowService_RemoveRole(t *testing.T) {
 		flow := buildRegistrationFlow()
 		flow.IsSystem = true
 		m.flowRepo.findByUUIDAndTenantIDFn = func(uuid.UUID, int64, ...string) (*RegistrationFlow, error) { return flow, nil }
-		m.userRepo.findByUUIDFn = func(_ any, _ ...string) (*User, error) { return nil, nil }
+		m.actors.findActorFn = func(uuid.UUID) (*shared.ActorRef, error) { return nil, nil }
 		_, err := m.svc(db).RemoveRole(context.Background(), flow.RegistrationFlowUUID, tenantID, testUserUUID, roleUUID)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "actor user not found")

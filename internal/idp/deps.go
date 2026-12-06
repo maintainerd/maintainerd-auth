@@ -7,6 +7,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"gorm.io/datatypes"
 	"gorm.io/gorm"
 )
@@ -305,12 +306,16 @@ type RolePermissionNameReader interface {
 	FindPermissionNamesByRoleID(ctx context.Context, roleID int64) ([]string, error)
 }
 
-func ValidateTenantAccess(actor *User, target *Tenant) error {
+// ActorReader resolves the acting user for the provider and registration-flow
+// tenant-isolation checks; user.ActorService serves it (ADR-0005).
+type ActorReader interface {
+	FindActor(ctx context.Context, userUUID uuid.UUID) (*shared.ActorRef, error)
+}
+
+func ValidateTenantAccess(actor *shared.ActorRef, target *Tenant) error {
 	var ids []int64
 	if actor != nil {
-		for _, identity := range actor.UserIdentities {
-			ids = append(ids, identity.TenantID)
-		}
+		ids = actor.TenantIDs
 	}
 	var targetID int64
 	if target != nil {

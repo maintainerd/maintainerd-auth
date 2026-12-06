@@ -3,7 +3,7 @@ import { http, HttpResponse } from 'msw'
 import { server, setupMswServer } from '@/test/msw'
 import i18n from '@/i18n'
 import { ApiError } from '../client'
-import { getStoredOAuthSession, clearOAuthSession } from '../oauth-session'
+import { getStoredOAuthSession, clearOAuthSession } from './session'
 import { exchangeAuthorizationCode } from './index'
 
 /**

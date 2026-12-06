@@ -5,7 +5,7 @@
 
 import { get, ensureCsrfToken, protocolClient } from '../client'
 import { API_CONFIG, API_ENDPOINTS } from '../config'
-import { clearOAuthSession, getStoredOAuthSession } from '../oauth-session'
+import { clearOAuthSession, getStoredOAuthSession } from '../oauth/session'
 import { errorKind } from '../errors'
 import type { ApiResponse } from '../types'
 import type { AccountEntity } from './types'

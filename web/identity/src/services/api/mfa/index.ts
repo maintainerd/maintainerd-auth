@@ -2,10 +2,10 @@
  * MFA API Service — self-service enrollment endpoints
  */
 
-import { get, post, deleteRequest } from "./client"
-import { API_ENDPOINTS, TOKEN_DELIVERY_HEADER } from "./config"
-import { unwrap, assertSuccess } from "./_lib/unwrap"
-import type { ApiResponse } from "./types"
+import { get, post, deleteRequest } from "../client"
+import { API_ENDPOINTS, TOKEN_DELIVERY_HEADER } from "../config"
+import { unwrap, assertSuccess } from "../_lib/unwrap"
+import type { ApiResponse } from "../types"
 import type { WebAuthnAssertionOptions } from "@/lib/webauthn"
 
 // ── Types ────────────────────────────────────────────────────────────────────

@@ -13,6 +13,8 @@ import (
 	"math/big"
 	"time"
 
+	"github.com/maintainerd/maintainerd-auth/internal/platform/logging"
+
 	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	jwtplatform "github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
@@ -213,7 +215,7 @@ func (s *keyRotationService) MarkCompromised(ctx context.Context, kid string) er
 			span.SetStatus(codes.Ok, "")
 			return nil
 		}
-		slog.ErrorContext(ctx, "compromised signing key: rotation failed; falling back to the next active key", "kid", kid, "error", err)
+		slog.ErrorContext(ctx, "compromised signing key: rotation failed; falling back to the next active key", "kid", logging.Sanitize(kid), "error", logging.Sanitize(err.Error()))
 	}
 	if err := syncSigningKeys(ctx, s.repo); err != nil {
 		s.record(ctx, "mark_compromised", kid, after, err)

@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"log/slog"
 
+	"github.com/maintainerd/maintainerd-auth/internal/platform/logging"
+
 	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
@@ -121,6 +123,6 @@ type logProvider struct{}
 
 func (logProvider) Send(_ context.Context, to, body string) error {
 	// The body carries the OTP: echoed only with MAINTAINERD_DEV_LOG_OTP=true.
-	slog.Info("SMS (log provider)", "to", to, "body", security.RedactedOTP(body), "length", len(body))
+	slog.Info("SMS (log provider)", "to", logging.Sanitize(to), "body", logging.Sanitize(security.RedactedOTP(body)), "length", len(body))
 	return nil
 }

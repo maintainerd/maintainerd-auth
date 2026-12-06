@@ -12,6 +12,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/maintainerd/maintainerd-auth/internal/platform/logging"
+
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
@@ -218,7 +220,7 @@ func (s *serviceAuthorizationService) Authorize(ctx context.Context, req AuthzRe
 			return Decision{Allowed: false, Reason: "principal bundle unavailable"}
 		}
 		slog.ErrorContext(ctx, "PDP could not resolve the principal's policy bundle",
-			"principal", req.Principal, "tenant_id", req.TenantID, "error", err)
+			"principal", logging.Sanitize(req.Principal), "tenant_id", req.TenantID, "error", logging.Sanitize(err.Error()))
 		return Decision{Allowed: false, Reason: "principal bundle unavailable", Unavailable: true}
 	}
 	decision := Evaluate(docs, req)

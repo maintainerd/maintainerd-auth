@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"gorm.io/datatypes"
@@ -247,19 +248,17 @@ func (s *profileService) CreateOrUpdateProfile(
 	span.SetAttributes(attribute.String("user.uuid", userUUID.String()))
 	var updatedProfile *Profile
 
-	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
 		// Step 1: Create transaction-aware repositories
-		txProfileRepo := s.profileRepo.WithTx(tx)
-		txUserRepo := s.userRepo.WithTx(tx)
 
 		// Step 2: Find user by UUID to get userID
-		user, err := txUserRepo.FindByUUID(ctx, userUUID)
+		user, err := s.userRepo.FindByUUID(txCtx, userUUID)
 		if err != nil || user == nil {
 			return apperror.NewNotFound("user")
 		}
 
 		// Step 3: Try to find existing default profile for this user
-		existingProfile, err := txProfileRepo.FindDefaultByUserID(ctx, user.UserID)
+		existingProfile, err := s.profileRepo.FindDefaultByUserID(txCtx, user.UserID)
 		var profile Profile
 
 		if err != nil {
@@ -285,14 +284,14 @@ func (s *profileService) CreateOrUpdateProfile(
 		// Step 4: Create or update using transaction-aware repository
 		if profile.ProfileID == 0 {
 			// Create new profile
-			createdProfile, err := txProfileRepo.Create(ctx, &profile)
+			createdProfile, err := s.profileRepo.Create(txCtx, &profile)
 			if err != nil {
 				return err
 			}
 			updatedProfile = createdProfile
 		} else {
 			// Update existing profile
-			err := txProfileRepo.UpdateByUserID(ctx, user.UserID, &profile)
+			err := s.profileRepo.UpdateByUserID(txCtx, user.UserID, &profile)
 			if err != nil {
 				return err
 			}
@@ -335,26 +334,24 @@ func (s *profileService) CreateOrUpdateSpecificProfile(
 	span.SetAttributes(attribute.String("profile.uuid", profileUUID.String()), attribute.String("user.uuid", userUUID.String()))
 	var updatedProfile *Profile
 
-	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
 		// Step 1: Create transaction-aware repositories
-		txProfileRepo := s.profileRepo.WithTx(tx)
-		txUserRepo := s.userRepo.WithTx(tx)
 
 		// Step 2: Find user by UUID to get userID
-		user, err := txUserRepo.FindByUUID(ctx, userUUID)
+		user, err := s.userRepo.FindByUUID(txCtx, userUUID)
 		if err != nil || user == nil {
 			return apperror.NewNotFound("user")
 		}
 
 		// Step 3: Try to find existing profile by UUID
-		existingProfile, err := txProfileRepo.FindByUUID(ctx, profileUUID)
+		existingProfile, err := s.profileRepo.FindByUUID(txCtx, profileUUID)
 		var profile Profile
 
 		if err != nil {
 			return err
 		} else if existingProfile == nil {
 			// Check if user already has a profile — if not, this is the first.
-			anyProfile, err := txProfileRepo.FindByUserID(ctx, user.UserID)
+			anyProfile, err := s.profileRepo.FindByUserID(txCtx, user.UserID)
 			if err != nil {
 				return err
 			}
@@ -385,14 +382,14 @@ func (s *profileService) CreateOrUpdateSpecificProfile(
 		// Create or update profile
 		if profile.ProfileID == 0 {
 			// Create new profile
-			createdProfile, err := txProfileRepo.Create(ctx, &profile)
+			createdProfile, err := s.profileRepo.Create(txCtx, &profile)
 			if err != nil {
 				return err
 			}
 			updatedProfile = createdProfile
 		} else {
 			// Update existing profile using CreateOrUpdate
-			updated, err := txProfileRepo.CreateOrUpdate(ctx, &profile)
+			updated, err := s.profileRepo.CreateOrUpdate(txCtx, &profile)
 			if err != nil {
 				return err
 			}
@@ -559,21 +556,21 @@ func (s *profileService) DeleteByUUID(ctx context.Context, op ProfileOp, profile
 	// remaining profiles so the "exactly one default" invariant holds: the row is
 	// soft-deleted, so it drops out of the live-row unique index and the promoted
 	// profile can safely take the default slot. All in one transaction.
-	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		txProfileRepo := s.profileRepo.WithTx(tx)
-		if err := txProfileRepo.DeleteByUUID(ctx, profileUUID); err != nil {
+	err = database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
+		tx := database.Conn(txCtx, s.db)
+		if err := s.profileRepo.DeleteByUUID(txCtx, profileUUID); err != nil {
 			return err
 		}
 		if profile.IsDefault {
 			// Oldest remaining live profile (soft-deleted rows are excluded).
-			next, err := txProfileRepo.FindByUserID(ctx, user.UserID)
+			next, err := s.profileRepo.FindByUserID(txCtx, user.UserID)
 			if err != nil {
 				return err
 			}
 			if next != nil {
 				// Clear stray defaults first (idempotent), then promote — keeps the
 				// promotion safe against the partial unique index.
-				if err := txProfileRepo.UnsetDefaultProfiles(ctx, user.UserID); err != nil {
+				if err := s.profileRepo.UnsetDefaultProfiles(txCtx, user.UserID); err != nil {
 					return err
 				}
 				if err := tx.Model(&Profile{}).
@@ -658,8 +655,9 @@ func (s *profileService) SetDefault(ctx context.Context, profileUUID uuid.UUID, 
 	}
 
 	profileID := profile.ProfileID
-	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		if err := s.profileRepo.WithTx(tx).UnsetDefaultProfiles(ctx, user.UserID); err != nil {
+	err = database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
+		tx := database.Conn(txCtx, s.db)
+		if err := s.profileRepo.UnsetDefaultProfiles(txCtx, user.UserID); err != nil {
 			return err
 		}
 		return tx.Model(&Profile{}).Where("profile_id = ?", profileID).Update("is_default", true).Error

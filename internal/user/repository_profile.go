@@ -25,7 +25,6 @@ type ProfileRepository interface {
 	BaseRepositoryMethods[Profile]
 	FindByUUID(ctx context.Context, uuid any, preloads ...string) (*Profile, error)
 	DeleteByUUID(ctx context.Context, uuid any) error
-	WithTx(tx *gorm.DB) ProfileRepository
 	FindByUserID(ctx context.Context, userID int64) (*Profile, error)
 	FindDefaultByUserID(ctx context.Context, userID int64) (*Profile, error)
 	FindAllByUserID(ctx context.Context, filter ProfileRepositoryGetFilter) (*PaginationResult[Profile], error)
@@ -41,12 +40,6 @@ type profileRepository struct {
 func NewProfileRepository(db *gorm.DB) ProfileRepository {
 	return &profileRepository{
 		BaseRepository: database.NewBaseRepository[Profile](db, "profile_uuid", "profile_id"),
-	}
-}
-
-func (r *profileRepository) WithTx(tx *gorm.DB) ProfileRepository {
-	return &profileRepository{
-		BaseRepository: r.BaseRepository.WithTx(tx),
 	}
 }
 

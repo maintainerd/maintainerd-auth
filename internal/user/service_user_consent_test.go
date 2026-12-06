@@ -12,7 +12,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"gorm.io/gorm"
 )
 
 type fakeConsentRepo struct {
@@ -21,7 +20,6 @@ type fakeConsentRepo struct {
 	created []*UserConsent
 }
 
-func (f *fakeConsentRepo) WithTx(*gorm.DB) UserConsentRepository { return f }
 func (f *fakeConsentRepo) FindByUserID(context.Context, int64) ([]UserConsent, error) {
 	return f.rows, nil
 }

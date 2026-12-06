@@ -13,7 +13,6 @@ import (
 // data_erasure_requests entity.
 type DataErasureRequestRepository interface {
 	BaseRepositoryMethods[DataErasureRequest]
-	WithTx(tx *gorm.DB) DataErasureRequestRepository
 	// FindActiveByUserID returns the most recent pending/in_progress request for
 	// a user (used to make erasure requests idempotent). Returns nil, nil when
 	// none exists.
@@ -49,11 +48,6 @@ func NewDataErasureRequestRepository(db *gorm.DB) DataErasureRequestRepository {
 			db, "data_erasure_request_uuid", "data_erasure_request_id",
 		),
 	}
-}
-
-// WithTx returns a copy of the repository bound to the supplied transaction.
-func (r *dataErasureRequestRepository) WithTx(tx *gorm.DB) DataErasureRequestRepository {
-	return &dataErasureRequestRepository{BaseRepository: r.BaseRepository.WithTx(tx)}
 }
 
 func (r *dataErasureRequestRepository) FindActiveByUserID(ctx context.Context, userID int64) (*DataErasureRequest, error) {

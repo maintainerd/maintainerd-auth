@@ -11,7 +11,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"gorm.io/gorm"
 )
 
 // ---------------------------------------------------------------------------
@@ -31,7 +30,6 @@ type stubPasswordHistoryRepo struct {
 	pruned  bool
 }
 
-func (s *stubPasswordHistoryRepo) WithTx(*gorm.DB) UserPasswordHistoryRepository { return s }
 func (s *stubPasswordHistoryRepo) AddEntry(_ context.Context, _ int64, hash string) error {
 	if s.addErr != nil {
 		return s.addErr
@@ -54,10 +52,6 @@ type stubSessionRevoker struct {
 	revokeExceptErr    error
 	revokeExceptCalled bool
 }
-
-// WithTx returns the same stub: the revoke must join the password-change
-// transaction, and the stub records the call either way.
-func (s *stubSessionRevoker) WithTx(*gorm.DB) SessionRevoker { return s }
 
 func (s *stubSessionRevoker) RevokeAllByUserID(context.Context, int64, string) error {
 	s.revokeAllCalled = true

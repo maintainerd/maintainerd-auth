@@ -199,7 +199,6 @@ func (UserMFABackupCode) TableName() string { return "user_mfa_backup_codes" }
 
 type TenantRepository interface {
 	BaseRepositoryMethods[Tenant]
-	WithTx(tx *gorm.DB) TenantRepository
 	FindByUUID(ctx context.Context, uuid any, preloads ...string) (*Tenant, error)
 	// FindSystem resolves the system tenant. Membership candidates are drawn
 	// from it, and it is resolved server-side so a caller cannot aim the lookup
@@ -209,7 +208,6 @@ type TenantRepository interface {
 
 type RoleRepository interface {
 	BaseRepositoryMethods[Role]
-	WithTx(tx *gorm.DB) RoleRepository
 	FindByUUID(ctx context.Context, uuid any, preloads ...string) (*Role, error)
 	FindByUUIDs(ctx context.Context, uuids []string, preloads ...string) ([]Role, error)
 	FindByNameAndTenantID(ctx context.Context, name string, tenantID int64) (*Role, error)
@@ -218,7 +216,6 @@ type RoleRepository interface {
 
 type ClientRepository interface {
 	BaseRepositoryMethods[Client]
-	WithTx(tx *gorm.DB) ClientRepository
 	FindByID(ctx context.Context, id any, preloads ...string) (*Client, error)
 	FindByIDs(ctx context.Context, ids []int64) ([]Client, error)
 	FindByUUIDAndTenantID(ctx context.Context, clientUUID uuid.UUID, tenantID int64) (*Client, error)
@@ -232,7 +229,6 @@ type ClientRepository interface {
 
 type IdentityProviderRepository interface {
 	BaseRepositoryMethods[IdentityProvider]
-	WithTx(tx *gorm.DB) IdentityProviderRepository
 	FindByID(ctx context.Context, id any, preloads ...string) (*IdentityProvider, error)
 	FindByIdentifier(ctx context.Context, identifier string) (*IdentityProvider, error)
 	FindDefaultByTenantID(ctx context.Context, tenantID int64) (*IdentityProvider, error)
@@ -240,7 +236,6 @@ type IdentityProviderRepository interface {
 
 type UserMFABackupCodeRepository interface {
 	BaseRepositoryMethods[UserMFABackupCode]
-	WithTx(tx *gorm.DB) UserMFABackupCodeRepository
 	CreateBulk(ctx context.Context, codes []*UserMFABackupCode) error
 	// No FindByUserIDAndCodeHash here: backup codes are stored as bcrypt hashes,
 	// which are salted, so a lookup keyed on a deterministic hash of the

@@ -12,7 +12,6 @@ type UserSettingRepository interface {
 	BaseRepositoryMethods[UserSetting]
 	FindByUUID(ctx context.Context, uuid any, preloads ...string) (*UserSetting, error)
 	DeleteByUUID(ctx context.Context, uuid any) error
-	WithTx(tx *gorm.DB) UserSettingRepository
 	FindByUserID(ctx context.Context, userID int64) (*UserSetting, error)
 	UpdateByUserID(ctx context.Context, userID int64, updatedUserSetting *UserSetting) error
 	DeleteByUserID(ctx context.Context, userID int64) error
@@ -25,12 +24,6 @@ type userSettingRepository struct {
 func NewUserSettingRepository(db *gorm.DB) UserSettingRepository {
 	return &userSettingRepository{
 		BaseRepository: database.NewBaseRepository[UserSetting](db, "user_setting_uuid", "user_setting_id"),
-	}
-}
-
-func (r *userSettingRepository) WithTx(tx *gorm.DB) UserSettingRepository {
-	return &userSettingRepository{
-		BaseRepository: r.BaseRepository.WithTx(tx),
 	}
 }
 

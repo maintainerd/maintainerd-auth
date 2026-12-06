@@ -31,12 +31,6 @@ func TestUserOTPModel(t *testing.T) {
 }
 
 func TestUserOTPRepository(t *testing.T) {
-	t.Run("WithTx", func(t *testing.T) {
-		db, _ := newMockGormDB(t)
-		repo := NewUserOTPRepository(db)
-		assert.NotNil(t, repo.(*userOTPRepository).WithTx(db))
-	})
-
 	t.Run("FindValid multiple outcomes", func(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		repo := NewUserOTPRepository(db)

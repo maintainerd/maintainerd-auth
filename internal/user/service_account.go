@@ -192,10 +192,10 @@ type RecoveryLoginIssuer interface {
 // SessionRevoker is the slice of the canonical session store this service needs.
 // Declared here rather than importing authn's repository interface so the user
 // package keeps its existing dependency direction.
+//
+// Both revokes join the transaction ctx carries (database.RunInTx), so a
+// password change and its session revocation commit or roll back together.
 type SessionRevoker interface {
-	// WithTx lets a revoke join the caller's transaction, so a password change
-	// and its session revocation commit or roll back together.
-	WithTx(tx *gorm.DB) SessionRevoker
 	RevokeAllByUserID(ctx context.Context, userID int64, reason string) error
 	RevokeAllExceptUUID(ctx context.Context, userID int64, keepSessionUUID uuid.UUID, reason string) error
 }
@@ -627,7 +627,7 @@ func (s *accountService) ChangePassword(
 	now := time.Now()
 	txErr := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
 		tx := database.Conn(txCtx, s.db)
-		if _, err := s.userRepo.WithTx(tx).UpdateByID(ctx, user.UserID, map[string]any{
+		if _, err := s.userRepo.UpdateByID(txCtx, user.UserID, map[string]any{
 			"password":              string(hashed),
 			"force_password_change": false,
 			"password_changed_at":   now,
@@ -639,8 +639,8 @@ func (s *accountService) ChangePassword(
 		}
 
 		if s.passwordHistoryRepo != nil {
-			if err := secpolicy.RecordPasswordHistory(ctx,
-				s.passwordHistoryRepo.WithTx(tx), user.UserID, policy.HistoryCount, string(hashed),
+			if err := secpolicy.RecordPasswordHistory(txCtx,
+				s.passwordHistoryRepo, user.UserID, policy.HistoryCount, string(hashed),
 			); err != nil {
 				return apperror.NewInternal("failed to record password history", err)
 			}
@@ -672,16 +672,15 @@ func (s *accountService) ChangePassword(
 			// credential must not leave old refresh tokens spendable.
 			return revokeRefreshTokens(tx)
 		}
-		// WithTx: this must commit or roll back WITH the password update. Without
-		// it the revoke ran on its own connection, so a rolled-back password
-		// change could still have signed the user out everywhere.
+		// txCtx: the revoke commits or rolls back WITH the password update, so a
+		// rolled-back change cannot sign the user out everywhere.
 		if callerSessionUUID == nil {
-			if err := s.sessionRepo.WithTx(tx).RevokeAllByUserID(ctx, user.UserID, shared.SessionRevokePasswordChange); err != nil {
+			if err := s.sessionRepo.RevokeAllByUserID(txCtx, user.UserID, shared.SessionRevokePasswordChange); err != nil {
 				return apperror.NewInternal("failed to revoke sessions on password change", err)
 			}
 			return revokeRefreshTokens(tx)
 		}
-		if err := s.sessionRepo.WithTx(tx).RevokeAllExceptUUID(ctx, user.UserID, *callerSessionUUID, shared.SessionRevokePasswordChange); err != nil {
+		if err := s.sessionRepo.RevokeAllExceptUUID(txCtx, user.UserID, *callerSessionUUID, shared.SessionRevokePasswordChange); err != nil {
 			return apperror.NewInternal("failed to revoke other sessions on password change", err)
 		}
 		return revokeRefreshTokens(tx)
@@ -977,25 +976,20 @@ func (s *accountService) VerifyBackupCode(ctx context.Context, req VerifyBackupC
 		return nil, apperror.NewTooManyRequests("too many recovery attempts; try again later")
 	}
 
-	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		txUserRepo := s.userRepo.WithTx(tx)
-		txClientRepo := s.clientRepo.WithTx(tx)
-		txIdpRepo := s.identityProviderRepo.WithTx(tx)
-		txUserIdentityRepo := s.userIdentityRepo.WithTx(tx)
-		txBackupCodeRepo := s.mfaBackupCodeRepo.WithTx(tx)
+	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
 
 		// Resolve the client. provider_id is optional (UIX-102): the hosted
 		// login's lockout page knows only its client_id, which is unique on its
 		// own; legacy links that carry the provider are still checked against it.
 		var txErr error
 		if req.ProviderID != "" {
-			idp, idpErr := txIdpRepo.FindByIdentifier(ctx, req.ProviderID)
+			idp, idpErr := s.identityProviderRepo.FindByIdentifier(txCtx, req.ProviderID)
 			if idpErr != nil || idp == nil {
 				return apperror.NewUnauthorized("authentication failed")
 			}
-			client, txErr = txClientRepo.FindByClientIDAndIdentityProvider(ctx, req.ClientID, req.ProviderID)
+			client, txErr = s.clientRepo.FindByClientIDAndIdentityProvider(txCtx, req.ClientID, req.ProviderID)
 		} else {
-			client, txErr = txClientRepo.FindByIdentifier(ctx, req.ClientID)
+			client, txErr = s.clientRepo.FindByIdentifier(txCtx, req.ClientID)
 		}
 		if txErr != nil || client == nil ||
 			client.Status != shared.StatusActive {
@@ -1010,7 +1004,7 @@ func (s *accountService) VerifyBackupCode(ctx context.Context, req VerifyBackupC
 		}
 
 		// Find user by email, scoped to the client's tenant.
-		user, txErr = txUserRepo.FindByEmailAndTenantID(ctx, req.Email, accountClientTenantID(client))
+		user, txErr = s.userRepo.FindByEmailAndTenantID(txCtx, req.Email, accountClientTenantID(client))
 		if txErr != nil {
 			return apperror.NewInternal("failed to look up user", txErr)
 		}
@@ -1039,7 +1033,7 @@ func (s *accountService) VerifyBackupCode(ctx context.Context, req VerifyBackupC
 		// replaces a lookup by unsalted SHA-256 that could never match anything the
 		// SPAs actually issue (those are bcrypt), leaving /recovery/backup-code
 		// permanently broken while the count endpoint claimed codes remained.
-		bCodes, txErr := txBackupCodeRepo.FindUnusedByUserID(ctx, user.UserID)
+		bCodes, txErr := s.mfaBackupCodeRepo.FindUnusedByUserID(txCtx, user.UserID)
 		if txErr != nil {
 			return apperror.NewInternal("failed to verify backup code", txErr)
 		}
@@ -1058,12 +1052,12 @@ func (s *accountService) VerifyBackupCode(ctx context.Context, req VerifyBackupC
 		}
 
 		// Mark code as used (single-use)
-		if txErr := txBackupCodeRepo.MarkUsed(ctx, backupCode.BackupCodeID); txErr != nil {
+		if txErr := s.mfaBackupCodeRepo.MarkUsed(txCtx, backupCode.BackupCodeID); txErr != nil {
 			return apperror.NewInternal("failed to mark backup code as used", txErr)
 		}
 
 		// Resolve user identity sub
-		userIdentity, txErr := txUserIdentityRepo.FindByUserIDAndClientReachable(ctx, user.UserID, client.ClientID)
+		userIdentity, txErr := s.userIdentityRepo.FindByUserIDAndClientReachable(txCtx, user.UserID, client.ClientID)
 		if txErr != nil || userIdentity == nil {
 			return apperror.NewUnauthorized("authentication failed")
 		}

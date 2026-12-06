@@ -18,8 +18,8 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"golang.org/x/image/webp"
-	"gorm.io/gorm"
 )
 
 // MaxProfilePictureBytes caps an uploaded avatar at 2 MiB. Mirrored by
@@ -140,8 +140,9 @@ func (s *profileService) SetProfilePicture(ctx context.Context, profileUUID uuid
 	}
 
 	servePath := ProfilePictureURL(profileUUID)
-	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		if err := s.profilePictureRepo.WithTx(tx).Upsert(ctx, &ProfilePictureRecord{
+	err = database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
+		tx := database.Conn(txCtx, s.db)
+		if err := s.profilePictureRepo.Upsert(txCtx, &ProfilePictureRecord{
 			ProfileID:   profile.ProfileID,
 			Data:        picture.Data,
 			ContentType: picture.ContentType,
@@ -171,8 +172,9 @@ func (s *profileService) ClearProfilePicture(ctx context.Context, profileUUID uu
 		return apperror.NewInternal("profile picture storage is not configured", nil)
 	}
 
-	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		if err := s.profilePictureRepo.WithTx(tx).Delete(ctx, profile.ProfileID); err != nil {
+	err = database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
+		tx := database.Conn(txCtx, s.db)
+		if err := s.profilePictureRepo.Delete(txCtx, profile.ProfileID); err != nil {
 			return err
 		}
 		// Only clear the URL if it pointed at the image just deleted. A user who

@@ -10,7 +10,6 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gorm.io/datatypes"
-	"gorm.io/gorm"
 
 	"github.com/maintainerd/maintainerd-auth/internal/authevent"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
@@ -22,7 +21,6 @@ type rolePolicyStub struct {
 	attached bool
 }
 
-func (r *rolePolicyStub) WithTx(*gorm.DB) RolePolicyRepository { return r }
 func (r *rolePolicyStub) FindByRoleAndPolicy(context.Context, int64, int64) (*RolePolicy, error) {
 	if !r.attached {
 		return nil, nil
@@ -81,7 +79,6 @@ type mockRolePolicyRepo struct {
 	counted         []int64
 }
 
-func (m *mockRolePolicyRepo) WithTx(*gorm.DB) RolePolicyRepository { return m }
 func (m *mockRolePolicyRepo) FindByRoleAndPolicy(_ context.Context, roleID, policyID int64) (*RolePolicy, error) {
 	if m.findFn != nil {
 		return m.findFn(roleID, policyID)

@@ -5,12 +5,12 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"gorm.io/datatypes"
-	"gorm.io/gorm"
 )
 
 // MembershipCandidateDTO is the minimum a member picker needs. It is
@@ -141,11 +141,8 @@ func (s *userService) EnsureUserInTenant(ctx context.Context, userUUID uuid.UUID
 	}
 
 	var copiedUser *User
-	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		txUserRepo := s.userRepo.WithTx(tx)
-		txUserIdentityRepo := s.userIdentityRepo.WithTx(tx)
-		txUserRoleRepo := s.userRoleRepo.WithTx(tx)
-		txRoleRepo := s.roleRepo.WithTx(tx)
+	err = database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
+		tx := database.Conn(txCtx, s.db)
 
 		// Look up the target tenant's default identity provider and client.
 		var idp IdentityProvider
@@ -174,7 +171,7 @@ func (s *userService) EnsureUserInTenant(ctx context.Context, userUUID uuid.UUID
 			Status:          shared.StatusActive,
 		}
 
-		created, txErr := txUserRepo.Create(ctx, copied)
+		created, txErr := s.userRepo.Create(txCtx, copied)
 		if txErr != nil {
 			return txErr
 		}
@@ -188,11 +185,11 @@ func (s *userService) EnsureUserInTenant(ctx context.Context, userUUID uuid.UUID
 			Sub:                uuid.New().String(),
 			Metadata:           datatypes.JSON([]byte(`{}`)),
 		}
-		if _, txErr := txUserIdentityRepo.Create(ctx, identity); txErr != nil {
+		if _, txErr := s.userIdentityRepo.Create(txCtx, identity); txErr != nil {
 			return txErr
 		}
 
-		defaultRole, txErr := txRoleRepo.FindByNameAndTenantID(ctx, shared.RoleRegistered, targetTenantID)
+		defaultRole, txErr := s.roleRepo.FindByNameAndTenantID(txCtx, shared.RoleRegistered, targetTenantID)
 		if txErr != nil || defaultRole == nil {
 			if txErr != nil {
 				return txErr
@@ -201,7 +198,7 @@ func (s *userService) EnsureUserInTenant(ctx context.Context, userUUID uuid.UUID
 			return apperror.NewInternal("default role not found in target tenant", nil)
 		}
 
-		if _, txErr := txUserRoleRepo.Create(ctx, &UserRole{
+		if _, txErr := s.userRoleRepo.Create(txCtx, &UserRole{
 			UserID: created.UserID,
 			RoleID: defaultRole.RoleID,
 		}); txErr != nil {

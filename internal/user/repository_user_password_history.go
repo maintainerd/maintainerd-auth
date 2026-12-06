@@ -10,7 +10,6 @@ import (
 // UserPasswordHistoryRepository manages previously used password hashes for
 // a user so services can enforce PasswordPolicy.HistoryCount.
 type UserPasswordHistoryRepository interface {
-	WithTx(tx *gorm.DB) UserPasswordHistoryRepository
 	// AddEntry inserts a new hash record for the user.
 	AddEntry(ctx context.Context, userID int64, hash string) error
 	// FindRecentHashes returns the most recent `count` hashes for the user,
@@ -26,10 +25,6 @@ type userPasswordHistoryRepository struct {
 
 func NewUserPasswordHistoryRepository(db *gorm.DB) UserPasswordHistoryRepository {
 	return &userPasswordHistoryRepository{db: db}
-}
-
-func (r *userPasswordHistoryRepository) WithTx(tx *gorm.DB) UserPasswordHistoryRepository {
-	return &userPasswordHistoryRepository{db: tx}
 }
 
 func (r *userPasswordHistoryRepository) AddEntry(ctx context.Context, userID int64, hash string) error {

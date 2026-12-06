@@ -7,7 +7,6 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"gorm.io/gorm"
 )
 
 // recordingTrustedDeviceRepo notes which finder the service reached for.
@@ -17,8 +16,6 @@ type recordingTrustedDeviceRepo struct {
 	active []UserTrustedDevice
 	calls  []string
 }
-
-func (r *recordingTrustedDeviceRepo) WithTx(*gorm.DB) UserTrustedDeviceRepository { return r }
 
 func (r *recordingTrustedDeviceRepo) FindByUserID(context.Context, int64) ([]UserTrustedDevice, error) {
 	r.calls = append(r.calls, "FindByUserID")

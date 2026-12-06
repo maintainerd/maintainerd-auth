@@ -29,7 +29,6 @@ type UserIdentityRepository interface {
 	DeleteByUUID(ctx context.Context, uuid any) error
 	DeleteByID(ctx context.Context, id any) error
 	Paginate(ctx context.Context, conditions map[string]any, page int, limit int, preloads ...string) (*PaginationResult[UserIdentity], error)
-	WithTx(tx *gorm.DB) UserIdentityRepository
 	FindByUserID(ctx context.Context, userID int64) ([]UserIdentity, error)
 	FindUserIdentitiesPaginated(ctx context.Context, filter GetUserIdentitiesFilter) (*PaginationResult[UserIdentity], error)
 	// FindByUserIDAndClientReachable returns the identity this user may present
@@ -63,12 +62,6 @@ type userIdentityRepository struct {
 func NewUserIdentityRepository(db *gorm.DB) UserIdentityRepository {
 	return &userIdentityRepository{
 		BaseRepository: database.NewBaseRepository[UserIdentity](db, "user_identity_uuid", "user_identity_id"),
-	}
-}
-
-func (r *userIdentityRepository) WithTx(tx *gorm.DB) UserIdentityRepository {
-	return &userIdentityRepository{
-		BaseRepository: r.BaseRepository.WithTx(tx),
 	}
 }
 

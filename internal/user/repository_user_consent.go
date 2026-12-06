@@ -10,7 +10,6 @@ import (
 
 type UserConsentRepository interface {
 	BaseRepositoryMethods[UserConsent]
-	WithTx(tx *gorm.DB) UserConsentRepository
 	FindByUserID(ctx context.Context, userID int64) ([]UserConsent, error)
 	FindByUserAndType(ctx context.Context, userID int64, consentType string) ([]UserConsent, error)
 	FindLatestByUserAndType(ctx context.Context, userID int64, consentType string) (*UserConsent, error)
@@ -24,12 +23,6 @@ type userConsentRepository struct {
 func NewUserConsentRepository(db *gorm.DB) UserConsentRepository {
 	return &userConsentRepository{
 		BaseRepository: database.NewBaseRepository[UserConsent](db, "user_consent_uuid", "user_consent_id"),
-	}
-}
-
-func (r *userConsentRepository) WithTx(tx *gorm.DB) UserConsentRepository {
-	return &userConsentRepository{
-		BaseRepository: r.BaseRepository.WithTx(tx),
 	}
 }
 

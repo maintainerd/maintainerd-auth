@@ -52,7 +52,7 @@ func WithoutTx(ctx context.Context) context.Context {
 }
 
 // Conn returns the handle a repository uses for ctx, bound to ctx. A db that is
-// already a transaction (a repository built with WithTx) is kept; otherwise the
+// already a transaction (a repository built on one) is kept; otherwise the
 // transaction RunInTx put in ctx wins, and db is the fallback.
 func Conn(ctx context.Context, db *gorm.DB) *gorm.DB {
 	if !isTx(db) {

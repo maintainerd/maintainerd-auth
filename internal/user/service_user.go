@@ -430,13 +430,6 @@ func (s *userService) createUser(ctx context.Context, username string, email *st
 	var capturedTenantID, capturedActorID int64
 
 	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
-		tx := database.Conn(txCtx, s.db)
-		txUserRepo := s.userRepo.WithTx(tx)
-		txUserIdentityRepo := s.userIdentityRepo.WithTx(tx)
-		txTenantRepo := s.tenantRepo.WithTx(tx)
-		txClientRepo := s.clientRepo.WithTx(tx)
-		txRoleRepo := s.roleRepo.WithTx(tx)
-		txUserRoleRepo := s.userRoleRepo.WithTx(tx)
 
 		// Parse tenant UUID
 		tenantUUIDParsed, err := uuid.Parse(tenantUUID)
@@ -445,13 +438,13 @@ func (s *userService) createUser(ctx context.Context, username string, email *st
 		}
 
 		// Validate tenant exists
-		targetTenant, err := txTenantRepo.FindByUUID(ctx, tenantUUIDParsed)
+		targetTenant, err := s.tenantRepo.FindByUUID(txCtx, tenantUUIDParsed)
 		if err != nil || targetTenant == nil {
 			return apperror.NewNotFound("tenant")
 		}
 
 		// Get creator user with tenant info
-		creatorUser, err := txUserRepo.FindByUUID(ctx, creatorUserUUID, "UserIdentities.Tenant")
+		creatorUser, err := s.userRepo.FindByUUID(txCtx, creatorUserUUID, "UserIdentities.Tenant")
 		if err != nil || creatorUser == nil {
 			return apperror.NewNotFoundWithReason("creator user not found")
 		}
@@ -465,7 +458,7 @@ func (s *userService) createUser(ctx context.Context, username string, email *st
 
 		// Uniqueness is scoped to the target tenant — the same username/email may
 		// exist in other tenants.
-		existingUser, err := txUserRepo.FindByUsernameAndTenantID(ctx, username, targetTenant.TenantID)
+		existingUser, err := s.userRepo.FindByUsernameAndTenantID(txCtx, username, targetTenant.TenantID)
 		if err != nil {
 			return err
 		}
@@ -475,7 +468,7 @@ func (s *userService) createUser(ctx context.Context, username string, email *st
 
 		// Check if user already exists by email (only if email is provided)
 		if email != nil && *email != "" {
-			existingUser, err = txUserRepo.FindByEmailAndTenantID(ctx, *email, targetTenant.TenantID)
+			existingUser, err = s.userRepo.FindByEmailAndTenantID(txCtx, *email, targetTenant.TenantID)
 			if err != nil {
 				return err
 			}
@@ -524,7 +517,7 @@ func (s *userService) createUser(ctx context.Context, username string, email *st
 			TemporaryPasswordExpiresAt: &temporaryPasswordExpiresAt,
 		}
 
-		_, err = txUserRepo.Create(ctx, newUser)
+		_, err = s.userRepo.Create(txCtx, newUser)
 		if err != nil {
 			return err
 		}
@@ -533,13 +526,13 @@ func (s *userService) createUser(ctx context.Context, username string, email *st
 		// (non-tx) repo here inserts before the user row is committed, so the
 		// user_password_history.user_id FK fails and history is silently dropped.
 		if s.passwordHistoryRepo != nil {
-			if err := secpolicy.RecordPasswordHistory(ctx, s.passwordHistoryRepo.WithTx(tx), newUser.UserID, policy.HistoryCount, hashedPasswordStr); err != nil {
+			if err := secpolicy.RecordPasswordHistory(txCtx, s.passwordHistoryRepo, newUser.UserID, policy.HistoryCount, hashedPasswordStr); err != nil {
 				return apperror.NewInternal("failed to record password history", err)
 			}
 		}
 
 		// Find default auth client for this tenant
-		defaultClient, err := txClientRepo.FindDefaultByTenantID(ctx, targetTenant.TenantID)
+		defaultClient, err := s.clientRepo.FindDefaultByTenantID(txCtx, targetTenant.TenantID)
 		if err != nil || defaultClient == nil {
 			return apperror.NewNotFoundWithReason("default auth client not found for tenant")
 		}
@@ -549,7 +542,7 @@ func (s *userService) createUser(ctx context.Context, username string, email *st
 		// is a transient (gorm:"-") field that FindDefaultByTenantID does not
 		// populate — using it here would insert identity_provider_id = 0 and violate
 		// fk_user_identities_idp. Look the default IdP up directly instead.
-		defaultIdP, err := s.identityProviderRepo.WithTx(tx).FindDefaultByTenantID(ctx, targetTenant.TenantID)
+		defaultIdP, err := s.identityProviderRepo.FindDefaultByTenantID(txCtx, targetTenant.TenantID)
 		if err != nil || defaultIdP == nil {
 			return apperror.NewNotFoundWithReason("default identity provider not found for tenant")
 		}
@@ -564,13 +557,13 @@ func (s *userService) createUser(ctx context.Context, username string, email *st
 			Metadata:           datatypes.JSON([]byte(`{}`)),
 		}
 
-		_, err = txUserIdentityRepo.Create(ctx, userIdentity)
+		_, err = s.userIdentityRepo.Create(txCtx, userIdentity)
 		if err != nil {
 			return err
 		}
 
 		// Assign default registered role to the user
-		defaultRole, err := s.findDefaultRole(ctx, txRoleRepo, targetTenant.TenantID)
+		defaultRole, err := s.findDefaultRole(txCtx, s.roleRepo, targetTenant.TenantID)
 		if err != nil {
 			return err
 		}
@@ -580,7 +573,7 @@ func (s *userService) createUser(ctx context.Context, username string, email *st
 			RoleID: defaultRole.RoleID,
 		}
 
-		_, err = txUserRoleRepo.Create(ctx, userRole)
+		_, err = s.userRoleRepo.Create(txCtx, userRole)
 		if err != nil {
 			return err
 		}
@@ -590,7 +583,7 @@ func (s *userService) createUser(ctx context.Context, username string, email *st
 		// response carries an empty fullname until a profile is created.
 
 		// Fetch created user with relationships
-		createdUser, err = txUserRepo.FindByUUID(ctx, newUser.UserUUID, "UserIdentities.IdentityProvider", "UserIdentities.Tenant", "Roles", "Profile")
+		createdUser, err = s.userRepo.FindByUUID(txCtx, newUser.UserUUID, "UserIdentities.IdentityProvider", "UserIdentities.Tenant", "Roles", "Profile")
 		if err != nil {
 			return err
 		}
@@ -642,11 +635,10 @@ func (s *userService) updateUser(ctx context.Context, userUUID uuid.UUID, tenant
 
 	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
 		tx := database.Conn(txCtx, s.db)
-		txUserRepo := s.userRepo.WithTx(tx)
 
 		// Check if target user exists. Preload the identity's Tenant so the
 		// tenant-access check below has a non-nil tenant to validate against.
-		user, err := txUserRepo.FindByUUID(ctx, userUUID, "UserIdentities.Tenant")
+		user, err := s.userRepo.FindByUUID(txCtx, userUUID, "UserIdentities.Tenant")
 		if err != nil || user == nil {
 			return apperror.NewNotFound("user")
 		}
@@ -657,7 +649,7 @@ func (s *userService) updateUser(ctx context.Context, userUUID uuid.UUID, tenant
 		}
 
 		// Get updater user with tenant info
-		updaterUser, err := txUserRepo.FindByUUID(ctx, updaterUserUUID, "UserIdentities.Tenant")
+		updaterUser, err := s.userRepo.FindByUUID(txCtx, updaterUserUUID, "UserIdentities.Tenant")
 		if err != nil || updaterUser == nil {
 			return apperror.NewNotFoundWithReason("updater user not found")
 		}
@@ -666,7 +658,7 @@ func (s *userService) updateUser(ctx context.Context, userUUID uuid.UUID, tenant
 		if err := validateActorTenant(ctx, updaterUser, user.UserIdentities[0].Tenant); err != nil {
 			return err
 		}
-		if err := assertCanManageUser(ctx, txUserRepo, updaterUser, user, tenantID); err != nil {
+		if err := assertCanManageUser(txCtx, s.userRepo, updaterUser, user, tenantID); err != nil {
 			return err
 		}
 		if err := refuseActivationWhileDeletionPending(user, status); err != nil {
@@ -681,7 +673,7 @@ func (s *userService) updateUser(ctx context.Context, userUUID uuid.UUID, tenant
 			if err := valid.UsernameCharset(username); err != nil {
 				return apperror.NewValidation(err.Error())
 			}
-			existingUser, err := txUserRepo.FindByUsernameAndTenantID(ctx, username, user.TenantID)
+			existingUser, err := s.userRepo.FindByUsernameAndTenantID(txCtx, username, user.TenantID)
 			if err != nil {
 				return err
 			}
@@ -702,7 +694,7 @@ func (s *userService) updateUser(ctx context.Context, userUUID uuid.UUID, tenant
 
 		// Check if email is taken by another user in the same tenant (only if email is provided and different)
 		if email != nil && *email != "" && *email != user.Email {
-			existingUser, err := txUserRepo.FindByEmailAndTenantID(ctx, *email, user.TenantID)
+			existingUser, err := s.userRepo.FindByEmailAndTenantID(txCtx, *email, user.TenantID)
 			if err != nil {
 				return err
 			}
@@ -760,7 +752,7 @@ func (s *userService) updateUser(ctx context.Context, userUUID uuid.UUID, tenant
 			changed = append(changed, "metadata")
 		}
 
-		_, err = txUserRepo.UpdateByUUID(ctx, userUUID, updates)
+		_, err = s.userRepo.UpdateByUUID(txCtx, userUUID, updates)
 		if err != nil {
 			return err
 		}
@@ -784,7 +776,7 @@ func (s *userService) updateUser(ctx context.Context, userUUID uuid.UUID, tenant
 		}
 
 		// Fetch updated user with relationships
-		updatedUser, err = txUserRepo.FindByUUID(ctx, userUUID, "UserIdentities.IdentityProvider", "UserIdentities.Tenant", "Roles", "Profile")
+		updatedUser, err = s.userRepo.FindByUUID(txCtx, userUUID, "UserIdentities.IdentityProvider", "UserIdentities.Tenant", "Roles", "Profile")
 		if err != nil {
 			return err
 		}
@@ -942,8 +934,7 @@ func (s *userService) setUserStatus(ctx context.Context, userUUID uuid.UUID, ten
 	var updatedUser *User
 	err = database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
 		tx := database.Conn(txCtx, s.db)
-		txUserRepo := s.userRepo.WithTx(tx)
-		if e := txUserRepo.SetStatus(ctx, userUUID, status); e != nil {
+		if e := s.userRepo.SetStatus(txCtx, userUUID, status); e != nil {
 			return e
 		}
 		// Disabling an account has to evict it, not just relabel it.
@@ -953,7 +944,7 @@ func (s *userService) setUserStatus(ctx context.Context, userUUID uuid.UUID, ten
 				return e
 			}
 		}
-		u, e := txUserRepo.FindByUUID(ctx, userUUID, "UserIdentities.IdentityProvider", "UserIdentities.Tenant", "Roles")
+		u, e := s.userRepo.FindByUUID(txCtx, userUUID, "UserIdentities.IdentityProvider", "UserIdentities.Tenant", "Roles")
 		if e != nil {
 			return e
 		}
@@ -1196,7 +1187,7 @@ func (s *userService) deleteUser(ctx context.Context, userUUID uuid.UUID, tenant
 		).Error; e != nil {
 			return apperror.NewInternal("revoke user refresh tokens", e)
 		}
-		if e := s.userRepo.WithTx(tx).DeleteByUUID(ctx, userUUID); e != nil {
+		if e := s.userRepo.DeleteByUUID(txCtx, userUUID); e != nil {
 			return e
 		}
 		if s.eventService != nil {

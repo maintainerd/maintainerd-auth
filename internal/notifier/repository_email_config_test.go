@@ -11,11 +11,9 @@ import (
 )
 
 func TestEmailConfigRepository(t *testing.T) {
-	t.Run("constructor and WithTx", func(t *testing.T) {
+	t.Run("constructor", func(t *testing.T) {
 		db, _ := newMockGormDB(t)
-		repo := NewEmailConfigRepository(db)
-		require.NotNil(t, repo)
-		assert.NotNil(t, repo.(*emailConfigRepository).WithTx(db))
+		require.NotNil(t, NewEmailConfigRepository(db))
 	})
 
 	t.Run("FindByTenantID success not found and error", func(t *testing.T) {

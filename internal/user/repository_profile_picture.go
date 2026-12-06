@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
@@ -50,7 +51,7 @@ func (r *profilePictureRepository) WithTx(tx *gorm.DB) ProfilePictureRepository 
 func (r *profilePictureRepository) Upsert(ctx context.Context, record *ProfilePictureRecord) error {
 	// One row per profile: replacing an avatar overwrites rather than appending,
 	// so an account cannot accumulate images by re-uploading.
-	return r.db.WithContext(ctx).Clauses(clause.OnConflict{
+	return database.Conn(ctx, r.db).Clauses(clause.OnConflict{
 		Columns:   []clause.Column{{Name: "profile_id"}},
 		DoUpdates: clause.AssignmentColumns([]string{"data", "content_type", "etag", "updated_at"}),
 	}).Create(record).Error
@@ -58,7 +59,7 @@ func (r *profilePictureRepository) Upsert(ctx context.Context, record *ProfilePi
 
 func (r *profilePictureRepository) FindByProfileID(ctx context.Context, profileID int64) (*ProfilePictureRecord, error) {
 	var record ProfilePictureRecord
-	err := r.db.WithContext(ctx).Where("profile_id = ?", profileID).First(&record).Error
+	err := database.Conn(ctx, r.db).Where("profile_id = ?", profileID).First(&record).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, nil
 	}
@@ -70,7 +71,7 @@ func (r *profilePictureRepository) FindByProfileID(ctx context.Context, profileI
 
 func (r *profilePictureRepository) FindMetaByProfileID(ctx context.Context, profileID int64) (*ProfilePictureRecord, error) {
 	var record ProfilePictureRecord
-	err := r.db.WithContext(ctx).
+	err := database.Conn(ctx, r.db).
 		Select("profile_picture_id", "profile_id", "content_type", "etag", "created_at", "updated_at").
 		Where("profile_id = ?", profileID).
 		First(&record).Error
@@ -90,7 +91,7 @@ func (r *profilePictureRepository) ExistsForProfileIDs(ctx context.Context, prof
 	}
 	var ids []int64
 	// Selecting only the id keeps this off the bytes entirely.
-	if err := r.db.WithContext(ctx).Model(&ProfilePictureRecord{}).
+	if err := database.Conn(ctx, r.db).Model(&ProfilePictureRecord{}).
 		Where("profile_id IN ?", profileIDs).
 		Pluck("profile_id", &ids).Error; err != nil {
 		return nil, err
@@ -102,5 +103,5 @@ func (r *profilePictureRepository) ExistsForProfileIDs(ctx context.Context, prof
 }
 
 func (r *profilePictureRepository) Delete(ctx context.Context, profileID int64) error {
-	return r.db.WithContext(ctx).Where("profile_id = ?", profileID).Delete(&ProfilePictureRecord{}).Error
+	return database.Conn(ctx, r.db).Where("profile_id = ?", profileID).Delete(&ProfilePictureRecord{}).Error
 }

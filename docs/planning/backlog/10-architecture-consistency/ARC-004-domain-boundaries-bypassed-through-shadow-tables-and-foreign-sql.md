@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (row 19 done and raw-SQL growth frozen; rows 1–18, 20–21 left) |
+| Status | 🟨 Partial (row 19 done and raw-SQL growth frozen; row 1 `users` projection gone (ADR-0005 unit A); rows 1 (other tables)–18, 20–21 left) |
 | Type | Architecture · Security-relevant design · Tech debt |
 | Severity | High |
 | Confidence | Confirmed |
@@ -56,7 +56,7 @@ TARGET-ARCHITECTURE R4 + R14.
 ## Checklist
 | # | File / package | Current style | Status |
 |---|---|---|---|
-| 1 | `internal/authn/deps.go` | maps `tenants identity_providers clients client_identity_providers users user_identities user_tokens user_roles roles invites` (10) | ⬜ Todo |
+| 1 | `internal/authn/deps.go` | maps `tenants identity_providers clients client_identity_providers users user_identities user_tokens user_roles roles invites` (10) | 🟨 Partial (`users` now `shared.UserAccount` via `user.SignInAccountService`; 9 left) |
 | 2 | `internal/idp/deps.go` | maps `tenants user_identities users clients roles client_uris branding user_roles` (8) | ⬜ Todo |
 | 3 | `internal/client/deps.go` | maps `apis permissions tenants identity_providers users user_identities roles` (7) | ⬜ Todo |
 | 4 | `internal/oauth/deps.go`, `api_audience.go:34,46` | maps `tenants identity_providers client_identity_providers clients services client_uris user_identities` + `apis client_apis` (9) | ⬜ Todo |
@@ -97,3 +97,17 @@ Not touched. Time went to the minter- and resolver-blocked IAM items.
 Not reached in this pass; no code changed for them on this branch. ARC-006 row 4 (user/profile gRPC `resolveTenant` without a boundary) is already closed by the shared `GRPCAssertCallerMayActOnTenant`, which now also carries the IAM-013 target check.
 
 Checklist row 19 (`internal/oauth/cleanup_runner.go` constructs user/notifier/invite/mfa/authn repositories) → ✅ Done.
+
+## Fix 2026-12-06
+
+ADR-0005 unit A (branch `arc-a-foundation`): the foundation and the `authn` <-> `user` reference pair.
+
+- `internal/platform/database/tx.go`: `database.RunInTx(ctx, db, fn)` opens a transaction and hands `fn` a ctx that carries it; a ctx that already carries one reuses it. `database.Conn(ctx, db)` returns that transaction, unless `db` is already a transaction (a `WithTx` repository keeps its binding). `BaseRepository` reaches the database only through `Conn`, so every base-backed repository joins a `RunInTx` transaction. Tests: `TestRunInTx_CommitsAndConnJoins`, `TestRunInTx_RollsBackOnError`, `TestRunInTx_RollsBackOnPanic`, `TestRunInTx_NestedReusesOuterTransaction`, `TestRunInTx_NestedErrorRollsBackOuter`, `TestConn`, `TestBaseRepository_ConnJoinsCtxTransaction`.
+- Every `internal/user` repository uses `r.Conn(ctx)` / `database.Conn(ctx, r.db)`.
+- `internal/shared/user_account.go`: `shared.UserAccount` (the sign-in view of a user row, no GORM tags) and `shared.RoleRef`. `user.SignInAccountService` (`internal/user/service_user_signin_account.go`) fills them; `authn.User` is now an alias of `shared.UserAccount` and `authn.UserRepository` lists only the nine calls authn makes. `internal/app/adapters_authn_user.go` and its mapping code are deleted; the app passes the user service straight in.
+- authn's other user ports are narrowed and lose `WithTx`: `UserIdentityRepository` (3 calls), `UserTokenRepository` (4), `UserRoleRepository` (2), `UserPasswordHistoryRepository` (the user repository satisfies it directly; its forwarding adapter is deleted), `UserConsentRecorder` (no `*gorm.DB`; `user.UserConsentService.Record` reads the transaction from ctx).
+- Every authn transaction (`login`, `register` x2, `reset password`, `forgot password`, `email verification` x2, `magic link` x2, `SMS login`) runs through `database.RunInTx`. Only the calls that were bound to the transaction before receive the transaction ctx; auth-event and other side writes keep the outer ctx, so what commits or rolls back together is unchanged.
+
+Counts (non-test `WithTx` methods and interface entries under `internal/`; non-test lines in `internal/app/adapters_*.go`): `WithTx` 222 -> 212; adapter lines 3,734 -> 3,245; ports in a `deps.go` that mention `*gorm.DB` 45 -> 39.
+
+Left for unit C: authn's client, IdP, role, invite and registration-flow ports still take `WithTx(tx)` with `tx := database.Conn(txCtx, s.db)`; the user domain's own services still use `WithTx` internally; authn still reads `user_tokens` with raw `tx.Where(...)` in email verification and reset password; the identity, token and user-role adapters remain (shapes differ) until those types move to the kernel.

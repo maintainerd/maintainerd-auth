@@ -3,6 +3,7 @@ package user
 import (
 	"context"
 
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"gorm.io/gorm"
 )
 
@@ -36,12 +37,12 @@ func (r *userPasswordHistoryRepository) AddEntry(ctx context.Context, userID int
 		UserID:       userID,
 		PasswordHash: hash,
 	}
-	return r.db.WithContext(ctx).Create(&entry).Error
+	return database.Conn(ctx, r.db).Create(&entry).Error
 }
 
 func (r *userPasswordHistoryRepository) FindRecentHashes(ctx context.Context, userID int64, count int) ([]string, error) {
 	var entries []UserPasswordHistory
-	err := r.db.WithContext(ctx).
+	err := database.Conn(ctx, r.db).
 		Where("user_id = ?", userID).
 		Order("created_at DESC").
 		Limit(count).
@@ -58,7 +59,7 @@ func (r *userPasswordHistoryRepository) FindRecentHashes(ctx context.Context, us
 
 func (r *userPasswordHistoryRepository) PruneExcess(ctx context.Context, userID int64, keepCount int) error {
 	// Delete all rows except the keepCount most recent ones.
-	return r.db.WithContext(ctx).Exec(`
+	return database.Conn(ctx, r.db).Exec(`
 DELETE FROM user_password_history
 WHERE user_id = ?
   AND history_id NOT IN (

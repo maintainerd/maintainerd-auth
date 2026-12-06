@@ -96,59 +96,9 @@ func newAuthnUserRoleRepoAdapter(repo user.UserRoleRepository) authn.UserRoleRep
 	return &authnUserRoleRepoAdapter{repo: repo}
 }
 
-func (a *authnUserRoleRepoAdapter) WithTx(tx *gorm.DB) authn.UserRoleRepository {
-	return &authnUserRoleRepoAdapter{repo: a.repo.WithTx(tx)}
-}
-
 func (a *authnUserRoleRepoAdapter) Create(ctx context.Context, e *authn.UserRole) (*authn.UserRole, error) {
 	r, err := a.repo.Create(ctx, toUserUserRole(e))
 	return toAuthnUserRole(r), err
-}
-
-func (a *authnUserRoleRepoAdapter) FindAll(ctx context.Context, p ...string) ([]authn.UserRole, error) {
-	r, err := a.repo.FindAll(ctx, p...)
-	return mapAuthnUserRoles(r), err
-}
-
-func (a *authnUserRoleRepoAdapter) FindByUUID(ctx context.Context, id any, p ...string) (*authn.UserRole, error) {
-	r, err := a.repo.FindByUUID(ctx, id, p...)
-	return toAuthnUserRole(r), err
-}
-
-func (a *authnUserRoleRepoAdapter) FindByUUIDs(ctx context.Context, ids []string, p ...string) ([]authn.UserRole, error) {
-	r, err := a.repo.FindByUUIDs(ctx, ids, p...)
-	return mapAuthnUserRoles(r), err
-}
-
-func (a *authnUserRoleRepoAdapter) FindByID(ctx context.Context, id any, p ...string) (*authn.UserRole, error) {
-	r, err := a.repo.FindByID(ctx, id, p...)
-	return toAuthnUserRole(r), err
-}
-
-func (a *authnUserRoleRepoAdapter) UpdateByUUID(ctx context.Context, id, data any) (*authn.UserRole, error) {
-	r, err := a.repo.UpdateByUUID(ctx, id, data)
-	return toAuthnUserRole(r), err
-}
-
-func (a *authnUserRoleRepoAdapter) UpdateByID(ctx context.Context, id, data any) (*authn.UserRole, error) {
-	r, err := a.repo.UpdateByID(ctx, id, data)
-	return toAuthnUserRole(r), err
-}
-
-func (a *authnUserRoleRepoAdapter) DeleteByUUID(ctx context.Context, id any) error {
-	return a.repo.DeleteByUUID(ctx, id)
-}
-
-func (a *authnUserRoleRepoAdapter) DeleteByID(ctx context.Context, id any) error {
-	return a.repo.DeleteByID(ctx, id)
-}
-
-func (a *authnUserRoleRepoAdapter) Paginate(ctx context.Context, c map[string]any, page, limit int, p ...string) (*authn.PaginationResult[authn.UserRole], error) {
-	r, err := a.repo.Paginate(ctx, c, page, limit, p...)
-	if err != nil || r == nil {
-		return nil, err
-	}
-	return &authn.PaginationResult[authn.UserRole]{Data: mapAuthnUserRoles(r.Data), Total: r.Total, Page: r.Page, Limit: r.Limit, TotalPages: r.TotalPages}, nil
 }
 
 func (a *authnUserRoleRepoAdapter) FindByUserIDAndRoleID(ctx context.Context, userID, roleID int64) (*authn.UserRole, error) {

@@ -103,7 +103,7 @@ func (r *userRepository) FindByEmailAndTenantID(ctx context.Context, email strin
 		return nil, nil
 	}
 	var user User
-	err := r.DB().WithContext(ctx).
+	err := r.Conn(ctx).
 		Where("lower(email) = lower(?)", email).Scopes(database.TenantScope(tenantID)).
 		First(&user).Error
 
@@ -119,7 +119,7 @@ func (r *userRepository) FindByEmailAndTenantID(ctx context.Context, email strin
 
 func (r *userRepository) FindByUsernameAndTenantID(ctx context.Context, username string, tenantID int64) (*User, error) {
 	var user User
-	err := r.DB().WithContext(ctx).
+	err := r.Conn(ctx).
 		Where("lower(username) = lower(?)", username).Scopes(database.TenantScope(tenantID)). // case-insensitive (PLT-016)
 		First(&user).Error
 
@@ -135,7 +135,7 @@ func (r *userRepository) FindByUsernameAndTenantID(ctx context.Context, username
 
 func (r *userRepository) FindByUUIDIncludingDeleted(ctx context.Context, userUUID uuid.UUID) (*User, error) {
 	var user User
-	err := r.DB().WithContext(ctx).Unscoped().Where("user_uuid = ?", userUUID).First(&user).Error
+	err := r.Conn(ctx).Unscoped().Where("user_uuid = ?", userUUID).First(&user).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, nil
 	}
@@ -147,7 +147,7 @@ func (r *userRepository) FindByUUIDIncludingDeleted(ctx context.Context, userUUI
 
 func (r *userRepository) FindByPhoneAndTenantID(ctx context.Context, phone string, tenantID int64) (*User, error) {
 	var user User
-	err := r.DB().WithContext(ctx).
+	err := r.Conn(ctx).
 		Where("phone = ?", phone).Scopes(database.TenantScope(tenantID)).
 		First(&user).Error
 
@@ -163,7 +163,7 @@ func (r *userRepository) FindByPhoneAndTenantID(ctx context.Context, phone strin
 
 func (r *userRepository) FindSuperAdmin(ctx context.Context) (*User, error) {
 	var user User
-	err := r.DB().WithContext(ctx).
+	err := r.Conn(ctx).
 		Joins("JOIN user_identities ON users.user_id = user_identities.user_id").
 		Joins("JOIN tenants ON user_identities.tenant_id = tenants.tenant_id").
 		Joins("JOIN user_roles ON users.user_id = user_roles.user_id").
@@ -184,7 +184,7 @@ func (r *userRepository) FindSuperAdmin(ctx context.Context) (*User, error) {
 
 func (r *userRepository) FindRoles(ctx context.Context, userID int64) ([]Role, error) {
 	var roles []Role
-	err := r.DB().WithContext(ctx).
+	err := r.Conn(ctx).
 		Model(&Role{}).
 		Select("roles.*").
 		Joins("JOIN user_roles ur ON ur.role_id = roles.role_id").
@@ -198,8 +198,8 @@ func (r *userRepository) FindRolesPaginated(ctx context.Context, filter GetUserR
 	// makes GORM's Count emit COUNT("roles"."*") (a quoted "*"), which Postgres
 	// rejects; the subquery keeps Count as a plain count(*) and avoids the join
 	// column ambiguity.
-	roleIDs := r.DB().WithContext(ctx).Table("user_roles").Select("role_id").Where("user_id = ?", filter.UserID)
-	query := r.DB().WithContext(ctx).
+	roleIDs := r.Conn(ctx).Table("user_roles").Select("role_id").Where("user_id = ?", filter.UserID)
+	query := r.Conn(ctx).
 		Model(&Role{}).
 		Where("roles.role_id IN (?)", roleIDs)
 
@@ -232,7 +232,7 @@ func (r *userRepository) FindRolesPaginated(ctx context.Context, filter GetUserR
 // the login/refresh services for token issuance.
 func (r *userRepository) FindBySubAndClientID(ctx context.Context, sub string, clientID string) (*User, error) {
 	var user User
-	err := r.DB().WithContext(ctx).
+	err := r.Conn(ctx).
 		Preload("UserIdentities.Tenant").
 		Preload("UserIdentities.IdentityProvider").
 		Preload("UserRoles.Role.RolePermissions.Permission").
@@ -278,7 +278,7 @@ func (r *userRepository) FindBySubAndClientID(ctx context.Context, sub string, c
 // deleted or deactivated grant cannot satisfy the escalation guard.
 func (r *userRepository) EffectivePermissions(ctx context.Context, userID, tenantID int64) ([]shared.PermissionRef, error) {
 	var held []shared.PermissionRef
-	err := r.DB().WithContext(ctx).
+	err := r.Conn(ctx).
 		Table("user_roles").
 		Joins("JOIN roles ON roles.role_id = user_roles.role_id").
 		Joins("JOIN role_permissions ON role_permissions.role_id = roles.role_id").
@@ -293,7 +293,7 @@ func (r *userRepository) EffectivePermissions(ctx context.Context, userID, tenan
 
 func (r *userRepository) IsTenantOwner(ctx context.Context, userID, tenantID int64) (bool, error) {
 	var n int64
-	err := r.DB().WithContext(ctx).Table("tenant_members").
+	err := r.Conn(ctx).Table("tenant_members").
 		Where("user_id = ? AND role = ? AND deleted_at IS NULL", userID, shared.TenantRoleOwner).Scopes(database.TenantScope(tenantID)).
 		Count(&n).Error
 	return n > 0, err
@@ -305,19 +305,19 @@ func (r *userRepository) SetEmailVerified(ctx context.Context, userUUID uuid.UUI
 		updates["email_verified_at"] = time.Now()
 		updates["phone"] = gorm.Expr(shared.ClearUnverifiedPhoneSQL)
 	}
-	return r.DB().WithContext(ctx).Model(&User{}).
+	return r.Conn(ctx).Model(&User{}).
 		Where("user_uuid = ?", userUUID).
 		Updates(updates).Error
 }
 
 func (r *userRepository) SetStatus(ctx context.Context, userUUID uuid.UUID, status string) error {
-	return r.DB().WithContext(ctx).Model(&User{}).
+	return r.Conn(ctx).Model(&User{}).
 		Where("user_uuid = ?", userUUID).
 		Update("status", status).Error
 }
 
 func (r *userRepository) SetForcePasswordChange(ctx context.Context, userUUID uuid.UUID, force bool) error {
-	return r.DB().WithContext(ctx).Model(&User{}).
+	return r.Conn(ctx).Model(&User{}).
 		Where("user_uuid = ?", userUUID).
 		Update("force_password_change", force).Error
 }
@@ -333,7 +333,7 @@ func (r *userRepository) SetForcePasswordChange(ctx context.Context, userUUID uu
 // forward — the verification they had just completed did not count. Atomic
 // because a half-applied change is exactly the state that strands the account.
 func (r *userRepository) UpdateEmail(ctx context.Context, userUUID uuid.UUID, email string) error {
-	return r.DB().WithContext(ctx).Model(&User{}).
+	return r.Conn(ctx).Model(&User{}).
 		Where("user_uuid = ?", userUUID).
 		Updates(map[string]any{
 			"email":             email,
@@ -343,13 +343,13 @@ func (r *userRepository) UpdateEmail(ctx context.Context, userUUID uuid.UUID, em
 }
 
 func (r *userRepository) UpdateUsername(ctx context.Context, userUUID uuid.UUID, username string) error {
-	return r.DB().WithContext(ctx).Model(&User{}).
+	return r.Conn(ctx).Model(&User{}).
 		Where("user_uuid = ?", userUUID).
 		Update("username", username).Error
 }
 
 func (r *userRepository) FindPaginated(ctx context.Context, filter UserRepositoryGetFilter) (*PaginationResult[User], error) {
-	query := r.DB().WithContext(ctx).Model(&User{})
+	query := r.Conn(ctx).Model(&User{})
 
 	// Preload the default Profile so the computed `fullname` (Profile.display_name
 	// → first_name/last_name) is populated on every listed user. The users.fullname
@@ -362,7 +362,7 @@ func (r *userRepository) FindPaginated(ctx context.Context, filter UserRepositor
 	// one row per user and lets the page COUNT stay a plain count — DISTINCT
 	// users.* rendered as COUNT(DISTINCT("users"."*")), which Postgres rejects.
 	if filter.TenantID != nil || filter.ClientID != nil {
-		ids := r.DB().WithContext(ctx).Table("user_identities").Select("user_identities.user_id")
+		ids := r.Conn(ctx).Table("user_identities").Select("user_identities.user_id")
 		if filter.TenantID != nil {
 			ids = ids.Scopes(database.TenantScopeOn("user_identities", *filter.TenantID))
 		}

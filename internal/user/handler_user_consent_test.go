@@ -9,11 +9,10 @@ import (
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"gorm.io/gorm"
 )
 
 type mockUserConsentService struct {
-	recordFn       func(ctx context.Context, tx *gorm.DB, userID, tenantID int64, consentType, policyVersion, ipAddress, userAgent string) error
+	recordFn       func(ctx context.Context, userID, tenantID int64, consentType, policyVersion, ipAddress, userAgent string) error
 	findByUserIDFn func(ctx context.Context, userID int64) ([]UserConsent, error)
 	withdrawFn     func(ctx context.Context, in ConsentWithdrawal) error
 }
@@ -26,12 +25,12 @@ func (m *mockUserConsentService) Withdraw(ctx context.Context, in ConsentWithdra
 }
 
 func (m *mockUserConsentService) Grant(ctx context.Context, userID, tenantID int64, consentType, policyVersion, ipAddress, userAgent string) error {
-	return m.Record(ctx, nil, userID, tenantID, consentType, policyVersion, ipAddress, userAgent)
+	return m.Record(ctx, userID, tenantID, consentType, policyVersion, ipAddress, userAgent)
 }
 
-func (m *mockUserConsentService) Record(ctx context.Context, tx *gorm.DB, userID, tenantID int64, consentType, policyVersion, ipAddress, userAgent string) error {
+func (m *mockUserConsentService) Record(ctx context.Context, userID, tenantID int64, consentType, policyVersion, ipAddress, userAgent string) error {
 	if m.recordFn != nil {
-		return m.recordFn(ctx, tx, userID, tenantID, consentType, policyVersion, ipAddress, userAgent)
+		return m.recordFn(ctx, userID, tenantID, consentType, policyVersion, ipAddress, userAgent)
 	}
 	return nil
 }
@@ -90,7 +89,7 @@ func TestUserConsentHandler_RecordConsent_MissingFields(t *testing.T) {
 
 func TestUserConsentHandler_RecordConsent_ServiceError(t *testing.T) {
 	svc := &mockUserConsentService{
-		recordFn: func(ctx context.Context, tx *gorm.DB, userID, tenantID int64, consentType, policyVersion, ipAddress, userAgent string) error {
+		recordFn: func(ctx context.Context, userID, tenantID int64, consentType, policyVersion, ipAddress, userAgent string) error {
 			return assert.AnError
 		},
 	}

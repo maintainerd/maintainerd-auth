@@ -6,6 +6,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"gorm.io/datatypes"
 	"gorm.io/gorm"
 )
@@ -114,37 +115,8 @@ type ClientIdentityProvider struct {
 
 func (ClientIdentityProvider) TableName() string { return "client_identity_providers" }
 
-type User struct {
-	UserID                     int64
-	UserUUID                   uuid.UUID
-	TenantID                   int64
-	Username                   string
-	Fullname                   string `gorm:"-"`
-	Email                      string `gorm:"column:email;serializer:nullempty"`
-	Phone                      string `gorm:"column:phone;serializer:nullempty"`
-	Password                   *string
-	IsEmailVerified            bool
-	IsPhoneVerified            bool
-	Status                     string
-	ForcePasswordChange        bool
-	PasswordChangedAt          *time.Time
-	TemporaryPasswordExpiresAt *time.Time
-	IsTOTPEnabled              bool
-	IsWebAuthnEnabled          bool       `gorm:"column:is_webauthn_enabled"`
-	FirstMFAEnrolledAt         *time.Time `gorm:"column:first_mfa_enrolled_at"`
-	LastLoginAt                *time.Time
-	LoginCount                 int
-	EmailVerifiedAt            *time.Time
-	PhoneVerifiedAt            *time.Time
-	ExternalID                 *string
-	CreatedBy                  *int64
-	UpdatedBy                  *int64
-	CreatedAt                  time.Time
-	UpdatedAt                  time.Time
-	DeletedAt                  gorm.DeletedAt `gorm:"column:deleted_at"` // soft-delete scope (DAT-004)
-}
-
-func (User) TableName() string { return "users" }
+// User is the user domain's sign-in view of an account (ADR-0005).
+type User = shared.UserAccount
 
 type UserIdentity struct {
 	UserIdentityID     int64
@@ -248,15 +220,6 @@ type ClientRepositoryGetFilter struct {
 	SortOrder          string
 }
 
-type UserRepositoryGetFilter struct {
-	TenantID  int64
-	Status    *string
-	Page      int
-	Limit     int
-	SortBy    string
-	SortOrder string
-}
-
 type IdentityProviderRepositoryGetFilter struct {
 	TenantID  int64
 	Status    *string
@@ -309,34 +272,24 @@ type ClientRepository interface {
 	DeleteByUUIDAndTenantID(ctx context.Context, id uuid.UUID, tenantID int64) error
 }
 
+// UserRepository is the slice of user.SignInAccountService authn calls. Every
+// call joins the transaction ctx carries (database.RunInTx).
 type UserRepository interface {
 	Create(ctx context.Context, entity *User) (*User, error)
-	FindByID(ctx context.Context, id any, preloads ...string) (*User, error)
-	FindByUUID(ctx context.Context, uuid any, preloads ...string) (*User, error)
-	UpdateByID(ctx context.Context, id any, updatedData any) (*User, error)
-	WithTx(tx *gorm.DB) UserRepository
+	FindByID(ctx context.Context, userID int64) (*User, error)
+	FindByUUID(ctx context.Context, userUUID any) (*User, error)
+	UpdateByID(ctx context.Context, userID int64, fields map[string]any) error
 	FindByEmailAndTenantID(ctx context.Context, email string, tenantID int64) (*User, error)
 	FindByUsernameAndTenantID(ctx context.Context, username string, tenantID int64) (*User, error)
 	FindByPhoneAndTenantID(ctx context.Context, phone string, tenantID int64) (*User, error)
-	FindSuperAdmin(ctx context.Context) (*User, error)
-	FindRoles(ctx context.Context, userID int64) ([]Role, error)
+	FindRoles(ctx context.Context, userID int64) ([]shared.RoleRef, error)
 	FindBySubAndClientID(ctx context.Context, sub, clientID string) (*User, error)
-	FindPaginated(ctx context.Context, filter UserRepositoryGetFilter) (*PaginationResult[User], error)
-	SetEmailVerified(ctx context.Context, id uuid.UUID, verified bool) error
-	SetStatus(ctx context.Context, id uuid.UUID, status string) error
-	SetForcePasswordChange(ctx context.Context, id uuid.UUID, force bool) error
-	UpdateEmail(ctx context.Context, id uuid.UUID, email string) error
-	UpdateUsername(ctx context.Context, id uuid.UUID, username string) error
 }
 
 type UserIdentityRepository interface {
 	Create(ctx context.Context, entity *UserIdentity) (*UserIdentity, error)
-	WithTx(tx *gorm.DB) UserIdentityRepository
 	FindByUserIDAndClientReachable(ctx context.Context, userID, clientID int64) (*UserIdentity, error)
 	FindByUserID(ctx context.Context, userID int64) ([]UserIdentity, error)
-	FindByUserIDAndProvider(ctx context.Context, userID int64, provider string) (*UserIdentity, error)
-	FindByIdentityProviderID(ctx context.Context, idpID int64) ([]UserIdentity, error)
-	DeleteByUserID(ctx context.Context, userID int64) error
 }
 
 type IdentityProviderRepository interface {
@@ -352,23 +305,11 @@ type IdentityProviderRepository interface {
 
 type UserTokenRepository interface {
 	Create(ctx context.Context, entity *UserToken) (*UserToken, error)
-	WithTx(tx *gorm.DB) UserTokenRepository
-	FindByUserID(ctx context.Context, userID int64) ([]UserToken, error)
-	FindActiveTokensByUserID(ctx context.Context, userID int64) ([]UserToken, error)
 	FindByUserIDAndTokenType(ctx context.Context, userID int64, tokenType string) ([]UserToken, error)
 	RevokeByUUID(ctx context.Context, id uuid.UUID) error
 	// ConsumeByUUID spends a single-use token (compare-and-set) and reports
 	// whether this call spent it.
 	ConsumeByUUID(ctx context.Context, id uuid.UUID) (bool, error)
-	RevokeAllByUserID(ctx context.Context, userID int64) error
-	DeleteByUserID(ctx context.Context, userID int64) error
-	DeleteExpiredTokens(ctx context.Context, before time.Time) error
-	FindActiveSessions(ctx context.Context, userID int64) ([]UserToken, error)
-	FindActiveSessionByUUID(ctx context.Context, userID int64, sessionUUID uuid.UUID) (*UserToken, error)
-	CountActiveSessions(ctx context.Context, userID int64) (int64, error)
-	TouchSession(ctx context.Context, userID int64, sessionUUID uuid.UUID, now time.Time) error
-	RevokeSessionByUUID(ctx context.Context, userID int64, sessionUUID uuid.UUID) error
-	RevokeAllSessionsByUserID(ctx context.Context, userID int64) error
 }
 
 type RoleRepository interface {
@@ -380,7 +321,6 @@ type RoleRepository interface {
 
 type UserRoleRepository interface {
 	Create(ctx context.Context, entity *UserRole) (*UserRole, error)
-	WithTx(tx *gorm.DB) UserRoleRepository
 	FindByUserIDAndRoleID(ctx context.Context, userID, roleID int64) (*UserRole, error)
 }
 
@@ -393,7 +333,6 @@ type InviteRepository interface {
 }
 
 type UserPasswordHistoryRepository interface {
-	WithTx(tx *gorm.DB) UserPasswordHistoryRepository
 	AddEntry(ctx context.Context, userID int64, hash string) error
 	FindRecentHashes(ctx context.Context, userID int64, count int) ([]string, error)
 	PruneExcess(ctx context.Context, userID int64, keepCount int) error
@@ -472,7 +411,7 @@ type RegistrationFlow struct {
 }
 
 type UserConsentRecorder interface {
-	Record(ctx context.Context, tx *gorm.DB, userID, tenantID int64, consentType, policyVersion, ipAddress, userAgent string) error
+	Record(ctx context.Context, userID, tenantID int64, consentType, policyVersion, ipAddress, userAgent string) error
 }
 
 // AccessTokenRevoker is the narrow interface authn needs to record access-token

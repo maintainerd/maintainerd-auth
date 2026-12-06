@@ -58,7 +58,7 @@ func TestUserConsentService_RecordsAudit(t *testing.T) {
 		svc, err := NewUserConsentService(&fakeConsentRepo{}, rec)
 		require.NoError(t, err)
 
-		require.NoError(t, svc.Record(auditCtx(), nil, 42, 3, "terms_of_service", "1.0", "", ""))
+		require.NoError(t, svc.Record(auditCtx(), 42, 3, "terms_of_service", "1.0", "", ""))
 
 		assert.Empty(t, log.entries)
 	})

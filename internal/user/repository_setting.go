@@ -36,7 +36,7 @@ func (r *userSettingRepository) WithTx(tx *gorm.DB) UserSettingRepository {
 
 func (r *userSettingRepository) FindByUserID(ctx context.Context, userID int64) (*UserSetting, error) {
 	var userSetting UserSetting
-	err := r.DB().WithContext(ctx).Where("user_id = ?", userID).First(&userSetting).Error
+	err := r.Conn(ctx).Where("user_id = ?", userID).First(&userSetting).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, nil // Return nil when not found so callers can create.
@@ -47,11 +47,11 @@ func (r *userSettingRepository) FindByUserID(ctx context.Context, userID int64) 
 }
 
 func (r *userSettingRepository) UpdateByUserID(ctx context.Context, userID int64, updatedUserSetting *UserSetting) error {
-	return r.DB().WithContext(ctx).Model(&UserSetting{}).
+	return r.Conn(ctx).Model(&UserSetting{}).
 		Where("user_id = ?", userID).
 		Updates(updatedUserSetting).Error
 }
 
 func (r *userSettingRepository) DeleteByUserID(ctx context.Context, userID int64) error {
-	return r.DB().WithContext(ctx).Where("user_id = ?", userID).Delete(&UserSetting{}).Error
+	return r.Conn(ctx).Where("user_id = ?", userID).Delete(&UserSetting{}).Error
 }

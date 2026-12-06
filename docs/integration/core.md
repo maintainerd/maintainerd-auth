@@ -1,0 +1,379 @@
+# Integrating maintainerd core (the control plane)
+
+This is the contract **maintainerd core** codes against when it drives
+maintainerd-auth as the platform's IAM. The decision behind it is
+[ADR-0006](../adr/0006-standalone-and-ecosystem-modes.md). Anything not listed
+here is not part of the contract and is denied to core.
+
+Core is not built yet. Items marked **(gap)** are missing on the auth side
+today. Each names its ticket, and core must code around it as described until
+the ticket is done.
+
+| You need | Section |
+|---|---|
+| What to deploy and how to connect | [1](#1-run-auth-in-ecosystem-mode), [2](#2-connect) |
+| The one-time bootstrap | [3](#3-bootstrap-once) |
+| Core's steady-state credential | [4](#4-the-control-credential) |
+| Which RPC for which job | [5](#5-operations-by-use-case) |
+| Authorization checks (PDP) | [6](#6-authorization-decisions-pdp) |
+| Errors, idempotency, retries, limits, versioning | [7](#7-errors) to [10](#10-versioning) |
+| SDK coverage | [11](#11-sdks) |
+
+## 1. Run auth in ecosystem mode
+
+Core provisions the system IAM with these settings. Everything else keeps its
+standalone default.
+
+| Setting | Value core sets |
+|---|---|
+| `CONTROL_PLANE_ENABLED` | `true` |
+| `INSTANCE_ROLE` | `system` for the platform IAM, `regular` for a developer's disposable instance |
+| `GRPC_TLS_CERT_FILE`, `GRPC_TLS_KEY_FILE` | auth's gRPC server certificate |
+| `GRPC_CLIENT_CA_FILE` | the CA that issues core's client certificate. Boot fails without it |
+| `SETUP_BOOTSTRAP_TOKEN` | a random secret of 32 bytes or more, unique per instance, from the secret provider |
+| `SETUP_WINDOW_TTL` | optional; `30m` by default. Bootstrap must finish inside it |
+| `SHUTDOWN_DELAY_SECONDS` | above the load balancer's deregistration delay, for example `15` |
+
+Ports: gRPC `:50051` (core's contract), `:8081` public OIDC issuer (token
+endpoint, JWKS), and `:8082` probes and metrics. `:8080` is the human console
+API and is **not** for core.
+
+Probes: HTTP `GET :8082/livez` (liveness) and `GET :8082/readyz` (readiness),
+and gRPC `grpc.health.v1.Health/Check` with service `""` (overall: database,
+Redis and signing keys, refreshed every 5 s; `internal/server/grpc.go:282-297`).
+Route traffic only to replicas that are ready.
+
+## 2. Connect
+
+- **Address:** `<auth-host>:50051`, TLS 1.2 or later, presenting core's client
+  certificate (mutual TLS is mandatory, `internal/server/grpc.go:319-326`).
+- **Protos:** `proto/maintainerd/auth/v1/*.proto` in this repository, package
+  `maintainerd.auth.v1`. The generated Go code lives under `internal/` and
+  cannot be imported, so core generates its own stubs from the protos at a
+  pinned auth tag, and CI checks for drift (ECO-031, TST-021 case 1). A
+  published proto module is **(gap)** ECO-040.
+- **Metadata:** `authorization: Bearer <token>` on every call except bootstrap.
+  Send `x-request-id` to correlate logs; auth echoes it in the trailer
+  (`internal/server/grpc_interceptors.go:168-177`).
+- **Deadlines:** set one on every call, at most 60 s; the server cancels at 60 s
+  (`grpc_interceptors.go:34`).
+
+```go
+creds, _ := tlsconfig.ClientMTLS(caPEM, coreCertPEM, coreKeyPEM) // your helper
+conn, err := grpc.NewClient("auth.internal:50051",
+    grpc.WithTransportCredentials(credentials.NewTLS(creds)),
+    grpc.WithPerRPCCredentials(controlToken), // section 4
+)
+```
+
+## 3. Bootstrap (once)
+
+Bootstrap uses the `x-setup-token` metadata, not a JWT. It opens only
+`SetupService`. It closes for good when the system tenant becomes active, or
+when `SETUP_WINDOW_TTL` passes (`internal/setup/service_setup.go:674-733`).
+Every step is safe to repeat: `Ensure*` and `RegisterControlService` are
+get-or-create and return `already_existed`.
+
+Call in this order (the order `tests/integration/grpc_contract_test.go`
+`TestSetupService_ContractOverGRPC` pins):
+
+| # | RPC | Notes |
+|---|---|---|
+| 1 | `GetSetupStatus` | Resume from wherever a previous run stopped |
+| 2 | `CreateTenant{name, display_name}` | The root (system) tenant, created `pending` |
+| 3 | `RegisterControlService{name:"core", display_name, allowed_actions, policy_name}` | Creates core's service principal and its control policy. Send the minimum `allowed_actions` for your use cases (section 5). Empty means `DefaultControlActions` (`internal/setup/seeder/013_control_actions.go:34-50`), which is broader than core needs |
+| 4 | `EnsureResourceAPI{service_name, name, identifier, permissions[]}` | Core's own API, such as `https://core.<platform>/api` with `core:agent:gateway`, so agents can get tokens for core (ECO-005) |
+| 5 | `EnsureControlClient{name, service_name:"core", jwks or jwks_uri}` | Core's machine client, `private_key_jwt`. Store `oauth_client_id`. Leave `audience` empty: the control token must be minted without one (section 4) |
+| 6 | `EnsureRole{name, permission_names[], assign_to_user_id}` | Optional roles for core's operators |
+| 7 | `EnsureConsoleClient{name, domain, redirect_uris[], post_logout_redirect_uris[], api_identifiers[]}` | Optional: the core console SPA |
+| 8 | `CreateAdmin{username, email, password, fullname}` | **Last.** The first platform operator. Setup locks once the system tenant becomes active |
+| 9 | `CompleteSetup{}` | Idempotent. Answers `is_setup_complete: true` |
+
+```sh
+grpcurl -cacert ca.pem -cert core.pem -key core-key.pem \
+  -H "x-setup-token: $SETUP_BOOTSTRAP_TOKEN" \
+  -d '{"name":"core","display_name":"maintainerd core","allowed_actions":["tenant:create","tenant:read","service:create","api:create","permission:create","policy:create","service:policy:assign","client:create","client:api:create","client:api:permission:create","role:create","role:update","role:permission:create"]}' \
+  auth.internal:50051 maintainerd.auth.v1.SetupService/RegisterControlService
+```
+
+Once bootstrap has run, every mutating `SetupService` call except
+`CompleteSetup` answers `AlreadyExists` ("setup is complete and locked").
+`GetSetupStatus` keeps answering. When you resume a bootstrap, read
+`GetSetupStatus` first and treat `is_setup_complete: true` as done.
+
+## 4. The control credential
+
+Core authenticates as its control client with `private_key_jwt` (RFC 7523) at
+the issuer's token endpoint (`token_endpoint` in discovery, under
+`/api/v1/oauth/` on `APP_PUBLIC_HOSTNAME`).
+
+Rules:
+
+- `grant_type=client_credentials`, **with no `audience` or `resource`**. gRPC
+  accepts only a token whose `aud` equals its `client_id`
+  (`grpc_interceptors.go:624-633`). A token minted for an API is that API's
+  credential and is refused.
+- The token carries `svc=core` and `sub_type=service`, plus the root tenant's
+  `tenant_id`. It is a bearer token over mTLS. DPoP-bound tokens are refused on
+  gRPC (`grpc_interceptors.go:619-622`).
+- Bind the client to core's certificate. Set `mtls_bound_cert_thumbprint` (the
+  RFC 8705 SHA-256 thumbprint of core's client certificate) in the client's
+  config. A token presented on a connection with any other certificate is then
+  refused (`grpc_interceptors.go:295`). `EnsureControlClient` cannot set it
+  today **(gap)** ECO-039. Until then, set it once through the console.
+- Refresh the token before it expires. The SDK credentials do this with a
+  30 s skew.
+
+Go SDK (`github.com/maintainerd/sdk`):
+
+```go
+prov, err := auth.Discover(ctx, issuer, nil)
+controlToken, err := sdk.PrivateKeyJWT(sdk.PrivateKeyJWTConfig{
+    TokenEndpoint: prov.TokenEndpoint,
+    ClientID:      oauthClientID, // from EnsureControlClient
+    PrivateKeyPEM: corePrivateKeyPEM,
+    KeyID:         "core-2026-12",
+    // No Audience: gRPC requires aud == client_id.
+})
+// controlToken.Token(ctx) returns a cached, auto-refreshed bearer token.
+```
+
+JS SDK (`@maintainerd/maintainerd-sdk-javascript`):
+
+```ts
+import { discover, privateKeyJwt } from '@maintainerd/maintainerd-sdk-javascript'
+const prov = await discover(issuer)
+const control = privateKeyJwt({
+  tokenEndpoint: prov.token_endpoint,
+  clientId: oauthClientId,
+  privateKeyPkcs8Pem: corePrivateKeyPem,
+  keyId: 'core-2026-12',
+})
+const bearer = await control.token()
+```
+
+Neither SDK has a gRPC client for auth's control or PDP services **(gap)**
+ECO-041. Wrap the token in your own `PerRPCCredentials` and require transport
+security.
+
+### Delegated (human-owned) calls
+
+Some actions must be owned by a human: suspending or deleting a tenant,
+membership changes, the audit config, deleting roles and assigning user roles
+(`internal/server/grpc_permissions.go:136-149`, `:182-191`, `:229-239`). For
+these, core exchanges the operator's token (RFC 8693):
+
+```
+POST {token_endpoint}
+grant_type=urn:ietf:params:oauth:grant-type:token-exchange
+subject_token=<operator's access token>   subject_token_type=urn:ietf:params:oauth:token-type:access_token
+actor_token=<core's control token>        actor_token_type=urn:ietf:params:oauth:token-type:access_token
++ core's private_key_jwt client authentication
+```
+
+The result has `sub` = the operator and `act.sub` = core's client. The
+operator must hold the permission themselves (`grpc_interceptors.go:350-353`).
+For step-up methods, the operator's token must be `acr=2` from a fresh MFA
+step-up.
+
+## 5. Operations by use case
+
+Every call below uses the control token. Resources are MRNs,
+`mrn:auth:<tenant-slug>::<type>/<id>`. Your control policy should allow each
+action on the narrowest resource shown. Ask for nothing else.
+
+| Use case | Calls | Action → minimum resource |
+|---|---|---|
+| Create a customer tenant | `TenantService/CreateTenant{name, display_name, description}` | `tenant:create` → `mrn:auth:*::tenant/*` |
+| Read a tenant | `TenantService/GetTenant{tenant_id}`, `ListTenants` | `tenant:read` → `mrn:auth:<slug>::tenant/<uuid>` |
+| Give the tenant its first owner | none on gRPC **(gap)** ECO-038. Until then the platform operator invites the owner from the console (`POST /tenants/{uuid}/members/invites`) | — |
+| Tenant rate limit and maintenance | `TenantSettingService/GetRateLimitConfig`, `UpdateRateLimitConfig`, `GetMaintenanceConfig`, `UpdateMaintenanceConfig` | `tenant-setting:read` / `tenant-setting:update` → the tenant |
+| Register a first-party app | `ServiceService/CreateService{tenant_id, name}` → `APIService/CreateAPI{tenant_id, service_id, name, identifier}` → `PermissionService/CreatePermission{tenant_id, api_id, name}` per permission | `service:create`, `api:create`, `permission:create` → `mrn:auth:<slug>::*` |
+| The app backend's own machine policy | `PolicyService/CreatePolicy{document}` → `ServiceService/AssignServicePolicy` | `policy:create`, `service:policy:assign` |
+| Provision a service client | `ClientService/CreateClient{tenant_id, name, client_type:"m2m", service_id, config}` → `AddClientAPIs` → `AddClientAPIPermissions` | `client:create`, `client:api:create`, `client:api:permission:create` → `mrn:auth:<slug>::client/*` |
+| Keyless workload | `WorkloadIdentityFederationService/CreateWorkloadIdentityFederation{tenant_id, client_id, name, issuer_url, audience, subject_claim, subject_pattern}` | `workload-identity-federation:create` |
+| Wire app roles | `RoleService/CreateRole`, `UpdateRole`, `AddRolePermissions` | `role:create`, `role:update`, `role:permission:create` → `mrn:auth:<slug>::permission/<app>:*` (each permission is checked, IAM-013) |
+| Change or retire what core created | `UpdateAPI`, `UpdatePolicy`, `UpdatePermission`, `UpdateService`, `Set*Status`, `Delete*`, `RemoveServicePolicy` | **(gap)** ECO-036: these always need step-up, so a control token is refused (`PermissionDenied`, "step-up authentication required"). Until it is fixed, report drift and let an operator act |
+| Suspend, reactivate or delete a tenant | `SetTenantStatus`, `DeleteTenant` | delegated operator with step-up (section 4) |
+| Check a permission | section 6 | — |
+| Introspect a token | `OAuthIntrospectionService/Introspect{token}` | none |
+
+`CreateClient` config for a platform service's machine client:
+
+```json
+{
+  "token_endpoint_auth_method": "private_key_jwt",
+  "jwks_uri": "https://storage.internal/.well-known/jwks.json",
+  "mtls_bound_cert_thumbprint": "8fQ2…43 base64url chars…"
+}
+```
+
+A complete first-party app registration, `maintainerd-storage` in the root
+tenant (`grpcurl` flags shortened):
+
+```sh
+T=<root tenant uuid>
+grpcurl … -d '{"tenant_id":"'$T'","name":"storage","display_name":"Storage"}' …/maintainerd.auth.v1.ServiceService/CreateService
+grpcurl … -d '{"tenant_id":"'$T'","service_id":"<svc>","name":"storage-api","identifier":"https://storage.platform.example/api"}' …/maintainerd.auth.v1.APIService/CreateAPI
+grpcurl … -d '{"tenant_id":"'$T'","api_id":"<api>","name":"storage:object:read"}' …/maintainerd.auth.v1.PermissionService/CreatePermission
+grpcurl … -d '{"tenant_id":"'$T'","name":"storage-backend","client_type":"m2m","service_id":"<svc>","config":{…}}' …/maintainerd.auth.v1.ClientService/CreateClient
+```
+
+The API `identifier` must equal the service's `AUTH_AUDIENCE`, and it is
+unique across all tenants. An end-user-facing app's users (maintainerd-drive)
+live in a dedicated regular tenant, never in the root tenant (ADR-0006 §4).
+
+Least-privilege control policy (document `version` `v1`), replacing the
+`Resource: ["*"]` policy `RegisterControlService` writes today **(gap)**
+IAM-028:
+
+```json
+{
+  "version": "v1",
+  "statement": [
+    { "sid": "tenants", "effect": "allow",
+      "action": ["tenant:create", "tenant:read", "tenant-setting:read", "tenant-setting:update"],
+      "resource": ["mrn:auth:*::tenant/*"] },
+    { "sid": "first-party-apps", "effect": "allow",
+      "action": ["service:create", "service:read", "service:policy:assign", "api:create", "api:read",
+                 "permission:create", "permission:read", "policy:create", "policy:read",
+                 "client:create", "client:read", "client:api:create", "client:api:permission:create",
+                 "role:create", "role:read", "role:update", "role:permission:create"],
+      "resource": ["mrn:auth:<root-slug>::*"] },
+    { "sid": "no-destruction", "effect": "deny",
+      "action": ["tenant:delete", "*:delete"], "resource": ["*"] }
+  ]
+}
+```
+
+## 6. Authorization decisions (PDP)
+
+Any service client may ask. Over gRPC:
+
+```
+maintainerd.auth.v1.AuthorizationService/Authorize
+{ "principal": "", "principal_type": "service", "action": "storage:object:read",
+  "resource": "mrn:storage:acme::bucket/photos" }
+→ { "allowed": true, "reason": "matched allow", "policy_version": "v3a9…", "matched_statements": ["read-photos"] }
+```
+
+- An empty `principal` asks about the caller. To ask about another service
+  (`principal_type: "service"`) or a user (`principal_type: "user"`, principal
+  = user UUID), the caller needs `policy:decision:query` on
+  `mrn:auth:<slug>::service/<name>` or `::user/<uuid>`.
+- Semantics: default deny, explicit deny wins, no conditions
+  (`internal/iam/policy_evaluator.go:56-117`).
+- A user is judged on the policies attached to their roles, **not** on the role
+  permissions that appear in their access token's `permissions` claim
+  **(gap)** IAM-029. Until that is fixed, check a user's RBAC permission from
+  the verified token (`permissions` under your API's `aud`). Use the PDP for
+  policy decisions.
+- `Unavailable` means the decision could not be evaluated. Fail closed.
+
+REST twin, on the **internal** port: `POST /api/v1/authorize` with the same
+body, and `GET /api/v1/services/me/policy-bundle` (ETag, `If-None-Match`,
+`Cache-Control: max-age=30`). It uses the same token rules
+(`internal/iam/routes.go:250-256`) and is not rate limited **(gap)** IAM-030.
+
+To evaluate locally, fetch the policy bundle
+(`ServiceService/GetMyPolicyBundle{if_none_match}` → `{bundle, etag,
+not_modified}`). Refresh it on `iam.policy.updated`,
+`iam.service.policy.assigned` and `iam.service.policy.removed` events, or every
+30 s. On a runtime-only instance (`GRPC_ENABLED` without the control plane) the
+gRPC bundle RPC is not served **(gap)** IAM-031. Webhook subscriptions are
+REST-only, and role-policy changes emit no event **(gap)** IAM-032.
+
+## 7. Errors
+
+gRPC status codes (`internal/platform/apperror/grpc.go:60-72`). Every error
+carries `google.rpc.ErrorInfo{reason, domain:"maintainerd.auth"}`. Validation
+errors add `google.rpc.BadRequest`, and throttling adds `google.rpc.RetryInfo`.
+
+| Code | Meaning for core | Retry? |
+|---|---|---|
+| `Unauthenticated` | Bad, expired or wrong-audience token, DPoP-bound token, wrong certificate, bad setup token | Refresh the token once, then stop |
+| `PermissionDenied` | Your policy does not allow it, step-up or a delegated user is required, tenant not active, method not on the contract | No |
+| `FailedPrecondition` | Control plane off, or the instance is not `INSTANCE_ROLE=system` | No: wrong instance |
+| `InvalidArgument` | Validation; see `BadRequest.field_violations` | No |
+| `NotFound` | Missing, or in a tenant you may not see (auth never says which) | No |
+| `AlreadyExists` | Natural key taken, or setup locked | No: read back (section 8) |
+| `ResourceExhausted` | Rate limit | Yes, after `RetryInfo.retry_delay` |
+| `Unavailable` | Database, Redis or PDP unavailable | Yes, with backoff |
+| `DeadlineExceeded` | Over 60 s | Reads only |
+| `Internal` | Bug | No; report it with the `x-request-id` |
+
+The token endpoint answers RFC 6749 errors: `{"error":"invalid_client","error_description":"…"}`
+(`internal/platform/apperror/oauth_error.go:13-26`). The REST PDP uses the
+envelope `{"success":false,"error":"…","code":"…"}`
+(`internal/platform/response/response.go:36-43`).
+
+## 8. Idempotency
+
+There is no idempotency-key header or field. Make every step converge
+instead:
+
+- **Bootstrap:** `Ensure*` and `RegisterControlService` are get-or-create and
+  say `already_existed`. `CompleteSetup` is idempotent.
+- **After bootstrap:** `Create*` has no get-or-create twin **(gap)** ECO-037.
+  Before you create, list by natural key (tenant `name`, service `name`, API
+  `identifier`, client `name`). On `AlreadyExists`, list again and compare. If
+  the object differs from your spec, report drift; do not delete and recreate
+  (ECO-006).
+- `AssignServicePolicy`, `AddClientAPIs` and `AddRolePermissions` may be
+  repeated safely.
+
+## 9. Retries and limits
+
+- Exponential backoff with jitter, starting at 200 ms with a 30 s cap, on
+  `Unavailable` and `ResourceExhausted` only. Keep 3 attempts for writes.
+- Each principal may make 600 calls per minute **per auth replica**, in a fixed
+  window (`grpc_interceptors.go:35-36`, `:66-110`). Failed authentication is
+  budgeted per peer IP. The limit is not configurable and not shared across
+  replicas **(gap)** IAM-030. Keep core's own client-side limit below it.
+- Messages are limited to 10 MiB (`grpc.go:306-307`). Page every `List*`
+  with its `pagination` field.
+- Keep one long-lived connection per auth endpoint and let the load balancer
+  spread calls. Auth sets no keepalive enforcement policy yet, so grpc-go's
+  default applies: a client that pings more often than every 5 minutes gets
+  `GOAWAY too_many_pings`. Keep client keepalive at 5 minutes or more until
+  IAM-030 sets an explicit policy.
+
+## 10. Versioning
+
+- The package is `maintainerd.auth.v1`. Only additive changes are made to it;
+  `buf breaking` runs on every PR (`Makefile:27-31`). New fields are optional.
+  Unknown enum values and fields must be ignored by core.
+- A breaking change ships as `maintainerd.auth.v2` beside `v1`. `v1` is served
+  for at least one minor release after `v2` is announced in `CHANGELOG.md`.
+- Pin core to an auth release tag. Regenerate stubs from that tag's `proto/`
+  and run the drift check (ECO-031).
+- Token claims follow [integration.md §5](../integration.md#5-verify-tokens-in-your-api).
+  Auth mints `tenant_id` and `permissions`, never `tenant`, `tenant_slug` or
+  `permissions_by_service` (ECO-008).
+
+## 11. SDKs
+
+| Need | Go (`github.com/maintainerd/sdk`) | JS (`@maintainerd/maintainerd-sdk-javascript`) |
+|---|---|---|
+| Discovery | `auth.Discover(ctx, issuer, nil)` | `discover(issuer)` |
+| Control token (`private_key_jwt`) | `sdk.PrivateKeyJWT(sdk.PrivateKeyJWTConfig{…})` | `privateKeyJwt({…})` |
+| Secret-based service token | `sdk.ClientCredentials(sdk.ClientCredentialsConfig{…})` | `clientCredentials({…})` |
+| Verify tokens core receives (agents, console) | `auth.NewVerifier(ctx, jwksURL, issuer, audience)` with `ExpectedTenant`; `authz.Resolve` for the HTTP/gRPC guard | `new TokenVerifier({jwksUri, issuer, audience, expectedTenant})` |
+| Introspect or revoke over HTTP | `auth.Introspect`, `auth.Revoke` (secret-based clients) | `introspect`, `revoke` |
+| PDP, policy bundle, control RPCs | **none** (ECO-041): use generated stubs | **none** (ECO-041) |
+
+The Go module path does not resolve outside the maintainerd workspace yet
+(ECO-023).
+
+## Open questions for the owner
+
+1. **Suspension for billing.** Should core suspend and reactivate a tenant on
+   its own (a machine decision, like AWS suspending an account), or must a
+   human always own it (today: delegated operator with step-up)? Answering
+   "core may" means moving `SetTenantStatus` from the always-step-up list to
+   the delegated-only list.
+2. **Who owns a customer tenant at creation.** Is the owner always a
+   platform user who signed up through core (then ECO-038 gives core an
+   owner-invite RPC), or always invited by a platform operator?
+3. **Where drive's end users live.** One shared "platform users" tenant for
+   every end-user-facing first-party app, or one tenant per app?

@@ -22,6 +22,7 @@ Ports 8080 (control plane) and 8082 (metrics, probes) are never part of an integ
 | API / resource server | [integration/api.md](integration/api.md) | jose (Node), maintainerd-sdk (Go) |
 | Machine-to-machine | [integration/m2m.md](integration/m2m.md) | curl, maintainerd SDKs |
 | Native / mobile | [integration/native.md](integration/native.md) | AppAuth |
+| maintainerd core (control plane) | [integration/core.md](integration/core.md) | gRPC, maintainerd SDKs |
 
 This page is the reference they share.
 

@@ -1,8 +1,8 @@
 package webhook
 
 import (
-	"context"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"net/http"
 
@@ -57,22 +57,12 @@ func RateLimitAndCapMiddleware(repo WebhookEndpointRepository) func(http.Handler
 
 // ReplayHandler handles replay of webhook deliveries.
 type ReplayHandler struct {
-	deliveryHistoryRepo DeliveryHistoryRepository
-	endpointRepo        WebhookEndpointRepository
-	replayFn            func(ctx context.Context, endpoint WebhookEndpoint, eventID uuid.UUID, isReplay bool) error
+	service ReplayService
 }
 
 // NewReplayHandler creates a new ReplayHandler.
-func NewReplayHandler(
-	deliveryHistoryRepo DeliveryHistoryRepository,
-	endpointRepo WebhookEndpointRepository,
-	replayFn func(ctx context.Context, endpoint WebhookEndpoint, eventID uuid.UUID, isReplay bool) error,
-) *ReplayHandler {
-	return &ReplayHandler{
-		deliveryHistoryRepo: deliveryHistoryRepo,
-		endpointRepo:        endpointRepo,
-		replayFn:            replayFn,
-	}
+func NewReplayHandler(service ReplayService) *ReplayHandler {
+	return &ReplayHandler{service: service}
 }
 
 type replayRequestDTO struct {
@@ -121,48 +111,29 @@ func (h *ReplayHandler) ReplayDelivery(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	if !uuidIsNil(endpointUUID) {
-		ep, err := h.endpointRepo.FindByUUIDAndTenantID(r.Context(), endpointUUID, tenant.TenantID)
-		if err != nil || ep == nil {
-			resp.Error(w, http.StatusNotFound, "Webhook endpoint not found")
-			return
-		}
-
-		if err := h.replayFn(r.Context(), *ep, eventID, true); err != nil {
-			resp.HandleServiceError(w, r, "Replay failed", err)
-			return
-		}
-	} else {
+	if endpointUUID == uuid.Nil {
 		// Replay to all active endpoints for the tenant
-		endpoints, err := h.endpointRepo.FindActiveByTenantID(r.Context(), tenant.TenantID)
+		res, err := h.service.ReplayToAll(r.Context(), tenant.TenantID, eventID)
 		if err != nil {
 			resp.HandleServiceError(w, r, "Failed to find endpoints", err)
 			return
 		}
-
-		replayed := 0
-		for _, ep := range endpoints {
-			if err := h.replayFn(r.Context(), ep, eventID, true); err != nil {
-				slog.Warn("webhook replay: delivery failed",
-					"endpoint", ep.WebhookEndpointID,
-					"event_id", eventID,
-					"err", err,
-				)
-				continue
-			}
-			replayed++
-		}
 		resp.Success(w, map[string]any{
-			"replayed": replayed,
-			"total":    len(endpoints),
+			"replayed": res.Replayed,
+			"total":    res.Total,
 			"event_id": eventID.String(),
 		}, "Replay completed")
 		return
 	}
 
+	err = h.service.ReplayToEndpoint(r.Context(), tenant.TenantID, endpointUUID, eventID)
+	if errors.Is(err, errEndpointNotFound) {
+		resp.Error(w, http.StatusNotFound, "Webhook endpoint not found")
+		return
+	}
+	if err != nil {
+		resp.HandleServiceError(w, r, "Replay failed", err)
+		return
+	}
 	resp.Success(w, nil, "Replay initiated")
-}
-
-func uuidIsNil(id uuid.UUID) bool {
-	return id == uuid.Nil
 }

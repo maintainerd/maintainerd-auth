@@ -160,14 +160,6 @@ type mockWebhookEndpointEventRepo struct {
 	existsByEndpointAndKeyFn func(int64, string) (bool, error)
 	deleteByIdAndEvtFn       func(int64, int64) error
 	createFn                 func(*WebhookEndpointEvent) (*WebhookEndpointEvent, error)
-	withTxFn                 func(*gorm.DB) WebhookEndpointEventRepository
-}
-
-func (m *mockWebhookEndpointEventRepo) WithTx(tx *gorm.DB) WebhookEndpointEventRepository {
-	if m.withTxFn != nil {
-		return m.withTxFn(tx)
-	}
-	return m
 }
 
 func (m *mockWebhookEndpointEventRepo) FindByEndpointID(_ context.Context, id int64) ([]WebhookEndpointEvent, error) {

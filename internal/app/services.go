@@ -184,16 +184,6 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		event.NewBrokerDeliverFn(brokerPublisher, r.eventTypeRepo, r.eventRouteRepo, eventPublicIDs),
 	)
 
-	// Webhook management handlers (subscription + replay) that the REST router
-	// wires onto /webhook-endpoints. Built here because they need the webhook
-	// repos and the shared replay delivery path.
-	webhookSubscriptionHandler := webhook.NewSubscriptionHandler(r.webhookEndpointEventRepo, r.webhookEndpointRepo, r.eventTypeRepo)
-	webhookReplayHandler := webhook.NewReplayHandler(
-		r.deliveryHistoryRepo,
-		r.webhookEndpointRepo,
-		webhook.NewReplayFn(r.outboxRepo, r.deliveryHistoryRepo, r.webhookEndpointRepo, eventPublicIDs),
-	)
-
 	relay := event.NewRelay(
 		r.outboxRepo,
 		deliveryAdapter.DeliverWebhook,
@@ -254,6 +244,24 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	if err != nil {
 		return nil, fmt.Errorf("init services: %w", err)
 	}
+	// Webhook subscription and replay, which the REST router wires onto
+	// /webhook-endpoints next to the endpoint service.
+	webhookSubscriptionSvc, err := webhook.NewSubscriptionService(webhook.SubscriptionServiceDeps{
+		DB: db, Endpoints: r.webhookEndpointRepo, Subscriptions: r.webhookEndpointEventRepo, EventTypes: r.eventTypeRepo, Audit: auditRecorder,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("init services: %w", err)
+	}
+	webhookSubscriptionHandler := webhook.NewSubscriptionHandler(webhookSubscriptionSvc)
+	webhookReplaySvc, err := webhook.NewReplayService(webhook.ReplayServiceDeps{
+		Endpoints: r.webhookEndpointRepo,
+		Replay:    webhook.NewReplayFn(r.outboxRepo, r.deliveryHistoryRepo, r.webhookEndpointRepo, eventPublicIDs),
+		Audit:     auditRecorder,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("init services: %w", err)
+	}
+	webhookReplayHandler := webhook.NewReplayHandler(webhookReplaySvc)
 	keyRotationSvc, err := oauth.NewKeyRotationService(oauth.KeyRotationServiceDeps{Repo: r.signingKeyRepo, DB: db, Audit: auditRecorder})
 	if err != nil {
 		return nil, fmt.Errorf("init services: %w", err)

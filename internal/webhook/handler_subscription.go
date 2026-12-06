@@ -2,33 +2,23 @@ package webhook
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
-	"github.com/maintainerd/maintainerd-auth/internal/event"
 	resp "github.com/maintainerd/maintainerd-auth/internal/platform/response"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
 )
 
 // SubscriptionHandler manages per-endpoint event type subscriptions.
 type SubscriptionHandler struct {
-	endpointEventRepo WebhookEndpointEventRepository
-	endpointRepo      WebhookEndpointRepository
-	eventTypeRepo     event.EventTypeRepository
+	service SubscriptionService
 }
 
 // NewSubscriptionHandler creates a new SubscriptionHandler.
-func NewSubscriptionHandler(
-	endpointEventRepo WebhookEndpointEventRepository,
-	endpointRepo WebhookEndpointRepository,
-	eventTypeRepo event.EventTypeRepository,
-) *SubscriptionHandler {
-	return &SubscriptionHandler{
-		endpointEventRepo: endpointEventRepo,
-		endpointRepo:      endpointRepo,
-		eventTypeRepo:     eventTypeRepo,
-	}
+func NewSubscriptionHandler(service SubscriptionService) *SubscriptionHandler {
+	return &SubscriptionHandler{service: service}
 }
 
 type subscriptionRequestDTO struct {
@@ -57,28 +47,21 @@ func (h *SubscriptionHandler) ListSubscriptions(w http.ResponseWriter, r *http.R
 		return
 	}
 
-	ep, err := h.endpointRepo.FindByUUIDAndTenantID(r.Context(), epUUID, tenant.TenantID)
-	if err != nil || ep == nil {
+	ep, err := h.service.Endpoint(r.Context(), tenant.TenantID, epUUID)
+	if err != nil {
 		resp.Error(w, http.StatusNotFound, "Webhook endpoint not found")
 		return
 	}
 
-	subs, err := h.endpointEventRepo.FindByEndpointID(r.Context(), ep.WebhookEndpointID)
+	subs, err := h.service.List(r.Context(), ep)
 	if err != nil {
 		resp.HandleServiceError(w, r, "Failed to list subscriptions", err)
 		return
 	}
 
 	result := make([]subscriptionDTO, 0, len(subs))
-	for _, s := range subs {
-		et, _ := h.eventTypeRepo.FindByID(r.Context(), s.EventTypeID)
-		if et == nil {
-			continue
-		}
-		result = append(result, subscriptionDTO{
-			EventTypeUUID: et.EventTypeUUID.String(),
-			EventTypeKey:  et.Key,
-		})
+	for _, sub := range subs {
+		result = append(result, toSubscriptionDTO(sub))
 	}
 
 	resp.Success(w, result, "Subscriptions retrieved successfully")
@@ -101,8 +84,8 @@ func (h *SubscriptionHandler) AddSubscription(w http.ResponseWriter, r *http.Req
 		return
 	}
 
-	ep, err := h.endpointRepo.FindByUUIDAndTenantID(r.Context(), epUUID, tenant.TenantID)
-	if err != nil || ep == nil {
+	ep, err := h.service.Endpoint(r.Context(), tenant.TenantID, epUUID)
+	if err != nil {
 		resp.Error(w, http.StatusNotFound, "Webhook endpoint not found")
 		return
 	}
@@ -117,33 +100,17 @@ func (h *SubscriptionHandler) AddSubscription(w http.ResponseWriter, r *http.Req
 		return
 	}
 
-	et, err := h.eventTypeRepo.FindByUUID(r.Context(), req.EventTypeUUID)
-	if err != nil || et == nil {
+	sub, err := h.service.Add(r.Context(), ep, req.EventTypeUUID)
+	if errors.Is(err, errEventTypeNotFound) {
 		resp.Error(w, http.StatusNotFound, "Event type not found")
 		return
 	}
-	// Tenant isolation: the event type must belong to the caller's tenant,
-	// otherwise an endpoint could be subscribed to another tenant's event type.
-	if et.TenantID != tenant.TenantID {
-		resp.Error(w, http.StatusNotFound, "Event type not found")
-		return
-	}
-
-	entry := WebhookEndpointEvent{
-		WebhookEndpointID: ep.WebhookEndpointID,
-		EventTypeID:       et.EventTypeID,
-	}
-
-	_, err = h.endpointEventRepo.Create(r.Context(), &entry)
 	if err != nil {
 		resp.HandleServiceError(w, r, "Failed to add subscription", err)
 		return
 	}
 
-	resp.Created(w, subscriptionDTO{
-		EventTypeUUID: et.EventTypeUUID.String(),
-		EventTypeKey:  et.Key,
-	}, "Subscription added successfully")
+	resp.Created(w, toSubscriptionDTO(*sub), "Subscription added successfully")
 }
 
 // RemoveSubscription removes an event type subscription from a webhook endpoint.
@@ -163,8 +130,8 @@ func (h *SubscriptionHandler) RemoveSubscription(w http.ResponseWriter, r *http.
 		return
 	}
 
-	ep, err := h.endpointRepo.FindByUUIDAndTenantID(r.Context(), epUUID, tenant.TenantID)
-	if err != nil || ep == nil {
+	ep, err := h.service.Endpoint(r.Context(), tenant.TenantID, epUUID)
+	if err != nil {
 		resp.Error(w, http.StatusNotFound, "Webhook endpoint not found")
 		return
 	}
@@ -179,20 +146,19 @@ func (h *SubscriptionHandler) RemoveSubscription(w http.ResponseWriter, r *http.
 		return
 	}
 
-	et, err := h.eventTypeRepo.FindByUUID(r.Context(), req.EventTypeUUID)
-	if err != nil || et == nil {
+	err = h.service.Remove(r.Context(), ep, req.EventTypeUUID)
+	if errors.Is(err, errEventTypeNotFound) {
 		resp.Error(w, http.StatusNotFound, "Event type not found")
 		return
 	}
-	if et.TenantID != tenant.TenantID {
-		resp.Error(w, http.StatusNotFound, "Event type not found")
-		return
-	}
-
-	if err := h.endpointEventRepo.DeleteByEndpointIDAndEventTypeID(r.Context(), ep.WebhookEndpointID, et.EventTypeID); err != nil {
+	if err != nil {
 		resp.HandleServiceError(w, r, "Failed to remove subscription", err)
 		return
 	}
 
 	resp.Success(w, nil, "Subscription removed")
+}
+
+func toSubscriptionDTO(s SubscriptionResult) subscriptionDTO {
+	return subscriptionDTO{EventTypeUUID: s.EventTypeUUID.String(), EventTypeKey: s.EventTypeKey}
 }

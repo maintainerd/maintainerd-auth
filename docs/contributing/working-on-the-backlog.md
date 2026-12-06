@@ -57,7 +57,24 @@ Before opening a PR, review your own diff for correctness, security, simplicity,
   - Shared read types live in `internal/shared`; never copy a whole model.
   - Transactions travel in the context (`database.RunInTx` / `database.Conn`), so no port takes a `*gorm.DB`.
   - Cross a domain through its service, not its repository.
-- **Arch tests.** `go test ./tests/arch` enforces these rules. Allow-lists in it may only shrink.
+- **Arch tests and lint rules (ARC-016).** Two places enforce the rules in
+  `TARGET-ARCHITECTURE.md`; both carry today's violations in allow-lists that
+  may only shrink. A new violation fails CI, and so does an entry that no
+  longer occurs, so a fix also deletes its entry. Every entry names the ticket
+  that removes it.
+  - `go test ./tests/arch` checks imports, file roles (R5), repository context
+    (R8), coverage-ignored wiring complexity (R25) and more. CI's Lint job also
+    runs it with `deadcode` installed and `ARCH_REQUIRE_DEADCODE=1`, which adds
+    the R22 unreachable-code ratchet.
+  - `golangci-lint run` (`.golangci.yml`) adds depguard file-role layering
+    (R6, R7, R20), forbidigo (R7 service errors, R13 ctx-less `slog`), size
+    and complexity (R21: `funlen` 80 lines, `gocyclo` 15, `gocognit` 20,
+    `revive` 6 arguments and 800-line files), `gocritic` captLocal, `goconst`,
+    `dupl`, `contextcheck` and `sloglint`. Today's findings are the exclusion
+    rules at the end of the file: one linter, one file, pinned by text, with a
+    `# ARC-0nn` comment. When you fix one, delete its entry and lower
+    `lintAllowListSize` in `tests/arch/lint_allowlist_test.go`; CI fails on an
+    entry that no longer matches. Never add an entry: fix the finding.
 - **Migrations.** They are create-only until the v0.2.0 tag. To change a table, edit its original `NNN_create_<table>_table.go` and the matching GORM model in place. Only a brand-new table gets a new migration, appended to `internal/platform/runner/migration.go`. After v0.2.0 every schema change is a new forward migration.
 - **Route snapshot.** `internal/server/testdata/route_authz.golden` records every route's middleware chain. If it changes, the diff must contain only the routes you meant to change.
 - **Errors.** A resource the caller may not see answers 404 `apperror.NewNotFound("X")`, never "forbidden", so the response can't confirm that the resource exists.
@@ -70,6 +87,7 @@ Go:
 ```bash
 gofmt -l .
 go vet ./...
+golangci-lint run            # v2.11.4; on a full run a stale allow-list entry prints "Skipped 0 issues by rules"
 go test ./internal/<touched packages>/...
 go test ./tests/arch ./internal/server ./internal/app ./cmd/server
 go test -tags integration -run 'TestYourNewTest' ./tests/integration/...

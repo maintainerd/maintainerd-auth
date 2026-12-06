@@ -5,10 +5,7 @@ import { authenticatorFor, expect, submitPassword, test } from '../../lib/test'
 
 // UIX-118: the hosted login's protocol paths, end to end through the real
 // authorization endpoint, against a relying party registered in global setup.
-//
-// Not covered: SMS login. The SMS providers (Twilio, Vonage, SNS) call fixed
-// vendor endpoints, so there is no sink the suite could read a code from
-// without a backend change.
+// SMS sign-in is in sms.spec.ts, social sign-in + MFA in social-mfa.spec.ts.
 
 test.describe('sign-in', () => {
   test('password', async ({ page, seed }) => {

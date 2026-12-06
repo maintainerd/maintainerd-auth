@@ -12,6 +12,8 @@ import { RP, SEED_FILE, type Seed, type SeedUser } from './lib/seed'
 // specs stay independent and can run in any order.
 
 const ADMIN = { username: 'admin', password: 'E2e-Admin-Pass-9!x' }
+// A number in the range reserved for fiction (NANP 555-0100..0199).
+const SMS_PHONE = '+12025550142'
 
 interface Client {
   client: { client_id: string; identifier: string }
@@ -101,18 +103,20 @@ export default async function globalSetup(): Promise<void> {
 
   let n = 0
   // A user as an admin creates one: the first sign-in must change the password.
-  const createUser = async (label: string) => {
+  const createUser = async (label: string, phone?: string) => {
     const username = `${label}-${++n}`
     const user = await call<{ user_id: string }>(consoleApi, 'POST', '/api/v1/users', {
       token: op,
-      body: { username, email: `${username}@e2e.test`, password: PASSWORD, status: 'active' },
+      body: { username, email: `${username}@e2e.test`, password: PASSWORD, status: 'active', ...(phone && { phone }) },
     })
+    // Before the email: verifying an email drops an unverified phone (AUN-016).
+    if (phone) await call(consoleApi, 'PATCH', `/api/v1/users/${user.user_id}/verify-phone`, { token: op, body: {} })
     await call(consoleApi, 'PATCH', `/api/v1/users/${user.user_id}/verify-email`, { token: op, body: {} })
     return { id: user.user_id, username }
   }
   // Plus the forced change and a profile, i.e. a user who has signed in before.
-  const readyUser = async (label: string, opts: { admin?: boolean; totp?: boolean } = {}): Promise<SeedUser> => {
-    const { id, username } = await createUser(label)
+  const readyUser = async (label: string, opts: { admin?: boolean; totp?: boolean; phone?: string } = {}): Promise<SeedUser> => {
+    const { id, username } = await createUser(label, opts.phone)
     if (opts.admin) await call(consoleApi, 'POST', `/api/v1/users/${id}/roles`, { token: op, body: { role_ids: [superAdmin] } })
     const userApi = await api(IDENTITY_API) // its own client IP
     const ticket = (await login(userApi, identityClientId, username, PASSWORD)).password_change_params!
@@ -127,8 +131,8 @@ export default async function globalSetup(): Promise<void> {
     })
     const totp = opts.totp ? await enrolTotp(userApi, token) : undefined
     await userApi.dispose()
-    if (!totp) return { username, password: NEXT_PASSWORD }
-    return { username, password: NEXT_PASSWORD, totpSecret: totp.secret, totpLastStep: totp.auth.lastStep, backupCodes: totp.backupCodes }
+    if (!totp) return { username, password: NEXT_PASSWORD, phone: opts.phone }
+    return { username, password: NEXT_PASSWORD, phone: opts.phone, totpSecret: totp.secret, totpLastStep: totp.auth.lastStep, backupCodes: totp.backupCodes }
   }
 
   // A tenant an operator suspended: both apps must refuse to serve it.
@@ -157,6 +161,8 @@ export default async function globalSetup(): Promise<void> {
       logoutRedirect: await readyUser('logout-redirect'),
       recovery: await readyUser('recovery', { totp: true }),
       reauthReturn: await readyUser('reauth-return'),
+      stateTamper: await readyUser('state-tamper', { admin: true }),
+      sms: await readyUser('sms', { phone: SMS_PHONE }),
     },
   }
   mkdirSync(dirname(SEED_FILE), { recursive: true })

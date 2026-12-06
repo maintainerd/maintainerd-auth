@@ -21,7 +21,7 @@ describe('route access (handle.access)', () => {
   })
 
   it('declares sign-in pages guest and the detours by their own access', () => {
-    for (const pathname of ['/login', '/register', '/forgot-password', '/reset-password', '/magic-link']) {
+    for (const pathname of ['/login', '/register', '/forgot-password', '/reset-password', '/magic-link', '/sms-login', '/recovery']) {
       expect(handleAt(pathname).access, pathname).toBe('guest')
     }
     expect(handleAt('/').access).toBe('home')
@@ -88,6 +88,14 @@ describe('resolveGuardRedirect OAuth broker routing', () => {
       updated_at: '',
     },
   }
+
+  // The SMS smoke found these bounced to /login: a signed-out visitor could
+  // never use SMS sign-in or a backup code (UIX-118).
+  it('renders SMS sign-in and backup-code recovery for a signed-out visitor, keeping the flow', () => {
+    for (const pathname of ['/sms-login', '/recovery']) {
+      expect(resolveGuardRedirect({ ...unauthenticated, pathname, search: '?client_id=external&request_id=r1' }), pathname).toBeNull()
+    }
+  })
 
   it('lets every authorize request reach the backend before login (OIDC Core 3.1.2.6)', () => {
     // The server decides: login_required with a request_id, or an error for the

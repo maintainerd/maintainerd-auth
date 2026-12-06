@@ -120,6 +120,10 @@ export const routes: RouteObject[] = [
           { path: '/forgot-password', element: <ForgotPasswordPage /> },
           { path: '/reset-password', element: <ResetPasswordPage />, handle: { tenantOptional: true } },
           { path: '/magic-link', element: <MagicLinkPage />, handle: { tenantOptional: true } },
+          // Other ways to sign in, linked from the login form and the lockout
+          // page: a signed-out visitor must reach them (TST-022, UIX-118).
+          { path: '/sms-login', element: <SMSLoginPage /> },
+          { path: '/recovery', element: <BackupCodeRecoveryPage /> },
         ],
       },
       {
@@ -162,8 +166,6 @@ export const routes: RouteObject[] = [
         handle: { access: 'session' } satisfies RouteHandle,
         children: [
           { path: '/logout', element: <LogoutPage /> },
-          { path: '/sms-login', element: <SMSLoginPage /> },
-          { path: '/recovery', element: <BackupCodeRecoveryPage /> },
           { path: '*', element: <NotFoundPage /> },
         ],
       },

@@ -5,8 +5,7 @@ import { FieldGroup } from "@maintainerd/maintainerd-ui"
 import { FormPasswordField, FormSubmitButton } from "@/components/form"
 import { FormEmailField } from "@/components/inputs"
 import { setupAdminSchema, type SetupAdminFormData } from "@/lib/validations"
-import { useSetupAdmin } from "@/hooks/useSetup"
-import { getSetupToken, setSetupToken } from "@/services"
+import { useSetupAdmin, getSetupToken, setSetupToken } from "@/hooks/useSetup"
 
 // tokenRequired: the instance has SETUP_BOOTSTRAP_TOKEN set (from /setup/status).
 // The token typed on the tenant step is reused, so the field only appears again

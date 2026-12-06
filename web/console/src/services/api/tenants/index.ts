@@ -3,7 +3,6 @@
  * Handles tenant API calls and storage operations
  */
 
-import i18n from '@/i18n'
 import { get, post, put, deleteRequest } from '../client'
 import { API_ENDPOINTS } from '../config'
 import type {
@@ -32,12 +31,7 @@ import { unwrap } from '../_lib/unwrap'
 export async function fetchTenantBootstrap(domain: string): Promise<TenantBootstrapData> {
   const query = new URLSearchParams({ domain }).toString()
   const response = await get<TenantBootstrapResponse>(`${API_ENDPOINTS.TENANT}?${query}`)
-  if (!response.success || !response.data) {
-    throw new Error(
-      typeof response.error === 'string' ? response.error : i18n.t('components.services.failed.bootstrapTenant'),
-    )
-  }
-  return response.data
+  return unwrap(response, 'components.services.failed.bootstrapTenant')
 }
 
 /**

@@ -21,9 +21,16 @@ export function unwrap<T>(res: ApiResponse<T>, failure: ParseKeys, values?: Reco
     return res.data
   }
   throw new ApiError({
-    message: res.message || i18n.t(failure, values ?? {}),
+    message: serverFailure(res) || i18n.t(failure, values ?? {}),
     status: 0,
   })
+}
+
+// Only a failed envelope carries a failure sentence; a success envelope's
+// message ("Fetched successfully") must never become an error.
+function serverFailure(res: ApiResponse<unknown>): string | undefined {
+  if (res.success) return undefined
+  return res.message || (typeof res.error === 'string' ? res.error : undefined)
 }
 
 /**
@@ -32,7 +39,7 @@ export function unwrap<T>(res: ApiResponse<T>, failure: ParseKeys, values?: Reco
 export function assertSuccess(res: ApiResponse<unknown>, failure: ParseKeys): void {
   if (!res.success) {
     throw new ApiError({
-      message: res.message || i18n.t(failure),
+      message: serverFailure(res) || i18n.t(failure),
       status: 0,
     })
   }

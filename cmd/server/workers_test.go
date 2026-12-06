@@ -12,11 +12,17 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	appserver "github.com/maintainerd/maintainerd-auth/internal/server"
+	"github.com/maintainerd/maintainerd-auth/internal/tenant"
 	"github.com/maintainerd/maintainerd-auth/internal/user"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
 )
+
+// testApp is an App with no database: the stores in it are no-ops.
+func testApp() *app.App {
+	return &app.App{AuthEventService: authevent.NoopService(), AuthEventPartitions: authevent.NewPartitionStore(nil)}
+}
 
 // stubWorkers replaces every worker starter with one that blocks until ctx is
 // cancelled, and restores them after the test.
@@ -45,13 +51,17 @@ func stubWorkers(t *testing.T) {
 		config.SecretRefreshPeriodSeconds = origSecretRefreshPeriod
 	})
 
-	startRetentionRunner = func(ctx context.Context, _ authevent.RetentionDeleter, _ *gorm.DB, _, _ time.Duration) { <-ctx.Done() }
-	startTenantRetentionRunner = func(ctx context.Context, _ *gorm.DB, _, _ time.Duration) { <-ctx.Done() }
+	startRetentionRunner = func(ctx context.Context, _ authevent.RetentionDeleter, _ authevent.PartitionDropper, _, _ time.Duration) {
+		<-ctx.Done()
+	}
+	startTenantRetentionRunner = func(ctx context.Context, _ tenant.RetentionPurger, _, _ time.Duration) { <-ctx.Done() }
 	startHistoryRetention = func(ctx context.Context, _ *gorm.DB, _ time.Duration) { <-ctx.Done() }
-	startPartitionManager = func(ctx context.Context, _ *gorm.DB, _ time.Duration) { <-ctx.Done() }
-	startSigningKeySync = func(ctx context.Context, _ *gorm.DB, _ time.Duration) { <-ctx.Done() }
+	startPartitionManager = func(ctx context.Context, _ authevent.PartitionEnsurer, _ time.Duration) { <-ctx.Done() }
+	startSigningKeySync = func(ctx context.Context, _ oauth.SigningKeySyncer, _ time.Duration) { <-ctx.Done() }
 	startSecretRefreshRunner = func(ctx context.Context, _ time.Duration) { <-ctx.Done() }
-	startCleanupRunner = func(ctx context.Context, _ *gorm.DB, _ time.Duration, _ []database.ExpiredRowPurge) { <-ctx.Done() }
+	startCleanupRunner = func(ctx context.Context, _ oauth.CleanupLock, _ time.Duration, _ []database.ExpiredRowPurge) {
+		<-ctx.Done()
+	}
 	startDataErasureWorker = func(ctx context.Context, _ user.DataErasureService, _ time.Duration) { <-ctx.Done() }
 }
 
@@ -65,11 +75,11 @@ func TestStartBackgroundWorkers_StartsSecurityRunners(t *testing.T) {
 		period time.Duration
 	}
 	calls := make(chan workerCall, 3)
-	startRetentionRunner = func(ctx context.Context, _ authevent.RetentionDeleter, _ *gorm.DB, _, _ time.Duration) {
+	startRetentionRunner = func(ctx context.Context, _ authevent.RetentionDeleter, _ authevent.PartitionDropper, _, _ time.Duration) {
 		calls <- workerCall{name: "retention"}
 		<-ctx.Done()
 	}
-	startSigningKeySync = func(ctx context.Context, _ *gorm.DB, period time.Duration) {
+	startSigningKeySync = func(ctx context.Context, _ oauth.SigningKeySyncer, period time.Duration) {
 		calls <- workerCall{name: "key_sync", period: period}
 		<-ctx.Done()
 	}
@@ -79,7 +89,7 @@ func TestStartBackgroundWorkers_StartsSecurityRunners(t *testing.T) {
 	}
 
 	ctx, cancel := context.WithCancel(context.Background())
-	wait := startBackgroundWorkers(ctx, &app.App{AuthEventService: authevent.NoopService()})
+	wait := startBackgroundWorkers(ctx, testApp())
 
 	seen := map[string]time.Duration{}
 	for range 3 {
@@ -110,7 +120,7 @@ func TestStartBackgroundWorkers_UsesDefaultSecurityRunnerPeriods(t *testing.T) {
 	}
 
 	ctx, cancel := context.WithCancel(context.Background())
-	wait := startBackgroundWorkers(ctx, &app.App{AuthEventService: authevent.NoopService()})
+	wait := startBackgroundWorkers(ctx, testApp())
 
 	select {
 	case period := <-secretRefreshPeriods:
@@ -133,17 +143,21 @@ func TestStartBackgroundWorkers_WaitBlocksUntilEveryWorkerReturns(t *testing.T) 
 		time.Sleep(20 * time.Millisecond)
 		stopped.Add(1)
 	}
-	startRetentionRunner = func(ctx context.Context, _ authevent.RetentionDeleter, _ *gorm.DB, _, _ time.Duration) { slowStop(ctx) }
-	startTenantRetentionRunner = func(ctx context.Context, _ *gorm.DB, _, _ time.Duration) { slowStop(ctx) }
+	startRetentionRunner = func(ctx context.Context, _ authevent.RetentionDeleter, _ authevent.PartitionDropper, _, _ time.Duration) {
+		slowStop(ctx)
+	}
+	startTenantRetentionRunner = func(ctx context.Context, _ tenant.RetentionPurger, _, _ time.Duration) { slowStop(ctx) }
 	startHistoryRetention = func(ctx context.Context, _ *gorm.DB, _ time.Duration) { slowStop(ctx) }
-	startPartitionManager = func(ctx context.Context, _ *gorm.DB, _ time.Duration) { slowStop(ctx) }
-	startSigningKeySync = func(ctx context.Context, _ *gorm.DB, _ time.Duration) { slowStop(ctx) }
+	startPartitionManager = func(ctx context.Context, _ authevent.PartitionEnsurer, _ time.Duration) { slowStop(ctx) }
+	startSigningKeySync = func(ctx context.Context, _ oauth.SigningKeySyncer, _ time.Duration) { slowStop(ctx) }
 	startSecretRefreshRunner = func(ctx context.Context, _ time.Duration) { slowStop(ctx) }
-	startCleanupRunner = func(ctx context.Context, _ *gorm.DB, _ time.Duration, _ []database.ExpiredRowPurge) { slowStop(ctx) }
+	startCleanupRunner = func(ctx context.Context, _ oauth.CleanupLock, _ time.Duration, _ []database.ExpiredRowPurge) {
+		slowStop(ctx)
+	}
 	startDataErasureWorker = func(ctx context.Context, _ user.DataErasureService, _ time.Duration) { slowStop(ctx) }
 
 	ctx, cancel := context.WithCancel(context.Background())
-	wait := startBackgroundWorkers(ctx, &app.App{AuthEventService: authevent.NoopService()})
+	wait := startBackgroundWorkers(ctx, testApp())
 	cancel()
 	wait()
 
@@ -159,10 +173,10 @@ func TestStartBackgroundWorkers_WaitIsBounded(t *testing.T) {
 
 	stuck := make(chan struct{})
 	t.Cleanup(func() { close(stuck) })
-	startCleanupRunner = func(context.Context, *gorm.DB, time.Duration, []database.ExpiredRowPurge) { <-stuck }
+	startCleanupRunner = func(context.Context, oauth.CleanupLock, time.Duration, []database.ExpiredRowPurge) { <-stuck }
 
 	ctx, cancel := context.WithCancel(context.Background())
-	wait := startBackgroundWorkers(ctx, &app.App{AuthEventService: authevent.NoopService()})
+	wait := startBackgroundWorkers(ctx, testApp())
 	cancel()
 
 	done := make(chan struct{})

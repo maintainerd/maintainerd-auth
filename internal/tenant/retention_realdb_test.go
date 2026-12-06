@@ -67,7 +67,7 @@ func TestTenantRetention_PurgesTenantWithHistory_RealDB(t *testing.T) {
 	}
 	a, b, live := seed("expired-a", 40), seed("expired-b", 40), seed("live", 0)
 
-	tenant.RunTenantRetention(context.Background(), db, 30*24*time.Hour)
+	tenant.RunTenantRetention(context.Background(), tenant.NewRetentionStore(db), 30*24*time.Hour)
 
 	if n := id(`SELECT count(*) FROM tenants WHERE tenant_id IN (?, ?)`, a, b); n != 0 {
 		t.Fatalf("%d expired tenants survived the purge", n)

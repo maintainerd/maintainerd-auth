@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (rows 1–5 still take *gorm.DB instead of services) |
+| Status | 🟨 Partial (checklist rows 1–11 done; row 12 belongs to ARC-018; `auditlog.StartHistoryRetentionRunner` still takes *gorm.DB and is not a checklist row; the errgroup and `worker_<name>.go` naming in the target pattern are not done) |
 | Type | Architecture · Consistency |
 | Severity | Medium |
 | Confidence | Confirmed |
@@ -43,16 +43,16 @@ TARGET-ARCHITECTURE R19.
 ## Checklist
 | # | Worker (file) | Current style | Status |
 |---|---|---|---|
-| 1 | `authevent.StartRetentionRunner` (`internal/authevent/service_retention.go:33`) | `go` from workers.go with ctx; takes service **and** db | 🟨 Partial |
-| 2 | `authevent.StartPartitionManager` (`internal/authevent/partition.go:41`) | self-spawning; db-based | ⬜ Todo |
-| 3 | `tenant.StartRetentionRunner` (`internal/tenant/retention.go:16`) | `go` with ctx; raw db transaction | 🟨 Partial |
-| 4 | `oauth.StartCleanupRunner` (`internal/oauth/cleanup_runner.go:17`) | `go` with ctx; builds 18 repositories itself, 8 of them owned by 5 other domains | ⬜ Todo |
-| 5 | `oauth.StartSigningKeyRotationRunner` (`internal/oauth/signing_key_rotation_runner.go:36`) | `go` with ctx; db-based | 🟨 Partial |
-| 6 | `oauth.SweepExpiredBrokerSessions` (`internal/oauth/sweeper.go:15`) | started in `internal/app/services.go:414` with `context.Background()` | ⬜ Todo |
-| 7 | `user.StartDataErasureWorker` (`internal/user/service_data_erasure.go:154`) | worker inside a service file; ctx ✅, takes service ✅ | 🟨 Partial |
-| 8 | `event.RetentionRunner` (`internal/event/retention_runner.go:48`) | `Start()` without ctx, called at `internal/app/services.go:196` | ⬜ Todo |
-| 9 | `event.Relay` / `event.BackgroundRetrier` (`internal/event/relay.go:47`, `retrier.go:60`) | goroutine in constructor/`Start`, stop channel | ⬜ Todo |
-| 10 | `event.WriteGate` (`internal/event/write_gate.go:67,70`), `event` AMQP (`amqp.go:107`) | goroutines in constructors | ⬜ Todo |
+| 1 | `authevent.StartRetentionRunner` (`internal/authevent/service_retention.go:33`) | `go` from workers.go with ctx; takes service **and** db | ✅ Done |
+| 2 | `authevent.StartPartitionManager` (`internal/authevent/partition.go:41`) | self-spawning; db-based | ✅ Done |
+| 3 | `tenant.StartRetentionRunner` (`internal/tenant/retention.go:16`) | `go` with ctx; raw db transaction | ✅ Done |
+| 4 | `oauth.StartCleanupRunner` (`internal/oauth/cleanup_runner.go:17`) | `go` with ctx; builds 18 repositories itself, 8 of them owned by 5 other domains | ✅ Done |
+| 5 | `oauth.StartSigningKeyRotationRunner` (`internal/oauth/signing_key_rotation_runner.go:36`) | `go` with ctx; db-based | ✅ Done |
+| 6 | `oauth.SweepExpiredBrokerSessions` (`internal/oauth/sweeper.go:15`) | started in `internal/app/services.go:414` with `context.Background()` | ✅ Done |
+| 7 | `user.StartDataErasureWorker` (`internal/user/service_data_erasure.go:154`) | worker inside a service file; ctx ✅, takes service ✅ | ✅ Done |
+| 8 | `event.RetentionRunner` (`internal/event/retention_runner.go:48`) | `Start()` without ctx, called at `internal/app/services.go:196` | ✅ Done |
+| 9 | `event.Relay` / `event.BackgroundRetrier` (`internal/event/relay.go:47`, `retrier.go:60`) | goroutine in constructor/`Start`, stop channel | ✅ Done |
+| 10 | `event.WriteGate` (`internal/event/write_gate.go:67,70`), `event` AMQP (`amqp.go:107`) | goroutines in constructors | ✅ Done |
 | 11 | `platform/runner` key-rotation and secret-refresh runners | `go` with ctx from workers.go | ✅ Done |
 | 12 | `internal/platform/dpop/nonce.go:38` (in-memory GC loop) | dead code (ARC-018) | ⬜ Todo |
 
@@ -76,5 +76,24 @@ Checklist rows: 2 → 🟨 Partial (blocking loop started from workers.go; initi
 - Open: rows 1–5 take `*gorm.DB` (tenant/auditlog retention, partition manager, oauth cleanup with foreign repositories, signing-key sync); moving them to services needs owner-service purge methods (ARC-004).
 
 **Tests:** `TestDomainWorkersBlockOnTheirContext` in `tests/arch/workers_test.go`: every domain `Start*` function and `Run` method takes ctx first and spawns no goroutine (one listed exception: `event.WriteGate.Run`'s Redis listener, joined before Run returns). R19 allow-list lost `internal/app/webhook_delivery.go:deliverToWebhooks` (ARC-011). Ran `./internal/{authevent,user}`, `./cmd/server`, `./tests/arch`.
+
+**DB:** none
+
+## Fix 2026-12-06
+Rows 1–5: no domain worker takes a `*gorm.DB` now. Each takes a narrow port, and `internal/app` builds the port from the pool or a service. `cmd/server/workers.go` passes those ports instead of `application.DB`. The one exception is the audit-history runner, which is not a checklist row. Intervals, the work per tick, the log lines and the shutdown order are unchanged.
+- Row 1: `authevent.StartRetentionRunner(ctx, RetentionDeleter, PartitionDropper, …)`. The tenant-retention query and the partition drops moved onto `authevent.PartitionStore` (`partition.go`).
+- Row 2: `authevent.StartPartitionManager(ctx, PartitionEnsurer, …)`. The first ensure before serving now calls `application.AuthEventPartitions.EnsurePartitions`.
+- Row 3: `tenant.StartRetentionRunner(ctx, RetentionPurger, …)`. The SQL moved into `tenant.RetentionStore` (`ExpiredTenantIDs`, `PurgeTenant` with its own transaction and GUCs, `PruneSlugHistory`). Each tenant is still purged in its own transaction.
+- Row 4: `oauth.StartCleanupRunner(ctx, CleanupLock, interval, purges)` builds no repository. `internal/app/expired_row_purges.go` now hands it oauth's purges (`oauth.ExpiredRowPurges`) followed by the other domains', in the same order as before. `oauth.NewCleanupLock(db)` keeps the advisory-lock key private to oauth.
+- Row 5: `oauth.StartSigningKeySync(ctx, SigningKeySyncer, …)` gets `KeyRotationService`, which gains `SyncKeys(ctx)`.
+- Rows 6, 8, 9, 10: already done by the 2026-11-28 re-audit; the table was not updated then. Row 7 was done on 2026-12-04.
+- Still open: `auditlog.StartHistoryRetentionRunner` takes `*gorm.DB`, but it is not a checklist row. The target pattern's single errgroup and the `worker_<name>.go` file names are not done; `workers.go` uses a WaitGroup with a bounded drain.
+
+**Tests:**
+- `TestStartPartitionManager_EnsuresEveryTick`, `TestStartRetentionRunner_DropsPartitionsThroughItsPort`, `TestPartitionStore_NilDBIsANoop` (authevent).
+- `TestStartCleanupRunner_RunsPurgesUnderTheLock`, `TestNewCleanupLock_FailsWithoutAPool`, `TestStartSigningKeySync_SyncsEveryTickUntilCancelled`, `TestStartSigningKeySync_ReturnsWithoutAKeyService`, `TestKeyRotationService_SyncKeysReadsTheSharedRows` (oauth).
+- Every new worker test cancels ctx and checks that the worker returns.
+- `TestExpiredRowPurges_CoverTheOtherDomainsTables` now also pins oauth's 10 tables first.
+- `TestTenantRetention_PurgesTenantWithHistory_RealDB` passed against a local Postgres 16.
 
 **DB:** none

@@ -26,10 +26,35 @@ func partitionsToEnsure(now time.Time) []time.Time {
 	return months
 }
 
+// PartitionStore manages auth_events' monthly partitions. The composition root
+// builds it from the pool; the workers see it only through PartitionEnsurer and
+// PartitionDropper, so none of them takes a *gorm.DB (ARC-014).
+type PartitionStore struct {
+	db *gorm.DB
+}
+
+// NewPartitionStore returns a PartitionStore over db. A nil db makes every
+// method a no-op.
+func NewPartitionStore(db *gorm.DB) *PartitionStore {
+	return &PartitionStore{db: db}
+}
+
+// PartitionEnsurer is what the partition manager needs.
+type PartitionEnsurer interface {
+	EnsurePartitions(ctx context.Context) error
+}
+
+// PartitionDropper is what the retention runner needs to drop whole months.
+type PartitionDropper interface {
+	PartitionDropCutoff(ctx context.Context, now time.Time, retention time.Duration) (time.Time, error)
+	DropExpiredPartitions(ctx context.Context, cutoff time.Time) (int64, error)
+}
+
 // EnsurePartitions creates the auth_events partitions for the current month and
 // the next partitionMonthsAhead months when missing. auth_events has no DEFAULT
 // partition, so a missing current month makes every insert fail.
-func EnsurePartitions(ctx context.Context, db *gorm.DB) error {
+func (p *PartitionStore) EnsurePartitions(ctx context.Context) error {
+	db := p.db
 	if db == nil {
 		return nil
 	}
@@ -52,7 +77,7 @@ func EnsurePartitions(ctx context.Context, db *gorm.DB) error {
 // StartPartitionManager re-ensures the partitions on every tick until ctx is
 // cancelled. It blocks; cmd/server runs EnsurePartitions once before serving,
 // so the server never starts without the current month.
-func StartPartitionManager(ctx context.Context, db *gorm.DB, interval time.Duration) {
+func StartPartitionManager(ctx context.Context, partitions PartitionEnsurer, interval time.Duration) {
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
 
@@ -61,7 +86,7 @@ func StartPartitionManager(ctx context.Context, db *gorm.DB, interval time.Durat
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			if err := EnsurePartitions(ctx, db); err != nil {
+			if err := partitions.EnsurePartitions(ctx); err != nil {
 				slog.Warn("partition manager: ensure failed", "err", err)
 			}
 		}
@@ -70,7 +95,8 @@ func StartPartitionManager(ctx context.Context, db *gorm.DB, interval time.Durat
 
 // DropExpiredPartitions drops partitions that are entirely before the given
 // cutoff. Returns the total number of partitions dropped.
-func DropExpiredPartitions(ctx context.Context, db *gorm.DB, cutoff time.Time) (int64, error) {
+func (p *PartitionStore) DropExpiredPartitions(ctx context.Context, cutoff time.Time) (int64, error) {
+	db := p.db
 	if db == nil {
 		return 0, nil
 	}
@@ -103,6 +129,24 @@ func DropExpiredPartitions(ctx context.Context, db *gorm.DB, cutoff time.Time) (
 		}
 	}
 	return dropped, nil
+}
+
+// PartitionDropCutoff is now minus the longest retention any tenant configured
+// (audit_config.retention_days), and never less than the default retention.
+func (p *PartitionStore) PartitionDropCutoff(ctx context.Context, now time.Time, retention time.Duration) (time.Time, error) {
+	var maxDays int64
+	if p.db != nil {
+		if err := p.db.WithContext(ctx).Raw(`
+			SELECT COALESCE(MAX(CASE WHEN audit_config->>'retention_days' ~ '^[0-9]{1,5}$'
+				THEN (audit_config->>'retention_days')::integer END), 0)
+			FROM tenant_settings`).Scan(&maxDays).Error; err != nil {
+			return time.Time{}, err
+		}
+	}
+	if longest := time.Duration(maxDays) * 24 * time.Hour; longest > retention {
+		retention = longest
+	}
+	return now.Add(-retention), nil
 }
 
 func partitionName(t time.Time) string {

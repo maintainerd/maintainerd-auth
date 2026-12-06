@@ -1,40 +1,39 @@
-import i18n from "@/i18n"
-
 // formatUserAgent produces a short, human-readable "Browser on OS" summary from
-// a raw User-Agent string, for display only (device/session lists). It is
-// intentionally dependency-free and best-effort — order matters because several
-// UA strings embed each other (Edge contains "Chrome", Chrome contains "Safari").
+// a raw User-Agent string, for display only (device and session lists).
+// Dependency-free and best-effort — order matters because several UA strings
+// embed each other (Edge contains "Chrome", Chrome contains "Safari").
+import i18n from '@/i18n'
+
 export function formatUserAgent(ua?: string | null): string {
-  const s = (ua ?? "").trim()
-  if (!s) return i18n.t("components.userAgent.unknown")
+  const s = (ua ?? '').trim()
+  if (!s) return i18n.t('components.userAgent.unknownDevice')
 
   const browser = /Edg(?:e|A|iOS)?\//.test(s)
-    ? "Edge"
+    ? 'Edge'
     : /OPR\/|Opera/.test(s)
-      ? "Opera"
+      ? 'Opera'
       : /Firefox\/|FxiOS\//.test(s)
-        ? "Firefox"
+        ? 'Firefox'
         : /Chrome\/|CriOS\//.test(s)
-          ? "Chrome"
+          ? 'Chrome'
           : /Safari\//.test(s)
-            ? "Safari"
-            : ""
+            ? 'Safari'
+            : ''
 
   const os = /Windows NT/.test(s)
-    ? "Windows"
+    ? 'Windows'
     : /iPhone|iPad|iPod/.test(s)
-      ? "iOS"
+      ? 'iOS'
       : /Mac OS X|Macintosh/.test(s)
-        ? "macOS"
+        ? 'macOS'
         : /Android/.test(s)
-          ? "Android"
+          ? 'Android'
           : /Linux/.test(s)
-            ? "Linux"
-            : ""
+            ? 'Linux'
+            : ''
 
-  if (browser && os) return i18n.t("components.userAgent.browserOnOs", { browser, os })
+  if (browser && os) return i18n.t('components.userAgent.browserOnOs', { browser, os })
   if (browser) return browser
   if (os) return os
-  // Never show nothing useful — fall back to a trimmed raw UA.
   return s.length > 40 ? `${s.slice(0, 40)}…` : s
 }

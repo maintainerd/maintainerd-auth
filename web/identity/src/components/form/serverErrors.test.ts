@@ -3,7 +3,7 @@ import { applyServerErrors, hintsFromFieldMap } from "./serverErrors"
 
 type Form = { name: string; displayName: string }
 
-describe("applyServerErrors (UIX-104, UIX-113)", () => {
+describe("applyServerErrors (UIX-004, UIX-016, UIX-104, UIX-113)", () => {
   it("puts validation details on the mapped fields and ignores unknown keys", () => {
     const setError = vi.fn()
     const placed = applyServerErrors<Form>(

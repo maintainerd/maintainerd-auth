@@ -49,16 +49,16 @@ export interface ProfileRequest {
 }
 
 export const fetchProfiles = (): Promise<UserProfile[]> =>
-  get<ApiResponse<UserProfile[]>>('/profiles').then(r => unwrap(r, 'fetchProfiles') as UserProfile[])
+  get<ApiResponse<UserProfile[]>>('/profiles').then(r => unwrap(r, 'components.api.failedTo.fetchProfiles') as UserProfile[])
 
 export const createProfile = (data: ProfileRequest): Promise<UserProfile> =>
-  post<ApiResponse<UserProfile>>('/profiles', data).then(r => unwrap(r, 'createProfile') as UserProfile)
+  post<ApiResponse<UserProfile>>('/profiles', data).then(r => unwrap(r, 'components.api.failedTo.createProfile') as UserProfile)
 
 export const updateProfile = (uuid: string, data: ProfileRequest): Promise<UserProfile> =>
-  put<ApiResponse<UserProfile>>(`/profiles/${uuid}`, data).then(r => unwrap(r, 'updateProfile') as UserProfile)
+  put<ApiResponse<UserProfile>>(`/profiles/${uuid}`, data).then(r => unwrap(r, 'components.api.failedTo.updateProfile') as UserProfile)
 
 export const deleteProfile = (uuid: string): Promise<void> =>
-  deleteRequest<ApiResponse<void>>(`/profiles/${uuid}`).then(r => assertSuccess(r, 'deleteProfile'))
+  deleteRequest<ApiResponse<void>>(`/profiles/${uuid}`).then(r => assertSuccess(r, 'components.api.failedTo.deleteProfile'))
 
 /**
  * Uploads an avatar and returns the URL the profile now points at.
@@ -81,15 +81,15 @@ export const uploadProfilePicture = (uuid: string, file: File): Promise<{ profil
   return post<ApiResponse<{ profile_url: string }>>(`/profiles/${uuid}/picture`, form, {
     headers: { 'Content-Type': undefined },
   })
-    .then(r => unwrap(r, 'uploadProfilePicture') as { profile_url: string })
+    .then(r => unwrap(r, 'components.api.failedTo.uploadProfilePicture') as { profile_url: string })
 }
 
 /** Removes an uploaded avatar. A linked URL is unaffected. */
 export const deleteProfilePicture = (uuid: string): Promise<void> =>
-  deleteRequest<ApiResponse<void>>(`/profiles/${uuid}/picture`).then(r => assertSuccess(r, 'deleteProfilePicture'))
+  deleteRequest<ApiResponse<void>>(`/profiles/${uuid}/picture`).then(r => assertSuccess(r, 'components.api.failedTo.deleteProfilePicture'))
 
 export const setDefaultProfile = (uuid: string): Promise<UserProfile> =>
-  put<ApiResponse<UserProfile>>(`/profiles/${uuid}/set-default`, {}).then(r => unwrap(r, 'setDefaultProfile') as UserProfile)
+  put<ApiResponse<UserProfile>>(`/profiles/${uuid}/set-default`, {}).then(r => unwrap(r, 'components.api.failedTo.setDefaultProfile') as UserProfile)
 
 // ---------------------------------------------------------------------------
 // Username change
@@ -103,7 +103,7 @@ export const changeUsername = (newUsername: string, currentPassword: string): Pr
   put<ApiResponse<void>>('/account/username', {
     new_username: newUsername,
     current_password: currentPassword,
-  }).then(r => assertSuccess(r, 'changeUsername'))
+  }).then(r => assertSuccess(r, 'components.api.failedTo.changeUsername'))
 
 // ---------------------------------------------------------------------------
 // Password change (authenticated self-service)
@@ -152,12 +152,12 @@ export const initiateEmailChange = (newEmail: string, currentPassword: string): 
   post<ApiResponse<void>>('/account/email/change', {
     new_email: newEmail,
     current_password: currentPassword,
-  }).then(r => assertSuccess(r, 'initiateEmailChange'))
+  }).then(r => assertSuccess(r, 'components.api.failedTo.initiateEmailChange'))
 
 // user.VerifyEmailChangeDTO reads `otp`, not `token` — sending the wrong key
 // meant the server saw an empty code and rejected every confirmation.
 export const verifyEmailChange = (otp: string): Promise<void> =>
-  post<ApiResponse<void>>('/account/email/verify', { otp }).then(r => assertSuccess(r, 'verifyEmailChange'))
+  post<ApiResponse<void>>('/account/email/verify', { otp }).then(r => assertSuccess(r, 'components.api.failedTo.verifyEmailChange'))
 
 // ---------------------------------------------------------------------------
 // Sessions
@@ -183,14 +183,14 @@ export const fetchSessions = (): Promise<UserSession[]> =>
   get<ApiResponse<UserSession[]>>('/account/sessions').then(r => (r.data ?? []) as UserSession[])
 
 export const revokeSession = (uuid: string): Promise<void> =>
-  deleteRequest<ApiResponse<void>>(`/account/sessions/${uuid}`).then(r => assertSuccess(r, 'revokeSession'))
+  deleteRequest<ApiResponse<void>>(`/account/sessions/${uuid}`).then(r => assertSuccess(r, 'components.api.failedTo.revokeSession'))
 
 export const revokeAllSessions = (): Promise<void> =>
-  deleteRequest<ApiResponse<void>>('/account/sessions').then(r => assertSuccess(r, 'revokeAllSessions'))
+  deleteRequest<ApiResponse<void>>('/account/sessions').then(r => assertSuccess(r, 'components.api.failedTo.revokeAllSessions'))
 
 /** Ends every session except the caller's own (DELETE /account/sessions/others). */
 export const revokeOtherSessions = (): Promise<void> =>
-  deleteRequest<ApiResponse<void>>('/account/sessions/others').then(r => assertSuccess(r, 'revokeOtherSessions'))
+  deleteRequest<ApiResponse<void>>('/account/sessions/others').then(r => assertSuccess(r, 'components.api.failedTo.revokeOtherSessions'))
 
 // ---------------------------------------------------------------------------
 // Consents (GDPR Art. 7): the caller's own ledger, newest decisions included
@@ -211,7 +211,7 @@ export const fetchConsents = (): Promise<UserConsent[]> =>
   get<ApiResponse<UserConsent[]>>('/account/consents').then(r => (r.data ?? []) as UserConsent[])
 
 export const withdrawConsent = (consentType: ConsentType): Promise<void> =>
-  post<ApiResponse<void>>('/account/consents/withdraw', { consent_type: consentType }).then(r => assertSuccess(r, 'withdrawConsent'))
+  post<ApiResponse<void>>('/account/consents/withdraw', { consent_type: consentType }).then(r => assertSuccess(r, 'components.api.failedTo.withdrawConsent'))
 
 // ---------------------------------------------------------------------------
 // Trusted devices
@@ -235,7 +235,7 @@ export const fetchTrustedDevices = (): Promise<TrustedDevice[]> =>
   get<ApiResponse<TrustedDevice[]>>('/me/devices').then(r => (r.data ?? []) as TrustedDevice[])
 
 export const revokeTrustedDevice = (uuid: string): Promise<void> =>
-  deleteRequest<ApiResponse<void>>(`/me/devices/${uuid}`).then(r => assertSuccess(r, 'revokeDevice'))
+  deleteRequest<ApiResponse<void>>(`/me/devices/${uuid}`).then(r => assertSuccess(r, 'components.api.failedTo.revokeDevice'))
 
 // ---------------------------------------------------------------------------
 // User settings
@@ -250,7 +250,7 @@ export const fetchUserSettings = (): Promise<UserSettings> =>
   get<ApiResponse<UserSettings>>('/user-settings').then(r => (r.data ?? {}) as UserSettings)
 
 export const updateUserSettings = (data: UserSettings): Promise<void> =>
-  post<ApiResponse<void>>('/user-settings', data).then(r => assertSuccess(r, 'updateSettings'))
+  post<ApiResponse<void>>('/user-settings', data).then(r => assertSuccess(r, 'components.api.failedTo.updateSettings'))
 
 // ---------------------------------------------------------------------------
 // Data export
@@ -278,12 +278,12 @@ export interface AccountDeletionResult {
 // account, which proves itself with a recent sign-in instead.
 export const deleteAccount = (currentPassword: string): Promise<AccountDeletionResult> =>
   deleteRequest<ApiResponse<AccountDeletionResult>>('/account', { data: { current_password: currentPassword } })
-    .then(r => unwrap(r, 'deleteAccount'))
+    .then(r => unwrap(r, 'components.api.failedTo.deleteAccount'))
 
 // The emailed link's token cancels the pending deletion. Unauthenticated: the
 // account is disabled until this succeeds.
 export const cancelAccountDeletion = (token: string): Promise<void> =>
-  post<ApiResponse<void>>('/account/deletion/cancel', { token }).then(r => assertSuccess(r, 'cancelAccountDeletion'))
+  post<ApiResponse<void>>('/account/deletion/cancel', { token }).then(r => assertSuccess(r, 'components.api.failedTo.cancelAccountDeletion'))
 
 // ---------------------------------------------------------------------------
 // Linked identities (external sign-in providers)

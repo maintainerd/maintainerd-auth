@@ -1,8 +1,12 @@
 /**
  * Reusable Form Select Field Component
- * A flexible select field with label, validation, and error handling
+ * A flexible select field with label, validation, and error handling.
+ *
+ * Layout, error rendering and aria wiring all come from FieldShell — this
+ * component only supplies the control.
  */
 
+import { useTranslation } from "react-i18next"
 import {
   Select,
   SelectContent,
@@ -16,7 +20,6 @@ import {
   FIELD_INVALID_CONTROL_CLASS,
   type FieldShellOwnProps,
 } from "@maintainerd/maintainerd-ui"
-import { useTranslation } from "react-i18next"
 
 export interface SelectOption {
   value: string
@@ -49,6 +52,7 @@ export function FormSelectField({
   errorClassName,
   descriptionClassName,
   labelAction,
+  footer,
   className,
   id,
 }: FormSelectFieldProps) {
@@ -67,6 +71,7 @@ export function FormSelectField({
       errorClassName={errorClassName}
       descriptionClassName={descriptionClassName}
       labelAction={labelAction}
+      footer={footer}
     >
       <Select
         key={value}
@@ -78,7 +83,7 @@ export function FormSelectField({
           className={cn("w-full", error && FIELD_INVALID_CONTROL_CLASS, className)}
           {...fieldControlProps(fieldId, error, description)}
         >
-          <SelectValue placeholder={placeholder ?? t("components.selectField.placeholder")} />
+          <SelectValue placeholder={placeholder ?? t("components.form.selectOption")} />
         </SelectTrigger>
         <SelectContent>
           {options.map((option) => (

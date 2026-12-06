@@ -1,7 +1,7 @@
 import axe from 'axe-core'
 
 /**
- * Serious and critical axe violations in a rendered container (UIX-118).
+ * Serious and critical axe violations in a rendered container (UIX-017, UIX-118).
  * jsdom has no layout or canvas, so colour contrast is checked by the
  * design-system contrast tests instead, and page-region rules do not apply to
  * a component rendered on its own.

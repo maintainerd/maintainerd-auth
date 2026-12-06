@@ -25,6 +25,7 @@ type mockAuthEventRepo struct {
 	deleteOlderThanFn            func(cutoff time.Time) (int64, error)
 	deleteExpiredByAuditConfigFn func(now time.Time, defaultRetentionDays int) (int64, error)
 	countByEventTypeFn           func(eventType string, tenantID int64) (int64, error)
+	countByEventTypeSinceFn      func(eventType string, tenantID int64, since time.Time) (int64, error)
 }
 
 type mockAuditConfigReader struct {
@@ -90,6 +91,9 @@ func (m *mockAuthEventRepo) DeleteExpiredByAuditConfig(_ context.Context, now ti
 		return m.deleteExpiredByAuditConfigFn(now, defaultRetentionDays)
 	}
 	return 0, nil
+}
+func (m *mockAuthEventRepo) CountByEventTypeSince(_ context.Context, eventType string, tenantID int64, since time.Time) (int64, error) {
+	return m.countByEventTypeSinceFn(eventType, tenantID, since)
 }
 func (m *mockAuthEventRepo) CountByEventType(_ context.Context, eventType string, tenantID int64) (int64, error) {
 	if m.countByEventTypeFn != nil {
@@ -510,4 +514,21 @@ func TestNoopService(t *testing.T) {
 	assert.Equal(t, int64(0), deleted)
 
 	assert.NotPanics(t, func() { svc.Shutdown() })
+}
+
+func TestAuthEventService_CountByEventTypeSince_AsksTheRepository(t *testing.T) {
+	since := time.Now().Add(-time.Hour)
+	repo := &mockAuthEventRepo{countByEventTypeSinceFn: func(eventType string, tenantID int64, got time.Time) (int64, error) {
+		assert.Equal(t, AuthEventTypeLoginSuccess, eventType)
+		assert.Equal(t, int64(9), tenantID)
+		assert.Equal(t, since, got)
+		return 6, nil
+	}}
+	n, err := (&authEventService{authEventRepo: repo}).CountByEventTypeSince(context.Background(), AuthEventTypeLoginSuccess, 9, since)
+	require.NoError(t, err)
+	assert.Equal(t, int64(6), n)
+
+	n, err = noopAuthEventService{}.CountByEventTypeSince(context.Background(), AuthEventTypeLoginSuccess, 9, since)
+	require.NoError(t, err)
+	assert.Zero(t, n)
 }

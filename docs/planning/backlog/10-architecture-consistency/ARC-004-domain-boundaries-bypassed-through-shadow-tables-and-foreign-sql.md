@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (row 19 done and raw-SQL growth frozen; row 1 `users` projection gone (ADR-0005 unit A); oauth transactions in ctx, no `WithTx` (unit C, part 1); iam and mfa likewise (unit C, part 2); client likewise (unit C, part 3); event, webhook, branding and federation likewise, `event.Service.Emit` takes no `*gorm.DB` (unit C, part 4); tenant and invite likewise, `TenantSeeder` and `UserProvisioner` take no `*gorm.DB`, invite's `roles` projection removed (unit C, part 5); idp likewise, authn's unused identity-provider port and its adapter deleted (unit C, part 6); notifier, secpolicy, authevent and authn's own repositories likewise (unit C, part 7); the user domain and setup likewise, `WithTx` gone from `internal/` and the `*gorm.DB` port allow-list empty (unit C, part 8); user, tenant and oauth ports split so the owning services satisfy them without forwarding adapters (unit C, part 9); the API-audience rule moves to the client domain and oauth stops reading `apis`/`client_apis` (unit C, part 10); client and iam read the acting user through `user.ActorService`, their `users`/`user_identities` projections gone (unit C, part 11); idp's provider and registration-flow services read the acting user through `user.ActorService` (unit C, part 12); row 11 done, the machine-client permission SQL moves to the client domain (unit C, part 13); rows 1 (other tables)–10, 12–18, 20–21 left) |
+| Status | 🟨 Partial (row 19 done and raw-SQL growth frozen; row 1 `users` projection gone (ADR-0005 unit A); oauth transactions in ctx, no `WithTx` (unit C, part 1); iam and mfa likewise (unit C, part 2); client likewise (unit C, part 3); event, webhook, branding and federation likewise, `event.Service.Emit` takes no `*gorm.DB` (unit C, part 4); tenant and invite likewise, `TenantSeeder` and `UserProvisioner` take no `*gorm.DB`, invite's `roles` projection removed (unit C, part 5); idp likewise, authn's unused identity-provider port and its adapter deleted (unit C, part 6); notifier, secpolicy, authevent and authn's own repositories likewise (unit C, part 7); the user domain and setup likewise, `WithTx` gone from `internal/` and the `*gorm.DB` port allow-list empty (unit C, part 8); user, tenant and oauth ports split so the owning services satisfy them without forwarding adapters (unit C, part 9); the API-audience rule moves to the client domain and oauth stops reading `apis`/`client_apis` (unit C, part 10); client and iam read the acting user through `user.ActorService`, their `users`/`user_identities` projections gone (unit C, part 11); idp's provider and registration-flow services read the acting user through `user.ActorService` (unit C, part 12); row 11 done, the machine-client permission SQL moves to the client domain (unit C, part 13); row 17 done, the dashboard counts through the owning services (unit C, part 14); rows 1 (other tables)–10, 12–16, 18, 20–21 left) |
 | Type | Architecture · Security-relevant design · Tech debt |
 | Severity | High |
 | Confidence | Confirmed |
@@ -72,7 +72,7 @@ TARGET-ARCHITECTURE R4 + R14.
 | 14 | `internal/invite/service_invite.go:156-188` | raw `registration_flows`, `clients`, `registration_flow_roles`, `user_roles` | ⬜ Todo |
 | 15 | `internal/oauth/service_authorize.go:466,536`, `service_session.go:338`, `service_backchannel_logout.go:76` and the token service's `permissions` read | raw `user_sessions`, `registration_flows`, `clients`, `permissions` | ⬜ Todo |
 | 16 | `internal/authn/service_sms_login.go:351` | raw `sms_config` (notifier's table) | ⬜ Todo |
-| 17 | `internal/dashboard/service.go:51-83` | raw `users`, `auth_events` counts | ⬜ Todo |
+| 17 | `internal/dashboard/service.go:51-83` | raw `users`, `auth_events` counts | ✅ Done (the summary counts through the user, iam, client, idp and authevent services behind `dashboard.StatusCounter` / `AuthEventCounter`; no SQL left in `internal/dashboard`, unit C part 14) |
 | 18 | `internal/platform/email/{email.go:55,63, factory.go:28,38, template.go:99}`, `internal/platform/sms/{factory.go:23,33, template.go:67}` | platform reads `email_config`, `sms_config`, `email_templates`, `sms_templates`, `tenants` | ⬜ Todo |
 | 19 | `internal/oauth/cleanup_runner.go:26-35` | constructs `user`, `notifier`, `invite`, `mfa`, `authn` repositories | ⬜ Todo |
 | 20 | `internal/app/issuer_allowlist.go`, `adapters_oauth_dpop.go` | raw `clients` queries in the composition root | ⬜ Todo |
@@ -318,3 +318,27 @@ Not done, and why:
 - Row 20's `adapters_oauth_dpop.go` (the DPoP requirement read on `clients`) stays. Its query looks a client up by its public identifier before the tenant is known. Moved into `client/repository_client.go`, it becomes a new `TestTenantOwnedRepositoriesUseTenantScope` violation, and that allow-list may not grow. The other route, `ClientRepository.FindByIdentifier`, adds three preload queries to every token request. The lead should choose one: an exemption with the `byPublicID` reason, or the extra queries.
 - Left for the C tail: the other shadow projections (rows 1-9) and repositories (row 10), rows 12-18 and 20, the ARC-002 audit rows, idp's `tenants` read in `Create`, and the `client_uris` decision noted in part 12.
 
+## Fix 2026-12-06
+
+ADR-0005 unit C, part 14 (branch `arc-c-dashboard-counts`): the dashboard summary stops running SQL on six other domains' tables (row 17). Each owning service counts its own rows.
+
+- `internal/dashboard`: `service_dashboard.go` no longer holds a `*gorm.DB`. `deps.go` declares two ports: `StatusCounter` (`CountByStatus(ctx, tenantID, status)`; `""` counts every live row) and `AuthEventCounter` (`CountByEventTypeSince`). `NewService(ServiceDeps)` takes the users, services, clients, identity-providers and roles counters and the auth-event counter. The rules that stay in the dashboard are the same: users are counted in total and per status (active, inactive, suspended, pending); the four resources are counted in total and active, and inactive is total minus active; logins are counted for the last 24 hours.
+- Owners: `user.UserService`, `iam.ServiceService`, `iam.RoleService`, `client.ClientService` and `idp.IdentityProviderService` gain `CountByStatus`. Each calls a new repository method of the same name. `authevent.AuthEventService` (and its no-op) gains `CountByEventTypeSince`, over `AuthEventRepository.CountByEventTypeSince`.
+- `internal/platform/database/count_by_status.go`: `CountByStatus(query, column, status)` adds the optional status filter and counts. All five repository methods use it.
+- `internal/app/app.go`: `dashboard.NewService` takes the five services and the auth-event service instead of `db`.
+- Behaviour: the same counts come back from the same rows. Each query has the same predicates as before:
+  - users: the `user_identities` join, `user_identities.tenant_id`, `COUNT(DISTINCT users.user_id)` and `users.deleted_at IS NULL`;
+  - the four resources: `tenant_id`, `deleted_at IS NULL` and `status`;
+  - auth events: `tenant_id`, `event_type` and `created_at >= now-24h`.
+  The `deleted_at IS NULL` filters now come from GORM's soft-delete scope (every one of these models has `gorm.DeletedAt`). The predicates come out in a different order, which does not change the result. The queries now carry the request ctx, where before they ran on the bare pool handle, so a cancelled request stops counting. The dashboard runs no transaction, so they still run on the pool. The number and order of queries are the same: 5 + 4×2 + 2. No route changes (`route_authz.golden` is identical).
+- Tests:
+  - `TestService_GetSummary_CountsThroughTheOwningServices` and `TestService_GetSummary_ReturnsTheFirstCountError` (8 sub-tests) in `internal/dashboard`;
+  - `Test{User,Service,Role,Client,IdentityProvider}Repository_CountByStatus`, which pin the SQL with and without a status, plus a query error;
+  - `TestAuthEventRepository_CountByEventTypeSince`;
+  - one delegation test per owning service;
+  - `TestAuthEventService_CountByEventTypeSince_AsksTheRepository`;
+  - `TestCountByStatus` (database).
+
+Counts: raw-table allow-list 2 entries shorter (`auth_events in internal/dashboard`, `users in internal/dashboard`). The four resource tables went through `Table(table)` with a variable, which the rule could not see; they are gone too. Adapter lines in `internal/app/adapters_*.go` 2,449 -> 2,449 (no adapter was involved). `TestOneStructPerTable` allow-list unchanged. `WithTx` 0 -> 0. Also removed: the stale R25 entry `internal/app/adapters_oauth_client_perms.go: clientPermissionResolver.ResolvePermissions` in `tests/arch/allowlist_arc016_test.go`. Part 13 deleted that file, so `go test ./tests/arch` failed on `main`.
+
+Left for the C tail: the other shadow projections (rows 1-9) and repositories (row 10); rows 12-16, 18 and 20; the ARC-002 audit rows; idp's `tenants` read in `Create`; the `client_uris` decision noted in part 12.

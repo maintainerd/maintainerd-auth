@@ -126,6 +126,8 @@ type IdentityProviderService interface {
 	Update(ctx context.Context, in IdentityProviderUpdateInput) (*IdentityProviderServiceDataResult, error)
 	SetStatusByUUID(ctx context.Context, idpUUID uuid.UUID, status string, tenantID int64, actorUserUUID uuid.UUID) (*IdentityProviderServiceDataResult, error)
 	DeleteByUUID(ctx context.Context, idpUUID uuid.UUID, tenantID int64, actorUserUUID uuid.UUID) (*IdentityProviderServiceDataResult, error)
+	// CountByStatus counts the tenant's live identity providers; status "" counts them all.
+	CountByStatus(ctx context.Context, tenantID int64, status string) (int64, error)
 }
 
 type identityProviderService struct {
@@ -820,4 +822,8 @@ func toIdpServiceDataResult(idp *IdentityProvider) *IdentityProviderServiceDataR
 	}
 
 	return result
+}
+
+func (s *identityProviderService) CountByStatus(ctx context.Context, tenantID int64, status string) (int64, error) {
+	return s.idpRepo.CountByStatus(ctx, tenantID, status)
 }

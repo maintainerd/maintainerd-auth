@@ -1400,3 +1400,14 @@ func TestNewIdentityProviderService_RequiresAnAuditRecorder(t *testing.T) {
 	_, err := NewIdentityProviderService(IdentityProviderServiceDeps{})
 	require.Error(t, err)
 }
+
+func TestIdentityProviderService_CountByStatus_AsksTheRepository(t *testing.T) {
+	repo := &mockIdentityProviderRepo{countByStatusFn: func(tenantID int64, status string) (int64, error) {
+		assert.Equal(t, int64(9), tenantID)
+		assert.Equal(t, "active", status)
+		return 4, nil
+	}}
+	n, err := (&identityProviderService{idpRepo: repo}).CountByStatus(context.Background(), 9, "active")
+	require.NoError(t, err)
+	assert.Equal(t, int64(4), n)
+}

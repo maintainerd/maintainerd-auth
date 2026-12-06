@@ -47,6 +47,7 @@ type AuthEventRepository interface {
 	DeleteOlderThan(ctx context.Context, cutoff time.Time) (int64, error)
 	DeleteExpiredByAuditConfig(ctx context.Context, now time.Time, defaultRetentionDays int) (int64, error)
 	CountByEventType(ctx context.Context, eventType string, tenantID int64) (int64, error)
+	CountByEventTypeSince(ctx context.Context, eventType string, tenantID int64, since time.Time) (int64, error)
 }
 
 type authEventRepository struct {
@@ -256,6 +257,16 @@ func (r *authEventRepository) CountByEventType(ctx context.Context, eventType st
 	err := r.Conn(ctx).
 		Model(&AuthEvent{}).
 		Where("event_type = ?", eventType).Scopes(database.TenantScope(tenantID)).
+		Count(&count).Error
+	return count, err
+}
+
+// CountByEventTypeSince counts a tenant's events of one type created at or after since.
+func (r *authEventRepository) CountByEventTypeSince(ctx context.Context, eventType string, tenantID int64, since time.Time) (int64, error) {
+	var count int64
+	err := r.Conn(ctx).
+		Model(&AuthEvent{}).
+		Where("event_type = ? AND created_at >= ?", eventType, since).Scopes(database.TenantScope(tenantID)).
 		Count(&count).Error
 	return count, err
 }

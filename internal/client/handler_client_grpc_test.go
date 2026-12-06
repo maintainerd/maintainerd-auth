@@ -1274,3 +1274,7 @@ func (m *testClientService) RemoveClientRole(context.Context, uuid.UUID, uuid.UU
 func (m *testClientService) ListClientRoles(context.Context, uuid.UUID, int64) ([]ClientRole, error) {
 	return nil, nil
 }
+
+func (m *testClientService) CountByStatus(context.Context, int64, string) (int64, error) {
+	return 0, nil
+}

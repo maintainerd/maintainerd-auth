@@ -78,6 +78,9 @@ type UserRepository interface {
 	// live in user_otps (channel='email_change'); only the final apply remains here.
 	UpdateEmail(ctx context.Context, userUUID uuid.UUID, email string) error
 	UpdateUsername(ctx context.Context, userUUID uuid.UUID, username string) error
+	// CountByStatus counts the users with an identity in the tenant, each once
+	// however many identities it holds there; status "" counts them all.
+	CountByStatus(ctx context.Context, tenantID int64, status string) (int64, error)
 }
 
 type userRepository struct {
@@ -417,4 +420,12 @@ func (r *userRepository) FindPaginated(ctx context.Context, filter UserRepositor
 	// show totals. A keyset version ignored `page` (no caller ever sent a
 	// cursor), so every request returned the first page with total 0 (IDP-023).
 	return database.PaginateQuery[User](query, filter.Page, filter.Limit)
+}
+
+func (r *userRepository) CountByStatus(ctx context.Context, tenantID int64, status string) (int64, error) {
+	q := r.Conn(ctx).Model(&User{}).
+		Joins("JOIN user_identities ON users.user_id = user_identities.user_id").
+		Scopes(database.TenantScopeOn("user_identities", tenantID)).
+		Distinct("users.user_id")
+	return database.CountByStatus(q, "users.status", status)
 }

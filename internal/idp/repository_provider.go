@@ -95,6 +95,8 @@ type IdentityProviderRepository interface {
 	// FindAllByTenantID returns every provider configured for a tenant.
 	FindAllByTenantID(ctx context.Context, tenantID int64) ([]IdentityProvider, error)
 	FindPaginated(ctx context.Context, filter IdentityProviderRepositoryGetFilter) (*PaginationResult[IdentityProvider], error)
+	// CountByStatus counts the tenant's live identity providers; status "" counts them all.
+	CountByStatus(ctx context.Context, tenantID int64, status string) (int64, error)
 }
 
 type identityProviderRepository struct {
@@ -265,4 +267,8 @@ func (r *identityProviderRepository) FindAllByTenantID(ctx context.Context, tena
 		Where("deleted_at IS NULL").Scopes(database.TenantScope(tenantID)).
 		Find(&idps).Error
 	return idps, err
+}
+
+func (r *identityProviderRepository) CountByStatus(ctx context.Context, tenantID int64, status string) (int64, error) {
+	return database.CountByStatus(r.Conn(ctx).Model(&IdentityProvider{}).Scopes(database.TenantScope(tenantID)), "status", status)
 }

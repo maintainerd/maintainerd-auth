@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (user handler repositories, the webhook endpoint-cap middleware, SAML *http.Request, relation names, app-built webhook handlers still open) |
+| Status | 🟨 Partial (row 11, dashboard raw SQL, done; user handler repositories, the webhook endpoint-cap middleware, SAML *http.Request, the CORS resolver on `*gorm.DB`, relation names, app-built webhook handlers still open) |
 | Type | Architecture · Consistency · Testability |
 | Severity | Medium |
 | Confidence | Confirmed |
@@ -60,7 +60,7 @@ TARGET-ARCHITECTURE R6, R7, R1.
 | 8 | `internal/webhook/handler_replay.go:21,60-73,121,133` | middleware + handler over repositories | 🟨 Partial (handler done; `RateLimitAndCapMiddleware` still counts through the repository) |
 | 9 | `internal/webhook/handler_subscription.go:16-25` | three repositories (one is `event.EventTypeRepository`) in handler | ✅ Done |
 | 10 | `internal/event/service_management.go:228-427` | HTTP handler + DTOs in a service file; imports chi + response (depguard) | ⬜ Todo |
-| 11 | `internal/dashboard/service.go:14-83`, `handler.go` | service = raw SQL over `*gorm.DB`, constructed by transport | ⬜ Todo |
+| 11 | `internal/dashboard/service.go:14-83`, `handler.go` | service = raw SQL over `*gorm.DB`, constructed by transport | ✅ Done (the service holds no `*gorm.DB`: it counts through the owning services' `CountByStatus` / `CountByEventTypeSince`, and `internal/app` builds it; ARC-004 unit C part 14) |
 | 12 | `internal/idp/service_saml.go:113`, `service_saml_slo.go:212`, `service_federation.go:214,234` | service API takes `*http.Request` | ⬜ Todo |
 | 13 | `internal/client/cors_origins.go:82-94` | `*gorm.DB` queried outside a repository (built in `app/services.go:254`) | ⬜ Todo |
 | 14 | 89 call sites passing relation names (e.g. `h.userRepo.FindByUUID(userUUID, "UserIdentities")`) | persistence detail chosen by callers, including handlers | ⬜ Todo |
@@ -97,5 +97,17 @@ Branch `arc-b-audit-in-tx` (with ARC-002 row 14). Row 9 is done and row 8 is par
 - Left on row 8: `RateLimitAndCapMiddleware` still counts endpoints through the repository. Row 17 (the composition root builds the two webhook handlers) is still open.
 
 **Tests:** `tests/arch` `TestHandlersHoldNoRepositories` allow-list −5. The webhook handler tests run over the real services; new service tests in `internal/webhook/audit_subscription_test.go`.
+
+**DB:** none
+
+## Fix 2026-12-06
+Branch `arc-c-dashboard-counts` (with ARC-004 row 17). Row 11 is done.
+- `dashboard.Service` no longer holds a `*gorm.DB` or runs SQL. It counts through two ports in `internal/dashboard/deps.go`:
+  - `StatusCounter`, served by the user, iam (services and roles), client and idp services;
+  - `AuthEventCounter`, served by `authevent.AuthEventService`.
+  Each owning repository holds its own query. The response, status codes and route are unchanged.
+- Still open: rows 2–6, 8 (the endpoint-cap middleware), 12–14, 17 and 18.
+
+**Tests:** `internal/dashboard/service_dashboard_test.go` (new). The repository and service tests are listed in ARC-004's Fix of the same date.
 
 **DB:** none

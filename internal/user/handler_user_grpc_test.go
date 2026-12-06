@@ -1102,3 +1102,5 @@ func TestUserGRPCHandler_ValidatesLikeREST(t *testing.T) {
 		}
 	})
 }
+
+func (m *testUserService) CountByStatus(context.Context, int64, string) (int64, error) { return 0, nil }

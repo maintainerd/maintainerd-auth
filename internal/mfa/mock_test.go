@@ -90,6 +90,9 @@ func (m *mockAuthEventService) FindByUUID(context.Context, int64, uuid.UUID) (*a
 	return nil, nil
 }
 
+func (m *mockAuthEventService) CountByEventTypeSince(context.Context, string, int64, time.Time) (int64, error) {
+	return 0, nil
+}
 func (m *mockAuthEventService) CountByEventType(context.Context, string, int64) (int64, error) {
 	return 0, nil
 }

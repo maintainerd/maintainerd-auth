@@ -3,7 +3,6 @@ package arch
 // rawTableAllowList is today's raw `.Table("x")` use, owners included. It may
 // only shrink (ARC-004).
 var rawTableAllowList = []string{
-	"auth_events in internal/dashboard",
 	"branding in internal/branding",
 	"clients in internal/app",
 	"clients in internal/invite",
@@ -44,6 +43,5 @@ var rawTableAllowList = []string{
 	"user_sessions in internal/oauth",
 	"user_sessions in internal/user",
 	"users in internal/app",
-	"users in internal/dashboard",
 	"webhook_endpoint_events in internal/webhook",
 }

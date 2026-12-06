@@ -436,6 +436,7 @@ type mockClientRepo struct {
 	createOrUpdateFn                    func(*Client) (*Client, error)
 	updateByUUIDFn                      func(any, any) (*Client, error)
 	deleteByUUIDFn                      func(any) error
+	countByStatusFn                     func(tenantID int64, status string) (int64, error)
 }
 
 func (m *mockClientRepo) Create(_ context.Context, e *Client) (*Client, error) {
@@ -866,4 +867,12 @@ func (m *mockClientRoleRepo) FindInheritedPermissionNames(_ context.Context, cli
 		return m.findInheritedPermissionNamesFn(clientID, audience)
 	}
 	return nil, nil
+}
+
+func (m *mockClientRepo) CountByStatus(_ context.Context, tenantID int64, status string) (int64, error) {
+	return m.countByStatusFn(tenantID, status)
+}
+
+func (m *mockClientService) CountByStatus(context.Context, int64, string) (int64, error) {
+	return 0, nil
 }

@@ -225,6 +225,8 @@ type ClientService interface {
 	AssignClientRole(ctx context.Context, ClientUUID uuid.UUID, roleUUID uuid.UUID, tenantID int64, actorUserUUID uuid.UUID) (*ClientRole, error)
 	RemoveClientRole(ctx context.Context, ClientUUID uuid.UUID, roleUUID uuid.UUID, tenantID int64, actorUserUUID uuid.UUID) error
 	ListClientRoles(ctx context.Context, ClientUUID uuid.UUID, tenantID int64) ([]ClientRole, error)
+	// CountByStatus counts the tenant's live clients; status "" counts them all.
+	CountByStatus(ctx context.Context, tenantID int64, status string) (int64, error)
 }
 
 var (
@@ -1349,3 +1351,7 @@ func assertClientUnchangedSince(client *Client, expectedUpdatedAt *time.Time) er
 // ──────────────────────────────────────────────────────────────────────────────
 // Client role assignment
 // ──────────────────────────────────────────────────────────────────────────────
+
+func (s *clientService) CountByStatus(ctx context.Context, tenantID int64, status string) (int64, error) {
+	return s.clientRepo.CountByStatus(ctx, tenantID, status)
+}

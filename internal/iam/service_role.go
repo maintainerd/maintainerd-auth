@@ -122,6 +122,8 @@ type RoleService interface {
 	ListPolicies(ctx context.Context, roleUUID uuid.UUID, tenantID int64) ([]PolicyServiceDataResult, error)
 	// ListRolesByPolicy lists the roles of tenantID a policy is attached to (UIX-007).
 	ListRolesByPolicy(ctx context.Context, policyUUID uuid.UUID, tenantID int64) ([]RoleServiceDataResult, error)
+	// CountByStatus counts the tenant's live roles; status "" counts them all.
+	CountByStatus(ctx context.Context, tenantID int64, status string) (int64, error)
 }
 
 type roleService struct {
@@ -1125,4 +1127,8 @@ func validateActorTenant(ctx context.Context, actor *shared.ActorRef, target *Te
 		return nil
 	}
 	return ValidateTenantAccess(actor, target)
+}
+
+func (s *roleService) CountByStatus(ctx context.Context, tenantID int64, status string) (int64, error) {
+	return s.roleRepo.CountByStatus(ctx, tenantID, status)
 }

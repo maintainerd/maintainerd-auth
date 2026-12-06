@@ -78,6 +78,9 @@ type AuthEventService interface {
 	// drain. Auth events are deliberately NOT fanned out to webhooks — they are
 	// not integration events (see the event catalog).
 	Shutdown()
+
+	// CountByEventTypeSince counts a tenant's events of one type created at or after since.
+	CountByEventTypeSince(ctx context.Context, eventType string, tenantID int64, since time.Time) (int64, error)
 }
 
 type authEventService struct {
@@ -110,6 +113,9 @@ func (noopAuthEventService) FindPaginated(_ context.Context, _ AuthEventReposito
 }
 func (noopAuthEventService) FindByUUID(_ context.Context, _ int64, _ uuid.UUID) (*AuthEventServiceDataResult, error) {
 	return nil, nil
+}
+func (noopAuthEventService) CountByEventTypeSince(_ context.Context, _ string, _ int64, _ time.Time) (int64, error) {
+	return 0, nil
 }
 func (noopAuthEventService) CountByEventType(_ context.Context, _ string, _ int64) (int64, error) {
 	return 0, nil
@@ -464,4 +470,8 @@ func toAuthEventServiceDataResult(e *AuthEvent) AuthEventServiceDataResult {
 		Metadata:      e.Metadata,
 		CreatedAt:     e.CreatedAt,
 	}
+}
+
+func (s *authEventService) CountByEventTypeSince(ctx context.Context, eventType string, tenantID int64, since time.Time) (int64, error) {
+	return s.authEventRepo.CountByEventTypeSince(ctx, eventType, tenantID, since)
 }

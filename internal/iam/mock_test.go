@@ -375,6 +375,7 @@ type mockRoleRepo struct {
 	createOrUpdateFn             func(*Role) (*Role, error)
 	updateByIDFn                 func(id, data any) (*Role, error)
 	deleteByUUIDFn               func(any) error
+	countByStatusFn              func(tenantID int64, status string) (int64, error)
 }
 
 func (m *mockRoleRepo) FindByUUID(_ context.Context, id any, p ...string) (*Role, error) {
@@ -518,6 +519,7 @@ type mockServiceRepo struct {
 	createOrUpdateFn            func(*Service) (*Service, error)
 	updateByIDFn                func(id, data any) (*Service, error)
 	deleteByUUIDFn              func(any) error
+	countByStatusFn             func(tenantID int64, status string) (int64, error)
 }
 
 func (m *mockServiceRepo) FindByUUID(_ context.Context, id any, p ...string) (*Service, error) {
@@ -1115,3 +1117,17 @@ type recordingAuthzInvalidator struct {
 }
 
 func (r *recordingAuthzInvalidator) InvalidatePolicySets(context.Context) { r.policySets++ }
+
+func (m *mockServiceRepo) CountByStatus(_ context.Context, tenantID int64, status string) (int64, error) {
+	return m.countByStatusFn(tenantID, status)
+}
+
+func (m *mockRoleService) CountByStatus(context.Context, int64, string) (int64, error) { return 0, nil }
+
+func (m *mockServiceService) CountByStatus(context.Context, int64, string) (int64, error) {
+	return 0, nil
+}
+
+func (m *mockRoleRepo) CountByStatus(_ context.Context, tenantID int64, status string) (int64, error) {
+	return m.countByStatusFn(tenantID, status)
+}

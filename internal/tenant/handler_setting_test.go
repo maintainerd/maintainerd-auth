@@ -40,6 +40,9 @@ func (m *mockAuthEventService) FindPaginated(_ context.Context, _ authevent.Auth
 func (m *mockAuthEventService) FindByUUID(_ context.Context, _ int64, _ uuid.UUID) (*authevent.AuthEventServiceDataResult, error) {
 	return nil, nil
 }
+func (m *mockAuthEventService) CountByEventTypeSince(context.Context, string, int64, time.Time) (int64, error) {
+	return 0, nil
+}
 func (m *mockAuthEventService) CountByEventType(_ context.Context, _ string, _ int64) (int64, error) {
 	return 0, nil
 }

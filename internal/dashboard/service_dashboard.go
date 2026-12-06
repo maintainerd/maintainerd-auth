@@ -2,104 +2,107 @@ package dashboard
 
 import (
 	"context"
-	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"time"
 
-	"gorm.io/gorm"
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
+)
+
+// The auth-event types the summary counts (authevent.AuthEventTypeLogin*).
+const (
+	eventTypeLoginSuccess = "authn_login_success"
+	eventTypeLoginFail    = "authn_login_fail"
 )
 
 type Service interface {
 	GetSummary(ctx context.Context, tenantID int64) (*SummaryResponseDTO, error)
 }
 
-type service struct {
-	db *gorm.DB
+// ServiceDeps are the owning services the summary counts through (ADR-0005).
+type ServiceDeps struct {
+	Users             StatusCounter
+	Services          StatusCounter
+	Clients           StatusCounter
+	IdentityProviders StatusCounter
+	Roles             StatusCounter
+	AuthEvents        AuthEventCounter
 }
 
-func NewService(db *gorm.DB) Service {
-	return &service{db: db}
+type service struct {
+	deps ServiceDeps
+}
+
+func NewService(deps ServiceDeps) Service {
+	return &service{deps: deps}
 }
 
 func (s *service) GetSummary(ctx context.Context, tenantID int64) (*SummaryResponseDTO, error) {
 	var summary SummaryResponseDTO
 
-	if err := s.countUsers(tenantID, &summary.Users); err != nil {
+	if err := s.countUsers(ctx, tenantID, &summary.Users); err != nil {
 		return nil, err
 	}
-	if err := s.countResource("services", tenantID, &summary.Services); err != nil {
-		return nil, err
+	resources := []struct {
+		counter StatusCounter
+		out     *ResourceCount
+	}{
+		{s.deps.Services, &summary.Services},
+		{s.deps.Clients, &summary.Clients},
+		{s.deps.IdentityProviders, &summary.IdentityProviders},
+		{s.deps.Roles, &summary.Roles},
 	}
-	if err := s.countResource("clients", tenantID, &summary.Clients); err != nil {
-		return nil, err
+	for _, r := range resources {
+		if err := countResource(ctx, r.counter, tenantID, r.out); err != nil {
+			return nil, err
+		}
 	}
-	if err := s.countResource("identity_providers", tenantID, &summary.IdentityProviders); err != nil {
-		return nil, err
-	}
-	if err := s.countResource("roles", tenantID, &summary.Roles); err != nil {
-		return nil, err
-	}
-	if err := s.countAuthEvents(tenantID, &summary); err != nil {
+	if err := s.countAuthEvents(ctx, tenantID, &summary); err != nil {
 		return nil, err
 	}
 
 	return &summary, nil
 }
 
-func (s *service) countUsers(tenantID int64, out *UserCount) error {
-	// DISTINCT: a user holding identities under several providers (the built-in
-	// one plus a federated one, say) matches the join once per identity and
-	// would otherwise be counted repeatedly.
-	base := s.db.Table("users").
-		Joins("JOIN user_identities ON users.user_id = user_identities.user_id").
-		Where("user_identities.tenant_id = ?", tenantID).
-		Where("users.deleted_at IS NULL").
-		Distinct("users.user_id")
-
-	if err := base.Session(&gorm.Session{}).Count(&out.Total).Error; err != nil {
-		return err
+func (s *service) countUsers(ctx context.Context, tenantID int64, out *UserCount) error {
+	counts := []struct {
+		status string
+		out    *int64
+	}{
+		{"", &out.Total},
+		{shared.StatusActive, &out.Active},
+		{shared.StatusInactive, &out.Inactive},
+		{shared.StatusSuspended, &out.Suspended},
+		{shared.StatusPending, &out.Pending},
 	}
-	if err := base.Session(&gorm.Session{}).Where("users.status = ?", shared.StatusActive).Count(&out.Active).Error; err != nil {
-		return err
-	}
-	if err := base.Session(&gorm.Session{}).Where("users.status = ?", shared.StatusInactive).Count(&out.Inactive).Error; err != nil {
-		return err
-	}
-	if err := base.Session(&gorm.Session{}).Where("users.status = ?", shared.StatusSuspended).Count(&out.Suspended).Error; err != nil {
-		return err
-	}
-	if err := base.Session(&gorm.Session{}).Where("users.status = ?", shared.StatusPending).Count(&out.Pending).Error; err != nil {
-		return err
+	for _, c := range counts {
+		n, err := s.deps.Users.CountByStatus(ctx, tenantID, c.status)
+		if err != nil {
+			return err
+		}
+		*c.out = n
 	}
 	return nil
 }
 
-func (s *service) countResource(table string, tenantID int64, out *ResourceCount) error {
-	base := s.db.Table(table).
-		Where("tenant_id = ?", tenantID).
-		Where("deleted_at IS NULL")
-
-	if err := base.Session(&gorm.Session{}).Count(&out.Total).Error; err != nil {
+func countResource(ctx context.Context, counter StatusCounter, tenantID int64, out *ResourceCount) error {
+	total, err := counter.CountByStatus(ctx, tenantID, "")
+	if err != nil {
 		return err
 	}
-	if err := base.Session(&gorm.Session{}).Where("status = ?", shared.StatusActive).Count(&out.Active).Error; err != nil {
+	active, err := counter.CountByStatus(ctx, tenantID, shared.StatusActive)
+	if err != nil {
 		return err
 	}
-	out.Inactive = out.Total - out.Active
+	out.Total, out.Active, out.Inactive = total, active, total-active
 	return nil
 }
 
-func (s *service) countAuthEvents(tenantID int64, out *SummaryResponseDTO) error {
+func (s *service) countAuthEvents(ctx context.Context, tenantID int64, out *SummaryResponseDTO) error {
 	since := time.Now().Add(-24 * time.Hour)
 
-	if err := s.db.Table("auth_events").
-		Where("tenant_id = ? AND event_type = ? AND created_at >= ?", tenantID, "authn_login_success", since).
-		Count(&out.RecentLogins24h).Error; err != nil {
+	var err error
+	if out.RecentLogins24h, err = s.deps.AuthEvents.CountByEventTypeSince(ctx, eventTypeLoginSuccess, tenantID, since); err != nil {
 		return err
 	}
-	if err := s.db.Table("auth_events").
-		Where("tenant_id = ? AND event_type = ? AND created_at >= ?", tenantID, "authn_login_fail", since).
-		Count(&out.FailedLogins24h).Error; err != nil {
-		return err
-	}
-	return nil
+	out.FailedLogins24h, err = s.deps.AuthEvents.CountByEventTypeSince(ctx, eventTypeLoginFail, tenantID, since)
+	return err
 }

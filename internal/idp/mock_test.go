@@ -228,6 +228,7 @@ type mockIdentityProviderRepo struct {
 	createOrUpdateFn          func(*IdentityProvider) (*IdentityProvider, error)
 	deleteByUUIDFn            func(any) error
 	updateByIDFn              func(id, data any) (*IdentityProvider, error)
+	countByStatusFn           func(tenantID int64, status string) (int64, error)
 }
 
 func (m *mockIdentityProviderRepo) FindByUUID(_ context.Context, id any, p ...string) (*IdentityProvider, error) {
@@ -818,3 +819,11 @@ func (m *mockAccessTokenMinter) MintAccessToken(ctx context.Context, req jwt.Acc
 // testMinter is the minter every federationService under test is built with;
 // stubFederationTokenHooks and captureFederationTokens swap its mintFn.
 var testMinter = &mockAccessTokenMinter{}
+
+func (m *mockIdentityProviderService) CountByStatus(context.Context, int64, string) (int64, error) {
+	return 0, nil
+}
+
+func (m *mockIdentityProviderRepo) CountByStatus(_ context.Context, tenantID int64, status string) (int64, error) {
+	return m.countByStatusFn(tenantID, status)
+}

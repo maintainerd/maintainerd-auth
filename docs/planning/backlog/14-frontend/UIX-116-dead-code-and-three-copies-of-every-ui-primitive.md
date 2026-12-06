@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (consuming `@maintainerd/ui` for the duplicated primitives is UIX-210; `knip` in CI is UIX-015, skipped) |
+| Status | 🟨 Partial (identity's `components/ui` keeps three files 0.1.0 does not export: app-splash, route-progress, skeleton-patterns — needs a package release, UIX-210) |
 | Type | Hygiene / Consistency |
 | Severity | Low |
 | Confidence | Confirmed (grep and diff) |
@@ -32,3 +32,9 @@ Duplication: `components/ui/{button,card,input,label,select}.tsx` and `form/Form
 
 ## Related
 HYG-006, `a2bb0279`, UIX-110, UIX-111, UIX-210 (both apps consume maintainerd-ui).
+
+## Fix 2026-12-06
+Identity and the console consume `@maintainerd/maintainerd-ui` 0.1.0 (see UIX-210 Fix 2026-12-06). Identity's `components/ui` primitives (button, card, dialog, dropdown-menu, field, input, label, select, separator, skeleton), its `FieldShell`/`fieldControl` scaffold and `lib/utils` are deleted and imported from the package.
+
+- knip runs in `npm run lint`, which CI runs on every PR, and reports nothing in either app.
+- Left: `components/ui/app-splash.tsx`, `route-progress.tsx` and `skeleton-patterns.tsx` are the package's files with translated labels; 0.1.0 does not export them. They carry `shortcut:` comments. `BrandLockup`, `StatusMessage`, the step-up dialog and the error boundary have no package counterpart yet and stay app components.

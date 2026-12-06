@@ -175,8 +175,8 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [11-testing](11-testing/README.md) | 10 | 8 | 8 | 2 | 28 | 21/28 | 0 |
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 4 | 6 | 6/6 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 12 | 7 | 22 | 22/22 | 0 |
-| [14-frontend](14-frontend/README.md) | 0 | 7 | 30 | 13 | 50 | 46/50 | 1 |
-| **Total** | **16** | **76** | **171** | **92** | **355** | **324/355** | **29** |
+| [14-frontend](14-frontend/README.md) | 0 | 7 | 30 | 14 | 51 | 46/51 | 0 |
+| **Total** | **16** | **76** | **171** | **93** | **356** | **324/356** | **28** |
 
 ### All tickets (most severe first)
 
@@ -469,7 +469,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [UIX-204](14-frontend/UIX-204-identity-contrast-color-picks-dark-text-on-brand-blue.md) | 14-frontend | 🟡 Medium | Bug | Identity's `contrastColor()` divides by the wrong constant and picks near-black text on the brand blue (3.45:1) | Confirmed |
 | ✅ Done | [UIX-205](14-frontend/UIX-205-one-dark-mode.md) | 14-frontend | 🟡 Medium | Design system | Two unrelated dark palettes, a `.dark` class nothing sets, and a seeded dark theme with white-on-blue buttons at 3.68:1 | Confirmed |
 | ✅ Done | [UIX-208](14-frontend/UIX-208-one-loading-language-owned-by-maintainerd-ui.md) | 14-frontend | 🟡 Medium | Design system | The two apps load like two products; define one four-tier loading language (boot, route, section, inline) owned by `@maintainerd/ui` | Confirmed |
-| ⬜ Todo | [UIX-210](14-frontend/UIX-210-both-auth-apps-consume-maintainerd-ui.md) | 14-frontend | 🟡 Medium | Design change | Neither auth app uses `@maintainerd/ui`; the console carries 24 primitive copies and the brand CSS, identity a forked 520-line brand layer, and five repos copy the token block | Confirmed |
+| 🟨 Partial | [UIX-210](14-frontend/UIX-210-both-auth-apps-consume-maintainerd-ui.md) | 14-frontend | 🟡 Medium | Design change | Neither auth app uses `@maintainerd/ui`; the console carries 24 primitive copies and the brand CSS, identity a forked 520-line brand layer, and five repos copy the token block | Confirmed |
 | ✅ Done | [ARC-018](10-architecture-consistency/ARC-018-dead-code-and-suppressed-unused-warnings.md) | 10-architecture-consistency | ⚪ Low | Tech debt | Dead code — 75 unreachable functions (excluding build-tagged webui) and 9 `lint:ignore U1000` suppressions, including an unwired OIDC back-channel logout sender | Confirmed |
 | 🟨 Partial | [ARC-019](10-architecture-consistency/ARC-019-file-role-naming-and-test-layout-drift.md) | 10-architecture-consistency | ⚪ Low | Consistency | File-role, naming and test-layout conventions drift package by package | Confirmed |
 | 🔁 Duplicate | [ARC-020](10-architecture-consistency/ARC-020-config-reads-and-magic-strings-deep-in-domain-code.md) | 10-architecture-consistency | ⚪ Low | Consistency | Configuration is read from globals and env deep inside domain code, and magic strings stand in for constants | Confirmed |
@@ -560,7 +560,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [UIX-021](14-frontend/UIX-021-dcr-clients-and-deleted-users-are-invisible-in-the-console.md) | 14-frontend | ⚪ Low | Parity | Dynamically registered clients look like hand-made ones, and soft-deleted users (now erasable) cannot be found | Confirmed |
 | ✅ Done | [UIX-114](14-frontend/UIX-114-url-storage-and-in-page-credential-hygiene.md) | 14-frontend | ⚪ Low | Security | URL, storage and in-page credential hygiene | Confirmed |
 | ✅ Done | [UIX-115](14-frontend/UIX-115-account-area-parity-consents-deletion-sessions-layouts.md) | 14-frontend | ⚪ Low | Parity / UX | Account area parity: consent records, account deletion, "sign out other devices", re-auth return path, and layouts | Confirmed |
-| 🔁 Duplicate | [UIX-116](14-frontend/UIX-116-dead-code-and-three-copies-of-every-ui-primitive.md) | 14-frontend | ⚪ Low | Hygiene / Consistency | Dead code, stale console endpoints, and three copies of every UI primitive | Confirmed |
+| 🟨 Partial | [UIX-116](14-frontend/UIX-116-dead-code-and-three-copies-of-every-ui-primitive.md) | 14-frontend | ⚪ Low | Hygiene / Consistency | Dead code, stale console endpoints, and three copies of every UI primitive | Confirmed |
 | ✅ Done | [UIX-117](14-frontend/UIX-117-identity-app-is-not-i18n-ready.md) | 14-frontend | ⚪ Low | Enhancement | The identity app is not i18n-ready: inline English strings, `ui_locales` ignored, locale-less dates | Confirmed |
 | ✅ Done | [UIX-206](14-frontend/UIX-206-component-states-radius-shadow-and-table-refinements.md) | 14-frontend | ⚪ Low | Design system | Refine component states, radius, shadows and table header hierarchy without changing shapes or sizes | Confirmed |
 | ✅ Done | [UIX-207](14-frontend/UIX-207-busy-button-label-typo-and-icons-spun-as-spinners.md) | 14-frontend | ⚪ Low | Bug | Busy buttons read "Saveing Changes...", "Updateing Client..." and "Createing…", and three dialogs spin the action icon instead of a spinner | Confirmed |

@@ -7,6 +7,7 @@ import (
 	"log/slog"
 
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/telemetry"
@@ -130,8 +131,9 @@ func (l *managementAuditLogger) Log(ctx context.Context, entry LogEntry) error {
 		)
 		return err
 	}
-	// Tells the backstop (Backstop) that this request has its own audit row.
-	middleware.AuditTrailFromContext(ctx).MarkWritten()
+	// Tells the backstops (Backstop, the gRPC interceptor) that this request has
+	// its own audit row, once that row has committed with the change it records.
+	database.AfterCommit(ctx, middleware.AuditTrailFromContext(ctx).MarkWritten)
 
 	span.SetStatus(codes.Ok, "")
 	return nil

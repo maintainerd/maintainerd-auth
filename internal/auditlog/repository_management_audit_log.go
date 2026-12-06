@@ -27,8 +27,13 @@ func NewManagementAuditLogRepository(db *gorm.DB) ManagementAuditLogRepository {
 	}
 }
 
+// Create joins the business transaction ctx carries (database.RunInTx), so
+// the row commits or rolls back with the change it records (R17). It writes in
+// a savepoint there: a failed audit insert must not abort that transaction.
 func (r *managementAuditLogRepository) Create(ctx context.Context, record *ManagementAuditLog) error {
-	return r.DB().WithContext(ctx).Create(record).Error
+	return r.Conn(ctx).Transaction(func(tx *gorm.DB) error {
+		return tx.Create(record).Error
+	})
 }
 
 func withActorLabels(query *gorm.DB) *gorm.DB {

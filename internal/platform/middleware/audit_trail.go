@@ -16,6 +16,15 @@ type AuditTrail struct {
 	auth    *authctx.AuthContext
 	written bool
 	target  int64
+	caller  *AuditCaller
+}
+
+// AuditCaller names a caller that has no user actor (a gRPC service principal
+// or a setup-window peer), so a service's own audit row still says who called.
+type AuditCaller struct {
+	Transport string `json:"transport"`
+	Method    string `json:"method"`
+	Principal string `json:"principal"`
 }
 
 type auditTrailKey struct{}
@@ -85,4 +94,24 @@ func (t *AuditTrail) Target() int64 {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	return t.target
+}
+
+// SetCaller records the non-user caller of the request.
+func (t *AuditTrail) SetCaller(c AuditCaller) {
+	if t == nil {
+		return
+	}
+	t.mu.Lock()
+	t.caller = &c
+	t.mu.Unlock()
+}
+
+// Caller returns the non-user caller of the request, or nil.
+func (t *AuditTrail) Caller() *AuditCaller {
+	if t == nil {
+		return nil
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.caller
 }

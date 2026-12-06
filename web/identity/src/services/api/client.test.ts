@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AxiosError, type AxiosAdapter, type InternalAxiosRequestConfig } from 'axios'
 import { ApiError, axiosInstance, get, setLimitRedirectHandler } from './client'
 import { registerStepUpHandler } from './stepUp'
+import { API_ENDPOINTS } from './config'
 
 function failWith(status: number, data: unknown, headers: Record<string, string> = {}): AxiosAdapter {
   return async (config: InternalAxiosRequestConfig) => {
@@ -121,5 +122,76 @@ describe('API error model', () => {
       axiosInstance.defaults.adapter = original
       unregister()
     }
+  })
+
+  // TST-022 case 12 (client.ts at 90 %): the remaining branches of the error model.
+  it.each([
+    [400, 'The request was invalid. Please check your input and try again.'],
+    [401, 'Your session has expired or your credentials are invalid. Please sign in again.'],
+    [403, "You don't have permission to perform this action."],
+    [404, 'The requested resource could not be found.'],
+    [409, 'This action conflicts with the current state. Please refresh and try again.'],
+    [422, 'Some of the information provided is invalid. Please review and try again.'],
+    [418, 'Something went wrong. Please try again.'],
+  ])('a %i with no message reads as its status sentence', async (status, sentence) => {
+    // The sign-in endpoint, so a 401 does not try a refresh over the network.
+    const err = await get<never>(API_ENDPOINTS.AUTH.LOGIN, { adapter: failWith(status, { success: false }) }).catch((e: unknown) => e as ApiError)
+    expect(err.status).toBe(status)
+    expect(err.message).toBe(sentence)
+  })
+
+  it('429 with an HTTP-date Retry-After waits until that date; an unreadable one is ignored', async () => {
+    vi.useFakeTimers({ now: new Date('2026-12-06T10:00:00Z'), toFake: ['Date'] })
+    try {
+      const dated = await failure(429, {}, { 'retry-after': 'Sun, 06 Dec 2026 10:01:30 GMT' })
+      expect(dated.retryAfter).toBe(90)
+      expect(dated.message).toBe('Too many attempts. Wait 90 seconds and try again.')
+      const past = await failure(429, {}, { 'retry-after': 'Sun, 06 Dec 2026 09:00:00 GMT' })
+      expect(past.retryAfter).toBe(0)
+    } finally {
+      vi.useRealTimers()
+    }
+    const unreadable = await failure(429, {}, { 'retry-after': 'soon' })
+    expect(unreadable.retryAfter).toBeUndefined()
+    expect(unreadable.message).toBe('Too many attempts. Wait a short while and try again.')
+  })
+
+  it('503 maintenance_mode goes to the maintenance page with the server sentence; another 503 does not', async () => {
+    const handler = vi.fn()
+    setLimitRedirectHandler(handler)
+    const err = await failure(503, { success: false, error: 'Back at noon.', code: 'maintenance_mode' })
+    expect(err).toMatchObject({ status: 503, code: 'maintenance_mode', message: 'Back at noon.' })
+    expect(handler).toHaveBeenCalledWith('maintenance')
+
+    handler.mockClear()
+    const plain = await failure(503, { success: false, error: 'Upstream down.' })
+    expect(plain.message).toBe('Upstream down.')
+    expect(handler).not.toHaveBeenCalled()
+  })
+
+  it('a cancelled step-up surfaces the original 403 without a retry', async () => {
+    const unregister = registerStepUpHandler(async () => { throw new Error('cancelled') })
+    let calls = 0
+    const adapter: AxiosAdapter = async (config) => {
+      calls++
+      throw new AxiosError('step up', 'ERR_BAD_RESPONSE', config, null, { status: 403, statusText: '', data: { success: false, error: 'Step-up required', code: 'step_up_required' }, headers: {}, config })
+    }
+    try {
+      const err = await get<never>('/account/sessions', { adapter }).catch((e: unknown) => e as ApiError)
+      expect(err).toMatchObject({ status: 403, code: 'step_up_required', message: 'Step-up required' })
+      expect(calls).toBe(1)
+    } finally {
+      unregister()
+    }
+  })
+
+  it.each([
+    ['a timeout', new AxiosError('timeout of 1ms exceeded', 'ECONNABORTED', undefined, {}), { status: 408, code: 'TIMEOUT', message: 'Request timeout' }],
+    ['no response', new AxiosError('Network Error', 'ERR_NETWORK', undefined, {}), { status: 0, code: 'NETWORK_ERROR', message: 'Network Error' }],
+    ['a request that never left', new AxiosError(''), { status: 0, code: 'UNKNOWN_ERROR', message: 'Unknown error occurred' }],
+  ])('%s becomes a typed ApiError', async (_name, thrown, expected) => {
+    const err = await get<never>('/account', { adapter: async () => { throw thrown } }).catch((e: unknown) => e as ApiError)
+    expect(err).toBeInstanceOf(ApiError)
+    expect(err).toMatchObject(expected)
   })
 })

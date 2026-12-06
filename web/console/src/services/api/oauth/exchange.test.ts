@@ -74,4 +74,23 @@ describe('exchangeAuthorizationCode', () => {
     expect(error.status).toBe(0)
     expect(error.code).toBe('NETWORK_ERROR')
   })
+
+  // TST-022 case 10: whatever the token endpoint returns in the body, no token
+  // reaches script-readable storage; the only thing kept is the client marker.
+  it('never writes token material to localStorage, sessionStorage or a script cookie', async () => {
+    localStorage.clear()
+    sessionStorage.clear()
+    const secrets = { access_token: 'at-SECRET-1', refresh_token: 'rt-SECRET-2', id_token: 'eyJ.idt-SECRET-3.sig' } // gitleaks:allow (fake test value)
+    server.use(http.post(TOKEN, () => HttpResponse.json({ ...secrets, token_type: 'Bearer', expires_in: 300 })))
+
+    await exchangeAuthorizationCode(params)
+
+    const written = (store: Storage) => Array.from({ length: store.length }, (_, i) => `${store.key(i)}=${store.getItem(store.key(i)!)}`).join('\n')
+    const scriptVisible = `${written(localStorage)}\n${written(sessionStorage)}\n${document.cookie}`
+    for (const value of [...Object.values(secrets), 'SECRET']) {
+      expect(scriptVisible).not.toContain(value)
+    }
+    expect(localStorage.length).toBe(1)
+    expect(getStoredOAuthSession()).toEqual({ clientId: 'console' })
+  })
 })

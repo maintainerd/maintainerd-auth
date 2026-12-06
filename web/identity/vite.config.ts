@@ -87,6 +87,17 @@ export default defineConfig({
         'src/test/**',
         'src/components/ui/**',
       ],
+      // The floor CI enforces through `npm run test:cov` (TST-022 case 12): the
+      // numbers measured on 2026-12-06, rounded down, with 90 on the OAuth flow
+      // and the HTTP client. Raise them as coverage grows; never lower them.
+      thresholds: {
+        statements: 70,
+        branches: 78,
+        functions: 61,
+        lines: 70,
+        'src/utils/oauth*.ts': { statements: 90, branches: 90, functions: 90, lines: 90 },
+        'src/services/api/client.ts': { statements: 90, branches: 90, functions: 90, lines: 90 },
+      },
     },
   },
 })

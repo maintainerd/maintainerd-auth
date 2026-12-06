@@ -10,6 +10,24 @@ coverage:
         target: auto
         threshold: 1%
 
+# The two frontends upload under their own flag (ci.yml, frontend job). Each
+# keeps the 80 % patch gate their old per-app codecov.yml asked for, which
+# Codecov never read: it only reads this file.
+flag_management:
+  individual_flags:
+    - name: console
+      paths:
+        - web/console/
+      statuses:
+        - type: patch
+          target: 80%
+    - name: identity
+      paths:
+        - web/identity/
+      statuses:
+        - type: patch
+          target: 80%
+
 # Paths ignored when Codecov calculates the coverage percentage.
 #
 # This list MUST stay in sync with the "Folders that do NOT need a unit test"

@@ -1,6 +1,8 @@
 package user
 
 import (
+	"context"
+	"fmt"
 	"testing"
 
 	"github.com/DATA-DOG/go-sqlmock"
@@ -14,6 +16,15 @@ import (
 func mustUserService(d UserServiceDeps) UserService {
 	if d.Audit == nil {
 		d.Audit = discardAudit()
+	}
+	if d.Sessions == nil || d.RefreshTokens == nil {
+		revoker := &recordingCredentialRevoker{}
+		if d.Sessions == nil {
+			d.Sessions = revoker
+		}
+		if d.RefreshTokens == nil {
+			d.RefreshTokens = revoker
+		}
 	}
 	svc, err := NewUserService(d)
 	if err != nil {
@@ -72,3 +83,24 @@ func expectProviderLookup(mock sqlmock.Sqlmock, idpID int64, idpUUID uuid.UUID, 
 // adminSetPlaintext is long and unusual enough to clear the default policy
 // (min_length 12, min_strength_score 2, common-password blocklist).
 const adminSetPlaintext = "lantern-otter-basalt-77"
+
+// recordingCredentialRevoker stands in for authn's session records and oauth's
+// refresh-token repository: it records each revoke and fails with err.
+type recordingCredentialRevoker struct {
+	sessionErr, refreshErr error
+	ended                  []string // "<userID>:<reason>"
+	refreshRevoked         []int64
+}
+
+func (r *recordingCredentialRevoker) EndSessions(_ context.Context, userID int64, sessionUUID *uuid.UUID, reason string) error {
+	if sessionUUID != nil {
+		panic("the user service ends every session, never one")
+	}
+	r.ended = append(r.ended, fmt.Sprintf("%d:%s", userID, reason))
+	return r.sessionErr
+}
+
+func (r *recordingCredentialRevoker) RevokeByUserID(_ context.Context, userID int64) (int64, error) {
+	r.refreshRevoked = append(r.refreshRevoked, userID)
+	return 1, r.refreshErr
+}

@@ -312,6 +312,13 @@ type ActorReader interface {
 	FindActor(ctx context.Context, userUUID uuid.UUID) (*shared.ActorRef, error)
 }
 
+// BrokeredSessionFinder lists the live sessions brokered through an identity
+// provider, for upstream back-channel logout; authn.SessionRecordService
+// serves it, as authn owns user_sessions (ADR-0005).
+type BrokeredSessionFinder interface {
+	FindBrokeredSessions(ctx context.Context, tenantID, identityProviderID int64, idpSessionID string, userID int64) ([]shared.SessionRef, error)
+}
+
 func ValidateTenantAccess(actor *shared.ActorRef, target *Tenant) error {
 	var ids []int64
 	if actor != nil {

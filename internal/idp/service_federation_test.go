@@ -174,6 +174,7 @@ type mockSessionService struct {
 	revokedAllUserIDs []int64
 	revokedSessions   []uuid.UUID
 	revokeAllErr      error
+	revokeSessionErr  error
 }
 
 func (m *mockSessionService) ListSessions(ctx context.Context, userID int64) ([]*authn.SessionDataResult, error) {
@@ -181,7 +182,7 @@ func (m *mockSessionService) ListSessions(ctx context.Context, userID int64) ([]
 }
 func (m *mockSessionService) RevokeSession(ctx context.Context, userID int64, sessionUUID uuid.UUID) error {
 	m.revokedSessions = append(m.revokedSessions, sessionUUID)
-	return nil
+	return m.revokeSessionErr
 }
 func (m *mockSessionService) RevokeAllSessions(ctx context.Context, userID int64, reason string) error {
 	m.revokedAllUserIDs = append(m.revokedAllUserIDs, userID)

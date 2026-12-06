@@ -413,6 +413,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		SAMLStore:           appCache,
 		Minter:              tokenMinter,
 		SessionService:      sessionSvc,
+		BrokeredSessions:    sessionRecords,
 		Audit:               auditRecorder,
 	})
 	if err != nil {
@@ -425,12 +426,15 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		CacheInvalidator: appCache, UserTokenRepo: userSessionTokenRepo, SecuritySettingRepo: r.securitySettingRepo,
 		PasswordHistoryRepo: r.userPasswordHistoryRepo, AuthEvents: authEventSvc, EventService: eventSvc,
 		LockoutClearer: r.userLockoutRepo, IdentityUnlinker: federationSvc, Audit: auditRecorder,
+		// Plain refresh repository: the user service sends the back-channel
+		// logout itself (SetLogoutNotifier below), before revoking.
+		Sessions: sessionRecords, RefreshTokens: r.oauthRefreshTokenRepo,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("init services: %w", err)
 	}
-	// Admin disable, delete, password reset and erasure revoke with SQL in their
-	// own transaction, so they tell the relying parties directly (OAU-021).
+	// Admin disable, delete, password reset and erasure revoke inside their own
+	// transaction, so they tell the relying parties directly (OAU-021).
 	userSvc.SetLogoutNotifier(logoutNotifier)
 	// Account linking parks its in-flight state in the OAuth broker-session
 	// table, discriminated by purpose. idp cannot import oauth, so the adapter

@@ -22,6 +22,14 @@ type mockUserSessionRepo struct {
 	revokeAllByUserIDFn  func(int64, string) error
 	revokeAllExceptFn    func(int64, uuid.UUID, string) error
 	findByUUIDFn         func(any) (*UserSession, error)
+	findLiveBrokeredFn   func(tenantID, idpID int64, idpSessionID string, userID int64) ([]UserSession, error)
+}
+
+func (m *mockUserSessionRepo) FindLiveBrokered(_ context.Context, tenantID, idpID int64, idpSessionID string, userID int64) ([]UserSession, error) {
+	if m.findLiveBrokeredFn != nil {
+		return m.findLiveBrokeredFn(tenantID, idpID, idpSessionID, userID)
+	}
+	return nil, nil
 }
 
 func (m *mockUserSessionRepo) FindByUUID(_ context.Context, uid any, _ ...string) (*UserSession, error) {

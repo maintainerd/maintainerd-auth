@@ -201,6 +201,8 @@ type userService struct {
 	logoutNotifier       LogoutNotifier     // nil → no back-channel logout
 	lockoutClearer       UserLockoutClearer // nil → UnlockUser unavailable
 	identityUnlinker     IdentityUnlinker   // nil → AdminUnlinkIdentity fails closed
+	sessions             SessionEnder
+	refreshTokens        RefreshTokenRevoker
 	audit                *auditlog.Recorder
 }
 
@@ -242,7 +244,11 @@ type UserServiceDeps struct {
 	EventService         event.EventService
 	LockoutClearer       UserLockoutClearer
 	IdentityUnlinker     IdentityUnlinker
-	Audit                *auditlog.Recorder
+	// Sessions and RefreshTokens end a user's live credentials on disable,
+	// credential reset and delete. Both are required.
+	Sessions      SessionEnder
+	RefreshTokens RefreshTokenRevoker
+	Audit         *auditlog.Recorder
 	// EmailTemplates caches the template sources the service renders; nil reads the database.
 	EmailTemplates *email.TemplateCache
 }
@@ -251,6 +257,9 @@ type UserServiceDeps struct {
 func NewUserService(d UserServiceDeps) (UserService, error) {
 	if d.Audit == nil {
 		return nil, errors.New("user: user service needs an audit recorder")
+	}
+	if d.Sessions == nil || d.RefreshTokens == nil {
+		return nil, errors.New("user: user service needs the session and refresh-token revokers")
 	}
 	return &userService{
 		emailTemplates:       d.EmailTemplates,
@@ -270,6 +279,8 @@ func NewUserService(d UserServiceDeps) (UserService, error) {
 		eventService:         d.EventService,
 		lockoutClearer:       d.LockoutClearer,
 		identityUnlinker:     d.IdentityUnlinker,
+		sessions:             d.Sessions,
+		refreshTokens:        d.RefreshTokens,
 		audit:                d.Audit,
 	}, nil
 }
@@ -635,8 +646,6 @@ func (s *userService) updateUser(ctx context.Context, userUUID uuid.UUID, tenant
 	var previousEmail, replacementEmail string
 
 	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
-		tx := database.Conn(txCtx, s.db)
-
 		// Check if target user exists. Preload the identity's Tenant so the
 		// tenant-access check below has a non-nil tenant to validate against.
 		user, err := s.userRepo.FindByUUID(txCtx, userUUID, "UserIdentities.Tenant")
@@ -771,7 +780,7 @@ func (s *userService) updateUser(ctx context.Context, userUUID uuid.UUID, tenant
 		deactivated := status != user.Status && status != shared.StatusActive
 		if deactivated || emailChanged || username != user.Username {
 			s.notifyLogout(ctx, user.UserID)
-			if e := revokeLiveCredentials(tx, user.UserID, shared.SessionRevokeAdmin); e != nil {
+			if e := s.revokeLiveCredentials(txCtx, user.UserID, shared.SessionRevokeAdmin); e != nil {
 				return e
 			}
 		}
@@ -823,7 +832,7 @@ func (s *userService) updateUser(ctx context.Context, userUUID uuid.UUID, tenant
 }
 
 // revokeLiveCredentials ends every credential a user currently holds, in the
-// caller's transaction.
+// transaction txCtx carries.
 //
 // Setting users.status alone never signed anyone out: the access token stayed
 // valid until expiry and the refresh token kept minting replacements, so
@@ -834,28 +843,20 @@ func (s *userService) updateUser(ctx context.Context, userUUID uuid.UUID, tenant
 //	oauth_refresh_tokens the long-lived credential that re-mints access tokens
 //	user_tokens          legacy session rows the admin session console still lists
 //
-// The tables are written directly rather than through the authn/oauth
-// repositories for the reason AnonymizeUser gives above: importing those
-// packages here would invert the dependency, and the write must commit or roll
-// back WITH the status change. An error aborts the status change entirely — a
-// user reported as suspended while still holding live credentials is the exact
-// failure this prevents.
-func revokeLiveCredentials(tx *gorm.DB, userID int64, reason string) error {
-	now := time.Now()
-
-	if e := tx.Table("user_sessions").
-		Where("user_id = ? AND revoked_at IS NULL", userID).
-		Updates(map[string]any{"revoked_at": now, "revoked_reason": reason}).Error; e != nil {
+// The first two go through their owners' ports (ADR-0005); every write joins
+// the caller's transaction, so it commits or rolls back WITH the status change.
+// An error aborts the status change entirely — a user reported as suspended
+// while still holding live credentials is the exact failure this prevents.
+func (s *userService) revokeLiveCredentials(txCtx context.Context, userID int64, reason string) error {
+	if e := s.sessions.EndSessions(txCtx, userID, nil, reason); e != nil {
 		return apperror.NewInternal("failed to revoke sessions", e)
 	}
 
-	if e := tx.Table("oauth_refresh_tokens").
-		Where("user_id = ? AND is_revoked = false", userID).
-		Updates(map[string]any{"is_revoked": true, "revoked_at": now}).Error; e != nil {
+	if _, e := s.refreshTokens.RevokeByUserID(txCtx, userID); e != nil {
 		return apperror.NewInternal("failed to revoke refresh tokens", e)
 	}
 
-	if e := tx.Model(&UserToken{}).
+	if e := database.Conn(txCtx, s.db).Model(&UserToken{}).
 		Where("user_id = ? AND token_type = ? AND is_revoked = false", userID, shared.TokenTypeSession).
 		Update("is_revoked", true).Error; e != nil {
 		return apperror.NewInternal("failed to revoke session tokens", e)
@@ -934,14 +935,13 @@ func (s *userService) setUserStatus(ctx context.Context, userUUID uuid.UUID, ten
 
 	var updatedUser *User
 	err = database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
-		tx := database.Conn(txCtx, s.db)
 		if e := s.userRepo.SetStatus(txCtx, userUUID, status); e != nil {
 			return e
 		}
 		// Disabling an account has to evict it, not just relabel it.
 		if status != shared.StatusActive {
 			s.notifyLogout(ctx, user.UserID)
-			if e := revokeLiveCredentials(tx, user.UserID, shared.SessionRevokeAdmin); e != nil {
+			if e := s.revokeLiveCredentials(txCtx, user.UserID, shared.SessionRevokeAdmin); e != nil {
 				return e
 			}
 		}
@@ -1176,16 +1176,10 @@ func (s *userService) deleteUser(ctx context.Context, userUUID uuid.UUID, tenant
 		// (Access-token JWTs stay valid until they expire — short-lived — but every
 		// session/refresh lookup for a deleted user fails regardless.)
 		s.notifyLogout(ctx, user.UserID)
-		if e := tx.Exec(
-			"UPDATE user_sessions SET revoked_at = now(), revoked_reason = 'user_deleted' WHERE user_id = ? AND revoked_at IS NULL",
-			user.UserID,
-		).Error; e != nil {
+		if e := s.sessions.EndSessions(txCtx, user.UserID, nil, shared.SessionRevokeUserDeleted); e != nil {
 			return apperror.NewInternal("revoke user sessions", e)
 		}
-		if e := tx.Exec(
-			"UPDATE oauth_refresh_tokens SET is_revoked = true, revoked_at = now() WHERE user_id = ? AND is_revoked = false",
-			user.UserID,
-		).Error; e != nil {
+		if _, e := s.refreshTokens.RevokeByUserID(txCtx, user.UserID); e != nil {
 			return apperror.NewInternal("revoke user refresh tokens", e)
 		}
 		if e := s.userRepo.DeleteByUUID(txCtx, userUUID); e != nil {

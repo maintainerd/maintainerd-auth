@@ -17,6 +17,10 @@ type SessionRecordService interface {
 	// EndSessions revokes the user's live session sessionUUID, or every live
 	// session of the user when sessionUUID is nil.
 	EndSessions(ctx context.Context, userID int64, sessionUUID *uuid.UUID, reason string) error
+	// FindBrokeredSessions lists the tenant's live sessions brokered through
+	// the identity provider: those of the upstream session idpSessionID when it
+	// is set, otherwise every one of userID's.
+	FindBrokeredSessions(ctx context.Context, tenantID, identityProviderID int64, idpSessionID string, userID int64) ([]shared.SessionRef, error)
 }
 
 type sessionRecordService struct {
@@ -55,4 +59,16 @@ func (s *sessionRecordService) EndSessions(ctx context.Context, userID int64, se
 		return err
 	}
 	return s.sessionRepo.RevokeByUUID(ctx, userID, *sessionUUID, reason)
+}
+
+func (s *sessionRecordService) FindBrokeredSessions(ctx context.Context, tenantID, identityProviderID int64, idpSessionID string, userID int64) ([]shared.SessionRef, error) {
+	sessions, err := s.sessionRepo.FindLiveBrokered(ctx, tenantID, identityProviderID, idpSessionID, userID)
+	if err != nil {
+		return nil, err
+	}
+	refs := make([]shared.SessionRef, 0, len(sessions))
+	for _, session := range sessions {
+		refs = append(refs, shared.SessionRef{UserID: session.UserID, SessionUUID: session.UserSessionUUID})
+	}
+	return refs, nil
 }

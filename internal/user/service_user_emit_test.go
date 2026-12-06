@@ -110,8 +110,6 @@ func TestUserService_EmitsIntegrationEventInTx(t *testing.T) {
 			},
 			expectSQL: func(mock sqlmock.Sqlmock) {
 				mock.ExpectExec(`DELETE FROM user_identities`).WillReturnResult(sqlmock.NewResult(0, 1))
-				mock.ExpectExec(`UPDATE user_sessions`).WillReturnResult(sqlmock.NewResult(0, 0))
-				mock.ExpectExec(`UPDATE oauth_refresh_tokens`).WillReturnResult(sqlmock.NewResult(0, 0))
 			},
 			call: func(svc UserService) error {
 				_, err := svc.DeleteByUUID(context.Background(), uid, 1, actorUUID)

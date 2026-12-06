@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/lib/pq"
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -104,5 +105,26 @@ func TestSessionRecordService_EndSessions(t *testing.T) {
 		require.NoError(t, NewSessionRecordService(repo).EndSessions(context.Background(), 7, nil, "logout"))
 		assert.Equal(t, int64(7), gotUser)
 		assert.Equal(t, "logout", gotReason)
+	})
+}
+
+func TestSessionRecordService_FindBrokeredSessions(t *testing.T) {
+	sessionUUID := uuid.New()
+	t.Run("the live brokered rows become refs", func(t *testing.T) {
+		repo := &mockUserSessionRepo{findLiveBrokeredFn: func(tenantID, idpID int64, sid string, userID int64) ([]UserSession, error) {
+			assert.Equal(t, []any{int64(1), int64(2), "upstream-sid", int64(0)}, []any{tenantID, idpID, sid, userID})
+			return []UserSession{{UserID: 30, UserSessionUUID: sessionUUID}}, nil
+		}}
+		got, err := NewSessionRecordService(repo).FindBrokeredSessions(context.Background(), 1, 2, "upstream-sid", 0)
+		require.NoError(t, err)
+		assert.Equal(t, []shared.SessionRef{{UserID: 30, SessionUUID: sessionUUID}}, got)
+	})
+	t.Run("a read error is returned", func(t *testing.T) {
+		repo := &mockUserSessionRepo{findLiveBrokeredFn: func(int64, int64, string, int64) ([]UserSession, error) {
+			return nil, assert.AnError
+		}}
+		got, err := NewSessionRecordService(repo).FindBrokeredSessions(context.Background(), 1, 2, "", 30)
+		require.ErrorIs(t, err, assert.AnError)
+		assert.Nil(t, got)
 	})
 }

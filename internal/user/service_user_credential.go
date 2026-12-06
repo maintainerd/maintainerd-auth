@@ -151,7 +151,6 @@ func (s *userService) setUserPassword(ctx context.Context, userUUID uuid.UUID, t
 	}
 
 	txErr := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
-		tx := database.Conn(txCtx, s.db)
 		if _, e := s.userRepo.UpdateByID(txCtx, user.UserID, updates); e != nil {
 			return apperror.NewInternal("failed to update password", e)
 		}
@@ -166,7 +165,7 @@ func (s *userService) setUserPassword(ctx context.Context, userUUID uuid.UUID, t
 		// the account owner, so there is no session of theirs worth preserving,
 		// and an admin reset is the remedy for a suspected compromise.
 		s.notifyLogout(ctx, user.UserID)
-		return revokeLiveCredentials(tx, user.UserID, shared.SessionRevokePasswordReset)
+		return s.revokeLiveCredentials(txCtx, user.UserID, shared.SessionRevokePasswordReset)
 	})
 	if txErr != nil {
 		span.RecordError(txErr)

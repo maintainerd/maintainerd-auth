@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (seeder copy removed; authn `users` projection and its lossy adapter removed (ADR-0005 unit A); authn role port narrowed to its two calls (unit C, part 2); authn client port narrowed to its five calls (unit C, part 3); authn invite port down to its three calls, invite's unused `roles` projection deleted (unit C, part 5); authn's unused identity-provider port and its mapping adapter deleted (unit C, part 6); other cross-domain projections stay with ARC-004) |
+| Status | 🟨 Partial (seeder copy removed; authn `users` projection and its lossy adapter removed (ADR-0005 unit A); authn role port narrowed to its two calls (unit C, part 2); authn client port narrowed to its five calls (unit C, part 3); authn invite port down to its three calls, invite's unused `roles` projection deleted (unit C, part 5); authn's unused identity-provider port and its mapping adapter deleted (unit C, part 6); user's five projection ports lose `WithTx` and its session-revoker adapter is deleted (unit C, part 8); other cross-domain projections stay with ARC-004) |
 | Type | Tech debt · Data integrity |
 | Severity | Low |
 | Confidence | Confirmed (counted every `TableName()` outside tests and migrations) |
@@ -93,3 +93,7 @@ ADR-0005 unit C, part 5 (branch `arc-c-tenant-invite-tx`): `authn.InviteReposito
 ## Fix 2026-12-06
 
 ADR-0005 unit C, part 6 (branch `arc-c-idp`): `authn.IdentityProviderRepository` had no caller in authn. The port, its filter type, `internal/app/adapters_authn_idp.go` (nine base-repository forwards plus six finders, including `UpdateByUUID` / `UpdateByID` that returned the projection) and the mapping helpers in `adapters_authn_idp_models.go` are deleted. The `authn.IdentityProvider` projection stays, because `authn.Client` carries it. `authn.RegistrationFlowRoleRepository` loses `WithTx` and its adapter loses an unused field. Items 1-4 are unchanged: idp still declares its own `tenants`, `users`, `user_identities`, `clients`, `roles`, `user_roles`, `client_uris` and `branding` projections.
+
+## Fix 2026-12-06
+
+ADR-0005 unit C, part 8 (branch `arc-c-user-tx`): user's `TenantRepository`, `RoleRepository`, `ClientRepository`, `IdentityProviderRepository` and `UserMFABackupCodeRepository` ports lose `WithTx`, and their adapters in `internal/app/adapters_user.go` read through `Conn(ctx)`. `sessionRevokerAdapter` is deleted: `user.SessionRevoker` now takes authn's session repository directly. The user projections of `tenants`, `roles`, `clients`, `identity_providers` and `user_mfa_backup_codes` stay until those tables get kernel reference types or owning-service ports. Items 1-4 are otherwise unchanged.

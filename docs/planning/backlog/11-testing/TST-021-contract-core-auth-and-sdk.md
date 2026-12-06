@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (SDK cases 5–8 done in the SDK repositories' CI; cases 1, 3 core half and 4 are deferred until maintainerd core is built, see ADR-0006) |
+| Status | 🟨 Partial (auth halves of cases 2, 3, 9 done; SDK cases 5–8 done in the SDK repositories' CI; core-side cases 1, 3, 4 deferred until core is built, see ADR-0006) |
 | Type | Test gap · CI gate |
 | Severity | Medium |
 | Tier | Contract |
@@ -73,3 +73,8 @@ No bugs found.
 ## Fix 2026-12-06
 - Cases 5–8 (Go SDK verifier and live SDK tests, JS SDK, SDK CI) are done: both SDKs run their contract suites against a seeded live auth on every PR and nightly (ECO-027; maintainerd-sdk 9a9feb40, maintainerd-sdk-javascript 660252ca).
 - Cases 1 (proto drift check in core CI), 3 (core half) and 4 (core signing the actor claim) live in maintainerd core, which is not built yet. They are deferred until core development starts and will be written against the core control-plane contract (ADR-0006, `docs/integration/core.md`).
+
+## Update 2026-12-06 (ADR-0006)
+- **Deferred**: cases 1, 3 (core half) and 4 need core, which is not built yet. Cases 5-8 are done in the SDK repositories (see the Fix above).
+- The contract those cases test is now written down: [`docs/integration/core.md`](../../../integration/core.md) and [ADR-0006](../../../adr/0006-standalone-and-ecosystem-modes.md) §2.
+- **New auth-side follow-up:** TST-029 pins the contract itself (each use case with its minimum grant, everything else denied), so core's side can reuse the same matrix.

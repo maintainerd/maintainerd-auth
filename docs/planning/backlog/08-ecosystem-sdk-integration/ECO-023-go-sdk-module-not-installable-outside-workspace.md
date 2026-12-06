@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial — owner action: module path (touches core, agent and secret) |
+| Status | 🟨 Partial — owner action: module path (touches core, agent and secret); core side deferred until core is built (ADR-0006) |
 | Type | Bug |
 | Severity | Medium |
 | Confidence | Confirmed (static go.mod semantics; runtime check in a clean module: `go get github.com/maintainerd/sdk@latest`, expected to fail resolving the module and/or `github.com/maintainerd/secret@v0.0.0-00010101000000-000000000000`) |
@@ -65,3 +65,7 @@ ECO-027 (contract tests).
 - **Rename the GitHub repo to `maintainerd/sdk`** (smallest: no code change; GitHub redirects the old URL). Then tag `v0.1.0`, and `go get github.com/maintainerd/sdk@v0.1.0` resolves.
 - Or change `go.mod` to `module github.com/maintainerd/maintainerd-sdk`, then run `gofmt -r`/`sed` over the imports in maintainerd, maintainerd-agent and maintainerd-secret, and update their `replace` lines, in one change per repo.
 After either, add the consumer smoke job (`go mod init x && go get <module>@<tag> && go build`). `docs/integration.md` §8 states the current limit.
+
+## Update 2026-12-06 (ADR-0006)
+- The module-path decision is still the owner's. Core's import of the SDK is deferred until core is built; [`docs/integration/core.md`](../../../integration/core.md) §11 names the SDK calls core uses and states this limit.
+- Related new gaps: ECO-040 (auth's own gRPC stubs are under `internal/` and unpublished) and ECO-041 (no PDP or control-plane client in either SDK).

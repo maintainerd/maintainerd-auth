@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial — core console works through auth's `/end-session` alias; owner actions in maintainerd (core) and maintainerd-secret |
+| Status | 🟨 Partial — auth half done (`/end-session` alias); console fixes in core and maintainerd-secret deferred until core is built (ADR-0006) |
 | Type | Bug |
 | Severity | Medium |
 | Confidence | Confirmed (traced in code; routes enumerated in the identity SPA) |
@@ -62,3 +62,6 @@ Commit d3f300fc. The identity SPA serves `/end-session` as an alias of the end-s
 - With auth's `/end-session` alias (d3f300fc), the core console's hand-built `{identity}/end-session` reaches the end-session page.
 - **Owner action (core)** `web/console/src/auth/oauthClient.ts:273`: build `${identity.identityBaseUrl}/oauth/end_session`, the path discovery advertises, so the console does not depend on the alias. Update `auth/identity.test.ts` to match. Not done: core's console files have uncommitted changes.
 - **Owner action (maintainerd-secret)**, outside this pass: `web/console/src/auth/oauthClient.ts:197` should use `/oauth/end_session`. Split the identity origin from `AUTH_ISSUER` with a separate `AUTH_IDENTITY_URL` key in `services/api/config.ts:94-97` and `public/config.js`, and use it for `/oauth/authorize` (`oauthClient.ts:74`).
+
+## Update 2026-12-06 (ADR-0006)
+- **Deferred**: the remaining fixes are in core's console (not built yet) and maintainerd-secret. Contract for first-party consoles: an `spa` client in the root tenant created by `EnsureConsoleClient` ([`docs/integration/core.md`](../../../integration/core.md) §3), which uses discovery's `authorization_endpoint` and `end_session_endpoint`, never hand-built paths ([ADR-0006](../../../adr/0006-standalone-and-ecosystem-modes.md) §4).

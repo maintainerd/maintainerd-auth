@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo — owner actions in maintainerd (core) and maintainerd-agent; the SDK side is ready |
+| Status | ⬜ Todo — core and agent halves deferred until core is built (ADR-0006); the SDK side is ready |
 | Type | Bug |
 | Severity | High |
 | Confidence | Confirmed (traced in code; every link verified. Runtime check: run agent+core with `APP_ENV=production` and `AGENT_CLIENT_*` set, and expect `Unauthenticated`/`PermissionDenied` on `Register`) |
@@ -79,3 +79,8 @@ No change needed in the SDK: `PrivateKeyJWTConfig` / `ClientCredentialsConfig` a
 2. Core `internal/steward/catalog.go` `ServiceClientSpec`: add the field ``APIGrants map[string][]string `json:"apiGrants,omitempty" yaml:"apiGrants,omitempty"` `` (API identifier → permission names). In `builtin.go`, give the agent client `APIGrants: {coreAud: {"core:agent:gateway"}}`. `coreAud` needs `case "core": return c.CoreAudience` in `setup.Config.AudienceFor` (`internal/setup/config.go:164`).
 3. Core `internal/authctrl/applier.go` `EnsureServiceClient`, on both the create and the already-exists paths: for each grant, find the API by identifier, then call `AddClientAPIs{TenantId, ClientId, ApiIds:[apiID], ActorUserId}` and `AddClientAPIPermissions{TenantId, ClientId, ApiId, PermissionIds, ActorUserId}`. Both RPCs are already in core's vendored `client.proto:33,36`. Apply the same in the setup-window applier.
 4. Test: `TestBuiltinCatalog` asserts that the agent client grants `core:agent:gateway` on `CoreAudience`. An applier fake records the two RPCs. Then run agent and core with `APP_ENV=production` and expect `Register` to succeed.
+
+## Update 2026-12-06 (ADR-0006)
+- **Deferred**: every open item is in maintainerd (core) and maintainerd-agent, which are not built yet. They are kept here as the specification.
+- **Contract:** [`docs/integration/core.md`](../../../integration/core.md) §3 (bootstrap step 4 registers core's own API with `core:agent:gateway`) and §5 (provision a service client: `CreateClient`, `AddClientAPIs`, `AddClientAPIPermissions`). The agent requests `audience=<core API identifier>` with `sdk.PrivateKeyJWT`.
+- No auth-side gap remains for this ticket.

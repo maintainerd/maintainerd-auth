@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (auth side done; Core change open) |
+| Status | 🟨 Partial (auth side done; core half deferred until core is built, see ADR-0006) |
 | Type | Design change |
 | Severity | Medium |
 | Confidence | Confirmed (traced in code) |
@@ -80,3 +80,8 @@ Commit 6cead445. The auth-side part; Core untouched.
 - Core change needed (for Core, not done here): Core's control policy uses `Resource: ["*"]`, so it keeps working unchanged. For least privilege Core should issue per-service policies scoped to the tenants and permissions each service manages, for example `{"effect":"allow","action":["role:permission:create"],"resource":["mrn:auth:acme::*"]}` for tenant reach and `mrn:auth:acme::permission/storage:*` for which permissions a service may wire, then narrow the control policy from `*` to the MRN set it needs.
 - Tests: `TestGRPCAssertCallerMayActOnTenant` (system tenant allowed only where the policy allows; no authorizer fails closed), `TestResolveIAMTenant_EnforcesTheTenantBoundary/the_system_tenant_may_NOT_act_where_its_policy_does_not_allow`, `TestRoleService_RolePermissions_ServiceActor/refuses_a_permission_its_policy_does_not_reach`, `TestGRPCCallAuthorizer_AsksAboutTheTarget` (server). Existing gRPC handler fixtures now install an allow-all authorizer, as the interceptor does. The deny cases fail on the old code (the system branch returned nil; service actors had no boundary).
 - No DB change. Packages: platform/middleware, iam, tenant, client, server, app, tests/arch pass.
+
+## Update 2026-12-06 (ADR-0006)
+- **Core half deferred** until core is built. The contract core will code against is [`docs/integration/core.md`](../../../integration/core.md) §5, which gives the minimum action and MRN resource per use case and a least-privilege control policy to replace `Resource: ["*"]`.
+- **Auth-side follow-ups split out:** IAM-028 (`RegisterControlService` cannot express MRN resources, and the default policy is `*` over `tenant:*`) and ECO-036 (always-step-up blocks a service principal from editing what it created; removing it is safe only after IAM-028).
+- Decision recorded in [ADR-0006](../../../adr/0006-standalone-and-ecosystem-modes.md) §2.

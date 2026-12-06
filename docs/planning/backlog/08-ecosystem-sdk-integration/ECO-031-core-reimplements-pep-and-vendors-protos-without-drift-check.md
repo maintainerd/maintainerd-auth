@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial — SDK credential knobs done; owner actions in maintainerd (core), including live proto drift |
+| Status | 🟨 Partial — SDK credential knobs done; core half (proto drift check, guards, token source) deferred until core is built (ADR-0006) |
 | Type | Tech debt |
 | Severity | Low |
 | Confidence | Confirmed (traced in code) |
@@ -50,3 +50,7 @@ ECO-004, ECO-019.
 - Not added: an exported assertion builder. A test can decode the assertion from the posted form instead, as `TestPrivateKeyJWTSendsClientID` does.
 - **Proto drift found (2026-12-03)**, comments and `go_package` ignored: `api.proto` lacks `CreateAPIRequest.identifier = 8` (blocks ECO-006). `setup.proto` still declares `CreateProfile` / `CreateProfileRequest` / `CreateProfileResponse`, which auth has removed (core does not call it). The other seven files match.
 - **Owner actions (core)**: (1) re-vendor `api.proto` and `setup.proto`, then `make proto`; (2) add a drift check in `Makefile` and CI: `buf breaking proto --against '../maintainerd-auth/.git#branch=main,subdir=proto'`, or a `diff` of the nine files with comments and `go_package` removed; (3) replace `authctrl/token.go`'s `tokenSource` with `sdk.PrivateKeyJWT(sdk.PrivateKeyJWTConfig{…, RefreshSkew: cfg.RefreshSkew})`; (4) move the HTTP and gRPC guards to `sdk/authz.Guard` and delete both private matchers (this also closes ECO-019).
+
+## Update 2026-12-06 (ADR-0006)
+- **Deferred**: every open item is in core, which is not built yet. The proto contract core pins to is [`docs/integration/core.md`](../../../integration/core.md) §2 and §10 (one `v1` package, additive only, `buf breaking` on every PR; core pins an auth tag and runs a drift check).
+- **New auth-side gap:** ECO-040. Auth publishes no proto module and its stubs are unimportable, which is the root of the hand copy. Fixing it removes the need for a diff-based drift check.

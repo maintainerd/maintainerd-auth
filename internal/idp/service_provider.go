@@ -134,7 +134,7 @@ type identityProviderService struct {
 	emailDomainRepo     IdentityProviderEmailDomainRepository
 	allowedAudienceRepo IdentityProviderAllowedAudienceRepository
 	tenantRepo          TenantRepository
-	userRepo            UserRepository
+	actors              ActorReader
 	// cacheInvalidator clears cached user contexts. Deactivating or deleting a
 	// provider revokes every identity it issued, so it must take effect on the
 	// next request rather than after the cache TTL.
@@ -158,7 +158,7 @@ type IdentityProviderServiceDeps struct {
 	EmailDomainRepo     IdentityProviderEmailDomainRepository
 	AllowedAudienceRepo IdentityProviderAllowedAudienceRepository
 	TenantRepo          TenantRepository
-	UserRepo            UserRepository
+	Actors              ActorReader
 	CacheInvalidator    cache.Invalidator
 	Audit               *auditlog.Recorder
 }
@@ -174,7 +174,7 @@ func NewIdentityProviderService(d IdentityProviderServiceDeps) (IdentityProvider
 		emailDomainRepo:     d.EmailDomainRepo,
 		allowedAudienceRepo: d.AllowedAudienceRepo,
 		tenantRepo:          d.TenantRepo,
-		userRepo:            d.UserRepo,
+		actors:              d.Actors,
 		cacheInvalidator:    d.CacheInvalidator,
 		audit:               d.Audit,
 	}, nil
@@ -308,8 +308,8 @@ func (s *identityProviderService) Create(ctx context.Context, in IdentityProvide
 			return apperror.NewNotFound("tenant")
 		}
 
-		// Get actor user with tenant info
-		actorUser, err := s.userRepo.FindByUUID(ctx, in.ActorUserUUID, "UserIdentities.Tenant")
+		// Get the acting user and the tenants they hold identities in
+		actorUser, err := s.actors.FindActor(ctx, in.ActorUserUUID)
 		if err != nil || actorUser == nil {
 			return apperror.NewNotFoundWithReason("actor user not found")
 		}
@@ -449,8 +449,8 @@ func (s *identityProviderService) Update(ctx context.Context, in IdentityProvide
 			return apperror.NewNotFound("identity provider")
 		}
 
-		// Get actor user with tenant info
-		actorUser, err := s.userRepo.FindByUUID(ctx, in.ActorUserUUID, "UserIdentities.Tenant")
+		// Get the acting user and the tenants they hold identities in
+		actorUser, err := s.actors.FindActor(ctx, in.ActorUserUUID)
 		if err != nil || actorUser == nil {
 			return apperror.NewNotFoundWithReason("actor user not found")
 		}
@@ -568,8 +568,8 @@ func (s *identityProviderService) SetStatusByUUID(ctx context.Context, idpUUID u
 			return apperror.NewNotFound("identity provider")
 		}
 
-		// Get actor user with tenant info
-		actorUser, err := s.userRepo.FindByUUID(ctx, actorUserUUID, "UserIdentities.Tenant")
+		// Get the acting user and the tenants they hold identities in
+		actorUser, err := s.actors.FindActor(ctx, actorUserUUID)
 		if err != nil || actorUser == nil {
 			return apperror.NewNotFoundWithReason("actor user not found")
 		}
@@ -647,8 +647,8 @@ func (s *identityProviderService) DeleteByUUID(ctx context.Context, idpUUID uuid
 		return nil, apperror.NewNotFound("identity provider")
 	}
 
-	// Get actor user with tenant info
-	actorUser, err := s.userRepo.FindByUUID(ctx, actorUserUUID, "UserIdentities.Tenant")
+	// Get the acting user and the tenants they hold identities in
+	actorUser, err := s.actors.FindActor(ctx, actorUserUUID)
 	if err != nil || actorUser == nil {
 		span.SetStatus(codes.Error, "actor user not found")
 		return nil, apperror.NewNotFoundWithReason("actor user not found")

@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (done: rows 1–9, 11–17; the audit row can be written inside the business transaction (`database.RunInTx`), and webhook subscriptions, every iam mutation, every transactional client mutation and every tenant mutation do. Open: row 10, i.e. each audited service moving its write and its `Record` call into one `RunInTx` as its domain migrates to ADR-0005 (unit C), and secpolicy's separate `security_settings_audit` store) |
+| Status | 🟨 Partial (done: rows 1–9, 11–17; the audit row can be written inside the business transaction (`database.RunInTx`), and webhook subscriptions, every iam mutation, every transactional client mutation and every tenant mutation do. Open: row 10, i.e. each audited service moving its write and its `Record` call into one `RunInTx` as its domain migrates to ADR-0005 (unit C); idp's provider mutations and the registration-flow delete and role assignment now do; left are the tenant-member and invite rows, the registration-flow rows that re-read after commit, user, and the single-write services; and secpolicy's separate `security_settings_audit` store) |
 | Type | Security-relevant design · Consistency |
 | Severity | High |
 | Confidence | Confirmed |
@@ -350,3 +350,13 @@ Row 10, tenant and invite (ADR-0005 unit C, part 5, branch `arc-c-tenant-invite-
 - Not moved, on purpose: the member service's `tenant_member.create`, `update_role` and `delete`, and `invite.send`. Each one runs a step that can fail after the commit (the access invalidation, the post-commit user read in the audit payload, or the invite email). Today a failure there skips the row; inside the transaction the row would commit anyway, which would change behaviour. `invite.resend` and `invite.revoke` open no transaction.
 
 Left (row 10): the member and invite rows above, idp, user and the single-write services; secpolicy's separate `security_settings_audit` store.
+
+## Fix 2026-12-06
+
+Row 10, idp (ADR-0005 unit C, part 9, branch `arc-c-forwarding-adapters`):
+- `internal/idp/service_provider.go`: `identity_provider.create`, `update`, `set_status` and `delete` write their audit row inside their `RunInTx`, with the transaction ctx, as the last step before commit. The wrappers that recorded after the commit are folded into the methods. Nothing fallible follows the commit (only the user-context cache invalidation), so a row is written exactly when it was before; the snapshots are unchanged (the create and update snapshot is built from the same re-read row).
+- `internal/idp/service_registration_flow.go`: `registration_flow.delete` and `assign_roles` likewise; nothing fallible follows their commit.
+- Not moved, on purpose: `registration_flow.create`, `update`, `set_status` and `remove_role`. Each re-reads the flow after the commit (`GetByUUID`), and a failed re-read skips the row today; inside the transaction the row would commit anyway, which would change behaviour. The federated-identity link and unlink rows and `idp`'s other single-write services are unchanged.
+- Tests: the idp `captureAuditLogger` notes whether each row was written inside the transaction ctx carries; `TestIdentityProviderService_Create/success`, `TestIdentityProviderService_DeleteByUUID/success_→_deleted_clears_child_rows`, `TestIdentityProviderService_RecordsAudit` (update, set status) and the registration-flow `Delete` and `AssignRoles` success tests assert it.
+
+Left (row 10): the tenant-member and invite rows from part 5, the four registration-flow rows above, user, and the single-write services; secpolicy's separate `security_settings_audit` store.

@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (done: every management handler — no `handler_*.go` imports `auditlog`; each service takes a required `auditlog.Recorder` with `Change{Before,After}`; rows 1–8 and 11. Open: rows 12–17 (detailed rows for branding, notifier, webhook, event config, signing keys; `LogSecurityEvent`), the in-transaction write (row 10 shape), and the gRPC interceptor as a backstop only (row 9)) |
+| Status | 🟨 Partial (done: every management handler — no `handler_*.go` imports `auditlog`; each service takes a required `auditlog.Recorder` with `Change{Before,After}`; rows 1–8, 11–13, 15, 16. Open: row 14 webhook subscriptions and replay (their handlers still call repositories, ARC-009), row 17 `LogSecurityEvent`, the in-transaction write (row 10 shape), and the gRPC interceptor as a backstop only (row 9)) |
 | Type | Security-relevant design · Consistency |
 | Severity | High |
 | Confidence | Confirmed |
@@ -56,11 +56,11 @@ TARGET-ARCHITECTURE R17. Use one `Auditor` port (kernel interface in `auditlog`)
 | 9 | `internal/server/grpc_audit_interceptor.go` | single interceptor (good shape, wrong layer) | 🟨 Partial |
 | 10 | `internal/secpolicy/service_setting.go:290-343`, `repository_settings_audit.go` | separate `security_settings_audit` table, in-tx (good shape, separate store) | 🟨 Partial |
 | 11 | `internal/mfa/service_mfa.go:850-901` (`AdminResetMFA*`) | privileged admin action recorded only as an auth event | ✅ Done |
-| 12 | `internal/branding/handler_{branding,email_template,sms_template}.go` | no audit at all | ⬜ Todo |
-| 13 | `internal/notifier/handler_{email,sms}_config.go` | no audit at all (credential changes) | ⬜ Todo |
-| 14 | `internal/webhook/handler_{endpoint,subscription,replay}.go` | no audit at all | ⬜ Todo |
-| 15 | `internal/event/handler_config.go`, `service_management.go` | no audit at all | ⬜ Todo |
-| 16 | `internal/oauth/handler_signing_key.go` | key rotate/retire/compromise unaudited | ⬜ Todo |
+| 12 | `internal/branding/handler_{branding,email_template,sms_template}.go` | no audit at all | ✅ Done |
+| 13 | `internal/notifier/handler_{email,sms}_config.go` | no audit at all (credential changes) | ✅ Done |
+| 14 | `internal/webhook/handler_{endpoint,subscription,replay}.go` | no audit at all | 🟨 Partial (endpoint done; subscription and replay have no service yet) |
+| 15 | `internal/event/handler_config.go`, `service_management.go` | no audit at all | ✅ Done |
+| 16 | `internal/oauth/handler_signing_key.go` | key rotate/retire/compromise unaudited | ✅ Done |
 | 17 | `internal/platform/security/security.go:139` + 16 callers (`internal/authn/handler_*.go`, `service_*.go`, `platform/middleware/{rate_limit,security_middleware,csrf}.go`) | fourth channel, slog-only `LogSecurityEvent` (69 calls) | ⬜ Todo |
 
 ## How to enforce going forward
@@ -261,5 +261,30 @@ Branch `arc-group-1` (sixth pass). Row 6 is done, and with it row 8: no handler 
   - `TestUserService_AdminUnlinkIdentity`: the row and the unlinker's arguments; a more privileged target is refused before anything is unlinked; a failed unlink; no unlinker. The handler test now covers only parsing and error mapping.
 - `tests/arch`: the `TestHandlersDoNotWriteAudit` allow-list is empty. The setter-injection allow-list is down by 4 (`SetAuditLogger` on the account, profile and user handlers; `UserHandler.SetLockoutClearer`). The variadic-constructor allow-list is down by 2 (`NewAccountService`, `NewUserHandler`).
 - Unit: user, auditlog, app, server, cmd/server, tests/arch. `go vet -tags integration ./tests/integration/...` and `go vet -tags e2e ./tests/e2e/` are clean; no integration test builds these services. No Docker here, so no integration test was run. The route golden is unchanged.
+
+**DB:** none
+
+## Fix 2026-12-05
+Branch `arc-group-1` (seventh pass). Rows 12, 13, 15 and 16 are done and row 14 is partly done. The recipe is the one of the earlier passes: the service takes a required `*auditlog.Recorder` and its constructor returns an error without one; the service records after a successful write. These routes had only the route backstop's floor row (PLT-013) until now.
+- Row 13 (notifier): `NewEmailConfigService(repo, audit)` and `NewSMSConfigService(repo, audit)` record `email_config.update` / `sms_config.update`. The change has the stored config before and after, without the password or auth token. `after.password_changed` / `after.auth_token_changed` says whether a new secret was sent. A first save has no `before`.
+- Row 12 (branding):
+  - `NewBrandingService(repo, audit)` records `branding.create|update|activate|restore_system|delete|set_logo`. The snapshot has every theme field except the logo bytes. `set_logo` records the URL, content type and size, and goes to the theme's own tenant.
+  - `NewEmailTemplateService(repo, audit)` and `NewSMSTemplateService(repo, audit)` record `email_template.*` / `sms_template.*` `create|update|set_status|delete`. The snapshot has the name, subject or description, body, status and default flag.
+- Row 14 (webhook): `NewWebhookEndpointService(repo, audit)` records `webhook_endpoint.create|update|set_status|delete`. The signing secret is never recorded; `after.secret_rotated` says whether an update rotated it. Subscriptions (`handler_subscription.go`) and replay (`handler_replay.go`) still call repositories from the handler. Moving them behind a service is ARC-009 work: their handler checks run in a fixed order (endpoint lookup, then body decode, then event type), and a service would change it. They keep the backstop's floor row.
+- Row 15 (event): `NewEventRouteService(…, audit)` records `event_route.create|update|delete`. `NewTenantEventTypeConfigService(…, audit)` records `tenant_event_type.set_enabled`, with the event type key and the enabled flag before and after.
+- Row 16 (signing keys): `NewKeyRotationService(KeyRotationServiceDeps{Repo, DB, Audit})` replaces the variadic `(repo, db ...*gorm.DB)` constructor (ARC-012). It records `signing_key.rotate` (the new and previous kid), `signing_key.retire` and `signing_key.mark_compromised` (whether it was signing, and the replacement kid). Signing keys are global, so the row goes to the operator's own tenant, which is where the backstop's floor row went. Once retire or compromise has changed the row, a failed key reload still records the row, with outcome `failure`.
+- **Audit content change.** On these routes a successful write now leaves one detailed row (action `<resource>.<verb>`, resource type and id, `changes` with before/after) instead of the backstop's floor row (`http.<method>` on the route pattern with `{"status":…}`). The recorder marks the request as audited, so the backstop does not add a second row. A refused or failed call still gets only the floor row, as for the other domains.
+- No response, status code or route changed; the route golden is unchanged.
+- shortcut: the row is still written after the write, not inside its transaction. This is the same limit as in the earlier passes.
+- Left: row 14 subscriptions and replay (with ARC-009), row 17 `LogSecurityEvent`, row 10 (in-transaction write), and row 9 (the interceptor as a pure backstop).
+
+**Tests:**
+- `internal/notifier/audit_test.go`: `TestNewConfigServices_RequireAnAuditRecorder`, `TestEmailConfigService_Update_RecordsAudit` (first save, before/after, no password or ciphertext in the row, a failed save records nothing) and `TestSMSConfigService_Update_RecordsAudit`.
+- `internal/branding/audit_test.go`: `TestNewBrandingServices_RequireAnAuditRecorder`, `TestBrandingService_RecordsAudit` (create, update, delete, activate, a logo upload without its bytes, and no row for a refused or failed write) and `TestTemplateServices_RecordAudit`.
+- `internal/webhook/audit_test.go`: `TestNewWebhookEndpointService_RequiresAnAuditRecorder` and `TestWebhookEndpointService_RecordsAudit` (no secret in the row, a rotated secret, set-status, delete, and no row for a missing endpoint or a failed delete).
+- `internal/event/audit_test.go`: `TestNewEventServices_RequireAnAuditRecorder`, `TestEventRouteService_RecordsAudit` (including another tenant's route) and `TestTenantEventTypeConfigService_RecordsAudit`.
+- `internal/oauth/signing_key_audit_test.go`: `TestNewKeyRotationService_RequiresAnAuditRecorder` and `TestKeyRotationService_RecordsAudit` (rotate in the operator's tenant, compromise of the signer, retire, and no row for a refused retire).
+- `tests/arch`: the `TestConstructorsTakeNoVariadicDeps` allow-list is down by one (`NewKeyRotationService`).
+- Unit tests pass for notifier, branding, webhook, event, oauth, auditlog, app, server, cmd/server and tests/arch. `go vet -tags integration ./tests/integration/...` and `go vet -tags e2e ./tests/e2e/` are clean; no integration test builds these services. No Docker here, so no integration test was run.
 
 **DB:** none

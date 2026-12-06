@@ -253,8 +253,10 @@ flag, a back door or a schema of its own.
   default-deny. It also means a row in the table above and in
   `docs/integration/core.md`, and a test in the contract suite (TST-029).
 - Human-owned actions (tenant destruction, members, audit) cannot be
-  automated by core alone. That is deliberate. Suspension for billing is an
-  open owner question (see `docs/integration/core.md`, "Open questions").
+  automated by core alone. That is deliberate. The one exception, decided by
+  the owner on 2026-12-06, is suspension and reactivation for billing, through a
+  narrow audited action (IAM-033). The four owner decisions are recorded in
+  `docs/integration/core.md`, "Owner decisions".
 - The availability table is a release gate for ecosystem mode: ecosystem
   mode is not production-ready until PLT-034 and IAM-030 are done.
 - Do not undo without a new ADR: core's access over the REST console API;

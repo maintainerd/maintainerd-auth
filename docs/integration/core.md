@@ -365,15 +365,9 @@ instead:
 The Go module path does not resolve outside the maintainerd workspace yet
 (ECO-023).
 
-## Open questions for the owner
+## Owner decisions (2026-12-06)
 
-1. **Suspension for billing.** Should core suspend and reactivate a tenant on
-   its own (a machine decision, like AWS suspending an account), or must a
-   human always own it (today: delegated operator with step-up)? Answering
-   "core may" means moving `SetTenantStatus` from the always-step-up list to
-   the delegated-only list.
-2. **Who owns a customer tenant at creation.** Is the owner always a
-   platform user who signed up through core (then ECO-038 gives core an
-   owner-invite RPC), or always invited by a platform operator?
-3. **Where drive's end users live.** One shared "platform users" tenant for
-   every end-user-facing first-party app, or one tenant per app?
+1. **Suspension for billing: core may.** Core can suspend and reactivate a customer tenant on its own, through a narrow, audited action that allows only `suspended` and `active` (IAM-033), the way AWS suspends an account. Deleting a tenant stays human-only, with a delegated operator token and step-up.
+2. **The owner of a customer tenant** is the platform user who signed up through core, like an AWS account's root user. Core gives that user ownership through the owner-invite RPC (ECO-038).
+3. **End users of first-party end-user apps** (drive and the ones after it) live in one shared end-user tenant, like one Google Account across Google's apps. Not one tenant per app. Developer apps keep their users in the developer's own tenant.
+4. **Order of work:** IAM-028 (scope core's control policy) lands before ECO-036 (machine edits without step-up) and before IAM-033, so core's reach never widens while its policy is still `Resource: ["*"]`.

@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (social+MFA and SMS are not in the Playwright smoke: the stack has no upstream IdP and no fakeable SMS provider) |
+| Status | ✅ Done |
 | Type | Testing |
 | Severity | Medium |
 | Confidence | Confirmed (file listing) |
@@ -44,3 +44,23 @@ TST-015, TST-022, UIX-101, UIX-102, UIX-103, UIX-112.
   - `max_age=0` could never be met: the resumed authorize request compared the new sign-in with "now" at nanosecond precision and sent the user back to the login form for ever. `internal/oauth/service_authorize.go` now treats a session that authenticated for the persisted request as satisfying its `max_age`, the rule `prompt=login` already used (`authenticatedSince`); `TestContinueAuthorize_MaxAgeZeroMetByTheLoginItAskedFor` fails without the fix.
   - RP-initiated logout without a session was bounced to `/login` (see UIX-019 Fix 2026-12-05): `utils/postAuthRoute.ts` and `OAuthEndSessionPage.tsx`, with tests in `postAuthRoute.test.ts` and `OAuthEndSessionPage.test.tsx`.
 - Found, not fixed here: a client on another registrable domain (third-party by ADR 0001) cannot finish a hosted sign-in. `/login?client_id=<third party>` creates the browser session for that client, the identity app's own `/account` then answers 403 "issued to a third-party application", and the user loops back to `/login`. The smoke uses a first-party relying party; this needs its own ticket (the session should belong to the hosted login, the RP gets its tokens from the code exchange).
+
+## Fix 2026-12-06
+- **SMS**, against the real stack: `web/e2e/tests/identity/sms.spec.ts`. An RP authorize request goes to `/sms-login` with the flow kept. A wrong code is refused, and the right code returns to the relying party (ID token `acr=1`).
+  - There was a sink after all. With no SMS provider configured, the development build logs each login code it could not deliver when `MAINTAINERD_DEV_LOG_OTP=true` (`security.RedactedOTP`, development only). `scripts/stack.sh` sets the flag and writes the log to `.stack/server.log`; `lib/sms.ts` reads the first code logged after the spec's mark. No backend change.
+  - Global setup gives the `sms` user a phone and verifies it before the email, because verifying an email drops an unverified phone (AUN-016).
+- **Bug the SMS smoke found, fixed:** `/sms-login` and `/recovery` sat in the signed-in-only (`session`) route group, so a signed-out visitor, the only kind who needs them, was bounced back to `/login`. This happened from the login form's phone-verification redirect, the "use a backup code" link and the lockout page's recovery link, and was so before UIX-110 as well. Both pages are `guest` routes now (`src/app/routes.tsx`). `utils/postAuthRoute.test.ts` pins their access and that a signed-out visitor renders them with the flow kept.
+- **Social sign-in + MFA:** `web/e2e/tests/identity/social-mfa.spec.ts`, the hosted login's half.
+  - A real upstream cannot run in the stack. The backend exchanges the upstream code server-side, and its IdP client refuses loopback and private addresses (`internal/idp/http_client.go`, the SSRF guard), so it cannot be pointed at a local fake without a production change.
+  - So the real SPA runs on the real stack, and `page.route` answers only what an upstream sign-in would produce, in the backend's shapes: the broker redirect, the upstream round trip, the `brokerMFARedirect` to `/login?mfa_challenge=…&return_to=…`, the MFA verify, the code exchange and the authorize answers of the resulting session.
+  - It asserts:
+    - the identity app brokers through its own first-party client with PKCE S256;
+    - it renders the MFA step the broker asked for and strips the challenge from the URL;
+    - it sends that challenge with the typed code;
+    - it redeems its code with the verifier matching the challenge;
+    - it resumes the RP's original request without the hint.
+  - A second test returns a forged `state` on the identity app's own callback: "Authorization unavailable / expired or was already used", and no `/oauth/token` request (TST-022 case 13).
+  - Still not run end to end: the server's broker leg against a real upstream IdP in a browser. It needs an upstream reachable on a public address (a deployed stack). The server side is pinned by the Go broker and OAU-006 tests.
+- The full Playwright suite (20 tests) passes locally: Postgres 16, Redis 7, the `embedassets` binary, Chromium.
+- Seen, not changed: `/logout` (the post-logout landing, which also shows the end_session refusal) is in the same `session` group. A signed-out browser landing there with `?error=…` may be sent to `/login` before the refusal is shown. Worth its own check.
+

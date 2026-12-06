@@ -172,11 +172,11 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [08-ecosystem-sdk-integration](08-ecosystem-sdk-integration/README.md) | 0 | 5 | 15 | 7 | 27 | 21/27 | 5 |
 | [09-data-models-performance](09-data-models-performance/README.md) | 1 | 8 | 6 | 6 | 21 | 19/21 | 0 |
 | [10-architecture-consistency](10-architecture-consistency/README.md) | 0 | 7 | 11 | 3 | 21 | 9/21 | 1 |
-| [11-testing](11-testing/README.md) | 10 | 8 | 8 | 2 | 28 | 21/28 | 0 |
+| [11-testing](11-testing/README.md) | 10 | 8 | 8 | 2 | 28 | 22/28 | 0 |
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 4 | 6 | 6/6 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 12 | 7 | 22 | 22/22 | 0 |
-| [14-frontend](14-frontend/README.md) | 0 | 7 | 30 | 14 | 51 | 46/51 | 0 |
-| **Total** | **16** | **76** | **171** | **93** | **356** | **324/356** | **28** |
+| [14-frontend](14-frontend/README.md) | 0 | 7 | 30 | 14 | 51 | 47/51 | 0 |
+| **Total** | **16** | **76** | **171** | **93** | **356** | **326/356** | **28** |
 
 ### All tickets (most severe first)
 
@@ -436,7 +436,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [TST-019](11-testing/TST-019-fuzz-target-suite.md) | 11-testing | 🟡 Medium | Test gap | No fuzz targets on the security parsers (MRN, redirect URI, JWT, SAML, scopes, DPoP proof, CORS origin, signed URL) | — |
 | 🟨 Partial | [TST-020](11-testing/TST-020-mutation-testing-security-packages.md) | 11-testing | 🟡 Medium | CI gate | No mutation testing; coverage % hides that 15 of 25 sampled security guards can be deleted without a failing test | — |
 | 🟨 Partial | [TST-021](11-testing/TST-021-contract-core-auth-and-sdk.md) | 11-testing | 🟡 Medium | Test gap | No contract tests between core and auth (the proto copies have drifted) or between the SDKs and the server | — |
-| 🟨 Partial | [TST-022](11-testing/TST-022-frontend-oauth-and-csrf-tests.md) | 11-testing | 🟡 Medium | Test gap | Frontend OAuth pages, the SPA state check and the CSRF wiring are untested; no coverage thresholds | — |
+| ✅ Done | [TST-022](11-testing/TST-022-frontend-oauth-and-csrf-tests.md) | 11-testing | 🟡 Medium | Test gap | Frontend OAuth pages, the SPA state check and the CSRF wiring are untested; no coverage thresholds | — |
 | 🟨 Partial | [TST-023](11-testing/TST-023-ci-gates-and-honest-tiers.md) | 11-testing | 🟡 Medium | CI gate | CI does not run integration or e2e, has no per-package coverage gate, and Codecov ignores the router authz wiring | — |
 | 🟨 Partial | [TST-024](11-testing/TST-024-dast-zap-and-sast-rules.md) | 11-testing | 🟡 Medium | CI gate | No DAST; SAST has no project-specific rules and golangci-lint enables only govet and staticcheck | — |
 | ✅ Done | [TST-025](11-testing/TST-025-at-rest-encryption-and-log-redaction.md) | 11-testing | 🟡 Medium | Test gap | At-rest encryption and log-redaction invariants are only unit-tested; no raw-row or flow-level log capture proof | — |
@@ -463,7 +463,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | 🟨 Partial | [UIX-111](14-frontend/UIX-111-seven-loading-styles-five-error-page-variants-toasts-for-flow-errors.md) | 14-frontend | 🟡 Medium | UX / Consistency | Seven loading styles, five error-page variants, and toasts for in-flow errors | Confirmed |
 | ✅ Done | [UIX-112](14-frontend/UIX-112-keyboard-and-screen-reader-gaps-in-sign-in-flows.md) | 14-frontend | 🟡 Medium | Accessibility | Keyboard and screen-reader gaps in the sign-in flows | Confirmed |
 | ✅ Done | [UIX-113](14-frontend/UIX-113-password-field-rules-do-not-match-the-enforced-policy.md) | 14-frontend | 🟡 Medium | UX / Parity | Password field rules do not match the enforced policy (strength score, identity words, fallback), and reset forms are not password-manager friendly | Confirmed |
-| 🟨 Partial | [UIX-118](14-frontend/UIX-118-protocol-pages-reducers-and-interceptor-have-no-tests.md) | 14-frontend | 🟡 Medium | Testing | Protocol pages, auth reducers and the axios interceptor have no tests, and there is no accessibility gate | Confirmed |
+| ✅ Done | [UIX-118](14-frontend/UIX-118-protocol-pages-reducers-and-interceptor-have-no-tests.md) | 14-frontend | 🟡 Medium | Testing | Protocol pages, auth reducers and the axios interceptor have no tests, and there is no accessibility gate | Confirmed |
 | ✅ Done | [UIX-201](14-frontend/UIX-201-palette-rebalance-as-a-token-swap.md) | 14-frontend | 🟡 Medium | Design system | Rebalance the palette as a token swap: one brand blue, a coherent neutral scale, and AA on every text, border and control pair | Confirmed |
 | ✅ Done | [UIX-202](14-frontend/UIX-202-semantic-colour-tokens-replace-raw-tailwind-hues.md) | 14-frontend | 🟡 Medium | Design system | Success, warning, danger and info have no tokens; about 150 raw Tailwind hue classes fail AA and ignore the theme | Confirmed |
 | ✅ Done | [UIX-204](14-frontend/UIX-204-identity-contrast-color-picks-dark-text-on-brand-blue.md) | 14-frontend | 🟡 Medium | Bug | Identity's `contrastColor()` divides by the wrong constant and picks near-black text on the brand blue (3.45:1) | Confirmed |

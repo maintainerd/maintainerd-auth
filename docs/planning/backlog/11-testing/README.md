@@ -53,7 +53,7 @@ Unit suite re-run once: all packages pass; per-package coverage unchanged. Guard
 | ✅ Done | [TST-019](TST-019-fuzz-target-suite.md) | 🟡 Medium | Test gap | No fuzz targets on the security parsers (MRN, redirect URI, JWT, SAML, scopes, DPoP proof, CORS origin, signed URL) | — |
 | 🟨 Partial | [TST-020](TST-020-mutation-testing-security-packages.md) | 🟡 Medium | CI gate | No mutation testing; coverage % hides that 15 of 25 sampled security guards can be deleted without a failing test | — |
 | 🟨 Partial | [TST-021](TST-021-contract-core-auth-and-sdk.md) | 🟡 Medium | Test gap | No contract tests between core and auth (the proto copies have drifted) or between the SDKs and the server | — |
-| 🟨 Partial | [TST-022](TST-022-frontend-oauth-and-csrf-tests.md) | 🟡 Medium | Test gap | Frontend OAuth pages, the SPA state check and the CSRF wiring are untested; no coverage thresholds | — |
+| ✅ Done | [TST-022](TST-022-frontend-oauth-and-csrf-tests.md) | 🟡 Medium | Test gap | Frontend OAuth pages, the SPA state check and the CSRF wiring are untested; no coverage thresholds | — |
 | 🟨 Partial | [TST-023](TST-023-ci-gates-and-honest-tiers.md) | 🟡 Medium | CI gate | CI does not run integration or e2e, has no per-package coverage gate, and Codecov ignores the router authz wiring | — |
 | 🟨 Partial | [TST-024](TST-024-dast-zap-and-sast-rules.md) | 🟡 Medium | CI gate | No DAST; SAST has no project-specific rules and golangci-lint enables only govet and staticcheck | — |
 | ✅ Done | [TST-025](TST-025-at-rest-encryption-and-log-redaction.md) | 🟡 Medium | Test gap | At-rest encryption and log-redaction invariants are only unit-tested; no raw-row or flow-level log capture proof | — |

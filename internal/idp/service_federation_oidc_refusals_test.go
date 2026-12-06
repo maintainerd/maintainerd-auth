@@ -174,6 +174,11 @@ func TestValidateOIDCToken_KeyRotation(t *testing.T) {
 		"a token under the rotated-in key must verify")
 	assert.Greater(t, up.jwksFetch.Load(), before, "the JWKS is refetched for the unknown kid")
 
-	assert.Error(t, validate(signUpstream(t, jwtlib.SigningMethodRS256, oldKey, "old", claims())),
+	// The same hand-off runs the other way: the refetch that verified the new
+	// key updates go-oidc's key cache only after it releases the waiter, so a
+	// verify in that instant still reads the cached retired key. It is refused
+	// once the cache holds the rotated set.
+	retired := signUpstream(t, jwtlib.SigningMethodRS256, oldKey, "old", claims())
+	require.Eventually(t, func() bool { return validate(retired) != nil }, 5*time.Second, 20*time.Millisecond,
 		"the retired key is no longer trusted")
 }

@@ -122,7 +122,7 @@ services:
       - ./:/conformance
     environment:
       SSL_CERT_FILE: /conformance/.run/ca.crt
-    entrypoint: ["python3", "-I", "-u", "/conformance/conformance.py"] # -I: ignore PYTHON* env and the cwd on sys.path
+    entrypoint: ["/ms-playwright-agent/venv/bin/python", "-I", "-u", "/conformance/conformance.py"] # -I: ignore PYTHON* env and the cwd on sys.path
 
 networks:
   default:

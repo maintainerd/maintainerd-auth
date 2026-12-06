@@ -8,6 +8,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/maintainerd/maintainerd-auth/internal/platform/logging"
+
 	resp "github.com/maintainerd/maintainerd-auth/internal/platform/response"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/telemetry"
 )
@@ -83,7 +85,7 @@ func AuthEndpointIPRestrictionMiddleware(reader TenantIPRestrictionReader, resol
 			r, tenants, err := gateTenants(r, resolver)
 			if err != nil {
 				slog.Error("ip restriction: failing closed, could not resolve tenant",
-					"path", r.URL.Path, "error", err)
+					"path", logging.Sanitize(r.URL.Path), "error", logging.Sanitize(err.Error()))
 				resp.Error(w, http.StatusServiceUnavailable, "Access temporarily unavailable")
 				return
 			}
@@ -93,7 +95,7 @@ func AuthEndpointIPRestrictionMiddleware(reader TenantIPRestrictionReader, resol
 					// Cold load error for an identified tenant: fail CLOSED. The tenant
 					// may restrict logins to specific IPs and we cannot verify it.
 					slog.Error("ip restriction: failing closed, could not load rules",
-						"tenant_id", t.ID, "path", r.URL.Path)
+						"tenant_id", t.ID, "path", logging.Sanitize(r.URL.Path))
 					resp.Error(w, http.StatusServiceUnavailable, "Access temporarily unavailable")
 					return
 				}

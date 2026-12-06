@@ -6,6 +6,8 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/maintainerd/maintainerd-auth/internal/platform/logging"
+
 	"github.com/google/uuid"
 	"github.com/lib/pq"
 	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
@@ -428,7 +430,7 @@ func (s *workloadIdentityFederationService) create(ctx context.Context, tenantID
 		// fetched URL, which turned this into an arbitrary-GET-with-body-echo
 		// primitive from the server's network position. Log it, never return it.
 		slog.Warn("workload identity federation issuer probe failed",
-			"issuer_url", in.IssuerURL, "error", err)
+			"issuer_url", logging.Sanitize(in.IssuerURL), "error", logging.Sanitize(err.Error()))
 		return nil, apperror.NewValidation("issuer_url is not a reachable OIDC issuer")
 	}
 

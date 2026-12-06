@@ -11,7 +11,7 @@
 import { Check, Info, Loader2, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { PasswordConfigPublic } from '@/services/api/tenants/types'
-import { cn } from '@/lib/utils'
+import { cn } from '@maintainerd/maintainerd-ui'
 import { buildPasswordRules } from './passwordRules'
 import { usePasswordCheck } from './usePasswordCheck'
 

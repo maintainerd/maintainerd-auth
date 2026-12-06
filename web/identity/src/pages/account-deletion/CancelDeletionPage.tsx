@@ -4,7 +4,7 @@ import { AlertCircle, CheckCircle2, LifeBuoy } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import LoginLayout from '@/components/layout/LoginLayout'
 import { StatusMessage } from '@/components/feedback/StatusMessage'
-import { Button } from '@/components/ui/button'
+import { Button } from '@maintainerd/maintainerd-ui'
 import { cancelAccountDeletion } from '@/services/api/account'
 import { useFlowLink } from '@/utils/flowContext'
 

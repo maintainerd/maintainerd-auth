@@ -5,7 +5,7 @@ import * as yup from 'yup'
 import { AlertCircle } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { lazyT } from "@/i18n"
-import { FieldGroup } from "@/components/ui/field"
+import { FieldGroup } from "@maintainerd/maintainerd-ui"
 import { FormInputField, FormSelectField, FormSubmitButton, applyServerErrors } from "@/components/form"
 import { useProfile } from "@/hooks/useProfile"
 import { useAuth } from "@/hooks/useAuth"

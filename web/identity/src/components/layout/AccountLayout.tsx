@@ -1,11 +1,10 @@
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { cn } from '@/lib/utils'
+import { cn, Button } from '@maintainerd/maintainerd-ui'
 import {
   User, Shield, Smartphone, Monitor, Settings, Database,
   LogOut, Link2, AppWindow,
 } from 'lucide-react'
-import { Button } from '@/components/ui/button'
 import { useMutation } from '@tanstack/react-query'
 import { useAuth } from '@/hooks/useAuth'
 import { useTenant } from '@/hooks/useTenant'

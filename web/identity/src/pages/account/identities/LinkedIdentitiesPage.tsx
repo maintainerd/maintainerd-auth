@@ -3,9 +3,15 @@ import { useSearchParams } from "react-router-dom"
 import { useTranslation } from "react-i18next"
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import { Link2, Trash2, Plus } from "lucide-react"
-import { Button } from "@/components/ui/button"
+import {
+  Button,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@maintainerd/maintainerd-ui"
 import { ListSkeleton } from '@/components/details'
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { SettingsCard } from "@/components/card"
 import { ListingItemCard } from "@/components/details"
 import AccountLayout from "@/components/layout/AccountLayout"

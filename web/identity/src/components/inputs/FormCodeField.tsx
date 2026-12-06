@@ -1,6 +1,6 @@
 import { forwardRef } from 'react'
 import { FormInputField, type FormInputFieldProps } from '@/components/form'
-import { cn } from '@/lib/utils'
+import { cn } from '@maintainerd/maintainerd-ui'
 
 export interface FormCodeFieldProps extends Omit<FormInputFieldProps, 'inputMode'> {
   numeric?: boolean

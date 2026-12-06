@@ -6,7 +6,7 @@ import { AlertCircle, TriangleAlert } from "lucide-react"
 import { Trans, useTranslation } from "react-i18next"
 import { FormSubmitButton, FormInputField, FormPasswordField, FormConsentCheckbox, applyServerErrors } from "@/components/form"
 import { FormEmailField, FormPasswordFieldWithPolicy, FormPhoneField } from "@/components/inputs"
-import { FieldGroup } from "@/components/ui/field"
+import { FieldGroup, Button, Skeleton } from "@maintainerd/maintainerd-ui"
 import { buildRegisterSchema, type RegisterFormData } from "@/lib/validations"
 import { useAuth } from "@/hooks/useAuth"
 import { useTenant } from "@/hooks/useTenant"
@@ -14,8 +14,6 @@ import { useToast } from "@/hooks/useToast"
 import { getRequestId } from "@/utils/oauthRedirect"
 import { finishAuthStep } from "@/utils/oauthContinuation"
 import { useRegistrationContext } from "@/hooks/useRegistrationContext"
-import { Button } from "@/components/ui/button"
-import { Skeleton } from "@/components/ui/skeleton"
 
 // screen_hint=signup is what sent the user here, so forwarding it to /login makes
 // the login page bounce straight back — a redirect loop with no way to reach the

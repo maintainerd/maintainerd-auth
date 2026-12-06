@@ -1,5 +1,7 @@
 import { useSyncExternalStore } from "react"
 
+// shortcut: @maintainerd/maintainerd-ui 0.1.0 ships this file but does not export it; import it from the package once a release exports it (UIX-210).
+
 /**
  * The one toast configuration (UIX-209), shared by every app's
  * <ToastContainer {...toasterProps} theme={useColorMode()} />. The library does

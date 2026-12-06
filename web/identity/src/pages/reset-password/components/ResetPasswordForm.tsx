@@ -3,14 +3,13 @@ import { useForm } from "react-hook-form"
 import { yupResolver } from "@hookform/resolvers/yup"
 import { useNavigate, useSearchParams } from "react-router-dom"
 import { FormSubmitButton, FormPasswordField, PasswordRequirements, applyServerErrors } from "@/components/form"
-import { FieldGroup } from "@/components/ui/field"
+import { FieldGroup, Button } from "@maintainerd/maintainerd-ui"
 import { buildResetPasswordSchema, type ResetPasswordFormData } from "@/lib/validations"
 import { useAuth } from "@/hooks/useAuth"
 import { useTenant } from "@/hooks/useTenant"
 import { useToast } from "@/hooks/useToast"
 import { AlertCircle, CheckCircle2 } from "lucide-react"
 import { Trans, useTranslation } from "react-i18next"
-import { Button } from "@/components/ui/button"
 import { useFlowLink } from '@/utils/flowContext'
 import { fetchResetPasswordContext, type ResetPasswordContext } from '@/services/api/auth'
 

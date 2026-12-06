@@ -3,7 +3,7 @@ import { Trans, useTranslation } from "react-i18next"
 import { useForm } from "react-hook-form"
 import { yupResolver } from "@hookform/resolvers/yup"
 import { AlertCircle, CheckCircle2, KeyRound, Mail } from "lucide-react"
-import { Skeleton } from "@/components/ui/skeleton"
+import { Skeleton, Button } from "@maintainerd/maintainerd-ui"
 import { FormInputField, FormPasswordField, FormSubmitButton } from "@/components/form"
 import { buildLoginSchema, type LoginFormData } from "@/lib/validations"
 import { useToast } from "@/hooks/useToast"
@@ -14,7 +14,6 @@ import { LoginMFAStep } from "./LoginMFAStep"
 import { LoginPasswordChangeStep } from "./LoginPasswordChangeStep"
 import type { AccountEntity, ResetPasswordQueryParams } from '@/services/api/auth/types'
 import { sendMagicLink } from '@/services/api/auth'
-import { Button } from '@/components/ui/button'
 import {
   normalizeOAuthAuthorizeSearch,
   getRequestId,

@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (seeder copy removed; authn `users` projection and its lossy adapter removed (ADR-0005 unit A); authn role port narrowed to its two calls (unit C, part 2); authn client port narrowed to its five calls (unit C, part 3); authn invite port down to its three calls, invite's unused `roles` projection deleted (unit C, part 5); authn's unused identity-provider port and its mapping adapter deleted (unit C, part 6); user's five projection ports lose `WithTx` and its session-revoker adapter is deleted (unit C, part 8); other cross-domain projections stay with ARC-004) |
+| Status | 🟨 Partial (seeder copy removed; authn `users` projection and its lossy adapter removed (ADR-0005 unit A); authn role port narrowed to its two calls (unit C, part 2); authn client port narrowed to its five calls (unit C, part 3); authn invite port down to its three calls, invite's unused `roles` projection deleted (unit C, part 5); authn's unused identity-provider port and its mapping adapter deleted (unit C, part 6); user's five projection ports lose `WithTx` and its session-revoker adapter is deleted (unit C, part 8); oauth's `apis` and `client_apis` projections deleted, the audience rule served by the client domain (unit C, part 10); other cross-domain projections stay with ARC-004) |
 | Type | Tech debt · Data integrity |
 | Severity | Low |
 | Confidence | Confirmed (counted every `TableName()` outside tests and migrations) |
@@ -36,7 +36,7 @@ A developer adds a column (or a soft-delete, or a CHECK value) to the owning mod
 | 1 | `tenants` ×7 projections | ⬜ Todo |
 | 2 | `clients` ×7 projections | ⬜ Todo |
 | 3 | `users`, `user_identities`, `roles`, `identity_providers` ×5 each | ⬜ Todo |
-| 4 | Remaining duplicated tables (`user_roles`, `branding`, `user_tokens`, `services`, `permissions`, `client_uris`, `client_identity_providers`, `apis`, `client_apis`, `role_permissions`, `invites`, `registration_flows`, `user_trusted_devices`, `user_mfa_backup_codes`) | ⬜ Todo |
+| 4 | Remaining duplicated tables (`user_roles`, `branding`, `user_tokens`, `services`, `permissions`, `client_uris`, `client_identity_providers`, `apis`, `client_apis`, `role_permissions`, `invites`, `registration_flows`, `user_trusted_devices`, `user_mfa_backup_codes`) | 🟨 Partial (`client_apis` now mapped only by its owner; oauth's `apis` copy gone) |
 | 5 | Lossy `CreateOrUpdate` adapters in `app/adapters_authn_*.go` | 🟨 Partial (user adapter deleted, ADR-0005 unit A) |
 | 6 | Projection ↔ migration column test | ⬜ Todo |
 
@@ -97,3 +97,7 @@ ADR-0005 unit C, part 6 (branch `arc-c-idp`): `authn.IdentityProviderRepository`
 ## Fix 2026-12-06
 
 ADR-0005 unit C, part 8 (branch `arc-c-user-tx`): user's `TenantRepository`, `RoleRepository`, `ClientRepository`, `IdentityProviderRepository` and `UserMFABackupCodeRepository` ports lose `WithTx`, and their adapters in `internal/app/adapters_user.go` read through `Conn(ctx)`. `sessionRevokerAdapter` is deleted: `user.SessionRevoker` now takes authn's session repository directly. The user projections of `tenants`, `roles`, `clients`, `identity_providers` and `user_mfa_backup_codes` stay until those tables get kernel reference types or owning-service ports. Items 1-4 are otherwise unchanged.
+
+## Fix 2026-12-06
+
+ADR-0005 unit C, part 10: `oauth.API` and `oauth.ClientAPI` are deleted (and leave `projectionModels()` in `internal/platform/runner/migcheck_projection_test.go`). `client_apis` is now mapped by `client.ClientAPI` alone, and `apis` by `iam.API` and `client.API`. oauth asks `client.ClientService` through `oauth.ClientAudienceChecker` / `ConsentAudiences` / `ExchangeAudiences` instead. Details and counts in ARC-004's Fix of the same date. Items 1-4 stay open for the other tables.

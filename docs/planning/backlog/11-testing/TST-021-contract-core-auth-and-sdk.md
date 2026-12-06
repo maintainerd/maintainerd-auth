@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (cases 1, 4–8 live in core, maintainerd-sdk and maintainerd-sdk-javascript and their CI, outside this repository; case 3 core half likewise) |
+| Status | 🟨 Partial (auth halves of cases 2, 3, 9 done; core-side cases 1, 3, 4 deferred until core is built; SDK cases 5-8 in their repos) |
 | Type | Test gap · CI gate |
 | Severity | Medium |
 | Tier | Contract |
@@ -69,3 +69,8 @@ No bugs found.
 **Tests:** `GOMAXPROCS=2 go test -p 1 -count=1 -tags integration -run 'TestSetupService_ContractOverGRPC|TestGRPCCertBinding_RealTLSListener' ./tests/integration/`
 
 **DB:** none
+
+## Update 2026-12-06 (ADR-0006)
+- **Deferred**: cases 1, 3 (core half) and 4 need core, which is not built yet. Cases 5-8 stay in the SDK repositories.
+- The contract those cases test is now written down: [`docs/integration/core.md`](../../../integration/core.md) and [ADR-0006](../../../adr/0006-standalone-and-ecosystem-modes.md) §2.
+- **New auth-side follow-up:** TST-029 pins the contract itself (each use case with its minimum grant, everything else denied), so core's side can reuse the same matrix.

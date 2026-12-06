@@ -97,9 +97,8 @@ type RateLimitConfig struct {
 // ============================================================================
 // Types used for security operations and audit logging
 
-// SecurityEvent represents a security-related event for audit logging
-// Used for SOC2 CC7.2 and ISO27001 A.12.4.1 compliance
-// Complies with SOC2 CC7.2 and ISO27001 A.12.4.1
+// SecurityEvent is one operational security log line (LogSecurityEvent); it
+// is not an audit record.
 type SecurityEvent struct {
 	EventType string    `json:"event_type"`
 	UserID    string    `json:"user_id,omitempty"`
@@ -128,8 +127,12 @@ type LoginAttempt struct {
 // ============================================================================
 // Functions for audit logging and security event monitoring
 
-// LogSecurityEvent logs security events for compliance monitoring
-// Complies with SOC2 CC7.2 (System Monitoring) and ISO27001 A.12.4.1
+// LogSecurityEvent writes a security event to the operational log (slog) for
+// monitoring and alerting. It is not an audit record and is never persisted:
+// the durable records are authevent (authentication telemetry) and the
+// management audit log (R17, ARC-002). A security fact that must be kept
+// belongs in one of those; the calls left may only shrink (tests/arch
+// TestLogSecurityEventCallsOnlyShrink).
 func LogSecurityEvent(event SecurityEvent) {
 	if event.Severity == "" {
 		event.Severity = determineSeverity(event.EventType)

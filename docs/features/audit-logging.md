@@ -17,7 +17,7 @@
 | Subsystem | Package | Table | Records | Written by |
 |---|---|---|---|---|
 | **Auth events** | `internal/authevent` | `auth_events` | Security events (authn/authz/session/user/system) following the OWASP Logging Vocabulary | Domain services call `AuthEventService.Log(ctx, input)` fire-and-forget |
-| **Management audit log** | `internal/auditlog` | `management_audit_log` | Control-plane mutations (create/update/delete of resources), with old→new `changes` JSONB | REST handler call sites + a gRPC unary interceptor call `ManagementAuditLogger.Log(ctx, entry)` |
+| **Management audit log** | `internal/auditlog` | `management_audit_log` | Control-plane mutations (create/update/delete of resources), with old→new `changes` JSONB | Services through `auditlog.Recorder`; the REST backstop and the gRPC interceptor write a floor row when a request has none |
 
 Both are complemented by (not replaced by) the OpenTelemetry pipeline: every `Log` also emits a span and a metric (`telemetry.RecordAuthEvent`, `telemetry.RecordAuditWriteFailure`) so operational dashboards see true rates even when a tenant's `audit_config` suppresses DB persistence.
 
@@ -52,8 +52,8 @@ Both are complemented by (not replaced by) the OpenTelemetry pipeline: every `Lo
 
 ### Management audit log (write path)
 
-1. **REST call sites**: control-plane handlers (IAM policy/role/permission/api/service, client, tenant setting, federation, …) call `AuditLogger.Log(ctx, LogEntry{...})` after a mutation, supplying `Action`, `ResourceType`, `ResourceID`/`ResourceUUID`, and a `Changes` JSON diff (`internal/auditlog/service_management_audit_log.go:47`).
-2. **gRPC interceptor**: `grpcAuditUnaryInterceptor` writes one row for **every mutating** RPC (Create/Update/Delete/Set/Assign/Remove/Rotate/Register), mapped from the method name (`internal/server/grpc_audit_interceptor.go:73-106`). Reads (Get/List/Introspect/Authorize) are not audited. This is the floor for the control plane so no handler can forget to log; it records who/what/outcome but not the resource UUID (that lives in the request body).
+1. **Services**: every service that mutates management state takes a required `auditlog.Recorder` and calls `Record(ctx, Event{...})` with the `Action`, resource and a typed `Change{Before, After}` (`internal/auditlog/recorder.go`). Called inside `database.RunInTx`, the row is written in the same transaction as the change (in a savepoint, so a failed audit insert never aborts it) and commits or rolls back with it.
+2. **Backstops**: the REST `auditlog.Backstop` and the gRPC `grpcAuditUnaryInterceptor` write a floor row (who, what, outcome) for an authenticated mutating request that has no row of its own: a refused or failed call, or a path whose service records nothing. A request counts as audited only once its service's row has committed. The gRPC interceptor maps the method name to the action (Create/Update/Delete/Set/Assign/Remove/Rotate/Register/Ensure/Complete); reads are not audited. It also names the calling principal on the request, so a service row written for a gRPC call carries `"caller":{"transport":"grpc","method":…,"principal":…}`.
 3. `Log` populates `ip_address`/`user_agent` from context, `trace_id` from the OTel span, and `request_id` from the security middleware, defaults `outcome` to `success`, and validates `Changes` is valid JSON (defaulting to `{}`) (`service_management_audit_log.go:51-89`).
 4. The write is **best-effort**: on failure it emits `telemetry.RecordAuditWriteFailure`, logs the gap, and returns the error to the caller (which generally ignores it, since the business action already succeeded) (`service_management_audit_log.go:90-105`).
 
@@ -91,7 +91,7 @@ Both are complemented by (not replaced by) the OpenTelemetry pipeline: every `Lo
 
 ### Cross-cutting
 
-- **gRPC**: `internal/server/grpc_audit_interceptor.go` — mutating-RPC floor into `management_audit_log`.
+- **gRPC**: `internal/server/grpc_audit_interceptor.go` — mutating-RPC backstop into `management_audit_log`.
 - **Wiring**: `AuthEventService` is constructed in `internal/app/services.go:209` with the tenant-settings reader and injected into every logging domain service; retention/partition workers start in `cmd/server/workers.go`.
 - **Permissions**: seeded in `internal/setup/seeder/004_permission.go:301` (`auth_event:read` — "Read and export auth events") and `:304` (`audit:read`).
 

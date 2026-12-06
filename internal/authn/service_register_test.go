@@ -1043,7 +1043,7 @@ type recordingJoiner struct {
 	err    error
 }
 
-func (r *recordingJoiner) JoinByInvite(_ context.Context, _ *gorm.DB, tenantID, _ int64, role string) error {
+func (r *recordingJoiner) JoinByInvite(_ context.Context, tenantID, _ int64, role string) error {
 	r.joined = append(r.joined, fmt.Sprintf("%d:%s", tenantID, role))
 	return r.err
 }

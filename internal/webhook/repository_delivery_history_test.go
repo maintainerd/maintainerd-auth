@@ -2,11 +2,13 @@ package webhook
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
 	sqlmock "github.com/DATA-DOG/go-sqlmock"
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -15,20 +17,25 @@ func deliveryHistoryRows() *sqlmock.Rows {
 	return sqlmock.NewRows([]string{"delivery_history_id", "delivery_history_uuid", "webhook_endpoint_id", "event_id", "event_type", "tenant_id", "attempt_count", "final_status"})
 }
 
-func TestDeliveryHistoryRepository_WithTx(t *testing.T) {
+// The repository reaches the database through Conn(ctx), so it joins the
+// transaction database.RunInTx puts in ctx (ADR-0005).
+func TestDeliveryHistoryRepository_JoinsRunInTxTransaction(t *testing.T) {
 	db, mock := newWebhookEndpointMockGormDB(t)
 	mock.ExpectBegin()
-	tx := db.Begin()
-	require.NoError(t, tx.Error)
 	mock.ExpectQuery(`SELECT \* FROM "webhook_delivery_history" WHERE webhook_endpoint_id = \$1`).
 		WithArgs(int64(3), 5).
 		WillReturnRows(deliveryHistoryRows())
 	mock.ExpectRollback()
 
-	_, err := NewDeliveryHistoryRepository(db).WithTx(tx).FindByEndpointID(context.Background(), 3, 5)
+	errStop := errors.New("stop")
+	err := database.RunInTx(context.Background(), db, func(ctx context.Context) error {
+		if _, err := NewDeliveryHistoryRepository(db).FindByEndpointID(ctx, 3, 5); err != nil {
+			return err
+		}
+		return errStop
+	})
 
-	require.NoError(t, err, "the tx-bound repo runs its query inside the transaction")
-	require.NoError(t, tx.Rollback().Error)
+	require.ErrorIs(t, err, errStop, "the query ran inside the transaction, which then rolled back")
 	assert.NoError(t, mock.ExpectationsWereMet())
 }
 

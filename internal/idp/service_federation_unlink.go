@@ -9,11 +9,11 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/authevent"
 	"github.com/maintainerd/maintainerd-auth/internal/event"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
-	"gorm.io/gorm"
 )
 
 // UnlinkIdentity removes one of the user's federated identities. The audit
@@ -61,12 +61,13 @@ func (s *federationService) unlinkIdentity(ctx context.Context, userID int64, id
 		return err
 	}
 
-	if err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+	if err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
+		tx := database.Conn(txCtx, s.db)
 		if e := s.userIdentityRepo.WithTx(tx).DeleteByID(ctx, target.UserIdentityID); e != nil {
 			return e
 		}
 		if s.eventService != nil {
-			if _, emitErr := s.eventService.Emit(ctx, tx, event.NewIntegrationEvent(
+			if _, emitErr := s.eventService.Emit(txCtx, event.NewIntegrationEvent(
 				event.EventTypeIdentityUnlinked, 1, target.TenantID,
 			).SetActor(&userID).SetSubject(&target.UserIdentityUUID, "identity")); emitErr != nil {
 				return emitErr
@@ -173,12 +174,13 @@ func (s *federationService) AdminUnlinkIdentity(ctx context.Context, tenantID in
 		return apperror.NewValidation("the built-in identity cannot be unlinked")
 	}
 
-	if err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+	if err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
+		tx := database.Conn(txCtx, s.db)
 		if e := s.userIdentityRepo.WithTx(tx).DeleteByID(ctx, targetIdentity.UserIdentityID); e != nil {
 			return e
 		}
 		if s.eventService != nil {
-			if _, emitErr := s.eventService.Emit(ctx, tx, event.NewIntegrationEvent(
+			if _, emitErr := s.eventService.Emit(txCtx, event.NewIntegrationEvent(
 				event.EventTypeIdentityUnlinked, 1, targetIdentity.TenantID,
 			).SetActor(&actorUserID).SetSubject(&targetIdentity.UserIdentityUUID, "identity")); emitErr != nil {
 				return emitErr

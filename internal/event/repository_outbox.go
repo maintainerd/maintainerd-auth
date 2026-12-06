@@ -23,7 +23,6 @@ type OutboxRepository interface {
 	MarkPublished(ctx context.Context, outboxID int64) error
 	DeleteOlderThan(ctx context.Context, cutoff time.Time) (int64, error)
 	DeleteBySubjectUUID(ctx context.Context, subjectUUID uuid.UUID) (int64, error)
-	WithTx(tx *gorm.DB) OutboxRepository
 }
 
 type outboxRepository struct {
@@ -36,15 +35,9 @@ func NewOutboxRepository(db *gorm.DB) OutboxRepository {
 	}
 }
 
-func (r *outboxRepository) WithTx(tx *gorm.DB) OutboxRepository {
-	return &outboxRepository{
-		BaseRepository: r.BaseRepository.WithTx(tx),
-	}
-}
-
 func (r *outboxRepository) FindUnpublished(ctx context.Context, batchSize int) ([]Outbox, error) {
 	var rows []Outbox
-	err := r.DB().WithContext(ctx).Where("is_published = ?", false).
+	err := r.Conn(ctx).Where("is_published = ?", false).
 		Order("created_at ASC").
 		Limit(batchSize).
 		Find(&rows).Error
@@ -62,7 +55,7 @@ const claimVisibilityTimeout = "5 minutes"
 // expires and the row becomes re-claimable.
 func (r *outboxRepository) ClaimUnpublished(ctx context.Context, batchSize int) ([]Outbox, error) {
 	var rows []Outbox
-	err := r.DB().WithContext(ctx).Raw(`
+	err := r.Conn(ctx).Raw(`
 		UPDATE integration_event_outbox SET claimed_at = now()
 		WHERE outbox_id IN (
 			SELECT outbox_id FROM integration_event_outbox
@@ -79,7 +72,7 @@ func (r *outboxRepository) ClaimUnpublished(ctx context.Context, batchSize int) 
 
 func (r *outboxRepository) FindByTenantID(ctx context.Context, tenantID int64) ([]Outbox, error) {
 	var rows []Outbox
-	err := r.DB().WithContext(ctx).Scopes(database.TenantScope(tenantID)).
+	err := r.Conn(ctx).Scopes(database.TenantScope(tenantID)).
 		Order("created_at ASC").
 		Find(&rows).Error
 	return rows, err
@@ -87,7 +80,7 @@ func (r *outboxRepository) FindByTenantID(ctx context.Context, tenantID int64) (
 
 func (r *outboxRepository) FindByEventID(ctx context.Context, eventID uuid.UUID) (*Outbox, error) {
 	var row Outbox
-	err := r.DB().WithContext(ctx).Where("event_id = ?", eventID).First(&row).Error
+	err := r.Conn(ctx).Where("event_id = ?", eventID).First(&row).Error
 	if err != nil {
 		if err == gorm.ErrRecordNotFound {
 			return nil, nil
@@ -98,20 +91,20 @@ func (r *outboxRepository) FindByEventID(ctx context.Context, eventID uuid.UUID)
 }
 
 func (r *outboxRepository) MarkWebhookDelivered(ctx context.Context, outboxID int64) error {
-	return r.DB().WithContext(ctx).Model(&Outbox{}).
+	return r.Conn(ctx).Model(&Outbox{}).
 		Where("outbox_id = ?", outboxID).
 		Update("webhook_delivered_at", time.Now().UTC()).Error
 }
 
 func (r *outboxRepository) MarkBrokerPublished(ctx context.Context, outboxID int64) error {
-	return r.DB().WithContext(ctx).Model(&Outbox{}).
+	return r.Conn(ctx).Model(&Outbox{}).
 		Where("outbox_id = ?", outboxID).
 		Update("broker_published_at", time.Now().UTC()).Error
 }
 
 func (r *outboxRepository) MarkPublished(ctx context.Context, outboxID int64) error {
 	now := time.Now().UTC()
-	return r.DB().WithContext(ctx).Model(&Outbox{}).
+	return r.Conn(ctx).Model(&Outbox{}).
 		Where("outbox_id = ?", outboxID).
 		Updates(map[string]any{
 			"is_published": true,
@@ -120,11 +113,11 @@ func (r *outboxRepository) MarkPublished(ctx context.Context, outboxID int64) er
 }
 
 func (r *outboxRepository) DeleteOlderThan(ctx context.Context, cutoff time.Time) (int64, error) {
-	result := r.DB().WithContext(ctx).Where("created_at < ? AND is_published = ?", cutoff, true).Delete(&Outbox{})
+	result := r.Conn(ctx).Where("created_at < ? AND is_published = ?", cutoff, true).Delete(&Outbox{})
 	return result.RowsAffected, result.Error
 }
 
 func (r *outboxRepository) DeleteBySubjectUUID(ctx context.Context, subjectUUID uuid.UUID) (int64, error) {
-	result := r.DB().WithContext(ctx).Where("subject_uuid = ?", subjectUUID).Delete(&Outbox{})
+	result := r.Conn(ctx).Where("subject_uuid = ?", subjectUUID).Delete(&Outbox{})
 	return result.RowsAffected, result.Error
 }

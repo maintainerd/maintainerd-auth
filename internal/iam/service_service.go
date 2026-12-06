@@ -215,8 +215,6 @@ func (s *serviceService) Create(ctx context.Context, name string, displayName st
 
 	var res *ServiceServiceDataResult
 	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
-		tx := database.Conn(txCtx, s.db)
-
 		// Check if service already exists for this tenant
 		existingService, err := s.serviceRepo.FindByNameAndTenantID(txCtx, name, tenantID)
 		if err != nil {
@@ -246,7 +244,7 @@ func (s *serviceService) Create(ctx context.Context, name string, displayName st
 
 		// Emit service.created inside the transaction
 		if s.eventService != nil {
-			if _, emitErr := s.eventService.Emit(txCtx, tx, event.NewIntegrationEvent(
+			if _, emitErr := s.eventService.Emit(txCtx, event.NewIntegrationEvent(
 				event.EventTypeServiceCreated, 1, tenantID,
 			).SetSubject(&createdService.ServiceUUID, "service")); emitErr != nil {
 				return emitErr
@@ -279,8 +277,6 @@ func (s *serviceService) Update(ctx context.Context, serviceUUID uuid.UUID, tena
 
 	var res *ServiceServiceDataResult
 	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
-		tx := database.Conn(txCtx, s.db)
-
 		service, err := s.serviceRepo.FindByUUID(txCtx, serviceUUID)
 		if err != nil || service == nil {
 			return apperror.NewNotFound("service")
@@ -325,7 +321,7 @@ func (s *serviceService) Update(ctx context.Context, serviceUUID uuid.UUID, tena
 		// Emit service.updated inside the mutation transaction so the data
 		// change and the event commit (or roll back) together.
 		if s.eventService != nil {
-			if _, emitErr := s.eventService.Emit(txCtx, tx, event.NewIntegrationEvent(
+			if _, emitErr := s.eventService.Emit(txCtx, event.NewIntegrationEvent(
 				event.EventTypeServiceUpdated, 1, tenantID,
 			).SetSubject(&service.ServiceUUID, "service")); emitErr != nil {
 				return emitErr
@@ -357,8 +353,6 @@ func (s *serviceService) SetStatusByUUID(ctx context.Context, serviceUUID uuid.U
 	var updatedService *Service
 
 	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
-		tx := database.Conn(txCtx, s.db)
-
 		service, err := s.serviceRepo.FindByUUID(txCtx, serviceUUID)
 		if err != nil || service == nil {
 			return apperror.NewNotFound("service")
@@ -384,7 +378,7 @@ func (s *serviceService) SetStatusByUUID(ctx context.Context, serviceUUID uuid.U
 		updatedService = service
 
 		if s.eventService != nil {
-			if _, emitErr := s.eventService.Emit(txCtx, tx, event.NewIntegrationEvent(
+			if _, emitErr := s.eventService.Emit(txCtx, event.NewIntegrationEvent(
 				event.EventTypeServiceStatusChanged, 1, tenantID,
 			).SetSubject(&service.ServiceUUID, "service").SetChangedFields("status")); emitErr != nil {
 				return emitErr
@@ -457,7 +451,7 @@ func (s *serviceService) DeleteByUUID(ctx context.Context, serviceUUID uuid.UUID
 			return err
 		}
 		if s.eventService != nil {
-			if _, emitErr := s.eventService.Emit(txCtx, tx, event.NewIntegrationEvent(
+			if _, emitErr := s.eventService.Emit(txCtx, event.NewIntegrationEvent(
 				event.EventTypeServiceDeleted, 1, tenantID,
 			).SetSubject(&service.ServiceUUID, "service")); emitErr != nil {
 				return emitErr
@@ -557,8 +551,6 @@ func (s *serviceService) AssignPolicy(ctx context.Context, serviceUUID uuid.UUID
 	span.SetAttributes(attribute.String("uuid", serviceUUID.String()), attribute.String("policy.uuid", policyUUID.String()), attribute.Int64("tenant.id", tenantID))
 
 	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
-		tx := database.Conn(txCtx, s.db)
-
 		// Check if service exists
 		service, err := s.serviceRepo.FindByUUID(txCtx, serviceUUID)
 		if err != nil {
@@ -617,7 +609,7 @@ func (s *serviceService) AssignPolicy(ctx context.Context, serviceUUID uuid.UUID
 		// a caching consumer on its next ETag poll, leaving a window where the
 		// service's effective authority and its bundle disagree.
 		if s.eventService != nil {
-			if _, emitErr := s.eventService.Emit(txCtx, tx, event.NewIntegrationEvent(
+			if _, emitErr := s.eventService.Emit(txCtx, event.NewIntegrationEvent(
 				event.EventTypeIAMServicePolicyAssigned, 1, tenantID,
 			).SetSubject(&service.ServiceUUID, "service")); emitErr != nil {
 				return emitErr
@@ -650,8 +642,6 @@ func (s *serviceService) RemovePolicy(ctx context.Context, serviceUUID uuid.UUID
 	span.SetAttributes(attribute.String("uuid", serviceUUID.String()), attribute.String("policy.uuid", policyUUID.String()), attribute.Int64("tenant.id", tenantID))
 
 	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
-		tx := database.Conn(txCtx, s.db)
-
 		// Check if service exists
 		service, err := s.serviceRepo.FindByUUID(txCtx, serviceUUID)
 		if err != nil {
@@ -700,7 +690,7 @@ func (s *serviceService) RemovePolicy(ctx context.Context, serviceUUID uuid.UUID
 		// Revocation is the half that matters most: until a consumer learns the
 		// policy is gone, it keeps allowing what the policy allowed.
 		if s.eventService != nil {
-			if _, emitErr := s.eventService.Emit(txCtx, tx, event.NewIntegrationEvent(
+			if _, emitErr := s.eventService.Emit(txCtx, event.NewIntegrationEvent(
 				event.EventTypeIAMServicePolicyRemoved, 1, tenantID,
 			).SetSubject(&service.ServiceUUID, "service")); emitErr != nil {
 				return emitErr

@@ -7,6 +7,7 @@ import (
 
 	sqlmock "github.com/DATA-DOG/go-sqlmock"
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -59,12 +60,21 @@ func TestNewBrandingRepository(t *testing.T) {
 	assert.NotNil(t, repo)
 }
 
-func TestBrandingRepository_WithTx(t *testing.T) {
-	gdb, _ := newMockGormDBRegex(t)
-	repo := NewBrandingRepository(gdb)
-	// WithTx should return a non-nil repo bound to the transaction
-	txRepo := repo.WithTx(gdb)
-	assert.NotNil(t, txRepo)
+// The repository reaches the database through Conn(ctx), so it joins the
+// transaction database.RunInTx puts in ctx (ADR-0005).
+func TestBrandingRepository_JoinsRunInTxTransaction(t *testing.T) {
+	gdb, mock := newMockGormDBRegex(t)
+	mock.ExpectBegin()
+	mock.ExpectQuery(`SELECT \* FROM "branding" WHERE \(is_system = \$1 AND deleted_at IS NULL\) AND tenant_id = \$2`).
+		WillReturnRows(sqlmock.NewRows([]string{"branding_id"}))
+	mock.ExpectCommit()
+
+	err := database.RunInTx(context.Background(), gdb, func(ctx context.Context) error {
+		_, err := NewBrandingRepository(gdb).FindSystem(ctx, 1)
+		return err
+	})
+	require.NoError(t, err)
+	require.NoError(t, mock.ExpectationsWereMet())
 }
 
 // TestBrandingRepository_SystemNotFoundIsNil: the system-branding finders follow

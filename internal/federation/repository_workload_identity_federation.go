@@ -37,7 +37,6 @@ type WorkloadIdentityFederationRepositoryGetFilter struct {
 // workload_identity_federations entity.
 type WorkloadIdentityFederationRepository interface {
 	BaseRepositoryMethods[WorkloadIdentityFederation]
-	WithTx(tx *gorm.DB) WorkloadIdentityFederationRepository
 	UpdateByUUID(ctx context.Context, uuid any, updatedData any) (*WorkloadIdentityFederation, error)
 	DeleteByUUID(ctx context.Context, uuid any) error
 	FindByUUIDAndTenantID(ctx context.Context, federationUUID uuid.UUID, tenantID int64) (*WorkloadIdentityFederation, error)
@@ -62,18 +61,11 @@ func NewWorkloadIdentityFederationRepository(db *gorm.DB) WorkloadIdentityFedera
 	}
 }
 
-// WithTx returns a copy of the repository bound to the supplied transaction.
-func (r *workloadIdentityFederationRepository) WithTx(tx *gorm.DB) WorkloadIdentityFederationRepository {
-	return &workloadIdentityFederationRepository{
-		BaseRepository: r.BaseRepository.WithTx(tx),
-	}
-}
-
 // FindByUUIDAndTenantID retrieves a single federation by UUID scoped to a
 // tenant. Returns nil, nil when no record exists.
 func (r *workloadIdentityFederationRepository) FindByUUIDAndTenantID(ctx context.Context, federationUUID uuid.UUID, tenantID int64) (*WorkloadIdentityFederation, error) {
 	var federation WorkloadIdentityFederation
-	err := r.DB().WithContext(ctx).
+	err := r.Conn(ctx).
 		Where("workload_identity_federation_uuid = ?", federationUUID).Scopes(database.TenantScope(tenantID)).
 		First(&federation).Error
 	if err != nil {
@@ -91,7 +83,7 @@ func (r *workloadIdentityFederationRepository) FindPaginated(ctx context.Context
 		return nil, fmt.Errorf("tenant_id is required")
 	}
 
-	query := r.DB().WithContext(ctx).Model(&WorkloadIdentityFederation{}).
+	query := r.Conn(ctx).Model(&WorkloadIdentityFederation{}).
 		Scopes(database.TenantScope(*filter.TenantID))
 
 	query = database.ApplyILike(query, "name", filter.Name)
@@ -112,7 +104,7 @@ func (r *workloadIdentityFederationRepository) FindActiveByIssuer(ctx context.Co
 	// leaving the order to Postgres meant the winning federation could change after
 	// a routine UPDATE rewrote a tuple — a silent, config-free change of behaviour
 	// on an unauthenticated endpoint.
-	err := r.DB().WithContext(ctx).
+	err := r.Conn(ctx).
 		Where("issuer_url = ? AND is_active = ?", issuerURL, true).
 		Order("workload_identity_federation_id ASC").
 		Find(&federations).Error

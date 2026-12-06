@@ -23,7 +23,6 @@ type DeliveryHistoryRepository interface {
 	UpdateAttempt(ctx context.Context, deliveryHistoryID int64, attemptCount int, responseStatus *int, responseSummary string, errorReason string, nextRetry *time.Time, finalStatus string) error
 	DeleteOlderThan(ctx context.Context, cutoff time.Time) (int64, error)
 	DeleteBySubjectUUID(ctx context.Context, subjectUUID uuid.UUID) (int64, error)
-	WithTx(tx *gorm.DB) DeliveryHistoryRepository
 }
 
 type deliveryHistoryRepository struct {
@@ -33,12 +32,6 @@ type deliveryHistoryRepository struct {
 func NewDeliveryHistoryRepository(db *gorm.DB) DeliveryHistoryRepository {
 	return &deliveryHistoryRepository{
 		BaseRepository: database.NewBaseRepository[DeliveryHistory](db, "delivery_history_uuid", "delivery_history_id"),
-	}
-}
-
-func (r *deliveryHistoryRepository) WithTx(tx *gorm.DB) DeliveryHistoryRepository {
-	return &deliveryHistoryRepository{
-		BaseRepository: r.BaseRepository.WithTx(tx),
 	}
 }
 
@@ -54,7 +47,7 @@ const retryClaimLease = "5 minutes"
 // failure counter (and quarantine) advanced N times per dead letter (PLT-015).
 func (r *deliveryHistoryRepository) FindPendingRetries(ctx context.Context) ([]DeliveryHistory, error) {
 	var history []DeliveryHistory
-	err := r.DB().WithContext(ctx).Raw(`
+	err := r.Conn(ctx).Raw(`
 		UPDATE webhook_delivery_history SET next_retry_time = now() + interval '` + retryClaimLease + `'
 		WHERE delivery_history_id IN (
 			SELECT delivery_history_id FROM webhook_delivery_history
@@ -70,7 +63,7 @@ func (r *deliveryHistoryRepository) FindPendingRetries(ctx context.Context) ([]D
 
 func (r *deliveryHistoryRepository) FindByEndpointID(ctx context.Context, endpointID int64, limit int) ([]DeliveryHistory, error) {
 	var history []DeliveryHistory
-	err := r.DB().WithContext(ctx).Where("webhook_endpoint_id = ?", endpointID).
+	err := r.Conn(ctx).Where("webhook_endpoint_id = ?", endpointID).
 		Order("created_at DESC").
 		Limit(limit).
 		Find(&history).Error
@@ -78,7 +71,7 @@ func (r *deliveryHistoryRepository) FindByEndpointID(ctx context.Context, endpoi
 }
 
 func (r *deliveryHistoryRepository) MoveToDeadLetter(ctx context.Context, deliveryHistoryID int64, errorReason string) error {
-	return r.DB().WithContext(ctx).Model(&DeliveryHistory{}).
+	return r.Conn(ctx).Model(&DeliveryHistory{}).
 		Where("delivery_history_id = ?", deliveryHistoryID).
 		Updates(map[string]any{
 			"final_status": "dead_letter",
@@ -88,7 +81,7 @@ func (r *deliveryHistoryRepository) MoveToDeadLetter(ctx context.Context, delive
 }
 
 func (r *deliveryHistoryRepository) DeadLetterPendingByEndpoint(ctx context.Context, endpointID int64, errorReason string) (int64, error) {
-	res := r.DB().WithContext(ctx).Model(&DeliveryHistory{}).
+	res := r.Conn(ctx).Model(&DeliveryHistory{}).
 		Where("webhook_endpoint_id = ? AND final_status = ?", endpointID, "pending").
 		Updates(map[string]any{
 			"final_status": "dead_letter",
@@ -110,7 +103,7 @@ func (r *deliveryHistoryRepository) UpdateAttempt(ctx context.Context, deliveryH
 	if nextRetry != nil {
 		updates["next_retry_time"] = nextRetry
 	}
-	return r.DB().WithContext(ctx).Model(&DeliveryHistory{}).
+	return r.Conn(ctx).Model(&DeliveryHistory{}).
 		Where("delivery_history_id = ?", deliveryHistoryID).
 		Updates(updates).Error
 }
@@ -118,11 +111,11 @@ func (r *deliveryHistoryRepository) UpdateAttempt(ctx context.Context, deliveryH
 func (r *deliveryHistoryRepository) DeleteOlderThan(ctx context.Context, cutoff time.Time) (int64, error) {
 	// Every status ages out: retries end long before the retention window, and
 	// keeping failed or abandoned pending rows grew the table forever (DAT-010).
-	return database.DeleteInBatches(r.DB().WithContext(ctx), &DeliveryHistory{}, "delivery_history_id", database.CleanupBatchSize,
+	return database.DeleteInBatches(r.Conn(ctx), &DeliveryHistory{}, "delivery_history_id", database.CleanupBatchSize,
 		"created_at < ?", cutoff)
 }
 
 func (r *deliveryHistoryRepository) DeleteBySubjectUUID(ctx context.Context, subjectUUID uuid.UUID) (int64, error) {
-	result := r.DB().WithContext(ctx).Where("event_id IN (SELECT event_id FROM integration_event_outbox WHERE subject_uuid = ?)", subjectUUID).Delete(&DeliveryHistory{})
+	result := r.Conn(ctx).Where("event_id IN (SELECT event_id FROM integration_event_outbox WHERE subject_uuid = ?)", subjectUUID).Delete(&DeliveryHistory{})
 	return result.RowsAffected, result.Error
 }

@@ -13,7 +13,7 @@ import (
 const (
 	// WithTx methods (declared or in an interface) under internal/. Transactions
 	// travel in the context instead (database.RunInTx / database.Conn).
-	maxWithTxMethods = 115
+	maxWithTxMethods = 99
 	// Lines in internal/app/adapters_*.go (tests excluded). An adapter stays only
 	// where the shapes really differ.
 	maxAdapterLines = 2917
@@ -117,7 +117,6 @@ var portsMentioningGormAllowList = []string{
 	"internal/authn.IdentityProviderRepository",
 	"internal/authn.InviteRepository",
 	"internal/authn.RegistrationFlowRoleRepository",
-	"internal/authn.TenantMembershipJoiner",
 	"internal/idp.ClientRepository",
 	"internal/idp.RegistrationFlowInviteCounter",
 	"internal/idp.RolePermissionNameReader",

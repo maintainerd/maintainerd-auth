@@ -32,7 +32,6 @@ type WebhookEndpointRepository interface {
 	UpdateByUUID(ctx context.Context, uuid any, updatedData any) (*WebhookEndpoint, error)
 	DeleteByUUID(ctx context.Context, uuid any) error
 	FindByID(ctx context.Context, id any, preloads ...string) (*WebhookEndpoint, error)
-	WithTx(tx *gorm.DB) WebhookEndpointRepository
 	FindByTenantID(ctx context.Context, tenantID int64) ([]WebhookEndpoint, error)
 	FindActiveByTenantID(ctx context.Context, tenantID int64) ([]WebhookEndpoint, error)
 	FindByUUIDAndTenantID(ctx context.Context, webhookEndpointUUID uuid.UUID, tenantID int64) (*WebhookEndpoint, error)
@@ -60,17 +59,10 @@ func NewWebhookEndpointRepository(db *gorm.DB) WebhookEndpointRepository {
 	}
 }
 
-// WithTx returns a copy of the repository bound to the supplied transaction.
-func (r *webhookEndpointRepository) WithTx(tx *gorm.DB) WebhookEndpointRepository {
-	return &webhookEndpointRepository{
-		BaseRepository: r.BaseRepository.WithTx(tx),
-	}
-}
-
 // FindByTenantID retrieves all webhook endpoints belonging to a tenant.
 func (r *webhookEndpointRepository) FindByTenantID(ctx context.Context, tenantID int64) ([]WebhookEndpoint, error) {
 	var endpoints []WebhookEndpoint
-	err := r.DB().WithContext(ctx).Scopes(database.TenantScope(tenantID)).Find(&endpoints).Error
+	err := r.Conn(ctx).Scopes(database.TenantScope(tenantID)).Find(&endpoints).Error
 	if err != nil {
 		return nil, err
 	}
@@ -81,7 +73,7 @@ func (r *webhookEndpointRepository) FindByTenantID(ctx context.Context, tenantID
 // a tenant. Returns nil, nil when no record exists.
 func (r *webhookEndpointRepository) FindByUUIDAndTenantID(ctx context.Context, webhookEndpointUUID uuid.UUID, tenantID int64) (*WebhookEndpoint, error) {
 	var endpoint WebhookEndpoint
-	err := r.DB().WithContext(ctx).Where("webhook_endpoint_uuid = ?", webhookEndpointUUID).Scopes(database.TenantScope(tenantID)).First(&endpoint).Error
+	err := r.Conn(ctx).Where("webhook_endpoint_uuid = ?", webhookEndpointUUID).Scopes(database.TenantScope(tenantID)).First(&endpoint).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, nil
@@ -97,7 +89,7 @@ func (r *webhookEndpointRepository) FindPaginated(ctx context.Context, filter We
 		return nil, fmt.Errorf("tenant_id is required")
 	}
 
-	query := r.DB().WithContext(ctx).Model(&WebhookEndpoint{})
+	query := r.Conn(ctx).Model(&WebhookEndpoint{})
 
 	if filter.TenantID != nil {
 		query = query.Scopes(database.TenantScope(*filter.TenantID))
@@ -117,7 +109,7 @@ func (r *webhookEndpointRepository) FindPaginated(ctx context.Context, filter We
 // FindActiveByTenantID retrieves all active (non-deleted) webhook endpoints for a tenant.
 func (r *webhookEndpointRepository) FindActiveByTenantID(ctx context.Context, tenantID int64) ([]WebhookEndpoint, error) {
 	var endpoints []WebhookEndpoint
-	err := r.DB().WithContext(ctx).Where("status = ?", shared.StatusActive).Scopes(database.TenantScope(tenantID)).Find(&endpoints).Error
+	err := r.Conn(ctx).Where("status = ?", shared.StatusActive).Scopes(database.TenantScope(tenantID)).Find(&endpoints).Error
 	if err != nil {
 		return nil, err
 	}
@@ -126,7 +118,7 @@ func (r *webhookEndpointRepository) FindActiveByTenantID(ctx context.Context, te
 
 // UpdateLastTriggeredAt sets last_triggered_at for a webhook endpoint.
 func (r *webhookEndpointRepository) UpdateLastTriggeredAt(ctx context.Context, webhookEndpointID int64, t time.Time) error {
-	return r.DB().WithContext(ctx).Model(&WebhookEndpoint{}).
+	return r.Conn(ctx).Model(&WebhookEndpoint{}).
 		Where("webhook_endpoint_id = ?", webhookEndpointID).
 		Update("last_triggered_at", t).Error
 }
@@ -134,7 +126,7 @@ func (r *webhookEndpointRepository) UpdateLastTriggeredAt(ctx context.Context, w
 // CountByTenantID returns the number of non-deleted endpoints for a tenant.
 func (r *webhookEndpointRepository) CountByTenantID(ctx context.Context, tenantID int64) (int64, error) {
 	var count int64
-	err := r.DB().WithContext(ctx).Model(&WebhookEndpoint{}).Scopes(database.TenantScope(tenantID)).Count(&count).Error
+	err := r.Conn(ctx).Model(&WebhookEndpoint{}).Scopes(database.TenantScope(tenantID)).Count(&count).Error
 	return count, err
 }
 
@@ -142,7 +134,7 @@ func (r *webhookEndpointRepository) CountByTenantID(ctx context.Context, tenantI
 // returns the new value, so callers can decide whether to quarantine.
 func (r *webhookEndpointRepository) IncrementConsecutiveFailures(ctx context.Context, webhookEndpointID int64) (int, error) {
 	var ep WebhookEndpoint
-	err := r.DB().WithContext(ctx).Model(&WebhookEndpoint{}).
+	err := r.Conn(ctx).Model(&WebhookEndpoint{}).
 		Clauses(clause.Returning{Columns: []clause.Column{{Name: "consecutive_failures"}}}).
 		Where("webhook_endpoint_id = ?", webhookEndpointID).
 		UpdateColumn("consecutive_failures", gorm.Expr("consecutive_failures + 1")).
@@ -155,14 +147,14 @@ func (r *webhookEndpointRepository) IncrementConsecutiveFailures(ctx context.Con
 
 // ResetConsecutiveFailures zeroes the failure counter (called after a success).
 func (r *webhookEndpointRepository) ResetConsecutiveFailures(ctx context.Context, webhookEndpointID int64) error {
-	return r.DB().WithContext(ctx).Model(&WebhookEndpoint{}).
+	return r.Conn(ctx).Model(&WebhookEndpoint{}).
 		Where("webhook_endpoint_id = ? AND consecutive_failures > 0", webhookEndpointID).
 		UpdateColumn("consecutive_failures", 0).Error
 }
 
 // Quarantine marks an endpoint inactive (quarantined) after sustained failures.
 func (r *webhookEndpointRepository) Quarantine(ctx context.Context, webhookEndpointID int64) error {
-	return r.DB().WithContext(ctx).Model(&WebhookEndpoint{}).
+	return r.Conn(ctx).Model(&WebhookEndpoint{}).
 		Where("webhook_endpoint_id = ?", webhookEndpointID).
 		Update("status", "quarantined").Error
 }

@@ -216,8 +216,6 @@ func (s *permissionService) Create(ctx context.Context, tenantID int64, name str
 
 	var res *PermissionServiceDataResult
 	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
-		tx := database.Conn(txCtx, s.db)
-
 		// Parse and validate API UUID
 		apiUUIDParsed, err := uuid.Parse(apiUUID)
 		if err != nil {
@@ -273,7 +271,7 @@ func (s *permissionService) Create(ctx context.Context, tenantID int64, name str
 
 		// Emit permission.created integration event inside the transaction
 		if s.eventService != nil {
-			if _, emitErr := s.eventService.Emit(txCtx, tx, event.NewIntegrationEvent(
+			if _, emitErr := s.eventService.Emit(txCtx, event.NewIntegrationEvent(
 				event.EventTypePermissionCreated, 1, tenantID,
 			).SetSubject(&createdPermission.PermissionUUID, "permission")); emitErr != nil {
 				return emitErr
@@ -303,8 +301,6 @@ func (s *permissionService) Update(ctx context.Context, permissionUUID uuid.UUID
 
 	var res *PermissionServiceDataResult
 	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
-		tx := database.Conn(txCtx, s.db)
-
 		// Get permission and validate tenant ownership
 		permission, err := s.permissionRepo.FindByUUIDAndTenantID(txCtx, permissionUUID, tenantID)
 		if err != nil {
@@ -359,7 +355,7 @@ func (s *permissionService) Update(ctx context.Context, permissionUUID uuid.UUID
 
 		// Emit permission.updated integration event inside the transaction
 		if s.eventService != nil && len(changed) > 0 {
-			if _, emitErr := s.eventService.Emit(txCtx, tx, event.NewIntegrationEvent(
+			if _, emitErr := s.eventService.Emit(txCtx, event.NewIntegrationEvent(
 				event.EventTypePermissionUpdated, 1, tenantID,
 			).SetSubject(&updatedPermission.PermissionUUID, "permission").
 				SetChangedFields(changed...)); emitErr != nil {
@@ -459,12 +455,11 @@ func (s *permissionService) DeleteByUUID(ctx context.Context, permissionUUID uui
 
 	// Delete + event emission commit together; cache invalidation runs after.
 	err = database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
-		tx := database.Conn(txCtx, s.db)
 		if err := s.permissionRepo.DeleteByUUIDAndTenantID(txCtx, permissionUUID, tenantID); err != nil {
 			return err
 		}
 		if s.eventService != nil {
-			if _, emitErr := s.eventService.Emit(txCtx, tx, event.NewIntegrationEvent(
+			if _, emitErr := s.eventService.Emit(txCtx, event.NewIntegrationEvent(
 				event.EventTypePermissionDeleted, 1, tenantID,
 			).SetSubject(&permission.PermissionUUID, "permission")); emitErr != nil {
 				return emitErr

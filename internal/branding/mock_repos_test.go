@@ -4,7 +4,6 @@ import (
 	"context"
 
 	"github.com/google/uuid"
-	"gorm.io/gorm"
 )
 
 // ---------------------------------------------------------------------------
@@ -23,8 +22,6 @@ type mockBrandingRepo struct {
 	deactivateAllFn     func(int64) error
 	updateByIDFn        func(id, data any) (*Branding, error)
 }
-
-func (m *mockBrandingRepo) WithTx(_ *gorm.DB) BrandingRepository { return m }
 
 func (m *mockBrandingRepo) FindByTenantID(_ context.Context, tenantID int64) (*Branding, error) {
 	if m.findByTenantIDFn != nil {
@@ -240,6 +237,5 @@ func (m *mockSMSTemplateRepo) DeleteByID(id any) error { return nil }
 func (m *mockSMSTemplateRepo) Paginate(c map[string]any, pg, lim int, p ...string) (*PaginationResult[SMSTemplate], error) {
 	return nil, nil
 }
-func (m *mockSMSTemplateRepo) WithTx(_ *gorm.DB) SMSTemplateRepository { return m }
 
 // ---------------------------------------------------------------------------

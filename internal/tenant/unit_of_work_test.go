@@ -5,8 +5,10 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 )
 
 func TestDirectUnitOfWork_Do(t *testing.T) {
@@ -17,7 +19,7 @@ func TestDirectUnitOfWork_Do(t *testing.T) {
 	t.Run("success exposes direct repositories", func(t *testing.T) {
 		called := false
 
-		err := uow.Do(context.Background(), func(tx Transaction) error {
+		err := uow.Do(context.Background(), func(_ context.Context, tx Transaction) error {
 			called = true
 			assert.Same(t, tenantRepo, tx.TenantRepository())
 			assert.Same(t, memberRepo, tx.TenantMemberRepository())
@@ -31,7 +33,7 @@ func TestDirectUnitOfWork_Do(t *testing.T) {
 	t.Run("propagates callback error", func(t *testing.T) {
 		expected := errors.New("callback failed")
 
-		err := uow.Do(context.Background(), func(Transaction) error {
+		err := uow.Do(context.Background(), func(context.Context, Transaction) error {
 			return expected
 		})
 
@@ -47,7 +49,7 @@ func TestGormUnitOfWork_DoWithoutDB(t *testing.T) {
 		var uow *gormUnitOfWork
 		called := false
 
-		err := uow.Do(context.Background(), func(tx Transaction) error {
+		err := uow.Do(context.Background(), func(_ context.Context, tx Transaction) error {
 			called = true
 			assert.Nil(t, tx.TenantRepository())
 			assert.Nil(t, tx.TenantMemberRepository())
@@ -61,7 +63,7 @@ func TestGormUnitOfWork_DoWithoutDB(t *testing.T) {
 	t.Run("nil db uses direct transaction with repositories", func(t *testing.T) {
 		uow := NewGormUnitOfWork(nil, tenantRepo, memberRepo, nil)
 
-		err := uow.Do(context.Background(), func(tx Transaction) error {
+		err := uow.Do(context.Background(), func(_ context.Context, tx Transaction) error {
 			assert.Same(t, tenantRepo, tx.TenantRepository())
 			assert.Same(t, memberRepo, tx.TenantMemberRepository())
 			return nil
@@ -69,4 +71,23 @@ func TestGormUnitOfWork_DoWithoutDB(t *testing.T) {
 
 		require.NoError(t, err)
 	})
+}
+
+// ADR-0005: the callback's ctx carries the unit's transaction, and tx.Tx() is
+// that same transaction, so a write reached through database.Conn commits with it.
+func TestGormUnitOfWork_DoPassesTransactionCtx(t *testing.T) {
+	db, mock := newMockGormDB(t)
+	uow := NewGormUnitOfWork(db, NewTenantRepository(db), NewTenantMemberRepository(db), nil)
+	mock.ExpectBegin()
+	mock.ExpectCommit()
+
+	err := uow.Do(context.Background(), func(ctx context.Context, tx Transaction) error {
+		conn := database.Conn(ctx, db)
+		_, inTx := conn.Statement.ConnPool.(gorm.TxCommitter)
+		assert.True(t, inTx, "ctx carries the transaction")
+		assert.Same(t, tx.Tx().Statement.ConnPool, conn.Statement.ConnPool)
+		return nil
+	})
+	require.NoError(t, err)
+	require.NoError(t, mock.ExpectationsWereMet())
 }

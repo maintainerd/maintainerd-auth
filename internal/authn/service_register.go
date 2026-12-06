@@ -821,7 +821,7 @@ func (s *registerService) RegisterInvitePublic(
 			if s.memberships == nil {
 				return apperror.NewInternal("tenant membership invites are not available", nil)
 			}
-			if txErr = s.memberships.JoinByInvite(ctx, tx, tenantId, createdUser.UserID, *invite.MemberRole); txErr != nil {
+			if txErr = s.memberships.JoinByInvite(txCtx, tenantId, createdUser.UserID, *invite.MemberRole); txErr != nil {
 				return txErr
 			}
 		}

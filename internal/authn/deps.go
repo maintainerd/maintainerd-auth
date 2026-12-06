@@ -199,10 +199,10 @@ type Invite struct {
 func (Invite) TableName() string { return "invites" }
 
 // TenantMembershipJoiner adds a newly registered account to its tenant's
-// members inside the registration transaction; the accepted invite is the
-// authorization (the tenant member service in production, MTN-006).
+// members inside the registration transaction ctx carries; the accepted
+// invite is the authorization (the tenant member service in production, MTN-006).
 type TenantMembershipJoiner interface {
-	JoinByInvite(ctx context.Context, tx *gorm.DB, tenantID, userID int64, role string) error
+	JoinByInvite(ctx context.Context, tenantID, userID int64, role string) error
 }
 
 // ---------------------------------------------------------------------------

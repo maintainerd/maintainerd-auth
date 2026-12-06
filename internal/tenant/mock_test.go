@@ -2,7 +2,6 @@ package tenant
 
 import (
 	"context"
-	"gorm.io/gorm"
 
 	"github.com/google/uuid"
 )
@@ -173,7 +172,7 @@ func (m *mockTenantMemberService) InviteMember(_ context.Context, tenantID int64
 	return uuid.New(), nil
 }
 
-func (m *mockTenantMemberService) JoinByInvite(context.Context, *gorm.DB, int64, int64, string) error {
+func (m *mockTenantMemberService) JoinByInvite(context.Context, int64, int64, string) error {
 	return nil
 }
 

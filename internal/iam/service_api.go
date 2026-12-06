@@ -200,8 +200,6 @@ func (s *apiService) Create(ctx context.Context, tenantID int64, name string, di
 
 	var res *APIServiceDataResult
 	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
-		tx := database.Conn(txCtx, s.db)
-
 		// Check if api already exists
 		existingAPI, err := s.apiRepo.FindByName(txCtx, name, tenantID)
 		if err != nil {
@@ -267,7 +265,7 @@ func (s *apiService) Create(ctx context.Context, tenantID int64, name string, di
 
 		// Emit api.created inside the transaction
 		if s.eventService != nil {
-			if _, emitErr := s.eventService.Emit(txCtx, tx, event.NewIntegrationEvent(
+			if _, emitErr := s.eventService.Emit(txCtx, event.NewIntegrationEvent(
 				event.EventTypeAPICreated, 1, tenantID,
 			).SetSubject(&createdAPI.APIUUID, "api")); emitErr != nil {
 				return emitErr
@@ -301,8 +299,6 @@ func (s *apiService) Update(ctx context.Context, apiUUID uuid.UUID, tenantID int
 
 	var res *APIServiceDataResult
 	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
-		tx := database.Conn(txCtx, s.db)
-
 		// Get api and validate tenant ownership
 		api, err := s.apiRepo.FindByUUIDAndTenantID(txCtx, apiUUID, tenantID)
 		if err != nil {
@@ -378,7 +374,7 @@ func (s *apiService) Update(ctx context.Context, apiUUID uuid.UUID, tenantID int
 		updatedAPI = api
 
 		if s.eventService != nil {
-			if _, emitErr := s.eventService.Emit(txCtx, tx, event.NewIntegrationEvent(
+			if _, emitErr := s.eventService.Emit(txCtx, event.NewIntegrationEvent(
 				event.EventTypeAPIUpdated, 1, tenantID,
 			).SetSubject(&api.APIUUID, "api")); emitErr != nil {
 				return emitErr
@@ -411,8 +407,6 @@ func (s *apiService) SetStatusByUUID(ctx context.Context, apiUUID uuid.UUID, ten
 	var updatedAPI *API
 
 	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
-		tx := database.Conn(txCtx, s.db)
-
 		// Get api and validate tenant ownership
 		api, err := s.apiRepo.FindByUUIDAndTenantID(txCtx, apiUUID, tenantID)
 		if err != nil {
@@ -438,7 +432,7 @@ func (s *apiService) SetStatusByUUID(ctx context.Context, apiUUID uuid.UUID, ten
 		updatedAPI = api
 
 		if s.eventService != nil {
-			if _, emitErr := s.eventService.Emit(txCtx, tx, event.NewIntegrationEvent(
+			if _, emitErr := s.eventService.Emit(txCtx, event.NewIntegrationEvent(
 				event.EventTypeAPIStatusChanged, 1, tenantID,
 			).SetSubject(&api.APIUUID, "api").SetChangedFields("status")); emitErr != nil {
 				return emitErr
@@ -499,7 +493,7 @@ func (s *apiService) DeleteByUUID(ctx context.Context, apiUUID uuid.UUID, tenant
 			return err
 		}
 		if s.eventService != nil {
-			if _, emitErr := s.eventService.Emit(txCtx, tx, event.NewIntegrationEvent(
+			if _, emitErr := s.eventService.Emit(txCtx, event.NewIntegrationEvent(
 				event.EventTypeAPIDeleted, 1, tenantID,
 			).SetSubject(&api.APIUUID, "api")); emitErr != nil {
 				return emitErr

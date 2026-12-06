@@ -46,8 +46,6 @@ func (s *clientService) RotateSecret(ctx context.Context, clientUUID uuid.UUID, 
 	var rotatedClientName string
 
 	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
-		tx := database.Conn(txCtx, s.db)
-
 		client, err := s.clientRepo.FindByUUIDAndTenantIDForUpdate(txCtx, clientUUID, tenantID)
 		if err != nil {
 			return err
@@ -123,7 +121,7 @@ func (s *clientService) RotateSecret(ctx context.Context, clientUUID uuid.UUID, 
 		}
 		// Emit client.secret_rotated inside the transaction
 		if s.eventService != nil {
-			if _, emitErr := s.eventService.Emit(txCtx, tx, event.NewIntegrationEvent(
+			if _, emitErr := s.eventService.Emit(txCtx, event.NewIntegrationEvent(
 				event.EventTypeClientSecretRotated, 1, tenantID,
 			).SetSubject(&client.ClientUUID, "client")); emitErr != nil {
 				return emitErr

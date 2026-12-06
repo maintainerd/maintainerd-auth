@@ -61,22 +61,6 @@ func TestNewWebhookEndpointRepository(t *testing.T) {
 	})
 }
 
-func TestWebhookEndpointRepository_WithTx(t *testing.T) {
-	t.Run("success", func(t *testing.T) {
-		db, mock := newWebhookEndpointMockGormDB(t)
-		mock.ExpectBegin()
-		mock.ExpectRollback()
-		tx := db.Begin()
-		require.NoError(t, tx.Error)
-
-		repo := NewWebhookEndpointRepository(db).WithTx(tx)
-
-		assert.NotNil(t, repo)
-		require.NoError(t, tx.Rollback().Error)
-		assert.NoError(t, mock.ExpectationsWereMet())
-	})
-}
-
 func TestWebhookEndpointRepository_FindByTenantID(t *testing.T) {
 	t.Run("success", func(t *testing.T) {
 		db, mock := newWebhookEndpointMockGormDB(t)

@@ -14,6 +14,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/event"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/cache"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/email"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
@@ -428,7 +429,8 @@ func (s *userService) createUser(ctx context.Context, username string, email *st
 	var createdUser *User
 	var capturedTenantID, capturedActorID int64
 
-	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
+		tx := database.Conn(txCtx, s.db)
 		txUserRepo := s.userRepo.WithTx(tx)
 		txUserIdentityRepo := s.userIdentityRepo.WithTx(tx)
 		txTenantRepo := s.tenantRepo.WithTx(tx)
@@ -595,7 +597,7 @@ func (s *userService) createUser(ctx context.Context, username string, email *st
 
 		// Emit integration event inside the transaction
 		if s.eventService != nil {
-			if _, emitErr := s.eventService.Emit(ctx, tx, event.NewIntegrationEvent(
+			if _, emitErr := s.eventService.Emit(txCtx, event.NewIntegrationEvent(
 				event.EventTypeUserCreated, 1, targetTenant.TenantID,
 			).SetActor(&creatorUser.UserID).SetSubject(&createdUser.UserUUID, "user")); emitErr != nil {
 				return emitErr
@@ -638,7 +640,8 @@ func (s *userService) updateUser(ctx context.Context, userUUID uuid.UUID, tenant
 	// is the only party who can tell that a takeover just happened.
 	var previousEmail, replacementEmail string
 
-	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
+		tx := database.Conn(txCtx, s.db)
 		txUserRepo := s.userRepo.WithTx(tx)
 
 		// Check if target user exists. Preload the identity's Tenant so the
@@ -788,7 +791,7 @@ func (s *userService) updateUser(ctx context.Context, userUUID uuid.UUID, tenant
 
 		// Emit integration event inside the transaction
 		if s.eventService != nil && len(changed) > 0 {
-			if _, emitErr := s.eventService.Emit(ctx, tx, event.NewIntegrationEvent(
+			if _, emitErr := s.eventService.Emit(txCtx, event.NewIntegrationEvent(
 				event.EventTypeUserUpdated, 1, tenantID,
 			).SetActor(&updaterUser.UserID).
 				SetSubject(&updatedUser.UserUUID, "user").
@@ -937,7 +940,8 @@ func (s *userService) setUserStatus(ctx context.Context, userUUID uuid.UUID, ten
 	}
 
 	var updatedUser *User
-	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+	err = database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
+		tx := database.Conn(txCtx, s.db)
 		txUserRepo := s.userRepo.WithTx(tx)
 		if e := txUserRepo.SetStatus(ctx, userUUID, status); e != nil {
 			return e
@@ -955,7 +959,7 @@ func (s *userService) setUserStatus(ctx context.Context, userUUID uuid.UUID, ten
 		}
 		updatedUser = u
 		if s.eventService != nil {
-			if _, emitErr := s.eventService.Emit(ctx, tx, event.NewIntegrationEvent(
+			if _, emitErr := s.eventService.Emit(txCtx, event.NewIntegrationEvent(
 				event.EventTypeUserStatusChanged, 1, tenantID,
 			).SetActor(&updaterUser.UserID).
 				SetSubject(&updatedUser.UserUUID, "user").
@@ -1160,7 +1164,8 @@ func (s *userService) deleteUser(ctx context.Context, userUUID uuid.UUID, tenant
 	// Invalidate cache before deletion (identities are removed below).
 	s.invalidateUserCache(ctx, user.UserIdentities)
 
-	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+	err = database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
+		tx := database.Conn(txCtx, s.db)
 		// The user row is SOFT-deleted (deleted_at) for audit/compliance
 		// retention, but user_identities has no soft-delete and its (tenant, sub)
 		// uniqueness is NOT partial. A lingering identity would therefore (a) still
@@ -1195,7 +1200,7 @@ func (s *userService) deleteUser(ctx context.Context, userUUID uuid.UUID, tenant
 			return e
 		}
 		if s.eventService != nil {
-			if _, emitErr := s.eventService.Emit(ctx, tx, event.NewIntegrationEvent(
+			if _, emitErr := s.eventService.Emit(txCtx, event.NewIntegrationEvent(
 				event.EventTypeUserDeleted, 1, tenantID,
 			).SetActor(&deleterUser.UserID).SetSubject(&user.UserUUID, "user")); emitErr != nil {
 				return emitErr

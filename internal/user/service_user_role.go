@@ -8,6 +8,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/authevent"
 	"github.com/maintainerd/maintainerd-auth/internal/event"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
@@ -59,7 +60,8 @@ func (s *userService) assignUserRoles(ctx context.Context, userUUID uuid.UUID, r
 
 	var userWithRoles *User
 
-	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
+		tx := database.Conn(txCtx, s.db)
 		txUserRepo := s.userRepo.WithTx(tx)
 		txRoleRepo := s.roleRepo.WithTx(tx)
 		txUserRoleRepo := s.userRoleRepo.WithTx(tx)
@@ -127,7 +129,7 @@ func (s *userService) assignUserRoles(ctx context.Context, userUUID uuid.UUID, r
 		}
 
 		if s.eventService != nil {
-			if _, emitErr := s.eventService.Emit(ctx, tx, event.NewIntegrationEvent(
+			if _, emitErr := s.eventService.Emit(txCtx, event.NewIntegrationEvent(
 				event.EventTypeUserRoleAssigned, 1, tenantID,
 			).SetSubject(&userWithRoles.UserUUID, "user")); emitErr != nil {
 				return emitErr
@@ -170,7 +172,8 @@ func (s *userService) removeUserRole(ctx context.Context, userUUID uuid.UUID, ro
 
 	var userWithRoles *User
 
-	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
+		tx := database.Conn(txCtx, s.db)
 		txUserRepo := s.userRepo.WithTx(tx)
 		txRoleRepo := s.roleRepo.WithTx(tx)
 		txUserRoleRepo := s.userRoleRepo.WithTx(tx)
@@ -238,7 +241,7 @@ func (s *userService) removeUserRole(ctx context.Context, userUUID uuid.UUID, ro
 		}
 
 		if s.eventService != nil {
-			if _, emitErr := s.eventService.Emit(ctx, tx, event.NewIntegrationEvent(
+			if _, emitErr := s.eventService.Emit(txCtx, event.NewIntegrationEvent(
 				event.EventTypeUserRoleRemoved, 1, tenantID,
 			).SetSubject(&userWithRoles.UserUUID, "user")); emitErr != nil {
 				return emitErr

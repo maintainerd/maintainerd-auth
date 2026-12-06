@@ -7,7 +7,6 @@ import (
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/event"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
-	"gorm.io/gorm"
 )
 
 type mockBaseRepo[T any] struct{}
@@ -48,7 +47,6 @@ type mockWebhookEndpointRepo struct {
 	incrementFailuresFn    func(int64) (int, error)
 	resetFailuresFn        func(int64) error
 	quarantineFn           func(int64) error
-	withTxFn               func(*gorm.DB) WebhookEndpointRepository
 	findByIDFn             func(any) (*WebhookEndpoint, error)
 }
 
@@ -57,13 +55,6 @@ func (m *mockWebhookEndpointRepo) FindByID(_ context.Context, id any, _ ...strin
 		return m.findByIDFn(id)
 	}
 	return nil, nil
-}
-
-func (m *mockWebhookEndpointRepo) WithTx(tx *gorm.DB) WebhookEndpointRepository {
-	if m.withTxFn != nil {
-		return m.withTxFn(tx)
-	}
-	return m
 }
 
 func (m *mockWebhookEndpointRepo) FindByTenantID(_ context.Context, tenantID int64) ([]WebhookEndpoint, error) {
@@ -276,7 +267,5 @@ func (m *mockEventTypeRepo) FindByKeys(_ context.Context, keys []string) ([]even
 func (m *mockEventTypeRepo) FindByCategory(_ context.Context, category string) ([]event.EventType, error) {
 	return nil, nil
 }
-
-func (m *mockEventTypeRepo) WithTx(tx *gorm.DB) event.EventTypeRepository { return m }
 
 func noopEventTypeRepo() *mockEventTypeRepo { return &mockEventTypeRepo{} }

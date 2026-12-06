@@ -123,6 +123,23 @@ func TestConn(t *testing.T) {
 	require.NoError(t, mock.ExpectationsWereMet())
 }
 
+func TestWithoutTx(t *testing.T) {
+	db, mock := openTxMock(t)
+	mock.ExpectBegin()
+	mock.ExpectCommit()
+
+	require.NoError(t, RunInTx(context.Background(), db, func(ctx context.Context) error {
+		detached := WithoutTx(ctx)
+		assert.False(t, isTx(Conn(detached, db)), "a detached ctx reaches the pool, not the transaction")
+		ran := false
+		AfterCommit(detached, func() { ran = true })
+		assert.True(t, ran, "a detached ctx carries no after-commit hooks")
+		assert.True(t, isTx(Conn(ctx, db)), "the original ctx keeps its transaction")
+		return nil
+	}))
+	require.NoError(t, mock.ExpectationsWereMet())
+}
+
 func TestBaseRepository_ConnJoinsCtxTransaction(t *testing.T) {
 	db, mock := openTxMock(t)
 	repo := NewBaseRepository[softRow](db, "row_uuid", "row_id")

@@ -12,7 +12,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/branding"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/signedurl"
-	"gorm.io/gorm"
 )
 
 // ---------------------------------------------------------------------------
@@ -101,8 +100,7 @@ type mockInviteRepo struct {
 	markAsUsedFn  func(uuid.UUID) error
 }
 
-func (m *mockInviteRepo) WithTx(_ *gorm.DB) InviteRepository { return m }
-func (m *mockInviteRepo) Create(e *Invite) (*Invite, error)  { return e, nil }
+func (m *mockInviteRepo) Create(e *Invite) (*Invite, error) { return e, nil }
 func (m *mockInviteRepo) CreateOrUpdate(e *Invite) (*Invite, error) {
 	return e, nil
 }

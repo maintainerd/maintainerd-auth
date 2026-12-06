@@ -14,6 +14,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/email"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/signedurl"
@@ -143,17 +144,15 @@ func (s *inviteService) send(
 	// signed link that goes into the invite email.
 	var inviteToken string
 
-	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		clientRepo := s.clientRepo.WithTx(tx)
-		registrationFlowRepo := s.registrationFlowRepo.WithTx(tx)
-		inviteRepo := s.inviteRepo.WithTx(tx)
+	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
+		tx := database.Conn(txCtx, s.db)
 
 		// Resolve the *initiating* tenant's system identity client. The invite
 		// email links to the identity app, and the tenant subdomain the link
 		// points to is derived from this tenant below — so a regular tenant's
 		// invite correctly lands on {tenant}.identity..., and the system tenant on
 		// the bare host.
-		Client, err := clientRepo.FindSystemIdentityByTenantID(ctx, tenantID)
+		Client, err := s.clientRepo.FindSystemIdentityByTenantID(txCtx, tenantID)
 		if err != nil {
 			return err
 		}
@@ -189,7 +188,7 @@ func (s *inviteService) send(
 			if err != nil {
 				return apperror.NewValidation("invalid registration flow UUID")
 			}
-			registrationFlow, err := registrationFlowRepo.FindByUUIDAndTenantID(ctx, registrationFlowUUIDParsed, tenantID)
+			registrationFlow, err := s.registrationFlowRepo.FindByUUIDAndTenantID(txCtx, registrationFlowUUIDParsed, tenantID)
 			if err != nil || registrationFlow == nil {
 				return apperror.NewNotFoundWithReason("registration flow not found")
 			}
@@ -254,7 +253,7 @@ func (s *inviteService) send(
 			invite.CallbackURL = callbackURL
 		}
 
-		if _, err := inviteRepo.Create(ctx, invite); err != nil {
+		if _, err := s.inviteRepo.Create(txCtx, invite); err != nil {
 			return err
 		}
 

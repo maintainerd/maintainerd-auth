@@ -657,7 +657,6 @@ func (s *registerService) RegisterInvitePublic(
 	// All database operations in transaction
 	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
 		tx := database.Conn(txCtx, s.db)
-		txInviteRepo := s.inviteRepo.WithTx(tx)
 
 		var txErr error
 		Client, txErr = resolvePublicClient(txCtx, s.tenants, s.clientRepo, stringPtrOrNil(clientID), stringPtrOrNil(tenantID))
@@ -675,7 +674,7 @@ func (s *registerService) RegisterInvitePublic(
 		}
 
 		// Validate invite token
-		invite, txErr := txInviteRepo.FindByTokenForUpdate(ctx, inviteToken)
+		invite, txErr := s.inviteRepo.FindByTokenForUpdate(txCtx, inviteToken)
 		if txErr != nil {
 			return apperror.NewUnauthorized("invalid invite token")
 		}
@@ -827,7 +826,7 @@ func (s *registerService) RegisterInvitePublic(
 		}
 
 		// Mark invite as used
-		txErr = txInviteRepo.MarkAsUsed(ctx, invite.InviteUUID)
+		txErr = s.inviteRepo.MarkAsUsed(txCtx, invite.InviteUUID)
 		if txErr != nil {
 			return txErr
 		}

@@ -435,7 +435,6 @@ func (s *registerService) RegisterPublic(
 	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
 		tx := database.Conn(txCtx, s.db)
 		txClientRepo := s.clientRepo.WithTx(tx)
-		txRoleRepo := s.roleRepo.WithTx(tx)
 
 		var txErr error
 		Client, txErr = resolvePublicClient(ctx, s.tenants, txClientRepo, clientID, tenantID)
@@ -590,7 +589,7 @@ func (s *registerService) RegisterPublic(
 		}
 		userIdentitySub = userIdentity.Sub
 
-		defaultRole, txErr := s.findDefaultRole(ctx, txRoleRepo, tenantId)
+		defaultRole, txErr := s.findDefaultRole(txCtx, s.roleRepo, tenantId)
 		if txErr != nil {
 			return txErr
 		}
@@ -661,7 +660,6 @@ func (s *registerService) RegisterInvitePublic(
 		tx := database.Conn(txCtx, s.db)
 		txInviteRepo := s.inviteRepo.WithTx(tx)
 		txClientRepo := s.clientRepo.WithTx(tx)
-		txRoleRepo := s.roleRepo.WithTx(tx)
 
 		var txErr error
 		Client, txErr = resolvePublicClient(ctx, s.tenants, txClientRepo, stringPtrOrNil(clientID), stringPtrOrNil(tenantID))
@@ -797,7 +795,7 @@ func (s *registerService) RegisterInvitePublic(
 		userIdentitySub = userIdentity.Sub
 
 		// Get default role and assign it first
-		defaultRole, txErr := s.findDefaultRole(ctx, txRoleRepo, tenantId)
+		defaultRole, txErr := s.findDefaultRole(txCtx, s.roleRepo, tenantId)
 		if txErr != nil {
 			return txErr
 		}

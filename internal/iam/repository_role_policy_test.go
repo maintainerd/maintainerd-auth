@@ -21,13 +21,9 @@ func rolePolicyRows() *sqlmock.Rows {
 func TestRolePolicyRepository(t *testing.T) {
 	ctx := context.Background()
 
-	t.Run("constructor and WithTx", func(t *testing.T) {
+	t.Run("constructor", func(t *testing.T) {
 		db, _ := newMockGormDB(t)
-		repo := NewRolePolicyRepository(db)
-		require.NotNil(t, repo)
-		tx := repo.WithTx(db)
-		require.NotNil(t, tx)
-		assert.NotSame(t, repo, tx)
+		require.NotNil(t, NewRolePolicyRepository(db))
 	})
 
 	t.Run("FindByRoleAndPolicy", func(t *testing.T) {

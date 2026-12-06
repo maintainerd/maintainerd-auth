@@ -11,6 +11,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/authevent"
 	"github.com/maintainerd/maintainerd-auth/internal/event"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/mrn"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
@@ -313,10 +314,9 @@ func (s *roleService) Create(ctx context.Context, name string, description strin
 	var capturedActorID *int64
 
 	// Transaction
-	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		txRoleRepo := s.roleRepo.WithTx(tx)
-		txUserRepo := s.userRepo.WithTx(tx)
-		txTenantRepo := s.tenantRepo.WithTx(tx)
+	var res *RoleServiceDataResult
+	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
+		tx := database.Conn(txCtx, s.db)
 
 		// Parse tenant UUID
 		tenantUUIDParsed, err := uuid.Parse(tenantUUID)
@@ -325,7 +325,7 @@ func (s *roleService) Create(ctx context.Context, name string, description strin
 		}
 
 		// Validate tenant exists
-		targetTenant, err := txTenantRepo.FindByUUID(ctx, tenantUUIDParsed)
+		targetTenant, err := s.tenantRepo.FindByUUID(txCtx, tenantUUIDParsed)
 		if err != nil || targetTenant == nil {
 			return apperror.NewNotFound("tenant")
 		}
@@ -337,7 +337,7 @@ func (s *roleService) Create(ctx context.Context, name string, description strin
 		// machine token has.
 		switch {
 		case actor.UserUUID != nil:
-			actorUser, err := txUserRepo.FindByUUID(ctx, *actor.UserUUID, "UserIdentities.Tenant")
+			actorUser, err := s.userRepo.FindByUUID(txCtx, *actor.UserUUID, "UserIdentities.Tenant")
 			if err != nil || actorUser == nil {
 				return apperror.NewNotFoundWithReason("actor user not found")
 			}
@@ -355,7 +355,7 @@ func (s *roleService) Create(ctx context.Context, name string, description strin
 		capturedTenantID = targetTenant.TenantID
 
 		// Check if role already exist
-		existingRole, err := txRoleRepo.FindByNameAndTenantID(ctx, name, targetTenant.TenantID)
+		existingRole, err := s.roleRepo.FindByNameAndTenantID(txCtx, name, targetTenant.TenantID)
 		if err != nil {
 			return err
 		}
@@ -373,7 +373,7 @@ func (s *roleService) Create(ctx context.Context, name string, description strin
 			TenantID:    targetTenant.TenantID,
 		}
 
-		_, err = txRoleRepo.CreateOrUpdate(ctx, newRole)
+		_, err = s.roleRepo.CreateOrUpdate(txCtx, newRole)
 		if err != nil {
 			return err
 		}
@@ -382,13 +382,15 @@ func (s *roleService) Create(ctx context.Context, name string, description strin
 
 		// Emit role.created integration event inside the transaction
 		if s.eventService != nil {
-			if _, emitErr := s.eventService.Emit(ctx, tx, event.NewIntegrationEvent(
+			if _, emitErr := s.eventService.Emit(txCtx, tx, event.NewIntegrationEvent(
 				event.EventTypeRoleCreated, 1, targetTenant.TenantID,
 			).SetActor(capturedActorID).SetSubject(&createdRole.RoleUUID, "role")); emitErr != nil {
 				return emitErr
 			}
 		}
 
+		res = toRoleServiceDataResult(createdRole)
+		s.recordRole(txCtx, capturedTenantID, "role.create", res.RoleUUID, auditlog.Change{After: toRoleResponseDTO(*res)})
 		return nil
 	})
 
@@ -410,8 +412,6 @@ func (s *roleService) Create(ctx context.Context, name string, description strin
 		Result:      authevent.AuthEventResultSuccess,
 		Description: ptr.Ptr(roleMutationDescription("Role created", createdRole.Name, actor)),
 	})
-	res := toRoleServiceDataResult(createdRole)
-	s.recordRole(ctx, capturedTenantID, "role.create", res.RoleUUID, auditlog.Change{After: toRoleResponseDTO(*res)})
 	return res, nil
 }
 
@@ -435,12 +435,12 @@ func (s *roleService) Update(ctx context.Context, roleUUID uuid.UUID, tenantID i
 	var capturedActorID *int64
 
 	// Transaction
-	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		txRoleRepo := s.roleRepo.WithTx(tx)
-		txUserRepo := s.userRepo.WithTx(tx)
+	var res *RoleServiceDataResult
+	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
+		tx := database.Conn(txCtx, s.db)
 
 		// Find existing role
-		role, err := txRoleRepo.FindByUUID(ctx, roleUUID, "Tenant")
+		role, err := s.roleRepo.FindByUUID(txCtx, roleUUID, "Tenant")
 		if err != nil {
 			return err
 		}
@@ -458,7 +458,7 @@ func (s *roleService) Update(ctx context.Context, roleUUID uuid.UUID, tenantID i
 		// (iamRoleMutationActor); there is no user membership to validate here.
 		switch {
 		case actor.UserUUID != nil:
-			actorUser, err := txUserRepo.FindByUUID(ctx, *actor.UserUUID, "UserIdentities.Tenant")
+			actorUser, err := s.userRepo.FindByUUID(txCtx, *actor.UserUUID, "UserIdentities.Tenant")
 			if err != nil || actorUser == nil {
 				return apperror.NewNotFoundWithReason("actor user not found")
 			}
@@ -479,7 +479,7 @@ func (s *roleService) Update(ctx context.Context, roleUUID uuid.UUID, tenantID i
 
 		// If role name is changed, check if duplicate
 		if role.Name != name {
-			existingRole, err := txRoleRepo.FindByNameAndTenantID(ctx, name, role.TenantID)
+			existingRole, err := s.roleRepo.FindByNameAndTenantID(txCtx, name, role.TenantID)
 			if err != nil {
 				return err
 			}
@@ -513,7 +513,7 @@ func (s *roleService) Update(ctx context.Context, roleUUID uuid.UUID, tenantID i
 
 		// Write only the edited columns: a full-row save would put back a stale
 		// copy of every other column a concurrent writer changed (DAT-013).
-		_, err = txRoleRepo.UpdateByID(ctx, role.RoleID, map[string]any{
+		_, err = s.roleRepo.UpdateByID(txCtx, role.RoleID, map[string]any{
 			"name": name, "description": description, "status": status,
 		})
 		if err != nil {
@@ -524,7 +524,7 @@ func (s *roleService) Update(ctx context.Context, roleUUID uuid.UUID, tenantID i
 
 		// Emit role.updated integration event inside the transaction
 		if s.eventService != nil && len(changed) > 0 {
-			if _, emitErr := s.eventService.Emit(ctx, tx, event.NewIntegrationEvent(
+			if _, emitErr := s.eventService.Emit(txCtx, tx, event.NewIntegrationEvent(
 				event.EventTypeRoleUpdated, 1, tenantID,
 			).SetActor(capturedActorID).
 				SetSubject(&updatedRole.RoleUUID, "role").
@@ -533,6 +533,8 @@ func (s *roleService) Update(ctx context.Context, roleUUID uuid.UUID, tenantID i
 			}
 		}
 
+		res = toRoleServiceDataResult(updatedRole)
+		s.recordRole(txCtx, tenantID, "role.update", roleUUID, auditlog.Change{After: toRoleResponseDTO(*res)})
 		return nil
 	})
 
@@ -560,8 +562,6 @@ func (s *roleService) Update(ctx context.Context, roleUUID uuid.UUID, tenantID i
 		Result:      authevent.AuthEventResultSuccess,
 		Description: ptr.Ptr(roleMutationDescription("Role updated", updatedRole.Name, actor)),
 	})
-	res := toRoleServiceDataResult(updatedRole)
-	s.recordRole(ctx, tenantID, "role.update", roleUUID, auditlog.Change{After: toRoleResponseDTO(*res)})
 	return res, nil
 }
 
@@ -574,12 +574,10 @@ func (s *roleService) SetStatusByUUID(ctx context.Context, roleUUID uuid.UUID, t
 	var capturedActorID int64
 
 	// Transaction
-	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		txRoleRepo := s.roleRepo.WithTx(tx)
-		txUserRepo := s.userRepo.WithTx(tx)
+	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
 
 		// Find existing role
-		role, err := txRoleRepo.FindByUUID(ctx, roleUUID, "Tenant")
+		role, err := s.roleRepo.FindByUUID(txCtx, roleUUID, "Tenant")
 		if err != nil {
 			return err
 		}
@@ -593,7 +591,7 @@ func (s *roleService) SetStatusByUUID(ctx context.Context, roleUUID uuid.UUID, t
 		}
 
 		// Get actor user with user identities for tenant validation
-		actorUser, err := txUserRepo.FindByUUID(ctx, actorUserUUID, "UserIdentities.Tenant")
+		actorUser, err := s.userRepo.FindByUUID(txCtx, actorUserUUID, "UserIdentities.Tenant")
 		if err != nil || actorUser == nil {
 			return apperror.NewNotFoundWithReason("actor user not found")
 		}
@@ -617,13 +615,14 @@ func (s *roleService) SetStatusByUUID(ctx context.Context, roleUUID uuid.UUID, t
 		// Update role
 		role.Status = status
 
-		_, err = txRoleRepo.UpdateByID(ctx, role.RoleID, map[string]any{"status": status})
+		_, err = s.roleRepo.UpdateByID(txCtx, role.RoleID, map[string]any{"status": status})
 		if err != nil {
 			return err
 		}
 
 		updatedRole = role
 
+		s.recordRole(txCtx, tenantID, "role.set_status", roleUUID, auditlog.Change{After: map[string]any{"status": status}})
 		return nil
 	})
 
@@ -651,7 +650,6 @@ func (s *roleService) SetStatusByUUID(ctx context.Context, roleUUID uuid.UUID, t
 		Result:      authevent.AuthEventResultSuccess,
 		Description: ptr.Ptr(fmt.Sprintf("Role status set to %s: %s", status, updatedRole.Name)),
 	})
-	s.recordRole(ctx, tenantID, "role.set_status", roleUUID, auditlog.Change{After: map[string]any{"status": status}})
 	return toRoleServiceDataResult(updatedRole), nil
 }
 
@@ -706,17 +704,19 @@ func (s *roleService) DeleteByUUID(ctx context.Context, roleUUID uuid.UUID, tena
 
 	// Delete role + emit role.deleted atomically; cache invalidation and the
 	// audit log run after the commit.
-	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		if err := s.roleRepo.WithTx(tx).DeleteByUUID(ctx, roleUUID); err != nil {
+	err = database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
+		tx := database.Conn(txCtx, s.db)
+		if err := s.roleRepo.DeleteByUUID(txCtx, roleUUID); err != nil {
 			return err
 		}
 		if s.eventService != nil {
-			if _, emitErr := s.eventService.Emit(ctx, tx, event.NewIntegrationEvent(
+			if _, emitErr := s.eventService.Emit(txCtx, tx, event.NewIntegrationEvent(
 				event.EventTypeRoleDeleted, 1, tenantID,
 			).SetActor(&actorUser.UserID).SetSubject(&role.RoleUUID, "role")); emitErr != nil {
 				return emitErr
 			}
 		}
+		s.recordRole(txCtx, tenantID, "role.delete", roleUUID, auditlog.Change{Before: map[string]any{"id": roleUUID.String()}})
 		return nil
 	})
 	if err != nil {
@@ -743,7 +743,6 @@ func (s *roleService) DeleteByUUID(ctx context.Context, roleUUID uuid.UUID, tena
 		Result:      authevent.AuthEventResultSuccess,
 		Description: ptr.Ptr(fmt.Sprintf("Role deleted: %s", role.Name)),
 	})
-	s.recordRole(ctx, tenantID, "role.delete", roleUUID, auditlog.Change{Before: map[string]any{"id": roleUUID.String()}})
 	return toRoleServiceDataResult(role), nil
 }
 
@@ -812,14 +811,11 @@ func (s *roleService) AddRolePermissions(ctx context.Context, roleUUID uuid.UUID
 	var capturedActorID *int64
 
 	// Transaction
-	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		txRoleRepo := s.roleRepo.WithTx(tx)
-		txPermissionRepo := s.permissionRepo.WithTx(tx)
-		txRolePermissionRepo := s.rolePermissionRepo.WithTx(tx)
-		txUserRepo := s.userRepo.WithTx(tx)
+	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
+		tx := database.Conn(txCtx, s.db)
 
 		// Find existing role
-		role, err := txRoleRepo.FindByUUID(ctx, roleUUID, "Tenant")
+		role, err := s.roleRepo.FindByUUID(txCtx, roleUUID, "Tenant")
 		if err != nil {
 			return err
 		}
@@ -843,7 +839,7 @@ func (s *roleService) AddRolePermissions(ctx context.Context, roleUUID uuid.UUID
 		var actorUser *User
 		switch {
 		case actor.UserUUID != nil:
-			actorUser, err = txUserRepo.FindByUUID(ctx, *actor.UserUUID, "UserIdentities.Tenant")
+			actorUser, err = s.userRepo.FindByUUID(txCtx, *actor.UserUUID, "UserIdentities.Tenant")
 			if err != nil || actorUser == nil {
 				return apperror.NewNotFoundWithReason("actor user not found")
 			}
@@ -869,7 +865,7 @@ func (s *roleService) AddRolePermissions(ctx context.Context, roleUUID uuid.UUID
 		}
 
 		// Find permissions by UUIDs scoped to the tenant
-		permissions, err := txPermissionRepo.FindByUUIDsAndTenantID(ctx, permissionUUIDStrings, role.TenantID)
+		permissions, err := s.permissionRepo.FindByUUIDsAndTenantID(txCtx, permissionUUIDStrings, role.TenantID)
 		if err != nil {
 			return err
 		}
@@ -891,7 +887,7 @@ func (s *roleService) AddRolePermissions(ctx context.Context, roleUUID uuid.UUID
 		for _, permission := range permissions {
 
 			// Check if association already exists
-			existing, err := txRolePermissionRepo.FindByRoleAndPermission(ctx, role.RoleID, permission.PermissionID)
+			existing, err := s.rolePermissionRepo.FindByRoleAndPermission(txCtx, role.RoleID, permission.PermissionID)
 			if err != nil {
 				return err
 			}
@@ -907,26 +903,27 @@ func (s *roleService) AddRolePermissions(ctx context.Context, roleUUID uuid.UUID
 				PermissionID: permission.PermissionID,
 			}
 
-			_, err = txRolePermissionRepo.Create(ctx, rolePermission)
+			_, err = s.rolePermissionRepo.Create(txCtx, rolePermission)
 			if err != nil {
 				return err
 			}
 		}
 
 		// Fetch the role with permissions for the response
-		roleWithPermissions, err = txRoleRepo.FindByUUID(ctx, roleUUID, "Permissions")
+		roleWithPermissions, err = s.roleRepo.FindByUUID(txCtx, roleUUID, "Permissions")
 		if err != nil {
 			return err
 		}
 
 		if s.eventService != nil {
-			if _, emitErr := s.eventService.Emit(ctx, tx, event.NewIntegrationEvent(
+			if _, emitErr := s.eventService.Emit(txCtx, tx, event.NewIntegrationEvent(
 				event.EventTypeRolePermissionsChanged, 1, tenantID,
 			).SetActor(capturedActorID).SetSubject(&roleWithPermissions.RoleUUID, "role").
 				SetChangedFields("permissions")); emitErr != nil {
 				return emitErr
 			}
 		}
+		s.recordRole(txCtx, tenantID, "role.add_permissions", roleUUID, auditlog.Change{After: map[string]any{"permissions": permissionUUIDs}})
 		return nil
 	})
 
@@ -954,7 +951,6 @@ func (s *roleService) AddRolePermissions(ctx context.Context, roleUUID uuid.UUID
 		Result:      authevent.AuthEventResultSuccess,
 		Description: ptr.Ptr(roleMutationDescription("Permissions added to role", roleWithPermissions.Name, actor)),
 	})
-	s.recordRole(ctx, tenantID, "role.add_permissions", roleUUID, auditlog.Change{After: map[string]any{"permissions": permissionUUIDs}})
 	return toRoleServiceDataResult(roleWithPermissions), nil
 }
 
@@ -968,14 +964,11 @@ func (s *roleService) RemoveRolePermissions(ctx context.Context, roleUUID uuid.U
 	var capturedActorID *int64
 
 	// Transaction
-	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		txRoleRepo := s.roleRepo.WithTx(tx)
-		txPermissionRepo := s.permissionRepo.WithTx(tx)
-		txRolePermissionRepo := s.rolePermissionRepo.WithTx(tx)
-		txUserRepo := s.userRepo.WithTx(tx)
+	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
+		tx := database.Conn(txCtx, s.db)
 
 		// Find existing role
-		role, err := txRoleRepo.FindByUUID(ctx, roleUUID, "Tenant")
+		role, err := s.roleRepo.FindByUUID(txCtx, roleUUID, "Tenant")
 		if err != nil {
 			return err
 		}
@@ -994,7 +987,7 @@ func (s *roleService) RemoveRolePermissions(ctx context.Context, roleUUID uuid.U
 		// tenant (the handler pinned the token there).
 		switch {
 		case actor.UserUUID != nil:
-			actorUser, err := txUserRepo.FindByUUID(ctx, *actor.UserUUID, "UserIdentities.Tenant")
+			actorUser, err := s.userRepo.FindByUUID(txCtx, *actor.UserUUID, "UserIdentities.Tenant")
 			if err != nil || actorUser == nil {
 				return apperror.NewNotFoundWithReason("actor user not found")
 			}
@@ -1014,7 +1007,7 @@ func (s *roleService) RemoveRolePermissions(ctx context.Context, roleUUID uuid.U
 		}
 
 		// Find permission by UUID
-		permission, err := txPermissionRepo.FindByUUID(ctx, permissionUUID.String())
+		permission, err := s.permissionRepo.FindByUUID(txCtx, permissionUUID.String())
 		if err != nil {
 			return err
 		}
@@ -1026,7 +1019,7 @@ func (s *roleService) RemoveRolePermissions(ctx context.Context, roleUUID uuid.U
 		}
 
 		// Check if association exists
-		existing, err := txRolePermissionRepo.FindByRoleAndPermission(ctx, role.RoleID, permission.PermissionID)
+		existing, err := s.rolePermissionRepo.FindByRoleAndPermission(txCtx, role.RoleID, permission.PermissionID)
 		if err != nil {
 			return err
 		}
@@ -1034,33 +1027,35 @@ func (s *roleService) RemoveRolePermissions(ctx context.Context, roleUUID uuid.U
 		// Skip if association doesn't exist
 		if existing == nil {
 			// Association doesn't exist, but we'll still return success for idempotency
-			roleWithPermissions, err = txRoleRepo.FindByUUID(ctx, roleUUID, "Permissions")
+			roleWithPermissions, err = s.roleRepo.FindByUUID(txCtx, roleUUID, "Permissions")
 			if err != nil {
 				return err
 			}
+			s.recordRole(txCtx, tenantID, "role.remove_permission", roleUUID, auditlog.Change{After: map[string]any{"removed_permission": permissionUUID.String()}})
 			return nil
 		}
 
 		// Remove the role-permission association
-		err = txRolePermissionRepo.RemoveByRoleAndPermission(ctx, role.RoleID, permission.PermissionID)
+		err = s.rolePermissionRepo.RemoveByRoleAndPermission(txCtx, role.RoleID, permission.PermissionID)
 		if err != nil {
 			return err
 		}
 
 		// Fetch the role with permissions for the response
-		roleWithPermissions, err = txRoleRepo.FindByUUID(ctx, roleUUID, "Permissions")
+		roleWithPermissions, err = s.roleRepo.FindByUUID(txCtx, roleUUID, "Permissions")
 		if err != nil {
 			return err
 		}
 
 		if s.eventService != nil {
-			if _, emitErr := s.eventService.Emit(ctx, tx, event.NewIntegrationEvent(
+			if _, emitErr := s.eventService.Emit(txCtx, tx, event.NewIntegrationEvent(
 				event.EventTypeRolePermissionsChanged, 1, tenantID,
 			).SetActor(capturedActorID).SetSubject(&roleWithPermissions.RoleUUID, "role").
 				SetChangedFields("permissions")); emitErr != nil {
 				return emitErr
 			}
 		}
+		s.recordRole(txCtx, tenantID, "role.remove_permission", roleUUID, auditlog.Change{After: map[string]any{"removed_permission": permissionUUID.String()}})
 		return nil
 	})
 
@@ -1088,7 +1083,6 @@ func (s *roleService) RemoveRolePermissions(ctx context.Context, roleUUID uuid.U
 		Result:      authevent.AuthEventResultSuccess,
 		Description: ptr.Ptr(roleMutationDescription("Permission removed from role", roleWithPermissions.Name, actor)),
 	})
-	s.recordRole(ctx, tenantID, "role.remove_permission", roleUUID, auditlog.Change{After: map[string]any{"removed_permission": permissionUUID.String()}})
 	return toRoleServiceDataResult(roleWithPermissions), nil
 }
 

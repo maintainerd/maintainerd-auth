@@ -45,7 +45,6 @@ type RoleRepository interface {
 	DeleteByUUID(ctx context.Context, uuid any) error
 	DeleteByID(ctx context.Context, id any) error
 	Paginate(ctx context.Context, conditions map[string]any, page int, limit int, preloads ...string) (*PaginationResult[Role], error)
-	WithTx(tx *gorm.DB) RoleRepository
 	FindByNameAndTenantID(ctx context.Context, name string, tenantID int64) (*Role, error)
 	FindByUUIDAndTenantID(ctx context.Context, roleUUID uuid.UUID, tenantID int64) (*Role, error)
 	FindAllByTenantID(ctx context.Context, tenantID int64) ([]Role, error)
@@ -71,15 +70,9 @@ func NewRoleRepository(db *gorm.DB) RoleRepository {
 	}
 }
 
-func (r *roleRepository) WithTx(tx *gorm.DB) RoleRepository {
-	return &roleRepository{
-		BaseRepository: r.BaseRepository.WithTx(tx),
-	}
-}
-
 func (r *roleRepository) FindByNameAndTenantID(ctx context.Context, name string, tenantID int64) (*Role, error) {
 	var role Role
-	err := r.DB().WithContext(ctx).
+	err := r.Conn(ctx).
 		Where("name = ?", name).Scopes(database.TenantScope(tenantID)).
 		First(&role).Error
 
@@ -97,7 +90,7 @@ func (r *roleRepository) FindByNameAndTenantID(ctx context.Context, name string,
 
 func (r *roleRepository) FindByUUIDAndTenantID(ctx context.Context, roleUUID uuid.UUID, tenantID int64) (*Role, error) {
 	var role Role
-	err := r.DB().WithContext(ctx).
+	err := r.Conn(ctx).
 		Where("role_uuid = ?", roleUUID).Scopes(database.TenantScope(tenantID)).
 		First(&role).Error
 	if err != nil {
@@ -111,7 +104,7 @@ func (r *roleRepository) FindByUUIDAndTenantID(ctx context.Context, roleUUID uui
 
 func (r *roleRepository) FindAllByTenantID(ctx context.Context, tenantID int64) ([]Role, error) {
 	var roles []Role
-	err := r.DB().WithContext(ctx).
+	err := r.Conn(ctx).
 		Scopes(database.TenantScope(tenantID)).
 		Find(&roles).Error
 	return roles, err
@@ -128,7 +121,7 @@ var roleSortColumns = map[string]struct{}{
 }
 
 func (r *roleRepository) FindPaginated(ctx context.Context, filter RoleRepositoryGetFilter) (*PaginationResult[Role], error) {
-	query := r.DB().WithContext(ctx).Model(&Role{})
+	query := r.Conn(ctx).Model(&Role{})
 
 	// Always filter
 	query = query.Scopes(database.TenantScope(filter.TenantID))
@@ -161,7 +154,7 @@ func (r *roleRepository) FindPaginated(ctx context.Context, filter RoleRepositor
 
 func (r *roleRepository) FindRegisteredRoleForSetup(ctx context.Context, tenantID int64) (*Role, error) {
 	var role Role
-	err := r.DB().WithContext(ctx).Where("name = ? AND is_default = ? AND is_system = ?", shared.RoleRegistered, true, true).Scopes(database.TenantScope(tenantID)).First(&role).Error
+	err := r.Conn(ctx).Where("name = ? AND is_default = ? AND is_system = ?", shared.RoleRegistered, true, true).Scopes(database.TenantScope(tenantID)).First(&role).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, nil
@@ -173,7 +166,7 @@ func (r *roleRepository) FindRegisteredRoleForSetup(ctx context.Context, tenantI
 
 func (r *roleRepository) FindSuperAdminRoleForSetup(ctx context.Context, tenantID int64) (*Role, error) {
 	var role Role
-	err := r.DB().WithContext(ctx).Where("name = ? AND is_system = ?", shared.RoleSuperAdmin, true).Scopes(database.TenantScope(tenantID)).First(&role).Error
+	err := r.Conn(ctx).Where("name = ? AND is_system = ?", shared.RoleSuperAdmin, true).Scopes(database.TenantScope(tenantID)).First(&role).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, nil
@@ -185,7 +178,7 @@ func (r *roleRepository) FindSuperAdminRoleForSetup(ctx context.Context, tenantI
 
 func (r *roleRepository) GetPermissionsByRoleUUID(ctx context.Context, filter RoleRepositoryGetPermissionsFilter) (*PaginationResult[Permission], error) {
 	// Single-query JOIN: no round trip to fetch role.RoleID first.
-	query := r.DB().WithContext(ctx).Model(&Permission{}).
+	query := r.Conn(ctx).Model(&Permission{}).
 		Joins("JOIN role_permissions ON role_permissions.permission_id = permissions.permission_id").
 		Joins("JOIN roles ON roles.role_id = role_permissions.role_id").
 		Where("roles.role_uuid = ?", filter.RoleUUID)

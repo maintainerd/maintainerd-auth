@@ -11,6 +11,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/authevent"
 	"github.com/maintainerd/maintainerd-auth/internal/event"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"go.opentelemetry.io/otel/attribute"
@@ -212,11 +213,12 @@ func (s *serviceService) Create(ctx context.Context, name string, displayName st
 
 	var createdService *Service
 
-	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		txServiceRepo := s.serviceRepo.WithTx(tx)
+	var res *ServiceServiceDataResult
+	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
+		tx := database.Conn(txCtx, s.db)
 
 		// Check if service already exists for this tenant
-		existingService, err := txServiceRepo.FindByNameAndTenantID(ctx, name, tenantID)
+		existingService, err := s.serviceRepo.FindByNameAndTenantID(txCtx, name, tenantID)
 		if err != nil {
 			return err
 		}
@@ -235,7 +237,7 @@ func (s *serviceService) Create(ctx context.Context, name string, displayName st
 			Status:      status,
 		}
 
-		_, err = txServiceRepo.CreateOrUpdate(ctx, newService)
+		_, err = s.serviceRepo.CreateOrUpdate(txCtx, newService)
 		if err != nil {
 			return err
 		}
@@ -244,13 +246,17 @@ func (s *serviceService) Create(ctx context.Context, name string, displayName st
 
 		// Emit service.created inside the transaction
 		if s.eventService != nil {
-			if _, emitErr := s.eventService.Emit(ctx, tx, event.NewIntegrationEvent(
+			if _, emitErr := s.eventService.Emit(txCtx, tx, event.NewIntegrationEvent(
 				event.EventTypeServiceCreated, 1, tenantID,
 			).SetSubject(&createdService.ServiceUUID, "service")); emitErr != nil {
 				return emitErr
 			}
 		}
 
+		// Outer ctx: the counts are presentational and their errors are swallowed,
+		// so a failed count must not abort the transaction.
+		res = s.toServiceServiceDataResult(ctx, createdService, tenantID)
+		s.recordService(txCtx, tenantID, "service.create", res.ServiceUUID, auditlog.Change{After: toServiceResponseDTO(*res)})
 		return nil
 	})
 
@@ -261,8 +267,6 @@ func (s *serviceService) Create(ctx context.Context, name string, displayName st
 	}
 
 	span.SetStatus(codes.Ok, "")
-	res := s.toServiceServiceDataResult(ctx, createdService, tenantID)
-	s.recordService(ctx, tenantID, "service.create", res.ServiceUUID, auditlog.Change{After: toServiceResponseDTO(*res)})
 	return res, nil
 }
 
@@ -273,10 +277,11 @@ func (s *serviceService) Update(ctx context.Context, serviceUUID uuid.UUID, tena
 
 	var updatedService *Service
 
-	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		txServiceRepo := s.serviceRepo.WithTx(tx)
+	var res *ServiceServiceDataResult
+	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
+		tx := database.Conn(txCtx, s.db)
 
-		service, err := txServiceRepo.FindByUUID(ctx, serviceUUID)
+		service, err := s.serviceRepo.FindByUUID(txCtx, serviceUUID)
 		if err != nil || service == nil {
 			return apperror.NewNotFound("service")
 		}
@@ -294,7 +299,7 @@ func (s *serviceService) Update(ctx context.Context, serviceUUID uuid.UUID, tena
 			// Tenant-scoped, matching the uq_services_tenant_name index. A global lookup
 			// refused a legitimate rename whenever another tenant used the name, and
 			// leaked that tenant's service names through the 409.
-			existingService, err := txServiceRepo.FindByNameAndTenantID(ctx, name, tenantID)
+			existingService, err := s.serviceRepo.FindByNameAndTenantID(txCtx, name, tenantID)
 			if err != nil {
 				return err
 			}
@@ -310,7 +315,7 @@ func (s *serviceService) Update(ctx context.Context, serviceUUID uuid.UUID, tena
 		service.IsSystem = isSystem
 		service.Status = status
 
-		_, err = txServiceRepo.CreateOrUpdate(ctx, service)
+		_, err = s.serviceRepo.CreateOrUpdate(txCtx, service)
 		if err != nil {
 			return err
 		}
@@ -320,12 +325,16 @@ func (s *serviceService) Update(ctx context.Context, serviceUUID uuid.UUID, tena
 		// Emit service.updated inside the mutation transaction so the data
 		// change and the event commit (or roll back) together.
 		if s.eventService != nil {
-			if _, emitErr := s.eventService.Emit(ctx, tx, event.NewIntegrationEvent(
+			if _, emitErr := s.eventService.Emit(txCtx, tx, event.NewIntegrationEvent(
 				event.EventTypeServiceUpdated, 1, tenantID,
 			).SetSubject(&service.ServiceUUID, "service")); emitErr != nil {
 				return emitErr
 			}
 		}
+		// Outer ctx: the counts are presentational and their errors are swallowed,
+		// so a failed count must not abort the transaction.
+		res = s.toServiceServiceDataResult(ctx, updatedService, tenantID)
+		s.recordService(txCtx, tenantID, "service.update", serviceUUID, auditlog.Change{After: toServiceResponseDTO(*res)})
 		return nil
 	})
 
@@ -337,8 +346,6 @@ func (s *serviceService) Update(ctx context.Context, serviceUUID uuid.UUID, tena
 
 	s.authzInvalidator.InvalidatePolicySets(ctx)
 	span.SetStatus(codes.Ok, "")
-	res := s.toServiceServiceDataResult(ctx, updatedService, tenantID)
-	s.recordService(ctx, tenantID, "service.update", serviceUUID, auditlog.Change{After: toServiceResponseDTO(*res)})
 	return res, nil
 }
 
@@ -349,10 +356,10 @@ func (s *serviceService) SetStatusByUUID(ctx context.Context, serviceUUID uuid.U
 
 	var updatedService *Service
 
-	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		txServiceRepo := s.serviceRepo.WithTx(tx)
+	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
+		tx := database.Conn(txCtx, s.db)
 
-		service, err := txServiceRepo.FindByUUID(ctx, serviceUUID)
+		service, err := s.serviceRepo.FindByUUID(txCtx, serviceUUID)
 		if err != nil || service == nil {
 			return apperror.NewNotFound("service")
 		}
@@ -369,7 +376,7 @@ func (s *serviceService) SetStatusByUUID(ctx context.Context, serviceUUID uuid.U
 		service.Status = status
 
 		// Status only: a full-row save would revert a concurrent edit (DAT-013).
-		_, err = txServiceRepo.UpdateByID(ctx, service.ServiceID, map[string]any{"status": status})
+		_, err = s.serviceRepo.UpdateByID(txCtx, service.ServiceID, map[string]any{"status": status})
 		if err != nil {
 			return err
 		}
@@ -377,12 +384,13 @@ func (s *serviceService) SetStatusByUUID(ctx context.Context, serviceUUID uuid.U
 		updatedService = service
 
 		if s.eventService != nil {
-			if _, emitErr := s.eventService.Emit(ctx, tx, event.NewIntegrationEvent(
+			if _, emitErr := s.eventService.Emit(txCtx, tx, event.NewIntegrationEvent(
 				event.EventTypeServiceStatusChanged, 1, tenantID,
 			).SetSubject(&service.ServiceUUID, "service").SetChangedFields("status")); emitErr != nil {
 				return emitErr
 			}
 		}
+		s.recordService(txCtx, tenantID, "service.set_status", serviceUUID, auditlog.Change{After: map[string]any{"status": status}})
 		return nil
 	})
 
@@ -394,7 +402,6 @@ func (s *serviceService) SetStatusByUUID(ctx context.Context, serviceUUID uuid.U
 
 	s.authzInvalidator.InvalidatePolicySets(ctx)
 	span.SetStatus(codes.Ok, "")
-	s.recordService(ctx, tenantID, "service.set_status", serviceUUID, auditlog.Change{After: map[string]any{"status": status}})
 	return s.toServiceServiceDataResult(ctx, updatedService, tenantID), nil
 }
 
@@ -422,7 +429,8 @@ func (s *serviceService) DeleteByUUID(ctx context.Context, serviceUUID uuid.UUID
 
 	// Wrap delete + event emission in one transaction so they commit together.
 	var apiIDs []int64
-	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+	err = database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
+		tx := database.Conn(txCtx, s.db)
 		// Cascade down the ownership chain: service → apis → permissions. Both FKs
 		// carry ON DELETE CASCADE, but every level is SOFT-deleted so the FKs never
 		// fire. Without this the APIs and their permissions survive the service and
@@ -445,16 +453,17 @@ func (s *serviceService) DeleteByUUID(ctx context.Context, serviceUUID uuid.UUID
 				return err
 			}
 		}
-		if err := s.serviceRepo.WithTx(tx).DeleteByUUID(ctx, serviceUUID); err != nil {
+		if err := s.serviceRepo.DeleteByUUID(txCtx, serviceUUID); err != nil {
 			return err
 		}
 		if s.eventService != nil {
-			if _, emitErr := s.eventService.Emit(ctx, tx, event.NewIntegrationEvent(
+			if _, emitErr := s.eventService.Emit(txCtx, tx, event.NewIntegrationEvent(
 				event.EventTypeServiceDeleted, 1, tenantID,
 			).SetSubject(&service.ServiceUUID, "service")); emitErr != nil {
 				return emitErr
 			}
 		}
+		s.recordService(txCtx, tenantID, "service.delete", serviceUUID, auditlog.Change{Before: map[string]any{"id": serviceUUID.String()}})
 		return nil
 	})
 	if err != nil {
@@ -470,7 +479,6 @@ func (s *serviceService) DeleteByUUID(ctx context.Context, serviceUUID uuid.UUID
 	}
 	s.authzInvalidator.InvalidatePolicySets(ctx)
 	span.SetStatus(codes.Ok, "")
-	s.recordService(ctx, tenantID, "service.delete", serviceUUID, auditlog.Change{Before: map[string]any{"id": serviceUUID.String()}})
 	return s.toServiceServiceDataResult(ctx, service, tenantID), nil
 }
 
@@ -548,13 +556,11 @@ func (s *serviceService) AssignPolicy(ctx context.Context, serviceUUID uuid.UUID
 	defer span.End()
 	span.SetAttributes(attribute.String("uuid", serviceUUID.String()), attribute.String("policy.uuid", policyUUID.String()), attribute.Int64("tenant.id", tenantID))
 
-	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		txServiceRepo := s.serviceRepo.WithTx(tx)
-		txPolicyRepo := s.policyRepo.WithTx(tx)
-		txServicePolicyRepo := s.servicePolicyRepo.WithTx(tx)
+	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
+		tx := database.Conn(txCtx, s.db)
 
 		// Check if service exists
-		service, err := txServiceRepo.FindByUUID(ctx, serviceUUID)
+		service, err := s.serviceRepo.FindByUUID(txCtx, serviceUUID)
 		if err != nil {
 			return err
 		}
@@ -568,7 +574,7 @@ func (s *serviceService) AssignPolicy(ctx context.Context, serviceUUID uuid.UUID
 			return apperror.NewNotFound("service")
 		}
 		// Check if policy exists and belongs to the same tenant
-		policy, err := txPolicyRepo.FindByUUIDAndTenantID(ctx, policyUUID, tenantID)
+		policy, err := s.policyRepo.FindByUUIDAndTenantID(txCtx, policyUUID, tenantID)
 		if err != nil {
 			return err
 		}
@@ -576,12 +582,13 @@ func (s *serviceService) AssignPolicy(ctx context.Context, serviceUUID uuid.UUID
 			return apperror.NewNotFound("policy")
 		}
 		// Check if assignment already exists
-		existing, err := txServicePolicyRepo.FindByServiceAndPolicy(ctx, service.ServiceID, policy.PolicyID)
+		existing, err := s.servicePolicyRepo.FindByServiceAndPolicy(txCtx, service.ServiceID, policy.PolicyID)
 		if err != nil {
 			return err
 		}
 		if existing != nil {
 			// Assignment already exists, return success for idempotency
+			s.recordService(txCtx, tenantID, "service.assign_policy", serviceUUID, auditlog.Change{After: map[string]any{"service_id": serviceUUID.String(), "policy_id": policyUUID.String()}})
 			return nil
 		}
 		// System services and policies stay attachable on purpose (ff16c7ca: core's
@@ -601,7 +608,7 @@ func (s *serviceService) AssignPolicy(ctx context.Context, serviceUUID uuid.UUID
 			PolicyID:          policy.PolicyID,
 		}
 
-		if _, err = txServicePolicyRepo.Create(ctx, servicePolicy); err != nil {
+		if _, err = s.servicePolicyRepo.Create(txCtx, servicePolicy); err != nil {
 			return err
 		}
 
@@ -610,12 +617,13 @@ func (s *serviceService) AssignPolicy(ctx context.Context, serviceUUID uuid.UUID
 		// a caching consumer on its next ETag poll, leaving a window where the
 		// service's effective authority and its bundle disagree.
 		if s.eventService != nil {
-			if _, emitErr := s.eventService.Emit(ctx, tx, event.NewIntegrationEvent(
+			if _, emitErr := s.eventService.Emit(txCtx, tx, event.NewIntegrationEvent(
 				event.EventTypeIAMServicePolicyAssigned, 1, tenantID,
 			).SetSubject(&service.ServiceUUID, "service")); emitErr != nil {
 				return emitErr
 			}
 		}
+		s.recordService(txCtx, tenantID, "service.assign_policy", serviceUUID, auditlog.Change{After: map[string]any{"service_id": serviceUUID.String(), "policy_id": policyUUID.String()}})
 		return nil
 	})
 	if err != nil {
@@ -633,7 +641,6 @@ func (s *serviceService) AssignPolicy(ctx context.Context, serviceUUID uuid.UUID
 		Result:      authevent.AuthEventResultSuccess,
 		Description: ptr.Ptr("Service policy assigned"),
 	})
-	s.recordService(ctx, tenantID, "service.assign_policy", serviceUUID, auditlog.Change{After: map[string]any{"service_id": serviceUUID.String(), "policy_id": policyUUID.String()}})
 	return nil
 }
 
@@ -642,13 +649,11 @@ func (s *serviceService) RemovePolicy(ctx context.Context, serviceUUID uuid.UUID
 	defer span.End()
 	span.SetAttributes(attribute.String("uuid", serviceUUID.String()), attribute.String("policy.uuid", policyUUID.String()), attribute.Int64("tenant.id", tenantID))
 
-	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		txServiceRepo := s.serviceRepo.WithTx(tx)
-		txPolicyRepo := s.policyRepo.WithTx(tx)
-		txServicePolicyRepo := s.servicePolicyRepo.WithTx(tx)
+	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
+		tx := database.Conn(txCtx, s.db)
 
 		// Check if service exists
-		service, err := txServiceRepo.FindByUUID(ctx, serviceUUID)
+		service, err := s.serviceRepo.FindByUUID(txCtx, serviceUUID)
 		if err != nil {
 			return err
 		}
@@ -669,7 +674,7 @@ func (s *serviceService) RemovePolicy(ctx context.Context, serviceUUID uuid.UUID
 			return apperror.NewForbidden("policies cannot be removed from a system service")
 		}
 		// Check if policy exists and belongs to the same tenant
-		policy, err := txPolicyRepo.FindByUUIDAndTenantID(ctx, policyUUID, tenantID)
+		policy, err := s.policyRepo.FindByUUIDAndTenantID(txCtx, policyUUID, tenantID)
 		if err != nil {
 			return err
 		}
@@ -677,29 +682,31 @@ func (s *serviceService) RemovePolicy(ctx context.Context, serviceUUID uuid.UUID
 			return apperror.NewNotFound("policy")
 		}
 		// Check if assignment exists
-		existing, err := txServicePolicyRepo.FindByServiceAndPolicy(ctx, service.ServiceID, policy.PolicyID)
+		existing, err := s.servicePolicyRepo.FindByServiceAndPolicy(txCtx, service.ServiceID, policy.PolicyID)
 		if err != nil {
 			return err
 		}
 		if existing == nil {
 			// Assignment doesn't exist, return success for idempotency
+			s.recordService(txCtx, tenantID, "service.remove_policy", serviceUUID, auditlog.Change{After: map[string]any{"service_id": serviceUUID.String(), "policy_id": policyUUID.String()}})
 			return nil
 		}
 
 		// Remove the service-policy assignment
-		if err := txServicePolicyRepo.DeleteByServiceAndPolicy(ctx, service.ServiceID, policy.PolicyID); err != nil {
+		if err := s.servicePolicyRepo.DeleteByServiceAndPolicy(txCtx, service.ServiceID, policy.PolicyID); err != nil {
 			return err
 		}
 
 		// Revocation is the half that matters most: until a consumer learns the
 		// policy is gone, it keeps allowing what the policy allowed.
 		if s.eventService != nil {
-			if _, emitErr := s.eventService.Emit(ctx, tx, event.NewIntegrationEvent(
+			if _, emitErr := s.eventService.Emit(txCtx, tx, event.NewIntegrationEvent(
 				event.EventTypeIAMServicePolicyRemoved, 1, tenantID,
 			).SetSubject(&service.ServiceUUID, "service")); emitErr != nil {
 				return emitErr
 			}
 		}
+		s.recordService(txCtx, tenantID, "service.remove_policy", serviceUUID, auditlog.Change{After: map[string]any{"service_id": serviceUUID.String(), "policy_id": policyUUID.String()}})
 		return nil
 	})
 	if err != nil {
@@ -717,7 +724,6 @@ func (s *serviceService) RemovePolicy(ctx context.Context, serviceUUID uuid.UUID
 		Result:      authevent.AuthEventResultSuccess,
 		Description: ptr.Ptr("Service policy removed"),
 	})
-	s.recordService(ctx, tenantID, "service.remove_policy", serviceUUID, auditlog.Change{After: map[string]any{"service_id": serviceUUID.String(), "policy_id": policyUUID.String()}})
 	return nil
 }
 

@@ -9,6 +9,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/event"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"gorm.io/gorm"
@@ -213,9 +214,9 @@ func (s *permissionService) Create(ctx context.Context, tenantID int64, name str
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID))
 	var createdPermission *Permission
 
-	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		txPermissionRepo := s.permissionRepo.WithTx(tx)
-		txAPIRepo := s.apiRepo.WithTx(tx)
+	var res *PermissionServiceDataResult
+	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
+		tx := database.Conn(txCtx, s.db)
 
 		// Parse and validate API UUID
 		apiUUIDParsed, err := uuid.Parse(apiUUID)
@@ -224,7 +225,7 @@ func (s *permissionService) Create(ctx context.Context, tenantID int64, name str
 		}
 
 		// Check if api exists and belongs to the same tenant
-		api, err := txAPIRepo.FindByUUIDAndTenantID(ctx, apiUUIDParsed, tenantID)
+		api, err := s.apiRepo.FindByUUIDAndTenantID(txCtx, apiUUIDParsed, tenantID)
 		if err != nil {
 			return err
 		}
@@ -241,7 +242,7 @@ func (s *permissionService) Create(ctx context.Context, tenantID int64, name str
 		// Permission names are unique inside the service boundary, not the whole
 		// tenant. Two services may both define a local name such as
 		// "users:read:all"; a second API under the same service may not.
-		existingPermission, err := txPermissionRepo.FindByNameAndServiceID(ctx, name, tenantID, api.ServiceID)
+		existingPermission, err := s.permissionRepo.FindByNameAndServiceID(txCtx, name, tenantID, api.ServiceID)
 		if err != nil {
 			return err
 		}
@@ -259,26 +260,28 @@ func (s *permissionService) Create(ctx context.Context, tenantID int64, name str
 			IsSystem:    isSystem,
 		}
 
-		_, err = txPermissionRepo.CreateOrUpdate(ctx, newPermission)
+		_, err = s.permissionRepo.CreateOrUpdate(txCtx, newPermission)
 		if err != nil {
 			return err
 		}
 
 		// Fetch permission with api preloaded
-		createdPermission, err = txPermissionRepo.FindByUUIDAndTenantID(ctx, newPermission.PermissionUUID, tenantID)
+		createdPermission, err = s.permissionRepo.FindByUUIDAndTenantID(txCtx, newPermission.PermissionUUID, tenantID)
 		if err != nil {
 			return err
 		}
 
 		// Emit permission.created integration event inside the transaction
 		if s.eventService != nil {
-			if _, emitErr := s.eventService.Emit(ctx, tx, event.NewIntegrationEvent(
+			if _, emitErr := s.eventService.Emit(txCtx, tx, event.NewIntegrationEvent(
 				event.EventTypePermissionCreated, 1, tenantID,
 			).SetSubject(&createdPermission.PermissionUUID, "permission")); emitErr != nil {
 				return emitErr
 			}
 		}
 
+		res = toPermissionServiceDataResult(createdPermission)
+		s.recordPermission(txCtx, tenantID, "permission.create", res.PermissionUUID, auditlog.Change{After: toPermissionResponseDTO(*res)})
 		return nil
 	})
 
@@ -289,8 +292,6 @@ func (s *permissionService) Create(ctx context.Context, tenantID int64, name str
 	}
 
 	span.SetStatus(codes.Ok, "")
-	res := toPermissionServiceDataResult(createdPermission)
-	s.recordPermission(ctx, tenantID, "permission.create", res.PermissionUUID, auditlog.Change{After: toPermissionResponseDTO(*res)})
 	return res, nil
 }
 
@@ -300,11 +301,12 @@ func (s *permissionService) Update(ctx context.Context, permissionUUID uuid.UUID
 	span.SetAttributes(attribute.String("permission.uuid", permissionUUID.String()), attribute.Int64("tenant.id", tenantID))
 	var updatedPermission *Permission
 
-	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		txPermissionRepo := s.permissionRepo.WithTx(tx)
+	var res *PermissionServiceDataResult
+	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
+		tx := database.Conn(txCtx, s.db)
 
 		// Get permission and validate tenant ownership
-		permission, err := txPermissionRepo.FindByUUIDAndTenantID(ctx, permissionUUID, tenantID)
+		permission, err := s.permissionRepo.FindByUUIDAndTenantID(txCtx, permissionUUID, tenantID)
 		if err != nil {
 			return err
 		}
@@ -321,7 +323,7 @@ func (s *permissionService) Update(ctx context.Context, permissionUUID uuid.UUID
 			if permission.API == nil {
 				return apperror.NewInternal("permission API service boundary missing", errors.New("permission API preload is nil"))
 			}
-			existingPermission, err := txPermissionRepo.FindByNameAndServiceID(ctx, name, tenantID, permission.API.ServiceID)
+			existingPermission, err := s.permissionRepo.FindByNameAndServiceID(txCtx, name, tenantID, permission.API.ServiceID)
 			if err != nil {
 				return err
 			}
@@ -348,7 +350,7 @@ func (s *permissionService) Update(ctx context.Context, permissionUUID uuid.UUID
 		permission.Status = status
 
 		// Update
-		_, err = txPermissionRepo.CreateOrUpdate(ctx, permission)
+		_, err = s.permissionRepo.CreateOrUpdate(txCtx, permission)
 		if err != nil {
 			return err
 		}
@@ -357,7 +359,7 @@ func (s *permissionService) Update(ctx context.Context, permissionUUID uuid.UUID
 
 		// Emit permission.updated integration event inside the transaction
 		if s.eventService != nil && len(changed) > 0 {
-			if _, emitErr := s.eventService.Emit(ctx, tx, event.NewIntegrationEvent(
+			if _, emitErr := s.eventService.Emit(txCtx, tx, event.NewIntegrationEvent(
 				event.EventTypePermissionUpdated, 1, tenantID,
 			).SetSubject(&updatedPermission.PermissionUUID, "permission").
 				SetChangedFields(changed...)); emitErr != nil {
@@ -365,6 +367,8 @@ func (s *permissionService) Update(ctx context.Context, permissionUUID uuid.UUID
 			}
 		}
 
+		res = toPermissionServiceDataResult(updatedPermission)
+		s.recordPermission(txCtx, tenantID, "permission.update", permissionUUID, auditlog.Change{After: toPermissionResponseDTO(*res)})
 		return nil
 	})
 
@@ -380,8 +384,6 @@ func (s *permissionService) Update(ctx context.Context, permissionUUID uuid.UUID
 		return nil, apperror.NewInternal("failed to invalidate affected permission sessions", err)
 	}
 	span.SetStatus(codes.Ok, "")
-	res := toPermissionServiceDataResult(updatedPermission)
-	s.recordPermission(ctx, tenantID, "permission.update", permissionUUID, auditlog.Change{After: toPermissionResponseDTO(*res)})
 	return res, nil
 }
 
@@ -391,11 +393,10 @@ func (s *permissionService) SetStatus(ctx context.Context, permissionUUID uuid.U
 	span.SetAttributes(attribute.String("permission.uuid", permissionUUID.String()), attribute.Int64("tenant.id", tenantID))
 	var updatedPermission *Permission
 
-	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		txPermissionRepo := s.permissionRepo.WithTx(tx)
+	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
 
 		// Get permission and validate tenant ownership
-		permission, err := txPermissionRepo.FindByUUIDAndTenantID(ctx, permissionUUID, tenantID)
+		permission, err := s.permissionRepo.FindByUUIDAndTenantID(txCtx, permissionUUID, tenantID)
 		if err != nil {
 			return err
 		}
@@ -412,12 +413,13 @@ func (s *permissionService) SetStatus(ctx context.Context, permissionUUID uuid.U
 		permission.Status = status
 
 		// Status only: a full-row save would revert a concurrent edit (DAT-013).
-		_, err = txPermissionRepo.UpdateByID(ctx, permission.PermissionID, map[string]any{"status": status})
+		_, err = s.permissionRepo.UpdateByID(txCtx, permission.PermissionID, map[string]any{"status": status})
 		if err != nil {
 			return err
 		}
 
 		updatedPermission = permission
+		s.recordPermission(txCtx, tenantID, "permission.set_status", permissionUUID, auditlog.Change{After: map[string]any{"status": status}})
 		return nil
 	})
 
@@ -433,7 +435,6 @@ func (s *permissionService) SetStatus(ctx context.Context, permissionUUID uuid.U
 		return nil, apperror.NewInternal("failed to invalidate affected permission sessions", err)
 	}
 	span.SetStatus(codes.Ok, "")
-	s.recordPermission(ctx, tenantID, "permission.set_status", permissionUUID, auditlog.Change{After: map[string]any{"status": status}})
 	return toPermissionServiceDataResult(updatedPermission), nil
 }
 
@@ -457,17 +458,19 @@ func (s *permissionService) DeleteByUUID(ctx context.Context, permissionUUID uui
 	}
 
 	// Delete + event emission commit together; cache invalidation runs after.
-	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		if err := s.permissionRepo.WithTx(tx).DeleteByUUIDAndTenantID(ctx, permissionUUID, tenantID); err != nil {
+	err = database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
+		tx := database.Conn(txCtx, s.db)
+		if err := s.permissionRepo.DeleteByUUIDAndTenantID(txCtx, permissionUUID, tenantID); err != nil {
 			return err
 		}
 		if s.eventService != nil {
-			if _, emitErr := s.eventService.Emit(ctx, tx, event.NewIntegrationEvent(
+			if _, emitErr := s.eventService.Emit(txCtx, tx, event.NewIntegrationEvent(
 				event.EventTypePermissionDeleted, 1, tenantID,
 			).SetSubject(&permission.PermissionUUID, "permission")); emitErr != nil {
 				return emitErr
 			}
 		}
+		s.recordPermission(txCtx, tenantID, "permission.delete", permissionUUID, auditlog.Change{Before: map[string]any{"id": permissionUUID.String()}})
 		return nil
 	})
 	if err != nil {
@@ -482,7 +485,6 @@ func (s *permissionService) DeleteByUUID(ctx context.Context, permissionUUID uui
 		return nil, apperror.NewInternal("failed to invalidate affected permission sessions", err)
 	}
 	span.SetStatus(codes.Ok, "")
-	s.recordPermission(ctx, tenantID, "permission.delete", permissionUUID, auditlog.Change{Before: map[string]any{"id": permissionUUID.String()}})
 	return toPermissionServiceDataResult(permission), nil
 }
 

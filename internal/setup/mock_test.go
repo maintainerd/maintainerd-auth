@@ -111,7 +111,6 @@ type mockServiceRepo struct {
 	createOrUpdateFn        func(*Service) (*Service, error)
 }
 
-func (m *mockServiceRepo) WithTx(_ *gorm.DB) ServiceRepository                      { return m }
 func (m *mockServiceRepo) FindByName(_ context.Context, _ string) (*Service, error) { return nil, nil }
 func (m *mockServiceRepo) FindByNameAndTenantID(_ context.Context, name string, tenantID int64) (*Service, error) {
 	if m.findByNameAndTenantIDFn != nil {
@@ -161,7 +160,6 @@ func (m *mockPolicyRepo) Create(_ context.Context, policy *Policy) (*Policy, err
 	return policy, nil
 }
 
-func (m *mockPolicyRepo) WithTx(_ *gorm.DB) PolicyRepository { return m }
 func (m *mockPolicyRepo) FindByUUIDAndTenantID(context.Context, uuid.UUID, int64) (*Policy, error) {
 	return nil, nil
 }
@@ -185,7 +183,6 @@ type mockServicePolicyRepo struct {
 	createFn                 func(*ServicePolicy) (*ServicePolicy, error)
 }
 
-func (m *mockServicePolicyRepo) WithTx(_ *gorm.DB) ServicePolicyRepository { return m }
 func (m *mockServicePolicyRepo) FindPaginated(context.Context, ServicePolicyRepositoryGetFilter) (*PaginationResult[ServicePolicy], error) {
 	return &PaginationResult[ServicePolicy]{}, nil
 }
@@ -621,7 +618,6 @@ type mockRoleRepo struct {
 	findSuperAdminRoleForSetupFn func(int64) (*Role, error)
 }
 
-func (m *mockRoleRepo) WithTx(_ *gorm.DB) RoleRepository { return m }
 func (m *mockRoleRepo) FindByNameAndTenantID(_ context.Context, name string, tenantID int64) (*Role, error) {
 	if m.findByNameAndTenantIDFn != nil {
 		return m.findByNameAndTenantIDFn(name, tenantID)

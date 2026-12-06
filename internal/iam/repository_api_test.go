@@ -40,12 +40,11 @@ func apiRows(values ...driver.Value) *sqlmock.Rows {
 }
 
 func TestAPIRepository(t *testing.T) {
-	t.Run("constructor and WithTx", func(t *testing.T) {
+	t.Run("constructor", func(t *testing.T) {
 		db, _ := newMockGormDB(t)
 		repo := NewAPIRepository(db)
 
 		require.NotNil(t, repo)
-		assert.NotNil(t, repo.(*apiRepository).WithTx(db))
 	})
 
 	t.Run("FindByUUIDAndTenantID success", func(t *testing.T) {

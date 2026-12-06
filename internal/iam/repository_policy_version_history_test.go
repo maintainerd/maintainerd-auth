@@ -24,14 +24,11 @@ func policyVersionHistoryRows() *sqlmock.Rows {
 func TestPolicyVersionHistoryRepository(t *testing.T) {
 	ctx := context.Background()
 
-	t.Run("constructor and WithTx bind the given handle", func(t *testing.T) {
+	t.Run("constructor binds the given handle", func(t *testing.T) {
 		db, _ := newMockGormDB(t)
 		repo := NewPolicyVersionHistoryRepository(db)
 		require.NotNil(t, repo)
-		tx := db.Session(&gorm.Session{})
-		bound := repo.WithTx(tx)
-		assert.Same(t, tx, bound.(*policyVersionHistoryRepository).db)
-		assert.Same(t, db, repo.(*policyVersionHistoryRepository).db, "WithTx does not mutate the original")
+		assert.Same(t, db, repo.(*policyVersionHistoryRepository).db)
 	})
 
 	t.Run("Create inserts the snapshot and returns it", func(t *testing.T) {

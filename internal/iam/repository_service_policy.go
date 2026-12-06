@@ -19,7 +19,6 @@ type ServicePolicyRepositoryGetFilter struct {
 
 type ServicePolicyRepository interface {
 	BaseRepositoryMethods[ServicePolicy]
-	WithTx(tx *gorm.DB) ServicePolicyRepository
 	FindPaginated(ctx context.Context, filter ServicePolicyRepositoryGetFilter) (*PaginationResult[ServicePolicy], error)
 	FindByServiceAndPolicy(ctx context.Context, serviceID int64, policyID int64) (*ServicePolicy, error)
 	DeleteByServiceAndPolicy(ctx context.Context, serviceID int64, policyID int64) error
@@ -40,15 +39,9 @@ func NewServicePolicyRepository(db *gorm.DB) ServicePolicyRepository {
 	}
 }
 
-func (r *servicePolicyRepository) WithTx(tx *gorm.DB) ServicePolicyRepository {
-	return &servicePolicyRepository{
-		BaseRepository: r.BaseRepository.WithTx(tx),
-	}
-}
-
 func (r *servicePolicyRepository) FindByServiceAndPolicy(ctx context.Context, serviceID int64, policyID int64) (*ServicePolicy, error) {
 	var servicePolicy ServicePolicy
-	err := r.DB().WithContext(ctx).Where("service_id = ? AND policy_id = ?", serviceID, policyID).First(&servicePolicy).Error
+	err := r.Conn(ctx).Where("service_id = ? AND policy_id = ?", serviceID, policyID).First(&servicePolicy).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, nil
@@ -59,12 +52,12 @@ func (r *servicePolicyRepository) FindByServiceAndPolicy(ctx context.Context, se
 }
 
 func (r *servicePolicyRepository) DeleteByServiceAndPolicy(ctx context.Context, serviceID int64, policyID int64) error {
-	return r.DB().WithContext(ctx).Where("service_id = ? AND policy_id = ?", serviceID, policyID).Delete(&ServicePolicy{}).Error
+	return r.Conn(ctx).Where("service_id = ? AND policy_id = ?", serviceID, policyID).Delete(&ServicePolicy{}).Error
 }
 
 func (r *servicePolicyRepository) FindPoliciesByServiceID(ctx context.Context, serviceID int64) ([]Policy, error) {
 	var policies []Policy
-	err := r.DB().WithContext(ctx).Table("policies").
+	err := r.Conn(ctx).Table("policies").
 		Joins("INNER JOIN service_policies ON policies.policy_id = service_policies.policy_id").
 		Where("service_policies.service_id = ?", serviceID).
 		Find(&policies).Error
@@ -81,7 +74,7 @@ var servicePolicySortColumns = map[string]struct{}{
 }
 
 func (r *servicePolicyRepository) FindPaginated(ctx context.Context, filter ServicePolicyRepositoryGetFilter) (*PaginationResult[ServicePolicy], error) {
-	query := r.DB().WithContext(ctx).Model(&ServicePolicy{})
+	query := r.Conn(ctx).Model(&ServicePolicy{})
 
 	// Apply filters
 	if filter.ServiceID != nil {

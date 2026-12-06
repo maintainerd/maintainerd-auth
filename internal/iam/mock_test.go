@@ -136,7 +136,6 @@ type mockAPIRepo struct {
 	countCollisionsFn         func(int64, int64) (int64, error)
 }
 
-func (m *mockAPIRepo) WithTx(_ *gorm.DB) APIRepository { return m }
 func (m *mockAPIRepo) CountPermissionNameCollisions(_ context.Context, apiID, serviceID int64) (int64, error) {
 	if m.countCollisionsFn != nil {
 		return m.countCollisionsFn(apiID, serviceID)
@@ -229,7 +228,6 @@ type mockPermissionRepo struct {
 	updateByIDFn              func(id, data any) (*Permission, error)
 }
 
-func (m *mockPermissionRepo) WithTx(_ *gorm.DB) PermissionRepository { return m }
 func (m *mockPermissionRepo) FindByUUID(_ context.Context, id any, p ...string) (*Permission, error) {
 	if m.findByUUIDFn != nil {
 		return m.findByUUIDFn(id, p...)
@@ -302,7 +300,6 @@ type mockPolicyRepo struct {
 	updateByUUIDFn            func(any, any) (*Policy, error)
 }
 
-func (m *mockPolicyRepo) WithTx(_ *gorm.DB) PolicyRepository { return m }
 func (m *mockPolicyRepo) Create(_ context.Context, e *Policy) (*Policy, error) {
 	if m.createFn != nil {
 		return m.createFn(e)
@@ -380,7 +377,6 @@ type mockRoleRepo struct {
 	deleteByUUIDFn               func(any) error
 }
 
-func (m *mockRoleRepo) WithTx(_ *gorm.DB) RoleRepository { return m }
 func (m *mockRoleRepo) FindByUUID(_ context.Context, id any, p ...string) (*Role, error) {
 	if m.findByUUIDFn != nil {
 		return m.findByUUIDFn(id, p...)
@@ -462,7 +458,6 @@ type mockRolePermissionRepo struct {
 	setDefaultStatusByUUIDFn    func(uuid.UUID, bool) error
 }
 
-func (m *mockRolePermissionRepo) WithTx(_ *gorm.DB) RolePermissionRepository { return m }
 func (m *mockRolePermissionRepo) Create(_ context.Context, e *RolePermission) (*RolePermission, error) {
 	if m.createFn != nil {
 		return m.createFn(e)
@@ -525,7 +520,6 @@ type mockServiceRepo struct {
 	deleteByUUIDFn              func(any) error
 }
 
-func (m *mockServiceRepo) WithTx(_ *gorm.DB) ServiceRepository { return m }
 func (m *mockServiceRepo) FindByUUID(_ context.Context, id any, p ...string) (*Service, error) {
 	if m.findByUUIDFn != nil {
 		return m.findByUUIDFn(id, p...)
@@ -610,7 +604,6 @@ type mockServicePolicyRepo struct {
 	createOrUpdateFn           func(*ServicePolicy) (*ServicePolicy, error)
 }
 
-func (m *mockServicePolicyRepo) WithTx(_ *gorm.DB) ServicePolicyRepository { return m }
 func (m *mockServicePolicyRepo) Create(_ context.Context, e *ServicePolicy) (*ServicePolicy, error) {
 	if m.createFn != nil {
 		return m.createFn(e)
@@ -661,8 +654,6 @@ type mockUserRepo struct {
 	effectivePermissionsFn     func(int64, int64) ([]shared.PermissionRef, error)
 }
 
-func (m *mockUserRepo) WithTx(_ *gorm.DB) UserRepository { return m }
-
 // Defaults to an empty set, i.e. the actor holds nothing, so the escalation
 // guard fails CLOSED unless a test states what the actor holds. A test that
 // grants an elevated permission has to say so — which is the point.
@@ -690,7 +681,6 @@ type mockTenantRepo struct {
 	findByUUIDFn func(any, ...string) (*Tenant, error)
 }
 
-func (m *mockTenantRepo) WithTx(_ *gorm.DB) TenantRepository { return m }
 func (m *mockTenantRepo) FindByUUID(_ context.Context, id any, p ...string) (*Tenant, error) {
 	if m.findByUUIDFn != nil {
 		return m.findByUUIDFn(id, p...)
@@ -703,7 +693,6 @@ type mockClientRepo struct {
 	findByUUIDFn func(any, ...string) (*Client, error)
 }
 
-func (m *mockClientRepo) WithTx(_ *gorm.DB) ClientRepository { return m }
 func (m *mockClientRepo) FindByUUID(_ context.Context, id any, p ...string) (*Client, error) {
 	if m.findByUUIDFn != nil {
 		return m.findByUUIDFn(id, p...)
@@ -1089,8 +1078,6 @@ type mockHistoryRepo struct {
 	findPaginatedFn func(int64, int, int) (*PaginationResult[PolicyVersionHistory], error)
 	findByVersionFn func(int64, int) (*PolicyVersionHistory, error)
 }
-
-func (m *mockHistoryRepo) WithTx(_ *gorm.DB) PolicyVersionHistoryRepository { return m }
 
 func (m *mockHistoryRepo) Create(_ context.Context, e *PolicyVersionHistory) (*PolicyVersionHistory, error) {
 	if m.createFn != nil {

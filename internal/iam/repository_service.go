@@ -28,7 +28,6 @@ type ServiceRepository interface {
 	BaseRepositoryMethods[Service]
 	FindByUUID(ctx context.Context, uuid any, preloads ...string) (*Service, error)
 	DeleteByUUID(ctx context.Context, uuid any) error
-	WithTx(tx *gorm.DB) ServiceRepository
 	UpdateByID(ctx context.Context, id any, updatedData any) (*Service, error)
 	FindByName(ctx context.Context, serviceName string) (*Service, error)
 	FindByNameAndTenantID(ctx context.Context, serviceName string, tenantID int64) (*Service, error)
@@ -50,12 +49,6 @@ func NewServiceRepository(db *gorm.DB) ServiceRepository {
 	}
 }
 
-func (r *serviceRepository) WithTx(tx *gorm.DB) ServiceRepository {
-	return &serviceRepository{
-		BaseRepository: r.BaseRepository.WithTx(tx),
-	}
-}
-
 // serviceSortColumns is this table's own sort allowlist. The global set in
 // platform/database is a union across every table, so it contains columns
 // `services` does not have — email, username, identifier, client_id, type and 15
@@ -69,7 +62,7 @@ var serviceSortColumns = map[string]struct{}{
 
 func (r *serviceRepository) FindByName(ctx context.Context, serviceName string) (*Service, error) {
 	var service Service
-	err := r.DB().WithContext(ctx).Where("name = ?", serviceName).First(&service).Error
+	err := r.Conn(ctx).Where("name = ?", serviceName).First(&service).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, nil
@@ -81,7 +74,7 @@ func (r *serviceRepository) FindByName(ctx context.Context, serviceName string) 
 
 func (r *serviceRepository) FindByNameAndTenantID(ctx context.Context, serviceName string, tenantID int64) (*Service, error) {
 	var service Service
-	err := r.DB().WithContext(ctx).
+	err := r.Conn(ctx).
 		Where("services.name = ?", serviceName).Scopes(database.TenantScopeOn("services", tenantID)).
 		First(&service).Error
 	if err != nil {
@@ -95,7 +88,7 @@ func (r *serviceRepository) FindByNameAndTenantID(ctx context.Context, serviceNa
 
 func (r *serviceRepository) FindByTenantID(ctx context.Context, tenantID int64) ([]Service, error) {
 	var services []Service
-	err := r.DB().WithContext(ctx).
+	err := r.Conn(ctx).
 		Scopes(database.TenantScopeOn("services", tenantID)).
 		Find(&services).Error
 	return services, err
@@ -106,7 +99,7 @@ func (r *serviceRepository) FindPaginated(ctx context.Context, filter ServiceRep
 		return nil, fmt.Errorf("tenant_id is required")
 	}
 
-	query := r.DB().WithContext(ctx).Model(&Service{})
+	query := r.Conn(ctx).Model(&Service{})
 
 	// Filters with LIKE
 	query = database.ApplyILike(query, "name", filter.Name)
@@ -139,7 +132,7 @@ func (r *serviceRepository) FindServicesByPolicyUUID(ctx context.Context, policy
 		return nil, fmt.Errorf("tenant_id is required")
 	}
 
-	query := r.DB().WithContext(ctx).Model(&Service{}).
+	query := r.Conn(ctx).Model(&Service{}).
 		Joins("INNER JOIN service_policies ON services.service_id = service_policies.service_id").
 		Joins("INNER JOIN policies ON service_policies.policy_id = policies.policy_id").
 		Where("policies.policy_uuid = ?", policyUUID).
@@ -172,14 +165,14 @@ func (r *serviceRepository) FindServicesByPolicyUUID(ctx context.Context, policy
 // the interface. It currently has no caller (the service layer goes through
 // CreateOrUpdate), but an unusable-safely method is worse than an unused one.
 func (r *serviceRepository) SetStatusByUUID(ctx context.Context, serviceUUID uuid.UUID, tenantID int64, status string) error {
-	return r.DB().WithContext(ctx).Model(&Service{}).
+	return r.Conn(ctx).Model(&Service{}).
 		Where("service_uuid = ?", serviceUUID).Scopes(database.TenantScope(tenantID)).
 		Update("status", status).Error
 }
 
 // CountPoliciesByServiceIDs counts a page of services' policies in one grouped query.
 func (r *serviceRepository) CountPoliciesByServiceIDs(ctx context.Context, serviceIDs []int64) (map[int64]int64, error) {
-	return countGrouped(r.DB().WithContext(ctx).Model(&ServicePolicy{}).Where("service_id IN ?", serviceIDs))
+	return countGrouped(r.Conn(ctx).Model(&ServicePolicy{}).Where("service_id IN ?", serviceIDs))
 }
 
 // countGrouped runs "SELECT service_id, COUNT(*) ... GROUP BY service_id" on q.
@@ -200,7 +193,7 @@ func countGrouped(q *gorm.DB) (map[int64]int64, error) {
 
 func (r *serviceRepository) CountPoliciesByServiceID(ctx context.Context, serviceID int64) (int64, error) {
 	var count int64
-	err := r.DB().WithContext(ctx).Model(&ServicePolicy{}).
+	err := r.Conn(ctx).Model(&ServicePolicy{}).
 		Where("service_id = ?", serviceID).
 		Count(&count).Error
 	return count, err

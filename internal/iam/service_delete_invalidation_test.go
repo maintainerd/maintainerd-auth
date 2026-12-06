@@ -30,7 +30,7 @@ func TestDeleteInvalidatesHoldersOfRemovedPermissions(t *testing.T) {
 		expectAnyUpdate(mock, "permissions").WillReturnResult(sqlmock.NewResult(0, 2))
 		mock.ExpectCommit()
 		var got []int64
-		rec, audit := testAudit(t)
+		rec, audit := txTestAudit(t, db)
 		svc := mustNewAPIService(APIServiceDeps{Audit: rec,
 			DB: db,
 			APIRepo: &mockAPIRepo{
@@ -46,6 +46,7 @@ func TestDeleteInvalidatesHoldersOfRemovedPermissions(t *testing.T) {
 		require.Len(t, audit.entries, 1)
 		assert.Equal(t, "api.delete", audit.entries[0].Action)
 		assert.Contains(t, audit.entries[0].Changes, `"before":{"id":`)
+		assert.Equal(t, []bool{true}, audit.inTx, "the row is written inside the delete's transaction (ADR-0005)")
 	})
 
 	t.Run("API delete: invalidation failure is reported", func(t *testing.T) {
@@ -65,7 +66,10 @@ func TestDeleteInvalidatesHoldersOfRemovedPermissions(t *testing.T) {
 
 		_, err := svc.DeleteByUUID(context.Background(), uuid.New(), tenantID)
 		require.Error(t, err)
-		assert.Empty(t, audit.entries, "a failed delete records no row")
+		// The delete committed, and its audit row commits with it (ADR-0005);
+		// only the invalidation after the commit failed.
+		require.Len(t, audit.entries, 1)
+		assert.Equal(t, "api.delete", audit.entries[0].Action)
 	})
 
 	t.Run("service delete", func(t *testing.T) {
@@ -77,7 +81,7 @@ func TestDeleteInvalidatesHoldersOfRemovedPermissions(t *testing.T) {
 		expectAnyUpdate(mock, "apis").WillReturnResult(sqlmock.NewResult(0, 2))
 		mock.ExpectCommit()
 		id := uuid.New()
-		rec, audit := testAudit(t)
+		rec, audit := txTestAudit(t, db)
 		svc := mustNewServiceService(ServiceServiceDeps{Audit: rec,
 			DB: db,
 			ServiceRepo: &mockServiceRepo{
@@ -98,6 +102,7 @@ func TestDeleteInvalidatesHoldersOfRemovedPermissions(t *testing.T) {
 		require.Len(t, audit.entries, 1)
 		assert.Equal(t, "service.delete", audit.entries[0].Action)
 		assert.Equal(t, id.String(), audit.entries[0].ResourceID)
+		assert.Equal(t, []bool{true}, audit.inTx, "the row is written inside the delete's transaction (ADR-0005)")
 	})
 }
 

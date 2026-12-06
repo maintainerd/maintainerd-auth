@@ -23,7 +23,7 @@ func rolePermissionRows(values ...driver.Value) *sqlmock.Rows {
 }
 
 func TestRolePermissionRepository(t *testing.T) {
-	t.Run("constructor WithTx and Assign", func(t *testing.T) {
+	t.Run("constructor and Assign", func(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectQuery(`INSERT INTO "role_permissions".*RETURNING`).WillReturnRows(rolePermissionRows())
@@ -34,7 +34,6 @@ func TestRolePermissionRepository(t *testing.T) {
 
 		require.NoError(t, err)
 		require.NotNil(t, got)
-		assert.NotNil(t, repo.(*rolePermissionRepository).WithTx(db))
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 

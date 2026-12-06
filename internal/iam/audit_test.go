@@ -5,16 +5,36 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 
 	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 )
 
-// captureAuditLogger keeps every audit row a service writes.
-type captureAuditLogger struct{ entries []auditlog.LogEntry }
+// captureAuditLogger keeps every audit row a service writes. With db set, it
+// also notes whether each row was written inside the transaction ctx carries.
+type captureAuditLogger struct {
+	entries []auditlog.LogEntry
+	db      *gorm.DB
+	inTx    []bool
+}
 
-func (c *captureAuditLogger) Log(_ context.Context, e auditlog.LogEntry) error {
+func (c *captureAuditLogger) Log(ctx context.Context, e auditlog.LogEntry) error {
 	c.entries = append(c.entries, e)
+	if c.db != nil {
+		_, tx := database.Conn(ctx, c.db).Statement.ConnPool.(gorm.TxCommitter)
+		c.inTx = append(c.inTx, tx)
+	}
 	return nil
+}
+
+// txTestAudit is testAudit for a service on db: the logger notes inTx.
+func txTestAudit(t *testing.T, db *gorm.DB) (*auditlog.Recorder, *captureAuditLogger) {
+	t.Helper()
+	l := &captureAuditLogger{db: db}
+	rec, err := auditlog.NewRecorder(l)
+	require.NoError(t, err)
+	return rec, l
 }
 
 // testAudit is a service's required recorder, capturing into the logger.

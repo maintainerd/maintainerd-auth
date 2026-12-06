@@ -14,7 +14,6 @@ import (
 // through the roles they hold (IAM-008).
 type RolePolicyRepository interface {
 	BaseRepositoryMethods[RolePolicy]
-	WithTx(tx *gorm.DB) RolePolicyRepository
 	FindByRoleAndPolicy(ctx context.Context, roleID, policyID int64) (*RolePolicy, error)
 	DeleteByRoleAndPolicy(ctx context.Context, roleID, policyID int64) error
 	// CountByPolicyID reports how many roles a policy is attached to.
@@ -39,13 +38,9 @@ func NewRolePolicyRepository(db *gorm.DB) RolePolicyRepository {
 	}
 }
 
-func (r *rolePolicyRepository) WithTx(tx *gorm.DB) RolePolicyRepository {
-	return &rolePolicyRepository{BaseRepository: r.BaseRepository.WithTx(tx)}
-}
-
 func (r *rolePolicyRepository) FindByRoleAndPolicy(ctx context.Context, roleID, policyID int64) (*RolePolicy, error) {
 	var rp RolePolicy
-	err := r.DB().WithContext(ctx).Where("role_id = ? AND policy_id = ?", roleID, policyID).First(&rp).Error
+	err := r.Conn(ctx).Where("role_id = ? AND policy_id = ?", roleID, policyID).First(&rp).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, nil
 	}
@@ -56,18 +51,18 @@ func (r *rolePolicyRepository) FindByRoleAndPolicy(ctx context.Context, roleID, 
 }
 
 func (r *rolePolicyRepository) DeleteByRoleAndPolicy(ctx context.Context, roleID, policyID int64) error {
-	return r.DB().WithContext(ctx).Where("role_id = ? AND policy_id = ?", roleID, policyID).Delete(&RolePolicy{}).Error
+	return r.Conn(ctx).Where("role_id = ? AND policy_id = ?", roleID, policyID).Delete(&RolePolicy{}).Error
 }
 
 func (r *rolePolicyRepository) CountByPolicyID(ctx context.Context, policyID int64) (int64, error) {
 	var n int64
-	err := r.DB().WithContext(ctx).Model(&RolePolicy{}).Where("policy_id = ?", policyID).Count(&n).Error
+	err := r.Conn(ctx).Model(&RolePolicy{}).Where("policy_id = ?", policyID).Count(&n).Error
 	return n, err
 }
 
 func (r *rolePolicyRepository) FindPoliciesByUserUUID(ctx context.Context, userUUID uuid.UUID, tenantID int64) ([]Policy, error) {
 	var policies []Policy
-	err := r.DB().WithContext(ctx).Table("policies").
+	err := r.Conn(ctx).Table("policies").
 		Distinct("policies.*").
 		Joins("JOIN role_policies ON role_policies.policy_id = policies.policy_id").
 		Joins("JOIN roles ON roles.role_id = role_policies.role_id AND roles.status = ? AND roles.deleted_at IS NULL", shared.StatusActive).
@@ -80,7 +75,7 @@ func (r *rolePolicyRepository) FindPoliciesByUserUUID(ctx context.Context, userU
 
 func (r *rolePolicyRepository) FindPoliciesByRoleID(ctx context.Context, roleID, tenantID int64) ([]Policy, error) {
 	var policies []Policy
-	err := r.DB().WithContext(ctx).Table("policies").
+	err := r.Conn(ctx).Table("policies").
 		Joins("JOIN role_policies ON role_policies.policy_id = policies.policy_id").
 		Where("role_policies.role_id = ? AND policies.deleted_at IS NULL", roleID).
 		Scopes(database.TenantScopeOn("policies", tenantID)).
@@ -91,7 +86,7 @@ func (r *rolePolicyRepository) FindPoliciesByRoleID(ctx context.Context, roleID,
 
 func (r *rolePolicyRepository) FindRolesByPolicyID(ctx context.Context, policyID, tenantID int64) ([]Role, error) {
 	var roles []Role
-	err := r.DB().WithContext(ctx).Table("roles").
+	err := r.Conn(ctx).Table("roles").
 		Joins("JOIN role_policies ON role_policies.role_id = roles.role_id").
 		Where("role_policies.policy_id = ? AND roles.deleted_at IS NULL", policyID).
 		Scopes(database.TenantScopeOn("roles", tenantID)).

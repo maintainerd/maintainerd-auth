@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (done: rows 1–9, 11–17; the audit row can be written inside the business transaction (`database.RunInTx`), and webhook subscriptions do. Open: row 10, i.e. each audited service moving its write and its `Record` call into one `RunInTx` as its domain migrates to ADR-0005 (unit C), and secpolicy's separate `security_settings_audit` store) |
+| Status | 🟨 Partial (done: rows 1–9, 11–17; the audit row can be written inside the business transaction (`database.RunInTx`), and webhook subscriptions and every iam mutation do. Open: row 10, i.e. each audited service moving its write and its `Record` call into one `RunInTx` as its domain migrates to ADR-0005 (unit C), and secpolicy's separate `security_settings_audit` store) |
 | Type | Security-relevant design · Consistency |
 | Severity | High |
 | Confidence | Confirmed |
@@ -317,3 +317,13 @@ Branch `arc-b-audit-in-tx` (ADR-0005 unit B). Rows 9, 14 and 17 are done, and th
 - Unit: platform/database, platform/middleware, platform/security, auditlog, webhook, app, server, cmd/server, tests/arch. `go vet -tags integration ./tests/integration/...` and `go vet -tags e2e ./tests/e2e/` are clean. No Docker here, so the savepoint path was checked with sqlmock only, not against Postgres.
 
 **DB:** none
+
+## Fix 2026-12-06
+
+Row 10, iam (ADR-0005 unit C, part 2, branch `arc-c-iam-mfa-tx`): every audited iam mutation (api, permission, policy, role including attach/detach policy, service including assign/remove policy) now writes its audit row inside its own `database.RunInTx`, with the transaction ctx, so the row commits or rolls back with the change.
+- An idempotent no-op (assigning an already-assigned policy, removing a missing role permission) still records its row, as before.
+- The authz cache invalidation and the auth event still run after the commit. Where that invalidation fails (API, permission, role and service mutations), the request still fails, but the committed change now keeps its audit row; before, the row was skipped. `TestDeleteInvalidatesHoldersOfRemovedPermissions/API_delete:_invalidation_failure_is_reported` now expects the row.
+- The service create/update snapshot reads its API and policy counts with the outer ctx, so a failed count (presentational, error swallowed) cannot abort the transaction.
+- Test: `TestDeleteInvalidatesHoldersOfRemovedPermissions` asserts the API-delete and service-delete rows are written inside the transaction (`captureAuditLogger.inTx`).
+
+Left (row 10): the other domains as unit C migrates them; secpolicy's separate `security_settings_audit` store.

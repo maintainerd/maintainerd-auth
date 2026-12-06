@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (seeder copy removed; authn `users` projection and its lossy adapter removed (ADR-0005 unit A); other cross-domain projections stay with ARC-004) |
+| Status | 🟨 Partial (seeder copy removed; authn `users` projection and its lossy adapter removed (ADR-0005 unit A); authn role port narrowed to its two calls (unit C, part 2); other cross-domain projections stay with ARC-004) |
 | Type | Tech debt · Data integrity |
 | Severity | Low |
 | Confidence | Confirmed (counted every `TableName()` outside tests and migrations) |
@@ -77,3 +77,7 @@ Left: items 1-4. Replacing the 133 per-package projections with read ports is th
 ## Fix 2026-12-06
 
 The `authn.User` projection of `users` is gone: it is now an alias of `shared.UserAccount`, which carries no GORM tags and is filled only by `user.SignInAccountService` from the canonical `user.User`. `app/adapters_authn_user.go` (with `toUserUser`, the lossy write path named in the evidence) is deleted; account creation maps to `user.User` inside the user domain. `authn.User` leaves `projectionModels()` in `internal/platform/runner/migcheck_projection_test.go`. The other authn projections (identity, token, user role, client, IdP, role, invite) remain.
+
+## Fix 2026-12-06
+
+ADR-0005 unit C, part 2 (branch `arc-c-iam-mfa-tx`): `authn.RoleRepository` loses `WithTx`, and `internal/app/adapters_authn_role.go` keeps only the two calls authn makes (`FindPaginated`, `FindByNameAndTenantID`). Nine forwarding methods over `iam.RoleRepository` that no caller reached (`FindAll`, `FindByUUID`, `FindByUUIDs`, `FindByID`, `UpdateByUUID`, `UpdateByID`, `DeleteByUUID`, `DeleteByID`, `Paginate`) are deleted. The `authn.Role` projection itself stays until roles get a kernel reference type.

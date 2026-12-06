@@ -93,7 +93,7 @@ func TestContinueAuthorize_PromptLoginNeedsAFreshLogin(t *testing.T) {
 	}).AddRow(int64(1), reqUUID, int64(10), int64(1), "https://example.com/callback", "code", "pending",
 		crypto.HashOAuthBindingToken("secret"), time.Now().Add(5*time.Minute), "login", time.Now()))
 	// The session last authenticated an hour before the request asked for a login.
-	mock.ExpectQuery(`user_sessions`).WillReturnRows(sqlmock.NewRows([]string{"auth_time"}).AddRow(time.Now().Add(-time.Hour)))
+	svc.(*oauthAuthorizeService).sessions = fakeSessionAuthResolver{result: &SessionAuthContext{AuthTime: time.Now().Add(-time.Hour)}}
 
 	ctx := middleware.ContextWithJWTClaims(context.Background(), &middleware.JWTClaims{SessionID: sid.String()})
 	_, oerr := svc.ContinueAuthorize(ctx, reqUUID.String(), "secret", 5, 1)
@@ -155,7 +155,7 @@ func TestContinueAuthorize_EnforcesPersistedMaxAge(t *testing.T) {
 	mock.ExpectBegin()
 	mock.ExpectExec(`UPDATE`).WillReturnResult(sqlmock.NewResult(0, 1))
 	// The session finishing the request authenticated an hour ago.
-	mock.ExpectQuery(`user_sessions`).WillReturnRows(sqlmock.NewRows([]string{"auth_time"}).AddRow(time.Now().Add(-time.Hour)))
+	svc.(*oauthAuthorizeService).sessions = fakeSessionAuthResolver{result: &SessionAuthContext{AuthTime: time.Now().Add(-time.Hour)}}
 	mock.ExpectRollback()
 
 	ctx := middleware.ContextWithJWTClaims(context.Background(), &middleware.JWTClaims{SessionID: sid.String(), ACR: "1"})
@@ -191,7 +191,7 @@ func TestContinueAuthorize_MaxAgeZeroMetByTheLoginItAskedFor(t *testing.T) {
 		"E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM", "S256"))
 	mock.MatchExpectationsInOrder(false)
 	// The user signed in after the request was persisted, a few seconds ago.
-	mock.ExpectQuery(`user_sessions`).WillReturnRows(sqlmock.NewRows([]string{"auth_time"}).AddRow(time.Now().Add(-3 * time.Second)))
+	svc.(*oauthAuthorizeService).sessions = fakeSessionAuthResolver{result: &SessionAuthContext{AuthTime: time.Now().Add(-3 * time.Second)}}
 	mock.ExpectBegin()
 	mock.ExpectExec(`UPDATE`).WillReturnResult(sqlmock.NewResult(0, 1))
 	mock.ExpectCommit()

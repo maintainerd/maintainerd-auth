@@ -2495,18 +2495,13 @@ func TestOAuthTokenService_GenerateTokens(t *testing.T) {
 
 	t.Run("access token carries only requested API audience permissions", func(t *testing.T) {
 		initTestJWTKeysService(t)
-		db, mock := newMockDB(t)
-		svcWithDB := &oauthTokenService{minter: jwt.Minter{}, db: db}
+		perms := &fixedPermissions{names: []string{"core:project:read", "core:tenant:read"}}
+		svcWithDB := &oauthTokenService{minter: jwt.Minter{}, audiences: perms}
 		admin := &User{
 			UserID:   42,
 			UserUUID: uuid.New(),
 		}
 		coreAudience := "https://core.maintainerd.local"
-		mock.ExpectQuery(`SELECT DISTINCT permissions\.name FROM "permissions"`).
-			WithArgs(int64(42), int64(1), int64(1), int64(1), coreAudience, shared.StatusActive, shared.StatusActive, shared.StatusActive, int64(10), int64(10)).
-			WillReturnRows(sqlmock.NewRows([]string{"name"}).
-				AddRow("core:project:read").
-				AddRow("core:tenant:read"))
 
 		result, oerr := svcWithDB.generateTokens(context.Background(), "user-sub", admin, fullClient, "openid profile", nil, "", false, nil, coreAudience, nil)
 		require.Nil(t, oerr)
@@ -2517,7 +2512,7 @@ func TestOAuthTokenService_GenerateTokens(t *testing.T) {
 		assert.ElementsMatch(t,
 			[]any{"core:project:read", "core:tenant:read"},
 			claims["permissions"])
-		assert.NoError(t, mock.ExpectationsWereMet())
+		assert.Equal(t, []any{int64(42), int64(1), int64(10), coreAudience}, perms.got)
 	})
 
 	t.Run("nil Domain, nil Identifier, nil IdentityProvider", func(t *testing.T) {

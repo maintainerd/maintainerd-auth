@@ -21,6 +21,14 @@ type mockUserSessionRepo struct {
 	revokeByUUIDFn       func(int64, uuid.UUID, string) error
 	revokeAllByUserIDFn  func(int64, string) error
 	revokeAllExceptFn    func(int64, uuid.UUID, string) error
+	findByUUIDFn         func(any) (*UserSession, error)
+}
+
+func (m *mockUserSessionRepo) FindByUUID(_ context.Context, uid any, _ ...string) (*UserSession, error) {
+	if m.findByUUIDFn != nil {
+		return m.findByUUIDFn(uid)
+	}
+	return nil, nil
 }
 
 func (m *mockUserSessionRepo) RevokeAllExceptUUID(_ context.Context, id int64, keep uuid.UUID, reason string) error {

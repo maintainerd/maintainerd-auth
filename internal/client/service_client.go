@@ -215,6 +215,11 @@ type ClientService interface {
 	// when audience is not empty, only those of that API. It is what a
 	// client_credentials token carries.
 	ResolvePermissions(ctx context.Context, clientID int64, audience string) ([]string, error)
+	// UserPermissionNamesForAudience is the `permissions` claim of userID's
+	// access token from clientID addressed to apiAudience: the user's role
+	// permissions on that API, limited to the client's grants on it when it has
+	// any (IAM-012). Sorted, deduplicated, nil when nothing was asked.
+	UserPermissionNamesForAudience(ctx context.Context, userID, tenantID, clientID int64, apiAudience string) ([]string, error)
 
 	// Auth Client API Permission methods
 	GetClientAPIPermissions(ctx context.Context, tenantID int64, ClientUUID uuid.UUID, apiUUID uuid.UUID) ([]PermissionServiceDataResult, error)

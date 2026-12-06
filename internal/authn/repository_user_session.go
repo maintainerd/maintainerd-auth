@@ -11,6 +11,9 @@ import (
 )
 
 type UserSessionRepository interface {
+	// FindByUUID finds a session by its globally unique uuid, revoked or not;
+	// nil when there is none (BaseRepository).
+	FindByUUID(ctx context.Context, sessionUUID any, preloads ...string) (*UserSession, error)
 	FindActiveByUserID(ctx context.Context, userID int64) ([]UserSession, error)
 	FindActiveByUUID(ctx context.Context, userID int64, sessionUUID uuid.UUID) (*UserSession, error)
 	CountActive(ctx context.Context, userID int64) (int64, error)

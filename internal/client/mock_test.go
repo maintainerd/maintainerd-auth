@@ -253,6 +253,9 @@ func (m *mockClientService) IsServiceAPI(context.Context, int64, int64, []string
 func (m *mockClientService) ResolvePermissions(context.Context, int64, string) ([]string, error) {
 	return nil, nil
 }
+func (m *mockClientService) UserPermissionNamesForAudience(context.Context, int64, int64, int64, string) ([]string, error) {
+	return nil, nil
+}
 func (m *mockClientService) RemoveClientAPI(_ context.Context, tid int64, id, api uuid.UUID, _ uuid.UUID) error {
 	if m.removeClientAPIFn != nil {
 		return m.removeClientAPIFn(tid, id, api)
@@ -707,6 +710,7 @@ func (m *mockClientAPIRepo) RemoveByClientUUIDAndAPIUUID(_ context.Context, clie
 type mockClientPermissionRepo struct {
 	mockBaseRepo[ClientPermission]
 	findGrantedPermissionNamesFn     func(clientID int64, audience string) ([]string, error)
+	findUserPermissionNamesFn        func(userID, tenantID, clientID int64, apiAudience string) ([]string, error)
 	findByClientAPIAndPermissionFn   func(int64, int64) (*ClientPermission, error)
 	removeByClientAPIAndPermissionFn func(int64, int64) error
 	findByClientAPIIDFn              func(int64) ([]ClientPermission, error)
@@ -858,6 +862,13 @@ func (m *mockEventService) Emit(_ context.Context, e *event.IntegrationEvent) (*
 func (m *mockClientPermissionRepo) FindGrantedPermissionNames(_ context.Context, clientID int64, audience string) ([]string, error) {
 	if m.findGrantedPermissionNamesFn != nil {
 		return m.findGrantedPermissionNamesFn(clientID, audience)
+	}
+	return nil, nil
+}
+
+func (m *mockClientPermissionRepo) FindUserPermissionNamesForAudience(_ context.Context, userID, tenantID, clientID int64, apiAudience string) ([]string, error) {
+	if m.findUserPermissionNamesFn != nil {
+		return m.findUserPermissionNamesFn(userID, tenantID, clientID, apiAudience)
 	}
 	return nil, nil
 }

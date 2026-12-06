@@ -236,7 +236,6 @@ func TestExchangeAuthorizationCode_MintedClaims(t *testing.T) {
 		svc, mock := newSvc(t, &minted)
 		mock.ExpectQuery(regexp.QuoteMeta(`SELECT count(*)`)).
 			WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(1))
-		mock.ExpectQuery(`SELECT`).WillReturnRows(sqlmock.NewRows([]string{"name"}))
 
 		result, oerr := svc.Exchange(context.Background(), OAuthTokenRequestDTO{
 			GrantType: "authorization_code", Code: "c", RedirectURI: "https://example.com/callback",
@@ -436,10 +435,10 @@ func TestExternalClientRoundTrip_TokenThenUserInfo(t *testing.T) {
 		assert.Contains(t, w.Body.String(), `"sub":"ext-sub"`)
 	}
 
-	// Code exchange: client lookup, client→API grant check, API permissions.
+	// Code exchange: client lookup, client→API grant check (the client domain
+	// answers the API permissions).
 	expectClientLookup(mock, externalSPARows())
 	mock.ExpectQuery(regexp.QuoteMeta(`SELECT count(*)`)).WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(1))
-	mock.ExpectQuery(`SELECT`).WillReturnRows(sqlmock.NewRows([]string{"name"}))
 	first := token(t, url.Values{
 		"grant_type": {"authorization_code"}, "code": {"c"}, "redirect_uri": {redirect},
 		"code_verifier": {verifier}, "client_id": {"ext-spa"},
@@ -453,7 +452,6 @@ func TestExternalClientRoundTrip_TokenThenUserInfo(t *testing.T) {
 	expectClientLookup(mock, externalSPARows())
 	mock.ExpectBegin()
 	mock.ExpectQuery(regexp.QuoteMeta(`SELECT count(*)`)).WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(1))
-	mock.ExpectQuery(`SELECT`).WillReturnRows(sqlmock.NewRows([]string{"name"}))
 	mock.ExpectCommit()
 	second := token(t, url.Values{
 		"grant_type": {"refresh_token"}, "refresh_token": {rt}, "client_id": {"ext-spa"},

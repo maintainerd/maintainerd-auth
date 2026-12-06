@@ -293,6 +293,9 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	}
 	refreshRevoker := logoutRefreshRepo
 	sessionSvc := authn.NewSessionService(clk, r.userSessionRepo, refreshRevoker)
+	// oauth reads a session's auth facts and ends sessions on logout through
+	// authn, which owns user_sessions (ADR-0005).
+	sessionRecords := authn.NewSessionRecordService(r.userSessionRepo)
 	iamClientRepo := newIAMClientRepo(db)
 	iamTenantRepo := newIAMTenantRepo(db)
 	// client and iam read the acting user through the user domain (ADR-0005).
@@ -433,7 +436,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	// table, discriminated by purpose. idp cannot import oauth, so the adapter
 	// is supplied here.
 	federationSvc.SetIdentityLinkStore(identityLinkStoreAdapter{sessions: oauth.NewOAuthBrokerSessionRepository(db)})
-	federationSvc.SetTokenAudienceResolver(idpTokenAudienceResolver{AudienceRule: oauth.AudienceRule{Audiences: clientSvc}, db: db})
+	federationSvc.SetTokenAudienceResolver(idpTokenAudienceResolver{AudienceRule: oauth.AudienceRule{Audiences: clientSvc}, UserAudiencePermissions: clientSvc})
 
 	idpService, err := idp.NewIdentityProviderService(idp.IdentityProviderServiceDeps{
 		DB:                  db,
@@ -747,7 +750,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		webhookEndpointService:   webhookEndpointSvc,
 		authEventService:         authEventSvc,
 		authorizationService:     iam.NewServiceAuthorizationService(r.serviceRepo, r.servicePolicyRepo, r.rolePolicyRepo, appCache, config.PDPPolicyCacheTTL),
-		oauthAuthorizeService: oauth.NewOAuthAuthorizeService(db, clk, oauthClientRepo, clientSvc, oauthClientURIRepo, r.oauthAuthCodeRepo, r.oauthConsentGrantRepo, r.oauthConsentChallengeRepo, authEventSvc, oauth.NewOAuthAuthorizeRequestRepository(db), tenantResolver, oauth.BrokerDeps{
+		oauthAuthorizeService: oauth.NewOAuthAuthorizeService(db, clk, oauthClientRepo, clientSvc, oauthClientURIRepo, r.oauthAuthCodeRepo, r.oauthConsentGrantRepo, r.oauthConsentChallengeRepo, authEventSvc, oauth.NewOAuthAuthorizeRequestRepository(db), tenantResolver, sessionRecords, registrationFlowService, oauth.BrokerDeps{
 			// The broker flow (idp_hint → upstream provider) resolves providers and
 			// users through the federation service without importing idp.
 			Providers: &oauthBrokerProviderResolver{federation: federationSvc},
@@ -768,10 +771,13 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 			// RFC 8693 with subject_issuer: an upstream IdP's token exchanged at
 			// /oauth/token (IDP-029).
 			&oauthUpstreamTokenExchanger{federation: federationSvc}, tokenMinter, assertionReplay, r.securitySettingRepo),
-		oauthSessionService: oauth.NewOAuthSessionService(db, oauthClientRepo, oauthUserRepo, logoutRefreshRepo, authEventSvc,
+		oauthSessionService: oauth.NewOAuthSessionService(oauth.OAuthSessionServiceDeps{
+			DB: db, ClientRepo: oauthClientRepo, UserRepo: oauthUserRepo, RefreshTokenRepo: logoutRefreshRepo, AuthEventService: authEventSvc,
 			// OIDC Back-Channel Logout §2.6: a logout token's jti is single-use
 			// across replicas, held in the store access-token revocation uses.
-			appCache),
+			ReplayStore: appCache,
+			Sessions:    sessionRecords,
+		}),
 		oauthCIBAService:             oauth.NewOAuthCIBAService(db, clk, oauthClientRepo, clientSvc, r.oauthCIBARequestRepo, oauthUserRepo, oauthUserIdentityRepo, r.oauthRefreshTokenRepo, authEventSvc, tokenMinter, assertionReplay, emailTemplates, r.securitySettingRepo),
 		oauthRegisterService:         oauth.NewOAuthRegisterService(db, oauthClientRepo, oauthClientURIRepo, oauthTenantRepo, authEventSvc),
 		accountService:               accountSvc,
@@ -883,7 +889,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	// amr=["pwd"] / acr=1, so a user who just completed TOTP or a passkey gets a
 	// token asserting a password login and is re-challenged by every step-up
 	// route immediately after authenticating.
-	s.oauthTokenService.SetSessionAuthContextResolver(oauth.NewUserSessionAuthContextResolver(db))
+	s.oauthTokenService.SetSessionAuthContextResolver(sessionRecords)
 	s.oauthTokenService.SetSessionValidator(s.sessionService)
 
 	return s, nil

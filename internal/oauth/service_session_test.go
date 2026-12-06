@@ -29,17 +29,27 @@ func newOAuthSessionSvc(
 		userRepo:         userRepo,
 		refreshTokenRepo: refreshTokenRepo,
 		authEventService: authEventSvc,
+		sessions:         &recordingSessionEnder{},
 		replay:           newLogoutTokenReplay(nil),
 	}
 }
 
-func expectSessionClientURILookup(mock sqlmock.Sqlmock, uri, clientID string) {
-	// EndSession now revokes the user_sessions row before it builds the redirect —
-	// revoking refresh tokens alone left the browser signed in.
-	mock.ExpectBegin()
-	mock.ExpectExec(regexp.QuoteMeta(`UPDATE "user_sessions"`)).WillReturnResult(sqlmock.NewResult(0, 1))
-	mock.ExpectCommit()
+// recordingSessionEnder records the session rows logout asks authn to end.
+type recordingSessionEnder struct {
+	calls  int
+	userID int64
+	only   *uuid.UUID
+	reason string
+	err    error
+}
 
+func (r *recordingSessionEnder) EndSessions(_ context.Context, userID int64, only *uuid.UUID, reason string) error {
+	r.calls++
+	r.userID, r.only, r.reason = userID, only, reason
+	return r.err
+}
+
+func expectSessionClientURILookup(mock sqlmock.Sqlmock, uri, clientID string) {
 	rows := sqlmock.NewRows([]string{
 		"client_id", "client_uuid", "tenant_id", "identity_provider_id", "name", "display_name",
 		"client_type", "domain", "identifier", "secret", "status",
@@ -98,6 +108,14 @@ func TestOAuthSessionService_EndSession(t *testing.T) {
 		})
 		require.Nil(t, oerr)
 		assert.Equal(t, "https://example.com/logout?state=state123", redirect)
+		// EndSession ends the browser session, not only its refresh tokens:
+		// revoking refresh tokens alone left the browser signed in. The hint
+		// carries no sid, so every live session of the user ends.
+		ended := svc.(*oauthSessionService).sessions.(*recordingSessionEnder)
+		assert.Equal(t, 1, ended.calls)
+		assert.Equal(t, int64(42), ended.userID)
+		assert.Nil(t, ended.only)
+		assert.Equal(t, shared.SessionRevokeLogout, ended.reason)
 	})
 
 	t.Run("post_logout_redirect with no state", func(t *testing.T) {
@@ -470,5 +488,36 @@ func TestOAuthSessionService_EndSession_Additional(t *testing.T) {
 		})
 		require.Nil(t, oerr)
 		assert.Empty(t, redirect)
+	})
+}
+
+func TestOAuthSessionService_TerminateSessions(t *testing.T) {
+	sid := uuid.New()
+
+	t.Run("a sid ends only that session", func(t *testing.T) {
+		ended := &recordingSessionEnder{}
+		svc := &oauthSessionService{sessions: ended}
+		svc.terminateSessions(context.Background(), 7, sid.String())
+		require.Equal(t, 1, ended.calls)
+		require.NotNil(t, ended.only)
+		assert.Equal(t, sid, *ended.only)
+		assert.Equal(t, int64(7), ended.userID)
+	})
+	t.Run("no usable sid ends every session", func(t *testing.T) {
+		ended := &recordingSessionEnder{}
+		svc := &oauthSessionService{sessions: ended}
+		svc.terminateSessions(context.Background(), 7, "not-a-uuid")
+		require.Equal(t, 1, ended.calls)
+		assert.Nil(t, ended.only)
+	})
+	t.Run("a failure is logged, not returned", func(t *testing.T) {
+		ended := &recordingSessionEnder{err: errors.New("db down")}
+		svc := &oauthSessionService{sessions: ended}
+		svc.terminateSessions(context.Background(), 7, "")
+		assert.Equal(t, 1, ended.calls)
+	})
+	t.Run("no session store ends nothing", func(t *testing.T) {
+		svc := &oauthSessionService{}
+		svc.terminateSessions(context.Background(), 7, sid.String())
 	})
 }

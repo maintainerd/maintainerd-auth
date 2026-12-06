@@ -117,6 +117,10 @@ type RegistrationFlowService interface {
 	AssignRoles(ctx context.Context, registrationFlowUUID uuid.UUID, tenantID int64, actorUserUUID uuid.UUID, roleUUIDs []uuid.UUID) ([]RegistrationFlowRoleServiceDataResult, error)
 	GetRoles(ctx context.Context, registrationFlowUUID uuid.UUID, tenantID int64, page, limit int) (*RegistrationFlowRoleServiceListResult, error)
 	RemoveRole(ctx context.Context, registrationFlowUUID uuid.UUID, tenantID int64, actorUserUUID uuid.UUID, roleUUID uuid.UUID) (*RegistrationFlowServiceDataResult, error)
+	// SignupFlowID returns the id of clientID's registration flow called name
+	// in tenantID when a self-service signup link may select it: active and
+	// not a system flow (those are invite-only). ok is false otherwise.
+	SignupFlowID(ctx context.Context, clientID, tenantID int64, name string) (id int64, ok bool, err error)
 }
 
 type registrationFlowService struct {
@@ -897,4 +901,16 @@ func (s *registrationFlowService) removeRole(ctx context.Context, registrationFl
 	}
 	span.SetStatus(codes.Ok, "")
 	return s.GetByUUID(ctx, registrationFlowUUID, tenantID)
+}
+
+// SignupFlowID implements RegistrationFlowService.
+func (s *registrationFlowService) SignupFlowID(ctx context.Context, clientID, tenantID int64, name string) (int64, bool, error) {
+	flow, err := s.registrationFlowRepo.FindByNameAndClientTenant(ctx, name, clientID, tenantID)
+	if err != nil || flow == nil {
+		return 0, false, err
+	}
+	if flow.IsSystem || flow.Status != shared.StatusActive {
+		return 0, false, nil
+	}
+	return flow.RegistrationFlowID, true, nil
 }

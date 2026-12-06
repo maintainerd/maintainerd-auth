@@ -252,9 +252,9 @@ type TokenAudienceResolver interface {
 	// as an active API linked to the client, "" when none was requested, or a
 	// validation error.
 	ResolveAudience(ctx context.Context, tenantID, clientID int64, audience, resource string) (string, error)
-	// PermissionNames is the `permissions` claim for an access token addressed
+	// UserPermissionNamesForAudience is the `permissions` claim for an access token addressed
 	// to apiAudience.
-	PermissionNames(ctx context.Context, userID, tenantID, clientID int64, apiAudience string) ([]string, error)
+	UserPermissionNamesForAudience(ctx context.Context, userID, tenantID, clientID int64, apiAudience string) ([]string, error)
 }
 
 // AccessTokenMinter issues the federated login's access token. It owns `iss`

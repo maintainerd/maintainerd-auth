@@ -8,6 +8,7 @@ import (
 	"github.com/lib/pq"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"gorm.io/datatypes"
 	"gorm.io/gorm"
 )
@@ -325,6 +326,48 @@ type UserRepository interface {
 type UserIdentityRepository interface {
 	BaseRepositoryMethods[UserIdentity]
 	FindByUserIDAndClientReachable(ctx context.Context, userID, clientID int64) (*UserIdentity, error)
+}
+
+// SessionAuthContext is what a login established: when it happened and by
+// which factors. authn records it on user_sessions and serves it.
+type SessionAuthContext = shared.SessionAuthContext
+
+// SessionAuthContextResolver reads the recorded authentication facts for a
+// browser session. authn.SessionRecordService satisfies it (ADR-0005).
+type SessionAuthContextResolver interface {
+	// ResolveSessionAuthContext returns the session's recorded acr/amr/auth_time.
+	// A nil result with a nil error means "no such session"; callers fall back to
+	// their defaults.
+	ResolveSessionAuthContext(ctx context.Context, sessionUUID uuid.UUID) (*SessionAuthContext, error)
+}
+
+// SessionEnder revokes a user's browser session rows on logout, without
+// touching refresh tokens. authn.SessionRecordService satisfies it.
+type SessionEnder interface {
+	// EndSessions revokes the user's live session sessionUUID, or every live
+	// session of the user when sessionUUID is nil.
+	EndSessions(ctx context.Context, userID int64, sessionUUID *uuid.UUID, reason string) error
+}
+
+// SignupFlowFinder is the identity-provider domain's rule for a self-service
+// signup link: the id of the client's active, non-system registration flow
+// with that name in the tenant. idp.RegistrationFlowService satisfies it.
+type SignupFlowFinder interface {
+	SignupFlowID(ctx context.Context, clientID, tenantID int64, name string) (int64, bool, error)
+}
+
+// UserAudiencePermissions is the client domain's rule for the `permissions`
+// claim of a user token addressed to an API. client.ClientService satisfies it.
+type UserAudiencePermissions interface {
+	UserPermissionNamesForAudience(ctx context.Context, userID, tenantID, clientID int64, apiAudience string) ([]string, error)
+}
+
+// TokenAudiences is the audience rule plus the user permissions on the
+// audience, for the services that mint user tokens. client.ClientService
+// satisfies it.
+type TokenAudiences interface {
+	ClientAudienceChecker
+	UserAudiencePermissions
 }
 
 // ClientPermissionResolver resolves the set of permissions for a system client

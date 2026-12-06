@@ -2,6 +2,7 @@ package client
 
 import (
 	"context"
+	"sort"
 	"strings"
 
 	"github.com/google/uuid"
@@ -459,5 +460,32 @@ func (s *clientService) ResolvePermissions(ctx context.Context, clientID int64, 
 			names = append(names, n)
 		}
 	}
+	return names, nil
+}
+
+// UserPermissionNamesForAudience implements ClientService.
+func (s *clientService) UserPermissionNamesForAudience(ctx context.Context, userID, tenantID, clientID int64, apiAudience string) ([]string, error) {
+	apiAudience = strings.TrimSpace(apiAudience)
+	if userID == 0 || tenantID == 0 || apiAudience == "" {
+		return nil, nil
+	}
+	rows, err := s.clientPermissionRepo.FindUserPermissionNamesForAudience(ctx, userID, tenantID, clientID, apiAudience)
+	if err != nil {
+		return nil, err
+	}
+	seen := make(map[string]struct{}, len(rows))
+	names := make([]string, 0, len(rows))
+	for _, name := range rows {
+		name = strings.TrimSpace(name)
+		if name == "" {
+			continue
+		}
+		if _, ok := seen[name]; ok {
+			continue
+		}
+		seen[name] = struct{}{}
+		names = append(names, name)
+	}
+	sort.Strings(names)
 	return names, nil
 }

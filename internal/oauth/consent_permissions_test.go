@@ -4,7 +4,6 @@ import (
 	"context"
 	"testing"
 
-	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
@@ -16,10 +15,8 @@ import (
 // user holds on the API, although the user consented only to its scopes.
 func TestGenerateTokens_ConsentClientGetsOnlyConsentedPermissions(t *testing.T) {
 	initTestJWTKeysService(t)
-	db, mock := newMockDB(t)
-	mock.ExpectQuery(`SELECT DISTINCT permissions\.name FROM "permissions"`).
-		WillReturnRows(sqlmock.NewRows([]string{"name"}).AddRow("core:project:read").AddRow("core:tenant:delete"))
-	svc := &oauthTokenService{minter: jwt.Minter{}, db: db}
+	perms := &fixedPermissions{names: []string{"core:project:read", "core:tenant:delete"}}
+	svc := &oauthTokenService{minter: jwt.Minter{}, audiences: perms}
 	client := &Client{ClientID: 10, TenantID: 1, Identifier: ptr.Ptr("third-party"), RequireConsent: true}
 
 	res, oerr := svc.generateTokens(context.Background(), "sub", &User{UserID: 42, UserUUID: uuid.New()}, client,

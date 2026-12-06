@@ -18,6 +18,11 @@ type ClientPermissionRepository interface {
 	// granted to clientID directly, through client_permissions; when audience
 	// is not empty, only those of the active API it identifies.
 	FindGrantedPermissionNames(ctx context.Context, clientID int64, audience string) ([]string, error)
+	// FindUserPermissionNamesForAudience lists, by name, the active
+	// permissions userID holds through its active roles on tenantID's active
+	// API apiAudience, when that API puts permissions in tokens; limited to
+	// clientID's client_permissions on the API when it has any (IAM-012).
+	FindUserPermissionNamesForAudience(ctx context.Context, userID, tenantID, clientID int64, apiAudience string) ([]string, error)
 }
 
 type clientPermissionRepository struct {
@@ -80,6 +85,40 @@ func (r *clientPermissionRepository) FindGrantedPermissionNames(ctx context.Cont
 	var names []string
 	if err := q.Scan(&names).Error; err != nil {
 		return nil, err
+	}
+	return names, nil
+}
+
+func (r *clientPermissionRepository) FindUserPermissionNamesForAudience(ctx context.Context, userID, tenantID, clientID int64, apiAudience string) ([]string, error) {
+	var rows []struct {
+		Name string
+	}
+	// A client granted part of the API passes on only that part; a client with
+	// no client_permissions on it is not limited.
+	const clientGrants = "SELECT 1 FROM client_permissions cp JOIN client_apis ca ON ca.client_api_id = cp.client_api_id WHERE ca.client_id = ? AND ca.api_id = apis.api_id"
+	err := r.Conn(ctx).
+		Model(&Permission{}).
+		Select("DISTINCT permissions.name").
+		Joins("JOIN apis ON apis.api_id = permissions.api_id").
+		Joins("JOIN role_permissions ON role_permissions.permission_id = permissions.permission_id").
+		Joins("JOIN roles ON roles.role_id = role_permissions.role_id").
+		Joins("JOIN user_roles ON user_roles.role_id = roles.role_id").
+		Where("user_roles.user_id = ?", userID).
+		Scopes(database.TenantScopeOn("permissions", tenantID), database.TenantScopeOn("roles", tenantID), database.TenantScopeOn("apis", tenantID)).
+		Where("apis.identifier = ?", apiAudience).
+		// The API's "add permissions to the access token" switch (OAU-027).
+		Where("apis.include_permissions_in_token").
+		Where("permissions.deleted_at IS NULL AND apis.deleted_at IS NULL AND roles.deleted_at IS NULL").
+		Where("permissions.status = ? AND roles.status = ? AND apis.status = ?", shared.StatusActive, shared.StatusActive, shared.StatusActive).
+		Where("(NOT EXISTS ("+clientGrants+") OR EXISTS ("+clientGrants+" AND cp.permission_id = permissions.permission_id))", clientID, clientID).
+		Order("permissions.name ASC").
+		Scan(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+	names := make([]string, len(rows))
+	for i, row := range rows {
+		names[i] = row.Name
 	}
 	return names, nil
 }

@@ -88,17 +88,16 @@ func TestGenerateTokens_UserPermissionsFollowScopeAndClientGrants(t *testing.T) 
 	issue := func(t *testing.T, scope string) map[string]any {
 		t.Helper()
 		initTestJWTKeysService(t)
-		db, mock := newMockDB(t)
-		mock.ExpectQuery(`SELECT DISTINCT permissions\.name FROM "permissions".*NOT EXISTS \(SELECT 1 FROM client_permissions cp .*cp\.permission_id = permissions\.permission_id`).
-			WillReturnRows(sqlmock.NewRows([]string{"name"}).AddRow("orders:read").AddRow("orders:delete"))
-		svc := &oauthTokenService{minter: jwt.Minter{}, db: db}
+		// The client domain applies the client-grant limit (IAM-012).
+		perms := &fixedPermissions{names: []string{"orders:delete", "orders:read"}}
+		svc := &oauthTokenService{minter: jwt.Minter{}, audiences: perms}
 		client := &Client{ClientID: 10, TenantID: 1, Identifier: ptr.Ptr("first-party")}
 		res, oerr := svc.generateTokens(context.Background(), "sub", &User{UserID: 42, UserUUID: uuid.New()}, client,
 			scope, nil, "", false, nil, "https://orders.example.com", nil)
 		require.Nil(t, oerr)
 		claims, err := jwt.ValidateToken(res.AccessToken)
 		require.NoError(t, err)
-		require.NoError(t, mock.ExpectationsWereMet())
+		assert.Equal(t, []any{int64(42), int64(1), int64(10), "https://orders.example.com"}, perms.got)
 		return claims
 	}
 

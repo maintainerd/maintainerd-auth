@@ -224,6 +224,25 @@ func (a sqlAudiences) IsClientAudience(ctx context.Context, tenantID, clientID i
 	return n > 0, err
 }
 
+// UserPermissionNamesForAudience grants nothing; the permission tests use
+// fixedPermissions.
+func (a sqlAudiences) UserPermissionNamesForAudience(context.Context, int64, int64, int64, string) ([]string, error) {
+	return nil, nil
+}
+
+// fixedPermissions is a TokenAudiences whose user permissions are names.
+type fixedPermissions struct {
+	sqlAudiences
+	names []string
+	err   error
+	got   []any
+}
+
+func (f *fixedPermissions) UserPermissionNamesForAudience(_ context.Context, userID, tenantID, clientID int64, apiAudience string) ([]string, error) {
+	f.got = []any{userID, tenantID, clientID, apiAudience}
+	return f.names, f.err
+}
+
 func (a sqlAudiences) IsServiceAPI(ctx context.Context, tenantID, serviceID int64, identifiers []string) (bool, error) {
 	var n int64
 	err := a.db.WithContext(ctx).Model(&testAPIRow{}).

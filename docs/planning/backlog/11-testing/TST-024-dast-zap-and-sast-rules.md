@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (cases 1–2: ZAP baseline/API scans need a deployed stack and the nightly ZAP job, owner/CI work tracked with TST-023; case 8: gosec-in-golangci, errorlint, forcetypeassert and contextcheck not enabled yet) |
+| Status | 🟨 Partial (cases 1–2: ZAP baseline/API scans need a deployed stack and the nightly ZAP job, owner/CI work tracked with TST-023; case 8 linters are all enabled, their baseline allow-list in `.golangci.yml` still has to shrink) |
 | Type | CI gate |
 | Severity | Medium |
 | Tier | DAST/SAST |
@@ -32,7 +32,7 @@ The static tools also only use generic rules. This codebase has its own sharp ed
 | 5 | Semgrep rule: GORM `Where(` on a tenant-owned model without `tenant_id` in the same chain (heuristic, advisory) | — | ⬜ Todo |
 | 6 | Semgrep rule: `==` comparison of strings named `*secret*`, `*code*`, `*otp*`, `*verifier*`; require `subtle.ConstantTimeCompare` | — | ⬜ Todo |
 | 7 | Semgrep rule: logging calls containing `password`, `secret`, `token`, `code_verifier` or `Authorization` values | — | ⬜ Todo |
-| 8 | golangci-lint: enable `gosec`, `errcheck`, `bodyclose`, `noctx`, `contextcheck`, `errorlint`, `forcetypeassert`, `nilerr`, `sqlclosecheck`, `rowserrcheck`, `exhaustive` | baseline with `//nolint` justifications | ⬜ Todo |
+| 8 | golangci-lint: enable `gosec`, `errcheck`, `bodyclose`, `noctx`, `contextcheck`, `errorlint`, `forcetypeassert`, `nilerr`, `sqlclosecheck`, `rowserrcheck`, `exhaustive` | baseline with `//nolint` justifications | ✅ Done (baseline allow-list) |
 | 9 | Re-evaluate the gosec exclusions G101 and G115 per path rather than globally | — | ⬜ Todo |
 
 ## Harness / tooling needed
@@ -42,7 +42,7 @@ The static tools also only use generic rules. This codebase has its own sharp ed
 ## Done when
 - [ ] The nightly ZAP job runs with a triaged rules file
 - [ ] Custom Semgrep rules 3–7 are blocking on PRs
-- [ ] The extended golangci linters are enabled
+- [x] The extended golangci linters are enabled
 
 ## Related
 TST-004, TST-006, TST-010, TST-014, TST-025.
@@ -64,5 +64,26 @@ Not advanced: ZAP baseline/API scans need a deployed stack and the ZAP image; mo
 Findings for the owner (annotated, behaviour unchanged): three of the nil-on-error returns are security fail-opens: `authn/service_login_lockout.go` (a lockout-store error skips the lockout check), `mfa/service_mfa.go` `GetMFAPolicy` (an unreadable or malformed policy falls back to the default policy), `platform/security/threat.go` (registration rate limit off when the limiter store errors). Also pre-existing and untouched: the default golangci linters already report 18 issues on main (`staticcheck` QF1001/SA1019 ×10, `unused` ×4, `errcheck` ×3 in tests, `ineffassign` ×1), so the lint job fails before and after this change.
 
 **Tests:** `golangci-lint run ./...` (v2.11.4), `gosec -exclude-dir=internal/platform/gen ./...` (v2.22.8); unit `./internal/idp ./cmd/server ./internal/server ./internal/platform/grpcutil ./internal/platform/security ./internal/webhook ./tests/arch`.
+
+**DB:** none
+
+## Fix 2026-12-06
+Case 8, second pass: `.golangci.yml` now enables `gosec`, `errorlint` and `forcetypeassert`. `contextcheck` was already enabled by ARC-016 (#107) with 44 `# ARC-008` entries, so it needed nothing here. Only config, the allow-list ratchet and docs changed; no Go code under `internal/` or `cmd/`.
+
+Findings under golangci-lint v2.11.4 (the CI version), before the allow-list:
+
+| Linter | Non-test | Tests | Allow-list entries |
+|---|---|---|---|
+| `gosec` | 136 (G120 ×107, G706 ×23, G704 ×5, G705 ×4, G703 ×1, G204 ×1) | 80 | 33, `# TST-024` |
+| `errorlint` | 27 | 0 | 22: 6 `# DAT-020` (`repository_*.go`, `== gorm.ErrRecordNotFound`), 16 `# ARC-007` |
+| `forcetypeassert` | 29 | 157 | 19, `# TST-024` |
+
+- **Allow-list.** 74 entries appended to `linters.exclusions.rules`, in the #107 form: one linter, one file, the ticket in the line comment. Each is pinned by its message (gosec: its rule id) **and** by the exact source lines, so a new finding in a listed file still fails (checked by adding an unchecked assertion to `user/validation_user.go`). Every gosec entry carries its reason. `tests/arch/lint_allowlist_test.go` `lintAllowListSize` 583 → 657, and its ticket pattern accepts `TST-`. The stale-entry gate in CI (`Skipped 0 issues by rules`) applies to the new entries too.
+- **Tests.** `_test.go` files are exempt from `gosec` and `forcetypeassert` by a documented scoping rule: a failed assertion panics and fails the test, and gosec flags fixture credentials, temp files and httptest URLs.
+- **gosec triage, no security bug found.** The bundled gosec has taint rules the pinned CLI step (v2.22.8) does not. G120 (`ParseForm` without `MaxBytesReader`): every plane mounts `RequestSizeLimitMiddleware(1 MiB)` in `server/router.go` `mountCommonMiddleware`. G706 (log injection): logs go through `slog.NewJSONHandler`, which escapes values; request strings already pass through `logging.Sanitize`. G704 (SSRF): the captcha URL is operator config; webhooks go through `ValidateDeliveryURL` and `SafeDeliveryClient`; the client `jwks_uri` fetch validates the IP at dial time on every hop. G705 (XSS): the logo is restricted to PNG/JPEG/WebP on upload, the avatar sets its own CSP sandbox, SAML metadata and event exports have fixed types, and `nosniff` and CSP are global. G703/G204 are in the developer tool `scripts/mutate`.
+
+Left open (shrink the list): the 16 ARC-007 and 6 DAT-020 `errorlint` sites (`errors.Is`/`errors.As`); the 19 `forcetypeassert` sites (use `, ok`); the 33 gosec entries become in-code `#nosec <rule> -- <reason>` annotations, as case 9 did, when the owning packages are not being refactored. Each fix deletes its entry and lowers `lintAllowListSize`.
+
+**Tests:** `golangci-lint run` (v2.11.4, full run, 0 issues, no stale entry), `go vet ./...`, `go test ./tests/arch/...` (`TestLintAllowListOnlyShrinks` passes; `TestCoverageIgnoredWiringHasNoBranching` fails the same way on `main`, unrelated).
 
 **DB:** none

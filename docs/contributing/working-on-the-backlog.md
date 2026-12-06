@@ -70,9 +70,12 @@ Before opening a PR, review your own diff for correctness, security, simplicity,
     (R6, R7, R20), forbidigo (R7 service errors, R13 ctx-less `slog`), size
     and complexity (R21: `funlen` 80 lines, `gocyclo` 15, `gocognit` 20,
     `revive` 6 arguments and 800-line files), `gocritic` captLocal, `goconst`,
-    `dupl`, `contextcheck` and `sloglint`. Today's findings are the exclusion
-    rules at the end of the file: one linter, one file, pinned by text, with a
-    `# ARC-0nn` comment. When you fix one, delete its entry and lower
+    `dupl`, `contextcheck` and `sloglint`. TST-024 case 8 adds `gosec`,
+    `errorlint` and `forcetypeassert` (tests are exempt from `gosec` and
+    `forcetypeassert`). Today's findings are the exclusion rules at the end of
+    the file: one linter, one file, pinned by text (and, for the TST-024
+    entries, by source line), with the owning ticket in a comment (`# ARC-0nn`,
+    `# DAT-0nn` or `# TST-0nn`, plus the reason for a gosec entry). When you fix one, delete its entry and lower
     `lintAllowListSize` in `tests/arch/lint_allowlist_test.go`; CI fails on an
     entry that no longer matches. Never add an entry: fix the finding.
 - **Migrations.** They are create-only until the v0.2.0 tag. To change a table, edit its original `NNN_create_<table>_table.go` and the matching GORM model in place. Only a brand-new table gets a new migration, appended to `internal/platform/runner/migration.go`. After v0.2.0 every schema change is a new forward migration.

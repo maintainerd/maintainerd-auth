@@ -5,9 +5,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	jwtlib "github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -33,38 +34,119 @@ func upstreamLogoutClaims() map[string]any {
 	}
 }
 
+// fakeBrokeredSessions records the one FindBrokeredSessions call it answers.
+type fakeBrokeredSessions struct {
+	refs  []shared.SessionRef
+	err   error
+	calls [][]any
+}
+
+func (f *fakeBrokeredSessions) FindBrokeredSessions(_ context.Context, tenantID, idpID int64, idpSessionID string, userID int64) ([]shared.SessionRef, error) {
+	f.calls = append(f.calls, []any{tenantID, idpID, idpSessionID, userID})
+	return f.refs, f.err
+}
+
 // TOK-015: an upstream OpenID provider's logout token, verified with that
 // provider's keys, ends the sessions brokered from its session.
 func TestFederationService_HandleOIDCBackchannelLogout(t *testing.T) {
-	newSvc := func(t *testing.T, expectLookup bool) (*federationService, *mockSessionService, sqlmock.Sqlmock) {
-		gdb, mock := newMockGormDB(t)
+	sessionUUID := uuid.MustParse("11111111-1111-1111-1111-111111111111")
+	newSvc := func(t *testing.T) (*federationService, *mockSessionService, *fakeBrokeredSessions) {
 		sessions := &mockSessionService{}
-		if expectLookup {
-			mock.ExpectQuery(`SELECT user_id, user_session_uuid FROM "user_sessions" WHERE .*idp_session_id = \$\d+`).
-				WillReturnRows(sqlmock.NewRows([]string{"user_id", "user_session_uuid"}).AddRow(int64(30), uuid.MustParse("11111111-1111-1111-1111-111111111111")))
-		}
+		finder := &fakeBrokeredSessions{refs: []shared.SessionRef{{UserID: 30, SessionUUID: sessionUUID}}}
 		return &federationService{
-			db:             gdb,
-			samlStore:      newFakeSAMLStore(),
-			sessionService: sessions,
+			samlStore:        newFakeSAMLStore(),
+			sessionService:   sessions,
+			brokeredSessions: finder,
+			userIdentityRepo: &mockFederationUserIdentityRepo{},
 			idpRepo: &mockIdentityProviderRepo{findByIdentifierFn: func(string) (*IdentityProvider, error) {
 				return activeOIDCProvider("idp-1"), nil
 			}},
-		}, sessions, mock
+		}, sessions, finder
+	}
+	withoutSID := func() map[string]any {
+		claims := upstreamLogoutClaims()
+		delete(claims, "sid")
+		return claims
 	}
 
 	t.Run("sid ends the sessions brokered from that upstream session", func(t *testing.T) {
 		stubUpstreamJWT(t, upstreamLogoutClaims())
-		svc, sessions, mock := newSvc(t, true)
+		svc, sessions, finder := newSvc(t)
 		require.NoError(t, svc.HandleOIDCBackchannelLogout(context.Background(), "idp-1", "token"))
-		assert.Equal(t, []uuid.UUID{uuid.MustParse("11111111-1111-1111-1111-111111111111")}, sessions.revokedSessions)
-		assert.NoError(t, mock.ExpectationsWereMet())
+		assert.Equal(t, [][]any{{int64(1), int64(1), "upstream-sid", int64(0)}}, finder.calls)
+		assert.Equal(t, []uuid.UUID{sessionUUID}, sessions.revokedSessions)
+	})
+
+	t.Run("sub alone ends every session of the linked user", func(t *testing.T) {
+		stubUpstreamJWT(t, withoutSID())
+		svc, sessions, finder := newSvc(t)
+		svc.userIdentityRepo = &mockFederationUserIdentityRepo{findByIDPAndSubFn: func(tenantID, idpID int64, sub string) (*UserIdentity, error) {
+			assert.Equal(t, []any{int64(1), int64(1), "external-sub"}, []any{tenantID, idpID, sub})
+			return &UserIdentity{UserID: 30}, nil
+		}}
+		require.NoError(t, svc.HandleOIDCBackchannelLogout(context.Background(), "idp-1", "token"))
+		assert.Equal(t, [][]any{{int64(1), int64(1), "", int64(30)}}, finder.calls)
+		assert.Equal(t, []uuid.UUID{sessionUUID}, sessions.revokedSessions)
+	})
+
+	t.Run("sub with no linked identity ends nothing", func(t *testing.T) {
+		stubUpstreamJWT(t, withoutSID())
+		svc, sessions, finder := newSvc(t)
+		require.NoError(t, svc.HandleOIDCBackchannelLogout(context.Background(), "idp-1", "token"))
+		assert.Empty(t, finder.calls)
+		assert.Empty(t, sessions.revokedSessions)
+	})
+
+	t.Run("a failed identity lookup is an internal error", func(t *testing.T) {
+		stubUpstreamJWT(t, withoutSID())
+		svc, _, finder := newSvc(t)
+		svc.userIdentityRepo = &mockFederationUserIdentityRepo{findByIDPAndSubFn: func(int64, int64, string) (*UserIdentity, error) {
+			return nil, assert.AnError
+		}}
+		require.ErrorContains(t, svc.HandleOIDCBackchannelLogout(context.Background(), "idp-1", "token"), "identity lookup failed")
+		assert.Empty(t, finder.calls)
+	})
+
+	t.Run("a failed session lookup is an internal error", func(t *testing.T) {
+		stubUpstreamJWT(t, upstreamLogoutClaims())
+		svc, sessions, finder := newSvc(t)
+		finder.err = assert.AnError
+		require.ErrorContains(t, svc.HandleOIDCBackchannelLogout(context.Background(), "idp-1", "token"), "session lookup failed")
+		assert.Empty(t, sessions.revokedSessions)
+	})
+
+	t.Run("no session finder fails closed", func(t *testing.T) {
+		stubUpstreamJWT(t, upstreamLogoutClaims())
+		svc, _, _ := newSvc(t)
+		svc.brokeredSessions = nil
+		require.ErrorContains(t, svc.HandleOIDCBackchannelLogout(context.Background(), "idp-1", "token"), "session lookup not configured")
+	})
+
+	t.Run("no session service fails closed", func(t *testing.T) {
+		stubUpstreamJWT(t, upstreamLogoutClaims())
+		svc, _, _ := newSvc(t)
+		svc.sessionService = nil
+		require.ErrorContains(t, svc.HandleOIDCBackchannelLogout(context.Background(), "idp-1", "token"), "session service not configured")
+	})
+
+	t.Run("a session ended concurrently is already done", func(t *testing.T) {
+		stubUpstreamJWT(t, upstreamLogoutClaims())
+		svc, sessions, _ := newSvc(t)
+		sessions.revokeSessionErr = apperror.NewNotFound("session")
+		require.NoError(t, svc.HandleOIDCBackchannelLogout(context.Background(), "idp-1", "token"))
+	})
+
+	t.Run("a failed revocation is an internal error", func(t *testing.T) {
+		stubUpstreamJWT(t, upstreamLogoutClaims())
+		svc, sessions, _ := newSvc(t)
+		sessions.revokeSessionErr = assert.AnError
+		require.ErrorContains(t, svc.HandleOIDCBackchannelLogout(context.Background(), "idp-1", "token"), "session revocation failed")
 	})
 
 	t.Run("a replayed token is refused", func(t *testing.T) {
 		claims := upstreamLogoutClaims()
 		stubUpstreamJWT(t, claims)
-		svc, _, _ := newSvc(t, true)
+		svc, _, _ := newSvc(t)
 		require.NoError(t, svc.HandleOIDCBackchannelLogout(context.Background(), "idp-1", "token"))
 		require.Error(t, svc.HandleOIDCBackchannelLogout(context.Background(), "idp-1", "token"))
 	})
@@ -80,8 +162,9 @@ func TestFederationService_HandleOIDCBackchannelLogout(t *testing.T) {
 			claims := upstreamLogoutClaims()
 			mutate(claims)
 			stubUpstreamJWT(t, claims)
-			svc, sessions, _ := newSvc(t, false)
+			svc, sessions, finder := newSvc(t)
 			require.Error(t, svc.HandleOIDCBackchannelLogout(context.Background(), "idp-1", "token"))
+			assert.Empty(t, finder.calls)
 			assert.Empty(t, sessions.revokedSessions)
 		})
 	}

@@ -129,7 +129,7 @@ func (s *accountService) deleteAccount(ctx context.Context, userID int64, curren
 			return e
 		}
 		if s.sessionRepo != nil {
-			if e = s.sessionRepo.RevokeAllByUserID(txCtx, userID, "user_deleted"); e != nil {
+			if e = s.sessionRepo.RevokeAllByUserID(txCtx, userID, shared.SessionRevokeUserDeleted); e != nil {
 				return e
 			}
 		}

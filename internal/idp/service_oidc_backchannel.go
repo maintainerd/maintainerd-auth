@@ -7,7 +7,6 @@ import (
 	"time"
 
 	oidclib "github.com/coreos/go-oidc/v3/oidc"
-	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	jwtlib "github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
@@ -44,11 +43,8 @@ func (s *federationService) HandleOIDCBackchannelLogout(ctx context.Context, pro
 	sid := stringClaim(claims, "sid")
 	sub := stringClaim(claims, "sub")
 
-	query := s.db.WithContext(ctx).Table("user_sessions").Select("user_id, user_session_uuid").
-		Where("tenant_id = ? AND identity_provider_id = ? AND revoked_at IS NULL", idp.TenantID, idp.IdentityProviderID)
-	if sid != "" {
-		query = query.Where("idp_session_id = ?", sid)
-	} else {
+	var userID int64
+	if sid == "" {
 		identity, lookupErr := s.userIdentityRepo.FindByIdentityProviderAndSub(ctx, idp.TenantID, idp.IdentityProviderID, sub)
 		if lookupErr != nil {
 			return apperror.NewInternal("identity lookup failed", lookupErr)
@@ -56,13 +52,13 @@ func (s *federationService) HandleOIDCBackchannelLogout(ctx context.Context, pro
 		if identity == nil {
 			return nil // nobody signed in here through this account: nothing to end
 		}
-		query = query.Where("user_id = ?", identity.UserID)
+		userID = identity.UserID
 	}
-	var sessions []struct {
-		UserID          int64
-		UserSessionUUID uuid.UUID
+	if s.brokeredSessions == nil {
+		return apperror.NewInternal("session lookup not configured", nil)
 	}
-	if err := query.Find(&sessions).Error; err != nil {
+	sessions, err := s.brokeredSessions.FindBrokeredSessions(ctx, idp.TenantID, idp.IdentityProviderID, sid, userID)
+	if err != nil {
 		return apperror.NewInternal("session lookup failed", err)
 	}
 	if s.sessionService == nil {
@@ -71,7 +67,7 @@ func (s *federationService) HandleOIDCBackchannelLogout(ctx context.Context, pro
 	for _, sess := range sessions {
 		// RevokeSession also revokes the session's refresh tokens, which notifies
 		// this server's own relying parties.
-		if err := s.sessionService.RevokeSession(ctx, sess.UserID, sess.UserSessionUUID); err != nil {
+		if err := s.sessionService.RevokeSession(ctx, sess.UserID, sess.SessionUUID); err != nil {
 			var notFound *apperror.NotFoundError
 			if !errors.As(err, &notFound) { // ended concurrently: already done
 				return apperror.NewInternal("session revocation failed", err)

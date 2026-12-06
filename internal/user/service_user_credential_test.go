@@ -330,8 +330,8 @@ func TestUserService_SetPassword(t *testing.T) {
 		adminTargetAndActor(ur, adminTargetUser())
 		ur.updateByIDFn = func(any, any) (*User, error) { return &User{}, nil }
 		mock, svc := adminUserSvc(t, ur, &mockUserIdentityRepo{}, &stubPasswordHistoryRepo{})
+		svc.(*userService).sessions = &recordingCredentialRevoker{sessionErr: errors.New("revoke boom")}
 		mock.ExpectBegin()
-		mock.ExpectExec(`UPDATE "user_sessions"`).WillReturnError(errors.New("revoke boom"))
 		mock.ExpectRollback()
 
 		// Reporting a reset that left the attacker's session spendable is worse

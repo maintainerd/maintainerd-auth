@@ -26,6 +26,10 @@ type UserSessionRepository interface {
 	// caller's own session would log them out for doing the right thing.
 	RevokeAllExceptUUID(ctx context.Context, userID int64, keepSessionUUID uuid.UUID, reason string) error
 	DeleteExpired(ctx context.Context) (int64, error)
+	// FindLiveBrokered lists the tenant's live sessions brokered through the
+	// identity provider: those recording the upstream session idpSessionID
+	// when it is set, otherwise every one of userID's.
+	FindLiveBrokered(ctx context.Context, tenantID, identityProviderID int64, idpSessionID string, userID int64) ([]UserSession, error)
 }
 
 type userSessionRepository struct {
@@ -107,6 +111,20 @@ func (r *userSessionRepository) RevokeAllExceptUUID(ctx context.Context, userID 
 			"revoked_at":     &now,
 			"revoked_reason": &reason,
 		}).Error
+}
+
+func (r *userSessionRepository) FindLiveBrokered(ctx context.Context, tenantID, identityProviderID int64, idpSessionID string, userID int64) ([]UserSession, error) {
+	query := r.Conn(ctx).Model(&UserSession{}).Select("user_id, user_session_uuid").
+		Scopes(database.TenantScope(tenantID)).
+		Where("identity_provider_id = ? AND revoked_at IS NULL", identityProviderID)
+	if idpSessionID != "" {
+		query = query.Where("idp_session_id = ?", idpSessionID)
+	} else {
+		query = query.Where("user_id = ?", userID)
+	}
+	var sessions []UserSession
+	err := query.Find(&sessions).Error
+	return sessions, err
 }
 
 func (r *userSessionRepository) DeleteExpired(ctx context.Context) (int64, error) {

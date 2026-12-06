@@ -58,14 +58,12 @@ func defaultMocks() (*mockUserRepo, *mockUserIdentityRepo, *mockUserRoleRepo, *m
 		&mockTenantRepo{}, &mockIdentityProviderRepo{}, &mockClientRepo{}
 }
 
-// expectCredentialRevocation pins the three UPDATEs revokeLiveCredentials issues
-// — the canonical session store, the OAuth refresh tokens, and the legacy
-// user_tokens session rows. Ordered expectations inside Begin/Commit are how the
-// tests prove the eviction commits or rolls back WITH the status change, rather
-// than on its own connection.
+// expectCredentialRevocation pins the UPDATE revokeLiveCredentials issues on the
+// legacy user_tokens session rows; sessions and refresh tokens go through the
+// owners' ports (recordingCredentialRevoker). Ordered expectations inside
+// Begin/Commit are how the tests prove the eviction commits or rolls back WITH
+// the status change, rather than on its own connection.
 func expectCredentialRevocation(mock sqlmock.Sqlmock) {
-	mock.ExpectExec(`UPDATE "user_sessions"`).WillReturnResult(sqlmock.NewResult(0, 1))
-	mock.ExpectExec(`UPDATE "oauth_refresh_tokens"`).WillReturnResult(sqlmock.NewResult(0, 1))
 	mock.ExpectExec(`UPDATE "user_tokens"`).WillReturnResult(sqlmock.NewResult(0, 1))
 }
 
@@ -1028,8 +1026,8 @@ func TestUserService_SetStatus(t *testing.T) {
 			return userWithAccess(2, 1), nil
 		}
 		_, mock, svc := fullUserSvcWithMock(t, ur, ui, urr, rr, tr, idp, cr)
+		svc.(*userService).sessions = &recordingCredentialRevoker{sessionErr: errors.New("revoke boom")}
 		mock.ExpectBegin()
-		mock.ExpectExec(`UPDATE "user_sessions"`).WillReturnError(errors.New("revoke boom"))
 		mock.ExpectRollback()
 		_, err := svc.SetStatus(context.Background(), uid, tenantID, shared.StatusSuspended, updaterUUID)
 		// Fail CLOSED: reporting a user as suspended while they still hold live
@@ -1385,8 +1383,6 @@ func TestUserService_DeleteByUUID(t *testing.T) {
 		// The delete cascade hard-deletes identities and revokes sessions/refresh
 		// tokens inside the tx, before the (mocked) user soft-delete returns its error.
 		mock.ExpectExec(`DELETE FROM user_identities`).WillReturnResult(sqlmock.NewResult(0, 1))
-		mock.ExpectExec(`UPDATE user_sessions`).WillReturnResult(sqlmock.NewResult(0, 0))
-		mock.ExpectExec(`UPDATE oauth_refresh_tokens`).WillReturnResult(sqlmock.NewResult(0, 0))
 		mock.ExpectRollback()
 		_, err := svc.DeleteByUUID(context.Background(), uid, 1, deleterUUID)
 		require.Error(t, err)
@@ -1409,8 +1405,6 @@ func TestUserService_DeleteByUUID(t *testing.T) {
 		// Delete cascade: hard-delete identities, revoke sessions + refresh tokens,
 		// then soft-delete the user (mocked), then commit.
 		mock.ExpectExec(`DELETE FROM user_identities`).WillReturnResult(sqlmock.NewResult(0, 1))
-		mock.ExpectExec(`UPDATE user_sessions`).WillReturnResult(sqlmock.NewResult(0, 0))
-		mock.ExpectExec(`UPDATE oauth_refresh_tokens`).WillReturnResult(sqlmock.NewResult(0, 0))
 		mock.ExpectCommit()
 		res, err := svc.DeleteByUUID(context.Background(), uid, 1, deleterUUID)
 		require.NoError(t, err)

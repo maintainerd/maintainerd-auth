@@ -9,7 +9,6 @@ var rawTableAllowList = []string{
 	"email_config in internal/platform/email",
 	"email_templates in internal/platform/email",
 	"invites in internal/app",
-	"oauth_refresh_tokens in internal/user",
 	"permissions in internal/iam",
 	"policies in internal/iam",
 	"policies in internal/tenant",
@@ -37,8 +36,6 @@ var rawTableAllowList = []string{
 	"user_roles in internal/client",
 	"user_roles in internal/invite",
 	"user_roles in internal/user",
-	"user_sessions in internal/idp",
-	"user_sessions in internal/user",
 	"users in internal/app",
 	"webhook_endpoint_events in internal/webhook",
 }

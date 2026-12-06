@@ -239,6 +239,7 @@ type federationService struct {
 	roleRepo            RoleRepository
 	authEventService    authevent.AuthEventService
 	sessionService      authn.SessionService
+	brokeredSessions    BrokeredSessionFinder
 	minter              AccessTokenMinter
 	accountLinkSvc      authn.AccountLinkRequestService
 	eventService        event.EventService
@@ -285,7 +286,9 @@ type FederationServiceDeps struct {
 	SAMLStore           SAMLSessionStore
 	Minter              AccessTokenMinter
 	SessionService      authn.SessionService
-	Audit               *auditlog.Recorder
+	// BrokeredSessions finds the sessions an upstream back-channel logout ends.
+	BrokeredSessions BrokeredSessionFinder
+	Audit            *auditlog.Recorder
 	// EmailTemplates caches the template sources the service renders; nil reads the database.
 	EmailTemplates *email.TemplateCache
 }
@@ -307,6 +310,7 @@ func NewFederationService(d FederationServiceDeps) (FederationService, error) {
 		roleRepo:            d.RoleRepo,
 		authEventService:    d.AuthEventService,
 		sessionService:      d.SessionService,
+		brokeredSessions:    d.BrokeredSessions,
 		eventService:        d.EventService,
 		securitySettingRepo: d.SecuritySettingRepo,
 		samlStore:           d.SAMLStore,

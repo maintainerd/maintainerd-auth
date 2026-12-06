@@ -16,6 +16,13 @@ type SessionService interface {
 	RevokeAllSessions(ctx context.Context, userID int64, reason string) error
 }
 
+// SessionEnder ends every live session of a user, in the transaction ctx
+// carries; authn.SessionRecordService serves it, as authn owns user_sessions
+// (ADR-0005).
+type SessionEnder interface {
+	EndSessions(ctx context.Context, userID int64, sessionUUID *uuid.UUID, reason string) error
+}
+
 // SessionLister lists the caller's active sessions for the account handler.
 type SessionLister interface {
 	ListSessions(ctx context.Context, userID int64) ([]*SessionDataResult, error)

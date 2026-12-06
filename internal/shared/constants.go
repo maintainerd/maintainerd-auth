@@ -133,6 +133,7 @@ const (
 	SessionRevokeSuspicious     = "suspicious_activity"
 	SessionRevokeUserRevoke     = "user_revoke"
 	SessionRevokeRoleChange     = "role_change"
+	SessionRevokeUserDeleted    = "user_deleted"
 	// SessionRevokeIdentifierChange: the sign-in email, phone or username moved (IDP-022).
 	SessionRevokeIdentifierChange = "identifier_change"
 )

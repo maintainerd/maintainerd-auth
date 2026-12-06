@@ -14,10 +14,10 @@
  * concern and lives with the other user endpoints, not here.
  */
 
-import { get, post } from "./client"
-import { TOKEN_DELIVERY_HEADER } from "./config"
-import { unwrap, assertSuccess } from "./_lib/unwrap"
-import type { ApiResponse } from "./types"
+import { get, post } from "../client"
+import { TOKEN_DELIVERY_HEADER } from "../config"
+import { unwrap, assertSuccess } from "../_lib/unwrap"
+import type { ApiResponse } from "../types"
 import type { WebAuthnAssertionOptions } from "@/lib/webauthn"
 
 // ── Types ────────────────────────────────────────────────────────────────────

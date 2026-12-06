@@ -1,7 +1,7 @@
 import i18n from '@/i18n'
 import { ApiError, protocolClient } from '../client'
 import { API_CONFIG, TOKEN_DELIVERY_HEADER } from '../config'
-import { storeOAuthSession } from '../oauth-session'
+import { storeOAuthSession } from './session'
 import { buildConsoleAuthorizeUrl, consumePendingOAuthFlow, discardPendingOAuthFlow } from '@/utils/oauthFlow'
 
 interface OAuthTokenResponse {

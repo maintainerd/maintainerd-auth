@@ -1,6 +1,6 @@
-import { get, put } from "./client"
-import { unwrap } from "./_lib/unwrap"
-import type { ApiResponse } from "./types"
+import { get, put } from "../client"
+import { unwrap } from "../_lib/unwrap"
+import type { ApiResponse } from "../types"
 
 // ── Types ────────────────────────────────────────────────────────────────────
 

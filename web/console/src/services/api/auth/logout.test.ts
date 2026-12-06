@@ -9,7 +9,7 @@ vi.mock('../client', () => ({
 }))
 
 import { logout, LOGOUT_INCOMPLETE_KEY } from './index'
-import { storeOAuthSession, getStoredOAuthSession } from '../oauth-session'
+import { storeOAuthSession, getStoredOAuthSession } from '../oauth/session'
 
 describe('logout (UIX-001)', () => {
   const replace = vi.fn()

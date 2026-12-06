@@ -38,3 +38,10 @@ type RoleRef struct {
 	TenantID int64
 	Name     string
 }
+
+// ActorRef is the acting user as the tenant-isolation rule needs it: the user's
+// id and every tenant the user holds an identity in. The user domain fills it.
+type ActorRef struct {
+	UserID    int64
+	TenantIDs []int64
+}

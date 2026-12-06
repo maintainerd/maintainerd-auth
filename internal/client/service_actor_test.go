@@ -225,10 +225,10 @@ func TestClientService_Create_ServiceActor(t *testing.T) {
 		gormDB, mock := newMockGormDB(t)
 		// The user repo would fabricate an actor if consulted; returning nil
 		// proves the service-actor path never looks a user up.
-		userRepo := &mockUserRepo{findByUUIDFn: func(_ any, _ ...string) (*User, error) { return nil, nil }}
+		userRepo := &mockActorReader{findActorFn: func(uuid.UUID) (*shared.ActorRef, error) { return nil, nil }}
 		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, serviceActorIdpRepo(tenantID),
 			&mockPermissionRepo{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleRepo{},
-			&mockAPIRepo{}, userRepo, &mockTenantRepo{}, nil, nil)
+			&mockAPIRepo{}, userRepo, nil, nil)
 		return svc, mock
 	}
 
@@ -306,10 +306,10 @@ func TestClientService_Update_ServiceActor(t *testing.T) {
 
 	newSvc := func(t *testing.T, clientRepo *mockClientRepo) (ClientService, sqlmock.Sqlmock) {
 		gormDB, mock := newMockGormDB(t)
-		userRepo := &mockUserRepo{findByUUIDFn: func(_ any, _ ...string) (*User, error) { return nil, nil }}
+		userRepo := &mockActorReader{findActorFn: func(uuid.UUID) (*shared.ActorRef, error) { return nil, nil }}
 		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, serviceActorIdpRepo(tenantID),
 			&mockPermissionRepo{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleRepo{},
-			&mockAPIRepo{}, userRepo, &mockTenantRepo{}, nil, nil)
+			&mockAPIRepo{}, userRepo, nil, nil)
 		return svc, mock
 	}
 
@@ -383,7 +383,7 @@ func TestClientService_Update_HumanUnbindsWithEmptyString(t *testing.T) {
 	mock.ExpectCommit()
 	svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, serviceActorIdpRepo(tenantID),
 		&mockPermissionRepo{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleRepo{},
-		&mockAPIRepo{}, actorUserRepo(tenantID), &mockTenantRepo{}, nil, nil)
+		&mockAPIRepo{}, actorReader(tenantID), nil, nil)
 
 	empty := ""
 	_, err := svc.Update(context.Background(), cUUID, tenantID, "test", "Test Name", shared.ClientTypeM2M, "ex.com", nil, "active", nil, nil, nil, nil, nil, nil, nil, UserActor(actorUUID), nil, &empty)
@@ -404,7 +404,7 @@ func TestClientService_Create_HumanServiceBindingContainment(t *testing.T) {
 		gormDB, mock := newMockGormDB(t)
 		svc := newTestClientService(gormDB, &mockClientRepo{}, &mockClientURIRepo{}, serviceActorIdpRepo(tenantID),
 			&mockPermissionRepo{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleRepo{},
-			&mockAPIRepo{}, actorUserRepo(tenantID), &mockTenantRepo{}, nil, nil)
+			&mockAPIRepo{}, actorReader(tenantID), nil, nil)
 		return withGrantAuthority(svc, &mockGrantAuthorityRepo{
 			actorPermissionNamesFn: func(int64, int64) ([]string, error) { return held, nil },
 			servicePolicyDocsFn:    func(int64) ([][]byte, error) { return docs, nil },

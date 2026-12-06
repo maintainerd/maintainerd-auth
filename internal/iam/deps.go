@@ -36,19 +36,6 @@ type UserIdentity struct {
 
 func (UserIdentity) TableName() string { return "user_identities" }
 
-type User struct {
-	UserID         int64
-	UserUUID       uuid.UUID
-	Username       string
-	Email          string `gorm:"column:email;serializer:nullempty"`
-	Status         string
-	UserIdentities []UserIdentity `gorm:"foreignKey:UserID;references:UserID"`
-	// Soft-delete scope: without this field GORM returns deleted rows (DAT-004).
-	DeletedAt gorm.DeletedAt `gorm:"column:deleted_at"`
-}
-
-func (User) TableName() string { return "users" }
-
 type Client struct {
 	ClientID   int64
 	ClientUUID uuid.UUID
@@ -82,9 +69,11 @@ type TenantRepository interface {
 	FindByUUID(ctx context.Context, uuid any, preloads ...string) (*Tenant, error)
 }
 
-type UserRepository interface {
-	BaseRepositoryMethods[User]
-	FindByUUID(ctx context.Context, uuid any, preloads ...string) (*User, error)
+// ActorReader is the acting user as iam's tenant-isolation and containment
+// checks need it; user.ActorService serves it (ADR-0005).
+type ActorReader interface {
+	// FindActor returns nil, nil when no live user has this uuid.
+	FindActor(ctx context.Context, userUUID uuid.UUID) (*shared.ActorRef, error)
 	// EffectivePermissions returns the permission rows a user actually holds in
 	// a tenant, through active, non-deleted roles and permissions. It is the
 	// authority for "may this actor grant this?" — see assertNoPrivilegeEscalation.

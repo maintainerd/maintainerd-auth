@@ -37,7 +37,7 @@ func TestRolePolicies_UserIsAPolicyPrincipal(t *testing.T) {
 		svc, err := iam.NewRoleService(iam.RoleServiceDeps{
 			DB:             env.DB,
 			RoleRepo:       iam.NewRoleRepository(env.DB),
-			UserRepo:       heldPermissions(held),
+			Actors:         heldPermissions(held),
 			PolicyRepo:     iam.NewPolicyRepository(env.DB),
 			RolePolicyRepo: rolePolicies,
 			Audit:          dbAuditRecorder(t),
@@ -88,11 +88,11 @@ func TestRolePolicies_UserIsAPolicyPrincipal(t *testing.T) {
 
 // heldPermissions is the acting user's permission set for the containment check.
 type heldPermissionsRepo struct {
-	iam.UserRepository
+	iam.ActorReader
 	names []string
 }
 
-func heldPermissions(names []string) iam.UserRepository { return heldPermissionsRepo{names: names} }
+func heldPermissions(names []string) iam.ActorReader { return heldPermissionsRepo{names: names} }
 
 func (h heldPermissionsRepo) EffectivePermissions(context.Context, int64, int64) ([]shared.PermissionRef, error) {
 	refs := make([]shared.PermissionRef, 0, len(h.names))

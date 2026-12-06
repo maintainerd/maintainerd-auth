@@ -139,11 +139,11 @@ func TestNewIAMServices_RequireAnAuditRecorder(t *testing.T) {
 // deps fields, and an unset invalidator is the no-op one rather than nil.
 func TestNewIAMServices_WireTheirDeps(t *testing.T) {
 	rec := discardAudit()
-	hist, dir, users, rp := &mockHistoryRepo{}, &stubTenantDirectory{}, &mockUserRepo{}, &mockRolePolicyRepo{}
-	pol := must(NewPolicyService(PolicyServiceDeps{History: hist, TenantDirectory: dir, UserRepo: users, RolePolicyRepo: rp, Audit: rec})).(*policyService)
+	hist, dir, users, rp := &mockHistoryRepo{}, &stubTenantDirectory{}, &mockActorReader{}, &mockRolePolicyRepo{}
+	pol := must(NewPolicyService(PolicyServiceDeps{History: hist, TenantDirectory: dir, Actors: users, RolePolicyRepo: rp, Audit: rec})).(*policyService)
 	require.Same(t, hist, pol.historyRepo)
 	require.Same(t, dir, pol.tenantDirectory)
-	require.Same(t, users, pol.userRepo)
+	require.Same(t, users, pol.actors)
 	require.Same(t, rp, pol.rolePolicyRepo)
 	require.IsType(t, noopAuthorizationTokenInvalidator{}, pol.authzInvalidator)
 
@@ -153,8 +153,8 @@ func TestNewIAMServices_WireTheirDeps(t *testing.T) {
 	require.Same(t, rp, role.rolePolicyRepo)
 
 	inv := &recordingAuthzInvalidator{}
-	svc := must(NewServiceService(ServiceServiceDeps{UserRepo: users, AuthzInvalidator: inv, Audit: rec})).(*serviceService)
-	require.Same(t, users, svc.userRepo)
+	svc := must(NewServiceService(ServiceServiceDeps{Actors: users, AuthzInvalidator: inv, Audit: rec})).(*serviceService)
+	require.Same(t, users, svc.actors)
 	require.Same(t, inv, svc.authzInvalidator)
 	api := must(NewAPIService(APIServiceDeps{AuthzInvalidator: inv, Audit: rec})).(*apiService)
 	require.Same(t, inv, api.authzInvalidator)

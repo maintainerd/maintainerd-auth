@@ -647,9 +647,8 @@ func (m *mockServicePolicyRepo) FindPoliciesByServiceID(_ context.Context, servi
 	return nil, nil
 }
 
-type mockUserRepo struct {
-	mockBaseRepo[User]
-	findByUUIDFn               func(any, ...string) (*User, error)
+type mockActorReader struct {
+	findActorFn                func(uuid.UUID) (*shared.ActorRef, error)
 	effectivePermissionNamesFn func(int64, int64) ([]string, error)
 	effectivePermissionsFn     func(int64, int64) ([]shared.PermissionRef, error)
 }
@@ -659,7 +658,7 @@ type mockUserRepo struct {
 // grants an elevated permission has to say so — which is the point.
 // The fn names what the actor holds; the rows carry ID 0, which matches a
 // granted row only when the test leaves its ID unset too.
-func (m *mockUserRepo) EffectivePermissions(_ context.Context, userID, tenantID int64) ([]shared.PermissionRef, error) {
+func (m *mockActorReader) EffectivePermissions(_ context.Context, userID, tenantID int64) ([]shared.PermissionRef, error) {
 	if m.effectivePermissionsFn != nil {
 		return m.effectivePermissionsFn(userID, tenantID)
 	}
@@ -669,9 +668,9 @@ func (m *mockUserRepo) EffectivePermissions(_ context.Context, userID, tenantID 
 	}
 	return nil, nil
 }
-func (m *mockUserRepo) FindByUUID(_ context.Context, id any, p ...string) (*User, error) {
-	if m.findByUUIDFn != nil {
-		return m.findByUUIDFn(id, p...)
+func (m *mockActorReader) FindActor(_ context.Context, id uuid.UUID) (*shared.ActorRef, error) {
+	if m.findActorFn != nil {
+		return m.findActorFn(id)
 	}
 	return nil, nil
 }

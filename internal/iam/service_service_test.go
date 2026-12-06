@@ -1257,7 +1257,7 @@ func TestServiceService_AssignPolicy_Containment(t *testing.T) {
 				},
 			},
 		})
-		svc.(*serviceService).userRepo = &mockUserRepo{effectivePermissionNamesFn: func(uid, tenant int64) ([]string, error) {
+		svc.(*serviceService).actors = &mockActorReader{effectivePermissionNamesFn: func(uid, tenant int64) ([]string, error) {
 			assert.Equal(t, actorID, uid)
 			assert.Equal(t, tid, tenant)
 			return held, nil

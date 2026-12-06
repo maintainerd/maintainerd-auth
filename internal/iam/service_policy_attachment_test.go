@@ -50,7 +50,7 @@ func TestPolicyService_AssertAttachedPolicyWithinActorAuthority(t *testing.T) {
 			},
 			APIRepo: &mockAPIRepo{},
 		})
-		svc.(*policyService).userRepo = &mockUserRepo{effectivePermissionNamesFn: func(uid, tid int64) ([]string, error) {
+		svc.(*policyService).actors = &mockActorReader{effectivePermissionNamesFn: func(uid, tid int64) ([]string, error) {
 			assert.Equal(t, actorUserID, uid)
 			assert.Equal(t, tenantID, tid)
 			if f.heldQueried != nil {

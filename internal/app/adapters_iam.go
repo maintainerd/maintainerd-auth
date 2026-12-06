@@ -1,12 +1,8 @@
 package app
 
 import (
-	"context"
-
 	"github.com/maintainerd/maintainerd-auth/internal/iam"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
-	"github.com/maintainerd/maintainerd-auth/internal/shared"
-	"github.com/maintainerd/maintainerd-auth/internal/user"
 	"gorm.io/gorm"
 )
 
@@ -24,21 +20,4 @@ type iamTenantRepo struct {
 
 func newIAMTenantRepo(db *gorm.DB) iam.TenantRepository {
 	return &iamTenantRepo{database.NewBaseRepository[iam.Tenant](db, "tenant_uuid", "tenant_id")}
-}
-
-type iamUserRepo struct {
-	*database.BaseRepository[iam.User]
-	// perms is the one effective-permissions query (user.UserRepository), so the
-	// iam escalation guards and the user ones cannot drift apart (ARC-005).
-	perms user.UserRepository
-}
-
-func newIAMUserRepo(db *gorm.DB, users user.UserRepository) iam.UserRepository {
-	return &iamUserRepo{database.NewBaseRepository[iam.User](db, "user_uuid", "user_id"), users}
-}
-
-// EffectivePermissions resolves what the user can actually do in a tenant
-// right now; see user.UserRepository.EffectivePermissions.
-func (r *iamUserRepo) EffectivePermissions(ctx context.Context, userID, tenantID int64) ([]shared.PermissionRef, error) {
-	return r.perms.EffectivePermissions(ctx, userID, tenantID)
 }

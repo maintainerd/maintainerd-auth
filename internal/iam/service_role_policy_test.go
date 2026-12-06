@@ -49,7 +49,7 @@ func TestRoleService_DetachPolicy_InvalidatesPolicySets(t *testing.T) {
 		},
 		PermissionRepo:     &mockPermissionRepo{},
 		RolePermissionRepo: &mockRolePermissionRepo{},
-		UserRepo:           &mockUserRepo{},
+		Actors:             &mockActorReader{},
 		TenantRepo:         &mockTenantRepo{},
 		AuthzInvalidator:   inv,
 	})
@@ -184,7 +184,7 @@ func TestRoleService_ChangeRolePolicy(t *testing.T) {
 			},
 			PermissionRepo:     &mockPermissionRepo{},
 			RolePermissionRepo: &mockRolePermissionRepo{},
-			UserRepo: &mockUserRepo{
+			Actors: &mockActorReader{
 				effectivePermissionNamesFn: func(int64, int64) ([]string, error) { return f.held, f.heldErr },
 			},
 			TenantRepo:       &mockTenantRepo{},
@@ -420,7 +420,7 @@ func TestRoleService_ListPolicies(t *testing.T) {
 			}},
 			PermissionRepo:     &mockPermissionRepo{},
 			RolePermissionRepo: &mockRolePermissionRepo{},
-			UserRepo:           &mockUserRepo{},
+			Actors:             &mockActorReader{},
 			TenantRepo:         &mockTenantRepo{},
 		})
 		if rp != nil {
@@ -492,7 +492,7 @@ func TestRoleService_ListPolicies(t *testing.T) {
 func TestRoleService_ListRolesByPolicy(t *testing.T) {
 	policyUUID := uuid.New()
 	newSvc := func(t *testing.T, policy func() (*Policy, error), rp RolePolicyRepository, wired bool) RoleService {
-		svc := mustNewRoleService(RoleServiceDeps{RoleRepo: &mockRoleRepo{}, PermissionRepo: &mockPermissionRepo{}, RolePermissionRepo: &mockRolePermissionRepo{}, UserRepo: &mockUserRepo{}, TenantRepo: &mockTenantRepo{}})
+		svc := mustNewRoleService(RoleServiceDeps{RoleRepo: &mockRoleRepo{}, PermissionRepo: &mockPermissionRepo{}, RolePermissionRepo: &mockRolePermissionRepo{}, Actors: &mockActorReader{}, TenantRepo: &mockTenantRepo{}})
 		if wired {
 			svc.(*roleService).policyRepo = &mockPolicyRepo{findByUUIDAndTenantIDFn: func(id uuid.UUID, tid int64) (*Policy, error) {
 				assert.Equal(t, policyUUID, id)

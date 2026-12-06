@@ -3,6 +3,7 @@ package iam
 import (
 	"context"
 	"errors"
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"testing"
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
@@ -15,8 +16,8 @@ import (
 func TestAssertPolicyWithinActorAuthority(t *testing.T) {
 	const actorUserID int64 = 42
 	elevated := []byte(elevatedPolicyDoc)
-	users := func(t *testing.T, held []string, err error, called *bool) UserRepository {
-		return &mockUserRepo{effectivePermissionNamesFn: func(uid, tid int64) ([]string, error) {
+	users := func(t *testing.T, held []string, err error, called *bool) ActorReader {
+		return &mockActorReader{effectivePermissionNamesFn: func(uid, tid int64) ([]string, error) {
 			assert.Equal(t, actorUserID, uid)
 			assert.Equal(t, tenantID, tid)
 			if called != nil {
@@ -69,8 +70,8 @@ func TestAssertPolicyWithinActorAuthority(t *testing.T) {
 // strict membership check.
 func TestValidateActorTenant(t *testing.T) {
 	target := &Tenant{TenantID: 7}
-	outsider := &User{UserIdentities: []UserIdentity{{TenantID: 1}}}
-	member := &User{UserIdentities: []UserIdentity{{TenantID: 7}}}
+	outsider := &shared.ActorRef{TenantIDs: []int64{1}}
+	member := &shared.ActorRef{TenantIDs: []int64{7}}
 
 	t.Run("granted cross-tenant scope on the target passes for a non-member", func(t *testing.T) {
 		ctx := tenancy.With(context.Background(), &tenancy.Scope{TenantID: 7, ActorTenant: 1, CrossTenant: true})

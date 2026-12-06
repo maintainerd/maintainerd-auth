@@ -71,7 +71,7 @@ func (s *roleService) changeRolePolicy(ctx context.Context, roleUUID, policyUUID
 		if existing != nil {
 			return nil
 		}
-		if err := assertPolicyWithinActorAuthority(ctx, s.userRepo, actorUserID, tenantID, policy.Document); err != nil {
+		if err := assertPolicyWithinActorAuthority(ctx, s.actors, actorUserID, tenantID, policy.Document); err != nil {
 			return err
 		}
 		_, err = s.rolePolicyRepo.Create(txCtx, &RolePolicy{RoleID: role.RoleID, PolicyID: policy.PolicyID})

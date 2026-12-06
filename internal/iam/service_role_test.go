@@ -24,23 +24,18 @@ func newRole(id int64, name string, tenantID int64) *Role {
 	}
 }
 
-func newRoleService(roleRepo *mockRoleRepo, permRepo *mockPermissionRepo, rpRepo *mockRolePermissionRepo, userRepo *mockUserRepo, tenantRepo *mockTenantRepo) RoleService {
-	return mustNewRoleService(RoleServiceDeps{RoleRepo: roleRepo, PermissionRepo: permRepo, RolePermissionRepo: rpRepo, UserRepo: userRepo, TenantRepo: tenantRepo})
+func newRoleService(roleRepo *mockRoleRepo, permRepo *mockPermissionRepo, rpRepo *mockRolePermissionRepo, actors *mockActorReader, tenantRepo *mockTenantRepo) RoleService {
+	return mustNewRoleService(RoleServiceDeps{RoleRepo: roleRepo, PermissionRepo: permRepo, RolePermissionRepo: rpRepo, Actors: actors, TenantRepo: tenantRepo})
 }
 
 // actor helper: user with default-tenant identity → can access any tenant.
-func roleActorUser(tenantID int64) *User {
-	return &User{
-		UserID: 1,
-		UserIdentities: []UserIdentity{
-			{TenantID: tenantID, Tenant: &Tenant{TenantID: tenantID, IsSystem: true}},
-		},
-	}
+func roleActorUser(tenantID int64) *shared.ActorRef {
+	return &shared.ActorRef{UserID: 1, TenantIDs: []int64{tenantID}}
 }
 
 // actor helper: user that has NO identities → will fail ValidateTenantAccess.
-func roleActorNoIdentities() *User {
-	return &User{UserID: 1, UserIdentities: []UserIdentity{}}
+func roleActorNoIdentities() *shared.ActorRef {
+	return &shared.ActorRef{UserID: 1, TenantIDs: []int64{}}
 }
 
 // ---------------------------------------------------------------------------
@@ -49,7 +44,7 @@ func roleActorNoIdentities() *User {
 
 func TestRoleService_Get(t *testing.T) {
 	t.Run("success – empty result", func(t *testing.T) {
-		svc := newRoleService(&mockRoleRepo{}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockUserRepo{}, &mockTenantRepo{})
+		svc := newRoleService(&mockRoleRepo{}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockActorReader{}, &mockTenantRepo{})
 		result, err := svc.Get(context.Background(), RoleServiceGetFilter{TenantID: 1, Page: 1, Limit: 10})
 		require.NoError(t, err)
 		assert.NotNil(t, result)
@@ -61,7 +56,7 @@ func TestRoleService_Get(t *testing.T) {
 			findPaginatedFn: func(_ RoleRepositoryGetFilter) (*PaginationResult[Role], error) {
 				return nil, errors.New("db error")
 			},
-		}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockUserRepo{}, &mockTenantRepo{})
+		}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockActorReader{}, &mockTenantRepo{})
 		_, err := svc.Get(context.Background(), RoleServiceGetFilter{TenantID: 1, Page: 1, Limit: 10})
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "db error")
@@ -78,7 +73,7 @@ func TestRoleService_Get(t *testing.T) {
 					TotalPages: 1,
 				}, nil
 			},
-		}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockUserRepo{}, &mockTenantRepo{})
+		}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockActorReader{}, &mockTenantRepo{})
 		result, err := svc.Get(context.Background(), RoleServiceGetFilter{TenantID: 1, Page: 1, Limit: 10})
 		require.NoError(t, err)
 		assert.Len(t, result.Data, 1)
@@ -99,7 +94,7 @@ func TestRoleService_GetByUUID(t *testing.T) {
 			findByUUIDFn: func(_ any, _ ...string) (*Role, error) {
 				return newRole(1, "admin", tenantID), nil
 			},
-		}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockUserRepo{}, &mockTenantRepo{})
+		}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockActorReader{}, &mockTenantRepo{})
 		result, err := svc.GetByUUID(context.Background(), roleUUID, tenantID)
 		require.NoError(t, err)
 		assert.NotNil(t, result)
@@ -108,7 +103,7 @@ func TestRoleService_GetByUUID(t *testing.T) {
 	t.Run("not found → error", func(t *testing.T) {
 		svc := newRoleService(&mockRoleRepo{
 			findByUUIDFn: func(_ any, _ ...string) (*Role, error) { return nil, nil },
-		}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockUserRepo{}, &mockTenantRepo{})
+		}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockActorReader{}, &mockTenantRepo{})
 		_, err := svc.GetByUUID(context.Background(), roleUUID, tenantID)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "role not found")
@@ -119,7 +114,7 @@ func TestRoleService_GetByUUID(t *testing.T) {
 			findByUUIDFn: func(_ any, _ ...string) (*Role, error) {
 				return newRole(1, "admin", 99), nil
 			},
-		}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockUserRepo{}, &mockTenantRepo{})
+		}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockActorReader{}, &mockTenantRepo{})
 		_, err := svc.GetByUUID(context.Background(), roleUUID, tenantID)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "not found")
@@ -130,7 +125,7 @@ func TestRoleService_GetByUUID(t *testing.T) {
 			findByUUIDFn: func(_ any, _ ...string) (*Role, error) {
 				return nil, errors.New("db error")
 			},
-		}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockUserRepo{}, &mockTenantRepo{})
+		}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockActorReader{}, &mockTenantRepo{})
 		_, err := svc.GetByUUID(context.Background(), roleUUID, tenantID)
 		require.Error(t, err)
 	})
@@ -147,7 +142,7 @@ func TestRoleService_GetRolePermissions(t *testing.T) {
 	t.Run("role not found → error", func(t *testing.T) {
 		svc := newRoleService(&mockRoleRepo{
 			findByUUIDFn: func(_ any, _ ...string) (*Role, error) { return nil, nil },
-		}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockUserRepo{}, &mockTenantRepo{})
+		}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockActorReader{}, &mockTenantRepo{})
 		_, err := svc.GetRolePermissions(context.Background(), RoleServiceGetPermissionsFilter{RoleUUID: roleUUID, TenantID: tenantID})
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "role not found")
@@ -158,7 +153,7 @@ func TestRoleService_GetRolePermissions(t *testing.T) {
 			findByUUIDFn: func(_ any, _ ...string) (*Role, error) {
 				return nil, errors.New("db error")
 			},
-		}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockUserRepo{}, &mockTenantRepo{})
+		}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockActorReader{}, &mockTenantRepo{})
 		_, err := svc.GetRolePermissions(context.Background(), RoleServiceGetPermissionsFilter{RoleUUID: roleUUID, TenantID: tenantID})
 		require.Error(t, err)
 	})
@@ -168,7 +163,7 @@ func TestRoleService_GetRolePermissions(t *testing.T) {
 			findByUUIDFn: func(_ any, _ ...string) (*Role, error) {
 				return newRole(1, "admin", 99), nil
 			},
-		}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockUserRepo{}, &mockTenantRepo{})
+		}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockActorReader{}, &mockTenantRepo{})
 		_, err := svc.GetRolePermissions(context.Background(), RoleServiceGetPermissionsFilter{RoleUUID: roleUUID, TenantID: tenantID})
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "role not found")
@@ -182,7 +177,7 @@ func TestRoleService_GetRolePermissions(t *testing.T) {
 			getPermsByRoleUUIDFn: func(_ RoleRepositoryGetPermissionsFilter) (*PaginationResult[Permission], error) {
 				return nil, errors.New("repo error")
 			},
-		}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockUserRepo{}, &mockTenantRepo{})
+		}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockActorReader{}, &mockTenantRepo{})
 		_, err := svc.GetRolePermissions(context.Background(), RoleServiceGetPermissionsFilter{RoleUUID: roleUUID, TenantID: tenantID})
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "repo error")
@@ -202,7 +197,7 @@ func TestRoleService_GetRolePermissions(t *testing.T) {
 					TotalPages: 1,
 				}, nil
 			},
-		}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockUserRepo{}, &mockTenantRepo{})
+		}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockActorReader{}, &mockTenantRepo{})
 		result, err := svc.GetRolePermissions(context.Background(), RoleServiceGetPermissionsFilter{RoleUUID: roleUUID, TenantID: tenantID})
 		require.NoError(t, err)
 		assert.Len(t, result.Data, 1)
@@ -214,7 +209,7 @@ func TestRoleService_GetRolePermissions(t *testing.T) {
 			findByUUIDFn: func(_ any, _ ...string) (*Role, error) {
 				return newRole(1, "admin", tenantID), nil
 			},
-		}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockUserRepo{}, &mockTenantRepo{})
+		}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockActorReader{}, &mockTenantRepo{})
 		result, err := svc.GetRolePermissions(context.Background(), RoleServiceGetPermissionsFilter{RoleUUID: roleUUID, TenantID: tenantID})
 		require.NoError(t, err)
 		assert.NotNil(t, result)
@@ -235,7 +230,7 @@ func TestRoleService_Create(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := mustNewRoleService(RoleServiceDeps{DB: db, RoleRepo: &mockRoleRepo{}, PermissionRepo: &mockPermissionRepo{}, RolePermissionRepo: &mockRolePermissionRepo{}, UserRepo: &mockUserRepo{}, TenantRepo: &mockTenantRepo{}})
+		svc := mustNewRoleService(RoleServiceDeps{DB: db, RoleRepo: &mockRoleRepo{}, PermissionRepo: &mockPermissionRepo{}, RolePermissionRepo: &mockRolePermissionRepo{}, Actors: &mockActorReader{}, TenantRepo: &mockTenantRepo{}})
 		_, err := svc.Create(context.Background(), "admin", "desc", false, false, shared.StatusActive, "not-a-uuid", UserActor(actorUUID))
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "invalid tenant UUID")
@@ -250,7 +245,7 @@ func TestRoleService_Create(t *testing.T) {
 			RoleRepo:           &mockRoleRepo{},
 			PermissionRepo:     &mockPermissionRepo{},
 			RolePermissionRepo: &mockRolePermissionRepo{},
-			UserRepo:           &mockUserRepo{},
+			Actors:             &mockActorReader{},
 			TenantRepo: &mockTenantRepo{
 				findByUUIDFn: func(_ any, _ ...string) (*Tenant, error) { return nil, nil },
 			},
@@ -269,7 +264,7 @@ func TestRoleService_Create(t *testing.T) {
 			RoleRepo:           &mockRoleRepo{},
 			PermissionRepo:     &mockPermissionRepo{},
 			RolePermissionRepo: &mockRolePermissionRepo{},
-			UserRepo:           &mockUserRepo{},
+			Actors:             &mockActorReader{},
 			TenantRepo: &mockTenantRepo{
 				findByUUIDFn: func(_ any, _ ...string) (*Tenant, error) {
 					return nil, errors.New("db error")
@@ -290,8 +285,8 @@ func TestRoleService_Create(t *testing.T) {
 			RoleRepo:           &mockRoleRepo{},
 			PermissionRepo:     &mockPermissionRepo{},
 			RolePermissionRepo: &mockRolePermissionRepo{},
-			UserRepo: &mockUserRepo{
-				findByUUIDFn: func(_ any, _ ...string) (*User, error) { return nil, nil },
+			Actors: &mockActorReader{
+				findActorFn: func(uuid.UUID) (*shared.ActorRef, error) { return nil, nil },
 			},
 			TenantRepo: &mockTenantRepo{
 				findByUUIDFn: func(_ any, _ ...string) (*Tenant, error) {
@@ -313,8 +308,8 @@ func TestRoleService_Create(t *testing.T) {
 			RoleRepo:           &mockRoleRepo{},
 			PermissionRepo:     &mockPermissionRepo{},
 			RolePermissionRepo: &mockRolePermissionRepo{},
-			UserRepo: &mockUserRepo{
-				findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+			Actors: &mockActorReader{
+				findActorFn: func(uuid.UUID) (*shared.ActorRef, error) {
 					return roleActorNoIdentities(), nil
 				},
 			},
@@ -342,8 +337,8 @@ func TestRoleService_Create(t *testing.T) {
 			},
 			PermissionRepo:     &mockPermissionRepo{},
 			RolePermissionRepo: &mockRolePermissionRepo{},
-			UserRepo: &mockUserRepo{
-				findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+			Actors: &mockActorReader{
+				findActorFn: func(uuid.UUID) (*shared.ActorRef, error) {
 					return roleActorUser(tenantID), nil
 				},
 			},
@@ -371,8 +366,8 @@ func TestRoleService_Create(t *testing.T) {
 			},
 			PermissionRepo:     &mockPermissionRepo{},
 			RolePermissionRepo: &mockRolePermissionRepo{},
-			UserRepo: &mockUserRepo{
-				findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+			Actors: &mockActorReader{
+				findActorFn: func(uuid.UUID) (*shared.ActorRef, error) {
 					return roleActorUser(tenantID), nil
 				},
 			},
@@ -401,8 +396,8 @@ func TestRoleService_Create(t *testing.T) {
 			},
 			PermissionRepo:     &mockPermissionRepo{},
 			RolePermissionRepo: &mockRolePermissionRepo{},
-			UserRepo: &mockUserRepo{
-				findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+			Actors: &mockActorReader{
+				findActorFn: func(uuid.UUID) (*shared.ActorRef, error) {
 					return roleActorUser(tenantID), nil
 				},
 			},
@@ -427,8 +422,8 @@ func TestRoleService_Create(t *testing.T) {
 			RoleRepo:           &mockRoleRepo{},
 			PermissionRepo:     &mockPermissionRepo{},
 			RolePermissionRepo: &mockRolePermissionRepo{},
-			UserRepo: &mockUserRepo{
-				findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+			Actors: &mockActorReader{
+				findActorFn: func(uuid.UUID) (*shared.ActorRef, error) {
 					return roleActorUser(tenantID), nil
 				},
 			},
@@ -471,7 +466,7 @@ func TestRoleService_Update(t *testing.T) {
 			},
 			PermissionRepo:     &mockPermissionRepo{},
 			RolePermissionRepo: &mockRolePermissionRepo{},
-			UserRepo:           &mockUserRepo{},
+			Actors:             &mockActorReader{},
 			TenantRepo:         &mockTenantRepo{},
 		})
 		_, err := svc.Update(context.Background(), roleUUID, tenantID, "new", "desc", false, false, shared.StatusActive, UserActor(actorUUID))
@@ -492,7 +487,7 @@ func TestRoleService_Update(t *testing.T) {
 			},
 			PermissionRepo:     &mockPermissionRepo{},
 			RolePermissionRepo: &mockRolePermissionRepo{},
-			UserRepo:           &mockUserRepo{},
+			Actors:             &mockActorReader{},
 			TenantRepo:         &mockTenantRepo{},
 		})
 		_, err := svc.Update(context.Background(), roleUUID, tenantID, "new", "desc", false, false, shared.StatusActive, UserActor(actorUUID))
@@ -512,7 +507,7 @@ func TestRoleService_Update(t *testing.T) {
 			},
 			PermissionRepo:     &mockPermissionRepo{},
 			RolePermissionRepo: &mockRolePermissionRepo{},
-			UserRepo:           &mockUserRepo{},
+			Actors:             &mockActorReader{},
 			TenantRepo:         &mockTenantRepo{},
 		})
 		_, err := svc.Update(context.Background(), roleUUID, tenantID, "new", "desc", false, false, shared.StatusActive, UserActor(actorUUID))
@@ -533,8 +528,8 @@ func TestRoleService_Update(t *testing.T) {
 			},
 			PermissionRepo:     &mockPermissionRepo{},
 			RolePermissionRepo: &mockRolePermissionRepo{},
-			UserRepo: &mockUserRepo{
-				findByUUIDFn: func(_ any, _ ...string) (*User, error) { return nil, nil },
+			Actors: &mockActorReader{
+				findActorFn: func(uuid.UUID) (*shared.ActorRef, error) { return nil, nil },
 			},
 			TenantRepo: &mockTenantRepo{},
 		})
@@ -556,8 +551,8 @@ func TestRoleService_Update(t *testing.T) {
 			},
 			PermissionRepo:     &mockPermissionRepo{},
 			RolePermissionRepo: &mockRolePermissionRepo{},
-			UserRepo: &mockUserRepo{
-				findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+			Actors: &mockActorReader{
+				findActorFn: func(uuid.UUID) (*shared.ActorRef, error) {
 					return roleActorNoIdentities(), nil
 				},
 			},
@@ -581,8 +576,8 @@ func TestRoleService_Update(t *testing.T) {
 			},
 			PermissionRepo:     &mockPermissionRepo{},
 			RolePermissionRepo: &mockRolePermissionRepo{},
-			UserRepo: &mockUserRepo{
-				findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+			Actors: &mockActorReader{
+				findActorFn: func(uuid.UUID) (*shared.ActorRef, error) {
 					return roleActorUser(tenantID), nil
 				},
 			},
@@ -609,8 +604,8 @@ func TestRoleService_Update(t *testing.T) {
 			},
 			PermissionRepo:     &mockPermissionRepo{},
 			RolePermissionRepo: &mockRolePermissionRepo{},
-			UserRepo: &mockUserRepo{
-				findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+			Actors: &mockActorReader{
+				findActorFn: func(uuid.UUID) (*shared.ActorRef, error) {
 					return roleActorUser(tenantID), nil
 				},
 			},
@@ -637,8 +632,8 @@ func TestRoleService_Update(t *testing.T) {
 			},
 			PermissionRepo:     &mockPermissionRepo{},
 			RolePermissionRepo: &mockRolePermissionRepo{},
-			UserRepo: &mockUserRepo{
-				findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+			Actors: &mockActorReader{
+				findActorFn: func(uuid.UUID) (*shared.ActorRef, error) {
 					return roleActorUser(tenantID), nil
 				},
 			},
@@ -662,8 +657,8 @@ func TestRoleService_Update(t *testing.T) {
 			},
 			PermissionRepo:     &mockPermissionRepo{},
 			RolePermissionRepo: &mockRolePermissionRepo{},
-			UserRepo: &mockUserRepo{
-				findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+			Actors: &mockActorReader{
+				findActorFn: func(uuid.UUID) (*shared.ActorRef, error) {
 					return roleActorUser(tenantID), nil
 				},
 			},
@@ -694,8 +689,8 @@ func TestRoleService_Update(t *testing.T) {
 			},
 			PermissionRepo:     &mockPermissionRepo{},
 			RolePermissionRepo: &mockRolePermissionRepo{},
-			UserRepo: &mockUserRepo{
-				findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+			Actors: &mockActorReader{
+				findActorFn: func(uuid.UUID) (*shared.ActorRef, error) {
 					return roleActorUser(tenantID), nil
 				},
 			},
@@ -720,8 +715,8 @@ func TestRoleService_Update(t *testing.T) {
 			},
 			PermissionRepo:     &mockPermissionRepo{},
 			RolePermissionRepo: &mockRolePermissionRepo{},
-			UserRepo: &mockUserRepo{
-				findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+			Actors: &mockActorReader{
+				findActorFn: func(uuid.UUID) (*shared.ActorRef, error) {
 					return roleActorUser(tenantID), nil
 				},
 			},
@@ -748,8 +743,8 @@ func TestRoleService_Update(t *testing.T) {
 			},
 			PermissionRepo:     &mockPermissionRepo{},
 			RolePermissionRepo: &mockRolePermissionRepo{},
-			UserRepo: &mockUserRepo{
-				findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+			Actors: &mockActorReader{
+				findActorFn: func(uuid.UUID) (*shared.ActorRef, error) {
 					return roleActorUser(tenantID), nil
 				},
 			},
@@ -776,8 +771,8 @@ func TestRoleService_Update(t *testing.T) {
 			},
 			PermissionRepo:     &mockPermissionRepo{},
 			RolePermissionRepo: &mockRolePermissionRepo{},
-			UserRepo: &mockUserRepo{
-				findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+			Actors: &mockActorReader{
+				findActorFn: func(uuid.UUID) (*shared.ActorRef, error) {
 					return roleActorUser(tenantID), nil
 				},
 			},
@@ -809,7 +804,7 @@ func TestRoleService_SetStatusByUUID(t *testing.T) {
 			},
 			PermissionRepo:     &mockPermissionRepo{},
 			RolePermissionRepo: &mockRolePermissionRepo{},
-			UserRepo:           &mockUserRepo{},
+			Actors:             &mockActorReader{},
 			TenantRepo:         &mockTenantRepo{},
 		})
 		_, err := svc.SetStatusByUUID(context.Background(), roleUUID, tenantID, shared.StatusInactive, actorUUID)
@@ -830,7 +825,7 @@ func TestRoleService_SetStatusByUUID(t *testing.T) {
 			},
 			PermissionRepo:     &mockPermissionRepo{},
 			RolePermissionRepo: &mockRolePermissionRepo{},
-			UserRepo:           &mockUserRepo{},
+			Actors:             &mockActorReader{},
 			TenantRepo:         &mockTenantRepo{},
 		})
 		_, err := svc.SetStatusByUUID(context.Background(), roleUUID, tenantID, shared.StatusInactive, actorUUID)
@@ -850,7 +845,7 @@ func TestRoleService_SetStatusByUUID(t *testing.T) {
 			},
 			PermissionRepo:     &mockPermissionRepo{},
 			RolePermissionRepo: &mockRolePermissionRepo{},
-			UserRepo:           &mockUserRepo{},
+			Actors:             &mockActorReader{},
 			TenantRepo:         &mockTenantRepo{},
 		})
 		_, err := svc.SetStatusByUUID(context.Background(), roleUUID, tenantID, shared.StatusInactive, actorUUID)
@@ -871,8 +866,8 @@ func TestRoleService_SetStatusByUUID(t *testing.T) {
 			},
 			PermissionRepo:     &mockPermissionRepo{},
 			RolePermissionRepo: &mockRolePermissionRepo{},
-			UserRepo: &mockUserRepo{
-				findByUUIDFn: func(_ any, _ ...string) (*User, error) { return nil, nil },
+			Actors: &mockActorReader{
+				findActorFn: func(uuid.UUID) (*shared.ActorRef, error) { return nil, nil },
 			},
 			TenantRepo: &mockTenantRepo{},
 		})
@@ -894,8 +889,8 @@ func TestRoleService_SetStatusByUUID(t *testing.T) {
 			},
 			PermissionRepo:     &mockPermissionRepo{},
 			RolePermissionRepo: &mockRolePermissionRepo{},
-			UserRepo: &mockUserRepo{
-				findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+			Actors: &mockActorReader{
+				findActorFn: func(uuid.UUID) (*shared.ActorRef, error) {
 					return roleActorNoIdentities(), nil
 				},
 			},
@@ -920,8 +915,8 @@ func TestRoleService_SetStatusByUUID(t *testing.T) {
 			},
 			PermissionRepo:     &mockPermissionRepo{},
 			RolePermissionRepo: &mockRolePermissionRepo{},
-			UserRepo: &mockUserRepo{
-				findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+			Actors: &mockActorReader{
+				findActorFn: func(uuid.UUID) (*shared.ActorRef, error) {
 					return roleActorUser(tenantID), nil
 				},
 			},
@@ -949,8 +944,8 @@ func TestRoleService_SetStatusByUUID(t *testing.T) {
 			},
 			PermissionRepo:     &mockPermissionRepo{},
 			RolePermissionRepo: &mockRolePermissionRepo{},
-			UserRepo: &mockUserRepo{
-				findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+			Actors: &mockActorReader{
+				findActorFn: func(uuid.UUID) (*shared.ActorRef, error) {
 					return roleActorUser(tenantID), nil
 				},
 			},
@@ -975,8 +970,8 @@ func TestRoleService_SetStatusByUUID(t *testing.T) {
 			},
 			PermissionRepo:     &mockPermissionRepo{},
 			RolePermissionRepo: &mockRolePermissionRepo{},
-			UserRepo: &mockUserRepo{
-				findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+			Actors: &mockActorReader{
+				findActorFn: func(uuid.UUID) (*shared.ActorRef, error) {
 					return roleActorUser(tenantID), nil
 				},
 			},
@@ -1006,7 +1001,7 @@ func TestRoleService_DeleteByUUID(t *testing.T) {
 	t.Run("role not found → error", func(t *testing.T) {
 		svc := newRoleService(&mockRoleRepo{
 			findByUUIDFn: func(_ any, _ ...string) (*Role, error) { return nil, nil },
-		}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockUserRepo{}, &mockTenantRepo{})
+		}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockActorReader{}, &mockTenantRepo{})
 		_, err := svc.DeleteByUUID(context.Background(), roleUUID, tenantID, actorUUID)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "role not found")
@@ -1017,7 +1012,7 @@ func TestRoleService_DeleteByUUID(t *testing.T) {
 			findByUUIDFn: func(_ any, _ ...string) (*Role, error) {
 				return nil, errors.New("db error")
 			},
-		}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockUserRepo{}, &mockTenantRepo{})
+		}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockActorReader{}, &mockTenantRepo{})
 		_, err := svc.DeleteByUUID(context.Background(), roleUUID, tenantID, actorUUID)
 		require.Error(t, err)
 	})
@@ -1027,7 +1022,7 @@ func TestRoleService_DeleteByUUID(t *testing.T) {
 			findByUUIDFn: func(_ any, _ ...string) (*Role, error) {
 				return newRole(1, "admin", 99), nil
 			},
-		}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockUserRepo{}, &mockTenantRepo{})
+		}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockActorReader{}, &mockTenantRepo{})
 		_, err := svc.DeleteByUUID(context.Background(), roleUUID, tenantID, actorUUID)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "not found")
@@ -1038,8 +1033,8 @@ func TestRoleService_DeleteByUUID(t *testing.T) {
 			findByUUIDFn: func(_ any, _ ...string) (*Role, error) {
 				return newRole(1, "admin", tenantID), nil
 			},
-		}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockUserRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*User, error) { return nil, nil },
+		}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockActorReader{
+			findActorFn: func(uuid.UUID) (*shared.ActorRef, error) { return nil, nil },
 		}, &mockTenantRepo{})
 		_, err := svc.DeleteByUUID(context.Background(), roleUUID, tenantID, actorUUID)
 		require.Error(t, err)
@@ -1051,8 +1046,8 @@ func TestRoleService_DeleteByUUID(t *testing.T) {
 			findByUUIDFn: func(_ any, _ ...string) (*Role, error) {
 				return newRole(1, "admin", tenantID), nil
 			},
-		}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockUserRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+		}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockActorReader{
+			findActorFn: func(uuid.UUID) (*shared.ActorRef, error) {
 				return roleActorNoIdentities(), nil
 			},
 		}, &mockTenantRepo{})
@@ -1066,8 +1061,8 @@ func TestRoleService_DeleteByUUID(t *testing.T) {
 		r.IsSystem = true
 		svc := newRoleService(&mockRoleRepo{
 			findByUUIDFn: func(_ any, _ ...string) (*Role, error) { return r, nil },
-		}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockUserRepo{
-			findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+		}, &mockPermissionRepo{}, &mockRolePermissionRepo{}, &mockActorReader{
+			findActorFn: func(uuid.UUID) (*shared.ActorRef, error) {
 				return roleActorUser(tenantID), nil
 			},
 		}, &mockTenantRepo{})
@@ -1090,8 +1085,8 @@ func TestRoleService_DeleteByUUID(t *testing.T) {
 			},
 			PermissionRepo:     &mockPermissionRepo{},
 			RolePermissionRepo: &mockRolePermissionRepo{},
-			UserRepo: &mockUserRepo{
-				findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+			Actors: &mockActorReader{
+				findActorFn: func(uuid.UUID) (*shared.ActorRef, error) {
 					return roleActorUser(tenantID), nil
 				},
 			},
@@ -1115,8 +1110,8 @@ func TestRoleService_DeleteByUUID(t *testing.T) {
 			},
 			PermissionRepo:     &mockPermissionRepo{},
 			RolePermissionRepo: &mockRolePermissionRepo{},
-			UserRepo: &mockUserRepo{
-				findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+			Actors: &mockActorReader{
+				findActorFn: func(uuid.UUID) (*shared.ActorRef, error) {
 					return roleActorUser(tenantID), nil
 				},
 			},
@@ -1139,8 +1134,8 @@ func TestRoleService_InvalidatorErrors(t *testing.T) {
 			RoleRepo:           roleRepo,
 			PermissionRepo:     permRepo,
 			RolePermissionRepo: rpRepo,
-			UserRepo: &mockUserRepo{
-				findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+			Actors: &mockActorReader{
+				findActorFn: func(uuid.UUID) (*shared.ActorRef, error) {
 					return roleActorUser(tenantID), nil
 				},
 			},
@@ -1283,8 +1278,8 @@ func TestRoleService_RolePermissionIdempotency(t *testing.T) {
 					return &RolePermission{RoleID: role.RoleID, PermissionID: permission.PermissionID}, nil
 				},
 			},
-			UserRepo: &mockUserRepo{
-				findByUUIDFn: func(any, ...string) (*User, error) {
+			Actors: &mockActorReader{
+				findActorFn: func(uuid.UUID) (*shared.ActorRef, error) {
 					return roleActorUser(tenantID), nil
 				},
 			},
@@ -1315,8 +1310,8 @@ func TestRoleService_RolePermissionIdempotency(t *testing.T) {
 				},
 			},
 			RolePermissionRepo: &mockRolePermissionRepo{},
-			UserRepo: &mockUserRepo{
-				findByUUIDFn: func(any, ...string) (*User, error) {
+			Actors: &mockActorReader{
+				findActorFn: func(uuid.UUID) (*shared.ActorRef, error) {
 					return roleActorUser(tenantID), nil
 				},
 			},
@@ -1361,8 +1356,8 @@ func TestRoleService_RolePermissionResponseRefreshErrors(t *testing.T) {
 				},
 			},
 			RolePermissionRepo: &mockRolePermissionRepo{},
-			UserRepo: &mockUserRepo{
-				findByUUIDFn: func(any, ...string) (*User, error) {
+			Actors: &mockActorReader{
+				findActorFn: func(uuid.UUID) (*shared.ActorRef, error) {
 					return roleActorUser(tenantID), nil
 				},
 			},
@@ -1402,8 +1397,8 @@ func TestRoleService_RolePermissionResponseRefreshErrors(t *testing.T) {
 					return &RolePermission{RoleID: role.RoleID, PermissionID: permission.PermissionID}, nil
 				},
 			},
-			UserRepo: &mockUserRepo{
-				findByUUIDFn: func(any, ...string) (*User, error) {
+			Actors: &mockActorReader{
+				findActorFn: func(uuid.UUID) (*shared.ActorRef, error) {
 					return roleActorUser(tenantID), nil
 				},
 			},
@@ -1440,8 +1435,8 @@ func TestRoleService_RolePermissionTenantMismatch(t *testing.T) {
 				},
 			},
 			RolePermissionRepo: &mockRolePermissionRepo{},
-			UserRepo: &mockUserRepo{
-				findByUUIDFn: func(any, ...string) (*User, error) {
+			Actors: &mockActorReader{
+				findActorFn: func(uuid.UUID) (*shared.ActorRef, error) {
 					return roleActorUser(tenantID), nil
 				},
 			},
@@ -1471,8 +1466,8 @@ func TestRoleService_RolePermissionTenantMismatch(t *testing.T) {
 				},
 			},
 			RolePermissionRepo: &mockRolePermissionRepo{},
-			UserRepo: &mockUserRepo{
-				findByUUIDFn: func(any, ...string) (*User, error) {
+			Actors: &mockActorReader{
+				findActorFn: func(uuid.UUID) (*shared.ActorRef, error) {
 					return roleActorUser(tenantID), nil
 				},
 			},
@@ -1493,29 +1488,25 @@ func TestValidateTenantAccess(t *testing.T) {
 
 	tests := []struct {
 		name    string
-		actor   *User
+		actor   *shared.ActorRef
 		target  *Tenant
 		wantErr string
 	}{
 		{name: "nil actor", actor: nil, target: target, wantErr: "actor user not found"},
 		{name: "nil target", actor: roleActorUser(tenantID), target: nil, wantErr: "tenant not found"},
-		{name: "no identities", actor: &User{UserID: 1}, target: target, wantErr: "no identities"},
+		{name: "no identities", actor: &shared.ActorRef{UserID: 1}, target: target, wantErr: "no identities"},
 		{name: "same tenant", actor: roleActorUser(tenantID), target: target},
 		{
 			// Lockdown: a system-tenant identity does NOT grant cross-tenant
 			// access here. The system override is confined to the tenant package.
-			name: "system tenant identity denied cross-tenant",
-			actor: &User{UserID: 1, UserIdentities: []UserIdentity{
-				{TenantID: 99, Tenant: &Tenant{TenantID: 99, IsSystem: true}},
-			}},
+			name:    "system tenant identity denied cross-tenant",
+			actor:   &shared.ActorRef{UserID: 1, TenantIDs: []int64{99}},
 			target:  target,
 			wantErr: "tenant access denied",
 		},
 		{
-			name: "denied",
-			actor: &User{UserID: 1, UserIdentities: []UserIdentity{
-				{TenantID: 99, Tenant: &Tenant{TenantID: 99}},
-			}},
+			name:    "denied",
+			actor:   &shared.ActorRef{UserID: 1, TenantIDs: []int64{99}},
 			target:  target,
 			wantErr: "tenant access denied",
 		},
@@ -1556,7 +1547,7 @@ func TestRoleService_AddRolePermissions(t *testing.T) {
 			},
 			PermissionRepo:     &mockPermissionRepo{},
 			RolePermissionRepo: &mockRolePermissionRepo{},
-			UserRepo:           &mockUserRepo{},
+			Actors:             &mockActorReader{},
 			TenantRepo:         &mockTenantRepo{},
 		})
 		_, err := svc.AddRolePermissions(context.Background(), roleUUID, tenantID, []uuid.UUID{permUUID1}, UserActor(actorUUID))
@@ -1577,7 +1568,7 @@ func TestRoleService_AddRolePermissions(t *testing.T) {
 			},
 			PermissionRepo:     &mockPermissionRepo{},
 			RolePermissionRepo: &mockRolePermissionRepo{},
-			UserRepo:           &mockUserRepo{},
+			Actors:             &mockActorReader{},
 			TenantRepo:         &mockTenantRepo{},
 		})
 		_, err := svc.AddRolePermissions(context.Background(), roleUUID, tenantID, []uuid.UUID{permUUID1}, UserActor(actorUUID))
@@ -1598,8 +1589,8 @@ func TestRoleService_AddRolePermissions(t *testing.T) {
 			},
 			PermissionRepo:     &mockPermissionRepo{},
 			RolePermissionRepo: &mockRolePermissionRepo{},
-			UserRepo: &mockUserRepo{
-				findByUUIDFn: func(_ any, _ ...string) (*User, error) { return nil, nil },
+			Actors: &mockActorReader{
+				findActorFn: func(uuid.UUID) (*shared.ActorRef, error) { return nil, nil },
 			},
 			TenantRepo: &mockTenantRepo{},
 		})
@@ -1621,8 +1612,8 @@ func TestRoleService_AddRolePermissions(t *testing.T) {
 			},
 			PermissionRepo:     &mockPermissionRepo{},
 			RolePermissionRepo: &mockRolePermissionRepo{},
-			UserRepo: &mockUserRepo{
-				findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+			Actors: &mockActorReader{
+				findActorFn: func(uuid.UUID) (*shared.ActorRef, error) {
 					return roleActorNoIdentities(), nil
 				},
 			},
@@ -1646,8 +1637,8 @@ func TestRoleService_AddRolePermissions(t *testing.T) {
 			},
 			PermissionRepo:     &mockPermissionRepo{},
 			RolePermissionRepo: &mockRolePermissionRepo{},
-			UserRepo: &mockUserRepo{
-				findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+			Actors: &mockActorReader{
+				findActorFn: func(uuid.UUID) (*shared.ActorRef, error) {
 					return roleActorUser(tenantID), nil
 				},
 			},
@@ -1675,8 +1666,8 @@ func TestRoleService_AddRolePermissions(t *testing.T) {
 				},
 			},
 			RolePermissionRepo: &mockRolePermissionRepo{},
-			UserRepo: &mockUserRepo{
-				findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+			Actors: &mockActorReader{
+				findActorFn: func(uuid.UUID) (*shared.ActorRef, error) {
 					return roleActorUser(tenantID), nil
 				},
 			},
@@ -1704,8 +1695,8 @@ func TestRoleService_AddRolePermissions(t *testing.T) {
 				},
 			},
 			RolePermissionRepo: &mockRolePermissionRepo{},
-			UserRepo: &mockUserRepo{
-				findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+			Actors: &mockActorReader{
+				findActorFn: func(uuid.UUID) (*shared.ActorRef, error) {
 					return roleActorUser(tenantID), nil
 				},
 			},
@@ -1737,8 +1728,8 @@ func TestRoleService_AddRolePermissions(t *testing.T) {
 					return nil, errors.New("check error")
 				},
 			},
-			UserRepo: &mockUserRepo{
-				findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+			Actors: &mockActorReader{
+				findActorFn: func(uuid.UUID) (*shared.ActorRef, error) {
 					return roleActorUser(tenantID), nil
 				},
 			},
@@ -1770,8 +1761,8 @@ func TestRoleService_AddRolePermissions(t *testing.T) {
 					return nil, errors.New("create rp error")
 				},
 			},
-			UserRepo: &mockUserRepo{
-				findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+			Actors: &mockActorReader{
+				findActorFn: func(uuid.UUID) (*shared.ActorRef, error) {
 					return roleActorUser(tenantID), nil
 				},
 			},
@@ -1811,8 +1802,8 @@ func TestRoleService_AddRolePermissions(t *testing.T) {
 					return &RolePermission{RolePermissionID: 1}, nil // already exists
 				},
 			},
-			UserRepo: &mockUserRepo{
-				findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+			Actors: &mockActorReader{
+				findActorFn: func(uuid.UUID) (*shared.ActorRef, error) {
 					return roleActorUser(tenantID), nil
 				},
 			},
@@ -1849,8 +1840,8 @@ func TestRoleService_AddRolePermissions(t *testing.T) {
 					return &RolePermission{RolePermissionID: 1}, nil
 				},
 			},
-			UserRepo: &mockUserRepo{
-				findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+			Actors: &mockActorReader{
+				findActorFn: func(uuid.UUID) (*shared.ActorRef, error) {
 					return roleActorUser(tenantID), nil
 				},
 			},
@@ -1885,8 +1876,8 @@ func TestRoleService_AddRolePermissions(t *testing.T) {
 				},
 			},
 			RolePermissionRepo: &mockRolePermissionRepo{},
-			UserRepo: &mockUserRepo{
-				findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+			Actors: &mockActorReader{
+				findActorFn: func(uuid.UUID) (*shared.ActorRef, error) {
 					return roleActorUser(tenantID), nil
 				},
 			},
@@ -1912,7 +1903,7 @@ func TestRoleService_AddRolePermissions(t *testing.T) {
 			},
 			PermissionRepo:     &mockPermissionRepo{},
 			RolePermissionRepo: &mockRolePermissionRepo{},
-			UserRepo:           &mockUserRepo{},
+			Actors:             &mockActorReader{},
 			TenantRepo:         &mockTenantRepo{},
 		})
 		_, err := svc.AddRolePermissions(context.Background(), roleUUID, tenantID, []uuid.UUID{permUUID1}, UserActor(actorUUID))
@@ -1941,7 +1932,7 @@ func TestRoleService_RemoveRolePermissions(t *testing.T) {
 			},
 			PermissionRepo:     &mockPermissionRepo{},
 			RolePermissionRepo: &mockRolePermissionRepo{},
-			UserRepo:           &mockUserRepo{},
+			Actors:             &mockActorReader{},
 			TenantRepo:         &mockTenantRepo{},
 		})
 		_, err := svc.RemoveRolePermissions(context.Background(), roleUUID, tenantID, permUUID, UserActor(actorUUID))
@@ -1962,7 +1953,7 @@ func TestRoleService_RemoveRolePermissions(t *testing.T) {
 			},
 			PermissionRepo:     &mockPermissionRepo{},
 			RolePermissionRepo: &mockRolePermissionRepo{},
-			UserRepo:           &mockUserRepo{},
+			Actors:             &mockActorReader{},
 			TenantRepo:         &mockTenantRepo{},
 		})
 		_, err := svc.RemoveRolePermissions(context.Background(), roleUUID, tenantID, permUUID, UserActor(actorUUID))
@@ -1983,8 +1974,8 @@ func TestRoleService_RemoveRolePermissions(t *testing.T) {
 			},
 			PermissionRepo:     &mockPermissionRepo{},
 			RolePermissionRepo: &mockRolePermissionRepo{},
-			UserRepo: &mockUserRepo{
-				findByUUIDFn: func(_ any, _ ...string) (*User, error) { return nil, nil },
+			Actors: &mockActorReader{
+				findActorFn: func(uuid.UUID) (*shared.ActorRef, error) { return nil, nil },
 			},
 			TenantRepo: &mockTenantRepo{},
 		})
@@ -2006,8 +1997,8 @@ func TestRoleService_RemoveRolePermissions(t *testing.T) {
 			},
 			PermissionRepo:     &mockPermissionRepo{},
 			RolePermissionRepo: &mockRolePermissionRepo{},
-			UserRepo: &mockUserRepo{
-				findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+			Actors: &mockActorReader{
+				findActorFn: func(uuid.UUID) (*shared.ActorRef, error) {
 					return roleActorNoIdentities(), nil
 				},
 			},
@@ -2031,8 +2022,8 @@ func TestRoleService_RemoveRolePermissions(t *testing.T) {
 			},
 			PermissionRepo:     &mockPermissionRepo{},
 			RolePermissionRepo: &mockRolePermissionRepo{},
-			UserRepo: &mockUserRepo{
-				findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+			Actors: &mockActorReader{
+				findActorFn: func(uuid.UUID) (*shared.ActorRef, error) {
 					return roleActorUser(tenantID), nil
 				},
 			},
@@ -2060,8 +2051,8 @@ func TestRoleService_RemoveRolePermissions(t *testing.T) {
 				},
 			},
 			RolePermissionRepo: &mockRolePermissionRepo{},
-			UserRepo: &mockUserRepo{
-				findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+			Actors: &mockActorReader{
+				findActorFn: func(uuid.UUID) (*shared.ActorRef, error) {
 					return roleActorUser(tenantID), nil
 				},
 			},
@@ -2087,8 +2078,8 @@ func TestRoleService_RemoveRolePermissions(t *testing.T) {
 				findByUUIDFn: func(_ any, _ ...string) (*Permission, error) { return nil, nil },
 			},
 			RolePermissionRepo: &mockRolePermissionRepo{},
-			UserRepo: &mockUserRepo{
-				findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+			Actors: &mockActorReader{
+				findActorFn: func(uuid.UUID) (*shared.ActorRef, error) {
 					return roleActorUser(tenantID), nil
 				},
 			},
@@ -2120,8 +2111,8 @@ func TestRoleService_RemoveRolePermissions(t *testing.T) {
 					return nil, errors.New("rp error")
 				},
 			},
-			UserRepo: &mockUserRepo{
-				findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+			Actors: &mockActorReader{
+				findActorFn: func(uuid.UUID) (*shared.ActorRef, error) {
 					return roleActorUser(tenantID), nil
 				},
 			},
@@ -2154,8 +2145,8 @@ func TestRoleService_RemoveRolePermissions(t *testing.T) {
 				},
 			},
 			RolePermissionRepo: &mockRolePermissionRepo{},
-			UserRepo: &mockUserRepo{
-				findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+			Actors: &mockActorReader{
+				findActorFn: func(uuid.UUID) (*shared.ActorRef, error) {
 					return roleActorUser(tenantID), nil
 				},
 			},
@@ -2188,8 +2179,8 @@ func TestRoleService_RemoveRolePermissions(t *testing.T) {
 				},
 			},
 			RolePermissionRepo: &mockRolePermissionRepo{},
-			UserRepo: &mockUserRepo{
-				findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+			Actors: &mockActorReader{
+				findActorFn: func(uuid.UUID) (*shared.ActorRef, error) {
 					return roleActorUser(tenantID), nil
 				},
 			},
@@ -2224,8 +2215,8 @@ func TestRoleService_RemoveRolePermissions(t *testing.T) {
 					return errors.New("remove error")
 				},
 			},
-			UserRepo: &mockUserRepo{
-				findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+			Actors: &mockActorReader{
+				findActorFn: func(uuid.UUID) (*shared.ActorRef, error) {
 					return roleActorUser(tenantID), nil
 				},
 			},
@@ -2262,8 +2253,8 @@ func TestRoleService_RemoveRolePermissions(t *testing.T) {
 					return &RolePermission{RolePermissionID: 1}, nil
 				},
 			},
-			UserRepo: &mockUserRepo{
-				findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+			Actors: &mockActorReader{
+				findActorFn: func(uuid.UUID) (*shared.ActorRef, error) {
 					return roleActorUser(tenantID), nil
 				},
 			},
@@ -2300,8 +2291,8 @@ func TestRoleService_RemoveRolePermissions(t *testing.T) {
 					return &RolePermission{RolePermissionID: 1}, nil
 				},
 			},
-			UserRepo: &mockUserRepo{
-				findByUUIDFn: func(_ any, _ ...string) (*User, error) {
+			Actors: &mockActorReader{
+				findActorFn: func(uuid.UUID) (*shared.ActorRef, error) {
 					return roleActorUser(tenantID), nil
 				},
 			},
@@ -2325,7 +2316,7 @@ func TestRoleService_RemoveRolePermissions(t *testing.T) {
 			},
 			PermissionRepo:     &mockPermissionRepo{},
 			RolePermissionRepo: &mockRolePermissionRepo{},
-			UserRepo:           &mockUserRepo{},
+			Actors:             &mockActorReader{},
 			TenantRepo:         &mockTenantRepo{},
 		})
 		_, err := svc.RemoveRolePermissions(context.Background(), roleUUID, tenantID, permUUID, UserActor(actorUUID))
@@ -2395,8 +2386,8 @@ func TestRoleService_AddRolePermissions_PrivilegeEscalation(t *testing.T) {
 				},
 			},
 			RolePermissionRepo: &mockRolePermissionRepo{},
-			UserRepo: &mockUserRepo{
-				findByUUIDFn: func(any, ...string) (*User, error) { return roleActorUser(tenantID), nil },
+			Actors: &mockActorReader{
+				findActorFn: func(uuid.UUID) (*shared.ActorRef, error) { return roleActorUser(tenantID), nil },
 				effectivePermissionsFn: func(int64, int64) ([]shared.PermissionRef, error) {
 					return held, nil
 				},
@@ -2435,8 +2426,8 @@ func TestRoleService_AddRolePermissions_PrivilegeEscalation(t *testing.T) {
 				},
 			},
 			RolePermissionRepo: &mockRolePermissionRepo{},
-			UserRepo: &mockUserRepo{
-				findByUUIDFn: func(any, ...string) (*User, error) { return roleActorUser(tenantID), nil },
+			Actors: &mockActorReader{
+				findActorFn: func(uuid.UUID) (*shared.ActorRef, error) { return roleActorUser(tenantID), nil },
 				effectivePermissionNamesFn: func(int64, int64) ([]string, error) {
 					return nil, errors.New("db down")
 				},

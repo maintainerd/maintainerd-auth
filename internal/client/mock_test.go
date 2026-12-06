@@ -399,26 +399,13 @@ func (m *mockIdentityProviderRepo) FindByUUID(_ context.Context, id any, p ...st
 	return nil, nil
 }
 
-type mockTenantRepo struct {
-	mockBaseRepo[Tenant]
-	findByUUIDFn func(any, ...string) (*Tenant, error)
+type mockActorReader struct {
+	findActorFn func(uuid.UUID) (*shared.ActorRef, error)
 }
 
-func (m *mockTenantRepo) FindByUUID(_ context.Context, id any, p ...string) (*Tenant, error) {
-	if m.findByUUIDFn != nil {
-		return m.findByUUIDFn(id, p...)
-	}
-	return nil, nil
-}
-
-type mockUserRepo struct {
-	mockBaseRepo[User]
-	findByUUIDFn func(any, ...string) (*User, error)
-}
-
-func (m *mockUserRepo) FindByUUID(_ context.Context, id any, p ...string) (*User, error) {
-	if m.findByUUIDFn != nil {
-		return m.findByUUIDFn(id, p...)
+func (m *mockActorReader) FindActor(_ context.Context, id uuid.UUID) (*shared.ActorRef, error) {
+	if m.findActorFn != nil {
+		return m.findActorFn(id)
 	}
 	return nil, nil
 }
@@ -832,10 +819,10 @@ func withGrantAuthority(svc ClientService, repo GrantAuthorityRepository) Client
 // buildConnSvc builds a ClientService for the identity-provider-connection tests.
 // The connection repo is constructed internally over gormDB, so connection
 // operations are driven through the supplied sqlmock.
-func buildConnSvc(gormDB *gorm.DB, clientRepo *mockClientRepo, idpRepo *mockIdentityProviderRepo, userRepo *mockUserRepo) ClientService {
+func buildConnSvc(gormDB *gorm.DB, clientRepo *mockClientRepo, idpRepo *mockIdentityProviderRepo, userRepo *mockActorReader) ClientService {
 	return newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, idpRepo,
 		&mockPermissionRepo{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleRepo{},
-		&mockAPIRepo{}, userRepo, &mockTenantRepo{}, nil, nil)
+		&mockAPIRepo{}, userRepo, nil, nil)
 }
 
 // namedRefs turns the names a test says the actor holds into rows with ID 0.

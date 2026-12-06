@@ -38,7 +38,7 @@ func TestClientService_RotateSecret_EnforcesGracePeriodCap(t *testing.T) {
 		}
 		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
 			&mockPermissionRepo{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleRepo{},
-			&mockAPIRepo{}, actorUserRepo(tenantID), &mockTenantRepo{}, nil, nil)
+			&mockAPIRepo{}, actorReader(tenantID), nil, nil)
 		_, err := svc.RotateSecret(context.Background(), cUUID, tenantID, actorUUID, hours)
 		return err
 	}
@@ -69,7 +69,7 @@ func TestClientService_RotateSecret_EnforcesGracePeriodCap(t *testing.T) {
 		}
 		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
 			&mockPermissionRepo{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleRepo{},
-			&mockAPIRepo{}, actorUserRepo(tenantID), &mockTenantRepo{}, nil, nil)
+			&mockAPIRepo{}, actorReader(tenantID), nil, nil)
 		secret, err := svc.RotateSecret(context.Background(), cUUID, tenantID, actorUUID, maxSecretGracePeriodHours)
 		require.NoError(t, err)
 		assert.NotEmpty(t, secret)
@@ -105,7 +105,7 @@ func TestClientService_RotateSecret_EncryptedCopyOnlyForClientSecretJWT(t *testi
 		}
 		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
 			&mockPermissionRepo{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleRepo{},
-			&mockAPIRepo{}, actorUserRepo(tenantID), &mockTenantRepo{}, nil, nil)
+			&mockAPIRepo{}, actorReader(tenantID), nil, nil)
 		_, err := svc.RotateSecret(context.Background(), cUUID, tenantID, actorUUID, 0)
 		require.NoError(t, err)
 		require.NotNil(t, saved)
@@ -250,7 +250,7 @@ func TestClientService_Create_NeverMarksTheClientDefault(t *testing.T) {
 	}
 	svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, idpRepo,
 		&mockPermissionRepo{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleRepo{},
-		&mockAPIRepo{}, actorUserRepo(tenantID), &mockTenantRepo{}, nil, nil)
+		&mockAPIRepo{}, actorReader(tenantID), nil, nil)
 
 	_, err := svc.Create(context.Background(), tenantID, "app", "App", "public", "example.com",
 		nil, "active", uuid.New().String(), nil, true, nil, nil, nil, nil, UserActor(actorUUID), nil)
@@ -287,7 +287,7 @@ func TestClientService_Update_DoesNotPromoteToDefault(t *testing.T) {
 	}
 	svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
 		&mockPermissionRepo{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleRepo{},
-		&mockAPIRepo{}, actorUserRepo(tenantID), &mockTenantRepo{}, nil, nil)
+		&mockAPIRepo{}, actorReader(tenantID), nil, nil)
 
 	_, err := svc.Update(context.Background(), cUUID, tenantID, "app", "App", "spa", "example.com",
 		nil, "active", nil, nil, nil, nil, nil, nil, nil, UserActor(actorUUID), nil, nil)
@@ -399,7 +399,7 @@ func TestClientService_MutationsReadTheClientUnderARowLock(t *testing.T) {
 		mock.ExpectRollback()
 		return newTestClientService(gormDB, repo, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
 			&mockPermissionRepo{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleRepo{},
-			&mockAPIRepo{}, actorUserRepo(tenantID), &mockTenantRepo{}, nil, nil)
+			&mockAPIRepo{}, actorReader(tenantID), nil, nil)
 	}
 	notFound := func(uuid.UUID, int64) (*Client, error) { return nil, nil }
 

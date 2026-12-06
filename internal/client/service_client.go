@@ -273,8 +273,7 @@ type clientService struct {
 	clientRoleRepo             ClientRoleRepository
 	apiRepo                    APIRepository
 	roleRepo                   RoleRepository
-	userRepo                   UserRepository
-	tenantRepo                 TenantRepository
+	actors                     ActorReader
 	// grantAuthorityRepo backs assertClientGrantWithinActorAuthority. A client's
 	// roles and API permissions become an M2M access token's permissions, so
 	// every grant path has to be able to ask what the actor already holds.
@@ -313,8 +312,7 @@ type ClientServiceDeps struct {
 	ClientRoleRepo       ClientRoleRepository
 	RoleRepo             RoleRepository
 	APIRepo              APIRepository
-	UserRepo             UserRepository
-	TenantRepo           TenantRepository
+	Actors               ActorReader
 	AuthEvents           authevent.AuthEventService
 	EventService         event.EventService
 	CacheInvalidator     cache.Invalidator
@@ -341,8 +339,7 @@ func NewClientService(d ClientServiceDeps) (ClientService, error) {
 		clientRoleRepo:             d.ClientRoleRepo,
 		roleRepo:                   d.RoleRepo,
 		apiRepo:                    d.APIRepo,
-		userRepo:                   d.UserRepo,
-		tenantRepo:                 d.TenantRepo,
+		actors:                     d.Actors,
 		cacheInvalidator:           d.CacheInvalidator,
 		authEventService:           authevent.OrNoop(d.AuthEvents),
 		eventService:               d.EventService,
@@ -514,7 +511,7 @@ func (s *clientService) Create(ctx context.Context, tenantID int64, name string,
 		// (defense in depth), so a future transport cannot forget the rule.
 		switch {
 		case actor.UserUUID != nil:
-			actorUser, err := s.userRepo.FindByUUID(txCtx, *actor.UserUUID, "UserIdentities.Tenant")
+			actorUser, err := s.actors.FindActor(txCtx, *actor.UserUUID)
 			if err != nil || actorUser == nil {
 				return apperror.NewNotFoundWithReason("actor user not found")
 			}
@@ -833,7 +830,7 @@ func (s *clientService) Update(ctx context.Context, ClientUUID uuid.UUID, tenant
 		// (defense in depth), so a future transport cannot forget the rule.
 		switch {
 		case actor.UserUUID != nil:
-			actorUser, err := s.userRepo.FindByUUID(txCtx, *actor.UserUUID, "UserIdentities.Tenant")
+			actorUser, err := s.actors.FindActor(txCtx, *actor.UserUUID)
 			if err != nil || actorUser == nil {
 				return apperror.NewNotFoundWithReason("actor user not found")
 			}
@@ -1023,7 +1020,7 @@ func (s *clientService) SetStatusByUUID(ctx context.Context, ClientUUID uuid.UUI
 		}
 
 		// Get actor user with tenant info
-		actorUser, err := s.userRepo.FindByUUID(txCtx, actorUserUUID, "UserIdentities.Tenant")
+		actorUser, err := s.actors.FindActor(txCtx, actorUserUUID)
 		if err != nil || actorUser == nil {
 			return apperror.NewNotFoundWithReason("actor user not found")
 		}
@@ -1108,7 +1105,7 @@ func (s *clientService) DeleteByUUID(ctx context.Context, ClientUUID uuid.UUID, 
 		}
 
 		// Get actor user with tenant info
-		actorUser, err := s.userRepo.FindByUUID(txCtx, actorUserUUID, "UserIdentities.Tenant")
+		actorUser, err := s.actors.FindActor(txCtx, actorUserUUID)
 		if err != nil || actorUser == nil {
 			return apperror.NewNotFoundWithReason("actor user not found")
 		}

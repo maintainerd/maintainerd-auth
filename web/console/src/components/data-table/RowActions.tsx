@@ -2,14 +2,14 @@ import { useState } from "react"
 import { useTranslation } from "react-i18next"
 import type { LucideIcon } from "lucide-react"
 import { MoreHorizontal, ChevronDown } from "lucide-react"
-import { Button } from "@/components/ui/button"
 import {
+  Button,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
+} from "@maintainerd/maintainerd-ui"
 import { ConfirmationDialog, DeleteConfirmationDialog } from "@/components/dialog"
 
 export interface RowActionConfirm {

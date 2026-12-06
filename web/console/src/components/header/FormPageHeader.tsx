@@ -7,9 +7,7 @@ import type { ReactNode } from "react"
 import { useNavigate } from "react-router-dom"
 import { ArrowLeft, Shield } from "lucide-react"
 import { useTranslation } from "react-i18next"
-import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
-import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Button, Badge, Alert, AlertDescription } from "@maintainerd/maintainerd-ui"
 
 interface FormPageHeaderProps {
   // Navigation

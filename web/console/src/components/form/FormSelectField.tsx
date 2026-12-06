@@ -7,15 +7,19 @@
  */
 
 import { useTranslation } from "react-i18next"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { cn } from "@/lib/utils"
-import { FieldShell } from "./FieldShell"
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  cn,
+  FieldShell,
   fieldControlProps,
   resolveFieldId,
   FIELD_INVALID_CONTROL_CLASS,
   type FieldShellOwnProps,
-} from "./fieldControl"
+} from "@maintainerd/maintainerd-ui"
 
 export interface SelectOption {
   value: string

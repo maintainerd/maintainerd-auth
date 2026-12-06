@@ -5,9 +5,10 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog"
-import { Button } from "@/components/ui/button"
-import { Alert, AlertDescription } from "@/components/ui/alert"
+  Button,
+  Alert,
+  AlertDescription,
+} from "@maintainerd/maintainerd-ui"
 import { AlertTriangle } from "lucide-react"
 import { useTranslation } from "react-i18next"
 

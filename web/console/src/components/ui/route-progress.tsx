@@ -2,7 +2,9 @@ import * as React from "react"
 
 import { useTranslation } from "react-i18next"
 
-import { cn } from "@/lib/utils"
+import { cn } from "@maintainerd/maintainerd-ui"
+
+// shortcut: @maintainerd/maintainerd-ui 0.1.0 ships this file untranslated and does not export it; import it from the package once a release exports it with a translatable label (UIX-210, UIX-111).
 
 /**
  * Loading tier 2, route (DESIGN-SYSTEM.md 5): a 2px indeterminate bar in the

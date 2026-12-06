@@ -1,7 +1,7 @@
 import { CircleAlert } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import type { FieldErrors, FieldValues } from "react-hook-form"
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { Alert, AlertDescription, AlertTitle } from "@maintainerd/maintainerd-ui"
 
 /** How many fields carry an error in a react-hook-form error tree (nested and array fields too). */
 function countFieldErrors(errors: object): number {

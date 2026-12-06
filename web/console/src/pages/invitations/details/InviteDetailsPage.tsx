@@ -2,14 +2,14 @@ import { useState } from "react"
 import { useParams, useNavigate } from "react-router-dom"
 import { useTranslation } from "react-i18next"
 import { Mail, Send, Ban, MoreVertical, Workflow, CalendarClock, CalendarDays, CheckCircle2 } from "lucide-react"
-import { Button } from "@/components/ui/button"
 import {
+  Button,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
+} from "@maintainerd/maintainerd-ui"
 import { ConfirmationDialog } from "@/components/dialog"
 import { DetailLayout, DetailHeaderCard, StatusBadge, type DetailAttribute } from "@/components/details"
 import { useInvite, useResendInvite, useRevokeInvite } from "@/hooks/useInvites"

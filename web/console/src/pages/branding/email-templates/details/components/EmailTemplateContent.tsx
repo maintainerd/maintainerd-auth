@@ -1,5 +1,11 @@
 import { useTranslation } from "react-i18next"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@maintainerd/maintainerd-ui"
 import { TemplateParametersCard } from "@/pages/branding/components/TemplateParametersCard"
 import type { EmailTemplate } from "@/services/api/email-templates/types"
 

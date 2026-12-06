@@ -1,14 +1,14 @@
 import { useState } from "react"
 import { useNavigate } from "react-router-dom"
 import { Building2, CalendarDays, Edit, Fingerprint, Hash, MoreVertical, User, Trash2, Play, Pause, Ban } from "lucide-react"
-import { Button } from "@/components/ui/button"
 import {
+  Button,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
+} from "@maintainerd/maintainerd-ui"
 import { useDeleteTenant, useUpdateTenantStatus } from "@/hooks/useTenants"
 import { useToast } from "@/hooks/useToast"
 import { useControlledMode } from "@/hooks/useSetup"

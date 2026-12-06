@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { Controller, useFormContext } from "react-hook-form"
 import { useTranslation } from "react-i18next"
-import { Separator } from "@/components/ui/separator"
+import { Separator } from "@maintainerd/maintainerd-ui"
 import { FormCheckboxField, FormInputField } from "@/components/form"
 import { FormFileUploadField, FormUrlField } from "@/components/inputs"
 import type { BrandingFormData } from "@/lib/validations"

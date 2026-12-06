@@ -1,6 +1,5 @@
 import { ExternalLink, Link2, ShieldAlert, TriangleAlert } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Button, Alert, AlertDescription } from "@maintainerd/maintainerd-ui"
 import { InformationCard } from "@/components/card"
 import { CopyableCode } from "@/components/inputs"
 import { useTenant } from "@/hooks/useTenant"

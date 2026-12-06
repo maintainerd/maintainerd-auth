@@ -1,9 +1,15 @@
 import { AlertCircle } from "lucide-react"
 import { useTranslation } from "react-i18next"
-import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Label } from "@/components/ui/label"
-import { Alert, AlertDescription } from "@/components/ui/alert"
+import {
+  Button,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  Label,
+  Alert,
+  AlertDescription,
+} from "@maintainerd/maintainerd-ui"
 import { CopyableCode } from "@/components/inputs"
 import { DetailsContainer } from "@/components/container"
 import { FormPageHeader } from "@/components/header"

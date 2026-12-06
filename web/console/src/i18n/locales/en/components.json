@@ -583,8 +583,6 @@
     }
   },
   "sidebarPrimitive": {
-    "title": "Sidebar",
-    "description": "Displays the mobile sidebar.",
     "toggle": "Toggle Sidebar"
   },
   "mfaMethods": {

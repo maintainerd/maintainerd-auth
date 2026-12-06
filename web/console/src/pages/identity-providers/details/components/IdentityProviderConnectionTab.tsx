@@ -1,7 +1,7 @@
 import { Info, KeyRound } from "lucide-react"
 import { InformationCard } from "@/components/card"
 import { CopyableCode } from "@/components/inputs"
-import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Alert, AlertDescription } from "@maintainerd/maintainerd-ui"
 import { getProviderConnectionSchema, PROVIDER_LABELS } from "@/components/provider-config"
 import type { IdentityProviderDetail } from "@/services/api/identity-providers/types"
 import { SamlServiceProviderCard } from "./SamlServiceProviderCard"

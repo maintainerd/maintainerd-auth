@@ -1,5 +1,5 @@
 import type { ColumnDef } from "@tanstack/react-table"
-import { Badge } from "@/components/ui/badge"
+import { Badge } from "@maintainerd/maintainerd-ui"
 import { Shield } from "lucide-react"
 import { RoleActions } from "./RoleActions"
 import { DataTableColumnHeader } from "@/components/data-table"

@@ -1,10 +1,7 @@
 import * as React from "react"
 import { useTranslation } from "react-i18next"
 import { NavMain } from "@/components/sidebar/NavMain"
-import {
-  Sidebar,
-  SidebarContent,
-} from "@/components/ui/sidebar"
+import { Sidebar, SidebarContent } from "@maintainerd/maintainerd-ui"
 import { data, translateNavSections } from "./constants"
 import { useCanAccess } from "@/hooks/useAccess"
 

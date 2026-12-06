@@ -3,7 +3,7 @@
  * Brand glyph + colour come from `providerBrand.ts`.
  */
 
-import { cn } from "@/lib/utils"
+import { cn } from "@maintainerd/maintainerd-ui"
 import { getProviderBrand } from "./providerBrand"
 
 export interface ProviderLogoProps {

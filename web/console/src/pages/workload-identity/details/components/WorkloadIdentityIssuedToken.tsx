@@ -1,5 +1,5 @@
 import { KeyRound } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
+import { Badge } from "@maintainerd/maintainerd-ui"
 import { InformationCard } from "@/components/card"
 import { InfoRow } from "./InfoRow"
 import type { WorkloadIdentityFederation } from "@/services/api/workload-identity/types"

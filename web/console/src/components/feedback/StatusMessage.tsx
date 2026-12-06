@@ -1,7 +1,6 @@
 import type { ReactNode } from "react"
 import type { LucideIcon } from "lucide-react"
-import { Card, CardContent } from "@/components/ui/card"
-import { cn } from "@/lib/utils"
+import { Card, CardContent, cn } from "@maintainerd/maintainerd-ui"
 
 const TONES = {
   neutral: "bg-muted text-muted-foreground",
@@ -18,7 +17,7 @@ const TONES = {
  *  - `shell`: a card inside a signed-in shell, so its navigation stays.
  * Both apps carry this same file.
  */
-// shortcut: an app copy; move to @maintainerd/maintainerd-ui with UIX-210.
+// shortcut: @maintainerd/maintainerd-ui 0.1.0 has no status message; both apps keep this copy until a release adds one (UIX-111).
 export function StatusMessage({
   icon: Icon,
   tone = "neutral",

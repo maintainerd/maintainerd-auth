@@ -1,7 +1,13 @@
 import DOMPurify from "dompurify"
 import { useMemo } from "react"
 import { useTranslation } from "react-i18next"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@maintainerd/maintainerd-ui"
 import type { EmailTemplate } from "@/services/api/email-templates/types"
 
 interface EmailTemplatePreviewProps {

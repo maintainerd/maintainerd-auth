@@ -3,21 +3,19 @@ import { useNavigate } from "react-router-dom"
 import { Search } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
-import { cn } from "@/lib/utils"
-import { Button } from "@/components/ui/button"
 import {
+  cn,
+  Button,
   Popover,
   PopoverContent,
   PopoverTrigger,
-} from "@/components/ui/popover"
-import {
   Command,
   CommandEmpty,
   CommandGroup,
   CommandInput,
   CommandItem,
   CommandList,
-} from "@/components/ui/command"
+} from "@maintainerd/maintainerd-ui"
 import featureIndex from "@/data/features.json"
 import { useCanAccess } from "@/hooks/useAccess"
 

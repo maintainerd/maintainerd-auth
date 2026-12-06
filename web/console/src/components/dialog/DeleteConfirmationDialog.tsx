@@ -6,10 +6,10 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
+  Button,
+  Input,
+  Label,
+} from "@maintainerd/maintainerd-ui"
 import { TriangleAlert } from "lucide-react"
 import { Trans, useTranslation } from "react-i18next"
 

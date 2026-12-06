@@ -1,17 +1,20 @@
 import { useTranslation } from "react-i18next"
 import type { ParseKeys } from "i18next"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
-import { Button } from "@/components/ui/button"
 import {
+  Avatar,
+  AvatarFallback,
+  AvatarImage,
+  Button,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
-import { SidebarTrigger } from "@/components/ui/sidebar"
-import { Badge } from "@/components/ui/badge"
+  Badge,
+  cn,
+  useSidebar,
+} from "@maintainerd/maintainerd-ui"
 import { FeatureSearch } from "@/components/navigation/FeatureSearch"
 import { CreateMenu } from "@/components/navigation/CreateMenu"
 import { useAuth } from "@/hooks/useAuth"
@@ -26,6 +29,7 @@ import {
   ExternalLink,
   HelpCircle,
   LogOut,
+  MenuIcon,
   Shield,
   MessageSquare,
   User,
@@ -36,6 +40,32 @@ const resourceLinks: { titleKey: ParseKeys; icon: typeof BookOpen; href: string 
   { titleKey: "components.topNav.resources.apiReference", icon: Code2, href: "#" },
   { titleKey: "components.topNav.resources.community", icon: MessageSquare, href: "#" },
 ]
+
+// shortcut: the package's SidebarTrigger hard-codes an English "Toggle Sidebar"
+// label; this is its markup with the translated one. Use the package's once a
+// release takes the label as a prop (UIX-210).
+function SidebarTrigger({ className, onClick, ...props }: React.ComponentProps<typeof Button>) {
+  const { t } = useTranslation()
+  const { toggleSidebar } = useSidebar()
+
+  return (
+    <Button
+      data-sidebar="trigger"
+      data-slot="sidebar-trigger"
+      variant="ghost"
+      size="icon"
+      className={cn("size-7", className)}
+      onClick={(event) => {
+        onClick?.(event)
+        toggleSidebar()
+      }}
+      {...props}
+    >
+      <MenuIcon />
+      <span className="sr-only">{t("components.sidebarPrimitive.toggle")}</span>
+    </Button>
+  )
+}
 
 export function AppTopNav() {
   const { t } = useTranslation()

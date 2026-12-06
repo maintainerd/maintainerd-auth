@@ -14,18 +14,23 @@
 import { useState } from "react"
 import { ChevronsUpDown } from "lucide-react"
 import { useTranslation } from "react-i18next"
-import { Field, FieldLabel, FieldDescription, FieldError } from "@/components/ui/field"
-import { Button } from "@/components/ui/button"
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import {
+  Field,
+  FieldLabel,
+  FieldDescription,
+  FieldError,
+  Button,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
   Command,
   CommandEmpty,
   CommandGroup,
   CommandInput,
   CommandItem,
   CommandList,
-} from "@/components/ui/command"
-import { cn } from "@/lib/utils"
+  cn,
+} from "@maintainerd/maintainerd-ui"
 
 export interface SearchableSelectOption {
   value: string

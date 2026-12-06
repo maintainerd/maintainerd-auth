@@ -3,9 +3,14 @@
  * A flexible checkbox field with label and error handling
  */
 
-import { Checkbox } from "@/components/ui/checkbox"
-import { Field, FieldLabel, FieldDescription, FieldError } from "@/components/ui/field"
-import { cn } from "@/lib/utils"
+import {
+  Checkbox,
+  Field,
+  FieldLabel,
+  FieldDescription,
+  FieldError,
+  cn,
+} from "@maintainerd/maintainerd-ui"
 
 export interface FormCheckboxFieldProps {
   label: string

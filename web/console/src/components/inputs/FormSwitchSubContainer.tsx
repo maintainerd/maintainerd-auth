@@ -10,7 +10,7 @@
  */
 
 import { FormSwitchField, type FormSwitchFieldProps } from "@/components/form"
-import { cn } from "@/lib/utils"
+import { cn } from "@maintainerd/maintainerd-ui"
 
 export type FormSwitchSubContainerProps = FormSwitchFieldProps
 

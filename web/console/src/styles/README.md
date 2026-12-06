@@ -1,25 +1,15 @@
 # Style And Theme Organization
 
-`index.css` owns global Tailwind/shadcn setup, base CSS variables, dark-mode
-fallback values, and browser-level defaults such as autofill and native color
-input rendering.
+The palette, base styles, runtime-branding rules and toast styles come from
+`@maintainerd/maintainerd-ui/styles.css`, imported by `src/index.css`. Do not
+copy them back into the app; change them in the package.
 
-`console-theme.css` owns runtime branding only. Keep selectors scoped under
-`html[data-console-theme="active"]` and group them by surface:
-
-- app shell and guard/auth pages
-- top panel and side navigation
-- buttons and page actions
-- tables, cards, and notices
-- forms, overlays, toggles, and option groups
-- listing cards, icon containers, and status badges
-
-`toast.css` maps react-toastify's CSS variables onto the design tokens (popover
-surface, semantic accents, 3px radius) and is a copy of `@maintainerd/maintainerd-ui`
-styles/toast.css; the container props come from `src/lib/toaster.ts`.
+The branding rules are scoped under `html[data-console-theme="active"]`.
+`consoleTheme.ts` sets that attribute and the tenant's `--md-*` values at
+runtime. The toast container props come from `src/lib/toaster.ts`.
 
 When adding a themeable component, prefer a stable `data-md-*` or
 `data-console-*` attribute on the component over styling Tailwind utility
-classes directly. Then add the token defaults in `themeTokens.ts`, map them in
-`consoleTheme.ts`, and wire backend seed defaults so new tenants receive the same
-configurable surface.
+classes directly. Add its rule to the package's `brand/*.css`, then add the
+token defaults in `themeTokens.ts`, map them in `consoleTheme.ts`, and wire
+backend seed defaults so new tenants receive the same configurable surface.

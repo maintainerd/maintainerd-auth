@@ -1,9 +1,16 @@
 import { useEffect, useState } from "react"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
+import {
+  Button,
+  Input,
+  Label,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@maintainerd/maintainerd-ui"
 import { FormSelectField } from "@/components/form"
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { useInviteTenantMember, useUpdateTenantMemberRole } from "@/hooks/useTenantMembers"
 import { useToast } from "@/hooks/useToast"
 import type { TenantMember } from "@/services/api/tenants/members"

@@ -4,10 +4,9 @@ import { useCanAccess } from "@/hooks/useAccess"
 import { ForbiddenState } from "@/components/details/ForbiddenState"
 import { AppSidebar } from "@/components/sidebar/AppSideBar"
 import { AppTopNav } from "@/components/navigation/AppTopNav"
-import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar"
+import { SidebarProvider, SidebarInset, cn } from "@maintainerd/maintainerd-ui"
 import { RouteProgress } from "@/components/ui/route-progress"
 import { StepUpProvider } from "@/components/stepup/StepUpProvider"
-import { cn } from "@/lib/utils"
 
 interface PrivateLayoutProps {
   fullWidth?: boolean

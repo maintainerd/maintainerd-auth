@@ -1,18 +1,18 @@
 import { useState, useEffect } from "react"
 import { Search, Plus, User } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Checkbox } from "@/components/ui/checkbox"
-import { FormSelectField } from "@/components/form"
 import {
+  Button,
+  Input,
+  Label,
+  Checkbox,
   Dialog,
   DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog"
+} from "@maintainerd/maintainerd-ui"
+import { FormSelectField } from "@/components/form"
 import { useAddTenantMember, useTenantMembers } from "@/hooks/useTenantMembers"
 import { useMembershipCandidates } from "@/hooks/useUsers"
 import { useToast } from "@/hooks/useToast"

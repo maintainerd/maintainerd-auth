@@ -1,4 +1,4 @@
-import { cn } from "@/lib/utils"
+import { cn } from "@maintainerd/maintainerd-ui"
 
 // Canonical status pill for the whole app. Common status keywords → dot colour;
 // any entity's status string maps through here and unknown values fall back to a

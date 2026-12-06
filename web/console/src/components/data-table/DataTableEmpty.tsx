@@ -1,7 +1,7 @@
 import type { ReactNode } from "react"
 import type { LucideIcon } from "lucide-react"
 import { Inbox, Plus, SearchX } from "lucide-react"
-import { Button } from "@/components/ui/button"
+import { Button } from "@maintainerd/maintainerd-ui"
 
 interface DataTableEmptyProps {
   /** Headline — short, e.g. "No users yet". */

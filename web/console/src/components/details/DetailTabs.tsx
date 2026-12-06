@@ -1,7 +1,6 @@
 import * as React from "react"
 
-import { cn } from "@/lib/utils"
-import { Tabs } from "@/components/ui/tabs"
+import { cn, Tabs } from "@maintainerd/maintainerd-ui"
 
 /**
  * Detail-page tabs: the generic `Tabs` primitive plus the shared detail-page

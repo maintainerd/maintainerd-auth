@@ -3,13 +3,13 @@ import { useTranslation } from "react-i18next"
 import { History, Eye } from "lucide-react"
 import { InformationCard } from "@/components/card"
 import { EmptyState, ListSkeleton } from "@/components/details"
-import { Button } from "@/components/ui/button"
 import {
+  Button,
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog"
+} from "@maintainerd/maintainerd-ui"
 import { usePolicyHistory, usePolicyHistoryVersion } from "@/hooks/usePolicies"
 import { formatDateTime } from "@/lib/format"
 import type { PolicyVersionHistory } from "@/services/api/policies/types"

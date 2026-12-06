@@ -19,15 +19,15 @@ import {
   User,
   Webhook,
 } from "lucide-react"
-import { Button } from "@/components/ui/button"
 import {
+  Button,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
+} from "@maintainerd/maintainerd-ui"
 
 type CreateItem = { labelKey: ParseKeys; route: string; icon: LucideIcon }
 type CreateGroup = { labelKey: ParseKeys; items: CreateItem[] }

@@ -1,7 +1,7 @@
 import { useParams, useNavigate, useSearchParams, useLocation } from "react-router-dom"
 import { Key } from "lucide-react"
 import { useTranslation } from "react-i18next"
-import { TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { TabsContent, TabsList, TabsTrigger } from "@maintainerd/maintainerd-ui"
 import { DetailTabs } from "@/components/details/DetailTabs"
 import { DetailLayout } from "@/components/details"
 import { useApi } from "@/hooks/useApis"

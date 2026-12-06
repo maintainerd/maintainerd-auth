@@ -1,15 +1,12 @@
 import { useMemo } from "react"
 import { useTranslation } from "react-i18next"
 import { Radio } from "lucide-react"
-import { Card, CardContent } from "@/components/ui/card"
-import { Skeleton } from "@/components/ui/skeleton"
-import { Switch } from "@/components/ui/switch"
+import { Card, CardContent, Skeleton, Switch, cn } from "@maintainerd/maintainerd-ui"
 import { InformationCard } from "@/components/card/InformationCard"
 import { EmptyState } from "@/components/details"
 import { useEventTypes } from "@/hooks/useEventTypes"
 import { useWebhookSubscriptions, useAddWebhookSubscription, useRemoveWebhookSubscription } from "@/hooks/useWebhooks"
 import { useToast } from "@/hooks/useToast"
-import { cn } from "@/lib/utils"
 import type { EventType } from "@/services/api/event-types/types"
 
 interface WebhookEventsProps {

@@ -1,6 +1,6 @@
 import type { ColumnDef } from "@tanstack/react-table"
 import { Webhook as WebhookIcon } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
+import { Badge } from "@maintainerd/maintainerd-ui"
 import i18n from "@/i18n"
 import { formatDateTime, formatRelative } from "@/lib/format"
 import { WebhookActions } from "./WebhookActions"

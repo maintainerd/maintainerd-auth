@@ -1,13 +1,13 @@
 import { MoreHorizontal, Edit, Trash2, CheckCircle } from "lucide-react"
 import { useTranslation } from "react-i18next"
-import { Button } from "@/components/ui/button"
 import {
+  Button,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
+} from "@maintainerd/maintainerd-ui"
 import type { UserProfile } from "@/services/api/users/types"
 
 interface ProfileActionsProps {

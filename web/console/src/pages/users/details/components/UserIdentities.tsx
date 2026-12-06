@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 import { Key, Calendar, Globe, Unlink } from "lucide-react"
-import { cn } from "@/lib/utils"
+import { cn } from "@maintainerd/maintainerd-ui"
 import { getProviderBrand } from "@/components/provider-config/providerBrand"
 import { formatDateTime } from "@/lib/format"
 import { InformationCard } from "@/components/card"

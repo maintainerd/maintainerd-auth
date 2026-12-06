@@ -5,9 +5,7 @@ package server
 import (
 	"net/http"
 
-	"github.com/maintainerd/maintainerd-auth/internal/platform/email"
 	securityMiddleware "github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
-	"github.com/maintainerd/maintainerd-auth/internal/platform/sms"
 	"google.golang.org/grpc"
 )
 
@@ -19,8 +17,6 @@ import (
 func NewTestRouters(application *Application) (internal, public http.Handler) {
 	h := initHandlers(application)
 	securityMiddleware.SetStepUpTTLReader(&stepUpTTLAdapter{svc: application.SecuritySettingService})
-	email.RedisClient = application.RedisClient
-	sms.RedisClient = application.RedisClient
 	return buildInternalRouter(h, application), buildPublicRouter(h, application)
 }
 

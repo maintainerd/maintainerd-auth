@@ -52,10 +52,10 @@ The former singleton `branding` model no longer matches the code: branding is no
 
 Feature flows resolve a template by a **name key** at send time:
 
-1. Caller invokes `email.RenderTemplate(db, name, tenantID, data)` or `sms.RenderTemplate(...)` with a name like `user:invite`, `user:password:reset`, `user:mfa:stepup`, `sms:login:otp`, `sms:mfa:enroll` (callers: `internal/mfa`, `internal/authn`, `internal/user`, `internal/oauth`).
+1. Caller invokes `email.RenderTemplate(db, cache, name, tenantID, data)` or `sms.RenderTemplate(...)` with a name like `user:invite`, `user:password:reset`, `user:mfa:stepup`, `sms:login:otp`, `sms:mfa:enroll` (callers: `internal/mfa`, `internal/authn`, `internal/user`, `internal/oauth`).
 2. `fetchTemplate` looks up Redis (`email_tpl:{tenant}:{name}` / `sms_tpl:{tenant}:{name}`, 15m TTL), else queries the table `WHERE name = ? AND tenant_id = ? AND status = 'active' AND deleted_at IS NULL`.
 3. The body is parsed and executed with the caller's `data` struct — **email uses `html/template`** (auto-escaping); **SMS uses `text/template`**. Email also renders `body_plain` when present.
-4. On template edit/status change the service calls `email.InvalidateTemplateCache` / `sms.InvalidateTemplateCache` so the next render re-reads the DB.
+4. On template edit/status change the service calls `Invalidate` on its injected `email.TemplateCache` / `sms.TemplateCache` so the next render re-reads the DB.
 
 System templates (`is_system=true`) reject `Update`/`UpdateStatus`/`Delete` in the service layer.
 
@@ -104,7 +104,7 @@ System templates (`is_system=true`) reject `Update`/`UpdateStatus`/`Delete` in t
 | Handler | `internal/branding/handler_email_template.go` |
 | Routes | `internal/branding/routes.go` `EmailTemplateRoute` (mounted `router.go:93`) |
 | Validation | `internal/branding/validation_email_template.go` (name ≤100, subject ≤255, body required, status ∈ {active,inactive}) |
-| Renderer | `internal/platform/email/template.go` (`RenderTemplate`, `fetchTemplate`, `InvalidateTemplateCache`) |
+| Renderer | `internal/platform/email/template.go` (`RenderTemplate`, `fetchTemplate`, `TemplateCache`) |
 | Seed bodies | `internal/setup/seeder/emailtemplate/*.go` + seeder `internal/setup/seeder/010_email_template.go` |
 | Migration | `internal/platform/database/migration/058_create_email_templates_table.go` |
 
@@ -146,7 +146,7 @@ System templates (`is_system=true`) reject `Update`/`UpdateStatus`/`Delete` in t
 ## Configuration
 
 - **No dedicated branding/template env vars.** All theming and message content is stored as **per-tenant DB rows**, seeded on tenant creation (`SeedEmailTemplates`, `SeedSMSTemplates`, `015_branding.go`).
-- **Redis** (`email.RedisClient` / `sms.RedisClient` / branding logo cache via `platform/cache`): when configured, enables the 15-minute rendered-template cache and the 1-hour logo cache. When nil, everything falls back to direct DB reads (no failure).
+- **Redis** (the injected `email.TemplateCache` / `sms.TemplateCache` / branding logo cache via `platform/cache`): when configured, enables the 15-minute rendered-template cache and the 1-hour logo cache. When nil, everything falls back to direct DB reads (no failure).
 - **Per-tenant settings** are the rows themselves: the active branding theme, custom themes, and any edited/added email and SMS templates.
 - **Endpoint exposure**: management endpoints live on the internal control API (`:8080`, VPN-only) behind JWT + tenant-context + permission middleware; only the two public branding reads live on `:8081`.
 

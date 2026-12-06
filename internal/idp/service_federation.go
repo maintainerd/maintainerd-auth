@@ -227,6 +227,7 @@ type FederationService interface {
 }
 
 type federationService struct {
+	emailTemplates      *email.TemplateCache
 	db                  *gorm.DB
 	userRepo            UserRepository
 	userIdentityRepo    UserIdentityRepository
@@ -284,6 +285,8 @@ type FederationServiceDeps struct {
 	Minter              AccessTokenMinter
 	SessionService      authn.SessionService
 	Audit               *auditlog.Recorder
+	// EmailTemplates caches the template sources the service renders; nil reads the database.
+	EmailTemplates *email.TemplateCache
 }
 
 // NewFederationService builds the federation service.
@@ -292,6 +295,7 @@ func NewFederationService(d FederationServiceDeps) (FederationService, error) {
 		return nil, errors.New("idp: federation service needs an audit recorder")
 	}
 	return &federationService{
+		emailTemplates:      d.EmailTemplates,
 		db:                  d.DB,
 		userRepo:            d.UserRepo,
 		userIdentityRepo:    d.UserIdentityRepo,
@@ -466,7 +470,7 @@ func (s *federationService) attachResolvedIdentity(ctx context.Context, userID i
 	// Tell the account holder a new way into the account exists (IDP-003/IDP-005).
 	if s.userRepo != nil {
 		if user, uerr := s.userRepo.FindByID(ctx, userID); uerr == nil && user != nil {
-			email.SendSecurityNotice(ctx, s.db, idp.TenantID, user.Email, email.NoticeIdentityLinked)
+			email.SendSecurityNotice(ctx, s.db, s.emailTemplates, idp.TenantID, user.Email, email.NoticeIdentityLinked)
 		}
 	}
 	return identityToDTO(created), nil

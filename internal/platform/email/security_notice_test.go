@@ -20,10 +20,10 @@ func TestSendSecurityNotice(t *testing.T) {
 		return nil
 	}
 
-	SendSecurityNotice(context.Background(), nil, 7, " ", NoticePasswordChanged)
+	SendSecurityNotice(context.Background(), nil, nil, 7, " ", NoticePasswordChanged)
 	assert.Empty(t, sent, "no address, no mail")
 
-	SendSecurityNotice(context.Background(), nil, 7, "owner@example.com", NoticeMFARemoved)
+	SendSecurityNotice(context.Background(), nil, nil, 7, "owner@example.com", NoticeMFARemoved)
 	require.Len(t, sent, 1)
 	assert.Equal(t, int64(7), sent[0].TenantID)
 	assert.Equal(t, "owner@example.com", sent[0].To)

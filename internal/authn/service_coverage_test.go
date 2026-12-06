@@ -222,7 +222,7 @@ func TestSMSLoginService_RemainingBranches(t *testing.T) {
 		otpRepo := &mockSMSOtpRepo{createFn: func(otp *notifier.UserOTP) (*notifier.UserOTP, error) {
 			return otp, nil
 		}}
-		svc := NewSMSLoginService(nil, userRepo, otpRepo, &mockClientRepo{}, nil, &mockUserIdentityRepo{}, &mockIdentityProviderRepo{}, nil, jwtplatform.Minter{})
+		svc := NewSMSLoginService(nil, userRepo, otpRepo, &mockClientRepo{}, nil, &mockUserIdentityRepo{}, &mockIdentityProviderRepo{}, nil, jwtplatform.Minter{}, nil)
 
 		err := svc.SendOTP(context.Background(), "+1234567890", nil, nil)
 
@@ -244,7 +244,7 @@ func TestSMSLoginService_RemainingBranches(t *testing.T) {
 		otpRepo := &mockSMSOtpRepo{createFn: func(otp *notifier.UserOTP) (*notifier.UserOTP, error) {
 			return otp, nil
 		}}
-		svc := NewSMSLoginService(nil, userRepo, otpRepo, &mockClientRepo{}, nil, &mockUserIdentityRepo{}, &mockIdentityProviderRepo{}, nil, jwtplatform.Minter{})
+		svc := NewSMSLoginService(nil, userRepo, otpRepo, &mockClientRepo{}, nil, &mockUserIdentityRepo{}, &mockIdentityProviderRepo{}, nil, jwtplatform.Minter{}, nil)
 
 		err := svc.SendOTP(context.Background(), "+1234567890", nil, nil)
 
@@ -263,7 +263,7 @@ func TestSMSLoginService_RemainingBranches(t *testing.T) {
 		clientRepo := &mockClientRepo{findByClientIDAndIdentityProviderFn: func(string, string) (*Client, error) {
 			return &Client{TenantID: 1}, nil
 		}}
-		svc := NewSMSLoginService(nil, userRepo, &mockSMSOtpRepo{}, clientRepo, nil, &mockUserIdentityRepo{}, &mockIdentityProviderRepo{}, nil, jwtplatform.Minter{})
+		svc := NewSMSLoginService(nil, userRepo, &mockSMSOtpRepo{}, clientRepo, nil, &mockUserIdentityRepo{}, &mockIdentityProviderRepo{}, nil, jwtplatform.Minter{}, nil)
 
 		err := svc.SendOTP(context.Background(), "+1234567890", &coverageClientID, nil)
 
@@ -289,7 +289,7 @@ func TestSMSLoginService_RemainingBranches(t *testing.T) {
 		otpRepo := &mockSMSOtpRepo{findValidByPhoneFn: func(string) (*notifier.UserOTP, error) {
 			return nil, errors.New("otp lookup error")
 		}}
-		svc := NewSMSLoginService(db, userRepo, otpRepo, clientRepo, nil, &mockUserIdentityRepo{}, idpRepo, nil, jwtplatform.Minter{})
+		svc := NewSMSLoginService(db, userRepo, otpRepo, clientRepo, nil, &mockUserIdentityRepo{}, idpRepo, nil, jwtplatform.Minter{}, nil)
 
 		resp, err := svc.VerifyOTP(context.Background(), "+1234567890", "123456", &clientID, nil)
 

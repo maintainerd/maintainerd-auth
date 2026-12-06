@@ -13,9 +13,22 @@ import (
 	"gorm.io/gorm"
 )
 
-var RedisClient *redis.Client
-
 const emailTemplateCacheTTL = 15 * time.Minute
+
+// TemplateCache holds template sources in Redis for emailTemplateCacheTTL, keyed
+// per tenant and name. A nil *TemplateCache is valid: every render reads the
+// database and Invalidate does nothing.
+type TemplateCache struct {
+	rdb *redis.Client
+}
+
+// NewTemplateCache returns a cache over rdb, or nil (no cache) when rdb is nil.
+func NewTemplateCache(rdb *redis.Client) *TemplateCache {
+	if rdb == nil {
+		return nil
+	}
+	return &TemplateCache{rdb: rdb}
+}
 
 type emailTemplateRow struct {
 	Subject   string  `gorm:"column:subject"`
@@ -39,12 +52,14 @@ func emailTemplateCacheKey(tenantID int64, name string) string {
 	return fmt.Sprintf("email_tpl:%d:%s", tenantID, name)
 }
 
-func RenderTemplate(db *gorm.DB, templateName string, tenantID int64, data any) (*RenderedEmail, error) {
+// RenderTemplate renders the tenant's active template. cache, when non-nil,
+// holds the template source for a while; nil reads the database every time.
+func RenderTemplate(db *gorm.DB, cache *TemplateCache, templateName string, tenantID int64, data any) (*RenderedEmail, error) {
 	if db == nil {
 		return nil, fmt.Errorf("db is nil")
 	}
 
-	row, err := fetchTemplate(db, templateName, tenantID)
+	row, err := fetchTemplate(db, cache, templateName, tenantID)
 	if err != nil {
 		return nil, err
 	}
@@ -80,12 +95,12 @@ func RenderTemplate(db *gorm.DB, templateName string, tenantID int64, data any) 
 	}, nil
 }
 
-func fetchTemplate(db *gorm.DB, name string, tenantID int64) (*emailTemplateRow, error) {
+func fetchTemplate(db *gorm.DB, cache *TemplateCache, name string, tenantID int64) (*emailTemplateRow, error) {
 	ctx := context.Background()
 	cacheKey := emailTemplateCacheKey(tenantID, name)
 
-	if RedisClient != nil {
-		cached, err := RedisClient.Get(ctx, cacheKey).Bytes()
+	if cache != nil {
+		cached, err := cache.rdb.Get(ctx, cacheKey).Bytes()
 		if err == nil {
 			var ct cachedTemplate
 			if json.Unmarshal(cached, &ct) == nil {
@@ -107,19 +122,20 @@ func fetchTemplate(db *gorm.DB, name string, tenantID int64) (*emailTemplateRow,
 		return nil, err
 	}
 
-	if RedisClient != nil {
+	if cache != nil {
 		ct := cachedTemplate(row)
 		if b, err := json.Marshal(ct); err == nil {
-			_ = RedisClient.Set(ctx, cacheKey, b, emailTemplateCacheTTL).Err()
+			_ = cache.rdb.Set(ctx, cacheKey, b, emailTemplateCacheTTL).Err()
 		}
 	}
 
 	return &row, nil
 }
 
-func InvalidateTemplateCache(tenantID int64, name string) {
-	if RedisClient == nil {
+// Invalidate drops the cached source of a template after it changed.
+func (c *TemplateCache) Invalidate(tenantID int64, name string) {
+	if c == nil {
 		return
 	}
-	_ = RedisClient.Del(context.Background(), emailTemplateCacheKey(tenantID, name)).Err()
+	_ = c.rdb.Del(context.Background(), emailTemplateCacheKey(tenantID, name)).Err()
 }

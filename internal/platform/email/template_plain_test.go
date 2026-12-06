@@ -17,9 +17,8 @@ import (
 // HTML part stays contextually escaped.
 func TestRenderTemplate_PlainPartIsNotHTMLEscaped(t *testing.T) {
 	mr := miniredis.RunT(t)
-	orig := RedisClient
-	RedisClient = redis.NewClient(&redis.Options{Addr: mr.Addr()})
-	t.Cleanup(func() { RedisClient = orig })
+	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	t.Cleanup(func() { _ = rdb.Close() })
 	require.NoError(t, mr.Set(emailTemplateCacheKey(1, "magic"),
 		`{"subject":"s","body_html":"<a href=\"{{.URL}}\">go</a>","body_plain":"Open {{.URL}}"}`))
 
@@ -29,8 +28,13 @@ func TestRenderTemplate_PlainPartIsNotHTMLEscaped(t *testing.T) {
 	require.NoError(t, err)
 
 	link := "https://id.example.com/magic-link?client_id=abc&expires=1760000000&sig=AbC-_%3D&token=xyz"
-	out, err := RenderTemplate(db, "magic", 1, map[string]string{"URL": link})
+	out, err := RenderTemplate(db, NewTemplateCache(rdb), "magic", 1, map[string]string{"URL": link})
 	require.NoError(t, err)
 	assert.Equal(t, "Open "+link, out.BodyPlain)
 	assert.Contains(t, out.BodyHTML, "client_id=abc&amp;expires=")
+}
+
+func TestNewTemplateCache_NilClientIsNoCache(t *testing.T) {
+	assert.Nil(t, NewTemplateCache(nil))
+	assert.NotPanics(t, func() { (*TemplateCache)(nil).Invalidate(1, "magic") })
 }

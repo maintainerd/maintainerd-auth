@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (rows 4, 8 and 11: console loose service files, the shared web platform package, raw forms) |
+| Status | 🟨 Partial (row 8: the shared web platform package waits on the root Dockerfile and CI cache paths; 82 same-path files still diverge, held by a shrink-only guard) |
 | Type | Consistency · Maintainability |
 | Severity | Medium |
 | Confidence | Confirmed |
@@ -53,14 +53,14 @@ TARGET-ARCHITECTURE R28.
 | 1 | `web/console/src/services/api/{roles,clients,services,tenants,permissions,policies,apis,identity-providers,email-templates,sms-templates,webhooks,ip-restriction-rules,registration-flows,audit-log,auth-events,*-config,…}/index.ts` (about 28 modules) | hand-rolled `success && data` / `throw new Error(response.message …)` | ✅ Done |
 | 2 | `web/console/src/services/api/{branding,dashboard,event-routes,event-types,invites,workload-identity}/index.ts` | `unwrap` | ✅ Done |
 | 3 | `web/console/src/services/api/users/index.ts` | `createResourceApi` (target) | ✅ Done |
-| 4 | `web/console/src/services/api/{mfa,notifier,oauth-session}.ts` | loose files beside resource folders | ⬜ Todo |
+| 4 | `web/console/src/services/api/{mfa,notifier,oauth-session}.ts` | loose files beside resource folders | ✅ Done |
 | 5 | `web/identity/src/services/api/{auth,tenants,public-client}/index.ts` | hand-rolled (9 sites) | ✅ Done |
 | 6 | `web/identity/src/pages/**` — 20 pages import `@/services/api` (e.g. `account/security/ChangeEmailPage.tsx:8`, `login-success/LoginSuccessPage.tsx`, `account-link/AccountLinkPage.tsx`, `oauth/authorize/OAuthAuthorizePage.tsx:7`) | pages call services directly; 5 use `useEffect` fetch | ✅ Done |
 | 7 | `web/console/src/pages/**` — 4 pages import services, 8 use `useQuery` directly | mostly hooks | ✅ Done |
-| 8 | 85 same-path files in both apps, 55 diverged (e.g. `services/api/client.ts`, `services/api/config.ts`, `services/api/mfa.ts`, `components/stepup/StepUpDialog.tsx`, `components/auth/RouteGuard.tsx`, `components/inputs/*`, `components/ui/dialog.tsx`, `lib/branding/*`, `store/tenant/actions.ts`, `hooks/useAuth.ts`, `App.tsx`, `main.tsx`) | copy-and-diverge | ⬜ Todo |
+| 8 | 85 same-path files in both apps, 55 diverged (e.g. `services/api/client.ts`, `services/api/config.ts`, `services/api/mfa.ts`, `components/stepup/StepUpDialog.tsx`, `components/auth/RouteGuard.tsx`, `components/inputs/*`, `components/ui/dialog.tsx`, `lib/branding/*`, `store/tenant/actions.ts`, `hooks/useAuth.ts`, `App.tsx`, `main.tsx`) | copy-and-diverge | 🟨 Partial |
 | 9 | `web/console/src/components/ui` (25) vs `web/identity/src/components/ui` (9) | separate shadcn copies, not `@maintainerd/ui` | ✅ Done |
 | 10 | `web/{console,identity}/tsconfig.app.json` | differ (`resolveJsonModule`) | ✅ Done |
-| 11 | 5 console pages / 1 identity page with raw `<form>` and no react-hook-form | mixed form style | ⬜ Todo |
+| 11 | 5 console pages / 1 identity page with raw `<form>` and no react-hook-form | mixed form style | ✅ Done |
 
 ## How to enforce going forward
 - eslint `no-restricted-imports`: `src/pages/**` and `src/components/**` may not import `@/services/api/*` (hooks only). Also forbid the pattern `response.success && response.data` in `services/api/**` (with `no-restricted-syntax`).
@@ -126,3 +126,53 @@ Each rule is enforced by lint in both apps, so no new copy of the old styles can
   - the status pages' layout (`pages/{not-found,service-unavailable,tenant-unavailable,no-access}`).
 - **Row 11.** Raw `<form>` without react-hook-form is not touched.
 
+## Fix 2026-12-06
+
+This second pass covers rows 4, 8 and 11. The target set by the first pass stays the same: one `unwrap`/`assertSuccess` envelope contract, TanStack Query hooks as the only data-access path, and shared code in a package. This pass adds two things:
+- **Forms.** A form where the user types into fields uses react-hook-form (`useForm` + `register`, with `applyServerErrors` for a rejected submit), as react-hook-form's docs recommend.
+- **Same-path files.** Until the package exists, a file at the same path in both apps is either an identical copy or a listed, shrinking exception.
+
+**Row 4: resource folders.** Every service is now a folder, the same in both apps:
+- console: `services/api/mfa.ts` → `mfa/index.ts`, `notifier.ts` → `notifier/index.ts`, `oauth-session.ts` → `oauth/session.ts`;
+- identity: `services/api/mfa.ts` → `mfa/index.ts`.
+
+The `@/services/api/mfa` and `@/services/api/notifier` imports still resolve, so only relative imports changed (`client.ts`, `auth/index.ts`, `oauth/index.ts` and two tests). New test: console `services/api/notifier/index.test.ts`.
+
+**Row 8: one platform, guarded copies (first part).**
+- **One envelope helper.** `services/api/_lib/unwrap.ts` is now the same file in both apps. It is the console's version: a full catalog key, plus optional interpolation values. Identity's bare `failedTo` action names are gone:
+  - 59 call sites in `services/api/{account,auth,mfa,oauth}/index.ts` now pass `components.api.failedTo.<action>`, so the copy shown is unchanged;
+  - `services/api/failureCopy.test.ts` (identity, new) checks that each of the 59 calls throws its own catalog sentence.
+- **Other files made identical:**
+  - `lib/userAgent.ts`: the console's catalog key `components.userAgent.unknown` was renamed to `unknownDevice`; the text is the same. New shared test: `lib/userAgent.test.ts`.
+  - `components/form/FormSelectField.tsx`: identity gains the `footer` slot. Identity's `components.selectField.placeholder` became `components.form.selectOption`, with the same text.
+  - `components/form/serverErrors.{ts,test.ts}`, `test/axe.ts` and `i18n/i18next.d.ts`, whose differences were only comments.
+- **Guard.** `src/test/platformDrift.test.ts` is an identical file in both apps that `npm run test:cov` runs in CI. It lists every same-path file under `src/` as either `SHARED` (must stay byte-identical) or `DIVERGED`:
+  - a `DIVERGED` entry that converges or disappears fails, so a fix also deletes it;
+  - `DIVERGED_MAX` (82) may only go down;
+  - an unlisted same-path file fails.
+
+  Today there are 99 same-path files: 17 shared and 82 diverged. The first pass counted 94 with 8 identical.
+- **Not done: the workspace package itself.** The root `Dockerfile` builds each SPA from its own directory (`COPY web/console/ ./`), and CI's `cache-dependency-path` is per app. A `web/platform` package therefore needs changes to `Dockerfile` and `.github/workflows/ci.yml`, which this pass could not touch. When they can change:
+  1. Add `web/package.json` workspaces and a `web/platform` package.
+  2. Move the `SHARED` files into it, then the runtime list from the first pass (`client.ts` core, `errors`, `stepUp`, `debug`, `types`, `_lib/{query,resource}`, `utils/oauthFlow`, `lib/{webauthn,format,mfaMethods,queryClient}`, `i18n/index.ts`, `test/{setup,pseudo}`).
+  3. Point the Dockerfile at `web/` as its build context.
+
+  The guard turns into a check that the package has no copies left. Converging the remaining 82 files means real decisions: catalog keys (`components.passkey.*` vs `components.webauthn.*`, `components.services.*` vs `components.api.*`), the console-only `StepUpCancelledError`, and different retry and toast policies in `lib/queryClient.ts`.
+- **Design-system candidates.** The list in the first pass is unchanged. Add `components/form/FormSelectField`, which is now identical in both apps.
+
+**Row 11: forms.**
+- `pages/recovery/BackupCodeRecoveryPage.tsx` (identity) was the last multi-field form held in `useState`. It now uses `useForm`.
+  - Behaviour is kept: the email is checked on submit, and its error clears on the next keystroke (`reValidateMode: 'onSubmit'` + `clearErrors`). Submit stays disabled until there is a password and a code, and `isSubmitting` replaces the hand-kept `loading`.
+  - New test: "clears the email error on the next keystroke, not on revalidation".
+- Deliberately not converted, because there is no field to register or validate:
+  - the console's five checkbox pickers: `AssignUserRolesDialog`, `AssignClientRolesDialog`, `AssignUsersToRoleDialog`, `AddRolePermissionsDialog` and `PolicyAssignDialog`. They hold a selection set, and their `<form>` exists only for the submit button.
+  - identity's single-code steps (`LoginMFAStep`, `SMSLoginPage`, `OAuthDevicePage`, `StepUpDialog`). Each holds one code that the server validates.
+
+  `SecurityFormPage` is the scaffold whose three callers already use `useForm`.
+
+**Coverage.**
+- Console: 63.1 / 81.7 / 63.3 / 63.1 → 63.2 / 81.9 / 63.5 / 63.2 (statements / branches / functions / lines); its floor went from 62 / 81 / 63 / 62 to 63 / 81 / 63 / 63.
+- Identity: 73.0 / 80.4 / 70.0 / 73.0 → 75.1 / 81.1 / 76.9 / 75.1; its floor went from 72 / 80 / 69 / 72 to 74 / 81 / 76 / 74.
+- Changed-line coverage against `origin/main`, measured on `lcov.info`, is 100% in both apps (console 24/24 lines, identity 103/103).
+
+**Left open.** Row 8's workspace package and the 82 diverged files, as above.

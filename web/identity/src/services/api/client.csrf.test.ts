@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { AxiosAdapter, InternalAxiosRequestConfig } from 'axios'
-import { deleteRequest, get, post, put } from './client'
+import { AxiosError, type AxiosAdapter, type InternalAxiosRequestConfig } from 'axios'
+import { ApiError, deleteRequest, get, post, put } from './client'
 
 // TST-022 cases 6 and 7: the CSRF double-submit wiring.
 
@@ -57,5 +57,28 @@ describe('CSRF double-submit header', () => {
     const { seen, adapter } = capture()
     await post('https://evil.example/collect', {}, { adapter })
     expect(seen[0].headers.get('X-CSRF-Token')).toBeFalsy()
+  })
+})
+
+// Case 6: the server's double-submit check (middleware/csrf.go) answers 403
+// "CSRF validation failed" when the header is missing. The caller gets that
+// error; the client neither refreshes, steps up nor retries.
+describe('the server CSRF 403', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  it('is surfaced as an ApiError with the server message, after one request', async () => {
+    setCookie(null)
+    const seen: InternalAxiosRequestConfig[] = []
+    const adapter: AxiosAdapter = async (config) => {
+      seen.push(config)
+      if (config.headers.get('X-CSRF-Token')) return { data: { success: true, data: {} }, status: 200, statusText: 'OK', headers: {}, config }
+      const response = { data: { success: false, error: 'CSRF validation failed' }, status: 403, statusText: 'Forbidden', headers: {}, config }
+      throw new AxiosError('Request failed with status code 403', AxiosError.ERR_BAD_REQUEST, config, null, response)
+    }
+
+    const failure = await post('/account/profile', {}, { adapter }).catch((err: unknown) => err)
+    expect(failure).toBeInstanceOf(ApiError)
+    expect(failure).toMatchObject({ status: 403, message: 'CSRF validation failed' })
+    expect(seen).toHaveLength(1)
   })
 })

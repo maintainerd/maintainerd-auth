@@ -109,13 +109,16 @@ export default defineConfig({
         'src/components/ui/**',
       ],
       // The floor CI enforces through `npm run test:cov` (UIX-019): the numbers
-      // measured on 2026-12-05 (59.03 / 81.19 / 63.53 / 59.03), rounded down.
-      // Raise them as coverage grows; never lower them to make a PR pass.
+      // measured on 2026-12-06, rounded down, with 90 on the OAuth flow and the
+      // HTTP client (TST-022 case 12). Raise them as coverage grows; never lower
+      // them to make a PR pass.
       thresholds: {
-        statements: 59,
+        statements: 62,
         branches: 81,
         functions: 63,
-        lines: 59,
+        lines: 62,
+        'src/utils/oauthFlow.ts': { statements: 90, branches: 90, functions: 90, lines: 90 },
+        'src/services/api/client.ts': { statements: 90, branches: 90, functions: 90, lines: 90 },
       },
     },
   },

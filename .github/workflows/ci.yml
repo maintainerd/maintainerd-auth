@@ -362,6 +362,21 @@ jobs:
       - name: Unit tests (coverage)
         run: npm run test:cov
 
+      # One flag per app (TST-022 case 12); codecov.yml at the repo root holds
+      # each flag's patch gate. The lcov paths are relative to the app, so the
+      # network filter maps src/… onto web/<app>/src/….
+      - name: Upload coverage to Codecov
+        if: ${{ always() && hashFiles(format('web/{0}/coverage/lcov.info', matrix.app)) != '' }}
+        uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f # v7.0.0
+        with:
+          files: web/${{ matrix.app }}/coverage/lcov.info
+          disable_search: true
+          network_filter: web/${{ matrix.app }}/
+          flags: ${{ matrix.app }}
+          name: ${{ matrix.app }}
+          fail_ci_if_error: true
+          token: ${{ secrets.CODECOV_TOKEN }}
+
       # The hosted login's sign-in and protocol pages (UIX-118) and the console's
       # main screens (UIX-017) must have no serious or critical axe violations.
       # Also part of the suite above; named here so an accessibility regression

@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (seeder copy removed; cross-domain projections stay with ARC-004) |
+| Status | 🟨 Partial (seeder copy removed; authn `users` projection and its lossy adapter removed (ADR-0005 unit A); other cross-domain projections stay with ARC-004) |
 | Type | Tech debt · Data integrity |
 | Severity | Low |
 | Confidence | Confirmed (counted every `TableName()` outside tests and migrations) |
@@ -37,7 +37,7 @@ A developer adds a column (or a soft-delete, or a CHECK value) to the owning mod
 | 2 | `clients` ×7 projections | ⬜ Todo |
 | 3 | `users`, `user_identities`, `roles`, `identity_providers` ×5 each | ⬜ Todo |
 | 4 | Remaining duplicated tables (`user_roles`, `branding`, `user_tokens`, `services`, `permissions`, `client_uris`, `client_identity_providers`, `apis`, `client_apis`, `role_permissions`, `invites`, `registration_flows`, `user_trusted_devices`, `user_mfa_backup_codes`) | ⬜ Todo |
-| 5 | Lossy `CreateOrUpdate` adapters in `app/adapters_authn_*.go` | ⬜ Todo |
+| 5 | Lossy `CreateOrUpdate` adapters in `app/adapters_authn_*.go` | 🟨 Partial (user adapter deleted, ADR-0005 unit A) |
 | 6 | Projection ↔ migration column test | ⬜ Todo |
 
 ## Tests to add
@@ -73,3 +73,7 @@ Item 5 done (commit `86863f1c`). authn's repository ports embedded `BaseReposito
 - Test: `TestAuthnProjectionPortsCannotSaveWholeRows` (authn, reflection over the port interfaces). Fails on HEAD.
 - Projection drift is guarded by `TestProjectionsMatchSchema` and now `TestProjectionNullabilityMatchesSchema` (DAT-017).
 Left: items 1-4. Replacing the 133 per-package projections with read ports is the ARC-004 refactor; `tests/arch` `TestOneStructPerTable` already ratchets it (its allow-list may only shrink), and the architecture fixers own it.
+
+## Fix 2026-12-06
+
+The `authn.User` projection of `users` is gone: it is now an alias of `shared.UserAccount`, which carries no GORM tags and is filled only by `user.SignInAccountService` from the canonical `user.User`. `app/adapters_authn_user.go` (with `toUserUser`, the lossy write path named in the evidence) is deleted; account creation maps to `user.User` inside the user domain. `authn.User` leaves `projectionModels()` in `internal/platform/runner/migcheck_projection_test.go`. The other authn projections (identity, token, user role, client, IdP, role, invite) remain.

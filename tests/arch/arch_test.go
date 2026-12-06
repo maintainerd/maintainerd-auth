@@ -310,17 +310,21 @@ func TestRepositoryMethodsTakeContextFirst(t *testing.T) {
 	ratchet(t, "DAT-012 repository methods take ctx first", got, repoWithoutContextAllowList)
 }
 
-// chainHasWithContext reports whether a receiver such as s.db.WithContext(ctx)
-// or r.DB().WithContext(ctx) calls WithContext somewhere in its chain.
+// chainHasWithContext reports whether a receiver such as s.db.WithContext(ctx),
+// r.DB().WithContext(ctx) or database.Conn(ctx, db) binds ctx somewhere in its
+// chain (Conn returns its handle already bound to ctx).
 func chainHasWithContext(e ast.Expr) bool {
 	for {
 		switch x := e.(type) {
 		case *ast.CallExpr:
+			if id, ok := x.Fun.(*ast.Ident); ok {
+				return id.Name == "Conn"
+			}
 			sel, ok := x.Fun.(*ast.SelectorExpr)
 			if !ok {
 				return false
 			}
-			if sel.Sel.Name == "WithContext" {
+			if sel.Sel.Name == "WithContext" || sel.Sel.Name == "Conn" {
 				return true
 			}
 			e = sel.X

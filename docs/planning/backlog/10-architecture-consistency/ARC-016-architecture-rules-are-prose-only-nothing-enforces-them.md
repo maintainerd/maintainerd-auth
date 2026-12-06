@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (arch tests for R2, R3, R4, R13, R15, R18, R19, R20, R22, R27 and the mint rule; linters, R5/R8/R25 and the CI deadcode/semgrep steps left) |
+| Status | 🟨 Partial (arch tests for R2, R3, R4, R13, R15, R18, R19, R20, R22, R27, the mint rule and the ADR-0005 ratchets; linters, R5/R8/R25 and the CI deadcode/semgrep steps left) |
 | Type | Architecture · Tech debt |
 | Severity | Medium |
 | Confidence | Confirmed |
@@ -71,3 +71,7 @@ Branch commit 9f09749d. New `tests/arch/arch_test.go` and `tests/arch/allowlist_
 `ratchet()` fails on any new violation and also on any allow-list entry that no longer occurs, so the lists can only shrink. Deviation from the ticket: there is no `arch` build tag. The tests are cheap, so the normal test run includes them and no CI change is needed. Not done: depguard and the other linters (out of scope by instruction), and the R5/R8/R15/R25 arch tests.
 
 Rows 6 (R4, now also raw `Table()` use), 8 (R15, setters), 13 (docs paths) → ✅ Done; row 5 → 🟨 (U1000 ban as a test; the `deadcode` CI step is not added).
+
+## Fix 2026-12-06
+
+New ratchets in `tests/arch/adr0005_test.go`, each may only shrink: `TestWithTxMethodsOnlyShrink` (limit 212), `TestAdapterLinesOnlyShrink` (limit 3,245 non-test lines in `internal/app/adapters_*.go`) and `TestPortsDoNotMentionGorm` (allow-list of the 39 `deps.go` interfaces that still mention `*gorm.DB`). A count below its limit also fails until the limit is lowered, so a fix records itself. `TestTransactionsCarryContext` now accepts `database.Conn(ctx, db)` as binding ctx (it returns a ctx-bound handle). The R4 allow-list loses `users in internal/authn`.

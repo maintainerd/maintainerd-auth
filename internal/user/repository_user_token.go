@@ -62,13 +62,13 @@ func (r *userTokenRepository) WithTx(tx *gorm.DB) UserTokenRepository {
 
 func (r *userTokenRepository) FindByUserID(ctx context.Context, userID int64) ([]UserToken, error) {
 	var tokens []UserToken
-	err := r.DB().WithContext(ctx).Where("user_id = ?", userID).Find(&tokens).Error
+	err := r.Conn(ctx).Where("user_id = ?", userID).Find(&tokens).Error
 	return tokens, err
 }
 
 func (r *userTokenRepository) FindActiveTokensByUserID(ctx context.Context, userID int64) ([]UserToken, error) {
 	var tokens []UserToken
-	err := r.DB().WithContext(ctx).
+	err := r.Conn(ctx).
 		Where("user_id = ? AND is_revoked = false AND (expires_at IS NULL OR expires_at > ?)", userID, time.Now()).
 		Find(&tokens).Error
 	return tokens, err
@@ -76,14 +76,14 @@ func (r *userTokenRepository) FindActiveTokensByUserID(ctx context.Context, user
 
 func (r *userTokenRepository) FindByUserIDAndTokenType(ctx context.Context, userID int64, tokenType string) ([]UserToken, error) {
 	var tokens []UserToken
-	err := r.DB().WithContext(ctx).
+	err := r.Conn(ctx).
 		Where("user_id = ? AND token_type = ?", userID, tokenType).
 		Find(&tokens).Error
 	return tokens, err
 }
 
 func (r *userTokenRepository) RevokeByUUID(ctx context.Context, tokenUUID uuid.UUID) error {
-	return r.DB().WithContext(ctx).Model(&UserToken{}).
+	return r.Conn(ctx).Model(&UserToken{}).
 		Where("user_token_uuid = ?", tokenUUID).
 		Update("is_revoked", true).Error
 }
@@ -92,7 +92,7 @@ func (r *userTokenRepository) RevokeByUUID(ctx context.Context, tokenUUID uuid.U
 // whether this call was the one that spent it. Of two requests racing on one
 // magic link, reset link or verification code, only one gets true (AUN-010).
 func (r *userTokenRepository) ConsumeByUUID(ctx context.Context, tokenUUID uuid.UUID) (bool, error) {
-	res := r.DB().WithContext(ctx).Model(&UserToken{}).
+	res := r.Conn(ctx).Model(&UserToken{}).
 		Where("user_token_uuid = ? AND is_revoked = false", tokenUUID).
 		Update("is_revoked", true)
 	return res.RowsAffected == 1, res.Error
@@ -100,7 +100,7 @@ func (r *userTokenRepository) ConsumeByUUID(ctx context.Context, tokenUUID uuid.
 
 func (r *userTokenRepository) FindLiveByToken(ctx context.Context, tokenType, tokenHash string) (*UserToken, error) {
 	var token UserToken
-	err := r.DB().WithContext(ctx).
+	err := r.Conn(ctx).
 		Where("token_type = ? AND token = ? AND is_revoked = false AND (expires_at IS NULL OR expires_at > ?)", tokenType, tokenHash, time.Now()).
 		Take(&token).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -113,17 +113,17 @@ func (r *userTokenRepository) FindLiveByToken(ctx context.Context, tokenType, to
 }
 
 func (r *userTokenRepository) RevokeAllByUserID(ctx context.Context, userID int64) error {
-	return r.DB().WithContext(ctx).Model(&UserToken{}).
+	return r.Conn(ctx).Model(&UserToken{}).
 		Where("user_id = ?", userID).
 		Update("is_revoked", true).Error
 }
 
 func (r *userTokenRepository) DeleteByUserID(ctx context.Context, userID int64) error {
-	return r.DB().WithContext(ctx).Where("user_id = ?", userID).Delete(&UserToken{}).Error
+	return r.Conn(ctx).Where("user_id = ?", userID).Delete(&UserToken{}).Error
 }
 
 func (r *userTokenRepository) DeleteExpiredTokens(ctx context.Context, before time.Time) error {
-	_, err := database.DeleteInBatches(r.DB().WithContext(ctx), &UserToken{}, "user_token_id", database.CleanupBatchSize,
+	_, err := database.DeleteInBatches(r.Conn(ctx), &UserToken{}, "user_token_id", database.CleanupBatchSize,
 		"expires_at IS NOT NULL AND expires_at < ?", before)
 	return err
 }
@@ -133,7 +133,7 @@ func (r *userTokenRepository) DeleteExpiredTokens(ctx context.Context, before ti
 func (r *userTokenRepository) FindActiveSessions(ctx context.Context, userID int64) ([]UserToken, error) {
 	var tokens []UserToken
 	now := time.Now()
-	err := r.DB().WithContext(ctx).
+	err := r.Conn(ctx).
 		Where("user_id = ? AND token_type = ? AND is_revoked = false AND (absolute_expires_at IS NULL OR absolute_expires_at > ?)",
 			userID, shared.TokenTypeSession, now).
 		Order("created_at ASC").
@@ -146,7 +146,7 @@ func (r *userTokenRepository) FindActiveSessions(ctx context.Context, userID int
 func (r *userTokenRepository) FindActiveSessionByUUID(ctx context.Context, userID int64, sessionUUID uuid.UUID) (*UserToken, error) {
 	var token UserToken
 	now := time.Now()
-	err := r.DB().WithContext(ctx).
+	err := r.Conn(ctx).
 		Where("user_id = ? AND user_token_uuid = ? AND token_type = ? AND is_revoked = false AND (absolute_expires_at IS NULL OR absolute_expires_at > ?)",
 			userID, sessionUUID, shared.TokenTypeSession, now).
 		First(&token).Error
@@ -161,7 +161,7 @@ func (r *userTokenRepository) FindActiveSessionByUUID(ctx context.Context, userI
 func (r *userTokenRepository) CountActiveSessions(ctx context.Context, userID int64) (int64, error) {
 	var count int64
 	now := time.Now()
-	err := r.DB().WithContext(ctx).Model(&UserToken{}).
+	err := r.Conn(ctx).Model(&UserToken{}).
 		Where("user_id = ? AND token_type = ? AND is_revoked = false AND (absolute_expires_at IS NULL OR absolute_expires_at > ?)",
 			userID, shared.TokenTypeSession, now).
 		Count(&count).Error
@@ -172,7 +172,7 @@ func (r *userTokenRepository) CountActiveSessions(ctx context.Context, userID in
 // This implements the sliding idle timeout: callers invoke this on every
 // authenticated request.
 func (r *userTokenRepository) TouchSession(ctx context.Context, userID int64, sessionUUID uuid.UUID, now time.Time) error {
-	return r.DB().WithContext(ctx).Model(&UserToken{}).
+	return r.Conn(ctx).Model(&UserToken{}).
 		Where("user_token_uuid = ? AND user_id = ? AND token_type = ? AND is_revoked = false", sessionUUID, userID, shared.TokenTypeSession).
 		Update("last_used_at", now).Error
 }
@@ -180,7 +180,7 @@ func (r *userTokenRepository) TouchSession(ctx context.Context, userID int64, se
 // RevokeSessionByUUID revokes a single session token with an ownership check.
 // Returns nil when the session is not found (idempotent).
 func (r *userTokenRepository) RevokeSessionByUUID(ctx context.Context, userID int64, sessionUUID uuid.UUID) error {
-	return r.DB().WithContext(ctx).Model(&UserToken{}).
+	return r.Conn(ctx).Model(&UserToken{}).
 		Where("user_id = ? AND user_token_uuid = ? AND token_type = ?", userID, sessionUUID, shared.TokenTypeSession).
 		Update("is_revoked", true).Error
 }
@@ -188,7 +188,7 @@ func (r *userTokenRepository) RevokeSessionByUUID(ctx context.Context, userID in
 // RevokeAllSessionsByUserID revokes all session tokens for a user without
 // touching non-session token types (e.g. email verification, password reset).
 func (r *userTokenRepository) RevokeAllSessionsByUserID(ctx context.Context, userID int64) error {
-	return r.DB().WithContext(ctx).Model(&UserToken{}).
+	return r.Conn(ctx).Model(&UserToken{}).
 		Where("user_id = ? AND token_type = ?", userID, shared.TokenTypeSession).
 		Update("is_revoked", true).Error
 }

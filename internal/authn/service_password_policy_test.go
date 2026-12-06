@@ -20,7 +20,6 @@ type mockPasswordHistoryRepo struct {
 	pruneExcessFn      func(int64, int) error
 }
 
-func (m *mockPasswordHistoryRepo) WithTx(_ *gorm.DB) UserPasswordHistoryRepository { return m }
 func (m *mockPasswordHistoryRepo) AddEntry(_ context.Context, userID int64, hash string) error {
 	if m.addEntryFn != nil {
 		return m.addEntryFn(userID, hash)

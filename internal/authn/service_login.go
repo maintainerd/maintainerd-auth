@@ -14,6 +14,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/cache"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/clock"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	platformjwt "github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
@@ -295,10 +296,9 @@ func (s *loginService) LoginPublic(ctx context.Context, usernameOrEmail, passwor
 	var userIdentitySub string
 
 	// All database operations in transaction (read-only for consistency)
-	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		txUserRepo := s.userRepo.WithTx(tx)
+	err = database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
+		tx := database.Conn(txCtx, s.db)
 		txClientRepo := s.clientRepo.WithTx(tx)
-		txUserIdentityRepo := s.userIdentityRepo.WithTx(tx)
 
 		var txErr error
 		client, txErr = resolvePublicClient(ctx, s.tenants, txClientRepo, clientID, tenantID)
@@ -327,11 +327,11 @@ func (s *loginService) LoginPublic(ctx context.Context, usernameOrEmail, passwor
 		}
 
 		// Get user by username or tenant-scoped email
-		user, userLookupErr = findLoginUser(ctx, txUserRepo, usernameOrEmail, clientTenantID(client))
+		user, userLookupErr = findLoginUser(txCtx, s.userRepo, usernameOrEmail, clientTenantID(client))
 
 		// Fetch user identity to get the Sub claim
 		if userLookupErr == nil && user != nil {
-			userIdentity, txErr := txUserIdentityRepo.FindByUserIDAndClientReachable(ctx, user.UserID, client.ClientID)
+			userIdentity, txErr := s.userIdentityRepo.FindByUserIDAndClientReachable(txCtx, user.UserID, client.ClientID)
 			if txErr == nil && userIdentity != nil {
 				userIdentitySub = userIdentity.Sub
 			}
@@ -493,7 +493,7 @@ func (s *loginService) checkPasswordExpiry(ctx context.Context, user *User, tena
 	deadline := user.PasswordChangedAt.AddDate(0, 0, policy.ExpiryDays)
 	if clock.Now(s.clock).After(deadline) {
 		user.ForcePasswordChange = true
-		if _, err := s.userRepo.UpdateByID(ctx, user.UserID, map[string]any{"force_password_change": true}); err != nil {
+		if err := s.userRepo.UpdateByID(ctx, user.UserID, map[string]any{"force_password_change": true}); err != nil {
 			slog.Warn("failed to set force_password_change", "user_id", user.UserID, "err", err)
 		}
 	}
@@ -766,7 +766,7 @@ func (s *loginService) checkCompromisedPassword(ctx context.Context, user *User,
 	if security.CheckHIBPPassword(ctx, []byte(password)) {
 		slog.Warn("compromised password detected at login, forcing password change", "user_id", user.UserID)
 		user.ForcePasswordChange = true
-		if _, err := s.userRepo.UpdateByID(ctx, user.UserID, map[string]any{"force_password_change": true}); err != nil {
+		if err := s.userRepo.UpdateByID(ctx, user.UserID, map[string]any{"force_password_change": true}); err != nil {
 			slog.Warn("failed to set force_password_change for compromised credential", "user_id", user.UserID, "err", err)
 		}
 		s.authEventService.Log(ctx, authevent.AuthEventInput{
@@ -792,7 +792,7 @@ func (s *loginService) updateLoginTimestamps(ctx context.Context, user *User) {
 		return
 	}
 	now := clock.Now(s.clock)
-	if _, err := s.userRepo.UpdateByID(ctx, user.UserID, map[string]any{
+	if err := s.userRepo.UpdateByID(ctx, user.UserID, map[string]any{
 		"last_login_at": now,
 		"login_count":   gorm.Expr("login_count + 1"),
 	}); err != nil {

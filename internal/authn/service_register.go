@@ -10,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/logging"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
@@ -431,12 +432,10 @@ func (s *registerService) RegisterPublic(
 	var needEmailVerification bool
 	var registrationFlow *RegistrationFlow
 
-	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		txUserRepo := s.userRepo.WithTx(tx)
+	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
+		tx := database.Conn(txCtx, s.db)
 		txClientRepo := s.clientRepo.WithTx(tx)
-		txUserIdentityRepo := s.userIdentityRepo.WithTx(tx)
 		txRoleRepo := s.roleRepo.WithTx(tx)
-		txUserRoleRepo := s.userRoleRepo.WithTx(tx)
 
 		var txErr error
 		Client, txErr = resolvePublicClient(ctx, s.tenants, txClientRepo, clientID, tenantID)
@@ -486,7 +485,7 @@ func (s *registerService) RegisterPublic(
 			return apperror.NewValidation("phone number is required for registration")
 		}
 
-		existingUser, txErr := txUserRepo.FindByUsernameAndTenantID(ctx, username, tenantId)
+		existingUser, txErr := s.userRepo.FindByUsernameAndTenantID(txCtx, username, tenantId)
 		if txErr != nil {
 			return txErr
 		}
@@ -502,7 +501,7 @@ func (s *registerService) RegisterPublic(
 		// NOTE: full non-enumeration (identical response for new vs existing) requires
 		// a verification-first registration flow and is a separate product decision.
 		if email != nil && *email != "" {
-			existingEmailUser, txErr := txUserRepo.FindByEmailAndTenantID(ctx, *email, tenantId)
+			existingEmailUser, txErr := s.userRepo.FindByEmailAndTenantID(txCtx, *email, tenantId)
 			if txErr != nil {
 				return txErr
 			}
@@ -512,7 +511,7 @@ func (s *registerService) RegisterPublic(
 		}
 
 		if phone != nil && *phone != "" {
-			existingPhoneUser, txErr := txUserRepo.FindByPhoneAndTenantID(ctx, *phone, tenantId)
+			existingPhoneUser, txErr := s.userRepo.FindByPhoneAndTenantID(txCtx, *phone, tenantId)
 			if txErr != nil {
 				return txErr
 			}
@@ -556,7 +555,7 @@ func (s *registerService) RegisterPublic(
 			newUser.Phone = *phone
 		}
 
-		createdUser, txErr = txUserRepo.Create(ctx, newUser)
+		createdUser, txErr = s.userRepo.Create(txCtx, newUser)
 		if txErr != nil {
 			return txErr
 		}
@@ -567,7 +566,7 @@ func (s *registerService) RegisterPublic(
 		// error rolls the whole registration back rather than creating a user
 		// whose first password is not in their reuse history.
 		if s.passwordHistoryRepo != nil {
-			if txErr = secpolicy.RecordPasswordHistory(ctx, s.passwordHistoryRepo.WithTx(tx), createdUser.UserID, policy.HistoryCount, string(hashed)); txErr != nil {
+			if txErr = secpolicy.RecordPasswordHistory(txCtx, s.passwordHistoryRepo, createdUser.UserID, policy.HistoryCount, string(hashed)); txErr != nil {
 				return apperror.NewInternal("failed to record password history", txErr)
 			}
 		}
@@ -585,7 +584,7 @@ func (s *registerService) RegisterPublic(
 			Metadata:           datatypes.JSON([]byte(`{}`)),
 		}
 
-		_, txErr = txUserIdentityRepo.Create(ctx, userIdentity)
+		_, txErr = s.userIdentityRepo.Create(txCtx, userIdentity)
 		if txErr != nil {
 			return txErr
 		}
@@ -600,15 +599,15 @@ func (s *registerService) RegisterPublic(
 			UserID: createdUser.UserID,
 			RoleID: defaultRole.RoleID,
 		}
-		_, txErr = txUserRoleRepo.Create(ctx, userRole)
+		_, txErr = s.userRoleRepo.Create(txCtx, userRole)
 		if txErr != nil {
 			return txErr
 		}
-		if txErr = s.assignRegistrationFlowRoles(ctx, tx, txUserRoleRepo, createdUser.UserID, defaultRole.RoleID, registrationFlow); txErr != nil {
+		if txErr = s.assignRegistrationFlowRoles(txCtx, tx, s.userRoleRepo, createdUser.UserID, defaultRole.RoleID, registrationFlow); txErr != nil {
 			return txErr
 		}
 		if s.consentRecorder != nil {
-			_ = s.consentRecorder.Record(ctx, tx, createdUser.UserID, tenantId, "terms_of_service", "1.0", middleware.ClientIPFromContext(ctx), "")
+			_ = s.consentRecorder.Record(txCtx, createdUser.UserID, tenantId, "terms_of_service", "1.0", middleware.ClientIPFromContext(ctx), "")
 		}
 
 		return nil
@@ -658,10 +657,8 @@ func (s *registerService) RegisterInvitePublic(
 	var userIdentitySub string
 
 	// All database operations in transaction
-	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		txUserRepo := s.userRepo.WithTx(tx)
-		txUserRoleRepo := s.userRoleRepo.WithTx(tx)
-		txUserIdentityRepo := s.userIdentityRepo.WithTx(tx)
+	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
+		tx := database.Conn(txCtx, s.db)
 		txInviteRepo := s.inviteRepo.WithTx(tx)
 		txClientRepo := s.clientRepo.WithTx(tx)
 		txRoleRepo := s.roleRepo.WithTx(tx)
@@ -706,7 +703,7 @@ func (s *registerService) RegisterInvitePublic(
 		}
 
 		// Check if username already exists (scoped to the invite's tenant)
-		existingUser, txErr := txUserRepo.FindByUsernameAndTenantID(ctx, username, tenantId)
+		existingUser, txErr := s.userRepo.FindByUsernameAndTenantID(txCtx, username, tenantId)
 		if txErr != nil {
 			return txErr
 		}
@@ -723,7 +720,7 @@ func (s *registerService) RegisterInvitePublic(
 		}
 
 		// Check if invited email already exists (scoped to the invite's tenant)
-		existingEmailUser, txErr := txUserRepo.FindByEmailAndTenantID(ctx, invite.InvitedEmail, tenantId)
+		existingEmailUser, txErr := s.userRepo.FindByEmailAndTenantID(txCtx, invite.InvitedEmail, tenantId)
 		if txErr != nil {
 			return txErr
 		}
@@ -755,7 +752,7 @@ func (s *registerService) RegisterInvitePublic(
 			PasswordChangedAt: &now,
 		}
 
-		createdUser, txErr = txUserRepo.Create(ctx, newUser)
+		createdUser, txErr = s.userRepo.Create(txCtx, newUser)
 		if txErr != nil {
 			return txErr
 		}
@@ -774,7 +771,7 @@ func (s *registerService) RegisterInvitePublic(
 		// error rolls the whole registration back rather than creating a user
 		// whose first password is not in their reuse history.
 		if s.passwordHistoryRepo != nil {
-			if txErr = secpolicy.RecordPasswordHistory(ctx, s.passwordHistoryRepo.WithTx(tx), createdUser.UserID, policy.HistoryCount, string(hashed)); txErr != nil {
+			if txErr = secpolicy.RecordPasswordHistory(txCtx, s.passwordHistoryRepo, createdUser.UserID, policy.HistoryCount, string(hashed)); txErr != nil {
 				return apperror.NewInternal("failed to record password history", txErr)
 			}
 		}
@@ -793,7 +790,7 @@ func (s *registerService) RegisterInvitePublic(
 			Metadata:           datatypes.JSON([]byte(`{}`)),
 		}
 
-		_, txErr = txUserIdentityRepo.Create(ctx, userIdentity)
+		_, txErr = s.userIdentityRepo.Create(txCtx, userIdentity)
 		if txErr != nil {
 			return txErr
 		}
@@ -810,16 +807,16 @@ func (s *registerService) RegisterInvitePublic(
 			UserID: createdUser.UserID,
 			RoleID: defaultRole.RoleID,
 		}
-		_, txErr = txUserRoleRepo.Create(ctx, defaultUserRole)
+		_, txErr = s.userRoleRepo.Create(txCtx, defaultUserRole)
 		if txErr != nil {
 			return txErr
 		}
 
-		if txErr = s.assignRegistrationFlowRoles(ctx, tx, txUserRoleRepo, createdUser.UserID, defaultRole.RoleID, inviteFlow); txErr != nil {
+		if txErr = s.assignRegistrationFlowRoles(txCtx, tx, s.userRoleRepo, createdUser.UserID, defaultRole.RoleID, inviteFlow); txErr != nil {
 			return txErr
 		}
 		if s.consentRecorder != nil {
-			_ = s.consentRecorder.Record(ctx, tx, createdUser.UserID, tenantId, "terms_of_service", "1.0", middleware.ClientIPFromContext(ctx), "")
+			_ = s.consentRecorder.Record(txCtx, createdUser.UserID, tenantId, "terms_of_service", "1.0", middleware.ClientIPFromContext(ctx), "")
 		}
 
 		// A membership invite makes the new tenant-local account a member of

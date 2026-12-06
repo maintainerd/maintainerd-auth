@@ -35,13 +35,13 @@ func (r *userConsentRepository) WithTx(tx *gorm.DB) UserConsentRepository {
 
 func (r *userConsentRepository) FindByUserID(ctx context.Context, userID int64) ([]UserConsent, error) {
 	var consents []UserConsent
-	err := r.DB().WithContext(ctx).Where("user_id = ?", userID).Order("created_at DESC").Find(&consents).Error
+	err := r.Conn(ctx).Where("user_id = ?", userID).Order("created_at DESC").Find(&consents).Error
 	return consents, err
 }
 
 func (r *userConsentRepository) FindByUserAndType(ctx context.Context, userID int64, consentType string) ([]UserConsent, error) {
 	var consents []UserConsent
-	err := r.DB().WithContext(ctx).
+	err := r.Conn(ctx).
 		Where("user_id = ? AND consent_type = ?", userID, consentType).
 		Order("created_at DESC").
 		Find(&consents).Error
@@ -50,7 +50,7 @@ func (r *userConsentRepository) FindByUserAndType(ctx context.Context, userID in
 
 func (r *userConsentRepository) FindLatestByUserAndType(ctx context.Context, userID int64, consentType string) (*UserConsent, error) {
 	var consent UserConsent
-	err := r.DB().WithContext(ctx).
+	err := r.Conn(ctx).
 		Where("user_id = ? AND consent_type = ?", userID, consentType).
 		Order("created_at DESC").
 		First(&consent).Error
@@ -64,5 +64,5 @@ func (r *userConsentRepository) FindLatestByUserAndType(ctx context.Context, use
 }
 
 func (r *userConsentRepository) CreateConsent(ctx context.Context, consent *UserConsent) error {
-	return r.DB().WithContext(ctx).Create(consent).Error
+	return r.Conn(ctx).Create(consent).Error
 }

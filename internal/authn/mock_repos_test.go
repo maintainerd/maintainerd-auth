@@ -64,7 +64,6 @@ type mockUserRoleRepo struct {
 	findByUserIDAndRoleIDFn func(int64, int64) (*UserRole, error)
 }
 
-func (m *mockUserRoleRepo) WithTx(_ *gorm.DB) UserRoleRepository { return m }
 func (m *mockUserRoleRepo) Create(_ context.Context, e *UserRole) (*UserRole, error) {
 	if m.createFn != nil {
 		return m.createFn(e)

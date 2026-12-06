@@ -74,12 +74,12 @@ func (r *userIdentityRepository) WithTx(tx *gorm.DB) UserIdentityRepository {
 
 func (r *userIdentityRepository) FindByUserID(ctx context.Context, userID int64) ([]UserIdentity, error) {
 	var identities []UserIdentity
-	err := r.DB().WithContext(ctx).Where("user_id = ?", userID).Find(&identities).Error
+	err := r.Conn(ctx).Where("user_id = ?", userID).Find(&identities).Error
 	return identities, err
 }
 
 func (r *userIdentityRepository) FindUserIdentitiesPaginated(ctx context.Context, filter GetUserIdentitiesFilter) (*PaginationResult[UserIdentity], error) {
-	query := r.DB().WithContext(ctx).Model(&UserIdentity{}).Where("user_id = ?", filter.UserID)
+	query := r.Conn(ctx).Model(&UserIdentity{}).Where("user_id = ?", filter.UserID)
 
 	query = database.ApplyILike(query, "provider", filter.Provider)
 
@@ -95,7 +95,7 @@ func (r *userIdentityRepository) FindByUserIDAndClientReachable(ctx context.Cont
 	// would break every relying party. Built-in (system) providers sort first —
 	// these callers are the credential paths (password, SMS OTP, magic link,
 	// backup code), which authenticate against the built-in provider.
-	err := r.DB().WithContext(ctx).
+	err := r.Conn(ctx).
 		Joins(`JOIN client_identity_providers cip
 			ON cip.identity_provider_id = user_identities.identity_provider_id
 			AND cip.tenant_id = user_identities.tenant_id`).
@@ -121,7 +121,7 @@ func (r *userIdentityRepository) FindByUserIDAndClientReachable(ctx context.Cont
 
 func (r *userIdentityRepository) FindByTenantProviderAndSub(ctx context.Context, tenantID int64, provider, sub string) (*UserIdentity, error) {
 	var identity UserIdentity
-	err := r.DB().WithContext(ctx).Where("provider = ? AND sub = ?", provider, sub).Scopes(database.TenantScope(tenantID)).First(&identity).Error
+	err := r.Conn(ctx).Where("provider = ? AND sub = ?", provider, sub).Scopes(database.TenantScope(tenantID)).First(&identity).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, nil
@@ -133,7 +133,7 @@ func (r *userIdentityRepository) FindByTenantProviderAndSub(ctx context.Context,
 
 func (r *userIdentityRepository) FindByUserIDAndProvider(ctx context.Context, userID int64, provider string) (*UserIdentity, error) {
 	var identity UserIdentity
-	err := r.DB().WithContext(ctx).Where("user_id = ? AND provider = ?", userID, provider).First(&identity).Error
+	err := r.Conn(ctx).Where("user_id = ? AND provider = ?", userID, provider).First(&identity).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, nil
@@ -145,7 +145,7 @@ func (r *userIdentityRepository) FindByUserIDAndProvider(ctx context.Context, us
 
 func (r *userIdentityRepository) FindByUserIDAndIdentityProviderID(ctx context.Context, userID int64, idpID int64) (*UserIdentity, error) {
 	var identity UserIdentity
-	err := r.DB().WithContext(ctx).Where("user_id = ? AND identity_provider_id = ?", userID, idpID).First(&identity).Error
+	err := r.Conn(ctx).Where("user_id = ? AND identity_provider_id = ?", userID, idpID).First(&identity).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, nil
@@ -157,10 +157,10 @@ func (r *userIdentityRepository) FindByUserIDAndIdentityProviderID(ctx context.C
 
 func (r *userIdentityRepository) FindByIdentityProviderID(ctx context.Context, idpID int64) ([]UserIdentity, error) {
 	var identities []UserIdentity
-	err := r.DB().WithContext(ctx).Where("identity_provider_id = ?", idpID).Find(&identities).Error
+	err := r.Conn(ctx).Where("identity_provider_id = ?", idpID).Find(&identities).Error
 	return identities, err
 }
 
 func (r *userIdentityRepository) DeleteByUserID(ctx context.Context, userID int64) error {
-	return r.DB().WithContext(ctx).Where("user_id = ?", userID).Delete(&UserIdentity{}).Error
+	return r.Conn(ctx).Where("user_id = ?", userID).Delete(&UserIdentity{}).Error
 }

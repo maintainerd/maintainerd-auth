@@ -12,6 +12,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/notifier"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/logging"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
@@ -208,10 +209,9 @@ func (s *smsLoginService) VerifyOTP(ctx context.Context, phone, otp string, clie
 	var failedOTPID int64
 	var verifyKey string
 
-	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		txUserRepo := s.userRepo.WithTx(tx)
+	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
+		tx := database.Conn(txCtx, s.db)
 		txClientRepo := s.clientRepo.WithTx(tx)
-		txUserIdentityRepo := s.userIdentityRepo.WithTx(tx)
 		txSmsOtpRepo := s.smsOtpRepo.WithTx(tx)
 
 		var txErr error
@@ -234,7 +234,7 @@ func (s *smsLoginService) VerifyOTP(ctx context.Context, phone, otp string, clie
 		}
 
 		// Find user by phone, scoped to the resolved tenant.
-		user, txErr = txUserRepo.FindByPhoneAndTenantID(ctx, phone, clientTenantID(client))
+		user, txErr = s.userRepo.FindByPhoneAndTenantID(txCtx, phone, clientTenantID(client))
 		if txErr != nil {
 			return apperror.NewInternal("failed to look up user", txErr)
 		}
@@ -282,7 +282,7 @@ func (s *smsLoginService) VerifyOTP(ctx context.Context, phone, otp string, clie
 			return apperror.NewUnauthorized("invalid phone or OTP")
 		}
 		if !user.IsPhoneVerified {
-			if _, txErr := txUserRepo.UpdateByID(ctx, user.UserID, map[string]any{
+			if txErr := s.userRepo.UpdateByID(txCtx, user.UserID, map[string]any{
 				"is_phone_verified": true,
 				"phone_verified_at": time.Now(),
 			}); txErr != nil {
@@ -292,7 +292,7 @@ func (s *smsLoginService) VerifyOTP(ctx context.Context, phone, otp string, clie
 		}
 
 		// Resolve user identity sub for token issuance.
-		userIdentity, txErr := txUserIdentityRepo.FindByUserIDAndClientReachable(ctx, user.UserID, client.ClientID)
+		userIdentity, txErr := s.userIdentityRepo.FindByUserIDAndClientReachable(txCtx, user.UserID, client.ClientID)
 		if txErr != nil || userIdentity == nil {
 			return apperror.NewUnauthorized("authentication failed")
 		}

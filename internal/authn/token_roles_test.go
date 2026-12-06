@@ -7,13 +7,14 @@ import (
 	jwtlib "github.com/golang-jwt/jwt/v5"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"github.com/maintainerd/maintainerd-auth/internal/secpolicy"
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
-type stubRoleReader []Role
+type stubRoleReader []shared.RoleRef
 
-func (s stubRoleReader) FindRoles(context.Context, int64) ([]Role, error) { return s, nil }
+func (s stubRoleReader) FindRoles(context.Context, int64) ([]shared.RoleRef, error) { return s, nil }
 
 // TOK-022: with `roles` in the tenant's access-token claims, a first-party
 // access token carries the user's role names; without it, it does not.

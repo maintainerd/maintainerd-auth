@@ -38,13 +38,13 @@ func (r *userTrustedDeviceRepository) WithTx(tx *gorm.DB) UserTrustedDeviceRepos
 
 func (r *userTrustedDeviceRepository) FindByUserID(ctx context.Context, userID int64) ([]UserTrustedDevice, error) {
 	var devices []UserTrustedDevice
-	err := r.DB().WithContext(ctx).Where("user_id = ?", userID).Order("created_at DESC").Find(&devices).Error
+	err := r.Conn(ctx).Where("user_id = ?", userID).Order("created_at DESC").Find(&devices).Error
 	return devices, err
 }
 
 func (r *userTrustedDeviceRepository) FindActiveByUserID(ctx context.Context, userID int64) ([]UserTrustedDevice, error) {
 	var devices []UserTrustedDevice
-	err := r.DB().WithContext(ctx).
+	err := r.Conn(ctx).
 		Where("user_id = ? AND trusted_until > ?", userID, time.Now()).
 		Order("created_at DESC").
 		Find(&devices).Error
@@ -52,16 +52,16 @@ func (r *userTrustedDeviceRepository) FindActiveByUserID(ctx context.Context, us
 }
 
 func (r *userTrustedDeviceRepository) CreateDevice(ctx context.Context, device *UserTrustedDevice) error {
-	return r.DB().WithContext(ctx).Create(device).Error
+	return r.Conn(ctx).Create(device).Error
 }
 
 func (r *userTrustedDeviceRepository) DeleteExpired(ctx context.Context) (int64, error) {
-	return database.DeleteInBatches(r.DB().WithContext(ctx), &UserTrustedDevice{}, "user_trusted_device_id", database.CleanupBatchSize,
+	return database.DeleteInBatches(r.Conn(ctx), &UserTrustedDevice{}, "user_trusted_device_id", database.CleanupBatchSize,
 		"trusted_until < ?", time.Now())
 }
 
 func (r *userTrustedDeviceRepository) UpdateLastSeen(ctx context.Context, deviceID int64, seenAt time.Time) error {
-	return r.DB().WithContext(ctx).Model(&UserTrustedDevice{}).
+	return r.Conn(ctx).Model(&UserTrustedDevice{}).
 		Where("user_trusted_device_id = ?", deviceID).
 		Update("last_seen_at", seenAt).Error
 }

@@ -17,6 +17,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/authctx"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/stretchr/testify/require"
@@ -52,13 +53,20 @@ var (
 	testUserUUID   = uuid.MustParse("00000000-0000-0000-0000-000000000002")
 )
 
-// captureAuditLogger keeps every audit row a service writes.
+// captureAuditLogger keeps every audit row a service writes. With db set, it
+// also notes whether each row was written inside the transaction ctx carries.
 type captureAuditLogger struct {
 	entries []auditlog.LogEntry
+	db      *gorm.DB
+	inTx    []bool
 }
 
-func (c *captureAuditLogger) Log(_ context.Context, entry auditlog.LogEntry) error {
+func (c *captureAuditLogger) Log(ctx context.Context, entry auditlog.LogEntry) error {
 	c.entries = append(c.entries, entry)
+	if c.db != nil {
+		_, tx := database.Conn(ctx, c.db).Statement.ConnPool.(gorm.TxCommitter)
+		c.inTx = append(c.inTx, tx)
+	}
 	return nil
 }
 

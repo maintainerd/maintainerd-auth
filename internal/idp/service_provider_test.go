@@ -247,12 +247,18 @@ func TestIdentityProviderService_DeleteByUUID(t *testing.T) {
 				return actorUserWithDefaultTenant(tenantID), nil
 			},
 		}
-		svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: idpRepo, EmailDomainRepo: emailRepo, AllowedAudienceRepo: audienceRepo, TenantRepo: &mockTenantRepo{}, UserRepo: userRepo})
+		rec, audit := testAudit(t)
+		audit.db = gormDB
+		svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: idpRepo, EmailDomainRepo: emailRepo, AllowedAudienceRepo: audienceRepo, TenantRepo: &mockTenantRepo{}, UserRepo: userRepo, Audit: rec})
 		result, err := svc.DeleteByUUID(context.Background(), idpUUID, tenantID, actorUUID)
 		require.NoError(t, err)
 		assert.Equal(t, "local", result.Name)
 		assert.True(t, domainsCleared, "email domains should be cleared on delete")
 		assert.True(t, audiencesCleared, "allowed audiences should be cleared on delete")
+		require.Len(t, audit.entries, 1)
+		assert.Equal(t, "identity_provider.delete", audit.entries[0].Action)
+		assert.JSONEq(t, `{"before":{"id":"`+idpUUID.String()+`"}}`, audit.entries[0].Changes)
+		assert.Equal(t, []bool{true}, audit.inTx, "ADR-0005: the row is written inside the delete's transaction")
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 
@@ -643,11 +649,17 @@ func TestIdentityProviderService_Create(t *testing.T) {
 				}, nil
 			},
 		}
-		svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: tenantRepo, UserRepo: userRepo})
+		rec, audit := testAudit(t)
+		audit.db = gormDB
+		svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: tenantRepo, UserRepo: userRepo, Audit: rec})
 		res, err := svc.Create(context.Background(), createInput("idp", "IDP", "local", "password", cfg, "active", tenantUUID.String(), tenantID, actorUUID))
 		require.NoError(t, err)
 		assert.Equal(t, "idp", res.Name)
 		assert.NotNil(t, res.Tenant)
+		require.Len(t, audit.entries, 1)
+		assert.Equal(t, "identity_provider.create", audit.entries[0].Action)
+		assert.Contains(t, audit.entries[0].Changes, `"after":`)
+		assert.Equal(t, []bool{true}, audit.inTx, "ADR-0005: the row is written inside the create's transaction")
 	})
 }
 
@@ -1368,6 +1380,7 @@ func TestIdentityProviderService_RecordsAudit(t *testing.T) {
 			},
 		}
 		rec, audit := testAudit(t)
+		audit.db = gormDB
 		return newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: &mockTenantRepo{}, UserRepo: userRepo, Audit: rec}), audit
 	}
 
@@ -1387,6 +1400,7 @@ func TestIdentityProviderService_RecordsAudit(t *testing.T) {
 		assert.Contains(t, e.Changes, `"after":`)
 		assert.Contains(t, e.Changes, "New Display")
 		assert.NotContains(t, e.Changes, secret)
+		assert.Equal(t, []bool{true}, audit.inTx, "ADR-0005: the row is written inside the update's transaction")
 	})
 
 	t.Run("set status records the new status", func(t *testing.T) {
@@ -1396,6 +1410,7 @@ func TestIdentityProviderService_RecordsAudit(t *testing.T) {
 		require.Len(t, audit.entries, 1)
 		assert.Equal(t, "identity_provider.set_status", audit.entries[0].Action)
 		assert.JSONEq(t, `{"after":{"status":"inactive"}}`, audit.entries[0].Changes)
+		assert.Equal(t, []bool{true}, audit.inTx, "ADR-0005: the row is written inside the status change's transaction")
 	})
 
 	t.Run("a failed write records nothing, as before", func(t *testing.T) {

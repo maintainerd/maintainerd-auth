@@ -13,8 +13,11 @@ type Transaction interface {
 	TenantRepository() TenantRepository
 	TenantMemberRepository() TenantMemberRepository
 	DeleteTenantCascade(ctx context.Context, tenantID int64) error
-	// Tx returns the underlying GORM transaction, or nil for direct (non-tx) units.
-	Tx() *gorm.DB
+	// The writes below reach other domains' rows; a direct (non-tx) unit skips them.
+	RevokeTenantSessions(ctx context.Context, tenantID int64) error
+	DeactivateTenantUsers(ctx context.Context, tenantID int64) error
+	DeactivateRemovedMember(ctx context.Context, tenantID, userID int64) error
+	RetargetSystemClientHosts(ctx context.Context, tenantID int64, oldName, newName string) error
 }
 
 // UnitOfWork wraps transaction management so services do not depend on GORM.
@@ -60,7 +63,15 @@ func (t *directTransaction) DeleteTenantCascade(context.Context, int64) error {
 	return nil
 }
 
-func (t *directTransaction) Tx() *gorm.DB { return nil }
+func (t *directTransaction) RevokeTenantSessions(context.Context, int64) error { return nil }
+
+func (t *directTransaction) DeactivateTenantUsers(context.Context, int64) error { return nil }
+
+func (t *directTransaction) DeactivateRemovedMember(context.Context, int64, int64) error { return nil }
+
+func (t *directTransaction) RetargetSystemClientHosts(context.Context, int64, string, string) error {
+	return nil
+}
 
 type gormUnitOfWork struct {
 	db               *gorm.DB
@@ -90,7 +101,7 @@ func (u *gormUnitOfWork) Do(ctx context.Context, fn func(ctx context.Context, tx
 	}
 	return database.RunInTx(ctx, u.db, func(txCtx context.Context) error {
 		return fn(txCtx, &gormTransaction{
-			tx:               database.Conn(txCtx, u.db),
+			db:               u.db,
 			tenantRepo:       u.tenantRepo,
 			tenantMemberRepo: u.tenantMemberRepo,
 			cascadeModels:    u.cascadeModels,
@@ -98,23 +109,39 @@ func (u *gormUnitOfWork) Do(ctx context.Context, fn func(ctx context.Context, tx
 	})
 }
 
+// gormTransaction's repositories join the transaction through the ctx each
+// call gets (ADR-0005), so it hands them out unchanged.
 type gormTransaction struct {
-	tx               *gorm.DB
+	db               *gorm.DB
 	tenantRepo       TenantRepository
 	tenantMemberRepo TenantMemberRepository
 	cascadeModels    []any
 }
 
 func (t *gormTransaction) TenantRepository() TenantRepository {
-	return t.tenantRepo.WithTx(t.tx)
+	return t.tenantRepo
 }
 
 func (t *gormTransaction) TenantMemberRepository() TenantMemberRepository {
-	return t.tenantMemberRepo.WithTx(t.tx)
+	return t.tenantMemberRepo
 }
 
 func (t *gormTransaction) DeleteTenantCascade(ctx context.Context, tenantID int64) error {
-	return t.tenantRepo.DeleteCascade(ctx, t.tx, tenantID, t.cascadeModels)
+	return t.tenantRepo.DeleteCascade(ctx, tenantID, t.cascadeModels)
 }
 
-func (t *gormTransaction) Tx() *gorm.DB { return t.tx }
+func (t *gormTransaction) RevokeTenantSessions(ctx context.Context, tenantID int64) error {
+	return revokeTenantSessions(database.Conn(ctx, t.db), tenantID)
+}
+
+func (t *gormTransaction) DeactivateTenantUsers(ctx context.Context, tenantID int64) error {
+	return deactivateTenantUsers(database.Conn(ctx, t.db), tenantID)
+}
+
+func (t *gormTransaction) DeactivateRemovedMember(ctx context.Context, tenantID, userID int64) error {
+	return deactivateRemovedMember(database.Conn(ctx, t.db), tenantID, userID)
+}
+
+func (t *gormTransaction) RetargetSystemClientHosts(ctx context.Context, tenantID int64, oldName, newName string) error {
+	return retargetSystemClientHosts(database.Conn(ctx, t.db), tenantID, oldName, newName)
+}

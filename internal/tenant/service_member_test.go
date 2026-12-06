@@ -28,8 +28,8 @@ func newTenantMemberServiceForTest(db *gorm.DB, memberRepo TenantMemberRepositor
 }
 
 type testUserProvisioner struct {
-	grantFn  func(context.Context, *gorm.DB, int64, int64, string) error
-	revokeFn func(context.Context, *gorm.DB, int64, int64, string) error
+	grantFn  func(context.Context, int64, int64, string) error
+	revokeFn func(context.Context, int64, int64, string) error
 	ensured  []int64 // target tenants EnsureUserInTenant was called for
 }
 
@@ -38,16 +38,16 @@ func (p *testUserProvisioner) EnsureUserInTenant(_ context.Context, _ uuid.UUID,
 	return 0, nil
 }
 
-func (p *testUserProvisioner) GrantRoleByName(ctx context.Context, tx *gorm.DB, userID, tenantID int64, role string) error {
+func (p *testUserProvisioner) GrantRoleByName(ctx context.Context, userID, tenantID int64, role string) error {
 	if p.grantFn != nil {
-		return p.grantFn(ctx, tx, userID, tenantID, role)
+		return p.grantFn(ctx, userID, tenantID, role)
 	}
 	return nil
 }
 
-func (p *testUserProvisioner) RevokeRoleByName(ctx context.Context, tx *gorm.DB, userID, tenantID int64, role string) error {
+func (p *testUserProvisioner) RevokeRoleByName(ctx context.Context, userID, tenantID int64, role string) error {
 	if p.revokeFn != nil {
-		return p.revokeFn(ctx, tx, userID, tenantID, role)
+		return p.revokeFn(ctx, userID, tenantID, role)
 	}
 	return nil
 }
@@ -373,7 +373,7 @@ func TestTenantMemberService_Create(t *testing.T) {
 			return member, nil
 		}}
 		granted := false
-		provisioner := &testUserProvisioner{grantFn: func(_ context.Context, _ *gorm.DB, userID, tenantID int64, role string) error {
+		provisioner := &testUserProvisioner{grantFn: func(_ context.Context, userID, tenantID int64, role string) error {
 			granted = true
 			assert.Equal(t, int64(2), userID)
 			assert.Equal(t, int64(1), tenantID)
@@ -718,13 +718,13 @@ func TestTenantMemberService_UpdateRole(t *testing.T) {
 		}
 		var revoked, granted int64
 		provisioner := &testUserProvisioner{
-			revokeFn: func(_ context.Context, _ *gorm.DB, userID, tenantID int64, role string) error {
+			revokeFn: func(_ context.Context, userID, tenantID int64, role string) error {
 				revoked = userID
 				assert.Equal(t, int64(1), tenantID)
 				assert.Equal(t, "super-admin", role)
 				return nil
 			},
-			grantFn: func(_ context.Context, _ *gorm.DB, userID, tenantID int64, role string) error {
+			grantFn: func(_ context.Context, userID, tenantID int64, role string) error {
 				granted = userID
 				assert.Equal(t, int64(1), tenantID)
 				assert.Equal(t, "super-admin", role)
@@ -862,8 +862,8 @@ func TestTenantMemberService_UpdateRole_OwnerOnly(t *testing.T) {
 		mock.ExpectCommit()
 		var revoked, granted int64
 		provisioner := &testUserProvisioner{
-			revokeFn: func(_ context.Context, _ *gorm.DB, userID, _ int64, _ string) error { revoked = userID; return nil },
-			grantFn:  func(_ context.Context, _ *gorm.DB, userID, _ int64, _ string) error { granted = userID; return nil },
+			revokeFn: func(_ context.Context, userID, _ int64, _ string) error { revoked = userID; return nil },
+			grantFn:  func(_ context.Context, userID, _ int64, _ string) error { granted = userID; return nil },
 		}
 		users := &mockUserRepo{findByIDFn: func(id int64) (*MemberUser, error) {
 			return &MemberUser{UserID: id, Email: fmt.Sprintf("u%d@acme.test", id), Status: shared.StatusActive}, nil

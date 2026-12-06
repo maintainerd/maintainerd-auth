@@ -5,6 +5,7 @@ import (
 	"errors"
 	"testing"
 
+	sqlmock "github.com/DATA-DOG/go-sqlmock"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -73,20 +74,22 @@ func TestGormUnitOfWork_DoWithoutDB(t *testing.T) {
 	})
 }
 
-// ADR-0005: the callback's ctx carries the unit's transaction, and tx.Tx() is
-// that same transaction, so a write reached through database.Conn commits with it.
+// ADR-0005: the callback's ctx carries the unit's transaction, so a write
+// reached through database.Conn, or through the unit's repositories, commits
+// with it.
 func TestGormUnitOfWork_DoPassesTransactionCtx(t *testing.T) {
 	db, mock := newMockGormDB(t)
 	uow := NewGormUnitOfWork(db, NewTenantRepository(db), NewTenantMemberRepository(db), nil)
 	mock.ExpectBegin()
+	mock.ExpectQuery(`SELECT \* FROM "tenants" WHERE name = \$1`).WillReturnRows(sqlmock.NewRows([]string{"tenant_id"}))
 	mock.ExpectCommit()
 
 	err := uow.Do(context.Background(), func(ctx context.Context, tx Transaction) error {
 		conn := database.Conn(ctx, db)
 		_, inTx := conn.Statement.ConnPool.(gorm.TxCommitter)
 		assert.True(t, inTx, "ctx carries the transaction")
-		assert.Same(t, tx.Tx().Statement.ConnPool, conn.Statement.ConnPool)
-		return nil
+		_, err := tx.TenantRepository().FindByName(ctx, "acme")
+		return err
 	})
 	require.NoError(t, err)
 	require.NoError(t, mock.ExpectationsWereMet())

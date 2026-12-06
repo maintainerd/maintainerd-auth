@@ -6,16 +6,15 @@ import (
 
 	"github.com/google/uuid"
 	"gorm.io/datatypes"
-	"gorm.io/gorm"
 )
 
 // TenantSeeder seeds the per-tenant baseline (roles, permissions, client, idp,
 // branding, etc.) for a newly created tenant. It is implemented by an app-layer
 // adapter over internal/setup/seeder; the tenant package cannot call the seeder
-// directly because the seeder imports tenant (import cycle). The seed runs
-// inside the tenant-creation transaction, so it receives the active *gorm.DB.
+// directly because the seeder imports tenant (import cycle). The seed joins
+// the tenant-creation transaction ctx carries.
 type TenantSeeder interface {
-	SeedTenant(ctx context.Context, tx *gorm.DB, tenantID int64) error
+	SeedTenant(ctx context.Context, tenantID int64) error
 }
 
 // Consumer-defined interfaces and projection types for upstream domains.
@@ -70,9 +69,10 @@ type UserAccessInvalidator interface {
 type UserProvisioner interface {
 	EnsureUserInTenant(ctx context.Context, userUUID uuid.UUID, targetTenantID int64) (userID int64, err error)
 	// GrantRoleByName and RevokeRoleByName participate in the tenant membership
-	// transaction so ownership and its matching IAM role cannot drift apart.
-	GrantRoleByName(ctx context.Context, tx *gorm.DB, userID, tenantID int64, roleName string) error
-	RevokeRoleByName(ctx context.Context, tx *gorm.DB, userID, tenantID int64, roleName string) error
+	// transaction ctx carries, so ownership and its matching IAM role cannot
+	// drift apart.
+	GrantRoleByName(ctx context.Context, userID, tenantID int64, roleName string) error
+	RevokeRoleByName(ctx context.Context, userID, tenantID int64, roleName string) error
 }
 
 // SurfaceClient is tenant's projection of a client's public fields, used by the

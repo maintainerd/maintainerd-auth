@@ -211,15 +211,6 @@ func (s *tenantService) GetByName(ctx context.Context, name string) (*TenantServ
 }
 
 func (s *tenantService) Create(ctx context.Context, name string, displayName string, description string) (*TenantServiceDataResult, error) {
-	t, err := s.create(ctx, name, displayName, description)
-	if err != nil {
-		return nil, err
-	}
-	s.recordTenant(ctx, "tenant.create", t, auditlog.Change{After: toTenantResponseDTO(*t)})
-	return t, nil
-}
-
-func (s *tenantService) create(ctx context.Context, name string, displayName string, description string) (*TenantServiceDataResult, error) {
 	ctx, span := tracer.Start(ctx, "tenant.create")
 	defer span.End()
 	span.SetAttributes(attribute.String("tenant.name", name))
@@ -237,17 +228,17 @@ func (s *tenantService) create(ctx context.Context, name string, displayName str
 	err := s.uow.Do(ctx, func(txCtx context.Context, tx Transaction) error {
 		txTenantRepo := tx.TenantRepository()
 		// Check if tenant already exists
-		existingTenant, err := txTenantRepo.FindByName(ctx, name)
+		existingTenant, err := txTenantRepo.FindByName(txCtx, name)
 		if err != nil {
 			return err
 		}
 		if existingTenant != nil {
 			return apperror.NewConflict(name + " tenant already exists")
 		}
-		if err := refuseSlugNamedByPolicies(ctx, txTenantRepo, name); err != nil {
+		if err := refuseSlugNamedByPolicies(txCtx, txTenantRepo, name); err != nil {
 			return err
 		}
-		if err := refuseReservedSlug(ctx, txTenantRepo, name, 0); err != nil {
+		if err := refuseReservedSlug(txCtx, txTenantRepo, name, 0); err != nil {
 			return err
 		}
 
@@ -260,27 +251,23 @@ func (s *tenantService) create(ctx context.Context, name string, displayName str
 			Status:      shared.StatusPending,
 		}
 
-		_, err = txTenantRepo.CreateOrUpdate(ctx, newTenant)
+		_, err = txTenantRepo.CreateOrUpdate(txCtx, newTenant)
 		if err != nil {
 			return err
 		}
 
 		// Fetch Tenant with relationships preloaded
-		createdTenant, err = txTenantRepo.FindByUUID(ctx, newTenant.TenantUUID)
+		createdTenant, err = txTenantRepo.FindByUUID(txCtx, newTenant.TenantUUID)
 		if err != nil {
 			return err
 		}
 
 		// Seed the per-tenant baseline (roles, permissions, client, idp,
 		// branding, etc.) inside the same transaction so the new tenant is
-		// fully provisioned or not created at all. Requires a transactional
-		// unit of work; the direct (non-tx) UoW cannot seed safely.
+		// fully provisioned or not created at all; the seed joins the
+		// transaction txCtx carries.
 		if s.seeder != nil {
-			tx := tx.Tx()
-			if tx == nil {
-				return apperror.NewInternal("tenant seeding requires a transactional unit of work", nil)
-			}
-			if err := s.seeder.SeedTenant(ctx, tx, createdTenant.TenantID); err != nil {
+			if err := s.seeder.SeedTenant(txCtx, createdTenant.TenantID); err != nil {
 				return err
 			}
 		}
@@ -292,6 +279,8 @@ func (s *tenantService) create(ctx context.Context, name string, displayName str
 			return err
 		}
 
+		t := toTenantServiceDataResult(createdTenant)
+		s.recordTenant(txCtx, "tenant.create", t, auditlog.Change{After: toTenantResponseDTO(*t)})
 		return nil
 	})
 
@@ -306,15 +295,6 @@ func (s *tenantService) create(ctx context.Context, name string, displayName str
 }
 
 func (s *tenantService) Update(ctx context.Context, tenantUUID uuid.UUID, name string, displayName string, description string, status string) (*TenantServiceDataResult, error) {
-	t, err := s.update(ctx, tenantUUID, name, displayName, description, status)
-	if err != nil {
-		return nil, err
-	}
-	s.recordTenant(ctx, "tenant.update", t, auditlog.Change{After: toTenantResponseDTO(*t)})
-	return t, nil
-}
-
-func (s *tenantService) update(ctx context.Context, tenantUUID uuid.UUID, name string, displayName string, description string, status string) (*TenantServiceDataResult, error) {
 	ctx, span := tracer.Start(ctx, "tenant.update")
 	defer span.End()
 	span.SetAttributes(attribute.String("tenant.uuid", tenantUUID.String()))
@@ -324,7 +304,7 @@ func (s *tenantService) update(ctx context.Context, tenantUUID uuid.UUID, name s
 	err := s.uow.Do(ctx, func(txCtx context.Context, tx Transaction) error {
 		txTenantRepo := tx.TenantRepository()
 		// Find existing tenant
-		tenant, err := txTenantRepo.FindByUUID(ctx, tenantUUID)
+		tenant, err := txTenantRepo.FindByUUID(txCtx, tenantUUID)
 		if err != nil {
 			return err
 		}
@@ -354,22 +334,22 @@ func (s *tenantService) update(ctx context.Context, tenantUUID uuid.UUID, name s
 			if err := validateTenantSlug(name); err != nil {
 				return err
 			}
-			existingTenant, err := txTenantRepo.FindByName(ctx, name)
+			existingTenant, err := txTenantRepo.FindByName(txCtx, name)
 			if err != nil {
 				return err
 			}
 			if existingTenant != nil {
 				return apperror.NewConflict(name + " tenant already exists")
 			}
-			if err := refuseSlugNamedByPolicies(ctx, txTenantRepo, name); err != nil {
+			if err := refuseSlugNamedByPolicies(txCtx, txTenantRepo, name); err != nil {
 				return err
 			}
-			if err := refuseReservedSlug(ctx, txTenantRepo, name, tenant.TenantID); err != nil {
+			if err := refuseReservedSlug(txCtx, txTenantRepo, name, tenant.TenantID); err != nil {
 				return err
 			}
 			// Its own MRN grants name the old slug; a rename would orphan them,
 			// and a later tenant taking the old slug would inherit them.
-			if named, err := txTenantRepo.PolicyReferencesSlug(ctx, tenant.Name); err != nil {
+			if named, err := txTenantRepo.PolicyReferencesSlug(txCtx, tenant.Name); err != nil {
 				return err
 			} else if named {
 				return apperror.NewValidation("policies grant MRN resources of tenant " + strconv.Quote(tenant.Name) + "; update or remove them before renaming the tenant")
@@ -400,19 +380,19 @@ func (s *tenantService) update(ctx context.Context, tenantUUID uuid.UUID, name s
 
 		// Only the edited columns: a full-row save wrote back the status read
 		// above and could undo a concurrent suspension (DAT-013).
-		if _, err = txTenantRepo.UpdateByID(ctx, tenant.TenantID, map[string]any{
+		if _, err = txTenantRepo.UpdateByID(txCtx, tenant.TenantID, map[string]any{
 			"name": name, "display_name": displayName, "description": description,
 		}); err != nil {
 			return err
 		}
 		updatedTenant = tenant
 		if oldName != name {
-			if err := txTenantRepo.ReleaseSlug(ctx, oldName, tenant.TenantID); err != nil {
+			if err := txTenantRepo.ReleaseSlug(txCtx, oldName, tenant.TenantID); err != nil {
 				return err
 			}
 		}
-		if db := tx.Tx(); db != nil && oldName != name {
-			if err := retargetSystemClientHosts(db, tenant.TenantID, oldName, name); err != nil {
+		if oldName != name {
+			if err := tx.RetargetSystemClientHosts(txCtx, tenant.TenantID, oldName, name); err != nil {
 				return err
 			}
 		}
@@ -427,6 +407,8 @@ func (s *tenantService) update(ctx context.Context, tenantUUID uuid.UUID, name s
 			}
 		}
 
+		t := toTenantServiceDataResult(updatedTenant)
+		s.recordTenant(txCtx, "tenant.update", t, auditlog.Change{After: toTenantResponseDTO(*t)})
 		return nil
 	})
 
@@ -453,15 +435,6 @@ func refuseSystemTenantChange(t *Tenant, change string) error {
 }
 
 func (s *tenantService) SetStatusByUUID(ctx context.Context, tenantUUID uuid.UUID, status string) (*TenantServiceDataResult, error) {
-	t, err := s.setStatusByUUID(ctx, tenantUUID, status)
-	if err != nil {
-		return nil, err
-	}
-	s.recordTenant(ctx, "tenant.set_status", t, auditlog.Change{After: toTenantResponseDTO(*t)})
-	return t, nil
-}
-
-func (s *tenantService) setStatusByUUID(ctx context.Context, tenantUUID uuid.UUID, status string) (*TenantServiceDataResult, error) {
 	ctx, span := tracer.Start(ctx, "tenant.setStatus")
 	defer span.End()
 	span.SetAttributes(attribute.String("tenant.uuid", tenantUUID.String()), attribute.String("tenant.status", status))
@@ -470,7 +443,7 @@ func (s *tenantService) setStatusByUUID(ctx context.Context, tenantUUID uuid.UUI
 	err := s.uow.Do(ctx, func(txCtx context.Context, tx Transaction) error {
 		txTenantRepo := tx.TenantRepository()
 
-		tenant, err := txTenantRepo.FindByUUID(ctx, tenantUUID)
+		tenant, err := txTenantRepo.FindByUUID(txCtx, tenantUUID)
 		if err != nil {
 			return err
 		}
@@ -481,16 +454,16 @@ func (s *tenantService) setStatusByUUID(ctx context.Context, tenantUUID uuid.UUI
 			return err
 		}
 
-		if err := txTenantRepo.SetStatusByUUID(ctx, tenantUUID, status); err != nil {
+		if err := txTenantRepo.SetStatusByUUID(txCtx, tenantUUID, status); err != nil {
 			return err
 		}
-		if db := tx.Tx(); db != nil && status != shared.StatusActive {
-			if err := revokeTenantSessions(db, tenant.TenantID); err != nil {
+		if status != shared.StatusActive {
+			if err := tx.RevokeTenantSessions(txCtx, tenant.TenantID); err != nil {
 				return err
 			}
 		}
 
-		updatedTenant, err = txTenantRepo.FindByUUID(ctx, tenantUUID)
+		updatedTenant, err = txTenantRepo.FindByUUID(txCtx, tenantUUID)
 		if err != nil {
 			return err
 		}
@@ -502,6 +475,8 @@ func (s *tenantService) setStatusByUUID(ctx context.Context, tenantUUID uuid.UUI
 		}); err != nil {
 			return err
 		}
+		t := toTenantServiceDataResult(updatedTenant)
+		s.recordTenant(txCtx, "tenant.set_status", t, auditlog.Change{After: toTenantResponseDTO(*t)})
 		return nil
 	})
 	if err != nil {
@@ -516,15 +491,6 @@ func (s *tenantService) setStatusByUUID(ctx context.Context, tenantUUID uuid.UUI
 }
 
 func (s *tenantService) DeleteByUUID(ctx context.Context, tenantUUID uuid.UUID, actorUserID int64) (*TenantServiceDataResult, error) {
-	t, err := s.deleteByUUID(ctx, tenantUUID, actorUserID)
-	if err != nil {
-		return nil, err
-	}
-	s.recordTenant(ctx, "tenant.delete", t, auditlog.Change{Before: map[string]any{"id": t.TenantUUID.String()}})
-	return t, nil
-}
-
-func (s *tenantService) deleteByUUID(ctx context.Context, tenantUUID uuid.UUID, actorUserID int64) (*TenantServiceDataResult, error) {
 	ctx, span := tracer.Start(ctx, "tenant.delete")
 	defer span.End()
 	span.SetAttributes(attribute.String("tenant.uuid", tenantUUID.String()))
@@ -533,7 +499,7 @@ func (s *tenantService) deleteByUUID(ctx context.Context, tenantUUID uuid.UUID, 
 
 	err := s.uow.Do(ctx, func(txCtx context.Context, tx Transaction) error {
 		txTenantRepo := tx.TenantRepository()
-		tenant, err := txTenantRepo.FindByUUID(ctx, tenantUUID)
+		tenant, err := txTenantRepo.FindByUUID(txCtx, tenantUUID)
 		if err != nil {
 			return err
 		}
@@ -556,22 +522,21 @@ func (s *tenantService) deleteByUUID(ctx context.Context, tenantUUID uuid.UUID, 
 			return err
 		}
 
-		if db := tx.Tx(); db != nil {
-			if err := deactivateTenantUsers(db, id); err != nil {
-				return err
-			}
-		}
-		if err := txTenantRepo.ReleaseSlug(ctx, tenant.Name, id); err != nil {
+		if err := tx.DeactivateTenantUsers(txCtx, id); err != nil {
 			return err
 		}
-		if err := tx.DeleteTenantCascade(ctx, id); err != nil {
+		if err := txTenantRepo.ReleaseSlug(txCtx, tenant.Name, id); err != nil {
 			return err
 		}
-
-		if err := txTenantRepo.DeleteByUUID(ctx, tenantUUID); err != nil {
+		if err := tx.DeleteTenantCascade(txCtx, id); err != nil {
 			return err
 		}
 
+		if err := txTenantRepo.DeleteByUUID(txCtx, tenantUUID); err != nil {
+			return err
+		}
+
+		s.recordTenant(txCtx, "tenant.delete", result, auditlog.Change{Before: map[string]any{"id": result.TenantUUID.String()}})
 		return nil
 	})
 

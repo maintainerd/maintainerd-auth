@@ -218,8 +218,6 @@ type mockTenantRepo struct {
 	createOrUpdateFn   func(*Tenant) (*Tenant, error)
 }
 
-func (m *mockTenantRepo) WithTx(_ *gorm.DB) TenantRepository { return m }
-
 // AnyExists follows findAllFn so the existing setup cases drive both.
 func (m *mockTenantRepo) AnyExists(_ context.Context) (bool, error) {
 	tenants, err := m.FindAll(context.Background())
@@ -287,7 +285,7 @@ func (m *mockTenantRepo) CreateOrUpdate(_ context.Context, e *Tenant) (*Tenant, 
 	return e, nil
 }
 
-func (m *mockTenantRepo) DeleteCascade(_ context.Context, _ *gorm.DB, _ int64, _ []any) error {
+func (m *mockTenantRepo) DeleteCascade(_ context.Context, _ int64, _ []any) error {
 	return nil
 }
 
@@ -802,7 +800,6 @@ type mockTenantMemberRepo struct {
 	createFn                 func(*TenantMember) (*TenantMember, error)
 }
 
-func (m *mockTenantMemberRepo) WithTx(_ *gorm.DB) TenantMemberRepository { return m }
 func (m *mockTenantMemberRepo) Create(_ context.Context, e *TenantMember) (*TenantMember, error) {
 	if m.createFn != nil {
 		return m.createFn(e)

@@ -7,9 +7,9 @@ import (
 
 	sqlmock "github.com/DATA-DOG/go-sqlmock"
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"gorm.io/gorm"
 )
 
 func TestTenantRepository_FindByName(t *testing.T) {
@@ -133,20 +133,6 @@ func TestTenantRepository_FindPaginated(t *testing.T) {
 }
 
 func TestTenantRepository_Mutations(t *testing.T) {
-	t.Run("WithTx returns repository bound to tx", func(t *testing.T) {
-		db, mock := newMockGormDB(t)
-		mock.ExpectBegin()
-		mock.ExpectRollback()
-		tx := db.Begin()
-		require.NoError(t, tx.Error)
-
-		repo := NewTenantRepository(db).WithTx(tx)
-
-		assert.NotNil(t, repo)
-		require.NoError(t, tx.Rollback().Error)
-		assert.NoError(t, mock.ExpectationsWereMet())
-	})
-
 	t.Run("SetStatusByUUID updates status", func(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		tenantUUID := uuid.New()
@@ -181,8 +167,8 @@ func TestTenantRepository_DeleteCascade(t *testing.T) {
 			WillReturnResult(sqlmock.NewResult(0, 1))
 		mock.ExpectCommit()
 
-		err := db.Transaction(func(tx *gorm.DB) error {
-			return NewTenantRepository(db).DeleteCascade(context.Background(), tx, 10, []any{&TenantMember{}, &TenantSetting{}})
+		err := database.RunInTx(context.Background(), db, func(ctx context.Context) error {
+			return NewTenantRepository(db).DeleteCascade(ctx, 10, []any{&TenantMember{}, &TenantSetting{}})
 		})
 
 		require.NoError(t, err)
@@ -206,8 +192,8 @@ func TestTenantRepository_DeleteCascade(t *testing.T) {
 			WillReturnError(assert.AnError)
 		mock.ExpectRollback()
 
-		err := db.Transaction(func(tx *gorm.DB) error {
-			return NewTenantRepository(db).DeleteCascade(context.Background(), tx, 10, []any{&TenantMember{}, &TenantSetting{}})
+		err := database.RunInTx(context.Background(), db, func(ctx context.Context) error {
+			return NewTenantRepository(db).DeleteCascade(ctx, 10, []any{&TenantMember{}, &TenantSetting{}})
 		})
 
 		require.Error(t, err)

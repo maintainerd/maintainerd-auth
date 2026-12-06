@@ -7,6 +7,7 @@ import (
 
 	sqlmock "github.com/DATA-DOG/go-sqlmock"
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -161,16 +162,17 @@ func TestTenantMemberRepository_FindAllByUser(t *testing.T) {
 	})
 }
 
-func TestTenantMemberRepository_WithTx(t *testing.T) {
+// ADR-0005: the repository joins the transaction RunInTx puts in ctx.
+func TestTenantMemberRepository_JoinsRunInTxTransaction(t *testing.T) {
 	db, mock := newMockGormDB(t)
 	mock.ExpectBegin()
-	mock.ExpectRollback()
-	tx := db.Begin()
-	require.NoError(t, tx.Error)
+	mock.ExpectQuery(`SELECT \* FROM "tenant_members" WHERE tenant_member_uuid = \$1`).WillReturnRows(sqlmock.NewRows([]string{"tenant_id"}))
+	mock.ExpectCommit()
 
-	repo := NewTenantMemberRepository(db).WithTx(tx)
-
-	assert.NotNil(t, repo)
-	require.NoError(t, tx.Rollback().Error)
+	err := database.RunInTx(context.Background(), db, func(ctx context.Context) error {
+		_, err := NewTenantMemberRepository(db).FindByTenantMemberUUID(ctx, uuid.New())
+		return err
+	})
+	require.NoError(t, err)
 	assert.NoError(t, mock.ExpectationsWereMet())
 }

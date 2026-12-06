@@ -9,7 +9,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"gorm.io/gorm"
 )
 
 type recordingAccessInvalidator struct {
@@ -52,8 +51,8 @@ func TestTenantMemberService_OwnershipTransfer_InvalidatesBothOwners(t *testing.
 		createOrUpdateFn: func(m *TenantMember) (*TenantMember, error) { return m, nil },
 	}
 	provisioner := &testUserProvisioner{
-		revokeFn: func(context.Context, *gorm.DB, int64, int64, string) error { return nil },
-		grantFn:  func(context.Context, *gorm.DB, int64, int64, string) error { return nil },
+		revokeFn: func(context.Context, int64, int64, string) error { return nil },
+		grantFn:  func(context.Context, int64, int64, string) error { return nil },
 	}
 	svc := newTestMemberService(t, TenantMemberServiceDeps{
 		MemberRepo: memberRepo,

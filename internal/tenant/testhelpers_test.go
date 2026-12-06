@@ -7,6 +7,7 @@ import (
 	sqlmock "github.com/DATA-DOG/go-sqlmock"
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
 	"github.com/stretchr/testify/require"
 	"gorm.io/driver/postgres"
@@ -94,11 +95,20 @@ func buildIdentity(tenantID int64, isSystem bool) AccessIdentity {
 	}
 }
 
-// captureAuditLogger keeps every audit row a service writes.
-type captureAuditLogger struct{ entries []auditlog.LogEntry }
+// captureAuditLogger keeps every audit row a service writes. With db set, it
+// also notes whether each row was written inside the transaction ctx carries.
+type captureAuditLogger struct {
+	entries []auditlog.LogEntry
+	db      *gorm.DB
+	inTx    []bool
+}
 
-func (c *captureAuditLogger) Log(_ context.Context, e auditlog.LogEntry) error {
+func (c *captureAuditLogger) Log(ctx context.Context, e auditlog.LogEntry) error {
 	c.entries = append(c.entries, e)
+	if c.db != nil {
+		_, tx := database.Conn(ctx, c.db).Statement.ConnPool.(gorm.TxCommitter)
+		c.inTx = append(c.inTx, tx)
+	}
 	return nil
 }
 

@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (row 19 done and raw-SQL growth frozen; row 1 `users` projection gone (ADR-0005 unit A); oauth transactions in ctx, no `WithTx` (unit C, part 1); iam and mfa likewise (unit C, part 2); rows 1 (other tables)–18, 20–21 left) |
+| Status | 🟨 Partial (row 19 done and raw-SQL growth frozen; row 1 `users` projection gone (ADR-0005 unit A); oauth transactions in ctx, no `WithTx` (unit C, part 1); iam and mfa likewise (unit C, part 2); client likewise (unit C, part 3); rows 1 (other tables)–18, 20–21 left) |
 | Type | Architecture · Security-relevant design · Tech debt |
 | Severity | High |
 | Confidence | Confirmed |
@@ -140,3 +140,18 @@ ADR-0005 unit C, part 2 (branch `arc-c-iam-mfa-tx`): the `iam` and `mfa` domains
 Counts: `WithTx` methods 179 -> 143; adapter lines in `internal/app/adapters_*.go` 3,172 -> 3,105; the `*gorm.DB` port allow-list loses `authn.RoleRepository`, `iam.ClientRepository`, `iam.TenantRepository`, `iam.UserRepository` and `mfa.UserRepository`.
 
 Left for later unit C parts: tenant (its `UnitOfWork`, `TenantSeeder` and `UserProvisioner` still pass a `*gorm.DB`), client, idp, invite, federation, event, webhook, branding and the user domain's own `WithTx`. `setup` still reaches iam through its repositories rather than the iam services.
+
+## Fix 2026-12-06
+
+ADR-0005 unit C, part 3 (branch `arc-c-client-tx`): the `client` domain, and the `authn` -> `client` and `setup` -> `client` uses, move to transactions in the context.
+
+- `internal/client`: the seven repositories (`client`, `client_api`, `client_identity_provider`, `client_permission`, `client_role`, `client_uri`, `grant_authority`) reach the database through `r.Conn(ctx)` / `database.Conn(ctx, r.db)` and lose `WithTx`. The six ports in `deps.go` (`APIRepository`, `PermissionRepository`, `RoleRepository`, `IdentityProviderRepository`, `TenantRepository`, `UserRepository`) lose `WithTx` and leave the `TestPortsDoNotMentionGorm` allow-list.
+- The 16 client transactions (create, update, set status, delete; add/remove API, add/remove API permission; add/update/remove connection; rotate secret; create/update/delete/replace URIs) use `database.RunInTx`. Every repository call that was bound to the transaction before gets the transaction ctx; no call that ran outside it joins it. The helpers that took a `tx` only to bind a repository (`requireActorTenantAccess`, `assertClientGrantWithinActorAuthority`, `actorPermissions`, `assertServiceBindingWithinActorAuthority`, `isBuiltInConnection`, `assertConnectionMutationKeepsClientUsable`, `assertSystemClientKeepsBuiltInDefault`, `resolveInitialIdentityProvider`'s repository argument) now take only the ctx. The raw-SQL helpers (`resolveBrandingID`, `resolveServiceBinding`, `ensureClientIdentityProviderConnection`, the delete cascade) and `event.Service.Emit` still take `tx := database.Conn(txCtx, s.db)`.
+- `internal/app/adapters_client.go` is deleted: its six adapters were empty wrappers over `database.BaseRepository`, which satisfies each port, so `services.go` builds the base repositories directly. The read projections themselves (row 3) stay.
+- `authn.ClientRepository` loses `WithTx`; the ten authn transactions that read a client (login, register x2, forgot password, reset password, email verification x2, magic link x2, SMS login) pass the transaction ctx to the client lookups instead of binding a copy. `resolvePublicClient` / `resolveClientForContext` now get that ctx too, so their tenant-slug lookup carries it; the tenant repositories do not read the transaction from ctx yet, so nothing changes until the tenant domain moves (then it becomes a read inside the same transaction).
+- `internal/setup`: `EnsureControlClient` and `EnsureConsoleClient` (now `database.RunInTx`) pass the transaction ctx to the client and client-URI repositories.
+- Tests: `internal/client/repository_conn_tx_test.go` (`TestRepositoriesJoinRunInTxTransaction`); client, authn and setup mocks and repository tests drop their `WithTx` cases.
+
+Counts: `WithTx` methods 143 -> 115; adapter lines in `internal/app/adapters_*.go` 3,105 -> 2,917; the `*gorm.DB` port allow-list loses `authn.ClientRepository` and the six `client.*` ports.
+
+Left for later unit C parts: tenant (its `UnitOfWork`, `TenantSeeder`, `UserProvisioner` and `TenantMembershipJoiner` still pass a `*gorm.DB`), idp, invite, federation, event, webhook, branding and the user domain's own `WithTx`. The client domain still declares its shadow projections of `apis`, `permissions`, `roles`, `identity_providers`, `tenants`, `users` and `brandings` (row 3), and queries `identity_providers` and `brandings` with raw SQL.

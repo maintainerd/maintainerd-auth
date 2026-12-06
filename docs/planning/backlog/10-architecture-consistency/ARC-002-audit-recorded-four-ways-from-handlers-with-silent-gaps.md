@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (done: rows 1–9, 11–17; the audit row can be written inside the business transaction (`database.RunInTx`), and webhook subscriptions and every iam mutation do. Open: row 10, i.e. each audited service moving its write and its `Record` call into one `RunInTx` as its domain migrates to ADR-0005 (unit C), and secpolicy's separate `security_settings_audit` store) |
+| Status | 🟨 Partial (done: rows 1–9, 11–17; the audit row can be written inside the business transaction (`database.RunInTx`), and webhook subscriptions, every iam mutation and every transactional client mutation do. Open: row 10, i.e. each audited service moving its write and its `Record` call into one `RunInTx` as its domain migrates to ADR-0005 (unit C), and secpolicy's separate `security_settings_audit` store) |
 | Type | Security-relevant design · Consistency |
 | Severity | High |
 | Confidence | Confirmed |
@@ -325,5 +325,14 @@ Row 10, iam (ADR-0005 unit C, part 2, branch `arc-c-iam-mfa-tx`): every audited 
 - The authz cache invalidation and the auth event still run after the commit. Where that invalidation fails (API, permission, role and service mutations), the request still fails, but the committed change now keeps its audit row; before, the row was skipped. `TestDeleteInvalidatesHoldersOfRemovedPermissions/API_delete:_invalidation_failure_is_reported` now expects the row.
 - The service create/update snapshot reads its API and policy counts with the outer ctx, so a failed count (presentational, error swallowed) cannot abort the transaction.
 - Test: `TestDeleteInvalidatesHoldersOfRemovedPermissions` asserts the API-delete and service-delete rows are written inside the transaction (`captureAuditLogger.inTx`).
+
+Left (row 10): the other domains as unit C migrates them; secpolicy's separate `security_settings_audit` store.
+
+## Fix 2026-12-06
+
+Row 10, client (ADR-0005 unit C, part 3, branch `arc-c-client-tx`): every audited client mutation that runs in a transaction (create, update, set status, delete; add/remove API; add/remove API permission; add/update/remove connection; rotate secret; create/update/delete/replace URIs) now writes its audit row inside its own `database.RunInTx`, with the transaction ctx, as the last step before commit, so the row commits or rolls back with the change.
+- The auth event and the user-context cache invalidation still run after the commit, as before; the audit row now precedes the auth event instead of following it.
+- `assign_role` and `remove_role` open no transaction and are unchanged.
+- Tests: `TestClientService_RecordsAudit` asserts the `set_status` and `create_uri` rows are written inside the transaction (`captureAuditLogger.inTx`).
 
 Left (row 10): the other domains as unit C migrates them; secpolicy's separate `security_settings_audit` store.

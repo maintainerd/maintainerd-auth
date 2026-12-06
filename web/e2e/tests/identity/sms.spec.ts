@@ -26,7 +26,8 @@ test.describe('SMS sign-in', () => {
     const wrong = code === '000000' ? '111111' : '000000'
     await page.getByRole('textbox', { name: 'Verification code' }).fill(wrong)
     await page.getByRole('button', { name: 'Verify & Sign In' }).click()
-    await expect(page.getByRole('alert')).toBeVisible()
+    // The "Verification code sent" toast is also role=alert and may still be on screen.
+    await expect(page.getByRole('alert').filter({ hasText: 'invalid or expired' })).toBeVisible()
     await expect(page).toHaveURL(new RegExp(`^${IDENTITY}/sms-login`))
 
     await page.getByRole('textbox', { name: 'Verification code' }).fill(code)

@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (seeder copy removed; authn `users` projection and its lossy adapter removed (ADR-0005 unit A); authn role port narrowed to its two calls (unit C, part 2); authn client port narrowed to its five calls (unit C, part 3); other cross-domain projections stay with ARC-004) |
+| Status | 🟨 Partial (seeder copy removed; authn `users` projection and its lossy adapter removed (ADR-0005 unit A); authn role port narrowed to its two calls (unit C, part 2); authn client port narrowed to its five calls (unit C, part 3); authn invite port down to its three calls, invite's unused `roles` projection deleted (unit C, part 5); other cross-domain projections stay with ARC-004) |
 | Type | Tech debt · Data integrity |
 | Severity | Low |
 | Confidence | Confirmed (counted every `TableName()` outside tests and migrations) |
@@ -85,3 +85,7 @@ ADR-0005 unit C, part 2 (branch `arc-c-iam-mfa-tx`): `authn.RoleRepository` lose
 ## Fix 2026-12-06
 
 ADR-0005 unit C, part 3 (branch `arc-c-client-tx`): `authn.ClientRepository` lists only the five reads authn makes (`FindByClientIDAndIdentityProvider`, `FindByIdentifier`, `FindSystem`, `FindSystemByTenantIdentifierAndName`, `FindByUUIDAndTenantID`) and loses `WithTx`. `internal/app/adapters_authn_client.go` drops 18 methods no caller reached (nine base-repository forwards, `FindSystemByTenantIdentifier`, `FindByNameAndIdentityProvider`, `FindByNameAndTenantID`, `FindByClientID`, `FindAllByTenantID`, `FindDefaultByTenantID`, `FindPaginated`, `SetStatusByUUID`, `DeleteByUUIDAndTenantID`), along with `mapAuthnClients` and the unused `authn.ClientRepositoryGetFilter`. The `authn.Client` projection itself stays (shapes differ) until clients get a kernel reference type.
+
+## Fix 2026-12-06
+
+ADR-0005 unit C, part 5 (branch `arc-c-tenant-invite-tx`): `authn.InviteRepository` loses `WithTx`. `internal/app/adapters_authn_invite.go` keeps only the three calls authn makes (`FindByToken`, `FindByTokenForUpdate`, `MarkAsUsed`) and drops nine base-repository forwards no caller reached, with `mapAuthnInvites`. `invite.Role`, a projection of `roles` behind a `RoleRepository` port that nothing implemented or called, is deleted. The `authn.Invite` projection stays (shapes differ).

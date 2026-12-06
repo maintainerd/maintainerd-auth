@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (done: rows 1–9, 11–17; the audit row can be written inside the business transaction (`database.RunInTx`), and webhook subscriptions, every iam mutation and every transactional client mutation do. Open: row 10, i.e. each audited service moving its write and its `Record` call into one `RunInTx` as its domain migrates to ADR-0005 (unit C), and secpolicy's separate `security_settings_audit` store) |
+| Status | 🟨 Partial (done: rows 1–9, 11–17; the audit row can be written inside the business transaction (`database.RunInTx`), and webhook subscriptions, every iam mutation, every transactional client mutation and every tenant mutation do. Open: row 10, i.e. each audited service moving its write and its `Record` call into one `RunInTx` as its domain migrates to ADR-0005 (unit C), and secpolicy's separate `security_settings_audit` store) |
 | Type | Security-relevant design · Consistency |
 | Severity | High |
 | Confidence | Confirmed |
@@ -342,3 +342,11 @@ Left (row 10): the other domains as unit C migrates them; secpolicy's separate `
 Row 10, event, webhook, branding and federation (ADR-0005 unit C, part 4, branch `arc-c-event-webhook-branding-federation`): no audit row moved. These domains' only transactional mutations are the webhook subscription add/remove, which already record inside their `RunInTx`. Their other audited mutations (branding and template CRUD, webhook endpoint CRUD, event routes, tenant event-type toggles, workload identity federations) are a single write each, open no transaction, and still record right after the write. Wrapping each in `RunInTx` needs a `*gorm.DB` in the branding and webhook endpoint services, which they do not take today; that is left to the pass that gives every audited service one unit of work.
 
 Left (row 10): tenant, idp, invite, user and the single-write services above; secpolicy's separate `security_settings_audit` store.
+
+## Fix 2026-12-06
+
+Row 10, tenant and invite (ADR-0005 unit C, part 5, branch `arc-c-tenant-invite-tx`):
+- The tenant service's four audited mutations (`tenant.create`, `tenant.update`, `tenant.set_status`, `tenant.delete`) write their audit row inside the unit of work's transaction, with the transaction ctx, as the last step before commit. The wrappers that recorded after the commit are folded into the methods. Nothing fallible follows the commit (only the cache invalidation), so a row is written exactly when it was before. Test: `TestTenantService_RecordsAudit/the_row_is_written_inside_the_change's_transaction`.
+- Not moved, on purpose: the member service's `tenant_member.create`, `update_role` and `delete`, and `invite.send`. Each one runs a step that can fail after the commit (the access invalidation, the post-commit user read in the audit payload, or the invite email). Today a failure there skips the row; inside the transaction the row would commit anyway, which would change behaviour. `invite.resend` and `invite.revoke` open no transaction.
+
+Left (row 10): the member and invite rows above, idp, user and the single-write services; secpolicy's separate `security_settings_audit` store.

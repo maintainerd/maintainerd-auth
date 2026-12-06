@@ -9,8 +9,7 @@ import { lazyT } from "@/i18n"
 import { FieldGroup, Button } from "@maintainerd/maintainerd-ui"
 import { FormSubmitButton } from "@/components/form"
 import { FormCodeField } from "@/components/inputs"
-import { post } from "@/services/api/client"
-import { publicAuthQuery } from "@/utils/clientContext"
+import { useResendEmailVerification, useVerifyEmail } from "@/hooks/useEmailVerification"
 import LoginLayout from "@/components/layout/LoginLayout"
 import { useTenant } from "@/hooks/useTenant"
 import { useAuth } from "@/hooks/useAuth"
@@ -33,6 +32,8 @@ export default function VerifyEmailPage() {
   const { currentTenant } = useTenant()
   const { isAuthenticated, refreshAccount } = useAuth()
   const { showSuccess } = useToast()
+  const verifyEmail = useVerifyEmail()
+  const resendEmailVerification = useResendEmailVerification()
   const [error, setError] = useState<string | null>(null)
   const [resending, setResending] = useState(false)
   const [verified, setVerified] = useState(false)
@@ -54,7 +55,7 @@ export default function VerifyEmailPage() {
   const onSubmit = async (data: FormData) => {
     setError(null)
     try {
-      await post(`/email-verification/verify?${publicAuthQuery()}`, { email, otp: data.code })
+      await verifyEmail.mutateAsync({ email, otp: data.code })
 
       // Active sign-up session: apply the shared continuation rule — continue the
       // pending OAuth authorize (request_id) once fully registered, else route to
@@ -85,7 +86,7 @@ export default function VerifyEmailPage() {
     setResending(true)
     setError(null)
     try {
-      await post(`/email-verification/send?${publicAuthQuery()}`, { email })
+      await resendEmailVerification.mutateAsync(email)
       showSuccess(t('register.verifyEmail.resent'))
     } catch (err: unknown) {
       // Inline only: a flow error is not also a toast (UIX-111).

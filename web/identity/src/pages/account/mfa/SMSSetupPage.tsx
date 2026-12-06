@@ -1,7 +1,6 @@
 import { useState } from "react"
 import { useNavigate } from "react-router-dom"
 import { useTranslation } from "react-i18next"
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { MessageSquare, Phone, ShieldCheck, Trash2 } from "lucide-react"
 import {
   Button,
@@ -14,16 +13,15 @@ import {
 import { FormInputField } from "@/components/form"
 import { ListingItemIcon } from "@/components/details/ListingItemCard"
 import { useToast } from "@/hooks/useToast"
-import { beginSMSEnrollment, verifySMSEnrollment, disableSMS, fetchMFAStatus } from "@/services/api/mfa"
+import { useMfaStatus, useBeginSmsEnrollment, useVerifySmsEnrollment, useDisableSms } from "@/hooks/useMfa"
 import { MFASetupShell, ConfirmRemoveDialog, MfaSetupSkeleton, MFA_HUB_ROUTE } from "./MfaShell"
 
 export default function SMSSetupPage() {
   const navigate = useNavigate()
   const { t } = useTranslation()
   const { showSuccess, showError } = useToast()
-  const queryClient = useQueryClient()
 
-  const { data, isLoading } = useQuery({ queryKey: ["mfa", "status"], queryFn: fetchMFAStatus, retry: false })
+  const { data, isLoading } = useMfaStatus({ retry: false })
   const enabled = data?.is_sms_available ?? false
 
   const [step, setStep] = useState<"idle" | "verify">("idle")
@@ -31,25 +29,20 @@ export default function SMSSetupPage() {
   const [code, setCode] = useState("")
   const [showDisable, setShowDisable] = useState(false)
 
-  const sendMutation = useMutation({
-    mutationFn: (p: string) => beginSMSEnrollment(p),
+  const sendMutation = useBeginSmsEnrollment({
     onSuccess: () => { setStep("verify"); showSuccess(t("mfa.sms.codeSent")) },
   })
   // Send and verify errors show on their field, not as toasts (UIX-111).
 
-  const verifyMutation = useMutation({
-    mutationFn: (vars: { phone: string; code: string }) => verifySMSEnrollment(vars.phone, vars.code),
+  const verifyMutation = useVerifySmsEnrollment({
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["mfa", "status"] })
       showSuccess(t("mfa.sms.enabled"))
       navigate(MFA_HUB_ROUTE)
     },
   })
 
-  const disableMutation = useMutation({
-    mutationFn: disableSMS,
+  const disableMutation = useDisableSms({
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["mfa", "status"] })
       showSuccess(t("mfa.sms.removed"))
       navigate(MFA_HUB_ROUTE)
     },

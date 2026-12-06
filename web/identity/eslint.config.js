@@ -94,4 +94,38 @@ export default defineConfig([
       'no-restricted-syntax': ['error', ...copySinks],
     },
   },
+  // One service style (ARC-017, as in the console): the envelope is unwrapped
+  // by _lib/unwrap. Repeats copySinks because this block replaces the rule.
+  {
+    files: ['src/services/api/**/*.ts'],
+    ignores: ['src/services/api/_lib/**', '**/*.test.ts'],
+    rules: {
+      'no-restricted-syntax': ['error', ...copySinks,
+        {
+          selector: "LogicalExpression[operator='&&'][left.property.name='success'][right.property.name='data']",
+          message: 'Use unwrap() from services/api/_lib/unwrap instead of checking the envelope by hand (ARC-017).',
+        },
+        {
+          selector: "UnaryExpression[operator='!'][argument.property.name='success']",
+          message: 'Use unwrap()/assertSuccess() from services/api/_lib/unwrap instead of checking the envelope by hand (ARC-017).',
+        },
+      ],
+    },
+  },
+  // Pages and components reach the server through hooks (ARC-017, as in the
+  // console); they may import service types, plus the API config, error and
+  // rate-limit helpers. A page's own hooks folder is the hook layer for it.
+  {
+    files: ['src/pages/**/*.{ts,tsx}', 'src/components/**/*.{ts,tsx}'],
+    ignores: ['**/*.test.{ts,tsx}', 'src/pages/**/hooks/**'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': ['error', {
+        patterns: [{
+          regex: '^@/services(?!/api/(config|errors|rateLimit)$)',
+          allowTypeImports: true,
+          message: 'Use a hook from @/hooks; pages and components import service types only (ARC-017).',
+        }],
+      }],
+    },
+  },
 ])

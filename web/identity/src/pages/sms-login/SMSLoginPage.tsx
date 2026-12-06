@@ -10,10 +10,7 @@ import { useToast } from "@/hooks/useToast"
 import { useAuth } from "@/hooks/useAuth"
 import { useFinishSignIn } from "@/hooks/useFinishSignIn"
 import { LoginMFAStep } from "@/pages/login/components/LoginMFAStep"
-import { post } from "@/services/api/client"
-import { API_ENDPOINTS, TOKEN_DELIVERY_HEADER } from "@/services/api/config"
-import type { LoginResponse } from "@/services/api/auth/types"
-import { publicAuthQuery } from "@/utils/clientContext"
+import { useSendSMSLoginCode, useVerifySMSLogin } from "@/hooks/useLogin"
 
 export default function SMSLoginPage() {
   const { t } = useTranslation()
@@ -23,6 +20,8 @@ export default function SMSLoginPage() {
   const { showSuccess } = useToast()
   const { refreshAccount } = useAuth()
   const finishSignIn = useFinishSignIn()
+  const sendCode = useSendSMSLoginCode()
+  const verifyCode = useVerifySMSLogin()
 
   const [phone, setPhone] = useState("")
   const [code, setCode] = useState("")
@@ -49,12 +48,7 @@ export default function SMSLoginPage() {
     setSending(true)
     setError(null)
     try {
-      // Auth context belongs in the QUERY STRING: the backend reads it with
-      // authenticationContextQuery, and the request DTO has no client_id /
-      // tenant_id fields at all, so body values were silently discarded.
-      // publicAuthQuery also resolves to the surface client rather than a
-      // tenant slug, which this endpoint rejects outright.
-      await post(`${API_ENDPOINTS.AUTH.SMS_LOGIN_SEND}?${publicAuthQuery()}`, { phone })
+      await sendCode.mutateAsync(phone)
       setOtpSent(true)
       showSuccess(t("login.sms.codeSent"))
     } catch (e: unknown) {
@@ -69,13 +63,7 @@ export default function SMSLoginPage() {
     setVerifying(true)
     setError(null)
     try {
-      // Cookie delivery like every other sign-in (UIX-102): the session lands
-      // as httpOnly cookies and no bearer value reaches page script.
-      const response = await post<LoginResponse>(
-        `${API_ENDPOINTS.AUTH.SMS_LOGIN_VERIFY}?${publicAuthQuery()}`,
-        { phone, otp: code },
-        { headers: TOKEN_DELIVERY_HEADER },
-      )
+      const response = await verifyCode.mutateAsync({ phone, otp: code })
       if (response.data?.mfa_required) {
         setMfaChallenge({
           token: response.data.mfa_challenge_token ?? "",

@@ -3,7 +3,7 @@ import { useSearchParams, useNavigate } from "react-router-dom"
 import { useTranslation } from "react-i18next"
 import { CheckCircle2, AlertCircle, ArrowRight, ShieldCheck } from "lucide-react"
 import { Button } from "@maintainerd/maintainerd-ui"
-import { verifyMagicLink, fetchAccount } from "@/services/api/auth"
+import { useVerifyMagicLink } from "@/hooks/useLogin"
 import { useTenant } from "@/hooks/useTenant"
 import LoginLayout from "@/components/layout/LoginLayout"
 import AppLoadingScreen from "@/components/layout/AppLoadingScreen"
@@ -24,6 +24,7 @@ export default function MagicLinkPage() {
   const [successPath, setSuccessPath] = useState("")
   const [mfaChallenge, setMfaChallenge] = useState<{ token: string; methods: string[]; totpDigits: number } | null>(null)
   const verifiedRef = useRef(false)
+  const { mutateAsync: verifyMagicLink } = useVerifyMagicLink()
 
   const finishAuthentication = useCallback((account: AccountEntity | null | undefined) => {
     const tenantSlug = account?.tenant?.name
@@ -51,7 +52,7 @@ export default function MagicLinkPage() {
 
     async function verify() {
       try {
-        const response = await verifyMagicLink(searchParams.toString())
+        const { response, account } = await verifyMagicLink(searchParams.toString())
         if (response.data?.mfa_required) {
           const challengeToken = response.data.mfa_challenge_token
           if (!challengeToken) {
@@ -68,7 +69,6 @@ export default function MagicLinkPage() {
           setStatus("mfa")
           return
         }
-        const account = await fetchAccount()
         finishAuthentication(account)
       } catch (err) {
         const msg = err instanceof Error ? err.message : ""
@@ -88,7 +88,7 @@ export default function MagicLinkPage() {
     }
 
     verify()
-  }, [finishAuthentication, searchParams, navigate])
+  }, [finishAuthentication, searchParams, navigate, verifyMagicLink])
 
   useEffect(() => {
     if (status !== "success" || !successPath) return

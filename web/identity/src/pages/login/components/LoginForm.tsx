@@ -13,7 +13,7 @@ import { useTenant } from "@/hooks/useTenant"
 import { LoginMFAStep } from "./LoginMFAStep"
 import { LoginPasswordChangeStep } from "./LoginPasswordChangeStep"
 import type { AccountEntity, ResetPasswordQueryParams } from '@/services/api/auth/types'
-import { sendMagicLink } from '@/services/api/auth'
+import { useLoginConnections, useSendMagicLink } from '@/hooks/useLogin'
 import {
   normalizeOAuthAuthorizeSearch,
   getRequestId,
@@ -22,8 +22,7 @@ import {
   safeOAuthReturnTo,
 } from '@/utils/oauthRedirect'
 import { finishAuthStep } from '@/utils/oauthContinuation'
-import { fetchOAuthConnections } from '@/services/api/oauth'
-import type { OAuthConnection, OAuthConnections } from '@/services/api/oauth/types'
+import type { OAuthConnection } from '@/services/api/oauth/types'
 import { buildFirstPartyBrokerAuthorizeUrl } from '@/utils/oauthFlow'
 import AuthDivider from '@/components/auth/AuthDivider'
 import AuthPageHeading from '@/components/auth/AuthPageHeading'
@@ -82,8 +81,6 @@ const LoginForm = () => {
   const [passwordChange, setPasswordChange] = useState<{ identifier: string; params: ResetPasswordQueryParams } | null>(null)
   const [isSendingMagicLink, setIsSendingMagicLink] = useState(false)
   const [magicLinkSent, setMagicLinkSent] = useState(false)
-  const [connections, setConnections] = useState<OAuthConnections | null>(null)
-  const [connectionsError, setConnectionsError] = useState<string | null>(null)
   const [startingProvider, setStartingProvider] = useState<string | null>(null)
 
   // Page copy is tenant-configurable in the console branding editor; these
@@ -121,6 +118,12 @@ const LoginForm = () => {
     return provider.charAt(0).toUpperCase() + provider.slice(1)
   }, [accountLinkReturnTo])
   const shouldLoadConnections = Boolean(clientId && oauthAuthorizeTarget)
+  const connectionsQuery = useLoginConnections(clientId, shouldLoadConnections)
+  const connections = shouldLoadConnections ? connectionsQuery.data ?? null : null
+  const connectionsError = shouldLoadConnections && connectionsQuery.error
+    ? (connectionsQuery.error instanceof Error ? connectionsQuery.error.message : i18n.t('login.form.connectionsLoadFailed'))
+    : null
+  const sendMagicLink = useSendMagicLink()
   const loginSchema = buildLoginSchema()
   const showSignUp = shouldLoadConnections ? connections?.registration_enabled !== false : currentTenant?.registration_config?.self_registration_enabled !== false
   const passwordEnabled = shouldLoadConnections ? connections?.password_enabled === true : true
@@ -141,27 +144,6 @@ const LoginForm = () => {
     ? connections?.magic_link_enabled === true
     : bootstrap?.magic_link_enabled === true)
   const isLoadingConnections = shouldLoadConnections && !connections && !connectionsError
-
-  useEffect(() => {
-    let cancelled = false
-    setConnections(null)
-    setConnectionsError(null)
-
-    if (!clientId || !shouldLoadConnections) return
-
-    fetchOAuthConnections(clientId)
-      .then((result) => {
-        if (!cancelled) setConnections(result)
-      })
-      .catch((err: unknown) => {
-        if (cancelled) return
-        setConnectionsError(err instanceof Error ? err.message : i18n.t('login.form.connectionsLoadFailed'))
-      })
-
-    return () => {
-      cancelled = true
-    }
-  }, [clientId, shouldLoadConnections])
 
   // screen_hint=signup: redirect to the registration screen, carrying the same
   // OAuth authorize params so the sign-up flow can resume the authorize request
@@ -311,9 +293,9 @@ const LoginForm = () => {
     setLoginError(null)
     setIsSendingMagicLink(true)
     try {
-      await sendMagicLink(identifier, {
-        clientId,
-        tenantId,
+      await sendMagicLink.mutateAsync({
+        email: identifier,
+        context: { clientId, tenantId },
       })
       setMagicLinkSent(true)
     } catch (err: unknown) {

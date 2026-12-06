@@ -1,7 +1,6 @@
 import { useState } from "react"
 import { useNavigate } from "react-router-dom"
 import { useTranslation } from "react-i18next"
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import type { LucideIcon } from "lucide-react"
 import {
   ShieldCheck, ShieldAlert, ShieldOff, Smartphone, MessageSquare, Mail, Key, KeyRound, ChevronRight,
@@ -10,13 +9,13 @@ import { Button, Card, CardContent, Separator, cn, Skeleton } from "@maintainerd
 import { ListingItemIcon } from "@/components/details/ListingItemCard"
 import AccountLayout from "@/components/layout/AccountLayout"
 import { useToast } from "@/hooks/useToast"
-import { fetchMFAStatus, resetAllMFA } from "@/services/api/mfa"
+import { useMfaStatus, useResetAllMfa } from "@/hooks/useMfa"
 import { ConfirmRemoveDialog } from "./MfaShell"
 
 export default function MFAPage() {
   const navigate = useNavigate()
   const { t } = useTranslation()
-  const { data, isLoading, isError } = useQuery({ queryKey: ["mfa", "status"], queryFn: fetchMFAStatus })
+  const { data, isLoading, isError } = useMfaStatus()
 
   if (isLoading) {
     return (
@@ -165,14 +164,11 @@ export default function MFAPage() {
 // server (no target param), so this only ever resets the signed-in user's MFA.
 function ResetAllMFA() {
   const { t } = useTranslation()
-  const queryClient = useQueryClient()
   const { showSuccess, showError } = useToast()
   const [open, setOpen] = useState(false)
 
-  const mutation = useMutation({
-    mutationFn: resetAllMFA,
+  const mutation = useResetAllMfa({
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["mfa", "status"] })
       showSuccess(t("mfa.overview.reset.success"))
       setOpen(false)
     },

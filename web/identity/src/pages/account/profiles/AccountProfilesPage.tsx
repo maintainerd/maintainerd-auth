@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { User, Plus, Star, Trash2, Pencil, MoreHorizontal } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import i18n from '@/i18n'
@@ -23,12 +22,8 @@ import {
 } from '@maintainerd/maintainerd-ui'
 import { ListingItemCard, ListingItemIcon, ListingItemMeta } from '@/components/details'
 import { useToast } from '@/hooks/useToast'
-import {
-  fetchProfiles,
-  setDefaultProfile,
-  deleteProfile,
-  type UserProfile,
-} from '@/services/api/account'
+import { useDeleteProfile, useProfiles, useSetDefaultProfile } from '@/hooks/useAccount'
+import type { UserProfile } from '@/services/api/account'
 import { EMPTY_VALUE, formatDateTime } from '@/lib/format'
 
 function profileName(p: UserProfile): string {
@@ -100,30 +95,21 @@ function ProfileActions({
 
 export default function AccountProfilesPage() {
   const { t } = useTranslation()
-  const qc = useQueryClient()
   const navigate = useNavigate()
   const { showError, showSuccess } = useToast()
   const [pendingDelete, setPendingDelete] = useState<UserProfile | null>(null)
 
-  const { data: profiles = [], isLoading } = useQuery({
-    queryKey: ['account', 'profiles'],
-    queryFn: fetchProfiles,
-  })
+  const { data: profiles = [], isLoading } = useProfiles()
 
-  const invalidate = () => qc.invalidateQueries({ queryKey: ['account', 'profiles'] })
-
-  const setDefaultMutation = useMutation({
-    mutationFn: (id: string) => setDefaultProfile(id),
-    onSuccess: () => { showSuccess(t('account.profiles.setDefaultSuccess')); invalidate() },
+  const setDefaultMutation = useSetDefaultProfile({
+    onSuccess: () => showSuccess(t('account.profiles.setDefaultSuccess')),
     onError: (err) => showError(err, t('account.profiles.setDefaultError')),
   })
 
-  const deleteMutation = useMutation({
-    mutationFn: (id: string) => deleteProfile(id),
+  const deleteMutation = useDeleteProfile({
     onSuccess: () => {
       showSuccess(t('account.profiles.delete.success'))
       setPendingDelete(null)
-      invalidate()
     },
     onError: (err) => { showError(err, t('account.profiles.delete.error')); setPendingDelete(null) },
   })

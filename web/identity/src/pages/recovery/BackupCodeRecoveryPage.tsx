@@ -8,8 +8,7 @@ import { FormPasswordField } from "@/components/form"
 import LoginLayout from "@/components/layout/LoginLayout"
 import { useAuth } from "@/hooks/useAuth"
 import { useFinishSignIn } from "@/hooks/useFinishSignIn"
-import { post } from "@/services/api/client"
-import { API_ENDPOINTS, TOKEN_DELIVERY_HEADER } from "@/services/api/config"
+import { useRecoverWithBackupCode } from "@/hooks/useMfa"
 import { isRateLimitError, rateLimitMessage } from "@/services/api/rateLimit"
 import { resolvePublicAuthContext } from "@/utils/clientContext"
 import { useFlowLink } from '@/utils/flowContext'
@@ -50,6 +49,7 @@ export default function BackupCodeRecoveryPage() {
   const { refreshAccount } = useAuth()
   const finishSignIn = useFinishSignIn()
   const flowTo = useFlowLink()
+  const recoverMutation = useRecoverWithBackupCode()
 
   const [email, setEmail] = useState(searchParams.get("email")?.trim() ?? "")
   const [password, setPassword] = useState("")
@@ -83,14 +83,13 @@ export default function BackupCodeRecoveryPage() {
 
     setLoading(true)
     try {
-      // Cookie delivery like every other sign-in (UIX-102).
-      await post(API_ENDPOINTS.AUTH.RECOVERY_BACKUP_CODE, {
+      await recoverMutation.mutateAsync({
         email: trimmedEmail,
         password,
         code: code.trim(),
         client_id: clientId,
-        ...(providerId ? { provider_id: providerId } : {}),
-      }, { headers: TOKEN_DELIVERY_HEADER })
+        provider_id: providerId,
+      })
 
       // The code is spent now; confirm this browser holds the session before
       // routing, so a failure reads as "sign in with your password", not as

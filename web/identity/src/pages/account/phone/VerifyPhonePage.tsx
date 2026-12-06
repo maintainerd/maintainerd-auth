@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react"
 import { Link } from "react-router-dom"
-import { useMutation } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
 import { Phone, ArrowLeft, CheckCircle2 } from "lucide-react"
 import { Button, Card, CardContent, CardHeader, CardTitle } from "@maintainerd/maintainerd-ui"
@@ -8,8 +7,7 @@ import { FormInputField } from "@/components/form"
 import AccountLayout from "@/components/layout/AccountLayout"
 import { useToast } from "@/hooks/useToast"
 import { useAuth } from "@/hooks/useAuth"
-import { post } from "@/services/api/client"
-import { API_ENDPOINTS } from "@/services/api/config"
+import { useSendPhoneVerification, useVerifyPhone } from "@/hooks/useAccount"
 
 /**
  * Self-service phone verification. The user sends a one-time code to their phone
@@ -31,8 +29,7 @@ export default function VerifyPhonePage() {
     if (account?.phone) setPhone(account.phone)
   }, [account?.phone])
 
-  const sendMut = useMutation({
-    mutationFn: () => post(API_ENDPOINTS.AUTH.ACCOUNT_PHONE_SEND_VERIFICATION, { phone }),
+  const sendMut = useSendPhoneVerification({
     onSuccess: () => {
       setCodeSent(true)
       showSuccess(t("mfa.phone.codeSent"))
@@ -40,8 +37,7 @@ export default function VerifyPhonePage() {
     // Send and verify errors show on their field, not as toasts (UIX-111).
   })
 
-  const verifyMut = useMutation({
-    mutationFn: () => post(API_ENDPOINTS.AUTH.ACCOUNT_PHONE_VERIFY, { phone, code }),
+  const verifyMut = useVerifyPhone({
     onSuccess: () => {
       showSuccess(t("mfa.phone.verified"))
       setCodeSent(false)
@@ -105,7 +101,7 @@ export default function VerifyPhonePage() {
               {!codeSent ? (
                 <Button
                   className="w-full"
-                  onClick={() => sendMut.mutate()}
+                  onClick={() => sendMut.mutate(phone)}
                   disabled={sendMut.isPending || !phone}
                 >
                   {sendMut.isPending ? t("mfa.phone.sending") : t("mfa.phone.send")}
@@ -125,14 +121,14 @@ export default function VerifyPhonePage() {
                   <div className="flex gap-2">
                     <Button
                       className="flex-1"
-                      onClick={() => verifyMut.mutate()}
+                      onClick={() => verifyMut.mutate({ phone, code })}
                       disabled={verifyMut.isPending || !code}
                     >
                       {verifyMut.isPending ? t("mfa.phone.verifying") : t("common.actions.verify")}
                     </Button>
                     <Button
                       variant="outline"
-                      onClick={() => sendMut.mutate()}
+                      onClick={() => sendMut.mutate(phone)}
                       disabled={sendMut.isPending}
                     >
                       {t("mfa.phone.resend")}

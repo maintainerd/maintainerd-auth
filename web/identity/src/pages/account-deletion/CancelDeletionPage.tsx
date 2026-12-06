@@ -1,10 +1,9 @@
 import { Link, useSearchParams } from 'react-router-dom'
-import { useMutation } from '@tanstack/react-query'
 import { AlertCircle, CheckCircle2, LifeBuoy } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import LoginLayout from '@/components/layout/LoginLayout'
 import { Button, StatusMessage } from '@maintainerd/maintainerd-ui'
-import { cancelAccountDeletion } from '@/services/api/account'
+import { useCancelAccountDeletion } from '@/hooks/useAccount'
 import { useFlowLink } from '@/utils/flowContext'
 
 // The emailed cancel link of a pending account deletion (D1). It asks for a
@@ -15,7 +14,7 @@ export default function CancelDeletionPage() {
   const [params] = useSearchParams()
   const flowTo = useFlowLink()
   const token = params.get('token') ?? ''
-  const mutation = useMutation({ mutationFn: () => cancelAccountDeletion(token) })
+  const mutation = useCancelAccountDeletion(token)
 
   const backToSignIn = (
     <Button variant="outline" asChild>

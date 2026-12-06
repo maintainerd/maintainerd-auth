@@ -1,12 +1,11 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import AppLoadingScreen from '@/components/layout/AppLoadingScreen'
 import LoginLayout from '@/components/layout/LoginLayout'
 import AuthPageHeading from '@/components/auth/AuthPageHeading'
 import { Button } from '@maintainerd/maintainerd-ui'
-import { fetchClientName, oauthEndSessionURL } from '@/services/api/oauth'
+import { oauthEndSessionURL, useClientName } from '@/hooks/useOAuth'
 import { useTenant } from '@/hooks/useTenant'
 import { useAuth } from '@/hooks/useAuth'
 
@@ -25,12 +24,7 @@ export default function OAuthEndSessionPage() {
   )
   // Name the app that asked, when it identified itself (UIX-105).
   const clientId = new URLSearchParams(window.location.search).get('client_id')
-  const { data: clientName } = useQuery({
-    queryKey: ['client-name', clientId],
-    queryFn: () => fetchClientName(clientId!),
-    enabled: Boolean(clientId) && !confirmed,
-    retry: false,
-  })
+  const { data: clientName } = useClientName(clientId, !confirmed)
 
   useEffect(() => {
     if (confirmed) window.location.assign(oauthEndSessionURL(window.location.search))

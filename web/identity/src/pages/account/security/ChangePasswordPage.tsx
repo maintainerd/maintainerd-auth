@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
-import { useMutation } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@maintainerd/maintainerd-ui'
@@ -9,8 +8,7 @@ import { FormPasswordFieldWithPolicy } from '@/components/inputs'
 import { useAuth } from '@/hooks/useAuth'
 import { useToast } from '@/hooks/useToast'
 import { useTenant } from '@/hooks/useTenant'
-import { changePassword } from '@/services/api/account'
-import { forgotPassword } from '@/services/api/auth'
+import { useChangePassword, useSendPasswordResetLink } from '@/hooks/useAccount'
 import { isRateLimitError, rateLimitMessage } from '@/services/api/rateLimit'
 import { SecurityFormPage, SECURITY_ROUTE } from './components/SecurityFormPage'
 
@@ -42,13 +40,11 @@ export default function ChangePasswordPage() {
   })
 
   // A failure is shown next to the button, not in a toast (UIX-111).
-  const resetMutation = useMutation({
-    mutationFn: () => forgotPassword({ email: account?.email ?? '' }),
+  const resetMutation = useSendPasswordResetLink(account?.email ?? '', {
     onSuccess: () => setResetSent(true),
   })
 
-  const changeMutation = useMutation({
-    mutationFn: (data: PasswordForm) => changePassword(data.current_password, data.new_password),
+  const changeMutation = useChangePassword({
     onSuccess: (result) => {
       showSuccess(
         result.reauthentication_required
@@ -93,7 +89,7 @@ export default function ChangePasswordPage() {
       form.setError('new_password', { message: t('account.security.password.sameAsCurrent') })
       return
     }
-    changeMutation.mutate(data)
+    changeMutation.mutate({ currentPassword: data.current_password, newPassword: data.new_password })
   })
 
   return (

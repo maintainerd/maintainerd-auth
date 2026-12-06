@@ -1,5 +1,4 @@
 import { Controller, useForm } from 'react-hook-form'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Globe } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import AccountLayout from '@/components/layout/AccountLayout'
@@ -8,7 +7,8 @@ import { Button } from '@maintainerd/maintainerd-ui'
 import { FormSelectField } from '@/components/form'
 import { timezoneOptions, languageOptions } from '@/lib/constants'
 import { useToast } from '@/hooks/useToast'
-import { fetchUserSettings, updateUserSettings, type UserSettings } from '@/services/api/account'
+import { useUpdateUserSettings, useUserSettings } from '@/hooks/useAccount'
+import type { UserSettings } from '@/services/api/account'
 
 interface PreferencesForm {
   language: string
@@ -24,10 +24,7 @@ function toForm(settings: UserSettings): PreferencesForm {
 
 export default function AccountSettingsPage() {
   const { t } = useTranslation()
-  const { data: settings, isLoading } = useQuery({
-    queryKey: ['account', 'settings'],
-    queryFn: fetchUserSettings,
-  })
+  const { data: settings, isLoading } = useUserSettings()
 
   if (isLoading) {
     return (
@@ -42,31 +39,28 @@ export default function AccountSettingsPage() {
 
 function PreferencesFormInner({ initial }: { initial: UserSettings }) {
   const { t } = useTranslation()
-  const queryClient = useQueryClient()
   const { showError, showSuccess } = useToast()
   const { control, handleSubmit, reset, formState: { isDirty } } = useForm<PreferencesForm>({
     defaultValues: toForm(initial),
   })
 
-  const saveMutation = useMutation({
-    mutationFn: (data: PreferencesForm) => {
-      const optional = (value: string) => (value.trim() ? value.trim() : undefined)
-      return updateUserSettings({
-        language: optional(data.language),
-        timezone: optional(data.timezone),
-      })
-    },
-    onSuccess: (_result, variables) => {
-      reset(variables)
-      showSuccess(t('account.settings.saved'))
-      queryClient.invalidateQueries({ queryKey: ['account', 'settings'] })
-    },
+  const saveMutation = useUpdateUserSettings({
+    onSuccess: () => showSuccess(t('account.settings.saved')),
     onError: (err) => showError(err, t('account.settings.saveError')),
   })
 
+  const save = (data: PreferencesForm) => {
+    const optional = (value: string) => (value.trim() ? value.trim() : undefined)
+    // The form resets to what was typed, not the trimmed payload the server got.
+    saveMutation.mutate(
+      { language: optional(data.language), timezone: optional(data.timezone) },
+      { onSuccess: () => reset(data) },
+    )
+  }
+
   return (
     <AccountLayout title={t('account.settings.title')}>
-      <form onSubmit={handleSubmit((data) => saveMutation.mutate(data))} className="grid gap-6">
+      <form onSubmit={handleSubmit(save)} className="grid gap-6">
         <SettingsCard
           title={t('account.settings.localization.title')}
           description={t('account.settings.localization.description')}

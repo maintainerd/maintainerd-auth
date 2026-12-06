@@ -5,7 +5,15 @@ import type { TenantBootstrap } from './types'
 
 // Mock the HTTP client so importing the service module doesn't pull in the
 // dev-only debug helper (which touches `window` after teardown).
-vi.mock('../client', () => ({ get: vi.fn() }))
+vi.mock('../client', () => ({
+  get: vi.fn(),
+  // unwrap throws the client's error type.
+  ApiError: class ApiError extends Error {
+    constructor({ message }: { message: string }) {
+      super(message)
+    }
+  },
+}))
 const getMock = vi.mocked(get)
 
 const bootstrap: TenantBootstrap = {
@@ -108,5 +116,11 @@ describe('fetchTenantBootstrap', () => {
     await expect(fetchTenantBootstrap('acme.auth.maintainerd.local')).resolves.toEqual(bootstrap)
 
     expect(getMock).toHaveBeenCalledWith('/tenant?domain=acme.auth.maintainerd.local')
+  })
+
+  it('throws the bootstrap copy when the envelope carries no tenant', async () => {
+    getMock.mockResolvedValueOnce({ success: true, message: 'ok' })
+
+    await expect(fetchTenantBootstrap('acme.auth.maintainerd.local')).rejects.toThrow('Failed to bootstrap tenant from domain')
   })
 })

@@ -3,7 +3,7 @@
  */
 
 import { get, post, deleteRequest } from "./client"
-import { TOKEN_DELIVERY_HEADER } from "./config"
+import { API_ENDPOINTS, TOKEN_DELIVERY_HEADER } from "./config"
 import { unwrap, assertSuccess } from "./_lib/unwrap"
 import type { ApiResponse } from "./types"
 import type { WebAuthnAssertionOptions } from "@/lib/webauthn"
@@ -183,6 +183,26 @@ export async function disableEmailOtp(): Promise<void> {
 export async function resetAllMFA(): Promise<void> {
   const r = await post<ApiResponse<void>>(`${BASE}/reset`)
   assertSuccess(r, 'resetMFA')
+}
+
+// ── Backup-code recovery (signed out) ─────────────────────────────────────────
+// user.VerifyBackupCodeDTO: email, password (the first factor; the code is the
+// second), code and client_id; provider_id only when the link carries one.
+
+export interface BackupCodeRecoveryRequest {
+  email: string
+  password: string
+  code: string
+  client_id: string
+  provider_id?: string
+}
+
+export async function recoverWithBackupCode({ provider_id, ...body }: BackupCodeRecoveryRequest): Promise<void> {
+  // Cookie delivery like every other sign-in (UIX-102).
+  await post(API_ENDPOINTS.AUTH.RECOVERY_BACKUP_CODE, {
+    ...body,
+    ...(provider_id ? { provider_id } : {}),
+  }, { headers: TOKEN_DELIVERY_HEADER })
 }
 
 // ── Step-up authentication ─────────────────────────────────────────────────────

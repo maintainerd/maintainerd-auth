@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { useMutation } from '@tanstack/react-query'
 import { Download, Trash2 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -8,7 +7,7 @@ import { SettingsCard } from '@/components/card'
 import { SettingsActionRow } from '@/components/settings'
 import { Button } from '@maintainerd/maintainerd-ui'
 import { useToast } from '@/hooks/useToast'
-import { requestDataExport } from '@/services/api/account'
+import { useRequestDataExport } from '@/hooks/useAccount'
 import { ConsentsCard } from './ConsentsCard'
 
 export default function AccountDataPage() {
@@ -16,8 +15,7 @@ export default function AccountDataPage() {
   const { showError } = useToast()
   const [exportResult, setExportResult] = useState<{ download_url?: string; message?: string } | null>(null)
 
-  const exportMutation = useMutation({
-    mutationFn: requestDataExport,
+  const exportMutation = useRequestDataExport({
     onSuccess: (result) => setExportResult(result),
     onError: (err) => showError(err, t('account.data.export.error')),
   })

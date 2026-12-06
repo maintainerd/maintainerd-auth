@@ -1,11 +1,10 @@
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
-import { useMutation } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { FormInputField, FormPasswordField, applyServerErrors } from '@/components/form'
 import { useToast } from '@/hooks/useToast'
-import { changeUsername } from '@/services/api/account'
+import { useChangeUsername } from '@/hooks/useAccount'
 import { isRateLimitError, rateLimitMessage } from '@/services/api/rateLimit'
 import { SecurityFormPage, SECURITY_ROUTE } from './components/SecurityFormPage'
 
@@ -21,8 +20,7 @@ export default function ChangeUsernamePage() {
   const [formError, setFormError] = useState<string | null>(null)
   const form = useForm<UsernameForm>({ defaultValues: { username: '', current_password: '' } })
 
-  const mutation = useMutation({
-    mutationFn: (data: UsernameForm) => changeUsername(data.username.trim(), data.current_password),
+  const mutation = useChangeUsername({
     onSuccess: () => {
       showSuccess(t('account.security.username.success'))
       navigate(SECURITY_ROUTE)
@@ -51,7 +49,7 @@ export default function ChangeUsernamePage() {
     <SecurityFormPage
       title={t('account.security.username.title')}
       description={t('account.security.username.description')}
-      onSubmit={form.handleSubmit((data) => { setFormError(null); mutation.mutate(data) })}
+      onSubmit={form.handleSubmit((data) => { setFormError(null); mutation.mutate({ username: data.username.trim(), currentPassword: data.current_password }) })}
       submitLabel={t('common.actions.save')}
       pendingLabel={t('common.actions.saving')}
       pending={mutation.isPending}

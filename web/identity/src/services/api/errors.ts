@@ -1,6 +1,8 @@
 import { errorCopy } from './errorCopy'
 
 export { errorCopy }
+// Pages branch on `instanceof ApiError` without importing the HTTP client.
+export { ApiError } from './client'
 
 // Thunks reject with a plain {message, code, retryAfter} object rather than an
 // ApiError, so both are read structurally.

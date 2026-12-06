@@ -6,15 +6,13 @@ import i18n from '@/i18n'
 import LoginLayout from '@/components/layout/LoginLayout'
 import AppLoadingScreen from '@/components/layout/AppLoadingScreen'
 import { Button } from '@maintainerd/maintainerd-ui'
-import { authorizeOAuth } from '@/services/api/oauth'
 import { useTenant } from '@/hooks/useTenant'
 import { useAuth } from '@/hooks/useAuth'
-import { requestStepUp } from '@/services/api/stepUp'
+import { useAuthorizeOAuth, useOAuthStepUp } from '@/hooks/useOAuth'
 import type { OAuthAuthorizeResult } from '@/services/api/oauth/types'
 import { BROKER_HINT_PARAMS, brokerHintFromParams, normalizeOAuthAuthorizeSearch, oauthLoginRoute, withRequestId } from '@/utils/oauthRedirect'
 import { buildFirstPartyBrokerAuthorizeUrl } from '@/utils/oauthFlow'
-import { ApiError } from '@/services/api/client'
-import { errorCode as codeOf, errorCopy as copyFor } from '@/services/api/errors'
+import { ApiError, errorCode as codeOf, errorCopy as copyFor } from '@/services/api/errors'
 import AuthPageHeading from '@/components/auth/AuthPageHeading'
 import { useLoginPageCopy } from '@/hooks/useLoginPageCopy'
 import { useFlowLink } from '@/utils/flowContext'
@@ -35,6 +33,8 @@ export default function OAuthAuthorizePage() {
   const flowTo = useFlowLink()
   const { currentTenant, defaultClient, isLoading: tenantLoading } = useTenant()
   const { isAuthenticated } = useAuth()
+  const { mutateAsync: authorizeOAuth } = useAuthorizeOAuth()
+  const { mutateAsync: requestStepUp } = useOAuthStepUp()
   const [error, setError] = useState<string | null>(null)
   // The relying party or tenant requires a second factor and the user did not
   // complete one (cancelled, or has none enrolled): offer enrolment, not a code.
@@ -211,7 +211,7 @@ export default function OAuthAuthorizePage() {
     }
 
     run()
-  }, [navigate, searchParams, tenantLoading, defaultClient, isAuthenticated, attempt])
+  }, [navigate, searchParams, tenantLoading, defaultClient, isAuthenticated, attempt, authorizeOAuth, requestStepUp])
 
   if (stepUpUnavailable) {
     return (

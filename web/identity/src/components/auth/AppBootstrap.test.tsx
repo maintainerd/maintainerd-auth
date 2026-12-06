@@ -5,7 +5,6 @@ import { createTestQueryClient } from '@/test/utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { bootKeys, type AuthStatus } from '@/app/boot'
 import { routes } from '@/app/routes'
-import { bootstrapToTenantEntity } from '@/services'
 import type { TenantBootstrap } from '@/services/api/tenants/types'
 import { routeHandleOf } from '@/utils/postAuthRoute'
 import { AppBootstrap } from './AppBootstrap'
@@ -116,7 +115,7 @@ describe('AppBootstrap branding', () => {
     expect(services.validateAuthentication).toHaveBeenCalledTimes(1)
     expect(services.fetchTenantBootstrap.mock.invocationCallOrder[0]).toBeLessThan(services.validateAuthentication.mock.invocationCallOrder[0])
     // One query key holds each result (UIX-110).
-    expect(bootstrapToTenantEntity(queryClient.getQueryData(bootKeys.tenant) as TenantBootstrap).name).toBe('acme')
+    expect((queryClient.getQueryData(bootKeys.tenant) as TenantBootstrap).tenant.name).toBe('acme')
     expect(queryClient.getQueryData(bootKeys.session)).toEqual({ user_id: 'u-1' })
   })
 })

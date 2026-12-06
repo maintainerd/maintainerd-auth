@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
-import { useMutation } from '@tanstack/react-query'
 import { Link, useNavigate } from 'react-router-dom'
 import { AlertCircle, ArrowLeft, ShieldAlert, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -9,8 +8,8 @@ import { SettingsCard } from '@/components/card'
 import { FormPasswordField } from '@/components/form'
 import { Button } from '@maintainerd/maintainerd-ui'
 import { useAuth } from '@/hooks/useAuth'
-import { ApiError } from '@/services/api/client'
-import { deleteAccount } from '@/services/api/account'
+import { useDeleteAccount } from '@/hooks/useAccount'
+import { ApiError } from '@/services/api/errors'
 import { isRateLimitError, rateLimitMessage } from '@/services/api/rateLimit'
 import { ACCOUNT_DELETION_SCHEDULED_ROUTE } from '@/utils/postAuthRoute'
 import { reauthenticateRoute } from '@/utils/oauthRedirect'
@@ -35,8 +34,7 @@ export default function DeleteAccountPage() {
   const [formError, setFormError] = useState<string | null>(null)
   const form = useForm<DeleteForm>({ defaultValues: { current_password: '' } })
 
-  const mutation = useMutation({
-    mutationFn: (data: DeleteForm) => deleteAccount(data.current_password),
+  const mutation = useDeleteAccount({
     onSuccess: async (result) => {
       // Every session was revoked with the request; drop the local one too.
       try {
@@ -126,7 +124,7 @@ export default function DeleteAccountPage() {
                 setConfirming(true)
                 return
               }
-              mutation.mutate(data)
+              mutation.mutate(data.current_password)
             })}
           >
             {formError && (

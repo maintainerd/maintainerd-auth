@@ -11,7 +11,7 @@ import { useTenant } from "@/hooks/useTenant"
 import { useToast } from "@/hooks/useToast"
 import { resolvePostAuthRoute, loginSuccessRoute } from "@/utils/postAuthRoute"
 import { rememberOAuthReturnTo, clearOAuthReturnTo, rememberInviteCallback } from "@/utils/oauthRedirect"
-import { fetchInviteContext } from "@/services/api/auth"
+import { useInviteContext } from "@/hooks/useInviteContext"
 import * as yup from "yup"
 import { lazyT } from "@/i18n"
 import { buildPasswordValidation, acceptTermsValidation } from "@/lib/validations/authSchema"
@@ -55,32 +55,19 @@ const RegisterInviteForm = () => {
   // a valid one until the user had filled in the form, chosen a password and
   // pressed submit. Verifying up front costs one request and turns that dead end
   // into something the user can act on.
-  const [inviteCheck, setInviteCheck] = useState<
-    { state: 'checking' } | { state: 'valid'; email?: string; callbackUrl?: string | null } | { state: 'invalid'; message?: string }
-  >(inviteToken ? { state: 'checking' } : { state: 'valid' })
-
-  useEffect(() => {
-    if (!inviteToken) {
-      setInviteCheck({ state: 'valid' })
-      return
+  const invite = useInviteContext(inviteToken)
+  let inviteCheck: { state: 'checking' } | { state: 'valid'; email?: string; callbackUrl?: string | null } | { state: 'invalid'; message?: string } = { state: 'valid' }
+  if (inviteToken && invite.isPending) {
+    inviteCheck = { state: 'checking' }
+  } else if (inviteToken && invite.isError) {
+    inviteCheck = {
+      state: 'invalid',
+      // No server message: the render falls back to the catalog copy.
+      message: invite.error instanceof Error && invite.error.message ? invite.error.message : undefined,
     }
-    let cancelled = false
-    setInviteCheck({ state: 'checking' })
-    fetchInviteContext(inviteToken)
-      .then((ctx) => {
-        if (cancelled) return
-        setInviteCheck({ state: 'valid', email: ctx.email, callbackUrl: ctx.callback_url })
-      })
-      .catch((error: unknown) => {
-        if (cancelled) return
-        setInviteCheck({
-          state: 'invalid',
-          // No server message: the render falls back to the catalog copy.
-          message: error instanceof Error && error.message ? error.message : undefined,
-        })
-      })
-    return () => { cancelled = true }
-  }, [inviteToken])
+  } else if (inviteToken && invite.data) {
+    inviteCheck = { state: 'valid', email: invite.data.email, callbackUrl: invite.data.callback_url }
+  }
 
   // The signed URL's email is authoritative — it is covered by the signature —
   // but the probe's copy is a valid fallback for a link that omitted it, which

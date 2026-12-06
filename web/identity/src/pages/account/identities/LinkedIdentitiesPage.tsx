@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import { useSearchParams } from "react-router-dom"
 import { useTranslation } from "react-i18next"
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import { Link2, Trash2, Plus } from "lucide-react"
 import {
   Button,
@@ -17,30 +16,15 @@ import { ListingItemCard } from "@/components/details"
 import AccountLayout from "@/components/layout/AccountLayout"
 import { useToast } from "@/hooks/useToast"
 import { resolvePublicAuthContext } from "@/utils/clientContext"
-import { get, post, deleteRequest } from "@/services/api/client"
-import { API_ENDPOINTS } from "@/services/api/config"
-import { fetchOAuthConnections } from "@/services/api/oauth"
+import {
+  useCompleteIdentityLink,
+  useLinkableConnections,
+  useLinkedIdentities,
+  useStartIdentityLink,
+  useUnlinkIdentity,
+} from "@/hooks/useLinkedIdentities"
+import type { LinkedIdentity } from "@/services/api/account"
 import type { OAuthConnection } from "@/services/api/oauth/types"
-import type { ApiResponse } from "@/services/api/types"
-
-// Mirrors idp.IdentityDTO (internal/idp/types.go). `identity_provider_name` does
-// not exist on the wire — the friendly name is resolved from the connections
-// list below.
-interface LinkedIdentity {
-  identity_id: string
-  provider: string
-  sub?: string
-  is_default?: boolean
-  created_at?: string
-  email?: string
-  name?: string
-  picture?: string
-}
-
-interface StartLinkResult {
-  authorization_url: string
-  state: string
-}
 
 /**
  * The built-in provider: the user's username/password identity ON this app.
@@ -60,16 +44,8 @@ function providerName(identity: LinkedIdentity, connections?: OAuthConnection[])
   return identity.provider.charAt(0).toUpperCase() + identity.provider.slice(1)
 }
 
-/** Where the provider sends the user back. Must be a registered redirect URI. */
-const LINK_RETURN_PATH = "/account/identities"
-
-function linkRedirectURI(): string {
-  return `${window.location.origin}${LINK_RETURN_PATH}`
-}
-
 export default function LinkedIdentitiesPage() {
   const { t } = useTranslation()
-  const queryClient = useQueryClient()
   const { showError, showSuccess } = useToast()
   const [searchParams, setSearchParams] = useSearchParams()
   const completedRef = useRef(false)
@@ -79,53 +55,26 @@ export default function LinkedIdentitiesPage() {
   // one this surface actually offers.
   const clientId = resolvePublicAuthContext().clientId ?? ""
 
-  const { data: identities = [], isLoading, isError } = useQuery({
-    queryKey: ["account", "identities"],
-    queryFn: async () => {
-      const res = await get<ApiResponse<LinkedIdentity[]>>(API_ENDPOINTS.AUTH.ACCOUNT_IDENTITIES)
-      return res.data ?? []
-    },
-  })
+  const { data: identities = [], isLoading, isError } = useLinkedIdentities()
 
   // The providers this tenant actually offers (configured in the console).
   // Presenting the real list is the point: a user cannot be expected to know a
   // provider's internal identifier, let alone obtain an id_token for it by hand.
-  const { data: connections } = useQuery({
-    queryKey: ["oauth", "connections", clientId],
-    queryFn: () => fetchOAuthConnections(clientId),
-    enabled: Boolean(clientId),
-  })
+  const { data: connections } = useLinkableConnections(clientId)
 
-  const invalidate = () => queryClient.invalidateQueries({ queryKey: ["account", "identities"] })
-
-  const startMut = useMutation({
-    mutationFn: async (providerIdentifier: string) => {
-      const res = await post<ApiResponse<StartLinkResult>>(
-        API_ENDPOINTS.AUTH.ACCOUNT_IDENTITIES_LINK_START,
-        { provider_identifier: providerIdentifier, redirect_uri: linkRedirectURI() },
-      )
-      if (!res.data?.authorization_url) throw new Error(t("mfa.identities.startFailed"))
-      return res.data
-    },
+  const startMut = useStartIdentityLink({
     // Full navigation, not a router push: we are leaving for the provider.
     onSuccess: (data) => { window.location.assign(data.authorization_url) },
     onError: (err) => showError(err, t("mfa.identities.startFailed")),
   })
 
-  const completeMut = useMutation({
-    mutationFn: (params: { state: string; code: string }) =>
-      post<ApiResponse<unknown>>(API_ENDPOINTS.AUTH.ACCOUNT_IDENTITIES_LINK_CALLBACK, {
-        state: params.state,
-        code: params.code,
-        redirect_uri: linkRedirectURI(),
-      }),
-    onSuccess: () => { showSuccess(t("mfa.identities.connected")); invalidate() },
+  const completeMut = useCompleteIdentityLink({
+    onSuccess: () => showSuccess(t("mfa.identities.connected")),
     onError: (err) => showError(err, t("mfa.identities.connectFailed")),
   })
 
-  const unlinkMut = useMutation({
-    mutationFn: (uuid: string) => deleteRequest(`${API_ENDPOINTS.AUTH.ACCOUNT_IDENTITIES}/${uuid}`),
-    onSuccess: () => { showSuccess(t("mfa.identities.disconnected")); invalidate() },
+  const unlinkMut = useUnlinkIdentity({
+    onSuccess: () => showSuccess(t("mfa.identities.disconnected")),
     onError: (err) => showError(err, t("mfa.identities.disconnectFailed")),
   })
 

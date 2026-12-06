@@ -3,14 +3,11 @@ import { useTranslation } from "react-i18next"
 import { AlertCircle } from "lucide-react"
 import { Button, Label, cn } from "@maintainerd/maintainerd-ui"
 import { FormCodeField } from "@/components/inputs"
-import { getAssertion } from "@/lib/webauthn"
-import { MFA_METHOD_META as METHOD_META, extractMFACode } from "@/lib/mfaMethods"
+import { MFA_METHOD_META as METHOD_META } from "@/lib/mfaMethods"
 import { useCooldown } from "@/hooks/useCooldown"
 import { errorCode, errorMessage } from "@/services/api/errors"
-import { useAuth } from "@/hooks/useAuth"
-import { sendMFALoginSMS, sendMFALoginEmailOtp, beginMFALoginWebAuthn } from "@/services/api/auth"
+import { useLoginMFA } from "@/hooks/useLogin"
 import type { AccountEntity, ResetPasswordQueryParams } from "@/services/api/auth/types"
-import { useMutation } from "@tanstack/react-query"
 
 interface LoginMFAStepProps {
   challengeToken: string
@@ -41,7 +38,7 @@ interface LoginMFAStepProps {
  */
 export function LoginMFAStep({ challengeToken, allowedMethods, tenantId, clientId, onVerified, onCancel, totpDigits = 6 }: LoginMFAStepProps) {
   const { t } = useTranslation()
-  const { completeMFALogin } = useAuth()
+  const { sendSMS: smsMutation, sendEmailOtp: emailOtpMutation, verify: verifyMutation } = useLoginMFA(challengeToken, { tenantId, clientId })
   // Errors stay in the step, not in a 5-second toast; a throttle counts down
   // and keeps the challenge on screen (UIX-107, UIX-112).
   const [error, setError] = useState<string | null>(null)
@@ -63,33 +60,15 @@ export function LoginMFAStep({ challengeToken, allowedMethods, tenantId, clientI
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [allowedMethods])
 
-  const smsMutation = useMutation({
-    mutationFn: () => sendMFALoginSMS(challengeToken, { tenantId, clientId }),
-    onMutate: () => setError(null),
-    onSuccess: () => setSmsSent(true),
-    onError,
-  })
+  const sendSMS = () => {
+    setError(null)
+    smsMutation.mutate(undefined, { onSuccess: () => setSmsSent(true), onError })
+  }
 
-  const emailOtpMutation = useMutation({
-    mutationFn: () => sendMFALoginEmailOtp(challengeToken, { tenantId, clientId }),
-    onMutate: () => setError(null),
-    onSuccess: () => setEmailOtpSent(true),
-    onError,
-  })
-
-  const verifyMutation = useMutation({
-    mutationFn: async () => {
-      if (METHOD_META[method]?.webauthn) {
-        const options = await beginMFALoginWebAuthn(challengeToken, { tenantId, clientId })
-        const assertion = await getAssertion(options)
-        return completeMFALogin(challengeToken, method, { assertion }, tenantId, clientId, rememberDevice)
-      }
-      return completeMFALogin(challengeToken, method, { code: extractMFACode(method, code) }, tenantId, clientId, rememberDevice)
-    },
-    onMutate: () => setError(null),
-    onSuccess: (result) => onVerified(result),
-    onError,
-  })
+  const sendEmailOtp = () => {
+    setError(null)
+    emailOtpMutation.mutate(undefined, { onSuccess: () => setEmailOtpSent(true), onError })
+  }
 
   // Only the authenticator honours the tenant's digit policy; SMS and email OTP
   // are always 6, set by the sender's own format.
@@ -114,7 +93,10 @@ export function LoginMFAStep({ challengeToken, allowedMethods, tenantId, clientI
 
   const onSubmit = (e: FormEvent) => {
     e.preventDefault()
-    if (canSubmit && secondsLeft === 0) verifyMutation.mutate()
+    if (canSubmit && secondsLeft === 0) {
+      setError(null)
+      verifyMutation.mutate({ method, code, rememberDevice }, { onSuccess: (result) => onVerified(result), onError })
+    }
   }
 
   return (
@@ -170,12 +152,12 @@ export function LoginMFAStep({ challengeToken, allowedMethods, tenantId, clientI
       ) : (
         <>
           {method === "sms" && (
-            <Button type="button" variant="outline" size="sm" onClick={() => smsMutation.mutate()} disabled={smsMutation.isPending || secondsLeft > 0}>
+            <Button type="button" variant="outline" size="sm" onClick={sendSMS} disabled={smsMutation.isPending || secondsLeft > 0}>
               {smsMutation.isPending ? t("login.mfa.sending") : smsSent ? t("login.mfa.resendCode") : t("login.mfa.sendToPhone")}
             </Button>
           )}
           {method === "email_otp" && (
-            <Button type="button" variant="outline" size="sm" onClick={() => emailOtpMutation.mutate()} disabled={emailOtpMutation.isPending || secondsLeft > 0}>
+            <Button type="button" variant="outline" size="sm" onClick={sendEmailOtp} disabled={emailOtpMutation.isPending || secondsLeft > 0}>
               {emailOtpMutation.isPending ? t("login.mfa.sending") : emailOtpSent ? t("login.mfa.resendCode") : t("login.mfa.sendToEmail")}
             </Button>
           )}

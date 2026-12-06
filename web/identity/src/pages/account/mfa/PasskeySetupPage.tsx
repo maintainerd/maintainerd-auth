@@ -1,5 +1,4 @@
 import { useState } from "react"
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Key, Plus, Trash2 } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import {
@@ -13,60 +12,32 @@ import {
 import { FormInputField } from "@/components/form"
 import { ListingItemCard, ListingItemIcon } from "@/components/details/ListingItemCard"
 import { useToast } from "@/hooks/useToast"
-import {
-  beginWebAuthnRegistration, finishWebAuthnRegistration, deleteWebAuthnCredential, fetchMFAStatus,
-  type MFAWebAuthnKey,
-} from "@/services/api/mfa"
-import { base64urlToBuffer, serializeCredential } from "@/lib/webauthn"
+import { useMfaStatus, useRegisterPasskey, useDeletePasskey } from "@/hooks/useMfa"
+import type { MFAWebAuthnKey } from "@/services/api/mfa"
 import { MFASetupShell, ConfirmRemoveDialog, MfaSetupSkeleton } from "./MfaShell"
 
 export default function PasskeySetupPage() {
   const { t } = useTranslation()
   const { showSuccess, showError } = useToast()
-  const queryClient = useQueryClient()
 
-  const { data, isLoading } = useQuery({ queryKey: ["mfa", "status"], queryFn: fetchMFAStatus, retry: false })
+  const { data, isLoading } = useMfaStatus({ retry: false })
   const keys = data?.webauthn_keys ?? []
 
   const [name, setName] = useState("")
   const [pendingDelete, setPendingDelete] = useState<MFAWebAuthnKey | null>(null)
 
-  const registerMutation = useMutation({
-    mutationFn: async () => {
-      const result = await beginWebAuthnRegistration()
-      const pk = result.publicKey
-      const publicKey: PublicKeyCredentialCreationOptions = {
-        rp: pk.rp,
-        user: { id: base64urlToBuffer(pk.user.id), name: pk.user.name, displayName: pk.user.displayName },
-        challenge: base64urlToBuffer(pk.challenge),
-        pubKeyCredParams: pk.pubKeyCredParams,
-        timeout: pk.timeout,
-        attestation: pk.attestation,
-        authenticatorSelection: pk.authenticatorSelection,
-      }
-      try {
-        const credential = await navigator.credentials.create({ publicKey })
-        if (!credential) throw new Error(t("mfa.passkey.cancelled"))
-        return finishWebAuthnRegistration(name.trim() || t("mfa.passkey.defaultName"), serializeCredential(credential as PublicKeyCredential))
-      } catch (err) {
-        if (err instanceof DOMException && err.name === "NotAllowedError") throw new Error(t("mfa.passkey.cancelled"))
-        throw err
-      }
-    },
+  const registerMutation = useRegisterPasskey({
     onSuccess: (res) => {
       showSuccess(t("mfa.passkey.registered", { name: res.name }))
       setName("")
-      queryClient.invalidateQueries({ queryKey: ["mfa", "status"] })
     },
     onError: (e) => showError(e),
   })
 
-  const deleteMutation = useMutation({
-    mutationFn: (uuid: string) => deleteWebAuthnCredential(uuid),
+  const deleteMutation = useDeletePasskey({
     onSuccess: () => {
       showSuccess(t("mfa.passkey.removed"))
       setPendingDelete(null)
-      queryClient.invalidateQueries({ queryKey: ["mfa", "status"] })
     },
     onError: (e) => { showError(e); setPendingDelete(null) },
   })
@@ -99,7 +70,7 @@ export default function PasskeySetupPage() {
               onChange={(e) => setName(e.target.value)}
             />
             <div className="flex justify-end">
-              <Button onClick={() => registerMutation.mutate()} disabled={registerMutation.isPending}>
+              <Button onClick={() => registerMutation.mutate(name.trim() || t("mfa.passkey.defaultName"))} disabled={registerMutation.isPending}>
                 <Plus className="mr-2 size-4" />
                 {registerMutation.isPending ? t("mfa.passkey.waiting") : t("mfa.passkey.register")}
               </Button>

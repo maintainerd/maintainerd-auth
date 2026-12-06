@@ -206,7 +206,7 @@ func (s *inviteService) send(
 				var flowClientTenantID int64
 				if err := tx.Table("clients").
 					Select("tenant_id").
-					Where("client_id = ?", flowClientID).
+					Where("client_id = ? AND deleted_at IS NULL", flowClientID).
 					Scan(&flowClientTenantID).Error; err != nil || flowClientTenantID != invite.TenantID {
 					return apperror.NewNotFound("registration flow client")
 				}
@@ -538,9 +538,13 @@ func (s *inviteService) GetByToken(ctx context.Context, inviteToken string) (*In
 	return invite, nil
 }
 
+// clientURI reads client_uris (GORM's name for it; arch rule R4 forbids a
+// second TableName on the table). Its rows are soft-deleted: without DeletedAt
+// a removed redirect URI still validates an invite callback URL (DAT-004).
 type clientURI struct {
-	URI  string
-	Type string
+	URI       string
+	Type      string
+	DeletedAt gorm.DeletedAt `gorm:"column:deleted_at"`
 }
 
 func validateCallbackURL(callbackURL *string, uris []clientURI) error {

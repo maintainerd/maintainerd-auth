@@ -5,7 +5,9 @@ import (
 	"testing"
 	"time"
 
+	sqlmock "github.com/DATA-DOG/go-sqlmock"
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
@@ -264,5 +266,84 @@ func TestInviteService_SendInvite_FlowLookupInTransaction(t *testing.T) {
 
 	require.ErrorContains(t, err, "inactive")
 	assert.True(t, flows.inTx)
+	require.NoError(t, mock.ExpectationsWereMet())
+}
+
+// DAT-004: client_uris rows are soft-deleted, so the callback-URL lookup must
+// carry the deleted_at scope. A URI the admin removed comes back as no row and
+// the callback is refused; a live URI still validates.
+func TestInviteService_SendInvite_CallbackIgnoresDeletedRedirectURIs(t *testing.T) {
+	const uriQuery = `SELECT \* FROM "client_uris" WHERE \(client_id = \$1 AND type = \$2\) AND "client_uris"."deleted_at" IS NULL`
+	callback := "https://old-partner.example/cb"
+
+	t.Run("deleted URI no longer validates", func(t *testing.T) {
+		db, mock := newMockGormDB(t)
+		mock.ExpectBegin()
+		mock.ExpectQuery(uriQuery).
+			WithArgs(int64(5), shared.ClientURITypeRedirect).
+			WillReturnRows(sqlmock.NewRows([]string{"uri", "type", "deleted_at"}))
+		mock.ExpectRollback()
+		repo := &capturingInviteRepo{}
+		svc := &inviteService{audit: noopAudit(t), db: db, inviteRepo: repo,
+			clientRepo: activeIdentityClientRepo{tenantID: 7}, registrationFlowRepo: noopRegistrationFlowRepo{}}
+
+		_, err := svc.SendInvite(context.Background(), 7, "ada@example.com", 2, nil, &callback)
+
+		var vErr *apperror.ValidationError
+		require.ErrorAs(t, err, &vErr)
+		assert.Contains(t, err.Error(), "invalid callback URL")
+		assert.Nil(t, repo.created, "no invite may be created")
+		require.NoError(t, mock.ExpectationsWereMet())
+	})
+
+	t.Run("live URI validates", func(t *testing.T) {
+		db, mock := newMockGormDB(t)
+		mock.ExpectBegin()
+		mock.ExpectQuery(uriQuery).
+			WithArgs(int64(5), shared.ClientURITypeRedirect).
+			WillReturnRows(sqlmock.NewRows([]string{"uri", "type", "deleted_at"}).
+				AddRow(callback, shared.ClientURITypeRedirect, nil))
+		mock.ExpectCommit()
+		// The post-commit tenant lookup is where this test stops.
+		mock.ExpectQuery(`SELECT "name","is_system"`).WillReturnError(assert.AnError)
+		repo := &capturingInviteRepo{}
+		svc := &inviteService{audit: noopAudit(t), db: db, inviteRepo: repo,
+			clientRepo: activeIdentityClientRepo{tenantID: 7}, registrationFlowRepo: noopRegistrationFlowRepo{}}
+
+		_, err := svc.SendInvite(context.Background(), 7, "ada@example.com", 2, nil, &callback)
+
+		require.ErrorIs(t, err, assert.AnError)
+		require.NotNil(t, repo.created)
+		assert.Equal(t, callback, *repo.created.CallbackURL)
+		require.NoError(t, mock.ExpectationsWereMet())
+	})
+}
+
+type activeFlowRepo struct{ RegistrationFlowRepository }
+
+func (activeFlowRepo) FindByUUIDAndTenantID(_ context.Context, _ uuid.UUID, tenantID int64, _ ...string) (*RegistrationFlow, error) {
+	return &RegistrationFlow{RegistrationFlowID: 3, TenantID: tenantID, Status: shared.StatusActive}, nil
+}
+
+// DAT-004: a registration flow whose client was soft-deleted must not hand the
+// invite that client, or its redirect URIs would validate the callback.
+func TestInviteService_SendInvite_RefusesDeletedFlowClient(t *testing.T) {
+	db, mock := newMockGormDB(t)
+	mock.ExpectBegin()
+	mock.ExpectQuery(`SELECT client_id FROM "registration_flows"`).
+		WillReturnRows(sqlmock.NewRows([]string{"client_id"}).AddRow(int64(9)))
+	mock.ExpectQuery(`SELECT tenant_id FROM "clients" WHERE client_id = \$1 AND deleted_at IS NULL`).
+		WithArgs(int64(9)).
+		WillReturnRows(sqlmock.NewRows([]string{"tenant_id"}))
+	mock.ExpectRollback()
+	repo := &capturingInviteRepo{}
+	svc := &inviteService{audit: noopAudit(t), db: db, inviteRepo: repo,
+		clientRepo: activeIdentityClientRepo{tenantID: 7}, registrationFlowRepo: activeFlowRepo{}}
+	flowUUID := uuid.NewString()
+
+	_, err := svc.SendInvite(context.Background(), 7, "ada@example.com", 2, &flowUUID, nil)
+
+	require.ErrorContains(t, err, "registration flow client")
+	assert.Nil(t, repo.created)
 	require.NoError(t, mock.ExpectationsWereMet())
 }

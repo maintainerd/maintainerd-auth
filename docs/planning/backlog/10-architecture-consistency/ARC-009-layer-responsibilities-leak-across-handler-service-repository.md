@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (user/webhook handler repositories, SAML *http.Request, relation names, app-built webhook handlers still open) |
+| Status | 🟨 Partial (user handler repositories, the webhook endpoint-cap middleware, SAML *http.Request, relation names, app-built webhook handlers still open) |
 | Type | Architecture · Consistency · Testability |
 | Severity | Medium |
 | Confidence | Confirmed |
@@ -57,8 +57,8 @@ TARGET-ARCHITECTURE R6, R7, R1.
 | 5 | `internal/user/handler_data_erasure.go:44,92` | repo lookup in handler | ⬜ Todo |
 | 6 | `internal/user/handler_account.go:20,113-114` | `profileRepo` in handler | ⬜ Todo |
 | 7 | `internal/webhook/handler_delivery_history.go:40,48` | two repositories in handler, no service | ⬜ Todo |
-| 8 | `internal/webhook/handler_replay.go:21,60-73,121,133` | middleware + handler over repositories | ⬜ Todo |
-| 9 | `internal/webhook/handler_subscription.go:16-25` | three repositories (one is `event.EventTypeRepository`) in handler | ⬜ Todo |
+| 8 | `internal/webhook/handler_replay.go:21,60-73,121,133` | middleware + handler over repositories | 🟨 Partial (handler done; `RateLimitAndCapMiddleware` still counts through the repository) |
+| 9 | `internal/webhook/handler_subscription.go:16-25` | three repositories (one is `event.EventTypeRepository`) in handler | ✅ Done |
 | 10 | `internal/event/service_management.go:228-427` | HTTP handler + DTOs in a service file; imports chi + response (depguard) | ⬜ Todo |
 | 11 | `internal/dashboard/service.go:14-83`, `handler.go` | service = raw SQL over `*gorm.DB`, constructed by transport | ⬜ Todo |
 | 12 | `internal/idp/service_saml.go:113`, `service_saml_slo.go:212`, `service_federation.go:214,234` | service API takes `*http.Request` | ⬜ Todo |
@@ -88,5 +88,14 @@ ARC-001, ARC-002, ARC-004, ARC-011, ARC-019
 - Open: rows 2–6 (user handlers holding `UserRepository`/`ProfileRepository` for isolation checks), 8–9 (webhook replay/subscription handlers over repositories), 11 (dashboard raw SQL), 12 (SAML services take `*http.Request`), 13 (CORS resolver on `*gorm.DB`), 14 (relation-name strings), 17 (app still builds the two webhook handlers; moving them first needs services for rows 8–9), 18.
 
 **Tests:** new `tests/arch/layers_test.go`: `TestServicesDoNotWriteHTTP` (no `service_*.go` imports chi or the response writer; 0 violations), `TestHandlersHoldNoRepositories` (10 allow-listed), `TestTransportBuildsNoServices` (0). New `service_delivery_history_test.go`. Ran `./internal/{auditlog,webhook,event,dashboard,app,server}`, `./tests/arch`. Route-authz and OpenAPI goldens unchanged (no route touched).
+
+**DB:** none
+
+## Fix 2026-12-06
+Branch `arc-b-audit-in-tx` (with ARC-002 row 14). Row 9 is done and row 8 is partly done.
+- `SubscriptionHandler` and `ReplayHandler` hold only `webhook.SubscriptionService` / `webhook.ReplayService`. The endpoint-belongs-to-tenant check, the event-type-belongs-to-tenant check and the replay fan-out moved into the services; responses, messages and the order of checks are unchanged. `ReplayHandler` no longer holds the unused delivery-history repository.
+- Left on row 8: `RateLimitAndCapMiddleware` still counts endpoints through the repository. Row 17 (the composition root builds the two webhook handlers) is still open.
+
+**Tests:** `tests/arch` `TestHandlersHoldNoRepositories` allow-list −5. The webhook handler tests run over the real services; new service tests in `internal/webhook/audit_subscription_test.go`.
 
 **DB:** none

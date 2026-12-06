@@ -7,7 +7,7 @@
 | **Status** | Implemented. Listener is OPT-IN and OFF by default; the provisioning half is a further explicit opt-in. |
 | **Code** | `internal/server` (server, interceptors, permission map, audit, health, TLS); `internal/setup` (bootstrap SetupService handler); `internal/platform/config` (gating); `internal/platform/apperror` (gRPC error mapping) |
 | **Endpoints** | gRPC on `:50051` (`internal/shared/constants.go:113`). Package `maintainerd.auth.v1`. 14 app services + `grpc.health.v1.Health` + server reflection (non-prod). Not an HTTP route surface. |
-| **Storage** | No gRPC-specific tables. Reuses the same repositories/tables as REST; mutating calls write `management_audit_log` via the audit interceptor. Bootstrap single-use state is inferred from the system-tenant row (no ledger). |
+| **Storage** | No gRPC-specific tables. Reuses the same repositories/tables as REST; mutating calls write `management_audit_log` from the service, with the audit interceptor as a backstop. Bootstrap single-use state is inferred from the system-tenant row (no ledger). |
 | **Config** | `GRPC_ENABLED`, `CONTROL_PLANE_ENABLED`, `INSTANCE_ROLE`, `GRPC_TLS_CERT_FILE`, `GRPC_TLS_KEY_FILE`, `GRPC_CLIENT_CA_FILE`, `GRPC_REQUIRE_MTLS`, `SETUP_BOOTSTRAP_TOKEN` |
 
 ## Overview
@@ -65,7 +65,7 @@ Unary interceptor chain (`grpc_interceptors.go:96-107`): **recovery → logging 
 - **Reflection** — registered only when `AppEnv != "production"` (`grpc.go:89-91`).
 - **Request correlation** — accepts `x-request-id` (aliases `request-id`, `x-correlation-id`, `correlation-id`), synthesizes a UUID if absent, logs it, and returns it in **trailing** metadata (`:622-643`, `:149`).
 - **Telemetry** — OpenTelemetry via `otelgrpc.NewServerHandler()` stats handler (`grpc.go:271`).
-- **Audit** — every **mutating** RPC writes a `management_audit_log` row from the interceptor (who/what/outcome), independent of whether the handler logs its own row; reads are not audited (`grpc_audit_interceptor.go`).
+- **Audit** — every **mutating** RPC leaves at least one `management_audit_log` row: the service's own row (with the calling principal under `caller`), or else the interceptor's floor row (who/what/outcome); reads are not audited (`grpc_audit_interceptor.go`).
 
 ## Implementation
 
@@ -164,7 +164,7 @@ Fixed (not env-tunable): rate limit 600/min, request timeout 60 s, max message s
 - **Default-deny surface.** Any `maintainerd.auth.v1` method not explicitly classified is denied. A missing PDP fails closed. A tenant-less service token cannot reach a PDP-gated method.
 - **Delegation is RFC 8693, signed, tenant-bounded, user-bounded and revocation-aware.** The actor comes only from a token-exchange delegated token (`act` names the presenting client, `sub` the user), the user must belong to the caller's tenant (no system-tenant override) and be active, and the call never exceeds the user's own permissions. `GetMyPolicyBundle` and the REST PDP refuse delegated tokens (they cannot resolve the user); gRPC `Authorize` answers actor policy AND user permission.
 - **Rate limiting precedes expensive work** and is checked before the cert-binding budget can be consumed by another principal.
-- **Full audit of mutations.** The interceptor logs who/what/outcome for every mutating RPC, so the control plane — the actor most worth auditing — is never invisible.
+- **Full audit of mutations.** The interceptor guarantees a who/what/outcome row for every mutating RPC whose service wrote none, so the control plane — the actor most worth auditing — is never invisible.
 
 ## Related
 

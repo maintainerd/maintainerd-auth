@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (done: every management handler — no `handler_*.go` imports `auditlog`; each service takes a required `auditlog.Recorder` with `Change{Before,After}`; rows 1–8, 11–13, 15, 16. Open: row 14 webhook subscriptions and replay (their handlers still call repositories, ARC-009), row 17 `LogSecurityEvent`, the in-transaction write (row 10 shape), and the gRPC interceptor as a backstop only (row 9)) |
+| Status | 🟨 Partial (done: rows 1–9, 11–17; the audit row can be written inside the business transaction (`database.RunInTx`), and webhook subscriptions do. Open: row 10, i.e. each audited service moving its write and its `Record` call into one `RunInTx` as its domain migrates to ADR-0005 (unit C), and secpolicy's separate `security_settings_audit` store) |
 | Type | Security-relevant design · Consistency |
 | Severity | High |
 | Confidence | Confirmed |
@@ -53,15 +53,15 @@ TARGET-ARCHITECTURE R17. Use one `Auditor` port (kernel interface in `auditlog`)
 | 6 | `internal/user/handler_user.go`, `handler_account.go`, `handler_profile.go:56`, `handler_setting.go`, `handler_user_consent.go`, `handler_user_trusted_device.go`, `handler_data_erasure.go` | 7 handler `logAudit` copies | ✅ Done |
 | 7 | `internal/federation/handler_workload_identity_federation.go` | handler `logAudit` copy (was unwired until recently) | ✅ Done |
 | 8 | `internal/server/handlers.go:157-192` | 20 `SetAuditLogger` calls by hand | ✅ Done |
-| 9 | `internal/server/grpc_audit_interceptor.go` | single interceptor (good shape, wrong layer) | 🟨 Partial |
-| 10 | `internal/secpolicy/service_setting.go:290-343`, `repository_settings_audit.go` | separate `security_settings_audit` table, in-tx (good shape, separate store) | 🟨 Partial |
+| 9 | `internal/server/grpc_audit_interceptor.go` | single interceptor (good shape, wrong layer) | ✅ Done (pure backstop) |
+| 10 | `internal/secpolicy/service_setting.go:290-343`, `repository_settings_audit.go` | separate `security_settings_audit` table, in-tx (good shape, separate store) | 🟨 Partial (in-tx write available to every service; adopted per domain in unit C) |
 | 11 | `internal/mfa/service_mfa.go:850-901` (`AdminResetMFA*`) | privileged admin action recorded only as an auth event | ✅ Done |
 | 12 | `internal/branding/handler_{branding,email_template,sms_template}.go` | no audit at all | ✅ Done |
 | 13 | `internal/notifier/handler_{email,sms}_config.go` | no audit at all (credential changes) | ✅ Done |
-| 14 | `internal/webhook/handler_{endpoint,subscription,replay}.go` | no audit at all | 🟨 Partial (endpoint done; subscription and replay have no service yet) |
+| 14 | `internal/webhook/handler_{endpoint,subscription,replay}.go` | no audit at all | ✅ Done |
 | 15 | `internal/event/handler_config.go`, `service_management.go` | no audit at all | ✅ Done |
 | 16 | `internal/oauth/handler_signing_key.go` | key rotate/retire/compromise unaudited | ✅ Done |
-| 17 | `internal/platform/security/security.go:139` + 16 callers (`internal/authn/handler_*.go`, `service_*.go`, `platform/middleware/{rate_limit,security_middleware,csrf}.go`) | fourth channel, slog-only `LogSecurityEvent` (69 calls) | ⬜ Todo |
+| 17 | `internal/platform/security/security.go:139` + 16 callers (`internal/authn/handler_*.go`, `service_*.go`, `platform/middleware/{rate_limit,security_middleware,csrf}.go`) | fourth channel, slog-only `LogSecurityEvent` (69 calls) | ✅ Done (limited to operational logging; ratchet) |
 
 ## How to enforce going forward
 - An arch test that fails if any `handler_*.go` references `auditlog.` (audit belongs to services).
@@ -286,5 +286,34 @@ Branch `arc-group-1` (seventh pass). Rows 12, 13, 15 and 16 are done and row 14 
 - `internal/oauth/signing_key_audit_test.go`: `TestNewKeyRotationService_RequiresAnAuditRecorder` and `TestKeyRotationService_RecordsAudit` (rotate in the operator's tenant, compromise of the signer, retire, and no row for a refused retire).
 - `tests/arch`: the `TestConstructorsTakeNoVariadicDeps` allow-list is down by one (`NewKeyRotationService`).
 - Unit tests pass for notifier, branding, webhook, event, oauth, auditlog, app, server, cmd/server and tests/arch. `go vet -tags integration ./tests/integration/...` and `go vet -tags e2e ./tests/e2e/` are clean; no integration test builds these services. No Docker here, so no integration test was run.
+
+**DB:** none
+
+## Fix 2026-12-06
+Branch `arc-b-audit-in-tx` (ADR-0005 unit B). Rows 9, 14 and 17 are done, and the audit row can now be written inside the business transaction (the row 10 shape).
+- **In-transaction write.** `ManagementAuditLogRepository.Create` joins the transaction the context carries (`database.Conn`), so a service that calls `Recorder.Record` inside `database.RunInTx` commits or rolls back the row with its change. Inside a transaction it writes in a savepoint, so a failed audit insert still never fails the mutation (the existing best-effort contract). The logger marks the request as audited through the new `database.AfterCommit`, so a backstop learns of the row only once it has committed; a rolled-back change keeps its floor row. Outside a transaction nothing changes (gorm already wrapped the insert in its own transaction).
+- `database.AfterCommit(ctx, fn)`: runs fn after the outermost `RunInTx` commits, at once without a transaction, never after a rollback or a failed commit.
+- `Recorder.Record` documents that a failure row (`Err` set) belongs outside the transaction it reports on.
+- **Row 14 (webhook).** New `webhook.SubscriptionService` (`NewSubscriptionService(SubscriptionServiceDeps)`) and `webhook.ReplayService` (`NewReplayService(ReplayServiceDeps)`), both with a required recorder. The handlers hold only the service (ARC-009 rows 8 and 9).
+  - Subscriptions record `webhook_endpoint.add_subscription` (`after`) and `webhook_endpoint.remove_subscription` (`before`) with `event_type_id` and `event_type_key`, on the endpoint. The link and its row run in one `RunInTx`: this is the first audited write that commits with its audit row.
+  - Replay records `webhook_endpoint.replay` on the endpoint (`after.event_id`), and `webhook_endpoint.replay_all` (`after.event_id`, `replayed`, `total`) for the replay to every active endpoint.
+  - The check order is unchanged: the handler resolves the endpoint (`SubscriptionService.Endpoint`) before it reads the body, so an unknown endpoint with a bad body is still 404. Same responses, messages and status codes. The event-type port is narrowed to the two calls the service makes (`FindByID`, `FindByUUID`).
+  - `WebhookEndpointEventRepository.WithTx` had no caller and is deleted; its queries use `Conn(ctx)`.
+- **Row 9 (gRPC interceptor).** It is now a pure backstop: a call whose service recorded its own row gets no floor row; a refused or failed call, or an RPC whose service records nothing, still gets it. Before calling the handler, the interceptor puts the caller on the audit trail (`middleware.AuditCaller`: transport, method, principal), and `Recorder.Record` adds it as `"caller"` to the service's row. A service principal has no user id, so without this the detailed row would no longer say which control-plane service made the call.
+- **Row 17 (`LogSecurityEvent`).** TARGET-ARCHITECTURE R17 allows "merges into authevent or is limited to non-persistent debug logging". Merging would add new persisted rows on every login path, which is a behaviour change, so it is limited: the doc comment now says it is operational slog output and not an audit record (the SOC2/ISO "audit" wording is gone), and the new `TestLogSecurityEventCallsOnlyShrink` ratchet holds the calls at 71. Durable security facts go to authevent or the management audit log.
+- **Audit content changes.**
+  - Webhook subscription and replay writes now leave one detailed row instead of the REST backstop's floor row (`http.post|delete` on the route pattern). A refused or failed call still gets only the floor row.
+  - gRPC mutations whose service records a row now leave that row only; the interceptor's floor row (`create|update|…` on the RPC name) is no longer added next to it. The service row carries `"caller":{"transport":"grpc","method":…,"principal":…}`, the same three keys the floor row carried.
+  - The floor row's `changes` keys are the same; they are now encoded in struct order (`transport`, `method`, `principal`).
+- No route, response or status code changed; the route golden is unchanged.
+- Left (row 10): every other audited service still records right after its write, outside its transaction, because its writes still go through `WithTx` repositories, which `Conn` keeps and the ctx does not see. Each domain moves its writes and its `Record` call into one `RunInTx` as unit C migrates it. secpolicy's own `security_settings_audit` table stays.
+
+**Tests:**
+- `internal/platform/database`: `TestAfterCommit` (no transaction, after the outermost commit in order, dropped on rollback, dropped on a failed commit).
+- `internal/auditlog/in_transaction_test.go`: `TestManagementAuditLogger_WritesInsideTheBusinessTransaction` (the row commits with the change and the trail is marked only after commit; a failed audit insert rolls back to its savepoint and the change commits; a rolled-back change takes its row and leaves the trail unmarked; outside a transaction it is unchanged).
+- `internal/server`: `TestGRPCAuditInterceptor_IsABackstopForTheServiceRow` (service row only, with the caller; a silent service still gets the floor row). The existing interceptor tests pass unchanged.
+- `internal/webhook/audit_subscription_test.go`: `TestNewSubscriptionAndReplayServices_RequireTheirDeps`, `TestSubscriptionService_RecordsAuditInItsTransaction` (both rows written inside the transaction; a failed write, a failed delete and another tenant's event type record nothing), `TestReplayService_RecordsAudit`. The handler tests now run over the real services (`newSubscriptionHandler`, `newReplayHandler`); only their constructor calls changed. `TestWebhookEndpointEventRepository_JoinsTheCtxTransaction` replaces the `WithTx` test.
+- `tests/arch`: `maxWithTxMethods` 212 → 210; `TestHandlersHoldNoRepositories` allow-list −5 (the webhook replay and subscription handlers); new `TestLogSecurityEventCallsOnlyShrink` (71).
+- Unit: platform/database, platform/middleware, platform/security, auditlog, webhook, app, server, cmd/server, tests/arch. `go vet -tags integration ./tests/integration/...` and `go vet -tags e2e ./tests/e2e/` are clean. No Docker here, so the savepoint path was checked with sqlmock only, not against Postgres.
 
 **DB:** none

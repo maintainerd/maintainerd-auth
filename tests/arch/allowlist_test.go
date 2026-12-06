@@ -181,11 +181,6 @@ var handlerRepositoryAllowList = []string{
 	"internal/user.ProfileHandler holds UserRepository",
 	"internal/user.UserConsentHandler holds UserRepository",
 	"internal/user.UserTrustedDeviceHandler holds UserRepository",
-	"internal/webhook.ReplayHandler holds DeliveryHistoryRepository",
-	"internal/webhook.ReplayHandler holds WebhookEndpointRepository",
-	"internal/webhook.SubscriptionHandler holds EventTypeRepository",
-	"internal/webhook.SubscriptionHandler holds WebhookEndpointEventRepository",
-	"internal/webhook.SubscriptionHandler holds WebhookEndpointRepository",
 }
 
 // R21: source files over 1000 lines (ARC-013).

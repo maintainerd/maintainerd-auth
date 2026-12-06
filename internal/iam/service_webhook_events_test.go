@@ -34,12 +34,18 @@ func (r *recordingAuthEventService) DeleteOlderThan(context.Context, time.Time) 
 func (r *recordingAuthEventService) Shutdown() {}
 
 // recordingEventService captures the integration events written to the outbox.
+// When err is set, Emit records the event and fails with err, as a failed
+// outbox write does.
 type recordingEventService struct {
 	emitted []*event.IntegrationEvent
+	err     error
 }
 
 func (r *recordingEventService) Emit(_ context.Context, e *event.IntegrationEvent) (*event.IntegrationEvent, error) {
 	r.emitted = append(r.emitted, e)
+	if r.err != nil {
+		return nil, r.err
+	}
 	return e, nil
 }
 func (r *recordingEventService) Shutdown() {}

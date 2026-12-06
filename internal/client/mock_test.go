@@ -15,6 +15,7 @@ import (
 	sqlmock "github.com/DATA-DOG/go-sqlmock"
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/event"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/authctx"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
@@ -812,4 +813,19 @@ func namedRefs(names []string) []shared.PermissionRef {
 		refs[i] = shared.PermissionRef{Name: n}
 	}
 	return refs
+}
+
+// mockEventService records every integration event the service emits and
+// answers with emitFn (nil returns the event, as a gate-open emit does).
+type mockEventService struct {
+	emitFn  func(*event.IntegrationEvent) (*event.IntegrationEvent, error)
+	emitted []string
+}
+
+func (m *mockEventService) Emit(_ context.Context, e *event.IntegrationEvent) (*event.IntegrationEvent, error) {
+	m.emitted = append(m.emitted, e.EventType)
+	if m.emitFn != nil {
+		return m.emitFn(e)
+	}
+	return e, nil
 }

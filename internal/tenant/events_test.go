@@ -2,13 +2,16 @@ package tenant
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"testing"
 
+	sqlmock "github.com/DATA-DOG/go-sqlmock"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/event"
 )
 
@@ -97,5 +100,73 @@ func TestTenantEvents_ReachTheRootTenant(t *testing.T) {
 		_, err := svc.Update(context.Background(), uuid.New(), "platform", "Platform", "", "active")
 		require.NoError(t, err)
 		assert.Equal(t, []string{"emit tenant.updated@999"}, log)
+	})
+}
+
+// failingEvents records the event it was asked to write and fails the write.
+type failingEvents struct {
+	err       error
+	attempted []string
+}
+
+func (f *failingEvents) Emit(_ context.Context, e *event.IntegrationEvent) (*event.IntegrationEvent, error) {
+	f.attempted = append(f.attempted, e.EventType)
+	return nil, f.err
+}
+func (f *failingEvents) Shutdown() {}
+
+// ADR-0005: the outbox write shares the mutation's transaction, so a failed
+// Emit fails the call and rolls the mutation back.
+func TestTenantEvents_EmitErrorRollsBack(t *testing.T) {
+	emitErr := errors.New("outbox down")
+
+	t.Run("create", func(t *testing.T) {
+		repo := &mockTenantRepo{findByUUIDFn: func(any, ...string) (*Tenant, error) { return newTenant(1, "acme"), nil }}
+		db, mock := newMockGormDB(t)
+		mock.ExpectBegin()
+		mock.ExpectRollback()
+		ev := &failingEvents{err: emitErr}
+		svc := newTestTenantService(t, TenantServiceDeps{
+			TenantRepo: repo,
+			UOW:        NewGormUnitOfWork(db, repo, &mockTenantMemberRepo{}, testCascadeModels()),
+			Events:     ev,
+		})
+
+		res, err := svc.Create(context.Background(), "acme", "Acme Corp", "desc")
+		require.ErrorIs(t, err, emitErr)
+		assert.Nil(t, res)
+		assert.Equal(t, []string{event.EventTypeTenantCreated}, ev.attempted)
+		assert.NoError(t, mock.ExpectationsWereMet())
+	})
+
+	t.Run("member delete", func(t *testing.T) {
+		db, mock := newMockGormDB(t)
+		mock.ExpectBegin()
+		mock.ExpectExec(`UPDATE users SET status`).WillReturnResult(sqlmock.NewResult(0, 1))
+		mock.ExpectExec(`UPDATE user_sessions`).WillReturnResult(sqlmock.NewResult(0, 1))
+		mock.ExpectExec(`UPDATE oauth_refresh_tokens`).WillReturnResult(sqlmock.NewResult(0, 1))
+		mock.ExpectRollback()
+		memberRepo := &mockTenantMemberRepo{
+			findByTenantMemberUUIDFn: func(i uuid.UUID) (*TenantMember, error) {
+				return &TenantMember{TenantMemberUUID: i, TenantID: 1, UserID: 42}, nil
+			},
+		}
+		ev := &failingEvents{err: emitErr}
+		rec, err := auditlog.NewRecorder(&captureAuditLogger{})
+		require.NoError(t, err)
+		svc, err := NewTenantMemberService(TenantMemberServiceDeps{
+			MemberRepo: memberRepo,
+			Users:      &mockUserRepo{},
+			TenantRepo: &mockTenantRepo{},
+			UOW:        NewGormUnitOfWork(db, &mockTenantRepo{}, memberRepo, nil),
+			Events:     ev,
+			Audit:      rec,
+		})
+		require.NoError(t, err)
+
+		err = svc.DeleteByUUID(rootITOn(1), 1, uuid.New(), 99)
+		require.ErrorIs(t, err, emitErr)
+		assert.Equal(t, []string{event.EventTypeTenantMemberRemoved}, ev.attempted)
+		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 }

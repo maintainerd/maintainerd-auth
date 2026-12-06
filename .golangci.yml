@@ -1,7 +1,15 @@
 version: "2"
 
 run:
-  timeout: 5m
+  timeout: 10m
+
+# Report every finding: the default caps (50 per linter, 3 of a kind) would
+# hide part of the ARC-016 allow-list.
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0
+  # Two linters on one line (gocyclo and gocognit on a func) both report.
+  uniq-by-line: false
 
 linters:
   enable:
@@ -15,11 +23,85 @@ linters:
     - exhaustive
     - sqlclosecheck
     - rowserrcheck
+    # ARC-016: the architecture rules of
+    # docs/planning/backlog/10-architecture-consistency/TARGET-ARCHITECTURE.md.
+    # Today's findings are listed under exclusions.rules below; that list may
+    # only shrink (tests/arch/lint_allowlist_test.go).
+    - depguard # R6, R7, R20 file-role layering
+    - forbidigo # R7 service errors, R13 ctx-aware logging
+    - funlen # R21
+    - gocyclo # R21
+    - gocognit # R21
+    - revive # R21 argument count and file length
+    - gocritic # R23 captLocal
+    - contextcheck # R13
+    - sloglint # R13
+    - goconst # R23
+    - dupl # R18
   settings:
     exhaustive:
       # A default branch is a deliberate catch-all, not a missed case.
       default-signifies-exhaustive: true
+    depguard:
+      rules:
+        handlers-no-data-access:
+          files: ["**/internal/*/handler_*.go", "!$test"]
+          deny:
+            - pkg: gorm.io/gorm
+              desc: "R6: a handler calls one service; data access belongs to the repository (ARC-009)"
+            - pkg: github.com/maintainerd/maintainerd-auth/internal/platform/database
+              desc: "R6: a handler calls one service; data access belongs to the repository (ARC-009)"
+        services-no-transport:
+          files: ["**/internal/*/service_*.go", "!$test"]
+          deny:
+            - pkg: github.com/go-chi/chi/v5
+              desc: "R7: a service speaks Go, not HTTP (ARC-009)"
+            - pkg: github.com/maintainerd/maintainerd-auth/internal/platform/response
+              desc: "R7: a service speaks Go, not HTTP (ARC-009)"
+            - pkg: google.golang.org/grpc
+              desc: "R7: a service returns apperror; the transport maps it (ARC-007)"
+        domain-no-config:
+          files:
+            - "**/internal/**"
+            - "!**/internal/platform/**"
+            - "!**/internal/app/**"
+            - "!**/internal/server/**"
+            - "!$test"
+          deny:
+            - pkg: github.com/maintainerd/maintainerd-auth/internal/platform/config
+              desc: "R20: a domain receives a typed Config through its constructor (ARC-020)"
+    forbidigo:
+      forbid:
+        - pattern: '^(fmt\.Errorf|errors\.New)$'
+          msg: "R7: a service returns apperror kinds; wrap with apperror.NewInternal (ARC-007)"
+        - pattern: '^slog\.(Debug|Info|Warn|Error)$'
+          msg: "R13: log with slog.*Context(ctx, ...) so the record carries the trace (ARC-008)"
+    funlen:
+      lines: 80
+      statements: -1
+      ignore-comments: true
+    gocyclo:
+      min-complexity: 15
+    gocognit:
+      min-complexity: 20
+    revive:
+      rules:
+        - name: argument-limit
+          arguments: [6]
+        - name: file-length-limit
+          arguments:
+            - max: 800
+              skip-comments: true
+              skip-blank-lines: true
+    gocritic:
+      disable-all: true
+      enabled-checks: [captLocal]
+    sloglint:
+      context: scope
+      forbidden-keys: ["err"]
   exclusions:
+    generated: lax
+    warn-unused: true
     rules:
       # Tests drive httptest servers and in-process listeners: the background
       # context and an unread body are deliberate there.
@@ -27,3 +109,600 @@ linters:
         linters:
           - bodyclose
           - noctx
+      # scope: the ARC-016 rules apply to production code. Tests repeat
+      # fixtures and build long tables on purpose.
+      - path: _test\.go
+        linters: [funlen, gocyclo, gocognit, revive, dupl, goconst, forbidigo, sloglint, contextcheck, gocritic]
+      # scope: R7 errors apply to domain service files only.
+      - linters: [forbidigo]
+        path-except: ^internal/[^/]+/service_[^/]*\.go$
+        text: fmt\.Errorf|errors\.New
+      # scope: R13 ctx-aware logging applies to domain packages; the process
+      # entry point, wiring, transport and platform log before any request.
+      - linters: [forbidigo]
+        path: ^(cmd/|internal/(platform|app|server)/)
+        text: slog\.
+      # ARC-016 allow-list: today's findings. Entries may only be deleted.
+      - {linters: [contextcheck], path: '^cmd/server/bootstrap\.go$', text: '^Function `(?:Init->initSecretManager->newSecretManager->newAWSSecretsManager|RunMigrations|StartRESTServer|shutdownWithTimeout)` should pass the context'} # ARC-008
+      - {linters: [contextcheck], path: '^cmd/server/telemetry\.go$', text: '^Function `(?:initTelemetry\$1->shutdownWithTimeout|shutdownWithTimeout)` should pass the context'} # ARC-008
+      - {linters: [contextcheck], path: '^internal/app/adapters_authn_account_link\.go$', text: '^Non-inherited new context'} # ARC-008
+      - {linters: [contextcheck], path: '^internal/app/adapters_refresh_revoker\.go$', text: '^Non-inherited new context'} # ARC-008
+      - {linters: [contextcheck], path: '^internal/authn/handler_email_verification\.go$', text: '^Function `(?:CheckRateLimit|RecordFailedAttempt|ResetFailedAttempts)` should pass the context'} # ARC-008
+      - {linters: [contextcheck], path: '^internal/authn/handler_forgot_password\.go$', text: '^Function `(?:CheckRateLimit|RecordFailedAttempt)` should pass the context'} # ARC-008
+      - {linters: [contextcheck], path: '^internal/authn/handler_magic_link\.go$', text: '^Function `(?:CheckRateLimit|RecordFailedAttempt)` should pass the context'} # ARC-008
+      - {linters: [contextcheck], path: '^internal/authn/handler_reset_password\.go$', text: '^Function `(?:CheckRateLimit|RecordFailedAttempt)` should pass the context'} # ARC-008
+      - {linters: [contextcheck], path: '^internal/authn/service_login\.go$', text: '^Function `(?:CheckRateLimitWithConfig->checkRateLimitWithThresholds|RecordFailedAttempt|ResetFailedAttemptsWithConfig->ResetFailedAttempts|verifyLoginPassword->DummyPasswordHash)` should pass the context'} # ARC-008
+      - {linters: [contextcheck], path: '^internal/authn/service_login_mfa\.go$', text: '^Function `(?:ValidateLoginMFAChallengeToken->validateChallengeToken->ValidateToken)` should pass the context'} # ARC-008
+      - {linters: [contextcheck], path: '^internal/authn/service_register\.go$', text: '^Function `(?:CheckRateLimit|RecordFailedAttempt|ResetFailedAttempts)` should pass the context'} # ARC-008
+      - {linters: [contextcheck], path: '^internal/authn/service_reset_password\.go$', text: '^Function `(?:ResetFailedAttemptsWithConfig->ResetFailedAttempts)` should pass the context'} # ARC-008
+      - {linters: [contextcheck], path: '^internal/authn/service_sms_login\.go$', text: '^Function `(?:CheckRateLimit|RecordFailedAttempt|RenderTemplate->fetchSMSTemplate)` should pass the context'} # ARC-008
+      - {linters: [contextcheck], path: '^internal/authn/token_helper\.go$', text: '^Non-inherited new context'} # ARC-008
+      - {linters: [contextcheck], path: '^internal/branding/service_email_template\.go$', text: '^Function `(?:Invalidate)` should pass the context'} # ARC-008
+      - {linters: [contextcheck], path: '^internal/branding/service_sms_template\.go$', text: '^Function `(?:Invalidate)` should pass the context'} # ARC-008
+      - {linters: [contextcheck], path: '^internal/mfa/service_mfa\.go$', text: '^Function `(?:RecordFailedAttempt)` should pass the context'} # ARC-008
+      - {linters: [contextcheck], path: '^internal/mfa/service_mfa_email_otp\.go$', text: '^Function `(?:RenderTemplate->fetchTemplate)` should pass the context'} # ARC-008
+      - {linters: [contextcheck], path: '^internal/mfa/service_mfa_sms\.go$', text: '^Function `(?:RenderTemplate->fetchSMSTemplate)` should pass the context'} # ARC-008
+      - {linters: [contextcheck], path: '^internal/mfa/service_mfa_stepup\.go$', text: '^Function `(?:RenderTemplate->fetchSMSTemplate|RenderTemplate->fetchTemplate)` should pass the context'} # ARC-008
+      - {linters: [contextcheck], path: '^internal/mfa/service_mfa_totp\.go$', text: '^Function `(?:RecordFailedAttempt|ResetFailedAttempts)` should pass the context'} # ARC-008
+      - {linters: [contextcheck], path: '^internal/oauth/service_backchannel_logout\.go$', text: '^Function `(?:deliverWithRetry->deliver)` should pass the context'} # ARC-008
+      - {linters: [contextcheck], path: '^internal/oauth/service_ciba\.go$', text: '^Function `(?:RenderTemplate->fetchTemplate)` should pass the context'} # ARC-008
+      - {linters: [contextcheck], path: '^internal/oauth/service_device\.go$', text: '^Function `(?:RenderTemplate->fetchTemplate)` should pass the context'} # ARC-008
+      - {linters: [contextcheck], path: '^internal/platform/email/security_notice\.go$', text: '^Function `(?:RenderTemplate->fetchTemplate)` should pass the context'} # ARC-008
+      - {linters: [contextcheck], path: '^internal/platform/jwt/jwt\.go$', text: '^Non-inherited new context'} # ARC-008
+      - {linters: [contextcheck], path: '^internal/platform/middleware/first_party_middleware\.go$', text: '^Non-inherited new context'} # ARC-008
+      - {linters: [contextcheck], path: '^internal/platform/middleware/ip_restriction\.go$', text: '^Non-inherited new context'} # ARC-008
+      - {linters: [contextcheck], path: '^internal/platform/middleware/jwt_middleware\.go$', text: '^Non-inherited new context'} # ARC-008
+      - {linters: [contextcheck], path: '^internal/platform/middleware/maintenance\.go$', text: '^Non-inherited new context'} # ARC-008
+      - {linters: [contextcheck], path: '^internal/platform/middleware/management_client_middleware\.go$', text: '^Non-inherited new context'} # ARC-008
+      - {linters: [contextcheck], path: '^internal/platform/middleware/multi_issuer_middleware\.go$', text: '^Non-inherited new context'} # ARC-008
+      - {linters: [contextcheck], path: '^internal/platform/middleware/optional_auth_middleware\.go$', text: '^Non-inherited new context'} # ARC-008
+      - {linters: [contextcheck], path: '^internal/platform/middleware/rate_limit\.go$', text: '^Non-inherited new context'} # ARC-008
+      - {linters: [contextcheck], path: '^internal/platform/middleware/rate_limit_oauth_token\.go$', text: '^Non-inherited new context'} # ARC-008
+      - {linters: [contextcheck], path: '^internal/platform/security/captcha\.go$', text: '^Non-inherited new context'} # ARC-008
+      - {linters: [contextcheck], path: '^internal/platform/security/hibp\.go$', text: '^Non-inherited new context'} # ARC-008
+      - {linters: [contextcheck], path: '^internal/platform/security/security\.go$', text: '^Non-inherited new context'} # ARC-008
+      - {linters: [contextcheck], path: '^internal/platform/security/threat\.go$', text: '^Non-inherited new context'} # ARC-008
+      - {linters: [contextcheck], path: '^internal/tenant/handler_member\.go$', text: '^Non-inherited new context'} # ARC-008
+      - {linters: [contextcheck], path: '^internal/tenant/handler_tenant\.go$', text: '^Non-inherited new context'} # ARC-008
+      - {linters: [contextcheck], path: '^internal/user/handler_account\.go$', text: '^Function `(?:CheckRateLimit|RecordFailedAttempt|ResetFailedAttempts|checkAccountPasswordThrottle->CheckRateLimit)` should pass the context'} # ARC-008
+      - {linters: [contextcheck], path: '^internal/user/service_account\.go$', text: '^Function `(?:CheckRateLimit|RecordFailedAttempt|RenderTemplate->fetchSMSTemplate|RenderTemplate->fetchTemplate|ResetFailedAttempts)` should pass the context'} # ARC-008
+      - {linters: [contextcheck], path: '^internal/user/service_account_deletion\.go$', text: '^Function `(?:RenderTemplate->fetchTemplate)` should pass the context'} # ARC-008
+      - {linters: [depguard], path: '^internal/authn/service_forgot_password\.go$', text: '^import ''(?:github\.com/maintainerd/maintainerd-auth/internal/platform/config)'' is not allowed'} # ARC-020
+      - {linters: [depguard], path: '^internal/authn/service_magic_link\.go$', text: '^import ''(?:github\.com/maintainerd/maintainerd-auth/internal/platform/config)'' is not allowed'} # ARC-020
+      - {linters: [depguard], path: '^internal/client/service_client_public\.go$', text: '^import ''(?:github\.com/maintainerd/maintainerd-auth/internal/platform/config)'' is not allowed'} # ARC-020
+      - {linters: [depguard], path: '^internal/federation/validation_workload_identity_federation\.go$', text: '^import ''(?:github\.com/maintainerd/maintainerd-auth/internal/platform/config)'' is not allowed'} # ARC-020
+      - {linters: [depguard], path: '^internal/idp/handler_provider\.go$', text: '^import ''(?:github\.com/maintainerd/maintainerd-auth/internal/platform/config)'' is not allowed'} # ARC-020
+      - {linters: [depguard], path: '^internal/idp/saml_provider\.go$', text: '^import ''(?:github\.com/maintainerd/maintainerd-auth/internal/platform/config)'' is not allowed'} # ARC-020
+      - {linters: [depguard], path: '^internal/idp/service_saml\.go$', text: '^import ''(?:github\.com/maintainerd/maintainerd-auth/internal/platform/config)'' is not allowed'} # ARC-020
+      - {linters: [depguard], path: '^internal/invite/service_invite\.go$', text: '^import ''(?:github\.com/maintainerd/maintainerd-auth/internal/platform/config)'' is not allowed'} # ARC-020
+      - {linters: [depguard], path: '^internal/mfa/service_webauthn\.go$', text: '^import ''(?:github\.com/maintainerd/maintainerd-auth/internal/platform/config)'' is not allowed'} # ARC-020
+      - {linters: [depguard], path: '^internal/notifier/validation_sms_config\.go$', text: '^import ''(?:github\.com/maintainerd/maintainerd-auth/internal/platform/config)'' is not allowed'} # ARC-020
+      - {linters: [depguard], path: '^internal/oauth/authentication\.go$', text: '^import ''(?:github\.com/maintainerd/maintainerd-auth/internal/platform/config)'' is not allowed'} # ARC-020
+      - {linters: [depguard], path: '^internal/oauth/service_backchannel_logout\.go$', text: '^import ''(?:github\.com/maintainerd/maintainerd-auth/internal/platform/config)'' is not allowed'} # ARC-020
+      - {linters: [depguard], path: '^internal/oauth/service_broker\.go$', text: '^import ''(?:github\.com/maintainerd/maintainerd-auth/internal/platform/config)'' is not allowed'} # ARC-020
+      - {linters: [depguard], path: '^internal/oauth/service_frontchannel_logout\.go$', text: '^import ''(?:github\.com/maintainerd/maintainerd-auth/internal/platform/config)'' is not allowed'} # ARC-020
+      - {linters: [depguard], path: '^internal/oauth/startup_signing_key\.go$', text: '^import ''(?:github\.com/maintainerd/maintainerd-auth/internal/platform/config)'' is not allowed'} # ARC-020
+      - {linters: [depguard], path: '^internal/setup/bootstrap_config\.go$', text: '^import ''(?:github\.com/maintainerd/maintainerd-auth/internal/platform/config)'' is not allowed'} # ARC-020
+      - {linters: [depguard], path: '^internal/setup/handler_setup\.go$', text: '^import ''(?:github\.com/maintainerd/maintainerd-auth/internal/platform/config)'' is not allowed'} # ARC-020
+      - {linters: [depguard], path: '^internal/setup/service_setup\.go$', text: '^import ''(?:github\.com/maintainerd/maintainerd-auth/internal/platform/config)'' is not allowed'} # ARC-020
+      - {linters: [depguard], path: '^internal/shared/frontend\.go$', text: '^import ''(?:github\.com/maintainerd/maintainerd-auth/internal/platform/config)'' is not allowed'} # ARC-020
+      - {linters: [depguard], path: '^internal/tenant/handler_tenant\.go$', text: '^import ''(?:github\.com/maintainerd/maintainerd-auth/internal/platform/config)'' is not allowed'} # ARC-020
+      - {linters: [dupl], path: '^internal/branding/branding_theme_defaults\.go$', text: 'duplicate of `(?:internal/branding/branding_theme_defaults\.go):'} # ARC-005
+      - {linters: [dupl], path: '^internal/branding/routes\.go$', text: 'duplicate of `(?:internal/branding/routes\.go):'} # ARC-005
+      - {linters: [dupl], path: '^internal/client/handler_client\.go$', text: 'duplicate of `(?:internal/client/handler_client\.go):'} # ARC-005
+      - {linters: [dupl], path: '^internal/iam/handler_api\.go$', text: 'duplicate of `(?:internal/iam/handler_permission\.go):'} # ARC-005
+      - {linters: [dupl], path: '^internal/iam/handler_permission\.go$', text: 'duplicate of `(?:internal/iam/handler_service\.go):'} # ARC-005
+      - {linters: [dupl], path: '^internal/iam/handler_service\.go$', text: 'duplicate of `(?:internal/iam/handler_api\.go):'} # ARC-005
+      - {linters: [dupl], path: '^internal/iam/routes\.go$', text: 'duplicate of `(?:internal/iam/routes\.go):'} # ARC-005
+      - {linters: [dupl], path: '^internal/mfa/service_mfa\.go$', text: 'duplicate of `(?:internal/mfa/service_mfa\.go):'} # ARC-005
+      - {linters: [dupl], path: '^internal/oauth/handler_device\.go$', text: 'duplicate of `(?:internal/oauth/handler_device\.go):'} # ARC-005
+      - {linters: [dupl], path: '^internal/secpolicy/repository_setting\.go$', text: 'duplicate of `(?:internal/secpolicy/repository_settings_audit\.go):'} # ARC-005
+      - {linters: [dupl], path: '^internal/secpolicy/repository_settings_audit\.go$', text: 'duplicate of `(?:internal/secpolicy/repository_setting\.go):'} # ARC-005
+      - {linters: [dupl], path: '^internal/tenant/handler_setting\.go$', text: 'duplicate of `(?:internal/tenant/handler_setting\.go):'} # ARC-005
+      - {linters: [dupl], path: '^internal/tenant/service_member\.go$', text: 'duplicate of `(?:internal/tenant/service_member\.go):'} # ARC-005
+      - {linters: [dupl], path: '^internal/user/handler_account\.go$', text: 'duplicate of `(?:internal/user/handler_account\.go):'} # ARC-005
+      - {linters: [dupl], path: '^internal/user/handler_user_grpc\.go$', text: 'duplicate of `(?:internal/user/handler_user_grpc\.go):'} # ARC-005
+      - {linters: [dupl], path: '^internal/webhook/validation_endpoint\.go$', text: 'duplicate of `(?:internal/webhook/validation_endpoint\.go):'} # ARC-005
+      - {linters: [forbidigo], path: '^internal/auditlog/retention\.go$', text: '^use of `(?:slog\.Error|slog\.Info)`'} # ARC-008
+      - {linters: [forbidigo], path: '^internal/auditlog/service_management_audit_log\.go$', text: '^use of `(?:fmt\.Errorf)`'} # ARC-007
+      - {linters: [forbidigo], path: '^internal/authevent/partition\.go$', text: '^use of `(?:slog\.Error|slog\.Info|slog\.Warn)`'} # ARC-008
+      - {linters: [forbidigo], path: '^internal/authevent/worker_retention\.go$', text: '^use of `(?:slog\.Error|slog\.Info)`'} # ARC-008
+      - {linters: [forbidigo], path: '^internal/authn/service_login\.go$', text: '^use of `(?:fmt\.Errorf|slog\.Warn)`'} # ARC-007, ARC-008
+      - {linters: [forbidigo], path: '^internal/authn/service_logout\.go$', text: '^use of `(?:fmt\.Errorf)`'} # ARC-007
+      - {linters: [forbidigo], path: '^internal/authn/service_password_policy\.go$', text: '^use of `(?:errors\.New)`'} # ARC-007
+      - {linters: [forbidigo], path: '^internal/authn/service_refresh\.go$', text: '^use of `(?:slog\.Error)`'} # ARC-008
+      - {linters: [forbidigo], path: '^internal/authn/service_register\.go$', text: '^use of `(?:slog\.Warn)`'} # ARC-008
+      - {linters: [forbidigo], path: '^internal/authn/service_reset_password\.go$', text: '^use of `(?:slog\.Warn)`'} # ARC-008
+      - {linters: [forbidigo], path: '^internal/authn/service_sms_login\.go$', text: '^use of `(?:slog\.Error|slog\.Warn)`'} # ARC-008
+      - {linters: [forbidigo], path: '^internal/branding/service_branding\.go$', text: '^use of `(?:errors\.New)`'} # ARC-007
+      - {linters: [forbidigo], path: '^internal/branding/service_email_template\.go$', text: '^use of `(?:errors\.New)`'} # ARC-007
+      - {linters: [forbidigo], path: '^internal/branding/service_sms_template\.go$', text: '^use of `(?:errors\.New)`'} # ARC-007
+      - {linters: [forbidigo], path: '^internal/client/service_client\.go$', text: '^use of `(?:errors\.New)`'} # ARC-007
+      - {linters: [forbidigo], path: '^internal/event/amqp\.go$', text: '^use of `(?:slog\.Error|slog\.Info)`'} # ARC-008
+      - {linters: [forbidigo], path: '^internal/event/rabbitmq_publisher\.go$', text: '^use of `(?:slog\.Info)`'} # ARC-008
+      - {linters: [forbidigo], path: '^internal/event/relay\.go$', text: '^use of `(?:slog\.Error)`'} # ARC-008
+      - {linters: [forbidigo], path: '^internal/event/retention_runner\.go$', text: '^use of `(?:slog\.Error|slog\.Info)`'} # ARC-008
+      - {linters: [forbidigo], path: '^internal/event/retrier\.go$', text: '^use of `(?:slog\.Error|slog\.Warn)`'} # ARC-008
+      - {linters: [forbidigo], path: '^internal/event/service_config\.go$', text: '^use of `(?:errors\.New)`'} # ARC-007
+      - {linters: [forbidigo], path: '^internal/event/service_event\.go$', text: '^use of `(?:slog\.Debug)`'} # ARC-008
+      - {linters: [forbidigo], path: '^internal/event/service_event_route\.go$', text: '^use of `(?:errors\.New)`'} # ARC-007
+      - {linters: [forbidigo], path: '^internal/event/write_gate\.go$', text: '^use of `(?:slog\.Debug|slog\.Error|slog\.Warn)`'} # ARC-008
+      - {linters: [forbidigo], path: '^internal/federation/service_workload_exchange\.go$', text: '^use of `(?:slog\.Error)`'} # ARC-008
+      - {linters: [forbidigo], path: '^internal/federation/service_workload_identity_federation\.go$', text: '^use of `(?:errors\.New|slog\.Warn)`'} # ARC-007, ARC-008
+      - {linters: [forbidigo], path: '^internal/iam/service_api\.go$', text: '^use of `(?:errors\.New)`'} # ARC-007
+      - {linters: [forbidigo], path: '^internal/iam/service_permission\.go$', text: '^use of `(?:errors\.New)`'} # ARC-007
+      - {linters: [forbidigo], path: '^internal/iam/service_policy\.go$', text: '^use of `(?:errors\.New)`'} # ARC-007
+      - {linters: [forbidigo], path: '^internal/iam/service_role\.go$', text: '^use of `(?:errors\.New)`'} # ARC-007
+      - {linters: [forbidigo], path: '^internal/iam/service_service\.go$', text: '^use of `(?:errors\.New)`'} # ARC-007
+      - {linters: [forbidigo], path: '^internal/idp/service_federation\.go$', text: '^use of `(?:errors\.New|fmt\.Errorf|slog\.Warn)`'} # ARC-007, ARC-008
+      - {linters: [forbidigo], path: '^internal/idp/service_federation_broker\.go$', text: '^use of `(?:slog\.Warn)`'} # ARC-008
+      - {linters: [forbidigo], path: '^internal/idp/service_federation_mstenant\.go$', text: '^use of `(?:fmt\.Errorf)`'} # ARC-007
+      - {linters: [forbidigo], path: '^internal/idp/service_federation_oidc\.go$', text: '^use of `(?:fmt\.Errorf)`'} # ARC-007
+      - {linters: [forbidigo], path: '^internal/idp/service_federation_upstream_exchange\.go$', text: '^use of `(?:fmt\.Errorf)`'} # ARC-007
+      - {linters: [forbidigo], path: '^internal/idp/service_identity_link\.go$', text: '^use of `(?:fmt\.Errorf)`'} # ARC-007
+      - {linters: [forbidigo], path: '^internal/idp/service_provider\.go$', text: '^use of `(?:errors\.New)`'} # ARC-007
+      - {linters: [forbidigo], path: '^internal/idp/service_registration_flow\.go$', text: '^use of `(?:errors\.New)`'} # ARC-007
+      - {linters: [forbidigo], path: '^internal/invite/service_invite\.go$', text: '^use of `(?:errors\.New)`'} # ARC-007
+      - {linters: [forbidigo], path: '^internal/mfa/service_mfa\.go$', text: '^use of `(?:errors\.New)`'} # ARC-007
+      - {linters: [forbidigo], path: '^internal/mfa/service_mfa_email_otp\.go$', text: '^use of `(?:slog\.Error|slog\.Warn)`'} # ARC-008
+      - {linters: [forbidigo], path: '^internal/mfa/service_mfa_sms\.go$', text: '^use of `(?:slog\.Error|slog\.Warn)`'} # ARC-008
+      - {linters: [forbidigo], path: '^internal/mfa/service_mfa_stepup\.go$', text: '^use of `(?:slog\.Error|slog\.Warn)`'} # ARC-008
+      - {linters: [forbidigo], path: '^internal/mfa/service_webauthn\.go$', text: '^use of `(?:fmt\.Errorf)`'} # ARC-007
+      - {linters: [forbidigo], path: '^internal/notifier/service_email_config\.go$', text: '^use of `(?:errors\.New)`'} # ARC-007
+      - {linters: [forbidigo], path: '^internal/notifier/service_sms_config\.go$', text: '^use of `(?:errors\.New)`'} # ARC-007
+      - {linters: [forbidigo], path: '^internal/oauth/cleanup_runner\.go$', text: '^use of `(?:slog\.Debug|slog\.Info|slog\.Warn)`'} # ARC-008
+      - {linters: [forbidigo], path: '^internal/oauth/routes\.go$', text: '^use of `(?:slog\.Error)`'} # ARC-008
+      - {linters: [forbidigo], path: '^internal/oauth/service_backchannel_logout\.go$', text: '^use of `(?:errors\.New|slog\.Error|slog\.Info|slog\.Warn)`'} # ARC-007, ARC-008
+      - {linters: [forbidigo], path: '^internal/oauth/service_broker\.go$', text: '^use of `(?:errors\.New)`'} # ARC-007
+      - {linters: [forbidigo], path: '^internal/oauth/service_ciba\.go$', text: '^use of `(?:fmt\.Errorf)`'} # ARC-007
+      - {linters: [forbidigo], path: '^internal/oauth/service_device\.go$', text: '^use of `(?:fmt\.Errorf)`'} # ARC-007
+      - {linters: [forbidigo], path: '^internal/oauth/service_security_policy\.go$', text: '^use of `(?:slog\.Warn)`'} # ARC-008
+      - {linters: [forbidigo], path: '^internal/oauth/service_signing_key\.go$', text: '^use of `(?:errors\.New|fmt\.Errorf)`'} # ARC-007
+      - {linters: [forbidigo], path: '^internal/oauth/service_token\.go$', text: '^use of `(?:fmt\.Errorf|slog\.Warn)`'} # ARC-007, ARC-008
+      - {linters: [forbidigo], path: '^internal/oauth/service_token_code_index\.go$', text: '^use of `(?:slog\.Error|slog\.Warn)`'} # ARC-008
+      - {linters: [forbidigo], path: '^internal/secpolicy/lockout_policy\.go$', text: '^use of `(?:slog\.Warn)`'} # ARC-008
+      - {linters: [forbidigo], path: '^internal/secpolicy/mfa_policy\.go$', text: '^use of `(?:slog\.Warn)`'} # ARC-008
+      - {linters: [forbidigo], path: '^internal/secpolicy/password_policy\.go$', text: '^use of `(?:slog\.Warn)`'} # ARC-008
+      - {linters: [forbidigo], path: '^internal/setup/seeder/001_service\.go$', text: '^use of `(?:slog\.Error|slog\.Info|slog\.Warn)`'} # ARC-008
+      - {linters: [forbidigo], path: '^internal/setup/seeder/003_api\.go$', text: '^use of `(?:slog\.Info)`'} # ARC-008
+      - {linters: [forbidigo], path: '^internal/setup/seeder/004_permission\.go$', text: '^use of `(?:slog\.Info|slog\.Warn)`'} # ARC-008
+      - {linters: [forbidigo], path: '^internal/setup/seeder/005_identity_provider\.go$', text: '^use of `(?:slog\.Error|slog\.Info)`'} # ARC-008
+      - {linters: [forbidigo], path: '^internal/setup/seeder/006_client\.go$', text: '^use of `(?:slog\.Info)`'} # ARC-008
+      - {linters: [forbidigo], path: '^internal/setup/seeder/007_client_uri\.go$', text: '^use of `(?:slog\.Info)`'} # ARC-008
+      - {linters: [forbidigo], path: '^internal/setup/seeder/008_role\.go$', text: '^use of `(?:slog\.Error|slog\.Info)`'} # ARC-008
+      - {linters: [forbidigo], path: '^internal/setup/seeder/009_role_permission\.go$', text: '^use of `(?:slog\.Info|slog\.Warn)`'} # ARC-008
+      - {linters: [forbidigo], path: '^internal/setup/seeder/010_email_template\.go$', text: '^use of `(?:slog\.Info)`'} # ARC-008
+      - {linters: [forbidigo], path: '^internal/setup/seeder/011_sms_template\.go$', text: '^use of `(?:slog\.Info)`'} # ARC-008
+      - {linters: [forbidigo], path: '^internal/setup/seeder/012_security_setting\.go$', text: '^use of `(?:slog\.Error|slog\.Info)`'} # ARC-008
+      - {linters: [forbidigo], path: '^internal/setup/seeder/014_event_types\.go$', text: '^use of `(?:slog\.Info)`'} # ARC-008
+      - {linters: [forbidigo], path: '^internal/setup/seeder/015_branding\.go$', text: '^use of `(?:slog\.Info)`'} # ARC-008
+      - {linters: [forbidigo], path: '^internal/setup/seeder/016_registration_flow\.go$', text: '^use of `(?:slog\.Error|slog\.Info)`'} # ARC-008
+      - {linters: [forbidigo], path: '^internal/setup/seeder/017_tenant_setting\.go$', text: '^use of `(?:slog\.Error|slog\.Info)`'} # ARC-008
+      - {linters: [forbidigo], path: '^internal/setup/seeder/018_root_tenant_administration\.go$', text: '^use of `(?:slog\.Info)`'} # ARC-008
+      - {linters: [forbidigo], path: '^internal/setup/seeder/run\.go$', text: '^use of `(?:slog\.Error|slog\.Info)`'} # ARC-008
+      - {linters: [forbidigo], path: '^internal/setup/seeder/seed_tenant\.go$', text: '^use of `(?:slog\.Info)`'} # ARC-008
+      - {linters: [forbidigo], path: '^internal/setup/service_setup\.go$', text: '^use of `(?:errors\.New)`'} # ARC-007
+      - {linters: [forbidigo], path: '^internal/tenant/retention\.go$', text: '^use of `(?:slog\.Error|slog\.Info)`'} # ARC-008
+      - {linters: [forbidigo], path: '^internal/tenant/service_member\.go$', text: '^use of `(?:errors\.New)`'} # ARC-007
+      - {linters: [forbidigo], path: '^internal/tenant/service_setting\.go$', text: '^use of `(?:errors\.New)`'} # ARC-007
+      - {linters: [forbidigo], path: '^internal/tenant/service_tenant\.go$', text: '^use of `(?:errors\.New)`'} # ARC-007
+      - {linters: [forbidigo], path: '^internal/user/service_account\.go$', text: '^use of `(?:errors\.New|fmt\.Errorf|slog\.Error|slog\.Warn)`'} # ARC-007, ARC-008
+      - {linters: [forbidigo], path: '^internal/user/service_account_deletion\.go$', text: '^use of `(?:slog\.Error|slog\.Warn)`'} # ARC-008
+      - {linters: [forbidigo], path: '^internal/user/service_data_erasure\.go$', text: '^use of `(?:errors\.New|slog\.Error|slog\.Info|slog\.Warn)`'} # ARC-007, ARC-008
+      - {linters: [forbidigo], path: '^internal/user/service_profile\.go$', text: '^use of `(?:errors\.New)`'} # ARC-007
+      - {linters: [forbidigo], path: '^internal/user/service_setting\.go$', text: '^use of `(?:errors\.New)`'} # ARC-007
+      - {linters: [forbidigo], path: '^internal/user/service_user\.go$', text: '^use of `(?:errors\.New|slog\.Error)`'} # ARC-007, ARC-008
+      - {linters: [forbidigo], path: '^internal/user/service_user_consent\.go$', text: '^use of `(?:errors\.New)`'} # ARC-007
+      - {linters: [forbidigo], path: '^internal/user/service_user_trusted_device\.go$', text: '^use of `(?:errors\.New)`'} # ARC-007
+      - {linters: [forbidigo], path: '^internal/user/worker_data_erasure\.go$', text: '^use of `(?:slog\.Warn)`'} # ARC-008
+      - {linters: [forbidigo], path: '^internal/webhook/deliver\.go$', text: '^use of `(?:slog\.Error|slog\.Warn)`'} # ARC-008
+      - {linters: [forbidigo], path: '^internal/webhook/handler_replay\.go$', text: '^use of `(?:slog\.Error)`'} # ARC-008
+      - {linters: [forbidigo], path: '^internal/webhook/service_delivery_history\.go$', text: '^use of `(?:errors\.New)`'} # ARC-007
+      - {linters: [forbidigo], path: '^internal/webhook/service_endpoint\.go$', text: '^use of `(?:errors\.New)`'} # ARC-007
+      - {linters: [forbidigo], path: '^internal/webhook/service_replay\.go$', text: '^use of `(?:errors\.New|slog\.Warn)`'} # ARC-007, ARC-008
+      - {linters: [forbidigo], path: '^internal/webhook/service_subscription\.go$', text: '^use of `(?:errors\.New)`'} # ARC-007
+      - {linters: [funlen], path: '^cmd/server/bootstrap\.go$', text: '^Function ''(?:run)'' is too long'} # ARC-013
+      - {linters: [funlen], path: '^internal/app/app\.go$', text: '^Function ''(?:NewApp)'' is too long'} # ARC-013
+      - {linters: [funlen], path: '^internal/app/application\.go$', text: '^Function ''(?:ServerApplication)'' is too long'} # ARC-013
+      - {linters: [funlen], path: '^internal/app/services\.go$', text: '^Function ''(?:initServices)'' is too long'} # ARC-013
+      - {linters: [funlen], path: '^internal/authn/handler_email_verification\.go$', text: '^Function ''(?:handleSendVerification)'' is too long'} # ARC-013
+      - {linters: [funlen], path: '^internal/authn/handler_forgot_password\.go$', text: '^Function ''(?:ForgotPasswordPublic)'' is too long'} # ARC-013
+      - {linters: [funlen], path: '^internal/authn/handler_login\.go$', text: '^Function ''(?:LoginPublic)'' is too long'} # ARC-013
+      - {linters: [funlen], path: '^internal/authn/handler_magic_link\.go$', text: '^Function ''(?:handleSendMagicLink)'' is too long'} # ARC-013
+      - {linters: [funlen], path: '^internal/authn/handler_register\.go$', text: '^Function ''(?:RegisterPublic)'' is too long'} # ARC-013
+      - {linters: [funlen], path: '^internal/authn/handler_reset_password\.go$', text: '^Function ''(?:resetFromSignedURL)'' is too long'} # ARC-013
+      - {linters: [funlen], path: '^internal/authn/service_email_verification\.go$', text: '^Function ''(?:SendVerificationEmail|VerifyEmail)'' is too long'} # ARC-013
+      - {linters: [funlen], path: '^internal/authn/service_forgot_password\.go$', text: '^Function ''(?:SendPasswordResetEmail|sendPasswordResetEmail)'' is too long'} # ARC-013
+      - {linters: [funlen], path: '^internal/authn/service_login\.go$', text: '^Function ''(?:LoginPublic)'' is too long'} # ARC-013
+      - {linters: [funlen], path: '^internal/authn/service_login_mfa\.go$', text: '^Function ''(?:CompleteMFALogin|loginMFAChallengeResponse)'' is too long'} # ARC-013
+      - {linters: [funlen], path: '^internal/authn/service_magic_link\.go$', text: '^Function ''(?:LoginWithMagicLink|sendMagicLink|sendMagicLinkEmail)'' is too long'} # ARC-013
+      - {linters: [funlen], path: '^internal/authn/service_refresh\.go$', text: '^Function ''(?:RefreshToken)'' is too long'} # ARC-013
+      - {linters: [funlen], path: '^internal/authn/service_register\.go$', text: '^Function ''(?:RegisterInvitePublic|RegisterPublic)'' is too long'} # ARC-013
+      - {linters: [funlen], path: '^internal/authn/service_reset_password\.go$', text: '^Function ''(?:ResetPassword)'' is too long'} # ARC-013
+      - {linters: [funlen], path: '^internal/authn/service_sms_login\.go$', text: '^Function ''(?:VerifyOTP)'' is too long'} # ARC-013
+      - {linters: [funlen], path: '^internal/authn/token_helper\.go$', text: '^Function ''(?:generateTokenSetWithAuthContext)'' is too long'} # ARC-013
+      - {linters: [funlen], path: '^internal/branding/branding_theme_defaults\.go$', text: '^Function ''(?:mustBrandingMetadata)'' is too long'} # ARC-013
+      - {linters: [funlen], path: '^internal/client/handler_client\.go$', text: '^Function ''(?:Get)'' is too long'} # ARC-013
+      - {linters: [funlen], path: '^internal/client/routes\.go$', text: '^Function ''(?:ClientRoute)'' is too long'} # ARC-013
+      - {linters: [funlen], path: '^internal/client/service_client\.go$', text: '^Function ''(?:Create|DeleteByUUID|ToClientServiceDataResult|Update)'' is too long'} # ARC-013
+      - {linters: [funlen], path: '^internal/client/service_client_api\.go$', text: '^Function ''(?:AddClientAPIPermissions)'' is too long'} # ARC-013
+      - {linters: [funlen], path: '^internal/client/service_client_connection\.go$', text: '^Function ''(?:AddConnection|UpdateConnection)'' is too long'} # ARC-013
+      - {linters: [funlen], path: '^internal/client/service_client_secret\.go$', text: '^Function ''(?:RotateSecret)'' is too long'} # ARC-013
+      - {linters: [funlen], path: '^internal/client/service_client_uri\.go$', text: '^Function ''(?:ReplaceURIs|UpdateURI)'' is too long'} # ARC-013
+      - {linters: [funlen], path: '^internal/federation/service_workload_exchange\.go$', text: '^Function ''(?:ExchangeWorkloadToken)'' is too long'} # ARC-013
+      - {linters: [funlen], path: '^internal/iam/handler_api\.go$', text: '^Function ''(?:Get)'' is too long'} # ARC-013
+      - {linters: [funlen], path: '^internal/iam/handler_policy\.go$', text: '^Function ''(?:Get)'' is too long'} # ARC-013
+      - {linters: [funlen], path: '^internal/iam/service_api\.go$', text: '^Function ''(?:Create|Update)'' is too long'} # ARC-013
+      - {linters: [funlen], path: '^internal/iam/service_permission\.go$', text: '^Function ''(?:Update)'' is too long'} # ARC-013
+      - {linters: [funlen], path: '^internal/iam/service_policy\.go$', text: '^Function ''(?:Update)'' is too long'} # ARC-013
+      - {linters: [funlen], path: '^internal/iam/service_role\.go$', text: '^Function ''(?:AddRolePermissions|Create|RemoveRolePermissions|Update)'' is too long'} # ARC-013
+      - {linters: [funlen], path: '^internal/idp/handler_provider\.go$', text: '^Function ''(?:Get)'' is too long'} # ARC-013
+      - {linters: [funlen], path: '^internal/idp/service_federated_principal\.go$', text: '^Function ''(?:resolveFederatedPrincipal)'' is too long'} # ARC-013
+      - {linters: [funlen], path: '^internal/idp/service_federation_broker\.go$', text: '^Function ''(?:ResolveBrokerUser)'' is too long'} # ARC-013
+      - {linters: [funlen], path: '^internal/idp/service_federation_exchange\.go$', text: '^Function ''(?:exchangeExternalToken)'' is too long'} # ARC-013
+      - {linters: [funlen], path: '^internal/idp/service_federation_jit\.go$', text: '^Function ''(?:provisionUser)'' is too long'} # ARC-013
+      - {linters: [funlen], path: '^internal/idp/service_federation_tokens\.go$', text: '^Function ''(?:generateTokens)'' is too long'} # ARC-013
+      - {linters: [funlen], path: '^internal/idp/service_provider\.go$', text: '^Function ''(?:Create|Update)'' is too long'} # ARC-013
+      - {linters: [funlen], path: '^internal/idp/validation_provider\.go$', text: '^Function ''(?:validateExternalProviderConfig)'' is too long'} # ARC-013
+      - {linters: [funlen], path: '^internal/invite/service_invite\.go$', text: '^Function ''(?:send)'' is too long'} # ARC-013
+      - {linters: [funlen], path: '^internal/mfa/service_mfa\.go$', text: '^Function ''(?:verifyFactor)'' is too long'} # ARC-013
+      - {linters: [funlen], path: '^internal/mfa/service_mfa_stepup\.go$', text: '^Function ''(?:VerifyStepUp)'' is too long'} # ARC-013
+      - {linters: [funlen], path: '^internal/mfa/service_webauthn\.go$', text: '^Function ''(?:FinishRegistration)'' is too long'} # ARC-013
+      - {linters: [funlen], path: '^internal/oauth/handler_authorize\.go$', text: '^Function ''(?:Authorize)'' is too long'} # ARC-013
+      - {linters: [funlen], path: '^internal/oauth/routes\.go$', text: '^Function ''(?:OAuthPublicRoute)'' is too long'} # ARC-013
+      - {linters: [funlen], path: '^internal/oauth/service_authorize\.go$', text: '^Function ''(?:Authorize|ContinueAuthorize|HandleConsent)'' is too long'} # ARC-013
+      - {linters: [funlen], path: '^internal/oauth/service_broker\.go$', text: '^Function ''(?:BrokerResume|HandleCallback|StartBroker)'' is too long'} # ARC-013
+      - {linters: [funlen], path: '^internal/oauth/service_ciba\.go$', text: '^Function ''(?:ExchangeToken|Initiate)'' is too long'} # ARC-013
+      - {linters: [funlen], path: '^internal/oauth/service_device\.go$', text: '^Function ''(?:ExchangeToken)'' is too long'} # ARC-013
+      - {linters: [funlen], path: '^internal/oauth/service_par\.go$', text: '^Function ''(?:Push)'' is too long'} # ARC-013
+      - {linters: [funlen], path: '^internal/oauth/service_register\.go$', text: '^Function ''(?:Register)'' is too long'} # ARC-013
+      - {linters: [funlen], path: '^internal/oauth/service_token\.go$', text: '^Function ''(?:exchangeAuthorizationCode|exchangeClientCredentials|exchangeRefreshToken|generateTokens)'' is too long'} # ARC-013
+      - {linters: [funlen], path: '^internal/oauth/service_token_exchange\.go$', text: '^Function ''(?:Exchange)'' is too long'} # ARC-013
+      - {linters: [funlen], path: '^internal/oauth/validation_authorize\.go$', text: '^Function ''(?:Validate)'' is too long'} # ARC-013
+      - {linters: [funlen], path: '^internal/platform/config/config\.go$', text: '^Function ''(?:Init)'' is too long'} # ARC-013
+      - {linters: [funlen], path: '^internal/platform/dpop/dpop\.go$', text: '^Function ''(?:ValidateProof)'' is too long'} # ARC-013
+      - {linters: [funlen], path: '^internal/platform/jwt/jwt\.go$', text: '^Function ''(?:GenerateAccessTokenWithOptionsContext|generateIDTokenWithContext)'' is too long'} # ARC-013
+      - {linters: [funlen], path: '^internal/platform/middleware/multi_issuer_middleware\.go$', text: '^Function ''(?:MultiIssuerAuthMiddleware)'' is too long'} # ARC-013
+      - {linters: [funlen], path: '^internal/platform/security/password_policy\.go$', text: '^Function ''(?:MergePasswordPolicy)'' is too long'} # ARC-013
+      - {linters: [funlen], path: '^internal/secpolicy/service_setting\.go$', text: '^Function ''(?:updateConfig)'' is too long'} # ARC-013
+      - {linters: [funlen], path: '^internal/server/grpc_interceptors\.go$', text: '^Function ''(?:authenticateAndAuthorizeGRPC)'' is too long'} # ARC-013
+      - {linters: [funlen], path: '^internal/server/handlers\.go$', text: '^Function ''(?:initHandlers)'' is too long'} # ARC-013
+      - {linters: [funlen], path: '^internal/server/rest\.go$', text: '^Function ''(?:StartRESTServer)'' is too long'} # ARC-013
+      - {linters: [funlen], path: '^internal/server/router\.go$', text: '^Function ''(?:buildPublicRouter)'' is too long'} # ARC-013
+      - {linters: [funlen], path: '^internal/setup/seeder/004_permission\.go$', text: '^Function ''(?:defaultPermissions)'' is too long'} # ARC-013
+      - {linters: [funlen], path: '^internal/setup/seeder/006_client\.go$', text: '^Function ''(?:SeedClients)'' is too long'} # ARC-013
+      - {linters: [funlen], path: '^internal/setup/seeder/010_email_template\.go$', text: '^Function ''(?:defaultEmailTemplates)'' is too long'} # ARC-013
+      - {linters: [funlen], path: '^internal/setup/service_setup\.go$', text: '^Function ''(?:CreateAdmin|CreateTenant|RegisterControlService)'' is too long'} # ARC-013
+      - {linters: [funlen], path: '^internal/setup/service_setup_provision\.go$', text: '^Function ''(?:EnsureConsoleClient|EnsureControlClient|EnsureResourceAPI|EnsureRole)'' is too long'} # ARC-013
+      - {linters: [funlen], path: '^internal/tenant/service_member\.go$', text: '^Function ''(?:updateRole)'' is too long'} # ARC-013
+      - {linters: [funlen], path: '^internal/tenant/service_tenant\.go$', text: '^Function ''(?:Update)'' is too long'} # ARC-013
+      - {linters: [funlen], path: '^internal/user/routes\.go$', text: '^Function ''(?:UserRoute)'' is too long'} # ARC-013
+      - {linters: [funlen], path: '^internal/user/service_account\.go$', text: '^Function ''(?:ChangePassword|VerifyBackupCode)'' is too long'} # ARC-013
+      - {linters: [funlen], path: '^internal/user/service_account_deletion\.go$', text: '^Function ''(?:deleteAccount)'' is too long'} # ARC-013
+      - {linters: [funlen], path: '^internal/user/service_profile\.go$', text: '^Function ''(?:CreateOrUpdateSpecificProfile)'' is too long'} # ARC-013
+      - {linters: [funlen], path: '^internal/user/service_user\.go$', text: '^Function ''(?:createUser|deleteUser|updateUser)'' is too long'} # ARC-013
+      - {linters: [funlen], path: '^internal/user/service_user_anonymize\.go$', text: '^Function ''(?:AnonymizeUser)'' is too long'} # ARC-013
+      - {linters: [funlen], path: '^internal/user/service_user_credential\.go$', text: '^Function ''(?:setUserPassword)'' is too long'} # ARC-013
+      - {linters: [funlen], path: '^internal/user/service_user_identity\.go$', text: '^Function ''(?:adminLinkIdentity)'' is too long'} # ARC-013
+      - {linters: [funlen], path: '^internal/user/service_user_membership\.go$', text: '^Function ''(?:EnsureUserInTenant)'' is too long'} # ARC-013
+      - {linters: [funlen], path: '^internal/user/service_user_role\.go$', text: '^Function ''(?:assignUserRoles|removeUserRole)'' is too long'} # ARC-013
+      - {linters: [gocognit], path: '^internal/app/services\.go$', text: 'of func `(?:initServices)` is high'} # ARC-013
+      - {linters: [gocognit], path: '^internal/auditlog/handler_management_audit_log\.go$', text: 'of func `(?:\(\*ManagementAuditLogHandler\)\.List)` is high'} # ARC-013
+      - {linters: [gocognit], path: '^internal/authevent/repository_event\.go$', text: 'of func `(?:\(\*authEventRepository\)\.FindPaginated)` is high'} # ARC-013
+      - {linters: [gocognit], path: '^internal/authn/service_client\.go$', text: 'of func `(?:resolvePublicClient)` is high'} # ARC-013
+      - {linters: [gocognit], path: '^internal/authn/service_email_verification\.go$', text: 'of func `(?:\(\*emailVerificationService\)\.SendVerificationEmail|\(\*emailVerificationService\)\.VerifyEmail)` is high'} # ARC-013
+      - {linters: [gocognit], path: '^internal/authn/service_forgot_password\.go$', text: 'of func `(?:\(\*forgotPasswordService\)\.SendPasswordResetEmail|\(\*forgotPasswordService\)\.sendPasswordResetEmail)` is high'} # ARC-013
+      - {linters: [gocognit], path: '^internal/authn/service_login\.go$', text: 'of func `(?:\(\*loginService\)\.LoginPublic|connectedSystemIdentityProviderID)` is high'} # ARC-013
+      - {linters: [gocognit], path: '^internal/authn/service_login_mfa\.go$', text: 'of func `(?:\(\*loginService\)\.loginMFAChallengeResponse)` is high'} # ARC-013
+      - {linters: [gocognit], path: '^internal/authn/service_magic_link\.go$', text: 'of func `(?:\(\*magicLinkService\)\.LoginWithMagicLink|\(\*magicLinkService\)\.sendMagicLink|\(\*magicLinkService\)\.sendMagicLinkEmail)` is high'} # ARC-013
+      - {linters: [gocognit], path: '^internal/authn/service_refresh\.go$', text: 'of func `(?:\(\*loginService\)\.RefreshToken)` is high'} # ARC-013
+      - {linters: [gocognit], path: '^internal/authn/service_register\.go$', text: 'of func `(?:\(\*registerService\)\.RegisterInvitePublic|\(\*registerService\)\.RegisterPublic)` is high'} # ARC-013
+      - {linters: [gocognit], path: '^internal/authn/service_reset_password\.go$', text: 'of func `(?:\(\*resetPasswordService\)\.ResetPassword)` is high'} # ARC-013
+      - {linters: [gocognit], path: '^internal/authn/service_sms_login\.go$', text: 'of func `(?:\(\*smsLoginService\)\.VerifyOTP)` is high'} # ARC-013
+      - {linters: [gocognit], path: '^internal/authn/token_helper\.go$', text: 'of func `(?:generateTokenSetWithAuthContext)` is high'} # ARC-013
+      - {linters: [gocognit], path: '^internal/client/client_matrix\.go$', text: 'of func `(?:ValidateClientOAuthMatrix|\(\*clientService\)\.assertConnectionMutationKeepsClientUsable)` is high'} # ARC-013
+      - {linters: [gocognit], path: '^internal/client/config_mapping\.go$', text: 'of func `(?:applyConfigToClientColumns|effectiveClientConfig)` is high'} # ARC-013
+      - {linters: [gocognit], path: '^internal/client/service_client\.go$', text: 'of func `(?:\(\*clientService\)\.Create|\(\*clientService\)\.DeleteByUUID|\(\*clientService\)\.Update)` is high'} # ARC-013
+      - {linters: [gocognit], path: '^internal/client/service_client_api\.go$', text: 'of func `(?:\(\*clientService\)\.AddClientAPIPermissions|\(\*clientService\)\.AddClientAPIs|\(\*clientService\)\.RemoveClientAPIPermission)` is high'} # ARC-013
+      - {linters: [gocognit], path: '^internal/client/service_client_connection\.go$', text: 'of func `(?:\(\*clientService\)\.AddConnection|\(\*clientService\)\.RemoveConnection|\(\*clientService\)\.UpdateConnection)` is high'} # ARC-013
+      - {linters: [gocognit], path: '^internal/client/service_client_secret\.go$', text: 'of func `(?:\(\*clientService\)\.RotateSecret)` is high'} # ARC-013
+      - {linters: [gocognit], path: '^internal/client/service_client_uri\.go$', text: 'of func `(?:\(\*clientService\)\.ReplaceURIs|\(\*clientService\)\.UpdateURI)` is high'} # ARC-013
+      - {linters: [gocognit], path: '^internal/client/validation_client_config\.go$', text: 'of func `(?:validateAdvancedClientConfig)` is high'} # ARC-013
+      - {linters: [gocognit], path: '^internal/federation/service_workload_exchange\.go$', text: 'of func `(?:\(\*workloadIdentityFederationService\)\.ExchangeWorkloadToken)` is high'} # ARC-013
+      - {linters: [gocognit], path: '^internal/iam/service_api\.go$', text: 'of func `(?:\(\*apiService\)\.Create|\(\*apiService\)\.Update)` is high'} # ARC-013
+      - {linters: [gocognit], path: '^internal/iam/service_permission\.go$', text: 'of func `(?:\(\*permissionService\)\.Create|\(\*permissionService\)\.Update)` is high'} # ARC-013
+      - {linters: [gocognit], path: '^internal/iam/service_policy\.go$', text: 'of func `(?:\(\*policyService\)\.SetStatusByUUID|\(\*policyService\)\.Update|\(\*policyService\)\.enforceMRNTenantBoundary)` is high'} # ARC-013
+      - {linters: [gocognit], path: '^internal/iam/service_role\.go$', text: 'of func `(?:\(\*roleService\)\.AddRolePermissions|\(\*roleService\)\.Create|\(\*roleService\)\.RemoveRolePermissions|\(\*roleService\)\.Update)` is high'} # ARC-013
+      - {linters: [gocognit], path: '^internal/iam/service_role_policy\.go$', text: 'of func `(?:\(\*roleService\)\.changeRolePolicy)` is high'} # ARC-013
+      - {linters: [gocognit], path: '^internal/iam/service_service\.go$', text: 'of func `(?:\(\*serviceService\)\.AssignPolicy|\(\*serviceService\)\.DeleteByUUID|\(\*serviceService\)\.RemovePolicy|\(\*serviceService\)\.Update)` is high'} # ARC-013
+      - {linters: [gocognit], path: '^internal/idp/saml_provider\.go$', text: 'of func `(?:buildSAMLServiceProvider|extractSAMLClaims)` is high'} # ARC-013
+      - {linters: [gocognit], path: '^internal/idp/service_federated_principal\.go$', text: 'of func `(?:\(\*federationService\)\.resolveFederatedPrincipal)` is high'} # ARC-013
+      - {linters: [gocognit], path: '^internal/idp/service_federation_broker\.go$', text: 'of func `(?:\(\*federationService\)\.ResolveBrokerUser)` is high'} # ARC-013
+      - {linters: [gocognit], path: '^internal/idp/service_federation_exchange\.go$', text: 'of func `(?:\(\*federationService\)\.exchangeExternalToken)` is high'} # ARC-013
+      - {linters: [gocognit], path: '^internal/idp/service_federation_jit\.go$', text: 'of func `(?:\(\*federationService\)\.provisionUser)` is high'} # ARC-013
+      - {linters: [gocognit], path: '^internal/idp/service_federation_tokens\.go$', text: 'of func `(?:\(\*federationService\)\.generateTokens)` is high'} # ARC-013
+      - {linters: [gocognit], path: '^internal/idp/service_provider\.go$', text: 'of func `(?:\(\*identityProviderService\)\.Create|\(\*identityProviderService\)\.SetStatusByUUID|\(\*identityProviderService\)\.Update)` is high'} # ARC-013
+      - {linters: [gocognit], path: '^internal/idp/service_registration_flow\.go$', text: 'of func `(?:\(\*registrationFlowService\)\.AssignRoles|\(\*registrationFlowService\)\.update)` is high'} # ARC-013
+      - {linters: [gocognit], path: '^internal/idp/service_saml\.go$', text: 'of func `(?:\(\*federationService\)\.finishSAMLSSO)` is high'} # ARC-013
+      - {linters: [gocognit], path: '^internal/idp/validation_provider\.go$', text: 'of func `(?:validateExternalProviderConfig|validateSAMLConfig)` is high'} # ARC-013
+      - {linters: [gocognit], path: '^internal/invite/service_invite\.go$', text: 'of func `(?:\(\*inviteService\)\.resendInvite|\(\*inviteService\)\.send)` is high'} # ARC-013
+      - {linters: [gocognit], path: '^internal/mfa/service_mfa\.go$', text: 'of func `(?:\(\*mfaService\)\.verifyFactor)` is high'} # ARC-013
+      - {linters: [gocognit], path: '^internal/mfa/service_mfa_admin\.go$', text: 'of func `(?:\(\*mfaService\)\.adminResetMFAMethod)` is high'} # ARC-013
+      - {linters: [gocognit], path: '^internal/oauth/authentication\.go$', text: 'of func `(?:findClientJWK|validateAssertionClaims)` is high'} # ARC-013
+      - {linters: [gocognit], path: '^internal/oauth/cookie_delivery\.go$', text: 'of func `(?:deliverAuthCookies)` is high'} # ARC-013
+      - {linters: [gocognit], path: '^internal/oauth/handler_authorize\.go$', text: 'of func `(?:\(\*OAuthAuthorizeHandler\)\.Authorize)` is high'} # ARC-013
+      - {linters: [gocognit], path: '^internal/oauth/service_authorize\.go$', text: 'of func `(?:\(\*oauthAuthorizeService\)\.Authorize|\(\*oauthAuthorizeService\)\.ContinueAuthorize|\(\*oauthAuthorizeService\)\.GetConsentChallenge)` is high'} # ARC-013
+      - {linters: [gocognit], path: '^internal/oauth/service_broker\.go$', text: 'of func `(?:\(\*oauthAuthorizeService\)\.BrokerResume|\(\*oauthAuthorizeService\)\.HandleCallback|\(\*oauthAuthorizeService\)\.StartBroker)` is high'} # ARC-013
+      - {linters: [gocognit], path: '^internal/oauth/service_connections\.go$', text: 'of func `(?:\(\*oauthConnectionsService\)\.ListConnections)` is high'} # ARC-013
+      - {linters: [gocognit], path: '^internal/oauth/service_register\.go$', text: 'of func `(?:\(\*oauthRegisterService\)\.Register)` is high'} # ARC-013
+      - {linters: [gocognit], path: '^internal/oauth/service_session\.go$', text: 'of func `(?:\(\*oauthSessionService\)\.EndSession)` is high'} # ARC-013
+      - {linters: [gocognit], path: '^internal/oauth/service_token\.go$', text: 'of func `(?:\(\*oauthTokenService\)\.exchangeAuthorizationCode|\(\*oauthTokenService\)\.exchangeRefreshToken|\(\*oauthTokenService\)\.generateTokens|\(\*oauthTokenService\)\.introspectFor|buildIDTokenParamsWithPolicy)` is high'} # ARC-013
+      - {linters: [gocognit], path: '^internal/oauth/service_token_exchange\.go$', text: 'of func `(?:\(\*oauthTokenExchangeService\)\.Exchange)` is high'} # ARC-013
+      - {linters: [gocognit], path: '^internal/platform/config/config\.go$', text: 'of func `(?:Init)` is high'} # ARC-013
+      - {linters: [gocognit], path: '^internal/platform/cookie/cookie\.go$', text: 'of func `(?:SetAuthCookies)` is high'} # ARC-013
+      - {linters: [gocognit], path: '^internal/platform/dpop/dpop\.go$', text: 'of func `(?:ValidateProof)` is high'} # ARC-013
+      - {linters: [gocognit], path: '^internal/platform/email/smtp\.go$', text: 'of func `(?:\(\*smtpProvider\)\.deliver)` is high'} # ARC-013
+      - {linters: [gocognit], path: '^internal/platform/jwt/jwt\.go$', text: 'of func `(?:GenerateAccessTokenWithOptionsContext|GenerateRefreshTokenWithOptionsContext|generateIDTokenWithContext|validateToken)` is high'} # ARC-013
+      - {linters: [gocognit], path: '^internal/platform/middleware/maintenance\.go$', text: 'of func `(?:AuthEndpointMaintenanceMiddleware)` is high'} # ARC-013
+      - {linters: [gocognit], path: '^internal/platform/middleware/multi_issuer_middleware\.go$', text: 'of func `(?:MultiIssuerAuthMiddleware)` is high'} # ARC-013
+      - {linters: [gocognit], path: '^internal/platform/middleware/optional_auth_middleware\.go$', text: 'of func `(?:OptionalUserContextMiddleware)` is high'} # ARC-013
+      - {linters: [gocognit], path: '^internal/platform/middleware/rate_limit\.go$', text: 'of func `(?:TenantRequestRateLimitMiddleware)` is high'} # ARC-013
+      - {linters: [gocognit], path: '^internal/platform/middleware/rate_limit_oauth_token\.go$', text: 'of func `(?:OAuthTokenRateLimitMiddleware)` is high'} # ARC-013
+      - {linters: [gocognit], path: '^internal/platform/middleware/security_middleware\.go$', text: 'of func `(?:initTrustedProxies)` is high'} # ARC-013
+      - {linters: [gocognit], path: '^internal/platform/middleware/user_middleware\.go$', text: 'of func `(?:UserContextMiddleware)` is high'} # ARC-013
+      - {linters: [gocognit], path: '^internal/platform/outbound/policy\.go$', text: 'of func `(?:Parse)` is high'} # ARC-013
+      - {linters: [gocognit], path: '^internal/platform/runner/migration\.go$', text: 'of func `(?:RunMigrations)` is high'} # ARC-013
+      - {linters: [gocognit], path: '^internal/platform/security/password_policy\.go$', text: 'of func `(?:MergePasswordPolicy|ValidatePasswordPolicyForUser)` is high'} # ARC-013
+      - {linters: [gocognit], path: '^internal/platform/security/threat\.go$', text: 'of func `(?:AssessLoginThreat|RecordLoginThreatSuccess)` is high'} # ARC-013
+      - {linters: [gocognit], path: '^internal/secpolicy/service_setting\.go$', text: 'of func `(?:\(\*securitySettingService\)\.updateConfig)` is high'} # ARC-013
+      - {linters: [gocognit], path: '^internal/secpolicy/validation_setting\.go$', text: 'of func `(?:validateMFAConfig|validatePasswordConfig)` is high'} # ARC-013
+      - {linters: [gocognit], path: '^internal/server/grpc_interceptors\.go$', text: 'of func `(?:authenticateAndAuthorizeGRPC)` is high'} # ARC-013
+      - {linters: [gocognit], path: '^internal/server/health\.go$', text: 'of func `(?:handleReady)` is high'} # ARC-013
+      - {linters: [gocognit], path: '^internal/setup/seeder/015_branding\.go$', text: 'of func `(?:SeedBranding)` is high'} # ARC-013
+      - {linters: [gocognit], path: '^internal/setup/service_setup\.go$', text: 'of func `(?:\(\*setupService\)\.CreateAdmin|\(\*setupService\)\.RegisterControlService)` is high'} # ARC-013
+      - {linters: [gocognit], path: '^internal/setup/service_setup_provision\.go$', text: 'of func `(?:\(\*setupService\)\.EnsureConsoleClient|\(\*setupService\)\.EnsureControlClient|\(\*setupService\)\.EnsureResourceAPI|\(\*setupService\)\.EnsureRole)` is high'} # ARC-013
+      - {linters: [gocognit], path: '^internal/tenant/service_member\.go$', text: 'of func `(?:\(\*tenantMemberService\)\.CreateByUserUUID|\(\*tenantMemberService\)\.addMember|\(\*tenantMemberService\)\.updateRole)` is high'} # ARC-013
+      - {linters: [gocognit], path: '^internal/tenant/service_tenant\.go$', text: 'of func `(?:\(\*tenantService\)\.Create|\(\*tenantService\)\.Update)` is high'} # ARC-013
+      - {linters: [gocognit], path: '^internal/tenant/validation_setting\.go$', text: 'of func `(?:\(TenantSettingUpdateConfigRequestDTO\)\.ValidateAuditConfig|\(TenantSettingUpdateConfigRequestDTO\)\.ValidateMaintenanceConfig|\(TenantSettingUpdateConfigRequestDTO\)\.ValidateRateLimitConfig)` is high'} # ARC-013
+      - {linters: [gocognit], path: '^internal/user/service_account\.go$', text: 'of func `(?:\(\*accountService\)\.ChangePassword|\(\*accountService\)\.VerifyBackupCode)` is high'} # ARC-013
+      - {linters: [gocognit], path: '^internal/user/service_account_deletion\.go$', text: 'of func `(?:\(\*accountService\)\.deleteAccount)` is high'} # ARC-013
+      - {linters: [gocognit], path: '^internal/user/service_profile\.go$', text: 'of func `(?:\(\*profileService\)\.CreateOrUpdateSpecificProfile|\(\*profileService\)\.DeleteByUUID)` is high'} # ARC-013
+      - {linters: [gocognit], path: '^internal/user/service_user\.go$', text: 'of func `(?:\(\*userService\)\.createUser|\(\*userService\)\.deleteUser|\(\*userService\)\.setUserStatus|\(\*userService\)\.updateUser)` is high'} # ARC-013
+      - {linters: [gocognit], path: '^internal/user/service_user_anonymize\.go$', text: 'of func `(?:\(\*userService\)\.AnonymizeUser)` is high'} # ARC-013
+      - {linters: [gocognit], path: '^internal/user/service_user_credential\.go$', text: 'of func `(?:\(\*userService\)\.setUserPassword)` is high'} # ARC-013
+      - {linters: [gocognit], path: '^internal/user/service_user_membership\.go$', text: 'of func `(?:\(\*userService\)\.EnsureUserInTenant)` is high'} # ARC-013
+      - {linters: [gocognit], path: '^internal/user/service_user_role\.go$', text: 'of func `(?:\(\*userService\)\.GrantRoleByName|\(\*userService\)\.assignUserRoles|\(\*userService\)\.removeUserRole)` is high'} # ARC-013
+      - {linters: [gocognit], path: '^scripts/mutate/main\.go$', text: 'of func `(?:runPackage)` is high'} # ARC-013
+      - {linters: [goconst], path: '^internal/auditlog/recorder\.go$', text: '^string `(?:success)` has'} # ARC-020
+      - {linters: [goconst], path: '^internal/authevent/service_event\.go$', text: '^string `(?:csv)` has'} # ARC-020
+      - {linters: [goconst], path: '^internal/authn/handler_login\.go$', text: '^string `(?:cookie)` has'} # ARC-020
+      - {linters: [goconst], path: '^internal/authn/service_login_mfa\.go$', text: '^string `(?:backup_code|disabled|enforced)` has'} # ARC-020
+      - {linters: [goconst], path: '^internal/client/redirect_match\.go$', text: '^string `(?:http|https)` has'} # ARC-020
+      - {linters: [goconst], path: '^internal/federation/service_workload_exchange\.go$', text: '^string `(?:sub)` has'} # ARC-020
+      - {linters: [goconst], path: '^internal/idp/service_provider\.go$', text: '^string `(?:null)` has'} # ARC-020
+      - {linters: [goconst], path: '^internal/mfa/service_mfa\.go$', text: '^string `(?:backup_code)` has'} # ARC-020
+      - {linters: [goconst], path: '^internal/notifier/validation_sms_config\.go$', text: '^string `(?:development)` has'} # ARC-020
+      - {linters: [goconst], path: '^internal/oauth/handler_authorize\.go$', text: '^string `(?:login_required|none|signup)` has'} # ARC-020
+      - {linters: [goconst], path: '^internal/oauth/handler_callback\.go$', text: '^string `(?:access_denied)` has'} # ARC-020
+      - {linters: [goconst], path: '^internal/oauth/service_authorize\.go$', text: '^string `(?:consent)` has'} # ARC-020
+      - {linters: [goconst], path: '^internal/oauth/service_token\.go$', text: '^string `(?:Bearer)` has'} # ARC-020
+      - {linters: [goconst], path: '^internal/platform/config/redis\.go$', text: '^string `(?:production)` has'} # ARC-020
+      - {linters: [goconst], path: '^internal/platform/config/secret_manager\.go$', text: '^string `(?:azure_kv|env|file|gcp|vault)` has'} # ARC-020
+      - {linters: [goconst], path: '^internal/platform/cookie/cookie\.go$', text: '^string `(?:lax|none|strict)` has'} # ARC-020
+      - {linters: [goconst], path: '^internal/platform/database/base_repository\.go$', text: '^string `(?:ASC|DESC|desc)` has'} # ARC-020
+      - {linters: [goconst], path: '^internal/platform/middleware/jwt_middleware\.go$', text: '^string `(?:dpop)` has'} # ARC-020
+      - {linters: [goconst], path: '^internal/platform/security/otp_logging\.go$', text: '^string `(?:\[redacted\])` has'} # ARC-020
+      - {linters: [goconst], path: '^internal/secpolicy/handler_setting\.go$', text: '^string `(?:lockout|mfa|password|registration|session|threat|token)` has'} # ARC-020
+      - {linters: [goconst], path: '^internal/server/grpc\.go$', text: '^string `(?:production)` has'} # ARC-020
+      - {linters: [goconst], path: '^internal/server/grpc_audit_interceptor\.go$', text: '^string `(?:create|update)` has'} # ARC-020
+      - {linters: [goconst], path: '^internal/tenant/validation_setting\.go$', text: '^string `(?:enabled)` has'} # ARC-020
+      - {linters: [goconst], path: '^scripts/mutate/main\.go$', text: '^string `(?:LIVED)` has'} # ARC-020
+      - {linters: [gocritic], path: '^internal/authn/service_forgot_password\.go$', text: '^captLocal: `(?:Client)'''} # ARC-019
+      - {linters: [gocritic], path: '^internal/authn/service_login\.go$', text: '^captLocal: `(?:Client)'''} # ARC-019
+      - {linters: [gocritic], path: '^internal/authn/service_magic_link\.go$', text: '^captLocal: `(?:Client)'''} # ARC-019
+      - {linters: [gocritic], path: '^internal/client/handler_client\.go$', text: '^captLocal: `(?:ClientService)'''} # ARC-019
+      - {linters: [gocritic], path: '^internal/client/routes\.go$', text: '^captLocal: `(?:ClientHandler)'''} # ARC-019
+      - {linters: [gocritic], path: '^internal/client/service_client\.go$', text: '^captLocal: `(?:Client|ClientUUID)'''} # ARC-019
+      - {linters: [gocritic], path: '^internal/client/service_client_api\.go$', text: '^captLocal: `(?:ClientUUID)'''} # ARC-019
+      - {linters: [gocritic], path: '^internal/client/service_client_connection\.go$', text: '^captLocal: `(?:ClientUUID)'''} # ARC-019
+      - {linters: [gocritic], path: '^internal/client/service_client_role\.go$', text: '^captLocal: `(?:ClientUUID)'''} # ARC-019
+      - {linters: [gocritic], path: '^internal/client/service_client_uri\.go$', text: '^captLocal: `(?:ClientURIUUID|ClientUUID)'''} # ARC-019
+      - {linters: [gocyclo], path: '^internal/app/services\.go$', text: 'of func `(?:initServices)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/auditlog/handler_management_audit_log\.go$', text: 'of func `(?:\(\*ManagementAuditLogHandler\)\.List)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/authevent/repository_event\.go$', text: 'of func `(?:\(\*authEventRepository\)\.FindPaginated)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/authn/handler_login\.go$', text: 'of func `(?:\(\*LoginHandler\)\.mfaLoginVerify)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/authn/service_account_link_request\.go$', text: 'of func `(?:\(\*accountLinkRequestService\)\.Confirm)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/authn/service_client\.go$', text: 'of func `(?:resolvePublicClient)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/authn/service_email_verification\.go$', text: 'of func `(?:\(\*emailVerificationService\)\.SendVerificationEmail|\(\*emailVerificationService\)\.VerifyEmail)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/authn/service_forgot_password\.go$', text: 'of func `(?:\(\*forgotPasswordService\)\.SendPasswordResetEmail|\(\*forgotPasswordService\)\.sendPasswordResetEmail)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/authn/service_login\.go$', text: 'of func `(?:\(\*loginService\)\.LoginPublic)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/authn/service_login_mfa\.go$', text: 'of func `(?:\(\*loginService\)\.CompleteMFALogin|\(\*loginService\)\.loginMFAChallengeResponse|\(\*loginService\)\.passwordlessMFAChallenge)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/authn/service_magic_link\.go$', text: 'of func `(?:\(\*magicLinkService\)\.LoginWithMagicLink|\(\*magicLinkService\)\.sendMagicLink|\(\*magicLinkService\)\.sendMagicLinkEmail)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/authn/service_refresh\.go$', text: 'of func `(?:\(\*loginService\)\.RefreshToken)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/authn/service_register\.go$', text: 'of func `(?:\(\*registerService\)\.RegisterInvitePublic|\(\*registerService\)\.RegisterPublic)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/authn/service_reset_password\.go$', text: 'of func `(?:\(\*resetPasswordService\)\.ResetPassword|\(\*resetPasswordService\)\.findResetAccount)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/authn/service_sms_login\.go$', text: 'of func `(?:\(\*smsLoginService\)\.VerifyOTP)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/authn/token_helper\.go$', text: 'of func `(?:generateTokenSetWithAuthContext)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/client/client_matrix\.go$', text: 'of func `(?:ValidateClientOAuthMatrix)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/client/config_mapping\.go$', text: 'of func `(?:applyConfigToClientColumns|effectiveClientConfig)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/client/service_client\.go$', text: 'of func `(?:\(\*clientService\)\.Create|\(\*clientService\)\.Update)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/client/service_client_api\.go$', text: 'of func `(?:\(\*clientService\)\.AddClientAPIPermissions)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/client/service_client_connection\.go$', text: 'of func `(?:\(\*clientService\)\.AddConnection|\(\*clientService\)\.UpdateConnection)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/client/service_client_secret\.go$', text: 'of func `(?:\(\*clientService\)\.RotateSecret)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/client/service_client_uri\.go$', text: 'of func `(?:\(\*clientService\)\.ReplaceURIs|\(\*clientService\)\.UpdateURI)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/client/validation_client_config\.go$', text: 'of func `(?:validateAdvancedClientConfig)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/federation/service_workload_exchange\.go$', text: 'of func `(?:\(\*workloadIdentityFederationService\)\.ExchangeWorkloadToken)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/iam/handler_policy\.go$', text: 'of func `(?:\(\*PolicyHandler\)\.Get)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/iam/service_api\.go$', text: 'of func `(?:\(\*apiService\)\.Update)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/iam/service_permission\.go$', text: 'of func `(?:\(\*permissionService\)\.Update)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/iam/service_policy\.go$', text: 'of func `(?:\(\*policyService\)\.Update|\(\*policyService\)\.enforceMRNTenantBoundary)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/iam/service_role\.go$', text: 'of func `(?:\(\*roleService\)\.AddRolePermissions|\(\*roleService\)\.RemoveRolePermissions|\(\*roleService\)\.Update)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/iam/service_role_policy\.go$', text: 'of func `(?:\(\*roleService\)\.changeRolePolicy)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/idp/saml_provider\.go$', text: 'of func `(?:buildSAMLServiceProvider)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/idp/service_federated_principal\.go$', text: 'of func `(?:\(\*federationService\)\.resolveFederatedPrincipal)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/idp/service_federation_broker\.go$', text: 'of func `(?:\(\*federationService\)\.ResolveBrokerUser)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/idp/service_federation_exchange\.go$', text: 'of func `(?:\(\*federationService\)\.exchangeExternalToken)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/idp/service_federation_jit\.go$', text: 'of func `(?:\(\*federationService\)\.provisionUser)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/idp/service_federation_tokens\.go$', text: 'of func `(?:\(\*federationService\)\.generateTokens)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/idp/service_federation_upstream_exchange\.go$', text: 'of func `(?:\(\*federationService\)\.introspectUpstreamToken)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/idp/service_identity_link\.go$', text: 'of func `(?:\(\*federationService\)\.completeIdentityLink)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/idp/service_oidc_backchannel\.go$', text: 'of func `(?:\(\*federationService\)\.HandleOIDCBackchannelLogout)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/idp/service_provider\.go$', text: 'of func `(?:\(\*identityProviderService\)\.Create|\(\*identityProviderService\)\.Update)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/idp/service_registration_flow\.go$', text: 'of func `(?:\(\*registrationFlowService\)\.update)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/idp/service_saml_slo\.go$', text: 'of func `(?:\(\*federationService\)\.InitiateSAMLLogout)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/idp/validation_provider\.go$', text: 'of func `(?:validateExternalProviderConfig|validateSAMLConfig)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/invite/service_invite\.go$', text: 'of func `(?:\(\*inviteService\)\.resendInvite|\(\*inviteService\)\.send)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/mfa/service_mfa\.go$', text: 'of func `(?:\(\*mfaService\)\.verifyFactor)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/mfa/service_mfa_admin\.go$', text: 'of func `(?:\(\*mfaService\)\.adminResetMFAMethod)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/mfa/service_mfa_sms\.go$', text: 'of func `(?:\(\*mfaService\)\.EnrollSMS)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/mfa/service_mfa_stepup\.go$', text: 'of func `(?:\(\*mfaService\)\.VerifyStepUp)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/oauth/authentication\.go$', text: 'of func `(?:validateAssertionClaims)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/oauth/handler_authorize\.go$', text: 'of func `(?:\(\*OAuthAuthorizeHandler\)\.Authorize)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/oauth/service_authorize\.go$', text: 'of func `(?:\(\*oauthAuthorizeService\)\.Authorize|\(\*oauthAuthorizeService\)\.ContinueAuthorize|\(\*oauthAuthorizeService\)\.GetConsentChallenge|\(\*oauthAuthorizeService\)\.HandleConsent)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/oauth/service_broker\.go$', text: 'of func `(?:\(\*oauthAuthorizeService\)\.BrokerResume|\(\*oauthAuthorizeService\)\.HandleCallback|\(\*oauthAuthorizeService\)\.StartBroker)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/oauth/service_ciba\.go$', text: 'of func `(?:\(\*oauthCIBAService\)\.ExchangeToken)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/oauth/service_connections\.go$', text: 'of func `(?:\(\*oauthConnectionsService\)\.ListConnections)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/oauth/service_device\.go$', text: 'of func `(?:\(\*oauthDeviceService\)\.ExchangeToken)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/oauth/service_register\.go$', text: 'of func `(?:\(\*oauthRegisterService\)\.Register)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/oauth/service_session\.go$', text: 'of func `(?:\(\*oauthSessionService\)\.EndSession)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/oauth/service_token\.go$', text: 'of func `(?:\(\*oauthTokenService\)\.exchangeAuthorizationCode|\(\*oauthTokenService\)\.exchangeClientCredentials|\(\*oauthTokenService\)\.exchangeRefreshToken|\(\*oauthTokenService\)\.generateTokens|\(\*oauthTokenService\)\.introspectFor|buildIDTokenParamsWithPolicy)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/oauth/service_token_exchange\.go$', text: 'of func `(?:\(\*oauthTokenExchangeService\)\.Exchange)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/platform/config/config\.go$', text: 'of func `(?:Init)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/platform/cookie/cookie\.go$', text: 'of func `(?:SetAuthCookies)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/platform/dpop/dpop\.go$', text: 'of func `(?:ValidateProof)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/platform/email/smtp\.go$', text: 'of func `(?:\(\*smtpProvider\)\.deliver)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/platform/jwt/jwt\.go$', text: 'of func `(?:GenerateAccessTokenWithOptionsContext|GenerateRefreshTokenWithOptionsContext|generateIDTokenWithContext)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/platform/middleware/cross_tenant\.go$', text: 'of func `(?:AuthorizeCrossTenant)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/platform/middleware/multi_issuer_middleware\.go$', text: 'of func `(?:MultiIssuerAuthMiddleware)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/platform/middleware/user_middleware\.go$', text: 'of func `(?:UserContextMiddleware)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/platform/mrn/mrn\.go$', text: 'of func `(?:validResourcePathLiteral)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/platform/runner/migration\.go$', text: 'of func `(?:RunMigrations)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/platform/security/password_policy\.go$', text: 'of func `(?:MergePasswordPolicy|ValidatePasswordPolicyForUser)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/platform/security/threat\.go$', text: 'of func `(?:AssessLoginThreat|RecordLoginThreatSuccess)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/secpolicy/validation_setting\.go$', text: 'of func `(?:ResolveEffectiveSessionPolicy|decodeSecuritySettingPatch|validateMFAConfig|validatePasswordConfig|validateRegistrationConfig|validateSessionConfig|validateThreatConfig)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/server/grpc_interceptors\.go$', text: 'of func `(?:authenticateAndAuthorizeGRPC)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/setup/seeder/seed_tenant\.go$', text: 'of func `(?:SeedTenant)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/setup/service_setup\.go$', text: 'of func `(?:\(\*setupService\)\.CreateAdmin|\(\*setupService\)\.RegisterControlService)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/setup/service_setup_provision\.go$', text: 'of func `(?:\(\*setupService\)\.EnsureConsoleClient|\(\*setupService\)\.EnsureControlClient|\(\*setupService\)\.EnsureResourceAPI|\(\*setupService\)\.EnsureRole)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/tenant/service_member\.go$', text: 'of func `(?:\(\*tenantMemberService\)\.updateRole)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/tenant/service_tenant\.go$', text: 'of func `(?:\(\*tenantService\)\.Update)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/tenant/validation_setting\.go$', text: 'of func `(?:\(TenantSettingUpdateConfigRequestDTO\)\.ValidateRateLimitConfig)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/user/service_account\.go$', text: 'of func `(?:\(\*accountService\)\.ChangePassword|\(\*accountService\)\.VerifyBackupCode)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/user/service_account_deletion\.go$', text: 'of func `(?:\(\*accountService\)\.deleteAccount)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/user/service_user\.go$', text: 'of func `(?:\(\*userService\)\.createUser|\(\*userService\)\.deleteUser|\(\*userService\)\.setUserStatus|\(\*userService\)\.updateUser)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/user/service_user_credential\.go$', text: 'of func `(?:\(\*userService\)\.setUserPassword)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/user/service_user_identity\.go$', text: 'of func `(?:\(\*userService\)\.adminLinkIdentity)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/user/service_user_membership\.go$', text: 'of func `(?:\(\*userService\)\.EnsureUserInTenant)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/user/service_user_role\.go$', text: 'of func `(?:\(\*userService\)\.GrantRoleByName|\(\*userService\)\.assignUserRoles|\(\*userService\)\.removeUserRole)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^scripts/mutate/main\.go$', text: 'of func `(?:mutants)` is high'} # ARC-013
+      - {linters: [revive], path: '^internal/app/adapters_authn_account_link\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:LinkIdentity)[\[(]'} # ARC-012
+      - {linters: [revive], path: '^internal/app/adapters_oauth_broker\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:ResolveBrokerUser)[\[(]'} # ARC-012
+      - {linters: [revive], path: '^internal/authn/service_email_verification\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:NewEmailVerificationService)[\[(]'} # ARC-012
+      - {linters: [revive], path: '^internal/authn/service_login\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:generateTokenResponseForSession)[\[(]'} # ARC-012
+      - {linters: [revive], path: '^internal/authn/service_login_mfa\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:CompleteMFALogin|passwordlessMFAChallenge)[\[(]'} # ARC-012
+      - {linters: [revive], path: '^internal/authn/service_magic_link\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:NewMagicLinkService)[\[(]'} # ARC-012
+      - {linters: [revive], path: '^internal/authn/service_register\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:NewRegistrationService|RegisterPublic)[\[(]'} # ARC-012
+      - {linters: [revive], path: '^internal/authn/service_security_policy\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:createSessionWithPolicy)[\[(]'} # ARC-012
+      - {linters: [revive], path: '^internal/authn/service_session\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:CreateSessionWithPolicy)[\[(]'} # ARC-012
+      - {linters: [revive], path: '^internal/authn/service_sms_login\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:NewSMSLoginService)[\[(]'} # ARC-012
+      - {linters: [revive], path: '^internal/branding/branding_theme_defaults\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:componentTheme|switchTheme)[\[(]'} # ARC-012
+      - {linters: [revive], path: '^internal/branding/service_branding\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:Create|Update|UpdateByUUID)[\[(]'} # ARC-012
+      - {linters: [revive], path: '^internal/branding/service_email_template\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:Create|GetAll|Update)[\[(]'} # ARC-012
+      - {linters: [revive], path: '^internal/branding/service_sms_template\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:GetAll)[\[(]'} # ARC-012
+      - {linters: [revive], path: '^internal/client/handler_client\.go$', text: '^file-length-limit'} # ARC-013
+      - {linters: [revive], path: '^internal/client/service_client\.go$', text: '^file-length-limit'} # ARC-013
+      - {linters: [revive], path: '^internal/client/service_client\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:Create|Update|ensureClientIdentityProviderConnection)[\[(]'} # ARC-012
+      - {linters: [revive], path: '^internal/client/service_client_connection\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:AddConnection|UpdateConnection)[\[(]'} # ARC-012
+      - {linters: [revive], path: '^internal/client/service_client_uri\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:UpdateURI)[\[(]'} # ARC-012
+      - {linters: [revive], path: '^internal/federation/service_workload_identity_federation\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:recordMutation)[\[(]'} # ARC-012
+      - {linters: [revive], path: '^internal/iam/handler_authorization\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:decisionQueryPrincipal)[\[(]'} # ARC-012
+      - {linters: [revive], path: '^internal/iam/routes\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:PolicyRoute)[\[(]'} # ARC-012
+      - {linters: [revive], path: '^internal/iam/service_api\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:Create|Update)[\[(]'} # ARC-012
+      - {linters: [revive], path: '^internal/iam/service_permission\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:Create)[\[(]'} # ARC-012
+      - {linters: [revive], path: '^internal/iam/service_policy\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:Create|Update)[\[(]'} # ARC-012
+      - {linters: [revive], path: '^internal/iam/service_role\.go$', text: '^file-length-limit'} # ARC-013
+      - {linters: [revive], path: '^internal/iam/service_role\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:Create|Update)[\[(]'} # ARC-012
+      - {linters: [revive], path: '^internal/iam/service_service\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:Create|Update)[\[(]'} # ARC-012
+      - {linters: [revive], path: '^internal/idp/service_federation\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:linkOAuth2OnlyIdentity)[\[(]'} # ARC-012
+      - {linters: [revive], path: '^internal/idp/service_federation_broker\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:ResolveBrokerUser|exchangeUpstreamCode)[\[(]'} # ARC-012
+      - {linters: [revive], path: '^internal/idp/service_saml\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:finishSAMLSSO)[\[(]'} # ARC-012
+      - {linters: [revive], path: '^internal/invite/service_invite\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:send)[\[(]'} # ARC-012
+      - {linters: [revive], path: '^internal/mfa/service_mfa\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:logMFAChange)[\[(]'} # ARC-012
+      - {linters: [revive], path: '^internal/mfa/service_webauthn\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:NewWebAuthnService)[\[(]'} # ARC-012
+      - {linters: [revive], path: '^internal/notifier/service_email_config\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:Update)[\[(]'} # ARC-012
+      - {linters: [revive], path: '^internal/notifier/service_sms_config\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:Update)[\[(]'} # ARC-012
+      - {linters: [revive], path: '^internal/oauth/routes\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:OAuthInternalRouteWithRegistration|OAuthPublicRoute)[\[(]'} # ARC-012
+      - {linters: [revive], path: '^internal/oauth/service_authorize\.go$', text: '^file-length-limit'} # ARC-013
+      - {linters: [revive], path: '^internal/oauth/service_authorize\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:NewOAuthAuthorizeService)[\[(]'} # ARC-012
+      - {linters: [revive], path: '^internal/oauth/service_ciba\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:NewOAuthCIBAService)[\[(]'} # ARC-012
+      - {linters: [revive], path: '^internal/oauth/service_device\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:NewOAuthDeviceService)[\[(]'} # ARC-012
+      - {linters: [revive], path: '^internal/oauth/service_par\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:NewOAuthPARService)[\[(]'} # ARC-012
+      - {linters: [revive], path: '^internal/oauth/service_token\.go$', text: '^file-length-limit'} # ARC-013
+      - {linters: [revive], path: '^internal/oauth/service_token\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:NewOAuthTokenService|generateTokens|issueSessionlessUserTokens)[\[(]'} # ARC-012
+      - {linters: [revive], path: '^internal/oauth/service_token_exchange\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:NewOAuthTokenExchangeService)[\[(]'} # ARC-012
+      - {linters: [revive], path: '^internal/oauth/service_token_revocation\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:Revoke)[\[(]'} # ARC-012
+      - {linters: [revive], path: '^internal/platform/dpop/dpop\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:ValidateResourceRequest)[\[(]'} # ARC-012
+      - {linters: [revive], path: '^internal/platform/jwt/jwt\.go$', text: '^file-length-limit'} # ARC-013
+      - {linters: [revive], path: '^internal/platform/jwt/jwt\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:GenerateAccessTokenWithContext|GenerateAccessTokenWithOptions|GenerateAccessTokenWithOptionsContext|GenerateIDTokenWithContext|GenerateLoginMFAChallengeTokenWithClaims|generateChallengeTokenWithContext|generateIDToken|generateIDTokenWithContext)[\[(]'} # ARC-012
+      - {linters: [revive], path: '^internal/secpolicy/handler_setting\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:updateConfigByType)[\[(]'} # ARC-012
+      - {linters: [revive], path: '^internal/secpolicy/service_ip_restriction\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:Create|GetAll|Update)[\[(]'} # ARC-012
+      - {linters: [revive], path: '^internal/secpolicy/service_setting\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:updateConfig|updateConfigByDefinition)[\[(]'} # ARC-012
+      - {linters: [revive], path: '^internal/setup/service_setup\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:NewSetupService)[\[(]'} # ARC-012
+      - {linters: [revive], path: '^internal/tenant/service_member\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:authorizeTenantLifecycleChange)[\[(]'} # ARC-012
+      - {linters: [revive], path: '^internal/user/routes\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:AccountRoute|UserRoute)[\[(]'} # ARC-012
+      - {linters: [revive], path: '^internal/user/service_account\.go$', text: '^file-length-limit'} # ARC-013
+      - {linters: [revive], path: '^internal/user/service_profile\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:CreateOrUpdateProfile|CreateOrUpdateSpecificProfile|GetAll|applyProfileFields)[\[(]'} # ARC-012
+      - {linters: [revive], path: '^internal/user/service_user\.go$', text: '^file-length-limit'} # ARC-013
+      - {linters: [revive], path: '^internal/user/service_user\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:createUser|updateUser)[\[(]'} # ARC-012
+      - {linters: [revive], path: '^internal/user/service_user_audit\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:Create|Update)[\[(]'} # ARC-012
+      - {linters: [revive], path: '^internal/user/service_user_consent\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:Grant|Record)[\[(]'} # ARC-012
+      - {linters: [revive], path: '^internal/webhook/deliver\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:attemptOnce|doDeliveryRequest)[\[(]'} # ARC-012
+      - {linters: [revive], path: '^internal/webhook/repository_delivery_history\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:UpdateAttempt)[\[(]'} # ARC-012
+      - {linters: [revive], path: '^internal/webhook/routes\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:WebhookEndpointRoute)[\[(]'} # ARC-012
+      - {linters: [revive], path: '^internal/webhook/service_endpoint\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:Create|GetAll|Update)[\[(]'} # ARC-012
+      - {linters: [sloglint], path: '^cmd/server/bootstrap\.go$', text: '^(?:InfoContext should be used|WarnContext should be used)'} # ARC-008
+      - {linters: [sloglint], path: '^cmd/server/workers\.go$', text: '^(?:"err" key is forbidden|WarnContext should be used)'} # ARC-008
+      - {linters: [sloglint], path: '^internal/app/adapters_authn_invite\.go$', text: '^(?:WarnContext should be used)'} # ARC-008
+      - {linters: [sloglint], path: '^internal/app/services\.go$', text: '^(?:WarnContext should be used)'} # ARC-008
+      - {linters: [sloglint], path: '^internal/auditlog/retention\.go$', text: '^(?:ErrorContext should be used|InfoContext should be used)'} # ARC-008
+      - {linters: [sloglint], path: '^internal/authevent/partition\.go$', text: '^(?:"err" key is forbidden|ErrorContext should be used|InfoContext should be used|WarnContext should be used)'} # ARC-008
+      - {linters: [sloglint], path: '^internal/authevent/worker_retention\.go$', text: '^(?:ErrorContext should be used|InfoContext should be used)'} # ARC-008
+      - {linters: [sloglint], path: '^internal/authn/service_login\.go$', text: '^(?:"err" key is forbidden|WarnContext should be used)'} # ARC-008
+      - {linters: [sloglint], path: '^internal/authn/service_refresh\.go$', text: '^(?:ErrorContext should be used)'} # ARC-008
+      - {linters: [sloglint], path: '^internal/authn/service_register\.go$', text: '^(?:"err" key is forbidden|WarnContext should be used)'} # ARC-008
+      - {linters: [sloglint], path: '^internal/authn/service_reset_password\.go$', text: '^(?:"err" key is forbidden|WarnContext should be used)'} # ARC-008
+      - {linters: [sloglint], path: '^internal/authn/service_sms_login\.go$', text: '^(?:"err" key is forbidden|ErrorContext should be used|WarnContext should be used)'} # ARC-008
+      - {linters: [sloglint], path: '^internal/event/amqp\.go$', text: '^(?:InfoContext should be used)'} # ARC-008
+      - {linters: [sloglint], path: '^internal/event/relay\.go$', text: '^(?:"err" key is forbidden|ErrorContext should be used)'} # ARC-008
+      - {linters: [sloglint], path: '^internal/event/retention_runner\.go$', text: '^(?:"err" key is forbidden|ErrorContext should be used|InfoContext should be used)'} # ARC-008
+      - {linters: [sloglint], path: '^internal/event/retrier\.go$', text: '^(?:"err" key is forbidden|ErrorContext should be used|WarnContext should be used)'} # ARC-008
+      - {linters: [sloglint], path: '^internal/event/service_event\.go$', text: '^(?:DebugContext should be used)'} # ARC-008
+      - {linters: [sloglint], path: '^internal/event/write_gate\.go$', text: '^(?:"err" key is forbidden|DebugContext should be used|ErrorContext should be used)'} # ARC-008
+      - {linters: [sloglint], path: '^internal/federation/service_workload_identity_federation\.go$', text: '^(?:WarnContext should be used)'} # ARC-008
+      - {linters: [sloglint], path: '^internal/idp/service_federation\.go$', text: '^(?:"err" key is forbidden|WarnContext should be used)'} # ARC-008
+      - {linters: [sloglint], path: '^internal/idp/service_federation_broker\.go$', text: '^(?:"err" key is forbidden|WarnContext should be used)'} # ARC-008
+      - {linters: [sloglint], path: '^internal/mfa/service_mfa_email_otp\.go$', text: '^(?:"err" key is forbidden|ErrorContext should be used|WarnContext should be used)'} # ARC-008
+      - {linters: [sloglint], path: '^internal/mfa/service_mfa_sms\.go$', text: '^(?:"err" key is forbidden|ErrorContext should be used|WarnContext should be used)'} # ARC-008
+      - {linters: [sloglint], path: '^internal/mfa/service_mfa_stepup\.go$', text: '^(?:"err" key is forbidden|ErrorContext should be used|WarnContext should be used)'} # ARC-008
+      - {linters: [sloglint], path: '^internal/oauth/cleanup_runner\.go$', text: '^(?:"err" key is forbidden|DebugContext should be used|WarnContext should be used)'} # ARC-008
+      - {linters: [sloglint], path: '^internal/oauth/service_security_policy\.go$', text: '^(?:"err" key is forbidden|WarnContext should be used)'} # ARC-008
+      - {linters: [sloglint], path: '^internal/oauth/service_token\.go$', text: '^(?:WarnContext should be used)'} # ARC-008
+      - {linters: [sloglint], path: '^internal/oauth/service_token_code_index\.go$', text: '^(?:ErrorContext should be used|WarnContext should be used)'} # ARC-008
+      - {linters: [sloglint], path: '^internal/platform/config/config\.go$', text: '^(?:"err" key is forbidden)'} # ARC-008
+      - {linters: [sloglint], path: '^internal/platform/config/db\.go$', text: '^(?:InfoContext should be used)'} # ARC-008
+      - {linters: [sloglint], path: '^internal/platform/config/redis\.go$', text: '^(?:InfoContext should be used|WarnContext should be used)'} # ARC-008
+      - {linters: [sloglint], path: '^internal/platform/email/security_notice\.go$', text: '^(?:WarnContext should be used)'} # ARC-008
+      - {linters: [sloglint], path: '^internal/platform/retry/retry\.go$', text: '^(?:WarnContext should be used)'} # ARC-008
+      - {linters: [sloglint], path: '^internal/platform/runner/secret_refresh\.go$', text: '^(?:"err" key is forbidden|InfoContext should be used)'} # ARC-008
+      - {linters: [sloglint], path: '^internal/platform/sms/factory\.go$', text: '^(?:InfoContext should be used)'} # ARC-008
+      - {linters: [sloglint], path: '^internal/platform/telemetry/telemetry\.go$', text: '^(?:InfoContext should be used)'} # ARC-008
+      - {linters: [sloglint], path: '^internal/server/grpc\.go$', text: '^(?:InfoContext should be used)'} # ARC-008
+      - {linters: [sloglint], path: '^internal/server/grpc_interceptors\.go$', text: '^(?:InfoContext should be used|WarnContext should be used)'} # ARC-008
+      - {linters: [sloglint], path: '^internal/tenant/retention\.go$', text: '^(?:ErrorContext should be used|InfoContext should be used)'} # ARC-008
+      - {linters: [sloglint], path: '^internal/user/service_account\.go$', text: '^(?:"err" key is forbidden|ErrorContext should be used|WarnContext should be used)'} # ARC-008
+      - {linters: [sloglint], path: '^internal/user/service_account_deletion\.go$', text: '^(?:ErrorContext should be used|WarnContext should be used)'} # ARC-008
+      - {linters: [sloglint], path: '^internal/user/service_data_erasure\.go$', text: '^(?:"err" key is forbidden|ErrorContext should be used|InfoContext should be used|WarnContext should be used)'} # ARC-008
+      - {linters: [sloglint], path: '^internal/user/service_user\.go$', text: '^(?:ErrorContext should be used)'} # ARC-008
+      - {linters: [sloglint], path: '^internal/user/worker_data_erasure\.go$', text: '^(?:"err" key is forbidden|WarnContext should be used)'} # ARC-008
+      - {linters: [sloglint], path: '^internal/webhook/deliver\.go$', text: '^(?:"err" key is forbidden|ErrorContext should be used|WarnContext should be used)'} # ARC-008
+      - {linters: [sloglint], path: '^internal/webhook/service_replay\.go$', text: '^(?:"err" key is forbidden|WarnContext should be used)'} # ARC-008

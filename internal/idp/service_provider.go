@@ -180,8 +180,9 @@ func NewIdentityProviderService(d IdentityProviderServiceDeps) (IdentityProvider
 	}, nil
 }
 
-// recordProvider writes the audit row of a successful provider mutation. The
-// snapshot is the response DTO, which never carries the client secret.
+// recordProvider writes the audit row of a successful provider mutation inside
+// its transaction (ADR-0005). The snapshot is the response DTO, which never
+// carries the client secret.
 func (s *identityProviderService) recordProvider(ctx context.Context, tenantID int64, action string, idpUUID uuid.UUID, change auditlog.Change) {
 	s.audit.Record(ctx, auditlog.Event{
 		TenantID: tenantID, Action: action, ResourceType: "identity_provider",
@@ -263,15 +264,6 @@ func (s *identityProviderService) GetByUUID(ctx context.Context, idpUUID uuid.UU
 }
 
 func (s *identityProviderService) Create(ctx context.Context, in IdentityProviderCreateInput) (*IdentityProviderServiceDataResult, error) {
-	idp, err := s.create(ctx, in)
-	if err != nil {
-		return nil, err
-	}
-	s.recordProvider(ctx, in.TenantID, "identity_provider.create", idp.IdentityProviderUUID, auditlog.Change{After: toIdpDetailResponseDTO(*idp)})
-	return idp, nil
-}
-
-func (s *identityProviderService) create(ctx context.Context, in IdentityProviderCreateInput) (*IdentityProviderServiceDataResult, error) {
 	ctx, span := tracer.Start(ctx, "identityProvider.create")
 	defer span.End()
 	span.SetAttributes(
@@ -395,6 +387,7 @@ func (s *identityProviderService) create(ctx context.Context, in IdentityProvide
 		if err != nil {
 			return err
 		}
+		s.recordProvider(ctx, in.TenantID, "identity_provider.create", createdIdp.IdentityProviderUUID, auditlog.Change{After: toIdpDetailResponseDTO(*toIdpServiceDataResult(createdIdp))})
 		return nil
 	})
 
@@ -409,15 +402,6 @@ func (s *identityProviderService) create(ctx context.Context, in IdentityProvide
 }
 
 func (s *identityProviderService) Update(ctx context.Context, in IdentityProviderUpdateInput) (*IdentityProviderServiceDataResult, error) {
-	idp, err := s.update(ctx, in)
-	if err != nil {
-		return nil, err
-	}
-	s.recordProvider(ctx, in.TenantID, "identity_provider.update", in.IdpUUID, auditlog.Change{After: toIdpDetailResponseDTO(*idp)})
-	return idp, nil
-}
-
-func (s *identityProviderService) update(ctx context.Context, in IdentityProviderUpdateInput) (*IdentityProviderServiceDataResult, error) {
 	ctx, span := tracer.Start(ctx, "identityProvider.update")
 	defer span.End()
 	span.SetAttributes(
@@ -543,6 +527,7 @@ func (s *identityProviderService) update(ctx context.Context, in IdentityProvide
 		if err != nil {
 			return err
 		}
+		s.recordProvider(ctx, in.TenantID, "identity_provider.update", in.IdpUUID, auditlog.Change{After: toIdpDetailResponseDTO(*toIdpServiceDataResult(updatedIdp))})
 		return nil
 	})
 
@@ -560,15 +545,6 @@ func (s *identityProviderService) update(ctx context.Context, in IdentityProvide
 }
 
 func (s *identityProviderService) SetStatusByUUID(ctx context.Context, idpUUID uuid.UUID, status string, tenantID int64, actorUserUUID uuid.UUID) (*IdentityProviderServiceDataResult, error) {
-	idp, err := s.setStatusByUUID(ctx, idpUUID, status, tenantID, actorUserUUID)
-	if err != nil {
-		return nil, err
-	}
-	s.recordProvider(ctx, tenantID, "identity_provider.set_status", idpUUID, auditlog.Change{After: map[string]any{"status": status}})
-	return idp, nil
-}
-
-func (s *identityProviderService) setStatusByUUID(ctx context.Context, idpUUID uuid.UUID, status string, tenantID int64, actorUserUUID uuid.UUID) (*IdentityProviderServiceDataResult, error) {
 	ctx, span := tracer.Start(ctx, "identityProvider.setStatus")
 	defer span.End()
 	span.SetAttributes(
@@ -635,6 +611,7 @@ func (s *identityProviderService) setStatusByUUID(ctx context.Context, idpUUID u
 		if err != nil {
 			return err
 		}
+		s.recordProvider(ctx, tenantID, "identity_provider.set_status", idpUUID, auditlog.Change{After: map[string]any{"status": status}})
 		return nil
 	})
 
@@ -650,15 +627,6 @@ func (s *identityProviderService) setStatusByUUID(ctx context.Context, idpUUID u
 }
 
 func (s *identityProviderService) DeleteByUUID(ctx context.Context, idpUUID uuid.UUID, tenantID int64, actorUserUUID uuid.UUID) (*IdentityProviderServiceDataResult, error) {
-	idp, err := s.deleteByUUID(ctx, idpUUID, tenantID, actorUserUUID)
-	if err != nil {
-		return nil, err
-	}
-	s.recordProvider(ctx, tenantID, "identity_provider.delete", idpUUID, auditlog.Change{Before: map[string]any{"id": idpUUID.String()}})
-	return idp, nil
-}
-
-func (s *identityProviderService) deleteByUUID(ctx context.Context, idpUUID uuid.UUID, tenantID int64, actorUserUUID uuid.UUID) (*IdentityProviderServiceDataResult, error) {
 	ctx, span := tracer.Start(ctx, "identityProvider.delete")
 	defer span.End()
 	span.SetAttributes(
@@ -728,7 +696,11 @@ func (s *identityProviderService) deleteByUUID(ctx context.Context, idpUUID uuid
 			idp.IdentityProviderID).Error; err != nil {
 			return err
 		}
-		return s.idpRepo.DeleteByUUID(ctx, idpUUID)
+		if err := s.idpRepo.DeleteByUUID(ctx, idpUUID); err != nil {
+			return err
+		}
+		s.recordProvider(ctx, tenantID, "identity_provider.delete", idpUUID, auditlog.Change{Before: map[string]any{"id": idpUUID.String()}})
+		return nil
 	})
 	if err != nil {
 		span.RecordError(err)

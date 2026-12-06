@@ -81,6 +81,7 @@ func newRFSvcMocks() *rfSvcMocks {
 }
 
 func (m *rfSvcMocks) svc(db *gorm.DB) RegistrationFlowService {
+	m.audit.db = db
 	rec, _ := auditlog.NewRecorder(m.audit)
 	svc, _ := NewRegistrationFlowService(RegistrationFlowServiceDeps{
 		DB: db, RegistrationFlowRepo: m.flowRepo, RegistrationFlowRoleRepo: m.flowRoleRepo, RoleRepo: m.roleRepo,
@@ -1560,6 +1561,7 @@ func TestRegistrationFlowService_Delete(t *testing.T) {
 		require.Len(t, m.audit.entries, 1)
 		assert.Equal(t, "registration_flow.delete", m.audit.entries[0].Action)
 		assert.JSONEq(t, `{"before":{"id":"`+flow.RegistrationFlowUUID.String()+`"}}`, m.audit.entries[0].Changes)
+		assert.Equal(t, []bool{true}, m.audit.inTx, "ADR-0005: the row is written inside the delete's transaction")
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 }
@@ -1773,6 +1775,7 @@ func TestRegistrationFlowService_AssignRoles(t *testing.T) {
 		require.Len(t, m.audit.entries, 1)
 		assert.Equal(t, "registration_flow.assign_roles", m.audit.entries[0].Action)
 		assert.JSONEq(t, `{"after":{"role_uuids":["`+roleUUID.String()+`"]}}`, m.audit.entries[0].Changes)
+		assert.Equal(t, []bool{true}, m.audit.inTx, "ADR-0005: the row is written inside the role assignment's transaction")
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 

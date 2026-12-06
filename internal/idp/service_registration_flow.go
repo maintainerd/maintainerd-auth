@@ -167,6 +167,8 @@ func NewRegistrationFlowService(d RegistrationFlowServiceDeps) (RegistrationFlow
 }
 
 // recordFlow writes the audit row of a successful registration flow mutation.
+// Delete and AssignRoles write it inside their transaction (ADR-0005); the
+// others write it after their post-commit re-read succeeds, as before.
 func (s *registrationFlowService) recordFlow(ctx context.Context, tenantID int64, action string, flowUUID uuid.UUID, change auditlog.Change) {
 	s.audit.Record(ctx, auditlog.Event{
 		TenantID: tenantID, Action: action, ResourceType: "registration_flow",
@@ -611,15 +613,6 @@ func (s *registrationFlowService) setStatus(ctx context.Context, registrationFlo
 }
 
 func (s *registrationFlowService) Delete(ctx context.Context, registrationFlowUUID uuid.UUID, tenantID int64, actorUserUUID uuid.UUID) (*RegistrationFlowServiceDataResult, error) {
-	flow, err := s.delete(ctx, registrationFlowUUID, tenantID, actorUserUUID)
-	if err != nil {
-		return nil, err
-	}
-	s.recordFlow(ctx, tenantID, "registration_flow.delete", registrationFlowUUID, auditlog.Change{Before: map[string]any{"id": registrationFlowUUID.String()}})
-	return flow, nil
-}
-
-func (s *registrationFlowService) delete(ctx context.Context, registrationFlowUUID uuid.UUID, tenantID int64, actorUserUUID uuid.UUID) (*RegistrationFlowServiceDataResult, error) {
 	ctx, span := tracer.Start(ctx, "registrationFlow.delete")
 	defer span.End()
 	span.SetAttributes(attribute.String("registrationFlow.uuid", registrationFlowUUID.String()), attribute.Int64("tenant.id", tenantID))
@@ -661,7 +654,11 @@ func (s *registrationFlowService) delete(ctx context.Context, registrationFlowUU
 			return err
 		}
 
-		return s.registrationFlowRepo.DeleteByUUID(ctx, registrationFlowUUID)
+		if err := s.registrationFlowRepo.DeleteByUUID(ctx, registrationFlowUUID); err != nil {
+			return err
+		}
+		s.recordFlow(ctx, tenantID, "registration_flow.delete", registrationFlowUUID, auditlog.Change{Before: map[string]any{"id": registrationFlowUUID.String()}})
+		return nil
 	})
 
 	if err != nil {
@@ -725,15 +722,6 @@ func toRegistrationFlowServiceDataResult(sf *RegistrationFlow) *RegistrationFlow
 }
 
 func (s *registrationFlowService) AssignRoles(ctx context.Context, registrationFlowUUID uuid.UUID, tenantID int64, actorUserUUID uuid.UUID, roleUUIDs []uuid.UUID) ([]RegistrationFlowRoleServiceDataResult, error) {
-	roles, err := s.assignRoles(ctx, registrationFlowUUID, tenantID, actorUserUUID, roleUUIDs)
-	if err != nil {
-		return nil, err
-	}
-	s.recordFlow(ctx, tenantID, "registration_flow.assign_roles", registrationFlowUUID, auditlog.Change{After: map[string]any{"role_uuids": roleUUIDs}})
-	return roles, nil
-}
-
-func (s *registrationFlowService) assignRoles(ctx context.Context, registrationFlowUUID uuid.UUID, tenantID int64, actorUserUUID uuid.UUID, roleUUIDs []uuid.UUID) ([]RegistrationFlowRoleServiceDataResult, error) {
 	ctx, span := tracer.Start(ctx, "registrationFlow.assignRoles")
 	defer span.End()
 	span.SetAttributes(attribute.String("registrationFlow.uuid", registrationFlowUUID.String()), attribute.Int64("tenant.id", tenantID))
@@ -795,6 +783,7 @@ func (s *registrationFlowService) assignRoles(ctx context.Context, registrationF
 			})
 		}
 
+		s.recordFlow(ctx, tenantID, "registration_flow.assign_roles", registrationFlowUUID, auditlog.Change{After: map[string]any{"role_uuids": roleUUIDs}})
 		return nil
 	})
 

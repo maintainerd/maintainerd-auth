@@ -43,6 +43,8 @@ Key characteristics:
 
 ## Deployment Modes
 
+The decision, the core-only settings and their defaults, and the availability requirements are in [ADR-0006](./adr/0006-standalone-and-ecosystem-modes.md). The contract core codes against is [integration/core.md](./integration/core.md).
+
 ### Standalone
 
 The service runs as a single process with its own PostgreSQL database and Redis instance. A developer drops it into their microservice stack the same way they would any other service. There is no dependency on any external control plane.

@@ -10,7 +10,6 @@ import (
 
 type UserTrustedDeviceRepository interface {
 	BaseRepositoryMethods[UserTrustedDevice]
-	WithTx(tx *gorm.DB) UserTrustedDeviceRepository
 	FindByUserID(ctx context.Context, userID int64) ([]UserTrustedDevice, error)
 	FindActiveByUserID(ctx context.Context, userID int64) ([]UserTrustedDevice, error)
 	FindByUUID(ctx context.Context, uuid any, preloads ...string) (*UserTrustedDevice, error)
@@ -27,12 +26,6 @@ type userTrustedDeviceRepository struct {
 func NewUserTrustedDeviceRepository(db *gorm.DB) UserTrustedDeviceRepository {
 	return &userTrustedDeviceRepository{
 		BaseRepository: database.NewBaseRepository[UserTrustedDevice](db, "user_trusted_device_uuid", "user_trusted_device_id"),
-	}
-}
-
-func (r *userTrustedDeviceRepository) WithTx(tx *gorm.DB) UserTrustedDeviceRepository {
-	return &userTrustedDeviceRepository{
-		BaseRepository: r.BaseRepository.WithTx(tx),
 	}
 }
 

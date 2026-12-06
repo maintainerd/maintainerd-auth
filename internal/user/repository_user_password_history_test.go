@@ -16,15 +16,6 @@ func TestNewUserPasswordHistoryRepository(t *testing.T) {
 	require.NotNil(t, repo)
 }
 
-func TestUserPasswordHistoryRepository_WithTx(t *testing.T) {
-	db, _ := newMockGormDB(t)
-	repo := NewUserPasswordHistoryRepository(db)
-	txDB, _ := newMockGormDB(t)
-	txRepo := repo.WithTx(txDB)
-	require.NotNil(t, txRepo)
-	assert.NotSame(t, repo, txRepo)
-}
-
 func TestUserPasswordHistoryRepository_AddEntry(t *testing.T) {
 	t.Run("success", func(t *testing.T) {
 		db, mock := newMockGormDB(t)

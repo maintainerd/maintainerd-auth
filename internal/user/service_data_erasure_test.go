@@ -9,7 +9,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/email"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"gorm.io/gorm"
 )
 
 // mockErasureRepo is a function-field mock of DataErasureRequestRepository.
@@ -39,7 +38,6 @@ func (m *mockErasureRepo) Create(_ context.Context, e *DataErasureRequest) (*Dat
 func (m *mockErasureRepo) CreateOrUpdate(_ context.Context, e *DataErasureRequest) (*DataErasureRequest, error) {
 	return e, nil
 }
-func (m *mockErasureRepo) WithTx(*gorm.DB) DataErasureRequestRepository { return m }
 func (m *mockErasureRepo) FindActiveByUserID(_ context.Context, userID int64) (*DataErasureRequest, error) {
 	if m.findActiveFn != nil {
 		return m.findActiveFn(userID)

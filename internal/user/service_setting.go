@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
@@ -88,19 +89,17 @@ func (s *userSettingService) CreateOrUpdateUserSetting(
 
 	var updatedUserSetting *UserSetting
 
-	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
 		// Step 1: Create transaction-aware repositories
-		txUserSettingRepo := s.userSettingRepo.WithTx(tx)
-		txUserRepo := s.userRepo.WithTx(tx)
 
 		// Step 2: Find user by UUID to get userID
-		user, err := txUserRepo.FindByUUID(ctx, userUUID)
+		user, err := s.userRepo.FindByUUID(txCtx, userUUID)
 		if err != nil || user == nil {
 			return apperror.NewNotFound("user")
 		}
 
 		// Step 3: Try to find existing user setting using repository
-		existingUserSetting, err := txUserSettingRepo.FindByUserID(ctx, user.UserID)
+		existingUserSetting, err := s.userSettingRepo.FindByUserID(txCtx, user.UserID)
 		var userSetting UserSetting
 
 		if err != nil {
@@ -131,14 +130,14 @@ func (s *userSettingService) CreateOrUpdateUserSetting(
 		// Step 4: Create or update using transaction-aware repository
 		if userSetting.UserSettingID == 0 {
 			// Create new user setting
-			createdUserSetting, err := txUserSettingRepo.Create(ctx, &userSetting)
+			createdUserSetting, err := s.userSettingRepo.Create(txCtx, &userSetting)
 			if err != nil {
 				return err
 			}
 			updatedUserSetting = createdUserSetting
 		} else {
 			// Update existing user setting
-			err := txUserSettingRepo.UpdateByUserID(ctx, user.UserID, &userSetting)
+			err := s.userSettingRepo.UpdateByUserID(txCtx, user.UserID, &userSetting)
 			if err != nil {
 				return err
 			}

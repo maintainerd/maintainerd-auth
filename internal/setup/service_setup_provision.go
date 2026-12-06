@@ -393,9 +393,6 @@ func (s *setupService) EnsureRole(ctx context.Context, req EnsureRoleRequestDTO)
 
 	var out EnsureRoleResponseDTO
 	err = database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
-		tx := database.Conn(txCtx, s.db)
-		txUserRepo := s.userRepo.WithTx(tx)
-		txUserRoleRepo := s.userRoleRepo.WithTx(tx)
 
 		role, err := s.roleRepo.FindByNameAndTenantID(txCtx, name, sysTenant.TenantID)
 		if err != nil {
@@ -446,7 +443,7 @@ func (s *setupService) EnsureRole(ctx context.Context, req EnsureRoleRequestDTO)
 			if err != nil {
 				return apperror.NewValidation("assign_to_user_uuid is not a valid UUID")
 			}
-			target, err := txUserRepo.FindByUUID(ctx, userUUID)
+			target, err := s.userRepo.FindByUUID(txCtx, userUUID)
 			if err != nil {
 				return err
 			}
@@ -459,12 +456,12 @@ func (s *setupService) EnsureRole(ctx context.Context, req EnsureRoleRequestDTO)
 				// does not administer.
 				return apperror.NewForbidden("the user to assign the role to does not belong to the system tenant")
 			}
-			link, err := txUserRoleRepo.FindByUserIDAndRoleID(ctx, target.UserID, role.RoleID)
+			link, err := s.userRoleRepo.FindByUserIDAndRoleID(txCtx, target.UserID, role.RoleID)
 			if err != nil {
 				return err
 			}
 			if link == nil {
-				if _, err := txUserRoleRepo.Create(ctx, &UserRole{
+				if _, err := s.userRoleRepo.Create(txCtx, &UserRole{
 					UserRoleUUID: uuid.New(),
 					UserID:       target.UserID,
 					RoleID:       role.RoleID,

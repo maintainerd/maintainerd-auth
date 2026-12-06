@@ -33,7 +33,6 @@ type ProfilePictureRepository interface {
 	// can look up by id without scanning.
 	ExistsForProfileIDs(ctx context.Context, profileIDs []int64) (map[int64]bool, error)
 	Delete(ctx context.Context, profileID int64) error
-	WithTx(tx *gorm.DB) ProfilePictureRepository
 }
 
 type profilePictureRepository struct {
@@ -42,10 +41,6 @@ type profilePictureRepository struct {
 
 func NewProfilePictureRepository(db *gorm.DB) ProfilePictureRepository {
 	return &profilePictureRepository{db: db}
-}
-
-func (r *profilePictureRepository) WithTx(tx *gorm.DB) ProfilePictureRepository {
-	return &profilePictureRepository{db: tx}
 }
 
 func (r *profilePictureRepository) Upsert(ctx context.Context, record *ProfilePictureRecord) error {

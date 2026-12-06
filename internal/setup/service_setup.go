@@ -303,13 +303,9 @@ func (s *setupService) CreateAdmin(ctx context.Context, req CreateAdminRequestDT
 
 	var createdUser *User
 	err = database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
-		tx := database.Conn(txCtx, s.db)
-		txUserRepo := s.userRepo.WithTx(tx)
-		txUserRoleRepo := s.userRoleRepo.WithTx(tx)
-		txUserIdentityRepo := s.userIdentityRepo.WithTx(tx)
 
 		// Check if user already exists (scoped to the system tenant)
-		existingUser, err := txUserRepo.FindByEmailAndTenantID(ctx, req.Email, defaultTenant.TenantID)
+		existingUser, err := s.userRepo.FindByEmailAndTenantID(txCtx, req.Email, defaultTenant.TenantID)
 		if err != nil {
 			return err
 		}
@@ -353,7 +349,7 @@ func (s *setupService) CreateAdmin(ctx context.Context, req CreateAdminRequestDT
 			PasswordChangedAt: &now,
 		}
 
-		createdUser, err = txUserRepo.Create(ctx, newUser)
+		createdUser, err = s.userRepo.Create(txCtx, newUser)
 		if err != nil {
 			return err
 		}
@@ -377,7 +373,7 @@ func (s *setupService) CreateAdmin(ctx context.Context, req CreateAdminRequestDT
 			Sub:                uuid.New().String(),
 			Metadata:           datatypes.JSON([]byte("{}")),
 		}
-		_, err = txUserIdentityRepo.Create(ctx, userIdentity)
+		_, err = s.userIdentityRepo.Create(txCtx, userIdentity)
 		if err != nil {
 			return err
 		}
@@ -396,7 +392,7 @@ func (s *setupService) CreateAdmin(ctx context.Context, req CreateAdminRequestDT
 			UserID: createdUser.UserID,
 			RoleID: registeredRole.RoleID,
 		}
-		_, err = txUserRoleRepo.Create(ctx, registeredUserRole)
+		_, err = s.userRoleRepo.Create(txCtx, registeredUserRole)
 		if err != nil {
 			return err
 		}
@@ -415,7 +411,7 @@ func (s *setupService) CreateAdmin(ctx context.Context, req CreateAdminRequestDT
 			UserID: createdUser.UserID,
 			RoleID: superAdminRole.RoleID,
 		}
-		_, err = txUserRoleRepo.Create(ctx, superAdminUserRole)
+		_, err = s.userRoleRepo.Create(txCtx, superAdminUserRole)
 		if err != nil {
 			return err
 		}
@@ -446,7 +442,7 @@ func (s *setupService) CreateAdmin(ctx context.Context, req CreateAdminRequestDT
 				continue
 			}
 			seen[role.RoleID] = true
-			if _, err = txUserRoleRepo.Create(ctx, &UserRole{UserID: createdUser.UserID, RoleID: role.RoleID}); err != nil {
+			if _, err = s.userRoleRepo.Create(txCtx, &UserRole{UserID: createdUser.UserID, RoleID: role.RoleID}); err != nil {
 				return err
 			}
 		}

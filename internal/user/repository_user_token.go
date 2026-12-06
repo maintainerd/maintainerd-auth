@@ -22,7 +22,6 @@ type UserTokenRepository interface {
 	DeleteByUUID(ctx context.Context, uuid any) error
 	DeleteByID(ctx context.Context, id any) error
 	Paginate(ctx context.Context, conditions map[string]any, page int, limit int, preloads ...string) (*PaginationResult[UserToken], error)
-	WithTx(tx *gorm.DB) UserTokenRepository
 	FindByUserID(ctx context.Context, userID int64) ([]UserToken, error)
 	FindActiveTokensByUserID(ctx context.Context, userID int64) ([]UserToken, error)
 	FindByUserIDAndTokenType(ctx context.Context, userID int64, tokenType string) ([]UserToken, error)
@@ -51,12 +50,6 @@ type userTokenRepository struct {
 func NewUserTokenRepository(db *gorm.DB) UserTokenRepository {
 	return &userTokenRepository{
 		BaseRepository: database.NewBaseRepository[UserToken](db, "user_token_uuid", "user_token_id"),
-	}
-}
-
-func (r *userTokenRepository) WithTx(tx *gorm.DB) UserTokenRepository {
-	return &userTokenRepository{
-		BaseRepository: r.BaseRepository.WithTx(tx),
 	}
 }
 

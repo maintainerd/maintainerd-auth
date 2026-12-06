@@ -11,11 +11,9 @@ import (
 )
 
 func TestSMSConfigRepository(t *testing.T) {
-	t.Run("constructor and WithTx", func(t *testing.T) {
+	t.Run("constructor", func(t *testing.T) {
 		db, _ := newMockGormDB(t)
-		repo := NewSMSConfigRepository(db)
-		require.NotNil(t, repo)
-		assert.NotNil(t, repo.(*smsConfigRepository).WithTx(db))
+		require.NotNil(t, NewSMSConfigRepository(db))
 	})
 
 	t.Run("FindByTenantID success not found and error", func(t *testing.T) {

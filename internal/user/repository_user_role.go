@@ -19,7 +19,6 @@ type UserRoleRepository interface {
 	DeleteByUUID(ctx context.Context, uuid any) error
 	DeleteByID(ctx context.Context, id any) error
 	Paginate(ctx context.Context, conditions map[string]any, page int, limit int, preloads ...string) (*PaginationResult[UserRole], error)
-	WithTx(tx *gorm.DB) UserRoleRepository
 	FindByUserID(ctx context.Context, userID int64) ([]UserRole, error)
 	FindByUserIDAndRoleID(ctx context.Context, userID int64, roleID int64) (*UserRole, error)
 	FindDefaultRolesByUserID(ctx context.Context, userID int64) ([]UserRole, error)
@@ -34,12 +33,6 @@ type userRoleRepository struct {
 func NewUserRoleRepository(db *gorm.DB) UserRoleRepository {
 	return &userRoleRepository{
 		BaseRepository: database.NewBaseRepository[UserRole](db, "user_role_uuid", "user_role_id"),
-	}
-}
-
-func (r *userRoleRepository) WithTx(tx *gorm.DB) UserRoleRepository {
-	return &userRoleRepository{
-		BaseRepository: r.BaseRepository.WithTx(tx),
 	}
 }
 

@@ -89,25 +89,14 @@ func NewBaseRepository[T any](db *gorm.DB, uuidFieldName, idFieldName string) *B
 	}
 }
 
-// WithTx creates a new repo bound to the given transaction, carrying the same
-// field-name configuration. Concrete repos should call r.BaseRepository.WithTx(tx)
-// instead of re-constructing with hardcoded field names.
-func (r *BaseRepository[T]) WithTx(tx *gorm.DB) *BaseRepository[T] {
-	return &BaseRepository[T]{
-		db:            tx,
-		uuidFieldName: r.uuidFieldName,
-		idFieldName:   r.idFieldName,
-	}
-}
-
 // DB returns the underlying *gorm.DB so concrete repos that embed
 // BaseRepository can access it without keeping their own redundant copy.
 func (r *BaseRepository[T]) DB() *gorm.DB {
 	return r.db
 }
 
-// Conn returns the handle for ctx: the transaction RunInTx put in ctx, unless
-// this repository was bound to one with WithTx (ADR-0005).
+// Conn returns the handle for ctx: the transaction RunInTx put in ctx, or the
+// repository's own handle (ADR-0005).
 func (r *BaseRepository[T]) Conn(ctx context.Context) *gorm.DB {
 	return Conn(ctx, r.db)
 }

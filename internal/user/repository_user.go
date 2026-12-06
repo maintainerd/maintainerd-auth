@@ -52,7 +52,6 @@ type UserRepository interface {
 	DeleteByUUID(ctx context.Context, uuid any) error
 	DeleteByID(ctx context.Context, id any) error
 	Paginate(ctx context.Context, conditions map[string]any, page int, limit int, preloads ...string) (*PaginationResult[User], error)
-	WithTx(tx *gorm.DB) UserRepository
 	// Tenant-scoped lookups. Users are isolated per tenant (email/username are
 	// unique per tenant), so unscoped variants are deliberately not exposed.
 	FindByEmailAndTenantID(ctx context.Context, email string, tenantID int64) (*User, error)
@@ -88,12 +87,6 @@ type userRepository struct {
 func NewUserRepository(db *gorm.DB) UserRepository {
 	return &userRepository{
 		BaseRepository: database.NewBaseRepository[User](db, "user_uuid", "user_id"),
-	}
-}
-
-func (r *userRepository) WithTx(tx *gorm.DB) UserRepository {
-	return &userRepository{
-		BaseRepository: r.BaseRepository.WithTx(tx),
 	}
 }
 

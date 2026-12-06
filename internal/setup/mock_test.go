@@ -311,7 +311,6 @@ type mockUserRepo struct {
 	updateByUUIDFn           func(any, any) (*User, error)
 }
 
-func (m *mockUserRepo) WithTx(_ *gorm.DB) UserRepository { return m }
 func (m *mockUserRepo) Create(_ context.Context, e *User) (*User, error) {
 	if m.createFn != nil {
 		return m.createFn(e)
@@ -448,7 +447,6 @@ type mockProfileRepo struct {
 	createFn               func(*Profile) (*Profile, error)
 }
 
-func (m *mockProfileRepo) WithTx(_ *gorm.DB) ProfileRepository { return m }
 func (m *mockProfileRepo) Create(_ context.Context, e *Profile) (*Profile, error) {
 	if m.createFn != nil {
 		return m.createFn(e)
@@ -679,7 +677,6 @@ type mockUserRoleRepo struct {
 	createFn                   func(*UserRole) (*UserRole, error)
 }
 
-func (m *mockUserRoleRepo) WithTx(_ *gorm.DB) UserRoleRepository { return m }
 func (m *mockUserRoleRepo) Create(_ context.Context, e *UserRole) (*UserRole, error) {
 	if m.createFn != nil {
 		return m.createFn(e)
@@ -731,7 +728,6 @@ type mockUserIdentityRepo struct {
 	createFn                            func(*UserIdentity) (*UserIdentity, error)
 }
 
-func (m *mockUserIdentityRepo) WithTx(_ *gorm.DB) UserIdentityRepository { return m }
 func (m *mockUserIdentityRepo) Create(_ context.Context, e *UserIdentity) (*UserIdentity, error) {
 	if m.createFn != nil {
 		return m.createFn(e)
@@ -890,7 +886,6 @@ func (m *mockSetupService) EnsureConsoleClient(_ context.Context, req EnsureCons
 
 type mockAPIRepo struct{ mockBaseRepo[API] }
 
-func (m *mockAPIRepo) WithTx(*gorm.DB) APIRepository { return m }
 func (m *mockAPIRepo) FindByUUIDAndTenantID(context.Context, uuid.UUID, int64) (*API, error) {
 	return nil, nil
 }
@@ -915,7 +910,6 @@ type mockPermissionRepo struct {
 	findByNameAndServiceIDFn func(string, int64, int64) (*Permission, error)
 }
 
-func (m *mockPermissionRepo) WithTx(*gorm.DB) PermissionRepository { return m }
 func (m *mockPermissionRepo) FindByUUIDAndTenantID(context.Context, uuid.UUID, int64) (*Permission, error) {
 	return nil, nil
 }
@@ -943,7 +937,6 @@ func (m *mockPermissionRepo) FindPaginated(context.Context, PermissionRepository
 
 type mockRolePermissionRepo struct{ mockBaseRepo[RolePermission] }
 
-func (m *mockRolePermissionRepo) WithTx(*gorm.DB) RolePermissionRepository { return m }
 func (m *mockRolePermissionRepo) Assign(_ context.Context, rp *RolePermission) (*RolePermission, error) {
 	return rp, nil
 }

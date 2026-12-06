@@ -14,7 +14,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
-	"gorm.io/gorm"
 )
 
 // assertCanGrantRoles refuses to hand out a role carrying a permission the actor
@@ -61,13 +60,9 @@ func (s *userService) assignUserRoles(ctx context.Context, userUUID uuid.UUID, r
 	var userWithRoles *User
 
 	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
-		tx := database.Conn(txCtx, s.db)
-		txUserRepo := s.userRepo.WithTx(tx)
-		txRoleRepo := s.roleRepo.WithTx(tx)
-		txUserRoleRepo := s.userRoleRepo.WithTx(tx)
 
 		// Check if user exists and preload identities for tenant validation
-		user, err := txUserRepo.FindByUUID(ctx, userUUID, "UserIdentities")
+		user, err := s.userRepo.FindByUUID(txCtx, userUUID, "UserIdentities")
 		if err != nil || user == nil {
 			return apperror.NewNotFound("user")
 		}
@@ -82,7 +77,7 @@ func (s *userService) assignUserRoles(ctx context.Context, userUUID uuid.UUID, r
 		for i, id := range roleUUIDs {
 			roleUUIDStrs[i] = id.String()
 		}
-		roles, err := txRoleRepo.FindByUUIDs(ctx, roleUUIDStrs, "RolePermissions.Permission")
+		roles, err := s.roleRepo.FindByUUIDs(txCtx, roleUUIDStrs, "RolePermissions.Permission")
 		if err != nil {
 			return err
 		}
@@ -95,14 +90,14 @@ func (s *userService) assignUserRoles(ctx context.Context, userUUID uuid.UUID, r
 			}
 		}
 
-		if err := s.assertCanGrantRoles(ctx, txUserRepo, actorUserUUID, tenantID, roles); err != nil {
+		if err := s.assertCanGrantRoles(txCtx, s.userRepo, actorUserUUID, tenantID, roles); err != nil {
 			return err
 		}
 
 		for _, role := range roles {
 
 			// Check if user already has this role
-			existingUserRole, err := txUserRoleRepo.FindByUserIDAndRoleID(ctx, user.UserID, role.RoleID)
+			existingUserRole, err := s.userRoleRepo.FindByUserIDAndRoleID(txCtx, user.UserID, role.RoleID)
 			if err != nil {
 				return err
 			}
@@ -116,14 +111,14 @@ func (s *userService) assignUserRoles(ctx context.Context, userUUID uuid.UUID, r
 				RoleID: role.RoleID,
 			}
 
-			_, err = txUserRoleRepo.Create(ctx, userRole)
+			_, err = s.userRoleRepo.Create(txCtx, userRole)
 			if err != nil {
 				return err
 			}
 		}
 
 		// Fetch user with roles for response
-		userWithRoles, err = txUserRepo.FindByUUID(ctx, userUUID, "UserIdentities.IdentityProvider", "UserIdentities.Tenant", "Roles")
+		userWithRoles, err = s.userRepo.FindByUUID(txCtx, userUUID, "UserIdentities.IdentityProvider", "UserIdentities.Tenant", "Roles")
 		if err != nil {
 			return err
 		}
@@ -174,12 +169,9 @@ func (s *userService) removeUserRole(ctx context.Context, userUUID uuid.UUID, ro
 
 	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
 		tx := database.Conn(txCtx, s.db)
-		txUserRepo := s.userRepo.WithTx(tx)
-		txRoleRepo := s.roleRepo.WithTx(tx)
-		txUserRoleRepo := s.userRoleRepo.WithTx(tx)
 
 		// Check if user exists and preload identities for tenant validation
-		user, err := txUserRepo.FindByUUID(ctx, userUUID, "UserIdentities")
+		user, err := s.userRepo.FindByUUID(txCtx, userUUID, "UserIdentities")
 		if err != nil || user == nil {
 			return apperror.NewNotFound("user")
 		}
@@ -190,16 +182,16 @@ func (s *userService) removeUserRole(ctx context.Context, userUUID uuid.UUID, ro
 		}
 		// Stripping a role from a more privileged user is a takeover step too
 		// (IDP-005): same actor rule as Update/SetStatus.
-		actor, err := txUserRepo.FindByUUID(ctx, actorUUID, "UserIdentities.Tenant")
+		actor, err := s.userRepo.FindByUUID(txCtx, actorUUID, "UserIdentities.Tenant")
 		if err != nil || actor == nil {
 			return apperror.NewNotFoundWithReason("actor user not found")
 		}
-		if err := assertCanManageUser(ctx, txUserRepo, actor, user, tenantID); err != nil {
+		if err := assertCanManageUser(txCtx, s.userRepo, actor, user, tenantID); err != nil {
 			return err
 		}
 
 		// Find role by UUID
-		role, err := txRoleRepo.FindByUUID(ctx, roleUUID)
+		role, err := s.roleRepo.FindByUUID(txCtx, roleUUID)
 		if err != nil {
 			return err
 		}
@@ -229,13 +221,13 @@ func (s *userService) removeUserRole(ctx context.Context, userUUID uuid.UUID, ro
 		}
 
 		// Remove user-role association
-		err = txUserRoleRepo.DeleteByUserIDAndRoleID(ctx, user.UserID, role.RoleID)
+		err = s.userRoleRepo.DeleteByUserIDAndRoleID(txCtx, user.UserID, role.RoleID)
 		if err != nil {
 			return err
 		}
 
 		// Fetch user with roles for response
-		userWithRoles, err = txUserRepo.FindByUUID(ctx, userUUID, "UserIdentities.IdentityProvider", "UserIdentities.Tenant", "Roles")
+		userWithRoles, err = s.userRepo.FindByUUID(txCtx, userUUID, "UserIdentities.IdentityProvider", "UserIdentities.Tenant", "Roles")
 		if err != nil {
 			return err
 		}
@@ -354,11 +346,9 @@ func (s *userService) GrantRoleByName(ctx context.Context, userUUID uuid.UUID, t
 	}
 
 	granted := false
-	txErr := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		txRoleRepo := s.roleRepo.WithTx(tx)
-		txUserRoleRepo := s.userRoleRepo.WithTx(tx)
+	txErr := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
 
-		role, txErr := txRoleRepo.FindByNameAndTenantID(ctx, roleName, tenantID)
+		role, txErr := s.roleRepo.FindByNameAndTenantID(txCtx, roleName, tenantID)
 		if txErr != nil || role == nil {
 			if txErr != nil {
 				return txErr
@@ -366,7 +356,7 @@ func (s *userService) GrantRoleByName(ctx context.Context, userUUID uuid.UUID, t
 			return apperror.NewNotFoundWithReason("role '" + roleName + "' not found in tenant")
 		}
 
-		existing, txErr := txUserRoleRepo.FindByUserIDAndRoleID(ctx, targetUser.UserID, role.RoleID)
+		existing, txErr := s.userRoleRepo.FindByUserIDAndRoleID(txCtx, targetUser.UserID, role.RoleID)
 		if txErr != nil {
 			return txErr
 		}
@@ -375,7 +365,7 @@ func (s *userService) GrantRoleByName(ctx context.Context, userUUID uuid.UUID, t
 			return nil
 		}
 
-		if _, txErr := txUserRoleRepo.Create(ctx, &UserRole{
+		if _, txErr := s.userRoleRepo.Create(txCtx, &UserRole{
 			UserID: targetUser.UserID,
 			RoleID: role.RoleID,
 		}); txErr != nil {

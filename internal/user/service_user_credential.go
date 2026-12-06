@@ -10,6 +10,7 @@ import (
 	"github.com/lib/pq"
 	"github.com/maintainerd/maintainerd-auth/internal/authevent"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/email"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
@@ -18,7 +19,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
-	"gorm.io/gorm"
 )
 
 func (s *userService) forceUserPasswordChange(ctx context.Context, userUUID uuid.UUID, tenantID int64, force bool, actorUUID uuid.UUID) error {
@@ -150,13 +150,14 @@ func (s *userService) setUserPassword(ctx context.Context, userUUID uuid.UUID, t
 		updates["temporary_password_expires_at"] = nil
 	}
 
-	txErr := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		if _, e := s.userRepo.WithTx(tx).UpdateByID(ctx, user.UserID, updates); e != nil {
+	txErr := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
+		tx := database.Conn(txCtx, s.db)
+		if _, e := s.userRepo.UpdateByID(txCtx, user.UserID, updates); e != nil {
 			return apperror.NewInternal("failed to update password", e)
 		}
 		if s.passwordHistoryRepo != nil {
-			if e := secpolicy.RecordPasswordHistory(ctx,
-				s.passwordHistoryRepo.WithTx(tx), user.UserID, policy.HistoryCount, string(hashed),
+			if e := secpolicy.RecordPasswordHistory(txCtx,
+				s.passwordHistoryRepo, user.UserID, policy.HistoryCount, string(hashed),
 			); e != nil {
 				return apperror.NewInternal("failed to record password history", e)
 			}

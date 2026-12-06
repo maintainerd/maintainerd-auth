@@ -634,7 +634,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		MFABackupCodeRepo: userBackupCodeRepo, UserIdentityRepo: r.userIdentityRepo, IdentityProviderRepo: userIDPRepo,
 		AuthEvents: authEventSvc, SecuritySettingRepo: r.securitySettingRepo, SMSOTPRepo: r.smsOtpRepo,
 		PasswordHistoryRepo: r.userPasswordHistoryRepo, Anonymizer: userSvc, ErasureRepo: r.dataErasureRequestRepo,
-		SessionRepo: sessionRevokerAdapter{sessions: userSessionRepo}, RefreshRevoker: refreshRevoker,
+		SessionRepo: userSessionRepo, RefreshRevoker: refreshRevoker,
 		Sessions: userSessions, Audit: auditRecorder,
 	})
 	if err != nil {

@@ -21,7 +21,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/secpolicy"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"go.opentelemetry.io/otel/codes"
-	"gorm.io/gorm"
 )
 
 // accountDeletionTemplate is the seeded email that confirms a scheduled
@@ -100,8 +99,7 @@ func (s *accountService) deleteAccount(ctx context.Context, userID int64, curren
 	var request *DataErasureRequest
 	err = database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
 		tx := database.Conn(txCtx, s.db)
-		requests := s.erasureRepo.WithTx(tx)
-		active, e := requests.FindActiveByUserID(ctx, userID)
+		active, e := s.erasureRepo.FindActiveByUserID(txCtx, userID)
 		if e != nil {
 			return e
 		}
@@ -120,10 +118,10 @@ func (s *accountService) deleteAccount(ctx context.Context, userID int64, curren
 			// Claimed here and erased right after commit, so the worker leaves it.
 			pending.Status, pending.StartedAt = "in_progress", &now
 		}
-		if request, e = requests.Create(ctx, pending); e != nil {
+		if request, e = s.erasureRepo.Create(txCtx, pending); e != nil {
 			return e
 		}
-		if _, e = s.userRepo.WithTx(tx).UpdateByID(ctx, userID, map[string]any{
+		if _, e = s.userRepo.UpdateByID(txCtx, userID, map[string]any{
 			"status":                 shared.StatusInactive,
 			"deletion_requested_at":  now,
 			"deletion_scheduled_for": scheduledFor,
@@ -131,7 +129,7 @@ func (s *accountService) deleteAccount(ctx context.Context, userID int64, curren
 			return e
 		}
 		if s.sessionRepo != nil {
-			if e = s.sessionRepo.WithTx(tx).RevokeAllByUserID(ctx, userID, "user_deleted"); e != nil {
+			if e = s.sessionRepo.RevokeAllByUserID(txCtx, userID, "user_deleted"); e != nil {
 				return e
 			}
 		}
@@ -145,7 +143,7 @@ func (s *accountService) deleteAccount(ctx context.Context, userID int64, curren
 			return e
 		}
 		if grace > 0 {
-			if _, e = s.userTokenRepo.WithTx(tx).Create(ctx, &UserToken{
+			if _, e = s.userTokenRepo.Create(txCtx, &UserToken{
 				UserID:    userID,
 				TokenType: shared.TokenTypeAccountDeletionCancel,
 				Token:     crypto.HashAuthorizationCode(cancelToken),
@@ -204,16 +202,15 @@ func (s *accountService) CancelAccountDeletion(ctx context.Context, token string
 		return errDeletionCancelInvalid
 	}
 	var userID int64
-	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		tokens := s.userTokenRepo.WithTx(tx)
-		live, e := tokens.FindLiveByToken(ctx, shared.TokenTypeAccountDeletionCancel, crypto.HashAuthorizationCode(token))
+	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
+		live, e := s.userTokenRepo.FindLiveByToken(txCtx, shared.TokenTypeAccountDeletionCancel, crypto.HashAuthorizationCode(token))
 		if e != nil {
 			return e
 		}
 		if live == nil {
 			return errDeletionCancelInvalid
 		}
-		spent, e := tokens.ConsumeByUUID(ctx, live.UserTokenUUID)
+		spent, e := s.userTokenRepo.ConsumeByUUID(txCtx, live.UserTokenUUID)
 		if e != nil {
 			return e
 		}
@@ -221,11 +218,11 @@ func (s *accountService) CancelAccountDeletion(ctx context.Context, token string
 			return errDeletionCancelInvalid
 		}
 		userID = live.UserID
-		user, e := s.userRepo.WithTx(tx).FindByID(ctx, userID)
+		user, e := s.userRepo.FindByID(txCtx, userID)
 		if e != nil || user == nil {
 			return errDeletionCancelInvalid
 		}
-		return s.cancelPendingDeletion(ctx, tx, user)
+		return s.cancelPendingDeletion(txCtx, user)
 	})
 	if err != nil {
 		span.RecordError(err)
@@ -257,12 +254,12 @@ func (s *accountService) CancelAccountDeletionByAdmin(ctx context.Context, userU
 	if target.DeletionScheduledFor == nil || s.db == nil || s.erasureRepo == nil {
 		return apperror.NewNotFound("pending account deletion")
 	}
-	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		if e := s.cancelPendingDeletion(ctx, tx, target); e != nil {
+	err = database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
+		if e := s.cancelPendingDeletion(txCtx, target); e != nil {
 			return e
 		}
 		// The emailed link is spent with the deletion it would cancel.
-		return s.userTokenRepo.WithTx(tx).RevokeAllByUserID(ctx, target.UserID)
+		return s.userTokenRepo.RevokeAllByUserID(txCtx, target.UserID)
 	})
 	if err != nil {
 		span.RecordError(err)
@@ -280,16 +277,17 @@ func (s *accountService) CancelAccountDeletionByAdmin(ctx context.Context, userU
 }
 
 // cancelPendingDeletion cancels the erasure request and re-enables the
-// account. A request the worker already claimed cannot be cancelled.
-func (s *accountService) cancelPendingDeletion(ctx context.Context, tx *gorm.DB, user *User) error {
-	cancelled, err := s.erasureRepo.WithTx(tx).CancelPendingByUserID(ctx, user.TenantID, user.UserID)
+// account in the transaction ctx carries. A request the worker already claimed
+// cannot be cancelled.
+func (s *accountService) cancelPendingDeletion(ctx context.Context, user *User) error {
+	cancelled, err := s.erasureRepo.CancelPendingByUserID(ctx, user.TenantID, user.UserID)
 	if err != nil {
 		return err
 	}
 	if cancelled == 0 {
 		return apperror.NewConflict("the account deletion can no longer be cancelled")
 	}
-	_, err = s.userRepo.WithTx(tx).UpdateByID(ctx, user.UserID, map[string]any{
+	_, err = s.userRepo.UpdateByID(ctx, user.UserID, map[string]any{
 		"status":                 shared.StatusActive,
 		"deletion_requested_at":  nil,
 		"deletion_scheduled_for": nil,

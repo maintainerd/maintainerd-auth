@@ -35,15 +35,6 @@ func TestNewUserRepository(t *testing.T) {
 	require.NotNil(t, repo)
 }
 
-func TestUserRepository_WithTx(t *testing.T) {
-	db, _ := newMockGormDB(t)
-	repo := NewUserRepository(db)
-	txDB, _ := newMockGormDB(t)
-	txRepo := repo.WithTx(txDB)
-	require.NotNil(t, txRepo)
-	assert.NotSame(t, repo, txRepo)
-}
-
 func TestUserRepository_FindByUsernameAndTenantID(t *testing.T) {
 	t.Run("success", func(t *testing.T) {
 		db, mock := newMockGormDB(t)

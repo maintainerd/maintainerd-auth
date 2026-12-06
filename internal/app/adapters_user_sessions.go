@@ -4,32 +4,11 @@ import (
 	"context"
 
 	"github.com/google/uuid"
-	"gorm.io/gorm"
 
 	"github.com/maintainerd/maintainerd-auth/internal/authn"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"github.com/maintainerd/maintainerd-auth/internal/user"
 )
-
-// sessionRevokerAdapter satisfies user.SessionRevoker over the authn session
-// repository. It exists for user's WithTx, which goes when the user domain
-// moves to transactions in ctx (ADR-0005).
-type sessionRevokerAdapter struct {
-	sessions authn.UserSessionRepository
-}
-
-// WithTx binds a session repository to tx; Conn keeps a bound transaction.
-func (a sessionRevokerAdapter) WithTx(tx *gorm.DB) user.SessionRevoker {
-	return sessionRevokerAdapter{sessions: authn.NewUserSessionRepository(tx)}
-}
-
-func (a sessionRevokerAdapter) RevokeAllByUserID(ctx context.Context, userID int64, reason string) error {
-	return a.sessions.RevokeAllByUserID(ctx, userID, reason)
-}
-
-func (a sessionRevokerAdapter) RevokeAllExceptUUID(ctx context.Context, userID int64, keepSessionUUID uuid.UUID, reason string) error {
-	return a.sessions.RevokeAllExceptUUID(ctx, userID, keepSessionUUID, reason)
-}
 
 // recoveryLoginAdapter satisfies user.RecoveryLoginIssuer over authn's login
 // service. The user package cannot import authn (authn already depends on it),
@@ -67,7 +46,7 @@ func (a recoveryLoginAdapter) IssueRecoveryCodeSession(ctx context.Context, sub 
 // "Sessions" view was always empty). All non-session token methods delegate to
 // the real user_tokens repository via the embedded interface.
 type userSessionBackedTokenRepo struct {
-	user.UserTokenRepository // token methods + WithTx delegate here
+	user.UserTokenRepository // token methods delegate here
 	sessions                 authn.UserSessionRepository
 }
 

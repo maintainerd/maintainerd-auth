@@ -1,0 +1,11 @@
+{
+  "alias": "${ALIAS}",
+  "description": "maintainerd-auth: static client_secret_basic client with a back-channel logout URI",
+  "server": {
+    "discoveryUrl": "${ISSUER}/.well-known/openid-configuration"
+  },
+  "client": {
+    "client_id": "${BCL_CLIENT_ID}",
+    "client_secret": "${BCL_CLIENT_SECRET}"
+  }
+}

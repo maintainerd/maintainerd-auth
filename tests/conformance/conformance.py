@@ -9,7 +9,8 @@ Runs inside the compose network (the `runner` service, standard library only):
    modules one at a time (static clients share one alias);
 3. writes results/junit.xml, results/summary.json and each plan's HTML export,
    and exits 1 on any FAILED or unfinished module, or a WARNING that
-   warnings-allowlist.json does not justify.
+   warnings-allowlist.json does not justify. A FAILED module listed in
+   expected-failures.json (a known OP gap with its ticket) does not fail the run.
 
 Usage: conformance.py [--plan <plan name>]...
 """
@@ -129,8 +130,8 @@ def _miller_rabin(n, rounds=40):
     return True
 
 
-def rsa_jwk(kid):
-    """A 2048-bit RSA private JWK (RS256) for the private_key_jwt clients."""
+def rsa_jwk(kid, alg="RS256"):
+    """A 2048-bit RSA private JWK for the private_key_jwt clients (FAPI 2.0 needs PS256)."""
     e = 65537
     while True:
         p, q = _probable_prime(1024), _probable_prime(1024)
@@ -142,7 +143,7 @@ def rsa_jwk(kid):
     def b64(i):
         return base64.urlsafe_b64encode(i.to_bytes((i.bit_length() + 7) // 8, "big")).rstrip(b"=").decode()
 
-    return {"kty": "RSA", "kid": kid, "use": "sig", "alg": "RS256", "n": b64(p * q), "e": b64(e), "d": b64(d),
+    return {"kty": "RSA", "kid": kid, "use": "sig", "alg": alg, "n": b64(p * q), "e": b64(e), "d": b64(d),
             "p": b64(p), "q": b64(q), "dp": b64(d % (p - 1)), "dq": b64(d % (q - 1)), "qi": b64(pow(q, -1, p))}
 
 
@@ -196,14 +197,27 @@ def seed():
         "first_name": "Ada", "last_name": "Lovelace", "display_name": "Ada Lovelace", "gender": "female",
         "birthdate": "1990-12-10", "timezone": "Europe/London", "language": "en"}, bearer=op)
 
+    # Back-channel logout goes to every RP of the ended session that registered
+    # a URI, so only this client has one: the other logout plan expects none.
+    bcl = {"backchannel_logout_uri": SUITE_ALIAS_BASE + "/backchannel_logout",
+           "backchannel_logout_session_required": True}
+    # FAPI 2.0 SP: PKCE S256 and DPoP-bound tokens are mandatory (5.3.2.2-5,
+    # 5.3.2.1-5), and ID tokens must use PS256, ES256 or EdDSA (5.4-1).
+    fapi = {"fields": {"dpop_required": True},
+            "config": {"require_pkce": True, "id_token_signed_response_alg": "PS256",
+                       "allowed_scopes": ["openid", "profile"]}}
     seeded = {"user": END_USER}
     for name, method, extra in (
         ("secret", "client_secret_basic", {}),
         ("secret2", "client_secret_basic", {}),
         ("pkjwt", "private_key_jwt", {"jwk": rsa_jwk("conformance-1")}),
         ("pkjwt2", "private_key_jwt", {"jwk": rsa_jwk("conformance-2")}),
+        ("bcl", "client_secret_basic", {"fields": bcl}),
+        ("fapi", "private_key_jwt", {"jwk": rsa_jwk("conformance-fapi-1", "PS256"), **fapi}),
+        ("fapi2", "private_key_jwt", {"jwk": rsa_jwk("conformance-fapi-2", "PS256"), **fapi}),
     ):
-        seeded[name] = register_client(op, idp, name, method, extra.get("jwk"))
+        seeded[name] = register_client(op, idp, name, method, extra.get("jwk"),
+                                       extra.get("config"), extra.get("fields"))
     os.makedirs(RUN, exist_ok=True)
     with open(path, "w") as f:
         json.dump(seeded, f, indent=2)
@@ -227,15 +241,17 @@ def admin_step_up(console_client_id):
     return up["access_token"]
 
 
-def register_client(op, idp, name, method, jwk):
+def register_client(op, idp, name, method, jwk, config_extra=None, fields=None):
     config = {"grant_types": ["authorization_code", "refresh_token"], "token_endpoint_auth_method": method,
               "allowed_scopes": ["openid", "profile", "email", "address", "phone", "offline_access"],
-              "require_pkce": False}  # with the tenant policy; see seed()
+              "require_pkce": False,  # with the tenant policy; see seed()
+              **(config_extra or {})}
     if jwk:
         config["jwks"] = {"keys": [public_jwk(jwk)]}
     out = data(call("POST", CONTROL_API + "/clients", {
         "name": f"conformance-{name}", "display_name": f"Conformance {name}", "client_type": "traditional",
         "domain": "suite.conformance.test", "status": "active", "config": config, "identity_provider_id": idp,
+        **(fields or {}),
     }, bearer=op))
     client = out["client"]
     for typ, uri in (("redirect_uri", SUITE_ALIAS_BASE + "/callback"),
@@ -264,8 +280,10 @@ def read_env(path):
 def render_config(config_file, seeded):
     values = {"ISSUER": ISSUER, "ALIAS": ALIAS, "USER": seeded["user"]["username"],
               "PASSWORD": seeded["user"]["password"]}
-    for name in ("secret", "secret2", "pkjwt", "pkjwt2"):
-        for k, v in seeded[name].items():
+    for name, client in seeded.items():
+        if name == "user":
+            continue
+        for k, v in client.items():
             # Objects drop in as JSON; strings JSON-escaped, inside the template's quotes.
             values[f"{name}_{k}".upper()] = json.dumps(v) if isinstance(v, dict) else json.dumps(v)[1:-1]
     with open(os.path.join(HERE, config_file)) as f:
@@ -445,8 +463,12 @@ def entries(logs, level):
 
 # ── Verdict and JUnit ────────────────────────────────────────────────────────
 
-def verdict(results, allowlist):
-    """Mark each module ok or not, and record which allow-list entries were used."""
+def verdict(results, allowlist, expected=()):
+    """Mark each module ok or not, and record which allow-list entries were used.
+
+    A FAILED module that expected-failures.json lists is excused (its known OP
+    gap is tracked in the ticket); any other outcome of a listed module counts
+    as usual, so a harness break there still fails the run."""
     used = set()
     for r in results:
         problems = []
@@ -460,6 +482,12 @@ def verdict(results, allowlist):
                 problems.append(f"WARNING not allow-listed: {w['src']}: {w['msg']}")
             else:
                 used.add(hit)
+        gaps = [e["gap"] for e in expected if e["plan"] == r["plan"] and r["module"] in e["modules"]]
+        if gaps and r["result"] == "FAILED":
+            r["expected_failure"] = ", ".join(gaps)
+            problems = []
+        elif gaps and not problems:
+            r["unexpected_pass"] = ", ".join(gaps)
         r["problems"] = problems
     return used
 
@@ -471,7 +499,8 @@ def write_junit(results, path):
     out = ['<?xml version="1.0" encoding="UTF-8"?>', "<testsuites>"]
     for plan, rs in by_plan.items():
         fails = sum(1 for r in rs if r["problems"])
-        skipped = sum(1 for r in rs if not r["problems"] and r["result"] in ("SKIPPED", "REVIEW"))
+        skipped = sum(1 for r in rs if not r["problems"] and (r["result"] in ("SKIPPED", "REVIEW")
+                                                              or r.get("expected_failure")))
         out.append(f'  <testsuite name={quoteattr(plan)} tests="{len(rs)}" failures="{fails}" skipped="{skipped}" '
                    f'time="{sum(r["seconds"] for r in rs):.1f}">')
         for r in rs:
@@ -479,6 +508,8 @@ def write_junit(results, path):
             if r["problems"]:
                 body = "\n".join(r["problems"] + [f"{e['src']}: {e['msg']}" for e in r["failures"]])
                 out.append(f'      <failure message={quoteattr(r["result"])}>{escape(body)}</failure>')
+            elif r.get("expected_failure"):
+                out.append(f"      <skipped message={quoteattr('expected failure: ' + r['expected_failure'])}/>")
             elif r["result"] in ("SKIPPED", "REVIEW"):
                 why = "needs a human to review a screenshot" if r["result"] == "REVIEW" else "skipped by the suite"
                 out.append(f"      <skipped message={quoteattr(r['result'] + ': ' + why)}/>")
@@ -503,6 +534,11 @@ def main(argv):
     for a in allowlist:
         if not a.get("justification", "").strip():
             raise SystemExit(f"warnings-allowlist.json: entry {a} has no justification")
+    with open(os.path.join(HERE, "expected-failures.json")) as f:
+        expected = json.load(f)
+    for e in expected:
+        if not all(str(e.get(k, "")).strip() for k in ("plan", "gap", "ticket", "reason")) or not e.get("modules"):
+            raise SystemExit(f"expected-failures.json: entry {e.get('gap')} needs plan, gap, ticket, reason and modules")
 
     from playwright.sync_api import sync_playwright  # in the runner image only
 
@@ -526,7 +562,7 @@ def main(argv):
                                     {"src": "conformance.py", "msg": str(e)}], "warnings": []})
         browser.close()
 
-    used = verdict(results, allowlist)
+    used = verdict(results, allowlist, expected)
     os.makedirs(RESULTS, exist_ok=True)
     write_junit(results, os.path.join(RESULTS, "junit.xml"))
     with open(os.path.join(RESULTS, "summary.json"), "w") as f:
@@ -537,6 +573,14 @@ def main(argv):
     for r in results:
         counts[r["result"]] = counts.get(r["result"], 0) + 1
     print("\n" + ", ".join(f"{v} {k}" for k, v in sorted(counts.items())) + f" across {len(results)} modules")
+    xfail = [r for r in results if r.get("expected_failure")]
+    if xfail:
+        print(f"{len(xfail)} FAILED modules are expected failures (expected-failures.json): "
+              + ", ".join(sorted({r["expected_failure"] for r in xfail})))
+    for r in results:
+        if r.get("unexpected_pass"):
+            print(f"note: {r['plan']} / {r['module']} now ends {r['result']}; "
+                  f"remove it from expected-failures.json ({r['unexpected_pass']})")
     if not only:
         for i, a in enumerate(allowlist):
             if i not in used:

@@ -1,0 +1,22 @@
+{
+  "alias": "${ALIAS}",
+  "description": "maintainerd-auth: FAPI 2.0 Security Profile, private_key_jwt (PS256) + DPoP (ES256), OpenID Connect",
+  "server": {
+    "discoveryUrl": "${ISSUER}/.well-known/openid-configuration"
+  },
+  "client": {
+    "client_id": "${FAPI_CLIENT_ID}",
+    "scope": "openid profile",
+    "jwks": ${FAPI_JWKS},
+    "dpop_signing_alg": "ES256"
+  },
+  "client2": {
+    "client_id": "${FAPI2_CLIENT_ID}",
+    "scope": "openid profile",
+    "jwks": ${FAPI2_JWKS},
+    "dpop_signing_alg": "ES256"
+  },
+  "resource": {
+    "resourceUrl": "${ISSUER}/api/v1/oauth/userinfo"
+  }
+}

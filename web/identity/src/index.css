@@ -11,8 +11,11 @@
 @import "@maintainerd/maintainerd-ui/styles/base/browser.css";
 @import "@maintainerd/maintainerd-ui/styles/toast.css";
 
-/* Tailwind skips node_modules when it looks for class names. */
-@source "../node_modules/@maintainerd/maintainerd-ui/dist";
+/* Tailwind skips node_modules when it looks for class names; the workspace
+   hoists the package to web/node_modules. The platform package is outside
+   this app's folder, so it is a source too (ARC-017). */
+@source "../../node_modules/@maintainerd/maintainerd-ui/dist";
+@source "../../platform/src";
 
 /* Identity only: the tenant typeface (utils/branding.ts sets --font-family). */
 @layer base {

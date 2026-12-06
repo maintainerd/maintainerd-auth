@@ -88,3 +88,15 @@ export function onTenantUnavailable(listener: UnavailableListener): () => void {
 export function reportTenantUnavailable(code: string): void {
   unavailableListeners.forEach((listener) => listener(code))
 }
+
+/**
+ * The user closed the step-up dialog without verifying. Console only: its
+ * client turns this into a silent STEP_UP_CANCELLED ApiError, while identity's
+ * step-up callers handle the dialog's rejection themselves (ARC-017).
+ */
+export class StepUpCancelledError extends Error {
+  constructor() {
+    super("Step-up authentication was cancelled")
+    this.name = "StepUpCancelledError"
+  }
+}

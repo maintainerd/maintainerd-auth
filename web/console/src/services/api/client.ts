@@ -6,39 +6,18 @@
 import axios, { type AxiosError, type AxiosInstance, type AxiosRequestConfig, type InternalAxiosRequestConfig } from 'axios'
 import { API_CONFIG, API_ENDPOINTS } from './config'
 import { clearOAuthSession } from './oauth/session'
-import { requestStepUp, StepUpCancelledError } from './stepUp'
-import { errorKind, isSilentError, REQUEST_BODY_LIMIT, reportTenantUnavailable, STEP_UP_CANCELLED } from './errors'
+import { requestStepUp } from './stepUp'
+import { errorKind, isSilentError, REQUEST_BODY_LIMIT, reportTenantUnavailable, STEP_UP_CANCELLED, StepUpCancelledError } from './errors'
+import { ApiError } from '@maintainerd/auth-platform/api/ApiError'
 import i18n from '@/i18n'
 
 // Debug helpers are development-only — never ship them in a production bundle.
 if (import.meta.env.DEV) {
-  void import('./debug')
-}
-
-// Custom error class
-export class ApiError extends Error {
-  public status: number
-  public code?: string
-  public retryAfter?: number
-  /** The sentence the server sent, when it sent one (absent for fallbacks). */
-  public serverMessage?: string
-  public responseData?: {
-    error: string | object
-    details?: string | object
-    success?: boolean
-  }
-
-  constructor({ message, status, code, retryAfter }: { message: string; status: number; code?: string; retryAfter?: number }) {
-    super(message)
-    this.name = 'ApiError'
-    this.status = status
-    this.code = code
-    this.retryAfter = retryAfter
-  }
+  void import('@maintainerd/auth-platform/api/debug').then(({ installApiDebug }) => installApiDebug(API_CONFIG))
 }
 
 // Re-exported for callers that already import them from the client.
-export { STEP_UP_CANCELLED, isSilentError }
+export { ApiError, STEP_UP_CANCELLED, isSilentError }
 
 // Maps an HTTP status to a distinct, user-facing message. Never surface the raw
 // `HTTP <status>` string to users — it leaks nothing useful and reads like a bug.

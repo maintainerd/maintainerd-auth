@@ -1,5 +1,11 @@
 import type { FieldValues, Path, UseFormSetError } from "react-hook-form"
-import type { ParsedError } from "@/hooks/useToast"
+
+/** A failure read into copy and, for a 422, per-field messages (useToast's parseError). */
+export interface ParsedError {
+  message: string
+  fieldErrors?: Record<string, string>
+  isValidationError: boolean
+}
 
 /** A message keyword, the field it belongs to, and optional replacement copy. */
 export type ServerErrorHint<T extends FieldValues> = readonly [keyword: string, field: Path<T>, override?: string]

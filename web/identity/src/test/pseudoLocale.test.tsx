@@ -8,7 +8,8 @@ import { createMemoryRouter, MemoryRouter, RouterProvider } from 'react-router-d
 import { QueryClientProvider } from '@tanstack/react-query'
 import i18n from '@/i18n'
 import { createTestQueryClient } from '@/test/utils'
-import { switchToPseudoLocale, untranslatedText } from '@/test/pseudo'
+import { switchToPseudoLocale, untranslatedText } from '@maintainerd/auth-platform/test/pseudo'
+import { en } from '@/i18n/locales/en'
 import AccountLayout from '@/components/layout/AccountLayout'
 import AppLoadingScreen from '@/components/layout/AppLoadingScreen'
 import { RouteErrorBoundary } from '@/components/ErrorBoundary'
@@ -36,7 +37,7 @@ function renderShell(ui: React.ReactNode) {
 }
 
 describe('identity shell in a pseudo-locale', () => {
-  beforeAll(switchToPseudoLocale)
+  beforeAll(() => switchToPseudoLocale(en))
   afterAll(() => i18n.changeLanguage('en-US'))
 
   it.each([

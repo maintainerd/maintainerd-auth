@@ -1,36 +1,33 @@
 /**
- * ARC-017 guard: console and identity are two copies of one frontend platform
- * until the shared package lands. Every file at the same path under src/ in
- * both apps is listed here, and this file is identical in both apps.
- *  - SHARED files must stay byte-identical: change both copies together.
- *  - DIVERGED files may only leave the list (converged, renamed or deleted);
- *    a stale entry fails, so a fix also deletes its entry.
- * A new same-path file goes in SHARED as an identical copy, never in DIVERGED.
- * shortcut: copies, not a package, because the Dockerfile builds each app from
- * its own directory; replace with a web/ workspace package when it can change.
+ * ARC-017 guard: code both apps need lives in the @maintainerd/auth-platform
+ * workspace package (web/platform). What is still at the same path under src/
+ * in both apps is listed here, and this file is identical in both apps.
+ *  - SHIMS only re-export the package, so existing importers keep their path;
+ *    they hold no code. Delete one once its importers use the package.
+ *  - SHARED files are app-level copies that cannot move (each app's entry, its
+ *    catalog typing, and these guards); they must stay byte-identical.
+ *  - DIVERGED files may only leave the list (converged, moved or deleted); a
+ *    stale entry fails, so a fix also deletes its entry.
+ * A new same-path file goes to the package, never in DIVERGED. No app file
+ * may be a copy of a package file.
  */
 import { readFileSync, readdirSync } from "node:fs"
 import { basename, join, relative, resolve, sep } from "node:path"
 import { expect, it } from "vitest"
 
-const SHARED = [
-  "components/form/FormInputField.tsx",
-  "components/form/FormSelectField.tsx",
-  "components/form/FormSubmitButton.test.tsx",
-  "components/form/FormSubmitButton.tsx",
-  "components/form/serverErrors.test.ts",
-  "components/form/serverErrors.ts",
-  "i18n/i18next.d.ts",
-  "lib/userAgent.test.ts",
-  "lib/userAgent.ts",
-  "main.tsx",
+const SHIMS = [
+  "lib/format.ts",
+  "lib/webauthn.ts",
   "services/api/_lib/unwrap.ts",
-  "services/api/debug.ts",
-  "test/axe.ts",
+  "services/api/stepUp.ts",
+  "services/api/types.ts",
+]
+
+const SHARED = [
+  "i18n/i18next.d.ts",
+  "main.tsx",
   "test/platformDrift.test.ts",
-  "test/pseudo.ts",
   "test/semanticColors.test.ts",
-  "test/setup.ts",
 ]
 
 const DIVERGED = [
@@ -81,19 +78,15 @@ const DIVERGED = [
   "lib/branding/loginPageContent.ts",
   "lib/constants/dropdownOptions.ts",
   "lib/constants/index.ts",
-  "lib/format.test.ts",
-  "lib/format.ts",
   "lib/mfaMethods.ts",
   "lib/queryClient.ts",
   "lib/validations/index.ts",
-  "lib/webauthn.ts",
   "pages/login/LoginPage.tsx",
   "pages/logout/LogoutPage.tsx",
   "pages/no-access/NoAccessPage.tsx",
   "pages/not-found/NotFoundPage.tsx",
   "pages/service-unavailable/ServiceUnavailablePage.tsx",
   "pages/tenant-unavailable/TenantUnavailablePage.tsx",
-  "services/api/_lib/unwrap.test.ts",
   "services/api/auth/index.ts",
   "services/api/auth/types.ts",
   "services/api/client.csrf.test.ts",
@@ -102,11 +95,9 @@ const DIVERGED = [
   "services/api/errors.ts",
   "services/api/mfa/index.ts",
   "services/api/oauth/index.ts",
-  "services/api/stepUp.ts",
   "services/api/tenants/index.test.ts",
   "services/api/tenants/index.ts",
   "services/api/tenants/types.ts",
-  "services/api/types.ts",
   "services/index.ts",
   "test/a11y.test.tsx",
   "test/pseudoLocale.test.tsx",
@@ -119,10 +110,11 @@ const DIVERGED = [
 ]
 
 // May only go down (ARC-017).
-const DIVERGED_MAX = 82
+const DIVERGED_MAX = 76
 
 const here = resolve(process.cwd(), "src")
 const other = resolve(process.cwd(), "..", basename(process.cwd()) === "console" ? "identity" : "console", "src")
+const platform = resolve(process.cwd(), "..", "platform", "src")
 
 function files(root: string): Set<string> {
   return new Set(readdirSync(root, { recursive: true, withFileTypes: true })
@@ -138,7 +130,7 @@ const otherFiles = files(other)
 const samePath = [...files(here)].filter((path) => otherFiles.has(path))
 
 it("lists every same-path file exactly once", () => {
-  const listed = [...SHARED, ...DIVERGED]
+  const listed = [...SHIMS, ...SHARED, ...DIVERGED]
   expect(new Set(listed).size).toBe(listed.length)
   expect(samePath.filter((path) => !listed.includes(path)).sort()).toEqual([])
 })
@@ -150,4 +142,17 @@ it("keeps the shared files identical in both apps", () => {
 it("drops a diverged entry once it converges or goes away", () => {
   expect(DIVERGED.filter((path) => !samePath.includes(path) || same(path))).toEqual([])
   expect(DIVERGED.length).toBeLessThanOrEqual(DIVERGED_MAX)
+})
+
+// Comments, then only `export … from "@maintainerd/auth-platform/…"` lines.
+const SHIM = /^(\/\/[^\n]*\n)*(export (type )?(\*|\{[^}]*\}) from ['"]@maintainerd\/auth-platform\/[\w/]+['"]\n)+$/
+
+it("keeps the shims to re-exports of the package", () => {
+  expect(SHIMS.filter((path) => !samePath.includes(path) || !SHIM.test(readFileSync(join(here, path), "utf8")))).toEqual([])
+})
+
+it("never copies a package file into the app", () => {
+  const ours = [...files(here)].map((path) => readFileSync(join(here, path)))
+  const copies = [...files(platform)].filter((path) => ours.some((body) => body.equals(readFileSync(join(platform, path)))))
+  expect(copies).toEqual([])
 })

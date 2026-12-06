@@ -1,7 +1,8 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { AxiosError, type AxiosAdapter } from 'axios'
 import { post, STEP_UP_CANCELLED, isSilentError } from './client'
-import { registerStepUpHandler, StepUpCancelledError } from './stepUp'
+import { registerStepUpHandler } from './stepUp'
+import { StepUpCancelledError } from './errors'
 
 // A management API whose writes need an elevated session. The elevation lives
 // in the httpOnly session cookie the step-up verify sets (UIX-114), so here it

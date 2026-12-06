@@ -13,10 +13,10 @@
  */
 import { describe, expect, it } from 'vitest'
 import { render, screen } from '@testing-library/react'
-import { FormInputField } from './FormInputField'
+import { FormInputField } from '@maintainerd/auth-platform/components/form/FormInputField'
 import { FormPasswordField } from './FormPasswordField'
 import { FormTextareaField } from './FormTextareaField'
-import { FormSelectField } from './FormSelectField'
+import { FormSelectField } from '@maintainerd/auth-platform/components/form/FormSelectField'
 import { FormDateField } from './FormDateField'
 import { FormEmailField } from '@/components/inputs/FormEmailField'
 import { FormPhoneField } from '@/components/inputs/FormPhoneField'

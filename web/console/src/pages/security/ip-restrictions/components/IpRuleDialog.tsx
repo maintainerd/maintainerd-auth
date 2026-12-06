@@ -16,8 +16,8 @@ import {
   DialogTitle,
   Button,
 } from '@maintainerd/maintainerd-ui'
-import { FormInputField } from '@/components/form/FormInputField'
-import { FormSelectField } from '@/components/form/FormSelectField'
+import { FormInputField } from '@maintainerd/auth-platform/components/form/FormInputField'
+import { FormSelectField } from '@maintainerd/auth-platform/components/form/FormSelectField'
 import type { IpRestrictionRule } from '@/services/api/ip-restriction-rules/types'
 import { isIpOrCidr } from '@/lib/ip'
 import { lazyT } from '@/i18n'

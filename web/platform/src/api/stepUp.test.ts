@@ -19,6 +19,6 @@ describe('step-up bridge', () => {
 
   it('rejects when no dialog is mounted', async () => {
     unregister()
-    await expect(requestStepUp()).rejects.toThrow(/not available/)
+    await expect(requestStepUp()).rejects.toThrow("Step-up authentication is not available")
   })
 })

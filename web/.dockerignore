@@ -1,0 +1,8 @@
+# Build context of the apps' Dockerfile.local files (ARC-017): the web/
+# workspace. Dependencies and output are rebuilt in the image, never copied.
+**/node_modules
+**/dist
+**/coverage
+**/.env*
+**/*.log
+e2e

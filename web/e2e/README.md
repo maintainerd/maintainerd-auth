@@ -36,7 +36,7 @@ defaults `127.0.0.1:5432`, user/password/database `maintainerd`, and
 
 ```bash
 cd web/e2e
-npm ci && npm ci --prefix ../console && npm ci --prefix ../identity
+npm ci && npm ci --prefix ..     # the web/ workspace: both SPAs and web/platform
 npx playwright install chromium
 npm run stack:build          # both SPAs + the binary, into .stack/
 npx playwright test          # starts the binary and the TLS edge itself

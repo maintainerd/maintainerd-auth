@@ -7,7 +7,7 @@ import { Button, ListSkeleton } from '@maintainerd/maintainerd-ui'
 import { ListingItemCard, ListingItemMeta } from '@/components/details'
 import { useToast } from '@/hooks/useToast'
 import { formatDateTime } from '@/lib/format'
-import { formatUserAgent } from '@/lib/userAgent'
+import { formatUserAgent } from '@maintainerd/auth-platform/lib/userAgent'
 import { useRevokeTrustedDevice, useTrustedDevices } from '@/hooks/useAccount'
 import type { TrustedDevice } from '@/services/api/account'
 

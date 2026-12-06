@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (row 19 done and raw-SQL growth frozen; row 1 `users` projection gone (ADR-0005 unit A); oauth transactions in ctx, no `WithTx` (unit C, part 1); rows 1 (other tables)–18, 20–21 left) |
+| Status | 🟨 Partial (row 19 done and raw-SQL growth frozen; row 1 `users` projection gone (ADR-0005 unit A); oauth transactions in ctx, no `WithTx` (unit C, part 1); iam and mfa likewise (unit C, part 2); rows 1 (other tables)–18, 20–21 left) |
 | Type | Architecture · Security-relevant design · Tech debt |
 | Severity | High |
 | Confidence | Confirmed |
@@ -125,3 +125,18 @@ ADR-0005 unit C, part 1 (branch `arc-c-oauth-tx`): the `oauth` domain and the `u
 Counts: `WithTx` methods 210 -> 179; adapter lines in `internal/app/adapters_*.go` 3,237 -> 3,172; ports in a `deps.go` that mention `*gorm.DB` lose the five oauth entries.
 
 Left for later unit C parts: oauth still declares its shadow projections (row 4) and raw SQL (rows 11, 15, 20); `resolveRequestedAudience(s.db, ...)` and the registration's IdP lookup still query foreign tables; iam, tenant, client, idp, mfa, invite, federation, event, webhook and branding are not migrated.
+
+## Fix 2026-12-06
+
+ADR-0005 unit C, part 2 (branch `arc-c-iam-mfa-tx`): the `iam` and `mfa` domains, and the `authn` -> `iam` and `setup` -> `iam` uses, move to transactions in the context.
+
+- `internal/iam`: the nine repositories (`api`, `permission`, `policy`, `policy_version_history`, `role`, `role_permission`, `role_policy`, `service`, `service_policy`) reach the database through `r.Conn(ctx)` / `database.Conn(ctx, r.db)` and lose `WithTx`. The three ports in `deps.go` (`ClientRepository`, `TenantRepository`, `UserRepository`) lose `WithTx` and leave the `TestPortsDoNotMentionGorm` allow-list.
+- The 25 iam transactions (api x4, permission x4, policy x4, role x7 including attach/detach policy, service x6) use `database.RunInTx`. Only the calls that were bound to the transaction before receive the transaction ctx; the actor-authority checks (`assertNoPrivilegeEscalation`, `assertPolicyWithinActorAuthority`, `assertAttachedPolicyWithinActorAuthority`) keep the outer ctx as before. `event.Service.Emit` still takes a `*gorm.DB`; it gets `database.Conn(txCtx, s.db)` until the event domain moves.
+- `internal/app/adapters_iam.go`: the three adapters lose `WithTx` (the escalation guard's `EffectivePermissions` already reads through `Conn`). `internal/app/adapters_authn_role.go`: `authn.RoleRepository` loses `WithTx`; the adapter keeps only the two calls authn makes (`FindPaginated`, `FindByNameAndTenantID`) and drops nine unused forwarding methods. Registration passes the transaction ctx to `findDefaultRole`.
+- `internal/setup`: the five setup transactions that touch iam repositories (`CreateAdmin`, the control-policy registration, and three provisioning steps) use `database.RunInTx`; the iam calls take the transaction ctx, and the user, tenant and client repositories in them keep `WithTx(tx)` with `tx := database.Conn(txCtx, s.db)` until those domains move.
+- `internal/mfa`: the six repositories use `Conn`; `WithTx` is gone from the four repository interfaces that had it and from the `mfa.UserRepository` port (and `internal/app/adapters_mfa.go`). mfa opens no transaction of its own, so nothing else changes.
+- Tests: `internal/iam/repository_conn_tx_test.go` (`TestRepositoriesJoinRunInTxTransaction`); iam, mfa, setup and authn mocks and repository tests drop their `WithTx` cases.
+
+Counts: `WithTx` methods 179 -> 143; adapter lines in `internal/app/adapters_*.go` 3,172 -> 3,105; the `*gorm.DB` port allow-list loses `authn.RoleRepository`, `iam.ClientRepository`, `iam.TenantRepository`, `iam.UserRepository` and `mfa.UserRepository`.
+
+Left for later unit C parts: tenant (its `UnitOfWork`, `TenantSeeder` and `UserProvisioner` still pass a `*gorm.DB`), client, idp, invite, federation, event, webhook, branding and the user domain's own `WithTx`. `setup` still reaches iam through its repositories rather than the iam services.

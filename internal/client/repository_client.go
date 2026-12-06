@@ -49,7 +49,6 @@ type ClientRepository interface {
 	DeleteByUUID(ctx context.Context, uuid any) error
 	DeleteByID(ctx context.Context, id any) error
 	Paginate(ctx context.Context, conditions map[string]any, page int, limit int, preloads ...string) (*PaginationResult[Client], error)
-	WithTx(tx *gorm.DB) ClientRepository
 	FindByUUIDAndTenantID(ctx context.Context, clientUUID uuid.UUID, tenantID int64) (*Client, error)
 	// FindByUUIDAndTenantIDForUpdate is FindByUUIDAndTenantID holding the row
 	// lock (SELECT ... FOR UPDATE) for the rest of the transaction.
@@ -80,14 +79,8 @@ func NewClientRepository(db *gorm.DB) ClientRepository {
 	}
 }
 
-func (r *clientRepository) WithTx(tx *gorm.DB) ClientRepository {
-	return &clientRepository{
-		BaseRepository: r.BaseRepository.WithTx(tx),
-	}
-}
-
 func (r *clientRepository) FindByUUIDAndTenantID(ctx context.Context, clientUUID uuid.UUID, tenantID int64) (*Client, error) {
-	return r.findByUUIDAndTenantID(r.DB().WithContext(ctx), clientUUID, tenantID)
+	return r.findByUUIDAndTenantID(r.Conn(ctx), clientUUID, tenantID)
 }
 
 // FindByUUIDAndTenantIDForUpdate locks the client row, so read-modify-write
@@ -95,7 +88,7 @@ func (r *clientRepository) FindByUUIDAndTenantID(ctx context.Context, clientUUID
 // updated_at check cannot pass twice, and a whole-row Save cannot write back a
 // secret a concurrent rotation just replaced (TEN-015).
 func (r *clientRepository) FindByUUIDAndTenantIDForUpdate(ctx context.Context, clientUUID uuid.UUID, tenantID int64) (*Client, error) {
-	return r.findByUUIDAndTenantID(r.DB().WithContext(ctx).Clauses(clause.Locking{Strength: "UPDATE", Table: clause.Table{Name: clause.CurrentTable}}), clientUUID, tenantID)
+	return r.findByUUIDAndTenantID(r.Conn(ctx).Clauses(clause.Locking{Strength: "UPDATE", Table: clause.Table{Name: clause.CurrentTable}}), clientUUID, tenantID)
 }
 
 func (r *clientRepository) findByUUIDAndTenantID(db *gorm.DB, clientUUID uuid.UUID, tenantID int64) (*Client, error) {
@@ -120,7 +113,7 @@ func (r *clientRepository) findByUUIDAndTenantID(db *gorm.DB, clientUUID uuid.UU
 
 func (r *clientRepository) FindByNameAndIdentityProvider(ctx context.Context, name string, identityProviderID int64, tenantID int64) (*Client, error) {
 	var client Client
-	query := r.DB().WithContext(ctx).Where("clients.name = ?", name).Scopes(database.TenantScopeOn("clients", tenantID))
+	query := r.Conn(ctx).Where("clients.name = ?", name).Scopes(database.TenantScopeOn("clients", tenantID))
 	if identityProviderID > 0 {
 		query = query.
 			Joins("JOIN client_identity_providers ON client_identity_providers.client_id = clients.client_id").
@@ -142,7 +135,7 @@ func (r *clientRepository) FindByNameAndIdentityProvider(ctx context.Context, na
 // identifier string, preloading its tenant and enabled provider connections.
 func (r *clientRepository) FindByIdentifier(ctx context.Context, identifier string) (*Client, error) {
 	var client Client
-	err := r.DB().WithContext(ctx).
+	err := r.Conn(ctx).
 		Where("identifier = ? AND status = ?", identifier, shared.StatusActive).
 		Preload("Tenant").
 		Preload("ConnectedProviders", "enabled = ?", true).
@@ -164,7 +157,7 @@ func (r *clientRepository) FindByIdentifier(ctx context.Context, identifier stri
 // re-point anything still holding the old client_id at a different client.
 func (r *clientRepository) ExistsByIdentifier(ctx context.Context, identifier string) (bool, error) {
 	var count int64
-	err := r.DB().WithContext(ctx).Unscoped().
+	err := r.Conn(ctx).Unscoped().
 		Model(&Client{}).
 		Where("identifier = ?", identifier).
 		Count(&count).Error
@@ -176,7 +169,7 @@ func (r *clientRepository) ExistsByIdentifier(ctx context.Context, identifier st
 
 func (r *clientRepository) FindByClientID(ctx context.Context, clientID string, tenantID int64) (*Client, error) {
 	var client Client
-	err := r.DB().WithContext(ctx).Where("client_id = ?", clientID).Scopes(database.TenantScope(tenantID)).First(&client).Error
+	err := r.Conn(ctx).Where("client_id = ?", clientID).Scopes(database.TenantScope(tenantID)).First(&client).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, nil
@@ -188,7 +181,7 @@ func (r *clientRepository) FindByClientID(ctx context.Context, clientID string, 
 
 func (r *clientRepository) FindAllByTenantID(ctx context.Context, tenantID int64) ([]Client, error) {
 	var clients []Client
-	err := r.DB().WithContext(ctx).
+	err := r.Conn(ctx).
 		Scopes(database.TenantScopeOn("clients", tenantID)).
 		Find(&clients).Error
 	return clients, err
@@ -199,7 +192,7 @@ func (r *clientRepository) FindAllByTenantID(ctx context.Context, tenantID int64
 // auth-console SPA used to bootstrap the management surface on port 8080.
 func (r *clientRepository) FindSystem(ctx context.Context) (*Client, error) {
 	var client Client
-	err := r.DB().WithContext(ctx).
+	err := r.Conn(ctx).
 		Joins("JOIN tenants ON tenants.tenant_id = clients.tenant_id").
 		Where("clients.is_system = ? AND clients.status = ?", true, shared.StatusActive).
 		Where("clients.name = ?", shared.SystemClientNameAuthConsole).
@@ -231,7 +224,7 @@ func (r *clientRepository) FindSystemByTenantIdentifier(ctx context.Context, ten
 // tenantIdentifier argument now carries the tenant name.
 func (r *clientRepository) FindSystemByTenantIdentifierAndName(ctx context.Context, tenantIdentifier, name string) (*Client, error) {
 	var client Client
-	err := r.DB().WithContext(ctx).
+	err := r.Conn(ctx).
 		Joins("JOIN tenants ON tenants.tenant_id = clients.tenant_id").
 		Where("clients.is_system = ? AND clients.status = ?", true, shared.StatusActive).
 		Where("clients.name = ?", name).
@@ -255,7 +248,7 @@ func (r *clientRepository) FindSystemByTenantIdentifierAndName(ctx context.Conte
 // tenant, regardless of which identity provider it is attached to.
 func (r *clientRepository) FindByNameAndTenantID(ctx context.Context, name string, tenantID int64) (*Client, error) {
 	var client Client
-	err := r.DB().WithContext(ctx).
+	err := r.Conn(ctx).
 		Where("name = ?", name).Scopes(database.TenantScope(tenantID)).
 		Preload("Tenant").
 		// Callers create user identities against this client, and an identity
@@ -276,7 +269,7 @@ func (r *clientRepository) FindByNameAndTenantID(ctx context.Context, name strin
 
 func (r *clientRepository) FindDefaultByTenantID(ctx context.Context, tenantID int64) (*Client, error) {
 	var client Client
-	err := r.DB().WithContext(ctx).
+	err := r.Conn(ctx).
 		Where("is_default = true AND status = ?", shared.StatusActive).Scopes(database.TenantScope(tenantID)).
 		Preload("Tenant").
 		Preload("ConnectedProviders", "enabled = ?", true).
@@ -295,7 +288,7 @@ func (r *clientRepository) FindDefaultByTenantID(ctx context.Context, tenantID i
 }
 
 func (r *clientRepository) FindPaginated(ctx context.Context, filter ClientRepositoryGetFilter) (*PaginationResult[Client], error) {
-	query := r.DB().WithContext(ctx).Model(&Client{}).Scopes(database.TenantScopeOn("clients", filter.TenantID))
+	query := r.Conn(ctx).Model(&Client{}).Scopes(database.TenantScopeOn("clients", filter.TenantID))
 
 	// Filters with LIKE
 	query = database.ApplyILike(query, "clients.name", filter.Name)
@@ -335,7 +328,7 @@ func (r *clientRepository) FindPaginated(ctx context.Context, filter ClientRepos
 }
 
 func (r *clientRepository) SetStatusByUUID(ctx context.Context, clientUUID uuid.UUID, tenantID int64, status string) error {
-	return r.DB().WithContext(ctx).Model(&Client{}).
+	return r.Conn(ctx).Model(&Client{}).
 		Where("client_uuid = ?", clientUUID).Scopes(database.TenantScope(tenantID)).
 		Update("status", status).Error
 }
@@ -343,7 +336,7 @@ func (r *clientRepository) SetStatusByUUID(ctx context.Context, clientUUID uuid.
 func (r *clientRepository) FindByClientIDAndIdentityProvider(ctx context.Context, clientID, identityProviderIdentifier string) (*Client, error) {
 	var client Client
 
-	query := r.DB().WithContext(ctx).
+	query := r.Conn(ctx).
 		Where("clients.identifier = ?", clientID).
 		Where("clients.status = ?", shared.StatusActive).
 		Preload("Tenant").
@@ -370,7 +363,7 @@ func (r *clientRepository) FindByClientIDAndIdentityProvider(ctx context.Context
 }
 
 func (r *clientRepository) DeleteByUUIDAndTenantID(ctx context.Context, clientUUID uuid.UUID, tenantID int64) error {
-	result := r.DB().WithContext(ctx).Where("client_uuid = ?", clientUUID).Scopes(database.TenantScope(tenantID)).Delete(&Client{})
+	result := r.Conn(ctx).Where("client_uuid = ?", clientUUID).Scopes(database.TenantScope(tenantID)).Delete(&Client{})
 	if result.Error != nil {
 		return result.Error
 	}

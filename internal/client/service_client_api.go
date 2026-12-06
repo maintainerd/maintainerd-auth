@@ -7,10 +7,10 @@ import (
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
-	"gorm.io/gorm"
 )
 
 // Get APIs assigned to auth client
@@ -85,16 +85,12 @@ func (s *clientService) AddClientAPIs(ctx context.Context, tenantID int64, Clien
 		attribute.Int64("tenant.id", tenantID),
 	)
 
-	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		txClientRepo := s.clientRepo.WithTx(tx)
-		txClientAPIRepo := s.clientAPIRepo.WithTx(tx)
-		apiRepo := s.apiRepo.WithTx(tx)
-
-		if _, err := s.requireActorTenantAccess(ctx, tx, actorUserUUID, tenantID); err != nil {
+	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
+		if _, err := s.requireActorTenantAccess(txCtx, actorUserUUID, tenantID); err != nil {
 			return err
 		}
 
-		Client, err := txClientRepo.FindByUUIDAndTenantID(ctx, ClientUUID, tenantID)
+		Client, err := s.clientRepo.FindByUUIDAndTenantID(txCtx, ClientUUID, tenantID)
 		if err != nil {
 			return err
 		}
@@ -105,7 +101,7 @@ func (s *clientService) AddClientAPIs(ctx context.Context, tenantID int64, Clien
 		// Process each API UUID
 		for _, apiUUID := range apiUUIDs {
 			// Get API
-			api, err := apiRepo.FindByUUID(ctx, apiUUID)
+			api, err := s.apiRepo.FindByUUID(txCtx, apiUUID)
 			if err != nil {
 				return err
 			}
@@ -117,7 +113,7 @@ func (s *clientService) AddClientAPIs(ctx context.Context, tenantID int64, Clien
 			}
 
 			// Check if relationship already exists
-			existing, err := txClientAPIRepo.FindByClientAndAPI(ctx, Client.ClientID, api.APIID)
+			existing, err := s.clientAPIRepo.FindByClientAndAPI(txCtx, Client.ClientID, api.APIID)
 			if err != nil {
 				return err
 			}
@@ -132,7 +128,7 @@ func (s *clientService) AddClientAPIs(ctx context.Context, tenantID int64, Clien
 				APIID:         api.APIID,
 			}
 
-			_, err = txClientAPIRepo.Create(ctx, ClientAPI)
+			_, err = s.clientAPIRepo.Create(txCtx, ClientAPI)
 			if err != nil {
 				// Check if it's a unique constraint violation
 				if strings.Contains(err.Error(), "uq_client_apis_client_api") {
@@ -142,6 +138,7 @@ func (s *clientService) AddClientAPIs(ctx context.Context, tenantID int64, Clien
 			}
 		}
 
+		s.record(txCtx, tenantID, "add_apis", "client", ClientUUID, auditlog.Change{After: map[string]any{"api_ids": apiUUIDs}})
 		return nil
 	})
 	if err != nil {
@@ -150,7 +147,6 @@ func (s *clientService) AddClientAPIs(ctx context.Context, tenantID int64, Clien
 		return err
 	}
 	span.SetStatus(codes.Ok, "")
-	s.record(ctx, tenantID, "add_apis", "client", ClientUUID, auditlog.Change{After: map[string]any{"api_ids": apiUUIDs}})
 	return nil
 }
 
@@ -164,15 +160,12 @@ func (s *clientService) RemoveClientAPI(ctx context.Context, tenantID int64, Cli
 		attribute.String("api.uuid", apiUUID.String()),
 	)
 
-	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		txClientRepo := s.clientRepo.WithTx(tx)
-		txClientAPIRepo := s.clientAPIRepo.WithTx(tx)
-
-		if _, err := s.requireActorTenantAccess(ctx, tx, actorUserUUID, tenantID); err != nil {
+	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
+		if _, err := s.requireActorTenantAccess(txCtx, actorUserUUID, tenantID); err != nil {
 			return err
 		}
 
-		Client, err := txClientRepo.FindByUUIDAndTenantID(ctx, ClientUUID, tenantID)
+		Client, err := s.clientRepo.FindByUUIDAndTenantID(txCtx, ClientUUID, tenantID)
 		if err != nil {
 			return err
 		}
@@ -181,11 +174,12 @@ func (s *clientService) RemoveClientAPI(ctx context.Context, tenantID int64, Cli
 		}
 
 		// Remove the API relationship (this will cascade delete permissions)
-		err = txClientAPIRepo.RemoveByClientUUIDAndAPIUUID(ctx, ClientUUID, apiUUID)
+		err = s.clientAPIRepo.RemoveByClientUUIDAndAPIUUID(txCtx, ClientUUID, apiUUID)
 		if err != nil {
 			return err
 		}
 
+		s.record(txCtx, tenantID, "remove_api", "client", ClientUUID, auditlog.Change{After: map[string]any{"api_id": apiUUID.String()}})
 		return nil
 	})
 	if err != nil {
@@ -194,7 +188,6 @@ func (s *clientService) RemoveClientAPI(ctx context.Context, tenantID int64, Cli
 		return err
 	}
 	span.SetStatus(codes.Ok, "")
-	s.record(ctx, tenantID, "remove_api", "client", ClientUUID, auditlog.Change{After: map[string]any{"api_id": apiUUID.String()}})
 	return nil
 }
 
@@ -261,18 +254,13 @@ func (s *clientService) AddClientAPIPermissions(ctx context.Context, tenantID in
 		attribute.String("api.uuid", apiUUID.String()),
 	)
 
-	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		txClientRepo := s.clientRepo.WithTx(tx)
-		txClientAPIRepo := s.clientAPIRepo.WithTx(tx)
-		txClientPermissionRepo := s.clientPermissionRepo.WithTx(tx)
-		permissionRepo := s.permissionRepo.WithTx(tx)
-
-		actorID, err := s.requireActorTenantAccess(ctx, tx, actorUserUUID, tenantID)
+	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
+		actorID, err := s.requireActorTenantAccess(txCtx, actorUserUUID, tenantID)
 		if err != nil {
 			return err
 		}
 
-		Client, err := txClientRepo.FindByUUIDAndTenantID(ctx, ClientUUID, tenantID)
+		Client, err := s.clientRepo.FindByUUIDAndTenantID(txCtx, ClientUUID, tenantID)
 		if err != nil {
 			return err
 		}
@@ -281,7 +269,7 @@ func (s *clientService) AddClientAPIPermissions(ctx context.Context, tenantID in
 		}
 
 		// Get auth client API relationship
-		ClientAPI, err := txClientAPIRepo.FindByClientUUIDAndAPIUUID(ctx, ClientUUID, apiUUID)
+		ClientAPI, err := s.clientAPIRepo.FindByClientUUIDAndAPIUUID(txCtx, ClientUUID, apiUUID)
 		if err != nil {
 			return err
 		}
@@ -296,7 +284,7 @@ func (s *clientService) AddClientAPIPermissions(ctx context.Context, tenantID in
 		granting := make([]shared.PermissionRef, 0, len(permissionUUIDs))
 		for _, permissionUUID := range permissionUUIDs {
 			// Get permission
-			permission, err := permissionRepo.FindByUUID(ctx, permissionUUID)
+			permission, err := s.permissionRepo.FindByUUID(txCtx, permissionUUID)
 			if err != nil {
 				return err
 			}
@@ -312,7 +300,7 @@ func (s *clientService) AddClientAPIPermissions(ctx context.Context, tenantID in
 			}
 
 			// Check if relationship already exists
-			existing, err := txClientPermissionRepo.FindByClientAPIAndPermission(ctx, ClientAPI.ClientAPIID, permission.PermissionID)
+			existing, err := s.clientPermissionRepo.FindByClientAPIAndPermission(txCtx, ClientAPI.ClientAPIID, permission.PermissionID)
 			if err != nil {
 				return err
 			}
@@ -324,7 +312,7 @@ func (s *clientService) AddClientAPIPermissions(ctx context.Context, tenantID in
 			granting = append(granting, shared.PermissionRef{ID: permission.PermissionID, Name: permission.Name})
 		}
 
-		if err := s.assertClientGrantWithinActorAuthority(ctx, tx, actorID, tenantID, granting); err != nil {
+		if err := s.assertClientGrantWithinActorAuthority(txCtx, actorID, tenantID, granting); err != nil {
 			return err
 		}
 
@@ -336,7 +324,7 @@ func (s *clientService) AddClientAPIPermissions(ctx context.Context, tenantID in
 				PermissionID:         permission.PermissionID,
 			}
 
-			if _, err := txClientPermissionRepo.Create(ctx, ClientPermission); err != nil {
+			if _, err := s.clientPermissionRepo.Create(txCtx, ClientPermission); err != nil {
 				// Check if it's a unique constraint violation
 				if strings.Contains(err.Error(), "uq_client_permissions_client_permission") {
 					return apperror.NewConflict("permission already assigned to auth client API: " + permissionUUIDs[i].String())
@@ -345,6 +333,7 @@ func (s *clientService) AddClientAPIPermissions(ctx context.Context, tenantID in
 			}
 		}
 
+		s.record(txCtx, tenantID, "add_api_permissions", "client", ClientUUID, auditlog.Change{After: map[string]any{"api_id": apiUUID.String(), "permission_ids": permissionUUIDs}})
 		return nil
 	})
 	if err != nil {
@@ -353,7 +342,6 @@ func (s *clientService) AddClientAPIPermissions(ctx context.Context, tenantID in
 		return err
 	}
 	span.SetStatus(codes.Ok, "")
-	s.record(ctx, tenantID, "add_api_permissions", "client", ClientUUID, auditlog.Change{After: map[string]any{"api_id": apiUUID.String(), "permission_ids": permissionUUIDs}})
 	return nil
 }
 
@@ -368,17 +356,12 @@ func (s *clientService) RemoveClientAPIPermission(ctx context.Context, tenantID 
 		attribute.String("permission.uuid", permissionUUID.String()),
 	)
 
-	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		txClientRepo := s.clientRepo.WithTx(tx)
-		txClientAPIRepo := s.clientAPIRepo.WithTx(tx)
-		txClientPermissionRepo := s.clientPermissionRepo.WithTx(tx)
-		permissionRepo := s.permissionRepo.WithTx(tx)
-
-		if _, err := s.requireActorTenantAccess(ctx, tx, actorUserUUID, tenantID); err != nil {
+	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
+		if _, err := s.requireActorTenantAccess(txCtx, actorUserUUID, tenantID); err != nil {
 			return err
 		}
 
-		Client, err := txClientRepo.FindByUUIDAndTenantID(ctx, ClientUUID, tenantID)
+		Client, err := s.clientRepo.FindByUUIDAndTenantID(txCtx, ClientUUID, tenantID)
 		if err != nil {
 			return err
 		}
@@ -387,7 +370,7 @@ func (s *clientService) RemoveClientAPIPermission(ctx context.Context, tenantID 
 		}
 
 		// Get auth client API relationship
-		ClientAPI, err := txClientAPIRepo.FindByClientUUIDAndAPIUUID(ctx, ClientUUID, apiUUID)
+		ClientAPI, err := s.clientAPIRepo.FindByClientUUIDAndAPIUUID(txCtx, ClientUUID, apiUUID)
 		if err != nil {
 			return err
 		}
@@ -396,7 +379,7 @@ func (s *clientService) RemoveClientAPIPermission(ctx context.Context, tenantID 
 		}
 
 		// Get permission
-		permission, err := permissionRepo.FindByUUID(ctx, permissionUUID)
+		permission, err := s.permissionRepo.FindByUUID(txCtx, permissionUUID)
 		if err != nil {
 			return err
 		}
@@ -411,11 +394,12 @@ func (s *clientService) RemoveClientAPIPermission(ctx context.Context, tenantID 
 		}
 
 		// Remove the permission relationship
-		err = txClientPermissionRepo.RemoveByClientAPIAndPermission(ctx, ClientAPI.ClientAPIID, permission.PermissionID)
+		err = s.clientPermissionRepo.RemoveByClientAPIAndPermission(txCtx, ClientAPI.ClientAPIID, permission.PermissionID)
 		if err != nil {
 			return err
 		}
 
+		s.record(txCtx, tenantID, "remove_api_permission", "client", ClientUUID, auditlog.Change{After: map[string]any{"api_id": apiUUID.String(), "permission_id": permissionUUID.String()}})
 		return nil
 	})
 	if err != nil {
@@ -424,6 +408,5 @@ func (s *clientService) RemoveClientAPIPermission(ctx context.Context, tenantID 
 		return err
 	}
 	span.SetStatus(codes.Ok, "")
-	s.record(ctx, tenantID, "remove_api_permission", "client", ClientUUID, auditlog.Change{After: map[string]any{"api_id": apiUUID.String(), "permission_id": permissionUUID.String()}})
 	return nil
 }

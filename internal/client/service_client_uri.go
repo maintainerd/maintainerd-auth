@@ -9,12 +9,12 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/authevent"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
-	"gorm.io/gorm"
 )
 
 func (s *clientService) CreateURI(ctx context.Context, ClientUUID uuid.UUID, tenantID int64, uri string, uriType string, actorUserUUID uuid.UUID) (*ClientServiceDataResult, error) {
@@ -29,26 +29,22 @@ func (s *clientService) CreateURI(ctx context.Context, ClientUUID uuid.UUID, ten
 	var createdURI *ClientURI
 	var capturedActorID int64
 
-	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		txClientRepo := s.clientRepo.WithTx(tx)
-		txURIRepo := s.clientURIRepo.WithTx(tx)
-		txUserRepo := s.userRepo.WithTx(tx)
-
+	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
 		// Find the auth client by UUID and tenant
-		Client, err := txClientRepo.FindByUUIDAndTenantID(ctx, ClientUUID, tenantID)
+		Client, err := s.clientRepo.FindByUUIDAndTenantID(txCtx, ClientUUID, tenantID)
 		if err != nil || Client == nil {
 			return apperror.NewNotFound("auth client")
 		}
 
 		// Get actor user with tenant info
-		actorUser, err := txUserRepo.FindByUUID(ctx, actorUserUUID, "UserIdentities.Tenant")
+		actorUser, err := s.userRepo.FindByUUID(txCtx, actorUserUUID, "UserIdentities.Tenant")
 		if err != nil || actorUser == nil {
 			return apperror.NewNotFoundWithReason("actor user not found")
 		}
 		// The actor must hold an identity in this tenant. Loading the actor only to
 		// stamp an audit id left the middleware-supplied tenant as the sole trust
 		// boundary on these mutations.
-		if err := validateActorTenant(ctx, actorUser, &Tenant{TenantID: tenantID}); err != nil {
+		if err := validateActorTenant(txCtx, actorUser, &Tenant{TenantID: tenantID}); err != nil {
 			return err
 		}
 		capturedActorID = actorUser.UserID
@@ -70,19 +66,23 @@ func (s *clientService) CreateURI(ctx context.Context, ClientUUID uuid.UUID, ten
 			Type:     uriType,
 		}
 
-		createdURI, err = txURIRepo.CreateOrUpdate(ctx, newURI)
+		createdURI, err = s.clientURIRepo.CreateOrUpdate(txCtx, newURI)
 		if err != nil {
 			return err
 		}
 
 		// Find the auth client updated with the new URI
-		ClientCreated, err := txClientRepo.FindByUUIDAndTenantID(ctx, ClientUUID, tenantID)
+		ClientCreated, err := s.clientRepo.FindByUUIDAndTenantID(txCtx, ClientUUID, tenantID)
 		if err != nil || ClientCreated == nil {
 			return apperror.NewNotFoundWithReason("auth client not found")
 		}
 
 		createdClient = ClientCreated
 
+		s.record(txCtx, tenantID, "create", "client_uri", createdURI.ClientURIUUID, auditlog.Change{After: ClientURIResponseDTO{
+			ClientURIUUID: createdURI.ClientURIUUID, URI: createdURI.URI, Type: createdURI.Type,
+			CreatedAt: createdURI.CreatedAt, UpdatedAt: createdURI.UpdatedAt,
+		}})
 		return nil
 	})
 
@@ -104,10 +104,6 @@ func (s *clientService) CreateURI(ctx context.Context, ClientUUID uuid.UUID, ten
 		Result:      authevent.AuthEventResultSuccess,
 		Description: ptr.Ptr(fmt.Sprintf("URI added to client: %s (%s)", uri, uriType)),
 	})
-	s.record(ctx, tenantID, "create", "client_uri", createdURI.ClientURIUUID, auditlog.Change{After: ClientURIResponseDTO{
-		ClientURIUUID: createdURI.ClientURIUUID, URI: createdURI.URI, Type: createdURI.Type,
-		CreatedAt: createdURI.CreatedAt, UpdatedAt: createdURI.UpdatedAt,
-	}})
 	return ToClientServiceDataResult(createdClient), nil
 }
 
@@ -156,26 +152,23 @@ func (s *clientService) UpdateURI(ctx context.Context, ClientUUID uuid.UUID, ten
 	var updatedClient *Client
 	var capturedActorID int64
 
-	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		txClientRepo := s.clientRepo.WithTx(tx)
-		txURIRepo := s.clientURIRepo.WithTx(tx)
-		txUserRepo := s.userRepo.WithTx(tx)
-
+	var result *ClientServiceDataResult
+	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
 		// Find the auth client by UUID and tenant
-		Client, err := txClientRepo.FindByUUIDAndTenantID(ctx, ClientUUID, tenantID)
+		Client, err := s.clientRepo.FindByUUIDAndTenantID(txCtx, ClientUUID, tenantID)
 		if err != nil || Client == nil {
 			return apperror.NewNotFound("auth client")
 		}
 
 		// Get actor user with tenant info
-		actorUser, err := txUserRepo.FindByUUID(ctx, actorUserUUID, "UserIdentities.Tenant")
+		actorUser, err := s.userRepo.FindByUUID(txCtx, actorUserUUID, "UserIdentities.Tenant")
 		if err != nil || actorUser == nil {
 			return apperror.NewNotFoundWithReason("actor user not found")
 		}
 		// The actor must hold an identity in this tenant. Loading the actor only to
 		// stamp an audit id left the middleware-supplied tenant as the sole trust
 		// boundary on these mutations.
-		if err := validateActorTenant(ctx, actorUser, &Tenant{TenantID: tenantID}); err != nil {
+		if err := validateActorTenant(txCtx, actorUser, &Tenant{TenantID: tenantID}); err != nil {
 			return err
 		}
 		capturedActorID = actorUser.UserID
@@ -186,7 +179,7 @@ func (s *clientService) UpdateURI(ctx context.Context, ClientUUID uuid.UUID, ten
 		}
 
 		// Find the URI entry by UUID and tenant
-		existingURI, err := txURIRepo.FindByUUIDAndTenantID(ctx, ClientURIUUID.String(), tenantID)
+		existingURI, err := s.clientURIRepo.FindByUUIDAndTenantID(txCtx, ClientURIUUID.String(), tenantID)
 		if err != nil || existingURI == nil {
 			return apperror.NewNotFound("URI")
 		}
@@ -205,19 +198,29 @@ func (s *clientService) UpdateURI(ctx context.Context, ClientUUID uuid.UUID, ten
 		existingURI.Type = uriType
 
 		// Update
-		_, err = txURIRepo.CreateOrUpdate(ctx, existingURI)
+		_, err = s.clientURIRepo.CreateOrUpdate(txCtx, existingURI)
 		if err != nil {
 			return err
 		}
 
 		// Find the auth client updated with the new URI
-		ClientUpdated, err := txClientRepo.FindByUUIDAndTenantID(ctx, ClientUUID, tenantID)
+		ClientUpdated, err := s.clientRepo.FindByUUIDAndTenantID(txCtx, ClientUUID, tenantID)
 		if err != nil || ClientUpdated == nil {
 			return apperror.NewNotFoundWithReason("auth client not found")
 		}
 
 		updatedClient = ClientUpdated
 
+		result = ToClientServiceDataResult(updatedClient)
+		change := auditlog.Change{}
+		if result.ClientURIs != nil {
+			for _, u := range *result.ClientURIs {
+				if u.ClientURIUUID == ClientURIUUID {
+					change.After = ClientURIResponseDTO(u)
+				}
+			}
+		}
+		s.record(txCtx, tenantID, "update", "client_uri", ClientURIUUID, change)
 		return nil
 	})
 
@@ -239,16 +242,6 @@ func (s *clientService) UpdateURI(ctx context.Context, ClientUUID uuid.UUID, ten
 		Result:      authevent.AuthEventResultSuccess,
 		Description: ptr.Ptr(fmt.Sprintf("Client URI updated: %s (%s)", uri, uriType)),
 	})
-	result := ToClientServiceDataResult(updatedClient)
-	change := auditlog.Change{}
-	if result.ClientURIs != nil {
-		for _, u := range *result.ClientURIs {
-			if u.ClientURIUUID == ClientURIUUID {
-				change.After = ClientURIResponseDTO(u)
-			}
-		}
-	}
-	s.record(ctx, tenantID, "update", "client_uri", ClientURIUUID, change)
 	return result, nil
 }
 
@@ -263,26 +256,22 @@ func (s *clientService) DeleteURI(ctx context.Context, ClientUUID uuid.UUID, ten
 	var deletedClient *Client
 	var capturedActorID int64
 
-	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		txClientRepo := s.clientRepo.WithTx(tx)
-		txURIRepo := s.clientURIRepo.WithTx(tx)
-		txUserRepo := s.userRepo.WithTx(tx)
-
+	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
 		// Find the auth client by UUID and tenant
-		Client, err := txClientRepo.FindByUUIDAndTenantID(ctx, ClientUUID, tenantID)
+		Client, err := s.clientRepo.FindByUUIDAndTenantID(txCtx, ClientUUID, tenantID)
 		if err != nil || Client == nil {
 			return apperror.NewNotFound("auth client")
 		}
 
 		// Get actor user with tenant info
-		actorUser, err := txUserRepo.FindByUUID(ctx, actorUserUUID, "UserIdentities.Tenant")
+		actorUser, err := s.userRepo.FindByUUID(txCtx, actorUserUUID, "UserIdentities.Tenant")
 		if err != nil || actorUser == nil {
 			return apperror.NewNotFoundWithReason("actor user not found")
 		}
 		// The actor must hold an identity in this tenant. Loading the actor only to
 		// stamp an audit id left the middleware-supplied tenant as the sole trust
 		// boundary on these mutations.
-		if err := validateActorTenant(ctx, actorUser, &Tenant{TenantID: tenantID}); err != nil {
+		if err := validateActorTenant(txCtx, actorUser, &Tenant{TenantID: tenantID}); err != nil {
 			return err
 		}
 		capturedActorID = actorUser.UserID
@@ -297,7 +286,7 @@ func (s *clientService) DeleteURI(ctx context.Context, ClientUUID uuid.UUID, ten
 		}
 
 		// Find the URI entry by UUID and tenant
-		existingURI, err := txURIRepo.FindByUUIDAndTenantID(ctx, ClientURIUUID.String(), tenantID)
+		existingURI, err := s.clientURIRepo.FindByUUIDAndTenantID(txCtx, ClientURIUUID.String(), tenantID)
 		if err != nil || existingURI == nil {
 			return apperror.NewNotFound("URI")
 		}
@@ -308,12 +297,13 @@ func (s *clientService) DeleteURI(ctx context.Context, ClientUUID uuid.UUID, ten
 		}
 
 		// Delete the entry
-		if err := txURIRepo.DeleteByUUIDAndTenantID(ctx, ClientURIUUID.String(), tenantID); err != nil {
+		if err := s.clientURIRepo.DeleteByUUIDAndTenantID(txCtx, ClientURIUUID.String(), tenantID); err != nil {
 			return err
 		}
 
 		deletedClient = Client
 
+		s.record(txCtx, tenantID, "delete", "client_uri", ClientURIUUID, auditlog.Change{Before: map[string]any{"id": ClientURIUUID.String()}})
 		return nil
 	})
 
@@ -335,7 +325,6 @@ func (s *clientService) DeleteURI(ctx context.Context, ClientUUID uuid.UUID, ten
 		Result:      authevent.AuthEventResultSuccess,
 		Description: ptr.Ptr(fmt.Sprintf("Client URI deleted from client: %s", deletedClient.Name)),
 	})
-	s.record(ctx, tenantID, "delete", "client_uri", ClientURIUUID, auditlog.Change{Before: map[string]any{"id": ClientURIUUID.String()}})
 	return ToClientServiceDataResult(deletedClient), nil
 }
 
@@ -360,16 +349,13 @@ func (s *clientService) ReplaceURIs(ctx context.Context, ClientUUID uuid.UUID, t
 	var updatedClient *Client
 	var capturedActorID int64
 
-	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		txClientRepo := s.clientRepo.WithTx(tx)
-		txURIRepo := s.clientURIRepo.WithTx(tx)
-		txUserRepo := s.userRepo.WithTx(tx)
-
-		client, err := txClientRepo.FindByUUIDAndTenantID(ctx, ClientUUID, tenantID)
+	var result *ClientServiceDataResult
+	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
+		client, err := s.clientRepo.FindByUUIDAndTenantID(txCtx, ClientUUID, tenantID)
 		if err != nil || client == nil || client.TenantID != tenantID {
 			return apperror.NewNotFound("auth client")
 		}
-		actorUser, err := txUserRepo.FindByUUID(ctx, actorUserUUID, "UserIdentities.Tenant")
+		actorUser, err := s.userRepo.FindByUUID(txCtx, actorUserUUID, "UserIdentities.Tenant")
 		if err != nil || actorUser == nil {
 			return apperror.NewNotFoundWithReason("actor user not found")
 		}
@@ -400,12 +386,12 @@ func (s *clientService) ReplaceURIs(ctx context.Context, ClientUUID uuid.UUID, t
 				keep[uri] = true
 			}
 
-			existing, err := txURIRepo.FindByClientIDAndType(ctx, client.ClientID, uriType, tenantID)
+			existing, err := s.clientURIRepo.FindByClientIDAndType(txCtx, client.ClientID, uriType, tenantID)
 			if err != nil {
 				return err
 			}
 			if uriType == shared.ClientURITypeCORSOrigin {
-				legacy, err := txURIRepo.FindByClientIDAndType(ctx, client.ClientID, shared.ClientURITypeOrigin, tenantID)
+				legacy, err := s.clientURIRepo.FindByClientIDAndType(txCtx, client.ClientID, shared.ClientURITypeOrigin, tenantID)
 				if err != nil {
 					return err
 				}
@@ -416,7 +402,7 @@ func (s *clientService) ReplaceURIs(ctx context.Context, ClientUUID uuid.UUID, t
 					delete(keep, row.URI) // already present: keep the row and its id
 					continue
 				}
-				if err := txURIRepo.DeleteByUUIDAndTenantID(ctx, row.ClientURIUUID.String(), tenantID); err != nil {
+				if err := s.clientURIRepo.DeleteByUUIDAndTenantID(txCtx, row.ClientURIUUID.String(), tenantID); err != nil {
 					return err
 				}
 			}
@@ -425,16 +411,18 @@ func (s *clientService) ReplaceURIs(ctx context.Context, ClientUUID uuid.UUID, t
 					continue
 				}
 				delete(keep, uri) // a duplicate in the request is written once
-				if _, err := txURIRepo.CreateOrUpdate(ctx, &ClientURI{TenantID: tenantID, ClientID: client.ClientID, URI: uri, Type: uriType}); err != nil {
+				if _, err := s.clientURIRepo.CreateOrUpdate(txCtx, &ClientURI{TenantID: tenantID, ClientID: client.ClientID, URI: uri, Type: uriType}); err != nil {
 					return err
 				}
 			}
 		}
 
-		updatedClient, err = txClientRepo.FindByUUIDAndTenantID(ctx, ClientUUID, tenantID)
+		updatedClient, err = s.clientRepo.FindByUUIDAndTenantID(txCtx, ClientUUID, tenantID)
 		if err != nil || updatedClient == nil {
 			return apperror.NewNotFoundWithReason("auth client not found")
 		}
+		result = ToClientServiceDataResult(updatedClient)
+		s.record(txCtx, tenantID, "update", "client_uri", ClientUUID, auditlog.Change{After: clientURIDTOs(result.ClientURIs)})
 		return nil
 	})
 	if err != nil {
@@ -455,7 +443,5 @@ func (s *clientService) ReplaceURIs(ctx context.Context, ClientUUID uuid.UUID, t
 		Result:      authevent.AuthEventResultSuccess,
 		Description: ptr.Ptr(fmt.Sprintf("Client URIs replaced: %s", updatedClient.Name)),
 	})
-	result := ToClientServiceDataResult(updatedClient)
-	s.record(ctx, tenantID, "update", "client_uri", ClientUUID, auditlog.Change{After: clientURIDTOs(result.ClientURIs)})
 	return result, nil
 }

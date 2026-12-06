@@ -11,11 +11,11 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/event"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
-	"gorm.io/gorm"
 )
 
 // RotateSecret generates a new client secret, hashes it, and keeps the previous
@@ -45,11 +45,10 @@ func (s *clientService) RotateSecret(ctx context.Context, clientUUID uuid.UUID, 
 	var capturedActorID int64
 	var rotatedClientName string
 
-	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		txClientRepo := s.clientRepo.WithTx(tx)
-		txUserRepo := s.userRepo.WithTx(tx)
+	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
+		tx := database.Conn(txCtx, s.db)
 
-		client, err := txClientRepo.FindByUUIDAndTenantIDForUpdate(ctx, clientUUID, tenantID)
+		client, err := s.clientRepo.FindByUUIDAndTenantIDForUpdate(txCtx, clientUUID, tenantID)
 		if err != nil {
 			return err
 		}
@@ -59,11 +58,11 @@ func (s *clientService) RotateSecret(ctx context.Context, clientUUID uuid.UUID, 
 
 		// Rotating a credential is the most sensitive mutation in this domain, so
 		// the actor is resolved and checked against the tenant like every other one.
-		actorUser, err := txUserRepo.FindByUUID(ctx, actorUserUUID, "UserIdentities.Tenant")
+		actorUser, err := s.userRepo.FindByUUID(txCtx, actorUserUUID, "UserIdentities.Tenant")
 		if err != nil || actorUser == nil {
 			return apperror.NewNotFoundWithReason("actor user not found")
 		}
-		if err := validateActorTenant(ctx, actorUser, &Tenant{TenantID: tenantID}); err != nil {
+		if err := validateActorTenant(txCtx, actorUser, &Tenant{TenantID: tenantID}); err != nil {
 			return err
 		}
 		capturedActorID = actorUser.UserID
@@ -85,7 +84,7 @@ func (s *clientService) RotateSecret(ctx context.Context, clientUUID uuid.UUID, 
 		if err != nil {
 			return err
 		}
-		newHash, err := hashClientSecret(ctx, rawSecret)
+		newHash, err := hashClientSecret(txCtx, rawSecret)
 		if err != nil {
 			return err
 		}
@@ -118,18 +117,19 @@ func (s *clientService) RotateSecret(ctx context.Context, clientUUID uuid.UUID, 
 		client.SecretHash = &newHash
 		client.SecretEncrypted = newEncrypted
 
-		_, err = txClientRepo.CreateOrUpdate(ctx, client)
+		_, err = s.clientRepo.CreateOrUpdate(txCtx, client)
 		if err != nil {
 			return err
 		}
 		// Emit client.secret_rotated inside the transaction
 		if s.eventService != nil {
-			if _, emitErr := s.eventService.Emit(ctx, tx, event.NewIntegrationEvent(
+			if _, emitErr := s.eventService.Emit(txCtx, tx, event.NewIntegrationEvent(
 				event.EventTypeClientSecretRotated, 1, tenantID,
 			).SetSubject(&client.ClientUUID, "client")); emitErr != nil {
 				return emitErr
 			}
 		}
+		s.record(txCtx, tenantID, "rotate_secret", "client", clientUUID, auditlog.Change{After: map[string]any{"secret_rotated": true, "grace_period_hours": gracePeriodHours}})
 		return nil
 	})
 
@@ -153,7 +153,6 @@ func (s *clientService) RotateSecret(ctx context.Context, clientUUID uuid.UUID, 
 		Result:      authevent.AuthEventResultSuccess,
 		Description: ptr.Ptr(fmt.Sprintf("Client secret rotated: %s (grace %dh)", rotatedClientName, gracePeriodHours)),
 	})
-	s.record(ctx, tenantID, "rotate_secret", "client", clientUUID, auditlog.Change{After: map[string]any{"secret_rotated": true, "grace_period_hours": gracePeriodHours}})
 	return plaintextSecret, nil
 }
 

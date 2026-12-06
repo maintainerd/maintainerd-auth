@@ -117,14 +117,12 @@ func (UserIdentity) TableName() string { return "user_identities" }
 
 type APIRepository interface {
 	BaseRepositoryMethods[API]
-	WithTx(tx *gorm.DB) APIRepository
 	FindByUUID(ctx context.Context, uuid any, preloads ...string) (*API, error)
 	FindByUUIDs(ctx context.Context, uuids []string, preloads ...string) ([]API, error)
 }
 
 type PermissionRepository interface {
 	BaseRepositoryMethods[Permission]
-	WithTx(tx *gorm.DB) PermissionRepository
 	FindByUUID(ctx context.Context, uuid any, preloads ...string) (*Permission, error)
 	FindByUUIDs(ctx context.Context, uuids []string, preloads ...string) ([]Permission, error)
 }
@@ -149,13 +147,11 @@ func (Role) TableName() string { return "roles" }
 
 type RoleRepository interface {
 	BaseRepositoryMethods[Role]
-	WithTx(tx *gorm.DB) RoleRepository
 	FindByUUID(ctx context.Context, uuid any, preloads ...string) (*Role, error)
 }
 
 type IdentityProviderRepository interface {
 	BaseRepositoryMethods[IdentityProvider]
-	WithTx(tx *gorm.DB) IdentityProviderRepository
 	FindByUUID(ctx context.Context, uuid any, preloads ...string) (*IdentityProvider, error)
 	// FindByID resolves a provider from a connection's foreign key so the
 	// built-in-provider guard can fail closed when the relation was not preloaded.
@@ -164,13 +160,11 @@ type IdentityProviderRepository interface {
 
 type TenantRepository interface {
 	BaseRepositoryMethods[Tenant]
-	WithTx(tx *gorm.DB) TenantRepository
 	FindByUUID(ctx context.Context, uuid any, preloads ...string) (*Tenant, error)
 }
 
 type UserRepository interface {
 	BaseRepositoryMethods[User]
-	WithTx(tx *gorm.DB) UserRepository
 	FindByUUID(ctx context.Context, uuid any, preloads ...string) (*User, error)
 }
 

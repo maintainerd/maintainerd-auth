@@ -73,12 +73,6 @@ func TestNewClientIdentityProviderRepository(t *testing.T) {
 	assert.NotNil(t, NewClientIdentityProviderRepository(gdb))
 }
 
-func TestClientIdentityProviderRepository_WithTx(t *testing.T) {
-	gdb, _ := newMockGormDBRegex(t)
-	repo := NewClientIdentityProviderRepository(gdb)
-	assert.NotNil(t, repo.WithTx(gdb))
-}
-
 func TestClientIdentityProviderRepository_FindByUUIDAndTenantID(t *testing.T) {
 	id := uuid.New()
 

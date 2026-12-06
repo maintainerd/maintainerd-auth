@@ -324,7 +324,6 @@ type mockAPIRepo struct {
 	findByUUIDFn func(any, ...string) (*API, error)
 }
 
-func (m *mockAPIRepo) WithTx(_ *gorm.DB) APIRepository { return m }
 func (m *mockAPIRepo) FindByUUID(_ context.Context, id any, p ...string) (*API, error) {
 	if m.findByUUIDFn != nil {
 		return m.findByUUIDFn(id, p...)
@@ -354,7 +353,6 @@ type mockPermissionRepo struct {
 	findByUUIDFn func(any, ...string) (*Permission, error)
 }
 
-func (m *mockPermissionRepo) WithTx(_ *gorm.DB) PermissionRepository { return m }
 func (m *mockPermissionRepo) FindByUUID(_ context.Context, id any, p ...string) (*Permission, error) {
 	if m.findByUUIDFn != nil {
 		return m.findByUUIDFn(id, p...)
@@ -384,7 +382,6 @@ type mockIdentityProviderRepo struct {
 	findByUUIDFn func(any, ...string) (*IdentityProvider, error)
 }
 
-func (m *mockIdentityProviderRepo) WithTx(_ *gorm.DB) IdentityProviderRepository { return m }
 func (m *mockIdentityProviderRepo) FindByUUID(_ context.Context, id any, p ...string) (*IdentityProvider, error) {
 	if m.findByUUIDFn != nil {
 		return m.findByUUIDFn(id, p...)
@@ -397,7 +394,6 @@ type mockTenantRepo struct {
 	findByUUIDFn func(any, ...string) (*Tenant, error)
 }
 
-func (m *mockTenantRepo) WithTx(_ *gorm.DB) TenantRepository { return m }
 func (m *mockTenantRepo) FindByUUID(_ context.Context, id any, p ...string) (*Tenant, error) {
 	if m.findByUUIDFn != nil {
 		return m.findByUUIDFn(id, p...)
@@ -410,7 +406,6 @@ type mockUserRepo struct {
 	findByUUIDFn func(any, ...string) (*User, error)
 }
 
-func (m *mockUserRepo) WithTx(_ *gorm.DB) UserRepository { return m }
 func (m *mockUserRepo) FindByUUID(_ context.Context, id any, p ...string) (*User, error) {
 	if m.findByUUIDFn != nil {
 		return m.findByUUIDFn(id, p...)
@@ -443,7 +438,6 @@ type mockClientRepo struct {
 	deleteByUUIDFn                      func(any) error
 }
 
-func (m *mockClientRepo) WithTx(_ *gorm.DB) ClientRepository { return m }
 func (m *mockClientRepo) Create(_ context.Context, e *Client) (*Client, error) {
 	if m.createFn != nil {
 		return m.createFn(e)
@@ -596,7 +590,6 @@ type mockClientURIRepo struct {
 	updateByUUIDFn            func(any, any) (*ClientURI, error)
 }
 
-func (m *mockClientURIRepo) WithTx(_ *gorm.DB) ClientURIRepository { return m }
 func (m *mockClientURIRepo) Create(_ context.Context, e *ClientURI) (*ClientURI, error) {
 	if m.createFn != nil {
 		return m.createFn(e)
@@ -650,7 +643,6 @@ type mockClientAPIRepo struct {
 	createFn                       func(*ClientAPI) (*ClientAPI, error)
 }
 
-func (m *mockClientAPIRepo) WithTx(_ *gorm.DB) ClientAPIRepository { return m }
 func (m *mockClientAPIRepo) Create(_ context.Context, e *ClientAPI) (*ClientAPI, error) {
 	if m.createFn != nil {
 		return m.createFn(e)
@@ -696,7 +688,6 @@ type mockClientPermissionRepo struct {
 	createFn                         func(*ClientPermission) (*ClientPermission, error)
 }
 
-func (m *mockClientPermissionRepo) WithTx(_ *gorm.DB) ClientPermissionRepository { return m }
 func (m *mockClientPermissionRepo) Create(_ context.Context, e *ClientPermission) (*ClientPermission, error) {
 	if m.createFn != nil {
 		return m.createFn(e)
@@ -729,7 +720,6 @@ type mockClientRoleRepo struct {
 	listRolesFn  func(clientID int64) ([]ClientRole, error)
 }
 
-func (m *mockClientRoleRepo) WithTx(tx *gorm.DB) ClientRoleRepository { return m }
 func (m *mockClientRoleRepo) AssignRole(_ context.Context, clientID, roleID int64, createdBy *int64) (*ClientRole, error) {
 	if m.assignRoleFn != nil {
 		return m.assignRoleFn(clientID, roleID, createdBy)
@@ -754,7 +744,6 @@ type mockRoleRepo struct {
 	findByUUIDFn func(any, ...string) (*Role, error)
 }
 
-func (m *mockRoleRepo) WithTx(tx *gorm.DB) RoleRepository { return m }
 func (m *mockRoleRepo) FindByUUID(_ context.Context, id any, p ...string) (*Role, error) {
 	if m.findByUUIDFn != nil {
 		return m.findByUUIDFn(id, p...)
@@ -781,7 +770,6 @@ func (m *mockGrantAuthorityRepo) ServicePolicyDocuments(_ context.Context, servi
 	return nil, nil
 }
 
-func (m *mockGrantAuthorityRepo) WithTx(*gorm.DB) GrantAuthorityRepository { return m }
 func (m *mockGrantAuthorityRepo) ActorPermissions(_ context.Context, userID, tenantID int64) ([]shared.PermissionRef, error) {
 	if m.actorPermissionsFn != nil {
 		return m.actorPermissionsFn(userID, tenantID)

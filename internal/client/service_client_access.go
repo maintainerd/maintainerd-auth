@@ -9,16 +9,10 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
-	"gorm.io/gorm"
 )
 
-func (s *clientService) requireActorTenantAccess(ctx context.Context, tx *gorm.DB, actorUserUUID uuid.UUID, tenantID int64) (int64, error) {
-	userRepo := s.userRepo
-	if tx != nil {
-		userRepo = userRepo.WithTx(tx)
-	}
-
-	actorUser, err := userRepo.FindByUUID(ctx, actorUserUUID, "UserIdentities.Tenant")
+func (s *clientService) requireActorTenantAccess(ctx context.Context, actorUserUUID uuid.UUID, tenantID int64) (int64, error) {
+	actorUser, err := s.userRepo.FindByUUID(ctx, actorUserUUID, "UserIdentities.Tenant")
 	if err != nil || actorUser == nil {
 		return 0, apperror.NewNotFoundWithReason("actor user not found")
 	}
@@ -63,11 +57,11 @@ func ValidateTenantAccess(actor *User, target *Tenant) error {
 //
 // Only elevated (management-plane) permissions are gated: account:…:self and
 // public:… confer nothing beyond the holder's own account.
-func (s *clientService) assertClientGrantWithinActorAuthority(ctx context.Context, tx *gorm.DB, actorUserID, tenantID int64, granting []shared.PermissionRef) error {
+func (s *clientService) assertClientGrantWithinActorAuthority(ctx context.Context, actorUserID, tenantID int64, granting []shared.PermissionRef) error {
 	if shared.FirstElevatedPermission(shared.PermissionNames(granting)) == "" {
 		return nil
 	}
-	held, err := s.actorPermissions(ctx, tx, actorUserID, tenantID)
+	held, err := s.actorPermissions(ctx, actorUserID, tenantID)
 	if err != nil {
 		return err
 	}
@@ -80,11 +74,11 @@ func (s *clientService) assertClientGrantWithinActorAuthority(ctx context.Contex
 // actorPermissions reads what the actor holds, failing CLOSED: with no way to
 // read it, or an unreadable set, there is no telling an escalation from a
 // legitimate grant.
-func (s *clientService) actorPermissions(ctx context.Context, tx *gorm.DB, actorUserID, tenantID int64) ([]shared.PermissionRef, error) {
+func (s *clientService) actorPermissions(ctx context.Context, actorUserID, tenantID int64) ([]shared.PermissionRef, error) {
 	if s.grantAuthorityRepo == nil {
 		return nil, apperror.NewInternal("could not resolve the acting user's permissions", nil)
 	}
-	held, err := s.grantAuthorityRepo.WithTx(tx).ActorPermissions(ctx, actorUserID, tenantID)
+	held, err := s.grantAuthorityRepo.ActorPermissions(ctx, actorUserID, tenantID)
 	if err != nil {
 		return nil, apperror.NewInternal("could not resolve the acting user's permissions", err)
 	}
@@ -104,7 +98,7 @@ func clientGrantForbidden(unheld string) error {
 //
 // A service principal (nil actorUserID) is not contained here: its grant is the
 // PDP decision on the RPC, and core's steward binds its catalog clients this way.
-func (s *clientService) assertServiceBindingWithinActorAuthority(ctx context.Context, tx *gorm.DB, actorUserID *int64, tenantID int64, bound *boundService) error {
+func (s *clientService) assertServiceBindingWithinActorAuthority(ctx context.Context, actorUserID *int64, tenantID int64, bound *boundService) error {
 	if bound == nil || actorUserID == nil {
 		return nil
 	}
@@ -114,7 +108,7 @@ func (s *clientService) assertServiceBindingWithinActorAuthority(ctx context.Con
 	if s.grantAuthorityRepo == nil {
 		return apperror.NewInternal("could not resolve the permissions this service grants", nil)
 	}
-	docs, err := s.grantAuthorityRepo.WithTx(tx).ServicePolicyDocuments(ctx, bound.ServiceID)
+	docs, err := s.grantAuthorityRepo.ServicePolicyDocuments(ctx, bound.ServiceID)
 	if err != nil {
 		// Fail CLOSED: an unreadable bundle must not be treated as an empty one.
 		return apperror.NewInternal("could not resolve the permissions this service grants", err)
@@ -126,7 +120,7 @@ func (s *clientService) assertServiceBindingWithinActorAuthority(ctx context.Con
 	if shared.FirstElevatedPermission(actions) == "" {
 		return nil
 	}
-	held, err := s.actorPermissions(ctx, tx, *actorUserID, tenantID)
+	held, err := s.actorPermissions(ctx, *actorUserID, tenantID)
 	if err != nil {
 		return err
 	}

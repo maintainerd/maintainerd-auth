@@ -511,8 +511,6 @@ type mockClientRepo struct {
 	deleteByUUIDAndTenantIDFn           func(uuid.UUID, int64) error
 }
 
-func (m *mockClientRepo) WithTx(_ *gorm.DB) ClientRepository { return m }
-
 // ExistsByIdentifier backs the client-identifier collision retry; setup never
 // exercises it, so the default reports "free".
 func (m *mockClientRepo) ExistsByIdentifier(_ context.Context, identifier string) (bool, error) {
@@ -970,7 +968,6 @@ func (m *mockRolePermissionRepo) SetDefaultStatusByUUID(context.Context, uuid.UU
 
 type mockClientURIRepo struct{ mockBaseRepo[ClientURI] }
 
-func (m *mockClientURIRepo) WithTx(*gorm.DB) ClientURIRepository { return m }
 func (m *mockClientURIRepo) FindByUUIDAndTenantID(context.Context, string, int64) (*ClientURI, error) {
 	return nil, nil
 }

@@ -115,9 +115,6 @@ func (s *setupService) EnsureControlClient(ctx context.Context, req EnsureContro
 
 	var out EnsureControlClientResponseDTO
 	err = database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
-		tx := database.Conn(txCtx, s.db)
-		txClientRepo := s.clientRepo.WithTx(tx)
-
 		// The service must already exist. Creating it here would let a client be
 		// bound to a principal that carries no policy — authentication would work
 		// and authorization would not, which is the harder failure to diagnose.
@@ -129,7 +126,7 @@ func (s *setupService) EnsureControlClient(ctx context.Context, req EnsureContro
 			return apperror.NewValidation(fmt.Sprintf("service %q is not registered; call RegisterControlService first so the control policy exists to bind to", serviceName))
 		}
 
-		existing, err := txClientRepo.FindByNameAndTenantID(ctx, name, sysTenant.TenantID)
+		existing, err := s.clientRepo.FindByNameAndTenantID(txCtx, name, sysTenant.TenantID)
 		if err != nil {
 			return err
 		}
@@ -180,7 +177,7 @@ func (s *setupService) EnsureControlClient(ctx context.Context, req EnsureContro
 			record.Config = datatypes.JSON([]byte(fmt.Sprintf(`{"audience":%q}`, aud)))
 		}
 
-		created, err := txClientRepo.Create(ctx, record)
+		created, err := s.clientRepo.Create(txCtx, record)
 		if err != nil {
 			return err
 		}
@@ -258,7 +255,6 @@ func (s *setupService) EnsureResourceAPI(ctx context.Context, req EnsureResource
 
 	var out EnsureResourceAPIResponseDTO
 	err = database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
-
 		service, err := s.serviceRepo.FindByNameAndTenantID(txCtx, serviceName, sysTenant.TenantID)
 		if err != nil {
 			return err
@@ -571,11 +567,10 @@ func (s *setupService) EnsureConsoleClient(ctx context.Context, req EnsureConsol
 	}
 
 	var out EnsureConsoleClientResponseDTO
-	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		txClientRepo := s.clientRepo.WithTx(tx)
-		txClientURIRepo := s.clientURIRepo.WithTx(tx)
+	err = database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
+		tx := database.Conn(txCtx, s.db)
 
-		record, err := txClientRepo.FindByNameAndTenantID(ctx, name, sysTenant.TenantID)
+		record, err := s.clientRepo.FindByNameAndTenantID(txCtx, name, sysTenant.TenantID)
 		if err != nil {
 			return err
 		}
@@ -602,7 +597,7 @@ func (s *setupService) EnsureConsoleClient(ctx context.Context, req EnsureConsol
 			// publish it in runtime config without hand-copying a random value out of
 			// Auth after first boot.
 			identifier := consoleClientIdentifier(name)
-			record, err = txClientRepo.Create(ctx,
+			record, err = s.clientRepo.Create(txCtx,
 				newConsoleClientRecord(sysTenant.TenantID, name, req.DisplayName, req.Domain, identifier),
 			)
 			if err != nil {
@@ -665,12 +660,12 @@ func (s *setupService) EnsureConsoleClient(ctx context.Context, req EnsureConsol
 			{corsOrigins, shared.ClientURITypeCORSOrigin, nil},
 		} {
 			for _, uri := range spec.uris {
-				existing, err := txClientURIRepo.FindByURIAndType(ctx, uri, spec.uriType, record.ClientID, sysTenant.TenantID)
+				existing, err := s.clientURIRepo.FindByURIAndType(txCtx, uri, spec.uriType, record.ClientID, sysTenant.TenantID)
 				if err != nil {
 					return err
 				}
 				if existing == nil {
-					if _, err := txClientURIRepo.Create(ctx, &clientmodel.ClientURI{
+					if _, err := s.clientURIRepo.Create(txCtx, &clientmodel.ClientURI{
 						ClientURIUUID: uuid.New(),
 						TenantID:      sysTenant.TenantID,
 						ClientID:      record.ClientID,

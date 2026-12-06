@@ -211,11 +211,10 @@ func (s *smsLoginService) VerifyOTP(ctx context.Context, phone, otp string, clie
 
 	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
 		tx := database.Conn(txCtx, s.db)
-		txClientRepo := s.clientRepo.WithTx(tx)
 		txSmsOtpRepo := s.smsOtpRepo.WithTx(tx)
 
 		var txErr error
-		client, txErr = resolveClientForContext(ctx, s.tenants, txClientRepo, clientID, tenantID)
+		client, txErr = resolveClientForContext(txCtx, s.tenants, s.clientRepo, clientID, tenantID)
 		if txErr != nil || client == nil ||
 			client.Status != shared.StatusActive {
 			return apperror.NewUnauthorized("authentication failed")

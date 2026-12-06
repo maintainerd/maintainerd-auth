@@ -11,7 +11,6 @@ import (
 
 type ClientAPIRepository interface {
 	BaseRepositoryMethods[ClientAPI]
-	WithTx(tx *gorm.DB) ClientAPIRepository
 	FindByClientAndAPI(ctx context.Context, clientID int64, apiID int64) (*ClientAPI, error)
 	FindByClientUUID(ctx context.Context, clientUUID uuid.UUID) ([]ClientAPI, error)
 	FindByClientUUIDAndAPIUUID(ctx context.Context, clientUUID uuid.UUID, apiUUID uuid.UUID) (*ClientAPI, error)
@@ -29,15 +28,9 @@ func NewClientAPIRepository(db *gorm.DB) ClientAPIRepository {
 	}
 }
 
-func (r *clientAPIRepository) WithTx(tx *gorm.DB) ClientAPIRepository {
-	return &clientAPIRepository{
-		BaseRepository: r.BaseRepository.WithTx(tx),
-	}
-}
-
 func (r *clientAPIRepository) FindByClientAndAPI(ctx context.Context, clientID int64, apiID int64) (*ClientAPI, error) {
 	var clientAPI ClientAPI
-	err := r.DB().WithContext(ctx).Where("client_id = ? AND api_id = ?", clientID, apiID).First(&clientAPI).Error
+	err := r.Conn(ctx).Where("client_id = ? AND api_id = ?", clientID, apiID).First(&clientAPI).Error
 
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -51,7 +44,7 @@ func (r *clientAPIRepository) FindByClientAndAPI(ctx context.Context, clientID i
 
 func (r *clientAPIRepository) FindByClientUUID(ctx context.Context, clientUUID uuid.UUID) ([]ClientAPI, error) {
 	var clientAPIs []ClientAPI
-	err := r.DB().WithContext(ctx).Joins("JOIN clients ON clients.client_id = client_apis.client_id").
+	err := r.Conn(ctx).Joins("JOIN clients ON clients.client_id = client_apis.client_id").
 		Where("clients.client_uuid = ?", clientUUID).
 		Preload("API").
 		Preload("Permissions.Permission").
@@ -66,7 +59,7 @@ func (r *clientAPIRepository) FindByClientUUID(ctx context.Context, clientUUID u
 
 func (r *clientAPIRepository) FindByClientUUIDAndAPIUUID(ctx context.Context, clientUUID uuid.UUID, apiUUID uuid.UUID) (*ClientAPI, error) {
 	var clientAPI ClientAPI
-	err := r.DB().WithContext(ctx).Joins("JOIN clients ON clients.client_id = client_apis.client_id").
+	err := r.Conn(ctx).Joins("JOIN clients ON clients.client_id = client_apis.client_id").
 		Joins("JOIN apis ON apis.api_id = client_apis.api_id").
 		Where("clients.client_uuid = ? AND apis.api_uuid = ?", clientUUID, apiUUID).
 		Preload("API").
@@ -84,7 +77,7 @@ func (r *clientAPIRepository) FindByClientUUIDAndAPIUUID(ctx context.Context, cl
 }
 
 func (r *clientAPIRepository) RemoveByClientAndAPI(ctx context.Context, clientID int64, apiID int64) error {
-	return r.DB().WithContext(ctx).
+	return r.Conn(ctx).
 		Where("client_id = ? AND api_id = ?", clientID, apiID).
 		Unscoped().Delete(&ClientAPI{}).Error
 }
@@ -92,7 +85,7 @@ func (r *clientAPIRepository) RemoveByClientAndAPI(ctx context.Context, clientID
 func (r *clientAPIRepository) RemoveByClientUUIDAndAPIUUID(ctx context.Context, clientUUID uuid.UUID, apiUUID uuid.UUID) error {
 	// First, find the client_api record to get the IDs
 	var clientAPI ClientAPI
-	err := r.DB().WithContext(ctx).Joins("JOIN clients ON clients.client_id = client_apis.client_id").
+	err := r.Conn(ctx).Joins("JOIN clients ON clients.client_id = client_apis.client_id").
 		Joins("JOIN apis ON apis.api_id = client_apis.api_id").
 		Where("clients.client_uuid = ? AND apis.api_uuid = ?", clientUUID, apiUUID).
 		First(&clientAPI).Error
@@ -105,5 +98,5 @@ func (r *clientAPIRepository) RemoveByClientUUIDAndAPIUUID(ctx context.Context, 
 	}
 
 	// Now delete using the primary key
-	return r.DB().WithContext(ctx).Unscoped().Delete(&clientAPI).Error
+	return r.Conn(ctx).Unscoped().Delete(&clientAPI).Error
 }

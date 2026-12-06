@@ -83,11 +83,3 @@ func toAuthnClient(c *client.Client) *authn.Client {
 		CreatedAt:          c.CreatedAt, UpdatedAt: c.UpdatedAt,
 	}
 }
-
-func mapAuthnClients(items []client.Client) []authn.Client {
-	out := make([]authn.Client, len(items))
-	for i := range items {
-		out[i] = *toAuthnClient(&items[i])
-	}
-	return out
-}

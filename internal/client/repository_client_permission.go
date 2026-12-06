@@ -10,7 +10,6 @@ import (
 
 type ClientPermissionRepository interface {
 	BaseRepositoryMethods[ClientPermission]
-	WithTx(tx *gorm.DB) ClientPermissionRepository
 	FindByClientAPIAndPermission(ctx context.Context, clientAPIID int64, permissionID int64) (*ClientPermission, error)
 	RemoveByClientAPIAndPermission(ctx context.Context, clientAPIID int64, permissionID int64) error
 	FindByClientAPIID(ctx context.Context, clientAPIID int64) ([]ClientPermission, error)
@@ -26,15 +25,9 @@ func NewClientPermissionRepository(db *gorm.DB) ClientPermissionRepository {
 	}
 }
 
-func (r *clientPermissionRepository) WithTx(tx *gorm.DB) ClientPermissionRepository {
-	return &clientPermissionRepository{
-		BaseRepository: r.BaseRepository.WithTx(tx),
-	}
-}
-
 func (r *clientPermissionRepository) FindByClientAPIAndPermission(ctx context.Context, clientAPIID int64, permissionID int64) (*ClientPermission, error) {
 	var clientPermission ClientPermission
-	err := r.DB().WithContext(ctx).Where("client_api_id = ? AND permission_id = ?", clientAPIID, permissionID).First(&clientPermission).Error
+	err := r.Conn(ctx).Where("client_api_id = ? AND permission_id = ?", clientAPIID, permissionID).First(&clientPermission).Error
 
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -47,14 +40,14 @@ func (r *clientPermissionRepository) FindByClientAPIAndPermission(ctx context.Co
 }
 
 func (r *clientPermissionRepository) RemoveByClientAPIAndPermission(ctx context.Context, clientAPIID int64, permissionID int64) error {
-	return r.DB().WithContext(ctx).
+	return r.Conn(ctx).
 		Where("client_api_id = ? AND permission_id = ?", clientAPIID, permissionID).
 		Unscoped().Delete(&ClientPermission{}).Error
 }
 
 func (r *clientPermissionRepository) FindByClientAPIID(ctx context.Context, clientAPIID int64) ([]ClientPermission, error) {
 	var permissions []ClientPermission
-	err := r.DB().WithContext(ctx).Where("client_api_id = ?", clientAPIID).
+	err := r.Conn(ctx).Where("client_api_id = ?", clientAPIID).
 		Preload("Permission").
 		Find(&permissions).Error
 

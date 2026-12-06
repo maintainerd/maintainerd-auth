@@ -99,13 +99,10 @@ func (s *magicLinkService) sendMagicLink(ctx context.Context, emailAddr string, 
 	var linkTenantID *string
 
 	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
-		tx := database.Conn(txCtx, s.db)
-		txClientRepo := s.clientRepo.WithTx(tx)
-
 		// Resolve the client: public surface requires client_id; internal/system
 		// callers fall back to the tenant default → system client.
 		var txErr error
-		Client, txErr = resolveClientForContext(ctx, s.tenants, txClientRepo, clientID, tenantID)
+		Client, txErr = resolveClientForContext(txCtx, s.tenants, s.clientRepo, clientID, tenantID)
 		linkTenantID = tenantID
 		if txErr != nil {
 			return apperror.NewInternal("failed to find auth client", txErr)
@@ -213,11 +210,10 @@ func (s *magicLinkService) LoginWithMagicLink(ctx context.Context, token string,
 
 	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
 		tx := database.Conn(txCtx, s.db)
-		txClientRepo := s.clientRepo.WithTx(tx)
 
 		// Resolve client using the same pattern as login (client_id or tenant_id).
 		var txErr error
-		Client, txErr = resolvePublicClient(ctx, s.tenants, txClientRepo, clientID, tenantID)
+		Client, txErr = resolvePublicClient(txCtx, s.tenants, s.clientRepo, clientID, tenantID)
 		if txErr != nil || Client == nil ||
 			Client.Status != shared.StatusActive ||
 			clientTenantID(Client) == 0 {

@@ -209,17 +209,6 @@ type TenantMembershipJoiner interface {
 // Repository filter types
 // ---------------------------------------------------------------------------
 
-type ClientRepositoryGetFilter struct {
-	TenantID           int64
-	IdentityProviderID int64
-	Name               *string
-	Status             *string
-	Page               int
-	Limit              int
-	SortBy             string
-	SortOrder          string
-}
-
 type IdentityProviderRepositoryGetFilter struct {
 	TenantID  int64
 	Status    *string
@@ -253,23 +242,14 @@ type AccessTokenMinter interface {
 }
 
 type ClientRepository interface {
-	// No Create/CreateOrUpdate: authn never writes a client, and a save through
-	// this projection would zero every column it does not carry (DAT-019).
-	WithTx(tx *gorm.DB) ClientRepository
+	// Only the reads authn makes. No Create/CreateOrUpdate: authn never writes a
+	// client, and a save through this projection would zero every column it does
+	// not carry (DAT-019).
 	FindByClientIDAndIdentityProvider(ctx context.Context, clientID, providerID string) (*Client, error)
 	FindByIdentifier(ctx context.Context, identifier string) (*Client, error)
 	FindSystem(ctx context.Context) (*Client, error)
-	FindSystemByTenantIdentifier(ctx context.Context, tenantIdentifier string) (*Client, error)
 	FindSystemByTenantIdentifierAndName(ctx context.Context, tenantIdentifier, name string) (*Client, error)
 	FindByUUIDAndTenantID(ctx context.Context, id uuid.UUID, tenantID int64) (*Client, error)
-	FindByNameAndIdentityProvider(ctx context.Context, name string, ipID, tenantID int64) (*Client, error)
-	FindByNameAndTenantID(ctx context.Context, name string, tenantID int64) (*Client, error)
-	FindByClientID(ctx context.Context, clientID string, tenantID int64) (*Client, error)
-	FindAllByTenantID(ctx context.Context, tenantID int64) ([]Client, error)
-	FindDefaultByTenantID(ctx context.Context, tenantID int64) (*Client, error)
-	FindPaginated(ctx context.Context, filter ClientRepositoryGetFilter) (*PaginationResult[Client], error)
-	SetStatusByUUID(ctx context.Context, id uuid.UUID, tenantID int64, status string) error
-	DeleteByUUIDAndTenantID(ctx context.Context, id uuid.UUID, tenantID int64) error
 }
 
 // UserRepository is the slice of user.SignInAccountService authn calls. Every

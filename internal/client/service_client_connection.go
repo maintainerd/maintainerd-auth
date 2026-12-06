@@ -8,11 +8,11 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/authevent"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
-	"gorm.io/gorm"
 )
 
 // GetConnections returns the identity provider connections enabled on a client.
@@ -58,25 +58,20 @@ func (s *clientService) AddConnection(ctx context.Context, ClientUUID uuid.UUID,
 	var capturedActorID int64
 	var providerName string
 
-	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		txClientRepo := s.clientRepo.WithTx(tx)
-		txConnectionRepo := s.clientIdentityProviderRepo.WithTx(tx)
-		txIDPRepo := s.idpRepo.WithTx(tx)
-		txUserRepo := s.userRepo.WithTx(tx)
-
-		Client, err := txClientRepo.FindByUUIDAndTenantID(ctx, ClientUUID, tenantID)
+	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
+		Client, err := s.clientRepo.FindByUUIDAndTenantID(txCtx, ClientUUID, tenantID)
 		if err != nil || Client == nil {
 			return apperror.NewNotFound("auth client")
 		}
 
-		actorUser, err := txUserRepo.FindByUUID(ctx, actorUserUUID, "UserIdentities.Tenant")
+		actorUser, err := s.userRepo.FindByUUID(txCtx, actorUserUUID, "UserIdentities.Tenant")
 		if err != nil || actorUser == nil {
 			return apperror.NewNotFoundWithReason("actor user not found")
 		}
 		// The actor must hold an identity in this tenant. Loading the actor only to
 		// stamp an audit id left the middleware-supplied tenant as the sole trust
 		// boundary on these mutations.
-		if err := validateActorTenant(ctx, actorUser, &Tenant{TenantID: tenantID}); err != nil {
+		if err := validateActorTenant(txCtx, actorUser, &Tenant{TenantID: tenantID}); err != nil {
 			return err
 		}
 		capturedActorID = actorUser.UserID
@@ -85,7 +80,7 @@ func (s *clientService) AddConnection(ctx context.Context, ClientUUID uuid.UUID,
 			return apperror.NewNotFound("auth client")
 		}
 
-		identityProvider, err := txIDPRepo.FindByUUID(ctx, identityProviderUUID, "Tenant")
+		identityProvider, err := s.idpRepo.FindByUUID(txCtx, identityProviderUUID, "Tenant")
 		if err != nil || identityProvider == nil {
 			return apperror.NewNotFoundWithReason("identity provider not found")
 		}
@@ -95,7 +90,7 @@ func (s *clientService) AddConnection(ctx context.Context, ClientUUID uuid.UUID,
 		}
 		providerName = identityProvider.Name
 
-		existing, err := txConnectionRepo.FindByClientAndProvider(ctx, Client.ClientID, identityProvider.IdentityProviderID)
+		existing, err := s.clientIdentityProviderRepo.FindByClientAndProvider(txCtx, Client.ClientID, identityProvider.IdentityProviderID)
 		if err != nil {
 			return err
 		}
@@ -104,10 +99,10 @@ func (s *clientService) AddConnection(ctx context.Context, ClientUUID uuid.UUID,
 		}
 
 		if isDefault {
-			if err := s.assertSystemClientKeepsBuiltInDefault(ctx, tx, Client, 0); err != nil {
+			if err := s.assertSystemClientKeepsBuiltInDefault(txCtx, Client, 0); err != nil {
 				return err
 			}
-			if err := txConnectionRepo.UnsetDefaultForClient(ctx, Client.ClientID, 0); err != nil {
+			if err := s.clientIdentityProviderRepo.UnsetDefaultForClient(txCtx, Client.ClientID, 0); err != nil {
 				return err
 			}
 		}
@@ -122,15 +117,18 @@ func (s *clientService) AddConnection(ctx context.Context, ClientUUID uuid.UUID,
 			CreatedBy:          &capturedActorID,
 			UpdatedBy:          &capturedActorID,
 		}
-		if _, err := txConnectionRepo.Create(ctx, connection); err != nil {
+		if _, err := s.clientIdentityProviderRepo.Create(txCtx, connection); err != nil {
 			return err
 		}
 
-		ClientUpdated, err := txClientRepo.FindByUUIDAndTenantID(ctx, ClientUUID, tenantID)
+		ClientUpdated, err := s.clientRepo.FindByUUIDAndTenantID(txCtx, ClientUUID, tenantID)
 		if err != nil || ClientUpdated == nil {
 			return apperror.NewNotFoundWithReason("auth client not found")
 		}
 		updatedClient = ClientUpdated
+		s.record(txCtx, tenantID, "add_connection", "client", ClientUUID, auditlog.Change{After: map[string]any{
+			"identity_provider_id": identityProviderUUID.String(), "is_default": isDefault, "enabled": enabled, "display_order": displayOrder,
+		}})
 		return nil
 	})
 
@@ -152,9 +150,6 @@ func (s *clientService) AddConnection(ctx context.Context, ClientUUID uuid.UUID,
 		Result:      authevent.AuthEventResultSuccess,
 		Description: ptr.Ptr(fmt.Sprintf("Identity provider connected to client: %s", providerName)),
 	})
-	s.record(ctx, tenantID, "add_connection", "client", ClientUUID, auditlog.Change{After: map[string]any{
-		"identity_provider_id": identityProviderUUID.String(), "is_default": isDefault, "enabled": enabled, "display_order": displayOrder,
-	}})
 	return ToClientServiceDataResult(updatedClient), nil
 }
 
@@ -171,24 +166,20 @@ func (s *clientService) UpdateConnection(ctx context.Context, ClientUUID uuid.UU
 	var updatedClient *Client
 	var capturedActorID int64
 
-	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		txClientRepo := s.clientRepo.WithTx(tx)
-		txConnectionRepo := s.clientIdentityProviderRepo.WithTx(tx)
-		txUserRepo := s.userRepo.WithTx(tx)
-
-		Client, err := txClientRepo.FindByUUIDAndTenantID(ctx, ClientUUID, tenantID)
+	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
+		Client, err := s.clientRepo.FindByUUIDAndTenantID(txCtx, ClientUUID, tenantID)
 		if err != nil || Client == nil {
 			return apperror.NewNotFound("auth client")
 		}
 
-		actorUser, err := txUserRepo.FindByUUID(ctx, actorUserUUID, "UserIdentities.Tenant")
+		actorUser, err := s.userRepo.FindByUUID(txCtx, actorUserUUID, "UserIdentities.Tenant")
 		if err != nil || actorUser == nil {
 			return apperror.NewNotFoundWithReason("actor user not found")
 		}
 		// The actor must hold an identity in this tenant. Loading the actor only to
 		// stamp an audit id left the middleware-supplied tenant as the sole trust
 		// boundary on these mutations.
-		if err := validateActorTenant(ctx, actorUser, &Tenant{TenantID: tenantID}); err != nil {
+		if err := validateActorTenant(txCtx, actorUser, &Tenant{TenantID: tenantID}); err != nil {
 			return err
 		}
 		capturedActorID = actorUser.UserID
@@ -197,7 +188,7 @@ func (s *clientService) UpdateConnection(ctx context.Context, ClientUUID uuid.UU
 			return apperror.NewNotFound("auth client")
 		}
 
-		connection, err := txConnectionRepo.FindByUUIDAndTenantID(ctx, connectionUUID.String(), tenantID)
+		connection, err := s.clientIdentityProviderRepo.FindByUUIDAndTenantID(txCtx, connectionUUID.String(), tenantID)
 		if err != nil || connection == nil {
 			return apperror.NewNotFound("identity provider connection")
 		}
@@ -220,18 +211,18 @@ func (s *clientService) UpdateConnection(ctx context.Context, ClientUUID uuid.UU
 			wantOrder = *displayOrder
 		}
 
-		if err := s.assertConnectionMutationKeepsClientUsable(ctx,
-			tx, Client.ClientID, connection, wantEnabled, wantDefault, false,
+		if err := s.assertConnectionMutationKeepsClientUsable(txCtx,
+			Client.ClientID, connection, wantEnabled, wantDefault, false,
 		); err != nil {
 			return err
 		}
 
 		// Clear any other default before promoting this connection.
 		if wantDefault {
-			if err := s.assertSystemClientKeepsBuiltInDefault(ctx, tx, Client, connection.ClientIdentityProviderID); err != nil {
+			if err := s.assertSystemClientKeepsBuiltInDefault(txCtx, Client, connection.ClientIdentityProviderID); err != nil {
 				return err
 			}
-			if err := txConnectionRepo.UnsetDefaultForClient(ctx, Client.ClientID, connection.ClientIdentityProviderID); err != nil {
+			if err := s.clientIdentityProviderRepo.UnsetDefaultForClient(txCtx, Client.ClientID, connection.ClientIdentityProviderID); err != nil {
 				return err
 			}
 		}
@@ -243,15 +234,19 @@ func (s *clientService) UpdateConnection(ctx context.Context, ClientUUID uuid.UU
 			connection.AllowTokenExchange = *allowTokenExchange
 		}
 		connection.UpdatedBy = &capturedActorID
-		if _, err := txConnectionRepo.CreateOrUpdate(ctx, connection); err != nil {
+		if _, err := s.clientIdentityProviderRepo.CreateOrUpdate(txCtx, connection); err != nil {
 			return err
 		}
 
-		ClientUpdated, err := txClientRepo.FindByUUIDAndTenantID(ctx, ClientUUID, tenantID)
+		ClientUpdated, err := s.clientRepo.FindByUUIDAndTenantID(txCtx, ClientUUID, tenantID)
 		if err != nil || ClientUpdated == nil {
 			return apperror.NewNotFoundWithReason("auth client not found")
 		}
 		updatedClient = ClientUpdated
+		s.record(txCtx, tenantID, "update_connection", "client", ClientUUID, auditlog.Change{After: map[string]any{
+			"connection_id": connectionUUID.String(), "is_default": isDefault, "enabled": enabled,
+			"display_order": displayOrder, "allow_token_exchange": allowTokenExchange,
+		}})
 		return nil
 	})
 
@@ -275,10 +270,6 @@ func (s *clientService) UpdateConnection(ctx context.Context, ClientUUID uuid.UU
 		Description: ptr.Ptr(fmt.Sprintf("Identity provider connection updated for client: %s", updatedClient.Name)),
 	})
 	// nil means "unchanged", so it is kept as null like the request had it.
-	s.record(ctx, tenantID, "update_connection", "client", ClientUUID, auditlog.Change{After: map[string]any{
-		"connection_id": connectionUUID.String(), "is_default": isDefault, "enabled": enabled,
-		"display_order": displayOrder, "allow_token_exchange": allowTokenExchange,
-	}})
 	return ToClientServiceDataResult(updatedClient), nil
 }
 
@@ -296,24 +287,20 @@ func (s *clientService) RemoveConnection(ctx context.Context, ClientUUID uuid.UU
 	var updatedClient *Client
 	var capturedActorID int64
 
-	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		txClientRepo := s.clientRepo.WithTx(tx)
-		txConnectionRepo := s.clientIdentityProviderRepo.WithTx(tx)
-		txUserRepo := s.userRepo.WithTx(tx)
-
-		Client, err := txClientRepo.FindByUUIDAndTenantID(ctx, ClientUUID, tenantID)
+	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
+		Client, err := s.clientRepo.FindByUUIDAndTenantID(txCtx, ClientUUID, tenantID)
 		if err != nil || Client == nil {
 			return apperror.NewNotFound("auth client")
 		}
 
-		actorUser, err := txUserRepo.FindByUUID(ctx, actorUserUUID, "UserIdentities.Tenant")
+		actorUser, err := s.userRepo.FindByUUID(txCtx, actorUserUUID, "UserIdentities.Tenant")
 		if err != nil || actorUser == nil {
 			return apperror.NewNotFoundWithReason("actor user not found")
 		}
 		// The actor must hold an identity in this tenant. Loading the actor only to
 		// stamp an audit id left the middleware-supplied tenant as the sole trust
 		// boundary on these mutations.
-		if err := validateActorTenant(ctx, actorUser, &Tenant{TenantID: tenantID}); err != nil {
+		if err := validateActorTenant(txCtx, actorUser, &Tenant{TenantID: tenantID}); err != nil {
 			return err
 		}
 		capturedActorID = actorUser.UserID
@@ -322,28 +309,29 @@ func (s *clientService) RemoveConnection(ctx context.Context, ClientUUID uuid.UU
 			return apperror.NewNotFound("auth client")
 		}
 
-		connection, err := txConnectionRepo.FindByUUIDAndTenantID(ctx, connectionUUID.String(), tenantID)
+		connection, err := s.clientIdentityProviderRepo.FindByUUIDAndTenantID(txCtx, connectionUUID.String(), tenantID)
 		if err != nil || connection == nil {
 			return apperror.NewNotFound("identity provider connection")
 		}
 		if connection.ClientID != Client.ClientID {
 			return apperror.NewValidation("identity provider connection does not belong to the specified auth client")
 		}
-		if err := s.assertConnectionMutationKeepsClientUsable(ctx,
-			tx, Client.ClientID, connection, false, false, true,
+		if err := s.assertConnectionMutationKeepsClientUsable(txCtx,
+			Client.ClientID, connection, false, false, true,
 		); err != nil {
 			return err
 		}
 
-		if err := txConnectionRepo.DeleteByUUIDAndTenantID(ctx, connectionUUID.String(), tenantID); err != nil {
+		if err := s.clientIdentityProviderRepo.DeleteByUUIDAndTenantID(txCtx, connectionUUID.String(), tenantID); err != nil {
 			return err
 		}
 
-		ClientUpdated, err := txClientRepo.FindByUUIDAndTenantID(ctx, ClientUUID, tenantID)
+		ClientUpdated, err := s.clientRepo.FindByUUIDAndTenantID(txCtx, ClientUUID, tenantID)
 		if err != nil || ClientUpdated == nil {
 			return apperror.NewNotFoundWithReason("auth client not found")
 		}
 		updatedClient = ClientUpdated
+		s.record(txCtx, tenantID, "remove_connection", "client", ClientUUID, auditlog.Change{After: map[string]any{"connection_id": connectionUUID.String()}})
 		return nil
 	})
 
@@ -366,6 +354,5 @@ func (s *clientService) RemoveConnection(ctx context.Context, ClientUUID uuid.UU
 		Result:      authevent.AuthEventResultSuccess,
 		Description: ptr.Ptr(fmt.Sprintf("Identity provider connection removed from client: %s", updatedClient.Name)),
 	})
-	s.record(ctx, tenantID, "remove_connection", "client", ClientUUID, auditlog.Change{After: map[string]any{"connection_id": connectionUUID.String()}})
 	return ToClientServiceDataResult(updatedClient), nil
 }

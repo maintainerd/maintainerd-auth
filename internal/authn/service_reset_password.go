@@ -284,7 +284,6 @@ func (s *resetPasswordService) ResetPassword(ctx context.Context, token, newPass
 // token reads run in the transaction txCtx carries, if any.
 func (s *resetPasswordService) findResetAccount(ctx, txCtx context.Context, token string, clientID, tenantID *string) (*Client, *User, *UserToken, error) {
 	tx := database.Conn(txCtx, s.db)
-	txClientRepo := s.clientRepo.WithTx(tx)
 
 	var client *Client
 	var err error
@@ -292,15 +291,15 @@ func (s *resetPasswordService) findResetAccount(ctx, txCtx context.Context, toke
 	case clientID != nil && tenantID != nil:
 		// Compatibility for already-issued legacy links whose second value was
 		// the provider identifier.
-		client, err = txClientRepo.FindByClientIDAndIdentityProvider(ctx, *clientID, *tenantID)
+		client, err = s.clientRepo.FindByClientIDAndIdentityProvider(txCtx, *clientID, *tenantID)
 	case publicAuthSurfaceFromContext(ctx):
-		client, err = resolvePublicClient(ctx, s.tenants, txClientRepo, clientID, tenantID)
+		client, err = resolvePublicClient(txCtx, s.tenants, s.clientRepo, clientID, tenantID)
 	case clientID != nil:
-		client, err = txClientRepo.FindByIdentifier(ctx, *clientID)
+		client, err = s.clientRepo.FindByIdentifier(txCtx, *clientID)
 	case tenantID != nil:
-		client, err = resolveClient(ctx, txClientRepo, nil, tenantID)
+		client, err = resolveClient(txCtx, s.clientRepo, nil, tenantID)
 	default:
-		client, err = txClientRepo.FindSystem(ctx)
+		client, err = s.clientRepo.FindSystem(txCtx)
 	}
 	if err != nil {
 		return nil, nil, nil, apperror.NewInternal("failed to find auth client", err)

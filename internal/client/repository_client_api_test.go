@@ -70,13 +70,6 @@ func TestNewClientAPIRepository(t *testing.T) {
 	assert.NotNil(t, repo)
 }
 
-func TestClientAPIRepository_WithTx(t *testing.T) {
-	gdb, _ := newMockGormDBRegex(t)
-	repo := NewClientAPIRepository(gdb)
-	txRepo := repo.WithTx(gdb)
-	assert.NotNil(t, txRepo)
-}
-
 func TestClientAPIRepository_FindByClientAndAPI(t *testing.T) {
 	now := time.Now()
 	id := uuid.New()

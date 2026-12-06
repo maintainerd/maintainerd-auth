@@ -7,6 +7,7 @@ import (
 
 	sqlmock "github.com/DATA-DOG/go-sqlmock"
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -165,3 +166,45 @@ func TestEmailTemplateRepository_FindPaginated(t *testing.T) {
 }
 
 func ptrI64(v int64) *int64 { return &v }
+
+func TestEmailTemplateRepository_FindByNameAndTenantID(t *testing.T) {
+	t.Run("success inside RunInTx joins the transaction", func(t *testing.T) {
+		gdb, mock := newMockGormDBRegex(t)
+		mock.ExpectBegin()
+		mock.ExpectQuery(`SELECT \* FROM "email_templates" WHERE \(name = \$1 AND status = \$2\) AND tenant_id = \$3 AND "email_templates"\."deleted_at" IS NULL`).
+			WithArgs("Welcome", shared.StatusActive, int64(4), 1).
+			WillReturnRows(sqlmock.NewRows([]string{"email_template_id", "tenant_id", "name"}).AddRow(1, int64(4), "Welcome"))
+		mock.ExpectCommit()
+
+		err := database.RunInTx(context.Background(), gdb, func(ctx context.Context) error {
+			result, err := NewEmailTemplateRepository(gdb).FindByNameAndTenantID(ctx, "Welcome", 4)
+			require.NoError(t, err)
+			require.NotNil(t, result)
+			assert.Equal(t, int64(4), result.TenantID)
+			return nil
+		})
+		require.NoError(t, err)
+		assert.NoError(t, mock.ExpectationsWereMet())
+	})
+
+	t.Run("not found", func(t *testing.T) {
+		gdb, mock := newMockGormDBRegex(t)
+		mock.ExpectQuery(`FROM "email_templates" WHERE \(name = \$1 AND status = \$2\) AND tenant_id = \$3`).
+			WillReturnRows(sqlmock.NewRows([]string{"email_template_id"}))
+
+		result, err := NewEmailTemplateRepository(gdb).FindByNameAndTenantID(context.Background(), "Missing", 4)
+		require.NoError(t, err)
+		assert.Nil(t, result)
+		assert.NoError(t, mock.ExpectationsWereMet())
+	})
+
+	t.Run("repo error", func(t *testing.T) {
+		gdb, mock := newMockGormDBRegex(t)
+		mock.ExpectQuery(`FROM "email_templates"`).WillReturnError(assert.AnError)
+
+		result, err := NewEmailTemplateRepository(gdb).FindByNameAndTenantID(context.Background(), "Welcome", 4)
+		require.ErrorIs(t, err, assert.AnError)
+		assert.Nil(t, result)
+		assert.NoError(t, mock.ExpectationsWereMet())
+	})
+}

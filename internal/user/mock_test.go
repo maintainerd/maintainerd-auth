@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
+	"github.com/maintainerd/maintainerd-auth/internal/event"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 
 	sqlmock "github.com/DATA-DOG/go-sqlmock"
@@ -1357,4 +1358,19 @@ func testAudit(t *testing.T) (*auditlog.Recorder, *captureAuditLogger) {
 	rec, err := auditlog.NewRecorder(l)
 	require.NoError(t, err)
 	return rec, l
+}
+
+// mockEventService records every integration event the service emits and
+// answers with emitFn (nil returns the event, as a gate-open emit does).
+type mockEventService struct {
+	emitFn  func(*event.IntegrationEvent) (*event.IntegrationEvent, error)
+	emitted []string
+}
+
+func (m *mockEventService) Emit(_ context.Context, e *event.IntegrationEvent) (*event.IntegrationEvent, error) {
+	m.emitted = append(m.emitted, e.EventType)
+	if m.emitFn != nil {
+		return m.emitFn(e)
+	}
+	return e, nil
 }

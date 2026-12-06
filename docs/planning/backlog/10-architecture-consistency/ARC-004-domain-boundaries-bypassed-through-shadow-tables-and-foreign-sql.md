@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (row 19 done and raw-SQL growth frozen; row 1 `users` projection gone (ADR-0005 unit A); oauth transactions in ctx, no `WithTx` (unit C, part 1); iam and mfa likewise (unit C, part 2); client likewise (unit C, part 3); event, webhook, branding and federation likewise, `event.Service.Emit` takes no `*gorm.DB` (unit C, part 4); tenant and invite likewise, `TenantSeeder` and `UserProvisioner` take no `*gorm.DB`, invite's `roles` projection removed (unit C, part 5); idp likewise, authn's unused identity-provider port and its adapter deleted (unit C, part 6); rows 1 (other tables)–18, 20–21 left) |
+| Status | 🟨 Partial (row 19 done and raw-SQL growth frozen; row 1 `users` projection gone (ADR-0005 unit A); oauth transactions in ctx, no `WithTx` (unit C, part 1); iam and mfa likewise (unit C, part 2); client likewise (unit C, part 3); event, webhook, branding and federation likewise, `event.Service.Emit` takes no `*gorm.DB` (unit C, part 4); tenant and invite likewise, `TenantSeeder` and `UserProvisioner` take no `*gorm.DB`, invite's `roles` projection removed (unit C, part 5); idp likewise, authn's unused identity-provider port and its adapter deleted (unit C, part 6); notifier, secpolicy, authevent and authn's own repositories likewise (unit C, part 7); rows 1 (other tables)–18, 20–21 left) |
 | Type | Architecture · Security-relevant design · Tech debt |
 | Severity | High |
 | Confidence | Confirmed |
@@ -206,3 +206,20 @@ ADR-0005 unit C, part 6 (branch `arc-c-idp`): the `idp` domain, and the `authn` 
 Counts: `WithTx` methods (the `tests/arch` ratchet) 84 -> 54; `WithTx(` occurrences under `internal/` 315 -> 201 (non-test 230 -> 141); adapter lines in `internal/app/adapters_*.go` 2,862 -> 2,678; the `*gorm.DB` port allow-list loses `authn.IdentityProviderRepository`, `authn.RegistrationFlowRoleRepository` and eight `idp` ports.
 
 Left for later unit C parts: the user domain's own `WithTx` (setup's user repositories with it), notifier, secpolicy, authevent and authn's own repositories (`account_link_request`, `user_session`, `user_lockout`, the SMS OTP and the session revoke in password reset). Rows 2 and 10 stay open: idp still declares its eight projections and `adapters_idp.go` still holds its shadow repositories; they need kernel types or the owning services.
+
+## Fix 2026-12-06
+
+ADR-0005 unit C, part 7 (branch `arc-c-notifier-secpolicy-authn`): the `notifier`, `secpolicy` and `authevent` repositories, and authn's own `account_link_request`, `user_session` and `user_lockout` repositories, lose `WithTx`.
+
+- `internal/notifier` (`user_otp`, `email_config`, `sms_config`), `internal/secpolicy` (`setting`, `settings_audit`, `ip_restriction_rule`), `internal/authevent` (`event`), `internal/authn` (`account_link_request`, `user_session`): every query uses `r.Conn(ctx)`, so it joins the transaction in ctx. `authevent`'s two retention deletes open their `Transaction` on `r.Conn(ctx)`; the workers that call them carry no transaction, so nothing changes.
+- `authn.userLockoutRepository` loses its `WithTx` (it was not on the port and had no caller) and keeps `r.db` on purpose: a failed attempt must be counted even when the caller's transaction rolls back. A comment on the struct says so.
+- `secpolicy.updateConfig` opens `database.RunInTx` instead of `s.db.Transaction` and passes its ctx to the row lock, the read, the save, the version bump and the `security_settings_audit` insert. The audit row was already inside the transaction.
+- `authn` SMS login: `VerifyOTP` passes the transaction ctx to `FindValid` and `MarkUsed` instead of binding the OTP repository with `WithTx`. The wrong-code `RecordFailure` still runs after the transaction with the outer ctx (DAT-005).
+- `authn` password reset: the session revoke passes the transaction ctx instead of `sessionRepo.WithTx(tx)`.
+- `internal/app/adapters_user_sessions.go`: `user.SessionRevoker` still has `WithTx` (the user domain is the next part). The adapter now builds a session repository on that transaction with `authn.NewUserSessionRepository(tx)`; `Conn` keeps a bound transaction, so the revoke still runs on it.
+- Callers checked for a new join: no session, lockout, link-request or OTP-failure write is reached with a transaction ctx today. Reads that may now join one: `secpolicy.Load*Policy` from idp's registration-flow transactions, which part 6 already listed.
+- Tests: `TestUserSessionRepository_JoinsTheTransactionInCtx` (8 sub-tests), `TestAccountLinkRequestRepository_JoinsTheTransactionInCtx` (8), `TestUserOTPRepository_JoinsTheTransactionInCtx` (5), `TestAuthEventRepository_JoinsTheTransactionInCtx`, one `FindByTenantID joins the transaction in ctx` sub-test per secpolicy repository, the error paths of `FindActiveByUUID`, `DeleteExpired`, `FindByToken`, `BindToBrowser` and `FindValidByUserAndChannel`, and `TestSessionRevokerAdapter_WithTxRevokesOnTheTransaction`. `TestVerifyOTP_WrongCodeAttemptSurvivesRollback` now asserts that the failure is written after the rollback. The four `WithTx returns tx-bound repository` tests and the 12 `WithTx` methods on test mocks are deleted.
+
+Counts: `WithTx` methods (the `tests/arch` ratchet) 54 -> 35; `WithTx(` occurrences under `internal/` 201 -> 150 (non-test 141 -> 108); adapter lines in `internal/app/adapters_*.go` 2,678 -> 2,677.
+
+Left for later unit C parts: the user domain's own `WithTx` (with setup's user repositories, `user.SessionRevoker` and the five `user` ports still on the `*gorm.DB` allow-list) and `BaseRepository.WithTx`. The notifier email and SMS config updates write one row and then audit it with no transaction; moving the audit into one would change what a failed audit write does, so they stay as they are.

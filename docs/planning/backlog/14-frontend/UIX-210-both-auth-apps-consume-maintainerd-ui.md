@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟡 Ready for switch-over (publishing set up; apps keep synced copies until 0.1.0 is on npm) |
+| Status | 🟨 Partial (both apps consume `@maintainerd/maintainerd-ui` 0.1.0; left: identity's `data-identity-theme` brand fork, and a package release that exports AppSplash, RouteProgress, the skeleton patterns, contrast and toaster helpers and takes translated labels) |
 | Type | Design change |
 | Severity | Medium |
 | Confidence | Confirmed (diffed) |
@@ -95,3 +95,26 @@ Owner decision: publish `@maintainerd/ui` publicly to npm under the `@maintainer
 6. Add the guardrail: ESLint `no-restricted-imports` for `@/components/ui/*`.
 
 **Not done:** identity's forked brand layer and the console's `sidebar.tsx` drift stay as they are (step 4 of DESIGN-SYSTEM §6, after publish).
+
+## Fix 2026-12-06
+Both apps now depend on `@maintainerd/maintainerd-ui` at exactly `0.1.0` (published 2026-12-05; renamed from `@maintainerd/ui`). The published tarball builds byte-identical from `maintainerd-ui` `main` (`7d6d450`).
+
+**Switched**
+- Primitives, `cn`, `FieldShell` and `fieldControlProps` are imported from the package. `@/components/ui/<x>`, `@/lib/utils` and the field scaffold imports were rewritten in 330 files.
+- Console `src/index.css` is now `@import "tailwindcss"; @import "@maintainerd/maintainerd-ui/styles.css";` plus `@source "../node_modules/@maintainerd/maintainerd-ui/dist"`.
+- Identity `src/index.css` imports the package's `tokens/`, `base/` and `toast.css` layers and the same `@source`, then keeps its own rules: the tenant typeface on `body`, the `.auth-*` art and the `data-identity-theme` fork. It skips `brand/`, which only styles `data-console-theme` (never set in identity) and would add ~40 KB of dead CSS (`shortcut:` comment in the file).
+- `react-toastify/dist/ReactToastify.css` moved from `App.tsx` to `main.tsx`, before `index.css`, so the package's toast styles still override it.
+- Guardrail: ESLint `no-restricted-imports` in both apps fails any `@/components/ui/*` import except the three kept files.
+- Dependencies that only the primitives used (Radix, cva, clsx, cmdk, react-day-picker, tailwind-merge; tw-animate-css in the console) left the apps' `package.json` and come through the package. knip is clean. In identity the transitive Radix avatar/checkbox/popover/switch/tabs/tooltip are locked to the console's versions, not the 2-day-old releases npm resolved first.
+
+**Deleted:** console `components/ui/*` (24 primitives and `checkbox.test.tsx`), `hooks/useMobile.ts`, `styles/console-theme.css`, `styles/toast.css`; identity `components/ui/*` (10 primitives), `styles/toast.css`; in both, `components/form/FieldShell.tsx`, `components/form/fieldControl.ts`, `lib/utils.ts`, `components.json` and `test/designSystemSync.test.ts`. The unused `common.actions.close` and `components.sidebarPrimitive.title/description` catalog keys went with their callers.
+
+**Kept, with `shortcut:` comments (0.1.0 does not export them):** `components/ui/app-splash.tsx`, `route-progress.tsx`, `skeleton-patterns.tsx`, `lib/contrast.ts`, `lib/toaster.ts` in both apps; `components/feedback/StatusMessage.tsx` (both apps) and console `details/SettingsViewSkeleton.tsx` (not in the package); a translated `SidebarTrigger` in console `navigation/AppTopNav.tsx`, because the package hard-codes "Toggle Sidebar" and the pseudo-locale test failed on it.
+
+**Visible differences (package preferred):** the dialog and sheet close button's screen-reader label is the package's English "Close" and the mobile sidebar sheet's screen-reader title is "Sidebar"/"Displays the mobile sidebar." — both were catalog strings with the same English text, and `en` is the only shipped locale; the console calendar's month dropdown uses the browser's locale (`toLocaleString("default")`) instead of the app's date formatter; identity picks up the package's native colour-swatch reset (identity has no colour input). Playwright before/after screenshots of 27 console and identity screens (desktop and mobile) differ only in relative timestamps of seeded rows.
+
+**`/form`:** nothing in either app binds a controller to `FieldShell` (pages use RHF `Controller` with the app's own field components), so no import of `@maintainerd/maintainerd-ui/form` was added.
+
+**Bundle (JS + CSS, raw / gzip):** console 2,484,149 → 2,471,969 B (−0.49%) / 648,230 → 645,445 B (−0.43%); identity 1,265,080 → 1,293,248 B (+2.23%) / 373,052 → 374,763 B (+0.46%). Identity's CSS grows 121,814 → 150,889 B: the utilities of primitives in the package's single `dist/index.js` that identity does not use.
+
+**Checks:** both apps `npx tsc -b --noEmit`, `npm run lint` (with knip), `npx vitest run` (console 1432, identity 448), `npm run test:cov`, `npm audit --omit=dev --audit-level=high`, `npm run build`; `web/e2e` Playwright 16/16 locally against Postgres 16 and Redis 7.

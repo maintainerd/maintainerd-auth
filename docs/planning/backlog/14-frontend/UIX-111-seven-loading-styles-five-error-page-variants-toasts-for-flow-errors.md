@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (one splash/status component shared by both apps needs @maintainerd/ui — UIX-208/210; themed toasts — UIX-209) |
+| Status | 🟨 Partial (both apps render the same splash/status and themed toasts, but from identical app copies: `@maintainerd/maintainerd-ui` 0.1.0 does not export AppSplash or StatusMessage; text-only waits in select placeholders and the policy version viewer) |
 | Type | UX / Consistency |
 | Severity | Medium |
 | Confidence | Confirmed (traced in code) |
@@ -48,3 +48,8 @@ UIX-104, UIX-107, UIX-110, UIX-112, UIX-116, UIX-208 (one loading language), UIX
 **Tests:** `components/details/ListSkeleton.test.tsx` in both apps (status with its label); existing dialog/form/account tests green (single fork); lint clean.
 
 **DB:** none
+
+## Fix 2026-12-06
+- **Themed toasts, shared:** both apps now take the toast styles from the package (`styles/toast.css`, via `styles.css` in the console and the toast layer in identity). The app copies of `toast.css` are deleted. `ReactToastify.css` loads before `index.css` so the package's rules win, as before. The container props (`toasterProps`, `useColorMode`) stay in `lib/toaster.ts` because 0.1.0 does not export them (`shortcut:` comment).
+- **Splash and status:** both apps render the same `AppSplash`, `RouteProgress`, skeleton patterns and `StatusMessage`, but from app copies. 0.1.0 ships `app-splash`, `route-progress` and `skeleton-patterns` without exporting them, with hard-coded English labels, and has no `StatusMessage`. The copies carry `shortcut:` comments pointing at the release that should export them.
+- Left: a package release that exports the splash, route progress, skeleton patterns, toaster helpers and a status message with translatable labels; then both apps import them and delete the copies. Text-only waits are unchanged.

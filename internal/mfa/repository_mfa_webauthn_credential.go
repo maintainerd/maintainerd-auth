@@ -13,7 +13,6 @@ import (
 type UserMFAWebAuthnCredentialRepository interface {
 	BaseRepositoryMethods[UserMFAWebAuthnCredential]
 	FindByUUID(ctx context.Context, uuid any, preloads ...string) (*UserMFAWebAuthnCredential, error)
-	WithTx(tx *gorm.DB) UserMFAWebAuthnCredentialRepository
 	FindByUserID(ctx context.Context, userID int64) ([]UserMFAWebAuthnCredential, error)
 	FindByCredentialKeyID(ctx context.Context, credentialKeyID string) (*UserMFAWebAuthnCredential, error)
 	// CreateCredential persists a new credential without shadowing the base Create method.
@@ -35,19 +34,15 @@ func NewUserMFAWebAuthnCredentialRepository(db *gorm.DB) UserMFAWebAuthnCredenti
 	}
 }
 
-func (r *userMFAWebAuthnCredentialRepository) WithTx(tx *gorm.DB) UserMFAWebAuthnCredentialRepository {
-	return &userMFAWebAuthnCredentialRepository{BaseRepository: r.BaseRepository.WithTx(tx)}
-}
-
 func (r *userMFAWebAuthnCredentialRepository) FindByUserID(ctx context.Context, userID int64) ([]UserMFAWebAuthnCredential, error) {
 	var creds []UserMFAWebAuthnCredential
-	err := r.DB().WithContext(ctx).Where("user_id = ?", userID).Find(&creds).Error
+	err := r.Conn(ctx).Where("user_id = ?", userID).Find(&creds).Error
 	return creds, err
 }
 
 func (r *userMFAWebAuthnCredentialRepository) FindByCredentialKeyID(ctx context.Context, credentialKeyID string) (*UserMFAWebAuthnCredential, error) {
 	var c UserMFAWebAuthnCredential
-	err := r.DB().WithContext(ctx).Where("credential_key_id = ?", credentialKeyID).First(&c).Error
+	err := r.Conn(ctx).Where("credential_key_id = ?", credentialKeyID).First(&c).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, nil
@@ -58,14 +53,14 @@ func (r *userMFAWebAuthnCredentialRepository) FindByCredentialKeyID(ctx context.
 }
 
 func (r *userMFAWebAuthnCredentialRepository) CreateCredential(ctx context.Context, cred *UserMFAWebAuthnCredential) error {
-	return r.DB().WithContext(ctx).Create(cred).Error
+	return r.Conn(ctx).Create(cred).Error
 }
 
 // UpdateSignCount advances the counter only if it still moves forward, so two
 // concurrent assertions replaying one counter value cannot both succeed
 // (DAT-005). Authenticators that never count (0 → 0) stay allowed.
 func (r *userMFAWebAuthnCredentialRepository) UpdateSignCount(ctx context.Context, credentialID int64, signCount int64) error {
-	result := r.DB().WithContext(ctx).Model(&UserMFAWebAuthnCredential{}).
+	result := r.Conn(ctx).Model(&UserMFAWebAuthnCredential{}).
 		Where("credential_id = ? AND (sign_count < ? OR (sign_count = 0 AND ? = 0))", credentialID, signCount, signCount).
 		Updates(map[string]any{
 			"sign_count": signCount,
@@ -82,7 +77,7 @@ func (r *userMFAWebAuthnCredentialRepository) UpdateSignCount(ctx context.Contex
 
 func (r *userMFAWebAuthnCredentialRepository) UpdateLastUsed(ctx context.Context, credentialID int64) error {
 	now := time.Now()
-	return r.DB().WithContext(ctx).Model(&UserMFAWebAuthnCredential{}).
+	return r.Conn(ctx).Model(&UserMFAWebAuthnCredential{}).
 		Where("credential_id = ?", credentialID).
 		Updates(map[string]any{
 			"last_used_at": now,
@@ -91,11 +86,11 @@ func (r *userMFAWebAuthnCredentialRepository) UpdateLastUsed(ctx context.Context
 }
 
 func (r *userMFAWebAuthnCredentialRepository) DeleteCredentialByID(ctx context.Context, credentialID int64, userID int64) error {
-	return r.DB().WithContext(ctx).
+	return r.Conn(ctx).
 		Where("credential_id = ? AND user_id = ?", credentialID, userID).
 		Delete(&UserMFAWebAuthnCredential{}).Error
 }
 
 func (r *userMFAWebAuthnCredentialRepository) DeleteAllByUserID(ctx context.Context, userID int64) error {
-	return r.DB().WithContext(ctx).Where("user_id = ?", userID).Delete(&UserMFAWebAuthnCredential{}).Error
+	return r.Conn(ctx).Where("user_id = ?", userID).Delete(&UserMFAWebAuthnCredential{}).Error
 }

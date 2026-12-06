@@ -13,10 +13,10 @@ import (
 const (
 	// WithTx methods (declared or in an interface) under internal/. Transactions
 	// travel in the context instead (database.RunInTx / database.Conn).
-	maxWithTxMethods = 179
+	maxWithTxMethods = 143
 	// Lines in internal/app/adapters_*.go (tests excluded). An adapter stays only
 	// where the shapes really differ.
-	maxAdapterLines = 3172
+	maxAdapterLines = 3105
 )
 
 func countRatchet(t *testing.T, rule string, got, limit int) {
@@ -118,7 +118,6 @@ var portsMentioningGormAllowList = []string{
 	"internal/authn.IdentityProviderRepository",
 	"internal/authn.InviteRepository",
 	"internal/authn.RegistrationFlowRoleRepository",
-	"internal/authn.RoleRepository",
 	"internal/authn.TenantMembershipJoiner",
 	"internal/client.APIRepository",
 	"internal/client.IdentityProviderRepository",
@@ -126,9 +125,6 @@ var portsMentioningGormAllowList = []string{
 	"internal/client.RoleRepository",
 	"internal/client.TenantRepository",
 	"internal/client.UserRepository",
-	"internal/iam.ClientRepository",
-	"internal/iam.TenantRepository",
-	"internal/iam.UserRepository",
 	"internal/idp.ClientRepository",
 	"internal/idp.RegistrationFlowInviteCounter",
 	"internal/idp.RolePermissionNameReader",
@@ -140,7 +136,6 @@ var portsMentioningGormAllowList = []string{
 	"internal/invite.ClientRepository",
 	"internal/invite.RegistrationFlowRepository",
 	"internal/invite.RoleRepository",
-	"internal/mfa.UserRepository",
 	"internal/tenant.TenantSeeder",
 	"internal/tenant.UserProvisioner",
 	"internal/user.ClientRepository",

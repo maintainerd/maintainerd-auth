@@ -13,7 +13,3 @@ type mfaUserRepo struct {
 func newMFAUserRepo(db *gorm.DB) mfa.UserRepository {
 	return &mfaUserRepo{database.NewBaseRepository[mfa.User](db, "user_uuid", "user_id")}
 }
-
-func (r *mfaUserRepo) WithTx(tx *gorm.DB) mfa.UserRepository {
-	return &mfaUserRepo{r.BaseRepository.WithTx(tx)}
-}

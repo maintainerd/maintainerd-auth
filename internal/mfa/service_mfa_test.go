@@ -1109,8 +1109,6 @@ type mockUserRepo struct {
 	findUUIDErr error
 }
 
-func (m *mockUserRepo) WithTx(*gorm.DB) UserRepository { return m }
-
 func (m *mockUserRepo) FindByID(context.Context, any, ...string) (*User, error) {
 	return m.findByID, m.findByIDErr
 }
@@ -1128,7 +1126,6 @@ type mockMFABackupCodeRepo struct {
 	markUsedErr   error
 }
 
-func (m *mockMFABackupCodeRepo) WithTx(*gorm.DB) UserMFABackupCodeRepository { return m }
 func (m *mockMFABackupCodeRepo) CreateBulk(context.Context, []*UserMFABackupCode) error {
 	return m.createBulkErr
 }
@@ -1153,9 +1150,6 @@ type mockMFAWebAuthnCredentialRepo struct {
 	lastUsedErr     error
 }
 
-func (m *mockMFAWebAuthnCredentialRepo) WithTx(*gorm.DB) UserMFAWebAuthnCredentialRepository {
-	return m
-}
 func (m *mockMFAWebAuthnCredentialRepo) FindByUserID(context.Context, int64) ([]UserMFAWebAuthnCredential, error) {
 	return m.findByUserID, m.findByUserIDErr
 }
@@ -1208,7 +1202,6 @@ type mockMFATOTPSecretRepo struct {
 	markStepErr     error
 }
 
-func (m *mockMFATOTPSecretRepo) WithTx(*gorm.DB) UserMFATOTPSecretRepository { return m }
 func (m *mockMFATOTPSecretRepo) FindByUserID(context.Context, int64) (*UserMFATOTPSecret, error) {
 	return m.findByUserID, m.findByUserIDErr
 }
@@ -1251,7 +1244,6 @@ type mockMFAPhoneRepo struct {
 	deleteErr       error
 }
 
-func (m *mockMFAPhoneRepo) WithTx(*gorm.DB) UserMFAPhoneRepository { return m }
 func (m *mockMFAPhoneRepo) FindByUserID(context.Context, int64) (*UserMFAPhone, error) {
 	return m.findByUserID, m.findByUserIDErr
 }

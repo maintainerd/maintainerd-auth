@@ -16,7 +16,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"gorm.io/gorm"
 )
 
 func TestWebAuthnUserAdapter(t *testing.T) {
@@ -568,10 +567,6 @@ type sequencedWebAuthnCredentialRepo struct {
 	sequences [][]UserMFAWebAuthnCredential
 	calls     int
 	errAt     int
-}
-
-func (m *sequencedWebAuthnCredentialRepo) WithTx(*gorm.DB) UserMFAWebAuthnCredentialRepository {
-	return m
 }
 
 func (m *sequencedWebAuthnCredentialRepo) FindByUserID(context.Context, int64) ([]UserMFAWebAuthnCredential, error) {

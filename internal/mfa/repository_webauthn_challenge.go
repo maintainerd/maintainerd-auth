@@ -19,12 +19,12 @@ func NewWebAuthnChallengeRepository(db *gorm.DB) WebAuthnChallengeRepository {
 }
 
 func (r *webAuthnChallengeRepository) Store(ctx context.Context, c *WebAuthnChallenge) error {
-	return r.DB().WithContext(ctx).Create(c).Error
+	return r.Conn(ctx).Create(c).Error
 }
 
 func (r *webAuthnChallengeRepository) Consume(ctx context.Context, challenge string, operation string) error {
 	now := time.Now()
-	result := r.DB().WithContext(ctx).Model(&WebAuthnChallenge{}).
+	result := r.Conn(ctx).Model(&WebAuthnChallenge{}).
 		Where("challenge = ? AND operation = ? AND used_at IS NULL AND expires_at > ?", challenge, operation, now).
 		Update("used_at", now)
 	if result.Error != nil {
@@ -37,6 +37,6 @@ func (r *webAuthnChallengeRepository) Consume(ctx context.Context, challenge str
 }
 
 func (r *webAuthnChallengeRepository) DeleteExpired(ctx context.Context) (int64, error) {
-	return database.DeleteInBatches(r.DB().WithContext(ctx), &WebAuthnChallenge{}, "webauthn_challenge_id", database.CleanupBatchSize,
+	return database.DeleteInBatches(r.Conn(ctx), &WebAuthnChallenge{}, "webauthn_challenge_id", database.CleanupBatchSize,
 		"expires_at < ?", time.Now().Add(-1*time.Hour))
 }

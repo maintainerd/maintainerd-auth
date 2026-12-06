@@ -12,11 +12,10 @@ import (
 )
 
 func TestUserMFATOTPSecretRepository(t *testing.T) {
-	t.Run("constructor and WithTx", func(t *testing.T) {
+	t.Run("constructor", func(t *testing.T) {
 		db, _ := newMockGormDB(t)
 		repo := NewUserMFATOTPSecretRepository(db)
 		require.NotNil(t, repo)
-		assert.NotNil(t, repo.(*userMFATOTPSecretRepository).WithTx(db))
 	})
 
 	t.Run("FindByUserID success not found and error", func(t *testing.T) {

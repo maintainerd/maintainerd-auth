@@ -38,7 +38,6 @@ type UserRepository interface {
 	BaseRepositoryMethods[User]
 	FindByID(ctx context.Context, id any, preloads ...string) (*User, error)
 	FindByUUID(ctx context.Context, uuid any, preloads ...string) (*User, error)
-	WithTx(tx *gorm.DB) UserRepository
 }
 
 type WebAuthnChallengeRepository interface {

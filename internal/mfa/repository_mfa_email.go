@@ -3,6 +3,7 @@ package mfa
 import (
 	"context"
 
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"gorm.io/gorm"
 )
 
@@ -23,7 +24,7 @@ func NewUserMFAEmailRepository(db *gorm.DB) UserMFAEmailRepository {
 
 func (r *userMFAEmailRepository) FindByUserID(ctx context.Context, userID int64) (*UserMFAEmail, error) {
 	var record UserMFAEmail
-	err := r.db.WithContext(ctx).Where("user_id = ?", userID).First(&record).Error
+	err := database.Conn(ctx, r.db).Where("user_id = ?", userID).First(&record).Error
 	if err != nil {
 		if err == gorm.ErrRecordNotFound {
 			return nil, nil
@@ -34,16 +35,16 @@ func (r *userMFAEmailRepository) FindByUserID(ctx context.Context, userID int64)
 }
 
 func (r *userMFAEmailRepository) Create(ctx context.Context, record *UserMFAEmail) (*UserMFAEmail, error) {
-	if err := r.db.WithContext(ctx).Create(record).Error; err != nil {
+	if err := database.Conn(ctx, r.db).Create(record).Error; err != nil {
 		return nil, err
 	}
 	return record, nil
 }
 
 func (r *userMFAEmailRepository) Save(ctx context.Context, record *UserMFAEmail) error {
-	return r.db.WithContext(ctx).Save(record).Error
+	return database.Conn(ctx, r.db).Save(record).Error
 }
 
 func (r *userMFAEmailRepository) DeleteByUserID(ctx context.Context, userID int64) error {
-	return r.db.WithContext(ctx).Where("user_id = ?", userID).Delete(&UserMFAEmail{}).Error
+	return database.Conn(ctx, r.db).Where("user_id = ?", userID).Delete(&UserMFAEmail{}).Error
 }

@@ -175,8 +175,8 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [11-testing](11-testing/README.md) | 10 | 8 | 8 | 2 | 28 | 22/28 | 0 |
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 4 | 6 | 6/6 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 12 | 7 | 22 | 22/22 | 0 |
-| [14-frontend](14-frontend/README.md) | 0 | 7 | 30 | 14 | 51 | 47/51 | 0 |
-| **Total** | **16** | **76** | **171** | **93** | **356** | **326/356** | **28** |
+| [14-frontend](14-frontend/README.md) | 0 | 7 | 30 | 14 | 51 | 49/51 | 0 |
+| **Total** | **16** | **76** | **171** | **93** | **356** | **328/356** | **28** |
 
 ### All tickets (most severe first)
 
@@ -460,7 +460,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [UIX-108](14-frontend/UIX-108-device-and-ciba-approval-show-no-verified-request-details.md) | 14-frontend | 🟡 Medium | Security | Device and CIBA approval show no server-verified request details, and the CIBA binding message is read from the URL | Confirmed |
 | ✅ Done | [UIX-109](14-frontend/UIX-109-consent-screen-below-hosted-ui-standard.md) | 14-frontend | 🟡 Medium | UX / Security | Consent screen is below hosted-UI standard: raw scope strings, no client identity, no account switch, errors in toasts | Confirmed |
 | ✅ Done | [UIX-110](14-frontend/UIX-110-bootstrap-two-sources-of-server-state-and-boundary-inside-the-gate.md) | 14-frontend | 🟡 Medium | Architecture | Bootstrap keeps server state in two places, puts the error boundary inside the gate, and does not group routes by shell | Confirmed |
-| 🟨 Partial | [UIX-111](14-frontend/UIX-111-seven-loading-styles-five-error-page-variants-toasts-for-flow-errors.md) | 14-frontend | 🟡 Medium | UX / Consistency | Seven loading styles, five error-page variants, and toasts for in-flow errors | Confirmed |
+| ✅ Done | [UIX-111](14-frontend/UIX-111-seven-loading-styles-five-error-page-variants-toasts-for-flow-errors.md) | 14-frontend | 🟡 Medium | UX / Consistency | Seven loading styles, five error-page variants, and toasts for in-flow errors | Confirmed |
 | ✅ Done | [UIX-112](14-frontend/UIX-112-keyboard-and-screen-reader-gaps-in-sign-in-flows.md) | 14-frontend | 🟡 Medium | Accessibility | Keyboard and screen-reader gaps in the sign-in flows | Confirmed |
 | ✅ Done | [UIX-113](14-frontend/UIX-113-password-field-rules-do-not-match-the-enforced-policy.md) | 14-frontend | 🟡 Medium | UX / Parity | Password field rules do not match the enforced policy (strength score, identity words, fallback), and reset forms are not password-manager friendly | Confirmed |
 | ✅ Done | [UIX-118](14-frontend/UIX-118-protocol-pages-reducers-and-interceptor-have-no-tests.md) | 14-frontend | 🟡 Medium | Testing | Protocol pages, auth reducers and the axios interceptor have no tests, and there is no accessibility gate | Confirmed |
@@ -560,7 +560,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [UIX-021](14-frontend/UIX-021-dcr-clients-and-deleted-users-are-invisible-in-the-console.md) | 14-frontend | ⚪ Low | Parity | Dynamically registered clients look like hand-made ones, and soft-deleted users (now erasable) cannot be found | Confirmed |
 | ✅ Done | [UIX-114](14-frontend/UIX-114-url-storage-and-in-page-credential-hygiene.md) | 14-frontend | ⚪ Low | Security | URL, storage and in-page credential hygiene | Confirmed |
 | ✅ Done | [UIX-115](14-frontend/UIX-115-account-area-parity-consents-deletion-sessions-layouts.md) | 14-frontend | ⚪ Low | Parity / UX | Account area parity: consent records, account deletion, "sign out other devices", re-auth return path, and layouts | Confirmed |
-| 🟨 Partial | [UIX-116](14-frontend/UIX-116-dead-code-and-three-copies-of-every-ui-primitive.md) | 14-frontend | ⚪ Low | Hygiene / Consistency | Dead code, stale console endpoints, and three copies of every UI primitive | Confirmed |
+| ✅ Done | [UIX-116](14-frontend/UIX-116-dead-code-and-three-copies-of-every-ui-primitive.md) | 14-frontend | ⚪ Low | Hygiene / Consistency | Dead code, stale console endpoints, and three copies of every UI primitive | Confirmed |
 | ✅ Done | [UIX-117](14-frontend/UIX-117-identity-app-is-not-i18n-ready.md) | 14-frontend | ⚪ Low | Enhancement | The identity app is not i18n-ready: inline English strings, `ui_locales` ignored, locale-less dates | Confirmed |
 | ✅ Done | [UIX-206](14-frontend/UIX-206-component-states-radius-shadow-and-table-refinements.md) | 14-frontend | ⚪ Low | Design system | Refine component states, radius, shadows and table header hierarchy without changing shapes or sizes | Confirmed |
 | ✅ Done | [UIX-207](14-frontend/UIX-207-busy-button-label-typo-and-icons-spun-as-spinners.md) | 14-frontend | ⚪ Low | Bug | Busy buttons read "Saveing Changes...", "Updateing Client..." and "Createing…", and three dialogs spin the action icon instead of a spinner | Confirmed |

@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (identity's `components/ui` keeps three files 0.1.0 does not export: app-splash, route-progress, skeleton-patterns — needs a package release, UIX-210) |
+| Status | ✅ Done |
 | Type | Hygiene / Consistency |
 | Severity | Low |
 | Confidence | Confirmed (grep and diff) |
@@ -38,3 +38,10 @@ Identity and the console consume `@maintainerd/maintainerd-ui` 0.1.0 (see UIX-21
 
 - knip runs in `npm run lint`, which CI runs on every PR, and reports nothing in either app.
 - Left: `components/ui/app-splash.tsx`, `route-progress.tsx` and `skeleton-patterns.tsx` are the package's files with translated labels; 0.1.0 does not export them. They carry `shortcut:` comments. `BrandLockup`, `StatusMessage`, the step-up dialog and the error boundary have no package counterpart yet and stay app components.
+
+## Fix 2026-12-06
+With `@maintainerd/maintainerd-ui` 0.2.0, which exports them with translatable labels, `components/ui/app-splash.tsx`, `route-progress.tsx` and `skeleton-patterns.tsx` are deleted in both apps, so `src/components/ui/` no longer exists in identity or the console. `StatusMessage`, `lib/contrast.ts`, `lib/toaster.ts` and the `details/ListSkeleton` wrapper went too (the second UIX-210 Fix 2026-12-06).
+
+- No file in `web/identity/src/components/ui` duplicates the package: the directory is gone, and ESLint rejects any `@/components/ui/*` import.
+- knip runs without its `src/components/ui/**` ignore and reports nothing in either app.
+- `BrandLockup`, the step-up dialog and the error boundary remain app components; they have no package counterpart and are not copies of one.

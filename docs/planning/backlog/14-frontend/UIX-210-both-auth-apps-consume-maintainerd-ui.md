@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (both apps consume `@maintainerd/maintainerd-ui` 0.1.0; left: identity's `data-identity-theme` brand fork, and a package release that exports AppSplash, RouteProgress, the skeleton patterns, contrast and toaster helpers and takes translated labels) |
+| Status | 🟨 Partial (both apps consume `@maintainerd/maintainerd-ui` 0.2.0 with no local copies left; left: identity's `data-identity-theme` brand fork, because 0.2.0 scopes every brand rule to `data-console-theme` — see the second Fix 2026-12-06) |
 | Type | Design change |
 | Severity | Medium |
 | Confidence | Confirmed (diffed) |
@@ -118,3 +118,24 @@ Both apps now depend on `@maintainerd/maintainerd-ui` at exactly `0.1.0` (publis
 **Bundle (JS + CSS, raw / gzip):** console 2,484,149 → 2,471,969 B (−0.49%) / 648,230 → 645,445 B (−0.43%); identity 1,265,080 → 1,293,248 B (+2.23%) / 373,052 → 374,763 B (+0.46%). Identity's CSS grows 121,814 → 150,889 B: the utilities of primitives in the package's single `dist/index.js` that identity does not use.
 
 **Checks:** both apps `npx tsc -b --noEmit`, `npm run lint` (with knip), `npx vitest run` (console 1432, identity 448), `npm run test:cov`, `npm audit --omit=dev --audit-level=high`, `npm run build`; `web/e2e` Playwright 16/16 locally against Postgres 16 and Redis 7.
+
+## Fix 2026-12-06
+Both apps are on `@maintainerd/maintainerd-ui` **0.2.0** (exact, like 0.1.0; both lockfiles updated). 0.2.0 exports the loading tiers, the status message and the contrast/toaster helpers with every string as a prop, so the copies that 0.1.0 forced are gone.
+
+**Deleted (both apps):** `components/ui/app-splash.tsx`, `components/ui/route-progress.tsx`, `components/ui/skeleton-patterns.tsx` (so `components/ui/` no longer exists), `components/feedback/StatusMessage.tsx`, `lib/contrast.ts`, `lib/toaster.ts`, and the `components/details/ListSkeleton.tsx` wrapper with its test. Every caller imports `AppSplash`, `RouteProgress`, `TableSkeleton`/`ListSkeleton`/`FormSkeleton`, `StatusMessage`, `readableOn`/`relativeLuminance`, `toasterProps`/`useColorMode` from the package root.
+
+**Labels stay translated:**
+- `AppLoadingScreen` passes `t("common.status.splash", { message })`, the string the copy built; the package renders `message` verbatim.
+- The console's `PrivateLayout` passes `label={t("common.status.loadingPage")}` to `RouteProgress`.
+- `ListSkeleton` call sites that used the wrapper's default now pass `label={t("components.loadingScreen.loading")}` (console, 27 sites) or `t("components.listSkeleton.loading")` (identity, `LinkedIdentitiesPage`). The package's `label` renders the same `role="status"` + sr-only span around the `aria-hidden` rows that the wrapper rendered.
+- Unused catalog keys removed: `common.status.loadingDefault` (both), `common.status.loadingPage` (identity, which never mounted `RouteProgress`).
+
+**Guardrails:** the ESLint `no-restricted-imports` rule now rejects every `@/components/ui/*` import (no exceptions left); `src/components/ui` is no longer in ESLint's global ignores, knip's `ignore` or the coverage `exclude`. `semanticColors.test.ts` no longer exempts `components/ui/`. Console `SettingsViewSkeleton` stays app-only (not in the package).
+
+**Left: identity's `data-identity-theme` fork.** 0.2.0 cannot absorb it: every one of its 170 brand selectors is `html[data-console-theme="active"]`, there is no neutral scope attribute, and it has no rules for identity's own surfaces. Identity's fork (`web/identity/src/index.css`, 99 `data-identity-theme` rules) restyles the same `data-slot`/`data-variant`/`data-md-*` surfaces with identity fallbacks, plus `[data-auth-identity-shell]`, `[data-auth-identity-account-shell]`, `[data-auth-identity-card]` and `--md-side-panel-section-text`. To fold it in, the package needs:
+1. a neutral scope attribute (`data-md-theme="active"`, as §6 step 4 proposes), accepting `data-console-theme` for one minor version;
+2. the auth-shell surfaces (`data-auth-identity-*` or neutral `data-md-auth-*` names) and `--md-side-panel-section-text` in `brand/`, with their names in the variable contract;
+3. the fallbacks identity uses where they differ from the console's, or a documented decision that the console's win.
+Then `identity/utils/branding.ts` sets the neutral attribute and `index.css` drops the fork. The acceptance row "one theme-scope attribute is used by both apps" stays open until then.
+
+**Checks (both apps):** `npm ci`, `npx tsc -b --noEmit`, `npm run lint` (eslint + knip, no unused files), `npm run test:cov` (console 1469 tests, identity 483; thresholds unchanged and met), `npm run test:a11y`, `npm run build`; `web/e2e` Playwright 20/20 against local Postgres 16 and Redis 7.

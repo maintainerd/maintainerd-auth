@@ -15,11 +15,11 @@ import (
 // AccountHandler handles self-service account management operations.
 type AccountHandler struct {
 	accountService AccountService
-	sessionService SessionService
+	sessionService SessionLister
 	profileRepo    ProfileRepository
 }
 
-func NewAccountHandler(accountService AccountService, sessionService SessionService, profileRepo ProfileRepository) *AccountHandler {
+func NewAccountHandler(accountService AccountService, sessionService SessionLister, profileRepo ProfileRepository) *AccountHandler {
 	return &AccountHandler{accountService: accountService, sessionService: sessionService, profileRepo: profileRepo}
 }
 

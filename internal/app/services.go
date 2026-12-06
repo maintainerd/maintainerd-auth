@@ -91,7 +91,7 @@ type svcs struct {
 	oauthRegisterService         oauth.OAuthRegisterService
 	accountService               user.AccountService
 	sessionService               authn.SessionService
-	userSessionService           user.SessionService
+	userSessionService           user.SessionLister
 	smsLoginService              authn.SMSLoginService
 	mfaService                   mfa.MFAService
 	webAuthnService              mfa.WebAuthnService
@@ -465,7 +465,8 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		TenantRepo:  r.tenantRepo,
 		UOW:         tenantUOW,
 		Events:      eventSvc,
-		Provisioner: newTenantUserProvisioner(userSvc, db),
+		Provisioner: userSvc,
+		OwnerRoles:  tenantOwnerRoles{db: db},
 		Inviter:     tenantMemberInviter{inviteService},
 		Notify: func(ctx context.Context, tenantID int64, to, change string) {
 			email.SendSecurityNotice(ctx, db, emailTemplates, tenantID, to, change)
@@ -625,7 +626,6 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	if err != nil {
 		return nil, fmt.Errorf("init services: %w", err)
 	}
-	userSessions := newUserSessionServiceAdapter(sessionSvc)
 	accountSvc, err := user.NewAccountService(user.AccountServiceDeps{
 		EmailTemplates: emailTemplates,
 		SMSTemplates:   smsTemplates,
@@ -635,7 +635,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		AuthEvents: authEventSvc, SecuritySettingRepo: r.securitySettingRepo, SMSOTPRepo: r.smsOtpRepo,
 		PasswordHistoryRepo: r.userPasswordHistoryRepo, Anonymizer: userSvc, ErasureRepo: r.dataErasureRequestRepo,
 		SessionRepo: userSessionRepo, RefreshRevoker: refreshRevoker,
-		Sessions: userSessions, Audit: auditRecorder,
+		Sessions: sessionSvc, Audit: auditRecorder,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("init services: %w", err)
@@ -749,6 +749,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 			// The broker flow (idp_hint → upstream provider) resolves providers and
 			// users through the federation service without importing idp.
 			Providers: &oauthBrokerProviderResolver{federation: federationSvc},
+			SAML:      federationSvc,
 			Callbacks: &oauthBrokerCallbackResolver{federation: federationSvc},
 			// A tenant or client that requires MFA gets the login MFA step after a
 			// federated sign-in (OAU-006).
@@ -772,7 +773,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		oauthCIBAService:             oauth.NewOAuthCIBAService(db, clk, oauthClientRepo, r.oauthCIBARequestRepo, oauthUserRepo, oauthUserIdentityRepo, r.oauthRefreshTokenRepo, authEventSvc, tokenMinter, assertionReplay, emailTemplates, r.securitySettingRepo),
 		oauthRegisterService:         oauth.NewOAuthRegisterService(db, oauthClientRepo, oauthClientURIRepo, oauthTenantRepo, authEventSvc),
 		accountService:               accountSvc,
-		userSessionService:           userSessions,
+		userSessionService:           userSessionLister{sessionService: sessionSvc},
 		smsLoginService:              authn.NewSMSLoginService(db, signInAccounts, r.smsOtpRepo, newAuthnClientRepoAdapter(r.clientRepo), tenantResolver, newAuthnUserIdentityRepoAdapter(r.userIdentityRepo), authEventSvc, tokenMinter, smsTemplates, sessionSvc, r.securitySettingRepo),
 		mfaService:                   mfaSvc,
 		webAuthnService:              webAuthnSvc,

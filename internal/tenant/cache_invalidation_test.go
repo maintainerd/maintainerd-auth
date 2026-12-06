@@ -64,6 +64,7 @@ func TestTenantMemberService_OwnershipTransfer_InvalidatesBothOwners(t *testing.
 		TenantRepo:  &mockTenantRepo{},
 		UOW:         NewGormUnitOfWork(db, &mockTenantRepo{}, memberRepo, nil),
 		Provisioner: provisioner,
+		OwnerRoles:  provisioner,
 	})
 	inv := &recordingAccessInvalidator{}
 	svc.(*tenantMemberService).accessInvalidator = (inv)
@@ -87,6 +88,7 @@ func TestTenantMemberService_OwnershipTransfer_InvalidatesBothOwners(t *testing.
 		TenantRepo:  &mockTenantRepo{},
 		UOW:         NewGormUnitOfWork(db2, &mockTenantRepo{}, memberRepo, nil),
 		Provisioner: provisioner,
+		OwnerRoles:  provisioner,
 	})
 	svc.(*tenantMemberService).accessInvalidator = (inv)
 	_, err = svc.UpdateRole(context.Background(), 1, tmUUID, "owner", "", 4)

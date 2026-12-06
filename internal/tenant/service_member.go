@@ -75,6 +75,7 @@ type tenantMemberService struct {
 	tenantMemberRepo TenantMemberRepository
 	userRepo         UserReader
 	userProvisioner  UserProvisioner
+	ownerRoles       OwnerRoleGranter
 	tenantRepo       TenantRepository
 	uow              UnitOfWork
 	eventService     event.EventService
@@ -105,9 +106,10 @@ func (s *tenantMemberService) invalidateAccess(ctx context.Context, userIDs ...i
 }
 
 // TenantMemberServiceDeps are the member service's collaborators. A nil UOW
-// writes without a transaction; Provisioner, Inviter, Notify and
-// AccessInvalidator may be nil (no first-login provisioning, no member
-// invites (MTN-006), no ownership notice (MTN-007), no cache drop (DAT-009)).
+// writes without a transaction; Provisioner, OwnerRoles, Inviter, Notify and
+// AccessInvalidator may be nil (no first-login provisioning, no owner-role
+// grant, no member invites (MTN-006), no ownership notice (MTN-007), no cache
+// drop (DAT-009)).
 // Audit is required.
 type TenantMemberServiceDeps struct {
 	MemberRepo        TenantMemberRepository
@@ -116,6 +118,7 @@ type TenantMemberServiceDeps struct {
 	UOW               UnitOfWork
 	Events            event.EventService
 	Provisioner       UserProvisioner
+	OwnerRoles        OwnerRoleGranter
 	Inviter           MemberInviter
 	Notify            SecurityNotifier
 	AccessInvalidator UserAccessInvalidator
@@ -134,6 +137,7 @@ func NewTenantMemberService(d TenantMemberServiceDeps) (TenantMemberService, err
 		tenantMemberRepo:  d.MemberRepo,
 		userRepo:          d.Users,
 		userProvisioner:   d.Provisioner,
+		ownerRoles:        d.OwnerRoles,
 		tenantRepo:        d.TenantRepo,
 		uow:               uow,
 		eventService:      d.Events,
@@ -230,8 +234,8 @@ func (s *tenantMemberService) addMember(ctx context.Context, tx Transaction, ten
 		return nil, err
 	}
 	if role == shared.TenantRoleOwner {
-		if s.userProvisioner != nil {
-			if err := s.userProvisioner.GrantRoleByName(ctx, userID, tenantID, shared.RoleSuperAdmin); err != nil {
+		if s.ownerRoles != nil {
+			if err := s.ownerRoles.GrantRoleByName(ctx, userID, tenantID, shared.RoleSuperAdmin); err != nil {
 				return nil, apperror.NewInternal("failed to assign super-admin role to owner", err)
 			}
 		}
@@ -569,14 +573,14 @@ func (s *tenantMemberService) updateRole(ctx context.Context, tenantID int64, te
 				if _, oErr = repo.CreateOrUpdate(txCtx, existingOwner); oErr != nil {
 					return oErr
 				}
-				if s.userProvisioner != nil {
-					if oErr = s.userProvisioner.RevokeRoleByName(txCtx, existingOwner.UserID, tenantID, shared.RoleSuperAdmin); oErr != nil {
+				if s.ownerRoles != nil {
+					if oErr = s.ownerRoles.RevokeRoleByName(txCtx, existingOwner.UserID, tenantID, shared.RoleSuperAdmin); oErr != nil {
 						return apperror.NewInternal("failed to revoke super-admin role from previous owner", oErr)
 					}
 				}
 			}
-			if s.userProvisioner != nil {
-				if oErr = s.userProvisioner.GrantRoleByName(txCtx, tu.UserID, tenantID, shared.RoleSuperAdmin); oErr != nil {
+			if s.ownerRoles != nil {
+				if oErr = s.ownerRoles.GrantRoleByName(txCtx, tu.UserID, tenantID, shared.RoleSuperAdmin); oErr != nil {
 					return apperror.NewInternal("failed to assign super-admin role to new owner", oErr)
 				}
 			}

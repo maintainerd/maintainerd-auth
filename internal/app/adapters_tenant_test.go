@@ -14,10 +14,10 @@ import (
 
 // ADR-0005: the owner's super-admin grant and revoke join the membership
 // transaction ctx carries, so ownership and its role commit together.
-func TestTenantUserProvisioner_RoleChangesJoinCtxTransaction(t *testing.T) {
+func TestTenantOwnerRoles_RoleChangesJoinCtxTransaction(t *testing.T) {
 	db, mock, done := newIdentityAdapterDB(t)
 	defer done()
-	p := newTenantUserProvisioner(nil, db)
+	p := tenantOwnerRoles{db: db}
 
 	mock.ExpectBegin()
 	mock.ExpectQuery(`SELECT \* FROM "roles" WHERE \(tenant_id = \$1 AND name = \$2\)`).

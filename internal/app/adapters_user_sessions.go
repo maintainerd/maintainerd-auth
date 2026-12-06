@@ -107,17 +107,13 @@ func (r *userSessionBackedTokenRepo) RevokeAllSessionsByUserID(ctx context.Conte
 	return r.sessions.RevokeAllByUserID(ctx, userID, shared.SessionRevokeRoleChange)
 }
 
-// userSessionServiceAdapter is the authn session service seen through the user
-// domain's SessionService port (account session listing and revocation).
-type userSessionServiceAdapter struct {
+// userSessionLister is the authn session service seen through the user
+// domain's SessionLister port: it copies each session into user's result type.
+type userSessionLister struct {
 	sessionService authn.SessionService
 }
 
-func newUserSessionServiceAdapter(sessionService authn.SessionService) user.SessionService {
-	return &userSessionServiceAdapter{sessionService: sessionService}
-}
-
-func (a *userSessionServiceAdapter) ListSessions(ctx context.Context, userID int64) ([]*user.SessionDataResult, error) {
+func (a userSessionLister) ListSessions(ctx context.Context, userID int64) ([]*user.SessionDataResult, error) {
 	sessions, err := a.sessionService.ListSessions(ctx, userID)
 	if err != nil {
 		return nil, err
@@ -135,40 +131,4 @@ func (a *userSessionServiceAdapter) ListSessions(ctx context.Context, userID int
 		}
 	}
 	return result, nil
-}
-
-func (a *userSessionServiceAdapter) RevokeSession(ctx context.Context, userID int64, sessionUUID uuid.UUID) error {
-	return a.sessionService.RevokeSession(ctx, userID, sessionUUID)
-}
-
-func (a *userSessionServiceAdapter) RevokeAllSessions(ctx context.Context, userID int64, reason string) error {
-	return a.sessionService.RevokeAllSessions(ctx, userID, reason)
-}
-
-func (a *userSessionServiceAdapter) CreateSession(ctx context.Context, userID, tenantID int64, ipAddress, userAgent string) (*user.UserToken, error) {
-	session, err := a.sessionService.CreateSession(ctx, userID, tenantID, ipAddress, userAgent)
-	if err != nil || session == nil {
-		return nil, err
-	}
-	return &user.UserToken{
-		UserTokenUUID:      session.UserSessionUUID,
-		UserID:             session.UserID,
-		TokenType:          "user:session",
-		ExpiresAt:          &session.ExpiresAt,
-		IsRevoked:          false,
-		IPAddress:          session.IPAddress,
-		UserAgent:          session.UserAgent,
-		LastUsedAt:         &session.LastActiveAt,
-		IdleTimeoutSeconds: &session.IdleTimeoutSeconds,
-		AbsoluteExpiresAt:  &session.ExpiresAt,
-		CreatedAt:          session.CreatedAt,
-	}, nil
-}
-
-func (a *userSessionServiceAdapter) EnforceConcurrentLimit(ctx context.Context, userUUID uuid.UUID, userID int64) error {
-	return a.sessionService.EnforceConcurrentLimit(ctx, userUUID, userID)
-}
-
-func (a *userSessionServiceAdapter) ValidateAndTouch(ctx context.Context, sessionUUID uuid.UUID, userID int64) error {
-	return a.sessionService.ValidateAndTouch(ctx, sessionUUID, userID)
 }

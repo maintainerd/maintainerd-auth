@@ -65,12 +65,16 @@ type UserAccessInvalidator interface {
 // UserProvisioner copies a user record into a target tenant with the same
 // credentials. It is used when adding a member to a tenant: if the user does
 // not already have a record in the target tenant, a copy is created so the
-// user can log in there with the same credentials.
+// user can log in there with the same credentials. user.UserService satisfies
+// it.
 type UserProvisioner interface {
 	EnsureUserInTenant(ctx context.Context, userUUID uuid.UUID, targetTenantID int64) (userID int64, err error)
-	// GrantRoleByName and RevokeRoleByName participate in the tenant membership
-	// transaction ctx carries, so ownership and its matching IAM role cannot
-	// drift apart.
+}
+
+// OwnerRoleGranter grants and revokes the IAM role that matches tenant
+// ownership. Both calls participate in the tenant membership transaction ctx
+// carries, so ownership and its matching IAM role cannot drift apart.
+type OwnerRoleGranter interface {
 	GrantRoleByName(ctx context.Context, userID, tenantID int64, roleName string) error
 	RevokeRoleByName(ctx context.Context, userID, tenantID int64, roleName string) error
 }

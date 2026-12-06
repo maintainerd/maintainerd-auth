@@ -204,14 +204,17 @@ type BrokerProvider struct {
 }
 
 // BrokerProviderResolver resolves the upstream OAuth2 authorize parameters for an
-// identity provider by identifier. It is satisfied by an idp-package adapter
-// wired at startup via SetBrokerProviderResolver, so the oauth package never
+// identity provider by identifier. It is satisfied by an adapter over the idp
+// federation service, wired through BrokerDeps, so the oauth package never
 // imports the idp domain or handles provider secrets.
 type BrokerProviderResolver interface {
 	ResolveBrokerProvider(ctx context.Context, idpIdentifier string) (*BrokerProvider, error)
-	// BrokerSAMLRequestURL returns the SAML AuthnRequest redirect for a SAML
-	// connection; its RelayState carries brokerState back to the broker
-	// callback (IDP-017).
+}
+
+// BrokerSAMLRequester returns the SAML AuthnRequest redirect for a SAML
+// connection; its RelayState carries brokerState back to the broker callback
+// (IDP-017). idp.FederationService satisfies it.
+type BrokerSAMLRequester interface {
 	BrokerSAMLRequestURL(ctx context.Context, idpIdentifier, brokerState string) (string, error)
 }
 

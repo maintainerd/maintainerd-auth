@@ -122,19 +122,28 @@ func Do(method, rawURL, bearer string, body any) (int, []byte, error) {
 	return resp.StatusCode, out, err
 }
 
-// Login signs in through POST /api/v1/login on the public router and returns
-// the access token.
+// ClearIPRateLimits deletes the per-IP throttle counters: the credential
+// routes' (rl:ip:*) and the token endpoints' failed-request buckets
+// (rl:oauth_*:fail:ip:*).
 //
-// Every test signs in from 127.0.0.1, and the credential routes allow 10
-// requests a minute per IP, so the package would throttle itself after ten
-// logins. Login therefore clears the per-IP counters first: signing in is a
-// test precondition here, and the throttle itself is tested in tests/e2e with
-// a distinct client IP per test.
-func (e *Env) Login(clientID, username, password string) (string, error) {
+// Every test runs from 127.0.0.1 against one Redis, and many tests send bad
+// secrets or grants on purpose, so the package would throttle itself in an
+// order-dependent way. Signing in and fetching tokens are preconditions here;
+// the throttles themselves are tested in tests/e2e with a distinct client IP
+// per test.
+func (e *Env) ClearIPRateLimits() {
 	ctx := context.Background()
-	if keys, err := e.Redis.Keys(ctx, "rl:ip:*").Result(); err == nil && len(keys) > 0 {
-		_ = e.Redis.Del(ctx, keys...).Err()
+	for _, pattern := range []string{"rl:ip:*", "rl:oauth_*:fail:ip:*"} {
+		if keys, err := e.Redis.Keys(ctx, pattern).Result(); err == nil && len(keys) > 0 {
+			_ = e.Redis.Del(ctx, keys...).Err()
+		}
 	}
+}
+
+// Login signs in through POST /api/v1/login on the public router and returns
+// the access token, after clearing the per-IP throttles (ClearIPRateLimits).
+func (e *Env) Login(clientID, username, password string) (string, error) {
+	e.ClearIPRateLimits()
 	status, body, err := Do(http.MethodPost, e.Public.URL+"/api/v1/login?client_id="+url.QueryEscape(clientID), "",
 		map[string]string{"username": username, "password": password})
 	if err != nil {

@@ -257,6 +257,7 @@ type tokenSet struct {
 
 func tokenRequest(t *testing.T, form url.Values) tokenSet {
 	t.Helper()
+	env.ClearIPRateLimits()
 	status, body, err := harness.Do(http.MethodPost, env.Public.URL+"/api/v1/oauth/token", "", form)
 	require.NoError(t, err)
 	require.Equal(t, http.StatusOK, status, string(body))

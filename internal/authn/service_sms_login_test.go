@@ -32,17 +32,8 @@ type mockSMSOtpRepo struct {
 	findValidFn     func(userID int64, channel, recipient string) (*notifier.UserOTP, error)
 	recordFailureFn func(int64, int) error
 	markUsedFn      func(int64) error
-	// txRepo, when set, is what WithTx returns, so a test can tell
-	// transaction-bound writes from committed ones.
-	txRepo *mockSMSOtpRepo
 }
 
-func (m *mockSMSOtpRepo) WithTx(_ *gorm.DB) notifier.UserOTPRepository {
-	if m.txRepo != nil {
-		return m.txRepo
-	}
-	return m
-}
 func (m *mockSMSOtpRepo) Create(_ context.Context, e *notifier.UserOTP) (*notifier.UserOTP, error) {
 	if m.createFn != nil {
 		return m.createFn(e)
@@ -692,19 +683,17 @@ func TestVerifyOTP_WrongCodeAttemptSurvivesRollback(t *testing.T) {
 	mock.ExpectBegin()
 	mock.ExpectRollback()
 
-	var inTx, committed int
-	txRepo := &mockSMSOtpRepo{
+	var recorded int
+	smsOtpRepo := &mockSMSOtpRepo{
 		findValidByPhoneFn: func(_ string) (*notifier.UserOTP, error) {
 			return &notifier.UserOTP{UserOTPID: 7, OTPHash: "wrong-hash"}, nil
 		},
-		recordFailureFn: func(int64, int) error { inTx++; return nil },
-	}
-	smsOtpRepo := &mockSMSOtpRepo{
-		txRepo: txRepo,
 		recordFailureFn: func(id int64, max int) error {
 			assert.Equal(t, int64(7), id)
 			assert.Equal(t, smsOTPMaxFailedAttempts, max)
-			committed++
+			// Begin and Rollback are both spent: the write runs after the rollback.
+			assert.NoError(t, mock.ExpectationsWereMet(), "the attempt must not be written inside the rolled-back transaction")
+			recorded++
 			return nil
 		},
 	}
@@ -720,8 +709,7 @@ func TestVerifyOTP_WrongCodeAttemptSurvivesRollback(t *testing.T) {
 
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "invalid or expired OTP")
-	assert.Equal(t, 0, inTx, "the attempt must not be written inside the rolled-back transaction")
-	assert.Equal(t, 1, committed, "the attempt must be written once, outside the transaction")
+	assert.Equal(t, 1, recorded, "the attempt must be written once, outside the transaction")
 	assert.NoError(t, mock.ExpectationsWereMet())
 }
 

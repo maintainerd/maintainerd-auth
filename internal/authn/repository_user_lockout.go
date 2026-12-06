@@ -11,6 +11,8 @@ import (
 	"gorm.io/gorm/clause"
 )
 
+// userLockoutRepository deliberately ignores any transaction in ctx: a failed
+// attempt must be counted even when the caller's transaction rolls back.
 type userLockoutRepository struct {
 	db    *gorm.DB
 	clock clock.Clock
@@ -20,10 +22,6 @@ type userLockoutRepository struct {
 // clock) decides lock windows and expiry.
 func NewUserLockoutRepository(db *gorm.DB, clk clock.Clock) UserLockoutRepository {
 	return &userLockoutRepository{db: db, clock: clk}
-}
-
-func (r *userLockoutRepository) WithTx(tx *gorm.DB) UserLockoutRepository {
-	return &userLockoutRepository{db: tx, clock: r.clock}
 }
 
 // IsLocked reports whether the identifier is currently locked. Two lock states

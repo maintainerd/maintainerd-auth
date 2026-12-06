@@ -11,7 +11,6 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gorm.io/datatypes"
-	"gorm.io/gorm"
 )
 
 type mockPasswordHistoryRepo struct {
@@ -43,7 +42,6 @@ type mockSecuritySettingRepo struct {
 	findDefaultByTenantIDFn func(int64) (*secpolicy.SecuritySetting, error)
 }
 
-func (m *mockSecuritySettingRepo) WithTx(_ *gorm.DB) secpolicy.SecuritySettingRepository { return m }
 func (m *mockSecuritySettingRepo) FindDefaultByTenantID(tenantID int64) (*secpolicy.SecuritySetting, error) {
 	if m.findDefaultByTenantIDFn != nil {
 		return m.findDefaultByTenantIDFn(tenantID)

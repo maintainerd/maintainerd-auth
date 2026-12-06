@@ -10,7 +10,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/secpolicy"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"gorm.io/gorm"
 )
 
 type mockUserSessionRepo struct {
@@ -23,8 +22,6 @@ type mockUserSessionRepo struct {
 	revokeAllByUserIDFn  func(int64, string) error
 	revokeAllExceptFn    func(int64, uuid.UUID, string) error
 }
-
-func (m *mockUserSessionRepo) WithTx(*gorm.DB) UserSessionRepository { return m }
 
 func (m *mockUserSessionRepo) RevokeAllExceptUUID(_ context.Context, id int64, keep uuid.UUID, reason string) error {
 	if m.revokeAllExceptFn != nil {

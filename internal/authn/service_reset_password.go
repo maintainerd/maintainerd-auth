@@ -106,8 +106,6 @@ func (s *resetPasswordService) ResetPassword(ctx context.Context, token, newPass
 	var userToken *UserToken
 
 	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
-		tx := database.Conn(txCtx, s.db)
-
 		var Client *Client
 		var txErr error
 		Client, user, userToken, txErr = s.findResetAccount(ctx, txCtx, token, clientID, tenantID)
@@ -168,7 +166,7 @@ func (s *resetPasswordService) ResetPassword(ctx context.Context, token, newPass
 			if s.sessionRepo == nil {
 				return apperror.NewInternal("cannot revoke sessions on password reset: no session repository configured", nil)
 			}
-			if txErr = s.sessionRepo.WithTx(tx).RevokeAllByUserID(ctx, user.UserID, shared.SessionRevokePasswordReset); txErr != nil {
+			if txErr = s.sessionRepo.RevokeAllByUserID(txCtx, user.UserID, shared.SessionRevokePasswordReset); txErr != nil {
 				return apperror.NewInternal("failed to revoke sessions on password reset", txErr)
 			}
 		}

@@ -149,7 +149,6 @@ type mockUserOTPRepo struct {
 	gotUserID         int64 // owner passed to the last FindValid call
 }
 
-func (m *mockUserOTPRepo) WithTx(*gorm.DB) notifier.UserOTPRepository { return m }
 func (m *mockUserOTPRepo) Create(_ context.Context, e *notifier.UserOTP) (*notifier.UserOTP, error) {
 	if m.createFn != nil {
 		return m.createFn(e)

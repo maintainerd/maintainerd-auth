@@ -2,7 +2,9 @@ package event
 
 import (
 	"context"
+	"errors"
 
+	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
@@ -82,20 +84,28 @@ type tenantEventTypeConfigService struct {
 	eventTypeRepo       EventTypeRepository
 	writeGate           *WriteGate
 	db                  *gorm.DB
+	audit               *auditlog.Recorder
 }
 
+// NewTenantEventTypeConfigService creates the tenant event-type switch service.
+// The audit recorder is required: a toggle records its own audit row.
 func NewTenantEventTypeConfigService(
 	db *gorm.DB,
 	tenantEventTypeRepo TenantEventTypeRepository,
 	eventTypeRepo EventTypeRepository,
 	writeGate *WriteGate,
-) TenantEventTypeConfigService {
+	audit *auditlog.Recorder,
+) (TenantEventTypeConfigService, error) {
+	if audit == nil {
+		return nil, errors.New("event: tenant event type config service needs an audit recorder")
+	}
 	return &tenantEventTypeConfigService{
 		tenantEventTypeRepo: tenantEventTypeRepo,
 		eventTypeRepo:       eventTypeRepo,
 		writeGate:           writeGate,
 		db:                  db,
-	}
+		audit:               audit,
+	}, nil
 }
 
 func (s *tenantEventTypeConfigService) GetByTenant(ctx context.Context, tenantID int64, tenantUUID string) ([]TenantEventTypeConfigResult, error) {
@@ -160,8 +170,10 @@ func (s *tenantEventTypeConfigService) SetEnabled(ctx context.Context, tenantID 
 	}
 
 	var result *TenantEventType
+	var before any
 
 	if existing != nil {
+		before = map[string]any{"event_type_key": et.Key, "enabled": existing.Enabled}
 		updated, err := s.tenantEventTypeRepo.UpdateByID(ctx, existing.TenantEventTypeID, map[string]any{"enabled": enabled})
 		if err != nil {
 			span.RecordError(err)
@@ -185,6 +197,11 @@ func (s *tenantEventTypeConfigService) SetEnabled(ctx context.Context, tenantID 
 	}
 
 	s.writeGate.InvalidateTenant(ctx, tenantID)
+	s.audit.Record(ctx, auditlog.Event{
+		TenantID: tenantID, Action: "tenant_event_type.set_enabled", ResourceType: "tenant_event_type",
+		ResourceID: result.TenantEventTypeUUID.String(), ResourceUUID: &result.TenantEventTypeUUID,
+		Change: auditlog.Change{Before: before, After: map[string]any{"event_type_key": et.Key, "enabled": result.Enabled}},
+	})
 	span.SetStatus(codes.Ok, "")
 	return &TenantEventTypeConfigResult{
 		TenantEventTypeUUID: result.TenantEventTypeUUID.String(),

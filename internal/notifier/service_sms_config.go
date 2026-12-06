@@ -2,9 +2,11 @@ package notifier
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
@@ -37,11 +39,29 @@ type SMSConfigService interface {
 
 type smsConfigService struct {
 	smsConfigRepo SMSConfigRepository
+	audit         *auditlog.Recorder
 }
 
-// NewSMSConfigService creates a new SMSConfigService.
-func NewSMSConfigService(smsConfigRepo SMSConfigRepository) SMSConfigService {
-	return &smsConfigService{smsConfigRepo: smsConfigRepo}
+// NewSMSConfigService creates a new SMSConfigService. The audit recorder is
+// required: a delivery-credential change must leave an audit row.
+func NewSMSConfigService(smsConfigRepo SMSConfigRepository, audit *auditlog.Recorder) (SMSConfigService, error) {
+	if audit == nil {
+		return nil, errors.New("notifier: sms config service needs an audit recorder")
+	}
+	return &smsConfigService{smsConfigRepo: smsConfigRepo, audit: audit}, nil
+}
+
+// smsConfigSnapshot is the audited view of an SMS config: every stored field
+// except the encrypted auth token.
+func smsConfigSnapshot(sc *SMSConfig) map[string]any {
+	if sc == nil {
+		return nil
+	}
+	return map[string]any{
+		"provider": sc.Provider, "account_sid": sc.AccountSID, "from_number": sc.FromNumber,
+		"sender_id": sc.SenderID, "test_mode": sc.TestMode, "daily_send_limit": sc.DailySendLimit,
+		"status": sc.Status,
+	}
 }
 
 func toSMSConfigServiceDataResult(sc *SMSConfig) *SMSConfigServiceDataResult {
@@ -126,6 +146,7 @@ func (s *smsConfigService) Update(ctx context.Context, tenantID int64, provider,
 		return nil, apperror.NewInternal("sms config lookup failed", err)
 	}
 
+	before := smsConfigSnapshot(config)
 	if config == nil {
 		config = &SMSConfig{TenantID: tenantID, Status: shared.StatusActive}
 	}
@@ -163,6 +184,13 @@ func (s *smsConfigService) Update(ctx context.Context, tenantID int64, provider,
 		return nil, apperror.NewInternal("sms config save failed", err)
 	}
 
+	after := smsConfigSnapshot(updated)
+	after["auth_token_changed"] = authToken != ""
+	s.audit.Record(ctx, auditlog.Event{
+		TenantID: tenantID, Action: "sms_config.update", ResourceType: "sms_config",
+		ResourceID: updated.SMSConfigUUID.String(), ResourceUUID: &updated.SMSConfigUUID,
+		Change: auditlog.Change{Before: before, After: after},
+	})
 	span.SetStatus(codes.Ok, "")
 	return toSMSConfigServiceDataResult(updated), nil
 }

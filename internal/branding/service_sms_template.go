@@ -2,9 +2,11 @@ package branding
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/sms"
 	"go.opentelemetry.io/otel/attribute"
@@ -43,12 +45,31 @@ type SMSTemplateService interface {
 
 type smsTemplateService struct {
 	smsTemplateRepo SMSTemplateRepository
+	audit           *auditlog.Recorder
 }
 
-func NewSMSTemplateService(smsTemplateRepo SMSTemplateRepository) SMSTemplateService {
-	return &smsTemplateService{
-		smsTemplateRepo: smsTemplateRepo,
+// NewSMSTemplateService creates a new SMSTemplateService. The audit recorder is
+// required: every template change records its own audit row (ARC-002).
+func NewSMSTemplateService(smsTemplateRepo SMSTemplateRepository, audit *auditlog.Recorder) (SMSTemplateService, error) {
+	if audit == nil {
+		return nil, errors.New("branding: sms_template service needs an audit recorder")
 	}
+	return &smsTemplateService{smsTemplateRepo: smsTemplateRepo, audit: audit}, nil
+}
+
+// smsTemplateSnapshot is the audited view of a template.
+func smsTemplateSnapshot(t *SMSTemplate) map[string]any {
+	return map[string]any{
+		"name": t.Name, "description": t.Description, "message": t.Message,
+		"status": t.Status, "is_default": t.IsDefault,
+	}
+}
+
+func (s *smsTemplateService) record(ctx context.Context, tenantID int64, action string, t *SMSTemplate, change auditlog.Change) {
+	s.audit.Record(ctx, auditlog.Event{
+		TenantID: tenantID, Action: "sms_template." + action, ResourceType: "sms_template",
+		ResourceID: t.SMSTemplateUUID.String(), ResourceUUID: &t.SMSTemplateUUID, Change: change,
+	})
 }
 
 func (s *smsTemplateService) GetAll(ctx context.Context, tenantID int64, name *string, status []string, isDefault, isSystem *bool, page, limit int, sortBy, sortOrder string) (*SMSTemplateServiceListResult, error) {
@@ -134,6 +155,7 @@ func (s *smsTemplateService) Create(ctx context.Context, tenantID int64, name st
 		return nil, err
 	}
 
+	s.record(ctx, tenantID, "create", createdTemplate, auditlog.Change{After: smsTemplateSnapshot(createdTemplate)})
 	span.SetStatus(codes.Ok, "")
 	result := toSMSTemplateServiceDataResult(createdTemplate)
 	return &result, nil
@@ -161,6 +183,7 @@ func (s *smsTemplateService) Update(ctx context.Context, smsTemplateUUID uuid.UU
 		return nil, apperror.NewValidation("cannot update system SMS template")
 	}
 
+	before := smsTemplateSnapshot(template)
 	template.Description = description
 	template.Message = message
 	template.Status = status
@@ -174,6 +197,7 @@ func (s *smsTemplateService) Update(ctx context.Context, smsTemplateUUID uuid.UU
 
 	sms.InvalidateTemplateCache(tenantID, template.Name)
 
+	s.record(ctx, tenantID, "update", updatedTemplate, auditlog.Change{Before: before, After: smsTemplateSnapshot(updatedTemplate)})
 	span.SetStatus(codes.Ok, "")
 	result := toSMSTemplateServiceDataResult(updatedTemplate)
 	return &result, nil
@@ -202,6 +226,7 @@ func (s *smsTemplateService) UpdateStatus(ctx context.Context, smsTemplateUUID u
 		return nil, apperror.NewValidation("cannot update status of system SMS template")
 	}
 
+	before := smsTemplateSnapshot(template)
 	template.Status = status
 
 	updatedTemplate, err := s.smsTemplateRepo.UpdateByUUID(ctx, smsTemplateUUID, template)
@@ -213,6 +238,7 @@ func (s *smsTemplateService) UpdateStatus(ctx context.Context, smsTemplateUUID u
 
 	sms.InvalidateTemplateCache(tenantID, template.Name)
 
+	s.record(ctx, tenantID, "set_status", updatedTemplate, auditlog.Change{Before: map[string]any{"status": before["status"]}, After: map[string]any{"status": updatedTemplate.Status}})
 	span.SetStatus(codes.Ok, "")
 	result := toSMSTemplateServiceDataResult(updatedTemplate)
 	return &result, nil
@@ -250,6 +276,7 @@ func (s *smsTemplateService) Delete(ctx context.Context, smsTemplateUUID uuid.UU
 	// A deleted override must stop rendering now, not after the cache TTL (DAT-009).
 	sms.InvalidateTemplateCache(tenantID, template.Name)
 
+	s.record(ctx, tenantID, "delete", template, auditlog.Change{Before: smsTemplateSnapshot(template)})
 	span.SetStatus(codes.Ok, "")
 	result := toSMSTemplateServiceDataResult(template)
 	return &result, nil

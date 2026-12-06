@@ -13,8 +13,10 @@ import (
 	"math/big"
 	"time"
 
+	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	jwtplatform "github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	"go.opentelemetry.io/otel/codes"
 	"gorm.io/gorm"
@@ -61,19 +63,40 @@ type SigningKeyResponseDTO struct {
 }
 
 type keyRotationService struct {
-	repo SigningKeyRepository
-	db   *gorm.DB
+	repo  SigningKeyRepository
+	db    *gorm.DB
+	audit *auditlog.Recorder
 }
 
-// NewKeyRotationService builds the service. db is variadic so existing call
-// sites that only need JWKS serving keep compiling; the rotation entry point
-// needs it because rotation writes a new row and installs the key.
-func NewKeyRotationService(repo SigningKeyRepository, db ...*gorm.DB) KeyRotationService {
-	svc := &keyRotationService{repo: repo}
-	if len(db) > 0 {
-		svc.db = db[0]
+// KeyRotationServiceDeps are the collaborators of the key rotation service.
+type KeyRotationServiceDeps struct {
+	Repo SigningKeyRepository
+	// DB enables Rotate, which writes a new row and installs the key; without
+	// it rotation answers "not available".
+	DB *gorm.DB
+	// Audit is required: rotate, retire and compromise record their own rows.
+	Audit *auditlog.Recorder
+}
+
+// NewKeyRotationService builds the service.
+func NewKeyRotationService(d KeyRotationServiceDeps) (KeyRotationService, error) {
+	if d.Audit == nil {
+		return nil, errors.New("oauth: key rotation service needs an audit recorder")
 	}
-	return svc
+	return &keyRotationService{repo: d.Repo, db: d.DB, audit: d.Audit}, nil
+}
+
+// record writes a signing-key audit row. The keys are global, so the row goes
+// to the operator's own tenant, as the route backstop wrote it.
+func (s *keyRotationService) record(ctx context.Context, action, kid string, after map[string]any, err error) {
+	var tenantID int64
+	if t := middleware.AuthFromContext(ctx).Tenant; t != nil {
+		tenantID = t.TenantID
+	}
+	s.audit.Record(ctx, auditlog.Event{
+		TenantID: tenantID, Action: "signing_key." + action, ResourceType: "signing_key",
+		ResourceID: kid, Change: auditlog.Change{After: after}, Err: err,
+	})
 }
 
 func (s *keyRotationService) ListKeys(ctx context.Context, tenantID int64) ([]SigningKeyResponseDTO, error) {
@@ -119,11 +142,14 @@ func (s *keyRotationService) Rotate(ctx context.Context) error {
 		span.SetStatus(codes.Error, "no database handle")
 		return apperror.NewInternal("signing key rotation is not available", errors.New("no database handle"))
 	}
+	previous := jwtplatform.ActiveKID()
 	if err := rotateGlobalSigningKey(ctx, s.repo); err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "rotation failed")
 		return apperror.NewInternal("rotate signing key", err)
 	}
+	kid := jwtplatform.ActiveKID()
+	s.record(ctx, "rotate", kid, map[string]any{"kid": kid, "previous_kid": previous}, nil)
 	span.SetStatus(codes.Ok, "")
 	return nil
 }
@@ -147,12 +173,17 @@ func (s *keyRotationService) Retire(ctx context.Context, kid string) error {
 		span.SetStatus(codes.Error, "retire failed")
 		return apperror.NewInternal("retire signing key", err)
 	}
+	// The row is retired from here on, so a failed reload still leaves a row,
+	// marked failure.
+	after := map[string]any{"status": "retired"}
 	// Stop verifying it here now; other replicas follow on their next sync.
 	if err := syncSigningKeys(ctx, s.repo); err != nil {
+		s.record(ctx, "retire", kid, after, err)
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "reload keys failed")
 		return apperror.NewInternal("reload signing keys", err)
 	}
+	s.record(ctx, "retire", kid, after, nil)
 	span.SetStatus(codes.Ok, "")
 	return nil
 }
@@ -173,19 +204,24 @@ func (s *keyRotationService) MarkCompromised(ctx context.Context, kid string) er
 	// A compromised signer is replaced by a fresh key, not by an older one. The
 	// row is already disowned, so if rotation fails the reload below still stops
 	// this process signing and verifying with it.
+	after := map[string]any{"status": "compromised", "was_signing": wasSigner}
 	if wasSigner {
 		err := rotateGlobalSigningKey(ctx, s.repo)
 		if err == nil {
+			after["replaced_by"] = jwtplatform.ActiveKID()
+			s.record(ctx, "mark_compromised", kid, after, nil)
 			span.SetStatus(codes.Ok, "")
 			return nil
 		}
 		slog.ErrorContext(ctx, "compromised signing key: rotation failed; falling back to the next active key", "kid", kid, "error", err)
 	}
 	if err := syncSigningKeys(ctx, s.repo); err != nil {
+		s.record(ctx, "mark_compromised", kid, after, err)
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "reload keys failed")
 		return apperror.NewInternal("reload signing keys", err)
 	}
+	s.record(ctx, "mark_compromised", kid, after, nil)
 	span.SetStatus(codes.Ok, "")
 	return nil
 }

@@ -13,7 +13,7 @@ import (
 )
 
 func newEmailConfigSvc(repo *mockEmailConfigRepo) EmailConfigService {
-	return NewEmailConfigService(repo)
+	return must(NewEmailConfigService(repo, discardAudit()))
 }
 
 func strPtr(s string) *string { return &s }

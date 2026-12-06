@@ -139,7 +139,7 @@ func tokenKID(t *testing.T, tok string) string {
 func jwksKIDs(t *testing.T, repo SigningKeyRepository) map[string]bool {
 	t.Helper()
 	w := httptest.NewRecorder()
-	NewOAuthDiscoveryHandler(NewKeyRotationService(repo)).JWKS(w, httptest.NewRequest(http.MethodGet, "/.well-known/jwks.json", nil))
+	NewOAuthDiscoveryHandler(newKeyRotationSvc(t, KeyRotationServiceDeps{Repo: repo})).JWKS(w, httptest.NewRequest(http.MethodGet, "/.well-known/jwks.json", nil))
 	var doc JWKSResponseDTO
 	require.NoError(t, json.NewDecoder(w.Body).Decode(&doc))
 	kids := map[string]bool{}
@@ -231,7 +231,7 @@ func TestRotateGlobalSigningKey(t *testing.T) {
 		repo := &fakeSigningKeyRepo{keys: []SigningKey{envKeyRow(t, nowForTest())}}
 		// Rotate only nil-checks the handle before delegating to the repo, so an
 		// empty one is enough to exercise it without a database.
-		svc := NewKeyRotationService(repo, &gorm.DB{})
+		svc := newKeyRotationSvc(t, KeyRotationServiceDeps{Repo: repo, DB: &gorm.DB{}})
 
 		require.NoError(t, svc.Rotate(context.Background()))
 
@@ -324,7 +324,7 @@ func TestKeyRotationService_DisownedKeyStopsEverywhere(t *testing.T) {
 		leaked := mintTestAccessToken(t)
 		leakedKID := tokenKID(t, leaked)
 
-		require.NoError(t, NewKeyRotationService(repo).MarkCompromised(ctx, leakedKID))
+		require.NoError(t, newKeyRotationSvc(t, KeyRotationServiceDeps{Repo: repo}).MarkCompromised(ctx, leakedKID))
 
 		assert.NotEqual(t, leakedKID, tokenKID(t, mintTestAccessToken(t)), "a fresh key must replace the compromised signer")
 		_, err := jwt.ValidateToken(leaked)
@@ -338,7 +338,7 @@ func TestKeyRotationService_DisownedKeyStopsEverywhere(t *testing.T) {
 		repo := &fakeSigningKeyRepo{keys: []SigningKey{env}}
 		require.NoError(t, rotateGlobalSigningKey(ctx, repo))
 
-		require.NoError(t, NewKeyRotationService(repo).Retire(ctx, env.KID))
+		require.NoError(t, newKeyRotationSvc(t, KeyRotationServiceDeps{Repo: repo}).Retire(ctx, env.KID))
 
 		_, err := jwt.ValidateToken(old)
 		require.Error(t, err)
@@ -351,7 +351,7 @@ func TestKeyRotationService_DisownedKeyStopsEverywhere(t *testing.T) {
 		repo := &fakeSigningKeyRepo{keys: []SigningKey{env, other}}
 		require.NoError(t, syncSigningKeys(ctx, repo))
 
-		keys, err := NewKeyRotationService(repo).ListKeys(ctx, 0)
+		keys, err := newKeyRotationSvc(t, KeyRotationServiceDeps{Repo: repo}).ListKeys(ctx, 0)
 		require.NoError(t, err)
 		signing := map[string]bool{}
 		for _, k := range keys {
@@ -366,7 +366,7 @@ func TestKeyRotationService_DisownedKeyStopsEverywhere(t *testing.T) {
 		repo := &fakeSigningKeyRepo{keys: []SigningKey{env, other}}
 		require.NoError(t, syncSigningKeys(ctx, repo))
 
-		require.Error(t, NewKeyRotationService(repo).Retire(ctx, env.KID))
+		require.Error(t, newKeyRotationSvc(t, KeyRotationServiceDeps{Repo: repo}).Retire(ctx, env.KID))
 		assert.Empty(t, repo.retired)
 	})
 }
@@ -382,7 +382,7 @@ func TestKeyRotationService_Lifecycle(t *testing.T) {
 			PublicKeyPEM: testPublicKeyPEM(t), PrivateKeyEncrypted: []byte("secret"),
 			CreatedAt: nowForTest(),
 		}}}
-		svc := NewKeyRotationService(repo)
+		svc := newKeyRotationSvc(t, KeyRotationServiceDeps{Repo: repo})
 
 		keys, err := svc.ListKeys(ctx, 0)
 		require.NoError(t, err)
@@ -398,7 +398,7 @@ func TestKeyRotationService_Lifecycle(t *testing.T) {
 	// still being issued, so every verification starts failing.
 	t.Run("the last active key cannot be retired", func(t *testing.T) {
 		repo := &fakeSigningKeyRepo{keys: []SigningKey{{KID: "only", Status: "active"}}}
-		svc := NewKeyRotationService(repo)
+		svc := newKeyRotationSvc(t, KeyRotationServiceDeps{Repo: repo})
 
 		require.Error(t, svc.Retire(ctx, "only"))
 		assert.Empty(t, repo.retired)
@@ -410,7 +410,7 @@ func TestKeyRotationService_Lifecycle(t *testing.T) {
 		older, _ := signingKeyRow(t, "old", nowForTest().Add(-time.Hour))
 		repo := &fakeSigningKeyRepo{keys: []SigningKey{newer, older}}
 		require.NoError(t, syncSigningKeys(ctx, repo))
-		svc := NewKeyRotationService(repo)
+		svc := newKeyRotationSvc(t, KeyRotationServiceDeps{Repo: repo})
 
 		require.NoError(t, svc.Retire(ctx, "old"))
 		assert.Equal(t, []string{"old"}, repo.retired)
@@ -422,14 +422,14 @@ func TestKeyRotationService_Lifecycle(t *testing.T) {
 		only := envKeyRow(t, nowForTest())
 		repo := &fakeSigningKeyRepo{keys: []SigningKey{only}}
 		require.NoError(t, syncSigningKeys(ctx, repo))
-		svc := NewKeyRotationService(repo)
+		svc := newKeyRotationSvc(t, KeyRotationServiceDeps{Repo: repo})
 
 		require.NoError(t, svc.MarkCompromised(ctx, only.KID))
 		assert.Equal(t, []string{only.KID}, repo.compromised)
 	})
 
 	t.Run("rotation without a database handle fails rather than pretending", func(t *testing.T) {
-		svc := NewKeyRotationService(&fakeSigningKeyRepo{})
+		svc := newKeyRotationSvc(t, KeyRotationServiceDeps{Repo: &fakeSigningKeyRepo{}})
 		require.Error(t, svc.Rotate(ctx))
 	})
 }
@@ -437,7 +437,7 @@ func TestKeyRotationService_Lifecycle(t *testing.T) {
 func TestOAuthSigningKeyHandler(t *testing.T) {
 	t.Run("retiring the last key is a 409, not a 500", func(t *testing.T) {
 		repo := &fakeSigningKeyRepo{keys: []SigningKey{{KID: "only", Status: "active"}}}
-		h := NewOAuthSigningKeyHandler(NewKeyRotationService(repo))
+		h := NewOAuthSigningKeyHandler(newKeyRotationSvc(t, KeyRotationServiceDeps{Repo: repo}))
 
 		r := withChiParam(httptest.NewRequest(http.MethodPost, "/oauth/signing-keys/only/retire", nil), "kid", "only")
 		w := httptest.NewRecorder()
@@ -449,7 +449,7 @@ func TestOAuthSigningKeyHandler(t *testing.T) {
 	// ARC-007: a store failure is a server fault, and its driver text stays in the log.
 	t.Run("a store failure is a 500 without internal text", func(t *testing.T) {
 		repo := &fakeSigningKeyRepo{findErr: errors.New("pq: relation signing_keys does not exist")}
-		h := NewOAuthSigningKeyHandler(NewKeyRotationService(repo))
+		h := NewOAuthSigningKeyHandler(newKeyRotationSvc(t, KeyRotationServiceDeps{Repo: repo}))
 
 		r := withChiParam(httptest.NewRequest(http.MethodPost, "/oauth/signing-keys/k1/retire", nil), "kid", "k1")
 		w := httptest.NewRecorder()
@@ -460,7 +460,7 @@ func TestOAuthSigningKeyHandler(t *testing.T) {
 	})
 
 	t.Run("a missing kid is a 400", func(t *testing.T) {
-		h := NewOAuthSigningKeyHandler(NewKeyRotationService(&fakeSigningKeyRepo{}))
+		h := NewOAuthSigningKeyHandler(newKeyRotationSvc(t, KeyRotationServiceDeps{Repo: &fakeSigningKeyRepo{}}))
 		r := httptest.NewRequest(http.MethodPost, "/oauth/signing-keys//retire", nil)
 		w := httptest.NewRecorder()
 		h.Retire(w, r)
@@ -478,7 +478,7 @@ func TestOAuthDiscoveryHandler_JWKSPublishesActiveRows(t *testing.T) {
 	repo := &fakeSigningKeyRepo{keys: []SigningKey{db, disowned}}
 
 	w := httptest.NewRecorder()
-	NewOAuthDiscoveryHandler(NewKeyRotationService(repo)).JWKS(w, httptest.NewRequest(http.MethodGet, "/.well-known/jwks.json", nil))
+	NewOAuthDiscoveryHandler(newKeyRotationSvc(t, KeyRotationServiceDeps{Repo: repo})).JWKS(w, httptest.NewRequest(http.MethodGet, "/.well-known/jwks.json", nil))
 	require.Equal(t, http.StatusOK, w.Code)
 	assert.NotContains(t, w.Body.String(), `"alg"`,
 		"one RSA key signs RS256 or PS256 per tenant, so a single alg label is wrong for one of them")
@@ -490,7 +490,7 @@ func TestOAuthDiscoveryHandler_JWKSPublishesActiveRows(t *testing.T) {
 
 	t.Run("the in-memory set is the fallback when the table cannot be read", func(t *testing.T) {
 		w := httptest.NewRecorder()
-		NewOAuthDiscoveryHandler(NewKeyRotationService(&fakeSigningKeyRepo{findErr: errors.New("db down")})).
+		NewOAuthDiscoveryHandler(newKeyRotationSvc(t, KeyRotationServiceDeps{Repo: &fakeSigningKeyRepo{findErr: errors.New("db down")}})).
 			JWKS(w, httptest.NewRequest(http.MethodGet, "/.well-known/jwks.json", nil))
 		require.Equal(t, http.StatusOK, w.Code)
 		assert.Contains(t, w.Body.String(), jwt.GetAllPublicKeys()[0].KID)

@@ -164,7 +164,6 @@ var variadicConstructorAllowList = []string{
 	"internal/authn.NewSMSLoginService",
 	"internal/authn.NewSessionService",
 	"internal/branding.NewBrandingHandler",
-	"internal/oauth.NewKeyRotationService",
 	"internal/oauth.NewOAuthAuthorizeService",
 	"internal/oauth.NewOAuthCIBAService",
 	"internal/oauth.NewOAuthDeviceService",

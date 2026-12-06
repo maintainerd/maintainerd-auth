@@ -10,7 +10,6 @@ import (
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"gorm.io/gorm"
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
@@ -162,7 +161,7 @@ func TestTenantMemberService_TenantLocalMembership(t *testing.T) {
 			createOrUpdateFn: func(e *Tenant) (*Tenant, error) { activated = e.Status; return e, nil },
 		}
 		var granted int64
-		prov := &testUserProvisioner{grantFn: func(_ context.Context, _ *gorm.DB, userID, _ int64, role string) error {
+		prov := &testUserProvisioner{grantFn: func(_ context.Context, userID, _ int64, role string) error {
 			granted = userID
 			assert.Equal(t, shared.RoleSuperAdmin, role)
 			return nil

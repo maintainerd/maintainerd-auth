@@ -176,8 +176,7 @@ func (s *setupService) CreateTenant(ctx context.Context, req CreateTenantRequest
 	}
 
 	var createdTenant *Tenant
-	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		txTenantRepo := s.tenantRepo.WithTx(tx)
+	err = database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
 
 		// Handle description (optional field)
 		description := ""
@@ -203,13 +202,13 @@ func (s *setupService) CreateTenant(ctx context.Context, req CreateTenantRequest
 			IsSystem:    true,      // This is a system tenant that cannot be deleted
 		}
 
-		createdTenant, err = txTenantRepo.Create(ctx, newTenant)
+		createdTenant, err = s.tenantRepo.Create(txCtx, newTenant)
 		if err != nil {
 			return err
 		}
 
 		// Run all other seeders
-		if err := setupRunSeeders(tx, "v0.1.0"); err != nil {
+		if err := setupRunSeeders(database.Conn(txCtx, s.db), "v0.1.0"); err != nil {
 			return apperror.NewInternal("failed to initialize tenant structure", err)
 		}
 
@@ -308,8 +307,6 @@ func (s *setupService) CreateAdmin(ctx context.Context, req CreateAdminRequestDT
 		txUserRepo := s.userRepo.WithTx(tx)
 		txUserRoleRepo := s.userRoleRepo.WithTx(tx)
 		txUserIdentityRepo := s.userIdentityRepo.WithTx(tx)
-		txTenantMemberRepo := s.tenantMemberRepo.WithTx(tx)
-		txTenantRepo := s.tenantRepo.WithTx(tx)
 
 		// Check if user already exists (scoped to the system tenant)
 		existingUser, err := txUserRepo.FindByEmailAndTenantID(ctx, req.Email, defaultTenant.TenantID)
@@ -460,14 +457,14 @@ func (s *setupService) CreateAdmin(ctx context.Context, req CreateAdminRequestDT
 			UserID:   createdUser.UserID,
 			Role:     "owner",
 		}
-		_, err = txTenantMemberRepo.Create(ctx, tenantMember)
+		_, err = s.tenantMemberRepo.Create(txCtx, tenantMember)
 		if err != nil {
 			return err
 		}
 
 		// Mark the system tenant as active — admin + owner now exist.
 		defaultTenant.Status = shared.StatusActive
-		if _, err := txTenantRepo.CreateOrUpdate(ctx, defaultTenant); err != nil {
+		if _, err := s.tenantRepo.CreateOrUpdate(txCtx, defaultTenant); err != nil {
 			return err
 		}
 

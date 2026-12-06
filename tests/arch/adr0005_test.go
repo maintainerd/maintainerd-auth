@@ -13,10 +13,10 @@ import (
 const (
 	// WithTx methods (declared or in an interface) under internal/. Transactions
 	// travel in the context instead (database.RunInTx / database.Conn).
-	maxWithTxMethods = 99
+	maxWithTxMethods = 84
 	// Lines in internal/app/adapters_*.go (tests excluded). An adapter stays only
 	// where the shapes really differ.
-	maxAdapterLines = 2917
+	maxAdapterLines = 2862
 )
 
 func countRatchet(t *testing.T, rule string, got, limit int) {
@@ -115,7 +115,6 @@ func mentionsGormDB(n ast.Node) bool {
 // Today's ports that mention *gorm.DB. The list may only shrink.
 var portsMentioningGormAllowList = []string{
 	"internal/authn.IdentityProviderRepository",
-	"internal/authn.InviteRepository",
 	"internal/authn.RegistrationFlowRoleRepository",
 	"internal/idp.ClientRepository",
 	"internal/idp.RegistrationFlowInviteCounter",
@@ -125,11 +124,6 @@ var portsMentioningGormAllowList = []string{
 	"internal/idp.UserIdentityRepository",
 	"internal/idp.UserRepository",
 	"internal/idp.UserRoleRepository",
-	"internal/invite.ClientRepository",
-	"internal/invite.RegistrationFlowRepository",
-	"internal/invite.RoleRepository",
-	"internal/tenant.TenantSeeder",
-	"internal/tenant.UserProvisioner",
 	"internal/user.ClientRepository",
 	"internal/user.IdentityProviderRepository",
 	"internal/user.RoleRepository",

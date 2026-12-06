@@ -5,11 +5,14 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"gorm.io/gorm"
 )
 
 type mockTenantRepo struct {
+	// db, when set, lets DeleteCascade write through the transaction ctx carries.
+	db                *gorm.DB
 	findAllFn         func(preloads ...string) ([]Tenant, error)
 	findByUUIDFn      func(id any, preloads ...string) (*Tenant, error)
 	findByIDFn        func(id any, preloads ...string) (*Tenant, error)
@@ -26,7 +29,6 @@ type mockTenantRepo struct {
 	released          []string // slugs ReleaseSlug recorded
 }
 
-func (m *mockTenantRepo) WithTx(_ *gorm.DB) TenantRepository { return m }
 func (m *mockTenantRepo) ReleaseSlug(_ context.Context, slug string, tenantID int64) error {
 	m.released = append(m.released, slug)
 	return nil
@@ -121,9 +123,13 @@ func (m *mockTenantRepo) DeleteByUUID(_ context.Context, id any) error {
 	return nil
 }
 
-func (m *mockTenantRepo) DeleteCascade(ctx context.Context, tx *gorm.DB, tenantID int64, cascadeModels []any) error {
+// DeleteCascade writes through the transaction ctx carries, as the real one does.
+func (m *mockTenantRepo) DeleteCascade(ctx context.Context, tenantID int64, cascadeModels []any) error {
+	if m.db == nil {
+		return nil
+	}
 	for _, model := range cascadeModels {
-		if err := tx.WithContext(ctx).Where("tenant_id = ?", tenantID).Delete(model).Error; err != nil {
+		if err := database.Conn(ctx, m.db).Where("tenant_id = ?", tenantID).Delete(model).Error; err != nil {
 			return err
 		}
 	}
@@ -141,7 +147,6 @@ type mockTenantMemberRepo struct {
 	deleteByUUIDFn           func(any) error
 }
 
-func (m *mockTenantMemberRepo) WithTx(_ *gorm.DB) TenantMemberRepository { return m }
 func (m *mockTenantMemberRepo) CreateOrUpdate(_ context.Context, e *TenantMember) (*TenantMember, error) {
 	if m.createOrUpdateFn != nil {
 		return m.createOrUpdateFn(e)
@@ -218,7 +223,6 @@ type mockTenantSettingRepo struct {
 	mergeConfigFn    func(tenantID int64, column string, patch []byte) (*TenantSetting, error)
 }
 
-func (m *mockTenantSettingRepo) WithTx(_ *gorm.DB) TenantSettingRepository { return m }
 func (m *mockTenantSettingRepo) MergeConfig(ctx context.Context, tid int64, column string, patch []byte) (*TenantSetting, error) {
 	if m.mergeConfigFn != nil {
 		return m.mergeConfigFn(tid, column, patch)

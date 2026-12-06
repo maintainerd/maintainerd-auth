@@ -355,7 +355,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		TenantRepo:       r.tenantRepo,
 		UOW:              tenantUOW,
 		Events:           eventSvc,
-		Seeder:           tenantSeederAdapter{},
+		Seeder:           tenantSeederAdapter{db: db},
 		CacheInvalidator: appCache,
 		Audit:            auditRecorder,
 	})
@@ -465,7 +465,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		TenantRepo:  r.tenantRepo,
 		UOW:         tenantUOW,
 		Events:      eventSvc,
-		Provisioner: newTenantUserProvisioner(userSvc),
+		Provisioner: newTenantUserProvisioner(userSvc, db),
 		Inviter:     tenantMemberInviter{inviteService},
 		Notify: func(ctx context.Context, tenantID int64, to, change string) {
 			email.SendSecurityNotice(ctx, db, emailTemplates, tenantID, to, change)

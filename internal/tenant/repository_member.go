@@ -12,7 +12,6 @@ import (
 type TenantMemberRepository interface {
 	BaseRepositoryMethods[TenantMember]
 	DeleteByUUID(ctx context.Context, uuid any) error
-	WithTx(tx *gorm.DB) TenantMemberRepository
 	FindByTenantMemberUUID(ctx context.Context, uuid uuid.UUID) (*TenantMember, error)
 	FindByTenantAndUser(ctx context.Context, tenantID int64, userID int64) (*TenantMember, error)
 	FindByTenant(ctx context.Context, filter TenantMemberRepositoryListFilter) (*PaginationResult[TenantMember], error)
@@ -39,15 +38,9 @@ func NewTenantMemberRepository(db *gorm.DB) TenantMemberRepository {
 	}
 }
 
-func (r *tenantMemberRepository) WithTx(tx *gorm.DB) TenantMemberRepository {
-	return &tenantMemberRepository{
-		BaseRepository: r.BaseRepository.WithTx(tx),
-	}
-}
-
 func (r *tenantMemberRepository) FindByTenantMemberUUID(ctx context.Context, uuid uuid.UUID) (*TenantMember, error) {
 	var tu TenantMember
-	err := r.DB().WithContext(ctx).Where("tenant_member_uuid = ?", uuid).First(&tu).Error
+	err := r.Conn(ctx).Where("tenant_member_uuid = ?", uuid).First(&tu).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, nil
@@ -59,7 +52,7 @@ func (r *tenantMemberRepository) FindByTenantMemberUUID(ctx context.Context, uui
 
 func (r *tenantMemberRepository) FindByTenantAndUser(ctx context.Context, tenantID int64, userID int64) (*TenantMember, error) {
 	var tu TenantMember
-	err := r.DB().WithContext(ctx).Where("user_id = ?", userID).Scopes(database.TenantScope(tenantID)).First(&tu).Error
+	err := r.Conn(ctx).Where("user_id = ?", userID).Scopes(database.TenantScope(tenantID)).First(&tu).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, nil
@@ -70,7 +63,7 @@ func (r *tenantMemberRepository) FindByTenantAndUser(ctx context.Context, tenant
 }
 
 func (r *tenantMemberRepository) FindByTenant(ctx context.Context, filter TenantMemberRepositoryListFilter) (*PaginationResult[TenantMember], error) {
-	query := r.DB().WithContext(ctx).Model(&TenantMember{}).Scopes(database.TenantScope(filter.TenantID))
+	query := r.Conn(ctx).Model(&TenantMember{}).Scopes(database.TenantScope(filter.TenantID))
 	if filter.Role != nil {
 		query = query.Where("role = ?", *filter.Role)
 	}
@@ -82,7 +75,7 @@ func (r *tenantMemberRepository) FindByTenant(ctx context.Context, filter Tenant
 
 func (r *tenantMemberRepository) FindAllByUser(ctx context.Context, userID int64) ([]TenantMember, error) {
 	var tus []TenantMember
-	err := r.DB().WithContext(ctx).Where("user_id = ?", userID).Find(&tus).Error
+	err := r.Conn(ctx).Where("user_id = ?", userID).Find(&tus).Error
 	if err != nil {
 		return nil, err
 	}
@@ -91,7 +84,7 @@ func (r *tenantMemberRepository) FindAllByUser(ctx context.Context, userID int64
 
 func (r *tenantMemberRepository) FindOwnerByTenantID(ctx context.Context, tenantID int64) (*TenantMember, error) {
 	var tu TenantMember
-	err := r.DB().WithContext(ctx).Where("role = ?", "owner").Scopes(database.TenantScope(tenantID)).First(&tu).Error
+	err := r.Conn(ctx).Where("role = ?", "owner").Scopes(database.TenantScope(tenantID)).First(&tu).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, nil

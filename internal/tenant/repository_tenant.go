@@ -33,14 +33,13 @@ type TenantRepository interface {
 	// AnyExists reports whether any live tenant exists without loading rows.
 	AnyExists(ctx context.Context) (bool, error)
 	DeleteByUUID(ctx context.Context, uuid any) error
-	WithTx(tx *gorm.DB) TenantRepository
 	FindByName(ctx context.Context, name string) (*Tenant, error)
 	FindSystem(ctx context.Context) (*Tenant, error)
 	FindPaginated(ctx context.Context, filter TenantRepositoryGetFilter) (*PaginationResult[Tenant], error)
 	SetStatusByUUID(ctx context.Context, tenantUUID uuid.UUID, status string) error
 	// UpdateByID writes only the given columns (DAT-013).
 	UpdateByID(ctx context.Context, id any, updatedData any) (*Tenant, error)
-	DeleteCascade(ctx context.Context, tx *gorm.DB, tenantID int64, cascadeModels []any) error
+	DeleteCascade(ctx context.Context, tenantID int64, cascadeModels []any) error
 	// PolicyReferencesSlug reports whether any live policy names slug as the
 	// tenant segment of an MRN resource (IAM-015).
 	PolicyReferencesSlug(ctx context.Context, slug string) (bool, error)
@@ -60,19 +59,19 @@ func (r *tenantRepository) PolicyReferencesSlug(ctx context.Context, slug string
 	// An MRN tenant segment sits after "mrn:<service>:"; service segments are
 	// [a-z0-9-] or "*", and a slug is [a-z0-9-], so it needs no escaping.
 	var n int64
-	err := r.DB().WithContext(ctx).Table("policies").
+	err := r.Conn(ctx).Table("policies").
 		Where("deleted_at IS NULL AND document::text ~ ?", "mrn:[a-z0-9*-]*:"+slug+":").
 		Count(&n).Error
 	return n > 0, err
 }
 
 func (r *tenantRepository) ReleaseSlug(ctx context.Context, slug string, tenantID int64) error {
-	return r.DB().WithContext(ctx).Exec(`INSERT INTO tenant_slug_history (slug, tenant_id) VALUES (?, ?)`, slug, tenantID).Error
+	return r.Conn(ctx).Exec(`INSERT INTO tenant_slug_history (slug, tenant_id) VALUES (?, ?)`, slug, tenantID).Error
 }
 
 func (r *tenantRepository) SlugReservedForOther(ctx context.Context, slug string, tenantID int64, since time.Time) (bool, error) {
 	var n int64
-	err := r.DB().WithContext(ctx).Table("tenant_slug_history").
+	err := r.Conn(ctx).Table("tenant_slug_history").
 		Where("slug = ? AND tenant_id <> ? AND released_at > ?", slug, tenantID, since).
 		Count(&n).Error
 	return n > 0, err
@@ -84,15 +83,9 @@ func NewTenantRepository(db *gorm.DB) TenantRepository {
 	}
 }
 
-func (r *tenantRepository) WithTx(tx *gorm.DB) TenantRepository {
-	return &tenantRepository{
-		BaseRepository: r.BaseRepository.WithTx(tx),
-	}
-}
-
 func (r *tenantRepository) FindByName(ctx context.Context, name string) (*Tenant, error) {
 	var tenant Tenant
-	err := r.DB().WithContext(ctx).Where("name = ?", name).First(&tenant).Error
+	err := r.Conn(ctx).Where("name = ?", name).First(&tenant).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, nil
@@ -104,7 +97,7 @@ func (r *tenantRepository) FindByName(ctx context.Context, name string) (*Tenant
 
 func (r *tenantRepository) AnyExists(ctx context.Context) (bool, error) {
 	var exists bool
-	err := r.DB().WithContext(ctx).Raw(`SELECT EXISTS (SELECT 1 FROM tenants WHERE deleted_at IS NULL)`).Scan(&exists).Error
+	err := r.Conn(ctx).Raw(`SELECT EXISTS (SELECT 1 FROM tenants WHERE deleted_at IS NULL)`).Scan(&exists).Error
 	return exists, err
 }
 
@@ -112,7 +105,7 @@ func (r *tenantRepository) AnyExists(ctx context.Context) (bool, error) {
 // There is always exactly one system tenant; it cannot be deleted.
 func (r *tenantRepository) FindSystem(ctx context.Context) (*Tenant, error) {
 	var tenant Tenant
-	err := r.DB().WithContext(ctx).Where("is_system = ?", true).First(&tenant).Error
+	err := r.Conn(ctx).Where("is_system = ?", true).First(&tenant).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, nil
@@ -123,7 +116,7 @@ func (r *tenantRepository) FindSystem(ctx context.Context) (*Tenant, error) {
 }
 
 func (r *tenantRepository) FindPaginated(ctx context.Context, filter TenantRepositoryGetFilter) (*PaginationResult[Tenant], error) {
-	query := r.DB().WithContext(ctx).Model(&Tenant{})
+	query := r.Conn(ctx).Model(&Tenant{})
 
 	query = database.ApplyILike(query, "name", filter.Name)
 	query = database.ApplyILike(query, "display_name", filter.DisplayName)
@@ -144,21 +137,22 @@ func (r *tenantRepository) FindPaginated(ctx context.Context, filter TenantRepos
 }
 
 func (r *tenantRepository) SetStatusByUUID(ctx context.Context, tenantUUID uuid.UUID, status string) error {
-	return r.DB().WithContext(ctx).Model(&Tenant{}).Where("tenant_uuid = ?", tenantUUID).Update("status", status).Error
+	return r.Conn(ctx).Model(&Tenant{}).Where("tenant_uuid = ?", tenantUUID).Update("status", status).Error
 }
 
-func (r *tenantRepository) DeleteCascade(ctx context.Context, tx *gorm.DB, tenantID int64, cascadeModels []any) error {
-	if err := tx.WithContext(ctx).Exec("SELECT set_config('maintainerd.allow_auth_event_delete', ?, true)", "tenant_delete").Error; err != nil {
+func (r *tenantRepository) DeleteCascade(ctx context.Context, tenantID int64, cascadeModels []any) error {
+	tx := r.Conn(ctx)
+	if err := tx.Exec("SELECT set_config('maintainerd.allow_auth_event_delete', ?, true)", "tenant_delete").Error; err != nil {
 		return err
 	}
-	if err := tx.WithContext(ctx).Exec(
+	if err := tx.Exec(
 		"DELETE FROM webhook_endpoint_events WHERE webhook_endpoint_id IN (SELECT webhook_endpoint_id FROM webhook_endpoints WHERE tenant_id = ?)",
 		tenantID,
 	).Error; err != nil {
 		return err
 	}
 	for _, m := range cascadeModels {
-		if err := tx.WithContext(ctx).Scopes(database.TenantScope(tenantID)).Delete(m).Error; err != nil {
+		if err := tx.Scopes(database.TenantScope(tenantID)).Delete(m).Error; err != nil {
 			return err
 		}
 	}

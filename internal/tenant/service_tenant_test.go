@@ -293,7 +293,7 @@ func TestTenantService_DeleteByUUID(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			db, mock := newMockGormDB(t)
 			tc.setupSQL(mock)
-			repo := &mockTenantRepo{}
+			repo := &mockTenantRepo{db: db}
 			tc.setupRepo(repo)
 			svc := newTestTenantService(t, TenantServiceDeps{
 				TenantRepo: repo,
@@ -858,6 +858,7 @@ func TestTenantService_DeleteByUUID_DeleteError(t *testing.T) {
 	mock.ExpectRollback()
 
 	repo := &mockTenantRepo{
+		db:             db,
 		findByUUIDFn:   func(_ any, _ ...string) (*Tenant, error) { return newTenant(1, "acme"), nil },
 		deleteByUUIDFn: func(_ any) error { return errors.New("delete err") },
 	}
@@ -1145,6 +1146,25 @@ func TestTenantService_RecordsAudit(t *testing.T) {
 		assert.Equal(t, int64(44), e.TenantID)
 		assert.Equal(t, acme.TenantUUID.String(), e.ResourceID)
 		assert.Contains(t, e.Changes, `"after":`)
+	})
+
+	t.Run("the row is written inside the change's transaction", func(t *testing.T) {
+		db, mock := newMockGormDB(t)
+		mock.ExpectBegin()
+		mock.ExpectExec(`UPDATE user_sessions`).WillReturnResult(sqlmock.NewResult(0, 0))
+		mock.ExpectExec(`UPDATE oauth_refresh_tokens`).WillReturnResult(sqlmock.NewResult(0, 0))
+		mock.ExpectCommit()
+		rec, audit := testAudit(t)
+		audit.db = db
+		repo := &mockTenantRepo{findByUUIDFn: func(_ any, _ ...string) (*Tenant, error) { return acme, nil }}
+		svc := newTestTenantService(t, TenantServiceDeps{
+			TenantRepo: repo, Audit: rec,
+			UOW: NewGormUnitOfWork(db, repo, &mockTenantMemberRepo{}, nil),
+		})
+		_, err := svc.SetStatusByUUID(context.Background(), acme.TenantUUID, shared.StatusSuspended)
+		require.NoError(t, err)
+		assert.Equal(t, []bool{true}, audit.inTx)
+		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 
 	t.Run("the system tenant's refused change records nothing", func(t *testing.T) {

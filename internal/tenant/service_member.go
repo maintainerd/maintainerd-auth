@@ -231,7 +231,7 @@ func (s *tenantMemberService) addMember(ctx context.Context, tx Transaction, ten
 	}
 	if role == shared.TenantRoleOwner {
 		if s.userProvisioner != nil {
-			if err := s.userProvisioner.GrantRoleByName(ctx, tx.Tx(), userID, tenantID, shared.RoleSuperAdmin); err != nil {
+			if err := s.userProvisioner.GrantRoleByName(ctx, userID, tenantID, shared.RoleSuperAdmin); err != nil {
 				return nil, apperror.NewInternal("failed to assign super-admin role to owner", err)
 			}
 		}
@@ -509,7 +509,7 @@ func (s *tenantMemberService) updateRole(ctx context.Context, tenantID int64, te
 	var previousOwner int64 // set by a root-IT reassignment, notified after commit
 	err = s.uow.Do(ctx, func(txCtx context.Context, tx Transaction) error {
 		repo := tx.TenantMemberRepository()
-		tu, err := repo.FindByTenantMemberUUID(ctx, tenantMemberUUID)
+		tu, err := repo.FindByTenantMemberUUID(txCtx, tenantMemberUUID)
 		if err != nil {
 			return err
 		}
@@ -527,7 +527,7 @@ func (s *tenantMemberService) updateRole(ctx context.Context, tenantID int64, te
 		ownershipTransferred, reassigned := false, false
 		if role == shared.TenantRoleOwner && tu.Role != shared.TenantRoleOwner {
 			ownershipTransferred = true
-			existingOwner, oErr := repo.FindOwnerByTenantID(ctx, tenantID)
+			existingOwner, oErr := repo.FindOwnerByTenantID(txCtx, tenantID)
 			if oErr != nil {
 				return apperror.NewInternal("failed to check existing owner", oErr)
 			}
@@ -544,7 +544,7 @@ func (s *tenantMemberService) updateRole(ctx context.Context, tenantID int64, te
 			if reassigned && strings.TrimSpace(reason) == "" {
 				return apperror.NewValidation("a reason is required to reassign the tenant owner")
 			}
-			tenantRecord, tErr := tx.TenantRepository().FindByID(ctx, tenantID)
+			tenantRecord, tErr := tx.TenantRepository().FindByID(txCtx, tenantID)
 			if tErr != nil {
 				return tErr
 			}
@@ -566,17 +566,17 @@ func (s *tenantMemberService) updateRole(ctx context.Context, tenantID int64, te
 			// (MTN-009): that wrote a customer-controlled account into platform IT.
 			if existingOwner != nil {
 				existingOwner.Role = shared.TenantRoleMember
-				if _, oErr = repo.CreateOrUpdate(ctx, existingOwner); oErr != nil {
+				if _, oErr = repo.CreateOrUpdate(txCtx, existingOwner); oErr != nil {
 					return oErr
 				}
 				if s.userProvisioner != nil {
-					if oErr = s.userProvisioner.RevokeRoleByName(ctx, tx.Tx(), existingOwner.UserID, tenantID, shared.RoleSuperAdmin); oErr != nil {
+					if oErr = s.userProvisioner.RevokeRoleByName(txCtx, existingOwner.UserID, tenantID, shared.RoleSuperAdmin); oErr != nil {
 						return apperror.NewInternal("failed to revoke super-admin role from previous owner", oErr)
 					}
 				}
 			}
 			if s.userProvisioner != nil {
-				if oErr = s.userProvisioner.GrantRoleByName(ctx, tx.Tx(), tu.UserID, tenantID, shared.RoleSuperAdmin); oErr != nil {
+				if oErr = s.userProvisioner.GrantRoleByName(txCtx, tu.UserID, tenantID, shared.RoleSuperAdmin); oErr != nil {
 					return apperror.NewInternal("failed to assign super-admin role to new owner", oErr)
 				}
 			}
@@ -592,7 +592,7 @@ func (s *tenantMemberService) updateRole(ctx context.Context, tenantID int64, te
 		}
 
 		tu.Role = role
-		updated, err = repo.CreateOrUpdate(ctx, tu)
+		updated, err = repo.CreateOrUpdate(txCtx, tu)
 		if err != nil {
 			return err
 		}
@@ -686,13 +686,11 @@ func (s *tenantMemberService) deleteByUUID(ctx context.Context, tenantID int64, 
 
 	err = s.uow.Do(ctx, func(txCtx context.Context, tx Transaction) error {
 		repo := tx.TenantMemberRepository()
-		if err := repo.DeleteByUUID(ctx, tenantMemberUUID); err != nil {
+		if err := repo.DeleteByUUID(txCtx, tenantMemberUUID); err != nil {
 			return err
 		}
-		if db := tx.Tx(); db != nil {
-			if err := deactivateRemovedMember(db, tenantID, tu.UserID); err != nil {
-				return err
-			}
+		if err := tx.DeactivateRemovedMember(txCtx, tenantID, tu.UserID); err != nil {
+			return err
 		}
 
 		if err := emitTenantEvent(txCtx, s.eventService, tx, tenantID, func(id int64) *event.IntegrationEvent {

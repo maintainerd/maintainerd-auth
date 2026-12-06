@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"github.com/maintainerd/maintainerd-auth/internal/tenant"
 	"github.com/maintainerd/maintainerd-auth/internal/user"
 	"gorm.io/gorm"
@@ -20,31 +21,36 @@ func newTenantUserReader(repo user.UserRepository) tenant.UserReader {
 
 type tenantUserProvisioner struct {
 	svc user.UserService
+	db  *gorm.DB
 }
 
-func newTenantUserProvisioner(svc user.UserService) tenant.UserProvisioner {
-	return &tenantUserProvisioner{svc: svc}
+func newTenantUserProvisioner(svc user.UserService, db *gorm.DB) tenant.UserProvisioner {
+	return &tenantUserProvisioner{svc: svc, db: db}
 }
 
 func (p *tenantUserProvisioner) EnsureUserInTenant(ctx context.Context, userUUID uuid.UUID, targetTenantID int64) (int64, error) {
 	return p.svc.EnsureUserInTenant(ctx, userUUID, targetTenantID)
 }
 
-func (p *tenantUserProvisioner) GrantRoleByName(ctx context.Context, tx *gorm.DB, userID, tenantID int64, roleName string) error {
+// GrantRoleByName and RevokeRoleByName join the membership transaction ctx
+// carries.
+func (p *tenantUserProvisioner) GrantRoleByName(ctx context.Context, userID, tenantID int64, roleName string) error {
+	tx := database.Conn(ctx, p.db)
 	var role user.Role
-	if err := tx.WithContext(ctx).
+	if err := tx.
 		Where("tenant_id = ? AND name = ?", tenantID, roleName).
 		First(&role).Error; err != nil {
 		return err
 	}
-	return tx.WithContext(ctx).Clauses(clause.OnConflict{DoNothing: true}).Create(&user.UserRole{
+	return tx.Clauses(clause.OnConflict{DoNothing: true}).Create(&user.UserRole{
 		UserID: userID,
 		RoleID: role.RoleID,
 	}).Error
 }
 
-func (p *tenantUserProvisioner) RevokeRoleByName(ctx context.Context, tx *gorm.DB, userID, tenantID int64, roleName string) error {
-	return tx.WithContext(ctx).
+func (p *tenantUserProvisioner) RevokeRoleByName(ctx context.Context, userID, tenantID int64, roleName string) error {
+	tx := database.Conn(ctx, p.db)
+	return tx.
 		Where("user_id = ? AND role_id IN (?)", userID,
 			tx.Model(&user.Role{}).Select("role_id").Where("tenant_id = ? AND name = ?", tenantID, roleName)).
 		Delete(&user.UserRole{}).Error

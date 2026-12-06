@@ -6,6 +6,7 @@ import (
 	"time"
 
 	sqlmock "github.com/DATA-DOG/go-sqlmock"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -55,16 +56,17 @@ func TestTenantSettingRepository_FindByTenantID(t *testing.T) {
 	})
 }
 
-func TestTenantSettingRepository_WithTx(t *testing.T) {
+// ADR-0005: the repository joins the transaction RunInTx puts in ctx.
+func TestTenantSettingRepository_JoinsRunInTxTransaction(t *testing.T) {
 	db, mock := newMockGormDB(t)
 	mock.ExpectBegin()
-	mock.ExpectRollback()
-	tx := db.Begin()
-	require.NoError(t, tx.Error)
+	mock.ExpectQuery(`SELECT \* FROM "tenant_settings" WHERE tenant_id = \$1`).WillReturnRows(sqlmock.NewRows([]string{"tenant_id"}))
+	mock.ExpectCommit()
 
-	repo := NewTenantSettingRepository(db).WithTx(tx)
-
-	assert.NotNil(t, repo)
-	require.NoError(t, tx.Rollback().Error)
+	err := database.RunInTx(context.Background(), db, func(ctx context.Context) error {
+		_, err := NewTenantSettingRepository(db).FindByTenantID(ctx, 1)
+		return err
+	})
+	require.NoError(t, err)
 	assert.NoError(t, mock.ExpectationsWereMet())
 }

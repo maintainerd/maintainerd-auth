@@ -13,7 +13,6 @@ import (
 // tenant_settings entity.
 type TenantSettingRepository interface {
 	BaseRepositoryMethods[TenantSetting]
-	WithTx(tx *gorm.DB) TenantSettingRepository
 	FindByTenantID(ctx context.Context, tenantID int64) (*TenantSetting, error)
 	// MergeConfig shallow-merges patch (a JSON object) into one config column
 	// in a single UPDATE and returns the updated row, or nil when the tenant
@@ -33,18 +32,11 @@ func NewTenantSettingRepository(db *gorm.DB) TenantSettingRepository {
 	}
 }
 
-// WithTx returns a copy of the repository bound to the supplied transaction.
-func (r *tenantSettingRepository) WithTx(tx *gorm.DB) TenantSettingRepository {
-	return &tenantSettingRepository{
-		BaseRepository: r.BaseRepository.WithTx(tx),
-	}
-}
-
 // FindByTenantID retrieves the single tenant_settings record for a tenant.
 // Returns nil, nil when no record exists.
 func (r *tenantSettingRepository) FindByTenantID(ctx context.Context, tenantID int64) (*TenantSetting, error) {
 	var setting TenantSetting
-	err := r.DB().WithContext(ctx).Scopes(database.TenantScope(tenantID)).First(&setting).Error
+	err := r.Conn(ctx).Scopes(database.TenantScope(tenantID)).First(&setting).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, nil
@@ -63,7 +55,7 @@ func (r *tenantSettingRepository) MergeConfig(ctx context.Context, tenantID int6
 		return nil, fmt.Errorf("tenant_settings: not a config column: %q", column)
 	}
 	var rows []TenantSetting
-	err := r.DB().WithContext(ctx).Raw(`UPDATE tenant_settings SET `+column+` = `+column+` || ?::jsonb, updated_at = now()
+	err := r.Conn(ctx).Raw(`UPDATE tenant_settings SET `+column+` = `+column+` || ?::jsonb, updated_at = now()
 		WHERE tenant_id = ? RETURNING *`, string(patch), tenantID).Scan(&rows).Error
 	if err != nil || len(rows) == 0 {
 		return nil, err

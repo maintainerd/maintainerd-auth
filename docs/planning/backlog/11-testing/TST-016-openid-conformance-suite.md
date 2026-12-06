@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (case 6 blocked on the back-channel notifier; case 8 FAPI 2.0; case 9 issue-on-regression; the first CI run of the nightly job) |
+| Status | 🟨 Partial (the first CI run of the nightly job, which gives the first back-channel logout and FAPI 2.0 results; the OP gaps FAPI-1 to FAPI-5 found by case 8) |
 | Type | Test harness · CI gate |
 | Severity | High |
 | Tier | E2E (Conformance) |
@@ -27,10 +27,10 @@ Recent commits are RFC-conformance fixes found by hand (`17aecdbc` "four RFC-con
 | 3 | Plan `oidcc-dynamic-certification-test-plan` (DCR; enabled because `handler_register.go` exists) | PASSED, or DCR is explicitly out of scope and disabled in discovery | ✅ Done (N/A: discovery advertises no registration_endpoint) |
 | 4 | Plan `oidcc-implicit` / `hybrid` | **N/A**: assert discovery `response_types_supported` excludes them (no accidental support) | ✅ Done |
 | 5 | Plan `oidcc-rp-initiated-logout-certification-test-plan` | PASSED | ✅ Done |
-| 6 | Plan `oidcc-backchannel-rp-initiated-logout` | **blocked**: `NewBackchannelLogoutNotifier` is unwired (`oauth/service_backchannel_logout.go:51` has no production caller). Track until it is wired | ⬜ Todo |
+| 6 | Plan `oidcc-backchannel-rp-initiated-logout` | PASSED (the notifier is wired since OAU-021: `app/adapters_refresh_revoker.go`) | 🟨 Wired; awaits its first nightly run |
 | 7 | Variants: `client_secret_post`, `private_key_jwt`; `response_mode=query` and `form_post` (if advertised) | PASSED | ✅ Done (form_post not advertised) |
-| 8 | Later: `fapi2-security-profile-final` (PAR + DPoP or mTLS + PKCE) | PASSED or a gap list | ⬜ Todo |
-| 9 | Conformance results are exported as JUnit and attached to the release; regressions open an issue | — | 🟨 Partial (JUnit + HTML uploaded nightly; no auto-issue) |
+| 8 | `fapi2-security-profile-final` (PAR + DPoP or mTLS + PKCE) | PASSED or a gap list | ✅ Done (gap list FAPI-1 to FAPI-5 below; Message Signing N/A) |
+| 9 | Conformance results are exported as JUnit and attached to the release; regressions open an issue | — | ✅ Done |
 
 ## Harness / tooling needed
 - **H8**: `tests/conformance/` with a docker-compose override running `openid/conformance-suite` (server + mongo) next to the H3 stack. Commit plan JSON configs, client registrations and a runner script using the suite's REST API (`run-test-plan.py`) in CI.
@@ -72,3 +72,34 @@ OP bugs the suite found, each fixed with a regression test:
 
 Left: case 6 (blocked), case 8 (later), case 9's automatic issue on a regression, a human review of the REVIEW screenshots for certification, and the first run of the nightly job in GitHub Actions. Locally, the suite image was built from the v5.3.5 source because the registry's CDN is not reachable from the sandbox.
 
+## Fix 2026-12-06
+Cases 6, 8 and 9 in the harness (`tests/conformance/`, `.github/workflows/nightly.yml`, `docs/operations/conformance.md`). No Go code changed.
+
+**Case 6 (back-channel logout).** The blocker is gone: `NewBackchannelLogoutNotifier` has a production caller (`internal/app/services.go`, wrapped around the refresh-token repository by `app/adapters_refresh_revoker.go`, OAU-021), so every session end, RP-initiated logout included, POSTs logout tokens, and discovery advertises `backchannel_logout_supported`. Wired:
+- plan `oidcc-backchannel-rp-initiated-logout-certification-test-plan` (label `oidcc-backchannel-logout`, `plans/oidcc-backchannel.json`);
+- a fifth static client `bcl` (`client_secret_basic`, `backchannel_logout_uri` = the suite's `…/test/a/maintainerd/backchannel_logout`, `backchannel_logout_session_required`). Only this client has a URI, so the other logout plan gets no logout tokens it does not expect;
+- the auth container trusts the job CA (`SSL_CERT_FILE=/job-ca.crt`) and may dial `suite.conformance.test`, a private address the outbound guard refuses otherwise (`OUTBOUND_ALLOWED_HOSTS`).
+
+**Case 8 (FAPI 2.0).** Plan `fapi2-security-profile-final-test-plan` (label `fapi2-security-profile`, `plans/fapi2-security-profile.json`) with `client_auth_type=private_key_jwt`, `sender_constrain=dpop`, `openid=openid_connect`, `fapi_profile=plain_fapi`: 53 modules for this variant. Two FAPI clients (`private_key_jwt` with a PS256 key, PKCE and `dpop_required`, PS256 ID tokens); DPoP proofs are ES256; the resource is UserInfo. nginx limits TLS 1.2 to `ECDHE-RSA-AES128-GCM-SHA256` and `ECDHE-RSA-AES256-GCM-SHA384` (FAPI 2.0 SP 5.2.1). Not wired:
+- `fapi2-message-signing-final-test-plan`: it requires signed request objects (JAR, RFC 9101) at PAR; the OP implements no request objects (`request_parameter_supported=false`).
+- mTLS variants: discovery advertises neither `tls_client_auth` nor `tls_client_certificate_bound_access_tokens`.
+
+Gap list. Each listed module is marked expected-to-fail in `tests/conformance/expected-failures.json` with a link here; a FAILED result there does not fail the run, any other outcome still does, and a module that starts passing is printed for removal.
+
+| Gap | Module(s) | Expected | Actual | Spec |
+|---|---|---|---|---|
+| FAPI-1 | all 52 modules but `…-ensure-unsigned-authorization-request-without-using-par-fails` (every flow authenticates the client at PAR first; `…-discovery-end-point-verification` checks the metadata; `…-ensure-signed-client-assertion-with-RS256-fails` expects RS256 refused) | `private_key_jwt` assertions signed PS256 (or ES256/EdDSA) are accepted at PAR and token; RS256 is refused; `token_endpoint_auth_signing_alg_values_supported` lists PS256/ES256 | Only RS256/RS384/RS512 (and HS* for `client_secret_jwt`) are accepted: `assertionRSAAlgs` in `internal/oauth/authentication.go`. **Verified locally**: the same key at `/api/v1/oauth/par` gives 200 for an RS256 assertion and 401 `invalid_client` "client assertion is invalid" for a PS256 one (the PS256 signature checks out with Go's `rsa.VerifyPSS`); discovery lists `RS256, RS384, RS512, HS256, HS384, HS512` | FAPI 2.0 SP Final 5.4-1 (PS256, ES256 or EdDSA only); suite conditions `FAPI2CheckDiscEndpointTokenEndpointAuthSigningAlgValuesSupported`, `FAPI2CheckKeyAlgInClientJWKs` |
+| FAPI-2 | every module that receives an authorization response (masked by FAPI-1 today) | The authorization response carries `iss`; discovery has `authorization_response_iss_parameter_supported: true` | `buildAuthCodeRedirect` (`internal/oauth/service_authorize.go`) adds only `code` and `state`; discovery has no such member (verified locally) | RFC 9207 §2; FAPI 2.0 SP Final 5.3.2.2-7 (suite: `RequireIssInAuthorizationResponse`, FAILURE) |
+| FAPI-3 | `fapi2-security-profile-final-ensure-unsigned-authorization-request-without-using-par-fails` | A plain authorization request (no PAR `request_uri`) gets an error page or `invalid_request` | It is accepted and a code is issued; no client or tenant setting requires PAR (nothing like `require_pushed_authorization_requests`). From the code; not run | FAPI 2.0 SP Final 5.3.2.2 (PAR only); RFC 9126 §5 `require_pushed_authorization_requests` |
+| FAPI-4 | `fapi2-security-profile-final-ensure-token-endpoint-fails-with-expired-auth-code` | A code redeemed after 62 s gets `invalid_grant` | `authorizationCodeTTL = 10 * time.Minute` (`internal/oauth/service_authorize.go`). From the code; not run | FAPI 2.0 SP Final 5.3.2.1-11 (codes live at most 60 s) |
+| FAPI-5 | `fapi2-security-profile-final-ensure-invalid-client-assertions-fail` | An assertion whose `aud` is the token or PAR endpoint, or an array of the issuer and another value, is refused | `authorizationServerAssertionAudiences` (`internal/oauth/authentication.go`) also accepts the token and PAR endpoint URLs, and any `aud` array with one accepted value. RFC 7523 allows that; FAPI 2.0 does not. From the code; not run | FAPI 2.0 SP Final 5.3.2.1-8 (the issuer as the sole `aud`) |
+
+FAPI-2 to FAPI-5 are listed under FAPI-1's entry today (it fails every module first); give each its own entry once FAPI-1 is fixed and the run shows which modules still fail. FAPI-4 and FAPI-5 conflict with today's defaults for non-FAPI clients (10-minute codes, endpoint audiences), so the fix is likely a per-client or per-tenant FAPI profile rather than a global change. The fixes belong in a Go PR (`internal/oauth`); this PR could not touch Go code because of a concurrent refactor.
+
+**Case 9 (regressions).** `tests/conformance/regressions.py` compares the previous run's `summary.json` with this run's. A module that passed before (no problem, not an expected failure) and now fails, or no longer runs in a plan that still ran, is a regression. The nightly job (on `main` only) downloads the previous run's `conformance-results`, runs it, and opens an issue titled "Nightly OpenID conformance regression" or comments on the open one. The job now has `actions: read` and `issues: write`. `tests/conformance/test_conformance.py` (14 tests: `Regressions`, `Verdict`, `Files`) covers the comparison, the expected-failure verdict and the committed JSON files; the job runs it before the stack.
+
+**First CI run.** The Nightly workflow already has `workflow_dispatch`; dispatch it on `main` after merge. The conformance job's timeout is now 150 minutes for the extra plans.
+
+Checks: `actionlint` (v1.7.7) passes on all workflows; the harness tests pass. The suite image could not be pulled here (`registry.gitlab.com`'s CDN is blocked by the sandbox's network policy), and the auth image could not be built (Alpine's package CDN is blocked too), so **no plan ran**. Instead, the server binary ran on the host against Postgres and Redis in Docker, and the harness's own `seed()` ran against it: setup, admin step-up, the user and all seven clients succeeded, the `bcl`, `fapi` and `fapi2` rows store the back-channel URI, `dpop_required`, `require_pkce` and `id_token_signed_response_alg=PS256`, every plan config renders, and the FAPI-1 and FAPI-2 discovery facts above were checked against that server.
+
+Left: the first nightly run (back-channel logout and FAPI results; triage any back-channel module failure, and give FAPI-2 to FAPI-5 their own entries); the OP fixes for FAPI-1 to FAPI-5; a human review of the REVIEW screenshots for certification.

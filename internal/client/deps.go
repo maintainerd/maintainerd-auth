@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"gorm.io/datatypes"
 	"gorm.io/gorm"
 )
@@ -95,26 +96,6 @@ type IdentityProvider struct {
 
 func (IdentityProvider) TableName() string { return "identity_providers" }
 
-type User struct {
-	UserID         int64          `gorm:"primaryKey"`
-	UserUUID       uuid.UUID      `gorm:"column:user_uuid"`
-	Username       string         `gorm:"column:username"`
-	Email          string         `gorm:"column:email;serializer:nullempty"`
-	UserIdentities []UserIdentity `gorm:"foreignKey:UserID;references:UserID"`
-	DeletedAt      gorm.DeletedAt `gorm:"column:deleted_at"` // soft-delete scope (DAT-004)
-}
-
-func (User) TableName() string { return "users" }
-
-type UserIdentity struct {
-	UserIdentityID int64   `gorm:"primaryKey"`
-	TenantID       int64   `gorm:"column:tenant_id"`
-	UserID         int64   `gorm:"column:user_id"`
-	Tenant         *Tenant `gorm:"foreignKey:TenantID;references:TenantID"`
-}
-
-func (UserIdentity) TableName() string { return "user_identities" }
-
 type APIRepository interface {
 	BaseRepositoryMethods[API]
 	FindByUUID(ctx context.Context, uuid any, preloads ...string) (*API, error)
@@ -158,14 +139,10 @@ type IdentityProviderRepository interface {
 	FindByID(ctx context.Context, id any, preloads ...string) (*IdentityProvider, error)
 }
 
-type TenantRepository interface {
-	BaseRepositoryMethods[Tenant]
-	FindByUUID(ctx context.Context, uuid any, preloads ...string) (*Tenant, error)
-}
-
-type UserRepository interface {
-	BaseRepositoryMethods[User]
-	FindByUUID(ctx context.Context, uuid any, preloads ...string) (*User, error)
+// ActorReader resolves the acting user for the tenant-isolation check;
+// user.ActorService serves it (ADR-0005).
+type ActorReader interface {
+	FindActor(ctx context.Context, userUUID uuid.UUID) (*shared.ActorRef, error)
 }
 
 type APIServiceDataResult struct {

@@ -909,7 +909,7 @@ func TestPolicyService_Update_AttachedPolicyContainment(t *testing.T) {
 			},
 			APIRepo: &mockAPIRepo{},
 		})
-		svc.(*policyService).userRepo = &mockUserRepo{effectivePermissionNamesFn: func(int64, int64) ([]string, error) { return held, nil }}
+		svc.(*policyService).actors = &mockActorReader{effectivePermissionNamesFn: func(int64, int64) ([]string, error) { return held, nil }}
 		_, err := svc.Update(context.Background(), policyUUID, tenantID, "p", nil, widened, "v1", "active",
 			PolicyChangeContext{ActorUserID: &actorUserID})
 		return err
@@ -961,7 +961,7 @@ func TestPolicyService_SetStatus_ReactivationContainment(t *testing.T) {
 			},
 			APIRepo: &mockAPIRepo{},
 		})
-		svc.(*policyService).userRepo = &mockUserRepo{effectivePermissionNamesFn: func(int64, int64) ([]string, error) { return held, nil }}
+		svc.(*policyService).actors = &mockActorReader{effectivePermissionNamesFn: func(int64, int64) ([]string, error) { return held, nil }}
 		_, err := svc.SetStatusByUUID(context.Background(), policyUUID, tenantID, shared.StatusActive, &actorUserID)
 		return err
 	}

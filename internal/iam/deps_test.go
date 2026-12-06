@@ -14,7 +14,6 @@ func TestDepsTableNames(t *testing.T) {
 	}{
 		{name: "tenant", got: Tenant{}.TableName(), want: "tenants"},
 		{name: "user identity", got: UserIdentity{}.TableName(), want: "user_identities"},
-		{name: "user", got: User{}.TableName(), want: "users"},
 		{name: "client", got: Client{}.TableName(), want: "clients"},
 		{name: "user role", got: UserRole{}.TableName(), want: "user_roles"},
 		{name: "user token", got: UserToken{}.TableName(), want: "user_tokens"},

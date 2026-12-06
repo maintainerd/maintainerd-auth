@@ -3,6 +3,7 @@ package client
 import (
 	"context"
 	"errors"
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"testing"
 
 	sqlmock "github.com/DATA-DOG/go-sqlmock"
@@ -21,8 +22,8 @@ func TestClientService_EmitsIntegrationEventInTx(t *testing.T) {
 	cUUID := uuid.New()
 	errEmit := errors.New("outbox write failed")
 
-	actorRepo := func() *mockUserRepo {
-		return &mockUserRepo{findByUUIDFn: func(_ any, _ ...string) (*User, error) { return actorUser(tenantID), nil }}
+	actorRepo := func() *mockActorReader {
+		return &mockActorReader{findActorFn: func(uuid.UUID) (*shared.ActorRef, error) { return actorUser(tenantID), nil }}
 	}
 	cases := []struct {
 		name      string
@@ -119,7 +120,7 @@ func TestClientService_EmitsIntegrationEventInTx(t *testing.T) {
 			gormDB, mock := newMockGormDB(t)
 			return newTestClientService(gormDB, tc.clientRepo(), &mockClientURIRepo{}, idpRepo,
 				&mockPermissionRepo{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleRepo{},
-				&mockAPIRepo{}, actorRepo(), &mockTenantRepo{}, nil, events), mock
+				&mockAPIRepo{}, actorRepo(), nil, events), mock
 		}
 
 		t.Run(tc.name+" emits "+tc.eventType+" and commits", func(t *testing.T) {

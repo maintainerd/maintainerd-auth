@@ -27,7 +27,7 @@ func TestClientService_GetPublicConsoleByTenantIdentifier(t *testing.T) {
 				}, nil
 			},
 		}
-		svc := buildClientService(t, clientRepo, &mockIdentityProviderRepo{}, &mockUserRepo{})
+		svc := buildClientService(t, clientRepo, &mockIdentityProviderRepo{}, &mockActorReader{})
 
 		result, err := svc.(*clientService).GetPublicConsoleByTenantIdentifier(context.Background(), " acme ")
 
@@ -37,7 +37,7 @@ func TestClientService_GetPublicConsoleByTenantIdentifier(t *testing.T) {
 	})
 
 	t.Run("missing client returns not found", func(t *testing.T) {
-		svc := buildClientService(t, &mockClientRepo{}, &mockIdentityProviderRepo{}, &mockUserRepo{})
+		svc := buildClientService(t, &mockClientRepo{}, &mockIdentityProviderRepo{}, &mockActorReader{})
 
 		result, err := svc.(*clientService).GetPublicConsoleByTenantIdentifier(context.Background(), "acme")
 
@@ -63,7 +63,7 @@ func TestClientService_GetPublicIdentityByTenantIdentifier(t *testing.T) {
 				}, nil
 			},
 		}
-		svc := buildClientService(t, clientRepo, &mockIdentityProviderRepo{}, &mockUserRepo{})
+		svc := buildClientService(t, clientRepo, &mockIdentityProviderRepo{}, &mockActorReader{})
 
 		result, err := svc.(*clientService).GetPublicIdentityByTenantIdentifier(context.Background(), " acme ")
 
@@ -73,7 +73,7 @@ func TestClientService_GetPublicIdentityByTenantIdentifier(t *testing.T) {
 	})
 
 	t.Run("missing client returns not found", func(t *testing.T) {
-		svc := buildClientService(t, &mockClientRepo{}, &mockIdentityProviderRepo{}, &mockUserRepo{})
+		svc := buildClientService(t, &mockClientRepo{}, &mockIdentityProviderRepo{}, &mockActorReader{})
 
 		result, err := svc.(*clientService).GetPublicIdentityByTenantIdentifier(context.Background(), "acme")
 

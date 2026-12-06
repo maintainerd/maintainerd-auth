@@ -3,6 +3,7 @@ package client
 import (
 	"context"
 	"errors"
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"testing"
 	"time"
 
@@ -18,7 +19,7 @@ func TestClientService_GetConnections(t *testing.T) {
 	t.Run("client not found", func(t *testing.T) {
 		gormDB, _ := newMockGormDB(t)
 		clientRepo := &mockClientRepo{findByUUIDAndTenantIDFn: func(uuid.UUID, int64) (*Client, error) { return nil, nil }}
-		svc := buildConnSvc(gormDB, clientRepo, &mockIdentityProviderRepo{}, &mockUserRepo{})
+		svc := buildConnSvc(gormDB, clientRepo, &mockIdentityProviderRepo{}, &mockActorReader{})
 		result, err := svc.GetConnections(context.Background(), clientUUID, 1)
 		require.Error(t, err)
 		assert.Nil(t, result)
@@ -27,7 +28,7 @@ func TestClientService_GetConnections(t *testing.T) {
 	t.Run("repo error", func(t *testing.T) {
 		gormDB, _ := newMockGormDB(t)
 		clientRepo := &mockClientRepo{findByUUIDAndTenantIDFn: func(uuid.UUID, int64) (*Client, error) { return nil, errors.New("db error") }}
-		svc := buildConnSvc(gormDB, clientRepo, &mockIdentityProviderRepo{}, &mockUserRepo{})
+		svc := buildConnSvc(gormDB, clientRepo, &mockIdentityProviderRepo{}, &mockActorReader{})
 		result, err := svc.GetConnections(context.Background(), clientUUID, 1)
 		require.Error(t, err)
 		assert.Nil(t, result)
@@ -40,7 +41,7 @@ func TestClientService_GetConnections(t *testing.T) {
 		clientRepo := &mockClientRepo{findByUUIDAndTenantIDFn: func(uuid.UUID, int64) (*Client, error) {
 			return &Client{ClientID: 1, TenantID: 1, ConnectedProviders: &connections}, nil
 		}}
-		svc := buildConnSvc(gormDB, clientRepo, &mockIdentityProviderRepo{}, &mockUserRepo{})
+		svc := buildConnSvc(gormDB, clientRepo, &mockIdentityProviderRepo{}, &mockActorReader{})
 		result, err := svc.GetConnections(context.Background(), clientUUID, 1)
 		require.NoError(t, err)
 		assert.Len(t, result, 1)
@@ -51,7 +52,7 @@ func TestClientService_GetConnections(t *testing.T) {
 		clientRepo := &mockClientRepo{findByUUIDAndTenantIDFn: func(uuid.UUID, int64) (*Client, error) {
 			return &Client{ClientID: 1, TenantID: 1}, nil
 		}}
-		svc := buildConnSvc(gormDB, clientRepo, &mockIdentityProviderRepo{}, &mockUserRepo{})
+		svc := buildConnSvc(gormDB, clientRepo, &mockIdentityProviderRepo{}, &mockActorReader{})
 		result, err := svc.GetConnections(context.Background(), clientUUID, 1)
 		require.NoError(t, err)
 		assert.Empty(t, result)
@@ -66,7 +67,7 @@ func TestClientService_AddConnection(t *testing.T) {
 	activeClient := func() *Client { return &Client{ClientID: 1, TenantID: 1, Name: "c1"} }
 	// Must hold an identity in the tenant: every connection/URI mutation now
 	// asserts tenant membership rather than only stamping an audit id.
-	activeUser := func() *User { return actorUser(1) }
+	activeUser := func() *shared.ActorRef { return actorUser(1) }
 	activeIDP := func() *IdentityProvider { return &IdentityProvider{IdentityProviderID: 1, TenantID: 1, Name: "google"} }
 
 	t.Run("client not found", func(t *testing.T) {
@@ -74,7 +75,7 @@ func TestClientService_AddConnection(t *testing.T) {
 		mock.ExpectBegin()
 		mock.ExpectRollback()
 		clientRepo := &mockClientRepo{findByUUIDAndTenantIDFn: func(uuid.UUID, int64) (*Client, error) { return nil, nil }}
-		svc := buildConnSvc(gormDB, clientRepo, &mockIdentityProviderRepo{}, &mockUserRepo{})
+		svc := buildConnSvc(gormDB, clientRepo, &mockIdentityProviderRepo{}, &mockActorReader{})
 		_, err := svc.AddConnection(context.Background(), clientUUID, 1, idpUUID, false, true, 0, actorUUID)
 		require.Error(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -85,7 +86,7 @@ func TestClientService_AddConnection(t *testing.T) {
 		mock.ExpectBegin()
 		mock.ExpectRollback()
 		clientRepo := &mockClientRepo{findByUUIDAndTenantIDFn: func(uuid.UUID, int64) (*Client, error) { return activeClient(), nil }}
-		userRepo := &mockUserRepo{findByUUIDFn: func(any, ...string) (*User, error) { return nil, nil }}
+		userRepo := &mockActorReader{findActorFn: func(uuid.UUID) (*shared.ActorRef, error) { return nil, nil }}
 		svc := buildConnSvc(gormDB, clientRepo, &mockIdentityProviderRepo{}, userRepo)
 		_, err := svc.AddConnection(context.Background(), clientUUID, 1, idpUUID, false, true, 0, actorUUID)
 		require.Error(t, err)
@@ -97,7 +98,7 @@ func TestClientService_AddConnection(t *testing.T) {
 		mock.ExpectBegin()
 		mock.ExpectRollback()
 		clientRepo := &mockClientRepo{findByUUIDAndTenantIDFn: func(uuid.UUID, int64) (*Client, error) { return &Client{ClientID: 1, TenantID: 99}, nil }}
-		userRepo := &mockUserRepo{findByUUIDFn: func(any, ...string) (*User, error) { return activeUser(), nil }}
+		userRepo := &mockActorReader{findActorFn: func(uuid.UUID) (*shared.ActorRef, error) { return activeUser(), nil }}
 		svc := buildConnSvc(gormDB, clientRepo, &mockIdentityProviderRepo{}, userRepo)
 		_, err := svc.AddConnection(context.Background(), clientUUID, 1, idpUUID, false, true, 0, actorUUID)
 		require.Error(t, err)
@@ -109,7 +110,7 @@ func TestClientService_AddConnection(t *testing.T) {
 		mock.ExpectBegin()
 		mock.ExpectRollback()
 		clientRepo := &mockClientRepo{findByUUIDAndTenantIDFn: func(uuid.UUID, int64) (*Client, error) { return activeClient(), nil }}
-		userRepo := &mockUserRepo{findByUUIDFn: func(any, ...string) (*User, error) { return activeUser(), nil }}
+		userRepo := &mockActorReader{findActorFn: func(uuid.UUID) (*shared.ActorRef, error) { return activeUser(), nil }}
 		idpRepo := &mockIdentityProviderRepo{findByUUIDFn: func(any, ...string) (*IdentityProvider, error) { return nil, nil }}
 		svc := buildConnSvc(gormDB, clientRepo, idpRepo, userRepo)
 		_, err := svc.AddConnection(context.Background(), clientUUID, 1, idpUUID, false, true, 0, actorUUID)
@@ -122,7 +123,7 @@ func TestClientService_AddConnection(t *testing.T) {
 		mock.ExpectBegin()
 		mock.ExpectRollback()
 		clientRepo := &mockClientRepo{findByUUIDAndTenantIDFn: func(uuid.UUID, int64) (*Client, error) { return activeClient(), nil }}
-		userRepo := &mockUserRepo{findByUUIDFn: func(any, ...string) (*User, error) { return activeUser(), nil }}
+		userRepo := &mockActorReader{findActorFn: func(uuid.UUID) (*shared.ActorRef, error) { return activeUser(), nil }}
 		idpRepo := &mockIdentityProviderRepo{findByUUIDFn: func(any, ...string) (*IdentityProvider, error) {
 			return &IdentityProvider{IdentityProviderID: 1, TenantID: 99, Name: "google"}, nil
 		}}
@@ -141,7 +142,7 @@ func TestClientService_AddConnection(t *testing.T) {
 			WillReturnRows(cipRows())
 		mock.ExpectRollback()
 		clientRepo := &mockClientRepo{findByUUIDAndTenantIDFn: func(uuid.UUID, int64) (*Client, error) { return activeClient(), nil }}
-		userRepo := &mockUserRepo{findByUUIDFn: func(any, ...string) (*User, error) { return activeUser(), nil }}
+		userRepo := &mockActorReader{findActorFn: func(uuid.UUID) (*shared.ActorRef, error) { return activeUser(), nil }}
 		idpRepo := &mockIdentityProviderRepo{findByUUIDFn: func(any, ...string) (*IdentityProvider, error) { return activeIDP(), nil }}
 		svc := buildConnSvc(gormDB, clientRepo, idpRepo, userRepo)
 		_, err := svc.AddConnection(context.Background(), clientUUID, 1, idpUUID, false, true, 0, actorUUID)
@@ -159,7 +160,7 @@ func TestClientService_AddConnection(t *testing.T) {
 			WillReturnRows(cipInsertRow())
 		mock.ExpectCommit()
 		clientRepo := &mockClientRepo{findByUUIDAndTenantIDFn: func(uuid.UUID, int64) (*Client, error) { return activeClient(), nil }}
-		userRepo := &mockUserRepo{findByUUIDFn: func(any, ...string) (*User, error) { return activeUser(), nil }}
+		userRepo := &mockActorReader{findActorFn: func(uuid.UUID) (*shared.ActorRef, error) { return activeUser(), nil }}
 		idpRepo := &mockIdentityProviderRepo{findByUUIDFn: func(any, ...string) (*IdentityProvider, error) { return activeIDP(), nil }}
 		svc := buildConnSvc(gormDB, clientRepo, idpRepo, userRepo)
 		result, err := svc.AddConnection(context.Background(), clientUUID, 1, idpUUID, false, true, 0, actorUUID)
@@ -180,7 +181,7 @@ func TestClientService_AddConnection(t *testing.T) {
 			WillReturnRows(cipInsertRow())
 		mock.ExpectCommit()
 		clientRepo := &mockClientRepo{findByUUIDAndTenantIDFn: func(uuid.UUID, int64) (*Client, error) { return activeClient(), nil }}
-		userRepo := &mockUserRepo{findByUUIDFn: func(any, ...string) (*User, error) { return activeUser(), nil }}
+		userRepo := &mockActorReader{findActorFn: func(uuid.UUID) (*shared.ActorRef, error) { return activeUser(), nil }}
 		idpRepo := &mockIdentityProviderRepo{findByUUIDFn: func(any, ...string) (*IdentityProvider, error) { return activeIDP(), nil }}
 		svc := buildConnSvc(gormDB, clientRepo, idpRepo, userRepo)
 		result, err := svc.AddConnection(context.Background(), clientUUID, 1, idpUUID, true, true, 0, actorUUID)
@@ -198,14 +199,14 @@ func TestClientService_UpdateConnection(t *testing.T) {
 	clientID10 := func() *Client { return &Client{ClientID: 10, TenantID: 1, Name: "c1"} }
 	// Must hold an identity in the tenant: every connection/URI mutation now
 	// asserts tenant membership rather than only stamping an audit id.
-	activeUser := func() *User { return actorUser(1) }
+	activeUser := func() *shared.ActorRef { return actorUser(1) }
 
 	t.Run("client not found", func(t *testing.T) {
 		gormDB, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
 		clientRepo := &mockClientRepo{findByUUIDAndTenantIDFn: func(uuid.UUID, int64) (*Client, error) { return nil, nil }}
-		svc := buildConnSvc(gormDB, clientRepo, &mockIdentityProviderRepo{}, &mockUserRepo{})
+		svc := buildConnSvc(gormDB, clientRepo, &mockIdentityProviderRepo{}, &mockActorReader{})
 		_, err := svc.UpdateConnection(context.Background(), clientUUID, 1, connUUID, boolPtrTest(false), boolPtrTest(true), intPtrTest(0), nil, actorUUID)
 		require.Error(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -219,7 +220,7 @@ func TestClientService_UpdateConnection(t *testing.T) {
 			WillReturnRows(cipEmptyRows())
 		mock.ExpectRollback()
 		clientRepo := &mockClientRepo{findByUUIDAndTenantIDFn: func(uuid.UUID, int64) (*Client, error) { return clientID10(), nil }}
-		userRepo := &mockUserRepo{findByUUIDFn: func(any, ...string) (*User, error) { return activeUser(), nil }}
+		userRepo := &mockActorReader{findActorFn: func(uuid.UUID) (*shared.ActorRef, error) { return activeUser(), nil }}
 		svc := buildConnSvc(gormDB, clientRepo, &mockIdentityProviderRepo{}, userRepo)
 		_, err := svc.UpdateConnection(context.Background(), clientUUID, 1, connUUID, boolPtrTest(false), boolPtrTest(true), intPtrTest(0), nil, actorUUID)
 		require.Error(t, err)
@@ -235,7 +236,7 @@ func TestClientService_UpdateConnection(t *testing.T) {
 		mock.ExpectQuery(`SELECT \* FROM "identity_providers"`).WillReturnRows(idpPreloadRows())
 		mock.ExpectRollback()
 		clientRepo := &mockClientRepo{findByUUIDAndTenantIDFn: func(uuid.UUID, int64) (*Client, error) { return &Client{ClientID: 1, TenantID: 1}, nil }}
-		userRepo := &mockUserRepo{findByUUIDFn: func(any, ...string) (*User, error) { return activeUser(), nil }}
+		userRepo := &mockActorReader{findActorFn: func(uuid.UUID) (*shared.ActorRef, error) { return activeUser(), nil }}
 		svc := buildConnSvc(gormDB, clientRepo, &mockIdentityProviderRepo{}, userRepo)
 		_, err := svc.UpdateConnection(context.Background(), clientUUID, 1, connUUID, boolPtrTest(false), boolPtrTest(true), intPtrTest(0), nil, actorUUID)
 		require.Error(t, err)
@@ -252,7 +253,7 @@ func TestClientService_UpdateConnection(t *testing.T) {
 		mock.ExpectExec(`UPDATE "client_identity_providers" SET`).WillReturnResult(sqlmock.NewResult(0, 1))
 		mock.ExpectCommit()
 		clientRepo := &mockClientRepo{findByUUIDAndTenantIDFn: func(uuid.UUID, int64) (*Client, error) { return clientID10(), nil }}
-		userRepo := &mockUserRepo{findByUUIDFn: func(any, ...string) (*User, error) { return activeUser(), nil }}
+		userRepo := &mockActorReader{findActorFn: func(uuid.UUID) (*shared.ActorRef, error) { return activeUser(), nil }}
 		svc := buildConnSvc(gormDB, clientRepo, &mockIdentityProviderRepo{}, userRepo)
 		result, err := svc.UpdateConnection(context.Background(), clientUUID, 1, connUUID, boolPtrTest(false), boolPtrTest(true), intPtrTest(5), nil, actorUUID)
 		require.NoError(t, err)
@@ -269,14 +270,14 @@ func TestClientService_RemoveConnection(t *testing.T) {
 	clientID10 := func() *Client { return &Client{ClientID: 10, TenantID: 1, Name: "c1"} }
 	// Must hold an identity in the tenant: every connection/URI mutation now
 	// asserts tenant membership rather than only stamping an audit id.
-	activeUser := func() *User { return actorUser(1) }
+	activeUser := func() *shared.ActorRef { return actorUser(1) }
 
 	t.Run("client not found", func(t *testing.T) {
 		gormDB, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
 		clientRepo := &mockClientRepo{findByUUIDAndTenantIDFn: func(uuid.UUID, int64) (*Client, error) { return nil, nil }}
-		svc := buildConnSvc(gormDB, clientRepo, &mockIdentityProviderRepo{}, &mockUserRepo{})
+		svc := buildConnSvc(gormDB, clientRepo, &mockIdentityProviderRepo{}, &mockActorReader{})
 		_, err := svc.RemoveConnection(context.Background(), clientUUID, 1, connUUID, actorUUID)
 		require.Error(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
@@ -290,7 +291,7 @@ func TestClientService_RemoveConnection(t *testing.T) {
 			WillReturnRows(cipEmptyRows())
 		mock.ExpectRollback()
 		clientRepo := &mockClientRepo{findByUUIDAndTenantIDFn: func(uuid.UUID, int64) (*Client, error) { return clientID10(), nil }}
-		userRepo := &mockUserRepo{findByUUIDFn: func(any, ...string) (*User, error) { return activeUser(), nil }}
+		userRepo := &mockActorReader{findActorFn: func(uuid.UUID) (*shared.ActorRef, error) { return activeUser(), nil }}
 		svc := buildConnSvc(gormDB, clientRepo, &mockIdentityProviderRepo{}, userRepo)
 		_, err := svc.RemoveConnection(context.Background(), clientUUID, 1, connUUID, actorUUID)
 		require.Error(t, err)
@@ -306,7 +307,7 @@ func TestClientService_RemoveConnection(t *testing.T) {
 		mock.ExpectQuery(`SELECT \* FROM "identity_providers"`).WillReturnRows(idpPreloadSystemRows())
 		mock.ExpectRollback()
 		clientRepo := &mockClientRepo{findByUUIDAndTenantIDFn: func(uuid.UUID, int64) (*Client, error) { return clientID10(), nil }}
-		userRepo := &mockUserRepo{findByUUIDFn: func(any, ...string) (*User, error) { return activeUser(), nil }}
+		userRepo := &mockActorReader{findActorFn: func(uuid.UUID) (*shared.ActorRef, error) { return activeUser(), nil }}
 		svc := buildConnSvc(gormDB, clientRepo, &mockIdentityProviderRepo{}, userRepo)
 		_, err := svc.RemoveConnection(context.Background(), clientUUID, 1, connUUID, actorUUID)
 		require.Error(t, err)
@@ -329,7 +330,7 @@ func TestClientService_RemoveConnection(t *testing.T) {
 		mock.ExpectExec(`UPDATE "client_identity_providers" SET "deleted_at"=`).WillReturnResult(sqlmock.NewResult(0, 1))
 		mock.ExpectCommit()
 		clientRepo := &mockClientRepo{findByUUIDAndTenantIDFn: func(uuid.UUID, int64) (*Client, error) { return clientID10(), nil }}
-		userRepo := &mockUserRepo{findByUUIDFn: func(any, ...string) (*User, error) { return activeUser(), nil }}
+		userRepo := &mockActorReader{findActorFn: func(uuid.UUID) (*shared.ActorRef, error) { return activeUser(), nil }}
 		svc := buildConnSvc(gormDB, clientRepo, &mockIdentityProviderRepo{}, userRepo)
 		result, err := svc.RemoveConnection(context.Background(), clientUUID, 1, connUUID, actorUUID)
 		require.NoError(t, err)
@@ -352,7 +353,7 @@ func TestClientService_RemoveConnection(t *testing.T) {
 		mock.ExpectQuery(`SELECT \* FROM "identity_providers"`).WillReturnRows(idpPreloadRows())
 		mock.ExpectRollback()
 		clientRepo := &mockClientRepo{findByUUIDAndTenantIDFn: func(uuid.UUID, int64) (*Client, error) { return clientID10(), nil }}
-		userRepo := &mockUserRepo{findByUUIDFn: func(any, ...string) (*User, error) { return activeUser(), nil }}
+		userRepo := &mockActorReader{findActorFn: func(uuid.UUID) (*shared.ActorRef, error) { return activeUser(), nil }}
 		svc := buildConnSvc(gormDB, clientRepo, &mockIdentityProviderRepo{}, userRepo)
 		_, err := svc.RemoveConnection(context.Background(), clientUUID, 1, connUUID, actorUUID)
 		require.Error(t, err)
@@ -376,7 +377,7 @@ func TestClientService_AddConnection_SystemClientKeepsBuiltInDefault(t *testing.
 	clientRepo := &mockClientRepo{findByUUIDAndTenantIDFn: func(uuid.UUID, int64) (*Client, error) {
 		return &Client{ClientID: 10, TenantID: 1, Name: "auth-identity", IsSystem: true}, nil
 	}}
-	userRepo := &mockUserRepo{findByUUIDFn: func(any, ...string) (*User, error) { return actorUser(1), nil }}
+	userRepo := &mockActorReader{findActorFn: func(uuid.UUID) (*shared.ActorRef, error) { return actorUser(1), nil }}
 	idpRepo := &mockIdentityProviderRepo{findByUUIDFn: func(any, ...string) (*IdentityProvider, error) {
 		return &IdentityProvider{IdentityProviderID: 200, TenantID: 1, Name: "google"}, nil
 	}}
@@ -411,7 +412,7 @@ func TestClientService_UpdateConnection_SystemClientKeepsBuiltInDefault(t *testi
 	clientRepo := &mockClientRepo{findByUUIDAndTenantIDFn: func(uuid.UUID, int64) (*Client, error) {
 		return &Client{ClientID: 10, TenantID: 1, Name: "auth-identity", IsSystem: true}, nil
 	}}
-	userRepo := &mockUserRepo{findByUUIDFn: func(any, ...string) (*User, error) { return actorUser(1), nil }}
+	userRepo := &mockActorReader{findActorFn: func(uuid.UUID) (*shared.ActorRef, error) { return actorUser(1), nil }}
 	svc := buildConnSvc(gormDB, clientRepo, &mockIdentityProviderRepo{}, userRepo)
 
 	_, err := svc.UpdateConnection(context.Background(), uuid.New(), 1, uuid.New(), boolPtrTest(true), nil, nil, nil, uuid.New())

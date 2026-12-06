@@ -146,7 +146,7 @@ type policyService struct {
 	eventService     event.EventService
 	historyRepo      PolicyVersionHistoryRepository // nil → policy version history disabled
 	tenantDirectory  PolicyTenantDirectory          // nil → MRN resources are refused (fail closed)
-	userRepo         UserRepository                 // nil → a human may not widen an attached policy (fail closed)
+	actors           ActorReader                    // nil → a human may not widen an attached policy (fail closed)
 	rolePolicyRepo   RolePolicyRepository           // nil → role attachments are not seen by containment
 	authzInvalidator AuthorizationTokenInvalidator  // retires the PDP's cached policy sets (D3)
 	audit            *auditlog.Recorder
@@ -165,7 +165,7 @@ type PolicyTenantDirectory interface {
 //     the two history reads fail);
 //   - TenantDirectory nil REFUSES any policy carrying an MRN resource, since the
 //     tenant boundary cannot be verified without it (fail closed);
-//   - UserRepo nil means a human may not widen an attached policy (IAM-002);
+//   - Actors nil means a human may not widen an attached policy (IAM-002);
 //   - RolePolicyRepo nil hides role attachments from that containment check (IAM-008);
 //   - AuthzInvalidator nil retires no cached PDP policy sets (D3).
 type PolicyServiceDeps struct {
@@ -178,7 +178,7 @@ type PolicyServiceDeps struct {
 	AuthzInvalidator AuthorizationTokenInvalidator
 	History          PolicyVersionHistoryRepository
 	TenantDirectory  PolicyTenantDirectory
-	UserRepo         UserRepository
+	Actors           ActorReader
 	RolePolicyRepo   RolePolicyRepository
 	Audit            *auditlog.Recorder
 }
@@ -201,7 +201,7 @@ func NewPolicyService(d PolicyServiceDeps) (PolicyService, error) {
 		eventService:     d.EventService,
 		historyRepo:      d.History,
 		tenantDirectory:  d.TenantDirectory,
-		userRepo:         d.UserRepo,
+		actors:           d.Actors,
 		rolePolicyRepo:   d.RolePolicyRepo,
 		authzInvalidator: inv,
 		audit:            d.Audit,
@@ -618,7 +618,7 @@ func (s *policyService) assertAttachedPolicyWithinActorAuthority(ctx context.Con
 			return nil
 		}
 	}
-	return assertPolicyWithinActorAuthority(ctx, s.userRepo, actorUserID, tenantID, document)
+	return assertPolicyWithinActorAuthority(ctx, s.actors, actorUserID, tenantID, document)
 }
 
 func (s *policyService) SetStatusByUUID(ctx context.Context, policyUUID uuid.UUID, tenantID int64, status string, actorUserID *int64) (*PolicyServiceDataResult, error) {

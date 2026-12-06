@@ -64,7 +64,7 @@ func (s *clientService) AddConnection(ctx context.Context, ClientUUID uuid.UUID,
 			return apperror.NewNotFound("auth client")
 		}
 
-		actorUser, err := s.userRepo.FindByUUID(txCtx, actorUserUUID, "UserIdentities.Tenant")
+		actorUser, err := s.actors.FindActor(txCtx, actorUserUUID)
 		if err != nil || actorUser == nil {
 			return apperror.NewNotFoundWithReason("actor user not found")
 		}
@@ -172,7 +172,7 @@ func (s *clientService) UpdateConnection(ctx context.Context, ClientUUID uuid.UU
 			return apperror.NewNotFound("auth client")
 		}
 
-		actorUser, err := s.userRepo.FindByUUID(txCtx, actorUserUUID, "UserIdentities.Tenant")
+		actorUser, err := s.actors.FindActor(txCtx, actorUserUUID)
 		if err != nil || actorUser == nil {
 			return apperror.NewNotFoundWithReason("actor user not found")
 		}
@@ -293,7 +293,7 @@ func (s *clientService) RemoveConnection(ctx context.Context, ClientUUID uuid.UU
 			return apperror.NewNotFound("auth client")
 		}
 
-		actorUser, err := s.userRepo.FindByUUID(txCtx, actorUserUUID, "UserIdentities.Tenant")
+		actorUser, err := s.actors.FindActor(txCtx, actorUserUUID)
 		if err != nil || actorUser == nil {
 			return apperror.NewNotFoundWithReason("actor user not found")
 		}

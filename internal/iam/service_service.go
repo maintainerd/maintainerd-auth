@@ -75,7 +75,7 @@ type serviceService struct {
 	apiRepo           APIRepository
 	servicePolicyRepo ServicePolicyRepository
 	policyRepo        PolicyRepository
-	userRepo          UserRepository // nil → a human may attach no elevated action (fail closed)
+	actors            ActorReader // nil → a human may attach no elevated action (fail closed)
 	authEventService  authevent.AuthEventService
 	eventService      event.EventService
 	authzInvalidator  AuthorizationTokenInvalidator
@@ -83,7 +83,7 @@ type serviceService struct {
 }
 
 // ServiceServiceDeps are the service service's collaborators. Audit is
-// required (ARC-002). UserRepo nil means a human may attach no elevated action
+// required (ARC-002). Actors nil means a human may attach no elevated action
 // to a service (IAM-002, fail closed); AuthEvents, EventService and
 // AuthzInvalidator may be nil.
 type ServiceServiceDeps struct {
@@ -92,7 +92,7 @@ type ServiceServiceDeps struct {
 	APIRepo           APIRepository
 	ServicePolicyRepo ServicePolicyRepository
 	PolicyRepo        PolicyRepository
-	UserRepo          UserRepository
+	Actors            ActorReader
 	AuthEvents        authevent.AuthEventService
 	EventService      event.EventService
 	AuthzInvalidator  AuthorizationTokenInvalidator
@@ -114,7 +114,7 @@ func NewServiceService(d ServiceServiceDeps) (ServiceService, error) {
 		apiRepo:           d.APIRepo,
 		servicePolicyRepo: d.ServicePolicyRepo,
 		policyRepo:        d.PolicyRepo,
-		userRepo:          d.UserRepo,
+		actors:            d.Actors,
 		authEventService:  authevent.OrNoop(d.AuthEvents),
 		eventService:      d.EventService,
 		authzInvalidator:  inv,
@@ -588,7 +588,7 @@ func (s *serviceService) AssignPolicy(ctx context.Context, serviceUUID uuid.UUID
 		// the console lists system policies). The escalation is closed instead by
 		// requiring a human to hold everything the policy grants (IAM-002).
 		if actorUserID != nil {
-			if err := assertPolicyWithinActorAuthority(ctx, s.userRepo, *actorUserID, tenantID, policy.Document); err != nil {
+			if err := assertPolicyWithinActorAuthority(ctx, s.actors, *actorUserID, tenantID, policy.Document); err != nil {
 				return err
 			}
 		}
@@ -723,7 +723,7 @@ func (s *serviceService) RemovePolicy(ctx context.Context, serviceUUID uuid.UUID
 // (shared.FirstUnheldElevatedPermission). A policy attached to a service is a
 // grant to every client bound to it, so without this an admin holding only
 // service:policy:assign could mint a machine credential with tenant:* (IAM-002).
-func assertPolicyWithinActorAuthority(ctx context.Context, users UserRepository, actorUserID, tenantID int64, documents ...[]byte) error {
+func assertPolicyWithinActorAuthority(ctx context.Context, users ActorReader, actorUserID, tenantID int64, documents ...[]byte) error {
 	actions, err := shared.PolicyAllowActions(documents...)
 	if err != nil {
 		return apperror.NewValidation("policy document must be valid JSON: " + err.Error())

@@ -295,14 +295,13 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	sessionSvc := authn.NewSessionService(clk, r.userSessionRepo, refreshRevoker)
 	iamClientRepo := newIAMClientRepo(db)
 	iamTenantRepo := newIAMTenantRepo(db)
-	iamUserRepo := newIAMUserRepo(db, r.userRepo)
+	// client and iam read the acting user through the user domain (ADR-0005).
+	actors := user.NewActorService(r.userRepo)
 	// The client domain's read projections need no adapter: the base
 	// repository satisfies each port (ADR-0005).
 	clientAPIRepo := database.NewBaseRepository[client.API](db, "api_uuid", "api_id")
 	clientPermissionRepo := database.NewBaseRepository[client.Permission](db, "permission_uuid", "permission_id")
 	clientIDPRepo := database.NewBaseRepository[client.IdentityProvider](db, "identity_provider_uuid", "identity_provider_id")
-	clientTenantRepo := database.NewBaseRepository[client.Tenant](db, "tenant_uuid", "tenant_id")
-	clientUserRepo := database.NewBaseRepository[client.User](db, "user_uuid", "user_id")
 	clientRoleRepo := database.NewBaseRepository[client.Role](db, "role_uuid", "role_id")
 	userTenantRepo := newUserTenantRepo(db)
 	userRoleRepo := newUserRoleRepo(db)
@@ -329,8 +328,8 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	clientSvc, err := client.NewClientService(client.ClientServiceDeps{
 		DB: db, ClientRepo: r.clientRepo, ClientURIRepo: r.clientURIRepo, IdpRepo: clientIDPRepo,
 		PermissionRepo: clientPermissionRepo, ClientPermissionRepo: r.clientPermissionRepo, ClientAPIRepo: r.clientAPIRepo,
-		ClientRoleRepo: r.clientRoleRepo, RoleRepo: clientRoleRepo, APIRepo: clientAPIRepo, UserRepo: clientUserRepo,
-		TenantRepo: clientTenantRepo, AuthEvents: authEventSvc, EventService: eventSvc,
+		ClientRoleRepo: r.clientRoleRepo, RoleRepo: clientRoleRepo, APIRepo: clientAPIRepo, Actors: actors,
+		AuthEvents: authEventSvc, EventService: eventSvc,
 		// Connection changes are authorization changes: reachability is
 		// resolved through client_identity_providers, so a disabled or removed
 		// connection must drop cached user contexts immediately rather than
@@ -545,7 +544,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		PolicyRepo:        r.policyRepo,
 		// Actor permissions for the "cannot grant what you do not hold" check on
 		// service→policy attachment (IAM-002).
-		UserRepo:         iamUserRepo,
+		Actors:           actors,
 		AuthEvents:       authEventSvc,
 		EventService:     eventSvc,
 		AuthzInvalidator: authzInvalidator,
@@ -586,7 +585,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		// Role→policy attachment (IAM-008).
 		PolicyRepo:       r.policyRepo,
 		RolePolicyRepo:   r.rolePolicyRepo,
-		UserRepo:         iamUserRepo,
+		Actors:           actors,
 		TenantRepo:       iamTenantRepo,
 		AuthEvents:       authEventSvc,
 		EventService:     eventSvc,
@@ -614,7 +613,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		TenantDirectory: tenantSvc,
 		// Actor permissions for the containment check on attached-policy edits
 		// (IAM-002), including role attachments (IAM-008).
-		UserRepo:       iamUserRepo,
+		Actors:         actors,
 		RolePolicyRepo: r.rolePolicyRepo,
 		Audit:          auditRecorder,
 	})

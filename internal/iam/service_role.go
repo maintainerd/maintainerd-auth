@@ -131,7 +131,7 @@ type roleService struct {
 	rolePermissionRepo RolePermissionRepository
 	policyRepo         PolicyRepository
 	rolePolicyRepo     RolePolicyRepository
-	userRepo           UserRepository
+	actors             ActorReader
 	tenantRepo         TenantRepository
 	authzInvalidator   AuthorizationTokenInvalidator
 	authEventService   authevent.AuthEventService
@@ -150,7 +150,7 @@ type RoleServiceDeps struct {
 	RolePermissionRepo RolePermissionRepository
 	PolicyRepo         PolicyRepository
 	RolePolicyRepo     RolePolicyRepository
-	UserRepo           UserRepository
+	Actors             ActorReader
 	TenantRepo         TenantRepository
 	AuthEvents         authevent.AuthEventService
 	EventService       event.EventService
@@ -174,7 +174,7 @@ func NewRoleService(d RoleServiceDeps) (RoleService, error) {
 		rolePermissionRepo: d.RolePermissionRepo,
 		policyRepo:         d.PolicyRepo,
 		rolePolicyRepo:     d.RolePolicyRepo,
-		userRepo:           d.UserRepo,
+		actors:             d.Actors,
 		tenantRepo:         d.TenantRepo,
 		authzInvalidator:   inv,
 		authEventService:   authevent.OrNoop(d.AuthEvents),
@@ -335,7 +335,7 @@ func (s *roleService) Create(ctx context.Context, name string, description strin
 		// machine token has.
 		switch {
 		case actor.UserUUID != nil:
-			actorUser, err := s.userRepo.FindByUUID(txCtx, *actor.UserUUID, "UserIdentities.Tenant")
+			actorUser, err := s.actors.FindActor(txCtx, *actor.UserUUID)
 			if err != nil || actorUser == nil {
 				return apperror.NewNotFoundWithReason("actor user not found")
 			}
@@ -454,7 +454,7 @@ func (s *roleService) Update(ctx context.Context, roleUUID uuid.UUID, tenantID i
 		// (iamRoleMutationActor); there is no user membership to validate here.
 		switch {
 		case actor.UserUUID != nil:
-			actorUser, err := s.userRepo.FindByUUID(txCtx, *actor.UserUUID, "UserIdentities.Tenant")
+			actorUser, err := s.actors.FindActor(txCtx, *actor.UserUUID)
 			if err != nil || actorUser == nil {
 				return apperror.NewNotFoundWithReason("actor user not found")
 			}
@@ -587,7 +587,7 @@ func (s *roleService) SetStatusByUUID(ctx context.Context, roleUUID uuid.UUID, t
 		}
 
 		// Get actor user with user identities for tenant validation
-		actorUser, err := s.userRepo.FindByUUID(txCtx, actorUserUUID, "UserIdentities.Tenant")
+		actorUser, err := s.actors.FindActor(txCtx, actorUserUUID)
 		if err != nil || actorUser == nil {
 			return apperror.NewNotFoundWithReason("actor user not found")
 		}
@@ -673,7 +673,7 @@ func (s *roleService) DeleteByUUID(ctx context.Context, roleUUID uuid.UUID, tena
 	}
 
 	// Get actor user with user identities for tenant validation
-	actorUser, err := s.userRepo.FindByUUID(ctx, actorUserUUID, "UserIdentities.Tenant")
+	actorUser, err := s.actors.FindActor(ctx, actorUserUUID)
 	if err != nil || actorUser == nil {
 		span.SetStatus(codes.Error, "delete role failed")
 		return nil, apperror.NewNotFoundWithReason("actor user not found")
@@ -763,7 +763,7 @@ func (s *roleService) assertNoPrivilegeEscalation(ctx context.Context, actorUser
 		return nil
 	}
 
-	held, err := s.userRepo.EffectivePermissions(ctx, actorUserID, tenantID)
+	held, err := s.actors.EffectivePermissions(ctx, actorUserID, tenantID)
 	if err != nil {
 		// Fail CLOSED: an unreadable actor permission set must not be read as
 		// "holds everything".
@@ -829,10 +829,10 @@ func (s *roleService) AddRolePermissions(ctx context.Context, roleUUID uuid.UUID
 		// they hold. A service principal authenticates as a service, never holds
 		// roles, and cannot self-elevate through one — its grant is the PDP
 		// decision on role:permission:create, pinned to its own tenant.
-		var actorUser *User
+		var actorUser *shared.ActorRef
 		switch {
 		case actor.UserUUID != nil:
-			actorUser, err = s.userRepo.FindByUUID(txCtx, *actor.UserUUID, "UserIdentities.Tenant")
+			actorUser, err = s.actors.FindActor(txCtx, *actor.UserUUID)
 			if err != nil || actorUser == nil {
 				return apperror.NewNotFoundWithReason("actor user not found")
 			}
@@ -978,7 +978,7 @@ func (s *roleService) RemoveRolePermissions(ctx context.Context, roleUUID uuid.U
 		// tenant (the handler pinned the token there).
 		switch {
 		case actor.UserUUID != nil:
-			actorUser, err := s.userRepo.FindByUUID(txCtx, *actor.UserUUID, "UserIdentities.Tenant")
+			actorUser, err := s.actors.FindActor(txCtx, *actor.UserUUID)
 			if err != nil || actorUser == nil {
 				return apperror.NewNotFoundWithReason("actor user not found")
 			}
@@ -1105,12 +1105,10 @@ func toRoleServiceDataResult(role *Role) *RoleServiceDataResult {
 	return result
 }
 
-func ValidateTenantAccess(actor *User, target *Tenant) error {
+func ValidateTenantAccess(actor *shared.ActorRef, target *Tenant) error {
 	var ids []int64
 	if actor != nil {
-		for _, identity := range actor.UserIdentities {
-			ids = append(ids, identity.TenantID)
-		}
+		ids = actor.TenantIDs
 	}
 	var targetID int64
 	if target != nil {
@@ -1122,7 +1120,7 @@ func ValidateTenantAccess(actor *User, target *Tenant) error {
 // validateActorTenant is ValidateTenantAccess, except that root IT granted
 // the target tenant by the cross-tenant rule passes (MTN-004). Only
 // middleware.AuthorizeCrossTenant grants that; a same-tenant call stays strict.
-func validateActorTenant(ctx context.Context, actor *User, target *Tenant) error {
+func validateActorTenant(ctx context.Context, actor *shared.ActorRef, target *Tenant) error {
 	if target != nil && middleware.RootITOn(ctx, target.TenantID) {
 		return nil
 	}

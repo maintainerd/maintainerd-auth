@@ -309,8 +309,8 @@ func TestRoleService_EmitInTransaction(t *testing.T) {
 					},
 					PermissionRepo:     &mockPermissionRepo{},
 					RolePermissionRepo: &mockRolePermissionRepo{},
-					UserRepo: &mockUserRepo{
-						findByUUIDFn: func(any, ...string) (*User, error) { return roleActorUser(tenantID), nil },
+					Actors: &mockActorReader{
+						findActorFn: func(uuid.UUID) (*shared.ActorRef, error) { return roleActorUser(tenantID), nil },
 					},
 					TenantRepo:   &mockTenantRepo{},
 					EventService: events,

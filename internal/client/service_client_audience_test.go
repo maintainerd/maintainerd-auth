@@ -12,7 +12,7 @@ import (
 func TestClientService_IsClientAudience(t *testing.T) {
 	build := func(caRepo *mockClientAPIRepo) ClientService {
 		return buildFullClientService(t, &mockClientRepo{}, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
-			&mockPermissionRepo{}, &mockClientPermissionRepo{}, caRepo, &mockAPIRepo{}, &mockUserRepo{}, &mockTenantRepo{}, nil)
+			&mockPermissionRepo{}, &mockClientPermissionRepo{}, caRepo, &mockAPIRepo{}, &mockActorReader{}, nil)
 	}
 
 	t.Run("a linked active API is an audience", func(t *testing.T) {
@@ -45,7 +45,7 @@ func TestClientService_IsClientAudience(t *testing.T) {
 func TestClientService_APIDisplayName(t *testing.T) {
 	build := func(caRepo *mockClientAPIRepo) ClientService {
 		return buildFullClientService(t, &mockClientRepo{}, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
-			&mockPermissionRepo{}, &mockClientPermissionRepo{}, caRepo, &mockAPIRepo{}, &mockUserRepo{}, &mockTenantRepo{}, nil)
+			&mockPermissionRepo{}, &mockClientPermissionRepo{}, caRepo, &mockAPIRepo{}, &mockActorReader{}, nil)
 	}
 	find := func(api *API, err error) *mockClientAPIRepo {
 		return &mockClientAPIRepo{findAPIByIdentifierFn: func(int64, string) (*API, error) { return api, err }}
@@ -122,7 +122,7 @@ func TestClientAPIRepository_FindAPIByIdentifier(t *testing.T) {
 func TestClientService_IsServiceAPI(t *testing.T) {
 	build := func(caRepo *mockClientAPIRepo) ClientService {
 		return buildFullClientService(t, &mockClientRepo{}, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
-			&mockPermissionRepo{}, &mockClientPermissionRepo{}, caRepo, &mockAPIRepo{}, &mockUserRepo{}, &mockTenantRepo{}, nil)
+			&mockPermissionRepo{}, &mockClientPermissionRepo{}, caRepo, &mockAPIRepo{}, &mockActorReader{}, nil)
 	}
 	count := func(n int64, err error) *mockClientAPIRepo {
 		return &mockClientAPIRepo{countServiceAPIsFn: func(int64, int64, []string) (int64, error) { return n, err }}

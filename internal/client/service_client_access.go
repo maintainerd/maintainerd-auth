@@ -12,7 +12,7 @@ import (
 )
 
 func (s *clientService) requireActorTenantAccess(ctx context.Context, actorUserUUID uuid.UUID, tenantID int64) (int64, error) {
-	actorUser, err := s.userRepo.FindByUUID(ctx, actorUserUUID, "UserIdentities.Tenant")
+	actorUser, err := s.actors.FindActor(ctx, actorUserUUID)
 	if err != nil || actorUser == nil {
 		return 0, apperror.NewNotFoundWithReason("actor user not found")
 	}
@@ -22,12 +22,10 @@ func (s *clientService) requireActorTenantAccess(ctx context.Context, actorUserU
 	return actorUser.UserID, nil
 }
 
-func ValidateTenantAccess(actor *User, target *Tenant) error {
+func ValidateTenantAccess(actor *shared.ActorRef, target *Tenant) error {
 	var ids []int64
 	if actor != nil {
-		for _, identity := range actor.UserIdentities {
-			ids = append(ids, identity.TenantID)
-		}
+		ids = actor.TenantIDs
 	}
 	var targetID int64
 	if target != nil {
@@ -141,7 +139,7 @@ func boundServiceIDOf(bound *boundService) *int64 {
 // validateActorTenant is ValidateTenantAccess, except that root IT granted
 // the target tenant by the cross-tenant rule passes (MTN-004). Only
 // middleware.AuthorizeCrossTenant grants that; a same-tenant call stays strict.
-func validateActorTenant(ctx context.Context, actor *User, target *Tenant) error {
+func validateActorTenant(ctx context.Context, actor *shared.ActorRef, target *Tenant) error {
 	if target != nil && middleware.RootITOn(ctx, target.TenantID) {
 		return nil
 	}

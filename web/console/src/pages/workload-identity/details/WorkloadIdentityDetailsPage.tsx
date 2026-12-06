@@ -1,6 +1,6 @@
 import { useParams, useNavigate, useSearchParams } from "react-router-dom"
 import { ShieldCheck, KeyRound } from "lucide-react"
-import { TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { TabsContent, TabsList, TabsTrigger } from "@maintainerd/maintainerd-ui"
 import { DetailTabs } from "@/components/details/DetailTabs"
 import { DetailLayout } from "@/components/details"
 import { useWorkloadIdentity } from "@/hooks/useWorkloadIdentity"

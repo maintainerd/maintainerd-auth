@@ -11,14 +11,14 @@ import {
   Shield,
   Trash2,
 } from "lucide-react"
-import { Button } from "@/components/ui/button"
 import {
+  Button,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
+} from "@maintainerd/maintainerd-ui"
 import { useDeletePolicy, useUpdatePolicyStatus } from "@/hooks/usePolicies"
 import { useToast } from "@/hooks/useToast"
 import { ConfirmationDialog, DeleteConfirmationDialog } from "@/components/dialog"

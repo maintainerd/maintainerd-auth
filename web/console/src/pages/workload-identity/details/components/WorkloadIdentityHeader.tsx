@@ -1,7 +1,7 @@
 import { formatRelative } from "@/lib/format"
 import { useNavigate } from "react-router-dom"
 import { Edit, Network, CalendarDays, Building2, Fingerprint } from "lucide-react"
-import { Button } from "@/components/ui/button"
+import { Button } from "@maintainerd/maintainerd-ui"
 import { DetailHeaderCard, StatusBadge, type DetailAttribute } from "@/components/details"
 import { WorkloadIdentityActions } from "../../components/WorkloadIdentityActions"
 import type { WorkloadIdentityFederation } from "@/services/api/workload-identity/types"

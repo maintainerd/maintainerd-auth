@@ -1,10 +1,17 @@
 import { useEffect, useMemo, useState } from "react"
 import { Building2, Link2, Search } from "lucide-react"
 import { useTranslation } from "react-i18next"
-import { Button } from "@/components/ui/button"
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
+import {
+  Button,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  Input,
+  Label,
+} from "@maintainerd/maintainerd-ui"
 import { PROVIDER_LABELS } from "@/components/provider-config"
 import { SelectableOptionRow } from "@/components/inputs"
 import { useAddClientIdentityProvider } from "@/hooks/useClients"

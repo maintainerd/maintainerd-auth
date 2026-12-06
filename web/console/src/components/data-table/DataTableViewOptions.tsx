@@ -1,13 +1,13 @@
 import type { Table } from "@tanstack/react-table"
 import { ChevronDown } from "lucide-react"
 import { useTranslation } from "react-i18next"
-import { Button } from "@/components/ui/button"
 import {
+  Button,
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
+} from "@maintainerd/maintainerd-ui"
 
 interface DataTableViewOptionsProps<TData> {
   table: Table<TData>

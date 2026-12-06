@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { useNavigate } from "react-router-dom"
 import { AppWindow, Eye, Globe, Link2, Unlink } from "lucide-react"
-import { Button } from "@/components/ui/button"
+import { Button } from "@maintainerd/maintainerd-ui"
 import { InformationCard } from "@/components/card"
 import { EmptyState, ListSkeleton, StatusBadge } from "@/components/details"
 import { DataTablePagination, usePaginationTable, RowActions, type RowActionItem } from "@/components/data-table"

@@ -7,15 +7,15 @@
  */
 
 import { forwardRef } from "react"
-import { Input } from "@/components/ui/input"
-import { cn } from "@/lib/utils"
-import { FieldShell } from "./FieldShell"
 import {
+  Input,
+  cn,
+  FieldShell,
   fieldControlProps,
   resolveFieldId,
   FIELD_INVALID_CONTROL_CLASS,
   type FieldShellOwnProps,
-} from "./fieldControl"
+} from "@maintainerd/maintainerd-ui"
 
 export interface FormInputFieldProps
   extends React.ComponentProps<typeof Input>,

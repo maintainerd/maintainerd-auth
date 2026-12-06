@@ -13,20 +13,25 @@
 import { useMemo, useState } from "react"
 import { ChevronsUpDown, Plus } from "lucide-react"
 import { useTranslation } from "react-i18next"
-import { Field, FieldLabel, FieldDescription, FieldError } from "@/components/ui/field"
-import { Input } from "@/components/ui/input"
-import { Button } from "@/components/ui/button"
-import { Checkbox } from "@/components/ui/checkbox"
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import {
+  Field,
+  FieldLabel,
+  FieldDescription,
+  FieldError,
+  Input,
+  Button,
+  Checkbox,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
   Command,
   CommandEmpty,
   CommandGroup,
   CommandInput,
   CommandItem,
   CommandList,
-} from "@/components/ui/command"
-import { cn } from "@/lib/utils"
+  cn,
+} from "@maintainerd/maintainerd-ui"
 import { SCOPE_TOKEN_REGEX } from "@/lib/validations/regex"
 
 export interface FormScopeFieldProps {

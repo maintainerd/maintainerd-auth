@@ -1,5 +1,5 @@
 import type { ReactNode } from "react"
-import { Card, CardContent } from "@/components/ui/card"
+import { Card, CardContent } from "@maintainerd/maintainerd-ui"
 
 interface PageContainerProps {
   children: ReactNode

@@ -1,12 +1,18 @@
 import { formatRelative } from "@/lib/format"
 import { Activity, ChevronRight, Globe } from "lucide-react"
 import { useTranslation } from "react-i18next"
-import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Skeleton } from "@/components/ui/skeleton"
+import {
+  Button,
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  Skeleton,
+  cn,
+} from "@maintainerd/maintainerd-ui"
 import { EmptyState } from "@/components/details"
 import { useRecentActivity } from "@/hooks/useUsers"
-import { cn } from "@/lib/utils"
 import type { AuthEvent } from "@/services/api/users/types"
 
 // Mirror the result dot/badge styling used in the per-user activity tab so the

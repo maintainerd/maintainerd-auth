@@ -1,12 +1,12 @@
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
 import {
+  Badge,
+  Button,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
+} from "@maintainerd/maintainerd-ui"
 import { User, Shield, Trash2, MoreHorizontal, ArrowRightLeft } from "lucide-react"
 import { ListingItemCard, ListingItemMeta } from "@/components/details"
 import { useTranslation } from "react-i18next"

@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 import { Ban, CheckCircle2, ChevronDown, ChevronRight, FileText, KeyRound, Target } from "lucide-react"
-import { Button } from "@/components/ui/button"
+import { Button } from "@maintainerd/maintainerd-ui"
 import { InformationCard } from "@/components/card"
 import { EmptyState, StatusBadge } from "@/components/details"
 import i18n from "@/i18n"

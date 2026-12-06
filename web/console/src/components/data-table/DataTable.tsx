@@ -9,9 +9,9 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/ui/table"
-import { Skeleton } from "@/components/ui/skeleton"
-import { cn } from "@/lib/utils"
+  Skeleton,
+  cn,
+} from "@maintainerd/maintainerd-ui"
 
 interface DataTableProps<TData> {
   table: TableType<TData>

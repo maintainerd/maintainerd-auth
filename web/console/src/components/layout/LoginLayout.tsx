@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ExternalLink } from 'lucide-react'
 import { BrandLockup } from '@/components/brand/BrandLockup'
-import { Card, CardContent } from '@/components/ui/card'
+import { Card, CardContent } from '@maintainerd/maintainerd-ui'
 import type { BrandingPublic } from '@/services/api/tenants/types'
 import { resolveBrandingLogoUrl } from '@/utils/branding'
 

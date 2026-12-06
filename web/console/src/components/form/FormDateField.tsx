@@ -10,18 +10,20 @@ import { forwardRef, useState } from "react"
 import { format } from "date-fns"
 import { ChevronDownIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
-import { Button } from "@/components/ui/button"
-import { Calendar } from "@/components/ui/calendar"
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
-import { cn } from "@/lib/utils"
-import { formatDateTime } from "@/lib/format"
-import { FieldShell } from "./FieldShell"
 import {
+  Button,
+  Calendar,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+  cn,
+  FieldShell,
   fieldControlProps,
   resolveFieldId,
   FIELD_INVALID_CONTROL_CLASS,
   type FieldShellOwnProps,
-} from "./fieldControl"
+} from "@maintainerd/maintainerd-ui"
+import { formatDateTime } from "@/lib/format"
 
 export interface FormDateFieldProps extends FieldShellOwnProps {
   value?: string

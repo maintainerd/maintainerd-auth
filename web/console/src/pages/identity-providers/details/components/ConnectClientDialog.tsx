@@ -1,9 +1,16 @@
 import { useEffect, useMemo, useState } from "react"
 import { AppWindow, Link2, Search } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
+import {
+  Button,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  Input,
+  Label,
+} from "@maintainerd/maintainerd-ui"
 import { useAddClientIdentityProvider, useClients } from "@/hooks/useClients"
 import { useToast } from "@/hooks/useToast"
 import { SelectableOptionRow } from "@/components/inputs"

@@ -1,7 +1,6 @@
 import { useState, useMemo } from "react"
 import { AlertCircle, Users, Search, Plus, Mail } from "lucide-react"
-import { Input } from "@/components/ui/input"
-import { Button } from "@/components/ui/button"
+import { Input, Button } from "@maintainerd/maintainerd-ui"
 import { InformationCard } from "@/components/card"
 import { DataTablePagination } from "@/components/data-table"
 import { DeleteConfirmationDialog } from "@/components/dialog"

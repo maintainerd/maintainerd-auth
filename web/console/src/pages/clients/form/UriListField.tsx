@@ -1,7 +1,6 @@
 import { Plus, Trash2 } from "lucide-react"
 import { useTranslation } from "react-i18next"
-import { Button } from "@/components/ui/button"
-import { Label } from "@/components/ui/label"
+import { Button, Label } from "@maintainerd/maintainerd-ui"
 import { FormUrlField } from "@/components/inputs"
 
 /** A single URI row. */

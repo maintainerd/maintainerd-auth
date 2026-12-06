@@ -1,8 +1,7 @@
 import { Copy } from "lucide-react"
 import { useTranslation } from "react-i18next"
-import { Button } from "@/components/ui/button"
+import { Button, cn } from "@maintainerd/maintainerd-ui"
 import { useToast } from "@/hooks/useToast"
-import { cn } from "@/lib/utils"
 
 interface CopyableCodeProps {
   /** The exact text placed on the clipboard. */

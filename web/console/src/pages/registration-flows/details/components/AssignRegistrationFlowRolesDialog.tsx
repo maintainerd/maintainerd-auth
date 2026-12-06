@@ -1,16 +1,16 @@
 import { useState, useEffect } from "react"
 import { Plus, Search } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
 import {
+  Button,
+  Input,
+  Label,
   Dialog,
   DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog"
+} from "@maintainerd/maintainerd-ui"
 import { useRoles } from "@/hooks/useRoles"
 import { useAssignRegistrationFlowRoles } from "@/hooks/useRegistrationFlows"
 import { useToast } from "@/hooks/useToast"

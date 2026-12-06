@@ -1,5 +1,5 @@
 import type { ColumnDef } from "@tanstack/react-table"
-import { Badge } from "@/components/ui/badge"
+import { Badge } from "@maintainerd/maintainerd-ui"
 import { Network } from "lucide-react"
 import i18n from "@/i18n"
 import { formatDateTime, formatRelative } from "@/lib/format"

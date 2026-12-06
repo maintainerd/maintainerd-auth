@@ -3,7 +3,13 @@
  * A card wrapper for settings sections with icon, title, and description
  */
 
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@maintainerd/maintainerd-ui"
 import type { ReactNode } from "react"
 import type { LucideIcon } from "lucide-react"
 

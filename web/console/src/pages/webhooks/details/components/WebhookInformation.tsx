@@ -1,7 +1,7 @@
 import { Activity, RefreshCw, ShieldCheck, Timer } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { InformationCard } from "@/components/card/InformationCard"
-import { Badge } from "@/components/ui/badge"
+import { Badge } from "@maintainerd/maintainerd-ui"
 import type { Webhook } from "@/services/api/webhooks/types"
 
 interface WebhookInformationProps {

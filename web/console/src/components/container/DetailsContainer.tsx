@@ -4,7 +4,7 @@
  */
 
 import type { ReactNode } from "react"
-import { cn } from "@/lib/utils"
+import { cn } from "@maintainerd/maintainerd-ui"
 
 interface DetailsContainerProps {
   children: ReactNode

@@ -1,4 +1,4 @@
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent, CardHeader, CardTitle } from "@maintainerd/maintainerd-ui"
 import type { ReactNode } from "react"
 import type { LucideIcon } from "lucide-react"
 

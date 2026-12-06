@@ -1,7 +1,7 @@
 import { useForm } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 import { yupResolver } from "@hookform/resolvers/yup"
-import { FieldGroup } from "@/components/ui/field"
+import { FieldGroup } from "@maintainerd/maintainerd-ui"
 import { FormInputField, FormPasswordField, FormSubmitButton } from "@/components/form"
 import { setupTenantSchema, type SetupTenantFormData } from "@/lib/validations"
 import { useSetupTenant } from "@/hooks/useSetup"

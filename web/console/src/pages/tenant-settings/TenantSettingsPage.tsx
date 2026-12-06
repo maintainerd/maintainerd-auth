@@ -3,7 +3,7 @@ import { useSearchParams } from "react-router-dom"
 import { useTranslation } from "react-i18next"
 import { DetailsContainer } from "@/components/container"
 import { PageHeader } from "@/components/layout"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@maintainerd/maintainerd-ui"
 import {
   AuditSettingsPanel,
   MaintenanceSettingsPanel,

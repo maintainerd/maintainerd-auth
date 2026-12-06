@@ -1,5 +1,4 @@
-import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Button, Card, CardContent, CardHeader, CardTitle } from "@maintainerd/maintainerd-ui"
 import { Plus } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { useFormContext } from "react-hook-form"

@@ -10,8 +10,8 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog"
-import { Button } from "@/components/ui/button"
+  Button,
+} from "@maintainerd/maintainerd-ui"
 import { FormInputField, FormTextareaField, FormSelectField, type SelectOption } from "@/components/form"
 import { permissionSchema, type PermissionFormData } from "@/lib/validations"
 import { useCreatePermission, useUpdatePermission } from "@/hooks/usePermissions"

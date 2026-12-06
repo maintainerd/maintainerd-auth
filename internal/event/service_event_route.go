@@ -2,9 +2,11 @@ package event
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"go.opentelemetry.io/otel/codes"
 	"gorm.io/gorm"
@@ -38,10 +40,23 @@ type eventRouteService struct {
 	eventTypeRepo  EventTypeRepository
 	writeGate      *WriteGate
 	db             *gorm.DB
+	audit          *auditlog.Recorder
 }
 
-func NewEventRouteService(db *gorm.DB, eventRouteRepo EventRouteRepository, eventTypeRepo EventTypeRepository, writeGate *WriteGate) EventRouteService {
-	return &eventRouteService{eventRouteRepo: eventRouteRepo, eventTypeRepo: eventTypeRepo, writeGate: writeGate, db: db}
+// NewEventRouteService creates the broker route service. The audit recorder is
+// required: every route change records its own audit row.
+func NewEventRouteService(db *gorm.DB, eventRouteRepo EventRouteRepository, eventTypeRepo EventTypeRepository, writeGate *WriteGate, audit *auditlog.Recorder) (EventRouteService, error) {
+	if audit == nil {
+		return nil, errors.New("event: event route service needs an audit recorder")
+	}
+	return &eventRouteService{eventRouteRepo: eventRouteRepo, eventTypeRepo: eventTypeRepo, writeGate: writeGate, db: db, audit: audit}, nil
+}
+
+func (s *eventRouteService) record(ctx context.Context, tenantID int64, action string, routeUUID uuid.UUID, change auditlog.Change) {
+	s.audit.Record(ctx, auditlog.Event{
+		TenantID: tenantID, Action: "event_route." + action, ResourceType: "event_route",
+		ResourceID: routeUUID.String(), ResourceUUID: &routeUUID, Change: change,
+	})
 }
 
 func (s *eventRouteService) ListByTenant(ctx context.Context, tenantID int64) ([]EventRouteServiceResult, error) {
@@ -138,6 +153,9 @@ func (s *eventRouteService) Create(ctx context.Context, tenantID int64, eventTyp
 	}
 
 	s.writeGate.InvalidateTenant(ctx, tenantID)
+	s.record(ctx, tenantID, "create", created.EventRouteUUID, auditlog.Change{After: map[string]any{
+		"event_type_key": et.Key, "channel": created.Channel, "enabled": created.Enabled,
+	}})
 	span.SetStatus(codes.Ok, "")
 	return &EventRouteServiceResult{
 		EventRouteUUID: created.EventRouteUUID.String(),
@@ -173,6 +191,9 @@ func (s *eventRouteService) Update(ctx context.Context, tenantID int64, eventRou
 	}
 
 	s.writeGate.InvalidateTenant(ctx, tenantID)
+	s.record(ctx, tenantID, "update", eventRouteUUID, auditlog.Change{
+		Before: map[string]any{"enabled": route.Enabled}, After: map[string]any{"enabled": updated.Enabled},
+	})
 	span.SetStatus(codes.Ok, "")
 
 	key := ""
@@ -212,6 +233,9 @@ func (s *eventRouteService) Delete(ctx context.Context, tenantID int64, eventRou
 	}
 
 	s.writeGate.InvalidateTenant(ctx, tenantID)
+	s.record(ctx, tenantID, "delete", eventRouteUUID, auditlog.Change{Before: map[string]any{
+		"channel": route.Channel, "enabled": route.Enabled,
+	}})
 	span.SetStatus(codes.Ok, "")
 	return nil
 }

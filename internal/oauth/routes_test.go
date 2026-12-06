@@ -102,7 +102,7 @@ func TestOAuthRoutesMountEndpoints(t *testing.T) {
 	OAuthInternalRouteWithRegistration(
 		internal,
 		NewOAuthTokenHandler(&mockOAuthTokenService{}, nil),
-		NewOAuthSigningKeyHandler(NewKeyRotationService(&fakeSigningKeyRepo{})),
+		NewOAuthSigningKeyHandler(newKeyRotationSvc(t, KeyRotationServiceDeps{Repo: &fakeSigningKeyRepo{}})),
 		NewOAuthRegisterHandler(&mockOAuthRegisterService{}),
 		nil,
 		nil,
@@ -132,7 +132,7 @@ func TestOAuthInternalRouteWithRegistration_MountsKeyAndRegistrationSurfaces(t *
 	OAuthInternalRouteWithRegistration(
 		internal,
 		NewOAuthTokenHandler(&mockOAuthTokenService{}, nil),
-		NewOAuthSigningKeyHandler(NewKeyRotationService(&fakeSigningKeyRepo{})),
+		NewOAuthSigningKeyHandler(newKeyRotationSvc(t, KeyRotationServiceDeps{Repo: &fakeSigningKeyRepo{}})),
 		NewOAuthRegisterHandler(&mockOAuthRegisterService{}),
 		nil,
 		nil,
@@ -166,7 +166,7 @@ func TestOAuthInternalRouteWithRegistration_MountsKeyAndRegistrationSurfaces(t *
 // of a silently absent control-plane surface.
 func TestOAuthInternalRouteWithRegistration_NilHandlerRefusesToMount(t *testing.T) {
 	tokenHandler := NewOAuthTokenHandler(&mockOAuthTokenService{}, nil)
-	keyHandler := NewOAuthSigningKeyHandler(NewKeyRotationService(&fakeSigningKeyRepo{}))
+	keyHandler := NewOAuthSigningKeyHandler(newKeyRotationSvc(t, KeyRotationServiceDeps{Repo: &fakeSigningKeyRepo{}}))
 	registerHandler := NewOAuthRegisterHandler(&mockOAuthRegisterService{})
 
 	for _, tt := range []struct {

@@ -14,7 +14,7 @@ import (
 )
 
 func newWebhookEndpointSvc(repo *mockWebhookEndpointRepo) WebhookEndpointService {
-	return NewWebhookEndpointService(repo)
+	return must(NewWebhookEndpointService(repo, discardAudit()))
 }
 
 func newWebhookEndpoint(tenantID int64) *WebhookEndpoint {

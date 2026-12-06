@@ -29,13 +29,13 @@ func TestEventTypeLookups_CrossTenantLooksMissing(t *testing.T) {
 	id := uuid.NewString()
 
 	t.Run("event route create", func(t *testing.T) {
-		_, crossTenant := NewEventRouteService(nil, nil, stubEventTypeRepo{et: foreign}, nil).Create(t.Context(), 1, id)
-		_, missing := NewEventRouteService(nil, nil, stubEventTypeRepo{}, nil).Create(t.Context(), 1, id)
+		_, crossTenant := must(NewEventRouteService(nil, nil, stubEventTypeRepo{et: foreign}, nil, discardAudit())).Create(t.Context(), 1, id)
+		_, missing := must(NewEventRouteService(nil, nil, stubEventTypeRepo{}, nil, discardAudit())).Create(t.Context(), 1, id)
 		assertLooksMissing(t, crossTenant, missing)
 	})
 	t.Run("tenant event type config", func(t *testing.T) {
-		_, crossTenant := NewTenantEventTypeConfigService(nil, nil, stubEventTypeRepo{et: foreign}, nil).SetEnabled(t.Context(), 1, uuid.NewString(), id, true)
-		_, missing := NewTenantEventTypeConfigService(nil, nil, stubEventTypeRepo{}, nil).SetEnabled(t.Context(), 1, uuid.NewString(), id, true)
+		_, crossTenant := must(NewTenantEventTypeConfigService(nil, nil, stubEventTypeRepo{et: foreign}, nil, discardAudit())).SetEnabled(t.Context(), 1, uuid.NewString(), id, true)
+		_, missing := must(NewTenantEventTypeConfigService(nil, nil, stubEventTypeRepo{}, nil, discardAudit())).SetEnabled(t.Context(), 1, uuid.NewString(), id, true)
 		assertLooksMissing(t, crossTenant, missing)
 	})
 }

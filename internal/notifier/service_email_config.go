@@ -2,9 +2,11 @@ package notifier
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
@@ -48,11 +50,30 @@ type ConfigStatusResult struct {
 
 type emailConfigService struct {
 	emailConfigRepo EmailConfigRepository
+	audit           *auditlog.Recorder
 }
 
-// NewEmailConfigService creates a new EmailConfigService.
-func NewEmailConfigService(emailConfigRepo EmailConfigRepository) EmailConfigService {
-	return &emailConfigService{emailConfigRepo: emailConfigRepo}
+// NewEmailConfigService creates a new EmailConfigService. The audit recorder
+// is required: a delivery-credential change must leave an audit row.
+func NewEmailConfigService(emailConfigRepo EmailConfigRepository, audit *auditlog.Recorder) (EmailConfigService, error) {
+	if audit == nil {
+		return nil, errors.New("notifier: email config service needs an audit recorder")
+	}
+	return &emailConfigService{emailConfigRepo: emailConfigRepo, audit: audit}, nil
+}
+
+// emailConfigSnapshot is the audited view of an email config: every stored
+// field except the encrypted password.
+func emailConfigSnapshot(ec *EmailConfig) map[string]any {
+	if ec == nil {
+		return nil
+	}
+	r := toEmailConfigServiceDataResult(ec)
+	return map[string]any{
+		"provider": r.Provider, "host": r.Host, "port": r.Port, "username": r.Username,
+		"from_address": r.FromAddress, "from_name": r.FromName, "reply_to": r.ReplyTo,
+		"encryption": r.Encryption, "logo_url": r.LogoURL, "test_mode": r.TestMode, "status": r.Status,
+	}
 }
 
 func toEmailConfigServiceDataResult(ec *EmailConfig) *EmailConfigServiceDataResult {
@@ -144,6 +165,7 @@ func (s *emailConfigService) Update(ctx context.Context, tenantID int64, provide
 		return nil, apperror.NewInternal("email config lookup failed", err)
 	}
 
+	before := emailConfigSnapshot(config)
 	if config == nil {
 		config = &EmailConfig{TenantID: tenantID, Status: shared.StatusActive}
 	}
@@ -189,6 +211,13 @@ func (s *emailConfigService) Update(ctx context.Context, tenantID int64, provide
 		return nil, apperror.NewInternal("email config save failed", err)
 	}
 
+	after := emailConfigSnapshot(updated)
+	after["password_changed"] = password != ""
+	s.audit.Record(ctx, auditlog.Event{
+		TenantID: tenantID, Action: "email_config.update", ResourceType: "email_config",
+		ResourceID: updated.EmailConfigUUID.String(), ResourceUUID: &updated.EmailConfigUUID,
+		Change: auditlog.Change{Before: before, After: after},
+	})
 	span.SetStatus(codes.Ok, "")
 	return toEmailConfigServiceDataResult(updated), nil
 }

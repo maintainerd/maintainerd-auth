@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (row 19 done and raw-SQL growth frozen; row 1 `users` projection gone (ADR-0005 unit A); oauth transactions in ctx, no `WithTx` (unit C, part 1); iam and mfa likewise (unit C, part 2); client likewise (unit C, part 3); rows 1 (other tables)–18, 20–21 left) |
+| Status | 🟨 Partial (row 19 done and raw-SQL growth frozen; row 1 `users` projection gone (ADR-0005 unit A); oauth transactions in ctx, no `WithTx` (unit C, part 1); iam and mfa likewise (unit C, part 2); client likewise (unit C, part 3); event, webhook, branding and federation likewise, `event.Service.Emit` takes no `*gorm.DB` (unit C, part 4); rows 1 (other tables)–18, 20–21 left) |
 | Type | Architecture · Security-relevant design · Tech debt |
 | Severity | High |
 | Confidence | Confirmed |
@@ -155,3 +155,20 @@ ADR-0005 unit C, part 3 (branch `arc-c-client-tx`): the `client` domain, and the
 Counts: `WithTx` methods 143 -> 115; adapter lines in `internal/app/adapters_*.go` 3,105 -> 2,917; the `*gorm.DB` port allow-list loses `authn.ClientRepository` and the six `client.*` ports.
 
 Left for later unit C parts: tenant (its `UnitOfWork`, `TenantSeeder`, `UserProvisioner` and `TenantMembershipJoiner` still pass a `*gorm.DB`), idp, invite, federation, event, webhook, branding and the user domain's own `WithTx`. The client domain still declares its shadow projections of `apis`, `permissions`, `roles`, `identity_providers`, `tenants`, `users` and `brandings` (row 3), and queries `identity_providers` and `brandings` with raw SQL.
+
+## Fix 2026-12-06
+
+ADR-0005 unit C, part 4 (branch `arc-c-event-webhook-branding-federation`): the `event`, `webhook`, `branding` and `federation` domains move to transactions in the context, and `event.Service.Emit` loses its `*gorm.DB`.
+
+- Repositories: `event` (`event_route`, `event_type`, `outbox`, `tenant_event_type`), `webhook` (`endpoint`, `delivery_history`), `branding` (`branding`, `email_template`, `sms_template`) and `federation` (`workload_identity_federation`) reach the database through `r.Conn(ctx)` instead of `r.DB().WithContext(ctx)`, so they join a `database.RunInTx` transaction. The eight repository interfaces that had `WithTx` lose it, with their implementations and the test mocks' copies.
+- `event.EventService.Emit(ctx, event)`: the outbox row is written through `Conn(ctx)`, so it joins the transaction ctx carries; callers no longer pass a `*gorm.DB`. The write gate's cache fill (`ShouldEmit`) reads with `database.WithoutTx(ctx)` (new in `internal/platform/database/tx.go`), so a gate read neither joins nor can abort the emitting mutation's transaction; before, those reads used their own repositories outside it, and they still do.
+- Emit callers:
+  - iam (22 sites) and client (5) already passed the transaction ctx; they drop the `tx` argument, and the `tx := database.Conn(txCtx, s.db)` lines that only fed `Emit` are gone.
+  - user (`CreateUser`, `UpdateUser`, `SetStatus`, `DeleteUser`, assign/remove role) and idp (`attachResolvedIdentity`, the two unlink paths): the nine transactions that emit open with `database.RunInTx` instead of `s.db.Transaction`, take `tx := database.Conn(txCtx, s.db)` for their `WithTx` repositories and raw SQL as before, and pass the transaction ctx to `Emit` only. Every other call keeps the outer ctx, so what commits together is unchanged.
+  - tenant: `UnitOfWork.Do` hands its callback the transaction ctx (`gormUnitOfWork` now uses `database.RunInTx`; `tx.Tx()` is the same transaction). Only `emitTenantEvent` and `addMember` (whose other calls are bound to that transaction already) receive it.
+- `tenant.TenantMemberService.JoinByInvite` and the `authn.TenantMembershipJoiner` port lose their `*gorm.DB`: registration passes its transaction ctx, and the member service joins it through its unit of work (`RunInTx` reuses a ctx's transaction), so the membership, the owner's role grant and the `tenant.member_added` event still commit with the new account. The port leaves the `TestPortsDoNotMentionGorm` allow-list.
+- Tests: `TestWithoutTx` (platform/database); `TestEmit_WritesOutboxInCtxTransaction` (event: the outbox insert joins the transaction, the three gate reads do not); `TestGormUnitOfWork_DoPassesTransactionCtx` (tenant); `TestBrandingRepository_JoinsRunInTxTransaction`, `TestDeliveryHistoryRepository_JoinsRunInTxTransaction` and `TestWorkloadIdentityFederationRepository_JoinsRunInTxTransaction` replace the `WithTx` tests.
+
+Counts: `WithTx` methods (the `tests/arch` ratchet) 115 -> 99; `WithTx(` occurrences under `internal/` 398 -> 362 (non-test 286 -> 261); adapter lines in `internal/app/adapters_*.go` 2,917 -> 2,917 (the adapters next to these domains map between real shapes: federation's exchange auditor, audience verifier and token lifetime, the tenant branding reader, event public IDs); the `*gorm.DB` port allow-list loses `authn.TenantMembershipJoiner`.
+
+Left for later unit C parts: tenant's own repositories, `TenantSeeder` and `UserProvisioner` (still pass a `*gorm.DB`), idp, invite, the user domain's own `WithTx`, notifier, secpolicy, authevent and authn's own repositories. `branding.ClientBrandingResolver` and federation's client lookups still query foreign tables with `s.db` (rows 3 and 20).

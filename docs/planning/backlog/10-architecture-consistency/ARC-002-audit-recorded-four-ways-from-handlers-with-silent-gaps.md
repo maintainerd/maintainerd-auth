@@ -336,3 +336,9 @@ Row 10, client (ADR-0005 unit C, part 3, branch `arc-c-client-tx`): every audite
 - Tests: `TestClientService_RecordsAudit` asserts the `set_status` and `create_uri` rows are written inside the transaction (`captureAuditLogger.inTx`).
 
 Left (row 10): the other domains as unit C migrates them; secpolicy's separate `security_settings_audit` store.
+
+## Fix 2026-12-06
+
+Row 10, event, webhook, branding and federation (ADR-0005 unit C, part 4, branch `arc-c-event-webhook-branding-federation`): no audit row moved. These domains' only transactional mutations are the webhook subscription add/remove, which already record inside their `RunInTx`. Their other audited mutations (branding and template CRUD, webhook endpoint CRUD, event routes, tenant event-type toggles, workload identity federations) are a single write each, open no transaction, and still record right after the write. Wrapping each in `RunInTx` needs a `*gorm.DB` in the branding and webhook endpoint services, which they do not take today; that is left to the pass that gives every audited service one unit of work.
+
+Left (row 10): tenant, idp, invite, user and the single-write services above; secpolicy's separate `security_settings_audit` store.

@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (seeder copy removed; authn `users` projection and its lossy adapter removed (ADR-0005 unit A); authn role port narrowed to its two calls (unit C, part 2); authn client port narrowed to its five calls (unit C, part 3); authn invite port down to its three calls, invite's unused `roles` projection deleted (unit C, part 5); authn's unused identity-provider port and its mapping adapter deleted (unit C, part 6); user's five projection ports lose `WithTx` and its session-revoker adapter is deleted (unit C, part 8); oauth's `apis` and `client_apis` projections deleted, the audience rule served by the client domain (unit C, part 10); client's `users`/`user_identities` and iam's `users` projections deleted, the actor read through `user.ActorService` (unit C, part 11); idp's provider and registration-flow services read the actor the same way (unit C, part 12); other cross-domain projections stay with ARC-004) |
+| Status | 🟨 Partial (seeder copy removed; authn `users` projection and its lossy adapter removed (ADR-0005 unit A); authn role port narrowed to its two calls (unit C, part 2); authn client port narrowed to its five calls (unit C, part 3); authn invite port down to its three calls, invite's unused `roles` projection deleted (unit C, part 5); authn's unused identity-provider port and its mapping adapter deleted (unit C, part 6); user's five projection ports lose `WithTx` and its session-revoker adapter is deleted (unit C, part 8); oauth's `apis` and `client_apis` projections deleted, the audience rule served by the client domain (unit C, part 10); client's `users`/`user_identities` and iam's `users` projections deleted, the actor read through `user.ActorService` (unit C, part 11); idp's provider and registration-flow services read the actor the same way (unit C, part 12); invite's `clients`, `identity_providers` and `tenants` projections deleted, invite reads through the owning services (unit C, part 17); other cross-domain projections stay with ARC-004) |
 | Type | Tech debt · Data integrity |
 | Severity | Low |
 | Confidence | Confirmed (counted every `TableName()` outside tests and migrations) |
@@ -109,3 +109,7 @@ ADR-0005 unit C, part 11: `client.User`, `client.UserIdentity` and `iam.User` ar
 ## Fix 2026-12-06
 
 ADR-0005 unit C, part 12: idp's provider and registration-flow services read the acting user as `shared.ActorRef` from `user.ActorService` instead of loading `idp.User` with its identities. The `idp.User` projection stays: the federation service still provisions and links users through it. Items 1-4 are unchanged in count (`users` is still mapped by idp, mfa and user). Details in ARC-004's Fix of the same date.
+
+## Fix 2026-12-06
+
+ADR-0005 unit C, part 17 (branch `arc-c-invite-owners`, ARC-004): invite's `TenantRecord` (`tenants`), `IdentityProvider` (`identity_providers`) and `Client` (`clients`) projections are deleted, with `internal/app/adapters_invite.go`. invite reads clients, redirect URIs, registration flows and their roles, role holdings and the tenant slug through the client, idp, user and tenant services (`shared.ClientRef`, `shared.RegistrationFlowRef`). They leave `projectionModels()` in `internal/platform/runner/migcheck_projection_test.go`. invite's `RegistrationFlow` stays as the list's preload relation (row 4's `registration_flows`).

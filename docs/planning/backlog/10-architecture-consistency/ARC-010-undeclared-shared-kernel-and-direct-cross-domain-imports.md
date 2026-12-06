@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (shared kernel declared by ADR-0005 and started with `shared.UserAccount` / `shared.RoleRef`; sibling-domain edges and platform -> shared still open) |
+| Status | 🟨 Partial (shared kernel declared by ADR-0005 and started with `shared.UserAccount` / `shared.RoleRef`; `invite -> client` gone (ADR-0005 unit C, part 17); other sibling-domain edges and platform -> shared still open) |
 | Type | Architecture · Consistency |
 | Severity | Medium |
 | Confidence | Confirmed (scratch depguard run, tests excluded) |
@@ -55,7 +55,7 @@ TARGET-ARCHITECTURE R1–R3.
 | 7 | `internal/tenant` | event 2, branding 2, auditlog 2, secpolicy 1, authevent 1 (8) | ⬜ Todo |
 | 8 | `internal/client` | authevent 2, event 1, branding 1, auditlog 1 (5) | ⬜ Todo |
 | 9 | `internal/mfa` | authevent 2, secpolicy 1, notifier 1 (4) | ⬜ Todo |
-| 10 | `internal/invite` | client 1, branding 1, auditlog 1 (3) | ⬜ Todo |
+| 10 | `internal/invite` | client 1, branding 1, auditlog 1 (3) | 🟨 Partial (`client` gone, unit C part 17; `branding` and `auditlog` are kernel candidates) |
 | 11 | `internal/webhook` | event 1 (`event.EventTypeRepository`) | ⬜ Todo |
 | 12 | `internal/federation` | auditlog 1 | ⬜ Todo |
 | 13 | `internal/platform/runner/seeder.go:4` | `setup/seeder` | ⬜ Todo |
@@ -90,3 +90,7 @@ ADR-0005 unit A (branch `arc-a-foundation`): the foundation and the `authn` <-> 
 Counts (non-test `WithTx` methods and interface entries under `internal/`; non-test lines in `internal/app/adapters_*.go`): `WithTx` 222 -> 212; adapter lines 3,734 -> 3,237; ports in a `deps.go` that mention `*gorm.DB` 45 -> 39.
 
 Left for unit C: authn's client, IdP, role, invite and registration-flow ports still take `WithTx(tx)` with `tx := database.Conn(txCtx, s.db)`; the user domain's own services still use `WithTx` internally; authn still reads `user_tokens` with raw `tx.Where(...)` in email verification and reset password; the identity, token and user-role adapters remain (shapes differ) until those types move to the kernel.
+
+## Fix 2026-12-06
+
+ADR-0005 unit C, part 17 (branch `arc-c-invite-owners`, ARC-004): `internal/invite` no longer imports `internal/client`. The callback check it imported `client.MatchClientRedirectURI` for is now `client.ClientService.MatchRedirectURI`, reached through the `invite.ClientReader` port, and the sibling-import allow-list loses `internal/invite -> internal/client`. invite still imports `branding` (email templates) and `auditlog`, both kernel candidates (row 10).

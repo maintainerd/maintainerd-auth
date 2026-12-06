@@ -38,7 +38,6 @@ type RegistrationFlowRepository interface {
 	BaseRepositoryMethods[RegistrationFlow]
 	DeleteByUUID(ctx context.Context, uuid any) error
 	FindByID(ctx context.Context, id any, preloads ...string) (*RegistrationFlow, error)
-	WithTx(tx *gorm.DB) RegistrationFlowRepository
 	UpdateByID(ctx context.Context, id any, updatedData any) (*RegistrationFlow, error)
 	FindPaginated(ctx context.Context, filter RegistrationFlowRepositoryGetFilter) (*PaginationResult[RegistrationFlow], error)
 	FindByUUIDAndTenantID(ctx context.Context, registrationFlowUUID uuid.UUID, tenantID int64, preloads ...string) (*RegistrationFlow, error)
@@ -63,18 +62,12 @@ func NewRegistrationFlowRepository(db *gorm.DB) RegistrationFlowRepository {
 	}
 }
 
-func (r *registrationFlowRepository) WithTx(tx *gorm.DB) RegistrationFlowRepository {
-	return &registrationFlowRepository{
-		BaseRepository: r.BaseRepository.WithTx(tx),
-	}
-}
-
 func (r *registrationFlowRepository) FindPaginated(ctx context.Context, filter RegistrationFlowRepositoryGetFilter) (*PaginationResult[RegistrationFlow], error) {
 	if filter.TenantID == nil || *filter.TenantID == 0 {
 		return nil, fmt.Errorf("tenant_id is required")
 	}
 
-	query := r.DB().WithContext(ctx).Model(&RegistrationFlow{})
+	query := r.Conn(ctx).Model(&RegistrationFlow{})
 
 	// Free-text search spans name and description. The name is also the value an
 	// integrator pastes back from a broken registration URL, so it is the
@@ -106,7 +99,7 @@ func (r *registrationFlowRepository) FindPaginated(ctx context.Context, filter R
 
 func (r *registrationFlowRepository) FindByNameAndClientTenant(ctx context.Context, name string, clientID, tenantID int64) (*RegistrationFlow, error) {
 	var registrationFlow RegistrationFlow
-	err := r.DB().WithContext(ctx).
+	err := r.Conn(ctx).
 		Where("name = ? AND client_id = ?", name, clientID).Scopes(database.TenantScope(tenantID)).
 		First(&registrationFlow).Error
 	if err != nil {
@@ -120,7 +113,7 @@ func (r *registrationFlowRepository) FindByNameAndClientTenant(ctx context.Conte
 
 func (r *registrationFlowRepository) FindByUUIDAndTenantID(ctx context.Context, registrationFlowUUID uuid.UUID, tenantID int64, preloads ...string) (*RegistrationFlow, error) {
 	var registrationFlow RegistrationFlow
-	query := r.DB().WithContext(ctx).Where("registration_flow_uuid = ?", registrationFlowUUID).Scopes(database.TenantScope(tenantID))
+	query := r.Conn(ctx).Where("registration_flow_uuid = ?", registrationFlowUUID).Scopes(database.TenantScope(tenantID))
 
 	for _, preload := range preloads {
 		query = query.Preload(preload)
@@ -138,7 +131,7 @@ func (r *registrationFlowRepository) FindByUUIDAndTenantID(ctx context.Context, 
 
 func (r *registrationFlowRepository) FindByNameAndTenantID(ctx context.Context, name string, tenantID int64) (*RegistrationFlow, error) {
 	var registrationFlow RegistrationFlow
-	err := r.DB().WithContext(ctx).Where("name = ?", name).Scopes(database.TenantScope(tenantID)).First(&registrationFlow).Error
+	err := r.Conn(ctx).Where("name = ?", name).Scopes(database.TenantScope(tenantID)).First(&registrationFlow).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, nil

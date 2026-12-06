@@ -42,14 +42,13 @@ func TestIssueRecoveryCodeSession_UsesTenantPolicyAndACR2(t *testing.T) {
 			c.Tenant = &Tenant{TenantID: 1, Name: "acme"}
 			return c, nil
 		}},
-		userRepo:             &mockUserRepo{findByIDFn: func(any, ...string) (*User, error) { return user, nil }},
-		userTokenRepo:        &mockUserTokenRepo{},
-		userIdentityRepo:     &mockUserIdentityRepo{},
-		identityProviderRepo: &mockIdentityProviderRepo{},
-		authEventService:     &mockAuthEventService{},
-		sessionService:       sessions,
-		securitySettingRepo:  secRepo,
-		minter:               jwt.Minter{},
+		userRepo:            &mockUserRepo{findByIDFn: func(any, ...string) (*User, error) { return user, nil }},
+		userTokenRepo:       &mockUserTokenRepo{},
+		userIdentityRepo:    &mockUserIdentityRepo{},
+		authEventService:    &mockAuthEventService{},
+		sessionService:      sessions,
+		securitySettingRepo: secRepo,
+		minter:              jwt.Minter{},
 	}
 
 	res, err := svc.IssueRecoveryCodeSession(context.Background(), "sub-1", 42, "test-client")

@@ -2,8 +2,9 @@ package authn
 
 import (
 	"context"
-	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"testing"
+
+	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 
 	"github.com/maintainerd/maintainerd-auth/internal/notifier"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
@@ -23,12 +24,11 @@ func smsLoginVerifyFixture(t *testing.T, otpRepo *mockSMSOtpRepo, commit bool) (
 	} else {
 		mock.ExpectRollback()
 	}
-	idpRepo := &mockIdentityProviderRepo{findByIdentifierFn: func(string) (*IdentityProvider, error) { return buildActiveIdentityProvider(), nil }}
 	clientRepo := &mockClientRepo{findByClientIDAndIdentityProviderFn: func(_, _ string) (*Client, error) { return buildActiveClient(), nil }}
 	userRepo := &mockUserRepo{findByPhoneFn: func(p string) (*User, error) {
 		return &User{UserID: 7, Phone: p, Status: shared.StatusActive, Email: "u@example.com", Username: "u", IsPhoneVerified: true}, nil
 	}}
-	svc := NewSMSLoginService(gormDB, userRepo, otpRepo, clientRepo, nil, &mockUserIdentityRepo{}, idpRepo, &mockAuthEventService{}, jwt.Minter{}, nil)
+	svc := NewSMSLoginService(gormDB, userRepo, otpRepo, clientRepo, nil, &mockUserIdentityRepo{}, &mockAuthEventService{}, jwt.Minter{}, nil)
 	return svc, func() { assert.NoError(t, mock.ExpectationsWereMet()) }
 }
 

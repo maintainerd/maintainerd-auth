@@ -3,6 +3,7 @@ package idp
 import (
 	"context"
 	"fmt"
+
 	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 
 	"github.com/google/uuid"
@@ -62,8 +63,7 @@ func (s *federationService) unlinkIdentity(ctx context.Context, userID int64, id
 	}
 
 	if err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
-		tx := database.Conn(txCtx, s.db)
-		if e := s.userIdentityRepo.WithTx(tx).DeleteByID(ctx, target.UserIdentityID); e != nil {
+		if e := s.userIdentityRepo.DeleteByID(txCtx, target.UserIdentityID); e != nil {
 			return e
 		}
 		if s.eventService != nil {
@@ -175,8 +175,7 @@ func (s *federationService) AdminUnlinkIdentity(ctx context.Context, tenantID in
 	}
 
 	if err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
-		tx := database.Conn(txCtx, s.db)
-		if e := s.userIdentityRepo.WithTx(tx).DeleteByID(ctx, targetIdentity.UserIdentityID); e != nil {
+		if e := s.userIdentityRepo.DeleteByID(txCtx, targetIdentity.UserIdentityID); e != nil {
 			return e
 		}
 		if s.eventService != nil {

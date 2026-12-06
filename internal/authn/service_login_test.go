@@ -213,88 +213,6 @@ func (m *mockUserIdentityRepo) FindByIdentityProviderID(_ context.Context, _ int
 func (m *mockUserIdentityRepo) DeleteByUserID(_ context.Context, uID int64) error { return nil }
 
 // ---------------------------------------------------------------------------
-// Mock: IdentityProviderRepository
-// ---------------------------------------------------------------------------
-
-type mockIdentityProviderRepo struct {
-	findByIdentifierFn func(identifier string) (*IdentityProvider, error)
-	findByUUIDFn       func(id any, preloads ...string) (*IdentityProvider, error)
-	findByNameFn       func(name string, tenantID int64) (*IdentityProvider, error)
-	findPaginatedFn    func(IdentityProviderRepositoryGetFilter) (*PaginationResult[IdentityProvider], error)
-	createOrUpdateFn   func(*IdentityProvider) (*IdentityProvider, error)
-	deleteByUUIDFn     func(id any) error
-}
-
-func (m *mockIdentityProviderRepo) WithTx(_ *gorm.DB) IdentityProviderRepository { return m }
-func (m *mockIdentityProviderRepo) FindByIdentifier(_ context.Context, id string) (*IdentityProvider, error) {
-	if m.findByIdentifierFn != nil {
-		return m.findByIdentifierFn(id)
-	}
-	return nil, nil
-}
-func (m *mockIdentityProviderRepo) Create(e *IdentityProvider) (*IdentityProvider, error) {
-	return nil, nil
-}
-func (m *mockIdentityProviderRepo) CreateOrUpdate(e *IdentityProvider) (*IdentityProvider, error) {
-	if m.createOrUpdateFn != nil {
-		return m.createOrUpdateFn(e)
-	}
-	return e, nil
-}
-func (m *mockIdentityProviderRepo) FindAll(p ...string) ([]IdentityProvider, error) {
-	return nil, nil
-}
-func (m *mockIdentityProviderRepo) FindByUUID(id any, p ...string) (*IdentityProvider, error) {
-	if m.findByUUIDFn != nil {
-		return m.findByUUIDFn(id, p...)
-	}
-	return nil, nil
-}
-func (m *mockIdentityProviderRepo) FindByUUIDs(ids []string, p ...string) ([]IdentityProvider, error) {
-	return nil, nil
-}
-func (m *mockIdentityProviderRepo) FindByID(id any, p ...string) (*IdentityProvider, error) {
-	return nil, nil
-}
-func (m *mockIdentityProviderRepo) UpdateByUUID(id, data any) (*IdentityProvider, error) {
-	return nil, nil
-}
-func (m *mockIdentityProviderRepo) UpdateByID(id, data any) (*IdentityProvider, error) {
-	return nil, nil
-}
-func (m *mockIdentityProviderRepo) DeleteByUUID(id any) error {
-	if m.deleteByUUIDFn != nil {
-		return m.deleteByUUIDFn(id)
-	}
-	return nil
-}
-func (m *mockIdentityProviderRepo) DeleteByID(id any) error { return nil }
-func (m *mockIdentityProviderRepo) Paginate(c map[string]any, pg, lim int, p ...string) (*PaginationResult[IdentityProvider], error) {
-	return nil, nil
-}
-func (m *mockIdentityProviderRepo) FindByName(_ context.Context, n string, tID int64) (*IdentityProvider, error) {
-	if m.findByNameFn != nil {
-		return m.findByNameFn(n, tID)
-	}
-	return nil, nil
-}
-func (m *mockIdentityProviderRepo) FindDefaultByTenantID(_ context.Context, tID int64) (*IdentityProvider, error) {
-	return nil, nil
-}
-func (m *mockIdentityProviderRepo) FindPaginated(_ context.Context, f IdentityProviderRepositoryGetFilter) (*PaginationResult[IdentityProvider], error) {
-	if m.findPaginatedFn != nil {
-		return m.findPaginatedFn(f)
-	}
-	return &PaginationResult[IdentityProvider]{}, nil
-}
-func (m *mockIdentityProviderRepo) FindAllByTenantID(_ context.Context, _ int64) ([]IdentityProvider, error) {
-	return nil, nil
-}
-func (m *mockIdentityProviderRepo) FindByTenantAndProvider(_ context.Context, _ int64, _ string) (*IdentityProvider, error) {
-	return nil, nil
-}
-
-// ---------------------------------------------------------------------------
 // Mock: UserTokenRepository
 // ---------------------------------------------------------------------------
 
@@ -442,21 +360,20 @@ func strPtr(s string) *string { return &s }
 // fullLoginDeps returns a LoginServiceDeps with every field set.
 func fullLoginDeps() LoginServiceDeps {
 	return LoginServiceDeps{
-		DB:                   &gorm.DB{},
-		ClientRepo:           &mockClientRepo{},
-		Tenants:              stubTenantResolver{},
-		UserRepo:             &mockUserRepo{},
-		UserTokenRepo:        &mockUserTokenRepo{},
-		UserIdentityRepo:     &mockUserIdentityRepo{},
-		IdentityProviderRepo: &mockIdentityProviderRepo{},
-		AuthEventService:     &mockAuthEventService{},
-		SessionService:       &mockSessionService{},
-		SecuritySettingRepo:  &mockSecuritySettingRepo{},
-		MFAAuthenticator:     &mockMFAAuthenticator{},
-		JTIDenylist:          &recordingLogoutJTIDenylister{},
-		LockoutRepo:          &keyedLockoutRepo{},
-		TokenRevoker:         &mockAccessTokenRevoker{},
-		Minter:               jwt.Minter{},
+		DB:                  &gorm.DB{},
+		ClientRepo:          &mockClientRepo{},
+		Tenants:             stubTenantResolver{},
+		UserRepo:            &mockUserRepo{},
+		UserTokenRepo:       &mockUserTokenRepo{},
+		UserIdentityRepo:    &mockUserIdentityRepo{},
+		AuthEventService:    &mockAuthEventService{},
+		SessionService:      &mockSessionService{},
+		SecuritySettingRepo: &mockSecuritySettingRepo{},
+		MFAAuthenticator:    &mockMFAAuthenticator{},
+		JTIDenylist:         &recordingLogoutJTIDenylister{},
+		LockoutRepo:         &keyedLockoutRepo{},
+		TokenRevoker:        &mockAccessTokenRevoker{},
+		Minter:              jwt.Minter{},
 	}
 }
 
@@ -746,7 +663,6 @@ func TestLoginPublic(t *testing.T) {
 		clientRepo   *mockClientRepo
 		userRepo     *mockUserRepo
 		userIdentity *mockUserIdentityRepo
-		idpRepo      *mockIdentityProviderRepo
 	}
 
 	cases := []struct {
@@ -770,9 +686,6 @@ func TestLoginPublic(t *testing.T) {
 			providerID:   "provider-1",
 			expectCommit: true,
 			setup: func(t *testing.T, r repoSetup) {
-				r.idpRepo.findByIdentifierFn = func(_ string) (*IdentityProvider, error) {
-					return buildActiveIdentityProvider(), nil
-				}
 				r.clientRepo.findByClientIDAndIdentityProviderFn = func(_, _ string) (*Client, error) {
 					return buildActiveClient(), nil
 				}
@@ -793,9 +706,6 @@ func TestLoginPublic(t *testing.T) {
 			providerID:   "provider-1",
 			expectCommit: true,
 			setup: func(t *testing.T, r repoSetup) {
-				r.idpRepo.findByIdentifierFn = func(_ string) (*IdentityProvider, error) {
-					return buildActiveIdentityProvider(), nil
-				}
 				r.clientRepo.findByClientIDAndIdentityProviderFn = func(_, _ string) (*Client, error) {
 					c := buildActiveClient()
 					c.Domain = nil
@@ -822,9 +732,6 @@ func TestLoginPublic(t *testing.T) {
 				client := buildActiveClient()
 				client.TenantID = 42
 				client.IdentityProvider = idp
-				r.idpRepo.findByIdentifierFn = func(_ string) (*IdentityProvider, error) {
-					return idp, nil
-				}
 				r.clientRepo.findByClientIDAndIdentityProviderFn = func(_, _ string) (*Client, error) {
 					return client, nil
 				}
@@ -852,9 +759,6 @@ func TestLoginPublic(t *testing.T) {
 			expectCommit:       true,
 			wantPasswordChange: true,
 			setup: func(t *testing.T, r repoSetup) {
-				r.idpRepo.findByIdentifierFn = func(_ string) (*IdentityProvider, error) {
-					return buildActiveIdentityProvider(), nil
-				}
 				r.clientRepo.findByClientIDAndIdentityProviderFn = func(_, _ string) (*Client, error) {
 					return buildActiveClient(), nil
 				}
@@ -878,9 +782,6 @@ func TestLoginPublic(t *testing.T) {
 			wantErr:        true,
 			wantErrContain: "authentication failed",
 			setup: func(t *testing.T, r repoSetup) {
-				r.idpRepo.findByIdentifierFn = func(_ string) (*IdentityProvider, error) {
-					return nil, errors.New("db error")
-				}
 			},
 		},
 		{
@@ -893,9 +794,6 @@ func TestLoginPublic(t *testing.T) {
 			wantErr:        true,
 			wantErrContain: "authentication failed",
 			setup: func(t *testing.T, r repoSetup) {
-				r.idpRepo.findByIdentifierFn = func(_ string) (*IdentityProvider, error) {
-					return nil, nil
-				}
 			},
 		},
 		{
@@ -908,9 +806,6 @@ func TestLoginPublic(t *testing.T) {
 			wantErr:        true,
 			wantErrContain: "authentication failed",
 			setup: func(t *testing.T, r repoSetup) {
-				r.idpRepo.findByIdentifierFn = func(_ string) (*IdentityProvider, error) {
-					return buildActiveIdentityProvider(), nil
-				}
 				r.clientRepo.findByClientIDAndIdentityProviderFn = func(_, _ string) (*Client, error) {
 					c := buildActiveClient()
 					c.Status = shared.StatusInactive
@@ -928,9 +823,6 @@ func TestLoginPublic(t *testing.T) {
 			wantErr:        true,
 			wantErrContain: "invalid credentials",
 			setup: func(t *testing.T, r repoSetup) {
-				r.idpRepo.findByIdentifierFn = func(_ string) (*IdentityProvider, error) {
-					return buildActiveIdentityProvider(), nil
-				}
 				r.clientRepo.findByClientIDAndIdentityProviderFn = func(_, _ string) (*Client, error) {
 					return buildActiveClient(), nil
 				}
@@ -952,9 +844,6 @@ func TestLoginPublic(t *testing.T) {
 			wantErr:        true,
 			wantErrContain: "account is not active",
 			setup: func(t *testing.T, r repoSetup) {
-				r.idpRepo.findByIdentifierFn = func(_ string) (*IdentityProvider, error) {
-					return buildActiveIdentityProvider(), nil
-				}
 				r.clientRepo.findByClientIDAndIdentityProviderFn = func(_, _ string) (*Client, error) {
 					return buildActiveClient(), nil
 				}
@@ -979,9 +868,6 @@ func TestLoginPublic(t *testing.T) {
 			wantErrContain:   "email is not verified",
 			securitySettings: registrationPolicyRepo(`{"require_email_verification":true}`),
 			setup: func(t *testing.T, r repoSetup) {
-				r.idpRepo.findByIdentifierFn = func(_ string) (*IdentityProvider, error) {
-					return buildActiveIdentityProvider(), nil
-				}
 				r.clientRepo.findByClientIDAndIdentityProviderFn = func(_, _ string) (*Client, error) {
 					return buildActiveClient(), nil
 				}
@@ -1013,11 +899,10 @@ func TestLoginPublic(t *testing.T) {
 				clientRepo:   &mockClientRepo{},
 				userRepo:     &mockUserRepo{},
 				userIdentity: &mockUserIdentityRepo{},
-				idpRepo:      &mockIdentityProviderRepo{},
 			}
 			tc.setup(t, repos)
 
-			svc := &loginService{db: gormDB, clientRepo: repos.clientRepo, userRepo: repos.userRepo, userTokenRepo: &mockUserTokenRepo{}, userIdentityRepo: repos.userIdentity, identityProviderRepo: repos.idpRepo, authEventService: &mockAuthEventService{}, securitySettingRepo: tc.securitySettings, minter: jwt.Minter{}}
+			svc := &loginService{db: gormDB, clientRepo: repos.clientRepo, userRepo: repos.userRepo, userTokenRepo: &mockUserTokenRepo{}, userIdentityRepo: repos.userIdentity, authEventService: &mockAuthEventService{}, securitySettingRepo: tc.securitySettings, minter: jwt.Minter{}}
 			resp, err := svc.LoginPublic(context.Background(), tc.username, tc.password, strPtr(tc.clientID), nil)
 
 			if tc.wantErr {
@@ -1076,11 +961,6 @@ func TestLoginPublic_TenantMFAPolicyRequiresChallengeBeforeTokens(t *testing.T) 
 			return client, nil
 		},
 	}
-	idpRepo := &mockIdentityProviderRepo{
-		findByIdentifierFn: func(_ string) (*IdentityProvider, error) {
-			return idp, nil
-		},
-	}
 	userIdentityRepo := &mockUserIdentityRepo{
 		findByUserIDAndClientIDFn: func(_, _ int64) (*UserIdentity, error) {
 			return &UserIdentity{Sub: "sub-123"}, nil
@@ -1096,15 +976,14 @@ func TestLoginPublic_TenantMFAPolicyRequiresChallengeBeforeTokens(t *testing.T) 
 	}
 
 	svc := &loginService{
-		db:                   gormDB,
-		clientRepo:           clientRepo,
-		userRepo:             userRepo,
-		userTokenRepo:        &mockUserTokenRepo{},
-		userIdentityRepo:     userIdentityRepo,
-		identityProviderRepo: idpRepo,
-		authEventService:     &mockAuthEventService{},
-		securitySettingRepo:  securitySettingRepo,
-		minter:               jwt.Minter{},
+		db:                  gormDB,
+		clientRepo:          clientRepo,
+		userRepo:            userRepo,
+		userTokenRepo:       &mockUserTokenRepo{},
+		userIdentityRepo:    userIdentityRepo,
+		authEventService:    &mockAuthEventService{},
+		securitySettingRepo: securitySettingRepo,
+		minter:              jwt.Minter{},
 		mfaAuthenticator: &mockMFAAuthenticator{
 			enrolledFn: func(int64) ([]string, error) { return []string{"totp", "backup_code"}, nil },
 		},
@@ -1168,8 +1047,8 @@ func TestLoginPublic_RateLimited(t *testing.T) {
 	_ = mock
 
 	svc := &loginService{db: gormDB, clientRepo: &mockClientRepo{}, userRepo: &mockUserRepo{}, userTokenRepo: &mockUserTokenRepo{},
-		userIdentityRepo:     &mockUserIdentityRepo{findByUserIDAndClientIDFn: func(_, _ int64) (*UserIdentity, error) { return nil, nil }},
-		identityProviderRepo: &mockIdentityProviderRepo{}, authEventService: &mockAuthEventService{}, minter: jwt.Minter{}}
+		userIdentityRepo: &mockUserIdentityRepo{findByUserIDAndClientIDFn: func(_, _ int64) (*UserIdentity, error) { return nil, nil }},
+		authEventService: &mockAuthEventService{}, minter: jwt.Minter{}}
 	_, err := svc.LoginPublic(context.Background(), username, "pass", strPtr("c1"), nil)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "locked")
@@ -1181,18 +1060,13 @@ func TestLoginPublic_ClientLookupError(t *testing.T) {
 	mock.ExpectBegin()
 	mock.ExpectRollback()
 
-	idpRepo := &mockIdentityProviderRepo{
-		findByIdentifierFn: func(_ string) (*IdentityProvider, error) {
-			return buildActiveIdentityProvider(), nil
-		},
-	}
 	clientRepo := &mockClientRepo{
 		findByClientIDAndIdentityProviderFn: func(_, _ string) (*Client, error) {
 			return nil, errors.New("client db err")
 		},
 	}
 
-	svc := &loginService{db: gormDB, clientRepo: clientRepo, userRepo: &mockUserRepo{}, userTokenRepo: &mockUserTokenRepo{}, userIdentityRepo: &mockUserIdentityRepo{findByUserIDAndClientIDFn: func(_, _ int64) (*UserIdentity, error) { return nil, nil }}, identityProviderRepo: idpRepo, authEventService: &mockAuthEventService{}, minter: jwt.Minter{}}
+	svc := &loginService{db: gormDB, clientRepo: clientRepo, userRepo: &mockUserRepo{}, userTokenRepo: &mockUserTokenRepo{}, userIdentityRepo: &mockUserIdentityRepo{findByUserIDAndClientIDFn: func(_, _ int64) (*UserIdentity, error) { return nil, nil }}, authEventService: &mockAuthEventService{}, minter: jwt.Minter{}}
 	_, err := svc.LoginPublic(context.Background(), "pub-client-err", "pass", strPtr("c1"), nil)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "authentication failed")
@@ -1204,11 +1078,6 @@ func TestLoginPublic_UserNotFound(t *testing.T) {
 	mock.ExpectBegin()
 	mock.ExpectCommit()
 
-	idpRepo := &mockIdentityProviderRepo{
-		findByIdentifierFn: func(_ string) (*IdentityProvider, error) {
-			return buildActiveIdentityProvider(), nil
-		},
-	}
 	clientRepo := &mockClientRepo{
 		findByClientIDAndIdentityProviderFn: func(_, _ string) (*Client, error) {
 			return buildActiveClient(), nil
@@ -1220,7 +1089,7 @@ func TestLoginPublic_UserNotFound(t *testing.T) {
 		},
 	}
 
-	svc := &loginService{db: gormDB, clientRepo: clientRepo, userRepo: userRepo, userTokenRepo: &mockUserTokenRepo{}, userIdentityRepo: &mockUserIdentityRepo{findByUserIDAndClientIDFn: func(_, _ int64) (*UserIdentity, error) { return nil, nil }}, identityProviderRepo: idpRepo, authEventService: &mockAuthEventService{}, minter: jwt.Minter{}}
+	svc := &loginService{db: gormDB, clientRepo: clientRepo, userRepo: userRepo, userTokenRepo: &mockUserTokenRepo{}, userIdentityRepo: &mockUserIdentityRepo{findByUserIDAndClientIDFn: func(_, _ int64) (*UserIdentity, error) { return nil, nil }}, authEventService: &mockAuthEventService{}, minter: jwt.Minter{}}
 	_, err := svc.LoginPublic(context.Background(), "pub-user-missing", "pass", strPtr("c1"), nil)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "invalid credentials")
@@ -1245,11 +1114,6 @@ func TestLoginPublic_GenerateAccessTokenError(t *testing.T) {
 
 	const correctPassword = "S3cur3P@ss!"
 
-	idpRepo := &mockIdentityProviderRepo{
-		findByIdentifierFn: func(_ string) (*IdentityProvider, error) {
-			return buildActiveIdentityProvider(), nil
-		},
-	}
 	clientRepo := &mockClientRepo{
 		findByClientIDAndIdentityProviderFn: func(_, _ string) (*Client, error) {
 			return buildActiveClient(), nil
@@ -1266,7 +1130,7 @@ func TestLoginPublic_GenerateAccessTokenError(t *testing.T) {
 		},
 	}
 
-	svc := &loginService{db: gormDB, clientRepo: clientRepo, userRepo: userRepo, userTokenRepo: &mockUserTokenRepo{}, userIdentityRepo: userIdentityRepo, identityProviderRepo: idpRepo, authEventService: &mockAuthEventService{}, minter: jwt.Minter{}}
+	svc := &loginService{db: gormDB, clientRepo: clientRepo, userRepo: userRepo, userTokenRepo: &mockUserTokenRepo{}, userIdentityRepo: userIdentityRepo, authEventService: &mockAuthEventService{}, minter: jwt.Minter{}}
 	_, err := svc.LoginPublic(context.Background(), "pub-token-err", correctPassword, strPtr("c1"), nil)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "private key not initialized")
@@ -1323,11 +1187,6 @@ func TestLoginPublic_WithSession(t *testing.T) {
 		mock.ExpectBegin()
 		mock.ExpectCommit()
 
-		idpRepo := &mockIdentityProviderRepo{
-			findByIdentifierFn: func(_ string) (*IdentityProvider, error) {
-				return buildActiveIdentityProvider(), nil
-			},
-		}
 		clientRepo := &mockClientRepo{
 			findByClientIDAndIdentityProviderFn: func(_, _ string) (*Client, error) {
 				return buildActiveClient(), nil
@@ -1349,7 +1208,7 @@ func TestLoginPublic_WithSession(t *testing.T) {
 			},
 		}
 
-		svc := &loginService{db: gormDB, clientRepo: clientRepo, userRepo: userRepo, userTokenRepo: &mockUserTokenRepo{}, userIdentityRepo: userIdentityRepo, identityProviderRepo: idpRepo, authEventService: &mockAuthEventService{}, sessionService: sessionSvc, minter: jwt.Minter{}}
+		svc := &loginService{db: gormDB, clientRepo: clientRepo, userRepo: userRepo, userTokenRepo: &mockUserTokenRepo{}, userIdentityRepo: userIdentityRepo, authEventService: &mockAuthEventService{}, sessionService: sessionSvc, minter: jwt.Minter{}}
 		_, err := svc.LoginPublic(context.Background(), "pub-session-limit", correctPassword, strPtr("c1"), nil)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "too many sessions")
@@ -1362,11 +1221,6 @@ func TestLoginPublic_WithSession(t *testing.T) {
 		mock.ExpectBegin()
 		mock.ExpectCommit()
 
-		idpRepo := &mockIdentityProviderRepo{
-			findByIdentifierFn: func(_ string) (*IdentityProvider, error) {
-				return buildActiveIdentityProvider(), nil
-			},
-		}
 		clientRepo := &mockClientRepo{
 			findByClientIDAndIdentityProviderFn: func(_, _ string) (*Client, error) {
 				return buildActiveClient(), nil
@@ -1388,7 +1242,7 @@ func TestLoginPublic_WithSession(t *testing.T) {
 			},
 		}
 
-		svc := &loginService{db: gormDB, clientRepo: clientRepo, userRepo: userRepo, userTokenRepo: &mockUserTokenRepo{}, userIdentityRepo: userIdentityRepo, identityProviderRepo: idpRepo, authEventService: &mockAuthEventService{}, sessionService: sessionSvc, minter: jwt.Minter{}}
+		svc := &loginService{db: gormDB, clientRepo: clientRepo, userRepo: userRepo, userTokenRepo: &mockUserTokenRepo{}, userIdentityRepo: userIdentityRepo, authEventService: &mockAuthEventService{}, sessionService: sessionSvc, minter: jwt.Minter{}}
 		_, err := svc.LoginPublic(context.Background(), "pub-session-create", correctPassword, strPtr("c1"), nil)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "create session failed")
@@ -1401,11 +1255,6 @@ func TestLoginPublic_WithSession(t *testing.T) {
 		mock.ExpectBegin()
 		mock.ExpectCommit()
 
-		idpRepo := &mockIdentityProviderRepo{
-			findByIdentifierFn: func(_ string) (*IdentityProvider, error) {
-				return buildActiveIdentityProvider(), nil
-			},
-		}
 		clientRepo := &mockClientRepo{
 			findByClientIDAndIdentityProviderFn: func(_, _ string) (*Client, error) {
 				return buildActiveClient(), nil
@@ -1422,7 +1271,7 @@ func TestLoginPublic_WithSession(t *testing.T) {
 			},
 		}
 
-		svc := &loginService{db: gormDB, clientRepo: clientRepo, userRepo: userRepo, userTokenRepo: &mockUserTokenRepo{}, userIdentityRepo: userIdentityRepo, identityProviderRepo: idpRepo, authEventService: &mockAuthEventService{}, sessionService: &mockSessionService{}, minter: jwt.Minter{}}
+		svc := &loginService{db: gormDB, clientRepo: clientRepo, userRepo: userRepo, userTokenRepo: &mockUserTokenRepo{}, userIdentityRepo: userIdentityRepo, authEventService: &mockAuthEventService{}, sessionService: &mockSessionService{}, minter: jwt.Minter{}}
 		resp, err := svc.LoginPublic(context.Background(), "pub-session-ok", correctPassword, strPtr("c1"), nil)
 		require.NoError(t, err)
 		require.NotNil(t, resp)

@@ -221,7 +221,6 @@ type mockIdentityProviderRepo struct {
 	updateByIDFn              func(id, data any) (*IdentityProvider, error)
 }
 
-func (m *mockIdentityProviderRepo) WithTx(_ *gorm.DB) IdentityProviderRepository { return m }
 func (m *mockIdentityProviderRepo) FindByUUID(_ context.Context, id any, p ...string) (*IdentityProvider, error) {
 	if m.findByUUIDFn != nil {
 		return m.findByUUIDFn(id, p...)
@@ -321,9 +320,6 @@ type mockIdentityProviderEmailDomainRepo struct {
 	replaceForProviderFn    func(int64, int64, []string) error
 }
 
-func (m *mockIdentityProviderEmailDomainRepo) WithTx(_ *gorm.DB) IdentityProviderEmailDomainRepository {
-	return m
-}
 func (m *mockIdentityProviderEmailDomainRepo) FindByTenantAndDomain(_ context.Context, tenantID int64, domain string) (*IdentityProviderEmailDomain, error) {
 	if m.findByTenantAndDomainFn != nil {
 		return m.findByTenantAndDomainFn(tenantID, domain)
@@ -348,9 +344,6 @@ type mockIdentityProviderAllowedAudienceRepo struct {
 	replaceForProviderFn func(int64, int64, []string) error
 }
 
-func (m *mockIdentityProviderAllowedAudienceRepo) WithTx(_ *gorm.DB) IdentityProviderAllowedAudienceRepository {
-	return m
-}
 func (m *mockIdentityProviderAllowedAudienceRepo) FindByProviderID(_ context.Context, idpID int64) ([]IdentityProviderAllowedAudience, error) {
 	if m.findByProviderIDFn != nil {
 		return m.findByProviderIDFn(idpID)
@@ -378,7 +371,6 @@ type mockRegistrationFlowRepo struct {
 	updateByIDFn                func(id, data any) (*RegistrationFlow, error)
 }
 
-func (m *mockRegistrationFlowRepo) WithTx(_ *gorm.DB) RegistrationFlowRepository { return m }
 func (m *mockRegistrationFlowRepo) Create(_ context.Context, e *RegistrationFlow) (*RegistrationFlow, error) {
 	if m.createFn != nil {
 		return m.createFn(e)
@@ -450,7 +442,6 @@ type mockRegistrationFlowRoleRepo struct {
 	createFn                              func(*RegistrationFlowRole) (*RegistrationFlowRole, error)
 }
 
-func (m *mockRegistrationFlowRoleRepo) WithTx(_ *gorm.DB) RegistrationFlowRoleRepository { return m }
 func (m *mockRegistrationFlowRoleRepo) Create(_ context.Context, e *RegistrationFlowRole) (*RegistrationFlowRole, error) {
 	if m.createFn != nil {
 		return m.createFn(e)
@@ -493,7 +484,6 @@ type mockTenantRepo struct {
 	findByUUIDFn func(any, ...string) (*Tenant, error)
 }
 
-func (m *mockTenantRepo) WithTx(_ *gorm.DB) TenantRepository { return m }
 func (m *mockTenantRepo) FindByUUID(_ context.Context, id any, p ...string) (*Tenant, error) {
 	if m.findByUUIDFn != nil {
 		return m.findByUUIDFn(id, p...)
@@ -511,7 +501,6 @@ type mockUserRepo struct {
 	findByUsernameFn         func(string, int64) (*User, error)
 }
 
-func (m *mockUserRepo) WithTx(_ *gorm.DB) UserRepository { return m }
 func (m *mockUserRepo) FindByUsernameAndTenantID(_ context.Context, username string, tenantID int64) (*User, error) {
 	if m.findByUsernameFn != nil {
 		return m.findByUsernameFn(username, tenantID)
@@ -559,7 +548,6 @@ type mockClientRepo struct {
 	findRedirectURIsFn                  func(int64) ([]ClientURI, error)
 }
 
-func (m *mockClientRepo) WithTx(_ *gorm.DB) ClientRepository { return m }
 func (m *mockClientRepo) FindRedirectURIs(_ context.Context, clientID int64) ([]ClientURI, error) {
 	if m.findRedirectURIsFn != nil {
 		return m.findRedirectURIsFn(clientID)
@@ -603,7 +591,6 @@ type mockUserRoleRepo struct {
 	deleteByUserIDAndRoleIDFn func(int64, int64) error
 }
 
-func (m *mockUserRoleRepo) WithTx(_ *gorm.DB) UserRoleRepository { return m }
 func (m *mockUserRoleRepo) FindByUserID(_ context.Context, userID int64) ([]UserRole, error) {
 	if m.findByUserIDFn != nil {
 		return m.findByUserIDFn(userID)
@@ -629,10 +616,7 @@ type mockRegistrationFlowInviteCounter struct {
 	countPendingByRegistrationFlowIDFn func(int64) (int64, error)
 }
 
-func (m *mockRegistrationFlowInviteCounter) WithTx(_ *gorm.DB) RegistrationFlowInviteCounter {
-	return m
-}
-func (m *mockRegistrationFlowInviteCounter) CountPendingByRegistrationFlowID(registrationFlowID int64) (int64, error) {
+func (m *mockRegistrationFlowInviteCounter) CountPendingByRegistrationFlowID(_ context.Context, registrationFlowID int64) (int64, error) {
 	if m.countPendingByRegistrationFlowIDFn != nil {
 		return m.countPendingByRegistrationFlowIDFn(registrationFlowID)
 	}
@@ -646,7 +630,6 @@ type mockRoleRepo struct {
 	findPaginatedFn         func(RoleRepositoryGetFilter) (*PaginationResult[Role], error)
 }
 
-func (m *mockRoleRepo) WithTx(_ *gorm.DB) RoleRepository { return m }
 func (m *mockRoleRepo) FindByUUID(_ context.Context, id any, p ...string) (*Role, error) {
 	if m.findByUUIDFn != nil {
 		return m.findByUUIDFn(id, p...)
@@ -791,9 +774,7 @@ type mockRolePermissionNameReader struct {
 	findPermissionNamesByRoleIDFn func(int64) ([]string, error)
 }
 
-func (m *mockRolePermissionNameReader) WithTx(_ *gorm.DB) RolePermissionNameReader { return m }
-
-func (m *mockRolePermissionNameReader) FindPermissionNamesByRoleID(roleID int64) ([]string, error) {
+func (m *mockRolePermissionNameReader) FindPermissionNamesByRoleID(_ context.Context, roleID int64) ([]string, error) {
 	if m.findPermissionNamesByRoleIDFn != nil {
 		return m.findPermissionNamesByRoleIDFn(roleID)
 	}

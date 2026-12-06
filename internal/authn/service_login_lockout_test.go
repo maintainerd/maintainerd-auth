@@ -202,15 +202,14 @@ func TestLoginPublic_LockoutBudgetSharedAcrossUsernameAndEmail(t *testing.T) {
 	}
 	lockouts := &countingLockoutRepo{max: max, fails: map[string]int{}}
 	svc := &loginService{
-		db:                   gormDB,
-		clientRepo:           &mockClientRepo{findByClientIDAndIdentityProviderFn: func(_, _ string) (*Client, error) { return buildActiveClient(), nil }},
-		userRepo:             userRepo,
-		userTokenRepo:        &mockUserTokenRepo{},
-		userIdentityRepo:     &mockUserIdentityRepo{findByUserIDAndClientIDFn: func(_, _ int64) (*UserIdentity, error) { return &UserIdentity{Sub: "sub-1"}, nil }},
-		identityProviderRepo: &mockIdentityProviderRepo{findByIdentifierFn: func(string) (*IdentityProvider, error) { return buildActiveIdentityProvider(), nil }},
-		authEventService:     &mockAuthEventService{},
-		minter:               jwt.Minter{},
-		lockoutRepo:          lockouts,
+		db:               gormDB,
+		clientRepo:       &mockClientRepo{findByClientIDAndIdentityProviderFn: func(_, _ string) (*Client, error) { return buildActiveClient(), nil }},
+		userRepo:         userRepo,
+		userTokenRepo:    &mockUserTokenRepo{},
+		userIdentityRepo: &mockUserIdentityRepo{findByUserIDAndClientIDFn: func(_, _ int64) (*UserIdentity, error) { return &UserIdentity{Sub: "sub-1"}, nil }},
+		authEventService: &mockAuthEventService{},
+		minter:           jwt.Minter{},
+		lockoutRepo:      lockouts,
 	}
 
 	for i := 0; i < max; i++ {
@@ -257,15 +256,14 @@ func TestLoginPublic_LockedIdentifierRefusedBeforePasswordCheck(t *testing.T) {
 	user := buildActiveUser(t, password)
 	lockouts := &keyedLockoutRepo{locked: map[string]bool{"locked-typed-id": true}}
 	svc := &loginService{
-		db:                   gormDB,
-		clientRepo:           &mockClientRepo{findByClientIDAndIdentityProviderFn: func(_, _ string) (*Client, error) { return buildActiveClient(), nil }},
-		userRepo:             &mockUserRepo{findByUsernameFn: func(string) (*User, error) { return user, nil }},
-		userTokenRepo:        &mockUserTokenRepo{},
-		userIdentityRepo:     &mockUserIdentityRepo{findByUserIDAndClientIDFn: func(_, _ int64) (*UserIdentity, error) { return &UserIdentity{Sub: "sub-1"}, nil }},
-		identityProviderRepo: &mockIdentityProviderRepo{findByIdentifierFn: func(string) (*IdentityProvider, error) { return buildActiveIdentityProvider(), nil }},
-		authEventService:     &mockAuthEventService{},
-		minter:               jwt.Minter{},
-		lockoutRepo:          lockouts,
+		db:               gormDB,
+		clientRepo:       &mockClientRepo{findByClientIDAndIdentityProviderFn: func(_, _ string) (*Client, error) { return buildActiveClient(), nil }},
+		userRepo:         &mockUserRepo{findByUsernameFn: func(string) (*User, error) { return user, nil }},
+		userTokenRepo:    &mockUserTokenRepo{},
+		userIdentityRepo: &mockUserIdentityRepo{findByUserIDAndClientIDFn: func(_, _ int64) (*UserIdentity, error) { return &UserIdentity{Sub: "sub-1"}, nil }},
+		authEventService: &mockAuthEventService{},
+		minter:           jwt.Minter{},
+		lockoutRepo:      lockouts,
 	}
 
 	resp, err := svc.LoginPublic(context.Background(), "locked-typed-id", password, strPtr("client-1"), nil)

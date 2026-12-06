@@ -20,10 +20,6 @@ func newIDPTenantRepo(db *gorm.DB) idp.TenantRepository {
 	return &idpTenantRepo{database.NewBaseRepository[idp.Tenant](db, "tenant_uuid", "tenant_id")}
 }
 
-func (r *idpTenantRepo) WithTx(tx *gorm.DB) idp.TenantRepository {
-	return &idpTenantRepo{r.BaseRepository.WithTx(tx)}
-}
-
 type idpUserRepo struct {
 	*database.BaseRepository[idp.User]
 }
@@ -32,14 +28,10 @@ func newIDPUserRepo(db *gorm.DB) idp.UserRepository {
 	return &idpUserRepo{database.NewBaseRepository[idp.User](db, "user_uuid", "user_id")}
 }
 
-func (r *idpUserRepo) WithTx(tx *gorm.DB) idp.UserRepository {
-	return &idpUserRepo{r.BaseRepository.WithTx(tx)}
-}
-
 func (r *idpUserRepo) FindByUsernameAndTenantID(ctx context.Context, username string, tenantID int64) (*idp.User, error) {
 	var u idp.User
 	// Same scope as uq_users_tenant_username.
-	if err := r.DB().Where("lower(username) = lower(?) AND tenant_id = ? AND deleted_at IS NULL", username, tenantID).First(&u).Error; err != nil {
+	if err := r.Conn(ctx).Where("lower(username) = lower(?) AND tenant_id = ? AND deleted_at IS NULL", username, tenantID).First(&u).Error; err != nil {
 		return nil, firstOrNil(err)
 	}
 	return &u, nil
@@ -51,7 +43,7 @@ func (r *idpUserRepo) FindByEmailAndTenantID(ctx context.Context, email string, 
 		return nil, nil
 	}
 	var u idp.User
-	err := r.DB().Joins("JOIN user_identities ON user_identities.user_id = users.user_id").
+	err := r.Conn(ctx).Joins("JOIN user_identities ON user_identities.user_id = users.user_id").
 		Where("lower(users.email) = lower(?) AND user_identities.tenant_id = ?", email, tenantID).
 		First(&u).Error
 	if err != nil {
@@ -68,13 +60,9 @@ func newIDPUserIdentityRepo(db *gorm.DB) idp.UserIdentityRepository {
 	return &idpUserIdentityRepo{database.NewBaseRepository[idp.UserIdentity](db, "user_identity_uuid", "user_identity_id")}
 }
 
-func (r *idpUserIdentityRepo) WithTx(tx *gorm.DB) idp.UserIdentityRepository {
-	return &idpUserIdentityRepo{r.BaseRepository.WithTx(tx)}
-}
-
 func (r *idpUserIdentityRepo) FindByUserIDAndClientReachable(ctx context.Context, userID, clientID int64) (*idp.UserIdentity, error) {
 	var identity idp.UserIdentity
-	if err := clientReachableIdentityQuery(r.DB(), userID, clientID).First(&identity).Error; err != nil {
+	if err := clientReachableIdentityQuery(r.Conn(ctx), userID, clientID).First(&identity).Error; err != nil {
 		return nil, firstOrNil(err)
 	}
 	return &identity, nil
@@ -94,13 +82,13 @@ func (a idpTokenAudienceResolver) PermissionNames(ctx context.Context, userID, t
 
 func (r *idpUserIdentityRepo) FindByUserID(ctx context.Context, userID int64) ([]idp.UserIdentity, error) {
 	var identities []idp.UserIdentity
-	err := r.DB().Where("user_id = ?", userID).Find(&identities).Error
+	err := r.Conn(ctx).Where("user_id = ?", userID).Find(&identities).Error
 	return identities, err
 }
 
 func (r *idpUserIdentityRepo) FindByIdentityProviderAndSub(ctx context.Context, tenantID, identityProviderID int64, sub string) (*idp.UserIdentity, error) {
 	var identity idp.UserIdentity
-	err := r.DB().Where("tenant_id = ? AND identity_provider_id = ? AND sub = ?", tenantID, identityProviderID, sub).First(&identity).Error
+	err := r.Conn(ctx).Where("tenant_id = ? AND identity_provider_id = ? AND sub = ?", tenantID, identityProviderID, sub).First(&identity).Error
 	if err != nil {
 		return nil, firstOrNil(err)
 	}
@@ -115,7 +103,7 @@ func (r *idpUserIdentityRepo) CreateByTenantProviderSubIfAbsent(ctx context.Cont
 	// the arbiter at plan time, so a stale target fails every insert, not just
 	// the conflicting ones. Migration 030 keys uniqueness on (tenant_id, sub):
 	// the tenant is the OIDC issuer and `sub` is unique per issuer.
-	result := r.DB().Clauses(clause.OnConflict{
+	result := r.Conn(ctx).Clauses(clause.OnConflict{
 		Columns: []clause.Column{
 			{Name: "tenant_id"},
 			{Name: "sub"},
@@ -140,7 +128,7 @@ func (r *idpUserIdentityRepo) CreateByTenantProviderSubIfAbsent(ctx context.Cont
 // regardless of which provider issued it. This is the uniqueness key.
 func (r *idpUserIdentityRepo) FindByTenantAndSub(ctx context.Context, tenantID int64, sub string) (*idp.UserIdentity, error) {
 	var identity idp.UserIdentity
-	err := r.DB().Where("tenant_id = ? AND sub = ?", tenantID, sub).First(&identity).Error
+	err := r.Conn(ctx).Where("tenant_id = ? AND sub = ?", tenantID, sub).First(&identity).Error
 	if err != nil {
 		return nil, firstOrNil(err)
 	}
@@ -149,7 +137,7 @@ func (r *idpUserIdentityRepo) FindByTenantAndSub(ctx context.Context, tenantID i
 
 func (r *idpUserIdentityRepo) FindByUserIDAndProvider(ctx context.Context, userID int64, provider string) (*idp.UserIdentity, error) {
 	var identity idp.UserIdentity
-	err := r.DB().Where("user_id = ? AND provider = ?", userID, provider).First(&identity).Error
+	err := r.Conn(ctx).Where("user_id = ? AND provider = ?", userID, provider).First(&identity).Error
 	if err != nil {
 		return nil, firstOrNil(err)
 	}
@@ -158,7 +146,7 @@ func (r *idpUserIdentityRepo) FindByUserIDAndProvider(ctx context.Context, userI
 
 func (r *idpUserIdentityRepo) FindByUserIDAndIdentityProviderID(ctx context.Context, userID int64, idpID int64) (*idp.UserIdentity, error) {
 	var identity idp.UserIdentity
-	err := r.DB().Where("user_id = ? AND identity_provider_id = ?", userID, idpID).First(&identity).Error
+	err := r.Conn(ctx).Where("user_id = ? AND identity_provider_id = ?", userID, idpID).First(&identity).Error
 	if err != nil {
 		return nil, firstOrNil(err)
 	}
@@ -166,7 +154,7 @@ func (r *idpUserIdentityRepo) FindByUserIDAndIdentityProviderID(ctx context.Cont
 }
 
 func (r *idpUserIdentityRepo) DeleteByUserID(ctx context.Context, userID int64) error {
-	return r.DB().Where("user_id = ?", userID).Delete(&idp.UserIdentity{}).Error
+	return r.Conn(ctx).Where("user_id = ?", userID).Delete(&idp.UserIdentity{}).Error
 }
 
 type idpClientRepo struct {
@@ -177,13 +165,9 @@ func newIDPClientRepo(db *gorm.DB) idp.ClientRepository {
 	return &idpClientRepo{database.NewBaseRepository[idp.Client](db, "client_uuid", "client_id")}
 }
 
-func (r *idpClientRepo) WithTx(tx *gorm.DB) idp.ClientRepository {
-	return &idpClientRepo{r.BaseRepository.WithTx(tx)}
-}
-
 func (r *idpClientRepo) FindRedirectURIs(ctx context.Context, clientID int64) ([]idp.ClientURI, error) {
 	var uris []idp.ClientURI
-	err := r.DB().Where("client_id = ?", clientID).Find(&uris).Error
+	err := r.Conn(ctx).Where("client_id = ?", clientID).Find(&uris).Error
 	if err != nil {
 		return nil, err
 	}
@@ -191,7 +175,7 @@ func (r *idpClientRepo) FindRedirectURIs(ctx context.Context, clientID int64) ([
 }
 
 func (r *idpClientRepo) FindByClientIDAndIdentityProvider(ctx context.Context, clientID, identityProviderIdentifier string) (*idp.Client, error) {
-	query := r.DB().Model(&idp.Client{}).
+	query := r.Conn(ctx).Model(&idp.Client{}).
 		Where("clients.identifier = ?", clientID).
 		// Same gates as client.clientRepository.FindByClientIDAndIdentityProvider.
 		// This adapter backs the federated login path, so leaving them off meant a
@@ -217,7 +201,7 @@ func (r *idpClientRepo) FindByClientIDAndIdentityProvider(ctx context.Context, c
 
 func (r *idpClientRepo) FindTokenExchangeGrant(ctx context.Context, clientID, identityProviderIdentifier string) (*idp.TokenExchangeGrant, error) {
 	var g idp.TokenExchangeGrant
-	err := r.DB().Table("clients").
+	err := r.Conn(ctx).Table("clients").
 		Select("client_identity_providers.allow_token_exchange, clients.token_endpoint_auth_method, clients.secret_hash, clients.previous_secret_hash, clients.previous_secret_expires_at").
 		Joins("JOIN client_identity_providers ON client_identity_providers.client_id = clients.client_id").
 		Joins("JOIN identity_providers ON identity_providers.identity_provider_id = client_identity_providers.identity_provider_id").
@@ -239,19 +223,15 @@ func newIDPUserRoleRepo(db *gorm.DB) idp.UserRoleRepository {
 	return &idpUserRoleRepo{database.NewBaseRepository[idp.UserRole](db, "", "user_role_id")}
 }
 
-func (r *idpUserRoleRepo) WithTx(tx *gorm.DB) idp.UserRoleRepository {
-	return &idpUserRoleRepo{r.BaseRepository.WithTx(tx)}
-}
-
 func (r *idpUserRoleRepo) FindByUserID(ctx context.Context, userID int64) ([]idp.UserRole, error) {
 	var roles []idp.UserRole
-	err := r.DB().Where("user_id = ?", userID).Find(&roles).Error
+	err := r.Conn(ctx).Where("user_id = ?", userID).Find(&roles).Error
 	return roles, err
 }
 
 func (r *idpUserRoleRepo) FindByUserIDAndRoleID(ctx context.Context, userID, roleID int64) (*idp.UserRole, error) {
 	var role idp.UserRole
-	err := r.DB().Where("user_id = ? AND role_id = ?", userID, roleID).First(&role).Error
+	err := r.Conn(ctx).Where("user_id = ? AND role_id = ?", userID, roleID).First(&role).Error
 	if err != nil {
 		return nil, firstOrNil(err)
 	}
@@ -259,7 +239,7 @@ func (r *idpUserRoleRepo) FindByUserIDAndRoleID(ctx context.Context, userID, rol
 }
 
 func (r *idpUserRoleRepo) DeleteByUserIDAndRoleID(ctx context.Context, userID, roleID int64) error {
-	return r.DB().Where("user_id = ? AND role_id = ?", userID, roleID).Delete(&idp.UserRole{}).Error
+	return r.Conn(ctx).Where("user_id = ? AND role_id = ?", userID, roleID).Delete(&idp.UserRole{}).Error
 }
 
 type idpRoleRepo struct {
@@ -270,13 +250,9 @@ func newIDPRoleRepo(db *gorm.DB) idp.RoleRepository {
 	return &idpRoleRepo{database.NewBaseRepository[idp.Role](db, "role_uuid", "role_id")}
 }
 
-func (r *idpRoleRepo) WithTx(tx *gorm.DB) idp.RoleRepository {
-	return &idpRoleRepo{r.BaseRepository.WithTx(tx)}
-}
-
 func (r *idpRoleRepo) FindByNameAndTenantID(ctx context.Context, name string, tenantID int64) (*idp.Role, error) {
 	var role idp.Role
-	err := r.DB().Where("name = ? AND tenant_id = ?", name, tenantID).First(&role).Error
+	err := r.Conn(ctx).Where("name = ? AND tenant_id = ?", name, tenantID).First(&role).Error
 	if err != nil {
 		return nil, firstOrNil(err)
 	}
@@ -312,13 +288,9 @@ func newIDPRegistrationFlowInviteCounter(db *gorm.DB) idp.RegistrationFlowInvite
 	return &idpRegistrationFlowInviteCounter{db: db}
 }
 
-func (c *idpRegistrationFlowInviteCounter) WithTx(tx *gorm.DB) idp.RegistrationFlowInviteCounter {
-	return &idpRegistrationFlowInviteCounter{db: tx}
-}
-
-func (c *idpRegistrationFlowInviteCounter) CountPendingByRegistrationFlowID(registrationFlowID int64) (int64, error) {
+func (c *idpRegistrationFlowInviteCounter) CountPendingByRegistrationFlowID(ctx context.Context, registrationFlowID int64) (int64, error) {
 	var count int64
-	err := c.db.
+	err := database.Conn(ctx, c.db).
 		Table("invites").
 		Where("registration_flow_id = ? AND status = ? AND deleted_at IS NULL", registrationFlowID, "pending").
 		Count(&count).Error
@@ -336,13 +308,9 @@ func newIDPRolePermissionNameReader(db *gorm.DB) idp.RolePermissionNameReader {
 	return &idpRolePermissionNameReader{db: db}
 }
 
-func (r *idpRolePermissionNameReader) WithTx(tx *gorm.DB) idp.RolePermissionNameReader {
-	return &idpRolePermissionNameReader{db: tx}
-}
-
-func (r *idpRolePermissionNameReader) FindPermissionNamesByRoleID(roleID int64) ([]string, error) {
+func (r *idpRolePermissionNameReader) FindPermissionNamesByRoleID(ctx context.Context, roleID int64) ([]string, error) {
 	var names []string
-	err := r.db.
+	err := database.Conn(ctx, r.db).
 		Table("role_permissions").
 		Joins("JOIN permissions ON permissions.permission_id = role_permissions.permission_id").
 		Where("role_permissions.role_id = ? AND permissions.deleted_at IS NULL", roleID).

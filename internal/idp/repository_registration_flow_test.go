@@ -18,13 +18,6 @@ func TestNewRegistrationFlowRepository(t *testing.T) {
 	assert.NotNil(t, repo)
 }
 
-func TestRegistrationFlowRepository_WithTx(t *testing.T) {
-	gdb, _ := newMockGormDBRegex(t)
-	repo := NewRegistrationFlowRepository(gdb)
-	txRepo := repo.WithTx(gdb)
-	assert.NotNil(t, txRepo)
-}
-
 func TestRegistrationFlowRepository_FindPaginated(t *testing.T) {
 	now := time.Now()
 

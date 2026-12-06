@@ -4,7 +4,7 @@ import (
 	"context"
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
-	"gorm.io/gorm"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 )
 
 type PrincipalResolver interface {
@@ -82,16 +82,14 @@ func (s *federationService) resolveFederatedPrincipal(
 	var isNew bool
 	var userSub string
 
-	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		txUserIdentityRepo := s.userIdentityRepo.WithTx(tx)
-		txUserRepo := s.userRepo.WithTx(tx)
+	err = database.RunInTx(ctx, s.db, func(ctx context.Context) error {
 
-		existing, txErr := txUserIdentityRepo.FindByIdentityProviderAndSub(ctx, idp.TenantID, idp.IdentityProviderID, externalSub)
+		existing, txErr := s.userIdentityRepo.FindByIdentityProviderAndSub(ctx, idp.TenantID, idp.IdentityProviderID, externalSub)
 		if txErr != nil {
 			return apperror.NewInternal("identity lookup failed", txErr)
 		}
 		if existing != nil {
-			user, txErr = txUserRepo.FindByID(ctx, existing.UserID)
+			user, txErr = s.userRepo.FindByID(ctx, existing.UserID)
 			if txErr != nil || user == nil {
 				return apperror.NewInternal("user not found for existing identity", txErr)
 			}
@@ -106,7 +104,7 @@ func (s *federationService) resolveFederatedPrincipal(
 			// than being blocked by a premature JIT check; provisionUser still
 			// refuses a genuinely new principal when JIT is disabled.
 			var provisionErr error
-			user, isNew, provisionErr = s.provisionUser(ctx, tx, idp, externalSub, email, meta, &clientID)
+			user, isNew, provisionErr = s.provisionUser(ctx, idp, externalSub, email, meta, &clientID)
 			if provisionErr != nil {
 				return provisionErr
 			}
@@ -116,7 +114,7 @@ func (s *federationService) resolveFederatedPrincipal(
 		if sysErr != nil {
 			return sysErr
 		}
-		defaultIdentity, txErr := txUserIdentityRepo.FindByUserIDAndIdentityProviderID(ctx, user.UserID, systemIDPID)
+		defaultIdentity, txErr := s.userIdentityRepo.FindByUserIDAndIdentityProviderID(ctx, user.UserID, systemIDPID)
 		if txErr != nil {
 			return apperror.NewInternal("default identity lookup failed", txErr)
 		}

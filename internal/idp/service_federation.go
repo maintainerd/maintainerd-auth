@@ -440,8 +440,7 @@ func (s *federationService) attachResolvedIdentity(ctx context.Context, userID i
 
 	var created *UserIdentity
 	err = database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
-		tx := database.Conn(txCtx, s.db)
-		c, e := s.userIdentityRepo.WithTx(tx).Create(ctx, identity)
+		c, e := s.userIdentityRepo.Create(txCtx, identity)
 		if e != nil {
 			return e
 		}
@@ -566,9 +565,9 @@ func (s *federationService) isSystemBuiltinIdentity(ctx context.Context, identit
 	return identity.IdentityProviderID == systemIDP.IdentityProviderID, nil
 }
 
-func (s *federationService) refreshMetadata(tx *gorm.DB, identity *UserIdentity, meta IdentityMetadata) error {
+func (s *federationService) refreshMetadata(ctx context.Context, identity *UserIdentity, meta IdentityMetadata) error {
 	metaJSON, _ := json.Marshal(meta)
-	return tx.Model(&UserIdentity{}).
+	return database.Conn(ctx, s.db).Model(&UserIdentity{}).
 		Where("user_identity_id = ?", identity.UserIdentityID).
 		Update("metadata", datatypes.JSON(metaJSON)).Error
 }

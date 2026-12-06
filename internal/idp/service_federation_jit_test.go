@@ -91,7 +91,8 @@ func TestFederationServiceProvisionUser_SameDisplayNameIsProvisioned(t *testing.
 		idpRepo:  &mockIdentityProviderRepo{findSystemByTenantIDFn: systemIDPStub},
 		roleRepo: &mockRoleRepo{},
 	}
-	_, isNew, err := svc.provisionUser(context.Background(), gormDB, &IdentityProvider{
+	svc.db = gormDB
+	_, isNew, err := svc.provisionUser(context.Background(), &IdentityProvider{
 		IdentityProviderID: 10, TenantID: 20, Provider: "github", AllowJITProvisioning: true,
 	}, "ext-2", "", IdentityMetadata{Name: "John Smith"}, int64Ptr(10))
 	require.NoError(t, err)
@@ -115,7 +116,8 @@ func TestFederationServiceProvisionUser_EmaillessDuplicateNeverLooksUpEmptyEmail
 		},
 		userIdentityRepo: &mockFederationUserIdentityRepo{},
 	}
-	_, _, err := svc.provisionUser(context.Background(), gormDB, &IdentityProvider{
+	svc.db = gormDB
+	_, _, err := svc.provisionUser(context.Background(), &IdentityProvider{
 		IdentityProviderID: 10, TenantID: 20, Provider: "github", AllowJITProvisioning: true,
 	}, "ext-3", "", IdentityMetadata{Name: "Bob"}, int64Ptr(10))
 	var conflict *apperror.ConflictError

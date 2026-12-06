@@ -50,19 +50,18 @@ type SMSMFACoordinator interface {
 }
 
 type smsLoginService struct {
-	db                   *gorm.DB
-	userRepo             UserRepository
-	smsOtpRepo           notifier.UserOTPRepository
-	clientRepo           ClientRepository
-	tenants              TenantResolver
-	userIdentityRepo     UserIdentityRepository
-	identityProviderRepo IdentityProviderRepository
-	authEventService     authevent.AuthEventService
-	sessionService       SessionService
-	securitySettingRepo  secpolicy.SecuritySettingRepository
-	mfaCoordinator       SMSMFACoordinator
-	minter               AccessTokenMinter
-	smsTemplates         *sms.TemplateCache // nil → templates read from the database every time
+	db                  *gorm.DB
+	userRepo            UserRepository
+	smsOtpRepo          notifier.UserOTPRepository
+	clientRepo          ClientRepository
+	tenants             TenantResolver
+	userIdentityRepo    UserIdentityRepository
+	authEventService    authevent.AuthEventService
+	sessionService      SessionService
+	securitySettingRepo secpolicy.SecuritySettingRepository
+	mfaCoordinator      SMSMFACoordinator
+	minter              AccessTokenMinter
+	smsTemplates        *sms.TemplateCache // nil → templates read from the database every time
 }
 
 func (s *smsLoginService) SetMFACoordinator(coordinator SMSMFACoordinator) {
@@ -76,7 +75,6 @@ func NewSMSLoginService(
 	clientRepo ClientRepository,
 	tenants TenantResolver,
 	userIdentityRepo UserIdentityRepository,
-	identityProviderRepo IdentityProviderRepository,
 	authEventService authevent.AuthEventService,
 	minter AccessTokenMinter,
 	smsTemplates *sms.TemplateCache,
@@ -93,18 +91,17 @@ func NewSMSLoginService(
 		}
 	}
 	return &smsLoginService{
-		db:                   db,
-		userRepo:             userRepo,
-		smsOtpRepo:           smsOtpRepo,
-		clientRepo:           clientRepo,
-		tenants:              tenants,
-		userIdentityRepo:     userIdentityRepo,
-		identityProviderRepo: identityProviderRepo,
-		authEventService:     authEventService,
-		sessionService:       sessions,
-		securitySettingRepo:  settings,
-		minter:               minter,
-		smsTemplates:         smsTemplates,
+		db:                  db,
+		userRepo:            userRepo,
+		smsOtpRepo:          smsOtpRepo,
+		clientRepo:          clientRepo,
+		tenants:             tenants,
+		userIdentityRepo:    userIdentityRepo,
+		authEventService:    authEventService,
+		sessionService:      sessions,
+		securitySettingRepo: settings,
+		minter:              minter,
+		smsTemplates:        smsTemplates,
 	}
 }
 

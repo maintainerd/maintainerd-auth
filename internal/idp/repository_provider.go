@@ -69,7 +69,6 @@ type IdentityProviderRepository interface {
 	DeleteByUUID(ctx context.Context, uuid any) error
 	DeleteByID(ctx context.Context, id any) error
 	Paginate(ctx context.Context, conditions map[string]any, page int, limit int, preloads ...string) (*PaginationResult[IdentityProvider], error)
-	WithTx(tx *gorm.DB) IdentityProviderRepository
 	FindByName(ctx context.Context, name string, tenantID int64) (*IdentityProvider, error)
 	FindByIdentifier(ctx context.Context, identifier string) (*IdentityProvider, error)
 	// FindFederatedByIssuerAndAudiences returns the active, federation-enabled
@@ -108,15 +107,9 @@ func NewIdentityProviderRepository(db *gorm.DB) IdentityProviderRepository {
 	}
 }
 
-func (r *identityProviderRepository) WithTx(tx *gorm.DB) IdentityProviderRepository {
-	return &identityProviderRepository{
-		BaseRepository: r.BaseRepository.WithTx(tx),
-	}
-}
-
 func (r *identityProviderRepository) FindByName(ctx context.Context, name string, tenantID int64) (*IdentityProvider, error) {
 	var provider IdentityProvider
-	err := r.DB().WithContext(ctx).
+	err := r.Conn(ctx).
 		Where("name = ?", name).Scopes(database.TenantScope(tenantID)).
 		First(&provider).Error
 
@@ -132,7 +125,7 @@ func (r *identityProviderRepository) FindByName(ctx context.Context, name string
 
 func (r *identityProviderRepository) FindByIdentifier(ctx context.Context, identifier string) (*IdentityProvider, error) {
 	var provider IdentityProvider
-	err := r.DB().WithContext(ctx).
+	err := r.Conn(ctx).
 		Where("identifier = ?", identifier).
 		First(&provider).Error
 
@@ -147,7 +140,7 @@ func (r *identityProviderRepository) FindByIdentifier(ctx context.Context, ident
 }
 
 func (r *identityProviderRepository) LockByUUID(ctx context.Context, uuidVal any) error {
-	return r.DB().WithContext(ctx).Exec("SELECT 1 FROM identity_providers WHERE identity_provider_uuid = ? FOR UPDATE", uuidVal).Error
+	return r.Conn(ctx).Exec("SELECT 1 FROM identity_providers WHERE identity_provider_uuid = ? FOR UPDATE", uuidVal).Error
 }
 
 func (r *identityProviderRepository) FindFederatedByIssuerAndAudiences(ctx context.Context, issuer string, audiences []string) ([]IdentityProvider, error) {
@@ -155,7 +148,7 @@ func (r *identityProviderRepository) FindFederatedByIssuerAndAudiences(ctx conte
 		return nil, nil
 	}
 	var providers []IdentityProvider
-	err := r.DB().WithContext(ctx).
+	err := r.Conn(ctx).
 		Where("issuer = ? AND status = ? AND allow_token_federation AND deleted_at IS NULL", issuer, shared.StatusActive).
 		Where("identity_provider_id IN (SELECT identity_provider_id FROM identity_provider_allowed_audiences WHERE audience IN ? AND deleted_at IS NULL)", audiences).
 		Order("identity_provider_id").
@@ -165,7 +158,7 @@ func (r *identityProviderRepository) FindFederatedByIssuerAndAudiences(ctx conte
 }
 
 func (r *identityProviderRepository) FindByUUIDSafe(ctx context.Context, uuidVal any, preloads ...string) (*IdentityProvider, error) {
-	query := r.DB().WithContext(ctx).Select(idpSafeColumns)
+	query := r.Conn(ctx).Select(idpSafeColumns)
 	for _, p := range preloads {
 		query = query.Preload(p)
 	}
@@ -182,7 +175,7 @@ func (r *identityProviderRepository) FindByUUIDSafe(ctx context.Context, uuidVal
 
 func (r *identityProviderRepository) FindDefaultByTenantID(ctx context.Context, tenantID int64) (*IdentityProvider, error) {
 	var provider IdentityProvider
-	err := r.DB().WithContext(ctx).
+	err := r.Conn(ctx).
 		Where("is_default = true").Scopes(database.TenantScope(tenantID)).
 		First(&provider).Error
 	return &provider, err
@@ -190,7 +183,7 @@ func (r *identityProviderRepository) FindDefaultByTenantID(ctx context.Context, 
 
 func (r *identityProviderRepository) FindSystemByTenantID(ctx context.Context, tenantID int64) (*IdentityProvider, error) {
 	var provider IdentityProvider
-	err := r.DB().WithContext(ctx).
+	err := r.Conn(ctx).
 		Where("is_system = true").Scopes(database.TenantScope(tenantID)).
 		First(&provider).Error
 	if err != nil {
@@ -207,7 +200,7 @@ func (r *identityProviderRepository) FindPaginated(ctx context.Context, filter I
 		return nil, fmt.Errorf("tenant_id is required")
 	}
 
-	query := r.DB().WithContext(ctx).Model(&IdentityProvider{}).Select(idpSafeColumns)
+	query := r.Conn(ctx).Model(&IdentityProvider{}).Select(idpSafeColumns)
 
 	// Search across name, display_name, identifier with OR
 	if filter.Search != nil && *filter.Search != "" {
@@ -254,7 +247,7 @@ func (r *identityProviderRepository) FindPaginated(ctx context.Context, filter I
 
 func (r *identityProviderRepository) FindByTenantAndProvider(ctx context.Context, tenantID int64, provider string) (*IdentityProvider, error) {
 	var idp IdentityProvider
-	err := r.DB().WithContext(ctx).
+	err := r.Conn(ctx).
 		Where("provider = ? AND deleted_at IS NULL", provider).Scopes(database.TenantScope(tenantID)).
 		First(&idp).Error
 	if err != nil {
@@ -268,7 +261,7 @@ func (r *identityProviderRepository) FindByTenantAndProvider(ctx context.Context
 
 func (r *identityProviderRepository) FindAllByTenantID(ctx context.Context, tenantID int64) ([]IdentityProvider, error) {
 	var idps []IdentityProvider
-	err := r.DB().WithContext(ctx).
+	err := r.Conn(ctx).
 		Where("deleted_at IS NULL").Scopes(database.TenantScope(tenantID)).
 		Find(&idps).Error
 	return idps, err

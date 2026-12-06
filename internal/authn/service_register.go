@@ -60,7 +60,6 @@ type registerService struct {
 	userIdentityRepo         UserIdentityRepository
 	roleRepo                 RoleRepository
 	inviteRepo               InviteRepository
-	identityProviderRepo     IdentityProviderRepository
 	securitySettingRepo      secpolicy.SecuritySettingRepository // nil → use defaults
 	passwordHistoryRepo      UserPasswordHistoryRepository       // nil → skip history
 	registrationFlowRoleRepo RegistrationFlowRoleRepository
@@ -85,7 +84,6 @@ func NewRegistrationService(
 	userIdentityRepo UserIdentityRepository,
 	roleRepo RoleRepository,
 	inviteRepo InviteRepository,
-	identityProviderRepo IdentityProviderRepository,
 	securitySettingRepo secpolicy.SecuritySettingRepository,
 	passwordHistoryRepo UserPasswordHistoryRepository,
 	registrationFlowRoleRepo RegistrationFlowRoleRepository,
@@ -102,7 +100,6 @@ func NewRegistrationService(
 		userIdentityRepo:         userIdentityRepo,
 		roleRepo:                 roleRepo,
 		inviteRepo:               inviteRepo,
-		identityProviderRepo:     identityProviderRepo,
 		securitySettingRepo:      securitySettingRepo,
 		passwordHistoryRepo:      passwordHistoryRepo,
 		registrationFlowRoleRepo: registrationFlowRoleRepo,
@@ -253,7 +250,7 @@ func enforceIdentityProviderRegistrationGate(client *Client) error {
 // This is the highest-privilege unauthenticated path in the service — the
 // resolved flow decides which roles the new user is granted — so it is scoped by
 // client AND tenant, and system flows are refused outright.
-func (s *registerService) registrationFlowByName(ctx context.Context, tx *gorm.DB, clientID, tenantID int64, name string) (*RegistrationFlow, error) {
+func (s *registerService) registrationFlowByName(ctx context.Context, clientID, tenantID int64, name string) (*RegistrationFlow, error) {
 	name = strings.ToLower(strings.TrimSpace(name))
 	if name == "" {
 		return nil, nil
@@ -261,11 +258,10 @@ func (s *registerService) registrationFlowByName(ctx context.Context, tx *gorm.D
 	if s.registrationFlowRoleRepo == nil {
 		return nil, apperror.NewInternal("registration flow repository is unavailable", nil)
 	}
-	txRepo := s.registrationFlowRoleRepo.WithTx(tx)
 	// Tenant is part of the predicate, not an afterthought: matching the client
 	// alone proves the flow exists, not that it belongs to the tenant this
 	// request resolved to.
-	flow, err := txRepo.FindByNameAndClientTenant(ctx, name, clientID, tenantID)
+	flow, err := s.registrationFlowRoleRepo.FindByNameAndClientTenant(ctx, name, clientID, tenantID)
 	if err != nil {
 		return nil, apperror.NewInternal("failed to load registration flow", err)
 	}
@@ -290,14 +286,14 @@ func (s *registerService) registrationFlowByName(ctx context.Context, tx *gorm.D
 	return flow, nil
 }
 
-func (s *registerService) validateInviteRegistrationFlow(ctx context.Context, tx *gorm.DB, invite *Invite) (*RegistrationFlow, error) {
+func (s *registerService) validateInviteRegistrationFlow(ctx context.Context, invite *Invite) (*RegistrationFlow, error) {
 	if invite == nil || invite.RegistrationFlowID == nil {
 		return nil, nil
 	}
 	if s.registrationFlowRoleRepo == nil {
 		return nil, apperror.NewInternal("registration flow repository is unavailable", nil)
 	}
-	flow, err := s.registrationFlowRoleRepo.WithTx(tx).FindByID(ctx, *invite.RegistrationFlowID)
+	flow, err := s.registrationFlowRoleRepo.FindByID(ctx, *invite.RegistrationFlowID)
 	if err != nil {
 		return nil, apperror.NewInternal("failed to load invite registration flow", err)
 	}
@@ -360,14 +356,14 @@ func effectiveRegistrationPolicy(base *secpolicy.RegistrationPolicy, flow *Regis
 	return &effective
 }
 
-func (s *registerService) assignRegistrationFlowRoles(ctx context.Context, tx *gorm.DB, userRoleRepo UserRoleRepository, userID, defaultRoleID int64, flow *RegistrationFlow) error {
+func (s *registerService) assignRegistrationFlowRoles(ctx context.Context, userRoleRepo UserRoleRepository, userID, defaultRoleID int64, flow *RegistrationFlow) error {
 	if flow == nil || s.registrationFlowRoleRepo == nil {
 		return nil
 	}
 	// Tenant comes from the flow itself, which the caller already verified against
 	// the resolved client's tenant. Roles that are cross-tenant, inactive, system
 	// or administrative are filtered out here — the authoritative grant cap.
-	roleIDs, err := s.registrationFlowRoleRepo.WithTx(tx).
+	roleIDs, err := s.registrationFlowRoleRepo.
 		FindGrantableRoleIDsByRegistrationFlowID(ctx, flow.RegistrationFlowID, flow.TenantID)
 	if err != nil {
 		return err
@@ -433,8 +429,6 @@ func (s *registerService) RegisterPublic(
 	var registrationFlow *RegistrationFlow
 
 	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
-		tx := database.Conn(txCtx, s.db)
-
 		var txErr error
 		Client, txErr = resolvePublicClient(txCtx, s.tenants, s.clientRepo, clientID, tenantID)
 		if txErr != nil {
@@ -461,7 +455,7 @@ func (s *registerService) RegisterPublic(
 		if err := enforceIdentityProviderRegistrationGate(Client); err != nil {
 			return err
 		}
-		registrationFlow, txErr = s.registrationFlowByName(ctx, tx, Client.ClientID, tenantId, registrationFlowName)
+		registrationFlow, txErr = s.registrationFlowByName(txCtx, Client.ClientID, tenantId, registrationFlowName)
 		if txErr != nil {
 			return txErr
 		}
@@ -601,7 +595,7 @@ func (s *registerService) RegisterPublic(
 		if txErr != nil {
 			return txErr
 		}
-		if txErr = s.assignRegistrationFlowRoles(txCtx, tx, s.userRoleRepo, createdUser.UserID, defaultRole.RoleID, registrationFlow); txErr != nil {
+		if txErr = s.assignRegistrationFlowRoles(txCtx, s.userRoleRepo, createdUser.UserID, defaultRole.RoleID, registrationFlow); txErr != nil {
 			return txErr
 		}
 		if s.consentRecorder != nil {
@@ -692,7 +686,7 @@ func (s *registerService) RegisterInvitePublic(
 		if invite.TenantID == 0 || invite.TenantID != tenantId {
 			return apperror.NewUnauthorized("invite does not belong to the auth client tenant")
 		}
-		inviteFlow, txErr := s.validateInviteRegistrationFlow(ctx, tx, invite)
+		inviteFlow, txErr := s.validateInviteRegistrationFlow(txCtx, invite)
 		if txErr != nil {
 			return txErr
 		}
@@ -807,7 +801,7 @@ func (s *registerService) RegisterInvitePublic(
 			return txErr
 		}
 
-		if txErr = s.assignRegistrationFlowRoles(txCtx, tx, s.userRoleRepo, createdUser.UserID, defaultRole.RoleID, inviteFlow); txErr != nil {
+		if txErr = s.assignRegistrationFlowRoles(txCtx, s.userRoleRepo, createdUser.UserID, defaultRole.RoleID, inviteFlow); txErr != nil {
 			return txErr
 		}
 		if s.consentRecorder != nil {

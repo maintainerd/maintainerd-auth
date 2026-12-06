@@ -11,12 +11,12 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestIdentityProviderEmailDomainRepository_WithTx(t *testing.T) {
+func TestIdentityProviderEmailDomainRepository_FindByProviderID_Query(t *testing.T) {
 	gdb, mock := newMockGormDBRegex(t)
 	mock.ExpectQuery(`SELECT .* FROM "identity_provider_email_domains" WHERE .*identity_provider_id = \$1 AND deleted_at IS NULL`).
 		WithArgs(int64(9)).
 		WillReturnRows(sqlmock.NewRows([]string{"identity_provider_email_domain_id"}))
-	repo := NewIdentityProviderEmailDomainRepository(gdb).WithTx(gdb)
+	repo := NewIdentityProviderEmailDomainRepository(gdb)
 	_, err := repo.FindByProviderID(context.Background(), 9)
 	require.NoError(t, err)
 	assert.NoError(t, mock.ExpectationsWereMet())

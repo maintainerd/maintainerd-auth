@@ -10,10 +10,10 @@ import (
 
 	"github.com/maintainerd/maintainerd-auth/internal/authn"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"golang.org/x/oauth2"
-	"gorm.io/gorm"
 )
 
 // resolveAuthorizeEndpoint resolves a provider's authorization endpoint: the
@@ -304,17 +304,15 @@ func (s *federationService) ResolveBrokerUser(ctx context.Context, idpID int64, 
 
 	var user *User
 	var identitySub string
-	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		txUserIdentityRepo := s.userIdentityRepo.WithTx(tx)
-		txUserRepo := s.userRepo.WithTx(tx)
+	err = database.RunInTx(ctx, s.db, func(ctx context.Context) error {
 
-		existing, txErr := txUserIdentityRepo.FindByIdentityProviderAndSub(ctx, idp.TenantID, idp.IdentityProviderID, externalSub)
+		existing, txErr := s.userIdentityRepo.FindByIdentityProviderAndSub(ctx, idp.TenantID, idp.IdentityProviderID, externalSub)
 		if txErr != nil {
 			return apperror.NewInternal("identity lookup failed", txErr)
 		}
 		if existing != nil {
 			var lookupErr error
-			user, lookupErr = txUserRepo.FindByID(ctx, existing.UserID)
+			user, lookupErr = s.userRepo.FindByID(ctx, existing.UserID)
 			if lookupErr != nil || user == nil {
 				return apperror.NewInternal("user not found for existing identity", lookupErr)
 			}
@@ -322,14 +320,14 @@ func (s *federationService) ResolveBrokerUser(ctx context.Context, idpID int64, 
 				return lookupErr
 			}
 		} else {
-			u, _, txErr := s.provisionUser(ctx, tx, idp, externalSub, email, meta, &clientID)
+			u, _, txErr := s.provisionUser(ctx, idp, externalSub, email, meta, &clientID)
 			if txErr != nil {
 				return txErr
 			}
 			user = u
 		}
 
-		identity, txErr := txUserIdentityRepo.FindByUserIDAndIdentityProviderID(ctx, user.UserID, idp.IdentityProviderID)
+		identity, txErr := s.userIdentityRepo.FindByUserIDAndIdentityProviderID(ctx, user.UserID, idp.IdentityProviderID)
 		if txErr != nil || identity == nil {
 			return apperror.NewInternal("failed to resolve internal identity", txErr)
 		}

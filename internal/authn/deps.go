@@ -209,15 +209,6 @@ type TenantMembershipJoiner interface {
 // Repository filter types
 // ---------------------------------------------------------------------------
 
-type IdentityProviderRepositoryGetFilter struct {
-	TenantID  int64
-	Status    *string
-	Page      int
-	Limit     int
-	SortBy    string
-	SortOrder string
-}
-
 type RoleRepositoryGetFilter struct {
 	Name        *string
 	Description *string
@@ -270,17 +261,6 @@ type UserIdentityRepository interface {
 	Create(ctx context.Context, entity *UserIdentity) (*UserIdentity, error)
 	FindByUserIDAndClientReachable(ctx context.Context, userID, clientID int64) (*UserIdentity, error)
 	FindByUserID(ctx context.Context, userID int64) ([]UserIdentity, error)
-}
-
-type IdentityProviderRepository interface {
-	// Read-only projection (DAT-019).
-	WithTx(tx *gorm.DB) IdentityProviderRepository
-	FindByIdentifier(ctx context.Context, identifier string) (*IdentityProvider, error)
-	FindByName(ctx context.Context, name string, tenantID int64) (*IdentityProvider, error)
-	FindDefaultByTenantID(ctx context.Context, tenantID int64) (*IdentityProvider, error)
-	FindPaginated(ctx context.Context, filter IdentityProviderRepositoryGetFilter) (*PaginationResult[IdentityProvider], error)
-	FindAllByTenantID(ctx context.Context, tenantID int64) ([]IdentityProvider, error)
-	FindByTenantAndProvider(ctx context.Context, tenantID int64, provider string) (*IdentityProvider, error)
 }
 
 type UserTokenRepository interface {
@@ -355,7 +335,6 @@ type UserLockoutRepository interface {
 }
 
 type RegistrationFlowRoleRepository interface {
-	WithTx(tx *gorm.DB) RegistrationFlowRoleRepository
 	FindByID(ctx context.Context, registrationFlowID int64) (*RegistrationFlow, error)
 	// FindByNameAndClientTenant resolves a public registration link by flow name.
 	// The tenant is part of the predicate because this lookup decides which roles

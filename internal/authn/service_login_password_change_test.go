@@ -26,7 +26,6 @@ func TestLoginPublic_ForcePasswordChange_IssuesResetTicket(t *testing.T) {
 	mock.ExpectBegin()
 	mock.ExpectCommit()
 
-	idpRepo := &mockIdentityProviderRepo{findByIdentifierFn: func(string) (*IdentityProvider, error) { return buildActiveIdentityProvider(), nil }}
 	clientRepo := &mockClientRepo{findByClientIDAndIdentityProviderFn: func(_, _ string) (*Client, error) { return buildActiveClient(), nil }}
 	userRepo := &mockUserRepo{findByUsernameFn: func(string) (*User, error) {
 		u := buildActiveUser(t, password)
@@ -37,7 +36,7 @@ func TestLoginPublic_ForcePasswordChange_IssuesResetTicket(t *testing.T) {
 	var created *UserToken
 	tokenRepo := &mockUserTokenRepo{createFn: func(tok *UserToken) (*UserToken, error) { created = tok; return tok, nil }}
 
-	svc := &loginService{db: gormDB, clientRepo: clientRepo, userRepo: userRepo, userTokenRepo: tokenRepo, userIdentityRepo: identityRepo, identityProviderRepo: idpRepo, authEventService: &mockAuthEventService{}, minter: platformjwt.Minter{}}
+	svc := &loginService{db: gormDB, clientRepo: clientRepo, userRepo: userRepo, userTokenRepo: tokenRepo, userIdentityRepo: identityRepo, authEventService: &mockAuthEventService{}, minter: platformjwt.Minter{}}
 	resp, err := svc.LoginPublic(context.Background(), "force-change-ticket", password, strPtr("client-1"), nil)
 	require.NoError(t, err)
 
@@ -81,15 +80,14 @@ func TestLoginPublic_ForcePasswordChange_MFAUserGetsChallengeNotTicket(t *testin
 		return nil, nil
 	}}
 	svc := &loginService{
-		db:                   gormDB,
-		clientRepo:           &mockClientRepo{findByClientIDAndIdentityProviderFn: func(_, _ string) (*Client, error) { return buildActiveClient(), nil }},
-		userRepo:             &mockUserRepo{findByUsernameFn: func(string) (*User, error) { return user, nil }},
-		userTokenRepo:        tokenRepo,
-		userIdentityRepo:     &mockUserIdentityRepo{findByUserIDAndClientIDFn: func(_, _ int64) (*UserIdentity, error) { return &UserIdentity{Sub: "sub-1"}, nil }},
-		identityProviderRepo: &mockIdentityProviderRepo{findByIdentifierFn: func(string) (*IdentityProvider, error) { return buildActiveIdentityProvider(), nil }},
-		authEventService:     &mockAuthEventService{},
-		minter:               platformjwt.Minter{},
-		mfaAuthenticator:     &mockMFAAuthenticator{enrolledFn: func(int64) ([]string, error) { return []string{"totp"}, nil }},
+		db:               gormDB,
+		clientRepo:       &mockClientRepo{findByClientIDAndIdentityProviderFn: func(_, _ string) (*Client, error) { return buildActiveClient(), nil }},
+		userRepo:         &mockUserRepo{findByUsernameFn: func(string) (*User, error) { return user, nil }},
+		userTokenRepo:    tokenRepo,
+		userIdentityRepo: &mockUserIdentityRepo{findByUserIDAndClientIDFn: func(_, _ int64) (*UserIdentity, error) { return &UserIdentity{Sub: "sub-1"}, nil }},
+		authEventService: &mockAuthEventService{},
+		minter:           platformjwt.Minter{},
+		mfaAuthenticator: &mockMFAAuthenticator{enrolledFn: func(int64) ([]string, error) { return []string{"totp"}, nil }},
 	}
 
 	resp, err := svc.LoginPublic(context.Background(), "force-change-mfa", password, strPtr("client-1"), nil)
@@ -164,13 +162,12 @@ func TestIssuePasswordChangeSession(t *testing.T) {
 	userUUID := uuid.New()
 	newSvc := func(user *User) LoginService {
 		return &loginService{
-			clientRepo:           &mockClientRepo{findByIdentifierFn: func(string) (*Client, error) { return buildActiveClient(), nil }},
-			userRepo:             &mockUserRepo{findByUUIDFn: func(any, ...string) (*User, error) { return user, nil }},
-			userTokenRepo:        &mockUserTokenRepo{},
-			userIdentityRepo:     &mockUserIdentityRepo{findByUserIDAndClientIDFn: func(_, _ int64) (*UserIdentity, error) { return &UserIdentity{Sub: "sub-42"}, nil }},
-			identityProviderRepo: &mockIdentityProviderRepo{},
-			authEventService:     &mockAuthEventService{},
-			minter:               platformjwt.Minter{},
+			clientRepo:       &mockClientRepo{findByIdentifierFn: func(string) (*Client, error) { return buildActiveClient(), nil }},
+			userRepo:         &mockUserRepo{findByUUIDFn: func(any, ...string) (*User, error) { return user, nil }},
+			userTokenRepo:    &mockUserTokenRepo{},
+			userIdentityRepo: &mockUserIdentityRepo{findByUserIDAndClientIDFn: func(_, _ int64) (*UserIdentity, error) { return &UserIdentity{Sub: "sub-42"}, nil }},
+			authEventService: &mockAuthEventService{},
+			minter:           platformjwt.Minter{},
 		}
 	}
 	active := func() *User {

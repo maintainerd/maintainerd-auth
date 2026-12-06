@@ -42,16 +42,15 @@ type MagicLinkLoginCoordinator interface {
 }
 
 type magicLinkService struct {
-	db                   *gorm.DB
-	userRepo             UserRepository
-	userTokenRepo        UserTokenRepository
-	clientRepo           ClientRepository
-	tenants              TenantResolver
-	userIdentityRepo     UserIdentityRepository
-	identityProviderRepo IdentityProviderRepository
-	emailTemplateRepo    branding.EmailTemplateRepository
-	loginCoordinator     MagicLinkLoginCoordinator
-	minter               AccessTokenMinter
+	db                *gorm.DB
+	userRepo          UserRepository
+	userTokenRepo     UserTokenRepository
+	clientRepo        ClientRepository
+	tenants           TenantResolver
+	userIdentityRepo  UserIdentityRepository
+	emailTemplateRepo branding.EmailTemplateRepository
+	loginCoordinator  MagicLinkLoginCoordinator
+	minter            AccessTokenMinter
 }
 
 func (s *magicLinkService) SetLoginCoordinator(coordinator MagicLinkLoginCoordinator) {
@@ -65,20 +64,18 @@ func NewMagicLinkService(
 	clientRepo ClientRepository,
 	tenants TenantResolver,
 	userIdentityRepo UserIdentityRepository,
-	identityProviderRepo IdentityProviderRepository,
 	emailTemplateRepo branding.EmailTemplateRepository,
 	minter AccessTokenMinter,
 ) MagicLinkService {
 	return &magicLinkService{
-		db:                   db,
-		userRepo:             userRepo,
-		userTokenRepo:        userTokenRepo,
-		clientRepo:           clientRepo,
-		tenants:              tenants,
-		userIdentityRepo:     userIdentityRepo,
-		identityProviderRepo: identityProviderRepo,
-		emailTemplateRepo:    emailTemplateRepo,
-		minter:               minter,
+		db:                db,
+		userRepo:          userRepo,
+		userTokenRepo:     userTokenRepo,
+		clientRepo:        clientRepo,
+		tenants:           tenants,
+		userIdentityRepo:  userIdentityRepo,
+		emailTemplateRepo: emailTemplateRepo,
+		minter:            minter,
 	}
 }
 

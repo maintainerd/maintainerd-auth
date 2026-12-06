@@ -1369,3 +1369,5 @@ func (m *mockUserRepo) CountByStatus(_ context.Context, tenantID int64, status s
 }
 
 func (m *mockUserService) CountByStatus(context.Context, int64, string) (int64, error) { return 0, nil }
+
+func (m *mockUserService) HoldsRole(context.Context, int64, int64) (bool, error) { return false, nil }

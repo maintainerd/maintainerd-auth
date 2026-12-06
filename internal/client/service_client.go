@@ -232,6 +232,14 @@ type ClientService interface {
 	ListClientRoles(ctx context.Context, ClientUUID uuid.UUID, tenantID int64) ([]ClientRole, error)
 	// CountByStatus counts the tenant's live clients; status "" counts them all.
 	CountByStatus(ctx context.Context, tenantID int64, status string) (int64, error)
+	// SystemIdentityClient returns the tenant's active auth-identity system
+	// client, or nil when it has none.
+	SystemIdentityClient(ctx context.Context, tenantID int64) (*shared.ClientRef, error)
+	// ClientRef returns the live client with this internal id, or nil.
+	ClientRef(ctx context.Context, clientID int64) (*shared.ClientRef, error)
+	// MatchRedirectURI checks candidate against the client's live redirect URIs
+	// in tenantID: mismatch says why it does not match, err is a failed read.
+	MatchRedirectURI(ctx context.Context, tenantID, clientID int64, candidate string) (mismatch, err error)
 }
 
 var (

@@ -15,6 +15,7 @@ type RegistrationFlowRoleRepository interface {
 	DeleteByRegistrationFlowIDAndRoleID(ctx context.Context, registrationFlowID, roleID int64) error
 	DeleteByRegistrationFlowID(ctx context.Context, registrationFlowID int64) error
 	FindByRegistrationFlowIDAndRoleID(ctx context.Context, registrationFlowID, roleID int64) (*RegistrationFlowRole, error)
+	FindRoleIDsByRegistrationFlowID(ctx context.Context, registrationFlowID int64) ([]int64, error)
 }
 
 type registrationFlowRoleRepository struct {
@@ -34,6 +35,14 @@ func (r *registrationFlowRoleRepository) FindByRegistrationFlowID(ctx context.Co
 		return nil, err
 	}
 	return registrationFlowRoles, nil
+}
+
+func (r *registrationFlowRoleRepository) FindRoleIDsByRegistrationFlowID(ctx context.Context, registrationFlowID int64) ([]int64, error) {
+	var roleIDs []int64
+	err := r.Conn(ctx).Model(&RegistrationFlowRole{}).
+		Where("registration_flow_id = ?", registrationFlowID).
+		Pluck("role_id", &roleIDs).Error
+	return roleIDs, err
 }
 
 func (r *registrationFlowRoleRepository) FindByRegistrationFlowIDPaginated(ctx context.Context, registrationFlowID int64, page, limit int) (*PaginationResult[RegistrationFlowRole], error) {

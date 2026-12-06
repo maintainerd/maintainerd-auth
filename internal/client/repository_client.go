@@ -62,6 +62,9 @@ type ClientRepository interface {
 	FindSystem(ctx context.Context) (*Client, error)
 	FindSystemByTenantIdentifier(ctx context.Context, tenantIdentifier string) (*Client, error)
 	FindSystemByTenantIdentifierAndName(ctx context.Context, tenantIdentifier, name string) (*Client, error)
+	// FindActiveSystemByTenantIDAndName returns the tenant's active system
+	// client called name, without preloads.
+	FindActiveSystemByTenantIDAndName(ctx context.Context, tenantID int64, name string) (*Client, error)
 	FindDefaultByTenantID(ctx context.Context, tenantID int64) (*Client, error)
 	FindPaginated(ctx context.Context, filter ClientRepositoryGetFilter) (*PaginationResult[Client], error)
 	SetStatusByUUID(ctx context.Context, clientUUID uuid.UUID, tenantID int64, status string) error
@@ -248,6 +251,21 @@ func (r *clientRepository) FindSystemByTenantIdentifierAndName(ctx context.Conte
 
 // FindByNameAndTenantID returns the client with the given name within the
 // tenant, regardless of which identity provider it is attached to.
+func (r *clientRepository) FindActiveSystemByTenantIDAndName(ctx context.Context, tenantID int64, name string) (*Client, error) {
+	var client Client
+	err := r.Conn(ctx).
+		Where("is_system = ? AND status = ? AND name = ?", true, shared.StatusActive, name).
+		Scopes(database.TenantScope(tenantID)).
+		First(&client).Error
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return &client, nil
+}
+
 func (r *clientRepository) FindByNameAndTenantID(ctx context.Context, name string, tenantID int64) (*Client, error) {
 	var client Client
 	err := r.Conn(ctx).

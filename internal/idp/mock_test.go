@@ -449,7 +449,15 @@ type mockRegistrationFlowRoleRepo struct {
 	deleteByRegistrationFlowIDAndRoleIDFn func(int64, int64) error
 	deleteByRegistrationFlowIDFn          func(int64) error
 	findByRegistrationFlowIDAndRoleIDFn   func(int64, int64) (*RegistrationFlowRole, error)
+	findRoleIDsByRegistrationFlowIDFn     func(int64) ([]int64, error)
 	createFn                              func(*RegistrationFlowRole) (*RegistrationFlowRole, error)
+}
+
+func (m *mockRegistrationFlowRoleRepo) FindRoleIDsByRegistrationFlowID(_ context.Context, id int64) ([]int64, error) {
+	if m.findRoleIDsByRegistrationFlowIDFn != nil {
+		return m.findRoleIDsByRegistrationFlowIDFn(id)
+	}
+	return nil, nil
 }
 
 func (m *mockRegistrationFlowRoleRepo) Create(_ context.Context, e *RegistrationFlowRole) (*RegistrationFlowRole, error) {
@@ -830,4 +838,11 @@ func (m *mockIdentityProviderService) CountByStatus(context.Context, int64, stri
 
 func (m *mockIdentityProviderRepo) CountByStatus(_ context.Context, tenantID int64, status string) (int64, error) {
 	return m.countByStatusFn(tenantID, status)
+}
+
+func (m *mockRegistrationFlowService) InviteFlow(context.Context, uuid.UUID, int64) (*shared.RegistrationFlowRef, error) {
+	return nil, nil
+}
+func (m *mockRegistrationFlowService) FlowRoleIDs(context.Context, int64) ([]int64, error) {
+	return nil, nil
 }

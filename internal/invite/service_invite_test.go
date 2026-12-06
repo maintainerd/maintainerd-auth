@@ -2,11 +2,13 @@ package invite
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"testing"
 	"time"
 
-	sqlmock "github.com/DATA-DOG/go-sqlmock"
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/branding"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
@@ -138,17 +140,6 @@ func TestInviteService_ResendInvite_NotFound(t *testing.T) {
 	assert.Contains(t, err.Error(), "invite not found")
 }
 
-// stubInviteClientRepo answers the one lookup ResendInvite makes after it has
-// issued the new token. Returning nil ends the call with a validation error,
-// which is exactly far enough to observe what was handed to ResetForResend.
-type stubInviteClientRepo struct {
-	ClientRepository
-}
-
-func (stubInviteClientRepo) FindSystemIdentityByTenantID(context.Context, int64) (*Client, error) {
-	return nil, nil
-}
-
 // The service must hand ResetForResend the RAW token and nothing else: the
 // repository is the single place a token is converted to its stored digest, so a
 // service that pre-hashed would write a digest-of-a-digest and silently make
@@ -169,11 +160,11 @@ func TestInviteService_ResendInvite_HandsRepositoryTheRawToken(t *testing.T) {
 		InvitedEmail:    "ada@example.com",
 		InviteTokenHash: hashInviteToken("previous-token"),
 	}}
-	svc := &inviteService{audit: noopAudit(t), inviteRepo: repo, clientRepo: stubInviteClientRepo{}}
+	svc := &inviteService{audit: noopAudit(t), inviteRepo: repo, clients: &fakeClients{}}
 
 	_, err := svc.ResendInvite(context.Background(), repo.invite.InviteUUID, 7)
 
-	require.Error(t, err, "the stub client repo ends the call after the token is issued")
+	require.Error(t, err, "the missing identity client ends the call after the token is issued")
 	require.True(t, repo.resetCalled)
 	assert.Equal(t, issued, repo.resetToken)
 	assert.NotEqual(t, hashInviteToken(issued), repo.resetToken)
@@ -191,17 +182,106 @@ func (c *capturingInviteRepo) Create(_ context.Context, i *Invite) (*Invite, err
 	return i, nil
 }
 
-type activeIdentityClientRepo struct {
-	ClientRepository
-	tenantID int64
+// fakeClients is the client domain behind ClientReader. With db set it records
+// whether each call ran inside the caller's transaction.
+type fakeClients struct {
+	db       *gorm.DB
+	identity *shared.ClientRef
+	refs     map[int64]*shared.ClientRef
+	refErr   error
+	mismatch error
+	matchErr error
+	matched  []string
+	inTx     []bool
 }
 
-func (a activeIdentityClientRepo) FindSystemIdentityByTenantID(_ context.Context, tenantID int64) (*Client, error) {
-	identifier := "identity-client"
-	return &Client{ClientID: 5, TenantID: tenantID, Status: shared.StatusActive, Identifier: &identifier}, nil
+func (f *fakeClients) note(ctx context.Context) {
+	if f.db != nil {
+		_, ok := database.Conn(ctx, f.db).Statement.ConnPool.(gorm.TxCommitter)
+		f.inTx = append(f.inTx, ok)
+	}
 }
 
-type noopRegistrationFlowRepo struct{ RegistrationFlowRepository }
+func (f *fakeClients) SystemIdentityClient(ctx context.Context, tenantID int64) (*shared.ClientRef, error) {
+	f.note(ctx)
+	if f.identity == nil {
+		return nil, nil
+	}
+	ref := *f.identity
+	ref.TenantID = tenantID
+	return &ref, nil
+}
+
+func (f *fakeClients) ClientRef(ctx context.Context, clientID int64) (*shared.ClientRef, error) {
+	f.note(ctx)
+	return f.refs[clientID], f.refErr
+}
+
+func (f *fakeClients) MatchRedirectURI(ctx context.Context, tenantID, clientID int64, candidate string) (error, error) {
+	f.note(ctx)
+	f.matched = append(f.matched, fmt.Sprintf("%d/%d/%s", tenantID, clientID, candidate))
+	return f.mismatch, f.matchErr
+}
+
+func activeIdentityClients() *fakeClients {
+	return &fakeClients{identity: &shared.ClientRef{ClientID: 5, Identifier: "identity-client", Status: shared.StatusActive}}
+}
+
+type fakeFlows struct {
+	db       *gorm.DB
+	flow     *shared.RegistrationFlowRef
+	flowErr  error
+	roleIDs  []int64
+	rolesErr error
+	inTx     bool
+}
+
+func (f *fakeFlows) InviteFlow(ctx context.Context, _ uuid.UUID, _ int64) (*shared.RegistrationFlowRef, error) {
+	if f.db != nil {
+		_, f.inTx = database.Conn(ctx, f.db).Statement.ConnPool.(gorm.TxCommitter)
+	}
+	return f.flow, f.flowErr
+}
+
+func (f *fakeFlows) FlowRoleIDs(_ context.Context, id int64) ([]int64, error) {
+	if f.flow == nil || id != f.flow.RegistrationFlowID {
+		return nil, errors.New("unexpected flow id")
+	}
+	return f.roleIDs, f.rolesErr
+}
+
+type fakeRoles struct {
+	held  map[int64]bool
+	err   error
+	asked []string
+}
+
+func (f *fakeRoles) HoldsRole(_ context.Context, userID, roleID int64) (bool, error) {
+	f.asked = append(f.asked, fmt.Sprintf("%d/%d", userID, roleID))
+	return f.held[roleID], f.err
+}
+
+type fakeTenants struct {
+	name     string
+	isSystem bool
+	err      error
+}
+
+func (f fakeTenants) TenantSlug(context.Context, int64) (string, bool, error) {
+	return f.name, f.isSystem, f.err
+}
+
+// failingTemplates ends a send at the email step, after the link is built.
+type failingTemplates struct {
+	branding.EmailTemplateRepository
+}
+
+func (failingTemplates) FindByNameAndTenantID(context.Context, string, int64) (*branding.EmailTemplate, error) {
+	return nil, assert.AnError
+}
+func (failingTemplates) FindByName(context.Context, string) (*branding.EmailTemplate, error) {
+	return nil, assert.AnError
+}
 
 // The row must never hold the raw invite token. Any read of the invites table —
 // a backup, a replica, a support query, a SQL injection — used to yield live
@@ -216,35 +296,53 @@ func TestInviteService_SendInvite_PersistsOnlyTheDigest(t *testing.T) {
 	db, mock := newMockGormDB(t)
 	mock.ExpectBegin()
 	mock.ExpectCommit()
-	// The tenant lookup that follows the commit is where this test stops; the
-	// invite row has already been built and handed to Create by then.
-	mock.ExpectQuery(`SELECT "name","is_system" FROM "invites"`).WillReturnError(assert.AnError)
-
+	clients := activeIdentityClients()
+	clients.db = db
 	repo := &capturingInviteRepo{}
 	svc := &inviteService{audit: noopAudit(t),
-		db:                   db,
-		inviteRepo:           repo,
-		clientRepo:           activeIdentityClientRepo{tenantID: 7},
-		registrationFlowRepo: noopRegistrationFlowRepo{},
+		db:                db,
+		inviteRepo:        repo,
+		clients:           clients,
+		registrationFlows: &fakeFlows{},
+		// The tenant lookup that follows the commit is where this test stops;
+		// the invite row has already been built and handed to Create by then.
+		tenants: fakeTenants{err: assert.AnError},
 	}
 
 	_, err := svc.SendInvite(context.Background(), 7, "ada@example.com", 2, nil, nil)
 
-	require.Error(t, err, "the post-commit tenant lookup is stubbed to fail")
+	require.ErrorContains(t, err, "failed to resolve invite tenant")
+	require.ErrorIs(t, err, assert.AnError)
 	require.NotNil(t, repo.created, "the invite must have been created before that")
 	assert.Equal(t, hashInviteToken(issued), repo.created.InviteTokenHash)
 	assert.NotEqual(t, issued, repo.created.InviteTokenHash)
+	assert.Equal(t, int64(5), repo.created.ClientID)
+	assert.Equal(t, []bool{true}, clients.inTx, "the identity client is read inside the transaction")
+	require.NoError(t, mock.ExpectationsWereMet())
 }
 
-type inTxRegistrationFlowRepo struct {
-	RegistrationFlowRepository
-	db   *gorm.DB
-	inTx bool
-}
+// The identity client must be active, carry an identifier and belong to the
+// inviting tenant; anything else is a validation error and no row.
+func TestInviteService_SendInvite_RequiresAnActiveIdentityClient(t *testing.T) {
+	cases := map[string]*shared.ClientRef{
+		"none":          nil,
+		"inactive":      {ClientID: 5, Identifier: "id", Status: shared.StatusInactive},
+		"no identifier": {ClientID: 5, Status: shared.StatusActive},
+	}
+	for name, ref := range cases {
+		t.Run(name, func(t *testing.T) {
+			db, mock := newMockGormDB(t)
+			mock.ExpectBegin()
+			mock.ExpectRollback()
+			repo := &capturingInviteRepo{}
+			svc := &inviteService{audit: noopAudit(t), db: db, inviteRepo: repo, clients: &fakeClients{identity: ref}}
 
-func (r *inTxRegistrationFlowRepo) FindByUUIDAndTenantID(ctx context.Context, _ uuid.UUID, tenantID int64, _ ...string) (*RegistrationFlow, error) {
-	_, r.inTx = database.Conn(ctx, r.db).Statement.ConnPool.(gorm.TxCommitter)
-	return &RegistrationFlow{RegistrationFlowID: 3, TenantID: tenantID, Status: shared.StatusInactive}, nil
+			_, err := svc.SendInvite(context.Background(), 7, "ada@example.com", 2, nil, nil)
+
+			require.ErrorContains(t, err, "no active system identity client")
+			assert.Nil(t, repo.created)
+		})
+	}
 }
 
 // ADR-0005: the registration-flow lookup runs inside the invite's transaction,
@@ -253,12 +351,12 @@ func TestInviteService_SendInvite_FlowLookupInTransaction(t *testing.T) {
 	db, mock := newMockGormDB(t)
 	mock.ExpectBegin()
 	mock.ExpectRollback()
-	flows := &inTxRegistrationFlowRepo{db: db}
+	flows := &fakeFlows{db: db, flow: &shared.RegistrationFlowRef{RegistrationFlowID: 3, ClientID: 9, Status: shared.StatusInactive}}
 	svc := &inviteService{audit: noopAudit(t),
-		db:                   db,
-		inviteRepo:           &capturingInviteRepo{},
-		clientRepo:           activeIdentityClientRepo{tenantID: 7},
-		registrationFlowRepo: flows,
+		db:                db,
+		inviteRepo:        &capturingInviteRepo{},
+		clients:           activeIdentityClients(),
+		registrationFlows: flows,
 	}
 	flowUUID := uuid.NewString()
 
@@ -269,81 +367,202 @@ func TestInviteService_SendInvite_FlowLookupInTransaction(t *testing.T) {
 	require.NoError(t, mock.ExpectationsWereMet())
 }
 
-// DAT-004: client_uris rows are soft-deleted, so the callback-URL lookup must
-// carry the deleted_at scope. A URI the admin removed comes back as no row and
-// the callback is refused; a live URI still validates.
-func TestInviteService_SendInvite_CallbackIgnoresDeletedRedirectURIs(t *testing.T) {
-	const uriQuery = `SELECT \* FROM "client_uris" WHERE \(client_id = \$1 AND type = \$2\) AND "client_uris"."deleted_at" IS NULL`
+func TestInviteService_SendInvite_FlowLookupMisses(t *testing.T) {
+	bad := "not-a-uuid"
+	good := uuid.NewString()
+	cases := map[string]struct {
+		flowUUID *string
+		flows    *fakeFlows
+		want     string
+	}{
+		"invalid uuid": {&bad, &fakeFlows{}, "invalid registration flow UUID"},
+		"no flow":      {&good, &fakeFlows{}, "registration flow not found"},
+		"read error":   {&good, &fakeFlows{flowErr: assert.AnError}, "registration flow not found"},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			db, mock := newMockGormDB(t)
+			mock.ExpectBegin()
+			mock.ExpectRollback()
+			repo := &capturingInviteRepo{}
+			svc := &inviteService{audit: noopAudit(t), db: db, inviteRepo: repo,
+				clients: activeIdentityClients(), registrationFlows: tc.flows}
+
+			_, err := svc.SendInvite(context.Background(), 7, "ada@example.com", 2, tc.flowUUID, nil)
+
+			require.ErrorContains(t, err, tc.want)
+			assert.Nil(t, repo.created)
+		})
+	}
+}
+
+// DAT-004: a registration flow whose client was soft-deleted (the client
+// domain answers no row), belongs to another tenant, or cannot be read must not
+// hand the invite that client, or its redirect URIs would validate the callback.
+func TestInviteService_SendInvite_RefusesAnUnusableFlowClient(t *testing.T) {
+	cases := map[string]*fakeClients{
+		"deleted":      {refs: map[int64]*shared.ClientRef{}},
+		"other tenant": {refs: map[int64]*shared.ClientRef{9: {ClientID: 9, TenantID: 8, Identifier: "x"}}},
+		"read error":   {refs: map[int64]*shared.ClientRef{9: {ClientID: 9, TenantID: 7}}, refErr: assert.AnError},
+	}
+	for name, clients := range cases {
+		t.Run(name, func(t *testing.T) {
+			clients.identity = activeIdentityClients().identity
+			db, mock := newMockGormDB(t)
+			mock.ExpectBegin()
+			mock.ExpectRollback()
+			repo := &capturingInviteRepo{}
+			svc := &inviteService{audit: noopAudit(t), db: db, inviteRepo: repo, clients: clients,
+				registrationFlows: &fakeFlows{flow: &shared.RegistrationFlowRef{RegistrationFlowID: 3, ClientID: 9, Status: shared.StatusActive}}}
+			flowUUID := uuid.NewString()
+
+			_, err := svc.SendInvite(context.Background(), 7, "ada@example.com", 2, &flowUUID, nil)
+
+			var nf *apperror.NotFoundError
+			require.ErrorAs(t, err, &nf)
+			require.ErrorContains(t, err, "registration flow client")
+			assert.Nil(t, repo.created)
+			require.NoError(t, mock.ExpectationsWereMet())
+		})
+	}
+}
+
+// The inviter may only hand out the flow's roles when they hold every one.
+func TestInviteService_SendInvite_FlowRoles(t *testing.T) {
+	flow := &shared.RegistrationFlowRef{RegistrationFlowID: 3, ClientID: 9, Status: shared.StatusActive}
+	flowClient := map[int64]*shared.ClientRef{9: {ClientID: 9, TenantID: 7, Identifier: "flow-client"}}
+	cases := map[string]struct {
+		flows   *fakeFlows
+		roles   *fakeRoles
+		wantErr string
+		asked   []string
+	}{
+		"holds every role": {&fakeFlows{flow: flow, roleIDs: []int64{11, 12}}, &fakeRoles{held: map[int64]bool{11: true, 12: true}}, "", []string{"2/11", "2/12"}},
+		"misses one role":  {&fakeFlows{flow: flow, roleIDs: []int64{11, 12}}, &fakeRoles{held: map[int64]bool{11: true}}, "you cannot grant roles you do not possess", []string{"2/11", "2/12"}},
+		"role read error":  {&fakeFlows{flow: flow, roleIDs: []int64{11}}, &fakeRoles{err: assert.AnError}, assert.AnError.Error(), []string{"2/11"}},
+		"flow roles error": {&fakeFlows{flow: flow, rolesErr: assert.AnError}, &fakeRoles{}, assert.AnError.Error(), nil},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			db, mock := newMockGormDB(t)
+			mock.ExpectBegin()
+			if tc.wantErr == "" {
+				mock.ExpectCommit()
+			} else {
+				mock.ExpectRollback()
+			}
+			repo := &capturingInviteRepo{}
+			clients := activeIdentityClients()
+			clients.refs = flowClient
+			svc := &inviteService{audit: noopAudit(t), db: db, inviteRepo: repo, clients: clients,
+				registrationFlows: tc.flows, roles: tc.roles,
+				tenants: fakeTenants{name: "acme"}, emailTemplateRepo: failingTemplates{}}
+			flowUUID := uuid.NewString()
+
+			_, err := svc.SendInvite(context.Background(), 7, "ada@example.com", 2, &flowUUID, nil)
+
+			assert.Equal(t, tc.asked, tc.roles.asked)
+			if tc.wantErr != "" {
+				require.ErrorContains(t, err, tc.wantErr)
+				assert.Nil(t, repo.created)
+				return
+			}
+			// The email step is where this case stops; the row is written.
+			require.ErrorContains(t, err, "failed to send invite email")
+			require.NotNil(t, repo.created)
+			assert.Equal(t, int64(9), repo.created.ClientID, "the flow's client replaces the identity client")
+			assert.Equal(t, int64(3), *repo.created.RegistrationFlowID)
+			require.NoError(t, mock.ExpectationsWereMet())
+		})
+	}
+}
+
+// DAT-004: the callback must match one of the client's live redirect URIs; the
+// client domain decides, inside the invite's transaction.
+func TestInviteService_SendInvite_CallbackURL(t *testing.T) {
 	callback := "https://old-partner.example/cb"
+	cases := map[string]struct {
+		mismatch, matchErr error
+		want               string
+	}{
+		"no match":   {mismatch: errors.New("redirect_uri does not match"), want: "invalid callback URL: redirect_uri does not match"},
+		"read error": {matchErr: assert.AnError, want: assert.AnError.Error()},
+		"match":      {want: "failed to resolve invite tenant"},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			db, mock := newMockGormDB(t)
+			mock.ExpectBegin()
+			if name == "match" {
+				mock.ExpectCommit()
+			} else {
+				mock.ExpectRollback()
+			}
+			clients := activeIdentityClients()
+			clients.db, clients.mismatch, clients.matchErr = db, tc.mismatch, tc.matchErr
+			repo := &capturingInviteRepo{}
+			svc := &inviteService{audit: noopAudit(t), db: db, inviteRepo: repo, clients: clients,
+				tenants: fakeTenants{}}
 
-	t.Run("deleted URI no longer validates", func(t *testing.T) {
-		db, mock := newMockGormDB(t)
-		mock.ExpectBegin()
-		mock.ExpectQuery(uriQuery).
-			WithArgs(int64(5), shared.ClientURITypeRedirect).
-			WillReturnRows(sqlmock.NewRows([]string{"uri", "type", "deleted_at"}))
-		mock.ExpectRollback()
-		repo := &capturingInviteRepo{}
-		svc := &inviteService{audit: noopAudit(t), db: db, inviteRepo: repo,
-			clientRepo: activeIdentityClientRepo{tenantID: 7}, registrationFlowRepo: noopRegistrationFlowRepo{}}
+			_, err := svc.SendInvite(context.Background(), 7, "ada@example.com", 2, nil, &callback)
 
-		_, err := svc.SendInvite(context.Background(), 7, "ada@example.com", 2, nil, &callback)
-
-		var vErr *apperror.ValidationError
-		require.ErrorAs(t, err, &vErr)
-		assert.Contains(t, err.Error(), "invalid callback URL")
-		assert.Nil(t, repo.created, "no invite may be created")
-		require.NoError(t, mock.ExpectationsWereMet())
-	})
-
-	t.Run("live URI validates", func(t *testing.T) {
-		db, mock := newMockGormDB(t)
-		mock.ExpectBegin()
-		mock.ExpectQuery(uriQuery).
-			WithArgs(int64(5), shared.ClientURITypeRedirect).
-			WillReturnRows(sqlmock.NewRows([]string{"uri", "type", "deleted_at"}).
-				AddRow(callback, shared.ClientURITypeRedirect, nil))
-		mock.ExpectCommit()
-		// The post-commit tenant lookup is where this test stops.
-		mock.ExpectQuery(`SELECT "name","is_system"`).WillReturnError(assert.AnError)
-		repo := &capturingInviteRepo{}
-		svc := &inviteService{audit: noopAudit(t), db: db, inviteRepo: repo,
-			clientRepo: activeIdentityClientRepo{tenantID: 7}, registrationFlowRepo: noopRegistrationFlowRepo{}}
-
-		_, err := svc.SendInvite(context.Background(), 7, "ada@example.com", 2, nil, &callback)
-
-		require.ErrorIs(t, err, assert.AnError)
-		require.NotNil(t, repo.created)
-		assert.Equal(t, callback, *repo.created.CallbackURL)
-		require.NoError(t, mock.ExpectationsWereMet())
-	})
+			require.ErrorContains(t, err, tc.want)
+			assert.Equal(t, []string{"7/5/" + callback}, clients.matched)
+			assert.Equal(t, []bool{true, true}, clients.inTx)
+			if name == "no match" {
+				var vErr *apperror.ValidationError
+				require.ErrorAs(t, err, &vErr)
+			}
+			if name == "match" {
+				require.NotNil(t, repo.created)
+				assert.Equal(t, callback, *repo.created.CallbackURL)
+			} else {
+				assert.Nil(t, repo.created, "no invite may be created")
+			}
+			require.NoError(t, mock.ExpectationsWereMet())
+		})
+	}
 }
 
-type activeFlowRepo struct{ RegistrationFlowRepository }
+// A resent invite with a registration flow links to the flow's client; a
+// client the client domain no longer answers for is an internal error.
+func TestInviteService_ResendInvite_FlowClient(t *testing.T) {
+	flowID := int64(3)
+	cases := map[string]struct {
+		clients *fakeClients
+		want    string
+	}{
+		"flow client":       {&fakeClients{refs: map[int64]*shared.ClientRef{9: {ClientID: 9, Identifier: "flow-client"}}}, "failed to send invite email"},
+		"gone":              {&fakeClients{refs: map[int64]*shared.ClientRef{}}, "failed to resolve invite client"},
+		"no identifier":     {&fakeClients{refs: map[int64]*shared.ClientRef{9: {ClientID: 9}}}, "failed to resolve invite client"},
+		"tenant unresolved": {&fakeClients{refs: map[int64]*shared.ClientRef{9: {ClientID: 9, Identifier: "flow-client"}}}, "failed to resolve invite tenant"},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			repo := &stubInviteRepo{invite: &Invite{InviteUUID: uuid.New(), TenantID: 7, ClientID: 9,
+				RegistrationFlowID: &flowID, Status: shared.StatusPending, InvitedEmail: "ada@example.com"}}
+			tenants := fakeTenants{name: "acme"}
+			if name == "tenant unresolved" {
+				tenants = fakeTenants{}
+			}
+			svc := &inviteService{audit: noopAudit(t), inviteRepo: repo, clients: tc.clients,
+				tenants: tenants, emailTemplateRepo: failingTemplates{}}
 
-func (activeFlowRepo) FindByUUIDAndTenantID(_ context.Context, _ uuid.UUID, tenantID int64, _ ...string) (*RegistrationFlow, error) {
-	return &RegistrationFlow{RegistrationFlowID: 3, TenantID: tenantID, Status: shared.StatusActive}, nil
+			_, err := svc.ResendInvite(context.Background(), repo.invite.InviteUUID, 7)
+
+			require.ErrorContains(t, err, tc.want)
+			assert.True(t, repo.resetCalled)
+		})
+	}
 }
 
-// DAT-004: a registration flow whose client was soft-deleted must not hand the
-// invite that client, or its redirect URIs would validate the callback.
-func TestInviteService_SendInvite_RefusesDeletedFlowClient(t *testing.T) {
-	db, mock := newMockGormDB(t)
-	mock.ExpectBegin()
-	mock.ExpectQuery(`SELECT client_id FROM "registration_flows"`).
-		WillReturnRows(sqlmock.NewRows([]string{"client_id"}).AddRow(int64(9)))
-	mock.ExpectQuery(`SELECT tenant_id FROM "clients" WHERE client_id = \$1 AND deleted_at IS NULL`).
-		WithArgs(int64(9)).
-		WillReturnRows(sqlmock.NewRows([]string{"tenant_id"}))
-	mock.ExpectRollback()
-	repo := &capturingInviteRepo{}
-	svc := &inviteService{audit: noopAudit(t), db: db, inviteRepo: repo,
-		clientRepo: activeIdentityClientRepo{tenantID: 7}, registrationFlowRepo: activeFlowRepo{}}
-	flowUUID := uuid.NewString()
+// Without a flow, resend links to the tenant's identity client.
+func TestInviteService_ResendInvite_IdentityClient(t *testing.T) {
+	repo := &stubInviteRepo{invite: &Invite{InviteUUID: uuid.New(), TenantID: 7, Status: shared.StatusPending, InvitedEmail: "ada@example.com"}}
+	svc := &inviteService{audit: noopAudit(t), inviteRepo: repo, clients: activeIdentityClients(),
+		tenants: fakeTenants{name: "acme"}, emailTemplateRepo: failingTemplates{}}
 
-	_, err := svc.SendInvite(context.Background(), 7, "ada@example.com", 2, &flowUUID, nil)
+	_, err := svc.ResendInvite(context.Background(), repo.invite.InviteUUID, 7)
 
-	require.ErrorContains(t, err, "registration flow client")
-	assert.Nil(t, repo.created)
-	require.NoError(t, mock.ExpectationsWereMet())
+	require.ErrorContains(t, err, "failed to send invite email")
 }

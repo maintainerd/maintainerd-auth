@@ -10,7 +10,6 @@ import (
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/branding"
-	clientpkg "github.com/maintainerd/maintainerd-auth/internal/client"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
@@ -60,26 +59,30 @@ type InviteService interface {
 }
 
 type inviteService struct {
-	db                   *gorm.DB
-	inviteRepo           InviteRepository
-	clientRepo           ClientRepository
-	emailTemplateRepo    branding.EmailTemplateRepository
-	registrationFlowRepo RegistrationFlowRepository
-	ttl                  time.Duration
-	audit                *auditlog.Recorder
+	db                *gorm.DB
+	inviteRepo        InviteRepository
+	clients           ClientReader
+	emailTemplateRepo branding.EmailTemplateRepository
+	registrationFlows RegistrationFlowReader
+	roles             RoleHolder
+	tenants           TenantSlugReader
+	ttl               time.Duration
+	audit             *auditlog.Recorder
 }
 
 // InviteServiceDeps are the invite service's collaborators. TTL is the
 // invitation lifetime (INVITE_TTL_HOURS, read once by config); zero or less
 // means 72 h. Audit is required.
 type InviteServiceDeps struct {
-	DB                   *gorm.DB
-	InviteRepo           InviteRepository
-	ClientRepo           ClientRepository
-	EmailTemplateRepo    branding.EmailTemplateRepository
-	RegistrationFlowRepo RegistrationFlowRepository
-	TTL                  time.Duration
-	Audit                *auditlog.Recorder
+	DB                *gorm.DB
+	InviteRepo        InviteRepository
+	Clients           ClientReader
+	EmailTemplateRepo branding.EmailTemplateRepository
+	RegistrationFlows RegistrationFlowReader
+	Roles             RoleHolder
+	Tenants           TenantSlugReader
+	TTL               time.Duration
+	Audit             *auditlog.Recorder
 }
 
 // NewInviteService builds the invite service.
@@ -88,13 +91,15 @@ func NewInviteService(d InviteServiceDeps) (InviteService, error) {
 		return nil, errors.New("invite: invite service needs an audit recorder")
 	}
 	return &inviteService{
-		db:                   d.DB,
-		inviteRepo:           d.InviteRepo,
-		clientRepo:           d.ClientRepo,
-		emailTemplateRepo:    d.EmailTemplateRepo,
-		registrationFlowRepo: d.RegistrationFlowRepo,
-		ttl:                  d.TTL,
-		audit:                d.Audit,
+		db:                d.DB,
+		inviteRepo:        d.InviteRepo,
+		clients:           d.Clients,
+		emailTemplateRepo: d.EmailTemplateRepo,
+		registrationFlows: d.RegistrationFlows,
+		roles:             d.Roles,
+		tenants:           d.Tenants,
+		ttl:               d.TTL,
+		audit:             d.Audit,
 	}, nil
 }
 
@@ -145,24 +150,22 @@ func (s *inviteService) send(
 	var inviteToken string
 
 	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
-		tx := database.Conn(txCtx, s.db)
-
 		// Resolve the *initiating* tenant's system identity client. The invite
 		// email links to the identity app, and the tenant subdomain the link
 		// points to is derived from this tenant below — so a regular tenant's
 		// invite correctly lands on {tenant}.identity..., and the system tenant on
 		// the bare host.
-		Client, err := s.clientRepo.FindSystemIdentityByTenantID(txCtx, tenantID)
+		identityClient, err := s.clients.SystemIdentityClient(txCtx, tenantID)
 		if err != nil {
 			return err
 		}
-		if Client == nil ||
-			Client.Status != shared.StatusActive ||
-			Client.Identifier == nil || *Client.Identifier == "" ||
-			Client.TenantID != tenantID {
+		if identityClient == nil ||
+			identityClient.Status != shared.StatusActive ||
+			identityClient.Identifier == "" ||
+			identityClient.TenantID != tenantID {
 			return apperror.NewValidation("no active system identity client for this tenant")
 		}
-		clientIdentifier = *Client.Identifier
+		clientIdentifier = identityClient.Identifier
 
 		inviteToken, err = crypto.GenerateIdentifier(32)
 		if err != nil {
@@ -174,7 +177,7 @@ func (s *inviteService) send(
 		// just long enough to build the emailed link below.
 		invite = &Invite{
 			TenantID:        tenantID,
-			ClientID:        Client.ClientID,
+			ClientID:        identityClient.ClientID,
 			InvitedEmail:    email,
 			MemberRole:      memberRole,
 			InvitedByUserID: &userID,
@@ -188,7 +191,7 @@ func (s *inviteService) send(
 			if err != nil {
 				return apperror.NewValidation("invalid registration flow UUID")
 			}
-			registrationFlow, err := s.registrationFlowRepo.FindByUUIDAndTenantID(txCtx, registrationFlowUUIDParsed, tenantID)
+			registrationFlow, err := s.registrationFlows.InviteFlow(txCtx, registrationFlowUUIDParsed, tenantID)
 			if err != nil || registrationFlow == nil {
 				return apperror.NewNotFoundWithReason("registration flow not found")
 			}
@@ -197,58 +200,42 @@ func (s *inviteService) send(
 			}
 			invite.RegistrationFlowID = &registrationFlow.RegistrationFlowID
 
-			// Use the flow's client for callback/branding resolution.
-			var flowClientID int64
-			if err := tx.Table("registration_flows").
-				Select("client_id").
-				Where("registration_flow_id = ?", registrationFlow.RegistrationFlowID).
-				Scan(&flowClientID).Error; err == nil && flowClientID > 0 {
-				var flowClientTenantID int64
-				if err := tx.Table("clients").
-					Select("tenant_id").
-					Where("client_id = ? AND deleted_at IS NULL", flowClientID).
-					Scan(&flowClientTenantID).Error; err != nil || flowClientTenantID != invite.TenantID {
-					return apperror.NewNotFound("registration flow client")
-				}
-				invite.ClientID = flowClientID
-				var flowClientIdentifier string
-				if err := tx.Table("clients").
-					Select("identifier").
-					Where("client_id = ?", flowClientID).
-					Scan(&flowClientIdentifier).Error; err == nil && flowClientIdentifier != "" {
-					clientIdentifier = flowClientIdentifier
-				}
+			// Use the flow's client for callback/branding resolution. A deleted
+			// client is a miss (DAT-004).
+			flowClient, err := s.clients.ClientRef(txCtx, registrationFlow.ClientID)
+			if err != nil || flowClient == nil || flowClient.TenantID != invite.TenantID {
+				return apperror.NewNotFound("registration flow client")
+			}
+			invite.ClientID = flowClient.ClientID
+			if flowClient.Identifier != "" {
+				clientIdentifier = flowClient.Identifier
 			}
 		}
 
 		if invite.RegistrationFlowID != nil {
 			registrationFlowID := *invite.RegistrationFlowID
-			var flowRoleIDs []int64
-			if err := tx.Table("registration_flow_roles").
-				Where("registration_flow_id = ?", registrationFlowID).
-				Pluck("role_id", &flowRoleIDs).Error; err != nil {
+			flowRoleIDs, err := s.registrationFlows.FlowRoleIDs(txCtx, registrationFlowID)
+			if err != nil {
 				return err
 			}
 			for _, roleID := range flowRoleIDs {
-				var hasRole int64
-				if err := tx.Table("user_roles").
-					Where("user_id = ? AND role_id = ?", userID, roleID).
-					Count(&hasRole).Error; err != nil {
+				held, err := s.roles.HoldsRole(txCtx, userID, roleID)
+				if err != nil {
 					return err
 				}
-				if hasRole == 0 {
+				if !held {
 					return apperror.NewValidation("you cannot grant roles you do not possess")
 				}
 			}
 		}
 
 		if callbackURL != nil && *callbackURL != "" {
-			var uris []clientURI
-			if err := tx.Where("client_id = ? AND type = ?", invite.ClientID, shared.ClientURITypeRedirect).Find(&uris).Error; err != nil {
+			mismatch, err := s.clients.MatchRedirectURI(txCtx, invite.TenantID, invite.ClientID, *callbackURL)
+			if err != nil {
 				return err
 			}
-			if err := validateCallbackURL(callbackURL, uris); err != nil {
-				return apperror.NewValidation("invalid callback URL: " + err.Error())
+			if mismatch != nil {
+				return apperror.NewValidation("invalid callback URL: " + mismatch.Error())
 			}
 			invite.CallbackURL = callbackURL
 		}
@@ -281,9 +268,9 @@ func (s *inviteService) send(
 	}
 	// Resolve the invite tenant — its name is the DNS slug for the per-tenant
 	// identity subdomain the invite email links to.
-	var inviteTenant TenantRecord
-	if err := s.db.Select("name", "is_system").Where("tenant_id = ?", invite.TenantID).First(&inviteTenant).Error; err != nil || inviteTenant.Name == "" {
-		return nil, apperror.NewInternal("failed to resolve invite tenant", err)
+	tenantName, tenantIsSystem, err := s.inviteTenant(ctx, invite.TenantID)
+	if err != nil {
+		return nil, err
 	}
 	apiBaseURL := config.AppPrivateHostname + "/register/invite"
 	signedAPIURL, err := signedurl.GenerateSignedURL(signedurl.PurposeInvite, apiBaseURL, params, s.inviteTTL())
@@ -291,7 +278,7 @@ func (s *inviteService) send(
 		return nil, apperror.NewInternal("failed to generate signed invite URL", err)
 	}
 
-	frontendBaseURL := shared.FrontendURL(shared.FrontendSurfaceIdentity, inviteTenant.Name, inviteTenant.IsSystem, "/register/invite")
+	frontendBaseURL := shared.FrontendURL(shared.FrontendSurfaceIdentity, tenantName, tenantIsSystem, "/register/invite")
 	inviteURL, err := signedurl.ConvertToFrontendURL(signedAPIURL, frontendBaseURL)
 	if err != nil {
 		return nil, apperror.NewInternal("failed to convert invite URL", err)
@@ -368,29 +355,31 @@ func (s *inviteService) resendInvite(ctx context.Context, inviteUUID uuid.UUID, 
 	// tenant's system identity client.
 	var clientIdentifier string
 	if existing.RegistrationFlowID != nil {
-		if err := s.db.Model(&Client{}).Select("identifier").Where("client_id = ?", existing.ClientID).Scan(&clientIdentifier).Error; err != nil || clientIdentifier == "" {
+		c, err := s.clients.ClientRef(ctx, existing.ClientID)
+		if err != nil || c == nil || c.Identifier == "" {
 			return nil, apperror.NewInternal("failed to resolve invite client", err)
 		}
+		clientIdentifier = c.Identifier
 	} else {
-		c, err := s.clientRepo.FindSystemIdentityByTenantID(ctx, existing.TenantID)
+		c, err := s.clients.SystemIdentityClient(ctx, existing.TenantID)
 		if err != nil {
 			return nil, err
 		}
-		if c == nil || c.Identifier == nil || *c.Identifier == "" {
+		if c == nil || c.Identifier == "" {
 			return nil, apperror.NewValidation("no active system identity client for this tenant")
 		}
-		clientIdentifier = *c.Identifier
+		clientIdentifier = c.Identifier
 	}
 	params["client_id"] = clientIdentifier
 	if existing.CallbackURL != nil && *existing.CallbackURL != "" {
 		params["callback_url"] = *existing.CallbackURL
 	}
 
-	var inviteTenant TenantRecord
-	if err := s.db.Select("name", "is_system").Where("tenant_id = ?", existing.TenantID).First(&inviteTenant).Error; err != nil || inviteTenant.Name == "" {
-		return nil, apperror.NewInternal("failed to resolve invite tenant", err)
+	tenantName, tenantIsSystem, err := s.inviteTenant(ctx, existing.TenantID)
+	if err != nil {
+		return nil, err
 	}
-	frontendBaseURL := shared.FrontendURL(shared.FrontendSurfaceIdentity, inviteTenant.Name, inviteTenant.IsSystem, "/register/invite")
+	frontendBaseURL := shared.FrontendURL(shared.FrontendSurfaceIdentity, tenantName, tenantIsSystem, "/register/invite")
 	apiBaseURL := config.AppPrivateHostname + "/register/invite"
 	signedAPIURL, err := signedurl.GenerateSignedURL(signedurl.PurposeInvite, apiBaseURL, params, s.inviteTTL())
 	if err != nil {
@@ -538,22 +527,12 @@ func (s *inviteService) GetByToken(ctx context.Context, inviteToken string) (*In
 	return invite, nil
 }
 
-// clientURI reads client_uris (GORM's name for it; arch rule R4 forbids a
-// second TableName on the table). Its rows are soft-deleted: without DeletedAt
-// a removed redirect URI still validates an invite callback URL (DAT-004).
-type clientURI struct {
-	URI       string
-	Type      string
-	DeletedAt gorm.DeletedAt `gorm:"column:deleted_at"`
-}
-
-func validateCallbackURL(callbackURL *string, uris []clientURI) error {
-	if callbackURL == nil || *callbackURL == "" {
-		return nil
+// inviteTenant names the invite's tenant: its name is the DNS slug of the
+// per-tenant identity subdomain the invite email links to.
+func (s *inviteService) inviteTenant(ctx context.Context, tenantID int64) (name string, isSystem bool, err error) {
+	name, isSystem, err = s.tenants.TenantSlug(ctx, tenantID)
+	if err != nil || name == "" {
+		return "", false, apperror.NewInternal("failed to resolve invite tenant", err)
 	}
-	matches := make([]clientpkg.RedirectURIMatch, len(uris))
-	for i, u := range uris {
-		matches[i] = clientpkg.RedirectURIMatch{URI: u.URI, Type: u.Type}
-	}
-	return clientpkg.MatchClientRedirectURI(matches, *callbackURL)
+	return name, isSystem, nil
 }

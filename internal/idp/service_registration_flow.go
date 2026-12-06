@@ -121,6 +121,10 @@ type RegistrationFlowService interface {
 	// in tenantID when a self-service signup link may select it: active and
 	// not a system flow (those are invite-only). ok is false otherwise.
 	SignupFlowID(ctx context.Context, clientID, tenantID int64, name string) (id int64, ok bool, err error)
+	// InviteFlow returns the tenant's live flow with this uuid, or nil.
+	InviteFlow(ctx context.Context, registrationFlowUUID uuid.UUID, tenantID int64) (*shared.RegistrationFlowRef, error)
+	// FlowRoleIDs returns the ids of the roles the flow grants.
+	FlowRoleIDs(ctx context.Context, registrationFlowID int64) ([]int64, error)
 }
 
 type registrationFlowService struct {
@@ -913,4 +917,18 @@ func (s *registrationFlowService) SignupFlowID(ctx context.Context, clientID, te
 		return 0, false, nil
 	}
 	return flow.RegistrationFlowID, true, nil
+}
+
+// InviteFlow implements RegistrationFlowService.
+func (s *registrationFlowService) InviteFlow(ctx context.Context, registrationFlowUUID uuid.UUID, tenantID int64) (*shared.RegistrationFlowRef, error) {
+	flow, err := s.registrationFlowRepo.FindByUUIDAndTenantID(ctx, registrationFlowUUID, tenantID)
+	if err != nil || flow == nil {
+		return nil, err
+	}
+	return &shared.RegistrationFlowRef{RegistrationFlowID: flow.RegistrationFlowID, ClientID: flow.ClientID, Status: flow.Status}, nil
+}
+
+// FlowRoleIDs implements RegistrationFlowService.
+func (s *registrationFlowService) FlowRoleIDs(ctx context.Context, registrationFlowID int64) ([]int64, error) {
+	return s.registrationFlowRoleRepo.FindRoleIDsByRegistrationFlowID(ctx, registrationFlowID)
 }

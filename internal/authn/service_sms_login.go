@@ -207,9 +207,6 @@ func (s *smsLoginService) VerifyOTP(ctx context.Context, phone, otp string, clie
 	var verifyKey string
 
 	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
-		tx := database.Conn(txCtx, s.db)
-		txSmsOtpRepo := s.smsOtpRepo.WithTx(tx)
-
 		var txErr error
 		client, txErr = resolveClientForContext(txCtx, s.tenants, s.clientRepo, clientID, tenantID)
 		if txErr != nil || client == nil ||
@@ -239,7 +236,7 @@ func (s *smsLoginService) VerifyOTP(ctx context.Context, phone, otp string, clie
 		}
 
 		// Find a valid (unused, not expired) OTP for this phone.
-		otpRecord, txErr := txSmsOtpRepo.FindValid(ctx, user.UserID, smsLoginOTPChannel, phone)
+		otpRecord, txErr := s.smsOtpRepo.FindValid(txCtx, user.UserID, smsLoginOTPChannel, phone)
 		if txErr != nil {
 			return apperror.NewInternal("failed to look up OTP", txErr)
 		}
@@ -257,7 +254,7 @@ func (s *smsLoginService) VerifyOTP(ctx context.Context, phone, otp string, clie
 		}
 
 		// Mark OTP as used (single-use).
-		if txErr := txSmsOtpRepo.MarkUsed(ctx, otpRecord.UserOTPID); txErr != nil {
+		if txErr := s.smsOtpRepo.MarkUsed(txCtx, otpRecord.UserOTPID); txErr != nil {
 			if errors.Is(txErr, notifier.ErrOTPAlreadyUsed) {
 				return apperror.NewUnauthorized("invalid or expired OTP")
 			}

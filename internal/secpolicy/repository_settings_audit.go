@@ -21,7 +21,6 @@ type SecuritySettingsAuditRepositoryGetFilter struct {
 
 type SecuritySettingsAuditRepository interface {
 	BaseRepositoryMethods[SecuritySettingsAudit]
-	WithTx(tx *gorm.DB) SecuritySettingsAuditRepository
 	FindBySecuritySettingID(ctx context.Context, securitySettingID int64) ([]SecuritySettingsAudit, error)
 	FindByTenantID(ctx context.Context, tenantID int64) ([]SecuritySettingsAudit, error)
 	FindPaginated(ctx context.Context, filter SecuritySettingsAuditRepositoryGetFilter) (*PaginationResult[SecuritySettingsAudit], error)
@@ -37,15 +36,9 @@ func NewSecuritySettingsAuditRepository(db *gorm.DB) SecuritySettingsAuditReposi
 	}
 }
 
-func (r *securitySettingsAuditRepository) WithTx(tx *gorm.DB) SecuritySettingsAuditRepository {
-	return &securitySettingsAuditRepository{
-		BaseRepository: r.BaseRepository.WithTx(tx),
-	}
-}
-
 func (r *securitySettingsAuditRepository) FindBySecuritySettingID(ctx context.Context, securitySettingID int64) ([]SecuritySettingsAudit, error) {
 	var audits []SecuritySettingsAudit
-	err := r.DB().WithContext(ctx).Where("security_setting_id = ?", securitySettingID).Order("created_at DESC").Find(&audits).Error
+	err := r.Conn(ctx).Where("security_setting_id = ?", securitySettingID).Order("created_at DESC").Find(&audits).Error
 	if err != nil {
 		return nil, err
 	}
@@ -54,7 +47,7 @@ func (r *securitySettingsAuditRepository) FindBySecuritySettingID(ctx context.Co
 
 func (r *securitySettingsAuditRepository) FindByTenantID(ctx context.Context, tenantID int64) ([]SecuritySettingsAudit, error) {
 	var audits []SecuritySettingsAudit
-	err := r.DB().WithContext(ctx).Scopes(database.TenantScope(tenantID)).Order("created_at DESC").Find(&audits).Error
+	err := r.Conn(ctx).Scopes(database.TenantScope(tenantID)).Order("created_at DESC").Find(&audits).Error
 	if err != nil {
 		return nil, err
 	}
@@ -66,7 +59,7 @@ func (r *securitySettingsAuditRepository) FindPaginated(ctx context.Context, fil
 		return nil, fmt.Errorf("tenant_id is required")
 	}
 
-	query := r.DB().WithContext(ctx).Model(&SecuritySettingsAudit{})
+	query := r.Conn(ctx).Model(&SecuritySettingsAudit{})
 
 	if filter.TenantID != nil {
 		query = query.Scopes(database.TenantScope(*filter.TenantID))

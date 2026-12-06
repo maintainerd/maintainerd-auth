@@ -14,7 +14,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/authctx"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/stretchr/testify/require"
-	"gorm.io/gorm"
 )
 
 // ---------------------------------------------------------------------------
@@ -60,7 +59,6 @@ type mockEmailConfigRepo struct {
 	createOrUpdateFn func(*EmailConfig) (*EmailConfig, error)
 }
 
-func (m *mockEmailConfigRepo) WithTx(_ *gorm.DB) EmailConfigRepository { return m }
 func (m *mockEmailConfigRepo) FindByTenantID(_ context.Context, tenantID int64) (*EmailConfig, error) {
 	if m.findByTenantIDFn != nil {
 		return m.findByTenantIDFn(tenantID)
@@ -99,7 +97,6 @@ type mockSMSConfigRepo struct {
 	createOrUpdateFn func(*SMSConfig) (*SMSConfig, error)
 }
 
-func (m *mockSMSConfigRepo) WithTx(_ *gorm.DB) SMSConfigRepository { return m }
 func (m *mockSMSConfigRepo) FindByTenantID(_ context.Context, tenantID int64) (*SMSConfig, error) {
 	if m.findByTenantIDFn != nil {
 		return m.findByTenantIDFn(tenantID)

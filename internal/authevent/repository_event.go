@@ -41,7 +41,6 @@ type AuthEventRepository interface {
 	UpdateByID(ctx context.Context, id any, updatedData any) (*AuthEvent, error)
 	DeleteByUUID(ctx context.Context, uuid any) error
 	DeleteByID(ctx context.Context, id any) error
-	WithTx(tx *gorm.DB) AuthEventRepository
 	FindPaginated(ctx context.Context, filter AuthEventRepositoryGetFilter) (*PaginationResult[AuthEvent], error)
 	FindByUUIDAndTenantID(ctx context.Context, uuid string, tenantID int64) (*AuthEvent, error)
 	FindByDateRange(ctx context.Context, tenantID int64, from, to time.Time) ([]AuthEvent, error)
@@ -58,13 +57,6 @@ type authEventRepository struct {
 func NewAuthEventRepository(db *gorm.DB) AuthEventRepository {
 	return &authEventRepository{
 		BaseRepository: database.NewBaseRepository[AuthEvent](db, "auth_event_uuid", "auth_event_id"),
-	}
-}
-
-// WithTx returns a copy of the repository bound to the given transaction.
-func (r *authEventRepository) WithTx(tx *gorm.DB) AuthEventRepository {
-	return &authEventRepository{
-		BaseRepository: r.BaseRepository.WithTx(tx),
 	}
 }
 
@@ -94,7 +86,7 @@ func (r *authEventRepository) FindPaginated(ctx context.Context, filter AuthEven
 		return nil, fmt.Errorf("tenant_id is required")
 	}
 
-	query := r.DB().WithContext(ctx).Model(&AuthEvent{})
+	query := r.Conn(ctx).Model(&AuthEvent{})
 
 	if filter.TenantID != nil {
 		query = query.Scopes(database.TenantScope(*filter.TenantID))
@@ -175,7 +167,7 @@ func (r *authEventRepository) FindPaginated(ctx context.Context, filter AuthEven
 // FindByUUIDAndTenantID retrieves a single auth event by UUID scoped to a tenant.
 func (r *authEventRepository) FindByUUIDAndTenantID(ctx context.Context, uuid string, tenantID int64) (*AuthEvent, error) {
 	var event AuthEvent
-	err := r.DB().WithContext(ctx).
+	err := r.Conn(ctx).
 		Where("auth_event_uuid = ?", uuid).Scopes(database.TenantScope(tenantID)).
 		First(&event).Error
 	if err != nil {
@@ -190,7 +182,7 @@ func (r *authEventRepository) FindByUUIDAndTenantID(ctx context.Context, uuid st
 // FindByDateRange returns all auth events within the given time range for a tenant.
 func (r *authEventRepository) FindByDateRange(ctx context.Context, tenantID int64, from, to time.Time) ([]AuthEvent, error) {
 	var events []AuthEvent
-	err := r.DB().WithContext(ctx).
+	err := r.Conn(ctx).
 		Where("created_at BETWEEN ? AND ?", from, to).Scopes(database.TenantScope(tenantID)).
 		Order("created_at DESC").
 		Find(&events).Error
@@ -200,7 +192,7 @@ func (r *authEventRepository) FindByDateRange(ctx context.Context, tenantID int6
 // DeleteOlderThan removes auth events older than the cutoff and returns the count deleted.
 func (r *authEventRepository) DeleteOlderThan(ctx context.Context, cutoff time.Time) (int64, error) {
 	var rowsAffected int64
-	err := r.DB().WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+	err := r.Conn(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := allowAuthEventDelete(tx, "retention"); err != nil {
 			return err
 		}
@@ -224,7 +216,7 @@ func (r *authEventRepository) DeleteExpiredByAuditConfig(ctx context.Context, no
 	var total int64
 	for {
 		var n int64
-		err := r.DB().WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		err := r.Conn(ctx).Transaction(func(tx *gorm.DB) error {
 			if err := allowAuthEventDelete(tx, "retention"); err != nil {
 				return err
 			}
@@ -261,7 +253,7 @@ func allowAuthEventDelete(tx *gorm.DB, reason string) error {
 // CountByEventType returns the number of events matching the event type within a tenant.
 func (r *authEventRepository) CountByEventType(ctx context.Context, eventType string, tenantID int64) (int64, error) {
 	var count int64
-	err := r.DB().WithContext(ctx).
+	err := r.Conn(ctx).
 		Model(&AuthEvent{}).
 		Where("event_type = ?", eventType).Scopes(database.TenantScope(tenantID)).
 		Count(&count).Error

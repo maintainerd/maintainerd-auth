@@ -12,7 +12,6 @@ import (
 // entity.
 type EmailConfigRepository interface {
 	BaseRepositoryMethods[EmailConfig]
-	WithTx(tx *gorm.DB) EmailConfigRepository
 	FindByTenantID(ctx context.Context, tenantID int64) (*EmailConfig, error)
 }
 
@@ -28,18 +27,11 @@ func NewEmailConfigRepository(db *gorm.DB) EmailConfigRepository {
 	}
 }
 
-// WithTx returns a copy of the repository bound to the supplied transaction.
-func (r *emailConfigRepository) WithTx(tx *gorm.DB) EmailConfigRepository {
-	return &emailConfigRepository{
-		BaseRepository: r.BaseRepository.WithTx(tx),
-	}
-}
-
 // FindByTenantID retrieves the single email_config record for a tenant.
 // Returns nil, nil when no record exists.
 func (r *emailConfigRepository) FindByTenantID(ctx context.Context, tenantID int64) (*EmailConfig, error) {
 	var config EmailConfig
-	err := r.DB().WithContext(ctx).Scopes(database.TenantScope(tenantID)).First(&config).Error
+	err := r.Conn(ctx).Scopes(database.TenantScope(tenantID)).First(&config).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, nil

@@ -137,7 +137,6 @@ type mockIPRestrictionRuleRepo struct {
 	deleteByUUIDFn            func(any) error
 }
 
-func (m *mockIPRestrictionRuleRepo) WithTx(_ *gorm.DB) IPRestrictionRuleRepository { return m }
 func (m *mockIPRestrictionRuleRepo) FindByUUID(_ context.Context, id any, p ...string) (*IPRestrictionRule, error) {
 	if m.findByUUIDFn != nil {
 		return m.findByUUIDFn(id, p...)
@@ -202,7 +201,6 @@ type mockSecuritySettingRepo struct {
 	calls              []string // "lock" / "find", in call order
 }
 
-func (m *mockSecuritySettingRepo) WithTx(_ *gorm.DB) SecuritySettingRepository { return m }
 func (m *mockSecuritySettingRepo) FindByUUID(_ context.Context, id any, p ...string) (*SecuritySetting, error) {
 	if m.findByUUIDFn != nil {
 		return m.findByUUIDFn(id, p...)
@@ -262,9 +260,6 @@ type mockSecuritySettingsAuditRepo struct {
 	findPaginatedFn           func(SecuritySettingsAuditRepositoryGetFilter) (*PaginationResult[SecuritySettingsAudit], error)
 }
 
-func (m *mockSecuritySettingsAuditRepo) WithTx(_ *gorm.DB) SecuritySettingsAuditRepository {
-	return m
-}
 func (m *mockSecuritySettingsAuditRepo) Create(_ context.Context, e *SecuritySettingsAudit) (*SecuritySettingsAudit, error) {
 	if m.createFn != nil {
 		return m.createFn(e)

@@ -13,7 +13,6 @@ import (
 // account_link_requests entity.
 type AccountLinkRequestRepository interface {
 	BaseRepositoryMethods[AccountLinkRequest]
-	WithTx(tx *gorm.DB) AccountLinkRequestRepository
 	// FindByToken looks up a single request by its confirmation_token regardless
 	// of status (used by the confirm handler + Initiate collision check).
 	FindByToken(ctx context.Context, token string) (*AccountLinkRequest, error)
@@ -52,14 +51,9 @@ func NewAccountLinkRequestRepository(db *gorm.DB) AccountLinkRequestRepository {
 	}
 }
 
-// WithTx returns a copy of the repository bound to the supplied transaction.
-func (r *accountLinkRequestRepository) WithTx(tx *gorm.DB) AccountLinkRequestRepository {
-	return &accountLinkRequestRepository{BaseRepository: r.BaseRepository.WithTx(tx)}
-}
-
 func (r *accountLinkRequestRepository) FindByToken(ctx context.Context, token string) (*AccountLinkRequest, error) {
 	var req AccountLinkRequest
-	err := r.DB().WithContext(ctx).Where("confirmation_token = ?", hashUserBearerToken(token)).First(&req).Error
+	err := r.Conn(ctx).Where("confirmation_token = ?", hashUserBearerToken(token)).First(&req).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, nil
@@ -70,7 +64,7 @@ func (r *accountLinkRequestRepository) FindByToken(ctx context.Context, token st
 }
 
 func (r *accountLinkRequestRepository) ExpireStale(ctx context.Context, now time.Time) (int64, error) {
-	result := r.DB().WithContext(ctx).Model(&AccountLinkRequest{}).
+	result := r.Conn(ctx).Model(&AccountLinkRequest{}).
 		Where("status = ? AND expires_at < ?", "pending", now).
 		Update("status", "expired")
 	return result.RowsAffected, result.Error
@@ -81,25 +75,25 @@ func (r *accountLinkRequestRepository) ExpireStale(ctx context.Context, now time
 const ExpiredLinkRequestRetention = 7 * 24 * time.Hour
 
 func (r *accountLinkRequestRepository) DeleteExpired(ctx context.Context, before time.Time) (int64, error) {
-	return database.DeleteInBatches(r.DB().WithContext(ctx), &AccountLinkRequest{}, "account_link_request_id", database.CleanupBatchSize,
+	return database.DeleteInBatches(r.Conn(ctx), &AccountLinkRequest{}, "account_link_request_id", database.CleanupBatchSize,
 		"expires_at < ?", before)
 }
 
 func (r *accountLinkRequestRepository) MarkConfirmed(ctx context.Context, id int64, at time.Time) (int64, error) {
-	res := r.DB().WithContext(ctx).Model(&AccountLinkRequest{}).
+	res := r.Conn(ctx).Model(&AccountLinkRequest{}).
 		Where("account_link_request_id = ? AND status = ?", id, "pending").
 		Updates(map[string]any{"status": "confirmed", "confirmed_at": at})
 	return res.RowsAffected, res.Error
 }
 
 func (r *accountLinkRequestRepository) RevertConfirmed(ctx context.Context, id int64) error {
-	return r.DB().WithContext(ctx).Model(&AccountLinkRequest{}).
+	return r.Conn(ctx).Model(&AccountLinkRequest{}).
 		Where("account_link_request_id = ? AND status = ?", id, "confirmed").
 		Updates(map[string]any{"status": "pending", "confirmed_at": nil}).Error
 }
 
 func (r *accountLinkRequestRepository) BindToBrowser(ctx context.Context, token, bindingHash string) error {
-	res := r.DB().WithContext(ctx).Model(&AccountLinkRequest{}).
+	res := r.Conn(ctx).Model(&AccountLinkRequest{}).
 		Where("confirmation_token = ? AND status = ? AND browser_binding_hash IS NULL", hashUserBearerToken(token), "pending").
 		Update("browser_binding_hash", bindingHash)
 	if res.Error != nil {
@@ -112,7 +106,7 @@ func (r *accountLinkRequestRepository) BindToBrowser(ctx context.Context, token,
 }
 
 func (r *accountLinkRequestRepository) MarkExpired(ctx context.Context, id int64, at time.Time) error {
-	return r.DB().WithContext(ctx).Model(&AccountLinkRequest{}).
+	return r.Conn(ctx).Model(&AccountLinkRequest{}).
 		Where("account_link_request_id = ?", id).
 		Updates(map[string]any{"status": "expired", "rejected_at": at}).Error
 }
@@ -120,7 +114,7 @@ func (r *accountLinkRequestRepository) MarkExpired(ctx context.Context, id int64
 func (r *accountLinkRequestRepository) MarkUsed(ctx context.Context, id int64, _ time.Time) (int64, error) {
 	// Only status transitions (there is no used_at column); guard on confirmed so
 	// a replay of an already-used token is a no-op rather than a re-mint.
-	result := r.DB().WithContext(ctx).Model(&AccountLinkRequest{}).
+	result := r.Conn(ctx).Model(&AccountLinkRequest{}).
 		Where("account_link_request_id = ? AND status = ?", id, "confirmed").
 		Update("status", "used")
 	return result.RowsAffected, result.Error

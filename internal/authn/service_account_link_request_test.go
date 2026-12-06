@@ -10,7 +10,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"gorm.io/gorm"
 )
 
 // mockAccountLinkRepo is a function-field mock of AccountLinkRequestRepository.
@@ -34,7 +33,6 @@ func (m *mockAccountLinkRepo) Create(_ context.Context, e *AccountLinkRequest) (
 func (m *mockAccountLinkRepo) CreateOrUpdate(_ context.Context, e *AccountLinkRequest) (*AccountLinkRequest, error) {
 	return e, nil
 }
-func (m *mockAccountLinkRepo) WithTx(*gorm.DB) AccountLinkRequestRepository { return m }
 func (m *mockAccountLinkRepo) FindByToken(_ context.Context, token string) (*AccountLinkRequest, error) {
 	if m.findByTokenFn != nil {
 		return m.findByTokenFn(token)

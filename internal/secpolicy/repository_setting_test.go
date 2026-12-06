@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	sqlmock "github.com/DATA-DOG/go-sqlmock"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gorm.io/driver/postgres"
@@ -116,16 +117,17 @@ func TestSecuritySettingRepository_FindPaginated(t *testing.T) {
 }
 
 func TestSecuritySettingRepository_Mutations(t *testing.T) {
-	t.Run("WithTx returns tx-bound repository", func(t *testing.T) {
+	t.Run("FindByTenantID joins the transaction in ctx", func(t *testing.T) {
 		db, mock := newSecpolicyMockGormDB(t)
 		mock.ExpectBegin()
-		mock.ExpectRollback()
-		tx := db.Begin()
-		require.NoError(t, tx.Error)
+		mock.ExpectQuery(`FROM "security_settings"`).WillReturnRows(sqlmock.NewRows([]string{"tenant_id"}))
+		mock.ExpectCommit()
 
-		repo := NewSecuritySettingRepository(db).WithTx(tx)
-		assert.NotNil(t, repo)
-		require.NoError(t, tx.Rollback().Error)
+		repo := NewSecuritySettingRepository(db)
+		require.NoError(t, database.RunInTx(context.Background(), db, func(ctx context.Context) error {
+			_, err := repo.FindByTenantID(ctx, 1)
+			return err
+		}))
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 

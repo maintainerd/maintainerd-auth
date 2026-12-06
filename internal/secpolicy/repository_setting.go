@@ -23,7 +23,6 @@ type SecuritySettingRepositoryGetFilter struct {
 type SecuritySettingRepository interface {
 	BaseRepositoryMethods[SecuritySetting]
 	FindByUUID(ctx context.Context, uuid any, preloads ...string) (*SecuritySetting, error)
-	WithTx(tx *gorm.DB) SecuritySettingRepository
 	// FindByTenantID returns the tenant's security setting, or nil when not found.
 	FindByTenantID(ctx context.Context, tenantID int64) (*SecuritySetting, error)
 	FindPaginated(ctx context.Context, filter SecuritySettingRepositoryGetFilter) (*PaginationResult[SecuritySetting], error)
@@ -43,15 +42,9 @@ func NewSecuritySettingRepository(db *gorm.DB) SecuritySettingRepository {
 	}
 }
 
-func (r *securitySettingRepository) WithTx(tx *gorm.DB) SecuritySettingRepository {
-	return &securitySettingRepository{
-		BaseRepository: r.BaseRepository.WithTx(tx),
-	}
-}
-
 func (r *securitySettingRepository) FindByTenantID(ctx context.Context, tenantID int64) (*SecuritySetting, error) {
 	var securitySetting SecuritySetting
-	err := r.DB().WithContext(ctx).Scopes(database.TenantScope(tenantID)).First(&securitySetting).Error
+	err := r.Conn(ctx).Scopes(database.TenantScope(tenantID)).First(&securitySetting).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, nil
@@ -66,7 +59,7 @@ func (r *securitySettingRepository) FindPaginated(ctx context.Context, filter Se
 		return nil, fmt.Errorf("tenant_id is required")
 	}
 
-	query := r.DB().WithContext(ctx).Model(&SecuritySetting{})
+	query := r.Conn(ctx).Model(&SecuritySetting{})
 
 	if filter.TenantID != nil {
 		query = query.Scopes(database.TenantScope(*filter.TenantID))
@@ -87,11 +80,11 @@ func (r *securitySettingRepository) FindPaginated(ctx context.Context, filter Se
 }
 
 func (r *securitySettingRepository) LockByTenantID(ctx context.Context, tenantID int64) error {
-	return r.DB().WithContext(ctx).Exec("SELECT 1 FROM security_settings WHERE tenant_id = ? FOR UPDATE", tenantID).Error
+	return r.Conn(ctx).Exec("SELECT 1 FROM security_settings WHERE tenant_id = ? FOR UPDATE", tenantID).Error
 }
 
 func (r *securitySettingRepository) IncrementVersion(ctx context.Context, securitySettingID int64) error {
-	return r.DB().WithContext(ctx).Model(&SecuritySetting{}).
+	return r.Conn(ctx).Model(&SecuritySetting{}).
 		Where("security_setting_id = ?", securitySettingID).
 		UpdateColumn("version", gorm.Expr("version + ?", 1)).Error
 }

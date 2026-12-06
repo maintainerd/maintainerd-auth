@@ -7,6 +7,7 @@ import (
 
 	sqlmock "github.com/DATA-DOG/go-sqlmock"
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gorm.io/driver/postgres"
@@ -280,16 +281,19 @@ func TestAuthEventRepository_CountByEventType(t *testing.T) {
 	})
 }
 
-func TestAuthEventRepository_WithTx(t *testing.T) {
+func TestAuthEventRepository_JoinsTheTransactionInCtx(t *testing.T) {
 	db, mock := newAuthEventMockGormDB(t)
 	mock.ExpectBegin()
-	mock.ExpectRollback()
-	tx := db.Begin()
-	require.NoError(t, tx.Error)
+	mock.ExpectQuery(`SELECT count\(\*\) FROM "auth_events"`).WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(2))
+	mock.ExpectCommit()
 
-	repo := NewAuthEventRepository(db).WithTx(tx)
-
-	assert.NotNil(t, repo)
-	require.NoError(t, tx.Rollback().Error)
+	repo := NewAuthEventRepository(db)
+	var n int64
+	require.NoError(t, database.RunInTx(context.Background(), db, func(ctx context.Context) error {
+		var err error
+		n, err = repo.CountByEventType(ctx, "login", 1)
+		return err
+	}))
+	assert.Equal(t, int64(2), n)
 	assert.NoError(t, mock.ExpectationsWereMet())
 }

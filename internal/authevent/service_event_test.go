@@ -11,7 +11,6 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.opentelemetry.io/otel/trace"
 	"gorm.io/datatypes"
-	"gorm.io/gorm"
 )
 
 // ---------------------------------------------------------------------------
@@ -32,7 +31,6 @@ type mockAuditConfigReader struct {
 	getFn func(ctx context.Context, tenantID int64) (map[string]any, error)
 }
 
-func (m *mockAuthEventRepo) WithTx(_ *gorm.DB) AuthEventRepository { return m }
 func (m *mockAuthEventRepo) Create(_ context.Context, e *AuthEvent) (*AuthEvent, error) {
 	if m.createFn != nil {
 		return m.createFn(e)

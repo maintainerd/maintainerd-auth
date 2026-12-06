@@ -1178,7 +1178,6 @@ type mockSecuritySettingRepo struct {
 	findByTenantIDErr error
 }
 
-func (m *mockSecuritySettingRepo) WithTx(*gorm.DB) secpolicy.SecuritySettingRepository { return m }
 func (m *mockSecuritySettingRepo) FindByTenantID(context.Context, int64) (*secpolicy.SecuritySetting, error) {
 	return m.findByTenantID, m.findByTenantIDErr
 }
@@ -1225,7 +1224,6 @@ type mockSMSOtpRepo struct {
 	gotChannel string
 }
 
-func (m *mockSMSOtpRepo) WithTx(*gorm.DB) notifier.UserOTPRepository { return m }
 func (m *mockSMSOtpRepo) FindValid(_ context.Context, userID int64, channel, recipient string) (*notifier.UserOTP, error) {
 	m.gotUserID, m.gotChannel = userID, channel
 	return m.findValid, m.findValidErr

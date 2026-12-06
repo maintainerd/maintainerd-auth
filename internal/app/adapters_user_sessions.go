@@ -12,16 +12,15 @@ import (
 )
 
 // sessionRevokerAdapter satisfies user.SessionRevoker over the authn session
-// repository. It exists for WithTx: the repository returns its own concrete
-// type, which cannot satisfy an interface method declared to return
-// user.SessionRevoker, so the conversion happens here rather than widening
-// either domain's contract.
+// repository. It exists for user's WithTx, which goes when the user domain
+// moves to transactions in ctx (ADR-0005).
 type sessionRevokerAdapter struct {
 	sessions authn.UserSessionRepository
 }
 
+// WithTx binds a session repository to tx; Conn keeps a bound transaction.
 func (a sessionRevokerAdapter) WithTx(tx *gorm.DB) user.SessionRevoker {
-	return sessionRevokerAdapter{sessions: a.sessions.WithTx(tx)}
+	return sessionRevokerAdapter{sessions: authn.NewUserSessionRepository(tx)}
 }
 
 func (a sessionRevokerAdapter) RevokeAllByUserID(ctx context.Context, userID int64, reason string) error {

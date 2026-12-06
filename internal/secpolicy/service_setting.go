@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jsonutil"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	"go.opentelemetry.io/otel/attribute"
@@ -285,19 +286,16 @@ func (s *securitySettingService) getOrCreateSecuritySetting(ctx context.Context,
 func (s *securitySettingService) updateConfig(ctx context.Context, tenantID int64, def securityConfigDefinition, config map[string]any, updatedBy int64, ipAddress, userAgent string) (*SecuritySettingServiceDataResult, error) {
 	var updatedSetting *SecuritySetting
 
-	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		txSecuritySettingRepo := s.securitySettingRepo.WithTx(tx)
-		txAuditRepo := s.securitySettingsAuditRepo.WithTx(tx)
-
+	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
 		// Lock the row before reading it. Each section save rewrites all seven
 		// config columns, so two concurrent saves of different sections
 		// reverted one another (e.g. MFA switched back off) (DAT-013).
-		if err := txSecuritySettingRepo.LockByTenantID(ctx, tenantID); err != nil {
+		if err := s.securitySettingRepo.LockByTenantID(txCtx, tenantID); err != nil {
 			return err
 		}
 
 		// Get or create security setting
-		setting, err := txSecuritySettingRepo.FindByTenantID(ctx, tenantID)
+		setting, err := s.securitySettingRepo.FindByTenantID(txCtx, tenantID)
 		if err != nil {
 			return err
 		}
@@ -333,16 +331,16 @@ func (s *securitySettingService) updateConfig(ctx context.Context, tenantID int6
 		// Save setting
 		var saved *SecuritySetting
 		if isNew {
-			saved, err = txSecuritySettingRepo.Create(ctx, setting)
+			saved, err = s.securitySettingRepo.Create(txCtx, setting)
 		} else {
-			saved, err = txSecuritySettingRepo.CreateOrUpdate(ctx, setting)
+			saved, err = s.securitySettingRepo.CreateOrUpdate(txCtx, setting)
 		}
 		if err != nil {
 			return err
 		}
 
 		// Increment version
-		if err := txSecuritySettingRepo.IncrementVersion(ctx, saved.SecuritySettingID); err != nil {
+		if err := s.securitySettingRepo.IncrementVersion(txCtx, saved.SecuritySettingID); err != nil {
 			return err
 		}
 
@@ -357,7 +355,7 @@ func (s *securitySettingService) updateConfig(ctx context.Context, tenantID int6
 			UserAgent:         ptr.PtrOrNil(userAgent),
 			CreatedBy:         &updatedBy,
 		}
-		if _, err := txAuditRepo.Create(ctx, audit); err != nil {
+		if _, err := s.securitySettingsAuditRepo.Create(txCtx, audit); err != nil {
 			return err
 		}
 

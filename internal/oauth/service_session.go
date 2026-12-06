@@ -141,26 +141,34 @@ type oauthSessionService struct {
 	userRepo         UserRepository
 	refreshTokenRepo OAuthRefreshTokenRepository
 	authEventService authevent.AuthEventService
+	// sessions ends the user's browser sessions (authn); nil ends none.
+	sessions SessionEnder
 	// replay makes a logout token's jti single-use; nil refuses every token.
 	replay *logoutTokenReplay
 }
 
+// OAuthSessionServiceDeps are the session service's collaborators.
+type OAuthSessionServiceDeps struct {
+	DB               *gorm.DB
+	ClientRepo       ClientRepository
+	UserRepo         UserRepository
+	RefreshTokenRepo OAuthRefreshTokenRepository
+	AuthEventService authevent.AuthEventService
+	// ReplayStore makes a logout token's jti single-use.
+	ReplayStore cache.JTIDenylister
+	Sessions    SessionEnder
+}
+
 // NewOAuthSessionService creates a new OAuthSessionService.
-func NewOAuthSessionService(
-	db *gorm.DB,
-	clientRepo ClientRepository,
-	userRepo UserRepository,
-	refreshTokenRepo OAuthRefreshTokenRepository,
-	authEventService authevent.AuthEventService,
-	replayStore cache.JTIDenylister,
-) OAuthSessionService {
+func NewOAuthSessionService(deps OAuthSessionServiceDeps) OAuthSessionService {
 	return &oauthSessionService{
-		replay:           newLogoutTokenReplay(replayStore),
-		db:               db,
-		clientRepo:       clientRepo,
-		userRepo:         userRepo,
-		refreshTokenRepo: refreshTokenRepo,
-		authEventService: authEventService,
+		replay:           newLogoutTokenReplay(deps.ReplayStore),
+		db:               deps.DB,
+		clientRepo:       deps.ClientRepo,
+		userRepo:         deps.UserRepo,
+		refreshTokenRepo: deps.RefreshTokenRepo,
+		authEventService: deps.AuthEventService,
+		sessions:         deps.Sessions,
 	}
 }
 
@@ -337,36 +345,25 @@ func (s *oauthSessionService) validateClientPostLogoutRedirect(clientID string, 
 	return false
 }
 
-// terminateSessions marks the user's browser session(s) revoked.
-//
-// It writes to user_sessions, which is otherwise owned by the authentication
-// layer (see repository_user_session_auth.go). Logout is the one place the OAuth
-// layer has to: the whole point of RP-initiated and back-channel logout is to
-// end the session, and everything downstream — session middleware's
-// ValidateAndTouch, and the authorize endpoint's "already signed in" path — keys
-// off the revoked_at column.
+// terminateSessions marks the user's browser session(s) revoked, through
+// authn, which owns user_sessions. Logout is the one place the OAuth layer has
+// to: the whole point of RP-initiated and back-channel logout is to end the
+// session, and everything downstream — session middleware's ValidateAndTouch,
+// and the authorize endpoint's "already signed in" path — keys off revoked_at.
 //
 // When sid names a session, only that session ends; a user's other browsers and
 // devices are untouched. With no usable sid, every live session for the user is
 // ended, because an unscoped logout that ends nothing is worse than one that
 // ends too much.
 func (s *oauthSessionService) terminateSessions(ctx context.Context, userID int64, sid string) {
-	if s.db == nil {
+	if s.sessions == nil {
 		return
 	}
-
-	q := s.db.WithContext(ctx).
-		Table("user_sessions").
-		Where("user_id = ? AND revoked_at IS NULL", userID)
-
+	var only *uuid.UUID
 	if sessionUUID, err := uuid.Parse(sid); err == nil {
-		q = q.Where("user_session_uuid = ?", sessionUUID)
+		only = &sessionUUID
 	}
-
-	if err := q.Updates(map[string]any{
-		"revoked_at":     time.Now(),
-		"revoked_reason": "logout",
-	}).Error; err != nil {
+	if err := s.sessions.EndSessions(ctx, userID, only, shared.SessionRevokeLogout); err != nil {
 		slog.WarnContext(ctx, "oauth logout could not revoke the user session; the browser stays signed in",
 			"user_id", userID, "error", err)
 	}

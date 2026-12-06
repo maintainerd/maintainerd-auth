@@ -64,7 +64,7 @@ type oauthDeviceService struct {
 	db              *gorm.DB
 	clientRepo      ClientRepository
 	// audiences is the client domain's API-audience rule (client_apis).
-	audiences           ClientAudienceChecker
+	audiences           TokenAudiences
 	deviceCodeRepo      OAuthDeviceCodeRepository
 	userRepo            UserRepository
 	userIdentityRepo    UserIdentityRepository
@@ -80,7 +80,7 @@ func NewOAuthDeviceService(
 	db *gorm.DB,
 	clk clock.Clock,
 	clientRepo ClientRepository,
-	audiences ClientAudienceChecker,
+	audiences TokenAudiences,
 	deviceCodeRepo OAuthDeviceCodeRepository,
 	userRepo UserRepository,
 	userIdentityRepo UserIdentityRepository,
@@ -416,7 +416,7 @@ func (s *oauthDeviceService) ExchangeToken(ctx context.Context, req OAuthDeviceT
 	// stops session validation reading the missing `sid` as an unbound token.
 	// aud = the API verified at initiation, else the client (ARC-022).
 	acr, amr := persistedAuthContext(record.AuthACR, record.AuthAMR)
-	result, oerr := issueSessionlessUserTokens(ctx, s.db, s.refreshTokenRepo, s.securitySettingRepo, s.minter, sub, user, client,
+	result, oerr := issueSessionlessUserTokens(ctx, s.audiences, s.refreshTokenRepo, s.securitySettingRepo, s.minter, sub, user, client,
 		strings.Join([]string(record.Scope), " "), &sessionlessGrant{SubjectType: subjectTypeDevice, ACR: acr, AMR: amr}, derefAudience(record.Audience))
 	if oerr != nil {
 		return nil, oerr

@@ -24,7 +24,7 @@ func (m *mockTokenAudienceResolver) ResolveAudience(_ context.Context, tenantID,
 	return "", nil
 }
 
-func (m *mockTokenAudienceResolver) PermissionNames(ctx context.Context, userID, tenantID, clientID int64, apiAudience string) ([]string, error) {
+func (m *mockTokenAudienceResolver) UserPermissionNamesForAudience(ctx context.Context, userID, tenantID, clientID int64, apiAudience string) ([]string, error) {
 	if m.permsFn != nil {
 		return m.permsFn(ctx, userID, tenantID, clientID, apiAudience)
 	}

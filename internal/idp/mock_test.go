@@ -790,6 +790,10 @@ func (m *mockRegistrationFlowService) RemoveRole(_ context.Context, id uuid.UUID
 	return &RegistrationFlowServiceDataResult{}, nil
 }
 
+func (m *mockRegistrationFlowService) SignupFlowID(context.Context, int64, int64, string) (int64, bool, error) {
+	return 0, false, nil
+}
+
 // mockRolePermissionNameReader stubs the role→permission-name lookup behind the
 // grantable-role cap. The zero value reports no permissions, i.e. a purely
 // self-service role, which is what most tests want.

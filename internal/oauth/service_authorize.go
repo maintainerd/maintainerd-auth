@@ -198,7 +198,11 @@ type oauthAuthorizeService struct {
 	// tenantResolver binds the request host to a tenant. nil leaves the
 	// session-tenant binding in force (unit tests that do not set a host).
 	tenantResolver TenantResolver
-	broker         BrokerDeps
+	// sessions reads a session's auth_time (authn); nil means "unknown".
+	sessions SessionAuthContextResolver
+	// signupFlows checks a signup link's registration flow (idp).
+	signupFlows SignupFlowFinder
+	broker      BrokerDeps
 }
 
 // NewOAuthAuthorizeService creates a new OAuthAuthorizeService.
@@ -214,6 +218,8 @@ func NewOAuthAuthorizeService(
 	authEventService authevent.AuthEventService,
 	authReqRepo OAuthAuthorizeRequestRepository,
 	tenantResolver TenantResolver,
+	sessions SessionAuthContextResolver,
+	signupFlows SignupFlowFinder,
 	broker BrokerDeps,
 	securitySettingRepo ...secpolicy.SecuritySettingRepository,
 ) OAuthAuthorizeService {
@@ -234,6 +240,8 @@ func NewOAuthAuthorizeService(
 		securitySettingRepo: settings,
 		authReqRepo:         authReqRepo,
 		tenantResolver:      tenantResolver,
+		sessions:            sessions,
+		signupFlows:         signupFlows,
 		broker:              broker,
 	}
 }
@@ -549,27 +557,18 @@ func (s *oauthAuthorizeService) authenticatedSince(ctx context.Context, t time.T
 // authenticated. ok=false means "unknown", which callers must treat as a
 // failure, not as "recent".
 func (s *oauthAuthorizeService) sessionAuthTime(ctx context.Context, sessionID string) (time.Time, bool) {
-	if s.db == nil || sessionID == "" {
+	if s.sessions == nil || sessionID == "" {
 		return time.Time{}, false
 	}
 	sessionUUID, err := uuid.Parse(sessionID)
 	if err != nil {
 		return time.Time{}, false
 	}
-	var row struct {
-		AuthTime time.Time `gorm:"column:auth_time"`
-	}
-	if err := s.db.WithContext(ctx).
-		Table("user_sessions").
-		Select("auth_time").
-		Where("user_session_uuid = ? AND revoked_at IS NULL", sessionUUID).
-		Take(&row).Error; err != nil {
+	session, err := s.sessions.ResolveSessionAuthContext(ctx, sessionUUID)
+	if err != nil || session == nil || session.AuthTime.IsZero() {
 		return time.Time{}, false
 	}
-	if row.AuthTime.IsZero() {
-		return time.Time{}, false
-	}
-	return row.AuthTime, true
+	return session.AuthTime, true
 }
 
 // PrepareAuthorize implements OAuthAuthorizeService.
@@ -606,7 +605,7 @@ func (s *oauthAuthorizeService) PrepareAuthorize(ctx context.Context, req OAuthA
 	}
 
 	if req.ScreenHint == "signup" && req.RegistrationFlow != "" {
-		if _, oerr := s.validateRegistrationFlowForAuthorize(client.ClientID, client.TenantID, req.RegistrationFlow); oerr != nil {
+		if _, oerr := s.validateRegistrationFlowForAuthorize(ctx, client.ClientID, client.TenantID, req.RegistrationFlow); oerr != nil {
 			return oerr
 		}
 	}
@@ -624,24 +623,17 @@ func (s *oauthAuthorizeService) PrepareAuthorize(ctx context.Context, req OAuthA
 // flow the register endpoint would refuse: hence the tenant predicate, the
 // system-flow refusal, and a single undifferentiated error for every failure
 // (an "inactive" vs "unknown" split would confirm which flow names exist).
-func (s *oauthAuthorizeService) validateRegistrationFlowForAuthorize(clientID, tenantID int64, name string) (int64, *apperror.OAuthError) {
-	var flow struct {
-		RegistrationFlowID int64
-		Status             string
-		IsSystem           bool
-	}
-	err := s.db.Table("registration_flows").
-		Where("client_id = ? AND tenant_id = ? AND name = ? AND deleted_at IS NULL", clientID, tenantID, name).
-		Select("registration_flow_id, status, is_system").
-		First(&flow).Error
-	if err != nil {
+func (s *oauthAuthorizeService) validateRegistrationFlowForAuthorize(ctx context.Context, clientID, tenantID int64, name string) (int64, *apperror.OAuthError) {
+	if s.signupFlows == nil {
 		return 0, apperror.NewOAuthInvalidRequest("unknown registration flow")
 	}
-	// System flows are invite-only; a self-service signup link must never select one.
-	if flow.IsSystem || flow.Status != shared.StatusActive {
+	// System flows are invite-only; a self-service signup link must never
+	// select one. The flow owner applies that and the status rule.
+	id, ok, err := s.signupFlows.SignupFlowID(ctx, clientID, tenantID, name)
+	if err != nil || !ok {
 		return 0, apperror.NewOAuthInvalidRequest("unknown registration flow")
 	}
-	return flow.RegistrationFlowID, nil
+	return id, nil
 }
 
 func (s *oauthAuthorizeService) resolveAuthorizeClient(ctx context.Context, req OAuthAuthorizeRequestDTO) (*Client, error) {
@@ -1177,7 +1169,7 @@ func (s *oauthAuthorizeService) PrepareAuthorizeSignup(ctx context.Context, req 
 
 	var flowID int64
 	if req.ScreenHint == "signup" && req.RegistrationFlow != "" {
-		id, oerr := s.validateRegistrationFlowForAuthorize(client.ClientID, client.TenantID, req.RegistrationFlow)
+		id, oerr := s.validateRegistrationFlowForAuthorize(ctx, client.ClientID, client.TenantID, req.RegistrationFlow)
 		if oerr != nil {
 			return "", "", oerr
 		}

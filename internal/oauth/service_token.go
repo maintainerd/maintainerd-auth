@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"sort"
 	"strings"
 	"time"
 
@@ -85,7 +84,7 @@ type oauthTokenService struct {
 	db              *gorm.DB
 	clientRepo      ClientRepository
 	// audiences is the client domain's API-audience rule (client_apis).
-	audiences           ClientAudienceChecker
+	audiences           TokenAudiences
 	authCodeRepo        OAuthAuthorizationCodeRepository
 	refreshTokenRepo    OAuthRefreshTokenRepository
 	userRepo            UserRepository
@@ -104,7 +103,7 @@ func NewOAuthTokenService(
 	db *gorm.DB,
 	clk clock.Clock,
 	clientRepo ClientRepository,
-	audiences ClientAudienceChecker,
+	audiences TokenAudiences,
 	authCodeRepo OAuthAuthorizationCodeRepository,
 	refreshTokenRepo OAuthRefreshTokenRepository,
 	userRepo UserRepository,
@@ -1352,8 +1351,8 @@ type sessionlessGrant struct {
 // same path as the code grant: an ID token for openid, a refresh token for
 // offline_access, carrying the grant's sub_type and approval-time auth facts
 // (OAU-009). With no refresh repository wired no refresh token is issued.
-func issueSessionlessUserTokens(ctx context.Context, db *gorm.DB, refreshRepo OAuthRefreshTokenRepository, settings secpolicy.SecuritySettingRepository, minter AccessTokenMinter, sub string, user *User, client *Client, scope string, grant *sessionlessGrant, apiAudience string) (*OAuthTokenResponseDTO, *apperror.OAuthError) {
-	issuer := &oauthTokenService{db: db, refreshTokenRepo: refreshRepo, securitySettingRepo: settings, minter: minter}
+func issueSessionlessUserTokens(ctx context.Context, audiences TokenAudiences, refreshRepo OAuthRefreshTokenRepository, settings secpolicy.SecuritySettingRepository, minter AccessTokenMinter, sub string, user *User, client *Client, scope string, grant *sessionlessGrant, apiAudience string) (*OAuthTokenResponseDTO, *apperror.OAuthError) {
+	issuer := &oauthTokenService{audiences: audiences, refreshTokenRepo: refreshRepo, securitySettingRepo: settings, minter: minter}
 	res, oerr := issuer.generateTokens(ctx, sub, user, client, scope, nil, "", refreshRepo != nil, nil, apiAudience, grant)
 	if oerr != nil {
 		return nil, oerr
@@ -1603,65 +1602,11 @@ func roleNames(user *User) []string {
 	return names
 }
 
+// permissionNamesForAudience is the `permissions` claim of a user's access
+// token addressed to apiAudience; the client domain owns the rule (IAM-012).
 func (s *oauthTokenService) permissionNamesForAudience(ctx context.Context, user *User, client *Client, apiAudience string) ([]string, error) {
-	if s == nil || user == nil || client == nil {
+	if s == nil || s.audiences == nil || user == nil || client == nil {
 		return nil, nil
 	}
-	return PermissionNamesForAudience(ctx, s.db, user.UserID, client.TenantID, client.ClientID, apiAudience)
-}
-
-// PermissionNamesForAudience is the `permissions` claim of a user's access token
-// addressed to apiAudience: the user's role permissions on that API in the
-// tenant, limited to the client's client_permissions on that API when it has
-// any (IAM-012). Exported so the federation token endpoints (internal/idp,
-// through an internal/app adapter) stamp the same claim as this package's
-// token endpoint.
-func PermissionNamesForAudience(ctx context.Context, db *gorm.DB, userID, tenantID, clientID int64, apiAudience string) ([]string, error) {
-	apiAudience = strings.TrimSpace(apiAudience)
-	if db == nil || userID == 0 || tenantID == 0 || apiAudience == "" {
-		return nil, nil
-	}
-
-	var rows []struct {
-		Name string
-	}
-	// A client granted part of the API passes on only that part; a client with
-	// no client_permissions on it is not limited.
-	const clientGrants = "SELECT 1 FROM client_permissions cp JOIN client_apis ca ON ca.client_api_id = cp.client_api_id WHERE ca.client_id = ? AND ca.api_id = apis.api_id"
-	err := db.WithContext(ctx).
-		Table("permissions").
-		Select("DISTINCT permissions.name").
-		Joins("JOIN apis ON apis.api_id = permissions.api_id").
-		Joins("JOIN role_permissions ON role_permissions.permission_id = permissions.permission_id").
-		Joins("JOIN roles ON roles.role_id = role_permissions.role_id").
-		Joins("JOIN user_roles ON user_roles.role_id = roles.role_id").
-		Where("user_roles.user_id = ?", userID).
-		Where("permissions.tenant_id = ? AND roles.tenant_id = ? AND apis.tenant_id = ?", tenantID, tenantID, tenantID).
-		Where("apis.identifier = ?", apiAudience).
-		// The API's "add permissions to the access token" switch (OAU-027).
-		Where("apis.include_permissions_in_token").
-		Where("permissions.deleted_at IS NULL AND apis.deleted_at IS NULL AND roles.deleted_at IS NULL").
-		Where("permissions.status = ? AND roles.status = ? AND apis.status = ?", shared.StatusActive, shared.StatusActive, shared.StatusActive).
-		Where("(NOT EXISTS ("+clientGrants+") OR EXISTS ("+clientGrants+" AND cp.permission_id = permissions.permission_id))", clientID, clientID).
-		Order("permissions.name ASC").
-		Scan(&rows).Error
-	if err != nil {
-		return nil, err
-	}
-
-	seen := make(map[string]struct{}, len(rows))
-	names := make([]string, 0, len(rows))
-	for _, row := range rows {
-		name := strings.TrimSpace(row.Name)
-		if name == "" {
-			continue
-		}
-		if _, ok := seen[name]; ok {
-			continue
-		}
-		seen[name] = struct{}{}
-		names = append(names, name)
-	}
-	sort.Strings(names)
-	return names, nil
+	return s.audiences.UserPermissionNamesForAudience(ctx, user.UserID, client.TenantID, client.ClientID, apiAudience)
 }

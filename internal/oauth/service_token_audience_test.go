@@ -87,7 +87,6 @@ func TestExchangeRefreshToken_Audience(t *testing.T) {
 		mock.ExpectBegin()
 		mock.ExpectQuery(regexp.QuoteMeta(`SELECT count(*)`)).
 			WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(1))
-		mock.ExpectQuery(`SELECT`).WillReturnRows(sqlmock.NewRows([]string{"name"}))
 		mock.ExpectCommit()
 
 		_, oerr := svc.Exchange(ctx, OAuthTokenRequestDTO{

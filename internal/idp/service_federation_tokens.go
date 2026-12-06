@@ -146,7 +146,7 @@ func (s *federationService) generateTokens(ctx context.Context, user *User, clie
 		accessOpts.AccessTokenTTL = time.Duration(policy.AccessTokenTTLSeconds) * time.Second
 	}
 	if apiAudience != "" && s.audienceResolver != nil {
-		perms, permErr := s.audienceResolver.PermissionNames(ctx, user.UserID, client.TenantID, client.ClientID, apiAudience)
+		perms, permErr := s.audienceResolver.UserPermissionNamesForAudience(ctx, user.UserID, client.TenantID, client.ClientID, apiAudience)
 		if permErr != nil {
 			return nil, apperror.NewInternal("permission lookup failed", permErr)
 		}

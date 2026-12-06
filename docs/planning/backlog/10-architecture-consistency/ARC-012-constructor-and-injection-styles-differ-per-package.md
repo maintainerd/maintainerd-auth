@@ -112,3 +112,7 @@ Branch `arc-group-1` (with ARC-002, sixth pass).
 **Tests:** `TestNewAccountService` (each required dep), `TestUserService_RecordsAudit` (nil recorder). `tests/arch`: setter-injection allow-list −4, variadic-constructor allow-list −2.
 
 **DB:** none
+
+## Fix 2026-12-06
+
+ADR-0005 unit C, part 15 (branch `arc-c-oauth-raw-sql`), in passing: `oauth.NewOAuthSessionService` takes an `OAuthSessionServiceDeps` struct instead of six positional arguments, because it gained the authn session port. `oauth.NewOAuthAuthorizeService` gained two positional arguments (the session reader and the signup-flow finder); it stays on the positional-constructor list for unit F.

@@ -303,7 +303,6 @@ func (s *setupService) CreateAdmin(ctx context.Context, req CreateAdminRequestDT
 
 	var createdUser *User
 	err = database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
-
 		// Check if user already exists (scoped to the system tenant)
 		existingUser, err := s.userRepo.FindByEmailAndTenantID(txCtx, req.Email, defaultTenant.TenantID)
 		if err != nil {

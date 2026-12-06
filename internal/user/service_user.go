@@ -430,7 +430,6 @@ func (s *userService) createUser(ctx context.Context, username string, email *st
 	var capturedTenantID, capturedActorID int64
 
 	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
-
 		// Parse tenant UUID
 		tenantUUIDParsed, err := uuid.Parse(tenantUUID)
 		if err != nil {

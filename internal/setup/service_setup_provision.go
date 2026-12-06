@@ -393,7 +393,6 @@ func (s *setupService) EnsureRole(ctx context.Context, req EnsureRoleRequestDTO)
 
 	var out EnsureRoleResponseDTO
 	err = database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
-
 		role, err := s.roleRepo.FindByNameAndTenantID(txCtx, name, sysTenant.TenantID)
 		if err != nil {
 			return err

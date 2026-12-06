@@ -60,7 +60,6 @@ func (s *userService) assignUserRoles(ctx context.Context, userUUID uuid.UUID, r
 	var userWithRoles *User
 
 	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
-
 		// Check if user exists and preload identities for tenant validation
 		user, err := s.userRepo.FindByUUID(txCtx, userUUID, "UserIdentities")
 		if err != nil || user == nil {
@@ -347,7 +346,6 @@ func (s *userService) GrantRoleByName(ctx context.Context, userUUID uuid.UUID, t
 
 	granted := false
 	txErr := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
-
 		role, txErr := s.roleRepo.FindByNameAndTenantID(txCtx, roleName, tenantID)
 		if txErr != nil || role == nil {
 			if txErr != nil {

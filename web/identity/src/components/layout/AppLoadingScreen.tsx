@@ -1,10 +1,10 @@
 import { useTranslation } from 'react-i18next'
-import { AppSplash } from '@/components/ui/app-splash'
 import { BrandLockup } from '@/components/brand/BrandLockup'
 import { useTenant } from '@/hooks/useTenant'
 import { authUiTemplatePresentationFromMetadata } from '@/lib/branding/authUiTemplates'
 import type { BrandingPublic } from '@/services/api/tenants/types'
 import { resolveBrandingLogoUrl } from '@/utils/branding'
+import { AppSplash } from '@maintainerd/maintainerd-ui'
 
 type Props = {
   branding?: BrandingPublic | null
@@ -35,7 +35,7 @@ const AppLoadingScreen = ({ branding, message }: Props) => {
 
   return (
     <AppSplash
-      message={message ?? t('components.appLoadingScreen.loading')}
+      message={t('common.status.splash', { message: message ?? t('components.appLoadingScreen.loading') })}
       lockup={
         <BrandLockup
           companyName={companyName}

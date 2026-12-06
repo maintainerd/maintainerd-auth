@@ -19,6 +19,7 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  ListSkeleton,
 } from '@maintainerd/maintainerd-ui'
 import { ListingItemCard, ListingItemIcon, ListingItemMeta } from '@/components/details'
 import { useToast } from '@/hooks/useToast'
@@ -28,7 +29,6 @@ import {
   deleteProfile,
   type UserProfile,
 } from '@/services/api/account'
-import { ListSkeleton } from '@/components/details'
 import { EMPTY_VALUE, formatDateTime } from '@/lib/format'
 
 function profileName(p: UserProfile): string {

@@ -106,7 +106,6 @@ export default defineConfig({
         '**/*.test.{ts,tsx}',
         '**/*.d.ts',
         'src/test/**',
-        'src/components/ui/**',
       ],
       // The floor CI enforces through `npm run test:cov` (UIX-019): the numbers
       // measured on 2026-12-06, rounded down, with 90 on the OAuth flow and the

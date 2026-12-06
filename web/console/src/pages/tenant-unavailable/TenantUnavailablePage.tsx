@@ -1,7 +1,6 @@
 import { Ban } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Button } from '@maintainerd/maintainerd-ui'
-import { StatusMessage } from '@/components/feedback/StatusMessage'
+import { Button, StatusMessage } from '@maintainerd/maintainerd-ui'
 import LoginLayout from '@/components/layout/LoginLayout'
 import { useTenant } from '@/hooks/useTenant'
 

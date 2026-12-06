@@ -12,6 +12,7 @@ import {
   CardTitle,
   Separator,
   Skeleton,
+  StatusMessage,
 } from "@maintainerd/maintainerd-ui"
 import { DetailsContainer } from "@/components/container"
 import { FormPageHeader } from "@/components/header"
@@ -41,7 +42,6 @@ import { BRANDING_THEMES_LIST_URL } from "../brandingNavigation"
 import { BrandingLinkFields } from "./BrandingLinkFields"
 import { BrandingLogoFields } from "./BrandingLogoFields"
 import { BrandingThemeSections } from "./BrandingThemeSections"
-import { StatusMessage } from "@/components/feedback/StatusMessage"
 
 // Backend snake_case field keys → form field names.
 const BACKEND_FIELD_MAP: Record<string, keyof BrandingFormData> = {

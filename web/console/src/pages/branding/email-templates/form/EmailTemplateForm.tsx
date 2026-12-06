@@ -12,6 +12,7 @@ import {
   CardHeader,
   CardTitle,
   Skeleton,
+  StatusMessage,
 } from "@maintainerd/maintainerd-ui"
 import { DetailsContainer } from "@/components/container"
 import { FormPageHeader } from "@/components/header"
@@ -30,7 +31,6 @@ import { useEmailTemplate, useUpdateEmailTemplate } from "@/hooks/useEmailTempla
 import { useToast } from "@/hooks/useToast"
 import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard"
 import type { EmailTemplateStatus } from "@/services/api/email-templates/types"
-import { StatusMessage } from "@/components/feedback/StatusMessage"
 import { lazyT } from "@/i18n"
 
 const emailTemplateSchema = yup.object({

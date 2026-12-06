@@ -1,10 +1,10 @@
 import { useState, useMemo } from "react"
 import { AlertCircle, Users, Search, Plus, Mail } from "lucide-react"
-import { Input, Button } from "@maintainerd/maintainerd-ui"
+import { Input, Button, ListSkeleton } from "@maintainerd/maintainerd-ui"
 import { InformationCard } from "@/components/card"
 import { DataTablePagination } from "@/components/data-table"
 import { DeleteConfirmationDialog } from "@/components/dialog"
-import { EmptyState, ListSkeleton } from "@/components/details"
+import { EmptyState } from "@/components/details"
 import { MemberItem } from "./MemberItem"
 import { AddMemberDialog } from "./AddMemberDialog"
 import { TransferOwnershipDialog } from "./TransferOwnershipDialog"
@@ -150,7 +150,7 @@ export function MembersSettings({ tenantId: propTenantId, isSystemTenant }: Memb
 
           {/* Scrollable content area */}
           <div className="max-h-[600px] overflow-y-auto pr-2">
-            {isLoading && <ListSkeleton />}
+            {isLoading && <ListSkeleton label={t("components.loadingScreen.loading")} />}
 
             {error && (
               <EmptyState

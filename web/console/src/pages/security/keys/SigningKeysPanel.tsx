@@ -1,10 +1,10 @@
 import { useState } from "react"
 import { KeyRound, RefreshCw } from "lucide-react"
 import { useTranslation } from "react-i18next"
-import { Badge, Button } from "@maintainerd/maintainerd-ui"
+import { Badge, Button, ListSkeleton } from "@maintainerd/maintainerd-ui"
 import { InformationCard } from "@/components/card"
 import { ConfirmationDialog, DeleteConfirmationDialog } from "@/components/dialog"
-import { EmptyState, ListSkeleton, ListingItemCard, ListingItemMeta } from "@/components/details"
+import { EmptyState, ListingItemCard, ListingItemMeta } from "@/components/details"
 import { useToast } from "@/hooks/useToast"
 import { useMarkSigningKeyCompromised, useRetireSigningKey, useRotateSigningKey, useSigningKeys } from "@/hooks/useSigningKeys"
 import { formatDateTime } from "@/lib/format"
@@ -56,7 +56,7 @@ export function SigningKeysPanel() {
               {t("security.signingKeys.rotateKey")}
             </Button>
           </div>
-          {isLoading && <ListSkeleton />}
+          {isLoading && <ListSkeleton label={t("components.loadingScreen.loading")} />}
           {isError && <EmptyState icon={KeyRound} title={t("security.signingKeys.loadFailedTitle")} description={t("security.signingKeys.loadFailedDescription")} />}
           {keys?.length === 0 && <EmptyState icon={KeyRound} title={t("security.signingKeys.emptyTitle")} description={t("security.signingKeys.emptyDescription")} />}
           <div className="space-y-2">

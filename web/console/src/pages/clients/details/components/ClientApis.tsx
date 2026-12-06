@@ -1,10 +1,10 @@
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 import { ChevronDown, ChevronRight, Key, Plus, Server, Trash2 } from "lucide-react"
-import { Button, Badge } from "@maintainerd/maintainerd-ui"
+import { Button, Badge, ListSkeleton } from "@maintainerd/maintainerd-ui"
 import { SystemBadge } from "@/components/badges"
 import { InformationCard } from "@/components/card"
-import { EmptyState, ListSkeleton, StatusBadge } from "@/components/details"
+import { EmptyState, StatusBadge } from "@/components/details"
 import { RowActions, type RowActionItem } from "@/components/data-table"
 import { useClientApis, useRemoveClientApi, useRemoveClientApiPermission } from "@/hooks/useClients"
 import { useToast } from "@/hooks/useToast"
@@ -86,7 +86,7 @@ export function ClientApis({ clientId }: ClientApisProps) {
         }
       >
         <div className="space-y-4">
-          {isLoading && <ListSkeleton />}
+          {isLoading && <ListSkeleton label={t("components.loadingScreen.loading")} />}
 
           {error && (
             <p className="py-8 text-center text-sm text-destructive">{t("clients.apis.loadError")}</p>

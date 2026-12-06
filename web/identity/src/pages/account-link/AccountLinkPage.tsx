@@ -3,11 +3,10 @@ import { useState } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Link2, CheckCircle2, AlertCircle, ArrowLeft } from 'lucide-react'
-import { Button } from '@maintainerd/maintainerd-ui'
+import { Button, StatusMessage } from '@maintainerd/maintainerd-ui'
 import LoginLayout from '@/components/layout/LoginLayout'
 import { fetchAccountLink, confirmAccountLink, resumeBrokerSession } from '@/services/api/auth'
 import { useAuth } from '@/hooks/useAuth'
-import { StatusMessage } from '@/components/feedback/StatusMessage'
 import { useFlowLink } from '@/utils/flowContext'
 
 export default function AccountLinkPage() {

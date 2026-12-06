@@ -1,8 +1,7 @@
 import { ShieldAlert } from "lucide-react"
 import { useNavigate } from "react-router-dom"
 import { useTranslation } from "react-i18next"
-import { Button } from "@maintainerd/maintainerd-ui"
-import { StatusMessage } from "@/components/feedback/StatusMessage"
+import { Button, StatusMessage } from "@maintainerd/maintainerd-ui"
 
 /**
  * In-shell state for a page the caller's permissions do not allow (UIX-009).

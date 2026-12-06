@@ -4,7 +4,7 @@ import {
   STATUS_BADGE_TYPES,
   tokensFromMetadata,
 } from "@/pages/branding/templates/themeTokens"
-import { readableOn, relativeLuminance } from "@/lib/contrast"
+import { readableOn, relativeLuminance } from "@maintainerd/maintainerd-ui"
 
 const THEME_ATTRIBUTE = "data-console-theme"
 

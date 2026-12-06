@@ -21,13 +21,13 @@ import {
   Popover,
   PopoverContent,
   PopoverTrigger,
+  ListSkeleton,
 } from "@maintainerd/maintainerd-ui"
 import { useApis } from "@/hooks/useApis"
 import { usePermissions } from "@/hooks/usePermissions"
 import { useAddClientApis, useAddClientApiPermissions } from "@/hooks/useClients"
 import { useToast } from "@/hooks/useToast"
 import type { Api } from "@/services/api/api/types"
-import { ListSkeleton } from "@/components/details"
 
 interface AddClientApiDialogProps {
   open: boolean
@@ -177,9 +177,7 @@ export function AddClientApiDialog({ open, onOpenChange, clientId }: AddClientAp
                 <Command>
                   <CommandInput placeholder={t("clients.addApi.searchApis")} />
                   <CommandList>
-                    <CommandEmpty>
-                      {isLoadingApis ? t("clients.addApi.loadingApis") : t("clients.addApi.noApis")}
-                    </CommandEmpty>
+                    {!isLoadingApis && <CommandEmpty>{t("clients.addApi.noApis")}</CommandEmpty>}
                     <CommandGroup>
                       {apisData?.rows?.map((api) => (
                         <CommandItem
@@ -195,6 +193,10 @@ export function AddClientApiDialog({ open, onOpenChange, clientId }: AddClientAp
                       ))}
                     </CommandGroup>
                   </CommandList>
+                  {/* Outside the listbox, which may only hold options (UIX-111). */}
+                  {isLoadingApis && (
+                    <ListSkeleton rows={3} label={t("clients.addApi.loadingApis")} className="p-2" />
+                  )}
                 </Command>
               </PopoverContent>
             </Popover>

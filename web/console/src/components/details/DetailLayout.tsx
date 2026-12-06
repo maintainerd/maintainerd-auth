@@ -1,8 +1,7 @@
 import type { ReactNode } from "react"
 import { ArrowLeft, AlertCircle } from "lucide-react"
 import { useTranslation } from "react-i18next"
-import { Button, Card, CardContent, Skeleton } from "@maintainerd/maintainerd-ui"
-import { StatusMessage } from "@/components/feedback/StatusMessage"
+import { Button, Card, CardContent, Skeleton, StatusMessage } from "@maintainerd/maintainerd-ui"
 import { DetailsContainer } from "@/components/container"
 import { errorKind } from "@/services/api/errors"
 

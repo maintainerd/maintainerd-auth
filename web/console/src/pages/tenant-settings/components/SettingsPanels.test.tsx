@@ -232,3 +232,21 @@ describe("MaintenanceSettingsPanel", () => {
     expect(update.mutateAsync).not.toHaveBeenCalled()
   })
 })
+
+describe("loading state (UIX-111)", () => {
+  it("shows the form skeleton and announces what is loading", () => {
+    mocks.useRateLimitConfig.mockReturnValue({ data: undefined, isLoading: true, isError: false })
+    mocks.useUpdateRateLimitConfig.mockReturnValue(mutation())
+    render(<RateLimitSettingsPanel />)
+    const status = screen.getByRole("status")
+    expect(status).toHaveTextContent("Loading rate limit configuration…")
+    expect(status.querySelector("[data-slot=form-skeleton]")).toBeTruthy()
+  })
+
+  it("does the same for maintenance", () => {
+    mocks.useMaintenanceConfig.mockReturnValue({ data: undefined, isLoading: true, isError: false })
+    mocks.useUpdateMaintenanceConfig.mockReturnValue(mutation())
+    render(<MaintenanceSettingsPanel />)
+    expect(screen.getByRole("status")).toHaveTextContent("Loading maintenance configuration…")
+  })
+})

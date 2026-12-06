@@ -1,8 +1,8 @@
 import { Building2 } from 'lucide-react'
 import { Trans, useTranslation } from 'react-i18next'
 import LoginLayout from '@/components/layout/LoginLayout'
-import { StatusMessage } from '@/components/feedback/StatusMessage'
 import { useTenant } from '@/hooks/useTenant'
+import { StatusMessage } from '@maintainerd/maintainerd-ui'
 
 /**
  * A suspended or inactive tenant (403 tenant_unavailable, MTN-003). Not an

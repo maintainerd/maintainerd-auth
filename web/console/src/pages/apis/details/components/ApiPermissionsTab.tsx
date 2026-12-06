@@ -1,10 +1,10 @@
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 import { Key, Plus, Edit, Trash2 } from "lucide-react"
-import { Button } from "@maintainerd/maintainerd-ui"
+import { Button, ListSkeleton } from "@maintainerd/maintainerd-ui"
 import { InformationCard } from "@/components/card"
 import { SystemBadge } from "@/components/badges"
-import { EmptyState, ListSkeleton, StatusBadge } from "@/components/details"
+import { EmptyState, StatusBadge } from "@/components/details"
 import { DataTablePagination, usePaginationTable, RowActions, type RowActionItem } from "@/components/data-table"
 import { PermissionFormDialog } from "./PermissionFormDialog"
 import { useApiPermissions } from "../hooks/useApiPermissions"
@@ -61,7 +61,7 @@ export function ApiPermissionsTab({ apiId }: ApiPermissionsTabProps) {
         }
       >
         <div className="space-y-4">
-          {isLoading && <ListSkeleton />}
+          {isLoading && <ListSkeleton label={t("components.loadingScreen.loading")} />}
 
           {isError && (
             <p className="py-8 text-center text-sm text-destructive">{t("apis.permissionsTab.loadError")}</p>

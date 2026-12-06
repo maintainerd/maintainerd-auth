@@ -2,9 +2,9 @@ import { useState } from "react"
 import { useTranslation } from "react-i18next"
 import { Activity, Calendar, Globe } from "lucide-react"
 import { formatDateTime } from "@/lib/format"
-import { Badge, cn } from "@maintainerd/maintainerd-ui"
+import { Badge, cn, ListSkeleton } from "@maintainerd/maintainerd-ui"
 import { InformationCard } from "@/components/card"
-import { EmptyState, ListSkeleton } from "@/components/details"
+import { EmptyState } from "@/components/details"
 import { DataTablePagination, usePaginationTable } from "@/components/data-table"
 import { useUserActivity } from "@/hooks/useUsers"
 import type { AuthEvent } from "@/services/api/users/types"
@@ -63,7 +63,7 @@ export function UserActivity({ userId }: UserActivityProps) {
       icon={Activity}
     >
       <div className="space-y-4">
-        {isLoading && <ListSkeleton />}
+        {isLoading && <ListSkeleton label={t("components.loadingScreen.loading")} />}
 
         {isError && <p className="py-8 text-center text-sm text-destructive">{t("users.activity.loadFailed")}</p>}
 

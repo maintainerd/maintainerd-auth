@@ -1,8 +1,7 @@
 import { useEffect } from 'react'
 import { useRouteError } from 'react-router-dom'
 import { AlertCircle, RefreshCw } from 'lucide-react'
-import { Button } from '@maintainerd/maintainerd-ui'
-import { StatusMessage } from '@/components/feedback/StatusMessage'
+import { Button, StatusMessage } from '@maintainerd/maintainerd-ui'
 import LoginLayout from '@/components/layout/LoginLayout'
 import i18n from '@/i18n'
 

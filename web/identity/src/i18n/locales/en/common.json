@@ -18,9 +18,7 @@
   },
   "status": {
     "loading": "Loading…",
-    "loadingPage": "Loading page",
-    "splash": "{message}…",
-    "loadingDefault": "Loading"
+    "splash": "{message}…"
   },
   "a11y": {
     "authenticationForm": "Authentication form"

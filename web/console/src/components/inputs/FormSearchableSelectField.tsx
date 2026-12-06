@@ -29,6 +29,7 @@ import {
   CommandInput,
   CommandItem,
   CommandList,
+  ListSkeleton,
   cn,
 } from "@maintainerd/maintainerd-ui"
 
@@ -49,6 +50,8 @@ export interface FormSearchableSelectFieldProps {
   placeholder?: string
   emptyText?: string
   loading?: boolean
+  /** What is loading, announced while `loading` and the list is empty. */
+  loadingText?: string
   error?: string
   description?: string
   required?: boolean
@@ -73,6 +76,7 @@ export function FormSearchableSelectField({
   placeholder,
   emptyText,
   loading = false,
+  loadingText,
   error,
   description,
   required = false,
@@ -167,8 +171,8 @@ export function FormSearchableSelectField({
               }}
             />
             <CommandList>
-              {filteredOptions.length === 0 && (
-                <CommandEmpty>{loading ? t("components.searchableSelect.loading") : (emptyText ?? t("components.searchableSelect.empty"))}</CommandEmpty>
+              {filteredOptions.length === 0 && !loading && (
+                <CommandEmpty>{emptyText ?? t("components.searchableSelect.empty")}</CommandEmpty>
               )}
               <CommandGroup>
                 {filteredOptions.map((option) => (
@@ -194,6 +198,10 @@ export function FormSearchableSelectField({
                 ))}
               </CommandGroup>
             </CommandList>
+            {/* Outside the listbox, which may only hold options (UIX-111). */}
+            {loading && filteredOptions.length === 0 && (
+              <ListSkeleton rows={3} label={loadingText ?? t("components.searchableSelect.loading")} className="p-2" />
+            )}
           </Command>
         </PopoverContent>
       </Popover>

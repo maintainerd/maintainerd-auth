@@ -1,8 +1,8 @@
 import { useTranslation } from 'react-i18next'
-import { AppSplash } from '@/components/ui/app-splash'
 import { BrandLockup } from '@/components/brand/BrandLockup'
 import { useTenant } from '@/hooks/useTenant'
 import { resolveBrandingLogoUrl } from '@/utils/branding'
+import { AppSplash } from '@maintainerd/maintainerd-ui'
 
 /**
  * The one full-screen splash: boot, and the sign-in hand-overs ("Redirecting
@@ -19,7 +19,7 @@ const AppLoadingScreen = ({ message }: { message?: string }) => {
 
   return (
     <AppSplash
-      message={message ?? t('components.loadingScreen.loading')}
+      message={t('common.status.splash', { message: message ?? t('components.loadingScreen.loading') })}
       lockup={
         <BrandLockup
           logoLabel={branding?.logo_label || companyName}

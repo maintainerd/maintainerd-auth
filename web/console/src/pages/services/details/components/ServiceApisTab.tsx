@@ -2,13 +2,14 @@ import { useState } from "react"
 import { useNavigate } from "react-router-dom"
 import { Server, Eye } from "lucide-react"
 import { InformationCard } from "@/components/card"
-import { EmptyState, ListSkeleton } from "@/components/details"
+import { EmptyState } from "@/components/details"
 import { DataTablePagination, usePaginationTable, RowActions, type RowActionItem } from "@/components/data-table"
 import { useServiceApis } from "../hooks/useServiceApis"
 import { type PaginationState } from "@tanstack/react-table"
 import type { Api } from "@/services/api/api/types"
 import { useTranslation } from "react-i18next"
 import i18n from "@/i18n"
+import { ListSkeleton } from "@maintainerd/maintainerd-ui"
 
 interface ServiceApisTabProps {
   serviceId: string
@@ -57,7 +58,7 @@ export function ServiceApisTab({ serviceId }: ServiceApisTabProps) {
       icon={Server}
     >
       <div className="space-y-4">
-        {isLoading && <ListSkeleton />}
+        {isLoading && <ListSkeleton label={t("components.loadingScreen.loading")} />}
 
         {isError && (
           <p className="py-8 text-center text-sm text-destructive">{t("services.apisTab.loadError")}</p>

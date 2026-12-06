@@ -11,12 +11,12 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  ListSkeleton,
 } from "@maintainerd/maintainerd-ui"
 import { usePolicies } from "@/hooks/usePolicies"
 import { useDebouncedSearch } from "@/hooks/useDebouncedSearch"
 import { useServicePolicyMutations } from "../hooks/useServicePolicyMutations"
 import { useToast } from "@/hooks/useToast"
-import { ListSkeleton } from "@/components/details"
 import { useTranslation } from "react-i18next"
 
 /**

@@ -1,9 +1,9 @@
 import { createBrowserRouter, RouterProvider } from 'react-router-dom'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { ToastContainer } from 'react-toastify'
-import { toasterProps, useColorMode } from "@/lib/toaster"
 import { queryClient } from '@/lib/queryClient'
 import { routes } from '@/app/routes'
+import { toasterProps, useColorMode } from '@maintainerd/maintainerd-ui'
 
 const router = createBrowserRouter(routes)
 

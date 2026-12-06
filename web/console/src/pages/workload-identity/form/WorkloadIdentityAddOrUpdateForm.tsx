@@ -10,6 +10,7 @@ import {
   CardHeader,
   CardTitle,
   Skeleton,
+  StatusMessage,
 } from "@maintainerd/maintainerd-ui"
 import { DetailsContainer } from "@/components/container"
 import { FormPageHeader } from "@/components/header"
@@ -40,7 +41,6 @@ import {
   AttributeMappingEditor,
   type AttributeMappingRow,
 } from "../components/AttributeMappingEditor"
-import { StatusMessage } from "@/components/feedback/StatusMessage"
 import { useTranslation } from "react-i18next"
 
 // A sample value, not copy: it shows the pattern syntax.

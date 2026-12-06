@@ -11,6 +11,7 @@ import {
   CardHeader,
   CardTitle,
   Skeleton,
+  StatusMessage,
 } from "@maintainerd/maintainerd-ui"
 import { DetailsContainer } from "@/components/container"
 import { FormPageHeader } from "@/components/header"
@@ -32,7 +33,6 @@ import { useApi, useCreateApi, useUpdateApi } from "@/hooks/useApis"
 import { useServices } from "@/hooks/useServices"
 import { useToast } from "@/hooks/useToast"
 import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard"
-import { StatusMessage } from "@/components/feedback/StatusMessage"
 // Backend snake_case field keys → form field names, for routing structured
 // server validation errors onto the offending inputs.
 const BACKEND_FIELD_MAP: Record<string, keyof ApiFormData> = {
@@ -332,7 +332,8 @@ export default function ApiAddOrUpdateForm() {
                     <FormSearchableSelectField
                       id="service"
                       label={t("apis.form.serviceLabel")}
-                      placeholder={isFetchingServices ? t("apis.form.serviceLoading") : t("apis.form.servicePlaceholder")}
+                      placeholder={t("apis.form.servicePlaceholder")}
+                      loadingText={t("apis.form.serviceLoading")}
                       emptyText={t("apis.form.serviceEmpty")}
                       options={serviceOptions}
                       value={field.value}

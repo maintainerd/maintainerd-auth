@@ -17,7 +17,6 @@
   },
   "status": {
     "loadingPage": "Loading page",
-    "splash": "{message}…",
-    "loadingDefault": "Loading"
+    "splash": "{message}…"
   }
 }

@@ -10,6 +10,7 @@ import {
   CardHeader,
   CardTitle,
   Skeleton,
+  StatusMessage,
 } from "@maintainerd/maintainerd-ui"
 import { DetailsContainer } from "@/components/container"
 import { FormPageHeader } from "@/components/header"
@@ -29,7 +30,6 @@ import { sanitizeName } from "@/lib/validations/regex"
 import { useService, useCreateService, useUpdateService } from "@/hooks/useServices"
 import { useToast } from "@/hooks/useToast"
 import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard"
-import { StatusMessage } from "@/components/feedback/StatusMessage"
 import { useTranslation } from "react-i18next"
 import type { TFunction } from "i18next"
 

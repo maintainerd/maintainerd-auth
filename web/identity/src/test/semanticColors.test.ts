@@ -10,10 +10,10 @@ import { expect, it } from "vitest"
 const RAW_HUE =
   /\b(?:bg|text|border|ring|from|to|fill|stroke|divide|outline|decoration|placeholder)-(?:red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|slate|gray|zinc|neutral|stone)-\d/
 
-it("no raw Tailwind hue classes outside components/ui", () => {
+it("no raw Tailwind hue classes in pages or components", () => {
   const src = resolve(process.cwd(), "src")
   const offenders = readdirSync(src, { recursive: true, encoding: "utf8" })
-    .filter((path) => /^(pages|components)\//.test(path) && !path.startsWith("components/ui/"))
+    .filter((path) => /^(pages|components)\//.test(path))
     .filter((path) => /\.tsx?$/.test(path) && !/\.test\.tsx?$/.test(path))
     .flatMap((path) =>
       readFileSync(join(src, path), "utf8")

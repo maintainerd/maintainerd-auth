@@ -10,6 +10,7 @@ import {
   CardHeader,
   CardTitle,
   Skeleton,
+  StatusMessage,
 } from "@maintainerd/maintainerd-ui"
 import { DetailsContainer } from "@/components/container"
 import { FormPageHeader } from "@/components/header"
@@ -48,7 +49,6 @@ import { ClientCredentialsPanel } from "./ClientCredentialsPanel"
 import { ClientOAuthSections } from "./ClientOAuthSections"
 import { ClientUriSections } from "./ClientUriSections"
 import { NO_BRANDING, NO_SERVICE, useClientForm } from "./useClientForm"
-import { StatusMessage } from "@/components/feedback/StatusMessage"
 
 
 const sanitizeClientName = (raw: string) => raw.replace(/[^a-z0-9-_]/g, "").toLowerCase()

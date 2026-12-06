@@ -16,25 +16,31 @@
 # apps in hot-reload mode via the maintainerd-dev repo.
 # =============================================================================
 
-# --- Stage 1: build the admin console SPA ---
+# --- Stage 1: install the web workspace (web/) ---
+# The two SPAs and the @maintainerd/auth-platform package they share are one
+# npm workspace with one lockfile (ARC-017), so the install runs once at web/.
 # SPA output is architecture-independent, so build on BUILDPLATFORM (never under
 # QEMU emulation for arm64 — npm/vite under emulation is slow and OOM-prone).
-FROM --platform=$BUILDPLATFORM node:22-alpine@sha256:c610fcdfb1d5b4740dd70c284ed3cb16bb857e0f7166196e36a5501df7a3aa32 AS console
-WORKDIR /app
-COPY web/console/package*.json ./
+FROM --platform=$BUILDPLATFORM node:22-alpine@sha256:c610fcdfb1d5b4740dd70c284ed3cb16bb857e0f7166196e36a5501df7a3aa32 AS web
+WORKDIR /web
+COPY web/package.json web/package-lock.json ./
+COPY web/platform/package.json ./platform/
+COPY web/console/package.json ./console/
+COPY web/identity/package.json ./identity/
 RUN npm ci --ignore-scripts
-COPY web/console/ ./
-RUN npm run build
+COPY web/platform/ ./platform/
 
-# --- Stage 2: build the hosted identity SPA ---
-FROM --platform=$BUILDPLATFORM node:22-alpine@sha256:c610fcdfb1d5b4740dd70c284ed3cb16bb857e0f7166196e36a5501df7a3aa32 AS identity
-WORKDIR /app
-COPY web/identity/package*.json ./
-RUN npm ci --ignore-scripts
-COPY web/identity/ ./
-RUN npm run build
+# --- Stage 2: build the admin console SPA ---
+FROM web AS console
+COPY web/console/ ./console/
+RUN npm run build --workspace console
 
-# --- Stage 3: build the Go backend with the SPAs embedded ---
+# --- Stage 3: build the hosted identity SPA ---
+FROM web AS identity
+COPY web/identity/ ./identity/
+RUN npm run build --workspace identity
+
+# --- Stage 4: build the Go backend with the SPAs embedded ---
 # Build on the native BUILDPLATFORM and cross-compile via GOOS/GOARCH so multi-arch
 # builds never run this stage under QEMU emulation. The `embedassets` build tag
 # turns on the go:embed of the two dist trees copied in below.
@@ -54,15 +60,15 @@ RUN go mod download
 COPY . .
 
 # Bake each SPA's built output into the embed dirs the `embedassets` tag reads.
-COPY --from=console  /app/dist  ./internal/webui/console
-COPY --from=identity /app/dist  ./internal/webui/identity
+COPY --from=console  /web/console/dist   ./internal/webui/console
+COPY --from=identity /web/identity/dist  ./internal/webui/identity
 
 RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build \
     -tags embedassets \
     -trimpath -ldflags="-s -w -X github.com/maintainerd/maintainerd-auth/internal/platform/config.AppVersion=$VERSION" \
     -o /auth ./cmd/server
 
-# --- Stage 4: runtime (just the single binary) ---
+# --- Stage 5: runtime (just the single binary) ---
 # Distroless static: CA certificates, tzdata and a nonroot user (65532), no
 # shell or package manager (PLT-027).
 FROM gcr.io/distroless/static-debian12:nonroot@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab

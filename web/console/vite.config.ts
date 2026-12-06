@@ -87,12 +87,14 @@ export default defineConfig({
   test: {
     globals: true,
     environment: 'jsdom',
-    setupFiles: ['./src/test/setup.ts'],
+    // The shared jsdom setup, then this app's message layer (ARC-017).
+    setupFiles: ['@maintainerd/auth-platform/test/setup', './src/i18n/index.ts'],
     css: false,
     testTimeout: 15000,
     coverage: {
       provider: 'v8',
       reporter: ['text', 'text-summary', 'lcov'],
+      // Absolute globs: with allowExternal, coverage matches files by absolute path.
       include: [
         'src/components/**',
         'src/pages/**',
@@ -101,12 +103,16 @@ export default defineConfig({
         'src/utils/**',
         'src/lib/**',
         'src/app/**',
-      ],
+        // The shared package's code this app runs, counted as when it was a copy here (ARC-017).
+        '../platform/src/**',
+      ].map((glob) => path.resolve(__dirname, glob)),
       exclude: [
         '**/*.test.{ts,tsx}',
         '**/*.d.ts',
-        'src/test/**',
+        path.resolve(__dirname, 'src/test/**'),
+        path.resolve(__dirname, '../platform/src/test/**'),
       ],
+      allowExternal: true,
       // The floor CI enforces through `npm run test:cov` (UIX-019): the numbers
       // measured on 2026-12-06, rounded down, with 90 on the OAuth flow and the
       // HTTP client (TST-022 case 12). Raise them as coverage grows; never lower

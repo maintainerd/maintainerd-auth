@@ -7,16 +7,16 @@
 // re-implementing label/description/error/aria markup.
 
 
-export { FormInputField, type FormInputFieldProps } from './FormInputField'
+export { FormInputField, type FormInputFieldProps } from '@maintainerd/auth-platform/components/form/FormInputField'
 export { FormTextareaField,  } from './FormTextareaField'
 export { FormPasswordField, type FormPasswordFieldProps } from './FormPasswordField'
-export { FormSelectField,  type SelectOption } from './FormSelectField'
+export { FormSelectField,  type SelectOption } from '@maintainerd/auth-platform/components/form/FormSelectField'
 export { FormCheckboxField,  } from './FormCheckboxField'
 export { FormSwitchField, type FormSwitchFieldProps } from './FormSwitchField'
 export { FormDateField,  } from './FormDateField'
 
-export { default as FormSubmitButton } from './FormSubmitButton'
+export { default as FormSubmitButton } from '@maintainerd/auth-platform/components/form/FormSubmitButton'
 
-export { applyServerErrors, hintsFromFieldMap,  } from './serverErrors'
+export { applyServerErrors, hintsFromFieldMap,  } from '@maintainerd/auth-platform/form/serverErrors'
 
 export { FormErrorSummary } from './FormErrorSummary'

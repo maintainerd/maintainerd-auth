@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { unwrap, assertSuccess } from './unwrap'
-import { ApiError } from '../client'
-import type { ApiResponse } from '../types'
+import { ApiError } from './ApiError'
+import type { ApiResponse } from './types'
 
 describe('unwrap', () => {
   it('returns data on success', () => {

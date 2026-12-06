@@ -6,16 +6,11 @@
 import { useCallback } from "react"
 import { toast } from "react-toastify"
 import i18n from "@/i18n"
+import type { ParsedError } from "@maintainerd/auth-platform/form/serverErrors"
 
 export interface UseToastOptions {
   defaultErrorTitle?: string
   defaultErrorDescription?: string
-}
-
-export interface ParsedError {
-  message: string
-  fieldErrors?: Record<string, string>
-  isValidationError: boolean
 }
 
 // "Saved: 3 fields updated" — one catalog pattern, not concatenation (UIX-117).

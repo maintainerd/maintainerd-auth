@@ -7,16 +7,11 @@ import { useCallback } from "react"
 import { toast } from "react-toastify"
 import { isSilentError } from "@/services/api/errors"
 import i18n from "@/i18n"
+import type { ParsedError } from "@maintainerd/auth-platform/form/serverErrors"
 
 export interface UseToastOptions {
   defaultErrorTitle?: string
   defaultErrorDescription?: string
-}
-
-export interface ParsedError {
-  message: string
-  fieldErrors?: Record<string, string>
-  isValidationError: boolean
 }
 
 /** "redirect_uris: must not be blank" → "Redirect uris must not be blank". */

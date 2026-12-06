@@ -8,7 +8,8 @@ import { screen } from "@testing-library/react"
 import { Route, Routes } from "react-router-dom"
 import i18n from "@/i18n"
 import { renderWithProviders } from "@/test/utils"
-import { switchToPseudoLocale, untranslatedText } from "@/test/pseudo"
+import { switchToPseudoLocale, untranslatedText } from "@maintainerd/auth-platform/test/pseudo"
+import { en } from "@/i18n/locales/en"
 import { PrivateLayout } from "@/components/layout/PrivateLayout"
 import AppLoadingScreen from "@/components/layout/AppLoadingScreen"
 import { RouteErrorBoundary } from "@/components/ErrorBoundary"
@@ -39,7 +40,7 @@ function inShell(page: ReactNode) {
 const untranslated = () => untranslatedText().filter((text) => !tenantName.test(text))
 
 describe("console shell in a pseudo-locale", () => {
-  beforeAll(switchToPseudoLocale)
+  beforeAll(() => switchToPseudoLocale(en))
   afterAll(() => i18n.changeLanguage("en-US"))
 
   it.each([

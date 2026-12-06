@@ -16,7 +16,8 @@ import {
   type StepUpChallenge,
   type StepUpVerifyResult,
 } from '@/services/api/mfa'
-import { registerStepUpHandler, StepUpCancelledError } from '@/services/api/stepUp'
+import { registerStepUpHandler } from '@/services/api/stepUp'
+import { StepUpCancelledError } from '@/services/api/errors'
 
 type MutationOptions<TData, TVariables = void> = Omit<UseMutationOptions<TData, Error, TVariables>, 'mutationFn'>
 

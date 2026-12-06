@@ -24,8 +24,7 @@ type mockRoleRepo struct {
 	findByNameAndTenantIDFn func(string, int64) (*Role, error)
 }
 
-func (m *mockRoleRepo) WithTx(_ *gorm.DB) RoleRepository { return m }
-func (m *mockRoleRepo) Create(e *Role) (*Role, error)    { return e, nil }
+func (m *mockRoleRepo) Create(e *Role) (*Role, error) { return e, nil }
 func (m *mockRoleRepo) CreateOrUpdate(e *Role) (*Role, error) {
 	return e, nil
 }

@@ -23,11 +23,10 @@ func policyRows(values ...driver.Value) *sqlmock.Rows {
 }
 
 func TestPolicyRepository(t *testing.T) {
-	t.Run("constructor and WithTx", func(t *testing.T) {
+	t.Run("constructor", func(t *testing.T) {
 		db, _ := newMockGormDB(t)
 		repo := NewPolicyRepository(db)
 		require.NotNil(t, repo)
-		assert.NotNil(t, repo.(*policyRepository).WithTx(db))
 	})
 
 	t.Run("single row lookups success not found and error", func(t *testing.T) {

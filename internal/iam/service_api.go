@@ -10,6 +10,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/event"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"gorm.io/gorm"
@@ -197,12 +198,12 @@ func (s *apiService) Create(ctx context.Context, tenantID int64, name string, di
 
 	var createdAPI *API
 
-	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		txAPIRepo := s.apiRepo.WithTx(tx)
-		txServiceRepo := s.serviceRepo.WithTx(tx)
+	var res *APIServiceDataResult
+	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
+		tx := database.Conn(txCtx, s.db)
 
 		// Check if api already exists
-		existingAPI, err := txAPIRepo.FindByName(ctx, name, tenantID)
+		existingAPI, err := s.apiRepo.FindByName(txCtx, name, tenantID)
 		if err != nil {
 			return err
 		}
@@ -211,7 +212,7 @@ func (s *apiService) Create(ctx context.Context, tenantID int64, name string, di
 		}
 
 		// Check if service exist
-		service, err := txServiceRepo.FindByUUID(ctx, serviceUUID)
+		service, err := s.serviceRepo.FindByUUID(txCtx, serviceUUID)
 		if err != nil || service == nil {
 			return apperror.NewNotFound("service")
 		}
@@ -232,7 +233,7 @@ func (s *apiService) Create(ctx context.Context, tenantID int64, name string, di
 		} else {
 			// Global, not per tenant: every tenant shares one issuer, so a second
 			// tenant holding the same identifier could mint tokens for it (MTN-002).
-			existing, err := txAPIRepo.FindByIdentifier(ctx, identifier)
+			existing, err := s.apiRepo.FindByIdentifier(txCtx, identifier)
 			if err != nil {
 				return err
 			}
@@ -253,26 +254,28 @@ func (s *apiService) Create(ctx context.Context, tenantID int64, name string, di
 			IsSystem:    isSystem,
 		}
 
-		_, err = txAPIRepo.CreateOrUpdate(ctx, newAPI)
+		_, err = s.apiRepo.CreateOrUpdate(txCtx, newAPI)
 		if err != nil {
 			return err
 		}
 
 		// Fetch API with Service preloaded
-		createdAPI, err = txAPIRepo.FindByUUID(ctx, newAPI.APIUUID, "Service")
+		createdAPI, err = s.apiRepo.FindByUUID(txCtx, newAPI.APIUUID, "Service")
 		if err != nil {
 			return err
 		}
 
 		// Emit api.created inside the transaction
 		if s.eventService != nil {
-			if _, emitErr := s.eventService.Emit(ctx, tx, event.NewIntegrationEvent(
+			if _, emitErr := s.eventService.Emit(txCtx, tx, event.NewIntegrationEvent(
 				event.EventTypeAPICreated, 1, tenantID,
 			).SetSubject(&createdAPI.APIUUID, "api")); emitErr != nil {
 				return emitErr
 			}
 		}
 
+		res = toAPIServiceDataResult(createdAPI)
+		s.recordAPI(txCtx, tenantID, "api.create", res.APIUUID, auditlog.Change{After: toAPIResponseDTO(*res)})
 		return nil
 	})
 
@@ -283,8 +286,6 @@ func (s *apiService) Create(ctx context.Context, tenantID int64, name string, di
 	}
 
 	span.SetStatus(codes.Ok, "")
-	res := toAPIServiceDataResult(createdAPI)
-	s.recordAPI(ctx, tenantID, "api.create", res.APIUUID, auditlog.Change{After: toAPIResponseDTO(*res)})
 	return res, nil
 }
 
@@ -298,12 +299,12 @@ func (s *apiService) Update(ctx context.Context, apiUUID uuid.UUID, tenantID int
 
 	var updatedAPI *API
 
-	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		txAPIRepo := s.apiRepo.WithTx(tx)
-		txServiceRepo := s.serviceRepo.WithTx(tx)
+	var res *APIServiceDataResult
+	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
+		tx := database.Conn(txCtx, s.db)
 
 		// Get api and validate tenant ownership
-		api, err := txAPIRepo.FindByUUIDAndTenantID(ctx, apiUUID, tenantID)
+		api, err := s.apiRepo.FindByUUIDAndTenantID(txCtx, apiUUID, tenantID)
 		if err != nil {
 			return err
 		}
@@ -322,7 +323,7 @@ func (s *apiService) Update(ctx context.Context, apiUUID uuid.UUID, tenantID int
 			return apperror.NewValidation("invalid service UUID format")
 		}
 
-		service, err := txServiceRepo.FindByUUID(ctx, serviceUUIDParsed)
+		service, err := s.serviceRepo.FindByUUID(txCtx, serviceUUIDParsed)
 		if err != nil || service == nil {
 			return apperror.NewNotFound("service")
 		}
@@ -333,7 +334,7 @@ func (s *apiService) Update(ctx context.Context, apiUUID uuid.UUID, tenantID int
 
 		// Check if api already exist
 		if api.Name != name {
-			existingAPI, err := txAPIRepo.FindByName(ctx, name, tenantID)
+			existingAPI, err := s.apiRepo.FindByName(txCtx, name, tenantID)
 			if err != nil {
 				return err
 			}
@@ -345,7 +346,7 @@ func (s *apiService) Update(ctx context.Context, apiUUID uuid.UUID, tenantID int
 		// Permission names are unique per service (IAM-003); moving the API must
 		// not bring a name the target service already defines.
 		if api.ServiceID != service.ServiceID {
-			collisions, err := txAPIRepo.CountPermissionNameCollisions(ctx, api.APIID, service.ServiceID)
+			collisions, err := s.apiRepo.CountPermissionNameCollisions(txCtx, api.APIID, service.ServiceID)
 			if err != nil {
 				return err
 			}
@@ -369,7 +370,7 @@ func (s *apiService) Update(ctx context.Context, apiUUID uuid.UUID, tenantID int
 		api.Service = service
 
 		// Update
-		_, err = txAPIRepo.CreateOrUpdate(ctx, api)
+		_, err = s.apiRepo.CreateOrUpdate(txCtx, api)
 		if err != nil {
 			return err
 		}
@@ -377,12 +378,14 @@ func (s *apiService) Update(ctx context.Context, apiUUID uuid.UUID, tenantID int
 		updatedAPI = api
 
 		if s.eventService != nil {
-			if _, emitErr := s.eventService.Emit(ctx, tx, event.NewIntegrationEvent(
+			if _, emitErr := s.eventService.Emit(txCtx, tx, event.NewIntegrationEvent(
 				event.EventTypeAPIUpdated, 1, tenantID,
 			).SetSubject(&api.APIUUID, "api")); emitErr != nil {
 				return emitErr
 			}
 		}
+		res = toAPIServiceDataResult(updatedAPI)
+		s.recordAPI(txCtx, tenantID, "api.update", apiUUID, auditlog.Change{After: toAPIResponseDTO(*res)})
 		return nil
 	})
 
@@ -393,8 +396,6 @@ func (s *apiService) Update(ctx context.Context, apiUUID uuid.UUID, tenantID int
 	}
 
 	span.SetStatus(codes.Ok, "")
-	res := toAPIServiceDataResult(updatedAPI)
-	s.recordAPI(ctx, tenantID, "api.update", apiUUID, auditlog.Change{After: toAPIResponseDTO(*res)})
 	return res, nil
 }
 
@@ -409,11 +410,11 @@ func (s *apiService) SetStatusByUUID(ctx context.Context, apiUUID uuid.UUID, ten
 
 	var updatedAPI *API
 
-	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		txAPIRepo := s.apiRepo.WithTx(tx)
+	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
+		tx := database.Conn(txCtx, s.db)
 
 		// Get api and validate tenant ownership
-		api, err := txAPIRepo.FindByUUIDAndTenantID(ctx, apiUUID, tenantID)
+		api, err := s.apiRepo.FindByUUIDAndTenantID(txCtx, apiUUID, tenantID)
 		if err != nil {
 			return err
 		}
@@ -429,7 +430,7 @@ func (s *apiService) SetStatusByUUID(ctx context.Context, apiUUID uuid.UUID, ten
 		api.Status = status
 
 		// Status only: a full-row save would revert a concurrent edit (DAT-013).
-		_, err = txAPIRepo.UpdateByID(ctx, api.APIID, map[string]any{"status": status})
+		_, err = s.apiRepo.UpdateByID(txCtx, api.APIID, map[string]any{"status": status})
 		if err != nil {
 			return err
 		}
@@ -437,12 +438,13 @@ func (s *apiService) SetStatusByUUID(ctx context.Context, apiUUID uuid.UUID, ten
 		updatedAPI = api
 
 		if s.eventService != nil {
-			if _, emitErr := s.eventService.Emit(ctx, tx, event.NewIntegrationEvent(
+			if _, emitErr := s.eventService.Emit(txCtx, tx, event.NewIntegrationEvent(
 				event.EventTypeAPIStatusChanged, 1, tenantID,
 			).SetSubject(&api.APIUUID, "api").SetChangedFields("status")); emitErr != nil {
 				return emitErr
 			}
 		}
+		s.recordAPI(txCtx, tenantID, "api.set_status", apiUUID, auditlog.Change{After: map[string]any{"status": status}})
 		return nil
 	})
 
@@ -453,7 +455,6 @@ func (s *apiService) SetStatusByUUID(ctx context.Context, apiUUID uuid.UUID, ten
 	}
 
 	span.SetStatus(codes.Ok, "")
-	s.recordAPI(ctx, tenantID, "api.set_status", apiUUID, auditlog.Change{After: map[string]any{"status": status}})
 	return toAPIServiceDataResult(updatedAPI), nil
 }
 
@@ -483,7 +484,8 @@ func (s *apiService) DeleteByUUID(ctx context.Context, apiUUID uuid.UUID, tenant
 		return nil, apperror.NewValidation("system API cannot be deleted")
 	}
 
-	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+	err = database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
+		tx := database.Conn(txCtx, s.db)
 		// Cascade to the API's permissions. The FK carries ON DELETE CASCADE, but the
 		// API is SOFT-deleted, so the FK never fires: the permissions would survive
 		// pointing at a dead API, still attached to roles and clients, and
@@ -493,16 +495,17 @@ func (s *apiService) DeleteByUUID(ctx context.Context, apiUUID uuid.UUID, tenant
 			Update("deleted_at", time.Now()).Error; err != nil {
 			return err
 		}
-		if err := s.apiRepo.WithTx(tx).DeleteByUUIDAndTenantID(ctx, apiUUID, tenantID); err != nil {
+		if err := s.apiRepo.DeleteByUUIDAndTenantID(txCtx, apiUUID, tenantID); err != nil {
 			return err
 		}
 		if s.eventService != nil {
-			if _, emitErr := s.eventService.Emit(ctx, tx, event.NewIntegrationEvent(
+			if _, emitErr := s.eventService.Emit(txCtx, tx, event.NewIntegrationEvent(
 				event.EventTypeAPIDeleted, 1, tenantID,
 			).SetSubject(&api.APIUUID, "api")); emitErr != nil {
 				return emitErr
 			}
 		}
+		s.recordAPI(txCtx, tenantID, "api.delete", apiUUID, auditlog.Change{Before: map[string]any{"id": apiUUID.String()}})
 		return nil
 	})
 	if err != nil {
@@ -517,7 +520,6 @@ func (s *apiService) DeleteByUUID(ctx context.Context, apiUUID uuid.UUID, tenant
 		return nil, apperror.NewInternal("failed to invalidate affected permission sessions", err)
 	}
 	span.SetStatus(codes.Ok, "")
-	s.recordAPI(ctx, tenantID, "api.delete", apiUUID, auditlog.Change{Before: map[string]any{"id": apiUUID.String()}})
 	return toAPIServiceDataResult(api), nil
 }
 

@@ -314,7 +314,6 @@ type UserTokenRepository interface {
 
 type RoleRepository interface {
 	// Read-only projection (DAT-019).
-	WithTx(tx *gorm.DB) RoleRepository
 	FindPaginated(ctx context.Context, filter RoleRepositoryGetFilter) (*PaginationResult[Role], error)
 	FindByNameAndTenantID(ctx context.Context, name string, tenantID int64) (*Role, error)
 }

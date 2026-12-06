@@ -11,7 +11,6 @@ import (
 // access for policy version snapshots. There is no update or delete method —
 // the table is immutable by design (and enforced by a DB trigger).
 type PolicyVersionHistoryRepository interface {
-	WithTx(tx *gorm.DB) PolicyVersionHistoryRepository
 	// Create appends a snapshot row.
 	Create(ctx context.Context, entry *PolicyVersionHistory) (*PolicyVersionHistory, error)
 	// NextVersionNumber returns MAX(version_number)+1 for a policy (1 when none).
@@ -31,14 +30,8 @@ func NewPolicyVersionHistoryRepository(db *gorm.DB) PolicyVersionHistoryReposito
 	return &policyVersionHistoryRepository{db: db}
 }
 
-// WithTx returns a copy of the repository bound to the supplied transaction so
-// the snapshot insert participates in the policy-update transaction.
-func (r *policyVersionHistoryRepository) WithTx(tx *gorm.DB) PolicyVersionHistoryRepository {
-	return &policyVersionHistoryRepository{db: tx}
-}
-
 func (r *policyVersionHistoryRepository) Create(ctx context.Context, entry *PolicyVersionHistory) (*PolicyVersionHistory, error) {
-	if err := r.db.WithContext(ctx).Create(entry).Error; err != nil {
+	if err := database.Conn(ctx, r.db).Create(entry).Error; err != nil {
 		return nil, err
 	}
 	return entry, nil
@@ -46,7 +39,7 @@ func (r *policyVersionHistoryRepository) Create(ctx context.Context, entry *Poli
 
 func (r *policyVersionHistoryRepository) NextVersionNumber(ctx context.Context, policyID int64) (int, error) {
 	var next int
-	err := r.db.WithContext(ctx).Model(&PolicyVersionHistory{}).
+	err := database.Conn(ctx, r.db).Model(&PolicyVersionHistory{}).
 		Select("COALESCE(MAX(version_number), 0) + 1").
 		Where("policy_id = ?", policyID).
 		Scan(&next).Error
@@ -57,7 +50,7 @@ func (r *policyVersionHistoryRepository) NextVersionNumber(ctx context.Context, 
 }
 
 func (r *policyVersionHistoryRepository) FindByPolicyIDPaginated(ctx context.Context, policyID int64, page, limit int) (*PaginationResult[PolicyVersionHistory], error) {
-	query := r.db.WithContext(ctx).Model(&PolicyVersionHistory{}).
+	query := database.Conn(ctx, r.db).Model(&PolicyVersionHistory{}).
 		Where("policy_id = ?", policyID).
 		Order("version_number DESC")
 	return database.PaginateQuery[PolicyVersionHistory](query, page, limit)
@@ -65,7 +58,7 @@ func (r *policyVersionHistoryRepository) FindByPolicyIDPaginated(ctx context.Con
 
 func (r *policyVersionHistoryRepository) FindByPolicyIDAndVersion(ctx context.Context, policyID int64, versionNumber int) (*PolicyVersionHistory, error) {
 	var entry PolicyVersionHistory
-	err := r.db.WithContext(ctx).Where("policy_id = ? AND version_number = ?", policyID, versionNumber).First(&entry).Error
+	err := database.Conn(ctx, r.db).Where("policy_id = ? AND version_number = ?", policyID, versionNumber).First(&entry).Error
 	if err != nil {
 		if err == gorm.ErrRecordNotFound {
 			return nil, nil

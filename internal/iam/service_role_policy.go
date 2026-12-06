@@ -7,10 +7,10 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/authevent"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	"go.opentelemetry.io/otel/codes"
-	"gorm.io/gorm"
 )
 
 // AttachPolicy attaches a policy to a role, making every user holding the role
@@ -33,9 +33,14 @@ func (s *roleService) changeRolePolicy(ctx context.Context, roleUUID, policyUUID
 		return apperror.NewInternal("role policies are not wired", nil)
 	}
 
+	action := "role.detach_policy"
+	if attach {
+		action = "role.attach_policy"
+	}
 	var roleName string
-	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		role, err := s.roleRepo.WithTx(tx).FindByUUID(ctx, roleUUID)
+	// change attaches or detaches; an idempotent no-op is still audited.
+	change := func(txCtx context.Context) error {
+		role, err := s.roleRepo.FindByUUID(txCtx, roleUUID)
 		if err != nil {
 			return err
 		}
@@ -46,15 +51,14 @@ func (s *roleService) changeRolePolicy(ctx context.Context, roleUUID, policyUUID
 			return apperror.NewValidation("system role is not allowed to be updated")
 		}
 		roleName = role.Name
-		policy, err := s.policyRepo.WithTx(tx).FindByUUIDAndTenantID(ctx, policyUUID, tenantID)
+		policy, err := s.policyRepo.FindByUUIDAndTenantID(txCtx, policyUUID, tenantID)
 		if err != nil {
 			return err
 		}
 		if policy == nil {
 			return apperror.NewNotFound("policy")
 		}
-		repo := s.rolePolicyRepo.WithTx(tx)
-		existing, err := repo.FindByRoleAndPolicy(ctx, role.RoleID, policy.PolicyID)
+		existing, err := s.rolePolicyRepo.FindByRoleAndPolicy(txCtx, role.RoleID, policy.PolicyID)
 		if err != nil {
 			return err
 		}
@@ -62,7 +66,7 @@ func (s *roleService) changeRolePolicy(ctx context.Context, roleUUID, policyUUID
 			if existing == nil {
 				return nil
 			}
-			return repo.DeleteByRoleAndPolicy(ctx, role.RoleID, policy.PolicyID)
+			return s.rolePolicyRepo.DeleteByRoleAndPolicy(txCtx, role.RoleID, policy.PolicyID)
 		}
 		if existing != nil {
 			return nil
@@ -70,8 +74,15 @@ func (s *roleService) changeRolePolicy(ctx context.Context, roleUUID, policyUUID
 		if err := assertPolicyWithinActorAuthority(ctx, s.userRepo, actorUserID, tenantID, policy.Document); err != nil {
 			return err
 		}
-		_, err = repo.Create(ctx, &RolePolicy{RoleID: role.RoleID, PolicyID: policy.PolicyID})
+		_, err = s.rolePolicyRepo.Create(txCtx, &RolePolicy{RoleID: role.RoleID, PolicyID: policy.PolicyID})
 		return err
+	}
+	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
+		if err := change(txCtx); err != nil {
+			return err
+		}
+		s.recordRole(txCtx, tenantID, action, roleUUID, auditlog.Change{After: map[string]any{"role_id": roleUUID.String(), "policy_id": policyUUID.String()}})
+		return nil
 	})
 	if err != nil {
 		span.RecordError(err)
@@ -96,11 +107,6 @@ func (s *roleService) changeRolePolicy(ctx context.Context, roleUUID, policyUUID
 	})
 	s.authzInvalidator.InvalidatePolicySets(ctx)
 	span.SetStatus(codes.Ok, "")
-	action := "role.detach_policy"
-	if attach {
-		action = "role.attach_policy"
-	}
-	s.recordRole(ctx, tenantID, action, roleUUID, auditlog.Change{After: map[string]any{"role_id": roleUUID.String(), "policy_id": policyUUID.String()}})
 	return nil
 }
 

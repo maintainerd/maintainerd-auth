@@ -23,11 +23,10 @@ func serviceRows(values ...driver.Value) *sqlmock.Rows {
 }
 
 func TestServiceRepository(t *testing.T) {
-	t.Run("constructor and WithTx", func(t *testing.T) {
+	t.Run("constructor", func(t *testing.T) {
 		db, _ := newMockGormDB(t)
 		repo := NewServiceRepository(db)
 		require.NotNil(t, repo)
-		assert.NotNil(t, repo.(*serviceRepository).WithTx(db))
 	})
 
 	t.Run("name lookups success not found and error", func(t *testing.T) {

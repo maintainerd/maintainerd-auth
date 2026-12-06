@@ -26,7 +26,6 @@ type APIRepositoryGetFilter struct {
 type APIRepository interface {
 	BaseRepositoryMethods[API]
 	FindByUUID(ctx context.Context, uuid any, preloads ...string) (*API, error)
-	WithTx(tx *gorm.DB) APIRepository
 	UpdateByID(ctx context.Context, id any, updatedData any) (*API, error)
 	FindByUUIDAndTenantID(ctx context.Context, apiUUID uuid.UUID, tenantID int64) (*API, error)
 	FindByName(ctx context.Context, apiName string, tenantID int64) (*API, error)
@@ -49,7 +48,7 @@ type apiRepository struct {
 
 func (r *apiRepository) CountPermissionNameCollisions(ctx context.Context, apiID int64, serviceID int64) (int64, error) {
 	var n int64
-	err := r.DB().WithContext(ctx).Table("permissions AS p").
+	err := r.Conn(ctx).Table("permissions AS p").
 		Joins("JOIN permissions q ON q.name = p.name AND q.tenant_id = p.tenant_id AND q.api_id <> p.api_id AND q.deleted_at IS NULL").
 		Joins("JOIN apis a ON a.api_id = q.api_id AND a.deleted_at IS NULL").
 		Where("p.api_id = ? AND p.deleted_at IS NULL AND a.service_id = ?", apiID, serviceID).
@@ -72,15 +71,9 @@ var apiSortColumns = map[string]struct{}{
 	"identifier": {}, "status": {}, "is_system": {}, "tenant_id": {}, "service_id": {},
 }
 
-func (r *apiRepository) WithTx(tx *gorm.DB) APIRepository {
-	return &apiRepository{
-		BaseRepository: r.BaseRepository.WithTx(tx),
-	}
-}
-
 func (r *apiRepository) FindByUUIDAndTenantID(ctx context.Context, apiUUID uuid.UUID, tenantID int64) (*API, error) {
 	var api API
-	err := r.DB().WithContext(ctx).
+	err := r.Conn(ctx).
 		Preload("Service").
 		Where("api_uuid = ?", apiUUID).Scopes(database.TenantScope(tenantID)).
 		First(&api).Error
@@ -97,7 +90,7 @@ func (r *apiRepository) FindByUUIDAndTenantID(ctx context.Context, apiUUID uuid.
 
 func (r *apiRepository) FindByName(ctx context.Context, apiName string, tenantID int64) (*API, error) {
 	var api API
-	err := r.DB().WithContext(ctx).
+	err := r.Conn(ctx).
 		Preload("Service").
 		Where("name = ?", apiName).Scopes(database.TenantScope(tenantID)).
 		First(&api).Error
@@ -114,7 +107,7 @@ func (r *apiRepository) FindByName(ctx context.Context, apiName string, tenantID
 
 func (r *apiRepository) FindByIdentifier(ctx context.Context, identifier string) (*API, error) {
 	var api API
-	err := r.DB().WithContext(ctx).
+	err := r.Conn(ctx).
 		Where("identifier = ?", identifier).
 		First(&api).Error
 	if err != nil {
@@ -129,7 +122,7 @@ func (r *apiRepository) FindByIdentifier(ctx context.Context, identifier string)
 }
 
 func (r *apiRepository) FindPaginated(ctx context.Context, filter APIRepositoryGetFilter) (*PaginationResult[API], error) {
-	query := r.DB().WithContext(ctx).Model(&API{})
+	query := r.Conn(ctx).Model(&API{})
 
 	// Filter by tenant_id
 	query = query.Scopes(database.TenantScope(filter.TenantID))
@@ -158,14 +151,14 @@ func (r *apiRepository) FindPaginated(ctx context.Context, filter APIRepositoryG
 }
 
 func (r *apiRepository) SetStatusByUUID(ctx context.Context, apiUUID uuid.UUID, tenantID int64, status string) error {
-	return r.DB().WithContext(ctx).Model(&API{}).
+	return r.Conn(ctx).Model(&API{}).
 		Where("api_uuid = ?", apiUUID).Scopes(database.TenantScope(tenantID)).
 		Update("status", status).Error
 }
 
 func (r *apiRepository) CountByServiceID(ctx context.Context, serviceID int64, tenantID int64) (int64, error) {
 	var count int64
-	err := r.DB().WithContext(ctx).Model(&API{}).
+	err := r.Conn(ctx).Model(&API{}).
 		Where("service_id = ?", serviceID).Scopes(database.TenantScope(tenantID)).
 		Count(&count).Error
 	return count, err
@@ -173,9 +166,9 @@ func (r *apiRepository) CountByServiceID(ctx context.Context, serviceID int64, t
 
 // CountByServiceIDs counts a page of services' APIs in one grouped query.
 func (r *apiRepository) CountByServiceIDs(ctx context.Context, serviceIDs []int64, tenantID int64) (map[int64]int64, error) {
-	return countGrouped(r.DB().WithContext(ctx).Model(&API{}).Where("service_id IN ?", serviceIDs).Scopes(database.TenantScope(tenantID)))
+	return countGrouped(r.Conn(ctx).Model(&API{}).Where("service_id IN ?", serviceIDs).Scopes(database.TenantScope(tenantID)))
 }
 
 func (r *apiRepository) DeleteByUUIDAndTenantID(ctx context.Context, apiUUID uuid.UUID, tenantID int64) error {
-	return r.DB().WithContext(ctx).Where("api_uuid = ?", apiUUID).Scopes(database.TenantScope(tenantID)).Delete(&API{}).Error
+	return r.Conn(ctx).Where("api_uuid = ?", apiUUID).Scopes(database.TenantScope(tenantID)).Delete(&API{}).Error
 }

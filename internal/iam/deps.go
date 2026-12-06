@@ -79,13 +79,11 @@ func (UserToken) TableName() string { return "user_tokens" }
 
 type TenantRepository interface {
 	BaseRepositoryMethods[Tenant]
-	WithTx(tx *gorm.DB) TenantRepository
 	FindByUUID(ctx context.Context, uuid any, preloads ...string) (*Tenant, error)
 }
 
 type UserRepository interface {
 	BaseRepositoryMethods[User]
-	WithTx(tx *gorm.DB) UserRepository
 	FindByUUID(ctx context.Context, uuid any, preloads ...string) (*User, error)
 	// EffectivePermissions returns the permission rows a user actually holds in
 	// a tenant, through active, non-deleted roles and permissions. It is the
@@ -95,7 +93,6 @@ type UserRepository interface {
 
 type ClientRepository interface {
 	BaseRepositoryMethods[Client]
-	WithTx(tx *gorm.DB) ClientRepository
 	FindByUUID(ctx context.Context, uuid any, preloads ...string) (*Client, error)
 }
 

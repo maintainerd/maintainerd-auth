@@ -12,35 +12,24 @@ import (
 	"gorm.io/gorm"
 )
 
-// permsUserRepo answers EffectivePermissions and records WithTx.
+// permsUserRepo answers EffectivePermissions.
 type permsUserRepo struct {
 	user.UserRepository
 	names []shared.PermissionRef
-	inTx  bool
 }
 
 func (r *permsUserRepo) EffectivePermissions(context.Context, int64, int64) ([]shared.PermissionRef, error) {
 	return r.names, nil
 }
 
-func (r *permsUserRepo) WithTx(*gorm.DB) user.UserRepository {
-	return &permsUserRepo{names: r.names, inTx: true}
-}
-
 // ARC-005: iam's escalation guard reads the same effective-permissions query as
-// the user package, in and out of a transaction.
+// the user package. Inside database.RunInTx both join the transaction ctx
+// carries, so there is no WithTx to forward (ADR-0005).
 func TestIAMUserRepo_EffectivePermissionsIsTheUserRepositorys(t *testing.T) {
 	users := &permsUserRepo{names: []shared.PermissionRef{{ID: 7, Name: "role:create"}}}
 	repo := newIAMUserRepo(&gorm.DB{}, users)
 
 	got, err := repo.EffectivePermissions(context.Background(), 1, 2)
-	require.NoError(t, err)
-	assert.Equal(t, users.names, got)
-
-	txRepo, ok := repo.WithTx(&gorm.DB{}).(*iamUserRepo)
-	require.True(t, ok)
-	assert.True(t, txRepo.perms.(*permsUserRepo).inTx, "a transaction must reach the permission query too")
-	got, err = txRepo.EffectivePermissions(context.Background(), 1, 2)
 	require.NoError(t, err)
 	assert.Equal(t, users.names, got)
 }

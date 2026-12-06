@@ -8,13 +8,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
-	"github.com/maintainerd/maintainerd-auth/internal/secpolicy"
-
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
+	"github.com/maintainerd/maintainerd-auth/internal/secpolicy"
 	"github.com/maintainerd/maintainerd-auth/internal/setup/seeder"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"go.opentelemetry.io/otel/codes"
@@ -303,10 +303,10 @@ func (s *setupService) CreateAdmin(ctx context.Context, req CreateAdminRequestDT
 	}
 
 	var createdUser *User
-	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+	err = database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
+		tx := database.Conn(txCtx, s.db)
 		txUserRepo := s.userRepo.WithTx(tx)
 		txUserRoleRepo := s.userRoleRepo.WithTx(tx)
-		txRoleRepo := s.roleRepo.WithTx(tx)
 		txUserIdentityRepo := s.userIdentityRepo.WithTx(tx)
 		txTenantMemberRepo := s.tenantMemberRepo.WithTx(tx)
 		txTenantRepo := s.tenantRepo.WithTx(tx)
@@ -386,7 +386,7 @@ func (s *setupService) CreateAdmin(ctx context.Context, req CreateAdminRequestDT
 		}
 
 		// Get registered role for setup admin
-		registeredRole, err := txRoleRepo.FindRegisteredRoleForSetup(ctx, defaultTenant.TenantID)
+		registeredRole, err := s.roleRepo.FindRegisteredRoleForSetup(txCtx, defaultTenant.TenantID)
 		if err != nil {
 			return err
 		}
@@ -405,7 +405,7 @@ func (s *setupService) CreateAdmin(ctx context.Context, req CreateAdminRequestDT
 		}
 
 		// Get super-admin system role
-		superAdminRole, err := txRoleRepo.FindSuperAdminRoleForSetup(ctx, defaultTenant.TenantID)
+		superAdminRole, err := s.roleRepo.FindSuperAdminRoleForSetup(txCtx, defaultTenant.TenantID)
 		if err != nil {
 			return err
 		}
@@ -437,7 +437,7 @@ func (s *setupService) CreateAdmin(ctx context.Context, req CreateAdminRequestDT
 			if name == "" {
 				continue
 			}
-			role, rerr := txRoleRepo.FindByNameAndTenantID(ctx, name, defaultTenant.TenantID)
+			role, rerr := s.roleRepo.FindByNameAndTenantID(txCtx, name, defaultTenant.TenantID)
 			if rerr != nil {
 				return rerr
 			}
@@ -536,10 +536,7 @@ func (s *setupService) RegisterControlService(ctx context.Context, req RegisterC
 	var alreadyExisted bool
 	var policyWasAttached bool
 
-	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		txServiceRepo := s.serviceRepo.WithTx(tx)
-		txPolicyRepo := s.policyRepo.WithTx(tx)
-		txServicePolicyRepo := s.servicePolicyRepo.WithTx(tx)
+	err = database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
 
 		// The policy is BUILT here from the request, not read from a seeded row.
 		//
@@ -549,13 +546,13 @@ func (s *setupService) RegisterControlService(ctx context.Context, req RegisterC
 		// every holder passed it without anyone reviewing the widening. Constructing
 		// it at registration puts the grant in the same request as the principal
 		// receiving it, and validates it against permissions that actually exist.
-		policy, err := s.ensureControlPolicy(ctx, txPolicyRepo, sysTenant.TenantID, req.PolicyName, req.AllowedActions)
+		policy, err := s.ensureControlPolicy(txCtx, s.policyRepo, sysTenant.TenantID, req.PolicyName, req.AllowedActions)
 		if err != nil {
 			return err
 		}
 		controlPolicy = policy
 
-		service, err := txServiceRepo.FindByNameAndTenantID(ctx, req.Name, sysTenant.TenantID)
+		service, err := s.serviceRepo.FindByNameAndTenantID(txCtx, req.Name, sysTenant.TenantID)
 		if err != nil {
 			return err
 		}
@@ -575,18 +572,18 @@ func (s *setupService) RegisterControlService(ctx context.Context, req RegisterC
 				// deleted, re-policied or bound to a new client outside setup (IAM-002).
 				IsSystem: true,
 			}
-			if _, err := txServiceRepo.CreateOrUpdate(ctx, service); err != nil {
+			if _, err := s.serviceRepo.CreateOrUpdate(txCtx, service); err != nil {
 				return err
 			}
 			registeredService = service
 		}
 
-		existingAttachment, err := txServicePolicyRepo.FindByServiceAndPolicy(ctx, registeredService.ServiceID, policy.PolicyID)
+		existingAttachment, err := s.servicePolicyRepo.FindByServiceAndPolicy(txCtx, registeredService.ServiceID, policy.PolicyID)
 		if err != nil {
 			return err
 		}
 		if existingAttachment == nil {
-			_, err = txServicePolicyRepo.Create(ctx, &ServicePolicy{
+			_, err = s.servicePolicyRepo.Create(txCtx, &ServicePolicy{
 				ServicePolicyUUID: uuid.New(),
 				ServiceID:         registeredService.ServiceID,
 				PolicyID:          policy.PolicyID,

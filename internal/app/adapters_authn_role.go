@@ -6,7 +6,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/authn"
 	"github.com/maintainerd/maintainerd-auth/internal/iam"
 	"github.com/maintainerd/maintainerd-auth/internal/user"
-	"gorm.io/gorm"
 )
 
 type authnRoleRepoAdapter struct {
@@ -15,56 +14,6 @@ type authnRoleRepoAdapter struct {
 
 func newAuthnRoleRepoAdapter(repo iam.RoleRepository) authn.RoleRepository {
 	return &authnRoleRepoAdapter{repo: repo}
-}
-
-func (a *authnRoleRepoAdapter) WithTx(tx *gorm.DB) authn.RoleRepository {
-	return &authnRoleRepoAdapter{repo: a.repo.WithTx(tx)}
-}
-
-func (a *authnRoleRepoAdapter) FindAll(ctx context.Context, p ...string) ([]authn.Role, error) {
-	r, err := a.repo.FindAll(ctx, p...)
-	return mapAuthnRoles(r), err
-}
-
-func (a *authnRoleRepoAdapter) FindByUUID(ctx context.Context, id any, p ...string) (*authn.Role, error) {
-	r, err := a.repo.FindByUUID(ctx, id, p...)
-	return toAuthnRole(r), err
-}
-
-func (a *authnRoleRepoAdapter) FindByUUIDs(ctx context.Context, ids []string, p ...string) ([]authn.Role, error) {
-	r, err := a.repo.FindByUUIDs(ctx, ids, p...)
-	return mapAuthnRoles(r), err
-}
-
-func (a *authnRoleRepoAdapter) FindByID(ctx context.Context, id any, p ...string) (*authn.Role, error) {
-	r, err := a.repo.FindByID(ctx, id, p...)
-	return toAuthnRole(r), err
-}
-
-func (a *authnRoleRepoAdapter) UpdateByUUID(ctx context.Context, id, data any) (*authn.Role, error) {
-	r, err := a.repo.UpdateByUUID(ctx, id, data)
-	return toAuthnRole(r), err
-}
-
-func (a *authnRoleRepoAdapter) UpdateByID(ctx context.Context, id, data any) (*authn.Role, error) {
-	r, err := a.repo.UpdateByID(ctx, id, data)
-	return toAuthnRole(r), err
-}
-
-func (a *authnRoleRepoAdapter) DeleteByUUID(ctx context.Context, id any) error {
-	return a.repo.DeleteByUUID(ctx, id)
-}
-
-func (a *authnRoleRepoAdapter) DeleteByID(ctx context.Context, id any) error {
-	return a.repo.DeleteByID(ctx, id)
-}
-
-func (a *authnRoleRepoAdapter) Paginate(ctx context.Context, c map[string]any, page, limit int, p ...string) (*authn.PaginationResult[authn.Role], error) {
-	r, err := a.repo.Paginate(ctx, c, page, limit, p...)
-	if err != nil || r == nil {
-		return nil, err
-	}
-	return &authn.PaginationResult[authn.Role]{Data: mapAuthnRoles(r.Data), Total: r.Total, Page: r.Page, Limit: r.Limit, TotalPages: r.TotalPages}, nil
 }
 
 func (a *authnRoleRepoAdapter) FindPaginated(ctx context.Context, f authn.RoleRepositoryGetFilter) (*authn.PaginationResult[authn.Role], error) {

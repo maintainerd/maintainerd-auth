@@ -13,6 +13,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/authevent"
 	"github.com/maintainerd/maintainerd-auth/internal/event"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/mrn"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
@@ -371,11 +372,12 @@ func (s *policyService) Create(ctx context.Context, tenantID int64, name string,
 		return nil, err
 	}
 
-	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		txPolicyRepo := s.policyRepo.WithTx(tx)
+	var res *PolicyServiceDataResult
+	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
+		tx := database.Conn(txCtx, s.db)
 
 		// Check if policy with same name and version already exists
-		existingPolicy, err := txPolicyRepo.FindByNameAndVersion(ctx, name, version, tenantID)
+		existingPolicy, err := s.policyRepo.FindByNameAndVersion(txCtx, name, version, tenantID)
 		if err != nil {
 			return err
 		}
@@ -395,7 +397,7 @@ func (s *policyService) Create(ctx context.Context, tenantID int64, name string,
 			IsSystem:    isSystem,
 		}
 
-		createdPolicy, err = txPolicyRepo.Create(ctx, policy)
+		createdPolicy, err = s.policyRepo.Create(txCtx, policy)
 		if err != nil {
 			return err
 		}
@@ -404,13 +406,25 @@ func (s *policyService) Create(ctx context.Context, tenantID int64, name string,
 
 		// Emit policy.created integration event inside the transaction
 		if s.eventService != nil {
-			if _, emitErr := s.eventService.Emit(ctx, tx, event.NewIntegrationEvent(
+			if _, emitErr := s.eventService.Emit(txCtx, tx, event.NewIntegrationEvent(
 				event.EventTypePolicyCreated, 1, tenantID,
 			).SetSubject(&createdPolicy.PolicyUUID, "policy")); emitErr != nil {
 				return emitErr
 			}
 		}
 
+		res = &PolicyServiceDataResult{
+			PolicyUUID:  createdPolicy.PolicyUUID,
+			Name:        createdPolicy.Name,
+			Description: createdPolicy.Description,
+			Document:    createdPolicy.Document,
+			Version:     createdPolicy.Version,
+			Status:      createdPolicy.Status,
+			IsSystem:    createdPolicy.IsSystem,
+			CreatedAt:   createdPolicy.CreatedAt,
+			UpdatedAt:   createdPolicy.UpdatedAt,
+		}
+		s.recordPolicy(txCtx, tenantID, "policy.create", res.PolicyUUID, auditlog.Change{After: toPolicyDetailResponseDTO(*res)})
 		return nil
 	})
 
@@ -421,18 +435,6 @@ func (s *policyService) Create(ctx context.Context, tenantID int64, name string,
 	}
 
 	span.SetStatus(codes.Ok, "")
-	res := &PolicyServiceDataResult{
-		PolicyUUID:  createdPolicy.PolicyUUID,
-		Name:        createdPolicy.Name,
-		Description: createdPolicy.Description,
-		Document:    createdPolicy.Document,
-		Version:     createdPolicy.Version,
-		Status:      createdPolicy.Status,
-		IsSystem:    createdPolicy.IsSystem,
-		CreatedAt:   createdPolicy.CreatedAt,
-		UpdatedAt:   createdPolicy.UpdatedAt,
-	}
-	s.recordPolicy(ctx, tenantID, "policy.create", res.PolicyUUID, auditlog.Change{After: toPolicyDetailResponseDTO(*res)})
 	return res, nil
 }
 
@@ -450,11 +452,12 @@ func (s *policyService) Update(ctx context.Context, policyUUID uuid.UUID, tenant
 		return nil, err
 	}
 
-	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		txPolicyRepo := s.policyRepo.WithTx(tx)
+	var res *PolicyServiceDataResult
+	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
+		tx := database.Conn(txCtx, s.db)
 
 		// Check if policy exists and belongs to tenant
-		policy, err := txPolicyRepo.FindByUUIDAndTenantID(ctx, policyUUID, tenantID)
+		policy, err := s.policyRepo.FindByUUIDAndTenantID(txCtx, policyUUID, tenantID)
 		if err != nil {
 			return err
 		}
@@ -479,7 +482,7 @@ func (s *policyService) Update(ctx context.Context, policyUUID uuid.UUID, tenant
 
 		// Check if another policy with same name and version exists (excluding current policy)
 		if policy.Name != name || policy.Version != version {
-			existingPolicy, err := txPolicyRepo.FindByNameAndVersion(ctx, name, version, tenantID)
+			existingPolicy, err := s.policyRepo.FindByNameAndVersion(txCtx, name, version, tenantID)
 			if err != nil {
 				return err
 			}
@@ -514,8 +517,7 @@ func (s *policyService) Update(ctx context.Context, policyUUID uuid.UUID, tenant
 		// answer — especially for the gRPC control plane, which writes no audit row
 		// at all. The columns already existed and were never populated.
 		if s.historyRepo != nil {
-			txHistoryRepo := s.historyRepo.WithTx(tx)
-			nextVersion, verr := txHistoryRepo.NextVersionNumber(ctx, policy.PolicyID)
+			nextVersion, verr := s.historyRepo.NextVersionNumber(txCtx, policy.PolicyID)
 			if verr != nil {
 				return verr
 			}
@@ -523,7 +525,7 @@ func (s *policyService) Update(ctx context.Context, policyUUID uuid.UUID, tenant
 			if len(beforeDoc) == 0 {
 				beforeDoc = datatypes.JSON([]byte("{}"))
 			}
-			if _, herr := txHistoryRepo.Create(ctx, &PolicyVersionHistory{
+			if _, herr := s.historyRepo.Create(txCtx, &PolicyVersionHistory{
 				TenantID:          policy.TenantID,
 				PolicyID:          policy.PolicyID,
 				VersionNumber:     nextVersion,
@@ -546,14 +548,14 @@ func (s *policyService) Update(ctx context.Context, policyUUID uuid.UUID, tenant
 		policy.Version = version
 		policy.Status = status
 
-		updatedPolicy, err = txPolicyRepo.UpdateByUUID(ctx, policy.PolicyUUID, policy)
+		updatedPolicy, err = s.policyRepo.UpdateByUUID(txCtx, policy.PolicyUUID, policy)
 		if err != nil {
 			return err
 		}
 
 		// Emit policy.updated integration event inside the transaction
 		if s.eventService != nil && len(changed) > 0 {
-			if _, emitErr := s.eventService.Emit(ctx, tx, event.NewIntegrationEvent(
+			if _, emitErr := s.eventService.Emit(txCtx, tx, event.NewIntegrationEvent(
 				event.EventTypeIAMPolicyUpdated, 1, tenantID,
 			).SetSubject(&updatedPolicy.PolicyUUID, "policy").
 				SetChangedFields(changed...)); emitErr != nil {
@@ -561,6 +563,18 @@ func (s *policyService) Update(ctx context.Context, policyUUID uuid.UUID, tenant
 			}
 		}
 
+		res = &PolicyServiceDataResult{
+			PolicyUUID:  updatedPolicy.PolicyUUID,
+			Name:        updatedPolicy.Name,
+			Description: updatedPolicy.Description,
+			Document:    updatedPolicy.Document,
+			Version:     updatedPolicy.Version,
+			Status:      updatedPolicy.Status,
+			IsSystem:    updatedPolicy.IsSystem,
+			CreatedAt:   updatedPolicy.CreatedAt,
+			UpdatedAt:   updatedPolicy.UpdatedAt,
+		}
+		s.recordPolicy(txCtx, tenantID, "policy.update", policyUUID, auditlog.Change{After: toPolicyDetailResponseDTO(*res)})
 		return nil
 	})
 
@@ -580,18 +594,6 @@ func (s *policyService) Update(ctx context.Context, policyUUID uuid.UUID, tenant
 		Result:      authevent.AuthEventResultSuccess,
 		Description: ptr.Ptr("IAM policy updated"),
 	})
-	res := &PolicyServiceDataResult{
-		PolicyUUID:  updatedPolicy.PolicyUUID,
-		Name:        updatedPolicy.Name,
-		Description: updatedPolicy.Description,
-		Document:    updatedPolicy.Document,
-		Version:     updatedPolicy.Version,
-		Status:      updatedPolicy.Status,
-		IsSystem:    updatedPolicy.IsSystem,
-		CreatedAt:   updatedPolicy.CreatedAt,
-		UpdatedAt:   updatedPolicy.UpdatedAt,
-	}
-	s.recordPolicy(ctx, tenantID, "policy.update", policyUUID, auditlog.Change{After: toPolicyDetailResponseDTO(*res)})
 	return res, nil
 }
 
@@ -629,11 +631,11 @@ func (s *policyService) SetStatusByUUID(ctx context.Context, policyUUID uuid.UUI
 	span.SetAttributes(attribute.String("policy.uuid", policyUUID.String()), attribute.Int64("tenant.id", tenantID))
 	var updatedPolicy *Policy
 
-	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		txPolicyRepo := s.policyRepo.WithTx(tx)
+	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
+		tx := database.Conn(txCtx, s.db)
 
 		// Check if policy exists and belongs to tenant
-		policy, err := txPolicyRepo.FindByUUIDAndTenantID(ctx, policyUUID, tenantID)
+		policy, err := s.policyRepo.FindByUUIDAndTenantID(txCtx, policyUUID, tenantID)
 		if err != nil {
 			return err
 		}
@@ -656,12 +658,12 @@ func (s *policyService) SetStatusByUUID(ctx context.Context, policyUUID uuid.UUI
 		}
 
 		// Update status
-		if err := txPolicyRepo.SetStatusByUUID(ctx, policyUUID, tenantID, status); err != nil {
+		if err := s.policyRepo.SetStatusByUUID(txCtx, policyUUID, tenantID, status); err != nil {
 			return err
 		}
 
 		// Get updated policy
-		updatedPolicy, err = txPolicyRepo.FindByUUIDAndTenantID(ctx, policyUUID, tenantID)
+		updatedPolicy, err = s.policyRepo.FindByUUIDAndTenantID(txCtx, policyUUID, tenantID)
 		if err != nil {
 			return err
 		}
@@ -670,7 +672,7 @@ func (s *policyService) SetStatusByUUID(ctx context.Context, policyUUID uuid.UUI
 		// the revocation path, the change downstream bundle consumers most need to
 		// hear about — was invisible to both the outbox and the audit trail.
 		if s.eventService != nil && statusChanged {
-			if _, emitErr := s.eventService.Emit(ctx, tx, event.NewIntegrationEvent(
+			if _, emitErr := s.eventService.Emit(txCtx, tx, event.NewIntegrationEvent(
 				event.EventTypeIAMPolicyUpdated, 1, tenantID,
 			).SetSubject(&updatedPolicy.PolicyUUID, "policy").
 				SetChangedFields("status")); emitErr != nil {
@@ -678,6 +680,7 @@ func (s *policyService) SetStatusByUUID(ctx context.Context, policyUUID uuid.UUI
 			}
 		}
 
+		s.recordPolicy(txCtx, tenantID, "policy.set_status", policyUUID, auditlog.Change{After: map[string]any{"status": status}})
 		return nil
 	})
 
@@ -697,7 +700,6 @@ func (s *policyService) SetStatusByUUID(ctx context.Context, policyUUID uuid.UUI
 		Result:      authevent.AuthEventResultSuccess,
 		Description: ptr.Ptr("IAM policy status set to " + updatedPolicy.Status),
 	})
-	s.recordPolicy(ctx, tenantID, "policy.set_status", policyUUID, auditlog.Change{After: map[string]any{"status": status}})
 	return &PolicyServiceDataResult{
 		PolicyUUID:  updatedPolicy.PolicyUUID,
 		Name:        updatedPolicy.Name,
@@ -717,11 +719,11 @@ func (s *policyService) DeleteByUUID(ctx context.Context, policyUUID uuid.UUID, 
 	span.SetAttributes(attribute.String("policy.uuid", policyUUID.String()), attribute.Int64("tenant.id", tenantID))
 	var deletedPolicy *Policy
 
-	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		txPolicyRepo := s.policyRepo.WithTx(tx)
+	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
+		tx := database.Conn(txCtx, s.db)
 
 		// Check if policy exists and belongs to tenant
-		policy, err := txPolicyRepo.FindByUUIDAndTenantID(ctx, policyUUID, tenantID)
+		policy, err := s.policyRepo.FindByUUIDAndTenantID(txCtx, policyUUID, tenantID)
 		if err != nil {
 			return err
 		}
@@ -737,17 +739,18 @@ func (s *policyService) DeleteByUUID(ctx context.Context, policyUUID uuid.UUID, 
 		deletedPolicy = policy
 
 		// Delete policy
-		if err := txPolicyRepo.DeleteByUUIDAndTenantID(ctx, policyUUID, tenantID); err != nil {
+		if err := s.policyRepo.DeleteByUUIDAndTenantID(txCtx, policyUUID, tenantID); err != nil {
 			return err
 		}
 
 		if s.eventService != nil {
-			if _, emitErr := s.eventService.Emit(ctx, tx, event.NewIntegrationEvent(
+			if _, emitErr := s.eventService.Emit(txCtx, tx, event.NewIntegrationEvent(
 				event.EventTypePolicyDeleted, 1, tenantID,
 			).SetSubject(&policy.PolicyUUID, "policy")); emitErr != nil {
 				return emitErr
 			}
 		}
+		s.recordPolicy(txCtx, tenantID, "policy.delete", policyUUID, auditlog.Change{Before: map[string]any{"id": policyUUID.String()}})
 		return nil
 	})
 
@@ -759,7 +762,6 @@ func (s *policyService) DeleteByUUID(ctx context.Context, policyUUID uuid.UUID, 
 
 	s.authzInvalidator.InvalidatePolicySets(ctx)
 	span.SetStatus(codes.Ok, "")
-	s.recordPolicy(ctx, tenantID, "policy.delete", policyUUID, auditlog.Change{Before: map[string]any{"id": policyUUID.String()}})
 	return &PolicyServiceDataResult{
 		PolicyUUID:  deletedPolicy.PolicyUUID,
 		Name:        deletedPolicy.Name,

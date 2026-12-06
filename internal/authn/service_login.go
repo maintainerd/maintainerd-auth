@@ -297,11 +297,8 @@ func (s *loginService) LoginPublic(ctx context.Context, usernameOrEmail, passwor
 
 	// All database operations in transaction (read-only for consistency)
 	err = database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
-		tx := database.Conn(txCtx, s.db)
-		txClientRepo := s.clientRepo.WithTx(tx)
-
 		var txErr error
-		client, txErr = resolvePublicClient(ctx, s.tenants, txClientRepo, clientID, tenantID)
+		client, txErr = resolvePublicClient(txCtx, s.tenants, s.clientRepo, clientID, tenantID)
 		if txErr != nil {
 			security.LogSecurityEvent(security.SecurityEvent{
 				EventType: "login_client_lookup_failure",

@@ -13,14 +13,24 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/authevent"
 	"github.com/maintainerd/maintainerd-auth/internal/event"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 )
 
-// captureAuditLogger keeps every audit row the service writes.
-type captureAuditLogger struct{ entries []auditlog.LogEntry }
+// captureAuditLogger keeps every audit row the service writes. With db set, it
+// also notes whether each row was written inside the transaction ctx carries.
+type captureAuditLogger struct {
+	entries []auditlog.LogEntry
+	db      *gorm.DB
+	inTx    []bool
+}
 
-func (c *captureAuditLogger) Log(_ context.Context, e auditlog.LogEntry) error {
+func (c *captureAuditLogger) Log(ctx context.Context, e auditlog.LogEntry) error {
 	c.entries = append(c.entries, e)
+	if c.db != nil {
+		_, tx := database.Conn(ctx, c.db).Statement.ConnPool.(gorm.TxCommitter)
+		c.inTx = append(c.inTx, tx)
+	}
 	return nil
 }
 
@@ -91,9 +101,12 @@ func TestClientService_RecordsAudit(t *testing.T) {
 		svc, rows := withAudit(t, newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
 			&mockPermissionRepo{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleRepo{},
 			&mockAPIRepo{}, actorUserRepo(tenantID), &mockTenantRepo{}, nil, nil))
+		rows.db = gormDB
 		_, err := svc.SetStatusByUUID(context.Background(), cUUID, tenantID, "inactive", actorUUID)
 		require.NoError(t, err)
 		require.Len(t, rows.entries, 1)
+		// ADR-0005: the row is written inside the status change's transaction.
+		assert.Equal(t, []bool{true}, rows.inTx)
 		e := rows.entries[0]
 		assert.Equal(t, tenantID, e.TenantID)
 		assert.Equal(t, "set_status", e.Action)
@@ -136,9 +149,11 @@ func TestClientService_RecordsAudit(t *testing.T) {
 		svc, rows := withAudit(t, newTestClientService(gormDB, clientRepo, uriRepo, &mockIdentityProviderRepo{},
 			&mockPermissionRepo{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleRepo{},
 			&mockAPIRepo{}, actorUserRepo(tenantID), &mockTenantRepo{}, nil, nil))
+		rows.db = gormDB
 		_, err := svc.CreateURI(context.Background(), cUUID, tenantID, "https://cb.test", shared.ClientURITypeRedirect, actorUUID)
 		require.NoError(t, err)
 		require.Len(t, rows.entries, 1)
+		assert.Equal(t, []bool{true}, rows.inTx)
 		e := rows.entries[0]
 		assert.Equal(t, "create", e.Action)
 		assert.Equal(t, "client_uri", e.ResourceType)

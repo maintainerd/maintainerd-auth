@@ -90,23 +90,20 @@ func (s *forgotPasswordService) SendPasswordResetEmail(ctx context.Context, emai
 	var linkTenantID *string
 
 	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
-		tx := database.Conn(txCtx, s.db)
-		txClientRepo := s.clientRepo.WithTx(tx)
-
 		var txErr error
 		switch {
 		case clientID != nil && tenantID != nil && !isInternal:
 			// Compatibility for already-issued legacy links.
-			Client, txErr = txClientRepo.FindByClientIDAndIdentityProvider(ctx, *clientID, *tenantID)
+			Client, txErr = s.clientRepo.FindByClientIDAndIdentityProvider(txCtx, *clientID, *tenantID)
 		case publicAuthSurfaceFromContext(ctx):
-			Client, txErr = resolvePublicClient(ctx, s.tenants, txClientRepo, clientID, tenantID)
+			Client, txErr = resolvePublicClient(txCtx, s.tenants, s.clientRepo, clientID, tenantID)
 			linkTenantID = tenantID
 		case clientID != nil:
-			Client, txErr = txClientRepo.FindByIdentifier(ctx, *clientID)
+			Client, txErr = s.clientRepo.FindByIdentifier(txCtx, *clientID)
 		case tenantID != nil:
-			Client, txErr = resolveClient(ctx, txClientRepo, nil, tenantID)
+			Client, txErr = resolveClient(txCtx, s.clientRepo, nil, tenantID)
 		default:
-			Client, txErr = txClientRepo.FindSystem(ctx)
+			Client, txErr = s.clientRepo.FindSystem(txCtx)
 		}
 		if txErr != nil {
 			return apperror.NewInternal("failed to find auth client", txErr)

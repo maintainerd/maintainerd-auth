@@ -89,24 +89,21 @@ func (s *emailVerificationService) SendVerificationEmail(ctx context.Context, em
 	var authClient *Client
 
 	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
-		tx := database.Conn(txCtx, s.db)
-		txClientRepo := s.clientRepo.WithTx(tx)
-
 		// Resolve auth client (default if not specified). We look it up to ensure the
 		// caller is operating against a known client, mirroring the forgot-password flow.
 		var txErr error
 		if publicAuthSurfaceFromContext(ctx) {
-			authClient, txErr = resolvePublicClient(ctx, s.tenants, txClientRepo, clientID, providerID)
+			authClient, txErr = resolvePublicClient(txCtx, s.tenants, s.clientRepo, clientID, providerID)
 		} else if clientID != nil && providerID != nil {
-			if authClient, txErr = txClientRepo.FindByClientIDAndIdentityProvider(ctx, *clientID, *providerID); txErr != nil {
+			if authClient, txErr = s.clientRepo.FindByClientIDAndIdentityProvider(txCtx, *clientID, *providerID); txErr != nil {
 				return apperror.NewInternal("failed to find auth client", txErr)
 			}
 		} else if clientID != nil {
-			authClient, txErr = txClientRepo.FindByIdentifier(ctx, *clientID)
+			authClient, txErr = s.clientRepo.FindByIdentifier(txCtx, *clientID)
 		} else if providerID != nil {
-			authClient, txErr = resolveClient(ctx, txClientRepo, nil, providerID)
+			authClient, txErr = resolveClient(txCtx, s.clientRepo, nil, providerID)
 		} else {
-			if authClient, txErr = txClientRepo.FindSystem(ctx); txErr != nil {
+			if authClient, txErr = s.clientRepo.FindSystem(txCtx); txErr != nil {
 				return apperror.NewInternal("failed to find auth client", txErr)
 			}
 		}
@@ -220,13 +217,12 @@ func (s *emailVerificationService) VerifyEmail(ctx context.Context, emailAddr, o
 		tx := database.Conn(txCtx, s.db)
 		expectedTenantID := int64(0)
 		if len(authContext) >= 2 {
-			txClientRepo := s.clientRepo.WithTx(tx)
 			var authClient *Client
 			var resolveErr error
 			if publicAuthSurfaceFromContext(ctx) {
-				authClient, resolveErr = resolvePublicClient(ctx, s.tenants, txClientRepo, authContext[0], authContext[1])
+				authClient, resolveErr = resolvePublicClient(txCtx, s.tenants, s.clientRepo, authContext[0], authContext[1])
 			} else {
-				authClient, resolveErr = resolveClient(ctx, txClientRepo, authContext[0], authContext[1])
+				authClient, resolveErr = resolveClient(txCtx, s.clientRepo, authContext[0], authContext[1])
 			}
 			if resolveErr != nil {
 				return apperror.NewInternal("failed to find auth client", resolveErr)

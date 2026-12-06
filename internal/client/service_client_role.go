@@ -11,7 +11,7 @@ import (
 func (s *clientService) AssignClientRole(ctx context.Context, ClientUUID uuid.UUID, roleUUID uuid.UUID, tenantID int64, actorUserUUID uuid.UUID) (*ClientRole, error) {
 	// The actor id is also the created_by stamp: the handler used to pass nil, so
 	// every client-role grant was recorded with no author.
-	actorID, err := s.requireActorTenantAccess(ctx, nil, actorUserUUID, tenantID)
+	actorID, err := s.requireActorTenantAccess(ctx, actorUserUUID, tenantID)
 	if err != nil {
 		return nil, err
 	}
@@ -39,7 +39,7 @@ func (s *clientService) AssignClientRole(ctx context.Context, ClientUUID uuid.UU
 		// Fail CLOSED: an unreadable role must not be treated as an empty one.
 		return nil, apperror.NewInternal("could not resolve the permissions this role grants", err)
 	}
-	if err := s.assertClientGrantWithinActorAuthority(ctx, nil, actorID, tenantID, conferred); err != nil {
+	if err := s.assertClientGrantWithinActorAuthority(ctx, actorID, tenantID, conferred); err != nil {
 		return nil, err
 	}
 
@@ -52,7 +52,7 @@ func (s *clientService) AssignClientRole(ctx context.Context, ClientUUID uuid.UU
 }
 
 func (s *clientService) RemoveClientRole(ctx context.Context, ClientUUID uuid.UUID, roleUUID uuid.UUID, tenantID int64, actorUserUUID uuid.UUID) error {
-	if _, err := s.requireActorTenantAccess(ctx, nil, actorUserUUID, tenantID); err != nil {
+	if _, err := s.requireActorTenantAccess(ctx, actorUserUUID, tenantID); err != nil {
 		return err
 	}
 

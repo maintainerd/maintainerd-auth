@@ -14,6 +14,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/cache"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
@@ -486,12 +487,11 @@ func (s *clientService) Create(ctx context.Context, tenantID int64, name string,
 	// forgery. The service name is carried in the auth-event description instead.
 	var capturedActorID *int64
 
-	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		txClientRepo := s.clientRepo.WithTx(tx)
-		txIdpRepo := s.idpRepo.WithTx(tx)
-		txUserRepo := s.userRepo.WithTx(tx)
+	var result *ClientServiceDataResult
+	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
+		tx := database.Conn(txCtx, s.db)
 
-		identityProvider, err := s.resolveInitialIdentityProvider(ctx, tx, txIdpRepo, tenantID, identityProviderUUID)
+		identityProvider, err := s.resolveInitialIdentityProvider(txCtx, tx, tenantID, identityProviderUUID)
 		if err != nil {
 			return err
 		}
@@ -504,11 +504,11 @@ func (s *clientService) Create(ctx context.Context, tenantID int64, name string,
 		// (defense in depth), so a future transport cannot forget the rule.
 		switch {
 		case actor.UserUUID != nil:
-			actorUser, err := txUserRepo.FindByUUID(ctx, *actor.UserUUID, "UserIdentities.Tenant")
+			actorUser, err := s.userRepo.FindByUUID(txCtx, *actor.UserUUID, "UserIdentities.Tenant")
 			if err != nil || actorUser == nil {
 				return apperror.NewNotFoundWithReason("actor user not found")
 			}
-			if err := validateActorTenant(ctx, actorUser, &Tenant{TenantID: tenantID}); err != nil {
+			if err := validateActorTenant(txCtx, actorUser, &Tenant{TenantID: tenantID}); err != nil {
 				return err
 			}
 			capturedActorID = &actorUser.UserID
@@ -530,12 +530,12 @@ func (s *clientService) Create(ctx context.Context, tenantID int64, name string,
 		if err != nil {
 			return err
 		}
-		if err := s.assertServiceBindingWithinActorAuthority(ctx, tx, capturedActorID, tenantID, bound); err != nil {
+		if err := s.assertServiceBindingWithinActorAuthority(txCtx, capturedActorID, tenantID, bound); err != nil {
 			return err
 		}
 		boundServiceID := boundServiceIDOf(bound)
 
-		existingClient, err := txClientRepo.FindByNameAndTenantID(ctx, name, tenantID)
+		existingClient, err := s.clientRepo.FindByNameAndTenantID(txCtx, name, tenantID)
 		if err != nil {
 			return err
 		}
@@ -543,7 +543,7 @@ func (s *clientService) Create(ctx context.Context, tenantID int64, name string,
 			return apperror.NewConflict(name + " auth client already exists")
 		}
 
-		clientID, err := generateUniqueClientIdentifier(ctx, txClientRepo)
+		clientID, err := generateUniqueClientIdentifier(txCtx, s.clientRepo)
 		if err != nil {
 			return err
 		}
@@ -557,7 +557,7 @@ func (s *clientService) Create(ctx context.Context, tenantID int64, name string,
 			if err != nil {
 				return err
 			}
-			secretHash, err := hashClientSecret(ctx, rawSecret)
+			secretHash, err := hashClientSecret(txCtx, rawSecret)
 			if err != nil {
 				return err
 			}
@@ -644,7 +644,7 @@ func (s *clientService) Create(ctx context.Context, tenantID int64, name string,
 			return err
 		}
 
-		_, err = txClientRepo.CreateOrUpdate(ctx, newClient)
+		_, err = s.clientRepo.CreateOrUpdate(txCtx, newClient)
 		if err != nil {
 			return err
 		}
@@ -652,17 +652,19 @@ func (s *clientService) Create(ctx context.Context, tenantID int64, name string,
 			return err
 		}
 
-		createdClient, err = txClientRepo.FindByUUID(ctx, newClient.ClientUUID, "Tenant", "Branding", "ConnectedProviders.IdentityProvider", "ClientURIs")
+		createdClient, err = s.clientRepo.FindByUUID(txCtx, newClient.ClientUUID, "Tenant", "Branding", "ConnectedProviders.IdentityProvider", "ClientURIs")
 		if err != nil {
 			return err
 		}
 		if s.eventService != nil {
-			if _, emitErr := s.eventService.Emit(ctx, tx, event.NewIntegrationEvent(
+			if _, emitErr := s.eventService.Emit(txCtx, tx, event.NewIntegrationEvent(
 				event.EventTypeClientCreated, 1, tenantID,
 			).SetActor(capturedActorID).SetSubject(&createdClient.ClientUUID, "client")); emitErr != nil {
 				return emitErr
 			}
 		}
+		result = ToClientServiceDataResult(createdClient)
+		s.record(txCtx, tenantID, "create", "client", result.ClientUUID, auditlog.Change{After: toClientResponseDTO(*result)})
 		return nil
 	})
 
@@ -689,8 +691,6 @@ func (s *clientService) Create(ctx context.Context, tenantID int64, name string,
 		Result:      authevent.AuthEventResultSuccess,
 		Description: ptr.Ptr(clientMutationDescription("Client created", createdClient.Name, actor)),
 	})
-	result := ToClientServiceDataResult(createdClient)
-	s.record(ctx, tenantID, "create", "client", result.ClientUUID, auditlog.Change{After: toClientResponseDTO(*result)})
 	return &ClientCreateServiceResult{
 		Client:           result,
 		ClientIdentifier: identifier,
@@ -708,14 +708,14 @@ func clientMutationDescription(verb string, clientName string, actor ClientActor
 	return fmt.Sprintf("%s: %s", verb, clientName)
 }
 
-func (s *clientService) resolveInitialIdentityProvider(ctx context.Context, tx *gorm.DB, repo IdentityProviderRepository, tenantID int64, identityProviderUUID string) (*IdentityProvider, error) {
+func (s *clientService) resolveInitialIdentityProvider(ctx context.Context, tx *gorm.DB, tenantID int64, identityProviderUUID string) (*IdentityProvider, error) {
 	identityProviderUUID = strings.TrimSpace(identityProviderUUID)
 	if identityProviderUUID != "" {
 		idpUUIDParsed, err := uuid.Parse(identityProviderUUID)
 		if err != nil {
 			return nil, apperror.NewValidation("invalid identity provider UUID")
 		}
-		identityProvider, err := repo.FindByUUID(ctx, idpUUIDParsed, "Tenant")
+		identityProvider, err := s.idpRepo.FindByUUID(ctx, idpUUIDParsed, "Tenant")
 		if err != nil || identityProvider == nil {
 			return nil, apperror.NewNotFoundWithReason("identity provider not found")
 		}
@@ -795,12 +795,12 @@ func (s *clientService) Update(ctx context.Context, ClientUUID uuid.UUID, tenant
 	// nil when the actor is a service principal — see Create.
 	var capturedActorID *int64
 
-	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		txClientRepo := s.clientRepo.WithTx(tx)
-		txUserRepo := s.userRepo.WithTx(tx)
+	var result *ClientServiceDataResult
+	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
+		tx := database.Conn(txCtx, s.db)
 
 		// Get auth client
-		Client, err := txClientRepo.FindByUUIDAndTenantIDForUpdate(ctx, ClientUUID, tenantID)
+		Client, err := s.clientRepo.FindByUUIDAndTenantIDForUpdate(txCtx, ClientUUID, tenantID)
 		if err != nil || Client == nil {
 			return apperror.NewNotFoundWithReason("auth client not found")
 		}
@@ -823,11 +823,11 @@ func (s *clientService) Update(ctx context.Context, ClientUUID uuid.UUID, tenant
 		// (defense in depth), so a future transport cannot forget the rule.
 		switch {
 		case actor.UserUUID != nil:
-			actorUser, err := txUserRepo.FindByUUID(ctx, *actor.UserUUID, "UserIdentities.Tenant")
+			actorUser, err := s.userRepo.FindByUUID(txCtx, *actor.UserUUID, "UserIdentities.Tenant")
 			if err != nil || actorUser == nil {
 				return apperror.NewNotFoundWithReason("actor user not found")
 			}
-			if err := validateActorTenant(ctx, actorUser, &Tenant{TenantID: tenantID}); err != nil {
+			if err := validateActorTenant(txCtx, actorUser, &Tenant{TenantID: tenantID}); err != nil {
 				return err
 			}
 			capturedActorID = &actorUser.UserID
@@ -861,7 +861,7 @@ func (s *clientService) Update(ctx context.Context, ClientUUID uuid.UUID, tenant
 
 		// Check if auth client already exist
 		if Client.Name != name {
-			existingClient, err := txClientRepo.FindByNameAndTenantID(ctx, name, tenantID)
+			existingClient, err := s.clientRepo.FindByNameAndTenantID(txCtx, name, tenantID)
 			if err != nil {
 				return err
 			}
@@ -896,7 +896,7 @@ func (s *clientService) Update(ctx context.Context, ClientUUID uuid.UUID, tenant
 			}
 			// Only a NEW binding is a grant; re-sending the current one is not.
 			if bound != nil && (Client.ServiceID == nil || *Client.ServiceID != bound.ServiceID) {
-				if err := s.assertServiceBindingWithinActorAuthority(ctx, tx, capturedActorID, tenantID, bound); err != nil {
+				if err := s.assertServiceBindingWithinActorAuthority(txCtx, capturedActorID, tenantID, bound); err != nil {
 					return err
 				}
 			}
@@ -952,7 +952,7 @@ func (s *clientService) Update(ctx context.Context, ClientUUID uuid.UUID, tenant
 		}
 
 		// Update
-		_, err = txClientRepo.CreateOrUpdate(ctx, Client)
+		_, err = s.clientRepo.CreateOrUpdate(txCtx, Client)
 		if err != nil {
 			return err
 		}
@@ -960,12 +960,14 @@ func (s *clientService) Update(ctx context.Context, ClientUUID uuid.UUID, tenant
 		updatedClient = Client
 
 		if s.eventService != nil {
-			if _, emitErr := s.eventService.Emit(ctx, tx, event.NewIntegrationEvent(
+			if _, emitErr := s.eventService.Emit(txCtx, tx, event.NewIntegrationEvent(
 				event.EventTypeClientUpdated, 1, tenantID,
 			).SetActor(capturedActorID).SetSubject(&updatedClient.ClientUUID, "client")); emitErr != nil {
 				return emitErr
 			}
 		}
+		result = ToClientServiceDataResult(updatedClient)
+		s.record(txCtx, tenantID, "update", "client", ClientUUID, auditlog.Change{After: toClientResponseDTO(*result)})
 		return nil
 	})
 
@@ -988,8 +990,6 @@ func (s *clientService) Update(ctx context.Context, ClientUUID uuid.UUID, tenant
 		Result:      authevent.AuthEventResultSuccess,
 		Description: ptr.Ptr(clientMutationDescription("Client updated", updatedClient.Name, actor)),
 	})
-	result := ToClientServiceDataResult(updatedClient)
-	s.record(ctx, tenantID, "update", "client", ClientUUID, auditlog.Change{After: toClientResponseDTO(*result)})
 	return result, nil
 }
 
@@ -1005,24 +1005,23 @@ func (s *clientService) SetStatusByUUID(ctx context.Context, ClientUUID uuid.UUI
 	var updatedClient *Client
 	var capturedActorID int64
 
-	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		txClientRepo := s.clientRepo.WithTx(tx)
-		txUserRepo := s.userRepo.WithTx(tx)
+	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
+		tx := database.Conn(txCtx, s.db)
 
 		// Get auth client
-		Client, err := txClientRepo.FindByUUIDAndTenantIDForUpdate(ctx, ClientUUID, tenantID)
+		Client, err := s.clientRepo.FindByUUIDAndTenantIDForUpdate(txCtx, ClientUUID, tenantID)
 		if err != nil || Client == nil {
 			return apperror.NewNotFoundWithReason("auth client not found")
 		}
 
 		// Get actor user with tenant info
-		actorUser, err := txUserRepo.FindByUUID(ctx, actorUserUUID, "UserIdentities.Tenant")
+		actorUser, err := s.userRepo.FindByUUID(txCtx, actorUserUUID, "UserIdentities.Tenant")
 		if err != nil || actorUser == nil {
 			return apperror.NewNotFoundWithReason("actor user not found")
 		}
 
 		// Validate tenant access permissions
-		if err := validateActorTenant(ctx, actorUser, &Tenant{TenantID: tenantID}); err != nil {
+		if err := validateActorTenant(txCtx, actorUser, &Tenant{TenantID: tenantID}); err != nil {
 			return err
 		}
 		capturedActorID = actorUser.UserID
@@ -1039,7 +1038,7 @@ func (s *clientService) SetStatusByUUID(ctx context.Context, ClientUUID uuid.UUI
 		Client.Status = status
 
 		// Update
-		_, err = txClientRepo.CreateOrUpdate(ctx, Client)
+		_, err = s.clientRepo.CreateOrUpdate(txCtx, Client)
 		if err != nil {
 			return err
 		}
@@ -1047,13 +1046,14 @@ func (s *clientService) SetStatusByUUID(ctx context.Context, ClientUUID uuid.UUI
 		updatedClient = Client
 
 		if s.eventService != nil {
-			if _, emitErr := s.eventService.Emit(ctx, tx, event.NewIntegrationEvent(
+			if _, emitErr := s.eventService.Emit(txCtx, tx, event.NewIntegrationEvent(
 				event.EventTypeClientStatusChanged, 1, tenantID,
 			).SetActor(&capturedActorID).SetSubject(&updatedClient.ClientUUID, "client").
 				SetChangedFields("status")); emitErr != nil {
 				return emitErr
 			}
 		}
+		s.record(txCtx, tenantID, "set_status", "client", ClientUUID, auditlog.Change{After: map[string]any{"status": status}})
 		return nil
 	})
 
@@ -1076,7 +1076,6 @@ func (s *clientService) SetStatusByUUID(ctx context.Context, ClientUUID uuid.UUI
 		Result:      authevent.AuthEventResultSuccess,
 		Description: ptr.Ptr(fmt.Sprintf("Client status set to %s: %s", status, updatedClient.Name)),
 	})
-	s.record(ctx, tenantID, "set_status", "client", ClientUUID, auditlog.Change{After: map[string]any{"status": status}})
 	return ToClientServiceDataResult(updatedClient), nil
 }
 
@@ -1091,24 +1090,23 @@ func (s *clientService) DeleteByUUID(ctx context.Context, ClientUUID uuid.UUID, 
 	var deletedClient *Client
 	var capturedActorID int64
 
-	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		txClientRepo := s.clientRepo.WithTx(tx)
-		txUserRepo := s.userRepo.WithTx(tx)
+	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
+		tx := database.Conn(txCtx, s.db)
 
 		// Get auth client
-		Client, err := txClientRepo.FindByUUIDAndTenantID(ctx, ClientUUID, tenantID)
+		Client, err := s.clientRepo.FindByUUIDAndTenantID(txCtx, ClientUUID, tenantID)
 		if err != nil || Client == nil {
 			return apperror.NewNotFoundWithReason("auth client not found")
 		}
 
 		// Get actor user with tenant info
-		actorUser, err := txUserRepo.FindByUUID(ctx, actorUserUUID, "UserIdentities.Tenant")
+		actorUser, err := s.userRepo.FindByUUID(txCtx, actorUserUUID, "UserIdentities.Tenant")
 		if err != nil || actorUser == nil {
 			return apperror.NewNotFoundWithReason("actor user not found")
 		}
 
 		// Validate tenant access permissions
-		if err := validateActorTenant(ctx, actorUser, &Tenant{TenantID: tenantID}); err != nil {
+		if err := validateActorTenant(txCtx, actorUser, &Tenant{TenantID: tenantID}); err != nil {
 			return err
 		}
 		capturedActorID = actorUser.UserID
@@ -1153,19 +1151,20 @@ func (s *clientService) DeleteByUUID(ctx context.Context, ClientUUID uuid.UUID, 
 		}
 
 		// Delete
-		if err := txClientRepo.DeleteByUUID(ctx, ClientUUID); err != nil {
+		if err := s.clientRepo.DeleteByUUID(txCtx, ClientUUID); err != nil {
 			return err
 		}
 
 		deletedClient = Client
 
 		if s.eventService != nil {
-			if _, emitErr := s.eventService.Emit(ctx, tx, event.NewIntegrationEvent(
+			if _, emitErr := s.eventService.Emit(txCtx, tx, event.NewIntegrationEvent(
 				event.EventTypeClientDeleted, 1, tenantID,
 			).SetSubject(&Client.ClientUUID, "client")); emitErr != nil {
 				return emitErr
 			}
 		}
+		s.record(txCtx, tenantID, "delete", "client", ClientUUID, auditlog.Change{Before: map[string]any{"id": ClientUUID.String()}})
 		return nil
 	})
 
@@ -1188,7 +1187,6 @@ func (s *clientService) DeleteByUUID(ctx context.Context, ClientUUID uuid.UUID, 
 		Result:      authevent.AuthEventResultSuccess,
 		Description: ptr.Ptr(fmt.Sprintf("Client deleted: %s", deletedClient.Name)),
 	})
-	s.record(ctx, tenantID, "delete", "client", ClientUUID, auditlog.Change{Before: map[string]any{"id": ClientUUID.String()}})
 	return ToClientServiceDataResult(deletedClient), nil
 }
 

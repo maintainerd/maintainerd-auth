@@ -17,7 +17,6 @@ import (
 // queries exist only for the guard, and injecting them would ripple through
 // every NewClientService call site for no added value.
 type GrantAuthorityRepository interface {
-	WithTx(tx *gorm.DB) GrantAuthorityRepository
 	// ActorPermissions returns the permission rows the acting user can actually
 	// exercise in a tenant right now.
 	ActorPermissions(ctx context.Context, userID, tenantID int64) ([]shared.PermissionRef, error)
@@ -36,20 +35,13 @@ func NewGrantAuthorityRepository(db *gorm.DB) GrantAuthorityRepository {
 	return &grantAuthorityRepository{db: db}
 }
 
-func (r *grantAuthorityRepository) WithTx(tx *gorm.DB) GrantAuthorityRepository {
-	if tx == nil {
-		return r
-	}
-	return &grantAuthorityRepository{db: tx}
-}
-
 // ActorPermissions filters every hop exactly the way the request auth
 // context is filtered, so a soft-deleted or deactivated role or permission
 // cannot satisfy the escalation guard for an actor who can no longer exercise
 // it.
 func (r *grantAuthorityRepository) ActorPermissions(ctx context.Context, userID, tenantID int64) ([]shared.PermissionRef, error) {
 	var held []shared.PermissionRef
-	err := r.db.WithContext(ctx).
+	err := database.Conn(ctx, r.db).
 		Table("user_roles").
 		Joins("JOIN roles ON roles.role_id = user_roles.role_id").
 		Joins("JOIN role_permissions ON role_permissions.role_id = roles.role_id").
@@ -74,7 +66,7 @@ func (r *grantAuthorityRepository) ActorPermissions(ctx context.Context, userID,
 // permission is genuinely gone.
 func (r *grantAuthorityRepository) RolePermissions(ctx context.Context, roleID int64) ([]shared.PermissionRef, error) {
 	var conferred []shared.PermissionRef
-	err := r.db.WithContext(ctx).
+	err := database.Conn(ctx, r.db).
 		Table("role_permissions").
 		Joins("JOIN permissions ON permissions.permission_id = role_permissions.permission_id").
 		Where("role_permissions.role_id = ?", roleID).
@@ -90,7 +82,7 @@ func (r *grantAuthorityRepository) RolePermissions(ctx context.Context, roleID i
 // soft-deleted policy is gone.
 func (r *grantAuthorityRepository) ServicePolicyDocuments(ctx context.Context, serviceID int64) ([][]byte, error) {
 	var docs []string
-	err := r.db.WithContext(ctx).
+	err := database.Conn(ctx, r.db).
 		Table("service_policies").
 		Joins("JOIN policies ON policies.policy_id = service_policies.policy_id").
 		Where("service_policies.service_id = ? AND policies.deleted_at IS NULL", serviceID).

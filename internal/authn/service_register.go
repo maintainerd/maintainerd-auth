@@ -434,10 +434,9 @@ func (s *registerService) RegisterPublic(
 
 	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
 		tx := database.Conn(txCtx, s.db)
-		txClientRepo := s.clientRepo.WithTx(tx)
 
 		var txErr error
-		Client, txErr = resolvePublicClient(ctx, s.tenants, txClientRepo, clientID, tenantID)
+		Client, txErr = resolvePublicClient(txCtx, s.tenants, s.clientRepo, clientID, tenantID)
 		if txErr != nil {
 			return txErr
 		}
@@ -659,10 +658,9 @@ func (s *registerService) RegisterInvitePublic(
 	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
 		tx := database.Conn(txCtx, s.db)
 		txInviteRepo := s.inviteRepo.WithTx(tx)
-		txClientRepo := s.clientRepo.WithTx(tx)
 
 		var txErr error
-		Client, txErr = resolvePublicClient(ctx, s.tenants, txClientRepo, stringPtrOrNil(clientID), stringPtrOrNil(tenantID))
+		Client, txErr = resolvePublicClient(txCtx, s.tenants, s.clientRepo, stringPtrOrNil(clientID), stringPtrOrNil(tenantID))
 		if txErr != nil {
 			return txErr
 		}

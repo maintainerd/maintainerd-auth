@@ -10,7 +10,6 @@ import (
 
 type ClientURIRepository interface {
 	BaseRepositoryMethods[ClientURI]
-	WithTx(tx *gorm.DB) ClientURIRepository
 	FindByUUIDAndTenantID(ctx context.Context, uuid string, tenantID int64) (*ClientURI, error)
 	FindByURIAndType(ctx context.Context, uri string, uriType string, clientID int64, tenantID int64) (*ClientURI, error)
 	FindByClientIDAndType(ctx context.Context, clientID int64, uriType string, tenantID int64) ([]ClientURI, error)
@@ -27,15 +26,9 @@ func NewClientURIRepository(db *gorm.DB) ClientURIRepository {
 	}
 }
 
-func (r *clientURIRepository) WithTx(tx *gorm.DB) ClientURIRepository {
-	return &clientURIRepository{
-		BaseRepository: r.BaseRepository.WithTx(tx),
-	}
-}
-
 func (r *clientURIRepository) FindByUUIDAndTenantID(ctx context.Context, uuid string, tenantID int64) (*ClientURI, error) {
 	var clientURI ClientURI
-	err := r.DB().WithContext(ctx).Where("client_uri_uuid = ?", uuid).Scopes(database.TenantScope(tenantID)).First(&clientURI).Error
+	err := r.Conn(ctx).Where("client_uri_uuid = ?", uuid).Scopes(database.TenantScope(tenantID)).First(&clientURI).Error
 
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -49,7 +42,7 @@ func (r *clientURIRepository) FindByUUIDAndTenantID(ctx context.Context, uuid st
 
 func (r *clientURIRepository) FindByURIAndType(ctx context.Context, uri string, uriType string, clientID int64, tenantID int64) (*ClientURI, error) {
 	var clientURI ClientURI
-	err := r.DB().WithContext(ctx).Where("uri = ? AND type = ? AND client_id = ?", uri, uriType, clientID).Scopes(database.TenantScope(tenantID)).First(&clientURI).Error
+	err := r.Conn(ctx).Where("uri = ? AND type = ? AND client_id = ?", uri, uriType, clientID).Scopes(database.TenantScope(tenantID)).First(&clientURI).Error
 
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -63,7 +56,7 @@ func (r *clientURIRepository) FindByURIAndType(ctx context.Context, uri string, 
 
 func (r *clientURIRepository) FindByClientIDAndType(ctx context.Context, clientID int64, uriType string, tenantID int64) ([]ClientURI, error) {
 	var clientURIs []ClientURI
-	err := r.DB().WithContext(ctx).Where("client_id = ? AND type = ?", clientID, uriType).Scopes(database.TenantScope(tenantID)).Find(&clientURIs).Error
+	err := r.Conn(ctx).Where("client_id = ? AND type = ?", clientID, uriType).Scopes(database.TenantScope(tenantID)).Find(&clientURIs).Error
 
 	if err != nil {
 		return nil, err
@@ -73,7 +66,7 @@ func (r *clientURIRepository) FindByClientIDAndType(ctx context.Context, clientI
 }
 
 func (r *clientURIRepository) DeleteByUUIDAndTenantID(ctx context.Context, uuid string, tenantID int64) error {
-	result := r.DB().WithContext(ctx).Where("client_uri_uuid = ?", uuid).Scopes(database.TenantScope(tenantID)).Delete(&ClientURI{})
+	result := r.Conn(ctx).Where("client_uri_uuid = ?", uuid).Scopes(database.TenantScope(tenantID)).Delete(&ClientURI{})
 	if result.Error != nil {
 		return result.Error
 	}

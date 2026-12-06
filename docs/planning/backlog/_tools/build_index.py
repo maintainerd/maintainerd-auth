@@ -28,14 +28,17 @@ SEV_ICON = {"Critical": "🔴 Critical", "High": "🟠 High", "Medium": "🟡 Me
 
 
 def norm_status(raw: str) -> str:
-    s = raw.lower()
-    if "duplicate" in s or "🔁" in raw:
+    # Classify by the leading marker only: the notes after it ("Partial (rows 1-9 done…)",
+    # "duplicated literals") must not flip a ticket to Done or Duplicate.
+    head = re.split(r"[(—]", raw.strip(), maxsplit=1)[0]
+    s = head.lower()
+    if "duplicate" in s or "🔁" in head:
         return "🔁 Duplicate"
-    if "done" in s or "✅" in raw:
+    if "done" in s or "✅" in head:
         return "✅ Done"
-    if "partial" in s or "progress" in s or "🟨" in raw:
+    if "partial" in s or "progress" in s or "🟨" in head:
         return "🟨 Partial"
-    if "won" in s or "🚫" in raw:
+    if "won" in s or "🚫" in head:
         return "🚫 Won't fix"
     return "⬜ Todo"
 

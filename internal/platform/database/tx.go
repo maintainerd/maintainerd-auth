@@ -8,17 +8,40 @@ import (
 
 type txKey struct{}
 
+type afterCommitKey struct{}
+
 // RunInTx runs fn in one transaction and hands it a context that carries the
 // transaction, so every repository reached through Conn joins it (ADR-0005).
 // A ctx that already carries a transaction reuses it: fn's error then rolls
 // back the outer transaction. fn's error, or a panic, rolls back; nil commits.
+// Once the outermost transaction commits, the AfterCommit hooks run in order.
 func RunInTx(ctx context.Context, db *gorm.DB, fn func(ctx context.Context) error) error {
 	if _, ok := ctx.Value(txKey{}).(*gorm.DB); ok {
 		return fn(ctx)
 	}
-	return db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		return fn(context.WithValue(ctx, txKey{}, tx))
+	var hooks []func()
+	err := db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		txCtx := context.WithValue(context.WithValue(ctx, txKey{}, tx), afterCommitKey{}, &hooks)
+		return fn(txCtx)
 	})
+	if err == nil {
+		for _, h := range hooks {
+			h()
+		}
+	}
+	return err
+}
+
+// AfterCommit runs fn once the transaction ctx carries has committed, or at
+// once when ctx carries none. A rolled-back transaction drops fn, so a fact
+// that only holds if the write landed (an audit row exists) is never claimed
+// for a write that did not.
+func AfterCommit(ctx context.Context, fn func()) {
+	if hooks, ok := ctx.Value(afterCommitKey{}).(*[]func()); ok {
+		*hooks = append(*hooks, fn)
+		return
+	}
+	fn()
 }
 
 // Conn returns the handle a repository uses for ctx, bound to ctx. A db that is

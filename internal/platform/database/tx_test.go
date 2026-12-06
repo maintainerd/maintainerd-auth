@@ -136,3 +136,56 @@ func TestBaseRepository_ConnJoinsCtxTransaction(t *testing.T) {
 	}))
 	require.NoError(t, mock.ExpectationsWereMet())
 }
+
+func TestAfterCommit(t *testing.T) {
+	t.Run("no transaction runs at once", func(t *testing.T) {
+		ran := false
+		AfterCommit(context.Background(), func() { ran = true })
+		assert.True(t, ran)
+	})
+
+	t.Run("runs after the outermost commit, in order", func(t *testing.T) {
+		db, mock := openTxMock(t)
+		mock.ExpectBegin()
+		mock.ExpectCommit()
+		var got []string
+		err := RunInTx(context.Background(), db, func(outer context.Context) error {
+			AfterCommit(outer, func() { got = append(got, "outer") })
+			return RunInTx(outer, db, func(inner context.Context) error {
+				AfterCommit(inner, func() { got = append(got, "inner") })
+				assert.Empty(t, got, "nothing runs before the commit")
+				return nil
+			})
+		})
+		require.NoError(t, err)
+		assert.Equal(t, []string{"outer", "inner"}, got)
+		require.NoError(t, mock.ExpectationsWereMet())
+	})
+
+	t.Run("a rollback drops the hooks", func(t *testing.T) {
+		db, mock := openTxMock(t)
+		mock.ExpectBegin()
+		mock.ExpectRollback()
+		ran := false
+		err := RunInTx(context.Background(), db, func(ctx context.Context) error {
+			AfterCommit(ctx, func() { ran = true })
+			return errors.New("boom")
+		})
+		require.Error(t, err)
+		assert.False(t, ran)
+		require.NoError(t, mock.ExpectationsWereMet())
+	})
+
+	t.Run("a failed commit drops the hooks", func(t *testing.T) {
+		db, mock := openTxMock(t)
+		mock.ExpectBegin()
+		mock.ExpectCommit().WillReturnError(errors.New("commit"))
+		ran := false
+		err := RunInTx(context.Background(), db, func(ctx context.Context) error {
+			AfterCommit(ctx, func() { ran = true })
+			return nil
+		})
+		require.Error(t, err)
+		assert.False(t, ran)
+	})
+}

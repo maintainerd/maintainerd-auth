@@ -10,19 +10,15 @@ import (
 	"google.golang.org/grpc"
 )
 
-// grpcAuditUnaryInterceptor writes a management-audit row for every MUTATING gRPC
-// call.
+// grpcAuditUnaryInterceptor is the gRPC backstop of the management audit log
+// (R17, ARC-002): every MUTATING call leaves at least one row.
 //
-// Why here and not in each handler: the REST surface logs from 20-odd handler call
-// sites, but none of the 12 gRPC handlers did — so the control plane, the actor most
-// worth auditing, was completely invisible in management_audit_log. Doing it in the
-// interceptor covers every existing RPC and every future one by construction, and it
-// cannot be forgotten when a handler is added.
-//
-// The trade-off is deliberate: the interceptor cannot see the resource UUID (that
-// lives in the request body), so it records WHO called WHAT and whether it
-// succeeded. Handlers that need resource-level detail can still log their own row;
-// this is the floor, not a replacement.
+// The services record their own detailed row (resource, before/after), so a
+// call whose service wrote one gets nothing more here. This floor row is for
+// the rest: a refused or failed call, and any RPC whose service records
+// nothing. It cannot see the resource, so it records WHO called WHAT and
+// whether it succeeded. The caller is also put on the audit trail, so the
+// service's own row names the service principal, which has no user id.
 func grpcAuditUnaryInterceptor(application *Application) grpc.UnaryServerInterceptor {
 	return func(
 		ctx context.Context,
@@ -33,50 +29,28 @@ func grpcAuditUnaryInterceptor(application *Application) grpc.UnaryServerInterce
 		// The trail learns the target tenant when the cross-tenant rule grants
 		// the call on another tenant (MTN-013).
 		ctx, trail := middleware.WithAuditTrail(ctx)
+		action, resourceType, mutating := grpcAuditTarget(info.FullMethod)
+		claims := middleware.JWTClaimsFromContext(ctx)
+		principal, audited := grpcAuditCaller(ctx, claims, info.FullMethod)
+		if mutating && audited {
+			trail.SetCaller(middleware.AuditCaller{Transport: "grpc", Method: info.FullMethod, Principal: principal})
+		}
+
 		resp, err := handler(ctx, req)
 
-		if application == nil || application.AuditLogger == nil {
-			return resp, err
-		}
-		action, resourceType, ok := grpcAuditTarget(info.FullMethod)
-		if !ok {
-			// Reads are not audited: they would swamp the log and the REST surface
-			// does not audit them either.
+		// Reads are not audited: they would swamp the log and the REST surface
+		// does not audit them either.
+		if application == nil || application.AuditLogger == nil || !mutating || !audited || trail.Written() {
 			return resp, err
 		}
 
-		claims := middleware.JWTClaimsFromContext(ctx)
 		var tenantID, actorTenantID int64
-		var principal string
-		switch {
-		case claims != nil:
+		if claims != nil {
 			tenantID, actorTenantID = claims.TenantID, claims.TenantID
 			if target := trail.Target(); target != 0 {
 				tenantID = target
 			}
-			principal = grpcAuditPrincipal(claims)
-		default:
-			// No JWT. The one legitimate way to reach a handler without claims is
-			// the setup window: bootstrap RPCs authenticate by x-setup-token + mTLS
-			// (see authorizeSetupBootstrap), yet they perform the most
-			// security-relevant mutations of an install's life — system tenant,
-			// first admin, control service — so skipping them left the whole setup
-			// window invisible in management_audit_log. The principal is the mTLS
-			// peer identity the setup interceptor already relies on; tenant stays 0
-			// (recorded as NULL) because these mutations happen before any tenant
-			// exists. Every other claims-less method keeps the existing bail:
-			// unauthenticated calls were rejected before reaching a handler.
-			if _, isBootstrap := grpcBootstrapMethods[info.FullMethod]; !isBootstrap {
-				return resp, err
-			}
-			principal = grpcBootstrapCaller(ctx)
-			if principal == "" {
-				// Never log a blank "who". The call was still authorized by the
-				// pre-shared credential, so name the credential class.
-				principal = "setup-token"
-			}
 		}
-
 		outcome := "success"
 		if err != nil {
 			outcome = "failure"
@@ -98,6 +72,33 @@ func grpcAuditUnaryInterceptor(application *Application) grpc.UnaryServerInterce
 
 		return resp, err
 	}
+}
+
+// grpcAuditCaller names the principal of a call, and reports whether the call
+// is audited at all. With claims it is the token's principal and the tenant is
+// the token's (recorded by the caller).
+//
+// Without a JWT, the one legitimate way to reach a handler is the setup
+// window: bootstrap RPCs authenticate by x-setup-token + mTLS (see
+// authorizeSetupBootstrap), yet they perform the most security-relevant
+// mutations of an install's life (system tenant, first admin, control
+// service), so they are audited. The principal is the mTLS peer identity the
+// setup interceptor already relies on; tenant stays 0 (recorded as NULL)
+// because these mutations happen before any tenant exists. Every other
+// claims-less call is not audited: it was rejected before reaching a handler.
+func grpcAuditCaller(ctx context.Context, claims *middleware.JWTClaims, fullMethod string) (string, bool) {
+	if claims != nil {
+		return grpcAuditPrincipal(claims), true
+	}
+	if _, isBootstrap := grpcBootstrapMethods[fullMethod]; !isBootstrap {
+		return "", false
+	}
+	if principal := grpcBootstrapCaller(ctx); principal != "" {
+		return principal, true
+	}
+	// Never log a blank "who". The call was still authorized by the pre-shared
+	// credential, so name the credential class.
+	return "setup-token", true
 }
 
 // grpcAuditTarget maps a gRPC method to an (action, resourceType) pair, and reports
@@ -161,14 +162,7 @@ func grpcAuditPrincipal(claims *middleware.JWTClaims) string {
 // certificate CommonName, which the deployment's operator controls, and a quote
 // in it would otherwise corrupt the JSON and make the logger DROP the row.
 func grpcAuditChanges(fullMethod string, principal string) string {
-	payload, marshalErr := json.Marshal(map[string]string{
-		"transport": "grpc",
-		"method":    fullMethod,
-		"principal": principal,
-	})
-	if marshalErr != nil {
-		// Unreachable for a map of strings; keep the row rather than dropping it.
-		return `{"transport":"grpc"}`
-	}
+	// A struct of strings always encodes.
+	payload, _ := json.Marshal(middleware.AuditCaller{Transport: "grpc", Method: fullMethod, Principal: principal})
 	return string(payload)
 }

@@ -178,3 +178,36 @@ func TestGRPCAuditInterceptor_CrossTenantLogsTheTarget(t *testing.T) {
 	assert.Equal(t, int64(7), logger.entries[0].TenantID)
 	assert.Equal(t, int64(1), logger.entries[0].ActorTenantID)
 }
+
+// R17 / ARC-002 row 9: the interceptor is a backstop. A call whose service
+// recorded its own row gets no floor row, and that row names the service
+// principal, which has no user id; a call whose service recorded nothing still
+// gets the floor row.
+func TestGRPCAuditInterceptor_IsABackstopForTheServiceRow(t *testing.T) {
+	logger := &captureAuditLogger{}
+	recorder, err := auditlog.NewRecorder(logger)
+	require.NoError(t, err)
+	interceptor := grpcAuditUnaryInterceptor(&Application{AuditLogger: logger})
+	ctx := middleware.ContextWithJWTClaims(context.Background(), &middleware.JWTClaims{Service: "core", TenantID: 42})
+	info := &grpc.UnaryServerInfo{FullMethod: grpcMethod(authv1.ClientService_ServiceDesc.ServiceName, "UpdateClient")}
+
+	recording := func(ctx context.Context, _ any) (any, error) {
+		recorder.Record(ctx, auditlog.Event{TenantID: 42, Action: "client.update", ResourceType: "client", ResourceID: "c1",
+			Change: auditlog.Change{After: map[string]any{"name": "x"}}})
+		middleware.AuditTrailFromContext(ctx).MarkWritten() // as the real logger does once the row commits
+		return "ok", nil
+	}
+	_, err = interceptor(ctx, nil, info, recording)
+	require.NoError(t, err)
+	require.Len(t, logger.entries, 1, "the service row only, no floor row")
+	assert.Equal(t, "client.update", logger.entries[0].Action)
+	assert.Nil(t, logger.entries[0].ActorUserID)
+	assert.JSONEq(t, `{"after":{"name":"x"},"caller":{"transport":"grpc","method":"`+info.FullMethod+`","principal":"core"}}`,
+		logger.entries[0].Changes)
+
+	silent := func(context.Context, any) (any, error) { return "ok", nil }
+	_, err = interceptor(ctx, nil, info, silent)
+	require.NoError(t, err)
+	require.Len(t, logger.entries, 2, "a service that records nothing still gets the floor row")
+	assert.Equal(t, "update", logger.entries[1].Action)
+}

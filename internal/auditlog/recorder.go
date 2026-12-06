@@ -48,16 +48,23 @@ func NewRecorder(l ManagementAuditLogger) (*Recorder, error) {
 }
 
 // Record writes e. A failed write never fails the mutation: the logger already
-// counts and logs it (telemetry.RecordAuditWriteFailure).
+// counts and logs it (telemetry.RecordAuditWriteFailure). Called inside
+// database.RunInTx, the row commits or rolls back with the change, so a
+// failure row (e.Err set) belongs outside the transaction it reports on.
 func (r *Recorder) Record(ctx context.Context, e Event) {
 	var actor *int64
 	if auth := middleware.AuthFromContext(ctx); auth.User != nil {
 		id := auth.User.UserID
 		actor = &id
 	}
+	// A gRPC service principal has no user id; the caller names it instead.
+	caller := middleware.AuditTrailFromContext(ctx).Caller()
 	changes := ""
-	if e.Change.Before != nil || e.Change.After != nil {
-		b, err := json.Marshal(e.Change)
+	if e.Change.Before != nil || e.Change.After != nil || caller != nil {
+		b, err := json.Marshal(struct {
+			Change
+			Caller *middleware.AuditCaller `json:"caller,omitempty"`
+		}{e.Change, caller})
 		if err != nil {
 			// A snapshot is plain fields; failing to encode one is a programming
 			// error, and the row is still worth more without its payload.

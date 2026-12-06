@@ -103,6 +103,20 @@ describe('BackupCodeRecoveryPage', () => {
     expect(postMock).not.toHaveBeenCalled()
   })
 
+  it('clears the email error on the next keystroke, not on revalidation', async () => {
+    const user = userEvent.setup()
+    renderPage()
+
+    await user.type(screen.getByLabelText(/^Password/), 'S3cret-pass!')
+    await user.type(screen.getByLabelText('Backup code'), 'ABCD-1234')
+    await user.click(screen.getByRole('button', { name: 'Recover Account' }))
+    expect(await screen.findByText('Enter the email address on your account.')).toBeInTheDocument()
+
+    await user.type(screen.getByLabelText('Email address'), 'a')
+    expect(screen.queryByText('Enter the email address on your account.')).not.toBeInTheDocument()
+    expect(postMock).not.toHaveBeenCalled()
+  })
+
   // Without a client the request cannot pass validation, and a backup code is
   // single-use — burning one on a request guaranteed to 400 is not acceptable.
   it('blocks up front when no client is known', () => {

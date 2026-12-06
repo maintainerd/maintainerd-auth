@@ -29,7 +29,7 @@ vi.mock("@/hooks/useToast", () => ({
   useToast: () => ({ showSuccess: mocks.showSuccess, showError: mocks.showError }),
 }))
 
-import { MaintenanceSettingsPanel, RateLimitSettingsPanel } from "./SettingsPanels"
+import { AuditSettingsPanel, MaintenanceSettingsPanel, RateLimitSettingsPanel } from "./SettingsPanels"
 import { toDatetimeLocalInput } from "@/lib/format"
 
 // The exact key set ValidateRateLimitConfig accepts in
@@ -248,5 +248,11 @@ describe("loading state (UIX-111)", () => {
     mocks.useUpdateMaintenanceConfig.mockReturnValue(mutation())
     render(<MaintenanceSettingsPanel />)
     expect(screen.getByRole("status")).toHaveTextContent("Loading maintenance configuration…")
+  })
+
+  it("does the same for audit", () => {
+    mocks.useAuditConfig.mockReturnValue({ data: undefined, isLoading: true, isError: false })
+    render(<AuditSettingsPanel />)
+    expect(screen.getByRole("status")).toHaveTextContent("Loading audit configuration…")
   })
 })

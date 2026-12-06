@@ -22,7 +22,7 @@ type stubAudienceVerifier struct {
 	calls              int
 }
 
-func (s *stubAudienceVerifier) VerifyClientAudience(tenantID, clientID int64, target string) error {
+func (s *stubAudienceVerifier) VerifyClientAudience(_ context.Context, tenantID, clientID int64, target string) error {
 	s.calls++
 	if tenantID == s.tenantID && clientID == s.clientID && target == s.target {
 		return nil
@@ -63,11 +63,11 @@ func TestWorkloadFederation_IssuedAudienceMustBeALinkedAPI(t *testing.T) {
 
 	t.Run("a linked API passes", func(t *testing.T) {
 		svc := &workloadIdentityFederationService{audiences: &stubAudienceVerifier{tenantID: 4, clientID: 9, target: "orders-api"}}
-		assert.Nil(t, svc.verifyIssuedAudience(4, 9, "orders-api"))
+		assert.Nil(t, svc.verifyIssuedAudience(context.Background(), 4, 9, "orders-api"))
 	})
 
 	t.Run("no verifier fails closed", func(t *testing.T) {
 		svc := &workloadIdentityFederationService{}
-		assert.NotNil(t, svc.verifyIssuedAudience(4, 9, "orders-api"))
+		assert.NotNil(t, svc.verifyIssuedAudience(context.Background(), 4, 9, "orders-api"))
 	})
 }

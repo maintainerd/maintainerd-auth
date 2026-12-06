@@ -38,12 +38,9 @@ var siblingImportAllowList = []string{
 var tableAllowList = []string{
 	"apis in internal/client",
 	"apis in internal/iam",
-	"apis in internal/oauth",
 	"branding in internal/branding",
 	"branding in internal/client",
 	"branding in internal/idp",
-	"client_apis in internal/client",
-	"client_apis in internal/oauth",
 	"client_identity_providers in internal/authn",
 	"client_identity_providers in internal/client",
 	"client_identity_providers in internal/oauth",

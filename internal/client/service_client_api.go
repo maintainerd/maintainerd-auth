@@ -410,3 +410,30 @@ func (s *clientService) RemoveClientAPIPermission(ctx context.Context, tenantID 
 	span.SetStatus(codes.Ok, "")
 	return nil
 }
+
+// IsClientAudience implements ClientService.
+func (s *clientService) IsClientAudience(ctx context.Context, tenantID, clientID int64, target string) (bool, error) {
+	count, err := s.clientAPIRepo.CountAudience(ctx, tenantID, clientID, target)
+	if err != nil {
+		return false, err
+	}
+	return count > 0, nil
+}
+
+// APIDisplayName implements ClientService.
+func (s *clientService) APIDisplayName(ctx context.Context, tenantID int64, identifier string) (string, error) {
+	api, err := s.clientAPIRepo.FindAPIByIdentifier(ctx, tenantID, identifier)
+	if err != nil || api == nil {
+		return "", err
+	}
+	if api.DisplayName != "" {
+		return api.DisplayName, nil
+	}
+	return api.Name, nil
+}
+
+// IsServiceAPI implements ClientService.
+func (s *clientService) IsServiceAPI(ctx context.Context, tenantID, serviceID int64, identifiers []string) (bool, error) {
+	count, err := s.clientAPIRepo.CountServiceAPIs(ctx, tenantID, serviceID, identifiers)
+	return err == nil && count > 0, err
+}

@@ -54,10 +54,12 @@ type OAuthCIBAService interface {
 }
 
 type oauthCIBAService struct {
-	assertionReplay     *ClientAssertionReplay // nil → every client assertion is refused
-	clock               clock.Clock
-	db                  *gorm.DB
-	clientRepo          ClientRepository
+	assertionReplay *ClientAssertionReplay // nil → every client assertion is refused
+	clock           clock.Clock
+	db              *gorm.DB
+	clientRepo      ClientRepository
+	// audiences is the client domain's API-audience rule (client_apis).
+	audiences           ClientAudienceChecker
 	cibaRepo            OAuthCIBARequestRepository
 	userRepo            UserRepository
 	userIdentityRepo    UserIdentityRepository
@@ -73,6 +75,7 @@ func NewOAuthCIBAService(
 	db *gorm.DB,
 	clk clock.Clock,
 	clientRepo ClientRepository,
+	audiences ClientAudienceChecker,
 	cibaRepo OAuthCIBARequestRepository,
 	userRepo UserRepository,
 	userIdentityRepo UserIdentityRepository,
@@ -92,6 +95,7 @@ func NewOAuthCIBAService(
 		clock:               clk,
 		db:                  db,
 		clientRepo:          clientRepo,
+		audiences:           audiences,
 		cibaRepo:            cibaRepo,
 		userRepo:            userRepo,
 		userIdentityRepo:    userIdentityRepo,
@@ -125,7 +129,7 @@ func (s *oauthCIBAService) Initiate(ctx context.Context, req OAuthCIBARequestDTO
 		return nil, oerr
 	}
 
-	apiAudience, oerr := resolveRequestedAudience(s.db, client, req.Audience, req.Resource)
+	apiAudience, oerr := resolveRequestedAudience(ctx, s.audiences, client, req.Audience, req.Resource)
 	if oerr != nil {
 		span.SetStatus(codes.Error, "audience not allowed")
 		return nil, oerr

@@ -31,6 +31,7 @@ func newOAuthCIBASvc(
 		minter:           jwt.Minter{},
 		db:               db,
 		clientRepo:       &mockClientRepo{},
+		audiences:        sqlAudiences{db: db},
 		cibaRepo:         cibaRepo,
 		userRepo:         userRepo,
 		userIdentityRepo: reachableIdentityRepo(),

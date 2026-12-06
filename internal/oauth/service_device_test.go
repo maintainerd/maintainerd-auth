@@ -32,6 +32,7 @@ func newOAuthDeviceSvc(
 		minter:           jwt.Minter{},
 		db:               db,
 		clientRepo:       &mockClientRepo{},
+		audiences:        sqlAudiences{db: db},
 		deviceCodeRepo:   deviceCodeRepo,
 		userRepo:         userRepo,
 		userIdentityRepo: reachableIdentityRepo(),

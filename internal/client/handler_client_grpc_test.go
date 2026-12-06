@@ -133,6 +133,15 @@ func (m *testClientService) AddClientAPIs(ctx context.Context, tenantID int64, c
 func (m *testClientService) RemoveClientAPI(ctx context.Context, tenantID int64, clientUUID uuid.UUID, apiUUID uuid.UUID, actorUUID uuid.UUID) error {
 	return m.removeClientAPIFn(ctx, tenantID, clientUUID, apiUUID)
 }
+func (m *testClientService) IsClientAudience(context.Context, int64, int64, string) (bool, error) {
+	return false, nil
+}
+func (m *testClientService) APIDisplayName(context.Context, int64, string) (string, error) {
+	return "", nil
+}
+func (m *testClientService) IsServiceAPI(context.Context, int64, int64, []string) (bool, error) {
+	return false, nil
+}
 func (m *testClientService) GetClientAPIPermissions(ctx context.Context, tenantID int64, clientUUID uuid.UUID, apiUUID uuid.UUID) ([]PermissionServiceDataResult, error) {
 	return m.getClientAPIPermissionsFn(ctx, tenantID, clientUUID, apiUUID)
 }

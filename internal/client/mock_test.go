@@ -241,6 +241,15 @@ func (m *mockClientService) AddClientAPIs(_ context.Context, tid int64, id uuid.
 	}
 	return nil
 }
+func (m *mockClientService) IsClientAudience(context.Context, int64, int64, string) (bool, error) {
+	return false, nil
+}
+func (m *mockClientService) APIDisplayName(context.Context, int64, string) (string, error) {
+	return "", nil
+}
+func (m *mockClientService) IsServiceAPI(context.Context, int64, int64, []string) (bool, error) {
+	return false, nil
+}
 func (m *mockClientService) RemoveClientAPI(_ context.Context, tid int64, id, api uuid.UUID, _ uuid.UUID) error {
 	if m.removeClientAPIFn != nil {
 		return m.removeClientAPIFn(tid, id, api)
@@ -642,6 +651,29 @@ type mockClientAPIRepo struct {
 	removeByClientAndAPIFn         func(int64, int64) error
 	removeByClientUUIDAndAPIUUIDFn func(uuid.UUID, uuid.UUID) error
 	createFn                       func(*ClientAPI) (*ClientAPI, error)
+	countAudienceFn                func(tenantID, clientID int64, identifier string) (int64, error)
+	findAPIByIdentifierFn          func(tenantID int64, identifier string) (*API, error)
+	countServiceAPIsFn             func(tenantID, serviceID int64, identifiers []string) (int64, error)
+}
+
+func (m *mockClientAPIRepo) CountServiceAPIs(_ context.Context, tenantID, serviceID int64, identifiers []string) (int64, error) {
+	if m.countServiceAPIsFn != nil {
+		return m.countServiceAPIsFn(tenantID, serviceID, identifiers)
+	}
+	return 0, nil
+}
+
+func (m *mockClientAPIRepo) CountAudience(_ context.Context, tenantID, clientID int64, identifier string) (int64, error) {
+	if m.countAudienceFn != nil {
+		return m.countAudienceFn(tenantID, clientID, identifier)
+	}
+	return 0, nil
+}
+func (m *mockClientAPIRepo) FindAPIByIdentifier(_ context.Context, tenantID int64, identifier string) (*API, error) {
+	if m.findAPIByIdentifierFn != nil {
+		return m.findAPIByIdentifierFn(tenantID, identifier)
+	}
+	return nil, nil
 }
 
 func (m *mockClientAPIRepo) Create(_ context.Context, e *ClientAPI) (*ClientAPI, error) {

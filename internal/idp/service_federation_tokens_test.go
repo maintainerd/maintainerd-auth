@@ -17,7 +17,7 @@ type mockTokenAudienceResolver struct {
 	permsFn   func(ctx context.Context, userID, tenantID, clientID int64, apiAudience string) ([]string, error)
 }
 
-func (m *mockTokenAudienceResolver) ResolveAudience(tenantID, clientID int64, audience, resource string) (string, error) {
+func (m *mockTokenAudienceResolver) ResolveAudience(_ context.Context, tenantID, clientID int64, audience, resource string) (string, error) {
 	if m.resolveFn != nil {
 		return m.resolveFn(tenantID, clientID, audience, resource)
 	}

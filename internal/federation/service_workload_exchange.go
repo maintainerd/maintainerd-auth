@@ -247,7 +247,7 @@ func (s *workloadIdentityFederationService) ExchangeWorkloadToken(ctx context.Co
 		return nil, audErr
 	}
 	// Re-verified at mint time, so unlinking or disabling the API stops this path.
-	if err := s.verifyIssuedAudience(fed.TenantID, client.ClientID, audience); err != nil {
+	if err := s.verifyIssuedAudience(ctx, fed.TenantID, client.ClientID, audience); err != nil {
 		span.SetStatus(codes.Error, "federation audience is not a linked API")
 		return nil, apperror.NewOAuthInvalidTarget("the federation's audience is not an API its client may request a token for")
 	}

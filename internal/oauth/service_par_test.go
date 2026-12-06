@@ -29,6 +29,7 @@ func newOAuthPARSvc(
 	return &oauthPARService{
 		db:               db,
 		clientRepo:       &mockClientRepo{},
+		audiences:        sqlAudiences{db: db},
 		clientURIRepo:    clientURIRepo,
 		parRepo:          parRepo,
 		authEventService: authEventSvc,

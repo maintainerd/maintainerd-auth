@@ -183,9 +183,11 @@ type BrokerResumeResult struct {
 }
 
 type oauthAuthorizeService struct {
-	clock               clock.Clock
-	db                  *gorm.DB
-	clientRepo          ClientRepository
+	clock      clock.Clock
+	db         *gorm.DB
+	clientRepo ClientRepository
+	// audiences is the client domain's API-audience rule (client_apis).
+	audiences           ConsentAudiences
 	clientURIRepo       ClientURIRepository
 	authCodeRepo        OAuthAuthorizationCodeRepository
 	consentGrantRepo    OAuthConsentGrantRepository
@@ -204,6 +206,7 @@ func NewOAuthAuthorizeService(
 	db *gorm.DB,
 	clk clock.Clock,
 	clientRepo ClientRepository,
+	audiences ConsentAudiences,
 	clientURIRepo ClientURIRepository,
 	authCodeRepo OAuthAuthorizationCodeRepository,
 	consentGrantRepo OAuthConsentGrantRepository,
@@ -222,6 +225,7 @@ func NewOAuthAuthorizeService(
 		clock:               clk,
 		db:                  db,
 		clientRepo:          clientRepo,
+		audiences:           audiences,
 		clientURIRepo:       clientURIRepo,
 		authCodeRepo:        authCodeRepo,
 		consentGrantRepo:    consentGrantRepo,
@@ -735,11 +739,9 @@ func (s *oauthAuthorizeService) GetConsentChallenge(ctx context.Context, challen
 	// against client_apis when the challenge was made.
 	if challenge.Audience != nil && *challenge.Audience != "" {
 		dto.Audience = *challenge.Audience
-		if s.db != nil {
-			var api API
-			if err := s.db.WithContext(ctx).Where("tenant_id = ? AND identifier = ?", challenge.TenantID, dto.Audience).
-				Limit(1).Find(&api).Error; err == nil && api.APIID != 0 {
-				dto.AudienceName = cmp.Or(api.DisplayName, api.Name)
+		if s.audiences != nil {
+			if name, err := s.audiences.APIDisplayName(ctx, challenge.TenantID, dto.Audience); err == nil {
+				dto.AudienceName = name
 			}
 		}
 	}
@@ -973,8 +975,8 @@ func (s *oauthAuthorizeService) needsConsent(ctx context.Context, client *Client
 // the authorize leg, so an unauthorized audience fails fast as invalid_target
 // instead of after they have logged in and consented. The exchange re-verifies
 // the bound value, so a grant revoked between the two steps still denies.
-func (s *oauthAuthorizeService) resolveAuthorizeAudience(client *Client, req OAuthAuthorizeRequestDTO) (*string, *apperror.OAuthError) {
-	target, oerr := resolveRequestedAudience(s.db, client, req.Audience, req.Resource)
+func (s *oauthAuthorizeService) resolveAuthorizeAudience(ctx context.Context, client *Client, req OAuthAuthorizeRequestDTO) (*string, *apperror.OAuthError) {
+	target, oerr := resolveRequestedAudience(ctx, s.audiences, client, req.Audience, req.Resource)
 	if oerr != nil {
 		return nil, oerr
 	}
@@ -987,7 +989,7 @@ func (s *oauthAuthorizeService) resolveAuthorizeAudience(client *Client, req OAu
 // createConsentChallenge persists a new consent challenge so the frontend can
 // display the consent screen.
 func (s *oauthAuthorizeService) createConsentChallenge(ctx context.Context, client *Client, userID int64, req OAuthAuthorizeRequestDTO) (*OAuthConsentChallenge, *apperror.OAuthError) {
-	audience, oerr := s.resolveAuthorizeAudience(client, req)
+	audience, oerr := s.resolveAuthorizeAudience(ctx, client, req)
 	if oerr != nil {
 		return nil, oerr
 	}
@@ -1061,7 +1063,7 @@ func (s *oauthAuthorizeService) issueAuthorizationCode(ctx context.Context, clie
 	}
 	codeHash := crypto.HashAuthorizationCode(rawCode)
 
-	audience, oerr := s.resolveAuthorizeAudience(client, req)
+	audience, oerr := s.resolveAuthorizeAudience(ctx, client, req)
 	if oerr != nil {
 		return "", oerr
 	}
@@ -1197,7 +1199,7 @@ func (s *oauthAuthorizeService) PrepareAuthorizeSignup(ctx context.Context, req 
 		return "", "", apperror.NewOAuthServerError("an unexpected error occurred")
 	}
 
-	audience, audErr := s.resolveAuthorizeAudience(client, req)
+	audience, audErr := s.resolveAuthorizeAudience(ctx, client, req)
 	if audErr != nil {
 		return "", "", audErr
 	}

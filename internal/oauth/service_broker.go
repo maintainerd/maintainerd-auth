@@ -83,7 +83,7 @@ func (s *oauthAuthorizeService) StartBroker(ctx context.Context, req OAuthAuthor
 	// runs the login MFA step after the upstream sign-in (OAU-006).
 	// Resolve the requested API now and carry it to the callback, which has
 	// only the broker session to rebuild the request from.
-	audience, oerr := s.resolveAuthorizeAudience(client, req)
+	audience, oerr := s.resolveAuthorizeAudience(ctx, client, req)
 	if oerr != nil {
 		return nil, oerr
 	}

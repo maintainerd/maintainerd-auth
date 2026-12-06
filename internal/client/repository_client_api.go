@@ -6,6 +6,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"gorm.io/gorm"
 )
 
@@ -16,6 +17,13 @@ type ClientAPIRepository interface {
 	FindByClientUUIDAndAPIUUID(ctx context.Context, clientUUID uuid.UUID, apiUUID uuid.UUID) (*ClientAPI, error)
 	RemoveByClientAndAPI(ctx context.Context, clientID int64, apiID int64) error
 	RemoveByClientUUIDAndAPIUUID(ctx context.Context, clientUUID uuid.UUID, apiUUID uuid.UUID) error
+	// CountAudience counts clientID's links to an active API of tenantID whose
+	// identifier is identifier: the audience rule every minted token obeys.
+	CountAudience(ctx context.Context, tenantID, clientID int64, identifier string) (int64, error)
+	// FindAPIByIdentifier returns tenantID's API named by identifier, or nil.
+	FindAPIByIdentifier(ctx context.Context, tenantID int64, identifier string) (*API, error)
+	// CountServiceAPIs counts tenantID's APIs of serviceID named by any of identifiers.
+	CountServiceAPIs(ctx context.Context, tenantID, serviceID int64, identifiers []string) (int64, error)
 }
 
 type clientAPIRepository struct {
@@ -74,6 +82,41 @@ func (r *clientAPIRepository) FindByClientUUIDAndAPIUUID(ctx context.Context, cl
 	}
 
 	return &clientAPI, nil
+}
+
+func (r *clientAPIRepository) CountAudience(ctx context.Context, tenantID, clientID int64, identifier string) (int64, error) {
+	var count int64
+	err := r.Conn(ctx).
+		Model(&API{}).
+		Joins("JOIN client_apis ON client_apis.api_id = apis.api_id").
+		Scopes(database.TenantScopeOn("apis", tenantID)).
+		Where("apis.identifier = ?", identifier).
+		Where("apis.status = ?", shared.StatusActive).
+		Where("apis.deleted_at IS NULL").
+		Where("client_apis.client_id = ?", clientID).
+		Count(&count).Error
+	return count, err
+}
+
+func (r *clientAPIRepository) FindAPIByIdentifier(ctx context.Context, tenantID int64, identifier string) (*API, error) {
+	var api API
+	err := r.Conn(ctx).Scopes(database.TenantScope(tenantID)).Where("identifier = ?", identifier).
+		Limit(1).Find(&api).Error
+	if err != nil {
+		return nil, err
+	}
+	if api.APIID == 0 {
+		return nil, nil
+	}
+	return &api, nil
+}
+
+func (r *clientAPIRepository) CountServiceAPIs(ctx context.Context, tenantID, serviceID int64, identifiers []string) (int64, error) {
+	var count int64
+	err := r.Conn(ctx).Model(&API{}).Scopes(database.TenantScope(tenantID)).
+		Where("service_id = ? AND identifier IN ?", serviceID, identifiers).
+		Count(&count).Error
+	return count, err
 }
 
 func (r *clientAPIRepository) RemoveByClientAndAPI(ctx context.Context, clientID int64, apiID int64) error {

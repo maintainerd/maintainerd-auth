@@ -40,10 +40,12 @@ type OAuthPARService interface {
 }
 
 type oauthPARService struct {
-	assertionReplay     *ClientAssertionReplay // nil → every client assertion is refused
-	clock               clock.Clock
-	db                  *gorm.DB
-	clientRepo          ClientRepository
+	assertionReplay *ClientAssertionReplay // nil → every client assertion is refused
+	clock           clock.Clock
+	db              *gorm.DB
+	clientRepo      ClientRepository
+	// audiences is the client domain's API-audience rule (client_apis).
+	audiences           ClientAudienceChecker
 	clientURIRepo       ClientURIRepository
 	parRepo             OAuthPARRequestRepository
 	authEventService    authevent.AuthEventService
@@ -55,6 +57,7 @@ func NewOAuthPARService(
 	db *gorm.DB,
 	clk clock.Clock,
 	clientRepo ClientRepository,
+	audiences ClientAudienceChecker,
 	clientURIRepo ClientURIRepository,
 	parRepo OAuthPARRequestRepository,
 	authEventService authevent.AuthEventService,
@@ -70,6 +73,7 @@ func NewOAuthPARService(
 		clock:               clk,
 		db:                  db,
 		clientRepo:          clientRepo,
+		audiences:           audiences,
 		clientURIRepo:       clientURIRepo,
 		parRepo:             parRepo,
 		authEventService:    authEventService,
@@ -127,7 +131,7 @@ func (s *oauthPARService) Push(ctx context.Context, req OAuthPARRequestDTO, cred
 
 	// /authorize replaces its query with the pushed request (RFC 9126 §4), so
 	// the API audience must be validated and stored here or it is lost.
-	audience, oerr := resolveRequestedAudience(s.db, client, req.Audience, req.Resource)
+	audience, oerr := resolveRequestedAudience(ctx, s.audiences, client, req.Audience, req.Resource)
 	if oerr != nil {
 		span.SetStatus(codes.Error, "invalid audience")
 		return nil, oerr

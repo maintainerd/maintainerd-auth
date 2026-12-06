@@ -22,12 +22,20 @@ import { useAuth } from '@/hooks/useAuth'
 import { useTenant } from '@/hooks/useTenant'
 import { exchangeAuthorizationCode } from '@/services/api/oauth'
 import { finishAuthStep } from '@/utils/oauthContinuation'
-import { clearPendingOAuthFlow, consumePendingOAuthFlow } from '@/utils/oauthFlow'
-import { safeAuthorizeContinuation } from '@/utils/oauthRedirect'
+import { clearPendingOAuthFlow, consumePendingOAuthFlow, type PendingOAuthFlow } from '@/utils/oauthFlow'
+import { reauthenticateRoute, safeAccountReturnTo, safeAuthorizeContinuation } from '@/utils/oauthRedirect'
 import AuthPageHeading from '@/components/auth/AuthPageHeading'
 import { useLoginPageCopy } from '@/hooks/useLoginPageCopy'
 import { useFlowLink } from '@/utils/flowContext'
 import { errorCopy as copyFor } from '@/services/api/errors'
+
+/** Where "Back to sign in" resumes: the flow's own continuation, only when it
+ *  passes the same guards the success path uses (TST-022 case 4). */
+function retryRoute(flow: PendingOAuthFlow | null): string | null {
+  if (!flow) return null
+  const returnTo = safeAuthorizeContinuation(flow.continueTo) ?? safeAccountReturnTo(flow.returnTo)
+  return returnTo ? reauthenticateRoute(returnTo) : null
+}
 
 export default function OAuthCallbackPage() {
   const [searchParams] = useSearchParams()
@@ -37,6 +45,7 @@ export default function OAuthCallbackPage() {
   const { refreshAccount } = useAuth()
   const { currentTenant } = useTenant()
   const [error, setError] = useState<string | null>(null)
+  const [backTo, setBackTo] = useState<string | null>(null)
   const loadingCopy = useLoginPageCopy('oauth-authorize-loading')
   const errorCopy = useLoginPageCopy('oauth-authorize-error')
   // The exchange is single-use: React 18 StrictMode double-invokes effects in
@@ -57,7 +66,9 @@ export default function OAuthCallbackPage() {
       // (content spoofing, UIX-108).
       const providerError = searchParams.get('error')
       if (providerError) {
-        clearPendingOAuthFlow()
+        // Spends the flow either way; its continuation survives only when the
+        // provider echoed our own state back.
+        setBackTo(retryRoute(consumePendingOAuthFlow(state ?? '')))
         setError(copyFor(providerError) ?? i18n.t('oauth.callback.providerDeclined'))
         return
       }
@@ -75,6 +86,7 @@ export default function OAuthCallbackPage() {
         setError(i18n.t('oauth.callback.expired'))
         return
       }
+      setBackTo(retryRoute(flow))
 
       await exchangeAuthorizationCode({
         clientId: flow.clientId,
@@ -124,7 +136,7 @@ export default function OAuthCallbackPage() {
           </div>
 
           <div className="space-y-4">
-            <Button className="w-full" onClick={() => navigate(flowTo('/login'), { replace: true })}>
+            <Button className="w-full" onClick={() => navigate(backTo ?? flowTo('/login'), { replace: true })}>
               {t('common.actions.backToSignIn')}
             </Button>
           </div>

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { webcrypto } from 'node:crypto'
-import { consumePendingOAuthFlow, pkceChallenge, savePendingOAuthFlow } from './oauthFlow'
+import { clearPendingOAuthFlow, consumePendingOAuthFlow, PENDING_FLOW_MAX_AGE_MS, pkceChallenge, savePendingOAuthFlow } from './oauthFlow'
 
 // TST-022 cases 1-3.
 const PENDING_KEY = 'maintainerd.auth.identity.oauth.pending'
@@ -23,8 +23,36 @@ describe('consumePendingOAuthFlow', () => {
     expect(consumePendingOAuthFlow('real-state')).toBeNull()
   })
 
+  it('clearing (sign-out) drops a pending flow', () => {
+    savePendingOAuthFlow(flow)
+    clearPendingOAuthFlow()
+    expect(consumePendingOAuthFlow('real-state')).toBeNull()
+  })
+
   it('no stored flow is null', () => {
     expect(consumePendingOAuthFlow('real-state')).toBeNull()
+  })
+
+  describe('age (case 2)', () => {
+    afterEach(() => vi.useRealTimers())
+
+    it('is accepted up to the limit and refused, and cleared, one millisecond past it', () => {
+      vi.useFakeTimers({ now: new Date('2026-12-06T10:00:00Z') })
+      savePendingOAuthFlow(flow)
+      vi.advanceTimersByTime(PENDING_FLOW_MAX_AGE_MS)
+      expect(consumePendingOAuthFlow('real-state')).toEqual(flow)
+
+      savePendingOAuthFlow(flow)
+      vi.advanceTimersByTime(PENDING_FLOW_MAX_AGE_MS + 1)
+      expect(consumePendingOAuthFlow('real-state')).toBeNull()
+      expect(window.sessionStorage.getItem(PENDING_KEY)).toBeNull()
+    })
+
+    it('a stored flow without a timestamp (written by an older build, or forged) is refused', () => {
+      window.sessionStorage.setItem(PENDING_KEY, JSON.stringify(flow))
+      expect(consumePendingOAuthFlow('real-state')).toBeNull()
+      expect(window.sessionStorage.getItem(PENDING_KEY)).toBeNull()
+    })
   })
 
   it('a malformed stored flow is null and cleared', () => {

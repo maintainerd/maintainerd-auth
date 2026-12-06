@@ -29,6 +29,11 @@ export const OAUTH_CALLBACK_ROUTE = '/callback'
 
 const PENDING_KEY = 'maintainerd.auth.identity.oauth.pending'
 
+/** A stashed flow older than this is refused: the server forgets the authorize
+ *  request and the broker session after 10 minutes, so a later callback can only
+ *  be a stale or replayed one (TST-022 case 2). */
+export const PENDING_FLOW_MAX_AGE_MS = 10 * 60 * 1000
+
 export interface PendingOAuthFlow {
   state: string
   codeVerifier: string
@@ -79,20 +84,23 @@ export function identityRedirectUri(): string {
 }
 
 export function savePendingOAuthFlow(flow: PendingOAuthFlow): void {
-  window.sessionStorage.setItem(PENDING_KEY, JSON.stringify(flow))
+  window.sessionStorage.setItem(PENDING_KEY, JSON.stringify({ ...flow, createdAt: Date.now() }))
 }
 
 /**
- * Single-use retrieval: returns the pending flow only when `state` matches, and
- * clears it either way so a code can never be replayed through this page.
+ * Single-use retrieval: returns the pending flow only when `state` matches and
+ * it is younger than PENDING_FLOW_MAX_AGE_MS, and clears it either way so a code
+ * can never be replayed through this page.
  */
 export function consumePendingOAuthFlow(state: string): PendingOAuthFlow | null {
   try {
     const raw = window.sessionStorage.getItem(PENDING_KEY)
     if (!raw) return null
     window.sessionStorage.removeItem(PENDING_KEY)
-    const flow = JSON.parse(raw) as PendingOAuthFlow
-    return flow.state === state ? flow : null
+    const { createdAt, ...flow } = JSON.parse(raw) as PendingOAuthFlow & { createdAt?: unknown }
+    if (flow.state !== state) return null
+    if (typeof createdAt !== 'number' || Date.now() - createdAt > PENDING_FLOW_MAX_AGE_MS) return null
+    return flow
   } catch {
     window.sessionStorage.removeItem(PENDING_KEY)
     return null

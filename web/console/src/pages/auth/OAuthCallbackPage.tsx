@@ -29,6 +29,8 @@ interface CallbackFailure {
   message: string
   /** The server's error_description; rendered as text, never as HTML. */
   detail?: string
+  /** The failed flow's own return path; "Try again" resumes it (TST-022 case 4). */
+  returnTo?: string
 }
 
 const OAuthCallbackPage = () => {
@@ -50,6 +52,7 @@ const OAuthCallbackPage = () => {
     if (startedRef.current) return
     startedRef.current = true
 
+    let flowReturnTo: string | undefined
     const run = async () => {
       const error = searchParams.get('error')
       const code = searchParams.get('code')
@@ -58,10 +61,11 @@ const OAuthCallbackPage = () => {
       // The authorization server sent an error back (OAU-013): the pending flow
       // is spent, so clear it and say what happened.
       if (error) {
-        if (state) discardPendingOAuthFlow(state)
+        const flow = state ? discardPendingOAuthFlow(state) : null
         setFailure({
           message: t(CALLBACK_ERRORS[error] ?? 'status.oauthCallback.incomplete'),
           detail: searchParams.get('error_description') ?? undefined,
+          returnTo: safeReturnTo(flow?.returnTo) ?? undefined,
         })
         return
       }
@@ -77,6 +81,7 @@ const OAuthCallbackPage = () => {
         return
       }
 
+      flowReturnTo = safeReturnTo(flow.returnTo) ?? undefined
       await exchangeCode({
         clientId: flow.clientId,
         code,
@@ -94,6 +99,7 @@ const OAuthCallbackPage = () => {
       setFailure({
         message: t('status.oauthCallback.incomplete'),
         detail: error instanceof Error ? error.message : undefined,
+        returnTo: flowReturnTo,
       })
     })
   }, [exchangeCode, navigate, refreshAccount, searchParams, t])
@@ -109,7 +115,7 @@ const OAuthCallbackPage = () => {
     }
     setRetrying(true)
     try {
-      await start()
+      await start(failure.returnTo)
     } catch {
       setRetrying(false)
       navigate('/login', { replace: true })

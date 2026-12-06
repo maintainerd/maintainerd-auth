@@ -3,9 +3,15 @@ import { useNavigate } from "react-router-dom"
 import { useTranslation } from "react-i18next"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { MessageSquare, Phone, ShieldCheck, Trash2 } from "lucide-react"
-import { Button } from "@/components/ui/button"
+import {
+  Button,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+} from "@maintainerd/maintainerd-ui"
 import { FormInputField } from "@/components/form"
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { ListingItemIcon } from "@/components/details/ListingItemCard"
 import { useToast } from "@/hooks/useToast"
 import { beginSMSEnrollment, verifySMSEnrollment, disableSMS, fetchMFAStatus } from "@/services/api/mfa"

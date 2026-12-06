@@ -3,14 +3,13 @@ import { useForm } from "react-hook-form"
 import { yupResolver } from "@hookform/resolvers/yup"
 import { FormSubmitButton, applyServerErrors } from "@/components/form"
 import { FormEmailField } from "@/components/inputs"
-import { FieldGroup } from "@/components/ui/field"
+import { FieldGroup, Button } from "@maintainerd/maintainerd-ui"
 import { Link, useSearchParams } from "react-router-dom"
 import { forgotPasswordSchema, type ForgotPasswordFormData } from "@/lib/validations"
 import { useAuth } from "@/hooks/useAuth"
 import { useToast } from "@/hooks/useToast"
 import { AlertCircle, CheckCircle2 } from "lucide-react"
 import { Trans, useTranslation } from "react-i18next"
-import { Button } from "@/components/ui/button"
 import { useFlowLink } from '@/utils/flowContext'
 
 const ForgotPasswordForm = () => {

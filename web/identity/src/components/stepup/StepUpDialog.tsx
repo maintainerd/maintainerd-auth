@@ -1,11 +1,18 @@
 import { useEffect, useState } from "react"
 import { ShieldCheck } from "lucide-react"
 import { useTranslation } from "react-i18next"
-import { Button } from "@/components/ui/button"
-import { Label } from "@/components/ui/label"
+import {
+  Button,
+  Label,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  cn,
+} from "@maintainerd/maintainerd-ui"
 import { FormCodeField } from "@/components/inputs"
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { cn } from "@/lib/utils"
 import { getAssertion } from "@/lib/webauthn"
 import { MFA_METHOD_META as METHOD_META, extractMFACode } from "@/lib/mfaMethods"
 import { useToast } from "@/hooks/useToast"

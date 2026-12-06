@@ -4,7 +4,7 @@
  * providers. Brand glyph + colour come from `@/lib/providerBrand`.
  */
 
-import { cn } from '@/lib/utils'
+import { cn } from '@maintainerd/maintainerd-ui'
 import { getProviderBrand } from '@/lib/providerBrand'
 
 interface ProviderIconProps {

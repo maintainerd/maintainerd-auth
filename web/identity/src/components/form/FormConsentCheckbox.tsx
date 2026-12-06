@@ -1,7 +1,6 @@
 import { forwardRef } from "react"
 import { Trans } from "react-i18next"
-import { Field, FieldError } from "@/components/ui/field"
-import { cn } from "@/lib/utils"
+import { Field, FieldError, cn } from "@maintainerd/maintainerd-ui"
 
 export interface FormConsentCheckboxProps
   extends Omit<React.InputHTMLAttributes<HTMLInputElement>, "type"> {

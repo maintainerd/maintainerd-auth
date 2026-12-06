@@ -6,16 +6,12 @@ import type { LucideIcon } from "lucide-react"
 import {
   ShieldCheck, ShieldAlert, ShieldOff, Smartphone, MessageSquare, Mail, Key, KeyRound, ChevronRight,
 } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import { Card, CardContent } from "@/components/ui/card"
+import { Button, Card, CardContent, Separator, cn, Skeleton } from "@maintainerd/maintainerd-ui"
 import { ListingItemIcon } from "@/components/details/ListingItemCard"
-import { Separator } from "@/components/ui/separator"
 import AccountLayout from "@/components/layout/AccountLayout"
 import { useToast } from "@/hooks/useToast"
-import { cn } from "@/lib/utils"
 import { fetchMFAStatus, resetAllMFA } from "@/services/api/mfa"
 import { ConfirmRemoveDialog } from "./MfaShell"
-import { Skeleton } from "@/components/ui/skeleton"
 
 export default function MFAPage() {
   const navigate = useNavigate()

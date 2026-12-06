@@ -2,12 +2,18 @@ import { Link } from "react-router-dom"
 import { ArrowLeft } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import AccountLayout from "@/components/layout/AccountLayout"
-import { Button } from "@/components/ui/button"
-import { Card, CardContent } from "@/components/ui/card"
-import { Skeleton } from "@/components/ui/skeleton"
 import {
-  Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
-} from "@/components/ui/dialog"
+  Button,
+  Card,
+  CardContent,
+  Skeleton,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@maintainerd/maintainerd-ui"
 
 export const MFA_HUB_ROUTE = "/account/mfa"
 

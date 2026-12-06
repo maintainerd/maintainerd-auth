@@ -1,6 +1,6 @@
 // A submit Button in its busy state (UIX-208 tier 4): label kept, spinner,
 // aria-busy; the label changes only when submittingText is passed.
-import { Button } from '@/components/ui/button'
+import { Button } from '@maintainerd/maintainerd-ui'
 
 interface FormSubmitButtonProps {
   isSubmitting: boolean

@@ -1,9 +1,8 @@
 import type { ComponentProps, ReactNode } from 'react'
 import type { LucideIcon } from 'lucide-react'
 import { ChevronRight } from 'lucide-react'
-import { Button } from '@/components/ui/button'
+import { Button, cn } from '@maintainerd/maintainerd-ui'
 import { ListingItemCard } from '@/components/details'
-import { cn } from '@/lib/utils'
 
 interface SettingsActionRowProps {
   icon: LucideIcon

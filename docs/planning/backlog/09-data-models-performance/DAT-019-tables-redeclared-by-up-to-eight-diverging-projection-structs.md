@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (seeder copy removed; authn `users` projection and its lossy adapter removed (ADR-0005 unit A); authn role port narrowed to its two calls (unit C, part 2); authn client port narrowed to its five calls (unit C, part 3); authn invite port down to its three calls, invite's unused `roles` projection deleted (unit C, part 5); authn's unused identity-provider port and its mapping adapter deleted (unit C, part 6); user's five projection ports lose `WithTx` and its session-revoker adapter is deleted (unit C, part 8); oauth's `apis` and `client_apis` projections deleted, the audience rule served by the client domain (unit C, part 10); client's `users`/`user_identities` and iam's `users` projections deleted, the actor read through `user.ActorService` (unit C, part 11); other cross-domain projections stay with ARC-004) |
+| Status | 🟨 Partial (seeder copy removed; authn `users` projection and its lossy adapter removed (ADR-0005 unit A); authn role port narrowed to its two calls (unit C, part 2); authn client port narrowed to its five calls (unit C, part 3); authn invite port down to its three calls, invite's unused `roles` projection deleted (unit C, part 5); authn's unused identity-provider port and its mapping adapter deleted (unit C, part 6); user's five projection ports lose `WithTx` and its session-revoker adapter is deleted (unit C, part 8); oauth's `apis` and `client_apis` projections deleted, the audience rule served by the client domain (unit C, part 10); client's `users`/`user_identities` and iam's `users` projections deleted, the actor read through `user.ActorService` (unit C, part 11); idp's provider and registration-flow services read the actor the same way (unit C, part 12); other cross-domain projections stay with ARC-004) |
 | Type | Tech debt · Data integrity |
 | Severity | Low |
 | Confidence | Confirmed (counted every `TableName()` outside tests and migrations) |
@@ -105,3 +105,7 @@ ADR-0005 unit C, part 10: `oauth.API` and `oauth.ClientAPI` are deleted (and lea
 ## Fix 2026-12-06
 
 ADR-0005 unit C, part 11: `client.User`, `client.UserIdentity` and `iam.User` are deleted (and leave `projectionModels()`). client and iam read the acting user as `shared.ActorRef` from `user.ActorService`, which fills it from the canonical `user.User`. Item 3: `users` is now mapped by idp, mfa and user only; `user_identities` loses client's copy. Details and counts in ARC-004's Fix of the same date.
+
+## Fix 2026-12-06
+
+ADR-0005 unit C, part 12: idp's provider and registration-flow services read the acting user as `shared.ActorRef` from `user.ActorService` instead of loading `idp.User` with its identities. The `idp.User` projection stays: the federation service still provisions and links users through it. Items 1-4 are unchanged in count (`users` is still mapped by idp, mfa and user). Details in ARC-004's Fix of the same date.

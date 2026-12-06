@@ -7,9 +7,11 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 )
 
 // stubInviteRepo implements only the methods the lifecycle guards touch. The
@@ -230,4 +232,37 @@ func TestInviteService_SendInvite_PersistsOnlyTheDigest(t *testing.T) {
 	require.NotNil(t, repo.created, "the invite must have been created before that")
 	assert.Equal(t, hashInviteToken(issued), repo.created.InviteTokenHash)
 	assert.NotEqual(t, issued, repo.created.InviteTokenHash)
+}
+
+type inTxRegistrationFlowRepo struct {
+	RegistrationFlowRepository
+	db   *gorm.DB
+	inTx bool
+}
+
+func (r *inTxRegistrationFlowRepo) FindByUUIDAndTenantID(ctx context.Context, _ uuid.UUID, tenantID int64, _ ...string) (*RegistrationFlow, error) {
+	_, r.inTx = database.Conn(ctx, r.db).Statement.ConnPool.(gorm.TxCommitter)
+	return &RegistrationFlow{RegistrationFlowID: 3, TenantID: tenantID, Status: shared.StatusInactive}, nil
+}
+
+// ADR-0005: the registration-flow lookup runs inside the invite's transaction,
+// and an inactive flow rolls it back.
+func TestInviteService_SendInvite_FlowLookupInTransaction(t *testing.T) {
+	db, mock := newMockGormDB(t)
+	mock.ExpectBegin()
+	mock.ExpectRollback()
+	flows := &inTxRegistrationFlowRepo{db: db}
+	svc := &inviteService{audit: noopAudit(t),
+		db:                   db,
+		inviteRepo:           &capturingInviteRepo{},
+		clientRepo:           activeIdentityClientRepo{tenantID: 7},
+		registrationFlowRepo: flows,
+	}
+	flowUUID := uuid.NewString()
+
+	_, err := svc.SendInvite(context.Background(), 7, "ada@example.com", 2, &flowUUID, nil)
+
+	require.ErrorContains(t, err, "inactive")
+	assert.True(t, flows.inTx)
+	require.NoError(t, mock.ExpectationsWereMet())
 }

@@ -90,10 +90,10 @@ export default defineConfig({
       // numbers measured on 2026-12-06, rounded down, with 90 on the OAuth flow
       // and the HTTP client. Raise them as coverage grows; never lower them.
       thresholds: {
-        statements: 72,
-        branches: 80,
-        functions: 69,
-        lines: 72,
+        statements: 74,
+        branches: 81,
+        functions: 76,
+        lines: 74,
         'src/utils/oauth*.ts': { statements: 90, branches: 90, functions: 90, lines: 90 },
         'src/services/api/client.ts': { statements: 90, branches: 90, functions: 90, lines: 90 },
       },

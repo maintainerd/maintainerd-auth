@@ -116,8 +116,8 @@
   "imageCompression": {
     "unreadable": "The image could not be read"
   },
-  "selectField": {
-    "placeholder": "Select an option"
+  "form": {
+    "selectOption": "Select an option"
   },
   "icon": {
     "logoAlt": "Maintainerd Auth logo"

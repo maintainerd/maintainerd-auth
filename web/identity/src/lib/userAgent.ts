@@ -1,7 +1,7 @@
 // formatUserAgent produces a short, human-readable "Browser on OS" summary from
-// a raw User-Agent string, for display only (device lists). Dependency-free and
-// best-effort — order matters because several UA strings embed each other
-// (Edge contains "Chrome", Chrome contains "Safari").
+// a raw User-Agent string, for display only (device and session lists).
+// Dependency-free and best-effort — order matters because several UA strings
+// embed each other (Edge contains "Chrome", Chrome contains "Safari").
 import i18n from '@/i18n'
 
 export function formatUserAgent(ua?: string | null): string {

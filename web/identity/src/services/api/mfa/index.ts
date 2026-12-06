@@ -76,27 +76,27 @@ const BASE = "/mfa"
 
 export async function fetchMFAStatus(): Promise<MFAStatusResponse> {
   const r: ApiResponse<MFAStatusResponse> = await get<ApiResponse<MFAStatusResponse>>(`${BASE}/status`)
-  return unwrap(r, 'fetchMFAStatus')
+  return unwrap(r, 'components.api.failedTo.fetchMFAStatus')
 }
 
 export async function beginTOTPEnrollment(): Promise<TOTPEnrollResponse> {
   const r: ApiResponse<TOTPEnrollResponse> = await post<ApiResponse<TOTPEnrollResponse>>(`${BASE}/totp/enroll`)
-  return unwrap(r, 'beginTOTPEnrollment')
+  return unwrap(r, 'components.api.failedTo.beginTOTPEnrollment')
 }
 
 export async function finishTOTPEnrollment(data: TOTPVerifyRequest): Promise<BackupCodesResponse> {
   const r: ApiResponse<BackupCodesResponse> = await post<ApiResponse<BackupCodesResponse>>(`${BASE}/totp/verify`, data)
-  return unwrap(r, 'finishTOTPEnrollment')
+  return unwrap(r, 'components.api.failedTo.finishTOTPEnrollment')
 }
 
 export async function disableTOTP(): Promise<void> {
   const r: ApiResponse<void> = await deleteRequest<ApiResponse<void>>(`${BASE}/totp`)
-  assertSuccess(r, 'disableTOTP')
+  assertSuccess(r, 'components.api.failedTo.disableTOTP')
 }
 
 export async function regenerateBackupCodes(): Promise<BackupCodesResponse> {
   const r: ApiResponse<BackupCodesResponse> = await post<ApiResponse<BackupCodesResponse>>(`${BASE}/backup-codes/regenerate`)
-  return unwrap(r, 'regenerateBackupCodes')
+  return unwrap(r, 'components.api.failedTo.regenerateBackupCodes')
 }
 
 // Shape returned by /mfa/webauthn/register/begin. Binary fields (challenge,
@@ -116,7 +116,7 @@ export interface WebAuthnCreationOptions {
 
 export async function beginWebAuthnRegistration(): Promise<WebAuthnCreationOptions> {
   const r: ApiResponse<WebAuthnCreationOptions> = await post<ApiResponse<WebAuthnCreationOptions>>(`${BASE}/webauthn/register/begin`)
-  return unwrap(r, 'beginWebAuthnRegistration')
+  return unwrap(r, 'components.api.failedTo.beginWebAuthnRegistration')
 }
 
 export async function finishWebAuthnRegistration(
@@ -127,7 +127,7 @@ export async function finishWebAuthnRegistration(
     `${BASE}/webauthn/register/finish?name=${encodeURIComponent(name)}`,
     credential,
   )
-  return unwrap(r, 'finishWebAuthnRegistration')
+  return unwrap(r, 'components.api.failedTo.finishWebAuthnRegistration')
 }
 
 // Starts a passkey assertion ceremony (step-up). The returned challenge is
@@ -135,46 +135,46 @@ export async function finishWebAuthnRegistration(
 // /step-up/verify. The matching server-side session is keyed to the user.
 export async function beginWebAuthnAuthentication(): Promise<WebAuthnAssertionOptions> {
   const r: ApiResponse<WebAuthnAssertionOptions> = await post<ApiResponse<WebAuthnAssertionOptions>>(`${BASE}/webauthn/auth/begin`)
-  return unwrap(r, 'beginWebAuthnAuthentication')
+  return unwrap(r, 'components.api.failedTo.beginWebAuthnAuthentication')
 }
 
 export async function deleteWebAuthnCredential(credentialUuid: string): Promise<void> {
   const r: ApiResponse<void> = await deleteRequest<ApiResponse<void>>(`${BASE}/webauthn/${credentialUuid}`)
-  assertSuccess(r, 'deleteWebAuthnCredential')
+  assertSuccess(r, 'components.api.failedTo.deleteWebAuthnCredential')
 }
 
 // ── SMS MFA ──────────────────────────────────────────────────────────────────
 
 export async function beginSMSEnrollment(phone: string): Promise<void> {
   const r = await post<ApiResponse<void>>(`${BASE}/sms/enroll`, { phone })
-  assertSuccess(r, 'beginSMSEnrollment')
+  assertSuccess(r, 'components.api.failedTo.beginSMSEnrollment')
 }
 
 export async function verifySMSEnrollment(phone: string, code: string): Promise<void> {
   const r = await post<ApiResponse<void>>(`${BASE}/sms/verify`, { phone, code })
-  assertSuccess(r, 'verifySMSEnrollment')
+  assertSuccess(r, 'components.api.failedTo.verifySMSEnrollment')
 }
 
 export async function disableSMS(): Promise<void> {
   const r = await deleteRequest<ApiResponse<void>>(`${BASE}/sms`)
-  assertSuccess(r, 'disableSMS')
+  assertSuccess(r, 'components.api.failedTo.disableSMS')
 }
 
 // ── Email OTP MFA ────────────────────────────────────────────────────────────
 
 export async function beginEmailOtpEnrollment(email: string): Promise<void> {
   const r = await post<ApiResponse<void>>(`${BASE}/email-otp/enroll`, { email })
-  assertSuccess(r, 'beginEmailOTPEnrollment')
+  assertSuccess(r, 'components.api.failedTo.beginEmailOTPEnrollment')
 }
 
 export async function verifyEmailOtpEnrollment(email: string, code: string): Promise<void> {
   const r = await post<ApiResponse<void>>(`${BASE}/email-otp/verify`, { email, code })
-  assertSuccess(r, 'verifyEmailOTPEnrollment')
+  assertSuccess(r, 'components.api.failedTo.verifyEmailOTPEnrollment')
 }
 
 export async function disableEmailOtp(): Promise<void> {
   const r = await deleteRequest<ApiResponse<void>>(`${BASE}/email-otp`)
-  assertSuccess(r, 'disableEmailOTP')
+  assertSuccess(r, 'components.api.failedTo.disableEmailOTP')
 }
 
 // ── Reset all (self-service) ──────────────────────────────────────────────────
@@ -182,7 +182,7 @@ export async function disableEmailOtp(): Promise<void> {
 // session identity (no target param), so it can only ever reset your own MFA.
 export async function resetAllMFA(): Promise<void> {
   const r = await post<ApiResponse<void>>(`${BASE}/reset`)
-  assertSuccess(r, 'resetMFA')
+  assertSuccess(r, 'components.api.failedTo.resetMFA')
 }
 
 // ── Backup-code recovery (signed out) ─────────────────────────────────────────
@@ -223,17 +223,17 @@ export interface StepUpVerifyResult {
 
 export async function issueStepUpChallenge(): Promise<StepUpChallenge> {
   const r = await post<ApiResponse<StepUpChallenge>>(`${BASE}/step-up/challenge`)
-  return unwrap(r, 'issueStepUpChallenge')
+  return unwrap(r, 'components.api.failedTo.issueStepUpChallenge')
 }
 
 export async function sendStepUpSMS(): Promise<void> {
   const r = await post<ApiResponse<void>>(`${BASE}/step-up/send-sms`)
-  assertSuccess(r, 'sendStepUpSMSCode')
+  assertSuccess(r, 'components.api.failedTo.sendStepUpSMSCode')
 }
 
 export async function sendStepUpEmailOtp(): Promise<void> {
   const r = await post<ApiResponse<void>>(`${BASE}/step-up/send-email-otp`)
-  assertSuccess(r, 'sendStepUpEmailOTPCode')
+  assertSuccess(r, 'components.api.failedTo.sendStepUpEmailOTPCode')
 }
 
 // Proof for a step-up verification: a typed code (totp/sms/backup_code) or a
@@ -254,5 +254,5 @@ export async function verifyStepUp(
     code: proof.code,
     assertion: proof.assertion,
   }, { headers: { ...TOKEN_DELIVERY_HEADER } })
-  return unwrap(r, 'verifyStepUpAuthentication')
+  return unwrap(r, 'components.api.failedTo.verifyStepUpAuthentication')
 }

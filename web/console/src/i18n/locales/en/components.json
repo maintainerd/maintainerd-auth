@@ -602,7 +602,7 @@
     "cancelled": "Passkey verification was cancelled"
   },
   "userAgent": {
-    "unknown": "Unknown device",
+    "unknownDevice": "Unknown device",
     "browserOnOs": "{browser} on {os}"
   }
 }

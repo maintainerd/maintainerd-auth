@@ -85,7 +85,7 @@ export async function beginMFALoginWebAuthn(challengeToken: string, context?: Pu
   const r = await post<ApiResponse<WebAuthnAssertionOptions>>(`${API_ENDPOINTS.AUTH.LOGIN_MFA_WEBAUTHN_BEGIN}?${publicAuthQuery(context)}`, {
     mfa_challenge_token: challengeToken,
   })
-  return unwrap(r, 'beginWebAuthnAuthentication')
+  return unwrap(r, 'components.api.failedTo.beginWebAuthnAuthentication')
 }
 
 // Extended register request with optional query parameters
@@ -308,7 +308,7 @@ export interface ResetPasswordContext {
  */
 export async function fetchResetPasswordContext(queryParams: ResetPasswordQueryParams): Promise<ResetPasswordContext> {
   const response = await post<ApiResponse<ResetPasswordContext>>(`${API_ENDPOINTS.AUTH.RESET_PASSWORD_CONTEXT}?${resetLinkQuery(queryParams)}`, {})
-  return unwrap(response, 'resetPasswordContext')
+  return unwrap(response, 'components.api.failedTo.resetPasswordContext')
 }
 
 /**
@@ -341,7 +341,7 @@ export interface PasswordCheckResult {
  */
 export async function checkPassword(data: { password: string; email?: string; username?: string }): Promise<PasswordCheckResult> {
   const response = await post<ApiResponse<PasswordCheckResult>>(`${API_ENDPOINTS.AUTH.PASSWORD_CHECK}?${publicAuthQuery()}`, data)
-  return unwrap(response, 'checkPassword')
+  return unwrap(response, 'components.api.failedTo.checkPassword')
 }
 
 export interface InviteContextResponse {
@@ -362,7 +362,7 @@ export interface InviteContextResponse {
  */
 export async function fetchInviteContext(inviteToken: string): Promise<InviteContextResponse> {
   const response = await get<ApiResponse<InviteContextResponse>>(`/invite?invite_token=${encodeURIComponent(inviteToken)}`)
-  return unwrap(response, 'loadThisInvitation')
+  return unwrap(response, 'components.api.failedTo.loadThisInvitation')
 }
 
 // Confirm a pending account link request. Requires an authenticated session as
@@ -373,7 +373,7 @@ export async function fetchAccountLink(token: string): Promise<{ provider: strin
   const r = await get<ApiResponse<{ provider: string; email?: string; display_name?: string }>>(
     `/account-link/${encodeURIComponent(token)}`,
   )
-  return unwrap(r, 'readAccountLink')
+  return unwrap(r, 'components.api.failedTo.readAccountLink')
 }
 
 export async function confirmAccountLink(token: string): Promise<{ provider: string; status: string }> {
@@ -381,7 +381,7 @@ export async function confirmAccountLink(token: string): Promise<{ provider: str
     `/account-link/${token}/confirm`,
     {},
   )
-  return unwrap(r, 'confirmAccountLink')
+  return unwrap(r, 'components.api.failedTo.confirmAccountLink')
 }
 
 // Resume a brokered OAuth flow after a user has confirmed an account link.
@@ -394,7 +394,7 @@ export async function resumeBrokerSession(data: {
     API_ENDPOINTS.AUTH.BROKER_RESUME,
     data,
   )
-  return unwrap(r, 'resumeBrokerSession')
+  return unwrap(r, 'components.api.failedTo.resumeBrokerSession')
 }
 
 /** Confirm the emailed sign-up code. */

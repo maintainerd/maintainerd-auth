@@ -5,7 +5,7 @@ import type { ParsedError } from "@/hooks/useToast"
 export type ServerErrorHint<T extends FieldValues> = readonly [keyword: string, field: Path<T>, override?: string]
 
 /**
- * Puts a rejected submit's errors on the offending fields (UIX-004, UIX-016).
+ * Puts a rejected submit's errors on the offending fields (UIX-004, UIX-016, UIX-104, UIX-113).
  * Structured validation `details` go through `fieldMap` (backend key → form
  * field). When none of them lands, the first hint whose keyword appears in the
  * message (lower-cased) takes it, so a bare "name already exists" still marks

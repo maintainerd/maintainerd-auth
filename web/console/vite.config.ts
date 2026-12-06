@@ -112,10 +112,10 @@ export default defineConfig({
       // HTTP client (TST-022 case 12). Raise them as coverage grows; never lower
       // them to make a PR pass.
       thresholds: {
-        statements: 62,
+        statements: 63,
         branches: 81,
         functions: 63,
-        lines: 62,
+        lines: 63,
         'src/utils/oauthFlow.ts': { statements: 90, branches: 90, functions: 90, lines: 90 },
         'src/services/api/client.ts': { statements: 90, branches: 90, functions: 90, lines: 90 },
       },

@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (cases 1, 4–8 live in core, maintainerd-sdk and maintainerd-sdk-javascript and their CI, outside this repository; case 3 core half likewise) |
+| Status | 🟨 Partial (SDK cases 5–8 done in the SDK repositories' CI; cases 1, 3 core half and 4 are deferred until maintainerd core is built, see ADR-0006) |
 | Type | Test gap · CI gate |
 | Severity | Medium |
 | Tier | Contract |
@@ -69,3 +69,7 @@ No bugs found.
 **Tests:** `GOMAXPROCS=2 go test -p 1 -count=1 -tags integration -run 'TestSetupService_ContractOverGRPC|TestGRPCCertBinding_RealTLSListener' ./tests/integration/`
 
 **DB:** none
+
+## Fix 2026-12-06
+- Cases 5–8 (Go SDK verifier and live SDK tests, JS SDK, SDK CI) are done: both SDKs run their contract suites against a seeded live auth on every PR and nightly (ECO-027; maintainerd-sdk 9a9feb40, maintainerd-sdk-javascript 660252ca).
+- Cases 1 (proto drift check in core CI), 3 (core half) and 4 (core signing the actor claim) live in maintainerd core, which is not built yet. They are deferred until core development starts and will be written against the core control-plane contract (ADR-0006, `docs/integration/core.md`).

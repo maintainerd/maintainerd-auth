@@ -169,14 +169,14 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [05-iam-pdp-grpc-federation](05-iam-pdp-grpc-federation/README.md) | 1 | 8 | 13 | 5 | 27 | 26/27 | 0 |
 | [06-idp-users-privacy](06-idp-users-privacy/README.md) | 1 | 5 | 14 | 7 | 27 | 27/27 | 8 |
 | [07-platform-infra](07-platform-infra/README.md) | 0 | 2 | 14 | 14 | 30 | 30/30 | 2 |
-| [08-ecosystem-sdk-integration](08-ecosystem-sdk-integration/README.md) | 0 | 5 | 15 | 7 | 27 | 17/27 | 5 |
+| [08-ecosystem-sdk-integration](08-ecosystem-sdk-integration/README.md) | 0 | 5 | 15 | 7 | 27 | 18/27 | 5 |
 | [09-data-models-performance](09-data-models-performance/README.md) | 1 | 8 | 6 | 6 | 21 | 19/21 | 0 |
 | [10-architecture-consistency](10-architecture-consistency/README.md) | 0 | 7 | 11 | 4 | 22 | 3/22 | 0 |
 | [11-testing](11-testing/README.md) | 10 | 8 | 8 | 2 | 28 | 22/28 | 0 |
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 4 | 6 | 6/6 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 12 | 7 | 22 | 22/22 | 0 |
 | [14-frontend](14-frontend/README.md) | 0 | 7 | 30 | 14 | 51 | 49/51 | 0 |
-| **Total** | **16** | **76** | **171** | **94** | **357** | **317/357** | **27** |
+| **Total** | **16** | **76** | **171** | **94** | **357** | **318/357** | **27** |
 
 ### All tickets (most severe first)
 
@@ -331,7 +331,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [ECO-024](08-ecosystem-sdk-integration/ECO-024-go-sdk-defaults-to-plaintext-grpc-and-hides-auth-errors.md) | 08-ecosystem-sdk-integration | 🟡 Medium | Security | Go SDK `sdk.New` defaults to plaintext gRPC and attaches bearer credentials through an interceptor that bypasses gRPC's transport-security guard and silently drops minting errors | Confirmed |
 | 🟨 Partial | [ECO-025](08-ecosystem-sdk-integration/ECO-025-js-sdk-documents-identity-ui-host-as-issuer.md) | 08-ecosystem-sdk-integration | 🟡 Medium | Bug | The JS SDK tells integrators to use the hosted identity UI host as the OIDC `issuer`, and skips the discovery issuer check that would have caught it | Confirmed |
 | 🟨 Partial | [ECO-026](08-ecosystem-sdk-integration/ECO-026-no-relying-party-integration-guide.md) | 08-ecosystem-sdk-integration | 🟡 Medium | Docs | There is no relying-party integration guide; the facts an app developer needs are scattered across code comments, the dev README, and core's source | Confirmed |
-| 🟨 Partial | [ECO-027](08-ecosystem-sdk-integration/ECO-027-no-sdk-to-auth-contract-tests.md) | 08-ecosystem-sdk-integration | 🟡 Medium | Test gap | No contract tests between the SDKs (or core) and a real maintainerd-auth; the mocked unit tests encode the bugs, and the Go verifier has no tests at all | Confirmed |
+| ✅ Done | [ECO-027](08-ecosystem-sdk-integration/ECO-027-no-sdk-to-auth-contract-tests.md) | 08-ecosystem-sdk-integration | 🟡 Medium | Test gap | No contract tests between the SDKs (or core) and a real maintainerd-auth; the mocked unit tests encode the bugs, and the Go verifier has no tests at all | Confirmed |
 | ✅ Done | [ECO-033](08-ecosystem-sdk-integration/ECO-033-sdk-verifiers-accept-dpop-bound-jwts-as-plain-bearer.md) | 08-ecosystem-sdk-integration | 🟡 Medium | Security | Both SDK verifiers accept a DPoP-bound access JWT as a plain Bearer, and the Go guards refuse the correct `DPoP` scheme | Confirmed |
 | ✅ Done | [HYG-001](12-docs-hygiene/HYG-001-security-policy-claims-contradict-code.md) | 12-docs-hygiene | 🟡 Medium | Docs | SECURITY.md threat model and security table contradict the code and the other docs | Confirmed |
 | ✅ Done | [HYG-002](12-docs-hygiene/HYG-002-openapi-spec-partial-and-wrong-paths.md) | 12-docs-hygiene | 🟡 Medium | Docs | The published OpenAPI spec covers about 62 of ~350 routes and several of its paths do not exist | Confirmed |

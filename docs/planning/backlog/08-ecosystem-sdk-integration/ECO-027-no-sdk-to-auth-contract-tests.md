@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial — live contract tests in both SDKs; the CI job that seeds an auth and runs them is open |
+| Status | ✅ Done — both SDKs run their contract tests against a seeded live auth on every PR and nightly |
 | Type | Test gap |
 | Severity | Medium |
 | Confidence | Confirmed (test files reviewed) |
@@ -53,3 +53,8 @@ Commit c1d10349. `internal/oauth/sdk_contract_test.go` `TestSDKContract_Discover
 - Both were run with the variable set against a closed port, to prove they execute (they fail at discovery) and skip otherwise. They were **not run against a live auth**: no stack was running, and starting one was too heavy for this machine's RAM.
 - It already caught one bug: Go `Introspection.Tenant` read the wrong field (ECO-008, 8da5fb1).
 - Left open: (1) a CI job (maintainerd-dev, or a workflow in each SDK) that starts auth, seeds a tenant, an API and an m2m client through setup and the REST API, exports the variables, and runs both tests. maintainerd-dev had uncommitted changes and was skipped. (2) The browser test (`OAuthClient.login → callback → refresh → logout` from another origin) needs Playwright and a user login, and is not started.
+
+## Fix 2026-12-06
+Both SDK repositories now run the live contract tests in CI against a real, seeded maintainerd-auth:
+- maintainerd-sdk-javascript#1 (merged to `main` 660252ca): the contract workflow starts the pinned auth image, seeds a tenant, client and user through first-run setup and the management API with generated credentials, then runs the contract tests and the guides' snippets on every PR and nightly.
+- maintainerd-sdk#2 (merged to `main` 9a9feb40; it also carried the never-merged `auth-parity` work, so maintainerd-sdk#1 was closed as superseded): `contract.yml` runs `contract/up.sh` (pinned image, `contract/compose.yml`, `contract/seed.mjs`), then `go test -race -run 'Contract|ReadmeSnippets'`. Both `CI` and `Contract` were green on `main` after the merge.

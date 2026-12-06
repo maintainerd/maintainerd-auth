@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial — per-app-type guides done; their snippets are not yet exercised by an e2e test (ECO-027) |
+| Status | 🟨 Partial — SDK guides and README snippets run in CI against a live auth; the library snippets in this repository's `docs/integration/*.md` are not executed yet |
 | Type | Docs |
 | Severity | Medium |
 | Confidence | Confirmed (docs tree reviewed) |
@@ -60,3 +60,7 @@ auth-docs clone `/tmp/claude-1000/-home-reyco-xreyc-maintainerd/1d626efa-83f8-44
 - `docs/integration.md` links the five guides and was updated to auth main. API identifiers are `urn:maintainerd:api:…` or a chosen `https` URI, unique across tenants, so `resource=` works. The system login host forwards a tenant client's request (ECO-002). Userinfo uses OIDC names, while the ID token still does not (ECO-028). The SDKs have an expected-tenant option. The Go module path limit is stated (ECO-023).
 - Not run: the library snippets were checked against each library's documented API, not executed.
 - Left open: the doc-snippet / e2e test (acceptance 2). The SDK contract tests (ECO-027) are the base for it.
+
+## Fix 2026-12-06
+- The SDK-side docs are now exercised: the JS SDK's `docs/` snippets and the Go SDK README's `<!-- snippet: ... -->` blocks run against a seeded live auth in each SDK's contract CI (ECO-027), and a drift test fails when a README snippet and its test copy diverge.
+- Left open: the five guides in this repository (`docs/integration/spa.md`, `web-app.md`, `api.md`, `m2m.md`, `native.md`) use third-party libraries (oidc-client-ts, openid-client, jose, AppAuth-iOS) whose snippets are still only checked against each library's documented API. Executing them belongs to the QA wave's protocol area (`docs/qa/`).

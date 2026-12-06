@@ -250,6 +250,9 @@ func (m *mockClientService) APIDisplayName(context.Context, int64, string) (stri
 func (m *mockClientService) IsServiceAPI(context.Context, int64, int64, []string) (bool, error) {
 	return false, nil
 }
+func (m *mockClientService) ResolvePermissions(context.Context, int64, string) ([]string, error) {
+	return nil, nil
+}
 func (m *mockClientService) RemoveClientAPI(_ context.Context, tid int64, id, api uuid.UUID, _ uuid.UUID) error {
 	if m.removeClientAPIFn != nil {
 		return m.removeClientAPIFn(tid, id, api)
@@ -702,6 +705,7 @@ func (m *mockClientAPIRepo) RemoveByClientUUIDAndAPIUUID(_ context.Context, clie
 
 type mockClientPermissionRepo struct {
 	mockBaseRepo[ClientPermission]
+	findGrantedPermissionNamesFn     func(clientID int64, audience string) ([]string, error)
 	findByClientAPIAndPermissionFn   func(int64, int64) (*ClientPermission, error)
 	removeByClientAPIAndPermissionFn func(int64, int64) error
 	findByClientAPIIDFn              func(int64) ([]ClientPermission, error)
@@ -735,9 +739,10 @@ func (m *mockClientPermissionRepo) FindByClientAPIID(_ context.Context, clientAP
 
 type mockClientRoleRepo struct {
 	mockBaseRepo[ClientRole]
-	assignRoleFn func(clientID, roleID int64, createdBy *int64) (*ClientRole, error)
-	removeRoleFn func(clientID, roleID int64) error
-	listRolesFn  func(clientID int64) ([]ClientRole, error)
+	findInheritedPermissionNamesFn func(clientID int64, audience string) ([]string, error)
+	assignRoleFn                   func(clientID, roleID int64, createdBy *int64) (*ClientRole, error)
+	removeRoleFn                   func(clientID, roleID int64) error
+	listRolesFn                    func(clientID int64) ([]ClientRole, error)
 }
 
 func (m *mockClientRoleRepo) AssignRole(_ context.Context, clientID, roleID int64, createdBy *int64) (*ClientRole, error) {
@@ -847,4 +852,18 @@ func (m *mockEventService) Emit(_ context.Context, e *event.IntegrationEvent) (*
 		return m.emitFn(e)
 	}
 	return e, nil
+}
+
+func (m *mockClientPermissionRepo) FindGrantedPermissionNames(_ context.Context, clientID int64, audience string) ([]string, error) {
+	if m.findGrantedPermissionNamesFn != nil {
+		return m.findGrantedPermissionNamesFn(clientID, audience)
+	}
+	return nil, nil
+}
+
+func (m *mockClientRoleRepo) FindInheritedPermissionNames(_ context.Context, clientID int64, audience string) ([]string, error) {
+	if m.findInheritedPermissionNamesFn != nil {
+		return m.findInheritedPermissionNamesFn(clientID, audience)
+	}
+	return nil, nil
 }

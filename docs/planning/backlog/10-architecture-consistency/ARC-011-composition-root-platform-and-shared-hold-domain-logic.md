@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (permission resolver SQL, shadow repos, gRPC authz decision, platform security/email/sms policy, shared tier/resolver still open) |
+| Status | 🟨 Partial (row 2 done: the machine-client permission SQL moved to the client domain; shadow repos, gRPC authz decision, platform security/email/sms policy, shared tier/resolver still open) |
 | Type | Architecture · Tech debt · Testability |
 | Severity | Medium |
 | Confidence | Confirmed |
@@ -53,7 +53,7 @@ TARGET-ARCHITECTURE R1, R2, R25.
 | # | File / package | Current content | Belongs in | Status |
 |---|---|---|---|---|
 | 1 | `internal/app/webhook_delivery.go` (447 lines) | delivery fan-out, `attemptOnce` state machine, HMAC signing, backoff, retry/replay/broker functions | `internal/webhook/{dispatcher,deliver,payload,signer}.go` | ⬜ Todo |
-| 2 | `internal/app/adapters_oauth_client_perms.go:20-98` | permission resolution with raw SQL | `iam` or `client` service + adapter | ⬜ Todo |
+| 2 | `internal/app/adapters_oauth_client_perms.go:20-98` | permission resolution with raw SQL | `iam` or `client` service + adapter | ✅ Done (`client.ClientService.ResolvePermissions`, no adapter; ADR-0005 unit C part 13) |
 | 3 | `internal/app/adapters_*.go` (29 `NewBaseRepository`) | shadow repositories | owner services (ARC-004) | ⬜ Todo |
 | 4 | `internal/app/services.go:196`, `:443-513` | starts a goroutine at wiring; defines security hook closures inline | `cmd/server/workers.go`; injected ports | ⬜ Todo |
 | 5 | `internal/server/grpc_interceptors.go:203-313,333-392` | gRPC authentication/authorization decision logic (cc 21, cc 13) | tested policy package (e.g. `platform/middleware` gRPC side or `iam`) | ⬜ Todo |
@@ -90,3 +90,10 @@ PLT-015 (webhook retrier claims), PLT-003 (SMS cost controls), ARC-004, ARC-005,
 **Tests:** `TestCompositionRootHoldsNoMechanism` (internal/app imports no crypto/*, net/http, math/rand; 0 violations). R19 allow-list loses `internal/app/webhook_delivery.go:deliverToWebhooks`. Ran `./internal/{webhook,event,app,setup,setup/seeder,branding,shared}`, `./cmd/server`, `./tests/arch`.
 
 **DB:** none
+
+## Fix 2026-12-06
+
+Row 2 done (ADR-0005 unit C, part 13, branch `arc-c-client-sql`). `internal/app/adapters_oauth_client_perms.go` (98 lines, `clientPermissionResolver.ResolvePermissions`, cc 11) and its test are deleted. The two queries now live with the tables they start from, in the client domain: `ClientPermissionRepository.FindGrantedPermissionNames` (`client_permissions`) and `ClientRoleRepository.FindInheritedPermissionNames` (`client_roles`). `client.ClientService.ResolvePermissions` trims the audience, runs both and merges them in the same order with the same de-duplication. `client.ClientService` satisfies `oauth.ClientPermissionResolver` and `federation.ClientPermissionResolver` directly, so no adapter replaces the old one. The logic is now in a measured package with unit tests: `TestClientService_ResolvePermissions`, `TestClientPermissionRepository_FindGrantedPermissionNames` and `TestClientRoleRepository_FindInheritedPermissionNames`.
+
+Open: rows 3-9 and 14-17.
+

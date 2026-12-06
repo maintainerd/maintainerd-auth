@@ -142,6 +142,9 @@ func (m *testClientService) APIDisplayName(context.Context, int64, string) (stri
 func (m *testClientService) IsServiceAPI(context.Context, int64, int64, []string) (bool, error) {
 	return false, nil
 }
+func (m *testClientService) ResolvePermissions(context.Context, int64, string) ([]string, error) {
+	return nil, nil
+}
 func (m *testClientService) GetClientAPIPermissions(ctx context.Context, tenantID int64, clientUUID uuid.UUID, apiUUID uuid.UUID) ([]PermissionServiceDataResult, error) {
 	return m.getClientAPIPermissionsFn(ctx, tenantID, clientUUID, apiUUID)
 }

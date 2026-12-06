@@ -26,7 +26,7 @@ import (
 // authenticateOAuthClient resolves and authenticates the calling client. A
 // known client that fails authentication is recorded as an auth event in its
 // tenant; an unknown client_id has no tenant to record it in.
-func authenticateOAuthClient(ctx context.Context, db *gorm.DB, events authevent.AuthEventService, creds OAuthClientCredentials) (*Client, *apperror.OAuthError) {
+func authenticateOAuthClient(ctx context.Context, db *gorm.DB, events authevent.AuthEventService, replay *ClientAssertionReplay, creds OAuthClientCredentials) (*Client, *apperror.OAuthError) {
 	if creds.ClientID == "" {
 		return nil, apperror.NewOAuthInvalidClient("client_id is required")
 	}
@@ -37,7 +37,7 @@ func authenticateOAuthClient(ctx context.Context, db *gorm.DB, events authevent.
 	if client == nil {
 		return nil, apperror.NewOAuthInvalidClient("client authentication failed")
 	}
-	authed, oerr := verifyClientCredentials(client, creds)
+	authed, oerr := verifyClientCredentials(ctx, replay, client, creds)
 	if oerr != nil && events != nil {
 		events.Log(ctx, authevent.AuthEventInput{
 			TenantID:    client.TenantID,
@@ -57,7 +57,7 @@ func authenticateOAuthClient(ctx context.Context, db *gorm.DB, events authevent.
 // verifyClientCredentials authenticates creds as the client's REGISTERED method
 // and nothing else. Every endpoint that authenticates a client (token, revoke,
 // introspect, PAR, device, CIBA, token exchange) goes through it (OAU-017).
-func verifyClientCredentials(client *Client, creds OAuthClientCredentials) (*Client, *apperror.OAuthError) {
+func verifyClientCredentials(ctx context.Context, replay *ClientAssertionReplay, client *Client, creds OAuthClientCredentials) (*Client, *apperror.OAuthError) {
 	// RFC 6749 §2.3: a client MUST NOT use more than one authentication method
 	// in a request.
 	if creds.MultipleMethods {
@@ -100,10 +100,10 @@ func verifyClientCredentials(client *Client, creds OAuthClientCredentials) (*Cli
 		return client, nil
 	}
 	if client.TokenEndpointAuthMethod == TokenAuthMethodPrivateKeyJWT {
-		return authenticatePrivateKeyJWT(client, creds)
+		return authenticatePrivateKeyJWT(ctx, replay, client, creds)
 	}
 	if client.TokenEndpointAuthMethod == TokenAuthMethodClientSecretJWT {
-		return authenticateClientSecretJWT(client, creds)
+		return authenticateClientSecretJWT(ctx, replay, client, creds)
 	}
 	return nil, apperror.NewOAuthInvalidClient("unsupported token_endpoint_auth_method")
 }
@@ -145,7 +145,7 @@ var (
 	assertionSigningAlgValues = append(append([]string{}, assertionRSAAlgs...), assertionHMACAlgs...)
 )
 
-func authenticatePrivateKeyJWT(client *Client, creds OAuthClientCredentials) (*Client, *apperror.OAuthError) {
+func authenticatePrivateKeyJWT(ctx context.Context, replay *ClientAssertionReplay, client *Client, creds OAuthClientCredentials) (*Client, *apperror.OAuthError) {
 	if creds.ClientAssertionType != assertionTypeJWTBearer {
 		return nil, apperror.NewOAuthInvalidClient("client_assertion_type must be " + assertionTypeJWTBearer)
 	}
@@ -172,14 +172,14 @@ func authenticatePrivateKeyJWT(client *Client, creds OAuthClientCredentials) (*C
 
 	claims := token.Claims.(jwtlib.MapClaims)
 
-	if err := validateAssertionClaims(claims, client); err != nil {
+	if err := validateAssertionClaims(ctx, replay, claims, client); err != nil {
 		return nil, apperror.NewOAuthInvalidClient(err.Error())
 	}
 
 	return client, nil
 }
 
-func authenticateClientSecretJWT(client *Client, creds OAuthClientCredentials) (*Client, *apperror.OAuthError) {
+func authenticateClientSecretJWT(ctx context.Context, replay *ClientAssertionReplay, client *Client, creds OAuthClientCredentials) (*Client, *apperror.OAuthError) {
 	if creds.ClientAssertionType != assertionTypeJWTBearer {
 		return nil, apperror.NewOAuthInvalidClient("client_assertion_type must be " + assertionTypeJWTBearer)
 	}
@@ -205,7 +205,7 @@ func authenticateClientSecretJWT(client *Client, creds OAuthClientCredentials) (
 
 	claims := token.Claims.(jwtlib.MapClaims)
 
-	if err := validateAssertionClaims(claims, client); err != nil {
+	if err := validateAssertionClaims(ctx, replay, claims, client); err != nil {
 		return nil, apperror.NewOAuthInvalidClient(err.Error())
 	}
 
@@ -289,7 +289,7 @@ func assertionAudienceValues(raw any) []string {
 	return nil
 }
 
-func validateAssertionClaims(claims jwtlib.MapClaims, client *Client) error {
+func validateAssertionClaims(ctx context.Context, replay *ClientAssertionReplay, claims jwtlib.MapClaims, client *Client) error {
 	iss, _ := claims["iss"].(string)
 	sub, _ := claims["sub"].(string)
 	jti, _ := claims["jti"].(string)
@@ -352,9 +352,7 @@ func validateAssertionClaims(claims jwtlib.MapClaims, client *Client) error {
 	if jti == "" {
 		return fmt.Errorf("assertion missing required claims")
 	}
-	// shortcut: no request context reaches client authentication, so the store
-	// call uses Background; thread ctx through authenticateOAuthClient if needed.
-	if !rememberClientAssertion(context.Background(), client.ClientID, jti, expTime, now) {
+	if !replay.remember(ctx, client.ClientID, jti, expTime, now) {
 		return fmt.Errorf("assertion has already been used")
 	}
 

@@ -78,7 +78,7 @@ func TestAuthenticatePrivateKeyJWT(t *testing.T) {
 
 	t.Run("invalid assertion_type", func(t *testing.T) {
 		creds := OAuthClientCredentials{ClientAssertionType: "wrong"}
-		result, oerr := authenticatePrivateKeyJWT(client, creds)
+		result, oerr := authenticatePrivateKeyJWT(context.Background(), testAssertionReplay, client, creds)
 		assert.Nil(t, result)
 		require.NotNil(t, oerr)
 		assert.Equal(t, "invalid_client", oerr.Code)
@@ -86,7 +86,7 @@ func TestAuthenticatePrivateKeyJWT(t *testing.T) {
 
 	t.Run("empty assertion", func(t *testing.T) {
 		creds := OAuthClientCredentials{ClientAssertionType: "urn:ietf:params:oauth:client-assertion-type:jwt-bearer"}
-		result, oerr := authenticatePrivateKeyJWT(client, creds)
+		result, oerr := authenticatePrivateKeyJWT(context.Background(), testAssertionReplay, client, creds)
 		assert.Nil(t, result)
 		require.NotNil(t, oerr)
 	})
@@ -97,7 +97,7 @@ func TestAuthenticatePrivateKeyJWT(t *testing.T) {
 			ClientAssertionType: "urn:ietf:params:oauth:client-assertion-type:jwt-bearer",
 			ClientAssertion:     "some-jwt",
 		}
-		result, oerr := authenticatePrivateKeyJWT(c, creds)
+		result, oerr := authenticatePrivateKeyJWT(context.Background(), testAssertionReplay, c, creds)
 		assert.Nil(t, result)
 		require.NotNil(t, oerr)
 		assert.Equal(t, "invalid_client", oerr.Code)
@@ -117,7 +117,7 @@ func TestAuthenticatePrivateKeyJWT(t *testing.T) {
 			ClientAssertion:     assertion,
 		}
 
-		result, oerr := authenticatePrivateKeyJWT(client, creds)
+		result, oerr := authenticatePrivateKeyJWT(context.Background(), testAssertionReplay, client, creds)
 		assert.Nil(t, result)
 		require.NotNil(t, oerr)
 		assert.Equal(t, "invalid_client", oerr.Code)
@@ -134,7 +134,7 @@ func TestAuthenticatePrivateKeyJWT(t *testing.T) {
 		assertion, err := token.SignedString([]byte("secret"))
 		require.NoError(t, err)
 
-		result, oerr := authenticatePrivateKeyJWT(client, OAuthClientCredentials{
+		result, oerr := authenticatePrivateKeyJWT(context.Background(), testAssertionReplay, client, OAuthClientCredentials{
 			ClientAssertionType: assertionTypeJWTBearer,
 			ClientAssertion:     assertion,
 		})
@@ -152,7 +152,7 @@ func TestAuthenticatePrivateKeyJWT(t *testing.T) {
 		}
 		assertion := signJWTWithRSA(t, claims, privKey, "missing-key")
 
-		result, oerr := authenticatePrivateKeyJWT(client, OAuthClientCredentials{
+		result, oerr := authenticatePrivateKeyJWT(context.Background(), testAssertionReplay, client, OAuthClientCredentials{
 			ClientAssertionType: assertionTypeJWTBearer,
 			ClientAssertion:     assertion,
 		})
@@ -175,7 +175,7 @@ func TestAuthenticatePrivateKeyJWT(t *testing.T) {
 			ClientAssertion:     assertion,
 		}
 
-		result, oerr := authenticatePrivateKeyJWT(client, creds)
+		result, oerr := authenticatePrivateKeyJWT(context.Background(), testAssertionReplay, client, creds)
 		require.Nil(t, oerr)
 		assert.Equal(t, client, result)
 	})
@@ -218,14 +218,14 @@ func TestAuthenticateClientSecretJWT(t *testing.T) {
 
 	t.Run("invalid assertion_type", func(t *testing.T) {
 		creds := OAuthClientCredentials{ClientAssertionType: "wrong"}
-		result, oerr := authenticateClientSecretJWT(client, creds)
+		result, oerr := authenticateClientSecretJWT(context.Background(), testAssertionReplay, client, creds)
 		assert.Nil(t, result)
 		require.NotNil(t, oerr)
 	})
 
 	t.Run("empty assertion", func(t *testing.T) {
 		creds := OAuthClientCredentials{ClientAssertionType: "urn:ietf:params:oauth:client-assertion-type:jwt-bearer"}
-		result, oerr := authenticateClientSecretJWT(client, creds)
+		result, oerr := authenticateClientSecretJWT(context.Background(), testAssertionReplay, client, creds)
 		assert.Nil(t, result)
 		require.NotNil(t, oerr)
 	})
@@ -236,7 +236,7 @@ func TestAuthenticateClientSecretJWT(t *testing.T) {
 			ClientAssertionType: "urn:ietf:params:oauth:client-assertion-type:jwt-bearer",
 			ClientAssertion:     "some-jwt",
 		}
-		result, oerr := authenticateClientSecretJWT(c, creds)
+		result, oerr := authenticateClientSecretJWT(context.Background(), testAssertionReplay, c, creds)
 		assert.Nil(t, result)
 		require.NotNil(t, oerr)
 	})
@@ -255,7 +255,7 @@ func TestAuthenticateClientSecretJWT(t *testing.T) {
 			ClientAssertionType: "urn:ietf:params:oauth:client-assertion-type:jwt-bearer",
 			ClientAssertion:     assertion,
 		}
-		result, oerr := authenticateClientSecretJWT(client, creds)
+		result, oerr := authenticateClientSecretJWT(context.Background(), testAssertionReplay, client, creds)
 		assert.Nil(t, result)
 		require.NotNil(t, oerr)
 		assert.Equal(t, "invalid_client", oerr.Code)
@@ -272,7 +272,7 @@ func TestAuthenticateClientSecretJWT(t *testing.T) {
 		assertion, err := token.SignedString(privKey)
 		require.NoError(t, err)
 
-		result, oerr := authenticateClientSecretJWT(client, OAuthClientCredentials{
+		result, oerr := authenticateClientSecretJWT(context.Background(), testAssertionReplay, client, OAuthClientCredentials{
 			ClientAssertionType: assertionTypeJWTBearer,
 			ClientAssertion:     assertion,
 		})
@@ -296,7 +296,7 @@ func TestAuthenticateClientSecretJWT(t *testing.T) {
 			ClientAssertionType: "urn:ietf:params:oauth:client-assertion-type:jwt-bearer",
 			ClientAssertion:     assertion,
 		}
-		result, oerr := authenticateClientSecretJWT(client, creds)
+		result, oerr := authenticateClientSecretJWT(context.Background(), testAssertionReplay, client, creds)
 		require.Nil(t, oerr)
 		assert.Equal(t, client, result)
 	})
@@ -315,7 +315,7 @@ func TestAuthenticateClientSecretJWT(t *testing.T) {
 			ClientAssertionType: "urn:ietf:params:oauth:client-assertion-type:jwt-bearer",
 			ClientAssertion:     assertion,
 		}
-		result, oerr := authenticateClientSecretJWT(client, creds)
+		result, oerr := authenticateClientSecretJWT(context.Background(), testAssertionReplay, client, creds)
 		assert.Nil(t, result)
 		require.NotNil(t, oerr)
 		assert.Equal(t, "invalid_client", oerr.Code)
@@ -341,7 +341,7 @@ func TestAuthenticateClientSecretJWT(t *testing.T) {
 			ClientAssertionType: "urn:ietf:params:oauth:client-assertion-type:jwt-bearer",
 			ClientAssertion:     assertion,
 		}
-		result, oerr := authenticateClientSecretJWT(&c, creds)
+		result, oerr := authenticateClientSecretJWT(context.Background(), testAssertionReplay, &c, creds)
 		require.Nil(t, oerr)
 		assert.Equal(t, &c, result)
 	})
@@ -358,12 +358,12 @@ func TestValidateAssertionClaims(t *testing.T) {
 			"jti": newTestAssertionJTI(),
 			"exp": float64(time.Now().Add(2 * time.Minute).Unix()),
 		}
-		err := validateAssertionClaims(claims, client)
+		err := validateAssertionClaims(context.Background(), testAssertionReplay, claims, client)
 		require.NoError(t, err)
 	})
 
 	t.Run("missing claims", func(t *testing.T) {
-		err := validateAssertionClaims(jwtlib.MapClaims{}, client)
+		err := validateAssertionClaims(context.Background(), testAssertionReplay, jwtlib.MapClaims{}, client)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "missing required claims")
 	})
@@ -374,7 +374,7 @@ func TestValidateAssertionClaims(t *testing.T) {
 			"jti": newTestAssertionJTI(),
 			"exp": float64(time.Now().Add(2 * time.Minute).Unix()),
 		}
-		err := validateAssertionClaims(claims, client)
+		err := validateAssertionClaims(context.Background(), testAssertionReplay, claims, client)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "issuer")
 	})
@@ -385,7 +385,7 @@ func TestValidateAssertionClaims(t *testing.T) {
 			"jti": newTestAssertionJTI(),
 			"exp": float64(time.Now().Add(2 * time.Minute).Unix()),
 		}
-		err := validateAssertionClaims(claims, client)
+		err := validateAssertionClaims(context.Background(), testAssertionReplay, claims, client)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "subject")
 	})
@@ -396,7 +396,7 @@ func TestValidateAssertionClaims(t *testing.T) {
 			"jti": newTestAssertionJTI(),
 			"exp": float64(time.Now().Add(2 * time.Minute).Unix()),
 		}
-		err := validateAssertionClaims(claims, client)
+		err := validateAssertionClaims(context.Background(), testAssertionReplay, claims, client)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "audience")
 	})
@@ -407,7 +407,7 @@ func TestValidateAssertionClaims(t *testing.T) {
 			"jti": newTestAssertionJTI(),
 			"exp": float64(time.Now().Add(-time.Hour).Unix()),
 		}
-		err := validateAssertionClaims(claims, client)
+		err := validateAssertionClaims(context.Background(), testAssertionReplay, claims, client)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "expired")
 	})
@@ -469,7 +469,7 @@ func TestPtrOrEmpty(t *testing.T) {
 }
 
 func TestAuthenticateOAuthClient_EmptyClientID(t *testing.T) {
-	result, oerr := authenticateOAuthClient(context.Background(), nil, nil, OAuthClientCredentials{})
+	result, oerr := authenticateOAuthClient(context.Background(), nil, nil, testAssertionReplay, OAuthClientCredentials{})
 	assert.Nil(t, result)
 	require.NotNil(t, oerr)
 	assert.Equal(t, "invalid_client", oerr.Code)
@@ -590,7 +590,7 @@ func TestAuthenticateClientSecretJWT_DecryptError(t *testing.T) {
 		ClientAssertion:     assertion,
 	}
 
-	result, oerr := authenticateClientSecretJWT(client, creds)
+	result, oerr := authenticateClientSecretJWT(context.Background(), testAssertionReplay, client, creds)
 	assert.Nil(t, result)
 	require.NotNil(t, oerr)
 	assert.Equal(t, "invalid_client", oerr.Code)
@@ -605,7 +605,7 @@ func TestValidateAssertionClaims_DomainNil(t *testing.T) {
 		"jti": newTestAssertionJTI(),
 		"exp": float64(time.Now().Add(2 * time.Minute).Unix()),
 	}
-	err := validateAssertionClaims(claims, client)
+	err := validateAssertionClaims(context.Background(), testAssertionReplay, claims, client)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "audience")
 }
@@ -634,7 +634,7 @@ func TestAuthenticatePrivateKeyJWT_BadClaims(t *testing.T) {
 			ClientAssertionType: assertionTypeJWTBearer,
 			ClientAssertion:     assertion,
 		}
-		result, oerr := authenticatePrivateKeyJWT(client, creds)
+		result, oerr := authenticatePrivateKeyJWT(context.Background(), testAssertionReplay, client, creds)
 		assert.Nil(t, result)
 		require.NotNil(t, oerr)
 		assert.Equal(t, "invalid_client", oerr.Code)
@@ -651,7 +651,7 @@ func TestAuthenticatePrivateKeyJWT_BadClaims(t *testing.T) {
 			ClientAssertionType: assertionTypeJWTBearer,
 			ClientAssertion:     assertion,
 		}
-		result, oerr := authenticatePrivateKeyJWT(client, creds)
+		result, oerr := authenticatePrivateKeyJWT(context.Background(), testAssertionReplay, client, creds)
 		assert.Nil(t, result)
 		require.NotNil(t, oerr)
 		assert.Equal(t, "invalid_client", oerr.Code)
@@ -667,7 +667,7 @@ func TestAuthenticatePrivateKeyJWT_BadClaims(t *testing.T) {
 			ClientAssertionType: assertionTypeJWTBearer,
 			ClientAssertion:     assertion,
 		}
-		result, oerr := authenticatePrivateKeyJWT(client, creds)
+		result, oerr := authenticatePrivateKeyJWT(context.Background(), testAssertionReplay, client, creds)
 		assert.Nil(t, result)
 		require.NotNil(t, oerr)
 		assert.Equal(t, "invalid_client", oerr.Code)
@@ -684,7 +684,7 @@ func TestAuthenticatePrivateKeyJWT_BadClaims(t *testing.T) {
 			ClientAssertionType: assertionTypeJWTBearer,
 			ClientAssertion:     assertion,
 		}
-		result, oerr := authenticatePrivateKeyJWT(client, creds)
+		result, oerr := authenticatePrivateKeyJWT(context.Background(), testAssertionReplay, client, creds)
 		assert.Nil(t, result)
 		require.NotNil(t, oerr)
 		assert.Equal(t, "invalid_client", oerr.Code)
@@ -702,7 +702,7 @@ func TestAuthenticatePrivateKeyJWT_BadClaims(t *testing.T) {
 			ClientAssertionType: assertionTypeJWTBearer,
 			ClientAssertion:     "some-jwt",
 		}
-		result, oerr := authenticatePrivateKeyJWT(c, creds)
+		result, oerr := authenticatePrivateKeyJWT(context.Background(), testAssertionReplay, c, creds)
 		assert.Nil(t, result)
 		require.NotNil(t, oerr)
 		assert.Equal(t, "invalid_client", oerr.Code)
@@ -741,7 +741,7 @@ func TestAuthenticateClientSecretJWT_BadClaims(t *testing.T) {
 			ClientAssertionType: assertionTypeJWTBearer,
 			ClientAssertion:     assertion,
 		}
-		result, oerr := authenticateClientSecretJWT(client, creds)
+		result, oerr := authenticateClientSecretJWT(context.Background(), testAssertionReplay, client, creds)
 		assert.Nil(t, result)
 		require.NotNil(t, oerr)
 		assert.Equal(t, "invalid_client", oerr.Code)
@@ -760,7 +760,7 @@ func TestAuthenticateClientSecretJWT_BadClaims(t *testing.T) {
 			ClientAssertionType: assertionTypeJWTBearer,
 			ClientAssertion:     assertion,
 		}
-		result, oerr := authenticateClientSecretJWT(client, creds)
+		result, oerr := authenticateClientSecretJWT(context.Background(), testAssertionReplay, client, creds)
 		assert.Nil(t, result)
 		require.NotNil(t, oerr)
 		assert.Equal(t, "invalid_client", oerr.Code)
@@ -778,7 +778,7 @@ func TestAuthenticateClientSecretJWT_BadClaims(t *testing.T) {
 			ClientAssertionType: assertionTypeJWTBearer,
 			ClientAssertion:     assertion,
 		}
-		result, oerr := authenticateClientSecretJWT(client, creds)
+		result, oerr := authenticateClientSecretJWT(context.Background(), testAssertionReplay, client, creds)
 		assert.Nil(t, result)
 		require.NotNil(t, oerr)
 		assert.Equal(t, "invalid_client", oerr.Code)
@@ -797,7 +797,7 @@ func TestAuthenticateClientSecretJWT_BadClaims(t *testing.T) {
 			ClientAssertionType: assertionTypeJWTBearer,
 			ClientAssertion:     assertion,
 		}
-		result, oerr := authenticateClientSecretJWT(client, creds)
+		result, oerr := authenticateClientSecretJWT(context.Background(), testAssertionReplay, client, creds)
 		assert.Nil(t, result)
 		require.NotNil(t, oerr)
 		assert.Equal(t, "invalid_client", oerr.Code)
@@ -828,7 +828,7 @@ func TestAuthenticateOAuthClient_SecretMismatch(t *testing.T) {
 	mock.ExpectQuery(regexp.QuoteMeta(`SELECT`)).WillReturnRows(sqlmock.NewRows(nil))
 
 	creds := OAuthClientCredentials{ClientID: clientID, ClientSecret: "wrong-secret"}
-	result, oerr := authenticateOAuthClient(context.Background(), db, nil, creds)
+	result, oerr := authenticateOAuthClient(context.Background(), db, nil, testAssertionReplay, creds)
 	assert.Nil(t, result)
 	require.NotNil(t, oerr)
 	assert.Equal(t, "invalid_client", oerr.Code)
@@ -873,7 +873,7 @@ func TestAuthenticateOAuthClient_ClientSecretJWT(t *testing.T) {
 		ClientAssertionType: "urn:ietf:params:oauth:client-assertion-type:jwt-bearer",
 		ClientAssertion:     assertion,
 	}
-	result, oerr := authenticateOAuthClient(context.Background(), db, nil, creds)
+	result, oerr := authenticateOAuthClient(context.Background(), db, nil, testAssertionReplay, creds)
 	require.Nil(t, oerr)
 	require.NotNil(t, result)
 	assert.Equal(t, clientID, *result.Identifier)
@@ -901,7 +901,7 @@ func TestAuthenticateOAuthClient_UnsupportedAuthMethod(t *testing.T) {
 	mock.ExpectQuery(regexp.QuoteMeta(`SELECT`)).WillReturnRows(sqlmock.NewRows(nil))
 
 	creds := OAuthClientCredentials{ClientID: clientID}
-	result, oerr := authenticateOAuthClient(context.Background(), db, nil, creds)
+	result, oerr := authenticateOAuthClient(context.Background(), db, nil, testAssertionReplay, creds)
 	assert.Nil(t, result)
 	require.NotNil(t, oerr)
 	assert.Equal(t, "invalid_client", oerr.Code)

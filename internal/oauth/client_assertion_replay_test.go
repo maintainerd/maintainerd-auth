@@ -29,9 +29,9 @@ func TestClientAssertionReplay_JTIIsPerClient(t *testing.T) {
 	a := &Client{ClientID: 1, Identifier: ptr.Ptr("client-a")}
 	b := &Client{ClientID: 2, Identifier: ptr.Ptr("client-b")}
 
-	require.NoError(t, validateAssertionClaims(assertionFor("client-a", jti), a))
-	require.NoError(t, validateAssertionClaims(assertionFor("client-b", jti), b), "another client's jti must not collide")
-	require.Error(t, validateAssertionClaims(assertionFor("client-a", jti), a))
+	require.NoError(t, validateAssertionClaims(context.Background(), testAssertionReplay, assertionFor("client-a", jti), a))
+	require.NoError(t, validateAssertionClaims(context.Background(), testAssertionReplay, assertionFor("client-b", jti), b), "another client's jti must not collide")
+	require.Error(t, validateAssertionClaims(context.Background(), testAssertionReplay, assertionFor("client-a", jti), a))
 }
 
 type ttlJTIStore struct {
@@ -57,23 +57,48 @@ func (f *ttlJTIStore) IsJTIDenied(_ context.Context, jti string) (bool, error) {
 
 func TestClientAssertionReplay_SharedStore(t *testing.T) {
 	store := &ttlJTIStore{ttl: map[string]time.Duration{}}
-	SetClientAssertionReplayStore(store)
-	t.Cleanup(func() { SetClientAssertionReplayStore(nil) })
+	replay := NewClientAssertionReplay(store)
 
 	now := time.Now()
 	exp := now.Add(5*time.Minute + 30*time.Second)
-	assert.True(t, rememberClientAssertion(context.Background(), 7, "j1", exp, now))
-	assert.False(t, rememberClientAssertion(context.Background(), 7, "j1", exp, now), "a replay on any replica is refused")
+	assert.True(t, replay.remember(context.Background(), 7, "j1", exp, now))
+	assert.False(t, replay.remember(context.Background(), 7, "j1", exp, now), "a replay on any replica is refused")
 	// Remembered for as long as the assertion is accepted, not a fixed 5 minutes.
 	assert.Equal(t, exp.Add(assertionClockSkew).Sub(now), store.ttl["client_assertion:7:j1"])
 
 	store.fail = errors.New("redis down")
-	assert.False(t, rememberClientAssertion(context.Background(), 7, "j2", exp, now), "fails closed")
+	assert.False(t, replay.remember(context.Background(), 7, "j2", exp, now), "fails closed")
 }
 
 func TestClientAssertionReplay_LocalGuardCoversWholeValidity(t *testing.T) {
+	replay := NewClientAssertionReplay(nil)
 	now := time.Now()
 	exp := now.Add(5*time.Minute + 30*time.Second)
-	require.True(t, rememberClientAssertion(context.Background(), 8, "tail", exp, now))
-	assert.False(t, rememberClientAssertion(context.Background(), 8, "tail", exp, now.Add(5*time.Minute+20*time.Second)))
+	require.True(t, replay.remember(context.Background(), 8, "tail", exp, now))
+	assert.False(t, replay.remember(context.Background(), 8, "tail", exp, now.Add(5*time.Minute+20*time.Second)))
 }
+
+// ARC-003: the replay check is injected, not a package global. A service built
+// without one refuses every assertion rather than accepting replays.
+func TestClientAssertionReplay_UnwiredFailsClosed(t *testing.T) {
+	var replay *ClientAssertionReplay
+	now := time.Now()
+	assert.False(t, replay.remember(context.Background(), 9, "j", now.Add(time.Minute), now))
+
+	err := validateAssertionClaims(context.Background(), nil, assertionFor("client-c", newTestAssertionJTI()), &Client{ClientID: 9, Identifier: ptr.Ptr("client-c")})
+	require.EqualError(t, err, "assertion has already been used")
+}
+
+// One replay check shared by two endpoints: a jti spent at one is spent at the other.
+func TestClientAssertionReplay_SharedAcrossServices(t *testing.T) {
+	replay := NewClientAssertionReplay(nil)
+	client := &Client{ClientID: 10, Identifier: ptr.Ptr("client-d")}
+	claims := assertionFor("client-d", newTestAssertionJTI())
+
+	require.NoError(t, validateAssertionClaims(context.Background(), replay, claims, client))
+	require.Error(t, validateAssertionClaims(context.Background(), replay, claims, client))
+}
+
+// testAssertionReplay is the replay check the package's tests share, as the
+// services built in internal/app share one.
+var testAssertionReplay = NewClientAssertionReplay(nil)

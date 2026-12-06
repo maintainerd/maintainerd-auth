@@ -54,6 +54,7 @@ type OAuthCIBAService interface {
 }
 
 type oauthCIBAService struct {
+	assertionReplay     *ClientAssertionReplay // nil → every client assertion is refused
 	clock               clock.Clock
 	db                  *gorm.DB
 	clientRepo          ClientRepository
@@ -77,6 +78,7 @@ func NewOAuthCIBAService(
 	refreshTokenRepo OAuthRefreshTokenRepository,
 	authEventService authevent.AuthEventService,
 	minter AccessTokenMinter,
+	assertionReplay *ClientAssertionReplay,
 	securitySettingRepo ...secpolicy.SecuritySettingRepository,
 ) OAuthCIBAService {
 	var settings secpolicy.SecuritySettingRepository
@@ -84,6 +86,7 @@ func NewOAuthCIBAService(
 		settings = securitySettingRepo[0]
 	}
 	return &oauthCIBAService{
+		assertionReplay:     assertionReplay,
 		clock:               clk,
 		db:                  db,
 		clientRepo:          clientRepo,
@@ -103,7 +106,7 @@ func (s *oauthCIBAService) Initiate(ctx context.Context, req OAuthCIBARequestDTO
 	defer span.End()
 	span.SetAttributes(attribute.String("oauth.client_id", creds.ClientID))
 
-	client, oerr := authenticateOAuthClient(ctx, s.db, s.authEventService, creds)
+	client, oerr := authenticateOAuthClient(ctx, s.db, s.authEventService, s.assertionReplay, creds)
 	if oerr != nil {
 		span.SetStatus(codes.Error, "client auth failed")
 		return nil, oerr
@@ -332,7 +335,7 @@ func (s *oauthCIBAService) ExchangeToken(ctx context.Context, req OAuthCIBAToken
 	defer span.End()
 	span.SetAttributes(attribute.String("oauth.client_id", creds.ClientID))
 
-	client, oerr := authenticateOAuthClient(ctx, s.db, s.authEventService, creds)
+	client, oerr := authenticateOAuthClient(ctx, s.db, s.authEventService, s.assertionReplay, creds)
 	if oerr != nil {
 		span.SetStatus(codes.Error, "client auth failed")
 		return nil, oerr

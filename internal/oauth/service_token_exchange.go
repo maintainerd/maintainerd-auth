@@ -48,6 +48,7 @@ type OAuthTokenExchangeService interface {
 }
 
 type oauthTokenExchangeService struct {
+	assertionReplay     *ClientAssertionReplay // nil → every client assertion is refused
 	db                  *gorm.DB
 	clientRepo          ClientRepository
 	userRepo            UserRepository
@@ -69,6 +70,7 @@ func NewOAuthTokenExchangeService(
 	exchangeRepo OAuthTokenExchangeRepository,
 	upstream UpstreamTokenExchanger,
 	minter AccessTokenMinter,
+	assertionReplay *ClientAssertionReplay,
 	securitySettingRepo ...secpolicy.SecuritySettingRepository,
 ) OAuthTokenExchangeService {
 	var settings secpolicy.SecuritySettingRepository
@@ -76,6 +78,7 @@ func NewOAuthTokenExchangeService(
 		settings = securitySettingRepo[0]
 	}
 	return &oauthTokenExchangeService{
+		assertionReplay:     assertionReplay,
 		db:                  db,
 		clientRepo:          clientRepo,
 		userRepo:            userRepo,
@@ -97,7 +100,7 @@ func (s *oauthTokenExchangeService) Exchange(ctx context.Context, req OAuthToken
 	)
 
 	// Authenticate the requesting client.
-	client, oerr := authenticateOAuthClient(ctx, s.db, s.authEventService, creds)
+	client, oerr := authenticateOAuthClient(ctx, s.db, s.authEventService, s.assertionReplay, creds)
 	if oerr != nil {
 		span.SetStatus(codes.Error, "client auth failed")
 		return nil, oerr

@@ -64,7 +64,7 @@ func TestClientCredentials_OneMethodPerRequest(t *testing.T) {
 	creds := extractOAuthClientCredentials(r, "", "")
 	assert.True(t, creds.MultipleMethods)
 
-	_, oerr := verifyClientCredentials(&Client{TokenEndpointAuthMethod: TokenAuthMethodPrivateKeyJWT}, creds)
+	_, oerr := verifyClientCredentials(context.Background(), testAssertionReplay, &Client{TokenEndpointAuthMethod: TokenAuthMethodPrivateKeyJWT}, creds)
 	require.NotNil(t, oerr)
 	assert.Equal(t, "invalid_request", oerr.Code)
 }

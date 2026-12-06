@@ -8,40 +8,16 @@ import { API_CONFIG, API_ENDPOINTS, TOKEN_DELIVERY_HEADER } from './config'
 import { requestStepUp } from './stepUp'
 import { errorCopy } from './errorCopy'
 import i18n from '@/i18n'
+import { ApiError } from '@maintainerd/auth-platform/api/ApiError'
 
 // Debug utilities are development-only. Dynamically importing them behind the
 // DEV flag keeps the debug helper out of the production bundle entirely.
 if (import.meta.env.DEV) {
-  void import('./debug')
+  void import('@maintainerd/auth-platform/api/debug').then(({ installApiDebug }) => installApiDebug(API_CONFIG))
 }
 
-// Custom error class
-export class ApiError extends Error {
-  public status: number
-  public code?: string
-  public requestId?: string
-  // A pushed (PAR) authorize request's ui_locales, which the browser URL does
-  // not carry; returned with login_required so the login page can honour it.
-  public uiLocales?: string
-  // Seconds to wait before retrying, parsed from the `Retry-After` response
-  // header (present on 429/503). Undefined when the server did not send one.
-  public retryAfter?: number
-  public responseData?: {
-    error: string | object
-    details?: string | object
-    success?: boolean
-  }
-
-  constructor({ message, status, code, requestId, retryAfter, uiLocales }: { message: string; status: number; code?: string; requestId?: string; retryAfter?: number; uiLocales?: string }) {
-    super(message)
-    this.name = 'ApiError'
-    this.status = status
-    this.code = code
-    this.requestId = requestId
-    this.retryAfter = retryAfter
-    this.uiLocales = uiLocales
-  }
-}
+// One class for both apps (ARC-017); re-exported for callers that import it from the client.
+export { ApiError }
 
 // Parse the HTTP `Retry-After` header, which may be either a number of seconds
 // or an HTTP-date. Returns the delay in whole seconds, or undefined when absent

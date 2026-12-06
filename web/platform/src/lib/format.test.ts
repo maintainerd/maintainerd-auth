@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import i18n from '@/i18n'
+import i18n from 'i18next'
 import { EMPTY_VALUE, formatDateTime, formatNumber, formatRelative, toDatetimeLocalInput, toRfc3339 } from './format'
 
 // One instant, read in UTC so the assertions do not depend on the machine's zone.
 const AT = '2026-12-05T15:04:05Z'
 const utc = { timeZone: 'UTC' }
 
-describe('format (UIX-018): one Intl module, two locales', () => {
+describe('format (UIX-018, UIX-117): one Intl module, two locales', () => {
   afterEach(async () => {
     await i18n.changeLanguage('en-US')
   })

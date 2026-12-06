@@ -17,18 +17,12 @@ import {
   verifySMSLogin,
 } from './index'
 
-vi.mock('../client', () => ({
+vi.mock('../client', async () => ({
   get: vi.fn(),
   post: vi.fn(),
-  // unwrap throws the client's error type; a stand-in keeps the real client
-  // (and its dev-only debug helper) out of this suite.
-  ApiError: class ApiError extends Error {
-    status: number
-    constructor({ message, status }: { message: string; status: number }) {
-      super(message)
-      this.status = status
-    }
-  },
+  // The client re-exports the package's error type, which unwrap throws; the
+  // real class without the real client (and its dev-only debug helper).
+  ApiError: (await import('@maintainerd/auth-platform/api/ApiError')).ApiError,
 }))
 
 describe('verifyMagicLink', () => {

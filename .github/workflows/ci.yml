@@ -356,7 +356,9 @@ jobs:
   # ─────────────────────────────────────────────────────────────────────────────
   # Frontend — the CI the console + identity repos carried before they were
   # consolidated into web/: lint, unit tests (vitest) with coverage, a
-  # production-dependency audit, and a type-check + build. One matrix over both.
+  # production-dependency audit, and a type-check + build. One matrix over both
+  # apps and the @maintainerd/auth-platform package they share (web/platform),
+  # installed once from the web/ workspace lockfile (ARC-017).
   # ─────────────────────────────────────────────────────────────────────────────
   frontend:
     name: Frontend (${{ matrix.app }})
@@ -364,7 +366,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: [console, identity]
+        app: [console, identity, platform]
     defaults:
       run:
         working-directory: web/${{ matrix.app }}
@@ -378,9 +380,10 @@ jobs:
         with:
           node-version: "22"
           cache: npm
-          cache-dependency-path: web/${{ matrix.app }}/package-lock.json
+          cache-dependency-path: web/package-lock.json
 
-      - name: Install dependencies
+      - name: Install dependencies (web workspace)
+        working-directory: web
         run: npm ci
 
       - name: Lint
@@ -389,8 +392,9 @@ jobs:
       - name: Unit tests (coverage)
         run: npm run test:cov
 
-      # One flag per app (TST-022 case 12); codecov.yml at the repo root holds
-      # each flag's patch gate. The lcov paths are relative to the app, so the
+      # One flag per app (TST-022 case 12), plus `platform` for the shared
+      # package (ARC-017); codecov.yml at the repo root holds each flag's patch
+      # gate. The lcov paths are relative to the app, so the
       # network filter maps src/… onto web/<app>/src/….
       - name: Upload coverage to Codecov
         if: ${{ always() && hashFiles(format('web/{0}/coverage/lcov.info', matrix.app)) != '' }}
@@ -469,14 +473,13 @@ jobs:
           node-version: "22"
           cache: npm
           cache-dependency-path: |
-            web/console/package-lock.json
-            web/identity/package-lock.json
+            web/package-lock.json
             web/e2e/package-lock.json
 
+      # The SPAs install from the web/ workspace; e2e keeps its own lockfile.
       - name: Install dependencies
         run: |
-          npm ci --prefix ../console
-          npm ci --prefix ../identity
+          npm ci --prefix ..
           npm ci
 
       - name: Install Chromium

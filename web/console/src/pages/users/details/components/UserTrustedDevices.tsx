@@ -7,7 +7,7 @@ import { EmptyState } from "@/components/details"
 import { RowActions, type RowActionItem } from "@/components/data-table"
 import { useUserTrustedDevices, useRevokeUserDevice } from "@/hooks/useUsers"
 import { useToast } from "@/hooks/useToast"
-import { formatUserAgent } from "@/lib/userAgent"
+import { formatUserAgent } from "@maintainerd/auth-platform/lib/userAgent"
 import type { TrustedDevice } from "@/services/api/users/types"
 import { ListSkeleton } from "@maintainerd/maintainerd-ui"
 

@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (row 8: the shared web platform package waits on the root Dockerfile and CI cache paths; 82 same-path files still diverge, held by a shrink-only guard) |
+| Status | 🟨 Partial (row 8: the web/platform workspace package exists and holds the shared code; 76 same-path files still diverge, held by a shrink-only guard; 5 re-export shims wait for their importers to move) |
 | Type | Consistency · Maintainability |
 | Severity | Medium |
 | Confidence | Confirmed |
@@ -176,3 +176,65 @@ The `@/services/api/mfa` and `@/services/api/notifier` imports still resolve, so
 - Changed-line coverage against `origin/main`, measured on `lcov.info`, is 100% in both apps (console 24/24 lines, identity 103/103).
 
 **Left open.** Row 8's workspace package and the 82 diverged files, as above.
+
+## Fix 2026-12-06
+
+This third pass builds row 8's workspace package, the step the second pass could not take because it needed the root `Dockerfile` and CI. The target stays the one #109 and #115 chose; this pass adds where shared code lives: **client/runtime code both apps need is in one npm workspace package and the apps import it; nothing is copied.**
+
+**Layout.**
+- `web/package.json` is an npm workspace root (`platform`, `console`, `identity`) with one `web/package-lock.json`. The two per-app lockfiles are gone. Console's resolved versions are kept exactly; identity's `jsdom` moves from ^25 to ^30 to match the console (vitest loaded the hoisted copy anyway). `web/e2e` stays outside the workspace with its own lockfile.
+- `web/platform` is `@maintainerd/auth-platform` (private, version 0.1.0). It ships TypeScript source; each app's Vite and `tsc` compile it, so each app type-checks the package's catalog keys against its own `en` catalog. Exports: `@maintainerd/auth-platform/components/*` (`.tsx`) and `@maintainerd/auth-platform/*` (`.ts`).
+  - `api/{ApiError,types,unwrap,stepUp,debug}.ts`;
+  - `components/form/{FormInputField,FormSelectField,FormSubmitButton}.tsx`, `form/serverErrors.ts` (with the `ParsedError` type);
+  - `lib/{format,userAgent,webauthn}.ts`;
+  - `test/{setup,axe,pseudo}.ts` for the apps' tests, and `test/i18n.ts` for the package's own.
+- The package never imports app code (`no-restricted-imports` on `@/`). It reads copy through the i18next singleton each app initialises; `installApiDebug(config)` and `switchToPseudoLocale(catalog)` take what used to come from `@/`.
+- The package has its own `build` (`tsc -b`), `lint` (eslint + knip), `test:cov` (floor 100 / 94 / 100 / 100, as measured) and `test:a11y` (axe on the shared form controls).
+
+**Build and CI.**
+- `Dockerfile`: one `web` stage installs the workspace from `web/package.json` and the lockfile; the `console` and `identity` stages build with `npm run build --workspace <app>`, and the backend copies `/web/<app>/dist`.
+- `.github/workflows/ci.yml`: the Frontend matrix is `[console, identity, platform]`, installs once at `web/` with `cache-dependency-path: web/package-lock.json`, and uploads the package's coverage under a `platform` flag. Playwright installs with `npm ci --prefix ..`.
+- `web/{console,identity}/Dockerfile.local` now build from the `web/` context (`docker build -f console/Dockerfile.local web`), with a `web/.dockerignore`.
+- Each app's `index.css` sources classes from `../../platform/src` and from the hoisted `../../node_modules/@maintainerd/maintainerd-ui/dist`. The built CSS of both apps is byte-identical to `main`'s, and the JS chunk list is unchanged.
+
+**Row 8: what moved and what was decided.**
+- All `SHARED` files that are code moved: the three form controls, `serverErrors`, `userAgent`, `unwrap`, `debug`, `test/axe`, `test/pseudo`, `test/setup`. Both apps' copies and their duplicate tests are deleted.
+- Six `DIVERGED` entries converged into the package:
+  - `services/api/types.ts`: the console's, which adds `PaginatedResponse`.
+  - `lib/format.ts` and `lib/format.test.ts`: the console's, which adds the `datetime-local`/RFC3339 helpers identity does not call.
+  - `services/api/_lib/unwrap.test.ts`: both suites merged in the package.
+  - `services/api/stepUp.ts`: one catalog key family, **`components.api.*`** (identity's, and the folder the code lives in). The console's `components.services.stepUpUnavailable` became `components.api.stepUpUnavailable`, with the same text.
+  - `lib/webauthn.ts`: **`components.webauthn.*`**, after the module. The console's `components.passkey.cancelled` became `components.webauthn.cancelled`, with the same text. Identity's `serializeCredential` comes along; the console does not call it.
+- `ApiError` is one class in `api/ApiError.ts`, holding both apps' optional fields (`serverMessage` for the console, `requestId` and `uiLocales` for identity). Each client imports it and re-exports it, so `instanceof` holds across the apps' code and the package.
+- `StepUpCancelledError` stays console-only, in `services/api/errors.ts`: only the console's client turns a closed dialog into a silent `STEP_UP_CANCELLED`. Identity's step-up callers handle the rejection themselves.
+- **`lib/queryClient.ts` is kept apart on purpose.** One shared policy would change what users see:
+  - the console toasts every failed query that is not `meta.silent`, while identity's 23 queries render their own error states, so a shared toast would add new toasts on the hosted login;
+  - the console retries mutations once on 5xx/network, which identity must not do (a retried OTP or backup-code verify burns an attempt).
+
+  The standard to converge on later is TanStack Query's: queries retry with a predicate that skips definitive 4xx, mutations never retry, and a toast only for failed background refetches. That needs a product call on the console's mutation retry.
+- Five app paths stay as one-line re-exports, so their importers need no change in this PR: `lib/format.ts` (77 importers), `services/api/_lib/unwrap.ts` (42), `services/api/types.ts` (71), `lib/webauthn.ts` and `services/api/stepUp.ts` (10 each, including `vi.mock` paths).
+
+**Guard.** `src/test/platformDrift.test.ts` is identical in both apps and now checks:
+- `SHIMS`: each holds nothing but comments and `export … from '@maintainerd/auth-platform/…'`;
+- `SHARED`: only the four files that cannot move (`main.tsx`, `i18n/i18next.d.ts`, and the two guards), byte-identical;
+- `DIVERGED`: 76 files, `DIVERGED_MAX = 76` (was 82), shrink-only as before;
+- new: no app file may be a byte copy of a package file.
+
+**Coverage.**
+- Each app's coverage still counts the package code that app runs, as it did when the code was a copy (`allowExternal`, absolute include globs); Codecov's per-app flags ignore those paths, and the `platform` flag covers them.
+- Console: 63.2 / 81.8 / 63.5 / 63.2 → 63.1 / 81.5 / 63.4 / 63.1, above its unchanged 63 / 81 / 63 / 63 floor.
+- Identity: 75.1 / 81.1 / 76.9 / 75.1 → 75.0 / 81.3 / 76.3 / 75.0, above its unchanged 74 / 81 / 76 / 74 floor. New tests: `services/api/rateLimit.test.ts`, and three `useToast` copy-source cases.
+- Platform: 100 / 95.0 / 100 / 100.
+- Changed-line coverage, measured on the three `lcov.info` files against `origin/main`: 99.6% (247/248).
+
+**Left open.**
+- The 76 `DIVERGED` files. Next, in order:
+  1. rename the console's `components.services.failed.*` to `components.api.failedTo.*` (44 files, one mechanical pass);
+  2. `lib/mfaMethods.ts` (identity's `{label, codeLabel}` catalog shape);
+  3. `services/api/{errors,config,client}.ts`: the client core (CSRF, refresh, step-up retry) behind an app-supplied config;
+  4. `utils/oauthFlow.ts` (a shared PKCE core with per-app flow fields);
+  5. `lib/queryClient.ts`, after the product call above.
+- Point the five shims' importers at the package, then delete the shims.
+- `codecov.yml` has no `platform` flag entry yet, so the package's coverage gets only the default gates. The root `README.md` and `docs/contributing/*` still describe per-app `npm ci`. Both are outside this pass's files.
+- The maintainerd-dev compose must build `Dockerfile.local` with `web/` as the context.
+- The design-system candidates listed in the first pass are unchanged.

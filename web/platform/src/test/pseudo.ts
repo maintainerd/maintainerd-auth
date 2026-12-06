@@ -3,8 +3,7 @@
  * accented look-alike, so any plain ASCII letter left on screen is copy that
  * did not come from the catalog. ICU argument syntax (odd brace depth) is kept.
  */
-import i18n from '@/i18n'
-import { en } from '@/i18n/locales/en'
+import i18n from 'i18next'
 
 const PLAIN = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'
 const ACCENTED = [...'áƀċđéƒĝĥíĵķĺɱńóƥɋŕšťúʋŵẋýžÁƁĊĐÉƑĜĤÍĴĶĹṀŃÓƤɊŔŠŤÚṼŴẊÝŽ']
@@ -31,8 +30,9 @@ function pseudoCatalog(value: unknown): unknown {
   return value
 }
 
-export async function switchToPseudoLocale(): Promise<void> {
-  i18n.addResourceBundle(PSEUDO_LOCALE, 'translation', pseudoCatalog(en), true, true)
+/** Serves `catalog` (the app's `en`) pseudo-localised, and switches to it. */
+export async function switchToPseudoLocale(catalog: object): Promise<void> {
+  i18n.addResourceBundle(PSEUDO_LOCALE, 'translation', pseudoCatalog(catalog), true, true)
   await i18n.changeLanguage(PSEUDO_LOCALE)
 }
 

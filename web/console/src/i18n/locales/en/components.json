@@ -353,6 +353,9 @@
   "brandIcon": {
     "label": "Maintainerd IAM dual-color shield"
   },
+  "api": {
+    "stepUpUnavailable": "Step-up authentication is not available"
+  },
   "services": {
     "failed": {
       "fetchMFAStatus": "Failed to fetch MFA status",
@@ -554,7 +557,6 @@
     },
     "signInIncomplete": "The sign-in could not be completed.",
     "replayInitiated": "Replay initiated",
-    "stepUpUnavailable": "Step-up authentication is not available",
     "unknownError": "Unknown error"
   },
   "hooks": {
@@ -598,7 +600,7 @@
     "other": "Other",
     "preferNotToSay": "Prefer not to say"
   },
-  "passkey": {
+  "webauthn": {
     "cancelled": "Passkey verification was cancelled"
   },
   "userAgent": {

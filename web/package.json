@@ -1,0 +1,13 @@
+{
+  "name": "maintainerd-auth-web",
+  "private": true,
+  "license": "Apache-2.0",
+  "engines": {
+    "node": ">=22 <23"
+  },
+  "workspaces": [
+    "platform",
+    "console",
+    "identity"
+  ]
+}

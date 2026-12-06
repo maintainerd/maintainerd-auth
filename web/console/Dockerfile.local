@@ -1,16 +1,23 @@
 # Local development Dockerfile for React + Vite app
 # Optimized for development with hot reload
+#
+# Build context: web/ (ARC-017), not this folder: the app installs from the web
+# workspace lockfile and imports @maintainerd/auth-platform from web/platform.
+#   docker build -f console/Dockerfile.local web
 
 FROM node:22-alpine@sha256:c610fcdfb1d5b4740dd70c284ed3cb16bb857e0f7166196e36a5501df7a3aa32
 
-# Set working directory
-WORKDIR /app
+# Set working directory (the workspace root; the app runs from its own folder)
+WORKDIR /web
 
 # Install curl for health checks
 RUN apk add --no-cache curl
 
 # Copy package files first for better caching
-COPY package*.json ./
+COPY package.json package-lock.json ./
+COPY platform/package.json ./platform/
+COPY console/package.json ./console/
+COPY identity/package.json ./identity/
 
 # Install exactly what the lockfile pins (dev deps included; NODE_ENV=development)
 # THE RETRY SETTINGS AND THE CACHE MOUNT ARE BOTH LOAD-BEARING on a laptop. The
@@ -33,7 +40,9 @@ RUN --mount=type=cache,target=/root/.npm,sharing=locked \
       --fetch-timeout=600000
 
 # Copy source code
-COPY . .
+COPY platform/ ./platform/
+COPY console/ ./console/
+WORKDIR /web/console
 
 # Expose Vite dev server port
 EXPOSE 3000

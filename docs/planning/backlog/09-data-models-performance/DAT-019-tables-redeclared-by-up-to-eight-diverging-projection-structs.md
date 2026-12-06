@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (seeder copy removed; authn `users` projection and its lossy adapter removed (ADR-0005 unit A); authn role port narrowed to its two calls (unit C, part 2); authn client port narrowed to its five calls (unit C, part 3); authn invite port down to its three calls, invite's unused `roles` projection deleted (unit C, part 5); other cross-domain projections stay with ARC-004) |
+| Status | 🟨 Partial (seeder copy removed; authn `users` projection and its lossy adapter removed (ADR-0005 unit A); authn role port narrowed to its two calls (unit C, part 2); authn client port narrowed to its five calls (unit C, part 3); authn invite port down to its three calls, invite's unused `roles` projection deleted (unit C, part 5); authn's unused identity-provider port and its mapping adapter deleted (unit C, part 6); other cross-domain projections stay with ARC-004) |
 | Type | Tech debt · Data integrity |
 | Severity | Low |
 | Confidence | Confirmed (counted every `TableName()` outside tests and migrations) |
@@ -89,3 +89,7 @@ ADR-0005 unit C, part 3 (branch `arc-c-client-tx`): `authn.ClientRepository` lis
 ## Fix 2026-12-06
 
 ADR-0005 unit C, part 5 (branch `arc-c-tenant-invite-tx`): `authn.InviteRepository` loses `WithTx`. `internal/app/adapters_authn_invite.go` keeps only the three calls authn makes (`FindByToken`, `FindByTokenForUpdate`, `MarkAsUsed`) and drops nine base-repository forwards no caller reached, with `mapAuthnInvites`. `invite.Role`, a projection of `roles` behind a `RoleRepository` port that nothing implemented or called, is deleted. The `authn.Invite` projection stays (shapes differ).
+
+## Fix 2026-12-06
+
+ADR-0005 unit C, part 6 (branch `arc-c-idp`): `authn.IdentityProviderRepository` had no caller in authn. The port, its filter type, `internal/app/adapters_authn_idp.go` (nine base-repository forwards plus six finders, including `UpdateByUUID` / `UpdateByID` that returned the projection) and the mapping helpers in `adapters_authn_idp_models.go` are deleted. The `authn.IdentityProvider` projection stays, because `authn.Client` carries it. `authn.RegistrationFlowRoleRepository` loses `WithTx` and its adapter loses an unused field. Items 1-4 are unchanged: idp still declares its own `tenants`, `users`, `user_identities`, `clients`, `roles`, `user_roles`, `client_uris` and `branding` projections.

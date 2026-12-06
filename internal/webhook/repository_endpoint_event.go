@@ -15,7 +15,6 @@ type WebhookEndpointEventRepository interface {
 	// exact event type (resolved via the event_types catalog by canonical key).
 	ExistsByEndpointAndEventKey(ctx context.Context, webhookEndpointID int64, eventTypeKey string) (bool, error)
 	DeleteByEndpointIDAndEventTypeID(ctx context.Context, webhookEndpointID, eventTypeID int64) error
-	WithTx(tx *gorm.DB) WebhookEndpointEventRepository
 }
 
 type webhookEndpointEventRepository struct {
@@ -28,21 +27,15 @@ func NewWebhookEndpointEventRepository(db *gorm.DB) WebhookEndpointEventReposito
 	}
 }
 
-func (r *webhookEndpointEventRepository) WithTx(tx *gorm.DB) WebhookEndpointEventRepository {
-	return &webhookEndpointEventRepository{
-		BaseRepository: r.BaseRepository.WithTx(tx),
-	}
-}
-
 func (r *webhookEndpointEventRepository) FindByEndpointID(ctx context.Context, webhookEndpointID int64) ([]WebhookEndpointEvent, error) {
 	var subs []WebhookEndpointEvent
-	err := r.DB().WithContext(ctx).Where("webhook_endpoint_id = ?", webhookEndpointID).Find(&subs).Error
+	err := r.Conn(ctx).Where("webhook_endpoint_id = ?", webhookEndpointID).Find(&subs).Error
 	return subs, err
 }
 
 func (r *webhookEndpointEventRepository) ExistsByEndpointAndEventKey(ctx context.Context, webhookEndpointID int64, eventTypeKey string) (bool, error) {
 	var count int64
-	err := r.DB().WithContext(ctx).
+	err := r.Conn(ctx).
 		Table("webhook_endpoint_events AS wee").
 		Joins("JOIN event_types et ON et.event_type_id = wee.event_type_id").
 		Where("wee.webhook_endpoint_id = ? AND et.key = ?", webhookEndpointID, eventTypeKey).
@@ -51,5 +44,5 @@ func (r *webhookEndpointEventRepository) ExistsByEndpointAndEventKey(ctx context
 }
 
 func (r *webhookEndpointEventRepository) DeleteByEndpointIDAndEventTypeID(ctx context.Context, webhookEndpointID, eventTypeID int64) error {
-	return r.DB().WithContext(ctx).Where("webhook_endpoint_id = ? AND event_type_id = ?", webhookEndpointID, eventTypeID).Delete(&WebhookEndpointEvent{}).Error
+	return r.Conn(ctx).Where("webhook_endpoint_id = ? AND event_type_id = ?", webhookEndpointID, eventTypeID).Delete(&WebhookEndpointEvent{}).Error
 }

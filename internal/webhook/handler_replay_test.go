@@ -14,7 +14,7 @@ import (
 
 func TestReplayHandler_ReplayDelivery(t *testing.T) {
 	t.Run("no tenant", func(t *testing.T) {
-		h := NewReplayHandler(nil, nil, nil)
+		h := newReplayHandler(nil, nil)
 		w := httptest.NewRecorder()
 		r := httptest.NewRequest("POST", "/webhook-replay", nil)
 		h.ReplayDelivery(w, r)
@@ -22,7 +22,7 @@ func TestReplayHandler_ReplayDelivery(t *testing.T) {
 	})
 
 	t.Run("invalid event_id", func(t *testing.T) {
-		h := NewReplayHandler(nil, nil, nil)
+		h := newReplayHandler(nil, nil)
 		w := httptest.NewRecorder()
 		body := replayRequestDTO{EventID: "bad"}
 		raw, _ := json.Marshal(body)
@@ -38,7 +38,7 @@ func TestReplayHandler_ReplayDelivery(t *testing.T) {
 				return []WebhookEndpoint{}, nil
 			},
 		}
-		h := NewReplayHandler(nil, repo, func(ctx context.Context, ep WebhookEndpoint, eventID uuid.UUID, isReplay bool) error {
+		h := newReplayHandler(repo, func(ctx context.Context, ep WebhookEndpoint, eventID uuid.UUID, isReplay bool) error {
 			return nil
 		})
 		w := httptest.NewRecorder()

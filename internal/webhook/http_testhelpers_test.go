@@ -15,6 +15,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/authctx"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 )
 
 const testTenantID int64 = 1
@@ -106,4 +107,30 @@ func jsonReq(t *testing.T, method, url string, body any) *http.Request {
 	r := httptest.NewRequest(method, url, &buf)
 	r.Header.Set("Content-Type", "application/json")
 	return r
+}
+
+// txDB is a database whose transactions begin and commit, for a service that
+// runs its unit of work over mock repositories.
+func txDB(t *testing.T) *gorm.DB {
+	t.Helper()
+	db, mock := newWebhookEndpointMockGormDB(t)
+	mock.MatchExpectationsInOrder(false)
+	for range 8 {
+		mock.ExpectBegin()
+		mock.ExpectCommit()
+	}
+	return db
+}
+
+// newSubscriptionHandler builds the handler over the real service and the
+// given mock stores, with a recorder nobody reads.
+func newSubscriptionHandler(t *testing.T, subs WebhookEndpointEventRepository, eps WebhookEndpointRepository, ets eventTypeFinder) *SubscriptionHandler {
+	t.Helper()
+	svc := must(NewSubscriptionService(SubscriptionServiceDeps{DB: txDB(t), Endpoints: eps, Subscriptions: subs, EventTypes: ets, Audit: discardAudit()}))
+	return NewSubscriptionHandler(svc)
+}
+
+// newReplayHandler builds the handler over the real service.
+func newReplayHandler(eps WebhookEndpointRepository, replay ReplayFunc) *ReplayHandler {
+	return NewReplayHandler(must(NewReplayService(ReplayServiceDeps{Endpoints: eps, Replay: replay, Audit: discardAudit()})))
 }

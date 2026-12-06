@@ -14,7 +14,7 @@ import (
 
 func TestSubscriptionHandler_AddSubscription(t *testing.T) {
 	t.Run("no tenant in context", func(t *testing.T) {
-		h := NewSubscriptionHandler(nil, nil, noopEventTypeRepo())
+		h := newSubscriptionHandler(t, nil, nil, noopEventTypeRepo())
 		w := httptest.NewRecorder()
 		r := httptest.NewRequest("POST", "/webhook-endpoints/any/subscriptions", nil)
 		h.AddSubscription(w, r)
@@ -22,7 +22,7 @@ func TestSubscriptionHandler_AddSubscription(t *testing.T) {
 	})
 
 	t.Run("invalid endpoint UUID", func(t *testing.T) {
-		h := NewSubscriptionHandler(nil, nil, noopEventTypeRepo())
+		h := newSubscriptionHandler(t, nil, nil, noopEventTypeRepo())
 		w := httptest.NewRecorder()
 		r := httptest.NewRequest("POST", "/webhook-endpoints/bad-uuid/subscriptions", nil)
 		r = withTenant(r)
@@ -39,7 +39,7 @@ func TestSubscriptionHandler_AddSubscription(t *testing.T) {
 		}
 		epUUID := uuid.New()
 		etUUID := uuid.New()
-		h := NewSubscriptionHandler(&mockWebhookEndpointEventRepo{}, repo, noopEventTypeRepo())
+		h := newSubscriptionHandler(t, &mockWebhookEndpointEventRepo{}, repo, noopEventTypeRepo())
 		w := httptest.NewRecorder()
 		body := subscriptionRequestDTO{EventTypeUUID: etUUID.String()}
 		raw, _ := json.Marshal(body)
@@ -61,7 +61,7 @@ func TestSubscriptionHandler_AddSubscription(t *testing.T) {
 		etRepo := &mockEventTypeRepo{
 			findByUUIDFn: func(_ string) (*event.EventType, error) { return nil, nil },
 		}
-		h := NewSubscriptionHandler(&mockWebhookEndpointEventRepo{}, repo, etRepo)
+		h := newSubscriptionHandler(t, &mockWebhookEndpointEventRepo{}, repo, etRepo)
 		w := httptest.NewRecorder()
 		body := subscriptionRequestDTO{EventTypeUUID: etUUID.String()}
 		raw, _ := json.Marshal(body)
@@ -85,7 +85,7 @@ func TestSubscriptionHandler_AddSubscription(t *testing.T) {
 				return &event.EventType{EventTypeID: 5, EventTypeUUID: etUUID, Key: "user.created", TenantID: 1}, nil
 			},
 		}
-		h := NewSubscriptionHandler(&mockWebhookEndpointEventRepo{}, repo, etRepo)
+		h := newSubscriptionHandler(t, &mockWebhookEndpointEventRepo{}, repo, etRepo)
 		w := httptest.NewRecorder()
 		body := subscriptionRequestDTO{EventTypeUUID: etUUID.String()}
 		raw, _ := json.Marshal(body)
@@ -99,7 +99,7 @@ func TestSubscriptionHandler_AddSubscription(t *testing.T) {
 
 func TestSubscriptionHandler_RemoveSubscription(t *testing.T) {
 	t.Run("no tenant", func(t *testing.T) {
-		h := NewSubscriptionHandler(nil, nil, noopEventTypeRepo())
+		h := newSubscriptionHandler(t, nil, nil, noopEventTypeRepo())
 		w := httptest.NewRecorder()
 		r := httptest.NewRequest("DELETE", "/webhook-endpoints/any/subscriptions", nil)
 		h.RemoveSubscription(w, r)
@@ -114,7 +114,7 @@ func TestSubscriptionHandler_RemoveSubscription(t *testing.T) {
 		}
 		epUUID := uuid.New()
 		etUUID := uuid.New()
-		h := NewSubscriptionHandler(&mockWebhookEndpointEventRepo{}, repo, noopEventTypeRepo())
+		h := newSubscriptionHandler(t, &mockWebhookEndpointEventRepo{}, repo, noopEventTypeRepo())
 		w := httptest.NewRecorder()
 		body := subscriptionRequestDTO{EventTypeUUID: etUUID.String()}
 		raw, _ := json.Marshal(body)
@@ -136,7 +136,7 @@ func TestSubscriptionHandler_RemoveSubscription(t *testing.T) {
 		etRepo := &mockEventTypeRepo{
 			findByUUIDFn: func(_ string) (*event.EventType, error) { return nil, nil },
 		}
-		h := NewSubscriptionHandler(&mockWebhookEndpointEventRepo{}, repo, etRepo)
+		h := newSubscriptionHandler(t, &mockWebhookEndpointEventRepo{}, repo, etRepo)
 		w := httptest.NewRecorder()
 		body := subscriptionRequestDTO{EventTypeUUID: etUUID.String()}
 		raw, _ := json.Marshal(body)
@@ -165,7 +165,7 @@ func TestSubscriptionHandler_ForeignTenantEventTypeIsNotFound(t *testing.T) {
 		createFn:           func(e *WebhookEndpointEvent) (*WebhookEndpointEvent, error) { writes++; return e, nil },
 		deleteByIdAndEvtFn: func(int64, int64) error { writes++; return nil },
 	}
-	h := NewSubscriptionHandler(links, epRepo, etRepo)
+	h := newSubscriptionHandler(t, links, epRepo, etRepo)
 
 	call := func(method string, fn http.HandlerFunc) int {
 		raw, _ := json.Marshal(subscriptionRequestDTO{EventTypeUUID: etUUID.String()})

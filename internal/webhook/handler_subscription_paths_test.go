@@ -35,13 +35,13 @@ func TestSubscriptionHandler_ListSubscriptions(t *testing.T) {
 
 	t.Run("no tenant returns 401", func(t *testing.T) {
 		w := httptest.NewRecorder()
-		NewSubscriptionHandler(nil, nil, noopEventTypeRepo()).ListSubscriptions(w, httptest.NewRequest(http.MethodGet, "/", nil))
+		newSubscriptionHandler(t, nil, nil, noopEventTypeRepo()).ListSubscriptions(w, httptest.NewRequest(http.MethodGet, "/", nil))
 		assert.Equal(t, http.StatusUnauthorized, w.Code)
 	})
 
 	t.Run("invalid endpoint UUID returns 400", func(t *testing.T) {
 		w := httptest.NewRecorder()
-		NewSubscriptionHandler(nil, nil, noopEventTypeRepo()).ListSubscriptions(w, subReq(http.MethodGet, "bad", ""))
+		newSubscriptionHandler(t, nil, nil, noopEventTypeRepo()).ListSubscriptions(w, subReq(http.MethodGet, "bad", ""))
 		assert.Equal(t, http.StatusBadRequest, w.Code)
 		assert.Contains(t, w.Body.String(), "Invalid webhook endpoint UUID")
 	})
@@ -57,7 +57,7 @@ func TestSubscriptionHandler_ListSubscriptions(t *testing.T) {
 				return nil, nil
 			}}
 			w := httptest.NewRecorder()
-			NewSubscriptionHandler(links, &mockWebhookEndpointRepo{findByUUIDAndTenantFn: lookup}, noopEventTypeRepo()).
+			newSubscriptionHandler(t, links, &mockWebhookEndpointRepo{findByUUIDAndTenantFn: lookup}, noopEventTypeRepo()).
 				ListSubscriptions(w, subReq(http.MethodGet, uuid.NewString(), ""))
 			assert.Equal(t, http.StatusNotFound, w.Code)
 			assert.False(t, listed)
@@ -69,7 +69,7 @@ func TestSubscriptionHandler_ListSubscriptions(t *testing.T) {
 			return nil, errors.New("db down")
 		}}
 		w := httptest.NewRecorder()
-		NewSubscriptionHandler(links, foundEndpointRepo(ep), noopEventTypeRepo()).
+		newSubscriptionHandler(t, links, foundEndpointRepo(ep), noopEventTypeRepo()).
 			ListSubscriptions(w, subReq(http.MethodGet, ep.WebhookEndpointUUID.String(), ""))
 		assert.Equal(t, http.StatusInternalServerError, w.Code)
 		assert.Contains(t, w.Body.String(), "Failed to list subscriptions")
@@ -98,7 +98,7 @@ func TestSubscriptionHandler_ListSubscriptions(t *testing.T) {
 		}}
 		w := httptest.NewRecorder()
 
-		NewSubscriptionHandler(links, epRepo, etRepo).ListSubscriptions(w, subReq(http.MethodGet, ep.WebhookEndpointUUID.String(), ""))
+		newSubscriptionHandler(t, links, epRepo, etRepo).ListSubscriptions(w, subReq(http.MethodGet, ep.WebhookEndpointUUID.String(), ""))
 
 		assert.Equal(t, http.StatusOK, w.Code)
 		assert.Equal(t, ep.WebhookEndpointUUID, gotUUID)
@@ -129,19 +129,19 @@ func TestSubscriptionHandler_BodyAndWritePaths(t *testing.T) {
 	for name, hc := range handlers {
 		t.Run(name+" invalid endpoint UUID returns 400", func(t *testing.T) {
 			w := httptest.NewRecorder()
-			hc.fn(NewSubscriptionHandler(nil, nil, noopEventTypeRepo()))(w, subReq(hc.method, "bad", validBody))
+			hc.fn(newSubscriptionHandler(t, nil, nil, noopEventTypeRepo()))(w, subReq(hc.method, "bad", validBody))
 			assert.Equal(t, http.StatusBadRequest, w.Code)
 		})
 		t.Run(name+" malformed JSON returns 400", func(t *testing.T) {
 			w := httptest.NewRecorder()
-			hc.fn(NewSubscriptionHandler(&mockWebhookEndpointEventRepo{}, foundEndpointRepo(ep), noopEventTypeRepo()))(w, subReq(hc.method, ep.WebhookEndpointUUID.String(), "{bad"))
+			hc.fn(newSubscriptionHandler(t, &mockWebhookEndpointEventRepo{}, foundEndpointRepo(ep), noopEventTypeRepo()))(w, subReq(hc.method, ep.WebhookEndpointUUID.String(), "{bad"))
 			assert.Equal(t, http.StatusBadRequest, w.Code)
 		})
 		t.Run(name+" invalid event_type_id returns 400", func(t *testing.T) {
 			looked := false
 			etRepo := &mockEventTypeRepo{findByUUIDFn: func(string) (*event.EventType, error) { looked = true; return et, nil }}
 			w := httptest.NewRecorder()
-			hc.fn(NewSubscriptionHandler(&mockWebhookEndpointEventRepo{}, foundEndpointRepo(ep), etRepo))(w, subReq(hc.method, ep.WebhookEndpointUUID.String(), `{"event_type_id":"nope"}`))
+			hc.fn(newSubscriptionHandler(t, &mockWebhookEndpointEventRepo{}, foundEndpointRepo(ep), etRepo))(w, subReq(hc.method, ep.WebhookEndpointUUID.String(), `{"event_type_id":"nope"}`))
 			assert.Equal(t, http.StatusBadRequest, w.Code)
 			assert.Contains(t, w.Body.String(), "event_type_id must be a UUID")
 			assert.False(t, looked)
@@ -149,7 +149,7 @@ func TestSubscriptionHandler_BodyAndWritePaths(t *testing.T) {
 		t.Run(name+" event type lookup error returns 404", func(t *testing.T) {
 			etRepo := &mockEventTypeRepo{findByUUIDFn: func(string) (*event.EventType, error) { return nil, errors.New("db down") }}
 			w := httptest.NewRecorder()
-			hc.fn(NewSubscriptionHandler(&mockWebhookEndpointEventRepo{}, foundEndpointRepo(ep), etRepo))(w, subReq(hc.method, ep.WebhookEndpointUUID.String(), validBody))
+			hc.fn(newSubscriptionHandler(t, &mockWebhookEndpointEventRepo{}, foundEndpointRepo(ep), etRepo))(w, subReq(hc.method, ep.WebhookEndpointUUID.String(), validBody))
 			assert.Equal(t, http.StatusNotFound, w.Code)
 			assert.Contains(t, w.Body.String(), "Event type not found")
 		})
@@ -167,7 +167,7 @@ func TestSubscriptionHandler_BodyAndWritePaths(t *testing.T) {
 			return nil, errors.New("db down")
 		}}
 		w := httptest.NewRecorder()
-		NewSubscriptionHandler(links, foundEndpointRepo(ep), etRepo).AddSubscription(w, subReq(http.MethodPost, ep.WebhookEndpointUUID.String(), validBody))
+		newSubscriptionHandler(t, links, foundEndpointRepo(ep), etRepo).AddSubscription(w, subReq(http.MethodPost, ep.WebhookEndpointUUID.String(), validBody))
 		assert.Equal(t, http.StatusInternalServerError, w.Code)
 		assert.Contains(t, w.Body.String(), "Failed to add subscription")
 	})
@@ -179,7 +179,7 @@ func TestSubscriptionHandler_BodyAndWritePaths(t *testing.T) {
 			return e, nil
 		}}
 		w := httptest.NewRecorder()
-		NewSubscriptionHandler(links, foundEndpointRepo(ep), etRepo).AddSubscription(w, subReq(http.MethodPost, ep.WebhookEndpointUUID.String(), validBody))
+		newSubscriptionHandler(t, links, foundEndpointRepo(ep), etRepo).AddSubscription(w, subReq(http.MethodPost, ep.WebhookEndpointUUID.String(), validBody))
 		assert.Equal(t, http.StatusCreated, w.Code)
 		require.NotNil(t, got)
 		assert.Equal(t, int64(4), got.WebhookEndpointID)
@@ -194,7 +194,7 @@ func TestSubscriptionHandler_BodyAndWritePaths(t *testing.T) {
 	t.Run("RemoveSubscription delete error returns 500", func(t *testing.T) {
 		links := &mockWebhookEndpointEventRepo{deleteByIdAndEvtFn: func(int64, int64) error { return errors.New("db down") }}
 		w := httptest.NewRecorder()
-		NewSubscriptionHandler(links, foundEndpointRepo(ep), etRepo).RemoveSubscription(w, subReq(http.MethodDelete, ep.WebhookEndpointUUID.String(), validBody))
+		newSubscriptionHandler(t, links, foundEndpointRepo(ep), etRepo).RemoveSubscription(w, subReq(http.MethodDelete, ep.WebhookEndpointUUID.String(), validBody))
 		assert.Equal(t, http.StatusInternalServerError, w.Code)
 		assert.Contains(t, w.Body.String(), "Failed to remove subscription")
 	})
@@ -206,7 +206,7 @@ func TestSubscriptionHandler_BodyAndWritePaths(t *testing.T) {
 			return nil
 		}}
 		w := httptest.NewRecorder()
-		NewSubscriptionHandler(links, foundEndpointRepo(ep), etRepo).RemoveSubscription(w, subReq(http.MethodDelete, ep.WebhookEndpointUUID.String(), validBody))
+		newSubscriptionHandler(t, links, foundEndpointRepo(ep), etRepo).RemoveSubscription(w, subReq(http.MethodDelete, ep.WebhookEndpointUUID.String(), validBody))
 		assert.Equal(t, http.StatusOK, w.Code)
 		assert.Contains(t, w.Body.String(), "Subscription removed")
 		assert.Equal(t, int64(4), gotEP)

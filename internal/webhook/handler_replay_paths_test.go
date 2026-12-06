@@ -61,14 +61,14 @@ func TestReplayHandler_ReplayDelivery_Paths(t *testing.T) {
 
 	t.Run("malformed JSON returns 400", func(t *testing.T) {
 		rec := &replayRecorder{}
-		w, _ := doReplay(t, NewReplayHandler(nil, &mockWebhookEndpointRepo{}, rec.fn), "{bad")
+		w, _ := doReplay(t, newReplayHandler(&mockWebhookEndpointRepo{}, rec.fn), "{bad")
 		assert.Equal(t, http.StatusBadRequest, w.Code)
 		assert.Empty(t, rec.calls)
 	})
 
 	t.Run("missing event_id returns 400", func(t *testing.T) {
 		rec := &replayRecorder{}
-		w, _ := doReplay(t, NewReplayHandler(nil, &mockWebhookEndpointRepo{}, rec.fn), `{}`)
+		w, _ := doReplay(t, newReplayHandler(&mockWebhookEndpointRepo{}, rec.fn), `{}`)
 		assert.Equal(t, http.StatusBadRequest, w.Code)
 		assert.Contains(t, w.Body.String(), "event_id is required")
 		assert.Empty(t, rec.calls)
@@ -77,7 +77,7 @@ func TestReplayHandler_ReplayDelivery_Paths(t *testing.T) {
 	t.Run("invalid webhook_endpoint_id returns 400", func(t *testing.T) {
 		rec := &replayRecorder{}
 		body := `{"event_id":"` + eventID.String() + `","webhook_endpoint_id":"nope"}`
-		w, _ := doReplay(t, NewReplayHandler(nil, &mockWebhookEndpointRepo{}, rec.fn), body)
+		w, _ := doReplay(t, newReplayHandler(&mockWebhookEndpointRepo{}, rec.fn), body)
 		assert.Equal(t, http.StatusBadRequest, w.Code)
 		assert.Contains(t, w.Body.String(), "webhook_endpoint_id must be a UUID")
 		assert.Empty(t, rec.calls)
@@ -92,7 +92,7 @@ func TestReplayHandler_ReplayDelivery_Paths(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			rec := &replayRecorder{}
 			repo := &mockWebhookEndpointRepo{findByUUIDAndTenantFn: lookup}
-			w, env := doReplay(t, NewReplayHandler(nil, repo, rec.fn), single)
+			w, env := doReplay(t, newReplayHandler(repo, rec.fn), single)
 			assert.Equal(t, http.StatusNotFound, w.Code)
 			assert.Equal(t, "Webhook endpoint not found", env.Error)
 			assert.Empty(t, rec.calls, "nothing is replayed")
@@ -104,7 +104,7 @@ func TestReplayHandler_ReplayDelivery_Paths(t *testing.T) {
 		repo := &mockWebhookEndpointRepo{findByUUIDAndTenantFn: func(uuid.UUID, int64) (*WebhookEndpoint, error) {
 			return &WebhookEndpoint{WebhookEndpointID: 3}, nil
 		}}
-		w, env := doReplay(t, NewReplayHandler(nil, repo, rec.fn), single)
+		w, env := doReplay(t, newReplayHandler(repo, rec.fn), single)
 		assert.Equal(t, http.StatusInternalServerError, w.Code)
 		assert.Equal(t, "Replay failed", env.Error)
 		assert.NotContains(t, w.Body.String(), "boom")
@@ -118,7 +118,7 @@ func TestReplayHandler_ReplayDelivery_Paths(t *testing.T) {
 			gotUUID, gotTenant = id, tid
 			return &WebhookEndpoint{WebhookEndpointID: 3, WebhookEndpointUUID: id}, nil
 		}}
-		w, env := doReplay(t, NewReplayHandler(nil, repo, rec.fn), single)
+		w, env := doReplay(t, newReplayHandler(repo, rec.fn), single)
 		assert.Equal(t, http.StatusOK, w.Code)
 		assert.Equal(t, "Replay initiated", env.Message)
 		assert.Equal(t, epUUID, gotUUID)
@@ -136,7 +136,7 @@ func TestReplayHandler_ReplayDelivery_Paths(t *testing.T) {
 		repo := &mockWebhookEndpointRepo{findActiveByTenantIDFn: func(int64) ([]WebhookEndpoint, error) {
 			return nil, errors.New("db down")
 		}}
-		w, env := doReplay(t, NewReplayHandler(nil, repo, rec.fn), all)
+		w, env := doReplay(t, newReplayHandler(repo, rec.fn), all)
 		assert.Equal(t, http.StatusInternalServerError, w.Code)
 		assert.Equal(t, "Failed to find endpoints", env.Error)
 		assert.Empty(t, rec.calls)
@@ -149,7 +149,7 @@ func TestReplayHandler_ReplayDelivery_Paths(t *testing.T) {
 			gotTenant = tid
 			return []WebhookEndpoint{{WebhookEndpointID: 1}, {WebhookEndpointID: 2}, {WebhookEndpointID: 3}}, nil
 		}}
-		w, env := doReplay(t, NewReplayHandler(nil, repo, rec.fn), all)
+		w, env := doReplay(t, newReplayHandler(repo, rec.fn), all)
 		assert.Equal(t, http.StatusOK, w.Code)
 		assert.Equal(t, testTenantID, gotTenant)
 		assert.Equal(t, "Replay completed", env.Message)

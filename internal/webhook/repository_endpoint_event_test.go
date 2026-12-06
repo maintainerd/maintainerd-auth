@@ -3,32 +3,36 @@ package webhook
 import (
 	"context"
 	"database/sql/driver"
+	"errors"
 	"testing"
 
 	sqlmock "github.com/DATA-DOG/go-sqlmock"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 )
 
 func endpointEventRows() *sqlmock.Rows {
 	return sqlmock.NewRows([]string{"webhook_endpoint_event_id", "webhook_endpoint_event_uuid", "webhook_endpoint_id", "event_type_id"})
 }
 
-func TestWebhookEndpointEventRepository_WithTx(t *testing.T) {
+func TestWebhookEndpointEventRepository_JoinsTheCtxTransaction(t *testing.T) {
 	db, mock := newWebhookEndpointMockGormDB(t)
 	mock.ExpectBegin()
-	tx := db.Begin()
-	require.NoError(t, tx.Error)
-	mock.ExpectQuery(`SELECT \* FROM "webhook_endpoint_events" WHERE webhook_endpoint_id = \$1`).
-		WithArgs(int64(4)).
-		WillReturnRows(endpointEventRows())
+	mock.ExpectExec(`DELETE FROM "webhook_endpoint_events" WHERE webhook_endpoint_id = \$1 AND event_type_id = \$2`).
+		WithArgs(int64(4), int64(5)).
+		WillReturnResult(sqlmock.NewResult(0, 1))
 	mock.ExpectRollback()
 
-	_, err := NewWebhookEndpointEventRepository(db).WithTx(tx).FindByEndpointID(context.Background(), 4)
+	repo := NewWebhookEndpointEventRepository(db)
+	err := database.RunInTx(context.Background(), db, func(ctx context.Context) error {
+		require.NoError(t, repo.DeleteByEndpointIDAndEventTypeID(ctx, 4, 5))
+		return errors.New("roll back")
+	})
 
-	require.NoError(t, err)
-	require.NoError(t, tx.Rollback().Error)
+	require.Error(t, err)
 	assert.NoError(t, mock.ExpectationsWereMet())
 }
 

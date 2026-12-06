@@ -29,7 +29,6 @@ func TestPackageSettersOnlyShrink(t *testing.T) {
 		}
 	}
 	ratchet(t, "R15 package-level setter", got, []string{
-		"internal/oauth.SetClientAssertionReplayStore",
 		"internal/platform/jwt.SetJTIChecker",
 		"internal/platform/jwt.SetKeyRefresher",
 		"internal/platform/middleware.SetStepUpTTLReader",
@@ -135,7 +134,6 @@ func TestCompositionRootInstallsNoPackageState(t *testing.T) {
 		"internal/app assigns internal/platform/security.OnAccountLockout",
 		"internal/app assigns internal/platform/security.OnImpossibleTravel",
 		"internal/app assigns internal/platform/security.OnNewDeviceLogin",
-		"internal/app calls internal/oauth.SetClientAssertionReplayStore",
 		"internal/server assigns internal/platform/email.RedisClient",
 		"internal/server assigns internal/platform/sms.RedisClient",
 		"internal/server calls internal/platform/middleware.SetStepUpTTLReader",

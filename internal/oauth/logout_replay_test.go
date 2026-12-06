@@ -42,10 +42,10 @@ func TestLogoutTokenReplayUsesTheSharedStore(t *testing.T) {
 
 	t.Run("first use is accepted, replay is refused", func(t *testing.T) {
 		store = &fakeJTIStore{}
-		if !rememberLogoutTokenJTI(context.Background(), store, "jti-1") {
+		if !newLogoutTokenReplay(store).remember(context.Background(), "jti-1") {
 			t.Fatal("the first use of a jti must be accepted")
 		}
-		if rememberLogoutTokenJTI(context.Background(), store, "jti-1") {
+		if newLogoutTokenReplay(store).remember(context.Background(), "jti-1") {
 			t.Fatal("a replayed jti must be refused")
 		}
 	})
@@ -55,12 +55,12 @@ func TestLogoutTokenReplayUsesTheSharedStore(t *testing.T) {
 	t.Run("a replay against another replica is refused", func(t *testing.T) {
 		shared := &fakeJTIStore{}
 		store = shared
-		if !rememberLogoutTokenJTI(context.Background(), store, "jti-2") {
+		if !newLogoutTokenReplay(store).remember(context.Background(), "jti-2") {
 			t.Fatal("first use must be accepted")
 		}
 		// Same shared store, as a different process would see it.
 		store = shared
-		if rememberLogoutTokenJTI(context.Background(), store, "jti-2") {
+		if newLogoutTokenReplay(store).remember(context.Background(), "jti-2") {
 			t.Fatal("the replay must be refused on every replica, not just the first")
 		}
 	})
@@ -69,26 +69,35 @@ func TestLogoutTokenReplayUsesTheSharedStore(t *testing.T) {
 	// unlimited-use for a token that ends sessions.
 	t.Run("a read error refuses the token", func(t *testing.T) {
 		store = &fakeJTIStore{failOn: "is"}
-		if rememberLogoutTokenJTI(context.Background(), store, "jti-3") {
+		if newLogoutTokenReplay(store).remember(context.Background(), "jti-3") {
 			t.Fatal("an unreadable replay store must refuse, not accept")
 		}
 	})
 
 	t.Run("a write error refuses the token", func(t *testing.T) {
 		store = &fakeJTIStore{denyErr: errors.New("redis unavailable")}
-		if rememberLogoutTokenJTI(context.Background(), store, "jti-4") {
+		if newLogoutTokenReplay(store).remember(context.Background(), "jti-4") {
 			t.Fatal("a jti that could not be recorded must refuse, not accept")
 		}
 	})
 
 	// With no shared store wired, the in-process guard still applies.
 	t.Run("falls back to the in-process guard", func(t *testing.T) {
-		store = nil
-		if !rememberLogoutTokenJTI(context.Background(), store, "jti-5") {
+		replay := newLogoutTokenReplay(nil)
+		if !replay.remember(context.Background(), "jti-5") {
 			t.Fatal("first use must be accepted by the fallback guard")
 		}
-		if rememberLogoutTokenJTI(context.Background(), store, "jti-5") {
+		if replay.remember(context.Background(), "jti-5") {
 			t.Fatal("the fallback guard must still refuse a replay")
+		}
+	})
+
+	// ARC-003: the guard belongs to the service, not the package. A service
+	// built without one refuses every logout token rather than accepting replays.
+	t.Run("an unwired check refuses the token", func(t *testing.T) {
+		var replay *logoutTokenReplay
+		if replay.remember(context.Background(), "jti-6") {
+			t.Fatal("no replay check must refuse, not accept")
 		}
 	})
 }

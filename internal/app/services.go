@@ -628,6 +628,10 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	if err != nil {
 		return nil, fmt.Errorf("init services: %w", err)
 	}
+	// One replay check for every endpoint that authenticates a client, so a
+	// client assertion (RFC 7523 §3) is single-use across endpoints and replicas.
+	assertionReplay := oauth.NewClientAssertionReplay(appCache)
+
 	s := &svcs{
 		// Let CORS honour the `cors_origin_uri` entries operators register against
 		// their OAuth clients. Without this a third-party SPA on its own domain
@@ -725,19 +729,19 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 			AccountLinks: &accountLinkVerifierAdapter{repo: r.accountLinkRequestRepo},
 		}, r.securitySettingRepo),
 		oauthConnectionsService: oauth.NewOAuthConnectionsService(db, oauthClientRepo, r.securitySettingRepo, branding.NewClientBrandingResolver(db)),
-		oauthTokenService:       oauth.NewOAuthTokenService(db, clk, oauthClientRepo, r.oauthAuthCodeRepo, r.oauthRefreshTokenRepo, oauthUserRepo, oauthUserIdentityRepo, authEventSvc, appCache, tokenMinter, r.securitySettingRepo),
+		oauthTokenService:       oauth.NewOAuthTokenService(db, clk, oauthClientRepo, r.oauthAuthCodeRepo, r.oauthRefreshTokenRepo, oauthUserRepo, oauthUserIdentityRepo, authEventSvc, appCache, tokenMinter, assertionReplay, r.securitySettingRepo),
 		oauthConsentService:     oauth.NewOAuthConsentService(r.oauthConsentGrantRepo, r.oauthRefreshTokenRepo, authEventSvc),
-		oauthPARService:         oauth.NewOAuthPARService(db, clk, oauthClientRepo, oauthClientURIRepo, r.oauthPARRequestRepo, authEventSvc, r.securitySettingRepo),
-		oauthDeviceService:      oauth.NewOAuthDeviceService(db, clk, oauthClientRepo, r.oauthDeviceCodeRepo, oauthUserRepo, oauthUserIdentityRepo, r.oauthRefreshTokenRepo, authEventSvc, tokenMinter, r.securitySettingRepo),
+		oauthPARService:         oauth.NewOAuthPARService(db, clk, oauthClientRepo, oauthClientURIRepo, r.oauthPARRequestRepo, authEventSvc, assertionReplay, r.securitySettingRepo),
+		oauthDeviceService:      oauth.NewOAuthDeviceService(db, clk, oauthClientRepo, r.oauthDeviceCodeRepo, oauthUserRepo, oauthUserIdentityRepo, r.oauthRefreshTokenRepo, authEventSvc, tokenMinter, assertionReplay, r.securitySettingRepo),
 		oauthTokenExchangeService: oauth.NewOAuthTokenExchangeService(db, oauthClientRepo, oauthUserRepo, authEventSvc, r.tokenExchangeRepo,
 			// RFC 8693 with subject_issuer: an upstream IdP's token exchanged at
 			// /oauth/token (IDP-029).
-			&oauthUpstreamTokenExchanger{federation: federationSvc}, tokenMinter, r.securitySettingRepo),
+			&oauthUpstreamTokenExchanger{federation: federationSvc}, tokenMinter, assertionReplay, r.securitySettingRepo),
 		oauthSessionService: oauth.NewOAuthSessionService(db, oauthClientRepo, oauthUserRepo, logoutRefreshRepo, authEventSvc,
 			// OIDC Back-Channel Logout §2.6: a logout token's jti is single-use
 			// across replicas, held in the store access-token revocation uses.
 			appCache),
-		oauthCIBAService:             oauth.NewOAuthCIBAService(db, clk, oauthClientRepo, r.oauthCIBARequestRepo, oauthUserRepo, oauthUserIdentityRepo, r.oauthRefreshTokenRepo, authEventSvc, tokenMinter, r.securitySettingRepo),
+		oauthCIBAService:             oauth.NewOAuthCIBAService(db, clk, oauthClientRepo, r.oauthCIBARequestRepo, oauthUserRepo, oauthUserIdentityRepo, r.oauthRefreshTokenRepo, authEventSvc, tokenMinter, assertionReplay, r.securitySettingRepo),
 		oauthRegisterService:         oauth.NewOAuthRegisterService(db, oauthClientRepo, oauthClientURIRepo, oauthTenantRepo, authEventSvc),
 		accountService:               accountSvc,
 		userSessionService:           userSessions,
@@ -850,9 +854,6 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	// route immediately after authenticating.
 	s.oauthTokenService.SetSessionAuthContextResolver(oauth.NewUserSessionAuthContextResolver(db))
 	s.oauthTokenService.SetSessionValidator(s.sessionService)
-
-	// Same for client assertions (RFC 7523 §3), or each replica accepts one replay.
-	oauth.SetClientAssertionReplayStore(appCache)
 
 	return s, nil
 }

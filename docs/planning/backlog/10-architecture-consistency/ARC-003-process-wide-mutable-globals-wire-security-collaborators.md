@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (rows 6, 9–19, 21 and the function seams open; rows 1–5, 7, 8, 20, 22 done; the package-setter ratchet is down to 4) |
+| Status | 🟨 Partial (rows 9–19, 21, the `clientJWKSCache` part of row 6 and the function seams open; rows 1–5, 7, 8, 20, 22 and the replay guards of row 6 done; the package-setter ratchet is down to 3) |
 | Type | Architecture · Security-relevant design · Testability |
 | Severity | High |
 | Confidence | Confirmed (the race/ordering risk is inferred from the code shape and was not reproduced) |
@@ -56,7 +56,7 @@ TARGET-ARCHITECTURE R15. Every collaborator is a constructor argument of the mid
 | 3 | `oauth.brokerProviderResolver`, `brokerCallbackResolver`, `brokerAccountLinkVerifier` (`service_broker.go:27,39,49`) | `internal/app/services.go:399,403,410` | `server_error` (fail closed) | none | ⬜ Todo |
 | 4 | `oauth.logoutTokenReplayStore` (`service_session.go:83`) | `internal/app/services.go:513` | per-process in-memory guard (`:101-103`), useless across replicas | none | ⬜ Todo |
 | 5 | `oauth.workloadIdentityExchanger` (`service_workload_federation.go:13`) | `internal/app/services.go:435` | grant type silently unsupported | none | ⬜ Todo |
-| 6 | oauth in-memory singletons `clientJWKSCache` (`client_jwks.go:33`), `assertionReplayGuard` (`client_assertion_replay.go:31`), `logoutTokenReplayGuard` (`service_session.go:31`) | init | per-process state | mutex | ⬜ Todo |
+| 6 | oauth in-memory singletons `clientJWKSCache` (`client_jwks.go:33`), `assertionReplayGuard` (`client_assertion_replay.go:31`), `logoutTokenReplayGuard` (`service_session.go:31`) | init | per-process state | mutex | 🟨 Partial (both replay guards injected; `clientJWKSCache` left) |
 | 7 | `middleware.defaultSessionValidator` (`session_middleware.go:20`) | `internal/app/services.go:247` | **validation skipped** | none | ⬜ Todo |
 | 8 | `middleware.registeredCORSOrigins` (`cors.go:20`) | `internal/app/services.go:254` | env-only origins | none | ⬜ Todo |
 | 9 | `middleware.stepUpTTLReader` (`jwt_middleware.go:225`) | `internal/server/rest.go:58` | 300 s default | none | ⬜ Todo |
@@ -162,5 +162,23 @@ Branch `arc-group-1` (third pass, shared with ARC-002 row 1). Row 22 is done, an
 - Left: `oauth.SetClientAssertionReplayStore`, `jwt.SetJTIChecker`/`SetKeyRefresher` and `middleware.SetStepUpTTLReader` (the 4 entries left in `TestPackageSettersOnlyShrink`); rows 6, 9–19, 21 and the function seams.
 
 **Tests:** `TestPackageSettersOnlyShrink` allow-list −9. `TestNewIAMServices_WireTheirDeps` checks the deps reach the service, and that an unset invalidator is the no-op one. `TestSetPolicyRoleAttachments` went with the setter it tested. Test call sites moved to the deps structs mechanically, through `mustNew<Kind>Service` helpers that supply a discarding recorder; tests that rewired a built service now set the field (same package). Unit: iam, app, server, cmd/server, tests/arch.
+
+**DB:** none
+
+## Fix 2026-12-05 (arc-group-1, oauth replay guards)
+Branch `arc-group-1` (eighth pass of the group). `oauth.SetClientAssertionReplayStore` and its global are deleted, and so are the two package-level replay guards of row 6.
+- `oauth.ClientAssertionReplay` (`internal/oauth/client_assertion_replay.go`) holds the shared JTI store and the per-process fallback guard. `oauth.NewClientAssertionReplay(store)` builds it.
+- `internal/app/services.go` builds one, over `appCache` as before, and hands the same value to `NewOAuthTokenService`, `NewOAuthPARService`, `NewOAuthDeviceService`, `NewOAuthCIBAService` and `NewOAuthTokenExchangeService` (a new argument before the variadic settings repository). A jti spent at one endpoint is spent at all of them, as with the old global.
+- `authenticateOAuthClient`, `verifyClientCredentials`, `authenticatePrivateKeyJWT`, `authenticateClientSecretJWT` and `validateAssertionClaims` take the request `ctx` and the replay check. The store call used `context.Background()` (a `shortcut:` comment); it now runs on the request context (ARC-008).
+- The logout-token guard (`logoutTokenReplayGuard`) is now part of `oauthSessionService`: `NewOAuthSessionService` builds a `logoutTokenReplay` over the store it already took.
+- Preserved: a nil store still falls back to the per-process guard; a store error still fails closed; the keys, TTLs and error texts are unchanged.
+- One deliberate difference: a service built without any replay check (only possible through a struct literal in a test) now refuses every client assertion and logout token instead of using a package guard. The constructors and `internal/app` always build one.
+- Left: `clientJWKSCache` (row 6; a read-through cache of public keys, which needs a JWKS fetcher threaded through `findClientJWK`), `jwt.SetJTIChecker` / `SetKeyRefresher`, `middleware.SetStepUpTTLReader` (row 9), rows 10–19, 21 and the function seams.
+
+**Tests:**
+- `internal/oauth/client_assertion_replay_test.go`: `TestClientAssertionReplay_SharedStore` and `TestClientAssertionReplay_LocalGuardCoversWholeValidity` use the injected type; new `TestClientAssertionReplay_UnwiredFailsClosed` and `TestClientAssertionReplay_SharedAcrossServices`.
+- `internal/oauth/logout_replay_test.go`: `TestLogoutTokenReplayUsesTheSharedStore` uses the injected type, plus an "unwired check refuses the token" case.
+- `tests/arch`: `TestPackageSettersOnlyShrink` allow-list −1 (`oauth.SetClientAssertionReplayStore`); `TestCompositionRootInstallsNoPackageState` allow-list −1.
+- Unit: oauth, app, server, cmd/server, tests/arch. `go vet -tags integration ./tests/integration/...` and `go vet -tags e2e ./tests/e2e/` are clean; no integration test builds these services. The route golden is unchanged.
 
 **DB:** none

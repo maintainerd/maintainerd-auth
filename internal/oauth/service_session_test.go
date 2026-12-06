@@ -29,6 +29,7 @@ func newOAuthSessionSvc(
 		userRepo:         userRepo,
 		refreshTokenRepo: refreshTokenRepo,
 		authEventService: authEventSvc,
+		replay:           newLogoutTokenReplay(nil),
 	}
 }
 

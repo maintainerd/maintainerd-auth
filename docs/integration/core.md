@@ -18,6 +18,7 @@ the ticket is done.
 | Authorization checks (PDP) | [6](#6-authorization-decisions-pdp) |
 | Errors, idempotency, retries, limits, versioning | [7](#7-errors) to [10](#10-versioning) |
 | SDK coverage | [11](#11-sdks) |
+| Every method, by credential | [12](#12-the-contract-method-by-method) |
 
 ## 1. Run auth in ecosystem mode
 
@@ -190,7 +191,7 @@ action on the narrowest resource shown. Ask for nothing else.
 | Tenant rate limit and maintenance | `TenantSettingService/GetRateLimitConfig`, `UpdateRateLimitConfig`, `GetMaintenanceConfig`, `UpdateMaintenanceConfig` | `tenant-setting:read` / `tenant-setting:update` → the tenant |
 | Register a first-party app | `ServiceService/CreateService{tenant_id, name}` → `APIService/CreateAPI{tenant_id, service_id, name, identifier}` → `PermissionService/CreatePermission{tenant_id, api_id, name}` per permission | `service:create`, `api:create`, `permission:create` → `mrn:auth:<slug>::*` |
 | The app backend's own machine policy | `PolicyService/CreatePolicy{document}` → `ServiceService/AssignServicePolicy` | `policy:create`, `service:policy:assign` |
-| Provision a service client | `ClientService/CreateClient{tenant_id, name, client_type:"m2m", service_id, config}` → `AddClientAPIs` → `AddClientAPIPermissions` | `client:create`, `client:api:create`, `client:api:permission:create` → `mrn:auth:<slug>::client/*` |
+| Provision a service client | `ClientService/CreateClient{tenant_id, name, client_type:"m2m", service_id, config}` → `AddClientAPIs` → `AddClientAPIPermissions` | `client:create`, `client:api:create`, `client:api:permission:create` → `mrn:auth:<slug>::client/*`. **(gap)** ECO-043: the two grant RPCs still ask for a delegated user and refuse the control token (`PermissionDenied`, "requires a user principal"); until it is fixed, an operator grants the API in the console |
 | Keyless workload | `WorkloadIdentityFederationService/CreateWorkloadIdentityFederation{tenant_id, client_id, name, issuer_url, audience, subject_claim, subject_pattern}` | `workload-identity-federation:create` |
 | Wire app roles | `RoleService/CreateRole`, `UpdateRole`, `AddRolePermissions` | `role:create`, `role:update`, `role:permission:create` → `mrn:auth:<slug>::permission/<app>:*` (each permission is checked, IAM-013) |
 | Change or retire what core created | `UpdateAPI`, `UpdatePolicy`, `UpdatePermission`, `UpdateService`, `Set*Status`, `Delete*`, `RemoveServicePolicy` | **(gap)** ECO-036: these always need step-up, so a control token is refused (`PermissionDenied`, "step-up authentication required"). Until it is fixed, report drift and let an operator act |
@@ -198,10 +199,14 @@ action on the narrowest resource shown. Ask for nothing else.
 | Check a permission | section 6 | — |
 | Introspect a token | `OAuthIntrospectionService/Introspect{token}` | none |
 
-`CreateClient` config for a platform service's machine client:
+`CreateClient` config for a platform service's machine client. A
+`client_credentials` client must declare `allowed_scopes`; an empty list is
+refused:
 
 ```json
 {
+  "grant_types": ["client_credentials"],
+  "allowed_scopes": ["storage:object:read"],
   "token_endpoint_auth_method": "private_key_jwt",
   "jwks_uri": "https://storage.internal/.well-known/jwks.json",
   "mtls_bound_cert_thumbprint": "8fQ2…43 base64url chars…"
@@ -372,6 +377,33 @@ instead:
 
 The Go module path does not resolve outside the maintainerd workspace yet
 (ECO-023).
+
+## 12. The contract, method by method
+
+Every `maintainerd.auth.v1` method core's credentials reach, and nothing else.
+`TestCoreContract_*` in `internal/server/grpc_core_contract_test.go` holds the
+interceptor to this table, and `TestCoreContract_UseCases` in
+`tests/integration/grpc_core_contract_test.go` runs it against a real instance
+(TST-029). A method that joins or leaves a row fails both.
+
+| Credential | Methods |
+|---|---|
+| Bootstrap token | `SetupService/GetSetupStatus`, `SetupService/CreateTenant`, `SetupService/RegisterControlService`, `SetupService/EnsureResourceAPI`, `SetupService/EnsureControlClient`, `SetupService/EnsureRole`, `SetupService/EnsureConsoleClient`, `SetupService/CreateAdmin`, `SetupService/CompleteSetup` |
+| Control token | `TenantService/CreateTenant`, `TenantService/GetTenant`, `TenantService/ListTenants`, `TenantSettingService/GetRateLimitConfig`, `TenantSettingService/UpdateRateLimitConfig`, `TenantSettingService/GetMaintenanceConfig`, `TenantSettingService/UpdateMaintenanceConfig`, `ServiceService/CreateService`, `ServiceService/AssignServicePolicy`, `ServiceService/ListServices`, `ServiceService/GetService`, `APIService/CreateAPI`, `APIService/ListAPIs`, `APIService/GetAPI`, `PermissionService/CreatePermission`, `PermissionService/ListPermissions`, `PermissionService/GetPermission`, `PolicyService/CreatePolicy`, `PolicyService/ListPolicies`, `PolicyService/GetPolicy`, `PolicyService/ListPolicyServices`, `ClientService/CreateClient`, `ClientService/AddClientAPIs`, `ClientService/AddClientAPIPermissions`, `ClientService/ListClients`, `ClientService/GetClient`, `ClientService/ListClientAPIs`, `ClientService/ListClientAPIPermissions`, `WorkloadIdentityFederationService/CreateWorkloadIdentityFederation`, `WorkloadIdentityFederationService/ListWorkloadIdentityFederations`, `WorkloadIdentityFederationService/GetWorkloadIdentityFederation`, `RoleService/CreateRole`, `RoleService/UpdateRole`, `RoleService/AddRolePermissions`, `RoleService/ListRoles`, `RoleService/GetRole`, `RoleService/ListRolePermissions` |
+| Any service token | `AuthorizationService/Authorize`, `ServiceService/GetMyPolicyBundle`, `OAuthIntrospectionService/Introspect`, `TenantService/GetDefaultTenant` |
+| Delegated operator with step-up | `TenantService/SetTenantStatus`, `TenantService/DeleteTenant`, `TenantService/AddTenantMember`, `TenantService/UpdateTenantMemberRole`, `TenantService/RemoveTenantMember`, `TenantSettingService/UpdateAuditConfig` |
+| Refused to the control token today **(gap)** ECO-036 | `APIService/UpdateAPI`, `APIService/SetAPIStatus`, `APIService/DeleteAPI`, `PolicyService/UpdatePolicy`, `PolicyService/SetPolicyStatus`, `PolicyService/DeletePolicy`, `PermissionService/UpdatePermission`, `PermissionService/SetPermissionStatus`, `PermissionService/DeletePermission`, `ServiceService/UpdateService`, `ServiceService/SetServiceStatus`, `ServiceService/DeleteService`, `ServiceService/RemoveServicePolicy` |
+| Reached by the grant but on no use case (may only shrink) | `TenantService/ListTenantMembers` (through `tenant:read`), `TenantSettingService/GetAuditConfig` (through `tenant-setting:read`) |
+
+The minimum grant behind the control-token row: `tenant:create`, `tenant:read`, `tenant-setting:read`, `tenant-setting:update`, `service:create`, `service:read`, `service:policy:assign`, `api:create`, `api:read`, `permission:create`, `permission:read`, `policy:create`, `policy:read`, `client:create`, `client:read`, `client:api:create`, `client:api:read`, `client:api:permission:create`, `client:api:permission:read`, `role:create`, `role:read`, `role:update`, `role:permission:create`, `workload-identity-federation:create`, `workload-identity-federation:read`.
+
+`ClientService/AddClientAPIs` and `ClientService/AddClientAPIPermissions` pass
+the interceptor with the control token, then their handlers refuse it **(gap)**
+ECO-043.
+
+Every other method, including all of `UserService` and `UserProfileService`,
+answers `PermissionDenied` (or `Unauthenticated` for `SetupService` without
+the bootstrap token) to the control token.
 
 ## Owner decisions (2026-12-06)
 

@@ -404,8 +404,13 @@ type CreateWorkloadIdentityFederationRequest struct {
 	AllowedScopes    []string               `protobuf:"bytes,9,rep,name=allowed_scopes,json=allowedScopes,proto3" json:"allowed_scopes,omitempty"`
 	AttributeMapping map[string]string      `protobuf:"bytes,10,rep,name=attribute_mapping,json=attributeMapping,proto3" json:"attribute_mapping,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	IsActive         *bool                  `protobuf:"varint,11,opt,name=is_active,json=isActive,proto3,oneof" json:"is_active,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// request_id makes a retry safe (AIP-155, ECO-037): a UUID the caller picks
+	// once per intended create. A repeat by the same principal within 24 hours
+	// returns the first response and creates nothing; a repeat with a different
+	// request body is InvalidArgument. Empty disables the replay.
+	RequestId     string `protobuf:"bytes,12,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *CreateWorkloadIdentityFederationRequest) Reset() {
@@ -513,6 +518,13 @@ func (x *CreateWorkloadIdentityFederationRequest) GetIsActive() bool {
 		return *x.IsActive
 	}
 	return false
+}
+
+func (x *CreateWorkloadIdentityFederationRequest) GetRequestId() string {
+	if x != nil {
+		return x.RequestId
+	}
+	return ""
 }
 
 type CreateWorkloadIdentityFederationResponse struct {
@@ -868,7 +880,7 @@ const file_maintainerd_auth_v1_workload_identity_proto_rawDesc = "" +
 	"%GetWorkloadIdentityFederationResponse\x12O\n" +
 	"\n" +
 	"federation\x18\x01 \x01(\v2/.maintainerd.auth.v1.WorkloadIdentityFederationR\n" +
-	"federation\"\xbf\x04\n" +
+	"federation\"\xde\x04\n" +
 	"'CreateWorkloadIdentityFederationRequest\x12\x1b\n" +
 	"\ttenant_id\x18\x01 \x01(\tR\btenantId\x12\x1b\n" +
 	"\tclient_id\x18\x02 \x01(\tR\bclientId\x12\x12\n" +
@@ -882,7 +894,9 @@ const file_maintainerd_auth_v1_workload_identity_proto_rawDesc = "" +
 	"\x0eallowed_scopes\x18\t \x03(\tR\rallowedScopes\x12\x7f\n" +
 	"\x11attribute_mapping\x18\n" +
 	" \x03(\v2R.maintainerd.auth.v1.CreateWorkloadIdentityFederationRequest.AttributeMappingEntryR\x10attributeMapping\x12 \n" +
-	"\tis_active\x18\v \x01(\bH\x00R\bisActive\x88\x01\x01\x1aC\n" +
+	"\tis_active\x18\v \x01(\bH\x00R\bisActive\x88\x01\x01\x12\x1d\n" +
+	"\n" +
+	"request_id\x18\f \x01(\tR\trequestId\x1aC\n" +
 	"\x15AttributeMappingEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01B\f\n" +

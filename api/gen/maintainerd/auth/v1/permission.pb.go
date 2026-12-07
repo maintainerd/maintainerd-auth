@@ -379,12 +379,17 @@ func (x *GetPermissionResponse) GetPermission() *Permission {
 }
 
 type CreatePermissionRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	TenantId      string                 `protobuf:"bytes,1,opt,name=tenant_id,json=tenantId,proto3" json:"tenant_id,omitempty"`
-	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	Description   string                 `protobuf:"bytes,3,opt,name=description,proto3" json:"description,omitempty"`
-	Status        string                 `protobuf:"bytes,4,opt,name=status,proto3" json:"status,omitempty"`
-	ApiId         string                 `protobuf:"bytes,5,opt,name=api_id,json=apiId,proto3" json:"api_id,omitempty"`
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	TenantId    string                 `protobuf:"bytes,1,opt,name=tenant_id,json=tenantId,proto3" json:"tenant_id,omitempty"`
+	Name        string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Description string                 `protobuf:"bytes,3,opt,name=description,proto3" json:"description,omitempty"`
+	Status      string                 `protobuf:"bytes,4,opt,name=status,proto3" json:"status,omitempty"`
+	ApiId       string                 `protobuf:"bytes,5,opt,name=api_id,json=apiId,proto3" json:"api_id,omitempty"`
+	// request_id makes a retry safe (AIP-155, ECO-037): a UUID the caller picks
+	// once per intended create. A repeat by the same principal within 24 hours
+	// returns the first response and creates nothing; a repeat with a different
+	// request body is InvalidArgument. Empty disables the replay.
+	RequestId     string `protobuf:"bytes,6,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -450,6 +455,13 @@ func (x *CreatePermissionRequest) GetStatus() string {
 func (x *CreatePermissionRequest) GetApiId() string {
 	if x != nil {
 		return x.ApiId
+	}
+	return ""
+}
+
+func (x *CreatePermissionRequest) GetRequestId() string {
+	if x != nil {
+		return x.RequestId
 	}
 	return ""
 }
@@ -859,13 +871,15 @@ const file_maintainerd_auth_v1_permission_proto_rawDesc = "" +
 	"\x15GetPermissionResponse\x12?\n" +
 	"\n" +
 	"permission\x18\x01 \x01(\v2\x1f.maintainerd.auth.v1.PermissionR\n" +
-	"permission\"\x9b\x01\n" +
+	"permission\"\xba\x01\n" +
 	"\x17CreatePermissionRequest\x12\x1b\n" +
 	"\ttenant_id\x18\x01 \x01(\tR\btenantId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +
 	"\vdescription\x18\x03 \x01(\tR\vdescription\x12\x16\n" +
 	"\x06status\x18\x04 \x01(\tR\x06status\x12\x15\n" +
-	"\x06api_id\x18\x05 \x01(\tR\x05apiId\"[\n" +
+	"\x06api_id\x18\x05 \x01(\tR\x05apiId\x12\x1d\n" +
+	"\n" +
+	"request_id\x18\x06 \x01(\tR\trequestId\"[\n" +
 	"\x18CreatePermissionResponse\x12?\n" +
 	"\n" +
 	"permission\x18\x01 \x01(\v2\x1f.maintainerd.auth.v1.PermissionR\n" +

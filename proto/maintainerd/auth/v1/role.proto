@@ -62,6 +62,12 @@ message CreateRoleRequest {
   string name = 3;
   string description = 4;
   string status = 5;
+
+  // request_id makes a retry safe (AIP-155, ECO-037): a UUID the caller picks
+  // once per intended create. A repeat by the same principal within 24 hours
+  // returns the first response and creates nothing; a repeat with a different
+  // request body is InvalidArgument. Empty disables the replay.
+  string request_id = 6;
 }
 
 message CreateRoleResponse {

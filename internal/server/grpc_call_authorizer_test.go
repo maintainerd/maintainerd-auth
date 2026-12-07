@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/maintainerd/maintainerd-auth/internal/iam"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/authctx"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/stretchr/testify/assert"
 	"google.golang.org/grpc/codes"
@@ -40,4 +41,36 @@ func TestGRPCCallAuthorizer_AsksAboutTheTarget(t *testing.T) {
 	assert.NoError(t, a.Resource(context.Background(), target))
 	assert.Equal(t, iam.AuthzRequest{Principal: "core", Action: "role:update", Resource: target, TenantID: 1}, asked[0])
 	assert.Equal(t, codes.PermissionDenied, status.Code(a.Resource(context.Background(), "mrn:auth:other::permission/x")))
+}
+
+// ECO-037: ActionOn asks about another action (api:read on what a create
+// collided with), bounded by a delegating user like the call itself.
+func TestGRPCCallAuthorizer_ActionOn(t *testing.T) {
+	claims := &middleware.JWTClaims{Service: "core", TenantID: 1}
+	var asked []iam.AuthzRequest
+	app := &Application{AuthorizationService: recordingAuthz{
+		asked:   &asked,
+		allowed: func(r iam.AuthzRequest) bool { return r.Action == "api:read" },
+	}}
+	a := grpcCallAuthorizer(app, claims, "api:create")
+	ctx := middleware.WithGRPCCallAuthorizer(context.Background(), a)
+
+	assert.True(t, middleware.GRPCMayPerform(ctx, "api:read", "mrn:auth:acme::api/x"))
+	assert.Equal(t, "api:read", asked[len(asked)-1].Action)
+	assert.False(t, middleware.GRPCMayPerform(ctx, "api:delete", "mrn:auth:acme::api/x"))
+	assert.False(t, middleware.GRPCMayPerform(context.Background(), "api:read", "mrn:auth:acme::api/x"), "no authorizer, no answer")
+
+	user := middleware.WithAuthContextValue(ctx, &authctx.AuthContext{User: &authctx.AuthUser{}})
+	assert.False(t, middleware.GRPCMayPerform(user, "api:read", "mrn:auth:acme::api/x"), "the delegating user does not hold api:read")
+
+	unavailable := &Application{AuthorizationService: unavailableAuthz{}}
+	assert.Equal(t, codes.Unavailable, status.Code(grpcCallAuthorizer(unavailable, claims, "api:create").ActionOn(context.Background(), "api:read", "x")))
+}
+
+type unavailableAuthz struct {
+	iam.ServiceAuthorizationService
+}
+
+func (unavailableAuthz) Authorize(context.Context, iam.AuthzRequest) iam.Decision {
+	return iam.Decision{Unavailable: true}
 }

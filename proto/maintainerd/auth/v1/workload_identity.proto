@@ -84,6 +84,12 @@ message CreateWorkloadIdentityFederationRequest {
   repeated string allowed_scopes = 9;
   map<string, string> attribute_mapping = 10;
   optional bool is_active = 11;
+
+  // request_id makes a retry safe (AIP-155, ECO-037): a UUID the caller picks
+  // once per intended create. A repeat by the same principal within 24 hours
+  // returns the first response and creates nothing; a repeat with a different
+  // request body is InvalidArgument. Empty disables the replay.
+  string request_id = 12;
 }
 
 message CreateWorkloadIdentityFederationResponse {

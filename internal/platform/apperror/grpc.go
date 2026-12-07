@@ -22,10 +22,12 @@ func ToGRPCError(err error) error {
 
 	code, message, reason := classifyGRPCError(err)
 	st := status.New(code, message)
-	stWithDetails, detailsErr := st.WithDetails(&errdetails.ErrorInfo{
-		Reason: reason,
-		Domain: grpcErrorDomain,
-	})
+	info := &errdetails.ErrorInfo{Reason: reason, Domain: grpcErrorDomain}
+	var conflictErr *ConflictError
+	if errors.As(err, &conflictErr) && conflictErr.ExistingID != "" {
+		info.Metadata = map[string]string{"existing_id": conflictErr.ExistingID}
+	}
+	stWithDetails, detailsErr := st.WithDetails(info)
 	if detailsErr == nil {
 		st = stWithDetails
 	}

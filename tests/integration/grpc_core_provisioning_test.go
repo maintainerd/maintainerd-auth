@@ -8,12 +8,15 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"google.golang.org/genproto/googleapis/rpc/errdetails"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/types/known/structpb"
 	"gorm.io/gorm"
 
 	"github.com/maintainerd/maintainerd-auth/internal/app"
@@ -125,5 +128,84 @@ func TestCoreContract_InviteTenantOwner(t *testing.T) {
 		cache.New(env.Redis).InvalidatePolicySets(context.Background())
 		_, err := tenants.InviteTenantOwner(c.control, &authv1.InviteTenantOwnerRequest{TenantId: acmeUUID, Email: "third@acme.test"})
 		assert.Equal(t, codes.PermissionDenied, status.Code(err), "%v", err)
+	})
+}
+
+// TestCoreContract_IdempotentProvisioning (ECO-037, TST-029 step 4): core's
+// first-party app registration, run twice with the same request ids (the
+// second run is a retry after lost responses), converges on one set of
+// objects. Without a request id, AlreadyExists names the existing API.
+func TestCoreContract_IdempotentProvisioning(t *testing.T) {
+	c := newControlPlane(t)
+	ctx, root := c.control, c.rootUUID
+	services := authv1.NewServiceServiceClient(c.conn)
+	apis := authv1.NewAPIServiceClient(c.conn)
+	perms := authv1.NewPermissionServiceClient(c.conn)
+	roles := authv1.NewRoleServiceClient(c.conn)
+	clients := authv1.NewClientServiceClient(c.conn)
+	tenants := authv1.NewTenantServiceClient(c.conn)
+	ids := map[string]string{}
+	for _, k := range []string{"tenant", "service", "api", "permission", "role", "client"} {
+		ids[k] = uuid.NewString()
+	}
+
+	register := func(t *testing.T) []string {
+		t.Helper()
+		tenant, err := tenants.CreateTenant(ctx, &authv1.TenantServiceCreateTenantRequest{Name: "acme", DisplayName: "Acme", Description: "A customer tenant", RequestId: ids["tenant"]})
+		require.NoError(t, err)
+		svc, err := services.CreateService(ctx, &authv1.CreateServiceRequest{TenantId: root, Name: "storage", DisplayName: "Storage", Description: "Object storage",
+			Version: "v1", Status: "active", RequestId: ids["service"]})
+		require.NoError(t, err)
+		api, err := apis.CreateAPI(ctx, &authv1.CreateAPIRequest{TenantId: root, ServiceId: svc.GetService().GetServiceId(), Name: "storage-api", DisplayName: "Storage API",
+			Description: "Storage API", Identifier: "https://storage.platform.example/api", Status: "active", RequestId: ids["api"]})
+		require.NoError(t, err)
+		perm, err := perms.CreatePermission(ctx, &authv1.CreatePermissionRequest{TenantId: root, ApiId: api.GetApi().GetApiId(), Name: "storage:object:read",
+			Description: "Read objects", Status: "active", RequestId: ids["permission"]})
+		require.NoError(t, err)
+		role, err := roles.CreateRole(ctx, &authv1.CreateRoleRequest{TenantId: root, Name: "storage-reader", Description: "Reads storage", Status: "active", RequestId: ids["role"]})
+		require.NoError(t, err)
+		cfg, err := structpb.NewStruct(map[string]any{"grant_types": []any{"client_credentials"}, "allowed_scopes": []any{"storage:object:read"},
+			"token_endpoint_auth_method": "client_secret_basic"})
+		require.NoError(t, err)
+		svcID := svc.GetService().GetServiceId()
+		cl, err := clients.CreateClient(ctx, &authv1.CreateClientRequest{TenantId: root, Name: "storage-backend", DisplayName: "Storage backend", ClientType: "m2m",
+			Domain: "storage.platform.example", Status: "active", ServiceId: &svcID, Config: cfg, RequestId: ids["client"]})
+		require.NoError(t, err)
+		return []string{tenant.GetTenant().GetTenantId(), svcID, api.GetApi().GetApiId(), perm.GetPermission().GetPermissionId(),
+			role.GetRole().GetRoleId(), cl.GetClient().GetClientId(), cl.GetCredentials().GetClientSecret()}
+	}
+	counts := func() []int64 {
+		var out []int64
+		for _, table := range []string{"tenants", "services", "apis", "permissions", "roles", "clients"} {
+			out = append(out, c.count(t, `SELECT count(*) FROM `+table+` WHERE deleted_at IS NULL`))
+		}
+		return out
+	}
+
+	first := register(t)
+	after := counts()
+	again := register(t)
+	assert.Equal(t, first[:6], again[:6], "the retry returns the objects the first run created")
+	assert.Equal(t, after, counts(), "the retry creates nothing")
+	assert.NotEmpty(t, first[6], "the first CreateClient answer carries the secret")
+	assert.Empty(t, again[6], "a replayed CreateClient never carries a secret")
+
+	t.Run("the same request id with another body is refused", func(t *testing.T) {
+		_, err := services.CreateService(ctx, &authv1.CreateServiceRequest{TenantId: root, Name: "drive", DisplayName: "Drive", Description: "Drive backend",
+			Version: "v1", Status: "active", RequestId: ids["service"]})
+		assert.Equal(t, codes.InvalidArgument, status.Code(err), "%v", err)
+		assert.Equal(t, after, counts())
+	})
+	t.Run("without a request id, AlreadyExists names the existing API", func(t *testing.T) {
+		_, err := apis.CreateAPI(ctx, &authv1.CreateAPIRequest{TenantId: root, ServiceId: first[1], Name: "storage-api", DisplayName: "Storage API",
+			Description: "Storage API", Identifier: "https://storage.platform.example/api", Status: "active"})
+		require.Equal(t, codes.AlreadyExists, status.Code(err), "%v", err)
+		var existing string
+		for _, d := range status.Convert(err).Details() {
+			if info, ok := d.(*errdetails.ErrorInfo); ok {
+				existing = info.GetMetadata()["existing_id"]
+			}
+		}
+		assert.Equal(t, first[2], existing)
 	})
 }

@@ -168,7 +168,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [04-tenancy-clients-setup](04-tenancy-clients-setup/README.md) | 0 | 5 | 13 | 8 | 26 | 26/26 | 0 |
 | [05-iam-pdp-grpc-federation](05-iam-pdp-grpc-federation/README.md) | 1 | 9 | 17 | 7 | 34 | 28/34 | 0 |
 | [06-idp-users-privacy](06-idp-users-privacy/README.md) | 1 | 5 | 16 | 7 | 29 | 27/29 | 8 |
-| [07-platform-infra](07-platform-infra/README.md) | 0 | 3 | 19 | 16 | 38 | 34/38 | 2 |
+| [07-platform-infra](07-platform-infra/README.md) | 0 | 3 | 19 | 16 | 38 | 36/38 | 2 |
 | [08-ecosystem-sdk-integration](08-ecosystem-sdk-integration/README.md) | 0 | 7 | 20 | 8 | 35 | 23/35 | 5 |
 | [09-data-models-performance](09-data-models-performance/README.md) | 1 | 9 | 8 | 6 | 24 | 19/24 | 0 |
 | [10-architecture-consistency](10-architecture-consistency/README.md) | 0 | 7 | 11 | 4 | 22 | 3/22 | 0 |
@@ -176,7 +176,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 5 | 7 | 7/7 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 12 | 7 | 22 | 22/22 | 0 |
 | [14-frontend](14-frontend/README.md) | 0 | 7 | 37 | 18 | 62 | 50/62 | 0 |
-| **Total** | **16** | **81** | **200** | **104** | **401** | **331/401** | **27** |
+| **Total** | **16** | **81** | **200** | **104** | **401** | **334/401** | **27** |
 
 ### All tickets (most severe first)
 
@@ -430,8 +430,8 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [PLT-030](07-platform-infra/PLT-030-rest-request-dtos-skip-the-validate-step.md) | 07-platform-infra | 🟡 Medium | Best practice | About 30 REST request bodies skip the DTO `Validate()` step, and email/phone rules exist in several different forms | Confirmed |
 | ✅ Done | [PLT-035](07-platform-infra/PLT-035-retention-and-partition-jobs-run-on-every-replica.md) | 07-platform-infra | 🟡 Medium | Bug | Retention and partition jobs run on every replica without a lock, so horizontal scaling multiplies concurrent deletes and DDL | Confirmed |
 | ✅ Done | [PLT-036](07-platform-infra/PLT-036-probes-unbounded-and-grpc-health-flips-late.md) | 07-platform-infra | 🟡 Medium | Bug | Readiness probes have no timeout of their own, gRPC health flips to NOT_SERVING only after HTTP has drained, and HTTP servers have no ReadHeaderTimeout | Confirmed |
-| ⬜ Todo | [PLT-037](07-platform-infra/PLT-037-no-zero-downtime-upgrade-path.md) | 07-platform-infra | 🟡 Medium | Design change | There is no zero-downtime upgrade path: migrations run at boot on every replica, there is no migrate command, and no expand/contract rule exists for after v0.2.0 | Confirmed |
-| ⬜ Todo | [PLT-038](07-platform-infra/PLT-038-no-tested-backup-and-restore.md) | 07-platform-infra | 🟡 Medium | Best practice | Backup and restore are three lines of runbook text: no point-in-time recovery guidance, no tooling and no tested restore drill | Confirmed |
+| 🟨 Partial | [PLT-037](07-platform-infra/PLT-037-no-zero-downtime-upgrade-path.md) | 07-platform-infra | 🟡 Medium | Design change | There is no zero-downtime upgrade path: migrations run at boot on every replica, there is no migrate command, and no expand/contract rule exists for after v0.2.0 | Confirmed |
+| ✅ Done | [PLT-038](07-platform-infra/PLT-038-no-tested-backup-and-restore.md) | 07-platform-infra | 🟡 Medium | Best practice | Backup and restore are three lines of runbook text: no point-in-time recovery guidance, no tooling and no tested restore drill | Confirmed |
 | 🟨 Partial | [PLT-040](07-platform-infra/PLT-040-spa-origins-miss-hsts-and-nosniff-and-allow-any-https-image.md) | 07-platform-infra | 🟡 Medium | Security hardening | The console and identity origins send no HSTS in production, serve `/config.js` without `nosniff`, and their CSP allows images from any HTTPS origin and inline styles | Confirmed |
 | ✅ Done | [TEN-006](04-tenancy-clients-setup/TEN-006-system-client-redirect-uris-and-connections-are-editable.md) | 04-tenancy-clients-setup | 🟡 Medium | Security | The seeded system clients (the management console and hosted login) can have redirect URIs, CORS origins and IdP connections added or removed by any admin holding `client:uri:*` | Confirmed |
 | ✅ Done | [TEN-007](04-tenancy-clients-setup/TEN-007-grpc-updatetenant-bypasses-suspend-step-up-gate.md) | 04-tenancy-clients-setup | 🟡 Medium | Security | gRPC `UpdateTenant` accepts a `status` change without the step-up gate that `SetTenantStatus` requires, so an M2M credential can suspend any tenant, including the system tenant | Confirmed |
@@ -577,7 +577,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [PLT-031](07-platform-infra/PLT-031-public-port-probes-rate-limited-and-disclose-dependency-state.md) | 07-platform-infra | ⚪ Low | Best practice | Public-port health probes run behind the IP rate limiter, and `/ready` tells the internet the DB/Redis state and exact version | Confirmed |
 | ✅ Done | [PLT-032](07-platform-infra/PLT-032-credential-json-responses-lack-cache-control-no-store.md) | 07-platform-infra | ⚪ Low | Best practice | Login, register, magic-link, MFA and refresh JSON responses carry credentials without `Cache-Control: no-store` | Confirmed |
 | ✅ Done | [PLT-033](07-platform-infra/PLT-033-dev-stack-publishes-datastores-on-all-host-interfaces.md) | 07-platform-infra | ⚪ Low | Best practice | The dev compose stack publishes Postgres, Redis, RabbitMQ and gRPC on every host interface with a fixed shared password | Confirmed |
-| ⬜ Todo | [PLT-039](07-platform-infra/PLT-039-signing-key-rotation-is-manual-only.md) | 07-platform-infra | ⚪ Low | Best practice | Signing-key rotation is manual only: no schedule, no command, and the overlap period the runbook promises is not enforced in code | Likely |
+| ✅ Done | [PLT-039](07-platform-infra/PLT-039-signing-key-rotation-is-manual-only.md) | 07-platform-infra | ⚪ Low | Best practice | Signing-key rotation is manual only: no schedule, no command, and the overlap period the runbook promises is not enforced in code | Likely |
 | ✅ Done | [PLT-041](07-platform-infra/PLT-041-nul-byte-in-a-query-filter-answers-500.md) | 07-platform-infra | ⚪ Low | Input validation | A NUL byte in a list filter reaches Postgres and the API answers 500 instead of 400 | Confirmed |
 | ✅ Done | [TEN-018](04-tenancy-clients-setup/TEN-018-profile-picture-readable-across-tenants.md) | 04-tenancy-clients-setup | ⚪ Low | Security | An admin with `user:read` in any tenant can fetch any other tenant's profile pictures by profile UUID | Confirmed |
 | ✅ Done | [TEN-019](04-tenancy-clients-setup/TEN-019-removing-a-member-leaves-their-tenant-account-active.md) | 04-tenancy-clients-setup | ⚪ Low | Bug | Removing a tenant member deletes only the membership row; the person's copied account in that tenant (password, identity, any roles granted there) keeps working | Confirmed |

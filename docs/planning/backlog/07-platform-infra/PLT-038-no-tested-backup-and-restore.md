@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Best practice |
 | Severity | Medium |
 | Confidence | Confirmed (docs read) |
@@ -38,3 +38,10 @@ Operations docs were written for a single standalone deployment.
 
 ## Related
 PLT-017, PLT-034. ADR-0006 §3.
+
+## Fix 2026-12-07
+- `docs/operations/backup-and-restore.md`: the restore unit (Postgres plus `APP_ENCRYPTION_KEY`, `APP_ENCRYPTION_KEYS_PREVIOUS`, `HMAC_SECRET_KEY` and the env JWT key), why Redis needs no backup (and the logout-denylist caveat until PLT-034), RPO 5 min / RTO 1 h, PITR (managed providers, or pgBackRest/WAL-G with `archive_timeout = 60`) plus an encrypted daily `pg_dump`, an eight-step restore runbook (stop writes, restore into a new database, restore the keys of that time, `auth migrate`, one replica with `MIGRATE_ON_BOOT=false`, checks, serve, what the restore point lost, including revocations), and the drill. The runbook's Backups and Database failure sections point to it.
+- Drill: `scripts/restore-drill.sh` with `scripts/restore_drill.py` (stdlib only). It boots auth on an empty database, runs setup, signs the admin in, enrols TOTP, steps up and rotates the signing key; `pg_dump`s the live database; restores it into a fresh one; runs `auth migrate`; boots auth with `MIGRATE_ON_BOOT=false` and an empty Redis; and passes only when the admin signs in (password + TOTP) with a token from the rotated key and every pre-dump token verifies (RS256, checked in Python) against the restored JWKS, and the server accepts the pre-dump step-up token.
+- CI: `Restore drill` job in `.github/workflows/nightly.yml` (Postgres 17 and Redis 7 services; the client tools run from the `postgres:17-alpine` image).
+- Run on 2026-12-07 locally (Postgres 16, Redis 7): passed. With a different `APP_ENCRYPTION_KEY` on the restored side it failed at the TOTP step, as intended. Recorded in `soc-compliance.md` (review record and the DR-test row).
+- Not covered by the drill: a PITR restore, which depends on the provider; the doc asks for a yearly rehearsal.

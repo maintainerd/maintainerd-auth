@@ -505,13 +505,9 @@ func authorizeInstanceRole(method string) error {
 // bootstrap credential. When no credential is configured the whole gRPC setup
 // surface is disabled (standalone instances bootstrap via the REST wizard).
 //
-// Authorization is delegated to BootstrapCredentialService, which holds the
-// credential's state in the DATABASE. A constant-time compare against the env
-// var alone answers "is this the right secret", never "has it already been
-// spent" — so the credential stayed valid forever, and single-use was a property
-// only the setup service's own ensureSetupOpen check approximated. Delegating
-// here makes it the credential's property: spent means spent, across restarts
-// and across every replica sharing the database.
+// This only answers "is this the right secret" (a constant-time compare).
+// Single use is the setup service's: ensureSetupOpen refuses every mutating
+// call once the system tenant is active or SETUP_WINDOW_TTL has passed.
 //
 // The rate limit still applies before the credential is examined, so a guessing
 // attack is throttled whatever the store says.

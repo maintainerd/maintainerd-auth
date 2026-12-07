@@ -2,6 +2,8 @@ package setup
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -48,6 +50,11 @@ type EnsureControlClientRequestDTO struct {
 	JWKS        string
 	JWKSUri     string
 	Audience    string
+	// BoundCertThumbprint names the certificate to bind instead of the
+	// caller's own (ECO-039). PeerCertThumbprint is the caller's verified
+	// client certificate, filled by the transport, never by the request.
+	BoundCertThumbprint string
+	PeerCertThumbprint  string
 }
 
 type EnsureControlClientResponseDTO struct {
@@ -56,6 +63,7 @@ type EnsureControlClientResponseDTO struct {
 	TokenEndpointAuthMethod string
 	ServiceUUID             string
 	AlreadyExisted          bool
+	BoundCertThumbprint     string
 }
 
 // EnsureControlClient creates (or returns) the orchestrator's machine client.
@@ -105,6 +113,10 @@ func (s *setupService) EnsureControlClient(ctx context.Context, req EnsureContro
 		// HTTP it is whatever the network says it is.
 		return nil, apperror.NewValidation("jwks_uri must be https")
 	}
+	boundCert, err := controlClientCertBinding(req)
+	if err != nil {
+		return nil, err
+	}
 
 	sysTenant, err := s.tenantRepo.FindSystem(ctx)
 	if err != nil {
@@ -138,6 +150,9 @@ func (s *setupService) EnsureControlClient(ctx context.Context, req EnsureContro
 				TokenEndpointAuthMethod: existing.TokenEndpointAuthMethod,
 				ServiceUUID:             boundSvc.ServiceUUID.String(),
 				AlreadyExisted:          true,
+				// The binding is never rewritten here: bootstrap credentials must
+				// not be a way to move core's control token to another certificate.
+				BoundCertThumbprint: derefStr(existing.MTLSBoundCertThumbprint),
 			}
 			return nil
 		}
@@ -165,6 +180,7 @@ func (s *setupService) EnsureControlClient(ctx context.Context, req EnsureContro
 			Status:                  shared.StatusActive,
 			IsSystem:                true,
 			RequireConsent:          boolPtr(false),
+			MTLSBoundCertThumbprint: ptr.PtrOrNil(boundCert),
 			CreatedAt:               time.Now(),
 			UpdatedAt:               time.Now(),
 		}
@@ -187,6 +203,7 @@ func (s *setupService) EnsureControlClient(ctx context.Context, req EnsureContro
 			ClientID:                identifier,
 			TokenEndpointAuthMethod: created.TokenEndpointAuthMethod,
 			ServiceUUID:             boundSvc.ServiceUUID.String(),
+			BoundCertThumbprint:     boundCert,
 		}
 		return nil
 	})
@@ -194,6 +211,21 @@ func (s *setupService) EnsureControlClient(ctx context.Context, req EnsureContro
 		return nil, err
 	}
 	return &out, nil
+}
+
+// controlClientCertBinding is the RFC 8705 thumbprint the control client's
+// tokens are bound to (ECO-039): the one the request names, else the verified
+// certificate the bootstrap call arrived with. The control plane forces mTLS,
+// so only an in-process caller has no certificate; its client stays unbound.
+func controlClientCertBinding(req EnsureControlClientRequestDTO) (string, error) {
+	named := strings.TrimSpace(req.BoundCertThumbprint)
+	if named == "" {
+		return req.PeerCertThumbprint, nil
+	}
+	if raw, err := base64.RawURLEncoding.DecodeString(named); err != nil || len(raw) != sha256.Size {
+		return "", apperror.NewValidation("bound_cert_thumbprint must be the base64url-encoded SHA-256 thumbprint of the certificate (43 characters)")
+	}
+	return named, nil
 }
 
 // EnsureResourceAPIPermissionDTO is one permission an orchestrator's API defines.

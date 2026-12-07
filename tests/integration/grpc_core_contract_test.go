@@ -4,8 +4,11 @@ package integration_test
 
 import (
 	"context"
+	"crypto/tls"
+	"crypto/x509"
 	"encoding/json"
 	"fmt"
+	"net"
 	"os"
 	"regexp"
 	"strings"
@@ -16,6 +19,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/emptypb"
@@ -418,3 +422,94 @@ func TestCoreContract_UseCases(t *testing.T) {
 }
 
 func ptrTo[T any](v T) *T { return &v }
+
+// TestCoreContract_ControlClientIsCertificateBound (ECO-039): bootstrapped over
+// mutual TLS, core's control client is bound to the certificate the bootstrap
+// call presented, so its token is refused on a connection with another
+// certificate from the same CA. A thumbprint named in the request binds that
+// certificate instead, and a re-run never moves an existing binding.
+func TestCoreContract_ControlClientIsCertificateBound(t *testing.T) {
+	db := freshDatabase(t)
+	a, err := app.NewApp(context.Background(), db, env.Redis)
+	require.NoError(t, err)
+	prevToken := config.SetupBootstrapToken
+	config.SetupBootstrapToken = "eco039-bootstrap-" + fmt.Sprint(time.Now().UnixNano())
+	t.Cleanup(func() { config.SetupBootstrapToken = prevToken })
+	asSystemControlPlane(t)
+
+	ca := newTestCA(t, "deployment CA")
+	core, other, next := ca.issue(t, "core", false), ca.issue(t, "another workload", false), ca.issue(t, "core-next", false)
+	pool := x509.NewCertPool()
+	pool.AddCert(ca.cert)
+	lis, err := net.Listen("tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+	s := server.NewTestGRPCServer(a.ServerApplication(), grpc.Creds(credentials.NewTLS(&tls.Config{
+		Certificates: []tls.Certificate{ca.issue(t, "auth", true)}, ClientCAs: pool, ClientAuth: tls.RequireAndVerifyClientCert, MinVersion: tls.VersionTLS12,
+	})))
+	go func() { _ = s.Serve(lis) }()
+	t.Cleanup(s.Stop)
+	dial := func(t *testing.T, cert tls.Certificate) *grpc.ClientConn {
+		t.Helper()
+		conn, err := grpc.NewClient(lis.Addr().String(), grpc.WithTransportCredentials(credentials.NewTLS(&tls.Config{
+			RootCAs: pool, Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS12,
+		})))
+		require.NoError(t, err)
+		t.Cleanup(func() { _ = conn.Close() })
+		return conn
+	}
+
+	setup := metadata.AppendToOutgoingContext(context.Background(), "x-setup-token", config.SetupBootstrapToken)
+	sc := authv1.NewSetupServiceClient(dial(t, core))
+	tenant, err := sc.CreateTenant(setup, &authv1.CreateTenantRequest{Name: "maintainerd", DisplayName: "Maintainerd"})
+	require.NoError(t, err)
+	_, err = sc.RegisterControlService(setup, &authv1.RegisterControlServiceRequest{Name: "core", DisplayName: "Maintainerd Core", Version: "v1"})
+	require.NoError(t, err)
+	cc, err := sc.EnsureControlClient(setup, &authv1.EnsureControlClientRequest{Name: "core-control", ServiceName: "core", Jwks: publicJWKS(t)})
+	require.NoError(t, err)
+	assert.Equal(t, certThumbprint(core), cc.GetBoundCertThumbprint(), "bound to the bootstrap caller's certificate")
+	stored := func(clientID string) string {
+		var tp string
+		require.NoError(t, db.Raw(`SELECT coalesce(mtls_bound_cert_thumbprint, '') FROM clients WHERE identifier = ?`, clientID).Scan(&tp).Error)
+		return tp
+	}
+	assert.Equal(t, certThumbprint(core), stored(cc.GetOauthClientId()))
+
+	t.Run("a re-run never moves the binding", func(t *testing.T) {
+		again, err := sc.EnsureControlClient(setup, &authv1.EnsureControlClientRequest{Name: "core-control", ServiceName: "core", Jwks: publicJWKS(t),
+			BoundCertThumbprint: certThumbprint(next)})
+		require.NoError(t, err)
+		assert.True(t, again.GetAlreadyExisted())
+		assert.Equal(t, certThumbprint(core), again.GetBoundCertThumbprint())
+		assert.Equal(t, certThumbprint(core), stored(cc.GetOauthClientId()))
+	})
+	t.Run("a named certificate binds that certificate", func(t *testing.T) {
+		named, err := sc.EnsureControlClient(setup, &authv1.EnsureControlClientRequest{Name: "core-control-next", ServiceName: "core", Jwks: publicJWKS(t),
+			BoundCertThumbprint: certThumbprint(next)})
+		require.NoError(t, err)
+		assert.Equal(t, certThumbprint(next), stored(named.GetOauthClientId()))
+		_, err = sc.EnsureControlClient(setup, &authv1.EnsureControlClientRequest{Name: "core-control-bad", ServiceName: "core", Jwks: publicJWKS(t),
+			BoundCertThumbprint: "not-a-thumbprint"})
+		assert.Equal(t, codes.InvalidArgument, status.Code(err), "%v", err)
+	})
+
+	_, err = sc.CreateAdmin(setup, &authv1.CreateAdminRequest{Username: "operator", Email: "operator@integration.test", Password: "Integration-Harness-Pass-9!"})
+	require.NoError(t, err)
+	tok, err := jwt.GenerateAccessTokenWithOptions(cc.GetOauthClientId(), "", config.AppPublicHostname, cc.GetOauthClientId(), cc.GetOauthClientId(), "grpc",
+		&jwt.AccessTokenOptions{Service: "core", SubjectType: "service", TenantUUID: tenant.GetTenantId()})
+	require.NoError(t, err)
+	list := func(t *testing.T, cert tls.Certificate) error {
+		t.Helper()
+		ctx, cancel := context.WithTimeout(withBearer(context.Background(), tok), 10*time.Second)
+		defer cancel()
+		_, err := authv1.NewTenantServiceClient(dial(t, cert)).ListTenants(ctx, &authv1.ListTenantsRequest{})
+		return err
+	}
+	t.Run("the control token on core's certificate", func(t *testing.T) {
+		require.NoError(t, list(t, core))
+	})
+	t.Run("the control token on another certificate of the same CA", func(t *testing.T) {
+		err := list(t, other)
+		assert.Equal(t, codes.Unauthenticated, status.Code(err), "%v", err)
+		assert.ErrorContains(t, err, "different client certificate")
+	})
+}

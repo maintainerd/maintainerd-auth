@@ -57,7 +57,7 @@ Unit suite re-run once: all packages pass; per-package coverage unchanged. Guard
 | 🟨 Partial | [TST-023](TST-023-ci-gates-and-honest-tiers.md) | 🟡 Medium | CI gate | CI does not run integration or e2e, has no per-package coverage gate, and Codecov ignores the router authz wiring | — |
 | 🟨 Partial | [TST-024](TST-024-dast-zap-and-sast-rules.md) | 🟡 Medium | CI gate | No DAST; SAST has no project-specific rules and golangci-lint enables only govet and staticcheck | — |
 | ✅ Done | [TST-025](TST-025-at-rest-encryption-and-log-redaction.md) | 🟡 Medium | Test gap | At-rest encryption and log-redaction invariants are only unit-tested; no raw-row or flow-level log capture proof | — |
-| 🟨 Partial | [TST-029](TST-029-core-contract-not-pinned-by-tests.md) | 🟡 Medium | Test gap | No test pins the core contract as documented: each use case with its minimum grant, everything else denied, and the examples in core.md | Confirmed |
+| ✅ Done | [TST-029](TST-029-core-contract-not-pinned-by-tests.md) | 🟡 Medium | Test gap | No test pins the core contract as documented: each use case with its minimum grant, everything else denied, and the examples in core.md | Confirmed |
 | 🟨 Partial | [TST-026](TST-026-load-suite-oauth-and-pdp.md) | ⚪ Low | Test harness | The k6 load script does not exercise OAuth or the PDP, treats 401 as success, and is not in CI | — |
 | ✅ Done | [TST-027](TST-027-test-hygiene-clock-skips-flakes.md) | ⚪ Low | Test quality | Test hygiene: wall-clock dependence, a permanent skip, a timing-flaky test, conditional and status-only assertions | — |
 <!-- index:end -->

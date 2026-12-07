@@ -172,11 +172,11 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [08-ecosystem-sdk-integration](08-ecosystem-sdk-integration/README.md) | 0 | 7 | 20 | 8 | 35 | 22/35 | 5 |
 | [09-data-models-performance](09-data-models-performance/README.md) | 1 | 8 | 6 | 6 | 21 | 19/21 | 0 |
 | [10-architecture-consistency](10-architecture-consistency/README.md) | 0 | 7 | 11 | 4 | 22 | 3/22 | 0 |
-| [11-testing](11-testing/README.md) | 10 | 8 | 9 | 2 | 29 | 22/29 | 0 |
+| [11-testing](11-testing/README.md) | 10 | 8 | 9 | 2 | 29 | 23/29 | 0 |
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 5 | 7 | 7/7 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 12 | 7 | 22 | 22/22 | 0 |
 | [14-frontend](14-frontend/README.md) | 0 | 7 | 30 | 14 | 51 | 50/51 | 0 |
-| **Total** | **16** | **80** | **185** | **98** | **379** | **325/379** | **27** |
+| **Total** | **16** | **80** | **185** | **98** | **379** | **326/379** | **27** |
 
 ### All tickets (most severe first)
 
@@ -457,7 +457,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | 🟨 Partial | [TST-023](11-testing/TST-023-ci-gates-and-honest-tiers.md) | 11-testing | 🟡 Medium | CI gate | CI does not run integration or e2e, has no per-package coverage gate, and Codecov ignores the router authz wiring | — |
 | 🟨 Partial | [TST-024](11-testing/TST-024-dast-zap-and-sast-rules.md) | 11-testing | 🟡 Medium | CI gate | No DAST; SAST has no project-specific rules and golangci-lint enables only govet and staticcheck | — |
 | ✅ Done | [TST-025](11-testing/TST-025-at-rest-encryption-and-log-redaction.md) | 11-testing | 🟡 Medium | Test gap | At-rest encryption and log-redaction invariants are only unit-tested; no raw-row or flow-level log capture proof | — |
-| 🟨 Partial | [TST-029](11-testing/TST-029-core-contract-not-pinned-by-tests.md) | 11-testing | 🟡 Medium | Test gap | No test pins the core contract as documented: each use case with its minimum grant, everything else denied, and the examples in core.md | Confirmed |
+| ✅ Done | [TST-029](11-testing/TST-029-core-contract-not-pinned-by-tests.md) | 11-testing | 🟡 Medium | Test gap | No test pins the core contract as documented: each use case with its minimum grant, everything else denied, and the examples in core.md | Confirmed |
 | ✅ Done | [UIX-004](14-frontend/UIX-004-one-error-model-codes-404-vs-403-and-limits.md) | 14-frontend | 🟡 Medium | Bug | The console branches on one backend error code; 403, 5xx and the new codes all read as "not found" or a generic toast | Confirmed |
 | ✅ Done | [UIX-005](14-frontend/UIX-005-suspended-tenant-and-oauth-callback-errors-have-no-screen.md) | 14-frontend | 🟡 Medium | Bug | A suspended or unavailable tenant and OAuth callback errors have no screen: admins bounce through SSO or land on "No access" | Confirmed |
 | ✅ Done | [UIX-006](14-frontend/UIX-006-signing-key-lifecycle-has-no-console-page.md) | 14-frontend | 🟡 Medium | Feature gap | The signing-key lifecycle (list, rotate, retire, mark compromised) has no console page | Confirmed |

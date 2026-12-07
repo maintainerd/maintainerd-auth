@@ -61,6 +61,7 @@ var coreContract = []coreUseCase{
 	}},
 	{"create a customer tenant", coreControl, map[string]string{"TenantService/CreateTenant": "tenant:create"}},
 	{"read tenants", coreControl, map[string]string{"TenantService/GetTenant": "tenant:read", "TenantService/ListTenants": "tenant:read"}},
+	{"hand a tenant to its owner (ECO-038)", coreControl, map[string]string{"TenantService/InviteTenantOwner": "tenant:owner:invite"}},
 	{"tenant operational settings", coreControl, map[string]string{
 		"TenantSettingService/GetRateLimitConfig": "tenant-setting:read", "TenantSettingService/UpdateRateLimitConfig": "tenant-setting:update",
 		"TenantSettingService/GetMaintenanceConfig": "tenant-setting:read", "TenantSettingService/UpdateMaintenanceConfig": "tenant-setting:update",

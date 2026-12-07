@@ -97,37 +97,3 @@ func TestIdpAdapters_JoinTheTransactionInCtx(t *testing.T) {
 		})
 	}
 }
-
-// The redeem-time grant cap reads the flow's roles and each role's permissions
-// on the registration's transaction, and drops a role with an elevated one.
-func TestAuthnRegistrationFlowRoleAdapter_GrantableRolesJoinTheTransaction(t *testing.T) {
-	db, mock, done := newIdentityAdapterDB(t)
-	defer done()
-	mock.ExpectBegin()
-	mock.ExpectQuery(`SELECT r.role_id AS role_id, r.name AS name FROM registration_flow_roles AS rfr`).
-		WithArgs(int64(3), int64(1), "active").
-		WillReturnRows(sqlmock.NewRows([]string{"role_id", "name"}).AddRow(int64(7), "member").AddRow(int64(8), "admin"))
-	mock.ExpectQuery(`SELECT "p"."name" FROM role_permissions AS rp`).
-		WithArgs(int64(7)).
-		WillReturnRows(sqlmock.NewRows([]string{"name"}).AddRow("account:profile:self"))
-	mock.ExpectQuery(`SELECT "p"."name" FROM role_permissions AS rp`).
-		WithArgs(int64(8)).
-		WillReturnRows(sqlmock.NewRows([]string{"name"}).AddRow("user:delete"))
-	mock.ExpectCommit()
-
-	var ids []int64
-	err := database.RunInTx(context.Background(), db, func(ctx context.Context) error {
-		var err error
-		ids, err = newAuthnRegistrationFlowRoleRepoAdapter(db, nil).FindGrantableRoleIDsByRegistrationFlowID(ctx, 3, 1)
-		return err
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(ids) != 1 || ids[0] != 7 {
-		t.Fatalf("ids = %v, want [7]", ids)
-	}
-	if err := mock.ExpectationsWereMet(); err != nil {
-		t.Fatal(err)
-	}
-}

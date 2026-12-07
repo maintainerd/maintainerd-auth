@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (row 2 done: the machine-client permission SQL moved to the client domain; shadow repos, gRPC authz decision, platform security/email/sms policy, shared tier/resolver still open) |
+| Status | 🟨 Partial (row 2 done: the machine-client permission SQL moved to the client domain; the registration-flow grant cap moved from `internal/app` into authn; shadow repos, gRPC authz decision, platform security/email/sms policy, shared tier/resolver still open) |
 | Type | Architecture · Tech debt · Testability |
 | Severity | Medium |
 | Confidence | Confirmed |
@@ -97,3 +97,8 @@ Row 2 done (ADR-0005 unit C, part 13, branch `arc-c-client-sql`). `internal/app/
 
 Open: rows 3-9 and 14-17.
 
+## Fix 2026-12-06
+
+ADR-0005 unit C, part 19 (branch `arc-c-app-raw-sql`). The redeem-time registration-flow grant cap (same-tenant, active, non-system roles without a management-plane permission) was business logic and raw SQL in `internal/app/adapters_authn_invite.go`. It is now `authn.registerService.grantableRoleIDs`, reading the flow's roles from `idp.RegistrationFlowService.FlowRoleIDs` and the roles and their permissions from `iam.RoleService`; the adapter embeds those services and forwards nothing. `idpRegistrationFlowInviteCounter` and `idpRolePermissionNameReader` (raw SQL in `adapters_idp.go`) are deleted; the invite repository and the iam role service serve those ports. Test: `TestGrantableRoleIDs`.
+
+Open: rows 3-9 and 14-17.

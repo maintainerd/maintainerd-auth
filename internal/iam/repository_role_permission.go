@@ -17,6 +17,8 @@ type RolePermissionRepository interface {
 	FindAllByPermissionID(ctx context.Context, permissionID int64) ([]RolePermission, error)
 	RemoveByRoleAndPermission(ctx context.Context, roleID int64, permissionID int64) error
 	SetDefaultStatusByUUID(ctx context.Context, rolePermissionUUID uuid.UUID, isDefault bool) error
+	// FindPermissionNamesByRoleID lists the names of the role's live permissions.
+	FindPermissionNamesByRoleID(ctx context.Context, roleID int64) ([]string, error)
 }
 
 type rolePermissionRepository struct {
@@ -74,4 +76,13 @@ func (r *rolePermissionRepository) SetDefaultStatusByUUID(ctx context.Context, r
 	return r.Conn(ctx).Model(&RolePermission{}).
 		Where("role_permission_uuid = ?", rolePermissionUUID).
 		Update("is_default", isDefault).Error
+}
+
+func (r *rolePermissionRepository) FindPermissionNamesByRoleID(ctx context.Context, roleID int64) ([]string, error) {
+	var names []string
+	err := r.Conn(ctx).Model(&RolePermission{}).
+		Joins("JOIN permissions ON permissions.permission_id = role_permissions.permission_id").
+		Where("role_permissions.role_id = ? AND permissions.deleted_at IS NULL", roleID).
+		Pluck("permissions.name", &names).Error
+	return names, err
 }

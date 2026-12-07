@@ -361,10 +361,8 @@ func (s *registerService) assignRegistrationFlowRoles(ctx context.Context, userR
 		return nil
 	}
 	// Tenant comes from the flow itself, which the caller already verified against
-	// the resolved client's tenant. Roles that are cross-tenant, inactive, system
-	// or administrative are filtered out here — the authoritative grant cap.
-	roleIDs, err := s.registrationFlowRoleRepo.
-		FindGrantableRoleIDsByRegistrationFlowID(ctx, flow.RegistrationFlowID, flow.TenantID)
+	// the resolved client's tenant.
+	roleIDs, err := s.grantableRoleIDs(ctx, flow)
 	if err != nil {
 		return err
 	}
@@ -384,6 +382,47 @@ func (s *registerService) assignRegistrationFlowRoles(ctx context.Context, userR
 		}
 	}
 	return nil
+}
+
+// grantableRoleIDs is the AUTHORITATIVE redeem-time gate on what a
+// registration flow may grant: only the flow's roles that are same-tenant,
+// active, non-system, not soft-deleted, and carry no management-plane
+// permission.
+//
+// The cap is also applied when an admin attaches a role (idp
+// assertRolesGrantable), but that is a time-of-check test: a role's
+// permissions can change afterwards. This is the time-of-use test, so a role
+// that later gained an administrative permission stops being granted. Both use
+// shared.FirstElevatedPermission, so they cannot drift.
+func (s *registerService) grantableRoleIDs(ctx context.Context, flow *RegistrationFlow) ([]int64, error) {
+	flowRoleIDs, err := s.registrationFlowRoleRepo.FlowRoleIDs(ctx, flow.RegistrationFlowID)
+	if err != nil {
+		return nil, err
+	}
+	roles, err := s.registrationFlowRoleRepo.ActiveNonSystemRoles(ctx, flow.TenantID, flowRoleIDs)
+	if err != nil {
+		return nil, err
+	}
+	ids := make([]int64, 0, len(roles))
+	for _, role := range roles {
+		permNames, err := s.registrationFlowRoleRepo.PermissionNamesByRoleID(ctx, role.RoleID)
+		if err != nil {
+			return nil, err
+		}
+		if elevated := shared.FirstElevatedPermission(permNames); elevated != "" {
+			// Refuse silently rather than failing the registration: the user did
+			// nothing wrong, and a misconfigured flow must not become a signup
+			// outage. The omission is recorded so it is diagnosable.
+			slog.WarnContext(ctx, "registration flow role skipped: administrative permission",
+				"registration_flow_id", flow.RegistrationFlowID,
+				"role_id", role.RoleID,
+				"role", role.Name,
+				"permission", elevated)
+			continue
+		}
+		ids = append(ids, role.RoleID)
+	}
+	return ids, nil
 }
 
 // RegisterPublic registers new users for public-facing applications.  clientID

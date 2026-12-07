@@ -191,6 +191,14 @@ message EnsureControlClientRequest {
   // audience is the API identifier tokens for this client are minted for. Empty
   // means this instance's own management audience.
   string audience = 5;
+
+  // bound_cert_thumbprint is the RFC 8705 x5t#S256 thumbprint (unpadded
+  // base64url SHA-256 of the DER, 43 characters) of the certificate the control
+  // client's tokens are bound to (ECO-039). Empty binds them to the verified
+  // client certificate this bootstrap call arrived with, so a control token is
+  // refused on any other connection. Send it only to bind a certificate core
+  // is about to switch to. An existing client keeps its binding.
+  string bound_cert_thumbprint = 7;
 }
 
 message EnsureControlClientResponse {
@@ -199,6 +207,9 @@ message EnsureControlClientResponse {
   string token_endpoint_auth_method = 3;
   string service_id = 4;
   bool already_existed = 5;
+  // bound_cert_thumbprint is the certificate thumbprint the client's tokens
+  // are bound to; empty means they are not certificate-bound.
+  string bound_cert_thumbprint = 6;
 }
 
 // EnsureResourceAPI registers an API this instance protects on the orchestrator's

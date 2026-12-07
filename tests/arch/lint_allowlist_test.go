@@ -11,7 +11,7 @@ import (
 
 // lintAllowListSize is the number of allow-list entries (ARC-016 and TST-024
 // case 8) in .golangci.yml today. Lower it when an entry is deleted; never raise it.
-const lintAllowListSize = 657
+const lintAllowListSize = 656
 
 var (
 	ticketID   = regexp.MustCompile(`\b(ARC|DAT|TST)-\d{3}\b`)

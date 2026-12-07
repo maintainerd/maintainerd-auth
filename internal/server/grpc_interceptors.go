@@ -2,9 +2,7 @@ package server
 
 import (
 	"context"
-	"crypto/sha256"
 	"crypto/subtle"
-	"encoding/base64"
 	"log/slog"
 	"net"
 	"runtime/debug"
@@ -505,13 +503,9 @@ func authorizeInstanceRole(method string) error {
 // bootstrap credential. When no credential is configured the whole gRPC setup
 // surface is disabled (standalone instances bootstrap via the REST wizard).
 //
-// Authorization is delegated to BootstrapCredentialService, which holds the
-// credential's state in the DATABASE. A constant-time compare against the env
-// var alone answers "is this the right secret", never "has it already been
-// spent" — so the credential stayed valid forever, and single-use was a property
-// only the setup service's own ensureSetupOpen check approximated. Delegating
-// here makes it the credential's property: spent means spent, across restarts
-// and across every replica sharing the database.
+// This only answers "is this the right secret" (a constant-time compare).
+// Single use is the setup service's: ensureSetupOpen refuses every mutating
+// call once the system tenant is active or SETUP_WINDOW_TTL has passed.
 //
 // The rate limit still applies before the credential is examined, so a guessing
 // attack is throttled whatever the store says.
@@ -743,7 +737,7 @@ func enforceGRPCCertBinding(ctx context.Context, application *Application, clien
 		return nil
 	}
 
-	presented, ok := grpcPeerCertThumbprint(ctx)
+	presented, ok := grpcutil.PeerCertThumbprint(ctx)
 	if !ok {
 		// The token says it may only be used with a certificate and this
 		// connection presented none. Failing open here would make the binding
@@ -758,30 +752,4 @@ func enforceGRPCCertBinding(ctx context.Context, application *Application, clien
 			"this access token is bound to a different client certificate")
 	}
 	return nil
-}
-
-// grpcPeerCertThumbprint returns the base64url-encoded SHA-256 thumbprint of the
-// peer's verified leaf certificate, in the encoding RFC 8705 §3.1 defines for
-// the x5t#S256 confirmation value.
-//
-// It reads VerifiedChains, never PeerCertificates: the latter is whatever the
-// client sent, so using it would compare against a certificate nobody checked
-// was issued by this deployment's CA.
-func grpcPeerCertThumbprint(ctx context.Context) (string, bool) {
-	p, ok := peer.FromContext(ctx)
-	if !ok || p == nil {
-		return "", false
-	}
-	tlsInfo, ok := p.AuthInfo.(credentials.TLSInfo)
-	if !ok {
-		return "", false
-	}
-	for _, chain := range tlsInfo.State.VerifiedChains {
-		if len(chain) == 0 || chain[0] == nil {
-			continue
-		}
-		sum := sha256.Sum256(chain[0].Raw)
-		return base64.RawURLEncoding.EncodeToString(sum[:]), true
-	}
-	return "", false
 }

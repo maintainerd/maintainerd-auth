@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Docs |
 | Severity | Low |
 | Confidence | Confirmed (docs and code read side by side) |
@@ -45,3 +45,11 @@ Docs carry line citations and narratives that nothing checks.
 
 ## Related
 HYG-003, ECO-032. Contract: `docs/integration/core.md` §3.
+
+## Fix 2026-12-07
+- `docs/features/setup-and-bootstrap.md`: the gRPC section lists 9 bootstrap RPCs (no `CreateProfile`) and points at core.md §3 for the order, `CreateAdmin` last; the wrong 8-step order is gone. Line numbers are replaced by function and file names (the control-policy paragraph is left to IAM-028, which rewrites it).
+- `docs/features/grpc.md`: same for the bootstrap list and every moved line citation; port numbers kept.
+- `docs/features/iam-authorization.md`: the principal is the `svc` claim only; gRPC certificate binding (RFC 8705) is recorded as implemented; line citations dropped.
+- `docs/openapi.yaml`: `AuthzRequest` gains `principal_type` and `tenant_id`, `principal` is optional, and `AuthzDecision` gains `matched_statements` and `policy_version`, matching `iam.AuthzRequest` and `iam.Decision`; the policy-bundle description reads `svc` only.
+- Comments: `authorizeSetupBootstrap` no longer describes a `BootstrapCredentialService`, and `TenantGRPCHandler.CreateTenant` no longer mentions a ledger claim. No behaviour change.
+- Test: `TestCoreContract_DocsNameOnlyRealRPCs` (TST-029) fails when a feature doc, core.md or ADR-0006 names an RPC the proto does not declare; `TestCoreContract_BootstrapOrderIsDocumented` pins the documented order.

@@ -68,31 +68,45 @@ func grpcIdempotencyUnaryInterceptor(rdb *redis.Client) grpc.UnaryServerIntercep
 		if replay, done, err := grpcIdempotencyLookup(ctx, rdb, key, fingerprint, info.FullMethod); done {
 			return replay, err
 		}
-		claim, err := json.Marshal(grpcIdempotencyRecord{Fingerprint: fingerprint})
-		if err != nil {
-			return nil, status.Error(codes.Internal, "idempotency record could not be encoded")
-		}
-		claimed, err := rdb.SetNX(ctx, key, claim, grpcIdempotencyClaimTTL).Result()
-		if err != nil {
-			return nil, status.Error(codes.Unavailable, "idempotency store unavailable")
-		}
-		if !claimed {
-			// Another call took the key between the lookup and the claim.
-			if replay, done, err := grpcIdempotencyLookup(ctx, rdb, key, fingerprint, info.FullMethod); done {
-				return replay, err
-			}
-			return nil, status.Error(codes.Aborted, "a request with this request_id is in progress; retry")
-		}
-
-		resp, err := handler(ctx, req)
-		if err != nil {
-			// A failed create is not remembered: the retry runs again.
-			_ = rdb.Del(context.WithoutCancel(ctx), key).Err()
-			return resp, err
-		}
-		grpcIdempotencySave(ctx, rdb, key, fingerprint, resp)
-		return resp, nil
+		return grpcIdempotentCall(ctx, grpcIdempotencySlot{rdb: rdb, key: key, fingerprint: fingerprint, method: info.FullMethod}, req, handler)
 	}
+}
+
+// grpcIdempotencySlot is one request id's record: where it lives and what it
+// must match.
+type grpcIdempotencySlot struct {
+	rdb                      *redis.Client
+	key, fingerprint, method string
+}
+
+// grpcIdempotentCall claims the request id, runs the create once, and records
+// its response; a call that loses the claim is answered from the record.
+func grpcIdempotentCall(ctx context.Context, slot grpcIdempotencySlot, req any, handler grpc.UnaryHandler) (any, error) {
+	rdb, key, fingerprint := slot.rdb, slot.key, slot.fingerprint
+	claim, err := json.Marshal(grpcIdempotencyRecord{Fingerprint: fingerprint})
+	if err != nil {
+		return nil, status.Error(codes.Internal, "idempotency record could not be encoded")
+	}
+	claimed, err := rdb.SetNX(ctx, key, claim, grpcIdempotencyClaimTTL).Result()
+	if err != nil {
+		return nil, status.Error(codes.Unavailable, "idempotency store unavailable")
+	}
+	if !claimed {
+		// Another call took the key between the lookup and the claim.
+		if replay, done, err := grpcIdempotencyLookup(ctx, rdb, key, fingerprint, slot.method); done {
+			return replay, err
+		}
+		return nil, status.Error(codes.Aborted, "a request with this request_id is in progress; retry")
+	}
+
+	resp, err := handler(ctx, req)
+	if err != nil {
+		// A failed create is not remembered: the retry runs again.
+		_ = rdb.Del(context.WithoutCancel(ctx), key).Err()
+		return resp, err
+	}
+	grpcIdempotencySave(ctx, rdb, key, fingerprint, resp)
+	return resp, nil
 }
 
 // grpcRequestIdentity reads the request id and fingerprints the rest of the

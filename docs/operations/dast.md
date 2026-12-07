@@ -22,7 +22,7 @@ The active scan sends real writes with an administrator's token to a throwaway s
 
 `.zap/gate.py` reads every JSON report and fails the job on any **High** or **Medium** alert (except ZAP's own "False Positive" confidence) that is in neither of two files:
 
-- `.zap/rules.tsv`, the zap-baseline format `<rule id>\t<IGNORE|WARN|FAIL>\t(<reason>)`: only **documented false positives** are `IGNORE`d, and the gate refuses a line without a reason;
+- `.zap/rules.tsv`, the zap-baseline format: only **documented false positives** are there. `<rule id>\t<IGNORE|INFO|WARN|FAIL>\t(<reason>)` sets a rule's level everywhere (a Low-risk false positive stays visible as `INFO`); `<rule id>\tOUTOFSCOPE\t<url regex>` drops it on matching URLs only, with the reason on the comment line directly above, because ZAP reads the rest of the line as the regex. The gate refuses a line without its reason;
 - `.zap/known-alerts.tsv`, `<rule id>\t<site>\t<ticket>\t(<what>)`: **real findings** with the backlog ticket that fixes them, as `tests/conformance/expected-failures.json` lists known OP gaps. They are reported in every run; the fix deletes the line, and the gate names lines that no longer match.
 
 Low and informational alerts are reported, not gated. `findings.md` (also in the job summary) lists new and known alerts; `findings.json` lists every Medium/High alert and why it passed, if it did.

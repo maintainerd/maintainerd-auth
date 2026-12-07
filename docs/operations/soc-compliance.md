@@ -80,7 +80,7 @@ Current repository review: **13 of 80 controls have direct app-level evidence**.
 ## Internal security procedures
 
 - [ ] Continuity and Disaster Recovery plans established — **Partial:** recovery and backup steps exist in `./operator-runbook.md`; a business continuity plan with owners, communications, dependencies, RTOs, and RPOs is still required.
-- [ ] Continuity and Disaster Recovery plans tested — **External evidence required:** run at least annual restore and continuity exercises and retain results and corrective actions.
+- [ ] Continuity and Disaster Recovery plans tested — **Partial:** a restore drill (`scripts/restore-drill.sh`: dump, restore into a fresh database, boot, sign in, verify keys) runs nightly in CI and passed on 2026-12-07 (see the review record). **External evidence required:** an annual PITR restore and continuity exercise in production, with results and corrective actions retained.
 - [ ] Cybersecurity insurance maintained — **External evidence required:** retain current policy and coverage evidence.
 - [ ] Configuration management system established — **Partial:** configuration is centralized under `internal/platform/config/` and deployment settings are documented, but a formal configuration baseline, approval procedure, and production drift evidence are still needed.
 - [ ] Change management procedures enforced — **Partial:** `.github/workflows/ci.yml` tests, lints, scans, and builds changes; branch protection, reviewer approval, deployment authorization, and emergency-change evidence must be configured and retained externally.
@@ -92,7 +92,7 @@ Current repository review: **13 of 80 controls have direct app-level evidence**.
 - [ ] Board charter documented — **External evidence required:** retain a charter assigning internal-control oversight.
 - [ ] Board expertise developed — **External evidence required:** document board expertise or external advisor support.
 - [ ] Board meetings conducted — **External evidence required:** retain meeting cadence, independence, and minutes.
-- [x] Backup processes established — Postgres backup targets, frequency, RPO, RTO, and restoration steps are documented in `./operator-runbook.md`.
+- [x] Backup processes established — the restore unit (Postgres plus its encryption and HMAC keys), PITR and dump procedures, RPO/RTO targets and the restore runbook are documented in `./backup-and-restore.md`.
 - [ ] System changes externally communicated — **Partial:** repository releases can communicate changes, but a defined customer-notification process for critical production changes is not evidenced.
 - [ ] Management roles and responsibilities defined — **External evidence required:** assign control ownership and retain a roles-and-responsibilities policy.
 - [ ] Organization structure documented — **External evidence required:** maintain an organization chart and reporting lines.
@@ -143,3 +143,4 @@ Current repository review: **13 of 80 controls have direct app-level evidence**.
 | Review date | Reviewer | Scope | Notes |
 |---|---|---|---|
 | 2026-06-21 | Codex repository review | Source, project documentation, and CI configuration | Initial checklist; operational and company evidence not assessed |
+| 2026-12-07 | Restore drill (`scripts/restore-drill.sh`, PLT-038) | Dump and restore of a seeded database (Postgres 16, Redis 7, local run) | Passed: the admin signed in with TOTP after the restore with a token from the rotated signing key; 4 tokens verified against the restored JWKS. A restore with a different `APP_ENCRYPTION_KEY` failed at the TOTP step, as it should. Nightly in CI from this date. |

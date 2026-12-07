@@ -97,18 +97,32 @@ hardened edge config.
 
 ## Key Rotation
 
-Signing keys do not rotate on a timer. `JWT_PRIVATE_KEY` is the boot key; every key lives in the `signing_keys` table, which all replicas share. Rotate, retire or disown a key through the internal signing-keys API (permission `security:rotate-keys`):
+`JWT_PRIVATE_KEY` is the boot key; every key lives in the `signing_keys` table, which all replicas share. A key's `created_at` is when it starts signing: the newest active row whose `created_at` has passed signs, and every active row is published in JWKS and verifies.
+
+### Scheduled rotation
+
+Set `SIGNING_KEY_ROTATION_DAYS` (off by default; 90 is a reasonable value) and the server rotates on its own, with no downtime and no operator (PLT-039):
+
+1. Once the signer has signed for the period, the replica holding the rotation lock stores the next key with a `created_at` **1 h 1 min ahead**. JWKS publishes it at once, so relying parties that cache JWKS for an hour (`Cache-Control: max-age=3600`) hold it before the first token it signs.
+2. When that time passes, each replica's key sync (every minute) makes it the signer. The previous key keeps verifying and stays in JWKS.
+3. A superseded key stays published for **7 days and 1 minute** after it stopped signing (the refresh-token lifetime, the longest a token can live, plus clock skew). The next rotation retires it after that.
+
+Each step is written to the audit log as `signing_key.scheduled_rotate`, with no actor. The worker checks every 10 minutes.
+
+### Manual rotation
+
+Rotate, retire or disown a key through the internal signing-keys API (permission `security:rotate-keys`), whether or not scheduled rotation is on:
 
 ```bash
-POST /api/v1/oauth/signing-keys/rotate             # new key signs; the old one keeps verifying
-POST /api/v1/oauth/signing-keys/{kid}/retire       # stop publishing an old key (not the signer)
+POST /api/v1/oauth/signing-keys/rotate             # new key signs at once; the old one keeps verifying
+POST /api/v1/oauth/signing-keys/{kid}/retire       # stop publishing an old key whose tokens have expired
 POST /api/v1/oauth/signing-keys/{kid}/compromise   # emergency: unpublish + stop verifying; rotates if it was signing
-GET  /api/v1/oauth/signing-keys                    # what is active
+GET  /api/v1/oauth/signing-keys                    # what is active; a created_at in the future is a key published ahead
 ```
 
-The replica that handles the call applies it at once; the others reload the key set within a minute (and immediately when they see a token signed by a key they do not hold yet). `/.well-known/jwks.json` is read from the table, so it changes at once on every replica, but relying parties may cache it for up to an hour (`Cache-Control: max-age=3600`).
+The replica that handles the call applies it at once; the others reload the key set within a minute (and immediately when they see a token signed by a key they do not hold yet). `/.well-known/jwks.json` is read from the table, so it changes at once on every replica, but relying parties may cache it for up to an hour. A manual rotation therefore signs before every relying party has the new key; prefer scheduled rotation, or rotate in a quiet window.
 
-A superseded key stays published and verifying for 7 days (the longest token lifetime) after it stopped signing, then the next rotation retires it. To replace the env key itself, set a new `JWT_PRIVATE_KEY`/`JWT_PUBLIC_KEY` **with a new `JWT_KEY_ID`** and redeploy: the new key becomes the newest row and signs; retire the old one once its tokens have expired.
+`retire` is refused (409) for the signer, for the last active key, and for a key that stopped signing less than 7 days and 1 minute ago, since tokens it signed may still be valid; the answer says when it can be retired. To remove a key at once, mark it compromised, accepting that its live tokens break. To replace the env key itself, set a new `JWT_PRIVATE_KEY`/`JWT_PUBLIC_KEY` **with a new `JWT_KEY_ID`** and redeploy: the new key becomes the newest row and signs; retire the old one once its tokens have expired.
 
 ## Scaling
 
@@ -158,8 +172,7 @@ Cookie-based sessions (`__Host-access_token`) don't require stickiness — the J
 
 ### Database failure
 
-1. Restore Postgres from backup
-2. Restart auth service — it will re-establish connections automatically
+Restore Postgres, together with the matching encryption keys, as described in [Backup and restore](backup-and-restore.md#restore-runbook), then restart auth; it re-establishes its connections on its own.
 
 ### Redis failure
 
@@ -227,11 +240,7 @@ docker logs auth 2>&1 | jq 'select(.level == "ERROR")'
 
 ## Backups
 
-Required backup targets:
-1. **Postgres database** — full pg_dump daily
-2. **Redis** — optional, only if using Redis for persistent state beyond cache
-
-Recommended RPO: 24 hours (daily backup). RTO: 1 hour (restore + verify).
+Postgres is the only state to back up, and it is restored together with `APP_ENCRYPTION_KEY`, `APP_ENCRYPTION_KEYS_PREVIOUS` and `HMAC_SECRET_KEY`. Use point-in-time recovery (target RPO 5 minutes) and keep a daily `pg_dump`. The procedure, the restore runbook and the nightly restore drill are in **[Backup and restore](backup-and-restore.md)**.
 
 ## Upgrading
 
@@ -240,10 +249,10 @@ Maintainerd Auth follows semantic versioning; images are published to Docker Hub
 1. **Read the release notes** in [`CHANGELOG.md`](../../CHANGELOG.md) for the target version and note any `BREAKING` entries.
 2. **Back up the database** (see Backups above) before any upgrade.
 3. **Pull the new image** by its immutable version tag (never rely on `:latest` in production), e.g. `docker pull <org>/maintainerd-auth:<version>`.
-4. **Migrations run automatically at startup** (ordered registry in `internal/platform/runner/migration.go`, guarded by a Postgres advisory lock and the `schema_migrations` table, so concurrent replicas are safe). Before applying anything, boot checks every applied migration's checksum against the code (see [Migration checksums](#migration-checksums)). From v0.2.0, migrations are forward-only: an upgrade only ever adds migrations. For a large deployment, run one instance first to apply migrations, then roll the rest.
+4. **Apply migrations.** By default (`MIGRATE_ON_BOOT=true`) they run when the server starts (ordered registry in `internal/platform/runner/migration.go`, guarded by a Postgres advisory lock and the `schema_migrations` table, so concurrent replicas are safe). For a rolling or ecosystem deployment, run **`auth migrate`** once as a pre-upgrade job with the deployment's environment (for example a Kubernetes Job or Helm `pre-upgrade` hook: `command: ["/usr/local/bin/auth", "migrate"]`), and run the replicas with `MIGRATE_ON_BOOT=false`: they then only check the schema and never queue on the lock, and the old release keeps serving on the expanded schema. `auth migrate` exits non-zero on any failure, which stops the rollout. Before applying anything, boot and `auth migrate` check every applied migration's checksum against the code (see [Migration checksums](#migration-checksums)). From v0.2.0, migrations are forward-only and expand/contract ([database migrations](../contributing/database-migrations.md#from-the-v020-tag-expandcontract)).
 5. **Roll instances** one at a time behind the load balancer; readiness is gated by `/readyz`, and graceful shutdown drains in-flight requests, so rolling restarts drop no traffic.
 6. **Verify** `/livez`, `/readyz`, and the reported version (`APP_VERSION` or the build-injected value) after the roll.
-7. **Rollback:** redeploy the previous image tag. If the newer release applied a migration the previous one does not know, the previous binary refuses to start under the default `MIGRATIONS_VALIDATE=strict` ("recorded as applied but this build does not know it"). Restore the pre-upgrade backup, or, when the release notes say its new migrations are additive, start the previous binary with `MIGRATIONS_VALIDATE=warn` until you roll forward again. The same applies to an old replica that restarts in the middle of a rolling upgrade.
+7. **Rollback:** redeploy the previous image tag. With `MIGRATE_ON_BOOT=false`, the previous binary starts on the newer schema and logs the migrations it does not know: from v0.2.0 they are additive (expand/contract). With `MIGRATE_ON_BOOT=true`, the previous binary refuses to start under the default `MIGRATIONS_VALIDATE=strict` ("recorded as applied but this build does not know it"): restore the pre-upgrade backup, or set `MIGRATE_ON_BOOT=false` for the rollback. The same applies to an old replica that restarts in the middle of a rolling upgrade.
 
 ### Upgrading from v0.1.0 to v0.2.0
 

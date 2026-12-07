@@ -169,14 +169,14 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [05-iam-pdp-grpc-federation](05-iam-pdp-grpc-federation/README.md) | 1 | 9 | 17 | 6 | 33 | 27/33 | 0 |
 | [06-idp-users-privacy](06-idp-users-privacy/README.md) | 1 | 5 | 14 | 7 | 27 | 27/27 | 8 |
 | [07-platform-infra](07-platform-infra/README.md) | 0 | 3 | 18 | 15 | 36 | 30/36 | 2 |
-| [08-ecosystem-sdk-integration](08-ecosystem-sdk-integration/README.md) | 0 | 7 | 19 | 8 | 34 | 18/34 | 5 |
+| [08-ecosystem-sdk-integration](08-ecosystem-sdk-integration/README.md) | 0 | 7 | 20 | 8 | 35 | 19/35 | 5 |
 | [09-data-models-performance](09-data-models-performance/README.md) | 1 | 8 | 6 | 6 | 21 | 19/21 | 0 |
 | [10-architecture-consistency](10-architecture-consistency/README.md) | 0 | 7 | 11 | 4 | 22 | 3/22 | 0 |
 | [11-testing](11-testing/README.md) | 10 | 8 | 9 | 2 | 29 | 22/29 | 0 |
-| [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 5 | 7 | 6/7 | 0 |
+| [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 5 | 7 | 7/7 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 12 | 7 | 22 | 22/22 | 0 |
 | [14-frontend](14-frontend/README.md) | 0 | 7 | 30 | 14 | 51 | 50/51 | 0 |
-| **Total** | **16** | **80** | **184** | **98** | **378** | **320/378** | **27** |
+| **Total** | **16** | **80** | **185** | **98** | **379** | **322/379** | **27** |
 
 ### All tickets (most severe first)
 
@@ -338,9 +338,10 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [ECO-027](08-ecosystem-sdk-integration/ECO-027-no-sdk-to-auth-contract-tests.md) | 08-ecosystem-sdk-integration | 🟡 Medium | Test gap | No contract tests between the SDKs (or core) and a real maintainerd-auth; the mocked unit tests encode the bugs, and the Go verifier has no tests at all | Confirmed |
 | ✅ Done | [ECO-033](08-ecosystem-sdk-integration/ECO-033-sdk-verifiers-accept-dpop-bound-jwts-as-plain-bearer.md) | 08-ecosystem-sdk-integration | 🟡 Medium | Security | Both SDK verifiers accept a DPoP-bound access JWT as a plain Bearer, and the Go guards refuse the correct `DPoP` scheme | Confirmed |
 | ⬜ Todo | [ECO-038](08-ecosystem-sdk-integration/ECO-038-no-grpc-way-to-give-a-new-tenant-its-owner.md) | 08-ecosystem-sdk-integration | 🟡 Medium | Missing feature | Core can create a customer tenant over gRPC but cannot give it an owner: the owner invite is REST-only and AddTenantMember needs a delegated human | Confirmed |
-| ⬜ Todo | [ECO-039](08-ecosystem-sdk-integration/ECO-039-control-client-not-certificate-bound-by-default.md) | 08-ecosystem-sdk-integration | 🟡 Medium | Security | Core's control client is not bound to core's certificate by default: EnsureControlClient cannot set the thumbprint, so the binding is a manual step | Confirmed |
+| ✅ Done | [ECO-039](08-ecosystem-sdk-integration/ECO-039-control-client-not-certificate-bound-by-default.md) | 08-ecosystem-sdk-integration | 🟡 Medium | Security | Core's control client is not bound to core's certificate by default: EnsureControlClient cannot set the thumbprint, so the binding is a manual step | Confirmed |
 | ⬜ Todo | [ECO-040](08-ecosystem-sdk-integration/ECO-040-grpc-stubs-unimportable-and-protos-unpublished.md) | 08-ecosystem-sdk-integration | 🟡 Medium | Tech debt | Auth's generated gRPC stubs live under `internal/` and the protos are not published as a versioned module, so every consumer must copy them by hand | Confirmed |
 | ⬜ Todo | [ECO-041](08-ecosystem-sdk-integration/ECO-041-sdks-have-no-pdp-or-control-plane-client.md) | 08-ecosystem-sdk-integration | 🟡 Medium | Missing feature | Neither SDK wraps the PDP, the policy bundle or any control-plane RPC, so core and every platform service hand-roll them | Confirmed |
+| ⬜ Todo | [ECO-043](08-ecosystem-sdk-integration/ECO-043-control-token-cannot-grant-a-service-client-its-api.md) | 08-ecosystem-sdk-integration | 🟡 Medium | Bug | Core's control token cannot grant a service client its API: AddClientAPIs and AddClientAPIPermissions pass the interceptor, then their handlers demand a delegated user | Confirmed |
 | ✅ Done | [HYG-001](12-docs-hygiene/HYG-001-security-policy-claims-contradict-code.md) | 12-docs-hygiene | 🟡 Medium | Docs | SECURITY.md threat model and security table contradict the code and the other docs | Confirmed |
 | ✅ Done | [HYG-002](12-docs-hygiene/HYG-002-openapi-spec-partial-and-wrong-paths.md) | 12-docs-hygiene | 🟡 Medium | Docs | The published OpenAPI spec covers about 62 of ~350 routes and several of its paths do not exist | Confirmed |
 | ✅ Done | [IAM-009](05-iam-pdp-grpc-federation/IAM-009-authorize-principal-field-silently-ignored.md) | 05-iam-pdp-grpc-federation | 🟡 Medium | Security | The Authorize API accepts a `principal` field and silently answers for the caller instead | Confirmed |
@@ -456,7 +457,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | 🟨 Partial | [TST-023](11-testing/TST-023-ci-gates-and-honest-tiers.md) | 11-testing | 🟡 Medium | CI gate | CI does not run integration or e2e, has no per-package coverage gate, and Codecov ignores the router authz wiring | — |
 | 🟨 Partial | [TST-024](11-testing/TST-024-dast-zap-and-sast-rules.md) | 11-testing | 🟡 Medium | CI gate | No DAST; SAST has no project-specific rules and golangci-lint enables only govet and staticcheck | — |
 | ✅ Done | [TST-025](11-testing/TST-025-at-rest-encryption-and-log-redaction.md) | 11-testing | 🟡 Medium | Test gap | At-rest encryption and log-redaction invariants are only unit-tested; no raw-row or flow-level log capture proof | — |
-| ⬜ Todo | [TST-029](11-testing/TST-029-core-contract-not-pinned-by-tests.md) | 11-testing | 🟡 Medium | Test gap | No test pins the core contract as documented: each use case with its minimum grant, everything else denied, and the examples in core.md | Confirmed |
+| 🟨 Partial | [TST-029](11-testing/TST-029-core-contract-not-pinned-by-tests.md) | 11-testing | 🟡 Medium | Test gap | No test pins the core contract as documented: each use case with its minimum grant, everything else denied, and the examples in core.md | Confirmed |
 | ✅ Done | [UIX-004](14-frontend/UIX-004-one-error-model-codes-404-vs-403-and-limits.md) | 14-frontend | 🟡 Medium | Bug | The console branches on one backend error code; 403, 5xx and the new codes all read as "not found" or a generic toast | Confirmed |
 | ✅ Done | [UIX-005](14-frontend/UIX-005-suspended-tenant-and-oauth-callback-errors-have-no-screen.md) | 14-frontend | 🟡 Medium | Bug | A suspended or unavailable tenant and OAuth callback errors have no screen: admins bounce through SSO or land on "No access" | Confirmed |
 | ✅ Done | [UIX-006](14-frontend/UIX-006-signing-key-lifecycle-has-no-console-page.md) | 14-frontend | 🟡 Medium | Feature gap | The signing-key lifecycle (list, rotate, retire, mark compromised) has no console page | Confirmed |
@@ -512,7 +513,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [HYG-004](12-docs-hygiene/HYG-004-auth-event-types-declared-but-never-emitted.md) | 12-docs-hygiene | ⚪ Low | Tech debt | Twelve auth-event types are declared but never written, including failed client authentication | Confirmed |
 | ✅ Done | [HYG-005](12-docs-hygiene/HYG-005-contributor-entry-docs-broken.md) | 12-docs-hygiene | ⚪ Low | Docs | Contributor entry points are broken — README build command fails on a fresh clone and the tracked Copilot instructions point at files and rules that do not exist | Confirmed |
 | ✅ Done | [HYG-006](12-docs-hygiene/HYG-006-frontend-dead-exports.md) | 12-docs-hygiene | ⚪ Low | Tech debt | Console and identity SPAs export ~55 functions, hooks, service objects and types that nothing imports | Confirmed |
-| ⬜ Todo | [HYG-007](12-docs-hygiene/HYG-007-control-plane-docs-and-comments-stale.md) | 12-docs-hygiene | ⚪ Low | Docs | The control-plane docs and comments contradict the code: setup lists a removed RPC and an order that locks itself, PDP docs and OpenAPI schemas are stale, and two comments describe code that does not exist | Confirmed |
+| ✅ Done | [HYG-007](12-docs-hygiene/HYG-007-control-plane-docs-and-comments-stale.md) | 12-docs-hygiene | ⚪ Low | Docs | The control-plane docs and comments contradict the code: setup lists a removed RPC and an order that locks itself, PDP docs and OpenAPI schemas are stale, and two comments describe code that does not exist | Confirmed |
 | ✅ Done | [IAM-022](05-iam-pdp-grpc-federation/IAM-022-federation-outbound-fetch-hardening-gaps.md) | 05-iam-pdp-grpc-federation | ⚪ Low | Security | The outbound OIDC discovery/JWKS client misses some internal address ranges, reads unbounded bodies, and accepts plain-http jwks_uri | Confirmed |
 | ✅ Done | [IAM-023](05-iam-pdp-grpc-federation/IAM-023-authorization-path-errors-swallowed.md) | 05-iam-pdp-grpc-federation | ⚪ Low | Bug | Errors on authorization paths are swallowed: permission-resolution failures mint permission-less m2m credentials, and PDP lookup failures look like policy denials | Confirmed |
 | ✅ Done | [IAM-024](05-iam-pdp-grpc-federation/IAM-024-grpc-rate-limiter-hygiene.md) | 05-iam-pdp-grpc-federation | ⚪ Low | Best practice | The gRPC rate limiter is per-process, never evicts entries, and does not throttle failed authentication | Confirmed |

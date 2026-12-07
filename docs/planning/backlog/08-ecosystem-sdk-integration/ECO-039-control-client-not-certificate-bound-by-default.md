@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Security |
 | Severity | Medium |
 | Confidence | Confirmed (traced in code) |
@@ -38,3 +38,10 @@ Certificate binding was added after the setup RPCs and only exposed through clie
 
 ## Related
 TST-021 case 9, ECO-031. Contract: `docs/integration/core.md` §4.
+
+## Fix 2026-12-07
+- `proto/maintainerd/auth/v1/setup.proto`: additive `EnsureControlClientRequest.bound_cert_thumbprint` (7) and `EnsureControlClientResponse.bound_cert_thumbprint` (6). `buf breaking` against `main` passes.
+- `internal/setup/service_setup_provision.go`: `controlClientCertBinding` picks the named thumbprint (validated: unpadded base64url SHA-256) or the bootstrap caller's verified certificate, stored as `mtls_bound_cert_thumbprint` on the new client. An existing client keeps its binding and reports it. Without a client certificate (only an in-process caller; the control plane forces mTLS) the client stays unbound.
+- `internal/setup/handler_setup_grpc.go` passes the peer thumbprint from `grpcutil.PeerCertThumbprint`, moved from `internal/server` so both share one RFC 8705 implementation (tests moved to `internal/platform/grpcutil/peer_test.go`).
+- Tests: `TestControlClientCertBinding`, `TestEnsureControlClientRefusesAMalformedThumbprint`, `TestSetupGRPCHandler_EnsureControlClientBindsThePeerCertificate`, and the integration `TestCoreContract_ControlClientIsCertificateBound` over a real mTLS listener: bound to the bootstrap certificate, a re-run does not move it, a named thumbprint binds that certificate, and the control token on another certificate of the same CA is `Unauthenticated`.
+- Docs: core.md §3 row 5 and §4 (binding and certificate renewal), ADR-0006 §2, `setup-and-bootstrap.md`.

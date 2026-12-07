@@ -167,7 +167,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [03-authn-mfa-sessions](03-authn-mfa-sessions/README.md) | 1 | 5 | 12 | 3 | 21 | 21/21 | 1 |
 | [04-tenancy-clients-setup](04-tenancy-clients-setup/README.md) | 0 | 5 | 13 | 8 | 26 | 26/26 | 0 |
 | [05-iam-pdp-grpc-federation](05-iam-pdp-grpc-federation/README.md) | 1 | 9 | 17 | 6 | 33 | 27/33 | 0 |
-| [06-idp-users-privacy](06-idp-users-privacy/README.md) | 1 | 5 | 14 | 7 | 27 | 27/27 | 8 |
+| [06-idp-users-privacy](06-idp-users-privacy/README.md) | 1 | 5 | 16 | 7 | 29 | 27/29 | 8 |
 | [07-platform-infra](07-platform-infra/README.md) | 0 | 3 | 18 | 15 | 36 | 30/36 | 2 |
 | [08-ecosystem-sdk-integration](08-ecosystem-sdk-integration/README.md) | 0 | 7 | 19 | 8 | 34 | 18/34 | 5 |
 | [09-data-models-performance](09-data-models-performance/README.md) | 1 | 8 | 6 | 6 | 21 | 19/21 | 0 |
@@ -175,8 +175,8 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [11-testing](11-testing/README.md) | 10 | 8 | 9 | 2 | 29 | 22/29 | 0 |
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 5 | 7 | 6/7 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 12 | 7 | 22 | 22/22 | 0 |
-| [14-frontend](14-frontend/README.md) | 0 | 7 | 30 | 14 | 51 | 50/51 | 0 |
-| **Total** | **16** | **80** | **184** | **98** | **378** | **320/378** | **27** |
+| [14-frontend](14-frontend/README.md) | 0 | 7 | 37 | 18 | 62 | 50/62 | 0 |
+| **Total** | **16** | **80** | **193** | **102** | **391** | **320/391** | **27** |
 
 ### All tickets (most severe first)
 
@@ -377,6 +377,8 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | 🔁 Duplicate | [IDP-024](06-idp-users-privacy/IDP-024-mode-b-issuer-resolution-ignores-tenant.md) | 06-idp-users-privacy | 🟡 Medium | Bug | Mode B (direct token federation) picks the identity provider by `iss` across all tenants — first row wins — so shared issuers (Google, Entra, a shared Auth0) are misrouted or rejected (→ TOK-006) | Confirmed |
 | 🔁 Duplicate | [IDP-025](06-idp-users-privacy/IDP-025-admin-link-identity-violates-check-constraint.md) | 06-idp-users-privacy | 🟡 Medium | Bug | Admin "link identity" (`POST /users/{uuid}/identities`) can never succeed — it writes `provisioning_source='admin_link'`, which the table's CHECK constraint rejects (→ DAT-002) | Confirmed |
 | 🔁 Duplicate | [IDP-026](06-idp-users-privacy/IDP-026-emails-unique-and-matched-case-sensitively.md) | 06-idp-users-privacy | 🟡 Medium | Security | Email addresses are stored, unique-indexed and matched case-sensitively, so `Alice@corp.com` and `alice@corp.com` are different accounts and federated email-collision detection misses case variants (→ AUN-005) | Confirmed |
+| ⬜ Todo | [IDP-036](06-idp-users-privacy/IDP-036-deleted-users-listing-is-always-empty.md) | 06-idp-users-privacy | 🟡 Medium | Bug | Listing soft-deleted users (`GET /users?deleted=true`) always returns nothing, so a deleted account cannot be found for erasure | Confirmed |
+| ⬜ Todo | [IDP-037](06-idp-users-privacy/IDP-037-admin-can-delete-their-own-account.md) | 06-idp-users-privacy | 🟡 Medium | Bug | An admin can delete their own account through the management API, including the last super-admin | Confirmed |
 | ✅ Done | [MTN-004](13-multi-tenancy/MTN-004-one-cross-tenant-root-it-authorizer-for-rest-and-grpc.md) | 13-multi-tenancy | 🟡 Medium | Design change | Root-IT cross-tenant access is decided by three different rules, and REST and gRPC disagree on what root IT may do and how narrowly it can be granted | Confirmed |
 | ✅ Done | [MTN-005](13-multi-tenancy/MTN-005-one-tenant-resolution-and-scoping-mechanism-with-arch-test.md) | 13-multi-tenancy | 🟡 Medium | Design change | The request tenant is resolved five different ways and every repository scopes by hand, with no architecture test or real-Postgres test that fails on unscoped tenant access | Confirmed |
 | ✅ Done | [MTN-006](13-multi-tenancy/MTN-006-tenant-owners-and-members-are-copies-of-root-accounts.md) | 13-multi-tenancy | 🟡 Medium | Design change | Tenant owners and members can only be copies of root-tenant accounts (password hash included), the `admin` member role means nothing, and any member holding `tenant:update` can remove other members | Confirmed |
@@ -487,6 +489,13 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [UIX-205](14-frontend/UIX-205-one-dark-mode.md) | 14-frontend | 🟡 Medium | Design system | Two unrelated dark palettes, a `.dark` class nothing sets, and a seeded dark theme with white-on-blue buttons at 3.68:1 | Confirmed |
 | ✅ Done | [UIX-208](14-frontend/UIX-208-one-loading-language-owned-by-maintainerd-ui.md) | 14-frontend | 🟡 Medium | Design system | The two apps load like two products; define one four-tier loading language (boot, route, section, inline) owned by `@maintainerd/ui` | Confirmed |
 | ✅ Done | [UIX-210](14-frontend/UIX-210-both-auth-apps-consume-maintainerd-ui.md) | 14-frontend | 🟡 Medium | Design change | Neither auth app uses `@maintainerd/ui`; the console carries 24 primitive copies and the brand CSS, identity a forked 520-line brand layer, and five repos copy the token block | Confirmed |
+| ⬜ Todo | [UIX-212](14-frontend/UIX-212-console-phone-field-stores-display-format-not-e164.md) | 14-frontend | 🟡 Medium | Bug | The console stores a user's phone in display format ("+1 (202) 555-0143"), not E.164 | Confirmed |
+| ⬜ Todo | [UIX-213](14-frontend/UIX-213-metadata-key-input-drops-capital-letters.md) | 14-frontend | 🟡 Medium | Bug | The metadata key input deletes capital letters instead of lower-casing them ("Department" becomes "epartment") | Confirmed |
+| ⬜ Todo | [UIX-214](14-frontend/UIX-214-phone-country-picker-has-no-accessible-name.md) | 14-frontend | 🟡 Medium | Bug | The phone field's country picker is a combobox button with no accessible name | Confirmed |
+| ⬜ Todo | [UIX-219](14-frontend/UIX-219-confirm-buttons-accept-a-second-click-in-flight.md) | 14-frontend | 🟡 Medium | Bug | Delete and Assign Roles accept a second click while the first request is in flight: double DELETE, double POST | Confirmed |
+| ⬜ Todo | [UIX-220](14-frontend/UIX-220-user-role-rows-nest-a-button-inside-a-button.md) | 14-frontend | 🟡 Medium | Bug | Each row of the user's Roles tab is a role=button that contains another button | Confirmed |
+| ⬜ Todo | [UIX-221](14-frontend/UIX-221-keyboard-select-drops-focus-to-body.md) | 14-frontend | 🟡 Medium | Bug | Choosing an option in the user form's Status select with the keyboard drops focus to the page body | Confirmed |
+| ⬜ Todo | [UIX-222](14-frontend/UIX-222-optional-phone-cannot-be-removed.md) | 14-frontend | 🟡 Medium | Bug | An optional phone cannot be removed: the emptied phone field still holds the dial code and fails validation | Confirmed |
 | 🟨 Partial | [ARC-018](10-architecture-consistency/ARC-018-dead-code-and-suppressed-unused-warnings.md) | 10-architecture-consistency | ⚪ Low | Tech debt | Dead code — 75 unreachable functions (excluding build-tagged webui) and 9 `lint:ignore U1000` suppressions, including an unwired OIDC back-channel logout sender | Confirmed |
 | 🟨 Partial | [ARC-019](10-architecture-consistency/ARC-019-file-role-naming-and-test-layout-drift.md) | 10-architecture-consistency | ⚪ Low | Consistency | File-role, naming and test-layout conventions drift package by package | Confirmed |
 | 🟨 Partial | [ARC-020](10-architecture-consistency/ARC-020-config-reads-and-magic-strings-deep-in-domain-code.md) | 10-architecture-consistency | ⚪ Low | Consistency | Configuration is read from globals and env deep inside domain code, and magic strings stand in for constants | Confirmed |
@@ -587,4 +596,8 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [UIX-207](14-frontend/UIX-207-busy-button-label-typo-and-icons-spun-as-spinners.md) | 14-frontend | ⚪ Low | Bug | Busy buttons read "Saveing Changes...", "Updateing Client..." and "Createing…", and three dialogs spin the action icon instead of a spinner | Confirmed |
 | ✅ Done | [UIX-209](14-frontend/UIX-209-themed-toasts-owned-by-the-library.md) | 14-frontend | ⚪ Low | Design system | Toasts are hard-coded light and use react-toastify's own colours, radius and grey text, outside the design system | Confirmed |
 | ✅ Done | [UIX-211](14-frontend/UIX-211-one-source-for-branding-palette-defaults.md) | 14-frontend | ⚪ Low | Tech debt | The default branding palette is written three times (Go shared, a drifted Go seeder copy, console `DEFAULT_TOKENS`), and existing tenants never receive updated system themes | Confirmed |
+| ⬜ Todo | [UIX-215](14-frontend/UIX-215-top-bar-search-shortcut-hint-fails-contrast.md) | 14-frontend | ⚪ Low | Bug | The top bar's ⌘K shortcut hint fails colour contrast on every console page | Confirmed |
+| ⬜ Todo | [UIX-216](14-frontend/UIX-216-user-details-activate-copy-ignores-current-status.md) | 14-frontend | ⚪ Low | Bug | The user details page shows the "inactive" activation text for suspended and pending users | Confirmed |
+| ⬜ Todo | [UIX-217](14-frontend/UIX-217-user-menus-offer-actions-the-role-cannot-perform.md) | 14-frontend | ⚪ Low | Bug | User row and details menus offer Edit, status and Delete to an admin whose role cannot perform them | Confirmed |
+| ⬜ Todo | [UIX-218](14-frontend/UIX-218-status-badges-print-the-api-enum.md) | 14-frontend | ⚪ Low | Bug | Status badges and the status filter print the API enum ("suspended") instead of catalog copy | Confirmed |
 <!-- index:end -->

@@ -11,6 +11,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/authctx"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
 )
 
 type captureAuditLogger struct{ entries []auditlog.LogEntry }
@@ -56,13 +57,9 @@ func TestMFAService_AdminReset_RecordsAudit(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			db, mock := newMockGormDB(t)
-			var target *User
+			var target *shared.UserAccount
 			if tc.found {
-				target = &User{UserID: mfaTestUserID}
-				expectUserTenantIDLookup(mock, 1)
-				mock.ExpectBegin()
-				expectMFAUpdate(mock, "users").WillReturnResult(sqlmock.NewResult(0, 1))
-				mock.ExpectCommit()
+				target = &shared.UserAccount{UserID: mfaTestUserID}
 				mock.ExpectBegin()
 				expectMFAUpdate(mock, "user_trusted_devices").WillReturnResult(sqlmock.NewResult(0, 2))
 				mock.ExpectCommit()
@@ -72,7 +69,7 @@ func TestMFAService_AdminReset_RecordsAudit(t *testing.T) {
 			require.NoError(t, err)
 			svc := &mfaService{
 				db: db, audit: rec,
-				userRepo:            &mockUserRepo{findByUUID: target, findByID: target},
+				users:               &mockUserAccounts{findByUUID: target, findByID: target, tenantID: 1},
 				mfaTotpRepo:         &mockMFATOTPSecretRepo{},
 				mfaBackupCodeRepo:   &mockMFABackupCodeRepo{},
 				mfaWebAuthnCredRepo: &mockMFAWebAuthnCredentialRepo{},

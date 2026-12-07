@@ -6,6 +6,7 @@ import (
 
 	sqlmock "github.com/DATA-DOG/go-sqlmock"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -13,19 +14,16 @@ import (
 func TestMFAService_AdminResetMFA(t *testing.T) {
 	t.Run("success clears all factors", func(t *testing.T) {
 		db, mock := newMockGormDB(t)
-		expectUserTenantIDLookup(mock, 1)
-		mock.ExpectBegin()
-		expectMFAUpdate(mock, "users").WillReturnResult(sqlmock.NewResult(0, 1))
-		mock.ExpectCommit()
 		// AUN-018: a reset withdraws every "trusted device" MFA skip.
 		mock.ExpectBegin()
 		expectMFAUpdate(mock, "user_trusted_devices").WillReturnResult(sqlmock.NewResult(0, 2))
 		mock.ExpectCommit()
 		events := &mockAuthEventService{}
+		users := &mockUserAccounts{findByUUID: &shared.UserAccount{UserID: mfaTestUserID}, tenantID: 1}
 		svc := &mfaService{
 			audit:               discardRecorder(t),
 			db:                  db,
-			userRepo:            &mockUserRepo{findByUUID: &User{UserID: mfaTestUserID}},
+			users:               users,
 			mfaTotpRepo:         &mockMFATOTPSecretRepo{},
 			mfaBackupCodeRepo:   &mockMFABackupCodeRepo{},
 			mfaWebAuthnCredRepo: &mockMFAWebAuthnCredentialRepo{},
@@ -35,6 +33,11 @@ func TestMFAService_AdminResetMFA(t *testing.T) {
 
 		require.NoError(t, svc.AdminResetMFA(t.Context(), mfaTestUserUUID.String(), 99, 1))
 
+		// first_mfa_enrolled_at is set-once, so the reset leaves it alone.
+		assert.Equal(t, []userUpdate{{userID: mfaTestUserID, fields: map[string]any{
+			"is_totp_enabled": false, "is_webauthn_enabled": false,
+		}}}, users.updates)
+
 		require.Len(t, events.inputs, 1)
 		// PLT-013: labelled as an MFA reset, not "token created".
 		assert.Equal(t, "authn_mfa_reset", events.inputs[0].EventType)
@@ -43,7 +46,7 @@ func TestMFAService_AdminResetMFA(t *testing.T) {
 
 	tests := []struct {
 		name    string
-		user    *User
+		user    *shared.UserAccount
 		userErr error
 		totpErr error
 		codeErr error
@@ -53,28 +56,24 @@ func TestMFAService_AdminResetMFA(t *testing.T) {
 	}{
 		{name: "missing user", wantErr: "target user not found"},
 		{name: "user error", userErr: errors.New("db down"), wantErr: "target user not found"},
-		{name: "totp error", user: &User{UserID: mfaTestUserID}, totpErr: errors.New("db down"), wantErr: "failed to disable target TOTP"},
-		{name: "backup code error", user: &User{UserID: mfaTestUserID}, codeErr: errors.New("db down"), wantErr: "failed to delete target backup codes"},
-		{name: "webauthn error", user: &User{UserID: mfaTestUserID}, webErr: errors.New("db down"), wantErr: "failed to delete target WebAuthn credentials"},
-		{name: "db update error", user: &User{UserID: mfaTestUserID}, dbErr: true, wantErr: "failed to reset user MFA status"},
+		{name: "totp error", user: &shared.UserAccount{UserID: mfaTestUserID}, totpErr: errors.New("db down"), wantErr: "failed to disable target TOTP"},
+		{name: "backup code error", user: &shared.UserAccount{UserID: mfaTestUserID}, codeErr: errors.New("db down"), wantErr: "failed to delete target backup codes"},
+		{name: "webauthn error", user: &shared.UserAccount{UserID: mfaTestUserID}, webErr: errors.New("db down"), wantErr: "failed to delete target WebAuthn credentials"},
+		{name: "db update error", user: &shared.UserAccount{UserID: mfaTestUserID}, dbErr: true, wantErr: "failed to reset user MFA status"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			db, mock := newMockGormDB(t)
 			// A resolvable target user reaches the (now fail-closed) tenant guard,
 			// which requires the target's tenant to match the caller's.
-			if tt.user != nil {
-				expectUserTenantIDLookup(mock, 1)
-			}
+			users := &mockUserAccounts{findByUUID: tt.user, findUUIDErr: tt.userErr, tenantID: 1}
 			if tt.dbErr {
-				mock.ExpectBegin()
-				expectMFAUpdate(mock, "users").WillReturnError(errors.New("db down"))
-				mock.ExpectRollback()
+				users.updateErr = errors.New("db down")
 			}
 			svc := &mfaService{
 				audit:               discardRecorder(t),
 				db:                  db,
-				userRepo:            &mockUserRepo{findByUUID: tt.user, findUUIDErr: tt.userErr},
+				users:               users,
 				mfaTotpRepo:         &mockMFATOTPSecretRepo{disableErr: tt.totpErr},
 				mfaBackupCodeRepo:   &mockMFABackupCodeRepo{deleteAllErr: tt.codeErr},
 				mfaWebAuthnCredRepo: &mockMFAWebAuthnCredentialRepo{deleteAllErr: tt.webErr},
@@ -94,22 +93,16 @@ func TestMFAService_AdminResetMFA(t *testing.T) {
 func TestMFAService_AdminResetMFAMethod(t *testing.T) {
 	t.Run("success resets a single factor and syncs state", func(t *testing.T) {
 		db, mock := newMockGormDB(t)
-		expectUserTenantIDLookup(mock, 1)
-		// AdminResetMFAMethod writes is_totp_enabled = false. SyncMFAState then
-		// only purges backup codes (via the repo) — it no longer clears
-		// first_mfa_enrolled_at, so there is a single users UPDATE.
-		mock.ExpectBegin()
-		expectMFAUpdate(mock, "users").WillReturnResult(sqlmock.NewResult(0, 1))
-		mock.ExpectCommit()
 		// AUN-018: a reset withdraws every "trusted device" MFA skip.
 		mock.ExpectBegin()
 		expectMFAUpdate(mock, "user_trusted_devices").WillReturnResult(sqlmock.NewResult(0, 2))
 		mock.ExpectCommit()
 		events := &mockAuthEventService{}
+		users := &mockUserAccounts{findByUUID: &shared.UserAccount{UserID: mfaTestUserID}, findByID: &shared.UserAccount{UserID: mfaTestUserID}, tenantID: 1}
 		svc := &mfaService{
 			audit:               discardRecorder(t),
 			db:                  db,
-			userRepo:            &mockUserRepo{findByUUID: &User{UserID: mfaTestUserID}, findByID: &User{UserID: mfaTestUserID}},
+			users:               users,
 			mfaTotpRepo:         &mockMFATOTPSecretRepo{},
 			mfaBackupCodeRepo:   &mockMFABackupCodeRepo{},
 			mfaWebAuthnCredRepo: &mockMFAWebAuthnCredentialRepo{},
@@ -119,12 +112,14 @@ func TestMFAService_AdminResetMFAMethod(t *testing.T) {
 
 		require.NoError(t, svc.AdminResetMFAMethod(t.Context(), mfaTestUserUUID.String(), "totp", 99, 1))
 
+		// SyncMFAState only purges backup codes, so there is a single users write.
+		assert.Equal(t, []userUpdate{{userID: mfaTestUserID, fields: map[string]any{"is_totp_enabled": false}}}, users.updates)
 		assert.Len(t, events.inputs, 1)
 		assertExpectationsMet(t, mock)
 	})
 
 	t.Run("missing user", func(t *testing.T) {
-		svc := &mfaService{audit: discardRecorder(t), userRepo: &mockUserRepo{findByUUID: nil}}
+		svc := &mfaService{audit: discardRecorder(t), users: &mockUserAccounts{findByUUID: nil}}
 		err := svc.AdminResetMFAMethod(t.Context(), mfaTestUserUUID.String(), "totp", 99, 1)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "target user not found")
@@ -132,8 +127,7 @@ func TestMFAService_AdminResetMFAMethod(t *testing.T) {
 
 	t.Run("unsupported method", func(t *testing.T) {
 		db, mock := newMockGormDB(t)
-		expectUserTenantIDLookup(mock, 1)
-		svc := &mfaService{audit: discardRecorder(t), db: db, userRepo: &mockUserRepo{findByUUID: &User{UserID: mfaTestUserID}}}
+		svc := &mfaService{audit: discardRecorder(t), db: db, users: &mockUserAccounts{findByUUID: &shared.UserAccount{UserID: mfaTestUserID}, tenantID: 1}}
 		err := svc.AdminResetMFAMethod(t.Context(), mfaTestUserUUID.String(), "carrier-pigeon", 99, 1)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "unsupported MFA method")
@@ -157,11 +151,10 @@ func TestMFAService_AdminResetMFAMethod(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			db, mock := newMockGormDB(t)
-			expectUserTenantIDLookup(mock, 1)
 			svc := &mfaService{
 				audit:               discardRecorder(t),
 				db:                  db,
-				userRepo:            &mockUserRepo{findByUUID: &User{UserID: mfaTestUserID}},
+				users:               &mockUserAccounts{findByUUID: &shared.UserAccount{UserID: mfaTestUserID}, tenantID: 1},
 				mfaTotpRepo:         &mockMFATOTPSecretRepo{disableErr: tt.totpErr},
 				mfaWebAuthnCredRepo: &mockMFAWebAuthnCredentialRepo{deleteAllErr: tt.webErr},
 				mfaPhoneRepo:        &mockMFAPhoneRepo{deleteErr: tt.smsErr}, emailOTPRepo: &mockMFAEmailRepo{},
@@ -176,20 +169,44 @@ func TestMFAService_AdminResetMFAMethod(t *testing.T) {
 	}
 }
 
+// A failed flag write on the user row stops a single-factor reset before the
+// trusted devices are withdrawn.
+func TestMFAService_AdminResetMFAMethod_FlagWriteFails(t *testing.T) {
+	for method, want := range map[string]string{
+		"totp":     "failed to update target TOTP state",
+		"webauthn": "failed to update target WebAuthn state",
+	} {
+		t.Run(method, func(t *testing.T) {
+			users := &mockUserAccounts{findByUUID: &shared.UserAccount{UserID: mfaTestUserID}, tenantID: 1, updateErr: errors.New("db down")}
+			svc := &mfaService{
+				audit:               discardRecorder(t),
+				users:               users,
+				mfaTotpRepo:         &mockMFATOTPSecretRepo{},
+				mfaWebAuthnCredRepo: &mockMFAWebAuthnCredentialRepo{},
+				authEventService:    &mockAuthEventService{},
+			}
+			err := svc.AdminResetMFAMethod(t.Context(), mfaTestUserUUID.String(), method, 99, 1)
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), want)
+			require.Len(t, users.updates, 1)
+			assert.Equal(t, map[string]any{"is_" + method + "_enabled": false}, users.updates[0].fields)
+		})
+	}
+}
+
 func TestMFAService_SelfResetMFA(t *testing.T) {
 	t.Run("success clears all own factors", func(t *testing.T) {
 		db, mock := newMockGormDB(t)
-		mock.ExpectBegin()
-		expectMFAUpdate(mock, "users").WillReturnResult(sqlmock.NewResult(0, 1))
-		mock.ExpectCommit()
 		// AUN-018: a reset withdraws every "trusted device" MFA skip.
 		mock.ExpectBegin()
 		expectMFAUpdate(mock, "user_trusted_devices").WillReturnResult(sqlmock.NewResult(0, 2))
 		mock.ExpectCommit()
 		events := &mockAuthEventService{}
+		users := &mockUserAccounts{tenantID: 4}
 		svc := &mfaService{
 			audit:               discardRecorder(t),
 			db:                  db,
+			users:               users,
 			mfaTotpRepo:         &mockMFATOTPSecretRepo{},
 			mfaBackupCodeRepo:   &mockMFABackupCodeRepo{},
 			mfaWebAuthnCredRepo: &mockMFAWebAuthnCredentialRepo{},
@@ -199,7 +216,11 @@ func TestMFAService_SelfResetMFA(t *testing.T) {
 
 		require.NoError(t, svc.SelfResetMFA(t.Context(), mfaTestUserID))
 
-		assert.Len(t, events.inputs, 1)
+		assert.Equal(t, []userUpdate{{userID: mfaTestUserID, fields: map[string]any{
+			"is_totp_enabled": false, "is_webauthn_enabled": false,
+		}}}, users.updates)
+		require.Len(t, events.inputs, 1)
+		assert.Equal(t, int64(4), events.inputs[0].TenantID, "the event is logged under the user's tenant")
 		assertExpectationsMet(t, mock)
 	})
 
@@ -221,14 +242,14 @@ func TestMFAService_SelfResetMFA(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			db, mock := newMockGormDB(t)
+			users := &mockUserAccounts{}
 			if tt.dbErr {
-				mock.ExpectBegin()
-				expectMFAUpdate(mock, "users").WillReturnError(errors.New("db down"))
-				mock.ExpectRollback()
+				users.updateErr = errors.New("db down")
 			}
 			svc := &mfaService{
 				audit:               discardRecorder(t),
 				db:                  db,
+				users:               users,
 				mfaTotpRepo:         &mockMFATOTPSecretRepo{disableErr: tt.totpErr},
 				mfaBackupCodeRepo:   &mockMFABackupCodeRepo{deleteAllErr: tt.codeErr},
 				mfaWebAuthnCredRepo: &mockMFAWebAuthnCredentialRepo{deleteAllErr: tt.webErr},
@@ -253,17 +274,14 @@ func TestMFAService_SelfResetMFA(t *testing.T) {
 // was a 403 "does not belong to your tenant", which confirmed the UUID exists
 // in another tenant.
 func TestMFAService_AdminReset_CrossTenantRefused(t *testing.T) {
-	newSvc := func(t *testing.T, target *User) *mfaService {
+	newSvc := func(t *testing.T, target *shared.UserAccount) *mfaService {
 		db, mock := newMockGormDB(t)
-		if target != nil {
-			expectUserTenantIDLookup(mock, 2)
-		}
 		t.Cleanup(func() { assertExpectationsMet(t, mock) })
 		touched := errors.New("a factor store was touched across tenants")
 		return &mfaService{
 			audit:               discardRecorder(t),
 			db:                  db,
-			userRepo:            &mockUserRepo{findByUUID: target, findByID: target},
+			users:               &mockUserAccounts{findByUUID: target, findByID: target, tenantID: 2},
 			mfaTotpRepo:         &mockMFATOTPSecretRepo{disableErr: touched},
 			mfaBackupCodeRepo:   &mockMFABackupCodeRepo{deleteAllErr: touched},
 			mfaWebAuthnCredRepo: &mockMFAWebAuthnCredentialRepo{deleteAllErr: touched},
@@ -271,7 +289,7 @@ func TestMFAService_AdminReset_CrossTenantRefused(t *testing.T) {
 			authEventService: &mockAuthEventService{},
 		}
 	}
-	foreign := &User{UserID: mfaTestUserID}
+	foreign := &shared.UserAccount{UserID: mfaTestUserID}
 	assertSameAsMissing := func(t *testing.T, crossTenant, missing error) {
 		t.Helper()
 		require.Error(t, crossTenant)

@@ -20,15 +20,20 @@ type SignInAccountService interface {
 	FindRoles(ctx context.Context, userID int64) ([]shared.RoleRef, error)
 	// UpdateByID sets the given columns on the user row.
 	UpdateByID(ctx context.Context, userID int64, fields map[string]any) error
+	// FirstIdentityTenantID is the lowest tenant id among the user's identities,
+	// 0 when the user has none: the tenant whose MFA policy applies to the user.
+	FirstIdentityTenantID(ctx context.Context, userID int64) (int64, error)
 }
 
 type signInAccountService struct {
-	repo UserRepository
+	repo       UserRepository
+	identities UserIdentityRepository
 }
 
-// NewSignInAccountService builds the sign-in account service over the user repository.
-func NewSignInAccountService(repo UserRepository) SignInAccountService {
-	return &signInAccountService{repo: repo}
+// NewSignInAccountService builds the sign-in account service over the user and
+// user identity repositories.
+func NewSignInAccountService(repo UserRepository, identities UserIdentityRepository) SignInAccountService {
+	return &signInAccountService{repo: repo, identities: identities}
 }
 
 func (s *signInAccountService) Create(ctx context.Context, a *shared.UserAccount) (*shared.UserAccount, error) {
@@ -89,6 +94,20 @@ func (s *signInAccountService) FindRoles(ctx context.Context, userID int64) ([]s
 func (s *signInAccountService) UpdateByID(ctx context.Context, userID int64, fields map[string]any) error {
 	_, err := s.repo.UpdateByID(ctx, userID, fields)
 	return err
+}
+
+func (s *signInAccountService) FirstIdentityTenantID(ctx context.Context, userID int64) (int64, error) {
+	identities, err := s.identities.FindByUserID(ctx, userID)
+	if err != nil {
+		return 0, err
+	}
+	var tenantID int64
+	for i, identity := range identities {
+		if i == 0 || identity.TenantID < tenantID {
+			tenantID = identity.TenantID
+		}
+	}
+	return tenantID, nil
 }
 
 // Account returns the shared.UserAccount view of u, or nil for a nil u.

@@ -18,6 +18,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/email"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"gorm.io/gorm"
@@ -62,7 +63,7 @@ type webAuthnService struct {
 	db                  *gorm.DB
 	wa                  *webauthn.WebAuthn
 	rpID                string
-	userRepo            UserRepository
+	users               UserAccounts
 	mfaWebAuthnCredRepo UserMFAWebAuthnCredentialRepository
 	sessionStore        cache.WebAuthnSessionStore
 	challengeRepo       WebAuthnChallengeRepository
@@ -73,7 +74,7 @@ type webAuthnService struct {
 // NewWebAuthnService constructs a WebAuthnService.
 func NewWebAuthnService(
 	db *gorm.DB,
-	userRepo UserRepository,
+	users UserAccounts,
 	mfaWebAuthnCredRepo UserMFAWebAuthnCredentialRepository,
 	sessionStore cache.WebAuthnSessionStore,
 	authEventService authevent.AuthEventService,
@@ -108,7 +109,7 @@ func NewWebAuthnService(
 		db:                  db,
 		wa:                  wa,
 		rpID:                rpID,
-		userRepo:            userRepo,
+		users:               users,
 		mfaWebAuthnCredRepo: mfaWebAuthnCredRepo,
 		sessionStore:        sessionStore,
 		challengeRepo:       challengeRepo,
@@ -124,7 +125,7 @@ func NewWebAuthnService(
 // webAuthnUser wraps User + its stored credentials to satisfy the
 // webauthn.User interface.
 type webAuthnUser struct {
-	user  *User
+	user  *shared.UserAccount
 	creds []webauthn.Credential
 }
 
@@ -232,11 +233,10 @@ func (s *webAuthnService) FinishRegistration(ctx context.Context, userID int64, 
 	// The sync_webauthn_flag trigger also maintains these on the credential
 	// INSERT above; this explicit write is a belt-and-suspenders on the same values.
 	now := time.Now()
-	if err := s.db.Model(&User{}).Where("user_id = ?", userID).
-		Updates(map[string]any{
-			"is_webauthn_enabled":   true,
-			"first_mfa_enrolled_at": now,
-		}).Error; err != nil {
+	if err := s.users.UpdateByID(ctx, userID, map[string]any{
+		"is_webauthn_enabled":   true,
+		"first_mfa_enrolled_at": now,
+	}); err != nil {
 		span.RecordError(err)
 		return nil, apperror.NewInternal("failed to update user WebAuthn state", err)
 	}
@@ -261,7 +261,7 @@ func (s *webAuthnService) FinishRegistration(ctx context.Context, userID int64, 
 		Result:      authevent.AuthEventResultSuccess,
 		Description: ptr.Ptr("WebAuthn credential registered"),
 	})
-	notifyMFAChange(ctx, s.db, s.emailTemplates, s.userRepo, userID, email.NoticeMFAEnabled)
+	notifyMFAChange(ctx, s.db, s.emailTemplates, s.users, userID, email.NoticeMFAEnabled)
 
 	span.SetStatus(codes.Ok, "")
 	return storedCred, nil
@@ -417,14 +417,13 @@ func (s *webAuthnService) DeleteCredential(ctx context.Context, credentialUUIDSt
 		return apperror.NewInternal("failed to list remaining WebAuthn credentials", err)
 	}
 	if len(remaining) == 0 {
-		if err := s.db.Model(&User{}).Where("user_id = ?", userID).
-			Updates(map[string]any{"is_webauthn_enabled": false}).Error; err != nil {
+		if err := s.users.UpdateByID(ctx, userID, map[string]any{"is_webauthn_enabled": false}); err != nil {
 			span.RecordError(err)
 			return apperror.NewInternal("failed to update user WebAuthn state", err)
 		}
 	}
-	logMFAChange(ctx, s.authEventService, s.db, userID, authevent.AuthEventTypeMFARemoved, authevent.AuthEventSeverityWarn, "WebAuthn credential removed by user")
-	notifyMFAChange(ctx, s.db, s.emailTemplates, s.userRepo, userID, email.NoticeMFARemoved)
+	logMFAChange(ctx, s.authEventService, s.users, userID, authevent.AuthEventTypeMFARemoved, authevent.AuthEventSeverityWarn, "WebAuthn credential removed by user")
+	notifyMFAChange(ctx, s.db, s.emailTemplates, s.users, userID, email.NoticeMFARemoved)
 
 	span.SetStatus(codes.Ok, "")
 	return nil
@@ -435,7 +434,7 @@ func (s *webAuthnService) DeleteCredential(ctx context.Context, credentialUUIDSt
 // ──────────────────────────────────────────────────────────────────────────────
 
 func (s *webAuthnService) loadWebAuthnUser(ctx context.Context, userID int64) (*webAuthnUser, error) {
-	user, err := s.userRepo.FindByID(ctx, userID)
+	user, err := s.users.FindByID(ctx, userID)
 	if err != nil || user == nil {
 		return nil, apperror.NewNotFound("user")
 	}

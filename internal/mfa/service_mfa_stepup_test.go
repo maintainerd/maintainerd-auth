@@ -11,6 +11,7 @@ import (
 	"github.com/lib/pq"
 	authjwt "github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"github.com/pquerna/otp/totp"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -31,7 +32,7 @@ func TestMFAService_VerifyStepUp_MintedClaims(t *testing.T) {
 	}
 	svc := &mfaService{
 		minter:           authjwt.Minter{},
-		userRepo:         &mockUserRepo{findByUUID: &User{UserID: mfaTestUserID}, findByID: &User{UserID: mfaTestUserID, UserUUID: mfaTestUserUUID}},
+		users:            &mockUserAccounts{findByUUID: &shared.UserAccount{UserID: mfaTestUserID}, findByID: &shared.UserAccount{UserID: mfaTestUserID, UserUUID: mfaTestUserUUID}},
 		mfaTotpRepo:      &mockMFATOTPSecretRepo{findByUserID: &UserMFATOTPSecret{Secret: sealTOTPSecret(t, secret), IsEnabled: true}, markAccepted: true},
 		authEventService: &mockAuthEventService{},
 	}
@@ -82,7 +83,7 @@ func TestMFAService_VerifyStepUp_KeepsSessionExpiry(t *testing.T) {
 			require.NoError(t, err)
 			svc := &mfaService{
 				minter:           authjwt.Minter{},
-				userRepo:         &mockUserRepo{findByUUID: &User{UserID: mfaTestUserID}, findByID: &User{UserID: mfaTestUserID, UserUUID: mfaTestUserUUID}},
+				users:            &mockUserAccounts{findByUUID: &shared.UserAccount{UserID: mfaTestUserID}, findByID: &shared.UserAccount{UserID: mfaTestUserID, UserUUID: mfaTestUserUUID}},
 				mfaTotpRepo:      &mockMFATOTPSecretRepo{findByUserID: &UserMFATOTPSecret{Secret: sealTOTPSecret(t, secret), IsEnabled: true}, markAccepted: true},
 				authEventService: &mockAuthEventService{},
 			}

@@ -24,7 +24,6 @@ var rawTableAllowList = []string{
 	"tenants in internal/app",
 	"tenant_slug_history in internal/tenant",
 	"user_consents in internal/user",
-	"user_identities in internal/mfa",
 	"user_identities in internal/user",
 	"user_mfa_backup_codes in internal/user",
 	"user_mfa_emails in internal/user",

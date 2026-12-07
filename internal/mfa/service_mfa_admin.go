@@ -44,13 +44,13 @@ func (s *mfaService) adminResetMFA(ctx context.Context, targetUserUUID string, a
 		attribute.Int64("actor_user.id", actorUserID),
 	)
 
-	target, err := s.userRepo.FindByUUID(ctx, targetUserUUID)
+	target, err := s.users.FindByUUID(ctx, targetUserUUID)
 	if err != nil || target == nil {
 		return apperror.NewNotFound("target user")
 	}
 	targetUserID := target.UserID
 
-	targetTenantID := mfaUserTenantID(ctx, s.db, targetUserID)
+	targetTenantID := mfaUserTenantID(ctx, s.users, targetUserID)
 	if targetTenantID == 0 || targetTenantID != tenantID {
 		// Same answer as a missing user: a 403 told the caller the UUID exists in
 		// another tenant (MTN-020).
@@ -80,11 +80,10 @@ func (s *mfaService) adminResetMFA(ctx context.Context, targetUserUUID string, a
 
 	// first_mfa_enrolled_at is intentionally NOT cleared: it records the
 	// first-ever enrollment and is set once for the life of the account.
-	if err := s.db.Model(&User{}).Where("user_id = ?", targetUserID).
-		Updates(map[string]any{
-			"is_totp_enabled":     false,
-			"is_webauthn_enabled": false,
-		}).Error; err != nil {
+	if err := s.users.UpdateByID(ctx, targetUserID, map[string]any{
+		"is_totp_enabled":     false,
+		"is_webauthn_enabled": false,
+	}); err != nil {
 		span.RecordError(err)
 		return apperror.NewInternal("failed to reset user MFA status", err)
 	}
@@ -103,7 +102,7 @@ func (s *mfaService) adminResetMFA(ctx context.Context, targetUserUUID string, a
 		Result:      authevent.AuthEventResultSuccess,
 		Description: ptr.Ptr(fmt.Sprintf("Admin reset MFA for user %s", targetUserUUID)),
 	})
-	notifyMFAChange(ctx, s.db, s.emailTemplates, s.userRepo, targetUserID, email.NoticeMFAResetByAdmin)
+	notifyMFAChange(ctx, s.db, s.emailTemplates, s.users, targetUserID, email.NoticeMFAResetByAdmin)
 
 	span.SetStatus(codes.Ok, "")
 	return nil
@@ -131,13 +130,13 @@ func (s *mfaService) adminResetMFAMethod(ctx context.Context, targetUserUUID, me
 		attribute.Int64("actor_user.id", actorUserID),
 	)
 
-	target, err := s.userRepo.FindByUUID(ctx, targetUserUUID)
+	target, err := s.users.FindByUUID(ctx, targetUserUUID)
 	if err != nil || target == nil {
 		return apperror.NewNotFound("target user")
 	}
 	targetUserID := target.UserID
 
-	targetTenantID := mfaUserTenantID(ctx, s.db, targetUserID)
+	targetTenantID := mfaUserTenantID(ctx, s.users, targetUserID)
 	if targetTenantID == 0 || targetTenantID != tenantID {
 		// Same answer as a missing user: a 403 told the caller the UUID exists in
 		// another tenant (MTN-020).
@@ -150,8 +149,7 @@ func (s *mfaService) adminResetMFAMethod(ctx context.Context, targetUserUUID, me
 			span.RecordError(err)
 			return apperror.NewInternal("failed to disable target TOTP", err)
 		}
-		if err := s.db.Model(&User{}).Where("user_id = ?", targetUserID).
-			Update("is_totp_enabled", false).Error; err != nil {
+		if err := s.users.UpdateByID(ctx, targetUserID, map[string]any{"is_totp_enabled": false}); err != nil {
 			span.RecordError(err)
 			return apperror.NewInternal("failed to update target TOTP state", err)
 		}
@@ -160,8 +158,7 @@ func (s *mfaService) adminResetMFAMethod(ctx context.Context, targetUserUUID, me
 			span.RecordError(err)
 			return apperror.NewInternal("failed to delete target WebAuthn credentials", err)
 		}
-		if err := s.db.Model(&User{}).Where("user_id = ?", targetUserID).
-			Update("is_webauthn_enabled", false).Error; err != nil {
+		if err := s.users.UpdateByID(ctx, targetUserID, map[string]any{"is_webauthn_enabled": false}); err != nil {
 			span.RecordError(err)
 			return apperror.NewInternal("failed to update target WebAuthn state", err)
 		}
@@ -203,7 +200,7 @@ func (s *mfaService) adminResetMFAMethod(ctx context.Context, targetUserUUID, me
 		Result:      authevent.AuthEventResultSuccess,
 		Description: ptr.Ptr(fmt.Sprintf("Admin reset %s MFA for user %s", method, targetUserUUID)),
 	})
-	notifyMFAChange(ctx, s.db, s.emailTemplates, s.userRepo, targetUserID, email.NoticeMFAResetByAdmin)
+	notifyMFAChange(ctx, s.db, s.emailTemplates, s.users, targetUserID, email.NoticeMFAResetByAdmin)
 
 	span.SetStatus(codes.Ok, "")
 	return nil
@@ -241,11 +238,10 @@ func (s *mfaService) SelfResetMFA(ctx context.Context, userID int64) error {
 
 	// first_mfa_enrolled_at is intentionally NOT cleared: it records the
 	// first-ever enrollment and is set once for the life of the account.
-	if err := s.db.Model(&User{}).Where("user_id = ?", userID).
-		Updates(map[string]any{
-			"is_totp_enabled":     false,
-			"is_webauthn_enabled": false,
-		}).Error; err != nil {
+	if err := s.users.UpdateByID(ctx, userID, map[string]any{
+		"is_totp_enabled":     false,
+		"is_webauthn_enabled": false,
+	}); err != nil {
 		span.RecordError(err)
 		return apperror.NewInternal("failed to reset MFA status", err)
 	}
@@ -254,8 +250,8 @@ func (s *mfaService) SelfResetMFA(ctx context.Context, userID int64) error {
 		return err
 	}
 
-	logMFAChange(ctx, s.authEventService, s.db, userID, authevent.AuthEventTypeMFAReset, authevent.AuthEventSeverityWarn, "User reset their own MFA")
-	notifyMFAChange(ctx, s.db, s.emailTemplates, s.userRepo, userID, email.NoticeMFARemoved)
+	logMFAChange(ctx, s.authEventService, s.users, userID, authevent.AuthEventTypeMFAReset, authevent.AuthEventSeverityWarn, "User reset their own MFA")
+	notifyMFAChange(ctx, s.db, s.emailTemplates, s.users, userID, email.NoticeMFARemoved)
 
 	span.SetStatus(codes.Ok, "")
 	return nil

@@ -148,7 +148,6 @@ func projectionModels() []any {
 		&idp.UserRole{},
 		&invite.Invite{},
 		&invite.RegistrationFlow{},
-		&mfa.User{},
 		&mfa.UserMFABackupCode{},
 		&mfa.UserMFAEmail{},
 		&mfa.UserMFAPhone{},

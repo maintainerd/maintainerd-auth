@@ -7,13 +7,13 @@ import (
 	"testing"
 	"time"
 
-	sqlmock "github.com/DATA-DOG/go-sqlmock"
 	"github.com/go-webauthn/webauthn/protocol"
 	"github.com/go-webauthn/webauthn/webauthn"
 	"github.com/google/uuid"
 	"github.com/lib/pq"
 	"github.com/maintainerd/maintainerd-auth/internal/authevent"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -21,7 +21,7 @@ import (
 func TestWebAuthnUserAdapter(t *testing.T) {
 	creds := []webauthn.Credential{{ID: []byte("credential-id")}}
 	user := &webAuthnUser{
-		user:  &User{UserID: 42, Email: "user@example.com"},
+		user:  &shared.UserAccount{UserID: 42, Email: "user@example.com"},
 		creds: creds,
 	}
 
@@ -114,13 +114,13 @@ func TestNewWebAuthnService(t *testing.T) {
 	db, _ := newMockGormDB(t)
 
 	config.AppPublicHostname = "https://auth.example.com"
-	got, err := NewWebAuthnService(db, &mockUserRepo{}, &mockMFAWebAuthnCredentialRepo{}, &mockWebAuthnSessionStore{}, &mockAuthEventService{}, &mockWebAuthnChallengeRepo{}, nil)
+	got, err := NewWebAuthnService(db, &mockUserAccounts{}, &mockMFAWebAuthnCredentialRepo{}, &mockWebAuthnSessionStore{}, &mockAuthEventService{}, &mockWebAuthnChallengeRepo{}, nil)
 
 	require.NoError(t, err)
 	assert.IsType(t, &webAuthnService{}, got)
 
 	config.AppPublicHostname = "not a url with spaces"
-	got, err = NewWebAuthnService(db, &mockUserRepo{}, &mockMFAWebAuthnCredentialRepo{}, &mockWebAuthnSessionStore{}, &mockAuthEventService{}, &mockWebAuthnChallengeRepo{}, nil)
+	got, err = NewWebAuthnService(db, &mockUserAccounts{}, &mockMFAWebAuthnCredentialRepo{}, &mockWebAuthnSessionStore{}, &mockAuthEventService{}, &mockWebAuthnChallengeRepo{}, nil)
 	require.Error(t, err)
 	assert.Nil(t, got)
 }
@@ -129,23 +129,23 @@ func TestWebAuthnService_LoadWebAuthnUser(t *testing.T) {
 	encodedID := base64.RawURLEncoding.EncodeToString([]byte("cred-id"))
 	tests := []struct {
 		name    string
-		user    *User
+		user    *shared.UserAccount
 		userErr error
 		creds   []UserMFAWebAuthnCredential
 		credErr error
 		wantErr string
 		wantLen int
 	}{
-		{name: "maps valid credentials and skips invalid ids", user: &User{UserID: mfaTestUserID, Email: "user@example.com"}, creds: []UserMFAWebAuthnCredential{{CredentialKeyID: encodedID, PublicKey: []byte("public"), SignCount: 9, IsBackupEligible: true}, {CredentialKeyID: "%"}}, wantLen: 1},
+		{name: "maps valid credentials and skips invalid ids", user: &shared.UserAccount{UserID: mfaTestUserID, Email: "user@example.com"}, creds: []UserMFAWebAuthnCredential{{CredentialKeyID: encodedID, PublicKey: []byte("public"), SignCount: 9, IsBackupEligible: true}, {CredentialKeyID: "%"}}, wantLen: 1},
 		{name: "missing user", wantErr: "user not found"},
 		{name: "user repo error", userErr: errors.New("db down"), wantErr: "user not found"},
-		{name: "credential lookup error", user: &User{UserID: mfaTestUserID}, credErr: errors.New("db down"), wantErr: "credential lookup failed"},
+		{name: "credential lookup error", user: &shared.UserAccount{UserID: mfaTestUserID}, credErr: errors.New("db down"), wantErr: "credential lookup failed"},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			svc := &webAuthnService{
-				userRepo:            &mockUserRepo{findByID: tt.user, findByIDErr: tt.userErr},
+				users:               &mockUserAccounts{findByID: tt.user, findByIDErr: tt.userErr},
 				mfaWebAuthnCredRepo: &mockMFAWebAuthnCredentialRepo{findByUserID: tt.creds, findByUserIDErr: tt.credErr},
 			}
 
@@ -180,14 +180,14 @@ func TestWebAuthnService_SessionHelpers(t *testing.T) {
 
 func TestWebAuthnService_BeginCeremoniesErrorPaths(t *testing.T) {
 	t.Run("begin registration load user error", func(t *testing.T) {
-		svc := &webAuthnService{userRepo: &mockUserRepo{}, mfaWebAuthnCredRepo: &mockMFAWebAuthnCredentialRepo{}}
+		svc := &webAuthnService{users: &mockUserAccounts{}, mfaWebAuthnCredRepo: &mockMFAWebAuthnCredentialRepo{}}
 		_, err := svc.BeginRegistration(t.Context(), mfaTestUserID)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "user not found")
 	})
 
 	t.Run("begin authentication load user error", func(t *testing.T) {
-		svc := &webAuthnService{userRepo: &mockUserRepo{}, mfaWebAuthnCredRepo: &mockMFAWebAuthnCredentialRepo{}}
+		svc := &webAuthnService{users: &mockUserAccounts{}, mfaWebAuthnCredRepo: &mockMFAWebAuthnCredentialRepo{}}
 		_, err := svc.BeginAuthentication(t.Context(), mfaTestUserID)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "user not found")
@@ -195,7 +195,7 @@ func TestWebAuthnService_BeginCeremoniesErrorPaths(t *testing.T) {
 
 	t.Run("finish registration load session error", func(t *testing.T) {
 		svc := &webAuthnService{
-			userRepo:            &mockUserRepo{findByID: &User{UserID: mfaTestUserID}},
+			users:               &mockUserAccounts{findByID: &shared.UserAccount{UserID: mfaTestUserID}},
 			mfaWebAuthnCredRepo: &mockMFAWebAuthnCredentialRepo{},
 			sessionStore:        &mockWebAuthnSessionStore{getErr: errors.New("missing")},
 		}
@@ -205,7 +205,7 @@ func TestWebAuthnService_BeginCeremoniesErrorPaths(t *testing.T) {
 	})
 
 	t.Run("finish registration load user error", func(t *testing.T) {
-		svc := &webAuthnService{userRepo: &mockUserRepo{}, mfaWebAuthnCredRepo: &mockMFAWebAuthnCredentialRepo{}}
+		svc := &webAuthnService{users: &mockUserAccounts{}, mfaWebAuthnCredRepo: &mockMFAWebAuthnCredentialRepo{}}
 		_, err := svc.FinishRegistration(t.Context(), mfaTestUserID, "", waRegResponse(waTestTenantOrigin))
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "user not found")
@@ -213,7 +213,7 @@ func TestWebAuthnService_BeginCeremoniesErrorPaths(t *testing.T) {
 
 	t.Run("finish authentication load session error", func(t *testing.T) {
 		svc := &webAuthnService{
-			userRepo:            &mockUserRepo{findByID: &User{UserID: mfaTestUserID}},
+			users:               &mockUserAccounts{findByID: &shared.UserAccount{UserID: mfaTestUserID}},
 			mfaWebAuthnCredRepo: &mockMFAWebAuthnCredentialRepo{},
 			sessionStore:        &mockWebAuthnSessionStore{getErr: errors.New("missing")},
 		}
@@ -223,7 +223,7 @@ func TestWebAuthnService_BeginCeremoniesErrorPaths(t *testing.T) {
 	})
 
 	t.Run("finish authentication load user error", func(t *testing.T) {
-		svc := &webAuthnService{userRepo: &mockUserRepo{}, mfaWebAuthnCredRepo: &mockMFAWebAuthnCredentialRepo{}}
+		svc := &webAuthnService{users: &mockUserAccounts{}, mfaWebAuthnCredRepo: &mockMFAWebAuthnCredentialRepo{}}
 		_, err := svc.FinishAuthentication(t.Context(), mfaTestUserID, waAuthResponse(waTestTenantOrigin))
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "user not found")
@@ -247,7 +247,7 @@ func TestWebAuthnService_RegistrationAndAuthenticationCeremonies(t *testing.T) {
 			return &protocol.CredentialCreation{}, &webauthn.SessionData{Challenge: "challenge"}, nil
 		}
 		svc := &webAuthnService{
-			userRepo:            &mockUserRepo{findByID: &User{UserID: mfaTestUserID}},
+			users:               &mockUserAccounts{findByID: &shared.UserAccount{UserID: mfaTestUserID}},
 			mfaWebAuthnCredRepo: &mockMFAWebAuthnCredentialRepo{},
 			sessionStore:        &mockWebAuthnSessionStore{},
 			challengeRepo:       &mockWebAuthnChallengeRepo{},
@@ -277,7 +277,7 @@ func TestWebAuthnService_RegistrationAndAuthenticationCeremonies(t *testing.T) {
 			return &protocol.CredentialAssertion{}, &webauthn.SessionData{Challenge: "challenge"}, nil
 		}
 		svc := &webAuthnService{
-			userRepo:            &mockUserRepo{findByID: &User{UserID: mfaTestUserID}},
+			users:               &mockUserAccounts{findByID: &shared.UserAccount{UserID: mfaTestUserID}},
 			mfaWebAuthnCredRepo: &mockMFAWebAuthnCredentialRepo{},
 			sessionStore:        &mockWebAuthnSessionStore{},
 			challengeRepo:       &mockWebAuthnChallengeRepo{},
@@ -318,14 +318,12 @@ func TestWebAuthnService_RegistrationAndAuthenticationCeremonies(t *testing.T) {
 			}, nil
 		}
 		db, mock := newMockGormDB(t)
-		mock.ExpectBegin()
-		expectMFAUpdate(mock, "users").WillReturnResult(sqlmock.NewResult(0, 1))
-		mock.ExpectCommit()
 		events := &mockAuthEventService{}
+		users := &mockUserAccounts{findByID: &shared.UserAccount{UserID: mfaTestUserID}}
 		svc := &webAuthnService{
 			rpID:                waTestRPID,
 			db:                  db,
-			userRepo:            &mockUserRepo{findByID: &User{UserID: mfaTestUserID}},
+			users:               users,
 			mfaWebAuthnCredRepo: &mockMFAWebAuthnCredentialRepo{},
 			sessionStore: &mockWebAuthnSessionStore{values: map[string]*webauthn.SessionData{
 				"webauthn:session:42:reg": {Challenge: "challenge"},
@@ -337,6 +335,9 @@ func TestWebAuthnService_RegistrationAndAuthenticationCeremonies(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, "Security Key", got.Name)
 		assert.Equal(t, pq.StringArray{"usb"}, got.Transport)
+		require.Len(t, users.updates, 1)
+		assert.Equal(t, true, users.updates[0].fields["is_webauthn_enabled"])
+		assert.Contains(t, users.updates[0].fields, "first_mfa_enrolled_at")
 		assert.Len(t, events.inputs, 1)
 		assertExpectationsMet(t, mock)
 
@@ -357,30 +358,20 @@ func TestWebAuthnService_RegistrationAndAuthenticationCeremonies(t *testing.T) {
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "failed to persist")
 
-		dbErr, mockErr := newMockGormDB(t)
-		mockErr.ExpectBegin()
-		expectMFAUpdate(mockErr, "users").WillReturnError(errors.New("db down"))
-		mockErr.ExpectRollback()
-		svc.db = dbErr
+		users.updateErr = errors.New("db down")
 		svc.mfaWebAuthnCredRepo = &mockMFAWebAuthnCredentialRepo{}
 		require.NoError(t, svc.storeSession(t.Context(), mfaTestUserID, "reg", &webauthn.SessionData{Challenge: "challenge"}))
 		_, err = svc.FinishRegistration(t.Context(), mfaTestUserID, "laptop", waRegResponse(waTestTenantOrigin))
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "failed to update user WebAuthn state")
-		assertExpectationsMet(t, mockErr)
 
-		dbOK, mockOK := newMockGormDB(t)
-		mockOK.ExpectBegin()
-		expectMFAUpdate(mockOK, "users").WillReturnResult(sqlmock.NewResult(0, 1))
-		mockOK.ExpectCommit()
-		svc.db = dbOK
+		users.updateErr = nil
 		svc.sessionStore = &mockWebAuthnSessionStore{values: map[string]*webauthn.SessionData{
 			"webauthn:session:42:reg": {Challenge: "challenge"},
 		}, delErr: errors.New("cache down")}
 		_, err = svc.FinishRegistration(t.Context(), mfaTestUserID, "laptop", waRegResponse(waTestTenantOrigin))
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "failed to clear WebAuthn registration session")
-		assertExpectationsMet(t, mockOK)
 	})
 
 	t.Run("finish authentication success and validation errors", func(t *testing.T) {
@@ -391,7 +382,7 @@ func TestWebAuthnService_RegistrationAndAuthenticationCeremonies(t *testing.T) {
 		events := &mockAuthEventService{}
 		svc := &webAuthnService{
 			rpID:                waTestRPID,
-			userRepo:            &mockUserRepo{findByID: &User{UserID: mfaTestUserID, TenantID: mfaTestTenantID}},
+			users:               &mockUserAccounts{findByID: &shared.UserAccount{UserID: mfaTestUserID, TenantID: mfaTestTenantID}},
 			mfaWebAuthnCredRepo: &mockMFAWebAuthnCredentialRepo{findByKeyID: stored},
 			sessionStore: &mockWebAuthnSessionStore{values: map[string]*webauthn.SessionData{
 				"webauthn:session:42:auth": {Challenge: "challenge"},
@@ -457,34 +448,34 @@ func TestWebAuthnService_DeleteCredential(t *testing.T) {
 		repo := &mockMFAWebAuthnCredentialRepo{
 			findByUserID: []UserMFAWebAuthnCredential{{CredentialID: 1, CredentialUUID: credUUID}},
 		}
-		svc := &webAuthnService{mfaWebAuthnCredRepo: repo}
+		users := &mockUserAccounts{}
+		svc := &webAuthnService{mfaWebAuthnCredRepo: repo, users: users}
 
 		require.NoError(t, svc.DeleteCredential(t.Context(), credUUID.String(), mfaTestUserID))
+		assert.Empty(t, users.updates)
 	})
 
 	t.Run("success disables WebAuthn when no credentials remain", func(t *testing.T) {
 		db, mock := newMockGormDB(t)
-		mock.ExpectBegin()
-		expectMFAUpdate(mock, "users").WillReturnResult(sqlmock.NewResult(0, 1))
-		mock.ExpectCommit()
 		repo := &sequencedWebAuthnCredentialRepo{
 			sequences: [][]UserMFAWebAuthnCredential{{{CredentialID: 1, CredentialUUID: credUUID}}, {}},
 		}
-		svc := &webAuthnService{db: db, mfaWebAuthnCredRepo: repo}
+		users := &mockUserAccounts{}
+		svc := &webAuthnService{db: db, mfaWebAuthnCredRepo: repo, users: users}
 
 		require.NoError(t, svc.DeleteCredential(t.Context(), credUUID.String(), mfaTestUserID))
+		assert.Equal(t, []userUpdate{{userID: mfaTestUserID, fields: map[string]any{"is_webauthn_enabled": false}}}, users.updates)
 		assertExpectationsMet(t, mock)
 	})
 
 	// D9: removing a passkey is a self-service MFA change and leaves an auth event.
 	t.Run("success writes an MFA-removed auth event", func(t *testing.T) {
 		db, mock := newMockGormDB(t)
-		expectUserTenantIDLookup(mock, 4)
 		events := &mockAuthEventService{}
 		repo := &mockMFAWebAuthnCredentialRepo{
 			findByUserID: []UserMFAWebAuthnCredential{{CredentialID: 1, CredentialUUID: credUUID}},
 		}
-		svc := &webAuthnService{db: db, mfaWebAuthnCredRepo: repo, authEventService: events}
+		svc := &webAuthnService{db: db, mfaWebAuthnCredRepo: repo, authEventService: events, users: &mockUserAccounts{tenantID: 4}}
 
 		require.NoError(t, svc.DeleteCredential(t.Context(), credUUID.String(), mfaTestUserID))
 		require.Len(t, events.inputs, 1)
@@ -508,12 +499,11 @@ func TestWebAuthnService_DeleteCredential(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			db, mock := newMockGormDB(t)
+			users := &mockUserAccounts{}
 			if tt.dbErr {
-				mock.ExpectBegin()
-				expectMFAUpdate(mock, "users").WillReturnError(errors.New("db down"))
-				mock.ExpectRollback()
+				users.updateErr = errors.New("db down")
 			}
-			svc := &webAuthnService{db: db, mfaWebAuthnCredRepo: tt.repo}
+			svc := &webAuthnService{db: db, mfaWebAuthnCredRepo: tt.repo, users: users}
 
 			err := svc.DeleteCredential(t.Context(), credUUID.String(), mfaTestUserID)
 

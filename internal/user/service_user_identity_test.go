@@ -71,8 +71,10 @@ func TestUserService_GetUserIdentities(t *testing.T) {
 				Total: 1,
 			}, nil
 		}
-		idp.findByIDFn = func(_ any, _ ...string) (*IdentityProvider, error) {
-			return &IdentityProvider{IdentityProviderID: 5, TenantID: tenantID, IdentityProviderUUID: idpUUID, Name: "Built-in"}, nil
+		idp.labelFn = func(tid, id int64) (uuid.UUID, string, error) {
+			assert.Equal(t, tenantID, tid)
+			assert.Equal(t, int64(5), id)
+			return idpUUID, "Built-in", nil
 		}
 		_, svc := fullUserSvc(t, ur, ui, urr, rr, tr, idp, cr)
 		res, _, err := svc.GetUserIdentities(context.Background(), uid, tenantID, filter)
@@ -83,8 +85,8 @@ func TestUserService_GetUserIdentities(t *testing.T) {
 		assert.Equal(t, "Built-in", res[0].IdentityProviderName)
 	})
 
-	// Cross-tenant leak guard: a provider row belonging to another tenant is
-	// dropped rather than surfaced, even though the identity references it.
+	// Cross-tenant leak guard: the owner answers uuid.Nil for a provider of
+	// another tenant, and the identity is shown without one.
 	t.Run("provider from another tenant is not surfaced", func(t *testing.T) {
 		ur, ui, urr, rr, tr, idp, cr := defaultMocks()
 		ur.findByUUIDFn = func(_ any, _ ...string) (*User, error) { return userWithAccess(1, tenantID), nil }
@@ -94,9 +96,7 @@ func TestUserService_GetUserIdentities(t *testing.T) {
 				Total: 1,
 			}, nil
 		}
-		idp.findByIDFn = func(_ any, _ ...string) (*IdentityProvider, error) {
-			return &IdentityProvider{IdentityProviderID: 5, TenantID: tenantID + 1, Name: "Other tenant"}, nil
-		}
+		idp.labelFn = func(int64, int64) (uuid.UUID, string, error) { return uuid.Nil, "", nil }
 		_, svc := fullUserSvc(t, ur, ui, urr, rr, tr, idp, cr)
 		res, _, err := svc.GetUserIdentities(context.Background(), uid, tenantID, filter)
 		require.NoError(t, err)
@@ -105,7 +105,7 @@ func TestUserService_GetUserIdentities(t *testing.T) {
 		assert.Empty(t, res[0].IdentityProviderName)
 	})
 
-	t.Run("FindByID error → provider nil", func(t *testing.T) {
+	t.Run("ProviderLabel error → provider nil", func(t *testing.T) {
 		ur, ui, urr, rr, tr, idp, cr := defaultMocks()
 		ur.findByUUIDFn = func(_ any, _ ...string) (*User, error) { return userWithAccess(1, tenantID), nil }
 		ui.findUserIdentitiesPaginatedFn = func(_ GetUserIdentitiesFilter) (*PaginationResult[UserIdentity], error) {
@@ -114,7 +114,7 @@ func TestUserService_GetUserIdentities(t *testing.T) {
 				Total: 1,
 			}, nil
 		}
-		idp.findByIDFn = func(_ any, _ ...string) (*IdentityProvider, error) { return nil, errors.New("find err") }
+		idp.labelFn = func(int64, int64) (uuid.UUID, string, error) { return uuid.New(), "x", errors.New("find err") }
 		_, svc := fullUserSvc(t, ur, ui, urr, rr, tr, idp, cr)
 		res, _, err := svc.GetUserIdentities(context.Background(), uid, tenantID, filter)
 		require.NoError(t, err)

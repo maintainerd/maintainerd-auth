@@ -70,4 +70,19 @@ func TestUserMFABackupCodeRepository(t *testing.T) {
 		require.NoError(t, repo.DeleteAllByUserID(context.Background(), mfaTestUserID))
 		assertExpectationsMet(t, mock)
 	})
+	// Two recovery logins racing on one code: the loser's UPDATE matches no
+	// row and fails, or one code yields two sessions (DAT-005).
+	t.Run("MarkUsed spends a code once", func(t *testing.T) {
+		db, mock := newMockGormDB(t)
+		mock.ExpectBegin()
+		mock.ExpectExec(`UPDATE "user_mfa_backup_codes" SET .* WHERE backup_code_id = \$\d+ AND used = false`).
+			WillReturnResult(sqlmock.NewResult(0, 0))
+		mock.ExpectCommit()
+
+		err := NewUserMFABackupCodeRepository(db).MarkUsed(context.Background(), 3)
+
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "backup code already used")
+		assertExpectationsMet(t, mock)
+	})
 }

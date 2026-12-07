@@ -60,26 +60,27 @@ func (s *userService) GetUserIdentities(ctx context.Context, userUUID uuid.UUID,
 			idpIDs = append(idpIDs, identity.IdentityProviderID)
 		}
 	}
-	idpMap := make(map[int64]*IdentityProvider, len(idpIDs))
+	type providerLabel struct {
+		uuid uuid.UUID
+		name string
+	}
+	idpMap := make(map[int64]providerLabel, len(idpIDs))
 	for _, id := range idpIDs {
-		idp, err := s.identityProviderRepo.FindByID(ctx, id)
-		if err != nil || idp == nil {
+		// The owner never surfaces a provider from another tenant (uuid.Nil).
+		u, name, err := s.providers.ProviderLabel(ctx, tenantID, id)
+		if err != nil || u == uuid.Nil {
 			continue
 		}
-		// Tenant check: never surface a provider from another tenant.
-		if idp.TenantID != tenantID {
-			continue
-		}
-		idpMap[id] = idp
+		idpMap[id] = providerLabel{uuid: u, name: name}
 	}
 
 	for i, identity := range result.Data {
 		var idpUUID *uuid.UUID
 		var idpName string
-		if idp := idpMap[identity.IdentityProviderID]; idp != nil {
-			u := idp.IdentityProviderUUID
+		if idp, ok := idpMap[identity.IdentityProviderID]; ok {
+			u := idp.uuid
 			idpUUID = &u
-			idpName = idp.Name
+			idpName = idp.name
 		}
 		identities[i] = UserIdentityServiceDataResult{
 			UserIdentityUUID:     identity.UserIdentityUUID,
@@ -143,7 +144,7 @@ func (s *userService) adminLinkIdentity(ctx context.Context, userUUID uuid.UUID,
 		return nil, err
 	}
 
-	// Resolved here rather than through identityProviderRepo, whose interface
+	// Resolved here rather than through the IdentityProviderReader port, which
 	// exposes no by-UUID lookup. deleted_at is filtered explicitly: the
 	// projection in types.go declares no gorm.DeletedAt, so GORM applies no
 	// soft-delete scope and a deleted provider would otherwise still resolve.

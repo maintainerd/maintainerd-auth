@@ -105,6 +105,10 @@ func (m *mockMFAService) RegenerateBackupCodes(ctx context.Context, userID int64
 	return []string{"backup-1", "backup-2"}, nil
 }
 
+func (m *mockMFAService) RedeemBackupCode(context.Context, int64, string) (bool, error) {
+	return false, nil
+}
+
 func (m *mockMFAService) GetMFAStatus(ctx context.Context, userID int64) (*MFAStatusResponseDTO, error) {
 	if m.getMFAStatusFn != nil {
 		return m.getMFAStatusFn(ctx, userID)

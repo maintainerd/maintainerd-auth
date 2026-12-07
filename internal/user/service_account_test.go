@@ -28,7 +28,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"golang.org/x/crypto/bcrypt"
 	"gorm.io/datatypes"
 	"gorm.io/gorm"
 )
@@ -48,16 +47,14 @@ func newAccountSvc(repos ...interface{}) *accountService {
 			svc.profileRepo = v
 		case UserSettingRepository:
 			svc.userSettingRepo = v
-		case RoleRepository:
-			svc.roleRepo = v
 		case ClientRepository:
 			svc.clientRepo = v
-		case UserMFABackupCodeRepository:
-			svc.mfaBackupCodeRepo = v
+		case BackupCodeRedeemer:
+			svc.backupCodes = v
 		case UserIdentityRepository:
 			svc.userIdentityRepo = v
-		case IdentityProviderRepository:
-			svc.identityProviderRepo = v
+		case IdentityProviderReader:
+			svc.providers = v
 		case notifier.UserOTPRepository:
 			svc.smsOtpRepo = v
 		case UserAnonymizer:
@@ -71,9 +68,9 @@ func TestNewAccountService(t *testing.T) {
 	db, _ := newMockGormDB(t)
 	deps := AccountServiceDeps{
 		DB: db, UserRepo: &mockUserRepo{}, UserTokenRepo: &mockUserTokenRepo{}, ProfileRepo: &mockProfileRepo{},
-		UserSettingRepo: &mockUserSettingRepo{}, RoleRepo: &mockRoleRepo{}, ClientRepo: &mockClientRepo{},
-		MFABackupCodeRepo: &mockUserMFABackupCodeRepo{}, UserIdentityRepo: &mockUserIdentityRepo{},
-		IdentityProviderRepo: &mockIdentityProviderRepo{}, AuthEvents: authevent.NoopService(), SMSOTPRepo: &mockUserOTPRepo{},
+		UserSettingRepo: &mockUserSettingRepo{}, ClientRepo: &mockClientRepo{},
+		BackupCodes: &mockBackupCodes{}, UserIdentityRepo: &mockUserIdentityRepo{},
+		Providers: &mockProviders{}, AuthEvents: authevent.NoopService(), SMSOTPRepo: &mockUserOTPRepo{},
 		Sessions: &mockSessionService{}, Audit: discardAudit(),
 	}
 	svc, err := NewAccountService(deps)
@@ -666,16 +663,9 @@ func TestAccountService_VerifyBackupCode(t *testing.T) {
 
 	userUUID := uuid.New()
 	userID := int64(42)
-	backupCodeID := int64(100)
 	clientIDStr := "test-client"
 	providerID := "test-provider"
 	code := "12345678"
-	// bcrypt, matching what both the account and mfa services now write. The
-	// old fixture used an unsalted crypto.HashAuthorizationCode digest, which is
-	// exactly the scheme the verifier could never match.
-	codeHashBytes, hashErr := bcrypt.GenerateFromPassword([]byte(code), bcrypt.MinCost)
-	require.NoError(t, hashErr)
-	codeHash := string(codeHashBytes)
 	// Backup-code recovery is now password + code, so every fixture user needs a
 	// real password hash and every request a matching password.
 	password := "correct-horse-battery"
@@ -690,7 +680,6 @@ func TestAccountService_VerifyBackupCode(t *testing.T) {
 		mock.ExpectBegin()
 		mock.ExpectCommit()
 
-		idp := &IdentityProvider{Identifier: identifier}
 		client := &Client{
 			ClientID:   1,
 			Domain:     &domain,
@@ -706,11 +695,6 @@ func TestAccountService_VerifyBackupCode(t *testing.T) {
 			Email:    "test@example.com",
 			Password: &passwordHash,
 			Status:   shared.StatusActive,
-		}
-		backupCode := &UserMFABackupCode{
-			BackupCodeID: backupCodeID,
-			UserID:       userID,
-			CodeHash:     codeHash,
 		}
 		userIdentity := &UserIdentity{
 			UserIdentityUUID:   uuid.New(),
@@ -729,14 +713,14 @@ func TestAccountService_VerifyBackupCode(t *testing.T) {
 			clientRepo: &mockClientRepo{
 				findByClientIDAndIdentityProviderFn: func(_, _ string) (*Client, error) { return client, nil },
 			},
-			identityProviderRepo: &mockIdentityProviderRepo{
-				findByIdentifierFn: func(_ string) (*IdentityProvider, error) { return idp, nil },
+			providers: &mockProviders{
+				existsFn: func(string) (bool, error) { return true, nil },
 			},
 			userIdentityRepo: &mockUserIdentityRepo{
 				findByUserIDAndClientIDFn: func(_, _ int64) (*UserIdentity, error) { return userIdentity, nil },
 			},
-			mfaBackupCodeRepo: &mockUserMFABackupCodeRepo{
-				findUnusedByUserIDFn: func(int64) ([]UserMFABackupCode, error) { return []UserMFABackupCode{*backupCode}, nil },
+			backupCodes: &mockBackupCodes{
+				redeemFn: func(uid int64, c string) (bool, error) { return uid == userID && c == code, nil },
 			},
 			authEventService: authevent.NoopService(),
 		}
@@ -760,14 +744,14 @@ func TestAccountService_VerifyBackupCode(t *testing.T) {
 		mock.ExpectRollback()
 
 		svc := &accountService{
-			audit:             discardAudit(),
-			db:                db,
-			userRepo:          &mockUserRepo{},
-			clientRepo:        &mockClientRepo{},
-			userIdentityRepo:  &mockUserIdentityRepo{},
-			mfaBackupCodeRepo: &mockUserMFABackupCodeRepo{},
-			identityProviderRepo: &mockIdentityProviderRepo{
-				findByIdentifierFn: func(_ string) (*IdentityProvider, error) { return nil, nil },
+			audit:            discardAudit(),
+			db:               db,
+			userRepo:         &mockUserRepo{},
+			clientRepo:       &mockClientRepo{},
+			userIdentityRepo: &mockUserIdentityRepo{},
+			backupCodes:      &mockBackupCodes{},
+			providers: &mockProviders{
+				existsFn: func(string) (bool, error) { return false, nil },
 			},
 			authEventService: authevent.NoopService(),
 		}
@@ -789,15 +773,14 @@ func TestAccountService_VerifyBackupCode(t *testing.T) {
 		mock.ExpectBegin()
 		mock.ExpectRollback()
 
-		idp := &IdentityProvider{Identifier: identifier}
 		svc := &accountService{
-			audit:             discardAudit(),
-			db:                db,
-			userRepo:          &mockUserRepo{},
-			userIdentityRepo:  &mockUserIdentityRepo{},
-			mfaBackupCodeRepo: &mockUserMFABackupCodeRepo{},
-			identityProviderRepo: &mockIdentityProviderRepo{
-				findByIdentifierFn: func(_ string) (*IdentityProvider, error) { return idp, nil },
+			audit:            discardAudit(),
+			db:               db,
+			userRepo:         &mockUserRepo{},
+			userIdentityRepo: &mockUserIdentityRepo{},
+			backupCodes:      &mockBackupCodes{},
+			providers: &mockProviders{
+				existsFn: func(string) (bool, error) { return true, nil },
 			},
 			clientRepo: &mockClientRepo{
 				findByClientIDAndIdentityProviderFn: func(_, _ string) (*Client, error) {
@@ -824,7 +807,6 @@ func TestAccountService_VerifyBackupCode(t *testing.T) {
 		mock.ExpectBegin()
 		mock.ExpectRollback()
 
-		idp := &IdentityProvider{Identifier: identifier}
 		client := &Client{
 			ClientID:   1,
 			Domain:     &domain,
@@ -835,12 +817,12 @@ func TestAccountService_VerifyBackupCode(t *testing.T) {
 			},
 		}
 		svc := &accountService{
-			audit:             discardAudit(),
-			db:                db,
-			userIdentityRepo:  &mockUserIdentityRepo{},
-			mfaBackupCodeRepo: &mockUserMFABackupCodeRepo{},
-			identityProviderRepo: &mockIdentityProviderRepo{
-				findByIdentifierFn: func(_ string) (*IdentityProvider, error) { return idp, nil },
+			audit:            discardAudit(),
+			db:               db,
+			userIdentityRepo: &mockUserIdentityRepo{},
+			backupCodes:      &mockBackupCodes{},
+			providers: &mockProviders{
+				existsFn: func(string) (bool, error) { return true, nil },
 			},
 			clientRepo: &mockClientRepo{
 				findByClientIDAndIdentityProviderFn: func(_, _ string) (*Client, error) { return client, nil },
@@ -868,7 +850,6 @@ func TestAccountService_VerifyBackupCode(t *testing.T) {
 		mock.ExpectBegin()
 		mock.ExpectRollback()
 
-		idp := &IdentityProvider{Identifier: identifier}
 		client := &Client{
 			ClientID:   1,
 			Domain:     &domain,
@@ -879,12 +860,12 @@ func TestAccountService_VerifyBackupCode(t *testing.T) {
 			},
 		}
 		svc := &accountService{
-			audit:             discardAudit(),
-			db:                db,
-			userIdentityRepo:  &mockUserIdentityRepo{},
-			mfaBackupCodeRepo: &mockUserMFABackupCodeRepo{},
-			identityProviderRepo: &mockIdentityProviderRepo{
-				findByIdentifierFn: func(_ string) (*IdentityProvider, error) { return idp, nil },
+			audit:            discardAudit(),
+			db:               db,
+			userIdentityRepo: &mockUserIdentityRepo{},
+			backupCodes:      &mockBackupCodes{},
+			providers: &mockProviders{
+				existsFn: func(string) (bool, error) { return true, nil },
 			},
 			clientRepo: &mockClientRepo{
 				findByClientIDAndIdentityProviderFn: func(_, _ string) (*Client, error) { return client, nil },
@@ -912,7 +893,6 @@ func TestAccountService_VerifyBackupCode(t *testing.T) {
 		mock.ExpectBegin()
 		mock.ExpectRollback()
 
-		idp := &IdentityProvider{Identifier: identifier}
 		client := &Client{
 			ClientID:   1,
 			Domain:     &domain,
@@ -923,12 +903,12 @@ func TestAccountService_VerifyBackupCode(t *testing.T) {
 			},
 		}
 		svc := &accountService{
-			audit:             discardAudit(),
-			db:                db,
-			userIdentityRepo:  &mockUserIdentityRepo{},
-			mfaBackupCodeRepo: &mockUserMFABackupCodeRepo{},
-			identityProviderRepo: &mockIdentityProviderRepo{
-				findByIdentifierFn: func(_ string) (*IdentityProvider, error) { return idp, nil },
+			audit:            discardAudit(),
+			db:               db,
+			userIdentityRepo: &mockUserIdentityRepo{},
+			backupCodes:      &mockBackupCodes{},
+			providers: &mockProviders{
+				existsFn: func(string) (bool, error) { return true, nil },
 			},
 			clientRepo: &mockClientRepo{
 				findByClientIDAndIdentityProviderFn: func(_, _ string) (*Client, error) { return client, nil },
@@ -958,7 +938,6 @@ func TestAccountService_VerifyBackupCode(t *testing.T) {
 		mock.ExpectBegin()
 		mock.ExpectRollback()
 
-		idp := &IdentityProvider{Identifier: identifier}
 		client := &Client{
 			ClientID:   1,
 			Domain:     &domain,
@@ -978,8 +957,8 @@ func TestAccountService_VerifyBackupCode(t *testing.T) {
 			audit:            discardAudit(),
 			db:               db,
 			userIdentityRepo: &mockUserIdentityRepo{},
-			identityProviderRepo: &mockIdentityProviderRepo{
-				findByIdentifierFn: func(_ string) (*IdentityProvider, error) { return idp, nil },
+			providers: &mockProviders{
+				existsFn: func(string) (bool, error) { return true, nil },
 			},
 			clientRepo: &mockClientRepo{
 				findByClientIDAndIdentityProviderFn: func(_, _ string) (*Client, error) { return client, nil },
@@ -987,9 +966,9 @@ func TestAccountService_VerifyBackupCode(t *testing.T) {
 			userRepo: &mockUserRepo{
 				findByEmailFn: func(_ string) (*User, error) { return user, nil },
 			},
-			mfaBackupCodeRepo: &mockUserMFABackupCodeRepo{
-				findUnusedByUserIDFn: func(int64) ([]UserMFABackupCode, error) {
-					return nil, assert.AnError
+			backupCodes: &mockBackupCodes{
+				redeemFn: func(int64, string) (bool, error) {
+					return false, apperror.NewInternal("failed to verify backup code", assert.AnError)
 				},
 			},
 			authEventService: authevent.NoopService(),
@@ -1012,7 +991,6 @@ func TestAccountService_VerifyBackupCode(t *testing.T) {
 		mock.ExpectBegin()
 		mock.ExpectRollback()
 
-		idp := &IdentityProvider{Identifier: identifier}
 		client := &Client{
 			ClientID:   1,
 			Domain:     &domain,
@@ -1032,8 +1010,8 @@ func TestAccountService_VerifyBackupCode(t *testing.T) {
 			audit:            discardAudit(),
 			db:               db,
 			userIdentityRepo: &mockUserIdentityRepo{},
-			identityProviderRepo: &mockIdentityProviderRepo{
-				findByIdentifierFn: func(_ string) (*IdentityProvider, error) { return idp, nil },
+			providers: &mockProviders{
+				existsFn: func(string) (bool, error) { return true, nil },
 			},
 			clientRepo: &mockClientRepo{
 				findByClientIDAndIdentityProviderFn: func(_, _ string) (*Client, error) { return client, nil },
@@ -1041,8 +1019,8 @@ func TestAccountService_VerifyBackupCode(t *testing.T) {
 			userRepo: &mockUserRepo{
 				findByEmailFn: func(_ string) (*User, error) { return user, nil },
 			},
-			mfaBackupCodeRepo: &mockUserMFABackupCodeRepo{
-				findUnusedByUserIDFn: func(int64) ([]UserMFABackupCode, error) { return nil, nil },
+			backupCodes: &mockBackupCodes{
+				redeemFn: func(int64, string) (bool, error) { return false, nil },
 			},
 			authEventService: authevent.NoopService(),
 		}
@@ -1064,7 +1042,6 @@ func TestAccountService_VerifyBackupCode(t *testing.T) {
 		mock.ExpectBegin()
 		mock.ExpectRollback()
 
-		idp := &IdentityProvider{Identifier: identifier}
 		client := &Client{
 			ClientID:   1,
 			Domain:     &domain,
@@ -1081,17 +1058,12 @@ func TestAccountService_VerifyBackupCode(t *testing.T) {
 			Password: &passwordHash,
 			Status:   shared.StatusActive,
 		}
-		backupCode := &UserMFABackupCode{
-			BackupCodeID: backupCodeID,
-			UserID:       userID,
-			CodeHash:     codeHash,
-		}
 		svc := &accountService{
 			audit:            discardAudit(),
 			db:               db,
 			userIdentityRepo: &mockUserIdentityRepo{},
-			identityProviderRepo: &mockIdentityProviderRepo{
-				findByIdentifierFn: func(_ string) (*IdentityProvider, error) { return idp, nil },
+			providers: &mockProviders{
+				existsFn: func(string) (bool, error) { return true, nil },
 			},
 			clientRepo: &mockClientRepo{
 				findByClientIDAndIdentityProviderFn: func(_, _ string) (*Client, error) { return client, nil },
@@ -1099,9 +1071,10 @@ func TestAccountService_VerifyBackupCode(t *testing.T) {
 			userRepo: &mockUserRepo{
 				findByEmailFn: func(_ string) (*User, error) { return user, nil },
 			},
-			mfaBackupCodeRepo: &mockUserMFABackupCodeRepo{
-				findUnusedByUserIDFn: func(int64) ([]UserMFABackupCode, error) { return []UserMFABackupCode{*backupCode}, nil },
-				markUsedFn:           func(_ int64) error { return assert.AnError },
+			backupCodes: &mockBackupCodes{
+				redeemFn: func(int64, string) (bool, error) {
+					return false, apperror.NewInternal("failed to mark backup code as used", assert.AnError)
+				},
 			},
 			authEventService: authevent.NoopService(),
 		}
@@ -1123,7 +1096,6 @@ func TestAccountService_VerifyBackupCode(t *testing.T) {
 		mock.ExpectBegin()
 		mock.ExpectRollback()
 
-		idp := &IdentityProvider{Identifier: identifier}
 		client := &Client{
 			ClientID:   1,
 			Domain:     &domain,
@@ -1140,16 +1112,11 @@ func TestAccountService_VerifyBackupCode(t *testing.T) {
 			Password: &passwordHash,
 			Status:   shared.StatusActive,
 		}
-		backupCode := &UserMFABackupCode{
-			BackupCodeID: backupCodeID,
-			UserID:       userID,
-			CodeHash:     codeHash,
-		}
 		svc := &accountService{
 			audit: discardAudit(),
 			db:    db,
-			identityProviderRepo: &mockIdentityProviderRepo{
-				findByIdentifierFn: func(_ string) (*IdentityProvider, error) { return idp, nil },
+			providers: &mockProviders{
+				existsFn: func(string) (bool, error) { return true, nil },
 			},
 			clientRepo: &mockClientRepo{
 				findByClientIDAndIdentityProviderFn: func(_, _ string) (*Client, error) { return client, nil },
@@ -1157,8 +1124,8 @@ func TestAccountService_VerifyBackupCode(t *testing.T) {
 			userRepo: &mockUserRepo{
 				findByEmailFn: func(_ string) (*User, error) { return user, nil },
 			},
-			mfaBackupCodeRepo: &mockUserMFABackupCodeRepo{
-				findUnusedByUserIDFn: func(int64) ([]UserMFABackupCode, error) { return []UserMFABackupCode{*backupCode}, nil },
+			backupCodes: &mockBackupCodes{
+				redeemFn: func(int64, string) (bool, error) { return true, nil },
 			},
 			userIdentityRepo: &mockUserIdentityRepo{
 				findByUserIDAndClientIDFn: func(_, _ int64) (*UserIdentity, error) { return nil, nil },

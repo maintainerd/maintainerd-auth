@@ -195,27 +195,6 @@ type IdentityProvider struct {
 
 func (IdentityProvider) TableName() string { return "identity_providers" }
 
-type UserMFABackupCode struct {
-	BackupCodeID   int64
-	BackupCodeUUID uuid.UUID
-	UserID         int64
-	CodeHash       string
-	Used           bool
-	UsedAt         *time.Time
-	CreatedAt      time.Time
-}
-
-func (UserMFABackupCode) TableName() string { return "user_mfa_backup_codes" }
-
-type TenantRepository interface {
-	BaseRepositoryMethods[Tenant]
-	FindByUUID(ctx context.Context, uuid any, preloads ...string) (*Tenant, error)
-	// FindSystem resolves the system tenant. Membership candidates are drawn
-	// from it, and it is resolved server-side so a caller cannot aim the lookup
-	// at an arbitrary tenant.
-	FindSystem(ctx context.Context) (*Tenant, error)
-}
-
 type RoleRepository interface {
 	BaseRepositoryMethods[Role]
 	FindByUUID(ctx context.Context, uuid any, preloads ...string) (*Role, error)
@@ -237,21 +216,23 @@ type ClientRepository interface {
 	FindByIdentifier(ctx context.Context, identifier string) (*Client, error)
 }
 
-type IdentityProviderRepository interface {
-	BaseRepositoryMethods[IdentityProvider]
-	FindByID(ctx context.Context, id any, preloads ...string) (*IdentityProvider, error)
-	FindByIdentifier(ctx context.Context, identifier string) (*IdentityProvider, error)
-	FindDefaultByTenantID(ctx context.Context, tenantID int64) (*IdentityProvider, error)
+// TenantIDReader resolves the tenants the user services name;
+// tenant.TenantService serves it, as the tenant domain owns tenants (ADR-0005).
+type TenantIDReader interface {
+	TenantIDByUUID(ctx context.Context, tenantUUID uuid.UUID) (int64, error)
+	SystemTenantID(ctx context.Context) (int64, error)
 }
 
-type UserMFABackupCodeRepository interface {
-	BaseRepositoryMethods[UserMFABackupCode]
-	CreateBulk(ctx context.Context, codes []*UserMFABackupCode) error
-	// No FindByUserIDAndCodeHash here: backup codes are stored as bcrypt hashes,
-	// which are salted, so a lookup keyed on a deterministic hash of the
-	// submitted code can never match a row. Verification must load the unused
-	// codes and bcrypt-compare each one (see accountService.VerifyBackupCode).
-	FindUnusedByUserID(ctx context.Context, userID int64) ([]UserMFABackupCode, error)
-	MarkUsed(ctx context.Context, id int64) error
-	DeleteAllByUserID(ctx context.Context, userID int64) error
+// IdentityProviderReader is the idp domain as the user services read it;
+// idp.IdentityProviderService serves it (ADR-0005).
+type IdentityProviderReader interface {
+	IdentifierExists(ctx context.Context, identifier string) (bool, error)
+	DefaultProviderID(ctx context.Context, tenantID int64) (int64, error)
+	ProviderLabel(ctx context.Context, tenantID, id int64) (uuid.UUID, string, error)
+}
+
+// BackupCodeRedeemer spends a backup code for account recovery;
+// mfa.MFAService serves it, as mfa owns user_mfa_backup_codes (ADR-0005).
+type BackupCodeRedeemer interface {
+	RedeemBackupCode(ctx context.Context, userID int64, code string) (bool, error)
 }

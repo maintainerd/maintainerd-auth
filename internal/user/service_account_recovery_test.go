@@ -47,10 +47,8 @@ func recoveryFixture(t *testing.T, storedPassword *string, codeHash string) *acc
 		db:               db,
 		recoveryLogin:    &stubRecoveryLogin{},
 		authEventService: authevent.NoopService(),
-		identityProviderRepo: &mockIdentityProviderRepo{
-			findByIdentifierFn: func(string) (*IdentityProvider, error) {
-				return &IdentityProvider{Identifier: identifier}, nil
-			},
+		providers: &mockProviders{
+			existsFn: func(string) (bool, error) { return true, nil },
 		},
 		clientRepo: &mockClientRepo{
 			findByClientIDAndIdentityProviderFn: func(string, string) (*Client, error) { return client, nil },
@@ -64,9 +62,9 @@ func recoveryFixture(t *testing.T, storedPassword *string, codeHash string) *acc
 				return &UserIdentity{UserID: 42, Sub: "test-sub"}, nil
 			},
 		},
-		mfaBackupCodeRepo: &mockUserMFABackupCodeRepo{
-			findUnusedByUserIDFn: func(int64) ([]UserMFABackupCode, error) {
-				return []UserMFABackupCode{{BackupCodeID: 100, UserID: 42, CodeHash: codeHash}}, nil
+		backupCodes: &mockBackupCodes{
+			redeemFn: func(_ int64, c string) (bool, error) {
+				return bcrypt.CompareHashAndPassword([]byte(codeHash), []byte(c)) == nil, nil
 			},
 		},
 	}

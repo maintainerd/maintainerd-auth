@@ -43,7 +43,7 @@ func adminUserSvc(
 ) (sqlmock.Sqlmock, UserService) {
 	t.Helper()
 	db, mock := newMockGormDB(t)
-	svc := mustUserService(UserServiceDeps{DB: db, UserRepo: userRepo, UserIdentityRepo: uiRepo, UserRoleRepo: &mockUserRoleRepo{}, RoleRepo: &mockRoleRepo{}, TenantRepo: &mockTenantRepo{}, IdentityProviderRepo: &mockIdentityProviderRepo{}, ClientRepo: &mockClientRepo{}, CacheInvalidator: cache.NopInvalidator{}, PasswordHistoryRepo: history})
+	svc := mustUserService(UserServiceDeps{DB: db, UserRepo: userRepo, UserIdentityRepo: uiRepo, UserRoleRepo: &mockUserRoleRepo{}, RoleRepo: &mockRoleRepo{}, Tenants: &mockTenantIDs{}, Providers: &mockProviders{}, ClientRepo: &mockClientRepo{}, CacheInvalidator: cache.NopInvalidator{}, PasswordHistoryRepo: history})
 	return mock, svc
 }
 

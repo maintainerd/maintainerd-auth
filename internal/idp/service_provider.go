@@ -128,6 +128,13 @@ type IdentityProviderService interface {
 	DeleteByUUID(ctx context.Context, idpUUID uuid.UUID, tenantID int64, actorUserUUID uuid.UUID) (*IdentityProviderServiceDataResult, error)
 	// CountByStatus counts the tenant's live identity providers; status "" counts them all.
 	CountByStatus(ctx context.Context, tenantID int64, status string) (int64, error)
+	// IdentifierExists reports whether a live provider holds this public identifier.
+	IdentifierExists(ctx context.Context, identifier string) (bool, error)
+	// DefaultProviderID returns the tenant's default provider, 0 when it has none.
+	DefaultProviderID(ctx context.Context, tenantID int64) (int64, error)
+	// ProviderLabel returns a provider's uuid and name; uuid.Nil when the id is
+	// unknown or belongs to another tenant.
+	ProviderLabel(ctx context.Context, tenantID, id int64) (uuid.UUID, string, error)
 }
 
 type identityProviderService struct {

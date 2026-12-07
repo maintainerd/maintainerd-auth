@@ -838,6 +838,18 @@ func (m *mockIdentityProviderService) CountByStatus(context.Context, int64, stri
 	return 0, nil
 }
 
+func (m *mockIdentityProviderService) IdentifierExists(context.Context, string) (bool, error) {
+	return false, nil
+}
+
+func (m *mockIdentityProviderService) DefaultProviderID(context.Context, int64) (int64, error) {
+	return 0, nil
+}
+
+func (m *mockIdentityProviderService) ProviderLabel(context.Context, int64, int64) (uuid.UUID, string, error) {
+	return uuid.Nil, "", nil
+}
+
 func (m *mockIdentityProviderRepo) CountByStatus(_ context.Context, tenantID int64, status string) (int64, error) {
 	return m.countByStatusFn(tenantID, status)
 }

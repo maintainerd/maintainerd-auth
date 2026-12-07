@@ -37,11 +37,11 @@ func (s *userService) ListMembershipCandidates(ctx context.Context, search *stri
 	ctx, span := tracer.Start(ctx, "user.listMembershipCandidates")
 	defer span.End()
 
-	systemTenant, err := s.tenantRepo.FindSystem(ctx)
+	systemTenantID, err := s.tenants.SystemTenantID(ctx)
 	if err != nil {
 		return nil, 0, apperror.NewInternal("failed to resolve the system tenant", err)
 	}
-	if systemTenant == nil {
+	if systemTenantID == 0 {
 		return nil, 0, apperror.NewNotFound("system tenant")
 	}
 	// tenant:member:create is seeded into every tenant, so the permission alone
@@ -53,7 +53,7 @@ func (s *userService) ListMembershipCandidates(ctx context.Context, search *stri
 	}
 
 	result, err := s.userRepo.FindPaginated(ctx, UserRepositoryGetFilter{
-		TenantID: &systemTenant.TenantID,
+		TenantID: &systemTenantID,
 		Search:   search,
 		Status:   []string{shared.StatusActive},
 		Page:     page,

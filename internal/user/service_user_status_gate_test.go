@@ -147,7 +147,7 @@ func TestUserService_SetStatus_EvictsCachedUserContext(t *testing.T) {
 		}
 		db, mock := newMockGormDB(t)
 		inv := &recordingInvalidator{}
-		svc := mustUserService(UserServiceDeps{DB: db, UserRepo: ur, UserIdentityRepo: ui, UserRoleRepo: urr, RoleRepo: rr, TenantRepo: tr, IdentityProviderRepo: idp, ClientRepo: cr, CacheInvalidator: inv})
+		svc := mustUserService(UserServiceDeps{DB: db, UserRepo: ur, UserIdentityRepo: ui, UserRoleRepo: urr, RoleRepo: rr, Tenants: tr, Providers: idp, ClientRepo: cr, CacheInvalidator: inv})
 		mock.ExpectBegin()
 		if finalStatus != shared.StatusActive {
 			expectCredentialRevocation(mock)
@@ -205,7 +205,7 @@ func TestUserService_Update_StatusChangeEvictsCachedUserContext(t *testing.T) {
 	}
 	db, mock := newMockGormDB(t)
 	inv := &recordingInvalidator{}
-	svc := mustUserService(UserServiceDeps{DB: db, UserRepo: ur, UserIdentityRepo: ui, UserRoleRepo: urr, RoleRepo: rr, TenantRepo: tr, IdentityProviderRepo: idp, ClientRepo: cr, CacheInvalidator: inv})
+	svc := mustUserService(UserServiceDeps{DB: db, UserRepo: ur, UserIdentityRepo: ui, UserRoleRepo: urr, RoleRepo: rr, Tenants: tr, Providers: idp, ClientRepo: cr, CacheInvalidator: inv})
 
 	mock.ExpectBegin()
 	expectCredentialRevocation(mock)

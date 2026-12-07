@@ -62,6 +62,10 @@ type TenantService interface {
 	// TenantSlug returns the live tenant's name (its DNS slug) and whether it
 	// is the system tenant; name is "" when there is no such tenant.
 	TenantSlug(ctx context.Context, tenantID int64) (name string, isSystem bool, err error)
+	// TenantIDByUUID returns a live tenant's id, 0 when there is none.
+	TenantIDByUUID(ctx context.Context, tenantUUID uuid.UUID) (int64, error)
+	// SystemTenantID returns the system tenant's id, 0 when there is none.
+	SystemTenantID(ctx context.Context) (int64, error)
 	// Create makes a pending tenant; its first owner activates it (MTN-018).
 	Create(ctx context.Context, name string, displayName string, description string) (*TenantServiceDataResult, error)
 	Update(ctx context.Context, tenantUUID uuid.UUID, name string, displayName string, description string, status string) (*TenantServiceDataResult, error)
@@ -202,6 +206,23 @@ func (s *tenantService) TenantSlug(ctx context.Context, tenantID int64) (string,
 		return "", false, err
 	}
 	return t.Name, t.IsSystem, nil
+}
+
+// TenantIDByUUID implements TenantService.
+func (s *tenantService) TenantIDByUUID(ctx context.Context, tenantUUID uuid.UUID) (int64, error) {
+	return tenantIDOf(s.tenantRepo.FindByUUID(ctx, tenantUUID))
+}
+
+// SystemTenantID implements TenantService.
+func (s *tenantService) SystemTenantID(ctx context.Context) (int64, error) {
+	return tenantIDOf(s.tenantRepo.FindSystem(ctx))
+}
+
+func tenantIDOf(t *Tenant, err error) (int64, error) {
+	if err != nil || t == nil {
+		return 0, err
+	}
+	return t.TenantID, nil
 }
 
 func (s *tenantService) GetByName(ctx context.Context, name string) (*TenantServiceDataResult, error) {

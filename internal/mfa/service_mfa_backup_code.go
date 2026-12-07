@@ -35,6 +35,25 @@ func (s *mfaService) GetBackupCodesCount(ctx context.Context, userID int64) (int
 	return count, nil
 }
 
+// RedeemBackupCode implements MFAService. bcrypt is salted, so a stored hash
+// cannot be looked up by value: every unused bcrypt row is compared.
+func (s *mfaService) RedeemBackupCode(ctx context.Context, userID int64, code string) (bool, error) {
+	codes, err := s.mfaBackupCodeRepo.FindUnusedByUserID(ctx, userID)
+	if err != nil {
+		return false, apperror.NewInternal("failed to verify backup code", err)
+	}
+	for _, c := range codes {
+		if !security.IsBcryptHash(c.CodeHash) || bcrypt.CompareHashAndPassword([]byte(c.CodeHash), []byte(code)) != nil {
+			continue
+		}
+		if err := s.mfaBackupCodeRepo.MarkUsed(ctx, c.BackupCodeID); err != nil {
+			return false, apperror.NewInternal("failed to mark backup code as used", err)
+		}
+		return true, nil
+	}
+	return false, nil
+}
+
 // RegenerateBackupCodes issues a fresh set of backup codes, replacing all existing ones.
 func (s *mfaService) RegenerateBackupCodes(ctx context.Context, userID int64) ([]string, error) {
 	ctx, span := tracer.Start(ctx, "mfa.regenerate_backup_codes")

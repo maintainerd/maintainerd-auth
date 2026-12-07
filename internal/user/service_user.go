@@ -185,27 +185,27 @@ type UserService interface {
 }
 
 type userService struct {
-	emailTemplates       *email.TemplateCache
-	db                   *gorm.DB
-	userRepo             UserRepository
-	userIdentityRepo     UserIdentityRepository
-	userRoleRepo         UserRoleRepository
-	roleRepo             RoleRepository
-	tenantRepo           TenantRepository
-	identityProviderRepo IdentityProviderRepository
-	clientRepo           ClientRepository
-	cacheInvalidator     cache.Invalidator
-	userTokenRepo        UserTokenRepository
-	securitySettingRepo  secpolicy.SecuritySettingRepository // nil → use defaults
-	passwordHistoryRepo  UserPasswordHistoryRepository       // nil → skip history
-	authEventService     authevent.AuthEventService
-	eventService         event.EventService // nil → skip integration events
-	logoutNotifier       LogoutNotifier     // nil → no back-channel logout
-	lockoutClearer       UserLockoutClearer // nil → UnlockUser unavailable
-	identityUnlinker     IdentityUnlinker   // nil → AdminUnlinkIdentity fails closed
-	sessions             SessionEnder
-	refreshTokens        RefreshTokenRevoker
-	audit                *auditlog.Recorder
+	emailTemplates      *email.TemplateCache
+	db                  *gorm.DB
+	userRepo            UserRepository
+	userIdentityRepo    UserIdentityRepository
+	userRoleRepo        UserRoleRepository
+	roleRepo            RoleRepository
+	tenants             TenantIDReader
+	providers           IdentityProviderReader
+	clientRepo          ClientRepository
+	cacheInvalidator    cache.Invalidator
+	userTokenRepo       UserTokenRepository
+	securitySettingRepo secpolicy.SecuritySettingRepository // nil → use defaults
+	passwordHistoryRepo UserPasswordHistoryRepository       // nil → skip history
+	authEventService    authevent.AuthEventService
+	eventService        event.EventService // nil → skip integration events
+	logoutNotifier      LogoutNotifier     // nil → no back-channel logout
+	lockoutClearer      UserLockoutClearer // nil → UnlockUser unavailable
+	identityUnlinker    IdentityUnlinker   // nil → AdminUnlinkIdentity fails closed
+	sessions            SessionEnder
+	refreshTokens       RefreshTokenRevoker
+	audit               *auditlog.Recorder
 }
 
 // LogoutNotifier sends the OIDC back-channel logout to the relying parties of
@@ -230,22 +230,22 @@ func (s *userService) notifyLogout(ctx context.Context, userID int64) {
 // LockoutClearer makes UnlockUser unavailable and a nil IdentityUnlinker makes
 // AdminUnlinkIdentity fail closed.
 type UserServiceDeps struct {
-	DB                   *gorm.DB
-	UserRepo             UserRepository
-	UserIdentityRepo     UserIdentityRepository
-	UserRoleRepo         UserRoleRepository
-	RoleRepo             RoleRepository
-	TenantRepo           TenantRepository
-	IdentityProviderRepo IdentityProviderRepository
-	ClientRepo           ClientRepository
-	CacheInvalidator     cache.Invalidator
-	UserTokenRepo        UserTokenRepository
-	SecuritySettingRepo  secpolicy.SecuritySettingRepository
-	PasswordHistoryRepo  UserPasswordHistoryRepository
-	AuthEvents           authevent.AuthEventService
-	EventService         event.EventService
-	LockoutClearer       UserLockoutClearer
-	IdentityUnlinker     IdentityUnlinker
+	DB                  *gorm.DB
+	UserRepo            UserRepository
+	UserIdentityRepo    UserIdentityRepository
+	UserRoleRepo        UserRoleRepository
+	RoleRepo            RoleRepository
+	Tenants             TenantIDReader
+	Providers           IdentityProviderReader
+	ClientRepo          ClientRepository
+	CacheInvalidator    cache.Invalidator
+	UserTokenRepo       UserTokenRepository
+	SecuritySettingRepo secpolicy.SecuritySettingRepository
+	PasswordHistoryRepo UserPasswordHistoryRepository
+	AuthEvents          authevent.AuthEventService
+	EventService        event.EventService
+	LockoutClearer      UserLockoutClearer
+	IdentityUnlinker    IdentityUnlinker
 	// Sessions and RefreshTokens end a user's live credentials on disable,
 	// credential reset and delete. Both are required.
 	Sessions      SessionEnder
@@ -264,26 +264,26 @@ func NewUserService(d UserServiceDeps) (UserService, error) {
 		return nil, errors.New("user: user service needs the session and refresh-token revokers")
 	}
 	return &userService{
-		emailTemplates:       d.EmailTemplates,
-		db:                   d.DB,
-		userRepo:             d.UserRepo,
-		userIdentityRepo:     d.UserIdentityRepo,
-		userRoleRepo:         d.UserRoleRepo,
-		roleRepo:             d.RoleRepo,
-		tenantRepo:           d.TenantRepo,
-		identityProviderRepo: d.IdentityProviderRepo,
-		clientRepo:           d.ClientRepo,
-		cacheInvalidator:     d.CacheInvalidator,
-		userTokenRepo:        d.UserTokenRepo,
-		securitySettingRepo:  d.SecuritySettingRepo,
-		passwordHistoryRepo:  d.PasswordHistoryRepo,
-		authEventService:     authevent.OrNoop(d.AuthEvents),
-		eventService:         d.EventService,
-		lockoutClearer:       d.LockoutClearer,
-		identityUnlinker:     d.IdentityUnlinker,
-		sessions:             d.Sessions,
-		refreshTokens:        d.RefreshTokens,
-		audit:                d.Audit,
+		emailTemplates:      d.EmailTemplates,
+		db:                  d.DB,
+		userRepo:            d.UserRepo,
+		userIdentityRepo:    d.UserIdentityRepo,
+		userRoleRepo:        d.UserRoleRepo,
+		roleRepo:            d.RoleRepo,
+		tenants:             d.Tenants,
+		providers:           d.Providers,
+		clientRepo:          d.ClientRepo,
+		cacheInvalidator:    d.CacheInvalidator,
+		userTokenRepo:       d.UserTokenRepo,
+		securitySettingRepo: d.SecuritySettingRepo,
+		passwordHistoryRepo: d.PasswordHistoryRepo,
+		authEventService:    authevent.OrNoop(d.AuthEvents),
+		eventService:        d.EventService,
+		lockoutClearer:      d.LockoutClearer,
+		identityUnlinker:    d.IdentityUnlinker,
+		sessions:            d.Sessions,
+		refreshTokens:       d.RefreshTokens,
+		audit:               d.Audit,
 	}, nil
 }
 
@@ -452,10 +452,11 @@ func (s *userService) createUser(ctx context.Context, username string, email *st
 		}
 
 		// Validate tenant exists
-		targetTenant, err := s.tenantRepo.FindByUUID(txCtx, tenantUUIDParsed)
-		if err != nil || targetTenant == nil {
+		targetTenantID, err := s.tenants.TenantIDByUUID(txCtx, tenantUUIDParsed)
+		if err != nil || targetTenantID == 0 {
 			return apperror.NewNotFound("tenant")
 		}
+		targetTenant := &Tenant{TenantID: targetTenantID}
 
 		// Get creator user with tenant info
 		creatorUser, err := s.userRepo.FindByUUID(txCtx, creatorUserUUID, "UserIdentities.Tenant")
@@ -556,8 +557,8 @@ func (s *userService) createUser(ctx context.Context, username string, email *st
 		// is a transient (gorm:"-") field that FindDefaultByTenantID does not
 		// populate — using it here would insert identity_provider_id = 0 and violate
 		// fk_user_identities_idp. Look the default IdP up directly instead.
-		defaultIdP, err := s.identityProviderRepo.FindDefaultByTenantID(txCtx, targetTenant.TenantID)
-		if err != nil || defaultIdP == nil {
+		defaultIdPID, err := s.providers.DefaultProviderID(txCtx, targetTenant.TenantID)
+		if err != nil || defaultIdPID == 0 {
 			return apperror.NewNotFoundWithReason("default identity provider not found for tenant")
 		}
 
@@ -565,7 +566,7 @@ func (s *userService) createUser(ctx context.Context, username string, email *st
 		userIdentity := &UserIdentity{
 			TenantID:           targetTenant.TenantID,
 			UserID:             newUser.UserID,
-			IdentityProviderID: defaultIdP.IdentityProviderID,
+			IdentityProviderID: defaultIdPID,
 			Provider:           shared.ProviderMaintainerd,
 			Sub:                newUser.UserUUID.String(),
 			Metadata:           datatypes.JSON([]byte(`{}`)),

@@ -306,11 +306,8 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	clientPermissionRepo := database.NewBaseRepository[client.Permission](db, "permission_uuid", "permission_id")
 	clientIDPRepo := database.NewBaseRepository[client.IdentityProvider](db, "identity_provider_uuid", "identity_provider_id")
 	clientRoleRepo := database.NewBaseRepository[client.Role](db, "role_uuid", "role_id")
-	userTenantRepo := newUserTenantRepo(db)
 	userRoleRepo := newUserRoleRepo(db)
 	userClientRepo := newUserClientRepo(db)
-	userIDPRepo := newUserIDPRepo(db)
-	userBackupCodeRepo := newUserMFABackupCodeRepo(db)
 	idpTenantRepo := newIDPTenantRepo(db)
 	idpUserRepo := newIDPUserRepo(db)
 	idpUserIdentityRepo := newIDPUserIdentityRepo(db)
@@ -418,10 +415,25 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	if err != nil {
 		return nil, fmt.Errorf("init services: %w", err)
 	}
+	// The user services read tenants, providers and backup codes through
+	// their owners (ADR-0005), so those are built first.
+	idpService, err := idp.NewIdentityProviderService(idp.IdentityProviderServiceDeps{
+		DB:                  db,
+		IdpRepo:             r.idpRepo,
+		EmailDomainRepo:     idpEmailDomainRepo,
+		AllowedAudienceRepo: r.idpAllowedAudienceRepo,
+		TenantRepo:          idpTenantRepo,
+		Actors:              actors,
+		CacheInvalidator:    appCache,
+		Audit:               auditRecorder,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("init services: %w", err)
+	}
 	userSvc, err := user.NewUserService(user.UserServiceDeps{
 		EmailTemplates: emailTemplates,
 		DB:             db, UserRepo: r.userRepo, UserIdentityRepo: r.userIdentityRepo, UserRoleRepo: r.userRoleRepo,
-		RoleRepo: userRoleRepo, TenantRepo: userTenantRepo, IdentityProviderRepo: userIDPRepo, ClientRepo: userClientRepo,
+		RoleRepo: userRoleRepo, Tenants: tenantSvc, Providers: idpService, ClientRepo: userClientRepo,
 		CacheInvalidator: appCache, UserTokenRepo: userSessionTokenRepo, SecuritySettingRepo: r.securitySettingRepo,
 		PasswordHistoryRepo: r.userPasswordHistoryRepo, AuthEvents: authEventSvc, EventService: eventSvc,
 		LockoutClearer: r.userLockoutRepo, IdentityUnlinker: federationSvc, Audit: auditRecorder,
@@ -441,19 +453,6 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	federationSvc.SetIdentityLinkStore(identityLinkStoreAdapter{sessions: oauth.NewOAuthBrokerSessionRepository(db)})
 	federationSvc.SetTokenAudienceResolver(idpTokenAudienceResolver{AudienceRule: oauth.AudienceRule{Audiences: clientSvc}, UserAudiencePermissions: clientSvc})
 
-	idpService, err := idp.NewIdentityProviderService(idp.IdentityProviderServiceDeps{
-		DB:                  db,
-		IdpRepo:             r.idpRepo,
-		EmailDomainRepo:     idpEmailDomainRepo,
-		AllowedAudienceRepo: r.idpAllowedAudienceRepo,
-		TenantRepo:          idpTenantRepo,
-		Actors:              actors,
-		CacheInvalidator:    appCache,
-		Audit:               auditRecorder,
-	})
-	if err != nil {
-		return nil, fmt.Errorf("init services: %w", err)
-	}
 	roleSvc, err := iam.NewRoleService(iam.RoleServiceDeps{
 		DB:                 db,
 		RoleRepo:           r.roleRepo,
@@ -640,8 +639,8 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		EmailTemplates: emailTemplates,
 		SMSTemplates:   smsTemplates,
 		DB:             db, UserRepo: r.userRepo, UserTokenRepo: r.userTokenRepo, ProfileRepo: r.profileRepo,
-		UserSettingRepo: r.userSettingRepo, RoleRepo: userRoleRepo, ClientRepo: userClientRepo,
-		MFABackupCodeRepo: userBackupCodeRepo, UserIdentityRepo: r.userIdentityRepo, IdentityProviderRepo: userIDPRepo,
+		UserSettingRepo: r.userSettingRepo, ClientRepo: userClientRepo,
+		BackupCodes: mfaSvc, UserIdentityRepo: r.userIdentityRepo, Providers: idpService,
 		AuthEvents: authEventSvc, SecuritySettingRepo: r.securitySettingRepo, SMSOTPRepo: r.smsOtpRepo,
 		PasswordHistoryRepo: r.userPasswordHistoryRepo, Anonymizer: userSvc, ErasureRepo: r.dataErasureRequestRepo,
 		SessionRepo: userSessionRepo, RefreshRevoker: refreshRevoker,

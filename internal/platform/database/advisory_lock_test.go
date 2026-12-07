@@ -49,3 +49,44 @@ func TestRunExclusive(t *testing.T) {
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 }
+
+// Run hands the job to the lock and swallows a held lock or a lock failure:
+// the next tick tries again (PLT-035).
+func TestJobLockRun(t *testing.T) {
+	for name, tc := range map[string]struct {
+		ran     bool
+		err     error
+		wantRun bool
+	}{
+		"winner runs":      {ran: true, wantRun: true},
+		"held elsewhere":   {},
+		"lock query fails": {err: assert.AnError},
+	} {
+		t.Run(name, func(t *testing.T) {
+			ran := false
+			lock := JobLock(func(_ context.Context, fn func()) (bool, error) {
+				if tc.ran {
+					fn()
+				}
+				return tc.ran, tc.err
+			})
+			lock.Run(context.Background(), "job", func() { ran = true })
+			assert.Equal(t, tc.wantRun, ran)
+		})
+	}
+}
+
+// NewJobLock takes the advisory lock on its own key.
+func TestNewJobLock(t *testing.T) {
+	sqlDB, mock, err := sqlmock.New()
+	require.NoError(t, err)
+	db, err := gorm.Open(postgres.New(postgres.Config{Conn: sqlDB}), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
+	require.NoError(t, err)
+	mock.ExpectQuery(`SELECT pg_try_advisory_lock\(\$1\)`).WithArgs(int64(7)).
+		WillReturnRows(sqlmock.NewRows([]string{"pg_try_advisory_lock"}).AddRow(false))
+
+	ran, err := NewJobLock(db, 7)(context.Background(), func() { t.Fatal("ran without the lock") })
+	require.NoError(t, err)
+	assert.False(t, ran)
+	assert.NoError(t, mock.ExpectationsWereMet())
+}

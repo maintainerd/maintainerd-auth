@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | Medium |
 | Confidence | Confirmed (traced in code) |
@@ -35,3 +35,9 @@ Run each of the four jobs through the same `RunExclusive` advisory-lock helper, 
 
 ## Related
 PLT-015, PLT-023. ADR-0006 §3.
+
+## Fix 2026-12-07
+- `internal/platform/database/advisory_lock.go`: `JobLock` and `NewJobLock(db, key)` wrap `RunExclusive`; `JobLock.Run` logs "job skipped: lock held by another replica" (info) or "job skipped: lock failed" (warn).
+- Auth-event retention, tenant retention (including its run at start), audit-history retention and the partition manager take a `database.JobLock` and run each tick under it (`internal/authevent/worker_retention.go`, `internal/authevent/partition.go`, `internal/tenant/retention.go`, `internal/auditlog/retention.go`). `cmd/server/workers.go` builds one lock per job with its own key (`maintret`, `maintten`, `mainthis`, `maintprt`), distinct from cleanup's `maintcln`.
+- The partition ensure that runs once before serving stays unlocked: it is `CREATE TABLE IF NOT EXISTS`, warns on failure, and must not be skipped on a replica that has to serve the current month.
+- Tests: `TestJobLock_TwoReplicasRunTheJobOnce_RealDB` (two connection pools on one Postgres, the job runs once and the loser skips; opt-in with `MIGCHECK_DSN`, run against Postgres 16 locally), `TestTenantRetentionRunner_TwoReplicasPurgeOnce` (two concurrent runners, one shared lock, one purge), `TestTenantRetentionRunner_HeldLockSkipsThePurge`, `TestRunners_HeldLockSkipsTheJob` (authevent), `TestStartHistoryRetentionRunner_RunsUnderTheLock`, `TestJobLockRun`, `TestNewJobLock`.

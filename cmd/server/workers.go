@@ -11,6 +11,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/authevent"
 	"github.com/maintainerd/maintainerd-auth/internal/oauth"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/runner"
 	appserver "github.com/maintainerd/maintainerd-auth/internal/server"
 	"github.com/maintainerd/maintainerd-auth/internal/tenant"
@@ -27,6 +28,15 @@ var (
 	startCleanupRunner         = oauth.StartCleanupRunner
 	startDataErasureWorker     = user.StartDataErasureWorker
 	startGRPCServer            = appserver.StartGRPCServer
+)
+
+// Advisory-lock keys of the singleton jobs (PLT-035), one per job and distinct
+// from oauth's cleanup key ("maintcln"), so a job never waits on another.
+const (
+	retentionLockKey       int64 = 0x6d61696e74726574 // "maintret"
+	tenantRetentionLockKey int64 = 0x6d61696e7474656e // "maintten"
+	historyLockKey         int64 = 0x6d61696e74686973 // "mainthis"
+	partitionLockKey       int64 = 0x6d61696e74707274 // "maintprt"
 )
 
 // workerDrainTimeout bounds how long shutdown waits for the workers to return,
@@ -61,13 +71,15 @@ func startBackgroundWorkers(ctx context.Context, application *app.App) (wait fun
 
 	// Retention runs periodically and exits when ctx is cancelled.
 	run(func() {
-		retention(ctx, application.AuthEventService, application.AuthEventPartitions, authevent.DefaultRetentionPeriod, authevent.DefaultRetentionInterval)
+		retention(ctx, database.NewJobLock(application.DB, retentionLockKey), application.AuthEventService, application.AuthEventPartitions, authevent.DefaultRetentionPeriod, authevent.DefaultRetentionInterval)
 	})
 	run(func() {
-		tenantRetention(ctx, application.TenantRetention, tenant.DefaultTenantRetentionPeriod, tenant.DefaultTenantRetentionInterval)
+		tenantRetention(ctx, database.NewJobLock(application.DB, tenantRetentionLockKey), application.TenantRetention, tenant.DefaultTenantRetentionPeriod, tenant.DefaultTenantRetentionInterval)
 	})
 	// Audit/history tables age out by each tenant's audit retention (DAT-010).
-	run(func() { history(ctx, application.DB, auditlog.DefaultHistoryRetentionInterval) })
+	run(func() {
+		history(ctx, database.NewJobLock(application.DB, historyLockKey), application.DB, auditlog.DefaultHistoryRetentionInterval)
+	})
 
 	// Ephemeral-row cleanup runs at 5-minute intervals to prevent unbounded
 	// growth of short-lived tables (OAuth codes, tokens, challenges, OTPs,
@@ -84,7 +96,9 @@ func startBackgroundWorkers(ctx context.Context, application *app.App) (wait fun
 	if err := application.AuthEventPartitions.EnsurePartitions(ctx); err != nil {
 		slog.Warn("partition manager: initial ensure failed", "err", err)
 	}
-	run(func() { partitions(ctx, application.AuthEventPartitions, 24*time.Hour) })
+	run(func() {
+		partitions(ctx, database.NewJobLock(application.DB, partitionLockKey), application.AuthEventPartitions, 24*time.Hour)
+	})
 
 	// Every replica reloads the shared signing-key set, so a key rotated, retired
 	// or marked compromised on one replica takes effect on all of them. Rotation

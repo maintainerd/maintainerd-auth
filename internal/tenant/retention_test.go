@@ -12,7 +12,7 @@ import (
 
 func TestTenantRetentionRunner(t *testing.T) {
 	t.Run("nil purger returns", func(t *testing.T) {
-		StartRetentionRunner(context.Background(), nil, 0, 0)
+		StartRetentionRunner(context.Background(), freeLock, nil, 0, 0)
 	})
 
 	t.Run("runs once then exits on cancelled context", func(t *testing.T) {
@@ -21,7 +21,7 @@ func TestTenantRetentionRunner(t *testing.T) {
 		ctx, cancel := context.WithCancel(context.Background())
 		cancel()
 
-		StartRetentionRunner(ctx, NewRetentionStore(db), 0, 0)
+		StartRetentionRunner(ctx, freeLock, NewRetentionStore(db), 0, 0)
 
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
@@ -48,7 +48,7 @@ func TestTenantRetentionRunner(t *testing.T) {
 		ticks := make(chan time.Time)
 		done := make(chan struct{})
 		go func() {
-			runTenantRetentionLoop(ctx, NewRetentionStore(db), time.Hour, ticks)
+			runTenantRetentionLoop(ctx, func() { runTenantRetention(ctx, NewRetentionStore(db), time.Hour) }, ticks)
 			close(done)
 		}()
 

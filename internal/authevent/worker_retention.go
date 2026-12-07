@@ -4,6 +4,8 @@ import (
 	"context"
 	"log/slog"
 	"time"
+
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 )
 
 const (
@@ -26,9 +28,9 @@ type auditConfigRetentionDeleter interface {
 }
 
 // StartRetentionRunner starts a background goroutine that periodically deletes
-// auth events older than the configured retention period. It respects context
-// cancellation for graceful shutdown.
-func StartRetentionRunner(ctx context.Context, deleter RetentionDeleter, partitions PartitionDropper, retention, interval time.Duration) {
+// auth events older than the configured retention period, on one replica at a
+// time (PLT-035). It respects context cancellation for graceful shutdown.
+func StartRetentionRunner(ctx context.Context, lock database.JobLock, deleter RetentionDeleter, partitions PartitionDropper, retention, interval time.Duration) {
 	if retention <= 0 {
 		retention = DefaultRetentionPeriod
 	}
@@ -50,32 +52,36 @@ func StartRetentionRunner(ctx context.Context, deleter RetentionDeleter, partiti
 			slog.Info("retention: shutting down")
 			return
 		case <-ticker.C:
-			now := time.Now().UTC()
-			count, cutoff, err := deleteExpiredAuthEvents(ctx, deleter, now, retention)
-			if err != nil {
-				slog.Error("retention: failed to delete old auth events", "error", err)
-			} else if count > 0 {
-				slog.Info("retention: deleted old auth events",
-					"count", count,
-					"cutoff", cutoff.Format(time.RFC3339),
-				)
-			}
-
-			// A partition is dropped only when every tenant's retention allows
-			// it: a fixed global cutoff dropped the history of tenants that keep
-			// events longer than the default (PLT-009).
-			cutoffForPartitions, err := partitions.PartitionDropCutoff(ctx, now, retention)
-			if err != nil {
-				slog.Error("retention: cannot read tenant retention; not dropping partitions", "error", err)
-				continue
-			}
-			dropped, err := partitions.DropExpiredPartitions(ctx, cutoffForPartitions)
-			if err != nil {
-				slog.Error("retention: failed to drop expired partitions", "error", err)
-			} else if dropped > 0 {
-				slog.Info("retention: dropped expired partitions", "count", dropped)
-			}
+			lock.Run(ctx, "auth event retention", func() { runAuthEventRetention(ctx, deleter, partitions, retention) })
 		}
+	}
+}
+
+func runAuthEventRetention(ctx context.Context, deleter RetentionDeleter, partitions PartitionDropper, retention time.Duration) {
+	now := time.Now().UTC()
+	count, cutoff, err := deleteExpiredAuthEvents(ctx, deleter, now, retention)
+	if err != nil {
+		slog.Error("retention: failed to delete old auth events", "error", err)
+	} else if count > 0 {
+		slog.Info("retention: deleted old auth events",
+			"count", count,
+			"cutoff", cutoff.Format(time.RFC3339),
+		)
+	}
+
+	// A partition is dropped only when every tenant's retention allows
+	// it: a fixed global cutoff dropped the history of tenants that keep
+	// events longer than the default (PLT-009).
+	cutoffForPartitions, err := partitions.PartitionDropCutoff(ctx, now, retention)
+	if err != nil {
+		slog.Error("retention: cannot read tenant retention; not dropping partitions", "error", err)
+		return
+	}
+	dropped, err := partitions.DropExpiredPartitions(ctx, cutoffForPartitions)
+	if err != nil {
+		slog.Error("retention: failed to drop expired partitions", "error", err)
+	} else if dropped > 0 {
+		slog.Info("retention: dropped expired partitions", "count", dropped)
 	}
 }
 

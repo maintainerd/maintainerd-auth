@@ -27,10 +27,9 @@ import model "github.com/maintainerd/maintainerd-auth/internal/iam"
 //   - tenant:update — suspension, membership and renames stay with a delegated
 //     human (ADR-0006 §2); billing suspension is its own narrow action (IAM-033).
 //
-//   - the :update actions and service:policy:remove on what core provisioned.
-//     They need step-up today, which a machine token cannot carry; ECO-036 grants
-//     them on the objects core created. role:update is the exception, because
-//     role wiring is machine work by design (grpcStepUpMethods).
+//   - service:policy:remove — the machine path may detach a policy from a
+//     system service (IAM-002), so it is not a default. Core rotates a policy
+//     by editing it (policy:update) or disabling it instead.
 //
 //   - every :delete and client:secret:* — denied by an explicit statement, so a
 //     second policy attached to the same principal cannot add them back.
@@ -51,19 +50,27 @@ var DefaultControlTenantActions = []string{
 }
 
 // DefaultControlAppActions register first-party apps, which live in the root
-// tenant (ADR-0006 §4), so their resource is that tenant only.
+// tenant (ADR-0006 §4), so their resource is that tenant only. The :update
+// actions let core fix and disable what it provisioned (ECO-036); the services
+// refuse edits of is_system records, so the instance's own objects and core's
+// control policy stay out of reach.
 var DefaultControlAppActions = []string{
 	"service:create",
 	"service:read",
+	"service:update",
 	"service:policy:assign",
 	"api:create",
 	"api:read",
+	"api:update",
 	"permission:create",
 	"permission:read",
+	"permission:update",
 	"policy:create",
 	"policy:read",
+	"policy:update",
 	"client:create",
 	"client:read",
+	"client:update",
 	"client:api:create",
 	"client:api:read",
 	"client:api:permission:create",
@@ -76,6 +83,7 @@ var DefaultControlAppActions = []string{
 	// identity instead of an injected secret.
 	"workload-identity-federation:create",
 	"workload-identity-federation:read",
+	"workload-identity-federation:update",
 }
 
 // DefaultControlDeniedActions are refused on every resource, whatever else the

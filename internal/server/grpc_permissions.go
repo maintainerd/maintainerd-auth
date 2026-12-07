@@ -148,12 +148,35 @@ var grpcStepUpMethods = map[string]struct{}{
 	// The audit config can switch off or purge the evidence trail (TEN-008).
 	grpcMethod(authv1.TenantSettingService_ServiceDesc.ServiceName, "UpdateAuditConfig"): {},
 
-	// IAM edits the REST surface gates with RequireStepUp (iam/routes.go), so
-	// the two transports agree (IAM-019). Deliberately NOT listed, though REST
-	// gates them: AssignServicePolicy (Core's steward attaches catalog
-	// policies) and UpdateRole, AddRolePermissions, RemoveRolePermission (the
-	// orchestrator's role wiring). Those run with a client_credentials token,
-	// which never carries acr=2; the PDP and containment gate them instead.
+	// Role destruction stays human-only (grpcActorRequiredMethods); a bare
+	// service token is refused before it gets here.
+	grpcMethod(authv1.RoleService_ServiceDesc.ServiceName, "SetRoleStatus"): {},
+	grpcMethod(authv1.RoleService_ServiceDesc.ServiceName, "DeleteRole"):    {},
+}
+
+// grpcDelegatedStepUpMethods need step-up when the call carries a delegated
+// user (an RFC 8693 act token), as their REST twins do (tenant/routes.go,
+// MTN-012, IAM-019). A bare service principal keeps the PDP-only path: its
+// client_credentials token never carries acr=2, because reauthentication is a
+// property of a human session (NIST SP 800-63B §4.3), and a machine is governed
+// by its policy and the per-target MRN check instead (ECO-036). Together with
+// grpcStepUpMethods this covers every mutating TenantService and
+// TenantSettingService RPC (TestGRPCStepUp_TenantWritesHaveAStepUpDecision).
+var grpcDelegatedStepUpMethods = map[string]struct{}{
+	grpcMethod(authv1.TenantService_ServiceDesc.ServiceName, "CreateTenant"): {},
+	grpcMethod(authv1.TenantService_ServiceDesc.ServiceName, "UpdateTenant"): {},
+	// With role=owner it grants tenant-wide super-admin.
+	grpcMethod(authv1.TenantService_ServiceDesc.ServiceName, "AddTenantMember"):    {},
+	grpcMethod(authv1.TenantService_ServiceDesc.ServiceName, "RemoveTenantMember"): {},
+	// Maintenance can lock the tenant out; the rate limit can disarm throttling.
+	grpcMethod(authv1.TenantSettingService_ServiceDesc.ServiceName, "UpdateRateLimitConfig"):   {},
+	grpcMethod(authv1.TenantSettingService_ServiceDesc.ServiceName, "UpdateMaintenanceConfig"): {},
+
+	// Edits of IAM objects, gated with RequireStepUp on REST (IAM-019). Core
+	// changes, disables and, where its policy grants :delete, removes the
+	// first-party apps it provisioned (ECO-036); its default policy denies every
+	// :delete. AssignServicePolicy and the role wiring (UpdateRole,
+	// AddRolePermissions, RemoveRolePermission) are on neither list.
 	grpcMethod(authv1.ServiceService_ServiceDesc.ServiceName, "UpdateService"):          {},
 	grpcMethod(authv1.ServiceService_ServiceDesc.ServiceName, "SetServiceStatus"):       {},
 	grpcMethod(authv1.ServiceService_ServiceDesc.ServiceName, "DeleteService"):          {},
@@ -167,27 +190,6 @@ var grpcStepUpMethods = map[string]struct{}{
 	grpcMethod(authv1.PolicyService_ServiceDesc.ServiceName, "UpdatePolicy"):            {},
 	grpcMethod(authv1.PolicyService_ServiceDesc.ServiceName, "SetPolicyStatus"):         {},
 	grpcMethod(authv1.PolicyService_ServiceDesc.ServiceName, "DeletePolicy"):            {},
-	grpcMethod(authv1.RoleService_ServiceDesc.ServiceName, "SetRoleStatus"):             {},
-	grpcMethod(authv1.RoleService_ServiceDesc.ServiceName, "DeleteRole"):                {},
-}
-
-// grpcDelegatedStepUpMethods need step-up when the call carries a delegated
-// user (an RFC 8693 act token), as their REST twins do (tenant/routes.go,
-// MTN-012). A bare service principal keeps the PDP-only path: its
-// client_credentials token never carries acr=2, and the control plane may
-// provision tenants and settings with it. Core calls none of these today; it
-// creates its tenant through SetupService. Together with grpcStepUpMethods this
-// covers every mutating TenantService and TenantSettingService RPC
-// (TestGRPCStepUp_TenantWritesHaveAStepUpDecision).
-var grpcDelegatedStepUpMethods = map[string]struct{}{
-	grpcMethod(authv1.TenantService_ServiceDesc.ServiceName, "CreateTenant"): {},
-	grpcMethod(authv1.TenantService_ServiceDesc.ServiceName, "UpdateTenant"): {},
-	// With role=owner it grants tenant-wide super-admin.
-	grpcMethod(authv1.TenantService_ServiceDesc.ServiceName, "AddTenantMember"):    {},
-	grpcMethod(authv1.TenantService_ServiceDesc.ServiceName, "RemoveTenantMember"): {},
-	// Maintenance can lock the tenant out; the rate limit can disarm throttling.
-	grpcMethod(authv1.TenantSettingService_ServiceDesc.ServiceName, "UpdateRateLimitConfig"):   {},
-	grpcMethod(authv1.TenantSettingService_ServiceDesc.ServiceName, "UpdateMaintenanceConfig"): {},
 }
 
 // grpcMutating reports whether an RPC changes state: every method except the

@@ -205,8 +205,9 @@ action on the narrowest resource shown. Ask for nothing else.
 | Provision a service client | `ClientService/CreateClient{tenant_id, name, client_type:"m2m", service_id, config}` → `AddClientAPIs` → `AddClientAPIPermissions` | `client:create`, `client:api:create`, `client:api:permission:create` → `mrn:auth:<slug>::client/*`. **(gap)** ECO-043: the two grant RPCs still ask for a delegated user and refuse the control token (`PermissionDenied`, "requires a user principal"); until it is fixed, an operator grants the API in the console |
 | Keyless workload | `WorkloadIdentityFederationService/CreateWorkloadIdentityFederation{tenant_id, client_id, name, issuer_url, audience, subject_claim, subject_pattern}` | `workload-identity-federation:create` |
 | Wire app roles | `RoleService/CreateRole`, `UpdateRole`, `AddRolePermissions` | `role:create`, `role:update`, `role:permission:create` → `mrn:auth:<slug>::permission/<app>:*` (each permission is checked, IAM-013) |
-| Change or retire what core created | `UpdateAPI`, `UpdatePolicy`, `UpdatePermission`, `UpdateService`, `Set*Status`, `Delete*`, `RemoveServicePolicy` | **(gap)** ECO-036: these always need step-up, so a control token is refused (`PermissionDenied`, "step-up authentication required"). Until it is fixed, report drift and let an operator act |
-| Suspend, reactivate or delete a tenant | `SetTenantStatus`, `DeleteTenant` | delegated operator with step-up (section 4). The delegated call is judged on core's policy too, and the default policy grants no `tenant:update` and denies `tenant:delete` **(gap)** IAM-033 (billing suspension), ECO-036. Until then, grant `tenant:update` on `mrn:auth:*::tenant/*` in your `statements` if you need it |
+| Change or disable what core created | `UpdateService`, `SetServiceStatus`, `UpdateAPI`, `SetAPIStatus`, `UpdatePermission`, `SetPermissionStatus`, `UpdatePolicy`, `SetPolicyStatus`, `UpdateClient` (m2m), `UpdateWorkloadIdentityFederation`, `UpdateRole` (its `status` disables a role) | `service:update`, `api:update`, `permission:update`, `policy:update`, `client:update`, `workload-identity-federation:update` → `mrn:auth:<slug>::*`. No step-up for the bare control token (ECO-036); a delegated token still needs it. `is_system` records are refused. `SetClientStatus`, `SetRoleStatus` and `DeleteRole` still need a delegated operator |
+| Delete what core created | `DeleteService`, `DeleteAPI`, `DeletePermission`, `DeletePolicy`, `RemoveServicePolicy` | `:delete` / `service:policy:remove`. Not in the default policy, which denies `*:delete`; the owner grants them explicitly in `statements`. No step-up for the bare control token |
+| Suspend, reactivate or delete a tenant | `SetTenantStatus`, `DeleteTenant` | delegated operator with step-up (section 4). The delegated call is judged on core's policy too, and the default policy grants no `tenant:update` and denies `tenant:delete` **(gap)** IAM-033 (billing suspension). A policy cannot tell a delegated call from a bare one, so `tenant:update` stays out of the default: it would let the bare token rename tenants. Grant `tenant:update` on `mrn:auth:*::tenant/*` in your `statements` if you accept that |
 | Check a permission | section 6 | — |
 | Introspect a token | `OAuthIntrospectionService/Introspect{token}` | none |
 
@@ -251,12 +252,15 @@ for a root tenant named `maintainerd`:
       "action": ["tenant:create", "tenant:read", "tenant-setting:read", "tenant-setting:update"],
       "resource": ["mrn:auth:*::tenant/*", "/maintainerd.auth.v1.*"] },
     { "sid": "first-party-apps", "effect": "allow",
-      "action": ["service:create", "service:read", "service:policy:assign", "api:create", "api:read",
-                 "permission:create", "permission:read", "policy:create", "policy:read",
-                 "client:create", "client:read", "client:api:create", "client:api:read",
+      "action": ["service:create", "service:read", "service:update", "service:policy:assign",
+                 "api:create", "api:read", "api:update",
+                 "permission:create", "permission:read", "permission:update",
+                 "policy:create", "policy:read", "policy:update",
+                 "client:create", "client:read", "client:update", "client:api:create", "client:api:read",
                  "client:api:permission:create", "client:api:permission:read",
                  "role:create", "role:read", "role:update", "role:permission:create",
-                 "workload-identity-federation:create", "workload-identity-federation:read"],
+                 "workload-identity-federation:create", "workload-identity-federation:read",
+                 "workload-identity-federation:update"],
       "resource": ["mrn:auth:maintainerd::*", "/maintainerd.auth.v1.*"] },
     { "sid": "no-destruction", "effect": "deny",
       "action": ["*:delete", "client:secret:*"], "resource": ["*"] }
@@ -268,7 +272,11 @@ for a root tenant named `maintainerd`:
 names; auth adds it to every allow statement you send. The MRN entries scope
 the target: app provisioning reaches the root tenant only, and acting on a
 customer tenant needs the action on that tenant's MRN. The `:update` actions
-other than `role:update` are not granted yet (ECO-036).
+let core fix and disable the first-party apps it provisioned (ECO-036); the
+services refuse edits of `is_system` records, so the instance's own objects
+and core's control policy are out of reach. `service:policy:remove` and every
+`:delete` are not granted; an owner who wants core to clean up grants them in
+its own `statements`, which replace the default policy, deny included.
 
 ## 6. Authorization decisions (PDP)
 

@@ -26,18 +26,13 @@ const controlTestRoot = "maintainerd"
 var controlWithheld = map[string]string{
 	"tenant:update":                       "suspension, members and renames are a delegated human's (ADR-0006 §2)",
 	"tenant:delete":                       "tenant destruction is human-only",
-	"service:update":                      "ECO-036: edits of what core provisioned",
 	"service:delete":                      "destruction",
-	"service:policy:remove":               "ECO-036",
-	"api:update":                          "ECO-036",
+	"service:policy:remove":               "the machine path may detach from a system service (IAM-002); core rotates by policy:update",
 	"api:delete":                          "destruction",
-	"permission:update":                   "ECO-036",
 	"permission:delete":                   "destruction",
-	"policy:update":                       "ECO-036",
 	"policy:delete":                       "destruction",
 	"role:delete":                         "destruction",
 	"role:permission:delete":              "destruction",
-	"client:update":                       "ECO-036",
 	"client:delete":                       "destruction",
 	"client:secret:read":                  "core's clients use private_key_jwt; secrets stay with a human",
 	"client:secret:rotate":                "as client:secret:read",
@@ -48,7 +43,6 @@ var controlWithheld = map[string]string{
 	"client:uri:delete":                   "destruction",
 	"client:api:delete":                   "destruction",
 	"client:api:permission:delete":        "destruction",
-	"workload-identity-federation:update": "ECO-036",
 	"workload-identity-federation:delete": "destruction",
 }
 

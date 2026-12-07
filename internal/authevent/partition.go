@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"gorm.io/gorm"
+
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 )
 
 // partitionMonthsAhead is how many months after the current one are kept
@@ -76,8 +78,9 @@ func (p *PartitionStore) EnsurePartitions(ctx context.Context) error {
 
 // StartPartitionManager re-ensures the partitions on every tick until ctx is
 // cancelled. It blocks; cmd/server runs EnsurePartitions once before serving,
-// so the server never starts without the current month.
-func StartPartitionManager(ctx context.Context, partitions PartitionEnsurer, interval time.Duration) {
+// so the server never starts without the current month. One replica runs the
+// DDL per tick (PLT-035).
+func StartPartitionManager(ctx context.Context, lock database.JobLock, partitions PartitionEnsurer, interval time.Duration) {
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
 
@@ -86,9 +89,11 @@ func StartPartitionManager(ctx context.Context, partitions PartitionEnsurer, int
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			if err := partitions.EnsurePartitions(ctx); err != nil {
-				slog.Warn("partition manager: ensure failed", "err", err)
-			}
+			lock.Run(ctx, "partition manager", func() {
+				if err := partitions.EnsurePartitions(ctx); err != nil {
+					slog.Warn("partition manager: ensure failed", "err", err)
+				}
+			})
 		}
 	}
 }

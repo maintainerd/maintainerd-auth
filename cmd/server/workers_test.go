@@ -51,12 +51,16 @@ func stubWorkers(t *testing.T) {
 		config.SecretRefreshPeriodSeconds = origSecretRefreshPeriod
 	})
 
-	startRetentionRunner = func(ctx context.Context, _ authevent.RetentionDeleter, _ authevent.PartitionDropper, _, _ time.Duration) {
+	startRetentionRunner = func(ctx context.Context, _ database.JobLock, _ authevent.RetentionDeleter, _ authevent.PartitionDropper, _, _ time.Duration) {
 		<-ctx.Done()
 	}
-	startTenantRetentionRunner = func(ctx context.Context, _ tenant.RetentionPurger, _, _ time.Duration) { <-ctx.Done() }
-	startHistoryRetention = func(ctx context.Context, _ *gorm.DB, _ time.Duration) { <-ctx.Done() }
-	startPartitionManager = func(ctx context.Context, _ authevent.PartitionEnsurer, _ time.Duration) { <-ctx.Done() }
+	startTenantRetentionRunner = func(ctx context.Context, _ database.JobLock, _ tenant.RetentionPurger, _, _ time.Duration) {
+		<-ctx.Done()
+	}
+	startHistoryRetention = func(ctx context.Context, _ database.JobLock, _ *gorm.DB, _ time.Duration) { <-ctx.Done() }
+	startPartitionManager = func(ctx context.Context, _ database.JobLock, _ authevent.PartitionEnsurer, _ time.Duration) {
+		<-ctx.Done()
+	}
 	startSigningKeySync = func(ctx context.Context, _ oauth.SigningKeySyncer, _ time.Duration) { <-ctx.Done() }
 	startSecretRefreshRunner = func(ctx context.Context, _ time.Duration) { <-ctx.Done() }
 	startCleanupRunner = func(ctx context.Context, _ oauth.CleanupLock, _ time.Duration, _ []database.ExpiredRowPurge) {
@@ -75,7 +79,7 @@ func TestStartBackgroundWorkers_StartsSecurityRunners(t *testing.T) {
 		period time.Duration
 	}
 	calls := make(chan workerCall, 3)
-	startRetentionRunner = func(ctx context.Context, _ authevent.RetentionDeleter, _ authevent.PartitionDropper, _, _ time.Duration) {
+	startRetentionRunner = func(ctx context.Context, _ database.JobLock, _ authevent.RetentionDeleter, _ authevent.PartitionDropper, _, _ time.Duration) {
 		calls <- workerCall{name: "retention"}
 		<-ctx.Done()
 	}
@@ -143,12 +147,16 @@ func TestStartBackgroundWorkers_WaitBlocksUntilEveryWorkerReturns(t *testing.T) 
 		time.Sleep(20 * time.Millisecond)
 		stopped.Add(1)
 	}
-	startRetentionRunner = func(ctx context.Context, _ authevent.RetentionDeleter, _ authevent.PartitionDropper, _, _ time.Duration) {
+	startRetentionRunner = func(ctx context.Context, _ database.JobLock, _ authevent.RetentionDeleter, _ authevent.PartitionDropper, _, _ time.Duration) {
 		slowStop(ctx)
 	}
-	startTenantRetentionRunner = func(ctx context.Context, _ tenant.RetentionPurger, _, _ time.Duration) { slowStop(ctx) }
-	startHistoryRetention = func(ctx context.Context, _ *gorm.DB, _ time.Duration) { slowStop(ctx) }
-	startPartitionManager = func(ctx context.Context, _ authevent.PartitionEnsurer, _ time.Duration) { slowStop(ctx) }
+	startTenantRetentionRunner = func(ctx context.Context, _ database.JobLock, _ tenant.RetentionPurger, _, _ time.Duration) {
+		slowStop(ctx)
+	}
+	startHistoryRetention = func(ctx context.Context, _ database.JobLock, _ *gorm.DB, _ time.Duration) { slowStop(ctx) }
+	startPartitionManager = func(ctx context.Context, _ database.JobLock, _ authevent.PartitionEnsurer, _ time.Duration) {
+		slowStop(ctx)
+	}
 	startSigningKeySync = func(ctx context.Context, _ oauth.SigningKeySyncer, _ time.Duration) { slowStop(ctx) }
 	startSecretRefreshRunner = func(ctx context.Context, _ time.Duration) { slowStop(ctx) }
 	startCleanupRunner = func(ctx context.Context, _ oauth.CleanupLock, _ time.Duration, _ []database.ExpiredRowPurge) {

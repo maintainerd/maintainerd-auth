@@ -6,6 +6,8 @@ import (
 	"time"
 
 	"gorm.io/gorm"
+
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 )
 
 const (
@@ -24,7 +26,9 @@ type RetentionPurger interface {
 	PruneSlugHistory(ctx context.Context, releasedBefore time.Time) error
 }
 
-func StartRetentionRunner(ctx context.Context, purger RetentionPurger, retentionPeriod, interval time.Duration) {
+// StartRetentionRunner purges expired tenants at start and on every interval
+// until ctx is cancelled, on one replica at a time (PLT-035).
+func StartRetentionRunner(ctx context.Context, lock database.JobLock, purger RetentionPurger, retentionPeriod, interval time.Duration) {
 	if purger == nil {
 		return
 	}
@@ -35,19 +39,22 @@ func StartRetentionRunner(ctx context.Context, purger RetentionPurger, retention
 		interval = DefaultTenantRetentionInterval
 	}
 
-	runTenantRetention(ctx, purger, retentionPeriod)
+	run := func() {
+		lock.Run(ctx, "tenant retention", func() { runTenantRetention(ctx, purger, retentionPeriod) })
+	}
+	run()
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
-	runTenantRetentionLoop(ctx, purger, retentionPeriod, ticker.C)
+	runTenantRetentionLoop(ctx, run, ticker.C)
 }
 
-func runTenantRetentionLoop(ctx context.Context, purger RetentionPurger, retentionPeriod time.Duration, ticks <-chan time.Time) {
+func runTenantRetentionLoop(ctx context.Context, run func(), ticks <-chan time.Time) {
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case <-ticks:
-			runTenantRetention(ctx, purger, retentionPeriod)
+			run()
 		}
 	}
 }

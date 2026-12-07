@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (cases 1–2: ZAP baseline/API scans need a deployed stack and the nightly ZAP job, owner/CI work tracked with TST-023; case 8 linters are all enabled, their baseline allow-list in `.golangci.yml` still has to shrink) |
+| Status | 🟨 Partial (case 8: the golangci-lint baseline allow-list in `.golangci.yml` still has to shrink) |
 | Type | CI gate |
 | Severity | Medium |
 | Tier | DAST/SAST |
@@ -25,8 +25,8 @@ The static tools also only use generic rules. This codebase has its own sharp ed
 ## Test cases
 | # | Case (given / when / then) | Asserts | Status |
 |---|---|---|---|
-| 1 | ZAP baseline (passive) against the identity UI, the console UI, and the public and internal API hosts of the TST-014 stack | no High; Mediums triaged in `.zap/rules.tsv` | ⬜ Todo |
-| 2 | ZAP API scan driven by `docs/openapi.yaml` with an authenticated context (bearer from a seeded admin) | no High; no 5xx with stack traces; no reflected input | ⬜ Todo |
+| 1 | ZAP baseline (passive) against the identity UI, the console UI, and the public and internal API hosts of the TST-014 stack | no High; Mediums triaged in `.zap/rules.tsv` | ✅ Done (nightly `dast.yml`; Mediums triaged in `.zap/rules.tsv` / `.zap/known-alerts.tsv`) |
+| 2 | ZAP API scan driven by `docs/openapi.yaml` with an authenticated context (bearer from a seeded admin) | no High; no 5xx with stack traces; no reflected input | ✅ Done (nightly `dast.yml`, admin bearer on the control plane) |
 | 3 | Semgrep rule: in `internal/platform/middleware` and `internal/server`, `jwt.ValidateTokenWithContext(` is forbidden; use `ValidateAccessTokenWithContext` | flags `multi_issuer_middleware.go:107` today | ⬜ Todo |
 | 4 | Semgrep rule: `http.DefaultClient`, `http.Get(` or `&http.Client{}` without the safe transport in non-test code under `internal/` | — | ⬜ Todo |
 | 5 | Semgrep rule: GORM `Where(` on a tenant-owned model without `tenant_id` in the same chain (heuristic, advisory) | — | ⬜ Todo |
@@ -40,7 +40,7 @@ The static tools also only use generic rules. This codebase has its own sharp ed
 - `.semgrep/` with local rules, run alongside `semgrep ci` (`--config .semgrep/`).
 
 ## Done when
-- [ ] The nightly ZAP job runs with a triaged rules file
+- [x] The nightly ZAP job runs with a triaged rules file
 - [ ] Custom Semgrep rules 3–7 are blocking on PRs
 - [x] The extended golangci linters are enabled
 
@@ -87,3 +87,34 @@ Left open (shrink the list): the 16 ARC-007 and 6 DAT-020 `errorlint` sites (`er
 **Tests:** `golangci-lint run` (v2.11.4, full run, 0 issues, no stale entry), `go vet ./...`, `go test ./tests/arch/...` (`TestLintAllowListOnlyShrinks` passes; `TestCoverageIgnoredWiringHasNoBranching` fails the same way on `main`, unrelated).
 
 **DB:** none
+
+## Fix 2026-12-07
+Cases 1–2. They did not need a deployed stack: the **ZAP (baseline + API scan)** job of `.github/workflows/dast.yml` (nightly and `workflow_dispatch`) builds the release image from the commit and starts it inside the job (`tests/load/stack/`: production mode behind an nginx TLS edge, Postgres 17 over TLS, Redis 7, images pinned by digest), seeded through the real API with generated credentials. `.zap/scan.sh` then runs the pinned `zaproxy/zap-stable:2.17.1` image on the stack network:
+- baseline (spider + passive) of `https://console.stack.test/` and `https://identity.stack.test/`;
+- API scans (passive + active) driven by `docs/openapi.yaml`, split per origin by `.zap/openapi_planes.py` (ZAP sends a document to one target): the control plane as the seeded admin (acr=2; the seed raises the tenant's access-token lifetime and step-up window to 60 min), the management port with no token, and the data plane last as a dedicated user, because its self-service routes (logout, sessions) end the scanning session. A first run that scanned the data plane first had its admin session revoked part-way, and the control plane was then scanned unauthenticated.
+- `.zap/gate.py` fails the job on any High/Medium alert that is neither a documented false positive (`.zap/rules.tsv`, a reason required; `OUTOFSCOPE` lines scope one to a URL) nor a real finding listed with its ticket (`.zap/known-alerts.tsv`, as `expected-failures.json` does for conformance). HTML/JSON/Markdown reports and `findings.*` are the `zap-reports` artifact; on `main`, an alert new since the previous run opens or comments on the issue "Nightly ZAP regression". Docs: `docs/operations/dast.md`.
+
+Local run (Docker, `ZAP_API_MINUTES=10`), alerts per scan before triage:
+
+| Scan | High | Medium | Low |
+|---|---|---|---|
+| baseline-console | 0 | 2 | 3 |
+| baseline-identity | 0 | 2 | 2 |
+| api-auth_8080 (control plane, admin) | 1 | 1 | 3 |
+| api-auth_8082 (management) | 0 | 0 | 1 |
+| api-api.stack.test (data plane, user) | 0 | 2 | 5 |
+
+Gate: 0 new; 6 known (PLT-040); 2 false positives. Triage:
+- **PLT-040** (filed): CSP `img-src … https:` (10055-4) and `style-src 'unsafe-inline'` (10055-6) on both SPA origins, Medium, in `known-alerts.tsv`; no HSTS on SPA responses in production (10035) and no `nosniff` on `/config.js` (10021), Low. In `internal/webui`, so not fixed here.
+- **PLT-041** (filed): a NUL byte in a list filter (`auth-events`, `roles`, `tenants`, `webhook-endpoints`) reaches Postgres and answers 500 (100000-2, Low). No stack trace or SQL in the body.
+- False positive, `OUTOFSCOPE` on its URL only: SQL Injection (40018, High) on `POST /webhook-endpoints` `url`. The boolean diff came from the tenant's 50-endpoint cap (201 before it, 429 after); by hand, the `AND 1=1`, `OR 1=1` and `AND 1=2` variants all answer the same 400, and all 50 endpoints ZAP created stored the clean URL.
+- False positive, `OUTOFSCOPE`: Weak Authentication Method (10105, Medium) on the internal plane's `/oauth/introspect`: `client_secret_basic`, flagged only because the CI stack reaches that plane over plain HTTP.
+- Low false positives kept visible as `INFO` with their reason: Private IP Disclosure (i18n placeholder CIDR; the user's own session IP), Timestamp Disclosure (OIDC `updated_at`), Cookie No HttpOnly on `__Host-csrf` (double-submit token, must be readable), Debug Error Messages on `/openapi.json` (a response description).
+- No reflected input and no 5xx with a stack trace were reported.
+
+Not run in CI yet: the workflow was checked with actionlint and every step was run locally; the first scheduled run is the real check (runner speed, the 20-minute active-scan cap).
+
+**Tests:** `actionlint` 1.7.12 with shellcheck; `.zap/scan.sh` end to end against the local stack (twice); `gate.py` negative check (a 40018 on another URL fails the gate); `regressions.py` on synthetic before/after findings.
+
+**DB:** none
+

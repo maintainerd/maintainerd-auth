@@ -14,6 +14,8 @@ import { RP, SEED_FILE, type Seed, type SeedUser } from './lib/seed'
 const ADMIN = { username: 'admin', password: 'E2e-Admin-Pass-9!x' }
 // A number in the range reserved for fiction (NANP 555-0100..0199).
 const SMS_PHONE = '+12025550142'
+// More than any machine runs workers in parallel (playwright.config.ts).
+const QA_OPERATORS = 16
 
 interface Client {
   client: { client_id: string; identifier: string }
@@ -147,6 +149,9 @@ export default async function globalSetup(): Promise<void> {
     rpClientId: await registerClient('e2e-rp', false),
     consentClientId: await registerClient('e2e-rp-consent', true),
     suspendedTenant: 'suspended-co',
+    // lib/qa/operator.ts: each parallel worker seeds through its own admin, so
+    // no two workers ever spend the same TOTP step.
+    qaOperators: await Promise.all(Array.from({ length: QA_OPERATORS }, (_, i) => readyUser(`qa-operator-${i}`, { admin: true, totp: true }))),
     users: {
       consoleSession: await readyUser('console-session', { admin: true }),
       consoleStepUp: await readyUser('console-stepup', { admin: true, totp: true }),

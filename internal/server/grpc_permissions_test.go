@@ -131,9 +131,10 @@ func TestGRPCServicePermissions_VerificationReadsStayServiceAccountOnly(t *testi
 	}
 }
 
-// IAM-019: the IAM edits REST gates with RequireStepUp are gated on gRPC too,
-// except the create/attach/wire calls Core makes with a client_credentials
-// token (which can never carry acr=2).
+// IAM-019 and ECO-036: the IAM edits REST gates with RequireStepUp need step-up
+// on gRPC whenever a delegated user is behind the call. A bare service token is
+// governed by its policy instead (it can never carry acr=2), so core can change
+// what it provisioned. Role destruction stays always-step-up and human-only.
 func TestGRPCStepUp_AlignedWithRESTIAMEdits(t *testing.T) {
 	for _, m := range []struct{ svc, method string }{
 		{authv1.ServiceService_ServiceDesc.ServiceName, "UpdateService"},
@@ -149,11 +150,16 @@ func TestGRPCStepUp_AlignedWithRESTIAMEdits(t *testing.T) {
 		{authv1.PolicyService_ServiceDesc.ServiceName, "UpdatePolicy"},
 		{authv1.PolicyService_ServiceDesc.ServiceName, "SetPolicyStatus"},
 		{authv1.PolicyService_ServiceDesc.ServiceName, "DeletePolicy"},
-		{authv1.RoleService_ServiceDesc.ServiceName, "SetRoleStatus"},
-		{authv1.RoleService_ServiceDesc.ServiceName, "DeleteRole"},
 	} {
-		_, gated := grpcStepUpMethods[grpcMethod(m.svc, m.method)]
-		assert.True(t, gated, m.method)
+		method := grpcMethod(m.svc, m.method)
+		assert.True(t, grpcRequiresStepUp(method, true), "%s: a delegated user must step up", m.method)
+		assert.False(t, grpcRequiresStepUp(method, false), "%s: a bare service token is judged by its policy", m.method)
+	}
+	for _, name := range []string{"SetRoleStatus", "DeleteRole"} {
+		method := grpcMethod(authv1.RoleService_ServiceDesc.ServiceName, name)
+		assert.True(t, grpcRequiresStepUp(method, false), name)
+		_, human := grpcActorRequiredMethods[method]
+		assert.True(t, human, "%s stays human-only", name)
 	}
 	// Core's provisioning calls (grep ../maintainerd internal/authctrl, setup).
 	for _, m := range []struct{ svc, method string }{
@@ -168,8 +174,42 @@ func TestGRPCStepUp_AlignedWithRESTIAMEdits(t *testing.T) {
 		{authv1.RoleService_ServiceDesc.ServiceName, "AddRolePermissions"},
 		{authv1.RoleService_ServiceDesc.ServiceName, "RemoveRolePermission"},
 	} {
-		_, gated := grpcStepUpMethods[grpcMethod(m.svc, m.method)]
-		assert.False(t, gated, m.method)
+		assert.False(t, grpcRequiresStepUp(grpcMethod(m.svc, m.method), true), m.method)
+	}
+}
+
+// ECO-036: the owner decisions keep tenant destruction, membership and the
+// audit config with a delegated operator who has stepped up. They must stay on
+// the always list, so no policy grant alone can reach them.
+func TestGRPCStepUp_TenantDestructionMembersAndAuditStayAlways(t *testing.T) {
+	for _, m := range []string{
+		grpcMethod(authv1.TenantService_ServiceDesc.ServiceName, "DeleteTenant"),
+		grpcMethod(authv1.TenantService_ServiceDesc.ServiceName, "UpdateTenantMemberRole"),
+		grpcMethod(authv1.TenantSettingService_ServiceDesc.ServiceName, "UpdateAuditConfig"),
+		grpcMethod(authv1.ClientService_ServiceDesc.ServiceName, "GetClientSecret"),
+		grpcMethod(authv1.ClientService_ServiceDesc.ServiceName, "RotateClientSecret"),
+	} {
+		assert.True(t, grpcRequiresStepUp(m, false), m)
+	}
+	for _, m := range []string{
+		grpcMethod(authv1.TenantService_ServiceDesc.ServiceName, "DeleteTenant"),
+		grpcMethod(authv1.TenantService_ServiceDesc.ServiceName, "AddTenantMember"),
+		grpcMethod(authv1.TenantService_ServiceDesc.ServiceName, "UpdateTenantMemberRole"),
+		grpcMethod(authv1.TenantService_ServiceDesc.ServiceName, "RemoveTenantMember"),
+	} {
+		_, human := grpcActorRequiredMethods[m]
+		assert.True(t, human, "%s needs a delegated operator", m)
+	}
+}
+
+// The two lists must not overlap: a method on both would read as
+// delegated-only to a reviewer while the always list silently wins.
+func TestGRPCStepUp_ListsAreDisjoint(t *testing.T) {
+	for m := range grpcDelegatedStepUpMethods {
+		_, both := grpcStepUpMethods[m]
+		assert.False(t, both, m)
+		_, served := grpcServicePermissions[m]
+		assert.True(t, served, "%s is not a served method", m)
 	}
 }
 

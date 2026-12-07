@@ -169,14 +169,14 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [05-iam-pdp-grpc-federation](05-iam-pdp-grpc-federation/README.md) | 1 | 9 | 17 | 6 | 33 | 27/33 | 0 |
 | [06-idp-users-privacy](06-idp-users-privacy/README.md) | 1 | 5 | 14 | 7 | 27 | 27/27 | 8 |
 | [07-platform-infra](07-platform-infra/README.md) | 0 | 3 | 18 | 15 | 36 | 30/36 | 2 |
-| [08-ecosystem-sdk-integration](08-ecosystem-sdk-integration/README.md) | 0 | 7 | 20 | 8 | 35 | 19/35 | 5 |
+| [08-ecosystem-sdk-integration](08-ecosystem-sdk-integration/README.md) | 0 | 7 | 20 | 8 | 35 | 20/35 | 5 |
 | [09-data-models-performance](09-data-models-performance/README.md) | 1 | 8 | 6 | 6 | 21 | 19/21 | 0 |
 | [10-architecture-consistency](10-architecture-consistency/README.md) | 0 | 7 | 11 | 4 | 22 | 3/22 | 0 |
 | [11-testing](11-testing/README.md) | 10 | 8 | 9 | 2 | 29 | 22/29 | 0 |
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 5 | 7 | 7/7 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 12 | 7 | 22 | 22/22 | 0 |
 | [14-frontend](14-frontend/README.md) | 0 | 7 | 30 | 14 | 51 | 50/51 | 0 |
-| **Total** | **16** | **80** | **185** | **98** | **379** | **322/379** | **27** |
+| **Total** | **16** | **80** | **185** | **98** | **379** | **323/379** | **27** |
 
 ### All tickets (most severe first)
 
@@ -228,7 +228,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [ECO-004](08-ecosystem-sdk-integration/ECO-004-sdk-private-key-jwt-omits-client-id.md) | 08-ecosystem-sdk-integration | 🟠 High | Bug | Both SDKs' `private_key_jwt` credentials omit `client_id`, so auth refuses every token request they make | Confirmed |
 | ⬜ Todo | [ECO-005](08-ecosystem-sdk-integration/ECO-005-agent-cannot-authenticate-to-core-gateway.md) | 08-ecosystem-sdk-integration | 🟠 High | Bug | Outside development, maintainerd-agent can never obtain a token that core's AgentGateway accepts | Confirmed |
 | 🟨 Partial | [ECO-006](08-ecosystem-sdk-integration/ECO-006-post-setup-steward-applier-creates-unusable-iam-wiring.md) | 08-ecosystem-sdk-integration | 🟠 High | Bug | After setup locks, core's steward applier creates resource APIs and service clients that can never be used, and reports drift as "ensured" | Confirmed |
-| ⬜ Todo | [ECO-036](08-ecosystem-sdk-integration/ECO-036-core-cannot-change-or-retire-what-it-provisioned.md) | 08-ecosystem-sdk-integration | 🟠 High | Design change | Core cannot change, disable or delete anything it provisioned: every IAM edit RPC demands a step-up that a machine token can never carry | Confirmed |
+| ✅ Done | [ECO-036](08-ecosystem-sdk-integration/ECO-036-core-cannot-change-or-retire-what-it-provisioned.md) | 08-ecosystem-sdk-integration | 🟠 High | Design change | Core cannot change, disable or delete anything it provisioned: every IAM edit RPC demands a step-up that a machine token can never carry | Confirmed |
 | ⬜ Todo | [ECO-037](08-ecosystem-sdk-integration/ECO-037-no-idempotent-provisioning-after-setup.md) | 08-ecosystem-sdk-integration | 🟠 High | Design change | After setup locks, the control plane has no idempotent way to provision: `Ensure*` is setup-only, `Create*` answers AlreadyExists without the existing id, and there is no idempotency key | Confirmed |
 | ✅ Done | [IAM-002](05-iam-pdp-grpc-federation/IAM-002-policy-attachment-bypasses-privilege-containment.md) | 05-iam-pdp-grpc-federation | 🟠 High | Security | Attaching a policy to a service skips the "you cannot grant what you do not hold" rule and ignores is_system, so admins can mint over-privileged machine principals or disable the control principal | Confirmed |
 | ✅ Done | [IAM-003](05-iam-pdp-grpc-federation/IAM-003-service-local-permission-names-still-keyed-by-bare-name.md) | 05-iam-pdp-grpc-federation | 🟠 High | Security | Permission names are now unique only per service (in-flight), but containment checks, route guards, setup and the DB still key on the bare name | Confirmed |

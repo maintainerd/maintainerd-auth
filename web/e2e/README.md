@@ -61,3 +61,42 @@ show-report` and the traces in `test-results/` show what happened.
 - Social sign-in has no upstream IdP: the backend's IdP client refuses loopback
   addresses, so `tests/identity/social-mfa.spec.ts` answers the broker leg with
   `page.route` in the shapes the backend sends, and asserts what the SPA does.
+
+## QA areas and reports
+
+The case-by-case QA effort ([docs/qa](../../docs/qa/README.md): inventory,
+taxonomy, checklists, reports) adds its specs here, one folder per area:
+`tests/console/<area>/` and `tests/identity/<area>/`. `tests/console/users/`
+is the reference area. A lane adds its folder and touches no shared file.
+
+Area specs import `test` from `lib/qa/fixtures`, not `lib/test`. Its fixtures
+seed through the management API, so each test makes its own data:
+
+- `operator`: a seeding super-admin per parallel worker, from the pool
+  `global-setup.ts` creates (`QA_OPERATORS`). It is signed in with TOTP, at
+  acr=2, and renewed inside the step-up window.
+- `admin`: a fresh super-admin with TOTP.
+- `lesserUser`: a fresh user whose role holds only `user:read`.
+- `seedUser` and `readyUser`: a user as an admin creates one, and one who has
+  already signed in.
+- `otherTenant`: a second tenant with one user in it.
+
+The case helpers are:
+
+- `lib/qa/writes`: `expectExactlyOneWrite`, `expectNoWrite`, `rapidClick`.
+- `lib/qa/a11y`: `expectAccessible`, which runs axe with the WCAG 2.1 A/AA
+  rules.
+- `lib/qa/i18n`: `expectNoRawTranslationKeys`.
+- `knownBug(ticket, summary)` in `lib/qa/fixtures`: for a case that fails on
+  a filed ticket.
+
+```bash
+npm run typecheck && npm run lint   # tsc and ESLint (no sleeps, no .only)
+npm run qa:report                   # full run → docs/qa/reports/<date>/
+npm run qa:report -- tests/console/users
+```
+
+`qa:report` writes the Playwright HTML report and `summary.json` and
+`summary.md` to `docs/qa/reports/<date>/`. These give pass, known-bug, fail and
+flaky counts per area, with ticket links. Set `QA_REPORT_DATE=YYYY-MM-DD` to
+choose the folder. It needs an empty database like any run.

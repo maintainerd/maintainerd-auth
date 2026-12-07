@@ -26,6 +26,8 @@ export interface Seed {
   rpClientId: string
   consentClientId: string
   suspendedTenant: string
+  /** Seeding admins for lib/qa, one per parallel worker slot (acr=2 via TOTP). */
+  qaOperators: SeedUser[]
   users: Record<
     | 'consoleSession'
     | 'consoleStepUp'

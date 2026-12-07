@@ -2,8 +2,6 @@ package setup
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -211,21 +209,6 @@ func (s *setupService) EnsureControlClient(ctx context.Context, req EnsureContro
 		return nil, err
 	}
 	return &out, nil
-}
-
-// controlClientCertBinding is the RFC 8705 thumbprint the control client's
-// tokens are bound to (ECO-039): the one the request names, else the verified
-// certificate the bootstrap call arrived with. The control plane forces mTLS,
-// so only an in-process caller has no certificate; its client stays unbound.
-func controlClientCertBinding(req EnsureControlClientRequestDTO) (string, error) {
-	named := strings.TrimSpace(req.BoundCertThumbprint)
-	if named == "" {
-		return req.PeerCertThumbprint, nil
-	}
-	if raw, err := base64.RawURLEncoding.DecodeString(named); err != nil || len(raw) != sha256.Size {
-		return "", apperror.NewValidation("bound_cert_thumbprint must be the base64url-encoded SHA-256 thumbprint of the certificate (43 characters)")
-	}
-	return named, nil
 }
 
 // EnsureResourceAPIPermissionDTO is one permission an orchestrator's API defines.

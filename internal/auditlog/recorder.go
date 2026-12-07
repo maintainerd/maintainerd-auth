@@ -16,6 +16,8 @@ import (
 type Change struct {
 	Before any `json:"before,omitempty"`
 	After  any `json:"after,omitempty"`
+	// Reason is the caller's stated why, for actions that require one (IAM-033).
+	Reason string `json:"reason,omitempty"`
 }
 
 // Event is one audited service mutation. A non-nil Err records the outcome
@@ -60,7 +62,7 @@ func (r *Recorder) Record(ctx context.Context, e Event) {
 	// A gRPC service principal has no user id; the caller names it instead.
 	caller := middleware.AuditTrailFromContext(ctx).Caller()
 	changes := ""
-	if e.Change.Before != nil || e.Change.After != nil || caller != nil {
+	if e.Change.Before != nil || e.Change.After != nil || e.Change.Reason != "" || caller != nil {
 		b, err := json.Marshal(struct {
 			Change
 			Caller *middleware.AuditCaller `json:"caller,omitempty"`

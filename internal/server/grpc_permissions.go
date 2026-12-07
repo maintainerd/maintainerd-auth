@@ -25,12 +25,15 @@ import (
 // IdP, registration flows, invites, audit browsing) — they are no longer
 // declared in the proto at all, so there is nothing here to gate for them.
 var grpcServicePermissions = map[string]string{
-	grpcMethod(authv1.TenantService_ServiceDesc.ServiceName, "GetDefaultTenant"):       "",
-	grpcMethod(authv1.TenantService_ServiceDesc.ServiceName, "ListTenants"):            "tenant:read",
-	grpcMethod(authv1.TenantService_ServiceDesc.ServiceName, "GetTenant"):              "tenant:read",
-	grpcMethod(authv1.TenantService_ServiceDesc.ServiceName, "CreateTenant"):           "tenant:create",
-	grpcMethod(authv1.TenantService_ServiceDesc.ServiceName, "UpdateTenant"):           "tenant:update",
-	grpcMethod(authv1.TenantService_ServiceDesc.ServiceName, "SetTenantStatus"):        "tenant:update",
+	grpcMethod(authv1.TenantService_ServiceDesc.ServiceName, "GetDefaultTenant"): "",
+	grpcMethod(authv1.TenantService_ServiceDesc.ServiceName, "ListTenants"):      "tenant:read",
+	grpcMethod(authv1.TenantService_ServiceDesc.ServiceName, "GetTenant"):        "tenant:read",
+	grpcMethod(authv1.TenantService_ServiceDesc.ServiceName, "CreateTenant"):     "tenant:create",
+	grpcMethod(authv1.TenantService_ServiceDesc.ServiceName, "UpdateTenant"):     "tenant:update",
+	grpcMethod(authv1.TenantService_ServiceDesc.ServiceName, "SetTenantStatus"):  "tenant:update",
+	// Its own action so core can suspend for billing without tenant:update
+	// (IAM-033); the handler accepts only suspended and active.
+	grpcMethod(authv1.TenantService_ServiceDesc.ServiceName, "SetTenantBillingStatus"): "tenant:status:billing",
 	grpcMethod(authv1.TenantService_ServiceDesc.ServiceName, "DeleteTenant"):           "tenant:delete",
 	grpcMethod(authv1.TenantService_ServiceDesc.ServiceName, "ListTenantMembers"):      "tenant:read",
 	grpcMethod(authv1.TenantService_ServiceDesc.ServiceName, "AddTenantMember"):        "tenant:update",
@@ -168,6 +171,9 @@ var grpcDelegatedStepUpMethods = map[string]struct{}{
 	// With role=owner it grants tenant-wide super-admin.
 	grpcMethod(authv1.TenantService_ServiceDesc.ServiceName, "AddTenantMember"):    {},
 	grpcMethod(authv1.TenantService_ServiceDesc.ServiceName, "RemoveTenantMember"): {},
+	// A delegated operator suspends with step-up, as on REST; core's bare
+	// token is judged by its policy (IAM-033).
+	grpcMethod(authv1.TenantService_ServiceDesc.ServiceName, "SetTenantBillingStatus"): {},
 	// Maintenance can lock the tenant out; the rate limit can disarm throttling.
 	grpcMethod(authv1.TenantSettingService_ServiceDesc.ServiceName, "UpdateRateLimitConfig"):   {},
 	grpcMethod(authv1.TenantSettingService_ServiceDesc.ServiceName, "UpdateMaintenanceConfig"): {},

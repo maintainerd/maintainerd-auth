@@ -358,6 +358,50 @@ func TestCoreContract_UseCases(t *testing.T) {
 			[]int64{c.count(t, `SELECT count(*) FROM tenants`), c.count(t, `SELECT count(*) FROM services`), c.count(t, `SELECT count(*) FROM apis`)})
 	})
 
+	t.Run("suspend and reactivate a tenant for billing (IAM-033)", func(t *testing.T) {
+		statusOf := func() string {
+			got, err := tenants.GetTenant(ctx, &authv1.GetTenantRequest{TenantId: acmeID})
+			require.NoError(t, err)
+			return got.GetTenant().GetStatus()
+		}
+		// A new tenant is pending until its owner activates it (MTN-018):
+		// billing cannot activate it.
+		require.Equal(t, "pending", statusOf())
+		_, err := tenants.SetTenantBillingStatus(ctx, &authv1.SetTenantBillingStatusRequest{TenantId: acmeID, Status: "active", Reason: "billing"})
+		assert.Equal(t, codes.AlreadyExists, status.Code(err), "%v", err)
+		require.NoError(t, c.db.Exec(`UPDATE tenants SET status = 'active' WHERE tenant_uuid = ?`, acmeID).Error)
+		// Root IT's action on another tenant is logged in both (MTN-013); the
+		// row checked here is acme's own.
+		billingRows := `SELECT count(*) FROM management_audit_log WHERE action = 'tenant.set_billing_status'
+			AND tenant_id = (SELECT tenant_id FROM tenants WHERE tenant_uuid = ?)`
+		rowsBefore := c.count(t, billingRows, acmeID)
+
+		resp, err := tenants.SetTenantBillingStatus(ctx, &authv1.SetTenantBillingStatusRequest{TenantId: acmeID, Status: "suspended", Reason: "invoice INV-42 overdue"})
+		require.NoError(t, err)
+		assert.Equal(t, "suspended", resp.GetTenant().GetStatus())
+		assert.Equal(t, int64(1), c.count(t, billingRows+` AND changes->>'reason' = 'invoice INV-42 overdue'
+			AND actor_user_id IS NULL AND changes->'caller'->>'principal' <> ''`, acmeID)-rowsBefore,
+			"the audit row names the machine caller and the reason")
+
+		// The denied neighbours: another status, no reason, the general status
+		// change, destruction, and the root tenant.
+		_, err = tenants.SetTenantBillingStatus(ctx, &authv1.SetTenantBillingStatusRequest{TenantId: acmeID, Status: "deleted", Reason: "billing"})
+		assert.Equal(t, codes.InvalidArgument, status.Code(err), "%v", err)
+		_, err = tenants.SetTenantBillingStatus(ctx, &authv1.SetTenantBillingStatusRequest{TenantId: acmeID, Status: "active"})
+		assert.Equal(t, codes.InvalidArgument, status.Code(err), "%v", err)
+		_, err = tenants.SetTenantStatus(ctx, &authv1.SetTenantStatusRequest{TenantId: acmeID, Status: "inactive"})
+		assert.Equal(t, codes.PermissionDenied, status.Code(err), "%v", err)
+		_, err = tenants.DeleteTenant(ctx, &authv1.DeleteTenantRequest{TenantId: acmeID, ConfirmName: "acme"})
+		assert.Equal(t, codes.PermissionDenied, status.Code(err), "%v", err)
+		_, err = tenants.SetTenantBillingStatus(ctx, &authv1.SetTenantBillingStatusRequest{TenantId: root, Status: "suspended", Reason: "billing"})
+		assert.Error(t, err, "the root tenant cannot be suspended")
+		assert.Equal(t, "suspended", statusOf())
+
+		_, err = tenants.SetTenantBillingStatus(ctx, &authv1.SetTenantBillingStatusRequest{TenantId: acmeID, Status: "active", Reason: "invoice INV-42 paid"})
+		require.NoError(t, err)
+		assert.Equal(t, "active", statusOf())
+	})
+
 	t.Run("everything else is refused to the control token", func(t *testing.T) {
 		rows, _ := coreDocContract(t)
 		reachable := map[string]struct{}{}

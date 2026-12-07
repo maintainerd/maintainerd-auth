@@ -11,14 +11,15 @@ import (
 // ---------------------------------------------------------------------------
 
 type mockTenantService struct {
-	getFn             func(TenantServiceGetFilter) (*TenantServiceGetResult, error)
-	getByUUIDFn       func(uuid.UUID) (*TenantServiceDataResult, error)
-	getSystemFn       func() (*TenantServiceDataResult, error)
-	getByNameFn       func(string) (*TenantServiceDataResult, error)
-	createFn          func(string, string, string) (*TenantServiceDataResult, error)
-	updateFn          func(uuid.UUID, string, string, string, string) (*TenantServiceDataResult, error)
-	setStatusByUUIDFn func(uuid.UUID, string) (*TenantServiceDataResult, error)
-	deleteByUUIDFn    func(uuid.UUID) (*TenantServiceDataResult, error)
+	getFn              func(TenantServiceGetFilter) (*TenantServiceGetResult, error)
+	getByUUIDFn        func(uuid.UUID) (*TenantServiceDataResult, error)
+	getSystemFn        func() (*TenantServiceDataResult, error)
+	getByNameFn        func(string) (*TenantServiceDataResult, error)
+	createFn           func(string, string, string) (*TenantServiceDataResult, error)
+	updateFn           func(uuid.UUID, string, string, string, string) (*TenantServiceDataResult, error)
+	setStatusByUUIDFn  func(uuid.UUID, string) (*TenantServiceDataResult, error)
+	setBillingStatusFn func(uuid.UUID, string, string) (*TenantServiceDataResult, error)
+	deleteByUUIDFn     func(uuid.UUID) (*TenantServiceDataResult, error)
 }
 
 func (m *mockTenantService) Get(_ context.Context, f TenantServiceGetFilter) (*TenantServiceGetResult, error) {
@@ -60,6 +61,12 @@ func (m *mockTenantService) Update(_ context.Context, id uuid.UUID, n, dn, desc,
 func (m *mockTenantService) SetStatusByUUID(_ context.Context, id uuid.UUID, s string) (*TenantServiceDataResult, error) {
 	if m.setStatusByUUIDFn != nil {
 		return m.setStatusByUUIDFn(id, s)
+	}
+	return nil, nil
+}
+func (m *mockTenantService) SetBillingStatusByUUID(_ context.Context, id uuid.UUID, s, reason string) (*TenantServiceDataResult, error) {
+	if m.setBillingStatusFn != nil {
+		return m.setBillingStatusFn(id, s, reason)
 	}
 	return nil, nil
 }

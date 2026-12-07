@@ -54,6 +54,9 @@ func GRPCAssertCallerMayActOnTenant(ctx context.Context, targetTenantID int64) e
 type GRPCCallAuthorizer struct {
 	Action   string
 	Resource func(ctx context.Context, resource string) error
+	// ActionOn asks about another action than the call's on resource, such as
+	// whether the caller may read what a refused create collided with (ECO-037).
+	ActionOn func(ctx context.Context, action, resource string) error
 }
 
 type grpcCallAuthorizerKey struct{}
@@ -78,6 +81,13 @@ func GRPCAuthorizeResource(ctx context.Context, resource string) error {
 		return apperror.ToGRPCError(apperror.NewForbidden("this call's target cannot be authorized"))
 	}
 	return a.Resource(ctx, resource)
+}
+
+// GRPCMayPerform reports whether the caller may perform action on resource.
+// Without an installed authorizer the answer is no.
+func GRPCMayPerform(ctx context.Context, action, resource string) bool {
+	a, _ := ctx.Value(grpcCallAuthorizerKey{}).(GRPCCallAuthorizer)
+	return a.ActionOn != nil && a.ActionOn(ctx, action, resource) == nil
 }
 
 // GRPCActorUUID is GRPCActor for the callers that only need the actor's UUID.

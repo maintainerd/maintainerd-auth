@@ -1291,7 +1291,12 @@ type CreateClientRequest struct {
 	// resolve. It is a privilege grant, so the server enforces that the service is
 	// in the SAME tenant, ACTIVE, and that the client is m2m (a public client
 	// cannot keep a credential; a traditional client is a user-facing app).
-	ServiceId     *string `protobuf:"bytes,12,opt,name=service_id,json=serviceId,proto3,oneof" json:"service_id,omitempty"`
+	ServiceId *string `protobuf:"bytes,12,opt,name=service_id,json=serviceId,proto3,oneof" json:"service_id,omitempty"`
+	// request_id makes a retry safe (AIP-155, ECO-037): a UUID the caller picks
+	// once per intended create. A repeat by the same principal within 24 hours
+	// returns the first response and creates nothing; a repeat with a different
+	// request body is InvalidArgument. Empty disables the replay.
+	RequestId     string `protobuf:"bytes,13,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1406,6 +1411,13 @@ func (x *CreateClientRequest) GetAllowRegistration() bool {
 func (x *CreateClientRequest) GetServiceId() string {
 	if x != nil && x.ServiceId != nil {
 		return *x.ServiceId
+	}
+	return ""
+}
+
+func (x *CreateClientRequest) GetRequestId() string {
+	if x != nil {
+		return x.RequestId
 	}
 	return ""
 }
@@ -3176,7 +3188,7 @@ const file_maintainerd_auth_v1_client_proto_rawDesc = "" +
 	"\ttenant_id\x18\x01 \x01(\tR\btenantId\x12\x1b\n" +
 	"\tclient_id\x18\x02 \x01(\tR\bclientId\"J\n" +
 	"\x17GetClientConfigResponse\x12/\n" +
-	"\x06config\x18\x01 \x01(\v2\x17.google.protobuf.StructR\x06config\"\xe0\x03\n" +
+	"\x06config\x18\x01 \x01(\v2\x17.google.protobuf.StructR\x06config\"\xff\x03\n" +
 	"\x13CreateClientRequest\x12\x1b\n" +
 	"\ttenant_id\x18\x01 \x01(\tR\btenantId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12!\n" +
@@ -3193,7 +3205,9 @@ const file_maintainerd_auth_v1_client_proto_rawDesc = "" +
 	"brandingId\x122\n" +
 	"\x12allow_registration\x18\v \x01(\bH\x00R\x11allowRegistration\x88\x01\x01\x12\"\n" +
 	"\n" +
-	"service_id\x18\f \x01(\tH\x01R\tserviceId\x88\x01\x01B\x15\n" +
+	"service_id\x18\f \x01(\tH\x01R\tserviceId\x88\x01\x01\x12\x1d\n" +
+	"\n" +
+	"request_id\x18\r \x01(\tR\trequestIdB\x15\n" +
 	"\x13_allow_registrationB\r\n" +
 	"\v_service_id\"\x95\x01\n" +
 	"\x14CreateClientResponse\x123\n" +

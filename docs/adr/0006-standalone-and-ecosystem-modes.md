@@ -188,10 +188,13 @@ must ask for it by name, with its resource, in
   (`internal/platform/apperror/grpc.go:15-72`).
 - **Idempotency:** every provisioning call is safe to retry. During setup the
   `Ensure*` RPCs are get-or-create and report `already_existed`. After setup,
-  `Create*` answers `AlreadyExists` for an existing natural key, and core
-  reads the object back. A real idempotent post-setup path is ECO-037.
+  `Create*` takes an optional AIP-155 `request_id`: a repeat by the same
+  principal within 24 hours returns the first response and creates nothing
+  (ECO-037). Without one, `Create*` answers `AlreadyExists`, and `CreateAPI`
+  names the existing API to a caller that may read it.
 - **Retries:** retry only `Unavailable`, `ResourceExhausted` (after
-  `RetryInfo`), and `DeadlineExceeded` on reads. Never retry
+  `RetryInfo`), `Aborted` (a `request_id` still in flight), and
+  `DeadlineExceeded` on reads. Never retry
   `PermissionDenied`, `Unauthenticated` or `InvalidArgument`.
 
 ### 3. System-service availability requirements

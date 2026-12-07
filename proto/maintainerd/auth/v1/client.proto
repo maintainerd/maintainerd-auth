@@ -199,6 +199,12 @@ message CreateClientRequest {
   // in the SAME tenant, ACTIVE, and that the client is m2m (a public client
   // cannot keep a credential; a traditional client is a user-facing app).
   optional string service_id = 12;
+
+  // request_id makes a retry safe (AIP-155, ECO-037): a UUID the caller picks
+  // once per intended create. A repeat by the same principal within 24 hours
+  // returns the first response and creates nothing; a repeat with a different
+  // request body is InvalidArgument. Empty disables the replay.
+  string request_id = 13;
 }
 
 message CreateClientResponse {

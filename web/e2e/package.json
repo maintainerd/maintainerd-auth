@@ -9,9 +9,20 @@
   },
   "scripts": {
     "stack:build": "scripts/stack.sh build",
-    "test": "playwright test"
+    "test": "playwright test",
+    "typecheck": "tsc -p tsconfig.json",
+    "lint": "eslint .",
+    "qa:report": "node scripts/qa-report.mjs"
   },
   "devDependencies": {
-    "@playwright/test": "1.63.0"
+    "@axe-core/playwright": "4.11.0",
+    "@eslint/js": "9.39.4",
+    "@playwright/test": "1.63.0",
+    "@types/node": "22.18.0",
+    "eslint": "9.39.5",
+    "eslint-plugin-playwright": "2.2.2",
+    "globals": "16.4.0",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.74.0"
   }
 }

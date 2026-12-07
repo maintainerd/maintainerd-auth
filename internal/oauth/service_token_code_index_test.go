@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/maintainerd/maintainerd-auth/internal/authevent"
 	"sync"
 	"testing"
 	"time"
@@ -128,6 +129,36 @@ func TestRevokeTokensIssuedFromCode(t *testing.T) {
 		assert.LessOrEqual(t, ttl, jwt.AccessTokenTTL)
 	})
 
+	t.Run("a revocation Postgres cannot record is reported, not audited as done", func(t *testing.T) {
+		store := newFakeTokenStore()
+		revocations := &recordingRevocations{err: assert.AnError}
+		events := &countingAuthEvents{}
+		svc := &oauthTokenService{jtiDenylist: store, revocations: revocations, authEventService: events}
+
+		token := mintToken(t)
+		svc.rememberTokenIssuedFromCode(ctx, "code-hash", token, uuid.Nil)
+		svc.revokeTokensIssuedFromCode(ctx, "code-hash", authCode)
+
+		wantJTI, _ := accessTokenJTIAndExpiry(token)
+		assert.Equal(t, wantJTI, revocations.jti, "Postgres was asked")
+		assert.Zero(t, events.logged, "no success event for a revocation that did not hold")
+	})
+
+	t.Run("an already expired token is left alone", func(t *testing.T) {
+		store := newFakeTokenStore()
+		revocations := &recordingRevocations{}
+		svc := &oauthTokenService{jtiDenylist: store, revocations: revocations, authEventService: &mockAuthEventService{}}
+		require.NoError(t, store.SetSession(ctx, codeIssuedTokenKey("old-code"),
+			codeIssuedTokenRecord{JTI: "old-jti", ExpiresAt: time.Now().Add(-time.Minute)}, time.Hour))
+
+		svc.revokeTokensIssuedFromCode(ctx, "old-code", authCode)
+
+		assert.Empty(t, revocations.jti)
+		store.mu.Lock()
+		defer store.mu.Unlock()
+		assert.Empty(t, store.denied)
+	})
+
 	t.Run("an unknown code revokes nothing", func(t *testing.T) {
 		store := newFakeTokenStore()
 		svc := &oauthTokenService{jtiDenylist: store, revocations: &recordingRevocations{}, authEventService: &mockAuthEventService{}}
@@ -149,6 +180,14 @@ func TestRevokeTokensIssuedFromCode(t *testing.T) {
 		})
 	})
 }
+
+// countingAuthEvents counts the auth events logged.
+type countingAuthEvents struct {
+	mockAuthEventService
+	logged int
+}
+
+func (c *countingAuthEvents) Log(context.Context, authevent.AuthEventInput) { c.logged++ }
 
 type nopDenylister struct{}
 

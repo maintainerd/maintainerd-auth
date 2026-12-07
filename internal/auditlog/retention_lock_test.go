@@ -53,6 +53,24 @@ func TestStartHistoryRetentionRunner_RunsUnderTheLock(t *testing.T) {
 	})
 	assert.NoError(t, mock.ExpectationsWereMet())
 
+	// Won with rows to delete: each table's batch runs and commits.
+	for _, h := range historyTables {
+		mock.ExpectBegin()
+		if h.guc != "" {
+			mock.ExpectExec(`SELECT set_config`).WillReturnResult(sqlmock.NewResult(0, 0))
+		}
+		mock.ExpectExec(`DELETE FROM ` + h.table).WillReturnResult(sqlmock.NewResult(0, 2))
+		mock.ExpectCommit()
+	}
+	once.Store(false)
+	run(func(_ context.Context, fn func()) (bool, error) {
+		if once.CompareAndSwap(false, true) {
+			fn()
+		}
+		return true, nil
+	})
+	assert.NoError(t, mock.ExpectationsWereMet())
+
 	// The zero interval falls back to the default and still stops on ctx.
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()

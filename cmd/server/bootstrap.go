@@ -9,7 +9,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/oauth"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
-	"github.com/maintainerd/maintainerd-auth/internal/platform/runner"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/telemetry"
 	appserver "github.com/maintainerd/maintainerd-auth/internal/server"
@@ -81,9 +80,10 @@ func run(ctx context.Context) error {
 	security.InitRateLimiter(redisClient)
 
 	// Migrations run before dependency wiring so repositories and services only
-	// start after the database schema is current.
-	if err := runner.RunMigrations(db, config.MigrationsValidate); err != nil {
-		return fmt.Errorf("run database migrations: %w", err)
+	// start after the database schema is current. With MIGRATE_ON_BOOT=false
+	// `auth migrate` applied them and boot only checks (PLT-037).
+	if err := prepareSchema(ctx, db, config.MigrateOnBoot); err != nil {
+		return err
 	}
 
 	// Existing tenants receive palette updates to the system themes they never

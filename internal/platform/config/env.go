@@ -32,3 +32,31 @@ func parseIntDefault(s string, fallback int) int {
 	}
 	return fallback
 }
+
+// parseBoolEnv reads key as a boolean (strconv.ParseBool spellings), returning
+// fallback when it is unset and an error for anything else.
+func parseBoolEnv(key string, fallback bool) (bool, error) {
+	raw := os.Getenv(key)
+	if raw == "" {
+		return fallback, nil
+	}
+	b, err := strconv.ParseBool(raw)
+	if err != nil {
+		return false, fmt.Errorf("%s=%q is not supported: use true or false", key, raw)
+	}
+	return b, nil
+}
+
+// parseNonNegativeIntEnv reads key as a whole number >= 0, returning fallback
+// when it is unset and an error for anything else.
+func parseNonNegativeIntEnv(key string, fallback int) (int, error) {
+	raw := os.Getenv(key)
+	if raw == "" {
+		return fallback, nil
+	}
+	n, err := strconv.Atoi(raw)
+	if err != nil || n < 0 {
+		return 0, fmt.Errorf("%s=%q is not supported: use a whole number, 0 or more", key, raw)
+	}
+	return n, nil
+}

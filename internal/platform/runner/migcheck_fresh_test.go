@@ -50,6 +50,17 @@ func TestMigrationsApplyToFreshDatabase(t *testing.T) {
 // migration to it, skipping the test when no database is configured.
 func freshMigratedDB(t *testing.T) *gorm.DB {
 	t.Helper()
+	db := emptyScratchDB(t)
+	if err := runner.RunMigrations(db, config.MigrationsValidateStrict); err != nil {
+		t.Fatalf("RunMigrations: %v", err)
+	}
+	return db
+}
+
+// emptyScratchDB opens the opt-in scratch database with an empty public
+// schema, skipping the test when no database is configured.
+func emptyScratchDB(t *testing.T) *gorm.DB {
+	t.Helper()
 	dsn := os.Getenv("MIGCHECK_DSN")
 	if dsn == "" && os.Getenv("MIGCHECK_FROM_APP_CONFIG") != "" {
 		// go test runs each package with the package directory as the working
@@ -107,10 +118,6 @@ func freshMigratedDB(t *testing.T) *gorm.DB {
 	}
 	if trackingTable != nil {
 		t.Fatalf("schema_migrations still present after reset; database is not empty")
-	}
-
-	if err := runner.RunMigrations(db, config.MigrationsValidateStrict); err != nil {
-		t.Fatalf("RunMigrations: %v", err)
 	}
 	return db
 }

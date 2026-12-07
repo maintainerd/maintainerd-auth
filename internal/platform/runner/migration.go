@@ -133,12 +133,6 @@ func RunMigrations(db *gorm.DB, validate string) (err error) {
 		return fmt.Errorf("migration: get underlying sql.DB: %w", err)
 	}
 
-	// Bootstrap the tracking table first. This is the one call that is always
-	// idempotent — IF NOT EXISTS makes it safe to run on every startup.
-	if err := bootstrapTrackingTable(db); err != nil {
-		return err
-	}
-
 	// The advisory lock is session-scoped, so the lock, every migration and the
 	// unlock must share one connection. Through the pool, a recycled connection
 	// dropped the lock mid-run and the unlock could land on another session
@@ -170,6 +164,12 @@ func RunMigrations(db *gorm.DB, validate string) (err error) {
 	db.Statement.ConnPool = conn
 
 	slog.Info("migration: advisory lock acquired")
+
+	// Under the lock: two sessions running CREATE TABLE IF NOT EXISTS at once
+	// can both miss the table and one fails on pg_type's unique index (PLT-037).
+	if err := bootstrapTrackingTable(db); err != nil {
+		return err
+	}
 
 	applied, err := loadApplied(db)
 	if err != nil {
@@ -205,12 +205,54 @@ func RunMigrations(db *gorm.DB, validate string) (err error) {
 	return nil
 }
 
+// CheckMigrations is what a replica started with MIGRATE_ON_BOOT=false does
+// instead of RunMigrations (PLT-037): it writes nothing and takes no lock, so
+// a rolling update never queues pods behind a migration. It refuses to start
+// when this build has migrations the database has not applied (run
+// `auth migrate` first), or when an applied migration's checksum differs, as
+// RunMigrations does. A version this build does not know is only logged: under
+// the expand/contract rule the previous release keeps running on the next
+// release's schema, which is what a rollout or a rollback does.
+// validate is config.MigrationsValidate: warn logs the refusals and starts.
+func CheckMigrations(ctx context.Context, db *gorm.DB, validate string) error {
+	applied, err := loadApplied(db.WithContext(ctx))
+	if err != nil {
+		return fmt.Errorf("%w (has `auth migrate` run against this database?)", err)
+	}
+	known := make(map[string]bool, len(migrations))
+	var problems []error
+	for _, m := range migrations {
+		known[m.Version] = true
+		if _, ok := applied[m.Version]; !ok {
+			problems = append(problems, fmt.Errorf("migration %s is not applied: run `auth migrate` before starting replicas with MIGRATE_ON_BOOT=false", m.Version))
+		}
+	}
+	for v := range applied {
+		if !known[v] {
+			slog.WarnContext(ctx, "migration: the database has a migration this build does not know; starting, as the expand/contract rule allows an older release on a newer schema", "version", v)
+			delete(applied, v)
+		}
+	}
+	problems = append(problems, validateApplied(migrations, applied)...)
+	if len(problems) == 0 {
+		slog.InfoContext(ctx, "migration: schema is current; MIGRATE_ON_BOOT=false, nothing applied")
+		return nil
+	}
+	if validate != config.MigrationsValidateWarn {
+		return fmt.Errorf("migration: refusing to start, the schema does not match this build (MIGRATE_ON_BOOT=false, MIGRATIONS_VALIDATE=%s):\n%w",
+			validate, errors.Join(problems...))
+	}
+	for _, p := range problems {
+		slog.ErrorContext(ctx, "migration: MIGRATIONS_VALIDATE=warn, starting despite a schema problem", "problem", p.Error())
+	}
+	return nil
+}
+
 // bootstrapTrackingTable creates the schema_migrations table if it does not
 // already exist, and adds the checksum column to a table created before it
-// existed. This runs before the advisory lock is acquired because it must
-// succeed for any migration logic to work, and both statements are IF NOT
-// EXISTS. checksum stays nullable: a NULL is how validateApplied recognises a
-// v0.1.0-era row.
+// existed. It runs under the advisory lock: IF NOT EXISTS alone does not make
+// concurrent DDL safe. checksum stays nullable: a NULL is how validateApplied
+// recognises a v0.1.0-era row.
 func bootstrapTrackingTable(db *gorm.DB) error {
 	sql := `
 CREATE TABLE IF NOT EXISTS schema_migrations (

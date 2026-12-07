@@ -95,6 +95,7 @@ type oauthTokenService struct {
 	permResolver        ClientPermissionResolver   // nil → M2M permission resolution disabled
 	sessionAuthResolver SessionAuthContextResolver // nil → fall back to pwd / acr=1
 	sessionValidator    SessionValidator           // nil → refresh does not check the session
+	revocations         TokenRevocationService
 	minter              AccessTokenMinter
 }
 
@@ -110,6 +111,7 @@ func NewOAuthTokenService(
 	userIdentityRepo UserIdentityRepository,
 	authEventService authevent.AuthEventService,
 	jtiDenylist cache.JTIDenylister,
+	revocations TokenRevocationService,
 	minter AccessTokenMinter,
 	assertionReplay *ClientAssertionReplay,
 	securitySettingRepo ...secpolicy.SecuritySettingRepository,
@@ -130,6 +132,7 @@ func NewOAuthTokenService(
 		userIdentityRepo:    userIdentityRepo,
 		authEventService:    authEventService,
 		jtiDenylist:         jtiDenylist,
+		revocations:         revocations,
 		securitySettingRepo: settings,
 		minter:              minter,
 	}
@@ -856,7 +859,7 @@ func (s *oauthTokenService) revokeAccessToken(ctx context.Context, rawToken stri
 		return nil
 	}
 
-	if err := s.jtiDenylist.DenyJTI(ctx, jti, ttl); err != nil {
+	if err := s.revokeAccessJTI(ctx, client.TenantID, jti, "logout", time.Now().Add(ttl), &client.ClientID); err != nil {
 		return apperror.NewOAuthServerError("an unexpected error occurred")
 	}
 
@@ -1074,6 +1077,26 @@ func (s *oauthTokenService) SetSessionAuthContextResolver(r SessionAuthContextRe
 
 func (s *oauthTokenService) SetSessionValidator(v SessionValidator) {
 	s.sessionValidator = v
+}
+
+// revokeAccessJTI revokes an access token in the Redis denylist, the fast path,
+// and in Postgres, the record the JTI checker trusts (PLT-034). It fails when
+// the revocation is held nowhere durable: a Postgres error fails it, and a
+// Redis error fails it only when Postgres was not written. reason is one of
+// the values the table's CHECK allows (an RFC 7009 client revocation is the
+// client's logout).
+func (s *oauthTokenService) revokeAccessJTI(ctx context.Context, tenantID int64, jti, reason string, expiresAt time.Time, byClientID *int64) error {
+	denyErr := s.jtiDenylist.DenyJTI(ctx, jti, time.Until(expiresAt))
+	if tenantID == 0 {
+		return denyErr
+	}
+	if err := s.revocations.Revoke(ctx, tenantID, jti, "access_token", reason, expiresAt, nil, byClientID); err != nil {
+		return err
+	}
+	if denyErr != nil {
+		slog.WarnContext(ctx, "jti denylist write failed; the revocation is held in Postgres", "error", denyErr)
+	}
+	return nil
 }
 
 // tokenAuthContext is the acr/amr/auth_time a token should assert.

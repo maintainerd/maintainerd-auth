@@ -6,6 +6,7 @@ import (
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 type oauthTokenRevocationRepository struct {
@@ -18,8 +19,11 @@ func NewOAuthTokenRevocationRepository(db *gorm.DB) OAuthTokenRevocationReposito
 	}
 }
 
+// Revoke records the revocation. Revoking a JTI twice is not an error: a
+// double-submitted logout is normal and the token stays revoked (PLT-034).
 func (r *oauthTokenRevocationRepository) Revoke(ctx context.Context, revocation *OAuthTokenRevocation) error {
-	return r.Conn(ctx).Create(revocation).Error
+	return r.Conn(ctx).Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "jti"}}, DoNothing: true}).
+		Create(revocation).Error
 }
 
 func (r *oauthTokenRevocationRepository) IsRevoked(ctx context.Context, tenantID int64, jti string) (bool, error) {

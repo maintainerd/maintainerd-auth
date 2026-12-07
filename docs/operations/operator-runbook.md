@@ -163,9 +163,22 @@ Cookie-based sessions (`__Host-access_token`) don't require stickiness — the J
 
 ### Redis failure
 
-1. Restart Redis
-2. Auth service will reconnect on next request
-3. Rate-limit counters and JTI denylist will be cold-started (acceptable degradation)
+Redis is a cache and a coordination store. Postgres holds every security
+decision that must survive Redis. While Redis is down or after it restarts
+empty:
+
+| Check | Behaviour without Redis |
+|---|---|
+| Access-token validation (PDP, gRPC, userinfo, introspection, management API) | **Keeps working.** A revoked token is still refused: logout, RFC 7009 `/revoke` and a replayed authorization code record the revocation in Postgres (`oauth_token_revocations`), and the check asks Postgres whenever Redis misses or errors. The `jti_denylist_fallbacks_total` counter and a warning, at most once a minute, show that the fallback is active. If Postgres fails too, validation fails closed. |
+| Logout and `/revoke` | Succeed when Postgres records the revocation; fail when it cannot. |
+| Login lockout (failed-attempt counter) | **Fails closed:** logins are refused with "temporarily unavailable" until Redis answers. |
+| DPoP proof replay and `private_key_jwt` assertion replay | **Fail closed:** the proof or assertion is refused. |
+| REST and OAuth token-endpoint rate limits (abuse throttles) | **Fail open:** requests pass unthrottled. |
+
+1. Restart Redis.
+2. Auth reconnects on the next request. Nothing needs replaying: rate-limit
+   counters start cold, and the access-token denylist refills from new
+   revocations while Postgres keeps answering for the old ones.
 
 ### Lost JWT keys
 

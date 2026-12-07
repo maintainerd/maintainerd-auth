@@ -215,7 +215,6 @@ linters:
       - {linters: [dupl], path: '^internal/user/handler_account\.go$', text: 'duplicate of `(?:internal/user/handler_account\.go):'} # ARC-005
       - {linters: [dupl], path: '^internal/user/handler_user_grpc\.go$', text: 'duplicate of `(?:internal/user/handler_user_grpc\.go):'} # ARC-005
       - {linters: [dupl], path: '^internal/webhook/validation_endpoint\.go$', text: 'duplicate of `(?:internal/webhook/validation_endpoint\.go):'} # ARC-005
-      - {linters: [forbidigo], path: '^internal/auditlog/retention\.go$', text: '^use of `(?:slog\.Error|slog\.Info)`'} # ARC-008
       - {linters: [forbidigo], path: '^internal/auditlog/service_management_audit_log\.go$', text: '^use of `(?:fmt\.Errorf)`'} # ARC-007
       - {linters: [forbidigo], path: '^internal/authevent/partition\.go$', text: '^use of `(?:slog\.Error|slog\.Info|slog\.Warn)`'} # ARC-008
       - {linters: [forbidigo], path: '^internal/authevent/worker_retention\.go$', text: '^use of `(?:slog\.Error|slog\.Info)`'} # ARC-008
@@ -313,7 +312,6 @@ linters:
       - {linters: [forbidigo], path: '^internal/webhook/service_endpoint\.go$', text: '^use of `(?:errors\.New)`'} # ARC-007
       - {linters: [forbidigo], path: '^internal/webhook/service_replay\.go$', text: '^use of `(?:errors\.New|slog\.Warn)`'} # ARC-007, ARC-008
       - {linters: [forbidigo], path: '^internal/webhook/service_subscription\.go$', text: '^use of `(?:errors\.New)`'} # ARC-007
-      - {linters: [funlen], path: '^cmd/server/bootstrap\.go$', text: '^Function ''(?:run)'' is too long'} # ARC-013
       - {linters: [funlen], path: '^internal/app/app\.go$', text: '^Function ''(?:NewApp)'' is too long'} # ARC-013
       - {linters: [funlen], path: '^internal/app/application\.go$', text: '^Function ''(?:ServerApplication)'' is too long'} # ARC-013
       - {linters: [funlen], path: '^internal/app/services\.go$', text: '^Function ''(?:initServices)'' is too long'} # ARC-013
@@ -675,7 +673,6 @@ linters:
       - {linters: [sloglint], path: '^cmd/server/bootstrap\.go$', text: '^(?:InfoContext should be used|WarnContext should be used)'} # ARC-008
       - {linters: [sloglint], path: '^cmd/server/workers\.go$', text: '^(?:"err" key is forbidden|WarnContext should be used)'} # ARC-008
       - {linters: [sloglint], path: '^internal/app/services\.go$', text: '^(?:WarnContext should be used)'} # ARC-008
-      - {linters: [sloglint], path: '^internal/auditlog/retention\.go$', text: '^(?:ErrorContext should be used|InfoContext should be used)'} # ARC-008
       - {linters: [sloglint], path: '^internal/authevent/partition\.go$', text: '^(?:"err" key is forbidden|ErrorContext should be used|InfoContext should be used|WarnContext should be used)'} # ARC-008
       - {linters: [sloglint], path: '^internal/authevent/worker_retention\.go$', text: '^(?:ErrorContext should be used|InfoContext should be used)'} # ARC-008
       - {linters: [sloglint], path: '^internal/authn/service_login\.go$', text: '^(?:"err" key is forbidden|WarnContext should be used)'} # ARC-008

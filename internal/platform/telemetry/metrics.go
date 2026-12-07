@@ -71,3 +71,17 @@ func RecordAuditWriteFailure(ctx context.Context) {
 	}
 	auditWriteFailureCounter.Add(ctx, 1)
 }
+
+// jtiDenylistFallbackCounter counts revocation checks that Redis could not
+// answer, so Postgres did (jti_denylist_fallbacks_total, PLT-034). Tokens keep
+// validating during a Redis outage; this counter is the signal that one is on.
+var jtiDenylistFallbackCounter metric.Int64Counter
+
+// RecordJTIDenylistFallback increments the fallback counter. Safe before
+// InitMetrics and under concurrency.
+func RecordJTIDenylistFallback(ctx context.Context) {
+	if jtiDenylistFallbackCounter == nil {
+		return
+	}
+	jtiDenylistFallbackCounter.Add(ctx, 1)
+}

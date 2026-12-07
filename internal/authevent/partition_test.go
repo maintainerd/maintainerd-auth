@@ -4,11 +4,14 @@ import (
 	"context"
 	"errors"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 )
 
 // ARC-014: the partition manager runs in its caller's goroutine until ctx is
@@ -16,7 +19,7 @@ import (
 func TestStartPartitionManager_BlocksUntilCancelled(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
-	go func() { StartPartitionManager(ctx, NewPartitionStore(nil), time.Hour); close(done) }()
+	go func() { StartPartitionManager(ctx, freeLock, NewPartitionStore(nil), time.Hour); close(done) }()
 
 	select {
 	case <-done:
@@ -71,7 +74,7 @@ func TestStartPartitionManager_EnsuresEveryTick(t *testing.T) {
 	parts := &fakePartitions{ensureErr: errors.New("db down")}
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
-	go func() { StartPartitionManager(ctx, parts, time.Millisecond); close(done) }()
+	go func() { StartPartitionManager(ctx, freeLock, parts, time.Millisecond); close(done) }()
 
 	require.Eventually(t, func() bool { e, _, _ := parts.counts(); return e >= 2 }, 5*time.Second, time.Millisecond)
 	cancel()
@@ -90,7 +93,7 @@ func TestStartRetentionRunner_DropsPartitionsThroughItsPort(t *testing.T) {
 			ctx, cancel := context.WithCancel(context.Background())
 			done := make(chan struct{})
 			go func() {
-				StartRetentionRunner(ctx, &mockRetentionDeleter{}, parts, time.Hour, time.Millisecond)
+				StartRetentionRunner(ctx, freeLock, &mockRetentionDeleter{}, parts, time.Hour, time.Millisecond)
 				close(done)
 			}()
 			require.Eventually(t, func() bool { _, c, _ := parts.counts(); return c >= 2 }, 5*time.Second, time.Millisecond)
@@ -120,4 +123,35 @@ func TestPartitionStore_NilDBIsANoop(t *testing.T) {
 	cutoff, err := store.PartitionDropCutoff(ctx, now, time.Hour)
 	assert.NoError(t, err)
 	assert.Equal(t, now.Add(-time.Hour), cutoff)
+}
+
+func freeLock(_ context.Context, fn func()) (bool, error) { fn(); return true, nil }
+
+// heldLock is the lock another replica holds: every tick is skipped.
+func heldLock(ticks *atomic.Int32) database.JobLock {
+	return func(context.Context, func()) (bool, error) { ticks.Add(1); return false, nil }
+}
+
+// A replica that loses the lock neither runs the partition DDL nor the
+// retention deletes (PLT-035).
+func TestRunners_HeldLockSkipsTheJob(t *testing.T) {
+	parts := &fakePartitions{}
+	deleter := &mockRetentionDeleter{}
+	var ticks atomic.Int32
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{}, 2)
+	go func() { StartPartitionManager(ctx, heldLock(&ticks), parts, time.Millisecond); done <- struct{}{} }()
+	go func() {
+		StartRetentionRunner(ctx, heldLock(&ticks), deleter, parts, time.Hour, time.Millisecond)
+		done <- struct{}{}
+	}()
+
+	require.Eventually(t, func() bool { return ticks.Load() >= 4 }, 5*time.Second, time.Millisecond)
+	cancel()
+	<-done
+	<-done
+
+	ensured, cutoffs, drops := parts.counts()
+	assert.Zero(t, ensured+cutoffs+drops)
+	assert.Zero(t, deleter.callCount())
 }

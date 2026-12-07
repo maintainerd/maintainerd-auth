@@ -168,7 +168,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [04-tenancy-clients-setup](04-tenancy-clients-setup/README.md) | 0 | 5 | 13 | 8 | 26 | 26/26 | 0 |
 | [05-iam-pdp-grpc-federation](05-iam-pdp-grpc-federation/README.md) | 1 | 9 | 17 | 6 | 33 | 27/33 | 0 |
 | [06-idp-users-privacy](06-idp-users-privacy/README.md) | 1 | 5 | 14 | 7 | 27 | 27/27 | 8 |
-| [07-platform-infra](07-platform-infra/README.md) | 0 | 3 | 18 | 15 | 36 | 30/36 | 2 |
+| [07-platform-infra](07-platform-infra/README.md) | 0 | 3 | 18 | 15 | 36 | 33/36 | 2 |
 | [08-ecosystem-sdk-integration](08-ecosystem-sdk-integration/README.md) | 0 | 7 | 20 | 8 | 35 | 19/35 | 5 |
 | [09-data-models-performance](09-data-models-performance/README.md) | 1 | 8 | 6 | 6 | 21 | 19/21 | 0 |
 | [10-architecture-consistency](10-architecture-consistency/README.md) | 0 | 7 | 11 | 4 | 22 | 3/22 | 0 |
@@ -176,7 +176,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 5 | 7 | 7/7 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 12 | 7 | 22 | 22/22 | 0 |
 | [14-frontend](14-frontend/README.md) | 0 | 7 | 30 | 14 | 51 | 50/51 | 0 |
-| **Total** | **16** | **80** | **185** | **98** | **379** | **322/379** | **27** |
+| **Total** | **16** | **80** | **185** | **98** | **379** | **325/379** | **27** |
 
 ### All tickets (most severe first)
 
@@ -262,7 +262,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | 🔁 Duplicate | [PLT-001](07-platform-infra/PLT-001-pre-auth-ip-restriction-keyed-on-request-host-not-authenticated-tenant.md) | 07-platform-infra | 🟠 High | Security | Pre-auth tenant IP allowlist is enforced for the tenant named by the request host/Origin, not the tenant being authenticated, so it is bypassable (→ TEN-001) | Confirmed |
 | ✅ Done | [PLT-002](07-platform-infra/PLT-002-gitleaks-config-disables-all-detection-rules.md) | 07-platform-infra | 🟠 High | Security | Repository `.gitleaks.toml` replaces the default ruleset with zero rules, so the CI and pre-commit leak scans can never fail | Confirmed |
 | ✅ Done | [PLT-003](07-platform-infra/PLT-003-sms-send-cost-controls-are-inert.md) | 07-platform-infra | 🟠 High | Security | SMS send cost/abuse controls are inert: the per-phone send throttle is never recorded and the daily SMS budget reads a non-existent tenant 0 | Confirmed |
-| ⬜ Todo | [PLT-034](07-platform-infra/PLT-034-redis-outage-fails-every-token-validation.md) | 07-platform-infra | 🟠 High | Bug | A Redis outage makes auth reject every bearer token it validates, and a cold Redis brings logged-out access tokens back to life | Confirmed |
+| ✅ Done | [PLT-034](07-platform-infra/PLT-034-redis-outage-fails-every-token-validation.md) | 07-platform-infra | 🟠 High | Bug | A Redis outage makes auth reject every bearer token it validates, and a cold Redis brings logged-out access tokens back to life | Confirmed |
 | ✅ Done | [TEN-001](04-tenancy-clients-setup/TEN-001-tenant-gates-keyed-on-request-host-are-bypassable.md) | 04-tenancy-clients-setup | 🟠 High | Security | Tenant IP allow-list, suspension and maintenance gates are keyed on the request host, so any caller not on the tenant's subdomain (and the whole token endpoint) bypasses them | Confirmed |
 | ✅ Done | [TEN-002](04-tenancy-clients-setup/TEN-002-any-tenant-admin-can-list-and-copy-system-tenant-users.md) | 04-tenancy-clients-setup | 🟠 High | Design change | Any tenant's admin can list every system-tenant user (email, username, name) and copy any of them, including their password hash and profile, into their own tenant | Confirmed |
 | ✅ Done | [TEN-003](04-tenancy-clients-setup/TEN-003-tenant-admins-can-lift-platform-suspension-and-rename-slug.md) | 04-tenancy-clients-setup | 🟠 High | Security | A tenant's own admins can lift a platform suspension and rename the tenant's DNS slug | Confirmed |
@@ -421,8 +421,8 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [PLT-016](07-platform-infra/PLT-016-user-email-and-username-uniqueness-is-case-sensitive.md) | 07-platform-infra | 🟡 Medium | Bug | User email and username uniqueness and lookups are case-sensitive, allowing duplicate accounts per tenant and case-dependent login | Confirmed |
 | ✅ Done | [PLT-017](07-platform-infra/PLT-017-db-backed-signing-key-path-unreachable-and-rotation-docs-wrong.md) | 07-platform-infra | 🟡 Medium | Design change | Startup can never take the documented DB-backed signing-key path (config requires `JWT_PRIVATE_KEY`), so auto-rotation never runs and the operator docs describe controls that do not exist | Confirmed |
 | ✅ Done | [PLT-030](07-platform-infra/PLT-030-rest-request-dtos-skip-the-validate-step.md) | 07-platform-infra | 🟡 Medium | Best practice | About 30 REST request bodies skip the DTO `Validate()` step, and email/phone rules exist in several different forms | Confirmed |
-| ⬜ Todo | [PLT-035](07-platform-infra/PLT-035-retention-and-partition-jobs-run-on-every-replica.md) | 07-platform-infra | 🟡 Medium | Bug | Retention and partition jobs run on every replica without a lock, so horizontal scaling multiplies concurrent deletes and DDL | Confirmed |
-| ⬜ Todo | [PLT-036](07-platform-infra/PLT-036-probes-unbounded-and-grpc-health-flips-late.md) | 07-platform-infra | 🟡 Medium | Bug | Readiness probes have no timeout of their own, gRPC health flips to NOT_SERVING only after HTTP has drained, and HTTP servers have no ReadHeaderTimeout | Confirmed |
+| ✅ Done | [PLT-035](07-platform-infra/PLT-035-retention-and-partition-jobs-run-on-every-replica.md) | 07-platform-infra | 🟡 Medium | Bug | Retention and partition jobs run on every replica without a lock, so horizontal scaling multiplies concurrent deletes and DDL | Confirmed |
+| ✅ Done | [PLT-036](07-platform-infra/PLT-036-probes-unbounded-and-grpc-health-flips-late.md) | 07-platform-infra | 🟡 Medium | Bug | Readiness probes have no timeout of their own, gRPC health flips to NOT_SERVING only after HTTP has drained, and HTTP servers have no ReadHeaderTimeout | Confirmed |
 | ⬜ Todo | [PLT-037](07-platform-infra/PLT-037-no-zero-downtime-upgrade-path.md) | 07-platform-infra | 🟡 Medium | Design change | There is no zero-downtime upgrade path: migrations run at boot on every replica, there is no migrate command, and no expand/contract rule exists for after v0.2.0 | Confirmed |
 | ⬜ Todo | [PLT-038](07-platform-infra/PLT-038-no-tested-backup-and-restore.md) | 07-platform-infra | 🟡 Medium | Best practice | Backup and restore are three lines of runbook text: no point-in-time recovery guidance, no tooling and no tested restore drill | Confirmed |
 | ✅ Done | [TEN-006](04-tenancy-clients-setup/TEN-006-system-client-redirect-uris-and-connections-are-editable.md) | 04-tenancy-clients-setup | 🟡 Medium | Security | The seeded system clients (the management console and hosted login) can have redirect URIs, CORS origins and IdP connections added or removed by any admin holding `client:uri:*` | Confirmed |

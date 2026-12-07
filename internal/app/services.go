@@ -768,7 +768,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 			AccountLinks: &accountLinkVerifierAdapter{repo: r.accountLinkRequestRepo},
 		}, r.securitySettingRepo),
 		oauthConnectionsService: oauth.NewOAuthConnectionsService(db, oauthClientRepo, r.securitySettingRepo, branding.NewClientBrandingResolver(db)),
-		oauthTokenService:       oauth.NewOAuthTokenService(db, clk, oauthClientRepo, clientSvc, r.oauthAuthCodeRepo, r.oauthRefreshTokenRepo, oauthUserRepo, oauthUserIdentityRepo, authEventSvc, appCache, tokenMinter, assertionReplay, r.securitySettingRepo),
+		oauthTokenService:       oauth.NewOAuthTokenService(db, clk, oauthClientRepo, clientSvc, r.oauthAuthCodeRepo, r.oauthRefreshTokenRepo, oauthUserRepo, oauthUserIdentityRepo, authEventSvc, appCache, tokenRevocationSvc, tokenMinter, assertionReplay, r.securitySettingRepo),
 		oauthConsentService:     oauth.NewOAuthConsentService(r.oauthConsentGrantRepo, r.oauthRefreshTokenRepo, authEventSvc),
 		oauthPARService:         oauth.NewOAuthPARService(db, clk, oauthClientRepo, clientSvc, oauthClientURIRepo, r.oauthPARRequestRepo, authEventSvc, assertionReplay, r.securitySettingRepo),
 		oauthDeviceService:      oauth.NewOAuthDeviceService(db, clk, oauthClientRepo, clientSvc, r.oauthDeviceCodeRepo, oauthUserRepo, oauthUserIdentityRepo, r.oauthRefreshTokenRepo, authEventSvc, tokenMinter, assertionReplay, emailTemplates, r.securitySettingRepo),

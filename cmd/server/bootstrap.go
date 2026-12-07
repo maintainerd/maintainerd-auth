@@ -104,16 +104,9 @@ func run(ctx context.Context) error {
 		return fmt.Errorf("load signing keys: %w", err)
 	}
 
-	// Wire the combined JTI revocation checker:
-	//   1. Redis denylist — fast path for logout and refresh-token rotation.
-	//   2. DB revocation store — authoritative record for RFC 7009 /revoke calls.
-	revocationRepo := application.TokenRevocationRepo
-	jwt.SetJTIChecker(func(ctx context.Context, jti string) (bool, error) {
-		if denied, err := application.Cache.IsJTIDenied(ctx, jti); denied || err != nil {
-			return denied, err
-		}
-		return revocationRepo.IsRevokedByJTI(ctx, jti)
-	})
+	// Access-token revocation: Redis is the fast path, Postgres the source of
+	// truth that answers when Redis misses or is down (PLT-034).
+	jwt.SetJTIChecker(oauth.NewJTIChecker(application.Cache, application.TokenRevocationRepo))
 
 	// gRPC and the background workers get child contexts so they are stopped
 	// after the blocking REST server returns from graceful shutdown. They start

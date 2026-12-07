@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | High |
 | Confidence | Confirmed (traced in code) |
@@ -41,3 +41,12 @@ The denylist was designed as a fast path. Its error path was made fail-closed fo
 
 ## Related
 PLT-021, IAM-030. ADR-0006 §3.
+
+## Fix 2026-12-07
+- `internal/oauth/jti_checker.go`: `NewJTIChecker` is the one revocation check behind `jwt.ValidateToken`, used by `cmd/server/bootstrap.go` and the integration harness. A Redis hit answers at once; a Redis miss **or error** asks `oauth_token_revocations` in Postgres. Both failing still fails closed. Every fallback increments `jti_denylist_fallbacks_total` (`internal/platform/telemetry`); a warning is logged at most once a minute.
+- Logout (`internal/authn/service_logout.go`): the access-token revocation row in Postgres is no longer best-effort. Logout fails when Postgres cannot record it; a Redis write error alone does not fail it once Postgres holds the row. A tenant claim that does not resolve keeps the previous Redis-only behaviour, with a warning.
+- The same durable write now covers the other two access-token revocations, which were Redis-only: RFC 7009 `/revoke` of an access token (reason `logout`, `revoked_by_client_id` set) and the token issued from a replayed authorization code (reason `security_event`). `NewOAuthTokenService` takes the `TokenRevocationService` as a constructor argument (`oauthTokenService.revokeAccessJTI`).
+- `oauthTokenRevocationRepository.Revoke` is idempotent (`ON CONFLICT (jti) DO NOTHING`), so a double-submitted logout does not fail on the unique key.
+- Runbook (`docs/operations/operator-runbook.md`, "Redis failure"): a table of what fails open (REST and token-endpoint throttles), what fails closed (login lockout, DPoP and client-assertion replay) and that token validation continues from Postgres.
+- Tests: `TestJTIChecker` (miniredis up, flushed, stopped; Postgres failing too), `TestLoginService_Logout_RevocationIsDurable`, `TestRevokeAccessJTI`, `TestRecordJTIDenylistFallback`; `repository_conn_tx_test.go` pins the `ON CONFLICT` insert.
+- Not done here: the integration test against real Postgres and Redis in `tests/integration` (no Docker in the environment that made this fix). The ADR-0006 §3 availability table still says "Not met"; it is being edited by another open PR and should be updated once both land.

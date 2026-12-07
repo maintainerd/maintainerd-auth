@@ -88,7 +88,8 @@ func TestRevokeTokensIssuedFromCode(t *testing.T) {
 
 	t.Run("the access token the code minted is denylisted on replay", func(t *testing.T) {
 		store := newFakeTokenStore()
-		svc := &oauthTokenService{jtiDenylist: store, authEventService: &mockAuthEventService{}}
+		revocations := &recordingRevocations{}
+		svc := &oauthTokenService{jtiDenylist: store, revocations: revocations, authEventService: &mockAuthEventService{}}
 
 		token := mintToken(t)
 		svc.rememberTokenIssuedFromCode(ctx, "code-hash", token, uuid.Nil)
@@ -105,11 +106,15 @@ func TestRevokeTokensIssuedFromCode(t *testing.T) {
 		denied, err = store.IsJTIDenied(ctx, wantJTI)
 		require.NoError(t, err)
 		assert.True(t, denied, "the replayed code's access token must be revoked")
+		// Postgres holds it too, so a Redis flush cannot revive it (PLT-034).
+		assert.Equal(t, wantJTI, revocations.jti)
+		assert.Equal(t, int64(1), revocations.tenantID)
+		assert.Equal(t, "security_event", revocations.reason)
 	})
 
 	t.Run("the denylist TTL does not outlive the token", func(t *testing.T) {
 		store := newFakeTokenStore()
-		svc := &oauthTokenService{jtiDenylist: store, authEventService: &mockAuthEventService{}}
+		svc := &oauthTokenService{jtiDenylist: store, revocations: &recordingRevocations{}, authEventService: &mockAuthEventService{}}
 
 		token := mintToken(t)
 		svc.rememberTokenIssuedFromCode(ctx, "code-hash", token, uuid.Nil)
@@ -125,7 +130,7 @@ func TestRevokeTokensIssuedFromCode(t *testing.T) {
 
 	t.Run("an unknown code revokes nothing", func(t *testing.T) {
 		store := newFakeTokenStore()
-		svc := &oauthTokenService{jtiDenylist: store, authEventService: &mockAuthEventService{}}
+		svc := &oauthTokenService{jtiDenylist: store, revocations: &recordingRevocations{}, authEventService: &mockAuthEventService{}}
 
 		svc.revokeTokensIssuedFromCode(ctx, "never-seen", authCode)
 

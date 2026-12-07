@@ -98,6 +98,7 @@ func serveGRPC(ctx context.Context, application *Application, lis net.Listener) 
 	}
 	setGRPCServiceHealth(healthServer, services, healthpb.HealthCheckResponse_SERVING)
 	updateGRPCOverallHealth(ctx, healthServer, application)
+	defer watchDrain(healthServer)()
 	go refreshGRPCOverallHealth(ctx, healthServer, application, grpcHealthRefreshInterval)
 
 	if config.AppEnv != "production" {
@@ -284,10 +285,14 @@ func grpcOverallHealthStatus(ctx context.Context, application *Application) heal
 		return healthpb.HealthCheckResponse_NOT_SERVING
 	}
 	sqlDB, err := application.DB.DB()
-	if err != nil || sqlDB.PingContext(ctx) != nil {
+	if err != nil {
 		return healthpb.HealthCheckResponse_NOT_SERVING
 	}
-	if application.RedisClient != nil && application.RedisClient.Ping(ctx).Err() != nil {
+	dbPing := probe(ctx, sqlDB.PingContext)
+	if application.RedisClient != nil && <-probe(ctx, redisPing(application.RedisClient)) != nil {
+		return healthpb.HealthCheckResponse_NOT_SERVING
+	}
+	if <-dbPing != nil {
 		return healthpb.HealthCheckResponse_NOT_SERVING
 	}
 	if jwt.GetPublicKey() == nil {

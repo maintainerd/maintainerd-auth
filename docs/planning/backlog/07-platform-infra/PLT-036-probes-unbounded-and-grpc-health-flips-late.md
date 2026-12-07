@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | Medium |
 | Confidence | Confirmed (traced in code) |
@@ -42,3 +42,9 @@ Readiness and drain were built for HTTP first, and gRPC was added later.
 
 ## Related
 PLT-021, PLT-029, PLT-031. ADR-0006 §3.
+
+## Fix 2026-12-07
+- `internal/server/health.go`: one readiness check, every dependency included, is bounded by `probeTimeout` (2 s). `probe` gives up when the deadline passes even if the check ignores its context (go-redis honours only its own socket timeouts). `/readyz` and `grpcOverallHealthStatus` both use it.
+- Drain order: `serveGRPC` registers its health server (`watchDrain`); `beginDrain` calls `health.Server.Shutdown()` on every registered server at the moment `/readyz` turns 503, before `SHUTDOWN_DELAY_SECONDS` and before any listener closes. `Shutdown` also stops the periodic refresh from flipping it back. A gRPC server that starts after the drain began is NOT_SERVING at once.
+- `newHTTPServer` sets `ReadHeaderTimeout: 5s` and `MaxHeaderBytes: 1 MiB`.
+- Tests (`internal/server/health_probe_timeout_test.go`): `TestReadinessProbes_AreBoundedByTheirTimeout` (a database ping that never answers and a Redis that accepts and never replies: 503 and NOT_SERVING in under 3 s), `TestBeginDrain_FlipsGRPCHealthBeforeListenersClose` (health turns NOT_SERVING over a live connection during the drain delay), `TestNewHTTPServer_BoundsHeaders`.

@@ -84,7 +84,7 @@ Call in this order (the order `tests/integration/grpc_contract_test.go`
 | 2 | `CreateTenant{name, display_name}` | The root (system) tenant, created `pending` |
 | 3 | `RegisterControlService{name:"core", display_name, statements, policy_name}` | Creates core's service principal and its control policy. Send neither `statements` nor `allowed_actions` to get the default least-privilege policy (section 5, `seeder.DefaultControlPolicy`). To narrow it, send `statements`: every allow resource must be an `mrn:auth:` pattern, and denies may name `*`. `allowed_actions` is the legacy form and grants its actions on `*`; the two cannot be combined |
 | 4 | `EnsureResourceAPI{service_name, name, identifier, permissions[]}` | Core's own API, such as `https://core.<platform>/api` with `core:agent:gateway`, so agents can get tokens for core (ECO-005) |
-| 5 | `EnsureControlClient{name, service_name:"core", jwks or jwks_uri}` | Core's machine client, `private_key_jwt`. Store `oauth_client_id`. Leave `audience` empty: the control token must be minted without one (section 4) |
+| 5 | `EnsureControlClient{name, service_name:"core", jwks or jwks_uri}` | Core's machine client, `private_key_jwt`, bound to the certificate this call presents (`bound_cert_thumbprint` in the reply; section 4). Store `oauth_client_id`. Leave `audience` empty: the control token must be minted without one (section 4) |
 | 6 | `EnsureRole{name, permission_names[], assign_to_user_id}` | Optional roles for core's operators |
 | 7 | `EnsureConsoleClient{name, domain, redirect_uris[], post_logout_redirect_uris[], api_identifiers[]}` | Optional: the core console SPA |
 | 8 | `CreateAdmin{username, email, password, fullname}` | **Last.** The first platform operator. Setup locks once the system tenant becomes active |
@@ -117,11 +117,22 @@ Rules:
 - The token carries `svc=core` and `sub_type=service`, plus the root tenant's
   `tenant_id`. It is a bearer token over mTLS. DPoP-bound tokens are refused on
   gRPC (`grpc_interceptors.go:619-622`).
-- Bind the client to core's certificate. Set `mtls_bound_cert_thumbprint` (the
-  RFC 8705 SHA-256 thumbprint of core's client certificate) in the client's
-  config. A token presented on a connection with any other certificate is then
-  refused (`grpc_interceptors.go:295`). `EnsureControlClient` cannot set it
-  today **(gap)** ECO-039. Until then, set it once through the console.
+- The control client is bound to core's certificate (RFC 8705). By default
+  `EnsureControlClient` stores the thumbprint of the verified client
+  certificate the bootstrap call arrived with, and returns it as
+  `bound_cert_thumbprint`. A token presented on a connection with any other
+  certificate, even one from the same CA, is refused as `Unauthenticated`
+  (`enforceGRPCCertBinding`). Bootstrap with the certificate core will run
+  with, or name another in `bound_cert_thumbprint` (the RFC 8705 SHA-256
+  thumbprint: unpadded base64url, 43 characters). A re-run of
+  `EnsureControlClient` never changes an existing binding (ECO-039).
+- **Certificate renewal.** Update the binding first, then switch
+  certificates: a platform operator sets the new thumbprint as the control
+  client's `mtls_bound_cert_thumbprint` in the console (or a caller holding
+  `client:update` sends it through `ClientService/UpdateClient` config), and
+  core then reconnects with the new certificate. Core's own grant has no
+  `client:update`, so core cannot move its binding by itself. Tokens minted
+  before the switch stop working on the new connection; fetch a new one.
 - Refresh the token before it expires. The SDK credentials do this with a
   30 s skew.
 

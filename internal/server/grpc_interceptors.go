@@ -2,9 +2,7 @@ package server
 
 import (
 	"context"
-	"crypto/sha256"
 	"crypto/subtle"
-	"encoding/base64"
 	"log/slog"
 	"net"
 	"runtime/debug"
@@ -739,7 +737,7 @@ func enforceGRPCCertBinding(ctx context.Context, application *Application, clien
 		return nil
 	}
 
-	presented, ok := grpcPeerCertThumbprint(ctx)
+	presented, ok := grpcutil.PeerCertThumbprint(ctx)
 	if !ok {
 		// The token says it may only be used with a certificate and this
 		// connection presented none. Failing open here would make the binding
@@ -754,30 +752,4 @@ func enforceGRPCCertBinding(ctx context.Context, application *Application, clien
 			"this access token is bound to a different client certificate")
 	}
 	return nil
-}
-
-// grpcPeerCertThumbprint returns the base64url-encoded SHA-256 thumbprint of the
-// peer's verified leaf certificate, in the encoding RFC 8705 §3.1 defines for
-// the x5t#S256 confirmation value.
-//
-// It reads VerifiedChains, never PeerCertificates: the latter is whatever the
-// client sent, so using it would compare against a certificate nobody checked
-// was issued by this deployment's CA.
-func grpcPeerCertThumbprint(ctx context.Context) (string, bool) {
-	p, ok := peer.FromContext(ctx)
-	if !ok || p == nil {
-		return "", false
-	}
-	tlsInfo, ok := p.AuthInfo.(credentials.TLSInfo)
-	if !ok {
-		return "", false
-	}
-	for _, chain := range tlsInfo.State.VerifiedChains {
-		if len(chain) == 0 || chain[0] == nil {
-			continue
-		}
-		sum := sha256.Sum256(chain[0].Raw)
-		return base64.RawURLEncoding.EncodeToString(sum[:]), true
-	}
-	return "", false
 }

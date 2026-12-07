@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	authv1 "github.com/maintainerd/maintainerd-auth/internal/platform/gen/go/maintainerd/auth"
+	authv1 "github.com/maintainerd/maintainerd-auth/api/gen/maintainerd/auth/v1"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"

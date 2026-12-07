@@ -69,7 +69,7 @@ have, and new branching there gets a test like anywhere else:
 | `internal/platform/database` | GORM engine/driver setup (needs a real DB) | repository integration |
 | `internal/platform/database/migration` | Schema migrations | applied by the integration harness |
 | `internal/platform/runner` | Process/worker lifecycle (background loops, signals) | e2e / manual |
-| `internal/platform/gen` | Generated protobuf code — never hand-test generated output | n/a |
+| `api/gen` | Generated protobuf code, a nested module outside `go test ./...` — never hand-test generated output | `make proto-check`, `make api-smoke` |
 | `internal/setup/seeder` | DB seeding | repository/e2e integration |
 
 Rule of thumb: if a file is **pure wiring** (only constructs and connects dependencies) or
@@ -1067,7 +1067,6 @@ Every new public function must also have at least one test.
 - `cmd/server`, `internal/app` — pure wiring, no branching logic (`internal/server`
   is measured: it holds the router's authorization composition, pinned by
   `route_authz_table_test.go`)
-- `internal/platform/gen` — generated code
 - `internal/platform/database`, `internal/platform/runner`, `internal/setup/seeder` — infrastructure-dependent; covered by integration/e2e tiers
 
 ---

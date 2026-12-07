@@ -17,7 +17,7 @@ import (
 	"google.golang.org/protobuf/reflect/protoregistry"
 	"google.golang.org/protobuf/types/dynamicpb"
 
-	authv1 "github.com/maintainerd/maintainerd-auth/internal/platform/gen/go/maintainerd/auth"
+	authv1 "github.com/maintainerd/maintainerd-auth/api/gen/maintainerd/auth/v1"
 )
 
 // tenantSnapshot is a digest of every row of tenantID in every table that has

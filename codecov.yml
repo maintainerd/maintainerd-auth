@@ -35,7 +35,7 @@ flag_management:
 # unit level for one of three reasons:
 #   1. Pure wiring / DI  — no branching logic (cmd/server, internal/app). internal/server
 #      is measured: it holds the router authz composition (TST-023 case 2).
-#   2. Generated code    — should not be hand-tested (internal/platform/gen)
+#   2. Generated code    — lives in the nested api/ module, outside go test ./... (ECO-040)
 #   3. Infra-dependent   — covered by the integration/e2e tiers instead
 #                          (internal/platform/database[/migration], internal/platform/runner,
 #                           internal/setup/seeder)
@@ -49,6 +49,5 @@ ignore:
   - "internal/app"
   - "internal/platform/database"      # also covers internal/platform/database/migration
   - "internal/platform/runner"
-  - "internal/platform/gen"
   - "internal/setup/seeder"
 

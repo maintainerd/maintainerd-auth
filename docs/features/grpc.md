@@ -105,7 +105,7 @@ Unary interceptor chain (`grpc_interceptors.go`): **recovery → logging → tim
 | Bootstrap SetupService gRPC handler | `internal/setup/handler_setup_grpc.go` |
 | Two-switch + instance-role config, control-plane TLS validation | `internal/platform/config/control_plane.go`, `internal/platform/config/config.go` |
 | `error → gRPC status` mapping (+ AIP-193 details) | `internal/platform/apperror/grpc.go` |
-| Generated stubs | `internal/platform/gen/go/maintainerd/auth/` (package `authv1`) |
+| Generated stubs | `api/gen/maintainerd/auth/v1/` (package `authv1`), the nested module `github.com/maintainerd/maintainerd-auth/api` that other repos import (ECO-040) |
 | Proto sources | `proto/maintainerd/auth/v1/*.proto` |
 
 ### Permission gating

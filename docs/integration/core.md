@@ -326,6 +326,7 @@ errors add `google.rpc.BadRequest`, and throttling adds `google.rpc.RetryInfo`.
 | `InvalidArgument` | Validation; see `BadRequest.field_violations` | No |
 | `NotFound` | Missing, or in a tenant you may not see (auth never says which) | No |
 | `AlreadyExists` | Natural key taken, or setup locked | No: read back (section 8) |
+| `Aborted` | A call with the same `request_id` is still running | Yes, with backoff |
 | `ResourceExhausted` | Rate limit | Yes, after `RetryInfo.retry_delay` |
 | `Unavailable` | Database, Redis or PDP unavailable | Yes, with backoff |
 | `DeadlineExceeded` | Over 60 s | Reads only |
@@ -338,23 +339,39 @@ envelope `{"success":false,"error":"…","code":"…"}`
 
 ## 8. Idempotency
 
-There is no idempotency-key header or field. Make every step converge
-instead:
+Every step converges (ECO-037, Google AIP-155):
 
 - **Bootstrap:** `Ensure*` and `RegisterControlService` are get-or-create and
   say `already_existed`. `CompleteSetup` is idempotent.
-- **After bootstrap:** `Create*` has no get-or-create twin **(gap)** ECO-037.
-  Before you create, list by natural key (tenant `name`, service `name`, API
-  `identifier`, client `name`). On `AlreadyExists`, list again and compare. If
-  the object differs from your spec, report drift; do not delete and recreate
-  (ECO-006).
+- **After bootstrap:** every `Create*` core calls (`TenantService/CreateTenant`,
+  `ServiceService/CreateService`, `APIService/CreateAPI`,
+  `PermissionService/CreatePermission`, `PolicyService/CreatePolicy`,
+  `RoleService/CreateRole`, `ClientService/CreateClient`,
+  `WorkloadIdentityFederationService/CreateWorkloadIdentityFederation`) takes
+  an optional `request_id`, a UUID core generates once per intended object and
+  keeps for every retry of it:
+  - a repeat by the same principal within 24 hours returns the first response
+    and creates nothing;
+  - a repeat with a different request body is `InvalidArgument`;
+  - a repeat while the first call is still running is `Aborted`: retry it;
+  - a failed create is not remembered, so its retry runs again;
+  - a replayed `CreateClient` never carries `client_secret`: the store keeps
+    no secret. Machine clients use `private_key_jwt`, which has none.
+  The record lives in Redis; an instance without Redis refuses a `request_id`
+  with `FailedPrecondition` rather than ignore it.
+- **Without a `request_id`**, a taken natural key answers `AlreadyExists`.
+  `CreateAPI` names the existing API in `ErrorInfo.metadata["existing_id"]`
+  when core may read it (`api:read` on it); read it back with `GetAPI`. For
+  the others, list by natural key (tenant `name`, service `name`, API
+  `identifier`, client `name`) and compare. If the object differs from your
+  spec, report drift; do not delete and recreate (ECO-006).
 - `AssignServicePolicy`, `AddClientAPIs` and `AddRolePermissions` may be
   repeated safely.
 
 ## 9. Retries and limits
 
 - Exponential backoff with jitter, starting at 200 ms with a 30 s cap, on
-  `Unavailable` and `ResourceExhausted` only. Keep 3 attempts for writes.
+  `Unavailable`, `ResourceExhausted` and `Aborted` only. Keep 3 attempts for writes, each with the same `request_id` (section 8).
 - Each principal may make 600 calls per minute **per auth replica**, in a fixed
   window (`grpc_interceptors.go:35-36`, `:66-110`). Failed authentication is
   budgeted per peer IP. The limit is not configurable and not shared across

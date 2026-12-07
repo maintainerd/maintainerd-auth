@@ -396,7 +396,12 @@ type CreateAPIRequest struct {
 	ServiceId   string                 `protobuf:"bytes,7,opt,name=service_id,json=serviceId,proto3" json:"service_id,omitempty"`
 	// The API's audience: an absolute https:// URI or a urn:, so RFC 8707
 	// resource can name it. Empty generates a urn:maintainerd:api:... value.
-	Identifier    string `protobuf:"bytes,8,opt,name=identifier,proto3" json:"identifier,omitempty"`
+	Identifier string `protobuf:"bytes,8,opt,name=identifier,proto3" json:"identifier,omitempty"`
+	// request_id makes a retry safe (AIP-155, ECO-037): a UUID the caller picks
+	// once per intended create. A repeat by the same principal within 24 hours
+	// returns the first response and creates nothing; a repeat with a different
+	// request body is InvalidArgument. Empty disables the replay.
+	RequestId     string `protobuf:"bytes,9,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -476,6 +481,13 @@ func (x *CreateAPIRequest) GetServiceId() string {
 func (x *CreateAPIRequest) GetIdentifier() string {
 	if x != nil {
 		return x.Identifier
+	}
+	return ""
+}
+
+func (x *CreateAPIRequest) GetRequestId() string {
+	if x != nil {
+		return x.RequestId
 	}
 	return ""
 }
@@ -904,7 +916,7 @@ const file_maintainerd_auth_v1_api_proto_rawDesc = "" +
 	"\ttenant_id\x18\x01 \x01(\tR\btenantId\x12\x15\n" +
 	"\x06api_id\x18\x02 \x01(\tR\x05apiId\"<\n" +
 	"\x0eGetAPIResponse\x12*\n" +
-	"\x03api\x18\x01 \x01(\v2\x18.maintainerd.auth.v1.APIR\x03api\"\xdf\x01\n" +
+	"\x03api\x18\x01 \x01(\v2\x18.maintainerd.auth.v1.APIR\x03api\"\xfe\x01\n" +
 	"\x10CreateAPIRequest\x12\x1b\n" +
 	"\ttenant_id\x18\x01 \x01(\tR\btenantId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12!\n" +
@@ -915,7 +927,9 @@ const file_maintainerd_auth_v1_api_proto_rawDesc = "" +
 	"service_id\x18\a \x01(\tR\tserviceId\x12\x1e\n" +
 	"\n" +
 	"identifier\x18\b \x01(\tR\n" +
-	"identifier\"?\n" +
+	"identifier\x12\x1d\n" +
+	"\n" +
+	"request_id\x18\t \x01(\tR\trequestId\"?\n" +
 	"\x11CreateAPIResponse\x12*\n" +
 	"\x03api\x18\x01 \x01(\v2\x18.maintainerd.auth.v1.APIR\x03api\"\xd6\x01\n" +
 	"\x10UpdateAPIRequest\x12\x1b\n" +

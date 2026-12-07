@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	sqlmock "github.com/DATA-DOG/go-sqlmock"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"strings"
 	"testing"
 
@@ -204,9 +205,10 @@ func TestAPIService_Create(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
+		existing := newAPI(1, "users-api", tenantID)
 		apiRepo := &mockAPIRepo{
 			findByNameFn: func(_ string, _ int64) (*API, error) {
-				return newAPI(1, "users-api", tenantID), nil // already exists
+				return existing, nil // already exists
 			},
 		}
 		rec, audit := testAudit(t)
@@ -215,6 +217,9 @@ func TestAPIService_Create(t *testing.T) {
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "already exists")
 		assert.Empty(t, audit.entries, "a refused or failed write records no row")
+		var conflict *apperror.ConflictError
+		require.ErrorAs(t, err, &conflict)
+		assert.Equal(t, existing.APIUUID.String(), conflict.ExistingID, "ECO-037: the colliding API is named")
 	})
 
 	t.Run("service not found → error", func(t *testing.T) {
@@ -307,10 +312,19 @@ func TestAPIService_Create(t *testing.T) {
 		require.NoError(t, err)
 		assert.True(t, strings.HasPrefix(got, "urn:maintainerd:api:"), got)
 
-		// MTN-002: a live identifier in ANOTHER tenant is a conflict too.
-		_, err = run(t, "https://api.example.com", &API{APIID: 2, TenantID: tenantID + 1})
+		// MTN-002: a live identifier in ANOTHER tenant is a conflict too, and
+		// it is not named (ECO-037: no cross-tenant oracle).
+		_, err = run(t, "https://api.example.com", &API{APIID: 2, TenantID: tenantID + 1, APIUUID: uuid.New()})
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "identifier already exists")
+		var conflict *apperror.ConflictError
+		require.ErrorAs(t, err, &conflict)
+		assert.Empty(t, conflict.ExistingID)
+
+		own := uuid.New()
+		_, err = run(t, "https://api.example.com", &API{APIID: 3, TenantID: tenantID, APIUUID: own})
+		require.ErrorAs(t, err, &conflict)
+		assert.Equal(t, own.String(), conflict.ExistingID, "the caller's own tenant's API is named")
 	})
 }
 

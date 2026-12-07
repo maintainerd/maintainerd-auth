@@ -20,7 +20,7 @@ import {
 import type { ResetPasswordQueryParams, ResetPasswordRequest } from '@/services/api/auth/types'
 import { fetchOAuthConnections } from '@/services/api/oauth'
 import { getAssertion } from '@/lib/webauthn'
-import { MFA_METHOD_META, extractMFACode } from '@/lib/mfaMethods'
+import { MFA_METHOD_META, extractMFACode } from '@maintainerd/auth-platform/lib/mfaMethods'
 import { useAuth } from '@/hooks/useAuth'
 
 const loginKeys = {

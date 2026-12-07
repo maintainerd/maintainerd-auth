@@ -588,11 +588,24 @@
     "toggle": "Toggle Sidebar"
   },
   "mfaMethods": {
-    "totp": "Authenticator app",
-    "webauthn": "Passkey",
-    "sms": "Text message",
-    "emailOtp": "Email OTP",
-    "backupCode": "Backup code"
+    "totp": {
+      "label": "Authenticator app",
+      "codeLabel": "Authenticator app code"
+    },
+    "webauthn": {
+      "label": "Passkey"
+    },
+    "sms": {
+      "label": "Text message",
+      "codeLabel": "Text message code"
+    },
+    "emailOtp": {
+      "label": "Email OTP",
+      "codeLabel": "Email OTP code"
+    },
+    "backupCode": {
+      "label": "Backup code"
+    }
   },
   "gender": {
     "male": "Male",

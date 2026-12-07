@@ -14,6 +14,8 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
+	"gorm.io/driver/postgres"
+	"gorm.io/gorm"
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 )
@@ -134,4 +136,24 @@ func TestNewHTTPServer_BoundsHeaders(t *testing.T) {
 	srv := newHTTPServer(":0", http.NotFoundHandler())
 	assert.Equal(t, 5*time.Second, srv.ReadHeaderTimeout)
 	assert.Equal(t, 1<<20, srv.MaxHeaderBytes)
+}
+
+// noSQLPool is a gorm connection pool that is not a *sql.DB, so DB() fails.
+type noSQLPool struct{ gorm.ConnPool }
+
+// A pool that cannot be reached as *sql.DB is "unavailable" without a ping,
+// and no Redis client reads as "not configured".
+func TestReadinessProbes_UnavailablePoolAndNoRedis(t *testing.T) {
+	initServerTestJWTKeys(t)
+	db, err := gorm.Open(postgres.New(postgres.Config{Conn: noSQLPool{}}), &gorm.Config{DisableAutomaticPing: true})
+	require.NoError(t, err)
+	app := &Application{DB: db}
+
+	rec := httptest.NewRecorder()
+	handleReady(app, true)(rec, httptest.NewRequest(http.MethodGet, "/readyz", nil))
+	assert.Equal(t, http.StatusServiceUnavailable, rec.Code)
+	assert.Contains(t, rec.Body.String(), `"database":"unavailable"`)
+	assert.Contains(t, rec.Body.String(), `"redis":"not configured"`)
+
+	assert.Equal(t, healthpb.HealthCheckResponse_NOT_SERVING, grpcOverallHealthStatus(context.Background(), app))
 }

@@ -294,16 +294,17 @@ type RoleRepository interface {
 
 // RegistrationFlowInviteCounter answers "is this registration flow still in use
 // by a pending invite" so a flow cannot be deleted out from under one. Invites
-// are owned by the invite domain; this is the read-only edge idp needs.
+// are owned by the invite domain; invite.InviteRepository serves it, because
+// the invite service is built on this service (ADR-0005).
 type RegistrationFlowInviteCounter interface {
-	CountPendingByRegistrationFlowID(ctx context.Context, registrationFlowID int64) (int64, error)
+	CountPendingByRegistrationFlowID(ctx context.Context, tenantID, registrationFlowID int64) (int64, error)
 }
 
 // RolePermissionNameReader lists the permission names a role carries, so the
 // grantable-role cap can tell a self-service role from a management-plane one.
-// Permissions are owned by iam; this is the read-only edge idp needs.
+// Permissions are owned by iam; iam.RoleService serves it (ADR-0005).
 type RolePermissionNameReader interface {
-	FindPermissionNamesByRoleID(ctx context.Context, roleID int64) ([]string, error)
+	PermissionNamesByRoleID(ctx context.Context, roleID int64) ([]string, error)
 }
 
 // ActorReader resolves the acting user for the provider and registration-flow

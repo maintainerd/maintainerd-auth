@@ -247,7 +247,7 @@ func (s *registrationFlowService) assertRolesGrantable(ctx context.Context, acto
 			return apperror.NewValidation("role \"" + role.Name + "\" is inactive and cannot be assigned to a registration flow")
 		}
 
-		permNames, err := s.rolePermissionReader.FindPermissionNamesByRoleID(ctx, role.RoleID)
+		permNames, err := s.rolePermissionReader.PermissionNamesByRoleID(ctx, role.RoleID)
 		if err != nil {
 			return err
 		}
@@ -645,7 +645,7 @@ func (s *registrationFlowService) Delete(ctx context.Context, registrationFlowUU
 		// Guard: a flow still referenced by pending invites cannot be deleted
 		// out from under them. Inside the transaction so the count cannot go
 		// stale between the check and the delete.
-		pendingCount, err := s.inviteCounter.CountPendingByRegistrationFlowID(ctx, registrationFlow.RegistrationFlowID)
+		pendingCount, err := s.inviteCounter.CountPendingByRegistrationFlowID(ctx, registrationFlow.TenantID, registrationFlow.RegistrationFlowID)
 		if err != nil {
 			return err
 		}

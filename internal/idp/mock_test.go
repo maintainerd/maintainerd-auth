@@ -645,9 +645,11 @@ func (m *mockUserRoleRepo) DeleteByUserIDAndRoleID(_ context.Context, userID, ro
 // count so flow deletion can be tested without the invite tables.
 type mockRegistrationFlowInviteCounter struct {
 	countPendingByRegistrationFlowIDFn func(int64) (int64, error)
+	tenantID                           int64
 }
 
-func (m *mockRegistrationFlowInviteCounter) CountPendingByRegistrationFlowID(_ context.Context, registrationFlowID int64) (int64, error) {
+func (m *mockRegistrationFlowInviteCounter) CountPendingByRegistrationFlowID(_ context.Context, tenantID, registrationFlowID int64) (int64, error) {
+	m.tenantID = tenantID
 	if m.countPendingByRegistrationFlowIDFn != nil {
 		return m.countPendingByRegistrationFlowIDFn(registrationFlowID)
 	}
@@ -809,7 +811,7 @@ type mockRolePermissionNameReader struct {
 	findPermissionNamesByRoleIDFn func(int64) ([]string, error)
 }
 
-func (m *mockRolePermissionNameReader) FindPermissionNamesByRoleID(_ context.Context, roleID int64) ([]string, error) {
+func (m *mockRolePermissionNameReader) PermissionNamesByRoleID(_ context.Context, roleID int64) ([]string, error) {
 	if m.findPermissionNamesByRoleIDFn != nil {
 		return m.findPermissionNamesByRoleIDFn(roleID)
 	}

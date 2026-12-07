@@ -124,6 +124,11 @@ type RoleService interface {
 	ListRolesByPolicy(ctx context.Context, policyUUID uuid.UUID, tenantID int64) ([]RoleServiceDataResult, error)
 	// CountByStatus counts the tenant's live roles; status "" counts them all.
 	CountByStatus(ctx context.Context, tenantID int64, status string) (int64, error)
+	// ActiveNonSystemRoles returns those of roleIDs that are tenantID's live,
+	// active, non-system roles: the ones a self-service grant may name.
+	ActiveNonSystemRoles(ctx context.Context, tenantID int64, roleIDs []int64) ([]shared.RoleRef, error)
+	// PermissionNamesByRoleID lists the names of the role's live permissions.
+	PermissionNamesByRoleID(ctx context.Context, roleID int64) ([]string, error)
 }
 
 type roleService struct {

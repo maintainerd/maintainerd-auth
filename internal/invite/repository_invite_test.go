@@ -465,3 +465,26 @@ func TestHashInviteToken(t *testing.T) {
 	// 32 raw bytes of SHA-256 in unpadded base64url.
 	assert.Len(t, hashInviteToken(raw), 43)
 }
+
+// idp asks this before deleting a registration flow; the count is tenant
+// scoped (MTN-005 R3). A soft-deleted pending
+// invite must not keep the flow in use (DAT-004), and the count joins the
+// deletion's transaction (ADR-0005).
+func TestInviteRepository_CountPendingByRegistrationFlowID(t *testing.T) {
+	db, mock := newMockGormDB(t)
+	mock.ExpectBegin()
+	mock.ExpectQuery(`SELECT count\(\*\) FROM "invites" WHERE \(registration_flow_id = \$1 AND status = \$2\) AND tenant_id = \$3 AND "invites"\."deleted_at" IS NULL`).
+		WithArgs(int64(9), shared.StatusPending, int64(4)).
+		WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(2))
+	mock.ExpectCommit()
+
+	var n int64
+	err := database.RunInTx(context.Background(), db, func(ctx context.Context) error {
+		var err error
+		n, err = NewInviteRepository(db).CountPendingByRegistrationFlowID(ctx, 4, 9)
+		return err
+	})
+	require.NoError(t, err)
+	assert.Equal(t, int64(2), n)
+	assert.NoError(t, mock.ExpectationsWereMet())
+}

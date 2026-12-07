@@ -392,8 +392,8 @@ func TestUserService_RecordsAudit(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		rec, log := testAudit(t)
 		svc := mustUserService(UserServiceDeps{DB: db, UserRepo: ur, UserIdentityRepo: &mockUserIdentityRepo{},
-			UserRoleRepo: &mockUserRoleRepo{}, RoleRepo: &mockRoleRepo{}, TenantRepo: &mockTenantRepo{},
-			IdentityProviderRepo: &mockIdentityProviderRepo{}, ClientRepo: &mockClientRepo{},
+			UserRoleRepo: &mockUserRoleRepo{}, RoleRepo: &mockRoleRepo{}, Tenants: &mockTenantIDs{},
+			Providers: &mockProviders{}, ClientRepo: &mockClientRepo{},
 			CacheInvalidator: cache.NopInvalidator{}, PasswordHistoryRepo: &stubPasswordHistoryRepo{}, Audit: rec})
 		mock.ExpectBegin()
 		expectCredentialRevocation(mock)

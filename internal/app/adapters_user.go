@@ -3,34 +3,13 @@ package app
 import (
 	"context"
 	"errors"
-	"time"
 
 	"github.com/google/uuid"
-	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"github.com/maintainerd/maintainerd-auth/internal/user"
 	"gorm.io/gorm"
 )
-
-type userTenantRepo struct {
-	*database.BaseRepository[user.Tenant]
-}
-
-func newUserTenantRepo(db *gorm.DB) user.TenantRepository {
-	return &userTenantRepo{database.NewBaseRepository[user.Tenant](db, "tenant_uuid", "tenant_id")}
-}
-
-// FindSystem resolves the single system tenant. Membership candidates are drawn
-// from it, so it is looked up here rather than accepted as a caller-supplied id.
-func (r *userTenantRepo) FindSystem(ctx context.Context) (*user.Tenant, error) {
-	var t user.Tenant
-	err := r.Conn(ctx).Where("is_system = ?", true).First(&t).Error
-	if err != nil {
-		return nil, firstOrNil(err)
-	}
-	return &t, nil
-}
 
 type userRoleRepo struct {
 	*database.BaseRepository[user.Role]
@@ -133,67 +112,4 @@ func (r *userClientRepo) FindByIDs(ctx context.Context, ids []int64) ([]user.Cli
 	var clients []user.Client
 	err := r.Conn(ctx).Model(&user.Client{}).Where("client_id IN ?", ids).Find(&clients).Error
 	return clients, err
-}
-
-type userIDPRepo struct {
-	*database.BaseRepository[user.IdentityProvider]
-}
-
-func newUserIDPRepo(db *gorm.DB) user.IdentityProviderRepository {
-	return &userIDPRepo{database.NewBaseRepository[user.IdentityProvider](db, "identity_provider_uuid", "identity_provider_id")}
-}
-
-func (r *userIDPRepo) FindByIdentifier(ctx context.Context, identifier string) (*user.IdentityProvider, error) {
-	var provider user.IdentityProvider
-	err := r.Conn(ctx).Where("identifier = ?", identifier).First(&provider).Error
-	if err != nil {
-		return nil, firstOrNil(err)
-	}
-	return &provider, nil
-}
-
-func (r *userIDPRepo) FindDefaultByTenantID(ctx context.Context, tenantID int64) (*user.IdentityProvider, error) {
-	var provider user.IdentityProvider
-	err := r.Conn(ctx).Where("tenant_id = ? AND is_default = ?", tenantID, true).First(&provider).Error
-	if err != nil {
-		return nil, firstOrNil(err)
-	}
-	return &provider, nil
-}
-
-type userBackupCodeRepo struct {
-	*database.BaseRepository[user.UserMFABackupCode]
-}
-
-func newUserMFABackupCodeRepo(db *gorm.DB) user.UserMFABackupCodeRepository {
-	return &userBackupCodeRepo{database.NewBaseRepository[user.UserMFABackupCode](db, "backup_code_uuid", "backup_code_id")}
-}
-
-func (r *userBackupCodeRepo) CreateBulk(ctx context.Context, codes []*user.UserMFABackupCode) error {
-	return r.Conn(ctx).Create(&codes).Error
-}
-
-func (r *userBackupCodeRepo) FindUnusedByUserID(ctx context.Context, userID int64) ([]user.UserMFABackupCode, error) {
-	var codes []user.UserMFABackupCode
-	err := r.Conn(ctx).Where("user_id = ? AND used = ?", userID, false).Find(&codes).Error
-	return codes, err
-}
-
-// MarkUsed spends a code once: the used = false guard makes the loser of a
-// concurrent redemption match no row (DAT-005), as in mfa's own repository.
-func (r *userBackupCodeRepo) MarkUsed(ctx context.Context, id int64) error {
-	result := r.Conn(ctx).Model(&user.UserMFABackupCode{}).
-		Where("backup_code_id = ? AND used = false", id).
-		Updates(map[string]any{"used": true, "used_at": time.Now()})
-	if result.Error != nil {
-		return result.Error
-	}
-	if result.RowsAffected == 0 {
-		return apperror.NewConflict("backup code already used")
-	}
-	return nil
-}
-
-func (r *userBackupCodeRepo) DeleteAllByUserID(ctx context.Context, userID int64) error {
-	return r.Conn(ctx).Where("user_id = ?", userID).Delete(&user.UserMFABackupCode{}).Error
 }

@@ -26,7 +26,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/secpolicy"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"go.opentelemetry.io/otel/codes"
-	"golang.org/x/crypto/bcrypt"
 	"gorm.io/datatypes"
 	"gorm.io/gorm"
 )
@@ -97,21 +96,20 @@ type AccountService interface {
 }
 
 type accountService struct {
-	emailTemplates       *email.TemplateCache
-	smsTemplates         *sms.TemplateCache
-	db                   *gorm.DB
-	userRepo             UserRepository
-	userTokenRepo        UserTokenRepository
-	profileRepo          ProfileRepository
-	userSettingRepo      UserSettingRepository
-	roleRepo             RoleRepository
-	clientRepo           ClientRepository
-	mfaBackupCodeRepo    UserMFABackupCodeRepository
-	userIdentityRepo     UserIdentityRepository
-	identityProviderRepo IdentityProviderRepository
-	authEventService     authevent.AuthEventService
-	securitySettingRepo  secpolicy.SecuritySettingRepository
-	smsOtpRepo           notifier.UserOTPRepository
+	emailTemplates      *email.TemplateCache
+	smsTemplates        *sms.TemplateCache
+	db                  *gorm.DB
+	userRepo            UserRepository
+	userTokenRepo       UserTokenRepository
+	profileRepo         ProfileRepository
+	userSettingRepo     UserSettingRepository
+	clientRepo          ClientRepository
+	backupCodes         BackupCodeRedeemer
+	userIdentityRepo    UserIdentityRepository
+	providers           IdentityProviderReader
+	authEventService    authevent.AuthEventService
+	securitySettingRepo secpolicy.SecuritySettingRepository
+	smsOtpRepo          notifier.UserOTPRepository
 	// passwordHistoryRepo enforces PasswordPolicy.HistoryCount on self-service
 	// password change. Nil is only tolerated when the tenant's HistoryCount is
 	// 0 — see ChangePassword, which fails closed rather than skipping the check.
@@ -203,26 +201,25 @@ type SessionRevoker interface {
 // AccountServiceDeps are the account service's collaborators. Audit and
 // Sessions are required (ARC-002); RefreshRevoker is optional (nil disables it).
 type AccountServiceDeps struct {
-	DB                   *gorm.DB
-	UserRepo             UserRepository
-	UserTokenRepo        UserTokenRepository
-	ProfileRepo          ProfileRepository
-	UserSettingRepo      UserSettingRepository
-	RoleRepo             RoleRepository
-	ClientRepo           ClientRepository
-	MFABackupCodeRepo    UserMFABackupCodeRepository
-	UserIdentityRepo     UserIdentityRepository
-	IdentityProviderRepo IdentityProviderRepository
-	AuthEvents           authevent.AuthEventService
-	SecuritySettingRepo  secpolicy.SecuritySettingRepository
-	SMSOTPRepo           notifier.UserOTPRepository
-	PasswordHistoryRepo  UserPasswordHistoryRepository
-	Anonymizer           UserAnonymizer
-	ErasureRepo          DataErasureRequestRepository
-	SessionRepo          SessionRevoker
-	RefreshRevoker       RefreshTokenRevoker
-	Sessions             SessionService
-	Audit                *auditlog.Recorder
+	DB                  *gorm.DB
+	UserRepo            UserRepository
+	UserTokenRepo       UserTokenRepository
+	ProfileRepo         ProfileRepository
+	UserSettingRepo     UserSettingRepository
+	ClientRepo          ClientRepository
+	BackupCodes         BackupCodeRedeemer
+	UserIdentityRepo    UserIdentityRepository
+	Providers           IdentityProviderReader
+	AuthEvents          authevent.AuthEventService
+	SecuritySettingRepo secpolicy.SecuritySettingRepository
+	SMSOTPRepo          notifier.UserOTPRepository
+	PasswordHistoryRepo UserPasswordHistoryRepository
+	Anonymizer          UserAnonymizer
+	ErasureRepo         DataErasureRequestRepository
+	SessionRepo         SessionRevoker
+	RefreshRevoker      RefreshTokenRevoker
+	Sessions            SessionService
+	Audit               *auditlog.Recorder
 	// EmailTemplates and SMSTemplates cache the template sources the service
 	// renders; nil reads the database.
 	EmailTemplates *email.TemplateCache
@@ -238,28 +235,27 @@ func NewAccountService(d AccountServiceDeps) (AccountService, error) {
 		return nil, errors.New("user: account service needs a session service")
 	}
 	return &accountService{
-		emailTemplates:       d.EmailTemplates,
-		smsTemplates:         d.SMSTemplates,
-		passwordHistoryRepo:  d.PasswordHistoryRepo,
-		anonymizer:           d.Anonymizer,
-		erasureRepo:          d.ErasureRepo,
-		sessionRepo:          d.SessionRepo,
-		db:                   d.DB,
-		userRepo:             d.UserRepo,
-		userTokenRepo:        d.UserTokenRepo,
-		profileRepo:          d.ProfileRepo,
-		userSettingRepo:      d.UserSettingRepo,
-		roleRepo:             d.RoleRepo,
-		clientRepo:           d.ClientRepo,
-		mfaBackupCodeRepo:    d.MFABackupCodeRepo,
-		userIdentityRepo:     d.UserIdentityRepo,
-		identityProviderRepo: d.IdentityProviderRepo,
-		authEventService:     d.AuthEvents,
-		securitySettingRepo:  d.SecuritySettingRepo,
-		smsOtpRepo:           d.SMSOTPRepo,
-		refreshRevoker:       d.RefreshRevoker,
-		sessions:             d.Sessions,
-		audit:                d.Audit,
+		emailTemplates:      d.EmailTemplates,
+		smsTemplates:        d.SMSTemplates,
+		passwordHistoryRepo: d.PasswordHistoryRepo,
+		anonymizer:          d.Anonymizer,
+		erasureRepo:         d.ErasureRepo,
+		sessionRepo:         d.SessionRepo,
+		db:                  d.DB,
+		userRepo:            d.UserRepo,
+		userTokenRepo:       d.UserTokenRepo,
+		profileRepo:         d.ProfileRepo,
+		userSettingRepo:     d.UserSettingRepo,
+		clientRepo:          d.ClientRepo,
+		backupCodes:         d.BackupCodes,
+		userIdentityRepo:    d.UserIdentityRepo,
+		providers:           d.Providers,
+		authEventService:    d.AuthEvents,
+		securitySettingRepo: d.SecuritySettingRepo,
+		smsOtpRepo:          d.SMSOTPRepo,
+		refreshRevoker:      d.RefreshRevoker,
+		sessions:            d.Sessions,
+		audit:               d.Audit,
 	}, nil
 }
 
@@ -982,8 +978,8 @@ func (s *accountService) VerifyBackupCode(ctx context.Context, req VerifyBackupC
 		// own; legacy links that carry the provider are still checked against it.
 		var txErr error
 		if req.ProviderID != "" {
-			idp, idpErr := s.identityProviderRepo.FindByIdentifier(txCtx, req.ProviderID)
-			if idpErr != nil || idp == nil {
+			found, idpErr := s.providers.IdentifierExists(txCtx, req.ProviderID)
+			if idpErr != nil || !found {
 				return apperror.NewUnauthorized("authentication failed")
 			}
 			client, txErr = s.clientRepo.FindByClientIDAndIdentityProvider(txCtx, req.ClientID, req.ProviderID)
@@ -1027,32 +1023,13 @@ func (s *accountService) VerifyBackupCode(ctx context.Context, req VerifyBackupC
 			return apperror.NewUnauthorized("invalid email, password, or backup code")
 		}
 
-		// Second factor: an unused backup code. bcrypt is salted, so the stored
-		// hash cannot be looked up by value — every unused code is compared. This
-		// replaces a lookup by unsalted SHA-256 that could never match anything the
-		// SPAs actually issue (those are bcrypt), leaving /recovery/backup-code
-		// permanently broken while the count endpoint claimed codes remained.
-		bCodes, txErr := s.mfaBackupCodeRepo.FindUnusedByUserID(txCtx, user.UserID)
+		// Second factor: an unused backup code, spent by mfa, which owns them.
+		redeemed, txErr := s.backupCodes.RedeemBackupCode(txCtx, user.UserID, req.Code)
 		if txErr != nil {
-			return apperror.NewInternal("failed to verify backup code", txErr)
+			return txErr
 		}
-		var backupCode *UserMFABackupCode
-		for i := range bCodes {
-			if !security.IsBcryptHash(bCodes[i].CodeHash) {
-				continue
-			}
-			if bcrypt.CompareHashAndPassword([]byte(bCodes[i].CodeHash), []byte(req.Code)) == nil {
-				backupCode = &bCodes[i]
-				break
-			}
-		}
-		if backupCode == nil {
+		if !redeemed {
 			return apperror.NewUnauthorized("invalid email, password, or backup code")
-		}
-
-		// Mark code as used (single-use)
-		if txErr := s.mfaBackupCodeRepo.MarkUsed(txCtx, backupCode.BackupCodeID); txErr != nil {
-			return apperror.NewInternal("failed to mark backup code as used", txErr)
 		}
 
 		// Resolve user identity sub

@@ -25,7 +25,3 @@ func TestClientTableName(t *testing.T) {
 func TestIdentityProviderTableName(t *testing.T) {
 	assert.Equal(t, "identity_providers", IdentityProvider{}.TableName())
 }
-
-func TestUserMFABackupCodeTableName(t *testing.T) {
-	assert.Equal(t, "user_mfa_backup_codes", UserMFABackupCode{}.TableName())
-}

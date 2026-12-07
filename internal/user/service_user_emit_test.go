@@ -41,7 +41,7 @@ func TestUserService_EmitsIntegrationEventInTx(t *testing.T) {
 	cases := []struct {
 		name      string
 		eventType string
-		setup     func(ur *mockUserRepo, rr *mockRoleRepo, tr *mockTenantRepo, cr *mockClientRepo)
+		setup     func(ur *mockUserRepo, rr *mockRoleRepo, tr *mockTenantIDs, cr *mockClientRepo)
 		// expectPreTx sets the SQL the method runs before it opens its transaction.
 		expectPreTx func(mock sqlmock.Sqlmock)
 		// expectSQL sets the SQL the method runs before it emits; Begin is set by the loop.
@@ -51,8 +51,8 @@ func TestUserService_EmitsIntegrationEventInTx(t *testing.T) {
 		{
 			name:      "Create",
 			eventType: event.EventTypeUserCreated,
-			setup: func(ur *mockUserRepo, rr *mockRoleRepo, tr *mockTenantRepo, cr *mockClientRepo) {
-				tr.findByUUIDFn = func(any, ...string) (*Tenant, error) { return &Tenant{TenantID: 1}, nil }
+			setup: func(ur *mockUserRepo, rr *mockRoleRepo, tr *mockTenantIDs, cr *mockClientRepo) {
+				tr.idByUUIDFn = func(uuid.UUID) (int64, error) { return 1, nil }
 				calls := 0
 				ur.findByUUIDFn = func(any, ...string) (*User, error) {
 					calls++
@@ -76,7 +76,7 @@ func TestUserService_EmitsIntegrationEventInTx(t *testing.T) {
 		{
 			name:      "Update",
 			eventType: event.EventTypeUserUpdated,
-			setup: func(ur *mockUserRepo, _ *mockRoleRepo, _ *mockTenantRepo, _ *mockClientRepo) {
+			setup: func(ur *mockUserRepo, _ *mockRoleRepo, _ *mockTenantIDs, _ *mockClientRepo) {
 				ur.findByUUIDFn = targetThenActor(&User{UserID: 1, Username: "u", Status: shared.StatusActive, UserIdentities: []UserIdentity{{TenantID: 1, Tenant: &Tenant{TenantID: 1}}}})
 			},
 			// A renamed user is evicted before the event is written.
@@ -89,7 +89,7 @@ func TestUserService_EmitsIntegrationEventInTx(t *testing.T) {
 		{
 			name:      "SetStatus",
 			eventType: event.EventTypeUserStatusChanged,
-			setup: func(ur *mockUserRepo, _ *mockRoleRepo, _ *mockTenantRepo, _ *mockClientRepo) {
+			setup: func(ur *mockUserRepo, _ *mockRoleRepo, _ *mockTenantIDs, _ *mockClientRepo) {
 				ur.findByUUIDFn = targetThenActor(inTenant())
 			},
 			expectSQL: expectCredentialRevocation,
@@ -101,7 +101,7 @@ func TestUserService_EmitsIntegrationEventInTx(t *testing.T) {
 		{
 			name:      "DeleteByUUID",
 			eventType: event.EventTypeUserDeleted,
-			setup: func(ur *mockUserRepo, _ *mockRoleRepo, _ *mockTenantRepo, _ *mockClientRepo) {
+			setup: func(ur *mockUserRepo, _ *mockRoleRepo, _ *mockTenantIDs, _ *mockClientRepo) {
 				ur.findByUUIDFn = targetThenActor(inTenant())
 			},
 			// The delete first reads the user's memberships outside the transaction.
@@ -119,7 +119,7 @@ func TestUserService_EmitsIntegrationEventInTx(t *testing.T) {
 		{
 			name:      "AssignUserRoles",
 			eventType: event.EventTypeUserRoleAssigned,
-			setup: func(ur *mockUserRepo, rr *mockRoleRepo, _ *mockTenantRepo, _ *mockClientRepo) {
+			setup: func(ur *mockUserRepo, rr *mockRoleRepo, _ *mockTenantIDs, _ *mockClientRepo) {
 				ur.findByUUIDFn = func(any, ...string) (*User, error) {
 					return &User{UserID: 1, UserUUID: uid, UserIdentities: []UserIdentity{{TenantID: 1}}}, nil
 				}
@@ -134,7 +134,7 @@ func TestUserService_EmitsIntegrationEventInTx(t *testing.T) {
 		{
 			name:      "RemoveUserRole",
 			eventType: event.EventTypeUserRoleRemoved,
-			setup: func(ur *mockUserRepo, rr *mockRoleRepo, _ *mockTenantRepo, _ *mockClientRepo) {
+			setup: func(ur *mockUserRepo, rr *mockRoleRepo, _ *mockTenantIDs, _ *mockClientRepo) {
 				ur.findByUUIDFn = func(any, ...string) (*User, error) {
 					return &User{UserID: 1, UserUUID: uid, UserIdentities: []UserIdentity{{TenantID: 1}}}, nil
 				}

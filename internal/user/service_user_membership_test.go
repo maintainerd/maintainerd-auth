@@ -32,7 +32,7 @@ func TestUserService_EnsureUserInTenant_AdoptsOnlyVerifiedSameEmailRow(t *testin
 				findByUUIDFn:             func(any, ...string) (*User, error) { return source, nil },
 				findByEmailAndTenantIDFn: func(string, int64) (*User, error) { return tc.existing, nil },
 			}
-			_, svc := fullUserSvc(t, userRepo, &mockUserIdentityRepo{}, &mockUserRoleRepo{}, &mockRoleRepo{}, &mockTenantRepo{}, &mockIdentityProviderRepo{}, &mockClientRepo{})
+			_, svc := fullUserSvc(t, userRepo, &mockUserIdentityRepo{}, &mockUserRoleRepo{}, &mockRoleRepo{}, &mockTenantIDs{}, &mockProviders{}, &mockClientRepo{})
 			id, err := svc.EnsureUserInTenant(context.Background(), source.UserUUID, 7)
 			if tc.wantID == 0 {
 				require.Error(t, err)
@@ -85,7 +85,7 @@ func TestUserService_ListMembershipCandidates_SystemTenantOnly(t *testing.T) {
 
 	newSvc := func(listed *bool) UserService {
 		userRepo, uiRepo, urRepo, roleRepo, tenantRepo, idpRepo, clientRepo := defaultMocks()
-		tenantRepo.findSystemFn = func() (*Tenant, error) { return &Tenant{TenantID: systemTenantID, IsSystem: true}, nil }
+		tenantRepo.systemIDFn = func() (int64, error) { return systemTenantID, nil }
 		userRepo.findPaginatedFn = func(f UserRepositoryGetFilter) (*PaginationResult[User], error) {
 			*listed = true
 			require.NotNil(t, f.TenantID)

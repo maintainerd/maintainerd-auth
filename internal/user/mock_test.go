@@ -496,25 +496,25 @@ func (m *mockUserSettingRepo) DeleteByUserID(_ context.Context, userID int64) er
 	return nil
 }
 
-type mockTenantRepo struct {
-	findSystemFn func() (*Tenant, error)
-	mockBaseRepo[Tenant]
-	findByUUIDFn func(any, ...string) (*Tenant, error)
+// mockTenantIDs fakes the tenant domain's TenantIDReader.
+type mockTenantIDs struct {
+	systemIDFn func() (int64, error)
+	idByUUIDFn func(uuid.UUID) (int64, error)
 }
 
 // Defaults to the system tenant used by the membership-candidate lookup.
-func (m *mockTenantRepo) FindSystem(_ context.Context) (*Tenant, error) {
-	if m.findSystemFn != nil {
-		return m.findSystemFn()
+func (m *mockTenantIDs) SystemTenantID(_ context.Context) (int64, error) {
+	if m.systemIDFn != nil {
+		return m.systemIDFn()
 	}
-	return &Tenant{TenantID: 1, IsSystem: true}, nil
+	return 1, nil
 }
 
-func (m *mockTenantRepo) FindByUUID(_ context.Context, id any, p ...string) (*Tenant, error) {
-	if m.findByUUIDFn != nil {
-		return m.findByUUIDFn(id, p...)
+func (m *mockTenantIDs) TenantIDByUUID(_ context.Context, id uuid.UUID) (int64, error) {
+	if m.idByUUIDFn != nil {
+		return m.idByUUIDFn(id)
 	}
-	return nil, nil
+	return 0, nil
 }
 
 type mockRoleRepo struct {
@@ -616,30 +616,30 @@ func (m *mockClientRepo) FindByIDs(_ context.Context, ids []int64) ([]Client, er
 	return results, nil
 }
 
-type mockIdentityProviderRepo struct {
-	mockBaseRepo[IdentityProvider]
-	findByIDFn              func(any, ...string) (*IdentityProvider, error)
-	findByIdentifierFn      func(string) (*IdentityProvider, error)
-	findDefaultByTenantIDFn func(int64) (*IdentityProvider, error)
+// mockProviders fakes the idp domain's IdentityProviderReader.
+type mockProviders struct {
+	existsFn    func(string) (bool, error)
+	defaultIDFn func(int64) (int64, error)
+	labelFn     func(tenantID, id int64) (uuid.UUID, string, error)
 }
 
-func (m *mockIdentityProviderRepo) FindByID(_ context.Context, id any, preloads ...string) (*IdentityProvider, error) {
-	if m.findByIDFn != nil {
-		return m.findByIDFn(id, preloads...)
+func (m *mockProviders) IdentifierExists(_ context.Context, identifier string) (bool, error) {
+	if m.existsFn != nil {
+		return m.existsFn(identifier)
 	}
-	return nil, nil
+	return false, nil
 }
-func (m *mockIdentityProviderRepo) FindByIdentifier(_ context.Context, identifier string) (*IdentityProvider, error) {
-	if m.findByIdentifierFn != nil {
-		return m.findByIdentifierFn(identifier)
+func (m *mockProviders) DefaultProviderID(_ context.Context, tenantID int64) (int64, error) {
+	if m.defaultIDFn != nil {
+		return m.defaultIDFn(tenantID)
 	}
-	return nil, nil
+	return 1, nil
 }
-func (m *mockIdentityProviderRepo) FindDefaultByTenantID(_ context.Context, tenantID int64) (*IdentityProvider, error) {
-	if m.findDefaultByTenantIDFn != nil {
-		return m.findDefaultByTenantIDFn(tenantID)
+func (m *mockProviders) ProviderLabel(_ context.Context, tenantID, id int64) (uuid.UUID, string, error) {
+	if m.labelFn != nil {
+		return m.labelFn(tenantID, id)
 	}
-	return &IdentityProvider{IdentityProviderID: 1}, nil
+	return uuid.Nil, "", nil
 }
 
 type mockUserIdentityRepo struct {
@@ -1196,37 +1196,16 @@ func (m *mockUserTokenRepo) RevokeAllSessionsByUserID(_ context.Context, userID 
 	return nil
 }
 
-type mockUserMFABackupCodeRepo struct {
-	mockBaseRepo[UserMFABackupCode]
-	createBulkFn         func([]*UserMFABackupCode) error
-	findUnusedByUserIDFn func(int64) ([]UserMFABackupCode, error)
-	markUsedFn           func(int64) error
-	deleteAllByUserIDFn  func(int64) error
+// mockBackupCodes fakes mfa's BackupCodeRedeemer; by default no code matches.
+type mockBackupCodes struct {
+	redeemFn func(userID int64, code string) (bool, error)
 }
 
-func (m *mockUserMFABackupCodeRepo) CreateBulk(_ context.Context, codes []*UserMFABackupCode) error {
-	if m.createBulkFn != nil {
-		return m.createBulkFn(codes)
+func (m *mockBackupCodes) RedeemBackupCode(_ context.Context, userID int64, code string) (bool, error) {
+	if m.redeemFn != nil {
+		return m.redeemFn(userID, code)
 	}
-	return nil
-}
-func (m *mockUserMFABackupCodeRepo) FindUnusedByUserID(_ context.Context, userID int64) ([]UserMFABackupCode, error) {
-	if m.findUnusedByUserIDFn != nil {
-		return m.findUnusedByUserIDFn(userID)
-	}
-	return nil, nil
-}
-func (m *mockUserMFABackupCodeRepo) MarkUsed(_ context.Context, id int64) error {
-	if m.markUsedFn != nil {
-		return m.markUsedFn(id)
-	}
-	return nil
-}
-func (m *mockUserMFABackupCodeRepo) DeleteAllByUserID(_ context.Context, userID int64) error {
-	if m.deleteAllByUserIDFn != nil {
-		return m.deleteAllByUserIDFn(userID)
-	}
-	return nil
+	return false, nil
 }
 
 // Defaults to an empty set, so the privilege-escalation guard fails CLOSED

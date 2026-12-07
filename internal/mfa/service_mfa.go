@@ -64,6 +64,9 @@ type MFAService interface {
 	// Backup codes
 	GetBackupCodesCount(ctx context.Context, userID int64) (int, error)
 	RegenerateBackupCodes(ctx context.Context, userID int64) ([]string, error)
+	// RedeemBackupCode spends the user's unused backup code that matches code,
+	// in the transaction ctx carries; false when none matches.
+	RedeemBackupCode(ctx context.Context, userID int64, code string) (bool, error)
 
 	// Status
 	GetMFAStatus(ctx context.Context, userID int64) (*MFAStatusResponseDTO, error)

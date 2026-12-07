@@ -196,7 +196,6 @@ func projectionModels() []any {
 		&user.User{},
 		&user.UserConsent{},
 		&user.UserIdentity{},
-		&user.UserMFABackupCode{},
 		&user.UserPasswordHistory{},
 		&user.UserRole{},
 		&user.UserSetting{},

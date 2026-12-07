@@ -188,3 +188,11 @@ func (m *mockTenantMemberService) IsTenantOwner(_ context.Context, userID int64,
 func (m *mockTenantService) TenantSlug(context.Context, int64) (string, bool, error) {
 	return "", false, nil
 }
+
+func (m *mockTenantService) TenantIDByUUID(context.Context, uuid.UUID) (int64, error) {
+	return 0, nil
+}
+
+func (m *mockTenantService) SystemTenantID(context.Context) (int64, error) {
+	return 0, nil
+}

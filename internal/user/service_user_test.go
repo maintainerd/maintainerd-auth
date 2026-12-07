@@ -27,13 +27,13 @@ func fullUserSvc(
 	uiRepo *mockUserIdentityRepo,
 	urRepo *mockUserRoleRepo,
 	roleRepo *mockRoleRepo,
-	tenantRepo *mockTenantRepo,
-	idpRepo *mockIdentityProviderRepo,
+	tenantRepo *mockTenantIDs,
+	idpRepo *mockProviders,
 	clientRepo *mockClientRepo,
 ) (*gorm.DB, UserService) {
 	t.Helper()
 	db, _ := newMockGormDB(t)
-	svc := mustUserService(UserServiceDeps{DB: db, UserRepo: userRepo, UserIdentityRepo: uiRepo, UserRoleRepo: urRepo, RoleRepo: roleRepo, TenantRepo: tenantRepo, IdentityProviderRepo: idpRepo, ClientRepo: clientRepo, CacheInvalidator: cache.NopInvalidator{}})
+	svc := mustUserService(UserServiceDeps{DB: db, UserRepo: userRepo, UserIdentityRepo: uiRepo, UserRoleRepo: urRepo, RoleRepo: roleRepo, Tenants: tenantRepo, Providers: idpRepo, ClientRepo: clientRepo, CacheInvalidator: cache.NopInvalidator{}})
 	return db, svc
 }
 
@@ -43,19 +43,19 @@ func fullUserSvcWithMock(
 	uiRepo *mockUserIdentityRepo,
 	urRepo *mockUserRoleRepo,
 	roleRepo *mockRoleRepo,
-	tenantRepo *mockTenantRepo,
-	idpRepo *mockIdentityProviderRepo,
+	tenantRepo *mockTenantIDs,
+	idpRepo *mockProviders,
 	clientRepo *mockClientRepo,
 ) (*gorm.DB, sqlmock.Sqlmock, UserService) {
 	t.Helper()
 	db, mock := newMockGormDB(t)
-	svc := mustUserService(UserServiceDeps{DB: db, UserRepo: userRepo, UserIdentityRepo: uiRepo, UserRoleRepo: urRepo, RoleRepo: roleRepo, TenantRepo: tenantRepo, IdentityProviderRepo: idpRepo, ClientRepo: clientRepo, CacheInvalidator: cache.NopInvalidator{}})
+	svc := mustUserService(UserServiceDeps{DB: db, UserRepo: userRepo, UserIdentityRepo: uiRepo, UserRoleRepo: urRepo, RoleRepo: roleRepo, Tenants: tenantRepo, Providers: idpRepo, ClientRepo: clientRepo, CacheInvalidator: cache.NopInvalidator{}})
 	return db, mock, svc
 }
 
-func defaultMocks() (*mockUserRepo, *mockUserIdentityRepo, *mockUserRoleRepo, *mockRoleRepo, *mockTenantRepo, *mockIdentityProviderRepo, *mockClientRepo) {
+func defaultMocks() (*mockUserRepo, *mockUserIdentityRepo, *mockUserRoleRepo, *mockRoleRepo, *mockTenantIDs, *mockProviders, *mockClientRepo) {
 	return &mockUserRepo{}, &mockUserIdentityRepo{}, &mockUserRoleRepo{}, &mockRoleRepo{},
-		&mockTenantRepo{}, &mockIdentityProviderRepo{}, &mockClientRepo{}
+		&mockTenantIDs{}, &mockProviders{}, &mockClientRepo{}
 }
 
 // expectCredentialRevocation pins the UPDATE revokeLiveCredentials issues on the
@@ -268,7 +268,7 @@ func TestUserService_Create(t *testing.T) {
 
 	t.Run("tenant not found", func(t *testing.T) {
 		ur, ui, urr, rr, tr, idp, cr := defaultMocks()
-		tr.findByUUIDFn = func(_ any, _ ...string) (*Tenant, error) { return nil, nil }
+		tr.idByUUIDFn = func(uuid.UUID) (int64, error) { return 0, nil }
 		_, mock, svc := fullUserSvcWithMock(t, ur, ui, urr, rr, tr, idp, cr)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
@@ -279,7 +279,7 @@ func TestUserService_Create(t *testing.T) {
 
 	t.Run("creator user not found", func(t *testing.T) {
 		ur, ui, urr, rr, tr, idp, cr := defaultMocks()
-		tr.findByUUIDFn = func(_ any, _ ...string) (*Tenant, error) { return &Tenant{TenantID: 1}, nil }
+		tr.idByUUIDFn = func(uuid.UUID) (int64, error) { return 1, nil }
 		callCount := 0
 		ur.findByUUIDFn = func(_ any, _ ...string) (*User, error) {
 			callCount++
@@ -298,7 +298,7 @@ func TestUserService_Create(t *testing.T) {
 
 	t.Run("ValidateTenantAccess error", func(t *testing.T) {
 		ur, ui, urr, rr, tr, idp, cr := defaultMocks()
-		tr.findByUUIDFn = func(_ any, _ ...string) (*Tenant, error) { return &Tenant{TenantID: 1}, nil }
+		tr.idByUUIDFn = func(uuid.UUID) (int64, error) { return 1, nil }
 		ur.findByUUIDFn = func(_ any, _ ...string) (*User, error) {
 			return &User{UserID: 2, UserIdentities: []UserIdentity{}}, nil // no identities → error
 		}
@@ -312,7 +312,7 @@ func TestUserService_Create(t *testing.T) {
 
 	t.Run("FindByUsername error", func(t *testing.T) {
 		ur, ui, urr, rr, tr, idp, cr := defaultMocks()
-		tr.findByUUIDFn = func(_ any, _ ...string) (*Tenant, error) { return &Tenant{TenantID: 1}, nil }
+		tr.idByUUIDFn = func(uuid.UUID) (int64, error) { return 1, nil }
 		ur.findByUUIDFn = func(_ any, _ ...string) (*User, error) { return userWithAccess(2, 1), nil }
 		ur.findByUsernameFn = func(_ string) (*User, error) { return nil, errors.New("username err") }
 		_, mock, svc := fullUserSvcWithMock(t, ur, ui, urr, rr, tr, idp, cr)
@@ -325,7 +325,7 @@ func TestUserService_Create(t *testing.T) {
 
 	t.Run("username already exists", func(t *testing.T) {
 		ur, ui, urr, rr, tr, idp, cr := defaultMocks()
-		tr.findByUUIDFn = func(_ any, _ ...string) (*Tenant, error) { return &Tenant{TenantID: 1}, nil }
+		tr.idByUUIDFn = func(uuid.UUID) (int64, error) { return 1, nil }
 		ur.findByUUIDFn = func(_ any, _ ...string) (*User, error) { return userWithAccess(2, 1), nil }
 		ur.findByUsernameFn = func(_ string) (*User, error) { return &User{}, nil }
 		_, mock, svc := fullUserSvcWithMock(t, ur, ui, urr, rr, tr, idp, cr)
@@ -338,7 +338,7 @@ func TestUserService_Create(t *testing.T) {
 
 	t.Run("FindByEmail error", func(t *testing.T) {
 		ur, ui, urr, rr, tr, idp, cr := defaultMocks()
-		tr.findByUUIDFn = func(_ any, _ ...string) (*Tenant, error) { return &Tenant{TenantID: 1}, nil }
+		tr.idByUUIDFn = func(uuid.UUID) (int64, error) { return 1, nil }
 		ur.findByUUIDFn = func(_ any, _ ...string) (*User, error) { return userWithAccess(2, 1), nil }
 		ur.findByEmailFn = func(_ string) (*User, error) { return nil, errors.New("email err") }
 		_, mock, svc := fullUserSvcWithMock(t, ur, ui, urr, rr, tr, idp, cr)
@@ -351,7 +351,7 @@ func TestUserService_Create(t *testing.T) {
 
 	t.Run("email already exists", func(t *testing.T) {
 		ur, ui, urr, rr, tr, idp, cr := defaultMocks()
-		tr.findByUUIDFn = func(_ any, _ ...string) (*Tenant, error) { return &Tenant{TenantID: 1}, nil }
+		tr.idByUUIDFn = func(uuid.UUID) (int64, error) { return 1, nil }
 		ur.findByUUIDFn = func(_ any, _ ...string) (*User, error) { return userWithAccess(2, 1), nil }
 		ur.findByEmailFn = func(_ string) (*User, error) { return &User{}, nil }
 		_, mock, svc := fullUserSvcWithMock(t, ur, ui, urr, rr, tr, idp, cr)
@@ -364,7 +364,7 @@ func TestUserService_Create(t *testing.T) {
 
 	t.Run("Create user error", func(t *testing.T) {
 		ur, ui, urr, rr, tr, idp, cr := defaultMocks()
-		tr.findByUUIDFn = func(_ any, _ ...string) (*Tenant, error) { return &Tenant{TenantID: 1}, nil }
+		tr.idByUUIDFn = func(uuid.UUID) (int64, error) { return 1, nil }
 		ur.findByUUIDFn = func(_ any, _ ...string) (*User, error) { return userWithAccess(2, 1), nil }
 		ur.createFn = func(_ *User) (*User, error) { return nil, errors.New("create user err") }
 		_, mock, svc := fullUserSvcWithMock(t, ur, ui, urr, rr, tr, idp, cr)
@@ -377,7 +377,7 @@ func TestUserService_Create(t *testing.T) {
 
 	t.Run("FindDefaultByTenantID error", func(t *testing.T) {
 		ur, ui, urr, rr, tr, idp, cr := defaultMocks()
-		tr.findByUUIDFn = func(_ any, _ ...string) (*Tenant, error) { return &Tenant{TenantID: 1}, nil }
+		tr.idByUUIDFn = func(uuid.UUID) (int64, error) { return 1, nil }
 		ur.findByUUIDFn = func(_ any, _ ...string) (*User, error) { return userWithAccess(2, 1), nil }
 		cr.findDefaultByTenantIDFn = func(_ int64) (*Client, error) { return nil, errors.New("no client") }
 		_, mock, svc := fullUserSvcWithMock(t, ur, ui, urr, rr, tr, idp, cr)
@@ -390,7 +390,7 @@ func TestUserService_Create(t *testing.T) {
 
 	t.Run("Create identity error", func(t *testing.T) {
 		ur, ui, urr, rr, tr, idp, cr := defaultMocks()
-		tr.findByUUIDFn = func(_ any, _ ...string) (*Tenant, error) { return &Tenant{TenantID: 1}, nil }
+		tr.idByUUIDFn = func(uuid.UUID) (int64, error) { return 1, nil }
 		ur.findByUUIDFn = func(_ any, _ ...string) (*User, error) { return userWithAccess(2, 1), nil }
 		cr.findDefaultByTenantIDFn = func(_ int64) (*Client, error) { return &Client{ClientID: 1}, nil }
 		ui.createFn = func(_ *UserIdentity) (*UserIdentity, error) { return nil, errors.New("ident err") }
@@ -403,7 +403,7 @@ func TestUserService_Create(t *testing.T) {
 	})
 	t.Run("findDefaultRole error", func(t *testing.T) {
 		ur, ui, urr, rr, tr, idp, cr := defaultMocks()
-		tr.findByUUIDFn = func(_ any, _ ...string) (*Tenant, error) { return &Tenant{TenantID: 1}, nil }
+		tr.idByUUIDFn = func(uuid.UUID) (int64, error) { return 1, nil }
 		ur.findByUUIDFn = func(_ any, _ ...string) (*User, error) { return userWithAccess(2, 1), nil }
 		cr.findDefaultByTenantIDFn = func(_ int64) (*Client, error) { return &Client{ClientID: 1}, nil }
 		rr.findPaginatedFn = func(_ RoleRepositoryGetFilter) (*PaginationResult[Role], error) {
@@ -419,7 +419,7 @@ func TestUserService_Create(t *testing.T) {
 
 	t.Run("findDefaultRole fallback — no default or registered", func(t *testing.T) {
 		ur, ui, urr, rr, tr, idp, cr := defaultMocks()
-		tr.findByUUIDFn = func(_ any, _ ...string) (*Tenant, error) { return &Tenant{TenantID: 1}, nil }
+		tr.idByUUIDFn = func(uuid.UUID) (int64, error) { return 1, nil }
 		ur.findByUUIDFn = func(_ any, _ ...string) (*User, error) { return userWithAccess(2, 1), nil }
 		cr.findDefaultByTenantIDFn = func(_ int64) (*Client, error) { return &Client{ClientID: 1}, nil }
 		rr.findPaginatedFn = func(_ RoleRepositoryGetFilter) (*PaginationResult[Role], error) {
@@ -436,7 +436,7 @@ func TestUserService_Create(t *testing.T) {
 
 	t.Run("findDefaultRole fallback — FindByNameAndTenantID error", func(t *testing.T) {
 		ur, ui, urr, rr, tr, idp, cr := defaultMocks()
-		tr.findByUUIDFn = func(_ any, _ ...string) (*Tenant, error) { return &Tenant{TenantID: 1}, nil }
+		tr.idByUUIDFn = func(uuid.UUID) (int64, error) { return 1, nil }
 		ur.findByUUIDFn = func(_ any, _ ...string) (*User, error) { return userWithAccess(2, 1), nil }
 		cr.findDefaultByTenantIDFn = func(_ int64) (*Client, error) { return &Client{ClientID: 1}, nil }
 		rr.findPaginatedFn = func(_ RoleRepositoryGetFilter) (*PaginationResult[Role], error) {
@@ -453,7 +453,7 @@ func TestUserService_Create(t *testing.T) {
 
 	t.Run("password validation failure", func(t *testing.T) {
 		ur, ui, urr, rr, tr, idp, cr := defaultMocks()
-		tr.findByUUIDFn = func(_ any, _ ...string) (*Tenant, error) { return &Tenant{TenantID: 1}, nil }
+		tr.idByUUIDFn = func(uuid.UUID) (int64, error) { return 1, nil }
 		ur.findByUUIDFn = func(_ any, _ ...string) (*User, error) { return userWithAccess(2, 1), nil }
 		_, mock, svc := fullUserSvcWithMock(t, ur, ui, urr, rr, tr, idp, cr)
 		mock.ExpectBegin()
@@ -470,7 +470,7 @@ func TestUserService_Create(t *testing.T) {
 		}
 		t.Cleanup(func() { userHashPasswordWithPolicy = original })
 		ur, ui, urr, rr, tr, idp, cr := defaultMocks()
-		tr.findByUUIDFn = func(_ any, _ ...string) (*Tenant, error) { return &Tenant{TenantID: 1}, nil }
+		tr.idByUUIDFn = func(uuid.UUID) (int64, error) { return 1, nil }
 		ur.findByUUIDFn = func(_ any, _ ...string) (*User, error) { return userWithAccess(2, 1), nil }
 		_, mock, svc := fullUserSvcWithMock(t, ur, ui, urr, rr, tr, idp, cr)
 		mock.ExpectBegin()
@@ -484,7 +484,7 @@ func TestUserService_Create(t *testing.T) {
 
 	t.Run("Create user role error", func(t *testing.T) {
 		ur, ui, urr, rr, tr, idp, cr := defaultMocks()
-		tr.findByUUIDFn = func(_ any, _ ...string) (*Tenant, error) { return &Tenant{TenantID: 1}, nil }
+		tr.idByUUIDFn = func(uuid.UUID) (int64, error) { return 1, nil }
 		ur.findByUUIDFn = func(_ any, _ ...string) (*User, error) { return userWithAccess(2, 1), nil }
 		cr.findDefaultByTenantIDFn = func(_ int64) (*Client, error) { return &Client{ClientID: 1}, nil }
 		rr.findPaginatedFn = func(_ RoleRepositoryGetFilter) (*PaginationResult[Role], error) {
@@ -501,7 +501,7 @@ func TestUserService_Create(t *testing.T) {
 
 	t.Run("final fetch error", func(t *testing.T) {
 		ur, ui, urr, rr, tr, idp, cr := defaultMocks()
-		tr.findByUUIDFn = func(_ any, _ ...string) (*Tenant, error) { return &Tenant{TenantID: 1}, nil }
+		tr.idByUUIDFn = func(uuid.UUID) (int64, error) { return 1, nil }
 		callCount := 0
 		ur.findByUUIDFn = func(_ any, _ ...string) (*User, error) {
 			callCount++
@@ -524,7 +524,7 @@ func TestUserService_Create(t *testing.T) {
 
 	t.Run("success with email and phone", func(t *testing.T) {
 		ur, ui, urr, rr, tr, idp, cr := defaultMocks()
-		tr.findByUUIDFn = func(_ any, _ ...string) (*Tenant, error) { return &Tenant{TenantID: 1}, nil }
+		tr.idByUUIDFn = func(uuid.UUID) (int64, error) { return 1, nil }
 		phone := "555"
 		var createdUser *User
 		callCount := 0
@@ -559,7 +559,7 @@ func TestUserService_Create(t *testing.T) {
 
 	t.Run("findDefaultRole — fallback to registered role success", func(t *testing.T) {
 		ur, ui, urr, rr, tr, idp, cr := defaultMocks()
-		tr.findByUUIDFn = func(_ any, _ ...string) (*Tenant, error) { return &Tenant{TenantID: 1}, nil }
+		tr.idByUUIDFn = func(uuid.UUID) (int64, error) { return 1, nil }
 		callCount := 0
 		ur.findByUUIDFn = func(_ any, _ ...string) (*User, error) {
 			callCount++

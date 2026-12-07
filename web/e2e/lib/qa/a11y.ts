@@ -17,11 +17,12 @@ export interface A11yOptions {
   reason?: string
 }
 
-/** Scans the page and fails with one line per violation; the full axe result is attached. */
-export async function expectAccessible(page: Page, label: string, opts: A11yOptions = {}): Promise<void> {
-  if (opts.disableRules?.length && !opts.reason) throw new Error('disableRules needs a reason naming the ticket')
-  // A dialog or menu fading in has partial opacity, which axe reads as low
-  // contrast: scan once every finite animation has finished.
+/**
+ * Resolves once every finite CSS/Web animation on the page has finished: a
+ * dialog's enter and a menu's exit transition, and the focus hand-offs that
+ * run when they end. Spinners (infinite) are ignored.
+ */
+export async function settleAnimations(page: Page): Promise<void> {
   await page.evaluate(() =>
     Promise.all(
       document
@@ -30,6 +31,14 @@ export async function expectAccessible(page: Page, label: string, opts: A11yOpti
         .map((a) => a.finished.catch(() => undefined)),
     ),
   )
+}
+
+/** Scans the page and fails with one line per violation; the full axe result is attached. */
+export async function expectAccessible(page: Page, label: string, opts: A11yOptions = {}): Promise<void> {
+  if (opts.disableRules?.length && !opts.reason) throw new Error('disableRules needs a reason naming the ticket')
+  // A dialog or menu fading in has partial opacity, which axe reads as low
+  // contrast: scan once every finite animation has finished.
+  await settleAnimations(page)
   let builder = new AxeBuilder({ page }).withTags(WCAG_TAGS)
   if (opts.include) builder = builder.include(opts.include)
   for (const selector of opts.exclude ?? []) builder = builder.exclude(selector)

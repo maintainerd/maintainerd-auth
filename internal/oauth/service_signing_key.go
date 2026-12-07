@@ -17,6 +17,7 @@ import (
 
 	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	jwtplatform "github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
@@ -49,6 +50,11 @@ type KeyRotationService interface {
 	// SyncKeys makes this process's key set equal the shared active rows, so a
 	// change made on another replica takes effect here.
 	SyncKeys(ctx context.Context) error
+
+	// RotateIfDue takes one step of scheduled rotation (PLT-039): publish the
+	// next key once the signer is period old, make it sign once relying
+	// parties have had time to fetch it. Only one replica acts at a time.
+	RotateIfDue(ctx context.Context, period time.Duration) error
 }
 
 // SigningKeyResponseDTO is the operator-facing view of a signing key. It
@@ -146,7 +152,7 @@ func (s *keyRotationService) Rotate(ctx context.Context) error {
 
 	if s.db == nil {
 		span.SetStatus(codes.Error, "no database handle")
-		return apperror.NewInternal("signing key rotation is not available", errors.New("no database handle"))
+		return apperror.NewInternal("signing key rotation is not available", errNoKeyDatabase)
 	}
 	previous := jwtplatform.ActiveKID()
 	if err := rotateGlobalSigningKey(ctx, s.repo); err != nil {
@@ -164,13 +170,7 @@ func (s *keyRotationService) Retire(ctx context.Context, kid string) error {
 	ctx, span := tracer.Start(ctx, "signing_keys.retire")
 	defer span.End()
 
-	if err := s.guardNotLastActiveKey(ctx, kid); err != nil {
-		span.SetStatus(codes.Error, err.Error())
-		return err
-	}
-	// Retiring the signer would unpublish the key of tokens minted a second ago.
-	if kid == jwtplatform.ActiveKID() {
-		err := apperror.NewConflict("refusing to retire the key that is signing tokens; rotate first")
+	if err := s.guardRetire(ctx, kid); err != nil {
 		span.SetStatus(codes.Error, err.Error())
 		return err
 	}
@@ -232,23 +232,66 @@ func (s *keyRotationService) MarkCompromised(ctx context.Context, kid string) er
 	return nil
 }
 
-// guardNotLastActiveKey refuses to retire the only remaining active key.
-// Retiring it would empty the published key set while tokens are still being
-// issued, so every verification — internal and external — would start failing.
-func (s *keyRotationService) guardNotLastActiveKey(ctx context.Context, kid string) error {
+// guardRetire refuses a retire that would break live tokens:
+//   - the only remaining active key: the published key set would be empty
+//     while tokens are still being issued;
+//   - the signer: tokens minted a second ago would stop verifying;
+//   - a key that stopped signing too recently: tokens it signed may still be
+//     valid until retireNotBefore (PLT-039). MarkCompromised is the path for
+//     a key that must go at once.
+func (s *keyRotationService) guardRetire(ctx context.Context, kid string) error {
 	keys, err := s.repo.FindActiveByTenantID(ctx, 0)
 	if err != nil {
 		return apperror.NewInternal("list active signing keys", err)
 	}
-	remaining := 0
-	for _, k := range keys {
-		if k.KID != kid {
-			remaining++
-		}
-	}
-	if remaining == 0 {
+	if len(keys) == 0 || (len(keys) == 1 && keys[0].KID == kid) {
 		return apperror.NewConflict("refusing to retire the last active signing key; rotate first")
 	}
+	if kid == jwtplatform.ActiveKID() {
+		return apperror.NewConflict("refusing to retire the key that is signing tokens; rotate first")
+	}
+	for i := 1; i < len(keys); i++ { // newest first: keys[i] stopped signing when keys[i-1] started
+		if keys[i].KID != kid {
+			continue
+		}
+		if until := retireNotBefore(keys[i-1].CreatedAt); time.Now().Before(until) {
+			return apperror.NewConflict(fmt.Sprintf(
+				"refusing to retire a key whose tokens may still be valid; it can be retired from %s, or marked compromised to remove it now",
+				until.UTC().Format(time.RFC3339)))
+		}
+	}
+	return nil
+}
+
+func (s *keyRotationService) RotateIfDue(ctx context.Context, period time.Duration) error {
+	ctx, span := tracer.Start(ctx, "signing_keys.rotate_if_due")
+	defer span.End()
+
+	if s.db == nil {
+		span.SetStatus(codes.Error, "no database handle")
+		return apperror.NewInternal("scheduled signing key rotation is not available", errNoKeyDatabase)
+	}
+	var kid string
+	var stepErr error
+	now := time.Now()
+	if _, err := database.RunExclusive(ctx, s.db, signingKeyRotationLockKey, func() {
+		kid, stepErr = rotateIfDue(ctx, s.repo, period, now)
+	}); err != nil {
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "rotation lock failed")
+		return apperror.NewInternal("take the signing key rotation lock", err)
+	}
+	if kid != "" { // a system action: no operator in ctx, so no tenant
+		s.record(ctx, "scheduled_rotate", kid, map[string]any{
+			"kid": kid, "signs_from": now.Add(signingKeyPublishLead).UTC().Format(time.RFC3339),
+		}, stepErr)
+	}
+	if stepErr != nil {
+		span.RecordError(stepErr)
+		span.SetStatus(codes.Error, "scheduled rotation failed")
+		return apperror.NewInternal("scheduled signing key rotation", stepErr)
+	}
+	span.SetStatus(codes.Ok, "")
 	return nil
 }
 
@@ -291,15 +334,17 @@ func (s *keyRotationService) GetActiveSigningKey(ctx context.Context, tenantID i
 		span.SetStatus(codes.Error, "get active signing key failed")
 		return nil, err
 	}
-	if len(keys) == 0 {
-		err := fmt.Errorf("no active signing key for tenant %d", tenantID)
-		span.RecordError(err)
-		span.SetStatus(codes.Error, err.Error())
-		return nil, err
+	now := time.Now()
+	for i := range keys { // newest first; a key published ahead does not sign yet
+		if !keys[i].CreatedAt.After(now) {
+			span.SetStatus(codes.Ok, "")
+			return &keys[i], nil
+		}
 	}
-
-	span.SetStatus(codes.Ok, "")
-	return &keys[0], nil
+	err = fmt.Errorf("no active signing key for tenant %d", tenantID)
+	span.RecordError(err)
+	span.SetStatus(codes.Error, err.Error())
+	return nil, err
 }
 
 // pemToJWK converts a PEM-encoded RSA public key into a JWKKeyDTO.

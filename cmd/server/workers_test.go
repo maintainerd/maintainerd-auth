@@ -33,6 +33,8 @@ func stubWorkers(t *testing.T) {
 	origHistory := startHistoryRetention
 	origPartition := startPartitionManager
 	origKeySync := startSigningKeySync
+	origKeyRotation := startSigningKeyRotation
+	origKeyRotationDays := config.SigningKeyRotationDays
 	origSecretRefresh := startSecretRefreshRunner
 	origCleanup := startCleanupRunner
 	origErasure := startDataErasureWorker
@@ -44,6 +46,8 @@ func stubWorkers(t *testing.T) {
 		startHistoryRetention = origHistory
 		startPartitionManager = origPartition
 		startSigningKeySync = origKeySync
+		startSigningKeyRotation = origKeyRotation
+		config.SigningKeyRotationDays = origKeyRotationDays
 		startSecretRefreshRunner = origSecretRefresh
 		startCleanupRunner = origCleanup
 		startDataErasureWorker = origErasure
@@ -58,6 +62,7 @@ func stubWorkers(t *testing.T) {
 	startHistoryRetention = func(ctx context.Context, _ *gorm.DB, _ time.Duration) { <-ctx.Done() }
 	startPartitionManager = func(ctx context.Context, _ authevent.PartitionEnsurer, _ time.Duration) { <-ctx.Done() }
 	startSigningKeySync = func(ctx context.Context, _ oauth.SigningKeySyncer, _ time.Duration) { <-ctx.Done() }
+	startSigningKeyRotation = func(ctx context.Context, _ oauth.SigningKeyScheduler, _, _ time.Duration) { <-ctx.Done() }
 	startSecretRefreshRunner = func(ctx context.Context, _ time.Duration) { <-ctx.Done() }
 	startCleanupRunner = func(ctx context.Context, _ oauth.CleanupLock, _ time.Duration, _ []database.ExpiredRowPurge) {
 		<-ctx.Done()
@@ -108,6 +113,27 @@ func TestStartBackgroundWorkers_StartsSecurityRunners(t *testing.T) {
 	assert.Equal(t, 7*time.Second, seen["secret_refresh"])
 }
 
+// PLT-039: the scheduled-rotation worker gets SIGNING_KEY_ROTATION_DAYS as a
+// period; zero (the default) is how it knows to stay off.
+func TestStartBackgroundWorkers_ScheduledKeyRotation(t *testing.T) {
+	for _, days := range []int{0, 30} {
+		stubWorkers(t)
+		config.SigningKeyRotationDays = days
+		periods := make(chan [2]time.Duration, 1)
+		startSigningKeyRotation = func(ctx context.Context, _ oauth.SigningKeyScheduler, period, interval time.Duration) {
+			periods <- [2]time.Duration{period, interval}
+			<-ctx.Done()
+		}
+
+		ctx, cancel := context.WithCancel(context.Background())
+		wait := startBackgroundWorkers(ctx, testApp())
+		cancel()
+		wait()
+
+		assert.Equal(t, [2]time.Duration{time.Duration(days) * 24 * time.Hour, oauth.SigningKeyRotationCheckInterval}, <-periods)
+	}
+}
+
 // A non-positive secret refresh period falls back to five minutes.
 func TestStartBackgroundWorkers_UsesDefaultSecurityRunnerPeriods(t *testing.T) {
 	stubWorkers(t)
@@ -150,6 +176,7 @@ func TestStartBackgroundWorkers_WaitBlocksUntilEveryWorkerReturns(t *testing.T) 
 	startHistoryRetention = func(ctx context.Context, _ *gorm.DB, _ time.Duration) { slowStop(ctx) }
 	startPartitionManager = func(ctx context.Context, _ authevent.PartitionEnsurer, _ time.Duration) { slowStop(ctx) }
 	startSigningKeySync = func(ctx context.Context, _ oauth.SigningKeySyncer, _ time.Duration) { slowStop(ctx) }
+	startSigningKeyRotation = func(ctx context.Context, _ oauth.SigningKeyScheduler, _, _ time.Duration) { slowStop(ctx) }
 	startSecretRefreshRunner = func(ctx context.Context, _ time.Duration) { slowStop(ctx) }
 	startCleanupRunner = func(ctx context.Context, _ oauth.CleanupLock, _ time.Duration, _ []database.ExpiredRowPurge) {
 		slowStop(ctx)
@@ -161,7 +188,7 @@ func TestStartBackgroundWorkers_WaitBlocksUntilEveryWorkerReturns(t *testing.T) 
 	cancel()
 	wait()
 
-	assert.Equal(t, int32(8), stopped.Load(), "wait returned before every worker stopped")
+	assert.Equal(t, int32(9), stopped.Load(), "wait returned before every worker stopped")
 }
 
 // A worker that ignores cancellation cannot hold shutdown forever.

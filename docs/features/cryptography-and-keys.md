@@ -50,13 +50,14 @@ The `iss` value is **`APP_PUBLIC_HOSTNAME`**, validated and normalized once at c
 
 `JWT_PRIVATE_KEY`/`JWT_PUBLIC_KEY` are required (`config.Init` fails without them). The `signing_keys` table is the one key set all replicas share (`internal/oauth/startup_signing_key.go`):
 
-- **Boot** (`InitSigningKeys`): the env key is registered as a row holding only its public key (`key_encryption_key_id = 'env'`; the private key stays in the environment). Startup fails if `JWT_KEY_ID` already names a different key. Then every active global row is loaded: the **newest row whose private key is available signs**, every other active row verifies only.
+- **Boot** (`InitSigningKeys`): the env key is registered as a row holding only its public key (`key_encryption_key_id = 'env'`; the private key stays in the environment). Startup fails if `JWT_KEY_ID` already names a different key. Then every active global row is loaded: the **newest row whose `created_at` has passed and whose private key is available signs**, every other active row verifies only. A `created_at` is when a key starts signing; a row dated ahead is a key published early by scheduled rotation.
 - **Sync**: every replica reloads the set every minute (`StartSigningKeySync`), right after a local rotate/retire/compromise, and (at most every 5 s) when a token carries a `kid` it does not hold. A key whose row stops being `active` stops signing and verifying on every replica within a minute.
-- **Rotate** (`POST /oauth/signing-keys/rotate`, `rotateGlobalSigningKey` via the key rotation service): generate RSA-2048 → persist as a new `active` row (private key AES-256-GCM encrypted with `APP_ENCRYPTION_KEY`) → reload, so it signs **only after commit**. Previous keys keep verifying and stay in JWKS. A key is retired once it has been **superseded** (stopped signing) for longer than `RefreshTokenTTL` (7 days); a key stops signing when the next newer key is created, so this needs no extra column.
-- **Retire** (`…/{kid}/retire`): refused for the last active key and for the key that is signing; otherwise the row is retired and leaves JWKS and the verifier.
+- **Rotate** (`POST /oauth/signing-keys/rotate`, `rotateGlobalSigningKey` via the key rotation service): generate RSA-2048 → persist as a new `active` row (private key AES-256-GCM encrypted with `APP_ENCRYPTION_KEY`) → reload, so it signs **only after commit**. Previous keys keep verifying and stay in JWKS. A key is retired once it has been **superseded** (stopped signing) for longer than `RefreshTokenTTL` (7 days) plus a minute of clock skew; a key stops signing when the next newer key's `created_at` passes, so this needs no extra column.
+- **Scheduled rotation** (`SIGNING_KEY_ROTATION_DAYS`, off by default; `StartSigningKeyRotation`, `rotateIfDue`, PLT-039): every 10 minutes the replica holding an advisory lock checks whether the signer has signed for the period. If so it stores the next key as an `active` row dated `signingKeyPublishLead` (1 h 1 min) ahead: JWKS publishes it at once, and every replica makes it the signer when that time passes, so relying parties that cache JWKS for an hour hold it before the first token it signs. Superseded keys are retired as on a manual rotation. Each rotation is audited as `signing_key.scheduled_rotate`.
+- **Retire** (`…/{kid}/retire`): refused for the last active key, for the key that is signing, and for a key that stopped signing less than `RefreshTokenTTL` plus one minute of clock skew ago (`retireNotBefore`), since its tokens may still be valid; otherwise the row is retired and leaves JWKS and the verifier. Compromise is the path for a key that must go at once.
 - **Compromise** (`…/{kid}/compromise`): the row is marked compromised (no last-key guard), and if it was signing a fresh key is rotated in. It leaves JWKS at once and stops verifying on every replica within a minute.
 
-Nothing rotates on a timer. To replace the env key, set a new key **and a new `JWT_KEY_ID`** and redeploy; it becomes the newest row and signs.
+Without `SIGNING_KEY_ROTATION_DAYS`, nothing rotates on a timer. To replace the env key, set a new key **and a new `JWT_KEY_ID`** and redeploy; it becomes the newest row and signs.
 
 ### JWKS publication
 
@@ -93,6 +94,7 @@ Nothing rotates on a timer. To replace the env key, set a new key **and a new `J
 | DB signing-key model / migration | `internal/oauth/model_signing_key.go`, `migration/073_create_signing_keys_table.go` |
 | Env key registration, key-set sync, rotate | `internal/oauth/startup_signing_key.go` (`InitSigningKeys`, `StartSigningKeySync`, `rotateGlobalSigningKey`) |
 | Retire / compromise | `internal/oauth/service_signing_key.go` |
+| Scheduled rotation | `internal/oauth/signing_key_schedule.go`, `cmd/server/workers.go` |
 | JWKS endpoint (active rows; memory only if the DB fails) | `internal/oauth/handler_discovery.go` |
 | PKCE S256 / hashing / PKCE-gen | `internal/platform/crypto/pkce.go` |
 | CSPRNG identifiers / random strings / OTP | `internal/platform/crypto/rand.go`, `otp.go` |

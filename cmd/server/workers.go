@@ -23,6 +23,7 @@ var (
 	startHistoryRetention      = auditlog.StartHistoryRetentionRunner
 	startPartitionManager      = authevent.StartPartitionManager
 	startSigningKeySync        = oauth.StartSigningKeySync
+	startSigningKeyRotation    = oauth.StartSigningKeyRotation
 	startSecretRefreshRunner   = runner.StartSecretRefreshRunner
 	startCleanupRunner         = oauth.StartCleanupRunner
 	startDataErasureWorker     = user.StartDataErasureWorker
@@ -49,9 +50,9 @@ func startBackgroundWorkers(ctx context.Context, application *app.App) (wait fun
 	// Read the start hooks here, not inside the goroutines: a worker that has not
 	// started yet must not race whoever swaps a hook back (tests do), since wait
 	// may give up on a stuck worker without a happens-before edge.
-	retention, tenantRetention, history, cleanup, erasure, partitions, keySync, secretRefresh :=
+	retention, tenantRetention, history, cleanup, erasure, partitions, keySync, secretRefresh, keyRotation :=
 		startRetentionRunner, startTenantRetentionRunner, startHistoryRetention, startCleanupRunner,
-		startDataErasureWorker, startPartitionManager, startSigningKeySync, startSecretRefreshRunner
+		startDataErasureWorker, startPartitionManager, startSigningKeySync, startSecretRefreshRunner, startSigningKeyRotation
 
 	// Event outbox relay, webhook retrier, event retention and the write-gate
 	// cache refresh, built idle by app.NewApp.
@@ -87,9 +88,17 @@ func startBackgroundWorkers(ctx context.Context, application *app.App) (wait fun
 	run(func() { partitions(ctx, application.AuthEventPartitions, 24*time.Hour) })
 
 	// Every replica reloads the shared signing-key set, so a key rotated, retired
-	// or marked compromised on one replica takes effect on all of them. Rotation
-	// itself is manual (POST /oauth/signing-keys/rotate); nothing rotates on a timer.
+	// or marked compromised on one replica takes effect on all of them.
 	run(func() { keySync(ctx, application.KeyRotationService, oauth.SigningKeySyncInterval) })
+
+	// Scheduled rotation (PLT-039) returns at once unless
+	// SIGNING_KEY_ROTATION_DAYS is set; every replica runs it, and the rotation
+	// lock lets one act. Manual rotation (POST /oauth/signing-keys/rotate)
+	// works either way.
+	rotationPeriod := time.Duration(config.SigningKeyRotationDays) * 24 * time.Hour
+	run(func() {
+		keyRotation(ctx, application.KeyRotationService, rotationPeriod, oauth.SigningKeyRotationCheckInterval)
+	})
 
 	secretRefreshPeriod := time.Duration(config.SecretRefreshPeriodSeconds) * time.Second
 	if secretRefreshPeriod <= 0 {

@@ -25,7 +25,7 @@ func (s *mfaService) EnrollEmailOTP(ctx context.Context, userID int64, emailAddr
 		return apperror.NewValidation("email is required")
 	}
 
-	if !methodAllowed(secpolicy.LoadMFAPolicy(ctx, s.secSettingRepo, mfaUserTenantID(ctx, s.db, userID)), "email_otp") {
+	if !methodAllowed(secpolicy.LoadMFAPolicy(ctx, s.secSettingRepo, mfaUserTenantID(ctx, s.users, userID)), "email_otp") {
 		return apperror.NewForbidden("Email OTP MFA is not permitted by tenant policy")
 	}
 
@@ -55,7 +55,7 @@ func (s *mfaService) EnrollEmailOTP(ctx context.Context, userID int64, emailAddr
 		return apperror.NewInternal("failed to store email OTP", err)
 	}
 
-	tenantID := mfaUserTenantID(ctx, s.db, userID)
+	tenantID := mfaUserTenantID(ctx, s.users, userID)
 	data := struct {
 		OTP     string
 		LogoURL string
@@ -134,8 +134,8 @@ func (s *mfaService) VerifyEmailOTP(ctx context.Context, userID int64, emailAddr
 	}
 
 	s.ensureMFAFlag(ctx, userID)
-	logMFAChange(ctx, s.authEventService, s.db, userID, authevent.AuthEventTypeMFAEnrolled, authevent.AuthEventSeverityInfo, "Email OTP enrollment completed")
-	notifyMFAChange(ctx, s.db, s.emailTemplates, s.userRepo, userID, email.NoticeMFAEnabled)
+	logMFAChange(ctx, s.authEventService, s.users, userID, authevent.AuthEventTypeMFAEnrolled, authevent.AuthEventSeverityInfo, "Email OTP enrollment completed")
+	notifyMFAChange(ctx, s.db, s.emailTemplates, s.users, userID, email.NoticeMFAEnabled)
 
 	span.SetStatus(codes.Ok, "")
 	return nil
@@ -145,8 +145,8 @@ func (s *mfaService) DisableEmailOTP(ctx context.Context, userID int64) error {
 	if err := s.emailOTPRepo.DeleteByUserID(ctx, userID); err != nil {
 		return apperror.NewInternal("failed to disable email OTP MFA", err)
 	}
-	logMFAChange(ctx, s.authEventService, s.db, userID, authevent.AuthEventTypeMFARemoved, authevent.AuthEventSeverityWarn, "Email OTP MFA disabled by user")
-	notifyMFAChange(ctx, s.db, s.emailTemplates, s.userRepo, userID, email.NoticeMFARemoved)
+	logMFAChange(ctx, s.authEventService, s.users, userID, authevent.AuthEventTypeMFARemoved, authevent.AuthEventSeverityWarn, "Email OTP MFA disabled by user")
+	notifyMFAChange(ctx, s.db, s.emailTemplates, s.users, userID, email.NoticeMFARemoved)
 	return s.SyncMFAState(ctx, userID)
 }
 

@@ -7,7 +7,6 @@ import (
 	"testing"
 	"time"
 
-	sqlmock "github.com/DATA-DOG/go-sqlmock"
 	"github.com/go-webauthn/webauthn/protocol"
 	jwtlib "github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
@@ -15,11 +14,13 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/authevent"
 	"github.com/maintainerd/maintainerd-auth/internal/notifier"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/clock"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/email"
 	authjwt "github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/secpolicy"
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"github.com/pquerna/otp"
 	"github.com/pquerna/otp/totp"
 	"github.com/stretchr/testify/assert"
@@ -125,7 +126,7 @@ func TestMFAService_GetMFAStatus(t *testing.T) {
 
 	tests := []struct {
 		name       string
-		user       *User
+		user       *shared.UserAccount
 		userErr    error
 		codes      []UserMFABackupCode
 		creds      []UserMFAWebAuthnCredential
@@ -135,7 +136,7 @@ func TestMFAService_GetMFAStatus(t *testing.T) {
 	}{
 		{
 			name:  "success maps factors and timestamps",
-			user:  &User{UserID: 42, IsTOTPEnabled: true, IsWebAuthnEnabled: true, FirstMFAEnrolledAt: &enabledAt},
+			user:  &shared.UserAccount{UserID: 42, IsTOTPEnabled: true, IsWebAuthnEnabled: true, FirstMFAEnrolledAt: &enabledAt},
 			codes: []UserMFABackupCode{{BackupCodeID: 1, CodeHash: bcryptHash(t, "aaa")}, {BackupCodeID: 2, CodeHash: bcryptHash(t, "bbb")}},
 			creds: []UserMFAWebAuthnCredential{{
 				CredentialUUID: credUUID,
@@ -158,13 +159,13 @@ func TestMFAService_GetMFAStatus(t *testing.T) {
 		},
 		{name: "missing user", user: nil, wantErr: "user not found"},
 		{name: "user repo error", userErr: errors.New("db down"), wantErr: "user not found"},
-		{name: "credential repo error", user: &User{UserID: 42}, credsErr: errors.New("db down"), wantErr: "credential lookup failed"},
+		{name: "credential repo error", user: &shared.UserAccount{UserID: 42}, credsErr: errors.New("db down"), wantErr: "credential lookup failed"},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			svc := &mfaService{
-				userRepo:            &mockUserRepo{findByID: tt.user, findByIDErr: tt.userErr},
+				users:               &mockUserAccounts{findByID: tt.user, findByIDErr: tt.userErr},
 				mfaBackupCodeRepo:   &mockMFABackupCodeRepo{findUnused: tt.codes},
 				mfaWebAuthnCredRepo: &mockMFAWebAuthnCredentialRepo{findByUserID: tt.creds, findByUserIDErr: tt.credsErr},
 				mfaPhoneRepo:        &mockMFAPhoneRepo{}, emailOTPRepo: &mockMFAEmailRepo{},
@@ -265,7 +266,7 @@ func TestMFAService_IsMFARequired(t *testing.T) {
 func TestMFAService_UserHasMFA(t *testing.T) {
 	tests := []struct {
 		name     string
-		user     *User
+		user     *shared.UserAccount
 		userErr  error
 		phone    *UserMFAPhone
 		phoneErr error
@@ -274,32 +275,32 @@ func TestMFAService_UserHasMFA(t *testing.T) {
 		want     bool
 		wantErr  bool
 	}{
-		{name: "totp enabled", user: &User{IsTOTPEnabled: true}, want: true},
-		{name: "webauthn enabled", user: &User{IsWebAuthnEnabled: true}, want: true},
+		{name: "totp enabled", user: &shared.UserAccount{IsTOTPEnabled: true}, want: true},
+		{name: "webauthn enabled", user: &shared.UserAccount{IsWebAuthnEnabled: true}, want: true},
 		// INVERTED. These two used to report "no MFA" — the check only read the
 		// users.is_totp_enabled / is_webauthn_enabled columns. The enrollment gate
 		// reads a "no" as permission to bootstrap a first factor without a
 		// step-up, so an SMS-only or email-OTP-only account was a free
 		// second-factor enrollment for a hijacked acr=1 session.
-		{name: "verified sms phone counts as MFA", user: &User{}, phone: &UserMFAPhone{IsVerified: true}, want: true},
-		{name: "verified email OTP counts as MFA", user: &User{}, email: &UserMFAEmail{IsVerified: true}, want: true},
-		{name: "unverified sms phone is not MFA", user: &User{}, phone: &UserMFAPhone{}, want: false},
-		{name: "unverified email OTP is not MFA", user: &User{}, email: &UserMFAEmail{}, want: false},
-		{name: "no factors", user: &User{}, want: false},
+		{name: "verified sms phone counts as MFA", user: &shared.UserAccount{}, phone: &UserMFAPhone{IsVerified: true}, want: true},
+		{name: "verified email OTP counts as MFA", user: &shared.UserAccount{}, email: &UserMFAEmail{IsVerified: true}, want: true},
+		{name: "unverified sms phone is not MFA", user: &shared.UserAccount{}, phone: &UserMFAPhone{}, want: false},
+		{name: "unverified email OTP is not MFA", user: &shared.UserAccount{}, email: &UserMFAEmail{}, want: false},
+		{name: "no factors", user: &shared.UserAccount{}, want: false},
 		// INVERTED. These three used to return (false, nil) — indistinguishable
 		// from a genuinely unprotected account, so a database blip read as "this
 		// user has no MFA" and opened the enrollment gate. A security decision on
 		// unreadable state must fail CLOSED, which here means surfacing the error.
 		{name: "missing user errors rather than reporting no MFA", user: nil, wantErr: true},
 		{name: "user lookup error fails closed", userErr: errors.New("db down"), wantErr: true},
-		{name: "phone lookup error fails closed", user: &User{}, phoneErr: errors.New("db down"), wantErr: true},
-		{name: "email lookup error fails closed", user: &User{}, emailErr: errors.New("db down"), wantErr: true},
+		{name: "phone lookup error fails closed", user: &shared.UserAccount{}, phoneErr: errors.New("db down"), wantErr: true},
+		{name: "email lookup error fails closed", user: &shared.UserAccount{}, emailErr: errors.New("db down"), wantErr: true},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			svc := &mfaService{
-				userRepo:     &mockUserRepo{findByID: tt.user, findByIDErr: tt.userErr},
+				users:        &mockUserAccounts{findByID: tt.user, findByIDErr: tt.userErr},
 				mfaPhoneRepo: &mockMFAPhoneRepo{findByUserID: tt.phone, findByUserIDErr: tt.phoneErr},
 				emailOTPRepo: &mockMFAEmailRepo{findByUserID: tt.email, findByUserIDErr: tt.emailErr},
 			}
@@ -323,10 +324,10 @@ func TestMFAService_SensitiveActionStepUpRequired(t *testing.T) {
 			MFAConfig: datatypes.JSON([]byte(cfg)),
 		}}
 	}
-	newSvc := func(repo *mockSecuritySettingRepo, user *User, userErr error) *mfaService {
+	newSvc := func(repo *mockSecuritySettingRepo, user *shared.UserAccount, userErr error) *mfaService {
 		return &mfaService{
 			secSettingRepo:      repo,
-			userRepo:            &mockUserRepo{findByID: user, findByIDErr: userErr},
+			users:               &mockUserAccounts{findByID: user, findByIDErr: userErr},
 			mfaBackupCodeRepo:   &mockMFABackupCodeRepo{},
 			mfaWebAuthnCredRepo: &mockMFAWebAuthnCredentialRepo{},
 			mfaPhoneRepo:        &mockMFAPhoneRepo{},
@@ -335,7 +336,7 @@ func TestMFAService_SensitiveActionStepUpRequired(t *testing.T) {
 	}
 
 	t.Run("policy off is not required", func(t *testing.T) {
-		svc := newSvc(settingWith(`{"require_mfa_for_sensitive_actions":false}`), &User{UserID: mfaTestUserID, IsTOTPEnabled: true}, nil)
+		svc := newSvc(settingWith(`{"require_mfa_for_sensitive_actions":false}`), &shared.UserAccount{UserID: mfaTestUserID, IsTOTPEnabled: true}, nil)
 
 		required, err := svc.SensitiveActionStepUpRequired(t.Context(), mfaTestUserID)
 
@@ -344,7 +345,7 @@ func TestMFAService_SensitiveActionStepUpRequired(t *testing.T) {
 	})
 
 	t.Run("policy on with an enrolled factor is required", func(t *testing.T) {
-		svc := newSvc(settingWith(`{"require_mfa_for_sensitive_actions":true}`), &User{UserID: mfaTestUserID, IsTOTPEnabled: true}, nil)
+		svc := newSvc(settingWith(`{"require_mfa_for_sensitive_actions":true}`), &shared.UserAccount{UserID: mfaTestUserID, IsTOTPEnabled: true}, nil)
 
 		required, err := svc.SensitiveActionStepUpRequired(t.Context(), mfaTestUserID)
 
@@ -353,7 +354,7 @@ func TestMFAService_SensitiveActionStepUpRequired(t *testing.T) {
 	})
 
 	t.Run("policy on with no enrolled factor is not required", func(t *testing.T) {
-		svc := newSvc(settingWith(`{"require_mfa_for_sensitive_actions":true}`), &User{UserID: mfaTestUserID}, nil)
+		svc := newSvc(settingWith(`{"require_mfa_for_sensitive_actions":true}`), &shared.UserAccount{UserID: mfaTestUserID}, nil)
 
 		required, err := svc.SensitiveActionStepUpRequired(t.Context(), mfaTestUserID)
 
@@ -378,7 +379,7 @@ func TestMFAService_SensitiveActionStepUpRequired(t *testing.T) {
 
 func TestNewMFAService(t *testing.T) {
 	db, _ := newMockGormDB(t)
-	svc, err := NewMFAService(MFAServiceDeps{DB: db, UserRepo: &mockUserRepo{}, TOTPRepo: &mockMFATOTPSecretRepo{}, WebAuthnCredRepo: &mockMFAWebAuthnCredentialRepo{}, WebAuthn: &mockWebAuthnService{}, BackupCodeRepo: &mockMFABackupCodeRepo{}, PhoneRepo: &mockMFAPhoneRepo{}, EmailOTPRepo: &mockMFAEmailRepo{}, SMSOTPRepo: &mockSMSOtpRepo{}, SecuritySettingRepo: &mockSecuritySettingRepo{}, AuthEvents: &mockAuthEventService{}, Minter: authjwt.Minter{}, Audit: discardRecorder(t)})
+	svc, err := NewMFAService(MFAServiceDeps{DB: db, Users: &mockUserAccounts{}, TOTPRepo: &mockMFATOTPSecretRepo{}, WebAuthnCredRepo: &mockMFAWebAuthnCredentialRepo{}, WebAuthn: &mockWebAuthnService{}, BackupCodeRepo: &mockMFABackupCodeRepo{}, PhoneRepo: &mockMFAPhoneRepo{}, EmailOTPRepo: &mockMFAEmailRepo{}, SMSOTPRepo: &mockSMSOtpRepo{}, SecuritySettingRepo: &mockSecuritySettingRepo{}, AuthEvents: &mockAuthEventService{}, Minter: authjwt.Minter{}, Audit: discardRecorder(t)})
 	require.NoError(t, err)
 	require.NotNil(t, svc)
 	assert.IsType(t, &mfaService{}, svc)
@@ -390,7 +391,7 @@ func TestMFAService_SyncMFAState(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		svc := &mfaService{
 			db:                db,
-			userRepo:          &mockUserRepo{findByID: &User{UserID: mfaTestUserID, IsTOTPEnabled: true}},
+			users:             &mockUserAccounts{findByID: &shared.UserAccount{UserID: mfaTestUserID, IsTOTPEnabled: true}},
 			mfaBackupCodeRepo: &mockMFABackupCodeRepo{deleteAllErr: errors.New("must not be called")},
 			mfaPhoneRepo:      &mockMFAPhoneRepo{}, emailOTPRepo: &mockMFAEmailRepo{},
 		}
@@ -405,7 +406,7 @@ func TestMFAService_SyncMFAState(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		svc := &mfaService{
 			db:                db,
-			userRepo:          &mockUserRepo{findByID: &User{UserID: mfaTestUserID}},
+			users:             &mockUserAccounts{findByID: &shared.UserAccount{UserID: mfaTestUserID}},
 			mfaBackupCodeRepo: &mockMFABackupCodeRepo{},
 			mfaPhoneRepo:      &mockMFAPhoneRepo{}, emailOTPRepo: &mockMFAEmailRepo{},
 		}
@@ -416,7 +417,7 @@ func TestMFAService_SyncMFAState(t *testing.T) {
 
 	t.Run("backup code delete error surfaces", func(t *testing.T) {
 		svc := &mfaService{
-			userRepo:          &mockUserRepo{findByID: &User{UserID: mfaTestUserID}},
+			users:             &mockUserAccounts{findByID: &shared.UserAccount{UserID: mfaTestUserID}},
 			mfaBackupCodeRepo: &mockMFABackupCodeRepo{deleteAllErr: errors.New("db down")},
 			mfaPhoneRepo:      &mockMFAPhoneRepo{}, emailOTPRepo: &mockMFAEmailRepo{},
 		}
@@ -430,7 +431,7 @@ func TestMFAService_SyncMFAState(t *testing.T) {
 func TestMFAService_EnrolledMFAMethods(t *testing.T) {
 	t.Run("returns all active factors in canonical order", func(t *testing.T) {
 		svc := &mfaService{
-			userRepo:     &mockUserRepo{findByID: &User{UserID: mfaTestUserID, IsTOTPEnabled: true, IsWebAuthnEnabled: true}},
+			users:        &mockUserAccounts{findByID: &shared.UserAccount{UserID: mfaTestUserID, IsTOTPEnabled: true, IsWebAuthnEnabled: true}},
 			mfaPhoneRepo: &mockMFAPhoneRepo{findByUserID: &UserMFAPhone{Phone: "+15550001111", IsVerified: true}}, emailOTPRepo: &mockMFAEmailRepo{},
 			mfaBackupCodeRepo: &mockMFABackupCodeRepo{findUnused: []UserMFABackupCode{{BackupCodeID: 1, CodeHash: bcryptHash(t, "aaa")}}},
 		}
@@ -441,7 +442,7 @@ func TestMFAService_EnrolledMFAMethods(t *testing.T) {
 
 	t.Run("no active factor returns empty", func(t *testing.T) {
 		svc := &mfaService{
-			userRepo:     &mockUserRepo{findByID: &User{UserID: mfaTestUserID}},
+			users:        &mockUserAccounts{findByID: &shared.UserAccount{UserID: mfaTestUserID}},
 			mfaPhoneRepo: &mockMFAPhoneRepo{}, emailOTPRepo: &mockMFAEmailRepo{},
 			mfaBackupCodeRepo: &mockMFABackupCodeRepo{},
 		}
@@ -565,9 +566,9 @@ func TestMFAService_FactorChangesNotifyTheOwner(t *testing.T) {
 		sent = append(sent, p)
 		return nil
 	}
-	owner := &User{UserID: mfaTestUserID, TenantID: 4, Email: "owner@example.com", IsTOTPEnabled: true}
+	owner := &shared.UserAccount{UserID: mfaTestUserID, TenantID: 4, Email: "owner@example.com", IsTOTPEnabled: true}
 	svc := &mfaService{
-		userRepo:     &mockUserRepo{findByID: owner},
+		users:        &mockUserAccounts{findByID: owner},
 		mfaPhoneRepo: &mockMFAPhoneRepo{}, emailOTPRepo: &mockMFAEmailRepo{},
 	}
 
@@ -585,16 +586,11 @@ func TestMFAService_FactorChangesNotifyTheOwner(t *testing.T) {
 func TestMFAService_DisableAndRegenerateBackupCodes(t *testing.T) {
 	t.Run("disable success", func(t *testing.T) {
 		db, mock := newMockGormDB(t)
-		// DisableTOTP writes is_totp_enabled = false. SyncMFAState then only
-		// purges backup codes (via the repo) — it no longer clears
-		// first_mfa_enrolled_at, so there is a single users UPDATE.
-		mock.ExpectBegin()
-		expectMFAUpdate(mock, "users").WillReturnResult(sqlmock.NewResult(0, 1))
-		mock.ExpectCommit()
 		events := &mockAuthEventService{}
+		users := &mockUserAccounts{findByID: &shared.UserAccount{UserID: mfaTestUserID}}
 		svc := &mfaService{
 			db:                db,
-			userRepo:          &mockUserRepo{findByID: &User{UserID: mfaTestUserID}},
+			users:             users,
 			mfaTotpRepo:       &mockMFATOTPSecretRepo{},
 			mfaBackupCodeRepo: &mockMFABackupCodeRepo{},
 			mfaPhoneRepo:      &mockMFAPhoneRepo{}, emailOTPRepo: &mockMFAEmailRepo{},
@@ -603,6 +599,9 @@ func TestMFAService_DisableAndRegenerateBackupCodes(t *testing.T) {
 
 		require.NoError(t, svc.DisableTOTP(t.Context(), mfaTestUserID))
 
+		// SyncMFAState only purges backup codes (via the repo) — it no longer
+		// clears first_mfa_enrolled_at, so there is a single users write.
+		assert.Equal(t, []userUpdate{{userID: mfaTestUserID, fields: map[string]any{"is_totp_enabled": false}}}, users.updates)
 		assert.Len(t, events.inputs, 1)
 		assertExpectationsMet(t, mock)
 	})
@@ -620,12 +619,11 @@ func TestMFAService_DisableAndRegenerateBackupCodes(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			db, mock := newMockGormDB(t)
+			users := &mockUserAccounts{}
 			if tt.dbErr {
-				mock.ExpectBegin()
-				expectMFAUpdate(mock, "users").WillReturnError(errors.New("db down"))
-				mock.ExpectRollback()
+				users.updateErr = errors.New("db down")
 			}
-			svc := &mfaService{db: db, mfaTotpRepo: &mockMFATOTPSecretRepo{disableErr: tt.totpErr}, mfaBackupCodeRepo: &mockMFABackupCodeRepo{deleteAllErr: tt.codeErr}, authEventService: &mockAuthEventService{}}
+			svc := &mfaService{db: db, users: users, mfaTotpRepo: &mockMFATOTPSecretRepo{disableErr: tt.totpErr}, mfaBackupCodeRepo: &mockMFABackupCodeRepo{deleteAllErr: tt.codeErr}, authEventService: &mockAuthEventService{}}
 
 			err := svc.DisableTOTP(t.Context(), mfaTestUserID)
 
@@ -682,7 +680,7 @@ func TestMFAService_StepUp(t *testing.T) {
 			assert.Equal(t, []string{"totp"}, allowedMethods[0])
 			return "challenge", nil
 		}
-		svc := &mfaService{userRepo: &mockUserRepo{findByUUID: &User{UserID: mfaTestUserID}}}
+		svc := &mfaService{users: &mockUserAccounts{findByUUID: &shared.UserAccount{UserID: mfaTestUserID}}}
 		got, err := svc.IssueStepUpChallenge(t.Context(), mfaTestUserUUID.String(), []string{"totp"})
 		require.NoError(t, err)
 		assert.Equal(t, "challenge", got.ChallengeToken)
@@ -704,7 +702,7 @@ func TestMFAService_StepUp(t *testing.T) {
 			return "challenge", nil
 		}
 		svc := &mfaService{
-			userRepo: &mockUserRepo{findByUUID: &User{UserID: mfaTestUserID}},
+			users: &mockUserAccounts{findByUUID: &shared.UserAccount{UserID: mfaTestUserID}},
 			secSettingRepo: &mockSecuritySettingRepo{findByTenantID: &secpolicy.SecuritySetting{
 				MFAConfig: datatypes.JSON([]byte(`{"mode":"optional","allowed_methods":["totp","webauthn"],"preferred_method":"webauthn"}`)),
 			}},
@@ -718,7 +716,7 @@ func TestMFAService_StepUp(t *testing.T) {
 
 	t.Run("issue challenge rejects when policy disables every requested method", func(t *testing.T) {
 		svc := &mfaService{
-			userRepo: &mockUserRepo{findByUUID: &User{UserID: mfaTestUserID}},
+			users: &mockUserAccounts{findByUUID: &shared.UserAccount{UserID: mfaTestUserID}},
 			secSettingRepo: &mockSecuritySettingRepo{findByTenantID: &secpolicy.SecuritySetting{
 				MFAConfig: datatypes.JSON([]byte(`{"mode":"disabled","allowed_methods":["totp"]}`)),
 			}},
@@ -749,7 +747,7 @@ func TestMFAService_StepUp(t *testing.T) {
 		events := &mockAuthEventService{}
 		svc := &mfaService{
 			minter:            stepUpMint,
-			userRepo:          &mockUserRepo{findByUUID: &User{UserID: mfaTestUserID}, findByID: &User{UserID: mfaTestUserID, UserUUID: mfaTestUserUUID}},
+			users:             &mockUserAccounts{findByUUID: &shared.UserAccount{UserID: mfaTestUserID}, findByID: &shared.UserAccount{UserID: mfaTestUserID, UserUUID: mfaTestUserUUID}},
 			mfaBackupCodeRepo: &mockMFABackupCodeRepo{findUnused: []UserMFABackupCode{{BackupCodeID: 1, CodeHash: string(hash)}}},
 			authEventService:  events,
 		}
@@ -781,17 +779,17 @@ func TestMFAService_StepUp(t *testing.T) {
 			return jwtlib.MapClaims{"sub": mfaTestUserUUID.String(), "allowed_methods": []any{"totp"}}, nil
 		}
 
-		svc := &mfaService{userRepo: &mockUserRepo{findByUUID: nil}}
+		svc := &mfaService{users: &mockUserAccounts{findByUUID: nil}}
 		_, err := svc.VerifyStepUp(t.Context(), StepUpVerifyRequestDTO{ChallengeToken: "challenge", Method: "totp"}, mfaTestUserID)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "unknown user")
 
-		svc.userRepo = &mockUserRepo{findByUUID: &User{UserID: 99}}
+		svc.users = &mockUserAccounts{findByUUID: &shared.UserAccount{UserID: 99}}
 		_, err = svc.VerifyStepUp(t.Context(), StepUpVerifyRequestDTO{ChallengeToken: "challenge", Method: "totp"}, mfaTestUserID)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "does not match")
 
-		svc.userRepo = &mockUserRepo{findByUUID: &User{UserID: mfaTestUserID}}
+		svc.users = &mockUserAccounts{findByUUID: &shared.UserAccount{UserID: mfaTestUserID}}
 		_, err = svc.VerifyStepUp(t.Context(), StepUpVerifyRequestDTO{ChallengeToken: "challenge", Method: "backup_code"}, mfaTestUserID)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "method not allowed")
@@ -813,7 +811,7 @@ func TestMFAService_StepUp(t *testing.T) {
 		}}
 		svc := &mfaService{
 			minter:           stepUpMint,
-			userRepo:         &mockUserRepo{findByUUID: &User{UserID: mfaTestUserID}, findByID: &User{UserID: mfaTestUserID, UserUUID: mfaTestUserUUID}},
+			users:            &mockUserAccounts{findByUUID: &shared.UserAccount{UserID: mfaTestUserID}, findByID: &shared.UserAccount{UserID: mfaTestUserID, UserUUID: mfaTestUserUUID}},
 			mfaTotpRepo:      &mockMFATOTPSecretRepo{findByUserID: &UserMFATOTPSecret{Secret: sealTOTPSecret(t, secret), IsEnabled: true}, markAccepted: true},
 			authEventService: &mockAuthEventService{},
 		}
@@ -833,7 +831,7 @@ func TestMFAService_StepUp(t *testing.T) {
 			return jwtlib.MapClaims{"sub": mfaTestUserUUID.String(), "allowed_methods": []any{"backup_code"}}, nil
 		}
 		svc := &mfaService{
-			userRepo:          &mockUserRepo{findByUUID: &User{UserID: mfaTestUserID}},
+			users:             &mockUserAccounts{findByUUID: &shared.UserAccount{UserID: mfaTestUserID}},
 			mfaBackupCodeRepo: &mockMFABackupCodeRepo{findUnusedErr: errors.New("db down")},
 		}
 		_, err := svc.VerifyStepUp(t.Context(), StepUpVerifyRequestDTO{ChallengeToken: "challenge", Method: "backup_code", Code: "bad"}, mfaTestUserID)
@@ -864,7 +862,7 @@ func TestMFAService_StepUp(t *testing.T) {
 			return jwtlib.MapClaims{"sub": mfaTestUserUUID.String(), "allowed_methods": []any{"backup_code"}}, nil
 		}
 		checkMFARateLimit = func(string) error { return errors.New("locked") }
-		svc := &mfaService{userRepo: &mockUserRepo{findByUUID: &User{UserID: mfaTestUserID}}}
+		svc := &mfaService{users: &mockUserAccounts{findByUUID: &shared.UserAccount{UserID: mfaTestUserID}}}
 
 		_, err := svc.VerifyStepUp(t.Context(), StepUpVerifyRequestDTO{ChallengeToken: "challenge", Method: "backup_code", Code: "backup-code"}, mfaTestUserID)
 
@@ -883,14 +881,14 @@ func TestMFAService_StepUp(t *testing.T) {
 			return jwtlib.MapClaims{"sub": mfaTestUserUUID.String(), "allowed_methods": []any{"backup_code"}}, nil
 		}
 		svc := &mfaService{
-			userRepo:          &mockUserRepo{findByUUID: &User{UserID: mfaTestUserID}, findByIDErr: errors.New("db down")},
+			users:             &mockUserAccounts{findByUUID: &shared.UserAccount{UserID: mfaTestUserID}, findByIDErr: errors.New("db down")},
 			mfaBackupCodeRepo: &mockMFABackupCodeRepo{findUnused: []UserMFABackupCode{{BackupCodeID: 1, CodeHash: string(hash)}}},
 		}
 		_, err = svc.VerifyStepUp(t.Context(), StepUpVerifyRequestDTO{ChallengeToken: "challenge", Method: "backup_code", Code: "backup-code"}, mfaTestUserID)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "user lookup failed")
 
-		svc.userRepo = &mockUserRepo{findByUUID: &User{UserID: mfaTestUserID}, findByID: &User{UserID: mfaTestUserID, UserUUID: mfaTestUserUUID}}
+		svc.users = &mockUserAccounts{findByUUID: &shared.UserAccount{UserID: mfaTestUserID}, findByID: &shared.UserAccount{UserID: mfaTestUserID, UserUUID: mfaTestUserUUID}}
 		svc.minter = &mockAccessTokenMinter{mintFn: func(_ context.Context, _ authjwt.AccessTokenRequest) (string, error) {
 			return "", errors.New("jwt down")
 		}}
@@ -914,7 +912,7 @@ func TestMFAService_StepUp(t *testing.T) {
 		validateStepUpChallengeToken = func(string) (jwtlib.MapClaims, error) {
 			return jwtlib.MapClaims{"sub": mfaTestUserUUID.String()}, nil
 		}
-		svc := &mfaService{userRepo: &mockUserRepo{findByUUID: &User{UserID: mfaTestUserID}}}
+		svc := &mfaService{users: &mockUserAccounts{findByUUID: &shared.UserAccount{UserID: mfaTestUserID}}}
 
 		_, err := svc.VerifyStepUp(t.Context(), StepUpVerifyRequestDTO{ChallengeToken: "challenge", Method: "xyz", Code: "123456"}, mfaTestUserID)
 		require.Error(t, err)
@@ -955,7 +953,7 @@ func TestMFAService_StepUp(t *testing.T) {
 		}}
 		svc := &mfaService{
 			minter:           stepUpMint,
-			userRepo:         &mockUserRepo{findByUUID: &User{UserID: mfaTestUserID}, findByID: &User{UserID: mfaTestUserID, UserUUID: mfaTestUserUUID}},
+			users:            &mockUserAccounts{findByUUID: &shared.UserAccount{UserID: mfaTestUserID}, findByID: &shared.UserAccount{UserID: mfaTestUserID, UserUUID: mfaTestUserUUID}},
 			mfaTotpRepo:      &mockMFATOTPSecretRepo{findByUserID: &UserMFATOTPSecret{Secret: sealTOTPSecret(t, secret), IsEnabled: true}, markAccepted: true},
 			authEventService: &mockAuthEventService{},
 		}
@@ -1003,8 +1001,8 @@ func TestMFAService_StepUp(t *testing.T) {
 
 		// Backup-eligible (synced) passkey → software key (swk).
 		svc := &mfaService{
-			minter:   stepUpMint,
-			userRepo: &mockUserRepo{findByUUID: &User{UserID: mfaTestUserID}, findByID: &User{UserID: mfaTestUserID, UserUUID: mfaTestUserUUID}},
+			minter: stepUpMint,
+			users:  &mockUserAccounts{findByUUID: &shared.UserAccount{UserID: mfaTestUserID}, findByID: &shared.UserAccount{UserID: mfaTestUserID, UserUUID: mfaTestUserUUID}},
 			webAuthnSvc: &mockWebAuthnService{finishAuthenticationFn: func(context.Context, int64, *protocol.ParsedCredentialAssertionData) (*UserMFAWebAuthnCredential, error) {
 				return &UserMFAWebAuthnCredential{IsBackupEligible: true}, nil
 			}},
@@ -1036,7 +1034,7 @@ func TestMFAService_StepUp(t *testing.T) {
 		}
 		base := func() *mfaService {
 			return &mfaService{
-				userRepo:    &mockUserRepo{findByUUID: &User{UserID: mfaTestUserID}, findByID: &User{UserID: mfaTestUserID, UserUUID: mfaTestUserUUID}},
+				users:       &mockUserAccounts{findByUUID: &shared.UserAccount{UserID: mfaTestUserID}, findByID: &shared.UserAccount{UserID: mfaTestUserID, UserUUID: mfaTestUserUUID}},
 				webAuthnSvc: &mockWebAuthnService{},
 			}
 		}
@@ -1101,20 +1099,39 @@ func (mockBaseRepositoryMethods[T]) Paginate(context.Context, map[string]any, in
 	return nil, nil
 }
 
-type mockUserRepo struct {
-	mockBaseRepositoryMethods[User]
-	findByID    *User
+// mockUserAccounts fakes the user domain's account service. It records every
+// MFA flag write so tests assert the write, not the SQL the owner runs.
+type mockUserAccounts struct {
+	findByID    *shared.UserAccount
 	findByIDErr error
-	findByUUID  *User
+	findByUUID  *shared.UserAccount
 	findUUIDErr error
+	tenantID    int64
+	tenantErr   error
+	updateErr   error
+	updates     []userUpdate
 }
 
-func (m *mockUserRepo) FindByID(context.Context, any, ...string) (*User, error) {
+type userUpdate struct {
+	userID int64
+	fields map[string]any
+}
+
+func (m *mockUserAccounts) FindByID(context.Context, int64) (*shared.UserAccount, error) {
 	return m.findByID, m.findByIDErr
 }
 
-func (m *mockUserRepo) FindByUUID(context.Context, any, ...string) (*User, error) {
+func (m *mockUserAccounts) FindByUUID(context.Context, any) (*shared.UserAccount, error) {
 	return m.findByUUID, m.findUUIDErr
+}
+
+func (m *mockUserAccounts) UpdateByID(_ context.Context, userID int64, fields map[string]any) error {
+	m.updates = append(m.updates, userUpdate{userID: userID, fields: fields})
+	return m.updateErr
+}
+
+func (m *mockUserAccounts) FirstIdentityTenantID(context.Context, int64) (int64, error) {
+	return m.tenantID, m.tenantErr
 }
 
 type mockMFABackupCodeRepo struct {
@@ -1272,27 +1289,23 @@ func TestMFAService_SelfServiceChangesWriteAuthEvents(t *testing.T) {
 
 	cases := []struct {
 		name     string
-		lookups  int // user_identities tenant lookups before the event's own
 		run      func(*mfaService) error
 		wantType string
 	}{
-		{"disable SMS", 0, func(s *mfaService) error { return s.DisableSMS(t.Context(), mfaTestUserID) }, authevent.AuthEventTypeMFARemoved},
-		{"disable email OTP", 0, func(s *mfaService) error { return s.DisableEmailOTP(t.Context(), mfaTestUserID) }, authevent.AuthEventTypeMFARemoved},
-		{"regenerate backup codes", 1, func(s *mfaService) error {
+		{"disable SMS", func(s *mfaService) error { return s.DisableSMS(t.Context(), mfaTestUserID) }, authevent.AuthEventTypeMFARemoved},
+		{"disable email OTP", func(s *mfaService) error { return s.DisableEmailOTP(t.Context(), mfaTestUserID) }, authevent.AuthEventTypeMFARemoved},
+		{"regenerate backup codes", func(s *mfaService) error {
 			_, err := s.RegenerateBackupCodes(t.Context(), mfaTestUserID)
 			return err
 		}, authevent.AuthEventTypeMFABackupCodesRenewed},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			db, mock := newMockGormDB(t)
-			for range tc.lookups + 1 {
-				expectUserTenantIDLookup(mock, 4)
-			}
+			db, _ := newMockGormDB(t)
 			events := &mockAuthEventService{}
 			svc := &mfaService{
 				db: db, authEventService: events,
-				userRepo:     &mockUserRepo{findByID: &User{UserID: mfaTestUserID, TenantID: 4}},
+				users:        &mockUserAccounts{findByID: &shared.UserAccount{UserID: mfaTestUserID, TenantID: 4}, tenantID: 4},
 				mfaPhoneRepo: &mockMFAPhoneRepo{}, emailOTPRepo: &mockMFAEmailRepo{}, mfaBackupCodeRepo: &mockMFABackupCodeRepo{},
 			}
 
@@ -1310,17 +1323,16 @@ func TestMFAService_SelfServiceChangesWriteAuthEvents(t *testing.T) {
 
 	t.Run("SMS enrolment", func(t *testing.T) {
 		db, mock := newMockGormDB(t)
-		mock.ExpectBegin()
-		expectMFAUpdate(mock, "users").WillReturnResult(sqlmock.NewResult(0, 1)) // first_mfa_enrolled_at
-		mock.ExpectCommit()
-		expectUserTenantIDLookup(mock, 4)
 		events := &mockAuthEventService{}
+		users := &mockUserAccounts{findByID: &shared.UserAccount{UserID: mfaTestUserID}, tenantID: 4}
 		svc := &mfaService{
-			db: db, authEventService: events,
+			db: db, authEventService: events, users: users,
 			mfaPhoneRepo: &mockMFAPhoneRepo{findByUserID: &UserMFAPhone{UserID: mfaTestUserID, Phone: "+15550001111"}},
 			smsOtpRepo:   &mockSMSOtpRepo{findValid: &notifier.UserOTP{UserOTPID: 1, OTPHash: crypto.HashAuthorizationCode("123456")}},
 		}
 		require.NoError(t, svc.VerifySMS(t.Context(), mfaTestUserID, "+15550001111", "123456"))
+		require.Len(t, users.updates, 1, "the first enrolment stamps first_mfa_enrolled_at")
+		assert.Contains(t, users.updates[0].fields, "first_mfa_enrolled_at")
 		require.Len(t, events.inputs, 1)
 		assert.Equal(t, authevent.AuthEventTypeMFAEnrolled, events.inputs[0].EventType)
 		assert.Equal(t, int64(4), events.inputs[0].TenantID)
@@ -1329,14 +1341,10 @@ func TestMFAService_SelfServiceChangesWriteAuthEvents(t *testing.T) {
 
 	t.Run("TOTP disable is a removal, not a token event", func(t *testing.T) {
 		db, mock := newMockGormDB(t)
-		mock.ExpectBegin()
-		expectMFAUpdate(mock, "users").WillReturnResult(sqlmock.NewResult(0, 1))
-		mock.ExpectCommit()
-		expectUserTenantIDLookup(mock, 4)
 		events := &mockAuthEventService{}
 		svc := &mfaService{
 			db: db, authEventService: events,
-			userRepo:    &mockUserRepo{findByID: &User{UserID: mfaTestUserID}},
+			users:       &mockUserAccounts{findByID: &shared.UserAccount{UserID: mfaTestUserID}, tenantID: 4},
 			mfaTotpRepo: &mockMFATOTPSecretRepo{}, mfaBackupCodeRepo: &mockMFABackupCodeRepo{},
 			mfaPhoneRepo: &mockMFAPhoneRepo{}, emailOTPRepo: &mockMFAEmailRepo{},
 		}
@@ -1346,4 +1354,44 @@ func TestMFAService_SelfServiceChangesWriteAuthEvents(t *testing.T) {
 		assert.Equal(t, int64(4), events.inputs[0].TenantID)
 		assertExpectationsMet(t, mock)
 	})
+}
+
+// first_mfa_enrolled_at is set once: an account that already has it, or whose
+// row cannot be read, is not written.
+func TestMFAService_EnsureMFAFlag(t *testing.T) {
+	enrolled := time.Unix(1_700_000_000, 0).UTC()
+	tests := []struct {
+		name      string
+		user      *shared.UserAccount
+		err       error
+		wantWrite bool
+	}{
+		{name: "first factor stamps", user: &shared.UserAccount{UserID: mfaTestUserID}, wantWrite: true},
+		{name: "already stamped", user: &shared.UserAccount{UserID: mfaTestUserID, FirstMFAEnrolledAt: &enrolled}},
+		{name: "missing user", user: nil},
+		{name: "lookup error", err: errors.New("db down")},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			now := time.Unix(1_800_000_000, 0).UTC()
+			users := &mockUserAccounts{findByID: tt.user, findByIDErr: tt.err}
+			svc := &mfaService{users: users, clock: clock.NewFake(now)}
+
+			svc.ensureMFAFlag(t.Context(), mfaTestUserID)
+
+			if !tt.wantWrite {
+				assert.Empty(t, users.updates)
+				return
+			}
+			assert.Equal(t, []userUpdate{{userID: mfaTestUserID, fields: map[string]any{"first_mfa_enrolled_at": now}}}, users.updates)
+		})
+	}
+}
+
+// The MFA policy falls back to the defaults (tenant 0) when the user's tenant
+// cannot be read, as the old user_identities read did.
+func TestMFAUserTenantID(t *testing.T) {
+	assert.Equal(t, int64(0), mfaUserTenantID(t.Context(), nil, mfaTestUserID))
+	assert.Equal(t, int64(0), mfaUserTenantID(t.Context(), &mockUserAccounts{tenantID: 7, tenantErr: errors.New("db down")}, mfaTestUserID))
+	assert.Equal(t, int64(7), mfaUserTenantID(t.Context(), &mockUserAccounts{tenantID: 7}, mfaTestUserID))
 }

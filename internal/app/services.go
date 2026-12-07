@@ -317,7 +317,6 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	idpClientRepo := newIDPClientRepo(db)
 	idpUserRoleRepo := newIDPUserRoleRepo(db)
 	idpRoleRepo := newIDPRoleRepo(db)
-	mfaUserRepo := newMFAUserRepo(db)
 	oauthClientRepo := newOAuthClientRepo(db)
 	oauthClientURIRepo := newOAuthClientURIRepo(db)
 	oauthTenantRepo := newOAuthTenantRepo(db)
@@ -343,7 +342,9 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	if err != nil {
 		return nil, fmt.Errorf("init services: %w", err)
 	}
-	webAuthnSvc, err := mfa.NewWebAuthnService(db, mfaUserRepo, r.mfaWebAuthnCredRepo, appCache, authEventSvc, r.webauthnChallengeRepo, emailTemplates)
+	// authn and mfa read and write accounts through the user domain (ADR-0005).
+	signInAccounts := user.NewSignInAccountService(r.userRepo, r.userIdentityRepo)
+	webAuthnSvc, err := mfa.NewWebAuthnService(db, signInAccounts, r.mfaWebAuthnCredRepo, appCache, authEventSvc, r.webauthnChallengeRepo, emailTemplates)
 	if err != nil {
 		return nil, err
 	}
@@ -361,7 +362,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	mfaSvc, err := mfa.NewMFAService(mfa.MFAServiceDeps{
 		EmailTemplates: emailTemplates,
 		SMSTemplates:   smsTemplates,
-		DB:             db, Clock: clk, UserRepo: mfaUserRepo, TOTPRepo: r.totpSecretRepo,
+		DB:             db, Clock: clk, Users: signInAccounts, TOTPRepo: r.totpSecretRepo,
 		WebAuthnCredRepo: r.mfaWebAuthnCredRepo, WebAuthn: webAuthnSvc, BackupCodeRepo: r.userBackupCodeRepo,
 		PhoneRepo: r.mfaPhoneRepo, EmailOTPRepo: r.emailOTPRepo, SMSOTPRepo: r.smsOtpRepo,
 		SecuritySettingRepo: r.securitySettingRepo, AuthEvents: authEventSvc, Minter: tokenMinter,
@@ -384,8 +385,6 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	// The public surface's host-to-tenant resolver, injected into every authn
 	// service that resolves a public client (ARC-003).
 	tenantResolver := tenantResolverAdapter{svc: tenantSvc}
-	// authn reads and writes accounts through the user domain (ADR-0005).
-	signInAccounts := user.NewSignInAccountService(r.userRepo)
 	emailVerificationSvc := authn.NewEmailVerificationService(db, signInAccounts, newAuthnUserTokenRepoAdapter(r.userTokenRepo), newAuthnClientRepoAdapter(r.clientRepo), tenantResolver, r.emailTemplateRepo, newAuthnUserIdentityRepoAdapter(r.userIdentityRepo), appCache, r.securitySettingRepo)
 	// The user service's session-admin operations (list/revoke) must read the
 	// canonical user_sessions store (owned by authn), not the legacy user_tokens

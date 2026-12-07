@@ -27,12 +27,12 @@ func (s *mfaService) BeginTOTPEnrollment(ctx context.Context, userID int64) (*TO
 	defer span.End()
 	span.SetAttributes(attribute.Int64("user.id", userID))
 
-	user, err := s.userRepo.FindByID(ctx, userID)
+	user, err := s.users.FindByID(ctx, userID)
 	if err != nil || user == nil {
 		return nil, apperror.NewNotFound("user")
 	}
 
-	mfaPolicy := secpolicy.LoadMFAPolicy(ctx, s.secSettingRepo, mfaUserTenantID(ctx, s.db, userID))
+	mfaPolicy := secpolicy.LoadMFAPolicy(ctx, s.secSettingRepo, mfaUserTenantID(ctx, s.users, userID))
 	if !methodAllowed(mfaPolicy, "totp") {
 		return nil, apperror.NewForbidden("TOTP MFA is not permitted by tenant policy")
 	}
@@ -120,7 +120,7 @@ func (s *mfaService) FinishTOTPEnrollment(ctx context.Context, userID int64, cod
 		return nil, apperror.NewValidation("no pending TOTP enrollment found")
 	}
 
-	mfaPolicy := secpolicy.LoadMFAPolicy(ctx, s.secSettingRepo, mfaUserTenantID(ctx, s.db, userID))
+	mfaPolicy := secpolicy.LoadMFAPolicy(ctx, s.secSettingRepo, mfaUserTenantID(ctx, s.users, userID))
 	if !methodAllowed(mfaPolicy, "totp") {
 		return nil, apperror.NewForbidden("TOTP MFA is not permitted by tenant policy")
 	}
@@ -150,11 +150,10 @@ func (s *mfaService) FinishTOTPEnrollment(ctx context.Context, userID int64, cod
 	now := clock.Now(s.clock)
 	// The sync_totp_flag trigger also maintains these on the is_enabled UPDATE
 	// above; this explicit write is a belt-and-suspenders on the same values.
-	if err := s.db.Model(&User{}).Where("user_id = ?", userID).
-		Updates(map[string]any{
-			"is_totp_enabled":       true,
-			"first_mfa_enrolled_at": now,
-		}).Error; err != nil {
+	if err := s.users.UpdateByID(ctx, userID, map[string]any{
+		"is_totp_enabled":       true,
+		"first_mfa_enrolled_at": now,
+	}); err != nil {
 		span.RecordError(err)
 		return nil, apperror.NewInternal("failed to update user MFA status", err)
 	}
@@ -172,8 +171,8 @@ func (s *mfaService) FinishTOTPEnrollment(ctx context.Context, userID int64, cod
 		return nil, err
 	}
 
-	logMFAChange(ctx, s.authEventService, s.db, userID, authevent.AuthEventTypeMFAEnrolled, authevent.AuthEventSeverityInfo, "TOTP enrollment completed")
-	notifyMFAChange(ctx, s.db, s.emailTemplates, s.userRepo, userID, email.NoticeMFAEnabled)
+	logMFAChange(ctx, s.authEventService, s.users, userID, authevent.AuthEventTypeMFAEnrolled, authevent.AuthEventSeverityInfo, "TOTP enrollment completed")
+	notifyMFAChange(ctx, s.db, s.emailTemplates, s.users, userID, email.NoticeMFAEnabled)
 
 	span.SetStatus(codes.Ok, "")
 	return plainCodes, nil
@@ -271,8 +270,7 @@ func (s *mfaService) DisableTOTP(ctx context.Context, userID int64) error {
 		return apperror.NewInternal("failed to delete backup codes", err)
 	}
 
-	if err := s.db.Model(&User{}).Where("user_id = ?", userID).
-		Updates(map[string]any{"is_totp_enabled": false}).Error; err != nil {
+	if err := s.users.UpdateByID(ctx, userID, map[string]any{"is_totp_enabled": false}); err != nil {
 		span.RecordError(err)
 		return apperror.NewInternal("failed to update user TOTP state", err)
 	}
@@ -284,8 +282,8 @@ func (s *mfaService) DisableTOTP(ctx context.Context, userID int64) error {
 		return err
 	}
 
-	logMFAChange(ctx, s.authEventService, s.db, userID, authevent.AuthEventTypeMFARemoved, authevent.AuthEventSeverityWarn, "TOTP disabled by user")
-	notifyMFAChange(ctx, s.db, s.emailTemplates, s.userRepo, userID, email.NoticeMFARemoved)
+	logMFAChange(ctx, s.authEventService, s.users, userID, authevent.AuthEventTypeMFARemoved, authevent.AuthEventSeverityWarn, "TOTP disabled by user")
+	notifyMFAChange(ctx, s.db, s.emailTemplates, s.users, userID, email.NoticeMFARemoved)
 
 	span.SetStatus(codes.Ok, "")
 	return nil

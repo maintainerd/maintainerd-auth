@@ -99,7 +99,6 @@ var tableAllowList = []string{
 	"user_trusted_devices in internal/mfa",
 	"user_trusted_devices in internal/user",
 	"users in internal/idp",
-	"users in internal/mfa",
 	"users in internal/user",
 }
 

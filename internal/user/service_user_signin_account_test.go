@@ -24,7 +24,7 @@ func TestSignInAccountService_CarriesMFAFlags(t *testing.T) {
 		},
 		createFn: func(u *User) (*User, error) { created = u; return u, nil },
 	}
-	svc := NewSignInAccountService(repo)
+	svc := NewSignInAccountService(repo, &mockUserIdentityRepo{})
 
 	got, err := svc.FindByID(context.Background(), 7)
 	require.NoError(t, err)
@@ -50,7 +50,7 @@ func TestSignInAccountService_NotFoundAndErrors(t *testing.T) {
 			return []Role{{RoleID: 1, TenantID: 2, Name: shared.RoleSuperAdmin}}, nil
 		},
 		updateByIDFn: func(any, any) (*User, error) { return nil, boom },
-	})
+	}, &mockUserIdentityRepo{})
 
 	got, err := svc.FindByID(context.Background(), 1)
 	require.NoError(t, err)
@@ -65,4 +65,33 @@ func TestSignInAccountService_NotFoundAndErrors(t *testing.T) {
 	assert.Equal(t, []shared.RoleRef{{RoleID: 1, TenantID: 2, Name: shared.RoleSuperAdmin}}, roles)
 
 	assert.ErrorIs(t, svc.UpdateByID(context.Background(), 1, map[string]any{"status": "x"}), boom)
+}
+
+// mfa loads the tenant's MFA policy from the lowest tenant the user holds an
+// identity in, as its old ORDER BY tenant_id LIMIT 1 read did.
+func TestSignInAccountService_FirstIdentityTenantID(t *testing.T) {
+	boom := errors.New("boom")
+	tests := []struct {
+		name       string
+		identities []UserIdentity
+		err        error
+		want       int64
+	}{
+		{name: "lowest tenant wins", identities: []UserIdentity{{TenantID: 9}, {TenantID: 3}, {TenantID: 5}}, want: 3},
+		{name: "one identity", identities: []UserIdentity{{TenantID: 4}}, want: 4},
+		{name: "no identity", want: 0},
+		{name: "read error", err: boom, want: 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var asked int64
+			svc := NewSignInAccountService(&mockUserRepo{}, &mockUserIdentityRepo{
+				findByUserIDFn: func(userID int64) ([]UserIdentity, error) { asked = userID; return tt.identities, tt.err },
+			})
+			got, err := svc.FirstIdentityTenantID(context.Background(), 42)
+			assert.ErrorIs(t, err, tt.err)
+			assert.Equal(t, tt.want, got)
+			assert.Equal(t, int64(42), asked)
+		})
+	}
 }

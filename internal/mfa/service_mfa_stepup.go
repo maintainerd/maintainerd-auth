@@ -30,11 +30,11 @@ func (s *mfaService) IssueStepUpChallenge(ctx context.Context, userUUID string, 
 	ctx, span := tracer.Start(ctx, "mfa.issue_step_up_challenge")
 	defer span.End()
 
-	user, err := s.userRepo.FindByUUID(ctx, userUUID)
+	user, err := s.users.FindByUUID(ctx, userUUID)
 	if err != nil || user == nil {
 		return nil, apperror.NewUnauthorized("step-up challenge subject not found")
 	}
-	policy := secpolicy.LoadMFAPolicy(ctx, s.secSettingRepo, mfaUserTenantID(ctx, s.db, user.UserID))
+	policy := secpolicy.LoadMFAPolicy(ctx, s.secSettingRepo, mfaUserTenantID(ctx, s.users, user.UserID))
 	allowedMethods = filterMethodsByPolicy(allowedMethods, policy)
 	if policy != nil {
 		allowedMethods = preferMethodFirst(allowedMethods, policy.PreferredMethod)
@@ -60,7 +60,7 @@ func (s *mfaService) SendStepUpSMS(ctx context.Context, userID int64) error {
 	ctx, span := tracer.Start(ctx, "mfa.send_step_up_sms")
 	defer span.End()
 
-	if !methodAllowed(secpolicy.LoadMFAPolicy(ctx, s.secSettingRepo, mfaUserTenantID(ctx, s.db, userID)), "sms") {
+	if !methodAllowed(secpolicy.LoadMFAPolicy(ctx, s.secSettingRepo, mfaUserTenantID(ctx, s.users, userID)), "sms") {
 		return apperror.NewForbidden("SMS MFA is not permitted by tenant policy")
 	}
 
@@ -95,7 +95,7 @@ func (s *mfaService) SendStepUpSMS(ctx context.Context, userID int64) error {
 		return apperror.NewInternal("failed to store SMS OTP", err)
 	}
 
-	tenantID := mfaUserTenantID(ctx, s.db, userID)
+	tenantID := mfaUserTenantID(ctx, s.users, userID)
 	provider, smsErr := sms.NewProviderFromDB(ctx, s.db, tenantID)
 	if smsErr != nil {
 		slog.Warn("SMS provider init failed; MFA step-up OTP not delivered", "err", smsErr, "phone", phoneRecord.Phone, "otp", security.RedactedOTP(otpCode))
@@ -119,7 +119,7 @@ func (s *mfaService) SendStepUpEmailOTP(ctx context.Context, userID int64) error
 	ctx, span := tracer.Start(ctx, "mfa.send_step_up_email_otp")
 	defer span.End()
 
-	if !methodAllowed(secpolicy.LoadMFAPolicy(ctx, s.secSettingRepo, mfaUserTenantID(ctx, s.db, userID)), "email_otp") {
+	if !methodAllowed(secpolicy.LoadMFAPolicy(ctx, s.secSettingRepo, mfaUserTenantID(ctx, s.users, userID)), "email_otp") {
 		return apperror.NewForbidden("Email OTP MFA is not permitted by tenant policy")
 	}
 
@@ -154,7 +154,7 @@ func (s *mfaService) SendStepUpEmailOTP(ctx context.Context, userID int64) error
 		return apperror.NewInternal("failed to store email OTP", err)
 	}
 
-	tenantID := mfaUserTenantID(ctx, s.db, userID)
+	tenantID := mfaUserTenantID(ctx, s.users, userID)
 	data := struct {
 		OTP     string
 		LogoURL string
@@ -202,7 +202,7 @@ func (s *mfaService) VerifyStepUp(ctx context.Context, req StepUpVerifyRequestDT
 		return nil, apperror.NewUnauthorized("step-up challenge token missing sub")
 	}
 
-	tokenUser, err := s.userRepo.FindByUUID(ctx, userUUID)
+	tokenUser, err := s.users.FindByUUID(ctx, userUUID)
 	if err != nil || tokenUser == nil {
 		return nil, apperror.NewUnauthorized("step-up challenge token references unknown user")
 	}
@@ -221,7 +221,7 @@ func (s *mfaService) VerifyStepUp(ctx context.Context, req StepUpVerifyRequestDT
 	}
 
 	// Fetch user for token generation.
-	user, err := s.userRepo.FindByID(ctx, userID)
+	user, err := s.users.FindByID(ctx, userID)
 	if err != nil || user == nil {
 		return nil, apperror.NewInternal("user lookup failed", err)
 	}

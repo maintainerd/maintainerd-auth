@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	sqlmock "github.com/DATA-DOG/go-sqlmock"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"github.com/pquerna/otp"
 	"github.com/pquerna/otp/totp"
 	"github.com/stretchr/testify/assert"
@@ -20,21 +20,21 @@ func TestMFAService_BeginTOTPEnrollment(t *testing.T) {
 
 	tests := []struct {
 		name    string
-		user    *User
+		user    *shared.UserAccount
 		userErr error
 		upsert  error
 		wantErr string
 	}{
-		{name: "success", user: &User{UserID: mfaTestUserID, Email: "user@example.com"}},
+		{name: "success", user: &shared.UserAccount{UserID: mfaTestUserID, Email: "user@example.com"}},
 		{name: "missing user", wantErr: "user not found"},
 		{name: "user repo error", userErr: errors.New("db down"), wantErr: "user not found"},
-		{name: "upsert error", user: &User{UserID: mfaTestUserID, Email: "user@example.com"}, upsert: errors.New("db down"), wantErr: "failed to store TOTP secret"},
+		{name: "upsert error", user: &shared.UserAccount{UserID: mfaTestUserID, Email: "user@example.com"}, upsert: errors.New("db down"), wantErr: "failed to store TOTP secret"},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			svc := &mfaService{
-				userRepo:    &mockUserRepo{findByID: tt.user, findByIDErr: tt.userErr},
+				users:       &mockUserAccounts{findByID: tt.user, findByIDErr: tt.userErr},
 				mfaTotpRepo: &mockMFATOTPSecretRepo{upsertErr: tt.upsert},
 			}
 
@@ -57,7 +57,7 @@ func TestMFAService_BeginTOTPEnrollment(t *testing.T) {
 		generateTOTPKey = func(totp.GenerateOpts) (*otp.Key, error) {
 			return nil, errors.New("totp down")
 		}
-		svc := &mfaService{userRepo: &mockUserRepo{findByID: &User{UserID: mfaTestUserID, Email: "user@example.com"}}}
+		svc := &mfaService{users: &mockUserAccounts{findByID: &shared.UserAccount{UserID: mfaTestUserID, Email: "user@example.com"}}}
 
 		_, err := svc.BeginTOTPEnrollment(t.Context(), mfaTestUserID)
 
@@ -70,7 +70,7 @@ func TestMFAService_BeginTOTPEnrollment(t *testing.T) {
 		config.AppEncryptionKey = []byte("bad-key")
 		t.Cleanup(func() { config.AppEncryptionKey = originalKey })
 		svc := &mfaService{
-			userRepo:    &mockUserRepo{findByID: &User{UserID: mfaTestUserID, Email: "user@example.com"}},
+			users:       &mockUserAccounts{findByID: &shared.UserAccount{UserID: mfaTestUserID, Email: "user@example.com"}},
 			mfaTotpRepo: &mockMFATOTPSecretRepo{},
 		}
 
@@ -88,12 +88,11 @@ func TestMFAService_FinishTOTPEnrollment(t *testing.T) {
 
 	t.Run("success enables TOTP updates user and creates backup codes", func(t *testing.T) {
 		db, mock := newMockGormDB(t)
-		mock.ExpectBegin()
-		expectMFAUpdate(mock, "users").WillReturnResult(sqlmock.NewResult(0, 1))
-		mock.ExpectCommit()
 		events := &mockAuthEventService{}
+		users := &mockUserAccounts{}
 		svc := &mfaService{
 			db:                db,
+			users:             users,
 			mfaTotpRepo:       &mockMFATOTPSecretRepo{findByUserID: &UserMFATOTPSecret{Secret: sealTOTPSecret(t, secret), IsEnabled: false}},
 			mfaBackupCodeRepo: &mockMFABackupCodeRepo{},
 			authEventService:  events,
@@ -103,6 +102,10 @@ func TestMFAService_FinishTOTPEnrollment(t *testing.T) {
 
 		require.NoError(t, err)
 		assert.Len(t, got, mfaBackupCodeCount)
+		require.Len(t, users.updates, 1)
+		assert.Equal(t, mfaTestUserID, users.updates[0].userID)
+		assert.Equal(t, true, users.updates[0].fields["is_totp_enabled"])
+		assert.Contains(t, users.updates[0].fields, "first_mfa_enrolled_at")
 		assert.Len(t, events.inputs, 1)
 		assertExpectationsMet(t, mock)
 	})
@@ -126,18 +129,13 @@ func TestMFAService_FinishTOTPEnrollment(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			db, mock := newMockGormDB(t)
-			if tt.dbErr || tt.name == "backup code delete error" {
-				mock.ExpectBegin()
-				if tt.dbErr {
-					expectMFAUpdate(mock, "users").WillReturnError(errors.New("db down"))
-					mock.ExpectRollback()
-				} else {
-					expectMFAUpdate(mock, "users").WillReturnResult(sqlmock.NewResult(0, 1))
-					mock.ExpectCommit()
-				}
+			users := &mockUserAccounts{}
+			if tt.dbErr {
+				users.updateErr = errors.New("db down")
 			}
 			svc := &mfaService{
 				db:                db,
+				users:             users,
 				mfaTotpRepo:       &mockMFATOTPSecretRepo{findByUserID: tt.record, findByUserIDErr: tt.repoErr, enableErr: tt.enable},
 				mfaBackupCodeRepo: &mockMFABackupCodeRepo{deleteAllErr: map[bool]error{true: errors.New("db down")}[tt.name == "backup code delete error"]},
 				authEventService:  &mockAuthEventService{},

@@ -135,7 +135,7 @@ type mfaService struct {
 	smsTemplates        *sms.TemplateCache
 	clock               clock.Clock
 	db                  *gorm.DB
-	userRepo            UserRepository
+	users               UserAccounts
 	mfaTotpRepo         UserMFATOTPSecretRepository
 	mfaWebAuthnCredRepo UserMFAWebAuthnCredentialRepository
 	webAuthnSvc         WebAuthnService
@@ -154,7 +154,7 @@ type mfaService struct {
 type MFAServiceDeps struct {
 	DB                  *gorm.DB
 	Clock               clock.Clock
-	UserRepo            UserRepository
+	Users               UserAccounts
 	TOTPRepo            UserMFATOTPSecretRepository
 	WebAuthnCredRepo    UserMFAWebAuthnCredentialRepository
 	WebAuthn            WebAuthnService
@@ -186,7 +186,7 @@ func NewMFAService(d MFAServiceDeps) (MFAService, error) {
 		smsTemplates:        d.SMSTemplates,
 		clock:               d.Clock,
 		db:                  d.DB,
-		userRepo:            d.UserRepo,
+		users:               d.Users,
 		mfaTotpRepo:         d.TOTPRepo,
 		mfaWebAuthnCredRepo: d.WebAuthnCredRepo,
 		webAuthnSvc:         d.WebAuthn,
@@ -216,7 +216,7 @@ func NewMFAService(d MFAServiceDeps) (MFAService, error) {
 
 // GetMFAStatus returns a summary of all MFA factors enabled for a user.
 func (s *mfaService) GetMFAStatus(ctx context.Context, userID int64) (*MFAStatusResponseDTO, error) {
-	user, err := s.userRepo.FindByID(ctx, userID)
+	user, err := s.users.FindByID(ctx, userID)
 	if err != nil || user == nil {
 		return nil, apperror.NewNotFound("user")
 	}
@@ -341,7 +341,7 @@ func (s *mfaService) IsMFARequired(ctx context.Context, tenantID int64) (bool, e
 }
 
 func (s *mfaService) IsMethodAllowed(ctx context.Context, userID int64, method string) (bool, error) {
-	policy := secpolicy.LoadMFAPolicy(ctx, s.secSettingRepo, mfaUserTenantID(ctx, s.db, userID))
+	policy := secpolicy.LoadMFAPolicy(ctx, s.secSettingRepo, mfaUserTenantID(ctx, s.users, userID))
 	return methodAllowed(policy, method), nil
 }
 
@@ -373,7 +373,7 @@ func normalizeMFAPolicyMethods(methods []string) []string {
 // caller that treats false as "unprotected" must not be handed a false that only
 // means "the database did not answer".
 func (s *mfaService) UserHasMFA(ctx context.Context, userID int64) (bool, error) {
-	user, err := s.userRepo.FindByID(ctx, userID)
+	user, err := s.users.FindByID(ctx, userID)
 	if err != nil {
 		return false, apperror.NewInternal("user lookup failed", err)
 	}
@@ -405,7 +405,7 @@ func (s *mfaService) UserHasMFA(ctx context.Context, userID int64) (bool, error)
 // enrolled MFA factor (TOTP, WebAuthn, or SMS). Password-only users are never
 // gated, keeping the change non-breaking for accounts without MFA.
 func (s *mfaService) SensitiveActionStepUpRequired(ctx context.Context, userID int64) (bool, error) {
-	policy := secpolicy.LoadMFAPolicy(ctx, s.secSettingRepo, mfaUserTenantID(ctx, s.db, userID))
+	policy := secpolicy.LoadMFAPolicy(ctx, s.secSettingRepo, mfaUserTenantID(ctx, s.users, userID))
 	if policy == nil || !policy.RequireMFAForSensitiveActions {
 		return false, nil
 	}
@@ -425,7 +425,7 @@ func (s *mfaService) SensitiveActionStepUpRequired(ctx context.Context, userID i
 }
 
 func (s *mfaService) StepUpTTLSeconds(ctx context.Context, userID int64) int64 {
-	policy := secpolicy.LoadMFAPolicy(ctx, s.secSettingRepo, mfaUserTenantID(ctx, s.db, userID))
+	policy := secpolicy.LoadMFAPolicy(ctx, s.secSettingRepo, mfaUserTenantID(ctx, s.users, userID))
 	return policy.StepUpTTLSeconds()
 }
 
@@ -450,7 +450,7 @@ const (
 // notifyMFAChange emails the account holder that a sign-in verification method
 // changed (Keycloak's UPDATE_TOTP/REMOVE_TOTP notices, IDP-005/IDP-022): the
 // owner learns of a factor an attacker added or removed. Best effort.
-func notifyMFAChange(ctx context.Context, db *gorm.DB, templates *email.TemplateCache, users UserRepository, userID int64, change string) {
+func notifyMFAChange(ctx context.Context, db *gorm.DB, templates *email.TemplateCache, users UserAccounts, userID int64, change string) {
 	if users == nil {
 		return
 	}
@@ -464,12 +464,12 @@ func notifyMFAChange(ctx context.Context, db *gorm.DB, templates *email.Template
 // logMFAChange records a self-service MFA change in the user's auth-event
 // trail (D9). The tenant is resolved here because auth_events.tenant_id is a
 // required foreign key: an event logged with tenant 0 is never stored.
-func logMFAChange(ctx context.Context, events authevent.AuthEventService, db *gorm.DB, userID int64, eventType, severity, description string) {
+func logMFAChange(ctx context.Context, events authevent.AuthEventService, users UserAccounts, userID int64, eventType, severity, description string) {
 	if events == nil {
 		return
 	}
 	events.Log(ctx, authevent.AuthEventInput{
-		TenantID:    mfaUserTenantID(ctx, db, userID),
+		TenantID:    mfaUserTenantID(ctx, users, userID),
 		ActorUserID: &userID,
 		IPAddress:   middleware.ClientIPFromContext(ctx),
 		UserAgent:   ptr.PtrOrNil(middleware.UserAgentFromContext(ctx)),
@@ -484,11 +484,13 @@ func logMFAChange(ctx context.Context, events authevent.AuthEventService, db *go
 // ensureMFAFlag stamps first_mfa_enrolled_at the first time any factor is
 // enabled. Covers SMS/email OTP factors, which have no DB trigger of their own
 // (the TOTP/WebAuthn triggers handle those two). Set-once: only writes when the
-// column is still NULL.
+// column is still NULL. Best effort, as before.
 func (s *mfaService) ensureMFAFlag(ctx context.Context, userID int64) {
-	now := clock.Now(s.clock)
-	s.db.Model(&User{}).Where("user_id = ? AND first_mfa_enrolled_at IS NULL", userID).
-		Update("first_mfa_enrolled_at", now)
+	u, err := s.users.FindByID(ctx, userID)
+	if err != nil || u == nil || u.FirstMFAEnrolledAt != nil {
+		return
+	}
+	_ = s.users.UpdateByID(ctx, userID, map[string]any{"first_mfa_enrolled_at": clock.Now(s.clock)})
 }
 
 // verifyFactor verifies a single MFA factor (TOTP, backup code, SMS OTP, or a
@@ -497,7 +499,7 @@ func (s *mfaService) ensureMFAFlag(ctx context.Context, userID int64) {
 // login MFA second step. `code` carries the typed proof; `assertion` carries
 // the raw WebAuthn assertion JSON.
 func (s *mfaService) verifyFactor(ctx context.Context, userID int64, method, code string, assertion []byte) ([]string, error) {
-	if !methodAllowed(secpolicy.LoadMFAPolicy(ctx, s.secSettingRepo, mfaUserTenantID(ctx, s.db, userID)), method) {
+	if !methodAllowed(secpolicy.LoadMFAPolicy(ctx, s.secSettingRepo, mfaUserTenantID(ctx, s.users, userID)), method) {
 		return nil, apperror.NewForbidden(fmt.Sprintf("%s MFA is not permitted by tenant policy", method))
 	}
 
@@ -630,14 +632,14 @@ func (s *mfaService) VerifyFactor(ctx context.Context, userID int64, method, cod
 // MFA step. It reuses the same OTP store/rate limiting as step-up SMS.
 // Returns forbidden when the tenant policy disallows SMS as an MFA method.
 func (s *mfaService) SendSMSChallenge(ctx context.Context, userID int64) error {
-	if !methodAllowed(secpolicy.LoadMFAPolicy(ctx, s.secSettingRepo, mfaUserTenantID(ctx, s.db, userID)), "sms") {
+	if !methodAllowed(secpolicy.LoadMFAPolicy(ctx, s.secSettingRepo, mfaUserTenantID(ctx, s.users, userID)), "sms") {
 		return apperror.NewForbidden("SMS MFA is not permitted by tenant policy")
 	}
 	return s.SendStepUpSMS(ctx, userID)
 }
 
 func (s *mfaService) SendEmailOTPChallenge(ctx context.Context, userID int64) error {
-	if !methodAllowed(secpolicy.LoadMFAPolicy(ctx, s.secSettingRepo, mfaUserTenantID(ctx, s.db, userID)), "email_otp") {
+	if !methodAllowed(secpolicy.LoadMFAPolicy(ctx, s.secSettingRepo, mfaUserTenantID(ctx, s.users, userID)), "email_otp") {
 		return apperror.NewForbidden("Email OTP MFA is not permitted by tenant policy")
 	}
 	return s.SendStepUpEmailOTP(ctx, userID)
@@ -646,7 +648,7 @@ func (s *mfaService) SendEmailOTPChallenge(ctx context.Context, userID int64) er
 // BeginWebAuthnLogin starts a passkey assertion ceremony for userID and returns
 // the assertion options as JSON for the browser. Used by the login MFA step.
 func (s *mfaService) BeginWebAuthnLogin(ctx context.Context, userID int64) (json.RawMessage, error) {
-	if !methodAllowed(secpolicy.LoadMFAPolicy(ctx, s.secSettingRepo, mfaUserTenantID(ctx, s.db, userID)), "webauthn") {
+	if !methodAllowed(secpolicy.LoadMFAPolicy(ctx, s.secSettingRepo, mfaUserTenantID(ctx, s.users, userID)), "webauthn") {
 		return nil, apperror.NewForbidden("WebAuthn MFA is not permitted by tenant policy")
 	}
 	if s.webAuthnSvc == nil {
@@ -659,18 +661,14 @@ func (s *mfaService) BeginWebAuthnLogin(ctx context.Context, userID int64) (json
 	return json.Marshal(assertion)
 }
 
-func mfaUserTenantID(ctx context.Context, db *gorm.DB, userID int64) int64 {
-	if db == nil {
+// mfaUserTenantID is the tenant whose MFA policy applies to userID, or 0 when
+// it cannot be read (the policy loader then falls back to its defaults).
+func mfaUserTenantID(ctx context.Context, users UserAccounts, userID int64) int64 {
+	if users == nil {
 		return 0
 	}
-	var tenantID int64
-	if err := db.WithContext(ctx).
-		Table("user_identities").
-		Select("tenant_id").
-		Where("user_id = ?", userID).
-		Order("tenant_id ASC").
-		Limit(1).
-		Scan(&tenantID).Error; err != nil || tenantID == 0 {
+	tenantID, err := users.FirstIdentityTenantID(ctx, userID)
+	if err != nil {
 		return 0
 	}
 	return tenantID
@@ -683,11 +681,11 @@ func mfaUserTenantID(ctx context.Context, db *gorm.DB, userID int64) int64 {
 // exist, since codes are generated on enrollment and purged on full removal).
 // Tenant policy can suppress methods (e.g. when allow_sms=false, sms is omitted).
 func (s *mfaService) EnrolledMFAMethods(ctx context.Context, userID int64) ([]string, error) {
-	user, err := s.userRepo.FindByID(ctx, userID)
+	user, err := s.users.FindByID(ctx, userID)
 	if err != nil || user == nil {
 		return nil, apperror.NewNotFound("user")
 	}
-	tenantID := mfaUserTenantID(ctx, s.db, userID)
+	tenantID := mfaUserTenantID(ctx, s.users, userID)
 	policy := secpolicy.LoadMFAPolicy(ctx, s.secSettingRepo, tenantID)
 	methods := make([]string, 0, 4)
 	if user.IsTOTPEnabled && methodAllowed(policy, "totp") {
@@ -779,7 +777,7 @@ func preferMethodFirst(methods []string, preferred string) []string {
 // first_mfa_enrolled_at is intentionally NOT cleared here: it records the
 // first-ever enrollment and is set once for the life of the account.
 func (s *mfaService) SyncMFAState(ctx context.Context, userID int64) error {
-	user, err := s.userRepo.FindByID(ctx, userID)
+	user, err := s.users.FindByID(ctx, userID)
 	if err != nil || user == nil {
 		return apperror.NewInternal("user lookup failed", err)
 	}

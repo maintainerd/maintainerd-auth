@@ -83,10 +83,7 @@ type grpcIdempotencySlot struct {
 // its response; a call that loses the claim is answered from the record.
 func grpcIdempotentCall(ctx context.Context, slot grpcIdempotencySlot, req any, handler grpc.UnaryHandler) (any, error) {
 	rdb, key, fingerprint := slot.rdb, slot.key, slot.fingerprint
-	claim, err := json.Marshal(grpcIdempotencyRecord{Fingerprint: fingerprint})
-	if err != nil {
-		return nil, status.Error(codes.Internal, "idempotency record could not be encoded")
-	}
+	claim, _ := json.Marshal(grpcIdempotencyRecord{Fingerprint: fingerprint}) // a string field: cannot fail
 	claimed, err := rdb.SetNX(ctx, key, claim, grpcIdempotencyClaimTTL).Result()
 	if err != nil {
 		return nil, status.Error(codes.Unavailable, "idempotency store unavailable")
@@ -189,11 +186,8 @@ func grpcIdempotencySave(ctx context.Context, rdb *redis.Client, key, fingerprin
 		_ = rdb.Del(context.WithoutCancel(ctx), key).Err()
 		return
 	}
-	rec, err := json.Marshal(grpcIdempotencyRecord{Fingerprint: fingerprint, Response: raw})
-	if err == nil {
-		err = rdb.Set(context.WithoutCancel(ctx), key, rec, grpcIdempotencyTTL).Err()
-	}
-	if err != nil {
+	rec, _ := json.Marshal(grpcIdempotencyRecord{Fingerprint: fingerprint, Response: raw}) // string and bytes: cannot fail
+	if err := rdb.Set(context.WithoutCancel(ctx), key, rec, grpcIdempotencyTTL).Err(); err != nil {
 		_ = rdb.Del(context.WithoutCancel(ctx), key).Err()
 	}
 }

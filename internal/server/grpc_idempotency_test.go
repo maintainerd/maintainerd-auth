@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"encoding/json"
 	"testing"
 
 	"github.com/alicebob/miniredis/v2"
@@ -173,4 +174,65 @@ func TestGRPCRedactSecrets(t *testing.T) {
 	grpcRedactSecrets(secret.ProtoReflect())
 	assert.Empty(t, secret.GetCredentials().GetClientSecret())
 	assert.Equal(t, "o", secret.GetCredentials().GetOauthClientId())
+}
+
+// The store's failure branches, driven directly.
+func TestGRPCIdempotencyStoreFailures(t *testing.T) {
+	newStore := func(t *testing.T) (*miniredis.Miniredis, *redis.Client) {
+		mr := miniredis.RunT(t)
+		return mr, redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	}
+	record := func(t *testing.T, mr *miniredis.Miniredis, key string, rec grpcIdempotencyRecord) {
+		raw, err := json.Marshal(rec)
+		require.NoError(t, err)
+		require.NoError(t, mr.Set(key, string(raw)))
+	}
+	calls := 0
+	ctx := context.Background()
+
+	t.Run("a lost claim is answered from the record", func(t *testing.T) {
+		mr, rdb := newStore(t)
+		stored, err := proto.Marshal(&authv1.CreateClientResponse{Client: &authv1.Client{Name: "first"}})
+		require.NoError(t, err)
+		record(t, mr, "k", grpcIdempotencyRecord{Fingerprint: "fp", Response: stored})
+		resp, err := grpcIdempotentCall(ctx, grpcIdempotencySlot{rdb: rdb, key: "k", fingerprint: "fp", method: createClientMethod}, nil, countingCreate(&calls))
+		require.NoError(t, err)
+		assert.Equal(t, "first", resp.(*authv1.CreateClientResponse).GetClient().GetName())
+		assert.Zero(t, calls)
+	})
+	t.Run("a claim the store refuses is Unavailable", func(t *testing.T) {
+		mr, rdb := newStore(t)
+		mr.Close()
+		_, err := grpcIdempotentCall(ctx, grpcIdempotencySlot{rdb: rdb, key: "k", fingerprint: "fp", method: createClientMethod}, nil, countingCreate(&calls))
+		assert.Equal(t, codes.Unavailable, status.Code(err))
+		assert.Zero(t, calls)
+	})
+	t.Run("a record for an unknown method or with broken bytes is Internal", func(t *testing.T) {
+		mr, rdb := newStore(t)
+		record(t, mr, "k", grpcIdempotencyRecord{Fingerprint: "fp", Response: []byte{0xff, 0xff}})
+		_, done, err := grpcIdempotencyLookup(ctx, rdb, "k", "fp", "/maintainerd.auth.v1.ClientService/NoSuchMethod")
+		assert.True(t, done)
+		assert.Equal(t, codes.Internal, status.Code(err))
+		_, done, err = grpcIdempotencyLookup(ctx, rdb, "k", "fp", createClientMethod)
+		assert.True(t, done)
+		assert.Equal(t, codes.Internal, status.Code(err))
+	})
+	t.Run("a response that cannot be kept releases the claim", func(t *testing.T) {
+		mr, rdb := newStore(t)
+		require.NoError(t, mr.Set("k", "claim"))
+		grpcIdempotencySave(ctx, rdb, "k", "fp", "not a proto")
+		assert.True(t, mr.Exists("k"), "a non-proto response is left alone")
+		grpcIdempotencySave(ctx, rdb, "k", "fp", &authv1.CreateClientResponse{})
+		assert.False(t, mr.Exists("k"), "an empty response is not replayable")
+	})
+	t.Run("a failed save leaves no claim behind", func(t *testing.T) {
+		mr, rdb := newStore(t)
+		mr.Close()
+		assert.NotPanics(t, func() {
+			grpcIdempotencySave(ctx, rdb, "k", "fp", &authv1.CreateClientResponse{Client: &authv1.Client{Name: "x"}})
+		})
+	})
+	t.Run("no application, no store", func(t *testing.T) {
+		assert.Nil(t, grpcRedis(nil))
+	})
 }

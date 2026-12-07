@@ -674,7 +674,6 @@ linters:
       - {linters: [revive], path: '^internal/webhook/service_endpoint\.go$', text: '^argument-limit', source: '^\s*func (?:\([^)]*\) )?(?:Create|GetAll|Update)[\[(]'} # ARC-012
       - {linters: [sloglint], path: '^cmd/server/bootstrap\.go$', text: '^(?:InfoContext should be used|WarnContext should be used)'} # ARC-008
       - {linters: [sloglint], path: '^cmd/server/workers\.go$', text: '^(?:"err" key is forbidden|WarnContext should be used)'} # ARC-008
-      - {linters: [sloglint], path: '^internal/app/adapters_authn_invite\.go$', text: '^(?:WarnContext should be used)'} # ARC-008
       - {linters: [sloglint], path: '^internal/app/services\.go$', text: '^(?:WarnContext should be used)'} # ARC-008
       - {linters: [sloglint], path: '^internal/auditlog/retention\.go$', text: '^(?:ErrorContext should be used|InfoContext should be used)'} # ARC-008
       - {linters: [sloglint], path: '^internal/authevent/partition\.go$', text: '^(?:"err" key is forbidden|ErrorContext should be used|InfoContext should be used|WarnContext should be used)'} # ARC-008

@@ -383,6 +383,45 @@ func TestInit(t *testing.T) {
 			})
 		}
 	})
+
+	// PLT-037 / PLT-039: migrating at boot stays the standalone default and
+	// scheduled rotation stays off; a typo fails startup instead of picking one.
+	t.Run("MIGRATE_ON_BOOT and SIGNING_KEY_ROTATION_DAYS", func(t *testing.T) {
+		for _, tc := range []struct {
+			name, migrate, rotation string
+			wantMigrate             bool
+			wantRotation            int
+			wantErr                 string
+		}{
+			{name: "defaults", wantMigrate: true},
+			{name: "replicas skip migrating", migrate: "false", wantMigrate: false},
+			{name: "explicit true", migrate: "TRUE", wantMigrate: true},
+			{name: "rotation every 30 days", rotation: "30", wantMigrate: true, wantRotation: 30},
+			{name: "migrate typo", migrate: "nope", wantErr: "MIGRATE_ON_BOOT"},
+			{name: "negative rotation", rotation: "-1", wantErr: "SIGNING_KEY_ROTATION_DAYS"},
+			{name: "rotation typo", rotation: "30d", wantErr: "SIGNING_KEY_ROTATION_DAYS"},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				origMigrate, origRotation := MigrateOnBoot, SigningKeyRotationDays
+				t.Cleanup(func() { MigrateOnBoot, SigningKeyRotationDays = origMigrate, origRotation })
+				saveGlobals(t)
+				setRequiredEnv(t)
+				t.Setenv("DB_SSLMODE", "require")
+				t.Setenv("MIGRATE_ON_BOOT", tc.migrate)
+				t.Setenv("SIGNING_KEY_ROTATION_DAYS", tc.rotation)
+
+				err := Init()
+				if tc.wantErr != "" {
+					require.Error(t, err)
+					assert.Contains(t, err.Error(), tc.wantErr)
+					return
+				}
+				require.NoError(t, err)
+				assert.Equal(t, tc.wantMigrate, MigrateOnBoot)
+				assert.Equal(t, tc.wantRotation, SigningKeyRotationDays)
+			})
+		}
+	})
 }
 
 func TestGetConfig(t *testing.T) {

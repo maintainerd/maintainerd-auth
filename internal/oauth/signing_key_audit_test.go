@@ -101,6 +101,7 @@ func TestKeyRotationService_RecordsAudit(t *testing.T) {
 		env := envKeyRow(t, nowForTest())
 		repo := &fakeSigningKeyRepo{keys: []SigningKey{env}}
 		require.NoError(t, rotateGlobalSigningKey(context.Background(), repo))
+		agePastRetention(repo)
 		svc := newKeyRotationSvc(t, KeyRotationServiceDeps{Repo: repo, Audit: rec})
 
 		require.NoError(t, svc.Retire(operator, env.KID))

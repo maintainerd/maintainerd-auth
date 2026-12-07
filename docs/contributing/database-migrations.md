@@ -37,6 +37,50 @@ to drop the create-only section above.
 The checksum guard (below) enforces this: a deployed database whose applied
 SQL differs from the code refuses to start.
 
+### From the v0.2.0 tag: expand/contract
+
+In ecosystem mode auth is on every request path, so an upgrade must not take
+it down ([ADR-0006 §3](../adr/0006-standalone-and-ecosystem-modes.md)). During
+a rolling update the previous release keeps serving while the new one starts,
+and a rollback runs the previous release again on the newer schema. So from
+v0.2.0 every schema change is **expand/contract** (a parallel change):
+
+1. **Release N expands.** It only adds: new tables, nullable or defaulted
+   columns, new indexes (`CONCURRENTLY` on the large tables, see below), new
+   constraints added `NOT VALID` and validated in a later migration, and
+   idempotent backfills. It never drops, renames or narrows anything that
+   release N-1 reads or writes.
+2. **Release N-1 must run on schema N.** Its code keeps working after N's
+   migrations, because they only added things it does not know about. A
+   replica with `MIGRATE_ON_BOOT=false` therefore starts on a database that
+   has migrations its build does not know (it logs them); it still refuses a
+   checksum mismatch, and it refuses to start while its own migrations are not
+   applied (`auth migrate` first).
+3. **Release N+1 (or later) contracts.** It may drop or tighten only what
+   release N already stopped using. A rename is three steps: N adds the new
+   column, writes both and backfills; N+1 reads the new one; N+2 drops the old
+   one.
+4. **A migration never needs the code of its own release.** It runs before
+   the rollout (`auth migrate`), while release N-1 serves.
+
+The release preflight runs release N-1's binary on schema N (step K3b in
+[`release-preflight.md`](../operations/release-preflight.md)). Its CI job
+starts with the first release after v0.2.0: that is the first pair of releases
+that both carry frozen, checksummed migrations (PLT-037).
+
+### Running migrations
+
+- **Standalone (default).** `MIGRATE_ON_BOOT=true`: the server applies pending
+  migrations when it starts, under the advisory lock, so one container is all
+  an operator runs.
+- **Ecosystem and any rolling deployment.** Run `auth migrate` once as a
+  pre-upgrade job (a Kubernetes Job or Helm pre-upgrade hook), with the same
+  environment and secrets as the server, then roll the replicas with
+  `MIGRATE_ON_BOOT=false`. `auth migrate` applies pending migrations under the
+  advisory lock and exits non-zero on any failure, so the rollout does not
+  start. Replicas then only read `schema_migrations`: they take no lock and
+  never wait for one another.
+
 ---
 
 ## How migrations work
@@ -48,7 +92,9 @@ SQL differs from the code refuses to start.
   as a `migration.Migration` value: the SQL statements it executes, in order. The runner
   executes exactly those strings; there is no Go logic in a migration.
 - Applied versions are tracked in a `schema_migrations` table; a migration runs once and is
-  then skipped on subsequent boots. A PostgreSQL advisory lock serialises concurrent starts.
+  then skipped on subsequent boots. A PostgreSQL advisory lock serialises concurrent starts
+  and `auth migrate` runs; the tracking table itself is created under that lock, because
+  concurrent `CREATE TABLE IF NOT EXISTS` is not safe in Postgres.
 - Each row also stores the migration's **checksum**: the SHA-256 of its statements
   (`Migration.Checksum`). Any change to the SQL text, whitespace and comments included,
   changes it.

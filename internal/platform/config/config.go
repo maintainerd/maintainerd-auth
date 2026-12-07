@@ -156,6 +156,16 @@ var (
 	// (default) refuses to start, MigrationsValidateWarn logs and starts.
 	MigrationsValidate string
 
+	// MigrateOnBoot (MIGRATE_ON_BOOT, default true) applies pending migrations
+	// when the server starts. Ecosystem deployments set false and run
+	// `auth migrate` once before a rollout, so replicas never queue on the
+	// migration lock and the old release keeps serving (PLT-037).
+	MigrateOnBoot bool
+
+	// SigningKeyRotationDays (SIGNING_KEY_ROTATION_DAYS, default 0 = off) is
+	// the scheduled signing-key rotation period (PLT-039).
+	SigningKeyRotationDays int
+
 	// Cookie Config
 	CookieSecure   bool   // defaults true; set COOKIE_SECURE=false for local dev
 	CookieSameSite string // "strict", "lax", or "none"; defaults "lax"
@@ -394,6 +404,13 @@ func Init() error {
 	default:
 		// A typo must not quietly become warn and start on a drifted schema.
 		return fmt.Errorf("MIGRATIONS_VALIDATE=%q is not supported: use strict or warn", MigrationsValidate)
+	}
+	// A typo in either must fail rather than silently pick a default.
+	if MigrateOnBoot, err = parseBoolEnv("MIGRATE_ON_BOOT", true); err != nil {
+		return err
+	}
+	if SigningKeyRotationDays, err = parseNonNegativeIntEnv("SIGNING_KEY_ROTATION_DAYS", 0); err != nil {
+		return err
 	}
 
 	// Cookie Config

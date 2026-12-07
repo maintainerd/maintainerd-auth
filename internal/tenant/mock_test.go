@@ -87,6 +87,7 @@ type mockTenantMemberService struct {
 	canManageTenantFn    func(int64, uuid.UUID) (bool, error)
 	isTenantOwnerFn      func(int64, int64) (bool, error)
 	inviteMemberFn       func(tenantID int64, email, role string) (uuid.UUID, error)
+	inviteOwnerAsRootFn  func(tenantID int64, email string) (uuid.UUID, error)
 
 	// lastActorUserID records the acting user the caller passed in, so tests can
 	// assert the actor came from the verified token and not the request body.
@@ -168,6 +169,13 @@ func (m *mockTenantMemberService) InviteMember(_ context.Context, tenantID int64
 	m.lastActorUserID = actorUserID
 	if m.inviteMemberFn != nil {
 		return m.inviteMemberFn(tenantID, email, role)
+	}
+	return uuid.New(), nil
+}
+
+func (m *mockTenantMemberService) InviteOwnerAsRoot(_ context.Context, tenantID int64, email string) (uuid.UUID, error) {
+	if m.inviteOwnerAsRootFn != nil {
+		return m.inviteOwnerAsRootFn(tenantID, email)
 	}
 	return uuid.New(), nil
 }

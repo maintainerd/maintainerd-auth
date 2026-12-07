@@ -17,6 +17,8 @@ import (
 // (MTN-008); authorizeTenantDelete keeps every other caller out.
 var systemOnlyPermissions = []string{
 	"tenant:create",
+	// Only root IT assigns a tenant's owner (MTN-006, ECO-038).
+	"tenant:owner:invite",
 	// The signing-key surface is deployment-global, not tenant-scoped: Rotate
 	// mints the tenant_id IS NULL key, and Retire/MarkCompromised resolve a bare
 	// kid with no tenant predicate. Seeding this into an ordinary tenant would let
@@ -205,6 +207,7 @@ func defaultPermissions(tenantID, apiID int64) []model.Permission {
 		newPermission("tenant:create", "Create tenant", tenantID, apiID),
 		newPermission("tenant:update", "Update tenant", tenantID, apiID),
 		newPermission("tenant:delete", "Delete tenant", tenantID, apiID),
+		newPermission("tenant:owner:invite", "Invite a tenant's first owner", tenantID, apiID),
 
 		// Tenant members
 		// Gates the membership-candidate picker the console reads before adding a

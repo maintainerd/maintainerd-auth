@@ -27,6 +27,7 @@ func TestGRPCAuditTarget(t *testing.T) {
 		"/maintainerd.auth.v1.ServiceService/RemovePolicy":         {"remove", "policy"},
 		"/maintainerd.auth.v1.ClientService/RotateClientSecret":    {"rotate", "clientsecret"},
 		"/maintainerd.auth.v1.SetupService/RegisterControlService": {"create", "controlservice"},
+		"/maintainerd.auth.v1.TenantService/InviteTenantOwner":     {"create", "tenantowner"},
 	}
 	for method, want := range mutating {
 		action, resourceType, ok := grpcAuditTarget(method)

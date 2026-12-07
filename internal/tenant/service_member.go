@@ -66,6 +66,9 @@ type TenantMemberService interface {
 	IsTenantOwner(ctx context.Context, userID int64, tenantID int64) (bool, error)
 	// InviteMember emails an invite to join the tenant with role (MTN-006).
 	InviteMember(ctx context.Context, tenantID int64, email, role string, actorUserID int64) (uuid.UUID, error)
+	// InviteOwnerAsRoot emails the invite that makes a tenant's first owner, for
+	// root IT acting through a service principal (ECO-038).
+	InviteOwnerAsRoot(ctx context.Context, tenantID int64, email string) (uuid.UUID, error)
 	// JoinByInvite adds a just-registered account from a membership invite,
 	// inside the registration transaction ctx carries.
 	JoinByInvite(ctx context.Context, tenantID, userID int64, role string) error
@@ -290,26 +293,61 @@ func (s *tenantMemberService) inviteMember(ctx context.Context, tenantID int64, 
 		return uuid.Nil, err
 	}
 	if role == shared.TenantRoleOwner {
-		t, err := s.tenantRepo.FindByID(ctx, tenantID)
-		if err != nil {
+		if err := s.requireOwnerless(ctx, tenantID); err != nil {
 			return uuid.Nil, err
-		}
-		if t == nil {
-			return uuid.Nil, apperror.NewNotFound("tenant")
-		}
-		if err := refuseSystemTenantChange(t, "assign an owner to"); err != nil {
-			return uuid.Nil, err
-		}
-		if owner, err := s.tenantMemberRepo.FindOwnerByTenantID(ctx, tenantID); err != nil {
-			return uuid.Nil, apperror.NewInternal("failed to check existing owner", err)
-		} else if owner != nil {
-			return uuid.Nil, apperror.NewConflict("tenant already has an owner — transfer ownership instead")
 		}
 	}
 	if s.inviter == nil {
 		return uuid.Nil, apperror.NewInternal("member invites are not available", nil)
 	}
 	return s.inviter.SendMemberInvite(ctx, tenantID, email, actorUserID, role)
+}
+
+// InviteOwnerAsRoot invites tenantID's first owner for a caller with no user:
+// the control plane's service principal, already granted the action on this
+// tenant by the cross-tenant rule (ECO-038). The invitee proving the mailbox
+// is the human step. The invite names no inviting user; the audit row names
+// the calling service.
+func (s *tenantMemberService) InviteOwnerAsRoot(ctx context.Context, tenantID int64, email string) (uuid.UUID, error) {
+	if !middleware.RootITOn(ctx, tenantID) {
+		return uuid.Nil, apperror.NewForbidden("only root IT can assign a tenant owner")
+	}
+	if err := s.requireOwnerless(ctx, tenantID); err != nil {
+		return uuid.Nil, err
+	}
+	if s.inviter == nil {
+		return uuid.Nil, apperror.NewInternal("member invites are not available", nil)
+	}
+	inviteUUID, err := s.inviter.SendMemberInvite(ctx, tenantID, email, 0, shared.TenantRoleOwner)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	s.recordMember(ctx, tenantID, "tenant_member.invite", "invite", inviteUUID,
+		auditlog.Change{After: map[string]any{"invite_id": inviteUUID, "email": email, "role": shared.TenantRoleOwner}})
+	return inviteUUID, nil
+}
+
+// requireOwnerless refuses an owner for the root tenant or for a tenant that
+// already has one: ownership moves by transfer, never by a second invite.
+func (s *tenantMemberService) requireOwnerless(ctx context.Context, tenantID int64) error {
+	t, err := s.tenantRepo.FindByID(ctx, tenantID)
+	if err != nil {
+		return err
+	}
+	if t == nil {
+		return apperror.NewNotFound("tenant")
+	}
+	if err := refuseSystemTenantChange(t, "assign an owner to"); err != nil {
+		return err
+	}
+	owner, err := s.tenantMemberRepo.FindOwnerByTenantID(ctx, tenantID)
+	if err != nil {
+		return apperror.NewInternal("failed to check existing owner", err)
+	}
+	if owner != nil {
+		return apperror.NewConflict("tenant already has an owner — transfer ownership instead")
+	}
+	return nil
 }
 
 func validateMemberRole(role string) error {

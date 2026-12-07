@@ -163,12 +163,12 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | Area | 🔴 Critical | 🟠 High | 🟡 Medium | ⚪ Low | Open total | ✅ Done | 🔁 Merged dupes |
 |---|---|---|---|---|---|---|---|
 | [01-tok-cross-domain](01-tok-cross-domain/README.md) | 0 | 6 | 8 | 3 | 17 | 17/17 | 5 |
-| [02-oauth-oidc-flows](02-oauth-oidc-flows/README.md) | 2 | 7 | 13 | 10 | 32 | 32/32 | 6 |
+| [02-oauth-oidc-flows](02-oauth-oidc-flows/README.md) | 2 | 7 | 15 | 10 | 34 | 32/34 | 6 |
 | [03-authn-mfa-sessions](03-authn-mfa-sessions/README.md) | 1 | 5 | 12 | 3 | 21 | 21/21 | 1 |
 | [04-tenancy-clients-setup](04-tenancy-clients-setup/README.md) | 0 | 5 | 13 | 8 | 26 | 26/26 | 0 |
-| [05-iam-pdp-grpc-federation](05-iam-pdp-grpc-federation/README.md) | 1 | 9 | 17 | 6 | 33 | 27/33 | 0 |
+| [05-iam-pdp-grpc-federation](05-iam-pdp-grpc-federation/README.md) | 1 | 9 | 17 | 7 | 34 | 27/34 | 0 |
 | [06-idp-users-privacy](06-idp-users-privacy/README.md) | 1 | 5 | 14 | 7 | 27 | 27/27 | 8 |
-| [07-platform-infra](07-platform-infra/README.md) | 0 | 3 | 18 | 15 | 36 | 30/36 | 2 |
+| [07-platform-infra](07-platform-infra/README.md) | 0 | 3 | 19 | 15 | 37 | 30/37 | 2 |
 | [08-ecosystem-sdk-integration](08-ecosystem-sdk-integration/README.md) | 0 | 7 | 19 | 8 | 34 | 18/34 | 5 |
 | [09-data-models-performance](09-data-models-performance/README.md) | 1 | 8 | 6 | 6 | 21 | 19/21 | 0 |
 | [10-architecture-consistency](10-architecture-consistency/README.md) | 0 | 7 | 11 | 4 | 22 | 3/22 | 0 |
@@ -176,7 +176,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 5 | 7 | 6/7 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 12 | 7 | 22 | 22/22 | 0 |
 | [14-frontend](14-frontend/README.md) | 0 | 7 | 30 | 14 | 51 | 50/51 | 0 |
-| **Total** | **16** | **80** | **184** | **98** | **378** | **320/378** | **27** |
+| **Total** | **16** | **80** | **187** | **99** | **382** | **320/382** | **27** |
 
 ### All tickets (most severe first)
 
@@ -405,6 +405,8 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [OAU-026](02-oauth-oidc-flows/OAU-026-oauth-refresh-tokens-have-no-absolute-lifetime.md) | 02-oauth-oidc-flows | 🟡 Medium | Best practice | OAuth refresh-token families have no absolute lifetime and ignore the bound session's expiry | Confirmed |
 | ✅ Done | [OAU-027](02-oauth-oidc-flows/OAU-027-user-tokens-carry-full-api-permissions-regardless-of-consent.md) | 02-oauth-oidc-flows | 🟡 Medium | Design change | (in-flight) User access tokens embed the user's full API permission set regardless of the scopes the user consented to | Confirmed |
 | 🔁 Duplicate | [OAU-028](02-oauth-oidc-flows/OAU-028-dcr-clients-never-connected-to-identity-provider.md) | 02-oauth-oidc-flows | 🟡 Medium | Bug | Dynamically registered clients are never connected to an identity provider, so no user can complete a login with them (→ TEN-013) | Confirmed |
+| ⬜ Todo | [OAU-039](02-oauth-oidc-flows/OAU-039-client-secret-verification-costs-300ms-of-cpu-per-request.md) | 02-oauth-oidc-flows | 🟡 Medium | Performance | Every client-secret check is a bcrypt-12 hash (~300 ms of CPU), which caps the token and introspection endpoints at a few requests per second per core | Confirmed |
+| ⬜ Todo | [OAU-040](02-oauth-oidc-flows/OAU-040-token-endpoint-per-client-budget-is-hard-coded.md) | 02-oauth-oidc-flows | 🟡 Medium | Performance | The token endpoint's per-client budget (600 a minute) and per-IP failure budget are hard-coded | Confirmed |
 | ✅ Done | [PLT-004](07-platform-infra/PLT-004-login-bcrypt-double-compare-timing-oracle.md) | 07-platform-infra | 🟡 Medium | Security | Wrong-credential logins for existing users cost two bcrypt operations, unknown users cost one: a timing oracle for user enumeration and a 2x CPU amplifier | Confirmed |
 | ✅ Done | [PLT-005](07-platform-infra/PLT-005-default-trusted-proxy-ranges-allow-x-forwarded-for-spoofing.md) | 07-platform-infra | 🟡 Medium | Security | Default trusted-proxy set covers all RFC1918/ULA space, and the right-to-left XFF walk skips private client IPs, so private-network clients can spoof their IP | Confirmed |
 | ✅ Done | [PLT-006](07-platform-infra/PLT-006-sms-log-provider-writes-otp-codes-to-logs.md) | 07-platform-infra | 🟡 Medium | Security | Tenant-selectable `log` SMS provider writes full SMS bodies (OTP codes) and phone numbers to INFO logs in any environment | Confirmed |
@@ -424,6 +426,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ⬜ Todo | [PLT-036](07-platform-infra/PLT-036-probes-unbounded-and-grpc-health-flips-late.md) | 07-platform-infra | 🟡 Medium | Bug | Readiness probes have no timeout of their own, gRPC health flips to NOT_SERVING only after HTTP has drained, and HTTP servers have no ReadHeaderTimeout | Confirmed |
 | ⬜ Todo | [PLT-037](07-platform-infra/PLT-037-no-zero-downtime-upgrade-path.md) | 07-platform-infra | 🟡 Medium | Design change | There is no zero-downtime upgrade path: migrations run at boot on every replica, there is no migrate command, and no expand/contract rule exists for after v0.2.0 | Confirmed |
 | ⬜ Todo | [PLT-038](07-platform-infra/PLT-038-no-tested-backup-and-restore.md) | 07-platform-infra | 🟡 Medium | Best practice | Backup and restore are three lines of runbook text: no point-in-time recovery guidance, no tooling and no tested restore drill | Confirmed |
+| ⬜ Todo | [PLT-040](07-platform-infra/PLT-040-spa-origins-miss-hsts-and-nosniff-and-allow-any-https-image.md) | 07-platform-infra | 🟡 Medium | Security hardening | The console and identity origins send no HSTS in production, serve `/config.js` without `nosniff`, and their CSP allows images from any HTTPS origin and inline styles | Confirmed |
 | ✅ Done | [TEN-006](04-tenancy-clients-setup/TEN-006-system-client-redirect-uris-and-connections-are-editable.md) | 04-tenancy-clients-setup | 🟡 Medium | Security | The seeded system clients (the management console and hosted login) can have redirect URIs, CORS origins and IdP connections added or removed by any admin holding `client:uri:*` | Confirmed |
 | ✅ Done | [TEN-007](04-tenancy-clients-setup/TEN-007-grpc-updatetenant-bypasses-suspend-step-up-gate.md) | 04-tenancy-clients-setup | 🟡 Medium | Security | gRPC `UpdateTenant` accepts a `status` change without the step-up gate that `SetTenantStatus` requires, so an M2M credential can suspend any tenant, including the system tenant | Confirmed |
 | ✅ Done | [TEN-008](04-tenancy-clients-setup/TEN-008-audit-trail-and-ip-rules-writable-without-step-up.md) | 04-tenancy-clients-setup | 🟡 Medium | Security | The auth-event audit trail can be switched off or truncated, and IP allow/deny rules changed, without step-up; the orchestrator's default policy can also switch off any tenant's trail, against the policy's own stated intent | Confirmed |
@@ -519,6 +522,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [IAM-026](05-iam-pdp-grpc-federation/IAM-026-role-and-permission-status-rule-copied-into-oauth-adapter.md) | 05-iam-pdp-grpc-federation | ⚪ Low | Tech debt | The "does this role/permission status still grant?" rule now exists twice (request auth context and OAuth user mapping) | Confirmed |
 | ✅ Done | [IAM-027](05-iam-pdp-grpc-federation/IAM-027-webhook-endpoint-redirect-not-step-up-gated.md) | 05-iam-pdp-grpc-federation | ⚪ Low | Security | Creating a webhook endpoint or changing its URL/subscriptions is not step-up gated, while comparable client edits are | Likely |
 | ⬜ Todo | [IAM-031](05-iam-pdp-grpc-federation/IAM-031-policy-bundle-not-served-on-runtime-only-grpc.md) | 05-iam-pdp-grpc-federation | ⚪ Low | Bug | GetMyPolicyBundle is registered only when the control plane is on, so a runtime-only gRPC instance offers the PDP but not the bundle for local evaluation | Confirmed |
+| ⬜ Todo | [IAM-034](05-iam-pdp-grpc-federation/IAM-034-authorize-decodes-the-whole-policy-set-on-every-call.md) | 05-iam-pdp-grpc-federation | ⚪ Low | Performance | Each Authorize call fetches and JSON-decodes the whole cached policy set from Redis (~5 ms for 1,000 statements) | Likely |
 | ✅ Done | [IDP-027](06-idp-users-privacy/IDP-027-saml-single-use-guards-are-not-atomic.md) | 06-idp-users-privacy | ⚪ Low | Bug | SAML single-use guards (RelayState nonce, IdP LogoutRequest ID, exchange code) are check-then-set, so concurrent replays both succeed | Confirmed |
 | ✅ Done | [IDP-028](06-idp-users-privacy/IDP-028-saml-logout-hint-not-bound-to-client-or-tenant.md) | 06-idp-users-privacy | ⚪ Low | Security | SAML SP-initiated logout accepts an `id_token_hint` issued to any client (and any tenant) and then revokes *all* of the subject's sessions | Confirmed |
 | ✅ Done | [IDP-029](06-idp-users-privacy/IDP-029-mode-b-uses-upstream-id-credentials-for-apis.md) | 06-idp-users-privacy | ⚪ Low | Design change | Mode B token federation authorizes API calls with upstream **ID tokens**, requires `aud` = the upstream client id (making "allowed audiences" redundant), skips `azp`, and does JIT + a DB write on every request | Confirmed |

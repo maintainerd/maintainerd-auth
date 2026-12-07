@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (branch protection, an owner action; ZAP and k6 nightly jobs) |
+| Status | 🟨 Partial (branch protection, an owner action) |
 | Type | CI gate |
 | Severity | Medium |
 | Tier | Unit · Integration · E2E (pipeline) |
@@ -38,7 +38,7 @@ A security-package regression from 95 % to 60 % passes CI as long as the total s
 | 7 | A CI check that fails if any `tests/e2e` file defines an inline `http.HandlerFunc` route handler (guards against the stub pattern returning) | grep-based lint | ⬜ Todo |
 | 8 | A CI check that fails if `tests/integration` imports `go-sqlmock` or `miniredis` | — | ⬜ Todo |
 | 9 | `go vet -tags integration,e2e ./tests/...` in the lint job (would have caught the 2 compile failures) | — | ⬜ Todo |
-| 10 | A nightly workflow (`nightly.yml`) for fuzz, mutation, conformance, ZAP and k6 (TST-016/019/020/024/026) | — | ⬜ Todo |
+| 10 | A nightly workflow (`nightly.yml`) for fuzz, mutation, conformance, ZAP and k6 (TST-016/019/020/024/026) | — | ✅ Done (`nightly.yml`, `dast.yml`) |
 
 ## Harness / tooling needed
 - `vladopajic/go-test-coverage` action; repository rulesets for the required checks.
@@ -83,4 +83,13 @@ Left: **owner action** — require "CI gate" on `main`/`develop` (a workflow can
 - Case 10 (conformance part): `.github/workflows/nightly.yml` has a `conformance` job ("OpenID conformance") that runs `make conformance` (`tests/conformance/run.sh`, TST-016) and uploads `tests/conformance/results/` (JUnit, a summary and the suite's HTML exports) as `conformance-results`. A FAILED module or a WARNING missing from the allow-list fails the job.
 - Case 5: `make conformance` and `make test-load-plans` added. The latter is DAT-011 test-plan row 3, run nightly by the new `load-plans` job.
 - Left: **owner action**, require "CI gate" on `main`/`develop` (a workflow cannot set it). The ZAP and k6 nightly jobs depend on TST-024 and TST-026.
+
+## Fix 2026-12-07
+Case 10, the last nightly jobs: `.github/workflows/dast.yml` (schedule `41 4 * * *` and `workflow_dispatch`) runs ZAP (TST-024 cases 1–2) and the k6/ghz load smoke (TST-026 cases 3, 5, 6, 9). They did not need a deployed stack: each job builds the release image from the commit and starts it inside the job (`tests/load/stack/`: production mode behind an nginx TLS edge, Postgres 17 over TLS, Redis 7, every image pinned by digest), seeds it through the real API with generated credentials, and runs the tools in pinned containers on the stack network. A regression on `main` opens or comments on an issue (`tests/load/stack/report-regression.sh`), as the conformance job does. Details, findings and numbers are in the TST-024 and TST-026 Fix 2026-12-07 sections.
+
+Left: **owner action**, require "CI gate" on `main`/`develop` (a workflow cannot set it).
+
+**Tests:** `actionlint` 1.7.12 (with shellcheck) on `dast.yml` and `nightly.yml`; both jobs' steps run locally against the stack (see TST-024 and TST-026).
+
+**DB:** none
 

@@ -16,6 +16,21 @@ curl -fsS http://localhost:8080/readyz && echo "MIGRATIONS + READY OK"
 
 Pass criteria: `/readyz` returns 200 from a fresh, empty database — proving every migration (including the partitioned `auth_events` in 048 and the in-place-edited create migrations) applies from zero with no manual surgery.
 
+## K3b — The previous release runs on this release's schema (from the release after v0.2.0)
+
+Migrations are expand/contract from v0.2.0 ([database-migrations.md](../contributing/database-migrations.md#from-the-v020-tag-expandcontract)): the previous release must keep serving after `auth migrate` has applied this release's migrations, which is what a rolling update and a rollback do (PLT-037).
+
+```bash
+# Schema N: this release's migrate step on a database the previous release created.
+docker run --rm --env-file prod.env <org>/maintainerd-auth:<previous> &   # creates schema N-1; stop it once /readyz is 200
+docker run --rm --env-file prod.env <org>/maintainerd-auth:<candidate> migrate
+# Release N-1 on schema N, as an old replica mid-rollout:
+docker run --rm --env-file prod.env -e MIGRATE_ON_BOOT=false <org>/maintainerd-auth:<previous> &
+curl -fsS http://localhost:8080/readyz && echo "N-1 ON SCHEMA N OK"
+```
+
+Pass criteria: the previous release logs the unknown migrations, reaches `/readyz` 200, and signs a user in. There is no previous release with frozen, checksummed migrations until the first release after v0.2.0, so this step and its CI job start then.
+
 ## K4 — End-to-end smoke (through nginx, not raw ports)
 
 Exercise each path via the local hosts (`console.auth.maintainerd.local`, `identity.auth.maintainerd.local`):

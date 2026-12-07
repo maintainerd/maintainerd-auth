@@ -42,12 +42,13 @@ const (
 
 var fakeSQL = migration.Migration{"CREATE TABLE fake (id INT)"}
 
-// expectLocked queues the bootstrap, the lock and the applied-rows read.
+// expectLocked queues the lock, the bootstrap (under the lock, PLT-037) and
+// the applied-rows read.
 func expectLocked(mock sqlmock.Sqlmock, applied *sqlmock.Rows) {
-	mock.ExpectExec("CREATE TABLE IF NOT EXISTS schema_migrations").
-		WillReturnResult(sqlmock.NewResult(0, 0))
 	mock.ExpectExec(regexp.QuoteMeta("SELECT pg_advisory_lock($1)")).
 		WithArgs(advisoryLockKey).
+		WillReturnResult(sqlmock.NewResult(0, 0))
+	mock.ExpectExec("CREATE TABLE IF NOT EXISTS schema_migrations").
 		WillReturnResult(sqlmock.NewResult(0, 0))
 	mock.ExpectQuery(regexp.QuoteMeta(selectApplied)).WillReturnRows(applied)
 }
@@ -175,18 +176,24 @@ func TestValidateApplied(t *testing.T) {
 }
 
 func TestRunMigrations_Errors(t *testing.T) {
+	lock := func(mock sqlmock.Sqlmock) {
+		mock.ExpectExec(regexp.QuoteMeta("SELECT pg_advisory_lock($1)")).
+			WithArgs(advisoryLockKey).
+			WillReturnResult(sqlmock.NewResult(0, 0))
+	}
+
 	t.Run("bootstrap error", func(t *testing.T) {
 		db, mock := newRunnerMockDB(t)
+		lock(mock)
 		mock.ExpectExec("CREATE TABLE IF NOT EXISTS schema_migrations").
 			WillReturnError(assert.AnError)
+		expectUnlock(mock)
 		require.Error(t, RunMigrations(db, config.MigrationsValidateStrict))
 		require.NoError(t, mock.ExpectationsWereMet())
 	})
 
 	t.Run("advisory lock error", func(t *testing.T) {
 		db, mock := newRunnerMockDB(t)
-		mock.ExpectExec("CREATE TABLE IF NOT EXISTS schema_migrations").
-			WillReturnResult(sqlmock.NewResult(0, 0))
 		mock.ExpectExec(regexp.QuoteMeta("SELECT pg_advisory_lock($1)")).
 			WithArgs(advisoryLockKey).
 			WillReturnError(assert.AnError)
@@ -196,10 +203,8 @@ func TestRunMigrations_Errors(t *testing.T) {
 
 	t.Run("read applied error", func(t *testing.T) {
 		db, mock := newRunnerMockDB(t)
+		lock(mock)
 		mock.ExpectExec("CREATE TABLE IF NOT EXISTS schema_migrations").
-			WillReturnResult(sqlmock.NewResult(0, 0))
-		mock.ExpectExec(regexp.QuoteMeta("SELECT pg_advisory_lock($1)")).
-			WithArgs(advisoryLockKey).
 			WillReturnResult(sqlmock.NewResult(0, 0))
 		mock.ExpectQuery(regexp.QuoteMeta(selectApplied)).WillReturnError(assert.AnError)
 		expectUnlock(mock)

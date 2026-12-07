@@ -281,7 +281,9 @@ jobs:
           # No rule is excluded globally (TST-024 case 9): each G101 (constant
           # names) and G115 (bounded int conversions) false positive carries a
           # per-site `#nosec <rule> -- <reason>`, so a new real one still fails.
-          gosec ./...
+          # gosec walks directories, so it reaches the nested api module: its
+          # generated stubs (G103 unsafe in protoimpl) are excluded (ECO-040).
+          gosec -exclude-dir=api/gen ./...
 
   # ─────────────────────────────────────────────────────────────────────────────
   # Mutation, changed lines only (TST-020 case 5). Advisory: it never blocks

@@ -15,6 +15,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Migrations are frozen from v0.2.0** and forward-only after it.
 
 ### Added
+- **Importable gRPC stubs (ECO-040).** The generated Go code moved from
+  `internal/platform/gen` to the nested module `github.com/maintainerd/maintainerd-auth/api`
+  (`api/gen/maintainerd/auth/v1`, package `authv1`), tagged `api/vX.Y.Z` with each
+  release. The protos are consumable as a buf module through the git input
+  `https://github.com/maintainerd/maintainerd-auth.git#tag=vX.Y.Z,subdir=proto`. Every
+  proto's `go_package` changed accordingly; the wire and JSON contract did not.
 - **Migration checksum guard.** `schema_migrations` records a SHA-256 of each applied
   migration's SQL, and every boot checks the table against the build before applying
   anything: a changed checksum, a missing one, or a version the build does not know stops

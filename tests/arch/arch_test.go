@@ -39,7 +39,7 @@ func repoRoot(t *testing.T) string {
 	return filepath.Dir(filepath.Dir(wd))
 }
 
-// parseInternal parses every non-test, non-generated Go file under internal/.
+// parseInternal parses every non-test Go file under internal/.
 func parseInternal(t *testing.T) []sourceFile {
 	t.Helper()
 	root := repoRoot(t)
@@ -50,9 +50,6 @@ func parseInternal(t *testing.T) []sourceFile {
 			return err
 		}
 		if d.IsDir() {
-			if d.Name() == "gen" {
-				return filepath.SkipDir // generated protobuf code
-			}
 			return nil
 		}
 		if !strings.HasSuffix(p, ".go") || strings.HasSuffix(p, "_test.go") {

@@ -1,10 +1,12 @@
 version: v2
+# Generates the importable Go module github.com/maintainerd/maintainerd-auth/api
+# (ECO-040). Plugin versions are pinned in the Makefile's proto-tools target.
 plugins:
   - local: protoc-gen-go
-    out: ..
+    out: ../api
     opt:
-      - module=github.com/maintainerd/maintainerd-auth
+      - module=github.com/maintainerd/maintainerd-auth/api
   - local: protoc-gen-go-grpc
-    out: ..
+    out: ../api
     opt:
-      - module=github.com/maintainerd/maintainerd-auth
+      - module=github.com/maintainerd/maintainerd-auth/api

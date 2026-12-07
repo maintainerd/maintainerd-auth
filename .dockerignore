@@ -30,8 +30,8 @@ Thumbs.db
 # Dependencies (will be downloaded in container)
 vendor/
 
-# NOTE: generated protobuf code lives in internal/platform/gen/ and MUST be
-# included — the build depends on it, so it is intentionally not ignored here.
+# NOTE: generated protobuf code lives in api/ (a nested module go.mod replaces
+# with ./api) and MUST be included — the build depends on it.
 
 # Test files
 *_test.go

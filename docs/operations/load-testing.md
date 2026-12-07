@@ -1,6 +1,6 @@
 # Load Testing & Scale Validation
 
-Validates that the scalability design (cleanup runners, hot-path indexes, keyset pagination, `auth_events` monthly partitioning) holds at **1M+ users**. The query-plan check runs nightly (step 3); the k6 run is a **manual pre-release gate** against a throwaway database.
+Validates that the scalability design (cleanup runners, hot-path indexes, keyset pagination, `auth_events` monthly partitioning) holds at **1M+ users**. The query-plan check runs nightly (step 3); a short **smoke** of every k6 script and the PDP benchmark runs nightly against a stack started inside the job ([§7](#7-nightly-smoke-ci-stack)); the full k6 run is a **manual pre-release gate** against a throwaway database.
 
 ## 1. Provision a throwaway DB and run migrations
 
@@ -58,3 +58,33 @@ Each script documents its variables in its header; checks are strict (a wrong st
 ## 6. Sign-off
 
 Attach the k6 summary and the `EXPLAIN ANALYZE` plans to the release checklist item K7 before tagging. Re-run whenever a hot-path query or index changes.
+
+## 7. Nightly smoke (CI stack)
+
+The **Load smoke (k6 + ghz)** job of `.github/workflows/dast.yml` needs no deployed environment. It builds the release image from the commit, starts it with `tests/load/stack/up.sh`, and runs `tests/load/stack/smoke.sh`:
+
+- **Stack** (`tests/load/stack/compose.yml`, images pinned by digest): the release image in production mode (`APP_ENV=production`, gRPC on TLS) behind an nginx TLS edge (`api.stack.test`, `console.stack.test`, `identity.stack.test`), Postgres 17 over TLS and Redis 7. `gen-secrets.sh` generates a per-run CA and leaf, the JWT keypair, the encryption and HMAC keys and the setup token in `.run/` (git-ignored).
+- **Seed** (`seed.py`, through the real API): first-run setup, the admin's TOTP enrolment and step-up, the tenant's access-token lifetime and step-up window at their 60-minute maximum, a login user and an OAuth user, a public SPA client (code + PKCE, no consent), an m2m client, an IAM service with its own m2m client, and one refresh token per refresh VU. All credentials are generated; `.run/seed.env` holds the variables the scripts read.
+- **Client addresses.** Per-IP limits would throttle a run from one generator, so `tests/load/lib.js` gives every request its own `X-Forwarded-For` address in 198.18.0.0/15; the stack trusts the generator's hop (`TRUSTED_PROXY_CIDRS`). The rate-limit scenario uses one fixed address. A deployment that does not trust the generator ignores the header.
+- **Strict statuses.** `lib.js` sets k6's expected statuses to 200/201/204, so `http_req_failed` counts a 401 (or any other error) as a failure; a request that expects an error (a wrong password, a replayed code, the rate limit) declares it. Every script has `http_req_failed: rate<0.01`.
+
+| Step | Shape (smoke) | Thresholds (smoke) |
+|---|---|---|
+| `auth_load.js` | 3 iterations/s for 1 min, up to 20 VUs (case 9) | login and login-failure p95 < 400 ms, lists p95 < 300 ms, checks 100 %, errors < 1 % |
+| `oauth_load.js` | client_credentials 5/s, refresh 5 chains × 5, metadata 50/s, then the per-IP 429 | client_credentials p95 < 600 ms, refresh p95 < 300 ms, metadata p95 < 100 ms, checks 100 % (client_credentials > 99.9 %), errors < 1 % |
+| `seed_jti_denylist.sh 100000` | 100k `jti:deny:` keys in Redis (case 5) | — |
+| `oauth_code_introspect_load.js` | code + PKCE 5 flows/s with a 5 % replay, introspect 5/s, for 1 min (cases 3, 5) | authorize and token p95 < 300 ms, introspect p95 < 600 ms, userinfo p95 < 50 ms, every flow redeemed once, errors < 1 % |
+| `pdp_ghz.sh` | 50 policies × 20 statements, `Authorize` at 8 rps for 30 s (case 6) | every call OK, p95 < 20 ms |
+
+Smoke rates stay under the server's fixed budgets: one OAuth client gets 600 successful token responses a minute, and one service principal 600 gRPC calls a minute. The smoke bounds for client_credentials and introspection (600 ms), and for `Authorize` (20 ms), are wider than the full-run targets because of known costs, each tracked by a ticket named in TST-026 (Fix 2026-12-07): bcrypt-12 client-secret verification (~300 ms of CPU per request) and the per-call cost of evaluating 1,000 statements (~5 ms). The full run (`SCENARIO=full`, `GHZ_RPS` unset) keeps the original targets.
+
+`smoke.sh` writes each k6 summary (`<script>.json`), `pdp_ghz.log` and `summary.md` to `.run/results/`, uploaded as the `k6-summary` artifact. On `main`, a step that fails now and passed in the previous run opens or comments on the issue **Nightly load smoke regression** (`tests/load/stack/regressions.py`, `report-regression.sh`).
+
+Locally (Docker, plus `jq`, `ghz` and `grpcurl` on `PATH`):
+
+```bash
+docker build -t maintainerd-auth:ci .
+tests/load/stack/up.sh && tests/load/stack/smoke.sh
+docker compose -f tests/load/stack/compose.yml down -v
+```
+

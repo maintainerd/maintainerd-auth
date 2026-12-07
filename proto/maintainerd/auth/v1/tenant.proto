@@ -14,6 +14,10 @@ service TenantService {
   rpc CreateTenant(TenantServiceCreateTenantRequest) returns (TenantServiceCreateTenantResponse);
   rpc UpdateTenant(TenantServiceUpdateTenantRequest) returns (TenantServiceUpdateTenantResponse);
   rpc SetTenantStatus(SetTenantStatusRequest) returns (SetTenantStatusResponse);
+  // SetTenantBillingStatus suspends or reactivates a customer tenant for
+  // billing (IAM-033). Its own action, tenant:status:billing, lets core do this
+  // without tenant:update; only "suspended" and "active" are accepted.
+  rpc SetTenantBillingStatus(SetTenantBillingStatusRequest) returns (SetTenantBillingStatusResponse);
   rpc DeleteTenant(DeleteTenantRequest) returns (DeleteTenantResponse);
   rpc ListTenantMembers(ListTenantMembersRequest) returns (ListTenantMembersResponse);
   rpc AddTenantMember(AddTenantMemberRequest) returns (AddTenantMemberResponse);
@@ -143,6 +147,19 @@ message SetTenantStatusRequest {
 }
 
 message SetTenantStatusResponse {
+  Tenant tenant = 1;
+}
+
+message SetTenantBillingStatusRequest {
+  string tenant_id = 1;
+  // "suspended" or "active"; any other value is InvalidArgument.
+  string status = 2;
+  // Why, for the audit row (for example "billing" or an invoice id).
+  // Required, at most 256 characters.
+  string reason = 3;
+}
+
+message SetTenantBillingStatusResponse {
   Tenant tenant = 1;
 }
 

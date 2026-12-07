@@ -96,7 +96,10 @@ var coreContract = []coreUseCase{
 		"AuthorizationService/Authorize": "", "ServiceService/GetMyPolicyBundle": "", "OAuthIntrospectionService/Introspect": "",
 		"TenantService/GetDefaultTenant": "",
 	}},
-	{"suspend, reactivate or delete a tenant; members; the audit config", coreDelegated, map[string]string{
+	{"suspend or reactivate a tenant for billing (IAM-033)", coreControl, map[string]string{
+		"TenantService/SetTenantBillingStatus": "tenant:status:billing",
+	}},
+	{"any other tenant status, delete a tenant; members; the audit config", coreDelegated, map[string]string{
 		"TenantService/SetTenantStatus": "tenant:update", "TenantService/DeleteTenant": "tenant:delete",
 		"TenantService/AddTenantMember": "tenant:update", "TenantService/UpdateTenantMemberRole": "tenant:update",
 		"TenantService/RemoveTenantMember": "tenant:update", "TenantSettingService/UpdateAuditConfig": "tenant-setting:update",

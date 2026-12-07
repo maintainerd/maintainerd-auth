@@ -114,7 +114,7 @@ Unary interceptor chain (`grpc_interceptors.go`): **recovery → logging → tim
 
 Step-up-required methods (`grpcStepUpMethods`): `SetTenantStatus`, `DeleteTenant`, `UpdateTenantMemberRole`, `UpdateAuditConfig`, `GetClientSecret`, `RotateClientSecret`, `SetUserStatus`, `DeleteUser`, `ForceUserPasswordChange`, `AssignUserRoles`, `RemoveUserRole`, and the IAM edits REST gates.
 
-Step-up when a delegated user is behind the call (`grpcDelegatedStepUpMethods`, MTN-012): `CreateTenant`, `UpdateTenant`, `AddTenantMember`, `RemoveTenantMember`, `UpdateRateLimitConfig`, `UpdateMaintenanceConfig`. A bare service principal keeps the PDP-only path, so control-plane provisioning is unaffected. `TestGRPCStepUp_TenantWritesHaveAStepUpDecision` fails when a new mutating `TenantService`/`TenantSettingService` RPC has no step-up decision.
+Step-up when a delegated user is behind the call (`grpcDelegatedStepUpMethods`, MTN-012): `CreateTenant`, `UpdateTenant`, `SetTenantBillingStatus` (IAM-033), `AddTenantMember`, `RemoveTenantMember`, `UpdateRateLimitConfig`, `UpdateMaintenanceConfig`. A bare service principal keeps the PDP-only path, so control-plane provisioning is unaffected. `TestGRPCStepUp_TenantWritesHaveAStepUpDecision` fails when a new mutating `TenantService`/`TenantSettingService` RPC has no step-up decision.
 
 ### Bootstrap (SetupService)
 

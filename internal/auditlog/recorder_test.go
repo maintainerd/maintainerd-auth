@@ -45,6 +45,13 @@ func TestRecorder_Record(t *testing.T) {
 		assert.JSONEq(t, `{"after":{"name":"a"}}`, l.got[0].Changes)
 	})
 
+	t.Run("a reason alone is recorded", func(t *testing.T) {
+		l := &captureLogger{}
+		r, _ := NewRecorder(l)
+		r.Record(context.Background(), Event{Action: "tenant.set_billing_status", Change: Change{Reason: "billing"}})
+		assert.JSONEq(t, `{"reason":"billing"}`, l.got[0].Changes)
+	})
+
 	t.Run("failure without a change or a user", func(t *testing.T) {
 		l := &captureLogger{}
 		r, _ := NewRecorder(l)

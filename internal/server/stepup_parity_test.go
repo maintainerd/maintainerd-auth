@@ -17,9 +17,11 @@ import (
 // a bare service principal stays PDP-only on gRPC. A new mutating RPC fails
 // TestTenantStepUpParity until it is paired here.
 var tenantStepUpParity = map[string]string{
-	"CreateTenant":            "POST /api/v1/tenants/",
-	"UpdateTenant":            "PUT /api/v1/tenants/{tenant_uuid}",
-	"SetTenantStatus":         "PUT /api/v1/tenants/{tenant_uuid}/status",
+	"CreateTenant":    "POST /api/v1/tenants/",
+	"UpdateTenant":    "PUT /api/v1/tenants/{tenant_uuid}",
+	"SetTenantStatus": "PUT /api/v1/tenants/{tenant_uuid}/status",
+	// A human suspends on REST through the status route (IAM-033).
+	"SetTenantBillingStatus":  "PUT /api/v1/tenants/{tenant_uuid}/status",
 	"DeleteTenant":            "DELETE /api/v1/tenants/{tenant_uuid}",
 	"AddTenantMember":         "POST /api/v1/tenants/{tenant_uuid}/members/",
 	"UpdateTenantMemberRole":  "PATCH /api/v1/tenants/{tenant_uuid}/members/{tenant_member_uuid}/role",

@@ -275,6 +275,32 @@ func (h *TenantGRPCHandler) SetTenantStatus(ctx context.Context, req *authv1.Set
 	return &authv1.SetTenantStatusResponse{Tenant: tenantProto(tenant)}, nil
 }
 
+// SetTenantBillingStatus is the billing suspend/reactivate (IAM-033). It runs
+// the same gates as SetTenantStatus under its own action, so a grant of
+// tenant:status:billing reaches no other status and no other tenant edit.
+func (h *TenantGRPCHandler) SetTenantBillingStatus(ctx context.Context, req *authv1.SetTenantBillingStatusRequest) (*authv1.SetTenantBillingStatusResponse, error) {
+	tenantUUID, err := grpcutil.ParseUUID(req.GetTenantId(), "Tenant UUID")
+	if err != nil {
+		return nil, err
+	}
+	dto := TenantSetBillingStatusRequestDTO{Status: req.GetStatus(), Reason: req.GetReason()}
+	if err := dto.Validate(); err != nil {
+		return nil, apperror.ToGRPCError(apperror.NewValidation(err.Error()))
+	}
+	ctx, _, err = h.authorizeTenantManagement(ctx, tenantUUID)
+	if err != nil {
+		return nil, err
+	}
+	if err := h.authorizeLifecycleChange(ctx, tenantUUID, "", dto.Status); err != nil {
+		return nil, err
+	}
+	tenant, err := h.tenantService.SetBillingStatusByUUID(ctx, tenantUUID, dto.Status, dto.Reason)
+	if err != nil {
+		return nil, apperror.ToGRPCError(err)
+	}
+	return &authv1.SetTenantBillingStatusResponse{Tenant: tenantProto(tenant)}, nil
+}
+
 func (h *TenantGRPCHandler) DeleteTenant(ctx context.Context, req *authv1.DeleteTenantRequest) (*authv1.DeleteTenantResponse, error) {
 	tenantUUID, err := grpcutil.ParseUUID(req.GetTenantId(), "Tenant UUID")
 	if err != nil {

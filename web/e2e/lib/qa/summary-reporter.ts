@@ -27,6 +27,11 @@ const CASE_ID = /^([A-Z]+(?:-[A-Z]+)*-\d+)\b/
 // Terminal colour codes in Playwright's error messages.
 // eslint-disable-next-line no-control-regex
 const ANSI = /\u001b\[[0-9;]*m/g
+/** Text safe inside a markdown table cell: backslashes first, then pipes, no line breaks. */
+export function tableCell(text: string): string {
+  return text.replace(/\\/g, '\\\\').replace(/\|/g, '\\|').replace(/\r?\n/g, ' ')
+}
+
 const BACKLOG = fileURLToPath(new URL('../../../../docs/planning/backlog', import.meta.url))
 
 /** The backlog file of ticket `id` (e.g. UIX-212), searched in the area folders. */
@@ -125,7 +130,7 @@ export default class SummaryReporter implements Reporter {
     for (const a of areas) {
       md.push(`## ${a}`, '', '| Case | Title | Outcome | Ticket |', '|---|---|---|---|')
       for (const c of cases.filter((x) => x.area === a)) {
-        const title = c.title.replace(CASE_ID, '').trim().replace(/\|/g, '\\|')
+        const title = tableCell(c.title.replace(CASE_ID, '').trim())
         md.push(`| ${c.id || '—'} | ${title} | ${icon[c.outcome]} | ${c.tickets.map((t) => idLink(t.split(':')[0])).join(', ')} |`)
       }
       md.push('')

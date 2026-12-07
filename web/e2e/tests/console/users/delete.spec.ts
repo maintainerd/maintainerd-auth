@@ -1,4 +1,4 @@
-import { expectAccessible } from '../../../lib/qa/a11y'
+import { expectAccessible, settleAnimations } from '../../../lib/qa/a11y'
 import { expect, knownBug, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { apiFromRandomIp } from '../../../lib/qa/operator'
@@ -125,6 +125,9 @@ test.describe('delete user', () => {
     await headerAction(page, 'Delete User')
     const dialog = page.getByRole('dialog', { name: 'Delete User' })
     const name = await confirmName(dialog)
+    // The closing menu and the opening dialog trade focus as their transitions
+    // end; keys typed before that land nowhere.
+    await settleAnimations(page)
     await expect(dialog.getByRole('textbox')).toBeFocused()
     await page.keyboard.type(name)
     await expect(dialog.getByRole('textbox')).toHaveValue(name)

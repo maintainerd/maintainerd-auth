@@ -22,6 +22,7 @@
     "@maintainerd/maintainerd-ui": "0.3.0",
     "axe-core": "^4.10.2",
     "i18next": "27.2.2",
+    "lucide-react": "^1.28.0",
     "react": "^19.2.8",
     "react-hook-form": "^7.84.0",
     "react-i18next": "18.0.3"
@@ -48,6 +49,7 @@
     "intl-messageformat": "12.2.0",
     "jsdom": "^30.0.1",
     "knip": "6.46.1",
+    "lucide-react": "^1.28.0",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
     "react-hook-form": "^7.84.0",

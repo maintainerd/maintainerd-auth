@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (row 8: the web/platform workspace package exists and holds the shared code; 76 same-path files still diverge, held by a shrink-only guard; 5 re-export shims wait for their importers to move) |
+| Status | 🟨 Partial (row 8: 74 same-path files still differ, 43 to converge and 31 app-owned on purpose, held by a shrink-only guard; 5 re-export shims wait for their importers to move; the console's `components.services.*` → `components.api.*` rename waits on a coverage fix) |
 | Type | Consistency · Maintainability |
 | Severity | Medium |
 | Confidence | Confirmed |
@@ -238,3 +238,54 @@ This third pass builds row 8's workspace package, the step the second pass could
 - `codecov.yml` has no `platform` flag entry yet, so the package's coverage gets only the default gates. The root `README.md` and `docs/contributing/*` still describe per-app `npm ci`. Both are outside this pass's files.
 - The maintainerd-dev compose must build `Dockerfile.local` with `web/` as the context.
 - The design-system candidates listed in the first pass are unchanged.
+
+## Fix 2026-12-06
+
+This fourth pass continues row 8 inside the `web/platform` workspace that #119 built. `Dockerfile` and `.github/workflows/ci.yml` already install the workspace and run the package's checks, so neither changes here. The target is unchanged: client/runtime code both apps need lives in `@maintainerd/auth-platform`, each catalog uses one key family for shared copy, and a same-path file is either converged, listed as still to converge, or listed as app-owned with its reason.
+
+**Moved to the package.**
+- `lib/mfaMethods.ts` → `web/platform/src/lib/mfaMethods.ts`. Identity's shape is kept: each factor has a `label` and a `codeLabel`, under `components.mfaMethods.<factor>.{label,codeLabel}`. The console's flat keys (`components.mfaMethods.totp`, …) became `components.mfaMethods.totp.label`, …, with the same text; it also gains the `codeLabel` strings, copied from identity's catalog, so the package's keys type-check in both apps. The console's step-up dialog still shows its own code label, so nothing it renders changes.
+- Importers now use `@maintainerd/auth-platform/lib/mfaMethods`: the console's `components/stepup/StepUpDialog.tsx` and `hooks/useStepUp.ts`; identity's `components/stepup/StepUpDialog.tsx`, `hooks/useStepUp.ts`, `hooks/useLogin.ts` and `pages/login/components/LoginMFAStep.tsx`. No shim was added.
+- The package declares `lucide-react` (^1.28.0, the version both apps use) as a peer and dev dependency.
+- New test: `web/platform/src/lib/mfaMethods.test.ts` (labels, code labels, the webauthn and numeric flags, and `extractMFACode`). `src/test/i18n.ts` gains the `mfaMethods` copy.
+
+**Made identical.** `components/stepup/StepUpProvider.tsx` differed only in comments and JSX layout. It is now the same file in both apps. It imports each app's own dialog and bridge, so it cannot move to the package and is listed as `SHARED`.
+
+**Decisions on the remaining differences.**
+- **`StepUpCancelledError` stays console-only.** Identity does not need it: its step-up callers handle the rejection themselves. Converging `hooks/useStepUp.ts` would mean identity rejects with the console's class, so the file stays `DIVERGED`.
+- **`lib/queryClient.ts` stays apart on purpose**, for the reasons the third pass gave: a shared toast policy would add toasts to the hosted login, and a shared mutation retry would burn OTP attempts. It is now listed as app-owned.
+- **The console's `components.services.*` → `components.api.*` rename is not in this PR.** It was done and tested, then taken out. The rename covered 196 keys in 42 files; `failed.*` became `failedTo.*`, and `signInIncomplete`, `replayInitiated`, `unknownError` and `stepUpUnavailable` moved under `api`. Most of those call sites are console service functions that no unit test loads, so changed-line coverage was 27%. A test that drives every service through a failed envelope (in the style of identity's `failureCopy.test.ts`) raises it, but loading those modules adds about 170 uncovered branches that v8 attributes to line 1 of each module (import-binding artefacts, with or without `vi.mock`). The console's branch coverage then falls from 81.5% to 80.6%, below its 81% floor. The next pass should either:
+  1. add that test together with real tests for about 30 uncovered branches elsewhere; or
+  2. switch the console to `coverage.experimentalAstAwareRemapping` as a deliberate measurement change, re-baseline its floors upward, and then land the rename.
+
+**Guard.** `src/test/platformDrift.test.ts` is still identical in both apps. The old `DIVERGED` list is now split in two:
+- `DIVERGED`: 43 files still to converge;
+- `APP_OWNED`: 31 files that share a path but do a different job in each app, grouped by reason:
+  - the composition root, routes and boot (`App.tsx`, `app/*`);
+  - each app's catalog files and `index.css`;
+  - `i18n/index.ts` (identity resolves the language from `ui_locales` and the tenant);
+  - barrels and constants (`components/*/index.ts`, `lib/constants/*`, `lib/validations/index.ts`, `services/index.ts`);
+  - `lib/queryClient.ts`;
+  - `services/api/config.ts` (control plane vs public plane);
+  - the test harness and sweeps (`test/{utils,a11y.test,pseudoLocale.test}`);
+  - the console's login, logout and login-page preview copy, which only share a name with identity's hosted pages;
+  - `utils/postAuthRoute.*`.
+
+Both lists follow the stale-entry rule. `DIVERGED_MAX` (now 74, was 76) caps the two together, so reclassifying a file cannot raise the count. `utils/branding.ts` stays `DIVERGED`, because `resolveBrandingLogoUrl` exists in both apps.
+
+**Coverage.**
+- No floor changed.
+- Console: 63.1 / 81.5 / 63.2 / 63.1 (statements / branches / functions / lines), above its 63 / 81 / 63 / 63 floor.
+- Identity: 75.1 / 81.4 / 76.5 / 75.1, above its 74 / 81 / 76 / 74 floor.
+- Platform: 100 / 94.8 / 100 / 100, above its 100 / 94 / 100 / 100 floor.
+- Changed-line coverage against `origin/main`, measured on the three `lcov.info` files, is 98.0% (48/49). The one missed line is identity's copy of `StepUpProvider`'s dialog element; the console's identical copy is covered.
+
+**Left open.**
+- The 43 `DIVERGED` files. Next, in order:
+  1. the `components.services.*` rename above;
+  2. `services/api/{errors,client}.ts`: the client core behind an app-supplied config;
+  3. `utils/oauthFlow.ts`;
+  4. `utils/branding.ts` (`resolveBrandingLogoUrl`);
+  5. the presentational candidates for `@maintainerd/maintainerd-ui`.
+- Point the five shims' importers at the package, then delete the shims.
+- `codecov.yml` has no `platform` flag yet, and the root `README.md` and `docs/contributing/*` still describe per-app installs. Both are outside this lane's files.

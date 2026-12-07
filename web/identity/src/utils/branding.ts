@@ -341,6 +341,16 @@ export function getBrandingBackground(metadata: BrandingMetadata | null | undefi
     ?? safeBackground(metadata?.colors?.appBackground)
 }
 
+// The package's brand scope; "derived" keeps identity's overlay/card behaviour (UIX-210).
+const THEME_ATTRIBUTES = ['data-md-theme', 'data-md-theme-variant'] as const
+
+function restoreAttributes(root: HTMLElement, previous: readonly (readonly [string, string | null])[]) {
+  for (const [name, value] of previous) {
+    if (value === null) root.removeAttribute(name)
+    else root.setAttribute(name, value)
+  }
+}
+
 /**
  * Applies the resolved tenant/client branding to identity's semantic CSS API.
  * CSS owns the defaults; this helper only supplies loaded template overrides.
@@ -352,7 +362,7 @@ export function applyBranding(
 ): () => void {
   const root = document.documentElement
   const previous = new Map<string, PreviousProperty>()
-  const previousAttribute = root.getAttribute('data-identity-theme')
+  const previousAttributes = THEME_ATTRIBUTES.map((name) => [name, root.getAttribute(name)] as const)
   const previousDark = root.classList.contains('dark')
   const previousTitle = document.title
   const iconLink = document.querySelector<HTMLLinkElement>("link[rel*='icon']")
@@ -366,14 +376,13 @@ export function applyBranding(
   clearManagedProperties(root, previous)
 
   if (!metadata) {
-    root.removeAttribute('data-identity-theme')
+    THEME_ATTRIBUTES.forEach((name) => root.removeAttribute(name))
     return () => {
       for (const [property, original] of previous) {
         if (original.value) root.style.setProperty(property, original.value, original.priority)
         else root.style.removeProperty(property)
       }
-      if (previousAttribute === null) root.removeAttribute('data-identity-theme')
-      else root.setAttribute('data-identity-theme', previousAttribute)
+      restoreAttributes(root, previousAttributes)
     }
   }
 
@@ -417,7 +426,8 @@ export function applyBranding(
   }
 
   setComponentVars(root, previous, metadata)
-  root.setAttribute('data-identity-theme', 'active')
+  root.setAttribute('data-md-theme', 'active')
+  root.setAttribute('data-md-theme-variant', 'derived')
 
   // One dark mode (UIX-205): the theme's mode drives .dark and color-scheme.
   const mode = metadata.mode === 'light' || metadata.mode === 'dark'
@@ -435,8 +445,7 @@ export function applyBranding(
       if (original.value) root.style.setProperty(property, original.value, original.priority)
       else root.style.removeProperty(property)
     }
-    if (previousAttribute === null) root.removeAttribute('data-identity-theme')
-    else root.setAttribute('data-identity-theme', previousAttribute)
+    restoreAttributes(root, previousAttributes)
     document.title = previousTitle
     root.classList.toggle('dark', previousDark)
     if (iconLink && previousFavicon) iconLink.href = previousFavicon

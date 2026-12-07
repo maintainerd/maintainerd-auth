@@ -6,7 +6,7 @@ import {
 } from "@/pages/branding/templates/themeTokens"
 import { readableOn, relativeLuminance } from "@maintainerd/maintainerd-ui"
 
-const THEME_ATTRIBUTE = "data-console-theme"
+const THEME_ATTRIBUTE = "data-md-theme"
 
 const GLOBAL_TOKEN_VARS: Record<string, string[]> = {
   "colors.primary": ["--primary", "--ring", "--sidebar-primary", "--chart-1"],

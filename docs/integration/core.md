@@ -293,6 +293,11 @@ maintainerd.auth.v1.AuthorizationService/Authorize
   the verified token (`permissions` under your API's `aud`). Use the PDP for
   policy decisions.
 - `Unavailable` means the decision could not be evaluated. Fail closed.
+- A keyless workload (workload identity federation) asks the token exchange
+  for `audience=<its client_id>` to get a token for auth itself: the PDP, the
+  policy bundle and introspection accept only `aud == client_id`. Its token
+  for the federation's API is that API's credential and is refused here
+  (ECO-042).
 
 REST twin, on the **internal** port: `POST /api/v1/authorize` with the same
 body, and `GET /api/v1/services/me/policy-bundle` (ETag, `If-None-Match`,

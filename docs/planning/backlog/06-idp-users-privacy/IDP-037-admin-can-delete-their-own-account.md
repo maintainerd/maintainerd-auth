@@ -1,0 +1,34 @@
+# IDP-037: An admin can delete their own account through the management API, including the last super-admin
+
+| Field | Value |
+|---|---|
+| Status | ⬜ Todo |
+| Type | Bug |
+| Severity | Medium |
+| Confidence | Confirmed (reproduced by Playwright, case C-USR-46) |
+| Mode | Both |
+| Component | `internal/user/service_user.go:1108-1160` (`deleteUser`) |
+| Standard | Keycloak and Auth0 keep an admin from removing their own access by accident; self-service deletion is the account app's job (`DELETE /account`) |
+| Found | QA reference run 2026-12-06 (`docs/qa/reports/2026-12-06/`, console Users area) |
+
+## Summary
+`deleteUser` refuses only tenant owners. An admin who opens their own user in the console and confirms Delete removes their account: the session ends, and if they were the only super-admin of a non-owner tenant, nobody can administer it any more.
+
+## Evidence
+- `service_user.go:1124-1156`: the deleter is loaded and checked for tenant access, then only the ownership guard runs; there is no `deleterUserUUID == userUUID` check and no last-administrator check.
+- Case C-USR-46: the signed-in admin deletes themselves; `GET /api/v1/users/{self}` then answers 404.
+
+## Impact / failure scenario
+One mis-click locks an operator (or a whole tenant's administration) out. Self-deletion through the management plane also bypasses the account-deletion flow's grace period and notifications.
+
+## Recommended fix
+Refuse with a validation error when `userUUID == deleterUserUUID` ("use account settings to delete your own account"), and refuse removing the last active holder of the super-admin role in the tenant. Hide Delete on the console's own-user page.
+
+## Acceptance criteria
+- [ ] `DELETE /users/{self}` answers 400 with an actionable message.
+- [ ] Deleting the last super-admin is refused.
+- [ ] Case C-USR-46 passes without `knownBug`.
+
+## Tests to add
+- Go: `TestUserService_Delete_RefusesSelf`, `TestUserService_Delete_RefusesLastSuperAdmin`.
+- Remove the `knownBug('IDP-037', …)` line from case C-USR-46 in `web/e2e/tests/console/users/`; the case then passes and guards the fix.

@@ -2,10 +2,13 @@ package iam
 
 import (
 	"context"
+	"errors"
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	authv1 "github.com/maintainerd/maintainerd-auth/internal/platform/gen/go/maintainerd/auth"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/grpcutil"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/mrn"
 )
 
 type APIGRPCHandler struct {
@@ -95,9 +98,24 @@ func (h *APIGRPCHandler) CreateAPI(ctx context.Context, req *authv1.CreateAPIReq
 	}
 	result, err := h.apiService.Create(ctx, scope.TenantID, dto.Name, dto.DisplayName, dto.Description, dto.Status, false, dto.ServiceUUID, dto.Identifier)
 	if err != nil {
-		return nil, apperror.ToGRPCError(err)
+		return nil, apperror.ToGRPCError(withReadableExistingID(ctx, scope, err))
 	}
 	return &authv1.CreateAPIResponse{Api: apiProto(result)}, nil
+}
+
+// withReadableExistingID keeps the colliding API's UUID on an AlreadyExists
+// only for a caller allowed api:read on it, so core reads the API back
+// instead of listing and guessing (ECO-037).
+func withReadableExistingID(ctx context.Context, scope *tenantScope, err error) error {
+	var conflict *apperror.ConflictError
+	if !errors.As(err, &conflict) || conflict.ExistingID == "" {
+		return err
+	}
+	res := mrn.MRN{Service: "auth", Tenant: scope.Name, ResourcePath: "api/" + conflict.ExistingID}.String()
+	if middleware.GRPCMayPerform(ctx, "api:read", res) {
+		return err
+	}
+	return &apperror.ConflictError{Reason: conflict.Reason, Code: conflict.Code}
 }
 
 func (h *APIGRPCHandler) UpdateAPI(ctx context.Context, req *authv1.UpdateAPIRequest) (*authv1.UpdateAPIResponse, error) {

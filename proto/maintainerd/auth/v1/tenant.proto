@@ -19,6 +19,9 @@ service TenantService {
   rpc AddTenantMember(AddTenantMemberRequest) returns (AddTenantMemberResponse);
   rpc UpdateTenantMemberRole(UpdateTenantMemberRoleRequest) returns (UpdateTenantMemberRoleResponse);
   rpc RemoveTenantMember(RemoveTenantMemberRequest) returns (RemoveTenantMemberResponse);
+  // InviteTenantOwner emails the invitation that makes a tenant's first owner
+  // (ECO-038). Root tenant principals only; refused when the tenant has an owner.
+  rpc InviteTenantOwner(InviteTenantOwnerRequest) returns (InviteTenantOwnerResponse);
 }
 
 service TenantSettingService {
@@ -119,6 +122,12 @@ message TenantServiceCreateTenantRequest {
   string display_name = 2;
   string description = 3;
   string status = 4;
+
+  // request_id makes a retry safe (AIP-155, ECO-037): a UUID the caller picks
+  // once per intended create. A repeat by the same principal within 24 hours
+  // returns the first response and creates nothing; a repeat with a different
+  // request body is InvalidArgument. Empty disables the replay.
+  string request_id = 5;
 }
 
 message TenantServiceCreateTenantResponse {
@@ -252,4 +261,16 @@ message UpdateMaintenanceConfigRequest {
 
 message UpdateMaintenanceConfigResponse {
   google.protobuf.Struct config = 1;
+}
+
+// InviteTenantOwnerRequest names the tenant and the mailbox of its future
+// owner. The invitee proves control of the mailbox, registers an account in
+// that tenant and becomes its owner with the super-admin role.
+message InviteTenantOwnerRequest {
+  string tenant_id = 1;
+  string email = 2;
+}
+
+message InviteTenantOwnerResponse {
+  string invite_id = 1;
 }

@@ -22,6 +22,7 @@ var tenantStepUpParity = map[string]string{
 	"SetTenantStatus":         "PUT /api/v1/tenants/{tenant_uuid}/status",
 	"DeleteTenant":            "DELETE /api/v1/tenants/{tenant_uuid}",
 	"AddTenantMember":         "POST /api/v1/tenants/{tenant_uuid}/members/",
+	"InviteTenantOwner":       "POST /api/v1/tenants/{tenant_uuid}/members/invites",
 	"UpdateTenantMemberRole":  "PATCH /api/v1/tenants/{tenant_uuid}/members/{tenant_member_uuid}/role",
 	"RemoveTenantMember":      "DELETE /api/v1/tenants/{tenant_uuid}/members/{tenant_member_uuid}",
 	"UpdateRateLimitConfig":   "PUT /api/v1/tenant-settings/rate-limit",

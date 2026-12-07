@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | Low |
 | Confidence | Likely (both rules traced in code; the end-to-end exchange-then-call path was not run) |
@@ -36,3 +36,12 @@ Let a federation request the self audience: when the exchange names `audience=<c
 
 ## Related
 IAM-020, ECO-041. Contract: `docs/integration/core.md` §5.
+
+## Fix 2026-12-07
+- `internal/federation/service_workload_exchange.go`: `resolveWorkloadAudience` also accepts the mapped client's own `client_id`, the self audience. That token gets `aud = client_id` (as `client_credentials` with no audience does), which auth's gRPC and REST PDP accept. No API link is verified for it, because it names no resource server. Any other audience than the federation's registered one is still `invalid_target`.
+- Tests:
+  - `TestResolveWorkloadAudience`: the self audience is allowed; another client's id is refused.
+  - `TestExchangeWorkloadToken_ClientTenantMustMatchFederation`: the self audience mints `aud == client_id` without asking the audience verifier; another client's id mints nothing.
+  - `TestGRPCAuth_WorkloadIdentityTokenAudience`: a WIF token (`amr=wif`) with the self audience passes the interceptor on `AuthorizationService/Authorize`; one for the API audience is `Unauthenticated`.
+- Docs: core.md §6 and `oauth2-oidc.md`.
+- Not done: an `allow_self_audience` flag that defaults to the self audience when none is requested. Asking for it explicitly needs no schema change.

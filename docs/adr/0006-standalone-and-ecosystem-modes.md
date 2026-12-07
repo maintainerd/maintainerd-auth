@@ -154,7 +154,7 @@ denied. `allowed_actions` still grants its actions on `*`, for compatibility.
 | Bootstrap the system IAM | `SetupService.GetSetupStatus`, `CreateTenant`, `RegisterControlService`, `EnsureResourceAPI`, `EnsureControlClient`, `EnsureRole`, `EnsureConsoleClient`, `CreateAdmin` (last; it activates the tenant), `CompleteSetup` | none (bootstrap token) | — | Bootstrap |
 | Create a customer tenant | `TenantService.CreateTenant` | `tenant:create` | `mrn:auth:*::tenant/*` | Control client (root-tenant principal only, `internal/tenant/handler_tenant_grpc.go:200-207`) |
 | Read tenants | `TenantService.GetTenant`, `ListTenants` | `tenant:read` | `mrn:auth:<slug>::tenant/<uuid>` | Control client |
-| Hand a tenant to its owner | *missing* (owner invite is REST-only) | `tenant:update` | `mrn:auth:<slug>::tenant/<uuid>` | Control client (ECO-038) |
+| Hand a tenant to its owner | `TenantService.InviteTenantOwner` | `tenant:owner:invite` | `mrn:auth:<slug>::tenant/<uuid>` | Control client (ECO-038); refused once the tenant has an owner |
 | Tenant operational settings | `TenantSettingService.Get/UpdateRateLimitConfig`, `…MaintenanceConfig` | `tenant-setting:read`, `tenant-setting:update` | `mrn:auth:<slug>::tenant/<uuid>` | Control client |
 | Suspend, reactivate or delete a tenant; change members or the audit config | `SetTenantStatus`, `DeleteTenant`, `Add/Update/RemoveTenantMember`, `UpdateAuditConfig` | `tenant:update`, `tenant:delete`, `tenant-setting:update` | that tenant | **Delegated human with step-up** (`grpc_permissions.go:136-149`, `:182-191`, `:229-239`) |
 | Register a first-party app's API and permissions | `ServiceService.CreateService`, `APIService.CreateAPI` (with `identifier`), `PermissionService.CreatePermission` | `service:create`, `api:create`, `permission:create` | `mrn:auth:<slug>::*` of the tenant that owns the app | Control client |
@@ -188,10 +188,13 @@ must ask for it by name, with its resource, in
   (`internal/platform/apperror/grpc.go:15-72`).
 - **Idempotency:** every provisioning call is safe to retry. During setup the
   `Ensure*` RPCs are get-or-create and report `already_existed`. After setup,
-  `Create*` answers `AlreadyExists` for an existing natural key, and core
-  reads the object back. A real idempotent post-setup path is ECO-037.
+  `Create*` takes an optional AIP-155 `request_id`: a repeat by the same
+  principal within 24 hours returns the first response and creates nothing
+  (ECO-037). Without one, `Create*` answers `AlreadyExists`, and `CreateAPI`
+  names the existing API to a caller that may read it.
 - **Retries:** retry only `Unavailable`, `ResourceExhausted` (after
-  `RetryInfo`), and `DeadlineExceeded` on reads. Never retry
+  `RetryInfo`), `Aborted` (a `request_id` still in flight), and
+  `DeadlineExceeded` on reads. Never retry
   `PermissionDenied`, `Unauthenticated` or `InvalidArgument`.
 
 ### 3. System-service availability requirements

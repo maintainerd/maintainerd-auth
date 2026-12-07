@@ -808,11 +808,16 @@ func (x *GetTenantResponse) GetTenant() *Tenant {
 }
 
 type TenantServiceCreateTenantRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	DisplayName   string                 `protobuf:"bytes,2,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
-	Description   string                 `protobuf:"bytes,3,opt,name=description,proto3" json:"description,omitempty"`
-	Status        string                 `protobuf:"bytes,4,opt,name=status,proto3" json:"status,omitempty"`
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	Name        string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	DisplayName string                 `protobuf:"bytes,2,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
+	Description string                 `protobuf:"bytes,3,opt,name=description,proto3" json:"description,omitempty"`
+	Status      string                 `protobuf:"bytes,4,opt,name=status,proto3" json:"status,omitempty"`
+	// request_id makes a retry safe (AIP-155, ECO-037): a UUID the caller picks
+	// once per intended create. A repeat by the same principal within 24 hours
+	// returns the first response and creates nothing; a repeat with a different
+	// request body is InvalidArgument. Empty disables the replay.
+	RequestId     string `protobuf:"bytes,5,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -871,6 +876,13 @@ func (x *TenantServiceCreateTenantRequest) GetDescription() string {
 func (x *TenantServiceCreateTenantRequest) GetStatus() string {
 	if x != nil {
 		return x.Status
+	}
+	return ""
+}
+
+func (x *TenantServiceCreateTenantRequest) GetRequestId() string {
+	if x != nil {
+		return x.RequestId
 	}
 	return ""
 }
@@ -2242,6 +2254,105 @@ func (x *UpdateMaintenanceConfigResponse) GetConfig() *structpb.Struct {
 	return nil
 }
 
+// InviteTenantOwnerRequest names the tenant and the mailbox of its future
+// owner. The invitee proves control of the mailbox, registers an account in
+// that tenant and becomes its owner with the super-admin role.
+type InviteTenantOwnerRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	TenantId      string                 `protobuf:"bytes,1,opt,name=tenant_id,json=tenantId,proto3" json:"tenant_id,omitempty"`
+	Email         string                 `protobuf:"bytes,2,opt,name=email,proto3" json:"email,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *InviteTenantOwnerRequest) Reset() {
+	*x = InviteTenantOwnerRequest{}
+	mi := &file_maintainerd_auth_v1_tenant_proto_msgTypes[39]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *InviteTenantOwnerRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*InviteTenantOwnerRequest) ProtoMessage() {}
+
+func (x *InviteTenantOwnerRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_maintainerd_auth_v1_tenant_proto_msgTypes[39]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use InviteTenantOwnerRequest.ProtoReflect.Descriptor instead.
+func (*InviteTenantOwnerRequest) Descriptor() ([]byte, []int) {
+	return file_maintainerd_auth_v1_tenant_proto_rawDescGZIP(), []int{39}
+}
+
+func (x *InviteTenantOwnerRequest) GetTenantId() string {
+	if x != nil {
+		return x.TenantId
+	}
+	return ""
+}
+
+func (x *InviteTenantOwnerRequest) GetEmail() string {
+	if x != nil {
+		return x.Email
+	}
+	return ""
+}
+
+type InviteTenantOwnerResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	InviteId      string                 `protobuf:"bytes,1,opt,name=invite_id,json=inviteId,proto3" json:"invite_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *InviteTenantOwnerResponse) Reset() {
+	*x = InviteTenantOwnerResponse{}
+	mi := &file_maintainerd_auth_v1_tenant_proto_msgTypes[40]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *InviteTenantOwnerResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*InviteTenantOwnerResponse) ProtoMessage() {}
+
+func (x *InviteTenantOwnerResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_maintainerd_auth_v1_tenant_proto_msgTypes[40]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use InviteTenantOwnerResponse.ProtoReflect.Descriptor instead.
+func (*InviteTenantOwnerResponse) Descriptor() ([]byte, []int) {
+	return file_maintainerd_auth_v1_tenant_proto_rawDescGZIP(), []int{40}
+}
+
+func (x *InviteTenantOwnerResponse) GetInviteId() string {
+	if x != nil {
+		return x.InviteId
+	}
+	return ""
+}
+
 var File_maintainerd_auth_v1_tenant_proto protoreflect.FileDescriptor
 
 const file_maintainerd_auth_v1_tenant_proto_rawDesc = "" +
@@ -2321,12 +2432,14 @@ const file_maintainerd_auth_v1_tenant_proto_rawDesc = "" +
 	"\x10GetTenantRequest\x12\x1b\n" +
 	"\ttenant_id\x18\x01 \x01(\tR\btenantId\"H\n" +
 	"\x11GetTenantResponse\x123\n" +
-	"\x06tenant\x18\x01 \x01(\v2\x1b.maintainerd.auth.v1.TenantR\x06tenant\"\x93\x01\n" +
+	"\x06tenant\x18\x01 \x01(\v2\x1b.maintainerd.auth.v1.TenantR\x06tenant\"\xb2\x01\n" +
 	" TenantServiceCreateTenantRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12!\n" +
 	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\x12 \n" +
 	"\vdescription\x18\x03 \x01(\tR\vdescription\x12\x16\n" +
-	"\x06status\x18\x04 \x01(\tR\x06status\"X\n" +
+	"\x06status\x18\x04 \x01(\tR\x06status\x12\x1d\n" +
+	"\n" +
+	"request_id\x18\x05 \x01(\tR\trequestId\"X\n" +
 	"!TenantServiceCreateTenantResponse\x123\n" +
 	"\x06tenant\x18\x01 \x01(\v2\x1b.maintainerd.auth.v1.TenantR\x06tenant\"\xb0\x01\n" +
 	" TenantServiceUpdateTenantRequest\x12\x1b\n" +
@@ -2404,7 +2517,13 @@ const file_maintainerd_auth_v1_tenant_proto_rawDesc = "" +
 	"\ttenant_id\x18\x01 \x01(\tR\btenantId\x12/\n" +
 	"\x06config\x18\x02 \x01(\v2\x17.google.protobuf.StructR\x06config\"R\n" +
 	"\x1fUpdateMaintenanceConfigResponse\x12/\n" +
-	"\x06config\x18\x01 \x01(\v2\x17.google.protobuf.StructR\x06config2\xec\t\n" +
+	"\x06config\x18\x01 \x01(\v2\x17.google.protobuf.StructR\x06config\"M\n" +
+	"\x18InviteTenantOwnerRequest\x12\x1b\n" +
+	"\ttenant_id\x18\x01 \x01(\tR\btenantId\x12\x14\n" +
+	"\x05email\x18\x02 \x01(\tR\x05email\"8\n" +
+	"\x19InviteTenantOwnerResponse\x12\x1b\n" +
+	"\tinvite_id\x18\x01 \x01(\tR\binviteId2\xe0\n" +
+	"\n" +
 	"\rTenantService\x12o\n" +
 	"\x10GetDefaultTenant\x12,.maintainerd.auth.v1.GetDefaultTenantRequest\x1a-.maintainerd.auth.v1.GetDefaultTenantResponse\x12`\n" +
 	"\vListTenants\x12'.maintainerd.auth.v1.ListTenantsRequest\x1a(.maintainerd.auth.v1.ListTenantsResponse\x12Z\n" +
@@ -2416,7 +2535,8 @@ const file_maintainerd_auth_v1_tenant_proto_rawDesc = "" +
 	"\x11ListTenantMembers\x12-.maintainerd.auth.v1.ListTenantMembersRequest\x1a..maintainerd.auth.v1.ListTenantMembersResponse\x12l\n" +
 	"\x0fAddTenantMember\x12+.maintainerd.auth.v1.AddTenantMemberRequest\x1a,.maintainerd.auth.v1.AddTenantMemberResponse\x12\x81\x01\n" +
 	"\x16UpdateTenantMemberRole\x122.maintainerd.auth.v1.UpdateTenantMemberRoleRequest\x1a3.maintainerd.auth.v1.UpdateTenantMemberRoleResponse\x12u\n" +
-	"\x12RemoveTenantMember\x12..maintainerd.auth.v1.RemoveTenantMemberRequest\x1a/.maintainerd.auth.v1.RemoveTenantMemberResponse2\xf0\x05\n" +
+	"\x12RemoveTenantMember\x12..maintainerd.auth.v1.RemoveTenantMemberRequest\x1a/.maintainerd.auth.v1.RemoveTenantMemberResponse\x12r\n" +
+	"\x11InviteTenantOwner\x12-.maintainerd.auth.v1.InviteTenantOwnerRequest\x1a..maintainerd.auth.v1.InviteTenantOwnerResponse2\xf0\x05\n" +
 	"\x14TenantSettingService\x12u\n" +
 	"\x12GetRateLimitConfig\x12..maintainerd.auth.v1.GetRateLimitConfigRequest\x1a/.maintainerd.auth.v1.GetRateLimitConfigResponse\x12~\n" +
 	"\x15UpdateRateLimitConfig\x121.maintainerd.auth.v1.UpdateRateLimitConfigRequest\x1a2.maintainerd.auth.v1.UpdateRateLimitConfigResponse\x12i\n" +
@@ -2437,7 +2557,7 @@ func file_maintainerd_auth_v1_tenant_proto_rawDescGZIP() []byte {
 	return file_maintainerd_auth_v1_tenant_proto_rawDescData
 }
 
-var file_maintainerd_auth_v1_tenant_proto_msgTypes = make([]protoimpl.MessageInfo, 39)
+var file_maintainerd_auth_v1_tenant_proto_msgTypes = make([]protoimpl.MessageInfo, 41)
 var file_maintainerd_auth_v1_tenant_proto_goTypes = []any{
 	(*Tenant)(nil),                            // 0: maintainerd.auth.v1.Tenant
 	(*TenantMemberUser)(nil),                  // 1: maintainerd.auth.v1.TenantMemberUser
@@ -2478,19 +2598,21 @@ var file_maintainerd_auth_v1_tenant_proto_goTypes = []any{
 	(*GetMaintenanceConfigResponse)(nil),      // 36: maintainerd.auth.v1.GetMaintenanceConfigResponse
 	(*UpdateMaintenanceConfigRequest)(nil),    // 37: maintainerd.auth.v1.UpdateMaintenanceConfigRequest
 	(*UpdateMaintenanceConfigResponse)(nil),   // 38: maintainerd.auth.v1.UpdateMaintenanceConfigResponse
-	(*structpb.Struct)(nil),                   // 39: google.protobuf.Struct
-	(*timestamppb.Timestamp)(nil),             // 40: google.protobuf.Timestamp
+	(*InviteTenantOwnerRequest)(nil),          // 39: maintainerd.auth.v1.InviteTenantOwnerRequest
+	(*InviteTenantOwnerResponse)(nil),         // 40: maintainerd.auth.v1.InviteTenantOwnerResponse
+	(*structpb.Struct)(nil),                   // 41: google.protobuf.Struct
+	(*timestamppb.Timestamp)(nil),             // 42: google.protobuf.Timestamp
 }
 var file_maintainerd_auth_v1_tenant_proto_depIdxs = []int32{
-	39, // 0: maintainerd.auth.v1.Tenant.metadata:type_name -> google.protobuf.Struct
-	40, // 1: maintainerd.auth.v1.Tenant.created_at:type_name -> google.protobuf.Timestamp
-	40, // 2: maintainerd.auth.v1.Tenant.updated_at:type_name -> google.protobuf.Timestamp
-	39, // 3: maintainerd.auth.v1.TenantMemberUser.metadata:type_name -> google.protobuf.Struct
-	40, // 4: maintainerd.auth.v1.TenantMemberUser.created_at:type_name -> google.protobuf.Timestamp
-	40, // 5: maintainerd.auth.v1.TenantMemberUser.updated_at:type_name -> google.protobuf.Timestamp
+	41, // 0: maintainerd.auth.v1.Tenant.metadata:type_name -> google.protobuf.Struct
+	42, // 1: maintainerd.auth.v1.Tenant.created_at:type_name -> google.protobuf.Timestamp
+	42, // 2: maintainerd.auth.v1.Tenant.updated_at:type_name -> google.protobuf.Timestamp
+	41, // 3: maintainerd.auth.v1.TenantMemberUser.metadata:type_name -> google.protobuf.Struct
+	42, // 4: maintainerd.auth.v1.TenantMemberUser.created_at:type_name -> google.protobuf.Timestamp
+	42, // 5: maintainerd.auth.v1.TenantMemberUser.updated_at:type_name -> google.protobuf.Timestamp
 	1,  // 6: maintainerd.auth.v1.TenantMember.user:type_name -> maintainerd.auth.v1.TenantMemberUser
-	40, // 7: maintainerd.auth.v1.TenantMember.created_at:type_name -> google.protobuf.Timestamp
-	40, // 8: maintainerd.auth.v1.TenantMember.updated_at:type_name -> google.protobuf.Timestamp
+	42, // 7: maintainerd.auth.v1.TenantMember.created_at:type_name -> google.protobuf.Timestamp
+	42, // 8: maintainerd.auth.v1.TenantMember.updated_at:type_name -> google.protobuf.Timestamp
 	0,  // 9: maintainerd.auth.v1.GetDefaultTenantResponse.tenant:type_name -> maintainerd.auth.v1.Tenant
 	3,  // 10: maintainerd.auth.v1.ListTenantsRequest.pagination:type_name -> maintainerd.auth.v1.Pagination
 	0,  // 11: maintainerd.auth.v1.ListTenantsResponse.tenants:type_name -> maintainerd.auth.v1.Tenant
@@ -2505,15 +2627,15 @@ var file_maintainerd_auth_v1_tenant_proto_depIdxs = []int32{
 	4,  // 20: maintainerd.auth.v1.ListTenantMembersResponse.page:type_name -> maintainerd.auth.v1.PageMetadata
 	2,  // 21: maintainerd.auth.v1.AddTenantMemberResponse.member:type_name -> maintainerd.auth.v1.TenantMember
 	2,  // 22: maintainerd.auth.v1.UpdateTenantMemberRoleResponse.member:type_name -> maintainerd.auth.v1.TenantMember
-	39, // 23: maintainerd.auth.v1.GetRateLimitConfigResponse.config:type_name -> google.protobuf.Struct
-	39, // 24: maintainerd.auth.v1.UpdateRateLimitConfigRequest.config:type_name -> google.protobuf.Struct
-	39, // 25: maintainerd.auth.v1.UpdateRateLimitConfigResponse.config:type_name -> google.protobuf.Struct
-	39, // 26: maintainerd.auth.v1.GetAuditConfigResponse.config:type_name -> google.protobuf.Struct
-	39, // 27: maintainerd.auth.v1.UpdateAuditConfigRequest.config:type_name -> google.protobuf.Struct
-	39, // 28: maintainerd.auth.v1.UpdateAuditConfigResponse.config:type_name -> google.protobuf.Struct
-	39, // 29: maintainerd.auth.v1.GetMaintenanceConfigResponse.config:type_name -> google.protobuf.Struct
-	39, // 30: maintainerd.auth.v1.UpdateMaintenanceConfigRequest.config:type_name -> google.protobuf.Struct
-	39, // 31: maintainerd.auth.v1.UpdateMaintenanceConfigResponse.config:type_name -> google.protobuf.Struct
+	41, // 23: maintainerd.auth.v1.GetRateLimitConfigResponse.config:type_name -> google.protobuf.Struct
+	41, // 24: maintainerd.auth.v1.UpdateRateLimitConfigRequest.config:type_name -> google.protobuf.Struct
+	41, // 25: maintainerd.auth.v1.UpdateRateLimitConfigResponse.config:type_name -> google.protobuf.Struct
+	41, // 26: maintainerd.auth.v1.GetAuditConfigResponse.config:type_name -> google.protobuf.Struct
+	41, // 27: maintainerd.auth.v1.UpdateAuditConfigRequest.config:type_name -> google.protobuf.Struct
+	41, // 28: maintainerd.auth.v1.UpdateAuditConfigResponse.config:type_name -> google.protobuf.Struct
+	41, // 29: maintainerd.auth.v1.GetMaintenanceConfigResponse.config:type_name -> google.protobuf.Struct
+	41, // 30: maintainerd.auth.v1.UpdateMaintenanceConfigRequest.config:type_name -> google.protobuf.Struct
+	41, // 31: maintainerd.auth.v1.UpdateMaintenanceConfigResponse.config:type_name -> google.protobuf.Struct
 	5,  // 32: maintainerd.auth.v1.TenantService.GetDefaultTenant:input_type -> maintainerd.auth.v1.GetDefaultTenantRequest
 	7,  // 33: maintainerd.auth.v1.TenantService.ListTenants:input_type -> maintainerd.auth.v1.ListTenantsRequest
 	9,  // 34: maintainerd.auth.v1.TenantService.GetTenant:input_type -> maintainerd.auth.v1.GetTenantRequest
@@ -2525,31 +2647,33 @@ var file_maintainerd_auth_v1_tenant_proto_depIdxs = []int32{
 	21, // 40: maintainerd.auth.v1.TenantService.AddTenantMember:input_type -> maintainerd.auth.v1.AddTenantMemberRequest
 	23, // 41: maintainerd.auth.v1.TenantService.UpdateTenantMemberRole:input_type -> maintainerd.auth.v1.UpdateTenantMemberRoleRequest
 	25, // 42: maintainerd.auth.v1.TenantService.RemoveTenantMember:input_type -> maintainerd.auth.v1.RemoveTenantMemberRequest
-	27, // 43: maintainerd.auth.v1.TenantSettingService.GetRateLimitConfig:input_type -> maintainerd.auth.v1.GetRateLimitConfigRequest
-	29, // 44: maintainerd.auth.v1.TenantSettingService.UpdateRateLimitConfig:input_type -> maintainerd.auth.v1.UpdateRateLimitConfigRequest
-	31, // 45: maintainerd.auth.v1.TenantSettingService.GetAuditConfig:input_type -> maintainerd.auth.v1.GetAuditConfigRequest
-	33, // 46: maintainerd.auth.v1.TenantSettingService.UpdateAuditConfig:input_type -> maintainerd.auth.v1.UpdateAuditConfigRequest
-	35, // 47: maintainerd.auth.v1.TenantSettingService.GetMaintenanceConfig:input_type -> maintainerd.auth.v1.GetMaintenanceConfigRequest
-	37, // 48: maintainerd.auth.v1.TenantSettingService.UpdateMaintenanceConfig:input_type -> maintainerd.auth.v1.UpdateMaintenanceConfigRequest
-	6,  // 49: maintainerd.auth.v1.TenantService.GetDefaultTenant:output_type -> maintainerd.auth.v1.GetDefaultTenantResponse
-	8,  // 50: maintainerd.auth.v1.TenantService.ListTenants:output_type -> maintainerd.auth.v1.ListTenantsResponse
-	10, // 51: maintainerd.auth.v1.TenantService.GetTenant:output_type -> maintainerd.auth.v1.GetTenantResponse
-	12, // 52: maintainerd.auth.v1.TenantService.CreateTenant:output_type -> maintainerd.auth.v1.TenantServiceCreateTenantResponse
-	14, // 53: maintainerd.auth.v1.TenantService.UpdateTenant:output_type -> maintainerd.auth.v1.TenantServiceUpdateTenantResponse
-	16, // 54: maintainerd.auth.v1.TenantService.SetTenantStatus:output_type -> maintainerd.auth.v1.SetTenantStatusResponse
-	18, // 55: maintainerd.auth.v1.TenantService.DeleteTenant:output_type -> maintainerd.auth.v1.DeleteTenantResponse
-	20, // 56: maintainerd.auth.v1.TenantService.ListTenantMembers:output_type -> maintainerd.auth.v1.ListTenantMembersResponse
-	22, // 57: maintainerd.auth.v1.TenantService.AddTenantMember:output_type -> maintainerd.auth.v1.AddTenantMemberResponse
-	24, // 58: maintainerd.auth.v1.TenantService.UpdateTenantMemberRole:output_type -> maintainerd.auth.v1.UpdateTenantMemberRoleResponse
-	26, // 59: maintainerd.auth.v1.TenantService.RemoveTenantMember:output_type -> maintainerd.auth.v1.RemoveTenantMemberResponse
-	28, // 60: maintainerd.auth.v1.TenantSettingService.GetRateLimitConfig:output_type -> maintainerd.auth.v1.GetRateLimitConfigResponse
-	30, // 61: maintainerd.auth.v1.TenantSettingService.UpdateRateLimitConfig:output_type -> maintainerd.auth.v1.UpdateRateLimitConfigResponse
-	32, // 62: maintainerd.auth.v1.TenantSettingService.GetAuditConfig:output_type -> maintainerd.auth.v1.GetAuditConfigResponse
-	34, // 63: maintainerd.auth.v1.TenantSettingService.UpdateAuditConfig:output_type -> maintainerd.auth.v1.UpdateAuditConfigResponse
-	36, // 64: maintainerd.auth.v1.TenantSettingService.GetMaintenanceConfig:output_type -> maintainerd.auth.v1.GetMaintenanceConfigResponse
-	38, // 65: maintainerd.auth.v1.TenantSettingService.UpdateMaintenanceConfig:output_type -> maintainerd.auth.v1.UpdateMaintenanceConfigResponse
-	49, // [49:66] is the sub-list for method output_type
-	32, // [32:49] is the sub-list for method input_type
+	39, // 43: maintainerd.auth.v1.TenantService.InviteTenantOwner:input_type -> maintainerd.auth.v1.InviteTenantOwnerRequest
+	27, // 44: maintainerd.auth.v1.TenantSettingService.GetRateLimitConfig:input_type -> maintainerd.auth.v1.GetRateLimitConfigRequest
+	29, // 45: maintainerd.auth.v1.TenantSettingService.UpdateRateLimitConfig:input_type -> maintainerd.auth.v1.UpdateRateLimitConfigRequest
+	31, // 46: maintainerd.auth.v1.TenantSettingService.GetAuditConfig:input_type -> maintainerd.auth.v1.GetAuditConfigRequest
+	33, // 47: maintainerd.auth.v1.TenantSettingService.UpdateAuditConfig:input_type -> maintainerd.auth.v1.UpdateAuditConfigRequest
+	35, // 48: maintainerd.auth.v1.TenantSettingService.GetMaintenanceConfig:input_type -> maintainerd.auth.v1.GetMaintenanceConfigRequest
+	37, // 49: maintainerd.auth.v1.TenantSettingService.UpdateMaintenanceConfig:input_type -> maintainerd.auth.v1.UpdateMaintenanceConfigRequest
+	6,  // 50: maintainerd.auth.v1.TenantService.GetDefaultTenant:output_type -> maintainerd.auth.v1.GetDefaultTenantResponse
+	8,  // 51: maintainerd.auth.v1.TenantService.ListTenants:output_type -> maintainerd.auth.v1.ListTenantsResponse
+	10, // 52: maintainerd.auth.v1.TenantService.GetTenant:output_type -> maintainerd.auth.v1.GetTenantResponse
+	12, // 53: maintainerd.auth.v1.TenantService.CreateTenant:output_type -> maintainerd.auth.v1.TenantServiceCreateTenantResponse
+	14, // 54: maintainerd.auth.v1.TenantService.UpdateTenant:output_type -> maintainerd.auth.v1.TenantServiceUpdateTenantResponse
+	16, // 55: maintainerd.auth.v1.TenantService.SetTenantStatus:output_type -> maintainerd.auth.v1.SetTenantStatusResponse
+	18, // 56: maintainerd.auth.v1.TenantService.DeleteTenant:output_type -> maintainerd.auth.v1.DeleteTenantResponse
+	20, // 57: maintainerd.auth.v1.TenantService.ListTenantMembers:output_type -> maintainerd.auth.v1.ListTenantMembersResponse
+	22, // 58: maintainerd.auth.v1.TenantService.AddTenantMember:output_type -> maintainerd.auth.v1.AddTenantMemberResponse
+	24, // 59: maintainerd.auth.v1.TenantService.UpdateTenantMemberRole:output_type -> maintainerd.auth.v1.UpdateTenantMemberRoleResponse
+	26, // 60: maintainerd.auth.v1.TenantService.RemoveTenantMember:output_type -> maintainerd.auth.v1.RemoveTenantMemberResponse
+	40, // 61: maintainerd.auth.v1.TenantService.InviteTenantOwner:output_type -> maintainerd.auth.v1.InviteTenantOwnerResponse
+	28, // 62: maintainerd.auth.v1.TenantSettingService.GetRateLimitConfig:output_type -> maintainerd.auth.v1.GetRateLimitConfigResponse
+	30, // 63: maintainerd.auth.v1.TenantSettingService.UpdateRateLimitConfig:output_type -> maintainerd.auth.v1.UpdateRateLimitConfigResponse
+	32, // 64: maintainerd.auth.v1.TenantSettingService.GetAuditConfig:output_type -> maintainerd.auth.v1.GetAuditConfigResponse
+	34, // 65: maintainerd.auth.v1.TenantSettingService.UpdateAuditConfig:output_type -> maintainerd.auth.v1.UpdateAuditConfigResponse
+	36, // 66: maintainerd.auth.v1.TenantSettingService.GetMaintenanceConfig:output_type -> maintainerd.auth.v1.GetMaintenanceConfigResponse
+	38, // 67: maintainerd.auth.v1.TenantSettingService.UpdateMaintenanceConfig:output_type -> maintainerd.auth.v1.UpdateMaintenanceConfigResponse
+	50, // [50:68] is the sub-list for method output_type
+	32, // [32:50] is the sub-list for method input_type
 	32, // [32:32] is the sub-list for extension type_name
 	32, // [32:32] is the sub-list for extension extendee
 	0,  // [0:32] is the sub-list for field type_name
@@ -2568,7 +2692,7 @@ func file_maintainerd_auth_v1_tenant_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_maintainerd_auth_v1_tenant_proto_rawDesc), len(file_maintainerd_auth_v1_tenant_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   39,
+			NumMessages:   41,
 			NumExtensions: 0,
 			NumServices:   2,
 		},

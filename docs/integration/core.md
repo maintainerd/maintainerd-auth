@@ -198,7 +198,7 @@ action on the narrowest resource shown. Ask for nothing else.
 |---|---|---|
 | Create a customer tenant | `TenantService/CreateTenant{name, display_name, description}` | `tenant:create` → `mrn:auth:*::tenant/*` |
 | Read a tenant | `TenantService/GetTenant{tenant_id}`, `ListTenants` | `tenant:read` → `mrn:auth:<slug>::tenant/<uuid>` |
-| Give the tenant its first owner | none on gRPC **(gap)** ECO-038. Until then the platform operator invites the owner from the console (`POST /tenants/{uuid}/members/invites`) | — |
+| Give the tenant its first owner | `TenantService/InviteTenantOwner{tenant_id, email}`: emails the invite; the invitee registers in that tenant and becomes its owner with `super-admin`. Refused (`AlreadyExists`) once the tenant has an owner, and for the root tenant (ECO-038) | `tenant:owner:invite` → `mrn:auth:*::tenant/*` |
 | Tenant rate limit and maintenance | `TenantSettingService/GetRateLimitConfig`, `UpdateRateLimitConfig`, `GetMaintenanceConfig`, `UpdateMaintenanceConfig` | `tenant-setting:read` / `tenant-setting:update` → the tenant |
 | Register a first-party app | `ServiceService/CreateService{tenant_id, name}` → `APIService/CreateAPI{tenant_id, service_id, name, identifier}` → `PermissionService/CreatePermission{tenant_id, api_id, name}` per permission | `service:create`, `api:create`, `permission:create` → `mrn:auth:<slug>::*` |
 | The app backend's own machine policy | `PolicyService/CreatePolicy{document}` → `ServiceService/AssignServicePolicy` | `policy:create`, `service:policy:assign` |
@@ -248,7 +248,7 @@ for a root tenant named `maintainerd`:
   "version": "v1",
   "statement": [
     { "sid": "tenants", "effect": "allow",
-      "action": ["tenant:create", "tenant:read", "tenant-setting:read", "tenant-setting:update"],
+      "action": ["tenant:create", "tenant:read", "tenant:owner:invite", "tenant-setting:read", "tenant-setting:update"],
       "resource": ["mrn:auth:*::tenant/*", "/maintainerd.auth.v1.*"] },
     { "sid": "first-party-apps", "effect": "allow",
       "action": ["service:create", "service:read", "service:policy:assign", "api:create", "api:read",
@@ -293,6 +293,11 @@ maintainerd.auth.v1.AuthorizationService/Authorize
   the verified token (`permissions` under your API's `aud`). Use the PDP for
   policy decisions.
 - `Unavailable` means the decision could not be evaluated. Fail closed.
+- A keyless workload (workload identity federation) asks the token exchange
+  for `audience=<its client_id>` to get a token for auth itself: the PDP, the
+  policy bundle and introspection accept only `aud == client_id`. Its token
+  for the federation's API is that API's credential and is refused here
+  (ECO-042).
 
 REST twin, on the **internal** port: `POST /api/v1/authorize` with the same
 body, and `GET /api/v1/services/me/policy-bundle` (ETag, `If-None-Match`,
@@ -321,6 +326,7 @@ errors add `google.rpc.BadRequest`, and throttling adds `google.rpc.RetryInfo`.
 | `InvalidArgument` | Validation; see `BadRequest.field_violations` | No |
 | `NotFound` | Missing, or in a tenant you may not see (auth never says which) | No |
 | `AlreadyExists` | Natural key taken, or setup locked | No: read back (section 8) |
+| `Aborted` | A call with the same `request_id` is still running | Yes, with backoff |
 | `ResourceExhausted` | Rate limit | Yes, after `RetryInfo.retry_delay` |
 | `Unavailable` | Database, Redis or PDP unavailable | Yes, with backoff |
 | `DeadlineExceeded` | Over 60 s | Reads only |
@@ -333,23 +339,39 @@ envelope `{"success":false,"error":"…","code":"…"}`
 
 ## 8. Idempotency
 
-There is no idempotency-key header or field. Make every step converge
-instead:
+Every step converges (ECO-037, Google AIP-155):
 
 - **Bootstrap:** `Ensure*` and `RegisterControlService` are get-or-create and
   say `already_existed`. `CompleteSetup` is idempotent.
-- **After bootstrap:** `Create*` has no get-or-create twin **(gap)** ECO-037.
-  Before you create, list by natural key (tenant `name`, service `name`, API
-  `identifier`, client `name`). On `AlreadyExists`, list again and compare. If
-  the object differs from your spec, report drift; do not delete and recreate
-  (ECO-006).
+- **After bootstrap:** every `Create*` core calls (`TenantService/CreateTenant`,
+  `ServiceService/CreateService`, `APIService/CreateAPI`,
+  `PermissionService/CreatePermission`, `PolicyService/CreatePolicy`,
+  `RoleService/CreateRole`, `ClientService/CreateClient`,
+  `WorkloadIdentityFederationService/CreateWorkloadIdentityFederation`) takes
+  an optional `request_id`, a UUID core generates once per intended object and
+  keeps for every retry of it:
+  - a repeat by the same principal within 24 hours returns the first response
+    and creates nothing;
+  - a repeat with a different request body is `InvalidArgument`;
+  - a repeat while the first call is still running is `Aborted`: retry it;
+  - a failed create is not remembered, so its retry runs again;
+  - a replayed `CreateClient` never carries `client_secret`: the store keeps
+    no secret. Machine clients use `private_key_jwt`, which has none.
+  The record lives in Redis; an instance without Redis refuses a `request_id`
+  with `FailedPrecondition` rather than ignore it.
+- **Without a `request_id`**, a taken natural key answers `AlreadyExists`.
+  `CreateAPI` names the existing API in `ErrorInfo.metadata["existing_id"]`
+  when core may read it (`api:read` on it); read it back with `GetAPI`. For
+  the others, list by natural key (tenant `name`, service `name`, API
+  `identifier`, client `name`) and compare. If the object differs from your
+  spec, report drift; do not delete and recreate (ECO-006).
 - `AssignServicePolicy`, `AddClientAPIs` and `AddRolePermissions` may be
   repeated safely.
 
 ## 9. Retries and limits
 
 - Exponential backoff with jitter, starting at 200 ms with a 30 s cap, on
-  `Unavailable` and `ResourceExhausted` only. Keep 3 attempts for writes.
+  `Unavailable`, `ResourceExhausted` and `Aborted` only. Keep 3 attempts for writes, each with the same `request_id` (section 8).
 - Each principal may make 600 calls per minute **per auth replica**, in a fixed
   window (`grpc_interceptors.go:35-36`, `:66-110`). Failed authentication is
   budgeted per peer IP. The limit is not configurable and not shared across
@@ -400,13 +422,13 @@ interceptor to this table, and `TestCoreContract_UseCases` in
 | Credential | Methods |
 |---|---|
 | Bootstrap token | `SetupService/GetSetupStatus`, `SetupService/CreateTenant`, `SetupService/RegisterControlService`, `SetupService/EnsureResourceAPI`, `SetupService/EnsureControlClient`, `SetupService/EnsureRole`, `SetupService/EnsureConsoleClient`, `SetupService/CreateAdmin`, `SetupService/CompleteSetup` |
-| Control token | `TenantService/CreateTenant`, `TenantService/GetTenant`, `TenantService/ListTenants`, `TenantSettingService/GetRateLimitConfig`, `TenantSettingService/UpdateRateLimitConfig`, `TenantSettingService/GetMaintenanceConfig`, `TenantSettingService/UpdateMaintenanceConfig`, `ServiceService/CreateService`, `ServiceService/AssignServicePolicy`, `ServiceService/ListServices`, `ServiceService/GetService`, `APIService/CreateAPI`, `APIService/ListAPIs`, `APIService/GetAPI`, `PermissionService/CreatePermission`, `PermissionService/ListPermissions`, `PermissionService/GetPermission`, `PolicyService/CreatePolicy`, `PolicyService/ListPolicies`, `PolicyService/GetPolicy`, `PolicyService/ListPolicyServices`, `ClientService/CreateClient`, `ClientService/AddClientAPIs`, `ClientService/AddClientAPIPermissions`, `ClientService/ListClients`, `ClientService/GetClient`, `ClientService/ListClientAPIs`, `ClientService/ListClientAPIPermissions`, `WorkloadIdentityFederationService/CreateWorkloadIdentityFederation`, `WorkloadIdentityFederationService/ListWorkloadIdentityFederations`, `WorkloadIdentityFederationService/GetWorkloadIdentityFederation`, `RoleService/CreateRole`, `RoleService/UpdateRole`, `RoleService/AddRolePermissions`, `RoleService/ListRoles`, `RoleService/GetRole`, `RoleService/ListRolePermissions` |
+| Control token | `TenantService/CreateTenant`, `TenantService/GetTenant`, `TenantService/ListTenants`, `TenantService/InviteTenantOwner`, `TenantSettingService/GetRateLimitConfig`, `TenantSettingService/UpdateRateLimitConfig`, `TenantSettingService/GetMaintenanceConfig`, `TenantSettingService/UpdateMaintenanceConfig`, `ServiceService/CreateService`, `ServiceService/AssignServicePolicy`, `ServiceService/ListServices`, `ServiceService/GetService`, `APIService/CreateAPI`, `APIService/ListAPIs`, `APIService/GetAPI`, `PermissionService/CreatePermission`, `PermissionService/ListPermissions`, `PermissionService/GetPermission`, `PolicyService/CreatePolicy`, `PolicyService/ListPolicies`, `PolicyService/GetPolicy`, `PolicyService/ListPolicyServices`, `ClientService/CreateClient`, `ClientService/AddClientAPIs`, `ClientService/AddClientAPIPermissions`, `ClientService/ListClients`, `ClientService/GetClient`, `ClientService/ListClientAPIs`, `ClientService/ListClientAPIPermissions`, `WorkloadIdentityFederationService/CreateWorkloadIdentityFederation`, `WorkloadIdentityFederationService/ListWorkloadIdentityFederations`, `WorkloadIdentityFederationService/GetWorkloadIdentityFederation`, `RoleService/CreateRole`, `RoleService/UpdateRole`, `RoleService/AddRolePermissions`, `RoleService/ListRoles`, `RoleService/GetRole`, `RoleService/ListRolePermissions` |
 | Any service token | `AuthorizationService/Authorize`, `ServiceService/GetMyPolicyBundle`, `OAuthIntrospectionService/Introspect`, `TenantService/GetDefaultTenant` |
 | Delegated operator with step-up | `TenantService/SetTenantStatus`, `TenantService/DeleteTenant`, `TenantService/AddTenantMember`, `TenantService/UpdateTenantMemberRole`, `TenantService/RemoveTenantMember`, `TenantSettingService/UpdateAuditConfig` |
 | Refused to the control token today **(gap)** ECO-036 | `APIService/UpdateAPI`, `APIService/SetAPIStatus`, `APIService/DeleteAPI`, `PolicyService/UpdatePolicy`, `PolicyService/SetPolicyStatus`, `PolicyService/DeletePolicy`, `PermissionService/UpdatePermission`, `PermissionService/SetPermissionStatus`, `PermissionService/DeletePermission`, `ServiceService/UpdateService`, `ServiceService/SetServiceStatus`, `ServiceService/DeleteService`, `ServiceService/RemoveServicePolicy` |
 | Reached by the grant but on no use case (may only shrink) | `TenantService/ListTenantMembers` (through `tenant:read`), `TenantSettingService/GetAuditConfig` (through `tenant-setting:read`) |
 
-The minimum grant behind the control-token row: `tenant:create`, `tenant:read`, `tenant-setting:read`, `tenant-setting:update`, `service:create`, `service:read`, `service:policy:assign`, `api:create`, `api:read`, `permission:create`, `permission:read`, `policy:create`, `policy:read`, `client:create`, `client:read`, `client:api:create`, `client:api:read`, `client:api:permission:create`, `client:api:permission:read`, `role:create`, `role:read`, `role:update`, `role:permission:create`, `workload-identity-federation:create`, `workload-identity-federation:read`.
+The minimum grant behind the control-token row: `tenant:create`, `tenant:read`, `tenant:owner:invite`, `tenant-setting:read`, `tenant-setting:update`, `service:create`, `service:read`, `service:policy:assign`, `api:create`, `api:read`, `permission:create`, `permission:read`, `policy:create`, `policy:read`, `client:create`, `client:read`, `client:api:create`, `client:api:read`, `client:api:permission:create`, `client:api:permission:read`, `role:create`, `role:read`, `role:update`, `role:permission:create`, `workload-identity-federation:create`, `workload-identity-federation:read`.
 
 `ClientService/AddClientAPIs` and `ClientService/AddClientAPIPermissions` pass
 the interceptor with the control token, then their handlers refuse it **(gap)**

@@ -206,7 +206,7 @@ func (s *apiService) Create(ctx context.Context, tenantID int64, name string, di
 			return err
 		}
 		if existingAPI != nil {
-			return apperror.NewConflict(name + " api already exists")
+			return &apperror.ConflictError{Reason: name + " api already exists", ExistingID: existingAPI.APIUUID.String()}
 		}
 
 		// Check if service exist
@@ -236,7 +236,7 @@ func (s *apiService) Create(ctx context.Context, tenantID int64, name string, di
 				return err
 			}
 			if existing != nil {
-				return apperror.NewConflict("an api with this identifier already exists; api identifiers are unique across all tenants")
+				return identifierTaken(existing, tenantID)
 			}
 		}
 
@@ -553,4 +553,15 @@ func toAPIServiceDataResult(api *API) *APIServiceDataResult {
 	}
 
 	return result
+}
+
+// identifierTaken is the conflict for an API identifier already in use. It
+// names the existing API only within the caller's tenant: another tenant's
+// API stays unnamed, so the error is no cross-tenant oracle (ECO-037).
+func identifierTaken(existing *API, tenantID int64) error {
+	conflict := &apperror.ConflictError{Reason: "an api with this identifier already exists; api identifiers are unique across all tenants"}
+	if existing.TenantID == tenantID {
+		conflict.ExistingID = existing.APIUUID.String()
+	}
+	return conflict
 }

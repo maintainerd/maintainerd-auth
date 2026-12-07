@@ -20,6 +20,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"github.com/maintainerd/maintainerd-auth/internal/user"
+	"github.com/redis/go-redis/v9"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials"
@@ -122,11 +123,22 @@ func grpcUnaryInterceptors(application *Application, limiter *grpcLimiter) []grp
 		grpcLoggingUnaryInterceptor(),
 		grpcTimeoutUnaryInterceptor(defaultGRPCTimeout),
 		grpcAuthUnaryInterceptor(application, limiter),
+		// After auth, so only an authorized create is remembered and the replay
+		// is keyed by the verified principal (ECO-037).
+		grpcIdempotencyUnaryInterceptor(grpcRedis(application)),
 		// After auth so the claims are in context, and outermost of the business
 		// handlers so it sees the final outcome.
 		grpcAuditUnaryInterceptor(application),
 		grpcutil.IncludeTotalUnaryInterceptor,
 	}
+}
+
+// grpcRedis is the shared store, or nil on an instance without one.
+func grpcRedis(application *Application) *redis.Client {
+	if application == nil {
+		return nil
+	}
+	return application.RedisClient
 }
 
 func grpcStreamInterceptors(application *Application, limiter *grpcLimiter) []grpc.StreamServerInterceptor {
@@ -369,21 +381,26 @@ func authenticateAndAuthorizeGRPC(ctx context.Context, application *Application,
 // about the RPC, so without this a system-tenant principal granted an action
 // held it in every tenant. A policy resource of "*" still matches everything.
 func grpcCallAuthorizer(application *Application, claims *middleware.JWTClaims, permission string) middleware.GRPCCallAuthorizer {
-	resource := func(ctx context.Context, res string) error {
+	actionOn := func(ctx context.Context, action, res string) error {
 		d := application.AuthorizationService.Authorize(ctx, iam.AuthzRequest{
-			Principal: claims.Service, Action: permission, Resource: res, TenantID: claims.TenantID,
+			Principal: claims.Service, Action: action, Resource: res, TenantID: claims.TenantID,
 		})
 		if d.Unavailable {
 			return status.Error(codes.Unavailable, "authorization decision could not be evaluated")
 		}
 		if !d.Allowed {
-			return status.Errorf(codes.PermissionDenied, "this principal's policy does not allow %q on %s", permission, res)
+			return status.Errorf(codes.PermissionDenied, "this principal's policy does not allow %q on %s", action, res)
+		}
+		// A delegated call never exceeds its user (RFC 8693), as for the call's own action.
+		if auth := middleware.AuthFromContext(ctx); auth != nil && auth.User != nil && !middleware.UserHasPermission(auth.User, action) {
+			return status.Errorf(codes.PermissionDenied, "the delegating user does not hold %q", action)
 		}
 		return nil
 	}
 	return middleware.GRPCCallAuthorizer{
 		Action:   permission,
-		Resource: resource,
+		Resource: func(ctx context.Context, res string) error { return actionOn(ctx, permission, res) },
+		ActionOn: actionOn,
 	}
 }
 

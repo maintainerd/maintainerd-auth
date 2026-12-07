@@ -10,6 +10,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/grpcutil"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"google.golang.org/protobuf/types/known/structpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
@@ -354,6 +355,31 @@ func (h *TenantGRPCHandler) AddTenantMember(ctx context.Context, req *authv1.Add
 		return nil, apperror.ToGRPCError(err)
 	}
 	return &authv1.AddTenantMemberResponse{Member: tenantMemberProto(member)}, nil
+}
+
+// InviteTenantOwner emails the invite that gives a new tenant its first owner
+// (ECO-038). The tenant gate grants the action on this tenant's MRN; a
+// delegated operator goes through the member rules, a bare service principal
+// through InviteOwnerAsRoot.
+func (h *TenantGRPCHandler) InviteTenantOwner(ctx context.Context, req *authv1.InviteTenantOwnerRequest) (*authv1.InviteTenantOwnerResponse, error) {
+	ctx, tenant, err := h.resolveManagedTenant(ctx, req.GetTenantId())
+	if err != nil {
+		return nil, err
+	}
+	dto := TenantMemberInviteRequestDTO{Email: req.GetEmail(), Role: shared.TenantRoleOwner}
+	if err := dto.Validate(); err != nil {
+		return nil, apperror.ToGRPCError(apperror.NewValidation(err.Error()))
+	}
+	var inviteUUID uuid.UUID
+	if auth := middleware.AuthFromContext(ctx); auth != nil && auth.User != nil {
+		inviteUUID, err = h.tenantMemberService.InviteMember(ctx, tenant.TenantID, dto.Email, dto.Role, auth.User.UserID)
+	} else {
+		inviteUUID, err = h.tenantMemberService.InviteOwnerAsRoot(ctx, tenant.TenantID, dto.Email)
+	}
+	if err != nil {
+		return nil, apperror.ToGRPCError(err)
+	}
+	return &authv1.InviteTenantOwnerResponse{InviteId: inviteUUID.String()}, nil
 }
 
 func (h *TenantGRPCHandler) UpdateTenantMemberRole(ctx context.Context, req *authv1.UpdateTenantMemberRoleRequest) (*authv1.UpdateTenantMemberRoleResponse, error) {

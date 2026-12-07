@@ -100,3 +100,20 @@ func TestToGRPCError_ValidationDetails(t *testing.T) {
 	assert.True(t, sawErrorInfo)
 	assert.True(t, sawBadRequest)
 }
+
+// ECO-037: an AlreadyExists names the colliding object in ErrorInfo metadata
+// when the conflict carries it, and only then.
+func TestToGRPCError_ExistingID(t *testing.T) {
+	info := func(err error) *errdetails.ErrorInfo {
+		for _, d := range status.Convert(err).Details() {
+			if i, ok := d.(*errdetails.ErrorInfo); ok {
+				return i
+			}
+		}
+		return nil
+	}
+	named := ToGRPCError(&ConflictError{Reason: "api already exists", ExistingID: "0190-api"})
+	assert.Equal(t, codes.AlreadyExists, status.Code(named))
+	assert.Equal(t, "0190-api", info(named).GetMetadata()["existing_id"])
+	assert.Empty(t, info(ToGRPCError(NewConflict("api already exists"))).GetMetadata())
+}

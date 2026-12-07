@@ -114,7 +114,7 @@ Unary interceptor chain (`grpc_interceptors.go`): **recovery → logging → tim
 
 Step-up-required methods (`grpcStepUpMethods`): `SetTenantStatus`, `DeleteTenant`, `UpdateTenantMemberRole`, `UpdateAuditConfig`, `GetClientSecret`, `RotateClientSecret`, `SetUserStatus`, `DeleteUser`, `ForceUserPasswordChange`, `AssignUserRoles`, `RemoveUserRole`, and the IAM edits REST gates.
 
-Step-up when a delegated user is behind the call (`grpcDelegatedStepUpMethods`, MTN-012): `CreateTenant`, `UpdateTenant`, `AddTenantMember`, `RemoveTenantMember`, `UpdateRateLimitConfig`, `UpdateMaintenanceConfig`. A bare service principal keeps the PDP-only path, so control-plane provisioning is unaffected. `TestGRPCStepUp_TenantWritesHaveAStepUpDecision` fails when a new mutating `TenantService`/`TenantSettingService` RPC has no step-up decision.
+Step-up when a delegated user is behind the call (`grpcDelegatedStepUpMethods`, MTN-012): `CreateTenant`, `UpdateTenant`, `AddTenantMember`, `InviteTenantOwner`, `RemoveTenantMember`, `UpdateRateLimitConfig`, `UpdateMaintenanceConfig`. A bare service principal keeps the PDP-only path, so control-plane provisioning is unaffected. `TestGRPCStepUp_TenantWritesHaveAStepUpDecision` fails when a new mutating `TenantService`/`TenantSettingService` RPC has no step-up decision.
 
 ### Bootstrap (SetupService)
 
@@ -136,6 +136,11 @@ Bootstrap RPCs (`grpcBootstrapMethods`): the 9 `SetupService` methods, called in
 | Dependency down | `Unavailable` |
 | Deadline hit | `DeadlineExceeded` |
 | Panic / unhandled | `Internal` |
+| The same `request_id` is still being served | `Aborted` |
+
+### Idempotent creates (ECO-037)
+
+`grpcIdempotencyUnaryInterceptor` (`grpc_idempotency.go`) runs after auth. A `Create*` request with a `request_id` (AIP-155) is keyed by the verified principal, the method and the id in Redis for 24 hours: a repeat returns the stored first response (secrets removed), a repeat with another body is `InvalidArgument`, and a failed create is forgotten. Without Redis a `request_id` is refused (`FailedPrecondition`). The contract is [core.md §8](../integration/core.md#8-idempotency).
 
 ## Configuration
 

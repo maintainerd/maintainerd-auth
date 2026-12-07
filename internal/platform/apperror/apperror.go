@@ -64,6 +64,10 @@ type ConflictError struct {
 	// Code is an optional stable machine-readable code clients branch on
 	// instead of matching Reason (UIX-104).
 	Code string
+	// ExistingID is the UUID of the object the create collided with. gRPC
+	// sends it as ErrorInfo metadata "existing_id"; a handler clears it unless
+	// the caller may read that object (ECO-037).
+	ExistingID string
 }
 
 func (e *ConflictError) Error() string {

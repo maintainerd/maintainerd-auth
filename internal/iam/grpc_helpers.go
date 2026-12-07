@@ -24,6 +24,7 @@ type TenantResolver interface {
 type tenantScope struct {
 	TenantID   int64
 	TenantUUID uuid.UUID
+	Name       string
 }
 
 // resolveIAMTenant resolves the target tenant from the request AND checks the caller
@@ -44,7 +45,7 @@ func resolveIAMTenant(ctx context.Context, tenantService TenantResolver, tenantU
 	if err != nil {
 		return nil, err
 	}
-	return &tenantScope{TenantID: result.TenantID, TenantUUID: result.TenantUUID}, nil
+	return &tenantScope{TenantID: result.TenantID, TenantUUID: result.TenantUUID, Name: result.Name}, nil
 }
 
 func resolveIAMTenantAndUUID(ctx context.Context, tenantService TenantResolver, tenantUUID string, value string, label string) (*tenantScope, uuid.UUID, error) {

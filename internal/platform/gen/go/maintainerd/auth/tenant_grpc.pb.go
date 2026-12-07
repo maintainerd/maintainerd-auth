@@ -30,6 +30,7 @@ const (
 	TenantService_AddTenantMember_FullMethodName        = "/maintainerd.auth.v1.TenantService/AddTenantMember"
 	TenantService_UpdateTenantMemberRole_FullMethodName = "/maintainerd.auth.v1.TenantService/UpdateTenantMemberRole"
 	TenantService_RemoveTenantMember_FullMethodName     = "/maintainerd.auth.v1.TenantService/RemoveTenantMember"
+	TenantService_InviteTenantOwner_FullMethodName      = "/maintainerd.auth.v1.TenantService/InviteTenantOwner"
 )
 
 // TenantServiceClient is the client API for TenantService service.
@@ -47,6 +48,9 @@ type TenantServiceClient interface {
 	AddTenantMember(ctx context.Context, in *AddTenantMemberRequest, opts ...grpc.CallOption) (*AddTenantMemberResponse, error)
 	UpdateTenantMemberRole(ctx context.Context, in *UpdateTenantMemberRoleRequest, opts ...grpc.CallOption) (*UpdateTenantMemberRoleResponse, error)
 	RemoveTenantMember(ctx context.Context, in *RemoveTenantMemberRequest, opts ...grpc.CallOption) (*RemoveTenantMemberResponse, error)
+	// InviteTenantOwner emails the invitation that makes a tenant's first owner
+	// (ECO-038). Root tenant principals only; refused when the tenant has an owner.
+	InviteTenantOwner(ctx context.Context, in *InviteTenantOwnerRequest, opts ...grpc.CallOption) (*InviteTenantOwnerResponse, error)
 }
 
 type tenantServiceClient struct {
@@ -167,6 +171,16 @@ func (c *tenantServiceClient) RemoveTenantMember(ctx context.Context, in *Remove
 	return out, nil
 }
 
+func (c *tenantServiceClient) InviteTenantOwner(ctx context.Context, in *InviteTenantOwnerRequest, opts ...grpc.CallOption) (*InviteTenantOwnerResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(InviteTenantOwnerResponse)
+	err := c.cc.Invoke(ctx, TenantService_InviteTenantOwner_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // TenantServiceServer is the server API for TenantService service.
 // All implementations must embed UnimplementedTenantServiceServer
 // for forward compatibility.
@@ -182,6 +196,9 @@ type TenantServiceServer interface {
 	AddTenantMember(context.Context, *AddTenantMemberRequest) (*AddTenantMemberResponse, error)
 	UpdateTenantMemberRole(context.Context, *UpdateTenantMemberRoleRequest) (*UpdateTenantMemberRoleResponse, error)
 	RemoveTenantMember(context.Context, *RemoveTenantMemberRequest) (*RemoveTenantMemberResponse, error)
+	// InviteTenantOwner emails the invitation that makes a tenant's first owner
+	// (ECO-038). Root tenant principals only; refused when the tenant has an owner.
+	InviteTenantOwner(context.Context, *InviteTenantOwnerRequest) (*InviteTenantOwnerResponse, error)
 	mustEmbedUnimplementedTenantServiceServer()
 }
 
@@ -224,6 +241,9 @@ func (UnimplementedTenantServiceServer) UpdateTenantMemberRole(context.Context, 
 }
 func (UnimplementedTenantServiceServer) RemoveTenantMember(context.Context, *RemoveTenantMemberRequest) (*RemoveTenantMemberResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method RemoveTenantMember not implemented")
+}
+func (UnimplementedTenantServiceServer) InviteTenantOwner(context.Context, *InviteTenantOwnerRequest) (*InviteTenantOwnerResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method InviteTenantOwner not implemented")
 }
 func (UnimplementedTenantServiceServer) mustEmbedUnimplementedTenantServiceServer() {}
 func (UnimplementedTenantServiceServer) testEmbeddedByValue()                       {}
@@ -444,6 +464,24 @@ func _TenantService_RemoveTenantMember_Handler(srv interface{}, ctx context.Cont
 	return interceptor(ctx, in, info, handler)
 }
 
+func _TenantService_InviteTenantOwner_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(InviteTenantOwnerRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(TenantServiceServer).InviteTenantOwner(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: TenantService_InviteTenantOwner_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(TenantServiceServer).InviteTenantOwner(ctx, req.(*InviteTenantOwnerRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // TenantService_ServiceDesc is the grpc.ServiceDesc for TenantService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -494,6 +532,10 @@ var TenantService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "RemoveTenantMember",
 			Handler:    _TenantService_RemoveTenantMember_Handler,
+		},
+		{
+			MethodName: "InviteTenantOwner",
+			Handler:    _TenantService_InviteTenantOwner_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

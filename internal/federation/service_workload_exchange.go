@@ -241,15 +241,19 @@ func (s *workloadIdentityFederationService) ExchangeWorkloadToken(ctx context.Co
 
 	subject := clientSubject(client)
 
-	audience, audErr := resolveWorkloadAudience(in.Audience, fed.Audience)
+	audience, audErr := resolveWorkloadAudience(in.Audience, fed.Audience, subject)
 	if audErr != nil {
 		span.SetStatus(codes.Error, "requested audience not allowed")
 		return nil, audErr
 	}
 	// Re-verified at mint time, so unlinking or disabling the API stops this path.
-	if err := s.verifyIssuedAudience(ctx, fed.TenantID, client.ClientID, audience); err != nil {
-		span.SetStatus(codes.Error, "federation audience is not a linked API")
-		return nil, apperror.NewOAuthInvalidTarget("the federation's audience is not an API its client may request a token for")
+	// The client's own id is no API: it is the audience auth's gRPC and PDP
+	// accept, as client_credentials without an audience gives (ECO-042).
+	if audience != subject {
+		if err := s.verifyIssuedAudience(ctx, fed.TenantID, client.ClientID, audience); err != nil {
+			span.SetStatus(codes.Error, "federation audience is not a linked API")
+			return nil, apperror.NewOAuthInvalidTarget("the federation's audience is not an API its client may request a token for")
+		}
 	}
 	scopeStr := strings.Join(grantedScopes, " ")
 
@@ -758,12 +762,16 @@ func buildExtraClaims(claims map[string]interface{}, mapping map[string]string, 
 // A mismatch is refused rather than quietly downgraded to the registered value:
 // silently redirecting a token to a different audience than the caller asked for
 // is its own hazard, and RFC 8693 §2.2.2 gives invalid_target for precisely this.
-func resolveWorkloadAudience(requested, registered string) (string, *apperror.OAuthError) {
+//
+// The one other audience is the mapped client's own id (ECO-042): the token a
+// keyless workload presents to auth itself (gRPC, PDP, introspection), which
+// accept only aud == client_id. It names no other resource server.
+func resolveWorkloadAudience(requested, registered, self string) (string, *apperror.OAuthError) {
 	requested = strings.TrimSpace(requested)
 	if requested == "" {
 		return registered, nil
 	}
-	if requested != registered {
+	if requested != registered && requested != self {
 		return "", apperror.NewOAuthInvalidTarget(
 			"the requested audience is not registered for this federation")
 	}

@@ -220,31 +220,25 @@ func InitMetrics(ctx context.Context) (shutdown func(context.Context) error, err
 		return mp.Shutdown, fmt.Errorf("telemetry: register build_info callback: %w", err)
 	}
 
-	// Register the auth-domain event counter (login/token/lockout/oauth, by
-	// event type and result). Incremented from the central auth-event Log path.
-	if authEventCounter, err = meter.Int64Counter(
-		"auth_events_total",
-		metric.WithDescription("Count of authentication/authorization events by category, type, and result"),
-	); err != nil {
-		return mp.Shutdown, fmt.Errorf("telemetry: register auth_events_total counter: %w", err)
+	// The counters behind the Record* hooks in metrics.go; each stays nil, and
+	// its hook a no-op, until registered here.
+	counters := []struct {
+		counter           *metric.Int64Counter
+		name, description string
+	}{
+		// Login/token/lockout/oauth events, from the central auth-event Log path.
+		{&authEventCounter, "auth_events_total", "Count of authentication/authorization events by category, type, and result"},
+		// The primary signal for probing / brute-force alerting.
+		{&securityDenialCounter, "security_denials_total", "Count of access denials at the middleware boundary by denial type"},
+		// The only reliable signal that the (best-effort) audit trail has gaps.
+		{&auditWriteFailureCounter, "audit_write_failures_total", "Count of management audit-log writes that failed"},
+		// Redis is down and token revocation is answered from Postgres (PLT-034).
+		{&jtiDenylistFallbackCounter, "jti_denylist_fallbacks_total", "Count of token revocation checks answered from Postgres because Redis failed"},
 	}
-
-	// Register the access-denial counter (permission-denied / rate-limited /
-	// IP-blocked), the primary signal for probing / brute-force alerting.
-	if securityDenialCounter, err = meter.Int64Counter(
-		"security_denials_total",
-		metric.WithDescription("Count of access denials at the middleware boundary by denial type"),
-	); err != nil {
-		return mp.Shutdown, fmt.Errorf("telemetry: register security_denials_total counter: %w", err)
-	}
-
-	// Register the audit-write-failure counter — the only reliable signal that the
-	// (best-effort) audit trail has gaps.
-	if auditWriteFailureCounter, err = meter.Int64Counter(
-		"audit_write_failures_total",
-		metric.WithDescription("Count of management audit-log writes that failed"),
-	); err != nil {
-		return mp.Shutdown, fmt.Errorf("telemetry: register audit_write_failures_total counter: %w", err)
+	for _, c := range counters {
+		if *c.counter, err = meter.Int64Counter(c.name, metric.WithDescription(c.description)); err != nil {
+			return mp.Shutdown, fmt.Errorf("telemetry: register %s counter: %w", c.name, err)
+		}
 	}
 
 	slog.Info("OpenTelemetry metrics enabled (Prometheus exporter)",

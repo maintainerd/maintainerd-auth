@@ -141,3 +141,16 @@ func TestInitLogs_Enabled(t *testing.T) {
 	assert.IsType(t, &sdklog.LoggerProvider{}, otel.GetLoggerProvider())
 	assert.NoError(t, shutdown(context.Background()))
 }
+
+// The fallback counter is a no-op before InitMetrics and counts after it.
+func TestRecordJTIDenylistFallback(t *testing.T) {
+	jtiDenylistFallbackCounter = nil
+	assert.NotPanics(t, func() { RecordJTIDenylistFallback(context.Background()) })
+
+	t.Setenv("OTEL_ENABLED", "true")
+	shutdown, err := InitMetrics(context.Background())
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = shutdown(context.Background()) })
+	require.NotNil(t, jtiDenylistFallbackCounter)
+	assert.NotPanics(t, func() { RecordJTIDenylistFallback(context.Background()) })
+}

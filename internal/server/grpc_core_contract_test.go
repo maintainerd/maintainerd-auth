@@ -101,13 +101,21 @@ var coreContract = []coreUseCase{
 		"TenantService/AddTenantMember": "tenant:update", "TenantService/UpdateTenantMemberRole": "tenant:update",
 		"TenantService/RemoveTenantMember": "tenant:update", "TenantSettingService/UpdateAuditConfig": "tenant-setting:update",
 	}},
-	{"change or retire what core provisioned (ECO-036)", coreGap, map[string]string{
-		"APIService/UpdateAPI": "api:update", "APIService/SetAPIStatus": "api:update", "APIService/DeleteAPI": "api:delete",
-		"PolicyService/UpdatePolicy": "policy:update", "PolicyService/SetPolicyStatus": "policy:update", "PolicyService/DeletePolicy": "policy:delete",
+	{"change or disable what core provisioned (ECO-036)", coreControl, map[string]string{
+		"APIService/UpdateAPI": "api:update", "APIService/SetAPIStatus": "api:update",
+		"PolicyService/UpdatePolicy": "policy:update", "PolicyService/SetPolicyStatus": "policy:update",
 		"PermissionService/UpdatePermission": "permission:update", "PermissionService/SetPermissionStatus": "permission:update",
-		"PermissionService/DeletePermission": "permission:delete",
-		"ServiceService/UpdateService":       "service:update", "ServiceService/SetServiceStatus": "service:update",
-		"ServiceService/DeleteService": "service:delete", "ServiceService/RemoveServicePolicy": "service:policy:remove",
+		"ServiceService/UpdateService": "service:update", "ServiceService/SetServiceStatus": "service:update",
+		"ClientService/UpdateClient": "client:update", "ClientService/SetClientStatus": "client:update",
+		"WorkloadIdentityFederationService/UpdateWorkloadIdentityFederation": "workload-identity-federation:update",
+	}},
+	// Destruction stays refused to the control token: the default policy's
+	// no-destruction statement denies *:delete, and service:policy:remove is
+	// never granted (ECO-036 keeps both).
+	{"delete what core provisioned, detach a service policy", coreGap, map[string]string{
+		"APIService/DeleteAPI": "api:delete", "PolicyService/DeletePolicy": "policy:delete",
+		"PermissionService/DeletePermission": "permission:delete", "ServiceService/DeleteService": "service:delete",
+		"ServiceService/RemoveServicePolicy": "service:policy:remove",
 	}},
 }
 

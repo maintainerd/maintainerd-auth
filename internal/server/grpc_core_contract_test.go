@@ -15,6 +15,7 @@ import (
 	"google.golang.org/protobuf/reflect/protoregistry"
 
 	authv1 "github.com/maintainerd/maintainerd-auth/internal/platform/gen/go/maintainerd/auth"
+	"github.com/maintainerd/maintainerd-auth/internal/setup/seeder"
 )
 
 // The core contract (ADR-0006 §2, docs/integration/core.md §3-§8) as data
@@ -47,19 +48,9 @@ type coreUseCase struct {
 }
 
 // coreContractGrant is the minimum control-policy grant for every coreControl
-// row: the actions of core.md §5, the same list as IAM-028's default control
-// policy. Nothing else is granted.
-var coreContractGrant = []string{
-	"tenant:create", "tenant:read", "tenant-setting:read", "tenant-setting:update",
-	"service:create", "service:read", "service:policy:assign",
-	"api:create", "api:read",
-	"permission:create", "permission:read",
-	"policy:create", "policy:read",
-	"client:create", "client:read", "client:api:create", "client:api:read",
-	"client:api:permission:create", "client:api:permission:read",
-	"role:create", "role:read", "role:update", "role:permission:create",
-	"workload-identity-federation:create", "workload-identity-federation:read",
-}
+// row: the allow actions of IAM-028's default control policy (core.md §5),
+// which RegisterControlService writes when core asks for nothing narrower.
+var coreContractGrant = append(append([]string(nil), seeder.DefaultControlTenantActions...), seeder.DefaultControlAppActions...)
 
 // coreContract is the use-case table of ADR-0006 §2, in core's call order.
 var coreContract = []coreUseCase{

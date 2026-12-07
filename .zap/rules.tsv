@@ -1,5 +1,6 @@
 # ZAP rule overrides for the nightly DAST job (TST-024 cases 1-2).
-# <rule id>\t<IGNORE|WARN|FAIL>\t(<reason>)
+# <rule id>\t<IGNORE|INFO|WARN|FAIL>\t(<reason>), or <rule id>\tOUTOFSCOPE\t<url regex>
+# with the reason on the comment line directly above (ZAP reads the rest of the line as the regex).
 # Only documented false positives are IGNOREd, each with its reason. Real
 # findings stay visible: a ticketed one goes in known-alerts.tsv instead, and
 # .zap/gate.py fails the job on any other High or Medium alert.
@@ -9,3 +10,7 @@
 10096	INFO	(Timestamp Disclosure, false positive: Unix times in JSON are protocol values, e.g. the OIDC userinfo updated_at claim, which OIDC Core 5.1 defines as seconds since the epoch)
 10010	INFO	(Cookie No HttpOnly Flag, false positive for __Host-csrf: the double-submit CSRF token must be readable by the SPA to echo it in a header; the session cookies are HttpOnly)
 10023	INFO	(Debug Error Messages, false positive on /openapi.json: the matched "Internal server error" is a response description inside the served OpenAPI document)
+# Weak Authentication Method on POST /oauth/introspect, false positive: Basic is client_secret_basic (RFC 6749 2.3.1, RFC 7662 2.1); it is flagged only on the internal control plane, which the CI stack reaches over plain HTTP on its private network, while the public plane serves the same endpoint behind TLS
+10105	OUTOFSCOPE	http://auth:8080/api/v1/oauth/introspect$
+# SQL Injection on POST /webhook-endpoints url, false positive: ZAP's boolean-condition diff came from the tenant's 50-endpoint cap (201 before it, 429 after); by hand, the AND 1=1, OR 1=1 and AND 1=2 variants all answer the same 400 "URL must be a valid URL", and every stored endpoint URL is the clean https://zap.example.com (2026-12-07)
+40018	OUTOFSCOPE	http://auth:8080/api/v1/webhook-endpoints$

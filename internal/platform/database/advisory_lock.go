@@ -2,6 +2,7 @@ package database
 
 import (
 	"context"
+	"log/slog"
 
 	"gorm.io/gorm"
 )
@@ -33,4 +34,27 @@ func RunExclusive(ctx context.Context, db *gorm.DB, key int64, fn func()) (bool,
 	defer func() { _, _ = conn.ExecContext(context.WithoutCancel(ctx), "SELECT pg_advisory_unlock($1)", key) }()
 	fn()
 	return true, nil
+}
+
+// JobLock runs fn only on the replica that wins the job's lock; it reports
+// whether fn ran.
+type JobLock func(ctx context.Context, fn func()) (bool, error)
+
+// NewJobLock is the advisory lock that keeps one periodic job on one replica
+// (PLT-035). Every job needs its own key, so two jobs never block each other.
+func NewJobLock(db *gorm.DB, key int64) JobLock {
+	return func(ctx context.Context, fn func()) (bool, error) {
+		return RunExclusive(ctx, db, key, fn)
+	}
+}
+
+// Run runs fn under the lock and logs when it could not: another replica
+// running the job is normal, a failed lock query is not.
+func (l JobLock) Run(ctx context.Context, job string, fn func()) {
+	ran, err := l(ctx, fn)
+	if err != nil {
+		slog.WarnContext(ctx, "job skipped: lock failed", "job", job, "error", err)
+	} else if !ran {
+		slog.InfoContext(ctx, "job skipped: lock held by another replica", "job", job)
+	}
 }

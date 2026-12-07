@@ -75,8 +75,8 @@ func PurgeExpiredHistory(ctx context.Context, db *gorm.DB, now time.Time, defaul
 }
 
 // StartHistoryRetentionRunner runs PurgeExpiredHistory every interval until ctx
-// is cancelled.
-func StartHistoryRetentionRunner(ctx context.Context, db *gorm.DB, interval time.Duration) {
+// is cancelled, on one replica at a time (PLT-035).
+func StartHistoryRetentionRunner(ctx context.Context, lock database.JobLock, db *gorm.DB, interval time.Duration) {
 	if interval <= 0 {
 		interval = DefaultHistoryRetentionInterval
 	}
@@ -87,12 +87,14 @@ func StartHistoryRetentionRunner(ctx context.Context, db *gorm.DB, interval time
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			n, err := PurgeExpiredHistory(ctx, db, time.Now().UTC(), DefaultHistoryRetentionDays)
-			if err != nil {
-				slog.Error("history retention failed", "error", err)
-			} else if n > 0 {
-				slog.Info("history retention: deleted expired rows", "count", n)
-			}
+			lock.Run(ctx, "history retention", func() {
+				n, err := PurgeExpiredHistory(ctx, db, time.Now().UTC(), DefaultHistoryRetentionDays)
+				if err != nil {
+					slog.ErrorContext(ctx, "history retention failed", "error", err)
+				} else if n > 0 {
+					slog.InfoContext(ctx, "history retention: deleted expired rows", "count", n)
+				}
+			})
 		}
 	}
 }

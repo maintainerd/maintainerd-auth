@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Missing feature |
 | Severity | Medium |
 | Confidence | Confirmed (traced in code) |
@@ -37,3 +37,21 @@ Add `TenantService.InviteTenantOwner{tenant_id, email}` (or `InviteTenantMember{
 
 ## Related
 MTN-006, MTN-007, ECO-036. Open owner question 2 in `docs/integration/core.md`.
+
+## Fix 2026-12-07
+- **New RPC.** `TenantService.InviteTenantOwner{tenant_id, email} → {invite_id}` is additive in `tenant.proto`.
+- **Its own action.** It is gated by the narrow action `tenant:owner:invite`, so core needs no `tenant:update`:
+  - mapped in `grpcServicePermissions`;
+  - granted in the default control policy (`DefaultControlTenantActions`, on `mrn:auth:*::tenant/*`);
+  - seeded as a root-only permission (`systemOnlyPermissions`);
+  - step-up when a delegated user is behind the call (`grpcDelegatedStepUpMethods`, REST pair `POST /tenants/{uuid}/members/invites`).
+- **Two call paths.** The handler resolves the tenant through the one tenant gate, which applies the cross-tenant rule to the target MRN:
+  - a delegated operator keeps `InviteMember`;
+  - a bare service principal goes through the new `TenantMemberService.InviteOwnerAsRoot`, which requires root IT on the tenant. It refuses the root tenant and a tenant that already has an owner (`requireOwnerless`, now shared with `inviteMember`), and sends the invite with no inviting user (`invited_by_user_id` NULL).
+- **Audit.** The audit interceptor now treats `Invite*` as mutating, so the service's audit row names the calling service.
+- **Tests (unit):** `TestTenantMemberService_InviteOwnerAsRoot`, `TestTenantGRPCHandler_InviteTenantOwner`, `TestTenantStepUpParity` (new pair), `TestGRPCAuditTarget`.
+- **Tests (integration):**
+  - `TestCoreContract_InviteTenantOwner`: with one control token core creates a tenant and invites its owner. The invite row is checked, the email is captured, and the audit row names `core`. A tenant with an owner, the root tenant and a grant without the action are refused.
+  - `TestRootTenant_EveryMutationPathRefusesIt` gains its case.
+- **Not run end to end.** The invitee's acceptance is the existing MTN-006 path (`JoinByInvite` grants owner and `super-admin`), already tested.
+- **Docs:** core.md §5 and the §5 policy, ADR-0006 §2, `grpc.md`.

@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Design change |
 | Severity | High |
 | Confidence | Confirmed (traced in code) |
@@ -44,3 +44,21 @@ Pick one (AIP-155 is the industry standard for gRPC):
 
 ## Related
 ECO-006, ECO-036, TST-029. Contract: `docs/integration/core.md` §8.
+
+## Fix 2026-12-07
+- **Mechanism: AIP-155 `request_id`.** It is an optional, additive field on the eight `Create*` requests core calls: `TenantServiceCreateTenantRequest`, `CreateServiceRequest`, `CreateAPIRequest`, `CreatePermissionRequest`, `CreatePolicyRequest`, `CreateRoleRequest`, `CreateClientRequest` and `CreateWorkloadIdentityFederationRequest`. `buf breaking` against `main` passes.
+- **Replay interceptor.** `internal/server/grpc_idempotency.go` adds `grpcIdempotencyUnaryInterceptor`, chained after auth so only an authorized call is remembered. The key is the verified principal (tenant, `svc`, `client_id`, `sub`), the method and the id, stored in Redis for 24 hours.
+  - A repeat returns the stored first response and creates nothing.
+  - A repeat with a different body (deterministic proto fingerprint) is `InvalidArgument`.
+  - A repeat while the first call runs is `Aborted`.
+  - A failed create is forgotten.
+  - A request id that is not a UUID is `InvalidArgument`.
+  - Without Redis, a request id is `FailedPrecondition`, never silently ignored.
+- **No secrets are stored.** Every `*secret*` string field is cleared from the stored response, so a replayed `CreateClient` carries no `client_secret`.
+- **`existing_id`.**
+  - `apperror.ConflictError.ExistingID` becomes `ErrorInfo.metadata["existing_id"]`.
+  - `apiService.Create` sets it for a same-name API, and for an identifier collision only inside the caller's tenant (no cross-tenant oracle).
+  - The gRPC `CreateAPI` keeps it only when the caller may `api:read` that API's MRN, through the new `GRPCCallAuthorizer.ActionOn` / `middleware.GRPCMayPerform`, bounded by a delegating user.
+- **Tests (unit):** `TestGRPCIdempotency` (replay, other body, other principal, failed create, in flight, no id, bad id, no store, store outage, unreadable record), `TestGRPCNewResponse`, `TestGRPCRedactSecrets`, `TestGRPCCallAuthorizer_ActionOn`, `TestToGRPCError_ExistingID`, `TestWithReadableExistingID`, and `TestAPIService_Create` (`ExistingID` set, unset across tenants).
+- **Tests (integration):** `TestCoreContract_IdempotentProvisioning` runs the first-party registration (tenant, service, API, permission, role, client) twice with the same ids. It gets the same objects, an unchanged row count, and no secret on the replay. Another body is refused, and `existing_id` is returned for core.
+- **Docs:** core.md §7–§9 (`Aborted` is retryable; a retry keeps its `request_id`), ADR-0006 §2, `grpc.md`.

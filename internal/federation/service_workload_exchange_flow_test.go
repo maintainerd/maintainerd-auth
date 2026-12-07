@@ -91,6 +91,7 @@ func TestExchangeWorkloadToken_ClientTenantMustMatchFederation(t *testing.T) {
 	}
 
 	var audiences ClientAudienceVerifier = allowAudience{}
+	selfAudience := ""
 	exchange := func(t *testing.T, clientTenant int64) (*WorkloadExchangeResult, string) {
 		t.Helper()
 		sqlDB, mock, err := sqlmock.New()
@@ -102,7 +103,7 @@ func TestExchangeWorkloadToken_ClientTenantMustMatchFederation(t *testing.T) {
 				AddRow(11, uuid.New(), clientTenant, "ci", "ci-client", "active"))
 
 		svc := newTestWIFService(t, WorkloadIdentityFederationDeps{DB: db, Repo: fakeWIFRepo{feds: []WorkloadIdentityFederation{fed}}, Audiences: audiences, Minter: minter})
-		res, oerr := svc.ExchangeWorkloadToken(ctx, WorkloadExchangeInput{SubjectToken: subjectToken})
+		res, oerr := svc.ExchangeWorkloadToken(ctx, WorkloadExchangeInput{SubjectToken: subjectToken, Audience: selfAudience})
 		if oerr != nil {
 			return res, oerr.Code + ": " + oerr.Description
 		}
@@ -144,6 +145,38 @@ func TestExchangeWorkloadToken_ClientTenantMustMatchFederation(t *testing.T) {
 		minted = 0
 		audiences = &stubAudienceVerifier{tenantID: 1, clientID: 11, target: "https://other-api.example.com"}
 		t.Cleanup(func() { audiences = allowAudience{} })
+		res, desc := exchange(t, 1)
+		assert.Nil(t, res)
+		assert.Contains(t, desc, "invalid_target")
+		assert.Zero(t, minted)
+	})
+
+	// ECO-042: aud = the client's own id is minted without an API link (no API
+	// is named), and a token for it is what auth's gRPC and PDP accept.
+	t.Run("the self audience skips the API link and mints aud = client_id", func(t *testing.T) {
+		initWIFTestKeys(t, "https://auth.example.com")
+		minter.mintFn = nil
+		t.Cleanup(func() { minter.mintFn = stubMint })
+		verifier := &stubAudienceVerifier{tenantID: 1, clientID: 11, target: "https://nothing-is-linked.example.com"}
+		audiences = verifier
+		t.Cleanup(func() { audiences = allowAudience{} })
+		selfAudience = "ci-client"
+		t.Cleanup(func() { selfAudience = "" })
+
+		res, desc := exchange(t, 1)
+		require.Empty(t, desc)
+		require.NotNil(t, res)
+		claims, err := jwt.ValidateAccessTokenWithContext(context.Background(), res.AccessToken)
+		require.NoError(t, err)
+		assert.Equal(t, "ci-client", claims["aud"])
+		assert.Equal(t, "ci-client", claims["client_id"], "aud == client_id: the gRPC and PDP audience rule")
+		assert.Zero(t, verifier.calls, "the self audience is no API link to verify")
+	})
+
+	t.Run("another client's id as audience is invalid_target and nothing is minted", func(t *testing.T) {
+		minted = 0
+		selfAudience = "someone-else"
+		t.Cleanup(func() { selfAudience = "" })
 		res, desc := exchange(t, 1)
 		assert.Nil(t, res)
 		assert.Contains(t, desc, "invalid_target")

@@ -4,79 +4,28 @@ package integration_test
 
 import (
 	"context"
-	"fmt"
 	"testing"
-	"time"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
-	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/structpb"
 	"gorm.io/gorm"
 
-	"github.com/maintainerd/maintainerd-auth/internal/app"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/cache"
-	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/email"
 	authv1 "github.com/maintainerd/maintainerd-auth/internal/platform/gen/go/maintainerd/auth"
-	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 )
-
-// controlPlane is a fresh system IAM bootstrapped the way core does
-// (core.md §3), with core's control token for it.
-type controlPlane struct {
-	db       *gorm.DB
-	conn     *grpc.ClientConn
-	rootUUID string
-	control  context.Context
-}
-
-func (c controlPlane) count(t *testing.T, sql string, args ...any) int64 {
-	t.Helper()
-	var n int64
-	require.NoError(t, c.db.Raw(sql, args...).Scan(&n).Error)
-	return n
-}
-
-// newControlPlane bootstraps a fresh instance with the default control policy
-// and mints core's control token as client_credentials gives it: svc=core,
-// sub_type=service, aud == client_id, the root tenant, no acr.
-func newControlPlane(t *testing.T) controlPlane {
-	t.Helper()
-	db := freshDatabase(t)
-	a, err := app.NewApp(context.Background(), db, env.Redis)
-	require.NoError(t, err)
-	prevToken := config.SetupBootstrapToken
-	config.SetupBootstrapToken = "g3-bootstrap-" + fmt.Sprint(time.Now().UnixNano())
-	t.Cleanup(func() { config.SetupBootstrapToken = prevToken })
-	conn := grpcConnTo(t, a.ServerApplication())
-	setup := metadata.AppendToOutgoingContext(context.Background(), "x-setup-token", config.SetupBootstrapToken)
-	sc := authv1.NewSetupServiceClient(conn)
-	tenant, err := sc.CreateTenant(setup, &authv1.CreateTenantRequest{Name: "maintainerd", DisplayName: "Maintainerd"})
-	require.NoError(t, err)
-	_, err = sc.RegisterControlService(setup, &authv1.RegisterControlServiceRequest{Name: "core", DisplayName: "Maintainerd Core", Version: "v1"})
-	require.NoError(t, err)
-	cc, err := sc.EnsureControlClient(setup, &authv1.EnsureControlClientRequest{Name: "core-control", ServiceName: "core", Jwks: publicJWKS(t)})
-	require.NoError(t, err)
-	_, err = sc.CreateAdmin(setup, &authv1.CreateAdminRequest{Username: "operator", Email: "operator@integration.test", Password: "Integration-Harness-Pass-9!"})
-	require.NoError(t, err)
-	tok, err := jwt.GenerateAccessTokenWithOptions(cc.GetOauthClientId(), "", config.AppPublicHostname, cc.GetOauthClientId(), cc.GetOauthClientId(), "grpc",
-		&jwt.AccessTokenOptions{Service: "core", SubjectType: "service", TenantUUID: tenant.GetTenantId()})
-	require.NoError(t, err)
-	return controlPlane{db: db, conn: conn, rootUUID: tenant.GetTenantId(), control: withBearer(context.Background(), tok)}
-}
 
 // TestCoreContract_InviteTenantOwner (ECO-038): with one control token core
 // creates a customer tenant and invites its owner. The invite names no
 // inviting user and is audited under core. A tenant with an owner, and the
 // root tenant, are refused.
 func TestCoreContract_InviteTenantOwner(t *testing.T) {
-	c := newControlPlane(t)
+	c := bootstrapCore(t)
 	var mailed []string
 	prevSend := email.SendEmail
 	email.SendEmail = func(_ context.Context, _ *gorm.DB, p email.SendEmailParams) error {
@@ -136,7 +85,7 @@ func TestCoreContract_InviteTenantOwner(t *testing.T) {
 // second run is a retry after lost responses), converges on one set of
 // objects. Without a request id, AlreadyExists names the existing API.
 func TestCoreContract_IdempotentProvisioning(t *testing.T) {
-	c := newControlPlane(t)
+	c := bootstrapCore(t)
 	ctx, root := c.control, c.rootUUID
 	services := authv1.NewServiceServiceClient(c.conn)
 	apis := authv1.NewAPIServiceClient(c.conn)

@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (the idempotent re-run with request ids, step 4, lands with ECO-037) |
+| Status | ✅ Done |
 | Type | Test gap |
 | Severity | Medium |
 | Confidence | Confirmed (existing tests read) |
@@ -50,3 +50,7 @@ TST-021, IAM-013, IAM-028, ECO-036, ECO-037.
 - core.md §5's `CreateClient` example now carries `grant_types` and `allowed_scopes`, which the server requires.
 - The grant is IAM-028's default control policy, reused as is: the unit table takes `seeder.DefaultControlTenantActions` and `DefaultControlAppActions`, and the integration test asserts core's stored policy equals `seeder.DefaultControlPolicy` and core.md §12's grant.
 - Open: step 4, the idempotent re-run with request ids, comes with ECO-037.
+
+## Fix 2026-12-07 (step 4, with ECO-037 and ECO-038)
+- Step 4 is `TestCoreContract_IdempotentProvisioning` (`tests/integration/grpc_core_provisioning_test.go`): the first-party registration runs twice with the same AIP-155 `request_id`s, returns the same objects and leaves every row count unchanged.
+- ECO-038's `TenantService/InviteTenantOwner` (`tenant:owner:invite`) joins the contract as its own control-token row, in `coreContract` and core.md §12, and its integration test reuses `bootstrapCore`.

@@ -8,7 +8,9 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.opentelemetry.io/otel"
 	lognoop "go.opentelemetry.io/otel/log/noop"
+	"go.opentelemetry.io/otel/metric"
 	sdklog "go.opentelemetry.io/otel/sdk/log"
+	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/trace"
 	"go.opentelemetry.io/otel/trace/noop"
@@ -153,4 +155,14 @@ func TestRecordJTIDenylistFallback(t *testing.T) {
 	t.Cleanup(func() { _ = shutdown(context.Background()) })
 	require.NotNil(t, jtiDenylistFallbackCounter)
 	assert.NotPanics(t, func() { RecordJTIDenylistFallback(context.Background()) })
+}
+
+// A counter the SDK refuses (an invalid instrument name) stops registration
+// with an error naming it.
+func TestRegisterCounters_InvalidName(t *testing.T) {
+	var c metric.Int64Counter
+	meter := sdkmetric.NewMeterProvider().Meter("test")
+	err := registerCounters(meter, []counterSpec{{&c, "not a valid name!", "bad"}})
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "not a valid name!")
 }

@@ -222,10 +222,7 @@ func InitMetrics(ctx context.Context) (shutdown func(context.Context) error, err
 
 	// The counters behind the Record* hooks in metrics.go; each stays nil, and
 	// its hook a no-op, until registered here.
-	counters := []struct {
-		counter           *metric.Int64Counter
-		name, description string
-	}{
+	counters := []counterSpec{
 		// Login/token/lockout/oauth events, from the central auth-event Log path.
 		{&authEventCounter, "auth_events_total", "Count of authentication/authorization events by category, type, and result"},
 		// The primary signal for probing / brute-force alerting.
@@ -235,10 +232,8 @@ func InitMetrics(ctx context.Context) (shutdown func(context.Context) error, err
 		// Redis is down and token revocation is answered from Postgres (PLT-034).
 		{&jtiDenylistFallbackCounter, "jti_denylist_fallbacks_total", "Count of token revocation checks answered from Postgres because Redis failed"},
 	}
-	for _, c := range counters {
-		if *c.counter, err = meter.Int64Counter(c.name, metric.WithDescription(c.description)); err != nil {
-			return mp.Shutdown, fmt.Errorf("telemetry: register %s counter: %w", c.name, err)
-		}
+	if err := registerCounters(meter, counters); err != nil {
+		return mp.Shutdown, err
 	}
 
 	slog.Info("OpenTelemetry metrics enabled (Prometheus exporter)",
@@ -247,6 +242,22 @@ func InitMetrics(ctx context.Context) (shutdown func(context.Context) error, err
 	)
 
 	return mp.Shutdown, nil
+}
+
+// counterSpec is one counter InitMetrics registers into a package variable.
+type counterSpec struct {
+	counter           *metric.Int64Counter
+	name, description string
+}
+
+func registerCounters(meter metric.Meter, counters []counterSpec) error {
+	for _, c := range counters {
+		var err error
+		if *c.counter, err = meter.Int64Counter(c.name, metric.WithDescription(c.description)); err != nil {
+			return fmt.Errorf("telemetry: register %s counter: %w", c.name, err)
+		}
+	}
+	return nil
 }
 
 func noopShutdown(context.Context) error { return nil }

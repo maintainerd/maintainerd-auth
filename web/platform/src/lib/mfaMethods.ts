@@ -1,6 +1,6 @@
 import { Smartphone, MessageSquare, KeyRound, Fingerprint, Mail } from "lucide-react"
 import type { LucideIcon } from "lucide-react"
-import i18n from "@/i18n"
+import i18n from "i18next"
 
 /**
  * Presentation metadata for the MFA factors the step-up / login-MFA UIs drive.

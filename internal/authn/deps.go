@@ -340,16 +340,13 @@ type RegistrationFlowRoleRepository interface {
 	// The tenant is part of the predicate because this lookup decides which roles
 	// a new user is granted — a client match alone is existence, not ownership.
 	FindByNameAndClientTenant(ctx context.Context, name string, clientID, tenantID int64) (*RegistrationFlow, error)
-	// FindGrantableRoleIDsByRegistrationFlowID is the AUTHORITATIVE redeem-time
-	// gate on what a registration flow may grant. It returns only roles that are
-	// same-tenant, active, non-system, not soft-deleted, and carry no
-	// management-plane permission.
-	//
-	// The cap is also applied when an admin attaches a role (idp
-	// assertRolesGrantable), but that is a time-of-check test: a role's
-	// permissions can change afterwards. This is the time-of-use test, so a role
-	// that later gained an administrative permission stops being granted.
-	FindGrantableRoleIDsByRegistrationFlowID(ctx context.Context, registrationFlowID, tenantID int64) ([]int64, error)
+	// FlowRoleIDs lists the roles the flow grants (idp.RegistrationFlowService).
+	FlowRoleIDs(ctx context.Context, registrationFlowID int64) ([]int64, error)
+	// ActiveNonSystemRoles returns those of roleIDs that are tenantID's live,
+	// active, non-system roles (iam.RoleService).
+	ActiveNonSystemRoles(ctx context.Context, tenantID int64, roleIDs []int64) ([]shared.RoleRef, error)
+	// PermissionNamesByRoleID lists the role's live permissions (iam.RoleService).
+	PermissionNamesByRoleID(ctx context.Context, roleID int64) ([]string, error)
 }
 
 // RegistrationFlow is the explicitly selected registration policy. CRUD is

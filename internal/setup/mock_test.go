@@ -985,6 +985,12 @@ func (m *mockUserRepo) CountByStatus(context.Context, int64, string) (int64, err
 func (m *mockClientRepo) CountByStatus(context.Context, int64, string) (int64, error) { return 0, nil }
 
 func (m *mockRoleRepo) CountByStatus(context.Context, int64, string) (int64, error) { return 0, nil }
+func (m *mockRoleRepo) FindActiveNonSystemByIDs(context.Context, int64, []int64) ([]Role, error) {
+	return nil, nil
+}
+func (m *mockRolePermissionRepo) FindPermissionNamesByRoleID(context.Context, int64) ([]string, error) {
+	return nil, nil
+}
 
 func (m *mockClientRepo) FindActiveSystemByTenantIDAndName(context.Context, int64, string) (*Client, error) {
 	return nil, nil

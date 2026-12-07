@@ -60,6 +60,9 @@ type RoleRepository interface {
 	FindSuperAdminRoleForSetup(ctx context.Context, tenantID int64) (*Role, error)
 	// CountByStatus counts the tenant's live roles; status "" counts them all.
 	CountByStatus(ctx context.Context, tenantID int64, status string) (int64, error)
+	// FindActiveNonSystemByIDs returns those of roleIDs that are tenantID's
+	// live, active, non-system roles.
+	FindActiveNonSystemByIDs(ctx context.Context, tenantID int64, roleIDs []int64) ([]Role, error)
 }
 
 type roleRepository struct {
@@ -199,4 +202,16 @@ func (r *roleRepository) GetPermissionsByRoleUUID(ctx context.Context, filter Ro
 
 func (r *roleRepository) CountByStatus(ctx context.Context, tenantID int64, status string) (int64, error) {
 	return database.CountByStatus(r.Conn(ctx).Model(&Role{}).Scopes(database.TenantScope(tenantID)), "status", status)
+}
+
+func (r *roleRepository) FindActiveNonSystemByIDs(ctx context.Context, tenantID int64, roleIDs []int64) ([]Role, error) {
+	if len(roleIDs) == 0 {
+		return nil, nil
+	}
+	var roles []Role
+	err := r.Conn(ctx).
+		Where("role_id IN ? AND is_system = FALSE AND status = ?", roleIDs, shared.StatusActive).
+		Scopes(database.TenantScope(tenantID)).
+		Find(&roles).Error
+	return roles, err
 }

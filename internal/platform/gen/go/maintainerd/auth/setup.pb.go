@@ -930,9 +930,16 @@ type EnsureControlClientRequest struct {
 	JwksUri string `protobuf:"bytes,4,opt,name=jwks_uri,json=jwksUri,proto3" json:"jwks_uri,omitempty"`
 	// audience is the API identifier tokens for this client are minted for. Empty
 	// means this instance's own management audience.
-	Audience      string `protobuf:"bytes,5,opt,name=audience,proto3" json:"audience,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Audience string `protobuf:"bytes,5,opt,name=audience,proto3" json:"audience,omitempty"`
+	// bound_cert_thumbprint is the RFC 8705 x5t#S256 thumbprint (unpadded
+	// base64url SHA-256 of the DER, 43 characters) of the certificate the control
+	// client's tokens are bound to (ECO-039). Empty binds them to the verified
+	// client certificate this bootstrap call arrived with, so a control token is
+	// refused on any other connection. Send it only to bind a certificate core
+	// is about to switch to. An existing client keeps its binding.
+	BoundCertThumbprint string `protobuf:"bytes,7,opt,name=bound_cert_thumbprint,json=boundCertThumbprint,proto3" json:"bound_cert_thumbprint,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *EnsureControlClientRequest) Reset() {
@@ -1007,6 +1014,13 @@ func (x *EnsureControlClientRequest) GetAudience() string {
 	return ""
 }
 
+func (x *EnsureControlClientRequest) GetBoundCertThumbprint() string {
+	if x != nil {
+		return x.BoundCertThumbprint
+	}
+	return ""
+}
+
 type EnsureControlClientResponse struct {
 	state                   protoimpl.MessageState `protogen:"open.v1"`
 	ClientId                string                 `protobuf:"bytes,1,opt,name=client_id,json=clientId,proto3" json:"client_id,omitempty"`
@@ -1014,8 +1028,11 @@ type EnsureControlClientResponse struct {
 	TokenEndpointAuthMethod string                 `protobuf:"bytes,3,opt,name=token_endpoint_auth_method,json=tokenEndpointAuthMethod,proto3" json:"token_endpoint_auth_method,omitempty"`
 	ServiceId               string                 `protobuf:"bytes,4,opt,name=service_id,json=serviceId,proto3" json:"service_id,omitempty"`
 	AlreadyExisted          bool                   `protobuf:"varint,5,opt,name=already_existed,json=alreadyExisted,proto3" json:"already_existed,omitempty"`
-	unknownFields           protoimpl.UnknownFields
-	sizeCache               protoimpl.SizeCache
+	// bound_cert_thumbprint is the certificate thumbprint the client's tokens
+	// are bound to; empty means they are not certificate-bound.
+	BoundCertThumbprint string `protobuf:"bytes,6,opt,name=bound_cert_thumbprint,json=boundCertThumbprint,proto3" json:"bound_cert_thumbprint,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *EnsureControlClientResponse) Reset() {
@@ -1081,6 +1098,13 @@ func (x *EnsureControlClientResponse) GetAlreadyExisted() bool {
 		return x.AlreadyExisted
 	}
 	return false
+}
+
+func (x *EnsureControlClientResponse) GetBoundCertThumbprint() string {
+	if x != nil {
+		return x.BoundCertThumbprint
+	}
+	return ""
 }
 
 // EnsureResourceAPI registers an API this instance protects on the orchestrator's
@@ -1707,21 +1731,23 @@ const file_maintainerd_auth_v1_setup_proto_rawDesc = "" +
 	"\x13policy_was_attached\x18\a \x01(\bR\x11policyWasAttached\"\x16\n" +
 	"\x14CompleteSetupRequest\"C\n" +
 	"\x15CompleteSetupResponse\x12*\n" +
-	"\x11is_setup_complete\x18\x01 \x01(\bR\x0fisSetupComplete\"\xc1\x01\n" +
+	"\x11is_setup_complete\x18\x01 \x01(\bR\x0fisSetupComplete\"\xf5\x01\n" +
 	"\x1aEnsureControlClientRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12!\n" +
 	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\x12!\n" +
 	"\fservice_name\x18\x06 \x01(\tR\vserviceName\x12\x12\n" +
 	"\x04jwks\x18\x03 \x01(\tR\x04jwks\x12\x19\n" +
 	"\bjwks_uri\x18\x04 \x01(\tR\ajwksUri\x12\x1a\n" +
-	"\baudience\x18\x05 \x01(\tR\baudience\"\xe7\x01\n" +
+	"\baudience\x18\x05 \x01(\tR\baudience\x122\n" +
+	"\x15bound_cert_thumbprint\x18\a \x01(\tR\x13boundCertThumbprint\"\x9b\x02\n" +
 	"\x1bEnsureControlClientResponse\x12\x1b\n" +
 	"\tclient_id\x18\x01 \x01(\tR\bclientId\x12&\n" +
 	"\x0foauth_client_id\x18\x02 \x01(\tR\roauthClientId\x12;\n" +
 	"\x1atoken_endpoint_auth_method\x18\x03 \x01(\tR\x17tokenEndpointAuthMethod\x12\x1d\n" +
 	"\n" +
 	"service_id\x18\x04 \x01(\tR\tserviceId\x12'\n" +
-	"\x0falready_existed\x18\x05 \x01(\bR\x0ealreadyExisted\"\x9a\x02\n" +
+	"\x0falready_existed\x18\x05 \x01(\bR\x0ealreadyExisted\x122\n" +
+	"\x15bound_cert_thumbprint\x18\x06 \x01(\tR\x13boundCertThumbprint\"\x9a\x02\n" +
 	"\x18EnsureResourceAPIRequest\x12!\n" +
 	"\fservice_name\x18\x01 \x01(\tR\vserviceName\x120\n" +
 	"\x14service_display_name\x18\x02 \x01(\tR\x12serviceDisplayName\x12\x12\n" +

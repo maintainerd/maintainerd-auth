@@ -26,10 +26,17 @@ import (
 )
 
 type registrationFlowRepoStub struct {
-	flow            *RegistrationFlow
-	flowErr         error
+	flow    *RegistrationFlow
+	flowErr error
+	// roleIDs are the flow's roles; roles, when set, are the live self-service
+	// ones among them (else all of roleIDs), and perms each role's permissions.
 	roleIDs         []int64
 	roleErr         error
+	roles           []shared.RoleRef
+	rolesErr        error
+	perms           map[int64][]string
+	permsErr        error
+	gotRoleTenantID int64
 	findByNameCalls int
 	// gotName/gotClientID/gotTenantID record the last lookup arguments so a
 	// test can assert the resolution really is client- AND tenant-scoped.
@@ -46,8 +53,22 @@ func (r *registrationFlowRepoStub) FindByNameAndClientTenant(_ context.Context, 
 	r.gotName, r.gotClientID, r.gotTenantID = name, clientID, tenantID
 	return r.flow, r.flowErr
 }
-func (r *registrationFlowRepoStub) FindGrantableRoleIDsByRegistrationFlowID(_ context.Context, _, _ int64) ([]int64, error) {
+func (r *registrationFlowRepoStub) FlowRoleIDs(context.Context, int64) ([]int64, error) {
 	return r.roleIDs, r.roleErr
+}
+func (r *registrationFlowRepoStub) ActiveNonSystemRoles(_ context.Context, tenantID int64, roleIDs []int64) ([]shared.RoleRef, error) {
+	r.gotRoleTenantID = tenantID
+	if r.roles != nil || r.rolesErr != nil {
+		return r.roles, r.rolesErr
+	}
+	refs := make([]shared.RoleRef, len(roleIDs))
+	for i, id := range roleIDs {
+		refs[i] = shared.RoleRef{RoleID: id, TenantID: tenantID}
+	}
+	return refs, nil
+}
+func (r *registrationFlowRepoStub) PermissionNamesByRoleID(_ context.Context, roleID int64) ([]string, error) {
+	return r.perms[roleID], r.permsErr
 }
 
 // regMocks bundles every mock repo needed by NewRegistrationService.
@@ -229,6 +250,33 @@ func TestAssignRegistrationFlowRoles(t *testing.T) {
 	svc := &registerService{registrationFlowRoleRepo: repo}
 	require.NoError(t, svc.assignRegistrationFlowRoles(context.Background(), userRoles, 7, 10, &RegistrationFlow{RegistrationFlowID: 3}))
 	assert.Equal(t, []int64{20}, created)
+}
+
+// The redeem-time grant cap keeps the flow's live self-service roles of the
+// flow's tenant and drops one that carries a management-plane permission.
+func TestGrantableRoleIDs(t *testing.T) {
+	flow := &RegistrationFlow{RegistrationFlowID: 3, TenantID: 1}
+	t.Run("drops an elevated role", func(t *testing.T) {
+		repo := &registrationFlowRepoStub{
+			roleIDs: []int64{7, 8, 9},
+			roles:   []shared.RoleRef{{RoleID: 7, Name: "member"}, {RoleID: 8, Name: "admin"}},
+			perms:   map[int64][]string{7: {"account:profile:self"}, 8: {"user:delete"}},
+		}
+		ids, err := (&registerService{registrationFlowRoleRepo: repo}).grantableRoleIDs(context.Background(), flow)
+		require.NoError(t, err)
+		assert.Equal(t, []int64{7}, ids)
+		assert.Equal(t, int64(1), repo.gotRoleTenantID)
+	})
+	for name, repo := range map[string]*registrationFlowRepoStub{
+		"flow roles":  {roleErr: assert.AnError},
+		"roles":       {roleIDs: []int64{7}, rolesErr: assert.AnError},
+		"permissions": {roleIDs: []int64{7}, permsErr: assert.AnError},
+	} {
+		t.Run(name+" error", func(t *testing.T) {
+			_, err := (&registerService{registrationFlowRoleRepo: repo}).grantableRoleIDs(context.Background(), flow)
+			require.ErrorIs(t, err, assert.AnError)
+		})
+	}
 }
 
 // lockedRateLimiterReg starts a miniredis instance, pre-sets the lock key

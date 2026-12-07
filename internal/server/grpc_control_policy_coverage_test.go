@@ -9,8 +9,8 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/authctx"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 
+	authv1 "github.com/maintainerd/maintainerd-auth/api/gen/maintainerd/auth/v1"
 	"github.com/maintainerd/maintainerd-auth/internal/iam"
-	authv1 "github.com/maintainerd/maintainerd-auth/internal/platform/gen/go/maintainerd/auth"
 	"github.com/maintainerd/maintainerd-auth/internal/setup/seeder"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"

@@ -17,6 +17,8 @@ WORKDIR /usr/src/app
 
 # Copy go mod files first for better caching
 COPY go.mod go.sum ./
+# The generated stubs are a nested module that go.mod replaces with ./api (ECO-040).
+COPY api/go.mod api/go.sum ./api/
 RUN go mod download
 
 # Copy Makefile

@@ -56,6 +56,8 @@ ARG TARGETARCH
 ARG VERSION=dev
 
 COPY go.mod go.sum ./
+# The generated stubs are a nested module that go.mod replaces with ./api (ECO-040).
+COPY api/go.mod api/go.sum ./api/
 RUN go mod download
 COPY . .
 

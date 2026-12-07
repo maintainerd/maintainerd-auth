@@ -3,7 +3,7 @@ syntax = "proto3";
 package maintainerd.auth.v1;
 
 
-option go_package = "github.com/maintainerd/maintainerd-auth/internal/platform/gen/go/maintainerd/auth;authv1";
+option go_package = "github.com/maintainerd/maintainerd-auth/api/gen/maintainerd/auth/v1;authv1";
 
 service SetupService {
   rpc GetSetupStatus(GetSetupStatusRequest) returns (GetSetupStatusResponse);

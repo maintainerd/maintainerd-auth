@@ -49,10 +49,19 @@ Route traffic only to replicas that are ready.
 - **Address:** `<auth-host>:50051`, TLS 1.2 or later, presenting core's client
   certificate (mutual TLS is mandatory, `internal/server/grpc.go:319-326`).
 - **Protos:** `proto/maintainerd/auth/v1/*.proto` in this repository, package
-  `maintainerd.auth.v1`. The generated Go code lives under `internal/` and
-  cannot be imported, so core generates its own stubs from the protos at a
-  pinned auth tag, and CI checks for drift (ECO-031, TST-021 case 1). A
-  published proto module is **(gap)** ECO-040.
+  `maintainerd.auth.v1`, published two ways (ECO-040), both pinned to an auth
+  release tag:
+  - **Go stubs:** the nested module `github.com/maintainerd/maintainerd-auth/api`,
+    package `github.com/maintainerd/maintainerd-auth/api/gen/maintainerd/auth/v1`
+    (`authv1`). Each release `vX.Y.Z` also tags `api/vX.Y.Z`, so
+    `go get github.com/maintainerd/maintainerd-auth/api@vX.Y.Z`. It depends only on
+    `google.golang.org/grpc` and `google.golang.org/protobuf`.
+  - **buf module** (other languages): the git input
+    `https://github.com/maintainerd/maintainerd-auth.git#tag=vX.Y.Z,subdir=proto`.
+    Generate from it with your own `buf.gen.yaml`; do not copy the files.
+
+  Core's drift check (ECO-031, TST-021 case 1) compares against the module at
+  the pinned tag.
 - **Metadata:** `authorization: Bearer <token>` on every call except bootstrap.
   Send `x-request-id` to correlate logs; auth echoes it in the trailer
   (`internal/server/grpc_interceptors.go:168-177`).
@@ -60,11 +69,14 @@ Route traffic only to replicas that are ready.
   (`grpc_interceptors.go:34`).
 
 ```go
+import authv1 "github.com/maintainerd/maintainerd-auth/api/gen/maintainerd/auth/v1"
+
 creds, _ := tlsconfig.ClientMTLS(caPEM, coreCertPEM, coreKeyPEM) // your helper
 conn, err := grpc.NewClient("auth.internal:50051",
     grpc.WithTransportCredentials(credentials.NewTLS(creds)),
     grpc.WithPerRPCCredentials(controlToken), // section 4
 )
+setup := authv1.NewSetupServiceClient(conn)
 ```
 
 ## 3. Bootstrap (once)
@@ -369,8 +381,11 @@ instead:
   Unknown enum values and fields must be ignored by core.
 - A breaking change ships as `maintainerd.auth.v2` beside `v1`. `v1` is served
   for at least one minor release after `v2` is announced in `CHANGELOG.md`.
-- Pin core to an auth release tag. Regenerate stubs from that tag's `proto/`
-  and run the drift check (ECO-031).
+- Pin core to an auth release tag: `github.com/maintainerd/maintainerd-auth/api`
+  at the matching `api/vX.Y.Z` (section 2), or the buf git input at `vX.Y.Z`.
+  The module follows auth's version; only additive changes reach it within
+  `v1`. CI regenerates the stubs on every PR and fails if the committed code
+  drifts from `proto/` (`make proto-check`).
 - Token claims follow [integration.md §5](../integration.md#5-verify-tokens-in-your-api).
   Auth mints `tenant_id` and `permissions`, never `tenant`, `tenant_slug` or
   `permissions_by_service` (ECO-008).
@@ -384,7 +399,7 @@ instead:
 | Secret-based service token | `sdk.ClientCredentials(sdk.ClientCredentialsConfig{…})` | `clientCredentials({…})` |
 | Verify tokens core receives (agents, console) | `auth.NewVerifier(ctx, jwksURL, issuer, audience)` with `ExpectedTenant`; `authz.Resolve` for the HTTP/gRPC guard | `new TokenVerifier({jwksUri, issuer, audience, expectedTenant})` |
 | Introspect or revoke over HTTP | `auth.Introspect`, `auth.Revoke` (secret-based clients) | `introspect`, `revoke` |
-| PDP, policy bundle, control RPCs | **none** (ECO-041): use generated stubs | **none** (ECO-041) |
+| PDP, policy bundle, control RPCs | **none** (ECO-041): use the `authv1` stubs from `github.com/maintainerd/maintainerd-auth/api` (section 2) | **none** (ECO-041) |
 
 The Go module path does not resolve outside the maintainerd workspace yet
 (ECO-023).

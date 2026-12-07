@@ -26,8 +26,18 @@ const FULL = __ENV.SCENARIO === 'full';
 
 const form = { headers: { 'Content-Type': 'application/x-www-form-urlencoded' } };
 
+// Case 2: one single-VU scenario per refresh chain, so chains run concurrently
+// and no two VUs ever hold the same token. (__VU is numbered across every
+// scenario, so mapping chains by __VU let two VUs share one chain: the second
+// use was a genuine reuse, and the server revoked the family.)
+const refreshScenarios = Object.fromEntries((REFRESH_TOKENS.length ? REFRESH_TOKENS : ['']).map((_, i) => [
+  `refresh_rotation_${i}`,
+  { executor: 'per-vu-iterations', exec: 'refreshRotation', vus: 1, iterations: FULL ? 50 : 5, startTime: '5s', env: { CHAIN: String(i) } },
+]));
+
 export const options = {
   scenarios: {
+    ...refreshScenarios,
     // Smoke: 5 rps. One client may get 600 tokens a minute (router.go
     // OAuthTokenRateLimitMiddleware), and each request verifies a bcrypt-12
     // client secret (~300 ms of CPU); see the TST-026 Fix 2026-12-07 findings.
@@ -38,13 +48,6 @@ export const options = {
       timeUnit: '1s',
       duration: FULL ? '5m' : '1m',
       preAllocatedVUs: FULL ? 200 : 20,
-    },
-    refresh_rotation: {
-      executor: 'per-vu-iterations',
-      exec: 'refreshRotation',
-      vus: Math.max(REFRESH_TOKENS.length, 1),
-      iterations: FULL ? 50 : 5,
-      startTime: '5s',
     },
     metadata: {
       executor: 'constant-arrival-rate',
@@ -98,11 +101,10 @@ export function clientCredentials() {
 
 // Case 2: each VU walks its own refresh chain; a race-induced reuse detection
 // would surface as invalid_grant on a credential the VU just received.
-const chains = {};
+let chain = '';
 export function refreshRotation() {
   if (!SPA_ID || REFRESH_TOKENS.length === 0) return;
-  const vu = __VU - 1;
-  const current = chains[vu] || REFRESH_TOKENS[vu % REFRESH_TOKENS.length];
+  const current = chain || REFRESH_TOKENS[Number(__ENV.CHAIN)];
   const res = http.post(`${BASE}/api/v1/oauth/token`,
     { grant_type: 'refresh_token', refresh_token: current, client_id: SPA_ID },
     from({ ...form, tags: { name: 'refresh' } }));
@@ -110,7 +112,7 @@ export function refreshRotation() {
     'refresh 200': (r) => r.status === 200,
     'refresh rotates': (r) => r.status === 200 && r.json('refresh_token') && r.json('refresh_token') !== current,
   }, { name: 'refresh' });
-  if (ok) chains[vu] = res.json('refresh_token');
+  if (ok) chain = res.json('refresh_token');
 }
 
 // Case 4: discovery and JWKS are cheap and cacheable.

@@ -198,7 +198,7 @@ action on the narrowest resource shown. Ask for nothing else.
 |---|---|---|
 | Create a customer tenant | `TenantService/CreateTenant{name, display_name, description}` | `tenant:create` → `mrn:auth:*::tenant/*` |
 | Read a tenant | `TenantService/GetTenant{tenant_id}`, `ListTenants` | `tenant:read` → `mrn:auth:<slug>::tenant/<uuid>` |
-| Give the tenant its first owner | none on gRPC **(gap)** ECO-038. Until then the platform operator invites the owner from the console (`POST /tenants/{uuid}/members/invites`) | — |
+| Give the tenant its first owner | `TenantService/InviteTenantOwner{tenant_id, email}`: emails the invite; the invitee registers in that tenant and becomes its owner with `super-admin`. Refused (`AlreadyExists`) once the tenant has an owner, and for the root tenant (ECO-038) | `tenant:owner:invite` → `mrn:auth:*::tenant/*` |
 | Tenant rate limit and maintenance | `TenantSettingService/GetRateLimitConfig`, `UpdateRateLimitConfig`, `GetMaintenanceConfig`, `UpdateMaintenanceConfig` | `tenant-setting:read` / `tenant-setting:update` → the tenant |
 | Register a first-party app | `ServiceService/CreateService{tenant_id, name}` → `APIService/CreateAPI{tenant_id, service_id, name, identifier}` → `PermissionService/CreatePermission{tenant_id, api_id, name}` per permission | `service:create`, `api:create`, `permission:create` → `mrn:auth:<slug>::*` |
 | The app backend's own machine policy | `PolicyService/CreatePolicy{document}` → `ServiceService/AssignServicePolicy` | `policy:create`, `service:policy:assign` |
@@ -248,7 +248,7 @@ for a root tenant named `maintainerd`:
   "version": "v1",
   "statement": [
     { "sid": "tenants", "effect": "allow",
-      "action": ["tenant:create", "tenant:read", "tenant-setting:read", "tenant-setting:update"],
+      "action": ["tenant:create", "tenant:read", "tenant:owner:invite", "tenant-setting:read", "tenant-setting:update"],
       "resource": ["mrn:auth:*::tenant/*", "/maintainerd.auth.v1.*"] },
     { "sid": "first-party-apps", "effect": "allow",
       "action": ["service:create", "service:read", "service:policy:assign", "api:create", "api:read",

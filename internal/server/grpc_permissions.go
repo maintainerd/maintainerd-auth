@@ -36,6 +36,9 @@ var grpcServicePermissions = map[string]string{
 	grpcMethod(authv1.TenantService_ServiceDesc.ServiceName, "AddTenantMember"):        "tenant:update",
 	grpcMethod(authv1.TenantService_ServiceDesc.ServiceName, "UpdateTenantMemberRole"): "tenant:update",
 	grpcMethod(authv1.TenantService_ServiceDesc.ServiceName, "RemoveTenantMember"):     "tenant:update",
+	// The owner invite has its own action, so granting it to core gives no
+	// tenant:update (ECO-038).
+	grpcMethod(authv1.TenantService_ServiceDesc.ServiceName, "InviteTenantOwner"): "tenant:owner:invite",
 
 	grpcMethod(authv1.ServiceService_ServiceDesc.ServiceName, "GetMyPolicyBundle"):   "",
 	grpcMethod(authv1.ServiceService_ServiceDesc.ServiceName, "ListServices"):        "service:read",
@@ -185,6 +188,8 @@ var grpcDelegatedStepUpMethods = map[string]struct{}{
 	// With role=owner it grants tenant-wide super-admin.
 	grpcMethod(authv1.TenantService_ServiceDesc.ServiceName, "AddTenantMember"):    {},
 	grpcMethod(authv1.TenantService_ServiceDesc.ServiceName, "RemoveTenantMember"): {},
+	// The invitee becomes the owner (tenant-wide super-admin).
+	grpcMethod(authv1.TenantService_ServiceDesc.ServiceName, "InviteTenantOwner"): {},
 	// Maintenance can lock the tenant out; the rate limit can disarm throttling.
 	grpcMethod(authv1.TenantSettingService_ServiceDesc.ServiceName, "UpdateRateLimitConfig"):   {},
 	grpcMethod(authv1.TenantSettingService_ServiceDesc.ServiceName, "UpdateMaintenanceConfig"): {},

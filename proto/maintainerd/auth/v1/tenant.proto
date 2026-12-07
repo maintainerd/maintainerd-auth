@@ -19,6 +19,9 @@ service TenantService {
   rpc AddTenantMember(AddTenantMemberRequest) returns (AddTenantMemberResponse);
   rpc UpdateTenantMemberRole(UpdateTenantMemberRoleRequest) returns (UpdateTenantMemberRoleResponse);
   rpc RemoveTenantMember(RemoveTenantMemberRequest) returns (RemoveTenantMemberResponse);
+  // InviteTenantOwner emails the invitation that makes a tenant's first owner
+  // (ECO-038). Root tenant principals only; refused when the tenant has an owner.
+  rpc InviteTenantOwner(InviteTenantOwnerRequest) returns (InviteTenantOwnerResponse);
 }
 
 service TenantSettingService {
@@ -252,4 +255,16 @@ message UpdateMaintenanceConfigRequest {
 
 message UpdateMaintenanceConfigResponse {
   google.protobuf.Struct config = 1;
+}
+
+// InviteTenantOwnerRequest names the tenant and the mailbox of its future
+// owner. The invitee proves control of the mailbox, registers an account in
+// that tenant and becomes its owner with the super-admin role.
+message InviteTenantOwnerRequest {
+  string tenant_id = 1;
+  string email = 2;
+}
+
+message InviteTenantOwnerResponse {
+  string invite_id = 1;
 }

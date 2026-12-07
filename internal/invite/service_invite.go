@@ -145,6 +145,11 @@ func (s *inviteService) send(
 
 	var invite *Invite
 	var clientIdentifier string
+	// 0 is a service principal (ECO-038): there is no user to name.
+	var invitedBy *int64
+	if userID != 0 {
+		invitedBy = &userID
+	}
 	// The raw token never reaches the database — it is held here only to build the
 	// signed link that goes into the invite email.
 	var inviteToken string
@@ -180,7 +185,7 @@ func (s *inviteService) send(
 			ClientID:        identityClient.ClientID,
 			InvitedEmail:    email,
 			MemberRole:      memberRole,
-			InvitedByUserID: &userID,
+			InvitedByUserID: invitedBy,
 			InviteTokenHash: hashInviteToken(inviteToken),
 			Status:          shared.StatusPending,
 			ExpiresAt:       expiresAt,

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 	"time"
 
@@ -62,15 +63,11 @@ func (s *loginService) Logout(ctx context.Context, accessToken string) error {
 		return nil
 	}
 
-	if err := s.denylistLogoutJTI(ctx, claims); err != nil {
+	if err := s.revokeLogoutAccessToken(ctx, claims); err != nil {
 		span.RecordError(err)
-		span.SetStatus(codes.Error, "access token denylist failed")
+		span.SetStatus(codes.Error, "access token revocation failed")
 		return err
 	}
-
-	// Persist the JTI to the DB revocation store for RFC 7009 compliance.
-	// Best-effort: a failure here does not block logout (Redis denylist already guards re-use).
-	s.revokeLogoutJTI(ctx, claims)
 
 	sub, ok := claims["sub"].(string)
 	if !ok || sub == "" {
@@ -136,6 +133,24 @@ func (s *loginService) Logout(ctx context.Context, accessToken string) error {
 	return nil
 }
 
+// revokeLogoutAccessToken revokes the logged-out access token in Postgres, the
+// record the JTI checker trusts, and in the Redis denylist, its fast path
+// (PLT-034). A Redis-only revocation came back to life after a Redis flush, so
+// logout fails when Postgres cannot record it; a Redis error alone does not
+// fail it once Postgres holds the row.
+func (s *loginService) revokeLogoutAccessToken(ctx context.Context, claims jwtlib.MapClaims) error {
+	denyErr := s.denylistLogoutJTI(ctx, claims)
+	recorded, err := s.revokeLogoutJTI(ctx, claims)
+	if err != nil {
+		return err
+	}
+	if recorded && denyErr != nil {
+		slog.WarnContext(ctx, "logout: jti denylist write failed; the revocation is held in Postgres", "error", denyErr)
+		return nil
+	}
+	return denyErr
+}
+
 func (s *loginService) denylistLogoutJTI(ctx context.Context, claims jwtlib.MapClaims) error {
 	if s.jtiDenylist == nil {
 		return nil
@@ -196,29 +211,33 @@ func jwtClaimExpiry(expClaim any) time.Time {
 	return time.Unix(expUnix, 0)
 }
 
-func (s *loginService) revokeLogoutJTI(ctx context.Context, claims jwtlib.MapClaims) {
+// revokeLogoutJTI records the access token's revocation in Postgres. It
+// reports false, and records nothing, when there is nothing to record: no
+// revoker, no jti or exp, or a tenant claim that does not resolve.
+func (s *loginService) revokeLogoutJTI(ctx context.Context, claims jwtlib.MapClaims) (bool, error) {
 	if s.tokenRevoker == nil {
-		return
+		return false, nil
 	}
 	jti, _ := claims["jti"].(string)
 	if strings.TrimSpace(jti) == "" {
-		return
+		return false, nil
 	}
 	expiresAt := jwtClaimExpiry(claims["exp"])
 	if expiresAt.IsZero() {
-		return
+		return false, nil
 	}
 	// The DB revocation row is tenant-scoped and FK-constrained to tenants, so it
 	// needs the token's REAL tenant — not 0, which violated the foreign key on
 	// every logout (SQLSTATE 23503). The tenant_id claim carries the tenant's
-	// opaque UUID (RFC 9068 least-disclosure); resolve it to the internal PK. If
-	// it can't resolve, skip the DB record — the Redis denylist (denylistLogoutJTI)
-	// already guards token reuse, so this stays best-effort rather than writing an
-	// invalid row.
+	// opaque UUID (RFC 9068 least-disclosure); resolve it to the internal PK.
 	tenantUUID, _ := claims["tenant_id"].(string)
 	tenantID := shared.TenantIDByUUIDString(ctx, tenantUUID)
 	if tenantID == 0 {
-		return
+		slog.WarnContext(ctx, "logout: token tenant does not resolve; the revocation is held in Redis only")
+		return false, nil
 	}
-	_ = s.tokenRevoker.Revoke(ctx, tenantID, jti, "access_token", "logout", expiresAt, nil, nil)
+	if err := s.tokenRevoker.Revoke(ctx, tenantID, jti, "access_token", "logout", expiresAt, nil, nil); err != nil {
+		return false, err
+	}
+	return true, nil
 }

@@ -7,8 +7,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	authv1 "github.com/maintainerd/maintainerd-auth/api/gen/maintainerd/auth/v1"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
-	authv1 "github.com/maintainerd/maintainerd-auth/internal/platform/gen/go/maintainerd/auth"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	tenantpkg "github.com/maintainerd/maintainerd-auth/internal/tenant"

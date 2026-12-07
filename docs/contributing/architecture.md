@@ -598,7 +598,6 @@ All cross-cutting infrastructure lives under `internal/platform/`. Domains impor
 | `platform/database` | DB setup, pool tuning, and the generic base repository |
 | `platform/dpop` | OAuth DPoP proof validation (RFC 9449) |
 | `platform/email` | SMTP email delivery (see note below) |
-| `platform/gen` | Generated code (protobuf → `platform/gen/go/...`) |
 | `platform/geoip` | IP geolocation lookups |
 | `platform/jsonutil` | JSON helpers |
 | `platform/jwt` | JWT signing/verification, JWK set, the token issuer (`APP_PUBLIC_HOSTNAME`) |
@@ -655,7 +654,9 @@ Registered control-plane services include `SetupService`, `TenantService`/`Tenan
 the IAM services (`ServiceService`, `APIService`, `PermissionService`, `PolicyService`,
 `RoleService`, `AuthorizationService`), `ClientService`, `UserService`/`UserProfileService`,
 `WorkloadIdentityFederationService`, and `OAuthIntrospectionService`. Proto definitions live in
-`proto/`; generated Go lands in `internal/platform/gen/go/` (never hand-edited). See the
+`proto/`; generated Go lands in the nested module `api/` (`api/gen/maintainerd/auth/v1`, never
+hand-edited; `make proto` regenerates it and `make proto-check` fails on drift), which other
+repos import (ECO-040). See the
 [gRPC control plane](../features/grpc.md) doc for the full surface.
 
 ---

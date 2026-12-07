@@ -1,4 +1,6 @@
 version: v2
+# Published as a buf module by git input (ECO-040):
+#   https://github.com/maintainerd/maintainerd-auth.git#tag=<vX.Y.Z>,subdir=proto
 modules:
   - path: .
 lint:
@@ -7,3 +9,8 @@ lint:
 breaking:
   use:
     - PACKAGE
+  except:
+    # go_package is the Go module's import path, not the wire or JSON
+    # contract. ECO-040 moved it out of internal/ once; tests/arch
+    # TestProtoGoPackageIsPublished pins it to the published module instead.
+    - FILE_SAME_GO_PACKAGE

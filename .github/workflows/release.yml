@@ -169,3 +169,31 @@ jobs:
             sbom.spdx.json.pem
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # The generated stubs are the nested Go module github.com/maintainerd/maintainerd-auth/api,
+  # which Go versions by tags prefixed with its directory (ECO-040). Tag api/vX.Y.Z
+  # on the same commit so `go get .../api@vX.Y.Z` follows each auth release.
+  tag-api-module:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write        # push the api/vX.Y.Z tag
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Tag api/${{ github.ref_name }}
+        env:
+          TAG: api/${{ github.ref_name }}
+        run: |
+          existing=$(git rev-parse -q --verify "refs/tags/${TAG}^{commit}" || true)
+          if [ "$existing" = "$GITHUB_SHA" ]; then
+            echo "${TAG} already points at ${GITHUB_SHA}"
+          elif [ -n "$existing" ]; then
+            # The Go checksum database pins a module version forever, so a moved
+            # auth tag (the moving v0.1.0 pre-release) cannot move api/ with it.
+            echo "::warning::${TAG} already exists at ${existing}; module versions are immutable, so it was not moved. Cut a new version to publish these stubs."
+          else
+            git tag "$TAG" "$GITHUB_SHA"
+            git push origin "refs/tags/${TAG}"
+          fi

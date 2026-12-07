@@ -1,10 +1,14 @@
 APP_NAME := auth
 MAIN := cmd/server/main.go
 PROTO_SRC := proto
-PROTO_OUT := internal/platform/gen/go
+PROTO_OUT := api/gen
+# Codegen plugin versions; `make proto-check` fails if the committed stubs drift.
+BUF_VERSION := v1.59.0
+PROTOC_GEN_GO_VERSION := v1.36.12
+PROTOC_GEN_GO_GRPC_VERSION := v1.6.2
 PROTO_BREAKING_AGAINST ?= ../.git\#branch=origin/main,subdir=proto
 
-.PHONY: run build clean proto proto-lint proto-breaking proto-clean tidy test test-cover test-race test-integration test-e2e fuzz-smoke mutation mutation-operators vet staticcheck lint setup-hooks licenses test-load-plans conformance
+.PHONY: run build clean proto proto-tools proto-check api-smoke proto-lint proto-breaking proto-clean tidy test test-cover test-race test-integration test-e2e fuzz-smoke mutation mutation-operators vet staticcheck lint setup-hooks licenses test-load-plans conformance
 
 # Run the main application
 run:
@@ -23,6 +27,22 @@ proto:
 	@echo "Generating Go gRPC code from proto files..."
 	@mkdir -p $(PROTO_OUT)
 	cd $(PROTO_SRC) && buf generate --template buf.gen.yaml .
+
+proto-tools:
+	go install github.com/bufbuild/buf/cmd/buf@$(BUF_VERSION)
+	go install google.golang.org/protobuf/cmd/protoc-gen-go@$(PROTOC_GEN_GO_VERSION)
+	go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@$(PROTOC_GEN_GO_GRPC_VERSION)
+
+# Regenerate and fail if the committed stubs in api/ differ (ECO-040).
+proto-check: proto
+	git diff --exit-code --stat -- $(PROTO_OUT)
+	@test -z "$$(git ls-files --others --exclude-standard -- $(PROTO_OUT))" || { echo "untracked generated files:"; git ls-files --others --exclude-standard -- $(PROTO_OUT); exit 1; }
+	cd api && go vet ./...
+
+# Build a SetupServiceClient from a scratch module outside this one, the way
+# core consumes the stubs (ECO-040). API_SMOKE_VERSION=api/vX.Y.Z checks a tag.
+api-smoke:
+	./scripts/api-smoke.sh $(API_SMOKE_VERSION)
 
 proto-lint:
 	cd $(PROTO_SRC) && buf lint .

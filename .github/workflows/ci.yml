@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   # ─────────────────────────────────────────────────────────────────────────────
-  # Proto — buf lint + breaking checks
+  # Proto — buf lint + breaking checks, stub drift, importable api module
   # ─────────────────────────────────────────────────────────────────────────────
   proto:
     name: Proto
@@ -29,14 +29,23 @@ jobs:
           go-version-file: go.mod
           cache: true
 
-      - name: Install buf
-        run: go install github.com/bufbuild/buf/cmd/buf@v1.59.0
+      - name: Install buf and the codegen plugins
+        run: make proto-tools
 
       - name: Lint proto contracts
         run: make proto-lint
 
       - name: Check proto breaking changes
         run: make proto-breaking
+
+      # The committed stubs in api/ must equal what the pinned plugins
+      # generate from proto/ (ECO-040).
+      - name: Check generated stubs are up to date
+        run: make proto-check
+
+      # A scratch module outside this repo must import the stubs (ECO-040).
+      - name: Smoke-test the api module from an outside module
+        run: make api-smoke
 
   # ─────────────────────────────────────────────────────────────────────────────
   # Test — unit tests with race detector + coverage
@@ -88,11 +97,9 @@ jobs:
           # relative no-regression check.
           COVERAGE_MIN: "68"
         run: |
-          # Exclude generated protobuf code — same exclusion policy as gosec.
-          # internal/platform/gen contains ~12k statements of codegen that are
-          # never directly unit-tested; including them collapses the metric.
-          grep -v 'internal/platform/gen/' coverage.out > coverage_filtered.out
-          total=$(go tool cover -func=coverage_filtered.out | awk '/^total:/ {print substr($3, 1, length($3)-1)}')
+          # Generated protobuf code lives in the nested api module (ECO-040),
+          # outside ./..., so it is not in this profile.
+          total=$(go tool cover -func=coverage.out | awk '/^total:/ {print substr($3, 1, length($3)-1)}')
           echo "Total coverage (excl. generated): ${total}% (floor: ${COVERAGE_MIN}%)"
           awk "BEGIN{ exit !(${total} >= ${COVERAGE_MIN}) }" || {
             echo "::error::coverage ${total}% is below the ${COVERAGE_MIN}% floor";
@@ -274,7 +281,7 @@ jobs:
           # No rule is excluded globally (TST-024 case 9): each G101 (constant
           # names) and G115 (bounded int conversions) false positive carries a
           # per-site `#nosec <rule> -- <reason>`, so a new real one still fails.
-          gosec -exclude-dir=internal/platform/gen ./...
+          gosec ./...
 
   # ─────────────────────────────────────────────────────────────────────────────
   # Mutation, changed lines only (TST-020 case 5). Advisory: it never blocks

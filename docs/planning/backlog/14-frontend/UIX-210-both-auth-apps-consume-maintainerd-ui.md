@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (both apps consume `@maintainerd/maintainerd-ui` 0.2.0 with no local copies left; left: identity's `data-identity-theme` brand fork, because 0.2.0 scopes every brand rule to `data-console-theme` — see the second Fix 2026-12-06) |
+| Status | ✅ Done (both apps on `@maintainerd/maintainerd-ui` 0.3.0 under the one `data-md-theme` scope; identity's `data-identity-theme` fork is gone — see the third Fix 2026-12-06) |
 | Type | Design change |
 | Severity | Medium |
 | Confidence | Confirmed (diffed) |
@@ -139,3 +139,30 @@ Both apps are on `@maintainerd/maintainerd-ui` **0.2.0** (exact, like 0.1.0; bot
 Then `identity/utils/branding.ts` sets the neutral attribute and `index.css` drops the fork. The acceptance row "one theme-scope attribute is used by both apps" stays open until then.
 
 **Checks (both apps):** `npm ci`, `npx tsc -b --noEmit`, `npm run lint` (eslint + knip, no unused files), `npm run test:cov` (console 1469 tests, identity 483; thresholds unchanged and met), `npm run test:a11y`, `npm run build`; `web/e2e` Playwright 20/20 against local Postgres 16 and Redis 7.
+
+## Fix 2026-12-06
+Both apps, and the shared `web/platform` package (dev and peer dependency), are on `@maintainerd/maintainerd-ui` **0.3.0**, pinned exactly; `web/package-lock.json` (the single workspace lockfile since ARC-017) is updated. 0.3.0 adds the neutral scope `data-md-theme="active"`, the opt-in `data-md-theme-variant="derived"`, and brand rules for identity's shell and card surfaces. `data-console-theme` is deprecated and goes in 0.4.0.
+
+**Console**
+- `lib/branding/consoleTheme.ts`: `THEME_ATTRIBUTE = "data-md-theme"`. The console does not set the variant.
+- `consoleTheme.test.ts` asserts `data-md-theme`; `styles/README.md` names the new scope and the deprecation.
+
+**Identity**
+- `src/index.css` imports `@maintainerd/maintainerd-ui/styles.css` in place of the six separate layers (`tw-animate-css`, `tokens/*` ×3, `base/*` ×2, `toast.css`), so the `brand/` layer now ships to identity. The `@source` lines, the tenant typeface rule, the `.auth-*` art and the unscoped autofill rule stay.
+- The `html[data-identity-theme="active"]` fork (99 rules, ~500 lines) is deleted except the five panel rules that read identity's own `--auth-*` variables: `.auth-page-background`, `.auth-form-panel`/`.auth-full-page-panel`, `.auth-split-brand-panel`, `.auth-progress-panel`, `.auth-security-panel`. Those are re-scoped to `html[data-md-theme="active"]` with the same specificity.
+- `src/utils/branding.ts` sets `data-md-theme="active"` and `data-md-theme-variant="derived"` where it set `data-identity-theme`. It removes both in the no-metadata branch, and both restore closures put back each attribute's previous value. `data-identity-theme` is no longer set anywhere.
+- `branding.test.ts`: the mapping test asserts both attributes on apply and their absence after cleanup. New: `restores the previous theme scope attributes during cleanup (UIX-210)` and `drops the theme scope without metadata and restores it on cleanup (UIX-210)`.
+- The direct `tw-animate-css` devDependency is removed. Identity no longer imports it; `styles.css` does, and the package depends on it (as in the console since 0.1.0).
+
+**Rendering parity.** A throwaway Playwright check, not committed, ran against the real stack (`web/e2e` setup, Postgres 16, Redis 7). It loaded each page once with this branch's build and once with `main`'s build of the same app; `main`'s `index.html` and `/assets/*` were served through `page.route`. For each page it compared full-page screenshots pixel by pixel and the computed style of every element under `body` (28 properties), in light and in dark (`.dark` on `<html>`).
+- Identity, seeded tenant branding: `/login`, `/register`, `/forgot-password` and `/account/{profile,security,mfa,sessions,devices,identities,settings,data,delete}`. 0 style differences and 0 differing pixels.
+- Identity, with the bootstrap's `branding.metadata` replaced by `{}` (every fallback) and by a partial set (three colours, a listing item and a primary-button radius), on the three unauthenticated pages and seven account pages: 0 style differences. The only differing pixels were 12 in one dark sessions view, which had no style difference (a relative timestamp).
+- Console: `/`, `/dashboard`, `/users`, `/roles`, `/clients` and `/roles/create`. 0 style differences except the widths of five dashboard activity-list spans, and differing pixels on `/dashboard` and `/users`. Cropped screenshots show these are relative timestamps ("2 seconds ago" vs "1 second ago").
+
+**Bundle (CSS, raw / gzip).** Identity 150,889 → 184,048 B / 21,935 → 24,599 B: the `brand/` layer ships now, replacing the deleted fork. Console 154,817 → 172,905 B / 23,546 → 24,522 B: the 0.3.0 brand layer's `:is()` scope, identity selectors and derived rules.
+
+**Acceptance criteria:** all five are met. One theme-scope attribute (`data-md-theme`) is now used by both apps. Neither app declares palette tokens or brand `[data-slot]` rules of its own. The parity check above covers the no-visual-change row. The other two rows were met by the earlier passes.
+
+**Not in this ticket:** `BrandLockup` is still app-local in both apps, with different props. The `maintainerd/web/console` and `maintainerd-secret/web/console` follow-ups (step 7) belong to those repos. Before 0.4.0 removes `data-console-theme`, nothing here has to change.
+
+**Checks (console, identity, platform):** `npm ci`, `npx tsc -b --noEmit`, `npm run lint` (eslint + knip), `npm run test:cov` (console 1446 tests, identity 592, platform 66; thresholds unchanged and met), `npm run test:a11y`, `npm run build`; `web/e2e` Playwright 20/20 against local Postgres 16 and Redis 7.

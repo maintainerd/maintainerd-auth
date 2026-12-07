@@ -1,0 +1,3 @@
+# Per-run CA, keys, admin token and seed output (gen-secrets.sh, seed.py).
+.run/
+__pycache__/

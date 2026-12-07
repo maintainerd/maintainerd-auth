@@ -1,0 +1,160 @@
+name: Nightly DAST and load
+
+# ZAP (TST-024 cases 1-2) and the k6/ghz load smoke (TST-026 cases 3, 5, 6, 9)
+# against a full stack started inside the job: the release image built from
+# this commit, in production mode behind a TLS edge, on Postgres 17 (TLS) and
+# Redis 7, seeded through its real API with generated credentials
+# (tests/load/stack). No deployed environment is involved. The two jobs run on
+# separate runners so the active scan never skews the latency numbers.
+#
+# A regression on main (a new High/Medium ZAP alert, or a load step that
+# passed in the previous run) opens or comments on a GitHub issue, as the
+# conformance nightly does (TST-016 case 9).
+
+on:
+  schedule:
+    - cron: "41 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  AUTH_IMAGE: maintainerd-auth:ci
+  WORKFLOW_FILE: dast.yml
+
+jobs:
+  # ─────────────────────────────────────────────────────────────────────────────
+  # ZAP: baseline (spider + passive) of the console and identity origins, then
+  # an API scan (passive + active) of every origin docs/openapi.yaml lists, with
+  # the seeded admin's acr=2 bearer on every request. .zap/gate.py fails the job
+  # on any High or Medium alert that .zap/rules.tsv does not IGNORE with a reason.
+  # ─────────────────────────────────────────────────────────────────────────────
+  zap:
+    name: ZAP (baseline + API scan)
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      actions: read # gh run download of the previous night's findings
+      issues: write # the regression issue
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Build the release image
+        run: docker build -t "$AUTH_IMAGE" .
+
+      - name: Start and seed the stack
+        run: tests/load/stack/up.sh
+
+      - name: Scan
+        run: .zap/scan.sh
+
+      - name: Gate result in the job summary
+        if: always()
+        run: cat tests/load/stack/.run/zap/findings.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
+
+      - name: Collect the stack logs
+        if: always()
+        run: docker compose -f tests/load/stack/compose.yml logs --no-color auth edge > tests/load/stack/.run/zap/stack.log 2>&1 || true
+
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: zap-reports
+          path: |
+            tests/load/stack/.run/zap/*.html
+            tests/load/stack/.run/zap/*.json
+            tests/load/stack/.run/zap/*.md
+            tests/load/stack/.run/zap/stack.log
+          retention-days: 30
+          if-no-files-found: warn
+
+      # Only main's own history is a baseline; a dispatch on a branch compares nothing.
+      - name: Open or update an issue on a regression
+        if: always() && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          [ -f tests/load/stack/.run/zap/findings.json ] || { echo "the scan produced no findings.json; see the Scan step"; exit 0; }
+          tests/load/stack/report-regression.sh "Nightly ZAP regression" zap-reports tests/load/stack/.run/zap \
+            python3 -I .zap/regressions.py
+
+      - name: Stop the stack
+        if: always()
+        run: docker compose -f tests/load/stack/compose.yml down -v || true
+
+  # ─────────────────────────────────────────────────────────────────────────────
+  # Load smoke: auth_load.js, oauth_load.js and oauth_code_introspect_load.js
+  # (100k JTI denylist entries) under k6, then the gRPC PDP benchmark under ghz.
+  # Every check requires its exact status, http_req_failed counts anything else
+  # (a 401 is never a success), and a crossed p95 / error-rate threshold fails.
+  # ─────────────────────────────────────────────────────────────────────────────
+  load:
+    name: Load smoke (k6 + ghz)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      actions: read # gh run download of the previous night's summary
+      issues: write # the regression issue
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install ghz and grpcurl (checksum-pinned)
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin" && cd "$RUNNER_TEMP"
+          curl -fsSLo ghz.tgz https://github.com/bojand/ghz/releases/download/v0.121.0/ghz-linux-x86_64.tar.gz
+          curl -fsSLo grpcurl.tgz https://github.com/fullstorydev/grpcurl/releases/download/v1.9.3/grpcurl_1.9.3_linux_x86_64.tar.gz
+          sha256sum -c <<'SUMS'
+          9ae3b93f2c46dac9136e29e81b4a1de8d4e56f092a6fe46884a25c9c83cb2324  ghz.tgz
+          a926b62a85787ccf73ef8736b3ae554f1242e39d92bb8767a79d6dd23b11d1d5  grpcurl.tgz
+          SUMS
+          tar -xzf ghz.tgz -C bin ghz && tar -xzf grpcurl.tgz -C bin grpcurl
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
+      - name: Build the release image
+        run: docker build -t "$AUTH_IMAGE" .
+
+      - name: Start and seed the stack
+        run: tests/load/stack/up.sh
+
+      - name: Run the smoke
+        run: tests/load/stack/smoke.sh
+
+      - name: Result in the job summary
+        if: always()
+        run: cat tests/load/stack/.run/results/summary.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
+
+      - name: Collect the stack logs
+        if: always()
+        run: docker compose -f tests/load/stack/compose.yml logs --no-color auth edge > tests/load/stack/.run/results/stack.log 2>&1 || true
+
+      - name: Upload the summary
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: k6-summary
+          path: tests/load/stack/.run/results/
+          retention-days: 30
+          if-no-files-found: warn
+
+      - name: Open or update an issue on a regression
+        if: always() && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          [ -f tests/load/stack/.run/results/summary.md ] || { echo "the smoke did not run; see the earlier steps"; exit 0; }
+          tests/load/stack/report-regression.sh "Nightly load smoke regression" k6-summary tests/load/stack/.run/results \
+            python3 -I tests/load/stack/regressions.py
+
+      - name: Stop the stack
+        if: always()
+        run: docker compose -f tests/load/stack/compose.yml down -v || true

@@ -136,6 +136,9 @@ func grpcAuditTarget(fullMethod string) (action string, resourceType string, mut
 		action, resourceType = "create", strings.TrimPrefix(name, "Ensure")
 	case strings.HasPrefix(name, "Complete"):
 		action, resourceType = "update", strings.TrimPrefix(name, "Complete")
+	// Invite* sends an invitation that grants a role on acceptance (ECO-038).
+	case strings.HasPrefix(name, "Invite"):
+		action, resourceType = "create", strings.TrimPrefix(name, "Invite")
 	default:
 		// Get/List/Introspect/Authorize and anything else non-mutating.
 		return "", "", false

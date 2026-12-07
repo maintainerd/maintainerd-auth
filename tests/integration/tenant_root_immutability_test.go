@@ -261,6 +261,9 @@ func TestRootTenant_EveryMutationPathRefusesIt(t *testing.T) {
 				return ignore(th.UpdateTenantMemberRole(ctx, &authv1.UpdateTenantMemberRoleRequest{TenantId: id, TenantMemberId: ownerMember, Role: shared.TenantRoleMember}))
 			}, true},
 		},
+		"TenantService/InviteTenantOwner": {{"invite a second owner", func() error {
+			return ignore(th.InviteTenantOwner(ctx, &authv1.InviteTenantOwnerRequest{TenantId: id, Email: "owner2@integration.test"}))
+		}, true}},
 		"TenantService/RemoveTenantMember": {{"remove the owner", func() error {
 			return ignore(th.RemoveTenantMember(ctx, &authv1.RemoveTenantMemberRequest{TenantId: id, TenantMemberId: ownerMember}))
 		}, true}},

@@ -45,6 +45,9 @@ const ControlRPCSurface = "/maintainerd.auth.v1.*"
 var DefaultControlTenantActions = []string{
 	"tenant:create",
 	"tenant:read",
+	// Hand a new customer tenant to its owner (ECO-038): an emailed invite,
+	// refused once the tenant has an owner.
+	"tenant:owner:invite",
 	"tenant-setting:read",
 	"tenant-setting:update",
 }

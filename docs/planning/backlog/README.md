@@ -175,8 +175,8 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [11-testing](11-testing/README.md) | 10 | 8 | 9 | 2 | 29 | 22/29 | 0 |
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 5 | 7 | 6/7 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 12 | 7 | 22 | 22/22 | 0 |
-| [14-frontend](14-frontend/README.md) | 0 | 7 | 30 | 14 | 51 | 49/51 | 0 |
-| **Total** | **16** | **80** | **184** | **98** | **378** | **319/378** | **27** |
+| [14-frontend](14-frontend/README.md) | 0 | 7 | 30 | 14 | 51 | 50/51 | 0 |
+| **Total** | **16** | **80** | **184** | **98** | **378** | **320/378** | **27** |
 
 ### All tickets (most severe first)
 
@@ -486,7 +486,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [UIX-204](14-frontend/UIX-204-identity-contrast-color-picks-dark-text-on-brand-blue.md) | 14-frontend | 🟡 Medium | Bug | Identity's `contrastColor()` divides by the wrong constant and picks near-black text on the brand blue (3.45:1) | Confirmed |
 | ✅ Done | [UIX-205](14-frontend/UIX-205-one-dark-mode.md) | 14-frontend | 🟡 Medium | Design system | Two unrelated dark palettes, a `.dark` class nothing sets, and a seeded dark theme with white-on-blue buttons at 3.68:1 | Confirmed |
 | ✅ Done | [UIX-208](14-frontend/UIX-208-one-loading-language-owned-by-maintainerd-ui.md) | 14-frontend | 🟡 Medium | Design system | The two apps load like two products; define one four-tier loading language (boot, route, section, inline) owned by `@maintainerd/ui` | Confirmed |
-| 🟨 Partial | [UIX-210](14-frontend/UIX-210-both-auth-apps-consume-maintainerd-ui.md) | 14-frontend | 🟡 Medium | Design change | Neither auth app uses `@maintainerd/ui`; the console carries 24 primitive copies and the brand CSS, identity a forked 520-line brand layer, and five repos copy the token block | Confirmed |
+| ✅ Done | [UIX-210](14-frontend/UIX-210-both-auth-apps-consume-maintainerd-ui.md) | 14-frontend | 🟡 Medium | Design change | Neither auth app uses `@maintainerd/ui`; the console carries 24 primitive copies and the brand CSS, identity a forked 520-line brand layer, and five repos copy the token block | Confirmed |
 | 🟨 Partial | [ARC-018](10-architecture-consistency/ARC-018-dead-code-and-suppressed-unused-warnings.md) | 10-architecture-consistency | ⚪ Low | Tech debt | Dead code — 75 unreachable functions (excluding build-tagged webui) and 9 `lint:ignore U1000` suppressions, including an unwired OIDC back-channel logout sender | Confirmed |
 | 🟨 Partial | [ARC-019](10-architecture-consistency/ARC-019-file-role-naming-and-test-layout-drift.md) | 10-architecture-consistency | ⚪ Low | Consistency | File-role, naming and test-layout conventions drift package by package | Confirmed |
 | 🟨 Partial | [ARC-020](10-architecture-consistency/ARC-020-config-reads-and-magic-strings-deep-in-domain-code.md) | 10-architecture-consistency | ⚪ Low | Consistency | Configuration is read from globals and env deep inside domain code, and magic strings stand in for constants | Confirmed |

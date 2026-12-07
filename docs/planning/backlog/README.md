@@ -166,7 +166,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [02-oauth-oidc-flows](02-oauth-oidc-flows/README.md) | 2 | 7 | 13 | 10 | 32 | 32/32 | 6 |
 | [03-authn-mfa-sessions](03-authn-mfa-sessions/README.md) | 1 | 5 | 12 | 3 | 21 | 21/21 | 1 |
 | [04-tenancy-clients-setup](04-tenancy-clients-setup/README.md) | 0 | 5 | 13 | 8 | 26 | 26/26 | 0 |
-| [05-iam-pdp-grpc-federation](05-iam-pdp-grpc-federation/README.md) | 1 | 9 | 17 | 6 | 33 | 26/33 | 0 |
+| [05-iam-pdp-grpc-federation](05-iam-pdp-grpc-federation/README.md) | 1 | 9 | 17 | 6 | 33 | 27/33 | 0 |
 | [06-idp-users-privacy](06-idp-users-privacy/README.md) | 1 | 5 | 14 | 7 | 27 | 27/27 | 8 |
 | [07-platform-infra](07-platform-infra/README.md) | 0 | 3 | 18 | 15 | 36 | 30/36 | 2 |
 | [08-ecosystem-sdk-integration](08-ecosystem-sdk-integration/README.md) | 0 | 7 | 19 | 8 | 34 | 18/34 | 5 |
@@ -176,7 +176,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 5 | 7 | 6/7 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 12 | 7 | 22 | 22/22 | 0 |
 | [14-frontend](14-frontend/README.md) | 0 | 7 | 30 | 14 | 51 | 49/51 | 0 |
-| **Total** | **16** | **80** | **184** | **98** | **378** | **318/378** | **27** |
+| **Total** | **16** | **80** | **184** | **98** | **378** | **319/378** | **27** |
 
 ### All tickets (most severe first)
 
@@ -356,7 +356,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [IAM-019](05-iam-pdp-grpc-federation/IAM-019-on-behalf-of-claim-unreserved-and-unissuable.md) | 05-iam-pdp-grpc-federation | 🟡 Medium | Security | `on_behalf_of` grants a human actor on gRPC, but it is not a reserved claim and nothing legitimately issues it; only a WIF attribute mapping can write it | Confirmed |
 | ✅ Done | [IAM-020](05-iam-pdp-grpc-federation/IAM-020-wif-management-routes-not-step-up-gated.md) | 05-iam-pdp-grpc-federation | 🟡 Medium | Best practice | Creating, editing or deleting a workload-identity federation needs no step-up, though it issues a standing keyless credential for a client | Confirmed |
 | ✅ Done | [IAM-021](05-iam-pdp-grpc-federation/IAM-021-wif-minted-credential-has-no-service-principal.md) | 05-iam-pdp-grpc-federation | 🟡 Medium | Design change | A federated workload never becomes its service principal: WIF-minted credentials carry no `svc` or `permissions`, and the principal is derived differently per endpoint | Confirmed |
-| ⬜ Todo | [IAM-028](05-iam-pdp-grpc-federation/IAM-028-control-policy-is-unscoped-and-includes-destruction.md) | 05-iam-pdp-grpc-federation | 🟡 Medium | Security | Core's control policy is written with `Resource: ["*"]` over every `tenant:*` action, and RegisterControlService cannot express a narrower resource | Confirmed |
+| ✅ Done | [IAM-028](05-iam-pdp-grpc-federation/IAM-028-control-policy-is-unscoped-and-includes-destruction.md) | 05-iam-pdp-grpc-federation | 🟡 Medium | Security | Core's control policy is written with `Resource: ["*"]` over every `tenant:*` action, and RegisterControlService cannot express a narrower resource | Confirmed |
 | ⬜ Todo | [IAM-029](05-iam-pdp-grpc-federation/IAM-029-pdp-user-decisions-ignore-role-permissions.md) | 05-iam-pdp-grpc-federation | 🟡 Medium | Design change | The PDP judges a user only on policies attached to their roles, never on the role permissions their tokens carry, so "may this user do X" has two different answers | Confirmed |
 | ⬜ Todo | [IAM-032](05-iam-pdp-grpc-federation/IAM-032-iam-change-events-incomplete-and-not-subscribable-by-core.md) | 05-iam-pdp-grpc-federation | 🟡 Medium | Missing feature | Core cannot subscribe to IAM change events over its contract, and attaching or detaching a role policy emits no event at all | Confirmed |
 | ⬜ Todo | [IAM-033](05-iam-pdp-grpc-federation/IAM-033-core-cannot-suspend-a-tenant-for-billing.md) | 05-iam-pdp-grpc-federation | 🟡 Medium | Feature | Core cannot suspend or reactivate a tenant for billing; every `SetTenantStatus` needs a human operator with step-up | Confirmed |

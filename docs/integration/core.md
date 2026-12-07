@@ -81,7 +81,7 @@ Call in this order (the order `tests/integration/grpc_contract_test.go`
 |---|---|---|
 | 1 | `GetSetupStatus` | Resume from wherever a previous run stopped |
 | 2 | `CreateTenant{name, display_name}` | The root (system) tenant, created `pending` |
-| 3 | `RegisterControlService{name:"core", display_name, allowed_actions, policy_name}` | Creates core's service principal and its control policy. Send the minimum `allowed_actions` for your use cases (section 5). Empty means `DefaultControlActions` (`internal/setup/seeder/013_control_actions.go:34-50`), which is broader than core needs |
+| 3 | `RegisterControlService{name:"core", display_name, statements, policy_name}` | Creates core's service principal and its control policy. Send neither `statements` nor `allowed_actions` to get the default least-privilege policy (section 5, `seeder.DefaultControlPolicy`). To narrow it, send `statements`: every allow resource must be an `mrn:auth:` pattern, and denies may name `*`. `allowed_actions` is the legacy form and grants its actions on `*`; the two cannot be combined |
 | 4 | `EnsureResourceAPI{service_name, name, identifier, permissions[]}` | Core's own API, such as `https://core.<platform>/api` with `core:agent:gateway`, so agents can get tokens for core (ECO-005) |
 | 5 | `EnsureControlClient{name, service_name:"core", jwks or jwks_uri}` | Core's machine client, `private_key_jwt`. Store `oauth_client_id`. Leave `audience` empty: the control token must be minted without one (section 4) |
 | 6 | `EnsureRole{name, permission_names[], assign_to_user_id}` | Optional roles for core's operators |
@@ -92,7 +92,7 @@ Call in this order (the order `tests/integration/grpc_contract_test.go`
 ```sh
 grpcurl -cacert ca.pem -cert core.pem -key core-key.pem \
   -H "x-setup-token: $SETUP_BOOTSTRAP_TOKEN" \
-  -d '{"name":"core","display_name":"maintainerd core","allowed_actions":["tenant:create","tenant:read","service:create","api:create","permission:create","policy:create","service:policy:assign","client:create","client:api:create","client:api:permission:create","role:create","role:update","role:permission:create"]}' \
+  -d '{"name":"core","display_name":"maintainerd core"}' \
   auth.internal:50051 maintainerd.auth.v1.SetupService/RegisterControlService
 ```
 
@@ -194,7 +194,7 @@ action on the narrowest resource shown. Ask for nothing else.
 | Keyless workload | `WorkloadIdentityFederationService/CreateWorkloadIdentityFederation{tenant_id, client_id, name, issuer_url, audience, subject_claim, subject_pattern}` | `workload-identity-federation:create` |
 | Wire app roles | `RoleService/CreateRole`, `UpdateRole`, `AddRolePermissions` | `role:create`, `role:update`, `role:permission:create` → `mrn:auth:<slug>::permission/<app>:*` (each permission is checked, IAM-013) |
 | Change or retire what core created | `UpdateAPI`, `UpdatePolicy`, `UpdatePermission`, `UpdateService`, `Set*Status`, `Delete*`, `RemoveServicePolicy` | **(gap)** ECO-036: these always need step-up, so a control token is refused (`PermissionDenied`, "step-up authentication required"). Until it is fixed, report drift and let an operator act |
-| Suspend, reactivate or delete a tenant | `SetTenantStatus`, `DeleteTenant` | delegated operator with step-up (section 4) |
+| Suspend, reactivate or delete a tenant | `SetTenantStatus`, `DeleteTenant` | delegated operator with step-up (section 4). The delegated call is judged on core's policy too, and the default policy grants no `tenant:update` and denies `tenant:delete` **(gap)** IAM-033 (billing suspension), ECO-036. Until then, grant `tenant:update` on `mrn:auth:*::tenant/*` in your `statements` if you need it |
 | Check a permission | section 6 | — |
 | Introspect a token | `OAuthIntrospectionService/Introspect{token}` | none |
 
@@ -223,9 +223,9 @@ The API `identifier` must equal the service's `AUTH_AUDIENCE`, and it is
 unique across all tenants. An end-user-facing app's users (maintainerd-drive)
 live in a dedicated regular tenant, never in the root tenant (ADR-0006 §4).
 
-Least-privilege control policy (document `version` `v1`), replacing the
-`Resource: ["*"]` policy `RegisterControlService` writes today **(gap)**
-IAM-028:
+The control policy `RegisterControlService` writes when you send no
+`statements` or `allowed_actions` (IAM-028, `seeder.DefaultControlPolicy`),
+for a root tenant named `maintainerd`:
 
 ```json
 {
@@ -233,18 +233,26 @@ IAM-028:
   "statement": [
     { "sid": "tenants", "effect": "allow",
       "action": ["tenant:create", "tenant:read", "tenant-setting:read", "tenant-setting:update"],
-      "resource": ["mrn:auth:*::tenant/*"] },
+      "resource": ["mrn:auth:*::tenant/*", "/maintainerd.auth.v1.*"] },
     { "sid": "first-party-apps", "effect": "allow",
       "action": ["service:create", "service:read", "service:policy:assign", "api:create", "api:read",
                  "permission:create", "permission:read", "policy:create", "policy:read",
-                 "client:create", "client:read", "client:api:create", "client:api:permission:create",
-                 "role:create", "role:read", "role:update", "role:permission:create"],
-      "resource": ["mrn:auth:<root-slug>::*"] },
+                 "client:create", "client:read", "client:api:create", "client:api:read",
+                 "client:api:permission:create", "client:api:permission:read",
+                 "role:create", "role:read", "role:update", "role:permission:create",
+                 "workload-identity-federation:create", "workload-identity-federation:read"],
+      "resource": ["mrn:auth:maintainerd::*", "/maintainerd.auth.v1.*"] },
     { "sid": "no-destruction", "effect": "deny",
-      "action": ["tenant:delete", "*:delete"], "resource": ["*"] }
+      "action": ["*:delete", "client:secret:*"], "resource": ["*"] }
   ]
 }
 ```
+
+`/maintainerd.auth.v1.*` is the gRPC method the interceptor's first PDP check
+names; auth adds it to every allow statement you send. The MRN entries scope
+the target: app provisioning reaches the root tenant only, and acting on a
+customer tenant needs the action on that tenant's MRN. The `:update` actions
+other than `role:update` are not granted yet (ECO-036).
 
 ## 6. Authorization decisions (PDP)
 

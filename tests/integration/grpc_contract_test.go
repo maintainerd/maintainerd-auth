@@ -34,6 +34,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 	authv1 "github.com/maintainerd/maintainerd-auth/internal/platform/gen/go/maintainerd/auth"
 	"github.com/maintainerd/maintainerd-auth/internal/server"
+	"github.com/maintainerd/maintainerd-auth/internal/setup/seeder"
 	"github.com/maintainerd/maintainerd-auth/tests/integration/harness"
 )
 
@@ -130,6 +131,13 @@ func TestSetupService_ContractOverGRPC(t *testing.T) {
 	t.Run("the provisioned instance", func(t *testing.T) {
 		assert.Equal(t, int64(1), count(`SELECT count(*) FROM tenants WHERE is_system AND status = 'active'`), "CreateAdmin activates the system tenant")
 		assert.Equal(t, int64(1), count(`SELECT count(*) FROM service_policies sp JOIN services s ON s.service_id = sp.service_id WHERE s.name = 'core'`), "the control policy is attached to core")
+		// IAM-028: with no actions requested, core's policy is MRN-scoped and denies
+		// destruction and secrets; nothing is granted on "*".
+		var document string
+		require.NoError(t, db.Raw(`SELECT p.document::text FROM policies p JOIN service_policies sp ON sp.policy_id = p.policy_id JOIN services s ON s.service_id = sp.service_id WHERE s.name = 'core'`).Scan(&document).Error)
+		want, err := json.Marshal(seeder.DefaultControlPolicy("maintainerd"))
+		require.NoError(t, err)
+		assert.JSONEq(t, string(want), document)
 		var c struct {
 			Method string
 			JWKS   string

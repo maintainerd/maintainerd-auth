@@ -30,10 +30,9 @@ today but are spread over flags, comments and tickets:
   `maintainerd.auth.v1` method is refused (`internal/server/grpc_interceptors.go:257-265`).
 - IAM-013's auth half asks the PDP about the concrete target MRN, not only the
   method (`grpc_interceptors.go:363`, `:373-390`).
-- Core's control policy is still `Resource: ["*"]`
-  (`internal/setup/service_setup_provision.go:957`), over a default action set
-  that includes every `tenant:*` action
-  (`internal/setup/seeder/013_control_actions.go:34-50`).
+- Core's control policy was `Resource: ["*"]` over a default action set that
+  included every `tenant:*` action. IAM-028 scoped it to MRNs and denied
+  destruction (`internal/setup/seeder/013_control_actions.go`).
 
 The options were: (a) give core full management access, as a super-admin
 token on the REST console API; (b) give core a dedicated, narrow gRPC surface
@@ -142,10 +141,12 @@ MRN grammar `mrn:auth:<tenant-slug>::<type>/<id>`
 (`internal/platform/mrn/mrn.go:1-17`). Deny wins and there are no conditions
 (`internal/iam/policy_evaluator.go:56-117`).
 
-**Core's grant is the minimum per use case, not `*`.** The target control
-policy lists the actions below and names its resources as MRNs. The default
-set in `DefaultControlActions` stays only as the compatibility value until
-IAM-028 lands.
+**Core's grant is the minimum per use case, not `*`.** The control policy
+lists the actions below and names its resources as MRNs. Since IAM-028 it is
+the default `RegisterControlService` writes (`seeder.DefaultControlPolicy`):
+creation and read actions on `mrn:auth:*::tenant/*` and
+`mrn:auth:<root-slug>::*`, with every `*:delete` and `client:secret:*`
+denied. `allowed_actions` still grants its actions on `*`, for compatibility.
 
 | Core use case | RPC (all `maintainerd.auth.v1`) | Permission (action) | Minimum resource | Credential |
 |---|---|---|---|---|
@@ -169,11 +170,11 @@ IAM-028 lands.
 `account:*:self` (all end-user data), `security-setting:*`,
 `ip-restriction-rule:*`, `audit:read`, `auth_event:*`, identity providers,
 branding, templates, email and SMS config, webhooks and signing keys
-(`seeder/013_control_actions.go:12-33`). Most of these have no gRPC method at
+(`seeder/013_control_actions.go`). Most of these have no gRPC method at
 all (`grpc_permissions.go:20-26`). Tenant destruction, membership and the
 audit trail need a delegated human (above). An orchestrator that needs more
-must ask for it by name in `RegisterControlService.allowed_actions`, where the
-grant is visible.
+must ask for it by name, with its resource, in
+`RegisterControlService.statements`, where the grant is visible.
 
 **Contract rules.**
 

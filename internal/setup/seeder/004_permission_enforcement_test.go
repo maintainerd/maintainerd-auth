@@ -217,7 +217,14 @@ func TestControlPolicyAllowsOnlyExistingPermissionFamilies(t *testing.T) {
 	// policy would widen before anyone reviewed the new permission.
 	seeded := defaultPermissions(1, 2)
 
-	for _, action := range DefaultControlActions {
+	var actions []string
+	for _, stmt := range DefaultControlPolicy("maintainerd").Statement {
+		if stmt.Effect == "allow" {
+			actions = append(actions, stmt.Action...)
+		}
+	}
+	require.NotEmpty(t, actions)
+	for _, action := range actions {
 		{
 			t.Run(action, func(t *testing.T) {
 				matched := false

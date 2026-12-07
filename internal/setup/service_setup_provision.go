@@ -16,6 +16,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/mrn"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	"github.com/maintainerd/maintainerd-auth/internal/setup/seeder"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
@@ -930,15 +931,17 @@ func derefStr(v *string) string {
 func boolPtr(v bool) *bool { return &v }
 
 // ensureControlPolicy creates or returns the orchestrator control policy for
-// this tenant, built from an explicit action list.
+// this tenant (IAM-028). The document comes from, in order: the caller's
+// statements; the caller's legacy action list, granted on "*" as it always was;
+// or the MRN-scoped default for the root tenant rootSlug.
 //
 // An existing policy is returned UNCHANGED rather than widened to match the
 // request. Setup is reachable with only the bootstrap credential, so letting a
 // later call rewrite the policy would make "re-run registration" a way to
 // escalate an already-registered principal without going through the reviewed
 // policy-management path.
-func (s *setupService) ensureControlPolicy(ctx context.Context, repo PolicyRepository, tenantID int64, policyName string, allowedActions []string) (*Policy, error) {
-	name := strings.TrimSpace(policyName)
+func (s *setupService) ensureControlPolicy(ctx context.Context, repo PolicyRepository, tenantID int64, rootSlug string, req RegisterControlServiceRequestDTO) (*Policy, error) {
+	name := strings.TrimSpace(req.PolicyName)
 	if name == "" {
 		name = DefaultControlPolicyName
 	}
@@ -950,12 +953,9 @@ func (s *setupService) ensureControlPolicy(ctx context.Context, repo PolicyRepos
 		return existing, nil
 	}
 
-	actions := normalizeControlActions(allowedActions)
-	document := iammodel.PolicyDocument{
-		Version: "v1",
-		Statement: []iammodel.PolicyStatement{
-			{Effect: "allow", Action: actions, Resource: []string{"*"}},
-		},
+	document, err := controlPolicyDocument(rootSlug, req)
+	if err != nil {
+		return nil, err
 	}
 	raw, err := json.Marshal(document)
 	if err != nil {
@@ -976,8 +976,83 @@ func (s *setupService) ensureControlPolicy(ctx context.Context, repo PolicyRepos
 	})
 }
 
-// normalizeControlActions trims and de-duplicates the requested actions, falling
-// back to the documented default set when none are supplied.
+// controlPolicyDocument builds the control policy a registration asks for.
+func controlPolicyDocument(rootSlug string, req RegisterControlServiceRequestDTO) (iammodel.PolicyDocument, error) {
+	if len(req.Statements) > 0 {
+		if len(req.AllowedActions) > 0 {
+			// Ignoring one of two grants the caller sent would leave it believing
+			// it holds the other.
+			return iammodel.PolicyDocument{}, apperror.NewValidation("send statements or allowed_actions, not both")
+		}
+		return controlStatementsDocument(req.Statements)
+	}
+	if actions := normalizeControlActions(req.AllowedActions); len(actions) > 0 {
+		// Compatibility: an explicit action list keeps its "*" resource, so an
+		// orchestrator registered before IAM-028 gets the grant it asked for.
+		return iammodel.PolicyDocument{
+			Version:   "v1",
+			Statement: []iammodel.PolicyStatement{{Effect: "allow", Action: actions, Resource: []string{"*"}}},
+		}, nil
+	}
+	doc := seeder.DefaultControlPolicy(rootSlug)
+	// A root name that is not an MRN segment would store a policy the PDP
+	// refuses on every decision; fail the registration instead.
+	if err := doc.Validate(); err != nil {
+		return iammodel.PolicyDocument{}, apperror.NewInternal("build the default control policy", err)
+	}
+	return doc, nil
+}
+
+// controlStatementsDocument validates caller-supplied control statements like
+// any policy document, then holds allows to MRN resources in the auth service:
+// "*" or a flat resource would bring back the unscoped grant IAM-028 removed.
+// Denies may name any resource. Each allow also names ControlRPCSurface, the
+// resource the interceptor's coarse check asks about.
+func controlStatementsDocument(statements []iammodel.PolicyStatement) (iammodel.PolicyDocument, error) {
+	doc := iammodel.PolicyDocument{Version: "v1", Statement: make([]iammodel.PolicyStatement, 0, len(statements))}
+	hasAllow := false
+	for i, st := range statements {
+		st.Effect = strings.ToLower(strings.TrimSpace(st.Effect))
+		if err := st.Validate(); err != nil {
+			return iammodel.PolicyDocument{}, apperror.NewValidation(fmt.Sprintf("statements[%d]: %v", i, err))
+		}
+		if st.Effect == shared.PolicyEffectAllow {
+			if err := validateControlAllow(i, st); err != nil {
+				return iammodel.PolicyDocument{}, err
+			}
+			hasAllow = true
+			st.Resource = append(append([]string(nil), st.Resource...), seeder.ControlRPCSurface)
+		}
+		doc.Statement = append(doc.Statement, st)
+	}
+	if !hasAllow {
+		return iammodel.PolicyDocument{}, apperror.NewValidation("statements must contain at least one allow")
+	}
+	if err := doc.Validate(); err != nil {
+		return iammodel.PolicyDocument{}, apperror.NewValidation(err.Error())
+	}
+	return doc, nil
+}
+
+// validateControlAllow refuses an allow that is not scoped: a universal action,
+// or a resource that is not an MRN pattern of the auth service.
+func validateControlAllow(i int, st iammodel.PolicyStatement) error {
+	for _, a := range st.Action {
+		if iammodel.IsUniversalPattern(a) {
+			return apperror.NewValidation(fmt.Sprintf("statements[%d]: an allow may not grant every action (%q)", i, a))
+		}
+	}
+	for _, r := range st.Resource {
+		p, err := mrn.ParsePattern(strings.TrimSpace(r))
+		if err != nil || p.Service != "auth" {
+			return apperror.NewValidation(fmt.Sprintf("statements[%d]: an allow resource must be an mrn:auth: pattern, got %q", i, r))
+		}
+	}
+	return nil
+}
+
+// normalizeControlActions trims and de-duplicates the requested actions. Empty
+// means the caller asked for none, and gets the default policy.
 //
 // A bare "*" is refused. An orchestrator asking for every action on every
 // resource is asking for a grant that cannot be reviewed and that silently
@@ -996,9 +1071,6 @@ func normalizeControlActions(requested []string) []string {
 		}
 		seen[a] = struct{}{}
 		out = append(out, a)
-	}
-	if len(out) == 0 {
-		return append([]string(nil), seeder.DefaultControlActions...)
 	}
 	return out
 }

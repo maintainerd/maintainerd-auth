@@ -112,22 +112,21 @@ func (s *oauthTokenService) revokeTokensIssuedFromCode(ctx context.Context, code
 				"error", err)
 		}
 	}
-	ttl := time.Until(record.ExpiresAt)
-	if ttl <= 0 {
+	if time.Until(record.ExpiresAt) <= 0 {
 		return
 	}
-	if err := s.jtiDenylist.DenyJTI(ctx, record.JTI, ttl); err != nil {
-		slog.Error("authorization code replay detected but the access token it issued could NOT be revoked",
-			"error", err)
-		return
-	}
-
 	var tenantID int64
 	var actorUserID *int64
 	if authCode != nil {
 		tenantID = authCode.TenantID
 		actorUserID = &authCode.UserID
 	}
+	if err := s.revokeAccessJTI(ctx, tenantID, record.JTI, "security_event", record.ExpiresAt, nil); err != nil {
+		slog.Error("authorization code replay detected but the access token it issued could NOT be revoked",
+			"error", err)
+		return
+	}
+
 	s.authEventService.Log(ctx, authevent.AuthEventInput{
 		TenantID:    tenantID,
 		ActorUserID: actorUserID,

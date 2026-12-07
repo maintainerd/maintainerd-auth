@@ -168,13 +168,7 @@ func Boot(ctx context.Context) (env *Env, err error) {
 		return nil, fmt.Errorf("oauth.InitSigningKeys: %w", err)
 	}
 	// Same combined revocation checker cmd/server installs.
-	a := env.App
-	jwt.SetJTIChecker(func(ctx context.Context, jti string) (bool, error) {
-		if denied, err := a.Cache.IsJTIDenied(ctx, jti); denied || err != nil {
-			return denied, err
-		}
-		return a.TokenRevocationRepo.IsRevokedByJTI(ctx, jti)
-	})
+	jwt.SetJTIChecker(oauth.NewJTIChecker(env.App.Cache, env.App.TokenRevocationRepo))
 
 	internalRouter, publicRouter := server.NewTestRouters(env.App.ServerApplication())
 	public.Config.Handler = publicRouter

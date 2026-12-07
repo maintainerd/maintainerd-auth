@@ -27,7 +27,7 @@ func TestRepositoriesJoinRunInTxTransaction(t *testing.T) {
 	mock.ExpectQuery(`INSERT INTO "signing_keys"`).WillReturnRows(sqlmock.NewRows([]string{"signing_key_id"}).AddRow(1))
 	expectOAuthUpdate(mock, "signing_keys").WillReturnResult(sqlmock.NewResult(0, 1))
 	expectOAuthUpdate(mock, "signing_keys").WillReturnResult(sqlmock.NewResult(0, 1))
-	mock.ExpectQuery(`INSERT INTO "oauth_token_revocations"`).WillReturnRows(sqlmock.NewRows([]string{"oauth_token_revocation_id"}).AddRow(1))
+	mock.ExpectQuery(`INSERT INTO "oauth_token_revocations" .* ON CONFLICT \("jti"\) DO NOTHING`).WillReturnRows(sqlmock.NewRows([]string{"oauth_token_revocation_id"}).AddRow(1))
 	expectOAuthCount(mock, "oauth_token_revocations").WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(1))
 	expectOAuthCount(mock, "oauth_token_revocations").WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(0))
 	mock.ExpectQuery(`INSERT INTO "oauth_token_exchanges"`).WillReturnRows(sqlmock.NewRows([]string{"oauth_token_exchange_id"}).AddRow(1))

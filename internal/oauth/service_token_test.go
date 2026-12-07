@@ -37,7 +37,7 @@ func newOAuthTokenSvc(
 	userIdentityRepo *mockUserIdentityRepo,
 	authEventSvc *mockAuthEventService,
 ) OAuthTokenService {
-	return NewOAuthTokenService(db, nil, clientRepo, sqlAudiences{db: db}, authCodeRepo, refreshTokenRepo, userRepo, userIdentityRepo, authEventSvc, cache.NopJTIDenylister{}, jwt.Minter{}, testAssertionReplay)
+	return NewOAuthTokenService(db, nil, clientRepo, sqlAudiences{db: db}, authCodeRepo, refreshTokenRepo, userRepo, userIdentityRepo, authEventSvc, cache.NopJTIDenylister{}, &recordingRevocations{}, jwt.Minter{}, testAssertionReplay)
 }
 
 type recordingJTIDenylister struct {
@@ -1671,7 +1671,7 @@ func TestOAuthTokenService_Exchange_ClientCredentials(t *testing.T) {
 		// The tenant's token policy does not ask for tenant_id.
 		svc := NewOAuthTokenService(db, nil, &mockClientRepo{}, nil, &mockOAuthAuthCodeRepo{}, &mockOAuthRefreshTokenRepo{}, &mockUserRepo{},
 			&mockUserIdentityRepo{findByUserIDAndClientIDFn: func(_, _ int64) (*UserIdentity, error) { return nil, nil }},
-			&mockAuthEventService{}, cache.NopJTIDenylister{}, jwt.Minter{}, testAssertionReplay,
+			&mockAuthEventService{}, cache.NopJTIDenylister{}, &recordingRevocations{}, jwt.Minter{}, testAssertionReplay,
 			tokenPolicyRepo{config: datatypes.JSON(`{"additional_access_token_claims":["roles"]}`)})
 
 		result, oerr := svc.Exchange(ctx, OAuthTokenRequestDTO{
@@ -1903,23 +1903,27 @@ func TestOAuthTokenService_Revoke(t *testing.T) {
 		require.NotEmpty(t, jti)
 
 		denylist := &recordingJTIDenylister{}
+		revocations := &recordingRevocations{}
 		svc := &oauthTokenService{
 			minter:           jwt.Minter{},
 			db:               db,
 			refreshTokenRepo: &mockOAuthRefreshTokenRepo{},
 			authEventService: &mockAuthEventService{},
 			jtiDenylist:      denylist,
+			revocations:      revocations,
 		}
 
 		oerr := svc.Revoke(ctx, OAuthRevokeRequestDTO{Token: token}, OAuthClientCredentials{ClientID: "my-client"})
 
 		require.Nil(t, oerr)
 		assert.Equal(t, jti, denylist.jti)
+		// RFC 7009 revocation survives a Redis flush (PLT-034).
+		assert.Equal(t, jti, revocations.jti)
 		assert.Positive(t, denylist.ttl)
 		assert.LessOrEqual(t, denylist.ttl, jwt.AccessTokenTTL)
 	})
 
-	t.Run("access token denylist error returns server error", func(t *testing.T) {
+	t.Run("access token revocation held nowhere durable returns server error", func(t *testing.T) {
 		initTestJWTKeysService(t)
 		jwt.ResetJTIChecker()
 		t.Cleanup(jwt.ResetJTIChecker)
@@ -1936,6 +1940,7 @@ func TestOAuthTokenService_Revoke(t *testing.T) {
 			refreshTokenRepo: &mockOAuthRefreshTokenRepo{},
 			authEventService: &mockAuthEventService{},
 			jtiDenylist:      &recordingJTIDenylister{err: errors.New("redis down")},
+			revocations:      &recordingRevocations{err: errors.New("postgres down")},
 		}
 
 		oerr := svc.Revoke(ctx, OAuthRevokeRequestDTO{Token: token}, OAuthClientCredentials{ClientID: "my-client"})
@@ -1984,6 +1989,7 @@ func TestOAuthTokenService_Revoke(t *testing.T) {
 			minter:           jwt.Minter{},
 			refreshTokenRepo: &mockOAuthRefreshTokenRepo{},
 			jtiDenylist:      denylist,
+			revocations:      &recordingRevocations{},
 		}
 
 		oerr := svc.revokeAccessToken(ctx, "token-without-jti", &Client{Identifier: &clientID})
@@ -2010,6 +2016,7 @@ func TestOAuthTokenService_Revoke(t *testing.T) {
 			minter:           jwt.Minter{},
 			refreshTokenRepo: &mockOAuthRefreshTokenRepo{},
 			jtiDenylist:      denylist,
+			revocations:      &recordingRevocations{},
 		}
 
 		oerr := svc.revokeAccessToken(ctx, "expired-token", &Client{Identifier: &clientID})
@@ -2042,6 +2049,7 @@ func TestOAuthTokenService_Revoke(t *testing.T) {
 			refreshTokenRepo: &mockOAuthRefreshTokenRepo{},
 			authEventService: &mockAuthEventService{},
 			jtiDenylist:      denylist,
+			revocations:      &recordingRevocations{},
 		}
 
 		oerr := svc.Revoke(ctx, OAuthRevokeRequestDTO{Token: idToken}, OAuthClientCredentials{ClientID: "my-client"})
@@ -2080,6 +2088,7 @@ func TestOAuthTokenService_Revoke(t *testing.T) {
 			refreshTokenRepo: &mockOAuthRefreshTokenRepo{},
 			authEventService: &mockAuthEventService{},
 			jtiDenylist:      denylist,
+			revocations:      &recordingRevocations{},
 		}
 
 		oerr := svc.Revoke(ctx, OAuthRevokeRequestDTO{Token: token}, OAuthClientCredentials{ClientID: "my-client"})
@@ -2118,6 +2127,7 @@ func TestOAuthTokenService_Revoke(t *testing.T) {
 			refreshTokenRepo: &mockOAuthRefreshTokenRepo{},
 			authEventService: &mockAuthEventService{},
 			jtiDenylist:      denylist,
+			revocations:      &recordingRevocations{},
 		}
 
 		oerr := svc.Revoke(ctx, OAuthRevokeRequestDTO{Token: token}, OAuthClientCredentials{ClientID: "my-client"})

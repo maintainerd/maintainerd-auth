@@ -1,0 +1,8 @@
+# Real Medium/High ZAP findings that a backlog ticket fixes (TST-024): the
+# nightly gate reports them but does not fail on them, as expected-failures.json
+# does for known conformance gaps. The fix deletes the line.
+# <rule id>	<site>	<ticket>	(<what>)
+10055-4	https://console.stack.test	PLT-040	(CSP img-src allows any https: origin on the console SPA)
+10055-4	https://identity.stack.test	PLT-040	(CSP img-src allows any https: origin on the hosted login SPA)
+10055-6	https://console.stack.test	PLT-040	(CSP style-src 'unsafe-inline' on the console SPA)
+10055-6	https://identity.stack.test	PLT-040	(CSP style-src 'unsafe-inline' on the hosted login SPA)

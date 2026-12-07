@@ -27,11 +27,11 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/maintainerd/maintainerd-auth/internal/app"
-	"github.com/maintainerd/maintainerd-auth/internal/platform/cache"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 	authv1 "github.com/maintainerd/maintainerd-auth/internal/platform/gen/go/maintainerd/auth"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"github.com/maintainerd/maintainerd-auth/internal/server"
+	"github.com/maintainerd/maintainerd-auth/internal/setup/seeder"
 )
 
 // coreDoc is the contract core codes against.
@@ -74,26 +74,6 @@ func coreDocContract(t *testing.T) (rows map[string][]string, grant []string) {
 	return rows, grant
 }
 
-// coreContractPolicy is core.md §5's least-privilege document for the root
-// tenant: tenant actions on every tenant record, everything else on the root
-// tenant only, the gRPC method surface the interceptor's first check names,
-// and destruction and secrets denied.
-func coreContractPolicy(rootSlug string, grant []string) map[string]any {
-	var tenantActions, appActions []string
-	for _, a := range grant {
-		if strings.HasPrefix(a, "tenant:") || strings.HasPrefix(a, "tenant-setting:") {
-			tenantActions = append(tenantActions, a)
-		} else {
-			appActions = append(appActions, a)
-		}
-	}
-	return map[string]any{"version": "v1", "statement": []map[string]any{
-		{"sid": "tenants", "effect": "allow", "action": tenantActions, "resource": []string{"mrn:auth:*::tenant/*", "/maintainerd.auth.v1.*"}},
-		{"sid": "first-party-apps", "effect": "allow", "action": appActions, "resource": []string{"mrn:auth:" + rootSlug + "::*", "/maintainerd.auth.v1.*"}},
-		{"sid": "no-destruction", "effect": "deny", "action": []string{"*:delete", "client:secret:*"}, "resource": []string{"*"}},
-	}}
-}
-
 // coreInstance is a bootstrapped system IAM on its own database, and core's
 // control token for it.
 type coreInstance struct {
@@ -114,9 +94,9 @@ func (c coreInstance) count(t *testing.T, sql string, args ...any) int64 {
 	return n
 }
 
-// bootstrapCore runs core.md §3 in its documented order, installs the
-// least-privilege policy, and mints core's control token as client_credentials
-// with private_key_jwt gives it: svc=core, sub_type=service, aud == client_id,
+// bootstrapCore runs core.md §3 in its documented order, checks core holds
+// the default least-privilege policy, and mints core's control token as
+// client_credentials with private_key_jwt gives it: svc=core, sub_type=service, aud == client_id,
 // the root tenant, and no acr.
 func bootstrapCore(t *testing.T) coreInstance {
 	t.Helper()
@@ -155,16 +135,17 @@ func bootstrapCore(t *testing.T) coreInstance {
 	require.NoError(t, err)
 	require.True(t, done.GetIsSetupComplete())
 
+	// Core asked for nothing narrower, so it holds IAM-028's default policy:
+	// core.md §12's minimum grant, scoped to MRNs, destruction denied.
 	_, grant := coreDocContract(t)
-	doc, err := json.Marshal(coreContractPolicy("maintainerd", grant))
+	assert.Equal(t, append(append([]string(nil), seeder.DefaultControlTenantActions...), seeder.DefaultControlAppActions...), grant,
+		"core.md §12's grant is the default control policy's")
+	var document string
+	require.NoError(t, db.Raw(`SELECT p.document::text FROM policies p JOIN service_policies sp ON sp.policy_id = p.policy_id
+		JOIN services s ON s.service_id = sp.service_id WHERE s.name = 'core'`).Scan(&document).Error)
+	want, err := json.Marshal(seeder.DefaultControlPolicy("maintainerd"))
 	require.NoError(t, err)
-	// shortcut: the policy is written in place until IAM-028 makes it the
-	// RegisterControlService default; then this asserts instead of writes.
-	res := db.Exec(`UPDATE policies SET document = ?::jsonb WHERE policy_id IN (
-		SELECT sp.policy_id FROM service_policies sp JOIN services s ON s.service_id = sp.service_id WHERE s.name = 'core')`, string(doc))
-	require.NoError(t, res.Error)
-	require.Equal(t, int64(1), res.RowsAffected)
-	cache.New(env.Redis).InvalidatePolicySets(context.Background())
+	require.JSONEq(t, string(want), document)
 
 	tok, err := jwt.GenerateAccessTokenWithOptions(cc.GetOauthClientId(), "", config.AppPublicHostname, cc.GetOauthClientId(), cc.GetOauthClientId(), "grpc",
 		&jwt.AccessTokenOptions{Service: "core", SubjectType: "service", TenantUUID: tenant.GetTenantId()})
@@ -174,7 +155,7 @@ func bootstrapCore(t *testing.T) coreInstance {
 }
 
 // TestCoreContract_UseCases (TST-029): every use case of ADR-0006 §2 works
-// with only core.md §5's grant, on a real instance over the production
+// with only the default control policy (core.md §5), on a real instance over the production
 // interceptor chain, and every other method is refused to the control token.
 func TestCoreContract_UseCases(t *testing.T) {
 	c := bootstrapCore(t)

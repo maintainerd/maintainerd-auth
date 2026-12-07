@@ -48,6 +48,11 @@ type EnsureControlClientRequestDTO struct {
 	JWKS        string
 	JWKSUri     string
 	Audience    string
+	// BoundCertThumbprint names the certificate to bind instead of the
+	// caller's own (ECO-039). PeerCertThumbprint is the caller's verified
+	// client certificate, filled by the transport, never by the request.
+	BoundCertThumbprint string
+	PeerCertThumbprint  string
 }
 
 type EnsureControlClientResponseDTO struct {
@@ -56,6 +61,7 @@ type EnsureControlClientResponseDTO struct {
 	TokenEndpointAuthMethod string
 	ServiceUUID             string
 	AlreadyExisted          bool
+	BoundCertThumbprint     string
 }
 
 // EnsureControlClient creates (or returns) the orchestrator's machine client.
@@ -105,6 +111,10 @@ func (s *setupService) EnsureControlClient(ctx context.Context, req EnsureContro
 		// HTTP it is whatever the network says it is.
 		return nil, apperror.NewValidation("jwks_uri must be https")
 	}
+	boundCert, err := controlClientCertBinding(req)
+	if err != nil {
+		return nil, err
+	}
 
 	sysTenant, err := s.tenantRepo.FindSystem(ctx)
 	if err != nil {
@@ -138,6 +148,9 @@ func (s *setupService) EnsureControlClient(ctx context.Context, req EnsureContro
 				TokenEndpointAuthMethod: existing.TokenEndpointAuthMethod,
 				ServiceUUID:             boundSvc.ServiceUUID.String(),
 				AlreadyExisted:          true,
+				// The binding is never rewritten here: bootstrap credentials must
+				// not be a way to move core's control token to another certificate.
+				BoundCertThumbprint: derefStr(existing.MTLSBoundCertThumbprint),
 			}
 			return nil
 		}
@@ -165,6 +178,7 @@ func (s *setupService) EnsureControlClient(ctx context.Context, req EnsureContro
 			Status:                  shared.StatusActive,
 			IsSystem:                true,
 			RequireConsent:          boolPtr(false),
+			MTLSBoundCertThumbprint: ptr.PtrOrNil(boundCert),
 			CreatedAt:               time.Now(),
 			UpdatedAt:               time.Now(),
 		}
@@ -187,6 +201,7 @@ func (s *setupService) EnsureControlClient(ctx context.Context, req EnsureContro
 			ClientID:                identifier,
 			TokenEndpointAuthMethod: created.TokenEndpointAuthMethod,
 			ServiceUUID:             boundSvc.ServiceUUID.String(),
+			BoundCertThumbprint:     boundCert,
 		}
 		return nil
 	})

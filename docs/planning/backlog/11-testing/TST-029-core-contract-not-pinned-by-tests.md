@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | 🟨 Partial (the idempotent re-run with request ids, step 4, lands with ECO-037) |
 | Type | Test gap |
 | Severity | Medium |
 | Confidence | Confirmed (existing tests read) |
@@ -39,3 +39,14 @@ An integration test, `TestCoreContract_UseCases`, on the TST-021 harness (real P
 
 ## Related
 TST-021, IAM-013, IAM-028, ECO-036, ECO-037.
+
+## Fix 2026-12-07
+- `internal/server/grpc_core_contract_test.go` holds the interceptor's maps to the contract as data (ADR-0006 §2 rows, each with its credential and the action every method needs):
+  - `TestCoreContract_EachUseCaseNeedsItsListedGrant`: each control row is reachable with the minimum grant and unreachable without its own action; delegated rows need step-up or a named user; ECO-036 rows stay refused until that ticket moves them.
+  - `TestCoreContract_EverythingElseIsDenied`: with the minimum grant the control token reaches exactly the contract. Two methods are reached that no row names, `ListTenantMembers` and `GetAuditConfig`, kept in `coreReachableBeyondContract`, which may only shrink (owner: IAM-028).
+  - `TestCoreContract_GrantIsTheMinimum`, `TestCoreContract_CoreDocListsExactlyTheContract` (core.md §12 is the same table, parsed), `TestCoreContract_BootstrapOrderIsDocumented` (core.md §3 order, `CreateAdmin` last, equals `grpcBootstrapMethods`) and `TestCoreContract_DocsNameOnlyRealRPCs` (every `Service/Method` in core.md, ADR-0006 and `docs/features/*.md` exists in the proto).
+- `tests/integration/grpc_core_contract_test.go` `TestCoreContract_UseCases` bootstraps a fresh instance in core.md §3's order, checks core holds the default control policy (core.md §5), mints the control token as `client_credentials` gives it (no `acr`), and runs every row: tenant create/read, settings, first-party app registration, machine policy, service client, workload federation, role wiring, read-back, PDP self/other, bundle, introspection. It checks the MRN scope (app provisioning in a customer tenant is refused), that a repeated natural key answers `AlreadyExists` and writes nothing, and calls every other served method with the control token: each answers `PermissionDenied` (`Unauthenticated` on `SetupService`) and no row is written.
+- The suite found **ECO-043** (filed): `AddClientAPIs` and `AddClientAPIPermissions` pass the interceptor and then refuse the control token in their handlers. The test pins today's refusal and core.md §5/§12 mark the gap.
+- core.md §5's `CreateClient` example now carries `grant_types` and `allowed_scopes`, which the server requires.
+- The grant is IAM-028's default control policy, reused as is: the unit table takes `seeder.DefaultControlTenantActions` and `DefaultControlAppActions`, and the integration test asserts core's stored policy equals `seeder.DefaultControlPolicy` and core.md §12's grant.
+- Open: step 4, the idempotent re-run with request ids, comes with ECO-037.

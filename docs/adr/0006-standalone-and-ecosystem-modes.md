@@ -116,8 +116,9 @@ database.
    It carries `svc` and `sub_type=service` (`internal/oauth/service_token.go:657-706`)
    and is sent as `authorization: Bearer` on an mTLS connection. **The control
    client must be bound to core's client certificate** through
-   `mtls_bound_cert_thumbprint` (enforced at `grpc_interceptors.go:295`). Today
-   the binding is opt-in and `EnsureControlClient` cannot set it (ECO-039).
+   `mtls_bound_cert_thumbprint` (enforced at `grpc_interceptors.go:295`).
+   `EnsureControlClient` binds it to the verified certificate the bootstrap
+   call arrived with, or to the one `bound_cert_thumbprint` names (ECO-039).
 3. **Delegated human (rare).** For the few actions a human must own, core
    obtains an RFC 8693 token-exchange token whose `act.sub` is core's client
    (`grpc_interceptors.go:667-675`). The delegating user must hold the same

@@ -175,6 +175,9 @@ func (h *SetupGRPCHandler) EnsureControlClient(ctx context.Context, req *authv1.
 		JWKS:        req.GetJwks(),
 		JWKSUri:     req.GetJwksUri(),
 		Audience:    req.GetAudience(),
+		// ECO-039: bind core's tokens to the certificate this call arrived with.
+		BoundCertThumbprint: req.GetBoundCertThumbprint(),
+		PeerCertThumbprint:  peerThumbprint(ctx),
 	})
 	if err != nil {
 		return nil, apperror.ToGRPCError(err)
@@ -185,7 +188,14 @@ func (h *SetupGRPCHandler) EnsureControlClient(ctx context.Context, req *authv1.
 		TokenEndpointAuthMethod: resp.TokenEndpointAuthMethod,
 		ServiceId:               resp.ServiceUUID,
 		AlreadyExisted:          resp.AlreadyExisted,
+		BoundCertThumbprint:     resp.BoundCertThumbprint,
 	}, nil
+}
+
+// peerThumbprint is the caller's verified client certificate, or "" without one.
+func peerThumbprint(ctx context.Context) string {
+	thumbprint, _ := grpcutil.PeerCertThumbprint(ctx)
+	return thumbprint
 }
 
 func (h *SetupGRPCHandler) EnsureResourceAPI(ctx context.Context, req *authv1.EnsureResourceAPIRequest) (*authv1.EnsureResourceAPIResponse, error) {

@@ -1448,6 +1448,7 @@ func TestRegistrationFlowService_Delete(t *testing.T) {
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "pending invites")
 		assert.Equal(t, flow.RegistrationFlowID, countedFlowID)
+		assert.Equal(t, flow.TenantID, m.inviteCounter.tenantID)
 		assert.False(t, deleted)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})

@@ -1878,8 +1878,9 @@ paths:
         Backend API used by services or external SDKs to fetch the active IAM
         policies attached to the service principal represented by the caller's
         OAuth client_credentials access token.
-        Service tokens must include either svc=<service name> or sub_type=service
-        with sub=<service name>.
+        The service principal is the token's svc claim; a token without svc
+        names no principal. The token must be the client's own
+        (aud == client_id).
       parameters:
         - name: If-None-Match
           in: header
@@ -9557,29 +9558,60 @@ components:
 
     AuthzRequest:
       type: object
-      required: [principal, action, resource]
+      required: [action, resource]
       properties:
         principal:
           type: string
-          description: Service principal name to evaluate.
-          example: serviceA
+          description: >
+            Empty asks about the caller, the token's `svc` principal. Naming
+            another principal of the caller's tenant needs
+            `policy:decision:query` on its MRN (IAM-008); otherwise 403.
+          example: ''
+        principal_type:
+          type: string
+          enum: [service, user]
+          default: service
+          description: >
+            `service` (principal is a service name) or `user` (principal is a
+            user UUID, judged on the policies of the user's active roles).
         action:
           type: string
           description: Requested action.
-          example: serviceB:invoke
+          example: storage:object:read
         resource:
           type: string
-          description: Requested resource.
-          example: serviceB:grpc
+          description: >
+            Requested resource. A value starting with `mrn:` must be a valid
+            MRN, or the request is refused with 400.
+          example: mrn:storage:acme::bucket/photos
+        tenant_id:
+          type: integer
+          format: int64
+          description: >
+            Optional. The tenant is always the token's; a different value is
+            refused with 400.
 
     AuthzDecision:
       type: object
+      required: [allowed, reason]
       properties:
         allowed:
           type: boolean
         reason:
           type: string
           example: matched allow
+        matched_statements:
+          type: array
+          items:
+            type: string
+          description: >
+            The sids of the statements that decided: the deny for an explicit
+            deny, every matching allow otherwise. Unnamed statements are not
+            listed.
+          example: [read-photos]
+        policy_version:
+          type: string
+          description: Version of the principal's policy set that was evaluated, for audit.
 
     AuthzDecisionEnvelope:
       type: object

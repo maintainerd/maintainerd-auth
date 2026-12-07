@@ -205,8 +205,6 @@ func (h *TenantGRPCHandler) CreateTenant(ctx context.Context, req *authv1.Tenant
 	if err := h.requireSystemTenantActor(ctx); err != nil {
 		return nil, err
 	}
-	// Authorization runs BEFORE the ledger claim so a caller that may not create
-	// tenants cannot consume — or occupy — a key it has no right to spend.
 	dto := TenantCreateRequestDTO{
 		Name:        req.GetName(),
 		DisplayName: req.GetDisplayName(),

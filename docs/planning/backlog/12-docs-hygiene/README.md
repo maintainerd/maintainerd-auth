@@ -17,5 +17,5 @@ Added in the re-audit of 2026-11-28. Covers what areas 01–11 did not: whether 
 | ✅ Done | [HYG-004](HYG-004-auth-event-types-declared-but-never-emitted.md) | ⚪ Low | Tech debt | Twelve auth-event types are declared but never written, including failed client authentication | Confirmed |
 | ✅ Done | [HYG-005](HYG-005-contributor-entry-docs-broken.md) | ⚪ Low | Docs | Contributor entry points are broken — README build command fails on a fresh clone and the tracked Copilot instructions point at files and rules that do not exist | Confirmed |
 | ✅ Done | [HYG-006](HYG-006-frontend-dead-exports.md) | ⚪ Low | Tech debt | Console and identity SPAs export ~55 functions, hooks, service objects and types that nothing imports | Confirmed |
-| ⬜ Todo | [HYG-007](HYG-007-control-plane-docs-and-comments-stale.md) | ⚪ Low | Docs | The control-plane docs and comments contradict the code: setup lists a removed RPC and an order that locks itself, PDP docs and OpenAPI schemas are stale, and two comments describe code that does not exist | Confirmed |
+| ✅ Done | [HYG-007](HYG-007-control-plane-docs-and-comments-stale.md) | ⚪ Low | Docs | The control-plane docs and comments contradict the code: setup lists a removed RPC and an order that locks itself, PDP docs and OpenAPI schemas are stale, and two comments describe code that does not exist | Confirmed |
 <!-- index:end -->

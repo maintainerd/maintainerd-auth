@@ -1,10 +1,15 @@
 package server
 
 import (
+	"context"
 	"log/slog"
 	"net/http"
+	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/redis/go-redis/v9"
+	"google.golang.org/grpc/health"
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
@@ -22,15 +27,78 @@ type healthResponse struct {
 // while in-flight requests finish.
 var draining atomic.Bool
 
-// beginDrain makes readiness answer 503, then waits delay before the caller
-// closes the listeners, so load balancers stop routing here first and
-// in-flight clients are not refused (PLT-021, SHUTDOWN_DELAY_SECONDS).
+// grpcHealth holds the health servers of the running gRPC servers, so the
+// drain flips them at the same moment as /readyz (PLT-036).
+var grpcHealth struct {
+	mu      sync.Mutex
+	servers map[*health.Server]struct{}
+}
+
+// watchDrain registers hs to go NOT_SERVING when the drain begins, at once if
+// it already has; the returned func unregisters it.
+func watchDrain(hs *health.Server) (unwatch func()) {
+	grpcHealth.mu.Lock()
+	defer grpcHealth.mu.Unlock()
+	if draining.Load() {
+		hs.Shutdown()
+	}
+	if grpcHealth.servers == nil {
+		grpcHealth.servers = map[*health.Server]struct{}{}
+	}
+	grpcHealth.servers[hs] = struct{}{}
+	return func() {
+		grpcHealth.mu.Lock()
+		defer grpcHealth.mu.Unlock()
+		delete(grpcHealth.servers, hs)
+	}
+}
+
+// beginDrain makes readiness answer 503 on HTTP and gRPC, then waits delay
+// before the caller closes the listeners, so load balancers and gRPC clients
+// stop routing here first and in-flight clients are not refused (PLT-021,
+// PLT-036, SHUTDOWN_DELAY_SECONDS).
 func beginDrain(delay time.Duration) {
+	grpcHealth.mu.Lock()
 	draining.Store(true)
+	for hs := range grpcHealth.servers {
+		// Shutdown sets every service NOT_SERVING and ignores later updates,
+		// so the periodic health refresh cannot flip it back.
+		hs.Shutdown()
+	}
+	grpcHealth.mu.Unlock()
 	if delay > 0 {
 		slog.Info("waiting for load balancers to drain before closing listeners", "delay", delay)
 		time.Sleep(delay)
 	}
+}
+
+// probeTimeout bounds each dependency check of a readiness probe. The checks
+// run concurrently, so a database that accepts connections but never answers
+// turns the probe 503 well inside a kubelet's timeout (PLT-036).
+var probeTimeout = 2 * time.Second
+
+// probe starts check under its own probeTimeout and delivers its result. It
+// gives up at the deadline even if check ignores ctx: a go-redis client
+// honours only its own socket timeouts unless told otherwise.
+func probe(ctx context.Context, check func(context.Context) error) <-chan error {
+	result := make(chan error, 1)
+	go func() {
+		ctx, cancel := context.WithTimeout(ctx, probeTimeout)
+		defer cancel()
+		done := make(chan error, 1)
+		go func() { done <- check(ctx) }()
+		select {
+		case err := <-done:
+			result <- err
+		case <-ctx.Done():
+			result <- ctx.Err()
+		}
+	}()
+	return result
+}
+
+func redisPing(rdb *redis.Client) func(context.Context) error {
+	return func(ctx context.Context) error { return rdb.Ping(ctx).Err() }
 }
 
 type dependencyStatus struct {
@@ -68,21 +136,27 @@ func handleReady(application *Application, detail bool) http.HandlerFunc {
 		allOk := true
 
 		sqlDB, err := application.DB.DB()
+		var dbPing, redisPinged <-chan error
+		if err == nil {
+			dbPing = probe(ctx, sqlDB.PingContext)
+		}
+		if application.RedisClient != nil {
+			redisPinged = probe(ctx, redisPing(application.RedisClient))
+		}
+
 		if err != nil {
 			deps.Database = "unavailable"
 			allOk = false
-		} else if err := sqlDB.PingContext(ctx); err != nil {
+		} else if err := <-dbPing; err != nil {
 			deps.Database = "unreachable"
 			allOk = false
 		}
 
-		if application.RedisClient != nil {
-			if err := application.RedisClient.Ping(ctx).Err(); err != nil {
-				deps.Redis = "unreachable"
-				allOk = false
-			}
-		} else {
+		if redisPinged == nil {
 			deps.Redis = "not configured"
+		} else if err := <-redisPinged; err != nil {
+			deps.Redis = "unreachable"
+			allOk = false
 		}
 
 		if jwt.GetPublicKey() == nil {

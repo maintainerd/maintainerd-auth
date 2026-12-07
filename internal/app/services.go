@@ -454,6 +454,24 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	if err != nil {
 		return nil, fmt.Errorf("init services: %w", err)
 	}
+	roleSvc, err := iam.NewRoleService(iam.RoleServiceDeps{
+		DB:                 db,
+		RoleRepo:           r.roleRepo,
+		PermissionRepo:     r.permissionRepo,
+		RolePermissionRepo: r.rolePermissionRepo,
+		// Role→policy attachment (IAM-008).
+		PolicyRepo:       r.policyRepo,
+		RolePolicyRepo:   r.rolePolicyRepo,
+		Actors:           actors,
+		TenantRepo:       iamTenantRepo,
+		AuthEvents:       authEventSvc,
+		EventService:     eventSvc,
+		AuthzInvalidator: authzInvalidator,
+		Audit:            auditRecorder,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("init services: %w", err)
+	}
 	registrationFlowService, err := idp.NewRegistrationFlowService(idp.RegistrationFlowServiceDeps{
 		DB:                       db,
 		RegistrationFlowRepo:     r.registrationFlowRepo,
@@ -462,8 +480,8 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		ClientRepo:               idpClientRepo,
 		Actors:                   actors,
 		UserRoleRepo:             idpUserRoleRepo,
-		InviteCounter:            newIDPRegistrationFlowInviteCounter(db),
-		RolePermissionReader:     newIDPRolePermissionNameReader(db),
+		InviteCounter:            r.inviteRepo,
+		RolePermissionReader:     roleSvc,
 		Audit:                    auditRecorder,
 	})
 	if err != nil {
@@ -585,24 +603,6 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	if err != nil {
 		return nil, fmt.Errorf("init services: %w", err)
 	}
-	roleSvc, err := iam.NewRoleService(iam.RoleServiceDeps{
-		DB:                 db,
-		RoleRepo:           r.roleRepo,
-		PermissionRepo:     r.permissionRepo,
-		RolePermissionRepo: r.rolePermissionRepo,
-		// Role→policy attachment (IAM-008).
-		PolicyRepo:       r.policyRepo,
-		RolePolicyRepo:   r.rolePolicyRepo,
-		Actors:           actors,
-		TenantRepo:       iamTenantRepo,
-		AuthEvents:       authEventSvc,
-		EventService:     eventSvc,
-		AuthzInvalidator: authzInvalidator,
-		Audit:            auditRecorder,
-	})
-	if err != nil {
-		return nil, fmt.Errorf("init services: %w", err)
-	}
 	policySvc, err := iam.NewPolicyService(iam.PolicyServiceDeps{
 		DB:               db,
 		PolicyRepo:       r.policyRepo,
@@ -689,7 +689,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		clientService:       clientSvc,
 		roleService:         roleSvc,
 		userService:         userSvc,
-		registerService: authn.NewRegistrationService(db, newAuthnClientRepoAdapter(r.clientRepo), tenantResolver, signInAccounts, newAuthnUserRoleRepoAdapter(r.userRoleRepo), newAuthnUserTokenRepoAdapter(r.userTokenRepo), newAuthnUserIdentityRepoAdapter(r.userIdentityRepo), newAuthnRoleRepoAdapter(r.roleRepo), newAuthnInviteRepoAdapter(r.inviteRepo), r.securitySettingRepo, r.userPasswordHistoryRepo, newAuthnRegistrationFlowRoleRepoAdapter(db, r.registrationFlowRepo), tokenMinter,
+		registerService: authn.NewRegistrationService(db, newAuthnClientRepoAdapter(r.clientRepo), tenantResolver, signInAccounts, newAuthnUserRoleRepoAdapter(r.userRoleRepo), newAuthnUserTokenRepoAdapter(r.userTokenRepo), newAuthnUserIdentityRepoAdapter(r.userIdentityRepo), newAuthnRoleRepoAdapter(r.roleRepo), newAuthnInviteRepoAdapter(r.inviteRepo), r.securitySettingRepo, r.userPasswordHistoryRepo, newAuthnRegistrationFlowRoleRepoAdapter(r.registrationFlowRepo, registrationFlowService, roleSvc), tokenMinter,
 			authn.WithEmailVerificationService(emailVerificationSvc),
 			authn.WithConsentRecorder(userConsentSvc),
 			// An accepted membership invite joins its tenant (MTN-006).
@@ -739,7 +739,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		registrationContextService: authn.NewRegistrationContextService(
 			newAuthnClientRepoAdapter(r.clientRepo),
 			tenantResolver,
-			newAuthnRegistrationFlowRoleRepoAdapter(db, r.registrationFlowRepo),
+			newAuthnRegistrationFlowRoleRepoAdapter(r.registrationFlowRepo, registrationFlowService, roleSvc),
 			r.securitySettingRepo,
 		),
 		registrationFlowService:  registrationFlowService,
@@ -813,7 +813,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		wifService:             wifService,
 		// The erasure service emails the subject of an admin-requested erasure (IDP-019).
 		dataErasureService: dataErasureSvc,
-		accountLinkService: authn.NewAccountLinkRequestService(r.accountLinkRequestRepo, signInAccounts, newAccountLinkIdentityLinker(r.userIdentityRepo, db, emailTemplates)),
+		accountLinkService: authn.NewAccountLinkRequestService(r.accountLinkRequestRepo, signInAccounts, newAccountLinkIdentityLinker(r.userIdentityRepo, signInAccounts, db, emailTemplates)),
 	}
 	// Inject the account-link service so the federation provisioning path can
 	// create a confirmation request on email collision instead of silently merging.

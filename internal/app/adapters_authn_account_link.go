@@ -5,6 +5,7 @@ import (
 
 	"github.com/maintainerd/maintainerd-auth/internal/authn"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/email"
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"github.com/maintainerd/maintainerd-auth/internal/user"
 	"gorm.io/datatypes"
 	"gorm.io/gorm"
@@ -16,15 +17,19 @@ import (
 // identity link is user data, not client data.
 type accountLinkIdentityLinker struct {
 	repo user.UserIdentityRepository
-	// db reaches the account's email and the tenant's mail config for the
-	// owner notice; nil sends none.
+	// accounts reads the account's email for the owner notice
+	// (user.SignInAccountService, ADR-0005).
+	accounts interface {
+		FindByID(ctx context.Context, userID int64) (*shared.UserAccount, error)
+	}
+	// db reaches the tenant's mail config for the owner notice; nil sends none.
 	db *gorm.DB
 	// emailTemplates caches the notice template; nil reads the database.
 	emailTemplates *email.TemplateCache
 }
 
-func newAccountLinkIdentityLinker(repo user.UserIdentityRepository, db *gorm.DB, emailTemplates *email.TemplateCache) authn.AccountIdentityLinker {
-	return &accountLinkIdentityLinker{repo: repo, db: db, emailTemplates: emailTemplates}
+func newAccountLinkIdentityLinker(repo user.UserIdentityRepository, accounts user.SignInAccountService, db *gorm.DB, emailTemplates *email.TemplateCache) authn.AccountIdentityLinker {
+	return &accountLinkIdentityLinker{repo: repo, accounts: accounts, db: db, emailTemplates: emailTemplates}
 }
 
 func (a *accountLinkIdentityLinker) FindLinkedUserID(ctx context.Context, tenantID int64, provider, sub string) (int64, bool, error) {
@@ -52,12 +57,17 @@ func (a *accountLinkIdentityLinker) LinkIdentity(ctx context.Context, tenantID, 
 	}); err != nil {
 		return err
 	}
-	// Tell the account holder a new way into the account exists (IDP-003).
-	if a.db != nil {
-		var to string
-		if a.db.Table("users").Select("email").Where("user_id = ?", userID).Scan(&to).Error == nil {
-			email.SendSecurityNotice(context.Background(), a.db, a.emailTemplates, tenantID, to, email.NoticeIdentityLinked)
-		}
-	}
+	a.noticeOwner(ctx, tenantID, userID)
 	return nil
+}
+
+// noticeOwner tells the account holder a new way into the account exists
+// (IDP-003). A failed read sends nothing.
+func (a *accountLinkIdentityLinker) noticeOwner(ctx context.Context, tenantID, userID int64) {
+	if a.db == nil {
+		return
+	}
+	if account, err := a.accounts.FindByID(ctx, userID); err == nil && account != nil {
+		email.SendSecurityNotice(context.Background(), a.db, a.emailTemplates, tenantID, account.Email, email.NoticeIdentityLinked)
+	}
 }

@@ -77,6 +77,9 @@ type InviteRepository interface {
 	RevokeByUUID(ctx context.Context, inviteUUID uuid.UUID) error
 	ResetForResend(ctx context.Context, inviteUUID uuid.UUID, newToken string, newExpiry time.Time) error
 	DeleteExpired(ctx context.Context, before time.Time) (int64, error)
+	// CountPendingByRegistrationFlowID counts tenantID's live pending invites
+	// that redeem through the flow.
+	CountPendingByRegistrationFlowID(ctx context.Context, tenantID, registrationFlowID int64) (int64, error)
 }
 
 type inviteRepository struct {
@@ -230,4 +233,13 @@ const ExpiredInviteRetention = 30 * 24 * time.Hour
 func (r *inviteRepository) DeleteExpired(ctx context.Context, before time.Time) (int64, error) {
 	return database.DeleteInBatches(r.Conn(ctx), &Invite{}, "invite_id", database.CleanupBatchSize,
 		"status = 'expired' OR expires_at < ?", before)
+}
+
+func (r *inviteRepository) CountPendingByRegistrationFlowID(ctx context.Context, tenantID, registrationFlowID int64) (int64, error) {
+	var count int64
+	err := r.Conn(ctx).Model(&Invite{}).
+		Where("registration_flow_id = ? AND status = ?", registrationFlowID, shared.StatusPending).
+		Scopes(database.TenantScope(tenantID)).
+		Count(&count).Error
+	return count, err
 }

@@ -3,7 +3,8 @@ import { applyBranding, getBrandingBackground, resolveBrandingLogoUrl } from './
 
 afterEach(() => {
   document.documentElement.removeAttribute('style')
-  document.documentElement.removeAttribute('data-identity-theme')
+  document.documentElement.removeAttribute('data-md-theme')
+  document.documentElement.removeAttribute('data-md-theme-variant')
   document.title = ''
 })
 
@@ -144,7 +145,8 @@ describe('applyBranding', () => {
     })
 
     const style = document.documentElement.style
-    expect(document.documentElement).toHaveAttribute('data-identity-theme', 'active')
+    expect(document.documentElement).toHaveAttribute('data-md-theme', 'active')
+    expect(document.documentElement).toHaveAttribute('data-md-theme-variant', 'derived')
     expect(style.getPropertyValue('--primary')).toBe('#2563eb')
     expect(style.getPropertyValue('--ring')).toBe('#2563eb')
     expect(style.getPropertyValue('--secondary')).toBe('#64748b')
@@ -209,7 +211,36 @@ describe('applyBranding', () => {
     expect(style.getPropertyValue('--md-top-profile-text')).toBe('')
     expect(style.getPropertyValue('--md-listing-icon-bg')).toBe('')
     expect(style.getPropertyValue('--md-switch-sub-bg')).toBe('')
-    expect(document.documentElement).not.toHaveAttribute('data-identity-theme')
+    expect(document.documentElement).not.toHaveAttribute('data-md-theme')
+    expect(document.documentElement).not.toHaveAttribute('data-md-theme-variant')
+  })
+
+  it('restores the previous theme scope attributes during cleanup (UIX-210)', () => {
+    const root = document.documentElement
+    root.setAttribute('data-md-theme', 'previous')
+    root.setAttribute('data-md-theme-variant', 'previous-variant')
+
+    const cleanup = applyBranding({ primary: '#abcdef' }, undefined, undefined)
+    expect(root).toHaveAttribute('data-md-theme', 'active')
+    expect(root).toHaveAttribute('data-md-theme-variant', 'derived')
+
+    cleanup()
+    expect(root).toHaveAttribute('data-md-theme', 'previous')
+    expect(root).toHaveAttribute('data-md-theme-variant', 'previous-variant')
+  })
+
+  it('drops the theme scope without metadata and restores it on cleanup (UIX-210)', () => {
+    const root = document.documentElement
+    root.setAttribute('data-md-theme', 'active')
+    root.setAttribute('data-md-theme-variant', 'derived')
+
+    const cleanup = applyBranding({ company_name: 'Acme', metadata: null } as never)
+    expect(root).not.toHaveAttribute('data-md-theme')
+    expect(root).not.toHaveAttribute('data-md-theme-variant')
+
+    cleanup()
+    expect(root).toHaveAttribute('data-md-theme', 'active')
+    expect(root).toHaveAttribute('data-md-theme-variant', 'derived')
   })
 
   it('restores pre-existing inline theme values during cleanup', () => {

@@ -309,13 +309,13 @@ describe("console theme runtime", () => {
   it("activates only when bootstrap branding exists and clears back to hardcoded fallback", () => {
     applyConsoleTheme(branding({ colors: { topPanelBackground: "#010203" } }, "Tenant Name"))
 
-    expect(document.documentElement.getAttribute("data-console-theme")).toBe("active")
+    expect(document.documentElement.getAttribute("data-md-theme")).toBe("active")
     expect(document.documentElement.style.getPropertyValue("--md-top-panel-bg")).toBe("#010203")
     expect(document.title).toBe("Tenant Name")
 
     applyConsoleTheme(null)
 
-    expect(document.documentElement.hasAttribute("data-console-theme")).toBe(false)
+    expect(document.documentElement.hasAttribute("data-md-theme")).toBe(false)
     expect(document.documentElement.style.getPropertyValue("--md-top-panel-bg")).toBe("")
     expect(document.title).toBe("Maintainerd")
   })

@@ -70,6 +70,7 @@ The process refuses to start (with a clear error) if any of these is missing.
 | `DB_CONN_MAX_LIFETIME_SEC` | `300` | Connection max lifetime (seconds). |
 | `DB_STATEMENT_TIMEOUT_MS` | `30000` | Per-statement timeout (ms). |
 | `MIGRATIONS_VALIDATE` | `strict` | What boot does when `schema_migrations` disagrees with this build: an applied migration whose SQL checksum differs from the code, a row with no checksum (a v0.1.0-era database), or an applied version this build does not know. `strict` (the default in every environment) refuses to start and names the migration. `warn` logs each problem at error level and starts anyway. **`warn` is dangerous**: the code then runs against a schema it was not written for, which can fail at runtime or corrupt data. Use it only to get a broken deployment up long enough to investigate, then remove it. Any other value fails startup. See the [operator runbook](../operations/operator-runbook.md#migration-checksums). |
+| `MIGRATE_ON_BOOT` | `true` | `true` applies pending migrations when the server starts (standalone: one container is all you run). `false` only checks `schema_migrations` at boot: it refuses to start while this build has migrations the database has not applied, and logs, without refusing, migrations newer than the build (the previous release on the next release's schema). Set `false` in ecosystem and rolling deployments and run `auth migrate` once before each rollout. Anything other than a boolean fails startup. See [database migrations](database-migrations.md#running-migrations). |
 
 ## Redis (sessions, rate-limit, replay stores)
 
@@ -119,6 +120,7 @@ live in env vars or a vault. With the default `env` provider these are plain env
 |---|---|---|
 | `APP_ENCRYPTION_KEYS_PREVIOUS` | (empty) | Comma-separated **decrypt-only** retired 32-byte keys (each may use the `base64:` form), kept during a rotation until every row is re-encrypted. |
 | `JWT_KEY_ID` | `maintainerd-auth-key-1` | `kid` of the `JWT_PRIVATE_KEY` key. Give a replacement key a new `JWT_KEY_ID`: startup fails if the id already names a different key in `signing_keys`. |
+| `SIGNING_KEY_ROTATION_DAYS` | `0` (off) | Rotate the signing key automatically once it has signed for this many days. The next key is published in JWKS an hour and a minute before it signs, and a superseded key stays published until every token it signed has expired (7 days and a minute after it stopped signing). One replica acts, under an advisory lock. Off by default, so a standalone deployment's keys change only when an operator rotates them; 90 is a reasonable value. A negative or non-numeric value fails startup. See the [operator runbook](../operations/operator-runbook.md#key-rotation). |
 
 ## Control plane (orchestrated deployments only — OFF by default)
 

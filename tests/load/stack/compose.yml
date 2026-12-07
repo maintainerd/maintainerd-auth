@@ -1,0 +1,137 @@
+# The full stack the nightly DAST and load jobs run against (TST-024 cases 1-2,
+# TST-026 cases 3, 5, 6, 9): the release image in production mode behind a TLS
+# edge, on Postgres 17 (TLS) and Redis 7, seeded through its real API. No
+# deployed environment is needed; up.sh starts it inside the job. Images are
+# pinned by digest.
+name: maintainerd-stack
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "5m", max-file: "3" }
+
+services:
+  postgres:
+    image: postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
+    env_file: .run/db.env # POSTGRES_PASSWORD, generated (gen-secrets.sh)
+    environment:
+      POSTGRES_USER: maintainerd
+      POSTGRES_DB: maintainerd
+    # Production refuses a plaintext DB link, so Postgres serves the job leaf.
+    volumes:
+      - ./.run/tls.crt:/tls/tls.crt:ro
+      - ./.run/tls.key:/tls/tls.key:ro
+    command:
+      - sh
+      - -c
+      - >-
+        install -o postgres -m 600 /tls/tls.key /var/lib/postgresql/tls.key &&
+        install -o postgres -m 644 /tls/tls.crt /var/lib/postgresql/tls.crt &&
+        exec docker-entrypoint.sh postgres -c ssl=on -c max_connections=200
+        -c ssl_cert_file=/var/lib/postgresql/tls.crt -c ssl_key_file=/var/lib/postgresql/tls.key
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U maintainerd"]
+      interval: 2s
+      retries: 30
+    logging: *logging
+
+  redis:
+    image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+    ports: ["127.0.0.1:6379:6379"] # seed_jti_denylist.sh (TST-026 case 5)
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      retries: 30
+    logging: *logging
+
+  # The release image, built in the job (`docker build -t maintainerd-auth:ci .`).
+  auth:
+    image: ${AUTH_IMAGE:-maintainerd-auth:ci}
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    env_file: .run/auth.env # generated secrets, DB_PASSWORD, SETUP_BOOTSTRAP_TOKEN (gen-secrets.sh)
+    volumes:
+      - ./.run/tls.crt:/stack/tls.crt:ro
+      - ./.run/tls.key:/stack/tls.key:ro
+    environment:
+      APP_ENV: production # setup needs X-Setup-Token; HSTS, secure cookies, TLS everywhere
+      APP_PUBLIC_HOSTNAME: https://api.stack.test
+      APP_FRONTEND_CONSOLE_HOSTNAME: https://console.stack.test
+      APP_FRONTEND_IDENTITY_HOSTNAME: https://identity.stack.test
+      APP_PRIVATE_HOSTNAME: http://auth:8080
+      COOKIE_SECURE: "true"
+      COOKIE_SAMESITE: lax
+      # The edge and the load generator: k6 gives each VU its own client address
+      # in X-Forwarded-For, as distributed clients would have (TST-026 case 8).
+      TRUSTED_PROXY_CIDRS: 10.232.0.0/24
+      WEBAUTHN_RP_ID: stack.test
+      GRPC_ENABLED: "true" # the PDP benchmark (TST-026 case 6); production requires TLS
+      GRPC_TLS_CERT_FILE: /stack/tls.crt
+      GRPC_TLS_KEY_FILE: /stack/tls.key
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_USER: maintainerd
+      DB_NAME: maintainerd
+      DB_SSLMODE: require
+      REDIS_ADDR: redis:6379
+      LOG_LEVEL: warn
+    # The control plane and gRPC on loopback only, for pdp_ghz.sh on the runner.
+    ports: ["127.0.0.1:8080:8080", "127.0.0.1:50051:50051"]
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/auth", "healthcheck"]
+      interval: 3s
+      retries: 60
+    logging: *logging
+
+  edge:
+    image: nginx:1.27-alpine@sha256:65645c7bb6a0661892a8b03b89d0743208a18dd2f3f17a54ef4b76fb8e2f2a10
+    depends_on:
+      auth: { condition: service_healthy }
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./.run/tls.crt:/etc/nginx/tls/tls.crt:ro
+      - ./.run/tls.key:/etc/nginx/tls/tls.key:ro
+    networks:
+      default:
+        aliases: [api.stack.test, console.stack.test, identity.stack.test]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider --no-check-certificate https://127.0.0.1/ --header 'Host: api.stack.test' -O /dev/null 2>&1 | grep -qv refused"]
+      interval: 2s
+      retries: 30
+    logging: *logging
+
+  # One-shot tools on the same network (profile "tools": `docker compose run`).
+  seed:
+    image: python:3.13-alpine@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e
+    profiles: [tools]
+    working_dir: /stack
+    volumes:
+      - ./:/stack
+      - ../../conformance:/conformance:ro
+    environment:
+      SSL_CERT_FILE: /stack/.run/ca.crt
+    entrypoint: ["python3", "-I", "-u", "/stack/seed.py"]
+
+  k6:
+    image: grafana/k6:2.4.0@sha256:d41bb79cd8de5a7ad619b53570e3712633e8bff0937010a5c6c57a4747e7a276
+    profiles: [tools]
+    working_dir: /load
+    volumes:
+      - ../:/load:ro
+      - ./.run/results:/results
+    environment:
+      SSL_CERT_FILE: /load/stack/.run/ca.crt
+
+  zap:
+    image: zaproxy/zap-stable:2.17.1@sha256:d0fa70b1d435b883ed66ab97f8b50a5406dc75e9fbaeef80a8884293c8f9437c
+    profiles: [tools]
+    volumes:
+      - ./.run/zap:/zap/wrk
+      - ../../../.zap:/zap/rules:ro
+      - ../../../docs/openapi.yaml:/zap/openapi.yaml:ro
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 10.232.0.0/24

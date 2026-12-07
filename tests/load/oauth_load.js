@@ -15,6 +15,7 @@
 import http from 'k6/http';
 import encoding from 'k6/encoding';
 import { check, fail } from 'k6';
+import { expect, from } from './lib.js';
 
 const BASE = __ENV.BASE_PUBLIC || 'http://localhost:8081';
 const M2M_ID = __ENV.M2M_CLIENT_ID || '';
@@ -27,10 +28,13 @@ const form = { headers: { 'Content-Type': 'application/x-www-form-urlencoded' } 
 
 export const options = {
   scenarios: {
+    // Smoke: 5 rps. One client may get 600 tokens a minute (router.go
+    // OAuthTokenRateLimitMiddleware), and each request verifies a bcrypt-12
+    // client secret (~300 ms of CPU); see the TST-026 Fix 2026-12-07 findings.
     client_credentials: {
       executor: 'constant-arrival-rate',
       exec: 'clientCredentials',
-      rate: FULL ? 500 : 20,
+      rate: FULL ? 500 : 5,
       timeUnit: '1s',
       duration: FULL ? '5m' : '1m',
       preAllocatedVUs: FULL ? 200 : 20,
@@ -59,12 +63,13 @@ export const options = {
     },
   },
   thresholds: {
-    'http_req_duration{name:client_credentials}': FULL ? ['p(95)<150', 'p(99)<400'] : ['p(95)<400'],
+    'http_req_duration{name:client_credentials}': FULL ? ['p(95)<150', 'p(99)<400'] : ['p(95)<600'],
     'http_req_duration{name:refresh}': ['p(95)<300'],
     'http_req_duration{name:metadata}': FULL ? ['p(95)<20'] : ['p(95)<100'],
     'checks{name:client_credentials}': ['rate>0.999'],
     'checks{name:refresh}': ['rate==1'],
     'checks{name:rate_limit}': ['rate==1'],
+    http_req_failed: ['rate<0.01'],
   },
 };
 
@@ -75,11 +80,11 @@ function isJWT(s) {
 // Case 1: every response is 200 with a JWT; sample-decode the claims.
 export function clientCredentials() {
   if (!M2M_ID) fail('M2M_CLIENT_ID is required');
-  const res = http.post(`${BASE}/api/v1/oauth/token`, { grant_type: 'client_credentials' }, {
+  const res = http.post(`${BASE}/api/v1/oauth/token`, { grant_type: 'client_credentials' }, from({
     ...form,
     headers: { ...form.headers, Authorization: `Basic ${encoding.b64encode(`${M2M_ID}:${M2M_SECRET}`)}` },
     tags: { name: 'client_credentials' },
-  });
+  }));
   check(res, {
     'cc status 200': (r) => r.status === 200,
     'cc returns a JWT': (r) => r.status === 200 && isJWT(r.json('access_token')),
@@ -100,7 +105,7 @@ export function refreshRotation() {
   const current = chains[vu] || REFRESH_TOKENS[vu % REFRESH_TOKENS.length];
   const res = http.post(`${BASE}/api/v1/oauth/token`,
     { grant_type: 'refresh_token', refresh_token: current, client_id: SPA_ID },
-    { ...form, tags: { name: 'refresh' } });
+    from({ ...form, tags: { name: 'refresh' } }));
   const ok = check(res, {
     'refresh 200': (r) => r.status === 200,
     'refresh rotates': (r) => r.status === 200 && r.json('refresh_token') && r.json('refresh_token') !== current,
@@ -111,7 +116,7 @@ export function refreshRotation() {
 // Case 4: discovery and JWKS are cheap and cacheable.
 export function metadata() {
   for (const path of ['/.well-known/openid-configuration', '/.well-known/jwks.json']) {
-    const res = http.get(`${BASE}${path}`, { tags: { name: 'metadata' } });
+    const res = http.get(`${BASE}${path}`, from({ tags: { name: 'metadata' } }));
     check(res, {
       'metadata 200': (r) => r.status === 200,
       'metadata cacheable': (r) => /max-age=\d+/.test(r.headers['Cache-Control'] || ''),
@@ -119,13 +124,15 @@ export function metadata() {
   }
 }
 
-// Case 8: one IP over the credential budget gets 429 with Retry-After.
+// Case 8: one IP over the credential budget gets 429 with Retry-After. The
+// failed logins before the limit (401) and the 429 itself are expected.
 export function rateLimit() {
   let limited = null;
   for (let i = 0; i < 30 && !limited; i++) {
     const res = http.post(`${BASE}/api/v1/login?client_id=${M2M_ID}`,
       JSON.stringify({ username: `nobody-${i}`, password: 'x' }),
-      { headers: { 'Content-Type': 'application/json' }, tags: { name: 'rate_limit' } });
+      from({ headers: { 'Content-Type': 'application/json' }, tags: { name: 'rate_limit' },
+        responseCallback: expect(400, 401, 429) }, '198.19.255.254'));
     if (res.status === 429) limited = res;
   }
   check(limited, {

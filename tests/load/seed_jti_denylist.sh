@@ -5,10 +5,11 @@
 # expire after an hour like revoked access tokens do.
 #
 #   REDIS_URL=redis://localhost:6379 tests/load/seed_jti_denylist.sh 100000
+#   REDIS_CLI="docker compose exec -T redis redis-cli" ...   # no local redis-cli
 set -euo pipefail
 n="${1:-100000}"
 redis="${REDIS_URL:-redis://localhost:6379}"
 for i in $(seq 1 "$n"); do
   printf 'SET jti:deny:load-%s 1 EX 3600\r\n' "$i"
-done | redis-cli -u "$redis" --pipe
+done | ${REDIS_CLI:-redis-cli -u "$redis"} --pipe
 echo "seeded $n denylist entries"

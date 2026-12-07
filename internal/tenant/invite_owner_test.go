@@ -2,6 +2,7 @@ package tenant
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"github.com/google/uuid"
@@ -21,6 +22,12 @@ type inviterAs struct{ by []int64 }
 func (r *inviterAs) SendMemberInvite(_ context.Context, _ int64, _ string, by int64, _ string) (uuid.UUID, error) {
 	r.by = append(r.by, by)
 	return uuid.New(), nil
+}
+
+type failingInviter struct{}
+
+func (failingInviter) SendMemberInvite(context.Context, int64, string, int64, string) (uuid.UUID, error) {
+	return uuid.Nil, errors.New("smtp down")
 }
 
 // ECO-038: core's control token invites a new tenant's first owner; root IT
@@ -68,6 +75,26 @@ func TestTenantMemberService_InviteOwnerAsRoot(t *testing.T) {
 		_, err := svc.InviteOwnerAsRoot(rootITOn(1), 1, "owner@acme.test")
 		var notFound *apperror.NotFoundError
 		require.ErrorAs(t, err, &notFound)
+	})
+	t.Run("store and inviter errors are returned, and nothing is sent", func(t *testing.T) {
+		db, _ := newMockGormDB(t)
+		lookupFails := newTenantMemberServiceForTest(db, membersOf(map[int64]string{}), &mockUserRepo{},
+			&mockTenantRepo{findByIDFn: func(any, ...string) (*Tenant, error) { return nil, errors.New("db") }})
+		_, err := lookupFails.InviteOwnerAsRoot(rootITOn(1), 1, "owner@acme.test")
+		require.Error(t, err)
+
+		ownerLookupFails := membersOf(map[int64]string{})
+		ownerLookupFails.findOwnerByTenantIDFn = func(int64) (*TenantMember, error) { return nil, errors.New("db") }
+		svc := newTenantMemberServiceForTest(db, ownerLookupFails, &mockUserRepo{},
+			&mockTenantRepo{findByIDFn: func(any, ...string) (*Tenant, error) { return pending, nil }})
+		_, err = svc.InviteOwnerAsRoot(rootITOn(1), 1, "owner@acme.test")
+		var internal *apperror.InternalError
+		require.ErrorAs(t, err, &internal)
+
+		sendFails, _ := build(pending, map[int64]string{})
+		sendFails.(*tenantMemberService).inviter = failingInviter{}
+		_, err = sendFails.InviteOwnerAsRoot(rootITOn(1), 1, "owner@acme.test")
+		require.Error(t, err)
 	})
 	t.Run("without an inviter the call fails closed", func(t *testing.T) {
 		svc, _ := build(pending, map[int64]string{})

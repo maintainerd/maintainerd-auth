@@ -183,14 +183,15 @@ func TestCoreContract_EachUseCaseNeedsItsListedGrant(t *testing.T) {
 		for short, action := range uc.methods {
 			method := coreFullMethod(short)
 			t.Run(uc.name+"/"+short, func(t *testing.T) {
-				if uc.credential == coreBootstrap {
-					assert.Contains(t, grpcBootstrapMethods, method)
-					return
-				}
 				permission, mapped := grpcServicePermissions[method]
-				require.True(t, mapped, "a contract method must be served and PDP-classified")
-				assert.Equal(t, action, permission, "the action core's policy must grant")
+				if uc.credential != coreBootstrap {
+					require.True(t, mapped, "a contract method must be served and PDP-classified")
+					assert.Equal(t, action, permission, "the action core's policy must grant")
+				}
 				switch uc.credential {
+				case coreBootstrap:
+					assert.Contains(t, grpcBootstrapMethods, method)
+					assert.False(t, mapped, "a bootstrap method takes the setup token, not a bearer token")
 				case coreControl:
 					assert.Contains(t, grant, action, "the minimum grant must hold the row's action")
 					assert.True(t, reachableWithControlToken(method, grant), "the control token must reach it")

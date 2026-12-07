@@ -55,4 +55,5 @@
 | ✅ Done | [PLT-032](PLT-032-credential-json-responses-lack-cache-control-no-store.md) | ⚪ Low | Best practice | Login, register, magic-link, MFA and refresh JSON responses carry credentials without `Cache-Control: no-store` | Confirmed |
 | ✅ Done | [PLT-033](PLT-033-dev-stack-publishes-datastores-on-all-host-interfaces.md) | ⚪ Low | Best practice | The dev compose stack publishes Postgres, Redis, RabbitMQ and gRPC on every host interface with a fixed shared password | Confirmed |
 | ⬜ Todo | [PLT-039](PLT-039-signing-key-rotation-is-manual-only.md) | ⚪ Low | Best practice | Signing-key rotation is manual only: no schedule, no command, and the overlap period the runbook promises is not enforced in code | Likely |
+| ⬜ Todo | [PLT-041](PLT-041-nul-byte-in-a-query-filter-answers-500.md) | ⚪ Low | Input validation | A NUL byte in a list filter reaches Postgres and the API answers 500 instead of 400 | Confirmed |
 <!-- index:end -->

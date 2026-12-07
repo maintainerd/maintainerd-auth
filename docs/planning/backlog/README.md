@@ -168,7 +168,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [04-tenancy-clients-setup](04-tenancy-clients-setup/README.md) | 0 | 5 | 13 | 8 | 26 | 26/26 | 0 |
 | [05-iam-pdp-grpc-federation](05-iam-pdp-grpc-federation/README.md) | 1 | 9 | 17 | 7 | 34 | 27/34 | 0 |
 | [06-idp-users-privacy](06-idp-users-privacy/README.md) | 1 | 5 | 14 | 7 | 27 | 27/27 | 8 |
-| [07-platform-infra](07-platform-infra/README.md) | 0 | 3 | 19 | 15 | 37 | 30/37 | 2 |
+| [07-platform-infra](07-platform-infra/README.md) | 0 | 3 | 19 | 16 | 38 | 30/38 | 2 |
 | [08-ecosystem-sdk-integration](08-ecosystem-sdk-integration/README.md) | 0 | 7 | 19 | 8 | 34 | 18/34 | 5 |
 | [09-data-models-performance](09-data-models-performance/README.md) | 1 | 8 | 6 | 6 | 21 | 19/21 | 0 |
 | [10-architecture-consistency](10-architecture-consistency/README.md) | 0 | 7 | 11 | 4 | 22 | 3/22 | 0 |
@@ -176,7 +176,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 5 | 7 | 6/7 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 12 | 7 | 22 | 22/22 | 0 |
 | [14-frontend](14-frontend/README.md) | 0 | 7 | 30 | 14 | 51 | 50/51 | 0 |
-| **Total** | **16** | **80** | **187** | **99** | **382** | **320/382** | **27** |
+| **Total** | **16** | **80** | **187** | **100** | **383** | **320/383** | **27** |
 
 ### All tickets (most severe first)
 
@@ -564,6 +564,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [PLT-032](07-platform-infra/PLT-032-credential-json-responses-lack-cache-control-no-store.md) | 07-platform-infra | ⚪ Low | Best practice | Login, register, magic-link, MFA and refresh JSON responses carry credentials without `Cache-Control: no-store` | Confirmed |
 | ✅ Done | [PLT-033](07-platform-infra/PLT-033-dev-stack-publishes-datastores-on-all-host-interfaces.md) | 07-platform-infra | ⚪ Low | Best practice | The dev compose stack publishes Postgres, Redis, RabbitMQ and gRPC on every host interface with a fixed shared password | Confirmed |
 | ⬜ Todo | [PLT-039](07-platform-infra/PLT-039-signing-key-rotation-is-manual-only.md) | 07-platform-infra | ⚪ Low | Best practice | Signing-key rotation is manual only: no schedule, no command, and the overlap period the runbook promises is not enforced in code | Likely |
+| ⬜ Todo | [PLT-041](07-platform-infra/PLT-041-nul-byte-in-a-query-filter-answers-500.md) | 07-platform-infra | ⚪ Low | Input validation | A NUL byte in a list filter reaches Postgres and the API answers 500 instead of 400 | Confirmed |
 | ✅ Done | [TEN-018](04-tenancy-clients-setup/TEN-018-profile-picture-readable-across-tenants.md) | 04-tenancy-clients-setup | ⚪ Low | Security | An admin with `user:read` in any tenant can fetch any other tenant's profile pictures by profile UUID | Confirmed |
 | ✅ Done | [TEN-019](04-tenancy-clients-setup/TEN-019-removing-a-member-leaves-their-tenant-account-active.md) | 04-tenancy-clients-setup | ⚪ Low | Bug | Removing a tenant member deletes only the membership row; the person's copied account in that tenant (password, identity, any roles granted there) keeps working | Confirmed |
 | ✅ Done | [TEN-020](04-tenancy-clients-setup/TEN-020-grpc-setup-skips-request-validation.md) | 04-tenancy-clients-setup | ⚪ Low | Bug | gRPC SetupService `CreateTenant`, `CreateAdmin` and `RegisterControlService` skip the request validation the REST wizard applies, and neither path rejects reserved tenant slugs | Confirmed |

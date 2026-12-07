@@ -95,6 +95,56 @@ jobs:
           path: "**/testdata/fuzz/${{ matrix.target }}/"
 
   # ─────────────────────────────────────────────────────────────────────────────
+  # Restore drill (PLT-038): seed a database through the real API (setup, an
+  # admin with TOTP, a rotated signing key), pg_dump it live, restore it into a
+  # fresh database, boot auth on the copy with MIGRATE_ON_BOOT=false and an
+  # empty Redis, and check the admin still signs in with the rotated key and
+  # every pre-dump token verifies. docs/operations/backup-and-restore.md.
+  # ─────────────────────────────────────────────────────────────────────────────
+  restore-drill:
+    name: Restore drill
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: drill
+          POSTGRES_PASSWORD: drill
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U drill -d postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Go
+        uses: actions/setup-go@44694675825211faa026b3c33043df3e48a5fa00 # v6.0.0
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      # The runner's pg_dump is older than the server, which pg_dump refuses;
+      # the server's own image runs the client tools.
+      - name: Dump, restore, boot on the copy, sign in
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: "5432"
+          PGUSER: drill
+          PGPASSWORD: drill
+          REDIS_URL: redis://127.0.0.1:6379
+          PG_WRAP: docker run --rm -i --network host -e PGHOST -e PGPORT -e PGUSER -e PGPASSWORD postgres:17-alpine
+        run: ./scripts/restore-drill.sh
+
+  # ─────────────────────────────────────────────────────────────────────────────
   # Shuffled unit tier (TST-023 case 4, TST-027 case 8): the PR job runs tests
   # in source order; this run randomises it so order-dependent tests surface.
   # The seed is printed; reproduce with `go test -shuffle=<seed> ./pkg`.

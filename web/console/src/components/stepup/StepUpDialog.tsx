@@ -13,7 +13,7 @@ import {
   DialogTitle,
   cn,
 } from "@maintainerd/maintainerd-ui"
-import { MFA_METHOD_META as METHOD_META } from "@/lib/mfaMethods"
+import { MFA_METHOD_META as METHOD_META } from "@maintainerd/auth-platform/lib/mfaMethods"
 import { useToast } from "@/hooks/useToast"
 import { useTenant } from "@/hooks/useTenant"
 import { openIdentityAccount } from "@/lib/identityAccountUrl"

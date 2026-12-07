@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useMutation, type UseMutationOptions } from '@tanstack/react-query'
 import i18n from '@/i18n'
 import { getAssertion } from '@/lib/webauthn'
-import { MFA_METHOD_META, extractMFACode } from '@/lib/mfaMethods'
+import { MFA_METHOD_META, extractMFACode } from '@maintainerd/auth-platform/lib/mfaMethods'
 import {
   beginWebAuthnAuthentication,
   issueStepUpChallenge,

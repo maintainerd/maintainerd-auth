@@ -17,6 +17,13 @@ const translation = {
       tenantBootstrapFailed: 'Failed to bootstrap tenant from domain',
     },
     form: { selectOption: 'Select an option' },
+    mfaMethods: {
+      totp: { label: 'Authenticator app', codeLabel: 'Authenticator app code' },
+      webauthn: { label: 'Passkey' },
+      sms: { label: 'Text message', codeLabel: 'Text message code' },
+      emailOtp: { label: 'Email OTP', codeLabel: 'Email OTP code' },
+      backupCode: { label: 'Backup code' },
+    },
     userAgent: { unknownDevice: 'Unknown device', browserOnOs: '{browser} on {os}' },
     webauthn: { cancelled: 'Passkey verification was cancelled' },
   },

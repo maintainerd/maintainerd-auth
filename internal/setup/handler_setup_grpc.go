@@ -103,6 +103,7 @@ func (h *SetupGRPCHandler) RegisterControlService(ctx context.Context, req *auth
 		Version:        req.GetVersion(),
 		AllowedActions: req.GetAllowedActions(),
 		PolicyName:     req.GetPolicyName(),
+		Statements:     controlStatementsFromProto(req.GetStatements()),
 	}
 	if err := dto.Validate(); err != nil {
 		return nil, apperror.ToGRPCError(apperror.NewValidation(err.Error()))
@@ -120,6 +121,21 @@ func (h *SetupGRPCHandler) RegisterControlService(ctx context.Context, req *auth
 		AlreadyExisted:    resp.AlreadyExisted,
 		PolicyWasAttached: resp.PolicyWasAttached,
 	}, nil
+}
+
+// controlStatementsFromProto copies the wire statements; validation happens
+// where the document is built (ensureControlPolicy).
+func controlStatementsFromProto(in []*authv1.ControlPolicyStatement) []PolicyStatement {
+	out := make([]PolicyStatement, 0, len(in))
+	for _, st := range in {
+		out = append(out, PolicyStatement{
+			Sid:      st.GetSid(),
+			Effect:   st.GetEffect(),
+			Action:   st.GetAction(),
+			Resource: st.GetResource(),
+		})
+	}
+	return out
 }
 
 func (h *SetupGRPCHandler) CompleteSetup(ctx context.Context, _ *authv1.CompleteSetupRequest) (*authv1.CompleteSetupResponse, error) {

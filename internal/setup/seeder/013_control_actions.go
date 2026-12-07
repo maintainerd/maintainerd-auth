@@ -1,50 +1,108 @@
 package seeder
 
-// DefaultControlActions is the control surface an orchestrator gets when it does
-// not ask for a narrower one.
+import model "github.com/maintainerd/maintainerd-auth/internal/iam"
+
+// The default control policy is what an orchestrator gets when it asks for
+// nothing narrower (IAM-028, ADR-0006 §2). It grants the creation and read
+// actions core's use cases need, each on the narrowest MRN that use case
+// names, and denies destruction and secret access outright.
 //
-// It is exactly the set of permissions guarding the core-provisioning gRPC
-// services, and no more. TestControlPolicyCoversEveryCoreProvisioningMethod
-// derives that requirement from the interceptor's own maps and fails if this
-// list stops covering a method core must call, so the list cannot silently drift
-// out of date the way a hand-maintained one does.
+// Every action in it guards a core-provisioning gRPC method.
+// TestDefaultControlPolicyMatchesTheCoreSurface derives that surface from the
+// interceptor's own maps, so an RPC whose permission is neither granted nor
+// deliberately withheld fails the build instead of silently drifting.
 //
 // Deliberately absent, and why:
 //
 //   - user:* and account:*:self — between them these read and mutate every end
-//     user on the instance: change their email, strip their MFA, revoke their
-//     sessions. An orchestrator provisions tenants and their configuration and
-//     never needs them, and granting them to the most network-reachable principal
-//     on the system turns one compromise into a takeover of every tenant.
+//     user on the instance. An orchestrator provisions tenants and their
+//     configuration and never needs them.
 //
 //   - security-setting:*, ip-restriction-rule:* — the defences themselves.
 //
-//   - audit:read, auth_event:* — the evidence trail. Withheld together with the
-//     defences so an attacker who reaches the orchestrator cannot lower the
-//     controls and then erase the record of having done so.
+//   - audit:read, auth_event:* — the evidence trail, withheld with the defences
+//     so a compromised orchestrator cannot lower the controls and then erase
+//     the record of having done so.
 //
-//   - idp:*, registration-flow:*, branding:*, email-template:*, sms-template:*,
-//     email-config:*, sms-config:* — these were in the seeded policy, but their
-//     gRPC services do not exist: they are REST-only control-plane surfaces, so
-//     an orchestrator driving gRPC cannot call them. Granting a surface the
-//     holder cannot reach buys nothing today and silently becomes live the moment
-//     someone adds the RPC. An orchestrator that genuinely needs one asks for it
-//     explicitly through AllowedActions, where it is visible in the provisioning
-//     request that grants it.
-var DefaultControlActions = []string{
-	"tenant:*",
-	"tenant-setting:*",
-	"service:*",
-	"api:*",
-	"permission:*",
-	"policy:*",
-	"role:*",
-	"client:*",
-	// Registering a federation is how an orchestrator gives a workload it
-	// provisioned a platform-attested identity instead of an injected secret.
-	// It was briefly dropped from this list on the reasoning that it had no gRPC
-	// service — true at the time, and the wrong conclusion: the REST twin is
-	// unreachable to machine callers, so removing it left an orchestrator unable
-	// to configure keyless workloads at all. The gRPC service now exists.
-	"workload-identity-federation:*",
+//   - tenant:update — suspension, membership and renames stay with a delegated
+//     human (ADR-0006 §2); billing suspension is its own narrow action (IAM-033).
+//
+//   - the :update actions and service:policy:remove on what core provisioned.
+//     They need step-up today, which a machine token cannot carry; ECO-036 grants
+//     them on the objects core created. role:update is the exception, because
+//     role wiring is machine work by design (grpcStepUpMethods).
+//
+//   - every :delete and client:secret:* — denied by an explicit statement, so a
+//     second policy attached to the same principal cannot add them back.
+
+// ControlRPCSurface is the resource the interceptor's first PDP check names:
+// the gRPC method being called (grpc_interceptors.go). MRN patterns never match
+// it, so each allow statement also names it; the MRN entries scope the target,
+// which the handler asks about separately (IAM-013).
+const ControlRPCSurface = "/maintainerd.auth.v1.*"
+
+// DefaultControlTenantActions act on customer tenants, so their resource is
+// every tenant record (mrn:auth:*::tenant/*).
+var DefaultControlTenantActions = []string{
+	"tenant:create",
+	"tenant:read",
+	"tenant-setting:read",
+	"tenant-setting:update",
+}
+
+// DefaultControlAppActions register first-party apps, which live in the root
+// tenant (ADR-0006 §4), so their resource is that tenant only.
+var DefaultControlAppActions = []string{
+	"service:create",
+	"service:read",
+	"service:policy:assign",
+	"api:create",
+	"api:read",
+	"permission:create",
+	"permission:read",
+	"policy:create",
+	"policy:read",
+	"client:create",
+	"client:read",
+	"client:api:create",
+	"client:api:read",
+	"client:api:permission:create",
+	"client:api:permission:read",
+	"role:create",
+	"role:read",
+	"role:update",
+	"role:permission:create",
+	// Registering a federation gives a provisioned workload a platform-attested
+	// identity instead of an injected secret.
+	"workload-identity-federation:create",
+	"workload-identity-federation:read",
+}
+
+// DefaultControlDeniedActions are refused on every resource, whatever else the
+// principal holds.
+var DefaultControlDeniedActions = []string{"*:delete", "client:secret:*"}
+
+// DefaultControlPolicy is the default control policy for an instance whose
+// root tenant is rootTenant (its slug, a valid MRN segment).
+func DefaultControlPolicy(rootTenant string) model.PolicyDocument {
+	return model.PolicyDocument{
+		Version: "v1",
+		Statement: []model.PolicyStatement{
+			{
+				Sid: "tenants", Effect: "allow",
+				Action:   append([]string(nil), DefaultControlTenantActions...),
+				Resource: []string{"mrn:auth:*::tenant/*", ControlRPCSurface},
+			},
+			{
+				Sid: "first-party-apps", Effect: "allow",
+				Action:   append([]string(nil), DefaultControlAppActions...),
+				Resource: []string{"mrn:auth:" + rootTenant + "::*", ControlRPCSurface},
+			},
+			{
+				Sid: "no-destruction", Effect: "deny",
+				Action:   append([]string(nil), DefaultControlDeniedActions...),
+				Resource: []string{"*"},
+			},
+		},
+	}
 }

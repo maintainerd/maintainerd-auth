@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Security |
 | Severity | Medium |
 | Confidence | Confirmed (traced in code) |
@@ -32,11 +32,20 @@ The control policy predates MRN resources.
 - **Land before ECO-036**, which removes the step-up that today limits a machine caller.
 
 ## Acceptance criteria
-- [ ] A fresh bootstrap without `allowed_actions` yields an MRN-scoped policy with the deny statement.
-- [ ] `TestControlPolicyCoversEveryCoreProvisioningMethod` still passes, and a new test asserts the default policy denies `DeleteTenant`, `DeleteClient` and `GetClientSecret`.
+- [x] A fresh bootstrap without `allowed_actions` yields an MRN-scoped policy with the deny statement.
+- [x] `TestControlPolicyCoversEveryCoreProvisioningMethod` still passes, and a new test asserts the default policy denies `DeleteTenant`, `DeleteClient` and `GetClientSecret`.
 
 ## Tests to add
 - `internal/server/grpc_control_policy_coverage_test.go` and the TST-029 contract matrix.
 
 ## Related
 IAM-013, ECO-036, TST-029. Contract: `docs/integration/core.md` §3, §5.
+
+## Fix 2026-12-07
+- **Default policy.** `seeder.DefaultControlPolicy(rootSlug)` (`internal/setup/seeder/013_control_actions.go`) replaces `DefaultControlActions`. Three statements: `tenants` allows `tenant:create`, `tenant:read`, `tenant-setting:read`, `tenant-setting:update` on `mrn:auth:*::tenant/*`; `first-party-apps` allows the create and read actions core's use cases name (plus `role:update`, `role:permission:create` and `workload-identity-federation:create/read`) on `mrn:auth:<root-slug>::*`; `no-destruction` denies `*:delete` and `client:secret:*` on `*`. `tenant:update` and every other `:update` are no longer granted (ECO-036 adds the edits of what core provisioned).
+- **The RPC surface.** The interceptor's first PDP check names the gRPC method as the resource (`grpc_interceptors.go`), and MRN patterns never match it, so every allow statement also names `/maintainerd.auth.v1.*` (`seeder.ControlRPCSurface`). The MRN entries scope the target where the handler asks (cross-tenant `AllowOnTenant`, role wiring).
+- **`RegisterControlService.statements`** (`proto/maintainerd/auth/v1/setup.proto`, field 7, `ControlPolicyStatement`). Validated like any policy document (`PolicyStatement.Validate`, `PolicyDocument.Validate`); every allow must have `mrn:auth:` resources and no universal action; at least one allow; denies may name `*`. Auth appends the RPC surface to each allow. Sending it with `allowed_actions` is `InvalidArgument`. `allowed_actions` keeps its old meaning (actions on `*`) for compatibility. `controlPolicyDocument` / `controlStatementsDocument` in `internal/setup/service_setup_provision.go`.
+- **Tests.** `internal/server/grpc_control_policy_coverage_test.go`: `TestControlPolicyCoversEveryCoreProvisioningMethod` now evaluates the real default policy against every core-provisioning method and requires each permission to be granted or listed in `controlWithheld` with a reason; `TestDefaultControlPolicyDeniesDestructionAndSecrets` (DeleteTenant, DeleteClient, GetClientSecret, RotateClientSecret, DeleteAPI, DeletePolicy denied on the method, the MRN and `*`, even with a second allow-all policy attached); `TestDefaultControlPolicyIsScopedByMRN` (allowed: tenant create/read/settings on another tenant, root-tenant provisioning; denied: provisioning in another tenant, wiring another tenant's permission, `tenant:update`, `user:read`, `audit:read`, another service's MRN, a flat resource). `internal/setup/service_setup_control_policy_test.go`: `TestDefaultControlPolicyIsScoped`, `TestControlPolicyDocument` (10 refused shapes). `service_setup_test.go`: the stored document equals the default; unscoped statements write nothing. `handler_setup_grpc_test.go`: statements reach the service. `tests/integration/grpc_contract_test.go`: the bootstrapped policy equals `DefaultControlPolicy("maintainerd")`.
+- **Docs.** `docs/integration/core.md` §3 and §5, ADR-0006 §2, `docs/features/setup-and-bootstrap.md`.
+- **Behaviour change for delegated calls.** A delegated (RFC 8693) token is judged on core's policy first, so under the default policy `SetTenantStatus`, `UpdateTenant`, the member RPCs and `DeleteTenant` are now denied even with a delegated operator and step-up. Suspension returns with IAM-033 and the delegated tenant edits with ECO-036; until then a deployment that needs them sends `statements` that grant `tenant:update` (and, if it accepts it, `tenant:delete`) on `mrn:auth:*::tenant/*`.
+- **Not changed.** An already-registered control policy is returned unchanged by design, so an instance bootstrapped before this keeps its `*` policy until an operator edits it. The TST-029 contract matrix test does not exist yet, so no rows were added.

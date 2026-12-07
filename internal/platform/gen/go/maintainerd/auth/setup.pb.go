@@ -564,7 +564,18 @@ type RegisterControlServiceRequest struct {
 	// the first one's action set — quietly getting broader or narrower rights than
 	// the ones it asked for, with nothing in the response to say so. Distinct
 	// names keep each orchestrator's grant its own.
-	PolicyName    string `protobuf:"bytes,6,opt,name=policy_name,json=policyName,proto3" json:"policy_name,omitempty"`
+	PolicyName string `protobuf:"bytes,6,opt,name=policy_name,json=policyName,proto3" json:"policy_name,omitempty"`
+	// statements is the control policy as resource-scoped statements (IAM-028),
+	// validated like any policy document: no conditions, and every allow
+	// resource an mrn:auth: pattern, never "*" or a universal action. Denies may
+	// name any resource. Each allow also names the gRPC method surface the
+	// interceptor checks first. It may not be sent with allowed_actions, which
+	// grants its actions on "*" and remains for compatibility.
+	//
+	// Both empty means the default control policy: creation and read actions on
+	// mrn:auth:*::tenant/* and mrn:auth:<root-slug>::*, with every *:delete and
+	// client:secret:* denied (internal/setup/seeder/013_control_actions.go).
+	Statements    []*ControlPolicyStatement `protobuf:"bytes,7,rep,name=statements,proto3" json:"statements,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -641,6 +652,83 @@ func (x *RegisterControlServiceRequest) GetPolicyName() string {
 	return ""
 }
 
+func (x *RegisterControlServiceRequest) GetStatements() []*ControlPolicyStatement {
+	if x != nil {
+		return x.Statements
+	}
+	return nil
+}
+
+// ControlPolicyStatement is one statement of a policy document (version v1).
+type ControlPolicyStatement struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Sid   string                 `protobuf:"bytes,1,opt,name=sid,proto3" json:"sid,omitempty"`
+	// effect is "allow" or "deny".
+	Effect        string   `protobuf:"bytes,2,opt,name=effect,proto3" json:"effect,omitempty"`
+	Action        []string `protobuf:"bytes,3,rep,name=action,proto3" json:"action,omitempty"`
+	Resource      []string `protobuf:"bytes,4,rep,name=resource,proto3" json:"resource,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ControlPolicyStatement) Reset() {
+	*x = ControlPolicyStatement{}
+	mi := &file_maintainerd_auth_v1_setup_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ControlPolicyStatement) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ControlPolicyStatement) ProtoMessage() {}
+
+func (x *ControlPolicyStatement) ProtoReflect() protoreflect.Message {
+	mi := &file_maintainerd_auth_v1_setup_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ControlPolicyStatement.ProtoReflect.Descriptor instead.
+func (*ControlPolicyStatement) Descriptor() ([]byte, []int) {
+	return file_maintainerd_auth_v1_setup_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *ControlPolicyStatement) GetSid() string {
+	if x != nil {
+		return x.Sid
+	}
+	return ""
+}
+
+func (x *ControlPolicyStatement) GetEffect() string {
+	if x != nil {
+		return x.Effect
+	}
+	return ""
+}
+
+func (x *ControlPolicyStatement) GetAction() []string {
+	if x != nil {
+		return x.Action
+	}
+	return nil
+}
+
+func (x *ControlPolicyStatement) GetResource() []string {
+	if x != nil {
+		return x.Resource
+	}
+	return nil
+}
+
 type RegisterControlServiceResponse struct {
 	state             protoimpl.MessageState `protogen:"open.v1"`
 	ServiceId         string                 `protobuf:"bytes,1,opt,name=service_id,json=serviceId,proto3" json:"service_id,omitempty"`
@@ -656,7 +744,7 @@ type RegisterControlServiceResponse struct {
 
 func (x *RegisterControlServiceResponse) Reset() {
 	*x = RegisterControlServiceResponse{}
-	mi := &file_maintainerd_auth_v1_setup_proto_msgTypes[8]
+	mi := &file_maintainerd_auth_v1_setup_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -668,7 +756,7 @@ func (x *RegisterControlServiceResponse) String() string {
 func (*RegisterControlServiceResponse) ProtoMessage() {}
 
 func (x *RegisterControlServiceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_maintainerd_auth_v1_setup_proto_msgTypes[8]
+	mi := &file_maintainerd_auth_v1_setup_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -681,7 +769,7 @@ func (x *RegisterControlServiceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RegisterControlServiceResponse.ProtoReflect.Descriptor instead.
 func (*RegisterControlServiceResponse) Descriptor() ([]byte, []int) {
-	return file_maintainerd_auth_v1_setup_proto_rawDescGZIP(), []int{8}
+	return file_maintainerd_auth_v1_setup_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *RegisterControlServiceResponse) GetServiceId() string {
@@ -741,7 +829,7 @@ type CompleteSetupRequest struct {
 
 func (x *CompleteSetupRequest) Reset() {
 	*x = CompleteSetupRequest{}
-	mi := &file_maintainerd_auth_v1_setup_proto_msgTypes[9]
+	mi := &file_maintainerd_auth_v1_setup_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -753,7 +841,7 @@ func (x *CompleteSetupRequest) String() string {
 func (*CompleteSetupRequest) ProtoMessage() {}
 
 func (x *CompleteSetupRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_maintainerd_auth_v1_setup_proto_msgTypes[9]
+	mi := &file_maintainerd_auth_v1_setup_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -766,7 +854,7 @@ func (x *CompleteSetupRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CompleteSetupRequest.ProtoReflect.Descriptor instead.
 func (*CompleteSetupRequest) Descriptor() ([]byte, []int) {
-	return file_maintainerd_auth_v1_setup_proto_rawDescGZIP(), []int{9}
+	return file_maintainerd_auth_v1_setup_proto_rawDescGZIP(), []int{10}
 }
 
 type CompleteSetupResponse struct {
@@ -778,7 +866,7 @@ type CompleteSetupResponse struct {
 
 func (x *CompleteSetupResponse) Reset() {
 	*x = CompleteSetupResponse{}
-	mi := &file_maintainerd_auth_v1_setup_proto_msgTypes[10]
+	mi := &file_maintainerd_auth_v1_setup_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -790,7 +878,7 @@ func (x *CompleteSetupResponse) String() string {
 func (*CompleteSetupResponse) ProtoMessage() {}
 
 func (x *CompleteSetupResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_maintainerd_auth_v1_setup_proto_msgTypes[10]
+	mi := &file_maintainerd_auth_v1_setup_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -803,7 +891,7 @@ func (x *CompleteSetupResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CompleteSetupResponse.ProtoReflect.Descriptor instead.
 func (*CompleteSetupResponse) Descriptor() ([]byte, []int) {
-	return file_maintainerd_auth_v1_setup_proto_rawDescGZIP(), []int{10}
+	return file_maintainerd_auth_v1_setup_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *CompleteSetupResponse) GetIsSetupComplete() bool {
@@ -849,7 +937,7 @@ type EnsureControlClientRequest struct {
 
 func (x *EnsureControlClientRequest) Reset() {
 	*x = EnsureControlClientRequest{}
-	mi := &file_maintainerd_auth_v1_setup_proto_msgTypes[11]
+	mi := &file_maintainerd_auth_v1_setup_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -861,7 +949,7 @@ func (x *EnsureControlClientRequest) String() string {
 func (*EnsureControlClientRequest) ProtoMessage() {}
 
 func (x *EnsureControlClientRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_maintainerd_auth_v1_setup_proto_msgTypes[11]
+	mi := &file_maintainerd_auth_v1_setup_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -874,7 +962,7 @@ func (x *EnsureControlClientRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EnsureControlClientRequest.ProtoReflect.Descriptor instead.
 func (*EnsureControlClientRequest) Descriptor() ([]byte, []int) {
-	return file_maintainerd_auth_v1_setup_proto_rawDescGZIP(), []int{11}
+	return file_maintainerd_auth_v1_setup_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *EnsureControlClientRequest) GetName() string {
@@ -932,7 +1020,7 @@ type EnsureControlClientResponse struct {
 
 func (x *EnsureControlClientResponse) Reset() {
 	*x = EnsureControlClientResponse{}
-	mi := &file_maintainerd_auth_v1_setup_proto_msgTypes[12]
+	mi := &file_maintainerd_auth_v1_setup_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -944,7 +1032,7 @@ func (x *EnsureControlClientResponse) String() string {
 func (*EnsureControlClientResponse) ProtoMessage() {}
 
 func (x *EnsureControlClientResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_maintainerd_auth_v1_setup_proto_msgTypes[12]
+	mi := &file_maintainerd_auth_v1_setup_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -957,7 +1045,7 @@ func (x *EnsureControlClientResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EnsureControlClientResponse.ProtoReflect.Descriptor instead.
 func (*EnsureControlClientResponse) Descriptor() ([]byte, []int) {
-	return file_maintainerd_auth_v1_setup_proto_rawDescGZIP(), []int{12}
+	return file_maintainerd_auth_v1_setup_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *EnsureControlClientResponse) GetClientId() string {
@@ -1017,7 +1105,7 @@ type EnsureResourceAPIRequest struct {
 
 func (x *EnsureResourceAPIRequest) Reset() {
 	*x = EnsureResourceAPIRequest{}
-	mi := &file_maintainerd_auth_v1_setup_proto_msgTypes[13]
+	mi := &file_maintainerd_auth_v1_setup_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1029,7 +1117,7 @@ func (x *EnsureResourceAPIRequest) String() string {
 func (*EnsureResourceAPIRequest) ProtoMessage() {}
 
 func (x *EnsureResourceAPIRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_maintainerd_auth_v1_setup_proto_msgTypes[13]
+	mi := &file_maintainerd_auth_v1_setup_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1042,7 +1130,7 @@ func (x *EnsureResourceAPIRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EnsureResourceAPIRequest.ProtoReflect.Descriptor instead.
 func (*EnsureResourceAPIRequest) Descriptor() ([]byte, []int) {
-	return file_maintainerd_auth_v1_setup_proto_rawDescGZIP(), []int{13}
+	return file_maintainerd_auth_v1_setup_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *EnsureResourceAPIRequest) GetServiceName() string {
@@ -1097,7 +1185,7 @@ type EnsureResourceAPIPermission struct {
 
 func (x *EnsureResourceAPIPermission) Reset() {
 	*x = EnsureResourceAPIPermission{}
-	mi := &file_maintainerd_auth_v1_setup_proto_msgTypes[14]
+	mi := &file_maintainerd_auth_v1_setup_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1109,7 +1197,7 @@ func (x *EnsureResourceAPIPermission) String() string {
 func (*EnsureResourceAPIPermission) ProtoMessage() {}
 
 func (x *EnsureResourceAPIPermission) ProtoReflect() protoreflect.Message {
-	mi := &file_maintainerd_auth_v1_setup_proto_msgTypes[14]
+	mi := &file_maintainerd_auth_v1_setup_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1122,7 +1210,7 @@ func (x *EnsureResourceAPIPermission) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EnsureResourceAPIPermission.ProtoReflect.Descriptor instead.
 func (*EnsureResourceAPIPermission) Descriptor() ([]byte, []int) {
-	return file_maintainerd_auth_v1_setup_proto_rawDescGZIP(), []int{14}
+	return file_maintainerd_auth_v1_setup_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *EnsureResourceAPIPermission) GetName() string {
@@ -1152,7 +1240,7 @@ type EnsureResourceAPIResponse struct {
 
 func (x *EnsureResourceAPIResponse) Reset() {
 	*x = EnsureResourceAPIResponse{}
-	mi := &file_maintainerd_auth_v1_setup_proto_msgTypes[15]
+	mi := &file_maintainerd_auth_v1_setup_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1164,7 +1252,7 @@ func (x *EnsureResourceAPIResponse) String() string {
 func (*EnsureResourceAPIResponse) ProtoMessage() {}
 
 func (x *EnsureResourceAPIResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_maintainerd_auth_v1_setup_proto_msgTypes[15]
+	mi := &file_maintainerd_auth_v1_setup_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1177,7 +1265,7 @@ func (x *EnsureResourceAPIResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EnsureResourceAPIResponse.ProtoReflect.Descriptor instead.
 func (*EnsureResourceAPIResponse) Descriptor() ([]byte, []int) {
-	return file_maintainerd_auth_v1_setup_proto_rawDescGZIP(), []int{15}
+	return file_maintainerd_auth_v1_setup_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *EnsureResourceAPIResponse) GetServiceId() string {
@@ -1232,7 +1320,7 @@ type EnsureRoleRequest struct {
 
 func (x *EnsureRoleRequest) Reset() {
 	*x = EnsureRoleRequest{}
-	mi := &file_maintainerd_auth_v1_setup_proto_msgTypes[16]
+	mi := &file_maintainerd_auth_v1_setup_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1244,7 +1332,7 @@ func (x *EnsureRoleRequest) String() string {
 func (*EnsureRoleRequest) ProtoMessage() {}
 
 func (x *EnsureRoleRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_maintainerd_auth_v1_setup_proto_msgTypes[16]
+	mi := &file_maintainerd_auth_v1_setup_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1257,7 +1345,7 @@ func (x *EnsureRoleRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EnsureRoleRequest.ProtoReflect.Descriptor instead.
 func (*EnsureRoleRequest) Descriptor() ([]byte, []int) {
-	return file_maintainerd_auth_v1_setup_proto_rawDescGZIP(), []int{16}
+	return file_maintainerd_auth_v1_setup_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *EnsureRoleRequest) GetName() string {
@@ -1301,7 +1389,7 @@ type EnsureRoleResponse struct {
 
 func (x *EnsureRoleResponse) Reset() {
 	*x = EnsureRoleResponse{}
-	mi := &file_maintainerd_auth_v1_setup_proto_msgTypes[17]
+	mi := &file_maintainerd_auth_v1_setup_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1313,7 +1401,7 @@ func (x *EnsureRoleResponse) String() string {
 func (*EnsureRoleResponse) ProtoMessage() {}
 
 func (x *EnsureRoleResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_maintainerd_auth_v1_setup_proto_msgTypes[17]
+	mi := &file_maintainerd_auth_v1_setup_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1326,7 +1414,7 @@ func (x *EnsureRoleResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EnsureRoleResponse.ProtoReflect.Descriptor instead.
 func (*EnsureRoleResponse) Descriptor() ([]byte, []int) {
-	return file_maintainerd_auth_v1_setup_proto_rawDescGZIP(), []int{17}
+	return file_maintainerd_auth_v1_setup_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *EnsureRoleResponse) GetRoleId() string {
@@ -1399,7 +1487,7 @@ type EnsureConsoleClientRequest struct {
 
 func (x *EnsureConsoleClientRequest) Reset() {
 	*x = EnsureConsoleClientRequest{}
-	mi := &file_maintainerd_auth_v1_setup_proto_msgTypes[18]
+	mi := &file_maintainerd_auth_v1_setup_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1411,7 +1499,7 @@ func (x *EnsureConsoleClientRequest) String() string {
 func (*EnsureConsoleClientRequest) ProtoMessage() {}
 
 func (x *EnsureConsoleClientRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_maintainerd_auth_v1_setup_proto_msgTypes[18]
+	mi := &file_maintainerd_auth_v1_setup_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1424,7 +1512,7 @@ func (x *EnsureConsoleClientRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EnsureConsoleClientRequest.ProtoReflect.Descriptor instead.
 func (*EnsureConsoleClientRequest) Descriptor() ([]byte, []int) {
-	return file_maintainerd_auth_v1_setup_proto_rawDescGZIP(), []int{18}
+	return file_maintainerd_auth_v1_setup_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *EnsureConsoleClientRequest) GetName() string {
@@ -1482,7 +1570,7 @@ type EnsureConsoleClientResponse struct {
 
 func (x *EnsureConsoleClientResponse) Reset() {
 	*x = EnsureConsoleClientResponse{}
-	mi := &file_maintainerd_auth_v1_setup_proto_msgTypes[19]
+	mi := &file_maintainerd_auth_v1_setup_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1494,7 +1582,7 @@ func (x *EnsureConsoleClientResponse) String() string {
 func (*EnsureConsoleClientResponse) ProtoMessage() {}
 
 func (x *EnsureConsoleClientResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_maintainerd_auth_v1_setup_proto_msgTypes[19]
+	mi := &file_maintainerd_auth_v1_setup_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1507,7 +1595,7 @@ func (x *EnsureConsoleClientResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EnsureConsoleClientResponse.ProtoReflect.Descriptor instead.
 func (*EnsureConsoleClientResponse) Descriptor() ([]byte, []int) {
-	return file_maintainerd_auth_v1_setup_proto_rawDescGZIP(), []int{19}
+	return file_maintainerd_auth_v1_setup_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *EnsureConsoleClientResponse) GetClientId() string {
@@ -1590,7 +1678,7 @@ const file_maintainerd_auth_v1_setup_proto_rawDesc = "" +
 	"\busername\x18\x02 \x01(\tR\busername\x12\x1a\n" +
 	"\bfullname\x18\x03 \x01(\tR\bfullname\x12\x14\n" +
 	"\x05email\x18\x04 \x01(\tR\x05email\x12\x16\n" +
-	"\x06status\x18\x05 \x01(\tR\x06status\"\xdc\x01\n" +
+	"\x06status\x18\x05 \x01(\tR\x06status\"\xa9\x02\n" +
 	"\x1dRegisterControlServiceRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12!\n" +
 	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\x12 \n" +
@@ -1598,7 +1686,15 @@ const file_maintainerd_auth_v1_setup_proto_rawDesc = "" +
 	"\aversion\x18\x04 \x01(\tR\aversion\x12'\n" +
 	"\x0fallowed_actions\x18\x05 \x03(\tR\x0eallowedActions\x12\x1f\n" +
 	"\vpolicy_name\x18\x06 \x01(\tR\n" +
-	"policyName\"\x8d\x02\n" +
+	"policyName\x12K\n" +
+	"\n" +
+	"statements\x18\a \x03(\v2+.maintainerd.auth.v1.ControlPolicyStatementR\n" +
+	"statements\"v\n" +
+	"\x16ControlPolicyStatement\x12\x10\n" +
+	"\x03sid\x18\x01 \x01(\tR\x03sid\x12\x16\n" +
+	"\x06effect\x18\x02 \x01(\tR\x06effect\x12\x16\n" +
+	"\x06action\x18\x03 \x03(\tR\x06action\x12\x1a\n" +
+	"\bresource\x18\x04 \x03(\tR\bresource\"\x8d\x02\n" +
 	"\x1eRegisterControlServiceResponse\x12\x1d\n" +
 	"\n" +
 	"service_id\x18\x01 \x01(\tR\tserviceId\x12\x12\n" +
@@ -1695,7 +1791,7 @@ func file_maintainerd_auth_v1_setup_proto_rawDescGZIP() []byte {
 	return file_maintainerd_auth_v1_setup_proto_rawDescData
 }
 
-var file_maintainerd_auth_v1_setup_proto_msgTypes = make([]protoimpl.MessageInfo, 20)
+var file_maintainerd_auth_v1_setup_proto_msgTypes = make([]protoimpl.MessageInfo, 21)
 var file_maintainerd_auth_v1_setup_proto_goTypes = []any{
 	(*GetSetupStatusRequest)(nil),          // 0: maintainerd.auth.v1.GetSetupStatusRequest
 	(*GetSetupStatusResponse)(nil),         // 1: maintainerd.auth.v1.GetSetupStatusResponse
@@ -1705,45 +1801,47 @@ var file_maintainerd_auth_v1_setup_proto_goTypes = []any{
 	(*CreateAdminRequest)(nil),             // 5: maintainerd.auth.v1.CreateAdminRequest
 	(*CreateAdminResponse)(nil),            // 6: maintainerd.auth.v1.CreateAdminResponse
 	(*RegisterControlServiceRequest)(nil),  // 7: maintainerd.auth.v1.RegisterControlServiceRequest
-	(*RegisterControlServiceResponse)(nil), // 8: maintainerd.auth.v1.RegisterControlServiceResponse
-	(*CompleteSetupRequest)(nil),           // 9: maintainerd.auth.v1.CompleteSetupRequest
-	(*CompleteSetupResponse)(nil),          // 10: maintainerd.auth.v1.CompleteSetupResponse
-	(*EnsureControlClientRequest)(nil),     // 11: maintainerd.auth.v1.EnsureControlClientRequest
-	(*EnsureControlClientResponse)(nil),    // 12: maintainerd.auth.v1.EnsureControlClientResponse
-	(*EnsureResourceAPIRequest)(nil),       // 13: maintainerd.auth.v1.EnsureResourceAPIRequest
-	(*EnsureResourceAPIPermission)(nil),    // 14: maintainerd.auth.v1.EnsureResourceAPIPermission
-	(*EnsureResourceAPIResponse)(nil),      // 15: maintainerd.auth.v1.EnsureResourceAPIResponse
-	(*EnsureRoleRequest)(nil),              // 16: maintainerd.auth.v1.EnsureRoleRequest
-	(*EnsureRoleResponse)(nil),             // 17: maintainerd.auth.v1.EnsureRoleResponse
-	(*EnsureConsoleClientRequest)(nil),     // 18: maintainerd.auth.v1.EnsureConsoleClientRequest
-	(*EnsureConsoleClientResponse)(nil),    // 19: maintainerd.auth.v1.EnsureConsoleClientResponse
+	(*ControlPolicyStatement)(nil),         // 8: maintainerd.auth.v1.ControlPolicyStatement
+	(*RegisterControlServiceResponse)(nil), // 9: maintainerd.auth.v1.RegisterControlServiceResponse
+	(*CompleteSetupRequest)(nil),           // 10: maintainerd.auth.v1.CompleteSetupRequest
+	(*CompleteSetupResponse)(nil),          // 11: maintainerd.auth.v1.CompleteSetupResponse
+	(*EnsureControlClientRequest)(nil),     // 12: maintainerd.auth.v1.EnsureControlClientRequest
+	(*EnsureControlClientResponse)(nil),    // 13: maintainerd.auth.v1.EnsureControlClientResponse
+	(*EnsureResourceAPIRequest)(nil),       // 14: maintainerd.auth.v1.EnsureResourceAPIRequest
+	(*EnsureResourceAPIPermission)(nil),    // 15: maintainerd.auth.v1.EnsureResourceAPIPermission
+	(*EnsureResourceAPIResponse)(nil),      // 16: maintainerd.auth.v1.EnsureResourceAPIResponse
+	(*EnsureRoleRequest)(nil),              // 17: maintainerd.auth.v1.EnsureRoleRequest
+	(*EnsureRoleResponse)(nil),             // 18: maintainerd.auth.v1.EnsureRoleResponse
+	(*EnsureConsoleClientRequest)(nil),     // 19: maintainerd.auth.v1.EnsureConsoleClientRequest
+	(*EnsureConsoleClientResponse)(nil),    // 20: maintainerd.auth.v1.EnsureConsoleClientResponse
 }
 var file_maintainerd_auth_v1_setup_proto_depIdxs = []int32{
 	2,  // 0: maintainerd.auth.v1.CreateTenantRequest.metadata:type_name -> maintainerd.auth.v1.TenantMetadata
-	14, // 1: maintainerd.auth.v1.EnsureResourceAPIRequest.permissions:type_name -> maintainerd.auth.v1.EnsureResourceAPIPermission
-	0,  // 2: maintainerd.auth.v1.SetupService.GetSetupStatus:input_type -> maintainerd.auth.v1.GetSetupStatusRequest
-	3,  // 3: maintainerd.auth.v1.SetupService.CreateTenant:input_type -> maintainerd.auth.v1.CreateTenantRequest
-	5,  // 4: maintainerd.auth.v1.SetupService.CreateAdmin:input_type -> maintainerd.auth.v1.CreateAdminRequest
-	7,  // 5: maintainerd.auth.v1.SetupService.RegisterControlService:input_type -> maintainerd.auth.v1.RegisterControlServiceRequest
-	11, // 6: maintainerd.auth.v1.SetupService.EnsureControlClient:input_type -> maintainerd.auth.v1.EnsureControlClientRequest
-	13, // 7: maintainerd.auth.v1.SetupService.EnsureResourceAPI:input_type -> maintainerd.auth.v1.EnsureResourceAPIRequest
-	16, // 8: maintainerd.auth.v1.SetupService.EnsureRole:input_type -> maintainerd.auth.v1.EnsureRoleRequest
-	18, // 9: maintainerd.auth.v1.SetupService.EnsureConsoleClient:input_type -> maintainerd.auth.v1.EnsureConsoleClientRequest
-	9,  // 10: maintainerd.auth.v1.SetupService.CompleteSetup:input_type -> maintainerd.auth.v1.CompleteSetupRequest
-	1,  // 11: maintainerd.auth.v1.SetupService.GetSetupStatus:output_type -> maintainerd.auth.v1.GetSetupStatusResponse
-	4,  // 12: maintainerd.auth.v1.SetupService.CreateTenant:output_type -> maintainerd.auth.v1.CreateTenantResponse
-	6,  // 13: maintainerd.auth.v1.SetupService.CreateAdmin:output_type -> maintainerd.auth.v1.CreateAdminResponse
-	8,  // 14: maintainerd.auth.v1.SetupService.RegisterControlService:output_type -> maintainerd.auth.v1.RegisterControlServiceResponse
-	12, // 15: maintainerd.auth.v1.SetupService.EnsureControlClient:output_type -> maintainerd.auth.v1.EnsureControlClientResponse
-	15, // 16: maintainerd.auth.v1.SetupService.EnsureResourceAPI:output_type -> maintainerd.auth.v1.EnsureResourceAPIResponse
-	17, // 17: maintainerd.auth.v1.SetupService.EnsureRole:output_type -> maintainerd.auth.v1.EnsureRoleResponse
-	19, // 18: maintainerd.auth.v1.SetupService.EnsureConsoleClient:output_type -> maintainerd.auth.v1.EnsureConsoleClientResponse
-	10, // 19: maintainerd.auth.v1.SetupService.CompleteSetup:output_type -> maintainerd.auth.v1.CompleteSetupResponse
-	11, // [11:20] is the sub-list for method output_type
-	2,  // [2:11] is the sub-list for method input_type
-	2,  // [2:2] is the sub-list for extension type_name
-	2,  // [2:2] is the sub-list for extension extendee
-	0,  // [0:2] is the sub-list for field type_name
+	8,  // 1: maintainerd.auth.v1.RegisterControlServiceRequest.statements:type_name -> maintainerd.auth.v1.ControlPolicyStatement
+	15, // 2: maintainerd.auth.v1.EnsureResourceAPIRequest.permissions:type_name -> maintainerd.auth.v1.EnsureResourceAPIPermission
+	0,  // 3: maintainerd.auth.v1.SetupService.GetSetupStatus:input_type -> maintainerd.auth.v1.GetSetupStatusRequest
+	3,  // 4: maintainerd.auth.v1.SetupService.CreateTenant:input_type -> maintainerd.auth.v1.CreateTenantRequest
+	5,  // 5: maintainerd.auth.v1.SetupService.CreateAdmin:input_type -> maintainerd.auth.v1.CreateAdminRequest
+	7,  // 6: maintainerd.auth.v1.SetupService.RegisterControlService:input_type -> maintainerd.auth.v1.RegisterControlServiceRequest
+	12, // 7: maintainerd.auth.v1.SetupService.EnsureControlClient:input_type -> maintainerd.auth.v1.EnsureControlClientRequest
+	14, // 8: maintainerd.auth.v1.SetupService.EnsureResourceAPI:input_type -> maintainerd.auth.v1.EnsureResourceAPIRequest
+	17, // 9: maintainerd.auth.v1.SetupService.EnsureRole:input_type -> maintainerd.auth.v1.EnsureRoleRequest
+	19, // 10: maintainerd.auth.v1.SetupService.EnsureConsoleClient:input_type -> maintainerd.auth.v1.EnsureConsoleClientRequest
+	10, // 11: maintainerd.auth.v1.SetupService.CompleteSetup:input_type -> maintainerd.auth.v1.CompleteSetupRequest
+	1,  // 12: maintainerd.auth.v1.SetupService.GetSetupStatus:output_type -> maintainerd.auth.v1.GetSetupStatusResponse
+	4,  // 13: maintainerd.auth.v1.SetupService.CreateTenant:output_type -> maintainerd.auth.v1.CreateTenantResponse
+	6,  // 14: maintainerd.auth.v1.SetupService.CreateAdmin:output_type -> maintainerd.auth.v1.CreateAdminResponse
+	9,  // 15: maintainerd.auth.v1.SetupService.RegisterControlService:output_type -> maintainerd.auth.v1.RegisterControlServiceResponse
+	13, // 16: maintainerd.auth.v1.SetupService.EnsureControlClient:output_type -> maintainerd.auth.v1.EnsureControlClientResponse
+	16, // 17: maintainerd.auth.v1.SetupService.EnsureResourceAPI:output_type -> maintainerd.auth.v1.EnsureResourceAPIResponse
+	18, // 18: maintainerd.auth.v1.SetupService.EnsureRole:output_type -> maintainerd.auth.v1.EnsureRoleResponse
+	20, // 19: maintainerd.auth.v1.SetupService.EnsureConsoleClient:output_type -> maintainerd.auth.v1.EnsureConsoleClientResponse
+	11, // 20: maintainerd.auth.v1.SetupService.CompleteSetup:output_type -> maintainerd.auth.v1.CompleteSetupResponse
+	12, // [12:21] is the sub-list for method output_type
+	3,  // [3:12] is the sub-list for method input_type
+	3,  // [3:3] is the sub-list for extension type_name
+	3,  // [3:3] is the sub-list for extension extendee
+	0,  // [0:3] is the sub-list for field type_name
 }
 
 func init() { file_maintainerd_auth_v1_setup_proto_init() }
@@ -1757,7 +1855,7 @@ func file_maintainerd_auth_v1_setup_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_maintainerd_auth_v1_setup_proto_rawDesc), len(file_maintainerd_auth_v1_setup_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   20,
+			NumMessages:   21,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

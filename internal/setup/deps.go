@@ -29,6 +29,7 @@ type Role = iam.Role
 type Service = iam.Service
 type Policy = iam.Policy
 type ServicePolicy = iam.ServicePolicy
+type PolicyStatement = iam.PolicyStatement
 type RoleRepositoryGetFilter = iam.RoleRepositoryGetFilter
 type ServiceRepositoryGetFilter = iam.ServiceRepositoryGetFilter
 type PolicyRepositoryGetFilter = iam.PolicyRepositoryGetFilter

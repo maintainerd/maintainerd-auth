@@ -2,11 +2,14 @@ package setup
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
+	"github.com/maintainerd/maintainerd-auth/internal/setup/seeder"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
@@ -117,10 +120,32 @@ func TestSetupService_RegisterControlService(t *testing.T) {
 		require.NoError(t, err)
 		require.NotNil(t, policyRepo.created, "the policy must be created, not required")
 		assert.Equal(t, DefaultControlPolicyName, policyRepo.created.Name)
-		document := string(policyRepo.created.Document)
-		assert.Contains(t, document, "tenant:*")
-		// The grant an orchestrator has no business holding.
-		assert.NotContains(t, document, `"user:*"`)
+		// MRN-scoped and denying destruction (IAM-028), for the system tenant's slug.
+		want, err := json.Marshal(seeder.DefaultControlPolicy(tenant.Name))
+		require.NoError(t, err)
+		assert.JSONEq(t, string(want), string(policyRepo.created.Document))
+		assert.NotContains(t, string(policyRepo.created.Document), `"user:*"`)
+		assert.NoError(t, mock.ExpectationsWereMet())
+	})
+
+	// An unscoped allow in caller statements is refused before anything is
+	// written, so the registration leaves no principal behind.
+	t.Run("refuses unscoped statements and writes nothing", func(t *testing.T) {
+		db, mock := newMockGormDB(t)
+		mock.ExpectBegin()
+		mock.ExpectRollback()
+		policyRepo := &mockPolicyRepo{
+			findByNameAndVersionFn: func(string, string, int64) (*Policy, error) { return nil, nil },
+		}
+		svc := newService(db, &mockServiceRepo{}, policyRepo, &mockServicePolicyRepo{}, nil)
+
+		req := validReq
+		req.Statements = []PolicyStatement{{Effect: "allow", Action: []string{"tenant:delete"}, Resource: []string{"*"}}}
+		_, err := svc.RegisterControlService(context.Background(), req)
+
+		var validation *apperror.ValidationError
+		require.ErrorAs(t, err, &validation)
+		assert.Nil(t, policyRepo.created)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 

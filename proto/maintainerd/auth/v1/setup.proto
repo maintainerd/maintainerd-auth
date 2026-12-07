@@ -120,6 +120,27 @@ message RegisterControlServiceRequest {
   // the ones it asked for, with nothing in the response to say so. Distinct
   // names keep each orchestrator's grant its own.
   string policy_name = 6;
+
+  // statements is the control policy as resource-scoped statements (IAM-028),
+  // validated like any policy document: no conditions, and every allow
+  // resource an mrn:auth: pattern, never "*" or a universal action. Denies may
+  // name any resource. Each allow also names the gRPC method surface the
+  // interceptor checks first. It may not be sent with allowed_actions, which
+  // grants its actions on "*" and remains for compatibility.
+  //
+  // Both empty means the default control policy: creation and read actions on
+  // mrn:auth:*::tenant/* and mrn:auth:<root-slug>::*, with every *:delete and
+  // client:secret:* denied (internal/setup/seeder/013_control_actions.go).
+  repeated ControlPolicyStatement statements = 7;
+}
+
+// ControlPolicyStatement is one statement of a policy document (version v1).
+message ControlPolicyStatement {
+  string sid = 1;
+  // effect is "allow" or "deny".
+  string effect = 2;
+  repeated string action = 3;
+  repeated string resource = 4;
 }
 
 message RegisterControlServiceResponse {

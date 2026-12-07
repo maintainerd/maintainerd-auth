@@ -51,9 +51,11 @@ type CompleteSetupResponseDTO struct {
 }
 
 type RegisterControlServiceRequestDTO struct {
-	// AllowedActions is the control policy, supplied by the caller. Empty means
-	// the documented default set (see seeder.DefaultControlActions), which excludes
-	// user:* and account:*:self.
+	// Statements is the control policy as MRN-scoped statements (IAM-028).
+	// Empty falls back to AllowedActions, then to seeder.DefaultControlPolicy.
+	Statements []PolicyStatement `json:"-"`
+	// AllowedActions is the legacy form: the actions are granted on "*". Empty
+	// means the default policy. It may not be sent with Statements.
 	AllowedActions []string
 	// PolicyName names this orchestrator's control policy. Empty means the
 	// default. Distinct names let an instance serve more than one orchestrator

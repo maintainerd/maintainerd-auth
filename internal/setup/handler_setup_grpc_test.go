@@ -145,6 +145,10 @@ func TestSetupGRPCHandler_RegisterControlService(t *testing.T) {
 			assert.Equal(t, "core", req.Name)
 			assert.Equal(t, "Core", req.DisplayName)
 			assert.Equal(t, "v1", req.Version)
+			assert.Equal(t, []PolicyStatement{{
+				Sid: "tenants", Effect: "allow",
+				Action: []string{"tenant:read"}, Resource: []string{"mrn:auth:*::tenant/*"},
+			}}, req.Statements, "the wire statements reach the service unchanged")
 			return &RegisterControlServiceResponseDTO{
 				ServiceUUID:       "service-1",
 				Name:              req.Name,
@@ -162,6 +166,10 @@ func TestSetupGRPCHandler_RegisterControlService(t *testing.T) {
 		DisplayName: "Core",
 		Description: "control plane",
 		Version:     "v1",
+		Statements: []*authv1.ControlPolicyStatement{{
+			Sid: "tenants", Effect: "allow",
+			Action: []string{"tenant:read"}, Resource: []string{"mrn:auth:*::tenant/*"},
+		}},
 	})
 
 	require.NoError(t, err)

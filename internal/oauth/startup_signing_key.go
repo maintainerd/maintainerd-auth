@@ -151,11 +151,14 @@ func registerEnvSigningKey(ctx context.Context, repo SigningKeyRepository) error
 }
 
 // syncSigningKeys makes this process's key set equal the active global rows.
+// A row whose created_at is still ahead was published early by scheduled
+// rotation (PLT-039): it verifies, and signs once that time has passed.
 func syncSigningKeys(ctx context.Context, repo SigningKeyRepository) error {
 	rows, err := repo.FindActiveByTenantID(ctx, 0)
 	if err != nil {
 		return fmt.Errorf("signing key: query DB: %w", err)
 	}
+	now := time.Now()
 	var signer *rsa.PrivateKey
 	var signerKID string
 	verifyOnly := make([]jwtplatform.PublicKeyEntry, 0, len(rows))
@@ -165,6 +168,10 @@ func syncSigningKeys(ctx context.Context, repo SigningKeyRepository) error {
 		pub, err := jwtlib.ParseRSAPublicKeyFromPEM([]byte(row.PublicKeyPEM))
 		if err != nil {
 			slog.WarnContext(ctx, "signing key: unreadable public key, key not trusted", "kid", row.KID, "error", err)
+			continue
+		}
+		if row.CreatedAt.After(now) { // published ahead of signing
+			verifyOnly = append(verifyOnly, jwtplatform.PublicKeyEntry{KID: row.KID, PubKey: pub})
 			continue
 		}
 		priv, err := rowPrivateKey(row)
@@ -229,20 +236,49 @@ func rowPrivateKey(row *SigningKey) (*rsa.PrivateKey, error) {
 // issued can remain valid.
 var signingKeyRetentionWindow = jwtplatform.RefreshTokenTTL
 
+// signingKeyClockSkew covers verifiers whose clocks run behind ours.
+const signingKeyClockSkew = time.Minute
+
+// retireNotBefore is the earliest a key that stopped signing at stoppedAt may
+// leave JWKS: every token it signed has expired by then (PLT-039).
+func retireNotBefore(stoppedAt time.Time) time.Time {
+	return stoppedAt.Add(signingKeyRetentionWindow + signingKeyClockSkew)
+}
+
 func rotateGlobalSigningKey(ctx context.Context, repo SigningKeyRepository) error {
 	previous, err := repo.FindActiveByTenantID(ctx, 0)
 	if err != nil {
 		return fmt.Errorf("signing key: query DB: %w", err)
 	}
-
-	_, privPEM, pubPEM, err := generateGlobalKeyMaterial()
+	now := time.Now()
+	kid, err := storeNewSigningKey(ctx, repo, now)
 	if err != nil {
 		return err
+	}
+	retireSuperseded(ctx, repo, previous, now, now)
+
+	// Load only AFTER the row is committed. Installing first would leave the
+	// process signing with a key no restart and no other replica could load.
+	if err := syncSigningKeys(ctx, repo); err != nil {
+		return fmt.Errorf("signing key: install rotated key: %w", err)
+	}
+
+	slog.InfoContext(ctx, "rotated RS256 signing key", "kid", kid, "superseded", len(previous))
+	return nil
+}
+
+// storeNewSigningKey mints a key pair and stores it as an active row, private
+// key sealed. createdAt is when it starts signing: now for a manual rotation,
+// ahead of now for a scheduled one, which is published in the meantime.
+func storeNewSigningKey(ctx context.Context, repo SigningKeyRepository, createdAt time.Time) (string, error) {
+	_, privPEM, pubPEM, err := generateGlobalKeyMaterial()
+	if err != nil {
+		return "", err
 	}
 
 	storedKey, kekID, err := encryptPrivateKeyForStorage(privPEM)
 	if err != nil {
-		return err
+		return "", err
 	}
 
 	kid := jwtplatform.GenerateSecureID()
@@ -254,19 +290,25 @@ func rotateGlobalSigningKey(ctx context.Context, repo SigningKeyRepository) erro
 		PublicKeyPEM:        pubPEM,
 		PrivateKeyEncrypted: storedKey,
 		KeyEncryptionKeyID:  kekID,
+		CreatedAt:           createdAt,
 	}); err != nil {
-		return fmt.Errorf("signing key: store rotated key: %w", err)
+		return "", fmt.Errorf("signing key: store rotated key: %w", err)
 	}
+	return kid, nil
+}
 
-	// Retention runs from when a key STOPPED signing, not from its creation, or a
-	// key that signed for longer than the window would leave JWKS the moment it
-	// is replaced. The newest key signs, so a key stopped signing when the next
-	// newer one was created; the newest previous key stops now.
-	now := time.Now()
-	cutoff := now.Add(-signingKeyRetentionWindow)
-	supersededAt := now
-	for _, old := range previous { // newest first
-		if supersededAt.Before(cutoff) {
+// retireSuperseded retires the previously active keys (newest first) whose
+// tokens have all expired at now, once a new key signs from newestStart.
+//
+// Retention runs from when a key STOPPED signing, not from its creation, or a
+// key that signed for longer than the window would leave JWKS the moment it
+// is replaced. The newest key signs, so a key stopped signing when the next
+// newer one started (its created_at); the newest previous key stops at
+// newestStart.
+func retireSuperseded(ctx context.Context, repo SigningKeyRepository, previous []SigningKey, newestStart, now time.Time) {
+	supersededAt := newestStart
+	for _, old := range previous {
+		if !now.Before(retireNotBefore(supersededAt)) {
 			if err := repo.RetireByKID(ctx, old.KID); err != nil {
 				slog.WarnContext(ctx, "superseded signing key could not be retired; JWKS keeps publishing it",
 					"kid", old.KID, "error", err)
@@ -274,15 +316,6 @@ func rotateGlobalSigningKey(ctx context.Context, repo SigningKeyRepository) erro
 		}
 		supersededAt = old.CreatedAt
 	}
-
-	// Load only AFTER the row is committed. Installing first would leave the
-	// process signing with a key no restart and no other replica could load.
-	if err := syncSigningKeys(ctx, repo); err != nil {
-		return fmt.Errorf("signing key: install rotated key: %w", err)
-	}
-
-	slog.InfoContext(ctx, "rotated RS256 signing key", "kid", kid, "superseded", len(previous))
-	return nil
 }
 
 func generateGlobalKeyMaterial() (*rsa.PrivateKey, []byte, string, error) {

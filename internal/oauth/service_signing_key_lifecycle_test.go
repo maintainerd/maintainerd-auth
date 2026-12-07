@@ -45,6 +45,7 @@ func (r *fakeSigningKeyRepo) FindActiveByTenantID(context.Context, int64) ([]Sig
 	}
 	return active, nil
 }
+
 func (r *fakeSigningKeyRepo) FindByKID(_ context.Context, kid string) (*SigningKey, error) {
 	for i := range r.keys {
 		if r.keys[i].KID == kid {
@@ -63,6 +64,9 @@ func (r *fakeSigningKeyRepo) setStatus(kid, status string) {
 func (r *fakeSigningKeyRepo) Create(_ context.Context, k *SigningKey) error {
 	if r.createErr != nil {
 		return r.createErr
+	}
+	if k.CreatedAt.IsZero() { // gorm's autoCreateTime
+		k.CreatedAt = time.Now()
 	}
 	r.created = append(r.created, k)
 	// Newest first, matching signingKeyRepository.FindActiveByTenantID's
@@ -84,6 +88,12 @@ func (r *fakeSigningKeyRepo) MarkCompromised(_ context.Context, kid string) erro
 	r.compromised = append(r.compromised, kid)
 	r.setStatus(kid, "compromised")
 	return nil
+}
+
+// agePastRetention backdates the signer (the newest row) so the key it
+// superseded stopped signing longer ago than retireNotBefore allows.
+func agePastRetention(repo *fakeSigningKeyRepo) {
+	repo.keys[0].CreatedAt = time.Now().Add(-signingKeyRetentionWindow - signingKeyClockSkew - time.Minute)
 }
 
 // signingKeyRow builds an active row with a real key pair, private key stored
@@ -337,6 +347,7 @@ func TestKeyRotationService_DisownedKeyStopsEverywhere(t *testing.T) {
 		old := mintTestAccessToken(t)
 		repo := &fakeSigningKeyRepo{keys: []SigningKey{env}}
 		require.NoError(t, rotateGlobalSigningKey(ctx, repo))
+		agePastRetention(repo)
 
 		require.NoError(t, newKeyRotationSvc(t, KeyRotationServiceDeps{Repo: repo}).Retire(ctx, env.KID))
 
@@ -404,10 +415,10 @@ func TestKeyRotationService_Lifecycle(t *testing.T) {
 		assert.Empty(t, repo.retired)
 	})
 
-	t.Run("a superseded key can be retired", func(t *testing.T) {
+	t.Run("a superseded key can be retired once its tokens have expired", func(t *testing.T) {
 		envKeyRow(t, nowForTest())
-		newer, _ := signingKeyRow(t, "new", nowForTest())
-		older, _ := signingKeyRow(t, "old", nowForTest().Add(-time.Hour))
+		newer, _ := signingKeyRow(t, "new", nowForTest().Add(-signingKeyRetentionWindow-signingKeyClockSkew-time.Minute))
+		older, _ := signingKeyRow(t, "old", nowForTest().Add(-30*24*time.Hour))
 		repo := &fakeSigningKeyRepo{keys: []SigningKey{newer, older}}
 		require.NoError(t, syncSigningKeys(ctx, repo))
 		svc := newKeyRotationSvc(t, KeyRotationServiceDeps{Repo: repo})

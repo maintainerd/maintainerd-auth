@@ -10,6 +10,11 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 )
 
+const (
+	schemeHTTP  = "http"
+	schemeHTTPS = "https"
+)
+
 type RedirectURIMatch struct {
 	URI  string
 	Type string
@@ -62,7 +67,7 @@ func loopbackRedirectsMatch(registered, candidate string) bool {
 	}
 	// http only: the loopback interface is not reachable by a network attacker, so
 	// TLS is not required there — but this must never relax https elsewhere.
-	if reg.Scheme != "http" || cand.Scheme != "http" {
+	if reg.Scheme != schemeHTTP || cand.Scheme != schemeHTTP {
 		return false
 	}
 	if !isLoopbackHost(reg.Hostname()) || !isLoopbackHost(cand.Hostname()) {
@@ -132,12 +137,12 @@ func ValidateRegisteredRedirectURI(clientType, raw string) error {
 
 	scheme := strings.ToLower(parsed.Scheme)
 	switch scheme {
-	case "https":
+	case schemeHTTPS:
 		if parsed.Host == "" {
 			return fmt.Errorf("redirect_uri must include a host")
 		}
 		return nil
-	case "http":
+	case schemeHTTP:
 		// Loopback only. Plain http to a routable host would expose the
 		// authorization code on the wire.
 		if !allowsPlainHTTP(clientType, parsed.Hostname()) {
@@ -177,7 +182,7 @@ func ValidateRegisteredCORSOrigin(raw string) error {
 		parsed.RawQuery != "" || parsed.ForceQuery || strings.Contains(trimmed, "#") {
 		return fmt.Errorf("cors_origin_uri must be an origin (scheme://host[:port]) with no path, query or fragment")
 	}
-	if strings.EqualFold(parsed.Scheme, "http") && !allowsPlainHTTP("", parsed.Hostname()) {
+	if strings.EqualFold(parsed.Scheme, schemeHTTP) && !allowsPlainHTTP("", parsed.Hostname()) {
 		return fmt.Errorf("cors_origin_uri must use https (http is only allowed for localhost, 127.0.0.1 and [::1])")
 	}
 	return nil

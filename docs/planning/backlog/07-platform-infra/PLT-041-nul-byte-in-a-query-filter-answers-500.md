@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Input validation · Error handling |
 | Severity | Low |
 | Confidence | Confirmed — ZAP API scan and a manual request on the CI stack (TST-024, Fix 2026-12-07) |
@@ -31,3 +31,9 @@ Refuse control characters at the boundary once, not per handler: a shared query-
 
 ## Related
 TST-024 (cases 1–2).
+
+## Fix 2026-12-17
+- `internal/platform/middleware/include_total.go`: `IncludeTotalMiddleware`, already in the chain of the internal, management and public routers, now answers 400 `Validation failed` (naming the parameter) when any query key or value is invalid UTF-8 or holds a NUL. It was extended rather than a new middleware added, so `route_authz.golden` is unchanged. Every handler that reads `r.URL.Query()` (81 call sites) is covered at once.
+- Enum filters (`status`, `event_type`, `severity`) were not given allow-lists; a valid-but-unknown value filters to nothing, as before.
+- Tests: `TestIncludeTotalMiddleware_RejectsInvalidText` (NUL in value and key, invalid UTF-8, the ZAP attack string, clean and unicode input pass).
+- Not run: the ZAP API scan.

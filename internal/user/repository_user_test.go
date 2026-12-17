@@ -353,6 +353,28 @@ func TestUserRepository_FindRolesPaginated(t *testing.T) {
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 
+	t.Run("deleted listing is scoped by users.tenant_id, not by identities (IDP-036)", func(t *testing.T) {
+		db, mock := newMockGormDB(t)
+		repo := NewUserRepository(db)
+		tid := int64(7)
+
+		// deleteUser hard-deletes a user's identities, so the semi-join through
+		// user_identities can never match a deleted user.
+		mock.ExpectQuery(`SELECT count.+FROM "users" WHERE users.tenant_id = \$1 AND users.deleted_at IS NOT NULL`).
+			WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(1))
+		mock.ExpectQuery(`SELECT .+ FROM "users" WHERE users.tenant_id = \$1 AND users.deleted_at IS NOT NULL`).
+			WillReturnRows(sqlmock.NewRows([]string{"user_id", "user_uuid", "username"}).
+				AddRow(1, testResourceUUID, "user1"))
+		expectProfilePreloads(mock, int64(1))
+
+		result, err := repo.FindPaginated(context.Background(), UserRepositoryGetFilter{
+			TenantID: &tid, Deleted: true, Page: 1, Limit: 10, SortBy: "created_at", SortOrder: SortOrderDesc,
+		})
+		require.NoError(t, err)
+		assert.Len(t, result.Data, 1)
+		assert.NoError(t, mock.ExpectationsWereMet())
+	})
+
 	t.Run("with status filter", func(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		repo := NewUserRepository(db)

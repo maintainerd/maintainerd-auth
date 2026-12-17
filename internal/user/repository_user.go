@@ -357,9 +357,16 @@ func (r *userRepository) FindPaginated(ctx context.Context, filter UserRepositor
 	// a JOIN would list them once per identity. A semi-join (IN subquery) keeps
 	// one row per user and lets the page COUNT stay a plain count — DISTINCT
 	// users.* rendered as COUNT(DISTINCT("users"."*")), which Postgres rejects.
-	if filter.TenantID != nil || filter.ClientID != nil {
+	//
+	// A deleted user has no identity left (deleteUser hard-deletes them), so the
+	// deleted listing is scoped by the tenant kept on the users row itself.
+	scopeByIdentity := filter.TenantID != nil && !filter.Deleted
+	if filter.Deleted && filter.TenantID != nil {
+		query = query.Where("users.tenant_id = ?", *filter.TenantID)
+	}
+	if scopeByIdentity || filter.ClientID != nil {
 		ids := r.Conn(ctx).Table("user_identities").Select("user_identities.user_id")
-		if filter.TenantID != nil {
+		if scopeByIdentity {
 			ids = ids.Scopes(database.TenantScopeOn("user_identities", *filter.TenantID))
 		}
 		if filter.ClientID != nil {

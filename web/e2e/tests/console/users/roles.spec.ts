@@ -41,7 +41,6 @@ test.describe('user roles', () => {
   })
 
   test('C-USR-52 double click on Assign: one POST', async ({ page, operator, seedUser }) => {
-    knownBug('UIX-219', 'Assign Roles accepts a second click while the first POST is in flight')
     const [user, role] = [await seedUser(), await operator.role([], 'qa-dbl-role')]
     await openDetails(page, user, 'roles')
     await page.getByRole('button', { name: 'Assign Role' }).click()

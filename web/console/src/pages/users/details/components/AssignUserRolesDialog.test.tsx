@@ -219,6 +219,18 @@ describe("AssignUserRolesDialog", () => {
     expect(onOpenChange).toHaveBeenCalledWith(false)
   })
 
+  it("posts once when Assign is double-clicked before the request settles (UIX-219)", async () => {
+    const u = user()
+    assignMutateAsync.mockImplementation(() => new Promise(() => {}))
+    useRolesMock.mockReturnValue({ data: response([makeRole()]), isLoading: false })
+    renderWithProviders(
+      <AssignUserRolesDialog open onOpenChange={noop} userId="u1" existingRoleIds={[]} />,
+    )
+    await u.click(screen.getByRole("checkbox"))
+    await u.dblClick(screen.getByRole("button", { name: /assign roles/i }))
+    expect(assignMutateAsync).toHaveBeenCalledTimes(1)
+  })
+
   it("assigns multiple roles and shows the plural success message", async () => {
     const u = user()
     assignMutateAsync.mockResolvedValueOnce(undefined)

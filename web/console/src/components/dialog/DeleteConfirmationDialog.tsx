@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react"
+import { useSubmitOnce } from "@/hooks/useSubmitOnce"
 import {
   Dialog,
   DialogContent,
@@ -50,12 +51,12 @@ export function DeleteConfirmationDialog({
     }
   }, [open])
 
-  const handleConfirm = async () => {
+  const handleConfirm = useSubmitOnce(async () => {
     if (isConfirmEnabled) {
       await onConfirm()
       onOpenChange(false)
     }
-  }
+  })
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>

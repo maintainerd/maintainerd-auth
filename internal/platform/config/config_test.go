@@ -102,6 +102,29 @@ func TestInit(t *testing.T) {
 		assert.Equal(t, wantKey, AppEncryptionKey)
 	})
 
+	t.Run("token endpoint budgets default, configure and reject non-positive values", func(t *testing.T) {
+		saveGlobals(t)
+		setRequiredEnv(t)
+		require.NoError(t, Init())
+		assert.Equal(t, 600, OAuthTokenClientRatePerMinute)
+		assert.Equal(t, 10, OAuthTokenFailRatePerMinute)
+		assert.Equal(t, "", WebUIImgSrcOrigins)
+
+		t.Setenv("OAUTH_TOKEN_CLIENT_RATE_PER_MINUTE", "6000")
+		t.Setenv("OAUTH_TOKEN_FAIL_RATE_PER_MINUTE", "30")
+		t.Setenv("WEBUI_IMG_SRC_ORIGINS", "https://cdn.example.com")
+		require.NoError(t, Init())
+		assert.Equal(t, 6000, OAuthTokenClientRatePerMinute)
+		assert.Equal(t, 30, OAuthTokenFailRatePerMinute)
+		assert.Equal(t, "https://cdn.example.com", WebUIImgSrcOrigins)
+
+		t.Setenv("OAUTH_TOKEN_CLIENT_RATE_PER_MINUTE", "0")
+		t.Setenv("OAUTH_TOKEN_FAIL_RATE_PER_MINUTE", "-5")
+		require.NoError(t, Init())
+		assert.Equal(t, 600, OAuthTokenClientRatePerMinute)
+		assert.Equal(t, 10, OAuthTokenFailRatePerMinute)
+	})
+
 	t.Run("invalid secret provider", func(t *testing.T) {
 		saveGlobals(t)
 		t.Setenv("SECRET_PROVIDER", "bad_provider")

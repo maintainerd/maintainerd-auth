@@ -166,7 +166,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [02-oauth-oidc-flows](02-oauth-oidc-flows/README.md) | 2 | 7 | 15 | 10 | 34 | 32/34 | 6 |
 | [03-authn-mfa-sessions](03-authn-mfa-sessions/README.md) | 1 | 5 | 12 | 3 | 21 | 21/21 | 1 |
 | [04-tenancy-clients-setup](04-tenancy-clients-setup/README.md) | 0 | 5 | 13 | 8 | 26 | 26/26 | 0 |
-| [05-iam-pdp-grpc-federation](05-iam-pdp-grpc-federation/README.md) | 1 | 9 | 17 | 7 | 34 | 27/34 | 0 |
+| [05-iam-pdp-grpc-federation](05-iam-pdp-grpc-federation/README.md) | 1 | 9 | 17 | 7 | 34 | 28/34 | 0 |
 | [06-idp-users-privacy](06-idp-users-privacy/README.md) | 1 | 5 | 16 | 7 | 29 | 27/29 | 8 |
 | [07-platform-infra](07-platform-infra/README.md) | 0 | 3 | 19 | 16 | 38 | 33/38 | 2 |
 | [08-ecosystem-sdk-integration](08-ecosystem-sdk-integration/README.md) | 0 | 7 | 20 | 8 | 35 | 23/35 | 5 |
@@ -176,7 +176,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 5 | 7 | 7/7 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 12 | 7 | 22 | 22/22 | 0 |
 | [14-frontend](14-frontend/README.md) | 0 | 7 | 37 | 18 | 62 | 50/62 | 0 |
-| **Total** | **16** | **81** | **200** | **104** | **401** | **330/401** | **27** |
+| **Total** | **16** | **81** | **200** | **104** | **401** | **331/401** | **27** |
 
 ### All tickets (most severe first)
 
@@ -363,7 +363,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [IAM-028](05-iam-pdp-grpc-federation/IAM-028-control-policy-is-unscoped-and-includes-destruction.md) | 05-iam-pdp-grpc-federation | 🟡 Medium | Security | Core's control policy is written with `Resource: ["*"]` over every `tenant:*` action, and RegisterControlService cannot express a narrower resource | Confirmed |
 | ⬜ Todo | [IAM-029](05-iam-pdp-grpc-federation/IAM-029-pdp-user-decisions-ignore-role-permissions.md) | 05-iam-pdp-grpc-federation | 🟡 Medium | Design change | The PDP judges a user only on policies attached to their roles, never on the role permissions their tokens carry, so "may this user do X" has two different answers | Confirmed |
 | ⬜ Todo | [IAM-032](05-iam-pdp-grpc-federation/IAM-032-iam-change-events-incomplete-and-not-subscribable-by-core.md) | 05-iam-pdp-grpc-federation | 🟡 Medium | Missing feature | Core cannot subscribe to IAM change events over its contract, and attaching or detaching a role policy emits no event at all | Confirmed |
-| ⬜ Todo | [IAM-033](05-iam-pdp-grpc-federation/IAM-033-core-cannot-suspend-a-tenant-for-billing.md) | 05-iam-pdp-grpc-federation | 🟡 Medium | Feature | Core cannot suspend or reactivate a tenant for billing; every `SetTenantStatus` needs a human operator with step-up | Confirmed |
+| ✅ Done | [IAM-033](05-iam-pdp-grpc-federation/IAM-033-core-cannot-suspend-a-tenant-for-billing.md) | 05-iam-pdp-grpc-federation | 🟡 Medium | Feature | Core cannot suspend or reactivate a tenant for billing; every `SetTenantStatus` needs a human operator with step-up | Confirmed |
 | ✅ Done | [IDP-010](06-idp-users-privacy/IDP-010-saml-email-domain-allowlist-is-dead-code.md) | 06-idp-users-privacy | 🟡 Medium | Bug | SAML "email-domain allow-list" never takes effect — every SAML-asserted email is stored and asserted as verified, for any domain | Confirmed |
 | ✅ Done | [IDP-011](06-idp-users-privacy/IDP-011-federation-endpoints-skip-tenant-gates.md) | 06-idp-users-privacy | 🟡 Medium | Security | Token-minting federation endpoints are mounted outside every pre-auth tenant gate (suspended tenant, maintenance window, IP allow-list) and the credential rate limit | Confirmed |
 | ✅ Done | [IDP-012](06-idp-users-privacy/IDP-012-federated-logins-claim-mfa-and-skip-mfa-policy.md) | 06-idp-users-privacy | 🟡 Medium | Security | Direct federation credentials are stamped `amr=["mfa"]` for single-factor upstream logins, and no federated path applies the tenant's MFA policy | Confirmed |

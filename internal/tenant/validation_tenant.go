@@ -13,6 +13,8 @@ import (
 // tenant subdomain ({tenant}.auth.maintainerd.local).
 var tenantNamePattern = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]*[a-z0-9])?$`)
 
+var billingReasonPattern = regexp.MustCompile(`^[^\x00-\x1f\x7f]*$`)
+
 // reservedTenantSlugs are names that would shadow a platform host and must never
 // be assigned to a tenant. Rejecting them is security-critical: a tenant named
 // "console" would otherwise resolve to the system console host.
@@ -120,6 +122,21 @@ func (r TenantSetStatusRequestDTO) Validate() error {
 		validation.Field(&r.Status,
 			validation.Required.Error("Status is required"),
 			validation.In(shared.StatusActive, shared.StatusInactive, shared.StatusPending, shared.StatusSuspended).Error("Status must be active, inactive, pending, or suspended"),
+		),
+	)
+}
+
+func (r TenantSetBillingStatusRequestDTO) Validate() error {
+	return validation.ValidateStruct(&r,
+		validation.Field(&r.Status,
+			validation.Required.Error("Status is required"),
+			validation.In(shared.StatusActive, shared.StatusSuspended).Error("Status must be active or suspended"),
+		),
+		validation.Field(&r.Reason,
+			validation.Required.Error("Reason is required"),
+			validation.RuneLength(1, 256).Error("Reason must be at most 256 characters"),
+			// One line in the audit trail: no newlines or other control characters.
+			validation.Match(billingReasonPattern).Error("Reason must not contain control characters"),
 		),
 	)
 }

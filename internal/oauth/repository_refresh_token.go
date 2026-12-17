@@ -157,7 +157,7 @@ func (r *oauthRefreshTokenRepository) UpdateLastUsed(ctx context.Context, tokenI
 // and revoked tokens whose revoked_at is older than revokedBefore, the end of
 // the reuse-detection window (DAT-022). An unrevoked row never matches the
 // second condition, so the newest row of a live family, which rotation leaves
-// unrevoked, always stays; a revoked row without revoked_at is left to expiry.
+// unrevoked, always stays.
 // Returns the number of rows deleted.
 func (r *oauthRefreshTokenRepository) DeleteExpired(ctx context.Context, before, revokedBefore time.Time) (int64, error) {
 	// Hard delete in bounded batches: GORM drops LIMIT on a Postgres DELETE,

@@ -20,6 +20,8 @@ import (
 	"net/http"
 	"path"
 	"strings"
+
+	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 )
 
 // mount attaches an in-process API handler under a URL prefix on an SPA server.
@@ -57,6 +59,7 @@ func buildFramedSPA(static fs.FS, configJS []byte, mounts []mount, frameAncestor
 	// single built image targets any deployment without a rebuild. Replaces the
 	// old entrypoint.sh writing config.js into the nginx docroot.
 	mux.HandleFunc("/config.js", func(w http.ResponseWriter, _ *http.Request) {
+		setStaticSecurityHeaders(w, frameAncestors)
 		w.Header().Set("Content-Type", "application/javascript; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-store")
 		// configJS is built server-side from env (consoleConfigJS/identityConfigJS,
@@ -173,7 +176,9 @@ func serveIndex(w http.ResponseWriter, fsys fs.FS) {
 // applied to the SPA responses. The API mounts carry their own headers via the
 // router middleware, so these are set only on the static/HTML path.
 func setStaticSecurityHeaders(w http.ResponseWriter, frameAncestors string) {
-	w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self'; frame-ancestors "+frameAncestors+"; base-uri 'self'; form-action 'self'")
+	// style-src keeps 'unsafe-inline': the shell's loading screen and the UI
+	// libraries set inline styles at runtime (PLT-040).
+	w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src "+imgSrc(config.WebUIImgSrcOrigins)+"; font-src 'self' data:; connect-src 'self'; frame-ancestors "+frameAncestors+"; base-uri 'self'; form-action 'self'")
 	// X-Frame-Options has no allow-list; CSP frame-ancestors governs when framing
 	// is allowed at all.
 	if frameAncestors == "'none'" {
@@ -181,6 +186,23 @@ func setStaticSecurityHeaders(w http.ResponseWriter, frameAncestors string) {
 	}
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Referrer-Policy", "strict-origin-when-cross-origin")
+	if config.AppEnv == "production" {
+		w.Header().Set("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+	}
+}
+
+// imgSrc is the CSP img-src list: the app's own files (uploaded tenant logos are
+// served same-origin), inline data and blob previews, plus the operator's extra
+// https origins. An entry that is not a plain https origin is dropped, so the
+// setting cannot inject another directive.
+func imgSrc(extra string) string {
+	src := "'self' data: blob:"
+	for _, o := range strings.Fields(extra) {
+		if strings.HasPrefix(o, "https://") && !strings.ContainsAny(o, ";,'\"") {
+			src += " " + o
+		}
+	}
+	return src
 }
 
 // consoleConfigJS / identityConfigJS build the window.__ENV__ payload each SPA

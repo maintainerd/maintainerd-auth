@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
+
+	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 )
 
 // newTestFS is a minimal SPA dist: an HTML shell and one hashed asset.
@@ -184,5 +186,40 @@ func TestIdentityFrameAncestors(t *testing.T) {
 	}
 	if res := do(t, buildSPA(newTestFS(), nil, nil), http.MethodGet, "/"); res.Header.Get("X-Frame-Options") != "DENY" {
 		t.Error("the console keeps X-Frame-Options DENY")
+	}
+}
+
+func TestSPA_HSTSAndNosniffOnEveryResponse(t *testing.T) {
+	defer func(old string) { config.AppEnv = old }(config.AppEnv)
+	h := buildSPA(newTestFS(), []byte("x"), nil)
+	for _, env := range []struct{ name, want string }{
+		{"production", "max-age=31536000; includeSubDomains"},
+		{"development", ""},
+	} {
+		config.AppEnv = env.name
+		for _, p := range []string{"/", "/assets/app-abc.js", "/config.js", "/missing"} {
+			res := do(t, h, http.MethodGet, p)
+			if got := res.Header.Get("Strict-Transport-Security"); got != env.want {
+				t.Errorf("%s %s HSTS = %q, want %q", env.name, p, got, env.want)
+			}
+			if got := res.Header.Get("X-Content-Type-Options"); got != "nosniff" {
+				t.Errorf("%s %s nosniff = %q", env.name, p, got)
+			}
+		}
+	}
+}
+
+func TestSPA_CSPImgSrc(t *testing.T) {
+	defer func(old string) { config.WebUIImgSrcOrigins = old }(config.WebUIImgSrcOrigins)
+	csp := func() string {
+		return do(t, buildSPA(newTestFS(), nil, nil), http.MethodGet, "/").Header.Get("Content-Security-Policy")
+	}
+	config.WebUIImgSrcOrigins = ""
+	if got := csp(); !strings.Contains(got, "img-src 'self' data: blob:;") || strings.Contains(got, "https:") {
+		t.Errorf("default CSP must not allow any https image: %s", got)
+	}
+	config.WebUIImgSrcOrigins = "https://cdn.example.com http://plain.example.com https://x.example.com;script-src"
+	if got := csp(); !strings.Contains(got, "img-src 'self' data: blob: https://cdn.example.com;") || strings.Contains(got, "plain") || strings.Contains(got, "script-src;") {
+		t.Errorf("configured origins not applied safely: %s", got)
 	}
 }

@@ -33,7 +33,6 @@ test.describe('create user', () => {
   })
 
   test('C-USR-17 the phone is stored in E.164, whatever the form displays', async ({ page, operator }) => {
-    knownBug('UIX-212', 'the console stores the display format "+1 (202) 555-0143" instead of E.164')
     const form = new UserForm(page)
     await form.openCreate()
     const username = uniqueName('qa-e164')
@@ -46,7 +45,6 @@ test.describe('create user', () => {
   })
 
   test('C-USR-18 a metadata key typed with capitals keeps every letter', async ({ page, operator }) => {
-    knownBug('UIX-213', 'the key input strips capitals before lower-casing ("Department" becomes "epartment")')
     const form = new UserForm(page)
     await form.openCreate()
     const username = uniqueName('qa-meta')

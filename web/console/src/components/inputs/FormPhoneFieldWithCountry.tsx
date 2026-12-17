@@ -117,8 +117,9 @@ export const FormPhoneFieldWithCountry = forwardRef<HTMLDivElement, FormPhoneFie
     const emitChange = useCallback(
       (code: string, digits: string) => {
         const country = COUNTRY_CODES.find((c) => c.code === code) ?? COUNTRY_CODES[0]
-        const formatted = digits ? `${country.dial} ${formatPhone(digits)}` : country.dial
-        onChange?.(formatted)
+        // E.164 for the form value; the pretty format is display-only. No digits
+        // means no phone, so an optional phone can be cleared.
+        onChange?.(digits ? `${country.dial}${digits}` : '')
       },
       [onChange]
     )

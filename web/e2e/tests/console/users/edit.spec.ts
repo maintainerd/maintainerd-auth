@@ -1,5 +1,5 @@
 import { expectAccessible } from '../../../lib/qa/a11y'
-import { expect, knownBug, signInToConsole, test, toast, uniqueName, uniquePhone } from '../../../lib/qa/fixtures'
+import { expect, signInToConsole, test, toast, uniqueName, uniquePhone } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { expectExactlyOneWrite, expectNoWrite, rapidClick } from '../../../lib/qa/writes'
 import { KNOWN_FORM_A11Y, openDetails, UserForm } from './users'
@@ -148,7 +148,6 @@ test.describe('edit user', () => {
   })
 
   test('C-USR-80 clearing the phone on edit removes it', async ({ page, operator, seedUser }) => {
-    knownBug('UIX-222', 'an emptied phone field still holds the dial code ("+1"), fails validation, and the phone cannot be removed')
     const user = await seedUser({ phone: uniquePhone().e164 })
     const form = new UserForm(page)
     await form.openEdit(user.id)

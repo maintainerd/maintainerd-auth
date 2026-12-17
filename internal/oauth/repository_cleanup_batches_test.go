@@ -9,8 +9,6 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
-
-	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 )
 
 // DAT-008: every OAuth cleanup is a hard delete bounded by a primary-key
@@ -88,7 +86,7 @@ func TestExpiredRowPurges_RefreshPurgeUsesReuseWindow(t *testing.T) {
 		want   time.Duration
 	}{
 		"configured": {6 * time.Hour, 6 * time.Hour},
-		"zero":       {0, config.DefaultRefreshTokenReuseWindow},
+		"zero":       {0, defaultRefreshReuseWindow},
 	} {
 		t.Run(name, func(t *testing.T) {
 			db, mock := newOAuthRepoMockDB(t)

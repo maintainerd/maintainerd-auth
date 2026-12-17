@@ -7,7 +7,6 @@ import (
 
 	"gorm.io/gorm"
 
-	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 )
 
@@ -26,15 +25,19 @@ func NewCleanupLock(db *gorm.DB) CleanupLock {
 	}
 }
 
+// defaultRefreshReuseWindow backs up an unset window; keep it equal to the
+// REFRESH_TOKEN_REUSE_WINDOW default in platform/config (a domain may not import it, R20).
+const defaultRefreshReuseWindow = 24 * time.Hour
+
 // ExpiredRowPurges are the purges of oauth's own short-lived tables, each
 // through oauth's own repository. The composition root builds them and hands
 // them to the cleanup runner with the other domains' purges (ARC-004, ARC-014).
 // reuseWindow is how long a revoked refresh token stays for reuse detection
-// (DAT-022); zero or less means config.DefaultRefreshTokenReuseWindow, never
+// (DAT-022); zero or less means defaultRefreshReuseWindow, never
 // "delete at once".
 func ExpiredRowPurges(db *gorm.DB, reuseWindow time.Duration) []database.ExpiredRowPurge {
 	if reuseWindow <= 0 {
-		reuseWindow = config.DefaultRefreshTokenReuseWindow
+		reuseWindow = defaultRefreshReuseWindow
 	}
 	authCodeRepo := NewOAuthAuthorizationCodeRepository(db)
 	refreshTokenRepo := NewOAuthRefreshTokenRepository(db)

@@ -19,7 +19,7 @@ import (
 // ARC-004: oauth purges only its own tables; the other domains' purges are
 // handed in by the composition root.
 func TestOAuthExpiredRowPurges_OnlyOAuthTables(t *testing.T) {
-	purges := ExpiredRowPurges(nil)
+	purges := ExpiredRowPurges(nil, 0)
 	assert.Len(t, purges, 10)
 	for _, p := range purges {
 		assert.True(t, strings.HasPrefix(p.Table, "oauth_"), p.Table)

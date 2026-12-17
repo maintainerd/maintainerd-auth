@@ -23,7 +23,7 @@ type OAuthRefreshTokenRepository interface {
 	RevokeByUserID(ctx context.Context, userID int64) (int64, error)
 	RevokeBySession(ctx context.Context, sessionUUID uuid.UUID) (int64, error)
 	UpdateLastUsed(ctx context.Context, tokenID int64) error
-	DeleteExpired(ctx context.Context, before time.Time) (int64, error)
+	DeleteExpired(ctx context.Context, before, revokedBefore time.Time) (int64, error)
 	CountByUserAndClient(ctx context.Context, userID, clientID int64) (int64, error)
 }
 
@@ -153,13 +153,17 @@ func (r *oauthRefreshTokenRepository) UpdateLastUsed(ctx context.Context, tokenI
 		Update("last_used_at", time.Now()).Error
 }
 
-// DeleteExpired removes refresh tokens that expired before the given cutoff.
+// DeleteExpired removes refresh tokens that expired before the given cutoff,
+// and revoked tokens whose revoked_at is older than revokedBefore, the end of
+// the reuse-detection window (DAT-022). An unrevoked row never matches the
+// second condition, so the newest row of a live family, which rotation leaves
+// unrevoked, always stays; a revoked row without revoked_at is left to expiry.
 // Returns the number of rows deleted.
-func (r *oauthRefreshTokenRepository) DeleteExpired(ctx context.Context, before time.Time) (int64, error) {
+func (r *oauthRefreshTokenRepository) DeleteExpired(ctx context.Context, before, revokedBefore time.Time) (int64, error) {
 	// Hard delete in bounded batches: GORM drops LIMIT on a Postgres DELETE,
 	// and on soft-delete models it only set deleted_at, so rows stayed (DAT-008).
 	return database.DeleteInBatches(r.Conn(ctx), &OAuthRefreshToken{}, "oauth_refresh_token_id", database.CleanupBatchSize,
-		"expires_at < ?", before)
+		"expires_at < ? OR (is_revoked = true AND revoked_at < ?)", before, revokedBefore)
 }
 
 // CountByUserAndClient returns the total number of active refresh tokens for

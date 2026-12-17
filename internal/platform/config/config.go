@@ -77,6 +77,12 @@ var (
 	// maxPDPPolicyCacheTTL (D3). 0 disables the cache.
 	PDPPolicyCacheTTL time.Duration
 
+	// RefreshTokenReuseWindow (REFRESH_TOKEN_REUSE_WINDOW) is how long a revoked
+	// refresh token row is kept after revocation so a replay still revokes its
+	// family (DAT-022). After it the cleanup runner deletes the row and a replay
+	// is a plain invalid_grant.
+	RefreshTokenReuseWindow time.Duration
+
 	// Application Encryption Key (AES-256)
 	AppEncryptionKey []byte
 
@@ -254,6 +260,9 @@ func Init() error {
 		return fmt.Errorf("SETUP_WINDOW_TTL must be positive (got %s)", SetupWindowTTL)
 	}
 	if PDPPolicyCacheTTL, err = parsePDPPolicyCacheTTL(GetEnvOrDefault("PDP_POLICY_CACHE_TTL", "60s")); err != nil {
+		return err
+	}
+	if RefreshTokenReuseWindow, err = parseRefreshTokenReuseWindow(GetEnvOrDefault("REFRESH_TOKEN_REUSE_WINDOW", DefaultRefreshTokenReuseWindow.String())); err != nil {
 		return err
 	}
 	if ControlPlaneEnabled {
@@ -564,6 +573,24 @@ func parsePDPPolicyCacheTTL(raw string) (time.Duration, error) {
 		return 0, fmt.Errorf("PDP_POLICY_CACHE_TTL must be between 0 (cache off) and %s (got %s)", maxPDPPolicyCacheTTL, ttl)
 	}
 	return ttl, nil
+}
+
+// DefaultRefreshTokenReuseWindow is REFRESH_TOKEN_REUSE_WINDOW when unset.
+const DefaultRefreshTokenReuseWindow = 24 * time.Hour
+
+// minRefreshTokenReuseWindow keeps the window above any per-client grace
+// interval, so the row a grace check reads is never already gone.
+const minRefreshTokenReuseWindow = time.Hour
+
+func parseRefreshTokenReuseWindow(raw string) (time.Duration, error) {
+	d, err := time.ParseDuration(strings.TrimSpace(raw))
+	if err != nil {
+		return 0, fmt.Errorf("REFRESH_TOKEN_REUSE_WINDOW is not a valid duration: %w", err)
+	}
+	if d < minRefreshTokenReuseWindow {
+		return 0, fmt.Errorf("REFRESH_TOKEN_REUSE_WINDOW must be at least %s (got %s)", minRefreshTokenReuseWindow, d)
+	}
+	return d, nil
 }
 
 func checkTrustAllProxies(appEnv, value string) error {

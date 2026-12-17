@@ -9,6 +9,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
+
+	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 )
 
 // DAT-008: every OAuth cleanup is a hard delete bounded by a primary-key
@@ -21,9 +23,6 @@ func TestOAuthCleanup_HardDeletesInBatches(t *testing.T) {
 	}{
 		{"oauth_authorization_codes", "oauth_authorization_code_id", func(db *gorm.DB) (int64, error) {
 			return NewOAuthAuthorizationCodeRepository(db).DeleteExpired(context.Background(), time.Now())
-		}},
-		{"oauth_refresh_tokens", "oauth_refresh_token_id", func(db *gorm.DB) (int64, error) {
-			return NewOAuthRefreshTokenRepository(db).DeleteExpired(context.Background(), time.Now())
 		}},
 		{"oauth_consent_challenges", "oauth_consent_challenge_id", func(db *gorm.DB) (int64, error) {
 			return NewOAuthConsentChallengeRepository(db).DeleteExpired(context.Background(), time.Now())
@@ -60,6 +59,53 @@ func TestOAuthCleanup_HardDeletesInBatches(t *testing.T) {
 			n, err := c.run(db)
 			require.NoError(t, err)
 			assert.Equal(t, int64(3), n)
+			assert.NoError(t, mock.ExpectationsWereMet())
+		})
+	}
+}
+
+// DAT-022: the refresh delete is one batched statement; its revoked branch
+// needs is_revoked = true and a revoked_at past the cutoff, so an unrevoked row
+// can never match it.
+func TestRefreshTokenRepo_DeleteExpired_Predicate(t *testing.T) {
+	db, mock := newOAuthRepoMockDB(t)
+	mock.ExpectBegin()
+	mock.ExpectExec(`DELETE FROM "oauth_refresh_tokens" WHERE oauth_refresh_token_id IN \(SELECT "oauth_refresh_token_id" FROM "oauth_refresh_tokens" WHERE expires_at < \$1 OR \(is_revoked = true AND revoked_at < \$2\) LIMIT \$3\)`).
+		WillReturnResult(sqlmock.NewResult(0, 4))
+	mock.ExpectCommit()
+	n, err := NewOAuthRefreshTokenRepository(db).DeleteExpired(context.Background(), time.Now(), time.Now())
+	require.NoError(t, err)
+	assert.Equal(t, int64(4), n)
+	assert.NoError(t, mock.ExpectationsWereMet())
+}
+
+// DAT-022: the refresh purge deletes revoked rows at now minus the reuse
+// window; a zero window falls back to the default instead of deleting every
+// revoked row at once.
+func TestExpiredRowPurges_RefreshPurgeUsesReuseWindow(t *testing.T) {
+	for name, tc := range map[string]struct {
+		window time.Duration
+		want   time.Duration
+	}{
+		"configured": {6 * time.Hour, 6 * time.Hour},
+		"zero":       {0, config.DefaultRefreshTokenReuseWindow},
+	} {
+		t.Run(name, func(t *testing.T) {
+			db, mock := newOAuthRepoMockDB(t)
+			now := time.Now()
+			mock.ExpectBegin()
+			mock.ExpectExec(`is_revoked = true AND revoked_at < \$2`).
+				WithArgs(now, now.Add(-tc.want), sqlmock.AnyArg()).
+				WillReturnResult(sqlmock.NewResult(0, 5))
+			mock.ExpectCommit()
+			for _, p := range ExpiredRowPurges(db, tc.window) {
+				if p.Table != "oauth_refresh_tokens" {
+					continue
+				}
+				n, err := p.Purge(context.Background(), now)
+				require.NoError(t, err)
+				assert.Equal(t, int64(5), n)
+			}
 			assert.NoError(t, mock.ExpectationsWereMet())
 		})
 	}

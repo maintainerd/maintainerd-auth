@@ -17,8 +17,8 @@ type OAuthRefreshToken struct {
 	OAuthRefreshTokenUUID uuid.UUID      `gorm:"column:oauth_refresh_token_uuid;type:uuid;uniqueIndex;not null"`
 	TokenHash             string         `gorm:"column:token_hash;uniqueIndex;not null"`
 	FamilyID              uuid.UUID      `gorm:"column:family_id;index:idx_oauth_refresh_family;not null"`
-	ClientID              int64          `gorm:"column:client_id;index:idx_oauth_refresh_user_client;not null"`
-	UserID                int64          `gorm:"column:user_id;index:idx_oauth_refresh_user_client;not null"`
+	ClientID              int64          `gorm:"column:client_id;not null"`
+	UserID                int64          `gorm:"column:user_id;not null"`
 	TenantID              int64          `gorm:"column:tenant_id;not null"`
 	Scope                 pq.StringArray `gorm:"column:scope;type:text[];not null;default:'{}'"`
 	IsRevoked             bool           `gorm:"column:is_revoked;not null;default:false"`

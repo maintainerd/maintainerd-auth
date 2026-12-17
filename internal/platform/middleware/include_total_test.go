@@ -42,3 +42,32 @@ func TestIncludeTotalMiddleware(t *testing.T) {
 		})
 	}
 }
+
+func TestIncludeTotalMiddleware_RejectsInvalidText(t *testing.T) {
+	cases := []struct {
+		name, query string
+		status      int
+	}{
+		{"clean", "?name=a%20b&page=2", http.StatusOK},
+		{"unicode", "?name=%E2%9C%93", http.StatusOK},
+		{"no query", "", http.StatusOK},
+		{"nul in value", "?name=a%00b", http.StatusBadRequest},
+		{"nul in second value", "?name=ok&name=a%00b", http.StatusBadRequest},
+		{"invalid utf-8", "?event_type=%ff%fe", http.StatusBadRequest},
+		{"nul in key", "?na%00me=x", http.StatusBadRequest},
+		{"zap attack string", "?status=%27%22%00%3CscrIpt%3Ealert(1)%3B%3C%2FscRipt%3E", http.StatusBadRequest},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			called := false
+			h := IncludeTotalMiddleware(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { called = true }))
+			w := httptest.NewRecorder()
+			h.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/roles"+tc.query, nil))
+			assert.Equal(t, tc.status, w.Code)
+			assert.Equal(t, tc.status == http.StatusOK, called)
+			if tc.status == http.StatusBadRequest {
+				assert.Contains(t, w.Body.String(), "Validation failed")
+			}
+		})
+	}
+}

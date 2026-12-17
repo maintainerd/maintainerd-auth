@@ -193,12 +193,14 @@ func setStaticSecurityHeaders(w http.ResponseWriter, frameAncestors string) {
 
 // imgSrc is the CSP img-src list: the app's own files (uploaded tenant logos are
 // served same-origin), inline data and blob previews, plus the operator's extra
-// https origins. An entry that is not a plain https origin is dropped, so the
-// setting cannot inject another directive.
+// https sources: the bare `https:` scheme (the default, so off-platform tenant
+// logos and client logo_uri keep rendering, as in Auth0 and Keycloak) or
+// specific https origins. Anything else is dropped, so the setting cannot
+// inject another directive.
 func imgSrc(extra string) string {
 	src := "'self' data: blob:"
 	for _, o := range strings.Fields(extra) {
-		if strings.HasPrefix(o, "https://") && !strings.ContainsAny(o, ";,'\"") {
+		if (o == "https:" || strings.HasPrefix(o, "https://")) && !strings.ContainsAny(o, ";,'\"") {
 			src += " " + o
 		}
 	}

@@ -41,7 +41,7 @@ TST-024 (cases 1–2), PLT-027 (release image).
 
 ## Fix 2026-12-17
 - `internal/webui/webui.go`: `setStaticSecurityHeaders` sends `Strict-Transport-Security: max-age=31536000; includeSubDomains` when `APP_ENV=production`, and `/config.js` now goes through it (so it gets `nosniff` too).
-- `img-src` is `'self' data: blob:` plus the origins in the new `WEBUI_IMG_SRC_ORIGINS` (https origins only, anything else is dropped). Uploaded tenant logos are same-origin (`/public/branding/...`) and need nothing. **Behaviour change:** a tenant `logo_url`, or a client `logo_uri` on the consent screen, that points at an off-platform host stops rendering until the operator lists that origin.
+- `img-src` is `'self' data: blob:` plus the https sources in the new `WEBUI_IMG_SRC_ORIGINS` (the bare `https:` or specific https origins; anything else is dropped). Lead decision (owner rule: industry standard): the default is `https:`, so an off-platform tenant `logo_url` or a client `logo_uri` on the consent screen keeps rendering, as in Auth0 and Keycloak. Operators who want the strict policy list specific origins, or set it to `none` for uploaded (same-origin) logos only. The two 10055-4 lines stay in `.zap/known-alerts.tsv` for the default.
 - `style-src 'unsafe-inline'` stays: the shell's loading screen sets an inline `style` attribute and the UI libraries set styles at runtime. Removing it needs a nonce or hash pass over both apps; left open.
 - `.zap/known-alerts.tsv`: the two 10055-4 lines are deleted; the two 10055-6 lines stay.
 - Tests: `TestSPA_HSTSAndNosniffOnEveryResponse`, `TestSPA_CSPImgSrc` (`internal/webui/webui_test.go`).

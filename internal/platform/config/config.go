@@ -336,7 +336,7 @@ func Init() error {
 	if OAuthTokenFailRatePerMinute < 1 {
 		OAuthTokenFailRatePerMinute = 10
 	}
-	WebUIImgSrcOrigins = GetEnvOrDefault("WEBUI_IMG_SRC_ORIGINS", "")
+	WebUIImgSrcOrigins = GetEnvOrDefault("WEBUI_IMG_SRC_ORIGINS", "https:")
 	ShutdownDelaySeconds = parseIntDefault(GetEnvOrDefault("SHUTDOWN_DELAY_SECONDS", "0"), 0)
 	InviteTTLHours = parseIntDefault(GetEnvOrDefault("INVITE_TTL_HOURS", "0"), 0)
 	AppConsolePort = GetEnvOrDefault("APP_CONSOLE_PORT", "")

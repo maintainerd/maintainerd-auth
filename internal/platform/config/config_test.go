@@ -108,7 +108,7 @@ func TestInit(t *testing.T) {
 		require.NoError(t, Init())
 		assert.Equal(t, 600, OAuthTokenClientRatePerMinute)
 		assert.Equal(t, 10, OAuthTokenFailRatePerMinute)
-		assert.Equal(t, "", WebUIImgSrcOrigins)
+		assert.Equal(t, "https:", WebUIImgSrcOrigins)
 
 		t.Setenv("OAUTH_TOKEN_CLIENT_RATE_PER_MINUTE", "6000")
 		t.Setenv("OAUTH_TOKEN_FAIL_RATE_PER_MINUTE", "30")

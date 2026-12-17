@@ -264,7 +264,7 @@ func buildPublicRouter(h *handlers, application *Application) http.Handler {
 	authRateLimit := securityMiddleware.IPRateLimitMiddleware(application.RedisClient, 10, time.Minute)
 	// The token endpoint is machine-to-machine: it is limited per authenticated
 	// client, and per IP only on failed requests (OAU-008).
-	oauthTokenRateLimit := securityMiddleware.OAuthTokenRateLimitMiddleware(application.RedisClient, 10, 600, time.Minute)
+	oauthTokenRateLimit := securityMiddleware.OAuthTokenRateLimitMiddleware(application.RedisClient, config.OAuthTokenFailRatePerMinute, config.OAuthTokenClientRatePerMinute, time.Minute)
 
 	limited.Route("/api/v1", func(api chi.Router) {
 		// Public Tenant Routes (no authentication required - for login page)

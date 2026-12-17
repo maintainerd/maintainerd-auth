@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | 🟨 Partial (per-client override not added) |
 | Type | Performance · Configuration |
 | Severity | Medium |
 | Confidence | Confirmed — observed as 429 under the CI load smoke (TST-026, Fix 2026-12-07) |
@@ -31,3 +31,8 @@ Preserved behaviour: the success-only client bucket (a victim's public client_id
 
 ## Related
 OAU-008, OAU-039, TST-026 (case 1), IAM-030 (the same pattern on gRPC).
+
+## Fix 2026-12-17
+- `OAUTH_TOKEN_CLIENT_RATE_PER_MINUTE` (default 600) and `OAUTH_TOKEN_FAIL_RATE_PER_MINUTE` (default 10) are read in `internal/platform/config/config.go` and passed to `OAuthTokenRateLimitMiddleware` in `internal/server/router.go`. A value below 1 falls back to the default. Documented in `docs/contributing/environment-variables.md`.
+- The optional per-client override is not built; it needs a client column and a migration edit.
+- Tests: `TestInit` subtest "token endpoint budgets default, configure and reject non-positive values"; the middleware tests already cover configured sizes.

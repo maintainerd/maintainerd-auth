@@ -51,6 +51,9 @@ The process refuses to start (with a clear error) if any of these is missing.
 | `LOG_LEVEL` | `info` | `debug` / `info` / `warn` / `error`. |
 | `SMS_GLOBAL_DAILY_LIMIT` | `10000` | Deployment-wide cap on SMS sends per UTC day, across every tenant, on top of each tenant SMS config `daily_send_limit`. Sends past it fail like a tenant budget does. `0` disables it. Counted in Redis (per replica when Redis is down). |
 | `MANAGEMENT_TENANT_RATE_LIMIT_PER_MINUTE` | `600` | Platform ceiling on one tenant's requests to each management API route pattern (internal port), per minute. Applies whatever the tenant's own `rate_limit_config` says, `exempt_ips` included; tenants can only be stricter. `0` disables it. Counted in Redis; fails open when Redis is down. |
+| `OAUTH_TOKEN_CLIENT_RATE_PER_MINUTE` | `600` | Successful `/oauth/token` (and, in its own bucket, `/oauth/introspect`) responses one client may receive per minute. Raise it for a backend that exchanges codes for all its users. Failed requests never count against it. Counted in Redis; fails open when Redis is down. |
+| `OAUTH_TOKEN_FAIL_RATE_PER_MINUTE` | `10` | Failed token or introspection requests (bad secret, invalid grant) one IP may send per minute before it is answered 429. |
+| `WEBUI_IMG_SRC_ORIGINS` | *(empty)* | Space-separated extra origins (e.g. `https://cdn.example.com`) the console and hosted login CSP `img-src` allows, for tenant logos hosted off-platform. Uploaded logos are same-origin and need nothing. |
 | `SHUTDOWN_DELAY_SECONDS` | `0` | On SIGTERM, seconds to keep serving after `/readyz` turns 503 and before the listeners close, so the load balancer stops routing here first. Set it to your load balancer deregistration time (5–15 s on Kubernetes) unless a `preStop` hook already sleeps. |
 
 ## Cookies

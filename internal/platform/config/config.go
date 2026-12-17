@@ -130,6 +130,16 @@ var (
 	// cannot raise or disable it. 0 disables it.
 	ManagementTenantRateLimitPerMinute int
 
+	// OAuthTokenClientRatePerMinute is the successful token or introspection
+	// responses one client may receive per minute; OAuthTokenFailRatePerMinute is
+	// the failed requests one IP may send per minute (OAU-040).
+	OAuthTokenClientRatePerMinute int
+	OAuthTokenFailRatePerMinute   int
+
+	// WebUIImgSrcOrigins lists extra https origins, space separated, that the
+	// console and identity SPA CSP img-src allows (PLT-040).
+	WebUIImgSrcOrigins string
+
 	// ShutdownDelaySeconds is how long SIGTERM keeps the listeners open after
 	// readiness turns 503, so load balancers stop routing first (PLT-021).
 	ShutdownDelaySeconds int
@@ -317,6 +327,16 @@ func Init() error {
 	SecretRefreshPeriodSeconds = parseIntDefault(GetEnvOrDefault("SECRET_REFRESH_PERIOD_SECONDS", "300"), 300)
 	SMSGlobalDailyLimit = parseIntDefault(GetEnvOrDefault("SMS_GLOBAL_DAILY_LIMIT", "10000"), 10000)
 	ManagementTenantRateLimitPerMinute = parseIntDefault(GetEnvOrDefault("MANAGEMENT_TENANT_RATE_LIMIT_PER_MINUTE", "600"), 600)
+	OAuthTokenClientRatePerMinute = parseIntDefault(GetEnvOrDefault("OAUTH_TOKEN_CLIENT_RATE_PER_MINUTE", "600"), 600)
+	OAuthTokenFailRatePerMinute = parseIntDefault(GetEnvOrDefault("OAUTH_TOKEN_FAIL_RATE_PER_MINUTE", "10"), 10)
+	// A budget below 1 would answer 429 to every request, so it is never valid.
+	if OAuthTokenClientRatePerMinute < 1 {
+		OAuthTokenClientRatePerMinute = 600
+	}
+	if OAuthTokenFailRatePerMinute < 1 {
+		OAuthTokenFailRatePerMinute = 10
+	}
+	WebUIImgSrcOrigins = GetEnvOrDefault("WEBUI_IMG_SRC_ORIGINS", "")
 	ShutdownDelaySeconds = parseIntDefault(GetEnvOrDefault("SHUTDOWN_DELAY_SECONDS", "0"), 0)
 	InviteTTLHours = parseIntDefault(GetEnvOrDefault("INVITE_TTL_HOURS", "0"), 0)
 	AppConsolePort = GetEnvOrDefault("APP_CONSOLE_PORT", "")

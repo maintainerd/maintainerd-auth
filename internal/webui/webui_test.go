@@ -214,9 +214,13 @@ func TestSPA_CSPImgSrc(t *testing.T) {
 	csp := func() string {
 		return do(t, buildSPA(newTestFS(), nil, nil), http.MethodGet, "/").Header.Get("Content-Security-Policy")
 	}
-	config.WebUIImgSrcOrigins = ""
+	config.WebUIImgSrcOrigins = "https:"
+	if got := csp(); !strings.Contains(got, "img-src 'self' data: blob: https:;") {
+		t.Errorf("default CSP must keep off-platform https logos rendering: %s", got)
+	}
+	config.WebUIImgSrcOrigins = "none"
 	if got := csp(); !strings.Contains(got, "img-src 'self' data: blob:;") || strings.Contains(got, "https:") {
-		t.Errorf("default CSP must not allow any https image: %s", got)
+		t.Errorf("`none` must allow no off-platform image: %s", got)
 	}
 	config.WebUIImgSrcOrigins = "https://cdn.example.com http://plain.example.com https://x.example.com;script-src"
 	if got := csp(); !strings.Contains(got, "img-src 'self' data: blob: https://cdn.example.com;") || strings.Contains(got, "plain") || strings.Contains(got, "script-src;") {

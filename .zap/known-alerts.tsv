@@ -4,3 +4,5 @@
 # <rule id>	<site>	<ticket>	(<what>)
 10055-6	https://console.stack.test	PLT-040	(CSP style-src 'unsafe-inline' on the console SPA)
 10055-6	https://identity.stack.test	PLT-040	(CSP style-src 'unsafe-inline' on the hosted login SPA)
+10055-4	https://console.stack.test	PLT-040	(CSP img-src allows any https: origin on the console SPA by default: off-platform tenant logos; operators can narrow WEBUI_IMG_SRC_ORIGINS)
+10055-4	https://identity.stack.test	PLT-040	(CSP img-src allows any https: origin on the hosted login SPA by default: client logo_uri; operators can narrow WEBUI_IMG_SRC_ORIGINS)

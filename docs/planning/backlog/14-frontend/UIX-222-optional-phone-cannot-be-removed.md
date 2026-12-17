@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | Medium |
 | Confidence | Confirmed (reproduced by Playwright, case C-USR-80) |
@@ -34,3 +34,6 @@ Emit `''` when there are no digits, and on update send `phone: ""` when the fiel
 ## Tests to add
 - Console: `FormPhoneFieldWithCountry.test.tsx` (no digits → empty value); `UserAddOrUpdateForm.test.tsx` (cleared phone is sent as empty).
 - Remove the `knownBug('UIX-222', …)` line from case C-USR-80 in `web/e2e/tests/console/users/edit.spec.ts`.
+
+## Fix 2026-12-17
+`FormPhoneFieldWithCountry` emits `''` when there are no digits, and the edit form sends `phone: ""` so the server clears it (no server change). Tests: `FormPhoneFieldWithCountry.test.tsx`, `UserAddOrUpdateForm.test.tsx` (cleared phone is sent as empty). `knownBug` removed from C-USR-80.

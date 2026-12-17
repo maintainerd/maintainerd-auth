@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | Medium |
 | Confidence | Confirmed (reproduced by Playwright, case C-USR-42, C-USR-52) |
@@ -32,3 +32,6 @@ Guard in the component, not the caller: keep a local `submitting` ref/state set 
 ## Tests to add
 - Console: unit tests that fire two clicks before resolving the mutation and assert one call.
 - Remove the `knownBug('UIX-219', …)` line from case C-USR-42, C-USR-52 in `web/e2e/tests/console/users/`; the case then passes and guards the fix.
+
+## Fix 2026-12-17
+New `useSubmitOnce` hook (`web/console/src/hooks/useSubmitOnce.ts`): a ref set synchronously ignores a second call until the first settles. Used in `DeleteConfirmationDialog`, `ConfirmationDialog` and `AssignUserRolesDialog`. Tests: `useSubmitOnce.test.ts`, `dialogs.test.tsx`, a double-click case in `AssignUserRolesDialog.test.tsx`. `knownBug` removed from C-USR-42 and C-USR-52.

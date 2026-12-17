@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | Medium |
 | Confidence | Confirmed (reproduced by Playwright, case C-USR-46) |
@@ -32,3 +32,6 @@ Refuse with a validation error when `userUUID == deleterUserUUID` ("use account 
 ## Tests to add
 - Go: `TestUserService_Delete_RefusesSelf`, `TestUserService_Delete_RefusesLastSuperAdmin`.
 - Remove the `knownBug('IDP-037', …)` line from case C-USR-46 in `web/e2e/tests/console/users/`; the case then passes and guards the fix.
+
+## Fix 2026-12-17
+`deleteUser` (`internal/user/service_user.go`) refuses `userUUID == deleterUserUUID` with a 400 validation error ("you cannot delete your own account here; use account settings to delete it"), before any lookup, and `assertNotLastSuperAdmin` refuses removing the last active holder of the tenant's super-admin role. Tests: `TestUserService_DeleteByUUID` subtests for self-delete, last super-admin, another remaining, and a failed count. `knownBug` removed from C-USR-46. The console still offers Delete on the own-user page, because C-USR-46 drives that path and expects the 400; the server's message is shown as the error toast and nothing is deleted. Hiding the button is left out on purpose (the server is the guard).

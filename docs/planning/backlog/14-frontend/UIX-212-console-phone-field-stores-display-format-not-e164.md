@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | Medium |
 | Confidence | Confirmed (reproduced by Playwright, case C-USR-17) |
@@ -34,3 +34,6 @@ Emit E.164 from the field (`${country.dial}${digits}`) and keep the pretty forma
 - Console: `FormPhoneFieldWithCountry.test.tsx` asserts `onChange('+12025550143')`.
 - Go: `TestUserService_Create_NormalisesPhoneToE164`.
 - Remove the `knownBug('UIX-212', …)` line from case C-USR-17 in `web/e2e/tests/console/users/`; the case then passes and guards the fix.
+
+## Fix 2026-12-17
+`FormPhoneFieldWithCountry` emits `+<digits>` (E.164) and shows the pretty format in the input only. The user service normalises the phone with the new `valid.NormalizePhone` on create and update, so API and console entries store one shape. Tests: `FormPhoneFieldWithCountry.test.tsx`, `TestNormalizePhone`, create/update assertions in `service_user_test.go`, `UserAddOrUpdateForm.test.tsx`. `knownBug` removed from C-USR-17. Not done: the migration of existing rows (strip all but `+` and digits); the product is pre-v0.2.0 and migrations are create-only.

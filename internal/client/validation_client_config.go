@@ -172,7 +172,7 @@ func validateJWKSURI(raw string) error {
 	}
 	// The keys it serves decide whether a client assertion is accepted, so the
 	// fetch must be authenticated and tamper-proof.
-	if strings.ToLower(parsed.Scheme) != "https" {
+	if strings.ToLower(parsed.Scheme) != schemeHTTPS {
 		return fmt.Errorf("config.jwks_uri must use https")
 	}
 	if parsed.Fragment != "" {

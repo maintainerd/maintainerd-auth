@@ -489,7 +489,6 @@ linters:
       - {linters: [goconst], path: '^internal/authevent/service_event\.go$', text: '^string `(?:csv)` has'} # ARC-020
       - {linters: [goconst], path: '^internal/authn/handler_login\.go$', text: '^string `(?:cookie)` has'} # ARC-020
       - {linters: [goconst], path: '^internal/authn/service_login_mfa\.go$', text: '^string `(?:backup_code|disabled|enforced)` has'} # ARC-020
-      - {linters: [goconst], path: '^internal/client/redirect_match\.go$', text: '^string `(?:http|https)` has'} # ARC-020
       - {linters: [goconst], path: '^internal/federation/service_workload_exchange\.go$', text: '^string `(?:sub)` has'} # ARC-020
       - {linters: [goconst], path: '^internal/idp/service_provider\.go$', text: '^string `(?:null)` has'} # ARC-020
       - {linters: [goconst], path: '^internal/mfa/service_mfa\.go$', text: '^string `(?:backup_code)` has'} # ARC-020

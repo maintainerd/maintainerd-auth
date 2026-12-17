@@ -243,7 +243,7 @@ func (UnimplementedTenantServiceServer) RemoveTenantMember(context.Context, *Rem
 	return nil, status.Error(codes.Unimplemented, "method RemoveTenantMember not implemented")
 }
 func (UnimplementedTenantServiceServer) InviteTenantOwner(context.Context, *InviteTenantOwnerRequest) (*InviteTenantOwnerResponse, error) {
-	return nil, status.Errorf(codes.Unimplemented, "method InviteTenantOwner not implemented")
+	return nil, status.Error(codes.Unimplemented, "method InviteTenantOwner not implemented")
 }
 func (UnimplementedTenantServiceServer) mustEmbedUnimplementedTenantServiceServer() {}
 func (UnimplementedTenantServiceServer) testEmbeddedByValue()                       {}

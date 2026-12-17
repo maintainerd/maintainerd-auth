@@ -20,9 +20,14 @@ import (
 	"net/http"
 	"path"
 	"strings"
-
-	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 )
+
+// Security is what the SPA servers need from configuration: HSTS in production
+// and extra https origins for the CSP img-src (PLT-040).
+type Security struct {
+	HSTS          bool
+	ImgSrcOrigins string
+}
 
 // mount attaches an in-process API handler under a URL prefix on an SPA server.
 // When strip is non-empty it is trimmed from the path before the handler sees it
@@ -36,13 +41,13 @@ type mount struct {
 
 // buildSPA composes one SPA server: the API mounts, a dynamic /config.js, and
 // the embedded static files with client-side-routing fallback to index.html.
-func buildSPA(static fs.FS, configJS []byte, mounts []mount) http.Handler {
-	return buildFramedSPA(static, configJS, mounts, "'none'")
+func buildSPA(static fs.FS, configJS []byte, mounts []mount, sec Security) http.Handler {
+	return buildFramedSPA(static, configJS, mounts, "'none'", sec)
 }
 
 // buildFramedSPA is buildSPA with the CSP frame-ancestors source list for the
 // SPA pages ("'none'" forbids framing).
-func buildFramedSPA(static fs.FS, configJS []byte, mounts []mount, frameAncestors string) http.Handler {
+func buildFramedSPA(static fs.FS, configJS []byte, mounts []mount, frameAncestors string, sec Security) http.Handler {
 	mux := http.NewServeMux()
 
 	for _, m := range mounts {
@@ -59,7 +64,7 @@ func buildFramedSPA(static fs.FS, configJS []byte, mounts []mount, frameAncestor
 	// single built image targets any deployment without a rebuild. Replaces the
 	// old entrypoint.sh writing config.js into the nginx docroot.
 	mux.HandleFunc("/config.js", func(w http.ResponseWriter, _ *http.Request) {
-		setStaticSecurityHeaders(w, frameAncestors)
+		setStaticSecurityHeaders(w, frameAncestors, sec)
 		w.Header().Set("Content-Type", "application/javascript; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-store")
 		// configJS is built server-side from env (consoleConfigJS/identityConfigJS,
@@ -67,7 +72,7 @@ func buildFramedSPA(static fs.FS, configJS []byte, mounts []mount, frameAncestor
 		_, _ = w.Write(configJS) // nosemgrep: go.lang.security.audit.xss.no-direct-write-to-responsewriter.no-direct-write-to-responsewriter
 	})
 
-	mux.Handle("/", spaFiles(static, frameAncestors))
+	mux.Handle("/", spaFiles(static, frameAncestors, sec))
 	return mux
 }
 
@@ -131,10 +136,10 @@ func formPostBridge() http.Handler {
 // spaFiles serves embedded static assets, falling back to index.html for any
 // path that is not a real file so client-side routes resolve. Long-lived,
 // immutable caching for hashed /assets/; no-store for the HTML shell.
-func spaFiles(fsys fs.FS, frameAncestors string) http.Handler {
+func spaFiles(fsys fs.FS, frameAncestors string, sec Security) http.Handler {
 	fileServer := http.FileServer(http.FS(fsys))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		setStaticSecurityHeaders(w, frameAncestors)
+		setStaticSecurityHeaders(w, frameAncestors, sec)
 
 		// path.Clean on an absolute URL path cannot escape the root, the assets are
 		// a read-only go:embed FS, and fs.ValidPath rejects any non-clean/traversing
@@ -175,10 +180,10 @@ func serveIndex(w http.ResponseWriter, fsys fs.FS) {
 // setStaticSecurityHeaders mirrors the CSP + hardening headers the bundled nginx
 // applied to the SPA responses. The API mounts carry their own headers via the
 // router middleware, so these are set only on the static/HTML path.
-func setStaticSecurityHeaders(w http.ResponseWriter, frameAncestors string) {
+func setStaticSecurityHeaders(w http.ResponseWriter, frameAncestors string, sec Security) {
 	// style-src keeps 'unsafe-inline': the shell's loading screen and the UI
 	// libraries set inline styles at runtime (PLT-040).
-	w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src "+imgSrc(config.WebUIImgSrcOrigins)+"; font-src 'self' data:; connect-src 'self'; frame-ancestors "+frameAncestors+"; base-uri 'self'; form-action 'self'")
+	w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src "+imgSrc(sec.ImgSrcOrigins)+"; font-src 'self' data:; connect-src 'self'; frame-ancestors "+frameAncestors+"; base-uri 'self'; form-action 'self'")
 	// X-Frame-Options has no allow-list; CSP frame-ancestors governs when framing
 	// is allowed at all.
 	if frameAncestors == "'none'" {
@@ -186,7 +191,7 @@ func setStaticSecurityHeaders(w http.ResponseWriter, frameAncestors string) {
 	}
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Referrer-Policy", "strict-origin-when-cross-origin")
-	if config.AppEnv == "production" {
+	if sec.HSTS {
 		w.Header().Set("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
 	}
 }

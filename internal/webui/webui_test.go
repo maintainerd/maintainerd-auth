@@ -7,8 +7,6 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
-
-	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 )
 
 // newTestFS is a minimal SPA dist: an HTML shell and one hashed asset.
@@ -42,7 +40,7 @@ func TestConfigJSPayloads(t *testing.T) {
 }
 
 func TestBuildSPA_ConfigJS(t *testing.T) {
-	h := buildSPA(newTestFS(), []byte(`window.__ENV__ = {};`), nil)
+	h := buildSPA(newTestFS(), []byte(`window.__ENV__ = {};`), nil, Security{})
 	resp := do(t, h, http.MethodGet, "/config.js")
 	body, _ := io.ReadAll(resp.Body)
 	if string(body) != `window.__ENV__ = {};` {
@@ -57,7 +55,7 @@ func TestBuildSPA_ConfigJS(t *testing.T) {
 }
 
 func TestBuildSPA_IndexAndSecurityHeaders(t *testing.T) {
-	h := buildSPA(newTestFS(), nil, nil)
+	h := buildSPA(newTestFS(), nil, nil, Security{})
 	resp := do(t, h, http.MethodGet, "/")
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("index status = %d", resp.StatusCode)
@@ -77,7 +75,7 @@ func TestBuildSPA_IndexAndSecurityHeaders(t *testing.T) {
 }
 
 func TestBuildSPA_AssetImmutableCache(t *testing.T) {
-	h := buildSPA(newTestFS(), nil, nil)
+	h := buildSPA(newTestFS(), nil, nil, Security{})
 	resp := do(t, h, http.MethodGet, "/assets/app-abc.js")
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("asset status = %d", resp.StatusCode)
@@ -88,7 +86,7 @@ func TestBuildSPA_AssetImmutableCache(t *testing.T) {
 }
 
 func TestBuildSPA_ClientRouteFallsBackToIndex(t *testing.T) {
-	h := buildSPA(newTestFS(), nil, nil)
+	h := buildSPA(newTestFS(), nil, nil, Security{})
 	resp := do(t, h, http.MethodGet, "/tenants/42/settings") // not a real file
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("SPA fallback status = %d, want 200", resp.StatusCode)
@@ -111,7 +109,7 @@ func TestBuildSPA_APIMountAndStrip(t *testing.T) {
 			sawPrefix = r.Header.Get("X-Forwarded-Prefix")
 			data.ServeHTTP(w, r)
 		})},
-	})
+	}, Security{})
 	defer func() {
 		// TOK-012: the stripped prefix reaches the API for DPoP htu matching.
 		if sawPrefix != "/public-api" {
@@ -135,7 +133,7 @@ func TestBuildSPA_APIMountAndStrip(t *testing.T) {
 // OIDC Core 3.1.2.1 (OpenID conformance oidcc-ensure-post-request-succeeds): a
 // form-POST authorization request is re-issued as the GET the SPA route reads.
 func TestIdentitySPA_AuthorizePostBecomesGet(t *testing.T) {
-	h := buildFramedSPA(newTestFS(), nil, identityMounts(http.NotFoundHandler()), "'self'")
+	h := buildFramedSPA(newTestFS(), nil, identityMounts(http.NotFoundHandler()), "'self'", Security{})
 	for _, p := range []string{"/oauth/authorize", "/authorize"} {
 		req := httptest.NewRequest(http.MethodPost, p, strings.NewReader("client_id=c1&response_type=code&scope=openid&state=s%26t"))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
@@ -152,7 +150,7 @@ func TestIdentitySPA_AuthorizePostBecomesGet(t *testing.T) {
 
 // OAU-002: a form-POST logout is re-issued as the GET the SPA route reads.
 func TestIdentitySPA_EndSessionPostBecomesGet(t *testing.T) {
-	h := buildFramedSPA(newTestFS(), nil, identityMounts(http.NotFoundHandler()), "'self'")
+	h := buildFramedSPA(newTestFS(), nil, identityMounts(http.NotFoundHandler()), "'self'", Security{})
 	req := httptest.NewRequest(http.MethodPost, "/oauth/end_session", strings.NewReader("id_token_hint=abc&post_logout_redirect_uri=https%3A%2F%2Fapp.example.com%2F"))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	rec := httptest.NewRecorder()
@@ -177,53 +175,51 @@ func TestIdentityFrameAncestors(t *testing.T) {
 	if got := identityFrameAncestors(""); got != "'self'" {
 		t.Errorf("empty host = %q", got)
 	}
-	res := do(t, buildFramedSPA(newTestFS(), nil, nil, identityFrameAncestors("console.example.com")), http.MethodGet, "/")
+	res := do(t, buildFramedSPA(newTestFS(), nil, nil, identityFrameAncestors("console.example.com"), Security{}), http.MethodGet, "/")
 	if csp := res.Header.Get("Content-Security-Policy"); !strings.Contains(csp, "frame-ancestors 'self' https://console.example.com") {
 		t.Errorf("CSP = %q", csp)
 	}
 	if res.Header.Get("X-Frame-Options") != "" {
 		t.Error("X-Frame-Options DENY would override the allow-list")
 	}
-	if res := do(t, buildSPA(newTestFS(), nil, nil), http.MethodGet, "/"); res.Header.Get("X-Frame-Options") != "DENY" {
+	if res := do(t, buildSPA(newTestFS(), nil, nil, Security{}), http.MethodGet, "/"); res.Header.Get("X-Frame-Options") != "DENY" {
 		t.Error("the console keeps X-Frame-Options DENY")
 	}
 }
 
 func TestSPA_HSTSAndNosniffOnEveryResponse(t *testing.T) {
-	defer func(old string) { config.AppEnv = old }(config.AppEnv)
-	h := buildSPA(newTestFS(), []byte("x"), nil)
-	for _, env := range []struct{ name, want string }{
-		{"production", "max-age=31536000; includeSubDomains"},
-		{"development", ""},
+	for _, tc := range []struct {
+		hsts bool
+		want string
+	}{
+		{true, "max-age=31536000; includeSubDomains"},
+		{false, ""},
 	} {
-		config.AppEnv = env.name
+		h := buildSPA(newTestFS(), []byte("x"), nil, Security{HSTS: tc.hsts})
 		for _, p := range []string{"/", "/assets/app-abc.js", "/config.js", "/missing"} {
 			res := do(t, h, http.MethodGet, p)
-			if got := res.Header.Get("Strict-Transport-Security"); got != env.want {
-				t.Errorf("%s %s HSTS = %q, want %q", env.name, p, got, env.want)
+			if got := res.Header.Get("Strict-Transport-Security"); got != tc.want {
+				t.Errorf("hsts=%v %s HSTS = %q, want %q", tc.hsts, p, got, tc.want)
 			}
 			if got := res.Header.Get("X-Content-Type-Options"); got != "nosniff" {
-				t.Errorf("%s %s nosniff = %q", env.name, p, got)
+				t.Errorf("hsts=%v %s nosniff = %q", tc.hsts, p, got)
 			}
 		}
 	}
 }
 
 func TestSPA_CSPImgSrc(t *testing.T) {
-	defer func(old string) { config.WebUIImgSrcOrigins = old }(config.WebUIImgSrcOrigins)
-	csp := func() string {
-		return do(t, buildSPA(newTestFS(), nil, nil), http.MethodGet, "/").Header.Get("Content-Security-Policy")
+	csp := func(origins string) string {
+		return do(t, buildSPA(newTestFS(), nil, nil, Security{ImgSrcOrigins: origins}), http.MethodGet, "/").Header.Get("Content-Security-Policy")
 	}
-	config.WebUIImgSrcOrigins = "https:"
-	if got := csp(); !strings.Contains(got, "img-src 'self' data: blob: https:;") {
+	if got := csp("https:"); !strings.Contains(got, "img-src 'self' data: blob: https:;") {
 		t.Errorf("default CSP must keep off-platform https logos rendering: %s", got)
 	}
-	config.WebUIImgSrcOrigins = "none"
-	if got := csp(); !strings.Contains(got, "img-src 'self' data: blob:;") || strings.Contains(got, "https:") {
+	if got := csp("none"); !strings.Contains(got, "img-src 'self' data: blob:;") || strings.Contains(got, "https:") {
 		t.Errorf("`none` must allow no off-platform image: %s", got)
 	}
-	config.WebUIImgSrcOrigins = "https://cdn.example.com http://plain.example.com https://x.example.com;script-src"
-	if got := csp(); !strings.Contains(got, "img-src 'self' data: blob: https://cdn.example.com;") || strings.Contains(got, "plain") || strings.Contains(got, "script-src;") {
+	got := csp("https://cdn.example.com http://plain.example.com https://x.example.com;script-src")
+	if !strings.Contains(got, "img-src 'self' data: blob: https://cdn.example.com;") || strings.Contains(got, "plain") || strings.Contains(got, "script-src;") {
 		t.Errorf("configured origins not applied safely: %s", got)
 	}
 }

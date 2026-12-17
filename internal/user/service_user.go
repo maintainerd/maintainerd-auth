@@ -516,7 +516,7 @@ func (s *userService) createUser(ctx context.Context, username string, email *st
 		}
 		phoneStr := ""
 		if phone != nil {
-			phoneStr = *phone
+			phoneStr = valid.NormalizePhone(*phone)
 		}
 
 		newUser := &User{
@@ -702,7 +702,7 @@ func (s *userService) updateUser(ctx context.Context, userUUID uuid.UUID, tenant
 		}
 		phoneStr := ""
 		if phone != nil {
-			phoneStr = *phone
+			phoneStr = valid.NormalizePhone(*phone)
 		}
 
 		// Check if email is taken by another user in the same tenant (only if email is provided and different)
@@ -1106,10 +1106,43 @@ func (s *userService) CompleteAccount(ctx context.Context, userUUID uuid.UUID, t
 	return toUserServiceDataResult(updatedUser), nil
 }
 
+// assertNotLastSuperAdmin refuses removing the only active holder of the
+// tenant's super-admin role, which would leave nobody able to administer it.
+func (s *userService) assertNotLastSuperAdmin(user *User, tenantID int64) error {
+	holds := false
+	for _, r := range user.Roles {
+		if r.Name == shared.RoleSuperAdmin && r.TenantID == tenantID {
+			holds = true
+			break
+		}
+	}
+	if !holds {
+		return nil
+	}
+	var others int64
+	if err := s.db.Table("user_roles").
+		Joins("JOIN roles ON roles.role_id = user_roles.role_id AND roles.deleted_at IS NULL").
+		Joins("JOIN users ON users.user_id = user_roles.user_id AND users.deleted_at IS NULL AND users.status = ?", shared.StatusActive).
+		Where("roles.name = ? AND roles.tenant_id = ? AND user_roles.user_id <> ?", shared.RoleSuperAdmin, tenantID, user.UserID).
+		Count(&others).Error; err != nil {
+		return apperror.NewInternal("check remaining super-admins", err)
+	}
+	if others == 0 {
+		return apperror.NewValidation("cannot delete the last active super-admin of the tenant")
+	}
+	return nil
+}
+
 func (s *userService) deleteUser(ctx context.Context, userUUID uuid.UUID, tenantID int64, deleterUserUUID uuid.UUID) (*UserServiceDataResult, error) {
 	ctx, span := tracer.Start(ctx, "user.delete")
 	defer span.End()
 	span.SetAttributes(attribute.String("user.uuid", userUUID.String()), attribute.Int64("tenant.id", tenantID))
+
+	// An admin removing their own access by accident is refused here, not only
+	// hidden in the console. Self-service deletion is DELETE /account.
+	if userUUID == deleterUserUUID {
+		return nil, apperror.NewValidation("you cannot delete your own account here; use account settings to delete it")
+	}
 
 	// Check if target user exists
 	user, err := s.userRepo.FindByUUID(ctx, userUUID, "UserIdentities.IdentityProvider", "UserIdentities.Tenant", "Roles")
@@ -1154,6 +1187,10 @@ func (s *userService) deleteUser(ctx context.Context, userUUID uuid.UUID, tenant
 	}
 	if len(ownerships) > 0 {
 		return nil, apperror.NewValidation("cannot delete a user who is a tenant owner — remove their ownership first")
+	}
+
+	if err := s.assertNotLastSuperAdmin(user, tenantID); err != nil {
+		return nil, err
 	}
 
 	// Invalidate cache before deletion (identities are removed below).

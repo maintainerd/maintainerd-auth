@@ -1,7 +1,10 @@
 // Package valid provides input validation helpers.
 package valid
 
-import "regexp"
+import (
+	"regexp"
+	"strings"
+)
 
 // Package-level compiled regexes — compiled once at program start.
 var (
@@ -18,6 +21,19 @@ func IsValidEmail(email string) bool {
 		return false
 	}
 	return emailRegex.MatchString(email)
+}
+
+// NormalizePhone reduces a phone number to E.164 shape: an optional leading '+'
+// followed by digits only. Separators the validator accepts (space, hyphen,
+// parenthesis, dot) are dropped. It does not guess a country code, so a number
+// written without '+' stays national.
+func NormalizePhone(phone string) string {
+	phone = strings.TrimSpace(phone)
+	digits := nonDigitRegex.ReplaceAllString(phone, "")
+	if strings.HasPrefix(phone, "+") && digits != "" {
+		return "+" + digits
+	}
+	return digits
 }
 
 // IsValidPhoneNumber validates phone number format.

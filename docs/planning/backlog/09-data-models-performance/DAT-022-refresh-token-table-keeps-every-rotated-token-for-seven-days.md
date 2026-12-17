@@ -68,7 +68,7 @@ Option 1, the smallest: prune revoked rows after a reuse-detection window.
 - `OAuthRefreshTokenRepository.DeleteRevokedBefore` deletes `is_revoked = true AND revoked_at < cutoff` through `database.DeleteInBatches`. An unrevoked row never matches, and rotation leaves the newest row of a live family unrevoked, so it stays.
 - The existing `oauth_refresh_tokens` purge in `oauth/cleanup_runner.go` runs it after `DeleteExpired`, at `now - REFRESH_TOKEN_REUSE_WINDOW`. `ExpiredRowPurges` takes the window; zero falls back to the default, never "delete at once".
 - `REFRESH_TOKEN_REUSE_WINDOW` (`config.RefreshTokenReuseWindow`, default 24h, minimum 1h so it stays above any grace interval); documented in `docs/contributing/environment-variables.md`.
-- Migration `062_*` edited in place: dropped `idx_oauth_refresh_revoked` and `idx_oauth_refresh_user_client` (kept the partial `idx_oauth_refresh_tokens_active`: every `(user_id, client_id)` query filters `is_revoked = false`). The model's duplicate `index:` tag was removed.
+- Migration `062_*` edited in place: dropped `idx_oauth_refresh_revoked` and the partial `idx_oauth_refresh_tokens_active`, and kept the plain `idx_oauth_refresh_user_client (user_id, client_id)`. Every query does filter `is_revoked = false`, but `TestIndexHygiene` (DAT-015) needs a non-partial index leading `user_id` for the `(tenant_id, user_id)` foreign key's cascade check, which the partial index cannot serve. `tests/load/explain_test.go` now expects `idx_oauth_refresh_user_client`.
 
 **Documented limit.** A replay outside the window gets `invalid_grant` and does not revoke the family.
 

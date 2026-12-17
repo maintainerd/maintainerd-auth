@@ -124,7 +124,7 @@ func TestHotPathPlans(t *testing.T) {
 		{"token: active refresh tokens of a user and client", func() error {
 			_, err := refreshRepo.FindActiveByUserAndClient(ctx, s.userID, s.clientID)
 			return err
-		}, []string{"idx_oauth_refresh_tokens_active"}},
+		}, []string{"idx_oauth_refresh_user_client"}},
 		{"session: active session by uuid", func() error {
 			_, err := sessionRepo.FindActiveByUUID(ctx, s.userID, s.sessionUUID)
 			return err

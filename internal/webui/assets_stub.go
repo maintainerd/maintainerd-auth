@@ -12,7 +12,7 @@ import "net/http"
 const Enabled = false
 
 // Console is a no-op in non-embed builds; rest.go guards calls with Enabled.
-func Console(_, _ http.Handler, _ string) http.Handler { return nil }
+func Console(_, _ http.Handler, _ string, _ Security) http.Handler { return nil }
 
 // Identity is a no-op in non-embed builds; rest.go guards calls with Enabled.
-func Identity(_ http.Handler, _ string) http.Handler { return nil }
+func Identity(_ http.Handler, _ string, _ Security) http.Handler { return nil }

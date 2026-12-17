@@ -240,7 +240,7 @@ func TestCleanupRunner_PurgesOnlyExpired(t *testing.T) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		oauth.StartCleanupRunner(ctx, oauth.NewCleanupLock(env.DB), 20*time.Millisecond, oauth.ExpiredRowPurges(env.DB))
+		oauth.StartCleanupRunner(ctx, oauth.NewCleanupLock(env.DB), 20*time.Millisecond, oauth.ExpiredRowPurges(env.DB, 0))
 	}()
 	require.Eventually(t, func() bool {
 		for r, ids := range rows {

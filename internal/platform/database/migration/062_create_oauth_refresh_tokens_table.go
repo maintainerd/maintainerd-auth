@@ -82,9 +82,7 @@ END$$;
 
 -- ADD INDEXES
 CREATE INDEX IF NOT EXISTS idx_oauth_refresh_family        ON oauth_refresh_tokens (family_id);
-CREATE INDEX IF NOT EXISTS idx_oauth_refresh_user_client   ON oauth_refresh_tokens (user_id, client_id);
 CREATE INDEX IF NOT EXISTS idx_oauth_refresh_expires       ON oauth_refresh_tokens (expires_at);
-CREATE INDEX IF NOT EXISTS idx_oauth_refresh_revoked       ON oauth_refresh_tokens (is_revoked) WHERE is_revoked = FALSE;
 CREATE INDEX IF NOT EXISTS idx_oauth_refresh_tokens_active ON oauth_refresh_tokens (user_id, client_id) WHERE is_revoked = false;
 CREATE INDEX IF NOT EXISTS idx_oauth_refresh_session       ON oauth_refresh_tokens (user_session_uuid) WHERE user_session_uuid IS NOT NULL;
 

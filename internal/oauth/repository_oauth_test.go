@@ -416,7 +416,7 @@ func TestOAuthRefreshTokenRepository(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, int64(2), n)
 	require.NoError(t, repo.UpdateLastUsed(context.Background(), 1))
-	deleted, err := repo.DeleteExpired(context.Background(), time.Now())
+	deleted, err := repo.DeleteExpired(context.Background(), time.Now(), time.Now())
 	require.NoError(t, err)
 	assert.Equal(t, int64(3), deleted)
 	count, err := repo.CountByUserAndClient(context.Background(), 1, 10)

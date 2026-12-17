@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | 🟨 Partial (option 1 shipped; integration tests written but not yet run in CI; row-count-at-scale test left to TST-030) |
 | Type | Performance · Scalability |
 | Severity | High |
 | Confidence | Confirmed (traced in code; row counts are an estimate) |
@@ -48,8 +48,8 @@ In every case, drop `idx_oauth_refresh_revoked` and the duplicate of `(user_id, 
 ## Tests to add
 | # | Test | Tier (unit/integration/e2e) | Status |
 |---|---|---|---|
-| 1 | Purge removes revoked rows past the window and keeps the live row of each family | integration | ⬜ Todo |
-| 2 | Replay of a rotated token inside the window revokes the family; outside it is `invalid_grant` | integration | ⬜ Todo |
+| 1 | Purge removes revoked rows past the window and keeps the live row of each family | integration | 🟨 Written (`TestRefreshPurge_RevokedRowsPastTheReuseWindow`), not run locally |
+| 2 | Replay of a rotated token inside the window revokes the family; outside it is `invalid_grant` | integration | 🟨 Written (`TestRefreshRetention_ReplayWindowAndPurge`), not run locally |
 | 3 | Row count after N rotations of one session stays bounded (TST-030 measures it at scale) | integration | ⬜ Todo |
 
 ## Related
@@ -57,3 +57,21 @@ DAT-008 (batched purge), DAT-014 (index hygiene), OAU-016 (rotation race), TST-0
 
 ## Priority
 Queued after the current wave (owner, 2026-12-09).
+
+## Fix 2026-12-17
+
+Option 1, the smallest: prune revoked rows after a reuse-detection window.
+
+**Replay finding (traced before the change).** The refresh grant (`service_token.go`, refresh path) treats a presented revoked token as reuse: it logs a critical `token_reuse` event and calls `RevokeByFamily`, then returns `invalid_grant`. The one exception is the per-client grace interval (`refresh_token_reuse_interval_seconds`, default 10s), where it returns `invalid_grant` without revoking the family. Replay detection therefore needs the old row. Once the row is deleted, `FindByTokenHash` returns nil and the grant answers `invalid_grant` ("the refresh token is invalid") **without** revoking the family. The live token of that family keeps working.
+
+**What changed**
+- `OAuthRefreshTokenRepository.DeleteRevokedBefore` deletes `is_revoked = true AND revoked_at < cutoff` through `database.DeleteInBatches`. An unrevoked row never matches, and rotation leaves the newest row of a live family unrevoked, so it stays.
+- The existing `oauth_refresh_tokens` purge in `oauth/cleanup_runner.go` runs it after `DeleteExpired`, at `now - REFRESH_TOKEN_REUSE_WINDOW`. `ExpiredRowPurges` takes the window; zero falls back to the default, never "delete at once".
+- `REFRESH_TOKEN_REUSE_WINDOW` (`config.RefreshTokenReuseWindow`, default 24h, minimum 1h so it stays above any grace interval); documented in `docs/contributing/environment-variables.md`.
+- Migration `062_*` edited in place: dropped `idx_oauth_refresh_revoked` and `idx_oauth_refresh_user_client` (kept the partial `idx_oauth_refresh_tokens_active`: every `(user_id, client_id)` query filters `is_revoked = false`). The model's duplicate `index:` tag was removed.
+
+**Documented limit.** A replay outside the window gets `invalid_grant` and does not revoke the family.
+
+**Tests.** `TestParseRefreshTokenReuseWindow` (config); `TestRefreshTokenRepo_DeleteRevokedBefore_Predicate`, `TestExpiredRowPurges_RefreshPurgeUsesReuseWindow`, `TestExpiredRowPurges_RefreshPurgeStopsOnExpiredDeleteError` (oauth); integration `TestRefreshPurge_RevokedRowsPastTheReuseWindow` and `TestRefreshRetention_ReplayWindowAndPurge` (written, not run: no Docker in the authoring environment).
+
+**Left open.** Test 3 (row count bounded after N rotations at scale) belongs to TST-030. The integration tests need a CI run.

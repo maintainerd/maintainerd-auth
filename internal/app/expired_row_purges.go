@@ -9,6 +9,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/authn"
 	"github.com/maintainerd/maintainerd-auth/internal/invite"
 	"github.com/maintainerd/maintainerd-auth/internal/oauth"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"github.com/maintainerd/maintainerd-auth/internal/user"
 )
@@ -18,7 +19,7 @@ import (
 // repository, so the runner builds no repository itself (ARC-004, ARC-014).
 func expiredRowPurges(r *repos, db *gorm.DB) []database.ExpiredRowPurge {
 	trustedDevices := user.NewUserTrustedDeviceRepository(db)
-	return append(oauth.ExpiredRowPurges(db), []database.ExpiredRowPurge{
+	return append(oauth.ExpiredRowPurges(db, config.RefreshTokenReuseWindow), []database.ExpiredRowPurge{
 		{Table: "user_tokens", Purge: func(ctx context.Context, now time.Time) (int64, error) {
 			return 0, r.userTokenRepo.DeleteExpiredTokens(ctx, now)
 		}},

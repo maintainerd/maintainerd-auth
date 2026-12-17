@@ -460,6 +460,20 @@ func TestParsePDPPolicyCacheTTL(t *testing.T) {
 	}
 }
 
+// DAT-022: the reuse window defaults to 24h and cannot drop below an hour.
+func TestParseRefreshTokenReuseWindow(t *testing.T) {
+	got, err := parseRefreshTokenReuseWindow(DefaultRefreshTokenReuseWindow.String())
+	require.NoError(t, err)
+	assert.Equal(t, 24*time.Hour, got)
+	got, err = parseRefreshTokenReuseWindow(" 1h ")
+	require.NoError(t, err)
+	assert.Equal(t, time.Hour, got)
+	for _, raw := range []string{"59m", "0", "-24h", "soon", ""} {
+		_, err := parseRefreshTokenReuseWindow(raw)
+		assert.ErrorContains(t, err, "REFRESH_TOKEN_REUSE_WINDOW", raw)
+	}
+}
+
 // PLT-018: production refuses a typed passphrase as the master key.
 func TestCheckEncryptionKeyMaterial(t *testing.T) {
 	printable := []byte("12345678901234567890123456789012")

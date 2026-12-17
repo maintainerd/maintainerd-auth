@@ -7,6 +7,7 @@ import (
 
 	"gorm.io/gorm"
 
+	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 )
 
@@ -28,7 +29,13 @@ func NewCleanupLock(db *gorm.DB) CleanupLock {
 // ExpiredRowPurges are the purges of oauth's own short-lived tables, each
 // through oauth's own repository. The composition root builds them and hands
 // them to the cleanup runner with the other domains' purges (ARC-004, ARC-014).
-func ExpiredRowPurges(db *gorm.DB) []database.ExpiredRowPurge {
+// reuseWindow is how long a revoked refresh token stays for reuse detection
+// (DAT-022); zero or less means config.DefaultRefreshTokenReuseWindow, never
+// "delete at once".
+func ExpiredRowPurges(db *gorm.DB, reuseWindow time.Duration) []database.ExpiredRowPurge {
+	if reuseWindow <= 0 {
+		reuseWindow = config.DefaultRefreshTokenReuseWindow
+	}
 	authCodeRepo := NewOAuthAuthorizationCodeRepository(db)
 	refreshTokenRepo := NewOAuthRefreshTokenRepository(db)
 	consentChallengeRepo := NewOAuthConsentChallengeRepository(db)
@@ -42,7 +49,7 @@ func ExpiredRowPurges(db *gorm.DB) []database.ExpiredRowPurge {
 	return []database.ExpiredRowPurge{
 		{Table: "oauth_authorization_codes", Purge: func(ctx context.Context, now time.Time) (int64, error) { return authCodeRepo.DeleteExpired(ctx, now) }},
 		{Table: "oauth_refresh_tokens", Purge: func(ctx context.Context, now time.Time) (int64, error) {
-			return refreshTokenRepo.DeleteExpired(ctx, now)
+			return refreshTokenRepo.DeleteExpired(ctx, now, now.Add(-reuseWindow))
 		}},
 		{Table: "oauth_consent_challenges", Purge: func(ctx context.Context, now time.Time) (int64, error) {
 			return consentChallengeRepo.DeleteExpired(ctx, now)

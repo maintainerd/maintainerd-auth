@@ -324,7 +324,7 @@ func (m *mockOAuthRefreshTokenRepo) RevokeBySession(_ context.Context, sessionUU
 func (m *mockOAuthRefreshTokenRepo) UpdateLastUsed(_ context.Context, tokenID int64) error {
 	return nil
 }
-func (m *mockOAuthRefreshTokenRepo) DeleteExpired(_ context.Context, before time.Time) (int64, error) {
+func (m *mockOAuthRefreshTokenRepo) DeleteExpired(_ context.Context, before, revokedBefore time.Time) (int64, error) {
 	return 0, nil
 }
 func (m *mockOAuthRefreshTokenRepo) CountByUserAndClient(_ context.Context, userID, clientID int64) (int64, error) {

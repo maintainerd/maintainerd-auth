@@ -11,6 +11,7 @@ import {
 } from "@maintainerd/maintainerd-ui"
 import { AlertTriangle } from "lucide-react"
 import { useTranslation } from "react-i18next"
+import { useSubmitOnce } from "@/hooks/useSubmitOnce"
 
 interface ConfirmationDialogProps {
   open: boolean
@@ -40,10 +41,10 @@ export function ConfirmationDialog({
   warningMessage,
 }: ConfirmationDialogProps) {
   const { t } = useTranslation()
-  const handleConfirm = async () => {
+  const handleConfirm = useSubmitOnce(async () => {
     await onConfirm()
     onOpenChange(false)
-  }
+  })
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>

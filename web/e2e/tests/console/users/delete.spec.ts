@@ -1,5 +1,5 @@
 import { expectAccessible, settleAnimations } from '../../../lib/qa/a11y'
-import { expect, knownBug, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
+import { expect, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { apiFromRandomIp } from '../../../lib/qa/operator'
 import { IDENTITY_API, login } from '../../../lib/stack'
@@ -34,7 +34,6 @@ test.describe('delete user', () => {
   })
 
   test('C-USR-41 from the list row; the deleted user is then listed under Show › deleted with erasure only', async ({ page, operator, seedUser }) => {
-    knownBug('IDP-036', 'GET /users?deleted=true returns no rows, so a deleted account cannot be found for erasure')
     const user = await seedUser()
     await rowAction(page, user.username, 'Delete User')
     const dialog = page.getByRole('dialog', { name: 'Delete User' })
@@ -53,7 +52,6 @@ test.describe('delete user', () => {
   })
 
   test('C-USR-42 double click on Delete: one DELETE', async ({ page, seedUser }) => {
-    knownBug('UIX-219', 'the type-to-confirm Delete button accepts a second click while the first DELETE is in flight')
     const user = await seedUser()
     await openDetails(page, user)
     await headerAction(page, 'Delete User')
@@ -107,7 +105,6 @@ test.describe('delete user', () => {
   })
 
   test('C-USR-46 an admin cannot delete their own account from the console', async ({ page, admin, operator }) => {
-    knownBug('IDP-037', 'the management API lets an admin delete their own account, ending their session and possibly the last super-admin')
     await openDetails(page, admin)
     await headerAction(page, 'Delete User')
     const dialog = page.getByRole('dialog', { name: 'Delete User' })

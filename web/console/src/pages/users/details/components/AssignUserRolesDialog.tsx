@@ -17,6 +17,7 @@ import {
 import { useRoles } from "@/hooks/useRoles"
 import { useAssignUserRoles } from "@/hooks/useUsers"
 import { useToast } from "@/hooks/useToast"
+import { useSubmitOnce } from "@/hooks/useSubmitOnce"
 
 interface AssignUserRolesDialogProps {
   open: boolean
@@ -78,8 +79,7 @@ export function AssignUserRolesDialog({
     }
   }
 
-  const handleSubmit = async (e?: FormEvent) => {
-    e?.preventDefault()
+  const submitRoles = useSubmitOnce(async () => {
     if (selectedRoles.length === 0) {
       showError(t("users.assignRolesDialog.selectRequired"))
       return
@@ -96,6 +96,11 @@ export function AssignUserRolesDialog({
     } catch (error) {
       showError(error)
     }
+  })
+
+  const handleSubmit = (e: FormEvent) => {
+    e.preventDefault()
+    void submitRoles()
   }
 
   const isLoading = assignRolesMutation.isPending

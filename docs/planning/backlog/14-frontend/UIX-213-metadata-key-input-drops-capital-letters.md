@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | Medium |
 | Confidence | Confirmed (reproduced by Playwright, case C-USR-18) |
@@ -32,3 +32,6 @@ Lower-case first, then strip: `raw.toLowerCase().replace(stripPattern, '')`. Sho
 ## Tests to add
 - Console: `useMetadataFields.test.ts` cases for capitals, underscores and other symbols.
 - Remove the `knownBug('UIX-213', …)` line from case C-USR-18 in `web/e2e/tests/console/users/`; the case then passes and guards the fix.
+
+## Fix 2026-12-17
+`useMetadataFields.sanitizeKey` lower-cases and caps the length only. A character outside the allowed set stays in the field and is reported by the existing charset validation instead of being dropped. Tests in `useMetadataFields.test.ts` (capitals, underscore with and without `allowUnderscore`). `knownBug` removed from C-USR-18.

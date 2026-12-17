@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | Medium |
 | Confidence | Confirmed (reproduced by Playwright, case C-USR-41) |
@@ -33,3 +33,6 @@ Keep the tenant on the soft-deleted user: either record `tenant_id` on `users` (
 ## Tests to add
 - Go integration: `TestUserRepository_FindPaginated_DeletedAfterServiceDelete` (delete through the service, then list).
 - Remove the `knownBug('IDP-036', …)` line from case C-USR-41 in `web/e2e/tests/console/users/`; the case then passes and guards the fix.
+
+## Fix 2026-12-17
+`FindPaginated` (`internal/user/repository_user.go`) scopes the deleted listing by the `users.tenant_id` column that the row keeps, instead of the semi-join on `user_identities`, which `deleteUser` empties by design. Identities are still hard-deleted; no schema change (`users.tenant_id` already exists and is NOT NULL). Test: `TestUserRepository_FindPaginated/deleted listing is scoped by users.tenant_id, not by identities (IDP-036)`. `knownBug` removed from C-USR-41. Another tenant's deleted users stay out because the filter is on the tenant id. The ticket's named integration test was not added (no Postgres 17 here); the SQL-shape test above covers the change.

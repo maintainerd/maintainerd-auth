@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strconv"
 	"time"
 
@@ -70,6 +71,9 @@ type TenantService interface {
 	Create(ctx context.Context, name string, displayName string, description string) (*TenantServiceDataResult, error)
 	Update(ctx context.Context, tenantUUID uuid.UUID, name string, displayName string, description string, status string) (*TenantServiceDataResult, error)
 	SetStatusByUUID(ctx context.Context, tenantUUID uuid.UUID, status string) (*TenantServiceDataResult, error)
+	// SetBillingStatusByUUID suspends or reactivates a tenant for billing
+	// (IAM-033): only suspended and active, with the reason in the audit row.
+	SetBillingStatusByUUID(ctx context.Context, tenantUUID uuid.UUID, status, reason string) (*TenantServiceDataResult, error)
 	DeleteByUUID(ctx context.Context, tenantUUID uuid.UUID, actorUserID int64) (*TenantServiceDataResult, error)
 }
 
@@ -468,6 +472,35 @@ func refuseSystemTenantChange(t *Tenant, change string) error {
 }
 
 func (s *tenantService) SetStatusByUUID(ctx context.Context, tenantUUID uuid.UUID, status string) (*TenantServiceDataResult, error) {
+	return s.setStatus(ctx, tenantUUID, status, "tenant.set_status", "", nil)
+}
+
+// SetBillingStatusByUUID re-checks the status here too, so no transport can
+// widen the billing action to inactive, pending or deleted.
+func (s *tenantService) SetBillingStatusByUUID(ctx context.Context, tenantUUID uuid.UUID, status, reason string) (*TenantServiceDataResult, error) {
+	if err := (TenantSetBillingStatusRequestDTO{Status: status, Reason: reason}).Validate(); err != nil {
+		return nil, apperror.NewValidation(err.Error())
+	}
+	// Only an active or suspended tenant: billing never activates a pending
+	// tenant before its owner does (MTN-018) nor revives an inactive one.
+	return s.setStatus(ctx, tenantUUID, status, "tenant.set_billing_status", reason, []string{shared.StatusActive, shared.StatusSuspended})
+}
+
+// checkStatusChange refuses the root tenant and, when from is set, a tenant
+// whose current status is not in it.
+func checkStatusChange(tenant *Tenant, from []string) error {
+	if err := refuseSystemTenantChange(tenant, "change the status of"); err != nil {
+		return err
+	}
+	if from != nil && !slices.Contains(from, tenant.Status) {
+		return apperror.NewConflict("a " + tenant.Status + " tenant cannot be suspended or reactivated for billing")
+	}
+	return nil
+}
+
+// setStatus changes the status; from, when set, lists the statuses the tenant
+// may currently have.
+func (s *tenantService) setStatus(ctx context.Context, tenantUUID uuid.UUID, status, auditAction, reason string, from []string) (*TenantServiceDataResult, error) {
 	ctx, span := tracer.Start(ctx, "tenant.setStatus")
 	defer span.End()
 	span.SetAttributes(attribute.String("tenant.uuid", tenantUUID.String()), attribute.String("tenant.status", status))
@@ -483,7 +516,7 @@ func (s *tenantService) SetStatusByUUID(ctx context.Context, tenantUUID uuid.UUI
 		if tenant == nil {
 			return apperror.NewNotFound("tenant")
 		}
-		if err := refuseSystemTenantChange(tenant, "change the status of"); err != nil {
+		if err := checkStatusChange(tenant, from); err != nil {
 			return err
 		}
 
@@ -509,7 +542,7 @@ func (s *tenantService) SetStatusByUUID(ctx context.Context, tenantUUID uuid.UUI
 			return err
 		}
 		t := toTenantServiceDataResult(updatedTenant)
-		s.recordTenant(txCtx, "tenant.set_status", t, auditlog.Change{After: toTenantResponseDTO(*t)})
+		s.recordTenant(txCtx, auditAction, t, auditlog.Change{After: toTenantResponseDTO(*t), Reason: reason})
 		return nil
 	})
 	if err != nil {

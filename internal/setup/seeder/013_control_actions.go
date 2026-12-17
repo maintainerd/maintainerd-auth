@@ -45,6 +45,8 @@ const ControlRPCSurface = "/maintainerd.auth.v1.*"
 var DefaultControlTenantActions = []string{
 	"tenant:create",
 	"tenant:read",
+	// Billing suspend and reactivate only (IAM-033); tenant:update stays out.
+	"tenant:status:billing",
 	// Hand a new customer tenant to its owner (ECO-038): an emailed invite,
 	// refused once the tenant has an owner.
 	"tenant:owner:invite",

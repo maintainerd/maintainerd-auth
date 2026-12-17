@@ -168,6 +168,13 @@ type TenantSetStatusRequestDTO struct {
 	Status string `json:"status"`
 }
 
+// TenantSetBillingStatusRequestDTO is a billing suspension or reactivation
+// (IAM-033): a narrower status set than TenantSetStatusRequestDTO, and a reason.
+type TenantSetBillingStatusRequestDTO struct {
+	Status string `json:"status"`
+	Reason string `json:"reason"`
+}
+
 // TenantDeleteRequestDTO is the request body for deleting a tenant: its name
 // (slug) typed again to confirm (MTN-008).
 type TenantDeleteRequestDTO struct {

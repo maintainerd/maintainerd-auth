@@ -247,6 +247,9 @@ func TestRootTenant_EveryMutationPathRefusesIt(t *testing.T) {
 				return ignore(th.SetTenantStatus(ctx, &authv1.SetTenantStatusRequest{TenantId: id, Status: shared.StatusPending}))
 			}, true},
 		},
+		"TenantService/SetTenantBillingStatus": {{"suspend for billing", func() error {
+			return ignore(th.SetTenantBillingStatus(ctx, &authv1.SetTenantBillingStatusRequest{TenantId: id, Status: shared.StatusSuspended, Reason: "billing"}))
+		}, true}},
 		"TenantService/DeleteTenant": {{"delete", func() error {
 			return ignore(th.DeleteTenant(ctx, &authv1.DeleteTenantRequest{TenantId: id}))
 		}, true}},

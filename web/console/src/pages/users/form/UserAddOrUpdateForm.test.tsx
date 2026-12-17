@@ -138,8 +138,8 @@ describe("UserAddOrUpdateForm", () => {
         expect.objectContaining({
           username: "newuser",
           email: "new@test.com",
-          // The country-code phone field emits the dial code + formatted local number.
-          phone: "+1 (555) 123-4567",
+          // The country-code phone field emits E.164; the pretty format is display-only.
+          phone: "+15551234567",
           password: "P@ssword1",
         }),
       ),
@@ -225,6 +225,23 @@ describe("UserAddOrUpdateForm", () => {
     )
     expect(showSuccessMock).toHaveBeenCalledWith("User updated successfully")
     expect(navigateMock).toHaveBeenCalledWith("/users")
+  })
+
+  it("clears the phone on edit by sending an empty string (UIX-222)", async () => {
+    setEditMode()
+    useUserMock.mockReturnValue({ data: makeUser({ phone: "+15551234567" }), isLoading: false })
+    updateMutateAsync.mockResolvedValueOnce(undefined)
+    renderWithProviders(<UserAddOrUpdateForm />)
+    await waitFor(() => expect(screen.getByDisplayValue("(555) 123-4567")).toBeInTheDocument())
+    await u().clear(screen.getByDisplayValue("(555) 123-4567"))
+    await u().click(screen.getByRole("button", { name: /update user/i }))
+
+    await waitFor(() =>
+      expect(updateMutateAsync).toHaveBeenCalledWith({
+        userId: "u1",
+        data: expect.objectContaining({ phone: "" }),
+      }),
+    )
   })
 
   it("titles the edit page with the username when the user has no full name", async () => {

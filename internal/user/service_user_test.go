@@ -525,7 +525,7 @@ func TestUserService_Create(t *testing.T) {
 	t.Run("success with email and phone", func(t *testing.T) {
 		ur, ui, urr, rr, tr, idp, cr := defaultMocks()
 		tr.idByUUIDFn = func(uuid.UUID) (int64, error) { return 1, nil }
-		phone := "555"
+		phone := "+1 (202) 555-0143"
 		var createdUser *User
 		callCount := 0
 		ur.findByUUIDFn = func(_ any, _ ...string) (*User, error) {
@@ -551,6 +551,7 @@ func TestUserService_Create(t *testing.T) {
 		require.NoError(t, err)
 		assert.NotNil(t, res)
 		require.NotNil(t, createdUser)
+		assert.Equal(t, "+12025550143", createdUser.Phone, "every entry path stores E.164 (UIX-212)")
 		assert.True(t, createdUser.ForcePasswordChange)
 		require.NotNil(t, createdUser.TemporaryPasswordExpiresAt)
 		require.NotNil(t, createdUser.PasswordChangedAt)
@@ -786,7 +787,7 @@ func TestUserService_Update(t *testing.T) {
 			return &User{UserUUID: uid, Username: "u"}, nil // fetch after update
 		}
 		newEmail := "new@t.com"
-		phone := "555"
+		phone := "+1 (202) 555-0143"
 		var written map[string]any
 		ur.updateByUUIDFn = func(_ any, data any) (*User, error) {
 			written, _ = data.(map[string]any)
@@ -810,6 +811,7 @@ func TestUserService_Update(t *testing.T) {
 		assert.Nil(t, written["email_verified_at"])
 		assert.Equal(t, false, written["is_phone_verified"])
 		assert.Nil(t, written["phone_verified_at"])
+		assert.Equal(t, "+12025550143", *written["phone"].(*string), "the phone is stored as E.164 (UIX-212)")
 	})
 
 	t.Run("an unchanged email leaves the verified flag alone", func(t *testing.T) {
@@ -1335,6 +1337,80 @@ func TestUserService_DeleteByUUID(t *testing.T) {
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "actor user has no identities")
 	})
+
+	t.Run("an admin cannot delete their own account (IDP-037)", func(t *testing.T) {
+		ur, ui, urr, rr, tr, idp, cr := defaultMocks()
+		ur.findByUUIDFn = func(_ any, _ ...string) (*User, error) {
+			t.Fatal("the refusal must come before any lookup")
+			return nil, nil
+		}
+		_, svc := fullUserSvc(t, ur, ui, urr, rr, tr, idp, cr)
+		_, err := svc.DeleteByUUID(context.Background(), uid, 1, uid)
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "your own account")
+	})
+
+	t.Run("a failed super-admin count is an internal error", func(t *testing.T) {
+		ur, ui, urr, rr, tr, idp, cr := defaultMocks()
+		callCount := 0
+		ur.findByUUIDFn = func(_ any, _ ...string) (*User, error) {
+			callCount++
+			if callCount == 1 {
+				return &User{
+					UserID: 1, UserIdentities: []UserIdentity{{TenantID: 1, Tenant: &Tenant{TenantID: 1}}},
+					Roles: []Role{{Name: shared.RoleSuperAdmin, TenantID: 1}},
+				}, nil
+			}
+			return userWithAccess(2, 1), nil
+		}
+		_, mock, svc := fullUserSvcWithMock(t, ur, ui, urr, rr, tr, idp, cr)
+		mock.ExpectQuery(`SELECT .+ FROM "tenant_members"`).WillReturnRows(sqlmock.NewRows([]string{"tenant_id", "is_system"}))
+		mock.ExpectQuery(`SELECT count\(\*\) FROM "user_roles"`).WillReturnError(errors.New("db down"))
+		_, err := svc.DeleteByUUID(context.Background(), uid, 1, deleterUUID)
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "check remaining super-admins")
+	})
+
+	for _, tc := range []struct {
+		name         string
+		otherHolders int64
+		wantErr      bool
+	}{
+		{name: "the last super-admin cannot be deleted (IDP-037)", otherHolders: 0, wantErr: true},
+		{name: "a super-admin can be deleted while another remains", otherHolders: 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ur, ui, urr, rr, tr, idp, cr := defaultMocks()
+			callCount := 0
+			ur.findByUUIDFn = func(_ any, _ ...string) (*User, error) {
+				callCount++
+				if callCount == 1 {
+					return &User{
+						UserID: 1, UserIdentities: []UserIdentity{{TenantID: 1, Tenant: &Tenant{TenantID: 1}}},
+						Roles: []Role{{Name: shared.RoleSuperAdmin, TenantID: 1}},
+					}, nil
+				}
+				return userWithAccess(2, 1), nil
+			}
+			_, mock, svc := fullUserSvcWithMock(t, ur, ui, urr, rr, tr, idp, cr)
+			mock.ExpectQuery(`SELECT .+ FROM "tenant_members"`).WillReturnRows(sqlmock.NewRows([]string{"tenant_id", "is_system"}))
+			mock.ExpectQuery(`SELECT count\(\*\) FROM "user_roles"`).
+				WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(tc.otherHolders))
+			if !tc.wantErr {
+				mock.ExpectBegin()
+				mock.ExpectExec(`DELETE FROM user_identities`).WillReturnResult(sqlmock.NewResult(0, 1))
+				mock.ExpectCommit()
+			}
+			_, err := svc.DeleteByUUID(context.Background(), uid, 1, deleterUUID)
+			if tc.wantErr {
+				require.Error(t, err)
+				assert.Contains(t, err.Error(), "last active super-admin")
+			} else {
+				require.NoError(t, err)
+			}
+			assert.NoError(t, mock.ExpectationsWereMet())
+		})
+	}
 
 	for _, tc := range []struct {
 		name        string

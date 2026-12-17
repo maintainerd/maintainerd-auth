@@ -45,3 +45,20 @@ func TestIsValidPhoneNumber(t *testing.T) {
 		})
 	}
 }
+
+func TestNormalizePhone(t *testing.T) {
+	tests := []struct{ name, in, want string }{
+		{"display format", "+1 (202) 555-0143", "+12025550143"},
+		{"already E.164", "+12025550143", "+12025550143"},
+		{"dots and hyphens", "+44 20.7946-0958", "+442079460958"},
+		{"national stays national", "202-555-0143", "2025550143"},
+		{"surrounding spaces", "  +12025550143 ", "+12025550143"},
+		{"empty", "", ""},
+		{"plus alone", "+", ""},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			assert.Equal(t, tc.want, NormalizePhone(tc.in))
+		})
+	}
+}

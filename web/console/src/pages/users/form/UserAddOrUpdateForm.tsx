@@ -150,7 +150,8 @@ export default function UserAddOrUpdateForm() {
           data: {
             username: data.username,
             email: data.email,
-            phone: data.phone || undefined,
+            // "" clears the phone; omitting the field would leave it unchanged (UIX-222).
+            phone: data.phone ?? "",
             status: data.status as UserStatus,
             metadata: metadataPayload,
           },

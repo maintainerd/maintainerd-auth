@@ -181,9 +181,20 @@ func serveIndex(w http.ResponseWriter, fsys fs.FS) {
 // applied to the SPA responses. The API mounts carry their own headers via the
 // router middleware, so these are set only on the static/HTML path.
 func setStaticSecurityHeaders(w http.ResponseWriter, frameAncestors string, sec Security) {
+	// img-src: the app's own files, inline data and blob previews, plus the
+	// operator's sources: the bare `https:` scheme (default, so off-platform tenant
+	// logos and client logo_uri keep rendering) or specific https origins. Anything
+	// else is dropped, so the setting cannot inject another directive. "none" adds
+	// nothing.
+	img := "'self' data: blob:"
+	for _, o := range strings.Fields(sec.ImgSrcOrigins) {
+		if (o == "https:" || strings.HasPrefix(o, "https://")) && !strings.ContainsAny(o, ";,'\"") {
+			img += " " + o
+		}
+	}
 	// style-src keeps 'unsafe-inline': the shell's loading screen and the UI
 	// libraries set inline styles at runtime (PLT-040).
-	w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src "+imgSrc(sec.ImgSrcOrigins)+"; font-src 'self' data:; connect-src 'self'; frame-ancestors "+frameAncestors+"; base-uri 'self'; form-action 'self'")
+	w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src "+img+"; font-src 'self' data:; connect-src 'self'; frame-ancestors "+frameAncestors+"; base-uri 'self'; form-action 'self'")
 	// X-Frame-Options has no allow-list; CSP frame-ancestors governs when framing
 	// is allowed at all.
 	if frameAncestors == "'none'" {
@@ -194,22 +205,6 @@ func setStaticSecurityHeaders(w http.ResponseWriter, frameAncestors string, sec 
 	if sec.HSTS {
 		w.Header().Set("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
 	}
-}
-
-// imgSrc is the CSP img-src list: the app's own files (uploaded tenant logos are
-// served same-origin), inline data and blob previews, plus the operator's extra
-// https sources: the bare `https:` scheme (the default, so off-platform tenant
-// logos and client logo_uri keep rendering, as in Auth0 and Keycloak) or
-// specific https origins. Anything else is dropped, so the setting cannot
-// inject another directive.
-func imgSrc(extra string) string {
-	src := "'self' data: blob:"
-	for _, o := range strings.Fields(extra) {
-		if (o == "https:" || strings.HasPrefix(o, "https://")) && !strings.ContainsAny(o, ";,'\"") {
-			src += " " + o
-		}
-	}
-	return src
 }
 
 // consoleConfigJS / identityConfigJS build the window.__ENV__ payload each SPA

@@ -91,10 +91,11 @@ export function useMetadataFields({
 
   const sanitizeKey = useCallback(
     (raw: string) => {
-      const stripPattern = allowUnderscore ? /[^a-z0-9_-]/g : /[^a-z0-9-]/g
-      return raw.replace(stripPattern, '').toLowerCase().slice(0, maxKeyLength)
+      // Lower-case only. A character outside the allowed set stays visible and is
+      // reported by the charset validation, instead of vanishing silently (UIX-213).
+      return raw.toLowerCase().slice(0, maxKeyLength)
     },
-    [allowUnderscore, maxKeyLength],
+    [maxKeyLength],
   )
 
   const updateCustomField = useCallback(

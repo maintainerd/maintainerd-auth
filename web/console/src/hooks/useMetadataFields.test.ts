@@ -9,13 +9,26 @@ function addField(result: { current: ReturnType<typeof useMetadataFields> }, key
 }
 
 describe("useMetadataFields", () => {
-  it("sanitizes keys to kebab-case and caps at 25 chars by default", () => {
+  it("lower-cases a key without losing any letter and caps at 25 chars by default", () => {
     const { result } = renderHook(() => useMetadataFields())
-    addField(result, "team_name-1!", "Engineering")
-    expect(result.current.customFields[0].key).toBe("teamname-1")
+    addField(result, "Department", "qa")
+    expect(result.current.customFields[0].key).toBe("department")
+    expect(result.current.metadataError).toBe("")
 
     addField(result, "a".repeat(40), "x")
     expect(result.current.customFields[1].key).toBe("a".repeat(25))
+  })
+
+  it("reports a character outside the allowed set instead of dropping it", () => {
+    const { result } = renderHook(() => useMetadataFields())
+    addField(result, "employee_id", "42")
+    expect(result.current.customFields[0].key).toBe("employee_id")
+    expect(result.current.metadataError).toMatch(/employee_id/)
+
+    const { result: withUnderscore } = renderHook(() => useMetadataFields({ allowUnderscore: true }))
+    addField(withUnderscore, "Employee_ID", "42")
+    expect(withUnderscore.current.customFields[0].key).toBe("employee_id")
+    expect(withUnderscore.current.metadataError).toBe("")
   })
 
   it("keeps underscores and honours maxKeyLength when configured", () => {

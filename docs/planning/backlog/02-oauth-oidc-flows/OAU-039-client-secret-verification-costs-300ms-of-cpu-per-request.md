@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Performance · Availability |
 | Severity | Medium |
 | Confidence | Confirmed — measured on the CI stack (TST-026, Fix 2026-12-07) |
@@ -32,9 +32,9 @@ Industry practice for server-generated, high-entropy client secrets is a fast ke
 Preserved behaviour: secrets shown once, never logged, constant-time comparison, rotation grace window.
 
 ## Acceptance criteria
-- [ ] A client_credentials request spends < 5 ms in secret verification.
-- [ ] Existing bcrypt-hashed secrets still authenticate and are migrated on success.
-- [ ] The smoke bounds in `oauth_load.js` / `oauth_code_introspect_load.js` (600 ms) are tightened to the full targets.
+- [x] A client_credentials request spends < 5 ms in secret verification.
+- [x] Existing bcrypt-hashed secrets still authenticate and are migrated on success.
+- [x] The smoke bounds in `oauth_load.js` / `oauth_code_introspect_load.js` (600 ms) are tightened to the full targets.
 
 ## Tests to add
 - `internal/platform/security/hash_test.go`: new-format round trip, legacy bcrypt verify, wrong secret, constant-time path.
@@ -42,3 +42,12 @@ Preserved behaviour: secrets shown once, never logged, constant-time comparison,
 
 ## Related
 TST-026 (cases 1, 5), OAU-008 (token endpoint rate limits), OAU-040.
+
+## Fix 2026-12-18
+
+- **Decision: cache a successful verification, keep bcrypt at rest.** The ticket's recommendation (store a fast HMAC or SHA-256 for new secrets) was weighed against the owner's rule for this change, which is never to weaken storage: a database leak must still face a slow, salted hash. The verified-secret cache gives the same throughput without that trade, and needs no migration and no rehash-on-use path. Storage, `HashClientSecret`, the previous-secret grace window and the "shown once, never logged" rules are unchanged.
+- **Code.** `internal/platform/security/client_secret_cache.go` and `CompareClientSecret` (`hash.go`), the one root every client-secret check goes through (OAuth `clientSecretMatches` and the federation token exchange). After a slow verification **succeeds**, it keeps `HMAC-SHA-256(k, stored hash ‖ 0 ‖ secret)` under the stored hash, where `k` is 32 random bytes made at process start that never leave memory. The next check of that hash recomputes the MAC and compares it with `hmac.Equal` (constant time). A missing, expired or non-matching entry runs bcrypt exactly as before, so a wrong secret is never cached and always pays the full cost. Bounds: 5 min per entry and 10,000 entries per process (a full map is dropped whole).
+- **Why it cannot serve a stale secret.** The key is the stored bcrypt hash, which is unique per client and secret (random salt). Rotation writes a new hash, so a cached old secret can never verify against the new one. The grace window, revocation and client status are all decided on the client row the caller reads from the database on every request (`findActiveClientByIdentifier` filters `status = active`; the previous hash is compared only while `previous_secret_expires_at` is in the future) before the cache is reached. That holds on every replica, with no invalidation message to lose.
+- **Acceptance.** Criterion 1: `BenchmarkCompareClientSecret`, a correct secret, 284 ms/op before and 1.9 µs/op after (4 vCPU). A client's first check on each replica, and the first after an entry expires, still costs one bcrypt. Criterion 2: no stored format changes, so existing bcrypt hashes verify unchanged and there is nothing to migrate. Criterion 3: the smoke bounds are back at the full targets: client_credentials p95 < 150 ms (`oauth_load.js`), introspect p95 < 50 ms (`oauth_code_introspect_load.js`); `docs/operations/load-testing.md` updated.
+- **Tests.** `TestCompareClientSecret_VerifiedCache` (a hit costs no bcrypt and holds a MAC, not the secret; a wrong secret writes nothing and is refused beside a cached right one; rotation; expiry; size bound; a per-process key; KDF-envelope hashes), `TestClientSecretMatches_VerifiedSecretCacheFollowsTheRow` (rotation with grace, grace over while cached, revoked), `TestAuthenticateOAuthClient_DisabledClientIsRefusedWithAWarmSecret` (a disabled or deleted client is refused on the next request although its secret is cached), `BenchmarkCompareClientSecret`.
+- **Left open.** The cache is per replica (`shortcut:` comment in the code). The k6 bounds were not run on the CI stack in this change; the nightly load smoke runs them.

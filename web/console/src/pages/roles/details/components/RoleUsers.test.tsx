@@ -82,7 +82,7 @@ describe("RoleUsers", () => {
     expect(screen.getByText("John Doe")).toBeInTheDocument()
     expect(screen.getByText("@jdoe")).toBeInTheDocument()
     expect(screen.getByText("jdoe@test.com")).toBeInTheDocument()
-    expect(screen.getByText("active")).toBeInTheDocument()
+    expect(screen.getByText("Active")).toBeInTheDocument()
   })
 
   it("falls back to username when fullname is empty", () => {

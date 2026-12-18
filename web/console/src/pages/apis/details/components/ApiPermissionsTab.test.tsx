@@ -92,7 +92,7 @@ describe("ApiPermissionsTab", () => {
     renderWithProviders(<ApiPermissionsTab apiId="a1" />)
     expect(screen.getByText("billing:read")).toBeInTheDocument()
     expect(screen.getByText("Read invoices")).toBeInTheDocument()
-    expect(screen.getByText("active")).toBeInTheDocument()
+    expect(screen.getByText("Active")).toBeInTheDocument()
     expect(screen.getByText("Rows per page")).toBeInTheDocument()
   })
 

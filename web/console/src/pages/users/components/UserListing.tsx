@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next"
 import { useCanAccess } from "@/hooks/useAccess"
 import type { SortingState } from "@tanstack/react-table"
 import { ResourceListing, type FilterGroup } from "@/components/data-table"
+import { useStatusLabel } from "@/components/badges"
 import { userColumns } from "./UserColumns"
 import { useUsersList } from "@/hooks/useUsers"
 
@@ -14,12 +15,13 @@ const SHOW_OPTIONS = ["deleted"]
 
 export function UserListing({ tableInCard }: { tableInCard?: boolean } = {}) {
   const { t } = useTranslation()
+  const statusLabel = useStatusLabel()
   const filterGroups = useMemo<readonly FilterGroup[]>(() => [
-    { key: "status", label: t("users.listing.filters.status"), options: STATUS_OPTIONS },
+    { key: "status", label: t("users.listing.filters.status"), options: STATUS_OPTIONS, optionLabel: statusLabel },
     // A deleted account still holds data until erased, so it can be found here
     // and erasure requested from its row (UIX-021).
     { key: "show", label: t("users.listing.filters.show"), options: SHOW_OPTIONS },
-  ], [t])
+  ], [t, statusLabel])
   const navigate = useNavigate()
   const canAccess = useCanAccess()
 

@@ -93,7 +93,7 @@ describe("ClientApis", () => {
     renderWithProviders(<ClientApis clientId="c1" />)
     expect(screen.getByText("Billing API")).toBeInTheDocument()
     expect(screen.getByText("Invoices and payments")).toBeInTheDocument()
-    expect(screen.getByText("active")).toBeInTheDocument()
+    expect(screen.getByText("Active")).toBeInTheDocument()
     expect(screen.getByText("1 permission")).toBeInTheDocument()
   })
 

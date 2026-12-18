@@ -26,6 +26,8 @@ export interface FilterGroup {
   key: string
   label: string
   options: readonly string[]
+  /** Display text for an option; the option itself is still what the API receives. */
+  optionLabel?: (option: string) => string
   apiKey?: string
   /**
    * Opt in to selecting several values at once. Defaults to `false`.
@@ -233,7 +235,7 @@ export function useServerDataTable<TRow, TParams = Record<string, unknown>>({
     const chips: string[] = []
     for (const group of filterGroups) {
       const values = filters[group.key]
-      if (values?.length) chips.push(t("components.dataTable.filterChip", { label: group.label, values: values.join(", ") }))
+      if (values?.length) chips.push(t("components.dataTable.filterChip", { label: group.label, values: values.map((value) => group.optionLabel?.(value) ?? value).join(", ") }))
     }
     return chips
   }, [filters, filterGroups, t])

@@ -73,8 +73,8 @@ describe("registrationFlowColumns", () => {
 
     // Status badges
     const tbody = document.querySelector("tbody")!
-    expect(within(tbody).getByText("active")).toBeInTheDocument()
-    expect(within(tbody).getByText("inactive")).toBeInTheDocument()
+    expect(within(tbody).getByText("Active")).toBeInTheDocument()
+    expect(within(tbody).getByText("Inactive")).toBeInTheDocument()
 
     // System badge only for the system flow
     expect(screen.getAllByText("System").length).toBe(1)
@@ -100,6 +100,6 @@ describe("registrationFlowColumns", () => {
   it("renders a status badge for every row (no blank status cell)", () => {
     renderWithProviders(<Harness data={[makeFlow({ status: "inactive" })]} />)
     const tbody = document.querySelector("tbody")!
-    expect(within(tbody).getByText("inactive")).toBeInTheDocument()
+    expect(within(tbody).getByText("Inactive")).toBeInTheDocument()
   })
 })

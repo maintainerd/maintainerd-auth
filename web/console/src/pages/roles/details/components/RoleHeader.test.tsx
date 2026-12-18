@@ -49,7 +49,7 @@ describe("RoleHeader", () => {
     renderWithProviders(<RoleHeader role={makeRole()} roleId="r1" />)
     expect(screen.getByText("admin")).toBeInTheDocument()
     expect(screen.getByText("Admin role")).toBeInTheDocument()
-    expect(screen.getByText("active")).toBeInTheDocument()
+    expect(screen.getByText("Active")).toBeInTheDocument()
   })
 
   it("shows system and default badges", () => {

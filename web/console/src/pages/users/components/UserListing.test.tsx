@@ -121,13 +121,13 @@ describe("UserListing", () => {
     renderWithProviders(<UserListing />)
 
     await user.click(screen.getByRole("button", { name: /filters/i }))
-    const checkbox = await screen.findByRole("checkbox", { name: "active" })
+    const checkbox = await screen.findByRole("checkbox", { name: "Active" })
     await user.click(checkbox)
 
     await waitFor(() =>
       expect(useUsersMock).toHaveBeenCalledWith(expect.objectContaining({ status: "active" })),
     )
-    expect(await screen.findByText("Status: active")).toBeInTheDocument()
+    expect(await screen.findByText("Status: Active")).toBeInTheDocument()
   })
 
   it("Clear all removes the active filters", async () => {
@@ -136,12 +136,12 @@ describe("UserListing", () => {
     renderWithProviders(<UserListing />)
 
     await user.click(screen.getByRole("button", { name: /filters/i }))
-    const checkbox = await screen.findByRole("checkbox", { name: "active" })
+    const checkbox = await screen.findByRole("checkbox", { name: "Active" })
     await user.click(checkbox)
 
-    expect(await screen.findByText("Status: active")).toBeInTheDocument()
+    expect(await screen.findByText("Status: Active")).toBeInTheDocument()
     await user.click(screen.getByRole("button", { name: "Clear all" }))
-    await waitFor(() => expect(screen.queryByText("Status: active")).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByText("Status: Active")).not.toBeInTheDocument())
   })
 
   // The column id is the display label ("Status"); sort_by must be the API column,

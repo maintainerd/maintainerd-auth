@@ -52,7 +52,7 @@ describe("ServiceHeader", () => {
     renderWithProviders(<ServiceHeader service={makeService()} serviceId="s1" />)
     expect(screen.getByText("Auth Service")).toBeInTheDocument()
     expect(screen.getByText("Handles authentication")).toBeInTheDocument()
-    expect(screen.getByText("active")).toBeInTheDocument()
+    expect(screen.getByText("Active")).toBeInTheDocument()
     expect(screen.getByText("auth-service")).toBeInTheDocument()
     expect(screen.getByText("1.0.0")).toBeInTheDocument()
     expect(screen.getByText("Custom Service")).toBeInTheDocument()

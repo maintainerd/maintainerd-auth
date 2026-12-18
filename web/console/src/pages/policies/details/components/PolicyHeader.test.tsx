@@ -57,7 +57,7 @@ describe("PolicyHeader", () => {
     renderWithProviders(<PolicyHeader policy={makePolicy()} policyId="p1" />)
     expect(screen.getByText("read-only")).toBeInTheDocument()
     expect(screen.getByText("Read only access")).toBeInTheDocument()
-    expect(screen.getByText("active")).toBeInTheDocument()
+    expect(screen.getByText("Active")).toBeInTheDocument()
     expect(screen.getByText("Custom Policy")).toBeInTheDocument()
     expect(screen.getByText("1.0.0")).toBeInTheDocument()
     expect(screen.getByText("2012-10-17")).toBeInTheDocument()

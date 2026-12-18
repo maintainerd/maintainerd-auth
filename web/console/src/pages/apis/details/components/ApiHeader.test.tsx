@@ -57,7 +57,7 @@ describe("ApiHeader", () => {
     renderWithProviders(<ApiHeader api={makeApi()} apiId="a1" />)
     expect(screen.getByText("Billing API")).toBeInTheDocument()
     expect(screen.getByText("Invoices and payments")).toBeInTheDocument()
-    expect(screen.getByText("active")).toBeInTheDocument()
+    expect(screen.getByText("Active")).toBeInTheDocument()
     expect(screen.getByText("billing-api")).toBeInTheDocument()
     expect(screen.getByText("https://api.example.com/billing")).toBeInTheDocument()
     expect(screen.getByText("Billing Service")).toBeInTheDocument()

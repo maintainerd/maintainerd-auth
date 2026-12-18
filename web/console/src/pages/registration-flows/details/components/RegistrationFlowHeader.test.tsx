@@ -50,7 +50,7 @@ describe("RegistrationFlowHeader", () => {
     renderWithProviders(<RegistrationFlowHeader registrationFlow={makeFlow()} registrationFlowId="f1" />)
 
     expect(screen.getByText("seller-signup")).toBeInTheDocument()
-    expect(screen.getByText("active")).toBeInTheDocument()
+    expect(screen.getByText("Active")).toBeInTheDocument()
   })
 
   it("shows the client by display name, linked, with its identifier as secondary text", () => {

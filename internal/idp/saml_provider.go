@@ -278,7 +278,7 @@ func samlSPCertificate(kid string, key *rsa.PrivateKey) (*x509.Certificate, erro
 	// A kid names one key in production, but a cached cert is only valid for the
 	// key it was made for: a reused kid with a new key must not get the old cert.
 	if c, ok := samlSPCerts.Load(kid); ok {
-		if cert := c.(*x509.Certificate); key.PublicKey.Equal(cert.PublicKey) {
+		if cert, ok := c.(*x509.Certificate); ok && key.PublicKey.Equal(cert.PublicKey) {
 			return cert, nil
 		}
 	}

@@ -504,7 +504,6 @@ linters:
       - {linters: [goconst], path: '^internal/server/grpc\.go$', text: '^string `(?:production)` has'} # ARC-020
       - {linters: [goconst], path: '^internal/server/grpc_audit_interceptor\.go$', text: '^string `(?:create|update)` has'} # ARC-020
       - {linters: [goconst], path: '^internal/tenant/validation_setting\.go$', text: '^string `(?:enabled)` has'} # ARC-020
-      - {linters: [goconst], path: '^scripts/mutate/main\.go$', text: '^string `(?:LIVED)` has'} # ARC-020
       - {linters: [gocritic], path: '^internal/authn/service_forgot_password\.go$', text: '^captLocal: `(?:Client)'''} # ARC-019
       - {linters: [gocritic], path: '^internal/authn/service_login\.go$', text: '^captLocal: `(?:Client)'''} # ARC-019
       - {linters: [gocritic], path: '^internal/authn/service_magic_link\.go$', text: '^captLocal: `(?:Client)'''} # ARC-019

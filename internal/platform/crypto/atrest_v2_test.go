@@ -11,9 +11,10 @@ import (
 
 func withAtRestKey(t *testing.T, key []byte) {
 	t.Helper()
-	origKey, origPrev := config.AppEncryptionKey, config.AppEncryptionPreviousKeys
-	t.Cleanup(func() { config.AppEncryptionKey, config.AppEncryptionPreviousKeys = origKey, origPrev })
-	config.AppEncryptionKey, config.AppEncryptionPreviousKeys = key, nil
+	origKey, origPrev := config.AppEncryptionKey(), config.AppEncryptionPreviousKeys()
+	t.Cleanup(func() { config.ReplaceAppEncryptionKey(origKey); config.ReplaceAppEncryptionPreviousKeys(origPrev) })
+	config.ReplaceAppEncryptionKey(key)
+	config.ReplaceAppEncryptionPreviousKeys(nil)
 }
 
 // PLT-018 item 1: a ciphertext is bound to where it is stored.

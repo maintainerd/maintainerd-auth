@@ -1,6 +1,7 @@
 package config
 
 import (
+	"sync"
 	"testing"
 	"time"
 
@@ -49,7 +50,7 @@ func TestInit(t *testing.T) {
 		origDBPass := DBPassword
 		origDBName := DBName
 		origDBSSL := DBSSLMode
-		origEncKey := AppEncryptionKey
+		origEncKey := AppEncryptionKey()
 		origHMACKey := HMACSecretKey
 		t.Cleanup(func() {
 			activeSecretManager = origSM
@@ -69,7 +70,7 @@ func TestInit(t *testing.T) {
 			DBPassword = origDBPass
 			DBName = origDBName
 			DBSSLMode = origDBSSL
-			AppEncryptionKey = origEncKey
+			ReplaceAppEncryptionKey(origEncKey)
 			HMACSecretKey = origHMACKey
 		})
 	}
@@ -99,7 +100,7 @@ func TestInit(t *testing.T) {
 		for i := range wantKey {
 			wantKey[i] = byte(i)
 		}
-		assert.Equal(t, wantKey, AppEncryptionKey)
+		assert.Equal(t, wantKey, AppEncryptionKey())
 	})
 
 	t.Run("token endpoint budgets default, configure and reject non-positive values", func(t *testing.T) {
@@ -318,13 +319,13 @@ func TestInit(t *testing.T) {
 	t.Run("retired keys accept the base64 form", func(t *testing.T) {
 		saveGlobals(t)
 		setRequiredEnv(t)
-		origPrev := AppEncryptionPreviousKeys
-		t.Cleanup(func() { AppEncryptionPreviousKeys = origPrev })
+		origPrev := AppEncryptionPreviousKeys()
+		t.Cleanup(func() { ReplaceAppEncryptionPreviousKeys(origPrev) })
 		t.Setenv("APP_ENCRYPTION_KEYS_PREVIOUS", "base64:AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=")
 
 		require.NoError(t, Init())
-		require.Len(t, AppEncryptionPreviousKeys, 1)
-		assert.Len(t, AppEncryptionPreviousKeys[0], 32)
+		require.Len(t, AppEncryptionPreviousKeys(), 1)
+		assert.Len(t, AppEncryptionPreviousKeys()[0], 32)
 	})
 
 	t.Run("APP_ENCRYPTION_KEY wrong size", func(t *testing.T) {
@@ -575,4 +576,31 @@ func TestCheckEncryptionKeyMaterial(t *testing.T) {
 	assert.Error(t, checkEncryptionKeyMaterial("production", printable))
 	assert.NoError(t, checkEncryptionKeyMaterial("production", random))
 	assert.NoError(t, checkEncryptionKeyMaterial("development", printable), "dev keeps the sample keys")
+}
+
+// The keys are read by background goroutines (the webhook retrier) while a
+// rotation or a test replaces them; `go test -race` fails if access is unlocked.
+func TestAppEncryptionKeysAreRaceFree(t *testing.T) {
+	origKey, origPrev := AppEncryptionKey(), AppEncryptionPreviousKeys()
+	t.Cleanup(func() { ReplaceAppEncryptionKey(origKey); ReplaceAppEncryptionPreviousKeys(origPrev) })
+
+	var wg sync.WaitGroup
+	for range 4 {
+		wg.Add(2)
+		go func() {
+			defer wg.Done()
+			for range 200 {
+				_ = AppEncryptionKey()
+				_ = AppEncryptionPreviousKeys()
+			}
+		}()
+		go func() {
+			defer wg.Done()
+			for range 200 {
+				ReplaceAppEncryptionKey([]byte("0123456789abcdef0123456789abcdef"))
+				ReplaceAppEncryptionPreviousKeys(nil)
+			}
+		}()
+	}
+	wg.Wait()
 }

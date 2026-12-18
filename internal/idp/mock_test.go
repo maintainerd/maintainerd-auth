@@ -30,10 +30,10 @@ import (
 // TestMain installs a valid 32-byte AES-256 key for the whole idp test package so
 // encrypt/decrypt round-trips (encryptProviderClientSecret, the strict federation
 // decrypt path) work without every test wiring the key by hand. Individual tests
-// that need a different key or an override still set config.AppEncryptionKey /
+// that need a different key or an override still set config.AppEncryptionKey() /
 // crypto.EncryptAtRest locally and restore it in cleanup.
 func TestMain(m *testing.M) {
-	config.AppEncryptionKey = []byte("0123456789abcdef0123456789abcdef")
+	config.ReplaceAppEncryptionKey([]byte("0123456789abcdef0123456789abcdef"))
 	os.Exit(m.Run())
 }
 

@@ -13,9 +13,9 @@ import (
 
 func setTestEncryptionKey(t *testing.T) {
 	t.Helper()
-	orig := config.AppEncryptionKey
-	config.AppEncryptionKey = []byte("0123456789abcdef0123456789abcdef")
-	t.Cleanup(func() { config.AppEncryptionKey = orig })
+	orig := config.AppEncryptionKey()
+	config.ReplaceAppEncryptionKey([]byte("0123456789abcdef0123456789abcdef"))
+	t.Cleanup(func() { config.ReplaceAppEncryptionKey(orig) })
 }
 
 func TestEncryptIdpClientSecret(t *testing.T) {

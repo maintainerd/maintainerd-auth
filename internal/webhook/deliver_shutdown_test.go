@@ -29,9 +29,9 @@ func (r *rescheduleRecorder) UpdateAttempt(_ context.Context, _ int64, attemptCo
 // without spending an attempt; it is neither dead-lettered nor counted against
 // the endpoint, even on its last allowed attempt.
 func TestAttemptOnce_ShutdownReschedulesWithoutSpendingAnAttempt(t *testing.T) {
-	origKey := config.AppEncryptionKey
-	config.AppEncryptionKey = []byte("00000000000000000000000000000001")
-	t.Cleanup(func() { config.AppEncryptionKey = origKey })
+	origKey := config.AppEncryptionKey()
+	config.ReplaceAppEncryptionKey([]byte("00000000000000000000000000000001"))
+	t.Cleanup(func() { config.ReplaceAppEncryptionKey(origKey) })
 	secret, err := crypto.EncryptAtRest("s3cret", crypto.AtRestContext(crypto.PurposeWebhookSecret, 3))
 	require.NoError(t, err)
 

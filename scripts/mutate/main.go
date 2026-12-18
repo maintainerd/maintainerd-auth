@@ -260,13 +260,16 @@ func runMutant(pkg string, m mutant, tmp string, i int, timeout time.Duration) s
 	b, _ := json.Marshal(map[string]map[string]string{"Replace": {abs: path}})
 	must(os.WriteFile(overlay, b, 0o600))
 	// -vet=off: a vet complaint about the mutant is not a test kill.
-	cmd := exec.CommandContext(context.Background(), "go", "test", "-overlay", overlay, "-count=1", "-p", "1", "-vet=off", "-failfast", pkg) // #nosec G204 -- developer tool: runs the go toolchain on package paths the developer passed
+	// -timeout makes the test binary stop itself: killing only `go test` on a hung
+	// mutant leaves the binary spinning, and enough of them starve the runner
+	// (the nightly mfa job died with "runner received a shutdown signal").
+	cmd := exec.CommandContext(context.Background(), "go", "test", "-overlay", overlay, "-count=1", "-p", "1", "-vet=off", "-failfast", "-timeout", timeout.String(), pkg) // #nosec G204 -- developer tool: runs the go toolchain on package paths the developer passed
 	done := make(chan struct{})
 	var out []byte
 	go func() { out, err = cmd.CombinedOutput(); close(done) }()
 	select {
 	case <-done:
-	case <-time.After(timeout):
+	case <-time.After(timeout + time.Minute): // backstop; the binary's own -timeout fires first
 		_ = cmd.Process.Kill()
 		<-done
 		return "TIMED OUT"
@@ -274,6 +277,8 @@ func runMutant(pkg string, m mutant, tmp string, i int, timeout time.Duration) s
 	switch {
 	case err == nil:
 		return "LIVED"
+	case strings.Contains(string(out), "panic: test timed out after"):
+		return "TIMED OUT"
 	case strings.Contains(string(out), "[build failed]") || strings.Contains(string(out), "[setup failed]"):
 		return "NOT VIABLE"
 	default:

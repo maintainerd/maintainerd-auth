@@ -61,3 +61,11 @@ Not verified: the nightly and PR jobs were not run in GitHub Actions (YAML parse
 **Tests:** `go run ./scripts/mutate -write docs/testing/mutation-baseline.md ./internal/platform/dpop ./internal/platform/crypto`; `python3 scripts/mutation_guards.py M12 M13 M15 M16`; unit `./scripts/mutate ./internal/platform/dpop ./internal/platform/crypto ./tests/arch`.
 
 **DB:** none
+
+## Fix 2026-12-18
+
+`Mutation (./internal/mfa)` failed every night since 2026-12-12, each time with `The runner has received a shutdown signal` (exit 143) after 19 to 60 minutes, not with a `GATE` line. `docs/testing/mutation-baseline.md` has no `./internal/mfa` row, so the gate cannot fail on score. The job's own command, run locally, finished with exit 0: killed 360, lived 59, not covered 233, not viable 169, efficacy 85.9%.
+
+Likely cause, not reproduced: `runMutant` killed only `go test` when a mutant hung, so the test binary kept running and the runner was starved. Now `go test -timeout` stops the binary itself, the verdict is `TIMED OUT` (counted as killed), and a unit test pins it (`TestRunMutantTimesOutAHungTest`).
+
+No threshold was lowered and no row added. The first nightly after merge confirms the fix; if mfa still dies the cause is something else on the runner.

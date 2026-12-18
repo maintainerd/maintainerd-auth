@@ -30,7 +30,7 @@ test.describe('users listing', () => {
     const [active, suspended] = [await seedUser({ label: 'qa-flt' }), await seedUser({ label: 'qa-flt', status: 'suspended' })]
     await page.goto(`/users?search=${active.username}`)
     await page.getByRole('button', { name: 'Filters' }).click()
-    await page.getByRole('checkbox', { name: 'suspended', exact: true }).click()
+    await page.getByRole('checkbox', { name: 'Suspended', exact: true }).click()
     await page.keyboard.press('Escape')
     await page.getByRole('textbox', { name: /Search users/ }).fill('qa-flt')
     await expect(page.getByRole('row').filter({ hasText: suspended.username })).toHaveCount(1)
@@ -56,7 +56,7 @@ test.describe('users listing', () => {
     const row = await openListingFor(page, user.username)
     await expect(row).toContainText('Suspended')
     await openDetails(page, user)
-    await expect(page.getByRole('main')).toContainText('Suspended')
+    await expect(page.getByRole('main').last()).toContainText('Suspended')
   })
 
   test('C-USR-64 axe scan and raw-key check: listing, details tabs, row menu', async ({ page, seedUser }) => {

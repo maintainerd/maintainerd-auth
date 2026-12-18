@@ -60,7 +60,7 @@ test.describe('user roles', () => {
     const user = await seedUser({ roleIds: [role.id] })
     await openDetails(page, user, 'roles')
     const panel = page.getByRole('tabpanel', { name: 'Roles' })
-    const item = panel.getByRole('button', { name: new RegExp(`^${role.name} `) })
+    const item = panel.locator('[data-md-listing-item]').filter({ hasText: role.name })
     await item.getByRole('button', { name: 'Open menu' }).click()
     await page.getByRole('menuitem', { name: 'Remove from User' }).click()
     const dialog = page.getByRole('dialog', { name: 'Remove Role from User' })

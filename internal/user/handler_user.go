@@ -103,6 +103,7 @@ func (h *UserHandler) GetUsers(w http.ResponseWriter, r *http.Request) {
 		Limit:      reqParams.Limit,
 		SortBy:     reqParams.SortBy,
 		SortOrder:  reqParams.SortOrder,
+		Cursor:     q.Get("cursor"),
 	}
 
 	// Fetch users from service layer
@@ -120,11 +121,13 @@ func (h *UserHandler) GetUsers(w http.ResponseWriter, r *http.Request) {
 
 	// Build paginated response
 	response := PaginatedResponseDTO[UserResponseDTO]{
-		Rows:       rows,
-		Total:      result.Total,
-		Page:       result.Page,
-		Limit:      result.Limit,
-		TotalPages: result.TotalPages,
+		Rows:            rows,
+		Total:           result.Total,
+		Page:            result.Page,
+		Limit:           result.Limit,
+		TotalPages:      result.TotalPages,
+		TotalIsEstimate: result.TotalIsEstimate,
+		NextCursor:      result.NextCursor,
 	}
 
 	resp.Success(w, response, "Users fetched successfully")

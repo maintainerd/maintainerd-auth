@@ -29,19 +29,23 @@ func IncludeTotal(ctx context.Context) bool {
 
 // MarshalJSON keeps the documented shape {rows,total,page,limit,total_pages}
 // and leaves total and total_pages out when the COUNT was skipped.
+// total_is_estimate and next_cursor appear only when set (DAT-024).
 func (p PaginatedResponseDTO[T]) MarshalJSON() ([]byte, error) {
 	if p.Total == TotalOmitted {
 		return json.Marshal(struct {
-			Rows  []T `json:"rows"`
-			Page  int `json:"page"`
-			Limit int `json:"limit"`
-		}{p.Rows, p.Page, p.Limit})
+			Rows       []T    `json:"rows"`
+			Page       int    `json:"page"`
+			Limit      int    `json:"limit"`
+			NextCursor string `json:"next_cursor,omitempty"`
+		}{p.Rows, p.Page, p.Limit, p.NextCursor})
 	}
 	return json.Marshal(struct {
-		Rows       []T   `json:"rows"`
-		Total      int64 `json:"total"`
-		Page       int   `json:"page"`
-		Limit      int   `json:"limit"`
-		TotalPages int   `json:"total_pages"`
-	}{p.Rows, p.Total, p.Page, p.Limit, p.TotalPages})
+		Rows            []T    `json:"rows"`
+		Total           int64  `json:"total"`
+		Page            int    `json:"page"`
+		Limit           int    `json:"limit"`
+		TotalPages      int    `json:"total_pages"`
+		TotalIsEstimate bool   `json:"total_is_estimate,omitempty"`
+		NextCursor      string `json:"next_cursor,omitempty"`
+	}{p.Rows, p.Total, p.Page, p.Limit, p.TotalPages, p.TotalIsEstimate, p.NextCursor})
 }

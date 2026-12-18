@@ -31,7 +31,7 @@ const MULTI_FILTER_GROUPS: readonly FilterGroup[] = [
 ]
 
 /** Spy hook capturing the params the engine assembles. */
-function makeUseData(result?: { rows: Row[]; total: number }) {
+function makeUseData(result?: { rows: Row[]; total: number; total_is_estimate?: boolean }) {
   const spy = vi.fn()
   const useData = (params: Record<string, unknown>) => {
     spy(params)
@@ -347,5 +347,29 @@ describe("sort field resolution", () => {
       "/t1?sortBy=actions",
     )
     expect(spy).toHaveBeenCalledWith(expect.objectContaining({ sort_by: "actions" }))
+  })
+
+  it("returns the server total and whether it is an estimate (DAT-024)", () => {
+    let latest: UseServerDataTableResult<Row> | undefined
+    const { useData } = makeUseData({ rows: [{ id: "1", name: "a" }], total: 10000, total_is_estimate: true })
+    renderHarness({
+      options: { defaultSort: DEFAULT_SORT, searchFields: SEARCH_FIELDS, useData },
+      onResult: (r) => (latest = r),
+    })
+    expect(latest?.rowCount).toBe(10000)
+    expect(latest?.totalIsEstimate).toBe(true)
+    // pageCount follows the capped total, so the pager keeps working.
+    expect(screen.getByTestId("pagecount")).toHaveTextContent("1000")
+  })
+
+  it("an exact total is not flagged as an estimate", () => {
+    let latest: UseServerDataTableResult<Row> | undefined
+    const { useData } = makeUseData({ rows: [], total: 3 })
+    renderHarness({
+      options: { defaultSort: DEFAULT_SORT, searchFields: SEARCH_FIELDS, useData },
+      onResult: (r) => (latest = r),
+    })
+    expect(latest?.rowCount).toBe(3)
+    expect(latest?.totalIsEstimate).toBe(false)
   })
 })

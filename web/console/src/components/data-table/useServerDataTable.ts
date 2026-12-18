@@ -49,6 +49,8 @@ export type ListingFilters = Record<string, string[]>
 export interface ServerListResult<TRow> {
   rows: TRow[]
   total: number
+  /** `total` is a lower bound (the server stopped counting at its cap). */
+  total_is_estimate?: boolean
 }
 
 /**
@@ -79,6 +81,9 @@ export interface UseServerDataTableOptions<TRow, TParams> {
 
 export interface UseServerDataTableResult<TRow> {
   table: Table<TRow>
+  /** The server's total, or its lower bound when `totalIsEstimate`. */
+  rowCount: number
+  totalIsEstimate: boolean
   isLoading: boolean
   error: Error | null
   search: string
@@ -197,6 +202,7 @@ export function useServerDataTable<TRow, TParams = Record<string, unknown>>({
   const { data, isLoading, error } = useData(apiParams as unknown as TParams)
   const rows = React.useMemo(() => data?.rows ?? [], [data])
   const rowCount = data?.total ?? 0
+  const totalIsEstimate = data?.total_is_estimate ?? false
 
   const table = useReactTable({
     data: rows,
@@ -255,6 +261,8 @@ export function useServerDataTable<TRow, TParams = Record<string, unknown>>({
 
   return {
     table,
+    rowCount,
+    totalIsEstimate,
     isLoading,
     error,
     search,

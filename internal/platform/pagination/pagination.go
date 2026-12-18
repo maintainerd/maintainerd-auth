@@ -51,4 +51,10 @@ type PaginatedResponseDTO[T any] struct {
 	Page       int   `json:"page"`
 	Limit      int   `json:"limit"`
 	TotalPages int   `json:"total_pages"`
+	// TotalIsEstimate marks Total as a lower bound: the list stopped counting at
+	// a cap (DAT-024). NextCursor is the keyset cursor of the next page; empty on
+	// the last page and on lists that do not offer one. Both are left out of the
+	// JSON when unset, so every other list keeps its shape.
+	TotalIsEstimate bool   `json:"-"`
+	NextCursor      string `json:"-"`
 }

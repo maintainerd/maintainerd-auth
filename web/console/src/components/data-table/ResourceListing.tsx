@@ -63,7 +63,7 @@ export function ResourceListing<TRow, TParams = Record<string, unknown>>({
   extraActions,
 }: ResourceListingProps<TRow, TParams>) {
   const { t } = useTranslation()
-  const { table, isLoading, error, search, setSearch, filters, setFilters, activeFilters, clearFilters } =
+  const { table, rowCount, totalIsEstimate, isLoading, error, search, setSearch, filters, setFilters, activeFilters, clearFilters } =
     useServerDataTable<TRow, TParams>({
       columns,
       defaultSort,
@@ -148,7 +148,7 @@ export function ResourceListing<TRow, TParams = Record<string, unknown>>({
           />
         </div>
       )}
-      <DataTablePagination table={table} />
+      <DataTablePagination table={table} rowCount={rowCount} totalIsEstimate={totalIsEstimate} />
     </div>
   )
 }

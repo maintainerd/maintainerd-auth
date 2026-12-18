@@ -5,10 +5,14 @@ import (
 	"database/sql/driver"
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/pagination"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -450,7 +454,7 @@ func TestUserRepository_FindPaginated(t *testing.T) {
 		repo := NewUserRepository(db)
 
 		mock.ExpectQuery(`SELECT count`).WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(2))
-		mock.ExpectQuery(`SELECT .+ FROM "users".*ORDER BY users.created_at DESC LIMIT \$[0-9]+`).
+		mock.ExpectQuery(`SELECT .+ FROM "users".*ORDER BY users.created_at DESC, users.user_id DESC LIMIT \$[0-9]+`).
 			WillReturnRows(sqlmock.NewRows([]string{"user_id", "user_uuid", "username"}).
 				AddRow(1, testResourceUUID, "user1").
 				AddRow(2, testUserUUID, "user2"))
@@ -469,7 +473,7 @@ func TestUserRepository_FindPaginated(t *testing.T) {
 		repo := NewUserRepository(db)
 
 		mock.ExpectQuery(`SELECT count`).WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(2))
-		mock.ExpectQuery(`SELECT .+ FROM "users".*ORDER BY users.created_at DESC LIMIT \$[0-9]+`).
+		mock.ExpectQuery(`SELECT .+ FROM "users".*ORDER BY users.created_at DESC, users.user_id DESC LIMIT \$[0-9]+`).
 			WillReturnRows(sqlmock.NewRows([]string{"user_id"}))
 
 		_, err := repo.FindPaginated(context.Background(), UserRepositoryGetFilter{
@@ -485,7 +489,7 @@ func TestUserRepository_FindPaginated(t *testing.T) {
 		tid := int64(1)
 
 		// One row per user, and a count Postgres accepts (not COUNT(DISTINCT("users"."*"))).
-		mock.ExpectQuery(`SELECT count\(\*\) FROM "users" WHERE users\.user_id IN \(SELECT user_identities\.user_id FROM "user_identities" WHERE user_identities\.tenant_id = \$1\)`).WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(2))
+		mock.ExpectQuery(`SELECT count\(\*\) FROM \(SELECT 1 FROM "users" WHERE users\.user_id IN \(SELECT user_identities\.user_id FROM "user_identities" WHERE user_identities\.tenant_id = \$1\) AND "users"\."deleted_at" IS NULL LIMIT \$2\) AS capped$`).WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(2))
 		mock.ExpectQuery(`SELECT .+ FROM "users"`).
 			WillReturnRows(sqlmock.NewRows([]string{"user_id", "user_uuid", "username"}).
 				AddRow(1, testResourceUUID, "user1"))
@@ -504,7 +508,7 @@ func TestUserRepository_FindPaginated(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		repo := NewUserRepository(db)
 
-		mock.ExpectQuery(`SELECT count\(\*\) FROM "users" WHERE users\.deleted_at IS NOT NULL$`).
+		mock.ExpectQuery(`SELECT count\(\*\) FROM \(SELECT 1 FROM "users" WHERE users\.deleted_at IS NOT NULL LIMIT \$1\) AS capped$`).
 			WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(1))
 		mock.ExpectQuery(`SELECT \* FROM "users" WHERE users\.deleted_at IS NOT NULL ORDER BY`).
 			WillReturnRows(sqlmock.NewRows([]string{"user_id", "user_uuid", "username"}).AddRow(1, testResourceUUID, "gone"))
@@ -554,7 +558,7 @@ func TestUserRepository_FindPaginated(t *testing.T) {
 		repo := NewUserRepository(db)
 
 		mock.ExpectQuery(`SELECT count`).WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(2))
-		mock.ExpectQuery(`SELECT .+ FROM "users" WHERE users.status IN \(\$1\) AND "users"\."deleted_at" IS NULL ORDER BY users.created_at DESC LIMIT \$[0-9]+`).
+		mock.ExpectQuery(`SELECT .+ FROM "users" WHERE users.status IN \(\$1\) AND "users"\."deleted_at" IS NULL ORDER BY users.created_at DESC, users.user_id DESC LIMIT \$[0-9]+`).
 			WillReturnRows(sqlmock.NewRows([]string{"user_id", "user_uuid", "username"}).
 				AddRow(1, testResourceUUID, "user1"))
 		expectProfilePreloads(mock, int64(1))
@@ -591,8 +595,8 @@ func TestUserRepository_FindPaginated(t *testing.T) {
 		repo := NewUserRepository(db)
 
 		mock.ExpectQuery(`SELECT count`).WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(25))
-		mock.ExpectQuery(`SELECT .+ FROM "users".*ORDER BY users.created_at DESC LIMIT \$1 OFFSET \$2`).
-			WithArgs(10, 10).
+		mock.ExpectQuery(`SELECT .+ FROM "users".*ORDER BY users.created_at DESC, users.user_id DESC LIMIT \$1 OFFSET \$2`).
+			WithArgs(11, 10).
 			WillReturnRows(sqlmock.NewRows([]string{"user_id"}))
 
 		result, err := repo.FindPaginated(context.Background(), UserRepositoryGetFilter{
@@ -741,5 +745,122 @@ func TestUserRepository_CountByStatus(t *testing.T) {
 		mock.ExpectQuery(`SELECT COUNT`).WillReturnError(errors.New("db down"))
 		_, err := NewUserRepository(db).CountByStatus(context.Background(), 9, "")
 		require.Error(t, err)
+	})
+}
+
+// DAT-024: the search is one single-column SELECT per column, UNIONed, so each
+// branch can use its own partial trigram index.
+func TestMatchedUserIDs(t *testing.T) {
+	search := matchedUserIDs(false, true)
+	assert.Equal(t, 6, strings.Count(search, "LIKE ?"))
+	assert.Equal(t, 5, strings.Count(search, " UNION "))
+	assert.NotContains(t, search, " OR ", "an OR defeats the partial trigram indexes")
+	assert.Contains(t, search, "FROM users WHERE deleted_at IS NULL AND lower(phone) LIKE ?", "phone matches lower(), as its index does")
+	assert.Contains(t, search, "FROM profiles WHERE is_default AND deleted_at IS NULL AND lower(display_name)")
+
+	names := matchedUserIDs(false, false)
+	assert.Equal(t, 3, strings.Count(names, "LIKE ?"))
+	assert.NotContains(t, names, "FROM users")
+
+	deleted := matchedUserIDs(true, true)
+	assert.Contains(t, deleted, "FROM users WHERE deleted_at IS NOT NULL AND lower(username)")
+	assert.Contains(t, deleted, "FROM profiles WHERE is_default AND deleted_at IS NULL", "a profile is never soft-deleted for a listed user")
+}
+
+func TestUserCursor_RoundTrip(t *testing.T) {
+	at := time.Date(2026, 12, 18, 23, 59, 1, 123456000, time.UTC)
+	gotAt, gotID, err := decodeUserCursor(encodeUserCursor(at, 42))
+	require.NoError(t, err)
+	assert.True(t, at.Equal(gotAt))
+	assert.EqualValues(t, 42, gotID)
+
+	for _, bad := range []string{"%%%", "", "bm90LWEtY3Vyc29y", "MTIzLmFiYw"} {
+		_, _, err := decodeUserCursor(bad)
+		require.Error(t, err, bad)
+		assert.Contains(t, err.Error(), "invalid cursor")
+	}
+}
+
+func TestUserRepository_FindPaginated_Keyset(t *testing.T) {
+	cols := []string{"user_id", "user_uuid", "username", "created_at"}
+	at := time.Date(2026, 12, 18, 0, 0, 0, 0, time.UTC)
+
+	t.Run("a full page with one extra row hands back a cursor", func(t *testing.T) {
+		db, mock := newMockGormDB(t)
+		mock.ExpectQuery(`SELECT count`).WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(10001))
+		mock.ExpectQuery(`SELECT .+ FROM "users".*ORDER BY users.created_at DESC, users.user_id DESC LIMIT \$1`).
+			WithArgs(3).
+			WillReturnRows(sqlmock.NewRows(cols).AddRow(3, testResourceUUID, "c", at).AddRow(2, testUserUUID, "b", at).AddRow(1, testUserUUID, "a", at))
+		expectProfilePreloads(mock, int64(3), int64(2), int64(1))
+
+		res, err := NewUserRepository(db).FindPaginated(context.Background(), UserRepositoryGetFilter{Page: 1, Limit: 2})
+		require.NoError(t, err)
+		assert.Len(t, res.Data, 2)
+		assert.True(t, res.TotalIsEstimate)
+		assert.EqualValues(t, 10000, res.Total)
+		assert.Equal(t, encodeUserCursor(at, 2), res.Cursor)
+		assert.NoError(t, mock.ExpectationsWereMet())
+	})
+
+	t.Run("a cursor continues after its row and replaces the offset", func(t *testing.T) {
+		db, mock := newMockGormDB(t)
+		mock.ExpectQuery(`SELECT count`).WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(5))
+		mock.ExpectQuery(`SELECT .+ FROM "users" WHERE \(users.created_at, users.user_id\) < \(\$1, \$2\) AND .+LIMIT \$3$`).
+			WithArgs(at, int64(7), 3).
+			WillReturnRows(sqlmock.NewRows(cols))
+
+		res, err := NewUserRepository(db).FindPaginated(context.Background(), UserRepositoryGetFilter{
+			Page: 9, Limit: 2, Cursor: encodeUserCursor(at, 7), SortBy: "created_at", SortOrder: "desc",
+		})
+		require.NoError(t, err)
+		assert.Empty(t, res.Cursor)
+		assert.False(t, res.TotalIsEstimate)
+		assert.NoError(t, mock.ExpectationsWereMet())
+	})
+
+	t.Run("a cursor with another sort order is refused", func(t *testing.T) {
+		db, mock := newMockGormDB(t)
+		mock.ExpectQuery(`SELECT count`).WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(5))
+		_, err := NewUserRepository(db).FindPaginated(context.Background(), UserRepositoryGetFilter{
+			Limit: 2, Cursor: encodeUserCursor(at, 7), SortBy: "username", SortOrder: "asc",
+		})
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "cursor cannot be combined")
+	})
+
+	t.Run("an undecodable cursor is refused", func(t *testing.T) {
+		db, mock := newMockGormDB(t)
+		mock.ExpectQuery(`SELECT count`).WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(5))
+		_, err := NewUserRepository(db).FindPaginated(context.Background(), UserRepositoryGetFilter{Limit: 2, Cursor: "nope"})
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "invalid cursor")
+	})
+
+	t.Run("another sort never offers a cursor, and a skipped total stays omitted", func(t *testing.T) {
+		db, mock := newMockGormDB(t)
+		mock.ExpectQuery(`SELECT .+ FROM "users".*ORDER BY users.username ASC, users.user_id DESC LIMIT \$1`).
+			WillReturnRows(sqlmock.NewRows(cols).AddRow(1, testResourceUUID, "a", at).AddRow(2, testUserUUID, "b", at))
+		expectProfilePreloads(mock, int64(1), int64(2))
+
+		res, err := NewUserRepository(db).FindPaginated(pagination.WithoutTotal(context.Background()), UserRepositoryGetFilter{Limit: 1, SortBy: "username", SortOrder: "asc"})
+		require.NoError(t, err)
+		assert.Empty(t, res.Cursor)
+		assert.EqualValues(t, pagination.TotalOmitted, res.Total)
+		assert.Equal(t, pagination.TotalOmitted, res.TotalPages)
+	})
+
+	t.Run("search and full-name filters become the UNION conditions", func(t *testing.T) {
+		for _, f := range []UserRepositoryGetFilter{
+			{Search: ptr.Ptr("Ann"), Page: 1, Limit: 10},
+			{Fullname: ptr.Ptr("Ann"), Page: 1, Limit: 10},
+		} {
+			db, mock := newMockGormDB(t)
+			mock.ExpectQuery(`SELECT count\(\*\) FROM \(SELECT 1 FROM "users" WHERE \(users.user_id = ANY \(ARRAY\(SELECT user_id FROM .+ UNION .+\)\)`).
+				WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(0))
+			mock.ExpectQuery(`SELECT .+ FROM "users" WHERE \(users.user_id = ANY`).WillReturnRows(sqlmock.NewRows(cols))
+			_, err := NewUserRepository(db).FindPaginated(context.Background(), f)
+			require.NoError(t, err)
+			assert.NoError(t, mock.ExpectationsWereMet())
+		}
 	})
 }

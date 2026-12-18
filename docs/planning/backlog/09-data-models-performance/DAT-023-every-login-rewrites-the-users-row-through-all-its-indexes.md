@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Performance · Scalability |
 | Severity | Medium |
 | Confidence | Confirmed (traced in code) |
@@ -33,11 +33,24 @@ Smallest first:
 ## Tests to add
 | # | Test | Tier (unit/integration/e2e) | Status |
 |---|---|---|---|
-| 1 | 100 logins produce HOT updates only on `users` | integration | ⬜ Todo |
-| 2 | Last-login value and sort unchanged in the users list | integration | ⬜ Todo |
+| 1 | 100 logins produce HOT updates only on `users` | integration | ✅ `TestLogin_UpdatesAreHOT` |
+| 2 | Last-login value and sort unchanged in the users list | integration | ✅ value checked in `TestLogin_UpdatesAreHOT`; there is no last-login sort to keep |
 
 ## Related
 DAT-011 (hot-path writes), DAT-014 (index hygiene), TST-030.
 
 ## Priority
 Queued after the current wave (owner, 2026-12-09).
+
+## Fix 2026-12-19
+
+**Option taken: 1 plus 3.** Nothing reads `last_login_at` in a `WHERE` or `ORDER BY`. It is not in the sort allow-list (`allowedSortColumns`), and the console only types the field (`web/console/src/services/api/users/types.ts`); it neither shows nor sorts by it. So the narrow `user_login_stats` table (option 2) was not needed.
+
+**What changed**
+- `029_create_users_table.go` edited in place (migrations are create-only until v0.2.0): dropped `idx_users_last_login_at`; `CREATE TABLE users ... WITH (fillfactor = 90)` so a HOT update finds room on the page.
+- `idx_users_created_at` is now `(created_at, user_id)` (DAT-024's keyset order). Neither column is touched by a login.
+
+**Tests.** Integration `TestLogin_UpdatesAreHOT` (`tests/integration/repository/user_list_scale_test.go`): 100 `UpdateByID` calls with the exact login update (`last_login_at`, `login_count + 1`) give 100 `n_tup_upd` and 100 `n_tup_hot_upd` in `pg_stat_user_tables`, and the users list returns the new values. Run on Postgres 16 locally. With the old index added back, the same test saw 0 HOT updates of 100, so it does catch a regression. `TestIndexHygiene` passes.
+
+**Left open.** The test was not run on Postgres 17 or in CI (no Docker here). The HOT ratio at 10M rows (page fill, autovacuum) is not measured; TST-030 owns that.
+

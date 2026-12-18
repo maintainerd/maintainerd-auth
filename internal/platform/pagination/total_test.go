@@ -38,3 +38,17 @@ func TestPaginatedResponseDTO_MarshalJSON(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, `{"data":{"rows":null,"page":1,"limit":5}}`, string(nested), "inside the success envelope too")
 }
+
+// DAT-024: total_is_estimate and next_cursor appear only when set.
+func TestPaginatedResponseDTO_MarshalJSON_EstimateAndCursor(t *testing.T) {
+	type row struct {
+		ID int `json:"id"`
+	}
+	est, err := json.Marshal(PaginatedResponseDTO[row]{Total: 10000, Page: 1, Limit: 10, TotalPages: 1000, TotalIsEstimate: true, NextCursor: "abc"})
+	require.NoError(t, err)
+	assert.Equal(t, `{"rows":null,"total":10000,"page":1,"limit":10,"total_pages":1000,"total_is_estimate":true,"next_cursor":"abc"}`, string(est))
+
+	noTotal, err := json.Marshal(PaginatedResponseDTO[row]{Total: TotalOmitted, Page: 1, Limit: 10, NextCursor: "abc"})
+	require.NoError(t, err)
+	assert.Equal(t, `{"rows":null,"page":1,"limit":10,"next_cursor":"abc"}`, string(noTotal))
+}

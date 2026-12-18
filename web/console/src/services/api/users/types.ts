@@ -147,6 +147,10 @@ export interface UserListResponse {
   page: number
   limit: number
   total_pages: number
+  /** True when `total` is a lower bound: the server stopped counting at its cap (shown as "10,000+"). */
+  total_is_estimate?: boolean
+  /** Keyset cursor of the next page; send it back as `cursor` to page deep without an offset. */
+  next_cursor?: string
 }
 
 /**

@@ -87,14 +87,17 @@ type UserServiceGetFilter struct {
 	Limit      int
 	SortBy     string
 	SortOrder  string
+	Cursor     string
 }
 
 type UserServiceGetResult struct {
-	Data       []UserServiceDataResult
-	Total      int64
-	Page       int
-	Limit      int
-	TotalPages int
+	Data            []UserServiceDataResult
+	Total           int64
+	Page            int
+	Limit           int
+	TotalPages      int
+	TotalIsEstimate bool
+	NextCursor      string
 }
 
 type UserService interface {
@@ -381,6 +384,7 @@ func (s *userService) Get(ctx context.Context, filter UserServiceGetFilter) (*Us
 		Limit:     filter.Limit,
 		SortBy:    filter.SortBy,
 		SortOrder: filter.SortOrder,
+		Cursor:    filter.Cursor,
 	}
 
 	result, err := s.userRepo.FindPaginated(ctx, queryFilter)
@@ -398,11 +402,13 @@ func (s *userService) Get(ctx context.Context, filter UserServiceGetFilter) (*Us
 
 	span.SetStatus(codes.Ok, "")
 	return &UserServiceGetResult{
-		Data:       resData,
-		Total:      result.Total,
-		Page:       result.Page,
-		Limit:      result.Limit,
-		TotalPages: result.TotalPages,
+		Data:            resData,
+		Total:           result.Total,
+		Page:            result.Page,
+		Limit:           result.Limit,
+		TotalPages:      result.TotalPages,
+		TotalIsEstimate: result.TotalIsEstimate,
+		NextCursor:      result.Cursor,
 	}, nil
 }
 

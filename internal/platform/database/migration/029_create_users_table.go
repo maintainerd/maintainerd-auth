@@ -57,7 +57,9 @@ CREATE TABLE IF NOT EXISTS users (
     created_at                  TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at                  TIMESTAMPTZ NOT NULL DEFAULT now(),
     deleted_at                  TIMESTAMPTZ
-);
+-- DAT-023: every login updates last_login_at/login_count. Neither is indexed, so the
+-- update is HOT (no index write) when the page has room; 10% free space gives it room.
+) WITH (fillfactor = 90);
 
 -- ADD INDEXES
 -- Tenant-scoped uniqueness: users are isolated per tenant, so the same email
@@ -81,7 +83,8 @@ CREATE EXTENSION IF NOT EXISTS pg_trgm;
 CREATE INDEX IF NOT EXISTS idx_users_username_trgm ON users USING gin (lower(username) gin_trgm_ops) WHERE deleted_at IS NULL;
 CREATE INDEX IF NOT EXISTS idx_users_email_trgm ON users USING gin (lower(email) gin_trgm_ops) WHERE deleted_at IS NULL;
 CREATE INDEX IF NOT EXISTS idx_users_phone_trgm ON users USING gin (lower(phone) gin_trgm_ops) WHERE deleted_at IS NULL;
-CREATE INDEX IF NOT EXISTS idx_users_created_at ON users (created_at);
+-- (created_at, user_id) serves the default list order and its keyset cursor (DAT-024).
+CREATE INDEX IF NOT EXISTS idx_users_created_at ON users (created_at, user_id);
 -- With idx_user_identities_tenant_user, a tenant's exact user COUNT probes live users
 -- index-only instead of scanning the whole table (DAT-011, tests/load).
 CREATE INDEX IF NOT EXISTS idx_users_live_id ON users (user_id) WHERE deleted_at IS NULL;
@@ -89,8 +92,8 @@ CREATE INDEX IF NOT EXISTS idx_users_password_changed_at ON users(password_chang
     WHERE password_changed_at IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_users_temporary_password_expires_at ON users(temporary_password_expires_at)
     WHERE temporary_password_expires_at IS NOT NULL;
-CREATE INDEX IF NOT EXISTS idx_users_last_login_at ON users (tenant_id, last_login_at DESC)
-    WHERE last_login_at IS NOT NULL;
+-- DAT-023: no index on last_login_at. No query filters or sorts by it, and an indexed
+-- column made every login a non-HOT update that wrote all of the indexes on users.
 CREATE INDEX IF NOT EXISTS idx_users_external_id ON users (tenant_id, external_id)
     WHERE external_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_users_tenant_status ON users (tenant_id, status) WHERE deleted_at IS NULL;

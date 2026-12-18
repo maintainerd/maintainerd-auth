@@ -175,6 +175,10 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		return nil, fmt.Errorf("init services: amqp: %w", amqpErr)
 	}
 	brokerPublisher := event.NewRabbitMQPublisher(amqpPublish)
+	// Ecosystem mode with a broker: the platform's IAM change feed (IAM-032).
+	// Standalone keeps per-tenant routes only.
+	platformFeed := event.PlatformFeed(config.ControlPlaneEnabled && brokerPublisher.IsEnabled())
+	writeGate.WithPlatformFeed(platformFeed)
 	tenantRefResolver := newTenantRefResolver(r.tenantRepo)
 	eventPublicIDs := newEventPublicIDResolver(tenantRefResolver, r.userRepo)
 
@@ -182,7 +186,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		func(ctx context.Context, outbox *event.Outbox) error {
 			return webhook.DeliverToWebhooks(ctx, outbox, r.webhookEndpointRepo, r.deliveryHistoryRepo, r.webhookEndpointEventRepo, eventPublicIDs)
 		},
-		event.NewBrokerDeliverFn(brokerPublisher, r.eventTypeRepo, r.eventRouteRepo, eventPublicIDs),
+		event.NewBrokerDeliverFn(brokerPublisher, r.eventTypeRepo, r.eventRouteRepo, eventPublicIDs, platformFeed),
 	)
 
 	relay := event.NewRelay(

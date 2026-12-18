@@ -34,7 +34,7 @@
 //
 // # Event catalog
 //
-// 42 event types across 5 groups:
+// 45 event types across 5 groups:
 //
 //	Group 1 — User identity (user.created, user.updated, user.status_changed,
 //	  user.deleted, user.role_assigned, user.role_removed)

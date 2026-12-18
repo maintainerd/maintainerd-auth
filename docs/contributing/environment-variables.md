@@ -88,7 +88,7 @@ The process refuses to start (with a clear error) if any of these is missing.
 
 | Variable | Default | Description |
 |---|---|---|
-| `RABBITMQ_URL` | (unset ⇒ AMQP disabled) | AMQP connection URL for outbound integration events. |
+| `RABBITMQ_URL` | (unset ⇒ AMQP disabled) | AMQP connection URL for outbound integration events. With `CONTROL_PLANE_ENABLED=true` it also carries the platform IAM change feed: every tenant's IAM change events, whatever its own routes (IAM-032, `docs/integration/core.md` §6). |
 
 ## CAPTCHA (optional)
 

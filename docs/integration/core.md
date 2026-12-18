@@ -34,6 +34,7 @@ standalone default.
 | `SETUP_BOOTSTRAP_TOKEN` | a random secret of 32 bytes or more, unique per instance, from the secret provider |
 | `SETUP_WINDOW_TTL` | optional; `30m` by default. Bootstrap must finish inside it |
 | `SHUTDOWN_DELAY_SECONDS` | above the load balancer's deregistration delay, for example `15` |
+| `RABBITMQ_URL` | the platform broker, from the secret provider. Turns on the IAM change feed (§6). Unset: no feed, and platform caches fall back to their 30 s expiry |
 
 Ports: gRPC `:50051` (core's contract), `:8081` public OIDC issuer (token
 endpoint, JWKS), and `:8082` probes and metrics. `:8080` is the human console
@@ -343,9 +344,46 @@ wherever `Authorize` is, a runtime-only instance (`GRPC_ENABLED` without the
 control plane) included (IAM-031). `ServiceService/GetMyPolicyBundle` is the
 deprecated twin: same answer, served only with the control plane, removed in
 the release after the one that adds its replacement. Refresh the bundle on
-`iam.policy.updated`, `iam.service.policy.assigned` and
-`iam.service.policy.removed` events, or every 30 s. Webhook subscriptions are
-REST-only, and role-policy changes emit no event **(gap)** IAM-032.
+IAM change events (below), or every 30 s.
+
+### IAM change events
+
+Platform services learn that a cached decision or bundle may be stale from the
+**platform feed** on the message broker, not from webhooks (IAM-032). It is
+the AWS EventBridge pattern: every tenant's IAM changes go to one bus, and the
+platform binds to it.
+
+- **On when** `CONTROL_PLANE_ENABLED=true` and `RABBITMQ_URL` is set (§1).
+  Standalone instances never publish it; their tenants opt in per event route.
+- **Where:** topic exchange `maintainerd-auth.events`, routing key = event
+  type. Bind your own queue, e.g. `iam.#`, `role.#`, `user.role_*` or one key
+  per type below. The broker credential is platform infrastructure: auth
+  grants nothing on it, and core needs no new action in its policy.
+- **What:** every tenant's events of these types, whatever the tenant's own
+  webhooks, routes or event-type switches say (a tenant cannot mute the
+  platform's invalidation); only the operator's global `event_types.is_active`
+  switch stops one:
+  `iam.policy.updated`, `policy.deleted`, `iam.service.policy.assigned`,
+  `iam.service.policy.removed`, `iam.role.policy.attached`,
+  `iam.role.policy.detached`, `role.updated`, `role.deleted`,
+  `role.permissions_changed`, `permission.updated`, `permission.deleted`,
+  `api.status_changed`, `api.deleted`, `service.status_changed`,
+  `service.deleted`, `user.role_assigned`, `user.role_removed`,
+  `user.status_changed`, `user.deleted`. The list is pinned to this page by
+  `TestPlatformFeed_DocumentedInCoreContract`.
+- **Body:** the thin JSON envelope (`event_id`, `event_type`, `event_version`,
+  `tenant_id` as the public tenant UUID, `subject_id`, `subject_type`,
+  `actor_user_id`, `occurred_at`); identifiers only, never values. For
+  `iam.role.policy.*` the subject is the role; a policy's link changes name the
+  service, a policy's own changes the policy.
+- **Semantics:** written in the same transaction as the change (an event
+  exists exactly when the change committed), delivered at least once,
+  unordered. Dedupe on `event_id`; on any event for a tenant, drop that
+  tenant's cached decisions (or refetch the bundle with `If-None-Match`).
+  Keep the 30 s bundle expiry as the backstop for a missed message.
+- **Not over gRPC:** auth serves no event or webhook RPC to core. Webhooks stay
+  a per-tenant, human-managed console feature, and an endpoint registered in
+  the root tenant would only see root-tenant events.
 
 ## 7. Errors
 

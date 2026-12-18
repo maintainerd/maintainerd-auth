@@ -70,7 +70,7 @@ Every core-only setting and its default:
 
 | Setting | Default | Read at | Effect |
 |---|---|---|---|
-| `CONTROL_PLANE_ENABLED` | `false` | `config.go:242` | The mode switch. Turns on gRPC and mTLS, registers the provisioning services, applies `SETUP_WINDOW_TTL`, refuses REST tenant lifecycle |
+| `CONTROL_PLANE_ENABLED` | `false` | `config.go:242` | The mode switch. Turns on gRPC and mTLS, registers the provisioning services, applies `SETUP_WINDOW_TTL`, refuses REST tenant lifecycle, and, with `RABBITMQ_URL` set, publishes every tenant's IAM change events to the broker (IAM-032, `internal/event/platform_feed.go`) |
 | `GRPC_ENABLED` | `false` (forced `true` by the control plane) | `config.go:246` | Binds `:50051` (`internal/shared/constants.go:114`) |
 | `GRPC_TLS_CERT_FILE`, `GRPC_TLS_KEY_FILE` | empty | `config.go:235-236` | Server certificate. Required with the control plane (`control_plane.go:112-113`) |
 | `GRPC_CLIENT_CA_FILE` | empty | `config.go:237` | CA that issues core's client certificate. Required with the control plane (`control_plane.go:115-128`) |

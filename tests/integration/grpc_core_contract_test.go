@@ -333,7 +333,7 @@ func TestCoreContract_UseCases(t *testing.T) {
 		bundle, err := pdp.GetMyPolicyBundle(ctx, &authv1.AuthorizationServiceGetMyPolicyBundleRequest{})
 		require.NoError(t, err)
 		assert.NotEmpty(t, bundle.GetBundle().GetPolicies(), "core's own control policy")
-		legacy, err := services.GetMyPolicyBundle(ctx, &authv1.GetMyPolicyBundleRequest{})
+		legacy, err := services.GetMyPolicyBundle(ctx, &authv1.GetMyPolicyBundleRequest{}) //nolint:staticcheck // SA1019: the deprecated twin stays served for one release
 		require.NoError(t, err)
 		assert.Equal(t, bundle.GetEtag(), legacy.GetEtag())
 		fresh, err := pdp.GetMyPolicyBundle(ctx, &authv1.AuthorizationServiceGetMyPolicyBundleRequest{IfNoneMatch: bundle.GetEtag()})

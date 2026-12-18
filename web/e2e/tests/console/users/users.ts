@@ -5,16 +5,6 @@ import { expect, type Locator, type Page } from '@playwright/test'
 
 export const STRONG_PASSWORD = 'Qa-Strong-Passw0rd!-z7'
 
-/**
- * The top bar's ⌘K hint fails colour contrast on every console page (UIX-215,
- * its own case C-USR-75). Other scans leave it out so they still catch
- * anything else on the page.
- */
-export const HEADER_KBD = { exclude: ['header kbd'], reason: 'UIX-215' }
-
-/** HEADER_KBD plus the phone field's unnamed country picker (UIX-214, case C-USR-16). */
-export const KNOWN_FORM_A11Y = { exclude: ['header kbd', 'button.rounded-r-none'], reason: 'UIX-214, UIX-215' }
-
 /** The create/edit form at /users/create and /users/:id/edit. */
 export class UserForm {
   constructor(private readonly page: Page) {}

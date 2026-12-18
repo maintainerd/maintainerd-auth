@@ -54,10 +54,10 @@ Ticket prefix: `UIX`. UIX-001…099 are console findings, UIX-101…199 identity
 | ✅ Done | [UIX-210](UIX-210-both-auth-apps-consume-maintainerd-ui.md) | 🟡 Medium | Design change | Neither auth app uses `@maintainerd/ui`; the console carries 24 primitive copies and the brand CSS, identity a forked 520-line brand layer, and five repos copy the token block | Confirmed |
 | ✅ Done | [UIX-212](UIX-212-console-phone-field-stores-display-format-not-e164.md) | 🟡 Medium | Bug | The console stores a user's phone in display format ("+1 (202) 555-0143"), not E.164 | Confirmed |
 | ✅ Done | [UIX-213](UIX-213-metadata-key-input-drops-capital-letters.md) | 🟡 Medium | Bug | The metadata key input deletes capital letters instead of lower-casing them ("Department" becomes "epartment") | Confirmed |
-| ⬜ Todo | [UIX-214](UIX-214-phone-country-picker-has-no-accessible-name.md) | 🟡 Medium | Bug | The phone field's country picker is a combobox button with no accessible name | Confirmed |
+| ✅ Done | [UIX-214](UIX-214-phone-country-picker-has-no-accessible-name.md) | 🟡 Medium | Bug | The phone field's country picker is a combobox button with no accessible name | Confirmed |
 | ✅ Done | [UIX-219](UIX-219-confirm-buttons-accept-a-second-click-in-flight.md) | 🟡 Medium | Bug | Delete and Assign Roles accept a second click while the first request is in flight: double DELETE, double POST | Confirmed |
-| ⬜ Todo | [UIX-220](UIX-220-user-role-rows-nest-a-button-inside-a-button.md) | 🟡 Medium | Bug | Each row of the user's Roles tab is a role=button that contains another button | Confirmed |
-| ⬜ Todo | [UIX-221](UIX-221-keyboard-select-drops-focus-to-body.md) | 🟡 Medium | Bug | Choosing an option in the user form's Status select with the keyboard drops focus to the page body | Confirmed |
+| ✅ Done | [UIX-220](UIX-220-user-role-rows-nest-a-button-inside-a-button.md) | 🟡 Medium | Bug | Each row of the user's Roles tab is a role=button that contains another button | Confirmed |
+| ✅ Done | [UIX-221](UIX-221-keyboard-select-drops-focus-to-body.md) | 🟡 Medium | Bug | Choosing an option in the user form's Status select with the keyboard drops focus to the page body | Confirmed |
 | ✅ Done | [UIX-222](UIX-222-optional-phone-cannot-be-removed.md) | 🟡 Medium | Bug | An optional phone cannot be removed: the emptied phone field still holds the dial code and fails validation | Confirmed |
 | ✅ Done | [UIX-014](UIX-014-console-data-access-one-service-style-and-hooks-only.md) | ⚪ Low | Consistency | Console data access mixes three service styles, Redux thunks, raw axios and page-level service calls | Confirmed |
 | ✅ Done | [UIX-015](UIX-015-console-dead-code-after-the-identity-split.md) | ⚪ Low | Tech debt | Dead console code left by the move of self-service and sign-in to the identity app | Confirmed |
@@ -73,8 +73,8 @@ Ticket prefix: `UIX`. UIX-001…099 are console findings, UIX-101…199 identity
 | ✅ Done | [UIX-207](UIX-207-busy-button-label-typo-and-icons-spun-as-spinners.md) | ⚪ Low | Bug | Busy buttons read "Saveing Changes...", "Updateing Client..." and "Createing…", and three dialogs spin the action icon instead of a spinner | Confirmed |
 | ✅ Done | [UIX-209](UIX-209-themed-toasts-owned-by-the-library.md) | ⚪ Low | Design system | Toasts are hard-coded light and use react-toastify's own colours, radius and grey text, outside the design system | Confirmed |
 | ✅ Done | [UIX-211](UIX-211-one-source-for-branding-palette-defaults.md) | ⚪ Low | Tech debt | The default branding palette is written three times (Go shared, a drifted Go seeder copy, console `DEFAULT_TOKENS`), and existing tenants never receive updated system themes | Confirmed |
-| ⬜ Todo | [UIX-215](UIX-215-top-bar-search-shortcut-hint-fails-contrast.md) | ⚪ Low | Bug | The top bar's ⌘K shortcut hint fails colour contrast on every console page | Confirmed |
-| ⬜ Todo | [UIX-216](UIX-216-user-details-activate-copy-ignores-current-status.md) | ⚪ Low | Bug | The user details page shows the "inactive" activation text for suspended and pending users | Confirmed |
-| ⬜ Todo | [UIX-217](UIX-217-user-menus-offer-actions-the-role-cannot-perform.md) | ⚪ Low | Bug | User row and details menus offer Edit, status and Delete to an admin whose role cannot perform them | Confirmed |
-| ⬜ Todo | [UIX-218](UIX-218-status-badges-print-the-api-enum.md) | ⚪ Low | Bug | Status badges and the status filter print the API enum ("suspended") instead of catalog copy | Confirmed |
+| ✅ Done | [UIX-215](UIX-215-top-bar-search-shortcut-hint-fails-contrast.md) | ⚪ Low | Bug | The top bar's ⌘K shortcut hint fails colour contrast on every console page | Confirmed |
+| ✅ Done | [UIX-216](UIX-216-user-details-activate-copy-ignores-current-status.md) | ⚪ Low | Bug | The user details page shows the "inactive" activation text for suspended and pending users | Confirmed |
+| ✅ Done | [UIX-217](UIX-217-user-menus-offer-actions-the-role-cannot-perform.md) | ⚪ Low | Bug | User row and details menus offer Edit, status and Delete to an admin whose role cannot perform them | Confirmed |
+| ✅ Done | [UIX-218](UIX-218-status-badges-print-the-api-enum.md) | ⚪ Low | Bug | Status badges and the status filter print the API enum ("suspended") instead of catalog copy | Confirmed |
 <!-- index:end -->

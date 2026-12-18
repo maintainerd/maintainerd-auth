@@ -137,10 +137,10 @@ Scope: create, edit, status, delete and roles, the listing, and the access rules
 | C-USR-13 | J | Fill half the form, reload | `beforeunload` prompt; after reload the form is empty; nothing created | [create.spec.ts](../../web/e2e/tests/console/users/create.spec.ts) | ✅ |
 | C-USR-14 | J | Cancel/Back with edits → Keep editing, then Discard; create, then browser Back | Prompt keeps or drops the edit; Back after create shows an empty form and sends no POST | [create.spec.ts](../../web/e2e/tests/console/users/create.spec.ts) | ✅ |
 | C-USR-15 | K | Tab through Username → Email → country → Phone → Status → Password, Enter | Focus order as listed; Enter submits; user created | [create.spec.ts](../../web/e2e/tests/console/users/create.spec.ts) | ✅ |
-| C-USR-16 | K, L | axe and raw-key scan on the empty form and with every error shown | No violations; no raw keys | [create.spec.ts](../../web/e2e/tests/console/users/create.spec.ts) | ❌ [UIX-214](../planning/backlog/14-frontend/UIX-214-phone-country-picker-has-no-accessible-name.md) |
+| C-USR-16 | K, L | axe and raw-key scan on the empty form and with every error shown | No violations; no raw keys | [create.spec.ts](../../web/e2e/tests/console/users/create.spec.ts) | ✅ |
 | C-USR-17 | A | Create with a phone typed in the national format | Stored as E.164 (`+1…`) | [create.spec.ts](../../web/e2e/tests/console/users/create.spec.ts) | ❌ [UIX-212](../planning/backlog/14-frontend/UIX-212-console-phone-field-stores-display-format-not-e164.md) |
 | C-USR-18 | C | Type `Department` as a metadata key | Key becomes `department`; saved under that key | [create.spec.ts](../../web/e2e/tests/console/users/create.spec.ts) | ❌ [UIX-213](../planning/backlog/14-frontend/UIX-213-metadata-key-input-drops-capital-letters.md) |
-| C-USR-19 | K | Open Status with Enter, ArrowDown, Enter | Value changes; focus stays on Status; Tab moves to Password | [create.spec.ts](../../web/e2e/tests/console/users/create.spec.ts) | ❌ [UIX-221](../planning/backlog/14-frontend/UIX-221-keyboard-select-drops-focus-to-body.md) |
+| C-USR-19 | K | Open Status with Enter, ArrowDown, Enter | Value changes; focus stays on Status; Tab moves to Password | [create.spec.ts](../../web/e2e/tests/console/users/create.spec.ts) | ✅ |
 | C-USR-20 | A | Details → Edit: change email, status, add metadata, Update User | Toast; back on the details page; API shows the edit; existing metadata kept | [edit.spec.ts](../../web/e2e/tests/console/users/edit.spec.ts) | ✅ |
 | C-USR-21 | B | Edit: no Password field; empty Username and Email | Required errors; no PUT | [edit.spec.ts](../../web/e2e/tests/console/users/edit.spec.ts) | ✅ |
 | C-USR-22 | C, D | Edit: 51-character username, `two@@signs.test` | Max and format errors; no PUT | [edit.spec.ts](../../web/e2e/tests/console/users/edit.spec.ts) | ✅ |
@@ -155,7 +155,7 @@ Scope: create, edit, status, delete and roles, the listing, and the access rules
 | C-USR-30 | A | Row ⋯ → Deactivate User → confirm | Dialog explains the effect; toast; row shows inactive; API inactive | [status.spec.ts](../../web/e2e/tests/console/users/status.spec.ts) | ✅ |
 | C-USR-31 | A | Open the row menu for an active, inactive, suspended and pending user | Only valid transitions offered (active: Deactivate/Suspend; others: Activate) | [status.spec.ts](../../web/e2e/tests/console/users/status.spec.ts) | ✅ |
 | C-USR-32 | A | Details ⋮ → Suspend, then Activate | Suspended user's password sign-in is refused; works again after Activate | [status.spec.ts](../../web/e2e/tests/console/users/status.spec.ts) | ✅ |
-| C-USR-33 | A, L | Details ⋮ → Activate on a suspended user | Dialog uses the suspended-user copy | [status.spec.ts](../../web/e2e/tests/console/users/status.spec.ts) | ❌ [UIX-216](../planning/backlog/14-frontend/UIX-216-user-details-activate-copy-ignores-current-status.md) |
+| C-USR-33 | A, L | Details ⋮ → Activate on a suspended user | Dialog uses the suspended-user copy | [status.spec.ts](../../web/e2e/tests/console/users/status.spec.ts) | ✅ |
 | C-USR-34 | F | Double click the Suspend confirm | Exactly one PATCH | [status.spec.ts](../../web/e2e/tests/console/users/status.spec.ts) | ✅ |
 | C-USR-35 | J | Cancel, then Escape, on the confirm dialog | No PATCH; status unchanged | [status.spec.ts](../../web/e2e/tests/console/users/status.spec.ts) | ✅ |
 | C-USR-36 | G | PATCH answers 500 (stubbed) | Error toast; no success toast; badge still active | [status.spec.ts](../../web/e2e/tests/console/users/status.spec.ts) | ✅ |
@@ -167,7 +167,7 @@ Scope: create, edit, status, delete and roles, the listing, and the access rules
 | C-USR-43 | J | Type the name, Cancel | No DELETE; user still there | [delete.spec.ts](../../web/e2e/tests/console/users/delete.spec.ts) | ✅ |
 | C-USR-44 | G | DELETE answers 500 (stubbed) | Error toast; still on the details page | [delete.spec.ts](../../web/e2e/tests/console/users/delete.spec.ts) | ✅ |
 | C-USR-45 | A | Delete a user who has signed in before | Their password sign-in is refused | [delete.spec.ts](../../web/e2e/tests/console/users/delete.spec.ts) | ✅ |
-| C-USR-46 | H | Signed-in admin deletes their own account | Refused (400); account and session kept | [delete.spec.ts](../../web/e2e/tests/console/users/delete.spec.ts) | ❌ [IDP-037](../planning/backlog/06-idp-users-privacy/IDP-037-admin-can-delete-their-own-account.md) |
+| C-USR-46 | H | Signed-in admin opens their own details menu | Delete User is disabled with an explanatory tooltip; no DELETE sent; account and session kept | [delete.spec.ts](../../web/e2e/tests/console/users/delete.spec.ts) | ✅ |
 | C-USR-47 | K | Keyboard: type the name, Tab to Delete, Enter | Deleted | [delete.spec.ts](../../web/e2e/tests/console/users/delete.spec.ts) | ✅ |
 | C-USR-48 | K, L | axe and raw-key scan on the delete dialog | No violations; no raw keys | [delete.spec.ts](../../web/e2e/tests/console/users/delete.spec.ts) | ✅ |
 | C-USR-50 | A | Roles tab → Assign Role → search → tick → Assign Roles | "1 role assigned successfully"; listed; API has it | [roles.spec.ts](../../web/e2e/tests/console/users/roles.spec.ts) | ✅ |
@@ -178,19 +178,19 @@ Scope: create, edit, status, delete and roles, the listing, and the access rules
 | C-USR-55 | G | POST answers 500 (stubbed) | Error toast; selection kept | [roles.spec.ts](../../web/e2e/tests/console/users/roles.spec.ts) | ✅ |
 | C-USR-56 | I | API: assign another tenant's role | 400/404; not assigned | [roles.spec.ts](../../web/e2e/tests/console/users/roles.spec.ts) | ✅ |
 | C-USR-57 | K | Keyboard: open dialog, type search, Space on the checkbox, Enter on Assign | Assigned | [roles.spec.ts](../../web/e2e/tests/console/users/roles.spec.ts) | ✅ |
-| C-USR-58 | K, L | axe and raw-key scan on the Roles tab and the dialog | No violations; no raw keys | [roles.spec.ts](../../web/e2e/tests/console/users/roles.spec.ts) | ❌ [UIX-220](../planning/backlog/14-frontend/UIX-220-user-role-rows-nest-a-button-inside-a-button.md) |
+| C-USR-58 | K, L | axe and raw-key scan on the Roles tab and the dialog | No violations; no raw keys | [roles.spec.ts](../../web/e2e/tests/console/users/roles.spec.ts) | ✅ |
 | C-USR-59 | J | Tick a role, Cancel | No POST | [roles.spec.ts](../../web/e2e/tests/console/users/roles.spec.ts) | ✅ |
 | C-USR-60 | A | Search by username, email, national phone; then a miss | One row each; empty state; no raw keys | [access.spec.ts](../../web/e2e/tests/console/users/access.spec.ts) | ✅ |
 | C-USR-61 | A, J | Filter Status = suspended; reload | Only suspended users; filter kept after reload | [access.spec.ts](../../web/e2e/tests/console/users/access.spec.ts) | ✅ |
 | C-USR-62 | J | Open a row, browser Back | Same filtered list URL and row | [access.spec.ts](../../web/e2e/tests/console/users/access.spec.ts) | ✅ |
-| C-USR-63 | L | A suspended user in the list and on the details page | Status shown as catalog copy ("Suspended") | [access.spec.ts](../../web/e2e/tests/console/users/access.spec.ts) | ❌ [UIX-218](../planning/backlog/14-frontend/UIX-218-status-badges-print-the-api-enum.md) |
+| C-USR-63 | L | A suspended user in the list and on the details page | Status shown as catalog copy ("Suspended") | [access.spec.ts](../../web/e2e/tests/console/users/access.spec.ts) | ✅ |
 | C-USR-64 | K, L | axe and raw-key scan on /users, the row menu and all nine details tabs | No violations; no raw keys | [access.spec.ts](../../web/e2e/tests/console/users/access.spec.ts) | ✅ |
 | C-USR-65 | K | Tab from search to New User, Enter | Opens /users/create | [access.spec.ts](../../web/e2e/tests/console/users/access.spec.ts) | ✅ |
 | C-USR-70 | H | Sign in as a `user:read`-only admin; open /users, /users/create, /users/:id/edit | List visible, no New User; create and edit show "You don't have access" | [access.spec.ts](../../web/e2e/tests/console/users/access.spec.ts) | ✅ |
-| C-USR-71 | H | Same admin opens a row menu | Only View Details offered | [access.spec.ts](../../web/e2e/tests/console/users/access.spec.ts) | ❌ [UIX-217](../planning/backlog/14-frontend/UIX-217-user-menus-offer-actions-the-role-cannot-perform.md) |
+| C-USR-71 | H | Same admin opens a row menu | Only View Details offered | [access.spec.ts](../../web/e2e/tests/console/users/access.spec.ts) | ✅ |
 | C-USR-72 | H | Same admin's browser sends create, update, status, delete, assign | Every write 403; nothing changes | [access.spec.ts](../../web/e2e/tests/console/users/access.spec.ts) | ✅ |
 | C-USR-73 | H | Same admin assigns super-admin to themselves | 403; not assigned | [access.spec.ts](../../web/e2e/tests/console/users/access.spec.ts) | ✅ |
-| C-USR-75 | K | axe scan of the top bar | No violations | [access.spec.ts](../../web/e2e/tests/console/users/access.spec.ts) | ❌ [UIX-215](../planning/backlog/14-frontend/UIX-215-top-bar-search-shortcut-hint-fails-contrast.md) |
+| C-USR-75 | K | axe scan of the top bar | No violations | [access.spec.ts](../../web/e2e/tests/console/users/access.spec.ts) | ✅ |
 | C-USR-76 | I | Open another tenant's user: details, edit, search | "User not found"; not in search | [access.spec.ts](../../web/e2e/tests/console/users/access.spec.ts) | ✅ |
 | C-USR-77 | I | Browser sends GET/PUT/PATCH/POST roles/DELETE for another tenant's user | All 404; that user unchanged | [access.spec.ts](../../web/e2e/tests/console/users/access.spec.ts) | ✅ |
 | C-USR-78 | I, E | Create a user with another tenant's username | 201: uniqueness is per tenant | [access.spec.ts](../../web/e2e/tests/console/users/access.spec.ts) | ✅ |

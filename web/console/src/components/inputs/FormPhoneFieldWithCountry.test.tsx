@@ -22,4 +22,11 @@ describe('FormPhoneFieldWithCountry', () => {
     render(<FormPhoneFieldWithCountry label="Phone" value="+12025550143" />)
     expect(screen.getByRole('textbox')).toHaveValue('(202) 555-0143')
   })
+
+  // UIX-214: the country trigger is named, and the flag is not read aloud.
+  it('names the country picker with the selected country and dial code', () => {
+    render(<FormPhoneFieldWithCountry label="Phone" value="+12025550143" />)
+    const trigger = screen.getByRole('combobox', { name: /^Country code: .+ \+1$/ })
+    expect(trigger.querySelector('[aria-hidden="true"]')).not.toBeNull()
+  })
 })

@@ -1,8 +1,8 @@
 import { expectAccessible } from '../../../lib/qa/a11y'
-import { expect, knownBug, pageFetch, signInToConsole, test, uniqueName, uniquePhone } from '../../../lib/qa/fixtures'
+import { expect, pageFetch, signInToConsole, test, uniqueName, uniquePhone } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { PASSWORD } from '../../../lib/stack'
-import { HEADER_KBD, openDetails, openListingFor } from './users'
+import { openDetails, openListingFor } from './users'
 
 // Console › Users: listing, permission denied for a lesser role, cross-tenant
 // isolation, and the page-level axe and raw-key scans
@@ -52,7 +52,6 @@ test.describe('users listing', () => {
   })
 
   test('C-USR-63 status is shown as a translated label, not the raw enum', async ({ page, seedUser }) => {
-    knownBug('UIX-218', 'status badges and the status filter print the API enum ("suspended") instead of catalog copy')
     const user = await seedUser({ status: 'suspended' })
     const row = await openListingFor(page, user.username)
     await expect(row).toContainText('Suspended')
@@ -63,7 +62,7 @@ test.describe('users listing', () => {
   test('C-USR-64 axe scan and raw-key check: listing, details tabs, row menu', async ({ page, seedUser }) => {
     const user = await seedUser({ metadata: { department: 'qa' } })
     await openListingFor(page, user.username)
-    await expectAccessible(page, '/users', HEADER_KBD)
+    await expectAccessible(page, '/users')
     await expectNoRawTranslationKeys(page, '/users')
     await page.getByRole('row').filter({ hasText: user.username }).getByRole('button', { name: 'Open menu' }).click()
     await expect(page.getByRole('menu')).toBeVisible()
@@ -75,8 +74,7 @@ test.describe('users listing', () => {
       const panel = page.getByRole('tabpanel', { name: tab })
       await expect(panel).toBeVisible()
       await expect(panel.getByText(/Loading/)).toHaveCount(0)
-      // The Roles tab's nested buttons are C-USR-58 (UIX-220).
-      await expectAccessible(page, `details › ${tab}`, tab === 'Roles' ? { ...HEADER_KBD, disableRules: ['nested-interactive'], reason: 'UIX-220' } : HEADER_KBD)
+      await expectAccessible(page, `details › ${tab}`)
       await expectNoRawTranslationKeys(page, `details › ${tab}`)
     }
   })
@@ -94,7 +92,6 @@ test.describe('users listing', () => {
   })
 
   test('C-USR-75 the top bar\'s ⌘K hint meets colour contrast', async ({ page }) => {
-    knownBug('UIX-215', 'the ⌘K hint in the top bar fails WCAG 1.4.3 contrast on every console page')
     await page.goto('/users')
     await expect(page.getByRole('heading', { name: 'User Management' })).toBeVisible()
     await expectAccessible(page, 'top bar', { include: 'header' })
@@ -114,7 +111,6 @@ test.describe('permission denied for a lesser role', () => {
   })
 
   test('C-USR-71 a user:read-only admin is not offered Edit, status or Delete actions', async ({ page, lesserUser, seedUser }) => {
-    knownBug('UIX-217', 'the user row and details menus offer write actions the caller\'s role cannot perform')
     const user = await seedUser()
     await signInToConsole(page, lesserUser)
     const row = await openListingFor(page, user.username)

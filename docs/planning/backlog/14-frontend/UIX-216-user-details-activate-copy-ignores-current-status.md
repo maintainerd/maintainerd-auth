@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | Low |
 | Confidence | Confirmed (reproduced by Playwright, case C-USR-33) |
@@ -30,3 +30,11 @@ Reuse `STATUS_ACTIONS` from `UserActions.tsx` in the header (export it), so both
 ## Tests to add
 - Console: `UserHeader.test.tsx` per status.
 - Remove the `knownBug('UIX-216', …)` line from case C-USR-33 in `web/e2e/tests/console/users/`; the case then passes and guards the fix.
+
+## Fix 2026-12-18
+
+Fixed at the root: the details header builds the status items from the exported `STATUS_ACTIONS` of the row menu, so both menus offer the same transitions with the same per-status copy.
+
+Files: `UserHeader.tsx`, `UserActions.tsx`.
+
+Tests: `UserHeader.test.tsx` (inactive, suspended, pending copy); case C-USR-33 un-marked.

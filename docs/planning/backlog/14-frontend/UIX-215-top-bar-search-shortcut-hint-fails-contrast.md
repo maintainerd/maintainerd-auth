@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | Low |
 | Confidence | Confirmed (reproduced by Playwright, case C-USR-75) |
@@ -31,3 +31,11 @@ Drop the `opacity-60` and use a muted foreground token that meets 4.5:1 on `--md
 ## Tests to add
 - Console: `src/test/a11y.test.tsx` renders the top bar.
 - Remove the `knownBug('UIX-215', …)` line from case C-USR-75 in `web/e2e/tests/console/users/`; the case then passes and guards the fix.
+
+## Fix 2026-12-18
+
+Fixed at the root: the shortcut hint no longer uses `opacity-60`; it is drawn with the solid `bg-background` / `text-foreground` tokens, which hold AA contrast in both themes whatever the top bar's branding colours are.
+
+Files: `FeatureSearch.tsx`.
+
+Tests: `FeatureSearch.test.tsx` (no opacity, solid tokens; jsdom cannot compute contrast); case C-USR-75 un-marked and `HEADER_KBD` / `KNOWN_FORM_A11Y` removed from the Users specs.

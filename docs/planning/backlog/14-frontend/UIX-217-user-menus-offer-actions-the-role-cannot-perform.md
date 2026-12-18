@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | Low |
 | Confidence | Confirmed (reproduced by Playwright, case C-USR-71) |
@@ -31,3 +31,11 @@ Filter the items with `useCan`: Edit and status changes need `user:update`, Dele
 ## Tests to add
 - Console: `UserActions.test.tsx` with a read-only permission set.
 - Remove the `knownBug('UIX-217', …)` line from case C-USR-71 in `web/e2e/tests/console/users/`; the case then passes and guards the fix.
+
+## Fix 2026-12-18
+
+Fixed at the root: the row menu and the details header filter their items with a shared `useUserAccess` hook: edit and status changes follow the edit route's rule (`canAccess('/users/:id/edit')`, i.e. `user:update`), Delete and erasure need `user:delete` (added to `lib/access.ts` and to the permissions the test session grants). The header hides Edit and the ⋮ menu when nothing is left. Follow-up from IDP-037: on the signed-in user's own page Delete is disabled, with a tooltip and an accessible description (`users.actions.deleteSelfHint`).
+
+Files: `useAccess.ts`, `access.ts`, `UserActions.tsx`, `UserHeader.tsx`.
+
+Tests: `UserActions.test.tsx` and `UserHeader.test.tsx` (read-only, update-only, delete-only, self); cases C-USR-71 un-marked and C-USR-46 rewritten to assert the disabled item and no DELETE request.

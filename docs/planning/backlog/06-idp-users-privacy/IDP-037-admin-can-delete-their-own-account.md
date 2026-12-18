@@ -35,3 +35,7 @@ Refuse with a validation error when `userUUID == deleterUserUUID` ("use account 
 
 ## Fix 2026-12-17
 `deleteUser` (`internal/user/service_user.go`) refuses `userUUID == deleterUserUUID` with a 400 validation error ("you cannot delete your own account here; use account settings to delete it"), before any lookup, and `assertNotLastSuperAdmin` refuses removing the last active holder of the tenant's super-admin role. Tests: `TestUserService_DeleteByUUID` subtests for self-delete, last super-admin, another remaining, and a failed count. `knownBug` removed from C-USR-46. The console still offers Delete on the own-user page, because C-USR-46 drives that path and expects the 400; the server's message is shown as the error toast and nothing is deleted. Hiding the button is left out on purpose (the server is the guard).
+
+## Fix 2026-12-18
+
+Follow-up: the console no longer offers Delete on the signed-in user's own details page. The menu item is disabled, with a tooltip and an accessible description (`users.actions.deleteSelfHint`); the server stays the guard. Case C-USR-46 now asserts the disabled item, the tooltip, no DELETE request and that the account remains. Tests: `UserHeader.test.tsx` (own page).

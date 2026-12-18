@@ -2,7 +2,7 @@ import { expectAccessible } from '../../../lib/qa/a11y'
 import { expect, signInToConsole, test, toast, uniqueName, uniquePhone } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { expectExactlyOneWrite, expectNoWrite, rapidClick } from '../../../lib/qa/writes'
-import { KNOWN_FORM_A11Y, openDetails, UserForm } from './users'
+import { openDetails, UserForm } from './users'
 
 // Console › Users › edit (docs/qa/README.md, console/users C-USR-20…29).
 
@@ -138,7 +138,7 @@ test.describe('edit user', () => {
     const user = await seedUser({ metadata: { department: 'qa' } })
     const form = new UserForm(page)
     await form.openEdit(user.id)
-    await expectAccessible(page, '/users/:id/edit', KNOWN_FORM_A11Y)
+    await expectAccessible(page, '/users/:id/edit')
     await expectNoRawTranslationKeys(page, '/users/:id/edit')
     await form.fill({ email: 'changed@e2e.test' })
     await form.cancel.click()

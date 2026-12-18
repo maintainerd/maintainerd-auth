@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | Low |
 | Confidence | Confirmed (reproduced by Playwright, case C-USR-63) |
@@ -32,3 +32,11 @@ Map each status to `status.*` catalog keys in `StatusBadge` (the `status.json` a
 ## Tests to add
 - Console: `StatusBadge.test.tsx` asserts the text node, not the CSS.
 - Remove the `knownBug('UIX-218', …)` line from case C-USR-63 in `web/e2e/tests/console/users/`; the case then passes and guards the fix.
+
+## Fix 2026-12-18
+
+Fixed at the root: `StatusBadge` prints catalog text (`common.statuses.*`) through a shared `useStatusLabel` hook; the Users filter options (and their chips) and the status toasts use the same hook. `FilterGroup` gained an optional `optionLabel`. An unknown keyword still prints as the API sent it. The `capitalize` CSS is gone, so the text node is the label.
+
+Files: `StatusBadge.tsx`, `useServerDataTable.ts`, `ListingToolbar.tsx`, `UserListing.tsx`, `common.json`.
+
+Tests: `StatusBadge.test.tsx` (text node), `UserListing.test.tsx`, `UserColumns.test.tsx`; case C-USR-63 un-marked. Other areas' toasts that interpolate the enum (services, roles, policies, APIs) are unchanged.

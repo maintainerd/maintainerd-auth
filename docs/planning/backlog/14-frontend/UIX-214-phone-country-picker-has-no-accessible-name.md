@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | Medium |
 | Confidence | Confirmed (reproduced by Playwright, case C-USR-16) |
@@ -31,3 +31,11 @@ Give the trigger an accessible name from the catalog, e.g. `aria-label={t('compo
 ## Tests to add
 - Console: extend `src/test/a11y.test.tsx` with the phone field.
 - Remove the `knownBug('UIX-214', …)` line from case C-USR-16 in `web/e2e/tests/console/users/`; the case then passes and guards the fix.
+
+## Fix 2026-12-18
+
+Fixed at the root: the country trigger has an accessible name from the catalog (`components.phoneField.countryCode`, "Country code: United States +1") and the flag is `aria-hidden`.
+
+Files: `FormPhoneFieldWithCountry.tsx`, `components.json`.
+
+Tests: `FormPhoneFieldWithCountry.test.tsx` (named combobox), `src/test/a11y.test.tsx` (phone field axe); case C-USR-16 un-marked.

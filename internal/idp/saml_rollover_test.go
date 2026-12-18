@@ -158,3 +158,24 @@ func encryptSAMLTestAssertion(t *testing.T, cert *x509.Certificate, assertion *e
 	el.CreateAttr("Type", "http://www.w3.org/2001/04/xmlenc#Element")
 	return el
 }
+
+// A cached SP certificate belongs to one key: the same kid with a new key gets
+// a new certificate, never the stale one.
+func TestSAMLSPCertificate_KidReusedWithNewKey(t *testing.T) {
+	k1, err := rsa.GenerateKey(rand.Reader, 2048)
+	require.NoError(t, err)
+	k2, err := rsa.GenerateKey(rand.Reader, 2048)
+	require.NoError(t, err)
+	const kid = "kid-reused-cert-cache"
+	t.Cleanup(func() { samlSPCerts.Delete(kid) })
+
+	c1, err := samlSPCertificate(kid, k1)
+	require.NoError(t, err)
+	again, err := samlSPCertificate(kid, k1)
+	require.NoError(t, err)
+	assert.Same(t, c1, again, "the same key reuses the cached certificate")
+
+	c2, err := samlSPCertificate(kid, k2)
+	require.NoError(t, err)
+	assert.True(t, k2.PublicKey.Equal(c2.PublicKey), "the certificate is for the key given")
+}

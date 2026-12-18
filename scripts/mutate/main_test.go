@@ -102,3 +102,80 @@ func TestCloneCacheIsolatesNewEntries(t *testing.T) {
 		t.Fatal("close left the clone behind")
 	}
 }
+
+// miniModule writes a one-package module and chdirs into it.
+func miniModule(t *testing.T, src, test string) string {
+	t.Helper()
+	dir := t.TempDir()
+	for name, body := range map[string]string{"go.mod": "module mini\n\ngo 1.21\n", "a.go": src, "a_test.go": test} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	wd, _ := os.Getwd()
+	t.Cleanup(func() { _ = os.Chdir(wd) })
+	if err := os.Chdir(dir); err != nil {
+		t.Fatal(err)
+	}
+	return filepath.Join(dir, "a.go")
+}
+
+// A mutant whose test binary grows without bound is killed at the memory cap,
+// long before its -timeout, and reported TIMED OUT.
+func TestRunMutantStopsRunawayMemory(t *testing.T) {
+	file := miniModule(t,
+		"package mini\n\nfunc Grow(n int) [][]byte {\n\tvar out [][]byte\n\tfor i := 0; i < n; i++ {\n\t\tout = append(out, make([]byte, 1<<20))\n\t}\n\treturn out\n}\n",
+		"package mini\n\nimport \"testing\"\n\nfunc TestGrow(t *testing.T) {\n\tif len(Grow(2)) != 2 {\n\t\tt.Fatal(\"x\")\n\t}\n}\n")
+	src, _ := os.ReadFile(file)
+	// i++ -> i--: the loop never ends and keeps allocating.
+	m := mutant{File: file, Line: 5, Op: "x", From: "i++", To: "i--", offset: strings.Index(string(src), "i++"), length: 3}
+	old := maxMutantRSS
+	maxMutantRSS = 200 << 20
+	t.Cleanup(func() { maxMutantRSS = old })
+	start := time.Now()
+	if got := runMutant(".", m, t.TempDir(), 0, 5*time.Minute, nil); got != vTimedOut {
+		t.Fatalf("verdict = %s, want %s", got, vTimedOut)
+	}
+	if time.Since(start) > time.Minute {
+		t.Fatal("the memory cap did not stop the mutant before its timeout")
+	}
+}
+
+// runPackage end to end: a killed, a lived, an uncovered and a non-compiling mutant.
+func TestRunPackageVerdicts(t *testing.T) {
+	miniModule(t,
+		"package mini\n\nfunc Eq(a, b int) bool {\n\treturn a == b\n}\n\nfunc Loose(a int) int {\n\tx := a + 0\n\treturn x\n}\n\nfunc Never(a, b int) bool {\n\treturn a != b\n}\n",
+		"package mini\n\nimport \"testing\"\n\nfunc TestEq(t *testing.T) {\n\tif !Eq(1, 1) || Eq(1, 2) {\n\t\tt.Fatal(\"x\")\n\t}\n\tif Loose(3) != 3 {\n\t\tt.Fatal(\"y\")\n\t}\n}\n")
+	res, err := runPackage(".", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]int{}
+	for _, r := range res {
+		got[r.Verdict]++
+	}
+	if got[vKilled] == 0 || got[vLived] == 0 || got[vNotCovered] == 0 {
+		t.Fatalf("verdicts = %v, want killed, lived and not covered all present", got)
+	}
+}
+
+// The mutant cache hands out a clone environment and recycles it.
+func TestMutantCacheEnvAndRotation(t *testing.T) {
+	c := &mutantCache{dir: goCache() + "-mutate-test-" + t.Name()}
+	t.Cleanup(c.close)
+	env := c.env()
+	if env == nil {
+		t.Skip("hard links unavailable here")
+	}
+	found := false
+	for _, e := range env {
+		found = found || e == "GOCACHE="+c.dir
+	}
+	if !found {
+		t.Fatal("env does not point GOCACHE at the clone")
+	}
+	c.runs = mutantsPerCache // next call re-clones
+	if c.env() == nil {
+		t.Fatal("rotation lost the clone")
+	}
+}

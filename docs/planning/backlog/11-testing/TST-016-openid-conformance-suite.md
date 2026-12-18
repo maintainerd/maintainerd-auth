@@ -114,3 +114,13 @@ The nightly conformance job has not run a plan since 2026-12-06 (issue #112 list
 - `nightly.yml`: the regression step skips the comparison when this run produced no module results, so a run that failed to start no longer files a "did not run" regression issue.
 
 Not verified: the runner image could not be pulled here (no Docker daemon), so the first nightly after merge confirms the fix.
+
+## Fix 2026-12-18 (2)
+
+The first fix (#144) ran the runner on the image's system Python and added `python3 -I -c "import playwright.sync_api"` at build time. That check now fails with `ModuleNotFoundError: No module named 'playwright'`: the pinned `mcr.microsoft.com/playwright/python:v1.55.0-noble` image ships the browsers (`/ms-playwright`, chromium-1187) but no Python Playwright package in any interpreter (checked in the container: `pip list` has no playwright, no `/ms-playwright-agent`). The earlier note that the image "ships Playwright in the system Python" was wrong.
+
+- `runner.Dockerfile`: creates `/opt/runner-venv` (`python3 -m venv --without-pip`, because the image has no `python3-venv`/ensurepip) and installs `playwright==1.55.0`, the version whose browsers the image holds, from `runner-requirements.txt` with `--require-hashes` (playwright, greenlet, pyee, typing-extensions). The build-time import now runs with the venv's python and is kept.
+- `docker-compose.yml`: the runner entrypoint is `/opt/runner-venv/bin/python -I -u conformance.py`.
+- Bump the base tag and the `playwright==` pin together; the import check does not catch a browser/package mismatch, only a missing package.
+
+Verified: the image built locally with Docker (the sandbox proxy's CA was injected for pip, in a scratch copy of the context only); the build-time import passes; in the built image `playwright.sync_api` launches the image's Chromium (140.0.7339.16) headless under the venv's python. Not run: the plans themselves (`make conformance` needs the suite image and the release image), and the runner has no `--help` (it starts the suite), so no dry run of `conformance.py` was possible.

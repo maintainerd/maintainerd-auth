@@ -45,7 +45,7 @@ export const options = {
     readers: {
       executor: 'constant-arrival-rate',
       exec: 'readers',
-      rate: FULL ? 300 : 5, // smoke: each iteration verifies the client secret twice (bcrypt)
+      rate: FULL ? 300 : 5,
       timeUnit: '1s',
       duration: FULL ? '5m' : '1m',
       preAllocatedVUs: FULL ? 100 : 10,
@@ -56,10 +56,7 @@ export const options = {
     'http_req_duration{name:code_token}': ['p(95)<300'],
     'checks{name:code_flow}': ['rate==1'],
     'checks{name:code_replay}': ['rate==1'],
-    // Smoke: introspection authenticates the client with a bcrypt-12 secret
-    // (~300 ms of CPU), so < 50 ms cannot hold until that changes (finding in
-    // TST-026 Fix 2026-12-07); the smoke guards against a further regression.
-    'http_req_duration{name:introspect}': FULL ? ['p(95)<50'] : ['p(95)<600'],
+    'http_req_duration{name:introspect}': ['p(95)<50'],
     'http_req_duration{name:userinfo}': ['p(95)<50'],
     'checks{name:readers}': ['rate>0.999'],
     http_req_failed: ['rate<0.01'],

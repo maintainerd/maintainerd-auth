@@ -924,6 +924,55 @@ func TestClientSecretMatches(t *testing.T) {
 	assert.False(t, clientSecretMatches(&Client{SecretHash: ptr.Ptr(currentHash)}, ""))
 }
 
+// OAU-039: a verified secret is remembered, but rotation, the end of the grace
+// window, revocation, disable and delete apply on the very next request.
+func TestClientSecretMatches_VerifiedSecretCacheFollowsTheRow(t *testing.T) {
+	ctx := context.Background()
+	oldHash, err := security.HashClientSecret(ctx, "old-secret")
+	require.NoError(t, err)
+	newHash, err := security.HashClientSecret(ctx, "new-secret")
+	require.NoError(t, err)
+	future, past := time.Now().Add(time.Hour), time.Now().Add(-time.Second)
+
+	require.True(t, clientSecretMatches(&Client{SecretHash: ptr.Ptr(oldHash)}, "old-secret"))
+	require.True(t, clientSecretMatches(&Client{SecretHash: ptr.Ptr(oldHash)}, "old-secret"), "warm")
+
+	rotated := &Client{SecretHash: ptr.Ptr(newHash), PreviousSecretHash: ptr.Ptr(oldHash), PreviousSecretExpiresAt: &future}
+	assert.True(t, clientSecretMatches(rotated, "new-secret"))
+	assert.True(t, clientSecretMatches(rotated, "old-secret"), "the old secret works only inside the grace window")
+	assert.False(t, clientSecretMatches(rotated, "wrong-secret"))
+
+	rotated.PreviousSecretExpiresAt = &past
+	assert.False(t, clientSecretMatches(rotated, "old-secret"), "grace over: refused at once although it was cached")
+	assert.False(t, clientSecretMatches(&Client{SecretHash: ptr.Ptr(newHash)}, "old-secret"), "rotated with no grace")
+	assert.False(t, clientSecretMatches(&Client{}, "new-secret"), "a revoked secret (no hash) never verifies")
+}
+
+func TestAuthenticateOAuthClient_DisabledClientIsRefusedWithAWarmSecret(t *testing.T) {
+	secretHash, err := security.HashClientSecret(t.Context(), "correct-secret")
+	require.NoError(t, err)
+	const clientID = "warm-app"
+	creds := OAuthClientCredentials{ClientID: clientID, ClientSecret: "correct-secret"}
+
+	db, mock := newMockDB(t)
+	rows := sqlmock.NewRows([]string{"client_id", "tenant_id", "identifier", "secret_hash", "status", "token_endpoint_auth_method"}).
+		AddRow(10, 1, clientID, secretHash, "active", TokenAuthMethodSecretBasic)
+	mock.ExpectQuery(regexp.QuoteMeta(`SELECT`)).WithArgs(clientID, "active", sqlmock.AnyArg()).WillReturnRows(rows)
+	mock.ExpectQuery(regexp.QuoteMeta(`"tenants"`)).WillReturnRows(sqlmock.NewRows(nil)) // Preload("Tenant")
+	got, oerr := authenticateOAuthClient(t.Context(), db, nil, testAssertionReplay, creds)
+	require.Nil(t, oerr)
+	require.NotNil(t, got)
+
+	// Disabled or deleted: the active-client read finds no row, so the cached
+	// secret is never consulted.
+	mock.ExpectQuery(regexp.QuoteMeta(`SELECT`)).WithArgs(clientID, "active", sqlmock.AnyArg()).WillReturnRows(sqlmock.NewRows(nil))
+	got, oerr = authenticateOAuthClient(t.Context(), db, nil, testAssertionReplay, creds)
+	assert.Nil(t, got)
+	require.NotNil(t, oerr)
+	assert.Equal(t, "invalid_client", oerr.Code)
+	require.NoError(t, mock.ExpectationsWereMet())
+}
+
 func TestExtractOAuthClientCredentials(t *testing.T) {
 	t.Run("uses basic auth when present", func(t *testing.T) {
 		req := httptest.NewRequest(http.MethodPost, "/oauth/token", nil)

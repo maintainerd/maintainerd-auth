@@ -39,8 +39,8 @@ export const options = {
   scenarios: {
     ...refreshScenarios,
     // Smoke: 5 rps. One client may get 600 tokens a minute (router.go
-    // OAuthTokenRateLimitMiddleware), and each request verifies a bcrypt-12
-    // client secret (~300 ms of CPU); see the TST-026 Fix 2026-12-07 findings.
+    // OAuthTokenRateLimitMiddleware). Only a client's first secret check per
+    // replica pays bcrypt; the rest hit the verified-secret cache (OAU-039).
     client_credentials: {
       executor: 'constant-arrival-rate',
       exec: 'clientCredentials',
@@ -66,7 +66,7 @@ export const options = {
     },
   },
   thresholds: {
-    'http_req_duration{name:client_credentials}': FULL ? ['p(95)<150', 'p(99)<400'] : ['p(95)<600'],
+    'http_req_duration{name:client_credentials}': FULL ? ['p(95)<150', 'p(99)<400'] : ['p(95)<150'],
     'http_req_duration{name:refresh}': ['p(95)<300'],
     'http_req_duration{name:metadata}': FULL ? ['p(95)<20'] : ['p(95)<100'],
     'checks{name:client_credentials}': ['rate>0.999'],

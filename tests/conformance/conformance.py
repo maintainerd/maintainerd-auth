@@ -587,6 +587,11 @@ def main(argv):
                 print(f"note: allow-list entry no longer needed: {a['module']} / {a['condition']}")
     for r in bad:
         print(f"✗ {r['plan']} / {r['module']}: " + "; ".join(r["problems"]))
+    if not results:
+        # Never a green run, and never a summary the regression check could read
+        # as "every module passed": say why nothing ran.
+        print("✗ no conformance module ran: the plans were not registered or none was selected "
+              f"(--plan filter: {only or 'none'}); check the suite API and the stack logs")
     return 1 if bad or not results else 0
 
 

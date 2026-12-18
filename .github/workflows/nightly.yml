@@ -273,6 +273,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
+          # No summary means the run itself failed (its own step is red); comparing
+          # would report every module as "did not run" (issue #112).
+          if ! grep -q "\"module\"" tests/conformance/results/summary.json 2>/dev/null; then echo "no results this run; nothing to compare"; exit 0; fi
           prev=""
           for id in $(gh run list -R "$GITHUB_REPOSITORY" --workflow nightly.yml --branch main --status completed --limit 10 --json databaseId -q '.[].databaseId'); do
             [ "$id" = "$GITHUB_RUN_ID" ] && continue

@@ -9,6 +9,13 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 )
 
+// SameSite names accepted in COOKIE_SAMESITE and per-client overrides.
+const (
+	sameSiteLax    = "lax"
+	sameSiteNone   = "none"
+	sameSiteStrict = "strict"
+)
+
 // cookieSecure returns whether cookies should set Secure=true.
 // Defaults true; can be disabled for local dev via COOKIE_SECURE=false.
 func cookieSecure() bool {
@@ -18,9 +25,9 @@ func cookieSecure() bool {
 // cookieSameSite maps the COOKIE_SAMESITE config value to an http.SameSite constant.
 func cookieSameSite() http.SameSite {
 	switch strings.ToLower(config.CookieSameSite) {
-	case "lax":
+	case sameSiteLax:
 		return http.SameSiteLaxMode
-	case "none":
+	case sameSiteNone:
 		return http.SameSiteNoneMode
 	default:
 		return http.SameSiteStrictMode
@@ -36,11 +43,11 @@ func secureForCookieName(name string) bool {
 
 func sameSiteString(value string) http.SameSite {
 	switch strings.ToLower(strings.TrimSpace(value)) {
-	case "lax":
+	case sameSiteLax:
 		return http.SameSiteLaxMode
-	case "none":
+	case sameSiteNone:
 		return http.SameSiteNoneMode
-	case "strict":
+	case sameSiteStrict:
 		return http.SameSiteStrictMode
 	default:
 		return cookieSameSite()

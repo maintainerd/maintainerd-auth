@@ -62,7 +62,7 @@ func TestRolePolicyEvents_ReachSubscribedWebhook(t *testing.T) {
 	policy := created(t, p.opA, "/api/v1/policies/", "policy_id", policyBody(fmt.Sprintf("rpe-pol-%d", n)))
 	change := func(method string) {
 		t.Helper()
-		status, body, err := harness.Do(method, env.Internal.URL+"/api/v1/roles/"+role+"/policies/"+policy, p.opA, nil)
+		status, body, err := harness.Do(method, env.Internal.URL+"/api/v1/roles/"+role+"/policies/"+policy, p.opA, map[string]any{})
 		require.NoError(t, err)
 		require.Less(t, status, 300, string(body))
 	}

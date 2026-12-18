@@ -1,5 +1,5 @@
 import { expectAccessible } from '../../../lib/qa/a11y'
-import { expect, knownBug, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
+import { expect, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { expectExactlyOneWrite, expectNoWrite, rapidClick } from '../../../lib/qa/writes'
 import { openDetails } from './users'
@@ -136,7 +136,6 @@ test.describe('user roles', () => {
   })
 
   test('C-USR-58 axe scan and raw-key check: roles tab and assign dialog', async ({ page, operator, seedUser }) => {
-    knownBug('UIX-220', 'each role row is a role=button that contains the "Open menu" button (axe nested-interactive)')
     const role = await operator.role([], 'qa-a11y-role')
     const user = await seedUser({ roleIds: [role.id] })
     await openDetails(page, user, 'roles')

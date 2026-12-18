@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | Medium |
 | Confidence | Confirmed (reproduced by Playwright, case C-USR-19) |
@@ -30,3 +30,11 @@ Let Radix return focus to the trigger (do not unmount or re-key the trigger on v
 ## Tests to add
 - Console: a Testing Library test with `userEvent.keyboard` asserting focus on the trigger.
 - Remove the `knownBug('UIX-221', …)` line from case C-USR-19 in `web/e2e/tests/console/users/`; the case then passes and guards the fix.
+
+## Fix 2026-12-18
+
+Fixed at the root: `FormSelectField` no longer re-keys the Radix Select on every value change (the remount dropped focus); an empty value is passed as `""`, which Radix shows as the placeholder. Every `FormSelectField` user benefits.
+
+Files: `web/platform/src/components/form/FormSelectField.tsx`.
+
+Tests: `FormSelectField.test.tsx` (keyboard selection keeps focus, Tab moves on; fails on the old code); case C-USR-19 un-marked.

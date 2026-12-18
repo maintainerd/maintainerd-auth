@@ -15,7 +15,8 @@
     "activate": "Activate User",
     "deactivate": "Deactivate User",
     "suspend": "Suspend User",
-    "requestErasure": "Request Erasure"
+    "requestErasure": "Request Erasure",
+    "deleteSelfHint": "You can't delete your own account here. Ask another administrator, or use your account settings."
   },
   "statusDialogs": {
     "activateInactive": "Are you sure you want to activate this user? They will be able to sign in and access the system.",

@@ -23,6 +23,14 @@ function renderSearch(session: TestSession = {}) {
 }
 
 describe("FeatureSearch", () => {
+  // UIX-215: a dimmed hint fell under 4.5:1; it now uses solid tokens (jsdom cannot compute contrast).
+  it("draws the shortcut hint without opacity so it keeps AA contrast", () => {
+    renderSearch()
+    const hint = screen.getByText("⌘K")
+    expect(hint.className).not.toMatch(/opacity/)
+    expect(hint).toHaveClass("bg-background", "text-foreground")
+  })
+
   it("shows a type-to-search hint when the palette is empty", async () => {
     const user = userEvent.setup()
     renderSearch()

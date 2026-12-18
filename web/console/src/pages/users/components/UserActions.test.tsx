@@ -111,9 +111,43 @@ describe("UserActions", () => {
           data: { status: target },
         }),
       )
-      expect(showSuccessMock).toHaveBeenCalledWith(`User status updated to ${target}`)
+      expect(showSuccessMock).toHaveBeenCalledWith(`User status updated to ${target[0].toUpperCase()}${target.slice(1)}`)
     })
   }
+
+  // UIX-217: the menu offers only what the caller's role can perform.
+  it("offers View Details only to a user:read-only admin", async () => {
+    const u = user()
+    renderWithProviders(<UserActions user={makeUser()} />, { session: { permissions: ["user:read"] } })
+    await openMenu(u)
+    expect(await screen.findByRole("menuitem", { name: "View Details" })).toBeInTheDocument()
+    expect(screen.getAllByRole("menuitem")).toHaveLength(1)
+  })
+
+  it("offers edit and status changes with user:update but not Delete", async () => {
+    const u = user()
+    renderWithProviders(<UserActions user={makeUser()} />, { session: { permissions: ["user:read", "user:update"] } })
+    await openMenu(u)
+    const names = (await screen.findAllByRole("menuitem")).map((el) => el.textContent)
+    expect(names).toEqual(["View Details", "Edit User", "Deactivate User", "Suspend User"])
+  })
+
+  it("offers Delete with user:delete but not Edit", async () => {
+    const u = user()
+    renderWithProviders(<UserActions user={makeUser()} />, { session: { permissions: ["user:read", "user:delete"] } })
+    await openMenu(u)
+    const names = (await screen.findAllByRole("menuitem")).map((el) => el.textContent)
+    expect(names).toEqual(["View Details", "Delete User"])
+  })
+
+  it("offers erasure on a deleted row only with user:delete", () => {
+    const deleted = makeUser({ deleted_at: "2024-03-01T00:00:00Z" })
+    const { unmount } = renderWithProviders(<UserActions user={deleted} />, { session: { permissions: ["user:read"] } })
+    expect(screen.queryByRole("button", { name: /open menu/i })).not.toBeInTheDocument()
+    unmount()
+    renderWithProviders(<UserActions user={deleted} />)
+    expect(screen.getByRole("button", { name: /open menu/i })).toBeInTheDocument()
+  })
 
   it("shows error when status update rejects", async () => {
     const u = user()

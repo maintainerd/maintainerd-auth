@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | Medium |
 | Confidence | Confirmed (reproduced by Playwright, case C-USR-58) |
@@ -31,3 +31,11 @@ Make the role name a link (`<Link to=/roles/:id>`) and drop `role=button` from t
 ## Tests to add
 - Console: `UserRoles.test.tsx` with jest-axe.
 - Remove the `knownBug('UIX-220', …)` line from case C-USR-58 in `web/e2e/tests/console/users/`; the case then passes and guards the fix.
+
+## Fix 2026-12-18
+
+Fixed at the root: the role row is no longer a `role=button`: the role name is a link stretched over the row, and the row menu is a sibling control above it, so nothing is nested and Tab reaches the link then the menu.
+
+Files: `UserRoles.tsx`.
+
+Tests: `UserRoles.test.tsx` (link, no role/tabindex, axe, Tab order), `src/test/a11y.test.tsx` (Roles tab); case C-USR-58 un-marked. The listing tables' `<tr tabindex=0>` rows were not changed.

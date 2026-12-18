@@ -82,6 +82,7 @@
   "phoneField": {
     "searchCountries": "Search countries…",
     "noCountry": "No country found",
+    "countryCode": "Country code: {country} {dial}",
     "placeholder": "Phone number"
   },
   "scopeField": {

@@ -1,45 +1,16 @@
 import { useNavigate } from "react-router-dom"
 import { useTranslation } from "react-i18next"
-import { Eye, Edit, Trash2, Play, Pause, Ban, Eraser, type LucideIcon } from "lucide-react"
+import { Eye, Edit, Trash2, Eraser } from "lucide-react"
 import { RowActions, type RowActionItem } from "@/components/data-table"
 import { useUpdateUserStatus, useDeleteUser, useCreateErasureRequest } from "@/hooks/useUsers"
 import { useToast } from "@/hooks/useToast"
+import { useUserAccess } from "@/hooks/useAccess"
+import { useStatusLabel } from "@/components/badges"
+import { STATUS_ACTIONS } from "./userStatusActions"
 import type { User, UserStatus } from "@/services/api/users/types"
 
 interface UserActionsProps {
   user: User
-}
-
-type StatusActionLabelKey = "users.actions.activate" | "users.actions.deactivate" | "users.actions.suspend"
-
-interface StatusAction {
-  status: UserStatus
-  labelKey: StatusActionLabelKey
-  descriptionKey:
-    | "users.statusDialogs.activateInactive"
-    | "users.statusDialogs.deactivate"
-    | "users.statusDialogs.suspend"
-    | "users.statusDialogs.activateSuspended"
-    | "users.statusDialogs.activatePending"
-  icon: LucideIcon
-}
-
-// Available status transitions per current status (exhaustive over UserStatus).
-// The confirm dialog's title and button repeat the action's label.
-const STATUS_ACTIONS: Record<UserStatus, StatusAction[]> = {
-  inactive: [
-    { status: "active", labelKey: "users.actions.activate", descriptionKey: "users.statusDialogs.activateInactive", icon: Play },
-  ],
-  active: [
-    { status: "inactive", labelKey: "users.actions.deactivate", descriptionKey: "users.statusDialogs.deactivate", icon: Pause },
-    { status: "suspended", labelKey: "users.actions.suspend", descriptionKey: "users.statusDialogs.suspend", icon: Ban },
-  ],
-  suspended: [
-    { status: "active", labelKey: "users.actions.activate", descriptionKey: "users.statusDialogs.activateSuspended", icon: Play },
-  ],
-  pending: [
-    { status: "active", labelKey: "users.actions.activate", descriptionKey: "users.statusDialogs.activatePending", icon: Play },
-  ],
 }
 
 export function UserActions({ user }: UserActionsProps) {
@@ -49,11 +20,13 @@ export function UserActions({ user }: UserActionsProps) {
   const updateStatusMutation = useUpdateUserStatus()
   const deleteUserMutation = useDeleteUser()
   const erasureRequestMutation = useCreateErasureRequest()
+  const { canUpdate, canDelete } = useUserAccess(user.user_id)
+  const statusLabel = useStatusLabel()
 
   const changeStatus = async (status: UserStatus) => {
     try {
       await updateStatusMutation.mutateAsync({ userId: user.user_id, data: { status } })
-      showSuccess(t("users.toasts.statusUpdated", { status }))
+      showSuccess(t("users.toasts.statusUpdated", { status: statusLabel(status) }))
     } catch (error) {
       showError(error)
     }
@@ -62,6 +35,8 @@ export function UserActions({ user }: UserActionsProps) {
   // A soft-deleted account can only be erased (GDPR Art. 17, UIX-021); the
   // server asks for step-up through the shared interceptor.
   if (user.deleted_at) {
+    // Without user:delete a deleted row has no action left; the menu goes too.
+    if (!canDelete) return null
     return (
       <RowActions
         items={[
@@ -98,17 +73,21 @@ export function UserActions({ user }: UserActionsProps) {
       icon: Eye,
       onSelect: () => navigate(`/users/${user.user_id}`),
     },
-    {
-      key: "edit",
-      label: t("users.actions.edit"),
-      icon: Edit,
-      onSelect: () => navigate(`/users/${user.user_id}/edit`),
-    },
+    ...(canUpdate
+      ? [
+          {
+            key: "edit",
+            label: t("users.actions.edit"),
+            icon: Edit,
+            onSelect: () => navigate(`/users/${user.user_id}/edit`),
+          },
+        ]
+      : []),
     // Indexed directly, an unrecognised status (backend ships a new one before
         // the frontend union is updated) yields undefined and .map throws — taking
         // down the entire Users table, not just this row. Siblings like
         // ServiceActions already use the tolerant form.
-        ...(STATUS_ACTIONS[user.status] ?? []).map(
+        ...(canUpdate ? (STATUS_ACTIONS[user.status] ?? []) : []).map(
       (action): RowActionItem => ({
         key: `status-${action.status}`,
         label: t(action.labelKey),
@@ -124,7 +103,7 @@ export function UserActions({ user }: UserActionsProps) {
         },
       }),
     ),
-    {
+    ...(canDelete ? [{
       key: "delete",
       label: t("users.actions.delete"),
       icon: Trash2,
@@ -144,7 +123,7 @@ export function UserActions({ user }: UserActionsProps) {
         destructive: true,
         itemName: user.fullname || user.username,
       },
-    },
+    } satisfies RowActionItem] : []),
   ]
 
   return <RowActions items={items} />

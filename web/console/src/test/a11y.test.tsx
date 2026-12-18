@@ -13,6 +13,8 @@ import DashboardPage from "@/pages/dashboard/DashboardPage"
 import { RoleListing } from "@/pages/roles/components/RoleListing"
 import TenantDetailsPage from "@/pages/tenants/details/TenantDetailsPage"
 import RoleAddOrUpdateForm from "@/pages/roles/form/RoleAddOrUpdateForm"
+import { FormPhoneFieldWithCountry } from "@/components/inputs/FormPhoneFieldWithCountry"
+import { UserRoles } from "@/pages/users/details/components/UserRoles"
 import { StepUpDialog } from "@/components/stepup/StepUpDialog"
 
 const { role, tenant, mutation, count } = vi.hoisted(() => {
@@ -43,6 +45,12 @@ vi.mock("@/hooks/useDashboard", () => ({
 }))
 vi.mock("@/hooks/useUsers", () => ({
   useRecentActivity: () => ({ data: { rows: [] }, isLoading: false, isError: false }),
+  useUserRoles: () => ({
+    data: { rows: [{ ...role, description: "Role held by the user" }], total: 1, page: 1, limit: 10, total_pages: 1 },
+    isLoading: false,
+    isError: false,
+  }),
+  useRemoveUserRole: mutation,
 }))
 vi.mock("@/hooks/useRoles", () => ({
   useRoles: () => ({ data: { rows: [role], total: 1 }, isLoading: false, error: null }),
@@ -57,6 +65,7 @@ vi.mock("@/hooks/useTenants", () => ({
   useDeleteTenant: mutation,
   useUpdateTenantStatus: mutation,
 }))
+vi.mock("@/pages/users/details/components/AssignUserRolesDialog", () => ({ AssignUserRolesDialog: () => null }))
 vi.mock("@/hooks/useSetup", () => ({ useControlledMode: () => false }))
 // The members tab is the settings page's member list, gated on its own.
 vi.mock("@/pages/tenants/details/members/MembersSettings", () => ({
@@ -76,6 +85,8 @@ const screens: [name: string, ui: ReactElement, route: string, path: string, rea
   ["role list", <RoleListing />, "/roles", "/roles", "table"],
   ["tenant detail", <TenantDetailsPage />, "/tenants/t-1", "/tenants/:id", "tablist"],
   ["role form", <RoleAddOrUpdateForm />, "/roles/create", "/roles/create", "textbox"],
+  ["phone field", <FormPhoneFieldWithCountry label="Phone" />, "/users/create", "/users/create", "combobox"],
+  ["user roles tab", <UserRoles userId="u1" />, "/users/u1", "/users/:id", "link"],
   ["step-up dialog", <StepUpDialog open onOpenChange={() => {}} onVerified={() => {}} />, "/", "/*", "radiogroup"],
 ]
 

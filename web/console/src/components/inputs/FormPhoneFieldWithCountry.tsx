@@ -167,11 +167,12 @@ export const FormPhoneFieldWithCountry = forwardRef<HTMLDivElement, FormPhoneFie
                 variant="outline"
                 role="combobox"
                 aria-expanded={open}
+                aria-label={t("components.phoneField.countryCode", { country: selectedCountry.name, dial: selectedCountry.dial })}
                 disabled={disabled}
                 className="rounded-r-none border-r-0 w-[100px] shrink-0 justify-between gap-1.5 focus:z-10"
                 aria-invalid={error ? "true" : undefined}
               >
-                <span className="text-base leading-none">{selectedCountry.flag}</span>
+                <span aria-hidden="true" className="text-base leading-none">{selectedCountry.flag}</span>
                 <span className="text-sm">{selectedCountry.dial}</span>
                 <ChevronsUpDown className="size-3 opacity-50 shrink-0" />
               </Button>

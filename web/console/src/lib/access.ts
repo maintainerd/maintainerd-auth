@@ -30,6 +30,9 @@ function crud(base: string, resource: string, extra: AccessRule = {}): Rule[] {
   ]
 }
 
+/** Delete and erasure have no route of their own (DELETE /users/{id}, erasure request). */
+export const USER_DELETE: readonly string[] = ["user:delete"]
+
 // First match wins, so specific patterns come before their base.
 const RULES: Rule[] = [
   ...crud("/tenants", "tenant", { rootOnly: true }),
@@ -68,7 +71,9 @@ const RULES: Rule[] = [
 ]
 
 /** Every permission the table checks (tests grant these to a full admin). */
-export const ACCESS_PERMISSIONS: readonly string[] = [...new Set(RULES.flatMap(([, rule]) => rule.any ?? []))]
+export const ACCESS_PERMISSIONS: readonly string[] = [
+  ...new Set([...RULES.flatMap(([, rule]) => rule.any ?? []), ...USER_DELETE]),
+]
 
 export function accessRuleFor(pathname: string): AccessRule | undefined {
   return RULES.find(([pattern]) => matchPath({ path: pattern, end: true }, pathname))?.[1]

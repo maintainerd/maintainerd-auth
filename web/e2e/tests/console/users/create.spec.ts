@@ -1,8 +1,8 @@
 import { expectAccessible } from '../../../lib/qa/a11y'
-import { expect, knownBug, signInToConsole, test, toast, uniqueName, uniquePhone } from '../../../lib/qa/fixtures'
+import { expect, signInToConsole, test, toast, uniqueName, uniquePhone } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { expectExactlyOneWrite, expectNoWrite, rapidClick } from '../../../lib/qa/writes'
-import { HEADER_KBD, STRONG_PASSWORD, UserForm } from './users'
+import { STRONG_PASSWORD, UserForm } from './users'
 
 // Console › Users › create (docs/qa/README.md, console/users C-USR-01…16).
 
@@ -270,7 +270,6 @@ test.describe('create user', () => {
   })
 
   test('C-USR-19 keyboard only: choosing a status keeps focus on the field, so Tab goes on to Password', async ({ page }) => {
-    knownBug('UIX-221', 'picking an option in the Status select with the keyboard drops focus to <body>')
     const form = new UserForm(page)
     await form.openCreate()
     await form.status.focus()
@@ -287,14 +286,13 @@ test.describe('create user', () => {
   })
 
   test('C-USR-16 axe scan and raw-key check: empty form, then with every error shown', async ({ page }) => {
-    knownBug('UIX-214', 'the phone field\'s country picker is a button with no accessible name (axe button-name, critical)')
     const form = new UserForm(page)
     await form.openCreate()
-    await expectAccessible(page, '/users/create', HEADER_KBD)
+    await expectAccessible(page, '/users/create')
     await expectNoRawTranslationKeys(page, '/users/create')
     await form.create.click()
     await expect(form.summary).toBeVisible()
-    await expectAccessible(page, '/users/create with errors', HEADER_KBD)
+    await expectAccessible(page, '/users/create with errors')
     await expectNoRawTranslationKeys(page, '/users/create with errors')
   })
 })

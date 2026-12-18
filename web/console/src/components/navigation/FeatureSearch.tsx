@@ -120,7 +120,7 @@ export function FeatureSearch({ className }: { className?: string }) {
             <span className="hidden min-w-0 flex-1 truncate text-left font-medium md:inline">
               {t("components.featureSearch.label")}
             </span>
-            <kbd className="hidden h-5 items-center gap-0.5 rounded border border-[var(--md-top-search-border)] bg-[var(--md-top-search-hover)] px-1.5 font-sans text-[10px] opacity-60 md:inline-flex">
+            <kbd className="hidden h-5 items-center gap-0.5 rounded border border-border bg-background px-1.5 font-sans text-[10px] text-foreground md:inline-flex">
               {t("components.featureSearch.shortcut")}
             </kbd>
           </Button>

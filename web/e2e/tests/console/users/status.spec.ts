@@ -1,5 +1,5 @@
 import { expectAccessible } from '../../../lib/qa/a11y'
-import { expect, knownBug, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
+import { expect, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { apiFromRandomIp } from '../../../lib/qa/operator'
 import { IDENTITY_API, login } from '../../../lib/stack'
@@ -34,7 +34,7 @@ test.describe('user status', () => {
     const dialog = page.getByRole('dialog', { name: 'Deactivate User' })
     await expect(dialog).toContainText('They will no longer be able to sign in.')
     await dialog.getByRole('button', { name: 'Deactivate User' }).click()
-    await expect(toast(page, 'User status updated to inactive')).toBeVisible()
+    await expect(toast(page, 'User status updated to Inactive')).toBeVisible()
     await expect(page.getByRole('row').filter({ hasText: user.username })).toContainText(/inactive/i)
     expect((await operator.getUser(user.id)).status).toBe('inactive')
   })
@@ -67,18 +67,17 @@ test.describe('user status', () => {
     await headerAction(page, 'Suspend User')
     const dialog = page.getByRole('dialog', { name: 'Suspend User' })
     await dialog.getByRole('button', { name: 'Suspend' }).click()
-    await expect(toast(page, 'User status updated to suspended')).toBeVisible()
+    await expect(toast(page, 'User status updated to Suspended')).toBeVisible()
     expect((await operator.getUser(user.id)).status).toBe('suspended')
     expect(await canSignIn(seed.identityClientId, user.username, user.password)).toBe(false)
 
     await headerAction(page, 'Activate User')
     await page.getByRole('dialog', { name: 'Activate User' }).getByRole('button', { name: 'Activate' }).click()
-    await expect(toast(page, 'User status updated to active')).toBeVisible()
+    await expect(toast(page, 'User status updated to Active')).toBeVisible()
     expect(await canSignIn(seed.identityClientId, user.username, user.password)).toBe(true)
   })
 
   test('C-USR-33 activating a suspended user explains that case, not the inactive one', async ({ page, seedUser }) => {
-    knownBug('UIX-216', 'the details page always shows the "inactive" activation copy, also for suspended and pending users')
     const user = await seedUser({ status: 'suspended' })
     await openDetails(page, user)
     await headerAction(page, 'Activate User')
@@ -89,7 +88,7 @@ test.describe('user status', () => {
     const user = await seedUser()
     await rowAction(page, user.username, 'Suspend User')
     const confirm = page.getByRole('dialog', { name: 'Suspend User' }).getByRole('button', { name: 'Suspend User' })
-    await expectExactlyOneWrite(page, setStatus(user.id), () => rapidClick(confirm), () => expect(toast(page, 'User status updated to suspended')).toBeVisible())
+    await expectExactlyOneWrite(page, setStatus(user.id), () => rapidClick(confirm), () => expect(toast(page, 'User status updated to Suspended')).toBeVisible())
   })
 
   test('C-USR-35 Cancel and Escape send nothing and leave the status', async ({ page, operator, seedUser }) => {
@@ -129,7 +128,7 @@ test.describe('user status', () => {
     await page.keyboard.press('Tab')
     await expect(confirm).toBeFocused()
     await page.keyboard.press('Enter')
-    await expect(toast(page, 'User status updated to suspended')).toBeVisible()
+    await expect(toast(page, 'User status updated to Suspended')).toBeVisible()
     expect((await operator.getUser(user.id)).status).toBe('suspended')
   })
 
@@ -140,7 +139,7 @@ test.describe('user status', () => {
     await expectAccessible(page, 'suspend dialog', { include: '[role="dialog"]' })
     await expectNoRawTranslationKeys(page, 'suspend dialog')
     await dialog.getByRole('button', { name: 'Suspend User' }).click()
-    await expect(toast(page, 'User status updated to suspended')).toBeVisible()
+    await expect(toast(page, 'User status updated to Suspended')).toBeVisible()
     await expectNoRawTranslationKeys(page, 'status toast')
   })
 })

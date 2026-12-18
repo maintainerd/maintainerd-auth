@@ -104,15 +104,20 @@ test.describe('delete user', () => {
     await ctx.dispose()
   })
 
-  test('C-USR-46 an admin cannot delete their own account from the console', async ({ page, admin, operator }) => {
+  test('C-USR-46 the console does not offer an admin to delete their own account', async ({ page, admin, operator }) => {
     await openDetails(page, admin)
-    await headerAction(page, 'Delete User')
-    const dialog = page.getByRole('dialog', { name: 'Delete User' })
-    await typeConfirmName(dialog)
-    const answered = page.waitForResponse((r) => r.request().method() === 'DELETE' && r.url().endsWith(`/api/v1/users/${admin.id}`))
-    await dialog.getByRole('button', { name: 'Delete', exact: true }).click()
-    expect((await answered).status()).toBe(400)
-    await expect(toast(page, 'User deleted successfully')).toHaveCount(0)
+    const requests: string[] = []
+    page.on('request', (r) => { if (r.method() === 'DELETE') requests.push(r.url()) })
+    await page.getByRole('button', { name: 'Open actions' }).click()
+    const item = page.getByRole('menuitem', { name: /Delete User/ })
+    await expect(item).toHaveAttribute('aria-disabled', 'true')
+    await expect(item).toHaveAccessibleName(/You can't delete your own account here/)
+    await item.hover({ force: true })
+    await expect(page.getByRole('tooltip')).toContainText("You can't delete your own account here")
+    await item.click({ force: true })
+    await expect(page.getByRole('dialog', { name: 'Delete User' })).toHaveCount(0)
+    expect(requests).toEqual([])
+    // The server refuses it too (IDP-037, Go tests); the account and session stay.
     expect((await operator.raw('GET', `/api/v1/users/${admin.id}`)).status()).toBe(200)
   })
 

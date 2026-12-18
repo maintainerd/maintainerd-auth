@@ -29,10 +29,9 @@ set -a
 . .run/seed.env
 set +a
 # 8 rps: the gRPC limiter allows one service principal 600 calls a minute.
-# p95 < 20 ms: one Authorize over 1,000 statements takes ~5 ms even idle; the
-# 5 ms target is tracked by the finding in TST-026 Fix 2026-12-07.
+# p95 < 5 ms, pdp_ghz.sh's default (IAM-034 keeps decoded policy sets in process).
 # shellcheck disable=SC2016 # expanded by the inner bash
-step "pdp_ghz.sh (8 rps)" bash -c 'GHZ_RPS=8 GHZ_P95_MS=20 INTERNAL=http://127.0.0.1:8080 GRPC_ADDR=localhost:50051 GRPC_TLS_ARGS="--cacert .run/ca.crt" \
+step "pdp_ghz.sh (8 rps)" bash -c 'GHZ_RPS=8 INTERNAL=http://127.0.0.1:8080 GRPC_ADDR=localhost:50051 GRPC_TLS_ARGS="--cacert .run/ca.crt" \
   ../pdp_ghz.sh 2>&1 | tee .run/results/pdp_ghz.log; exit "${PIPESTATUS[0]}"'
 
 cat "$summary"

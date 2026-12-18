@@ -71,6 +71,9 @@ type resolvedPolicySet struct {
 	Service  string           `json:"service,omitempty"`
 	Version  string           `json:"version"`
 	Policies []PolicyDocument `json:"policies"`
+	// LoadedAt is when the set was read from the database; every cached copy
+	// expires PDP_POLICY_CACHE_TTL after it (IAM-034).
+	LoadedAt time.Time `json:"loaded_at"`
 }
 
 func policySetCacheKey(tenantID int64, principalType, principal string) string {
@@ -80,8 +83,10 @@ func policySetCacheKey(tenantID int64, principalType, principal string) string {
 // resolvePolicySet serves a principal's policy set from the cache under the
 // current version, or loads it from the database and caches it under the
 // version read BEFORE the load, so an invalidation that lands during the load
-// leaves the entry under a retired version. Any cache failure falls through
-// to the database; a load error is returned, never turned into a set.
+// leaves the entry under a retired version. The decoded set is kept in process
+// under the same version (IAM-034), so a decision with nothing changed reads
+// the version and decodes nothing. Any cache failure falls through to the
+// database; a load error is returned, never turned into a set.
 func (s *serviceAuthorizationService) resolvePolicySet(ctx context.Context, key string, load func() (*resolvedPolicySet, error)) (*resolvedPolicySet, error) {
 	if s.policySets == nil || s.policySetTTL <= 0 {
 		return load()
@@ -90,6 +95,32 @@ func (s *serviceAuthorizationService) resolvePolicySet(ctx context.Context, key 
 	if !ok {
 		return load()
 	}
+	now := s.clock()
+	kept, epoch, hit := s.policySets.LocalPolicySet(gen, key, now)
+	if set, isSet := kept.(*resolvedPolicySet); hit && isSet {
+		return set, nil
+	}
+	set, err := s.fetchPolicySet(ctx, gen, key, load)
+	if err != nil {
+		return nil, err
+	}
+	// Counted from the database read, not from this fill, so a lost
+	// invalidation is still bounded by one PDP_POLICY_CACHE_TTL; capped at one
+	// TTL from now against another replica's clock running ahead. A copy
+	// written before LoadedAt existed reads as zero and is not kept.
+	loadedAt := set.LoadedAt
+	if loadedAt.After(now) {
+		loadedAt = now
+	}
+	if expires := loadedAt.Add(s.policySetTTL); now.Before(expires) {
+		s.policySets.KeepLocalPolicySet(gen, key, epoch, set, expires)
+	}
+	return set, nil
+}
+
+// fetchPolicySet reads the shared Redis copy under gen, or loads the set and
+// writes it there.
+func (s *serviceAuthorizationService) fetchPolicySet(ctx context.Context, gen, key string, load func() (*resolvedPolicySet, error)) (*resolvedPolicySet, error) {
 	if raw, hit := s.policySets.GetPolicySet(ctx, gen, key); hit {
 		var set resolvedPolicySet
 		if err := json.Unmarshal(raw, &set); err == nil {
@@ -100,6 +131,7 @@ func (s *serviceAuthorizationService) resolvePolicySet(ctx context.Context, key 
 	if err != nil {
 		return nil, err
 	}
+	set.LoadedAt = s.clock()
 	if raw, err := json.Marshal(set); err == nil {
 		s.policySets.SetPolicySet(ctx, gen, key, raw, s.policySetTTL)
 	}

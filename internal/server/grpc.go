@@ -346,12 +346,12 @@ func grpcServerOptions(application *Application) ([]grpc.ServerOption, error) {
 // answers a client pinging more often than every 10 s with GOAWAY, and lets an
 // idle connection ping, since core keeps one long-lived connection open.
 func grpcConnectionLimits() []grpc.ServerOption {
-	streams := min(config.GRPCMaxConcurrentStreams, math.MaxUint32)
-	if streams < 1 {
-		streams = defaultGRPCMaxConcurrentStreams
+	var streams uint32 = defaultGRPCMaxConcurrentStreams
+	if n := config.GRPCMaxConcurrentStreams; n >= 1 && n <= math.MaxUint32 {
+		streams = uint32(n) // #nosec G115 -- bounded to [1, MaxUint32] by the guard
 	}
 	return []grpc.ServerOption{
-		grpc.MaxConcurrentStreams(uint32(streams)), // #nosec G115 -- clamped to [1, MaxUint32] above
+		grpc.MaxConcurrentStreams(streams),
 		grpc.KeepaliveParams(keepalive.ServerParameters{
 			MaxConnectionIdle:     5 * time.Minute,
 			MaxConnectionAge:      30 * time.Minute,

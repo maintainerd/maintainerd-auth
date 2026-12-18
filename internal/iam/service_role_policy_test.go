@@ -109,6 +109,9 @@ func (m *mockRolePolicyRepo) CountByPolicyID(_ context.Context, policyID int64) 
 func (m *mockRolePolicyRepo) FindPoliciesByUserUUID(context.Context, uuid.UUID, int64) ([]Policy, error) {
 	return nil, nil
 }
+func (m *mockRolePolicyRepo) FindRoleGrantsByUserUUID(context.Context, uuid.UUID, int64) ([]RoleGrant, error) {
+	return nil, nil
+}
 func (m *mockRolePolicyRepo) FindPoliciesByRoleID(_ context.Context, roleID, tenantID int64) ([]Policy, error) {
 	if m.policiesByRole != nil {
 		return m.policiesByRole(roleID, tenantID)

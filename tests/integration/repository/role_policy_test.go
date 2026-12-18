@@ -86,6 +86,58 @@ func TestRolePolicies_UserIsAPolicyPrincipal(t *testing.T) {
 	assert.False(t, ask(a.tenant).Allowed, "a detached policy grants nothing")
 }
 
+// TestRolePolicies_RolePermissionsDecide (IAM-029): a permission a user holds
+// through an active role allows its action on the API's service resources in
+// the user's own tenant, as the token's permissions claim does; a role policy
+// deny still wins, and an inactive API or permission grants nothing.
+func TestRolePolicies_RolePermissionsDecide(t *testing.T) {
+	ctx := context.Background()
+	a, b := seedTenant(t), seedTenant(t)
+	exec := func(sql string, args ...any) { require.NoError(t, env.DB.Exec(sql, args...).Error, sql) }
+	scan := func(dst any, sql string, args ...any) {
+		require.NoError(t, env.DB.Raw(sql, args...).Scan(dst).Error, sql)
+	}
+
+	exec(`UPDATE roles SET status = 'active' WHERE role_id = ?`, a.role)
+	exec(`UPDATE apis SET status = 'active' WHERE api_id = ?`, a.api)
+	exec(`INSERT INTO user_roles (user_role_uuid, user_id, role_id) VALUES (gen_random_uuid(), ?, ?)`, a.user, a.role)
+	exec(`INSERT INTO role_permissions (role_permission_uuid, role_id, permission_id) VALUES (gen_random_uuid(), ?, ?)`, a.role, a.perm)
+	var userUUID, slugA, slugB string
+	scan(&userUUID, `SELECT user_uuid::text FROM users WHERE user_id = ?`, a.user)
+	scan(&slugA, `SELECT name FROM tenants WHERE tenant_id = ?`, a.tenant)
+	scan(&slugB, `SELECT name FROM tenants WHERE tenant_id = ?`, b.tenant)
+
+	pdp := iam.NewServiceAuthorizationService(nil, nil, iam.NewRolePolicyRepository(env.DB), nil, 0)
+	ask := func(tenantID int64, action, resource string) iam.Decision {
+		return pdp.Authorize(ctx, iam.AuthzRequest{Principal: userUUID, PrincipalType: iam.PrincipalTypeUser,
+			Action: action, Resource: resource, TenantID: tenantID})
+	}
+	own := "mrn:s:" + slugA + "::doc/1"
+
+	got := ask(a.tenant, "p:read", own)
+	assert.True(t, got.Allowed, got.Reason)
+	assert.Equal(t, []string{"rbac.p.read"}, got.MatchedStatements)
+	assert.False(t, ask(a.tenant, "p:write", own).Allowed, "an action the role does not hold")
+	assert.False(t, ask(a.tenant, "p:read", "mrn:s:"+slugB+"::doc/1").Allowed, "another tenant's resource")
+	assert.False(t, ask(a.tenant, "p:read", "mrn:other:"+slugA+"::doc/1").Allowed, "another service's resource")
+	assert.False(t, ask(b.tenant, "p:read", "mrn:s:"+slugB+"::doc/1").Allowed, "the user's grants are read in its own tenant only")
+
+	policyUUID := uuid.New()
+	exec(`INSERT INTO policies (policy_uuid, tenant_id, name, document, version, status) VALUES (?, ?, 'guard', ?, 'v1', 'active')`,
+		policyUUID, a.tenant, `{"version":"v1","statement":[{"sid":"Guard","effect":"deny","action":["p:read"],"resource":["mrn:s:`+slugA+`::doc/1"]}]}`)
+	exec(`INSERT INTO role_policies (role_policy_uuid, role_id, policy_id) SELECT gen_random_uuid(), ?, policy_id FROM policies WHERE policy_uuid = ?`, a.role, policyUUID)
+	got = ask(a.tenant, "p:read", own)
+	assert.False(t, got.Allowed, "a role policy deny overrides the role permission")
+	assert.Equal(t, []string{"Guard"}, got.MatchedStatements)
+	assert.True(t, ask(a.tenant, "p:read", "mrn:s:"+slugA+"::doc/2").Allowed)
+
+	exec(`UPDATE apis SET status = 'inactive' WHERE api_id = ?`, a.api)
+	assert.False(t, ask(a.tenant, "p:read", "mrn:s:"+slugA+"::doc/2").Allowed, "an inactive API grants nothing")
+	exec(`UPDATE apis SET status = 'active' WHERE api_id = ?`, a.api)
+	exec(`UPDATE permissions SET status = 'inactive' WHERE permission_id = ?`, a.perm)
+	assert.False(t, ask(a.tenant, "p:read", "mrn:s:"+slugA+"::doc/2").Allowed, "an inactive permission grants nothing")
+}
+
 // heldPermissions is the acting user's permission set for the containment check.
 type heldPermissionsRepo struct {
 	iam.ActorReader

@@ -309,11 +309,19 @@ maintainerd.auth.v1.AuthorizationService/Authorize
   `mrn:auth:<slug>::service/<name>` or `::user/<uuid>`.
 - Semantics: default deny, explicit deny wins, no conditions
   (`internal/iam/policy_evaluator.go:56-117`).
-- A user is judged on the policies attached to their roles, **not** on the role
-  permissions that appear in their access token's `permissions` claim
-  **(gap)** IAM-029. Until that is fixed, check a user's RBAC permission from
-  the verified token (`permissions` under your API's `aud`). Use the PDP for
-  policy decisions.
+- A user is judged on the policies attached to their roles **and** on the
+  role permissions their access token's `permissions` claim is built from
+  (IAM-029), in one evaluation. Each active permission an active role holds
+  on an active API is an implicit allow of exactly that action on
+  `mrn:<the API's service name>:<the user's tenant slug>:*:*`, listed in
+  `matched_statements` as `rbac.<permission with dots>` (for example
+  `rbac.storage.object.read`). It never reaches another tenant, another
+  service, platform scope (`mrn:<svc>:::…`) or a non-MRN resource, and a
+  role-policy deny still wins. The token-side narrowing by a client's
+  `client_permissions` and the API's "permissions in token" switch apply to
+  tokens only: the PDP answers what the user holds. A service name that is not
+  an MRN segment (lowercase letters, digits, hyphens) places its permissions
+  nowhere, so they grant nothing here.
 - `Unavailable` means the decision could not be evaluated. Fail closed.
 - A keyless workload (workload identity federation) asks the token exchange
   for `audience=<its client_id>` to get a token for auth itself: the PDP, the

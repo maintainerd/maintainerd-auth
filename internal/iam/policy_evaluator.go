@@ -34,7 +34,8 @@ type AuthzRequest struct {
 	Principal string `json:"principal"`
 	// PrincipalType is PrincipalTypeService (default; Principal is the service
 	// name) or PrincipalTypeUser (Principal is the user uuid; the policies are
-	// those attached to the user's active roles).
+	// those attached to the user's active roles, plus the roles' permissions
+	// as implicit allows, IAM-029).
 	PrincipalType string `json:"principal_type,omitempty"`
 	Action        string `json:"action"`
 	Resource      string `json:"resource"`

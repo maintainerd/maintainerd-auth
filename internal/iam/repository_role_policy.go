@@ -26,6 +26,18 @@ type RolePolicyRepository interface {
 	// an ACTIVE user of tenantID holds. A user of another tenant, or an inactive
 	// or deleted user or role, contributes nothing.
 	FindPoliciesByUserUUID(ctx context.Context, userUUID uuid.UUID, tenantID int64) ([]Policy, error)
+	// FindRoleGrantsByUserUUID returns the ACTIVE permissions, on ACTIVE APIs,
+	// that the ACTIVE roles of an ACTIVE user of tenantID hold: the RBAC grants
+	// a token's `permissions` claim is built from (IAM-029), each with its API's
+	// service name and the tenant slug that place it in the MRN space.
+	FindRoleGrantsByUserUUID(ctx context.Context, userUUID uuid.UUID, tenantID int64) ([]RoleGrant, error)
+}
+
+// RoleGrant is one permission a user holds through a role (IAM-029).
+type RoleGrant struct {
+	Permission string
+	Service    string
+	Tenant     string
 }
 
 type rolePolicyRepository struct {
@@ -71,6 +83,27 @@ func (r *rolePolicyRepository) FindPoliciesByUserUUID(ctx context.Context, userU
 		Where("users.user_uuid = ?", userUUID).Scopes(database.TenantScopeOn("users", tenantID), database.TenantScopeOn("policies", tenantID)).
 		Find(&policies).Error
 	return policies, err
+}
+
+func (r *rolePolicyRepository) FindRoleGrantsByUserUUID(ctx context.Context, userUUID uuid.UUID, tenantID int64) ([]RoleGrant, error) {
+	var grants []RoleGrant
+	// Every row is filtered explicitly: a raw Table query gets no soft-delete
+	// scope, and a deleted or inactive link must grant nothing.
+	err := r.Conn(ctx).Table("permissions").
+		Select("DISTINCT permissions.name AS permission, services.name AS service, tenants.name AS tenant").
+		Joins("JOIN apis ON apis.api_id = permissions.api_id AND apis.status = ? AND apis.deleted_at IS NULL", shared.StatusActive).
+		Joins("JOIN services ON services.service_id = apis.service_id AND services.deleted_at IS NULL").
+		Joins("JOIN role_permissions ON role_permissions.permission_id = permissions.permission_id").
+		Joins("JOIN roles ON roles.role_id = role_permissions.role_id AND roles.status = ? AND roles.deleted_at IS NULL", shared.StatusActive).
+		Joins("JOIN user_roles ON user_roles.role_id = roles.role_id").
+		Joins("JOIN users ON users.user_id = user_roles.user_id AND users.status = ? AND users.deleted_at IS NULL", shared.StatusActive).
+		Joins("JOIN tenants ON tenants.tenant_id = users.tenant_id").
+		Where("users.user_uuid = ? AND permissions.status = ? AND permissions.deleted_at IS NULL", userUUID, shared.StatusActive).
+		Scopes(database.TenantScopeOn("users", tenantID), database.TenantScopeOn("roles", tenantID),
+			database.TenantScopeOn("permissions", tenantID), database.TenantScopeOn("apis", tenantID)).
+		Order("permission, service").
+		Scan(&grants).Error
+	return grants, err
 }
 
 func (r *rolePolicyRepository) FindPoliciesByRoleID(ctx context.Context, roleID, tenantID int64) ([]Policy, error) {

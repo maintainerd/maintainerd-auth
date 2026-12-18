@@ -71,6 +71,8 @@ func (i *dbAuthorizationTokenInvalidator) InvalidateRoleChange(ctx context.Conte
 	if i == nil || i.db == nil || len(roleIDs) == 0 {
 		return nil
 	}
+	// A role's permissions are part of its users' PDP policy sets (IAM-029).
+	i.InvalidatePolicySets(ctx)
 
 	var userIDs []int64
 	if err := i.db.WithContext(ctx).

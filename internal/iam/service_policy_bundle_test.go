@@ -225,7 +225,7 @@ func allowPolicy(action string) Policy {
 		Document: datatypes.JSON(`{"version":"v1","statement":[{"sid":"S","effect":"allow","action":["` + action + `"],"resource":["*"]}]}`)}
 }
 
-func newPolicySetCache(t *testing.T) (*cache.Cache, *miniredis.Miniredis) {
+func newPolicySetCache(t testing.TB) (*cache.Cache, *miniredis.Miniredis) {
 	t.Helper()
 	mr := miniredis.RunT(t)
 	return cache.New(redis.NewClient(&redis.Options{Addr: mr.Addr()})), mr
@@ -287,7 +287,8 @@ func TestServiceAuthorization_PolicySetCache(t *testing.T) {
 		ask(svc, "doc:read")
 		roles.policies = nil
 		mr.FastForward(31 * time.Second)
-		assert.False(t, ask(svc, "doc:read").Allowed)
+		svc.(*serviceAuthorizationService).clock = func() time.Time { return time.Now().Add(31 * time.Second) }
+		assert.False(t, ask(svc, "doc:read").Allowed, "neither the Redis nor the in-process copy outlives the TTL")
 	})
 
 	t.Run("Redis down reads the database on every decision and never fails open", func(t *testing.T) {
@@ -318,7 +319,9 @@ func TestServiceAuthorization_PolicySetCache(t *testing.T) {
 				require.NoError(t, mr.Set(k, "{not json"))
 			}
 		}
-		assert.True(t, ask(svc, "doc:read").Allowed)
+		// Another replica: same Redis, no in-process copy yet.
+		other := NewServiceAuthorizationService(&mockServiceRepo{}, &mockServicePolicyRepo{}, roles, cache.New(redis.NewClient(&redis.Options{Addr: mr.Addr()})), time.Minute)
+		assert.True(t, ask(other, "doc:read").Allowed)
 		assert.Equal(t, 2, roles.reads)
 	})
 

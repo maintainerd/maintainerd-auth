@@ -92,6 +92,10 @@ type PolicySetCache interface {
 	PolicySetGeneration(ctx context.Context) (gen string, ok bool)
 	GetPolicySet(ctx context.Context, gen, key string) ([]byte, bool)
 	SetPolicySet(ctx context.Context, gen, key string, raw []byte, ttl time.Duration)
+	// LocalPolicySet and KeepLocalPolicySet keep the decoded set in process
+	// under the same generation, purged by the same invalidations (IAM-034).
+	LocalPolicySet(gen, key string, now time.Time) (value any, epoch uint64, ok bool)
+	KeepLocalPolicySet(gen, key string, epoch uint64, value any, expires time.Time)
 }
 
 // PolicySetInvalidator retires every cached policy set.

@@ -38,7 +38,8 @@ const (
 // Cache provides typed helpers around a Redis client for user-context
 // caching and invalidation.
 type Cache struct {
-	rdb *redis.Client
+	rdb   *redis.Client
+	local localPolicySets // this process's decoded policy sets (IAM-034)
 }
 
 // New creates a Cache backed by the given Redis client.
@@ -276,6 +277,7 @@ func (c *Cache) bumpGeneration(ctx context.Context, key string) {
 	pipe.Expire(ctx, key, userContextGenTTL)
 	pipe.Incr(ctx, policySetGenKey)
 	_, _ = pipe.Exec(ctx)
+	c.local.purge()
 }
 
 // ---------------------------------------------------------------------------
@@ -318,6 +320,7 @@ func (c *Cache) SetPolicySet(ctx context.Context, gen, key string, raw []byte, t
 // role-policy or service-policy change).
 func (c *Cache) InvalidatePolicySets(ctx context.Context) {
 	_ = c.rdb.Incr(ctx, policySetGenKey).Err()
+	c.local.purge()
 }
 
 // ---------------------------------------------------------------------------

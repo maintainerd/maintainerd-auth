@@ -275,8 +275,12 @@ func samlSPKeys(now time.Time) ([]samlSPKey, int, error) {
 }
 
 func samlSPCertificate(kid string, key *rsa.PrivateKey) (*x509.Certificate, error) {
+	// A kid names one key in production, but a cached cert is only valid for the
+	// key it was made for: a reused kid with a new key must not get the old cert.
 	if c, ok := samlSPCerts.Load(kid); ok {
-		return c.(*x509.Certificate), nil
+		if cert := c.(*x509.Certificate); key.PublicKey.Equal(cert.PublicKey) {
+			return cert, nil
+		}
 	}
 	sum := sha256.Sum256([]byte(kid))
 	tmpl := &x509.Certificate{

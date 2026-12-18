@@ -109,7 +109,7 @@ test.describe('user status', () => {
     await page.getByRole('dialog', { name: 'Deactivate User' }).getByRole('button', { name: 'Deactivate' }).click()
     await expect(toast(page, /Internal server error|went wrong|try again/i)).toBeVisible()
     await expect(toast(page, /status updated/)).toHaveCount(0)
-    await expect(page.getByRole('main').last().getByText('active', { exact: true })).toBeVisible()
+    await expect(page.getByRole('main').last().getByText('Active', { exact: true })).toBeVisible()
   })
 
   test('C-USR-37 keyboard only: open the row menu, pick Suspend, confirm', async ({ page, operator, seedUser }) => {

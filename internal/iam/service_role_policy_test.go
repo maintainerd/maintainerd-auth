@@ -12,6 +12,7 @@ import (
 	"gorm.io/datatypes"
 
 	"github.com/maintainerd/maintainerd-auth/internal/authevent"
+	"github.com/maintainerd/maintainerd-auth/internal/event"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 )
 
@@ -149,12 +150,14 @@ func TestRoleService_ChangeRolePolicy(t *testing.T) {
 		nilPolicy  bool // only the policy repo is unwired
 		roleLookup *[]uuid.UUID
 		policyArgs *[][2]any
+		emitErr    error
 	}
 	type result struct {
-		err    error
-		inv    *recordingAuthzInvalidator
-		events *recordingAuthEventService
-		audit  *captureAuditLogger
+		err     error
+		inv     *recordingAuthzInvalidator
+		events  *recordingAuthEventService
+		audit   *captureAuditLogger
+		emitted []*event.IntegrationEvent
 	}
 	run := func(t *testing.T, f fixture, attach bool) result {
 		t.Helper()
@@ -169,10 +172,12 @@ func TestRoleService_ChangeRolePolicy(t *testing.T) {
 		}
 		inv := &recordingAuthzInvalidator{}
 		events := &recordingAuthEventService{}
+		outbox := &recordingEventService{err: f.emitErr}
 		rec, audit := testAudit(t)
 		svc := mustNewRoleService(RoleServiceDeps{
-			DB:    db,
-			Audit: rec,
+			DB:           db,
+			Audit:        rec,
+			EventService: outbox,
 			RoleRepo: &mockRoleRepo{
 				findByUUIDFn: func(id any, _ ...string) (*Role, error) {
 					if f.roleLookup != nil {
@@ -220,13 +225,14 @@ func TestRoleService_ChangeRolePolicy(t *testing.T) {
 			err = svc.DetachPolicy(context.Background(), roleUUID, policyUUID, tenantID, actorUserID)
 		}
 		assert.NoError(t, mock.ExpectationsWereMet())
-		return result{err: err, inv: inv, events: events, audit: audit}
+		return result{err: err, inv: inv, events: events, audit: audit, emitted: outbox.emitted}
 	}
 	assertNoSideEffects := func(t *testing.T, r result, rp *mockRolePolicyRepo) {
 		t.Helper()
 		assert.Zero(t, r.inv.policySets, "nothing changed, so no policy set is retired")
 		assert.Empty(t, r.events.events, "nothing changed, so nothing is logged")
 		assert.Empty(t, r.audit.entries, "a refused change writes no audit row")
+		assert.Empty(t, r.emitted, "nothing changed, so no integration event")
 		if rp != nil {
 			assert.Empty(t, rp.created)
 			assert.Empty(t, rp.deleted)
@@ -312,6 +318,7 @@ func TestRoleService_ChangeRolePolicy(t *testing.T) {
 		require.NoError(t, r.err)
 		assert.Empty(t, rp.deleted, "nothing to delete")
 		assert.Equal(t, 1, r.inv.policySets)
+		assert.Empty(t, r.emitted, "no change, no event")
 	})
 
 	t.Run("detach delete error rolls back", func(t *testing.T) {
@@ -339,6 +346,7 @@ func TestRoleService_ChangeRolePolicy(t *testing.T) {
 		require.Len(t, r.events.events, 1)
 		ev := r.events.events[0]
 		assert.Equal(t, "Policy detached from role: ops", *ev.Description)
+		assertRolePolicyEvent(t, r.emitted, event.EventTypeIAMRolePolicyDetached, roleUUID, actorUserID)
 		assert.Equal(t, tenantID, ev.TenantID)
 		assert.Equal(t, actorUserID, *ev.ActorUserID)
 		assert.Equal(t, 1, r.inv.policySets)
@@ -358,6 +366,7 @@ func TestRoleService_ChangeRolePolicy(t *testing.T) {
 		r := run(t, fixture{role: opsRole, policy: billingPolicy, rp: rp, commit: true}, true)
 		require.NoError(t, r.err)
 		assert.Empty(t, rp.created)
+		assert.Empty(t, r.emitted, "no change, no event")
 	})
 
 	t.Run("attach beyond the actor's authority is forbidden", func(t *testing.T) {
@@ -385,6 +394,21 @@ func TestRoleService_ChangeRolePolicy(t *testing.T) {
 		assert.Empty(t, r.events.events)
 	})
 
+	for name, attach := range map[string]bool{"attach": true, "detach": false} {
+		t.Run(name+" rolls back when the event cannot be written", func(t *testing.T) {
+			rp := &mockRolePolicyRepo{}
+			if !attach {
+				rp.findFn = func(int64, int64) (*RolePolicy, error) { return &RolePolicy{}, nil }
+			}
+			r := run(t, fixture{role: opsRole, policy: billingPolicy, rp: rp, held: []string{"tenant:delete"}, emitErr: errors.New("outbox down")}, attach)
+			require.EqualError(t, r.err, "outbox down")
+			assert.Len(t, r.emitted, 1, "the write was attempted in the transaction")
+			assert.Zero(t, r.inv.policySets)
+			assert.Empty(t, r.events.events)
+			assert.Empty(t, r.audit.entries, "the audit row rolls back with the change")
+		})
+	}
+
 	t.Run("attach success creates the row, logs and retires policy sets", func(t *testing.T) {
 		rp := &mockRolePolicyRepo{}
 		r := run(t, fixture{role: opsRole, policy: billingPolicy, rp: rp, held: []string{"tenant:delete"}, commit: true}, true)
@@ -395,6 +419,7 @@ func TestRoleService_ChangeRolePolicy(t *testing.T) {
 		require.Len(t, r.events.events, 1)
 		ev := r.events.events[0]
 		assert.Equal(t, "Policy attached to role: ops", *ev.Description)
+		assertRolePolicyEvent(t, r.emitted, event.EventTypeIAMRolePolicyAttached, roleUUID, actorUserID)
 		assert.Equal(t, authevent.AuthEventTypeAuthzChange, ev.EventType)
 		assert.Equal(t, authevent.AuthEventResultSuccess, ev.Result)
 		assert.Equal(t, 1, r.inv.policySets)
@@ -407,6 +432,25 @@ func TestRoleService_ChangeRolePolicy(t *testing.T) {
 		assert.Equal(t, "success", e.Outcome)
 		assert.JSONEq(t, `{"after":{"role_id":"`+roleUUID.String()+`","policy_id":"`+policyUUID.String()+`"}}`, e.Changes)
 	})
+}
+
+// assertRolePolicyEvent checks the one integration event a role-policy change
+// writes (IAM-032): its type, the caller's tenant, the role as subject and the
+// actor, and nothing about the policy's content.
+func assertRolePolicyEvent(t *testing.T, emitted []*event.IntegrationEvent, eventType string, roleUUID uuid.UUID, actor int64) {
+	t.Helper()
+	require.Len(t, emitted, 1)
+	e := emitted[0]
+	assert.Equal(t, eventType, e.EventType)
+	assert.Equal(t, 1, e.EventVersion)
+	assert.Equal(t, tenantID, e.TenantID)
+	require.NotNil(t, e.SubjectUUID)
+	assert.Equal(t, roleUUID, *e.SubjectUUID)
+	assert.Equal(t, "role", e.SubjectType)
+	require.NotNil(t, e.ActorUserID)
+	assert.Equal(t, actor, *e.ActorUserID)
+	assert.Empty(t, e.ChangedFields)
+	assert.Empty(t, e.Payload, "thin event: no policy document")
 }
 
 func TestRoleService_ListPolicies(t *testing.T) {

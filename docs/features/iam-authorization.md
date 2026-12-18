@@ -95,8 +95,12 @@ IAM mutations emit transactional-outbox integration events (`internal/event`), w
 | `policy.deleted` | policy `DeleteByUUID` | `service_policy.go` |
 | `iam.service.policy.assigned` | `POST /services/{uuid}/policies/{uuid}` | `service_service.go` |
 | `iam.service.policy.removed` | `DELETE /services/{uuid}/policies/{uuid}` | `service_service.go` |
+| `iam.role.policy.attached` | `POST /roles/{uuid}/policies/{uuid}` (only when the link is new) | `service_role_policy.go` |
+| `iam.role.policy.detached` | `DELETE /roles/{uuid}/policies/{uuid}` (only when a link was removed) | `service_role_policy.go` |
 
 All are emitted **inside** the mutating DB transaction so the change and its notification commit atomically. Definitions: `internal/event/constants.go`.
+
+In ecosystem mode (`CONTROL_PLANE_ENABLED=true` with `RABBITMQ_URL`), these and the other decision inputs (role, permission, API, service and user-role changes) form the **platform feed**: published to the broker for every tenant, whatever the tenant's own routes or switches (IAM-032, `internal/event/platform_feed.go`, contract in [`docs/integration/core.md`](../integration/core.md) §6).
 
 ### RBAC token invalidation
 

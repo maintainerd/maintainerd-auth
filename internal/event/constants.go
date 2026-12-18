@@ -36,6 +36,8 @@ const (
 	EventTypePolicyDeleted            = "policy.deleted"
 	EventTypeIAMServicePolicyAssigned = "iam.service.policy.assigned"
 	EventTypeIAMServicePolicyRemoved  = "iam.service.policy.removed"
+	EventTypeIAMRolePolicyAttached    = "iam.role.policy.attached"
+	EventTypeIAMRolePolicyDetached    = "iam.role.policy.detached"
 
 	// Group 3 — Tenant / organization
 	EventTypeTenantCreated              = "tenant.created"
@@ -93,6 +95,8 @@ func AllEventTypes() []EventTypeSpec {
 		{Key: EventTypePolicyDeleted, Category: CategoryIAM, Description: "Policy deleted", Version: 1},
 		{Key: EventTypeIAMServicePolicyAssigned, Category: CategoryIAM, Description: "Service-policy link assigned", Version: 1},
 		{Key: EventTypeIAMServicePolicyRemoved, Category: CategoryIAM, Description: "Service-policy link removed", Version: 1},
+		{Key: EventTypeIAMRolePolicyAttached, Category: CategoryIAM, Description: "Policy attached to a role", Version: 1},
+		{Key: EventTypeIAMRolePolicyDetached, Category: CategoryIAM, Description: "Policy detached from a role", Version: 1},
 
 		// Group 3 — Tenant / organization
 		{Key: EventTypeTenantCreated, Category: CategoryTenant, Description: "Tenant created", Version: 1},

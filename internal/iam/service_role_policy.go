@@ -6,6 +6,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/authevent"
+	"github.com/maintainerd/maintainerd-auth/internal/event"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
@@ -33,13 +34,16 @@ func (s *roleService) changeRolePolicy(ctx context.Context, roleUUID, policyUUID
 		return apperror.NewInternal("role policies are not wired", nil)
 	}
 
-	action := "role.detach_policy"
+	action, eventType := "role.detach_policy", event.EventTypeIAMRolePolicyDetached
 	if attach {
-		action = "role.attach_policy"
+		action, eventType = "role.attach_policy", event.EventTypeIAMRolePolicyAttached
 	}
 	var roleName string
+	var roleRef uuid.UUID
+	var changed bool
 	// change attaches or detaches; an idempotent no-op is still audited.
 	change := func(txCtx context.Context) error {
+		changed = false
 		role, err := s.roleRepo.FindByUUID(txCtx, roleUUID)
 		if err != nil {
 			return err
@@ -50,7 +54,7 @@ func (s *roleService) changeRolePolicy(ctx context.Context, roleUUID, policyUUID
 		if role.IsSystem {
 			return apperror.NewValidation("system role is not allowed to be updated")
 		}
-		roleName = role.Name
+		roleName, roleRef = role.Name, role.RoleUUID
 		policy, err := s.policyRepo.FindByUUIDAndTenantID(txCtx, policyUUID, tenantID)
 		if err != nil {
 			return err
@@ -66,6 +70,7 @@ func (s *roleService) changeRolePolicy(ctx context.Context, roleUUID, policyUUID
 			if existing == nil {
 				return nil
 			}
+			changed = true
 			return s.rolePolicyRepo.DeleteByRoleAndPolicy(txCtx, role.RoleID, policy.PolicyID)
 		}
 		if existing != nil {
@@ -74,12 +79,21 @@ func (s *roleService) changeRolePolicy(ctx context.Context, roleUUID, policyUUID
 		if err := assertPolicyWithinActorAuthority(ctx, s.actors, actorUserID, tenantID, policy.Document); err != nil {
 			return err
 		}
+		changed = true
 		_, err = s.rolePolicyRepo.Create(txCtx, &RolePolicy{RoleID: role.RoleID, PolicyID: policy.PolicyID})
 		return err
 	}
 	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
 		if err := change(txCtx); err != nil {
 			return err
+		}
+		// Emitted in the transaction, so the event exists exactly when the change
+		// commits: every holder's decisions changed, and caches must hear it (IAM-032).
+		if changed && s.eventService != nil {
+			if _, err := s.eventService.Emit(txCtx, event.NewIntegrationEvent(eventType, 1, tenantID).
+				SetActor(&actorUserID).SetSubject(&roleRef, "role")); err != nil {
+				return err
+			}
 		}
 		s.recordRole(txCtx, tenantID, action, roleUUID, auditlog.Change{After: map[string]any{"role_id": roleUUID.String(), "policy_id": policyUUID.String()}})
 		return nil
@@ -90,6 +104,14 @@ func (s *roleService) changeRolePolicy(ctx context.Context, roleUUID, policyUUID
 		return err
 	}
 
+	s.logRolePolicyChange(ctx, tenantID, actorUserID, attach, roleName)
+	s.authzInvalidator.InvalidatePolicySets(ctx)
+	span.SetStatus(codes.Ok, "")
+	return nil
+}
+
+// logRolePolicyChange writes the auth-event line for a committed attach or detach.
+func (s *roleService) logRolePolicyChange(ctx context.Context, tenantID, actorUserID int64, attach bool, roleName string) {
 	verb := "Policy detached from role"
 	if attach {
 		verb = "Policy attached to role"
@@ -105,9 +127,6 @@ func (s *roleService) changeRolePolicy(ctx context.Context, roleUUID, policyUUID
 		Result:      authevent.AuthEventResultSuccess,
 		Description: ptr.Ptr(verb + ": " + roleName),
 	})
-	s.authzInvalidator.InvalidatePolicySets(ctx)
-	span.SetStatus(codes.Ok, "")
-	return nil
 }
 
 // ListPolicies lists the policies attached to a role. The role must belong to

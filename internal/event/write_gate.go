@@ -33,6 +33,8 @@ type WriteGate struct {
 	rdb *redis.Client
 
 	ttlOnly bool
+
+	platformFeed PlatformFeed
 }
 
 // ListenerChecker checks whether a tenant has any active listener (webhook or broker).
@@ -116,6 +118,12 @@ func (wg *WriteGate) ShouldEmit(ctx context.Context, eventType string, tenantID 
 	ctx = database.WithoutTx(ctx)
 	if wg.needsRefresh() {
 		wg.refreshActiveTypes(ctx)
+	}
+	// The operator's global switch still applies to the feed; a tenant's do not.
+	if wg.platformFeed.Carries(eventType) {
+		wg.mu.RLock()
+		defer wg.mu.RUnlock()
+		return wg.activeTypes[eventType]
 	}
 
 	wg.ensureTenantState(ctx, tenantID)
@@ -218,6 +226,14 @@ func (wg *WriteGate) resetTenantState() {
 	wg.tenantDisabledKeys = make(map[int64]map[string]bool)
 	wg.tenantHasListener = make(map[int64]bool)
 	wg.mu.Unlock()
+}
+
+// WithPlatformFeed makes every type the feed carries pass the per-tenant
+// checks, so the broker gets it for every tenant (IAM-032). Call it once,
+// before Run.
+func (wg *WriteGate) WithPlatformFeed(feed PlatformFeed) *WriteGate {
+	wg.platformFeed = feed
+	return wg
 }
 
 // InvalidateTenant removes cached state for a specific tenant.

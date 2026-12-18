@@ -17,18 +17,23 @@ func DeliveryBody(ctx context.Context, outbox *Outbox, publicIDs PublicIDResolve
 
 // NewBrokerDeliverFn builds the relay's broker (RabbitMQ) delivery arm. It only
 // publishes an event when the tenant has an enabled event_route for that type,
-// and no-ops when the publisher is disabled (no AMQP config) — so the broker
-// channel is structurally complete and activates once an AMQP publishFunc is
-// injected into the RabbitMQPublisher.
+// or when the platform feed carries the type (IAM-032), and no-ops when the
+// publisher is disabled (no AMQP config) — so the broker channel is
+// structurally complete and activates once an AMQP publishFunc is injected
+// into the RabbitMQPublisher.
 func NewBrokerDeliverFn(
 	publisher *RabbitMQPublisher,
 	eventTypeRepo EventTypeRepository,
 	eventRouteRepo EventRouteRepository,
 	publicIDs PublicIDResolver,
+	feed PlatformFeed,
 ) func(ctx context.Context, outbox *Outbox) error {
 	return func(ctx context.Context, outbox *Outbox) error {
 		if !publisher.IsEnabled() {
 			return nil
+		}
+		if feed.Carries(outbox.EventType) {
+			return publishBody(ctx, publisher, outbox, publicIDs)
 		}
 		et, err := eventTypeRepo.FindByKeyAndTenantID(ctx, outbox.EventType, outbox.TenantID)
 		if err != nil {
@@ -44,10 +49,14 @@ func NewBrokerDeliverFn(
 		if route == nil || !route.Enabled {
 			return nil // no enabled broker route for this tenant + event type
 		}
-		payload, err := DeliveryBody(ctx, outbox, publicIDs)
-		if err != nil {
-			return err
-		}
-		return publisher.Publish(ctx, outbox, payload)
+		return publishBody(ctx, publisher, outbox, publicIDs)
 	}
+}
+
+func publishBody(ctx context.Context, publisher *RabbitMQPublisher, outbox *Outbox, publicIDs PublicIDResolver) error {
+	payload, err := DeliveryBody(ctx, outbox, publicIDs)
+	if err != nil {
+		return err
+	}
+	return publisher.Publish(ctx, outbox, payload)
 }

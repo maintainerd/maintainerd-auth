@@ -26,6 +26,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   anything: a changed checksum, a missing one, or a version the build does not know stops
   startup with the migration named. `MIGRATIONS_VALIDATE` (`strict` by default, or the
   dangerous `warn`) controls it.
+- **`AuthorizationService.GetMyPolicyBundle` (IAM-031).** The calling service's policy
+  bundle on the runtime gRPC surface, so an instance with `GRPC_ENABLED` and no control
+  plane serves local evaluation next to the PDP.
+
+### Deprecated
+- **`ServiceService.GetMyPolicyBundle` (IAM-031).** Use
+  `AuthorizationService.GetMyPolicyBundle`; the answer is the same. The old RPC is served
+  only with the control plane and is removed in the release after v0.2.0.
 
 ## [0.1.0] — pre-release (moving until public launch)
 

@@ -121,6 +121,7 @@ func TestGRPCServicePermissions_VerificationReadsStayServiceAccountOnly(t *testi
 		"introspect":        grpcMethod(authv1.OAuthIntrospectionService_ServiceDesc.ServiceName, "Introspect"),
 		"defaultTenant":     grpcMethod(authv1.TenantService_ServiceDesc.ServiceName, "GetDefaultTenant"),
 		"getMyPolicyBundle": grpcMethod(authv1.ServiceService_ServiceDesc.ServiceName, "GetMyPolicyBundle"),
+		"runtimeBundle":     grpcMethod(authv1.AuthorizationService_ServiceDesc.ServiceName, "GetMyPolicyBundle"),
 	} {
 		t.Run(name, func(t *testing.T) {
 			permission, protected := grpcServicePermissions[method]

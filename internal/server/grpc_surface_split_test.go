@@ -2,15 +2,25 @@ package server
 
 import (
 	"context"
+	"fmt"
+	"net"
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	authv1 "github.com/maintainerd/maintainerd-auth/api/gen/maintainerd/auth/v1"
+	"github.com/maintainerd/maintainerd-auth/internal/iam"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
+	"google.golang.org/grpc/test/bufconn"
 )
 
 // gRPC carries two unrelated surfaces over one socket: the authorization PDP,
@@ -112,5 +122,110 @@ func TestGRPCSurfaceSplit(t *testing.T) {
 		runtime := len(grpcServices(&Application{}))
 		assert.Equal(t, len(all)-len(grpcAdministrativeServices), runtime,
 			"a service added to neither group silently becomes runtime-visible")
+	})
+}
+
+// bundleAuthz answers each tenant's "billing" service with its own bundle and
+// records whom it was asked about.
+type bundleAuthz struct {
+	mockGRPCAuthz
+	asked *[]iam.ServiceIdentity
+}
+
+func (b bundleAuthz) PolicyBundle(_ context.Context, id iam.ServiceIdentity) (*iam.PolicyBundle, string, error) {
+	*b.asked = append(*b.asked, id)
+	// The real service's tenant guard (TestServiceAuthorizationService_PolicyBundle_RequiresATenant).
+	if id.TenantID <= 0 {
+		return nil, "", apperror.NewForbidden("this token is not bound to a tenant")
+	}
+	version := fmt.Sprintf("v-tenant-%d", id.TenantID)
+	return &iam.PolicyBundle{Service: id.ServiceName, Version: version, GeneratedAt: time.Unix(0, 0)}, `"` + version + `"`, nil
+}
+
+// IAM-031: a runtime-only instance (GRPC_ENABLED, control plane off) serves the
+// policy bundle next to the PDP, on AuthorizationService. The deprecated
+// ServiceService twin stays control-plane only.
+func TestGRPCSurfaceSplit_RuntimeOnlyServesThePolicyBundle(t *testing.T) {
+	withControlPlaneConfig(t, false, config.InstanceRoleSystem)
+	config.GRPCEnabled = true
+	initServerTestJWTKeys(t)
+	tenants := rateTenants{a: uuid.New(), b: uuid.New()}
+	var asked []iam.ServiceIdentity
+	app := &Application{AuthorizationService: bundleAuthz{asked: &asked}, TenantRefs: tenants}
+
+	lis := bufconn.Listen(1 << 20)
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- serveGRPC(ctx, app, lis) }()
+	conn, err := grpc.NewClient("passthrough:///bufnet",
+		grpc.WithContextDialer(func(ctx context.Context, _ string) (net.Conn, error) { return lis.DialContext(ctx) }),
+		grpc.WithTransportCredentials(insecure.NewCredentials()))
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		_ = conn.Close()
+		cancel()
+		<-done
+	})
+	authz := authv1.NewAuthorizationServiceClient(conn)
+
+	call := func(t *testing.T, subject string, opts *jwt.AccessTokenOptions) context.Context {
+		t.Helper()
+		token, err := jwt.GenerateAccessTokenWithOptions(subject, "", "https://auth.example.com", "billing-client", "billing-client", "provider-1", opts)
+		require.NoError(t, err)
+		callCtx, callCancel := context.WithTimeout(context.Background(), 5*time.Second)
+		t.Cleanup(callCancel)
+		return metadata.NewOutgoingContext(callCtx, metadata.Pairs("authorization", "Bearer "+token))
+	}
+	service := func(tenant uuid.UUID) *jwt.AccessTokenOptions {
+		return &jwt.AccessTokenOptions{Service: "billing", SubjectType: "service", ExtraClaims: map[string]any{"tenant_id": tenant.String()}}
+	}
+
+	t.Run("a service token gets its own bundle", func(t *testing.T) {
+		asked = nil
+		resp, err := authz.GetMyPolicyBundle(call(t, "billing-client", service(tenants.a)), &authv1.AuthorizationServiceGetMyPolicyBundleRequest{})
+		require.NoError(t, err)
+		assert.Equal(t, "billing", resp.GetBundle().GetService())
+		assert.Equal(t, `"v-tenant-1"`, resp.GetEtag())
+		assert.False(t, resp.GetNotModified())
+		assert.Equal(t, []iam.ServiceIdentity{{ServiceName: "billing", ClientID: "billing-client", TenantID: 1}}, asked)
+	})
+
+	t.Run("a matching etag answers not_modified with no bundle", func(t *testing.T) {
+		resp, err := authz.GetMyPolicyBundle(call(t, "billing-client", service(tenants.a)), &authv1.AuthorizationServiceGetMyPolicyBundleRequest{IfNoneMatch: `"v-tenant-1"`})
+		require.NoError(t, err)
+		assert.True(t, resp.GetNotModified())
+		assert.Nil(t, resp.GetBundle())
+	})
+
+	t.Run("another tenant's service of the same name gets its own tenant's bundle", func(t *testing.T) {
+		asked = nil
+		resp, err := authz.GetMyPolicyBundle(call(t, "billing-client", service(tenants.b)), &authv1.AuthorizationServiceGetMyPolicyBundleRequest{IfNoneMatch: `"v-tenant-1"`})
+		require.NoError(t, err)
+		assert.False(t, resp.GetNotModified(), "tenant a's etag does not match tenant b's bundle")
+		assert.Equal(t, `"v-tenant-2"`, resp.GetEtag())
+		require.Len(t, asked, 1)
+		assert.Equal(t, int64(2), asked[0].TenantID)
+	})
+
+	t.Run("denied: no token, a user token, a tenant this instance does not know", func(t *testing.T) {
+		_, err := authz.GetMyPolicyBundle(context.Background(), &authv1.AuthorizationServiceGetMyPolicyBundleRequest{})
+		assert.Equal(t, codes.Unauthenticated, status.Code(err))
+
+		_, err = authz.GetMyPolicyBundle(call(t, "user-1", nil), &authv1.AuthorizationServiceGetMyPolicyBundleRequest{})
+		assert.Equal(t, codes.PermissionDenied, status.Code(err))
+
+		asked = nil
+		_, err = authz.GetMyPolicyBundle(call(t, "billing-client", service(uuid.New())), &authv1.AuthorizationServiceGetMyPolicyBundleRequest{})
+		assert.Equal(t, codes.PermissionDenied, status.Code(err))
+		require.Len(t, asked, 1)
+		assert.Zero(t, asked[0].TenantID, "an unresolvable tenant is never mapped onto a known one")
+	})
+
+	t.Run("the deprecated ServiceService twin and its destructive neighbours are not served", func(t *testing.T) {
+		services := authv1.NewServiceServiceClient(conn)
+		_, err := services.GetMyPolicyBundle(call(t, "billing-client", service(tenants.a)), &authv1.GetMyPolicyBundleRequest{})
+		assert.Equal(t, codes.Unimplemented, status.Code(err))
+		_, err = services.DeleteService(call(t, "billing-client", service(tenants.a)), &authv1.DeleteServiceRequest{})
+		assert.Equal(t, codes.Unimplemented, status.Code(err))
 	})
 }

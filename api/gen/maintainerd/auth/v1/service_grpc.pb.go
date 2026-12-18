@@ -34,6 +34,10 @@ const (
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 type ServiceServiceClient interface {
+	// Deprecated: Do not use.
+	// Deprecated: use AuthorizationService.GetMyPolicyBundle, which is also
+	// served on a runtime-only instance (IAM-031). Kept for one release; this
+	// one is answered only when the control plane is on.
 	GetMyPolicyBundle(ctx context.Context, in *GetMyPolicyBundleRequest, opts ...grpc.CallOption) (*GetMyPolicyBundleResponse, error)
 	ListServices(ctx context.Context, in *ListServicesRequest, opts ...grpc.CallOption) (*ListServicesResponse, error)
 	GetService(ctx context.Context, in *GetServiceRequest, opts ...grpc.CallOption) (*GetServiceResponse, error)
@@ -53,6 +57,7 @@ func NewServiceServiceClient(cc grpc.ClientConnInterface) ServiceServiceClient {
 	return &serviceServiceClient{cc}
 }
 
+// Deprecated: Do not use.
 func (c *serviceServiceClient) GetMyPolicyBundle(ctx context.Context, in *GetMyPolicyBundleRequest, opts ...grpc.CallOption) (*GetMyPolicyBundleResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(GetMyPolicyBundleResponse)
@@ -147,6 +152,10 @@ func (c *serviceServiceClient) RemoveServicePolicy(ctx context.Context, in *Remo
 // All implementations must embed UnimplementedServiceServiceServer
 // for forward compatibility.
 type ServiceServiceServer interface {
+	// Deprecated: Do not use.
+	// Deprecated: use AuthorizationService.GetMyPolicyBundle, which is also
+	// served on a runtime-only instance (IAM-031). Kept for one release; this
+	// one is answered only when the control plane is on.
 	GetMyPolicyBundle(context.Context, *GetMyPolicyBundleRequest) (*GetMyPolicyBundleResponse, error)
 	ListServices(context.Context, *ListServicesRequest) (*ListServicesResponse, error)
 	GetService(context.Context, *GetServiceRequest) (*GetServiceResponse, error)

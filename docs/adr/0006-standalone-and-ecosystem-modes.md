@@ -165,7 +165,7 @@ denied. `allowed_actions` still grants its actions on `*`, for compatibility.
 | Wire an app's roles | `RoleService.CreateRole`, `UpdateRole`, `AddRolePermissions` | `role:create`, `role:update`, `role:permission:create` | `mrn:auth:<slug>::permission/<app-prefix>:*` (the permission boundary, IAM-013) | Control client |
 | Change or retire what core provisioned | `UpdateService`, `UpdateAPI`, `UpdatePermission`, `UpdatePolicy`, their `Set*Status`, `UpdateClient`, `UpdateWorkloadIdentityFederation`; `Delete*`, `RemoveServicePolicy` | the matching `:update` (default grant); `:delete`, `service:policy:remove` (owner grants explicitly) | `mrn:auth:<root-slug>::*`; `is_system` records refused | Control client, no step-up (ECO-036). A delegated token still steps up |
 | Check a permission (PDP) | `AuthorizationService.Authorize` | none for itself; `policy:decision:query` to ask about another principal | `mrn:auth:<slug>::service/<name>` or `::user/<uuid>` | Control client or any service client |
-| Fetch its own policy bundle | `ServiceService.GetMyPolicyBundle` | none | — | Any service client |
+| Fetch its own policy bundle | `AuthorizationService.GetMyPolicyBundle` (`ServiceService.GetMyPolicyBundle` is its deprecated, control-plane-only twin, IAM-031) | none | — | Any service client |
 | Introspect a token | `OAuthIntrospectionService.Introspect` | none | — | Any service client |
 
 **Denied by default and never in core's grant:** `user:*` and

@@ -33,6 +33,7 @@ const (
 	rateOpenMethod    = "/test.Service/RateOpen"
 	rateDeleteMethod  = "/test.Service/RateDelete"
 	rateAuthorizeCall = "/maintainerd.auth.v1.AuthorizationService/Authorize"
+	rateRuntimeBundle = "/maintainerd.auth.v1.AuthorizationService/GetMyPolicyBundle"
 )
 
 // rateTenants are two tenants that each own a service named "core".
@@ -169,6 +170,18 @@ func TestGRPCRateLimit_PDPBudget(t *testing.T) {
 		require.NoError(t, f.call(core, l, rateAuthorizeCall))
 		require.NoError(t, f.call(core, l, rateOpenMethod))
 		assertThrottled(t, f.call(core, l, rateAuthorizeCall))
+	})
+	// IAM-031: the bundle's runtime home is charged to the same decision budget.
+	t.Run("the runtime bundle RPC shares the decision budget", func(t *testing.T) {
+		f := newRateFixture(t)
+		l := f.replica(5, 2)
+		core := f.coreCall(t, f.tenants.a)
+
+		require.NoError(t, f.call(core, l, rateAuthorizeCall))
+		require.NoError(t, f.call(core, l, rateRuntimeBundle), "the call AT the limit is served")
+		assertThrottled(t, f.call(core, l, rateRuntimeBundle))
+		assertThrottled(t, f.call(core, l, rateAuthorizeCall))
+		require.NoError(t, f.call(core, l, rateOpenMethod), "orchestration keeps its own budget")
 	})
 	t.Run("REST and gRPC decisions share the budget", func(t *testing.T) {
 		f := newRateFixture(t)

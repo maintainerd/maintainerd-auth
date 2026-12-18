@@ -90,6 +90,8 @@ Unary interceptor chain (`grpc_interceptors.go`): **recovery → logging → tim
 | `ClientService` | Control plane (system-only) | `client` |
 | `WorkloadIdentityFederationService` | Control plane (system-only) | `federation` |
 
+A service fetches its own policy bundle with `AuthorizationService.GetMyPolicyBundle`, a runtime method served whenever gRPC is (IAM-031). `ServiceService.GetMyPolicyBundle` is its deprecated twin, kept one release and served only with the control plane.
+
 `ServiceService.GetMyPolicyBundle` and `TenantService.GetDefaultTenant` are **peer-service** methods (`grpcPeerServiceMethods`, `grpc_permissions.go`): read-only, service-account-authenticated (permission `""`), and exempt from the system-instance restriction so ordinary instances can still call them.
 
 > **Drift corrected:** earlier documentation listed ~12 additional gRPC services (auth events, branding, email/SMS config + templates, identity providers, invites, IP restriction rules, registration flows, security settings, webhook endpoints, login templates). Those service blocks were **removed from the protos** — the `.proto` files retain only messages, `grep '^service' proto/maintainerd/auth/v1/*.proto` shows zero service declarations for them — so they are **REST/console-only** and no longer part of the gRPC surface (`grpc.go`; `grpc_permissions.go`). Port is **`:50051`**, not `9090`.

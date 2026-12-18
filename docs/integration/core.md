@@ -336,11 +336,15 @@ body, and `GET /api/v1/services/me/policy-bundle` (ETag, `If-None-Match`,
 the gRPC decision point (section 9): past it, `429` with `Retry-After`.
 
 To evaluate locally, fetch the policy bundle
-(`ServiceService/GetMyPolicyBundle{if_none_match}` → `{bundle, etag,
-not_modified}`). Refresh it on `iam.policy.updated`,
-`iam.service.policy.assigned` and `iam.service.policy.removed` events, or every
-30 s. On a runtime-only instance (`GRPC_ENABLED` without the control plane) the
-gRPC bundle RPC is not served **(gap)** IAM-031. Webhook subscriptions are
+(`AuthorizationService/GetMyPolicyBundle{if_none_match}` → `{bundle, etag,
+not_modified}`). It is the calling service's own bundle: the service and its
+tenant come from the token, and the request names neither. It is served
+wherever `Authorize` is, a runtime-only instance (`GRPC_ENABLED` without the
+control plane) included (IAM-031). `ServiceService/GetMyPolicyBundle` is the
+deprecated twin: same answer, served only with the control plane, removed in
+the release after the one that adds its replacement. Refresh the bundle on
+`iam.policy.updated`, `iam.service.policy.assigned` and
+`iam.service.policy.removed` events, or every 30 s. Webhook subscriptions are
 REST-only, and role-policy changes emit no event **(gap)** IAM-032.
 
 ## 7. Errors
@@ -409,6 +413,7 @@ Every step converges (ECO-037, Google AIP-155):
   replica (IAM-030). If Redis fails, each replica falls back to its own
   in-memory window of the same size; it never stops serving.
 - The decision point (`AuthorizationService/Authorize`,
+  `AuthorizationService/GetMyPolicyBundle`, the deprecated
   `ServiceService/GetMyPolicyBundle`, `OAuthIntrospectionService/Introspect`,
   and the REST `POST /api/v1/authorize` and
   `GET /api/v1/services/me/policy-bundle`) is charged to that same budget,
@@ -475,7 +480,7 @@ interceptor to this table, and `TestCoreContract_UseCases` in
 |---|---|
 | Bootstrap token | `SetupService/GetSetupStatus`, `SetupService/CreateTenant`, `SetupService/RegisterControlService`, `SetupService/EnsureResourceAPI`, `SetupService/EnsureControlClient`, `SetupService/EnsureRole`, `SetupService/EnsureConsoleClient`, `SetupService/CreateAdmin`, `SetupService/CompleteSetup` |
 | Control token | `TenantService/CreateTenant`, `TenantService/GetTenant`, `TenantService/ListTenants`, `TenantService/SetTenantBillingStatus`, `TenantService/InviteTenantOwner`, `TenantSettingService/GetRateLimitConfig`, `TenantSettingService/UpdateRateLimitConfig`, `TenantSettingService/GetMaintenanceConfig`, `TenantSettingService/UpdateMaintenanceConfig`, `ServiceService/CreateService`, `ServiceService/AssignServicePolicy`, `ServiceService/ListServices`, `ServiceService/GetService`, `APIService/CreateAPI`, `APIService/ListAPIs`, `APIService/GetAPI`, `PermissionService/CreatePermission`, `PermissionService/ListPermissions`, `PermissionService/GetPermission`, `PolicyService/CreatePolicy`, `PolicyService/ListPolicies`, `PolicyService/GetPolicy`, `PolicyService/ListPolicyServices`, `ClientService/CreateClient`, `ClientService/AddClientAPIs`, `ClientService/AddClientAPIPermissions`, `ClientService/ListClients`, `ClientService/GetClient`, `ClientService/ListClientAPIs`, `ClientService/ListClientAPIPermissions`, `WorkloadIdentityFederationService/CreateWorkloadIdentityFederation`, `WorkloadIdentityFederationService/ListWorkloadIdentityFederations`, `WorkloadIdentityFederationService/GetWorkloadIdentityFederation`, `RoleService/CreateRole`, `RoleService/UpdateRole`, `RoleService/AddRolePermissions`, `RoleService/ListRoles`, `RoleService/GetRole`, `RoleService/ListRolePermissions`, `ServiceService/UpdateService`, `ServiceService/SetServiceStatus`, `APIService/UpdateAPI`, `APIService/SetAPIStatus`, `PermissionService/UpdatePermission`, `PermissionService/SetPermissionStatus`, `PolicyService/UpdatePolicy`, `PolicyService/SetPolicyStatus`, `ClientService/UpdateClient`, `ClientService/SetClientStatus`, `WorkloadIdentityFederationService/UpdateWorkloadIdentityFederation` |
-| Any service token | `AuthorizationService/Authorize`, `ServiceService/GetMyPolicyBundle`, `OAuthIntrospectionService/Introspect`, `TenantService/GetDefaultTenant` |
+| Any service token | `AuthorizationService/Authorize`, `AuthorizationService/GetMyPolicyBundle`, `ServiceService/GetMyPolicyBundle` (deprecated, IAM-031), `OAuthIntrospectionService/Introspect`, `TenantService/GetDefaultTenant` |
 | Delegated operator with step-up | `TenantService/SetTenantStatus`, `TenantService/DeleteTenant`, `TenantService/AddTenantMember`, `TenantService/UpdateTenantMemberRole`, `TenantService/RemoveTenantMember`, `TenantSettingService/UpdateAuditConfig` |
 | Refused to the control token (destruction; ECO-036 keeps it human-only) | `APIService/DeleteAPI`, `PolicyService/DeletePolicy`, `PermissionService/DeletePermission`, `ServiceService/DeleteService`, `ServiceService/RemoveServicePolicy` |
 | Reached by the grant but on no use case (may only shrink) | `TenantService/ListTenantMembers` (through `tenant:read`), `TenantSettingService/GetAuditConfig` (through `tenant-setting:read`) |

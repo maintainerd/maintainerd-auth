@@ -166,7 +166,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [02-oauth-oidc-flows](02-oauth-oidc-flows/README.md) | 2 | 7 | 15 | 10 | 34 | 32/34 | 6 |
 | [03-authn-mfa-sessions](03-authn-mfa-sessions/README.md) | 1 | 5 | 12 | 3 | 21 | 21/21 | 1 |
 | [04-tenancy-clients-setup](04-tenancy-clients-setup/README.md) | 0 | 5 | 13 | 8 | 26 | 26/26 | 0 |
-| [05-iam-pdp-grpc-federation](05-iam-pdp-grpc-federation/README.md) | 1 | 9 | 17 | 7 | 34 | 30/34 | 0 |
+| [05-iam-pdp-grpc-federation](05-iam-pdp-grpc-federation/README.md) | 1 | 9 | 17 | 7 | 34 | 31/34 | 0 |
 | [06-idp-users-privacy](06-idp-users-privacy/README.md) | 1 | 5 | 16 | 7 | 29 | 29/29 | 8 |
 | [07-platform-infra](07-platform-infra/README.md) | 0 | 3 | 19 | 16 | 38 | 36/38 | 2 |
 | [08-ecosystem-sdk-integration](08-ecosystem-sdk-integration/README.md) | 0 | 7 | 20 | 8 | 35 | 23/35 | 5 |
@@ -176,7 +176,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 5 | 7 | 7/7 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 12 | 7 | 22 | 22/22 | 0 |
 | [14-frontend](14-frontend/README.md) | 0 | 7 | 37 | 18 | 62 | 54/62 | 0 |
-| **Total** | **16** | **81** | **200** | **104** | **401** | **342/401** | **27** |
+| **Total** | **16** | **81** | **200** | **104** | **401** | **343/401** | **27** |
 
 ### All tickets (most severe first)
 
@@ -535,7 +535,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [IAM-024](05-iam-pdp-grpc-federation/IAM-024-grpc-rate-limiter-hygiene.md) | 05-iam-pdp-grpc-federation | ⚪ Low | Best practice | The gRPC rate limiter is per-process, never evicts entries, and does not throttle failed authentication | Confirmed |
 | ✅ Done | [IAM-026](05-iam-pdp-grpc-federation/IAM-026-role-and-permission-status-rule-copied-into-oauth-adapter.md) | 05-iam-pdp-grpc-federation | ⚪ Low | Tech debt | The "does this role/permission status still grant?" rule now exists twice (request auth context and OAuth user mapping) | Confirmed |
 | ✅ Done | [IAM-027](05-iam-pdp-grpc-federation/IAM-027-webhook-endpoint-redirect-not-step-up-gated.md) | 05-iam-pdp-grpc-federation | ⚪ Low | Security | Creating a webhook endpoint or changing its URL/subscriptions is not step-up gated, while comparable client edits are | Likely |
-| ⬜ Todo | [IAM-031](05-iam-pdp-grpc-federation/IAM-031-policy-bundle-not-served-on-runtime-only-grpc.md) | 05-iam-pdp-grpc-federation | ⚪ Low | Bug | GetMyPolicyBundle is registered only when the control plane is on, so a runtime-only gRPC instance offers the PDP but not the bundle for local evaluation | Confirmed |
+| ✅ Done | [IAM-031](05-iam-pdp-grpc-federation/IAM-031-policy-bundle-not-served-on-runtime-only-grpc.md) | 05-iam-pdp-grpc-federation | ⚪ Low | Bug | GetMyPolicyBundle is registered only when the control plane is on, so a runtime-only gRPC instance offers the PDP but not the bundle for local evaluation | Confirmed |
 | ⬜ Todo | [IAM-034](05-iam-pdp-grpc-federation/IAM-034-authorize-decodes-the-whole-policy-set-on-every-call.md) | 05-iam-pdp-grpc-federation | ⚪ Low | Performance | Each Authorize call fetches and JSON-decodes the whole cached policy set from Redis (~5 ms for 1,000 statements) | Likely |
 | ✅ Done | [IDP-027](06-idp-users-privacy/IDP-027-saml-single-use-guards-are-not-atomic.md) | 06-idp-users-privacy | ⚪ Low | Bug | SAML single-use guards (RelayState nonce, IdP LogoutRequest ID, exchange code) are check-then-set, so concurrent replays both succeed | Confirmed |
 | ✅ Done | [IDP-028](06-idp-users-privacy/IDP-028-saml-logout-hint-not-bound-to-client-or-tenant.md) | 06-idp-users-privacy | ⚪ Low | Security | SAML SP-initiated logout accepts an `id_token_hint` issued to any client (and any tenant) and then revokes *all* of the subject's sessions | Confirmed |

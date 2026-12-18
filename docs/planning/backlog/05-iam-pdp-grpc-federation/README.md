@@ -46,7 +46,7 @@ Against the owner's expectation:
 | ✅ Done | [IAM-024](IAM-024-grpc-rate-limiter-hygiene.md) | ⚪ Low | Best practice | The gRPC rate limiter is per-process, never evicts entries, and does not throttle failed authentication | Confirmed |
 | ✅ Done | [IAM-026](IAM-026-role-and-permission-status-rule-copied-into-oauth-adapter.md) | ⚪ Low | Tech debt | The "does this role/permission status still grant?" rule now exists twice (request auth context and OAuth user mapping) | Confirmed |
 | ✅ Done | [IAM-027](IAM-027-webhook-endpoint-redirect-not-step-up-gated.md) | ⚪ Low | Security | Creating a webhook endpoint or changing its URL/subscriptions is not step-up gated, while comparable client edits are | Likely |
-| ⬜ Todo | [IAM-031](IAM-031-policy-bundle-not-served-on-runtime-only-grpc.md) | ⚪ Low | Bug | GetMyPolicyBundle is registered only when the control plane is on, so a runtime-only gRPC instance offers the PDP but not the bundle for local evaluation | Confirmed |
+| ✅ Done | [IAM-031](IAM-031-policy-bundle-not-served-on-runtime-only-grpc.md) | ⚪ Low | Bug | GetMyPolicyBundle is registered only when the control plane is on, so a runtime-only gRPC instance offers the PDP but not the bundle for local evaluation | Confirmed |
 | ⬜ Todo | [IAM-034](IAM-034-authorize-decodes-the-whole-policy-set-on-every-call.md) | ⚪ Low | Performance | Each Authorize call fetches and JSON-decodes the whole cached policy set from Redis (~5 ms for 1,000 statements) | Likely |
 <!-- index:end -->
 

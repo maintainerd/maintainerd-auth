@@ -223,7 +223,9 @@ func TestGRPCSurfaceSplit_RuntimeOnlyServesThePolicyBundle(t *testing.T) {
 
 	t.Run("the deprecated ServiceService twin and its destructive neighbours are not served", func(t *testing.T) {
 		services := authv1.NewServiceServiceClient(conn)
-		_, err := services.GetMyPolicyBundle(call(t, "billing-client", service(tenants.a)), &authv1.GetMyPolicyBundleRequest{}) //nolint:staticcheck // SA1019: the deprecated twin is what this asserts is withheld
+		// golangci-lint reads nolint, the standalone staticcheck step reads lint:ignore.
+		//lint:ignore SA1019 the deprecated twin is what this asserts is withheld
+		_, err := services.GetMyPolicyBundle(call(t, "billing-client", service(tenants.a)), &authv1.GetMyPolicyBundleRequest{}) //nolint:staticcheck // SA1019, as above
 		assert.Equal(t, codes.Unimplemented, status.Code(err))
 		_, err = services.DeleteService(call(t, "billing-client", service(tenants.a)), &authv1.DeleteServiceRequest{})
 		assert.Equal(t, codes.Unimplemented, status.Code(err))

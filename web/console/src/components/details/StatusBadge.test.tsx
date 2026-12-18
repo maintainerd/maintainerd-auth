@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest"
-import { render, screen } from "@testing-library/react"
+import { render, renderHook, screen } from "@testing-library/react"
 import { StatusBadge } from "./StatusBadge"
+import { useStatusLabel } from "@/components/badges"
 
 describe("StatusBadge", () => {
   // Each case maps a status to the dot colour class it should resolve to.
@@ -44,5 +45,14 @@ describe("StatusBadge", () => {
     const { container } = render(<StatusBadge status="ACTIVE" className="custom-class" />)
     expect(container.querySelector(".bg-success")).toBeInTheDocument()
     expect(screen.getByText("Active")).toHaveClass("custom-class")
+  })
+
+  // The Users filter groups list the label function in their memo deps; a new
+  // function per render rebuilt them and re-ran the table's URL sync.
+  it("keeps the same label function across renders", () => {
+    const { result, rerender } = renderHook(() => useStatusLabel())
+    const first = result.current
+    rerender()
+    expect(result.current).toBe(first)
   })
 })

@@ -58,10 +58,15 @@ func (s staticServerTenantRef) TenantIDByUUID(_ context.Context, u uuid.UUID) (i
 func TestGRPCLimiter(t *testing.T) {
 	limiter := newGRPCLimiter(2, time.Minute)
 	now := time.Now()
-	assert.True(t, limiter.Allow("svc", now))
-	assert.True(t, limiter.Allow("svc", now.Add(time.Second)))
-	assert.False(t, limiter.Allow("svc", now.Add(2*time.Second)))
-	assert.True(t, limiter.Allow("svc", now.Add(2*time.Minute)))
+	allowed, _ := limiter.takeLocal("svc", 2, now)
+	assert.True(t, allowed)
+	allowed, _ = limiter.takeLocal("svc", 2, now.Add(time.Second))
+	assert.True(t, allowed, "the call AT the limit is served")
+	allowed, retryAfter := limiter.takeLocal("svc", 2, now.Add(2*time.Second))
+	assert.False(t, allowed, "the call over the limit is refused")
+	assert.Equal(t, 58*time.Second, retryAfter, "the backoff is the rest of the window")
+	allowed, _ = limiter.takeLocal("svc", 2, now.Add(2*time.Minute))
+	assert.True(t, allowed)
 }
 
 // IAM-024: buckets from a past window are swept, so the map does not grow
@@ -70,9 +75,9 @@ func TestGRPCLimiter_EvictsStaleBuckets(t *testing.T) {
 	limiter := newGRPCLimiter(2, time.Minute)
 	now := time.Now()
 	for _, k := range []string{"a", "b", "c"} {
-		limiter.Allow(k, now)
+		limiter.takeLocal(k, 2, now)
 	}
-	limiter.Allow("d", now.Add(2*time.Minute))
+	limiter.takeLocal("d", 2, now.Add(2*time.Minute))
 	assert.Len(t, limiter.buckets, 1)
 }
 
@@ -422,9 +427,9 @@ func TestGRPCInterceptors_BasicBranches(t *testing.T) {
 	t.Run("helpers", func(t *testing.T) {
 		assert.Equal(t, []string{"a"}, middleware.StringSliceClaim([]any{"a", 1}))
 		assert.Nil(t, middleware.StringSliceClaim("a"))
-		assert.Equal(t, "sub:subj", grpcPrincipalKey(nilClaims("subj", "", "")))
-		assert.Equal(t, "client:client", grpcPrincipalKey(nilClaims("subj", "", "client")))
-		assert.Equal(t, "svc:svc", grpcPrincipalKey(nilClaims("subj", "svc", "client")))
+		assert.Equal(t, "0:sub:subj", middleware.PrincipalRateKey(nilClaims("subj", "", "")))
+		assert.Equal(t, "0:client:client", middleware.PrincipalRateKey(nilClaims("subj", "", "client")))
+		assert.Equal(t, "0:svc:svc", middleware.PrincipalRateKey(nilClaims("subj", "svc", "client")))
 
 		ctx := metadata.NewIncomingContext(context.Background(), metadata.Pairs("authorization", "Bearer invalid"))
 		_, err := grpcVerifiedCaller(ctx)

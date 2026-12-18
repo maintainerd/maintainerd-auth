@@ -324,7 +324,8 @@ maintainerd.auth.v1.AuthorizationService/Authorize
 REST twin, on the **internal** port: `POST /api/v1/authorize` with the same
 body, and `GET /api/v1/services/me/policy-bundle` (ETag, `If-None-Match`,
 `Cache-Control: max-age=30`). It uses the same token rules
-(`internal/iam/routes.go:250-256`) and is not rate limited **(gap)** IAM-030.
+(`internal/iam/routes.go`, `PDPRoute`) and the same per-principal budget as
+the gRPC decision point (section 9): past it, `429` with `Retry-After`.
 
 To evaluate locally, fetch the policy bundle
 (`ServiceService/GetMyPolicyBundle{if_none_match}` → `{bundle, etag,
@@ -394,17 +395,35 @@ Every step converges (ECO-037, Google AIP-155):
 
 - Exponential backoff with jitter, starting at 200 ms with a 30 s cap, on
   `Unavailable`, `ResourceExhausted` and `Aborted` only. Keep 3 attempts for writes, each with the same `request_id` (section 8).
-- Each principal may make 600 calls per minute **per auth replica**, in a fixed
-  window (`grpc_interceptors.go:35-36`, `:66-110`). Failed authentication is
-  budgeted per peer IP. The limit is not configurable and not shared across
-  replicas **(gap)** IAM-030. Keep core's own client-side limit below it.
-- Messages are limited to 10 MiB (`grpc.go:306-307`). Page every `List*`
-  with its `pagination` field.
-- Keep one long-lived connection per auth endpoint and let the load balancer
-  spread calls. Auth sets no keepalive enforcement policy yet, so grpc-go's
-  default applies: a client that pings more often than every 5 minutes gets
-  `GOAWAY too_many_pings`. Keep client keepalive at 5 minutes or more until
-  IAM-030 sets an explicit policy.
+- Each principal (tenant + service, else client) may make
+  `GRPC_RATE_LIMIT_PER_MINUTE` calls per minute (default 600) in a fixed
+  window. The count lives in Redis, so the budget is shared by every auth
+  replica (IAM-030). If Redis fails, each replica falls back to its own
+  in-memory window of the same size; it never stops serving.
+- The decision point (`AuthorizationService/Authorize`,
+  `ServiceService/GetMyPolicyBundle`, `OAuthIntrospectionService/Introspect`,
+  and the REST `POST /api/v1/authorize` and
+  `GET /api/v1/services/me/policy-bundle`) is charged to that same budget,
+  unless the operator sets `PDP_RATE_LIMIT_PER_MINUTE`, which gives it a
+  budget of its own so a hot PDP path cannot starve orchestration. REST and
+  gRPC decisions share one count, so switching transport buys nothing.
+- Past the budget, gRPC answers `ResourceExhausted` with
+  `google.rpc.RetryInfo.retry_delay` set to the rest of the window; REST
+  answers `429` with `Retry-After`. Failed authentication is budgeted per
+  peer IP, also in Redis. Keep core's own client-side limit below the
+  budget (`internal/server/grpc_interceptors.go`, `grpcLimiter`).
+- Messages are limited to 10 MiB (`grpc.go`, `grpcServerOptions`). Page
+  every `List*` with its `pagination` field.
+- One connection may hold `GRPC_MAX_CONCURRENT_STREAMS` concurrent calls
+  (default 100); grpc-go queues the rest on the client until a slot frees.
+  Keep one long-lived connection per auth endpoint and let the load balancer
+  spread calls; open a second connection only when 100 in flight is not
+  enough.
+- Keepalive (`grpc.go`, `grpcConnectionLimits`): auth closes a connection
+  idle for 5 minutes and recycles every connection after 30 minutes, with
+  1 minute for calls in flight to finish, so reconnect transparently (grpc-go
+  does). Client keepalive pings must be at least 10 s apart, or auth answers
+  `GOAWAY too_many_pings`; pings on an idle connection are allowed.
 
 ## 10. Versioning
 

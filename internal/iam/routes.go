@@ -246,10 +246,12 @@ func ServiceRoute(
 // token, so it must be mounted OUTSIDE the management-client guard that fronts
 // console CRUD (which admits only the auth-console client).
 // tenantStatus refuses a service token whose tenant is suspended or inactive
-// (MTN-003); this route runs no UserContextMiddleware to do it.
-func PDPRoute(r chi.Router, authorizationHandler *AuthorizationHandler, tenantStatus middleware.TenantStatusReader) {
+// (MTN-003); this route runs no UserContextMiddleware to do it. rateLimit is the
+// caller's per-principal budget (IAM-030), last so only an admitted token
+// spends one.
+func PDPRoute(r chi.Router, authorizationHandler *AuthorizationHandler, tenantStatus middleware.TenantStatusReader, rateLimit middleware.Middleware) {
 	r.Group(func(r chi.Router) {
-		r.Use(middleware.JWTAuthMiddleware, requireSelfAudience, middleware.TokenTenantStatusMiddleware(tenantStatus))
+		r.Use(middleware.JWTAuthMiddleware, requireSelfAudience, middleware.TokenTenantStatusMiddleware(tenantStatus), rateLimit)
 		r.Get("/services/me/policy-bundle", authorizationHandler.PolicyBundle)
 		r.Post("/authorize", authorizationHandler.Authorize)
 	})

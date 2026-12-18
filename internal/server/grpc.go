@@ -6,6 +6,7 @@ import (
 	"crypto/x509"
 	"fmt"
 	"log/slog"
+	"math"
 	"net"
 	"os"
 	"sync/atomic"
@@ -28,6 +29,7 @@ import (
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/health"
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
+	"google.golang.org/grpc/keepalive"
 	"google.golang.org/grpc/reflection"
 )
 
@@ -302,8 +304,9 @@ func grpcOverallHealthStatus(ctx context.Context, application *Application) heal
 }
 
 func grpcServerOptions(application *Application) ([]grpc.ServerOption, error) {
-	// One budget per principal across unary and stream calls.
-	limiter := newGRPCLimiter(defaultGRPCRateLimit, defaultGRPCWindow)
+	// One budget per principal across unary and stream calls, shared by every
+	// replica through Redis (IAM-030).
+	limiter := newSharedGRPCLimiter(grpcRedis(application))
 	opts := []grpc.ServerOption{
 		grpc.StatsHandler(otelgrpc.NewServerHandler()),
 		grpc.ChainUnaryInterceptor(grpcUnaryInterceptors(application, limiter)...),
@@ -311,6 +314,7 @@ func grpcServerOptions(application *Application) ([]grpc.ServerOption, error) {
 		grpc.MaxRecvMsgSize(10 * 1024 * 1024),
 		grpc.MaxSendMsgSize(10 * 1024 * 1024),
 	}
+	opts = append(opts, grpcConnectionLimits()...)
 
 	tlsConfig, err := loadGRPCTLSConfig()
 	if err != nil {
@@ -333,6 +337,31 @@ func grpcServerOptions(application *Application) ([]grpc.ServerOption, error) {
 		opts = append(opts, grpc.Creds(credentials.NewTLS(tlsConfig)))
 	}
 	return opts, nil
+}
+
+// grpcConnectionLimits bound what one connection can hold (IAM-030). Streams
+// past MaxConcurrentStreams wait in the client's queue instead of being served
+// unbounded. MaxConnectionAge recycles connections so a load balancer can
+// rebalance them; the grace lets calls in flight finish. The enforcement policy
+// answers a client pinging more often than every 10 s with GOAWAY, and lets an
+// idle connection ping, since core keeps one long-lived connection open.
+func grpcConnectionLimits() []grpc.ServerOption {
+	streams := min(config.GRPCMaxConcurrentStreams, math.MaxUint32)
+	if streams < 1 {
+		streams = defaultGRPCMaxConcurrentStreams
+	}
+	return []grpc.ServerOption{
+		grpc.MaxConcurrentStreams(uint32(streams)), // #nosec G115 -- clamped to [1, MaxUint32] above
+		grpc.KeepaliveParams(keepalive.ServerParameters{
+			MaxConnectionIdle:     5 * time.Minute,
+			MaxConnectionAge:      30 * time.Minute,
+			MaxConnectionAgeGrace: time.Minute,
+		}),
+		grpc.KeepaliveEnforcementPolicy(keepalive.EnforcementPolicy{
+			MinTime:             10 * time.Second,
+			PermitWithoutStream: true,
+		}),
+	}
 }
 
 func loadGRPCTLSConfig() (*tls.Config, error) {

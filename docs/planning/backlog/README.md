@@ -166,7 +166,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [02-oauth-oidc-flows](02-oauth-oidc-flows/README.md) | 2 | 7 | 15 | 10 | 34 | 32/34 | 6 |
 | [03-authn-mfa-sessions](03-authn-mfa-sessions/README.md) | 1 | 5 | 12 | 3 | 21 | 21/21 | 1 |
 | [04-tenancy-clients-setup](04-tenancy-clients-setup/README.md) | 0 | 5 | 13 | 8 | 26 | 26/26 | 0 |
-| [05-iam-pdp-grpc-federation](05-iam-pdp-grpc-federation/README.md) | 1 | 9 | 17 | 7 | 34 | 28/34 | 0 |
+| [05-iam-pdp-grpc-federation](05-iam-pdp-grpc-federation/README.md) | 1 | 9 | 17 | 7 | 34 | 29/34 | 0 |
 | [06-idp-users-privacy](06-idp-users-privacy/README.md) | 1 | 5 | 16 | 7 | 29 | 29/29 | 8 |
 | [07-platform-infra](07-platform-infra/README.md) | 0 | 3 | 19 | 16 | 38 | 36/38 | 2 |
 | [08-ecosystem-sdk-integration](08-ecosystem-sdk-integration/README.md) | 0 | 7 | 20 | 8 | 35 | 23/35 | 5 |
@@ -176,7 +176,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 5 | 7 | 7/7 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 12 | 7 | 22 | 22/22 | 0 |
 | [14-frontend](14-frontend/README.md) | 0 | 7 | 37 | 18 | 62 | 54/62 | 0 |
-| **Total** | **16** | **81** | **200** | **104** | **401** | **340/401** | **27** |
+| **Total** | **16** | **81** | **200** | **104** | **401** | **341/401** | **27** |
 
 ### All tickets (most severe first)
 
@@ -239,7 +239,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [IAM-007](05-iam-pdp-grpc-federation/IAM-007-rest-pdp-and-bundle-unreachable.md) | 05-iam-pdp-grpc-federation | 🟠 High | Bug | REST POST /authorize and GET /services/me/policy-bundle reject every token that has a principal, so standalone deployments have no usable PDP | Confirmed |
 | ✅ Done | [IAM-008](05-iam-pdp-grpc-federation/IAM-008-pdp-only-answers-self-questions.md) | 05-iam-pdp-grpc-federation | 🟠 High | Design change | The PDP can only answer "may I (the calling service) do Y on Z?", never "may principal X do Y on Z?", and users are never policy principals | Confirmed |
 | ✅ Done | [IAM-025](05-iam-pdp-grpc-federation/IAM-025-client-service-binding-is-an-unguarded-privilege-grant.md) | 05-iam-pdp-grpc-federation | 🟠 High | Security | Binding a new m2m client to a service needs only `client:create` — no step-up, no containment, no is_system check — so it hands over that service's whole policy bundle, including the orchestrator's control service | Confirmed |
-| ⬜ Todo | [IAM-030](05-iam-pdp-grpc-federation/IAM-030-core-can-overload-auth-no-shared-or-configurable-limits.md) | 05-iam-pdp-grpc-federation | 🟠 High | Security | Core and platform services can overload auth: the REST PDP is unthrottled, gRPC limits are per replica and hard-coded, and gRPC has no concurrency or keepalive limits | Confirmed |
+| ✅ Done | [IAM-030](05-iam-pdp-grpc-federation/IAM-030-core-can-overload-auth-no-shared-or-configurable-limits.md) | 05-iam-pdp-grpc-federation | 🟠 High | Security | Core and platform services can overload auth: the REST PDP is unthrottled, gRPC limits are per replica and hard-coded, and gRPC has no concurrency or keepalive limits | Confirmed |
 | ✅ Done | [IDP-003](06-idp-users-privacy/IDP-003-account-link-confirmation-not-browser-bound-takeover.md) | 06-idp-users-privacy | 🟠 High | Security | Account-link confirmation is a transferable URL bearer and collisions don't require a verified upstream email — an attacker can get a victim to attach the attacker's upstream identity to the victim's account in one click | Confirmed |
 | ✅ Done | [IDP-004](06-idp-users-privacy/IDP-004-raw-link-identity-missing-tenant-check.md) | 06-idp-users-privacy | 🟠 High | Security | `POST /account/identities/link` attaches an identity from *any tenant's* IdP to the caller, letting a user of tenant A get into tenant B's closed directory | Confirmed |
 | ✅ Done | [IDP-005](06-idp-users-privacy/IDP-005-user-update-permission-can-take-over-higher-privileged-accounts.md) | 06-idp-users-privacy | 🟠 High | Security | Any holder of `user:update` can take over more-privileged accounts (super-admins, the tenant owner) — credential, email, identity and status operations have no target-privilege check | Confirmed |

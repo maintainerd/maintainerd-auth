@@ -125,6 +125,35 @@ func TestInit(t *testing.T) {
 		assert.Equal(t, 10, OAuthTokenFailRatePerMinute)
 	})
 
+	t.Run("gRPC and PDP budgets default, configure and reject out-of-range values (IAM-030)", func(t *testing.T) {
+		saveGlobals(t)
+		origGRPC, origPDP, origStreams := GRPCRateLimitPerMinute, PDPRateLimitPerMinute, GRPCMaxConcurrentStreams
+		t.Cleanup(func() {
+			GRPCRateLimitPerMinute, PDPRateLimitPerMinute, GRPCMaxConcurrentStreams = origGRPC, origPDP, origStreams
+		})
+		setRequiredEnv(t)
+		require.NoError(t, Init())
+		assert.Equal(t, 600, GRPCRateLimitPerMinute)
+		assert.Equal(t, 0, PDPRateLimitPerMinute, "unset, the decision point shares the gRPC budget")
+		assert.Equal(t, 100, GRPCMaxConcurrentStreams)
+
+		t.Setenv("GRPC_RATE_LIMIT_PER_MINUTE", "1")
+		t.Setenv("PDP_RATE_LIMIT_PER_MINUTE", "6000")
+		t.Setenv("GRPC_MAX_CONCURRENT_STREAMS", "1")
+		require.NoError(t, Init())
+		assert.Equal(t, 1, GRPCRateLimitPerMinute, "the boundary value is accepted")
+		assert.Equal(t, 6000, PDPRateLimitPerMinute)
+		assert.Equal(t, 1, GRPCMaxConcurrentStreams)
+
+		t.Setenv("GRPC_RATE_LIMIT_PER_MINUTE", "0")
+		t.Setenv("PDP_RATE_LIMIT_PER_MINUTE", "-1")
+		t.Setenv("GRPC_MAX_CONCURRENT_STREAMS", "unlimited")
+		require.NoError(t, Init())
+		assert.Equal(t, 600, GRPCRateLimitPerMinute, "0 must not switch the system service's limit off")
+		assert.Equal(t, 0, PDPRateLimitPerMinute)
+		assert.Equal(t, 100, GRPCMaxConcurrentStreams)
+	})
+
 	t.Run("invalid secret provider", func(t *testing.T) {
 		saveGlobals(t)
 		t.Setenv("SECRET_PROVIDER", "bad_provider")

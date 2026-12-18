@@ -33,6 +33,15 @@ func parseIntDefault(s string, fallback int) int {
 	return fallback
 }
 
+// parseIntAtLeast reads key as an integer, returning fallback when it is unset,
+// unparseable or below minimum.
+func parseIntAtLeast(key string, minimum, fallback int) int {
+	if n := parseIntDefault(os.Getenv(key), fallback); n >= minimum {
+		return n
+	}
+	return fallback
+}
+
 // parseBoolEnv reads key as a boolean (strconv.ParseBool spellings), returning
 // fallback when it is unset and an error for anything else.
 func parseBoolEnv(key string, fallback bool) (bool, error) {

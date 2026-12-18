@@ -265,7 +265,8 @@ func writeTenantRateLimited(w http.ResponseWriter, r *http.Request, ip, eventTyp
 		Severity:  "HIGH",
 	})
 	telemetry.RecordSecurityDenial(r.Context(), telemetry.DenialRateLimit)
-	w.Header().Set("Retry-After", strconv.Itoa(int(window.Seconds())))
+	// Rounded up: a window with 300 ms left must not advertise "retry after 0".
+	w.Header().Set("Retry-After", strconv.Itoa(int((window+time.Second-1)/time.Second)))
 	writeRateLimited(w, r) // OAuth-format body on protocol endpoints
 }
 

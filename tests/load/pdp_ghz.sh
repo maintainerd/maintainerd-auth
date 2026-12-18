@@ -38,8 +38,10 @@ allowed=$(grpcurl ${GRPC_TLS_ARGS:--plaintext} -import-path "$here/../../proto" 
   "$GRPC_ADDR" maintainerd.auth.v1.AuthorizationService/Authorize | jq -r '.allowed')
 [ "$allowed" = true ] || { echo "FAIL: the benchmark request is not allowed by the seeded policy set"; exit 1; }
 
-# 3. The benchmark: 30 s at 200 rps (GHZ_RPS, GHZ_DURATION override; the nightly
-#    smoke stays under the per-service gRPC budget of 600 calls a minute).
+# 3. The benchmark: 30 s at 200 rps (GHZ_RPS, GHZ_DURATION override). The
+#    service's decision budget (GRPC_RATE_LIMIT_PER_MINUTE, default 600, or
+#    PDP_RATE_LIMIT_PER_MINUTE) is shared by every replica, so raise it above
+#    the rate for a benchmark; the nightly smoke stays under the default.
 out=$(mktemp)
 # shellcheck disable=SC2086
 ghz ${GRPC_TLS_ARGS:---insecure} \

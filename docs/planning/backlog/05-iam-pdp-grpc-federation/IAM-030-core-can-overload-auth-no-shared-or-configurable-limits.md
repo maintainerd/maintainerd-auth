@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Security |
 | Severity | High |
 | Confidence | Confirmed (traced in code) |
@@ -45,3 +45,16 @@ The limits were sized for an operator console, not for a system service on every
 
 ## Related
 IAM-024, MTN-019, PLT-011. Contract: `docs/integration/core.md` §9. ADR-0006 §3.
+
+## Fix 2026-12-18
+
+- **Shared, configurable gRPC budget.** `grpcLimiter` (`internal/server/grpc_interceptors.go`) now counts in Redis through the REST limiter's Lua script (`middleware.PrincipalRateLimitHit`), so every replica spends one budget. `GRPC_RATE_LIMIT_PER_MINUTE` (default 600; below 1 falls back to 600, never "off") sets it. While Redis fails, each replica falls back to its own in-memory window of the same size: degraded to per-replica, never unthrottled and never refusing everything. The failed-authentication (per peer) and setup-bootstrap budgets move to Redis the same way.
+- **Per-tenant key.** The key was `svc:<name>`, so two tenants' services of the same name shared one budget. It is now `<tenant_id>:svc:<name>` (`middleware.PrincipalRateKey`).
+- **Decision-point class.** `PDP_RATE_LIMIT_PER_MINUTE` (default 0 = charged to the gRPC budget, today's behaviour) gives `Authorize`, `GetMyPolicyBundle` and `Introspect` (`grpcPDPMethods`) a budget of their own, so a hot PDP path cannot starve `CreateTenant`.
+- **REST PDP throttled.** `POST /api/v1/authorize` and `GET /api/v1/services/me/policy-bundle` carry `PDPRateLimitMiddleware`, last in the chain (after JWT, audience and tenant status, so only an admitted token spends a budget). It uses the same key and limit as the gRPC decision point, so switching transport buys nothing. Past it: 429 with `Retry-After` (rounded up). `route_authz.golden` changes on exactly these two routes.
+- **RetryInfo.** Every `ResourceExhausted` from the limiter now carries `google.rpc.RetryInfo` with the rest of the window (`grpcRateLimited`).
+- **Connection limits.** `grpcConnectionLimits` (`internal/server/grpc.go`): `MaxConcurrentStreams` = `GRPC_MAX_CONCURRENT_STREAMS` (default 100), keepalive `MaxConnectionIdle` 5 m, `MaxConnectionAge` 30 m with 1 m grace, enforcement `MinTime` 10 s with pings on idle connections permitted.
+- **Docs.** `docs/integration/core.md` §6 and §9, `docs/contributing/environment-variables.md`, `docs/operations/load-testing.md` (ghz scenario at the configured limit), ADR-0006 availability table, `tests/load/pdp_ghz.sh` header.
+- **Tests.** `internal/server/grpc_rate_limit_test.go` (miniredis): `TestGRPCRateLimit_SharedAcrossReplicas` (two replicas, at and over the limit, a destructive call refused, another tenant's `core` unaffected), `TestGRPCRateLimit_PDPBudget` (own budget, shared budget, REST and gRPC share one count), `TestGRPCRateLimit_RedisOutageFallsBackToLocal`, `TestGRPCRateLimit_AuthFailuresSharedAcrossReplicas`, `TestGRPCConnectionLimits_QueuesStreamsPastTheCap` (bufconn: the third call on a 2-stream connection waits, then succeeds). `internal/platform/middleware/rate_limit_principal_test.go` (REST limit, neighbours, key choice, fail-open). `internal/iam/routes_test.go` `TestPDPRoute_RateLimitAfterAuthentication`. Config: `TestInit` IAM-030 subtest. Changed-line coverage 100% (83/83 statement lines).
+- **Left open.** None for this ticket. The gRPC contract integration tests were not run locally (no Docker); `NewTestGRPCServer` keeps its in-memory limiter, so they are unaffected.
+

@@ -55,6 +55,29 @@ Each script documents its variables in its header; checks are strict (a wrong st
 | `tests/load/oauth_code_introspect_load.js` | authorization code + PKCE (with a sampled replay that must be `invalid_grant`), userinfo, introspect; run `tests/load/seed_jti_denylist.sh 100000` first | p95 < 300 ms (code), < 50 ms (introspect, userinfo) |
 | `tests/load/pdp_ghz.sh` | gRPC `AuthorizationService/Authorize` against 50 policies × 20 statements (seeds them, checks the request is allowed, then `ghz`) | p95 < 5 ms, every call OK |
 
+### PDP at the configured limit (IAM-030)
+
+The per-principal budget is shared through Redis, so it holds however many
+replicas serve the load. With `PDP_RATE_LIMIT_PER_MINUTE=120` on every
+replica, behind one load balancer, drive one service token above it for one
+window:
+
+```bash
+ghz --insecure --proto proto/maintainerd/auth/v1/authorization.proto --import-paths proto \
+  --call maintainerd.auth.v1.AuthorizationService/Authorize \
+  -d '{"action":"service:read","resource":"auth:load/target"}' \
+  --metadata "{\"authorization\":\"Bearer $SERVICE_TOKEN\"}" \
+  --rps 10 --duration 60s --format json "$GRPC_ADDR" \
+  | jq '.statusCodeDistribution'
+```
+
+Expect at most 120 `OK` (fewer if the run straddles two windows, never more
+than 240) and the rest `ResourceExhausted`, whatever the replica count. With
+the budget unset, the same run is charged to `GRPC_RATE_LIMIT_PER_MINUTE`.
+For a latency benchmark such as `pdp_ghz.sh` at 200 rps, raise
+`PDP_RATE_LIMIT_PER_MINUTE` above the rate first, or the run measures the
+limiter.
+
 ## 6. Sign-off
 
 Attach the k6 summary and the `EXPLAIN ANALYZE` plans to the release checklist item K7 before tagging. Re-run whenever a hot-path query or index changes.

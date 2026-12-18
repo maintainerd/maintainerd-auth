@@ -2,10 +2,13 @@ package iam
 
 import (
 	"net/http"
+	"net/http/httptest"
 	"testing"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestIAMRoutesRegister(t *testing.T) {
@@ -111,7 +114,7 @@ func TestIAMRoutesRegister(t *testing.T) {
 		{
 			name: "authorize",
 			register: func(r chi.Router) {
-				PDPRoute(r, NewAuthorizationHandler(&mockAuthorizationService{}), nil)
+				PDPRoute(r, NewAuthorizationHandler(&mockAuthorizationService{}), nil, middleware.OptionalMiddleware())
 			},
 			routes: []struct {
 				method string
@@ -137,4 +140,41 @@ func TestIAMRoutesRegister(t *testing.T) {
 			}
 		})
 	}
+}
+
+// IAM-030: both decision-point routes carry the per-principal limit, and it
+// runs after authentication, so a request without a valid token is refused
+// before it can spend (or create) any principal's budget.
+func TestPDPRoute_RateLimitAfterAuthentication(t *testing.T) {
+	reached := 0
+	limit := func(http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			reached++
+			w.WriteHeader(http.StatusTooManyRequests)
+		})
+	}
+	r := chi.NewRouter()
+	PDPRoute(r, NewAuthorizationHandler(&mockAuthorizationService{}), nil, limit)
+
+	for _, req := range []*http.Request{
+		httptest.NewRequest(http.MethodPost, "/authorize", nil),
+		httptest.NewRequest(http.MethodGet, "/services/me/policy-bundle", nil),
+	} {
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, req)
+		assert.Equal(t, http.StatusUnauthorized, w.Code, req.URL.Path)
+	}
+	assert.Zero(t, reached, "an unauthenticated request never reaches the limiter")
+
+	// With a token admitted, the limiter answers for both routes.
+	walked := 0
+	require.NoError(t, chi.Walk(r, func(_ string, _ string, _ http.Handler, mws ...func(http.Handler) http.Handler) error {
+		walked++
+		assert.Len(t, mws, 4, "JWT, audience, tenant status, then the limit")
+		w := httptest.NewRecorder()
+		mws[3](http.NotFoundHandler()).ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/", nil))
+		assert.Equal(t, http.StatusTooManyRequests, w.Code)
+		return nil
+	}))
+	assert.Equal(t, 2, walked)
 }

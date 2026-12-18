@@ -418,3 +418,12 @@ func init() {
 		grpcServicePermissions[method] = permission
 	}
 }
+
+// grpcPDPMethods are the decision-point calls: the ones a service makes on its
+// own request path, and the ones PDP_RATE_LIMIT_PER_MINUTE may budget apart
+// from orchestration, so a hot PDP path cannot starve a CreateTenant.
+var grpcPDPMethods = map[string]struct{}{
+	grpcMethod(authv1.AuthorizationService_ServiceDesc.ServiceName, "Authorize"):       {},
+	grpcMethod(authv1.ServiceService_ServiceDesc.ServiceName, "GetMyPolicyBundle"):     {},
+	grpcMethod(authv1.OAuthIntrospectionService_ServiceDesc.ServiceName, "Introspect"): {},
+}

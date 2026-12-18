@@ -130,6 +130,16 @@ var (
 	// cannot raise or disable it. 0 disables it.
 	ManagementTenantRateLimitPerMinute int
 
+	// GRPCRateLimitPerMinute is one machine principal's gRPC calls per minute,
+	// counted in Redis so every replica shares it (IAM-030). PDPRateLimitPerMinute,
+	// when > 0, gives the decision point (Authorize, the policy bundle and
+	// introspection, over gRPC and REST) a budget of its own; 0 charges it to the
+	// gRPC budget. GRPCMaxConcurrentStreams caps the streams one connection may
+	// have open at once; more are queued by the client.
+	GRPCRateLimitPerMinute   int
+	PDPRateLimitPerMinute    int
+	GRPCMaxConcurrentStreams int
+
 	// OAuthTokenClientRatePerMinute is the successful token or introspection
 	// responses one client may receive per minute; OAuthTokenFailRatePerMinute is
 	// the failed requests one IP may send per minute (OAU-040).
@@ -337,6 +347,11 @@ func Init() error {
 	SecretRefreshPeriodSeconds = parseIntDefault(GetEnvOrDefault("SECRET_REFRESH_PERIOD_SECONDS", "300"), 300)
 	SMSGlobalDailyLimit = parseIntDefault(GetEnvOrDefault("SMS_GLOBAL_DAILY_LIMIT", "10000"), 10000)
 	ManagementTenantRateLimitPerMinute = parseIntDefault(GetEnvOrDefault("MANAGEMENT_TENANT_RATE_LIMIT_PER_MINUTE", "600"), 600)
+	// A core-facing system service is never unthrottled: a gRPC limit below 1 is
+	// a typo, not a request to disable it, so it falls back to the default.
+	GRPCRateLimitPerMinute = parseIntAtLeast("GRPC_RATE_LIMIT_PER_MINUTE", 1, 600)
+	PDPRateLimitPerMinute = parseIntAtLeast("PDP_RATE_LIMIT_PER_MINUTE", 0, 0)
+	GRPCMaxConcurrentStreams = parseIntAtLeast("GRPC_MAX_CONCURRENT_STREAMS", 1, 100)
 	OAuthTokenClientRatePerMinute = parseIntDefault(GetEnvOrDefault("OAUTH_TOKEN_CLIENT_RATE_PER_MINUTE", "600"), 600)
 	OAuthTokenFailRatePerMinute = parseIntDefault(GetEnvOrDefault("OAUTH_TOKEN_FAIL_RATE_PER_MINUTE", "10"), 10)
 	// A budget below 1 would answer 429 to every request, so it is never valid.

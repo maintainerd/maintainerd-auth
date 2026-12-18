@@ -18,6 +18,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/grpcutil"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/telemetry"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"github.com/maintainerd/maintainerd-auth/internal/user"
 	"github.com/redis/go-redis/v9"
@@ -33,7 +34,9 @@ const (
 	defaultGRPCTimeout   = 60 * time.Second
 	defaultGRPCRateLimit = 600
 	defaultGRPCWindow    = time.Minute
-	grpcRequestIDKey     = "x-request-id"
+	// defaultGRPCMaxConcurrentStreams stands in when config was never loaded.
+	defaultGRPCMaxConcurrentStreams = 100
+	grpcRequestIDKey                = "x-request-id"
 	// grpcAppServicePrefix is the RPC path prefix for the application proto package.
 	// Any method under it that is not explicitly classified is denied (fail closed);
 	// infrastructure services (health, reflection) fall outside it and pass through.
@@ -62,13 +65,21 @@ var grpcActorPreloads = []string{
 
 type grpcRequestIDContextKey struct{}
 
-// grpcLimiter is a fixed-window limiter, per process (IAM-024: limits are per
-// replica). One instance serves the unary and stream chains. Expired buckets
-// are swept once per window, so memory is bounded by the keys seen in one window.
+// grpcLimiter meters calls in a fixed window. With Redis the count is shared by
+// every replica, through the REST limiter's script (IAM-030); without Redis, or
+// while Redis is failing, each replica falls back to its own in-memory window,
+// so an outage degrades to per-replica limits rather than to none or to a
+// refusal of every call. One instance serves the unary and stream chains.
+// Expired local buckets are swept once per window, so memory is bounded by the
+// keys seen in one window.
 type grpcLimiter struct {
-	mu        sync.Mutex
+	rdb *redis.Client
+	// limit is each principal's budget for every call; pdpLimit, when > 0, is a
+	// separate budget for the decision point (grpcPDPMethods).
 	limit     int
+	pdpLimit  int
 	window    time.Duration
+	mu        sync.Mutex
 	buckets   map[string]grpcLimitBucket
 	lastSweep time.Time
 }
@@ -78,11 +89,56 @@ type grpcLimitBucket struct {
 	count int
 }
 
+// newGRPCLimiter is a limiter of limit calls per window, in memory only. A
+// limit below 1 would refuse every call, so it takes the default.
 func newGRPCLimiter(limit int, window time.Duration) *grpcLimiter {
+	if limit < 1 {
+		limit = defaultGRPCRateLimit
+	}
 	return &grpcLimiter{limit: limit, window: window, buckets: make(map[string]grpcLimitBucket)}
 }
 
-func (l *grpcLimiter) Allow(key string, now time.Time) bool {
+// newSharedGRPCLimiter is the serving limiter: the configured budgets, counted
+// in Redis so a principal has one budget however many replicas run.
+func newSharedGRPCLimiter(rdb *redis.Client) *grpcLimiter {
+	l := newGRPCLimiter(config.GRPCRateLimitPerMinute, middleware.PrincipalRateWindow)
+	l.rdb, l.pdpLimit = rdb, config.PDPRateLimitPerMinute
+	return l
+}
+
+// principalBudget is the key and limit a principal's call to method charges.
+// The decision point shares the key prefix and limit of the REST PDP, so a
+// caller cannot double its budget by switching transport.
+func (l *grpcLimiter) principalBudget(method string, claims *middleware.JWTClaims) (string, int) {
+	prefix, limit := middleware.GRPCRateKeyPrefix, l.limit
+	if _, pdp := grpcPDPMethods[method]; pdp {
+		prefix, limit = middleware.PDPRateBudget(l.limit, l.pdpLimit)
+	}
+	return prefix + middleware.PrincipalRateKey(claims), limit
+}
+
+// take charges one call to key. When the budget is spent it returns false and
+// the time left in the window.
+func (l *grpcLimiter) take(ctx context.Context, key string, limit int) (bool, time.Duration) {
+	if l.rdb != nil {
+		if allowed, retryAfter, ok := middleware.PrincipalRateLimitHit(ctx, l.rdb, key, limit, l.window); ok {
+			return allowed, retryAfter
+		}
+	}
+	return l.takeLocal(key, limit, time.Now())
+}
+
+// spent reports whether key has used its budget, without charging it.
+func (l *grpcLimiter) spent(ctx context.Context, key string, limit int) bool {
+	if l.rdb != nil {
+		if spent, ok := middleware.PrincipalRateLimitSpent(ctx, l.rdb, key, limit); ok {
+			return spent
+		}
+	}
+	return l.spentLocal(key, limit, time.Now())
+}
+
+func (l *grpcLimiter) takeLocal(key string, limit int, now time.Time) (bool, time.Duration) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 
@@ -98,23 +154,28 @@ func (l *grpcLimiter) Allow(key string, now time.Time) bool {
 	bucket := l.buckets[key]
 	if bucket.start.IsZero() || now.Sub(bucket.start) >= l.window {
 		l.buckets[key] = grpcLimitBucket{start: now, count: 1}
-		return true
+		return true, 0
 	}
-	if bucket.count >= l.limit {
-		return false
+	if bucket.count >= limit {
+		return false, bucket.start.Add(l.window).Sub(now)
 	}
 	bucket.count++
 	l.buckets[key] = bucket
-	return true
+	return true, 0
 }
 
-// exhausted reports whether key has used its budget in the current window,
-// without charging it.
-func (l *grpcLimiter) exhausted(key string, now time.Time) bool {
+func (l *grpcLimiter) spentLocal(key string, limit int, now time.Time) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	b, ok := l.buckets[key]
-	return ok && now.Sub(b.start) < l.window && b.count >= l.limit
+	return ok && now.Sub(b.start) < l.window && b.count >= limit
+}
+
+// grpcRateLimited is ResourceExhausted with google.rpc.RetryInfo, the gRPC
+// Retry-After, so the caller backs off for the rest of the window.
+func grpcRateLimited(ctx context.Context, retryAfter time.Duration) error {
+	telemetry.RecordSecurityDenial(ctx, telemetry.DenialRateLimit)
+	return apperror.ToGRPCError(apperror.NewTooManyRequestsAfter("rate limit exceeded", retryAfter))
 }
 
 func grpcUnaryInterceptors(application *Application, limiter *grpcLimiter) []grpc.UnaryServerInterceptor {
@@ -277,13 +338,13 @@ func authenticateAndAuthorizeGRPC(ctx context.Context, application *Application,
 
 	// Failed authentication is budgeted per peer BEFORE the signature check, so
 	// a flood of forged tokens cannot buy unlimited verifications (IAM-024).
-	failKey := "authfail:" + grpcPeerKey(ctx)
-	if limiter.exhausted(failKey, time.Now()) {
-		return ctx, status.Error(codes.ResourceExhausted, "rate limit exceeded")
+	failKey := "rl:grpc:authfail:" + grpcPeerKey(ctx)
+	if limiter.spent(ctx, failKey, limiter.limit) {
+		return ctx, grpcRateLimited(ctx, limiter.window)
 	}
 	caller, err := grpcVerifiedCaller(ctx)
 	if err != nil {
-		limiter.Allow(failKey, time.Now())
+		limiter.take(ctx, failKey, limiter.limit)
 		return ctx, err
 	}
 	claims := caller.claims
@@ -316,8 +377,9 @@ func authenticateAndAuthorizeGRPC(ctx context.Context, application *Application,
 		return ctx, status.Error(codes.PermissionDenied, "tenant_unavailable: this token's tenant is not active")
 	}
 	// After the svc check, so user tokens (refused above) never create buckets.
-	if !limiter.Allow(grpcPrincipalKey(claims), time.Now()) {
-		return ctx, status.Error(codes.ResourceExhausted, "rate limit exceeded")
+	budgetKey, budget := limiter.principalBudget(method, claims)
+	if allowed, retryAfter := limiter.take(ctx, budgetKey, budget); !allowed {
+		return ctx, grpcRateLimited(ctx, retryAfter)
 	}
 	if grpcRequiresStepUp(method, caller.delegatedUser != "") && (claims.ACR != jwt.ACRLevel2 || !middleware.StepUpIsFresh(claims, middleware.DefaultStepUpTTLSeconds, time.Now())) {
 		return ctx, status.Error(codes.PermissionDenied, "step-up authentication required")
@@ -539,8 +601,8 @@ func authorizeSetupBootstrap(ctx context.Context, application *Application, limi
 		return ctx, status.Error(codes.Unauthenticated, "invalid setup bootstrap token")
 	}
 	// Per peer, so a guesser cannot spend a legitimate caller's budget.
-	if !limiter.Allow("setup-bootstrap:"+grpcPeerKey(ctx), time.Now()) {
-		return ctx, status.Error(codes.ResourceExhausted, "rate limit exceeded")
+	if allowed, retryAfter := limiter.take(ctx, "rl:grpc:setup-bootstrap:"+grpcPeerKey(ctx), limiter.limit); !allowed {
+		return ctx, grpcRateLimited(ctx, retryAfter)
 	}
 
 	if subtle.ConstantTimeCompare([]byte(provided), []byte(config.SetupBootstrapToken)) != 1 {
@@ -685,16 +747,6 @@ func grpcVerifiedCaller(ctx context.Context) (*grpcCaller, error) {
 		caller.delegatedUser = strings.TrimSpace(sub)
 	}
 	return caller, nil
-}
-
-func grpcPrincipalKey(claims *middleware.JWTClaims) string {
-	if claims.Service != "" {
-		return "svc:" + claims.Service
-	}
-	if claims.ClientID != "" {
-		return "client:" + claims.ClientID
-	}
-	return "sub:" + claims.Sub
 }
 
 func logGRPC(ctx context.Context, method string, start time.Time, err error) {

@@ -18,5 +18,26 @@
   "status": {
     "loadingPage": "Loading page",
     "splash": "{message}…"
+  },
+  "statuses": {
+    "active": "Active",
+    "enabled": "Enabled",
+    "verified": "Verified",
+    "accepted": "Accepted",
+    "allow": "Allow",
+    "pending": "Pending",
+    "draft": "Draft",
+    "configuring": "Configuring",
+    "maintenance": "Maintenance",
+    "inactive": "Inactive",
+    "disabled": "Disabled",
+    "archived": "Archived",
+    "expired": "Expired",
+    "deny": "Deny",
+    "suspended": "Suspended",
+    "blocked": "Blocked",
+    "revoked": "Revoked",
+    "quarantined": "Quarantined",
+    "deprecated": "Deprecated"
   }
 }

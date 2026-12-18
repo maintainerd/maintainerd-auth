@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest"
 import { screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { renderWithProviders } from "@/test/utils"
+import { seriousA11yViolations } from "@maintainerd/auth-platform/test/axe"
 import { UserRoles } from "./UserRoles"
 import type { UserRole, UserRolesResponse } from "@/services/api/users/types"
 
@@ -53,12 +54,8 @@ function response(rows: UserRole[], total = rows.length): UserRolesResponse {
 
 const user = () => userEvent.setup({ pointerEventsCheck: 0 })
 
-// The row is a div[role="button"] whose accessible name also contains the
-// menu trigger's "Open menu" text, so disambiguate to the real <button>.
 function getMenuButton() {
-  return screen
-    .getAllByRole("button", { name: /open menu/i })
-    .find((el) => el.tagName === "BUTTON") as HTMLElement
+  return screen.getByRole("button", { name: /open menu/i })
 }
 
 describe("UserRoles", () => {
@@ -123,65 +120,28 @@ describe("UserRoles", () => {
     expect(navigateMock).not.toHaveBeenCalled()
   })
 
-  it("navigates to the role when the row body is clicked", async () => {
+  // UIX-220: the row is a link plus a sibling menu, never a button holding a button.
+  it("links the role name to the role and nests no interactive control", async () => {
+    useUserRolesMock.mockReturnValue({ data: response([makeRole()]), isLoading: false, isError: false })
+    const { container } = renderWithProviders(<UserRoles userId="u1" />)
+    expect(screen.getByRole("link", { name: "Admin" })).toHaveAttribute("href", "/roles/r1")
+    const row = container.querySelector("[data-md-listing-item]") as HTMLElement
+    expect(row).not.toHaveAttribute("role")
+    expect(row).not.toHaveAttribute("tabindex")
+    expect(await seriousA11yViolations(container)).toEqual([])
+  })
+
+  it("reaches the row menu by Tab after the link and opens it with Enter", async () => {
     const u = user()
-    useUserRolesMock.mockReturnValue({
-      data: response([makeRole()]),
-      isLoading: false,
-      isError: false,
-    })
+    useUserRolesMock.mockReturnValue({ data: response([makeRole()]), isLoading: false, isError: false })
     renderWithProviders(<UserRoles userId="u1" />)
-    await u.click(screen.getByText("Admin"))
-    expect(navigateMock).toHaveBeenCalledWith("/roles/r1")
-  })
-
-  it("navigates on Enter and Space, but ignores other keys", () => {
-    useUserRolesMock.mockReturnValue({
-      data: response([makeRole()]),
-      isLoading: false,
-      isError: false,
-    })
-    renderWithProviders(<UserRoles userId="u1" />)
-    const row = screen.getByRole("button", { name: /Admin/i })
-
-    row.focus()
-    // Other keys are ignored.
-    const evt = (key: string) =>
-      new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })
-    row.dispatchEvent(evt("a"))
-    expect(navigateMock).not.toHaveBeenCalled()
-
-    row.dispatchEvent(evt("Enter"))
-    row.dispatchEvent(evt(" "))
-    expect(navigateMock).toHaveBeenCalledTimes(2)
-    expect(navigateMock).toHaveBeenCalledWith("/roles/r1")
-  })
-
-  it("does not navigate when interacting with the actions menu (guard)", async () => {
-    const u = user()
-    useUserRolesMock.mockReturnValue({
-      data: response([makeRole()]),
-      isLoading: false,
-      isError: false,
-    })
-    renderWithProviders(<UserRoles userId="u1" />)
-    await u.click(getMenuButton())
-    // The menu button click bubbled to the row handler but was guarded out.
-    expect(navigateMock).not.toHaveBeenCalled()
-  })
-
-  it("ignores keydown that does not originate on the row itself", () => {
-    useUserRolesMock.mockReturnValue({
-      data: response([makeRole()]),
-      isLoading: false,
-      isError: false,
-    })
-    renderWithProviders(<UserRoles userId="u1" />)
-    // Pressing Enter while focus is on a child element (so e.target !== the row)
-    // must hit the guard and not navigate.
-    const child = screen.getByText("Admin")
-    child.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }))
-    expect(navigateMock).not.toHaveBeenCalled()
+    await u.tab() // Assign Role
+    await u.tab()
+    expect(screen.getByRole("link", { name: "Admin" })).toHaveFocus()
+    await u.tab()
+    expect(getMenuButton()).toHaveFocus()
+    await u.keyboard("{Enter}")
+    expect(await screen.findByText("Remove from User")).toBeInTheDocument()
   })
 
   it("views a role via the menu", async () => {

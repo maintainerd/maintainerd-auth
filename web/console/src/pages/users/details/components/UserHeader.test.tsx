@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest"
 import { screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { renderWithProviders } from "@/test/utils"
+import { renderWithProviders, type TestSession } from "@/test/utils"
 import { UserHeader } from "./UserHeader"
 import type { User } from "@/services/api/users/types"
 
@@ -79,9 +79,10 @@ describe("UserHeader", () => {
     vi.clearAllMocks()
   })
 
-  function setup(overrides: Partial<User> = {}) {
+  function setup(overrides: Partial<User> = {}, session: TestSession = {}) {
     return renderWithProviders(
       <UserHeader user={makeUser(overrides)} userId="u1" />,
+      { session },
     )
   }
 
@@ -129,6 +130,69 @@ describe("UserHeader", () => {
     expect(screen.getByText("ZO")).toBeInTheDocument()
     // Title also falls back to the username.
     expect(screen.getByRole("heading", { name: "zoe" })).toBeInTheDocument()
+  })
+
+  // UIX-216: the activation copy follows the user's current status.
+  it.each([
+    ["inactive", "Are you sure you want to activate this user? They will be able to sign in and access the system."],
+    ["suspended", "Are you sure you want to activate this suspended user? They will be able to sign in again."],
+    ["pending", "Are you sure you want to activate this pending user? They will be able to sign in and access the system."],
+  ] as const)("explains activating a %s user with the status-specific copy", async (status, copy) => {
+    const u = user()
+    setup({ status })
+    await u.click(getActionsButton())
+    await u.click(await screen.findByRole("menuitem", { name: "Activate User" }))
+    expect(await screen.findByText(copy)).toBeInTheDocument()
+  })
+
+  it("shows the translated status in the success toast", async () => {
+    const u = user()
+    updateStatusMutateAsync.mockResolvedValueOnce(undefined)
+    setup({ status: "suspended" })
+    await u.click(getActionsButton())
+    await u.click(await screen.findByRole("menuitem", { name: "Activate User" }))
+    const dialog = await screen.findByRole("dialog")
+    await u.click(within(dialog).getByRole("button", { name: /activate/i }))
+    await waitFor(() => expect(showSuccessMock).toHaveBeenCalledWith("User status updated to Active"))
+  })
+
+  // UIX-217
+  it("hides Edit and the menu from a user:read-only admin", () => {
+    setup({}, { permissions: ["user:read"] })
+    expect(screen.queryByRole("button", { name: /^edit$/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /open actions/i })).not.toBeInTheDocument()
+  })
+
+  it("offers update actions but neither erasure nor Delete with user:update only", async () => {
+    const u = user()
+    setup({}, { permissions: ["user:read", "user:update"] })
+    expect(screen.getByRole("button", { name: /^edit$/i })).toBeInTheDocument()
+    await u.click(getActionsButton())
+    expect(await screen.findByRole("menuitem", { name: "Reset MFA" })).toBeInTheDocument()
+    expect(screen.queryByRole("menuitem", { name: "Delete User" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("menuitem", { name: /erase/i })).not.toBeInTheDocument()
+  })
+
+  it("offers only Delete and erasure with user:delete only", async () => {
+    const u = user()
+    setup({}, { permissions: ["user:read", "user:delete"] })
+    expect(screen.queryByRole("button", { name: /^edit$/i })).not.toBeInTheDocument()
+    await u.click(getActionsButton())
+    expect(await screen.findByRole("menuitem", { name: "Delete User" })).toBeInTheDocument()
+    expect(screen.queryByRole("menuitem", { name: "Reset MFA" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("menuitem", { name: /deactivate/i })).not.toBeInTheDocument()
+  })
+
+  // IDP-037 follow-up: the server refuses self-deletion, so the console says so.
+  it("disables Delete on the signed-in user's own page and explains why", async () => {
+    const u = user()
+    setup({}, { userId: "u1" })
+    await u.click(getActionsButton())
+    const item = await screen.findByRole("menuitem", { name: /Delete User/ })
+    expect(item).toHaveAttribute("aria-disabled", "true")
+    expect(item).toHaveAccessibleName(/You can't delete your own account here/)
+    await u.click(item)
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
   })
 
   it("navigates to edit with router state", async () => {

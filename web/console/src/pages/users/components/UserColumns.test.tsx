@@ -77,7 +77,7 @@ describe("userColumns", () => {
     expect(screen.getByRole("button", { name: "Created" })).toBeInTheDocument()
 
     for (const s of statuses) {
-      expect(screen.getAllByText(s).length).toBeGreaterThanOrEqual(1)
+      expect(screen.getAllByText(s[0].toUpperCase() + s.slice(1)).length).toBeGreaterThanOrEqual(1)
     }
 
     expect(screen.getByText("active_user")).toBeInTheDocument()

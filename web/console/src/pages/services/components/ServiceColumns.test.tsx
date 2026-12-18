@@ -75,8 +75,8 @@ describe("serviceColumns", () => {
 
     // Status badges
     const tbody = document.querySelector("tbody")!
-    expect(within(tbody).getByText("active")).toBeInTheDocument()
-    expect(within(tbody).getByText("maintenance")).toBeInTheDocument()
+    expect(within(tbody).getByText("Active")).toBeInTheDocument()
+    expect(within(tbody).getByText("Maintenance")).toBeInTheDocument()
 
     // System badge
     expect(screen.getByText("System")).toBeInTheDocument()

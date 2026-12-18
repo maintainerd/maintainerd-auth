@@ -100,7 +100,7 @@ describe("ClientIdentityProviders", () => {
     // The provider label badge, distinct from the connection's display name.
     expect(screen.getByText("Google")).toBeInTheDocument()
     expect(screen.getByText("google-oauth")).toBeInTheDocument()
-    expect(screen.getByText("active")).toBeInTheDocument()
+    expect(screen.getByText("Active")).toBeInTheDocument()
     expect(screen.getByText("Default")).toBeInTheDocument()
     expect(screen.getByText("Disabled")).toBeInTheDocument()
     expect(screen.getByText("conn1")).toBeInTheDocument()

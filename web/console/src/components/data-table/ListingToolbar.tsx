@@ -5,6 +5,7 @@ import { Filter, Plus } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import {
   Button,
+  cn,
   Input,
   Badge,
   Label,
@@ -122,8 +123,8 @@ export function ListingToolbar<TRow>({
                             checked={filters[group.key]?.includes(option) ?? false}
                             onCheckedChange={(checked) => toggleValue(group.key, option, checked === true)}
                           />
-                          <Label htmlFor={`${group.key}-${option}`} className="text-sm capitalize">
-                            {option}
+                          <Label htmlFor={`${group.key}-${option}`} className={cn("text-sm", !group.optionLabel && "capitalize")}>
+                            {group.optionLabel?.(option) ?? option}
                           </Label>
                         </div>
                       ))}

@@ -64,8 +64,8 @@ describe("roleColumns", () => {
 
     // Status badges
     const tbody = document.querySelector("tbody")!
-    expect(within(tbody).getByText("active")).toBeInTheDocument()
-    expect(within(tbody).getByText("inactive")).toBeInTheDocument()
+    expect(within(tbody).getByText("Active")).toBeInTheDocument()
+    expect(within(tbody).getByText("Inactive")).toBeInTheDocument()
 
     // System and default badges
     expect(screen.getByText("System")).toBeInTheDocument()

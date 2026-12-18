@@ -14,12 +14,25 @@ describe("StatusBadge", () => {
   for (const { status, dot } of cases) {
     it(`renders the "${status}" label with the ${dot} dot`, () => {
       const { container } = render(<StatusBadge status={status} />)
-      const badge = screen.getByText(status)
-      expect(badge).toHaveClass("capitalize")
+      // The text node is the catalog copy, not the API enum (UIX-218).
+      const label = status[0].toUpperCase() + status.slice(1)
+      expect(screen.getByText(label).textContent).toBe(label)
+      expect(screen.queryByText(status, { exact: true })).not.toBeInTheDocument()
       // The dot is the first child span carrying the colour class.
       expect(container.querySelector(`.${dot}`)).toBeInTheDocument()
     })
   }
+
+  it("prints every known keyword from the catalog", () => {
+    render(<StatusBadge status="quarantined" />)
+    expect(screen.getByText("Quarantined")).toBeInTheDocument()
+  })
+
+  it("prints an explicit label as given and an unknown keyword as the API sent it", () => {
+    render(<><StatusBadge status="active" label="Live" /><StatusBadge status="weird" /></>)
+    expect(screen.getByText("Live")).toBeInTheDocument()
+    expect(screen.getByText("weird")).toBeInTheDocument()
+  })
 
   it("falls back to the neutral dot for an unknown status", () => {
     const { container } = render(<StatusBadge status="mystery" />)
@@ -30,6 +43,6 @@ describe("StatusBadge", () => {
   it("matches statuses case-insensitively and merges a custom className", () => {
     const { container } = render(<StatusBadge status="ACTIVE" className="custom-class" />)
     expect(container.querySelector(".bg-success")).toBeInTheDocument()
-    expect(screen.getByText("ACTIVE")).toHaveClass("custom-class")
+    expect(screen.getByText("Active")).toHaveClass("custom-class")
   })
 })

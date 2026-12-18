@@ -57,7 +57,7 @@ describe("ClientHeader", () => {
     renderWithProviders(<ClientHeader client={makeClient()} clientId="c1" />)
     expect(screen.getByText("Console")).toBeInTheDocument()
     expect(screen.getByText("console")).toBeInTheDocument()
-    expect(screen.getByText("active")).toBeInTheDocument()
+    expect(screen.getByText("Active")).toBeInTheDocument()
     expect(screen.getByText("Traditional Web")).toBeInTheDocument()
     expect(screen.getByText("Tenant's active branding")).toBeInTheDocument()
   })

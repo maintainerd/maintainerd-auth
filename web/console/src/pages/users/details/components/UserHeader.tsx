@@ -10,9 +10,6 @@ import { useState } from "react"
   CalendarDays,
   Minus,
   ShieldOff,
-  Play,
-  Pause,
-  Ban,
   KeyRound,
   Eraser,
   LockOpen,
@@ -26,6 +23,9 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
 } from "@maintainerd/maintainerd-ui"
 import { DeleteConfirmationDialog, ConfirmationDialog } from "@/components/dialog"
 import { DetailHeaderCard, StatusBadge, type DetailAttribute } from "@/components/details"
@@ -40,6 +40,10 @@ import {
   useUnlockUser,
 } from "@/hooks/useUsers"
 import { useToast } from "@/hooks/useToast"
+import { useAuth } from "@/hooks/useAuth"
+import { useUserAccess } from "@/hooks/useAccess"
+import { useStatusLabel } from "@/components/badges"
+import { STATUS_ACTIONS } from "../../components/userStatusActions"
 import { EMPTY_VALUE, formatDateTime } from "@/lib/format"
 import type { User, UserStatus } from "@/services/api/users/types"
 
@@ -76,6 +80,10 @@ export function UserHeader({ user, userId }: UserHeaderProps) {
   const forcePasswordChangeMutation = useForcePasswordChange()
   const erasureRequestMutation = useCreateErasureRequest()
   const unlockMutation = useUnlockUser()
+  const { canUpdate, canDelete } = useUserAccess(userId)
+  const statusLabel = useStatusLabel()
+  // The server refuses self-deletion (IDP-037); say so instead of offering it.
+  const isSelf = useAuth().account?.user_id === userId
   const [showDeleteDialog, setShowDeleteDialog] = useState(false)
   const [showVerifyEmailDialog, setShowVerifyEmailDialog] = useState(false)
   const [showVerifyPhoneDialog, setShowVerifyPhoneDialog] = useState(false)
@@ -161,20 +169,23 @@ export function UserHeader({ user, userId }: UserHeaderProps) {
         attributes={attributes}
         actions={
           <>
-            <Button
-              data-md-details-edit-button
-              variant="outline"
-              size="sm"
-              className="h-9 gap-2"
-              onClick={() =>
-                navigate(`/users/${userId}/edit`, {
-                  state: { from: `/users/${userId}`, backLabel: t("users.header.backToUserDetails") },
-                })
-              }
-            >
-              <Edit className="size-4" />
-              {t("users.header.edit")}
-            </Button>
+            {canUpdate && (
+              <Button
+                data-md-details-edit-button
+                variant="outline"
+                size="sm"
+                className="h-9 gap-2"
+                onClick={() =>
+                  navigate(`/users/${userId}/edit`, {
+                    state: { from: `/users/${userId}`, backLabel: t("users.header.backToUserDetails") },
+                  })
+                }
+              >
+                <Edit className="size-4" />
+                {t("users.header.edit")}
+              </Button>
+            )}
+            {(canUpdate || canDelete) && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button data-md-details-menu-button variant="outline" size="sm" className="h-9 w-9 p-0">
@@ -183,25 +194,18 @@ export function UserHeader({ user, userId }: UserHeaderProps) {
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                {user.status !== "active" && (
-                  <DropdownMenuItem onClick={() => setStatusAction({ status: "active", title: t("users.actions.activate"), description: t("users.statusDialogs.activateInactive") })}>
-                    <Play className="mr-2 size-4" />
-                    {t("users.actions.activate")}
-                  </DropdownMenuItem>
-                )}
-                {user.status === "active" && (
+                {canUpdate && (
                   <>
-                    <DropdownMenuItem onClick={() => setStatusAction({ status: "inactive", title: t("users.actions.deactivate"), description: t("users.statusDialogs.deactivate") })}>
-                      <Pause className="mr-2 size-4" />
-                      {t("users.actions.deactivate")}
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => setStatusAction({ status: "suspended", title: t("users.actions.suspend"), description: t("users.statusDialogs.suspend") })}>
-                      <Ban className="mr-2 size-4" />
-                      {t("users.actions.suspend")}
-                    </DropdownMenuItem>
-                  </>
-                )}
-                <DropdownMenuSeparator />
+                    {(STATUS_ACTIONS[user.status] ?? []).map((action) => (
+                      <DropdownMenuItem
+                        key={action.status}
+                        onClick={() => setStatusAction({ status: action.status, title: t(action.labelKey), description: t(action.descriptionKey) })}
+                      >
+                        <action.icon className="mr-2 size-4" />
+                        {t(action.labelKey)}
+                      </DropdownMenuItem>
+                    ))}
+                    <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={() => setShowVerifyEmailDialog(true)}>
                   <CheckCircle2 className="mr-2 size-4" />
                   {t("users.header.markEmailVerified")}
@@ -222,23 +226,46 @@ export function UserHeader({ user, userId }: UserHeaderProps) {
                   <LockOpen className="mr-2 size-4" />
                   {t("users.header.unlockAccount")}
                 </DropdownMenuItem>
-                <DropdownMenuItem
-                  onClick={() => setShowErasureDialog(true)}
-                  className="text-destructive focus:text-destructive"
-                >
-                  <Eraser className="mr-2 size-4" />
-                  {t("users.header.eraseUserData")}
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  onClick={() => setShowDeleteDialog(true)}
-                  className="text-destructive focus:text-destructive"
-                >
-                  <Trash2 className="mr-2 size-4" />
-                  {t("users.actions.delete")}
-                </DropdownMenuItem>
+                  </>
+                )}
+                {canDelete && (
+                  <>
+                    {canUpdate && <DropdownMenuSeparator />}
+                    <DropdownMenuItem
+                      onClick={() => setShowErasureDialog(true)}
+                      className="text-destructive focus:text-destructive"
+                    >
+                      <Eraser className="mr-2 size-4" />
+                      {t("users.header.eraseUserData")}
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    {isSelf ? (
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <span className="block">
+                            <DropdownMenuItem disabled className="text-destructive">
+                              <Trash2 className="mr-2 size-4" />
+                              {t("users.actions.delete")}
+                              <span className="sr-only">{t("users.actions.deleteSelfHint")}</span>
+                            </DropdownMenuItem>
+                          </span>
+                        </TooltipTrigger>
+                        <TooltipContent side="left">{t("users.actions.deleteSelfHint")}</TooltipContent>
+                      </Tooltip>
+                    ) : (
+                      <DropdownMenuItem
+                        onClick={() => setShowDeleteDialog(true)}
+                        className="text-destructive focus:text-destructive"
+                      >
+                        <Trash2 className="mr-2 size-4" />
+                        {t("users.actions.delete")}
+                      </DropdownMenuItem>
+                    )}
+                  </>
+                )}
               </DropdownMenuContent>
             </DropdownMenu>
+            )}
           </>
         }
       />
@@ -308,7 +335,7 @@ export function UserHeader({ user, userId }: UserHeaderProps) {
           if (!statusAction) return
           runAction(
             () => updateStatusMutation.mutateAsync({ userId, data: { status: statusAction.status } }),
-            t("users.toasts.statusUpdated", { status: statusAction.status }),
+            t("users.toasts.statusUpdated", { status: statusLabel(statusAction.status) }),
           ).then(() => setStatusAction(null))
         }}
         title={statusAction?.title ?? ""}

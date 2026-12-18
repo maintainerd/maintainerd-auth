@@ -50,6 +50,15 @@ var operators = map[string]map[token.Token]token.Token{
 	"invert-negatives": {},
 }
 
+// Verdicts of one mutant.
+const (
+	vKilled     = "KILLED"
+	vLived      = "LIVED"
+	vNotCovered = "NOT COVERED"
+	vNotViable  = "NOT VIABLE"
+	vTimedOut   = "TIMED OUT"
+)
+
 type mutant struct {
 	File   string `json:"file"`
 	Line   int    `json:"line"`
@@ -159,12 +168,12 @@ func runPackage(pkg, diffRev string) ([]result, error) {
 	for i, m := range ms {
 		r := result{mutant: m}
 		if !covered[m.File][m.Line] {
-			r.Verdict = "NOT COVERED"
+			r.Verdict = vNotCovered
 		} else {
 			r.Verdict = runMutant(pkg, m, tmp, i, timeout, cache.env())
 		}
 		res = append(res, r)
-		if r.Verdict == "LIVED" {
+		if r.Verdict == vLived {
 			fmt.Printf("  LIVED %s:%d %s %s -> %s\n", m.File, m.Line, m.Op, m.From, m.To)
 		}
 	}
@@ -273,7 +282,7 @@ func runMutant(pkg string, m mutant, tmp string, i int, timeout time.Duration, e
 	cmd.Stdout, cmd.Stderr = &buf, &buf
 	own(cmd) // its own process group, so the whole tree (go, compile, link, test binary) can be stopped together
 	if err := cmd.Start(); err != nil {
-		return "NOT VIABLE"
+		return vNotViable
 	}
 	done := make(chan struct{})
 	go func() { err = cmd.Wait(); close(done) }()
@@ -288,7 +297,7 @@ wait:
 		case <-backstop:
 			stopTree(cmd)
 			<-done
-			return "TIMED OUT"
+			return vTimedOut
 		case <-tick.C:
 			// A mutant can allocate without bound (a loop that never ends its
 			// appends): -timeout does not bound memory, and one such binary takes
@@ -297,20 +306,20 @@ wait:
 			if treeRSS(cmd) > maxMutantRSS {
 				stopTree(cmd)
 				<-done
-				return "TIMED OUT"
+				return vTimedOut
 			}
 		}
 	}
 	out := buf.Bytes()
 	switch {
 	case err == nil:
-		return "LIVED"
+		return vLived
 	case strings.Contains(string(out), "panic: test timed out after"):
-		return "TIMED OUT"
+		return vTimedOut
 	case strings.Contains(string(out), "[build failed]") || strings.Contains(string(out), "[setup failed]"):
-		return "NOT VIABLE"
+		return vNotViable
 	default:
-		return "KILLED"
+		return vKilled
 	}
 }
 
@@ -356,17 +365,17 @@ func summarise(pkg string, res []result, waived map[string]bool) summary {
 	s := summary{Package: pkg}
 	for _, r := range res {
 		switch r.Verdict {
-		case "KILLED", "TIMED OUT":
+		case vKilled, vTimedOut:
 			s.Killed++
-		case "LIVED":
+		case vLived:
 			if waived[fmt.Sprintf("%s:%d:%s", strings.TrimPrefix(r.File, "./"), r.Line, r.Op)] {
 				s.Waived++
 			} else {
 				s.Lived++
 			}
-		case "NOT COVERED":
+		case vNotCovered:
 			s.NotCovered++
-		case "NOT VIABLE":
+		case vNotViable:
 			s.NotViable++
 		}
 	}
@@ -485,6 +494,6 @@ func cloneCache(src, dst string) error {
 		if d.IsDir() {
 			return os.MkdirAll(filepath.Join(dst, rel), 0o700)
 		}
-		return os.Link(path, filepath.Join(dst, rel))
+		return os.Link(path, filepath.Join(dst, rel)) // #nosec G122 -- developer tool linking the caller's own Go build cache; a symlink there is not an attacker's
 	})
 }

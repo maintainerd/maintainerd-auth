@@ -630,10 +630,12 @@ func TestAPIService_Update(t *testing.T) {
 				return &Service{ServiceID: 5, TenantID: tenantID}, nil
 			},
 		}
-		svc := mustNewAPIService(APIServiceDeps{DB: db, APIRepo: apiRepo, ServiceRepo: svcRepo})
+		inv := &recordingAuthzInvalidator{}
+		svc := mustNewAPIService(APIServiceDeps{DB: db, APIRepo: apiRepo, ServiceRepo: svcRepo, AuthzInvalidator: inv})
 		result, err := svc.Update(context.Background(), apiUUID, tenantID, "old", "New Display", "desc", "active", serviceUUID, nil)
 		require.NoError(t, err)
 		assert.NotNil(t, result)
+		assert.Equal(t, 1, inv.policySets, "an API edit retires the PDP policy sets its permissions feed (IAM-029)")
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 
@@ -863,10 +865,12 @@ func TestAPIService_SetStatusByUUID(t *testing.T) {
 				return newAPI(1, "a", tenantID), nil
 			},
 		}
-		svc := mustNewAPIService(APIServiceDeps{DB: db, APIRepo: apiRepo, ServiceRepo: &mockServiceRepo{}})
+		inv := &recordingAuthzInvalidator{}
+		svc := mustNewAPIService(APIServiceDeps{DB: db, APIRepo: apiRepo, ServiceRepo: &mockServiceRepo{}, AuthzInvalidator: inv})
 		result, err := svc.SetStatusByUUID(context.Background(), apiUUID, tenantID, "inactive")
 		require.NoError(t, err)
 		assert.NotNil(t, result)
+		assert.Equal(t, 1, inv.policySets, "an API status change retires the PDP policy sets (IAM-029)")
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 }

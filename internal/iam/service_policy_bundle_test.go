@@ -207,11 +207,17 @@ type countingRolePolicyRepo struct {
 	policies []Policy
 	err      error
 	reads    int
+	grants   []RoleGrant // role permissions (IAM-029)
+	grantErr error
 }
 
 func (r *countingRolePolicyRepo) FindPoliciesByUserUUID(context.Context, uuid.UUID, int64) ([]Policy, error) {
 	r.reads++
 	return r.policies, r.err
+}
+
+func (r *countingRolePolicyRepo) FindRoleGrantsByUserUUID(context.Context, uuid.UUID, int64) ([]RoleGrant, error) {
+	return r.grants, r.grantErr
 }
 
 func allowPolicy(action string) Policy {
@@ -360,4 +366,113 @@ func TestResolvedPolicySet_RoundTrip(t *testing.T) {
 	var back resolvedPolicySet
 	require.NoError(t, json.Unmarshal(raw, &back))
 	assert.Equal(t, *set, back)
+}
+
+// ---------------------------------------------------------------------------
+// Role permissions in the PDP (IAM-029)
+// ---------------------------------------------------------------------------
+
+func denyPolicy(action, resource string) Policy {
+	return Policy{PolicyUUID: uuid.New(), Status: "active", UpdatedAt: time.Now(),
+		Document: datatypes.JSON(`{"version":"v1","statement":[{"sid":"Guard","effect":"deny","action":["` + action + `"],"resource":["` + resource + `"]}]}`)}
+}
+
+func TestServiceAuthorization_UserRoleGrants(t *testing.T) {
+	user := uuid.New()
+	storageRead := RoleGrant{Permission: "storage:object:read", Service: "storage", Tenant: "acme"}
+	ask := func(roles *countingRolePolicyRepo, action, resource string) Decision {
+		svc := NewServiceAuthorizationService(&mockServiceRepo{}, &mockServicePolicyRepo{}, roles, nil, 0)
+		return svc.Authorize(context.Background(), AuthzRequest{Principal: user.String(), PrincipalType: PrincipalTypeUser,
+			Action: action, Resource: resource, TenantID: 7})
+	}
+
+	t.Run("RBAC only: the role permission allows its action on its service's resources in the user's tenant", func(t *testing.T) {
+		roles := &countingRolePolicyRepo{grants: []RoleGrant{storageRead}}
+		got := ask(roles, "storage:object:read", "mrn:storage:acme::bucket/photos")
+		assert.True(t, got.Allowed, got.Reason)
+		assert.Equal(t, []string{"rbac.storage.object.read"}, got.MatchedStatements, "the decision names the role permission")
+		assert.NotEmpty(t, got.PolicyVersion)
+		assert.True(t, ask(roles, "storage:object:read", "mrn:storage:acme:web:bucket/photos").Allowed, "any project of the tenant")
+	})
+
+	denied := map[string][2]string{
+		"another tenant":                 {"storage:object:read", "mrn:storage:other::bucket/photos"},
+		"a tenant whose slug extends it": {"storage:object:read", "mrn:storage:acmecorp::bucket/photos"},
+		"platform scope":                 {"storage:object:read", "mrn:storage:::bucket/photos"},
+		"another service's resource":     {"storage:object:read", "mrn:billing:acme::invoice/1"},
+		"a destructive action not held":  {"storage:object:delete", "mrn:storage:acme::bucket/photos"},
+		"a broader action not held":      {"storage:object:*", "mrn:storage:acme::bucket/photos"},
+		"a legacy flat resource":         {"storage:object:read", "bucket/photos"},
+		"a malformed MRN":                {"storage:object:read", "mrn:storage:acme"},
+	}
+	for name, q := range denied {
+		t.Run("denied: "+name, func(t *testing.T) {
+			got := ask(&countingRolePolicyRepo{grants: []RoleGrant{storageRead}}, q[0], q[1])
+			assert.False(t, got.Allowed)
+			assert.False(t, got.Unavailable)
+		})
+	}
+
+	t.Run("policy only: unchanged by the bridge", func(t *testing.T) {
+		roles := &countingRolePolicyRepo{policies: []Policy{allowPolicy("doc:read")}}
+		assert.True(t, ask(roles, "doc:read", "r").Allowed)
+		assert.False(t, ask(roles, "storage:object:read", "mrn:storage:acme::bucket/photos").Allowed)
+	})
+
+	t.Run("both: one evaluation answers each grant", func(t *testing.T) {
+		roles := &countingRolePolicyRepo{policies: []Policy{allowPolicy("doc:read")}, grants: []RoleGrant{storageRead}}
+		assert.True(t, ask(roles, "doc:read", "r").Allowed)
+		assert.True(t, ask(roles, "storage:object:read", "mrn:storage:acme::bucket/photos").Allowed)
+	})
+
+	t.Run("an explicit deny in a role policy overrides the RBAC allow", func(t *testing.T) {
+		roles := &countingRolePolicyRepo{
+			policies: []Policy{denyPolicy("storage:object:read", "mrn:storage:acme::bucket/secret")},
+			grants:   []RoleGrant{storageRead},
+		}
+		got := ask(roles, "storage:object:read", "mrn:storage:acme::bucket/secret")
+		assert.False(t, got.Allowed)
+		assert.Equal(t, decisionExplicitDeny, got.Reason)
+		assert.Equal(t, []string{"Guard"}, got.MatchedStatements)
+		assert.True(t, ask(roles, "storage:object:read", "mrn:storage:acme::bucket/photos").Allowed, "the deny is no wider than written")
+	})
+
+	t.Run("a grant with no MRN place grants nothing", func(t *testing.T) {
+		for name, g := range map[string]RoleGrant{
+			"service name outside the MRN grammar": {Permission: "storage:object:read", Service: "My Storage", Tenant: "acme"},
+			"empty tenant":                         {Permission: "storage:object:read", Service: "storage"},
+			"empty service":                        {Permission: "storage:object:read", Tenant: "acme"},
+		} {
+			roles := &countingRolePolicyRepo{grants: []RoleGrant{g}}
+			got := ask(roles, "storage:object:read", "mrn:storage:acme::bucket/photos")
+			assert.False(t, got.Allowed, name)
+			assert.False(t, ask(roles, "storage:object:read", "mrn:storage:::bucket/photos").Allowed, name)
+		}
+	})
+
+	t.Run("reading the grants fails closed as an outage", func(t *testing.T) {
+		got := ask(&countingRolePolicyRepo{policies: []Policy{allowPolicy("doc:read")}, grantErr: assert.AnError}, "doc:read", "r")
+		assert.False(t, got.Allowed)
+		assert.True(t, got.Unavailable)
+	})
+
+	t.Run("the policy version changes with the grants", func(t *testing.T) {
+		none := ask(&countingRolePolicyRepo{}, "a:b", "r").PolicyVersion
+		one := ask(&countingRolePolicyRepo{grants: []RoleGrant{storageRead}}, "a:b", "r").PolicyVersion
+		two := ask(&countingRolePolicyRepo{grants: []RoleGrant{storageRead, {Permission: "storage:object:write", Service: "storage", Tenant: "acme"}}}, "a:b", "r").PolicyVersion
+		assert.NotEqual(t, none, one)
+		assert.NotEqual(t, one, two)
+		assert.Equal(t, one, ask(&countingRolePolicyRepo{grants: []RoleGrant{storageRead}}, "a:b", "r").PolicyVersion, "stable for the same grants")
+	})
+
+	t.Run("a revoked role permission is not served from the cache after a role change", func(t *testing.T) {
+		c, _ := newPolicySetCache(t)
+		roles := &countingRolePolicyRepo{grants: []RoleGrant{storageRead}}
+		svc := NewServiceAuthorizationService(&mockServiceRepo{}, &mockServicePolicyRepo{}, roles, c, time.Minute)
+		q := AuthzRequest{Principal: user.String(), PrincipalType: PrincipalTypeUser, Action: "storage:object:read", Resource: "mrn:storage:acme::bucket/photos", TenantID: 7}
+		require.True(t, svc.Authorize(context.Background(), q).Allowed)
+		roles.grants = nil
+		NewDBAuthorizationTokenInvalidator(nil, c, c).InvalidatePolicySets(context.Background())
+		assert.False(t, svc.Authorize(context.Background(), q).Allowed)
+	})
 }

@@ -25,7 +25,8 @@ func (r *recordingInvalidator) InvalidateTenant(context.Context, int64)        {
 func TestDBAuthorizationTokenInvalidator_InvalidateRoleChange(t *testing.T) {
 	db, mock := newMockGormDB(t)
 	cacheInvalidator := &recordingInvalidator{}
-	invalidator := NewDBAuthorizationTokenInvalidator(db, cacheInvalidator, nil)
+	sets := &countingPolicySets{}
+	invalidator := NewDBAuthorizationTokenInvalidator(db, cacheInvalidator, sets)
 
 	mock.ExpectQuery(`SELECT DISTINCT "user_id" FROM "user_roles" WHERE role_id IN \(\$1\)`).
 		WithArgs(int64(7)).
@@ -41,7 +42,11 @@ func TestDBAuthorizationTokenInvalidator_InvalidateRoleChange(t *testing.T) {
 
 	require.NoError(t, invalidator.InvalidateRoleChange(context.Background(), 7))
 	assert.ElementsMatch(t, []string{"sub-11", "sub-12"}, cacheInvalidator.subs)
+	assert.Equal(t, 1, sets.n, "role permissions feed users' PDP policy sets (IAM-029)")
 	assert.NoError(t, mock.ExpectationsWereMet())
+
+	require.NoError(t, invalidator.InvalidateRoleChange(context.Background()))
+	assert.Equal(t, 1, sets.n, "no role, nothing to retire")
 }
 
 func TestDBAuthorizationTokenInvalidator_EdgeCases(t *testing.T) {

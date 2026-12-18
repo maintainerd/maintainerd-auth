@@ -16,6 +16,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/mrn"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 )
 
@@ -167,8 +168,46 @@ func activePolicyDocuments(policies []Policy) ([]PolicyDocument, string, error) 
 	return docs, policyBundleVersion(versionInputs), nil
 }
 
+// roleGrantSidPrefix marks the statements bridged from role permissions, so a
+// decision's matched_statements shows that RBAC decided it.
+const roleGrantSidPrefix = "rbac."
+
+// roleGrantDocument bridges a user's role permissions (RBAC, the token's
+// `permissions` claim) into the PDP (IAM-029): each becomes an implicit allow
+// of exactly that action on mrn:<api's service>:<user's tenant>:*:*, beside
+// the role policies, so one evaluation answers both and a policy deny still
+// wins. The resource stays inside the user's own tenant and the API's service,
+// as the token is valid only at that API. A grant whose service or tenant name
+// is not an MRN segment has no resource to place it on and grants nothing.
+// It returns nil when no grant applies, and the inputs that version the set.
+func roleGrantDocument(grants []RoleGrant) (*PolicyDocument, []string) {
+	var stmts []PolicyStatement
+	var inputs []string
+	for _, g := range grants {
+		if g.Tenant == "" {
+			continue // an empty tenant segment is platform scope, never a tenant's grant
+		}
+		resource := mrn.Prefix + g.Service + ":" + g.Tenant + ":*:*"
+		if _, err := mrn.ParsePattern(resource); err != nil {
+			continue
+		}
+		stmts = append(stmts, PolicyStatement{
+			Sid:      roleGrantSidPrefix + strings.ReplaceAll(g.Permission, ":", "."),
+			Effect:   "allow",
+			Action:   []string{g.Permission},
+			Resource: []string{resource},
+		})
+		inputs = append(inputs, "rbac:"+g.Permission+"@"+resource)
+	}
+	if len(stmts) == 0 {
+		return nil, nil
+	}
+	return &PolicyDocument{Version: policyVersionV1, Statement: stmts}, inputs
+}
+
 // userPolicies resolves a user principal (by uuid) to the policies of its
-// active roles in the tenant (IAM-008).
+// active roles in the tenant (IAM-008) and the role permissions those roles
+// hold (IAM-029).
 func (s *serviceAuthorizationService) userPolicies(ctx context.Context, req AuthzRequest) ([]PolicyDocument, string, error) {
 	userUUID, err := uuid.Parse(strings.TrimSpace(req.Principal))
 	if err != nil {
@@ -186,9 +225,17 @@ func (s *serviceAuthorizationService) userPolicies(ctx context.Context, req Auth
 		if err != nil {
 			return nil, err
 		}
+		grants, err := s.rolePolicyRepo.FindRoleGrantsByUserUUID(ctx, userUUID, req.TenantID)
+		if err != nil {
+			return nil, err
+		}
 		docs, version, err := activePolicyDocuments(policies)
 		if err != nil {
 			return nil, err
+		}
+		if doc, inputs := roleGrantDocument(grants); doc != nil {
+			docs = append(docs, *doc)
+			version = policyBundleVersion(append([]string{version}, inputs...))
 		}
 		return &resolvedPolicySet{Version: version, Policies: docs}, nil
 	})

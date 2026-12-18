@@ -390,6 +390,9 @@ func (s *apiService) Update(ctx context.Context, apiUUID uuid.UUID, tenantID int
 		span.SetStatus(codes.Error, "failed to update api")
 		return nil, err
 	}
+	// An API's status and service place its permissions in users' PDP policy
+	// sets (IAM-029).
+	s.authzInvalidator.InvalidatePolicySets(ctx)
 
 	span.SetStatus(codes.Ok, "")
 	return res, nil
@@ -447,6 +450,7 @@ func (s *apiService) SetStatusByUUID(ctx context.Context, apiUUID uuid.UUID, ten
 		span.SetStatus(codes.Error, "failed to update api status")
 		return nil, err
 	}
+	s.authzInvalidator.InvalidatePolicySets(ctx)
 
 	span.SetStatus(codes.Ok, "")
 	return toAPIServiceDataResult(updatedAPI), nil

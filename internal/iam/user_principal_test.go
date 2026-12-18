@@ -30,6 +30,10 @@ func (s *stubRolePolicyRepo) FindPoliciesByUserUUID(_ context.Context, u uuid.UU
 	return s.policies, nil
 }
 
+func (s *stubRolePolicyRepo) FindRoleGrantsByUserUUID(context.Context, uuid.UUID, int64) ([]RoleGrant, error) {
+	return nil, nil
+}
+
 func TestEvaluate_MatchedStatements(t *testing.T) {
 	doc := PolicyDocument{Version: "v1", Statement: []PolicyStatement{
 		{Sid: "ReadAll", Effect: "allow", Action: []string{"doc:read"}, Resource: []string{"*"}},

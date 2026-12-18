@@ -113,6 +113,32 @@ func TestRolePolicyRepository(t *testing.T) {
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 
+	t.Run("FindRoleGrantsByUserUUID joins only active, live rows, scoped to the tenant (IAM-029)", func(t *testing.T) {
+		db, mock := newMockGormDB(t)
+		mock.ExpectQuery(`SELECT DISTINCT permissions\.name AS permission, services\.name AS service, tenants\.name AS tenant FROM "permissions" `+
+			`JOIN apis ON apis\.api_id = permissions\.api_id AND apis\.status = \$1 AND apis\.deleted_at IS NULL `+
+			`JOIN services ON services\.service_id = apis\.service_id AND services\.deleted_at IS NULL `+
+			`JOIN role_permissions ON role_permissions\.permission_id = permissions\.permission_id `+
+			`JOIN roles ON roles\.role_id = role_permissions\.role_id AND roles\.status = \$2 AND roles\.deleted_at IS NULL `+
+			`JOIN user_roles ON user_roles\.role_id = roles\.role_id `+
+			`JOIN users ON users\.user_id = user_roles\.user_id AND users\.status = \$3 AND users\.deleted_at IS NULL `+
+			`JOIN tenants ON tenants\.tenant_id = users\.tenant_id `+
+			`WHERE \(users\.user_uuid = \$4 AND permissions\.status = \$5 AND permissions\.deleted_at IS NULL\) `+
+			`AND users\.tenant_id = \$6 AND roles\.tenant_id = \$7 AND permissions\.tenant_id = \$8 AND apis\.tenant_id = \$9 `+
+			`ORDER BY permission, service`).
+			WithArgs(shared.StatusActive, shared.StatusActive, shared.StatusActive, testUserUUID, shared.StatusActive, tenantID, tenantID, tenantID, tenantID).
+			WillReturnRows(sqlmock.NewRows([]string{"permission", "service", "tenant"}).AddRow("storage:object:read", "storage", "acme"))
+		mock.ExpectQuery(`SELECT DISTINCT permissions\.name`).WillReturnError(errors.New("join failed"))
+		repo := NewRolePolicyRepository(db)
+
+		got, err := repo.FindRoleGrantsByUserUUID(ctx, testUserUUID, tenantID)
+		require.NoError(t, err)
+		assert.Equal(t, []RoleGrant{{Permission: "storage:object:read", Service: "storage", Tenant: "acme"}}, got)
+		_, err = repo.FindRoleGrantsByUserUUID(ctx, testUserUUID, tenantID)
+		require.EqualError(t, err, "join failed")
+		assert.NoError(t, mock.ExpectationsWereMet())
+	})
+
 	t.Run("FindPoliciesByRoleID lists live policies of the tenant by name", func(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectQuery(`SELECT .* FROM "policies" JOIN role_policies ON role_policies\.policy_id = policies\.policy_id `+

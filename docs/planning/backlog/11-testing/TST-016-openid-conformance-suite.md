@@ -103,3 +103,14 @@ FAPI-2 to FAPI-5 are listed under FAPI-1's entry today (it fails every module fi
 Checks: `actionlint` (v1.7.7) passes on all workflows; the harness tests pass. The suite image could not be pulled here (`registry.gitlab.com`'s CDN is blocked by the sandbox's network policy), and the auth image could not be built (Alpine's package CDN is blocked too), so **no plan ran**. Instead, the server binary ran on the host against Postgres and Redis in Docker, and the harness's own `seed()` ran against it: setup, admin step-up, the user and all seven clients succeeded, the `bcl`, `fapi` and `fapi2` rows store the back-channel URI, `dpop_required`, `require_pkce` and `id_token_signed_response_alg=PS256`, every plan config renders, and the FAPI-1 and FAPI-2 discovery facts above were checked against that server.
 
 Left: the first nightly run (back-channel logout and FAPI results; triage any back-channel module failure, and give FAPI-2 to FAPI-5 their own entries); the OP fixes for FAPI-1 to FAPI-5; a human review of the REVIEW screenshots for certification.
+
+## Fix 2026-12-18
+
+The nightly conformance job has not run a plan since 2026-12-06 (issue #112 lists 53 modules as "did not run"). Cause, from the 2026-12-17 job log: `docker compose run runner` failed with `exec: "/ms-playwright-agent/venv/bin/python": no such file or directory`. The pinned `mcr.microsoft.com/playwright/python` image keeps Playwright in the system Python and has no such virtualenv, so the runner never started and `summary.json` was never written.
+
+- `docker-compose.yml`: the runner entrypoint is `python3 -I -u conformance.py`.
+- `runner.Dockerfile`: a build-time `import playwright.sync_api`, so an image whose layout moves again fails the build, not the nightly.
+- `conformance.py`: a run with zero modules prints why and exits 1 (it already returned non-zero; now it says so).
+- `nightly.yml`: the regression step skips the comparison when this run produced no module results, so a run that failed to start no longer files a "did not run" regression issue.
+
+Not verified: the runner image could not be pulled here (no Docker daemon), so the first nightly after merge confirms the fix.

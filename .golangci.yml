@@ -496,7 +496,6 @@ linters:
       - {linters: [goconst], path: '^internal/oauth/service_authorize\.go$', text: '^string `(?:consent)` has'} # ARC-020
       - {linters: [goconst], path: '^internal/oauth/service_token\.go$', text: '^string `(?:Bearer)` has'} # ARC-020
       - {linters: [goconst], path: '^internal/platform/config/secret_manager\.go$', text: '^string `(?:azure_kv|env|file|gcp|vault)` has'} # ARC-020
-      - {linters: [goconst], path: '^internal/platform/cookie/cookie\.go$', text: '^string `(?:lax|none|strict)` has'} # ARC-020
       - {linters: [goconst], path: '^internal/platform/database/base_repository\.go$', text: '^string `(?:ASC|DESC|desc)` has'} # ARC-020
       - {linters: [goconst], path: '^internal/platform/middleware/jwt_middleware\.go$', text: '^string `(?:dpop)` has'} # ARC-020
       - {linters: [goconst], path: '^internal/platform/security/otp_logging\.go$', text: '^string `(?:\[redacted\])` has'} # ARC-020

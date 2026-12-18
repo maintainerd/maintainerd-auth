@@ -444,7 +444,7 @@ const mutantsPerCache = 40
 // maxMutantRSS caps the resident memory of one mutant's `go test` tree (the
 // linker alone peaks near 600 MiB; a healthy test binary stays far below the
 // rest), well under the 7 GiB of a GitHub-hosted runner.
-const maxMutantRSS = 2 << 30
+var maxMutantRSS int64 = 2 << 30
 
 // mutantCache gives the mutants a throwaway GOCACHE: a hard-link clone of the
 // real, warm one (no disk cost, nothing recompiled), thrown away and re-cloned

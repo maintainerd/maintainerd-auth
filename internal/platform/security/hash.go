@@ -118,13 +118,24 @@ func ComparePassword(hash []byte, password []byte) bool {
 // CompareClientSecret performs a constant-time bcrypt comparison between a
 // plaintext client secret and its stored hash, preventing timing attacks. The
 // stored hash format is detected once so only a single algorithm family runs.
+// A secret that verified against this exact stored hash recently is accepted
+// from the verified-secret cache instead (OAU-039); anything else, including
+// every wrong secret, still runs the slow hash.
 func CompareClientSecret(plaintext, hash string) bool {
+	if verifiedSecrets.verified(hash, plaintext) {
+		return true
+	}
+	var ok bool
 	switch detectPasswordHashFormat(hash) {
 	case hashFormatKDF:
-		return verifyPasswordKDF(hash, []byte(plaintext))
+		ok = verifyPasswordKDF(hash, []byte(plaintext))
 	default:
-		return compareBcrypt([]byte(hash), []byte(plaintext))
+		ok = compareBcrypt([]byte(hash), []byte(plaintext))
 	}
+	if ok {
+		verifiedSecrets.remember(hash, plaintext)
+	}
+	return ok
 }
 
 // IsBcryptHash reports whether a stored hash is a bcrypt hash: the one format

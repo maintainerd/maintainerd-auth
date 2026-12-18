@@ -86,6 +86,8 @@ var grpcServicePermissions = map[string]string{
 	grpcMethod(authv1.RoleService_ServiceDesc.ServiceName, "RemoveRolePermission"): "role:permission:delete",
 
 	grpcMethod(authv1.AuthorizationService_ServiceDesc.ServiceName, "Authorize"): "",
+	// The runtime home of the bundle (IAM-031): served without the control plane.
+	grpcMethod(authv1.AuthorizationService_ServiceDesc.ServiceName, "GetMyPolicyBundle"): "",
 
 	grpcMethod(authv1.ClientService_ServiceDesc.ServiceName, "ListClients"):               "client:read",
 	grpcMethod(authv1.ClientService_ServiceDesc.ServiceName, "GetClient"):                 "client:read",
@@ -423,7 +425,8 @@ func init() {
 // own request path, and the ones PDP_RATE_LIMIT_PER_MINUTE may budget apart
 // from orchestration, so a hot PDP path cannot starve a CreateTenant.
 var grpcPDPMethods = map[string]struct{}{
-	grpcMethod(authv1.AuthorizationService_ServiceDesc.ServiceName, "Authorize"):       {},
-	grpcMethod(authv1.ServiceService_ServiceDesc.ServiceName, "GetMyPolicyBundle"):     {},
-	grpcMethod(authv1.OAuthIntrospectionService_ServiceDesc.ServiceName, "Introspect"): {},
+	grpcMethod(authv1.AuthorizationService_ServiceDesc.ServiceName, "Authorize"):         {},
+	grpcMethod(authv1.AuthorizationService_ServiceDesc.ServiceName, "GetMyPolicyBundle"): {},
+	grpcMethod(authv1.ServiceService_ServiceDesc.ServiceName, "GetMyPolicyBundle"):       {},
+	grpcMethod(authv1.OAuthIntrospectionService_ServiceDesc.ServiceName, "Introspect"):   {},
 }

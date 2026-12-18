@@ -19,7 +19,8 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	AuthorizationService_Authorize_FullMethodName = "/maintainerd.auth.v1.AuthorizationService/Authorize"
+	AuthorizationService_Authorize_FullMethodName         = "/maintainerd.auth.v1.AuthorizationService/Authorize"
+	AuthorizationService_GetMyPolicyBundle_FullMethodName = "/maintainerd.auth.v1.AuthorizationService/GetMyPolicyBundle"
 )
 
 // AuthorizationServiceClient is the client API for AuthorizationService service.
@@ -27,6 +28,11 @@ const (
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 type AuthorizationServiceClient interface {
 	Authorize(ctx context.Context, in *AuthorizeRequest, opts ...grpc.CallOption) (*AuthorizeResponse, error)
+	// The calling service's own policy bundle, for local evaluation. Served
+	// whenever gRPC is (runtime-only instances too); the tenant and service come
+	// from the token, never from the request. Replaces
+	// ServiceService.GetMyPolicyBundle (IAM-031).
+	GetMyPolicyBundle(ctx context.Context, in *AuthorizationServiceGetMyPolicyBundleRequest, opts ...grpc.CallOption) (*AuthorizationServiceGetMyPolicyBundleResponse, error)
 }
 
 type authorizationServiceClient struct {
@@ -47,11 +53,26 @@ func (c *authorizationServiceClient) Authorize(ctx context.Context, in *Authoriz
 	return out, nil
 }
 
+func (c *authorizationServiceClient) GetMyPolicyBundle(ctx context.Context, in *AuthorizationServiceGetMyPolicyBundleRequest, opts ...grpc.CallOption) (*AuthorizationServiceGetMyPolicyBundleResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AuthorizationServiceGetMyPolicyBundleResponse)
+	err := c.cc.Invoke(ctx, AuthorizationService_GetMyPolicyBundle_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // AuthorizationServiceServer is the server API for AuthorizationService service.
 // All implementations must embed UnimplementedAuthorizationServiceServer
 // for forward compatibility.
 type AuthorizationServiceServer interface {
 	Authorize(context.Context, *AuthorizeRequest) (*AuthorizeResponse, error)
+	// The calling service's own policy bundle, for local evaluation. Served
+	// whenever gRPC is (runtime-only instances too); the tenant and service come
+	// from the token, never from the request. Replaces
+	// ServiceService.GetMyPolicyBundle (IAM-031).
+	GetMyPolicyBundle(context.Context, *AuthorizationServiceGetMyPolicyBundleRequest) (*AuthorizationServiceGetMyPolicyBundleResponse, error)
 	mustEmbedUnimplementedAuthorizationServiceServer()
 }
 
@@ -64,6 +85,9 @@ type UnimplementedAuthorizationServiceServer struct{}
 
 func (UnimplementedAuthorizationServiceServer) Authorize(context.Context, *AuthorizeRequest) (*AuthorizeResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method Authorize not implemented")
+}
+func (UnimplementedAuthorizationServiceServer) GetMyPolicyBundle(context.Context, *AuthorizationServiceGetMyPolicyBundleRequest) (*AuthorizationServiceGetMyPolicyBundleResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetMyPolicyBundle not implemented")
 }
 func (UnimplementedAuthorizationServiceServer) mustEmbedUnimplementedAuthorizationServiceServer() {}
 func (UnimplementedAuthorizationServiceServer) testEmbeddedByValue()                              {}
@@ -104,6 +128,24 @@ func _AuthorizationService_Authorize_Handler(srv interface{}, ctx context.Contex
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AuthorizationService_GetMyPolicyBundle_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(AuthorizationServiceGetMyPolicyBundleRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AuthorizationServiceServer).GetMyPolicyBundle(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AuthorizationService_GetMyPolicyBundle_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AuthorizationServiceServer).GetMyPolicyBundle(ctx, req.(*AuthorizationServiceGetMyPolicyBundleRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // AuthorizationService_ServiceDesc is the grpc.ServiceDesc for AuthorizationService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -114,6 +156,10 @@ var AuthorizationService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "Authorize",
 			Handler:    _AuthorizationService_Authorize_Handler,
+		},
+		{
+			MethodName: "GetMyPolicyBundle",
+			Handler:    _AuthorizationService_GetMyPolicyBundle_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

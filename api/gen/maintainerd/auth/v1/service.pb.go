@@ -1353,9 +1353,9 @@ const file_maintainerd_auth_v1_service_proto_rawDesc = "" +
 	"service_id\x18\x02 \x01(\tR\tserviceId\x12\x1b\n" +
 	"\tpolicy_id\x18\x03 \x01(\tR\bpolicyId\"7\n" +
 	"\x1bRemoveServicePolicyResponse\x12\x18\n" +
-	"\aremoved\x18\x01 \x01(\bR\aremoved2\xe5\a\n" +
-	"\x0eServiceService\x12r\n" +
-	"\x11GetMyPolicyBundle\x12-.maintainerd.auth.v1.GetMyPolicyBundleRequest\x1a..maintainerd.auth.v1.GetMyPolicyBundleResponse\x12c\n" +
+	"\aremoved\x18\x01 \x01(\bR\aremoved2\xea\a\n" +
+	"\x0eServiceService\x12w\n" +
+	"\x11GetMyPolicyBundle\x12-.maintainerd.auth.v1.GetMyPolicyBundleRequest\x1a..maintainerd.auth.v1.GetMyPolicyBundleResponse\"\x03\x88\x02\x01\x12c\n" +
 	"\fListServices\x12(.maintainerd.auth.v1.ListServicesRequest\x1a).maintainerd.auth.v1.ListServicesResponse\x12]\n" +
 	"\n" +
 	"GetService\x12&.maintainerd.auth.v1.GetServiceRequest\x1a'.maintainerd.auth.v1.GetServiceResponse\x12f\n" +

@@ -2,10 +2,17 @@ syntax = "proto3";
 
 package maintainerd.auth.v1;
 
+import "maintainerd/auth/v1/service.proto";
+
 option go_package = "github.com/maintainerd/maintainerd-auth/api/gen/maintainerd/auth/v1;authv1";
 
 service AuthorizationService {
   rpc Authorize(AuthorizeRequest) returns (AuthorizeResponse);
+  // The calling service's own policy bundle, for local evaluation. Served
+  // whenever gRPC is (runtime-only instances too); the tenant and service come
+  // from the token, never from the request. Replaces
+  // ServiceService.GetMyPolicyBundle (IAM-031).
+  rpc GetMyPolicyBundle(AuthorizationServiceGetMyPolicyBundleRequest) returns (AuthorizationServiceGetMyPolicyBundleResponse);
 }
 
 message AuthorizeRequest {
@@ -29,4 +36,16 @@ message AuthorizeResponse {
   string policy_version = 3;
   // Statement ids (sid) that decided: the deny, or every matching allow.
   repeated string matched_statements = 4;
+}
+
+message AuthorizationServiceGetMyPolicyBundleRequest {
+  // The etag of the bundle the caller holds; a match answers not_modified with
+  // no bundle.
+  string if_none_match = 1;
+}
+
+message AuthorizationServiceGetMyPolicyBundleResponse {
+  ServicePolicyBundle bundle = 1;
+  string etag = 2;
+  bool not_modified = 3;
 }

@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	authv1 "github.com/maintainerd/maintainerd-auth/api/gen/maintainerd/auth/v1"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -134,4 +135,67 @@ func TestAuthorizationGRPCHandler_Authorize_RefusesMalformedMRNResource(t *testi
 
 	assert.Nil(t, res)
 	assert.Equal(t, codes.InvalidArgument, status.Code(err))
+}
+
+// IAM-031: the runtime home of the bundle answers exactly like the deprecated
+// ServiceService twin: the caller's own bundle, its tenant from the token.
+func TestAuthorizationGRPCHandler_GetMyPolicyBundle(t *testing.T) {
+	serviceCtx := middleware.ContextWithJWTClaims(context.Background(), &middleware.JWTClaims{
+		Service: "billing", SubjectType: "service", ClientID: "client-1", TenantID: 7,
+	})
+	bundleFor := func(t *testing.T) *mockAuthorizationService {
+		return &mockAuthorizationService{policyBundleFn: func(identity ServiceIdentity) (*PolicyBundle, string, error) {
+			assert.Equal(t, ServiceIdentity{ServiceName: "billing", ClientID: "client-1", TenantID: 7}, identity)
+			return &PolicyBundle{Service: "billing", Version: "v7"}, `"v7"`, nil
+		}}
+	}
+
+	t.Run("the caller's own bundle", func(t *testing.T) {
+		resp, err := NewAuthorizationGRPCHandler(bundleFor(t)).GetMyPolicyBundle(serviceCtx, &authv1.AuthorizationServiceGetMyPolicyBundleRequest{})
+		require.NoError(t, err)
+		assert.Equal(t, "billing", resp.GetBundle().GetService())
+		assert.Equal(t, `"v7"`, resp.GetEtag())
+		assert.False(t, resp.GetNotModified())
+	})
+
+	t.Run("a matching etag carries no bundle; a stale one does", func(t *testing.T) {
+		h := NewAuthorizationGRPCHandler(bundleFor(t))
+		resp, err := h.GetMyPolicyBundle(serviceCtx, &authv1.AuthorizationServiceGetMyPolicyBundleRequest{IfNoneMatch: `"v7"`})
+		require.NoError(t, err)
+		assert.True(t, resp.GetNotModified())
+		assert.Nil(t, resp.GetBundle())
+
+		resp, err = h.GetMyPolicyBundle(serviceCtx, &authv1.AuthorizationServiceGetMyPolicyBundleRequest{IfNoneMatch: `"v6"`})
+		require.NoError(t, err)
+		assert.False(t, resp.GetNotModified())
+		assert.NotNil(t, resp.GetBundle())
+	})
+
+	t.Run("denied: no token, a user token, a delegated token", func(t *testing.T) {
+		h := NewAuthorizationGRPCHandler(&mockAuthorizationService{policyBundleFn: func(ServiceIdentity) (*PolicyBundle, string, error) {
+			t.Fatal("an identity that is not the service's own reached the bundle")
+			return nil, "", nil
+		}})
+		for name, ctx := range map[string]context.Context{
+			"no token": context.Background(),
+			"user":     middleware.ContextWithJWTClaims(context.Background(), &middleware.JWTClaims{Sub: "user-1", TenantID: 7}),
+			// A delegated token's authority is bounded by its user, which a bundle cannot express.
+			"delegated": middleware.ContextWithJWTClaims(context.Background(), &middleware.JWTClaims{
+				Service: "billing", SubjectType: "service", ClientID: "client-1", TenantID: 7, Actor: "client-1",
+			}),
+		} {
+			_, err := h.GetMyPolicyBundle(ctx, &authv1.AuthorizationServiceGetMyPolicyBundleRequest{})
+			assert.Equal(t, codes.Unauthenticated, status.Code(err), name)
+		}
+	})
+
+	t.Run("a missing PDP or a service error fails closed", func(t *testing.T) {
+		_, err := NewAuthorizationGRPCHandler(nil).GetMyPolicyBundle(serviceCtx, &authv1.AuthorizationServiceGetMyPolicyBundleRequest{})
+		assert.Equal(t, codes.Internal, status.Code(err))
+
+		_, err = NewAuthorizationGRPCHandler(&mockAuthorizationService{policyBundleFn: func(ServiceIdentity) (*PolicyBundle, string, error) {
+			return nil, "", apperror.NewForbidden("this token is not bound to a tenant")
+		}}).GetMyPolicyBundle(serviceCtx, &authv1.AuthorizationServiceGetMyPolicyBundleRequest{})
+		assert.Equal(t, codes.PermissionDenied, status.Code(err))
+	})
 }

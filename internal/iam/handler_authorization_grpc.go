@@ -87,3 +87,14 @@ func (h *AuthorizationGRPCHandler) Authorize(ctx context.Context, req *authv1.Au
 	return &authv1.AuthorizeResponse{Allowed: decision.Allowed, Reason: decision.Reason,
 		PolicyVersion: decision.PolicyVersion, MatchedStatements: decision.MatchedStatements}, nil
 }
+
+// GetMyPolicyBundle serves the calling service's bundle on the runtime surface,
+// so a runtime-only instance (GRPC_ENABLED without the control plane) offers
+// local evaluation next to the PDP (IAM-031).
+func (h *AuthorizationGRPCHandler) GetMyPolicyBundle(ctx context.Context, req *authv1.AuthorizationServiceGetMyPolicyBundleRequest) (*authv1.AuthorizationServiceGetMyPolicyBundleResponse, error) {
+	bundle, etag, notModified, err := myPolicyBundle(ctx, h.authorizationService, req.GetIfNoneMatch())
+	if err != nil {
+		return nil, err
+	}
+	return &authv1.AuthorizationServiceGetMyPolicyBundleResponse{Bundle: bundle, Etag: etag, NotModified: notModified}, nil
+}

@@ -166,11 +166,117 @@ func (x *AuthorizeResponse) GetMatchedStatements() []string {
 	return nil
 }
 
+type AuthorizationServiceGetMyPolicyBundleRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The etag of the bundle the caller holds; a match answers not_modified with
+	// no bundle.
+	IfNoneMatch   string `protobuf:"bytes,1,opt,name=if_none_match,json=ifNoneMatch,proto3" json:"if_none_match,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AuthorizationServiceGetMyPolicyBundleRequest) Reset() {
+	*x = AuthorizationServiceGetMyPolicyBundleRequest{}
+	mi := &file_maintainerd_auth_v1_authorization_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AuthorizationServiceGetMyPolicyBundleRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AuthorizationServiceGetMyPolicyBundleRequest) ProtoMessage() {}
+
+func (x *AuthorizationServiceGetMyPolicyBundleRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_maintainerd_auth_v1_authorization_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AuthorizationServiceGetMyPolicyBundleRequest.ProtoReflect.Descriptor instead.
+func (*AuthorizationServiceGetMyPolicyBundleRequest) Descriptor() ([]byte, []int) {
+	return file_maintainerd_auth_v1_authorization_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *AuthorizationServiceGetMyPolicyBundleRequest) GetIfNoneMatch() string {
+	if x != nil {
+		return x.IfNoneMatch
+	}
+	return ""
+}
+
+type AuthorizationServiceGetMyPolicyBundleResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Bundle        *ServicePolicyBundle   `protobuf:"bytes,1,opt,name=bundle,proto3" json:"bundle,omitempty"`
+	Etag          string                 `protobuf:"bytes,2,opt,name=etag,proto3" json:"etag,omitempty"`
+	NotModified   bool                   `protobuf:"varint,3,opt,name=not_modified,json=notModified,proto3" json:"not_modified,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AuthorizationServiceGetMyPolicyBundleResponse) Reset() {
+	*x = AuthorizationServiceGetMyPolicyBundleResponse{}
+	mi := &file_maintainerd_auth_v1_authorization_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AuthorizationServiceGetMyPolicyBundleResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AuthorizationServiceGetMyPolicyBundleResponse) ProtoMessage() {}
+
+func (x *AuthorizationServiceGetMyPolicyBundleResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_maintainerd_auth_v1_authorization_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AuthorizationServiceGetMyPolicyBundleResponse.ProtoReflect.Descriptor instead.
+func (*AuthorizationServiceGetMyPolicyBundleResponse) Descriptor() ([]byte, []int) {
+	return file_maintainerd_auth_v1_authorization_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *AuthorizationServiceGetMyPolicyBundleResponse) GetBundle() *ServicePolicyBundle {
+	if x != nil {
+		return x.Bundle
+	}
+	return nil
+}
+
+func (x *AuthorizationServiceGetMyPolicyBundleResponse) GetEtag() string {
+	if x != nil {
+		return x.Etag
+	}
+	return ""
+}
+
+func (x *AuthorizationServiceGetMyPolicyBundleResponse) GetNotModified() bool {
+	if x != nil {
+		return x.NotModified
+	}
+	return false
+}
+
 var File_maintainerd_auth_v1_authorization_proto protoreflect.FileDescriptor
 
 const file_maintainerd_auth_v1_authorization_proto_rawDesc = "" +
 	"\n" +
-	"'maintainerd/auth/v1/authorization.proto\x12\x13maintainerd.auth.v1\"\x8b\x01\n" +
+	"'maintainerd/auth/v1/authorization.proto\x12\x13maintainerd.auth.v1\x1a!maintainerd/auth/v1/service.proto\"\x8b\x01\n" +
 	"\x10AuthorizeRequest\x12\x1c\n" +
 	"\tprincipal\x18\x01 \x01(\tR\tprincipal\x12\x16\n" +
 	"\x06action\x18\x02 \x01(\tR\x06action\x12\x1a\n" +
@@ -180,9 +286,16 @@ const file_maintainerd_auth_v1_authorization_proto_rawDesc = "" +
 	"\aallowed\x18\x01 \x01(\bR\aallowed\x12\x16\n" +
 	"\x06reason\x18\x02 \x01(\tR\x06reason\x12%\n" +
 	"\x0epolicy_version\x18\x03 \x01(\tR\rpolicyVersion\x12-\n" +
-	"\x12matched_statements\x18\x04 \x03(\tR\x11matchedStatements2r\n" +
+	"\x12matched_statements\x18\x04 \x03(\tR\x11matchedStatements\"R\n" +
+	",AuthorizationServiceGetMyPolicyBundleRequest\x12\"\n" +
+	"\rif_none_match\x18\x01 \x01(\tR\vifNoneMatch\"\xa8\x01\n" +
+	"-AuthorizationServiceGetMyPolicyBundleResponse\x12@\n" +
+	"\x06bundle\x18\x01 \x01(\v2(.maintainerd.auth.v1.ServicePolicyBundleR\x06bundle\x12\x12\n" +
+	"\x04etag\x18\x02 \x01(\tR\x04etag\x12!\n" +
+	"\fnot_modified\x18\x03 \x01(\bR\vnotModified2\x8f\x02\n" +
 	"\x14AuthorizationService\x12Z\n" +
-	"\tAuthorize\x12%.maintainerd.auth.v1.AuthorizeRequest\x1a&.maintainerd.auth.v1.AuthorizeResponseBLZJgithub.com/maintainerd/maintainerd-auth/api/gen/maintainerd/auth/v1;authv1b\x06proto3"
+	"\tAuthorize\x12%.maintainerd.auth.v1.AuthorizeRequest\x1a&.maintainerd.auth.v1.AuthorizeResponse\x12\x9a\x01\n" +
+	"\x11GetMyPolicyBundle\x12A.maintainerd.auth.v1.AuthorizationServiceGetMyPolicyBundleRequest\x1aB.maintainerd.auth.v1.AuthorizationServiceGetMyPolicyBundleResponseBLZJgithub.com/maintainerd/maintainerd-auth/api/gen/maintainerd/auth/v1;authv1b\x06proto3"
 
 var (
 	file_maintainerd_auth_v1_authorization_proto_rawDescOnce sync.Once
@@ -196,19 +309,25 @@ func file_maintainerd_auth_v1_authorization_proto_rawDescGZIP() []byte {
 	return file_maintainerd_auth_v1_authorization_proto_rawDescData
 }
 
-var file_maintainerd_auth_v1_authorization_proto_msgTypes = make([]protoimpl.MessageInfo, 2)
+var file_maintainerd_auth_v1_authorization_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
 var file_maintainerd_auth_v1_authorization_proto_goTypes = []any{
-	(*AuthorizeRequest)(nil),  // 0: maintainerd.auth.v1.AuthorizeRequest
-	(*AuthorizeResponse)(nil), // 1: maintainerd.auth.v1.AuthorizeResponse
+	(*AuthorizeRequest)(nil),                              // 0: maintainerd.auth.v1.AuthorizeRequest
+	(*AuthorizeResponse)(nil),                             // 1: maintainerd.auth.v1.AuthorizeResponse
+	(*AuthorizationServiceGetMyPolicyBundleRequest)(nil),  // 2: maintainerd.auth.v1.AuthorizationServiceGetMyPolicyBundleRequest
+	(*AuthorizationServiceGetMyPolicyBundleResponse)(nil), // 3: maintainerd.auth.v1.AuthorizationServiceGetMyPolicyBundleResponse
+	(*ServicePolicyBundle)(nil),                           // 4: maintainerd.auth.v1.ServicePolicyBundle
 }
 var file_maintainerd_auth_v1_authorization_proto_depIdxs = []int32{
-	0, // 0: maintainerd.auth.v1.AuthorizationService.Authorize:input_type -> maintainerd.auth.v1.AuthorizeRequest
-	1, // 1: maintainerd.auth.v1.AuthorizationService.Authorize:output_type -> maintainerd.auth.v1.AuthorizeResponse
-	1, // [1:2] is the sub-list for method output_type
-	0, // [0:1] is the sub-list for method input_type
-	0, // [0:0] is the sub-list for extension type_name
-	0, // [0:0] is the sub-list for extension extendee
-	0, // [0:0] is the sub-list for field type_name
+	4, // 0: maintainerd.auth.v1.AuthorizationServiceGetMyPolicyBundleResponse.bundle:type_name -> maintainerd.auth.v1.ServicePolicyBundle
+	0, // 1: maintainerd.auth.v1.AuthorizationService.Authorize:input_type -> maintainerd.auth.v1.AuthorizeRequest
+	2, // 2: maintainerd.auth.v1.AuthorizationService.GetMyPolicyBundle:input_type -> maintainerd.auth.v1.AuthorizationServiceGetMyPolicyBundleRequest
+	1, // 3: maintainerd.auth.v1.AuthorizationService.Authorize:output_type -> maintainerd.auth.v1.AuthorizeResponse
+	3, // 4: maintainerd.auth.v1.AuthorizationService.GetMyPolicyBundle:output_type -> maintainerd.auth.v1.AuthorizationServiceGetMyPolicyBundleResponse
+	3, // [3:5] is the sub-list for method output_type
+	1, // [1:3] is the sub-list for method input_type
+	1, // [1:1] is the sub-list for extension type_name
+	1, // [1:1] is the sub-list for extension extendee
+	0, // [0:1] is the sub-list for field type_name
 }
 
 func init() { file_maintainerd_auth_v1_authorization_proto_init() }
@@ -216,13 +335,14 @@ func file_maintainerd_auth_v1_authorization_proto_init() {
 	if File_maintainerd_auth_v1_authorization_proto != nil {
 		return
 	}
+	file_maintainerd_auth_v1_service_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_maintainerd_auth_v1_authorization_proto_rawDesc), len(file_maintainerd_auth_v1_authorization_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   2,
+			NumMessages:   4,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

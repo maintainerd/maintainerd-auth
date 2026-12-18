@@ -9,7 +9,12 @@ import "maintainerd/auth/v1/tenant.proto";
 option go_package = "github.com/maintainerd/maintainerd-auth/api/gen/maintainerd/auth/v1;authv1";
 
 service ServiceService {
-  rpc GetMyPolicyBundle(GetMyPolicyBundleRequest) returns (GetMyPolicyBundleResponse);
+  // Deprecated: use AuthorizationService.GetMyPolicyBundle, which is also
+  // served on a runtime-only instance (IAM-031). Kept for one release; this
+  // one is answered only when the control plane is on.
+  rpc GetMyPolicyBundle(GetMyPolicyBundleRequest) returns (GetMyPolicyBundleResponse) {
+    option deprecated = true;
+  }
   rpc ListServices(ListServicesRequest) returns (ListServicesResponse);
   rpc GetService(GetServiceRequest) returns (GetServiceResponse);
   rpc CreateService(CreateServiceRequest) returns (CreateServiceResponse);

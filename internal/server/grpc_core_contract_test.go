@@ -94,8 +94,10 @@ var coreContract = []coreUseCase{
 		"WorkloadIdentityFederationService/GetWorkloadIdentityFederation":   "workload-identity-federation:read",
 	}},
 	{"check a permission, fetch the bundle, introspect", coreAnyService, map[string]string{
-		"AuthorizationService/Authorize": "", "ServiceService/GetMyPolicyBundle": "", "OAuthIntrospectionService/Introspect": "",
-		"TenantService/GetDefaultTenant": "",
+		"AuthorizationService/Authorize": "", "AuthorizationService/GetMyPolicyBundle": "", "OAuthIntrospectionService/Introspect": "",
+		// Deprecated twin, served only with the control plane, kept one release (IAM-031).
+		"ServiceService/GetMyPolicyBundle": "",
+		"TenantService/GetDefaultTenant":   "",
 	}},
 	{"suspend or reactivate a tenant for billing (IAM-033)", coreControl, map[string]string{
 		"TenantService/SetTenantBillingStatus": "tenant:status:billing",

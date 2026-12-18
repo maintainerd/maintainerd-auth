@@ -23,24 +23,35 @@ func NewServiceGRPCHandler(tenantService TenantResolver, serviceService ServiceS
 	return &ServiceGRPCHandler{tenantService: tenantService, serviceService: serviceService, authorizationService: authorizationService}
 }
 
+// GetMyPolicyBundle is the deprecated twin of AuthorizationService.GetMyPolicyBundle
+// (IAM-031), kept for one release; both answer from myPolicyBundle.
 func (h *ServiceGRPCHandler) GetMyPolicyBundle(ctx context.Context, req *authv1.GetMyPolicyBundleRequest) (*authv1.GetMyPolicyBundleResponse, error) {
+	bundle, etag, notModified, err := myPolicyBundle(ctx, h.authorizationService, req.GetIfNoneMatch())
+	if err != nil {
+		return nil, err
+	}
+	return &authv1.GetMyPolicyBundleResponse{Bundle: bundle, Etag: etag, NotModified: notModified}, nil
+}
+
+// myPolicyBundle answers the calling service's own bundle. The service and its
+// tenant come from the token only; a match on ifNoneMatch returns no bundle.
+func myPolicyBundle(ctx context.Context, authorizationService ServiceAuthorizationService, ifNoneMatch string) (*authv1.ServicePolicyBundle, string, bool, error) {
 	identity, ok := serviceIdentityFromContext(ctx)
 	if !ok {
-		return nil, apperror.ToGRPCError(apperror.NewUnauthorized("service token required"))
+		return nil, "", false, apperror.ToGRPCError(apperror.NewUnauthorized("service token required"))
 	}
-	if h.authorizationService == nil {
-		return nil, apperror.ToGRPCError(apperror.NewInternal("authorization service unavailable", nil))
+	if authorizationService == nil {
+		return nil, "", false, apperror.ToGRPCError(apperror.NewInternal("authorization service unavailable", nil))
 	}
 
-	bundle, etag, err := h.authorizationService.PolicyBundle(ctx, identity)
+	bundle, etag, err := authorizationService.PolicyBundle(ctx, identity)
 	if err != nil {
-		return nil, apperror.ToGRPCError(err)
+		return nil, "", false, apperror.ToGRPCError(err)
 	}
-	if req.GetIfNoneMatch() == etag {
-		return &authv1.GetMyPolicyBundleResponse{Etag: etag, NotModified: true}, nil
+	if ifNoneMatch == etag {
+		return nil, etag, true, nil
 	}
-	protoBundle := servicePolicyBundleProto(bundle)
-	return &authv1.GetMyPolicyBundleResponse{Bundle: protoBundle, Etag: etag}, nil
+	return servicePolicyBundleProto(bundle), etag, false, nil
 }
 
 func (h *ServiceGRPCHandler) ListServices(ctx context.Context, req *authv1.ListServicesRequest) (*authv1.ListServicesResponse, error) {

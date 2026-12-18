@@ -31,22 +31,37 @@ export const currentStep = () => Math.floor(Date.now() / 1000 / PERIOD)
 
 /**
  * The server accepts the previous, current and next step, each once (a replay
- * is refused). Hands out the oldest step still accepted and never used for this
- * secret; `last` is the last step already spent (e.g. at enrolment).
+ * is refused), judged against ITS clock when the request lands. Hands out a
+ * step never used for this secret; `last` is the last step already spent (e.g.
+ * at enrolment). The oldest accepted step is only safe early in a step: a
+ * request sent just before a boundary can land after it, and then step-1 is two
+ * behind the server and refused ("invalid TOTP code"). So the floor is the
+ * previous step for the first OLD_STEP_SAFE_MS of a step and the current step
+ * after that, and a step is never handed out twice.
  */
+const OLD_STEP_SAFE_MS = 20_000
+
 export class Authenticator {
   constructor(
     private readonly secret: string,
     private last: number,
   ) {}
 
+  private next(): number {
+    const now = Date.now()
+    const step = Math.floor(now / 1000 / PERIOD)
+    const intoStepMs = now - step * PERIOD * 1000
+    const floor = intoStepMs < OLD_STEP_SAFE_MS ? step - 1 : step
+    return Math.max(floor, this.last + 1)
+  }
+
   /** Resolves once an unused step is inside the accepted window. */
   async code(): Promise<string> {
-    let step = Math.max(currentStep() - 1, this.last + 1)
-    // Only reached on a third code inside one 30 s window: wait for the clock.
+    let step = this.next()
+    // Only reached when the accepted steps are spent: wait for the clock.
     while (step > currentStep() + 1) {
       await new Promise((r) => setTimeout(r, 250))
-      step = Math.max(currentStep() - 1, this.last + 1)
+      step = this.next()
     }
     this.last = step
     return totpAt(this.secret, step)
@@ -56,4 +71,3 @@ export class Authenticator {
     return this.last
   }
 }
-

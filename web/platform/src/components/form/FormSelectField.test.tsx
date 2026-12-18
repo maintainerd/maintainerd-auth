@@ -44,4 +44,10 @@ describe("FormSelectField (UIX-221)", () => {
     render(<FormSelectField label="Status" options={OPTIONS} value="" placeholder="Pick one" />)
     expect(screen.getByRole("combobox", { name: "Status" })).toHaveTextContent("Pick one")
   })
+
+  it("shows a value set from outside (form reset or hydration)", () => {
+    const { rerender } = render(<FormSelectField label="Status" options={OPTIONS} value="" placeholder="Pick one" />)
+    rerender(<FormSelectField label="Status" options={OPTIONS} value="inactive" placeholder="Pick one" />)
+    expect(screen.getByRole("combobox", { name: "Status" })).toHaveTextContent("Inactive")
+  })
 })

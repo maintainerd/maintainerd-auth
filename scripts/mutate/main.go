@@ -20,6 +20,7 @@ package main
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
 	"flag"
@@ -152,13 +153,15 @@ func runPackage(pkg, diffRev string) ([]result, error) {
 		return nil, err
 	}
 	defer func() { _ = os.RemoveAll(tmp) }()
+	cache := &mutantCache{dir: goCache() + "-mutate-" + strconv.Itoa(os.Getpid())} // beside the real cache: same filesystem, so hard links work
+	defer cache.close()
 	var res []result
 	for i, m := range ms {
 		r := result{mutant: m}
 		if !covered[m.File][m.Line] {
 			r.Verdict = "NOT COVERED"
 		} else {
-			r.Verdict = runMutant(pkg, m, tmp, i, timeout)
+			r.Verdict = runMutant(pkg, m, tmp, i, timeout, cache.env())
 		}
 		res = append(res, r)
 		if r.Verdict == "LIVED" {
@@ -249,7 +252,7 @@ func coverage(pkg string) (map[string]map[int]bool, time.Duration, error) {
 	return norm, timeout, sc.Err()
 }
 
-func runMutant(pkg string, m mutant, tmp string, i int, timeout time.Duration) string {
+func runMutant(pkg string, m mutant, tmp string, i int, timeout time.Duration, env []string) string {
 	src, err := os.ReadFile(m.File)
 	must(err)
 	mutated := string(src[:m.offset]) + m.To + string(src[m.offset+m.length:])
@@ -259,21 +262,46 @@ func runMutant(pkg string, m mutant, tmp string, i int, timeout time.Duration) s
 	overlay := filepath.Join(tmp, fmt.Sprintf("m%d.json", i))
 	b, _ := json.Marshal(map[string]map[string]string{"Replace": {abs: path}})
 	must(os.WriteFile(overlay, b, 0o600))
+	defer func() { _ = os.Remove(path); _ = os.Remove(overlay) }()
 	// -vet=off: a vet complaint about the mutant is not a test kill.
 	// -timeout makes the test binary stop itself: killing only `go test` on a hung
 	// mutant leaves the binary spinning, and enough of them starve the runner
 	// (the nightly mfa job died with "runner received a shutdown signal").
 	cmd := exec.CommandContext(context.Background(), "go", "test", "-overlay", overlay, "-count=1", "-p", "1", "-vet=off", "-failfast", "-timeout", timeout.String(), pkg) // #nosec G204 -- developer tool: runs the go toolchain on package paths the developer passed
-	done := make(chan struct{})
-	var out []byte
-	go func() { out, err = cmd.CombinedOutput(); close(done) }()
-	select {
-	case <-done:
-	case <-time.After(timeout + time.Minute): // backstop; the binary's own -timeout fires first
-		_ = cmd.Process.Kill()
-		<-done
-		return "TIMED OUT"
+	cmd.Env = env
+	var buf bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &buf, &buf
+	own(cmd) // its own process group, so the whole tree (go, compile, link, test binary) can be stopped together
+	if err := cmd.Start(); err != nil {
+		return "NOT VIABLE"
 	}
+	done := make(chan struct{})
+	go func() { err = cmd.Wait(); close(done) }()
+	backstop := time.After(timeout + time.Minute) // the binary's own -timeout fires first
+	tick := time.NewTicker(time.Second)
+	defer tick.Stop()
+wait:
+	for {
+		select {
+		case <-done:
+			break wait
+		case <-backstop:
+			stopTree(cmd)
+			<-done
+			return "TIMED OUT"
+		case <-tick.C:
+			// A mutant can allocate without bound (a loop that never ends its
+			// appends): -timeout does not bound memory, and one such binary takes
+			// the whole runner down. Over the cap it is killed, which counts as a
+			// kill, as a hang does.
+			if treeRSS(cmd) > maxMutantRSS {
+				stopTree(cmd)
+				<-done
+				return "TIMED OUT"
+			}
+		}
+	}
+	out := buf.Bytes()
 	switch {
 	case err == nil:
 		return "LIVED"
@@ -396,4 +424,67 @@ func must(err error) {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(2)
 	}
+}
+
+// mutantsPerCache bounds the build cache the mutants write to. Every mutant
+// compiles a new variant of the package under test, and Go keeps each one in
+// GOCACHE for good, so a package with thousands of mutants fills the runner's
+// disk and the job dies with "The runner has received a shutdown signal".
+const mutantsPerCache = 40
+
+// maxMutantRSS caps the resident memory of one mutant's `go test` tree (the
+// linker alone peaks near 600 MiB; a healthy test binary stays far below the
+// rest), well under the 7 GiB of a GitHub-hosted runner.
+const maxMutantRSS = 2 << 30
+
+// mutantCache gives the mutants a throwaway GOCACHE: a hard-link clone of the
+// real, warm one (no disk cost, nothing recompiled), thrown away and re-cloned
+// every mutantsPerCache mutants, so the variants never pile up. When the clone
+// cannot be made (another filesystem, no hard links) the mutants share the real
+// cache, as before.
+type mutantCache struct {
+	dir  string
+	runs int
+	ok   bool
+}
+
+func (c *mutantCache) env() []string {
+	if c.runs%mutantsPerCache == 0 {
+		c.close()
+		c.ok = cloneCache(goCache(), c.dir) == nil
+		if !c.ok {
+			_ = os.RemoveAll(c.dir)
+		}
+	}
+	c.runs++
+	if !c.ok {
+		return nil
+	}
+	return append(os.Environ(), "GOCACHE="+c.dir)
+}
+
+func (c *mutantCache) close() { _ = os.RemoveAll(c.dir) }
+
+func goCache() string {
+	out, err := exec.CommandContext(context.Background(), "go", "env", "GOCACHE").Output()
+	must(err)
+	return strings.TrimSpace(string(out))
+}
+
+// cloneCache hard-links every file of src into dst, which must be on the same
+// filesystem; the cache is write-once, so a link is as good as a copy.
+func cloneCache(src, dst string) error {
+	if err := os.RemoveAll(dst); err != nil {
+		return err
+	}
+	return filepath.WalkDir(src, func(path string, d os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		rel, _ := filepath.Rel(src, path)
+		if d.IsDir() {
+			return os.MkdirAll(filepath.Join(dst, rel), 0o700)
+		}
+		return os.Link(path, filepath.Join(dst, rel))
+	})
 }

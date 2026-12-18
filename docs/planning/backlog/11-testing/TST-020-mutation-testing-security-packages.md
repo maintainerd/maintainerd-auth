@@ -69,3 +69,20 @@ Not verified: the nightly and PR jobs were not run in GitHub Actions (YAML parse
 Likely cause, not reproduced: `runMutant` killed only `go test` when a mutant hung, so the test binary kept running and the runner was starved. Now `go test -timeout` stops the binary itself, the verdict is `TIMED OUT` (counted as killed), and a unit test pins it (`TestRunMutantTimesOutAHungTest`).
 
 No threshold was lowered and no row added. The first nightly after merge confirms the fix; if mfa still dies the cause is something else on the runner.
+
+## Fix 2026-12-18 (2)
+
+`Mutation (./internal/mfa)` still died with `The runner has received a shutdown signal` after the first fix (which only stopped hung test binaries). Measured here by running the job's own command (`go run ./scripts/mutate ./internal/mfa`) with a sampler (peak of the whole machine's resident memory, and `du` of the Go build cache plus `/tmp`; `/usr/bin/time` is not installed):
+
+| | Before | After |
+|---|---|---|
+| Peak resident memory (whole machine, about 0.4 GB idle) | 14.1 GB; the kernel OOM-killed a process during the run | 1.2 GB |
+| Peak disk (`GOCACHE` + `/tmp`) | 4.7 GB (cache 0.74 GB at start, 4.6 GB at end, about 6 MB per mutant, never trimmed) | 1.35 GB (real cache 0.65 GB, flat) |
+| Verdicts | killed 360, lived 59, not covered 233, not viable 169, 85.9% | identical |
+
+Two causes, both in `scripts/mutate`:
+
+1. **Unbounded memory.** `-timeout` bounds a mutant's time, not its memory; a mutant that allocates without end reaches the runner's 7 GB before the timeout. `runMutant` now runs `go test` in its own process group and kills the group when its resident memory passes 2 GiB (`maxMutantRSS`, read from `/proc`; Linux only, other systems keep the timeout). The verdict is `TIMED OUT`, counted as killed like a hang. The same group kill replaces the old kill of `go test` alone on the backstop.
+2. **A build cache that grows per mutant.** Every mutant compiles a new variant of the package, and Go keeps each in `GOCACHE`. The mutants now run against a throwaway hard-link clone of the warm cache (`mutantCache`, re-cloned every 40 mutants, removed on exit), so the real cache stays flat. If hard links are unavailable the shared cache is used as before. Each mutant's temp files are also removed when it finishes.
+
+`fail-fast: false` was already on the matrix. No threshold, timeout or baseline row changed. Tests: `TestCloneCacheIsolatesNewEntries`, `TestTreeRSSAndStopTree`. Not verified: a run in GitHub Actions; the memory cap firing on a real runaway mutant (none was isolated, so which mutant exceeded the memory is unknown).

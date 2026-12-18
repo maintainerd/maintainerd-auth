@@ -69,7 +69,36 @@ func TestRunMutantTimesOutAHungTest(t *testing.T) {
 	if err := os.Chdir(dir); err != nil {
 		t.Fatal(err)
 	}
-	if got := runMutant(".", m, t.TempDir(), 0, 2*time.Second); got != "TIMED OUT" {
+	if got := runMutant(".", m, t.TempDir(), 0, 2*time.Second, nil); got != "TIMED OUT" {
 		t.Fatalf("hung mutant verdict = %s, want TIMED OUT", got)
+	}
+}
+
+// A clone of the build cache shares its files (no disk cost) and keeps new
+// entries out of the original, so mutant builds cannot grow the real cache.
+func TestCloneCacheIsolatesNewEntries(t *testing.T) {
+	src, dst := t.TempDir(), filepath.Join(t.TempDir(), "clone")
+	if err := os.MkdirAll(filepath.Join(src, "ab"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(src, "ab", "entry-d"), []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := cloneCache(src, dst); err != nil {
+		t.Skip("hard links unavailable here:", err)
+	}
+	if b, err := os.ReadFile(filepath.Join(dst, "ab", "entry-d")); err != nil || string(b) != "x" {
+		t.Fatalf("clone lost the entry: %q %v", b, err)
+	}
+	if err := os.WriteFile(filepath.Join(dst, "ab", "new-d"), []byte("y"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(src, "ab", "new-d")); !os.IsNotExist(err) {
+		t.Fatal("a new entry in the clone leaked into the original cache")
+	}
+	c := &mutantCache{dir: dst}
+	c.close()
+	if _, err := os.Stat(dst); !os.IsNotExist(err) {
+		t.Fatal("close left the clone behind")
 	}
 }

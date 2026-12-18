@@ -187,14 +187,14 @@ func TestSafeDecryptAtRest(t *testing.T) {
 }
 
 func TestAppEncryptionKey(t *testing.T) {
-	origKey := config.AppEncryptionKey
-	t.Cleanup(func() { config.AppEncryptionKey = origKey })
+	origKey := config.AppEncryptionKey()
+	t.Cleanup(func() { config.ReplaceAppEncryptionKey(origKey) })
 
 	key := make([]byte, 32)
 	for i := range key {
 		key[i] = byte(i)
 	}
-	config.AppEncryptionKey = key
+	config.ReplaceAppEncryptionKey(key)
 
 	assert.Equal(t, key, appEncryptionKey())
 }
@@ -262,21 +262,22 @@ func TestAtRestKeyRotation(t *testing.T) {
 	oldKey := []byte("00000000000000000000000000000001")
 	newKey := []byte("00000000000000000000000000000002")
 
-	origKey, origPrev := config.AppEncryptionKey, config.AppEncryptionPreviousKeys
+	origKey, origPrev := config.AppEncryptionKey(), config.AppEncryptionPreviousKeys()
 	t.Cleanup(func() {
-		config.AppEncryptionKey, config.AppEncryptionPreviousKeys = origKey, origPrev
+		config.ReplaceAppEncryptionKey(origKey)
+		config.ReplaceAppEncryptionPreviousKeys(origPrev)
 	})
 
 	// Written before the rotation.
-	config.AppEncryptionKey = oldKey
-	config.AppEncryptionPreviousKeys = nil
+	config.ReplaceAppEncryptionKey(oldKey)
+	config.ReplaceAppEncryptionPreviousKeys(nil)
 	oldCiphertext, err := EncryptAtRest("client-secret", testAAD)
 	require.NoError(t, err)
 	assert.True(t, IsEncryptedAtRest(oldCiphertext), "a stored value must carry its key id")
 
 	t.Run("the retired key still decrypts its own rows", func(t *testing.T) {
-		config.AppEncryptionKey = newKey
-		config.AppEncryptionPreviousKeys = [][]byte{oldKey}
+		config.ReplaceAppEncryptionKey(newKey)
+		config.ReplaceAppEncryptionPreviousKeys([][]byte{oldKey})
 
 		got, err := DecryptAtRest(oldCiphertext, testAAD)
 		require.NoError(t, err)
@@ -284,15 +285,15 @@ func TestAtRestKeyRotation(t *testing.T) {
 	})
 
 	t.Run("new writes use the current key", func(t *testing.T) {
-		config.AppEncryptionKey = newKey
-		config.AppEncryptionPreviousKeys = [][]byte{oldKey}
+		config.ReplaceAppEncryptionKey(newKey)
+		config.ReplaceAppEncryptionPreviousKeys([][]byte{oldKey})
 
 		fresh, err := EncryptAtRest("client-secret", testAAD)
 		require.NoError(t, err)
 		assert.NotEqual(t, oldCiphertext, fresh)
 
 		// Drop the retired key: the new value must still decrypt, the old must not.
-		config.AppEncryptionPreviousKeys = nil
+		config.ReplaceAppEncryptionPreviousKeys(nil)
 		got, err := DecryptAtRest(fresh, testAAD)
 		require.NoError(t, err)
 		assert.Equal(t, "client-secret", got)
@@ -306,8 +307,8 @@ func TestAtRestKeyRotation(t *testing.T) {
 	// as if it were the plaintext would make a webhook sign with the ciphertext and
 	// fail verification downstream with no diagnosable cause.
 	t.Run("an undecryptable tagged value fails closed", func(t *testing.T) {
-		config.AppEncryptionKey = newKey
-		config.AppEncryptionPreviousKeys = nil
+		config.ReplaceAppEncryptionKey(newKey)
+		config.ReplaceAppEncryptionPreviousKeys(nil)
 
 		assert.Empty(t, SafeDecryptAtRest(oldCiphertext, testAAD))
 	})
@@ -315,8 +316,8 @@ func TestAtRestKeyRotation(t *testing.T) {
 	// PLT-018: an untagged plaintext value is not accepted as a secret; a
 	// database writer could otherwise plant one.
 	t.Run("untagged plaintext is refused", func(t *testing.T) {
-		config.AppEncryptionKey = newKey
-		config.AppEncryptionPreviousKeys = nil
+		config.ReplaceAppEncryptionKey(newKey)
+		config.ReplaceAppEncryptionPreviousKeys(nil)
 
 		assert.Empty(t, SafeDecryptAtRest("legacy-plaintext", testAAD))
 	})
@@ -328,8 +329,8 @@ func TestAtRestKeyRotation(t *testing.T) {
 		require.NoError(t, err)
 		require.False(t, IsEncryptedAtRest(untagged))
 
-		config.AppEncryptionKey = newKey
-		config.AppEncryptionPreviousKeys = [][]byte{oldKey}
+		config.ReplaceAppEncryptionKey(newKey)
+		config.ReplaceAppEncryptionPreviousKeys([][]byte{oldKey})
 
 		got, err := DecryptAtRest(untagged, testAAD)
 		require.NoError(t, err)
@@ -337,7 +338,7 @@ func TestAtRestKeyRotation(t *testing.T) {
 	})
 
 	t.Run("an empty value round-trips as empty", func(t *testing.T) {
-		config.AppEncryptionKey = newKey
+		config.ReplaceAppEncryptionKey(newKey)
 		enc, err := EncryptAtRest("", testAAD)
 		require.NoError(t, err)
 		assert.Empty(t, enc)

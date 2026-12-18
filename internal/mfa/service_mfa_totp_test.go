@@ -14,9 +14,9 @@ import (
 )
 
 func TestMFAService_BeginTOTPEnrollment(t *testing.T) {
-	originalKey := config.AppEncryptionKey
-	config.AppEncryptionKey = []byte("12345678901234567890123456789012")
-	t.Cleanup(func() { config.AppEncryptionKey = originalKey })
+	originalKey := config.AppEncryptionKey()
+	config.ReplaceAppEncryptionKey([]byte("12345678901234567890123456789012"))
+	t.Cleanup(func() { config.ReplaceAppEncryptionKey(originalKey) })
 
 	tests := []struct {
 		name    string
@@ -66,9 +66,9 @@ func TestMFAService_BeginTOTPEnrollment(t *testing.T) {
 	})
 
 	t.Run("encryption error", func(t *testing.T) {
-		originalKey := config.AppEncryptionKey
-		config.AppEncryptionKey = []byte("bad-key")
-		t.Cleanup(func() { config.AppEncryptionKey = originalKey })
+		originalKey := config.AppEncryptionKey()
+		config.ReplaceAppEncryptionKey([]byte("bad-key"))
+		t.Cleanup(func() { config.ReplaceAppEncryptionKey(originalKey) })
 		svc := &mfaService{
 			users:       &mockUserAccounts{findByID: &shared.UserAccount{UserID: mfaTestUserID, Email: "user@example.com"}},
 			mfaTotpRepo: &mockMFATOTPSecretRepo{},

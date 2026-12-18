@@ -6,6 +6,7 @@ import (
 	"net"
 	"net/url"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/joho/godotenv"
@@ -83,15 +84,18 @@ var (
 	// is a plain invalid_grant.
 	RefreshTokenReuseWindow time.Duration
 
-	// Application Encryption Key (AES-256)
-	AppEncryptionKey []byte
+	// Application Encryption Key (AES-256) and the retired keys. Read them with
+	// AppEncryptionKey() / AppEncryptionPreviousKeys(): background goroutines
+	// decrypt while a rotation or a test changes them, so access is locked.
+	encKeyMu          sync.RWMutex
+	appEncryptionKey  []byte
+	appEncryptionPrev [][]byte
 
-	// AppEncryptionPreviousKeys are DECRYPT-ONLY keys retired by a rotation.
+	// The previous keys are DECRYPT-ONLY keys retired by a rotation.
 	// Ciphertext carries the id of the key that produced it, so during a rotation the
 	// old key stays here until every row has been re-encrypted with the new one.
 	// Without this, rotating APP_ENCRYPTION_KEY makes every stored secret
 	// undecryptable. Set APP_ENCRYPTION_KEYS_PREVIOUS to a comma-separated list.
-	AppEncryptionPreviousKeys [][]byte
 
 	// Logging
 	LogLevel string // "debug", "info", "warn", "error"; defaults "info"
@@ -369,20 +373,21 @@ func Init() error {
 
 	// Application encryption key — loaded via the configured secret provider.
 	slog.Info("Loading application encryption key from secret provider")
-	var encErr error
-	AppEncryptionKey, encErr = loadSecret("APP_ENCRYPTION_KEY")
+	encKey, encErr := loadSecret("APP_ENCRYPTION_KEY")
 	if encErr != nil {
 		return fmt.Errorf("failed to load APP_ENCRYPTION_KEY: %w", encErr)
 	}
-	if len(AppEncryptionKey) != 32 {
-		return fmt.Errorf("APP_ENCRYPTION_KEY must be 32 bytes (AES-256), got %d", len(AppEncryptionKey))
+	if len(encKey) != 32 {
+		return fmt.Errorf("APP_ENCRYPTION_KEY must be 32 bytes (AES-256), got %d", len(encKey))
 	}
-	if err := checkEncryptionKeyMaterial(AppEnv, AppEncryptionKey); err != nil {
+	if err := checkEncryptionKeyMaterial(AppEnv, encKey); err != nil {
 		return err
 	}
+	ReplaceAppEncryptionKey(encKey)
 
 	// Retired keys, kept only so data written before a rotation still decrypts.
-	AppEncryptionPreviousKeys = nil
+	var prevKeys [][]byte
+	ReplaceAppEncryptionPreviousKeys(nil)
 	previous, prevErr := LoadSecretStringOptional("APP_ENCRYPTION_KEYS_PREVIOUS")
 	if prevErr != nil {
 		return fmt.Errorf("failed to load previous encryption keys: %w", prevErr)
@@ -401,9 +406,10 @@ func Init() error {
 			if len(key) != 32 {
 				return fmt.Errorf("each APP_ENCRYPTION_KEYS_PREVIOUS entry must be 32 bytes (AES-256), got %d", len(key))
 			}
-			AppEncryptionPreviousKeys = append(AppEncryptionPreviousKeys, key)
+			prevKeys = append(prevKeys, key)
+			ReplaceAppEncryptionPreviousKeys(prevKeys)
 		}
-		slog.Info("Retired application encryption keys loaded", "count", len(AppEncryptionPreviousKeys))
+		slog.Info("Retired application encryption keys loaded", "count", len(prevKeys))
 	}
 	slog.Info("Application encryption key loaded successfully")
 
@@ -537,7 +543,7 @@ func GetConfig() Config {
 		ControlPlaneEnabled:         ControlPlaneEnabled,
 		InstanceRole:                InstanceRole,
 		SetupBootstrapToken:         SetupBootstrapToken,
-		AppEncryptionKey:            AppEncryptionKey,
+		AppEncryptionKey:            AppEncryptionKey(),
 		LogLevel:                    LogLevel,
 		AppFrontendIdentityHostname: AppFrontendIdentityHostname,
 		AppFrontendConsoleHostname:  AppFrontendConsoleHostname,
@@ -650,4 +656,32 @@ func checkTrustAllProxies(appEnv, value string) error {
 		return fmt.Errorf("TRUST_ALL_PROXIES=true is not allowed when APP_ENV=production; set TRUSTED_PROXY_CIDRS to your proxy CIDRs")
 	}
 	return nil
+}
+
+// AppEncryptionKey returns the current at-rest key.
+func AppEncryptionKey() []byte {
+	encKeyMu.RLock()
+	defer encKeyMu.RUnlock()
+	return appEncryptionKey
+}
+
+// AppEncryptionPreviousKeys returns the retired decrypt-only keys.
+func AppEncryptionPreviousKeys() [][]byte {
+	encKeyMu.RLock()
+	defer encKeyMu.RUnlock()
+	return appEncryptionPrev
+}
+
+// ReplaceAppEncryptionKey replaces the current at-rest key.
+func ReplaceAppEncryptionKey(k []byte) {
+	encKeyMu.Lock()
+	defer encKeyMu.Unlock()
+	appEncryptionKey = k
+}
+
+// ReplaceAppEncryptionPreviousKeys replaces the retired decrypt-only keys.
+func ReplaceAppEncryptionPreviousKeys(p [][]byte) {
+	encKeyMu.Lock()
+	defer encKeyMu.Unlock()
+	appEncryptionPrev = p
 }

@@ -18,8 +18,8 @@ import (
 // sealed under the master key still load, and so do rows sealed under a key
 // that has since been rotated into APP_ENCRYPTION_KEYS_PREVIOUS.
 func TestRowPrivateKey_StorageVersions(t *testing.T) {
-	origKey, origPrev := config.AppEncryptionKey, config.AppEncryptionPreviousKeys
-	t.Cleanup(func() { config.AppEncryptionKey, config.AppEncryptionPreviousKeys = origKey, origPrev })
+	origKey, origPrev := config.AppEncryptionKey(), config.AppEncryptionPreviousKeys()
+	t.Cleanup(func() { config.ReplaceAppEncryptionKey(origKey); config.ReplaceAppEncryptionPreviousKeys(origPrev) })
 	oldKEK := []byte("00000000000000000000000000000001")
 	newKEK := []byte("00000000000000000000000000000002")
 
@@ -27,7 +27,8 @@ func TestRowPrivateKey_StorageVersions(t *testing.T) {
 	require.NoError(t, err)
 	privPEM := pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(key)})
 
-	config.AppEncryptionKey, config.AppEncryptionPreviousKeys = oldKEK, nil
+	config.ReplaceAppEncryptionKey(oldKEK)
+	config.ReplaceAppEncryptionPreviousKeys(nil)
 	sealed, kekID, err := encryptPrivateKeyForStorage(privPEM)
 	require.NoError(t, err)
 	assert.Equal(t, kekHKDFv2, kekID)
@@ -41,17 +42,19 @@ func TestRowPrivateKey_StorageVersions(t *testing.T) {
 		"v2":        {PrivateKeyEncrypted: sealed, KeyEncryptionKeyID: kekHKDFv2},
 		"legacy v1": {PrivateKeyEncrypted: legacy, KeyEncryptionKeyID: kekMasterV1},
 	} {
-		config.AppEncryptionKey, config.AppEncryptionPreviousKeys = oldKEK, nil
+		config.ReplaceAppEncryptionKey(oldKEK)
+		config.ReplaceAppEncryptionPreviousKeys(nil)
 		got, err := rowPrivateKey(row)
 		require.NoError(t, err, name)
 		assert.True(t, key.Equal(got), name)
 
-		config.AppEncryptionKey, config.AppEncryptionPreviousKeys = newKEK, [][]byte{oldKEK}
+		config.ReplaceAppEncryptionKey(newKEK)
+		config.ReplaceAppEncryptionPreviousKeys([][]byte{oldKEK})
 		got, err = rowPrivateKey(row)
 		require.NoError(t, err, name+" after rotation")
 		assert.True(t, key.Equal(got), name+" after rotation")
 
-		config.AppEncryptionPreviousKeys = nil
+		config.ReplaceAppEncryptionPreviousKeys(nil)
 		_, err = rowPrivateKey(row)
 		assert.Error(t, err, name+" without the old key")
 	}

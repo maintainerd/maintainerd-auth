@@ -219,7 +219,7 @@ func rowPrivateKey(row *SigningKey) (*rsa.PrivateKey, error) {
 		// Retired keys too, so rotating APP_ENCRYPTION_KEY does not strand the
 		// signing keys sealed under the old one.
 		var err error
-		for _, kek := range append([][]byte{config.AppEncryptionKey}, config.AppEncryptionPreviousKeys...) {
+		for _, kek := range append([][]byte{config.AppEncryptionKey()}, config.AppEncryptionPreviousKeys()...) {
 			var privPEM []byte
 			if privPEM, err = decrypt(row.PrivateKeyEncrypted, kek); err == nil {
 				return jwtplatform.ParseSigningKeyPEM(privPEM)
@@ -353,7 +353,7 @@ const (
 // describes them. Storage falls back to plaintext only when APP_ENCRYPTION_KEY
 // is absent (config.Init requires it, so only tests take that branch).
 func encryptPrivateKeyForStorage(privPEM []byte) ([]byte, string, error) {
-	if kek := config.AppEncryptionKey; len(kek) == 32 {
+	if kek := config.AppEncryptionKey(); len(kek) == 32 {
 		encrypted, err := crypto.EncryptSigningKey(privPEM, kek)
 		if err != nil {
 			return nil, "", fmt.Errorf("signing key: encrypt private key: %w", err)

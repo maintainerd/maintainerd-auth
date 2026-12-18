@@ -103,7 +103,7 @@ func DecryptString(ciphertext string, key []byte) (string, error) {
 }
 
 func appEncryptionKey() []byte {
-	return config.AppEncryptionKey
+	return config.AppEncryptionKey()
 }
 
 // At-rest envelopes. Each tags a ciphertext with the id of the master key that
@@ -161,11 +161,11 @@ func atRestKeyID(key []byte) string {
 
 // atRestDecryptionKeys is the current key followed by the retired decrypt-only keys.
 func atRestDecryptionKeys() [][]byte {
-	keys := make([][]byte, 0, 1+len(config.AppEncryptionPreviousKeys))
-	if len(config.AppEncryptionKey) > 0 {
-		keys = append(keys, config.AppEncryptionKey)
+	keys := make([][]byte, 0, 1+len(config.AppEncryptionPreviousKeys()))
+	if len(config.AppEncryptionKey()) > 0 {
+		keys = append(keys, config.AppEncryptionKey())
 	}
-	keys = append(keys, config.AppEncryptionPreviousKeys...)
+	keys = append(keys, config.AppEncryptionPreviousKeys()...)
 	return keys
 }
 

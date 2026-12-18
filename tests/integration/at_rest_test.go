@@ -26,7 +26,7 @@ import (
 // currentKeyID is the key id an at-rest value written with the configured
 // APP_ENCRYPTION_KEY carries (crypto.atRestKeyID).
 func currentKeyID() string {
-	sum := sha256.Sum256(config.AppEncryptionKey)
+	sum := sha256.Sum256(config.AppEncryptionKey())
 	return hex.EncodeToString(sum[:4])
 }
 
@@ -123,7 +123,7 @@ func TestAtRest_SecretsAreEncryptedInTheirRows(t *testing.T) {
 				continue // a verify-only (retired) row
 			}
 			assert.False(t, bytes.Contains(k.PrivateKeyEncrypted, []byte("PRIVATE KEY")), "kid %s stored as plaintext PEM", k.KID)
-			_, err := crypto.DecryptSigningKey(k.PrivateKeyEncrypted, config.AppEncryptionKey)
+			_, err := crypto.DecryptSigningKey(k.PrivateKeyEncrypted, config.AppEncryptionKey())
 			assert.NoError(t, err, "kid %s opens under the configured key", k.KID)
 		}
 	})

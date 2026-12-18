@@ -30,8 +30,8 @@ import (
 // unsigned. There is no re-encrypt job; old rows stay on the old key id.
 func TestAtRest_KeyRotationKeepsOldRowsReadable(t *testing.T) {
 	admin, op := operator(t)
-	oldKey, oldPrev := config.AppEncryptionKey, config.AppEncryptionPreviousKeys
-	t.Cleanup(func() { config.AppEncryptionKey, config.AppEncryptionPreviousKeys = oldKey, oldPrev })
+	oldKey, oldPrev := config.AppEncryptionKey(), config.AppEncryptionPreviousKeys()
+	t.Cleanup(func() { config.ReplaceAppEncryptionKey(oldKey); config.ReplaceAppEncryptionPreviousKeys(oldPrev) })
 
 	// Written through the real API (inactive, so no event is sent to it).
 	create := func() int64 {
@@ -75,13 +75,14 @@ func TestAtRest_KeyRotationKeepsOldRowsReadable(t *testing.T) {
 
 	newKey := []byte("rotated-at-rest-key-for-tst025!!")
 	require.Len(t, newKey, 32)
-	config.AppEncryptionKey, config.AppEncryptionPreviousKeys = newKey, [][]byte{oldKey}
+	config.ReplaceAppEncryptionKey(newKey)
+	config.ReplaceAppEncryptionPreviousKeys([][]byte{oldKey})
 
 	assert.NotContains(t, deliver(oldID), "could not be decrypted", "an old-key secret still opens after rotation")
 	raw := scalar(t, `SELECT secret_encrypted FROM webhook_endpoints WHERE webhook_endpoint_id = ?`, create())
 	assert.Contains(t, raw, keyID(newKey), "new writes use the new key id")
 	assert.NotContains(t, raw, keyID(oldKey))
 
-	config.AppEncryptionPreviousKeys = nil
+	config.ReplaceAppEncryptionPreviousKeys(nil)
 	assert.Contains(t, deliver(oldID), "could not be decrypted", "without the retired key the delivery is dead-lettered, not sent unsigned")
 }

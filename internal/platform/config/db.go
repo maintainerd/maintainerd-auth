@@ -70,7 +70,7 @@ func InitDB(ctx context.Context) (*gorm.DB, error) {
 // encrypts without verifying the server certificate: allowed, but warned about;
 // verify-full is the setting to use (PLT-020).
 func checkDBSSLMode(appEnv, mode string) error {
-	if appEnv != "production" {
+	if appEnv != envProduction {
 		return nil
 	}
 	switch mode {

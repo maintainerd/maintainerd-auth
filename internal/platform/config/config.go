@@ -16,6 +16,8 @@ import (
 
 // MIGRATIONS_VALIDATE values.
 const (
+	// envProduction is the APP_ENV value for production, the secure default.
+	envProduction            = "production"
 	MigrationsValidateStrict = "strict"
 	// MigrationsValidateWarn starts on a schema the code may not match. It exists
 	// to get a broken deployment up long enough to investigate, never as a default.
@@ -28,7 +30,7 @@ const (
 // the exported vars directly via a test helper.
 var (
 	// APP
-	AppEnv             string // "production" (default when unset) or "development"; anything else fails Init
+	AppEnv             string // envProduction (default when unset) or "development"; anything else fails Init
 	AppVersion         string
 	AppPublicHostname  string
 	AppPrivateHostname string
@@ -241,8 +243,8 @@ func Init() error {
 	// APP_ENV=development, which the dev compose and quickstart .env already set.
 	// Every check compares with "production", so an unknown value such as "prod"
 	// would silently run the development posture: reject it (PLT-012).
-	AppEnv = strings.ToLower(strings.TrimSpace(GetEnvOrDefault("APP_ENV", "production")))
-	if AppEnv != "production" && AppEnv != "development" {
+	AppEnv = strings.ToLower(strings.TrimSpace(GetEnvOrDefault("APP_ENV", envProduction)))
+	if AppEnv != envProduction && AppEnv != "development" {
 		return fmt.Errorf("APP_ENV=%q is not supported: use production or development", AppEnv)
 	}
 	if err := checkTrustAllProxies(AppEnv, GetEnvOrDefault("TRUST_ALL_PROXIES", "")); err != nil {
@@ -465,7 +467,7 @@ func Init() error {
 
 	// Cookie Config
 	CookieSecure = GetEnvOrDefault("COOKIE_SECURE", "true") != "false"
-	if !CookieSecure && AppEnv == "production" {
+	if !CookieSecure && AppEnv == envProduction {
 		return fmt.Errorf("COOKIE_SECURE=false is not allowed in production")
 	}
 	CookieSameSite = strings.ToLower(strings.TrimSpace(GetEnvOrDefault("COOKIE_SAMESITE", "lax")))
@@ -607,7 +609,7 @@ func normalizeListenAddr(port string) string {
 // `openssl rand -base64 32` and set it as base64:<value>. Development keeps
 // accepting the sample keys.
 func checkEncryptionKeyMaterial(appEnv string, key []byte) error {
-	if appEnv != "production" {
+	if appEnv != envProduction {
 		return nil
 	}
 	for _, b := range key {
@@ -652,7 +654,7 @@ func parseRefreshTokenReuseWindow(raw string) (time.Duration, error) {
 }
 
 func checkTrustAllProxies(appEnv, value string) error {
-	if appEnv == "production" && strings.EqualFold(strings.TrimSpace(value), "true") {
+	if appEnv == envProduction && strings.EqualFold(strings.TrimSpace(value), "true") {
 		return fmt.Errorf("TRUST_ALL_PROXIES=true is not allowed when APP_ENV=production; set TRUSTED_PROXY_CIDRS to your proxy CIDRs")
 	}
 	return nil

@@ -6,6 +6,7 @@
  * component only supplies the control.
  */
 
+import { useState } from "react"
 import { useTranslation } from "react-i18next"
 import {
   Select,
@@ -59,6 +60,21 @@ export function FormSelectField({
   const { t } = useTranslation()
   const fieldId = resolveFieldId(id, label)
 
+  // Radix Select's hidden native <select> reports "" when `value` jumps to an option
+  // it has not registered yet (a form reset, hydrated data), which would clear the
+  // field. A fresh mount avoids that, but only for changes made from outside: a pick
+  // made here must keep the same trigger mounted or focus falls to <body> (UIX-221).
+  const [synced, setSynced] = useState(value)
+  const [epoch, setEpoch] = useState(0)
+  if (value !== synced) {
+    setSynced(value)
+    setEpoch((n) => n + 1)
+  }
+  const handleValueChange = (next: string) => {
+    setSynced(next)
+    onValueChange?.(next)
+  }
+
   return (
     <FieldShell
       fieldId={fieldId}
@@ -74,9 +90,9 @@ export function FormSelectField({
       footer={footer}
     >
       <Select
-        key={value}
-        value={value || undefined}
-        onValueChange={onValueChange}
+        key={epoch}
+        value={value ?? ""}
+        onValueChange={handleValueChange}
         disabled={disabled}
       >
         <SelectTrigger

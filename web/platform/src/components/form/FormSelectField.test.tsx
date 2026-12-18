@@ -1,0 +1,47 @@
+import { useState } from "react"
+import { render, screen } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
+import { beforeAll, describe, expect, it } from "vitest"
+import { FormSelectField } from "./FormSelectField"
+
+const OPTIONS = [
+  { value: "active", label: "Active" },
+  { value: "inactive", label: "Inactive" },
+]
+
+function Harness() {
+  const [value, setValue] = useState("active")
+  return (
+    <>
+      <FormSelectField label="Status" options={OPTIONS} value={value} onValueChange={setValue} />
+      <input aria-label="Next field" />
+    </>
+  )
+}
+
+describe("FormSelectField (UIX-221)", () => {
+  // jsdom lacks the pointer-capture and scroll APIs Radix Select calls on open.
+  beforeAll(() => {
+    Element.prototype.hasPointerCapture ??= () => false
+    Element.prototype.setPointerCapture ??= () => {}
+    Element.prototype.releasePointerCapture ??= () => {}
+    Element.prototype.scrollIntoView ??= () => {}
+  })
+
+  it("keeps focus on the trigger after a keyboard selection, and Tab moves on", async () => {
+    const user = userEvent.setup()
+    render(<Harness />)
+    const trigger = screen.getByRole("combobox", { name: "Status" })
+    trigger.focus()
+    await user.keyboard("{Enter}{ArrowDown}{Enter}")
+    expect(trigger).toHaveTextContent("Inactive")
+    expect(trigger).toHaveFocus()
+    await user.tab()
+    expect(screen.getByLabelText("Next field")).toHaveFocus()
+  })
+
+  it("shows the placeholder while the value is empty", () => {
+    render(<FormSelectField label="Status" options={OPTIONS} value="" placeholder="Pick one" />)
+    expect(screen.getByRole("combobox", { name: "Status" })).toHaveTextContent("Pick one")
+  })
+})

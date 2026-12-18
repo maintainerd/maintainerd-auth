@@ -342,6 +342,31 @@ func CountTotal(ctx context.Context, query *gorm.DB) (int64, error) {
 	return total, err
 }
 
+// CountCap is where a capped list count stops: past it a total is a lower bound
+// shown as "10,000+" (DAT-024). shortcut: fixed, not configurable; make it a
+// setting if a deployment needs exact totals above 10,000 rows.
+const CountCap = 10000
+
+// CountCapped counts the rows of query up to CountCap. It reads at most
+// CountCap+1 rows, so a count over a 10M-row tenant stays cheap. A total above
+// the cap is reported as CountCap with estimate true. Like CountTotal it
+// returns pagination.TotalOmitted when the caller skipped the count.
+func CountCapped(ctx context.Context, query *gorm.DB) (total int64, estimate bool, err error) {
+	if !pagination.IncludeTotal(ctx) {
+		return pagination.TotalOmitted, false, nil
+	}
+	capped := query.Session(&gorm.Session{}).Select("1").Limit(CountCap + 1)
+	err = query.Session(&gorm.Session{}).WithContext(ctx).
+		Raw("SELECT count(*) FROM (?) AS capped", capped).Scan(&total).Error
+	if err != nil {
+		return 0, false, err
+	}
+	if total > CountCap {
+		return CountCap, true, nil
+	}
+	return total, false, nil
+}
+
 // countPages is CountTotal plus the page count it implies.
 func countPages(ctx context.Context, query *gorm.DB, limit int) (int64, int, error) {
 	total, err := CountTotal(ctx, query)

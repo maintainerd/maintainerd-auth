@@ -170,13 +170,13 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [06-idp-users-privacy](06-idp-users-privacy/README.md) | 1 | 5 | 16 | 7 | 29 | 29/29 | 8 |
 | [07-platform-infra](07-platform-infra/README.md) | 0 | 3 | 19 | 16 | 38 | 36/38 | 2 |
 | [08-ecosystem-sdk-integration](08-ecosystem-sdk-integration/README.md) | 0 | 7 | 20 | 8 | 35 | 23/35 | 5 |
-| [09-data-models-performance](09-data-models-performance/README.md) | 1 | 9 | 8 | 6 | 24 | 19/24 | 0 |
+| [09-data-models-performance](09-data-models-performance/README.md) | 1 | 9 | 8 | 6 | 24 | 20/24 | 0 |
 | [10-architecture-consistency](10-architecture-consistency/README.md) | 0 | 7 | 11 | 4 | 22 | 3/22 | 0 |
 | [11-testing](11-testing/README.md) | 10 | 8 | 10 | 2 | 30 | 23/30 | 0 |
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 5 | 7 | 7/7 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 12 | 7 | 22 | 22/22 | 0 |
 | [14-frontend](14-frontend/README.md) | 0 | 7 | 37 | 18 | 62 | 61/62 | 0 |
-| **Total** | **16** | **81** | **200** | **104** | **401** | **353/401** | **27** |
+| **Total** | **16** | **81** | **200** | **104** | **401** | **354/401** | **27** |
 
 ### All tickets (most severe first)
 
@@ -319,8 +319,8 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [DAT-013](09-data-models-performance/DAT-013-full-row-saves-without-lock-or-version-lose-concurrent-edits.md) | 09-data-models-performance | 🟡 Medium | Data integrity | Updates read a row, change one field, then `Save()` every column with no row lock or version check — concurrent edits to different settings silently revert each other (e.g. an MFA requirement switched back off) | Confirmed |
 | ✅ Done | [DAT-014](09-data-models-performance/DAT-014-unused-and-duplicate-indexes-tax-the-hottest-write-tables.md) | 09-data-models-performance | 🟡 Medium | Performance | ~75 indexes are unused or duplicate other indexes — 12 GIN indexes no query uses (8 of them on the hottest OAuth write tables), ~45 copies of UNIQUE indexes, and 17 empty `deleted_at` partial indexes | Confirmed |
 | ✅ Done | [DAT-015](09-data-models-performance/DAT-015-foreign-keys-without-supporting-indexes.md) | 09-data-models-performance | 🟡 Medium | Performance | ~85 foreign-key columns (40 operational + 45 audit) have no index whose leading column is that FK, so every cascade or SET NULL from tenants, clients or users scans the child table | Confirmed |
-| ⬜ Todo | [DAT-023](09-data-models-performance/DAT-023-every-login-rewrites-the-users-row-through-all-its-indexes.md) | 09-data-models-performance | 🟡 Medium | Performance | Every login rewrites the users row through all of its indexes, because last_login_at is indexed | Confirmed |
-| ⬜ Todo | [DAT-024](09-data-models-performance/DAT-024-admin-user-search-and-paging-scan-the-whole-tenant.md) | 09-data-models-performance | 🟡 Medium | Performance | Admin user search and paging scan the whole tenant: a six-column OR of LIKE '%…%' over a join, and an exact COUNT on every page | Confirmed |
+| ✅ Done | [DAT-023](09-data-models-performance/DAT-023-every-login-rewrites-the-users-row-through-all-its-indexes.md) | 09-data-models-performance | 🟡 Medium | Performance | Every login rewrites the users row through all of its indexes, because last_login_at is indexed | Confirmed |
+| 🟨 Partial | [DAT-024](09-data-models-performance/DAT-024-admin-user-search-and-paging-scan-the-whole-tenant.md) | 09-data-models-performance | 🟡 Medium | Performance | Admin user search and paging scan the whole tenant: a six-column OR of LIKE '%…%' over a join, and an exact COUNT on every page | Confirmed |
 | 🟨 Partial | [ECO-007](08-ecosystem-sdk-integration/ECO-007-consoles-log-out-to-nonexistent-identity-route.md) | 08-ecosystem-sdk-integration | 🟡 Medium | Bug | Core and Secret consoles build their identity URLs by hand and get them wrong: logout goes to a route that does not exist, and the Secret console's documented config points `/authorize` at the API host | Confirmed |
 | 🟨 Partial | [ECO-008](08-ecosystem-sdk-integration/ECO-008-sdk-claim-contract-drift-tenant-and-permissions.md) | 08-ecosystem-sdk-integration | 🟡 Medium | Bug | The SDKs read claims auth never mints (`tenant`, `tenant_slug`, `permissions_by_service`) and ignore the `permissions` claim auth does mint, so tenant and permission checks silently misbehave | Confirmed |
 | ✅ Done | [ECO-009](08-ecosystem-sdk-integration/ECO-009-sdk-and-core-accept-id-and-logout-jwts-as-access-jwts.md) | 08-ecosystem-sdk-integration | 🟡 Medium | Security | SDK and core verifiers cannot tell an access token from an ID token or back-channel logout token, so a leaked ID token works as an API bearer | Confirmed |

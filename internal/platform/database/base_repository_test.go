@@ -2,6 +2,7 @@ package database
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"github.com/DATA-DOG/go-sqlmock"
@@ -75,4 +76,55 @@ func TestBaseRepository_HonoursCancelledContext(t *testing.T) {
 	assert.ErrorIs(t, err, context.Canceled)
 	assert.ErrorIs(t, repo.DeleteByID(ctx, 1), context.Canceled)
 	require.NoError(t, mock.ExpectationsWereMet()) // no statement reached the database
+}
+
+// DAT-024: CountCapped reads at most CountCap+1 rows, reports an exact total up
+// to the cap and a capped lower bound past it, and honours include_total=false.
+func TestCountCapped(t *testing.T) {
+	open := func(t *testing.T) (*gorm.DB, sqlmock.Sqlmock) {
+		sqlDB, mock, err := sqlmock.New()
+		require.NoError(t, err)
+		db, err := gorm.Open(postgres.New(postgres.Config{Conn: sqlDB}), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
+		require.NoError(t, err)
+		return db, mock
+	}
+	count := func(n int64) *sqlmock.Rows { return sqlmock.NewRows([]string{"count"}).AddRow(n) }
+	const sql = `SELECT count\(\*\) FROM \(SELECT 1 FROM "rows" WHERE .* LIMIT \$2\) AS capped`
+
+	for _, c := range []struct {
+		name     string
+		counted  int64
+		want     int64
+		estimate bool
+	}{
+		{"small is exact", 42, 42, false},
+		{"exactly the cap is exact", CountCap, CountCap, false},
+		{"past the cap is a lower bound", CountCap + 1, CountCap, true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			db, mock := open(t)
+			mock.ExpectQuery(sql).WithArgs(sqlmock.AnyArg(), CountCap+1).WillReturnRows(count(c.counted))
+			total, estimate, err := CountCapped(context.Background(), db.Model(&softRow{}).Where("row_id > ?", 0))
+			require.NoError(t, err)
+			assert.Equal(t, c.want, total)
+			assert.Equal(t, c.estimate, estimate)
+			require.NoError(t, mock.ExpectationsWereMet())
+		})
+	}
+
+	t.Run("skipped when the caller opted out", func(t *testing.T) {
+		db, mock := open(t)
+		total, estimate, err := CountCapped(pagination.WithoutTotal(context.Background()), db.Model(&softRow{}))
+		require.NoError(t, err)
+		assert.EqualValues(t, pagination.TotalOmitted, total)
+		assert.False(t, estimate)
+		require.NoError(t, mock.ExpectationsWereMet())
+	})
+
+	t.Run("database error", func(t *testing.T) {
+		db, mock := open(t)
+		mock.ExpectQuery(`SELECT count`).WillReturnError(errors.New("boom"))
+		_, _, err := CountCapped(context.Background(), db.Model(&softRow{}))
+		assert.Error(t, err)
+	})
 }

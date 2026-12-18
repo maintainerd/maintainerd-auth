@@ -14,12 +14,15 @@ interface DataTablePaginationProps<TData> {
   table: Table<TData>
   pageSizeOptions?: number[]
   rowCount?: number // Optional: for server-side pagination
+  /** `rowCount` is a lower bound (the server stopped counting): show it as "10,000+". */
+  totalIsEstimate?: boolean
 }
 
 export function DataTablePagination<TData>({
   table,
   pageSizeOptions = [10, 20, 30, 40, 50],
   rowCount,
+  totalIsEstimate = false,
 }: DataTablePaginationProps<TData>) {
   const { t } = useTranslation()
   // Use rowCount if provided (server-side pagination), otherwise use table's row count (client-side)
@@ -51,13 +54,13 @@ export function DataTablePagination<TData>({
         </div>
         <div className="text-sm text-muted-foreground">
           {totalRows > 0
-            ? t("components.dataTable.resultsRange", {
+            ? t(totalIsEstimate ? "components.dataTable.resultsRangeEstimate" : "components.dataTable.resultsRange", {
                 start: table.getState().pagination.pageIndex * table.getState().pagination.pageSize + 1,
                 end: Math.min(
                   (table.getState().pagination.pageIndex + 1) * table.getState().pagination.pageSize,
                   totalRows
                 ),
-                total: totalRows,
+                total: totalIsEstimate ? totalRows.toLocaleString("en-US") : totalRows,
               })
             : t("components.dataTable.noResultsShort")}
         </div>

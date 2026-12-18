@@ -26,6 +26,7 @@
     "clearAll": "Clear all",
     "rowsPerPage": "Rows per page",
     "resultsRange": "{start}-{end} of {total} results",
+    "resultsRangeEstimate": "{start}-{end} of {total}+ results",
     "firstPage": "Go to first page",
     "previousPage": "Go to previous page",
     "nextPage": "Go to next page",

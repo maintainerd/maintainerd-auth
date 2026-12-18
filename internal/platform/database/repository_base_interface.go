@@ -15,4 +15,8 @@ type PaginationResult[T any] struct {
 	Limit      int
 	TotalPages int
 	NextCursor *int64
+	// TotalIsEstimate: Total stopped at CountCap and is a lower bound (DAT-024).
+	TotalIsEstimate bool
+	// Cursor is the opaque keyset cursor of the next page (user list); empty when none.
+	Cursor string
 }

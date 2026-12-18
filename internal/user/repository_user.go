@@ -2,12 +2,16 @@ package user
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/pagination"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"gorm.io/gorm"
 )
@@ -28,6 +32,9 @@ type UserRepositoryGetFilter struct {
 	Limit     int
 	SortBy    string
 	SortOrder string
+	// Cursor is the opaque keyset cursor of a previous page (DAT-024). It is
+	// valid only in the default order (newest first) and replaces Page.
+	Cursor string
 }
 
 type GetUserRolesFilter struct {
@@ -391,22 +398,14 @@ func (r *userRepository) FindPaginated(ctx context.Context, filter UserRepositor
 	// Apply filters
 	if filter.Search != nil && *filter.Search != "" {
 		like := "%" + strings.ToLower(*filter.Search) + "%"
-		query = query.Joins("LEFT JOIN profiles ON users.user_id = profiles.user_id AND profiles.is_default = true AND profiles.deleted_at IS NULL")
-		query = query.Where(
-			"LOWER(users.username) LIKE ? OR LOWER(users.email) LIKE ? OR users.phone LIKE ? OR LOWER(profiles.first_name) LIKE ? OR LOWER(profiles.last_name) LIKE ? OR LOWER(profiles.display_name) LIKE ?",
-			like, like, like, like, like, like,
-		)
+		query = query.Where(matchedUserIDs(filter.Deleted, true), like, like, like, like, like, like)
 	} else {
 		query = database.ApplyILike(query, "users.username", filter.Username)
 		query = database.ApplyILike(query, "users.email", filter.Email)
 		query = database.ApplyILike(query, "users.phone", filter.Phone)
 		if filter.Fullname != nil && *filter.Fullname != "" {
-			query = query.Joins("JOIN profiles ON users.user_id = profiles.user_id AND profiles.is_default = true")
 			like := "%" + strings.ToLower(*filter.Fullname) + "%"
-			query = query.Where(
-				"LOWER(profiles.first_name) LIKE ? OR LOWER(profiles.last_name) LIKE ? OR LOWER(profiles.display_name) LIKE ?",
-				like, like, like,
-			)
+			query = query.Where(matchedUserIDs(filter.Deleted, false), like, like, like)
 		}
 	}
 	if len(filter.Status) > 0 {
@@ -420,13 +419,111 @@ func (r *userRepository) FindPaginated(ctx context.Context, filter UserRepositor
 		query = query.Joins("JOIN user_roles ON users.user_id = user_roles.user_id").Where("user_roles.role_id = ?", *filter.RoleID)
 	}
 
-	// Apply sorting — protected against SQL injection via allowlist
-	query = query.Order(database.SanitizeOrderPrefixed("users.", filter.SortBy, filter.SortOrder, "users.created_at DESC"))
+	// The total stops counting at database.CountCap (DAT-024), so a 10M-user
+	// tenant is not counted on every keystroke.
+	total, estimate, err := database.CountCapped(ctx, query)
+	if err != nil {
+		return nil, err
+	}
 
-	// Offset pagination with a total: the API and console page by `page` and
-	// show totals. A keyset version ignored `page` (no caller ever sent a
-	// cursor), so every request returned the first page with total 0 (IDP-023).
-	return database.PaginateQuery[User](query, filter.Page, filter.Limit)
+	// Newest first is the default and the only order a cursor can continue; the
+	// user_id tie-break makes it total, so no row repeats or is skipped.
+	sortBy, sortOrder := strings.ToLower(strings.TrimSpace(filter.SortBy)), strings.ToLower(strings.TrimSpace(filter.SortOrder))
+	keyset := sortBy == "" || (sortBy == "created_at" && sortOrder == "desc")
+	order := database.SanitizeOrderPrefixed("users.", filter.SortBy, filter.SortOrder, "users.created_at DESC")
+	if keyset {
+		order = "users.created_at DESC, users.user_id DESC"
+	} else {
+		order += ", users.user_id DESC"
+	}
+	page, limit := filter.Page, filter.Limit
+	if page < 1 {
+		page = 1
+	}
+	if limit < 1 {
+		limit = pagination.DefaultPageSize
+	}
+	query = query.Order(order)
+	switch {
+	case filter.Cursor != "":
+		if !keyset {
+			return nil, apperror.NewValidation("cursor cannot be combined with sort_by")
+		}
+		at, id, err := decodeUserCursor(filter.Cursor)
+		if err != nil {
+			return nil, err
+		}
+		query = query.Where("(users.created_at, users.user_id) < (?, ?)", at, id)
+	default:
+		query = query.Offset((page - 1) * limit)
+	}
+
+	// One extra row says whether another page follows.
+	var rows []User
+	if err := query.Limit(limit + 1).Find(&rows).Error; err != nil {
+		return nil, err
+	}
+	next := ""
+	if len(rows) > limit {
+		rows = rows[:limit]
+		if keyset {
+			last := rows[limit-1]
+			next = encodeUserCursor(last.CreatedAt, last.UserID)
+		}
+	}
+	totalPages := pagination.TotalOmitted
+	if total != pagination.TotalOmitted {
+		totalPages = int((total + int64(limit) - 1) / int64(limit))
+	}
+	return &PaginationResult[User]{
+		Data: rows, Total: total, Page: page, Limit: limit, TotalPages: totalPages,
+		TotalIsEstimate: estimate, Cursor: next,
+	}, nil
+}
+
+// matchedUserIDs is the WHERE condition "the user matches ? in a name column".
+// One single-column SELECT per column, UNIONed, lets each branch use its own
+// partial trigram index (DAT-024): an OR of columns, or an OR across a join to
+// profiles, used none of them. The ids are gathered once into an array, so the
+// planner reaches `users` through its key. Its estimate for trigram LIKE is too
+// high, and with a semi-join it chose a hash join over a sequential scan of users.
+// shortcut: a term that matches millions of users builds a million-id array;
+// the previous query scanned the whole tenant, so this is no worse. Move to a
+// capped probe if search on very short terms matters.
+// withAccount adds the users columns (username, email, phone) to the profile names.
+func matchedUserIDs(deleted, withAccount bool) string {
+	live := "deleted_at IS NULL"
+	if deleted {
+		live = "deleted_at IS NOT NULL"
+	}
+	var branches []string
+	if withAccount {
+		for _, col := range []string{"username", "email", "phone"} {
+			branches = append(branches, "SELECT user_id FROM users WHERE "+live+" AND lower("+col+") LIKE ?")
+		}
+	}
+	for _, col := range []string{"first_name", "last_name", "display_name"} {
+		branches = append(branches, "SELECT user_id FROM profiles WHERE is_default AND deleted_at IS NULL AND lower("+col+") LIKE ?")
+	}
+	return "users.user_id = ANY (ARRAY(" + strings.Join(branches, " UNION ") + "))"
+}
+
+// encodeUserCursor and decodeUserCursor carry the (created_at, user_id) of the
+// last row of a page. created_at travels as microseconds, which is all Postgres keeps.
+func encodeUserCursor(createdAt time.Time, userID int64) string {
+	return base64.RawURLEncoding.EncodeToString([]byte(fmt.Sprintf("%d.%d", createdAt.UnixMicro(), userID)))
+}
+
+func decodeUserCursor(cursor string) (time.Time, int64, error) {
+	raw, err := base64.RawURLEncoding.DecodeString(cursor)
+	var micros, id int64
+	if err == nil {
+		_, err = fmt.Sscanf(string(raw), "%d.%d", &micros, &id)
+	}
+	if err != nil {
+		return time.Time{}, 0, apperror.NewValidation("invalid cursor")
+	}
+	return time.UnixMicro(micros).UTC(), id, nil
 }
 
 func (r *userRepository) CountByStatus(ctx context.Context, tenantID int64, status string) (int64, error) {

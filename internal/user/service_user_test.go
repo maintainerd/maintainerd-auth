@@ -1655,3 +1655,19 @@ func TestUserService_CountByStatus_AsksTheRepository(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, int64(4), n)
 }
+
+// DAT-024: the service forwards the cursor and returns the repository's estimate flag and next cursor.
+func TestUserService_Get_CursorAndEstimate(t *testing.T) {
+	ur, ui, urr, rr, tr, idp, cr := defaultMocks()
+	var got UserRepositoryGetFilter
+	ur.findPaginatedFn = func(f UserRepositoryGetFilter) (*PaginationResult[User], error) {
+		got = f
+		return &PaginationResult[User]{Total: 10000, TotalIsEstimate: true, Cursor: "next"}, nil
+	}
+	_, svc := fullUserSvc(t, ur, ui, urr, rr, tr, idp, cr)
+	res, err := svc.Get(context.Background(), UserServiceGetFilter{TenantID: 1, Cursor: "abc"})
+	require.NoError(t, err)
+	assert.Equal(t, "abc", got.Cursor)
+	assert.True(t, res.TotalIsEstimate)
+	assert.Equal(t, "next", res.NextCursor)
+}

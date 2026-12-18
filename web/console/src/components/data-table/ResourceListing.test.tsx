@@ -89,4 +89,29 @@ describe("ResourceListing", () => {
     await user.click(clearBtn)
     await waitFor(() => expect(input).toHaveValue(""))
   })
+
+  it('shows "10,000+" for an estimated total and the real total otherwise (DAT-024)', () => {
+    const { unmount } = renderWithProviders(
+      <ResourceListing<Row>
+        columns={COLUMNS}
+        defaultSort={DEFAULT_SORT}
+        searchFields={["name"]}
+        searchPlaceholder="Search…"
+        useData={makeUseData({ rows: [{ id: "1", name: "Alice" }], total: 10000, total_is_estimate: true })}
+      />,
+    )
+    expect(screen.getByText(/of 10,000\+ results/)).toBeInTheDocument()
+    unmount()
+
+    renderWithProviders(
+      <ResourceListing<Row>
+        columns={COLUMNS}
+        defaultSort={DEFAULT_SORT}
+        searchFields={["name"]}
+        searchPlaceholder="Search…"
+        useData={makeUseData({ rows: [{ id: "1", name: "Alice" }], total: 42 })}
+      />,
+    )
+    expect(screen.getByText(/of 42 results/)).toBeInTheDocument()
+  })
 })

@@ -1162,3 +1162,22 @@ func TestUserHandler_LinkUserIdentity(t *testing.T) {
 		assert.Equal(t, idpUUID, gotProvider)
 	})
 }
+
+// DAT-024: the cursor goes down to the service, and an estimated total and the
+// next cursor come back in the page.
+func TestUserHandler_GetUsers_CursorAndEstimate(t *testing.T) {
+	var got UserServiceGetFilter
+	svc := &mockUserService{
+		getFn: func(f UserServiceGetFilter) (*UserServiceGetResult, error) {
+			got = f
+			return &UserServiceGetResult{Total: 10000, Page: 1, Limit: 10, TotalPages: 1000, TotalIsEstimate: true, NextCursor: "next"}, nil
+		},
+	}
+	r := withTenant(httptest.NewRequest(http.MethodGet, "/users?limit=10&cursor=abc", nil))
+	w := httptest.NewRecorder()
+	NewUserHandler(svc).GetUsers(w, r)
+	assert.Equal(t, http.StatusOK, w.Code)
+	assert.Equal(t, "abc", got.Cursor)
+	assert.Contains(t, w.Body.String(), `"total_is_estimate":true`)
+	assert.Contains(t, w.Body.String(), `"next_cursor":"next"`)
+}

@@ -1,3 +1,4 @@
+import { useCallback } from "react"
 import { useTranslation } from "react-i18next"
 
 // Canonical status pill for the whole app. Common status keywords → dot colour;
@@ -34,8 +35,13 @@ export const isKnownStatus = (status: string): status is KnownStatus => Object.h
 /** Catalog text for a status keyword (UIX-218); an unknown keyword stays as the API sent it. */
 export function useStatusLabel(): (status: string) => string {
   const { t } = useTranslation()
-  return (status) => {
-    const key = status?.toLowerCase() ?? ""
-    return isKnownStatus(key) ? t(`common.statuses.${key}`) : status
-  }
+  // Stable identity: callers list it in memo deps (the filter groups), and a new
+  // function every render would rebuild them and re-run the table's URL sync.
+  return useCallback(
+    (status) => {
+      const key = status?.toLowerCase() ?? ""
+      return isKnownStatus(key) ? t(`common.statuses.${key}`) : status
+    },
+    [t],
+  )
 }

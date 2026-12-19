@@ -156,7 +156,7 @@ test.describe('cross-tenant isolation', () => {
     await expect(page.getByRole('heading', { name: 'User not found' })).toBeVisible()
     await page.goto('/users')
     await page.getByRole('textbox', { name: /Search users/ }).fill(user.username)
-    await expect(page.getByText(/0 results|No users/)).toBeVisible()
+    await expect(page.getByText('No results found')).toBeVisible()
     await expect(page.getByRole('row').filter({ hasText: user.username })).toHaveCount(0)
   })
 

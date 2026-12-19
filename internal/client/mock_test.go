@@ -805,7 +805,13 @@ func (m *mockClientRoleRepo) ListRoles(_ context.Context, clientID int64) ([]Cli
 
 // mockRoleReader fakes iam.RoleService's RoleIDInTenant the same way.
 type mockRoleReader struct {
+	inactive     bool
+	activeErr    error
 	findByUUIDFn func(any, ...string) (*Role, error)
+}
+
+func (m *mockRoleReader) RoleIsActive(context.Context, int64) (bool, error) {
+	return !m.inactive, m.activeErr
 }
 
 func (m *mockRoleReader) RoleIDInTenant(_ context.Context, id uuid.UUID, tenantID int64) (int64, error) {

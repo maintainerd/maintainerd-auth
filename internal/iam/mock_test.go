@@ -364,6 +364,7 @@ func (m *mockPolicyRepo) DeleteByUUIDAndTenantID(_ context.Context, id uuid.UUID
 type mockRoleRepo struct {
 	mockBaseRepo[Role]
 	findByUUIDFn                 func(any, ...string) (*Role, error)
+	findByIDFn                   func(any, ...string) (*Role, error)
 	findActiveNonSystemByIDsFn   func(int64, []int64) ([]Role, error)
 	findByNameAndTenantIDFn      func(string, int64) (*Role, error)
 	findByUUIDAndTenantIDFn      func(uuid.UUID, int64) (*Role, error)
@@ -403,6 +404,13 @@ func (m *mockRoleRepo) DeleteByUUID(_ context.Context, id any) error {
 	}
 	return nil
 }
+func (m *mockRoleRepo) FindByID(_ context.Context, id any, p ...string) (*Role, error) {
+	if m.findByIDFn != nil {
+		return m.findByIDFn(id, p...)
+	}
+	return nil, nil
+}
+
 func (m *mockRoleRepo) FindByNameAndTenantID(_ context.Context, name string, tenantID int64) (*Role, error) {
 	if m.findByNameAndTenantIDFn != nil {
 		return m.findByNameAndTenantIDFn(name, tenantID)
@@ -1179,6 +1187,10 @@ func (m *mockRoleRepo) CountByStatus(_ context.Context, tenantID int64, status s
 
 func (m *mockRoleService) RoleIDInTenant(context.Context, uuid.UUID, int64) (int64, error) {
 	return 0, nil
+}
+
+func (m *mockRoleService) RoleIsActive(context.Context, int64) (bool, error) {
+	return true, nil
 }
 
 func (m *mockAPIService) APIIDInTenant(context.Context, uuid.UUID, int64) (int64, error) {

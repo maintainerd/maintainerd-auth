@@ -8,6 +8,8 @@ import (
 	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/authevent"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -68,12 +70,41 @@ func TestUserService_AssignUserRoles(t *testing.T) {
 		assert.Contains(t, err.Error(), "role not found")
 	})
 
+	// IAM-035: a deactivated role cannot be assigned, and a batch that contains
+	// one assigns nothing.
+	t.Run("inactive role is refused and nothing is assigned", func(t *testing.T) {
+		ur, ui, urr, rr, tr, idp, cr := defaultMocks()
+		ur.findByUUIDFn = func(_ any, _ ...string) (*User, error) {
+			return &User{UserID: 1, UserIdentities: []UserIdentity{{TenantID: 1}}}, nil
+		}
+		other := uuid.New()
+		rr.findByUUIDFn = func(id any, _ ...string) (*Role, error) {
+			if id == other.String() {
+				return &Role{RoleID: 6, TenantID: 1, Name: "retired", Status: shared.StatusInactive}, nil
+			}
+			return &Role{RoleID: 5, TenantID: 1, Name: "editor", Status: shared.StatusActive}, nil
+		}
+		created := 0
+		urr.createFn = func(r *UserRole) (*UserRole, error) { created++; return r, nil }
+		_, mock, svc := fullUserSvcWithMock(t, ur, ui, urr, rr, tr, idp, cr)
+		mock.ExpectBegin()
+		mock.ExpectRollback()
+		_, err := svc.AssignUserRoles(context.Background(), uid, []uuid.UUID{roleUUID, other}, int64(1), uuid.New())
+		require.Error(t, err)
+		var verr *apperror.ValidationError
+		require.ErrorAs(t, err, &verr)
+		assert.Contains(t, err.Error(), "inactive")
+		assert.Zero(t, created)
+	})
+
 	t.Run("FindByUserIDAndRoleID error", func(t *testing.T) {
 		ur, ui, urr, rr, tr, idp, cr := defaultMocks()
 		ur.findByUUIDFn = func(_ any, _ ...string) (*User, error) {
 			return &User{UserID: 1, UserIdentities: []UserIdentity{{TenantID: 1}}}, nil
 		}
-		rr.findByUUIDFn = func(_ any, _ ...string) (*Role, error) { return &Role{RoleID: 5, TenantID: 1}, nil }
+		rr.findByUUIDFn = func(_ any, _ ...string) (*Role, error) {
+			return &Role{RoleID: 5, TenantID: 1, Status: shared.StatusActive}, nil
+		}
 		urr.findByUserIDAndRoleIDFn = func(_, _ int64) (*UserRole, error) { return nil, errors.New("ur find err") }
 		_, mock, svc := fullUserSvcWithMock(t, ur, ui, urr, rr, tr, idp, cr)
 		mock.ExpectBegin()
@@ -93,7 +124,9 @@ func TestUserService_AssignUserRoles(t *testing.T) {
 			}
 			return nil, errors.New("fetch err")
 		}
-		rr.findByUUIDFn = func(_ any, _ ...string) (*Role, error) { return &Role{RoleID: 5, TenantID: 1}, nil }
+		rr.findByUUIDFn = func(_ any, _ ...string) (*Role, error) {
+			return &Role{RoleID: 5, TenantID: 1, Status: shared.StatusActive}, nil
+		}
 		_, mock, svc := fullUserSvcWithMock(t, ur, ui, urr, rr, tr, idp, cr)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
@@ -112,7 +145,9 @@ func TestUserService_AssignUserRoles(t *testing.T) {
 			}
 			return &User{UserUUID: uid}, nil
 		}
-		rr.findByUUIDFn = func(_ any, _ ...string) (*Role, error) { return &Role{RoleID: 5, TenantID: 1}, nil }
+		rr.findByUUIDFn = func(_ any, _ ...string) (*Role, error) {
+			return &Role{RoleID: 5, TenantID: 1, Status: shared.StatusActive}, nil
+		}
 		urr.findByUserIDAndRoleIDFn = func(_, _ int64) (*UserRole, error) { return &UserRole{}, nil }
 		_, mock, svc := fullUserSvcWithMock(t, ur, ui, urr, rr, tr, idp, cr)
 		mock.ExpectBegin()
@@ -133,7 +168,9 @@ func TestUserService_AssignUserRoles(t *testing.T) {
 			}
 			return &User{UserUUID: uid}, nil
 		}
-		rr.findByUUIDFn = func(_ any, _ ...string) (*Role, error) { return &Role{RoleID: 5, TenantID: 1}, nil }
+		rr.findByUUIDFn = func(_ any, _ ...string) (*Role, error) {
+			return &Role{RoleID: 5, TenantID: 1, Status: shared.StatusActive}, nil
+		}
 		_, mock, svc := fullUserSvcWithMock(t, ur, ui, urr, rr, tr, idp, cr)
 		// Inject token repo manually since fullUserSvc passes nil
 		svcImpl := svc.(*userService)
@@ -150,7 +187,9 @@ func TestUserService_AssignUserRoles(t *testing.T) {
 		ur.findByUUIDFn = func(_ any, _ ...string) (*User, error) {
 			return &User{UserID: 1, UserIdentities: []UserIdentity{{TenantID: 1}}}, nil
 		}
-		rr.findByUUIDFn = func(_ any, _ ...string) (*Role, error) { return &Role{RoleID: 5, TenantID: 1}, nil }
+		rr.findByUUIDFn = func(_ any, _ ...string) (*Role, error) {
+			return &Role{RoleID: 5, TenantID: 1, Status: shared.StatusActive}, nil
+		}
 		urr.createFn = func(_ *UserRole) (*UserRole, error) { return nil, errors.New("ur create err") }
 		_, mock, svc := fullUserSvcWithMock(t, ur, ui, urr, rr, tr, idp, cr)
 		mock.ExpectBegin()
@@ -173,7 +212,9 @@ func TestUserService_AssignUserRoles(t *testing.T) {
 				{TenantID: 1, Sub: "same-sub"},
 			}}, nil
 		}
-		rr.findByUUIDFn = func(_ any, _ ...string) (*Role, error) { return &Role{RoleID: 5, TenantID: 1}, nil }
+		rr.findByUUIDFn = func(_ any, _ ...string) (*Role, error) {
+			return &Role{RoleID: 5, TenantID: 1, Status: shared.StatusActive}, nil
+		}
 		_, mock, svc := fullUserSvcWithMock(t, ur, ui, urr, rr, tr, idp, cr)
 		mock.ExpectBegin()
 		mock.ExpectCommit()
@@ -249,7 +290,9 @@ func TestUserService_RemoveUserRole(t *testing.T) {
 			}
 			return nil, errors.New("fetch err")
 		}
-		rr.findByUUIDFn = func(_ any, _ ...string) (*Role, error) { return &Role{RoleID: 5, TenantID: 1}, nil }
+		rr.findByUUIDFn = func(_ any, _ ...string) (*Role, error) {
+			return &Role{RoleID: 5, TenantID: 1, Status: shared.StatusActive}, nil
+		}
 		_, mock, svc := fullUserSvcWithMock(t, ur, ui, urr, rr, tr, idp, cr)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
@@ -286,7 +329,9 @@ func TestUserService_RemoveUserRole(t *testing.T) {
 		ur.findByUUIDFn = func(_ any, _ ...string) (*User, error) {
 			return &User{UserID: 1, UserIdentities: []UserIdentity{{TenantID: 1}}}, nil
 		}
-		rr.findByUUIDFn = func(_ any, _ ...string) (*Role, error) { return &Role{RoleID: 5, TenantID: 1}, nil }
+		rr.findByUUIDFn = func(_ any, _ ...string) (*Role, error) {
+			return &Role{RoleID: 5, TenantID: 1, Status: shared.StatusActive}, nil
+		}
 		urr.deleteByUserIDAndRoleIDFn = func(_, _ int64) error { return errors.New("del ur err") }
 		_, mock, svc := fullUserSvcWithMock(t, ur, ui, urr, rr, tr, idp, cr)
 		mock.ExpectBegin()
@@ -306,7 +351,9 @@ func TestUserService_RemoveUserRole(t *testing.T) {
 			}
 			return &User{UserUUID: uid}, nil
 		}
-		rr.findByUUIDFn = func(_ any, _ ...string) (*Role, error) { return &Role{RoleID: 5, TenantID: 1}, nil }
+		rr.findByUUIDFn = func(_ any, _ ...string) (*Role, error) {
+			return &Role{RoleID: 5, TenantID: 1, Status: shared.StatusActive}, nil
+		}
 		_, mock, svc := fullUserSvcWithMock(t, ur, ui, urr, rr, tr, idp, cr)
 		mock.ExpectBegin()
 		mock.ExpectCommit()
@@ -326,7 +373,9 @@ func TestUserService_RemoveUserRole(t *testing.T) {
 			}
 			return &User{UserUUID: uid}, nil
 		}
-		rr.findByUUIDFn = func(_ any, _ ...string) (*Role, error) { return &Role{RoleID: 5, TenantID: 1}, nil }
+		rr.findByUUIDFn = func(_ any, _ ...string) (*Role, error) {
+			return &Role{RoleID: 5, TenantID: 1, Status: shared.StatusActive}, nil
+		}
 		_, mock, svc := fullUserSvcWithMock(t, ur, ui, urr, rr, tr, idp, cr)
 		svcImpl := svc.(*userService)
 		svcImpl.userTokenRepo = mockTokenRepo

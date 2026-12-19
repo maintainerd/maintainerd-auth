@@ -39,6 +39,15 @@ func (s *roleService) RoleIDInTenant(ctx context.Context, roleUUID uuid.UUID, te
 	return role.RoleID, nil
 }
 
+// RoleIsActive implements RoleService: false for a deactivated or missing role.
+func (s *roleService) RoleIsActive(ctx context.Context, roleID int64) (bool, error) {
+	role, err := s.roleRepo.FindByID(ctx, roleID)
+	if err != nil || role == nil {
+		return false, err
+	}
+	return role.Status == shared.StatusActive, nil
+}
+
 // RolePermissionRefs implements RoleService: what attaching the role confers.
 func (s *roleService) RolePermissionRefs(ctx context.Context, roleID int64) ([]shared.PermissionRef, error) {
 	return s.rolePermissionRepo.FindPermissionRefsByRoleID(ctx, roleID)

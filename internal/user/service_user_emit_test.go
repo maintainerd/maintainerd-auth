@@ -123,7 +123,7 @@ func TestUserService_EmitsIntegrationEventInTx(t *testing.T) {
 				ur.findByUUIDFn = func(any, ...string) (*User, error) {
 					return &User{UserID: 1, UserUUID: uid, UserIdentities: []UserIdentity{{TenantID: 1}}}, nil
 				}
-				rr.findByUUIDFn = func(any, ...string) (*Role, error) { return &Role{RoleID: 5, TenantID: 1}, nil }
+				rr.findByUUIDFn = func(any, ...string) (*Role, error) { return &Role{RoleID: 5, TenantID: 1, Status: "active"}, nil }
 			},
 			expectSQL: func(sqlmock.Sqlmock) {},
 			call: func(svc UserService) error {
@@ -138,7 +138,7 @@ func TestUserService_EmitsIntegrationEventInTx(t *testing.T) {
 				ur.findByUUIDFn = func(any, ...string) (*User, error) {
 					return &User{UserID: 1, UserUUID: uid, UserIdentities: []UserIdentity{{TenantID: 1}}}, nil
 				}
-				rr.findByUUIDFn = func(any, ...string) (*Role, error) { return &Role{RoleID: 5, TenantID: 1}, nil }
+				rr.findByUUIDFn = func(any, ...string) (*Role, error) { return &Role{RoleID: 5, TenantID: 1, Status: "active"}, nil }
 			},
 			expectSQL: func(sqlmock.Sqlmock) {},
 			call: func(svc UserService) error {

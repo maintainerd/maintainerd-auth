@@ -179,3 +179,32 @@ func TestServiceService_ServiceNameInTenant(t *testing.T) {
 	_, err = mustNewServiceService(ServiceServiceDeps{ServiceRepo: failing}).ServiceNameInTenant(context.Background(), 7, 1)
 	require.Error(t, err)
 }
+
+// IAM-035: only an active role may be assigned.
+func TestRoleService_RoleIsActive(t *testing.T) {
+	cases := []struct {
+		name    string
+		role    *Role
+		err     error
+		want    bool
+		wantErr bool
+	}{
+		{name: "active", role: &Role{RoleID: 5, Status: shared.StatusActive}, want: true},
+		{name: "inactive", role: &Role{RoleID: 5, Status: shared.StatusInactive}},
+		{name: "missing", role: nil},
+		{name: "read error", err: errors.New("boom"), wantErr: true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			repo := &mockRoleRepo{findByIDFn: func(any, ...string) (*Role, error) { return tc.role, tc.err }}
+			svc := mustNewRoleService(RoleServiceDeps{RoleRepo: repo})
+			got, err := svc.RoleIsActive(context.Background(), 5)
+			if tc.wantErr {
+				require.Error(t, err)
+			} else {
+				require.NoError(t, err)
+			}
+			assert.Equal(t, tc.want, got)
+		})
+	}
+}

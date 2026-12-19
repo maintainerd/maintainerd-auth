@@ -13,6 +13,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/authevent"
 	"github.com/maintainerd/maintainerd-auth/internal/event"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 )
@@ -191,6 +192,29 @@ func TestClientService_RecordsAudit(t *testing.T) {
 			assert.Equal(t, cUUID.String(), e.ResourceID)
 			assert.JSONEq(t, `{"after":{"role_id":"`+roleUUID.String()+`"}}`, e.Changes)
 		}
+	})
+
+	// IAM-035: a deactivated role cannot be assigned to a client.
+	t.Run("an inactive role is refused and nothing is assigned or recorded", func(t *testing.T) {
+		assigned := false
+		inactive := roleIn(tenantID)
+		inactive.inactive = true
+		svc, rows := roleSvc(inactive, &mockClientRoleRepo{
+			assignRoleFn: func(int64, int64, *int64) (*ClientRole, error) { assigned = true; return &ClientRole{}, nil },
+		})
+		_, err := svc.AssignClientRole(context.Background(), cUUID, roleUUID, tenantID, actorUUID)
+		var verr *apperror.ValidationError
+		require.ErrorAs(t, err, &verr)
+		assert.False(t, assigned)
+		assert.Empty(t, rows.entries)
+	})
+
+	t.Run("an unreadable role status fails closed", func(t *testing.T) {
+		broken := roleIn(tenantID)
+		broken.activeErr = errors.New("db")
+		svc, _ := roleSvc(broken, &mockClientRoleRepo{})
+		_, err := svc.AssignClientRole(context.Background(), cUUID, roleUUID, tenantID, actorUUID)
+		require.Error(t, err)
 	})
 
 	t.Run("a refused or failed role change records nothing", func(t *testing.T) {

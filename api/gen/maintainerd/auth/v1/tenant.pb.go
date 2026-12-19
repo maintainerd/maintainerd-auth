@@ -433,9 +433,12 @@ type PageMetadata struct {
 	TotalPages int32                  `protobuf:"varint,4,opt,name=total_pages,json=totalPages,proto3" json:"total_pages,omitempty"`
 	// true when the request set include_total=false: total and total_pages are
 	// then 0 and carry no meaning.
-	TotalOmitted  bool `protobuf:"varint,5,opt,name=total_omitted,json=totalOmitted,proto3" json:"total_omitted,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	TotalOmitted bool `protobuf:"varint,5,opt,name=total_omitted,json=totalOmitted,proto3" json:"total_omitted,omitempty"`
+	// true when total stopped at the list's count cap (10,000 for users) and is a
+	// lower bound, as REST's total_is_estimate.
+	TotalIsEstimate bool `protobuf:"varint,6,opt,name=total_is_estimate,json=totalIsEstimate,proto3" json:"total_is_estimate,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *PageMetadata) Reset() {
@@ -499,6 +502,13 @@ func (x *PageMetadata) GetTotalPages() int32 {
 func (x *PageMetadata) GetTotalOmitted() bool {
 	if x != nil {
 		return x.TotalOmitted
+	}
+	return false
+}
+
+func (x *PageMetadata) GetTotalIsEstimate() bool {
+	if x != nil {
+		return x.TotalIsEstimate
 	}
 	return false
 }
@@ -2511,14 +2521,15 @@ const file_maintainerd_auth_v1_tenant_proto_rawDesc = "" +
 	"\n" +
 	"sort_order\x18\x04 \x01(\tR\tsortOrder\x12(\n" +
 	"\rinclude_total\x18\x05 \x01(\bH\x00R\fincludeTotal\x88\x01\x01B\x10\n" +
-	"\x0e_include_total\"\x94\x01\n" +
+	"\x0e_include_total\"\xc0\x01\n" +
 	"\fPageMetadata\x12\x14\n" +
 	"\x05total\x18\x01 \x01(\x03R\x05total\x12\x12\n" +
 	"\x04page\x18\x02 \x01(\x05R\x04page\x12\x14\n" +
 	"\x05limit\x18\x03 \x01(\x05R\x05limit\x12\x1f\n" +
 	"\vtotal_pages\x18\x04 \x01(\x05R\n" +
 	"totalPages\x12#\n" +
-	"\rtotal_omitted\x18\x05 \x01(\bR\ftotalOmitted\"\x19\n" +
+	"\rtotal_omitted\x18\x05 \x01(\bR\ftotalOmitted\x12*\n" +
+	"\x11total_is_estimate\x18\x06 \x01(\bR\x0ftotalIsEstimate\"\x19\n" +
 	"\x17GetDefaultTenantRequest\"O\n" +
 	"\x18GetDefaultTenantResponse\x123\n" +
 	"\x06tenant\x18\x01 \x01(\v2\x1b.maintainerd.auth.v1.TenantR\x06tenant\"\xf6\x01\n" +

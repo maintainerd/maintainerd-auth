@@ -1,0 +1,144 @@
+name: Scale baseline
+
+# TST-030: auth at production-like data volume. The stack of the nightly load
+# smoke (tests/load/stack: the release image in production mode, Postgres 17,
+# Redis 7) is bulk-seeded inside Postgres (generate_series, never the API):
+# `scale` users in one tenant with identities, default profiles, sessions,
+# refresh tokens spread over the purge window and auth_events across several
+# monthly partitions, plus 100k users in a second tenant. Then the k6 and ghz
+# scenarios run at 10x the smoke rate and the job records p95 latencies, admin
+# search and a deep keyset page, the refresh-token purge duration, table and
+# index sizes and the HOT-update ratio on users.
+#
+# 10M users with 200M tokens does not fit a standard runner (4 vCPU, 16 GB RAM,
+# the disk below); `scale` is the number of users, 1,000,000 by default. See
+# docs/operations/load-testing.md "Scale baseline" for what was measured and how
+# the numbers extrapolate. Raise it on a larger runner (set RUNNER) when the
+# disk and the hour budget allow.
+#
+# The report (report.json, report.md) is the `scale-report` artifact and the
+# job summary. A run compares itself with the last completed run on main of the
+# same scale and FAILS on a regression beyond the tolerance in
+# tests/load/stack/scale_report.py; on main it also opens or comments on the
+# issue "Weekly scale regression".
+
+on:
+  schedule:
+    - cron: "17 3 * * 0" # Sundays
+  workflow_dispatch:
+    inputs:
+      scale:
+        description: Users in the main tenant (10000000 needs a larger runner)
+        default: "1000000"
+      app_ref:
+        description: Build the server from this git ref instead of the dispatched one (before/after runs of a fix; the scripts stay the dispatched ref's)
+        default: ""
+      runner:
+        description: Runner label (a larger runner for a larger scale)
+        default: ubuntu-latest
+
+permissions:
+  contents: read
+
+env:
+  AUTH_IMAGE: maintainerd-auth:ci
+  WORKFLOW_FILE: scale.yml
+  COMPOSE_FILE: compose.yml:compose.scale.yml
+  SCALE: ${{ inputs.scale || '1000000' }}
+
+jobs:
+  scale:
+    name: Scale (k6 + ghz at ${{ inputs.scale || '1000000' }} users)
+    runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
+    timeout-minutes: 350
+    permissions:
+      contents: read
+      actions: read # gh run download of the last run's report
+      issues: write # the regression issue
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: ${{ inputs.app_ref && '0' || '1' }}
+
+      - name: Test the report and regression logic
+        run: python3 -I -m unittest discover -s tests/load/stack -p 'test_*.py'
+
+      # The preinstalled toolchains are most of the runner's disk; the seed needs it.
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/share/boost "$AGENT_TOOLSDIRECTORY"
+          df -h /
+
+      - name: Install ghz and grpcurl (checksum-pinned)
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin" && cd "$RUNNER_TEMP"
+          curl -fsSLo ghz.tgz https://github.com/bojand/ghz/releases/download/v0.121.0/ghz-linux-x86_64.tar.gz
+          curl -fsSLo grpcurl.tgz https://github.com/fullstorydev/grpcurl/releases/download/v1.9.3/grpcurl_1.9.3_linux_x86_64.tar.gz
+          sha256sum -c <<'SUMS'
+          9ae3b93f2c46dac9136e29e81b4a1de8d4e56f092a6fe46884a25c9c83cb2324  ghz.tgz
+          a926b62a85787ccf73ef8736b3ae554f1242e39d92bb8767a79d6dd23b11d1d5  grpcurl.tgz
+          SUMS
+          tar -xzf ghz.tgz -C bin ghz && tar -xzf grpcurl.tgz -C bin grpcurl
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
+      - name: Build the release image
+        env:
+          APP_REF: ${{ inputs.app_ref }}
+        run: |
+          if [ -n "$APP_REF" ]; then
+            git worktree add "$RUNNER_TEMP/app" "$APP_REF"
+            docker build -t "$AUTH_IMAGE" "$RUNNER_TEMP/app"
+          else
+            docker build -t "$AUTH_IMAGE" .
+          fi
+
+      - name: Start and seed the stack (API)
+        run: tests/load/stack/up.sh
+
+      - name: Bulk seed (Postgres)
+        run: tests/load/stack/scale-seed.sh
+
+      - name: Run the scale scenarios
+        run: tests/load/stack/scale-run.sh
+
+      - name: Report in the job summary
+        if: always()
+        run: |
+          cd tests/load/stack/.run/results
+          cat report.md summary.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
+
+      - name: Collect the stack logs
+        if: always()
+        working-directory: tests/load/stack
+        run: docker compose logs --no-color auth edge > .run/results/stack.log 2>&1 || true
+
+      - name: Upload the report
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: scale-report
+          path: tests/load/stack/.run/results/
+          retention-days: 90
+          if-no-files-found: warn
+
+      # The baseline is the latest completed run on main with a scale-report; a
+      # run of another SCALE is not compared. Off main it fails but opens no issue.
+      - name: Compare with the last run (fails on a regression)
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          FAIL_ON_REGRESSION: "1"
+          REPORT_ISSUE: ${{ github.ref == 'refs/heads/main' && '1' || '0' }}
+        run: |
+          [ -f tests/load/stack/.run/results/report.json ] || { echo "no report.json; see the scale steps"; exit 0; }
+          tests/load/stack/report-regression.sh "Weekly scale regression" scale-report tests/load/stack/.run/results \
+            python3 -I tests/load/stack/scale_report.py compare
+          [ ! -f tests/load/stack/.run/results/compare.md ] || cat tests/load/stack/.run/results/compare.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Stop the stack
+        if: always()
+        working-directory: tests/load/stack
+        run: docker compose down -v || true

@@ -59,6 +59,14 @@ Ticket prefix: `UIX`. UIX-001…099 are console findings, UIX-101…199 identity
 | ✅ Done | [UIX-220](UIX-220-user-role-rows-nest-a-button-inside-a-button.md) | 🟡 Medium | Bug | Each row of the user's Roles tab is a role=button that contains another button | Confirmed |
 | ✅ Done | [UIX-221](UIX-221-keyboard-select-drops-focus-to-body.md) | 🟡 Medium | Bug | Choosing an option in the user form's Status select with the keyboard drops focus to the page body | Confirmed |
 | ✅ Done | [UIX-222](UIX-222-optional-phone-cannot-be-removed.md) | 🟡 Medium | Bug | An optional phone cannot be removed: the emptied phone field still holds the dial code and fails validation | Confirmed |
+| ⬜ Todo | [UIX-223](UIX-223-slug-inputs-drop-capital-letters.md) | 🟡 Medium | Bug | Name inputs delete capital letters instead of lower-casing them ("read:Users" becomes "read:sers") | Confirmed |
+| ⬜ Todo | [UIX-224](UIX-224-duplicate-name-409-is-a-toast-only.md) | 🟡 Medium | Bug | A duplicate role or client name is answered 409 but shown only as a toast: the Name field carries no error | Confirmed |
+| ⬜ Todo | [UIX-225](UIX-225-assign-dialogs-list-only-the-first-100-rows.md) | 🟡 Medium | Bug | The assign dialogs load the first 100 rows and filter them in the browser, so the 101st user, role or permission can never be picked | Confirmed |
+| ⬜ Todo | [UIX-227](UIX-227-api-picker-combobox-has-no-accessible-name.md) | 🟡 Medium | Bug | The "Select API" combobox button in the add-permission dialogs has no accessible name | Confirmed |
+| ⬜ Todo | [UIX-229](UIX-229-uri-row-remove-button-has-no-accessible-name.md) | 🟡 Medium | Bug | The trash button beside each redirect URI, logout URL and origin has no accessible name | Confirmed |
+| ⬜ Todo | [UIX-230](UIX-230-client-connection-editor-controls-have-no-accessible-name.md) | 🟡 Medium | Bug | The Default, Enabled and Allow token exchange switches and the Display order input of a client's Edit Connection have no accessible name | Confirmed |
+| ⬜ Todo | [UIX-231](UIX-231-add-api-dialog-search-matches-the-uuid-not-the-name.md) | 🟡 Medium | Bug | The search box of "Add API to Client" matches the API's UUID, so typing its name finds nothing | Confirmed |
+| ⬜ Todo | [UIX-232](UIX-232-client-search-requires-the-term-in-name-and-display-name.md) | 🟡 Medium | Bug | The clients search finds a client only when both its name and its display name contain the term | Confirmed |
 | ✅ Done | [UIX-014](UIX-014-console-data-access-one-service-style-and-hooks-only.md) | ⚪ Low | Consistency | Console data access mixes three service styles, Redux thunks, raw axios and page-level service calls | Confirmed |
 | ✅ Done | [UIX-015](UIX-015-console-dead-code-after-the-identity-split.md) | ⚪ Low | Tech debt | Dead console code left by the move of self-service and sign-in to the identity app | Confirmed |
 | ✅ Done | [UIX-016](UIX-016-oversized-forms-and-copied-server-error-mapping.md) | ⚪ Low | Maintainability | Two forms are thousands of lines of `useState`, and the server-field-error mapping is copied into ten forms | Confirmed |
@@ -77,4 +85,6 @@ Ticket prefix: `UIX`. UIX-001…099 are console findings, UIX-101…199 identity
 | ✅ Done | [UIX-216](UIX-216-user-details-activate-copy-ignores-current-status.md) | ⚪ Low | Bug | The user details page shows the "inactive" activation text for suspended and pending users | Confirmed |
 | ✅ Done | [UIX-217](UIX-217-user-menus-offer-actions-the-role-cannot-perform.md) | ⚪ Low | Bug | User row and details menus offer Edit, status and Delete to an admin whose role cannot perform them | Confirmed |
 | ✅ Done | [UIX-218](UIX-218-status-badges-print-the-api-enum.md) | ⚪ Low | Bug | Status badges and the status filter print the API enum ("suspended") instead of catalog copy | Confirmed |
+| ⬜ Todo | [UIX-226](UIX-226-more-dialogs-accept-a-second-click-in-flight.md) | ⚪ Low | Bug | The Add Permissions, Assign Users, Attach policy, Add API, Assign Roles and Connect provider dialogs accept a second click while the first request is in flight | Confirmed |
+| ⬜ Todo | [UIX-228](UIX-228-client-form-offers-mtls-auth-methods-the-server-refuses.md) | ⚪ Low | Bug | The client form offers TLS Client Auth and Self-Signed TLS Client Auth, which the server refuses on save | Confirmed |
 <!-- index:end -->

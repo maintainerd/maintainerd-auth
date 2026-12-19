@@ -165,8 +165,8 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [01-tok-cross-domain](01-tok-cross-domain/README.md) | 0 | 6 | 8 | 3 | 17 | 17/17 | 5 |
 | [02-oauth-oidc-flows](02-oauth-oidc-flows/README.md) | 2 | 7 | 15 | 10 | 34 | 33/34 | 6 |
 | [03-authn-mfa-sessions](03-authn-mfa-sessions/README.md) | 1 | 5 | 12 | 3 | 21 | 21/21 | 1 |
-| [04-tenancy-clients-setup](04-tenancy-clients-setup/README.md) | 0 | 5 | 13 | 8 | 26 | 26/26 | 0 |
-| [05-iam-pdp-grpc-federation](05-iam-pdp-grpc-federation/README.md) | 1 | 9 | 17 | 7 | 34 | 33/34 | 0 |
+| [04-tenancy-clients-setup](04-tenancy-clients-setup/README.md) | 0 | 5 | 13 | 10 | 28 | 26/28 | 0 |
+| [05-iam-pdp-grpc-federation](05-iam-pdp-grpc-federation/README.md) | 1 | 9 | 18 | 7 | 35 | 33/35 | 0 |
 | [06-idp-users-privacy](06-idp-users-privacy/README.md) | 1 | 5 | 16 | 7 | 29 | 29/29 | 8 |
 | [07-platform-infra](07-platform-infra/README.md) | 0 | 3 | 19 | 16 | 38 | 36/38 | 2 |
 | [08-ecosystem-sdk-integration](08-ecosystem-sdk-integration/README.md) | 0 | 7 | 20 | 8 | 35 | 23/35 | 5 |
@@ -175,8 +175,8 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [11-testing](11-testing/README.md) | 10 | 8 | 10 | 2 | 30 | 23/30 | 0 |
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 5 | 7 | 7/7 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 12 | 7 | 22 | 22/22 | 0 |
-| [14-frontend](14-frontend/README.md) | 0 | 7 | 37 | 18 | 62 | 61/62 | 0 |
-| **Total** | **16** | **81** | **200** | **104** | **401** | **354/401** | **27** |
+| [14-frontend](14-frontend/README.md) | 0 | 7 | 45 | 20 | 72 | 61/72 | 0 |
+| **Total** | **16** | **81** | **209** | **108** | **414** | **354/414** | **27** |
 
 ### All tickets (most severe first)
 
@@ -364,6 +364,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [IAM-029](05-iam-pdp-grpc-federation/IAM-029-pdp-user-decisions-ignore-role-permissions.md) | 05-iam-pdp-grpc-federation | 🟡 Medium | Design change | The PDP judges a user only on policies attached to their roles, never on the role permissions their tokens carry, so "may this user do X" has two different answers | Confirmed |
 | ✅ Done | [IAM-032](05-iam-pdp-grpc-federation/IAM-032-iam-change-events-incomplete-and-not-subscribable-by-core.md) | 05-iam-pdp-grpc-federation | 🟡 Medium | Missing feature | Core cannot subscribe to IAM change events over its contract, and attaching or detaching a role policy emits no event at all | Confirmed |
 | ✅ Done | [IAM-033](05-iam-pdp-grpc-federation/IAM-033-core-cannot-suspend-a-tenant-for-billing.md) | 05-iam-pdp-grpc-federation | 🟡 Medium | Feature | Core cannot suspend or reactivate a tenant for billing; every `SetTenantStatus` needs a human operator with step-up | Confirmed |
+| ⬜ Todo | [IAM-035](05-iam-pdp-grpc-federation/IAM-035-inactive-role-can-still-be-assigned-to-users.md) | 05-iam-pdp-grpc-federation | 🟡 Medium | Bug | A deactivated role can still be assigned to users, although the console says it cannot | Confirmed |
 | ✅ Done | [IDP-010](06-idp-users-privacy/IDP-010-saml-email-domain-allowlist-is-dead-code.md) | 06-idp-users-privacy | 🟡 Medium | Bug | SAML "email-domain allow-list" never takes effect — every SAML-asserted email is stored and asserted as verified, for any domain | Confirmed |
 | ✅ Done | [IDP-011](06-idp-users-privacy/IDP-011-federation-endpoints-skip-tenant-gates.md) | 06-idp-users-privacy | 🟡 Medium | Security | Token-minting federation endpoints are mounted outside every pre-auth tenant gate (suspended tenant, maintenance window, IP allow-list) and the credential rate limit | Confirmed |
 | ✅ Done | [IDP-012](06-idp-users-privacy/IDP-012-federated-logins-claim-mfa-and-skip-mfa-policy.md) | 06-idp-users-privacy | 🟡 Medium | Security | Direct federation credentials are stamped `amr=["mfa"]` for single-factor upstream logins, and no federated path applies the tenant's MFA policy | Confirmed |
@@ -504,6 +505,14 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [UIX-220](14-frontend/UIX-220-user-role-rows-nest-a-button-inside-a-button.md) | 14-frontend | 🟡 Medium | Bug | Each row of the user's Roles tab is a role=button that contains another button | Confirmed |
 | ✅ Done | [UIX-221](14-frontend/UIX-221-keyboard-select-drops-focus-to-body.md) | 14-frontend | 🟡 Medium | Bug | Choosing an option in the user form's Status select with the keyboard drops focus to the page body | Confirmed |
 | ✅ Done | [UIX-222](14-frontend/UIX-222-optional-phone-cannot-be-removed.md) | 14-frontend | 🟡 Medium | Bug | An optional phone cannot be removed: the emptied phone field still holds the dial code and fails validation | Confirmed |
+| ⬜ Todo | [UIX-223](14-frontend/UIX-223-slug-inputs-drop-capital-letters.md) | 14-frontend | 🟡 Medium | Bug | Name inputs delete capital letters instead of lower-casing them ("read:Users" becomes "read:sers") | Confirmed |
+| ⬜ Todo | [UIX-224](14-frontend/UIX-224-duplicate-name-409-is-a-toast-only.md) | 14-frontend | 🟡 Medium | Bug | A duplicate role or client name is answered 409 but shown only as a toast: the Name field carries no error | Confirmed |
+| ⬜ Todo | [UIX-225](14-frontend/UIX-225-assign-dialogs-list-only-the-first-100-rows.md) | 14-frontend | 🟡 Medium | Bug | The assign dialogs load the first 100 rows and filter them in the browser, so the 101st user, role or permission can never be picked | Confirmed |
+| ⬜ Todo | [UIX-227](14-frontend/UIX-227-api-picker-combobox-has-no-accessible-name.md) | 14-frontend | 🟡 Medium | Bug | The "Select API" combobox button in the add-permission dialogs has no accessible name | Confirmed |
+| ⬜ Todo | [UIX-229](14-frontend/UIX-229-uri-row-remove-button-has-no-accessible-name.md) | 14-frontend | 🟡 Medium | Bug | The trash button beside each redirect URI, logout URL and origin has no accessible name | Confirmed |
+| ⬜ Todo | [UIX-230](14-frontend/UIX-230-client-connection-editor-controls-have-no-accessible-name.md) | 14-frontend | 🟡 Medium | Bug | The Default, Enabled and Allow token exchange switches and the Display order input of a client's Edit Connection have no accessible name | Confirmed |
+| ⬜ Todo | [UIX-231](14-frontend/UIX-231-add-api-dialog-search-matches-the-uuid-not-the-name.md) | 14-frontend | 🟡 Medium | Bug | The search box of "Add API to Client" matches the API's UUID, so typing its name finds nothing | Confirmed |
+| ⬜ Todo | [UIX-232](14-frontend/UIX-232-client-search-requires-the-term-in-name-and-display-name.md) | 14-frontend | 🟡 Medium | Bug | The clients search finds a client only when both its name and its display name contain the term | Confirmed |
 | 🟨 Partial | [ARC-018](10-architecture-consistency/ARC-018-dead-code-and-suppressed-unused-warnings.md) | 10-architecture-consistency | ⚪ Low | Tech debt | Dead code — 75 unreachable functions (excluding build-tagged webui) and 9 `lint:ignore U1000` suppressions, including an unwired OIDC back-channel logout sender | Confirmed |
 | 🟨 Partial | [ARC-019](10-architecture-consistency/ARC-019-file-role-naming-and-test-layout-drift.md) | 10-architecture-consistency | ⚪ Low | Consistency | File-role, naming and test-layout conventions drift package by package | Confirmed |
 | 🟨 Partial | [ARC-020](10-architecture-consistency/ARC-020-config-reads-and-magic-strings-deep-in-domain-code.md) | 10-architecture-consistency | ⚪ Low | Consistency | Configuration is read from globals and env deep inside domain code, and magic strings stand in for constants | Confirmed |
@@ -587,6 +596,8 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [TEN-024](04-tenancy-clients-setup/TEN-024-http-localhost-redirect-uris-rejected.md) | 04-tenancy-clients-setup | ⚪ Low | Design change | `http://localhost:<port>/callback` is rejected as a redirect URI; only `127.0.0.1`/`[::1]` are allowed over plain http | Confirmed |
 | ✅ Done | [TEN-025](04-tenancy-clients-setup/TEN-025-public-tenant-endpoints-disclose-lifecycle-status.md) | 04-tenancy-clients-setup | ⚪ Low | Best practice | Unauthenticated tenant lookups return each tenant's lifecycle status, which the tenant-status gate deliberately keeps from anonymous callers | Confirmed |
 | ✅ Done | [TEN-026](04-tenancy-clients-setup/TEN-026-setup-redirect-check-uses-string-prefix-for-loopback.md) | 04-tenancy-clients-setup | ⚪ Low | Security | Setup's redirect URI check treats any string starting with `http://localhost` as loopback | Confirmed |
+| ⬜ Todo | [TEN-027](04-tenancy-clients-setup/TEN-027-client-name-rules-are-not-enforced-by-the-server.md) | 04-tenancy-clients-setup | ⚪ Low | Bug | The API accepts client names with capitals, spaces and symbols and treats "QA-X" and "qa-x" as two clients | Confirmed |
+| ⬜ Todo | [TEN-028](04-tenancy-clients-setup/TEN-028-client-display-name-accepts-only-spaces.md) | 04-tenancy-clients-setup | ⚪ Low | Bug | A client display name of eight spaces passes the console and the server: the client is saved with a blank name | Confirmed |
 | ✅ Done | [TOK-017](01-tok-cross-domain/TOK-017-cors-requires-separate-origin-registration-and-spans-control-plane.md) | 01-tok-cross-domain | ⚪ Low | Design change | CORS requires a separately registered cors_origin_uri (never derived from redirect URIs), and the same allow-list is applied to the control plane | Confirmed |
 | ✅ Done | [TOK-018](01-tok-cross-domain/TOK-018-401s-echo-internal-errors-and-omit-www-authenticate.md) | 01-tok-cross-domain | ⚪ Low | Best practice | 401 responses echo internal validation errors (including Redis/DB error text) and omit `WWW-Authenticate` | Confirmed |
 | ✅ Done | [TOK-019](01-tok-cross-domain/TOK-019-public-hostname-not-validated-issuer-string-inconsistent.md) | 01-tok-cross-domain | ⚪ Low | Spec compliance | APP_PUBLIC_HOSTNAME is neither validated nor normalized, and the issuer string differs between discovery, tokens, logout tokens and step-up tokens | Confirmed |
@@ -610,4 +621,6 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [UIX-216](14-frontend/UIX-216-user-details-activate-copy-ignores-current-status.md) | 14-frontend | ⚪ Low | Bug | The user details page shows the "inactive" activation text for suspended and pending users | Confirmed |
 | ✅ Done | [UIX-217](14-frontend/UIX-217-user-menus-offer-actions-the-role-cannot-perform.md) | 14-frontend | ⚪ Low | Bug | User row and details menus offer Edit, status and Delete to an admin whose role cannot perform them | Confirmed |
 | ✅ Done | [UIX-218](14-frontend/UIX-218-status-badges-print-the-api-enum.md) | 14-frontend | ⚪ Low | Bug | Status badges and the status filter print the API enum ("suspended") instead of catalog copy | Confirmed |
+| ⬜ Todo | [UIX-226](14-frontend/UIX-226-more-dialogs-accept-a-second-click-in-flight.md) | 14-frontend | ⚪ Low | Bug | The Add Permissions, Assign Users, Attach policy, Add API, Assign Roles and Connect provider dialogs accept a second click while the first request is in flight | Confirmed |
+| ⬜ Todo | [UIX-228](14-frontend/UIX-228-client-form-offers-mtls-auth-methods-the-server-refuses.md) | 14-frontend | ⚪ Low | Bug | The client form offers TLS Client Auth and Self-Signed TLS Client Auth, which the server refuses on save | Confirmed |
 <!-- index:end -->

@@ -174,10 +174,12 @@
     "deny": "Deny",
     "resourcesLabel": "Resources",
     "addResource": "Add Resource",
+    "removeResourceEntry": "Remove resource {number}",
     "resourcePlaceholder": "e.g., auth:users, auth:*, *",
     "resourceHint": "Format: service-name:api-name (e.g., \"auth:users\", \"auth:*\" for all APIs, or \"*\" for all resources)",
     "actionsLabel": "Actions",
     "addAction": "Add Action",
+    "removeActionEntry": "Remove action {number}",
     "actionPlaceholder": "e.g., users:read, users:write, users:*",
     "actionHint": "Format: permission (e.g., \"users:read\", \"users:write\", \"users:*\")"
   },

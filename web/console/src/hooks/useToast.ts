@@ -7,6 +7,7 @@ import { useCallback } from "react"
 import { toast } from "react-toastify"
 import { errorKind, isSilentError } from "@/services/api/errors"
 import i18n from "@/i18n"
+import { flattenDetails } from "@/lib/errorDetails"
 import type { ParsedError } from "@maintainerd/auth-platform/form/serverErrors"
 
 export interface UseToastOptions {
@@ -17,15 +18,6 @@ export interface UseToastOptions {
 const capitalise = (key: string) => {
   const label = key.replace(/[_.]+/g, ' ').trim()
   return `${label.charAt(0).toUpperCase()}${label.slice(1)}`
-}
-
-/** Every leaf message of a (possibly nested) details object, with the key path that leads to it. */
-export function flattenDetails(details: object, path: string[] = []): { path: string[]; message: string }[] {
-  return Object.entries(details).flatMap(([key, value]) => {
-    const next = [...path, key]
-    if (value && typeof value === 'object') return flattenDetails(value, next)
-    return [{ path: next, message: String(value) }]
-  })
 }
 
 // Array positions are numbered from 1 and shown only when the list has several

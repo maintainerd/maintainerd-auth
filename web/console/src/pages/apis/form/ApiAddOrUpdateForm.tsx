@@ -176,6 +176,9 @@ export default function ApiAddOrUpdateForm() {
         showSuccess(t("apis.form.updated"))
       }
 
+      // A created record leaves nothing behind: Back must not show the form still
+      // filled with what was submitted (UIX-239).
+      if (isCreating) reset()
       navigate(backTo)
     } catch (error) {
       // Route backend errors onto the offending field where we can: structured

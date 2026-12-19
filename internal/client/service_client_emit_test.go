@@ -31,7 +31,7 @@ func TestClientService_EmitsIntegrationEventInTx(t *testing.T) {
 		// expectWrites sets the SQL the method runs before it emits.
 		expectWrites func(mock sqlmock.Sqlmock)
 		clientRepo   func() *mockClientRepo
-		idpRepo      *mockIdentityProviderRepo
+		idpRepo      *mockIdentityProviderReader
 		call         func(svc ClientService) error
 	}{
 		{
@@ -42,9 +42,9 @@ func TestClientService_EmitsIntegrationEventInTx(t *testing.T) {
 				created := clientWithIDP(tenantID)
 				return &mockClientRepo{findByUUIDFn: func(_ any, _ ...string) (*Client, error) { return created, nil }}
 			},
-			idpRepo: &mockIdentityProviderRepo{
+			idpRepo: &mockIdentityProviderReader{
 				findByUUIDFn: func(_ any, _ ...string) (*IdentityProvider, error) {
-					return &IdentityProvider{IdentityProviderID: 1, Tenant: &Tenant{TenantID: tenantID, IsSystem: true}}, nil
+					return &IdentityProvider{IdentityProviderID: 1, TenantID: tenantID}, nil
 				},
 			},
 			call: func(svc ClientService) error {
@@ -114,7 +114,7 @@ func TestClientService_EmitsIntegrationEventInTx(t *testing.T) {
 	for _, tc := range cases {
 		idpRepo := tc.idpRepo
 		if idpRepo == nil {
-			idpRepo = &mockIdentityProviderRepo{}
+			idpRepo = &mockIdentityProviderReader{}
 		}
 		newSvc := func(t *testing.T, events *mockEventService) (ClientService, sqlmock.Sqlmock) {
 			gormDB, mock := newMockGormDB(t)

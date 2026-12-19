@@ -24,7 +24,7 @@ func TestClientService_GetClientAPIs(t *testing.T) {
 				return &Client{ClientID: 1, ClientUUID: cUUID, TenantID: tenantID}, nil
 			},
 		}
-		svc := buildFullClientService(t, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
+		svc := buildFullClientService(t, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderReader{},
 			&mockPermissionReader{}, &mockClientPermissionRepo{}, caRepo, &mockAPIReader{}, &mockActorReader{}, nil)
 		_, err := svc.GetClientAPIs(context.Background(), 1, cUUID)
 		require.Error(t, err)
@@ -45,7 +45,7 @@ func TestClientService_GetClientAPIs(t *testing.T) {
 				return &Client{ClientID: 1, ClientUUID: cUUID, TenantID: tenantID}, nil
 			},
 		}
-		svc := buildFullClientService(t, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
+		svc := buildFullClientService(t, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderReader{},
 			&mockPermissionReader{}, &mockClientPermissionRepo{}, caRepo, &mockAPIReader{}, &mockActorReader{}, nil)
 		results, err := svc.GetClientAPIs(context.Background(), 1, cUUID)
 		require.NoError(t, err)
@@ -67,7 +67,7 @@ func TestClientService_GetClientAPIs(t *testing.T) {
 				return &Client{ClientID: 1, ClientUUID: cUUID, TenantID: tenantID}, nil
 			},
 		}
-		svc := buildFullClientService(t, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
+		svc := buildFullClientService(t, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderReader{},
 			&mockPermissionReader{}, &mockClientPermissionRepo{}, caRepo, &mockAPIReader{}, &mockActorReader{}, nil)
 		results, err := svc.GetClientAPIs(context.Background(), 1, cUUID)
 		require.NoError(t, err)
@@ -88,7 +88,7 @@ func TestClientService_AddClientAPIs(t *testing.T) {
 		clientRepo := &mockClientRepo{
 			findByUUIDFn: func(_ any, _ ...string) (*Client, error) { return nil, nil },
 		}
-		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
+		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderReader{},
 			&mockPermissionReader{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleReader{},
 			&mockAPIReader{}, actorReader(tenantID), nil, nil)
 		err := svc.AddClientAPIs(context.Background(), tenantID, cUUID, []uuid.UUID{apiUUID}, actorUUID)
@@ -104,7 +104,7 @@ func TestClientService_AddClientAPIs(t *testing.T) {
 				return nil, nil
 			},
 		}
-		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
+		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderReader{},
 			&mockPermissionReader{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleReader{},
 			&mockAPIReader{}, actorReader(tenantID), nil, nil)
 		err := svc.AddClientAPIs(context.Background(), tenantID, cUUID, []uuid.UUID{apiUUID}, actorUUID)
@@ -124,7 +124,7 @@ func TestClientService_AddClientAPIs(t *testing.T) {
 		apiRepo := &mockAPIReader{
 			findByUUIDFn: func(_ any, _ ...string) (*API, error) { return nil, nil },
 		}
-		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
+		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderReader{},
 			&mockPermissionReader{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleReader{},
 			apiRepo, actorReader(tenantID), nil, nil)
 		err := svc.AddClientAPIs(context.Background(), tenantID, cUUID, []uuid.UUID{apiUUID}, actorUUID)
@@ -147,7 +147,7 @@ func TestClientService_AddClientAPIs(t *testing.T) {
 		caRepo := &mockClientAPIRepo{
 			findByClientAndAPIFn: func(_, _ int64) (*ClientAPI, error) { return &ClientAPI{}, nil },
 		}
-		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
+		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderReader{},
 			&mockPermissionReader{}, &mockClientPermissionRepo{}, caRepo, &mockClientRoleRepo{}, &mockRoleReader{},
 			apiRepo, actorReader(tenantID), nil, nil)
 		err := svc.AddClientAPIs(context.Background(), tenantID, cUUID, []uuid.UUID{apiUUID}, actorUUID)
@@ -167,7 +167,7 @@ func TestClientService_AddClientAPIs(t *testing.T) {
 		apiRepo := &mockAPIReader{
 			findByUUIDFn: func(_ any, _ ...string) (*API, error) { return &API{APIID: 1, TenantID: 1}, nil },
 		}
-		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
+		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderReader{},
 			&mockPermissionReader{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleReader{},
 			apiRepo, actorReader(tenantID), nil, nil)
 		err := svc.AddClientAPIs(context.Background(), tenantID, cUUID, []uuid.UUID{apiUUID}, actorUUID)
@@ -188,7 +188,7 @@ func TestClientService_RemoveClientAPI(t *testing.T) {
 		clientRepo := &mockClientRepo{
 			findByUUIDFn: func(_ any, _ ...string) (*Client, error) { return nil, nil },
 		}
-		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
+		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderReader{},
 			&mockPermissionReader{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleReader{},
 			&mockAPIReader{}, actorReader(tenantID), nil, nil)
 		err := svc.RemoveClientAPI(context.Background(), tenantID, cUUID, apiUUID, actorUUID)
@@ -204,7 +204,7 @@ func TestClientService_RemoveClientAPI(t *testing.T) {
 				return &Client{ClientID: 1, IdentityProvider: &IdentityProvider{TenantID: 999}}, nil
 			},
 		}
-		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
+		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderReader{},
 			&mockPermissionReader{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleReader{},
 			&mockAPIReader{}, actorReader(tenantID), nil, nil)
 		err := svc.RemoveClientAPI(context.Background(), tenantID, cUUID, apiUUID, actorUUID)
@@ -223,7 +223,7 @@ func TestClientService_RemoveClientAPI(t *testing.T) {
 		caRepo := &mockClientAPIRepo{
 			removeByClientUUIDAndAPIUUIDFn: func(_, _ uuid.UUID) error { return errors.New("del err") },
 		}
-		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
+		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderReader{},
 			&mockPermissionReader{}, &mockClientPermissionRepo{}, caRepo, &mockClientRoleRepo{}, &mockRoleReader{},
 			&mockAPIReader{}, actorReader(tenantID), nil, nil)
 		err := svc.RemoveClientAPI(context.Background(), tenantID, cUUID, apiUUID, actorUUID)
@@ -239,7 +239,7 @@ func TestClientService_RemoveClientAPI(t *testing.T) {
 				return &Client{ClientID: 1, IdentityProvider: &IdentityProvider{TenantID: tenantID}}, nil
 			},
 		}
-		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
+		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderReader{},
 			&mockPermissionReader{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleReader{},
 			&mockAPIReader{}, actorReader(tenantID), nil, nil)
 		err := svc.RemoveClientAPI(context.Background(), tenantID, cUUID, apiUUID, actorUUID)
@@ -253,7 +253,7 @@ func TestClientService_GetClientAPIPermissions(t *testing.T) {
 	tenantID := int64(1)
 
 	t.Run("client API relationship not found", func(t *testing.T) {
-		svc := buildFullClientService(t, &mockClientRepo{}, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
+		svc := buildFullClientService(t, &mockClientRepo{}, &mockClientURIRepo{}, &mockIdentityProviderReader{},
 			&mockPermissionReader{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockAPIReader{}, &mockActorReader{}, nil)
 		_, err := svc.GetClientAPIPermissions(context.Background(), tenantID, cUUID, apiUUID)
 		require.Error(t, err)
@@ -268,7 +268,7 @@ func TestClientService_GetClientAPIPermissions(t *testing.T) {
 		clientRepo := &mockClientRepo{
 			findByUUIDFn: func(_ any, _ ...string) (*Client, error) { return nil, nil },
 		}
-		svc := buildFullClientService(t, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
+		svc := buildFullClientService(t, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderReader{},
 			&mockPermissionReader{}, &mockClientPermissionRepo{}, caRepo, &mockAPIReader{}, &mockActorReader{}, nil)
 		_, err := svc.GetClientAPIPermissions(context.Background(), tenantID, cUUID, apiUUID)
 		require.Error(t, err)
@@ -285,7 +285,7 @@ func TestClientService_GetClientAPIPermissions(t *testing.T) {
 				return nil, nil
 			},
 		}
-		svc := buildFullClientService(t, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
+		svc := buildFullClientService(t, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderReader{},
 			&mockPermissionReader{}, &mockClientPermissionRepo{}, caRepo, &mockAPIReader{}, &mockActorReader{}, nil)
 		_, err := svc.GetClientAPIPermissions(context.Background(), tenantID, cUUID, apiUUID)
 		require.Error(t, err)
@@ -294,7 +294,7 @@ func TestClientService_GetClientAPIPermissions(t *testing.T) {
 		// MTN-020: a client/API pair that does not exist anywhere answers the
 		// same. The unscoped pair lookup ran first and said "relationship not
 		// found" for it, so the two messages told another tenant's pair apart.
-		missing := buildFullClientService(t, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
+		missing := buildFullClientService(t, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderReader{},
 			&mockPermissionReader{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockAPIReader{}, &mockActorReader{}, nil)
 		_, missingErr := missing.GetClientAPIPermissions(context.Background(), tenantID, uuid.New(), uuid.New())
 		require.Error(t, missingErr)
@@ -317,7 +317,7 @@ func TestClientService_GetClientAPIPermissions(t *testing.T) {
 				return []ClientPermission{{Permission: &Permission{PermissionUUID: uuid.New(), Name: "read"}}}, nil
 			},
 		}
-		svc := buildFullClientService(t, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
+		svc := buildFullClientService(t, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderReader{},
 			&mockPermissionReader{}, cpRepo, caRepo, &mockAPIReader{}, &mockActorReader{}, nil)
 		results, err := svc.GetClientAPIPermissions(context.Background(), tenantID, cUUID, apiUUID)
 		require.NoError(t, err)
@@ -339,7 +339,7 @@ func TestClientService_AddClientAPIPermissions(t *testing.T) {
 		clientRepo := &mockClientRepo{
 			findByUUIDFn: func(_ any, _ ...string) (*Client, error) { return nil, nil },
 		}
-		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
+		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderReader{},
 			&mockPermissionReader{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleReader{},
 			&mockAPIReader{}, actorReader(tenantID), nil, nil)
 		err := svc.AddClientAPIPermissions(context.Background(), tenantID, cUUID, apiUUID, []uuid.UUID{permUUID}, actorUUID)
@@ -355,7 +355,7 @@ func TestClientService_AddClientAPIPermissions(t *testing.T) {
 				return &Client{ClientID: 1, IdentityProvider: &IdentityProvider{TenantID: 999}}, nil
 			},
 		}
-		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
+		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderReader{},
 			&mockPermissionReader{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleReader{},
 			&mockAPIReader{}, actorReader(tenantID), nil, nil)
 		err := svc.AddClientAPIPermissions(context.Background(), tenantID, cUUID, apiUUID, []uuid.UUID{permUUID}, actorUUID)
@@ -371,7 +371,7 @@ func TestClientService_AddClientAPIPermissions(t *testing.T) {
 				return &Client{ClientID: 1, IdentityProvider: &IdentityProvider{TenantID: tenantID}}, nil
 			},
 		}
-		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
+		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderReader{},
 			&mockPermissionReader{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleReader{},
 			&mockAPIReader{}, actorReader(tenantID), nil, nil)
 		err := svc.AddClientAPIPermissions(context.Background(), tenantID, cUUID, apiUUID, []uuid.UUID{permUUID}, actorUUID)
@@ -395,7 +395,7 @@ func TestClientService_AddClientAPIPermissions(t *testing.T) {
 		permRepo := &mockPermissionReader{
 			findByUUIDFn: func(_ any, _ ...string) (*Permission, error) { return nil, nil },
 		}
-		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
+		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderReader{},
 			permRepo, &mockClientPermissionRepo{}, caRepo, &mockClientRoleRepo{}, &mockRoleReader{},
 			&mockAPIReader{}, actorReader(tenantID), nil, nil)
 		err := svc.AddClientAPIPermissions(context.Background(), tenantID, cUUID, apiUUID, []uuid.UUID{permUUID}, actorUUID)
@@ -427,7 +427,7 @@ func TestClientService_AddClientAPIPermissions(t *testing.T) {
 				return &ClientPermission{}, nil
 			},
 		}
-		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
+		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderReader{},
 			permRepo, cpRepo, caRepo, &mockClientRoleRepo{}, &mockRoleReader{},
 			&mockAPIReader{}, actorReader(tenantID), nil, nil)
 		err := svc.AddClientAPIPermissions(context.Background(), tenantID, cUUID, apiUUID, []uuid.UUID{permUUID}, actorUUID)
@@ -454,7 +454,7 @@ func TestClientService_AddClientAPIPermissions(t *testing.T) {
 				return &Permission{PermissionID: 1, TenantID: 1}, nil
 			},
 		}
-		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
+		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderReader{},
 			permRepo, &mockClientPermissionRepo{}, caRepo, &mockClientRoleRepo{}, &mockRoleReader{},
 			&mockAPIReader{}, actorReader(tenantID), nil, nil)
 		err := svc.AddClientAPIPermissions(context.Background(), tenantID, cUUID, apiUUID, []uuid.UUID{permUUID}, actorUUID)
@@ -476,7 +476,7 @@ func TestClientService_RemoveClientAPIPermission(t *testing.T) {
 		clientRepo := &mockClientRepo{
 			findByUUIDFn: func(_ any, _ ...string) (*Client, error) { return nil, nil },
 		}
-		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
+		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderReader{},
 			&mockPermissionReader{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleReader{},
 			&mockAPIReader{}, actorReader(tenantID), nil, nil)
 		err := svc.RemoveClientAPIPermission(context.Background(), tenantID, cUUID, apiUUID, permUUID, actorUUID)
@@ -492,7 +492,7 @@ func TestClientService_RemoveClientAPIPermission(t *testing.T) {
 				return &Client{ClientID: 1, IdentityProvider: &IdentityProvider{TenantID: 999}}, nil
 			},
 		}
-		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
+		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderReader{},
 			&mockPermissionReader{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleReader{},
 			&mockAPIReader{}, actorReader(tenantID), nil, nil)
 		err := svc.RemoveClientAPIPermission(context.Background(), tenantID, cUUID, apiUUID, permUUID, actorUUID)
@@ -508,7 +508,7 @@ func TestClientService_RemoveClientAPIPermission(t *testing.T) {
 				return &Client{ClientID: 1, IdentityProvider: &IdentityProvider{TenantID: tenantID}}, nil
 			},
 		}
-		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
+		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderReader{},
 			&mockPermissionReader{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleReader{},
 			&mockAPIReader{}, actorReader(tenantID), nil, nil)
 		err := svc.RemoveClientAPIPermission(context.Background(), tenantID, cUUID, apiUUID, permUUID, actorUUID)
@@ -532,7 +532,7 @@ func TestClientService_RemoveClientAPIPermission(t *testing.T) {
 		permRepo := &mockPermissionReader{
 			findByUUIDFn: func(_ any, _ ...string) (*Permission, error) { return nil, nil },
 		}
-		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
+		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderReader{},
 			permRepo, &mockClientPermissionRepo{}, caRepo, &mockClientRoleRepo{}, &mockRoleReader{},
 			&mockAPIReader{}, actorReader(tenantID), nil, nil)
 		err := svc.RemoveClientAPIPermission(context.Background(), tenantID, cUUID, apiUUID, permUUID, actorUUID)
@@ -558,7 +558,7 @@ func TestClientService_RemoveClientAPIPermission(t *testing.T) {
 				return &Permission{PermissionID: 1, TenantID: 1}, nil
 			},
 		}
-		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
+		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderReader{},
 			permRepo, &mockClientPermissionRepo{}, caRepo, &mockClientRoleRepo{}, &mockRoleReader{},
 			&mockAPIReader{}, actorReader(tenantID), nil, nil)
 		err := svc.RemoveClientAPIPermission(context.Background(), tenantID, cUUID, apiUUID, permUUID, actorUUID)
@@ -587,7 +587,7 @@ func TestClientService_AddClientAPIs_EdgeCases(t *testing.T) {
 		caRepo := &mockClientAPIRepo{
 			findByClientAndAPIFn: func(_, _ int64) (*ClientAPI, error) { return nil, errors.New("db err") },
 		}
-		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
+		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderReader{},
 			&mockPermissionReader{}, &mockClientPermissionRepo{}, caRepo, &mockClientRoleRepo{}, &mockRoleReader{},
 			apiRepo, actorReader(tenantID), nil, nil)
 		err := svc.AddClientAPIs(context.Background(), tenantID, cUUID, []uuid.UUID{apiUUID}, actorUUID)
@@ -606,7 +606,7 @@ func TestClientService_AddClientAPIs_EdgeCases(t *testing.T) {
 		apiRepo := &mockAPIReader{
 			findByUUIDFn: func(_ any, _ ...string) (*API, error) { return nil, errors.New("api err") },
 		}
-		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
+		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderReader{},
 			&mockPermissionReader{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleReader{},
 			apiRepo, actorReader(tenantID), nil, nil)
 		err := svc.AddClientAPIs(context.Background(), tenantID, cUUID, []uuid.UUID{apiUUID}, actorUUID)
@@ -620,7 +620,7 @@ func TestClientService_AddClientAPIs_EdgeCases(t *testing.T) {
 		clientRepo := &mockClientRepo{
 			findByUUIDFn: func(_ any, _ ...string) (*Client, error) { return nil, errors.New("db err") },
 		}
-		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
+		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderReader{},
 			&mockPermissionReader{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleReader{},
 			&mockAPIReader{}, actorReader(tenantID), nil, nil)
 		err := svc.AddClientAPIs(context.Background(), tenantID, cUUID, []uuid.UUID{apiUUID}, actorUUID)
@@ -644,7 +644,7 @@ func TestClientService_AddClientAPIs_EdgeCases(t *testing.T) {
 				return nil, errors.New("uq_client_apis_client_api violation")
 			},
 		}
-		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
+		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderReader{},
 			&mockPermissionReader{}, &mockClientPermissionRepo{}, caRepo, &mockClientRoleRepo{}, &mockRoleReader{},
 			apiRepo, actorReader(tenantID), nil, nil)
 		err := svc.AddClientAPIs(context.Background(), tenantID, cUUID, []uuid.UUID{apiUUID}, actorUUID)
@@ -669,7 +669,7 @@ func TestClientService_AddClientAPIs_EdgeCases(t *testing.T) {
 				return nil, errors.New("generic db error")
 			},
 		}
-		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
+		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderReader{},
 			&mockPermissionReader{}, &mockClientPermissionRepo{}, caRepo, &mockClientRoleRepo{}, &mockRoleReader{},
 			apiRepo, actorReader(tenantID), nil, nil)
 		err := svc.AddClientAPIs(context.Background(), tenantID, cUUID, []uuid.UUID{apiUUID}, actorUUID)
@@ -691,7 +691,7 @@ func TestClientService_RemoveClientAPI_EdgeCases(t *testing.T) {
 		clientRepo := &mockClientRepo{
 			findByUUIDFn: func(_ any, _ ...string) (*Client, error) { return nil, errors.New("db err") },
 		}
-		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
+		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderReader{},
 			&mockPermissionReader{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleReader{},
 			&mockAPIReader{}, actorReader(tenantID), nil, nil)
 		err := svc.RemoveClientAPI(context.Background(), tenantID, cUUID, apiUUID, actorUUID)
@@ -710,7 +710,7 @@ func TestClientService_GetClientAPIPermissions_EdgeCases(t *testing.T) {
 				return nil, errors.New("db err")
 			},
 		}
-		svc := buildFullClientService(t, &mockClientRepo{}, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
+		svc := buildFullClientService(t, &mockClientRepo{}, &mockClientURIRepo{}, &mockIdentityProviderReader{},
 			&mockPermissionReader{}, &mockClientPermissionRepo{}, caRepo, &mockAPIReader{}, &mockActorReader{}, nil)
 		_, err := svc.GetClientAPIPermissions(context.Background(), tenantID, cUUID, apiUUID)
 		require.Error(t, err)
@@ -725,7 +725,7 @@ func TestClientService_GetClientAPIPermissions_EdgeCases(t *testing.T) {
 		clientRepo := &mockClientRepo{
 			findByUUIDFn: func(_ any, _ ...string) (*Client, error) { return nil, errors.New("db err") },
 		}
-		svc := buildFullClientService(t, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
+		svc := buildFullClientService(t, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderReader{},
 			&mockPermissionReader{}, &mockClientPermissionRepo{}, caRepo, &mockAPIReader{}, &mockActorReader{}, nil)
 		_, err := svc.GetClientAPIPermissions(context.Background(), tenantID, cUUID, apiUUID)
 		require.Error(t, err)
@@ -745,7 +745,7 @@ func TestClientService_GetClientAPIPermissions_EdgeCases(t *testing.T) {
 		cpRepo := &mockClientPermissionRepo{
 			findByClientAPIIDFn: func(_ int64) ([]ClientPermission, error) { return nil, errors.New("db err") },
 		}
-		svc := buildFullClientService(t, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
+		svc := buildFullClientService(t, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderReader{},
 			&mockPermissionReader{}, cpRepo, caRepo, &mockAPIReader{}, &mockActorReader{}, nil)
 		_, err := svc.GetClientAPIPermissions(context.Background(), tenantID, cUUID, apiUUID)
 		require.Error(t, err)
@@ -766,7 +766,7 @@ func TestClientService_AddClientAPIPermissions_EdgeCases(t *testing.T) {
 		clientRepo := &mockClientRepo{
 			findByUUIDFn: func(_ any, _ ...string) (*Client, error) { return nil, errors.New("db err") },
 		}
-		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
+		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderReader{},
 			&mockPermissionReader{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleReader{},
 			&mockAPIReader{}, actorReader(tenantID), nil, nil)
 		err := svc.AddClientAPIPermissions(context.Background(), tenantID, cUUID, apiUUID, []uuid.UUID{permUUID}, actorUUID)
@@ -787,7 +787,7 @@ func TestClientService_AddClientAPIPermissions_EdgeCases(t *testing.T) {
 				return nil, errors.New("db err")
 			},
 		}
-		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
+		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderReader{},
 			&mockPermissionReader{}, &mockClientPermissionRepo{}, caRepo, &mockClientRoleRepo{}, &mockRoleReader{},
 			&mockAPIReader{}, actorReader(tenantID), nil, nil)
 		err := svc.AddClientAPIPermissions(context.Background(), tenantID, cUUID, apiUUID, []uuid.UUID{permUUID}, actorUUID)
@@ -811,7 +811,7 @@ func TestClientService_AddClientAPIPermissions_EdgeCases(t *testing.T) {
 		permRepo := &mockPermissionReader{
 			findByUUIDFn: func(_ any, _ ...string) (*Permission, error) { return nil, errors.New("perm err") },
 		}
-		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
+		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderReader{},
 			permRepo, &mockClientPermissionRepo{}, caRepo, &mockClientRoleRepo{}, &mockRoleReader{},
 			&mockAPIReader{}, actorReader(tenantID), nil, nil)
 		err := svc.AddClientAPIPermissions(context.Background(), tenantID, cUUID, apiUUID, []uuid.UUID{permUUID}, actorUUID)
@@ -842,7 +842,7 @@ func TestClientService_AddClientAPIPermissions_EdgeCases(t *testing.T) {
 				return nil, errors.New("db err")
 			},
 		}
-		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
+		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderReader{},
 			permRepo, cpRepo, caRepo, &mockClientRoleRepo{}, &mockRoleReader{},
 			&mockAPIReader{}, actorReader(tenantID), nil, nil)
 		err := svc.AddClientAPIPermissions(context.Background(), tenantID, cUUID, apiUUID, []uuid.UUID{permUUID}, actorUUID)
@@ -876,7 +876,7 @@ func TestClientService_AddClientAPIPermissions_EdgeCases(t *testing.T) {
 				return nil, errors.New("uq_client_permissions_client_permission violation")
 			},
 		}
-		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
+		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderReader{},
 			permRepo, cpRepo, caRepo, &mockClientRoleRepo{}, &mockRoleReader{},
 			&mockAPIReader{}, actorReader(tenantID), nil, nil)
 		err := svc.AddClientAPIPermissions(context.Background(), tenantID, cUUID, apiUUID, []uuid.UUID{permUUID}, actorUUID)
@@ -911,7 +911,7 @@ func TestClientService_AddClientAPIPermissions_EdgeCases(t *testing.T) {
 				return nil, errors.New("generic db error")
 			},
 		}
-		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
+		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderReader{},
 			permRepo, cpRepo, caRepo, &mockClientRoleRepo{}, &mockRoleReader{},
 			&mockAPIReader{}, actorReader(tenantID), nil, nil)
 		err := svc.AddClientAPIPermissions(context.Background(), tenantID, cUUID, apiUUID, []uuid.UUID{permUUID}, actorUUID)
@@ -934,7 +934,7 @@ func TestClientService_RemoveClientAPIPermission_EdgeCases(t *testing.T) {
 		clientRepo := &mockClientRepo{
 			findByUUIDFn: func(_ any, _ ...string) (*Client, error) { return nil, errors.New("db err") },
 		}
-		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
+		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderReader{},
 			&mockPermissionReader{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleReader{},
 			&mockAPIReader{}, actorReader(tenantID), nil, nil)
 		err := svc.RemoveClientAPIPermission(context.Background(), tenantID, cUUID, apiUUID, permUUID, actorUUID)
@@ -955,7 +955,7 @@ func TestClientService_RemoveClientAPIPermission_EdgeCases(t *testing.T) {
 				return nil, errors.New("db err")
 			},
 		}
-		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
+		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderReader{},
 			&mockPermissionReader{}, &mockClientPermissionRepo{}, caRepo, &mockClientRoleRepo{}, &mockRoleReader{},
 			&mockAPIReader{}, actorReader(tenantID), nil, nil)
 		err := svc.RemoveClientAPIPermission(context.Background(), tenantID, cUUID, apiUUID, permUUID, actorUUID)
@@ -979,7 +979,7 @@ func TestClientService_RemoveClientAPIPermission_EdgeCases(t *testing.T) {
 		permRepo := &mockPermissionReader{
 			findByUUIDFn: func(_ any, _ ...string) (*Permission, error) { return nil, errors.New("db err") },
 		}
-		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
+		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderReader{},
 			permRepo, &mockClientPermissionRepo{}, caRepo, &mockClientRoleRepo{}, &mockRoleReader{},
 			&mockAPIReader{}, actorReader(tenantID), nil, nil)
 		err := svc.RemoveClientAPIPermission(context.Background(), tenantID, cUUID, apiUUID, permUUID, actorUUID)
@@ -1008,7 +1008,7 @@ func TestClientService_RemoveClientAPIPermission_EdgeCases(t *testing.T) {
 		cpRepo := &mockClientPermissionRepo{
 			removeByClientAPIAndPermissionFn: func(_, _ int64) error { return errors.New("del err") },
 		}
-		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
+		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderReader{},
 			permRepo, cpRepo, caRepo, &mockClientRoleRepo{}, &mockRoleReader{},
 			&mockAPIReader{}, actorReader(tenantID), nil, nil)
 		err := svc.RemoveClientAPIPermission(context.Background(), tenantID, cUUID, apiUUID, permUUID, actorUUID)
@@ -1055,7 +1055,7 @@ func TestClientService_AddClientAPIPermissions_EscalationGuard(t *testing.T) {
 				return cp, nil
 			},
 		}
-		svc := withGrantAuthority(newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
+		svc := withGrantAuthority(newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderReader{},
 			permRepo, cpRepo, caRepo, &mockClientRoleRepo{}, &mockRoleReader{},
 			&mockAPIReader{}, actorReader(tenantID), nil, nil), authority)
 		return svc, &created

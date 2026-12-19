@@ -12,7 +12,7 @@ import (
 )
 
 func newRefClientService(clientRepo ClientRepository, uriRepo ClientURIRepository) ClientService {
-	return newTestClientService(nil, clientRepo, uriRepo, &mockIdentityProviderRepo{},
+	return newTestClientService(nil, clientRepo, uriRepo, &mockIdentityProviderReader{},
 		&mockPermissionReader{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleReader{}, &mockAPIReader{}, &mockActorReader{}, nil, nil)
 }
 

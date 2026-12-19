@@ -369,16 +369,52 @@ func (m *mockPermissionReader) PermissionInTenant(_ context.Context, id uuid.UUI
 	return &shared.APIPermissionRef{PermissionID: p.PermissionID, APIID: p.APIID, Name: p.Name}, nil
 }
 
-type mockIdentityProviderRepo struct {
-	mockBaseRepo[IdentityProvider]
+// mockIdentityProviderReader fakes idp.IdentityProviderService's reads with the
+// owner's rule: another tenant's provider answers like a missing one.
+type mockIdentityProviderReader struct {
 	findByUUIDFn func(any, ...string) (*IdentityProvider, error)
+	builtInFn    func(tenantID int64) (int64, error)
+	findByIDFn   func(id int64) (*IdentityProvider, error)
 }
 
-func (m *mockIdentityProviderRepo) FindByUUID(_ context.Context, id any, p ...string) (*IdentityProvider, error) {
-	if m.findByUUIDFn != nil {
-		return m.findByUUIDFn(id, p...)
+func (m *mockIdentityProviderReader) ProviderInTenant(_ context.Context, id uuid.UUID, tenantID int64) (int64, string, error) {
+	if m.findByUUIDFn == nil {
+		return 0, "", nil
 	}
-	return nil, nil
+	p, err := m.findByUUIDFn(id)
+	if err != nil || p == nil || p.TenantID != tenantID {
+		return 0, "", err
+	}
+	return p.IdentityProviderID, p.Name, nil
+}
+
+func (m *mockIdentityProviderReader) BuiltInProviderID(_ context.Context, tenantID int64) (int64, error) {
+	if m.builtInFn != nil {
+		return m.builtInFn(tenantID)
+	}
+	return 0, nil
+}
+
+func (m *mockIdentityProviderReader) ProviderIsSystem(_ context.Context, tenantID, id int64) (bool, bool, error) {
+	if m.findByIDFn == nil {
+		return false, false, nil
+	}
+	p, err := m.findByIDFn(id)
+	if err != nil || p == nil || p.TenantID != tenantID {
+		return false, false, err
+	}
+	return p.IsSystem, true, nil
+}
+
+type mockBrandingReader struct {
+	brandingIDFn func(uuid.UUID, int64) (int64, error)
+}
+
+func (m *mockBrandingReader) BrandingIDInTenant(_ context.Context, id uuid.UUID, tenantID int64) (int64, error) {
+	if m.brandingIDFn != nil {
+		return m.brandingIDFn(id, tenantID)
+	}
+	return 0, nil
 }
 
 type mockActorReader struct {
@@ -818,7 +854,7 @@ func withGrantAuthority(svc ClientService, repo GrantAuthorityRepository) Client
 // buildConnSvc builds a ClientService for the identity-provider-connection tests.
 // The connection repo is constructed internally over gormDB, so connection
 // operations are driven through the supplied sqlmock.
-func buildConnSvc(gormDB *gorm.DB, clientRepo *mockClientRepo, idpRepo *mockIdentityProviderRepo, userRepo *mockActorReader) ClientService {
+func buildConnSvc(gormDB *gorm.DB, clientRepo *mockClientRepo, idpRepo *mockIdentityProviderReader, userRepo *mockActorReader) ClientService {
 	return newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, idpRepo,
 		&mockPermissionReader{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleReader{},
 		&mockAPIReader{}, userRepo, nil, nil)

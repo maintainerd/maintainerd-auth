@@ -45,7 +45,7 @@ func testAudit(t *testing.T) (*auditlog.Recorder, *captureAuditLogger) {
 
 // newTestClientService builds the service through its constructor with a
 // discarding recorder, for tests that do not look at audit rows.
-func newTestClientService(db *gorm.DB, clientRepo ClientRepository, clientURIRepo ClientURIRepository, idpRepo IdentityProviderRepository,
+func newTestClientService(db *gorm.DB, clientRepo ClientRepository, clientURIRepo ClientURIRepository, providers IdentityProviderReader,
 	permissions PermissionReader, clientPermissionRepo ClientPermissionRepository, clientAPIRepo ClientAPIRepository,
 	clientRoleRepo ClientRoleRepository, roles RoleReader, apis APIReader, actors ActorReader, authEvents authevent.AuthEventService, eventService event.EventService) ClientService {
 	rec, err := auditlog.NewRecorder(&captureAuditLogger{})
@@ -53,7 +53,7 @@ func newTestClientService(db *gorm.DB, clientRepo ClientRepository, clientURIRep
 		panic(err)
 	}
 	svc, err := NewClientService(ClientServiceDeps{
-		DB: db, ClientRepo: clientRepo, ClientURIRepo: clientURIRepo, IdpRepo: idpRepo,
+		DB: db, ClientRepo: clientRepo, ClientURIRepo: clientURIRepo, Providers: providers, Brandings: &mockBrandingReader{},
 		Permissions: permissions, ClientPermissionRepo: clientPermissionRepo, ClientAPIRepo: clientAPIRepo,
 		ClientRoleRepo: clientRoleRepo, Roles: roles, APIs: apis, Actors: actors,
 		AuthEvents: authEvents, EventService: eventService, Audit: rec,
@@ -97,7 +97,7 @@ func TestClientService_RecordsAudit(t *testing.T) {
 		clientRepo := &mockClientRepo{
 			findByUUIDFn: func(_ any, _ ...string) (*Client, error) { return clientWithIDP(tenantID), nil },
 		}
-		svc, rows := withAudit(t, newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
+		svc, rows := withAudit(t, newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderReader{},
 			&mockPermissionReader{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleReader{},
 			&mockAPIReader{}, actorReader(tenantID), nil, nil))
 		rows.db = gormDB
@@ -123,7 +123,7 @@ func TestClientService_RecordsAudit(t *testing.T) {
 			findByUUIDFn:     func(_ any, _ ...string) (*Client, error) { return clientWithIDP(tenantID), nil },
 			createOrUpdateFn: func(_ *Client) (*Client, error) { return nil, errors.New("save err") },
 		}
-		svc, rows := withAudit(t, newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
+		svc, rows := withAudit(t, newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderReader{},
 			&mockPermissionReader{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleReader{},
 			&mockAPIReader{}, actorReader(tenantID), nil, nil))
 		_, err := svc.SetStatusByUUID(context.Background(), cUUID, tenantID, "inactive", actorUUID)
@@ -145,7 +145,7 @@ func TestClientService_RecordsAudit(t *testing.T) {
 			u.ClientURIUUID = uriUUID
 			return u, nil
 		}}
-		svc, rows := withAudit(t, newTestClientService(gormDB, clientRepo, uriRepo, &mockIdentityProviderRepo{},
+		svc, rows := withAudit(t, newTestClientService(gormDB, clientRepo, uriRepo, &mockIdentityProviderReader{},
 			&mockPermissionReader{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleReader{},
 			&mockAPIReader{}, actorReader(tenantID), nil, nil))
 		rows.db = gormDB
@@ -172,7 +172,7 @@ func TestClientService_RecordsAudit(t *testing.T) {
 	}
 	roleSvc := func(roles *mockRoleReader, clientRoles *mockClientRoleRepo) (ClientService, *captureAuditLogger) {
 		gormDB, _ := newMockGormDB(t)
-		return withAudit(t, withGrantAuthority(newTestClientService(gormDB, inTenantClient, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
+		return withAudit(t, withGrantAuthority(newTestClientService(gormDB, inTenantClient, &mockClientURIRepo{}, &mockIdentityProviderReader{},
 			&mockPermissionReader{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, clientRoles, roles,
 			&mockAPIReader{}, actorReader(tenantID), nil, nil), &mockGrantAuthorityRepo{}))
 	}

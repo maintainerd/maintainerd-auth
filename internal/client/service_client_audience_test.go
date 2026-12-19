@@ -11,7 +11,7 @@ import (
 
 func TestClientService_IsClientAudience(t *testing.T) {
 	build := func(caRepo *mockClientAPIRepo) ClientService {
-		return buildFullClientService(t, &mockClientRepo{}, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
+		return buildFullClientService(t, &mockClientRepo{}, &mockClientURIRepo{}, &mockIdentityProviderReader{},
 			&mockPermissionReader{}, &mockClientPermissionRepo{}, caRepo, &mockAPIReader{}, &mockActorReader{}, nil)
 	}
 
@@ -44,7 +44,7 @@ func TestClientService_IsClientAudience(t *testing.T) {
 
 func TestClientService_APIDisplayName(t *testing.T) {
 	build := func(caRepo *mockClientAPIRepo) ClientService {
-		return buildFullClientService(t, &mockClientRepo{}, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
+		return buildFullClientService(t, &mockClientRepo{}, &mockClientURIRepo{}, &mockIdentityProviderReader{},
 			&mockPermissionReader{}, &mockClientPermissionRepo{}, caRepo, &mockAPIReader{}, &mockActorReader{}, nil)
 	}
 	find := func(api *API, err error) *mockClientAPIRepo {
@@ -121,7 +121,7 @@ func TestClientAPIRepository_FindAPIByIdentifier(t *testing.T) {
 
 func TestClientService_IsServiceAPI(t *testing.T) {
 	build := func(caRepo *mockClientAPIRepo) ClientService {
-		return buildFullClientService(t, &mockClientRepo{}, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
+		return buildFullClientService(t, &mockClientRepo{}, &mockClientURIRepo{}, &mockIdentityProviderReader{},
 			&mockPermissionReader{}, &mockClientPermissionRepo{}, caRepo, &mockAPIReader{}, &mockActorReader{}, nil)
 	}
 	count := func(n int64, err error) *mockClientAPIRepo {

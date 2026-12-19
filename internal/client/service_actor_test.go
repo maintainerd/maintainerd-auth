@@ -209,10 +209,10 @@ func TestClientGRPCHandler_ServiceBinding(t *testing.T) {
 // Service layer: the service-actor rules are enforced again (defense in depth)
 // ===========================================================================
 
-func serviceActorIdpRepo(tenantID int64) *mockIdentityProviderRepo {
-	return &mockIdentityProviderRepo{
+func serviceActorIdpRepo(tenantID int64) *mockIdentityProviderReader {
+	return &mockIdentityProviderReader{
 		findByUUIDFn: func(_ any, _ ...string) (*IdentityProvider, error) {
-			return &IdentityProvider{IdentityProviderID: 1, Tenant: &Tenant{TenantID: tenantID, IsSystem: true}}, nil
+			return &IdentityProvider{IdentityProviderID: 1, TenantID: tenantID}, nil
 		},
 	}
 }

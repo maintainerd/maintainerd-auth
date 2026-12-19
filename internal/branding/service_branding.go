@@ -55,6 +55,9 @@ type BrandingService interface {
 	GetPublicByID(ctx context.Context, tenantID, brandingID int64) (*BrandingServiceDataResult, error)
 	GetLogoData(ctx context.Context, brandingUUID uuid.UUID) ([]byte, string, error)
 	SetLogoData(ctx context.Context, brandingUUID uuid.UUID, data []byte, contentType string) error
+	// BrandingIDInTenant returns the id of the tenant's live theme
+	// brandingUUID, 0 when the tenant has none.
+	BrandingIDInTenant(ctx context.Context, brandingUUID uuid.UUID, tenantID int64) (int64, error)
 }
 
 type brandingService struct {
@@ -570,4 +573,9 @@ func brandingEditColumns(b *Branding, withName, withMetadata bool) map[string]an
 		cols["metadata"] = b.Metadata
 	}
 	return cols
+}
+
+// BrandingIDInTenant implements BrandingService.
+func (s *brandingService) BrandingIDInTenant(ctx context.Context, brandingUUID uuid.UUID, tenantID int64) (int64, error) {
+	return s.brandingRepo.FindIDByUUID(ctx, brandingUUID, tenantID)
 }

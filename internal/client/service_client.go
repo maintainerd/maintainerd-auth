@@ -286,7 +286,8 @@ type clientService struct {
 	clientRepo                 ClientRepository
 	clientURIRepo              ClientURIRepository
 	clientIdentityProviderRepo ClientIdentityProviderRepository
-	idpRepo                    IdentityProviderRepository
+	providers                  IdentityProviderReader
+	brandings                  BrandingReader
 	permissions                PermissionReader
 	clientPermissionRepo       ClientPermissionRepository
 	clientAPIRepo              ClientAPIRepository
@@ -325,7 +326,8 @@ type ClientServiceDeps struct {
 	DB                   *gorm.DB
 	ClientRepo           ClientRepository
 	ClientURIRepo        ClientURIRepository
-	IdpRepo              IdentityProviderRepository
+	Providers            IdentityProviderReader
+	Brandings            BrandingReader
 	Permissions          PermissionReader
 	ClientPermissionRepo ClientPermissionRepository
 	ClientAPIRepo        ClientAPIRepository
@@ -352,7 +354,8 @@ func NewClientService(d ClientServiceDeps) (ClientService, error) {
 		// internal details of the client service, so they are built over its db.
 		clientIdentityProviderRepo: NewClientIdentityProviderRepository(d.DB),
 		grantAuthorityRepo:         NewGrantAuthorityRepository(d.DB),
-		idpRepo:                    d.IdpRepo,
+		providers:                  d.Providers,
+		brandings:                  d.Brandings,
 		permissions:                d.Permissions,
 		clientPermissionRepo:       d.ClientPermissionRepo,
 		clientAPIRepo:              d.ClientAPIRepo,
@@ -384,8 +387,12 @@ func (s *clientService) Get(ctx context.Context, filter ClientServiceGetFilter) 
 
 	// Get identity provider
 	if filter.IdentityProviderUUID != nil {
-		idp, err := s.idpRepo.FindByUUID(ctx, *filter.IdentityProviderUUID)
-		if err != nil || idp == nil {
+		providerUUID, err := uuid.Parse(*filter.IdentityProviderUUID)
+		var providerID int64
+		if err == nil {
+			providerID, _, err = s.providers.ProviderInTenant(ctx, providerUUID, filter.TenantID)
+		}
+		if err != nil || providerID == 0 {
 			// Return empty result instead of error when identity provider not found
 			return &ClientServiceGetResult{
 				Data:       []ClientServiceDataResult{},
@@ -395,7 +402,7 @@ func (s *clientService) Get(ctx context.Context, filter ClientServiceGetFilter) 
 				TotalPages: 0,
 			}, nil
 		}
-		idpID = &idp.IdentityProviderID
+		idpID = &providerID
 	}
 
 	// Build query filter
@@ -487,16 +494,15 @@ func (s *clientService) GetConfigByUUID(ctx context.Context, ClientUUID uuid.UUI
 	return effectiveClientConfig(Client), nil
 }
 
-func (s *clientService) resolveBrandingID(tx *gorm.DB, tenantID int64, brandingUUID uuid.UUID) (*int64, error) {
-	var b Branding
-	err := tx.Where("branding_uuid = ? AND tenant_id = ?", brandingUUID, tenantID).First(&b).Error
+func (s *clientService) resolveBrandingID(ctx context.Context, tenantID int64, brandingUUID uuid.UUID) (*int64, error) {
+	id, err := s.brandings.BrandingIDInTenant(ctx, brandingUUID, tenantID)
 	if err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, apperror.NewNotFoundWithReason("branding not found")
-		}
 		return nil, err
 	}
-	return &b.BrandingID, nil
+	if id == 0 {
+		return nil, apperror.NewNotFoundWithReason("branding not found")
+	}
+	return &id, nil
 }
 
 func (s *clientService) Create(ctx context.Context, tenantID int64, name string, displayName string, clientType string, domain string, config datatypes.JSON, status string, identityProviderUUID string, brandingUUID *uuid.UUID, allowRegistration bool, backchannelLogoutURI *string, frontchannelLogoutURI *string, backchannelLogoutSessionRequired *bool, dPoPRequired *bool, actor ClientActor, serviceUUID *string) (*ClientCreateServiceResult, error) {
@@ -518,7 +524,7 @@ func (s *clientService) Create(ctx context.Context, tenantID int64, name string,
 	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
 		tx := database.Conn(txCtx, s.db)
 
-		identityProvider, err := s.resolveInitialIdentityProvider(txCtx, tx, tenantID, identityProviderUUID)
+		identityProviderID, err := s.resolveInitialIdentityProvider(txCtx, tenantID, identityProviderUUID)
 		if err != nil {
 			return err
 		}
@@ -628,7 +634,7 @@ func (s *clientService) Create(ctx context.Context, tenantID int64, name string,
 		}
 
 		if brandingUUID != nil {
-			brandingID, err := s.resolveBrandingID(tx, tenantID, *brandingUUID)
+			brandingID, err := s.resolveBrandingID(txCtx, tenantID, *brandingUUID)
 			if err != nil {
 				return err
 			}
@@ -675,7 +681,7 @@ func (s *clientService) Create(ctx context.Context, tenantID int64, name string,
 		if err != nil {
 			return err
 		}
-		if err := s.ensureClientIdentityProviderConnection(tx, newClient, identityProvider, true, true, 0, capturedActorID); err != nil {
+		if err := s.ensureClientIdentityProviderConnection(tx, newClient, identityProviderID, true, true, 0, capturedActorID); err != nil {
 			return err
 		}
 
@@ -735,53 +741,44 @@ func clientMutationDescription(verb string, clientName string, actor ClientActor
 	return fmt.Sprintf("%s: %s", verb, clientName)
 }
 
-func (s *clientService) resolveInitialIdentityProvider(ctx context.Context, tx *gorm.DB, tenantID int64, identityProviderUUID string) (*IdentityProvider, error) {
+// resolveInitialIdentityProvider returns the provider a new client connects to:
+// the requested one, else the tenant's active built-in provider.
+func (s *clientService) resolveInitialIdentityProvider(ctx context.Context, tenantID int64, identityProviderUUID string) (int64, error) {
 	identityProviderUUID = strings.TrimSpace(identityProviderUUID)
-	if identityProviderUUID != "" {
-		idpUUIDParsed, err := uuid.Parse(identityProviderUUID)
+	if identityProviderUUID == "" {
+		id, err := s.providers.BuiltInProviderID(ctx, tenantID)
 		if err != nil {
-			return nil, apperror.NewValidation("invalid identity provider UUID")
+			return 0, err
 		}
-		identityProvider, err := s.idpRepo.FindByUUID(ctx, idpUUIDParsed, "Tenant")
-		if err != nil || identityProvider == nil {
-			return nil, apperror.NewNotFoundWithReason("identity provider not found")
+		if id == 0 {
+			return 0, apperror.NewNotFoundWithReason("system identity provider not found")
 		}
-		providerTenantID := identityProvider.TenantID
-		if providerTenantID == 0 && identityProvider.Tenant != nil {
-			providerTenantID = identityProvider.Tenant.TenantID
-		}
-		if providerTenantID != tenantID {
-			// Another tenant's provider answers like a missing one: no existence oracle (TST-013).
-			return nil, apperror.NewNotFoundWithReason("identity provider not found")
-		}
-		return identityProvider, nil
+		return id, nil
 	}
-
-	var identityProvider IdentityProvider
-	err := tx.
-		Where("tenant_id = ? AND provider = ? AND is_system = ? AND status = ?", tenantID, shared.IDPProviderMaintainerd, true, shared.StatusActive).
-		First(&identityProvider).Error
+	idpUUIDParsed, err := uuid.Parse(identityProviderUUID)
 	if err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, apperror.NewNotFoundWithReason("system identity provider not found")
-		}
-		return nil, err
+		return 0, apperror.NewValidation("invalid identity provider UUID")
 	}
-	return &identityProvider, nil
+	// Another tenant's provider answers like a missing one: no existence oracle (TST-013).
+	id, _, err := s.providers.ProviderInTenant(ctx, idpUUIDParsed, tenantID)
+	if err != nil || id == 0 {
+		return 0, apperror.NewNotFoundWithReason("identity provider not found")
+	}
+	return id, nil
 }
 
 // ensureClientIdentityProviderConnection wires the client to its identity
 // provider. actorUserID is nil when the creation was performed by a service
 // principal: created_by/updated_by are nullable user FKs, so NULL is the honest
 // value — pointing them at any user would fabricate an attribution.
-func (s *clientService) ensureClientIdentityProviderConnection(tx *gorm.DB, client *Client, identityProvider *IdentityProvider, isDefault bool, enabled bool, displayOrder int, actorUserID *int64) error {
-	if client == nil || identityProvider == nil {
+func (s *clientService) ensureClientIdentityProviderConnection(tx *gorm.DB, client *Client, identityProviderID int64, isDefault bool, enabled bool, displayOrder int, actorUserID *int64) error {
+	if client == nil || identityProviderID == 0 {
 		return apperror.NewValidation("client and identity provider are required")
 	}
 	connection := &ClientIdentityProvider{
 		TenantID:           client.TenantID,
 		ClientID:           client.ClientID,
-		IdentityProviderID: identityProvider.IdentityProviderID,
+		IdentityProviderID: identityProviderID,
 		IsDefault:          isDefault,
 		Enabled:            &enabled,
 		DisplayOrder:       displayOrder,
@@ -790,7 +787,7 @@ func (s *clientService) ensureClientIdentityProviderConnection(tx *gorm.DB, clie
 	}
 	var existing ClientIdentityProvider
 	err := tx.
-		Where("client_id = ? AND identity_provider_id = ? AND deleted_at IS NULL", client.ClientID, identityProvider.IdentityProviderID).
+		Where("client_id = ? AND identity_provider_id = ? AND deleted_at IS NULL", client.ClientID, identityProviderID).
 		First(&existing).Error
 	if err == nil {
 		existing.IsDefault = isDefault
@@ -951,7 +948,7 @@ func (s *clientService) Update(ctx context.Context, ClientUUID uuid.UUID, tenant
 		if brandingUUID == nil {
 			Client.BrandingID = nil
 		} else {
-			brandingID, err := s.resolveBrandingID(tx, tenantID, *brandingUUID)
+			brandingID, err := s.resolveBrandingID(txCtx, tenantID, *brandingUUID)
 			if err != nil {
 				return err
 			}

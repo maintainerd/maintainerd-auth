@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"gorm.io/gorm"
 )
@@ -31,6 +32,9 @@ type BrandingRepository interface {
 	FindSystem(ctx context.Context, tenantID int64) (*Branding, error)
 	FindSystemDefault(ctx context.Context) (*Branding, error)
 	DeactivateAll(ctx context.Context, tenantID int64) error
+	// FindIDByUUID returns the id of the tenant's live theme brandingUUID, 0
+	// when the tenant has none.
+	FindIDByUUID(ctx context.Context, brandingUUID uuid.UUID, tenantID int64) (int64, error)
 }
 
 type brandingRepository struct {
@@ -147,4 +151,14 @@ func (r *brandingRepository) DeactivateAll(ctx context.Context, tenantID int64) 
 		Model(&Branding{}).
 		Scopes(database.TenantScope(tenantID)).
 		Update("is_active", false).Error
+}
+
+func (r *brandingRepository) FindIDByUUID(ctx context.Context, brandingUUID uuid.UUID, tenantID int64) (int64, error) {
+	var b Branding
+	err := r.Conn(ctx).Select("branding_id").Where("branding_uuid = ?", brandingUUID).
+		Scopes(database.TenantScope(tenantID)).First(&b).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return 0, nil
+	}
+	return b.BrandingID, err
 }

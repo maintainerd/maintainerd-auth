@@ -15,7 +15,7 @@ import (
 )
 
 func newMachineClientService(clientRepo ClientRepository, permRepo ClientPermissionRepository, roleRepo ClientRoleRepository) ClientService {
-	return newTestClientService(nil, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
+	return newTestClientService(nil, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderReader{},
 		&mockPermissionReader{}, permRepo, &mockClientAPIRepo{}, roleRepo, &mockRoleReader{}, &mockAPIReader{}, &mockActorReader{}, nil, nil)
 }
 

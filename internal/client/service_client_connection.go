@@ -80,17 +80,14 @@ func (s *clientService) AddConnection(ctx context.Context, ClientUUID uuid.UUID,
 			return apperror.NewNotFound("auth client")
 		}
 
-		identityProvider, err := s.idpRepo.FindByUUID(txCtx, identityProviderUUID, "Tenant")
-		if err != nil || identityProvider == nil {
+		// Another tenant's provider answers like a missing one: no existence oracle (TST-013).
+		providerID, name, err := s.providers.ProviderInTenant(txCtx, identityProviderUUID, tenantID)
+		if err != nil || providerID == 0 {
 			return apperror.NewNotFoundWithReason("identity provider not found")
 		}
-		if identityProvider.TenantID != tenantID {
-			// Another tenant's provider answers like a missing one: no existence oracle (TST-013).
-			return apperror.NewNotFoundWithReason("identity provider not found")
-		}
-		providerName = identityProvider.Name
+		providerName = name
 
-		existing, err := s.clientIdentityProviderRepo.FindByClientAndProvider(txCtx, Client.ClientID, identityProvider.IdentityProviderID)
+		existing, err := s.clientIdentityProviderRepo.FindByClientAndProvider(txCtx, Client.ClientID, providerID)
 		if err != nil {
 			return err
 		}
@@ -110,7 +107,7 @@ func (s *clientService) AddConnection(ctx context.Context, ClientUUID uuid.UUID,
 		connection := &ClientIdentityProvider{
 			TenantID:           tenantID,
 			ClientID:           Client.ClientID,
-			IdentityProviderID: identityProvider.IdentityProviderID,
+			IdentityProviderID: providerID,
 			IsDefault:          isDefault,
 			Enabled:            &enabled,
 			DisplayOrder:       displayOrder,

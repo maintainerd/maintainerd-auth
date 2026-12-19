@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/clock"
-	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/email"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/sms"
 
@@ -302,9 +301,6 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	sessionRecords := authn.NewSessionRecordService(r.userSessionRepo)
 	// client and iam read the acting user through the user domain (ADR-0005).
 	actors := user.NewActorService(r.userRepo)
-	// The client domain's identity-provider projection needs no adapter: the
-	// base repository satisfies the port (ADR-0005).
-	clientIDPRepo := database.NewBaseRepository[client.IdentityProvider](db, "identity_provider_uuid", "identity_provider_id")
 	userRoleRepo := newUserRoleRepo(db)
 	userClientRepo := newUserClientRepo(db)
 	idpTenantRepo := newIDPTenantRepo(db)
@@ -376,10 +372,28 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	if err != nil {
 		return nil, fmt.Errorf("init services: %w", err)
 	}
+	// idpEmailDomainRepo backs the identity_provider_email_domains child table
+	// (home-realm discovery + create/update domain membership).
+	idpEmailDomainRepo := idp.NewIdentityProviderEmailDomainRepository(db)
+	// The client and user services read providers through idp (ADR-0005), so
+	// it is built before them.
+	idpService, err := idp.NewIdentityProviderService(idp.IdentityProviderServiceDeps{
+		DB:                  db,
+		IdpRepo:             r.idpRepo,
+		EmailDomainRepo:     idpEmailDomainRepo,
+		AllowedAudienceRepo: r.idpAllowedAudienceRepo,
+		TenantRepo:          idpTenantRepo,
+		Actors:              actors,
+		CacheInvalidator:    appCache,
+		Audit:               auditRecorder,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("init services: %w", err)
+	}
 	// Built before every token path: the client domain owns the API-audience
 	// rule oauth, idp federation and workload identity apply.
 	clientSvc, err := client.NewClientService(client.ClientServiceDeps{
-		DB: db, ClientRepo: r.clientRepo, ClientURIRepo: r.clientURIRepo, IdpRepo: clientIDPRepo,
+		DB: db, ClientRepo: r.clientRepo, ClientURIRepo: r.clientURIRepo, Providers: idpService, Brandings: brandingSvc,
 		Permissions: permissionSvc, ClientPermissionRepo: r.clientPermissionRepo, ClientAPIRepo: r.clientAPIRepo,
 		ClientRoleRepo: r.clientRoleRepo, Roles: roleSvc, APIs: apiSvc, Actors: actors,
 		AuthEvents: authEventSvc, EventService: eventSvc,
@@ -432,9 +446,6 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	// session methods are backed by user_sessions while token methods are unchanged.
 	userSessionRepo := authn.NewUserSessionRepository(db)
 	userSessionTokenRepo := newUserSessionBackedTokenRepo(r.userTokenRepo, userSessionRepo)
-	// idpEmailDomainRepo backs the identity_provider_email_domains child table
-	// (home-realm discovery + create/update domain membership).
-	idpEmailDomainRepo := idp.NewIdentityProviderEmailDomainRepository(db)
 
 	federationSvc, err := idp.NewFederationService(idp.FederationServiceDeps{
 		EmailTemplates:      emailTemplates,
@@ -453,21 +464,6 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		Minter:              tokenMinter,
 		SessionService:      sessionSvc,
 		BrokeredSessions:    sessionRecords,
-		Audit:               auditRecorder,
-	})
-	if err != nil {
-		return nil, fmt.Errorf("init services: %w", err)
-	}
-	// The user services read tenants, providers and backup codes through
-	// their owners (ADR-0005), so those are built first.
-	idpService, err := idp.NewIdentityProviderService(idp.IdentityProviderServiceDeps{
-		DB:                  db,
-		IdpRepo:             r.idpRepo,
-		EmailDomainRepo:     idpEmailDomainRepo,
-		AllowedAudienceRepo: r.idpAllowedAudienceRepo,
-		TenantRepo:          idpTenantRepo,
-		Actors:              actors,
-		CacheInvalidator:    appCache,
 		Audit:               auditRecorder,
 	})
 	if err != nil {

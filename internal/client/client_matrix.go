@@ -180,15 +180,12 @@ func (s *clientService) isBuiltInConnection(ctx context.Context, connection *Cli
 	if connection.IdentityProvider != nil {
 		return connection.IdentityProvider.IsSystem, nil
 	}
-	provider, err := s.idpRepo.FindByID(ctx, connection.IdentityProviderID)
+	isSystem, found, err := s.providers.ProviderIsSystem(ctx, connection.TenantID, connection.IdentityProviderID)
 	if err != nil {
 		// Fail closed: treat an unresolvable provider as protected.
 		return true, err
 	}
-	if provider == nil {
-		return true, nil
-	}
-	return provider.IsSystem, nil
+	return isSystem || !found, nil
 }
 
 // assertConnectionMutationKeepsClientUsable rejects a connection change that

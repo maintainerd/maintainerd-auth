@@ -519,8 +519,10 @@ func (s *oauthTokenService) exchangeRefreshToken(ctx context.Context, req OAuthT
 	rotate := sessionPolicy.RotateRefreshTokens
 
 	var result *OAuthTokenResult
-	// Only the refresh-token writes take txCtx; the reads and the token minting
-	// keep ctx and stay outside the transaction, as before.
+	// Every call inside the closure takes txCtx. A read through ctx asks the
+	// pool for a second connection while this transaction holds one, so as many
+	// concurrent refreshes as the pool has connections waited for each other
+	// until they timed out (OAU-041).
 	txErr := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
 		if rotate {
 			// Revoke old token.
@@ -530,13 +532,13 @@ func (s *oauthTokenService) exchangeRefreshToken(ctx context.Context, req OAuthT
 		}
 
 		// Resolve user sub.
-		sub, err := s.resolveUserSub(ctx, storedToken.UserID, client.ClientID)
+		sub, err := s.resolveUserSub(txCtx, storedToken.UserID, client.ClientID)
 		if err != nil {
 			return err
 		}
 
 		// Get user for profile claims.
-		user, err := s.userRepo.FindByID(ctx, storedToken.UserID)
+		user, err := s.userRepo.FindByID(txCtx, storedToken.UserID)
 		if err != nil {
 			return fmt.Errorf("user lookup: %w", err)
 		}
@@ -572,12 +574,12 @@ func (s *oauthTokenService) exchangeRefreshToken(ctx context.Context, req OAuthT
 			}
 			requestedTarget = *storedToken.Audience
 		}
-		apiAudience, audErr := resolveRequestedAudience(ctx, s.audiences, client, requestedTarget, "")
+		apiAudience, audErr := resolveRequestedAudience(txCtx, s.audiences, client, requestedTarget, "")
 		if audErr != nil {
 			return audErr
 		}
 
-		result, oerr = s.generateTokens(ctx, sub, user, client, scope, nil, req.DPoPThumbprint, false, storedToken.UserSessionUUID, apiAudience, sessionlessFamily(storedToken))
+		result, oerr = s.generateTokens(txCtx, sub, user, client, scope, nil, req.DPoPThumbprint, false, storedToken.UserSessionUUID, apiAudience, sessionlessFamily(storedToken))
 		if oerr != nil {
 			return oerr
 		}
@@ -590,7 +592,7 @@ func (s *oauthTokenService) exchangeRefreshToken(ctx context.Context, req OAuthT
 			}
 			rtHash := crypto.HashRefreshToken(rawRT)
 
-			rtTTL := s.refreshTokenTTL(ctx, client)
+			rtTTL := s.refreshTokenTTL(txCtx, client)
 			newToken := &OAuthRefreshToken{
 				TokenHash: rtHash,
 				FamilyID:  storedToken.FamilyID,

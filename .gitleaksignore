@@ -180,3 +180,6 @@ e4e50e9ee465cdcbbfc32623f1a6137e7d2481f4:doc/TOKEN_DELIVERY.md:generic-api-key:3
 # service_login_test.go:1926 (already allow-listed above) by the ARC-013 split.
 internal/authn/service_logout_test.go:jwt:459
 220194fd6f43a9a2e573012eb290e57a8df4c09d:internal/authn/service_logout_test.go:jwt:459
+
+# docs/qa/reports/2026-12-19 — Playwright failure snapshot: a toast shows "API already assigned to auth client: <client UUID>"; no credential
+5d03897a4983a64a2028b372102775075e438eb8:docs/qa/reports/2026-12-19/html/data/06f6197eebc7c129b42c8067860bbc8578f511ae.md:generic-api-key:194

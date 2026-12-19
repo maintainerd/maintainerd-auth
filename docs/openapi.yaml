@@ -416,6 +416,9 @@ paths:
       tags: [Users]
       summary: Assign roles to user
       operationId: assignUserRoles
+      description: |
+        Answers 400 when any listed role is inactive (deactivated); nothing is
+        assigned in that case.
       requestBody:
         required: true
         content:
@@ -2818,7 +2821,9 @@ paths:
       tags: [Clients]
       summary: Assign Role (Client)
       operationId: clientClientAssignRole
-      description: Requires a step-up (acr 2) session.
+      description: |
+        Requires a step-up (acr 2) session. Answers 400 when the role is
+        inactive (deactivated).
       responses:
         '2XX':
           description: Success
@@ -9065,6 +9070,7 @@ components:
           type: string
           minLength: 3
           maxLength: 50
+          pattern: '^[a-z0-9_-]+$'
         display_name:
           type: string
           minLength: 8
@@ -9094,6 +9100,7 @@ components:
           type: string
           minLength: 3
           maxLength: 50
+          pattern: '^[a-z0-9_-]+$'
         display_name:
           type: string
           minLength: 8

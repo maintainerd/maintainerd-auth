@@ -8,6 +8,7 @@ import (
 	"gorm.io/datatypes"
 
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"github.com/maintainerd/maintainerd-auth/internal/tenant"
 	"github.com/stretchr/testify/assert"
@@ -241,12 +242,12 @@ func TestPolicyService_GetByUUID(t *testing.T) {
 func TestPolicyService_Create(t *testing.T) {
 	tenantID := int64(1)
 
-	t.Run("FindByNameAndVersion error → rollback", func(t *testing.T) {
+	t.Run("FindByName error → rollback", func(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
 		policyRepo := &mockPolicyRepo{
-			findByNameAndVersionFn: func(_, _ string, _ int64) (*Policy, error) {
+			findByNameFn: func(_ string, _ int64) (*Policy, error) {
 				return nil, errors.New("lookup failed")
 			},
 		}
@@ -256,12 +257,12 @@ func TestPolicyService_Create(t *testing.T) {
 		assert.Contains(t, err.Error(), "lookup failed")
 	})
 
-	t.Run("policy name+version already exists → rollback", func(t *testing.T) {
+	t.Run("policy name already exists → rollback", func(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
 		policyRepo := &mockPolicyRepo{
-			findByNameAndVersionFn: func(_, _ string, _ int64) (*Policy, error) {
+			findByNameFn: func(_ string, _ int64) (*Policy, error) {
 				return newPolicy(tenantID, "read-only", "v1"), nil
 			},
 		}
@@ -269,6 +270,25 @@ func TestPolicyService_Create(t *testing.T) {
 		_, err := svc.Create(context.Background(), tenantID, "read-only", nil, nil, "v1", shared.StatusActive, false)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "already exists")
+	})
+
+	// IAM-038: the name is unique whatever the version, so a new version of an
+	// existing name is a conflict that names the name.
+	t.Run("same name with another version → name conflict", func(t *testing.T) {
+		db, mock := newMockGormDB(t)
+		mock.ExpectBegin()
+		mock.ExpectRollback()
+		policyRepo := &mockPolicyRepo{
+			findByNameFn: func(name string, _ int64) (*Policy, error) {
+				assert.Equal(t, "read-only", name)
+				return newPolicy(tenantID, "read-only", "v1"), nil
+			},
+		}
+		svc := mustNewPolicyService(PolicyServiceDeps{DB: db, PolicyRepo: policyRepo, ServiceRepo: &mockServiceRepo{}, APIRepo: &mockAPIRepo{}})
+		_, err := svc.Create(context.Background(), tenantID, "read-only", nil, nil, "v2", shared.StatusActive, false)
+		var conflict *apperror.ConflictError
+		require.ErrorAs(t, err, &conflict)
+		assert.Equal(t, "policy with name 'read-only' already exists", err.Error())
 	})
 
 	t.Run("create error → rollback", func(t *testing.T) {
@@ -347,7 +367,7 @@ func TestPolicyService_Update(t *testing.T) {
 		assert.Contains(t, err.Error(), "system policy")
 	})
 
-	t.Run("name changed → FindByNameAndVersion error → rollback", func(t *testing.T) {
+	t.Run("name changed → FindByName error → rollback", func(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
@@ -355,7 +375,7 @@ func TestPolicyService_Update(t *testing.T) {
 		p.PolicyUUID = policyUUID
 		policyRepo := &mockPolicyRepo{
 			findByUUIDAndTenantIDFn: func(_ uuid.UUID, _ int64) (*Policy, error) { return p, nil },
-			findByNameAndVersionFn: func(_, _ string, _ int64) (*Policy, error) {
+			findByNameFn: func(_ string, _ int64) (*Policy, error) {
 				return nil, errors.New("lookup error")
 			},
 		}
@@ -374,8 +394,9 @@ func TestPolicyService_Update(t *testing.T) {
 		otherUUID := uuid.New()
 		policyRepo := &mockPolicyRepo{
 			findByUUIDAndTenantIDFn: func(_ uuid.UUID, _ int64) (*Policy, error) { return p, nil },
-			findByNameAndVersionFn: func(_, _ string, _ int64) (*Policy, error) {
-				dup := newPolicy(tenantID, "new-name", "v1")
+			findByNameFn: func(_ string, _ int64) (*Policy, error) {
+				// IAM-038: the other policy has another version; the name still conflicts.
+				dup := newPolicy(tenantID, "new-name", "v2")
 				dup.PolicyUUID = otherUUID
 				return dup, nil
 			},
@@ -383,7 +404,7 @@ func TestPolicyService_Update(t *testing.T) {
 		svc := mustNewPolicyService(PolicyServiceDeps{DB: db, PolicyRepo: policyRepo, ServiceRepo: &mockServiceRepo{}, APIRepo: &mockAPIRepo{}})
 		_, err := svc.Update(context.Background(), policyUUID, tenantID, "new-name", nil, nil, "v1", shared.StatusActive, PolicyChangeContext{})
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "already exists")
+		assert.Equal(t, "policy with name 'new-name' already exists", err.Error())
 	})
 
 	t.Run("UpdateByUUID error → rollback", func(t *testing.T) {

@@ -161,7 +161,6 @@ test.describe('add permission', () => {
   })
 
   test('C-PRM-18 a description of 200 multi-byte characters passes the form and is saved by the server', async ({ page, operator }) => {
-    knownBug('IAM-040', 'the server counts the description in bytes, so 200 characters of é are refused')
     const api = await seedApi(operator)
     const dialog = new PermissionDialog(page)
     await dialog.open()

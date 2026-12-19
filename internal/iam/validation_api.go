@@ -2,6 +2,7 @@ package iam
 
 import (
 	"net/url"
+	"regexp"
 	"strings"
 
 	validation "github.com/go-ozzo/ozzo-validation/v4"
@@ -9,18 +10,25 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 )
 
+// resourceSlugPattern is the name rule the console enforces for an API and a
+// service: lowercase letters, digits and hyphens. The name is used "for
+// communications and events", so the server holds every caller to it (IAM-036,
+// IAM-041) instead of trusting the console form.
+var resourceSlugPattern = regexp.MustCompile(`^[a-z0-9-]+$`)
+
 func (r APICreateRequestDTO) Validate() error {
 	return validation.ValidateStruct(&r,
 		validation.Field(&r.Name,
 			validation.Required.Error("API name is required"),
-			validation.Length(3, 50).Error("API name must be between 3 and 50 characters"),
+			validation.RuneLength(3, 50).Error("API name must be between 3 and 50 characters"),
+			validation.Match(resourceSlugPattern).Error("API name must contain only lowercase letters, numbers, and hyphens"),
 		),
 		validation.Field(&r.DisplayName,
 			validation.Required.Error("Display name is required"),
-			validation.Length(3, 50).Error("Display name must be between 3 and 50 characters"),
+			validation.RuneLength(3, 50).Error("Display name must be between 3 and 50 characters"),
 		),
 		validation.Field(&r.Description,
-			validation.Length(0, 200).Error("Description must be at most 200 characters"),
+			validation.RuneLength(0, 200).Error("Description must be at most 200 characters"),
 		),
 		validation.Field(&r.Status,
 			validation.Required.Error("Status is required"),
@@ -32,7 +40,7 @@ func (r APICreateRequestDTO) Validate() error {
 			is.UUID.Error("Service ID must be a valid UUID"),
 		),
 		validation.Field(&r.Identifier,
-			validation.Length(0, 255).Error("Identifier must be at most 255 characters"),
+			validation.RuneLength(0, 255).Error("Identifier must be at most 255 characters"),
 			validation.By(validateAPIIdentifier),
 		),
 	)
@@ -57,14 +65,15 @@ func (r APIUpdateRequestDTO) Validate() error {
 	return validation.ValidateStruct(&r,
 		validation.Field(&r.Name,
 			validation.Required.Error("API name is required"),
-			validation.Length(3, 50).Error("API name must be between 3 and 50 characters"),
+			validation.RuneLength(3, 50).Error("API name must be between 3 and 50 characters"),
+			validation.Match(resourceSlugPattern).Error("API name must contain only lowercase letters, numbers, and hyphens"),
 		),
 		validation.Field(&r.DisplayName,
 			validation.Required.Error("Display name is required"),
-			validation.Length(3, 50).Error("Display name must be between 3 and 50 characters"),
+			validation.RuneLength(3, 50).Error("Display name must be between 3 and 50 characters"),
 		),
 		validation.Field(&r.Description,
-			validation.Length(0, 200).Error("Description must be at most 200 characters"),
+			validation.RuneLength(0, 200).Error("Description must be at most 200 characters"),
 		),
 		validation.Field(&r.Status,
 			validation.Required.Error("Status is required"),

@@ -374,13 +374,15 @@ func (s *policyService) Create(ctx context.Context, tenantID int64, name string,
 
 	var res *PolicyServiceDataResult
 	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
-		// Check if policy with same name and version already exists
-		existingPolicy, err := s.policyRepo.FindByNameAndVersion(txCtx, name, version, tenantID)
+		// The name is unique per tenant whatever the version
+		// (uq_policies_tenant_name), so check by name: a conflict with another
+		// version is reported on the name instead of as an unnamed index error.
+		existingPolicy, err := s.policyRepo.FindByName(txCtx, name, tenantID)
 		if err != nil {
 			return err
 		}
 		if existingPolicy != nil {
-			return apperror.NewConflict("policy with name '" + name + "' and version '" + version + "' already exists")
+			return apperror.NewConflict("policy with name '" + name + "' already exists")
 		}
 
 		// Create new policy
@@ -476,14 +478,14 @@ func (s *policyService) Update(ctx context.Context, policyUUID uuid.UUID, tenant
 			}
 		}
 
-		// Check if another policy with same name and version exists (excluding current policy)
-		if policy.Name != name || policy.Version != version {
-			existingPolicy, err := s.policyRepo.FindByNameAndVersion(txCtx, name, version, tenantID)
+		// Check if another policy already uses the name (any version).
+		if policy.Name != name {
+			existingPolicy, err := s.policyRepo.FindByName(txCtx, name, tenantID)
 			if err != nil {
 				return err
 			}
 			if existingPolicy != nil && existingPolicy.PolicyUUID != policyUUID {
-				return apperror.NewConflict("policy with name '" + name + "' and version '" + version + "' already exists")
+				return apperror.NewConflict("policy with name '" + name + "' already exists")
 			}
 		}
 

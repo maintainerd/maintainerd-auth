@@ -386,7 +386,7 @@ Scope: create (each client type), edit, status, delete, secret rotation, redirec
 
 ### Console › Services (`C-SVC`)
 
-[Inventory](inventory.md#c4) · specs in [`web/e2e/tests/console/services/`](../../web/e2e/tests/console/services/) · 82 cases: 70 ✅, 10 ❌, 2 ➖ (run 2026-12-19). Scope: list, form, status changes, delete, details, service policy assignment and removal.
+[Inventory](inventory.md#c4) · specs in [`web/e2e/tests/console/services/`](../../web/e2e/tests/console/services/) · 82 cases: 70 ✅, 10 ❌, 2 ➖ (run 2026-12-19, [report](reports/2026-12-19-iam/summary.md)). Scope: list, form, status changes, delete, details, service policy assignment and removal.
 
 | Case | Taxonomy | Steps | Expected | Spec | Status |
 |---|---|---|---|---|---|
@@ -475,7 +475,7 @@ Scope: create (each client type), edit, status, delete, secret rotation, redirec
 
 ### Console › APIs (`C-API`)
 
-[Inventory](inventory.md#c4) · specs in [`web/e2e/tests/console/apis/`](../../web/e2e/tests/console/apis/) · 90 cases: 75 ✅, 15 ❌, 0 ➖ (run 2026-12-19). Scope: list, form, status, delete, details and the API permission management (Add, Edit, Delete Permission).
+[Inventory](inventory.md#c4) · specs in [`web/e2e/tests/console/apis/`](../../web/e2e/tests/console/apis/) · 90 cases: 75 ✅, 15 ❌, 0 ➖ (run 2026-12-19, [report](reports/2026-12-19-iam/summary.md)). Scope: list, form, status, delete, details and the API permission management (Add, Edit, Delete Permission).
 
 | Case | Taxonomy | Steps | Expected | Spec | Status |
 |---|---|---|---|---|---|
@@ -572,7 +572,7 @@ Scope: create (each client type), edit, status, delete, secret rotation, redirec
 
 ### Console › Permissions (`C-PRM`)
 
-[Inventory](inventory.md#c5) · specs in [`web/e2e/tests/console/permissions/`](../../web/e2e/tests/console/permissions/) · 37 cases: 29 ✅, 8 ❌, 0 ➖ (run 2026-12-19). Scope: the Permissions listing and the Add Permission dialog; edit, status and delete of a permission are made on the API details page (C-API) and covered here at the server contract.
+[Inventory](inventory.md#c5) · specs in [`web/e2e/tests/console/permissions/`](../../web/e2e/tests/console/permissions/) · 37 cases: 29 ✅, 8 ❌, 0 ➖ (run 2026-12-19, [report](reports/2026-12-19-iam/summary.md)). Scope: the Permissions listing and the Add Permission dialog; edit, status and delete of a permission are made on the API details page (C-API) and covered here at the server contract.
 
 | Case | Taxonomy | Steps | Expected | Spec | Status |
 |---|---|---|---|---|---|
@@ -723,7 +723,7 @@ Scope: create, edit, status, delete, the Permissions, Users and Policies tabs (a
 
 ### Console › Policies (`C-POL`)
 
-[Inventory](inventory.md#c7) · specs in [`web/e2e/tests/console/policies/`](../../web/e2e/tests/console/policies/) · 106 cases: 90 ✅, 16 ❌, 0 ➖ (run 2026-12-19). Scope: list, form, the statement editor and document validation (UI and API), status changes, delete, details tabs, history.
+[Inventory](inventory.md#c7) · specs in [`web/e2e/tests/console/policies/`](../../web/e2e/tests/console/policies/) · 106 cases: 90 ✅, 16 ❌, 0 ➖ (run 2026-12-19, [report](reports/2026-12-19-iam/summary.md)). Scope: list, form, the statement editor and document validation (UI and API), status changes, delete, details tabs, history.
 
 | Case | Taxonomy | Steps | Expected | Spec | Status |
 |---|---|---|---|---|---|

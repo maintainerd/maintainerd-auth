@@ -73,10 +73,10 @@ func (s *clientService) assertClientGrantWithinActorAuthority(ctx context.Contex
 // read it, or an unreadable set, there is no telling an escalation from a
 // legitimate grant.
 func (s *clientService) actorPermissions(ctx context.Context, actorUserID, tenantID int64) ([]shared.PermissionRef, error) {
-	if s.grantAuthorityRepo == nil {
+	if s.actors == nil {
 		return nil, apperror.NewInternal("could not resolve the acting user's permissions", nil)
 	}
-	held, err := s.grantAuthorityRepo.ActorPermissions(ctx, actorUserID, tenantID)
+	held, err := s.actors.EffectivePermissions(ctx, actorUserID, tenantID)
 	if err != nil {
 		return nil, apperror.NewInternal("could not resolve the acting user's permissions", err)
 	}
@@ -96,17 +96,17 @@ func clientGrantForbidden(unheld string) error {
 //
 // A service principal (nil actorUserID) is not contained here: its grant is the
 // PDP decision on the RPC, and core's steward binds its catalog clients this way.
-func (s *clientService) assertServiceBindingWithinActorAuthority(ctx context.Context, actorUserID *int64, tenantID int64, bound *boundService) error {
+func (s *clientService) assertServiceBindingWithinActorAuthority(ctx context.Context, actorUserID *int64, tenantID int64, bound *shared.ServiceRef) error {
 	if bound == nil || actorUserID == nil {
 		return nil
 	}
 	if bound.IsSystem {
 		return apperror.NewValidation("a client cannot be bound to a system service outside setup")
 	}
-	if s.grantAuthorityRepo == nil {
+	if s.services == nil {
 		return apperror.NewInternal("could not resolve the permissions this service grants", nil)
 	}
-	docs, err := s.grantAuthorityRepo.ServicePolicyDocuments(ctx, bound.ServiceID)
+	docs, err := s.services.ServicePolicyDocuments(ctx, bound.ServiceID)
 	if err != nil {
 		// Fail CLOSED: an unreadable bundle must not be treated as an empty one.
 		return apperror.NewInternal("could not resolve the permissions this service grants", err)
@@ -129,7 +129,7 @@ func (s *clientService) assertServiceBindingWithinActorAuthority(ctx context.Con
 	return nil
 }
 
-func boundServiceIDOf(bound *boundService) *int64 {
+func boundServiceIDOf(bound *shared.ServiceRef) *int64 {
 	if bound == nil {
 		return nil
 	}

@@ -11,13 +11,17 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/maintainerd/maintainerd-auth/internal/client"
+	"github.com/maintainerd/maintainerd-auth/internal/iam"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
+	"github.com/maintainerd/maintainerd-auth/internal/user"
 )
 
-// TST-018 cases 7-10: the SQL behind the client-grant escalation guard. If
-// ActorPermissions over-reports (an inactive or deleted role, an inactive or
+// TST-018 cases 7-10: the SQL behind the client-grant escalation guard, which
+// the client domain reads through its owners (ADR-0005): the actor's
+// permissions from the user domain, a role's from iam. If EffectivePermissions
+// over-reports (an inactive or deleted role, an inactive or
 // deleted permission, another tenant), the guard approves an escalation; if
-// RolePermissions under-reports, a role smuggles a permission past it.
+// FindPermissionRefsByRoleID under-reports, a role smuggles a permission past it.
 func TestGrantAuthority_ActorAndRolePermissions(t *testing.T) {
 	a, b := seedTenant(t), seedTenant(t)
 	id := func(sql string, args ...any) int64 {
@@ -65,7 +69,8 @@ func TestGrantAuthority_ActorAndRolePermissions(t *testing.T) {
 	// Tenant B: its user really holds b-only:admin, in B.
 	role(b, "rb", shared.StatusActive, false, perm(b, b.api, "b-only:admin", shared.StatusActive, false))
 
-	repo := client.NewGrantAuthorityRepository(env.DB)
+	users := user.NewUserRepository(env.DB)
+	rolePermissions := iam.NewRolePermissionRepository(env.DB)
 	names := func(refs []shared.PermissionRef) []string {
 		out := make([]string, 0, len(refs))
 		for _, r := range refs {
@@ -76,22 +81,22 @@ func TestGrantAuthority_ActorAndRolePermissions(t *testing.T) {
 	}
 
 	t.Run("actor holds only active permissions of active, live roles in this tenant (cases 7, 9)", func(t *testing.T) {
-		got, err := repo.ActorPermissions(context.Background(), a.user, a.tenant)
+		got, err := users.EffectivePermissions(context.Background(), a.user, a.tenant)
 		require.NoError(t, err)
 		assert.Equal(t, []string{"held:read", "other-api:write"}, names(got))
 	})
 
 	t.Run("a permission held only in another tenant does not count here (case 8)", func(t *testing.T) {
-		got, err := repo.ActorPermissions(context.Background(), b.user, a.tenant)
+		got, err := users.EffectivePermissions(context.Background(), b.user, a.tenant)
 		require.NoError(t, err)
 		assert.Empty(t, got)
-		got, err = repo.ActorPermissions(context.Background(), b.user, b.tenant)
+		got, err = users.EffectivePermissions(context.Background(), b.user, b.tenant)
 		require.NoError(t, err)
 		assert.Equal(t, []string{"b-only:admin"}, names(got), "control: it does count in its own tenant")
 	})
 
 	t.Run("a role confers every live permission, across APIs and parked ones included (case 10)", func(t *testing.T) {
-		got, err := repo.RolePermissions(context.Background(), r1)
+		got, err := rolePermissions.FindPermissionRefsByRoleID(context.Background(), r1)
 		require.NoError(t, err)
 		assert.Equal(t, []string{"held:read", "other-api:write", "parked:write"}, names(got),
 			"an inactive permission is still attached and must count; only a deleted one is gone")

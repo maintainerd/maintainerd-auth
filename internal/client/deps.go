@@ -134,6 +134,19 @@ func (Role) TableName() string { return "roles" }
 type RoleReader interface {
 	// RoleIDInTenant returns 0, nil when tenantID has no live role roleUUID.
 	RoleIDInTenant(ctx context.Context, roleUUID uuid.UUID, tenantID int64) (int64, error)
+	// RolePermissionRefs lists what assigning the role confers: its live
+	// permissions, active or not (fail closed).
+	RolePermissionRefs(ctx context.Context, roleID int64) ([]shared.PermissionRef, error)
+}
+
+// ServiceReader resolves the service a client is bound to; iam.ServiceService
+// serves it (ADR-0005).
+type ServiceReader interface {
+	// ServiceInTenant returns nil, nil when tenantID has no live service serviceUUID.
+	ServiceInTenant(ctx context.Context, serviceUUID uuid.UUID, tenantID int64) (*shared.ServiceRef, error)
+	// ServicePolicyDocuments returns the documents of the service's live
+	// policies, active or not (fail closed).
+	ServicePolicyDocuments(ctx context.Context, serviceID int64) ([][]byte, error)
 }
 
 // IdentityProviderReader resolves the identity providers a client connects to;
@@ -160,6 +173,9 @@ type BrandingReader interface {
 // user.ActorService serves it (ADR-0005).
 type ActorReader interface {
 	FindActor(ctx context.Context, userUUID uuid.UUID) (*shared.ActorRef, error)
+	// EffectivePermissions returns the permissions the user can exercise in
+	// tenantID right now, for the client-grant escalation guard.
+	EffectivePermissions(ctx context.Context, userID, tenantID int64) ([]shared.PermissionRef, error)
 }
 
 type APIServiceDataResult struct {

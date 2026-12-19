@@ -8,6 +8,7 @@ import (
 	"time"
 
 	sqlmock "github.com/DATA-DOG/go-sqlmock"
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
@@ -53,6 +54,26 @@ func TestRolePermissionRepository(t *testing.T) {
 		got, err = repo.FindByRoleAndPermission(context.Background(), 2, 3)
 		require.Error(t, err)
 		assert.Nil(t, got)
+		assert.NoError(t, mock.ExpectationsWereMet())
+	})
+
+	// The client-grant guard counts a parked permission (no status filter) and
+	// drops a soft-deleted one; the SQL is the one the client domain ran.
+	t.Run("FindPermissionRefsByRoleID reads live permissions of any status", func(t *testing.T) {
+		db, mock := newMockGormDB(t)
+		mock.ExpectQuery(`SELECT DISTINCT permissions.permission_id AS id,permissions.name AS name FROM "role_permissions" ` +
+			`JOIN permissions ON permissions.permission_id = role_permissions.permission_id ` +
+			`WHERE role_permissions.role_id = \$1 AND permissions.deleted_at IS NULL$`).
+			WithArgs(int64(2)).
+			WillReturnRows(sqlmock.NewRows([]string{"id", "name"}).AddRow(int64(3), "tenant:delete"))
+		mock.ExpectQuery(`FROM "role_permissions"`).WillReturnError(errors.New("db error"))
+		repo := NewRolePermissionRepository(db)
+
+		got, err := repo.FindPermissionRefsByRoleID(context.Background(), 2)
+		require.NoError(t, err)
+		assert.Equal(t, []shared.PermissionRef{{ID: 3, Name: "tenant:delete"}}, got)
+		_, err = repo.FindPermissionRefsByRoleID(context.Background(), 2)
+		require.Error(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 

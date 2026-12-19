@@ -18,14 +18,12 @@ func TestRepositoriesJoinRunInTxTransaction(t *testing.T) {
 	uris := NewClientURIRepository(db)
 	roles := NewClientRoleRepository(db)
 	permissions := NewClientPermissionRepository(db)
-	authority := NewGrantAuthorityRepository(db)
 
 	mock.ExpectBegin()
 	mock.ExpectQuery(`SELECT count\(\*\) FROM "clients"`).WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(0))
 	mock.ExpectQuery(`SELECT \* FROM "client_uris"`).WillReturnRows(sqlmock.NewRows([]string{"client_uri_id"}))
 	mock.ExpectQuery(`SELECT \* FROM "client_roles"`).WillReturnRows(sqlmock.NewRows([]string{"client_role_id"}))
 	mock.ExpectQuery(`SELECT \* FROM "client_permissions"`).WillReturnRows(sqlmock.NewRows([]string{"client_permission_id"}))
-	mock.ExpectQuery(`FROM "?user_roles"?`).WillReturnRows(sqlmock.NewRows([]string{"id", "name"}))
 	mock.ExpectCommit()
 
 	err := database.RunInTx(context.Background(), db, func(ctx context.Context) error {
@@ -38,8 +36,6 @@ func TestRepositoriesJoinRunInTxTransaction(t *testing.T) {
 		_, err = roles.ListRoles(ctx, 1)
 		require.NoError(t, err)
 		_, err = permissions.FindByClientAPIID(ctx, 1)
-		require.NoError(t, err)
-		_, err = authority.ActorPermissions(ctx, 1, 1)
 		return err
 	})
 	require.NoError(t, err)

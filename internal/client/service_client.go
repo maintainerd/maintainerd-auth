@@ -294,13 +294,10 @@ type clientService struct {
 	clientRoleRepo             ClientRoleRepository
 	apis                       APIReader
 	roles                      RoleReader
+	services                   ServiceReader
 	actors                     ActorReader
-	// grantAuthorityRepo backs assertClientGrantWithinActorAuthority. A client's
-	// roles and API permissions become an M2M access token's permissions, so
-	// every grant path has to be able to ask what the actor already holds.
-	grantAuthorityRepo GrantAuthorityRepository
-	authEventService   authevent.AuthEventService
-	eventService       event.EventService
+	authEventService           authevent.AuthEventService
+	eventService               event.EventService
 	// cacheInvalidator clears the middleware's user-context cache. Reachability
 	// is resolved through client_identity_providers, so a connection change is
 	// an authorization change — without this, a disabled connection keeps
@@ -334,6 +331,7 @@ type ClientServiceDeps struct {
 	ClientRoleRepo       ClientRoleRepository
 	Roles                RoleReader
 	APIs                 APIReader
+	Services             ServiceReader
 	Actors               ActorReader
 	AuthEvents           authevent.AuthEventService
 	EventService         event.EventService
@@ -350,10 +348,9 @@ func NewClientService(d ClientServiceDeps) (ClientService, error) {
 		db:            d.DB,
 		clientRepo:    d.ClientRepo,
 		clientURIRepo: d.ClientURIRepo,
-		// The client_identity_providers table and the grant-authority queries are
-		// internal details of the client service, so they are built over its db.
+		// The client_identity_providers table is an internal detail of the
+		// client service, so its repository is built over its db.
 		clientIdentityProviderRepo: NewClientIdentityProviderRepository(d.DB),
-		grantAuthorityRepo:         NewGrantAuthorityRepository(d.DB),
 		providers:                  d.Providers,
 		brandings:                  d.Brandings,
 		permissions:                d.Permissions,
@@ -362,6 +359,7 @@ func NewClientService(d ClientServiceDeps) (ClientService, error) {
 		clientRoleRepo:             d.ClientRoleRepo,
 		roles:                      d.Roles,
 		apis:                       d.APIs,
+		services:                   d.Services,
 		actors:                     d.Actors,
 		cacheInvalidator:           d.CacheInvalidator,
 		authEventService:           authevent.OrNoop(d.AuthEvents),
@@ -559,7 +557,7 @@ func (s *clientService) Create(ctx context.Context, tenantID int64, name string,
 		// Binding this client to a service makes its tokens carry the `svc` claim,
 		// which is the principal the policy bundle and the gRPC authorizer resolve.
 		// It is a privilege grant, so it is validated here rather than trusted.
-		bound, err := resolveServiceBinding(tx, tenantID, clientType, serviceUUID)
+		bound, err := s.resolveServiceBinding(txCtx, tenantID, clientType, serviceUUID)
 		if err != nil {
 			return err
 		}
@@ -821,8 +819,6 @@ func (s *clientService) Update(ctx context.Context, ClientUUID uuid.UUID, tenant
 
 	var result *ClientServiceDataResult
 	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
-		tx := database.Conn(txCtx, s.db)
-
 		// Get auth client
 		Client, err := s.clientRepo.FindByUUIDAndTenantIDForUpdate(txCtx, ClientUUID, tenantID)
 		if err != nil || Client == nil {
@@ -914,7 +910,7 @@ func (s *clientService) Update(ctx context.Context, ClientUUID uuid.UUID, tenant
 		// used for the check is the one the update is applying, so a client cannot be
 		// converted away from m2m while keeping a service binding.
 		if serviceUUID != nil {
-			bound, bindErr := resolveServiceBinding(tx, tenantID, clientType, serviceUUID)
+			bound, bindErr := s.resolveServiceBinding(txCtx, tenantID, clientType, serviceUUID)
 			if bindErr != nil {
 				return bindErr
 			}

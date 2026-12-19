@@ -38,3 +38,24 @@ func (s *roleService) RoleIDInTenant(ctx context.Context, roleUUID uuid.UUID, te
 	}
 	return role.RoleID, nil
 }
+
+// RolePermissionRefs implements RoleService: what attaching the role confers.
+func (s *roleService) RolePermissionRefs(ctx context.Context, roleID int64) ([]shared.PermissionRef, error) {
+	return s.rolePermissionRepo.FindPermissionRefsByRoleID(ctx, roleID)
+}
+
+// ServiceInTenant implements ServiceService; nil, nil means no such service in
+// tenantID.
+func (s *serviceService) ServiceInTenant(ctx context.Context, serviceUUID uuid.UUID, tenantID int64) (*shared.ServiceRef, error) {
+	svc, err := s.serviceRepo.FindByUUID(ctx, serviceUUID)
+	if err != nil || svc == nil || svc.TenantID != tenantID {
+		return nil, err
+	}
+	return &shared.ServiceRef{ServiceID: svc.ServiceID, Status: svc.Status, IsSystem: svc.IsSystem}, nil
+}
+
+// ServicePolicyDocuments implements ServiceService: what binding a client to
+// the service confers.
+func (s *serviceService) ServicePolicyDocuments(ctx context.Context, serviceID int64) ([][]byte, error) {
+	return s.servicePolicyRepo.FindPolicyDocumentsByServiceID(ctx, serviceID)
+}

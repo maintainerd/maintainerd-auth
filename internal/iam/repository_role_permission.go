@@ -6,6 +6,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"gorm.io/gorm"
 )
 
@@ -19,6 +20,8 @@ type RolePermissionRepository interface {
 	SetDefaultStatusByUUID(ctx context.Context, rolePermissionUUID uuid.UUID, isDefault bool) error
 	// FindPermissionNamesByRoleID lists the names of the role's live permissions.
 	FindPermissionNamesByRoleID(ctx context.Context, roleID int64) ([]string, error)
+	// FindPermissionRefsByRoleID lists the role's live permissions, active or not.
+	FindPermissionRefsByRoleID(ctx context.Context, roleID int64) ([]shared.PermissionRef, error)
 }
 
 type rolePermissionRepository struct {
@@ -85,4 +88,19 @@ func (r *rolePermissionRepository) FindPermissionNamesByRoleID(ctx context.Conte
 		Where("role_permissions.role_id = ? AND permissions.deleted_at IS NULL", roleID).
 		Pluck("permissions.name", &names).Error
 	return names, err
+}
+
+// FindPermissionRefsByRoleID deliberately does NOT filter on
+// permissions.status: a parked permission is still attached, and reactivating
+// it is a flip on another endpoint, so the client-grant guard must count it
+// (fail closed). Only a soft-deleted permission is gone.
+func (r *rolePermissionRepository) FindPermissionRefsByRoleID(ctx context.Context, roleID int64) ([]shared.PermissionRef, error) {
+	var refs []shared.PermissionRef
+	err := r.Conn(ctx).Model(&RolePermission{}).
+		Joins("JOIN permissions ON permissions.permission_id = role_permissions.permission_id").
+		Where("role_permissions.role_id = ?", roleID).
+		Where("permissions.deleted_at IS NULL").
+		Distinct("permissions.permission_id AS id", "permissions.name AS name").
+		Scan(&refs).Error
+	return refs, err
 }

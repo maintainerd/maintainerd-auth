@@ -23,6 +23,9 @@ type ServicePolicyRepository interface {
 	FindByServiceAndPolicy(ctx context.Context, serviceID int64, policyID int64) (*ServicePolicy, error)
 	DeleteByServiceAndPolicy(ctx context.Context, serviceID int64, policyID int64) error
 	FindPoliciesByServiceID(ctx context.Context, serviceID int64) ([]Policy, error)
+	// FindPolicyDocumentsByServiceID returns the document of every live policy
+	// attached to the service, active or not.
+	FindPolicyDocumentsByServiceID(ctx context.Context, serviceID int64) ([][]byte, error)
 	// FindServicesByPolicyID is gone: zero-caller, and unlike the FindPaginated
 	// path it took no tenant filter, so the first caller would have inherited a
 	// cross-tenant read. Callers wanting this use
@@ -62,6 +65,23 @@ func (r *servicePolicyRepository) FindPoliciesByServiceID(ctx context.Context, s
 		Where("service_policies.service_id = ?", serviceID).
 		Find(&policies).Error
 	return policies, err
+}
+
+// FindPolicyDocumentsByServiceID deliberately ignores policies.status: a
+// parked policy is still attached and reactivating it is a flip on another
+// endpoint, so the client-binding guard must count it. Only a soft-deleted
+// policy is gone.
+func (r *servicePolicyRepository) FindPolicyDocumentsByServiceID(ctx context.Context, serviceID int64) ([][]byte, error) {
+	var docs []string
+	err := r.Conn(ctx).Model(&ServicePolicy{}).
+		Joins("JOIN policies ON policies.policy_id = service_policies.policy_id").
+		Where("service_policies.service_id = ? AND policies.deleted_at IS NULL", serviceID).
+		Pluck("policies.document", &docs).Error
+	out := make([][]byte, len(docs))
+	for i, d := range docs {
+		out[i] = []byte(d)
+	}
+	return out, err
 }
 
 // servicePolicySortColumns is this table's own sort allowlist. The global set in

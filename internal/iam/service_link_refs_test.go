@@ -109,3 +109,58 @@ func TestRoleService_RoleIDInTenant(t *testing.T) {
 		})
 	}
 }
+
+func TestServiceService_ServiceInTenant(t *testing.T) {
+	serviceUUID := uuid.New()
+	cases := []struct {
+		name    string
+		svc     *Service
+		err     error
+		want    *shared.ServiceRef
+		wantErr bool
+	}{
+		{name: "own tenant's service", svc: &Service{ServiceID: 7, TenantID: 1, Status: shared.StatusActive, IsSystem: true}, want: &shared.ServiceRef{ServiceID: 7, Status: shared.StatusActive, IsSystem: true}},
+		{name: "another tenant's service answers like a miss", svc: &Service{ServiceID: 7, TenantID: 2, Status: shared.StatusActive}},
+		{name: "miss", svc: nil},
+		{name: "read error", err: errors.New("boom"), wantErr: true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			repo := &mockServiceRepo{findByUUIDFn: func(id any, p ...string) (*Service, error) {
+				assert.Equal(t, serviceUUID, id)
+				assert.Empty(t, p, "no preloads")
+				return tc.svc, tc.err
+			}}
+			svc := mustNewServiceService(ServiceServiceDeps{ServiceRepo: repo})
+			got, err := svc.ServiceInTenant(context.Background(), serviceUUID, 1)
+			if tc.wantErr {
+				require.Error(t, err)
+			} else {
+				require.NoError(t, err)
+			}
+			assert.Equal(t, tc.want, got)
+		})
+	}
+}
+
+func TestServiceService_ServicePolicyDocuments(t *testing.T) {
+	docs := [][]byte{[]byte(`{"version":"v1"}`)}
+	repo := &mockServicePolicyRepo{findPolicyDocumentsFn: func(serviceID int64) ([][]byte, error) {
+		assert.Equal(t, int64(7), serviceID)
+		return docs, nil
+	}}
+	got, err := mustNewServiceService(ServiceServiceDeps{ServicePolicyRepo: repo}).ServicePolicyDocuments(context.Background(), 7)
+	require.NoError(t, err)
+	assert.Equal(t, docs, got)
+}
+
+func TestRoleService_RolePermissionRefs(t *testing.T) {
+	refs := []shared.PermissionRef{{ID: 3, Name: "tenant:delete"}}
+	repo := &mockRolePermissionRepo{findPermissionRefsFn: func(roleID int64) ([]shared.PermissionRef, error) {
+		assert.Equal(t, int64(5), roleID)
+		return refs, nil
+	}}
+	got, err := mustNewRoleService(RoleServiceDeps{RolePermissionRepo: repo}).RolePermissionRefs(context.Background(), 5)
+	require.NoError(t, err)
+	assert.Equal(t, refs, got)
+}

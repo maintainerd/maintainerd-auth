@@ -268,12 +268,9 @@ func TestClientService_Create_ServiceActor(t *testing.T) {
 			findByUUIDFn: func(_ any, _ ...string) (*Client, error) { return created, nil },
 		}
 		svc, mock := newSvc(t, clientRepo)
+		// resolveServiceBinding: iam answers the same tenant's active service.
+		svc.(*clientService).services = activeService(t, serviceUUID, tenantID, false)
 		mock.ExpectBegin()
-		// resolveServiceBinding: same tenant, active, undeleted.
-		mock.ExpectQuery(`SELECT \* FROM "services" WHERE service_uuid = \$1 AND tenant_id = \$2 AND deleted_at IS NULL`).
-			WithArgs(serviceUUID, tenantID, 1).
-			WillReturnRows(sqlmock.NewRows([]string{"service_id", "service_uuid", "tenant_id", "name", "status"}).
-				AddRow(int64(7), serviceUUID, tenantID, "core", shared.StatusActive))
 		// The IdP connection rows carry NULL created_by/updated_by: there is no
 		// user behind the mutation and none may be invented.
 		mock.ExpectQuery(`SELECT \* FROM "client_identity_providers" WHERE \(client_id = \$1 AND identity_provider_id = \$2 AND deleted_at IS NULL\).*LIMIT \$3`).
@@ -400,22 +397,22 @@ func TestClientService_Create_HumanServiceBindingContainment(t *testing.T) {
 	serviceUUID := uuid.New()
 	actorUUID := uuid.New()
 
-	newSvc := func(t *testing.T, held []string, docs [][]byte) (ClientService, sqlmock.Sqlmock) {
+	newSvc := func(t *testing.T, held []string, docs [][]byte, isSystem bool) (ClientService, sqlmock.Sqlmock) {
 		gormDB, mock := newMockGormDB(t)
 		svc := newTestClientService(gormDB, &mockClientRepo{}, &mockClientURIRepo{}, serviceActorIdpRepo(tenantID),
 			&mockPermissionReader{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleReader{},
 			&mockAPIReader{}, actorReader(tenantID), nil, nil)
 		return withGrantAuthority(svc, &mockGrantAuthorityRepo{
 			actorPermissionNamesFn: func(int64, int64) ([]string, error) { return held, nil },
-			servicePolicyDocsFn:    func(int64) ([][]byte, error) { return docs, nil },
+			servicePolicyDocsFn: func(serviceID int64) ([][]byte, error) {
+				assert.Equal(t, int64(7), serviceID)
+				return docs, nil
+			},
+			serviceInTenantFn: activeService(t, serviceUUID, tenantID, isSystem).serviceInTenantFn,
 		}), mock
 	}
-	expectService := func(mock sqlmock.Sqlmock, isSystem bool) {
+	expectService := func(mock sqlmock.Sqlmock) {
 		mock.ExpectBegin()
-		mock.ExpectQuery(`SELECT \* FROM "services" WHERE service_uuid = \$1 AND tenant_id = \$2 AND deleted_at IS NULL`).
-			WithArgs(serviceUUID, tenantID, 1).
-			WillReturnRows(sqlmock.NewRows([]string{"service_id", "service_uuid", "tenant_id", "name", "status", "is_system"}).
-				AddRow(int64(7), serviceUUID, tenantID, "core", shared.StatusActive, isSystem))
 		mock.ExpectRollback()
 	}
 	create := func(svc ClientService) error {
@@ -425,8 +422,8 @@ func TestClientService_Create_HumanServiceBindingContainment(t *testing.T) {
 	}
 
 	t.Run("refuses a system service such as the control service", func(t *testing.T) {
-		svc, mock := newSvc(t, nil, nil)
-		expectService(mock, true)
+		svc, mock := newSvc(t, nil, nil, true)
+		expectService(mock)
 		err := create(svc)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "system service")
@@ -435,8 +432,8 @@ func TestClientService_Create_HumanServiceBindingContainment(t *testing.T) {
 
 	t.Run("refuses a service whose policy allows an action the actor lacks", func(t *testing.T) {
 		svc, mock := newSvc(t, []string{"client:create"},
-			[][]byte{[]byte(`{"version":"v1","statement":[{"effect":"allow","action":["tenant:delete"],"resource":["*"]}]}`)})
-		expectService(mock, false)
+			[][]byte{[]byte(`{"version":"v1","statement":[{"effect":"allow","action":["tenant:delete"],"resource":["*"]}]}`)}, false)
+		expectService(mock)
 		err := create(svc)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), `"tenant:delete"`)
@@ -445,9 +442,18 @@ func TestClientService_Create_HumanServiceBindingContainment(t *testing.T) {
 
 	t.Run("allows a service whose policy the actor already holds", func(t *testing.T) {
 		svc, _ := newSvc(t, []string{"tenant:delete"},
-			[][]byte{[]byte(`{"version":"v1","statement":[{"effect":"allow","action":["tenant:delete"],"resource":["*"]}]}`)})
+			[][]byte{[]byte(`{"version":"v1","statement":[{"effect":"allow","action":["tenant:delete"],"resource":["*"]}]}`)}, false)
 		actorID := int64(9)
-		err := svc.(*clientService).assertServiceBindingWithinActorAuthority(context.Background(), &actorID, tenantID, &boundService{ServiceID: 7})
+		err := svc.(*clientService).assertServiceBindingWithinActorAuthority(context.Background(), &actorID, tenantID, &shared.ServiceRef{ServiceID: 7})
 		require.NoError(t, err)
 	})
+}
+
+// activeService fakes iam.ServiceService answering tenantID's active service 7.
+func activeService(t *testing.T, serviceUUID uuid.UUID, tenantID int64, isSystem bool) *mockGrantAuthorityRepo {
+	return &mockGrantAuthorityRepo{serviceInTenantFn: func(id uuid.UUID, tenant int64) (*shared.ServiceRef, error) {
+		assert.Equal(t, serviceUUID, id)
+		assert.Equal(t, tenantID, tenant)
+		return &shared.ServiceRef{ServiceID: 7, Status: shared.StatusActive, IsSystem: isSystem}, nil
+	}}
 }

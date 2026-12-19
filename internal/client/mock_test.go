@@ -428,6 +428,12 @@ func (m *mockActorReader) FindActor(_ context.Context, id uuid.UUID) (*shared.Ac
 	return nil, nil
 }
 
+// EffectivePermissions: the actor holds nothing unless a test says so (fail
+// closed); withGrantAuthority overrides it.
+func (m *mockActorReader) EffectivePermissions(context.Context, int64, int64) ([]shared.PermissionRef, error) {
+	return nil, nil
+}
+
 type mockClientRepo struct {
 	mockBaseRepo[Client]
 	findByUUIDFn                        func(any, ...string) (*Client, error)
@@ -806,6 +812,12 @@ func (m *mockRoleReader) RoleIDInTenant(_ context.Context, id uuid.UUID, tenantI
 	return r.RoleID, nil
 }
 
+// RolePermissionRefs: a role confers nothing unless a test says so;
+// withGrantAuthority overrides it.
+func (m *mockRoleReader) RolePermissionRefs(context.Context, int64) ([]shared.PermissionRef, error) {
+	return nil, nil
+}
+
 // mockGrantAuthorityRepo stands in for the escalation guard's two queries.
 //
 // The zero value reports that the actor holds nothing and that roles confer
@@ -816,6 +828,7 @@ type mockGrantAuthorityRepo struct {
 	actorPermissionsFn     func(userID, tenantID int64) ([]shared.PermissionRef, error)
 	rolePermissionNamesFn  func(roleID int64) ([]string, error)
 	servicePolicyDocsFn    func(serviceID int64) ([][]byte, error)
+	serviceInTenantFn      func(id uuid.UUID, tenantID int64) (*shared.ServiceRef, error)
 }
 
 func (m *mockGrantAuthorityRepo) ServicePolicyDocuments(_ context.Context, serviceID int64) ([][]byte, error) {
@@ -843,12 +856,42 @@ func (m *mockGrantAuthorityRepo) RolePermissions(_ context.Context, roleID int64
 	return nil, nil
 }
 
-// withGrantAuthority swaps in a stub for the grant-authority repo, which
-// NewClientService otherwise constructs over the real *gorm.DB (the same
-// arrangement the identity-provider connection repo uses).
-func withGrantAuthority(svc ClientService, repo GrantAuthorityRepository) ClientService {
-	svc.(*clientService).grantAuthorityRepo = repo
+// withGrantAuthority answers the escalation guard's three reads from repo: the
+// actor's permissions (user.ActorService), what a role confers
+// (iam.RoleService) and a service's policy documents (iam.ServiceService). The
+// service's other actor and role reads are kept.
+func withGrantAuthority(svc ClientService, repo *mockGrantAuthorityRepo) ClientService {
+	cs := svc.(*clientService)
+	cs.actors = grantActors{ActorReader: cs.actors, repo: repo}
+	cs.roles = grantRoles{RoleReader: cs.roles, repo: repo}
+	cs.services = repo
 	return svc
+}
+
+type grantActors struct {
+	ActorReader
+	repo *mockGrantAuthorityRepo
+}
+
+func (g grantActors) EffectivePermissions(ctx context.Context, userID, tenantID int64) ([]shared.PermissionRef, error) {
+	return g.repo.ActorPermissions(ctx, userID, tenantID)
+}
+
+type grantRoles struct {
+	RoleReader
+	repo *mockGrantAuthorityRepo
+}
+
+func (g grantRoles) RolePermissionRefs(ctx context.Context, roleID int64) ([]shared.PermissionRef, error) {
+	return g.repo.RolePermissions(ctx, roleID)
+}
+
+// ServiceInTenant fakes iam.ServiceService with the owner's tenant rule.
+func (m *mockGrantAuthorityRepo) ServiceInTenant(_ context.Context, id uuid.UUID, tenantID int64) (*shared.ServiceRef, error) {
+	if m.serviceInTenantFn == nil {
+		return nil, nil
+	}
+	return m.serviceInTenantFn(id, tenantID)
 }
 
 // buildConnSvc builds a ClientService for the identity-provider-connection tests.

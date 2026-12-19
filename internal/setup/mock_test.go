@@ -198,6 +198,9 @@ func (m *mockServicePolicyRepo) DeleteByServiceAndPolicy(context.Context, int64,
 func (m *mockServicePolicyRepo) FindPoliciesByServiceID(context.Context, int64) ([]Policy, error) {
 	return nil, nil
 }
+func (m *mockServicePolicyRepo) FindPolicyDocumentsByServiceID(context.Context, int64) ([][]byte, error) {
+	return nil, nil
+}
 func (m *mockServicePolicyRepo) Create(_ context.Context, policy *ServicePolicy) (*ServicePolicy, error) {
 	if m.createFn != nil {
 		return m.createFn(policy)
@@ -989,6 +992,9 @@ func (m *mockRoleRepo) FindActiveNonSystemByIDs(context.Context, int64, []int64)
 	return nil, nil
 }
 func (m *mockRolePermissionRepo) FindPermissionNamesByRoleID(context.Context, int64) ([]string, error) {
+	return nil, nil
+}
+func (m *mockRolePermissionRepo) FindPermissionRefsByRoleID(context.Context, int64) ([]shared.PermissionRef, error) {
 	return nil, nil
 }
 

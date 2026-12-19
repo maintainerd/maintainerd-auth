@@ -131,6 +131,8 @@ type RoleService interface {
 	PermissionNamesByRoleID(ctx context.Context, roleID int64) ([]string, error)
 	// RoleIDInTenant returns the id of tenantID's role roleUUID, or 0 when it has none.
 	RoleIDInTenant(ctx context.Context, roleUUID uuid.UUID, tenantID int64) (int64, error)
+	// RolePermissionRefs lists the role's live permissions, active or not.
+	RolePermissionRefs(ctx context.Context, roleID int64) ([]shared.PermissionRef, error)
 }
 
 type roleService struct {

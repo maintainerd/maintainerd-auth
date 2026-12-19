@@ -17,11 +17,13 @@ TOTP helpers of the conformance runner (tests/conformance/conformance.py):
 Writes .run/seed.env (KEY=value, the variables the k6 scripts and pdp_ghz.sh
 read), .run/admin.token (the control-plane API scan) and .run/user.token (a
 dedicated user for the data-plane API scan, whose self-service routes end its
-session). Every credential is generated for this run.
+session). Every credential is generated for this run. `seed.py refresh` mints new admin and
+service tokens and refresh chains later (TST-030: the scale seed outlasts them).
 """
 
 import base64
 import hashlib
+import json
 import os
 import re
 import secrets
@@ -123,7 +125,35 @@ def code_flow(user_token, spa_id, scope):
         "client_id": spa_id, "code_verifier": verifier}, form=True)
 
 
+def remint():
+    """TST-030: mint fresh admin and service tokens and refresh chains for a stack
+    seeded hours ago (the scale seed outlasts the 60-minute access tokens and the
+    30-minute idle session the chains hang off). Reads .run/relogin.json, which
+    main() writes; rewrites admin.token and the ADMIN_TOKEN, SERVICE_TOKEN and
+    REFRESH_TOKENS lines of seed.env."""
+    with open(RUN + "/relogin.json") as f:
+        saved = json.load(f)
+    op = relogin(saved["console_id"], saved["admin"], saved["totp_secret"], saved["last_step"])
+    basic = base64.b64encode(f"{saved['svc_id']}:{saved['svc_secret']}".encode()).decode()
+    service_token = c.call("POST", PUBLIC + "/oauth/token", {"grant_type": "client_credentials"},
+                           headers={"Authorization": "Basic " + basic}, form=True)["access_token"]
+    # The refresh chains hang off a browser session that idles out after 30 minutes.
+    oauth_user = saved["oauth_user"]
+    user_token = c.data(c.call("POST", f"{PUBLIC}/login?client_id={saved['console_id']}",
+                               {"username": oauth_user["username"], "password": oauth_user["password"]}))["access_token"]
+    chains = [code_flow(user_token, saved["spa_id"], "openid offline_access")["refresh_token"] for _ in range(REFRESH_VUS)]
+    env = read_env(RUN + "/seed.env")
+    env.update({"ADMIN_TOKEN": op, "SERVICE_TOKEN": service_token, "REFRESH_TOKENS": ",".join(chains)})
+    with open(RUN + "/seed.env", "w") as f:
+        f.writelines(f"{k}={v}\n" for k, v in env.items())
+    with open(RUN + "/admin.token", "w") as f:
+        f.write(op)
+    print(f"✓ refreshed ADMIN_TOKEN, SERVICE_TOKEN and {len(chains)} refresh chains")
+
+
 def main():
+    if sys.argv[1:] == ["refresh"]:
+        return remint()
     token = read_env(RUN + "/auth.env")["SETUP_BOOTSTRAP_TOKEN"]
     status = c.wait_until("the setup API", lambda: c.data(c.call("GET", CONTROL + "/setup/status")))
     if status.get("is_tenant_setup"):
@@ -136,7 +166,10 @@ def main():
     op, secret, step = admin_token(console_id, admin)
 
     # One admin token must outlive the API scan: both windows to their maximum.
-    put_setting(op, "session", {"access_token_ttl_minutes": 60})
+    # MAX_CONCURRENT_SESSIONS (the scale job, TST-030): one VU per concurrent code flow
+    # signs the same user in, which the default cap of 5 would revoke.
+    sessions = {"max_concurrent_sessions": int(os.environ["MAX_CONCURRENT_SESSIONS"])} if "MAX_CONCURRENT_SESSIONS" in os.environ else {}
+    put_setting(op, "session", {"access_token_ttl_minutes": 60, **sessions})
     put_setting(op, "mfa", {"step_up_ttl_minutes": 60})
     op = relogin(console_id, admin, secret, step)
 
@@ -182,6 +215,10 @@ def main():
         f.writelines(f"{k}={v}\n" for k, v in env.items())
     with open(RUN + "/admin.token", "w") as f:
         f.write(op)
+    # What remint() needs; generated for this run, in the git-ignored .run/.
+    with open(RUN + "/relogin.json", "w") as f:
+        json.dump({"console_id": console_id, "admin": admin, "totp_secret": secret, "last_step": step,
+                   "svc_id": svc_id, "svc_secret": svc_secret, "oauth_user": oauth_user, "spa_id": spa_id}, f)
     scan_user = make_user(op, "zap-user")
     with open(RUN + "/user.token", "w") as f:
         f.write(c.data(c.call("POST", f"{PUBLIC}/login?client_id={console_id}",

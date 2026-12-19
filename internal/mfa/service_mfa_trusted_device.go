@@ -11,6 +11,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/clock"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	"gorm.io/gorm"
@@ -136,7 +137,9 @@ func (s *mfaService) RevokeAllTrustedDevices(ctx context.Context, userID int64) 
 	if s.db == nil {
 		return nil
 	}
-	if err := s.db.WithContext(ctx).
+	// Conn joins the caller's transaction (the password reset runs this inside
+	// one); a handle of its own would need a second pool connection (OAU-041).
+	if err := database.Conn(ctx, s.db).
 		Where("user_id = ? AND deleted_at IS NULL", userID).
 		Delete(&trustedDeviceRecord{}).Error; err != nil {
 		return apperror.NewInternal("trusted device revoke failed", err)

@@ -710,7 +710,7 @@ func (s *oauthAuthorizeService) BrokerResume(ctx context.Context, req BrokerResu
 			return err
 		}
 		var oerr *apperror.OAuthError
-		redirectURL, oerr = s.issueAuthorizationCode(txCtx, appClient, userID, authorizeReq, callerSessionUUID(ctx))
+		redirectURL, oerr = s.issueAuthorizationCode(txCtx, appClient, userID, authorizeReq, callerSessionUUID(txCtx))
 		if oerr != nil {
 			issueOErr = oerr
 			return oerr

@@ -108,25 +108,25 @@ func (s *resetPasswordService) ResetPassword(ctx context.Context, token, newPass
 	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
 		var Client *Client
 		var txErr error
-		Client, user, userToken, txErr = s.findResetAccount(ctx, txCtx, token, clientID, tenantID)
+		Client, user, userToken, txErr = s.findResetAccount(txCtx, token, clientID, tenantID)
 		if txErr != nil {
 			return txErr
 		}
 
 		// Validate password against tenant policy
 		tenantID := clientTenantID(Client)
-		policy := secpolicy.LoadPasswordPolicy(ctx, s.securitySettingRepo, tenantID)
-		if err := security.ValidatePasswordPolicyWithContext(ctx, newPassword, policy); err != nil {
+		policy := secpolicy.LoadPasswordPolicy(txCtx, s.securitySettingRepo, tenantID)
+		if err := security.ValidatePasswordPolicyWithContext(txCtx, newPassword, policy); err != nil {
 			return apperror.NewValidation(err.Error())
 		}
 
 		// Check password history
-		if err := checkPasswordHistory(ctx, s.passwordHistoryRepo, user.UserID, policy.HistoryCount, newPassword); err != nil {
+		if err := checkPasswordHistory(txCtx, s.passwordHistoryRepo, user.UserID, policy.HistoryCount, newPassword); err != nil {
 			return apperror.NewValidation(err.Error())
 		}
 
 		// Hash the new password
-		hashedPassword, txErr := resetHashPasswordWithPolicy(ctx, []byte(newPassword), policy)
+		hashedPassword, txErr := resetHashPasswordWithPolicy(txCtx, []byte(newPassword), policy)
 		if txErr != nil {
 			return apperror.NewInternal("failed to hash password", txErr)
 		}
@@ -162,7 +162,7 @@ func (s *resetPasswordService) ResetPassword(ctx context.Context, token, newPass
 		// the exact opposite of what the control exists for, and silent because
 		// updating zero rows is not an error. It now targets the canonical
 		// session store that UserContextMiddleware actually validates against.
-		if secpolicy.ShouldRevokeSessionsOnPasswordChange(ctx, s.securitySettingRepo, tenantID) {
+		if secpolicy.ShouldRevokeSessionsOnPasswordChange(txCtx, s.securitySettingRepo, tenantID) {
 			if s.sessionRepo == nil {
 				return apperror.NewInternal("cannot revoke sessions on password reset: no session repository configured", nil)
 			}
@@ -179,14 +179,14 @@ func (s *resetPasswordService) ResetPassword(ctx context.Context, token, newPass
 		// Unlike a plain logout, going global here is correct and intended:
 		// the credential itself changed.
 		if s.refreshRevoker != nil {
-			if _, txErr = s.refreshRevoker.RevokeByUserID(ctx, user.UserID); txErr != nil {
+			if _, txErr = s.refreshRevoker.RevokeByUserID(txCtx, user.UserID); txErr != nil {
 				return apperror.NewInternal("failed to revoke refresh tokens on password reset", txErr)
 			}
 		}
 		// Likewise a browser trusted to skip MFA under the old credentials must
 		// be challenged again.
 		if s.trustedDevices != nil {
-			if txErr = s.trustedDevices.RevokeAllTrustedDevices(ctx, user.UserID); txErr != nil {
+			if txErr = s.trustedDevices.RevokeAllTrustedDevices(txCtx, user.UserID); txErr != nil {
 				return apperror.NewInternal("failed to revoke trusted devices on password reset", txErr)
 			}
 		}
@@ -280,7 +280,7 @@ func (s *resetPasswordService) ResetPassword(ctx context.Context, token, newPass
 // to, and checks that the token is live (not expired, revoked or spent) and
 // the account active and in the client's tenant. It only reads; its user and
 // token reads run in the transaction txCtx carries, if any.
-func (s *resetPasswordService) findResetAccount(ctx, txCtx context.Context, token string, clientID, tenantID *string) (*Client, *User, *UserToken, error) {
+func (s *resetPasswordService) findResetAccount(txCtx context.Context, token string, clientID, tenantID *string) (*Client, *User, *UserToken, error) {
 	tx := database.Conn(txCtx, s.db)
 
 	var client *Client
@@ -290,7 +290,7 @@ func (s *resetPasswordService) findResetAccount(ctx, txCtx context.Context, toke
 		// Compatibility for already-issued legacy links whose second value was
 		// the provider identifier.
 		client, err = s.clientRepo.FindByClientIDAndIdentityProvider(txCtx, *clientID, *tenantID)
-	case publicAuthSurfaceFromContext(ctx):
+	case publicAuthSurfaceFromContext(txCtx):
 		client, err = resolvePublicClient(txCtx, s.tenants, s.clientRepo, clientID, tenantID)
 	case clientID != nil:
 		client, err = s.clientRepo.FindByIdentifier(txCtx, *clientID)
@@ -343,7 +343,7 @@ func (s *resetPasswordService) findResetAccount(ctx, txCtx context.Context, toke
 // it (UIX-113). It never spends the token, and every reason the link is not
 // usable answers with the same error, so it is no oracle for token state.
 func (s *resetPasswordService) ResetPasswordContext(ctx context.Context, token string, clientID *string) (*ResetPasswordContextResponseDTO, error) {
-	_, user, _, err := s.findResetAccount(ctx, ctx, token, clientID, nil)
+	_, user, _, err := s.findResetAccount(ctx, token, clientID, nil)
 	if err != nil {
 		var internal *apperror.InternalError
 		if errors.As(err, &internal) {

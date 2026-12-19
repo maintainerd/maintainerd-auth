@@ -12,6 +12,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"go.opentelemetry.io/otel/codes"
 	"gorm.io/gorm"
@@ -104,7 +105,9 @@ func (n *backchannelLogoutNotifier) notify(ctx context.Context, filter string, a
 		return
 	}
 	var targets []backchannelTarget
-	if err := n.db.Raw(strings.ReplaceAll(participantsQuery, "%[1]s", filter), arg, arg).Scan(&targets).Error; err != nil {
+	// Conn joins the caller's transaction: user updates notify from inside one,
+	// and a handle of its own would need a second pool connection (OAU-041).
+	if err := database.Conn(ctx, n.db).Raw(strings.ReplaceAll(participantsQuery, "%[1]s", filter), arg, arg).Scan(&targets).Error; err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "backchannel target lookup failed")
 		return
@@ -119,7 +122,8 @@ func (n *backchannelLogoutNotifier) notify(ctx context.Context, filter string, a
 	// should not wait on third-party endpoints, and cancelling it when the
 	// response is written would abort deliveries mid-flight. The subject lookup
 	// below keeps the trace parent but not the request's cancellation.
-	ctx = context.WithoutCancel(ctx)
+	// WithoutTx: the deliveries outlive the caller's transaction.
+	ctx = database.WithoutTx(context.WithoutCancel(ctx))
 	go func() {
 		var wg sync.WaitGroup
 		for _, target := range targets {

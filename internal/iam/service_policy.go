@@ -471,7 +471,7 @@ func (s *policyService) Update(ctx context.Context, policyUUID uuid.UUID, tenant
 		// Reactivating one through Update re-grants it too.
 		reactivated := policy.Status != shared.StatusActive && status == shared.StatusActive
 		if change.ActorUserID != nil && (string(policy.Document) != string(document) || reactivated) {
-			if err := s.assertAttachedPolicyWithinActorAuthority(ctx, policyUUID, tenantID, *change.ActorUserID, document); err != nil {
+			if err := s.assertAttachedPolicyWithinActorAuthority(txCtx, policyUUID, tenantID, *change.ActorUserID, document); err != nil {
 				return err
 			}
 		}
@@ -646,7 +646,7 @@ func (s *policyService) SetStatusByUUID(ctx context.Context, policyUUID uuid.UUI
 
 		// Reactivating an attached policy re-grants it like an attachment does.
 		if actorUserID != nil && policy.Status != shared.StatusActive && status == shared.StatusActive {
-			if err := s.assertAttachedPolicyWithinActorAuthority(ctx, policyUUID, tenantID, *actorUserID, policy.Document); err != nil {
+			if err := s.assertAttachedPolicyWithinActorAuthority(txCtx, policyUUID, tenantID, *actorUserID, policy.Document); err != nil {
 				return err
 			}
 		}

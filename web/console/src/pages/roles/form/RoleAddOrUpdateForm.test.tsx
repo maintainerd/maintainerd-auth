@@ -38,6 +38,7 @@ vi.mock("@/hooks/useToast", () => ({
     // The form's catch block calls parseError(error) before showError.
     parseError: (error: unknown) => ({
       message: error instanceof Error ? error.message : String(error),
+      isConflict: (error as { status?: number }).status === 409,
     }),
   }),
 }))
@@ -100,6 +101,17 @@ describe("RoleAddOrUpdateForm", () => {
     await u().type(screen.getByLabelText(/description/i), "Viewer role")
     await u().click(screen.getByRole("button", { name: /create role/i }))
     await waitFor(() => expect(showErrorMock).toHaveBeenCalledWith(err))
+  })
+
+  it("puts a 409 duplicate name on the Name field (UIX-224)", async () => {
+    const err = Object.assign(new Error("viewer role already exist"), { status: 409 })
+    createMutateAsync.mockRejectedValueOnce(err)
+    renderWithProviders(<RoleAddOrUpdateForm />)
+    await u().type(screen.getByLabelText(/name/i), "viewer")
+    await u().click(screen.getByRole("button", { name: /create role/i }))
+    expect(await screen.findByText("viewer role already exist")).toBeInTheDocument()
+    expect(screen.getByLabelText(/name/i)).toHaveAttribute("aria-invalid", "true")
+    expect(showErrorMock).toHaveBeenCalledWith(err)
   })
 
   it("shows validation errors for blank required fields", async () => {

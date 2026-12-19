@@ -5,6 +5,8 @@ export interface ParsedError {
   message: string
   fieldErrors?: Record<string, string>
   isValidationError: boolean
+  /** The server answered 409: a value the person typed already exists (UIX-224). */
+  isConflict?: boolean
 }
 
 /** A message keyword, the field it belongs to, and optional replacement copy. */
@@ -15,7 +17,9 @@ export type ServerErrorHint<T extends FieldValues> = readonly [keyword: string, 
  * Structured validation `details` go through `fieldMap` (backend key → form
  * field). When none of them lands, the first hint whose keyword appears in the
  * message (lower-cased) takes it, so a bare "name already exists" still marks
- * the field. Order hints most specific first. Returns whether a field was set;
+ * the field. Order hints most specific first. A 409 that names no field (the
+ * message carries the typed value, not the field name) goes to `conflictField`
+ * when the form has one. Returns whether a field was set;
  * the caller still shows the toast for anything the form cannot place.
  */
 export function applyServerErrors<T extends FieldValues>(
@@ -23,6 +27,7 @@ export function applyServerErrors<T extends FieldValues>(
   setError: UseFormSetError<T>,
   fieldMap: Partial<Record<string, Path<T>>>,
   hints: readonly ServerErrorHint<T>[] = [],
+  conflictField?: Path<T>,
 ): boolean {
   let mapped = false
   for (const [key, message] of Object.entries(parsed.fieldErrors ?? {})) {
@@ -36,7 +41,11 @@ export function applyServerErrors<T extends FieldValues>(
   if (mapped) return true
   const lower = parsed.message.toLowerCase()
   const hit = hints.find(([keyword]) => lower.includes(keyword.toLowerCase()))
-  if (!hit) return false
+  if (!hit) {
+    if (!parsed.isConflict || !conflictField) return false
+    setError(conflictField, { type: "server", message: parsed.message }, { shouldFocus: true })
+    return true
+  }
   setError(hit[1], { type: "server", message: hit[2] ?? parsed.message }, { shouldFocus: true })
   return true
 }

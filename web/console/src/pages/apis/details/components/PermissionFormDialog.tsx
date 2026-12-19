@@ -12,7 +12,7 @@ import {
   DialogTitle,
   Button,
 } from "@maintainerd/maintainerd-ui"
-import { FormInputField, FormTextareaField, FormSelectField, type SelectOption } from "@/components/form"
+import { FormInputField, FormTextareaField, FormSelectField, applyServerErrors, hintsFromFieldMap, type SelectOption } from "@/components/form"
 import { permissionSchema, type PermissionFormData } from "@/lib/validations"
 import { useCreatePermission, useUpdatePermission } from "@/hooks/usePermissions"
 import { useToast } from "@/hooks/useToast"
@@ -26,6 +26,8 @@ interface PermissionFormDialogProps {
   onSuccess?: () => void
 }
 
+const PERMISSION_FIELDS = ["name", "description", "status"] as const
+
 export function PermissionFormDialog({
   open,
   onOpenChange,
@@ -38,7 +40,7 @@ export function PermissionFormDialog({
     { value: "active", label: t("apis.permissionDialog.statusActive") },
     { value: "inactive", label: t("apis.permissionDialog.statusInactive") },
   ]
-  const { showSuccess, showError } = useToast()
+  const { showSuccess, showError, parseError } = useToast()
   const isEditing = !!permission
   const createPermissionMutation = useCreatePermission()
   const updatePermissionMutation = useUpdatePermission()
@@ -48,6 +50,7 @@ export function PermissionFormDialog({
     handleSubmit,
     control,
     reset,
+    setError,
     formState: { errors, isSubmitting },
   } = useForm<PermissionFormData>({
     resolver: yupResolver(permissionSchema),
@@ -60,8 +63,10 @@ export function PermissionFormDialog({
     reValidateMode: 'onChange',
   })
 
-  // Load existing permission data if editing
+  // Load the permission when editing, and start empty on every open of Add: the
+  // form outlives the closed dialog, so abandoned values would otherwise stay (UIX-238).
   useEffect(() => {
+    if (!open) return
     if (isEditing && permission) {
       reset({
         name: permission.name,
@@ -75,7 +80,7 @@ export function PermissionFormDialog({
         status: "active",
       })
     }
-  }, [isEditing, permission, reset])
+  }, [open, isEditing, permission, reset])
 
   const isLoading = createPermissionMutation.isPending || updatePermissionMutation.isPending || isSubmitting
 
@@ -104,6 +109,8 @@ export function PermissionFormDialog({
       onOpenChange(false)
       onSuccess?.()
     } catch (error) {
+      const fields = Object.fromEntries(PERMISSION_FIELDS.map((field) => [field, field]))
+      applyServerErrors(parseError(error), setError, fields, hintsFromFieldMap(fields), "name")
       showError(error)
     }
   }

@@ -136,7 +136,7 @@ describe("ServiceAddOrUpdateForm", () => {
     renderWithProviders(<ServiceAddOrUpdateForm />)
     const nameInput = screen.getByLabelText(/^service name/i)
     await u().type(nameInput, "Billing_Service!")
-    expect(nameInput).toHaveValue("illingervice")
+    expect(nameInput).toHaveValue("billingservice")
   })
 
   it("shows validation errors for blank required fields on create", async () => {

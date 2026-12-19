@@ -146,7 +146,7 @@ export default function ServiceAddOrUpdateForm() {
         ["version", "version"],
         ["status", "status"],
         ["name", "name"],
-      ])
+      ], "name")
       showError(error)
     }
   }

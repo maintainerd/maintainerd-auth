@@ -189,6 +189,26 @@ describe("ClientAddOrUpdateForm", () => {
     expect(navigateMock).not.toHaveBeenCalled()
   })
 
+  it("puts a 409 duplicate name on the Name field (UIX-224)", async () => {
+    const err = new Error("my-client auth client already exists")
+    createMutateAsync.mockRejectedValueOnce(err)
+    parseErrorMock.mockReturnValueOnce({ message: err.message, isValidationError: false, isConflict: true })
+    renderWithProviders(<ClientAddOrUpdateForm />)
+    await u().type(screen.getByLabelText(/^name/i), "my-client")
+    await u().type(screen.getByLabelText(/^display name/i), "My Client App")
+    await u().type(screen.getByLabelText(/^domain/i), "app.example.com")
+    await u().click(screen.getByRole("button", { name: /create client/i }))
+
+    expect(await screen.findByText("my-client auth client already exists")).toBeInTheDocument()
+    expect(screen.getByLabelText(/^name/i)).toHaveAttribute("aria-invalid", "true")
+  })
+
+  it("keeps capital letters, lower-cased, in the Name field (UIX-223)", async () => {
+    renderWithProviders(<ClientAddOrUpdateForm />)
+    await u().type(screen.getByLabelText(/^name/i), "Qa-App_One")
+    expect(screen.getByLabelText(/^name/i)).toHaveValue("qa-app_one")
+  })
+
   it("keyword-maps unstructured server errors onto a field", async () => {
     const err = new Error("display name is already taken")
     createMutateAsync.mockRejectedValueOnce(err)

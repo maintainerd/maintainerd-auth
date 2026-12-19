@@ -5,7 +5,7 @@
 
 import { useCallback } from "react"
 import { toast } from "react-toastify"
-import { isSilentError } from "@/services/api/errors"
+import { errorKind, isSilentError } from "@/services/api/errors"
 import i18n from "@/i18n"
 import type { ParsedError } from "@maintainerd/auth-platform/form/serverErrors"
 
@@ -14,14 +14,41 @@ export interface UseToastOptions {
   defaultErrorDescription?: string
 }
 
-/** "redirect_uris: must not be blank" → "Redirect uris must not be blank". */
+const capitalise = (key: string) => {
+  const label = key.replace(/[_.]+/g, ' ').trim()
+  return `${label.charAt(0).toUpperCase()}${label.slice(1)}`
+}
+
+/** Every leaf message of a (possibly nested) details object, with the key path that leads to it. */
+export function flattenDetails(details: object, path: string[] = []): { path: string[]; message: string }[] {
+  return Object.entries(details).flatMap(([key, value]) => {
+    const next = [...path, key]
+    if (value && typeof value === 'object') return flattenDetails(value, next)
+    return [{ path: next, message: String(value) }]
+  })
+}
+
+// Array positions are numbered from 1 and shown only when the list has several
+// entries; "Document › Statement 2 › Action: …" points at the entry to fix.
+function describePath(details: object, path: string[]): string {
+  const parts: string[] = []
+  let node: unknown = details
+  for (const key of path) {
+    const siblings = node && typeof node === 'object' ? Object.keys(node).length : 0
+    node = (node as Record<string, unknown> | undefined)?.[key]
+    if (/^\d+$/.test(key)) {
+      if (siblings > 1 && parts.length) parts[parts.length - 1] += ` ${Number(key) + 1}`
+    } else {
+      parts.push(capitalise(key))
+    }
+  }
+  return parts.join(' › ')
+}
+
+/** "redirect_uris: must not be blank" → "Redirect uris must not be blank"; nested details are flattened (UIX-244). */
 export function describeFieldErrors(details: object): string {
-  return Object.entries(details)
-    .map(([field, message]) => {
-      const label = field.replace(/[_.]+/g, ' ').trim()
-      const text = message && typeof message === 'object' ? Object.values(message).join(', ') : String(message)
-      return i18n.t("errors.fieldError", { field: `${label.charAt(0).toUpperCase()}${label.slice(1)}`, message: text })
-    })
+  return flattenDetails(details)
+    .map(({ path, message }) => i18n.t("errors.fieldError", { field: describePath(details, path), message }))
     .join('; ')
 }
 
@@ -135,7 +162,8 @@ export function useToast(options: UseToastOptions = {}) {
     return {
       message,
       fieldErrors,
-      isValidationError
+      isValidationError,
+      isConflict: errorKind(error) === 'conflict',
     }
   }, [defaultErrorDescription])
 

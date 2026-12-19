@@ -94,7 +94,7 @@ export default function RoleAddOrUpdateForm() {
       navigate(backTo)
     } catch (error) {
       const fields = Object.fromEntries(ROLE_FIELDS.map((field) => [field, field]))
-      applyServerErrors(parseError(error), setError, fields, hintsFromFieldMap(fields))
+      applyServerErrors(parseError(error), setError, fields, hintsFromFieldMap(fields), "name")
       showError(error)
     }
   }

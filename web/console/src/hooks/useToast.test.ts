@@ -9,6 +9,19 @@ describe('describeFieldErrors (UIX-004)', () => {
     expect(text).toBe('Display name cannot be blank; Redirect uris must be a valid URL')
     expect(text).not.toMatch(/display_name|redirect_uris/)
   })
+
+  it('flattens nested details to their leaf messages (UIX-244)', () => {
+    const text = describeFieldErrors({
+      document: { statement: { 0: { action: { 0: 'Statement action must be a non-empty name without spaces' } } } },
+    })
+    expect(text).toBe('Document › Statement › Action Statement action must be a non-empty name without spaces')
+    expect(text).not.toContain('[object Object]')
+  })
+
+  it('numbers entries only when a list has several', () => {
+    const text = describeFieldErrors({ document: { statement: { 0: { action: ['a'] }, 1: { resource: { 0: 'b', 1: 'c' } } } } })
+    expect(text).toBe('Document › Statement 1 › Action a; Document › Statement 2 › Resource 1 b; Document › Statement 2 › Resource 2 c')
+  })
 })
 
 vi.mock('react-toastify', () => ({ toast: { error: vi.fn(), success: vi.fn(), info: vi.fn(), warning: vi.fn() } }))

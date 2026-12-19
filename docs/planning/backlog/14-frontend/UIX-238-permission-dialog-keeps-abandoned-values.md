@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | Low |
 | Confidence | Confirmed (reproduced by Playwright, case C-API-91) |
@@ -31,3 +31,7 @@ Reset the form when the dialog opens (`useEffect` on `open`), or give the dialog
 ## Tests to add
 - Console: `PermissionFormDialog.test.tsx` (reopen after typing shows empty fields).
 - Remove the `knownBug('UIX-238', …)` line from C-API-91 in `web/e2e/tests/console/apis/permissions.spec.ts`.
+
+## Fix 2026-12-19
+
+`PermissionFormDialog` resets its form each time it opens.

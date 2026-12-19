@@ -1,5 +1,5 @@
 import { expectAccessible } from '../../../lib/qa/a11y'
-import { expect, knownBug, pageFetch, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
+import { expect, pageFetch, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { expectExactlyOneWrite, expectNoWrite, rapidClick } from '../../../lib/qa/writes'
 import { chooseApi, permissionBox, HEADER_KBD, openDetails, rolePermissionNames, SERVER_ERROR, SERVER_ERROR_TEXT, seedApi } from './roles'
@@ -65,7 +65,6 @@ test.describe('role permissions', () => {
   })
 
   test('C-ROL-63 double click on Add Permissions: one POST', async ({ page, operator }) => {
-    knownBug('UIX-226', 'the Add Permissions, Assign Users and Attach policy dialogs accept a second click while the first request is in flight')
     const [role, api] = [await operator.role([], 'qa-dbladd'), await seedApi(operator, 1)]
     await openDetails(page, role, 'permissions')
     await page.getByRole('button', { name: 'Add Permission' }).click()
@@ -228,7 +227,6 @@ test.describe('role permissions', () => {
   })
 
   test('C-ROL-74 the API picker of the add dialog has an accessible name', async ({ page, operator }) => {
-    knownBug('UIX-227', 'the "Select API" combobox button has no accessible name (axe button-name, critical)')
     const role = await operator.role([], 'qa-pickername')
     await openDetails(page, role, 'permissions')
     await page.getByRole('button', { name: 'Add Permission' }).click()
@@ -248,8 +246,7 @@ test.describe('role permissions', () => {
     const dialog = page.getByRole('dialog', { name: 'Add Permissions to Role' })
     await chooseApi(page, dialog, api)
     await expect(permissionBox(dialog, api.permissions[1].name)).toBeVisible()
-    // The API picker's missing name is its own case, C-ROL-74 (UIX-227).
-    await expectAccessible(page, 'add permissions dialog', { include: '[role="dialog"]', exclude: ['[data-slot="popover-trigger"]'], reason: 'UIX-227' })
+    await expectAccessible(page, 'add permissions dialog', { include: '[role="dialog"]' })
     await expectNoRawTranslationKeys(page, 'add permissions dialog')
     await dialog.getByRole('button', { name: 'Cancel' }).click()
     await page.getByRole('tabpanel', { name: 'Permissions' }).getByRole('button', { name: 'Open menu' }).click()

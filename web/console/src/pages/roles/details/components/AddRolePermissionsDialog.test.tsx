@@ -368,6 +368,21 @@ describe("AddRolePermissionsDialog", () => {
     await waitFor(() => expect(showErrorMock).toHaveBeenCalledWith(err))
   })
 
+  it("names the API picker \"Select API\" (UIX-227)", () => {
+    renderWithProviders(<AddRolePermissionsDialog {...baseProps} />)
+    expect(screen.getByRole("combobox", { name: /select api/i })).toBeInTheDocument()
+  })
+
+  it("sends one request when Add is double-clicked in flight (UIX-226)", async () => {
+    addMutateAsync.mockImplementation(() => new Promise(() => {}))
+    setPermissions([makePermission()])
+    renderWithProviders(<AddRolePermissionsDialog {...baseProps} />)
+    await selectApi()
+    await u().click(permissionCheckbox("orders:read"))
+    await u().dblClick(screen.getByRole("button", { name: /add permissions/i }))
+    expect(addMutateAsync).toHaveBeenCalledTimes(1)
+  })
+
   it("cancel calls onOpenChange(false)", async () => {
     const onOpenChange = vi.fn()
     renderWithProviders(<AddRolePermissionsDialog {...baseProps} onOpenChange={onOpenChange} />)

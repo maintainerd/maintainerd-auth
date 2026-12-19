@@ -357,6 +357,7 @@
   },
   "form": {
     "uriItemLabel": "{label} {index}",
+    "uriRemoveLabel": "Remove {label} {index}",
     "statusActive": "Active",
     "statusInactive": "Inactive",
     "errors": {

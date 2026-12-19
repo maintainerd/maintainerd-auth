@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest"
-import { fireEvent, screen } from "@testing-library/react"
+import { screen } from "@testing-library/react"
 import { renderWithProviders } from "@/test/utils"
+import { seriousA11yViolations } from "@maintainerd/auth-platform/test/axe"
 import { RoleUsers } from "./RoleUsers"
 
 const { useUsersMock, removeRoleMutateAsync, navigateMock, showSuccessMock, showErrorMock } = vi.hoisted(() => ({
@@ -91,10 +92,21 @@ describe("RoleUsers", () => {
     expect(screen.getByText("jdoe")).toBeInTheDocument()
   })
 
-  it("navigates to user details on card click", () => {
+  // UIX-234: the row is a link plus a sibling menu, never a button holding a button.
+  it("links the user name to the user and nests no interactive control", async () => {
     setData({ data: { rows: [makeUser()], total: 1 } })
-    renderWithProviders(<RoleUsers roleId="r1" />)
-    fireEvent.click(screen.getByText("John Doe"))
-    expect(navigateMock).toHaveBeenCalledWith("/users/u1")
+    const { container } = renderWithProviders(<RoleUsers roleId="r1" />)
+    expect(screen.getByRole("link", { name: "John Doe" })).toHaveAttribute("href", "/users/u1")
+    const row = container.querySelector("[data-md-listing-item]") as HTMLElement
+    expect(row).not.toHaveAttribute("role")
+    expect(row).not.toHaveAttribute("tabindex")
+    expect(await seriousA11yViolations(container)).toEqual([])
+  })
+
+  it("hides Add Users and the row menu from a role:read admin (UIX-233)", () => {
+    setData({ data: { rows: [makeUser()], total: 1 } })
+    renderWithProviders(<RoleUsers roleId="r1" />, { session: { permissions: ["role:read", "user:read"] } })
+    expect(screen.queryByRole("button", { name: /add users/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /open menu/i })).not.toBeInTheDocument()
   })
 })

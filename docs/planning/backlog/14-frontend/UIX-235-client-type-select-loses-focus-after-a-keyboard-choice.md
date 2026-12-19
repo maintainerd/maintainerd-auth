@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | Medium |
 | Confidence | Confirmed (reproduced by Playwright, case C-CLI-25) |
@@ -30,3 +30,7 @@ Remove the `key` props on the client type and status selects (the controlled val
 ## Tests to add
 - Console: a form test with `userEvent.keyboard`.
 - Remove the `knownBug('UIX-235', …)` line from C-CLI-25.
+
+## Fix 2026-12-19
+
+The value-derived `key` props on the client type and status selects are removed.

@@ -10,6 +10,7 @@ import { RowActions, type RowActionItem } from "@/components/data-table"
 import { SystemBadge } from "@/components/badges"
 import { PROVIDER_LABELS, ProviderLogo } from "@/components/provider-config"
 import { useRemoveClientIdentityProvider, useUpdateClientIdentityProvider } from "@/hooks/useClients"
+import { useCan } from "@/hooks/useAccess"
 import { useToast } from "@/hooks/useToast"
 import type { ClientResponse, ClientIdentityProviderConnection } from "@/services/api/clients/types"
 import { ConnectProviderDialog } from "./ConnectProviderDialog"
@@ -24,6 +25,10 @@ export function ClientIdentityProviders({ client }: ClientIdentityProvidersProps
   const { t } = useTranslation()
   const { clientId } = useParams<{ clientId: string }>()
   const navigate = useNavigate()
+  // Only what the caller's role can do is offered; the server refuses the rest (UIX-233).
+  const canConnect = useCan("client:identity_provider:create")
+  const canEdit = useCan("client:identity_provider:update")
+  const canDisconnect = useCan("client:identity_provider:delete")
   const { showSuccess, showError } = useToast()
   const removeConnectionMutation = useRemoveClientIdentityProvider()
   const updateConnectionMutation = useUpdateClientIdentityProvider()
@@ -71,10 +76,12 @@ export function ClientIdentityProviders({ client }: ClientIdentityProvidersProps
       description={t("clients.identityProviders.description")}
       icon={Building2}
       action={
-        <Button onClick={() => setConnectDialogOpen(true)} size="sm">
-          <Link2 className="mr-2 size-4" />
-          {t("clients.identityProviders.connect")}
-        </Button>
+        canConnect ? (
+          <Button onClick={() => setConnectDialogOpen(true)} size="sm">
+            <Link2 className="mr-2 size-4" />
+            {t("clients.identityProviders.connect")}
+          </Button>
+        ) : undefined
       }
     >
       <div className="space-y-4">
@@ -94,15 +101,19 @@ export function ClientIdentityProviders({ client }: ClientIdentityProvidersProps
                 icon: Eye,
                 onSelect: () => navigate(`/providers/identity/${provider.identity_provider_id}`),
               },
-              {
-                key: "edit",
-                label: editingId === connection.client_identity_provider_id ? t("clients.identityProviders.done") : t("clients.identityProviders.editConnection"),
-                icon: editingId === connection.client_identity_provider_id ? Check : Settings,
-                onSelect: () => toggleEdit(connection.client_identity_provider_id),
-              },
+              ...(canEdit
+                ? [
+                    {
+                      key: "edit",
+                      label: editingId === connection.client_identity_provider_id ? t("clients.identityProviders.done") : t("clients.identityProviders.editConnection"),
+                      icon: editingId === connection.client_identity_provider_id ? Check : Settings,
+                      onSelect: () => toggleEdit(connection.client_identity_provider_id),
+                    } satisfies RowActionItem,
+                  ]
+                : []),
             ]
 
-            if (!provider.is_system) {
+            if (canDisconnect && !provider.is_system) {
               actions.push({
                 key: "disconnect",
                 label: t("clients.identityProviders.disconnect"),
@@ -165,34 +176,38 @@ export function ClientIdentityProviders({ client }: ClientIdentityProvidersProps
                   </div>
                 </div>
 
-                {editingId === connection.client_identity_provider_id && (
+                {canEdit && editingId === connection.client_identity_provider_id && (
                   <div className="mt-3 border-t pt-3 space-y-2">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-medium">{t("common.labels.default")}</span>
+                      <span id={`${connection.client_identity_provider_id}-default`} className="text-xs font-medium">{t("common.labels.default")}</span>
                       <Switch
+                        aria-labelledby={`${connection.client_identity_provider_id}-default`}
                         checked={connection.is_default}
                         onCheckedChange={(v) => updateConnection(connection, { is_default: v })}
                       />
                     </div>
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-medium">{t("clients.configValue.enabled")}</span>
+                      <span id={`${connection.client_identity_provider_id}-enabled`} className="text-xs font-medium">{t("clients.configValue.enabled")}</span>
                       <Switch
+                        aria-labelledby={`${connection.client_identity_provider_id}-enabled`}
                         checked={connection.enabled}
                         onCheckedChange={(v) => updateConnection(connection, { enabled: v })}
                       />
                     </div>
                     {!connection.identity_provider.is_system && (
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-medium" title={t("clients.identityProviders.tokenExchangeHint")}>{t("clients.identityProviders.tokenExchange")}</span>
+                        <span id={`${connection.client_identity_provider_id}-exchange`} className="text-xs font-medium" title={t("clients.identityProviders.tokenExchangeHint")}>{t("clients.identityProviders.tokenExchange")}</span>
                         <Switch
+                          aria-labelledby={`${connection.client_identity_provider_id}-exchange`}
                           checked={!!connection.allow_token_exchange}
                           onCheckedChange={(v) => updateConnection(connection, { allow_token_exchange: v })}
                         />
                       </div>
                     )}
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-medium">{t("clients.identityProviders.displayOrderEdit")}</span>
+                      <span id={`${connection.client_identity_provider_id}-order`} className="text-xs font-medium">{t("clients.identityProviders.displayOrderEdit")}</span>
                       <Input
+                        aria-labelledby={`${connection.client_identity_provider_id}-order`}
                         type="number"
                         className="w-20 h-7 text-xs"
                         defaultValue={connection.display_order}

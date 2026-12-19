@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest"
 import { screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { renderWithProviders } from "@/test/utils"
+import { seriousA11yViolations } from "@maintainerd/auth-platform/test/axe"
 import { ClientRoles } from "./ClientRoles"
 import type { Role } from "@/services/api/roles/types"
 
@@ -106,32 +107,18 @@ describe("ClientRoles", () => {
     expect(screen.queryByText("Default")).not.toBeInTheDocument()
   })
 
-  it("navigates to the role when the row body is clicked", async () => {
-    const u = user()
+  // UIX-234: the row is a link plus a sibling menu, never a button holding a button.
+  it("links the role name to the role and nests no interactive control", async () => {
     useClientRolesMock.mockReturnValue({ data: [makeRole()], isLoading: false, isError: false })
-    renderWithProviders(<ClientRoles clientId="c1" />)
-    await u.click(screen.getByText("Admin"))
-    expect(navigateMock).toHaveBeenCalledWith("/roles/r1")
+    const { container } = renderWithProviders(<ClientRoles clientId="c1" />)
+    expect(screen.getByRole("link", { name: "Admin" })).toHaveAttribute("href", "/roles/r1")
+    const row = container.querySelector("[data-md-listing-item]") as HTMLElement
+    expect(row).not.toHaveAttribute("role")
+    expect(row).not.toHaveAttribute("tabindex")
+    expect(await seriousA11yViolations(container)).toEqual([])
   })
 
-  it("navigates on Enter and Space, but ignores other keys", () => {
-    useClientRolesMock.mockReturnValue({ data: [makeRole()], isLoading: false, isError: false })
-    renderWithProviders(<ClientRoles clientId="c1" />)
-    const row = screen.getByRole("button", { name: /Admin/i })
-
-    row.focus()
-    const evt = (key: string) =>
-      new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })
-    row.dispatchEvent(evt("a"))
-    expect(navigateMock).not.toHaveBeenCalled()
-
-    row.dispatchEvent(evt("Enter"))
-    row.dispatchEvent(evt(" "))
-    expect(navigateMock).toHaveBeenCalledTimes(2)
-    expect(navigateMock).toHaveBeenCalledWith("/roles/r1")
-  })
-
-  it("does not navigate when interacting with the actions menu (guard)", async () => {
+  it("does not navigate when interacting with the actions menu", async () => {
     const u = user()
     useClientRolesMock.mockReturnValue({ data: [makeRole()], isLoading: false, isError: false })
     renderWithProviders(<ClientRoles clientId="c1" />)
@@ -176,5 +163,14 @@ describe("ClientRoles", () => {
     await u.click(within(dialog).getByRole("button", { name: "Remove" }))
 
     await waitFor(() => expect(showErrorMock).toHaveBeenCalledWith(err))
+  })
+
+  it("hides Assign Role and the remove action from a client:read admin (UIX-233)", async () => {
+    useClientRolesMock.mockReturnValue({ data: [makeRole()], isLoading: false, isError: false })
+    renderWithProviders(<ClientRoles clientId="c1" />, { session: { permissions: ["client:read"] } })
+    expect(screen.queryByRole("button", { name: /assign role/i })).not.toBeInTheDocument()
+    await user().click(getMenuButton())
+    expect(await screen.findByRole("menuitem", { name: /view details/i })).toBeInTheDocument()
+    expect(screen.queryByRole("menuitem", { name: /remove/i })).not.toBeInTheDocument()
   })
 })

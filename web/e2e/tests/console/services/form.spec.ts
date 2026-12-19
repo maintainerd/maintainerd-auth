@@ -67,7 +67,6 @@ test.describe('create service', () => {
   })
 
   test('C-SVC-04 a service name typed with capitals keeps every letter', async ({ page }) => {
-    knownBug('UIX-223', 'the slug input drops capital letters instead of lowercasing them')
     const form = new ServiceForm(page)
     await form.openCreate()
     await form.name.fill('Payments')
@@ -136,7 +135,6 @@ test.describe('create service', () => {
   })
 
   test('C-SVC-08 duplicate name: 409 shown on the field, one service remains', async ({ page, operator }) => {
-    knownBug('UIX-224', 'a duplicate-name 409 is shown only as a toast, not on the Service Name field')
     const existing = await seedService(operator)
     const form = new ServiceForm(page)
     await form.openCreate()
@@ -235,7 +233,7 @@ test.describe('create service', () => {
     await form.fill({ name: serviceName(), displayName: 'Then back', version: 'v1' })
     await form.create.click()
     await expect(page).toHaveURL(/\/services(\?|$)/)
-    // Back re-opens the create form (it keeps the submitted values); the browser sends no write.
+    // Back re-opens the create form; the browser sends no write.
     await expectNoWrite(page, CREATE, () => page.goBack(), () => expect(form.create).toBeEnabled())
     await expect(page).toHaveURL(/\/services\/create/)
   })
@@ -319,7 +317,6 @@ test.describe('edit service', () => {
   })
 
   test('C-SVC-23 renaming onto another service\'s name: 409 on the field, the service is unchanged', async ({ page, operator }) => {
-    knownBug('UIX-224', 'a duplicate-name 409 is shown only as a toast, not on the Service Name field')
     const [a, b] = [await seedService(operator), await seedService(operator)]
     const form = new ServiceForm(page)
     await form.openEdit(b.id)

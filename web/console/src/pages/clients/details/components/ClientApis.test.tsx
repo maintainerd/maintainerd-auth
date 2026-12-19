@@ -170,4 +170,13 @@ describe("ClientApis", () => {
 
     await waitFor(() => expect(showErrorMock).toHaveBeenCalledWith(err))
   })
+
+  it("hides Add API and the row menus from a client:read admin (UIX-233)", async () => {
+    useClientApisMock.mockReturnValue({ data: { apis: [makeAssociation()] }, isLoading: false, error: null })
+    renderWithProviders(<ClientApis clientId="c1" />, { session: { permissions: ["client:read"] } })
+    expect(screen.queryByRole("button", { name: /add api/i })).not.toBeInTheDocument()
+    await u().click(screen.getByRole("button", { name: /expand permissions/i }))
+    expect(screen.queryByRole("button", { name: /add permission/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /open menu/i })).not.toBeInTheDocument()
+  })
 })

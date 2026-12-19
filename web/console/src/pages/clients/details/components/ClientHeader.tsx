@@ -16,6 +16,7 @@ import { DetailHeaderCard, StatusBadge, type DetailAttribute } from "@/component
 import { DcrBadge, SystemBadge } from "@/components/badges"
 import { useDeleteClient, useUpdateClientStatus } from "@/hooks/useClients"
 import { useBrandings } from "@/hooks/useBranding"
+import { useCan } from "@/hooks/useAccess"
 import { useToast } from "@/hooks/useToast"
 import { EMPTY_VALUE, formatDateTime } from "@/lib/format"
 import type { ClientResponse, ClientStatus, ClientType } from "@/services/api/clients/types"
@@ -41,6 +42,9 @@ export function ClientHeader({ client, clientId }: ClientHeaderProps) {
   const { showSuccess, showError } = useToast()
   const statusLabel = useStatusLabel()
   const deleteClientMutation = useDeleteClient()
+  // Only what the caller's role can do is offered; the server refuses the rest (UIX-233).
+  const mayUpdate = useCan("client:update")
+  const mayDelete = useCan("client:delete")
   const updateStatusMutation = useUpdateClientStatus()
   const { data: brandings } = useBrandings()
   const [showDeleteDialog, setShowDeleteDialog] = useState(false)
@@ -75,9 +79,9 @@ export function ClientHeader({ client, clientId }: ClientHeaderProps) {
   // Availability mirrors the backend rules: system clients can't change status or
   // be deleted; the default client also can't be deactivated or deleted.
   const isActive = client.status === "active"
-  const canActivate = !client.is_system && !isActive
-  const canDeactivate = !client.is_system && isActive && !client.is_default
-  const canDelete = !client.is_system && !client.is_default
+  const canActivate = mayUpdate && !client.is_system && !isActive
+  const canDeactivate = mayUpdate && !client.is_system && isActive && !client.is_default
+  const canDelete = mayDelete && !client.is_system && !client.is_default
   const hasMenu = canActivate || canDeactivate || canDelete
 
   const attributes: DetailAttribute[] = [
@@ -147,20 +151,22 @@ export function ClientHeader({ client, clientId }: ClientHeaderProps) {
         attributes={attributes}
         actions={
           <>
-            <Button
-              data-md-details-edit-button
-              variant="outline"
-              size="sm"
-              className="h-9 gap-2"
-              onClick={() =>
-                navigate(`/clients/${clientId}/edit`, {
-                  state: { from: `/clients/${clientId}`, backLabel: t("clients.header.backToDetails") },
-                })
-              }
-            >
-              <Edit className="size-4" />
-              {t("clients.header.edit")}
-            </Button>
+            {mayUpdate && (
+              <Button
+                data-md-details-edit-button
+                variant="outline"
+                size="sm"
+                className="h-9 gap-2"
+                onClick={() =>
+                  navigate(`/clients/${clientId}/edit`, {
+                    state: { from: `/clients/${clientId}`, backLabel: t("clients.header.backToDetails") },
+                  })
+                }
+              >
+                <Edit className="size-4" />
+                {t("clients.header.edit")}
+              </Button>
+            )}
             {hasMenu && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>

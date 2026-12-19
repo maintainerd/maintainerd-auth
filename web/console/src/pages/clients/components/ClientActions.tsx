@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next"
 import { Eye, Edit, Trash2, Play, Pause } from "lucide-react"
 import { RowActions, type RowActionItem } from "@/components/data-table"
 import { useUpdateClientStatus, useDeleteClient } from "@/hooks/useClients"
+import { useCan } from "@/hooks/useAccess"
 import { useToast } from "@/hooks/useToast"
 import type { Client, ClientStatus } from "@/services/api/clients/types"
 import { useStatusLabel } from "@/components/badges"
@@ -18,6 +19,9 @@ export function ClientActions({ client }: ClientActionsProps) {
   const statusLabel = useStatusLabel()
   const updateStatusMutation = useUpdateClientStatus()
   const deleteClientMutation = useDeleteClient()
+  // Only what the caller's role can do is offered; the server refuses the rest (UIX-233).
+  const mayUpdate = useCan("client:update")
+  const mayDelete = useCan("client:delete")
 
   const changeStatus = async (status: ClientStatus) => {
     try {
@@ -34,9 +38,9 @@ export function ClientActions({ client }: ClientActionsProps) {
   // Availability mirrors the backend rules: system clients can't change status or
   // be deleted; the default client also can't be deactivated or deleted.
   const isActive = client.status === "active"
-  const canActivate = !client.is_system && !isActive
-  const canDeactivate = !client.is_system && isActive && !client.is_default
-  const canDelete = !client.is_system && !client.is_default
+  const canActivate = mayUpdate && !client.is_system && !isActive
+  const canDeactivate = mayUpdate && !client.is_system && isActive && !client.is_default
+  const canDelete = mayDelete && !client.is_system && !client.is_default
 
   const items: RowActionItem[] = [
     {
@@ -45,12 +49,16 @@ export function ClientActions({ client }: ClientActionsProps) {
       icon: Eye,
       onSelect: () => navigate(`/clients/${client.client_id}`),
     },
-    {
-      key: "edit",
-      label: t("clients.actions.edit"),
-      icon: Edit,
-      onSelect: () => navigate(`/clients/${client.client_id}/edit`),
-    },
+    ...(mayUpdate
+      ? [
+          {
+            key: "edit",
+            label: t("clients.actions.edit"),
+            icon: Edit,
+            onSelect: () => navigate(`/clients/${client.client_id}/edit`),
+          } satisfies RowActionItem,
+        ]
+      : []),
     ...(canActivate
       ? [
           {

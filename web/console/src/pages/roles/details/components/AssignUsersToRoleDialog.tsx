@@ -16,6 +16,7 @@ import {
 } from "@maintainerd/maintainerd-ui"
 import { useUsers } from "@/hooks/useUsers"
 import { useAssignUserRoles } from "@/hooks/useUsers"
+import { useSubmitOnce } from "@/hooks/useSubmitOnce"
 import { useToast } from "@/hooks/useToast"
 
 interface AssignUsersToRoleDialogProps {
@@ -75,8 +76,8 @@ export function AssignUsersToRoleDialog({
     )
   }
 
-  const handleSubmit = async (e?: React.FormEvent) => {
-    e?.preventDefault()
+  // A second click while the request is in flight is ignored (UIX-226).
+  const submit = useSubmitOnce(async () => {
     if (selectedUserIds.length === 0) {
       showError(t("roles.assignUsersDialog.selectRequired"))
       return
@@ -94,6 +95,12 @@ export function AssignUsersToRoleDialog({
     } catch (error) {
       showError(error)
     }
+  })
+
+  // preventDefault stays outside the once-guard: a blocked second submit must not reload the page.
+  const handleSubmit = (e?: React.FormEvent) => {
+    e?.preventDefault()
+    void submit()
   }
 
   const isLoadingMutation = assignRolesMutation.isPending

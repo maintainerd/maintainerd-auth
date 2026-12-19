@@ -12,7 +12,7 @@ import {
   DialogTitle,
   Button,
 } from "@maintainerd/maintainerd-ui"
-import { FormInputField, FormTextareaField, FormSelectField, type SelectOption } from "@/components/form"
+import { FormInputField, FormTextareaField, FormSelectField, applyServerErrors, hintsFromFieldMap, type SelectOption } from "@/components/form"
 import { FormSearchableSelectField, type SearchableSelectOption } from "@/components/inputs"
 import { permissionWithApiSchema, type PermissionWithApiFormData } from "@/lib/validations"
 import { useCreatePermission } from "@/hooks/usePermissions"
@@ -25,6 +25,8 @@ interface PermissionCreateDialogProps {
   onSuccess?: () => void
 }
 
+
+const PERMISSION_FIELDS = ["name", "description", "status"] as const
 
 const EMPTY_VALUES: PermissionWithApiFormData = {
   name: "",
@@ -52,7 +54,7 @@ export function PermissionCreateDialog({
     { value: "active", label: t("permissions.createDialog.statusActive") },
     { value: "inactive", label: t("permissions.createDialog.statusInactive") },
   ]
-  const { showSuccess, showError } = useToast()
+  const { showSuccess, showError, parseError } = useToast()
   const createPermissionMutation = useCreatePermission()
   const [apiSearch, setApiSearch] = useState("")
 
@@ -76,6 +78,7 @@ export function PermissionCreateDialog({
     handleSubmit,
     control,
     reset,
+    setError,
     formState: { errors, isSubmitting },
   } = useForm<PermissionWithApiFormData>({
     resolver: yupResolver(permissionWithApiSchema),
@@ -106,6 +109,8 @@ export function PermissionCreateDialog({
       onOpenChange(false)
       onSuccess?.()
     } catch (error) {
+      const fields = Object.fromEntries(PERMISSION_FIELDS.map((field) => [field, field]))
+      applyServerErrors(parseError(error), setError, { ...fields, api_id: "apiId" }, hintsFromFieldMap(fields), "name")
       showError(error)
     }
   }

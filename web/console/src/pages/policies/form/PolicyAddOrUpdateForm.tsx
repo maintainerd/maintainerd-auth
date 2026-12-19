@@ -28,6 +28,7 @@ import { ConfirmationDialog } from "@/components/dialog"
 import { policySchema, type PolicyFormData } from "@/lib/validations"
 import { usePolicy, useCreatePolicy, useUpdatePolicy } from "@/hooks/usePolicies"
 import { useToast } from "@/hooks/useToast"
+import { flattenDetails } from "@/lib/errorDetails"
 import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard"
 import { StatementField } from "./components"
 
@@ -158,18 +159,31 @@ export default function PolicyAddOrUpdateForm() {
         showSuccess(t("policies.toasts.updated"))
       }
 
+      // A created record leaves nothing behind: Back must not show the form still
+      // filled with what was submitted (UIX-239).
+      if (isCreating) reset()
       navigate(backTo)
     } catch (error) {
       // Route backend errors onto the offending field where we can: structured
       // field errors first, otherwise keyword-match the message. Anything
       // unmapped still shows via the toast.
       // Most specific first, so "description" doesn't land on "name".
-      applyServerErrors(parseError(error), setError, BACKEND_FIELD_MAP, [
+      const parsed = parseError(error)
+      const placed = applyServerErrors(parsed, setError, BACKEND_FIELD_MAP, [
         ["description", "description"],
         ["version", "version"],
         ["status", "status"],
         ["name", "name"],
       ])
+      // A problem the server found in one statement entry goes on that entry (UIX-244).
+      if (!placed && parsed.fieldErrors) {
+        for (const { path, message } of flattenDetails(parsed.fieldErrors)) {
+          const [root, list, index, kind, entry] = path
+          if (root === "document" && list === "statement" && (kind === "action" || kind === "resource") && entry !== undefined) {
+            setError(`document.statement.${Number(index)}.${kind}.${Number(entry)}`, { type: "server", message })
+          }
+        }
+      }
       showError(error)
     }
   }

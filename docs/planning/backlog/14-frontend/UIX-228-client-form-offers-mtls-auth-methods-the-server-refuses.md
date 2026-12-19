@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | Low |
 | Confidence | Confirmed (reproduced by Playwright, case C-CLI-09) |
@@ -30,3 +30,7 @@ Drop the two methods from `CONFIDENTIAL_AUTH_METHODS` until the server supports 
 ## Tests to add
 - Console: a `clientTypeConfig` test that every offered method is in the server's implemented set.
 - Remove the `knownBug('UIX-228', …)` line from case C-CLI-09.
+
+## Fix 2026-12-19
+
+`tls_client_auth` and `self_signed_tls_client_auth` are removed from `CONFIDENTIAL_AUTH_METHODS`; a test checks every offered method is in `CLIENT_AUTH_METHODS`.

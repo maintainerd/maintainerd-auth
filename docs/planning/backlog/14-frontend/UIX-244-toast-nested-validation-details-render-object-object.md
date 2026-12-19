@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | Medium |
 | Confidence | Confirmed (reproduced by Playwright, case C-POL-11 and C-POL-12) |
@@ -31,3 +31,7 @@ Flatten nested details recursively (path → message, e.g. `Statement 1 › Acti
 
 ## Tests to add
 - Console: `useToast.test.tsx` with a nested `details` object. Remove the `knownBug('UIX-244', …)` lines from C-POL-11 and C-POL-12 in `web/e2e/tests/console/policies/create.spec.ts`.
+
+## Fix 2026-12-19
+
+`describeFieldErrors` flattens nested `details` recursively (`Document › Statement 2 › Action: …`), and the policy form puts a nested statement-entry error on the entry it names.

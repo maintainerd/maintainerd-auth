@@ -16,6 +16,7 @@ import {
 } from "@maintainerd/maintainerd-ui"
 import { useRoles } from "@/hooks/useRoles"
 import { useAddClientRole } from "@/hooks/useClients"
+import { useSubmitOnce } from "@/hooks/useSubmitOnce"
 import { useToast } from "@/hooks/useToast"
 
 interface AssignClientRolesDialogProps {
@@ -76,8 +77,8 @@ export function AssignClientRolesDialog({
     }
   }
 
-  const handleSubmit = async (e?: FormEvent) => {
-    e?.preventDefault()
+  // A second click while the request is in flight is ignored (UIX-226).
+  const submit = useSubmitOnce(async () => {
     if (selectedRoles.length === 0) {
       showError(t("clients.assignRoles.selectAtLeastOne"))
       return
@@ -93,6 +94,12 @@ export function AssignClientRolesDialog({
     } catch (error) {
       showError(error)
     }
+  })
+
+  // preventDefault stays outside the once-guard: a blocked second submit must not reload the page.
+  const handleSubmit = (e?: FormEvent) => {
+    e?.preventDefault()
+    void submit()
   }
 
   const isLoading = addRoleMutation.isPending

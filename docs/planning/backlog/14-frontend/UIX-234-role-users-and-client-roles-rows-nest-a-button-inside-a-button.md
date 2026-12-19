@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | Medium |
 | Confidence | Confirmed (reproduced by Playwright, cases C-ROL-91 and C-CLI-151; axe `nested-interactive`) |
@@ -30,3 +30,7 @@ Apply the UIX-220 fix: a link for the row's main action and a sibling button for
 ## Tests to add
 - Console: `RoleUsers` and `ClientRoles` tests with axe.
 - Remove the `knownBug('UIX-234', …)` lines from C-ROL-91 and C-CLI-151.
+
+## Fix 2026-12-19
+
+`RoleUsers` and `ClientRoles` rows follow the UIX-220 pattern: a stretched name link and a sibling menu.

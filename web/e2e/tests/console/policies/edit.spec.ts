@@ -225,7 +225,6 @@ test.describe('edit policy', () => {
   })
 
   test('C-POL-53 axe scan and raw-key check: the edit form, the discard dialog', async ({ page, operator }) => {
-    knownBug('UIX-241', 'the statement Effect select and the entry remove buttons have no accessible name')
     const created = await seedPolicy(operator)
     const form = new PolicyForm(page)
     await form.openEdit(created.id)

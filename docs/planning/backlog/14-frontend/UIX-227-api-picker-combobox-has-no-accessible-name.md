@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | Medium |
 | Confidence | Confirmed (reproduced by Playwright, case C-ROL-74; axe `button-name`, critical) |
@@ -31,3 +31,7 @@ Give the trigger `aria-labelledby` pointing at the label (or `id` + `htmlFor`) a
 ## Tests to add
 - Console: a role-and-name query in the dialog tests.
 - Remove the `knownBug('UIX-227', …)` line from case C-ROL-74 and the `exclude` in cases C-ROL-73 and C-CLI-132.
+
+## Fix 2026-12-19
+
+The API picker trigger takes `aria-labelledby` pointing at its label in both dialogs.

@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | Medium |
 | Confidence | Confirmed (reproduced by Playwright, case C-CLI-155) |
@@ -30,3 +30,7 @@ Use `<Label htmlFor>` with ids (or `aria-labelledby`) for all four controls.
 ## Tests to add
 - Console: query the switches by role and name in the connection editor test.
 - Remove the `knownBug('UIX-230', …)` line from case C-CLI-155.
+
+## Fix 2026-12-19
+
+The three switches and the display-order input of the connection editor take `aria-labelledby` pointing at their visible labels.

@@ -69,7 +69,6 @@ test.describe('create api', () => {
   })
 
   test('C-API-05 the API name field keeps lowercase letters, digits and hyphens', async ({ page }) => {
-    knownBug('UIX-223', 'slug inputs drop capital letters instead of lower-casing them')
     const form = new ApiForm(page)
     await form.openCreate()
     await form.name.pressSequentially('Billing_API v2')
@@ -157,7 +156,6 @@ test.describe('create api', () => {
   })
 
   test('C-API-11 duplicate name: refused on the field, still one API', async ({ page, operator }) => {
-    knownBug('UIX-224', 'a duplicate-name 409 is shown only as a toast, not on the field')
     const existing = await seedApi(operator)
     const form = new ApiForm(page)
     await form.openCreate()
@@ -170,7 +168,6 @@ test.describe('create api', () => {
   })
 
   test('C-API-12 duplicate identifier: refused on the Identifier field (identifiers are unique across tenants)', async ({ page, operator }) => {
-    knownBug('UIX-224', 'a duplicate 409 is shown only as a toast, not on the field')
     const existing = await seedApi(operator, { identifier: `https://api.example.com/${hex(8)}` })
     const form = new ApiForm(page)
     await form.openCreate()
@@ -315,7 +312,6 @@ test.describe('create api', () => {
   })
 
   test('C-API-22 Back after a successful create shows an empty create form', async ({ page, operator }) => {
-    knownBug('UIX-239', 'browser Back after a create shows the form still filled with the submitted values')
     const service = await seedService(operator)
     const form = new ApiForm(page)
     await form.openCreate()

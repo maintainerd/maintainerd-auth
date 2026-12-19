@@ -92,7 +92,6 @@ test.describe('permissions listing', () => {
   })
 
   test('C-PRM-25 keyboard only: Tab from search reaches New Permission; Enter opens the dialog and Escape closes it, returning focus', async ({ page }) => {
-    knownBug('UIX-236', 'closing the Add Permission dialog leaves focus on the body, not on New Permission')
     await page.goto('/permissions')
     const search = page.getByRole('textbox', { name: /Search permissions/ })
     await search.focus()

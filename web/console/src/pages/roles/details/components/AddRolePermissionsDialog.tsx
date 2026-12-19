@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useId, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { Search, Plus } from "lucide-react"
 import {
@@ -27,6 +27,7 @@ import { useApis } from "@/hooks/useApis"
 import { useDebouncedSearch } from "@/hooks/useDebouncedSearch"
 import { usePermissions } from "@/hooks/usePermissions"
 import { useAddRolePermissions } from "@/hooks/useRoles"
+import { useSubmitOnce } from "@/hooks/useSubmitOnce"
 import { useToast } from "@/hooks/useToast"
 import type { Api } from "@/services/api/api/types"
 
@@ -97,8 +98,8 @@ export function AddRolePermissionsDialog({
     setApiSearchOpen(false)
   }
 
-  const handleSubmit = async (e?: React.FormEvent) => {
-    e?.preventDefault()
+  // A second click while the request is in flight is ignored (UIX-226).
+  const submit = useSubmitOnce(async () => {
     if (selectedPermissions.length === 0) {
       showError(t("roles.addPermissionsDialog.selectRequired"))
       return
@@ -117,6 +118,14 @@ export function AddRolePermissionsDialog({
     } catch (error) {
       showError(error)
     }
+  })
+
+  const apiLabelId = useId()
+
+  // preventDefault stays outside the once-guard: a blocked second submit must not reload the page.
+  const handleSubmit = (e?: React.FormEvent) => {
+    e?.preventDefault()
+    void submit()
   }
 
   const isLoading = addRolePermissionsMutation.isPending
@@ -139,7 +148,7 @@ export function AddRolePermissionsDialog({
         <div className="space-y-6 py-4">
           {/* API Selection */}
           <div className="space-y-2">
-            <Label>
+            <Label id={apiLabelId}>
               {t("roles.addPermissionsDialog.selectApiLabel")} <span className="text-destructive">*</span>
             </Label>
             <Popover open={apiSearchOpen} onOpenChange={setApiSearchOpen}>
@@ -147,6 +156,7 @@ export function AddRolePermissionsDialog({
                 <Button
                   variant="outline"
                   role="combobox"
+                  aria-labelledby={apiLabelId}
                   aria-expanded={apiSearchOpen}
                   className="w-full justify-between"
                   disabled={isLoading}

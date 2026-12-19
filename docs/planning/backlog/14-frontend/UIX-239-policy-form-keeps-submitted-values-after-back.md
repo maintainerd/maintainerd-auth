@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | Low |
 | Confidence | Confirmed (reproduced by Playwright, case C-POL-14) |
@@ -30,3 +30,7 @@ Reset the form on a successful create (before `navigate`), or key the form so it
 
 ## Tests to add
 - Console: `PolicyAddOrUpdateForm.test.tsx`. Remove the `knownBug('UIX-239', …)` line from C-POL-14 in `create.spec.ts`.
+
+## Fix 2026-12-19
+
+The policy, service and API create forms `reset()` after a successful create, before navigating.

@@ -1,5 +1,5 @@
 import { expectAccessible } from '../../../lib/qa/a11y'
-import { expect, knownBug, signInToConsole, test, toast, uniqueName } from '../../../lib/qa/fixtures'
+import { expect, signInToConsole, test, toast, uniqueName } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { expectExactlyOneWrite, expectNoWrite, rapidClick } from '../../../lib/qa/writes'
 import { HEADER_KBD, RoleForm, SERVER_ERROR, SERVER_ERROR_TEXT } from './roles'
@@ -50,7 +50,6 @@ test.describe('create role', () => {
   })
 
   test('C-ROL-03 the name field only lets slug characters in; what it keeps is lowercase', async ({ page }) => {
-    knownBug('UIX-223', 'FormSlugField strips capital letters before lower-casing, so typing "read:Users" gives "read:sers"')
     const form = new RoleForm(page)
     await form.openCreate()
     // Whitespace and symbols are dropped as you type; a role named by what the
@@ -126,7 +125,6 @@ test.describe('create role', () => {
   })
 
   test('C-ROL-07 duplicate name: refused on the field, nothing created', async ({ page, operator }) => {
-    knownBug('UIX-224', 'a duplicate role name is answered 409 but shown only as a toast: the Name field carries no error')
     const existing = await operator.role([], 'qa-dup')
     const form = new RoleForm(page)
     await form.openCreate()
@@ -316,7 +314,6 @@ test.describe('edit role', () => {
   })
 
   test('C-ROL-24 renaming onto another role\'s name: 409 on the field, role unchanged', async ({ page, operator }) => {
-    knownBug('UIX-224', 'a duplicate role name is answered 409 but shown only as a toast: the Name field carries no error')
     const [role, other] = [await operator.role([], 'qa-own'), await operator.role([], 'qa-taken')]
     const form = new RoleForm(page)
     await form.openEdit(role.id)

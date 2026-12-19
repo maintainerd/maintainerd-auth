@@ -130,13 +130,15 @@ describe("ServiceAddOrUpdateForm", () => {
     )
     expect(showSuccessMock).toHaveBeenCalledWith("Service created successfully")
     expect(navigateMock).toHaveBeenCalledWith("/services")
+    // Back must not show the form filled with what was submitted (UIX-239).
+    expect(screen.getByLabelText(/^service name/i)).toHaveValue("")
   })
 
   it("sanitizes the service name as a slug while typing", async () => {
     renderWithProviders(<ServiceAddOrUpdateForm />)
     const nameInput = screen.getByLabelText(/^service name/i)
     await u().type(nameInput, "Billing_Service!")
-    expect(nameInput).toHaveValue("illingervice")
+    expect(nameInput).toHaveValue("billingservice")
   })
 
   it("shows validation errors for blank required fields on create", async () => {

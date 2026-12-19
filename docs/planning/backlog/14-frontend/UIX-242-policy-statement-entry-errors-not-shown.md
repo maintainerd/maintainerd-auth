@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | Medium |
 | Confidence | Confirmed (reproduced by Playwright, case C-POL-03) |
@@ -30,3 +30,7 @@ Render the entry error next to the entry (`statementErrors?.action?.[i]?.message
 
 ## Tests to add
 - Console: `StatementField` test with an entry error. Remove the `knownBug('UIX-242', …)` line from case C-POL-03 in `web/e2e/tests/console/policies/create.spec.ts`.
+
+## Fix 2026-12-19
+
+`StatementField` renders each entry error (`statement[i].action[j]`) under its list and marks that input `aria-invalid`; the list-level message is kept.

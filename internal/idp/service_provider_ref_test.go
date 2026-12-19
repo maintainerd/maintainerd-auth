@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
@@ -92,6 +93,97 @@ func TestIdentityProviderService_ProviderLabel(t *testing.T) {
 			require.ErrorIs(t, err, tc.err)
 			assert.Equal(t, tc.wantUUID, u)
 			assert.Equal(t, tc.wantName, name)
+		})
+	}
+}
+
+// A client links only to a provider of its own tenant; another tenant's
+// provider answers like a miss, and the read never loads the secret columns.
+func TestIdentityProviderService_ProviderInTenant(t *testing.T) {
+	cases := []struct {
+		name     string
+		found    *IdentityProvider
+		err      error
+		wantID   int64
+		wantName string
+	}{
+		{"own tenant", &IdentityProvider{IdentityProviderID: 5, TenantID: 9, Name: "google"}, nil, 5, "google"},
+		{"other tenant", &IdentityProvider{IdentityProviderID: 6, TenantID: 10, Name: "other"}, nil, 0, ""},
+		{"miss", nil, nil, 0, ""},
+		{"read error", nil, assert.AnError, 0, ""},
+	}
+	providerUUID := uuid.New()
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			repo := &mockIdentityProviderRepo{findByUUIDSafeFn: func(id any, preloads ...string) (*IdentityProvider, error) {
+				assert.Equal(t, providerUUID, id)
+				assert.Empty(t, preloads)
+				return tc.found, tc.err
+			}}
+			id, name, err := (&identityProviderService{idpRepo: repo}).ProviderInTenant(context.Background(), providerUUID, 9)
+			require.ErrorIs(t, err, tc.err)
+			assert.Equal(t, tc.wantID, id)
+			assert.Equal(t, tc.wantName, name)
+		})
+	}
+}
+
+// A new client without a requested provider connects to the tenant's active
+// built-in maintainerd provider; an inactive one, or an external provider
+// marked system, is not used.
+func TestIdentityProviderService_BuiltInProviderID(t *testing.T) {
+	builtIn := func(provider, status string) *IdentityProvider {
+		return &IdentityProvider{IdentityProviderID: 5, Provider: provider, Status: status, IsSystem: true}
+	}
+	cases := []struct {
+		name   string
+		found  *IdentityProvider
+		err    error
+		wantID int64
+	}{
+		{"active built-in", builtIn(shared.IDPProviderMaintainerd, shared.StatusActive), nil, 5},
+		{"inactive built-in", builtIn(shared.IDPProviderMaintainerd, shared.StatusInactive), nil, 0},
+		{"system provider of another kind", builtIn("google", shared.StatusActive), nil, 0},
+		{"none", nil, nil, 0},
+		{"read error", nil, assert.AnError, 0},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			repo := &mockIdentityProviderRepo{findSystemByTenantIDFn: func(tenantID int64) (*IdentityProvider, error) {
+				assert.Equal(t, int64(9), tenantID)
+				return tc.found, tc.err
+			}}
+			id, err := (&identityProviderService{idpRepo: repo}).BuiltInProviderID(context.Background(), 9)
+			require.ErrorIs(t, err, tc.err)
+			assert.Equal(t, tc.wantID, id)
+		})
+	}
+}
+
+func TestIdentityProviderService_ProviderIsSystem(t *testing.T) {
+	cases := []struct {
+		name               string
+		found              *IdentityProvider
+		err                error
+		wantSystem, wantOK bool
+	}{
+		{"built-in", &IdentityProvider{TenantID: 9, IsSystem: true}, nil, true, true},
+		{"external", &IdentityProvider{TenantID: 9}, nil, false, true},
+		{"other tenant", &IdentityProvider{TenantID: 10, IsSystem: true}, nil, false, false},
+		{"miss", nil, nil, false, false},
+		{"read error", nil, assert.AnError, false, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			repo := &mockIdentityProviderRepo{findByIDFn: func(id any, preloads ...string) (*IdentityProvider, error) {
+				assert.Equal(t, int64(5), id)
+				assert.Empty(t, preloads)
+				return tc.found, tc.err
+			}}
+			isSystem, found, err := (&identityProviderService{idpRepo: repo}).ProviderIsSystem(context.Background(), 9, 5)
+			require.ErrorIs(t, err, tc.err)
+			assert.Equal(t, tc.wantSystem, isSystem)
+			assert.Equal(t, tc.wantOK, found)
 		})
 	}
 }

@@ -25,7 +25,7 @@ func TestClientService_RotateSecret(t *testing.T) {
 				return nil, errors.New("db error")
 			},
 		}
-		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
+		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderReader{},
 			&mockPermissionReader{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleReader{},
 			&mockAPIReader{}, actorReader(tenantID), nil, nil)
 		_, err := svc.RotateSecret(context.Background(), cUUID, tenantID, actorUUID, 0)
@@ -42,7 +42,7 @@ func TestClientService_RotateSecret(t *testing.T) {
 				return nil, nil
 			},
 		}
-		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
+		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderReader{},
 			&mockPermissionReader{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleReader{},
 			&mockAPIReader{}, actorReader(tenantID), nil, nil)
 		_, err := svc.RotateSecret(context.Background(), cUUID, tenantID, actorUUID, 0)
@@ -62,7 +62,7 @@ func TestClientService_RotateSecret(t *testing.T) {
 				return nil, errors.New("save err")
 			},
 		}
-		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
+		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderReader{},
 			&mockPermissionReader{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleReader{},
 			&mockAPIReader{}, actorReader(tenantID), nil, nil)
 		_, err := svc.RotateSecret(context.Background(), cUUID, tenantID, actorUUID, 0)
@@ -78,7 +78,7 @@ func TestClientService_RotateSecret(t *testing.T) {
 				return &Client{ClientID: 1, ClientUUID: cUUID, TenantID: tenantID}, nil
 			},
 		}
-		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
+		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderReader{},
 			&mockPermissionReader{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleReader{},
 			&mockAPIReader{}, &mockActorReader{findActorFn: func(uuid.UUID) (*shared.ActorRef, error) { return actorUser(tenantID), nil }}, nil, nil)
 		secret, err := svc.RotateSecret(context.Background(), cUUID, tenantID, actorUUID, 24)
@@ -95,7 +95,7 @@ func TestClientService_RotateSecret(t *testing.T) {
 				return &Client{ClientID: 1, ClientUUID: cUUID, TenantID: tenantID}, nil
 			},
 		}
-		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
+		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderReader{},
 			&mockPermissionReader{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleReader{},
 			&mockAPIReader{}, &mockActorReader{findActorFn: func(uuid.UUID) (*shared.ActorRef, error) { return actorUser(tenantID), nil }}, nil, nil)
 		secret, err := svc.RotateSecret(context.Background(), cUUID, tenantID, actorUUID, 0)

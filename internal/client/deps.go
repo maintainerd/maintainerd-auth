@@ -136,12 +136,24 @@ type RoleReader interface {
 	RoleIDInTenant(ctx context.Context, roleUUID uuid.UUID, tenantID int64) (int64, error)
 }
 
-type IdentityProviderRepository interface {
-	BaseRepositoryMethods[IdentityProvider]
-	FindByUUID(ctx context.Context, uuid any, preloads ...string) (*IdentityProvider, error)
-	// FindByID resolves a provider from a connection's foreign key so the
-	// built-in-provider guard can fail closed when the relation was not preloaded.
-	FindByID(ctx context.Context, id any, preloads ...string) (*IdentityProvider, error)
+// IdentityProviderReader resolves the identity providers a client connects to;
+// idp.IdentityProviderService serves it (ADR-0005). Another tenant's provider
+// answers like a missing one.
+type IdentityProviderReader interface {
+	// ProviderInTenant returns the provider's id and name, 0 on a miss.
+	ProviderInTenant(ctx context.Context, providerUUID uuid.UUID, tenantID int64) (int64, string, error)
+	// BuiltInProviderID returns the tenant's active built-in provider, 0 when none.
+	BuiltInProviderID(ctx context.Context, tenantID int64) (int64, error)
+	// ProviderIsSystem resolves a connection's provider so the built-in guard
+	// can fail closed when the relation was not preloaded.
+	ProviderIsSystem(ctx context.Context, tenantID, id int64) (isSystem, found bool, err error)
+}
+
+// BrandingReader resolves the theme a client uses; branding.BrandingService
+// serves it (ADR-0005).
+type BrandingReader interface {
+	// BrandingIDInTenant returns 0 when tenantID has no live theme brandingUUID.
+	BrandingIDInTenant(ctx context.Context, brandingUUID uuid.UUID, tenantID int64) (int64, error)
 }
 
 // ActorReader resolves the acting user for the tenant-isolation check;

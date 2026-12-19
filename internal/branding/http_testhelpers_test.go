@@ -151,6 +151,10 @@ func (m *mockBrandingService) SetLogoData(ctx context.Context, brandingUUID uuid
 	return nil
 }
 
+func (m *mockBrandingService) BrandingIDInTenant(context.Context, uuid.UUID, int64) (int64, error) {
+	return 0, nil
+}
+
 // ---------------------------------------------------------------------------
 // Mock: EmailTemplateService
 // ---------------------------------------------------------------------------

@@ -135,6 +135,15 @@ type IdentityProviderService interface {
 	// ProviderLabel returns a provider's uuid and name; uuid.Nil when the id is
 	// unknown or belongs to another tenant.
 	ProviderLabel(ctx context.Context, tenantID, id int64) (uuid.UUID, string, error)
+	// ProviderInTenant returns a live provider's id and name; 0 when tenantID
+	// has no provider providerUUID.
+	ProviderInTenant(ctx context.Context, providerUUID uuid.UUID, tenantID int64) (int64, string, error)
+	// BuiltInProviderID returns the tenant's active built-in maintainerd
+	// provider, 0 when it has none.
+	BuiltInProviderID(ctx context.Context, tenantID int64) (int64, error)
+	// ProviderIsSystem reports whether provider id of tenantID is the built-in
+	// one; found is false when the tenant has no such provider.
+	ProviderIsSystem(ctx context.Context, tenantID, id int64) (isSystem, found bool, err error)
 }
 
 type identityProviderService struct {

@@ -21,6 +21,14 @@ type mockBrandingRepo struct {
 	findSystemFn        func(int64) (*Branding, error)
 	deactivateAllFn     func(int64) error
 	updateByIDFn        func(id, data any) (*Branding, error)
+	findIDByUUIDFn      func(uuid.UUID, int64) (int64, error)
+}
+
+func (m *mockBrandingRepo) FindIDByUUID(_ context.Context, brandingUUID uuid.UUID, tenantID int64) (int64, error) {
+	if m.findIDByUUIDFn != nil {
+		return m.findIDByUUIDFn(brandingUUID, tenantID)
+	}
+	return 0, nil
 }
 
 func (m *mockBrandingRepo) FindByTenantID(_ context.Context, tenantID int64) (*Branding, error) {

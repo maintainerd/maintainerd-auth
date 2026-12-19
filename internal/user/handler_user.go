@@ -30,6 +30,23 @@ func NewUserHandler(userService UserService) *UserHandler {
 	return &UserHandler{userService: userService}
 }
 
+// toUserPageDTO maps one service page to the paginated response.
+func toUserPageDTO(result *UserServiceGetResult) PaginatedResponseDTO[UserResponseDTO] {
+	rows := make([]UserResponseDTO, len(result.Data))
+	for i, r := range result.Data {
+		rows[i] = toUserResponseDTO(r)
+	}
+	return PaginatedResponseDTO[UserResponseDTO]{
+		Rows:            rows,
+		Total:           result.Total,
+		Page:            result.Page,
+		Limit:           result.Limit,
+		TotalPages:      result.TotalPages,
+		TotalIsEstimate: result.TotalIsEstimate,
+		NextCursor:      result.NextCursor,
+	}
+}
+
 // GetUsers retrieves all users for the tenant with pagination and filters.
 //
 // GET /users
@@ -106,30 +123,13 @@ func (h *UserHandler) GetUsers(w http.ResponseWriter, r *http.Request) {
 		Cursor:     q.Get("cursor"),
 	}
 
-	// Fetch users from service layer
 	result, err := h.userService.Get(r.Context(), filter)
 	if err != nil {
 		resp.HandleServiceError(w, r, "Failed to fetch users", err)
 		return
 	}
 
-	// Map service results to DTOs
-	rows := make([]UserResponseDTO, len(result.Data))
-	for i, r := range result.Data {
-		rows[i] = toUserResponseDTO(r)
-	}
-
-	// Build paginated response
-	response := PaginatedResponseDTO[UserResponseDTO]{
-		Rows:            rows,
-		Total:           result.Total,
-		Page:            result.Page,
-		Limit:           result.Limit,
-		TotalPages:      result.TotalPages,
-		TotalIsEstimate: result.TotalIsEstimate,
-		NextCursor:      result.NextCursor,
-	}
-
+	response := toUserPageDTO(result)
 	resp.Success(w, response, "Users fetched successfully")
 }
 

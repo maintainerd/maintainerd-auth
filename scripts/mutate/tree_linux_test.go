@@ -5,6 +5,7 @@ package main
 import (
 	"os/exec"
 	"testing"
+	"time"
 )
 
 // treeRSS sees a running child of the group and stopTree ends it.
@@ -14,8 +15,13 @@ func TestTreeRSSAndStopTree(t *testing.T) {
 	if err := cmd.Start(); err != nil {
 		t.Skip(err)
 	}
-	if treeRSS(cmd) <= 0 {
-		t.Fatal("treeRSS of a running child = 0")
+	// Right after Start the child may not have exec'd yet, so its RSS can read 0.
+	deadline := time.Now().Add(2 * time.Second)
+	for treeRSS(cmd) <= 0 {
+		if time.Now().After(deadline) {
+			t.Fatal("treeRSS of a running child = 0")
+		}
+		time.Sleep(10 * time.Millisecond)
 	}
 	stopTree(cmd)
 	if err := cmd.Wait(); err == nil {

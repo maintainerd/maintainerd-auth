@@ -4,6 +4,7 @@ import { Eye, Edit, Trash2, Eraser } from "lucide-react"
 import { RowActions, type RowActionItem } from "@/components/data-table"
 import { useUpdateUserStatus, useDeleteUser, useCreateErasureRequest } from "@/hooks/useUsers"
 import { useToast } from "@/hooks/useToast"
+import { useAuth } from "@/hooks/useAuth"
 import { useUserAccess } from "@/hooks/useAccess"
 import { useStatusLabel } from "@/components/badges"
 import { STATUS_ACTIONS } from "./userStatusActions"
@@ -22,6 +23,8 @@ export function UserActions({ user }: UserActionsProps) {
   const erasureRequestMutation = useCreateErasureRequest()
   const { canUpdate, canDelete } = useUserAccess(user.user_id)
   const statusLabel = useStatusLabel()
+  // The server refuses self-deletion (IDP-037); say so instead of offering it.
+  const isSelf = useAuth().account?.user_id === user.user_id
 
   const changeStatus = async (status: UserStatus) => {
     try {
@@ -109,6 +112,7 @@ export function UserActions({ user }: UserActionsProps) {
       icon: Trash2,
       destructive: true,
       separatorBefore: true,
+      disabledHint: isSelf ? t("users.actions.deleteSelfHint") : undefined,
       onSelect: async () => {
         try {
           await deleteUserMutation.mutateAsync(user.user_id)

@@ -14,6 +14,7 @@ import (
 
 	"github.com/maintainerd/maintainerd-auth/internal/authevent"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
+	"github.com/maintainerd/maintainerd-auth/internal/user"
 )
 
 // explainAnalyze runs sql under EXPLAIN (ANALYZE, FORMAT JSON) and returns its plan.
@@ -79,4 +80,44 @@ func TestAuthEventList_CountStopsAtTheCap(t *testing.T) {
 		}
 	}
 	assert.True(t, counted, "the list counts its total")
+}
+
+// TestUserList_FirstPageIsBounded (DAT-026): the default first page of a tenant
+// (no search, newest first), its capped count and the keyset page after it stay
+// inside the tenant. The planned tenant's users have the higher ids and the
+// older created_at, as for a tenant that signed up before another one grew. The
+// old plans walked the other tenant's users in id order (the count's merge) or
+// newest first (the page): 160,002 and 86,485 rows here, and 1,010,002 and
+// 1,000,052 at 1.1M users, where the first page cost about 1.1 s.
+func TestUserList_FirstPageIsBounded(t *testing.T) {
+	other := seedBigTenant(t, 150000)
+	tenant := seedBigTenant(t, 100000)
+	require.NoError(t, env.DB.Exec(`UPDATE users SET created_at = created_at - interval '1 day' WHERE tenant_id = ?`, tenant).Error)
+	require.NoError(t, env.DB.Exec(`ANALYZE users`).Error)
+
+	rec := &sqlRecorder{}
+	repo := user.NewUserRepository(env.DB.Session(&gorm.Session{Logger: rec}))
+	res, err := repo.FindPaginated(context.Background(), user.UserRepositoryGetFilter{TenantID: &tenant, Page: 1, Limit: 50})
+	require.NoError(t, err)
+	require.Len(t, res.Data, 50)
+	assert.True(t, res.TotalIsEstimate)
+	require.NotEmpty(t, res.Cursor)
+	for _, u := range res.Data {
+		require.NotEqual(t, other, u.TenantID, "another tenant's user listed")
+	}
+	// The keyset page after it, as deep pages use.
+	_, err = repo.FindPaginated(context.Background(), user.UserRepositoryGetFilter{TenantID: &tenant, Cursor: res.Cursor, Limit: 50})
+	require.NoError(t, err)
+
+	planned := 0
+	for _, sql := range rec.sql {
+		if !strings.HasPrefix(sql, "SELECT") || !strings.Contains(sql, `FROM "users"`) {
+			continue
+		}
+		planned++
+		plan := explainAnalyze(t, sql)
+		assert.Empty(t, seqScans(plan), "seq scan in: %s", sql)
+		assert.LessOrEqual(t, rowsRead(plan), float64(database.CountCap+1+50), "walks past the tenant: %s", sql)
+	}
+	assert.Equal(t, 4, planned, "the capped count and the page, then both again after the cursor")
 }

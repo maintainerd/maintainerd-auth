@@ -219,11 +219,12 @@ func (s *authEventService) FindPaginated(ctx context.Context, filter AuthEventRe
 
 	span.SetStatus(codes.Ok, "")
 	return &PaginationResult[AuthEventServiceDataResult]{
-		Data:       mapped,
-		Total:      result.Total,
-		Page:       result.Page,
-		Limit:      result.Limit,
-		TotalPages: result.TotalPages,
+		Data:            mapped,
+		Total:           result.Total,
+		Page:            result.Page,
+		Limit:           result.Limit,
+		TotalPages:      result.TotalPages,
+		TotalIsEstimate: result.TotalIsEstimate,
 	}, nil
 }
 

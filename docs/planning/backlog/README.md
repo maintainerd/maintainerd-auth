@@ -166,7 +166,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [02-oauth-oidc-flows](02-oauth-oidc-flows/README.md) | 2 | 7 | 15 | 10 | 34 | 33/34 | 6 |
 | [03-authn-mfa-sessions](03-authn-mfa-sessions/README.md) | 1 | 5 | 12 | 3 | 21 | 21/21 | 1 |
 | [04-tenancy-clients-setup](04-tenancy-clients-setup/README.md) | 0 | 5 | 13 | 10 | 28 | 26/28 | 0 |
-| [05-iam-pdp-grpc-federation](05-iam-pdp-grpc-federation/README.md) | 1 | 9 | 18 | 7 | 35 | 33/35 | 0 |
+| [05-iam-pdp-grpc-federation](05-iam-pdp-grpc-federation/README.md) | 1 | 9 | 20 | 11 | 41 | 33/41 | 0 |
 | [06-idp-users-privacy](06-idp-users-privacy/README.md) | 1 | 5 | 16 | 7 | 29 | 29/29 | 8 |
 | [07-platform-infra](07-platform-infra/README.md) | 0 | 3 | 19 | 16 | 38 | 36/38 | 2 |
 | [08-ecosystem-sdk-integration](08-ecosystem-sdk-integration/README.md) | 0 | 7 | 20 | 8 | 35 | 23/35 | 5 |
@@ -175,8 +175,8 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [11-testing](11-testing/README.md) | 10 | 8 | 10 | 2 | 30 | 23/30 | 0 |
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 5 | 7 | 7/7 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 12 | 7 | 22 | 22/22 | 0 |
-| [14-frontend](14-frontend/README.md) | 0 | 7 | 47 | 21 | 75 | 61/75 | 0 |
-| **Total** | **16** | **81** | **211** | **109** | **417** | **354/417** | **27** |
+| [14-frontend](14-frontend/README.md) | 0 | 7 | 53 | 24 | 84 | 61/84 | 0 |
+| **Total** | **16** | **81** | **219** | **116** | **432** | **354/432** | **27** |
 
 ### All tickets (most severe first)
 
@@ -365,6 +365,8 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [IAM-032](05-iam-pdp-grpc-federation/IAM-032-iam-change-events-incomplete-and-not-subscribable-by-core.md) | 05-iam-pdp-grpc-federation | 🟡 Medium | Missing feature | Core cannot subscribe to IAM change events over its contract, and attaching or detaching a role policy emits no event at all | Confirmed |
 | ✅ Done | [IAM-033](05-iam-pdp-grpc-federation/IAM-033-core-cannot-suspend-a-tenant-for-billing.md) | 05-iam-pdp-grpc-federation | 🟡 Medium | Feature | Core cannot suspend or reactivate a tenant for billing; every `SetTenantStatus` needs a human operator with step-up | Confirmed |
 | ⬜ Todo | [IAM-035](05-iam-pdp-grpc-federation/IAM-035-inactive-role-can-still-be-assigned-to-users.md) | 05-iam-pdp-grpc-federation | 🟡 Medium | Bug | A deactivated role can still be assigned to users, although the console says it cannot | Confirmed |
+| ⬜ Todo | [IAM-037](05-iam-pdp-grpc-federation/IAM-037-policy-document-accepts-empty-action-and-resource-strings.md) | 05-iam-pdp-grpc-federation | 🟡 Medium | Bug | The server stores a policy statement whose action or resource is an empty string | Confirmed |
+| ⬜ Todo | [IAM-039](05-iam-pdp-grpc-federation/IAM-039-policy-whitespace-version-returns-500.md) | 05-iam-pdp-grpc-federation | 🟡 Medium | Bug | A whitespace-only policy version passes validation and the API answers 500 | Confirmed |
 | ✅ Done | [IDP-010](06-idp-users-privacy/IDP-010-saml-email-domain-allowlist-is-dead-code.md) | 06-idp-users-privacy | 🟡 Medium | Bug | SAML "email-domain allow-list" never takes effect — every SAML-asserted email is stored and asserted as verified, for any domain | Confirmed |
 | ✅ Done | [IDP-011](06-idp-users-privacy/IDP-011-federation-endpoints-skip-tenant-gates.md) | 06-idp-users-privacy | 🟡 Medium | Security | Token-minting federation endpoints are mounted outside every pre-auth tenant gate (suspended tenant, maintenance window, IP allow-list) and the credential rate limit | Confirmed |
 | ✅ Done | [IDP-012](06-idp-users-privacy/IDP-012-federated-logins-claim-mfa-and-skip-mfa-policy.md) | 06-idp-users-privacy | 🟡 Medium | Security | Direct federation credentials are stamped `amr=["mfa"]` for single-factor upstream logins, and no federated path applies the tenant's MFA policy | Confirmed |
@@ -515,6 +517,12 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ⬜ Todo | [UIX-232](14-frontend/UIX-232-client-search-requires-the-term-in-name-and-display-name.md) | 14-frontend | 🟡 Medium | Bug | The clients search finds a client only when both its name and its display name contain the term | Confirmed |
 | ⬜ Todo | [UIX-234](14-frontend/UIX-234-role-users-and-client-roles-rows-nest-a-button-inside-a-button.md) | 14-frontend | 🟡 Medium | Bug | The Users tab of a role and the Roles tab of a client nest the "Open menu" button inside a role=button row | Confirmed |
 | ⬜ Todo | [UIX-235](14-frontend/UIX-235-client-type-select-loses-focus-after-a-keyboard-choice.md) | 14-frontend | 🟡 Medium | Bug | Choosing a client type with the keyboard drops focus to the page body | Confirmed |
+| ⬜ Todo | [UIX-237](14-frontend/UIX-237-multi-field-listing-search-requires-every-field-to-match.md) | 14-frontend | 🟡 Medium | Bug | A listing search that maps to several fields finds a row only when the term is in all of them | Confirmed |
+| ⬜ Todo | [UIX-240](14-frontend/UIX-240-policy-history-tab-hides-the-change-reason.md) | 14-frontend | 🟡 Medium | Bug | The policy History tab never shows the change reason the edit form collects | Confirmed |
+| ⬜ Todo | [UIX-241](14-frontend/UIX-241-policy-statement-effect-select-and-remove-buttons-have-no-name.md) | 14-frontend | 🟡 Medium | Bug | The policy editor's Effect select and its resource/action remove buttons have no accessible name | Confirmed |
+| ⬜ Todo | [UIX-242](14-frontend/UIX-242-policy-statement-entry-errors-not-shown.md) | 14-frontend | 🟡 Medium | Bug | An empty resource or action entry in the policy editor is counted in the error summary but shows no message | Confirmed |
+| ⬜ Todo | [UIX-243](14-frontend/UIX-243-searchable-select-loses-the-selected-label.md) | 14-frontend | 🟡 Medium | Bug | A server-searched select shows its placeholder again after the pick, though the value is set | Confirmed |
+| ⬜ Todo | [UIX-244](14-frontend/UIX-244-toast-nested-validation-details-render-object-object.md) | 14-frontend | 🟡 Medium | Bug | A nested server validation error is toasted as "Validation failed: Document [object Object]" | Confirmed |
 | 🟨 Partial | [ARC-018](10-architecture-consistency/ARC-018-dead-code-and-suppressed-unused-warnings.md) | 10-architecture-consistency | ⚪ Low | Tech debt | Dead code — 75 unreachable functions (excluding build-tagged webui) and 9 `lint:ignore U1000` suppressions, including an unwired OIDC back-channel logout sender | Confirmed |
 | 🟨 Partial | [ARC-019](10-architecture-consistency/ARC-019-file-role-naming-and-test-layout-drift.md) | 10-architecture-consistency | ⚪ Low | Consistency | File-role, naming and test-layout conventions drift package by package | Confirmed |
 | 🟨 Partial | [ARC-020](10-architecture-consistency/ARC-020-config-reads-and-magic-strings-deep-in-domain-code.md) | 10-architecture-consistency | ⚪ Low | Consistency | Configuration is read from globals and env deep inside domain code, and magic strings stand in for constants | Confirmed |
@@ -548,6 +556,10 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [IAM-027](05-iam-pdp-grpc-federation/IAM-027-webhook-endpoint-redirect-not-step-up-gated.md) | 05-iam-pdp-grpc-federation | ⚪ Low | Security | Creating a webhook endpoint or changing its URL/subscriptions is not step-up gated, while comparable client edits are | Likely |
 | ✅ Done | [IAM-031](05-iam-pdp-grpc-federation/IAM-031-policy-bundle-not-served-on-runtime-only-grpc.md) | 05-iam-pdp-grpc-federation | ⚪ Low | Bug | GetMyPolicyBundle is registered only when the control plane is on, so a runtime-only gRPC instance offers the PDP but not the bundle for local evaluation | Confirmed |
 | ✅ Done | [IAM-034](05-iam-pdp-grpc-federation/IAM-034-authorize-decodes-the-whole-policy-set-on-every-call.md) | 05-iam-pdp-grpc-federation | ⚪ Low | Performance | Each Authorize call fetches and JSON-decodes the whole cached policy set from Redis (~5 ms for 1,000 statements) | Likely |
+| ⬜ Todo | [IAM-036](05-iam-pdp-grpc-federation/IAM-036-api-name-rules-not-enforced-by-server.md) | 05-iam-pdp-grpc-federation | ⚪ Low | Bug | The API accepts API names with capitals, spaces and punctuation, and treats "QA-X" and "qa-x" as two APIs | Confirmed |
+| ⬜ Todo | [IAM-038](05-iam-pdp-grpc-federation/IAM-038-policy-name-unique-regardless-of-version.md) | 05-iam-pdp-grpc-federation | ⚪ Low | Bug | A policy name is unique per tenant whatever the version, but the service checks name+version: a duplicate with another version gets a generic 409 no form can place | Confirmed |
+| ⬜ Todo | [IAM-040](05-iam-pdp-grpc-federation/IAM-040-server-length-limits-count-bytes-not-characters.md) | 05-iam-pdp-grpc-federation | ⚪ Low | Bug | Request length limits count bytes, so a description under the limit in characters is refused | Confirmed |
+| ⬜ Todo | [IAM-041](05-iam-pdp-grpc-federation/IAM-041-service-name-rules-not-enforced-by-server.md) | 05-iam-pdp-grpc-federation | ⚪ Low | Bug | The API accepts service names with spaces and capitals, a blank version, and treats "QA-X" and "qa-x" as two services | Confirmed |
 | ✅ Done | [IDP-027](06-idp-users-privacy/IDP-027-saml-single-use-guards-are-not-atomic.md) | 06-idp-users-privacy | ⚪ Low | Bug | SAML single-use guards (RelayState nonce, IdP LogoutRequest ID, exchange code) are check-then-set, so concurrent replays both succeed | Confirmed |
 | ✅ Done | [IDP-028](06-idp-users-privacy/IDP-028-saml-logout-hint-not-bound-to-client-or-tenant.md) | 06-idp-users-privacy | ⚪ Low | Security | SAML SP-initiated logout accepts an `id_token_hint` issued to any client (and any tenant) and then revokes *all* of the subject's sessions | Confirmed |
 | ✅ Done | [IDP-029](06-idp-users-privacy/IDP-029-mode-b-uses-upstream-id-credentials-for-apis.md) | 06-idp-users-privacy | ⚪ Low | Design change | Mode B token federation authorizes API calls with upstream **ID tokens**, requires `aud` = the upstream client id (making "allowed audiences" redundant), skips `azp`, and does JIT + a DB write on every request | Confirmed |
@@ -626,4 +638,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ⬜ Todo | [UIX-226](14-frontend/UIX-226-more-dialogs-accept-a-second-click-in-flight.md) | 14-frontend | ⚪ Low | Bug | The Add Permissions, Assign Users, Attach policy, Add API, Assign Roles and Connect provider dialogs accept a second click while the first request is in flight | Confirmed |
 | ⬜ Todo | [UIX-228](14-frontend/UIX-228-client-form-offers-mtls-auth-methods-the-server-refuses.md) | 14-frontend | ⚪ Low | Bug | The client form offers TLS Client Auth and Self-Signed TLS Client Auth, which the server refuses on save | Confirmed |
 | ⬜ Todo | [UIX-233](14-frontend/UIX-233-role-and-client-menus-offer-actions-the-role-cannot-perform.md) | 14-frontend | ⚪ Low | Bug | Role and client menus, headers and tabs offer actions the caller's role cannot perform | Confirmed |
+| ⬜ Todo | [UIX-236](14-frontend/UIX-236-dialog-close-drops-focus-to-body.md) | 14-frontend | ⚪ Low | Bug | Closing the Add Permission dialog leaves focus on the page body instead of the button that opened it | Confirmed |
+| ⬜ Todo | [UIX-238](14-frontend/UIX-238-permission-dialog-keeps-abandoned-values.md) | 14-frontend | ⚪ Low | Bug | Reopening Add Permission after Cancel shows the name and description typed before | Confirmed |
+| ⬜ Todo | [UIX-239](14-frontend/UIX-239-policy-form-keeps-submitted-values-after-back.md) | 14-frontend | ⚪ Low | Bug | Browser Back after a successful policy create shows the create form still filled with the submitted policy | Confirmed |
 <!-- index:end -->

@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { useNavigate } from "react-router-dom"
+import { Link, useNavigate } from "react-router-dom"
 import { useTranslation } from "react-i18next"
 import { Badge, Button, ListSkeleton } from "@maintainerd/maintainerd-ui"
 import { Shield, Calendar, Plus, Trash2, Eye } from "lucide-react"
@@ -110,22 +110,10 @@ export function ClientRoles({ clientId }: ClientRolesProps) {
               {paginatedRoles.map((role) => (
                 <div
                   key={role.role_id}
-                  role="button"
-                  tabIndex={0}
-                  onClick={(e) => {
-                    const target = e.target as HTMLElement
-                    if (!e.currentTarget.contains(target) || target.closest("button, a")) return
-                    navigate(`/roles/${role.role_id}`)
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.target !== e.currentTarget) return
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault()
-                      navigate(`/roles/${role.role_id}`)
-                    }
-                  }}
+                  // The name link covers the whole row (stretched link), so the row is
+                  // one link and the menu is a sibling control, never nested (UIX-234).
                   data-md-listing-item
-                  className="flex cursor-pointer items-start justify-between gap-3 rounded-lg border p-4 transition-colors hover:bg-accent/50"
+                  className="relative flex items-start justify-between gap-3 rounded-lg border p-4 transition-colors hover:bg-accent/50"
                 >
                   <div className="flex items-start gap-3">
                     <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
@@ -133,7 +121,12 @@ export function ClientRoles({ clientId }: ClientRolesProps) {
                     </div>
                       <div className="space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <p className="text-sm font-medium">{role.name}</p>
+                          <Link
+                            to={`/roles/${role.role_id}`}
+                            className="text-sm font-medium after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:rounded-lg focus-visible:after:ring-2 focus-visible:after:ring-ring"
+                          >
+                            {role.name}
+                          </Link>
                           {role.status && <StatusBadge status={role.status} />}
                           {role.is_system && (
                             <Badge variant="secondary" className="text-xs">
@@ -153,7 +146,9 @@ export function ClientRoles({ clientId }: ClientRolesProps) {
                         </div>
                       </div>
                   </div>
-                  <RowActions items={roleActions(role)} />
+                  <div className="relative z-10">
+                    <RowActions items={roleActions(role)} />
+                  </div>
                 </div>
               ))}
             </div>

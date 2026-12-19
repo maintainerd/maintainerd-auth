@@ -1,0 +1,82 @@
+//go:build integration
+
+package repository_test
+
+import (
+	"context"
+	"encoding/json"
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
+
+	"github.com/maintainerd/maintainerd-auth/internal/authevent"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
+)
+
+// explainAnalyze runs sql under EXPLAIN (ANALYZE, FORMAT JSON) and returns its plan.
+func explainAnalyze(t *testing.T, sql string) map[string]any {
+	t.Helper()
+	var raw string
+	require.NoError(t, env.DB.Raw("EXPLAIN (ANALYZE, FORMAT JSON) "+sql).Scan(&raw).Error, sql)
+	var plans []map[string]any
+	require.NoError(t, json.Unmarshal([]byte(raw), &plans))
+	return plans[0]["Plan"].(map[string]any)
+}
+
+// rowsRead is the largest number of rows any node of the plan walked over all
+// its loops, the rows its filter dropped included: how much of a table the
+// statement read.
+func rowsRead(node map[string]any) float64 {
+	rows, _ := node["Actual Rows"].(float64)
+	removed, _ := node["Rows Removed by Filter"].(float64)
+	loops, _ := node["Actual Loops"].(float64)
+	most := (rows + removed) * loops
+	subs, _ := node["Plans"].([]any)
+	for _, s := range subs {
+		most = max(most, rowsRead(s.(map[string]any)))
+	}
+	return most
+}
+
+// TestAuthEventList_CountStopsAtTheCap (DAT-025): the auth-event list of a
+// tenant with three times database.CountCap events returns a capped total
+// marked as an estimate, and its count stops near the cap. The exact count it
+// replaced read all 30,000 of them (and every other tenant's in a seq scan) on
+// each call. Other tests' events share the partition, so a scan may filter a
+// few of them: the bound leaves room for that, not for the tenant's 30,000.
+func TestAuthEventList_CountStopsAtTheCap(t *testing.T) {
+	small, large := seedTenant(t), seedTenant(t)
+	for tenant, n := range map[int64]int{small.tenant: 25, large.tenant: 3 * database.CountCap} {
+		require.NoError(t, env.DB.Exec(`INSERT INTO auth_events (tenant_id, ip_address, category, event_type, severity, result)
+			SELECT ?, '10.0.0.1', 'AUTHN', 'authn_login_success', 'INFO', 'success' FROM generate_series(1, ?)`, tenant, n).Error)
+	}
+	require.NoError(t, env.DB.Exec(`ANALYZE auth_events`).Error)
+
+	repo := authevent.NewAuthEventRepository(env.DB)
+	res, err := repo.FindPaginated(context.Background(), authevent.AuthEventRepositoryGetFilter{TenantID: &small.tenant, Page: 1, Limit: 10})
+	require.NoError(t, err)
+	assert.EqualValues(t, 25, res.Total)
+	assert.False(t, res.TotalIsEstimate)
+	assert.Equal(t, 3, res.TotalPages)
+
+	rec := &sqlRecorder{}
+	repo = authevent.NewAuthEventRepository(env.DB.Session(&gorm.Session{Logger: rec}))
+	res, err = repo.FindPaginated(context.Background(), authevent.AuthEventRepositoryGetFilter{TenantID: &large.tenant, Page: 1, Limit: 50})
+	require.NoError(t, err)
+	assert.EqualValues(t, database.CountCap, res.Total)
+	assert.True(t, res.TotalIsEstimate)
+	assert.Equal(t, database.CountCap/50, res.TotalPages)
+	assert.Len(t, res.Data, 50)
+
+	counted := false
+	for _, sql := range rec.sql {
+		if strings.HasPrefix(sql, "SELECT count(*)") {
+			counted = true
+			assert.LessOrEqual(t, rowsRead(explainAnalyze(t, sql)), float64(2*(database.CountCap+1)), "the count walks past the cap: %s", sql)
+		}
+	}
+	assert.True(t, counted, "the list counts its total")
+}

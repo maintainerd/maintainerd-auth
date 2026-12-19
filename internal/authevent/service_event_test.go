@@ -340,6 +340,19 @@ func TestAuthEventService_FindPaginated(t *testing.T) {
 		assert.Equal(t, eventUUID, result.Data[0].AuthEventUUID)
 	})
 
+	t.Run("capped total stays an estimate (DAT-025)", func(t *testing.T) {
+		repo := &mockAuthEventRepo{
+			findPaginatedFn: func(_ AuthEventRepositoryGetFilter) (*PaginationResult[AuthEvent], error) {
+				return &PaginationResult[AuthEvent]{Total: 10000, Page: 1, Limit: 10, TotalPages: 1000, TotalIsEstimate: true}, nil
+			},
+		}
+		tid := int64(1)
+		result, err := NewAuthEventService(repo).FindPaginated(context.Background(), AuthEventRepositoryGetFilter{TenantID: &tid})
+		require.NoError(t, err)
+		assert.True(t, result.TotalIsEstimate)
+		assert.Equal(t, int64(10000), result.Total)
+	})
+
 	t.Run("repo error", func(t *testing.T) {
 		repo := &mockAuthEventRepo{
 			findPaginatedFn: func(_ AuthEventRepositoryGetFilter) (*PaginationResult[AuthEvent], error) {

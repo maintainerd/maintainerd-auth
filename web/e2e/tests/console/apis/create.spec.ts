@@ -138,7 +138,6 @@ test.describe('create api', () => {
   })
 
   test('C-API-09 the server enforces the slug rule on the API name (lowercase letters, digits, hyphens)', async ({ operator }) => {
-    knownBug('IAM-036', 'POST /apis accepts names with capitals, spaces and punctuation that the console form forbids')
     const service = await seedService(operator)
     const res = await operator.raw('POST', '/api/v1/apis', { name: `QA Bad Name!${hex(4)}`, display_name: 'QA bad name', description: '', status: 'active', service_id: service.id })
     expect(res.status()).toBe(400)
@@ -298,7 +297,6 @@ test.describe('create api', () => {
   })
 
   test('C-API-21 a 50 character display name and 200 character description of multi-byte letters pass the form and the server', async ({ page, operator }) => {
-    knownBug('IAM-040', 'the server counts bytes, so 200 accented characters are refused although the form allows them')
     const service = await seedService(operator)
     const form = new ApiForm(page)
     await form.openCreate()

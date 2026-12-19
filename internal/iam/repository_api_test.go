@@ -181,3 +181,14 @@ func TestAPIRepository(t *testing.T) {
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 }
+
+// IAM-036: the duplicate-name lookup ignores case.
+func TestAPIRepository_FindByName_CaseInsensitive(t *testing.T) {
+	db, mock := newMockGormDB(t)
+	mock.ExpectQuery(`LOWER\(name\) = LOWER\(\$1\)`).WithArgs("QA-API-X", sqlmock.AnyArg(), sqlmock.AnyArg()).
+		WillReturnError(gorm.ErrRecordNotFound)
+	got, err := NewAPIRepository(db).FindByName(context.Background(), "QA-API-X", int64(1))
+	require.NoError(t, err)
+	assert.Nil(t, got)
+	assert.NoError(t, mock.ExpectationsWereMet())
+}

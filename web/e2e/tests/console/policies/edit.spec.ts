@@ -128,7 +128,6 @@ test.describe('edit policy', () => {
   })
 
   test('C-POL-46 renaming onto another policy\'s name is refused on the Name field; the policy is unchanged', async ({ page, operator }) => {
-    knownBug('IAM-038', 'the unique index answers a generic 409 that no field can show when the other policy has another version')
     const [a, b] = [await seedPolicy(operator), await seedPolicy(operator)]
     const form = new PolicyForm(page)
     await form.openEdit(a.id)

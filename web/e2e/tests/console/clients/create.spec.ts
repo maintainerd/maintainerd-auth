@@ -293,7 +293,6 @@ test.describe('create client', () => {
   })
 
   test('C-CLI-15 the server refuses a client name outside the lowercase slug the form allows', async ({ operator }) => {
-    knownBug('TEN-027', 'the API accepts client names with capitals, spaces and symbols; only the console enforces ^[a-z0-9_-]+$')
     const config = { grant_types: ['authorization_code'], response_types: ['code'], token_endpoint_auth_method: 'none' }
     for (const name of ['Has Space!', 'UPPER-CASE', 'dots.and/slashes']) {
       const res = await operator.raw('POST', '/api/v1/clients', { name: `${name}-${randomBytes(2).toString('hex').slice(0, 4)}`, display_name: 'Crafted name client', client_type: 'spa', status: 'active', config })
@@ -323,7 +322,6 @@ test.describe('create client', () => {
   })
 
   test('C-CLI-135 a name differing only by case is the same client: the server refuses it', async ({ operator }) => {
-    knownBug('TEN-027', 'the API accepts client names with capitals and treats "QA-X" and "qa-x" as two clients; only the console enforces ^[a-z0-9_-]+$')
     const existing = await seedClientNamed(operator)
     const config = { grant_types: ['authorization_code'], response_types: ['code'], token_endpoint_auth_method: 'none' }
     const res = await operator.raw('POST', '/api/v1/clients', { name: existing.toUpperCase(), display_name: 'Same name other case', client_type: 'spa', status: 'active', config })

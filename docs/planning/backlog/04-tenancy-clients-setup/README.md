@@ -34,7 +34,7 @@
 | ✅ Done | [TEN-024](TEN-024-http-localhost-redirect-uris-rejected.md) | ⚪ Low | Design change | `http://localhost:<port>/callback` is rejected as a redirect URI; only `127.0.0.1`/`[::1]` are allowed over plain http | Confirmed |
 | ✅ Done | [TEN-025](TEN-025-public-tenant-endpoints-disclose-lifecycle-status.md) | ⚪ Low | Best practice | Unauthenticated tenant lookups return each tenant's lifecycle status, which the tenant-status gate deliberately keeps from anonymous callers | Confirmed |
 | ✅ Done | [TEN-026](TEN-026-setup-redirect-check-uses-string-prefix-for-loopback.md) | ⚪ Low | Security | Setup's redirect URI check treats any string starting with `http://localhost` as loopback | Confirmed |
-| ⬜ Todo | [TEN-027](TEN-027-client-name-rules-are-not-enforced-by-the-server.md) | ⚪ Low | Bug | The API accepts client names with capitals, spaces and symbols and treats "QA-X" and "qa-x" as two clients | Confirmed |
-| ⬜ Todo | [TEN-028](TEN-028-client-display-name-accepts-only-spaces.md) | ⚪ Low | Bug | A client display name of eight spaces passes the console and the server: the client is saved with a blank name | Confirmed |
+| ✅ Done | [TEN-027](TEN-027-client-name-rules-are-not-enforced-by-the-server.md) | ⚪ Low | Bug | The API accepts client names with capitals, spaces and symbols and treats "QA-X" and "qa-x" as two clients | Confirmed |
+| 🟨 Partial | [TEN-028](TEN-028-client-display-name-accepts-only-spaces.md) | ⚪ Low | Bug | A client display name of eight spaces passes the console and the server: the client is saved with a blank name | Confirmed |
 | ✅ Done | [TEN-029](TEN-029-tenant-display-name-over-255-answers-500.md) | ⚪ Low | Bug | A tenant display name over 255 characters is answered 500: the request has no length rule and the column is varchar(255) | Confirmed |
 <!-- index:end -->

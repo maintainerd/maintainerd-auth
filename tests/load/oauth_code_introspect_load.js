@@ -9,7 +9,7 @@
 //     -e USERNAME=<login user> -e PASSWORD=<password> \
 //     -e LOGIN_CLIENT_ID=<the hosted-login client> \
 //     -e M2M_CLIENT_ID=<id> -e M2M_CLIENT_SECRET=<secret> \
-//     -e SCENARIO=smoke|full \
+//     -e SCENARIO=smoke|full|scale \
 //     tests/load/oauth_code_introspect_load.js
 //
 // Case 3 scripts the flow a browser would run: sign in once per VU, then per
@@ -32,6 +32,8 @@ const LOGIN_CLIENT_ID = __ENV.LOGIN_CLIENT_ID || '';
 const M2M_ID = __ENV.M2M_CLIENT_ID || '';
 const M2M_SECRET = __ENV.M2M_CLIENT_SECRET || '';
 const FULL = __ENV.SCENARIO === 'full';
+// SCENARIO=scale (TST-030): the smoke shape at 10x the rate (RATE_MULT).
+const MULT = __ENV.SCENARIO === 'scale' ? Number(__ENV.RATE_MULT || 10) : 1;
 
 const form = { headers: { 'Content-Type': 'application/x-www-form-urlencoded' } };
 
@@ -41,14 +43,14 @@ export const options = {
     // successful exchanges a minute (OAuthTokenRateLimitMiddleware).
     code_pkce: FULL
       ? { executor: 'constant-vus', exec: 'codeFlow', vus: 50, duration: '5m' }
-      : { executor: 'constant-arrival-rate', exec: 'codeFlow', rate: 5, timeUnit: '1s', duration: '1m', preAllocatedVUs: 5 },
+      : { executor: 'constant-arrival-rate', exec: 'codeFlow', rate: 5 * MULT, timeUnit: '1s', duration: '1m', preAllocatedVUs: 5 * MULT },
     readers: {
       executor: 'constant-arrival-rate',
       exec: 'readers',
-      rate: FULL ? 300 : 5,
+      rate: FULL ? 300 : 5 * MULT,
       timeUnit: '1s',
       duration: FULL ? '5m' : '1m',
-      preAllocatedVUs: FULL ? 100 : 10,
+      preAllocatedVUs: FULL ? 100 : 10 * MULT,
     },
   },
   thresholds: {

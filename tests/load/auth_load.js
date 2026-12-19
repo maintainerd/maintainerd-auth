@@ -16,6 +16,11 @@
 // second (6 password checks, each an argon2id/bcrypt hash) so the run measures
 // latency below saturation; a closed loop of 20 VUs only measures the queue.
 //
+// SCENARIO=scale is the TST-030 scale job (tests/load/stack/scale-run.sh): the
+// smoke shape (login at LOGIN_RATE_MULT, default 2: it is bcrypt-bound), plus the admin user search (a rare
+// and a common term, SEARCH_RARE / SEARCH_COMMON) and a deep keyset page
+// (DEEP_CURSOR) against the bulk-seeded database.
+//
 // Thresholds encode the p95 targets from docs/operations/load-testing.md.
 // OAuth token, refresh and metadata scenarios live in oauth_load.js.
 // A failing threshold exits non-zero so this can gate a manual pre-release run.
@@ -30,12 +35,20 @@ const CLIENT_ID = __ENV.CLIENT_ID || '';
 const ADMIN_TOKEN = __ENV.ADMIN_TOKEN || '';
 const TEST_EMAIL = __ENV.TEST_EMAIL || '';
 const TEST_PASSWORD = __ENV.TEST_PASSWORD || '';
-const SMOKE = __ENV.SCENARIO === 'smoke';
+const SCALE = __ENV.SCENARIO === 'scale';
+const SMOKE = __ENV.SCENARIO === 'smoke' || SCALE;
+// Password login is bcrypt-bound: 10x the smoke's 6 checks a second saturates a
+// 4 vCPU runner that also hosts Postgres and k6, which measures the queue. The
+// login scenario therefore takes LOGIN_RATE_MULT (default 2); every other script runs at RATE_MULT.
+const MULT = SCALE ? Number(__ENV.LOGIN_RATE_MULT || 2) : 1;
+const SEARCH_RARE = __ENV.SEARCH_RARE || '';
+const SEARCH_COMMON = __ENV.SEARCH_COMMON || '';
+const DEEP_CURSOR = __ENV.DEEP_CURSOR || '';
 
 export const options = {
   scenarios: {
     steady: SMOKE
-      ? { executor: 'constant-arrival-rate', rate: 3, timeUnit: '1s', duration: '1m', preAllocatedVUs: 20 }
+      ? { executor: 'constant-arrival-rate', rate: 3 * MULT, timeUnit: '1s', duration: '1m', preAllocatedVUs: 20 * MULT }
       : {
         executor: 'ramping-vus',
         startVUs: 0,
@@ -45,8 +58,19 @@ export const options = {
           { duration: '1m', target: 0 },
         ],
       },
+    ...(SCALE ? Object.fromEntries(['search_rare', 'search_common', 'user_deep_page'].map((name) => [name, {
+      executor: 'constant-arrival-rate', exec: 'adminSearch', rate: 2, timeUnit: '1s', duration: '1m',
+      startTime: '1m10s', // after the logins, so a saturated bcrypt pool does not skew the search latency
+      preAllocatedVUs: 5, env: { PROBE: name },
+    }])) : {}),
   },
   thresholds: {
+    ...(SCALE ? {
+      'http_req_duration{name:search_rare}': ['p(95)<300'],
+      'http_req_duration{name:search_common}': ['p(95)<1000'],
+      'http_req_duration{name:user_deep_page}': ['p(95)<300'],
+      'checks{name:search}': ['rate==1'],
+    } : {}),
     // p95 targets at 1M+ rows. Tighten as needed; a breach fails the run.
     'http_req_duration{name:login}': ['p(95)<400'],
     'http_req_duration{name:login_failure}': ['p(95)<400'],
@@ -66,6 +90,22 @@ function authHeaders() {
 export function setup() {
   // A run with nothing configured would pass with zero requests.
   if (!CLIENT_ID || !TEST_EMAIL || !ADMIN_TOKEN) fail('CLIENT_ID, TEST_EMAIL and ADMIN_TOKEN are required');
+  if (SCALE && !(SEARCH_RARE && SEARCH_COMMON && DEEP_CURSOR)) fail('SEARCH_RARE, SEARCH_COMMON and DEEP_CURSOR are required for SCENARIO=scale');
+}
+
+// TST-030: admin search with a rare and a common term, and a keyset page deep
+// in the tenant's users. Each must answer 200 with at least one row.
+export function adminSearch() {
+  const query = {
+    search_rare: `search=${encodeURIComponent(SEARCH_RARE)}&limit=50`,
+    search_common: `search=${encodeURIComponent(SEARCH_COMMON)}&limit=50`,
+    user_deep_page: `cursor=${DEEP_CURSOR}&limit=50`,
+  }[__ENV.PROBE];
+  const res = http.get(`${BASE_PRIVATE}/api/v1/users?${query}`, from({ ...authHeaders(), tags: { name: __ENV.PROBE } }));
+  check(res, {
+    'search 200': (r) => r.status === 200,
+    'search has rows': (r) => r.status === 200 && r.json('data.rows.#') > 0,
+  }, { name: 'search' });
 }
 
 export default function () {

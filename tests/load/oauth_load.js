@@ -5,7 +5,7 @@
 //     -e M2M_CLIENT_ID=<id> -e M2M_CLIENT_SECRET=<secret> \
 //     -e SPA_CLIENT_ID=<public client with refresh_token> \
 //     -e REFRESH_TOKENS=<comma-separated, one per VU, from a seeded login> \
-//     -e SCENARIO=smoke|full \
+//     -e SCENARIO=smoke|full|scale \
 //     tests/load/oauth_load.js
 //
 // Checks are strict: every client_credentials response must be 200 with a
@@ -23,6 +23,9 @@ const M2M_SECRET = __ENV.M2M_CLIENT_SECRET || '';
 const SPA_ID = __ENV.SPA_CLIENT_ID || '';
 const REFRESH_TOKENS = (__ENV.REFRESH_TOKENS || '').split(',').filter((t) => t !== '');
 const FULL = __ENV.SCENARIO === 'full';
+// SCENARIO=scale (TST-030): the smoke shape at 10x the rate (RATE_MULT), with
+// one refresh chain per 10x VU: seed.py's REFRESH_VUS must equal 5 * RATE_MULT.
+const MULT = __ENV.SCENARIO === 'scale' ? Number(__ENV.RATE_MULT || 10) : 1;
 
 const form = { headers: { 'Content-Type': 'application/x-www-form-urlencoded' } };
 
@@ -44,18 +47,18 @@ export const options = {
     client_credentials: {
       executor: 'constant-arrival-rate',
       exec: 'clientCredentials',
-      rate: FULL ? 500 : 5,
+      rate: FULL ? 500 : 5 * MULT,
       timeUnit: '1s',
       duration: FULL ? '5m' : '1m',
-      preAllocatedVUs: FULL ? 200 : 20,
+      preAllocatedVUs: FULL ? 200 : 20 * MULT,
     },
     metadata: {
       executor: 'constant-arrival-rate',
       exec: 'metadata',
-      rate: FULL ? 2000 : 50,
+      rate: FULL ? 2000 : 50 * MULT,
       timeUnit: '1s',
       duration: FULL ? '2m' : '30s',
-      preAllocatedVUs: FULL ? 200 : 10,
+      preAllocatedVUs: FULL ? 200 : 10 * MULT,
     },
     rate_limit: {
       executor: 'per-vu-iterations',

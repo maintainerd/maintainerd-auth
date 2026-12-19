@@ -121,7 +121,6 @@ func projectionModels() []any {
 		&federation.Client{},
 		&federation.WorkloadIdentityFederation{},
 		&iam.API{},
-		&iam.Client{},
 		&iam.Permission{},
 		&iam.Policy{},
 		&iam.PolicyVersionHistory{},

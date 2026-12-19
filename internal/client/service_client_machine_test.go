@@ -16,7 +16,7 @@ import (
 
 func newMachineClientService(clientRepo ClientRepository, permRepo ClientPermissionRepository, roleRepo ClientRoleRepository) ClientService {
 	return newTestClientService(nil, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderRepo{},
-		&mockPermissionRepo{}, permRepo, &mockClientAPIRepo{}, roleRepo, &mockRoleRepo{}, &mockAPIRepo{}, &mockActorReader{}, nil, nil)
+		&mockPermissionReader{}, permRepo, &mockClientAPIRepo{}, roleRepo, &mockRoleReader{}, &mockAPIReader{}, &mockActorReader{}, nil, nil)
 }
 
 func TestClientService_ResolvePermissions(t *testing.T) {

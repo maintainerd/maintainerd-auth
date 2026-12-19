@@ -62,6 +62,8 @@ type APIService interface {
 	Update(ctx context.Context, apiUUID uuid.UUID, tenantID int64, name string, displayName string, description string, status string, serviceUUID string, includePermissionsInToken *bool) (*APIServiceDataResult, error)
 	SetStatusByUUID(ctx context.Context, apiUUID uuid.UUID, tenantID int64, status string) (*APIServiceDataResult, error)
 	DeleteByUUID(ctx context.Context, apiUUID uuid.UUID, tenantID int64) (*APIServiceDataResult, error)
+	// APIIDInTenant returns the id of tenantID's API apiUUID, or 0 when it has none.
+	APIIDInTenant(ctx context.Context, apiUUID uuid.UUID, tenantID int64) (int64, error)
 }
 
 type apiService struct {

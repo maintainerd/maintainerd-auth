@@ -96,16 +96,19 @@ type IdentityProvider struct {
 
 func (IdentityProvider) TableName() string { return "identity_providers" }
 
-type APIRepository interface {
-	BaseRepositoryMethods[API]
-	FindByUUID(ctx context.Context, uuid any, preloads ...string) (*API, error)
-	FindByUUIDs(ctx context.Context, uuids []string, preloads ...string) ([]API, error)
+// APIReader resolves an API the client is linked to; iam.APIService serves it
+// (ADR-0005).
+type APIReader interface {
+	// APIIDInTenant returns 0, nil when tenantID has no live API apiUUID.
+	APIIDInTenant(ctx context.Context, apiUUID uuid.UUID, tenantID int64) (int64, error)
 }
 
-type PermissionRepository interface {
-	BaseRepositoryMethods[Permission]
-	FindByUUID(ctx context.Context, uuid any, preloads ...string) (*Permission, error)
-	FindByUUIDs(ctx context.Context, uuids []string, preloads ...string) ([]Permission, error)
+// PermissionReader resolves a permission the client is granted;
+// iam.PermissionService serves it (ADR-0005).
+type PermissionReader interface {
+	// PermissionInTenant returns nil, nil when tenantID has no live permission
+	// permissionUUID.
+	PermissionInTenant(ctx context.Context, permissionUUID uuid.UUID, tenantID int64) (*shared.APIPermissionRef, error)
 }
 
 type Role struct {
@@ -126,9 +129,11 @@ type Role struct {
 
 func (Role) TableName() string { return "roles" }
 
-type RoleRepository interface {
-	BaseRepositoryMethods[Role]
-	FindByUUID(ctx context.Context, uuid any, preloads ...string) (*Role, error)
+// RoleReader resolves a role the client is assigned; iam.RoleService serves it
+// (ADR-0005).
+type RoleReader interface {
+	// RoleIDInTenant returns 0, nil when tenantID has no live role roleUUID.
+	RoleIDInTenant(ctx context.Context, roleUUID uuid.UUID, tenantID int64) (int64, error)
 }
 
 type IdentityProviderRepository interface {

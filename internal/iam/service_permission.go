@@ -10,6 +10,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/event"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"gorm.io/gorm"
@@ -59,6 +60,8 @@ type PermissionService interface {
 	// status routes go through SetStatus, which takes the target status explicitly.
 	SetStatus(ctx context.Context, permissionUUID uuid.UUID, tenantID int64, status string) (*PermissionServiceDataResult, error)
 	DeleteByUUID(ctx context.Context, permissionUUID uuid.UUID, tenantID int64) (*PermissionServiceDataResult, error)
+	// PermissionInTenant returns tenantID's permission permissionUUID, or nil.
+	PermissionInTenant(ctx context.Context, permissionUUID uuid.UUID, tenantID int64) (*shared.APIPermissionRef, error)
 }
 
 type permissionService struct {
@@ -66,7 +69,6 @@ type permissionService struct {
 	permissionRepo   PermissionRepository
 	apiRepo          APIRepository
 	roleRepo         RoleRepository
-	clientRepo       ClientRepository
 	authzInvalidator AuthorizationTokenInvalidator
 	eventService     event.EventService
 	audit            *auditlog.Recorder
@@ -79,7 +81,6 @@ type PermissionServiceDeps struct {
 	PermissionRepo   PermissionRepository
 	APIRepo          APIRepository
 	RoleRepo         RoleRepository
-	ClientRepo       ClientRepository
 	EventService     event.EventService
 	AuthzInvalidator AuthorizationTokenInvalidator
 	Audit            *auditlog.Recorder
@@ -99,7 +100,6 @@ func NewPermissionService(d PermissionServiceDeps) (PermissionService, error) {
 		permissionRepo:   d.PermissionRepo,
 		apiRepo:          d.APIRepo,
 		roleRepo:         d.RoleRepo,
-		clientRepo:       d.ClientRepo,
 		authzInvalidator: inv,
 		eventService:     d.EventService,
 		audit:            d.Audit,

@@ -219,7 +219,6 @@ func TestPermissionService_EmitInTransaction(t *testing.T) {
 				},
 			},
 			RoleRepo:     &mockRoleRepo{},
-			ClientRepo:   &mockClientRepo{},
 			EventService: events,
 		})
 	}
@@ -312,7 +311,7 @@ func TestRoleService_EmitInTransaction(t *testing.T) {
 					Actors: &mockActorReader{
 						findActorFn: func(uuid.UUID) (*shared.ActorRef, error) { return roleActorUser(tenantID), nil },
 					},
-					TenantRepo:   &mockTenantRepo{},
+					Tenants:      &mockTenantIDs{},
 					EventService: events,
 				})
 				_, err := svc.DeleteByUUID(context.Background(), roleUUID, tenantID, actorUUID)

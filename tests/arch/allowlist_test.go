@@ -49,7 +49,6 @@ var tableAllowList = []string{
 	"clients in internal/authn",
 	"clients in internal/client",
 	"clients in internal/federation",
-	"clients in internal/iam",
 	"clients in internal/idp",
 	"clients in internal/oauth",
 	"clients in internal/user",

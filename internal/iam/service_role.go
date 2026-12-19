@@ -129,6 +129,8 @@ type RoleService interface {
 	ActiveNonSystemRoles(ctx context.Context, tenantID int64, roleIDs []int64) ([]shared.RoleRef, error)
 	// PermissionNamesByRoleID lists the names of the role's live permissions.
 	PermissionNamesByRoleID(ctx context.Context, roleID int64) ([]string, error)
+	// RoleIDInTenant returns the id of tenantID's role roleUUID, or 0 when it has none.
+	RoleIDInTenant(ctx context.Context, roleUUID uuid.UUID, tenantID int64) (int64, error)
 }
 
 type roleService struct {
@@ -139,7 +141,7 @@ type roleService struct {
 	policyRepo         PolicyRepository
 	rolePolicyRepo     RolePolicyRepository
 	actors             ActorReader
-	tenantRepo         TenantRepository
+	tenants            TenantIDReader
 	authzInvalidator   AuthorizationTokenInvalidator
 	authEventService   authevent.AuthEventService
 	eventService       event.EventService
@@ -158,7 +160,7 @@ type RoleServiceDeps struct {
 	PolicyRepo         PolicyRepository
 	RolePolicyRepo     RolePolicyRepository
 	Actors             ActorReader
-	TenantRepo         TenantRepository
+	Tenants            TenantIDReader
 	AuthEvents         authevent.AuthEventService
 	EventService       event.EventService
 	AuthzInvalidator   AuthorizationTokenInvalidator
@@ -182,7 +184,7 @@ func NewRoleService(d RoleServiceDeps) (RoleService, error) {
 		policyRepo:         d.PolicyRepo,
 		rolePolicyRepo:     d.RolePolicyRepo,
 		actors:             d.Actors,
-		tenantRepo:         d.TenantRepo,
+		tenants:            d.Tenants,
 		authzInvalidator:   inv,
 		authEventService:   authevent.OrNoop(d.AuthEvents),
 		eventService:       d.EventService,
@@ -330,10 +332,11 @@ func (s *roleService) Create(ctx context.Context, name string, description strin
 		}
 
 		// Validate tenant exists
-		targetTenant, err := s.tenantRepo.FindByUUID(txCtx, tenantUUIDParsed)
-		if err != nil || targetTenant == nil {
+		targetTenantID, err := s.tenants.TenantIDByUUID(txCtx, tenantUUIDParsed)
+		if err != nil || targetTenantID == 0 {
 			return apperror.NewNotFound("tenant")
 		}
+		targetTenant := &Tenant{TenantID: targetTenantID}
 
 		// Resolve WHO is creating this role. A human actor is looked up and
 		// checked against the tenant, as always. A service principal has no user

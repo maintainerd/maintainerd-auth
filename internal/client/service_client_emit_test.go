@@ -119,8 +119,8 @@ func TestClientService_EmitsIntegrationEventInTx(t *testing.T) {
 		newSvc := func(t *testing.T, events *mockEventService) (ClientService, sqlmock.Sqlmock) {
 			gormDB, mock := newMockGormDB(t)
 			return newTestClientService(gormDB, tc.clientRepo(), &mockClientURIRepo{}, idpRepo,
-				&mockPermissionRepo{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleRepo{},
-				&mockAPIRepo{}, actorRepo(), nil, events), mock
+				&mockPermissionReader{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleReader{},
+				&mockAPIReader{}, actorRepo(), nil, events), mock
 		}
 
 		t.Run(tc.name+" emits "+tc.eventType+" and commits", func(t *testing.T) {

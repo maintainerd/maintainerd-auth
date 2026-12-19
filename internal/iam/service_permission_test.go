@@ -22,8 +22,8 @@ func newPermission(id int64, name string, tenantID int64) *Permission {
 	}
 }
 
-func newPermissionService(permRepo *mockPermissionRepo, apiRepo *mockAPIRepo, roleRepo *mockRoleRepo, clientRepo *mockClientRepo) PermissionService {
-	return mustNewPermissionService(PermissionServiceDeps{PermissionRepo: permRepo, APIRepo: apiRepo, RoleRepo: roleRepo, ClientRepo: clientRepo})
+func newPermissionService(permRepo *mockPermissionRepo, apiRepo *mockAPIRepo, roleRepo *mockRoleRepo) PermissionService {
+	return mustNewPermissionService(PermissionServiceDeps{PermissionRepo: permRepo, APIRepo: apiRepo, RoleRepo: roleRepo})
 }
 
 // ---------------------------------------------------------------------------
@@ -73,7 +73,7 @@ func TestPermissionService_GetByUUID(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			permRepo := &mockPermissionRepo{}
 			tc.setupRepo(permRepo)
-			svc := newPermissionService(permRepo, &mockAPIRepo{}, &mockRoleRepo{}, &mockClientRepo{})
+			svc := newPermissionService(permRepo, &mockAPIRepo{}, &mockRoleRepo{})
 			result, err := svc.GetByUUID(context.Background(), permUUID, tenantID)
 			if tc.expectError {
 				require.Error(t, err)
@@ -95,7 +95,7 @@ func TestPermissionService_GetByUUID(t *testing.T) {
 func TestPermissionService_Get(t *testing.T) {
 	t.Run("client uuid filter → error", func(t *testing.T) {
 		clientUUID := "some-client-uuid"
-		svc := newPermissionService(&mockPermissionRepo{}, &mockAPIRepo{}, &mockRoleRepo{}, &mockClientRepo{})
+		svc := newPermissionService(&mockPermissionRepo{}, &mockAPIRepo{}, &mockRoleRepo{})
 		_, err := svc.Get(context.Background(), PermissionServiceGetFilter{ClientUUID: &clientUUID})
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "no longer supported")
@@ -106,7 +106,7 @@ func TestPermissionService_Get(t *testing.T) {
 		apiRepo := &mockAPIRepo{
 			findByUUIDFn: func(_ any, _ ...string) (*API, error) { return nil, nil },
 		}
-		svc := newPermissionService(&mockPermissionRepo{}, apiRepo, &mockRoleRepo{}, &mockClientRepo{})
+		svc := newPermissionService(&mockPermissionRepo{}, apiRepo, &mockRoleRepo{})
 		_, err := svc.Get(context.Background(), PermissionServiceGetFilter{APIUUID: &apiUUID})
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "api not found")
@@ -119,7 +119,7 @@ func TestPermissionService_Get(t *testing.T) {
 				return &API{APIID: 42}, nil
 			},
 		}
-		svc := newPermissionService(&mockPermissionRepo{}, apiRepo, &mockRoleRepo{}, &mockClientRepo{})
+		svc := newPermissionService(&mockPermissionRepo{}, apiRepo, &mockRoleRepo{})
 		result, err := svc.Get(context.Background(), PermissionServiceGetFilter{APIUUID: &apiUUID, TenantID: 1, Page: 1, Limit: 10})
 		require.NoError(t, err)
 		assert.NotNil(t, result)
@@ -130,7 +130,7 @@ func TestPermissionService_Get(t *testing.T) {
 		roleRepo := &mockRoleRepo{
 			findByUUIDFn: func(_ any, _ ...string) (*Role, error) { return nil, nil },
 		}
-		svc := newPermissionService(&mockPermissionRepo{}, &mockAPIRepo{}, roleRepo, &mockClientRepo{})
+		svc := newPermissionService(&mockPermissionRepo{}, &mockAPIRepo{}, roleRepo)
 		_, err := svc.Get(context.Background(), PermissionServiceGetFilter{RoleUUID: &roleUUID})
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "role not found")
@@ -143,7 +143,7 @@ func TestPermissionService_Get(t *testing.T) {
 				return &Role{RoleID: 7}, nil
 			},
 		}
-		svc := newPermissionService(&mockPermissionRepo{}, &mockAPIRepo{}, roleRepo, &mockClientRepo{})
+		svc := newPermissionService(&mockPermissionRepo{}, &mockAPIRepo{}, roleRepo)
 		result, err := svc.Get(context.Background(), PermissionServiceGetFilter{RoleUUID: &roleUUID, TenantID: 1, Page: 1, Limit: 10})
 		require.NoError(t, err)
 		assert.NotNil(t, result)
@@ -155,7 +155,7 @@ func TestPermissionService_Get(t *testing.T) {
 				return nil, errors.New("db error")
 			},
 		}
-		svc := newPermissionService(permRepo, &mockAPIRepo{}, &mockRoleRepo{}, &mockClientRepo{})
+		svc := newPermissionService(permRepo, &mockAPIRepo{}, &mockRoleRepo{})
 		_, err := svc.Get(context.Background(), PermissionServiceGetFilter{TenantID: 1, Page: 1, Limit: 10})
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "db error")
@@ -171,7 +171,7 @@ func TestPermissionService_Get(t *testing.T) {
 				}, nil
 			},
 		}
-		svc := newPermissionService(permRepo, &mockAPIRepo{}, &mockRoleRepo{}, &mockClientRepo{})
+		svc := newPermissionService(permRepo, &mockAPIRepo{}, &mockRoleRepo{})
 		result, err := svc.Get(context.Background(), PermissionServiceGetFilter{TenantID: 1, Page: 1, Limit: 10})
 		require.NoError(t, err)
 		assert.Equal(t, int64(1), result.Total)
@@ -179,7 +179,7 @@ func TestPermissionService_Get(t *testing.T) {
 	})
 
 	t.Run("success – empty result", func(t *testing.T) {
-		svc := newPermissionService(&mockPermissionRepo{}, &mockAPIRepo{}, &mockRoleRepo{}, &mockClientRepo{})
+		svc := newPermissionService(&mockPermissionRepo{}, &mockAPIRepo{}, &mockRoleRepo{})
 		result, err := svc.Get(context.Background(), PermissionServiceGetFilter{TenantID: 1, Page: 1, Limit: 10})
 		require.NoError(t, err)
 		assert.NotNil(t, result)
@@ -204,7 +204,7 @@ func TestPermissionService_SetStatus(t *testing.T) {
 				return nil, nil
 			},
 		}
-		svc := mustNewPermissionService(PermissionServiceDeps{DB: db, PermissionRepo: permRepo, APIRepo: &mockAPIRepo{}, RoleRepo: &mockRoleRepo{}, ClientRepo: &mockClientRepo{}})
+		svc := mustNewPermissionService(PermissionServiceDeps{DB: db, PermissionRepo: permRepo, APIRepo: &mockAPIRepo{}, RoleRepo: &mockRoleRepo{}})
 		result, err := svc.SetStatus(context.Background(), permUUID, tenantID, shared.StatusInactive)
 		require.Error(t, err)
 		assert.Nil(t, result)
@@ -220,7 +220,7 @@ func TestPermissionService_SetStatus(t *testing.T) {
 				return nil, errors.New("db err")
 			},
 		}
-		svc := mustNewPermissionService(PermissionServiceDeps{DB: db, PermissionRepo: permRepo, APIRepo: &mockAPIRepo{}, RoleRepo: &mockRoleRepo{}, ClientRepo: &mockClientRepo{}})
+		svc := mustNewPermissionService(PermissionServiceDeps{DB: db, PermissionRepo: permRepo, APIRepo: &mockAPIRepo{}, RoleRepo: &mockRoleRepo{}})
 		_, err := svc.SetStatus(context.Background(), permUUID, tenantID, shared.StatusInactive)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "db err")
@@ -241,7 +241,7 @@ func TestPermissionService_SetStatus(t *testing.T) {
 			},
 		}
 		rec, audit := testAudit(t)
-		svc := mustNewPermissionService(PermissionServiceDeps{Audit: rec, DB: db, PermissionRepo: permRepo, APIRepo: &mockAPIRepo{}, RoleRepo: &mockRoleRepo{}, ClientRepo: &mockClientRepo{}})
+		svc := mustNewPermissionService(PermissionServiceDeps{Audit: rec, DB: db, PermissionRepo: permRepo, APIRepo: &mockAPIRepo{}, RoleRepo: &mockRoleRepo{}})
 		_, err := svc.SetStatus(context.Background(), permUUID, tenantID, shared.StatusInactive)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "save err")
@@ -259,7 +259,7 @@ func TestPermissionService_SetStatus(t *testing.T) {
 			},
 		}
 		rec, audit := testAudit(t)
-		svc := mustNewPermissionService(PermissionServiceDeps{Audit: rec, DB: db, PermissionRepo: permRepo, APIRepo: &mockAPIRepo{}, RoleRepo: &mockRoleRepo{}, ClientRepo: &mockClientRepo{}})
+		svc := mustNewPermissionService(PermissionServiceDeps{Audit: rec, DB: db, PermissionRepo: permRepo, APIRepo: &mockAPIRepo{}, RoleRepo: &mockRoleRepo{}})
 		result, err := svc.SetStatus(context.Background(), permUUID, tenantID, shared.StatusInactive)
 		require.NoError(t, err)
 		assert.NotNil(t, result)
@@ -291,7 +291,7 @@ func TestPermissionService_DeleteByUUID(t *testing.T) {
 				return nil, errors.New("db err")
 			},
 		}
-		svc := newPermissionService(permRepo, &mockAPIRepo{}, &mockRoleRepo{}, &mockClientRepo{})
+		svc := newPermissionService(permRepo, &mockAPIRepo{}, &mockRoleRepo{})
 		_, err := svc.DeleteByUUID(context.Background(), permUUID, tenantID)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "db err")
@@ -303,7 +303,7 @@ func TestPermissionService_DeleteByUUID(t *testing.T) {
 				return nil, nil
 			},
 		}
-		svc := newPermissionService(permRepo, &mockAPIRepo{}, &mockRoleRepo{}, &mockClientRepo{})
+		svc := newPermissionService(permRepo, &mockAPIRepo{}, &mockRoleRepo{})
 		_, err := svc.DeleteByUUID(context.Background(), permUUID, tenantID)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "permission not found")
@@ -317,7 +317,7 @@ func TestPermissionService_DeleteByUUID(t *testing.T) {
 				return p, nil
 			},
 		}
-		svc := newPermissionService(permRepo, &mockAPIRepo{}, &mockRoleRepo{}, &mockClientRepo{})
+		svc := newPermissionService(permRepo, &mockAPIRepo{}, &mockRoleRepo{})
 		_, err := svc.DeleteByUUID(context.Background(), permUUID, tenantID)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "system permission")
@@ -335,7 +335,7 @@ func TestPermissionService_DeleteByUUID(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := mustNewPermissionService(PermissionServiceDeps{DB: db, PermissionRepo: permRepo, APIRepo: &mockAPIRepo{}, RoleRepo: &mockRoleRepo{}, ClientRepo: &mockClientRepo{}})
+		svc := mustNewPermissionService(PermissionServiceDeps{DB: db, PermissionRepo: permRepo, APIRepo: &mockAPIRepo{}, RoleRepo: &mockRoleRepo{}})
 		_, err := svc.DeleteByUUID(context.Background(), permUUID, tenantID)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "delete fail")
@@ -350,7 +350,7 @@ func TestPermissionService_DeleteByUUID(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectCommit()
-		svc := mustNewPermissionService(PermissionServiceDeps{DB: db, PermissionRepo: permRepo, APIRepo: &mockAPIRepo{}, RoleRepo: &mockRoleRepo{}, ClientRepo: &mockClientRepo{}})
+		svc := mustNewPermissionService(PermissionServiceDeps{DB: db, PermissionRepo: permRepo, APIRepo: &mockAPIRepo{}, RoleRepo: &mockRoleRepo{}})
 		result, err := svc.DeleteByUUID(context.Background(), permUUID, tenantID)
 		require.NoError(t, err)
 		assert.NotNil(t, result)
@@ -380,7 +380,7 @@ func TestPermissionService_Create(t *testing.T) {
 				return nil, errors.New("db err")
 			},
 		}
-		svc := mustNewPermissionService(PermissionServiceDeps{DB: db, PermissionRepo: permRepo, APIRepo: apiRepo, RoleRepo: &mockRoleRepo{}, ClientRepo: &mockClientRepo{}})
+		svc := mustNewPermissionService(PermissionServiceDeps{DB: db, PermissionRepo: permRepo, APIRepo: apiRepo, RoleRepo: &mockRoleRepo{}})
 		_, err := svc.Create(context.Background(), tenantID, "read:users", "desc", shared.StatusActive, false, apiUUID.String())
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "db err")
@@ -401,7 +401,7 @@ func TestPermissionService_Create(t *testing.T) {
 				return newPermission(1, "read:users", tenantID), nil
 			},
 		}
-		svc := mustNewPermissionService(PermissionServiceDeps{DB: db, PermissionRepo: permRepo, APIRepo: apiRepo, RoleRepo: &mockRoleRepo{}, ClientRepo: &mockClientRepo{}})
+		svc := mustNewPermissionService(PermissionServiceDeps{DB: db, PermissionRepo: permRepo, APIRepo: apiRepo, RoleRepo: &mockRoleRepo{}})
 		_, err := svc.Create(context.Background(), tenantID, "read:users", "desc", shared.StatusActive, false, apiUUID.String())
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "already exists")
@@ -412,7 +412,7 @@ func TestPermissionService_Create(t *testing.T) {
 		mock.ExpectBegin()
 		mock.ExpectRollback()
 		permRepo := &mockPermissionRepo{}
-		svc := mustNewPermissionService(PermissionServiceDeps{DB: db, PermissionRepo: permRepo, APIRepo: &mockAPIRepo{}, RoleRepo: &mockRoleRepo{}, ClientRepo: &mockClientRepo{}})
+		svc := mustNewPermissionService(PermissionServiceDeps{DB: db, PermissionRepo: permRepo, APIRepo: &mockAPIRepo{}, RoleRepo: &mockRoleRepo{}})
 		_, err := svc.Create(context.Background(), tenantID, "read:users", "desc", shared.StatusActive, false, "not-a-uuid")
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "invalid api uuid")
@@ -427,7 +427,7 @@ func TestPermissionService_Create(t *testing.T) {
 				return nil, errors.New("api db err")
 			},
 		}
-		svc := mustNewPermissionService(PermissionServiceDeps{DB: db, PermissionRepo: &mockPermissionRepo{}, APIRepo: apiRepo, RoleRepo: &mockRoleRepo{}, ClientRepo: &mockClientRepo{}})
+		svc := mustNewPermissionService(PermissionServiceDeps{DB: db, PermissionRepo: &mockPermissionRepo{}, APIRepo: apiRepo, RoleRepo: &mockRoleRepo{}})
 		_, err := svc.Create(context.Background(), tenantID, "read:users", "desc", shared.StatusActive, false, apiUUID.String())
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "api db err")
@@ -442,7 +442,7 @@ func TestPermissionService_Create(t *testing.T) {
 				return nil, nil
 			},
 		}
-		svc := mustNewPermissionService(PermissionServiceDeps{DB: db, PermissionRepo: &mockPermissionRepo{}, APIRepo: apiRepo, RoleRepo: &mockRoleRepo{}, ClientRepo: &mockClientRepo{}})
+		svc := mustNewPermissionService(PermissionServiceDeps{DB: db, PermissionRepo: &mockPermissionRepo{}, APIRepo: apiRepo, RoleRepo: &mockRoleRepo{}})
 		_, err := svc.Create(context.Background(), tenantID, "read:users", "desc", shared.StatusActive, false, apiUUID.String())
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "api not found")
@@ -466,7 +466,7 @@ func TestPermissionService_Create(t *testing.T) {
 				return nil, errors.New("create err")
 			},
 		}
-		svc := mustNewPermissionService(PermissionServiceDeps{DB: db, PermissionRepo: permRepo, APIRepo: apiRepo, RoleRepo: &mockRoleRepo{}, ClientRepo: &mockClientRepo{}})
+		svc := mustNewPermissionService(PermissionServiceDeps{DB: db, PermissionRepo: permRepo, APIRepo: apiRepo, RoleRepo: &mockRoleRepo{}})
 		_, err := svc.Create(context.Background(), tenantID, "read:users", "desc", shared.StatusActive, false, apiUUID.String())
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "create err")
@@ -493,7 +493,7 @@ func TestPermissionService_Create(t *testing.T) {
 				return nil, errors.New("fetch err")
 			},
 		}
-		svc := mustNewPermissionService(PermissionServiceDeps{DB: db, PermissionRepo: permRepo, APIRepo: apiRepo, RoleRepo: &mockRoleRepo{}, ClientRepo: &mockClientRepo{}})
+		svc := mustNewPermissionService(PermissionServiceDeps{DB: db, PermissionRepo: permRepo, APIRepo: apiRepo, RoleRepo: &mockRoleRepo{}})
 		_, err := svc.Create(context.Background(), tenantID, "read:users", "desc", shared.StatusActive, false, apiUUID.String())
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "fetch err")
@@ -522,7 +522,7 @@ func TestPermissionService_Create(t *testing.T) {
 				return p, nil
 			},
 		}
-		svc := mustNewPermissionService(PermissionServiceDeps{DB: db, PermissionRepo: permRepo, APIRepo: apiRepo, RoleRepo: &mockRoleRepo{}, ClientRepo: &mockClientRepo{}})
+		svc := mustNewPermissionService(PermissionServiceDeps{DB: db, PermissionRepo: permRepo, APIRepo: apiRepo, RoleRepo: &mockRoleRepo{}})
 		result, err := svc.Create(context.Background(), tenantID, "read:users", "desc", shared.StatusActive, false, apiUUID.String())
 		require.NoError(t, err)
 		assert.NotNil(t, result)
@@ -552,7 +552,7 @@ func TestPermissionService_Create(t *testing.T) {
 				return p, nil
 			},
 		}
-		svc := mustNewPermissionService(PermissionServiceDeps{DB: db, PermissionRepo: permRepo, APIRepo: apiRepo, RoleRepo: &mockRoleRepo{}, ClientRepo: &mockClientRepo{}})
+		svc := mustNewPermissionService(PermissionServiceDeps{DB: db, PermissionRepo: permRepo, APIRepo: apiRepo, RoleRepo: &mockRoleRepo{}})
 		result, err := svc.Create(context.Background(), tenantID, "users:read:all", "desc", shared.StatusActive, false, apiUUID.String())
 		require.NoError(t, err)
 		assert.Equal(t, "users:read:all", result.Name)
@@ -576,7 +576,7 @@ func TestPermissionService_Update(t *testing.T) {
 				return nil, errors.New("db err")
 			},
 		}
-		svc := mustNewPermissionService(PermissionServiceDeps{DB: db, PermissionRepo: permRepo, APIRepo: &mockAPIRepo{}, RoleRepo: &mockRoleRepo{}, ClientRepo: &mockClientRepo{}})
+		svc := mustNewPermissionService(PermissionServiceDeps{DB: db, PermissionRepo: permRepo, APIRepo: &mockAPIRepo{}, RoleRepo: &mockRoleRepo{}})
 		_, err := svc.Update(context.Background(), permUUID, tenantID, "new-name", "desc", shared.StatusActive)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "db err")
@@ -591,7 +591,7 @@ func TestPermissionService_Update(t *testing.T) {
 				return nil, nil
 			},
 		}
-		svc := mustNewPermissionService(PermissionServiceDeps{DB: db, PermissionRepo: permRepo, APIRepo: &mockAPIRepo{}, RoleRepo: &mockRoleRepo{}, ClientRepo: &mockClientRepo{}})
+		svc := mustNewPermissionService(PermissionServiceDeps{DB: db, PermissionRepo: permRepo, APIRepo: &mockAPIRepo{}, RoleRepo: &mockRoleRepo{}})
 		_, err := svc.Update(context.Background(), permUUID, tenantID, "new-name", "desc", shared.StatusActive)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "permission not found")
@@ -608,7 +608,7 @@ func TestPermissionService_Update(t *testing.T) {
 				return perm, nil
 			},
 		}
-		svc := mustNewPermissionService(PermissionServiceDeps{DB: db, PermissionRepo: permRepo, APIRepo: &mockAPIRepo{}, RoleRepo: &mockRoleRepo{}, ClientRepo: &mockClientRepo{}})
+		svc := mustNewPermissionService(PermissionServiceDeps{DB: db, PermissionRepo: permRepo, APIRepo: &mockAPIRepo{}, RoleRepo: &mockRoleRepo{}})
 		_, err := svc.Update(context.Background(), permUUID, tenantID, "new-name", "desc", shared.StatusActive)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "system permission")
@@ -629,7 +629,7 @@ func TestPermissionService_Update(t *testing.T) {
 				return nil, errors.New("name lookup err")
 			},
 		}
-		svc := mustNewPermissionService(PermissionServiceDeps{DB: db, PermissionRepo: permRepo, APIRepo: &mockAPIRepo{}, RoleRepo: &mockRoleRepo{}, ClientRepo: &mockClientRepo{}})
+		svc := mustNewPermissionService(PermissionServiceDeps{DB: db, PermissionRepo: permRepo, APIRepo: &mockAPIRepo{}, RoleRepo: &mockRoleRepo{}})
 		_, err := svc.Update(context.Background(), permUUID, tenantID, "write:users", "desc", shared.StatusActive)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "name lookup err")
@@ -651,7 +651,7 @@ func TestPermissionService_Update(t *testing.T) {
 				return otherPerm, nil
 			},
 		}
-		svc := mustNewPermissionService(PermissionServiceDeps{DB: db, PermissionRepo: permRepo, APIRepo: &mockAPIRepo{}, RoleRepo: &mockRoleRepo{}, ClientRepo: &mockClientRepo{}})
+		svc := mustNewPermissionService(PermissionServiceDeps{DB: db, PermissionRepo: permRepo, APIRepo: &mockAPIRepo{}, RoleRepo: &mockRoleRepo{}})
 		_, err := svc.Update(context.Background(), permUUID, tenantID, "write:users", "desc", shared.StatusActive)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "already exists")
@@ -670,7 +670,7 @@ func TestPermissionService_Update(t *testing.T) {
 				return nil, errors.New("save err")
 			},
 		}
-		svc := mustNewPermissionService(PermissionServiceDeps{DB: db, PermissionRepo: permRepo, APIRepo: &mockAPIRepo{}, RoleRepo: &mockRoleRepo{}, ClientRepo: &mockClientRepo{}})
+		svc := mustNewPermissionService(PermissionServiceDeps{DB: db, PermissionRepo: permRepo, APIRepo: &mockAPIRepo{}, RoleRepo: &mockRoleRepo{}})
 		// Same name so no findByName path
 		_, err := svc.Update(context.Background(), permUUID, tenantID, "read:users", "new desc", shared.StatusActive)
 		require.Error(t, err)
@@ -688,7 +688,7 @@ func TestPermissionService_Update(t *testing.T) {
 				return perm, nil
 			},
 		}
-		svc := mustNewPermissionService(PermissionServiceDeps{DB: db, PermissionRepo: permRepo, APIRepo: &mockAPIRepo{}, RoleRepo: &mockRoleRepo{}, ClientRepo: &mockClientRepo{}})
+		svc := mustNewPermissionService(PermissionServiceDeps{DB: db, PermissionRepo: permRepo, APIRepo: &mockAPIRepo{}, RoleRepo: &mockRoleRepo{}})
 		result, err := svc.Update(context.Background(), permUUID, tenantID, "read:users", "updated desc", shared.StatusActive)
 		require.NoError(t, err)
 		assert.NotNil(t, result)
@@ -710,7 +710,7 @@ func TestPermissionService_Update(t *testing.T) {
 				return nil, nil // no conflict
 			},
 		}
-		svc := mustNewPermissionService(PermissionServiceDeps{DB: db, PermissionRepo: permRepo, APIRepo: &mockAPIRepo{}, RoleRepo: &mockRoleRepo{}, ClientRepo: &mockClientRepo{}})
+		svc := mustNewPermissionService(PermissionServiceDeps{DB: db, PermissionRepo: permRepo, APIRepo: &mockAPIRepo{}, RoleRepo: &mockRoleRepo{}})
 		result, err := svc.Update(context.Background(), permUUID, tenantID, "write:users", "desc", shared.StatusActive)
 		require.NoError(t, err)
 		assert.NotNil(t, result)
@@ -765,7 +765,6 @@ func TestPermissionService_InvalidatorErrors(t *testing.T) {
 				PermissionRepo:   permRepo,
 				APIRepo:          &mockAPIRepo{},
 				RoleRepo:         &mockRoleRepo{},
-				ClientRepo:       &mockClientRepo{},
 				AuthzInvalidator: failingAuthorizationTokenInvalidator{},
 			})
 
@@ -805,9 +804,8 @@ func TestPermissionService_SetStatus_RefusesSystemPermissions(t *testing.T) {
 				return &Permission{PermissionID: 1, PermissionUUID: permUUID, TenantID: tid, IsSystem: true}, nil
 			},
 		},
-		APIRepo:    &mockAPIRepo{},
-		RoleRepo:   &mockRoleRepo{},
-		ClientRepo: &mockClientRepo{},
+		APIRepo:  &mockAPIRepo{},
+		RoleRepo: &mockRoleRepo{},
 	})
 
 	_, err := svc.SetStatus(context.Background(), permUUID, tid, "inactive")
@@ -832,8 +830,7 @@ func TestPermissionService_Create_RefusesSystemAPIs(t *testing.T) {
 				return &API{APIID: 1, APIUUID: apiUUID, TenantID: tid, IsSystem: true}, nil
 			},
 		},
-		RoleRepo:   &mockRoleRepo{},
-		ClientRepo: &mockClientRepo{},
+		RoleRepo: &mockRoleRepo{},
 	})
 
 	_, err := svc.Create(context.Background(), tid, "custom:read", "", "active", false, apiUUID.String())

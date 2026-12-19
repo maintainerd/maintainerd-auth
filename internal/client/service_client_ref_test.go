@@ -13,7 +13,7 @@ import (
 
 func newRefClientService(clientRepo ClientRepository, uriRepo ClientURIRepository) ClientService {
 	return newTestClientService(nil, clientRepo, uriRepo, &mockIdentityProviderRepo{},
-		&mockPermissionRepo{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleRepo{}, &mockAPIRepo{}, &mockActorReader{}, nil, nil)
+		&mockPermissionReader{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleReader{}, &mockAPIReader{}, &mockActorReader{}, nil, nil)
 }
 
 func TestClientService_SystemIdentityClient(t *testing.T) {

@@ -153,8 +153,8 @@ func TestRoleService_Create_ServiceActor(t *testing.T) {
 	// The user repo would fabricate an actor if consulted; returning nil proves
 	// the service-actor path never looks a user up.
 	actors := &mockActorReader{findActorFn: func(uuid.UUID) (*shared.ActorRef, error) { return nil, nil }}
-	tenantRepo := &mockTenantRepo{findByUUIDFn: func(_ any, _ ...string) (*Tenant, error) {
-		return &Tenant{TenantID: tenantID, TenantUUID: tenantUUID}, nil
+	tenants := &mockTenantIDs{idByUUIDFn: func(uuid.UUID) (int64, error) {
+		return tenantID, nil
 	}}
 
 	t.Run("creates the role with NULL user attribution and the service named in the trail", func(t *testing.T) {
@@ -163,7 +163,7 @@ func TestRoleService_Create_ServiceActor(t *testing.T) {
 		mock.ExpectCommit()
 		authEvents := &recordingAuthEventService{}
 		events := &recordingEventService{}
-		svc := mustNewRoleService(RoleServiceDeps{DB: db, RoleRepo: &mockRoleRepo{}, PermissionRepo: &mockPermissionRepo{}, RolePermissionRepo: &mockRolePermissionRepo{}, Actors: actors, TenantRepo: tenantRepo, AuthEvents: authEvents, EventService: events})
+		svc := mustNewRoleService(RoleServiceDeps{DB: db, RoleRepo: &mockRoleRepo{}, PermissionRepo: &mockPermissionRepo{}, RolePermissionRepo: &mockRolePermissionRepo{}, Actors: actors, Tenants: tenants, AuthEvents: authEvents, EventService: events})
 
 		result, err := svc.Create(context.Background(), "core-agent-role", "desc", false, false, shared.StatusActive, tenantUUID.String(), ServiceActor("core"))
 		require.NoError(t, err)
@@ -183,7 +183,7 @@ func TestRoleService_Create_ServiceActor(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
-		svc := mustNewRoleService(RoleServiceDeps{DB: db, RoleRepo: &mockRoleRepo{}, PermissionRepo: &mockPermissionRepo{}, RolePermissionRepo: &mockRolePermissionRepo{}, Actors: actors, TenantRepo: tenantRepo})
+		svc := mustNewRoleService(RoleServiceDeps{DB: db, RoleRepo: &mockRoleRepo{}, PermissionRepo: &mockPermissionRepo{}, RolePermissionRepo: &mockRolePermissionRepo{}, Actors: actors, Tenants: tenants})
 
 		_, err := svc.Create(context.Background(), "core-agent-role", "desc", false, false, shared.StatusActive, tenantUUID.String(), RoleActor{})
 		require.Error(t, err)
@@ -207,7 +207,7 @@ func TestRoleService_Update_ServiceActor(t *testing.T) {
 		PermissionRepo:     &mockPermissionRepo{},
 		RolePermissionRepo: &mockRolePermissionRepo{},
 		Actors:             &mockActorReader{findActorFn: func(uuid.UUID) (*shared.ActorRef, error) { return nil, nil }},
-		TenantRepo:         &mockTenantRepo{},
+		Tenants:            &mockTenantIDs{},
 		EventService:       events,
 	})
 
@@ -250,7 +250,7 @@ func TestRoleService_RolePermissions_ServiceActor(t *testing.T) {
 			},
 			RolePermissionRepo: &mockRolePermissionRepo{},
 			Actors:             actors,
-			TenantRepo:         &mockTenantRepo{},
+			Tenants:            &mockTenantIDs{},
 			EventService:       events,
 		})
 
@@ -284,7 +284,7 @@ func TestRoleService_RolePermissions_ServiceActor(t *testing.T) {
 				},
 			},
 			Actors:       actors,
-			TenantRepo:   &mockTenantRepo{},
+			Tenants:      &mockTenantIDs{},
 			EventService: &recordingEventService{},
 		})
 
@@ -313,7 +313,7 @@ func TestRoleService_RolePermissions_ServiceActor(t *testing.T) {
 				},
 			},
 			Actors:       actors,
-			TenantRepo:   &mockTenantRepo{},
+			Tenants:      &mockTenantIDs{},
 			EventService: events,
 		})
 

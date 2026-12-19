@@ -36,18 +36,6 @@ type UserIdentity struct {
 
 func (UserIdentity) TableName() string { return "user_identities" }
 
-type Client struct {
-	ClientID   int64
-	ClientUUID uuid.UUID
-	TenantID   int64
-	Name       string
-	Status     string
-	// Soft-delete scope: without this field GORM returns deleted rows (DAT-004).
-	DeletedAt gorm.DeletedAt `gorm:"column:deleted_at"`
-}
-
-func (Client) TableName() string { return "clients" }
-
 type UserRole struct {
 	UserRoleID uuid.UUID
 	UserID     int64
@@ -64,9 +52,11 @@ type UserToken struct {
 
 func (UserToken) TableName() string { return "user_tokens" }
 
-type TenantRepository interface {
-	BaseRepositoryMethods[Tenant]
-	FindByUUID(ctx context.Context, uuid any, preloads ...string) (*Tenant, error)
+// TenantIDReader resolves the tenant a role is created in; tenant.TenantService
+// serves it (ADR-0005).
+type TenantIDReader interface {
+	// TenantIDByUUID returns 0, nil when no live tenant has this uuid.
+	TenantIDByUUID(ctx context.Context, tenantUUID uuid.UUID) (int64, error)
 }
 
 // ActorReader is the acting user as iam's tenant-isolation and containment
@@ -78,11 +68,6 @@ type ActorReader interface {
 	// a tenant, through active, non-deleted roles and permissions. It is the
 	// authority for "may this actor grant this?" — see assertNoPrivilegeEscalation.
 	EffectivePermissions(ctx context.Context, userID, tenantID int64) ([]shared.PermissionRef, error)
-}
-
-type ClientRepository interface {
-	BaseRepositoryMethods[Client]
-	FindByUUID(ctx context.Context, uuid any, preloads ...string) (*Client, error)
 }
 
 // PolicySetCache stores the PDP's resolved policy set per principal, keyed by

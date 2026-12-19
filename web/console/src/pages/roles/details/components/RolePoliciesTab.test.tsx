@@ -45,6 +45,17 @@ describe("RolePoliciesTab (UIX-007)", () => {
     expect(screen.queryByRole("button", { name: /attach policy/i })).not.toBeInTheDocument()
   })
 
+  it("attaches once when Attach is double-clicked in flight (UIX-226)", async () => {
+    api.attachRolePolicy.mockImplementation(() => new Promise(() => {}))
+    renderWithProviders(<RolePoliciesTab roleId="r1" isSystem={false} />, { session: { permissions: ["role:permission:create", "role:permission:delete"] } })
+    await screen.findByText("billing-read")
+    await u().click(screen.getByRole("button", { name: /attach policy/i }))
+    await u().click(screen.getByRole("combobox"))
+    await u().click(await screen.findByRole("option", { name: "billing-write" }))
+    await u().dblClick(within(screen.getByRole("dialog")).getByRole("button", { name: "Attach" }))
+    expect(api.attachRolePolicy).toHaveBeenCalledTimes(1)
+  })
+
   it("detaches after confirmation", async () => {
     api.detachRolePolicy.mockResolvedValue(undefined)
     renderWithProviders(<RolePoliciesTab roleId="r1" isSystem={false} />, { session: { permissions: ["role:permission:create", "role:permission:delete"] } })

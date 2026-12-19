@@ -19,6 +19,7 @@ import { FormSelectField } from "@/components/form"
 import { useAttachRolePolicy, useDetachRolePolicy, useRolePolicies } from "@/hooks/useRolePolicies"
 import { usePolicies } from "@/hooks/usePolicies"
 import { useCan } from "@/hooks/useAccess"
+import { useSubmitOnce } from "@/hooks/useSubmitOnce"
 import { useToast } from "@/hooks/useToast"
 import type { Policy } from "@/services/api/policies/types"
 
@@ -45,7 +46,8 @@ export function RolePoliciesTab({ roleId, isSystem }: { roleId: string; isSystem
     .filter((p) => !attached.has(p.policy_id))
     .map((p) => ({ value: p.policy_id, label: p.name }))
 
-  const doAttach = async () => {
+  // A second click while the request is in flight is ignored (UIX-226).
+  const doAttach = useSubmitOnce(async () => {
     try {
       await attach.mutateAsync({ roleId, policyId: chosen })
       showSuccess(t("roles.policiesTab.attached"))
@@ -55,7 +57,7 @@ export function RolePoliciesTab({ roleId, isSystem }: { roleId: string; isSystem
       // Containment refusals (IAM-002) carry the backend's own message.
       showError(error)
     }
-  }
+  })
 
   const doDetach = async () => {
     if (!detaching) return

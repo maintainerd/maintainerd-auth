@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto'
 import { expectAccessible } from '../../../lib/qa/a11y'
 import { expect, knownBug, pageFetch, signInToConsole, test, uniqueName } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
@@ -43,7 +44,7 @@ test.describe('clients listing and details', () => {
   })
 
   test('C-CLI-171 the status filter narrows the list and survives a reload', async ({ page, operator }) => {
-    const label = `qa-flt${Math.random().toString(16).slice(2, 6)}`
+    const label = `qa-flt${randomBytes(2).toString('hex').slice(0, 4)}`
     const [active, inactive] = [await seedClient(operator, { type: 'spa', label }), await seedClient(operator, { type: 'spa', label, status: 'inactive' })]
     await page.goto(`/clients?search=${label}`)
     await expect(page.getByRole('row').filter({ hasText: inactive.name })).toHaveCount(1)
@@ -58,7 +59,7 @@ test.describe('clients listing and details', () => {
   })
 
   test('C-CLI-172 the client type filter narrows the list to that type', async ({ page, operator }) => {
-    const label = `qa-typ${Math.random().toString(16).slice(2, 6)}`
+    const label = `qa-typ${randomBytes(2).toString('hex').slice(0, 4)}`
     const [spa, m2m] = [await seedClient(operator, { type: 'spa', label }), await seedClient(operator, { type: 'm2m', label })]
     await page.goto(`/clients?search=${label}`)
     await expect(page.getByRole('row').filter({ hasText: spa.name })).toHaveCount(1)

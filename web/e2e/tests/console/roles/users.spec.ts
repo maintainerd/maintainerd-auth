@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto'
 import { expectAccessible } from '../../../lib/qa/a11y'
 import { expect, knownBug, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
@@ -48,7 +49,7 @@ test.describe('role users', () => {
 
   test('C-ROL-82 assign two users at once with the keyboard-free path: one POST per user, both hold the role', async ({ page, operator, seedUser }) => {
     const role = await operator.role([], 'qa-two')
-    const label = `${FIRST_USERS_LABEL}-two${Math.random().toString(16).slice(2, 6)}`
+    const label = `${FIRST_USERS_LABEL}-two${randomBytes(2).toString('hex').slice(0, 4)}`
     const [a, b] = [await seedUser({ label }), await seedUser({ label })]
     await openDetails(page, role, 'users')
     await page.getByRole('button', { name: 'Add Users' }).click()
@@ -164,7 +165,7 @@ test.describe('role users', () => {
     test.setTimeout(240_000) // seeding 100 users hashes 100 passwords
     const role = await operator.role([], 'qa-many')
     // Users sort by username: 100 fillers that sort before the target push it past the first page.
-    const tag = Math.random().toString(16).slice(2, 8)
+    const tag = randomBytes(3).toString('hex').slice(0, 6)
     const fill = Array.from({ length: 100 }, (_, i) => `zy-fill-${tag}-${String(i).padStart(3, '0')}`)
     for (let i = 0; i < fill.length; i += 20) {
       await Promise.all(

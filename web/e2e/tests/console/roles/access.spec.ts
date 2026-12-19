@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto'
 import { expectAccessible } from '../../../lib/qa/a11y'
 import { expect, knownBug, pageFetch, signInToConsole, test, uniqueName } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
@@ -29,7 +30,7 @@ test.describe('roles listing', () => {
   })
 
   test('C-ROL-121 the status filter narrows the list and survives a reload', async ({ page, operator }) => {
-    const label = `qa-flt-${Math.random().toString(16).slice(2, 6)}`
+    const label = `qa-flt-${randomBytes(2).toString('hex').slice(0, 4)}`
     const [active, inactive] = [await operator.role([], label), await operator.role([], label)]
     await operator.api('PUT', `/api/v1/roles/${inactive.id}/status`, { status: 'inactive' })
     await page.goto(`/roles?search=${label}`)

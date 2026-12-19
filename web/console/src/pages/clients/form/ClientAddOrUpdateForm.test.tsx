@@ -217,7 +217,7 @@ describe("ClientAddOrUpdateForm", () => {
     await user.keyboard("{Enter}")
     await user.keyboard("{ArrowDown}")
     await user.keyboard("{Enter}")
-    await waitFor(() => expect(screen.getByRole("combobox", { name: /client type/i })).toHaveTextContent(/application/i))
+    await waitFor(() => expect(screen.getByRole("combobox", { name: /client type/i })).toHaveTextContent("Traditional Web Application"))
     expect(screen.getByRole("combobox", { name: /client type/i })).toHaveFocus()
   })
 

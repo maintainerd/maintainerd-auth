@@ -12,7 +12,7 @@ import {
   DialogTitle,
   Button,
 } from "@maintainerd/maintainerd-ui"
-import { FormInputField, FormTextareaField, FormSelectField, applyServerErrors, type SelectOption } from "@/components/form"
+import { FormInputField, FormTextareaField, FormSelectField, applyServerErrors, hintsFromFieldMap, type SelectOption } from "@/components/form"
 import { FormSearchableSelectField, type SearchableSelectOption } from "@/components/inputs"
 import { permissionWithApiSchema, type PermissionWithApiFormData } from "@/lib/validations"
 import { useCreatePermission } from "@/hooks/usePermissions"
@@ -25,6 +25,8 @@ interface PermissionCreateDialogProps {
   onSuccess?: () => void
 }
 
+
+const PERMISSION_FIELDS = ["name", "description", "status"] as const
 
 const EMPTY_VALUES: PermissionWithApiFormData = {
   name: "",
@@ -107,13 +109,8 @@ export function PermissionCreateDialog({
       onOpenChange(false)
       onSuccess?.()
     } catch (error) {
-      applyServerErrors(
-        parseError(error),
-        setError,
-        { name: "name", description: "description", status: "status", api_id: "apiId" },
-        [["name", "name"]],
-        "name",
-      )
+      const fields = Object.fromEntries(PERMISSION_FIELDS.map((field) => [field, field]))
+      applyServerErrors(parseError(error), setError, { ...fields, api_id: "apiId" }, hintsFromFieldMap(fields), "name")
       showError(error)
     }
   }

@@ -189,6 +189,7 @@ export default function ApiAddOrUpdateForm() {
         ["display name", "displayName"],
         ["display_name", "displayName"],
         ["description", "description"],
+        ["identifier", "identifier"],
         ["service", "serviceId"],
         ["status", "status"],
         ["name", "name"],

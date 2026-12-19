@@ -11,6 +11,7 @@ import (
 
 	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/pagination"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
@@ -489,7 +490,9 @@ func TestUserRepository_FindPaginated(t *testing.T) {
 		tid := int64(1)
 
 		// One row per user, and a count Postgres accepts (not COUNT(DISTINCT("users"."*"))).
-		mock.ExpectQuery(`SELECT count\(\*\) FROM \(SELECT 1 FROM "users" WHERE users\.user_id IN \(SELECT user_identities\.user_id FROM "user_identities" WHERE user_identities\.tenant_id = \$1\) AND "users"\."deleted_at" IS NULL LIMIT \$2\) AS capped$`).WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(2))
+		// users.tenant_id keeps the plan inside the tenant (DAT-026).
+		mock.ExpectQuery(`SELECT count\(\*\) FROM \(SELECT 1 FROM "users" WHERE users\.tenant_id = \$1 AND users\.user_id IN \(SELECT user_identities\.user_id FROM "user_identities" WHERE user_identities\.tenant_id = \$2\) AND "users"\."deleted_at" IS NULL LIMIT \$3\) AS capped$`).
+			WithArgs(tid, tid, database.CountCap+1).WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(2))
 		mock.ExpectQuery(`SELECT .+ FROM "users"`).
 			WillReturnRows(sqlmock.NewRows([]string{"user_id", "user_uuid", "username"}).
 				AddRow(1, testResourceUUID, "user1"))

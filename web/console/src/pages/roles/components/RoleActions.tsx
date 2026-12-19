@@ -5,6 +5,7 @@ import { RowActions, type RowActionItem } from "@/components/data-table"
 import { useDeleteRole, useUpdateRoleStatus } from "@/hooks/useRoles"
 import { useToast } from "@/hooks/useToast"
 import type { Role, RoleStatus } from "@/services/api/roles/types"
+import { useStatusLabel } from "@/components/badges"
 
 interface RoleActionsProps {
   role: Role
@@ -14,13 +15,14 @@ export function RoleActions({ role }: RoleActionsProps) {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const { showSuccess, showError } = useToast()
+  const statusLabel = useStatusLabel()
   const updateStatusMutation = useUpdateRoleStatus()
   const deleteRoleMutation = useDeleteRole()
 
   const changeStatus = async (status: RoleStatus) => {
     try {
       await updateStatusMutation.mutateAsync({ roleId: role.role_id, data: { status } })
-      showSuccess(t("roles.toasts.statusUpdated", { status }))
+      showSuccess(t("roles.toasts.statusUpdated", { status: statusLabel(status) }))
     } catch (error) {
       showError(error)
     }

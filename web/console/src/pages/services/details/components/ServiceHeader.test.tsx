@@ -83,7 +83,7 @@ describe("ServiceHeader", () => {
         data: { status: "inactive" },
       }),
     )
-    expect(showSuccessMock).toHaveBeenCalledWith("Service status updated to inactive")
+    expect(showSuccessMock).toHaveBeenCalledWith("Service status updated to Inactive")
   })
 
   it("shows an error when the status update rejects", async () => {

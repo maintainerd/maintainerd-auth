@@ -95,7 +95,7 @@ describe("ClientHeader", () => {
         data: { status: "active" },
       }),
     )
-    expect(showSuccessMock).toHaveBeenCalledWith("Client status updated to active")
+    expect(showSuccessMock).toHaveBeenCalledWith("Client status updated to Active")
   })
 
   it("deactivates an active client with confirmation", async () => {

@@ -16,6 +16,7 @@ import { useDeleteRole, useUpdateRoleStatus } from "@/hooks/useRoles"
 import { useToast } from "@/hooks/useToast"
 import { formatDateTime } from "@/lib/format"
 import type { Role, RoleStatus } from "@/services/api/roles/types"
+import { useStatusLabel } from "@/components/badges"
 
 interface RoleHeaderProps {
   role: Role
@@ -26,6 +27,7 @@ export function RoleHeader({ role, roleId }: RoleHeaderProps) {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const { showSuccess, showError } = useToast()
+  const statusLabel = useStatusLabel()
   const deleteRoleMutation = useDeleteRole()
   const updateStatusMutation = useUpdateRoleStatus()
   const [showDeleteDialog, setShowDeleteDialog] = useState(false)
@@ -45,7 +47,7 @@ export function RoleHeader({ role, roleId }: RoleHeaderProps) {
     if (!statusAction) return
     try {
       await updateStatusMutation.mutateAsync({ roleId, data: { status: statusAction.status } })
-      showSuccess(t("roles.toasts.statusUpdated", { status: statusAction.status }))
+      showSuccess(t("roles.toasts.statusUpdated", { status: statusLabel(statusAction.status) }))
     } catch (error) {
       showError(error)
     } finally {

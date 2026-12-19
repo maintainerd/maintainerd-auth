@@ -18,6 +18,7 @@ import { EMPTY_VALUE, formatDateTime } from "@/lib/format"
 import { SystemBadge } from "@/components/badges"
 import type { TenantEntity, TenantStatus } from "@/services/api/tenants/types"
 import { useTranslation } from "react-i18next"
+import { useStatusLabel } from "@/components/badges"
 
 interface TenantHeaderProps {
   tenant: TenantEntity
@@ -62,6 +63,7 @@ export function TenantHeader({ tenant, tenantId }: TenantHeaderProps) {
   const navigate = useNavigate()
   const { t } = useTranslation()
   const { showSuccess, showError } = useToast()
+  const statusLabel = useStatusLabel()
   const deleteTenantMutation = useDeleteTenant()
   const updateStatusMutation = useUpdateTenantStatus()
   const [showDeleteDialog, setShowDeleteDialog] = useState(false)
@@ -83,7 +85,7 @@ export function TenantHeader({ tenant, tenantId }: TenantHeaderProps) {
     if (!statusAction) return
     try {
       await updateStatusMutation.mutateAsync({ tenantId, status: statusAction.status })
-      showSuccess(t("tenants.actions.statusUpdated", { status: statusAction.status }))
+      showSuccess(t("tenants.actions.statusUpdated", { status: statusLabel(statusAction.status) }))
     } catch (error) {
       showError(error)
     } finally {

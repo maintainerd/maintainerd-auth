@@ -83,7 +83,7 @@ describe("ClientActions", () => {
         data: { status: "inactive" },
       }),
     )
-    expect(showSuccessMock).toHaveBeenCalledWith("Client status updated to inactive")
+    expect(showSuccessMock).toHaveBeenCalledWith("Client status updated to Inactive")
   })
 
   it("activates an inactive client with confirmation", async () => {

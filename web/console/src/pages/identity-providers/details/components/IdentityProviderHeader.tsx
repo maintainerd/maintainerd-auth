@@ -19,6 +19,7 @@ import { formatDateTime } from "@/lib/format"
 import { useTranslation } from "react-i18next"
 import { getProviderDisplayName } from "../utils"
 import type { IdentityProviderDetail, IdentityProviderStatus } from "@/services/api/identity-providers/types"
+import { useStatusLabel } from "@/components/badges"
 
 interface IdentityProviderHeaderProps {
   provider: IdentityProviderDetail
@@ -29,6 +30,7 @@ export function IdentityProviderHeader({ provider, providerId }: IdentityProvide
   const navigate = useNavigate()
   const { t } = useTranslation()
   const { showSuccess, showError } = useToast()
+  const statusLabel = useStatusLabel()
   const deleteProviderMutation = useDeleteIdentityProvider()
   const updateStatusMutation = useUpdateIdentityProviderStatus()
   const [showDeleteDialog, setShowDeleteDialog] = useState(false)
@@ -48,7 +50,7 @@ export function IdentityProviderHeader({ provider, providerId }: IdentityProvide
     if (!statusAction) return
     try {
       await updateStatusMutation.mutateAsync({ identityProviderId: providerId, data: { status: statusAction } })
-      showSuccess(t("identityProviders.actions.statusUpdated", { status: statusAction }))
+      showSuccess(t("identityProviders.actions.statusUpdated", { status: statusLabel(statusAction) }))
     } catch (error) {
       showError(error)
     } finally {

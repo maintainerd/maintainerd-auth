@@ -19,6 +19,7 @@ import { useBrandings } from "@/hooks/useBranding"
 import { useToast } from "@/hooks/useToast"
 import { EMPTY_VALUE, formatDateTime } from "@/lib/format"
 import type { ClientResponse, ClientStatus, ClientType } from "@/services/api/clients/types"
+import { useStatusLabel } from "@/components/badges"
 
 interface ClientHeaderProps {
   client: ClientResponse
@@ -38,6 +39,7 @@ export function ClientHeader({ client, clientId }: ClientHeaderProps) {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const { showSuccess, showError } = useToast()
+  const statusLabel = useStatusLabel()
   const deleteClientMutation = useDeleteClient()
   const updateStatusMutation = useUpdateClientStatus()
   const { data: brandings } = useBrandings()
@@ -62,7 +64,7 @@ export function ClientHeader({ client, clientId }: ClientHeaderProps) {
     if (!statusAction) return
     try {
       await updateStatusMutation.mutateAsync({ clientId, data: { status: statusAction.status } })
-      showSuccess(t("clients.actions.statusUpdated", { status: statusAction.status }))
+      showSuccess(t("clients.actions.statusUpdated", { status: statusLabel(statusAction.status) }))
     } catch (error) {
       showError(error)
     } finally {

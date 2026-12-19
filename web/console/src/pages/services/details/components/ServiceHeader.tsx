@@ -27,6 +27,7 @@ import { useToast } from "@/hooks/useToast"
 import { formatDateTime } from "@/lib/format"
 import { useTranslation } from "react-i18next"
 import type { ServiceResponse, ServiceStatus } from "@/services/api/services/types"
+import { useStatusLabel } from "@/components/badges"
 
 interface ServiceHeaderProps {
   service: ServiceResponse
@@ -76,6 +77,7 @@ export function ServiceHeader({ service, serviceId }: ServiceHeaderProps) {
   const navigate = useNavigate()
   const { t } = useTranslation()
   const { showSuccess, showError } = useToast()
+  const statusLabel = useStatusLabel()
   const deleteServiceMutation = useDeleteService()
   const updateStatusMutation = useUpdateServiceStatus()
   const [showDeleteDialog, setShowDeleteDialog] = useState(false)
@@ -95,7 +97,7 @@ export function ServiceHeader({ service, serviceId }: ServiceHeaderProps) {
     if (!statusAction) return
     try {
       await updateStatusMutation.mutateAsync({ serviceId, data: { status: statusAction.status } })
-      showSuccess(t("services.actions.statusUpdated", { status: statusAction.status }))
+      showSuccess(t("services.actions.statusUpdated", { status: statusLabel(statusAction.status) }))
     } catch (error) {
       showError(error)
     } finally {

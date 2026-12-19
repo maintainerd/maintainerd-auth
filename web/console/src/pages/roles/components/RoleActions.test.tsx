@@ -80,7 +80,7 @@ describe("RoleActions", () => {
         data: { status: "inactive" },
       }),
     )
-    expect(showSuccessMock).toHaveBeenCalledWith("Role status updated to inactive")
+    expect(showSuccessMock).toHaveBeenCalledWith("Role status updated to Inactive")
   })
 
   it("activates an inactive role with confirmation", async () => {

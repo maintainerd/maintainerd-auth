@@ -26,6 +26,7 @@ import { useDeleteApi, useUpdateApiStatus } from "@/hooks/useApis"
 import { useToast } from "@/hooks/useToast"
 import { EMPTY_VALUE, formatDateTime } from "@/lib/format"
 import type { Api, ApiStatus } from "@/services/api/api/types"
+import { useStatusLabel } from "@/components/badges"
 
 interface ApiHeaderProps {
   api: Api
@@ -58,6 +59,7 @@ export function ApiHeader({ api, apiId }: ApiHeaderProps) {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const { showSuccess, showError } = useToast()
+  const statusLabel = useStatusLabel()
   const deleteApiMutation = useDeleteApi()
   const updateStatusMutation = useUpdateApiStatus()
   const [showDeleteDialog, setShowDeleteDialog] = useState(false)
@@ -77,7 +79,7 @@ export function ApiHeader({ api, apiId }: ApiHeaderProps) {
     if (!statusAction) return
     try {
       await updateStatusMutation.mutateAsync({ apiId, data: { status: statusAction.status } })
-      showSuccess(t("apis.actions.statusUpdated", { status: statusAction.status }))
+      showSuccess(t("apis.actions.statusUpdated", { status: statusLabel(statusAction.status) }))
     } catch (error) {
       showError(error)
     } finally {

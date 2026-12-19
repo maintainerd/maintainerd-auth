@@ -377,6 +377,15 @@ func (r *userRepository) scopeUsers(ctx context.Context, query *gorm.DB, filter 
 	if filter.Deleted && filter.TenantID != nil {
 		query = query.Where("users.tenant_id = ?", *filter.TenantID)
 	}
+	if scopeByIdentity {
+		// Implied by the semi-join below: fk_user_identities_user ties an
+		// identity's (tenant_id, user_id) to its user's, so this drops no row.
+		// It keeps the plan inside the tenant. Without it the capped count
+		// merged over every live user in user_id order and the page walked every
+		// tenant's users newest first, so a tenant's first page cost grew with
+		// the other tenants' users (DAT-026).
+		query = query.Where("users.tenant_id = ?", *filter.TenantID)
+	}
 	if scopeByIdentity || filter.ClientID != nil {
 		ids := r.Conn(ctx).Table("user_identities").Select("user_identities.user_id")
 		if scopeByIdentity {

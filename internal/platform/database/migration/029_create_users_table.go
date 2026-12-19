@@ -83,11 +83,14 @@ CREATE EXTENSION IF NOT EXISTS pg_trgm;
 CREATE INDEX IF NOT EXISTS idx_users_username_trgm ON users USING gin (lower(username) gin_trgm_ops) WHERE deleted_at IS NULL;
 CREATE INDEX IF NOT EXISTS idx_users_email_trgm ON users USING gin (lower(email) gin_trgm_ops) WHERE deleted_at IS NULL;
 CREATE INDEX IF NOT EXISTS idx_users_phone_trgm ON users USING gin (lower(phone) gin_trgm_ops) WHERE deleted_at IS NULL;
--- (created_at, user_id) serves the default list order and its keyset cursor (DAT-024).
-CREATE INDEX IF NOT EXISTS idx_users_created_at ON users (created_at, user_id);
--- With idx_user_identities_tenant_user, a tenant's exact user COUNT probes live users
--- index-only instead of scanning the whole table (DAT-011, tests/load).
-CREATE INDEX IF NOT EXISTS idx_users_live_id ON users (user_id) WHERE deleted_at IS NULL;
+-- (tenant_id, created_at, user_id) serves a tenant's default list order and its
+-- keyset cursor (DAT-024). tenant_id leads so a tenant's first page reads its own
+-- newest users, not every tenant's (DAT-026).
+CREATE INDEX IF NOT EXISTS idx_users_created_at ON users (tenant_id, created_at, user_id);
+-- With idx_user_identities_tenant_user, a tenant's capped user count merges over
+-- its own live users index-only (DAT-011, tests/load). tenant_id leads so the
+-- merge does not walk the other tenants' users below this tenant's ids (DAT-026).
+CREATE INDEX IF NOT EXISTS idx_users_live_id ON users (tenant_id, user_id) WHERE deleted_at IS NULL;
 CREATE INDEX IF NOT EXISTS idx_users_password_changed_at ON users(password_changed_at)
     WHERE password_changed_at IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_users_temporary_password_expires_at ON users(temporary_password_expires_at)

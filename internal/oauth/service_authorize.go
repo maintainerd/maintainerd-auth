@@ -849,7 +849,7 @@ func (s *oauthAuthorizeService) HandleConsent(ctx context.Context, decision OAut
 			// Validated against client_apis when the challenge was created.
 			Audience:        challenge.Audience,
 			ExpiresAt:       clock.Now(s.clock).Add(authorizationCodeTTL),
-			UserSessionUUID: callerSessionUUID(ctx),
+			UserSessionUUID: callerSessionUUID(txCtx),
 		}
 		if _, err := s.authCodeRepo.Create(txCtx, authCode); err != nil {
 			return err

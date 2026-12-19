@@ -484,7 +484,7 @@ func (s *registerService) RegisterPublic(
 		}
 
 		// Enforce tenant registration policy (self-service path).
-		regPolicy := secpolicy.LoadRegistrationPolicy(ctx, s.securitySettingRepo, tenantId)
+		regPolicy := secpolicy.LoadRegistrationPolicy(txCtx, s.securitySettingRepo, tenantId)
 		if !regPolicy.SelfRegistrationEnabled {
 			return apperror.NewForbidden("self-registration is disabled for this tenant")
 		}
@@ -506,7 +506,7 @@ func (s *registerService) RegisterPublic(
 		if registrationFlow != nil && registrationFlow.VerificationRequired && (email == nil || strings.TrimSpace(*email) == "") {
 			return apperror.NewValidation("email is required when signup verification is enabled")
 		}
-		if err := enforceRegistrationAbuseControls(ctx, tenantId, regPolicy); err != nil {
+		if err := enforceRegistrationAbuseControls(txCtx, tenantId, regPolicy); err != nil {
 			return err
 		}
 		if email != nil && *email != "" && !regPolicy.EmailDomainAllowed(*email) {
@@ -551,12 +551,12 @@ func (s *registerService) RegisterPublic(
 			}
 		}
 
-		policy := secpolicy.LoadPasswordPolicy(ctx, s.securitySettingRepo, tenantId)
-		if txErr = secValidatePasswordPolicy(ctx, password, policy); txErr != nil {
+		policy := secpolicy.LoadPasswordPolicy(txCtx, s.securitySettingRepo, tenantId)
+		if txErr = secValidatePasswordPolicy(txCtx, password, policy); txErr != nil {
 			return apperror.NewValidation(txErr.Error())
 		}
 
-		hashed, txErr := secHashPasswordWithPolicy(ctx, []byte(password), policy)
+		hashed, txErr := secHashPasswordWithPolicy(txCtx, []byte(password), policy)
 		if txErr != nil {
 			return txErr
 		}
@@ -638,7 +638,7 @@ func (s *registerService) RegisterPublic(
 			return txErr
 		}
 		if s.consentRecorder != nil {
-			_ = s.consentRecorder.Record(txCtx, createdUser.UserID, tenantId, "terms_of_service", "1.0", middleware.ClientIPFromContext(ctx), "")
+			_ = s.consentRecorder.Record(txCtx, createdUser.UserID, tenantId, "terms_of_service", "1.0", middleware.ClientIPFromContext(txCtx), "")
 		}
 
 		return nil
@@ -743,7 +743,7 @@ func (s *registerService) RegisterInvitePublic(
 		// invites — an invite is an explicit grant that legitimately overrides the
 		// self-signup allowlist and self_registration_enabled, but it must not be
 		// able to provision an identity at a domain the tenant has hard-blocked.
-		if secpolicy.LoadRegistrationPolicy(ctx, s.securitySettingRepo, tenantId).EmailDomainBlocked(invite.InvitedEmail) {
+		if secpolicy.LoadRegistrationPolicy(txCtx, s.securitySettingRepo, tenantId).EmailDomainBlocked(invite.InvitedEmail) {
 			return apperror.NewValidation("email domain is not permitted")
 		}
 
@@ -757,13 +757,13 @@ func (s *registerService) RegisterInvitePublic(
 		}
 
 		// Validate password against tenant policy
-		policy := secpolicy.LoadPasswordPolicy(ctx, s.securitySettingRepo, tenantId)
-		if txErr = secValidatePasswordPolicy(ctx, password, policy); txErr != nil {
+		policy := secpolicy.LoadPasswordPolicy(txCtx, s.securitySettingRepo, tenantId)
+		if txErr = secValidatePasswordPolicy(txCtx, password, policy); txErr != nil {
 			return apperror.NewValidation(txErr.Error())
 		}
 
 		// Hash password
-		hashed, txErr := secHashPasswordWithPolicy(ctx, []byte(password), policy)
+		hashed, txErr := secHashPasswordWithPolicy(txCtx, []byte(password), policy)
 		if txErr != nil {
 			return txErr
 		}
@@ -844,7 +844,7 @@ func (s *registerService) RegisterInvitePublic(
 			return txErr
 		}
 		if s.consentRecorder != nil {
-			_ = s.consentRecorder.Record(txCtx, createdUser.UserID, tenantId, "terms_of_service", "1.0", middleware.ClientIPFromContext(ctx), "")
+			_ = s.consentRecorder.Record(txCtx, createdUser.UserID, tenantId, "terms_of_service", "1.0", middleware.ClientIPFromContext(txCtx), "")
 		}
 
 		// A membership invite makes the new tenant-local account a member of

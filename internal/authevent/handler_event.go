@@ -47,11 +47,12 @@ func (h *AuthEventHandler) GetAll(w http.ResponseWriter, r *http.Request) {
 	}
 
 	response := PaginatedResponseDTO[AuthEventResponseDTO]{
-		Rows:       toAuthEventResponseDTOList(result.Data),
-		Total:      result.Total,
-		Page:       result.Page,
-		Limit:      result.Limit,
-		TotalPages: result.TotalPages,
+		Rows:            toAuthEventResponseDTOList(result.Data),
+		Total:           result.Total,
+		Page:            result.Page,
+		Limit:           result.Limit,
+		TotalPages:      result.TotalPages,
+		TotalIsEstimate: result.TotalIsEstimate,
 	}
 
 	resp.Success(w, response, "Auth events retrieved successfully")

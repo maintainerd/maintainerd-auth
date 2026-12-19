@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"gorm.io/datatypes"
 )
 
@@ -93,6 +94,26 @@ func TestAuthEventHandler_GetAll_Success(t *testing.T) {
 	w := httptest.NewRecorder()
 	h.GetAll(w, r)
 	assert.Equal(t, http.StatusOK, w.Code)
+}
+
+// DAT-025: a capped total reaches the JSON as total_is_estimate; an exact
+// one leaves the field out, so the response keeps its old shape.
+func TestAuthEventHandler_GetAll_TotalIsEstimate(t *testing.T) {
+	for _, estimate := range []bool{true, false} {
+		svc := &mockAuthEventService{
+			findPaginatedFn: func(_ context.Context, _ AuthEventRepositoryGetFilter) (*PaginationResult[AuthEventServiceDataResult], error) {
+				return &PaginationResult[AuthEventServiceDataResult]{Total: 10000, Page: 1, Limit: 10, TotalPages: 1000, TotalIsEstimate: estimate}, nil
+			},
+		}
+		w := httptest.NewRecorder()
+		NewAuthEventHandler(svc).GetAll(w, withTenant(httptest.NewRequest(http.MethodGet, "/auth-events?page=1&limit=10", nil)))
+		require.Equal(t, http.StatusOK, w.Code)
+		if estimate {
+			assert.Contains(t, w.Body.String(), `"total_is_estimate":true`)
+		} else {
+			assert.NotContains(t, w.Body.String(), "total_is_estimate")
+		}
+	}
 }
 
 func TestAuthEventHandler_GetAll_WithDateFilters(t *testing.T) {

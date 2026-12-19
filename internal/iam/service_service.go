@@ -257,9 +257,10 @@ func (s *serviceService) Create(ctx context.Context, name string, displayName st
 			}
 		}
 
-		// Outer ctx: the counts are presentational and their errors are swallowed,
-		// so a failed count must not abort the transaction.
-		res = s.toServiceServiceDataResult(ctx, createdService, tenantID)
+		// In the transaction: a read through the outer ctx needs a second pool
+		// connection while this one is held (OAU-041). The counts are
+		// presentational and their errors are swallowed.
+		res = s.toServiceServiceDataResult(txCtx, createdService, tenantID)
 		s.recordService(txCtx, tenantID, "service.create", res.ServiceUUID, auditlog.Change{After: toServiceResponseDTO(*res)})
 		return nil
 	})
@@ -333,9 +334,10 @@ func (s *serviceService) Update(ctx context.Context, serviceUUID uuid.UUID, tena
 				return emitErr
 			}
 		}
-		// Outer ctx: the counts are presentational and their errors are swallowed,
-		// so a failed count must not abort the transaction.
-		res = s.toServiceServiceDataResult(ctx, updatedService, tenantID)
+		// In the transaction: a read through the outer ctx needs a second pool
+		// connection while this one is held (OAU-041). The counts are
+		// presentational and their errors are swallowed.
+		res = s.toServiceServiceDataResult(txCtx, updatedService, tenantID)
 		s.recordService(txCtx, tenantID, "service.update", serviceUUID, auditlog.Change{After: toServiceResponseDTO(*res)})
 		return nil
 	})
@@ -594,7 +596,7 @@ func (s *serviceService) AssignPolicy(ctx context.Context, serviceUUID uuid.UUID
 		// the console lists system policies). The escalation is closed instead by
 		// requiring a human to hold everything the policy grants (IAM-002).
 		if actorUserID != nil {
-			if err := assertPolicyWithinActorAuthority(ctx, s.actors, *actorUserID, tenantID, policy.Document); err != nil {
+			if err := assertPolicyWithinActorAuthority(txCtx, s.actors, *actorUserID, tenantID, policy.Document); err != nil {
 				return err
 			}
 		}

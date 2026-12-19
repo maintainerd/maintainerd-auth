@@ -153,7 +153,7 @@ test.describe('client roles', () => {
     for (let i = 0; i < 100; i += 10) {
       await Promise.all(
         Array.from({ length: 10 }, (_, j) =>
-          operator.api('POST', '/api/v1/roles', { name: `ab-${tag}-${String(i + j).padStart(3, '0')}`, description: 'QA filler', status: 'active' }),
+          operator.api('POST', '/api/v1/roles', { name: `zy-${tag}-${String(i + j).padStart(3, '0')}`, description: 'QA filler', status: 'active' }),
         ),
       )
     }

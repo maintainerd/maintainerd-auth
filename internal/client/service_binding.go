@@ -1,14 +1,16 @@
 package client
 
 import (
+	"context"
+
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
-	"gorm.io/gorm"
 )
 
-// boundService is a read projection of the services row this package needs. The
-// client package does not import iam, so it reads the columns it needs directly.
+// boundService is the Client.Service relation a response preloads to render
+// the binding (ARC-004 row 21); the binding itself is resolved through
+// ServiceReader.
 type boundService struct {
 	ServiceID   int64     `gorm:"column:service_id"`
 	ServiceUUID uuid.UUID `gorm:"column:service_uuid"`
@@ -39,7 +41,7 @@ func (boundService) TableName() string { return "services" }
 // Returns (nil, nil) when no binding was requested, and (nil, nil) for an explicit
 // empty string, which means "unbind". What the ACTOR may bind is checked
 // separately by assertServiceBindingWithinActorAuthority.
-func resolveServiceBinding(tx *gorm.DB, tenantID int64, clientType string, serviceUUID *string) (*boundService, error) {
+func (s *clientService) resolveServiceBinding(ctx context.Context, tenantID int64, clientType string, serviceUUID *string) (*shared.ServiceRef, error) {
 	if serviceUUID == nil || *serviceUUID == "" {
 		return nil, nil
 	}
@@ -55,21 +57,21 @@ func resolveServiceBinding(tx *gorm.DB, tenantID int64, clientType string, servi
 		return nil, apperror.NewValidation("service_id must be a valid UUID")
 	}
 
-	var service boundService
-	err = tx.Model(&boundService{}).
-		Where("service_uuid = ? AND tenant_id = ? AND deleted_at IS NULL", parsed, tenantID).
-		First(&service).Error
+	if s.services == nil {
+		return nil, apperror.NewInternal("could not resolve the service", nil)
+	}
+	service, err := s.services.ServiceInTenant(ctx, parsed, tenantID)
 	if err != nil {
-		if err == gorm.ErrRecordNotFound {
-			return nil, apperror.NewNotFound("service")
-		}
 		return nil, err
+	}
+	if service == nil {
+		return nil, apperror.NewNotFound("service")
 	}
 	if service.Status != shared.StatusActive {
 		return nil, apperror.NewValidation("the service is not active")
 	}
 
-	return &service, nil
+	return service, nil
 }
 
 // serviceUUIDForClient renders the bound service as its public UUID for responses.

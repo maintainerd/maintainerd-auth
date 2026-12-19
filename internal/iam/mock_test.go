@@ -453,6 +453,7 @@ type mockRolePermissionRepo struct {
 	mockBaseRepo[RolePermission]
 	assignFn                    func(*RolePermission) (*RolePermission, error)
 	findPermissionNamesFn       func(int64) ([]string, error)
+	findPermissionRefsFn        func(int64) ([]shared.PermissionRef, error)
 	createFn                    func(*RolePermission) (*RolePermission, error)
 	findByRoleAndPermissionFn   func(int64, int64) (*RolePermission, error)
 	findAllByRoleIDFn           func(int64) ([]RolePermission, error)
@@ -599,6 +600,7 @@ func (m *mockServiceRepo) CountPoliciesByServiceID(_ context.Context, serviceID 
 
 type mockServicePolicyRepo struct {
 	mockBaseRepo[ServicePolicy]
+	findPolicyDocumentsFn      func(int64) ([][]byte, error)
 	findPaginatedFn            func(ServicePolicyRepositoryGetFilter) (*PaginationResult[ServicePolicy], error)
 	findByServiceAndPolicyFn   func(int64, int64) (*ServicePolicy, error)
 	deleteByServiceAndPolicyFn func(int64, int64) error
@@ -643,6 +645,12 @@ func (m *mockServicePolicyRepo) DeleteByServiceAndPolicy(_ context.Context, serv
 		return m.deleteByServiceAndPolicy(serviceID, policyID)
 	}
 	return nil
+}
+func (m *mockServicePolicyRepo) FindPolicyDocumentsByServiceID(_ context.Context, serviceID int64) ([][]byte, error) {
+	if m.findPolicyDocumentsFn != nil {
+		return m.findPolicyDocumentsFn(serviceID)
+	}
+	return nil, nil
 }
 func (m *mockServicePolicyRepo) FindPoliciesByServiceID(_ context.Context, serviceID int64) ([]Policy, error) {
 	if m.findPoliciesByServiceIDFn != nil {
@@ -1119,10 +1127,20 @@ func (m *mockRoleService) ActiveNonSystemRoles(context.Context, int64, []int64) 
 func (m *mockRoleService) PermissionNamesByRoleID(context.Context, int64) ([]string, error) {
 	return nil, nil
 }
+func (m *mockRoleService) RolePermissionRefs(context.Context, int64) ([]shared.PermissionRef, error) {
+	return nil, nil
+}
 
 func (m *mockRoleRepo) FindActiveNonSystemByIDs(_ context.Context, tenantID int64, roleIDs []int64) ([]Role, error) {
 	if m.findActiveNonSystemByIDsFn != nil {
 		return m.findActiveNonSystemByIDsFn(tenantID, roleIDs)
+	}
+	return nil, nil
+}
+
+func (m *mockRolePermissionRepo) FindPermissionRefsByRoleID(_ context.Context, roleID int64) ([]shared.PermissionRef, error) {
+	if m.findPermissionRefsFn != nil {
+		return m.findPermissionRefsFn(roleID)
 	}
 	return nil, nil
 }
@@ -1136,6 +1154,12 @@ func (m *mockRolePermissionRepo) FindPermissionNamesByRoleID(_ context.Context, 
 
 func (m *mockServiceService) CountByStatus(context.Context, int64, string) (int64, error) {
 	return 0, nil
+}
+func (m *mockServiceService) ServiceInTenant(context.Context, uuid.UUID, int64) (*shared.ServiceRef, error) {
+	return nil, nil
+}
+func (m *mockServiceService) ServicePolicyDocuments(context.Context, int64) ([][]byte, error) {
+	return nil, nil
 }
 
 func (m *mockRoleRepo) CountByStatus(_ context.Context, tenantID int64, status string) (int64, error) {

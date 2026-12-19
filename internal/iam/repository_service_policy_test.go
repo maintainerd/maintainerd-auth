@@ -66,6 +66,26 @@ func TestServicePolicyRepository(t *testing.T) {
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 
+	// The client-binding guard counts a parked policy (no status filter) and
+	// drops a soft-deleted one; the SQL is the one the client domain ran.
+	t.Run("FindPolicyDocumentsByServiceID reads live policies of any status", func(t *testing.T) {
+		db, mock := newMockGormDB(t)
+		mock.ExpectQuery(`SELECT "policies"."document" FROM "service_policies" ` +
+			`JOIN policies ON policies.policy_id = service_policies.policy_id ` +
+			`WHERE service_policies.service_id = \$1 AND policies.deleted_at IS NULL$`).
+			WithArgs(int64(7)).
+			WillReturnRows(sqlmock.NewRows([]string{"document"}).AddRow(`{"version":"v1"}`))
+		mock.ExpectQuery(`FROM "service_policies"`).WillReturnError(errors.New("db error"))
+		repo := NewServicePolicyRepository(db)
+
+		got, err := repo.FindPolicyDocumentsByServiceID(context.Background(), 7)
+		require.NoError(t, err)
+		assert.Equal(t, [][]byte{[]byte(`{"version":"v1"}`)}, got)
+		_, err = repo.FindPolicyDocumentsByServiceID(context.Background(), 7)
+		require.Error(t, err)
+		assert.NoError(t, mock.ExpectationsWereMet())
+	})
+
 	// servicePolicySortColumns replaced the global union allowlist, which accepted
 	// columns `service_policies` does not have (name, status, updated_at) and
 	// turned sort_by=name into a Postgres 42703 → 500.

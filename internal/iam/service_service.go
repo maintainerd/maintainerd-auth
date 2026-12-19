@@ -69,6 +69,10 @@ type ServiceService interface {
 	RemovePolicy(ctx context.Context, serviceUUID uuid.UUID, policyUUID uuid.UUID, tenantID int64, actorUserID *int64) error
 	// CountByStatus counts the tenant's live services; status "" counts them all.
 	CountByStatus(ctx context.Context, tenantID int64, status string) (int64, error)
+	// ServiceInTenant returns nil, nil when tenantID has no live service serviceUUID.
+	ServiceInTenant(ctx context.Context, serviceUUID uuid.UUID, tenantID int64) (*shared.ServiceRef, error)
+	// ServicePolicyDocuments returns the documents of the service's live policies.
+	ServicePolicyDocuments(ctx context.Context, serviceID int64) ([][]byte, error)
 }
 
 type serviceService struct {

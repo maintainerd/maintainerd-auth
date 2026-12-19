@@ -1025,7 +1025,7 @@ func TestClientService_AddClientAPIPermissions_EscalationGuard(t *testing.T) {
 	actorUUID := uuid.New()
 	tenantID := int64(1)
 
-	buildSvc := func(t *testing.T, commits bool, authority GrantAuthorityRepository) (ClientService, *bool) {
+	buildSvc := func(t *testing.T, commits bool, authority *mockGrantAuthorityRepo) (ClientService, *bool) {
 		gormDB, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		if commits {

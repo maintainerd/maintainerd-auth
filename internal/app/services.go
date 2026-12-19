@@ -390,12 +390,32 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	if err != nil {
 		return nil, fmt.Errorf("init services: %w", err)
 	}
+	// The IAM services record their own management audit rows (ARC-002), and
+	// every collaborator is a deps field rather than a post-construction setter
+	// (ARC-003).
+	serviceSvc, err := iam.NewServiceService(iam.ServiceServiceDeps{
+		DB:                db,
+		ServiceRepo:       r.serviceRepo,
+		APIRepo:           r.apiRepo,
+		ServicePolicyRepo: r.servicePolicyRepo,
+		PolicyRepo:        r.policyRepo,
+		// Actor permissions for the "cannot grant what you do not hold" check on
+		// service→policy attachment (IAM-002).
+		Actors:           actors,
+		AuthEvents:       authEventSvc,
+		EventService:     eventSvc,
+		AuthzInvalidator: authzInvalidator,
+		Audit:            auditRecorder,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("init services: %w", err)
+	}
 	// Built before every token path: the client domain owns the API-audience
 	// rule oauth, idp federation and workload identity apply.
 	clientSvc, err := client.NewClientService(client.ClientServiceDeps{
 		DB: db, ClientRepo: r.clientRepo, ClientURIRepo: r.clientURIRepo, Providers: idpService, Brandings: brandingSvc,
 		Permissions: permissionSvc, ClientPermissionRepo: r.clientPermissionRepo, ClientAPIRepo: r.clientAPIRepo,
-		ClientRoleRepo: r.clientRoleRepo, Roles: roleSvc, APIs: apiSvc, Actors: actors,
+		ClientRoleRepo: r.clientRoleRepo, Roles: roleSvc, APIs: apiSvc, Services: serviceSvc, Actors: actors,
 		AuthEvents: authEventSvc, EventService: eventSvc,
 		// Connection changes are authorization changes: reachability is
 		// resolved through client_identity_providers, so a disabled or removed
@@ -579,26 +599,6 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		return nil, fmt.Errorf("init services: %w", err)
 	}
 
-	// The IAM services record their own management audit rows (ARC-002), and
-	// every collaborator is a deps field rather than a post-construction setter
-	// (ARC-003).
-	serviceSvc, err := iam.NewServiceService(iam.ServiceServiceDeps{
-		DB:                db,
-		ServiceRepo:       r.serviceRepo,
-		APIRepo:           r.apiRepo,
-		ServicePolicyRepo: r.servicePolicyRepo,
-		PolicyRepo:        r.policyRepo,
-		// Actor permissions for the "cannot grant what you do not hold" check on
-		// service→policy attachment (IAM-002).
-		Actors:           actors,
-		AuthEvents:       authEventSvc,
-		EventService:     eventSvc,
-		AuthzInvalidator: authzInvalidator,
-		Audit:            auditRecorder,
-	})
-	if err != nil {
-		return nil, fmt.Errorf("init services: %w", err)
-	}
 	policySvc, err := iam.NewPolicyService(iam.PolicyServiceDeps{
 		DB:               db,
 		PolicyRepo:       r.policyRepo,

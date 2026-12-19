@@ -1053,7 +1053,7 @@ func TestClientService_ClientRoleGrants(t *testing.T) {
 		roleRepo *mockRoleReader,
 		clientRoleRepo *mockClientRoleRepo,
 		userRepo ActorReader,
-		authority GrantAuthorityRepository,
+		authority *mockGrantAuthorityRepo,
 	) ClientService {
 		gormDB, _ := newMockGormDB(t)
 		return withGrantAuthority(newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderReader{},
@@ -1270,7 +1270,7 @@ func TestClientService_ClientRoleGrants(t *testing.T) {
 	// treated as an empty one, and an unreadable actor must not be treated as
 	// holding everything.
 	t.Run("an unreadable authority lookup denies the grant", func(t *testing.T) {
-		for name, authority := range map[string]GrantAuthorityRepository{
+		for name, authority := range map[string]*mockGrantAuthorityRepo{
 			"role permissions unreadable": &mockGrantAuthorityRepo{
 				rolePermissionNamesFn: func(int64) ([]string, error) { return nil, errors.New("db err") },
 			},

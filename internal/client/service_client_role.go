@@ -31,10 +31,7 @@ func (s *clientService) AssignClientRole(ctx context.Context, ClientUUID uuid.UU
 
 	// Granting a role grants everything in it, so the role's contents — not the
 	// role itself — are what the actor must already hold.
-	if s.grantAuthorityRepo == nil {
-		return nil, apperror.NewInternal("could not resolve the permissions this role grants", nil)
-	}
-	conferred, err := s.grantAuthorityRepo.RolePermissions(ctx, roleID)
+	conferred, err := s.roles.RolePermissionRefs(ctx, roleID)
 	if err != nil {
 		// Fail CLOSED: an unreadable role must not be treated as an empty one.
 		return nil, apperror.NewInternal("could not resolve the permissions this role grants", err)

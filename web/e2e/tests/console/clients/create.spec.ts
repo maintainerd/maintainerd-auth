@@ -449,7 +449,7 @@ test.describe('create client', () => {
   })
 
   test('C-CLI-25 keyboard only: choosing a client type keeps focus on the field', async ({ page }) => {
-    knownBug('UIX-221', 'picking an option in a select with the keyboard drops focus to <body> (the client type select is also re-created when its value changes)')
+    knownBug('UIX-235', 'picking an option in a select with the keyboard drops focus to <body> (the client type select is also re-created when its value changes)')
     const form = new ClientForm(page)
     await form.openCreate()
     await form.clientType.focus()

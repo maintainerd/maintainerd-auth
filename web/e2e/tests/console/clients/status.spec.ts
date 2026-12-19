@@ -1,5 +1,5 @@
 import { expectAccessible } from '../../../lib/qa/a11y'
-import { expect, knownBug, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
+import { expect, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { expectExactlyOneWrite, expectNoWrite, rapidClick } from '../../../lib/qa/writes'
 import {
@@ -95,7 +95,6 @@ test.describe('client status and delete', () => {
   })
 
   test('C-CLI-55 status is shown as a translated label, not the raw enum', async ({ page, operator }) => {
-    knownBug('UIX-218', 'status badges, the status filter and the status toast print the API enum ("inactive") instead of catalog copy')
     const client = await seedClient(operator, { type: 'spa', status: 'inactive' })
     const row = await openListingFor(page, client.name)
     await expect(row).toContainText('Inactive')

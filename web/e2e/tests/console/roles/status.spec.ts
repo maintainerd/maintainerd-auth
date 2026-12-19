@@ -110,7 +110,6 @@ test.describe('role status and delete', () => {
   })
 
   test('C-ROL-45 status is shown as a translated label, not the raw enum', async ({ page, operator }) => {
-    knownBug('UIX-218', 'status badges, the status filter and the status toast print the API enum ("inactive") instead of catalog copy')
     const role = await operator.role([], 'qa-badge')
     await operator.api('PUT', `/api/v1/roles/${role.id}/status`, { status: 'inactive' })
     const row = await openListingFor(page, role.name)

@@ -69,6 +69,12 @@ Ticket prefix: `UIX`. UIX-001…099 are console findings, UIX-101…199 identity
 | ⬜ Todo | [UIX-232](UIX-232-client-search-requires-the-term-in-name-and-display-name.md) | 🟡 Medium | Bug | The clients search finds a client only when both its name and its display name contain the term | Confirmed |
 | ⬜ Todo | [UIX-234](UIX-234-role-users-and-client-roles-rows-nest-a-button-inside-a-button.md) | 🟡 Medium | Bug | The Users tab of a role and the Roles tab of a client nest the "Open menu" button inside a role=button row | Confirmed |
 | ⬜ Todo | [UIX-235](UIX-235-client-type-select-loses-focus-after-a-keyboard-choice.md) | 🟡 Medium | Bug | Choosing a client type with the keyboard drops focus to the page body | Confirmed |
+| ⬜ Todo | [UIX-237](UIX-237-multi-field-listing-search-requires-every-field-to-match.md) | 🟡 Medium | Bug | A listing search that maps to several fields finds a row only when the term is in all of them | Confirmed |
+| ⬜ Todo | [UIX-240](UIX-240-policy-history-tab-hides-the-change-reason.md) | 🟡 Medium | Bug | The policy History tab never shows the change reason the edit form collects | Confirmed |
+| ⬜ Todo | [UIX-241](UIX-241-policy-statement-effect-select-and-remove-buttons-have-no-name.md) | 🟡 Medium | Bug | The policy editor's Effect select and its resource/action remove buttons have no accessible name | Confirmed |
+| ⬜ Todo | [UIX-242](UIX-242-policy-statement-entry-errors-not-shown.md) | 🟡 Medium | Bug | An empty resource or action entry in the policy editor is counted in the error summary but shows no message | Confirmed |
+| ⬜ Todo | [UIX-243](UIX-243-searchable-select-loses-the-selected-label.md) | 🟡 Medium | Bug | A server-searched select shows its placeholder again after the pick, though the value is set | Confirmed |
+| ⬜ Todo | [UIX-244](UIX-244-toast-nested-validation-details-render-object-object.md) | 🟡 Medium | Bug | A nested server validation error is toasted as "Validation failed: Document [object Object]" | Confirmed |
 | ✅ Done | [UIX-014](UIX-014-console-data-access-one-service-style-and-hooks-only.md) | ⚪ Low | Consistency | Console data access mixes three service styles, Redux thunks, raw axios and page-level service calls | Confirmed |
 | ✅ Done | [UIX-015](UIX-015-console-dead-code-after-the-identity-split.md) | ⚪ Low | Tech debt | Dead console code left by the move of self-service and sign-in to the identity app | Confirmed |
 | ✅ Done | [UIX-016](UIX-016-oversized-forms-and-copied-server-error-mapping.md) | ⚪ Low | Maintainability | Two forms are thousands of lines of `useState`, and the server-field-error mapping is copied into ten forms | Confirmed |
@@ -90,4 +96,7 @@ Ticket prefix: `UIX`. UIX-001…099 are console findings, UIX-101…199 identity
 | ⬜ Todo | [UIX-226](UIX-226-more-dialogs-accept-a-second-click-in-flight.md) | ⚪ Low | Bug | The Add Permissions, Assign Users, Attach policy, Add API, Assign Roles and Connect provider dialogs accept a second click while the first request is in flight | Confirmed |
 | ⬜ Todo | [UIX-228](UIX-228-client-form-offers-mtls-auth-methods-the-server-refuses.md) | ⚪ Low | Bug | The client form offers TLS Client Auth and Self-Signed TLS Client Auth, which the server refuses on save | Confirmed |
 | ⬜ Todo | [UIX-233](UIX-233-role-and-client-menus-offer-actions-the-role-cannot-perform.md) | ⚪ Low | Bug | Role and client menus, headers and tabs offer actions the caller's role cannot perform | Confirmed |
+| ⬜ Todo | [UIX-236](UIX-236-dialog-close-drops-focus-to-body.md) | ⚪ Low | Bug | Closing the Add Permission dialog leaves focus on the page body instead of the button that opened it | Confirmed |
+| ⬜ Todo | [UIX-238](UIX-238-permission-dialog-keeps-abandoned-values.md) | ⚪ Low | Bug | Reopening Add Permission after Cancel shows the name and description typed before | Confirmed |
+| ⬜ Todo | [UIX-239](UIX-239-policy-form-keeps-submitted-values-after-back.md) | ⚪ Low | Bug | Browser Back after a successful policy create shows the create form still filled with the submitted policy | Confirmed |
 <!-- index:end -->

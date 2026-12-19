@@ -59,8 +59,9 @@ export function UriListField({
               size="sm"
               onClick={() => onRemove(index)}
               disabled={disabled}
+              aria-label={t("clients.form.uriRemoveLabel", { label, index: index + 1 })}
             >
-              <Trash2 className="h-4 w-4" />
+              <Trash2 className="h-4 w-4" aria-hidden="true" />
             </Button>
           )}
         </div>

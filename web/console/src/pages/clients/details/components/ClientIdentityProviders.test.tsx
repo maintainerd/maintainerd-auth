@@ -161,4 +161,17 @@ describe("ClientIdentityProviders", () => {
     )
     expect(showSuccessMock).toHaveBeenCalledWith("Connection updated")
   })
+
+  it("names the connection editor's switches and display order input (UIX-230)", async () => {
+    renderWithProviders(
+      <ClientIdentityProviders client={makeClient({ connections: [makeConnection()] })} />,
+    )
+    await u().click(screen.getByRole("button", { name: /open menu/i }))
+    await u().click(await screen.findByText("Edit Connection"))
+
+    expect(screen.getByRole("switch", { name: "Default" })).toBeInTheDocument()
+    expect(screen.getByRole("switch", { name: "Enabled" })).toBeInTheDocument()
+    expect(screen.getByRole("switch", { name: "Allow token exchange" })).toBeInTheDocument()
+    expect(screen.getByRole("spinbutton", { name: "Display Order" })).toBeInTheDocument()
+  })
 })

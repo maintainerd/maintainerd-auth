@@ -168,31 +168,35 @@ export function ClientIdentityProviders({ client }: ClientIdentityProvidersProps
                 {editingId === connection.client_identity_provider_id && (
                   <div className="mt-3 border-t pt-3 space-y-2">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-medium">{t("common.labels.default")}</span>
+                      <span id={`${connection.client_identity_provider_id}-default`} className="text-xs font-medium">{t("common.labels.default")}</span>
                       <Switch
+                        aria-labelledby={`${connection.client_identity_provider_id}-default`}
                         checked={connection.is_default}
                         onCheckedChange={(v) => updateConnection(connection, { is_default: v })}
                       />
                     </div>
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-medium">{t("clients.configValue.enabled")}</span>
+                      <span id={`${connection.client_identity_provider_id}-enabled`} className="text-xs font-medium">{t("clients.configValue.enabled")}</span>
                       <Switch
+                        aria-labelledby={`${connection.client_identity_provider_id}-enabled`}
                         checked={connection.enabled}
                         onCheckedChange={(v) => updateConnection(connection, { enabled: v })}
                       />
                     </div>
                     {!connection.identity_provider.is_system && (
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-medium" title={t("clients.identityProviders.tokenExchangeHint")}>{t("clients.identityProviders.tokenExchange")}</span>
+                        <span id={`${connection.client_identity_provider_id}-exchange`} className="text-xs font-medium" title={t("clients.identityProviders.tokenExchangeHint")}>{t("clients.identityProviders.tokenExchange")}</span>
                         <Switch
+                          aria-labelledby={`${connection.client_identity_provider_id}-exchange`}
                           checked={!!connection.allow_token_exchange}
                           onCheckedChange={(v) => updateConnection(connection, { allow_token_exchange: v })}
                         />
                       </div>
                     )}
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-medium">{t("clients.identityProviders.displayOrderEdit")}</span>
+                      <span id={`${connection.client_identity_provider_id}-order`} className="text-xs font-medium">{t("clients.identityProviders.displayOrderEdit")}</span>
                       <Input
+                        aria-labelledby={`${connection.client_identity_provider_id}-order`}
                         type="number"
                         className="w-20 h-7 text-xs"
                         defaultValue={connection.display_order}

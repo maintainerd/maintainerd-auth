@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { useNavigate } from "react-router-dom"
+import { Link } from "react-router-dom"
 import { useTranslation } from "react-i18next"
 import { Users, Mail, Plus, Trash2 } from "lucide-react"
 import { Button, ListSkeleton } from "@maintainerd/maintainerd-ui"
@@ -18,7 +18,6 @@ interface RoleUsersProps {
 
 export function RoleUsers({ roleId }: RoleUsersProps) {
   const { t } = useTranslation()
-  const navigate = useNavigate()
   const { showSuccess, showError } = useToast()
   const removeRoleMutation = useRemoveUserRole()
 
@@ -97,24 +96,10 @@ export function RoleUsers({ roleId }: RoleUsersProps) {
             return (
               <div
                 key={user.user_id}
-                role="button"
-                tabIndex={0}
-                onClick={(e) => {
-                  // Ignore clicks coming from the actions menu (its button and
-                  // portaled items), so only the row body navigates.
-                  const target = e.target as HTMLElement
-                  if (!e.currentTarget.contains(target) || target.closest("button, a")) return
-                  navigate(`/users/${user.user_id}`)
-                }}
-                onKeyDown={(e) => {
-                  if (e.target !== e.currentTarget) return
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault()
-                    navigate(`/users/${user.user_id}`)
-                  }
-                }}
+                // The name link covers the whole row (stretched link), so the row is
+                // one link and the menu is a sibling control, never nested (UIX-234).
                 data-md-listing-item
-                className="flex cursor-pointer items-start justify-between gap-3 rounded-lg border p-4 transition-colors hover:bg-accent/50"
+                className="relative flex items-start justify-between gap-3 rounded-lg border p-4 transition-colors hover:bg-accent/50"
               >
                 <div className="flex min-w-0 items-start gap-3">
                   <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground shadow-sm shadow-blue-500/20">
@@ -122,9 +107,12 @@ export function RoleUsers({ roleId }: RoleUsersProps) {
                   </div>
                   <div className="min-w-0 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-semibold">
+                      <Link
+                        to={`/users/${user.user_id}`}
+                        className="text-sm font-semibold after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:rounded-lg focus-visible:after:ring-2 focus-visible:after:ring-ring"
+                      >
                         {user.fullname || user.username}
-                      </span>
+                      </Link>
                       <StatusBadge status={user.status} />
                     </div>
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
@@ -138,7 +126,9 @@ export function RoleUsers({ roleId }: RoleUsersProps) {
                     </div>
                   </div>
                 </div>
-                <RowActions items={actions} />
+                <div className="relative z-10">
+                  <RowActions items={actions} />
+                </div>
               </div>
             )
           })}

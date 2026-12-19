@@ -39,3 +39,7 @@ The SDKs were built for relying parties and resource servers, not for platform s
 
 ## Related
 ECO-040, ECO-027, ECO-031, IAM-031. Contract: `docs/integration/core.md` §6, §11.
+
+## Follow-up 2026-12-19
+
+The SDK clients do not yet wrap `TenantService/SetTenantBillingStatus` (IAM-033) or `InviteTenantOwner` (ECO-038). They are also pinned to an auth `main` commit until auth tags `api/vX.Y.Z`.

@@ -9,6 +9,9 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
 } from "@maintainerd/maintainerd-ui"
 import { ConfirmationDialog, DeleteConfirmationDialog } from "@/components/dialog"
 
@@ -31,6 +34,8 @@ export interface RowActionItem {
   destructive?: boolean
   /** When set, the item opens a confirmation dialog before running `onSelect`. */
   confirm?: RowActionConfirm
+  /** Greys the item out and shows this as its tooltip and accessible description (e.g. why it is unavailable). */
+  disabledHint?: string
   /** Render a separator above this item. */
   separatorBefore?: boolean
 }
@@ -91,13 +96,28 @@ export function RowActions({
           {items.map((item) => (
             <div key={item.key}>
               {item.separatorBefore && <DropdownMenuSeparator />}
-              <DropdownMenuItem
-                onClick={() => handleSelect(item)}
-                className={item.destructive ? "text-destructive" : undefined}
-              >
-                <item.icon className="mr-2 h-4 w-4" />
-                {item.label}
-              </DropdownMenuItem>
+              {item.disabledHint ? (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <span className="block">
+                      <DropdownMenuItem disabled className={item.destructive ? "text-destructive" : undefined}>
+                        <item.icon className="mr-2 h-4 w-4" />
+                        {item.label}
+                        <span className="sr-only">{item.disabledHint}</span>
+                      </DropdownMenuItem>
+                    </span>
+                  </TooltipTrigger>
+                  <TooltipContent side="left">{item.disabledHint}</TooltipContent>
+                </Tooltip>
+              ) : (
+                <DropdownMenuItem
+                  onClick={() => handleSelect(item)}
+                  className={item.destructive ? "text-destructive" : undefined}
+                >
+                  <item.icon className="mr-2 h-4 w-4" />
+                  {item.label}
+                </DropdownMenuItem>
+              )}
             </div>
           ))}
         </DropdownMenuContent>

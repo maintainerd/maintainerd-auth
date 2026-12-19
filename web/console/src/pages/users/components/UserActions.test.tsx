@@ -77,6 +77,18 @@ describe("UserActions", () => {
     expect(navigateMock).toHaveBeenCalledWith("/users/u1")
   })
 
+  it("disables Delete on the signed-in user's own row and explains why", async () => {
+    const u = user()
+    renderWithProviders(<UserActions user={makeUser()} />, { session: { userId: "u1" } })
+    await openMenu(u)
+    const item = await screen.findByRole("menuitem", { name: /Delete User/ })
+    expect(item).toHaveAttribute("aria-disabled", "true")
+    expect(item).toHaveAccessibleName(/You can't delete your own account here/)
+    await u.click(item)
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+    expect(deleteMutateAsync).not.toHaveBeenCalled()
+  })
+
   it("navigates to edit", async () => {
     const u = user()
     renderWithProviders(<UserActions user={makeUser()} />)

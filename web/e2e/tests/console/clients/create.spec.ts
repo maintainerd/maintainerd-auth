@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto'
 import { expectAccessible } from '../../../lib/qa/a11y'
 import { expect, knownBug, signInToConsole, test, toast, uniqueName } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
@@ -251,7 +252,7 @@ test.describe('create client', () => {
 
   test('C-CLI-13 boundaries saved by the server: 3 and 50 character names, 8 and 200 character display names, 253 character domain', async ({ page, operator }) => {
     const form = new ClientForm(page)
-    const tag = Math.random().toString(16).slice(2, 8)
+    const tag = randomBytes(3).toString('hex').slice(0, 6)
     const cases = [
       { name: `a${tag}`.slice(0, 3), displayName: 'e'.repeat(8), domain: '' },
       { name: `qa-max-${tag}`.padEnd(50, 'z'), displayName: 'd'.repeat(200), domain: `${'a'.repeat(249)}.com` },
@@ -297,7 +298,7 @@ test.describe('create client', () => {
     knownBug('TEN-027', 'the API accepts client names with capitals, spaces and symbols; only the console enforces ^[a-z0-9_-]+$')
     const config = { grant_types: ['authorization_code'], response_types: ['code'], token_endpoint_auth_method: 'none' }
     for (const name of ['Has Space!', 'UPPER-CASE', 'dots.and/slashes']) {
-      const res = await operator.raw('POST', '/api/v1/clients', { name: `${name}-${Math.random().toString(16).slice(2, 6)}`, display_name: 'Crafted name client', client_type: 'spa', status: 'active', config })
+      const res = await operator.raw('POST', '/api/v1/clients', { name: `${name}-${randomBytes(2).toString('hex').slice(0, 4)}`, display_name: 'Crafted name client', client_type: 'spa', status: 'active', config })
       expect(res.status(), name).toBe(400)
     }
   })

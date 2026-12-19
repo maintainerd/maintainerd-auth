@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto'
 import { expect, type Locator, type Page } from '@playwright/test'
 
 // Page helpers owned by the console Roles lane (docs/qa/README.md: an area's
@@ -123,7 +124,7 @@ export async function seedApi(operator: Operator, count = 2): Promise<SeededApi>
 
 /** A custom policy with one allow statement the admin holds (policies cannot grant more than their author has). */
 export async function seedPolicy(operator: Operator, label = 'qa-pol'): Promise<{ id: string; name: string }> {
-  const name = `${label}-${Math.random().toString(16).slice(2, 10)}`
+  const name = `${label}-${randomBytes(4).toString('hex').slice(0, 8)}`
   const p = await operator.api<{ policy_id: string }>('POST', '/api/v1/policies', {
     name,
     description: 'QA seeded policy',

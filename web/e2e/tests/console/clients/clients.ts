@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto'
 import { expect, type Locator, type Page } from '@playwright/test'
 import type { Operator } from '../../../lib/qa/operator'
 import { api, IDENTITY_API } from '../../../lib/stack'
@@ -66,7 +67,7 @@ export async function seedClient(
   opts: { type?: ClientType; label?: string; status?: 'active' | 'inactive'; redirect?: string[] } = {},
 ): Promise<SeededClient> {
   const type = opts.type ?? 'traditional'
-  const name = `${(opts.label ?? 'qa-cli').slice(0, 20)}-${Math.random().toString(16).slice(2, 10)}`
+  const name = `${(opts.label ?? 'qa-cli').slice(0, 20)}-${randomBytes(4).toString('hex').slice(0, 8)}`
   const displayName = `QA client ${name}`
   const created = await operator.api<{ client: { client_id: string; identifier: string }; credentials?: { client_secret: string } }>('POST', '/api/v1/clients', {
     name,
@@ -225,7 +226,7 @@ export interface ApiRef {
 
 /** A new API with no permissions (its own service), for cases that need a second API. */
 export async function seedBareApi(operator: Operator): Promise<ApiRef> {
-  const suffix = Math.random().toString(16).slice(2, 10)
+  const suffix = randomBytes(4).toString('hex').slice(0, 8)
   const svc = await operator.api<{ service_id: string }>('POST', '/api/v1/services', {
     name: `qa-svc-${suffix}`,
     display_name: `QA service ${suffix}`,
@@ -264,7 +265,7 @@ export async function seedAuthApiPermissions(operator: Operator): Promise<{ api:
 
 /** An identity provider of its own (Auth0, its own issuer and client id), which a client can connect and disconnect. */
 export async function seedIdp(operator: Operator): Promise<{ id: string; name: string; displayName: string }> {
-  const suffix = Math.random().toString(16).slice(2, 10)
+  const suffix = randomBytes(4).toString('hex').slice(0, 8)
   const name = `qa-idp-${suffix}`
   const displayName = `QA IdP ${name}`
   const created = await operator.api<{ identity_provider_id: string }>('POST', '/api/v1/identity_providers', {
@@ -292,7 +293,7 @@ export async function getClientApis(operator: Operator, clientId: string): Promi
 }
 
 /** A client created inside another tenant, through the root tenant's admin routes. */
-export async function foreignClient(operator: Operator, tenantId: string, name = `qa-foreign-${Math.random().toString(16).slice(2, 8)}`) {
+export async function foreignClient(operator: Operator, tenantId: string, name = `qa-foreign-${randomBytes(3).toString('hex').slice(0, 6)}`) {
   const created = await operator.api<{ client: { client_id: string; identifier: string } }>('POST', `/api/v1/admin/tenants/${tenantId}/clients`, {
     name,
     display_name: 'Foreign tenant client',

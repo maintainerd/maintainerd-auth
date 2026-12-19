@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto'
 import { expectAccessible } from '../../../lib/qa/a11y'
 import { expect, pageFetch, signInToConsole, test } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
@@ -110,7 +111,7 @@ test.describe('client URIs', () => {
 
   test('C-CLI-107 another tenant\'s client answers 404 on every URI route, for reads and writes alike', async ({ page, operator, otherTenant }) => {
     const created = await operator.api<{ client: { client_id: string } }>('POST', `/api/v1/admin/tenants/${otherTenant.tenant.id}/clients`, {
-      name: `qa-foreign-${Math.random().toString(16).slice(2, 8)}`,
+      name: `qa-foreign-${randomBytes(3).toString('hex').slice(0, 6)}`,
       display_name: 'Foreign tenant client',
       client_type: 'spa',
       status: 'active',

@@ -112,7 +112,7 @@ The area is the folder under `tests/<app>/`; specs directly under `tests/<app>/`
 
 ## Area checklists
 
-Status today: **console Users** is the reference area, written to the full taxonomy and run on 2026-12-06 ([report](reports/2026-12-06/summary.md)). Every other area has its checklist below at the taxonomy level, with ⬜ until its lane writes the cases; the lane expands each row into one case per form or action of its [inventory](inventory.md) section, as Users does.
+Status today: **console Users** is the reference area, written to the full taxonomy and run on 2026-12-06 ([report](reports/2026-12-06/summary.md)). **Console Roles** and **console Clients** follow it, run on 2026-12-19 ([report](reports/2026-12-19/summary.md)). Every other area has its checklist below at the taxonomy level, with ⬜ until its lane writes the cases; the lane expands each row into one case per form or action of its [inventory](inventory.md) section, as Users does.
 
 ### Console › Users (`C-USR`) — reference area
 
@@ -239,23 +239,150 @@ Scope: create, edit, status, delete and roles, the listing, and the access rules
 
 ### Console › Clients (`C-CLI`)
 
-[Inventory](inventory.md#c3) · specs go in `web/e2e/tests/console/clients/` · status: not written yet.
+[Inventory](inventory.md#c3) · specs in [`web/e2e/tests/console/clients/`](../../web/e2e/tests/console/clients/) · 138 cases: 119 ✅, 19 ❌ on 14 tickets (run 2026-12-19).
+
+Scope: create (each client type), edit, status, delete, secret rotation, redirect URIs, logout URLs and web origins, identity providers, APIs and permissions, roles, the listing and its filters. The tabs read-only for a lesser role are scanned in C-CLI-178. Not covered: federation token exchange against a live upstream (needs an external IdP), DCR-registered clients (no DCR flow here), mTLS client authentication (refused by the server, UIX-228), and a cross-tenant provider connection (the root tenant has no admin route to another tenant's providers).
 
 | Case | Taxonomy | Steps | Expected | Spec | Status |
 |---|---|---|---|---|---|
-| C-CLI-01 | A | Create, edit, change status and delete with valid values; every action of the inventory section | Saved; UI confirms; API matches; side effects hold | `tests/console/clients/` | ⬜ |
-| C-CLI-02 | B | Submit each form with every required field empty | Field errors and summary; no request | `tests/console/clients/` | ⬜ |
-| C-CLI-03 | C | Each format rule of each form | Field error per rule; no request | `tests/console/clients/` | ⬜ |
-| C-CLI-04 | D | min-1, min, max, max+1, unicode, whitespace-only for every bounded field | Client and server agree; accepted values saved | `tests/console/clients/` | ⬜ |
-| C-CLI-05 | E | Duplicate of each unique field (name, slug, URI, key) | 409 on the field; case and tenant scope as designed | `tests/console/clients/` | ⬜ |
-| C-CLI-06 | F | Double click every submit and confirm button | Exactly one write | `tests/console/clients/` | ⬜ |
-| C-CLI-07 | G | Stub a 500 on each write; trigger one real 4xx | Message shown; values kept; no success claimed | `tests/console/clients/` | ⬜ |
-| C-CLI-08 | H | A role without the area's write permissions (`operator.role([...read])`) | Controls hidden; route refused; 403 from the browser | `tests/console/clients/` | ⬜ |
-| C-CLI-09 | I | `otherTenant` resource ids on every route and write | 404; absent from lists | `tests/console/clients/` | ⬜ |
-| C-CLI-10 | J | Reload and Back on dirty forms and mid-dialog; reload with filters/tabs | Prompt when dirty; nothing written; state kept | `tests/console/clients/` | ⬜ |
-| C-CLI-11 | K | Each flow keyboard-only; axe on every page state and dialog | Completes; focus kept; no violations | `tests/console/clients/` | ⬜ |
-| C-CLI-12 | L | Raw-key scan on every page, dialog, toast and error state | No raw keys | `tests/console/clients/` | ⬜ |
-| C-CLI-13 | A | URIs, IdP connections, APIs and permissions, roles, secret rotation (shown once) | As inventory; secret never readable again | `tests/console/clients/` | ⬜ |
+| C-CLI-01 | A | Happy path, traditional web app | Saved as entered; the secret is shown once and never again | [create.spec.ts](../../web/e2e/tests/console/clients/create.spec.ts) | ✅ |
+| C-CLI-02 | A | Happy path, single page app | No secret, public client, URIs and web origins saved | [create.spec.ts](../../web/e2e/tests/console/clients/create.spec.ts) | ✅ |
+| C-CLI-03 | A | Happy path, native mobile app | A reverse-domain custom scheme redirect is accepted | [create.spec.ts](../../web/e2e/tests/console/clients/create.spec.ts) | ✅ |
+| C-CLI-04 | A | Happy path, machine to machine | Scopes saved, the shown secret mints a token, a wrong one does not | [create.spec.ts](../../web/e2e/tests/console/clients/create.spec.ts) | ✅ |
+| C-CLI-05 | B | Required fields empty | Inline errors, summary, no request | [create.spec.ts](../../web/e2e/tests/console/clients/create.spec.ts) | ✅ |
+| C-CLI-06 | C | Invalid formats | A domain that is not a host, a short display name; no request | [create.spec.ts](../../web/e2e/tests/console/clients/create.spec.ts) | ✅ |
+| C-CLI-07 | C | Type each invalid redirect URI (http, fragment, `javascript:`, credentials, custom scheme on an SPA, bad scheme on mobile, relative path) and submit | Each is refused with its reason (relative path: by the browser); loopback http accepted; no POST | [create.spec.ts](../../web/e2e/tests/console/clients/create.spec.ts) | ✅ |
+| C-CLI-08 | C | Refresh lifetime below access; private_key_jwt without keys; invalid JWKS JSON; a JWK with a private member | Each refused with its reason; no POST | [create.spec.ts](../../web/e2e/tests/console/clients/create.spec.ts) | ✅ |
+| C-CLI-09 | C | Open the Token Endpoint Auth Method select of a traditional client | No TLS Client Auth or Self-Signed TLS Client Auth (the server refuses them) | [create.spec.ts](../../web/e2e/tests/console/clients/create.spec.ts) | ❌ [UIX-228](../planning/backlog/14-frontend/UIX-228-client-form-offers-mtls-auth-methods-the-server-refuses.md) |
+| C-CLI-10 | D | Boundaries | Name 2/3/50/51, display name 7/8/200/201, domain 2/3/253/254; unicode and whitespace-only | [create.spec.ts](../../web/e2e/tests/console/clients/create.spec.ts) | ✅ |
+| C-CLI-11 | D | Display name of eight spaces | Refused with the required message; no POST | [create.spec.ts](../../web/e2e/tests/console/clients/create.spec.ts) | ❌ [TEN-028](../planning/backlog/04-tenancy-clients-setup/TEN-028-client-display-name-accepts-only-spaces.md) |
+| C-CLI-12 | C | The name field keeps the letters typed | Capitals are lower-cased, not dropped; other symbols are dropped | [create.spec.ts](../../web/e2e/tests/console/clients/create.spec.ts) | ❌ [UIX-223](../planning/backlog/14-frontend/UIX-223-slug-inputs-drop-capital-letters.md) |
+| C-CLI-13 | D | Boundaries saved by the server | 3 and 50 character names, 8 and 200 character display names, 253 character domain | [create.spec.ts](../../web/e2e/tests/console/clients/create.spec.ts) | ✅ |
+| C-CLI-14 | D | Crafted POSTs: name 2/51, display name 7/201, bad type/status, domain 2/254/bad host, no config, 17 KB config, grant/auth mismatches | Every one answers 400 | [create.spec.ts](../../web/e2e/tests/console/clients/create.spec.ts) | ✅ |
+| C-CLI-15 | D | Crafted POSTs with names `Has Space!`, `UPPER-CASE`, `dots.and/slashes` | Refused (400), as the form refuses them | [create.spec.ts](../../web/e2e/tests/console/clients/create.spec.ts) | ❌ [TEN-027](../planning/backlog/04-tenancy-clients-setup/TEN-027-client-name-rules-are-not-enforced-by-the-server.md) |
+| C-CLI-16 | E | Duplicate name | Refused on the field, nothing created | [create.spec.ts](../../web/e2e/tests/console/clients/create.spec.ts) | ❌ [UIX-224](../planning/backlog/14-frontend/UIX-224-duplicate-name-409-is-a-toast-only.md) |
+| C-CLI-17 | E | Duplicates | The server answers 409 for a retyped name; display names may repeat | [create.spec.ts](../../web/e2e/tests/console/clients/create.spec.ts) | ✅ |
+| C-CLI-18 | F | Double submit | One POST, one client | [create.spec.ts](../../web/e2e/tests/console/clients/create.spec.ts) | ✅ |
+| C-CLI-19 | G, L | Server error on create | The message is shown, the form keeps its values | [create.spec.ts](../../web/e2e/tests/console/clients/create.spec.ts) | ✅ |
+| C-CLI-20 | G | The client is created but its URIs fail to save | The user is told, and is not left to create a second client | [create.spec.ts](../../web/e2e/tests/console/clients/create.spec.ts) | ✅ |
+| C-CLI-21 | G | The secret survives a failed URI save | A confidential client shows its credentials with the reason | [create.spec.ts](../../web/e2e/tests/console/clients/create.spec.ts) | ✅ |
+| C-CLI-22 | J | Refresh mid-form | The browser asks first, nothing is created | [create.spec.ts](../../web/e2e/tests/console/clients/create.spec.ts) | ✅ |
+| C-CLI-23 | J | Back mid-form | "Discard changes?" keeps or drops the edit; back after create sends no second POST | [create.spec.ts](../../web/e2e/tests/console/clients/create.spec.ts) | ✅ |
+| C-CLI-24 | K | Keyboard only | Fill the basics and submit without a pointer | [create.spec.ts](../../web/e2e/tests/console/clients/create.spec.ts) | ✅ |
+| C-CLI-25 | K | Keyboard only | Choosing a client type keeps focus on the field | [create.spec.ts](../../web/e2e/tests/console/clients/create.spec.ts) | ❌ [UIX-235](../planning/backlog/14-frontend/UIX-235-client-type-select-loses-focus-after-a-keyboard-choice.md) |
+| C-CLI-26 | K, L | Axe scan and raw-key check | The form for each client type, then with errors shown | [create.spec.ts](../../web/e2e/tests/console/clients/create.spec.ts) | ✅ |
+| C-CLI-27 | K, L | Axe scan and raw-key check | The credentials panel shown after creating a confidential client | [create.spec.ts](../../web/e2e/tests/console/clients/create.spec.ts) | ✅ |
+| C-CLI-135 | E | A name differing only by case is the same client | The server refuses it | [create.spec.ts](../../web/e2e/tests/console/clients/create.spec.ts) | ❌ [TEN-027](../planning/backlog/04-tenancy-clients-setup/TEN-027-client-name-rules-are-not-enforced-by-the-server.md) |
+| C-CLI-30 | A | Happy path | Change the display name, status, domain, URIs and metadata; the rest is kept | [edit.spec.ts](../../web/e2e/tests/console/clients/edit.spec.ts) | ✅ |
+| C-CLI-31 | A | Edit an m2m client (name, scopes) and save | The secret from creation still gets a token | [edit.spec.ts](../../web/e2e/tests/console/clients/edit.spec.ts) | ✅ |
+| C-CLI-32 | A | Edit a client with two redirect URIs, remove one, Update | Saved with one URI | [edit.spec.ts](../../web/e2e/tests/console/clients/edit.spec.ts) | ✅ |
+| C-CLI-33 | B, D | Required and boundary rules on edit | Empty name and display name, 51-character name; no PUT | [edit.spec.ts](../../web/e2e/tests/console/clients/edit.spec.ts) | ✅ |
+| C-CLI-34 | E | Renaming onto another client's name | 409 on the field, client unchanged; its own name is no duplicate | [edit.spec.ts](../../web/e2e/tests/console/clients/edit.spec.ts) | ❌ [UIX-224](../planning/backlog/14-frontend/UIX-224-duplicate-name-409-is-a-toast-only.md) |
+| C-CLI-35 | E | Edit a client and save it under its own name | No duplicate error; saved | [edit.spec.ts](../../web/e2e/tests/console/clients/edit.spec.ts) | ✅ |
+| C-CLI-36 | E | A client changed by someone else after the form loaded is not overwritten | The save answers 409 | [edit.spec.ts](../../web/e2e/tests/console/clients/edit.spec.ts) | ✅ |
+| C-CLI-37 | F | Double click Update Client | One PUT | [edit.spec.ts](../../web/e2e/tests/console/clients/edit.spec.ts) | ✅ |
+| C-CLI-38 | G | Server error on update | Shown, the edit stays in the form, nothing claims success | [edit.spec.ts](../../web/e2e/tests/console/clients/edit.spec.ts) | ✅ |
+| C-CLI-39 | G | Server error while saving the URIs of an edit | Shown, nothing claims success | [edit.spec.ts](../../web/e2e/tests/console/clients/edit.spec.ts) | ✅ |
+| C-CLI-40 | G, L | Open /clients/<unknown uuid>/edit, /clients/not-a-uuid and the details routes | "Client not found" state, no crash, no raw keys | [edit.spec.ts](../../web/e2e/tests/console/clients/edit.spec.ts) | ✅ |
+| C-CLI-41 | A | Open the edit form of `auth-console`; PUT a change | Fields and Update disabled, system warning; the server refuses | [edit.spec.ts](../../web/e2e/tests/console/clients/edit.spec.ts) | ✅ |
+| C-CLI-42 | J | Edit, Cancel → Keep editing, Update, reload the edit page, Cancel | Prompt only while dirty; the saved value is shown after the reload | [edit.spec.ts](../../web/e2e/tests/console/clients/edit.spec.ts) | ✅ |
+| C-CLI-43 | J | Refresh with an unsaved edit | The browser asks first and nothing is written | [edit.spec.ts](../../web/e2e/tests/console/clients/edit.spec.ts) | ✅ |
+| C-CLI-44 | K | Keyboard only | Tab to Display Name, replace, Enter on Update Client | [edit.spec.ts](../../web/e2e/tests/console/clients/edit.spec.ts) | ✅ |
+| C-CLI-45 | K, L | Axe scan and raw-key check | The edit form of each client type and the discard dialog | [edit.spec.ts](../../web/e2e/tests/console/clients/edit.spec.ts) | ✅ |
+| C-CLI-46 | K | Edit a client with two redirect URIs; axe and the remove button | The trash button has an accessible name | [edit.spec.ts](../../web/e2e/tests/console/clients/edit.spec.ts) | ❌ [UIX-229](../planning/backlog/14-frontend/UIX-229-uri-row-remove-button-has-no-accessible-name.md) |
+| C-CLI-50 | A | Deactivate from the row | The dialog explains the effect; toast, badge, saved; the client can no longer sign in | [status.spec.ts](../../web/e2e/tests/console/clients/status.spec.ts) | ✅ |
+| C-CLI-51 | A | Activate from the row | Toast, saved, the client works again | [status.spec.ts](../../web/e2e/tests/console/clients/status.spec.ts) | ✅ |
+| C-CLI-52 | A | Open the row menu of an active, an inactive and the built-in console client | Only the valid items (the system client: View Details and Edit Client) | [status.spec.ts](../../web/e2e/tests/console/clients/status.spec.ts) | ✅ |
+| C-CLI-53 | A | The server refuses what the menu hides | A system client cannot be deactivated or deleted | [status.spec.ts](../../web/e2e/tests/console/clients/status.spec.ts) | ✅ |
+| C-CLI-54 | A | Details ⋮ → Deactivate Client, then Activate Client | Toasts; API inactive then active | [status.spec.ts](../../web/e2e/tests/console/clients/status.spec.ts) | ✅ |
+| C-CLI-55 | A, L | List an inactive client | Status shown as catalog copy ("Inactive") | [status.spec.ts](../../web/e2e/tests/console/clients/status.spec.ts) | ✅ |
+| C-CLI-56 | A | Delete from the row | The button waits for the exact name; toast, gone from the list, the API and the token endpoint | [status.spec.ts](../../web/e2e/tests/console/clients/status.spec.ts) | ✅ |
+| C-CLI-57 | A | Details ⋮ → Delete Client; type the name; Delete | Toast; lands on /clients; API 404 | [status.spec.ts](../../web/e2e/tests/console/clients/status.spec.ts) | ✅ |
+| C-CLI-58 | E | Delete a client, create another with its name | 201: the name is free again | [status.spec.ts](../../web/e2e/tests/console/clients/status.spec.ts) | ✅ |
+| C-CLI-59 | F | Double click on the status confirm | One PUT | [status.spec.ts](../../web/e2e/tests/console/clients/status.spec.ts) | ✅ |
+| C-CLI-60 | F | Double click on Delete | One DELETE (row and header) | [status.spec.ts](../../web/e2e/tests/console/clients/status.spec.ts) | ✅ |
+| C-CLI-61 | J | Open the deactivate and the delete dialogs; Cancel, Escape | No PUT and no DELETE; the client is unchanged | [status.spec.ts](../../web/e2e/tests/console/clients/status.spec.ts) | ✅ |
+| C-CLI-62 | G | Server error on status and on delete | Shown, nothing claims success, the client stays | [status.spec.ts](../../web/e2e/tests/console/clients/status.spec.ts) | ✅ |
+| C-CLI-63 | K | Keyboard only | Row menu, Deactivate Client, confirm with the keyboard | [status.spec.ts](../../web/e2e/tests/console/clients/status.spec.ts) | ✅ |
+| C-CLI-64 | K | Keyboard only | Type the name, Tab to Delete, Enter | [status.spec.ts](../../web/e2e/tests/console/clients/status.spec.ts) | ✅ |
+| C-CLI-65 | K, L | Axe scan and raw-key check | Deactivate dialog, delete dialog and the toast | [status.spec.ts](../../web/e2e/tests/console/clients/status.spec.ts) | ✅ |
+| C-CLI-80 | A | Credentials tab of an m2m client | Confidential model, client id and UUID, hashed-secret note, Rotate Secret; no secret shown | [credentials.spec.ts](../../web/e2e/tests/console/clients/credentials.spec.ts) | ✅ |
+| C-CLI-81 | A | Credentials tab of an SPA; POST rotate-secret | Public client, no Rotate Secret; the server refuses | [credentials.spec.ts](../../web/e2e/tests/console/clients/credentials.spec.ts) | ✅ |
+| C-CLI-82 | A | Rotate | The dialog warns, the new secret is shown once, the old one works for the grace period, the new one now | [credentials.spec.ts](../../web/e2e/tests/console/clients/credentials.spec.ts) | ✅ |
+| C-CLI-83 | A | Rotate, then Copy on the new secret | Toast; the clipboard holds the secret | [credentials.spec.ts](../../web/e2e/tests/console/clients/credentials.spec.ts) | ✅ |
+| C-CLI-84 | A | Copy the client id and the client UUID | The clipboard holds each; toast for the UUID | [credentials.spec.ts](../../web/e2e/tests/console/clients/credentials.spec.ts) | ✅ |
+| C-CLI-85 | A | Rotating again retires the earlier secrets | Only the newest and the one before it are accepted | [credentials.spec.ts](../../web/e2e/tests/console/clients/credentials.spec.ts) | ✅ |
+| C-CLI-86 | D | Grace period limits | 0 revokes the old secret at once; negative and more than 168 hours are refused | [credentials.spec.ts](../../web/e2e/tests/console/clients/credentials.spec.ts) | ✅ |
+| C-CLI-87 | J | Open the rotate dialog; Cancel, Escape | No POST; the secret still works | [credentials.spec.ts](../../web/e2e/tests/console/clients/credentials.spec.ts) | ✅ |
+| C-CLI-88 | G | Server error on rotate | Shown, no secret displayed, the old secret still works | [credentials.spec.ts](../../web/e2e/tests/console/clients/credentials.spec.ts) | ✅ |
+| C-CLI-89 | A | Credentials tab of `auth-console`; POST rotate-secret | No Rotate Secret; the server refuses | [credentials.spec.ts](../../web/e2e/tests/console/clients/credentials.spec.ts) | ✅ |
+| C-CLI-90 | K | Keyboard only | Open the dialog, confirm with Enter | [credentials.spec.ts](../../web/e2e/tests/console/clients/credentials.spec.ts) | ✅ |
+| C-CLI-91 | K, L | Axe scan and raw-key check | The tab, the rotate dialog and the revealed secret | [credentials.spec.ts](../../web/e2e/tests/console/clients/credentials.spec.ts) | ✅ |
+| C-CLI-100 | A | Details › URIs & Origins of a client with all three kinds | Each URI under its heading; no raw keys | [uris.spec.ts](../../web/e2e/tests/console/clients/uris.spec.ts) | ✅ |
+| C-CLI-101 | A | Details › URIs & Origins of an m2m client | Empty state | [uris.spec.ts](../../web/e2e/tests/console/clients/uris.spec.ts) | ✅ |
+| C-CLI-102 | A | Replace semantics | A type that is sent is replaced, a type that is left out is untouched, an empty list clears it | [uris.spec.ts](../../web/e2e/tests/console/clients/uris.spec.ts) | ✅ |
+| C-CLI-103 | A | One URI at a time | Add, change and delete through the URI endpoints; the same URI twice is refused | [uris.spec.ts](../../web/e2e/tests/console/clients/uris.spec.ts) | ✅ |
+| C-CLI-104 | D | Length limits | 5 to 2048 characters each, at most 100 per type, no blank entries | [uris.spec.ts](../../web/e2e/tests/console/clients/uris.spec.ts) | ✅ |
+| C-CLI-105 | C | PUT redirect URIs of an SPA and a mobile client: http, fragment, `javascript:`, `data:`, credentials, relative, custom scheme (SPA), bad scheme and `file:` (mobile); and the valid ones | The invalid are 400; https, loopback http and a reverse-domain scheme on mobile are 200 | [uris.spec.ts](../../web/e2e/tests/console/clients/uris.spec.ts) | ✅ |
+| C-CLI-107 | I | Browser sends GET, PUT and POST URIs for another tenant's client | All 404; that client's URIs unchanged | [uris.spec.ts](../../web/e2e/tests/console/clients/uris.spec.ts) | ✅ |
+| C-CLI-108 | K, L | Axe scan and raw-key check | The URIs tab with every kind of URI | [uris.spec.ts](../../web/e2e/tests/console/clients/uris.spec.ts) | ✅ |
+| C-CLI-120 | A | Add an API with two permissions | Toast, listed with its permission count, saved | [apis.spec.ts](../../web/e2e/tests/console/clients/apis.spec.ts) | ✅ |
+| C-CLI-121 | A | Add an API without permissions | It is listed with the empty-permissions note | [apis.spec.ts](../../web/e2e/tests/console/clients/apis.spec.ts) | ✅ |
+| C-CLI-122 | B | No API chosen | Add API cannot be pressed and sends nothing | [apis.spec.ts](../../web/e2e/tests/console/clients/apis.spec.ts) | ✅ |
+| C-CLI-123 | E | An API already on the client | The server refuses it a second time (409) and the dialog says so | [apis.spec.ts](../../web/e2e/tests/console/clients/apis.spec.ts) | ✅ |
+| C-CLI-124 | F | Double click on Add API | One POST | [apis.spec.ts](../../web/e2e/tests/console/clients/apis.spec.ts) | ❌ [UIX-226](../planning/backlog/14-frontend/UIX-226-more-dialogs-accept-a-second-click-in-flight.md) |
+| C-CLI-125 | G | Server error on add | Shown, nothing claims success, the dialog stays | [apis.spec.ts](../../web/e2e/tests/console/clients/apis.spec.ts) | ✅ |
+| C-CLI-126 | J | Open Add API, pick an API, Cancel | No POST | [apis.spec.ts](../../web/e2e/tests/console/clients/apis.spec.ts) | ✅ |
+| C-CLI-127 | A | Add a permission through the API's menu; remove one permission; remove the API (type its name) | Toasts; one DELETE each; the API and permissions themselves survive | [apis.spec.ts](../../web/e2e/tests/console/clients/apis.spec.ts) | ✅ |
+| C-CLI-128 | G | Server error on remove | Shown, the API stays listed | [apis.spec.ts](../../web/e2e/tests/console/clients/apis.spec.ts) | ✅ |
+| C-CLI-129 | D | POST: no permissions, a bad id, a permission under another API, the same permission twice, no APIs | 400, 400, 4xx, 409, 400 | [apis.spec.ts](../../web/e2e/tests/console/clients/apis.spec.ts) | ✅ |
+| C-CLI-130 | I | POST another tenant's API to this tenant's client | 400/404; not added | [apis.spec.ts](../../web/e2e/tests/console/clients/apis.spec.ts) | ✅ |
+| C-CLI-131 | K | Keyboard only | Open the dialog, pick the API with the keyboard, add | [apis.spec.ts](../../web/e2e/tests/console/clients/apis.spec.ts) | ✅ |
+| C-CLI-132 | K, L | Axe scan and raw-key check | The tab, the add dialog and the remove dialog | [apis.spec.ts](../../web/e2e/tests/console/clients/apis.spec.ts) | ✅ |
+| C-CLI-133 | A | Type an API's display name into the picker search | The option is listed | [apis.spec.ts](../../web/e2e/tests/console/clients/apis.spec.ts) | ❌ [UIX-231](../planning/backlog/14-frontend/UIX-231-add-api-dialog-search-matches-the-uuid-not-the-name.md) |
+| C-CLI-134 | D | Search `webhook-endpoint:read` (the 101st+ permission of the Auth API) in Add API | The permission is found | [apis.spec.ts](../../web/e2e/tests/console/clients/apis.spec.ts) | ❌ [UIX-225](../planning/backlog/14-frontend/UIX-225-assign-dialogs-list-only-the-first-100-rows.md) |
+| C-CLI-140 | A | Assign a role | Toast, listed on the tab, saved | [roles.spec.ts](../../web/e2e/tests/console/clients/roles.spec.ts) | ✅ |
+| C-CLI-141 | B | Nothing ticked | Assign Roles is disabled or says so, and sends nothing; roles already held are not offered | [roles.spec.ts](../../web/e2e/tests/console/clients/roles.spec.ts) | ✅ |
+| C-CLI-142 | F | Double click on Assign Roles | One POST | [roles.spec.ts](../../web/e2e/tests/console/clients/roles.spec.ts) | ❌ [UIX-226](../planning/backlog/14-frontend/UIX-226-more-dialogs-accept-a-second-click-in-flight.md) |
+| C-CLI-143 | G | Server error on assign | Shown, the dialog keeps the selection | [roles.spec.ts](../../web/e2e/tests/console/clients/roles.spec.ts) | ✅ |
+| C-CLI-144 | J | Tick a role, Cancel | No POST | [roles.spec.ts](../../web/e2e/tests/console/clients/roles.spec.ts) | ✅ |
+| C-CLI-145 | A | Remove a role from the client | Confirm, toast, gone; the role itself is kept | [roles.spec.ts](../../web/e2e/tests/console/clients/roles.spec.ts) | ✅ |
+| C-CLI-146 | G | Server error on remove | Shown, the role stays listed | [roles.spec.ts](../../web/e2e/tests/console/clients/roles.spec.ts) | ✅ |
+| C-CLI-147 | E | A role gives the client its permissions | The client can be granted a role, the role cannot be a duplicate | [roles.spec.ts](../../web/e2e/tests/console/clients/roles.spec.ts) | ✅ |
+| C-CLI-148 | I | POST another tenant's role to this tenant's client | 400/404; not assigned | [roles.spec.ts](../../web/e2e/tests/console/clients/roles.spec.ts) | ✅ |
+| C-CLI-149 | D | 100 roles sort before the target; search it in Assign Roles to Client | The 101st role is found and assigned | [roles.spec.ts](../../web/e2e/tests/console/clients/roles.spec.ts) | ❌ [UIX-225](../planning/backlog/14-frontend/UIX-225-assign-dialogs-list-only-the-first-100-rows.md) |
+| C-CLI-150 | K | Keyboard only | Open the dialog, search, tick, assign | [roles.spec.ts](../../web/e2e/tests/console/clients/roles.spec.ts) | ✅ |
+| C-CLI-151 | K, L | Axe scan and raw-key check | The Roles tab and the assign dialog | [roles.spec.ts](../../web/e2e/tests/console/clients/roles.spec.ts) | ❌ [UIX-234](../planning/backlog/14-frontend/UIX-234-role-users-and-client-roles-rows-nest-a-button-inside-a-button.md) |
+| C-CLI-155 | K, L | Axe scan and raw-key check | The tab, the editor, the connect and disconnect dialogs | [providers.spec.ts](../../web/e2e/tests/console/clients/providers.spec.ts) | ❌ [UIX-230](../planning/backlog/14-frontend/UIX-230-client-connection-editor-controls-have-no-accessible-name.md) |
+| C-CLI-160 | A | Identity Providers tab of a new client | Built-in provider, Default, connection UUID, no raw keys | [providers.spec.ts](../../web/e2e/tests/console/clients/providers.spec.ts) | ✅ |
+| C-CLI-161 | A | The built-in connection cannot be disconnected | No menu item, and the server refuses | [providers.spec.ts](../../web/e2e/tests/console/clients/providers.spec.ts) | ✅ |
+| C-CLI-162 | A | Connect a provider | Toast, listed, saved; one POST on a double click | [providers.spec.ts](../../web/e2e/tests/console/clients/providers.spec.ts) | ❌ [UIX-226](../planning/backlog/14-frontend/UIX-226-more-dialogs-accept-a-second-click-in-flight.md) |
+| C-CLI-163 | B | Nothing ticked | Connect sends nothing; a connected provider is not offered again | [providers.spec.ts](../../web/e2e/tests/console/clients/providers.spec.ts) | ✅ |
+| C-CLI-164 | A | Disconnect | The button waits for the provider's name; toast, gone; the provider itself is kept | [providers.spec.ts](../../web/e2e/tests/console/clients/providers.spec.ts) | ✅ |
+| C-CLI-165 | G | Server error on connect and on disconnect | Shown, nothing claims success, state unchanged | [providers.spec.ts](../../web/e2e/tests/console/clients/providers.spec.ts) | ✅ |
+| C-CLI-166 | J | Connect dialog → Cancel; Disconnect confirmation → Escape | No POST, no DELETE | [providers.spec.ts](../../web/e2e/tests/console/clients/providers.spec.ts) | ✅ |
+| C-CLI-167 | A | Edit Connection | Enabled, token exchange and display order are saved; Done closes the editor | [providers.spec.ts](../../web/e2e/tests/console/clients/providers.spec.ts) | ✅ |
+| C-CLI-168 | D | The connection rules the server holds | A provider twice, a negative display order, an unknown provider, an empty id | [providers.spec.ts](../../web/e2e/tests/console/clients/providers.spec.ts) | ✅ |
+| C-CLI-169 | K | Keyboard only | Open Connect provider, tick, connect | [providers.spec.ts](../../web/e2e/tests/console/clients/providers.spec.ts) | ✅ |
+| C-CLI-170 | A | Search by name and by display name; then a miss | One row each; empty state; no raw keys | [access.spec.ts](../../web/e2e/tests/console/clients/access.spec.ts) | ✅ |
+| C-CLI-171 | A, J | Filter Status = inactive; reload | Only inactive clients; filter kept after the reload | [access.spec.ts](../../web/e2e/tests/console/clients/access.spec.ts) | ✅ |
+| C-CLI-172 | A | Filter Client Type = m2m | Only m2m clients, shown as "Machine to Machine" | [access.spec.ts](../../web/e2e/tests/console/clients/access.spec.ts) | ✅ |
+| C-CLI-173 | A | Search the built-in console client; filter Type = system | System badge on the built-in; regular clients drop out | [access.spec.ts](../../web/e2e/tests/console/clients/access.spec.ts) | ✅ |
+| C-CLI-174 | J | Open a row, browser Back | Same filtered list URL and row | [access.spec.ts](../../web/e2e/tests/console/clients/access.spec.ts) | ✅ |
+| C-CLI-175 | A | Details and the OAuth & Tokens tab of a traditional client | UUID, type, domain, grants and auth method as saved; no raw keys | [access.spec.ts](../../web/e2e/tests/console/clients/access.spec.ts) | ✅ |
+| C-CLI-176 | L | Details › Metadata | Renders under catalog headings; no raw keys | [access.spec.ts](../../web/e2e/tests/console/clients/access.spec.ts) | ✅ |
+| C-CLI-177 | J | Open `?tab=credentials`, reload | The Credentials tab stays selected | [access.spec.ts](../../web/e2e/tests/console/clients/access.spec.ts) | ✅ |
+| C-CLI-178 | K, L | Axe scan and raw-key check | The listing, the row menu and every details tab | [access.spec.ts](../../web/e2e/tests/console/clients/access.spec.ts) | ✅ |
+| C-CLI-179 | K | Keyboard only | Tab reaches search, then New Client; Enter opens /clients/create | [access.spec.ts](../../web/e2e/tests/console/clients/access.spec.ts) | ✅ |
+| C-CLI-180 | H | Sign in as a `client:read` admin; open /clients, /clients/create, /clients/:id/edit | List visible, no New Client; create and edit show "You don't have access" | [access.spec.ts](../../web/e2e/tests/console/clients/access.spec.ts) | ✅ |
+| C-CLI-181 | H | Same admin opens a row menu, the header and the four tabs | Only View Details; no Edit, ⋮, Rotate Secret, Add API, Assign Role, Connect provider | [access.spec.ts](../../web/e2e/tests/console/clients/access.spec.ts) | ❌ [UIX-233](../planning/backlog/14-frontend/UIX-233-role-and-client-menus-offer-actions-the-role-cannot-perform.md) |
+| C-CLI-182 | H | Same admin's browser sends create, update, status, delete, rotate, URIs, assign role | Every write 403; nothing changes | [access.spec.ts](../../web/e2e/tests/console/clients/access.spec.ts) | ✅ |
+| C-CLI-183 | H | A user holding only `user:read` opens /clients and GETs /clients | "You don't have access"; 403 | [access.spec.ts](../../web/e2e/tests/console/clients/access.spec.ts) | ✅ |
+| C-CLI-184 | H | A `client:read` admin POSTs rotate-secret | 403; the body carries no secret | [access.spec.ts](../../web/e2e/tests/console/clients/access.spec.ts) | ✅ |
+| C-CLI-190 | I | Another tenant's client is not found in this console | Details, edit, listing search | [access.spec.ts](../../web/e2e/tests/console/clients/access.spec.ts) | ✅ |
+| C-CLI-191 | I | Browser sends GET (client, config, URIs, APIs, roles, providers), PUT, status, rotate, URIs, DELETE for another tenant's client | All 404; that client unchanged | [access.spec.ts](../../web/e2e/tests/console/clients/access.spec.ts) | ✅ |
+| C-CLI-192 | I, E | Creating a client with the name another tenant uses succeeds | Uniqueness is per tenant | [access.spec.ts](../../web/e2e/tests/console/clients/access.spec.ts) | ✅ |
+| C-CLI-193 | A | Search the name of a client whose display name is worded differently | The client is found | [access.spec.ts](../../web/e2e/tests/console/clients/access.spec.ts) | ❌ [UIX-232](../planning/backlog/14-frontend/UIX-232-client-search-requires-the-term-in-name-and-display-name.md) |
 
 ### Console › APIs and services (`C-API`)
 
@@ -297,23 +424,110 @@ Scope: create, edit, status, delete and roles, the listing, and the access rules
 
 ### Console › Roles (`C-ROL`)
 
-[Inventory](inventory.md#c6) · specs go in `web/e2e/tests/console/roles/` · status: not written yet.
+[Inventory](inventory.md#c6) · specs in [`web/e2e/tests/console/roles/`](../../web/e2e/tests/console/roles/) · 98 cases: 87 ✅, 11 ❌ on 8 tickets (run 2026-12-19).
+
+Scope: create, edit, status, delete, the Permissions, Users and Policies tabs (add, remove, attach, detach), the listing and its filter, system and default role rules. The effect of a grant on a sign-in is checked in C-ROL-57 and C-ROL-71.
 
 | Case | Taxonomy | Steps | Expected | Spec | Status |
 |---|---|---|---|---|---|
-| C-ROL-01 | A | Create, edit, change status and delete with valid values; every action of the inventory section | Saved; UI confirms; API matches; side effects hold | `tests/console/roles/` | ⬜ |
-| C-ROL-02 | B | Submit each form with every required field empty | Field errors and summary; no request | `tests/console/roles/` | ⬜ |
-| C-ROL-03 | C | Each format rule of each form | Field error per rule; no request | `tests/console/roles/` | ⬜ |
-| C-ROL-04 | D | min-1, min, max, max+1, unicode, whitespace-only for every bounded field | Client and server agree; accepted values saved | `tests/console/roles/` | ⬜ |
-| C-ROL-05 | E | Duplicate of each unique field (name, slug, URI, key) | 409 on the field; case and tenant scope as designed | `tests/console/roles/` | ⬜ |
-| C-ROL-06 | F | Double click every submit and confirm button | Exactly one write | `tests/console/roles/` | ⬜ |
-| C-ROL-07 | G | Stub a 500 on each write; trigger one real 4xx | Message shown; values kept; no success claimed | `tests/console/roles/` | ⬜ |
-| C-ROL-08 | H | A role without the area's write permissions (`operator.role([...read])`) | Controls hidden; route refused; 403 from the browser | `tests/console/roles/` | ⬜ |
-| C-ROL-09 | I | `otherTenant` resource ids on every route and write | 404; absent from lists | `tests/console/roles/` | ⬜ |
-| C-ROL-10 | J | Reload and Back on dirty forms and mid-dialog; reload with filters/tabs | Prompt when dirty; nothing written; state kept | `tests/console/roles/` | ⬜ |
-| C-ROL-11 | K | Each flow keyboard-only; axe on every page state and dialog | Completes; focus kept; no violations | `tests/console/roles/` | ⬜ |
-| C-ROL-12 | L | Raw-key scan on every page, dialog, toast and error state | No raw keys | `tests/console/roles/` | ⬜ |
-| C-ROL-13 | A | Add/remove permissions, assign users, attach policies | As inventory; access changes take effect on the next token | `tests/console/roles/` | ⬜ |
+| C-ROL-01 | A | Happy path | Every field, saved as entered | [form.spec.ts](../../web/e2e/tests/console/roles/form.spec.ts) | ✅ |
+| C-ROL-02 | B | Required fields empty | Inline error, summary, no request | [form.spec.ts](../../web/e2e/tests/console/roles/form.spec.ts) | ✅ |
+| C-ROL-03 | C | Type `read:Users` and `has space!` into Name | Only slug characters stay; capitals are lower-cased, not dropped (`read:users`) | [form.spec.ts](../../web/e2e/tests/console/roles/form.spec.ts) | ❌ [UIX-223](../planning/backlog/14-frontend/UIX-223-slug-inputs-drop-capital-letters.md) |
+| C-ROL-04 | D | Boundaries | Name 2/3/20/21, unicode, whitespace-only; description 100/101 | [form.spec.ts](../../web/e2e/tests/console/roles/form.spec.ts) | ✅ |
+| C-ROL-05 | D | Boundaries saved by the server | 3 and 20 character names, 100 character description | [form.spec.ts](../../web/e2e/tests/console/roles/form.spec.ts) | ✅ |
+| C-ROL-06 | D | Crafted POSTs: 2 and 21 characters, capitals, spaces, unicode, blanks, 101-character description, bad status, no status | Every one answers 400 | [form.spec.ts](../../web/e2e/tests/console/roles/form.spec.ts) | ✅ |
+| C-ROL-07 | E | Duplicate name | Refused on the field, nothing created | [form.spec.ts](../../web/e2e/tests/console/roles/form.spec.ts) | ❌ [UIX-224](../planning/backlog/14-frontend/UIX-224-duplicate-name-409-is-a-toast-only.md) |
+| C-ROL-08 | E | A name differing only by case is the same role | The API refuses it | [form.spec.ts](../../web/e2e/tests/console/roles/form.spec.ts) | ✅ |
+| C-ROL-09 | F | Double submit | One POST, one role | [form.spec.ts](../../web/e2e/tests/console/roles/form.spec.ts) | ✅ |
+| C-ROL-10 | G, L | Server error | The message is shown, the form keeps its values | [form.spec.ts](../../web/e2e/tests/console/roles/form.spec.ts) | ✅ |
+| C-ROL-11 | J | Refresh mid-form | The browser asks first, nothing is created | [form.spec.ts](../../web/e2e/tests/console/roles/form.spec.ts) | ✅ |
+| C-ROL-12 | J | Back mid-form | "Discard changes?" keeps or drops the edit; back after create sends no second POST | [form.spec.ts](../../web/e2e/tests/console/roles/form.spec.ts) | ✅ |
+| C-ROL-13 | K | Keyboard only | Fill the form and submit without a pointer | [form.spec.ts](../../web/e2e/tests/console/roles/form.spec.ts) | ✅ |
+| C-ROL-14 | K | Keyboard only | Choosing a status keeps focus on the field | [form.spec.ts](../../web/e2e/tests/console/roles/form.spec.ts) | ✅ |
+| C-ROL-15 | K, L | Axe scan and raw-key check | Empty form, then with the error shown | [form.spec.ts](../../web/e2e/tests/console/roles/form.spec.ts) | ✅ |
+| C-ROL-20 | A | Happy path | Change the description and status, saved | [form.spec.ts](../../web/e2e/tests/console/roles/form.spec.ts) | ✅ |
+| C-ROL-21 | A | Rename | The new name is saved | [form.spec.ts](../../web/e2e/tests/console/roles/form.spec.ts) | ✅ |
+| C-ROL-22 | A | Clear the description | Saved empty | [form.spec.ts](../../web/e2e/tests/console/roles/form.spec.ts) | ✅ |
+| C-ROL-23 | B, D | Required and boundary rules on edit | Empty name, 21 characters, 101-character description; no PUT | [form.spec.ts](../../web/e2e/tests/console/roles/form.spec.ts) | ✅ |
+| C-ROL-24 | E | Renaming onto another role's name | 409 on the field, role unchanged | [form.spec.ts](../../web/e2e/tests/console/roles/form.spec.ts) | ❌ [UIX-224](../planning/backlog/14-frontend/UIX-224-duplicate-name-409-is-a-toast-only.md) |
+| C-ROL-25 | E | Edit a role and save it under its own name | No duplicate error; saved | [form.spec.ts](../../web/e2e/tests/console/roles/form.spec.ts) | ✅ |
+| C-ROL-26 | F | Double click Update Role | One PUT | [form.spec.ts](../../web/e2e/tests/console/roles/form.spec.ts) | ✅ |
+| C-ROL-27 | G | Server error on update | Shown, the edit stays in the form | [form.spec.ts](../../web/e2e/tests/console/roles/form.spec.ts) | ✅ |
+| C-ROL-28 | G, L | Open /roles/<unknown uuid>/edit, /roles/not-a-uuid and the details routes | "Role not found" state, no crash, no raw keys | [form.spec.ts](../../web/e2e/tests/console/roles/form.spec.ts) | ✅ |
+| C-ROL-29 | J | Edit, Cancel → Keep editing, Update, reload the edit page, Cancel | Prompt only while dirty; the saved value is shown after the reload | [form.spec.ts](../../web/e2e/tests/console/roles/form.spec.ts) | ✅ |
+| C-ROL-30 | K | Keyboard only | Tab to Description, replace, Enter on Update Role | [form.spec.ts](../../web/e2e/tests/console/roles/form.spec.ts) | ✅ |
+| C-ROL-31 | K, L | Axe scan and raw-key check | The edit form and the discard dialog | [form.spec.ts](../../web/e2e/tests/console/roles/form.spec.ts) | ✅ |
+| C-ROL-40 | A | Deactivate from the row | The dialog explains the effect; toast, badge, saved | [status.spec.ts](../../web/e2e/tests/console/roles/status.spec.ts) | ✅ |
+| C-ROL-41 | A | Activate from the row | Toast, saved | [status.spec.ts](../../web/e2e/tests/console/roles/status.spec.ts) | ✅ |
+| C-ROL-42 | A | Open the row menu of an active, an inactive, the default and a system role | Only the valid items (default and system: View Details and Edit Role) | [status.spec.ts](../../web/e2e/tests/console/roles/status.spec.ts) | ✅ |
+| C-ROL-43 | A | The server refuses what the menu hides | System and default roles cannot be changed, deactivated or deleted | [status.spec.ts](../../web/e2e/tests/console/roles/status.spec.ts) | ✅ |
+| C-ROL-44 | A | Details ⋮ → Deactivate Role, then Activate Role | Toasts; API inactive then active | [status.spec.ts](../../web/e2e/tests/console/roles/status.spec.ts) | ✅ |
+| C-ROL-45 | A, L | List and details of an inactive role | Status shown as catalog copy ("Inactive") | [status.spec.ts](../../web/e2e/tests/console/roles/status.spec.ts) | ✅ |
+| C-ROL-46 | A | Delete from the row | The button waits for the exact name; toast, gone from the list and the API | [status.spec.ts](../../web/e2e/tests/console/roles/status.spec.ts) | ✅ |
+| C-ROL-47 | A | Details ⋮ → Delete Role; type the name; Delete | Toast; lands on /roles; API 404 | [status.spec.ts](../../web/e2e/tests/console/roles/status.spec.ts) | ✅ |
+| C-ROL-48 | A | Delete a role a user holds | The user no longer lists the role | [status.spec.ts](../../web/e2e/tests/console/roles/status.spec.ts) | ✅ |
+| C-ROL-49 | F | Double click on the status confirm | One PUT | [status.spec.ts](../../web/e2e/tests/console/roles/status.spec.ts) | ✅ |
+| C-ROL-50 | A, F | Double click on Delete | One DELETE (row and header) | [status.spec.ts](../../web/e2e/tests/console/roles/status.spec.ts) | ✅ |
+| C-ROL-51 | J | Open the deactivate and the delete dialogs; Cancel, Escape | No PUT and no DELETE; the role is unchanged | [status.spec.ts](../../web/e2e/tests/console/roles/status.spec.ts) | ✅ |
+| C-ROL-52 | G | Server error on status and on delete | Shown, nothing claims success, the role stays | [status.spec.ts](../../web/e2e/tests/console/roles/status.spec.ts) | ✅ |
+| C-ROL-53 | K | Keyboard only | Row menu, Deactivate, confirm with the keyboard | [status.spec.ts](../../web/e2e/tests/console/roles/status.spec.ts) | ✅ |
+| C-ROL-54 | K | Keyboard only | Type the name, Tab to Delete, Enter | [status.spec.ts](../../web/e2e/tests/console/roles/status.spec.ts) | ✅ |
+| C-ROL-55 | K, L | Axe scan and raw-key check | Deactivate dialog, delete dialog and the toast | [status.spec.ts](../../web/e2e/tests/console/roles/status.spec.ts) | ✅ |
+| C-ROL-56 | A | Deactivate a role, then POST it to a user's roles | Refused (4xx); not assigned, as the dialog promises | [status.spec.ts](../../web/e2e/tests/console/roles/status.spec.ts) | ❌ [IAM-035](../planning/backlog/05-iam-pdp-grpc-federation/IAM-035-inactive-role-can-still-be-assigned-to-users.md) |
+| C-ROL-57 | A | A deactivated role grants nothing | Its holder loses the access on the next sign-in | [status.spec.ts](../../web/e2e/tests/console/roles/status.spec.ts) | ✅ |
+| C-ROL-60 | A | Add two permissions of one API | Toast, listed with the API, saved | [permissions.spec.ts](../../web/e2e/tests/console/roles/permissions.spec.ts) | ✅ |
+| C-ROL-61 | B | Nothing ticked | Add Permissions is disabled and no request is sent; Select all ticks every offered permission | [permissions.spec.ts](../../web/e2e/tests/console/roles/permissions.spec.ts) | ✅ |
+| C-ROL-62 | A | Role holding one permission; open Add Permission; search | The held permission is not offered; the search narrows the list | [permissions.spec.ts](../../web/e2e/tests/console/roles/permissions.spec.ts) | ✅ |
+| C-ROL-63 | F | Double click on Add Permissions | One POST | [permissions.spec.ts](../../web/e2e/tests/console/roles/permissions.spec.ts) | ❌ [UIX-226](../planning/backlog/14-frontend/UIX-226-more-dialogs-accept-a-second-click-in-flight.md) |
+| C-ROL-64 | G | Server error on add | Shown, the dialog keeps the selection | [permissions.spec.ts](../../web/e2e/tests/console/roles/permissions.spec.ts) | ✅ |
+| C-ROL-65 | J | Tick a permission, Cancel, reopen the dialog | No POST; the dialog starts clean | [permissions.spec.ts](../../web/e2e/tests/console/roles/permissions.spec.ts) | ✅ |
+| C-ROL-66 | A, F | Remove a permission | Confirm, toast, gone, the permission itself kept | [permissions.spec.ts](../../web/e2e/tests/console/roles/permissions.spec.ts) | ✅ |
+| C-ROL-67 | G | Server error on remove | Shown, the permission stays listed | [permissions.spec.ts](../../web/e2e/tests/console/roles/permissions.spec.ts) | ✅ |
+| C-ROL-68 | J | Remove Permission → Escape | No DELETE; still held | [permissions.spec.ts](../../web/e2e/tests/console/roles/permissions.spec.ts) | ✅ |
+| C-ROL-69 | D | The API limits | An empty list, an invalid id and more than 200 ids are refused; adding a held permission again is harmless | [permissions.spec.ts](../../web/e2e/tests/console/roles/permissions.spec.ts) | ✅ |
+| C-ROL-70 | A | POST a permission to the super-admin role | Refused (4xx); unchanged | [permissions.spec.ts](../../web/e2e/tests/console/roles/permissions.spec.ts) | ✅ |
+| C-ROL-71 | A | Grant `user:read` to a role, sign its holder in; remove it, sign in again | 200 on /users, then 403 | [permissions.spec.ts](../../web/e2e/tests/console/roles/permissions.spec.ts) | ✅ |
+| C-ROL-72 | K | Keyboard only | Open the dialog, pick the API, tick a permission, add | [permissions.spec.ts](../../web/e2e/tests/console/roles/permissions.spec.ts) | ✅ |
+| C-ROL-73 | K, L | Axe scan and raw-key check | The Permissions tab, the add dialog and the remove dialog | [permissions.spec.ts](../../web/e2e/tests/console/roles/permissions.spec.ts) | ✅ |
+| C-ROL-74 | K | Open Add Permission; look for the "Select API" combobox by name | The picker has an accessible name | [permissions.spec.ts](../../web/e2e/tests/console/roles/permissions.spec.ts) | ❌ [UIX-227](../planning/backlog/14-frontend/UIX-227-api-picker-combobox-has-no-accessible-name.md) |
+| C-ROL-80 | A | Assign a user | Toast, listed on the tab, the user holds the role | [users.spec.ts](../../web/e2e/tests/console/roles/users.spec.ts) | ✅ |
+| C-ROL-81 | B | Nothing ticked | Assign is disabled; users already in the role are not offered | [users.spec.ts](../../web/e2e/tests/console/roles/users.spec.ts) | ✅ |
+| C-ROL-82 | A | Assign two users at once with the keyboard-free path | One POST per user, both hold the role | [users.spec.ts](../../web/e2e/tests/console/roles/users.spec.ts) | ✅ |
+| C-ROL-83 | F | Double click on Assign | One POST per user | [users.spec.ts](../../web/e2e/tests/console/roles/users.spec.ts) | ❌ [UIX-226](../planning/backlog/14-frontend/UIX-226-more-dialogs-accept-a-second-click-in-flight.md) |
+| C-ROL-84 | G | Server error on assign | Shown, the dialog keeps the selection | [users.spec.ts](../../web/e2e/tests/console/roles/users.spec.ts) | ✅ |
+| C-ROL-85 | J | Tick a user, Cancel | No POST | [users.spec.ts](../../web/e2e/tests/console/roles/users.spec.ts) | ✅ |
+| C-ROL-86 | A, F | Remove a user from the role | Confirm, toast, gone; the user and the role are kept | [users.spec.ts](../../web/e2e/tests/console/roles/users.spec.ts) | ✅ |
+| C-ROL-87 | G | Server error on remove | Shown, the user stays listed | [users.spec.ts](../../web/e2e/tests/console/roles/users.spec.ts) | ✅ |
+| C-ROL-88 | J | Remove from Role → Escape | No DELETE; still listed | [users.spec.ts](../../web/e2e/tests/console/roles/users.spec.ts) | ✅ |
+| C-ROL-89 | A | Role with one holder; another role with another holder; reload on the tab | Only this role's holders are listed; the tab survives the reload | [users.spec.ts](../../web/e2e/tests/console/roles/users.spec.ts) | ✅ |
+| C-ROL-90 | K | Keyboard only | Open the dialog, search, tick, assign | [users.spec.ts](../../web/e2e/tests/console/roles/users.spec.ts) | ✅ |
+| C-ROL-91 | K, L | Axe scan and raw-key check | The Users tab and the assign dialog | [users.spec.ts](../../web/e2e/tests/console/roles/users.spec.ts) | ❌ [UIX-234](../planning/backlog/14-frontend/UIX-234-role-users-and-client-roles-rows-nest-a-button-inside-a-button.md) |
+| C-ROL-92 | D | 100 users sort before the target; search it in Assign Users to Role | The 101st user is found and assigned | [users.spec.ts](../../web/e2e/tests/console/roles/users.spec.ts) | ❌ [UIX-225](../planning/backlog/14-frontend/UIX-225-assign-dialogs-list-only-the-first-100-rows.md) |
+| C-ROL-100 | A | Attach a policy | Toast, listed, saved, one POST on a double click | [policies.spec.ts](../../web/e2e/tests/console/roles/policies.spec.ts) | ❌ [UIX-226](../planning/backlog/14-frontend/UIX-226-more-dialogs-accept-a-second-click-in-flight.md) |
+| C-ROL-101 | B | Nothing chosen | Attach is disabled; an attached policy is not offered again | [policies.spec.ts](../../web/e2e/tests/console/roles/policies.spec.ts) | ✅ |
+| C-ROL-102 | A, F | Detach a policy | Confirm, toast, gone; the policy itself is kept | [policies.spec.ts](../../web/e2e/tests/console/roles/policies.spec.ts) | ✅ |
+| C-ROL-103 | G | Server error on attach and on detach | Shown, nothing claims success, state unchanged | [policies.spec.ts](../../web/e2e/tests/console/roles/policies.spec.ts) | ✅ |
+| C-ROL-104 | J | Attach dialog → Cancel; Detach confirmation → Escape | No POST, no DELETE | [policies.spec.ts](../../web/e2e/tests/console/roles/policies.spec.ts) | ✅ |
+| C-ROL-105 | A | Policies tab of super-admin; POST an attach | Read-only note, no Attach or Detach; the server refuses | [policies.spec.ts](../../web/e2e/tests/console/roles/policies.spec.ts) | ✅ |
+| C-ROL-106 | J | Click a policy row, browser Back | Opens the policy; Back returns to the Policies tab | [policies.spec.ts](../../web/e2e/tests/console/roles/policies.spec.ts) | ✅ |
+| C-ROL-107 | K, L | Axe scan and raw-key check | The Policies tab, the attach dialog and the detach dialog | [policies.spec.ts](../../web/e2e/tests/console/roles/policies.spec.ts) | ✅ |
+| C-ROL-120 | A | Search by name and by description; then a miss | One row each; empty state; no raw keys | [access.spec.ts](../../web/e2e/tests/console/roles/access.spec.ts) | ✅ |
+| C-ROL-121 | A, J | Filter Status = inactive; reload | Only inactive roles; filter kept after the reload | [access.spec.ts](../../web/e2e/tests/console/roles/access.spec.ts) | ✅ |
+| C-ROL-122 | J | Open a row, browser Back | Same filtered list URL and row | [access.spec.ts](../../web/e2e/tests/console/roles/access.spec.ts) | ✅ |
+| C-ROL-123 | A | List and details of `registered`, `super-admin` and a custom role | System and Default badges; "System Role", "Default role assigned to new users", "Custom Role" | [access.spec.ts](../../web/e2e/tests/console/roles/access.spec.ts) | ✅ |
+| C-ROL-124 | A | A system role's edit form is read-only | The name is disabled and Update Role cannot be pressed | [access.spec.ts](../../web/e2e/tests/console/roles/access.spec.ts) | ✅ |
+| C-ROL-125 | A | Details page of a system role | No Edit button and no actions menu | [access.spec.ts](../../web/e2e/tests/console/roles/access.spec.ts) | ✅ |
+| C-ROL-126 | K, L | Axe scan and raw-key check | The listing, the row menu and every details tab | [access.spec.ts](../../web/e2e/tests/console/roles/access.spec.ts) | ✅ |
+| C-ROL-127 | K | Keyboard only | Tab reaches search, then New Role; Enter opens /roles/create | [access.spec.ts](../../web/e2e/tests/console/roles/access.spec.ts) | ✅ |
+| C-ROL-130 | H | Sign in as a `role:read` admin; open /roles, /roles/create, /roles/:id/edit | List visible, no New Role; create and edit show "You don't have access" | [access.spec.ts](../../web/e2e/tests/console/roles/access.spec.ts) | ✅ |
+| C-ROL-131 | H | Same admin opens a row menu, the header and the three tabs | Only View Details; no Edit, ⋮, Add Permission, Add Users, Attach policy | [access.spec.ts](../../web/e2e/tests/console/roles/access.spec.ts) | ❌ [UIX-233](../planning/backlog/14-frontend/UIX-233-role-and-client-menus-offer-actions-the-role-cannot-perform.md) |
+| C-ROL-132 | H | Same admin's browser sends create, update, status, add permission, attach policy, assign user, delete | Every write 403; nothing changes | [access.spec.ts](../../web/e2e/tests/console/roles/access.spec.ts) | ✅ |
+| C-ROL-133 | H | A user holding only `user:read` opens /roles and GETs /roles | "You don't have access"; 403 | [access.spec.ts](../../web/e2e/tests/console/roles/access.spec.ts) | ✅ |
+| C-ROL-134 | H | A `role:read` admin assigns super-admin to themselves and adds a permission to their own role | 403 each; nothing granted | [access.spec.ts](../../web/e2e/tests/console/roles/access.spec.ts) | ✅ |
+| C-ROL-140 | I | Another tenant's role is not found in this console | Details, edit, listing search | [access.spec.ts](../../web/e2e/tests/console/roles/access.spec.ts) | ✅ |
+| C-ROL-141 | I | Browser sends GET (role, permissions, policies), PUT, status, add permission, attach policy, assign user, DELETE for another tenant's role | All 404 (the user assignment 400/404); that role unchanged | [access.spec.ts](../../web/e2e/tests/console/roles/access.spec.ts) | ✅ |
+| C-ROL-142 | I | POST another tenant's permission and policy to this tenant's role | 400/404; nothing attached | [access.spec.ts](../../web/e2e/tests/console/roles/access.spec.ts) | ✅ |
+| C-ROL-143 | I, E | Creating a role with the name another tenant uses succeeds | Uniqueness is per tenant | [access.spec.ts](../../web/e2e/tests/console/roles/access.spec.ts) | ✅ |
 
 ### Console › Policies (`C-POL`)
 

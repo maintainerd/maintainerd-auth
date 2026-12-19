@@ -67,6 +67,8 @@ Ticket prefix: `UIX`. UIX-001…099 are console findings, UIX-101…199 identity
 | ⬜ Todo | [UIX-230](UIX-230-client-connection-editor-controls-have-no-accessible-name.md) | 🟡 Medium | Bug | The Default, Enabled and Allow token exchange switches and the Display order input of a client's Edit Connection have no accessible name | Confirmed |
 | ⬜ Todo | [UIX-231](UIX-231-add-api-dialog-search-matches-the-uuid-not-the-name.md) | 🟡 Medium | Bug | The search box of "Add API to Client" matches the API's UUID, so typing its name finds nothing | Confirmed |
 | ⬜ Todo | [UIX-232](UIX-232-client-search-requires-the-term-in-name-and-display-name.md) | 🟡 Medium | Bug | The clients search finds a client only when both its name and its display name contain the term | Confirmed |
+| ⬜ Todo | [UIX-234](UIX-234-role-users-and-client-roles-rows-nest-a-button-inside-a-button.md) | 🟡 Medium | Bug | The Users tab of a role and the Roles tab of a client nest the "Open menu" button inside a role=button row | Confirmed |
+| ⬜ Todo | [UIX-235](UIX-235-client-type-select-loses-focus-after-a-keyboard-choice.md) | 🟡 Medium | Bug | Choosing a client type with the keyboard drops focus to the page body | Confirmed |
 | ✅ Done | [UIX-014](UIX-014-console-data-access-one-service-style-and-hooks-only.md) | ⚪ Low | Consistency | Console data access mixes three service styles, Redux thunks, raw axios and page-level service calls | Confirmed |
 | ✅ Done | [UIX-015](UIX-015-console-dead-code-after-the-identity-split.md) | ⚪ Low | Tech debt | Dead console code left by the move of self-service and sign-in to the identity app | Confirmed |
 | ✅ Done | [UIX-016](UIX-016-oversized-forms-and-copied-server-error-mapping.md) | ⚪ Low | Maintainability | Two forms are thousands of lines of `useState`, and the server-field-error mapping is copied into ten forms | Confirmed |
@@ -87,4 +89,5 @@ Ticket prefix: `UIX`. UIX-001…099 are console findings, UIX-101…199 identity
 | ✅ Done | [UIX-218](UIX-218-status-badges-print-the-api-enum.md) | ⚪ Low | Bug | Status badges and the status filter print the API enum ("suspended") instead of catalog copy | Confirmed |
 | ⬜ Todo | [UIX-226](UIX-226-more-dialogs-accept-a-second-click-in-flight.md) | ⚪ Low | Bug | The Add Permissions, Assign Users, Attach policy, Add API, Assign Roles and Connect provider dialogs accept a second click while the first request is in flight | Confirmed |
 | ⬜ Todo | [UIX-228](UIX-228-client-form-offers-mtls-auth-methods-the-server-refuses.md) | ⚪ Low | Bug | The client form offers TLS Client Auth and Self-Signed TLS Client Auth, which the server refuses on save | Confirmed |
+| ⬜ Todo | [UIX-233](UIX-233-role-and-client-menus-offer-actions-the-role-cannot-perform.md) | ⚪ Low | Bug | Role and client menus, headers and tabs offer actions the caller's role cannot perform | Confirmed |
 <!-- index:end -->

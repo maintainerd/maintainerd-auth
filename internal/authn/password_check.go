@@ -22,9 +22,9 @@ type PasswordCheckRequestDTO struct {
 
 func (r *PasswordCheckRequestDTO) Validate() error {
 	return validation.ValidateStruct(r,
-		validation.Field(&r.Password, validation.Required, validation.Length(1, 1024)),
-		validation.Field(&r.Email, validation.Length(0, 255)),
-		validation.Field(&r.Username, validation.Length(0, 255)),
+		validation.Field(&r.Password, validation.Required, validation.RuneLength(1, 1024)),
+		validation.Field(&r.Email, validation.RuneLength(0, 255)),
+		validation.Field(&r.Username, validation.RuneLength(0, 255)),
 	)
 }
 

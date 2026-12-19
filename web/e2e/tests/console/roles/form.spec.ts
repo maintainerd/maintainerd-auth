@@ -233,7 +233,6 @@ test.describe('create role', () => {
   })
 
   test('C-ROL-14 keyboard only: choosing a status keeps focus on the field', async ({ page }) => {
-    knownBug('UIX-221', 'picking an option in a select with the keyboard drops focus to <body>')
     const form = new RoleForm(page)
     await form.openCreate()
     await form.status.focus()

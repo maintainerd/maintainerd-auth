@@ -183,7 +183,7 @@ test.describe('client roles', () => {
   })
 
   test('C-CLI-151 axe scan and raw-key check: the Roles tab and the assign dialog', async ({ page, operator }) => {
-    knownBug('UIX-220', 'each role row on the client\'s Roles tab is a role=button that contains the "Open menu" button (axe nested-interactive)')
+    knownBug('UIX-234', 'each role row on the client\'s Roles tab is a role=button that contains the "Open menu" button (axe nested-interactive)')
     const [client, role] = [await seedClient(operator, { type: 'm2m' }), await operator.role([], FIRST_ROLES_LABEL)]
     await operator.api('POST', `/api/v1/clients/${client.id}/roles`, { role_id: role.id })
     await openDetails(page, client, 'roles')

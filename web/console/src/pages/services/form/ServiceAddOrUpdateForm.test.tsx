@@ -130,6 +130,8 @@ describe("ServiceAddOrUpdateForm", () => {
     )
     expect(showSuccessMock).toHaveBeenCalledWith("Service created successfully")
     expect(navigateMock).toHaveBeenCalledWith("/services")
+    // Back must not show the form filled with what was submitted (UIX-239).
+    expect(screen.getByLabelText(/^service name/i)).toHaveValue("")
   })
 
   it("sanitizes the service name as a slug while typing", async () => {

@@ -141,6 +141,8 @@ describe("ApiAddOrUpdateForm", () => {
     )
     expect(showSuccessMock).toHaveBeenCalledWith("API created successfully")
     expect(navigateMock).toHaveBeenCalledWith("/apis")
+    // Back must not show the form filled with what was submitted (UIX-239).
+    expect(screen.getByLabelText(/^api name/i)).toHaveValue("")
   })
 
   it("sanitizes the API name as a slug while typing", async () => {

@@ -161,6 +161,37 @@ describe("PolicyAddOrUpdateForm", () => {
     expect(navigateMock).not.toHaveBeenCalled()
   })
 
+  it("shows a nested server error on the statement entry it names (UIX-244)", async () => {
+    const err = new Error("Validation failed")
+    createMutateAsync.mockRejectedValueOnce(err)
+    parseErrorMock.mockReturnValueOnce({
+      message: "Validation failed",
+      fieldErrors: { document: { statement: { 0: { action: { 0: "Statement action must be a non-empty name without spaces" } } } } },
+      isValidationError: true,
+    })
+    renderWithProviders(<PolicyAddOrUpdateForm />)
+    await u().type(screen.getByLabelText(/^policy name/i), "read-only")
+    await u().type(screen.getByPlaceholderText(/auth:users/), "*")
+    await u().type(screen.getByPlaceholderText(/users:read/), "user read")
+    await u().click(screen.getByRole("button", { name: /create policy/i }))
+
+    expect(await screen.findByText("Statement action must be a non-empty name without spaces")).toBeInTheDocument()
+    expect(screen.getByPlaceholderText(/users:read/)).toHaveAttribute("aria-invalid", "true")
+  })
+
+  it("clears the form after a successful create so Back shows it empty (UIX-239)", async () => {
+    createMutateAsync.mockResolvedValueOnce(undefined)
+    renderWithProviders(<PolicyAddOrUpdateForm />)
+    await u().type(screen.getByLabelText(/^policy name/i), "read-only")
+    await u().type(screen.getByPlaceholderText(/auth:users/), "*")
+    await u().type(screen.getByPlaceholderText(/users:read/), "users:read")
+    await u().click(screen.getByRole("button", { name: /create policy/i }))
+
+    await waitFor(() => expect(navigateMock).toHaveBeenCalledWith("/policies"))
+    expect(screen.getByLabelText(/^policy name/i)).toHaveValue("")
+    expect(screen.getByPlaceholderText(/users:read/)).toHaveValue("")
+  })
+
   // ── Unsaved-changes guard ────────────────────────────────────────────────
   it("cancel with a pristine form navigates immediately", async () => {
     renderWithProviders(<PolicyAddOrUpdateForm />)

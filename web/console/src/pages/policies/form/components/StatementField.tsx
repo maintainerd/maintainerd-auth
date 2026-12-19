@@ -13,6 +13,15 @@ import {
 } from "@maintainerd/maintainerd-ui"
 import type { PolicyFormData } from "@/lib/validations"
 
+/** Messages of the entry errors yup reports at `action[i]` / `resource[i]` (UIX-242). */
+function entryMessages(error: unknown): { index: number; message: string }[] {
+  if (!Array.isArray(error)) return []
+  return error.flatMap((entry, index) => {
+    const message = (entry as { message?: string } | undefined)?.message
+    return message ? [{ index, message }] : []
+  })
+}
+
 interface StatementFieldProps {
   statementIndex: number
   control: Control<PolicyFormData>
@@ -32,6 +41,8 @@ export function StatementField({
 }: StatementFieldProps) {
   const { t } = useTranslation()
   const statementErrors = errors.document?.statement?.[statementIndex]
+  const resourceErrors = entryMessages(statementErrors?.resource)
+  const actionErrors = entryMessages(statementErrors?.action)
 
   return (
     <div className="space-y-4 rounded-lg border bg-background p-4">
@@ -81,7 +92,7 @@ export function StatementField({
       </div>
 
       <div className="space-y-2">
-        <Label>{t("policies.statementField.effectLabel")} *</Label>
+        <Label htmlFor={`statement-${statementIndex}-effect`}>{t("policies.statementField.effectLabel")} *</Label>
         <Controller
           name={`document.statement.${statementIndex}.effect` as const}
           control={control}
@@ -91,7 +102,7 @@ export function StatementField({
               onValueChange={field.onChange}
               disabled={isLoading}
             >
-              <SelectTrigger>
+              <SelectTrigger id={`statement-${statementIndex}-effect`}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -112,7 +123,7 @@ export function StatementField({
         render={({ field }) => (
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <Label>{t("policies.statementField.resourcesLabel")} *</Label>
+              <Label id={`statement-${statementIndex}-resource-label`}>{t("policies.statementField.resourcesLabel")} *</Label>
               <Button
                 type="button"
                 variant="ghost"
@@ -138,6 +149,8 @@ export function StatementField({
                     placeholder={t("policies.statementField.resourcePlaceholder")}
                     className="flex-1"
                     disabled={isLoading}
+                    aria-invalid={resourceErrors.some((e) => e.index === resourceIndex) || undefined}
+                    aria-describedby={resourceErrors.length > 0 ? `statement-${statementIndex}-resource-errors` : undefined}
                   />
                   {field.value.length > 1 && (
                     <Button
@@ -150,8 +163,9 @@ export function StatementField({
                       }}
                       className="px-2"
                       disabled={isLoading}
+                      aria-label={t("policies.statementField.removeResourceEntry", { number: resourceIndex + 1 })}
                     >
-                      <X className="h-4 w-4" />
+                      <X className="h-4 w-4" aria-hidden="true" />
                     </Button>
                   )}
                 </div>
@@ -160,8 +174,15 @@ export function StatementField({
             <p className="text-xs text-muted-foreground">
               {t("policies.statementField.resourceHint")}
             </p>
-            {statementErrors?.resource && (
-              <p className="text-sm text-destructive">{statementErrors.resource.message}</p>
+            {(statementErrors?.resource?.message || resourceErrors.length > 0) && (
+              <div id={`statement-${statementIndex}-resource-errors`} className="space-y-1">
+                {statementErrors?.resource?.message && (
+                  <p className="text-sm text-destructive">{statementErrors.resource.message}</p>
+                )}
+                {resourceErrors.map(({ index, message }) => (
+                  <p key={index} className="text-sm text-destructive">{message}</p>
+                ))}
+              </div>
             )}
           </div>
         )}
@@ -173,7 +194,7 @@ export function StatementField({
         render={({ field }) => (
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <Label>{t("policies.statementField.actionsLabel")} *</Label>
+              <Label id={`statement-${statementIndex}-action-label`}>{t("policies.statementField.actionsLabel")} *</Label>
               <Button
                 type="button"
                 variant="ghost"
@@ -199,6 +220,8 @@ export function StatementField({
                     placeholder={t("policies.statementField.actionPlaceholder")}
                     className="flex-1"
                     disabled={isLoading}
+                    aria-invalid={actionErrors.some((e) => e.index === actionIndex) || undefined}
+                    aria-describedby={actionErrors.length > 0 ? `statement-${statementIndex}-action-errors` : undefined}
                   />
                   {field.value.length > 1 && (
                     <Button
@@ -211,8 +234,9 @@ export function StatementField({
                       }}
                       className="px-2"
                       disabled={isLoading}
+                      aria-label={t("policies.statementField.removeActionEntry", { number: actionIndex + 1 })}
                     >
-                      <X className="h-4 w-4" />
+                      <X className="h-4 w-4" aria-hidden="true" />
                     </Button>
                   )}
                 </div>
@@ -221,8 +245,15 @@ export function StatementField({
             <p className="text-xs text-muted-foreground">
               {t("policies.statementField.actionHint")}
             </p>
-            {statementErrors?.action && (
-              <p className="text-sm text-destructive">{statementErrors.action.message}</p>
+            {(statementErrors?.action?.message || actionErrors.length > 0) && (
+              <div id={`statement-${statementIndex}-action-errors`} className="space-y-1">
+                {statementErrors?.action?.message && (
+                  <p className="text-sm text-destructive">{statementErrors.action.message}</p>
+                )}
+                {actionErrors.map(({ index, message }) => (
+                  <p key={index} className="text-sm text-destructive">{message}</p>
+                ))}
+              </div>
             )}
           </div>
         )}

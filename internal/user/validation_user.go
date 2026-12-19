@@ -23,7 +23,7 @@ func metadataObject(value any) error {
 
 func (dto UserCreateRequestDTO) Validate() error {
 	return validation.ValidateStruct(&dto,
-		validation.Field(&dto.Username, validation.Required, validation.Length(3, 50)),
+		validation.Field(&dto.Username, validation.Required, validation.RuneLength(3, 50)),
 		validation.Field(&dto.Email, validation.When(dto.Email != nil,
 			validation.By(func(value interface{}) error {
 				if email := value.(*string); email != nil && *email != "" {
@@ -47,7 +47,7 @@ func (dto UserCreateRequestDTO) Validate() error {
 		// Length/complexity are enforced authoritatively by the tenant's password
 		// policy (security.ValidatePasswordPolicy) so its configured min/max is the
 		// single source of truth; the DTO only requires a value and bounds abuse.
-		validation.Field(&dto.Password, validation.Required, validation.Length(1, 4096)),
+		validation.Field(&dto.Password, validation.Required, validation.RuneLength(1, 4096)),
 		validation.Field(&dto.Status, validation.Required, validation.In(shared.StatusActive, shared.StatusInactive, shared.StatusPending, shared.StatusSuspended)),
 		validation.Field(&dto.Metadata, validation.By(metadataObject)),
 	)
@@ -55,7 +55,7 @@ func (dto UserCreateRequestDTO) Validate() error {
 
 func (dto UserUpdateRequestDTO) Validate() error {
 	return validation.ValidateStruct(&dto,
-		validation.Field(&dto.Username, validation.Required, validation.Length(3, 50)),
+		validation.Field(&dto.Username, validation.Required, validation.RuneLength(3, 50)),
 		validation.Field(&dto.Email, validation.When(dto.Email != nil,
 			validation.By(func(value interface{}) error {
 				if email := value.(*string); email != nil && *email != "" {
@@ -93,7 +93,7 @@ func (dto UserSetPasswordRequestDTO) Validate() error {
 		// policy in userService.SetPassword, so its configured min/max stays the
 		// single source of truth; the DTO only requires a value and bounds abuse —
 		// an unbounded body would be handed straight to argon2id.
-		validation.Field(&dto.Password, validation.Required, validation.Length(1, 4096)),
+		validation.Field(&dto.Password, validation.Required, validation.RuneLength(1, 4096)),
 	)
 }
 
@@ -103,13 +103,13 @@ func (dto UserLinkIdentityRequestDTO) Validate() error {
 		// The upper bound matches user_identities.sub VARCHAR(255) in migration 022;
 		// a longer value would otherwise be rejected by the database as a 500
 		// rather than reported as a 400.
-		validation.Field(&dto.Sub, validation.Required, validation.Length(1, 255)),
+		validation.Field(&dto.Sub, validation.Required, validation.RuneLength(1, 255)),
 	)
 }
 
 func (dto UserAssignRolesRequestDTO) Validate() error {
 	return validation.ValidateStruct(&dto,
-		validation.Field(&dto.RoleUUIDs, validation.Required, validation.Length(1, 10)),
+		validation.Field(&dto.RoleUUIDs, validation.Required, validation.RuneLength(1, 10)),
 	)
 }
 

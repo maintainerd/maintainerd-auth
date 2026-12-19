@@ -23,10 +23,10 @@ func (r *OAuthEndSessionRequestDTO) Validate() error {
 
 	return validation.ValidateStruct(r,
 		validation.Field(&r.PostLogoutRedirectURI,
-			validation.Length(0, 2048).Error("post_logout_redirect_uri must not exceed 2048 characters"),
+			validation.RuneLength(0, 2048).Error("post_logout_redirect_uri must not exceed 2048 characters"),
 		),
 		validation.Field(&r.State,
-			validation.Length(0, 512).Error("state must not exceed 512 characters"),
+			validation.RuneLength(0, 512).Error("state must not exceed 512 characters"),
 		),
 	)
 }

@@ -46,7 +46,7 @@ var reservedPermissionNamespaces = map[string]struct{}{
 func permissionNameRules() []validation.Rule {
 	return []validation.Rule{
 		validation.Required.Error("Name is required"),
-		validation.Length(3, 50).Error("Name must be between 3 and 50 characters"),
+		validation.RuneLength(3, 50).Error("Name must be between 3 and 50 characters"),
 		validation.Match(permissionNameFormat).
 			Error("Name must be 2 to 4 lowercase colon-separated segments, e.g. 'reports:read' or 'users:read:own'"),
 		validation.By(rejectReservedPermissionNamespace),
@@ -78,7 +78,7 @@ func (r PermissionCreateRequestDTO) Validate() error {
 	return validation.ValidateStruct(&r,
 		validation.Field(&r.Name, permissionNameRules()...),
 		validation.Field(&r.Description,
-			validation.Length(0, 200).Error("Description must be at most 200 characters"),
+			validation.RuneLength(0, 200).Error("Description must be at most 200 characters"),
 		),
 		validation.Field(&r.Status,
 			validation.Required.Error("Status is required"),
@@ -95,7 +95,7 @@ func (r PermissionUpdateRequestDTO) Validate() error {
 	return validation.ValidateStruct(&r,
 		validation.Field(&r.Name, permissionNameRules()...),
 		validation.Field(&r.Description,
-			validation.Length(0, 200).Error("Description must be at most 200 characters"),
+			validation.RuneLength(0, 200).Error("Description must be at most 200 characters"),
 		),
 		validation.Field(&r.Status,
 			validation.Required.Error("Status is required"),

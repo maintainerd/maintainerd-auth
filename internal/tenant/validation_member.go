@@ -25,7 +25,7 @@ func (r TenantMemberInviteRequestDTO) Validate() error {
 		validation.Field(&r.Email,
 			validation.Required.Error("Email is required"),
 			is.EmailFormat.Error("Email must be a valid email address"),
-			validation.Length(3, 255).Error("Email must be at most 255 characters"),
+			validation.RuneLength(3, 255).Error("Email must be at most 255 characters"),
 		),
 		validation.Field(&r.Role,
 			validation.Required.Error("Role is required"),

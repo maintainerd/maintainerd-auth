@@ -75,7 +75,7 @@ func (r TenantCreateRequestDTO) Validate() error {
 	return validation.ValidateStruct(&r,
 		validation.Field(&r.Name,
 			validation.Required.Error("Name is required"),
-			validation.Length(3, 63).Error("Name must be between 3 and 63 characters"),
+			validation.RuneLength(3, 63).Error("Name must be between 3 and 63 characters"),
 			validation.Match(tenantNamePattern).Error("Name must be a DNS-safe slug: lowercase letters, numbers, and hyphens, starting and ending with an alphanumeric"),
 			validation.By(reservedSlugRule),
 		),
@@ -86,7 +86,7 @@ func (r TenantCreateRequestDTO) Validate() error {
 		),
 		validation.Field(&r.Description,
 			validation.Required.Error("Description is required"),
-			validation.Length(8, 200).Error("Description must be between 8 and 200 characters"),
+			validation.RuneLength(8, 200).Error("Description must be between 8 and 200 characters"),
 		),
 		// Status is accepted for compatibility and ignored: a tenant is always
 		// created pending (MTN-018).
@@ -100,7 +100,7 @@ func (r TenantUpdateRequestDTO) Validate() error {
 	return validation.ValidateStruct(&r,
 		validation.Field(&r.Name,
 			validation.Required.Error("Name is required"),
-			validation.Length(3, 63).Error("Name must be between 3 and 63 characters"),
+			validation.RuneLength(3, 63).Error("Name must be between 3 and 63 characters"),
 			validation.Match(tenantNamePattern).Error("Name must be a DNS-safe slug: lowercase letters, numbers, and hyphens, starting and ending with an alphanumeric"),
 			// No reserved-slug rule here: the service checks it on a rename only,
 			// so the root keeps its reserved name and edits its display name (MTN-022).
@@ -112,7 +112,7 @@ func (r TenantUpdateRequestDTO) Validate() error {
 		),
 		validation.Field(&r.Description,
 			validation.Required.Error("Description is required"),
-			validation.Length(8, 200).Error("Description must be between 8 and 200 characters"),
+			validation.RuneLength(8, 200).Error("Description must be between 8 and 200 characters"),
 		),
 		validation.Field(&r.Status,
 			validation.Required.Error("Status is required"),

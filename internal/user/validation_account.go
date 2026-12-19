@@ -18,14 +18,14 @@ func (r *ChangeEmailRequestDTO) Validate() error {
 
 func (r *VerifyEmailChangeDTO) Validate() error {
 	return validation.ValidateStruct(r,
-		validation.Field(&r.OTP, validation.Required, validation.Length(6, 6)),
+		validation.Field(&r.OTP, validation.Required, validation.RuneLength(6, 6)),
 	)
 }
 
 func (r *ChangeUsernameDTO) Validate() error {
 	r.NewUsername = security.SanitizeInput(r.NewUsername)
 	return validation.ValidateStruct(r,
-		validation.Field(&r.NewUsername, validation.Required, validation.Length(3, 50), validation.By(valid.UsernameCharset)),
+		validation.Field(&r.NewUsername, validation.Required, validation.RuneLength(3, 50), validation.By(valid.UsernameCharset)),
 		validation.Field(&r.CurrentPassword, validation.Required),
 	)
 }
@@ -47,13 +47,13 @@ func (r *ChangePasswordDTO) Validate() error {
 // account.
 func (r *AccountDeleteDTO) Validate() error {
 	return validation.ValidateStruct(r,
-		validation.Field(&r.CurrentPassword, validation.Length(0, 1024)),
+		validation.Field(&r.CurrentPassword, validation.RuneLength(0, 1024)),
 	)
 }
 
 func (r *AccountDeletionCancelDTO) Validate() error {
 	return validation.ValidateStruct(r,
-		validation.Field(&r.Token, validation.Required, validation.Length(1, 256)),
+		validation.Field(&r.Token, validation.Required, validation.RuneLength(1, 256)),
 	)
 }
 

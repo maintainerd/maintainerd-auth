@@ -2,12 +2,14 @@ package authevent
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
 	sqlmock "github.com/DATA-DOG/go-sqlmock"
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/pagination"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gorm.io/driver/postgres"
@@ -54,9 +56,9 @@ func TestAuthEventRepository_FindPaginated(t *testing.T) {
 	to := time.Now().UTC()
 	eventUUID := uuid.New()
 
-	// Tenant-scoped exact count runs FIRST (before keyset pagination).
-	mock.ExpectQuery(`SELECT count\(\*\) FROM "auth_events" WHERE actor_user_id = \$1 AND target_user_id = \$2 AND category = \$3 AND event_type ILIKE \$4 AND severity = \$5 AND result = \$6 AND created_at >= \$7 AND created_at <= \$8 AND tenant_id = \$9`).
-		WithArgs(actorID, targetID, category, eventType+"%", severity, resultValue, from, to, tenantID).
+	// Tenant-scoped capped count runs FIRST, without ORDER BY (DAT-025).
+	mock.ExpectQuery(`SELECT count\(\*\) FROM \(SELECT 1 FROM "auth_events" WHERE actor_user_id = \$1 AND target_user_id = \$2 AND category = \$3 AND event_type ILIKE \$4 AND severity = \$5 AND result = \$6 AND created_at >= \$7 AND created_at <= \$8 AND tenant_id = \$9 LIMIT \$10\) AS capped`).
+		WithArgs(actorID, targetID, category, eventType+"%", severity, resultValue, from, to, tenantID, database.CountCap+1).
 		WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(1))
 
 	mock.ExpectQuery(`SELECT \* FROM "auth_events" WHERE actor_user_id = \$1 AND target_user_id = \$2 AND category = \$3 AND event_type ILIKE \$4 AND severity = \$5 AND result = \$6 AND created_at >= \$7 AND created_at <= \$8 AND tenant_id = \$9 ORDER BY created_at DESC, auth_event_id DESC LIMIT \$10`).
@@ -94,8 +96,8 @@ func TestAuthEventRepository_FindPaginated(t *testing.T) {
 func TestAuthEventRepository_FindPaginated_HonoursPage(t *testing.T) {
 	db, mock := newAuthEventMockGormDB(t)
 	tenantID := int64(1)
-	mock.ExpectQuery(`SELECT count\(\*\) FROM "auth_events" WHERE tenant_id = \$1`).
-		WithArgs(tenantID).
+	mock.ExpectQuery(`SELECT count\(\*\) FROM \(SELECT 1 FROM "auth_events" WHERE tenant_id = \$1 LIMIT \$2\) AS capped`).
+		WithArgs(tenantID, database.CountCap+1).
 		WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(25))
 	mock.ExpectQuery(`SELECT \* FROM "auth_events" WHERE tenant_id = \$1 ORDER BY created_at DESC, auth_event_id DESC LIMIT \$2 OFFSET \$3`).
 		WithArgs(tenantID, 10, 10).
@@ -113,16 +115,79 @@ func TestAuthEventRepository_FindPaginated_HonoursPage(t *testing.T) {
 func TestAuthEventRepository_FindPaginated_Cursor(t *testing.T) {
 	db, mock := newAuthEventMockGormDB(t)
 	tenantID, cursor := int64(1), int64(500)
-	mock.ExpectQuery(`SELECT count\(\*\) FROM "auth_events" WHERE tenant_id = \$1`).
-		WithArgs(tenantID).
+	mock.ExpectQuery(`SELECT count\(\*\) FROM \(SELECT 1 FROM "auth_events" WHERE tenant_id = \$1 LIMIT \$2\) AS capped`).
+		WithArgs(tenantID, database.CountCap+1).
 		WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(3))
-	mock.ExpectQuery(`SELECT \* FROM "auth_events" WHERE tenant_id = \$1 AND auth_event_id < \$2 ORDER BY auth_event_id DESC LIMIT \$3`).
-		WithArgs(tenantID, cursor, 11).
+	mock.ExpectQuery(`SELECT \* FROM "auth_events" WHERE auth_event_id < \$1 AND tenant_id = \$2 ORDER BY auth_event_id DESC LIMIT \$3`).
+		WithArgs(cursor, tenantID, 11).
 		WillReturnRows(authEventRows())
 
 	_, err := NewAuthEventRepository(db).FindPaginated(context.Background(), AuthEventRepositoryGetFilter{TenantID: &tenantID, Limit: 10, Cursor: &cursor})
 	require.NoError(t, err)
 	assert.NoError(t, mock.ExpectationsWereMet())
+}
+
+// TestAuthEventRepository_FindPaginated_CapsTheTotal is DAT-025: a tenant with
+// more events than database.CountCap gets a capped total marked as an
+// estimate, in page and cursor mode, and include_total=false skips the count.
+func TestAuthEventRepository_FindPaginated_CapsTheTotal(t *testing.T) {
+	tenantID := int64(1)
+	capped := `SELECT count\(\*\) FROM \(SELECT 1 FROM "auth_events" WHERE tenant_id = \$1 LIMIT \$2\) AS capped`
+
+	t.Run("page", func(t *testing.T) {
+		db, mock := newAuthEventMockGormDB(t)
+		mock.ExpectQuery(capped).WithArgs(tenantID, database.CountCap+1).
+			WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(database.CountCap + 1))
+		mock.ExpectQuery(`SELECT \* FROM "auth_events" WHERE tenant_id = \$1 ORDER BY created_at DESC, auth_event_id DESC LIMIT \$2`).
+			WithArgs(tenantID, pagination.DefaultPageSize).WillReturnRows(authEventRows())
+
+		page, err := NewAuthEventRepository(db).FindPaginated(context.Background(), AuthEventRepositoryGetFilter{TenantID: &tenantID})
+		require.NoError(t, err)
+		assert.Equal(t, int64(database.CountCap), page.Total)
+		assert.True(t, page.TotalIsEstimate)
+		assert.Equal(t, 1, page.Page)
+		assert.Equal(t, pagination.DefaultPageSize, page.Limit)
+		assert.Equal(t, (database.CountCap+pagination.DefaultPageSize-1)/pagination.DefaultPageSize, page.TotalPages)
+		assert.NoError(t, mock.ExpectationsWereMet())
+	})
+
+	t.Run("cursor", func(t *testing.T) {
+		db, mock := newAuthEventMockGormDB(t)
+		cursor := int64(500)
+		mock.ExpectQuery(capped).WithArgs(tenantID, database.CountCap+1).
+			WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(database.CountCap + 1))
+		mock.ExpectQuery(`SELECT \* FROM "auth_events" WHERE auth_event_id < \$1 AND tenant_id = \$2 ORDER BY auth_event_id DESC LIMIT \$3`).
+			WithArgs(cursor, tenantID, 11).WillReturnRows(authEventRows())
+
+		page, err := NewAuthEventRepository(db).FindPaginated(context.Background(), AuthEventRepositoryGetFilter{TenantID: &tenantID, Limit: 10, Cursor: &cursor})
+		require.NoError(t, err)
+		assert.Equal(t, int64(database.CountCap), page.Total)
+		assert.True(t, page.TotalIsEstimate)
+		assert.NoError(t, mock.ExpectationsWereMet())
+	})
+
+	t.Run("include_total=false", func(t *testing.T) {
+		db, mock := newAuthEventMockGormDB(t)
+		mock.ExpectQuery(`SELECT \* FROM "auth_events" WHERE tenant_id = \$1 ORDER BY created_at DESC, auth_event_id DESC LIMIT \$2`).
+			WithArgs(tenantID, 10).WillReturnRows(authEventRows())
+
+		ctx := pagination.WithoutTotal(context.Background())
+		page, err := NewAuthEventRepository(db).FindPaginated(ctx, AuthEventRepositoryGetFilter{TenantID: &tenantID, Limit: 10})
+		require.NoError(t, err)
+		assert.Equal(t, int64(pagination.TotalOmitted), page.Total)
+		assert.Equal(t, pagination.TotalOmitted, page.TotalPages)
+		assert.False(t, page.TotalIsEstimate)
+		assert.NoError(t, mock.ExpectationsWereMet())
+	})
+
+	t.Run("count error", func(t *testing.T) {
+		db, mock := newAuthEventMockGormDB(t)
+		mock.ExpectQuery(capped).WithArgs(tenantID, database.CountCap+1).WillReturnError(errors.New("db down"))
+
+		_, err := NewAuthEventRepository(db).FindPaginated(context.Background(), AuthEventRepositoryGetFilter{TenantID: &tenantID})
+		require.Error(t, err)
+		assert.NoError(t, mock.ExpectationsWereMet())
+	})
 }
 
 func TestAuthEventRepository_FindByUUIDAndTenantID(t *testing.T) {

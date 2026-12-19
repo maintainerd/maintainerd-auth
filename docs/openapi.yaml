@@ -2123,6 +2123,9 @@ paths:
     get:
       tags: [Auth Events]
       summary: List auth events
+      description: >-
+        Newest first. The total stops counting at 10,000: past it `total` is 10,000 and
+        `total_is_estimate` is true.
       operationId: listAuthEvents
       parameters:
         - $ref: '#/components/parameters/page'
@@ -8910,6 +8913,11 @@ components:
         total_pages:
           type: integer
           description: Total number of pages (omitted when include_total=false)
+        total_is_estimate:
+          type: boolean
+          description: >-
+            Present and true only when `total` stopped counting at 10,000 and is a lower bound
+            (the user and auth-event lists); `total_pages` then follows the capped total.
 
     # ── Common ───────────────────────────────────────────────
     StatusUpdateRequest:

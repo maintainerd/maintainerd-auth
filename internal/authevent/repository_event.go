@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/pagination"
 	"gorm.io/gorm"
 )
 
@@ -135,21 +136,20 @@ func (r *authEventRepository) FindPaginated(ctx context.Context, filter AuthEven
 	// No caller-chosen ORDER BY: any other leading sort made pages skip or
 	// repeat rows (DAT-011). sort_by/sort_order are ignored here.
 
+	// The total stops counting at database.CountCap, as the user list does
+	// (DAT-024). An exact count(*) read every event of the tenant on each list
+	// call: seconds at 5M rows (DAT-025). Counted before ORDER BY, so the capped
+	// subquery does not sort.
+	total, estimate, err := database.CountCapped(ctx, query)
+	if err != nil {
+		return nil, err
+	}
+
 	if filter.Cursor == nil {
 		// Page mode, which the console and gRPC use: OFFSET by page, newest
 		// first. created_at leads so idx_auth_events_tenant_created serves the
 		// sort; auth_event_id breaks ties so no row is repeated or skipped.
-		return database.PaginateQuery[AuthEvent](query.Order("created_at DESC, auth_event_id DESC"), filter.Page, filter.Limit)
-	}
-
-	// Exact, TENANT-SCOPED total, counted before keyset pagination adds its
-	// cursor/limit conditions (Count-then-paginate is GORM-safe, mirroring
-	// PaginateQuery). This replaces a whole-table reltuples estimate that ignored
-	// the tenant filter — which was both wrong per-tenant and a cross-tenant
-	// volume disclosure (every tenant saw the global row count).
-	total, err := database.CountTotal(ctx, query)
-	if err != nil {
-		return nil, err
+		return pageAuthEvents(query.Order("created_at DESC, auth_event_id DESC"), filter.Page, filter.Limit, total, estimate)
 	}
 
 	rows, nextCursor, err := database.PaginateKeyset[AuthEvent](query, *filter.Cursor, filter.Limit, "auth_event_id", func(e AuthEvent) int64 { return e.AuthEventID })
@@ -158,10 +158,34 @@ func (r *authEventRepository) FindPaginated(ctx context.Context, filter AuthEven
 	}
 
 	return &PaginationResult[AuthEvent]{
-		Data:       rows,
-		Total:      total,
-		Limit:      filter.Limit,
-		NextCursor: nextCursor,
+		Data:            rows,
+		Total:           total,
+		Limit:           filter.Limit,
+		NextCursor:      nextCursor,
+		TotalIsEstimate: estimate,
+	}, nil
+}
+
+// pageAuthEvents cuts one OFFSET page of the ordered query; total and estimate
+// come from CountCapped.
+func pageAuthEvents(query *gorm.DB, page, limit int, total int64, estimate bool) (*PaginationResult[AuthEvent], error) {
+	if page < 1 {
+		page = 1
+	}
+	if limit < 1 {
+		limit = pagination.DefaultPageSize
+	}
+	var rows []AuthEvent
+	if err := query.Limit(limit).Offset((page - 1) * limit).Find(&rows).Error; err != nil {
+		return nil, err
+	}
+	totalPages := pagination.TotalOmitted
+	if total != pagination.TotalOmitted {
+		totalPages = int((total + int64(limit) - 1) / int64(limit))
+	}
+	return &PaginationResult[AuthEvent]{
+		Data: rows, Total: total, Page: page, Limit: limit, TotalPages: totalPages,
+		TotalIsEstimate: estimate,
 	}, nil
 }
 

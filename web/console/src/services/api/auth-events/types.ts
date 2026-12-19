@@ -33,4 +33,6 @@ export interface AuthEventListResponse {
   page: number
   limit: number
   total_pages: number
+  /** True when `total` is a lower bound: the server stopped counting at its cap (shown as "10,000+"). */
+  total_is_estimate?: boolean
 }

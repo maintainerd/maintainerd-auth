@@ -209,6 +209,18 @@ describe("ClientAddOrUpdateForm", () => {
     expect(screen.getByLabelText(/^name/i)).toHaveValue("qa-app_one")
   })
 
+  it("keeps focus on the Client Type select after a keyboard choice (UIX-235)", async () => {
+    renderWithProviders(<ClientAddOrUpdateForm />)
+    const trigger = screen.getByRole("combobox", { name: /client type/i })
+    const user = u()
+    trigger.focus()
+    await user.keyboard("{Enter}")
+    await user.keyboard("{ArrowDown}")
+    await user.keyboard("{Enter}")
+    await waitFor(() => expect(screen.getByRole("combobox", { name: /client type/i })).toHaveTextContent(/application/i))
+    expect(screen.getByRole("combobox", { name: /client type/i })).toHaveFocus()
+  })
+
   it("keyword-maps unstructured server errors onto a field", async () => {
     const err = new Error("display name is already taken")
     createMutateAsync.mockRejectedValueOnce(err)

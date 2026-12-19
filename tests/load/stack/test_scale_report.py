@@ -20,6 +20,16 @@ def write(directory, name, body):
         f.write(body if isinstance(body, str) else json.dumps(body))
 
 
+def read_json(path):
+    with open(path) as f:
+        return json.load(f)
+
+
+def read_text(path):
+    with open(path) as f:
+        return f.read()
+
+
 def results(login_p95=100.0, purge_s=60.0, users_table=1 << 30, hot=(1000, 990), scale=1000000):
     d = tempfile.mkdtemp()
     write(d, "seed.env", f"SCALE={scale}\nOTHER_USERS=100000\nTOKENS_PER_USER=20\nSESSIONS_PER_USER=5\nEVENTS_PER_USER=5\nSEED_SECONDS=10\n")
@@ -41,7 +51,7 @@ def compare(prev, cur):
 
 class ScaleReportTest(unittest.TestCase):
     def test_build_reads_every_source(self):
-        report = json.load(open(os.path.join(results(login_p95=450.0), "report.json")))
+        report = read_json(os.path.join(results(login_p95=450.0), "report.json"))
         m = report["metrics"]
         self.assertEqual(m["login_p95_ms"]["value"], 450.0)
         self.assertEqual(m["pdp_authorize_p95_ms"]["value"], 2.933)
@@ -69,7 +79,7 @@ class ScaleReportTest(unittest.TestCase):
     def test_compare_writes_the_table_even_without_a_regression(self):
         cur = results()
         compare(results(), cur)
-        self.assertIn("| Password login p95 |", open(os.path.join(cur, "compare.md")).read())
+        self.assertIn("| Password login p95 |", read_text(os.path.join(cur, "compare.md")))
 
 
 if __name__ == "__main__":

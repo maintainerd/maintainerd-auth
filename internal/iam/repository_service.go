@@ -80,7 +80,7 @@ func (r *serviceRepository) FindByName(ctx context.Context, serviceName string) 
 func (r *serviceRepository) FindByNameAndTenantID(ctx context.Context, serviceName string, tenantID int64) (*Service, error) {
 	var service Service
 	err := r.Conn(ctx).
-		Where("services.name = ?", serviceName).Scopes(database.TenantScopeOn("services", tenantID)).
+		Where("LOWER(services.name) = LOWER(?)", serviceName).Scopes(database.TenantScopeOn("services", tenantID)).
 		First(&service).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {

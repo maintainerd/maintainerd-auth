@@ -282,7 +282,7 @@ func (r *clientRepository) FindActiveSystemByTenantIDAndName(ctx context.Context
 func (r *clientRepository) FindByNameAndTenantID(ctx context.Context, name string, tenantID int64) (*Client, error) {
 	var client Client
 	err := r.Conn(ctx).
-		Where("name = ?", name).Scopes(database.TenantScope(tenantID)).
+		Where("LOWER(name) = LOWER(?)", name).Scopes(database.TenantScope(tenantID)).
 		Preload("Tenant").
 		// Callers create user identities against this client, and an identity
 		// names its provider (migration 030). Without these preloads the

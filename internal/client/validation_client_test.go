@@ -166,3 +166,35 @@ func TestUpdateClientIdentityProviderRequestDto_Validate(t *testing.T) {
 		assert.NoError(t, UpdateClientIdentityProviderRequestDTO{}.Validate())
 	})
 }
+
+// TEN-027: the server enforces the console's client-name slug.
+func TestClientRequestDto_NameSlug(t *testing.T) {
+	for _, name := range []string{"Has Space!-1a2b", "UPPER-CASE-1a2b", "dots.and/slashes-1a2b"} {
+		c := validClientCreate()
+		c.Name = name
+		err := c.Validate()
+		require.Error(t, err, name)
+		assert.Contains(t, err.Error(), "lowercase letters, numbers, hyphens, and underscores", name)
+
+		u := ClientUpdateRequestDTO{Name: name, DisplayName: c.DisplayName, ClientType: c.ClientType, Domain: c.Domain, Config: c.Config, Status: c.Status}
+		require.Error(t, u.Validate(), name)
+	}
+	c := validClientCreate()
+	c.Name = "qa_client-9"
+	assert.NoError(t, c.Validate())
+}
+
+// TEN-028: a display name of only spaces is refused; a padded one is not.
+func TestClientRequestDto_BlankDisplayName(t *testing.T) {
+	c := validClientCreate()
+	c.DisplayName = "        "
+	err := c.Validate()
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "Display Name is required")
+
+	u := ClientUpdateRequestDTO{Name: c.Name, DisplayName: "        ", ClientType: c.ClientType, Domain: c.Domain, Config: c.Config, Status: c.Status}
+	require.Error(t, u.Validate())
+
+	c.DisplayName = "  Padded Name  "
+	assert.NoError(t, c.Validate())
+}

@@ -19,15 +19,21 @@ const maxClientConfigBytes = 16 * 1024
 // private_key_jwt audience check, so arbitrary text there is load-bearing.
 var clientDomainPattern = regexp.MustCompile(`^(https://)?[a-zA-Z0-9]([a-zA-Z0-9.-]*[a-zA-Z0-9])?(:[0-9]{1,5})?(/.*)?$`)
 
+// clientNamePattern is the console's client-name rule. The name is compared in
+// listings, audit lines and tools that use it as a label or path (TEN-027).
+var clientNamePattern = regexp.MustCompile(`^[a-z0-9_-]+$`)
+
 func (r ClientCreateRequestDTO) Validate() error {
 	return validation.ValidateStruct(&r,
 		validation.Field(&r.Name,
 			validation.Required.Error("Name is required"),
-			validation.Length(3, 50).Error("Name must be between 3 and 50 characters"),
+			validation.RuneLength(3, 50).Error("Name must be between 3 and 50 characters"),
+			validation.Match(clientNamePattern).Error("Name can only contain lowercase letters, numbers, hyphens, and underscores"),
 		),
 		validation.Field(&r.DisplayName,
 			validation.Required.Error("Display Name is required"),
-			validation.Length(8, 200).Error("Display Name must be between 8 and 200 characters"),
+			shared.NotBlank("Display Name is required"),
+			validation.RuneLength(8, 200).Error("Display Name must be between 8 and 200 characters"),
 		),
 		validation.Field(&r.ClientType,
 			// Required, or an empty string passes In() and only fails at the DB
@@ -39,12 +45,12 @@ func (r ClientCreateRequestDTO) Validate() error {
 			// Optional (TEN-014): tokens are issued by APP_PUBLIC_HOSTNAME and
 			// sign-in does not need it. When set it is the app's host, which
 			// first-party classification reads, so it must be a real host/URL.
-			validation.Length(3, 253).Error("Domain must be between 3 and 253 characters"),
+			validation.RuneLength(3, 253).Error("Domain must be between 3 and 253 characters"),
 			validation.Match(clientDomainPattern).Error("Domain must be a hostname or https URL"),
 		),
 		validation.Field(&r.Config,
 			validation.Required.Error("Config is required"),
-			validation.Length(0, maxClientConfigBytes).Error("Config must not exceed 16KB"),
+			validation.RuneLength(0, maxClientConfigBytes).Error("Config must not exceed 16KB"),
 			// The advanced keys inside config are mirrored into runtime columns; a
 			// malformed one would otherwise be dropped silently.
 			validation.By(validateClientConfig),
@@ -70,13 +76,13 @@ func (r ClientCreateRequestDTO) Validate() error {
 		),
 		validation.Field(&r.BackchannelLogoutURI,
 			validation.When(r.BackchannelLogoutURI != nil && *r.BackchannelLogoutURI != "",
-				validation.Length(1, 2048).Error("backchannel_logout_uri must be at most 2048 characters"),
+				validation.RuneLength(1, 2048).Error("backchannel_logout_uri must be at most 2048 characters"),
 				is.URL.Error("backchannel_logout_uri must be a valid URL"),
 			),
 		),
 		validation.Field(&r.FrontchannelLogoutURI,
 			validation.When(r.FrontchannelLogoutURI != nil && *r.FrontchannelLogoutURI != "",
-				validation.Length(1, 2048).Error("frontchannel_logout_uri must be at most 2048 characters"),
+				validation.RuneLength(1, 2048).Error("frontchannel_logout_uri must be at most 2048 characters"),
 				is.URL.Error("frontchannel_logout_uri must be a valid URL"),
 			),
 		),
@@ -87,11 +93,13 @@ func (r ClientUpdateRequestDTO) Validate() error {
 	return validation.ValidateStruct(&r,
 		validation.Field(&r.Name,
 			validation.Required.Error("Name is required"),
-			validation.Length(3, 50).Error("Name must be between 3 and 50 characters"),
+			validation.RuneLength(3, 50).Error("Name must be between 3 and 50 characters"),
+			validation.Match(clientNamePattern).Error("Name can only contain lowercase letters, numbers, hyphens, and underscores"),
 		),
 		validation.Field(&r.DisplayName,
 			validation.Required.Error("Display Name is required"),
-			validation.Length(8, 200).Error("Display Name must be between 8 and 200 characters"),
+			shared.NotBlank("Display Name is required"),
+			validation.RuneLength(8, 200).Error("Display Name must be between 8 and 200 characters"),
 		),
 		validation.Field(&r.ClientType,
 			validation.Required.Error("Client Type is required"),
@@ -101,12 +109,12 @@ func (r ClientUpdateRequestDTO) Validate() error {
 			// Optional (TEN-014): tokens are issued by APP_PUBLIC_HOSTNAME and
 			// sign-in does not need it. When set it is the app's host, which
 			// first-party classification reads, so it must be a real host/URL.
-			validation.Length(3, 253).Error("Domain must be between 3 and 253 characters"),
+			validation.RuneLength(3, 253).Error("Domain must be between 3 and 253 characters"),
 			validation.Match(clientDomainPattern).Error("Domain must be a hostname or https URL"),
 		),
 		validation.Field(&r.Config,
 			validation.Required.Error("Config is required"),
-			validation.Length(0, maxClientConfigBytes).Error("Config must not exceed 16KB"),
+			validation.RuneLength(0, maxClientConfigBytes).Error("Config must not exceed 16KB"),
 			// The advanced keys inside config are mirrored into runtime columns; a
 			// malformed one would otherwise be dropped silently.
 			validation.By(validateClientConfig),
@@ -122,13 +130,13 @@ func (r ClientUpdateRequestDTO) Validate() error {
 		),
 		validation.Field(&r.BackchannelLogoutURI,
 			validation.When(r.BackchannelLogoutURI != nil && *r.BackchannelLogoutURI != "",
-				validation.Length(1, 2048).Error("backchannel_logout_uri must be at most 2048 characters"),
+				validation.RuneLength(1, 2048).Error("backchannel_logout_uri must be at most 2048 characters"),
 				is.URL.Error("backchannel_logout_uri must be a valid URL"),
 			),
 		),
 		validation.Field(&r.FrontchannelLogoutURI,
 			validation.When(r.FrontchannelLogoutURI != nil && *r.FrontchannelLogoutURI != "",
-				validation.Length(1, 2048).Error("frontchannel_logout_uri must be at most 2048 characters"),
+				validation.RuneLength(1, 2048).Error("frontchannel_logout_uri must be at most 2048 characters"),
 				is.URL.Error("frontchannel_logout_uri must be a valid URL"),
 			),
 		),
@@ -140,7 +148,7 @@ func (r ClientURICreateOrUpdateRequestDTO) Validate() error {
 		validation.Field(&r.URI,
 			validation.Required.Error("URI is required"),
 			// Matches the VARCHAR(2048) column; long redirect URIs are legitimate.
-			validation.Length(5, 2048).Error("URI must be between 5 and 2048 characters"),
+			validation.RuneLength(5, 2048).Error("URI must be between 5 and 2048 characters"),
 		),
 		validation.Field(&r.Type,
 			validation.Required.Error("Type is required"),
@@ -156,10 +164,10 @@ const maxClientURIsPerType = 100
 
 func (r ClientURIsReplaceRequestDTO) Validate() error {
 	uriRules := []validation.Rule{
-		validation.Length(0, maxClientURIsPerType).Error("At most 100 URIs per type"),
+		validation.RuneLength(0, maxClientURIsPerType).Error("At most 100 URIs per type"),
 		validation.Each(
 			validation.Required.Error("URI must not be empty"),
-			validation.Length(5, 2048).Error("URI must be between 5 and 2048 characters"),
+			validation.RuneLength(5, 2048).Error("URI must be between 5 and 2048 characters"),
 		),
 	}
 	return validation.ValidateStruct(&r,

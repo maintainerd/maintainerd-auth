@@ -154,7 +154,6 @@ test.describe('create policy', () => {
   })
 
   test('C-POL-08 the name is unique per tenant whatever the version: the same name with another version is refused on the Name field', async ({ page, operator }) => {
-    knownBug('IAM-038', 'the name+version check never fires for a new version; the unique index answers a generic 409 that no field can show')
     const existing = await seedPolicy(operator, { version: 'v1' })
     const form = new PolicyForm(page)
     await form.openCreate()

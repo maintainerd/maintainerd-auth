@@ -188,6 +188,21 @@ func TestUserGRPCHandler_RPCS(t *testing.T) {
 		}
 	})
 
+	t.Run("list reports a capped total as an estimate", func(t *testing.T) {
+		svc := &testUserService{
+			getFn: func(ctx context.Context, filter UserServiceGetFilter) (*UserServiceGetResult, error) {
+				return &UserServiceGetResult{Data: []UserServiceDataResult{userResult}, Total: 10000, Page: 1, Limit: 10, TotalPages: 1000, TotalIsEstimate: true}, nil
+			},
+		}
+		res, err := NewUserGRPCHandler(resolver, svc).ListUsers(ctx, &authv1.ListUsersRequest{TenantId: tenantUUID.String()})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !res.Page.TotalIsEstimate || res.Page.Total != 10000 {
+			t.Fatalf("page = %+v, want total 10000 and total_is_estimate", res.Page)
+		}
+	})
+
 	t.Run("get success", func(t *testing.T) {
 		svc := &testUserService{
 			getByUUIDFn: func(ctx context.Context, id uuid.UUID, tenantID int64) (*UserServiceDataResult, error) {

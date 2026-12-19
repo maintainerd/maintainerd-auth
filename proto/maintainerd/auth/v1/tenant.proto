@@ -91,6 +91,9 @@ message PageMetadata {
   // true when the request set include_total=false: total and total_pages are
   // then 0 and carry no meaning.
   bool total_omitted = 5;
+  // true when total stopped at the list's count cap (10,000 for users) and is a
+  // lower bound, as REST's total_is_estimate.
+  bool total_is_estimate = 6;
 }
 
 message GetDefaultTenantRequest {}

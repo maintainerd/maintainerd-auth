@@ -57,7 +57,9 @@ func (h *UserGRPCHandler) ListUsers(ctx context.Context, req *authv1.ListUsersRe
 	for i := range result.Data {
 		rows[i] = toUserProto(&result.Data[i])
 	}
-	return &authv1.ListUsersResponse{Users: rows, Page: grpcutil.PageProto(result.Total, result.Page, result.Limit, result.TotalPages)}, nil
+	page := grpcutil.PageProto(result.Total, result.Page, result.Limit, result.TotalPages)
+	page.TotalIsEstimate = result.TotalIsEstimate
+	return &authv1.ListUsersResponse{Users: rows, Page: page}, nil
 }
 
 func (h *UserGRPCHandler) GetUser(ctx context.Context, req *authv1.GetUserRequest) (*authv1.GetUserResponse, error) {

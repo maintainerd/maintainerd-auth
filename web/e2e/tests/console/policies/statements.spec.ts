@@ -1,4 +1,4 @@
-import { expect, knownBug, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
+import { expect, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
 import { expectNoWrite } from '../../../lib/qa/writes'
 import { DOC, findPolicies, getPolicy, PolicyForm, policyName, seedPolicy, type PolicyDoc } from './policies'
 
@@ -84,13 +84,12 @@ test.describe('policy statement editor', () => {
 })
 
 test.describe('server document validation (API)', () => {
-  const EMPTY = 'IAM-037'
-  const rejected: { key: string; document: unknown; message: RegExp; bug?: string }[] = [
+  const rejected: { key: string; document: unknown; message: RegExp }[] = [
     { key: 'unknown effect', document: doc(stmt({ effect: 'maybe' })), message: /effect must be 'allow' or 'deny'/ },
     { key: 'missing effect', document: doc(stmt({ effect: '' })), message: /effect is required/ },
     { key: 'empty actions', document: doc(stmt({ action: [] })), message: /at least one action/ },
-    { key: 'empty action string', document: doc(stmt({ action: [''] })), message: /non-empty name without spaces/, bug: EMPTY },
-    { key: 'empty resource string', document: doc(stmt({ resource: [''] })), message: /resource/, bug: EMPTY },
+    { key: 'empty action string', document: doc(stmt({ action: [''] })), message: /non-empty name without spaces/ },
+    { key: 'empty resource string', document: doc(stmt({ resource: [''] })), message: /resource/ },
     { key: 'action with a space', document: doc(stmt({ action: ['user read'] })), message: /without spaces/ },
     { key: 'empty resources', document: doc(stmt({ resource: [] })), message: /at least one resource/ },
     { key: 'malformed MRN (too few parts)', document: doc(stmt({ resource: ['mrn:storage:acme'] })), message: /not a valid MRN pattern/ },
@@ -111,7 +110,6 @@ test.describe('server document validation (API)', () => {
 
   for (const [i, c] of rejected.entries()) {
     test(`C-POL-24.${String(i + 1).padStart(2, '0')} create refuses ${c.key} with a 400 and its reason; nothing is saved`, async ({ operator }) => {
-      if (c.bug) knownBug(c.bug, 'the server stores a statement whose action or resource is an empty string')
       const name = policyName('qa-bad')
       const res = await operator.raw('POST', '/api/v1/policies', { name, version: 'v1', status: 'active', document: c.document })
       expect(res.status()).toBe(400)
@@ -122,7 +120,7 @@ test.describe('server document validation (API)', () => {
 
   test('C-POL-25 the same rules apply to an update: a bad document is refused and the policy and its history stay as they were', async ({ operator }) => {
     const created = await seedPolicy(operator)
-    for (const c of rejected.filter((r) => !r.bug).slice(0, 8)) {
+    for (const c of rejected.slice(0, 8)) {
       const res = await operator.raw('PUT', `/api/v1/policies/${created.id}`, { name: created.name, version: 'v1', status: 'active', document: c.document })
       expect(res.status(), c.key).toBe(400)
       expect(JSON.stringify(await res.json()).replace(/\\"/g, '"'), c.key).toMatch(c.message)
@@ -151,7 +149,6 @@ test.describe('server document validation (API)', () => {
   })
 
   test('C-POL-27.1 a whitespace-only version is refused with a 400 on create and update, not a 500', async ({ operator }) => {
-    knownBug('IAM-039', 'a whitespace-only version passes validation and fails the table check: the API answers 500')
     const created = await seedPolicy(operator)
     const post = await operator.raw('POST', '/api/v1/policies', { name: policyName(), version: '   ', status: 'active', document: DOC })
     const put = await operator.raw('PUT', `/api/v1/policies/${created.id}`, { name: created.name, version: '   ', status: 'active', document: DOC })
@@ -159,7 +156,6 @@ test.describe('server document validation (API)', () => {
   })
 
   test('C-POL-28 multi-byte text counts as characters: a 500 character description of é is accepted', async ({ operator }) => {
-    knownBug('IAM-040', 'the server counts bytes, so a description within 500 characters but over 500 bytes is refused')
     const res = await operator.raw('POST', '/api/v1/policies', { name: policyName('qa-utf'), version: 'v1', status: 'active', description: 'é'.repeat(500), document: DOC })
     expect(res.status()).toBe(201)
   })

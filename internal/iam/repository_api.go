@@ -92,7 +92,7 @@ func (r *apiRepository) FindByName(ctx context.Context, apiName string, tenantID
 	var api API
 	err := r.Conn(ctx).
 		Preload("Service").
-		Where("name = ?", apiName).Scopes(database.TenantScope(tenantID)).
+		Where("LOWER(name) = LOWER(?)", apiName).Scopes(database.TenantScope(tenantID)).
 		First(&api).Error
 
 	if err != nil {

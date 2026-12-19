@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | Low |
 | Confidence | Confirmed (reproduced by Playwright, case C-POL-08 and C-POL-46) |

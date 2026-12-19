@@ -9,7 +9,7 @@ func (r EmailTemplateUpdateRequestDTO) Validate() error {
 	return validation.ValidateStruct(&r,
 		validation.Field(&r.Subject,
 			validation.Required.Error("Subject is required"),
-			validation.Length(1, 255).Error("Subject must be between 1 and 255 characters"),
+			validation.RuneLength(1, 255).Error("Subject must be between 1 and 255 characters"),
 		),
 		validation.Field(&r.BodyHTML,
 			validation.Required.Error("Body HTML is required"),

@@ -113,7 +113,6 @@ test.describe('create service', () => {
   })
 
   test('C-SVC-06b multi-byte text at the character limit is saved (a 255-character description of é)', async ({ page, operator }) => {
-    knownBug('IAM-040', 'the server counts bytes, so 255 multi-byte characters are refused although the form allows them')
     const form = new ServiceForm(page)
     await form.openCreate()
     const name = serviceName()
@@ -125,7 +124,6 @@ test.describe('create service', () => {
   })
 
   test('C-SVC-07 the server refuses what the console refuses: a name with spaces or capitals, a blank version', async ({ operator }) => {
-    knownBug('IAM-041', 'POST /services accepts a name with spaces/capitals and a blank version; only the console enforces the slug rule')
     for (const body of [
       { name: 'Has Spaces And Caps', display_name: 'Bad', version: 'v1', status: 'active' },
       { name: serviceName(), display_name: 'Bad version', version: '   ', status: 'active' },
@@ -150,7 +148,6 @@ test.describe('create service', () => {
   })
 
   test('C-SVC-09 a name differing only by case is a duplicate', async ({ operator }) => {
-    knownBug('IAM-041', 'a service whose name differs only by case from an existing one is accepted')
     const existing = await seedService(operator)
     const res = await operator.raw('POST', '/api/v1/services', { name: existing.name.toUpperCase(), display_name: 'Upper', version: 'v1', status: 'active' })
     expect([400, 409]).toContain(res.status())

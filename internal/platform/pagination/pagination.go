@@ -36,7 +36,7 @@ func (p PaginationRequestDTO) Validate() error {
 			validation.Max(MaxPageSize).Error("Limit is too large"),
 		),
 		validation.Field(&p.SortBy,
-			validation.Length(0, 50).Error("SortBy cannot exceed 50 characters"),
+			validation.RuneLength(0, 50).Error("SortBy cannot exceed 50 characters"),
 		),
 		validation.Field(&p.SortOrder,
 			validation.In(SortOrderAsc, SortOrderDesc).Error("Order must be either 'asc' or 'desc'"),

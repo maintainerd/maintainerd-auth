@@ -107,3 +107,23 @@ func TestServiceStatusUpdateRequestDto_Validate(t *testing.T) {
 	require.Error(t, ServiceStatusUpdateRequestDTO{Status: ""}.Validate())
 	require.Error(t, ServiceStatusUpdateRequestDTO{Status: "bad"}.Validate())
 }
+
+// IAM-041: name slug and blank version are enforced by the server.
+func TestServiceRequestDto_NameAndVersionRules(t *testing.T) {
+	for _, name := range []string{"Has Spaces And Caps", "QA-SVC-X", "under_score", "a.b"} {
+		d := validServiceCreate()
+		d.Name = name
+		err := d.Validate()
+		require.Error(t, err, name)
+		assert.Contains(t, err.Error(), "lowercase letters, numbers, and hyphens", name)
+	}
+	d := validServiceCreate()
+	d.Version = "   "
+	err := d.Validate()
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "Version is required")
+
+	d = validServiceCreate()
+	d.Name = "qa-svc-9"
+	assert.NoError(t, d.Validate())
+}

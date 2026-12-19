@@ -93,3 +93,20 @@ func TestAPIStatusUpdateDto_Validate(t *testing.T) {
 	require.Error(t, APIStatusUpdateDTO{Status: "unknown"}.Validate())
 	require.Error(t, APIStatusUpdateDTO{Status: ""}.Validate())
 }
+
+// IAM-036: the server enforces the console's slug rule on the API name.
+func TestAPIRequestDto_NameSlug(t *testing.T) {
+	for _, name := range []string{"QA Bad Name!", "QA-API-X", "has space", "under_score", "dot.name", "a/b"} {
+		c := validAPICreate()
+		c.Name = name
+		err := c.Validate()
+		require.Error(t, err, name)
+		assert.Contains(t, err.Error(), "lowercase letters, numbers, and hyphens", name)
+
+		u := APIUpdateRequestDTO{Name: name, DisplayName: "My API", Status: shared.StatusActive, ServiceUUID: c.ServiceUUID}
+		require.Error(t, u.Validate(), name)
+	}
+	c := validAPICreate()
+	c.Name = "qa-api-9"
+	assert.NoError(t, c.Validate())
+}

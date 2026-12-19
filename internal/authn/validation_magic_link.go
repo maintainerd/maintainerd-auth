@@ -13,7 +13,7 @@ func (r *SendMagicLinkRequestDTO) Validate() error {
 		validation.Field(&r.Email,
 			validation.Required.Error("Email is required"),
 			valid.Email.Error("Email must be a valid email address"),
-			validation.Length(1, 255).Error("Email must not exceed 255 characters"),
+			validation.RuneLength(1, 255).Error("Email must not exceed 255 characters"),
 		),
 	)
 }

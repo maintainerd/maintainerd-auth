@@ -1,5 +1,5 @@
 import { expectAccessible } from '../../../lib/qa/a11y'
-import { expect, knownBug, pageFetch, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
+import { expect, pageFetch, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { expectExactlyOneWrite, expectNoWrite, rapidClick } from '../../../lib/qa/writes'
 import { getRole, headerAction, openDetails, openListingFor, rowAction, SERVER_ERROR, SERVER_ERROR_TEXT, typeConfirmName } from './roles'
@@ -29,7 +29,6 @@ test.describe('role status and delete', () => {
   })
 
   test('C-ROL-56 a deactivated role can no longer be assigned to users, as the dialog promises', async ({ operator, seedUser }) => {
-    knownBug('IAM-035', 'POST /users/{id}/roles accepts an inactive role, although "Deactivate Role" says it can no longer be assigned')
     const role = await operator.role([], 'qa-noassign')
     await operator.api('PUT', `/api/v1/roles/${role.id}/status`, { status: 'inactive' })
     const user = await seedUser()

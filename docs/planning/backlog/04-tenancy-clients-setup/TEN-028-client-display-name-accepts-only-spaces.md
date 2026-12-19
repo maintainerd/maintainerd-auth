@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | 🟨 Partial |
 | Type | Bug |
 | Severity | Low |
 | Confidence | Confirmed (reproduced by Playwright, case C-CLI-11) |
@@ -30,3 +30,7 @@ Trim before validating in the yup schema (`.trim()`) and in the DTO (`strings.Tr
 ## Tests to add
 - Console and Go: tests with `"        "` and a padded valid name.
 - Remove the `knownBug('TEN-028', …)` line from case C-CLI-11.
+
+## Progress
+- Server done: `ClientCreateRequestDTO` and `ClientUpdateRequestDTO` refuse a blank display name (`shared.NotBlank`), with a unit test.
+- Still to do: the yup `.trim()` in `clientSchema.ts` so the console refuses it before sending (case C-CLI-11 keeps its `knownBug`), and the same rule on the API display name (case C-API-10).

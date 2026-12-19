@@ -23,7 +23,7 @@ func (r *OAuthCIBARequestDTO) Validate() error {
 		),
 		validation.Field(&r.Scope,
 			validation.Required.Error("scope is required"),
-			validation.Length(1, 1024).Error("scope must not exceed 1024 characters"),
+			validation.RuneLength(1, 1024).Error("scope must not exceed 1024 characters"),
 		),
 		validation.Field(&r.LoginHint,
 			validation.When(
@@ -32,7 +32,7 @@ func (r *OAuthCIBARequestDTO) Validate() error {
 			),
 		),
 		validation.Field(&r.BindingMessage,
-			validation.Length(0, 128).Error("binding_message must not exceed 128 characters"),
+			validation.RuneLength(0, 128).Error("binding_message must not exceed 128 characters"),
 		),
 	)
 }

@@ -178,3 +178,14 @@ func TestServiceRepository_CountByStatus(t *testing.T) {
 		require.Error(t, err)
 	})
 }
+
+// IAM-041: the duplicate-name lookup ignores case.
+func TestServiceRepository_FindByNameAndTenantID_CaseInsensitive(t *testing.T) {
+	db, mock := newMockGormDB(t)
+	mock.ExpectQuery(`LOWER\(services\.name\) = LOWER\(\$1\)`).WithArgs("QA-SVC-X", sqlmock.AnyArg(), sqlmock.AnyArg()).
+		WillReturnError(gorm.ErrRecordNotFound)
+	got, err := NewServiceRepository(db).FindByNameAndTenantID(context.Background(), "QA-SVC-X", int64(1))
+	require.NoError(t, err)
+	assert.Nil(t, got)
+	assert.NoError(t, mock.ExpectationsWereMet())
+}

@@ -34,13 +34,13 @@ func (r SMSConfigUpdateRequestDTO) Validate() error {
 			validation.In(smsProviders()...).Error("Provider must be one of: twilio, sns, vonage"),
 		),
 		validation.Field(&r.AccountSID,
-			validation.Length(0, 255).Error("Account SID must not exceed 255 characters"),
+			validation.RuneLength(0, 255).Error("Account SID must not exceed 255 characters"),
 		),
 		validation.Field(&r.FromNumber,
-			validation.Length(0, 50).Error("From number must not exceed 50 characters"),
+			validation.RuneLength(0, 50).Error("From number must not exceed 50 characters"),
 		),
 		validation.Field(&r.SenderID,
-			validation.Length(0, 50).Error("Sender ID must not exceed 50 characters"),
+			validation.RuneLength(0, 50).Error("Sender ID must not exceed 50 characters"),
 		),
 	)
 }

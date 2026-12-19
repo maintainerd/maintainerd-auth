@@ -13,7 +13,7 @@ func (r *SendEmailVerificationRequestDTO) Validate() error {
 		validation.Field(&r.Email,
 			validation.Required.Error("Email is required"),
 			valid.Email.Error("Email must be a valid email address"),
-			validation.Length(1, 255).Error("Email must not exceed 255 characters"),
+			validation.RuneLength(1, 255).Error("Email must not exceed 255 characters"),
 		),
 	)
 }
@@ -26,11 +26,11 @@ func (r *VerifyEmailRequestDTO) Validate() error {
 		validation.Field(&r.Email,
 			validation.Required.Error("Email is required"),
 			valid.Email.Error("Email must be a valid email address"),
-			validation.Length(1, 255).Error("Email must not exceed 255 characters"),
+			validation.RuneLength(1, 255).Error("Email must not exceed 255 characters"),
 		),
 		validation.Field(&r.OTP,
 			validation.Required.Error("Verification code is required"),
-			validation.Length(4, 12).Error("Verification code must be between 4 and 12 characters"),
+			validation.RuneLength(4, 12).Error("Verification code must be between 4 and 12 characters"),
 		),
 	)
 }

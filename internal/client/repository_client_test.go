@@ -119,7 +119,7 @@ func TestClientRepository_FindByNameAndTenantID(t *testing.T) {
 
 	t.Run("success", func(t *testing.T) {
 		gdb, mock := newMockGormDBRegex(t)
-		mock.ExpectQuery(`SELECT \* FROM "clients" WHERE.*name = \$1.*tenant_id = \$2.*AND "clients"\."deleted_at" IS NULL`).
+		mock.ExpectQuery(`SELECT \* FROM "clients" WHERE.*LOWER\(name\) = LOWER\(\$1\).*tenant_id = \$2.*AND "clients"\."deleted_at" IS NULL`).
 			WithArgs("test-client", int64(1), 1).
 			WillReturnRows(sqlmock.NewRows([]string{"client_id", "client_uuid", "tenant_id", "identity_provider_id", "name", "status", "created_at", "updated_at"}).
 				AddRow(1, id, 1, 1, "test-client", "active", now, now))
@@ -152,7 +152,7 @@ func TestClientRepository_FindByNameAndTenantID(t *testing.T) {
 
 	t.Run("not found returns nil", func(t *testing.T) {
 		gdb, mock := newMockGormDBRegex(t)
-		mock.ExpectQuery(`SELECT \* FROM "clients" WHERE.*name = \$1.*tenant_id = \$2.*AND "clients"\."deleted_at" IS NULL`).
+		mock.ExpectQuery(`SELECT \* FROM "clients" WHERE.*LOWER\(name\) = LOWER\(\$1\).*tenant_id = \$2.*AND "clients"\."deleted_at" IS NULL`).
 			WithArgs("test-client", int64(1), 1).
 			WillReturnRows(sqlmock.NewRows([]string{"client_id", "client_uuid", "tenant_id"}))
 		result, err := NewClientRepository(gdb).FindByNameAndTenantID(context.Background(), "test-client", 1)
@@ -163,7 +163,7 @@ func TestClientRepository_FindByNameAndTenantID(t *testing.T) {
 
 	t.Run("repo error", func(t *testing.T) {
 		gdb, mock := newMockGormDBRegex(t)
-		mock.ExpectQuery(`SELECT \* FROM "clients" WHERE.*name = \$1.*tenant_id = \$2`).
+		mock.ExpectQuery(`SELECT \* FROM "clients" WHERE.*LOWER\(name\) = LOWER\(\$1\).*tenant_id = \$2`).
 			WithArgs("test-client", int64(1), 1).
 			WillReturnError(assert.AnError)
 		result, err := NewClientRepository(gdb).FindByNameAndTenantID(context.Background(), "test-client", 1)

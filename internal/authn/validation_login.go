@@ -13,11 +13,11 @@ func (r *LoginRequestDTO) Validate() error {
 	return validation.ValidateStruct(r,
 		validation.Field(&r.Username,
 			validation.Required.Error("Username is required"),
-			validation.Length(1, 255).Error("Username must not exceed 255 characters"),
+			validation.RuneLength(1, 255).Error("Username must not exceed 255 characters"),
 		),
 		validation.Field(&r.Password,
 			validation.Required.Error("Password is required"),
-			validation.Length(1, 128).Error("Password must not exceed 128 characters"),
+			validation.RuneLength(1, 128).Error("Password must not exceed 128 characters"),
 		),
 	)
 }
@@ -29,10 +29,10 @@ func (q *LoginQueryDTO) Validate() error {
 
 	return validation.ValidateStruct(q,
 		validation.Field(&q.ClientID,
-			validation.Length(0, 255).Error("Client ID must not exceed 255 characters"),
+			validation.RuneLength(0, 255).Error("Client ID must not exceed 255 characters"),
 		),
 		validation.Field(&q.TenantID,
-			validation.Length(0, 255).Error("Tenant ID must not exceed 255 characters"),
+			validation.RuneLength(0, 255).Error("Tenant ID must not exceed 255 characters"),
 		),
 	)
 }

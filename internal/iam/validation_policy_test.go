@@ -307,3 +307,34 @@ func TestIsUniversalPattern(t *testing.T) {
 		assert.False(t, IsUniversalPattern(p), p)
 	}
 }
+
+// IAM-037: an empty or blank action/resource entry is refused.
+func TestPolicyStatement_BlankEntries(t *testing.T) {
+	for _, bad := range []string{"", " ", "\t"} {
+		s := PolicyStatement{Effect: shared.PolicyEffectAllow, Action: []string{bad}, Resource: []string{"auth:*"}}
+		err := s.Validate()
+		require.Error(t, err, "action %q", bad)
+		assert.Contains(t, err.Error(), "action")
+
+		s = PolicyStatement{Effect: shared.PolicyEffectAllow, Action: []string{"user:read"}, Resource: []string{bad}}
+		err = s.Validate()
+		require.Error(t, err, "resource %q", bad)
+		assert.Contains(t, err.Error(), "resource")
+
+		s = PolicyStatement{Effect: shared.PolicyEffectAllow, Action: []string{"user:read", bad}, Resource: []string{"auth:*"}}
+		require.Error(t, s.Validate(), "second action %q", bad)
+	}
+}
+
+// IAM-039: a whitespace-only version is a 400, not a table CHECK failure.
+func TestPolicyRequestDto_BlankVersion(t *testing.T) {
+	c := PolicyCreateRequestDTO{Name: "auth:user:read", Document: validPolicyDoc(), Version: "   ", Status: shared.StatusActive}
+	err := c.Validate()
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "Version is required")
+
+	u := PolicyUpdateRequestDTO{Name: "auth:user:read", Document: validPolicyDoc(), Version: "   ", Status: shared.StatusActive}
+	err = u.Validate()
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "Version is required")
+}

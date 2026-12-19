@@ -18,7 +18,15 @@ vi.mock("@/hooks/usePermissions", () => ({
 }))
 
 vi.mock("@/hooks/useToast", () => ({
-  useToast: () => ({ showSuccess: showSuccessMock, showError: showErrorMock }),
+  useToast: () => ({
+    showSuccess: showSuccessMock,
+    showError: showErrorMock,
+    parseError: (error: unknown) => ({
+      message: error instanceof Error ? error.message : String(error),
+      isValidationError: false,
+      isConflict: (error as { status?: number }).status === 409,
+    }),
+  }),
 }))
 
 function makePermission(overrides: Partial<PermissionEntity> = {}): PermissionEntity {
@@ -55,6 +63,24 @@ const baseProps = {
 describe("PermissionFormDialog", () => {
   beforeEach(() => {
     vi.clearAllMocks()
+  })
+
+  it("starts empty again when reopened after Cancel (UIX-238)", async () => {
+    const { rerender } = renderWithProviders(<PermissionFormDialog {...baseProps} />)
+    await u().type(screen.getByLabelText(/^permission name/i), "abandoned:value")
+    rerender(<PermissionFormDialog {...baseProps} open={false} />)
+    rerender(<PermissionFormDialog {...baseProps} open />)
+    expect(await screen.findByLabelText(/^permission name/i)).toHaveValue("")
+  })
+
+  it("shows a 409 duplicate name on the Name field (UIX-224)", async () => {
+    createMutateAsync.mockRejectedValueOnce(Object.assign(new Error("users:read permission already exists"), { status: 409 }))
+    renderWithProviders(<PermissionFormDialog {...baseProps} />)
+    await u().type(screen.getByLabelText(/^permission name/i), "users:read")
+    await u().type(screen.getByLabelText(/^description/i), "Read users")
+    await u().click(screen.getByRole("button", { name: /create permission/i }))
+    expect(await screen.findByText("users:read permission already exists")).toBeInTheDocument()
+    expect(screen.getByLabelText(/^permission name/i)).toHaveAttribute("aria-invalid", "true")
   })
 
   it("creates a permission and closes on success", async () => {

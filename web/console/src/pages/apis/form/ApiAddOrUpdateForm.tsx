@@ -189,7 +189,7 @@ export default function ApiAddOrUpdateForm() {
         ["service", "serviceId"],
         ["status", "status"],
         ["name", "name"],
-      ])
+      ], "name")
       showError(error)
     }
   }

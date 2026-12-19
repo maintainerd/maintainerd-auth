@@ -29,6 +29,20 @@ describe("applyServerErrors (UIX-004, UIX-016, UIX-104, UIX-113)", () => {
     expect(setError).toHaveBeenCalledWith("name", { type: "server", message: "That name is taken." }, { shouldFocus: true })
   })
 
+  it("puts a 409 that names no field on the conflict field (UIX-224)", () => {
+    const setError = vi.fn()
+    const parsed = { message: "qa-dup role already exist", isValidationError: false, isConflict: true }
+    expect(applyServerErrors<Form>(parsed, setError, {}, [["display name", "displayName"]], "name")).toBe(true)
+    expect(setError).toHaveBeenCalledWith("name", { type: "server", message: "qa-dup role already exist" }, { shouldFocus: true })
+  })
+
+  it("ignores the conflict field when the error is not a 409 or the form has none", () => {
+    const setError = vi.fn()
+    expect(applyServerErrors<Form>({ message: "boom", isValidationError: false }, setError, {}, [], "name")).toBe(false)
+    expect(applyServerErrors<Form>({ message: "dup", isValidationError: false, isConflict: true }, setError, {})).toBe(false)
+    expect(setError).not.toHaveBeenCalled()
+  })
+
   it("reports nothing placed when no field matches", () => {
     const setError = vi.fn()
     expect(applyServerErrors<Form>({ message: "Server exploded", isValidationError: false }, setError, { name: "name" })).toBe(false)

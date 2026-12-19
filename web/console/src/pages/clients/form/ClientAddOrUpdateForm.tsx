@@ -43,6 +43,7 @@ import type {
   ClientCredentialsResponse,
   ReplaceClientUrisRequest
 } from "@/services/api/clients/types"
+import { sanitizeClientName } from "@/lib/validations/regex"
 import { CLIENT_TYPE_OPTIONS, getClientTypeCapability, localizeOptions } from "./clientTypeConfig"
 import type { UriEntry } from "./UriListField"
 import { ClientCredentialsPanel } from "./ClientCredentialsPanel"
@@ -50,8 +51,6 @@ import { ClientOAuthSections } from "./ClientOAuthSections"
 import { ClientUriSections } from "./ClientUriSections"
 import { NO_BRANDING, NO_SERVICE, useClientForm } from "./useClientForm"
 
-
-const sanitizeClientName = (raw: string) => raw.replace(/[^a-z0-9-_]/g, "").toLowerCase()
 
 // Backend snake_case field keys → form field names, for routing structured
 // server validation errors onto the offending inputs.
@@ -255,7 +254,7 @@ export default function ClientAddOrUpdateForm() {
         ["domain", "domain"],
         ["status", "status"],
         ["name", "name"],
-      ])
+      ], "name")
       showError(error)
     }
   }

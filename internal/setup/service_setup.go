@@ -321,13 +321,13 @@ func (s *setupService) CreateAdmin(ctx context.Context, req CreateAdminRequestDT
 		// The tenant's own settings do not exist yet at this point in setup, so the
 		// shipped default policy is the correct standard to hold it to.
 		if perr := security.ValidatePasswordPolicyWithContext(
-			ctx, req.Password, secpolicy.DefaultPasswordPolicy(),
+			txCtx, req.Password, secpolicy.DefaultPasswordPolicy(),
 		); perr != nil {
 			return apperror.NewValidation(perr.Error())
 		}
 
 		// Hash password
-		hashedPassword, err := setupHashPassword(ctx, []byte(req.Password))
+		hashedPassword, err := setupHashPassword(txCtx, []byte(req.Password))
 		if err != nil {
 			return err
 		}

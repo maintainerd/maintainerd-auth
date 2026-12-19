@@ -994,7 +994,7 @@ func (s *accountService) VerifyBackupCode(ctx context.Context, req VerifyBackupC
 		// Check tenant MFA policy: backup-code recovery is an MFA factor;
 		// when MFA is disabled for the tenant, recovery via backup codes is
 		// also disabled.
-		if policy := secpolicy.LoadMFAPolicy(ctx, s.securitySettingRepo, accountClientTenantID(client)); policy != nil && policy.Mode == "disabled" {
+		if policy := secpolicy.LoadMFAPolicy(txCtx, s.securitySettingRepo, accountClientTenantID(client)); policy != nil && policy.Mode == "disabled" {
 			return apperror.NewUnauthorized("backup code recovery is unavailable")
 		}
 

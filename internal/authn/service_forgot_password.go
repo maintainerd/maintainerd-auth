@@ -102,7 +102,7 @@ func (s *forgotPasswordService) SendPasswordResetEmail(ctx context.Context, emai
 		case clientID != nil && tenantID != nil && !isInternal:
 			// Compatibility for already-issued legacy links.
 			Client, txErr = s.clientRepo.FindByClientIDAndIdentityProvider(txCtx, *clientID, *tenantID)
-		case publicAuthSurfaceFromContext(ctx):
+		case publicAuthSurfaceFromContext(txCtx):
 			Client, txErr = resolvePublicClient(txCtx, s.tenants, s.clientRepo, clientID, tenantID)
 			linkTenantID = tenantID
 		case clientID != nil:

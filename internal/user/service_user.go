@@ -471,7 +471,7 @@ func (s *userService) createUser(ctx context.Context, username string, email *st
 		}
 
 		// Validate tenant access permissions
-		if err := validateActorTenant(ctx, creatorUser, targetTenant); err != nil {
+		if err := validateActorTenant(txCtx, creatorUser, targetTenant); err != nil {
 			return err
 		}
 		capturedTenantID = targetTenant.TenantID
@@ -499,13 +499,13 @@ func (s *userService) createUser(ctx context.Context, username string, email *st
 		}
 
 		// Validate password against tenant policy
-		policy := secpolicy.LoadPasswordPolicy(ctx, s.securitySettingRepo, targetTenant.TenantID)
-		if err = security.ValidatePasswordPolicyWithContext(ctx, password, policy); err != nil {
+		policy := secpolicy.LoadPasswordPolicy(txCtx, s.securitySettingRepo, targetTenant.TenantID)
+		if err = security.ValidatePasswordPolicyWithContext(txCtx, password, policy); err != nil {
 			return apperror.NewValidation(err.Error())
 		}
 
 		// Hash password
-		hashedPassword, err := userHashPasswordWithPolicy(ctx, []byte(password), policy)
+		hashedPassword, err := userHashPasswordWithPolicy(txCtx, []byte(password), policy)
 		if err != nil {
 			return err
 		}
@@ -676,7 +676,7 @@ func (s *userService) updateUser(ctx context.Context, userUUID uuid.UUID, tenant
 		}
 
 		// Validate tenant access permissions
-		if err := validateActorTenant(ctx, updaterUser, user.UserIdentities[0].Tenant); err != nil {
+		if err := validateActorTenant(txCtx, updaterUser, user.UserIdentities[0].Tenant); err != nil {
 			return err
 		}
 		if err := assertCanManageUser(txCtx, s.userRepo, updaterUser, user, tenantID); err != nil {
@@ -791,7 +791,7 @@ func (s *userService) updateUser(ctx context.Context, userUUID uuid.UUID, tenant
 		//                  tokens still working.
 		deactivated := status != user.Status && status != shared.StatusActive
 		if deactivated || emailChanged || username != user.Username {
-			s.notifyLogout(ctx, user.UserID)
+			s.notifyLogout(txCtx, user.UserID)
 			if e := s.revokeLiveCredentials(txCtx, user.UserID, shared.SessionRevokeAdmin); e != nil {
 				return e
 			}
@@ -953,7 +953,7 @@ func (s *userService) setUserStatus(ctx context.Context, userUUID uuid.UUID, ten
 		}
 		// Disabling an account has to evict it, not just relabel it.
 		if status != shared.StatusActive {
-			s.notifyLogout(ctx, user.UserID)
+			s.notifyLogout(txCtx, user.UserID)
 			if e := s.revokeLiveCredentials(txCtx, user.UserID, shared.SessionRevokeAdmin); e != nil {
 				return e
 			}
@@ -1225,7 +1225,7 @@ func (s *userService) deleteUser(ctx context.Context, userUUID uuid.UUID, tenant
 		// only fires on a HARD delete; this is a soft delete, so revoke explicitly.
 		// (Access-token JWTs stay valid until they expire — short-lived — but every
 		// session/refresh lookup for a deleted user fails regardless.)
-		s.notifyLogout(ctx, user.UserID)
+		s.notifyLogout(txCtx, user.UserID)
 		if e := s.sessions.EndSessions(txCtx, user.UserID, nil, shared.SessionRevokeUserDeleted); e != nil {
 			return apperror.NewInternal("revoke user sessions", e)
 		}

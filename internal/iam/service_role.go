@@ -372,7 +372,7 @@ func (s *roleService) Create(ctx context.Context, name string, description strin
 			if err != nil || actorUser == nil {
 				return apperror.NewNotFoundWithReason("actor user not found")
 			}
-			if err := validateActorTenant(ctx, actorUser, targetTenant); err != nil {
+			if err := validateActorTenant(txCtx, actorUser, targetTenant); err != nil {
 				return err
 			}
 			capturedActorID = &actorUser.UserID
@@ -491,7 +491,7 @@ func (s *roleService) Update(ctx context.Context, roleUUID uuid.UUID, tenantID i
 			if err != nil || actorUser == nil {
 				return apperror.NewNotFoundWithReason("actor user not found")
 			}
-			if err := validateActorTenant(ctx, actorUser, role.Tenant); err != nil {
+			if err := validateActorTenant(txCtx, actorUser, role.Tenant); err != nil {
 				return err
 			}
 			capturedActorID = &actorUser.UserID
@@ -629,7 +629,7 @@ func (s *roleService) SetStatusByUUID(ctx context.Context, roleUUID uuid.UUID, t
 		}
 
 		// Validate tenant access permissions
-		if err := validateActorTenant(ctx, actorUser, role.Tenant); err != nil {
+		if err := validateActorTenant(txCtx, actorUser, role.Tenant); err != nil {
 			return err
 		}
 		capturedActorID = actorUser.UserID
@@ -875,7 +875,7 @@ func (s *roleService) AddRolePermissions(ctx context.Context, roleUUID uuid.UUID
 			if err != nil || actorUser == nil {
 				return apperror.NewNotFoundWithReason("actor user not found")
 			}
-			if err := validateActorTenant(ctx, actorUser, role.Tenant); err != nil {
+			if err := validateActorTenant(txCtx, actorUser, role.Tenant); err != nil {
 				return err
 			}
 			capturedActorID = &actorUser.UserID
@@ -908,10 +908,10 @@ func (s *roleService) AddRolePermissions(ctx context.Context, roleUUID uuid.UUID
 		}
 
 		if actorUser != nil {
-			if err := s.assertNoPrivilegeEscalation(ctx, actorUser.UserID, role.TenantID, permissions); err != nil {
+			if err := s.assertNoPrivilegeEscalation(txCtx, actorUser.UserID, role.TenantID, permissions); err != nil {
 				return err
 			}
-		} else if err := assertServiceMayWirePermissions(ctx, role, permissions); err != nil {
+		} else if err := assertServiceMayWirePermissions(txCtx, role, permissions); err != nil {
 			return err
 		}
 
@@ -1021,7 +1021,7 @@ func (s *roleService) RemoveRolePermissions(ctx context.Context, roleUUID uuid.U
 			if err != nil || actorUser == nil {
 				return apperror.NewNotFoundWithReason("actor user not found")
 			}
-			if err := validateActorTenant(ctx, actorUser, role.Tenant); err != nil {
+			if err := validateActorTenant(txCtx, actorUser, role.Tenant); err != nil {
 				return err
 			}
 			capturedActorID = &actorUser.UserID

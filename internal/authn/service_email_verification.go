@@ -95,7 +95,7 @@ func (s *emailVerificationService) SendVerificationEmail(ctx context.Context, em
 		// Resolve auth client (default if not specified). We look it up to ensure the
 		// caller is operating against a known client, mirroring the forgot-password flow.
 		var txErr error
-		if publicAuthSurfaceFromContext(ctx) {
+		if publicAuthSurfaceFromContext(txCtx) {
 			authClient, txErr = resolvePublicClient(txCtx, s.tenants, s.clientRepo, clientID, providerID)
 		} else if clientID != nil && providerID != nil {
 			if authClient, txErr = s.clientRepo.FindByClientIDAndIdentityProvider(txCtx, *clientID, *providerID); txErr != nil {
@@ -163,7 +163,7 @@ func (s *emailVerificationService) SendVerificationEmail(ctx context.Context, em
 		otpHash := crypto.HashAuthorizationCode(otp)
 
 		ttl := EmailVerificationOTPTTL
-		regPolicy := secpolicy.LoadRegistrationPolicy(ctx, s.securitySettingRepo, clientTenantID(authClient))
+		regPolicy := secpolicy.LoadRegistrationPolicy(txCtx, s.securitySettingRepo, clientTenantID(authClient))
 		if regPolicy.VerificationTokenTTLHours > 0 {
 			ttl = time.Duration(regPolicy.VerificationTokenTTLHours) * time.Hour
 		}
@@ -222,7 +222,7 @@ func (s *emailVerificationService) VerifyEmail(ctx context.Context, emailAddr, o
 		if len(authContext) >= 2 {
 			var authClient *Client
 			var resolveErr error
-			if publicAuthSurfaceFromContext(ctx) {
+			if publicAuthSurfaceFromContext(txCtx) {
 				authClient, resolveErr = resolvePublicClient(txCtx, s.tenants, s.clientRepo, authContext[0], authContext[1])
 			} else {
 				authClient, resolveErr = resolveClient(txCtx, s.clientRepo, authContext[0], authContext[1])

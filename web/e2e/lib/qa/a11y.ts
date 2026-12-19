@@ -23,14 +23,17 @@ export interface A11yOptions {
  * run when they end. Spinners (infinite) are ignored.
  */
 export async function settleAnimations(page: Page): Promise<void> {
-  await page.evaluate(() =>
-    Promise.all(
-      document
+  // A toast starts its enter transition a frame after it mounts, so settle across a frame until none is left.
+  await page.evaluate(async () => {
+    for (let i = 0; i < 10; i++) {
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+      const running = document
         .getAnimations()
-        .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity)
-        .map((a) => a.finished.catch(() => undefined)),
-    ),
-  )
+        .filter((a) => a.playState === 'running' && a.effect?.getComputedTiming().iterations !== Infinity)
+      if (running.length === 0) return
+      await Promise.all(running.map((a) => a.finished.catch(() => undefined)))
+    }
+  })
 }
 
 /** Scans the page and fails with one line per violation; the full axe result is attached. */

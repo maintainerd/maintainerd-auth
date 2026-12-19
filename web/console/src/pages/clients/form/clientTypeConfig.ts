@@ -62,13 +62,13 @@ const GRANT_CLIENT_CREDENTIALS: OptionDef = { value: "client_credentials", label
 
 const PUBLIC_AUTH_METHODS: OptionDef[] = [{ value: "none", labelKey: "clients.clientTypes.authMethods.none" }]
 
+// Only methods the token endpoint performs (CLIENT_AUTH_METHODS): the server refuses
+// tls_client_auth and self_signed_tls_client_auth on save, so they are not offered (UIX-228).
 const CONFIDENTIAL_AUTH_METHODS: OptionDef[] = [
   { value: "client_secret_basic", labelKey: "clients.clientTypes.authMethods.clientSecretBasic" },
   { value: "client_secret_post", labelKey: "clients.clientTypes.authMethods.clientSecretPost" },
   { value: "private_key_jwt", labelKey: "clients.clientTypes.authMethods.privateKeyJwt" },
   { value: "client_secret_jwt", labelKey: "clients.clientTypes.authMethods.clientSecretJwt" },
-  { value: "tls_client_auth", labelKey: "clients.clientTypes.authMethods.tlsClientAuth" },
-  { value: "self_signed_tls_client_auth", labelKey: "clients.clientTypes.authMethods.selfSignedTlsClientAuth" },
 ]
 
 export const CLIENT_TYPE_CAPABILITIES: Record<ClientType, ClientTypeCapability> = {

@@ -385,7 +385,6 @@ export default function ClientAddOrUpdateForm() {
                     control={control}
                     render={({ field }) => (
                       <FormSelectField
-                        key={`clientType-${field.value || 'empty'}`}
                         label={t("clients.header.clientType")}
                         placeholder={t("clients.form.clientTypePlaceholder")}
                         options={localizeOptions(CLIENT_TYPE_OPTIONS)}
@@ -407,7 +406,6 @@ export default function ClientAddOrUpdateForm() {
                     control={control}
                     render={({ field }) => (
                       <FormSelectField
-                        key={`status-${field.value || 'empty'}`}
                         label={t("clients.form.statusLabel")}
                         placeholder={t("clients.form.statusPlaceholder")}
                         options={statusOptions}

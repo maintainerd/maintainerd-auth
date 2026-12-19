@@ -5,6 +5,7 @@ import { useDeleteService, useUpdateServiceStatus } from "@/hooks/useServices"
 import { useToast } from "@/hooks/useToast"
 import type { Service, ServiceStatus } from "@/services/api/services/types"
 import { useTranslation } from "react-i18next"
+import { useStatusLabel } from "@/components/badges"
 
 interface ServiceActionsProps {
   service: Service
@@ -53,6 +54,7 @@ export function ServiceActions({ service }: ServiceActionsProps) {
   const navigate = useNavigate()
   const { t } = useTranslation()
   const { showSuccess, showError } = useToast()
+  const statusLabel = useStatusLabel()
   const deleteServiceMutation = useDeleteService()
   const updateStatusMutation = useUpdateServiceStatus()
 
@@ -62,7 +64,7 @@ export function ServiceActions({ service }: ServiceActionsProps) {
         serviceId: service.service_id,
         data: { status },
       })
-      showSuccess(t("services.actions.statusUpdated", { status }))
+      showSuccess(t("services.actions.statusUpdated", { status: statusLabel(status) }))
     } catch (error) {
       showError(error)
     }

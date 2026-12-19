@@ -5,6 +5,7 @@ import { RowActions, type RowActionItem } from "@/components/data-table"
 import type { Policy, PolicyStatus } from "@/services/api/policies/types"
 import { useDeletePolicy, useUpdatePolicyStatus } from "@/hooks/usePolicies"
 import { useToast } from "@/hooks/useToast"
+import { useStatusLabel } from "@/components/badges"
 
 interface PolicyActionsProps {
   policy: Policy
@@ -14,13 +15,14 @@ export function PolicyActions({ policy }: PolicyActionsProps) {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const { showSuccess, showError } = useToast()
+  const statusLabel = useStatusLabel()
   const deletePolicyMutation = useDeletePolicy()
   const updateStatusMutation = useUpdatePolicyStatus()
 
   const changeStatus = async (status: PolicyStatus) => {
     try {
       await updateStatusMutation.mutateAsync({ policyId: policy.policy_id, data: { status } })
-      showSuccess(t("policies.toasts.statusUpdated", { status }))
+      showSuccess(t("policies.toasts.statusUpdated", { status: statusLabel(status) }))
     } catch (error) {
       showError(error)
     }

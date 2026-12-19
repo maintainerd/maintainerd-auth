@@ -6,6 +6,7 @@ import { useControlledMode } from "@/hooks/useSetup"
 import { useToast } from "@/hooks/useToast"
 import type { TenantEntity, TenantStatus } from "@/services/api/tenants/types"
 import { useTranslation } from "react-i18next"
+import { useStatusLabel } from "@/components/badges"
 
 interface TenantActionsProps {
   tenant: TenantEntity
@@ -91,6 +92,7 @@ export function TenantActions({ tenant }: TenantActionsProps) {
   const navigate = useNavigate()
   const { t } = useTranslation()
   const { showSuccess, showError } = useToast()
+  const statusLabel = useStatusLabel()
   const updateStatusMutation = useUpdateTenantStatus()
   const deleteTenantMutation = useDeleteTenant()
   // Status and delete belong to the control plane on a controlled instance.
@@ -99,7 +101,7 @@ export function TenantActions({ tenant }: TenantActionsProps) {
   const changeStatus = async (status: TenantStatus) => {
     try {
       await updateStatusMutation.mutateAsync({ tenantId: tenant.tenant_id, status })
-      showSuccess(t("tenants.actions.statusUpdated", { status }))
+      showSuccess(t("tenants.actions.statusUpdated", { status: statusLabel(status) }))
     } catch (error) {
       showError(error)
     }

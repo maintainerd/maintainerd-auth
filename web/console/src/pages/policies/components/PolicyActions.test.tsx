@@ -80,7 +80,7 @@ describe("PolicyActions", () => {
         data: { status: "inactive" },
       }),
     )
-    expect(showSuccessMock).toHaveBeenCalledWith("Policy status updated to inactive")
+    expect(showSuccessMock).toHaveBeenCalledWith("Policy status updated to Inactive")
   })
 
   it("activates an inactive policy with confirmation", async () => {

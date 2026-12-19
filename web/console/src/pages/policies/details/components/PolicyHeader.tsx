@@ -26,6 +26,7 @@ import { DetailHeaderCard, StatusBadge, type DetailAttribute } from "@/component
 import { SystemBadge } from "@/components/badges"
 import { formatDateTime } from "@/lib/format"
 import type { PolicyDetail, PolicyStatus } from "@/services/api/policies/types"
+import { useStatusLabel } from "@/components/badges"
 
 interface PolicyHeaderProps {
   policy: PolicyDetail
@@ -62,6 +63,7 @@ export function PolicyHeader({ policy, policyId, afterDeleteTo }: PolicyHeaderPr
   const { t } = useTranslation()
   const navigate = useNavigate()
   const { showSuccess, showError } = useToast()
+  const statusLabel = useStatusLabel()
   const deletePolicyMutation = useDeletePolicy()
   const updateStatusMutation = useUpdatePolicyStatus()
   const [showDeleteDialog, setShowDeleteDialog] = useState(false)
@@ -81,7 +83,7 @@ export function PolicyHeader({ policy, policyId, afterDeleteTo }: PolicyHeaderPr
     if (!statusAction) return
     try {
       await updateStatusMutation.mutateAsync({ policyId, data: { status: statusAction.status } })
-      showSuccess(t("policies.toasts.statusUpdated", { status: statusAction.status }))
+      showSuccess(t("policies.toasts.statusUpdated", { status: statusLabel(statusAction.status) }))
     } catch (error) {
       showError(error)
     } finally {

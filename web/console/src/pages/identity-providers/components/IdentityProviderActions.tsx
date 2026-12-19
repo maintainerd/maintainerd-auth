@@ -5,6 +5,7 @@ import { useDeleteIdentityProvider, useUpdateIdentityProviderStatus } from "@/ho
 import { useToast } from "@/hooks/useToast"
 import type { IdentityProvider, IdentityProviderStatus } from "@/services/api/identity-providers/types"
 import { useTranslation } from "react-i18next"
+import { useStatusLabel } from "@/components/badges"
 
 interface IdentityProviderActionsProps {
   provider: IdentityProvider
@@ -14,6 +15,7 @@ export function IdentityProviderActions({ provider }: IdentityProviderActionsPro
   const navigate = useNavigate()
   const { t } = useTranslation()
   const { showSuccess, showError } = useToast()
+  const statusLabel = useStatusLabel()
   const updateStatusMutation = useUpdateIdentityProviderStatus()
   const deleteProviderMutation = useDeleteIdentityProvider()
 
@@ -23,7 +25,7 @@ export function IdentityProviderActions({ provider }: IdentityProviderActionsPro
         identityProviderId: provider.identity_provider_id,
         data: { status }
       })
-      showSuccess(t("identityProviders.actions.statusUpdated", { status }))
+      showSuccess(t("identityProviders.actions.statusUpdated", { status: statusLabel(status) }))
     } catch (error) {
       showError(error)
     }

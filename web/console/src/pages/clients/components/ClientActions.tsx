@@ -5,6 +5,7 @@ import { RowActions, type RowActionItem } from "@/components/data-table"
 import { useUpdateClientStatus, useDeleteClient } from "@/hooks/useClients"
 import { useToast } from "@/hooks/useToast"
 import type { Client, ClientStatus } from "@/services/api/clients/types"
+import { useStatusLabel } from "@/components/badges"
 
 interface ClientActionsProps {
   client: Client
@@ -14,6 +15,7 @@ export function ClientActions({ client }: ClientActionsProps) {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const { showSuccess, showError } = useToast()
+  const statusLabel = useStatusLabel()
   const updateStatusMutation = useUpdateClientStatus()
   const deleteClientMutation = useDeleteClient()
 
@@ -23,7 +25,7 @@ export function ClientActions({ client }: ClientActionsProps) {
         clientId: client.client_id,
         data: { status }
       })
-      showSuccess(t("clients.actions.statusUpdated", { status }))
+      showSuccess(t("clients.actions.statusUpdated", { status: statusLabel(status) }))
     } catch (error) {
       showError(error)
     }

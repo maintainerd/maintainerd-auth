@@ -86,7 +86,7 @@ describe("ApiActions", () => {
         data: { status: "inactive" },
       }),
     )
-    expect(showSuccessMock).toHaveBeenCalledWith("API status updated to inactive")
+    expect(showSuccessMock).toHaveBeenCalledWith("API status updated to Inactive")
   })
 
   it("activates an inactive API with confirmation", async () => {

@@ -88,7 +88,7 @@ describe("ApiHeader", () => {
         data: { status: "inactive" },
       }),
     )
-    expect(showSuccessMock).toHaveBeenCalledWith("API status updated to inactive")
+    expect(showSuccessMock).toHaveBeenCalledWith("API status updated to Inactive")
   })
 
   it("shows an error when the status update rejects", async () => {

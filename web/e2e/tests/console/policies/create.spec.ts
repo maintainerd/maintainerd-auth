@@ -57,7 +57,6 @@ test.describe('create policy', () => {
   })
 
   test('C-POL-03 an empty action or resource entry names its field: message and aria-invalid, no request', async ({ page }) => {
-    knownBug('UIX-242', 'an empty resource or action entry is counted in the summary but shows no message and no invalid state')
     const form = new PolicyForm(page)
     await form.openCreate()
     await form.fill({ name: policyName(), description: '' })
@@ -192,7 +191,6 @@ test.describe('create policy', () => {
   })
 
   test('C-POL-11 a rule only the server enforces (an action with a space) is shown to the user and nothing is saved', async ({ page, operator }) => {
-    knownBug('UIX-244', 'a nested document validation error is toasted as "Validation failed: Document [object Object]"')
     const form = new PolicyForm(page)
     await form.openCreate()
     const name = policyName('qa-space')
@@ -207,7 +205,6 @@ test.describe('create policy', () => {
   })
 
   test('C-POL-12 a malformed MRN resource is refused by the server with its reason; nothing is saved', async ({ page, operator }) => {
-    knownBug('UIX-244', 'a nested document validation error is toasted as "Validation failed: Document [object Object]"')
     const form = new PolicyForm(page)
     await form.openCreate()
     const name = policyName('qa-mrn')
@@ -244,7 +241,6 @@ test.describe('create policy', () => {
   })
 
   test('C-POL-14 browser Back after a create sends no second POST and shows an empty form', async ({ page, operator }) => {
-    knownBug('UIX-239', 'Back after a successful create shows the create form still filled with the submitted policy')
     const form = new PolicyForm(page)
     await form.openCreate()
     const name = policyName('qa-back')
@@ -308,7 +304,6 @@ test.describe('create policy', () => {
   })
 
   test('C-POL-17 axe scan and raw-key check: the empty form, then with every error shown', async ({ page }) => {
-    knownBug('UIX-241', 'the statement Effect select and the entry remove buttons have no accessible name')
     const form = new PolicyForm(page)
     await form.openCreate()
     await form.addStatement.click()

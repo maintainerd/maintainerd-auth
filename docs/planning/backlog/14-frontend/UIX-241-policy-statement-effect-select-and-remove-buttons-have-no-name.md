@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | Medium |
 | Confidence | Confirmed (reproduced by Playwright, case C-POL-17 and C-POL-53) |
@@ -30,3 +30,7 @@ Give the select an `id` and the label a `htmlFor` (or `aria-label`), and add `ar
 
 ## Tests to add
 - Console: `StatementField` test asserting the names. Remove the `knownBug('UIX-241', …)` lines from C-POL-17 (`create.spec.ts`) and C-POL-53 (`edit.spec.ts`).
+
+## Fix 2026-12-19
+
+The Effect select is labelled (`htmlFor` and `id`) and the entry remove buttons carry `aria-label` ("Remove resource N", "Remove action N").

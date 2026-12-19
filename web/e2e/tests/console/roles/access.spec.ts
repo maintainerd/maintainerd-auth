@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { expectAccessible } from '../../../lib/qa/a11y'
-import { expect, knownBug, pageFetch, signInToConsole, test, uniqueName } from '../../../lib/qa/fixtures'
+import { expect, pageFetch, signInToConsole, test, uniqueName } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { getRole, HEADER_KBD, openDetails, openListingFor, RoleForm, rolePermissionNames, seedApi, seedPolicy } from './roles'
 
@@ -134,7 +134,6 @@ test.describe('permission denied for a lesser role', () => {
   })
 
   test('C-ROL-131 a role:read-only admin is not offered Edit, status, Delete, Add Permission, Add Users or Attach policy', async ({ page, operator, readyUser }) => {
-    knownBug('UIX-233', 'the role row menu, the details header and the Permissions and Users tabs offer write actions the caller\'s role cannot perform')
     const reader = await operator.role(['role:read', 'user:read'], 'qa-role-reader')
     const lesser = await readyUser({ roleIds: [reader.id] })
     const target = await operator.role([], 'qa-denied2')

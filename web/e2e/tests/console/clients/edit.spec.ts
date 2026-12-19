@@ -1,5 +1,5 @@
 import { expectAccessible } from '../../../lib/qa/a11y'
-import { expect, knownBug, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
+import { expect, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { expectExactlyOneWrite, expectNoWrite, rapidClick } from '../../../lib/qa/writes'
 import { ClientForm, clientCredentialsStatus, getClient, getClientUris, HEADER_KBD, seedClient, SERVER_ERROR, SERVER_ERROR_TEXT } from './clients'
@@ -89,7 +89,6 @@ test.describe('edit client', () => {
   })
 
   test('C-CLI-34 renaming onto another client\'s name: 409 on the field, client unchanged; its own name is no duplicate', async ({ page, operator }) => {
-    knownBug('UIX-224', 'a duplicate name is answered 409 but shown only as a toast: the Name field carries no error')
     const [client, other] = [await seedClient(operator, { type: 'spa' }), await seedClient(operator, { type: 'spa' })]
     const form = new ClientForm(page)
     await form.openEdit(client.id)
@@ -262,7 +261,6 @@ test.describe('edit client', () => {
   })
 
   test('C-CLI-46 the remove button of a URI row has an accessible name', async ({ page, operator }) => {
-    knownBug('UIX-229', 'the trash button beside each redirect URI, logout URL and origin has no accessible name (axe button-name, critical)')
     const client = await seedClient(operator, { type: 'spa', redirect: ['https://app.example.com/a', 'https://app.example.com/b'] })
     const form = new ClientForm(page)
     await form.openEdit(client.id)

@@ -188,7 +188,6 @@ test.describe('create client', () => {
   })
 
   test('C-CLI-09 the console only offers token endpoint auth methods the server accepts', async ({ page, operator }) => {
-    knownBug('UIX-228', 'TLS Client Auth and Self-Signed TLS Client Auth are offered, but the server refuses them (400) on save')
     const form = new ClientForm(page)
     await form.openCreate()
     const name = uniqueName('qa-mtls')
@@ -243,7 +242,6 @@ test.describe('create client', () => {
   })
 
   test('C-CLI-12 the name field keeps the letters typed: capitals are lower-cased, not dropped; other symbols are dropped', async ({ page }) => {
-    knownBug('UIX-223', 'FormSlugField and the client name field strip capital letters before lower-casing, so "Qa-App" gives "a-pp"')
     const form = new ClientForm(page)
     await form.openCreate()
     await form.name.pressSequentially('Qa-App_One')
@@ -304,7 +302,6 @@ test.describe('create client', () => {
   })
 
   test('C-CLI-16 duplicate name: refused on the field, nothing created', async ({ page, operator }) => {
-    knownBug('UIX-224', 'a duplicate name is answered 409 but shown only as a toast: the Name field carries no error')
     const existing = await seedClientNamed(operator)
     const form = new ClientForm(page)
     await form.openCreate()
@@ -450,12 +447,14 @@ test.describe('create client', () => {
   })
 
   test('C-CLI-25 keyboard only: choosing a client type keeps focus on the field', async ({ page }) => {
-    knownBug('UIX-235', 'picking an option in a select with the keyboard drops focus to <body> (the client type select is also re-created when its value changes)')
     const form = new ClientForm(page)
     await form.openCreate()
     await form.clientType.focus()
     await page.keyboard.press('Enter')
+    // Wait for each step to land, as C-USR-19 does: a key pressed before the list has moved focus is lost.
+    await expect(page.getByRole('option', { name: 'Single Page Application' })).toBeFocused()
     await page.keyboard.press('ArrowDown')
+    await expect(page.getByRole('option', { name: 'Traditional Web Application' })).toBeFocused()
     await page.keyboard.press('Enter')
     await expect(form.clientType).toHaveText('Traditional Web Application')
     await expect(form.clientType).toBeFocused()

@@ -64,7 +64,6 @@ test.describe('role users', () => {
   })
 
   test('C-ROL-83 double click on Assign: one POST per user', async ({ page, operator, seedUser }) => {
-    knownBug('UIX-226', 'the Add Permissions, Assign Users and Attach policy dialogs accept a second click while the first request is in flight')
     const [role, user] = [await operator.role([], 'qa-dblassign'), await seedUser({ label: FIRST_USERS_LABEL })]
     await openDetails(page, role, 'users')
     await page.getByRole('button', { name: 'Add Users' }).click()
@@ -205,7 +204,6 @@ test.describe('role users', () => {
   })
 
   test('C-ROL-91 axe scan and raw-key check: the Users tab and the assign dialog', async ({ page, operator, seedUser }) => {
-    knownBug('UIX-234', 'each user row on the Users tab is a role=button that contains the "Open menu" button (axe nested-interactive)')
     const role = await operator.role([], 'qa-usera11y')
     await seedUser({ roleIds: [role.id] })
     await openDetails(page, role, 'users')

@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | Low |
 | Confidence | Confirmed (reproduced by Playwright, cases C-ROL-131 and C-CLI-181) |
@@ -31,3 +31,7 @@ Filter the items and buttons with `useCan` as UIX-217 did for users: `role:updat
 ## Tests to add
 - Console: tests with a read-only permission set, as in `UserActions.test.tsx`.
 - Remove the `knownBug('UIX-233', …)` lines from C-ROL-131 and C-CLI-181.
+
+## Fix 2026-12-19
+
+Role and client row menus, headers and tabs check `useCan` with the permission the server route requires (`role:update|delete|permission:create|delete`, `user:update` for the Users tab, `client:update|delete|secret:rotate|api:*|role:*|identity_provider:*`). `RowActions` renders nothing for an empty menu. The service, API, policy and permission menus are separate tickets and are untouched.

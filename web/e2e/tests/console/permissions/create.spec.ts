@@ -78,7 +78,6 @@ test.describe('add permission', () => {
   })
 
   test('C-PRM-05 a five-segment name passes the form but the server refuses it: the refusal is shown on the Permission Name field', async ({ page, operator }) => {
-    knownBug('UIX-224', 'a server validation refusal of the permission name is shown only as a toast, never on the field')
     const api = await seedApi(operator)
     const dialog = new PermissionDialog(page)
     await dialog.open()
@@ -92,7 +91,6 @@ test.describe('add permission', () => {
   })
 
   test('C-PRM-06 a reserved namespace (tenant:delete) is refused by the server and shown on the Permission Name field', async ({ page, operator }) => {
-    knownBug('UIX-224', 'a server validation refusal of the permission name is shown only as a toast, never on the field')
     const api = await seedApi(operator)
     const dialog = new PermissionDialog(page)
     await dialog.open()
@@ -174,7 +172,6 @@ test.describe('add permission', () => {
   })
 
   test('C-PRM-09 a name the same service already uses is refused on the Permission Name field (409), whichever of its APIs holds it', async ({ page, operator }) => {
-    knownBug('UIX-224', 'a 409 duplicate name is shown only as a toast, never on the field')
     const api = await seedApi(operator)
     const second = await operator.api<{ api_id: string }>('POST', '/api/v1/apis', {
       name: `${api.name}-2`,

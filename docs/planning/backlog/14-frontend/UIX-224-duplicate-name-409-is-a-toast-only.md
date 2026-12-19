@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | Medium |
 | Confidence | Confirmed (reproduced by Playwright, cases C-ROL-07, C-ROL-24, C-CLI-16 and C-CLI-34) |
@@ -32,3 +32,7 @@ Return the conflict as a field error from the server (`details: {"name": "…"}`
 ## Tests to add
 - Console: form tests that answer the create with a 409 and expect the field error.
 - Remove the `knownBug('UIX-224', …)` lines from the four cases.
+
+## Fix 2026-12-19
+
+`applyServerErrors` takes a `conflictField`, and `ParsedError` carries `isConflict` (set from the 409 in `useToast.parseError`). A 409 that names no field lands on the Name field of the role, client, service, API and permission forms and dialogs; the API form routes an identifier conflict to Identifier first.

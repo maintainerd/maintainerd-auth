@@ -1,0 +1,2207 @@
+{
+  "generatedAt": "2026-12-19T02:26:13.908Z",
+  "status": "passed",
+  "totals": {
+    "cases": 236,
+    "pass": 206,
+    "known-bug": 30
+  },
+  "areas": {
+    "console/clients": {
+      "cases": 138,
+      "pass": 119,
+      "known-bug": 19
+    },
+    "console/roles": {
+      "cases": 98,
+      "pass": 87,
+      "known-bug": 11
+    }
+  },
+  "cases": [
+    {
+      "area": "console/clients",
+      "id": "C-CLI-01",
+      "title": "create client › C-CLI-01 happy path, traditional web app: saved as entered; the secret is shown once and never again",
+      "file": "console/clients/create.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7177,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-02",
+      "title": "create client › C-CLI-02 happy path, single page app: no secret, public client, URIs and web origins saved",
+      "file": "console/clients/create.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6772,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-03",
+      "title": "create client › C-CLI-03 happy path, native mobile app: a reverse-domain custom scheme redirect is accepted",
+      "file": "console/clients/create.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6726,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-04",
+      "title": "create client › C-CLI-04 happy path, machine to machine: scopes saved, the shown secret mints a token, a wrong one does not",
+      "file": "console/clients/create.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7757,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-05",
+      "title": "create client › C-CLI-05 required fields empty: inline errors, summary, no request",
+      "file": "console/clients/create.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6743,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-06",
+      "title": "create client › C-CLI-06 invalid formats: a domain that is not a host, a short display name; no request",
+      "file": "console/clients/create.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6059,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-07",
+      "title": "create client › C-CLI-07 invalid redirect URIs are refused with their reason, per client type; no request",
+      "file": "console/clients/create.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7876,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-08",
+      "title": "create client › C-CLI-08 invalid OAuth settings are refused with their reason; no request",
+      "file": "console/clients/create.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7110,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-09",
+      "title": "create client › C-CLI-09 the console only offers token endpoint auth methods the server accepts",
+      "file": "console/clients/create.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 6635,
+      "tickets": [
+        "UIX-228: TLS Client Auth and Self-Signed TLS Client Auth are offered, but the server refuses them (400) on save"
+      ]
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-10",
+      "title": "create client › C-CLI-10 boundaries: name 2/3/50/51, display name 7/8/200/201, domain 2/3/253/254; unicode and whitespace-only",
+      "file": "console/clients/create.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6543,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-11",
+      "title": "create client › C-CLI-11 a whitespace-only display name is refused",
+      "file": "console/clients/create.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 10995,
+      "tickets": [
+        "TEN-028: a display name of eight spaces passes both the form and the server: the client is saved with a blank name"
+      ]
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-12",
+      "title": "create client › C-CLI-12 the name field keeps the letters typed: capitals are lower-cased, not dropped; other symbols are dropped",
+      "file": "console/clients/create.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 10656,
+      "tickets": [
+        "UIX-223: FormSlugField and the client name field strip capital letters before lower-casing, so \"Qa-App\" gives \"a-pp\""
+      ]
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-13",
+      "title": "create client › C-CLI-13 boundaries saved by the server: 3 and 50 character names, 8 and 200 character display names, 253 character domain",
+      "file": "console/clients/create.spec.ts",
+      "outcome": "pass",
+      "durationMs": 8085,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-14",
+      "title": "create client › C-CLI-14 the server enforces the same limits as the form (crafted requests)",
+      "file": "console/clients/create.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5170,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-15",
+      "title": "create client › C-CLI-15 the server refuses a client name outside the lowercase slug the form allows",
+      "file": "console/clients/create.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 5400,
+      "tickets": [
+        "TEN-027: the API accepts client names with capitals, spaces and symbols; only the console enforces ^[a-z0-9_-]+$"
+      ]
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-16",
+      "title": "create client › C-CLI-16 duplicate name: refused on the field, nothing created",
+      "file": "console/clients/create.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 11029,
+      "tickets": [
+        "UIX-224: a duplicate name is answered 409 but shown only as a toast: the Name field carries no error"
+      ]
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-17",
+      "title": "create client › C-CLI-17 duplicates: the server answers 409 for a retyped name; display names may repeat",
+      "file": "console/clients/create.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5314,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-18",
+      "title": "create client › C-CLI-18 double submit: one POST, one client",
+      "file": "console/clients/create.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6368,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-19",
+      "title": "create client › C-CLI-19 server error on create: the message is shown, the form keeps its values",
+      "file": "console/clients/create.spec.ts",
+      "outcome": "pass",
+      "durationMs": 8172,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-20",
+      "title": "create client › C-CLI-20 the client is created but its URIs fail to save: the user is told, and is not left to create a second client",
+      "file": "console/clients/create.spec.ts",
+      "outcome": "pass",
+      "durationMs": 8387,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-21",
+      "title": "create client › C-CLI-21 the secret survives a failed URI save: a confidential client shows its credentials with the reason",
+      "file": "console/clients/create.spec.ts",
+      "outcome": "pass",
+      "durationMs": 8586,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-22",
+      "title": "create client › C-CLI-22 refresh mid-form: the browser asks first, nothing is created",
+      "file": "console/clients/create.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6656,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-23",
+      "title": "create client › C-CLI-23 back mid-form: \"Discard changes?\" keeps or drops the edit; back after create sends no second POST",
+      "file": "console/clients/create.spec.ts",
+      "outcome": "pass",
+      "durationMs": 8455,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-24",
+      "title": "create client › C-CLI-24 keyboard only: fill the basics and submit without a pointer",
+      "file": "console/clients/create.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6586,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-25",
+      "title": "create client › C-CLI-25 keyboard only: choosing a client type keeps focus on the field",
+      "file": "console/clients/create.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 10716,
+      "tickets": [
+        "UIX-235: picking an option in a select with the keyboard drops focus to <body> (the client type select is also re-created when its value changes)"
+      ]
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-26",
+      "title": "create client › C-CLI-26 axe scan and raw-key check: the form for each client type, then with errors shown",
+      "file": "console/clients/create.spec.ts",
+      "outcome": "pass",
+      "durationMs": 11975,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-27",
+      "title": "create client › C-CLI-27 axe scan and raw-key check: the credentials panel shown after creating a confidential client",
+      "file": "console/clients/create.spec.ts",
+      "outcome": "pass",
+      "durationMs": 10218,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-30",
+      "title": "edit client › C-CLI-30 happy path: change the display name, status, domain, URIs and metadata; the rest is kept",
+      "file": "console/clients/edit.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7545,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-31",
+      "title": "edit client › C-CLI-31 editing a confidential client keeps its secret working",
+      "file": "console/clients/edit.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7128,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-32",
+      "title": "edit client › C-CLI-32 removing a redirect URI in the form removes it from the client",
+      "file": "console/clients/edit.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6374,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-33",
+      "title": "edit client › C-CLI-33 required and boundary rules on edit: empty name and display name, 51-character name; no PUT",
+      "file": "console/clients/edit.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6748,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-34",
+      "title": "edit client › C-CLI-34 renaming onto another client's name: 409 on the field, client unchanged; its own name is no duplicate",
+      "file": "console/clients/edit.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 11438,
+      "tickets": [
+        "UIX-224: a duplicate name is answered 409 but shown only as a toast: the Name field carries no error"
+      ]
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-35",
+      "title": "edit client › C-CLI-35 saving a client under its own name is not a duplicate",
+      "file": "console/clients/edit.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6435,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-36",
+      "title": "edit client › C-CLI-36 a client changed by someone else after the form loaded is not overwritten: the save answers 409",
+      "file": "console/clients/edit.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6352,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-37",
+      "title": "edit client › C-CLI-37 double click Update Client: one PUT",
+      "file": "console/clients/edit.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6336,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-38",
+      "title": "edit client › C-CLI-38 server error on update: shown, the edit stays in the form, nothing claims success",
+      "file": "console/clients/edit.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7538,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-39",
+      "title": "edit client › C-CLI-39 server error while saving the URIs of an edit: shown, nothing claims success",
+      "file": "console/clients/edit.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7826,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-40",
+      "title": "edit client › C-CLI-40 an unknown client id shows \"Client not found\", no crash, no raw keys",
+      "file": "console/clients/edit.spec.ts",
+      "outcome": "pass",
+      "durationMs": 8234,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-41",
+      "title": "edit client › C-CLI-41 a system client's edit form is read-only, and the server refuses the change",
+      "file": "console/clients/edit.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5840,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-42",
+      "title": "edit client › C-CLI-42 back with an unsaved edit asks first; saving, then reloading shows the saved value",
+      "file": "console/clients/edit.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7443,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-43",
+      "title": "edit client › C-CLI-43 refresh with an unsaved edit: the browser asks first and nothing is written",
+      "file": "console/clients/edit.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6799,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-44",
+      "title": "edit client › C-CLI-44 keyboard only: Tab to Display Name, replace, Enter on Update Client",
+      "file": "console/clients/edit.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5984,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-45",
+      "title": "edit client › C-CLI-45 axe scan and raw-key check: the edit form of each client type and the discard dialog",
+      "file": "console/clients/edit.spec.ts",
+      "outcome": "pass",
+      "durationMs": 11816,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-46",
+      "title": "edit client › C-CLI-46 the remove button of a URI row has an accessible name",
+      "file": "console/clients/edit.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 7132,
+      "tickets": [
+        "UIX-229: the trash button beside each redirect URI, logout URL and origin has no accessible name (axe button-name, critical)"
+      ]
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-50",
+      "title": "client status and delete › C-CLI-50 deactivate from the row: the dialog explains the effect; toast, badge, saved; the client can no longer sign in",
+      "file": "console/clients/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7026,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-51",
+      "title": "client status and delete › C-CLI-51 activate from the row: toast, saved, the client works again",
+      "file": "console/clients/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6985,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-52",
+      "title": "client status and delete › C-CLI-52 the row menu offers only the actions valid for the client (active, inactive, system)",
+      "file": "console/clients/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 8497,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-53",
+      "title": "client status and delete › C-CLI-53 the server refuses what the menu hides: a system client cannot be deactivated or deleted",
+      "file": "console/clients/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5081,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-54",
+      "title": "client status and delete › C-CLI-54 deactivate and activate from the details header",
+      "file": "console/clients/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7639,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-55",
+      "title": "client status and delete › C-CLI-55 status is shown as a translated label, not the raw enum",
+      "file": "console/clients/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5870,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-56",
+      "title": "client status and delete › C-CLI-56 delete from the row: the button waits for the exact name; toast, gone from the list, the API and the token endpoint",
+      "file": "console/clients/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6820,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-57",
+      "title": "client status and delete › C-CLI-57 delete from the details header lands on /clients",
+      "file": "console/clients/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7019,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-58",
+      "title": "client status and delete › C-CLI-58 a deleted client's name can be used again",
+      "file": "console/clients/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5283,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-59",
+      "title": "client status and delete › C-CLI-59 double click on the status confirm: one PUT",
+      "file": "console/clients/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6891,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-60",
+      "title": "client status and delete › C-CLI-60 double click on Delete: one DELETE (row and header)",
+      "file": "console/clients/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 8515,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-61",
+      "title": "client status and delete › C-CLI-61 Cancel and Escape send nothing and leave the client as it was",
+      "file": "console/clients/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 8835,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-62",
+      "title": "client status and delete › C-CLI-62 server error on status and on delete: shown, nothing claims success, the client stays",
+      "file": "console/clients/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7820,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-63",
+      "title": "client status and delete › C-CLI-63 keyboard only: row menu, Deactivate Client, confirm with the keyboard",
+      "file": "console/clients/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6230,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-64",
+      "title": "client status and delete › C-CLI-64 keyboard only: type the name, Tab to Delete, Enter",
+      "file": "console/clients/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6256,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-65",
+      "title": "client status and delete › C-CLI-65 axe scan and raw-key check: deactivate dialog, delete dialog and the toast",
+      "file": "console/clients/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 8866,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-80",
+      "title": "client credentials › C-CLI-80 a confidential client's tab shows its ids and the hashed-secret note, and offers Rotate Secret",
+      "file": "console/clients/credentials.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5994,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-81",
+      "title": "client credentials › C-CLI-81 a public client has no secret to rotate",
+      "file": "console/clients/credentials.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5559,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-82",
+      "title": "client credentials › C-CLI-82 rotate: the dialog warns, the new secret is shown once, the old one works for the grace period, the new one now",
+      "file": "console/clients/credentials.spec.ts",
+      "outcome": "pass",
+      "durationMs": 8263,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-83",
+      "title": "client credentials › C-CLI-83 the new secret can be copied to the clipboard",
+      "file": "console/clients/credentials.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7487,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-84",
+      "title": "client credentials › C-CLI-84 the client id and the UUID can be copied",
+      "file": "console/clients/credentials.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6143,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-85",
+      "title": "client credentials › C-CLI-85 rotating again retires the earlier secrets: only the newest and the one before it are accepted",
+      "file": "console/clients/credentials.spec.ts",
+      "outcome": "pass",
+      "durationMs": 10269,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-86",
+      "title": "client credentials › C-CLI-86 grace period limits: 0 revokes the old secret at once; negative and more than 168 hours are refused",
+      "file": "console/clients/credentials.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6034,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-87",
+      "title": "client credentials › C-CLI-87 Cancel and Escape on the rotate dialog send nothing and keep the secret",
+      "file": "console/clients/credentials.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7563,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-88",
+      "title": "client credentials › C-CLI-88 server error on rotate: shown, no secret displayed, the old secret still works",
+      "file": "console/clients/credentials.spec.ts",
+      "outcome": "pass",
+      "durationMs": 8435,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-89",
+      "title": "client credentials › C-CLI-89 a system client's secret cannot be rotated",
+      "file": "console/clients/credentials.spec.ts",
+      "outcome": "pass",
+      "durationMs": 4778,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-90",
+      "title": "client credentials › C-CLI-90 keyboard only: open the dialog, confirm with Enter",
+      "file": "console/clients/credentials.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6620,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-91",
+      "title": "client credentials › C-CLI-91 axe scan and raw-key check: the tab, the rotate dialog and the revealed secret",
+      "file": "console/clients/credentials.spec.ts",
+      "outcome": "pass",
+      "durationMs": 14432,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-100",
+      "title": "client URIs › C-CLI-100 the URIs tab lists redirect URIs, logout URLs and web origins under their own headings",
+      "file": "console/clients/uris.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6308,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-101",
+      "title": "client URIs › C-CLI-101 a client without URIs shows the empty state",
+      "file": "console/clients/uris.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6291,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-102",
+      "title": "client URIs › C-CLI-102 replace semantics: a type that is sent is replaced, a type that is left out is untouched, an empty list clears it",
+      "file": "console/clients/uris.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5247,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-103",
+      "title": "client URIs › C-CLI-103 one URI at a time: add, change and delete through the URI endpoints; the same URI twice is refused",
+      "file": "console/clients/uris.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5316,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-104",
+      "title": "client URIs › C-CLI-104 length limits: 5 to 2048 characters each, at most 100 per type, no blank entries",
+      "file": "console/clients/uris.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5115,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-105",
+      "title": "client URIs › C-CLI-105 the server applies the same redirect URI rules as the form, per client type",
+      "file": "console/clients/uris.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5248,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-107",
+      "title": "client URIs › C-CLI-107 another tenant's client answers 404 on every URI route, for reads and writes alike",
+      "file": "console/clients/uris.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5908,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-108",
+      "title": "client URIs › C-CLI-108 axe scan and raw-key check: the URIs tab with every kind of URI",
+      "file": "console/clients/uris.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5821,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-120",
+      "title": "client APIs and permissions › C-CLI-120 add an API with two permissions: toast, listed with its permission count, saved",
+      "file": "console/clients/apis.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7012,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-121",
+      "title": "client APIs and permissions › C-CLI-121 add an API without permissions: it is listed with the empty-permissions note",
+      "file": "console/clients/apis.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7398,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-122",
+      "title": "client APIs and permissions › C-CLI-122 no API chosen: Add API cannot be pressed and sends nothing",
+      "file": "console/clients/apis.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5781,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-123",
+      "title": "client APIs and permissions › C-CLI-123 an API already on the client: the server refuses it a second time (409) and the dialog says so",
+      "file": "console/clients/apis.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6395,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-124",
+      "title": "client APIs and permissions › C-CLI-124 double click on Add API: one POST",
+      "file": "console/clients/apis.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 7142,
+      "tickets": [
+        "UIX-226: the Connect, Add API and Assign Roles dialogs of a client, like the role page's dialogs, accept a second click while the first request is in flight"
+      ]
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-125",
+      "title": "client APIs and permissions › C-CLI-125 server error on add: shown, nothing claims success, the dialog stays",
+      "file": "console/clients/apis.spec.ts",
+      "outcome": "pass",
+      "durationMs": 8767,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-126",
+      "title": "client APIs and permissions › C-CLI-126 closing the dialog sends nothing",
+      "file": "console/clients/apis.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6613,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-127",
+      "title": "client APIs and permissions › C-CLI-127 add a permission to an API the client already has; remove a permission; remove the API",
+      "file": "console/clients/apis.spec.ts",
+      "outcome": "pass",
+      "durationMs": 8372,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-128",
+      "title": "client APIs and permissions › C-CLI-128 server error on remove: shown, the API stays listed",
+      "file": "console/clients/apis.spec.ts",
+      "outcome": "pass",
+      "durationMs": 8366,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-129",
+      "title": "client APIs and permissions › C-CLI-129 the server only grants permissions the admin holds, and only of the API named",
+      "file": "console/clients/apis.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5393,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-130",
+      "title": "client APIs and permissions › C-CLI-130 another tenant's API cannot be put on this tenant's client",
+      "file": "console/clients/apis.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6233,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-131",
+      "title": "client APIs and permissions › C-CLI-131 keyboard only: open the dialog, pick the API with the keyboard, add",
+      "file": "console/clients/apis.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6361,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-132",
+      "title": "client APIs and permissions › C-CLI-132 axe scan and raw-key check: the tab, the add dialog and the remove dialog",
+      "file": "console/clients/apis.spec.ts",
+      "outcome": "pass",
+      "durationMs": 8263,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-133",
+      "title": "client APIs and permissions › C-CLI-133 the API picker's search finds an API by its name",
+      "file": "console/clients/apis.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 11519,
+      "tickets": [
+        "UIX-231: the Add API search matches the API's UUID (the cmdk item value), so typing its name or display name finds nothing"
+      ]
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-134",
+      "title": "client APIs and permissions › C-CLI-134 a permission beyond the first 100 of an API can be found and granted",
+      "file": "console/clients/apis.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 11312,
+      "tickets": [
+        "UIX-225: the add dialogs load the first 100 rows and filter them in the browser: the Auth API has 125 permissions and the last 25 cannot be reached"
+      ]
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-135",
+      "title": "create client › C-CLI-135 a name differing only by case is the same client: the server refuses it",
+      "file": "console/clients/create.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 5073,
+      "tickets": [
+        "TEN-027: the API accepts client names with capitals and treats \"QA-X\" and \"qa-x\" as two clients; only the console enforces ^[a-z0-9_-]+$"
+      ]
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-140",
+      "title": "client roles › C-CLI-140 assign a role: toast, listed on the tab, saved",
+      "file": "console/clients/roles.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7333,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-141",
+      "title": "client roles › C-CLI-141 nothing ticked: Assign Roles is disabled or says so, and sends nothing; roles already held are not offered",
+      "file": "console/clients/roles.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6206,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-142",
+      "title": "client roles › C-CLI-142 double click on Assign Roles: one POST",
+      "file": "console/clients/roles.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 7057,
+      "tickets": [
+        "UIX-226: the Connect, Add API and Assign Roles dialogs of a client, like the role page's dialogs, accept a second click while the first request is in flight"
+      ]
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-143",
+      "title": "client roles › C-CLI-143 server error on assign: shown, the dialog keeps the selection",
+      "file": "console/clients/roles.spec.ts",
+      "outcome": "pass",
+      "durationMs": 8178,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-144",
+      "title": "client roles › C-CLI-144 closing the dialog sends nothing",
+      "file": "console/clients/roles.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6461,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-145",
+      "title": "client roles › C-CLI-145 remove a role from the client: confirm, toast, gone; the role itself is kept",
+      "file": "console/clients/roles.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7132,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-146",
+      "title": "client roles › C-CLI-146 server error on remove: shown, the role stays listed",
+      "file": "console/clients/roles.spec.ts",
+      "outcome": "pass",
+      "durationMs": 8077,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-147",
+      "title": "client roles › C-CLI-147 a role gives the client its permissions: the client can be granted a role, the role cannot be a duplicate",
+      "file": "console/clients/roles.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5518,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-148",
+      "title": "client roles › C-CLI-148 another tenant's role cannot be given to this tenant's client",
+      "file": "console/clients/roles.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6469,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-149",
+      "title": "client roles › C-CLI-149 a role beyond the first 100 can be found and assigned",
+      "file": "console/clients/roles.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 12299,
+      "tickets": [
+        "UIX-225: the assign dialogs load the first 100 rows and filter them in the browser, so the 101st user or role can never be found"
+      ]
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-150",
+      "title": "client roles › C-CLI-150 keyboard only: open the dialog, search, tick, assign",
+      "file": "console/clients/roles.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6623,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-151",
+      "title": "client roles › C-CLI-151 axe scan and raw-key check: the Roles tab and the assign dialog",
+      "file": "console/clients/roles.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 5618,
+      "tickets": [
+        "UIX-234: each role row on the client's Roles tab is a role=button that contains the \"Open menu\" button (axe nested-interactive)"
+      ]
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-155",
+      "title": "client identity providers › C-CLI-155 axe scan and raw-key check: the tab, the editor, the connect and disconnect dialogs",
+      "file": "console/clients/providers.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 10233,
+      "tickets": [
+        "UIX-230: the Default, Enabled and Allow token exchange switches and the Display order input of Edit Connection have no accessible name"
+      ]
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-160",
+      "title": "client identity providers › C-CLI-160 the tab lists the built-in provider as the default, with its connection details",
+      "file": "console/clients/providers.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5967,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-161",
+      "title": "client identity providers › C-CLI-161 the built-in connection cannot be disconnected: no menu item, and the server refuses",
+      "file": "console/clients/providers.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5994,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-162",
+      "title": "client identity providers › C-CLI-162 connect a provider: toast, listed, saved; one POST on a double click",
+      "file": "console/clients/providers.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 6273,
+      "tickets": [
+        "UIX-226: the Connect, Add API and Assign Roles dialogs of a client, like the role page's dialogs, accept a second click while the first request is in flight"
+      ]
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-163",
+      "title": "client identity providers › C-CLI-163 nothing ticked: Connect sends nothing; a connected provider is not offered again",
+      "file": "console/clients/providers.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5720,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-164",
+      "title": "client identity providers › C-CLI-164 disconnect: the button waits for the provider's name; toast, gone; the provider itself is kept",
+      "file": "console/clients/providers.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6161,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-165",
+      "title": "client identity providers › C-CLI-165 server error on connect and on disconnect: shown, nothing claims success, state unchanged",
+      "file": "console/clients/providers.spec.ts",
+      "outcome": "pass",
+      "durationMs": 8562,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-166",
+      "title": "client identity providers › C-CLI-166 closing the connect dialog or the disconnect confirmation sends nothing",
+      "file": "console/clients/providers.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6143,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-167",
+      "title": "client identity providers › C-CLI-167 Edit Connection: enabled, token exchange and display order are saved; Done closes the editor",
+      "file": "console/clients/providers.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7201,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-168",
+      "title": "client identity providers › C-CLI-168 the connection rules the server holds: a provider twice, a negative display order, an unknown provider, an empty id",
+      "file": "console/clients/providers.spec.ts",
+      "outcome": "pass",
+      "durationMs": 4789,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-169",
+      "title": "client identity providers › C-CLI-169 keyboard only: open Connect provider, tick, connect",
+      "file": "console/clients/providers.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5932,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-170",
+      "title": "clients listing and details › C-CLI-170 search finds a client by name and by display name; a miss shows the empty state",
+      "file": "console/clients/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7786,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-171",
+      "title": "clients listing and details › C-CLI-171 the status filter narrows the list and survives a reload",
+      "file": "console/clients/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7850,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-172",
+      "title": "clients listing and details › C-CLI-172 the client type filter narrows the list to that type",
+      "file": "console/clients/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6622,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-173",
+      "title": "clients listing and details › C-CLI-173 the system filter separates the built-in clients from the ones an operator made",
+      "file": "console/clients/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7309,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-174",
+      "title": "clients listing and details › C-CLI-174 a row opens the details page; back returns to the same filtered list",
+      "file": "console/clients/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6102,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-175",
+      "title": "clients listing and details › C-CLI-175 the overview and header show the client as saved; the OAuth & Tokens tab shows its configuration",
+      "file": "console/clients/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6462,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-176",
+      "title": "clients listing and details › C-CLI-176 the Metadata tab shows the client's extra configuration under catalog headings, never raw keys",
+      "file": "console/clients/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5940,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-177",
+      "title": "clients listing and details › C-CLI-177 the tab in the URL survives a reload",
+      "file": "console/clients/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7534,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-178",
+      "title": "clients listing and details › C-CLI-178 axe scan and raw-key check: the listing, the row menu and every details tab",
+      "file": "console/clients/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 12973,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-179",
+      "title": "clients listing and details › C-CLI-179 keyboard only: Tab reaches search, then New Client; Enter opens /clients/create",
+      "file": "console/clients/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6045,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-180",
+      "title": "permission denied for a lesser role › C-CLI-180 a client:read-only admin sees the list but not New Client; /clients/create and /clients/:id/edit are refused",
+      "file": "console/clients/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5331,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-181",
+      "title": "permission denied for a lesser role › C-CLI-181 a client:read-only admin is not offered Edit, status, Delete, Rotate Secret, Add API, Assign Role or Connect provider",
+      "file": "console/clients/access.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 10599,
+      "tickets": [
+        "UIX-233: the client row menu, the details header and the tabs offer write actions the caller's role cannot perform"
+      ]
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-182",
+      "title": "permission denied for a lesser role › C-CLI-182 writes from a client:read-only session are refused by the server (403), nothing changes",
+      "file": "console/clients/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 4146,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-183",
+      "title": "permission denied for a lesser role › C-CLI-183 a user with no client permissions cannot read clients, and the Applications page refuses them",
+      "file": "console/clients/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 3444,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-184",
+      "title": "permission denied for a lesser role › C-CLI-184 a lesser admin cannot rotate the secret of a client, and the refusal carries no secret",
+      "file": "console/clients/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 3713,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-190",
+      "title": "cross-tenant isolation › C-CLI-190 another tenant's client is not found in this console: details, edit, listing search",
+      "file": "console/clients/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7834,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-191",
+      "title": "cross-tenant isolation › C-CLI-191 the tenant API answers 404 for another tenant's client, for reads and writes alike",
+      "file": "console/clients/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5875,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-192",
+      "title": "cross-tenant isolation › C-CLI-192 creating a client with the name another tenant uses succeeds: uniqueness is per tenant",
+      "file": "console/clients/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5790,
+      "tickets": []
+    },
+    {
+      "area": "console/clients",
+      "id": "C-CLI-193",
+      "title": "clients listing and details › C-CLI-193 the search box finds a client by its name even when the display name is different",
+      "file": "console/clients/access.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 11149,
+      "tickets": [
+        "UIX-232: the listing sends the search term as the name AND the display name, so a client is found only when both contain it"
+      ]
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-01",
+      "title": "create role › C-ROL-01 happy path: every field, saved as entered",
+      "file": "console/roles/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7404,
+      "tickets": []
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-02",
+      "title": "create role › C-ROL-02 required fields empty: inline error, summary, no request",
+      "file": "console/roles/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6357,
+      "tickets": []
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-03",
+      "title": "create role › C-ROL-03 the name field only lets slug characters in; what it keeps is lowercase",
+      "file": "console/roles/form.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 11219,
+      "tickets": [
+        "UIX-223: FormSlugField strips capital letters before lower-casing, so typing \"read:Users\" gives \"read:sers\""
+      ]
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-04",
+      "title": "create role › C-ROL-04 boundaries: name 2/3/20/21, unicode, whitespace-only; description 100/101",
+      "file": "console/roles/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5761,
+      "tickets": []
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-05",
+      "title": "create role › C-ROL-05 boundaries saved by the server: 3 and 20 character names, 100 character description",
+      "file": "console/roles/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7175,
+      "tickets": []
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-06",
+      "title": "create role › C-ROL-06 the server enforces the same limits as the form (crafted requests)",
+      "file": "console/roles/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 4937,
+      "tickets": []
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-07",
+      "title": "create role › C-ROL-07 duplicate name: refused on the field, nothing created",
+      "file": "console/roles/form.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 10563,
+      "tickets": [
+        "UIX-224: a duplicate role name is answered 409 but shown only as a toast: the Name field carries no error"
+      ]
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-08",
+      "title": "create role › C-ROL-08 a name differing only by case is the same role: the API refuses it",
+      "file": "console/roles/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5303,
+      "tickets": []
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-09",
+      "title": "create role › C-ROL-09 double submit: one POST, one role",
+      "file": "console/roles/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5690,
+      "tickets": []
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-10",
+      "title": "create role › C-ROL-10 server error: the message is shown, the form keeps its values",
+      "file": "console/roles/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7519,
+      "tickets": []
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-11",
+      "title": "create role › C-ROL-11 refresh mid-form: the browser asks first, nothing is created",
+      "file": "console/roles/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5849,
+      "tickets": []
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-12",
+      "title": "create role › C-ROL-12 back mid-form: \"Discard changes?\" keeps or drops the edit; back after create sends no second POST",
+      "file": "console/roles/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7519,
+      "tickets": []
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-13",
+      "title": "create role › C-ROL-13 keyboard only: fill the form and submit without a pointer",
+      "file": "console/roles/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5822,
+      "tickets": []
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-14",
+      "title": "create role › C-ROL-14 keyboard only: choosing a status keeps focus on the field",
+      "file": "console/roles/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5493,
+      "tickets": []
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-15",
+      "title": "create role › C-ROL-15 axe scan and raw-key check: empty form, then with the error shown",
+      "file": "console/roles/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6829,
+      "tickets": []
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-20",
+      "title": "edit role › C-ROL-20 happy path: change the description and status, saved",
+      "file": "console/roles/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6833,
+      "tickets": []
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-21",
+      "title": "edit role › C-ROL-21 rename: the new name is saved",
+      "file": "console/roles/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6697,
+      "tickets": []
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-22",
+      "title": "edit role › C-ROL-22 clear the description: saved empty",
+      "file": "console/roles/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6444,
+      "tickets": []
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-23",
+      "title": "edit role › C-ROL-23 required and boundary rules on edit: empty name, 21 characters, 101-character description; no PUT",
+      "file": "console/roles/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5881,
+      "tickets": []
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-24",
+      "title": "edit role › C-ROL-24 renaming onto another role's name: 409 on the field, role unchanged",
+      "file": "console/roles/form.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 10635,
+      "tickets": [
+        "UIX-224: a duplicate role name is answered 409 but shown only as a toast: the Name field carries no error"
+      ]
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-25",
+      "title": "edit role › C-ROL-25 saving a role under its own name is not a duplicate",
+      "file": "console/roles/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6316,
+      "tickets": []
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-26",
+      "title": "edit role › C-ROL-26 double click Update Role: one PUT",
+      "file": "console/roles/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6050,
+      "tickets": []
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-27",
+      "title": "edit role › C-ROL-27 server error on update: shown, the edit stays in the form",
+      "file": "console/roles/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 8186,
+      "tickets": []
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-28",
+      "title": "edit role › C-ROL-28 an unknown role id shows \"Role not found\", no crash, no raw keys",
+      "file": "console/roles/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 8602,
+      "tickets": []
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-29",
+      "title": "edit role › C-ROL-29 back with an unsaved edit asks first; saving, then reloading shows the saved value",
+      "file": "console/roles/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7993,
+      "tickets": []
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-30",
+      "title": "edit role › C-ROL-30 keyboard only: Tab to Description, replace, Enter on Update Role",
+      "file": "console/roles/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5780,
+      "tickets": []
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-31",
+      "title": "edit role › C-ROL-31 axe scan and raw-key check: the edit form and the discard dialog",
+      "file": "console/roles/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6739,
+      "tickets": []
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-40",
+      "title": "role status and delete › C-ROL-40 deactivate from the row: the dialog explains the effect; toast, badge, saved",
+      "file": "console/roles/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6702,
+      "tickets": []
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-41",
+      "title": "role status and delete › C-ROL-41 activate from the row: toast, saved",
+      "file": "console/roles/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6516,
+      "tickets": []
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-42",
+      "title": "role status and delete › C-ROL-42 the row menu offers only the actions valid for the role (custom, inactive, default, system)",
+      "file": "console/roles/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 9416,
+      "tickets": []
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-43",
+      "title": "role status and delete › C-ROL-43 the server refuses what the menu hides: system and default roles cannot be changed, deactivated or deleted",
+      "file": "console/roles/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 4874,
+      "tickets": []
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-44",
+      "title": "role status and delete › C-ROL-44 deactivate and activate from the details header",
+      "file": "console/roles/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7196,
+      "tickets": []
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-45",
+      "title": "role status and delete › C-ROL-45 status is shown as a translated label, not the raw enum",
+      "file": "console/roles/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6282,
+      "tickets": []
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-46",
+      "title": "role status and delete › C-ROL-46 delete from the row: the button waits for the exact name; toast, gone from the list and the API",
+      "file": "console/roles/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6523,
+      "tickets": []
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-47",
+      "title": "role status and delete › C-ROL-47 delete from the details header lands on /roles",
+      "file": "console/roles/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6914,
+      "tickets": []
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-48",
+      "title": "role status and delete › C-ROL-48 deleting a role held by a user takes the access away from the user",
+      "file": "console/roles/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7179,
+      "tickets": []
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-49",
+      "title": "role status and delete › C-ROL-49 double click on the status confirm: one PUT",
+      "file": "console/roles/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6482,
+      "tickets": []
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-50",
+      "title": "role status and delete › C-ROL-50 double click on Delete: one DELETE (row and header)",
+      "file": "console/roles/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 8431,
+      "tickets": []
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-51",
+      "title": "role status and delete › C-ROL-51 Cancel and Escape send nothing and leave the role as it was",
+      "file": "console/roles/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 9123,
+      "tickets": []
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-52",
+      "title": "role status and delete › C-ROL-52 server error on status and on delete: shown, nothing claims success, the role stays",
+      "file": "console/roles/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7654,
+      "tickets": []
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-53",
+      "title": "role status and delete › C-ROL-53 keyboard only: row menu, Deactivate, confirm with the keyboard",
+      "file": "console/roles/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6720,
+      "tickets": []
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-54",
+      "title": "role status and delete › C-ROL-54 keyboard only: type the name, Tab to Delete, Enter",
+      "file": "console/roles/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6531,
+      "tickets": []
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-55",
+      "title": "role status and delete › C-ROL-55 axe scan and raw-key check: deactivate dialog, delete dialog and the toast",
+      "file": "console/roles/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 8929,
+      "tickets": []
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-56",
+      "title": "role status and delete › C-ROL-56 a deactivated role can no longer be assigned to users, as the dialog promises",
+      "file": "console/roles/status.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 5594,
+      "tickets": [
+        "IAM-035: POST /users/{id}/roles accepts an inactive role, although \"Deactivate Role\" says it can no longer be assigned"
+      ]
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-57",
+      "title": "role status and delete › C-ROL-57 a deactivated role grants nothing: its holder loses the access on the next sign-in",
+      "file": "console/roles/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 10412,
+      "tickets": []
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-60",
+      "title": "role permissions › C-ROL-60 add two permissions of one API: toast, listed with the API, saved",
+      "file": "console/roles/permissions.spec.ts",
+      "outcome": "pass",
+      "durationMs": 8007,
+      "tickets": []
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-61",
+      "title": "role permissions › C-ROL-61 nothing ticked: Add Permissions is disabled and no request is sent; Select all ticks every offered permission",
+      "file": "console/roles/permissions.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7887,
+      "tickets": []
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-62",
+      "title": "role permissions › C-ROL-62 permissions the role already holds are not offered; the search narrows the list",
+      "file": "console/roles/permissions.spec.ts",
+      "outcome": "pass",
+      "durationMs": 8408,
+      "tickets": []
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-63",
+      "title": "role permissions › C-ROL-63 double click on Add Permissions: one POST",
+      "file": "console/roles/permissions.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 7207,
+      "tickets": [
+        "UIX-226: the Add Permissions, Assign Users and Attach policy dialogs accept a second click while the first request is in flight"
+      ]
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-64",
+      "title": "role permissions › C-ROL-64 server error on add: shown, the dialog keeps the selection",
+      "file": "console/roles/permissions.spec.ts",
+      "outcome": "pass",
+      "durationMs": 8932,
+      "tickets": []
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-65",
+      "title": "role permissions › C-ROL-65 closing the dialog sends nothing, and reopening starts clean",
+      "file": "console/roles/permissions.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7472,
+      "tickets": []
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-66",
+      "title": "role permissions › C-ROL-66 remove a permission: confirm, toast, gone, the permission itself kept",
+      "file": "console/roles/permissions.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5893,
+      "tickets": []
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-67",
+      "title": "role permissions › C-ROL-67 server error on remove: shown, the permission stays listed",
+      "file": "console/roles/permissions.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7809,
+      "tickets": []
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-68",
+      "title": "role permissions › C-ROL-68 cancelling the remove confirmation sends nothing",
+      "file": "console/roles/permissions.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6615,
+      "tickets": []
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-69",
+      "title": "role permissions › C-ROL-69 the API limits: an empty list, an invalid id and more than 200 ids are refused; adding a held permission again is harmless",
+      "file": "console/roles/permissions.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5256,
+      "tickets": []
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-70",
+      "title": "role permissions › C-ROL-70 a system role's permissions cannot be changed",
+      "file": "console/roles/permissions.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5153,
+      "tickets": []
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-71",
+      "title": "role permissions › C-ROL-71 a permission granted to a role reaches the user holding it, and is gone once removed",
+      "file": "console/roles/permissions.spec.ts",
+      "outcome": "pass",
+      "durationMs": 10762,
+      "tickets": []
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-72",
+      "title": "role permissions › C-ROL-72 keyboard only: open the dialog, pick the API, tick a permission, add",
+      "file": "console/roles/permissions.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7404,
+      "tickets": []
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-73",
+      "title": "role permissions › C-ROL-73 axe scan and raw-key check: the Permissions tab, the add dialog and the remove dialog",
+      "file": "console/roles/permissions.spec.ts",
+      "outcome": "pass",
+      "durationMs": 9644,
+      "tickets": []
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-74",
+      "title": "role permissions › C-ROL-74 the API picker of the add dialog has an accessible name",
+      "file": "console/roles/permissions.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 10937,
+      "tickets": [
+        "UIX-227: the \"Select API\" combobox button has no accessible name (axe button-name, critical)"
+      ]
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-80",
+      "title": "role users › C-ROL-80 assign a user: toast, listed on the tab, the user holds the role",
+      "file": "console/roles/users.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7007,
+      "tickets": []
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-81",
+      "title": "role users › C-ROL-81 nothing ticked: Assign is disabled; users already in the role are not offered",
+      "file": "console/roles/users.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6687,
+      "tickets": []
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-82",
+      "title": "role users › C-ROL-82 assign two users at once with the keyboard-free path: one POST per user, both hold the role",
+      "file": "console/roles/users.spec.ts",
+      "outcome": "pass",
+      "durationMs": 8005,
+      "tickets": []
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-83",
+      "title": "role users › C-ROL-83 double click on Assign: one POST per user",
+      "file": "console/roles/users.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 7697,
+      "tickets": [
+        "UIX-226: the Add Permissions, Assign Users and Attach policy dialogs accept a second click while the first request is in flight"
+      ]
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-84",
+      "title": "role users › C-ROL-84 server error on assign: shown, the dialog keeps the selection",
+      "file": "console/roles/users.spec.ts",
+      "outcome": "pass",
+      "durationMs": 8969,
+      "tickets": []
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-85",
+      "title": "role users › C-ROL-85 closing the dialog sends nothing",
+      "file": "console/roles/users.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7222,
+      "tickets": []
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-86",
+      "title": "role users › C-ROL-86 remove a user from the role: confirm, toast, gone; the user and the role are kept",
+      "file": "console/roles/users.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7197,
+      "tickets": []
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-87",
+      "title": "role users › C-ROL-87 server error on remove: shown, the user stays listed",
+      "file": "console/roles/users.spec.ts",
+      "outcome": "pass",
+      "durationMs": 8514,
+      "tickets": []
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-88",
+      "title": "role users › C-ROL-88 Escape on the remove confirmation sends nothing",
+      "file": "console/roles/users.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6986,
+      "tickets": []
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-89",
+      "title": "role users › C-ROL-89 the Users tab only lists holders of this role, and the tab survives a reload",
+      "file": "console/roles/users.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6746,
+      "tickets": []
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-90",
+      "title": "role users › C-ROL-90 keyboard only: open the dialog, search, tick, assign",
+      "file": "console/roles/users.spec.ts",
+      "outcome": "pass",
+      "durationMs": 13846,
+      "tickets": []
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-91",
+      "title": "role users › C-ROL-91 axe scan and raw-key check: the Users tab and the assign dialog",
+      "file": "console/roles/users.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 13963,
+      "tickets": [
+        "UIX-234: each user row on the Users tab is a role=button that contains the \"Open menu\" button (axe nested-interactive)"
+      ]
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-92",
+      "title": "role users › C-ROL-92 a user beyond the first 100 can be found and assigned",
+      "file": "console/roles/users.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 21335,
+      "tickets": [
+        "UIX-225: the assign-users dialog loads the first 100 users and filters them in the browser, so user 101 and later can never be found"
+      ]
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-100",
+      "title": "role policies › C-ROL-100 attach a policy: toast, listed, saved, one POST on a double click",
+      "file": "console/roles/policies.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 6789,
+      "tickets": [
+        "UIX-226: the Add Permissions, Assign Users and Attach policy dialogs accept a second click while the first request is in flight"
+      ]
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-101",
+      "title": "role policies › C-ROL-101 nothing chosen: Attach is disabled; an attached policy is not offered again",
+      "file": "console/roles/policies.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6360,
+      "tickets": []
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-102",
+      "title": "role policies › C-ROL-102 detach a policy: confirm, toast, gone; the policy itself is kept",
+      "file": "console/roles/policies.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7152,
+      "tickets": []
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-103",
+      "title": "role policies › C-ROL-103 server error on attach and on detach: shown, nothing claims success, state unchanged",
+      "file": "console/roles/policies.spec.ts",
+      "outcome": "pass",
+      "durationMs": 10533,
+      "tickets": []
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-104",
+      "title": "role policies › C-ROL-104 cancelling the attach dialog or the detach confirmation sends nothing",
+      "file": "console/roles/policies.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7573,
+      "tickets": []
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-105",
+      "title": "role policies › C-ROL-105 a system role's policies are read-only: no Attach, no Detach, and the server refuses",
+      "file": "console/roles/policies.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5821,
+      "tickets": []
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-106",
+      "title": "role policies › C-ROL-106 a policy row opens the policy and Back returns to the Policies tab",
+      "file": "console/roles/policies.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6003,
+      "tickets": []
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-107",
+      "title": "role policies › C-ROL-107 axe scan and raw-key check: the Policies tab, the attach dialog and the detach dialog",
+      "file": "console/roles/policies.spec.ts",
+      "outcome": "pass",
+      "durationMs": 8122,
+      "tickets": []
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-120",
+      "title": "roles listing › C-ROL-120 search finds a role by name and by description; a miss shows the empty state",
+      "file": "console/roles/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 8445,
+      "tickets": []
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-121",
+      "title": "roles listing › C-ROL-121 the status filter narrows the list and survives a reload",
+      "file": "console/roles/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7333,
+      "tickets": []
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-122",
+      "title": "roles listing › C-ROL-122 a row opens the details page; back returns to the same filtered list",
+      "file": "console/roles/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5524,
+      "tickets": []
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-123",
+      "title": "roles listing › C-ROL-123 the system and default roles are marked, and the details header says so",
+      "file": "console/roles/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7845,
+      "tickets": []
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-124",
+      "title": "roles listing › C-ROL-124 a system role's edit form is read-only: the name is disabled and Update Role cannot be pressed",
+      "file": "console/roles/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5544,
+      "tickets": []
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-125",
+      "title": "roles listing › C-ROL-125 the details header of a system role hides Edit and the actions menu",
+      "file": "console/roles/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6103,
+      "tickets": []
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-126",
+      "title": "roles listing › C-ROL-126 axe scan and raw-key check: the listing, the row menu and every details tab",
+      "file": "console/roles/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 9610,
+      "tickets": []
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-127",
+      "title": "roles listing › C-ROL-127 keyboard only: Tab reaches search, then New Role; Enter opens /roles/create",
+      "file": "console/roles/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6045,
+      "tickets": []
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-130",
+      "title": "permission denied for a lesser role › C-ROL-130 a role:read-only admin sees the list but not New Role; /roles/create and /roles/:id/edit are refused",
+      "file": "console/roles/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5252,
+      "tickets": []
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-131",
+      "title": "permission denied for a lesser role › C-ROL-131 a role:read-only admin is not offered Edit, status, Delete, Add Permission, Add Users or Attach policy",
+      "file": "console/roles/access.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 10052,
+      "tickets": [
+        "UIX-233: the role row menu, the details header and the Permissions and Users tabs offer write actions the caller's role cannot perform"
+      ]
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-132",
+      "title": "permission denied for a lesser role › C-ROL-132 writes from a role:read-only session are refused by the server (403), nothing changes",
+      "file": "console/roles/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 4612,
+      "tickets": []
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-133",
+      "title": "permission denied for a lesser role › C-ROL-133 a user with no role permissions at all cannot read roles either",
+      "file": "console/roles/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 3963,
+      "tickets": []
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-134",
+      "title": "permission denied for a lesser role › C-ROL-134 a lesser admin cannot grant themselves a role or a permission",
+      "file": "console/roles/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 3463,
+      "tickets": []
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-140",
+      "title": "cross-tenant isolation › C-ROL-140 another tenant's role is not found in this console: details, edit, listing search",
+      "file": "console/roles/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 8702,
+      "tickets": []
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-141",
+      "title": "cross-tenant isolation › C-ROL-141 the tenant API answers 404 for another tenant's role, for reads and writes alike",
+      "file": "console/roles/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6500,
+      "tickets": []
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-142",
+      "title": "cross-tenant isolation › C-ROL-142 another tenant's permission and policy cannot be put on this tenant's role",
+      "file": "console/roles/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5774,
+      "tickets": []
+    },
+    {
+      "area": "console/roles",
+      "id": "C-ROL-143",
+      "title": "cross-tenant isolation › C-ROL-143 creating a role with the name another tenant uses succeeds: uniqueness is per tenant",
+      "file": "console/roles/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5873,
+      "tickets": []
+    }
+  ]
+}

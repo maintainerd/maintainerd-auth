@@ -175,8 +175,8 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [11-testing](11-testing/README.md) | 10 | 8 | 10 | 2 | 30 | 23/30 | 0 |
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 5 | 7 | 7/7 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 12 | 7 | 22 | 22/22 | 0 |
-| [14-frontend](14-frontend/README.md) | 0 | 7 | 45 | 20 | 72 | 61/72 | 0 |
-| **Total** | **16** | **81** | **209** | **108** | **414** | **354/414** | **27** |
+| [14-frontend](14-frontend/README.md) | 0 | 7 | 47 | 21 | 75 | 61/75 | 0 |
+| **Total** | **16** | **81** | **211** | **109** | **417** | **354/417** | **27** |
 
 ### All tickets (most severe first)
 
@@ -513,6 +513,8 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ⬜ Todo | [UIX-230](14-frontend/UIX-230-client-connection-editor-controls-have-no-accessible-name.md) | 14-frontend | 🟡 Medium | Bug | The Default, Enabled and Allow token exchange switches and the Display order input of a client's Edit Connection have no accessible name | Confirmed |
 | ⬜ Todo | [UIX-231](14-frontend/UIX-231-add-api-dialog-search-matches-the-uuid-not-the-name.md) | 14-frontend | 🟡 Medium | Bug | The search box of "Add API to Client" matches the API's UUID, so typing its name finds nothing | Confirmed |
 | ⬜ Todo | [UIX-232](14-frontend/UIX-232-client-search-requires-the-term-in-name-and-display-name.md) | 14-frontend | 🟡 Medium | Bug | The clients search finds a client only when both its name and its display name contain the term | Confirmed |
+| ⬜ Todo | [UIX-234](14-frontend/UIX-234-role-users-and-client-roles-rows-nest-a-button-inside-a-button.md) | 14-frontend | 🟡 Medium | Bug | The Users tab of a role and the Roles tab of a client nest the "Open menu" button inside a role=button row | Confirmed |
+| ⬜ Todo | [UIX-235](14-frontend/UIX-235-client-type-select-loses-focus-after-a-keyboard-choice.md) | 14-frontend | 🟡 Medium | Bug | Choosing a client type with the keyboard drops focus to the page body | Confirmed |
 | 🟨 Partial | [ARC-018](10-architecture-consistency/ARC-018-dead-code-and-suppressed-unused-warnings.md) | 10-architecture-consistency | ⚪ Low | Tech debt | Dead code — 75 unreachable functions (excluding build-tagged webui) and 9 `lint:ignore U1000` suppressions, including an unwired OIDC back-channel logout sender | Confirmed |
 | 🟨 Partial | [ARC-019](10-architecture-consistency/ARC-019-file-role-naming-and-test-layout-drift.md) | 10-architecture-consistency | ⚪ Low | Consistency | File-role, naming and test-layout conventions drift package by package | Confirmed |
 | 🟨 Partial | [ARC-020](10-architecture-consistency/ARC-020-config-reads-and-magic-strings-deep-in-domain-code.md) | 10-architecture-consistency | ⚪ Low | Consistency | Configuration is read from globals and env deep inside domain code, and magic strings stand in for constants | Confirmed |
@@ -623,4 +625,5 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [UIX-218](14-frontend/UIX-218-status-badges-print-the-api-enum.md) | 14-frontend | ⚪ Low | Bug | Status badges and the status filter print the API enum ("suspended") instead of catalog copy | Confirmed |
 | ⬜ Todo | [UIX-226](14-frontend/UIX-226-more-dialogs-accept-a-second-click-in-flight.md) | 14-frontend | ⚪ Low | Bug | The Add Permissions, Assign Users, Attach policy, Add API, Assign Roles and Connect provider dialogs accept a second click while the first request is in flight | Confirmed |
 | ⬜ Todo | [UIX-228](14-frontend/UIX-228-client-form-offers-mtls-auth-methods-the-server-refuses.md) | 14-frontend | ⚪ Low | Bug | The client form offers TLS Client Auth and Self-Signed TLS Client Auth, which the server refuses on save | Confirmed |
+| ⬜ Todo | [UIX-233](14-frontend/UIX-233-role-and-client-menus-offer-actions-the-role-cannot-perform.md) | 14-frontend | ⚪ Low | Bug | Role and client menus, headers and tabs offer actions the caller's role cannot perform | Confirmed |
 <!-- index:end -->

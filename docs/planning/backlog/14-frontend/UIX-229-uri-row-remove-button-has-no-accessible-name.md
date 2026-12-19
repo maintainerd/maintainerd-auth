@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | Medium |
 | Confidence | Confirmed (reproduced by Playwright, case C-CLI-46; axe `button-name`, critical) |
@@ -31,3 +31,7 @@ Add `<span className="sr-only">` text ("Remove {label} {index}") or an `aria-lab
 ## Tests to add
 - Console: a `UriListField` test that finds each remove button by name.
 - Remove the `knownBug('UIX-229', …)` line from case C-CLI-46.
+
+## Fix 2026-12-19
+
+Each remove button carries `aria-label` "Remove {label} {index}" (`clients.form.uriRemoveLabel`).

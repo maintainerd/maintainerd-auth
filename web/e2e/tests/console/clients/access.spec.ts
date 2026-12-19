@@ -177,7 +177,6 @@ test.describe('permission denied for a lesser role', () => {
   })
 
   test('C-CLI-181 a client:read-only admin is not offered Edit, status, Delete, Rotate Secret, Add API, Assign Role or Connect provider', async ({ page, operator, readyUser }) => {
-    knownBug('UIX-233', 'the client row menu, the details header and the tabs offer write actions the caller\'s role cannot perform')
     const reader = await operator.role(READ, 'qa-cli-reader')
     const lesser = await readyUser({ roleIds: [reader.id] })
     const client = await seedClient(operator, { type: 'm2m', label: 'qa-denied2' })

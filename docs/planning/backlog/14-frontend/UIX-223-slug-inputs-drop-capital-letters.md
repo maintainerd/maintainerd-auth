@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | 🟨 Partial |
 | Type | Bug |
 | Severity | Medium |
 | Confidence | Confirmed (reproduced by Playwright, cases C-ROL-03 and C-CLI-12) |
@@ -33,3 +33,7 @@ Lower-case first, then strip: `raw.toLowerCase().replace(pattern, "")`, in all t
 ## Tests to add
 - Console: unit tests for `sanitizeSlug`, `sanitizeName` and `sanitizeClientName` with capitals, spaces and symbols.
 - Remove the `knownBug('UIX-223', …)` line from cases C-ROL-03 and C-CLI-12 in `web/e2e/tests/console/roles/` and `clients/`; the cases then pass and guard the fix.
+
+## Fix 2026-12-19
+
+`sanitizeSlug`, `sanitizeName` and the client name helper (now `sanitizeClientName` in `regex.ts`) lower-case first and then strip, so `Qa-App` gives `qa-app` in the role, client, service, API, tenant and identity-provider name fields. Still open: a character outside the allowed set is still removed as you type instead of being kept and reported by the pattern message.

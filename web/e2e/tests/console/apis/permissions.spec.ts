@@ -1,5 +1,5 @@
 import { expectAccessible } from '../../../lib/qa/a11y'
-import { expect, knownBug, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
+import { expect, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { expectExactlyOneWrite, expectNoWrite, rapidClick } from '../../../lib/qa/writes'
 import { apiPermissions, hex, HEADER_KBD, openDetails, PermissionDialog, permissionAction, permissionItem, seedApi, seedPermission, SERVER_ERROR, SERVER_ERROR_TEXT, typeConfirmName } from './apis'
@@ -100,7 +100,6 @@ test.describe('api permissions', () => {
   })
 
   test('C-API-75 a name the form accepts but the server refuses (5 segments, reserved namespace) is explained on the field', async ({ page, operator }) => {
-    knownBug('UIX-224', 'a server refusal of a form value is shown only as a toast, not on the field')
     const api = await seedApi(operator)
     await openDetails(page, api)
     const dialog = new PermissionDialog(page)
@@ -178,7 +177,6 @@ test.describe('api permissions', () => {
   })
 
   test('C-API-80 a name another permission of the same API holds is refused on the field, nothing is created', async ({ page, operator }) => {
-    knownBug('UIX-224', 'a duplicate 409 is shown only as a toast, not on the field')
     const api = await seedApi(operator)
     const existing = await seedPermission(operator, api.id)
     await openDetails(page, api)
@@ -264,7 +262,6 @@ test.describe('api permissions', () => {
   })
 
   test('C-API-91 reopening Add Permission after Cancel starts with an empty form', async ({ page, operator }) => {
-    knownBug('UIX-238', 'the Add Permission dialog still holds the values typed before Cancel')
     const api = await seedApi(operator)
     await openDetails(page, api)
     const dialog = new PermissionDialog(page)
@@ -333,7 +330,6 @@ test.describe('api permissions', () => {
   })
 
   test('C-API-88 after the Add Permission dialog closes, focus returns to the button that opened it', async ({ page, operator }) => {
-    knownBug('UIX-236', 'closing a state-opened dialog leaves focus on the page body')
     const api = await seedApi(operator)
     await openDetails(page, api)
     const add = page.getByRole('button', { name: 'Add Permission' })

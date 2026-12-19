@@ -80,7 +80,6 @@ test.describe('client APIs and permissions', () => {
   })
 
   test('C-CLI-124 double click on Add API: one POST', async ({ page, operator }) => {
-    knownBug('UIX-226', 'the Connect, Add API and Assign Roles dialogs of a client, like the role page\'s dialogs, accept a second click while the first request is in flight')
     const client = await seedClient(operator, { type: 'm2m' })
     const api = await seedBareApi(operator)
     await openDetails(page, client, 'apis')
@@ -259,10 +258,9 @@ test.describe('client APIs and permissions', () => {
     await expectAccessible(page, 'remove API dialog', { include: '[role="dialog"]' })
     await expectNoRawTranslationKeys(page, 'remove API dialog')
     await page.keyboard.press('Escape')
-    // The API picker's missing name is C-ROL-74 (UIX-227); the scan leaves that button out.
     await page.getByRole('button', { name: 'Add API' }).click()
     await expect(page.getByRole('dialog', { name: 'Add API to Client' })).toBeVisible()
-    await expectAccessible(page, 'add API dialog', { include: '[role="dialog"]', exclude: ['[data-slot="popover-trigger"]'], reason: 'UIX-227' })
+    await expectAccessible(page, 'add API dialog', { include: '[role="dialog"]' })
     await expectNoRawTranslationKeys(page, 'add API dialog')
   })
 })

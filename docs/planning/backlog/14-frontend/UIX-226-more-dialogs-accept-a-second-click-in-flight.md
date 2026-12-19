@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | Low |
 | Confidence | Confirmed (reproduced by Playwright, cases C-ROL-63, C-ROL-83, C-ROL-100, C-CLI-124, C-CLI-142 and C-CLI-162) |
@@ -33,3 +33,7 @@ Wrap the six submit handlers in `useSubmitOnce` (`web/console/src/hooks/useSubmi
 ## Tests to add
 - Console: a double-click unit test per dialog, as in `AssignUserRolesDialog.test.tsx`.
 - Remove the `knownBug('UIX-226', …)` lines from the six cases.
+
+## Fix 2026-12-19
+
+The six submit handlers (`AddRolePermissionsDialog`, `AssignUsersToRoleDialog`, `RolePoliciesTab`, `AddClientApiDialog`, `AssignClientRolesDialog`, `ConnectProviderDialog`) run through `useSubmitOnce`; the form `preventDefault` stays outside the guard.

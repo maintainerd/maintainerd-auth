@@ -1,5 +1,5 @@
 import { expectAccessible } from '../../../lib/qa/a11y'
-import { expect, knownBug, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
+import { expect, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { expectExactlyOneWrite, expectNoWrite, rapidClick } from '../../../lib/qa/writes'
 import { HEADER_KBD, openDetails, seedPolicy, SERVER_ERROR, SERVER_ERROR_TEXT } from './roles'
@@ -22,7 +22,6 @@ test.describe('role policies', () => {
   })
 
   test('C-ROL-100 attach a policy: toast, listed, saved, one POST on a double click', async ({ page, operator }) => {
-    knownBug('UIX-226', 'the Add Permissions, Assign Users and Attach policy dialogs accept a second click while the first request is in flight')
     const [role, policy] = [await operator.role([], 'qa-attach'), await seedPolicy(operator)]
     await openDetails(page, role, 'policies')
     const panel = page.getByRole('tabpanel', { name: 'Policies' })

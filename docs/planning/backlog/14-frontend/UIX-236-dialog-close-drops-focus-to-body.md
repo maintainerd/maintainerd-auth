@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | Low |
 | Confidence | Confirmed (reproduced by Playwright, case C-PRM-25) |
@@ -31,3 +31,7 @@ Remember the opener (`document.activeElement` when the dialog opens) and focus i
 ## Tests to add
 - Console: a listing test that opens and closes the dialog and checks `document.activeElement`.
 - Remove the `knownBug('UIX-236', …)` line from the cases that carry it.
+
+## Fix 2026-12-19
+
+`useRestoreFocusAfterDialog`, mounted once in `PrivateLayout`, remembers the control focused before a dialog opens and refocuses it when the last dialog closes with focus lost. The dialog primitive is in `@maintainerd/maintainerd-ui`, which this repository cannot edit, so the fix is one app-level hook rather than a wrapper change.

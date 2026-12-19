@@ -1,5 +1,5 @@
 import { expectAccessible } from '../../../lib/qa/a11y'
-import { expect, knownBug, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
+import { expect, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { expectExactlyOneWrite, expectNoWrite, rapidClick } from '../../../lib/qa/writes'
 import { HEADER_KBD, openDetails, seedClient, seedIdp, SERVER_ERROR, SERVER_ERROR_TEXT, typeConfirmName, type ClientApi } from './clients'
@@ -67,7 +67,6 @@ test.describe('client identity providers', () => {
   })
 
   test('C-CLI-162 connect a provider: toast, listed, saved; one POST on a double click', async ({ page, operator }) => {
-    knownBug('UIX-226', 'the Connect, Add API and Assign Roles dialogs of a client, like the role page\'s dialogs, accept a second click while the first request is in flight')
     const [client, idp] = [await seedClient(operator, { type: 'spa' }), await seedIdp(operator)]
     await openDetails(page, client, 'identity-providers')
     await page.getByRole('button', { name: 'Connect provider' }).click()
@@ -225,7 +224,6 @@ test.describe('client identity providers', () => {
   })
 
   test('C-CLI-155 axe scan and raw-key check: the tab, the editor, the connect and disconnect dialogs', async ({ page, operator }) => {
-    knownBug('UIX-230', 'the Default, Enabled and Allow token exchange switches and the Display order input of Edit Connection have no accessible name')
     const [client, idp] = [await seedClient(operator, { type: 'spa' }), await seedIdp(operator)]
     await operator.api('POST', `/api/v1/clients/${client.id}/identity_providers`, { identity_provider_id: idp.id })
     await openDetails(page, client, 'identity-providers')

@@ -1,5 +1,5 @@
 import { expectAccessible } from '../../../lib/qa/a11y'
-import { expect, knownBug, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
+import { expect, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { expectExactlyOneWrite, expectNoWrite, rapidClick } from '../../../lib/qa/writes'
 import { ApiForm, getApi, HEADER_KBD, hex, openDetails, seedApi, seedService, SERVER_ERROR, SERVER_ERROR_TEXT } from './apis'
@@ -87,7 +87,6 @@ test.describe('edit api', () => {
   })
 
   test('C-API-35 renaming to a name another API holds is refused on the field; the API is unchanged', async ({ page, operator }) => {
-    knownBug('UIX-224', 'a duplicate-name 409 is shown only as a toast, not on the field')
     const [api, other] = [await seedApi(operator), await seedApi(operator)]
     const form = new ApiForm(page)
     await form.openEdit(api.id)

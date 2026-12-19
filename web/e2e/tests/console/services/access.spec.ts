@@ -18,7 +18,10 @@ test.describe('services listing and details', () => {
     knownBug('UIX-237', 'the listing search finds a service only when the term is in its name, display name, description and version')
     const svc = await seedService(operator, { plain: true })
     await page.goto('/services')
+    // Wait for the searched page: on a small database the row is already on the unfiltered first page.
+    const answered = page.waitForResponse((r) => r.url().includes('/api/v1/services?') && r.url().includes(`=${encodeURIComponent(svc.name)}`))
     await page.getByRole('textbox', { name: /Search services/ }).fill(svc.name)
+    await answered
     await expect(page.getByRole('row').filter({ hasText: svc.name })).toHaveCount(1)
   })
 

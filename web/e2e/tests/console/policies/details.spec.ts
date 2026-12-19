@@ -17,7 +17,10 @@ test.describe('policies listing', () => {
     const policy = await seedPolicy(operator, { description: 'Plain wording', version: 'v1' })
     await page.goto('/policies')
     const search = page.getByRole('textbox', { name: /Search policies/ })
+    // Wait for the searched page: on a small database the row is already on the unfiltered first page.
+    const answered = page.waitForResponse((r) => r.url().includes('/api/v1/policies?') && r.url().includes(`=${encodeURIComponent(policy.name)}`))
     await search.fill(policy.name)
+    await answered
     await expect(page.getByRole('row').filter({ hasText: policy.name })).toHaveCount(1)
     await search.fill(policyName('nobody'))
     await expect(page.getByRole('row').filter({ hasText: policy.name })).toHaveCount(0)

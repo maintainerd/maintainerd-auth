@@ -1,6 +1,6 @@
 # Load Testing & Scale Validation
 
-Validates that the scalability design (cleanup runners, hot-path indexes, keyset pagination, `auth_events` monthly partitioning) holds at **1M+ users**. The query-plan check runs nightly (step 3); a short **smoke** of every k6 script and the PDP benchmark runs nightly against a stack started inside the job ([§7](#7-nightly-smoke-ci-stack)); the full k6 run is a **manual pre-release gate** against a throwaway database.
+Validates that the scalability design (cleanup runners, hot-path indexes, keyset pagination, `auth_events` monthly partitioning) holds at **1M+ users**. The query-plan check runs nightly (step 3); a short **smoke** of every k6 script and the PDP benchmark runs nightly against a stack started inside the job ([§7](#7-nightly-smoke-ci-stack)); the **scale job** weekly measures the same paths on a bulk-seeded database ([§8](#8-scale-baseline-tst-030)); the full k6 run is a **manual pre-release gate** against a throwaway database.
 
 ## 1. Provision a throwaway DB and run migrations
 
@@ -111,3 +111,113 @@ tests/load/stack/up.sh && tests/load/stack/smoke.sh
 docker compose -f tests/load/stack/compose.yml down -v
 ```
 
+## 8. Scale baseline (TST-030)
+
+The **Scale baseline** workflow (`.github/workflows/scale.yml`, weekly and on `workflow_dispatch`) measures auth on a database of production-like volume. It reuses the nightly stack of §7 (release image in production mode, Postgres 17 over TLS, Redis 7) and changes only how the data gets there.
+
+| Piece | What it does |
+|---|---|
+| `tests/load/stack/scale-seed.sh` + `tests/load/scale/seed.sql` | Seeds inside Postgres with `generate_series`, never through the API: `SCALE` users in the stack tenant (each with an identity and a default profile, 5 sessions, 20 refresh tokens and 5 `auth_events`), and 100k users with identity and profile in a second tenant (`scale-b`). Refresh tokens: 10 % expired within the last 7 days, 5 % revoked within the last 7 days, 85 % live. Events spread over 180 days, so 7 monthly partitions hold rows. Postgres is tuned for the load (`shared_buffers` 4 GB, `maintenance_work_mem` 1 GB, `max_wal_size` 8 GB, `synchronous_commit=off` in the seed sessions only), then `VACUUM ANALYZE`. The script fails unless the row counts equal the promise, and, before loading, unless the estimated size fits the disk. |
+| `tests/load/stack/scale-run.sh` | With the app stopped (its 5-minute cleanup runner would purge the backlog under the seed), times the refresh-token purge. Then starts the app and runs `auth_load.js`, `oauth_load.js`, `oauth_code_introspect_load.js` (`SCENARIO=scale`) and `pdp_ghz.sh` at 10x the smoke rate, then reads table and index sizes and the HOT ratio. |
+| `tests/load/stack/scale_report.py` | Builds `report.json` / `report.md` (job summary, `scale-report` artifact, 90 days) and compares with the last completed run on `main` of the same `SCALE`. |
+
+`SCENARIO=scale` is the smoke shape at `RATE_MULT` (default 10): `client_credentials` 50/s, metadata 500/s, code + PKCE 50 flows/s, introspect/userinfo 50/s, `Authorize` 80 rps. Three things differ from a plain 10x, each for a measured reason:
+
+- **Login runs at 2x** (`LOGIN_RATE_MULT`, 12 password checks a second). At 10x the bcrypt checks saturate the 4 vCPUs that also host Postgres and k6, and the p95 is the queue (29 s p95 in the first attempt, at 100k users).
+- **20 refresh chains**, not 50. The server's pool is 25 connections and a refresh holds one in its transaction while it reads through a second one (`oauth/service_token.go`, the refresh grant), so 25 concurrent refreshes wedge it until the requests time out. 50 chains reproduced this on an almost empty database. See *Findings*.
+- The per-client token budget and the PDP per-principal budget are raised (`compose.scale.yml`), or the run measures the limiters. `max_concurrent_sessions` is raised so concurrent code flows signing in as one user are not revoked by the cap of 5.
+
+The admin search probes (rare term: one user; common term: a last name shared by 5 % of the users; a keyset page at the middle of the tenant's users, newest first) run after the login scenario, so a saturated hash pool does not skew them.
+
+### Choosing N
+
+10M users with 200M refresh tokens, 50M sessions and 50M events does not fit a standard GitHub-hosted runner (4 vCPU, 16 GB RAM, about 14 GB free disk out of the box). Measured, with the ratios above, on a 4 vCPU / 15 GB VM with Docker:
+
+| SCALE (+100k in the second tenant) | Rows seeded (tokens / sessions / events) | Seed | Database | Per user |
+|---|---|---|---|---|
+| 100,000 (+10k) | 2M / 0.5M / 0.5M | 170 s | 1.73 GiB | about 16 KB |
+| 1,000,000 (+100k) | 20M / 5M / 5M | 1,781 s | 16.4 GiB | about 16 KB |
+
+Extrapolated to 10M users (**computed from the two rows above, not measured**): about 165 GiB of data plus up to 8 GB of WAL, a seed of at least 5 hours (the seed rate fell by about 10 % from 100k to 1M), a refresh-token purge of about 6 minutes if linear (4.4 s at 100k, 36 s at 1M), about 180 GiB of disk with WAL and slack. That needs a larger runner and the 6-hour job limit is too tight. The workflow takes the runner label (`runner` input) and `scale` for it; set both, and `timeout-minutes` allows 350.
+
+Not extrapolated: latencies. The 1M run moved the user list, the auth-events list and login by orders of magnitude against the 100k run (*Findings*), so no latency at 10M is claimed here. Run it.
+
+**Default `scale` = 1,000,000**: 16.4 GiB of data, an estimated 28 GiB needed with WAL and slack, 30 minutes of seed. The job removes the runner's preinstalled toolchains (dotnet, Android, GHC) before it starts, and `scale-seed.sh` stops with a clear message if the estimate does not fit the free disk. **It has not run on a GitHub-hosted runner yet**: the measurements here came from a VM of the same size (4 vCPU, 15 GB RAM) with 55 GB free disk. The first run on a hosted runner (dispatch it after merge) is the check; if the disk guard stops it, lower `scale`.
+
+### Regression tolerance
+
+`scale_report.py compare` fails the job (and, on `main`, opens or comments on **Weekly scale regression**) when a metric is worse than the last run **by more than the percentage and by more than the floor**:
+
+| Metric | Tolerance | Floor |
+|---|---|---|
+| p95 latency | +25 % | 5 ms |
+| Refresh-token purge | +50 % | 5 s |
+| Table or index size | +10 % | 64 MiB |
+| HOT-update ratio on `users` | -5 points | |
+
+A run of another `SCALE` or tokens-per-user compares nothing. The thresholds inside the k6 scripts (the p95 targets of §5 and §7) still apply and fail their step; the report records the numbers either way.
+
+### First measured report
+
+Both runs: this branch's server, the pinned images of §7, one run each. A single run has noise: three builds of the same login path measured 149, 124 and 167 ms p95.
+
+| p95 (ms unless noted) | 100k users | 1M users | Target |
+|---|---|---|---|
+| Password login (2x smoke) | 167 | 4,302 | 400 |
+| Refresh-token rotation (20 chains) | 370 | 356 | 300 |
+| Introspect | 52 | 48 | 50 |
+| `Authorize` (gRPC, 80 rps) | 2.6 | 2.4 | 5 |
+| OAuth `/authorize` / code exchange / userinfo | 8.3 / 11.2 / 3.2 | 7.1 / 10.3 / 2.6 | 300 / 300 / 50 |
+| `client_credentials` | 8.4 | 9.7 | 150 |
+| User list, first keyset page | 20 | 1,354 | 300 |
+| Auth-events list, first page | 48 | 4,076 | 300 |
+| Admin search, rare term | 18 | 73 | 300 |
+| Admin search, common term (5 % of users) | 61 | 418 | 1,000 |
+| Deep keyset page (middle of the tenant) | 11.5 | 11.8 | 300 |
+| Refresh-token purge (rows) | 4.4 s (285,703) | 36.4 s (2,859,076) | |
+| HOT-update ratio on `users` | 99.5 % (413 updates) | 98.4 % (247 updates) | |
+
+Sizes at 1M users (heap / indexes): `oauth_refresh_tokens` 5.65 GiB / 5.48 GiB (the token-hash unique index alone is 2.32 GiB), `auth_events` 0.65 / 1.76 GiB, `user_sessions` 0.72 / 0.75 GiB, `users` 253 / 426 MiB, `user_identities` 165 / 234 MiB, `profiles` 131 / 187 MiB. They are measured after the purge, which does not shrink files, so they include its dead space until `VACUUM FULL` or reuse. The step list, k6 summaries and the full report are in each run's `scale-report` artifact.
+
+### Before and after the merged fixes
+
+The "before" is the same job against a server built from the commit before the fix (the `app_ref` input; locally, 100k users, one run each): `aa462e3^` for IAM-034 (it also lacks DAT-023 and DAT-024, which came later), `20c73e1^` for DAT-023 and DAT-024 (it has IAM-034).
+
+| Ticket | Measurement | Before | After |
+|---|---|---|---|
+| IAM-034 (decoded policy sets in process) | `Authorize` p95, 50 policies x 20 statements, 80 rps | 4.16 ms (`aa462e3^`) | 3.24 ms (`20c73e1^`), 2.57 ms (this branch). The two post-fix builds differ by 0.7 ms, which is the noise of a single run; the gain over `aa462e3^` is real but small at this rate. |
+| DAT-023 (HOT login updates, `fillfactor` 90) | HOT-update ratio on `users` after the logins of the run | 0.24 % | 99.5 % at 100k, 98.4 % at 1M |
+| | `users` heap at 100k | 23 MiB | 25 MiB (the 10 % free space) |
+| | login p95 | 124 ms | 167 ms: not a change; the login is bcrypt-bound and a single run moves by this much |
+| DAT-024 (index-backed search, capped totals, keyset) | rare-term search p95 | 263 ms | 17.7 ms |
+| | common-term search p95 | 132 ms | 60.8 ms |
+| | first page of the user list p95 | 52 ms | 20 ms |
+| | deep page | not comparable: the `cursor` parameter did not exist, the request returned the first page (56 ms) | 11.5 ms (11.8 ms at 1M) |
+| DAT-022 (revoked rows pruned after the reuse window) | rows the purge removes | not measurable: no build before the fix in this clone | 859,073 of the 20M seeded tokens (4.3 %) are revoked rows older than the 24 h window that the old purge kept until they expired (up to 20 days here); the one purge removed 2.86M rows in 36 s |
+
+DAT-022's *row count bounded after N rotations* test is not covered: the seed assumes a revoked share (5 %), it does not rotate, so the 4.3 % is a property of the seeded data, not a measured churn.
+
+### Findings
+
+The first runs found these; none is fixed here.
+
+1. **The refresh grant can wedge the server pool.** `RunInTx` in the refresh grant (`oauth/service_token.go`) holds a connection and reads through `ctx` (a second connection) while inside the closure. With the pool at 25 (`DB_MAX_OPEN_CONNS`), 25 concurrent refreshes hold every connection and wait for another one: requests answer after the 30 s client timeout and the rest of the server queues behind them. Seen with 50 refresh chains on an empty database (`pg_stat_activity`: 25 connections `idle in transaction` after `UPDATE oauth_refresh_tokens SET is_revoked`).
+2. **The auth-events list counts the tenant exactly.** `SELECT count(*) FROM auth_events WHERE tenant_id = ?` (5M rows at 1M users) took seconds on every list call (hundreds of slow-query log lines in the 1M runs); DAT-024 capped the users count only. It is the main cost in the auth-events p95 above and, running beside the login in `auth_load.js`, also in the login p95 at 1M.
+3. **The first page of the user list costs 0.6-1.2 s at 1M users** (capped count and the page, both through `user_id IN (SELECT user_id FROM user_identities WHERE tenant_id = ?)`), against 20 ms at 100k; the keyset page after a cursor stays at 12 ms.
+4. **Introspect p95 sits at its 50 ms threshold at 10x** (52 ms at 100k; 48 ms and 81 ms in two runs at 1M, so it is noise-bound).
+
+A first 1M run also showed refresh rotation failing outright: the seed took longer than the 30-minute idle timeout of the session the refresh chains hang off. `seed.py refresh` now mints the chains again after the bulk seed.
+
+### Run it
+
+```bash
+docker build -t maintainerd-auth:ci .
+export COMPOSE_FILE=compose.yml:compose.scale.yml   # relative to tests/load/stack
+tests/load/stack/up.sh
+SCALE=100000 OTHER_USERS=10000 CHUNK=50000 tests/load/stack/scale-seed.sh   # or the default 1,000,000
+tests/load/stack/scale-run.sh                                                # report in tests/load/stack/.run/results/
+python3 -I -m unittest discover -s tests/load/stack -p 'test_*.py'          # the report script's tests
+docker compose -f tests/load/stack/compose.yml -f tests/load/stack/compose.scale.yml down -v
+```
+
+Needs `jq`, `ghz` and `grpcurl` on `PATH` (as §7). On GitHub: *Actions, Scale baseline, Run workflow* (`scale`, `app_ref` for a before/after build, `runner`).

@@ -29,6 +29,16 @@ func (s *clientService) AssignClientRole(ctx context.Context, ClientUUID uuid.UU
 		return nil, apperror.NewNotFound("role")
 	}
 
+	// A deactivated role can no longer be assigned (IAM-035). Fail closed when
+	// its status cannot be read.
+	active, err := s.roles.RoleIsActive(ctx, roleID)
+	if err != nil {
+		return nil, apperror.NewInternal("could not resolve the role's status", err)
+	}
+	if !active {
+		return nil, apperror.NewValidation("role is inactive and cannot be assigned")
+	}
+
 	// Granting a role grants everything in it, so the role's contents — not the
 	// role itself — are what the actor must already hold.
 	conferred, err := s.roles.RolePermissionRefs(ctx, roleID)

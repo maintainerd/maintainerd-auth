@@ -134,6 +134,8 @@ func (Role) TableName() string { return "roles" }
 type RoleReader interface {
 	// RoleIDInTenant returns 0, nil when tenantID has no live role roleUUID.
 	RoleIDInTenant(ctx context.Context, roleUUID uuid.UUID, tenantID int64) (int64, error)
+	// RoleIsActive reports whether the role may still be assigned (IAM-035).
+	RoleIsActive(ctx context.Context, roleID int64) (bool, error)
 	// RolePermissionRefs lists what assigning the role confers: its live
 	// permissions, active or not (fail closed).
 	RolePermissionRefs(ctx context.Context, roleID int64) ([]shared.PermissionRef, error)

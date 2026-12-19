@@ -102,19 +102,16 @@ func (s *clientService) AddClientAPIs(ctx context.Context, tenantID int64, Clien
 		// Process each API UUID
 		for _, apiUUID := range apiUUIDs {
 			// Get API
-			api, err := s.apiRepo.FindByUUID(txCtx, apiUUID)
+			apiID, err := s.apis.APIIDInTenant(txCtx, apiUUID, tenantID)
 			if err != nil {
 				return err
 			}
-			if api == nil {
-				return apperror.NewNotFoundWithReason("API not found: " + apiUUID.String())
-			}
-			if api.TenantID != tenantID {
+			if apiID == 0 {
 				return apperror.NewNotFoundWithReason("API not found: " + apiUUID.String())
 			}
 
 			// Check if relationship already exists
-			existing, err := s.clientAPIRepo.FindByClientAndAPI(txCtx, Client.ClientID, api.APIID)
+			existing, err := s.clientAPIRepo.FindByClientAndAPI(txCtx, Client.ClientID, apiID)
 			if err != nil {
 				return err
 			}
@@ -126,7 +123,7 @@ func (s *clientService) AddClientAPIs(ctx context.Context, tenantID int64, Clien
 			ClientAPI := &ClientAPI{
 				ClientAPIUUID: uuid.New(),
 				ClientID:      Client.ClientID,
-				APIID:         api.APIID,
+				APIID:         apiID,
 			}
 
 			_, err = s.clientAPIRepo.Create(txCtx, ClientAPI)
@@ -281,18 +278,15 @@ func (s *clientService) AddClientAPIPermissions(ctx context.Context, tenantID in
 		// Resolve and validate the whole batch BEFORE creating any of it: the
 		// escalation guard has to see every name that is about to be granted, and
 		// a partially applied batch would leave the client holding some of them.
-		resolved := make([]*Permission, 0, len(permissionUUIDs))
+		resolved := make([]*shared.APIPermissionRef, 0, len(permissionUUIDs))
 		granting := make([]shared.PermissionRef, 0, len(permissionUUIDs))
 		for _, permissionUUID := range permissionUUIDs {
 			// Get permission
-			permission, err := s.permissionRepo.FindByUUID(txCtx, permissionUUID)
+			permission, err := s.permissions.PermissionInTenant(txCtx, permissionUUID, tenantID)
 			if err != nil {
 				return err
 			}
 			if permission == nil {
-				return apperror.NewNotFoundWithReason("permission not found: " + permissionUUID.String())
-			}
-			if permission.TenantID != tenantID {
 				return apperror.NewNotFoundWithReason("permission not found: " + permissionUUID.String())
 			}
 			// The permission must belong to the API being attached.
@@ -380,14 +374,11 @@ func (s *clientService) RemoveClientAPIPermission(ctx context.Context, tenantID 
 		}
 
 		// Get permission
-		permission, err := s.permissionRepo.FindByUUID(txCtx, permissionUUID)
+		permission, err := s.permissions.PermissionInTenant(txCtx, permissionUUID, tenantID)
 		if err != nil {
 			return err
 		}
 		if permission == nil {
-			return apperror.NewNotFound("permission")
-		}
-		if permission.TenantID != tenantID {
 			return apperror.NewNotFound("permission")
 		}
 		if permission.APIID != ClientAPI.APIID {

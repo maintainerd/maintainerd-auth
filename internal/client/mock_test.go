@@ -335,62 +335,38 @@ func (m *mockBaseRepo[T]) Paginate(_ context.Context, c map[string]any, page, li
 	return nil, nil
 }
 
-type mockAPIRepo struct {
-	mockBaseRepo[API]
+// mockAPIReader fakes iam.APIService's APIIDInTenant over the rows findByUUIDFn
+// returns, with the owner's rule that another tenant's API is a miss.
+type mockAPIReader struct {
 	findByUUIDFn func(any, ...string) (*API, error)
 }
 
-func (m *mockAPIRepo) FindByUUID(_ context.Context, id any, p ...string) (*API, error) {
-	if m.findByUUIDFn != nil {
-		return m.findByUUIDFn(id, p...)
+func (m *mockAPIReader) APIIDInTenant(_ context.Context, id uuid.UUID, tenantID int64) (int64, error) {
+	if m.findByUUIDFn == nil {
+		return 0, nil
 	}
-	return nil, nil
-}
-func (m *mockAPIRepo) FindByUUIDs(_ context.Context, uuids []string, p ...string) ([]API, error) {
-	results := make([]API, 0, len(uuids))
-	for _, id := range uuids {
-		uid, err := uuid.Parse(id)
-		if err != nil {
-			uid = uuid.Nil
-		}
-		a, err := m.FindByUUID(context.Background(), uid, p...)
-		if err != nil {
-			return nil, err
-		}
-		if a != nil {
-			results = append(results, *a)
-		}
+	a, err := m.findByUUIDFn(id)
+	if err != nil || a == nil || a.TenantID != tenantID {
+		return 0, err
 	}
-	return results, nil
+	return a.APIID, nil
 }
 
-type mockPermissionRepo struct {
-	mockBaseRepo[Permission]
+// mockPermissionReader fakes iam.PermissionService's PermissionInTenant the
+// same way.
+type mockPermissionReader struct {
 	findByUUIDFn func(any, ...string) (*Permission, error)
 }
 
-func (m *mockPermissionRepo) FindByUUID(_ context.Context, id any, p ...string) (*Permission, error) {
-	if m.findByUUIDFn != nil {
-		return m.findByUUIDFn(id, p...)
+func (m *mockPermissionReader) PermissionInTenant(_ context.Context, id uuid.UUID, tenantID int64) (*shared.APIPermissionRef, error) {
+	if m.findByUUIDFn == nil {
+		return nil, nil
 	}
-	return nil, nil
-}
-func (m *mockPermissionRepo) FindByUUIDs(_ context.Context, uuids []string, p ...string) ([]Permission, error) {
-	results := make([]Permission, 0, len(uuids))
-	for _, id := range uuids {
-		uid, err := uuid.Parse(id)
-		if err != nil {
-			uid = uuid.Nil
-		}
-		p, err := m.FindByUUID(context.Background(), uid, p...)
-		if err != nil {
-			return nil, err
-		}
-		if p != nil {
-			results = append(results, *p)
-		}
+	p, err := m.findByUUIDFn(id)
+	if err != nil || p == nil || p.TenantID != tenantID {
+		return nil, err
 	}
-	return results, nil
+	return &shared.APIPermissionRef{PermissionID: p.PermissionID, APIID: p.APIID, Name: p.Name}, nil
 }
 
 type mockIdentityProviderRepo struct {
@@ -778,16 +754,20 @@ func (m *mockClientRoleRepo) ListRoles(_ context.Context, clientID int64) ([]Cli
 	return nil, nil
 }
 
-type mockRoleRepo struct {
-	mockBaseRepo[Role]
+// mockRoleReader fakes iam.RoleService's RoleIDInTenant the same way.
+type mockRoleReader struct {
 	findByUUIDFn func(any, ...string) (*Role, error)
 }
 
-func (m *mockRoleRepo) FindByUUID(_ context.Context, id any, p ...string) (*Role, error) {
-	if m.findByUUIDFn != nil {
-		return m.findByUUIDFn(id, p...)
+func (m *mockRoleReader) RoleIDInTenant(_ context.Context, id uuid.UUID, tenantID int64) (int64, error) {
+	if m.findByUUIDFn == nil {
+		return 0, nil
 	}
-	return nil, nil
+	r, err := m.findByUUIDFn(id)
+	if err != nil || r == nil || r.TenantID != tenantID {
+		return 0, err
+	}
+	return r.RoleID, nil
 }
 
 // mockGrantAuthorityRepo stands in for the escalation guard's two queries.
@@ -840,8 +820,8 @@ func withGrantAuthority(svc ClientService, repo GrantAuthorityRepository) Client
 // operations are driven through the supplied sqlmock.
 func buildConnSvc(gormDB *gorm.DB, clientRepo *mockClientRepo, idpRepo *mockIdentityProviderRepo, userRepo *mockActorReader) ClientService {
 	return newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, idpRepo,
-		&mockPermissionRepo{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleRepo{},
-		&mockAPIRepo{}, userRepo, nil, nil)
+		&mockPermissionReader{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleReader{},
+		&mockAPIReader{}, userRepo, nil, nil)
 }
 
 // namedRefs turns the names a test says the actor holds into rows with ID 0.

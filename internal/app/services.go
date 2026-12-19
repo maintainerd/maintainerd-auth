@@ -300,16 +300,11 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	// oauth reads a session's auth facts and ends sessions on logout through
 	// authn, which owns user_sessions (ADR-0005).
 	sessionRecords := authn.NewSessionRecordService(r.userSessionRepo)
-	iamClientRepo := newIAMClientRepo(db)
-	iamTenantRepo := newIAMTenantRepo(db)
 	// client and iam read the acting user through the user domain (ADR-0005).
 	actors := user.NewActorService(r.userRepo)
-	// The client domain's read projections need no adapter: the base
-	// repository satisfies each port (ADR-0005).
-	clientAPIRepo := database.NewBaseRepository[client.API](db, "api_uuid", "api_id")
-	clientPermissionRepo := database.NewBaseRepository[client.Permission](db, "permission_uuid", "permission_id")
+	// The client domain's identity-provider projection needs no adapter: the
+	// base repository satisfies the port (ADR-0005).
 	clientIDPRepo := database.NewBaseRepository[client.IdentityProvider](db, "identity_provider_uuid", "identity_provider_id")
-	clientRoleRepo := database.NewBaseRepository[client.Role](db, "role_uuid", "role_id")
 	userRoleRepo := newUserRoleRepo(db)
 	userClientRepo := newUserClientRepo(db)
 	idpTenantRepo := newIDPTenantRepo(db)
@@ -326,12 +321,67 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	authzInvalidator := iam.NewDBAuthorizationTokenInvalidator(db, appCache, appCache)
 	tenantUOW := tenant.NewGormUnitOfWork(db, r.tenantRepo, r.tenantMemberRepo, tenantCascadeModels())
 
-	// Built first: the client domain owns the API-audience rule every token
-	// path (oauth, idp federation, workload identity) applies.
+	// The client domain checks the APIs, permissions and roles it links to
+	// through iam, which reads the role's tenant through the tenant domain
+	// (ADR-0005), so these are built before it.
+	tenantSvc, err := tenant.NewTenantService(tenant.TenantServiceDeps{
+		TenantRepo:       r.tenantRepo,
+		UOW:              tenantUOW,
+		Events:           eventSvc,
+		Seeder:           tenantSeederAdapter{db: db},
+		CacheInvalidator: appCache,
+		Audit:            auditRecorder,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("init services: %w", err)
+	}
+	roleSvc, err := iam.NewRoleService(iam.RoleServiceDeps{
+		DB:                 db,
+		RoleRepo:           r.roleRepo,
+		PermissionRepo:     r.permissionRepo,
+		RolePermissionRepo: r.rolePermissionRepo,
+		// Role→policy attachment (IAM-008).
+		PolicyRepo:       r.policyRepo,
+		RolePolicyRepo:   r.rolePolicyRepo,
+		Actors:           actors,
+		Tenants:          tenantSvc,
+		AuthEvents:       authEventSvc,
+		EventService:     eventSvc,
+		AuthzInvalidator: authzInvalidator,
+		Audit:            auditRecorder,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("init services: %w", err)
+	}
+	apiSvc, err := iam.NewAPIService(iam.APIServiceDeps{
+		DB:               db,
+		APIRepo:          r.apiRepo,
+		ServiceRepo:      r.serviceRepo,
+		EventService:     eventSvc,
+		AuthzInvalidator: authzInvalidator,
+		Audit:            auditRecorder,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("init services: %w", err)
+	}
+	permissionSvc, err := iam.NewPermissionService(iam.PermissionServiceDeps{
+		DB:               db,
+		PermissionRepo:   r.permissionRepo,
+		APIRepo:          r.apiRepo,
+		RoleRepo:         r.roleRepo,
+		EventService:     eventSvc,
+		AuthzInvalidator: authzInvalidator,
+		Audit:            auditRecorder,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("init services: %w", err)
+	}
+	// Built before every token path: the client domain owns the API-audience
+	// rule oauth, idp federation and workload identity apply.
 	clientSvc, err := client.NewClientService(client.ClientServiceDeps{
 		DB: db, ClientRepo: r.clientRepo, ClientURIRepo: r.clientURIRepo, IdpRepo: clientIDPRepo,
-		PermissionRepo: clientPermissionRepo, ClientPermissionRepo: r.clientPermissionRepo, ClientAPIRepo: r.clientAPIRepo,
-		ClientRoleRepo: r.clientRoleRepo, RoleRepo: clientRoleRepo, APIRepo: clientAPIRepo, Actors: actors,
+		Permissions: permissionSvc, ClientPermissionRepo: r.clientPermissionRepo, ClientAPIRepo: r.clientAPIRepo,
+		ClientRoleRepo: r.clientRoleRepo, Roles: roleSvc, APIs: apiSvc, Actors: actors,
 		AuthEvents: authEventSvc, EventService: eventSvc,
 		// Connection changes are authorization changes: reachability is
 		// resolved through client_identity_providers, so a disabled or removed
@@ -371,17 +421,6 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	})
 	if err != nil {
 		return nil, err
-	}
-	tenantSvc, err := tenant.NewTenantService(tenant.TenantServiceDeps{
-		TenantRepo:       r.tenantRepo,
-		UOW:              tenantUOW,
-		Events:           eventSvc,
-		Seeder:           tenantSeederAdapter{db: db},
-		CacheInvalidator: appCache,
-		Audit:            auditRecorder,
-	})
-	if err != nil {
-		return nil, fmt.Errorf("init services: %w", err)
 	}
 	// The public surface's host-to-tenant resolver, injected into every authn
 	// service that resolves a public client (ARC-003).
@@ -457,24 +496,6 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	federationSvc.SetIdentityLinkStore(identityLinkStoreAdapter{sessions: oauth.NewOAuthBrokerSessionRepository(db)})
 	federationSvc.SetTokenAudienceResolver(idpTokenAudienceResolver{AudienceRule: oauth.AudienceRule{Audiences: clientSvc}, UserAudiencePermissions: clientSvc})
 
-	roleSvc, err := iam.NewRoleService(iam.RoleServiceDeps{
-		DB:                 db,
-		RoleRepo:           r.roleRepo,
-		PermissionRepo:     r.permissionRepo,
-		RolePermissionRepo: r.rolePermissionRepo,
-		// Role→policy attachment (IAM-008).
-		PolicyRepo:       r.policyRepo,
-		RolePolicyRepo:   r.rolePolicyRepo,
-		Actors:           actors,
-		TenantRepo:       iamTenantRepo,
-		AuthEvents:       authEventSvc,
-		EventService:     eventSvc,
-		AuthzInvalidator: authzInvalidator,
-		Audit:            auditRecorder,
-	})
-	if err != nil {
-		return nil, fmt.Errorf("init services: %w", err)
-	}
 	registrationFlowService, err := idp.NewRegistrationFlowService(idp.RegistrationFlowServiceDeps{
 		DB:                       db,
 		RegistrationFlowRepo:     r.registrationFlowRepo,
@@ -575,30 +596,6 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		// service→policy attachment (IAM-002).
 		Actors:           actors,
 		AuthEvents:       authEventSvc,
-		EventService:     eventSvc,
-		AuthzInvalidator: authzInvalidator,
-		Audit:            auditRecorder,
-	})
-	if err != nil {
-		return nil, fmt.Errorf("init services: %w", err)
-	}
-	apiSvc, err := iam.NewAPIService(iam.APIServiceDeps{
-		DB:               db,
-		APIRepo:          r.apiRepo,
-		ServiceRepo:      r.serviceRepo,
-		EventService:     eventSvc,
-		AuthzInvalidator: authzInvalidator,
-		Audit:            auditRecorder,
-	})
-	if err != nil {
-		return nil, fmt.Errorf("init services: %w", err)
-	}
-	permissionSvc, err := iam.NewPermissionService(iam.PermissionServiceDeps{
-		DB:               db,
-		PermissionRepo:   r.permissionRepo,
-		APIRepo:          r.apiRepo,
-		RoleRepo:         r.roleRepo,
-		ClientRepo:       iamClientRepo,
 		EventService:     eventSvc,
 		AuthzInvalidator: authzInvalidator,
 		Audit:            auditRecorder,

@@ -679,28 +679,16 @@ func (m *mockActorReader) FindActor(_ context.Context, id uuid.UUID) (*shared.Ac
 	return nil, nil
 }
 
-type mockTenantRepo struct {
-	mockBaseRepo[Tenant]
-	findByUUIDFn func(any, ...string) (*Tenant, error)
+// mockTenantIDs serves TenantIDReader.
+type mockTenantIDs struct {
+	idByUUIDFn func(uuid.UUID) (int64, error)
 }
 
-func (m *mockTenantRepo) FindByUUID(_ context.Context, id any, p ...string) (*Tenant, error) {
-	if m.findByUUIDFn != nil {
-		return m.findByUUIDFn(id, p...)
+func (m *mockTenantIDs) TenantIDByUUID(_ context.Context, id uuid.UUID) (int64, error) {
+	if m.idByUUIDFn != nil {
+		return m.idByUUIDFn(id)
 	}
-	return nil, nil
-}
-
-type mockClientRepo struct {
-	mockBaseRepo[Client]
-	findByUUIDFn func(any, ...string) (*Client, error)
-}
-
-func (m *mockClientRepo) FindByUUID(_ context.Context, id any, p ...string) (*Client, error) {
-	if m.findByUUIDFn != nil {
-		return m.findByUUIDFn(id, p...)
-	}
-	return nil, nil
+	return 0, nil
 }
 
 type failingAuthorizationTokenInvalidator struct{}
@@ -1152,4 +1140,16 @@ func (m *mockServiceService) CountByStatus(context.Context, int64, string) (int6
 
 func (m *mockRoleRepo) CountByStatus(_ context.Context, tenantID int64, status string) (int64, error) {
 	return m.countByStatusFn(tenantID, status)
+}
+
+func (m *mockRoleService) RoleIDInTenant(context.Context, uuid.UUID, int64) (int64, error) {
+	return 0, nil
+}
+
+func (m *mockAPIService) APIIDInTenant(context.Context, uuid.UUID, int64) (int64, error) {
+	return 0, nil
+}
+
+func (m *mockPermissionService) PermissionInTenant(context.Context, uuid.UUID, int64) (*shared.APIPermissionRef, error) {
+	return nil, nil
 }

@@ -287,12 +287,12 @@ type clientService struct {
 	clientURIRepo              ClientURIRepository
 	clientIdentityProviderRepo ClientIdentityProviderRepository
 	idpRepo                    IdentityProviderRepository
-	permissionRepo             PermissionRepository
+	permissions                PermissionReader
 	clientPermissionRepo       ClientPermissionRepository
 	clientAPIRepo              ClientAPIRepository
 	clientRoleRepo             ClientRoleRepository
-	apiRepo                    APIRepository
-	roleRepo                   RoleRepository
+	apis                       APIReader
+	roles                      RoleReader
 	actors                     ActorReader
 	// grantAuthorityRepo backs assertClientGrantWithinActorAuthority. A client's
 	// roles and API permissions become an M2M access token's permissions, so
@@ -326,12 +326,12 @@ type ClientServiceDeps struct {
 	ClientRepo           ClientRepository
 	ClientURIRepo        ClientURIRepository
 	IdpRepo              IdentityProviderRepository
-	PermissionRepo       PermissionRepository
+	Permissions          PermissionReader
 	ClientPermissionRepo ClientPermissionRepository
 	ClientAPIRepo        ClientAPIRepository
 	ClientRoleRepo       ClientRoleRepository
-	RoleRepo             RoleRepository
-	APIRepo              APIRepository
+	Roles                RoleReader
+	APIs                 APIReader
 	Actors               ActorReader
 	AuthEvents           authevent.AuthEventService
 	EventService         event.EventService
@@ -353,12 +353,12 @@ func NewClientService(d ClientServiceDeps) (ClientService, error) {
 		clientIdentityProviderRepo: NewClientIdentityProviderRepository(d.DB),
 		grantAuthorityRepo:         NewGrantAuthorityRepository(d.DB),
 		idpRepo:                    d.IdpRepo,
-		permissionRepo:             d.PermissionRepo,
+		permissions:                d.Permissions,
 		clientPermissionRepo:       d.ClientPermissionRepo,
 		clientAPIRepo:              d.ClientAPIRepo,
 		clientRoleRepo:             d.ClientRoleRepo,
-		roleRepo:                   d.RoleRepo,
-		apiRepo:                    d.APIRepo,
+		roles:                      d.Roles,
+		apis:                       d.APIs,
 		actors:                     d.Actors,
 		cacheInvalidator:           d.CacheInvalidator,
 		authEventService:           authevent.OrNoop(d.AuthEvents),

@@ -24,8 +24,8 @@ func (s *clientService) AssignClientRole(ctx context.Context, ClientUUID uuid.UU
 		return nil, apperror.NewNotFound("client")
 	}
 
-	role, err := s.roleRepo.FindByUUID(ctx, roleUUID)
-	if err != nil || role == nil || role.TenantID != tenantID {
+	roleID, err := s.roles.RoleIDInTenant(ctx, roleUUID, tenantID)
+	if err != nil || roleID == 0 {
 		return nil, apperror.NewNotFound("role")
 	}
 
@@ -34,7 +34,7 @@ func (s *clientService) AssignClientRole(ctx context.Context, ClientUUID uuid.UU
 	if s.grantAuthorityRepo == nil {
 		return nil, apperror.NewInternal("could not resolve the permissions this role grants", nil)
 	}
-	conferred, err := s.grantAuthorityRepo.RolePermissions(ctx, role.RoleID)
+	conferred, err := s.grantAuthorityRepo.RolePermissions(ctx, roleID)
 	if err != nil {
 		// Fail CLOSED: an unreadable role must not be treated as an empty one.
 		return nil, apperror.NewInternal("could not resolve the permissions this role grants", err)
@@ -43,7 +43,7 @@ func (s *clientService) AssignClientRole(ctx context.Context, ClientUUID uuid.UU
 		return nil, err
 	}
 
-	assigned, err := s.clientRoleRepo.AssignRole(ctx, client.ClientID, role.RoleID, &actorID)
+	assigned, err := s.clientRoleRepo.AssignRole(ctx, client.ClientID, roleID, &actorID)
 	if err != nil {
 		return nil, err
 	}
@@ -63,12 +63,12 @@ func (s *clientService) RemoveClientRole(ctx context.Context, ClientUUID uuid.UU
 
 	// The tenant check was missing entirely here: a role UUID from another tenant
 	// reached RemoveRole, and the differing response revealed that it exists.
-	role, err := s.roleRepo.FindByUUID(ctx, roleUUID)
-	if err != nil || role == nil || role.TenantID != tenantID {
+	roleID, err := s.roles.RoleIDInTenant(ctx, roleUUID, tenantID)
+	if err != nil || roleID == 0 {
 		return apperror.NewNotFound("role")
 	}
 
-	if err := s.clientRoleRepo.RemoveRole(ctx, client.ClientID, role.RoleID); err != nil {
+	if err := s.clientRoleRepo.RemoveRole(ctx, client.ClientID, roleID); err != nil {
 		return err
 	}
 	s.record(ctx, tenantID, "remove_role", "client", ClientUUID, auditlog.Change{After: map[string]any{"role_id": roleUUID.String()}})

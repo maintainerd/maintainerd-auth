@@ -163,20 +163,20 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | Area | 🔴 Critical | 🟠 High | 🟡 Medium | ⚪ Low | Open total | ✅ Done | 🔁 Merged dupes |
 |---|---|---|---|---|---|---|---|
 | [01-tok-cross-domain](01-tok-cross-domain/README.md) | 0 | 6 | 8 | 3 | 17 | 17/17 | 5 |
-| [02-oauth-oidc-flows](02-oauth-oidc-flows/README.md) | 2 | 7 | 15 | 10 | 34 | 33/34 | 6 |
+| [02-oauth-oidc-flows](02-oauth-oidc-flows/README.md) | 2 | 8 | 15 | 10 | 35 | 34/35 | 6 |
 | [03-authn-mfa-sessions](03-authn-mfa-sessions/README.md) | 1 | 5 | 12 | 3 | 21 | 21/21 | 1 |
 | [04-tenancy-clients-setup](04-tenancy-clients-setup/README.md) | 0 | 5 | 13 | 10 | 28 | 26/28 | 0 |
 | [05-iam-pdp-grpc-federation](05-iam-pdp-grpc-federation/README.md) | 1 | 9 | 18 | 7 | 35 | 33/35 | 0 |
 | [06-idp-users-privacy](06-idp-users-privacy/README.md) | 1 | 5 | 16 | 7 | 29 | 29/29 | 8 |
 | [07-platform-infra](07-platform-infra/README.md) | 0 | 3 | 19 | 16 | 38 | 36/38 | 2 |
 | [08-ecosystem-sdk-integration](08-ecosystem-sdk-integration/README.md) | 0 | 7 | 20 | 8 | 35 | 23/35 | 5 |
-| [09-data-models-performance](09-data-models-performance/README.md) | 1 | 9 | 8 | 6 | 24 | 20/24 | 0 |
+| [09-data-models-performance](09-data-models-performance/README.md) | 1 | 10 | 9 | 6 | 26 | 22/26 | 0 |
 | [10-architecture-consistency](10-architecture-consistency/README.md) | 0 | 7 | 11 | 4 | 22 | 3/22 | 0 |
 | [11-testing](11-testing/README.md) | 10 | 8 | 10 | 2 | 30 | 23/30 | 0 |
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 5 | 7 | 7/7 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 12 | 7 | 22 | 22/22 | 0 |
 | [14-frontend](14-frontend/README.md) | 0 | 7 | 47 | 21 | 75 | 61/75 | 0 |
-| **Total** | **16** | **81** | **211** | **109** | **417** | **354/417** | **27** |
+| **Total** | **16** | **83** | **212** | **109** | **420** | **357/420** | **27** |
 
 ### All tickets (most severe first)
 
@@ -224,6 +224,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [DAT-008](09-data-models-performance/DAT-008-cleanup-runner-never-batches-and-never-purges-soft-delete-tables.md) | 09-data-models-performance | 🟠 High | Performance | The ephemeral-row cleanup never batches (GORM drops `LIMIT` on Postgres DELETE), and for soft-delete models it only sets `deleted_at` — `oauth_authorize_requests` grows by one row per `/authorize` forever | Confirmed |
 | ✅ Done | [DAT-009](09-data-models-performance/DAT-009-cached-user-context-survives-privilege-and-account-changes.md) | 09-data-models-performance | 🟠 High | Security | The Redis user-context cache (10 min) is not invalidated on ownership transfer, API/service deletion, erasure or contact changes; one tenant's client edit flushes every tenant; and the event write gate can stay stale forever | Confirmed |
 | 🟨 Partial | [DAT-022](09-data-models-performance/DAT-022-refresh-token-table-keeps-every-rotated-token-for-seven-days.md) | 09-data-models-performance | 🟠 High | Performance | The refresh-token table keeps every rotated token for 7 days, so at 10M users it holds hundreds of millions of rows | Confirmed |
+| ✅ Done | [DAT-025](09-data-models-performance/DAT-025-auth-event-list-counts-every-event-of-the-tenant.md) | 09-data-models-performance | 🟠 High | Performance | The admin auth-event list counts every event of the tenant on each call: seconds at 5M events | Confirmed |
 | ✅ Done | [ECO-002](08-ecosystem-sdk-integration/ECO-002-global-issuer-and-discovery-cannot-express-tenant-login-host.md) | 08-ecosystem-sdk-integration | 🟠 High | Design change | One global issuer and discovery document for all tenants, so a non-system tenant's app fails with `invalid_request: unknown client_id` unless the developer hand-builds a tenant host | Confirmed |
 | ✅ Done | [ECO-003](08-ecosystem-sdk-integration/ECO-003-sdk-verifiers-do-not-require-issuer-audience-or-exp.md) | 08-ecosystem-sdk-integration | 🟠 High | Security | SDK token verifiers treat `iss`, `aud` (and in JS, `exp`) as optional, and the README examples omit them, so any token the deployment ever signed passes | Confirmed |
 | ✅ Done | [ECO-004](08-ecosystem-sdk-integration/ECO-004-sdk-private-key-jwt-omits-client-id.md) | 08-ecosystem-sdk-integration | 🟠 High | Bug | Both SDKs' `private_key_jwt` credentials omit `client_id`, so auth refuses every token request they make | Confirmed |
@@ -260,6 +261,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [OAU-010](02-oauth-oidc-flows/OAU-010-par-request-uri-consumed-before-login.md) | 02-oauth-oidc-flows | 🟠 High | Bug | A PAR request_uri is consumed by the first unauthenticated /authorize call, so PAR fails whenever the user still has to log in | Confirmed |
 | ✅ Done | [OAU-011](02-oauth-oidc-flows/OAU-011-refresh-grant-drops-authorized-audience.md) | 02-oauth-oidc-flows | 🟠 High | Bug | The refresh grant drops the audience authorized at /authorize, so refreshed access tokens are addressed to the client instead of the API | Confirmed |
 | 🔁 Duplicate | [OAU-012](02-oauth-oidc-flows/OAU-012-grpc-introspect-always-inactive.md) | 02-oauth-oidc-flows | 🟠 High | Bug | gRPC OAuthIntrospectionService.Introspect reports every token as inactive (→ TOK-007) | Confirmed |
+| ✅ Done | [OAU-041](02-oauth-oidc-flows/OAU-041-refresh-grant-deadlocks-the-connection-pool-under-load.md) | 02-oauth-oidc-flows | 🟠 High | Bug | The refresh grant reads through a second pool connection inside its own transaction, so as many concurrent refreshes as the pool has connections wedge the server | Confirmed |
 | 🔁 Duplicate | [PLT-001](07-platform-infra/PLT-001-pre-auth-ip-restriction-keyed-on-request-host-not-authenticated-tenant.md) | 07-platform-infra | 🟠 High | Security | Pre-auth tenant IP allowlist is enforced for the tenant named by the request host/Origin, not the tenant being authenticated, so it is bypassable (→ TEN-001) | Confirmed |
 | ✅ Done | [PLT-002](07-platform-infra/PLT-002-gitleaks-config-disables-all-detection-rules.md) | 07-platform-infra | 🟠 High | Security | Repository `.gitleaks.toml` replaces the default ruleset with zero rules, so the CI and pre-commit leak scans can never fail | Confirmed |
 | ✅ Done | [PLT-003](07-platform-infra/PLT-003-sms-send-cost-controls-are-inert.md) | 07-platform-infra | 🟠 High | Security | SMS send cost/abuse controls are inert: the per-phone send throttle is never recorded and the daily SMS budget reads a non-existent tenant 0 | Confirmed |
@@ -321,6 +323,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [DAT-015](09-data-models-performance/DAT-015-foreign-keys-without-supporting-indexes.md) | 09-data-models-performance | 🟡 Medium | Performance | ~85 foreign-key columns (40 operational + 45 audit) have no index whose leading column is that FK, so every cascade or SET NULL from tenants, clients or users scans the child table | Confirmed |
 | ✅ Done | [DAT-023](09-data-models-performance/DAT-023-every-login-rewrites-the-users-row-through-all-its-indexes.md) | 09-data-models-performance | 🟡 Medium | Performance | Every login rewrites the users row through all of its indexes, because last_login_at is indexed | Confirmed |
 | 🟨 Partial | [DAT-024](09-data-models-performance/DAT-024-admin-user-search-and-paging-scan-the-whole-tenant.md) | 09-data-models-performance | 🟡 Medium | Performance | Admin user search and paging scan the whole tenant: a six-column OR of LIKE '%…%' over a join, and an exact COUNT on every page | Confirmed |
+| ✅ Done | [DAT-026](09-data-models-performance/DAT-026-user-list-first-page-walks-other-tenants-users.md) | 09-data-models-performance | 🟡 Medium | Performance | The user list's first page is not kept inside the tenant: its count and its page walk the other tenants' users, about 1.1 s at 1.1M users | Confirmed |
 | 🟨 Partial | [ECO-007](08-ecosystem-sdk-integration/ECO-007-consoles-log-out-to-nonexistent-identity-route.md) | 08-ecosystem-sdk-integration | 🟡 Medium | Bug | Core and Secret consoles build their identity URLs by hand and get them wrong: logout goes to a route that does not exist, and the Secret console's documented config points `/authorize` at the API host | Confirmed |
 | 🟨 Partial | [ECO-008](08-ecosystem-sdk-integration/ECO-008-sdk-claim-contract-drift-tenant-and-permissions.md) | 08-ecosystem-sdk-integration | 🟡 Medium | Bug | The SDKs read claims auth never mints (`tenant`, `tenant_slug`, `permissions_by_service`) and ignore the `permissions` claim auth does mint, so tenant and permission checks silently misbehave | Confirmed |
 | ✅ Done | [ECO-009](08-ecosystem-sdk-integration/ECO-009-sdk-and-core-accept-id-and-logout-jwts-as-access-jwts.md) | 08-ecosystem-sdk-integration | 🟡 Medium | Security | SDK and core verifiers cannot tell an access token from an ID token or back-channel logout token, so a leaked ID token works as an API bearer | Confirmed |

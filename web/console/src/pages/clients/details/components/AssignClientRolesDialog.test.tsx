@@ -134,6 +134,15 @@ describe("AssignClientRolesDialog", () => {
     expect(showSuccessMock).toHaveBeenCalledWith("2 roles assigned successfully")
   })
 
+  it("sends one request per role when Assign is double-clicked in flight (UIX-226)", async () => {
+    addRoleMutateAsync.mockImplementation(() => new Promise(() => {}))
+    setRoles([makeRole()])
+    renderWithProviders(<AssignClientRolesDialog {...baseProps} />)
+    await u().click(screen.getByRole("checkbox"))
+    await u().dblClick(screen.getByRole("button", { name: /assign roles/i }))
+    expect(addRoleMutateAsync).toHaveBeenCalledTimes(1)
+  })
+
   it("shows an error when assigning rejects", async () => {
     const err = new Error("fail")
     addRoleMutateAsync.mockRejectedValueOnce(err)

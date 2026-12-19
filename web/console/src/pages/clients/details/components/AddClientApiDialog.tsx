@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react"
+import { useState, useEffect, useId } from "react"
 import { Trans, useTranslation } from "react-i18next"
 import { Search, Plus } from "lucide-react"
 import {
@@ -26,6 +26,7 @@ import {
 import { useApis } from "@/hooks/useApis"
 import { usePermissions } from "@/hooks/usePermissions"
 import { useAddClientApis, useAddClientApiPermissions } from "@/hooks/useClients"
+import { useSubmitOnce } from "@/hooks/useSubmitOnce"
 import { useToast } from "@/hooks/useToast"
 import type { Api } from "@/services/api/api/types"
 
@@ -97,7 +98,10 @@ export function AddClientApiDialog({ open, onOpenChange, clientId }: AddClientAp
     }
   }
 
-  const handleSubmit = async () => {
+  // A second click while the request is in flight is ignored (UIX-226).
+  const apiLabelId = useId()
+
+  const handleSubmit = useSubmitOnce(async () => {
     if (!selectedApi) {
       showError(t("clients.addApi.selectApiError"))
       return
@@ -132,7 +136,7 @@ export function AddClientApiDialog({ open, onOpenChange, clientId }: AddClientAp
     } catch (error) {
       showError(error)
     }
-  }
+  })
 
   const isLoading = addClientApisMutation.isPending || addClientApiPermissionsMutation.isPending
 
@@ -155,7 +159,7 @@ export function AddClientApiDialog({ open, onOpenChange, clientId }: AddClientAp
         <div className="space-y-6 py-4">
           {/* API Selection */}
           <div className="space-y-2">
-            <Label>
+            <Label id={apiLabelId}>
               <Trans i18nKey="clients.addApi.selectApiLabel" components={{ req: <span className="text-destructive" /> }} />
             </Label>
             <Popover open={apiSearchOpen} onOpenChange={setApiSearchOpen}>
@@ -163,6 +167,7 @@ export function AddClientApiDialog({ open, onOpenChange, clientId }: AddClientAp
                 <Button
                   variant="outline"
                   role="combobox"
+                  aria-labelledby={apiLabelId}
                   aria-expanded={apiSearchOpen}
                   className="w-full justify-between"
                   disabled={isLoading}

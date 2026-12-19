@@ -17,6 +17,7 @@ import { PROVIDER_LABELS } from "@/components/provider-config"
 import { SelectableOptionRow } from "@/components/inputs"
 import { useAddClientIdentityProvider } from "@/hooks/useClients"
 import { useIdentityProviders } from "@/hooks/useIdentityProviders"
+import { useSubmitOnce } from "@/hooks/useSubmitOnce"
 import { useToast } from "@/hooks/useToast"
 import type { IdentityProvider } from "@/services/api/identity-providers/types"
 
@@ -97,7 +98,8 @@ export function ConnectProviderDialog({
     return parts.join(" · ")
   }
 
-  const handleSubmit = async () => {
+  // A second click while the request is in flight is ignored (UIX-226).
+  const handleSubmit = useSubmitOnce(async () => {
     if (selectedProviderIds.length === 0) {
       showError(t("clients.connectProvider.selectAtLeastOne"))
       return
@@ -122,7 +124,7 @@ export function ConnectProviderDialog({
     } catch (error) {
       showError(error)
     }
-  }
+  })
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>

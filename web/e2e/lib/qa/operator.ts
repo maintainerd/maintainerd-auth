@@ -228,7 +228,7 @@ export class Operator {
   private identityClient = ''
   private async identityClientId(): Promise<string> {
     if (!this.identityClient) {
-      const clients = await this.api<Page<{ identifier: string; name: string }>>('GET', '/api/v1/clients?page=1&limit=50')
+      const clients = await this.api<Page<{ identifier: string; name: string }>>('GET', '/api/v1/clients?page=1&limit=50&name=auth-identity')
       this.identityClient = clients.rows.find((c) => c.name === 'auth-identity')!.identifier
     }
     return this.identityClient

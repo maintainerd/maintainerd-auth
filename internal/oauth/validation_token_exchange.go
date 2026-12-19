@@ -52,7 +52,7 @@ func (r *OAuthTokenExchangeRequestDTO) Validate() error {
 			),
 		),
 		validation.Field(&r.Scope,
-			validation.Length(0, 1024).Error("scope must not exceed 1024 characters"),
+			validation.RuneLength(0, 1024).Error("scope must not exceed 1024 characters"),
 		),
 	)
 }

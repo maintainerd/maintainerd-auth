@@ -25,11 +25,11 @@ func (r *RegisterRequestDTO) Validate() error {
 			// Optional when an email is given: the server derives it from the
 			// email (valid.UsernameFromEmail), so no form has to invent one (AUN-023).
 			validation.Required.When(r.Email == nil || *r.Email == "").Error("Username is required"),
-			validation.Length(0, 255).Error("Username must not exceed 255 characters"),
+			validation.RuneLength(0, 255).Error("Username must not exceed 255 characters"),
 			validation.By(valid.UsernameCharset),
 		),
 		validation.Field(&r.Fullname,
-			validation.Length(0, 255).Error("Fullname must not exceed 255 characters"),
+			validation.RuneLength(0, 255).Error("Fullname must not exceed 255 characters"),
 		),
 		validation.Field(&r.Email,
 			validation.When(r.Email != nil,
@@ -57,7 +57,7 @@ func (r *RegisterRequestDTO) Validate() error {
 		),
 		validation.Field(&r.Password,
 			validation.Required.Error("Password is required"),
-			validation.Length(8, 128).Error("Password must be between 8 and 128 characters"),
+			validation.RuneLength(8, 128).Error("Password must be between 8 and 128 characters"),
 		),
 	)
 }
@@ -108,13 +108,13 @@ func (q *RegisterQueryDTO) Validate() error {
 
 	return validation.ValidateStruct(q,
 		validation.Field(&q.ClientID,
-			validation.Length(0, 255).Error("Client ID must not exceed 255 characters"),
+			validation.RuneLength(0, 255).Error("Client ID must not exceed 255 characters"),
 		),
 		validation.Field(&q.TenantID,
-			validation.Length(0, 255).Error("Tenant ID must not exceed 255 characters"),
+			validation.RuneLength(0, 255).Error("Tenant ID must not exceed 255 characters"),
 		),
 		validation.Field(&q.RegistrationFlow,
-			validation.Length(0, 255).Error("Registration flow identifier must not exceed 255 characters"),
+			validation.RuneLength(0, 255).Error("Registration flow identifier must not exceed 255 characters"),
 		),
 	)
 }
@@ -129,22 +129,22 @@ func (q *RegisterInviteQueryDTO) Validate() error {
 
 	return validation.ValidateStruct(q,
 		validation.Field(&q.ClientID,
-			validation.Length(0, 255).Error("Client ID must not exceed 255 characters"),
+			validation.RuneLength(0, 255).Error("Client ID must not exceed 255 characters"),
 		),
 		validation.Field(&q.TenantID,
-			validation.Length(0, 255).Error("Tenant ID must not exceed 255 characters"),
+			validation.RuneLength(0, 255).Error("Tenant ID must not exceed 255 characters"),
 		),
 		validation.Field(&q.InviteToken,
 			validation.Required.Error("Invite token is required"),
-			validation.Length(1, 500).Error("Invite token must not exceed 500 characters"),
+			validation.RuneLength(1, 500).Error("Invite token must not exceed 500 characters"),
 		),
 		validation.Field(&q.Expires,
 			validation.Required.Error("Expires parameter is required"),
-			validation.Length(1, 50).Error("Expires parameter must not exceed 50 characters"),
+			validation.RuneLength(1, 50).Error("Expires parameter must not exceed 50 characters"),
 		),
 		validation.Field(&q.Sig,
 			validation.Required.Error("Signature is required"),
-			validation.Length(1, 500).Error("Signature must not exceed 500 characters"),
+			validation.RuneLength(1, 500).Error("Signature must not exceed 500 characters"),
 		),
 	)
 }

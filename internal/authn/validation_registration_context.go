@@ -15,7 +15,7 @@ func (q RegistrationContextQueryDTO) Validate() error {
 	return validation.ValidateStruct(&q,
 		validation.Field(&q.RegistrationFlow,
 			validation.When(q.RegistrationFlow != "",
-				validation.Length(1, 100).Error("registration_flow must be between 1 and 100 characters"),
+				validation.RuneLength(1, 100).Error("registration_flow must be between 1 and 100 characters"),
 				validation.Match(registrationContextFlowPattern).Error("registration_flow must be a valid flow name"),
 			),
 		),

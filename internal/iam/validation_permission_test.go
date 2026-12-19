@@ -1,6 +1,7 @@
 package iam
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -165,4 +166,19 @@ func TestReservedPermissionName(t *testing.T) {
 			assert.Equal(t, tc.want, ReservedPermissionName(tc.in))
 		})
 	}
+}
+
+// IAM-040: limits count characters, so 200 multi-byte runes fit and 201 do not.
+func TestValidationLimitsCountRunes(t *testing.T) {
+	d := PermissionCreateRequestDTO{
+		Name:        "perm:read",
+		Description: strings.Repeat("é", 200),
+		Status:      shared.StatusActive,
+		APIUUID:     uuid.New().String(),
+	}
+	assert.NoError(t, d.Validate())
+	d.Description = strings.Repeat("é", 201)
+	err := d.Validate()
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "Description must be at most 200 characters")
 }

@@ -5,7 +5,8 @@ import { renderWithProviders } from "@/test/utils"
 import { RoleHeader } from "./RoleHeader"
 import type { Role } from "@/services/api/roles/types"
 
-const { navigateMock, deleteMutateAsync, showSuccessMock, showErrorMock } = vi.hoisted(() => ({
+const { navigateMock, deleteMutateAsync, updateStatusMutateAsync, showSuccessMock, showErrorMock } = vi.hoisted(() => ({
+  updateStatusMutateAsync: vi.fn(),
   navigateMock: vi.fn(),
   deleteMutateAsync: vi.fn(),
   showSuccessMock: vi.fn(),
@@ -22,7 +23,7 @@ vi.mock("react-router-dom", async (importOriginal: () => Promise<typeof import("
 
 vi.mock("@/hooks/useRoles", () => ({
   useDeleteRole: () => ({ mutateAsync: deleteMutateAsync, isPending: false }),
-  useUpdateRoleStatus: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useUpdateRoleStatus: () => ({ mutateAsync: updateStatusMutateAsync, isPending: false }),
 }))
 
 vi.mock("@/hooks/useToast", () => ({
@@ -121,5 +122,15 @@ describe("RoleHeader", () => {
     renderWithProviders(<RoleHeader role={makeRole({ status: "inactive" })} roleId="r1" />)
     await u().click(screen.getByRole("button", { name: /open actions/i }))
     expect(await screen.findByText("Activate Role")).toBeInTheDocument()
+  })
+
+  it("confirms a status change and toasts the localized status", async () => {
+    updateStatusMutateAsync.mockResolvedValueOnce(undefined)
+    renderWithProviders(<RoleHeader role={makeRole({ status: "inactive" })} roleId="r1" />)
+    await u().click(screen.getByRole("button", { name: /open actions/i }))
+    await u().click(await screen.findByText("Activate Role"))
+    const dialog = await screen.findByRole("dialog")
+    await u().click(within(dialog).getByRole("button", { name: "Activate" }))
+    await waitFor(() => expect(showSuccessMock).toHaveBeenCalledWith("Role status updated to Active"))
   })
 })

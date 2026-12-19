@@ -1,12 +1,22 @@
 import { describe, it, expect, vi, beforeEach } from "vitest"
-import { screen } from "@testing-library/react"
+import { screen, waitFor } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
 
 import { renderWithProviders } from "@/test/utils"
 import { TenantHeader } from "./TenantHeader"
 import type { TenantEntity } from "@/services/api/tenants/types"
 
+const { updateStatusMutateAsync, showSuccessMock } = vi.hoisted(() => ({
+  updateStatusMutateAsync: vi.fn(),
+  showSuccessMock: vi.fn(),
+}))
+
+vi.mock("@/hooks/useToast", () => ({
+  useToast: () => ({ showSuccess: showSuccessMock, showError: vi.fn() }),
+}))
+
 vi.mock("@/hooks/useTenants", () => ({
-  useUpdateTenantStatus: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useUpdateTenantStatus: () => ({ mutateAsync: updateStatusMutateAsync, isPending: false }),
   useDeleteTenant: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }))
 
@@ -42,5 +52,15 @@ describe("TenantHeader", () => {
     expect(screen.queryByRole("button", { name: "Open actions" })).not.toBeInTheDocument()
     // Display name and description stay editable.
     expect(screen.getByRole("button", { name: /Edit/ })).toBeInTheDocument()
+  })
+
+  it("confirms a status change and toasts the localized status", async () => {
+    updateStatusMutateAsync.mockResolvedValueOnce(undefined)
+    const u = userEvent.setup({ pointerEventsCheck: 0 })
+    renderWithProviders(<TenantHeader tenant={tenant} tenantId="t-1" />)
+    await u.click(screen.getByRole("button", { name: "Open actions" }))
+    await u.click(await screen.findByRole("menuitem", { name: /Suspend/ }))
+    await u.click(await screen.findByRole("button", { name: /Suspend/ }))
+    await waitFor(() => expect(showSuccessMock).toHaveBeenCalledWith("Tenant status updated to Suspended"))
   })
 })

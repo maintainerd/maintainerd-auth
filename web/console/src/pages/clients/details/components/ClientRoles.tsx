@@ -8,6 +8,7 @@ import { InformationCard } from "@/components/card"
 import { EmptyState, StatusBadge } from "@/components/details"
 import { DataTablePagination, RowActions, usePaginationTable, type RowActionItem } from "@/components/data-table"
 import { useClientRoles, useRemoveClientRole } from "@/hooks/useClients"
+import { useCan } from "@/hooks/useAccess"
 import { useToast } from "@/hooks/useToast"
 import type { Role } from "@/services/api/roles/types"
 import { type PaginationState } from "@tanstack/react-table"
@@ -28,6 +29,9 @@ export function ClientRoles({ clientId }: ClientRolesProps) {
 
   const { showSuccess, showError } = useToast()
   const removeRoleMutation = useRemoveClientRole(clientId)
+  // Only what the caller's role can do is offered; the server refuses the rest (UIX-233).
+  const canAssign = useCan("client:role:create")
+  const canRemove = useCan("client:role:delete")
 
   const { data, isLoading, isError } = useClientRoles(clientId)
 
@@ -60,19 +64,23 @@ export function ClientRoles({ clientId }: ClientRolesProps) {
       icon: Eye,
       onSelect: () => navigate(`/roles/${role.role_id}`),
     },
-    {
-      key: "remove",
-      label: t("clients.roles.removeLabel"),
-      icon: Trash2,
-      destructive: true,
-      separatorBefore: true,
-      onSelect: () => removeRole(role),
-      confirm: {
-        title: t("clients.roles.removeTitle"),
-        description: t("clients.roles.removeDescription"),
-        confirmText: t("common.actions.remove"),
-      },
-    },
+    ...(canRemove
+      ? [
+          {
+            key: "remove",
+            label: t("clients.roles.removeLabel"),
+            icon: Trash2,
+            destructive: true,
+            separatorBefore: true,
+            onSelect: () => removeRole(role),
+            confirm: {
+              title: t("clients.roles.removeTitle"),
+              description: t("clients.roles.removeDescription"),
+              confirmText: t("common.actions.remove"),
+            },
+          } satisfies RowActionItem,
+        ]
+      : []),
   ]
 
   const existingRoleIds = clientRoles.map(role => role.role_id)
@@ -84,10 +92,12 @@ export function ClientRoles({ clientId }: ClientRolesProps) {
         description={t("clients.roles.description")}
         icon={Shield}
         action={
-          <Button size="sm" className="gap-2" onClick={() => setAssignDialogOpen(true)}>
-            <Plus className="h-4 w-4" />
-            {t("clients.roles.assign")}
-          </Button>
+          canAssign ? (
+            <Button size="sm" className="gap-2" onClick={() => setAssignDialogOpen(true)}>
+              <Plus className="h-4 w-4" />
+              {t("clients.roles.assign")}
+            </Button>
+          ) : undefined
         }
       >
         <div className="space-y-4">

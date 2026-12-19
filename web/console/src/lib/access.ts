@@ -33,6 +33,29 @@ function crud(base: string, resource: string, extra: AccessRule = {}): Rule[] {
 /** Delete and erasure have no route of their own (DELETE /users/{id}, erasure request). */
 export const USER_DELETE: readonly string[] = ["user:delete"]
 
+/**
+ * Write actions on a role or client that have no route of their own (menus, header
+ * buttons and tab buttons check them with useCan, UIX-233). Tests grant them to a full admin.
+ */
+const ROLE_CLIENT_ACTIONS: readonly string[] = [
+  "role:update",
+  "role:delete",
+  "role:permission:create",
+  "role:permission:delete",
+  "client:update",
+  "client:delete",
+  "client:secret:rotate",
+  "client:api:create",
+  "client:api:delete",
+  "client:api:permission:create",
+  "client:api:permission:delete",
+  "client:role:create",
+  "client:role:delete",
+  "client:identity_provider:create",
+  "client:identity_provider:update",
+  "client:identity_provider:delete",
+]
+
 // First match wins, so specific patterns come before their base.
 const RULES: Rule[] = [
   ...crud("/tenants", "tenant", { rootOnly: true }),
@@ -72,7 +95,7 @@ const RULES: Rule[] = [
 
 /** Every permission the table checks (tests grant these to a full admin). */
 export const ACCESS_PERMISSIONS: readonly string[] = [
-  ...new Set([...RULES.flatMap(([, rule]) => rule.any ?? []), ...USER_DELETE]),
+  ...new Set([...RULES.flatMap(([, rule]) => rule.any ?? []), ...USER_DELETE, ...ROLE_CLIENT_ACTIONS]),
 ]
 
 export function accessRuleFor(pathname: string): AccessRule | undefined {

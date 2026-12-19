@@ -88,4 +88,10 @@ describe("RolePermissionsTab", () => {
     fireEvent.click(screen.getByText("Add Permission"))
     await waitFor(() => expect(screen.getByTestId("add-permissions-dialog")).toBeInTheDocument())
   })
+
+  it("hides Add Permission and the row menu from a role:read admin (UIX-233)", () => {
+    renderWithProviders(<RolePermissionsTab roleId="r1" />, { session: { permissions: ["role:read"] } })
+    expect(screen.queryByText("Add Permission")).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /open menu/i })).not.toBeInTheDocument()
+  })
 })

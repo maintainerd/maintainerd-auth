@@ -7,6 +7,7 @@ import { InformationCard } from "@/components/card"
 import { EmptyState, StatusBadge } from "@/components/details"
 import { DataTablePagination, usePaginationTable, RowActions, type RowActionItem } from "@/components/data-table"
 import { useUsers, useRemoveUserRole } from "@/hooks/useUsers"
+import { useCan } from "@/hooks/useAccess"
 import { useToast } from "@/hooks/useToast"
 import { AssignUsersToRoleDialog } from "./AssignUsersToRoleDialog"
 import type { User } from "@/services/api/users/types"
@@ -20,6 +21,8 @@ export function RoleUsers({ roleId }: RoleUsersProps) {
   const { t } = useTranslation()
   const { showSuccess, showError } = useToast()
   const removeRoleMutation = useRemoveUserRole()
+  // Assigning and removing a role is a user update on the server (UIX-233).
+  const canManage = useCan("user:update")
 
   const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 10 })
   const [isAddOpen, setIsAddOpen] = useState(false)
@@ -56,10 +59,12 @@ export function RoleUsers({ roleId }: RoleUsersProps) {
         description={t("roles.usersTab.description")}
         icon={Users}
         action={
-          <Button onClick={() => setIsAddOpen(true)} size="sm">
-            <Plus className="h-4 w-4 mr-2" />
-            {t("roles.usersTab.add")}
-          </Button>
+          canManage ? (
+            <Button onClick={() => setIsAddOpen(true)} size="sm">
+              <Plus className="h-4 w-4 mr-2" />
+              {t("roles.usersTab.add")}
+            </Button>
+          ) : undefined
         }
       >
         <div className="space-y-4">
@@ -78,7 +83,7 @@ export function RoleUsers({ roleId }: RoleUsersProps) {
           )}
 
           {data && data.rows.length > 0 && data.rows.map((user: User) => {
-            const actions: RowActionItem[] = [
+            const actions: RowActionItem[] = !canManage ? [] : [
               {
                 key: "remove",
                 label: t("roles.usersTab.remove"),

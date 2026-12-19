@@ -154,4 +154,11 @@ describe("ClientActions", () => {
     expect(screen.queryByText("Deactivate Client")).not.toBeInTheDocument()
     expect(screen.queryByText("Delete Client")).not.toBeInTheDocument()
   })
+
+  it("offers View Details only to a client:read admin (UIX-233)", async () => {
+    renderWithProviders(<ClientActions client={makeClient({ status: "active" })} />, { session: { permissions: ["client:read"] } })
+    await u().click(screen.getByRole("button", { name: /open menu/i }))
+    expect(await screen.findAllByRole("menuitem")).toHaveLength(1)
+    expect(screen.getByRole("menuitem", { name: /view details/i })).toBeInTheDocument()
+  })
 })

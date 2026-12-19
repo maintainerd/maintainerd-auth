@@ -164,4 +164,13 @@ describe("ClientRoles", () => {
 
     await waitFor(() => expect(showErrorMock).toHaveBeenCalledWith(err))
   })
+
+  it("hides Assign Role and the remove action from a client:read admin (UIX-233)", async () => {
+    useClientRolesMock.mockReturnValue({ data: [makeRole()], isLoading: false, isError: false })
+    renderWithProviders(<ClientRoles clientId="c1" />, { session: { permissions: ["client:read"] } })
+    expect(screen.queryByRole("button", { name: /assign role/i })).not.toBeInTheDocument()
+    await user().click(getMenuButton())
+    expect(await screen.findByRole("menuitem", { name: /view details/i })).toBeInTheDocument()
+    expect(screen.queryByRole("menuitem", { name: /remove/i })).not.toBeInTheDocument()
+  })
 })

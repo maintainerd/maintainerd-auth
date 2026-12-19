@@ -9,6 +9,7 @@ import { EmptyState } from "@/components/details"
 import { DataTablePagination, usePaginationTable, RowActions, type RowActionItem } from "@/components/data-table"
 import { AddRolePermissionsDialog } from "./AddRolePermissionsDialog"
 import { useRolePermissions, useRemoveRolePermission } from "@/hooks/useRoles"
+import { useCan } from "@/hooks/useAccess"
 import { useToast } from "@/hooks/useToast"
 import { type PaginationState } from "@tanstack/react-table"
 
@@ -28,6 +29,9 @@ export function RolePermissionsTab({ roleId }: RolePermissionsTabProps) {
   })
   const removePermissionMutation = useRemoveRolePermission()
   const { showSuccess, showError } = useToast()
+  // Only what the caller's role can do is offered; the server refuses the rest (UIX-233).
+  const canAdd = useCan("role:permission:create")
+  const canRemove = useCan("role:permission:delete")
 
   const table = usePaginationTable({
     pagination,
@@ -53,10 +57,12 @@ export function RolePermissionsTab({ roleId }: RolePermissionsTabProps) {
         description={t("roles.permissionsTab.description")}
         icon={Key}
         action={
-          <Button onClick={() => setIsAddOpen(true)} size="sm">
-            <Plus className="h-4 w-4 mr-2" />
-            {t("roles.permissionsTab.add")}
-          </Button>
+          canAdd ? (
+            <Button onClick={() => setIsAddOpen(true)} size="sm">
+              <Plus className="h-4 w-4 mr-2" />
+              {t("roles.permissionsTab.add")}
+            </Button>
+          ) : undefined
         }
       >
         <div className="space-y-4">
@@ -77,7 +83,7 @@ export function RolePermissionsTab({ roleId }: RolePermissionsTabProps) {
           {data && data.rows.length > 0 && (
             <div className="space-y-3">
               {data.rows.map((permission) => {
-                const actions: RowActionItem[] = [
+                const actions: RowActionItem[] = !canRemove ? [] : [
                   {
                     key: "remove",
                     label: t("roles.permissionsTab.remove"),

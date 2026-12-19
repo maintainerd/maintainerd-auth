@@ -7,6 +7,7 @@ import { InformationCard } from "@/components/card"
 import { EmptyState, StatusBadge } from "@/components/details"
 import { RowActions, type RowActionItem } from "@/components/data-table"
 import { useClientApis, useRemoveClientApi, useRemoveClientApiPermission } from "@/hooks/useClients"
+import { useCan } from "@/hooks/useAccess"
 import { useToast } from "@/hooks/useToast"
 import { AddClientApiDialog } from "./AddClientApiDialog"
 import { AddClientApiPermissionsDialog } from "./AddClientApiPermissionsDialog"
@@ -36,6 +37,11 @@ export function ClientApis({ clientId }: ClientApisProps) {
   const removeApiMutation = useRemoveClientApi()
   const removePermissionMutation = useRemoveClientApiPermission()
   const { showSuccess, showError } = useToast()
+  // Only what the caller's role can do is offered; the server refuses the rest (UIX-233).
+  const canAddApi = useCan("client:api:create")
+  const canRemoveApi = useCan("client:api:delete")
+  const canAddPermission = useCan("client:api:permission:create")
+  const canRemovePermission = useCan("client:api:permission:delete")
 
   const toggleApiExpanded = (apiId: string) => {
     const newExpanded = new Set(expandedApis)
@@ -79,10 +85,12 @@ export function ClientApis({ clientId }: ClientApisProps) {
         description={t("clients.apis.description")}
         icon={Server}
         action={
-          <Button size="sm" onClick={() => setAddApiDialogOpen(true)}>
-            <Plus className="mr-2 h-4 w-4" />
-            {t("clients.apis.addApi")}
-          </Button>
+          canAddApi ? (
+            <Button size="sm" onClick={() => setAddApiDialogOpen(true)}>
+              <Plus className="mr-2 h-4 w-4" />
+              {t("clients.apis.addApi")}
+            </Button>
+          ) : undefined
         }
       >
         <div className="space-y-4">
@@ -105,7 +113,7 @@ export function ClientApis({ clientId }: ClientApisProps) {
               {data.apis.map((item) => {
                 const isExpanded = expandedApis.has(item.api.api_id)
                 const permissions = item.permissions || []
-                const apiActions: RowActionItem[] = [
+                const apiActions: RowActionItem[] = ([
                   {
                     key: "add-permission",
                     label: t("clients.apis.addPermission"),
@@ -131,7 +139,9 @@ export function ClientApis({ clientId }: ClientApisProps) {
                       itemName: item.api.display_name,
                     },
                   },
-                ]
+                ] as RowActionItem[]).filter(({ key }) =>
+                  key === "add-permission" ? canAddPermission : key === "remove-api" ? canRemoveApi : true,
+                )
 
                 return (
                   <div data-md-listing-item key={item.client_api_id} className="rounded-lg border p-4">
@@ -178,6 +188,7 @@ export function ClientApis({ clientId }: ClientApisProps) {
                             <h4 className="text-sm font-semibold">{t("clients.apis.permissionsHeading")}</h4>
                             <p className="text-sm text-muted-foreground">{t("clients.apis.permissionsDescription")}</p>
                           </div>
+                          {canAddPermission && (
                           <Button
                             size="sm"
                             variant="outline"
@@ -192,6 +203,7 @@ export function ClientApis({ clientId }: ClientApisProps) {
                             <Plus className="size-4" />
                             {t("clients.apis.addPermission")}
                           </Button>
+                          )}
                         </div>
 
                         {permissions.length === 0 ? (
@@ -203,7 +215,7 @@ export function ClientApis({ clientId }: ClientApisProps) {
                         ) : (
                           <div className="space-y-2">
                             {permissions.map((permission) => {
-                              const permissionActions: RowActionItem[] = [
+                              const permissionActions: RowActionItem[] = !canRemovePermission ? [] : [
                                 {
                                   key: "remove-permission",
                                   label: t("clients.apis.removePermission"),

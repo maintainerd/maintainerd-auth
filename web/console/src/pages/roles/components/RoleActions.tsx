@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next"
 import { Eye, Edit, Trash2, Play, Pause } from "lucide-react"
 import { RowActions, type RowActionItem } from "@/components/data-table"
 import { useDeleteRole, useUpdateRoleStatus } from "@/hooks/useRoles"
+import { useCan } from "@/hooks/useAccess"
 import { useToast } from "@/hooks/useToast"
 import type { Role, RoleStatus } from "@/services/api/roles/types"
 import { useStatusLabel } from "@/components/badges"
@@ -18,6 +19,9 @@ export function RoleActions({ role }: RoleActionsProps) {
   const statusLabel = useStatusLabel()
   const updateStatusMutation = useUpdateRoleStatus()
   const deleteRoleMutation = useDeleteRole()
+  // The menu offers only what the caller's role can do; the server refuses the rest (UIX-233).
+  const mayUpdate = useCan("role:update")
+  const mayDelete = useCan("role:delete")
 
   const changeStatus = async (status: RoleStatus) => {
     try {
@@ -31,9 +35,9 @@ export function RoleActions({ role }: RoleActionsProps) {
   // Availability mirrors the backend rules: system roles can't change status or
   // be deleted; the default (registration) role can't be deactivated or deleted.
   const isActive = role.status === "active"
-  const canActivate = !role.is_system && !isActive
-  const canDeactivate = !role.is_system && isActive && !role.is_default
-  const canDelete = !role.is_system && !role.is_default
+  const canActivate = mayUpdate && !role.is_system && !isActive
+  const canDeactivate = mayUpdate && !role.is_system && isActive && !role.is_default
+  const canDelete = mayDelete && !role.is_system && !role.is_default
 
   const items: RowActionItem[] = [
     {
@@ -42,12 +46,16 @@ export function RoleActions({ role }: RoleActionsProps) {
       icon: Eye,
       onSelect: () => navigate(`/roles/${role.role_id}`),
     },
-    {
-      key: "edit",
-      label: t("roles.actions.edit"),
-      icon: Edit,
-      onSelect: () => navigate(`/roles/${role.role_id}/edit`),
-    },
+    ...(mayUpdate
+      ? [
+          {
+            key: "edit",
+            label: t("roles.actions.edit"),
+            icon: Edit,
+            onSelect: () => navigate(`/roles/${role.role_id}/edit`),
+          } satisfies RowActionItem,
+        ]
+      : []),
     ...(canActivate
       ? [
           {

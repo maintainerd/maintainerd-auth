@@ -102,4 +102,11 @@ describe("RoleUsers", () => {
     expect(row).not.toHaveAttribute("tabindex")
     expect(await seriousA11yViolations(container)).toEqual([])
   })
+
+  it("hides Add Users and the row menu from a role:read admin (UIX-233)", () => {
+    setData({ data: { rows: [makeUser()], total: 1 } })
+    renderWithProviders(<RoleUsers roleId="r1" />, { session: { permissions: ["role:read", "user:read"] } })
+    expect(screen.queryByRole("button", { name: /add users/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /open menu/i })).not.toBeInTheDocument()
+  })
 })

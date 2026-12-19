@@ -133,4 +133,16 @@ describe("RoleHeader", () => {
     await u().click(within(dialog).getByRole("button", { name: "Activate" }))
     await waitFor(() => expect(showSuccessMock).toHaveBeenCalledWith("Role status updated to Active"))
   })
+
+  it("offers no Edit button or actions menu to a role:read admin (UIX-233)", () => {
+    renderWithProviders(<RoleHeader role={makeRole()} roleId="r1" />, { session: { permissions: ["role:read"] } })
+    expect(screen.queryByRole("button", { name: /edit/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /open actions/i })).not.toBeInTheDocument()
+  })
+
+  it("offers Edit but no actions menu with role:update alone for a default role (UIX-233)", () => {
+    renderWithProviders(<RoleHeader role={makeRole({ is_default: true })} roleId="r1" />, { session: { permissions: ["role:update"] } })
+    expect(screen.getByRole("button", { name: /edit/i })).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /open actions/i })).not.toBeInTheDocument()
+  })
 })

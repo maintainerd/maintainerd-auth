@@ -13,6 +13,7 @@ import {
 import { ConfirmationDialog, DeleteConfirmationDialog } from "@/components/dialog"
 import { DetailHeaderCard, StatusBadge, type DetailAttribute } from "@/components/details"
 import { useDeleteRole, useUpdateRoleStatus } from "@/hooks/useRoles"
+import { useCan } from "@/hooks/useAccess"
 import { useToast } from "@/hooks/useToast"
 import { formatDateTime } from "@/lib/format"
 import type { Role, RoleStatus } from "@/services/api/roles/types"
@@ -61,9 +62,12 @@ export function RoleHeader({ role, roleId }: RoleHeaderProps) {
   // PolicyHeader, and ServiceHeader — rather than offering an Edit button that
   // only ever opens a permanently disabled form.
   const isActive = role.status === "active"
-  const canActivate = !isActive
-  const canDeactivate = isActive && !role.is_default
-  const canDelete = !role.is_default
+  // Only what the caller's role can do is offered; the server refuses the rest (UIX-233).
+  const mayUpdate = useCan("role:update")
+  const mayDelete = useCan("role:delete")
+  const canActivate = mayUpdate && !isActive
+  const canDeactivate = mayUpdate && isActive && !role.is_default
+  const canDelete = mayDelete && !role.is_default
   const hasMenu = canActivate || canDeactivate || canDelete
 
   const attributes: DetailAttribute[] = [
@@ -102,19 +106,21 @@ export function RoleHeader({ role, roleId }: RoleHeaderProps) {
         actions={
           !role.is_system && (
             <>
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-9 gap-2"
-                onClick={() =>
-                  navigate(`/roles/${roleId}/edit`, {
-                    state: { from: `/roles/${roleId}`, backLabel: t("roles.details.backToRoleDetails") },
-                  })
-                }
-              >
-                <Edit className="size-4" />
-                {t("roles.header.edit")}
-              </Button>
+              {mayUpdate && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-9 gap-2"
+                  onClick={() =>
+                    navigate(`/roles/${roleId}/edit`, {
+                      state: { from: `/roles/${roleId}`, backLabel: t("roles.details.backToRoleDetails") },
+                    })
+                  }
+                >
+                  <Edit className="size-4" />
+                  {t("roles.header.edit")}
+                </Button>
+              )}
               {hasMenu && (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>

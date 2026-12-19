@@ -76,6 +76,9 @@ export function RowActions({
     }
   }
 
+  // A menu with nothing in it is not offered (UIX-233: the caller may hold none of the actions).
+  if (items.length === 0) return null
+
   return (
     <>
       <DropdownMenu>

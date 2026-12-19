@@ -5,6 +5,7 @@ import { Button, Alert, AlertDescription } from "@maintainerd/maintainerd-ui"
 import { InformationCard } from "@/components/card"
 import { formatDateTime } from "@/lib/format"
 import { ConfirmationDialog } from "@/components/dialog"
+import { useCan } from "@/hooks/useAccess"
 import { useToast } from "@/hooks/useToast"
 import { CopyableCode } from "@/components/inputs"
 import { authMethodRequiresSecret } from "@/lib/validations"
@@ -35,7 +36,7 @@ export function ClientCredentials({ client }: ClientCredentialsProps) {
     : client.client_type === "traditional" || client.client_type === "m2m"
   // Rotating a system client's secret breaks the console or hosted login UI, which
   // are configured with the seeded value — the backend refuses it outright.
-  const canRotate = shouldUseSecret && !client.is_system
+  const canRotate = useCan("client:secret:rotate") && shouldUseSecret && !client.is_system
   const credentialModel = shouldUseSecret ? t("clients.credentials.confidential") : t("clients.credentials.public")
 
   // ECO-002: one issuer serves every tenant, but each tenant logs in on its own

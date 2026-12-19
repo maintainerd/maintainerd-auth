@@ -234,6 +234,7 @@ test.describe('client status and delete', () => {
     const dialog = page.getByRole('dialog', { name: 'Delete Client' })
     await dialog.getByRole('textbox').focus()
     await page.keyboard.type(client.name)
+    await expect(dialog.getByRole('button', { name: 'Delete', exact: true })).toBeEnabled()
     await page.keyboard.press('Tab')
     await page.keyboard.press('Tab')
     await expect(dialog.getByRole('button', { name: 'Delete', exact: true })).toBeFocused()

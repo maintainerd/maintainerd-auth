@@ -358,7 +358,13 @@ func (r *userRepository) FindPaginated(ctx context.Context, filter UserRepositor
 	// → first_name/last_name) is populated on every listed user. The users.fullname
 	// column was removed; without this the derived name is always empty.
 	query = query.Preload("Profile", "is_default = ?", true)
+	query = r.scopeUsers(ctx, query, filter)
+	query = filterUsers(query, filter)
+	return pageUsers(ctx, query, filter)
+}
 
+// scopeUsers limits the list to the tenant's and client's users.
+func (r *userRepository) scopeUsers(ctx context.Context, query *gorm.DB, filter UserRepositoryGetFilter) *gorm.DB {
 	// Filter by user_identities fields (tenant, client). A user holds several
 	// identities (the system maintainerd identity plus each linked provider), so
 	// a JOIN would list them once per identity. A semi-join (IN subquery) keeps
@@ -394,7 +400,11 @@ func (r *userRepository) FindPaginated(ctx context.Context, filter UserRepositor
 		}
 		query = query.Where("users.user_id IN (?)", ids)
 	}
+	return query
+}
 
+// filterUsers applies the search, status, deleted and role filters.
+func filterUsers(query *gorm.DB, filter UserRepositoryGetFilter) *gorm.DB {
 	// Apply filters
 	if filter.Search != nil && *filter.Search != "" {
 		like := "%" + strings.ToLower(*filter.Search) + "%"
@@ -418,7 +428,11 @@ func (r *userRepository) FindPaginated(ctx context.Context, filter UserRepositor
 	if filter.RoleID != nil {
 		query = query.Joins("JOIN user_roles ON users.user_id = user_roles.user_id").Where("user_roles.role_id = ?", *filter.RoleID)
 	}
+	return query
+}
 
+// pageUsers counts (capped), orders and cuts one page: by offset, or after a keyset cursor.
+func pageUsers(ctx context.Context, query *gorm.DB, filter UserRepositoryGetFilter) (*PaginationResult[User], error) {
 	// The total stops counting at database.CountCap (DAT-024), so a 10M-user
 	// tenant is not counted on every keystroke.
 	total, estimate, err := database.CountCapped(ctx, query)
@@ -426,16 +440,6 @@ func (r *userRepository) FindPaginated(ctx context.Context, filter UserRepositor
 		return nil, err
 	}
 
-	// Newest first is the default and the only order a cursor can continue; the
-	// user_id tie-break makes it total, so no row repeats or is skipped.
-	sortBy, sortOrder := strings.ToLower(strings.TrimSpace(filter.SortBy)), strings.ToLower(strings.TrimSpace(filter.SortOrder))
-	keyset := sortBy == "" || (sortBy == "created_at" && sortOrder == "desc")
-	order := database.SanitizeOrderPrefixed("users.", filter.SortBy, filter.SortOrder, "users.created_at DESC")
-	if keyset {
-		order = "users.created_at DESC, users.user_id DESC"
-	} else {
-		order += ", users.user_id DESC"
-	}
 	page, limit := filter.Page, filter.Limit
 	if page < 1 {
 		page = 1
@@ -443,19 +447,12 @@ func (r *userRepository) FindPaginated(ctx context.Context, filter UserRepositor
 	if limit < 1 {
 		limit = pagination.DefaultPageSize
 	}
+	order, keyset := userOrder(filter)
 	query = query.Order(order)
-	switch {
-	case filter.Cursor != "":
-		if !keyset {
-			return nil, apperror.NewValidation("cursor cannot be combined with sort_by")
-		}
-		at, id, err := decodeUserCursor(filter.Cursor)
-		if err != nil {
-			return nil, err
-		}
-		query = query.Where("(users.created_at, users.user_id) < (?, ?)", at, id)
-	default:
+	if filter.Cursor == "" {
 		query = query.Offset((page - 1) * limit)
+	} else if query, err = afterUserCursor(query, filter.Cursor, keyset); err != nil {
+		return nil, err
 	}
 
 	// One extra row says whether another page follows.
@@ -506,6 +503,29 @@ func matchedUserIDs(deleted, withAccount bool) string {
 		branches = append(branches, "SELECT user_id FROM profiles WHERE is_default AND deleted_at IS NULL AND lower("+col+") LIKE ?")
 	}
 	return "users.user_id = ANY (ARRAY(" + strings.Join(branches, " UNION ") + "))"
+}
+
+// userOrder is the ORDER BY of the list and whether it is the default order
+// (newest first), the only one a cursor can continue. The user_id tie-break
+// makes every order total, so no row repeats or is skipped between pages.
+func userOrder(filter UserRepositoryGetFilter) (string, bool) {
+	sortBy, sortOrder := strings.ToLower(strings.TrimSpace(filter.SortBy)), strings.ToLower(strings.TrimSpace(filter.SortOrder))
+	if sortBy == "" || (sortBy == "created_at" && sortOrder == "desc") {
+		return "users.created_at DESC, users.user_id DESC", true
+	}
+	return database.SanitizeOrderPrefixed("users.", filter.SortBy, filter.SortOrder, "users.created_at DESC") + ", users.user_id DESC", false
+}
+
+// afterUserCursor keeps the rows that come after the cursor's row.
+func afterUserCursor(query *gorm.DB, cursor string, keyset bool) (*gorm.DB, error) {
+	if !keyset {
+		return query, apperror.NewValidation("cursor cannot be combined with sort_by")
+	}
+	at, id, err := decodeUserCursor(cursor)
+	if err != nil {
+		return query, err
+	}
+	return query.Where("(users.created_at, users.user_id) < (?, ?)", at, id), nil
 }
 
 // encodeUserCursor and decodeUserCursor carry the (created_at, user_id) of the

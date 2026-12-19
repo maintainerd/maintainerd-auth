@@ -88,6 +88,13 @@ func (s *userService) assignUserRoles(ctx context.Context, userUUID uuid.UUID, r
 				return apperror.NewNotFound("role")
 			}
 		}
+		// A deactivated role can no longer be assigned (IAM-035). Checked for the
+		// whole batch before anything is written.
+		for _, role := range roles {
+			if role.Status != shared.StatusActive {
+				return apperror.NewValidation("role \"" + role.Name + "\" is inactive and cannot be assigned")
+			}
+		}
 
 		if err := s.assertCanGrantRoles(txCtx, s.userRepo, actorUserUUID, tenantID, roles); err != nil {
 			return err

@@ -182,6 +182,22 @@ describe("ApiAddOrUpdateForm", () => {
     expect(navigateMock).not.toHaveBeenCalled()
   })
 
+  it("puts a duplicate identifier 409 on the Identifier field, not the Name (UIX-224)", async () => {
+    const err = new Error("identifier already exists")
+    createMutateAsync.mockRejectedValueOnce(err)
+    renderWithProviders(<ApiAddOrUpdateForm />)
+    await u().type(screen.getByLabelText(/^api name/i), "billing")
+    await u().type(screen.getByLabelText(/^display name/i), "Billing API")
+    await u().type(screen.getByLabelText(/^description/i), "Invoices and payments")
+    const [serviceSelect] = screen.getAllByRole("combobox")
+    await u().click(serviceSelect)
+    await u().click(await screen.findByRole("option", { name: "Billing Service" }))
+    await u().click(screen.getByRole("button", { name: /create api/i }))
+
+    expect(await screen.findByText("identifier already exists")).toBeInTheDocument()
+    expect(screen.getByLabelText(/^api name/i)).not.toHaveAttribute("aria-invalid", "true")
+  })
+
   // ── Unsaved-changes guard ────────────────────────────────────────────────
   it("cancel with a pristine form navigates immediately", async () => {
     renderWithProviders(<ApiAddOrUpdateForm />)

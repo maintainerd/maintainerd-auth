@@ -99,4 +99,9 @@ describe("ClientCredentials", () => {
     await u().click(within(dialog).getByRole("button", { name: "Rotate Secret" }))
     await waitFor(() => expect(showErrorMock).toHaveBeenCalledWith(err))
   })
+
+  it("hides Rotate Secret without client:secret:rotate (UIX-233)", () => {
+    renderWithProviders(<ClientCredentials client={makeClient({ client_type: "m2m" })} />, { session: { permissions: ["client:read"] } })
+    expect(screen.queryByRole("button", { name: /rotate secret/i })).not.toBeInTheDocument()
+  })
 })

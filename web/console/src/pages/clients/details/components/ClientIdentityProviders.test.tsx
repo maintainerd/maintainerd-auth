@@ -174,4 +174,14 @@ describe("ClientIdentityProviders", () => {
     expect(screen.getByRole("switch", { name: "Allow token exchange" })).toBeInTheDocument()
     expect(screen.getByRole("spinbutton", { name: "Display Order" })).toBeInTheDocument()
   })
+
+  it("hides Connect and keeps only View Provider for a client:read admin (UIX-233)", async () => {
+    renderWithProviders(
+      <ClientIdentityProviders client={makeClient({ connections: [makeConnection()] })} />,
+      { session: { permissions: ["client:read"] } },
+    )
+    expect(screen.queryByRole("button", { name: /connect provider|^connect/i })).not.toBeInTheDocument()
+    await u().click(screen.getByRole("button", { name: /open menu/i }))
+    expect(await screen.findAllByRole("menuitem")).toHaveLength(1)
+  })
 })

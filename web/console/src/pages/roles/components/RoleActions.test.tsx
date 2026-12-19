@@ -141,4 +141,19 @@ describe("RoleActions", () => {
     await u().click(screen.getByRole("button", { name: /open menu/i }))
     expect(screen.queryByText("Delete Role")).not.toBeInTheDocument()
   })
+
+  it("offers View Details only to a role:read admin (UIX-233)", async () => {
+    renderWithProviders(<RoleActions role={makeRole({ status: "active" })} />, { session: { permissions: ["role:read"] } })
+    await u().click(screen.getByRole("button", { name: /open menu/i }))
+    expect(await screen.findAllByRole("menuitem")).toHaveLength(1)
+    expect(screen.getByRole("menuitem", { name: /view details/i })).toBeInTheDocument()
+  })
+
+  it("offers Edit and status changes with role:update but not Delete (UIX-233)", async () => {
+    renderWithProviders(<RoleActions role={makeRole({ status: "active" })} />, { session: { permissions: ["role:read", "role:update"] } })
+    await u().click(screen.getByRole("button", { name: /open menu/i }))
+    expect(await screen.findByRole("menuitem", { name: /edit/i })).toBeInTheDocument()
+    expect(screen.getByRole("menuitem", { name: /deactivate/i })).toBeInTheDocument()
+    expect(screen.queryByRole("menuitem", { name: /delete/i })).not.toBeInTheDocument()
+  })
 })

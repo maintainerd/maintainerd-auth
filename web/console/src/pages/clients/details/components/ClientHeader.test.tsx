@@ -164,4 +164,10 @@ describe("ClientHeader", () => {
     )
     expect(screen.queryByRole("button", { name: /open actions/i })).not.toBeInTheDocument()
   })
+
+  it("offers no Edit button or actions menu to a client:read admin (UIX-233)", () => {
+    renderWithProviders(<ClientHeader client={makeClient()} clientId="c1" />, { session: { permissions: ["client:read"] } })
+    expect(screen.queryByRole("button", { name: /edit/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /open actions/i })).not.toBeInTheDocument()
+  })
 })

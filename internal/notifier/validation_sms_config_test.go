@@ -90,3 +90,47 @@ func TestSMSConfigUpdateRequestDTO_Validate(t *testing.T) {
 		require.Error(t, d.Validate())
 	})
 }
+
+// PLT-047: the API refuses what the form refuses.
+func TestSMSConfigUpdateRequestDTO_FromNumberAndLimit(t *testing.T) {
+	t.Run("a malformed from number is refused", func(t *testing.T) {
+		for _, bad := range []string{"abc", "12", "+", "++15551234567", "0123456789"} {
+			d := validSMSConfigUpdate()
+			d.FromNumber = bad
+			err := d.Validate()
+			require.Error(t, err, bad)
+			assert.Contains(t, err.Error(), "from_number", bad)
+		}
+	})
+	t.Run("phone numbers the form accepts pass", func(t *testing.T) {
+		for _, ok := range []string{"", "+15551234567", "15551234567", "555-123-4567"} {
+			d := validSMSConfigUpdate()
+			d.FromNumber = ok
+			assert.NoError(t, d.Validate(), ok)
+		}
+	})
+	t.Run("a negative daily limit is refused, zero and positive pass", func(t *testing.T) {
+		neg, zero, pos := -5, 0, 1000
+		d := validSMSConfigUpdate()
+		d.DailySendLimit = &neg
+		err := d.Validate()
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "daily_send_limit")
+		d.DailySendLimit = &zero
+		assert.NoError(t, d.Validate())
+		d.DailySendLimit = &pos
+		assert.NoError(t, d.Validate())
+		d.DailySendLimit = nil
+		assert.NoError(t, d.Validate())
+	})
+	t.Run("Trim cleans the typed values and leaves the token", func(t *testing.T) {
+		d := SMSConfigUpdateRequestDTO{Provider: " twilio ", AccountSID: " AC1 ", AuthToken: " tok ", FromNumber: " +15551234567 ", SenderID: " Me "}
+		d.Trim()
+		assert.Equal(t, "twilio", d.Provider)
+		assert.Equal(t, "AC1", d.AccountSID)
+		assert.Equal(t, " tok ", d.AuthToken)
+		assert.Equal(t, "+15551234567", d.FromNumber)
+		assert.Equal(t, "Me", d.SenderID)
+		assert.NoError(t, d.Validate())
+	})
+}

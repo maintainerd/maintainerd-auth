@@ -155,7 +155,14 @@ func (s *smsConfigService) Update(ctx context.Context, tenantID int64, provider,
 		config = &SMSConfig{TenantID: tenantID, Status: shared.StatusActive}
 	}
 
+	// A stored token belongs to the provider it was saved for. A switch to another
+	// provider has to bring that provider's own secret: carrying the old one over
+	// pairs a Twilio secret with Vonage, and clearing it silently leaves a config
+	// that cannot send (PLT-047). "log" (development) needs no secret.
 	previousProvider := config.Provider
+	if authToken == "" && previousProvider != "" && previousProvider != provider && provider != "log" && config.AuthTokenEncrypted != "" {
+		return nil, apperror.NewValidation("auth_token is required when the provider changes: the stored token belongs to " + previousProvider)
+	}
 	config.Provider = provider
 	config.AccountSID = accountSID
 	config.FromNumber = fromNumber
@@ -173,8 +180,7 @@ func (s *smsConfigService) Update(ctx context.Context, tenantID int64, provider,
 		}
 		config.AuthTokenEncrypted = enc
 	} else if previousProvider != "" && previousProvider != provider {
-		// Provider switched without a new secret: the stored token belongs to the
-		// previous provider, so clear it rather than silently carrying it over.
+		// Switched to a provider that takes no secret ("log"): drop the old one.
 		config.AuthTokenEncrypted = ""
 	}
 	if testMode != nil {

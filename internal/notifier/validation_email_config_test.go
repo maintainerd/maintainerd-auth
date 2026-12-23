@@ -153,3 +153,42 @@ func TestEmailConfigUpdateRequestDTO_Validate(t *testing.T) {
 		require.Error(t, d.Validate())
 	})
 }
+
+// PLT-047: the logo URL is rendered into mail as {{.LogoURL}}; only http(s) is stored.
+func TestEmailConfigUpdateRequestDTO_LogoURL(t *testing.T) {
+	logo := func(u string) error {
+		d := validEmailConfigUpdate()
+		d.LogoURL = u
+		return d.Validate()
+	}
+	for _, ok := range []string{"", "https://cdn.example.com/logo.png", "http://example.com/a.png"} {
+		assert.NoError(t, logo(ok), ok)
+	}
+	for _, bad := range []string{"javascript:alert(1)", "data:text/html;base64,AAAA", "ftp://example.com/logo.png", "//example.com/logo.png", "https://", "not a url"} {
+		err := logo(bad)
+		require.Error(t, err, bad)
+		assert.Contains(t, err.Error(), "logo_url", bad)
+	}
+	t.Run("the length counts characters", func(t *testing.T) {
+		assert.NoError(t, logo("https://example.com/"+strings.Repeat("é", 2048-len("https://example.com/"))))
+		require.Error(t, logo("https://example.com/"+strings.Repeat("a", 2049-len("https://example.com/"))))
+	})
+}
+
+func TestEmailConfigUpdateRequestDTO_Trim(t *testing.T) {
+	d := EmailConfigUpdateRequestDTO{
+		Provider: " smtp ", Host: "  smtp.qa.example  ", Username: " user ", Password: " keep spaces ",
+		FromAddress: "  noreply@qa.example ", FromName: " QA ", ReplyTo: " r@qa.example ", Encryption: " tls ", LogoURL: " https://x.example/l.png ",
+	}
+	d.Trim()
+	assert.Equal(t, "smtp", d.Provider)
+	assert.Equal(t, "smtp.qa.example", d.Host)
+	assert.Equal(t, "user", d.Username)
+	assert.Equal(t, " keep spaces ", d.Password, "a secret is stored as sent")
+	assert.Equal(t, "noreply@qa.example", d.FromAddress)
+	assert.Equal(t, "QA", d.FromName)
+	assert.Equal(t, "r@qa.example", d.ReplyTo)
+	assert.Equal(t, "tls", d.Encryption)
+	assert.Equal(t, "https://x.example/l.png", d.LogoURL)
+	assert.NoError(t, d.Validate())
+}

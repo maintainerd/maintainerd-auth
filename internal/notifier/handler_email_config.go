@@ -77,6 +77,7 @@ func (h *EmailConfigHandler) Update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	req.Trim()
 	if err := req.Validate(); err != nil {
 		resp.ValidationError(w, err)
 		return

@@ -3,6 +3,7 @@ package notifier
 import (
 	"context"
 	"errors"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"testing"
 
 	"github.com/google/uuid"
@@ -122,7 +123,7 @@ func TestSMSConfigService_Update(t *testing.T) {
 		assert.True(t, existing.TestMode)
 	})
 
-	t.Run("clears secret when provider changes without a new secret", func(t *testing.T) {
+	t.Run("refuses a provider change that carries no new secret", func(t *testing.T) {
 		existing := &SMSConfig{
 			SMSConfigUUID:      uuid.New(),
 			TenantID:           1,
@@ -130,16 +131,61 @@ func TestSMSConfigService_Update(t *testing.T) {
 			AuthTokenEncrypted: "old-twilio-token",
 			Status:             shared.StatusActive,
 		}
+		saved := false
+		svc := newSMSConfigSvc(&mockSMSConfigRepo{
+			findByTenantIDFn: func(_ int64) (*SMSConfig, error) { return existing, nil },
+			createOrUpdateFn: func(e *SMSConfig) (*SMSConfig, error) { saved = true; return e, nil },
+		})
+		_, err := svc.Update(context.Background(), 1,
+			"vonage", "key456", "", "+15559876543", "MySender", nil, nil, // blank token while switching providers
+		)
+		var vErr *apperror.ValidationError
+		require.ErrorAs(t, err, &vErr)
+		assert.Contains(t, err.Error(), "auth_token")
+		assert.False(t, saved)
+		// Nothing was changed: the stored config still pairs Twilio with its token.
+		assert.Equal(t, "twilio", existing.Provider)
+		assert.Equal(t, "old-twilio-token", existing.AuthTokenEncrypted)
+	})
+
+	t.Run("a provider change with its own secret is stored", func(t *testing.T) {
+		existing := &SMSConfig{SMSConfigUUID: uuid.New(), TenantID: 1, Provider: "twilio", AuthTokenEncrypted: "old", Status: shared.StatusActive}
 		svc := newSMSConfigSvc(&mockSMSConfigRepo{
 			findByTenantIDFn: func(_ int64) (*SMSConfig, error) { return existing, nil },
 			createOrUpdateFn: func(e *SMSConfig) (*SMSConfig, error) { return e, nil },
 		})
-		res, err := svc.Update(context.Background(), 1,
-			"vonage", "key456", "", "+15559876543", "MySender", nil, nil, // blank token while switching providers
-		)
+		res, err := svc.Update(context.Background(), 1, "vonage", "key456", "vonage-secret", "", "", nil, nil)
 		require.NoError(t, err)
 		assert.Equal(t, "vonage", res.Provider)
-		// The old Twilio token must not carry over to the new provider.
+		assert.NotEqual(t, "old", existing.AuthTokenEncrypted)
+	})
+
+	t.Run("a first config or an unchanged provider needs no new secret", func(t *testing.T) {
+		existing := &SMSConfig{SMSConfigUUID: uuid.New(), TenantID: 1, Provider: "twilio", AuthTokenEncrypted: "keep", Status: shared.StatusActive}
+		svc := newSMSConfigSvc(&mockSMSConfigRepo{
+			findByTenantIDFn: func(_ int64) (*SMSConfig, error) { return existing, nil },
+			createOrUpdateFn: func(e *SMSConfig) (*SMSConfig, error) { return e, nil },
+		})
+		_, err := svc.Update(context.Background(), 1, "twilio", "AC1", "", "+15551234567", "", nil, nil)
+		require.NoError(t, err)
+		assert.Equal(t, "keep", existing.AuthTokenEncrypted)
+
+		fresh := newSMSConfigSvc(&mockSMSConfigRepo{
+			findByTenantIDFn: func(_ int64) (*SMSConfig, error) { return nil, nil },
+			createOrUpdateFn: func(e *SMSConfig) (*SMSConfig, error) { return e, nil },
+		})
+		_, err = fresh.Update(context.Background(), 1, "vonage", "key", "", "", "", nil, nil)
+		require.NoError(t, err)
+	})
+
+	t.Run("switching to the log provider drops the old token", func(t *testing.T) {
+		existing := &SMSConfig{SMSConfigUUID: uuid.New(), TenantID: 1, Provider: "twilio", AuthTokenEncrypted: "old", Status: shared.StatusActive}
+		svc := newSMSConfigSvc(&mockSMSConfigRepo{
+			findByTenantIDFn: func(_ int64) (*SMSConfig, error) { return existing, nil },
+			createOrUpdateFn: func(e *SMSConfig) (*SMSConfig, error) { return e, nil },
+		})
+		_, err := svc.Update(context.Background(), 1, "log", "", "", "", "", nil, nil)
+		require.NoError(t, err)
 		assert.Empty(t, existing.AuthTokenEncrypted)
 	})
 

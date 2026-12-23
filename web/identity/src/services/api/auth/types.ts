@@ -92,7 +92,9 @@ export interface MFALoginVerifyRequest {
 export type LogoutResponse = ApiResponse
 
 export interface RegisterRequest {
-  username: string
+  // Optional: the server derives the username from the email (AUN-023). The
+  // sign-up form never sends one; an email is not a valid username.
+  username?: string
   email: string
   password: string
   // Sent only when the resolved registration context requires them. The server
@@ -126,7 +128,9 @@ export type RegisterResponse = ApiResponse<{
 
 // RegisterInviteRequest — body for POST /register/invite
 export interface RegisterInviteRequest {
-  username: string
+  // Optional: the invited email is the account's, and the server derives the
+  // username from it (AUN-023).
+  username?: string
   password: string
 }
 

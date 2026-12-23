@@ -192,6 +192,13 @@ func TestCreateAdminRequestDto_Validate(t *testing.T) {
 		require.Error(t, d.Validate())
 	})
 
+	// AUN-023 / UIX-259: the wizard sends the email and no username.
+	t.Run("username may be omitted", func(t *testing.T) {
+		d := valid
+		d.Username = ""
+		require.NoError(t, d.Validate())
+	})
+
 	t.Run("password too short", func(t *testing.T) {
 		d := valid
 		d.Password = "short"

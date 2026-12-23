@@ -180,7 +180,7 @@ func (h *RegisterHandler) RegisterInvitePublic(w http.ResponseWriter, r *http.Re
 	}
 
 	// Validate body payload
-	var req LoginRequestDTO
+	var req RegisterInviteRequestDTO
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		resp.BadRequestBody(w)
 		return

@@ -14,9 +14,12 @@ import (
 
 	"github.com/alicebob/miniredis/v2"
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/email"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/valid"
 	"github.com/maintainerd/maintainerd-auth/internal/secpolicy"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"github.com/redis/go-redis/v9"
@@ -441,22 +444,126 @@ func TestRegisterService_RegisterPublic(t *testing.T) {
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 
-	t.Run("duplicate email", func(t *testing.T) {
+	// AUN-027: an address that has an account is answered like a new sign-up
+	// (nothing created, the same verification-required answer) and its owner is
+	// mailed instead of the caller being told 409.
+	t.Run("existing email answers like a new sign-up and mails the owner", func(t *testing.T) {
+		gormDB, mock := newMockGormDB(t)
+		mock.ExpectBegin()
+		mock.ExpectCommit()
+		m := defaultRegPublicMocks()
+		m.user.findByEmailFn = func(_ string) (*User, error) {
+			return &User{UserID: 99, TenantID: 1, Email: "dup@test.com"}, nil
+		}
+		created := 0
+		m.user.createFn = func(u *User) (*User, error) { created++; return u, nil }
+
+		origDispatch := forgotPasswordDispatch
+		forgotPasswordDispatch = func(fn func()) { fn() }
+		origSend := email.SendEmail
+		var sentTo, subject string
+		email.SendEmail = func(_ context.Context, _ *email.Mailer, p email.SendEmailParams) error {
+			sentTo, subject = p.To, p.Subject
+			return nil
+		}
+		t.Cleanup(func() { forgotPasswordDispatch = origDispatch; email.SendEmail = origSend })
+
+		svc := NewRegistrationService(gormDB, m.client, nil, m.user, m.userRole, m.userToken,
+			m.userIdentity, m.role, m.invite, nil, nil, nil, jwt.Minter{})
+		addr := "dup@test.com"
+		resp, err := svc.RegisterPublic(context.Background(), "", "F", "vault-crimson-ledger-92", &addr, nil, &cid, nil, "")
+		require.NoError(t, err)
+		require.NotNil(t, resp)
+		assert.True(t, resp.EmailVerificationRequired)
+		assert.Empty(t, resp.AccessToken)
+		assert.Zero(t, created, "no account is created for an address that has one")
+		assert.Equal(t, "dup@test.com", sentTo)
+		assert.Equal(t, existingAccountSubject, subject)
+		assert.NoError(t, mock.ExpectationsWereMet())
+	})
+
+	t.Run("existing email still checks the password policy like a new one", func(t *testing.T) {
 		gormDB, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectRollback()
 		m := defaultRegPublicMocks()
-		m.user.findByEmailFn = func(_ string) (*User, error) {
-			return &User{UserID: 99}, nil
-		}
+		m.user.findByEmailFn = func(_ string) (*User, error) { return &User{UserID: 99, Email: "dup@test.com"}, nil }
 		svc := NewRegistrationService(gormDB, m.client, nil, m.user, m.userRole, m.userToken,
 			m.userIdentity, m.role, m.invite, nil, nil, nil, jwt.Minter{})
-		email := "dup@test.com"
-		resp, err := svc.RegisterPublic(context.Background(), "u", "F", "vault-crimson-ledger-92", &email, nil, &cid, nil, "")
+		addr := "dup@test.com"
+		resp, err := svc.RegisterPublic(context.Background(), "", "F", "short", &addr, nil, &cid, nil, "")
+		require.Error(t, err, "a weak password is refused for a known address exactly as for a new one")
+		assert.Nil(t, resp)
+		assert.NoError(t, mock.ExpectationsWereMet())
+	})
+
+	// AUN-023: the form sends no username; the server derives one from the email.
+	t.Run("username is derived from the email and made unique", func(t *testing.T) {
+		initTestJWTKeysService(t)
+		gormDB, mock := newMockGormDB(t)
+		mock.ExpectBegin()
+		mock.ExpectCommit()
+		m := defaultRegPublicMocks()
+		taken := map[string]bool{"alice": true}
+		m.user.findByUsernameFn = func(u string) (*User, error) {
+			if taken[u] {
+				return &User{UserID: 5}, nil
+			}
+			return nil, nil
+		}
+		var got string
+		m.user.createFn = func(u *User) (*User, error) { got = u.Username; u.UserID = 1; u.UserUUID = uuid.New(); return u, nil }
+		svc := NewRegistrationService(gormDB, m.client, nil, m.user, m.userRole, m.userToken,
+			m.userIdentity, m.role, m.invite, registrationPolicyRepo(`{"require_email_verification":false}`), nil, nil, jwt.Minter{})
+		addr := "Alice@e2e.test"
+		resp, err := svc.RegisterPublic(context.Background(), "", "", "vault-crimson-ledger-92", &addr, nil, &cid, nil, "")
+		require.NoError(t, err)
+		require.NotNil(t, resp)
+		assert.Regexp(t, `^alice_[0-9a-f]{6}$`, got, "alice is taken: a suffix keeps it unique")
+		assert.NoError(t, valid.UsernameCharset(got))
+		assert.NoError(t, mock.ExpectationsWereMet())
+	})
+
+	t.Run("no username and no email is a validation error", func(t *testing.T) {
+		gormDB, mock := newMockGormDB(t)
+		mock.ExpectBegin()
+		mock.ExpectRollback()
+		m := defaultRegPublicMocks()
+		svc := NewRegistrationService(gormDB, m.client, nil, m.user, m.userRole, m.userToken,
+			m.userIdentity, m.role, m.invite, nil, nil, nil, jwt.Minter{})
+		resp, err := svc.RegisterPublic(context.Background(), "", "F", "vault-crimson-ledger-92", nil, nil, &cid, nil, "")
 		require.Error(t, err)
 		assert.Nil(t, resp)
-		// H8: public path returns a generic message (no PII-field disclosure).
-		assert.Contains(t, err.Error(), "registration could not be completed")
+		assert.Contains(t, err.Error(), "username or email is required")
+		assert.NoError(t, mock.ExpectationsWereMet())
+	})
+
+	t.Run("username lookup failure while deriving", func(t *testing.T) {
+		gormDB, mock := newMockGormDB(t)
+		mock.ExpectBegin()
+		mock.ExpectRollback()
+		m := defaultRegPublicMocks()
+		m.user.findByUsernameFn = func(string) (*User, error) { return nil, errors.New("db down") }
+		svc := NewRegistrationService(gormDB, m.client, nil, m.user, m.userRole, m.userToken,
+			m.userIdentity, m.role, m.invite, nil, nil, nil, jwt.Minter{})
+		addr := "x@e2e.test"
+		_, err := svc.RegisterPublic(context.Background(), "", "F", "vault-crimson-ledger-92", &addr, nil, &cid, nil, "")
+		require.Error(t, err)
+		assert.NoError(t, mock.ExpectationsWereMet())
+	})
+
+	t.Run("every derived username taken gives up with a conflict", func(t *testing.T) {
+		gormDB, mock := newMockGormDB(t)
+		mock.ExpectBegin()
+		mock.ExpectRollback()
+		m := defaultRegPublicMocks()
+		m.user.findByUsernameFn = func(string) (*User, error) { return &User{UserID: 5}, nil }
+		svc := NewRegistrationService(gormDB, m.client, nil, m.user, m.userRole, m.userToken,
+			m.userIdentity, m.role, m.invite, nil, nil, nil, jwt.Minter{})
+		addr := "x@e2e.test"
+		_, err := svc.RegisterPublic(context.Background(), "", "F", "vault-crimson-ledger-92", &addr, nil, &cid, nil, "")
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "could not allocate a username")
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 
@@ -1032,6 +1139,58 @@ func TestRegisterService_RegisterInvitePublic(t *testing.T) {
 		require.NoError(t, err)
 		assert.NotNil(t, resp)
 		assert.NotEmpty(t, resp.AccessToken)
+		assert.NoError(t, mock.ExpectationsWereMet())
+	})
+
+	// AUN-023: the invitation form sends no username (the email is the invite's);
+	// the server derives one, and a username with "@" is a validation answer,
+	// never a database check violation answered as 500.
+	t.Run("username is derived from the invited email", func(t *testing.T) {
+		initTestJWTKeysService(t)
+		gormDB, mock := newMockGormDB(t)
+		mock.ExpectBegin()
+		mock.ExpectCommit()
+		m := defaultRegPublicMocks()
+		m.invite.findByTokenFn = func(_ string) (*Invite, error) { return validInvite(), nil }
+		var got string
+		m.user.createFn = func(u *User) (*User, error) { got = u.Username; u.UserID = 1; u.UserUUID = uuid.New(); return u, nil }
+		svc := NewRegistrationService(gormDB, m.client, nil, m.user, m.userRole, m.userToken,
+			m.userIdentity, m.role, m.invite, nil, nil, nil, jwt.Minter{})
+		resp, err := svc.RegisterInvitePublic(context.Background(), "", "vault-crimson-ledger-92", "c", "", "token")
+		require.NoError(t, err)
+		assert.NotNil(t, resp)
+		assert.Equal(t, "invite", got)
+		assert.NoError(t, mock.ExpectationsWereMet())
+	})
+
+	t.Run("derived username lookup failure", func(t *testing.T) {
+		gormDB, mock := newMockGormDB(t)
+		mock.ExpectBegin()
+		mock.ExpectRollback()
+		m := defaultRegPublicMocks()
+		m.invite.findByTokenFn = func(_ string) (*Invite, error) { return validInvite(), nil }
+		m.user.findByUsernameFn = func(string) (*User, error) { return nil, errors.New("db down") }
+		svc := NewRegistrationService(gormDB, m.client, nil, m.user, m.userRole, m.userToken,
+			m.userIdentity, m.role, m.invite, nil, nil, nil, jwt.Minter{})
+		_, err := svc.RegisterInvitePublic(context.Background(), "", "vault-crimson-ledger-92", "c", "", "token")
+		require.Error(t, err)
+		assert.NoError(t, mock.ExpectationsWereMet())
+	})
+
+	t.Run("a username with @ is a validation error", func(t *testing.T) {
+		gormDB, mock := newMockGormDB(t)
+		mock.ExpectBegin()
+		mock.ExpectRollback()
+		m := defaultRegPublicMocks()
+		m.invite.findByTokenFn = func(_ string) (*Invite, error) { return validInvite(), nil }
+		created := 0
+		m.user.createFn = func(u *User) (*User, error) { created++; return u, nil }
+		svc := NewRegistrationService(gormDB, m.client, nil, m.user, m.userRole, m.userToken,
+			m.userIdentity, m.role, m.invite, nil, nil, nil, jwt.Minter{})
+		_, err := svc.RegisterInvitePublic(context.Background(), "invite@test.com", "vault-crimson-ledger-92", "c", "", "token")
+		var valErr *apperror.ValidationError
+		require.ErrorAs(t, err, &valErr, "must not surface as an internal error")
+		assert.Zero(t, created)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 

@@ -695,6 +695,8 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		userService:         userSvc,
 		registerService: authn.NewRegistrationService(db, newAuthnClientRepoAdapter(r.clientRepo), tenantResolver, signInAccounts, newAuthnUserRoleRepoAdapter(r.userRoleRepo), newAuthnUserTokenRepoAdapter(r.userTokenRepo), newAuthnUserIdentityRepoAdapter(r.userIdentityRepo), newAuthnRoleRepoAdapter(r.roleRepo), newAuthnInviteRepoAdapter(r.inviteRepo), r.securitySettingRepo, r.userPasswordHistoryRepo, newAuthnRegistrationFlowRoleRepoAdapter(r.registrationFlowRepo, registrationFlowService, roleSvc), tokenMinter,
 			authn.WithEmailVerificationService(emailVerificationSvc),
+			// The owner of an address that signs up again is mailed, not told 409 (AUN-027).
+			authn.WithRegisterMailer(mailer),
 			authn.WithConsentRecorder(userConsentSvc),
 			// An accepted membership invite joins its tenant (MTN-006).
 			authn.WithTenantMembershipJoiner(tenantMemberSvc),

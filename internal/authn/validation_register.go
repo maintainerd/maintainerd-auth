@@ -22,8 +22,10 @@ func (r *RegisterRequestDTO) Validate() error {
 
 	return validation.ValidateStruct(r,
 		validation.Field(&r.Username,
-			validation.Required.Error("Username is required"),
-			validation.Length(1, 255).Error("Username must not exceed 255 characters"),
+			// Optional when an email is given: the server derives it from the
+			// email (valid.UsernameFromEmail), so no form has to invent one (AUN-023).
+			validation.Required.When(r.Email == nil || *r.Email == "").Error("Username is required"),
+			validation.Length(0, 255).Error("Username must not exceed 255 characters"),
 			validation.By(valid.UsernameCharset),
 		),
 		validation.Field(&r.Fullname,
@@ -78,6 +80,24 @@ func (r *RegisterRequestDTO) ValidateForRegistration() error {
 	// authoritative check, and every other password path already relies on it alone.
 
 	return nil
+}
+
+// Validate sanitizes and checks the invitation form. Anything wrong with the
+// username is a validation answer here, never a database error (AUN-023).
+func (r *RegisterInviteRequestDTO) Validate() error {
+	r.Username = security.SanitizeInput(r.Username)
+	r.Password = security.SanitizeInput(r.Password)
+
+	return validation.ValidateStruct(r,
+		validation.Field(&r.Username,
+			validation.Length(0, 255).Error("Username must not exceed 255 characters"),
+			validation.By(valid.UsernameCharset),
+		),
+		validation.Field(&r.Password,
+			validation.Required.Error("Password is required"),
+			validation.Length(1, 128).Error("Password must not exceed 128 characters"),
+		),
+	)
 }
 
 func (q *RegisterQueryDTO) Validate() error {

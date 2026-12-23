@@ -137,6 +137,14 @@ type RegisterRequestDTO struct {
 	CaptchaToken string  `json:"captcha_token,omitempty"`
 }
 
+// RegisterInviteRequestDTO is the body of POST /register/invite. The invited
+// email is signed into the invite and is the account's email; the username is
+// optional and, when omitted, derived from that email (AUN-023).
+type RegisterInviteRequestDTO struct {
+	Username string `json:"username,omitempty"`
+	Password string `json:"password"`
+}
+
 // Register query parameters structure
 type RegisterQueryDTO struct {
 	ClientID         string `json:"client_id"`

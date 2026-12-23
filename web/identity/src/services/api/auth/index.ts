@@ -117,12 +117,11 @@ export async function fetchRegistrationContext(
 
 /**
  * Register a new user
- * @param data - Registration data (email + password; email is sent as the username)
+ * @param data - Registration data (email + password; the server derives the username from the email)
  * @returns Promise<RegisterResponse>
  */
 export async function register(data: RegisterServiceRequest): Promise<RegisterResponse> {
   const registerData: RegisterRequest = {
-    username: data.email,
     email: data.email,
     password: data.password
   }
@@ -185,7 +184,8 @@ export async function registerInvite(
   return post<RegisterResponse>(
     url,
     {
-      username: data.username,
+      // Only a username the caller chose; the server derives one from the invite.
+      ...(data.username ? { username: data.username } : {}),
       password: data.password,
     },
     {

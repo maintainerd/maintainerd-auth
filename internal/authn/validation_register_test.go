@@ -253,3 +253,39 @@ func TestRegisterInviteQueryDto_Validate_MaxLengths(t *testing.T) {
 		require.Error(t, d.Validate())
 	})
 }
+
+// AUN-023: the username is optional when an email identifies the person, and
+// is never accepted with an "@".
+func TestRegisterRequestDto_Validate_UsernameOptionalWithEmail(t *testing.T) {
+	d := RegisterRequestDTO{Password: "SecurePass1!", Email: strPtr("x@e2e.test")}
+	assert.NoError(t, d.Validate())
+
+	d = RegisterRequestDTO{Password: "SecurePass1!", Email: strPtr("")}
+	assert.Error(t, d.Validate(), "neither a username nor an email")
+
+	d = RegisterRequestDTO{Username: "x@e2e.test", Password: "SecurePass1!", Email: strPtr("x@e2e.test")}
+	assert.Error(t, d.Validate(), "an email is not a username")
+}
+
+func TestRegisterInviteRequestDto_Validate(t *testing.T) {
+	for name, tc := range map[string]struct {
+		dto     RegisterInviteRequestDTO
+		wantErr bool
+	}{
+		"no username":     {RegisterInviteRequestDTO{Password: "SecurePass1!"}, false},
+		"valid username":  {RegisterInviteRequestDTO{Username: "jane.doe", Password: "SecurePass1!"}, false},
+		"email username":  {RegisterInviteRequestDTO{Username: "jane@e2e.test", Password: "SecurePass1!"}, true},
+		"long username":   {RegisterInviteRequestDTO{Username: strings.Repeat("a", 256), Password: "SecurePass1!"}, true},
+		"missing passwd":  {RegisterInviteRequestDTO{Username: "jane"}, true},
+		"too long passwd": {RegisterInviteRequestDTO{Password: strings.Repeat("a", 129)}, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			err := tc.dto.Validate()
+			if tc.wantErr {
+				assert.Error(t, err)
+			} else {
+				assert.NoError(t, err)
+			}
+		})
+	}
+}

@@ -37,7 +37,8 @@ export interface TenantData {
 export type CreateTenantResponse = ApiResponse<TenantData>
 
 export interface CreateAdminRequest {
-  username: string
+  // Optional: the server derives the username from the email (AUN-023).
+  username?: string
   fullname?: string
   password: string
   email: string

@@ -1230,4 +1230,18 @@ func TestSetupService_CreateAdmin(t *testing.T) {
 		assert.Equal(t, "Admin User", res.User.Fullname)
 	})
 
+	// AUN-023 / UIX-259: the wizard sends the email and no username.
+	t.Run("no username: derived from the email", func(t *testing.T) {
+		db, mock := newMockGormDB(t)
+		mock.ExpectBegin()
+		mock.ExpectCommit()
+		tr, ur, cr, rr, uir, urr, tmr := adminRepos()
+		svc := NewSetupService(db, ur, tr, tmr, cr, rr, urr, uir, &mockProfileRepo{})
+		req := validReq
+		req.Username, req.Fullname = "", nil
+		res, err := svc.CreateAdmin(context.Background(), req)
+		require.NoError(t, err)
+		assert.Equal(t, "admin", res.User.Username, "the local part of admin@test.com")
+		assert.Equal(t, "admin", res.User.Fullname)
+	})
 }

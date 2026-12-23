@@ -5,6 +5,8 @@ import {
   beginMFALoginWebAuthn,
   fetchAccount,
   fetchRegistrationContext,
+  register,
+  registerInvite,
   sendEmailVerification,
   sendMagicLink,
   sendMFALoginEmailOtp,
@@ -217,5 +219,29 @@ describe('email verification and SMS sign-in', () => {
       { phone: '+15550100', otp: '123456' },
       { headers: TOKEN_DELIVERY_HEADER },
     )
+  })
+})
+
+// AUN-023: the server refuses an "@" in a username, so the forms send none and
+// the server derives it from the email.
+describe('register and registerInvite send no username', () => {
+  beforeEach(() => {
+    vi.mocked(post).mockReset()
+    vi.mocked(post).mockResolvedValue({ success: true })
+  })
+
+  it('register posts the email without a username', async () => {
+    await register({ email: 'x@e2e.test', password: 'pw', fullname: ' Ada ' })
+    const body = vi.mocked(post).mock.calls[0][1] as Record<string, unknown>
+    expect(body).toEqual({ email: 'x@e2e.test', password: 'pw', fullname: 'Ada' })
+    expect(body).not.toHaveProperty('username')
+  })
+
+  it('registerInvite posts only the password unless a username is given', async () => {
+    const query = { invite_token: 't', expires: '1', sig: 's' }
+    await registerInvite({ password: 'pw' }, query)
+    expect(vi.mocked(post).mock.calls[0][1]).toEqual({ password: 'pw' })
+    await registerInvite({ username: 'ada', password: 'pw' }, query)
+    expect(vi.mocked(post).mock.calls[1][1]).toEqual({ username: 'ada', password: 'pw' })
   })
 })

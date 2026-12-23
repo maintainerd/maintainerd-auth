@@ -208,7 +208,7 @@ export function useAuth() {
   ) => {
     try {
       const response = await authRegisterInvite(
-        { username: email, password },
+        { password },
         {
           invite_token: searchParams.get('invite_token') || '',
           expires: searchParams.get('expires') || '',

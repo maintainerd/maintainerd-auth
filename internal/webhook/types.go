@@ -25,7 +25,7 @@ type DeliveryHistoryResponseDTO struct {
 type WebhookEndpointResponseDTO struct {
 	WebhookEndpointID string    `json:"webhook_endpoint_id"`
 	URL               string    `json:"url"`
-	SigningSecret     string    `json:"signing_secret,omitempty"` // only returned on create
+	SigningSecret     string    `json:"signing_secret,omitempty"` // only returned on create and on a secret rotation
 	SubscribeAll      bool      `json:"subscribe_all"`
 	MaxRetries        int       `json:"max_retries"`
 	TimeoutSeconds    int       `json:"timeout_seconds"`

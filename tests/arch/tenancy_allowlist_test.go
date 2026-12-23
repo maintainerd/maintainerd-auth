@@ -361,5 +361,4 @@ var baseRepositoryByUUIDAllowList = []unscoped{
 	{"internal/webhook/repository_delivery_history.go: deliveryHistoryRepository.UpdateByUUID", promoted},
 	{"internal/webhook/repository_endpoint.go: webhookEndpointRepository.DeleteByUUID", promoted},
 	{"internal/webhook/repository_endpoint.go: webhookEndpointRepository.FindByUUID", promoted},
-	{"internal/webhook/repository_endpoint.go: webhookEndpointRepository.UpdateByUUID", promoted},
 }

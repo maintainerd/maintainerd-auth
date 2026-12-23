@@ -40,6 +40,13 @@ type ClientReader interface {
 	ClientUUIDs(ctx context.Context, tenantID int64, clientIDs []int64) (map[int64]uuid.UUID, error)
 }
 
+// ActorPermissionReader reads the permissions the acting admin holds, for the
+// "cannot grant what you do not hold" rule on a federation's allowed scopes
+// (IAM-044). user.ActorService satisfies it.
+type ActorPermissionReader interface {
+	EffectivePermissions(ctx context.Context, userID, tenantID int64) ([]shared.PermissionRef, error)
+}
+
 // ServiceNameReader reads the name of the service principal a client is bound
 // to. iam.ServiceService satisfies it.
 type ServiceNameReader interface {

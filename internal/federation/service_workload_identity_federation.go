@@ -3,7 +3,9 @@ package federation
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
+	"strings"
 	"time"
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/logging"
@@ -106,6 +108,7 @@ type WorkloadIdentityFederationService interface {
 type workloadIdentityFederationService struct {
 	clients   ClientReader
 	services  ServiceNameReader
+	actors    ActorPermissionReader
 	repo      WorkloadIdentityFederationRepository
 	auditor   ExchangeAuditor
 	audiences ClientAudienceVerifier
@@ -119,12 +122,14 @@ type workloadIdentityFederationService struct {
 // WorkloadIdentityFederationDeps are the service's collaborators.
 // ExchangeAuditor and Perms may be nil (no exchange row; no `permissions`
 // claim, as on client_credentials); Lifetime may be nil (only the hard cap
-// applies, IAM-018); Audiences may not (a nil verifier refuses every
+// applies, IAM-018); Actors may be nil only where no elevated scope is ever
+// granted (a nil reader refuses every elevated scope, IAM-044); Audiences may not (a nil verifier refuses every
 // federation audience). Audit is required: granting a keyless-auth trust rule
 // is at least as audit-worthy as using one.
 type WorkloadIdentityFederationDeps struct {
 	Clients         ClientReader
 	Services        ServiceNameReader
+	Actors          ActorPermissionReader
 	Repo            WorkloadIdentityFederationRepository
 	ExchangeAuditor ExchangeAuditor
 	Audiences       ClientAudienceVerifier
@@ -142,6 +147,7 @@ func NewWorkloadIdentityFederationService(d WorkloadIdentityFederationDeps) (Wor
 	return &workloadIdentityFederationService{
 		clients:   d.Clients,
 		services:  d.Services,
+		actors:    d.Actors,
 		repo:      d.Repo,
 		auditor:   d.ExchangeAuditor,
 		audiences: d.Audiences,
@@ -212,6 +218,59 @@ func (s *workloadIdentityFederationService) workloadPrincipal(ctx context.Contex
 	return service, perms, nil
 }
 
+// assertScopesWithinAuthority refuses scopes a federation may not grant (IAM-044).
+// allowed_scopes is the most the federation may ever mint, so a scope the mapped
+// client itself is not allowed is refused (400), and so is an elevated scope the
+// acting admin does not hold (403), the containment rule of every other grant
+// path (the gRPC provisioning path, which has no acting user, skips that half).
+// already lists the scopes the federation stores today; they are not
+// re-checked. It fails closed: an unreadable actor permission set refuses.
+func (s *workloadIdentityFederationService) assertScopesWithinAuthority(ctx context.Context, tenantID int64, actorUserID *int64, clientScopes, requested, already []string) error {
+	stored := make(map[string]struct{}, len(already))
+	for _, sc := range already {
+		stored[sc] = struct{}{}
+	}
+	clientSet := make(map[string]struct{}, len(clientScopes))
+	for _, sc := range clientScopes {
+		clientSet[sc] = struct{}{}
+	}
+	// added is what the admin must hold. A permission name is always
+	// "<resource>:<action>", so an OIDC scope such as "openid" names no permission
+	// the admin could hold and is held to the client's list only.
+	var added []string
+	for _, sc := range requested {
+		if _, ok := stored[sc]; ok {
+			continue
+		}
+		if _, ok := clientSet[sc]; !ok {
+			return apperror.NewValidation(fmt.Sprintf("allowed_scopes: scope %q is not an allowed scope of the client", sc))
+		}
+		if strings.Contains(sc, ":") {
+			added = append(added, sc)
+		}
+	}
+	if shared.FirstElevatedPermission(added) == "" {
+		return nil
+	}
+	// No acting user means the gRPC provisioning path: its caller is authorised by
+	// the gRPC interceptor and holds no user permissions to compare. The REST
+	// handlers refuse a request without a user before they reach the service.
+	if actorUserID == nil {
+		return nil
+	}
+	if s.actors == nil {
+		return apperror.NewInternal("could not resolve the acting user's permissions", errNoActorReader)
+	}
+	held, err := s.actors.EffectivePermissions(ctx, *actorUserID, tenantID)
+	if err != nil {
+		return apperror.NewInternal("could not resolve the acting user's permissions", err)
+	}
+	if unheld := shared.FirstUnheldElevatedPermission(added, shared.PermissionNames(held)); unheld != "" {
+		return apperror.NewForbidden(fmt.Sprintf("you cannot grant scope %q because you do not hold it", unheld))
+	}
+	return nil
+}
+
 const errWIFAudienceNotLinked = "audience must be the identifier of an active API in this tenant that is linked to the federation's client"
 
 // verifyIssuedAudience applies the credentialed grants' audience rule to the
@@ -259,7 +318,10 @@ func (s *workloadIdentityFederationService) resolveClientByID(ctx context.Contex
 	return s.clients.WorkloadClientByID(ctx, clientID)
 }
 
-var errNoClientReader = errors.New("no client reader is wired")
+var (
+	errNoClientReader = errors.New("no client reader is wired")
+	errNoActorReader  = errors.New("no actor permission reader is wired")
+)
 
 // resolveClientUUIDs maps every distinct client_id in the page to its public UUID in
 // a single query. A client that no longer resolves is absent from the map rather than
@@ -409,6 +471,9 @@ func (s *workloadIdentityFederationService) create(ctx context.Context, tenantID
 	if err := s.verifyIssuedAudience(ctx, tenantID, client.ClientID, in.Audience); err != nil {
 		return nil, apperror.NewValidation(errWIFAudienceNotLinked)
 	}
+	if err := s.assertScopesWithinAuthority(ctx, tenantID, in.ActorUserID, client.AllowedScopes, in.AllowedScopes, nil); err != nil {
+		return nil, err
+	}
 
 	// Validate the issuer is a reachable OIDC issuer (extracts the JWKS URI).
 	if err := s.probeIssuer(ctx, in.IssuerURL); err != nil {
@@ -485,6 +550,20 @@ func (s *workloadIdentityFederationService) update(ctx context.Context, tenantID
 	}
 	if err := s.verifyIssuedAudience(ctx, tenantID, f.ClientID, in.Audience); err != nil {
 		return nil, nil, apperror.NewValidation(errWIFAudienceNotLinked)
+	}
+	// Only scopes this call adds are checked: an admin who edits another field
+	// must not be refused because the stored list holds scopes they do not.
+	client, err := s.resolveClientByID(ctx, f.ClientID)
+	if err != nil {
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "client lookup failed")
+		return nil, nil, apperror.NewInternal("failed to resolve client", err)
+	}
+	if client == nil {
+		return nil, nil, apperror.NewNotFoundWithReason("client not found")
+	}
+	if err := s.assertScopesWithinAuthority(ctx, tenantID, in.ActorUserID, client.AllowedScopes, in.AllowedScopes, []string(f.AllowedScopes)); err != nil {
+		return nil, nil, err
 	}
 
 	// Re-probe only when the issuer changed to avoid an unnecessary network call.

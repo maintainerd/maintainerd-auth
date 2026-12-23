@@ -408,7 +408,8 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		DB: db, ClientRepo: r.clientRepo, ClientURIRepo: r.clientURIRepo, Providers: idpService, Brandings: brandingSvc,
 		Permissions: permissionSvc, ClientPermissionRepo: r.clientPermissionRepo, ClientAPIRepo: r.clientAPIRepo,
 		ClientRoleRepo: r.clientRoleRepo, Roles: roleSvc, APIs: apiSvc, Services: serviceSvc, Actors: actors,
-		AuthEvents: authEventSvc, EventService: eventSvc,
+		Federations: r.wifRepo,
+		AuthEvents:  authEventSvc, EventService: eventSvc,
 		// Connection changes are authorization changes: reachability is
 		// resolved through client_identity_providers, so a disabled or removed
 		// connection must drop cached user contexts immediately rather than
@@ -591,8 +592,10 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	}
 
 	wifService, err := federation.NewWorkloadIdentityFederationService(federation.WorkloadIdentityFederationDeps{
-		Clients:         clientSvc,
-		Services:        serviceSvc,
+		Clients:  clientSvc,
+		Services: serviceSvc,
+		// The acting admin's permissions bound the scopes a federation may grant (IAM-044).
+		Actors:          actors,
 		Repo:            r.wifRepo,
 		ExchangeAuditor: newFederationExchangeAuditor(r.tokenExchangeRepo),
 		// The one audience rule, owned by the client domain (oauth.VerifyClientAudience).

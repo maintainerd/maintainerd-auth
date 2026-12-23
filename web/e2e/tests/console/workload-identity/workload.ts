@@ -51,9 +51,13 @@ export interface Workload {
   api: { id: string; identifier: string; displayName: string }
 }
 
-/** A client linked to an active API with an identifier: what a federation needs (the audience is that identifier). */
+/**
+ * A client linked to an active API with an identifier: what a federation needs (the
+ * audience is that identifier). The client allows the scopes the cases give a
+ * federation, because a federation may only list scopes its client may have (IAM-044).
+ */
 export async function seedWorkload(operator: Operator, opts: { apiStatus?: 'active' | 'inactive' } = {}): Promise<Workload> {
-  const client = await seedClient(operator, { type: 'm2m', label: 'qa-wli-cli' })
+  const client = await seedClient(operator, { type: 'm2m', label: 'qa-wli-cli', allowedScopes: ['user:read', 'user:update', 'user:delete'] })
   const api = await seedApi(operator, { label: 'qa-wli-api', identifier: `https://api-${hex(5)}.example.com/wli`, status: opts.apiStatus })
   await operator.api('POST', `/api/v1/clients/${client.id}/apis`, { api_ids: [api.id] })
   return {
@@ -105,24 +109,6 @@ export async function getFederation(operator: Operator, id: string): Promise<Api
 export async function findFederations(operator: Operator, name: string): Promise<ApiFederation[]> {
   const res = await operator.api<{ rows: ApiFederation[] }>('GET', `${WLI_API}?page=1&limit=100&name=${encodeURIComponent(name)}`)
   return res.rows.filter((f) => f.name === name)
-}
-
-/**
- * GET /clients/{id}/apis leaves the identifier of each API empty, so the form's
- * linked-API check never passes (the ticket behind C-WLI-17). Every other case
- * needs the form past that check to reach what it tests, so it answers the
- * request with the identifiers the API holds: the real response, patched.
- */
-export async function fixLinkedApiIdentifiers(page: Page, operator: Operator): Promise<void> {
-  await page.route('**/api/v1/clients/*/apis', async (route) => {
-    if (route.request().method() !== 'GET') return route.fallback()
-    const clientId = new URL(route.request().url()).pathname.split('/').at(-2)
-    const data = await operator.api<{ apis?: { api: { api_id: string; identifier: string } }[] }>('GET', `/api/v1/clients/${clientId}/apis`)
-    for (const entry of data.apis ?? []) {
-      entry.api.identifier = (await operator.api<{ identifier: string }>('GET', `/api/v1/apis/${entry.api.api_id}`)).identifier
-    }
-    return route.fulfill({ json: { success: true, data, message: 'Auth client APIs retrieved successfully' } })
-  })
 }
 
 /** The create and edit form at /workload-identity/create and /:id/edit. */

@@ -308,6 +308,7 @@ type clientService struct {
 	roles                      RoleReader
 	services                   ServiceReader
 	actors                     ActorReader
+	federations                FederationRemover
 	authEventService           authevent.AuthEventService
 	eventService               event.EventService
 	// cacheInvalidator clears the middleware's user-context cache. Reachability
@@ -345,10 +346,13 @@ type ClientServiceDeps struct {
 	APIs                 APIReader
 	Services             ServiceReader
 	Actors               ActorReader
-	AuthEvents           authevent.AuthEventService
-	EventService         event.EventService
-	CacheInvalidator     cache.Invalidator
-	Audit                *auditlog.Recorder
+	// Federations removes the client's workload identity federations when it is
+	// deleted; the composition root always wires it (nil skips, for unit tests).
+	Federations      FederationRemover
+	AuthEvents       authevent.AuthEventService
+	EventService     event.EventService
+	CacheInvalidator cache.Invalidator
+	Audit            *auditlog.Recorder
 }
 
 // NewClientService builds the client service.
@@ -373,6 +377,7 @@ func NewClientService(d ClientServiceDeps) (ClientService, error) {
 		apis:                       d.APIs,
 		services:                   d.Services,
 		actors:                     d.Actors,
+		federations:                d.Federations,
 		cacheInvalidator:           d.CacheInvalidator,
 		authEventService:           authevent.OrNoop(d.AuthEvents),
 		eventService:               d.EventService,
@@ -1177,6 +1182,15 @@ func (s *clientService) DeleteByUUID(ctx context.Context, ClientUUID uuid.UUID, 
 			&ClientRole{},
 		} {
 			if err := tx.Where("client_id = ?", Client.ClientID).Delete(child).Error; err != nil {
+				return err
+			}
+		}
+
+		// The client's workload identity federations go with it (IAM-043): their FK
+		// cascade never fires on a soft delete, and a surviving rule would stay
+		// listed and active against a deleted identity.
+		if s.federations != nil {
+			if err := s.federations.DeleteByClientID(txCtx, tenantID, Client.ClientID); err != nil {
 				return err
 			}
 		}

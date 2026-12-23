@@ -1,7 +1,7 @@
 import { expect, knownBug, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { expectExactlyOneWrite, expectNoWrite, rapidClick } from '../../../lib/qa/writes'
-import { federationBody, FederationForm, fixLinkedApiIdentifiers, federationName, findFederations, ISSUER, seedFederation, seedWorkload, SERVER_ERROR, SERVER_ERROR_TEXT, WLI_API } from './workload'
+import { federationBody, FederationForm, federationName, findFederations, ISSUER, seedFederation, seedWorkload, SERVER_ERROR, SERVER_ERROR_TEXT, WLI_API } from './workload'
 
 // Console › Workload identity › create (docs/qa/README.md, console/workload-identity
 // C-WLI-01…29). Create and update probe the issuer's OIDC discovery from the
@@ -13,9 +13,8 @@ const create = { method: 'POST', path: WLI_API } as const
 const REQUIRED = ['Name is required', 'Client is required', 'Issuer URL is required', 'Audience is required', 'Subject pattern is required']
 
 test.describe('create a federation', () => {
-  test.beforeEach(async ({ page, admin, operator }) => {
+  test.beforeEach(async ({ page, admin }) => {
     await signInToConsole(page, admin)
-    await fixLinkedApiIdentifiers(page, operator)
   })
 
   test('C-WLI-01 create with every field: toast, back on the list, the API returns exactly what was entered, the audit log records it', async ({ page, operator }) => {
@@ -360,9 +359,8 @@ test.describe('create a federation', () => {
 })
 
 test.describe('allowed scopes picker', () => {
-  test('C-WLI-20 Browse adds a typed scope to the field; a scope over 128 characters typed in the field is refused', async ({ page, admin, operator }) => {
+  test('C-WLI-20 Browse adds a typed scope to the field; a scope over 128 characters typed in the field is refused', async ({ page, admin }) => {
     await signInToConsole(page, admin)
-    await fixLinkedApiIdentifiers(page, operator)
     const form = new FederationForm(page)
     await form.openCreate()
     await page.getByRole('button', { name: 'Browse' }).click()
@@ -378,7 +376,6 @@ test.describe('allowed scopes picker', () => {
 
 test.describe('create a federation without the test patch', () => {
   test('C-WLI-18 a client with a linked, active API is offered that API as the audience, and the form saves with it', async ({ page, admin, operator }) => {
-    knownBug('IAM-042', 'GET /clients/{id}/apis returns every API with an empty identifier, so the federation form offers no audience and refuses any it is given')
     await signInToConsole(page, admin)
     const w = await seedWorkload(operator)
     const name = federationName()

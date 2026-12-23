@@ -51,6 +51,7 @@ func (s *clientService) GetClientAPIs(ctx context.Context, tenantID int64, Clien
 			Name:        ClientAPI.API.Name,
 			DisplayName: ClientAPI.API.DisplayName,
 			Description: ClientAPI.API.Description,
+			Identifier:  ClientAPI.API.Identifier,
 			Status:      ClientAPI.API.Status,
 			IsSystem:    ClientAPI.API.IsSystem,
 			CreatedAt:   ClientAPI.API.CreatedAt,

@@ -103,6 +103,13 @@ type APIReader interface {
 	APIIDInTenant(ctx context.Context, apiUUID uuid.UUID, tenantID int64) (int64, error)
 }
 
+// FederationRemover removes the workload identity federations of a client being
+// deleted; federation.WorkloadIdentityFederationRepository serves it (IAM-043).
+// It joins the transaction ctx carries.
+type FederationRemover interface {
+	DeleteByClientID(ctx context.Context, tenantID, clientID int64) error
+}
+
 // PermissionReader resolves a permission the client is granted;
 // iam.PermissionService serves it (ADR-0005).
 type PermissionReader interface {

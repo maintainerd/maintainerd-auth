@@ -2,7 +2,6 @@ package authn
 
 import (
 	"context"
-	"fmt"
 	"log/slog"
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
@@ -65,7 +64,7 @@ func (s *registerService) notifyExistingAccount(ctx context.Context, owner *User
 			BodyPlain: existingAccountPlain,
 		})
 		if err != nil {
-			slog.Warn("failed to send the existing-account notice", "email", logging.Sanitize(to), "err", fmt.Sprint(err))
+			slog.WarnContext(sendCtx, "failed to send the existing-account notice", "email", logging.Sanitize(to), "error", err)
 		}
 	})
 }

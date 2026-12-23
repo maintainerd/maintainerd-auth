@@ -591,7 +591,10 @@ func TestInviteService_Send_NoEmailDeliveryIsRefusedBeforeAnythingIsCreated(t *t
 		mailer: email.NewMailer(stubDelivery{}, nil, nil)}
 
 	for name, send := range map[string]func() error{
-		"invite": func() error { _, err := svc.SendInvite(context.Background(), 7, "ada@example.com", 2, nil, nil); return err },
+		"invite": func() error {
+			_, err := svc.SendInvite(context.Background(), 7, "ada@example.com", 2, nil, nil)
+			return err
+		},
 		"member": func() error {
 			_, err := svc.SendMemberInvite(context.Background(), 7, "ada@example.com", 2, "admin")
 			return err

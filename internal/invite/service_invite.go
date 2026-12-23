@@ -305,7 +305,7 @@ func (s *inviteService) send(
 		span.SetStatus(codes.Error, "failed to send invite email")
 		// The invitee was never told: do not leave the invite pending (TEN-030).
 		if delErr := s.inviteRepo.DeleteByUUID(context.WithoutCancel(ctx), invite.InviteUUID); delErr != nil {
-			slog.Warn("could not remove an invite whose email failed to send", "invite_id", invite.InviteUUID, "err", delErr)
+			slog.WarnContext(ctx, "could not remove an invite whose email failed to send", "invite_id", invite.InviteUUID, "error", delErr)
 		}
 		return nil, apperror.NewInternal("failed to send invite email", err)
 	}

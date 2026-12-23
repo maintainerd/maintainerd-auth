@@ -612,13 +612,18 @@ func ResetFailedAttemptsWithConfig(identifier string, cfg *RateLimitConfig) {
 
 // ResetFailedAttempts clears all rate-limit state after a successful login.
 func ResetFailedAttempts(identifier string) {
-	_, span := otel.Tracer("security").Start(context.Background(), "security.reset_failed_attempts")
+	ResetFailedAttemptsContext(context.Background(), identifier)
+}
+
+// ResetFailedAttemptsContext is ResetFailedAttempts on the caller's context, so
+// an admin unlock joins its request's trace and cancellation (AUN-026).
+func ResetFailedAttemptsContext(ctx context.Context, identifier string) {
+	ctx, span := otel.Tracer("security").Start(ctx, "security.reset_failed_attempts")
 	defer span.End()
 
 	if rateLimiterClient == nil {
 		return
 	}
-	ctx := context.Background()
 	_ = rateLimiterClient.Del(ctx, rateLimitCountKey(identifier), rateLimitLockKey(identifier)).Err()
 	span.SetStatus(codes.Ok, "")
 }

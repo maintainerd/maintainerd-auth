@@ -171,7 +171,7 @@ func (s *userService) UnlockUser(ctx context.Context, userUUID uuid.UUID, tenant
 	}
 	for _, scope := range []int64{tenantID, 0} {
 		for _, identifier := range typed {
-			security.ResetFailedAttempts(fmt.Sprintf("%d:%s", scope, identifier))
+			security.ResetFailedAttemptsContext(ctx, fmt.Sprintf("%d:%s", scope, identifier))
 		}
 	}
 	s.recordUser(ctx, tenantID, "user.unlock", userUUID, auditlog.Change{After: map[string]any{"lockout": "cleared"}})

@@ -12,13 +12,13 @@ import (
 )
 
 var validSecuritySettingConfigTypes = map[string]bool{
-	"password":     true,
-	"mfa":          true,
-	"session":      true,
-	"token":        true,
-	"lockout":      true,
-	"registration": true,
-	"threat":       true,
+	settingKeyPassword:     true,
+	settingKeyMFA:          true,
+	settingKeySession:      true,
+	settingKeyToken:        true,
+	settingKeyLockout:      true,
+	settingKeyRegistration: true,
+	settingKeyThreat:       true,
 }
 
 const (
@@ -125,43 +125,43 @@ func decodeSecuritySettingPatch(configType string, raw []byte) (map[string]any, 
 
 	var dto any
 	switch configType {
-	case "password":
+	case settingKeyPassword:
 		var d PasswordConfigDTO
 		if err := decoder.Decode(&d); err != nil {
 			return nil, err
 		}
 		dto = d
-	case "mfa":
+	case settingKeyMFA:
 		var d MFAConfigDTO
 		if err := decoder.Decode(&d); err != nil {
 			return nil, err
 		}
 		dto = d
-	case "session":
+	case settingKeySession:
 		var d SessionConfigDTO
 		if err := decoder.Decode(&d); err != nil {
 			return nil, err
 		}
 		dto = d
-	case "token":
+	case settingKeyToken:
 		var d TokenConfigDTO
 		if err := decoder.Decode(&d); err != nil {
 			return nil, err
 		}
 		dto = d
-	case "lockout":
+	case settingKeyLockout:
 		var d LockoutConfigDTO
 		if err := decoder.Decode(&d); err != nil {
 			return nil, err
 		}
 		dto = d
-	case "registration":
+	case settingKeyRegistration:
 		var d RegistrationConfigDTO
 		if err := decoder.Decode(&d); err != nil {
 			return nil, err
 		}
 		dto = d
-	case "threat":
+	case settingKeyThreat:
 		var d ThreatConfigDTO
 		if err := decoder.Decode(&d); err != nil {
 			return nil, err
@@ -441,11 +441,11 @@ func validateThreatConfig(d ThreatConfigDTO) error {
 }
 
 func ResolveEffectiveSessionPolicy(tenantSession, tenantMFA map[string]any, client SecuritySettingClientOverrides) (EffectiveSessionPolicy, error) {
-	session, err := NormalizeSecuritySettingConfig("session", tenantSession, nil)
+	session, err := NormalizeSecuritySettingConfig(settingKeySession, tenantSession, nil)
 	if err != nil {
 		return EffectiveSessionPolicy{}, err
 	}
-	mfa, err := NormalizeSecuritySettingConfig("mfa", tenantMFA, nil)
+	mfa, err := NormalizeSecuritySettingConfig(settingKeyMFA, tenantMFA, nil)
 	if err != nil {
 		return EffectiveSessionPolicy{}, err
 	}
@@ -486,7 +486,7 @@ func ResolveEffectiveSessionPolicy(tenantSession, tenantMFA map[string]any, clie
 }
 
 func ResolveEffectiveTokenPolicy(tenantToken map[string]any, client SecuritySettingClientOverrides) (EffectiveTokenPolicy, error) {
-	token, err := NormalizeSecuritySettingConfig("token", tenantToken, nil)
+	token, err := NormalizeSecuritySettingConfig(settingKeyToken, tenantToken, nil)
 	if err != nil {
 		return EffectiveTokenPolicy{}, err
 	}

@@ -68,44 +68,44 @@ type securityConfigDefinition struct {
 }
 
 var securityConfigDefinitions = map[string]securityConfigDefinition{
-	"mfa": {
-		key: "mfa", spanGet: "securitySetting.getMFA", spanUpdate: "securitySetting.updateMFA",
+	settingKeyMFA: {
+		key: settingKeyMFA, spanGet: "securitySetting.getMFA", spanUpdate: "securitySetting.updateMFA",
 		errGet: "get mfa config failed", errUpdate: "update mfa config failed",
 		selectJSON: func(s *SecuritySetting) datatypes.JSON { return s.MFAConfig },
 		assignJSON: func(s *SecuritySetting, v datatypes.JSON) { s.MFAConfig = v },
 	},
-	"password": {
-		key: "password", spanGet: "securitySetting.getPassword", spanUpdate: "securitySetting.updatePassword",
+	settingKeyPassword: {
+		key: settingKeyPassword, spanGet: "securitySetting.getPassword", spanUpdate: "securitySetting.updatePassword",
 		errGet: "get password config failed", errUpdate: "update password config failed",
 		selectJSON: func(s *SecuritySetting) datatypes.JSON { return s.PasswordConfig },
 		assignJSON: func(s *SecuritySetting, v datatypes.JSON) { s.PasswordConfig = v },
 	},
-	"session": {
-		key: "session", spanGet: "securitySetting.getSession", spanUpdate: "securitySetting.updateSession",
+	settingKeySession: {
+		key: settingKeySession, spanGet: "securitySetting.getSession", spanUpdate: "securitySetting.updateSession",
 		errGet: "get session config failed", errUpdate: "update session config failed",
 		selectJSON: func(s *SecuritySetting) datatypes.JSON { return s.SessionConfig },
 		assignJSON: func(s *SecuritySetting, v datatypes.JSON) { s.SessionConfig = v },
 	},
-	"threat": {
-		key: "threat", spanGet: "securitySetting.getThreat", spanUpdate: "securitySetting.updateThreat",
+	settingKeyThreat: {
+		key: settingKeyThreat, spanGet: "securitySetting.getThreat", spanUpdate: "securitySetting.updateThreat",
 		errGet: "get threat config failed", errUpdate: "update threat config failed",
 		selectJSON: func(s *SecuritySetting) datatypes.JSON { return s.ThreatConfig },
 		assignJSON: func(s *SecuritySetting, v datatypes.JSON) { s.ThreatConfig = v },
 	},
-	"lockout": {
-		key: "lockout", spanGet: "securitySetting.getLockout", spanUpdate: "securitySetting.updateLockout",
+	settingKeyLockout: {
+		key: settingKeyLockout, spanGet: "securitySetting.getLockout", spanUpdate: "securitySetting.updateLockout",
 		errGet: "get lockout config failed", errUpdate: "update lockout config failed",
 		selectJSON: func(s *SecuritySetting) datatypes.JSON { return s.LockoutConfig },
 		assignJSON: func(s *SecuritySetting, v datatypes.JSON) { s.LockoutConfig = v },
 	},
-	"registration": {
-		key: "registration", spanGet: "securitySetting.getRegistration", spanUpdate: "securitySetting.updateRegistration",
+	settingKeyRegistration: {
+		key: settingKeyRegistration, spanGet: "securitySetting.getRegistration", spanUpdate: "securitySetting.updateRegistration",
 		errGet: "get registration config failed", errUpdate: "update registration config failed",
 		selectJSON: func(s *SecuritySetting) datatypes.JSON { return s.RegistrationConfig },
 		assignJSON: func(s *SecuritySetting, v datatypes.JSON) { s.RegistrationConfig = v },
 	},
-	"token": {
-		key: "token", spanGet: "securitySetting.getToken", spanUpdate: "securitySetting.updateToken",
+	settingKeyToken: {
+		key: settingKeyToken, spanGet: "securitySetting.getToken", spanUpdate: "securitySetting.updateToken",
 		errGet: "get token config failed", errUpdate: "update token config failed",
 		selectJSON: func(s *SecuritySetting) datatypes.JSON { return s.TokenConfig },
 		assignJSON: func(s *SecuritySetting, v datatypes.JSON) { s.TokenConfig = v },
@@ -164,31 +164,31 @@ func (s *securitySettingService) GetByTenantID(ctx context.Context, tenantID int
 }
 
 func (s *securitySettingService) GetMFAConfig(ctx context.Context, tenantID int64) (map[string]any, error) {
-	return s.getConfig(ctx, tenantID, "mfa")
+	return s.getConfig(ctx, tenantID, settingKeyMFA)
 }
 
 func (s *securitySettingService) GetPasswordConfig(ctx context.Context, tenantID int64) (map[string]any, error) {
-	return s.getConfig(ctx, tenantID, "password")
+	return s.getConfig(ctx, tenantID, settingKeyPassword)
 }
 
 func (s *securitySettingService) GetSessionConfig(ctx context.Context, tenantID int64) (map[string]any, error) {
-	return s.getConfig(ctx, tenantID, "session")
+	return s.getConfig(ctx, tenantID, settingKeySession)
 }
 
 func (s *securitySettingService) GetThreatConfig(ctx context.Context, tenantID int64) (map[string]any, error) {
-	return s.getConfig(ctx, tenantID, "threat")
+	return s.getConfig(ctx, tenantID, settingKeyThreat)
 }
 
 func (s *securitySettingService) GetLockoutConfig(ctx context.Context, tenantID int64) (map[string]any, error) {
-	return s.getConfig(ctx, tenantID, "lockout")
+	return s.getConfig(ctx, tenantID, settingKeyLockout)
 }
 
 func (s *securitySettingService) GetRegistrationConfig(ctx context.Context, tenantID int64) (map[string]any, error) {
-	return s.getConfig(ctx, tenantID, "registration")
+	return s.getConfig(ctx, tenantID, settingKeyRegistration)
 }
 
 func (s *securitySettingService) GetTokenConfig(ctx context.Context, tenantID int64) (map[string]any, error) {
-	return s.getConfig(ctx, tenantID, "token")
+	return s.getConfig(ctx, tenantID, settingKeyToken)
 }
 
 func (s *securitySettingService) getConfig(ctx context.Context, tenantID int64, configType string) (map[string]any, error) {
@@ -216,31 +216,31 @@ func (s *securitySettingService) getConfig(ctx context.Context, tenantID int64, 
 }
 
 func (s *securitySettingService) UpdateMFAConfig(ctx context.Context, tenantID int64, config map[string]any, updatedBy int64, ipAddress, userAgent string) (*SecuritySettingServiceDataResult, error) {
-	return s.updateConfigByDefinition(ctx, tenantID, "mfa", config, updatedBy, ipAddress, userAgent)
+	return s.updateConfigByDefinition(ctx, tenantID, settingKeyMFA, config, updatedBy, ipAddress, userAgent)
 }
 
 func (s *securitySettingService) UpdatePasswordConfig(ctx context.Context, tenantID int64, config map[string]any, updatedBy int64, ipAddress, userAgent string) (*SecuritySettingServiceDataResult, error) {
-	return s.updateConfigByDefinition(ctx, tenantID, "password", config, updatedBy, ipAddress, userAgent)
+	return s.updateConfigByDefinition(ctx, tenantID, settingKeyPassword, config, updatedBy, ipAddress, userAgent)
 }
 
 func (s *securitySettingService) UpdateSessionConfig(ctx context.Context, tenantID int64, config map[string]any, updatedBy int64, ipAddress, userAgent string) (*SecuritySettingServiceDataResult, error) {
-	return s.updateConfigByDefinition(ctx, tenantID, "session", config, updatedBy, ipAddress, userAgent)
+	return s.updateConfigByDefinition(ctx, tenantID, settingKeySession, config, updatedBy, ipAddress, userAgent)
 }
 
 func (s *securitySettingService) UpdateThreatConfig(ctx context.Context, tenantID int64, config map[string]any, updatedBy int64, ipAddress, userAgent string) (*SecuritySettingServiceDataResult, error) {
-	return s.updateConfigByDefinition(ctx, tenantID, "threat", config, updatedBy, ipAddress, userAgent)
+	return s.updateConfigByDefinition(ctx, tenantID, settingKeyThreat, config, updatedBy, ipAddress, userAgent)
 }
 
 func (s *securitySettingService) UpdateLockoutConfig(ctx context.Context, tenantID int64, config map[string]any, updatedBy int64, ipAddress, userAgent string) (*SecuritySettingServiceDataResult, error) {
-	return s.updateConfigByDefinition(ctx, tenantID, "lockout", config, updatedBy, ipAddress, userAgent)
+	return s.updateConfigByDefinition(ctx, tenantID, settingKeyLockout, config, updatedBy, ipAddress, userAgent)
 }
 
 func (s *securitySettingService) UpdateRegistrationConfig(ctx context.Context, tenantID int64, config map[string]any, updatedBy int64, ipAddress, userAgent string) (*SecuritySettingServiceDataResult, error) {
-	return s.updateConfigByDefinition(ctx, tenantID, "registration", config, updatedBy, ipAddress, userAgent)
+	return s.updateConfigByDefinition(ctx, tenantID, settingKeyRegistration, config, updatedBy, ipAddress, userAgent)
 }
 
 func (s *securitySettingService) UpdateTokenConfig(ctx context.Context, tenantID int64, config map[string]any, updatedBy int64, ipAddress, userAgent string) (*SecuritySettingServiceDataResult, error) {
-	return s.updateConfigByDefinition(ctx, tenantID, "token", config, updatedBy, ipAddress, userAgent)
+	return s.updateConfigByDefinition(ctx, tenantID, settingKeyToken, config, updatedBy, ipAddress, userAgent)
 }
 
 func (s *securitySettingService) updateConfigByDefinition(ctx context.Context, tenantID int64, configType string, config map[string]any, updatedBy int64, ipAddress, userAgent string) (*SecuritySettingServiceDataResult, error) {

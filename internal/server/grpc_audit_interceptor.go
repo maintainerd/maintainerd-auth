@@ -101,6 +101,12 @@ func grpcAuditCaller(ctx context.Context, claims *middleware.JWTClaims, fullMeth
 	return "setup-token", true
 }
 
+// Audit actions that several RPC name prefixes map onto.
+const (
+	auditActionCreate = "create"
+	auditActionUpdate = "update"
+)
+
 // grpcAuditTarget maps a gRPC method to an (action, resourceType) pair, and reports
 // whether the method mutates anything at all.
 func grpcAuditTarget(fullMethod string) (action string, resourceType string, mutating bool) {
@@ -112,13 +118,13 @@ func grpcAuditTarget(fullMethod string) (action string, resourceType string, mut
 
 	switch {
 	case strings.HasPrefix(name, "Create"):
-		action, resourceType = "create", strings.TrimPrefix(name, "Create")
+		action, resourceType = auditActionCreate, strings.TrimPrefix(name, "Create")
 	case strings.HasPrefix(name, "Update"):
-		action, resourceType = "update", strings.TrimPrefix(name, "Update")
+		action, resourceType = auditActionUpdate, strings.TrimPrefix(name, "Update")
 	case strings.HasPrefix(name, "Delete"):
 		action, resourceType = "delete", strings.TrimPrefix(name, "Delete")
 	case strings.HasPrefix(name, "Set"):
-		action, resourceType = "update", strings.TrimPrefix(name, "Set")
+		action, resourceType = auditActionUpdate, strings.TrimPrefix(name, "Set")
 	case strings.HasPrefix(name, "Assign"):
 		action, resourceType = "assign", strings.TrimPrefix(name, "Assign")
 	case strings.HasPrefix(name, "Remove"):
@@ -126,19 +132,19 @@ func grpcAuditTarget(fullMethod string) (action string, resourceType string, mut
 	case strings.HasPrefix(name, "Rotate"):
 		action, resourceType = "rotate", strings.TrimPrefix(name, "Rotate")
 	case strings.HasPrefix(name, "Register"):
-		action, resourceType = "create", strings.TrimPrefix(name, "Register")
+		action, resourceType = auditActionCreate, strings.TrimPrefix(name, "Register")
 	// Ensure* is get-or-create (the SetupService convergence RPCs: EnsureRole,
 	// EnsureControlClient, ...) and Complete* finalizes state (CompleteSetup
 	// activates the system tenant; CompleteUserAccount flips account state).
 	// Both mutate, and without these prefixes the setup window's client/role/API
 	// provisioning never produced a row.
 	case strings.HasPrefix(name, "Ensure"):
-		action, resourceType = "create", strings.TrimPrefix(name, "Ensure")
+		action, resourceType = auditActionCreate, strings.TrimPrefix(name, "Ensure")
 	case strings.HasPrefix(name, "Complete"):
-		action, resourceType = "update", strings.TrimPrefix(name, "Complete")
+		action, resourceType = auditActionUpdate, strings.TrimPrefix(name, "Complete")
 	// Invite* sends an invitation that grants a role on acceptance (ECO-038).
 	case strings.HasPrefix(name, "Invite"):
-		action, resourceType = "create", strings.TrimPrefix(name, "Invite")
+		action, resourceType = auditActionCreate, strings.TrimPrefix(name, "Invite")
 	default:
 		// Get/List/Introspect/Authorize and anything else non-mutating.
 		return "", "", false

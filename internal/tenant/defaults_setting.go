@@ -8,7 +8,7 @@ import (
 
 var defaultTenantSettingConfigs = map[string]map[string]any{
 	"rate_limit": {
-		"enabled":                 false,
+		settingFieldEnabled:       false,
 		"requests_per_window":     100,
 		"window_duration_seconds": 60,
 		"per_ip":                  true,
@@ -16,17 +16,17 @@ var defaultTenantSettingConfigs = map[string]map[string]any{
 		"endpoint_overrides":      map[string]any{},
 	},
 	"audit": {
-		"enabled":        true,
-		"retention_days": 90,
-		"pii_masking":    true,
-		"log_level":      "info",
-		"event_types":    []string{},
+		settingFieldEnabled: true,
+		"retention_days":    90,
+		"pii_masking":       true,
+		"log_level":         "info",
+		"event_types":       []string{},
 	},
 	"maintenance": {
-		"enabled":         false,
-		"message":         "The system is currently undergoing maintenance. Please try again later.",
-		"scheduled_start": nil,
-		"scheduled_end":   nil,
+		settingFieldEnabled: false,
+		"message":           "The system is currently undergoing maintenance. Please try again later.",
+		"scheduled_start":   nil,
+		"scheduled_end":     nil,
 	},
 }
 

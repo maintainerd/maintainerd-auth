@@ -35,7 +35,7 @@ func LoadLockoutPolicy(ctx context.Context, repo SecuritySettingRepository, tena
 		// A tenant with no row yet is expected during provisioning.
 		return defaultLockoutConfig()
 	}
-	cfg, err := NormalizeSecuritySettingConfig("lockout", mapFromJSON(ss.LockoutConfig), nil)
+	cfg, err := NormalizeSecuritySettingConfig(settingKeyLockout, mapFromJSON(ss.LockoutConfig), nil)
 	if err != nil {
 		return lockoutPolicyFallback(tenantID, "stored lockout config is not valid", err)
 	}
@@ -53,7 +53,7 @@ func lockoutPolicyFallback(tenantID int64, reason string, err error) *security.R
 }
 
 func defaultLockoutConfig() *security.RateLimitConfig {
-	return mapToLockoutConfig(MustDefaultSecuritySettingConfig("lockout"))
+	return mapToLockoutConfig(MustDefaultSecuritySettingConfig(settingKeyLockout))
 }
 
 func mapToLockoutConfig(cfg map[string]any) *security.RateLimitConfig {

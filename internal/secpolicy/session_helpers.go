@@ -14,7 +14,7 @@ func ShouldRevokeSessionsOnPasswordChange(ctx context.Context, repo SecuritySett
 	if err != nil || ss == nil {
 		return true
 	}
-	cfg, err := NormalizeSecuritySettingConfig("session", mapFromJSON(ss.SessionConfig), nil)
+	cfg, err := NormalizeSecuritySettingConfig(settingKeySession, mapFromJSON(ss.SessionConfig), nil)
 	if err != nil {
 		return true
 	}

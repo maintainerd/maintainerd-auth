@@ -31,10 +31,10 @@ const MaxAccountDeletionGraceDays = 30
 // LoadRegistrationPolicy returns the effective registration policy for a tenant,
 // falling back to the seeded defaults when settings are missing or unreadable.
 func LoadRegistrationPolicy(ctx context.Context, repo SecuritySettingRepository, tenantID int64) *RegistrationPolicy {
-	cfg, _ := DefaultSecuritySettingConfig("registration")
+	cfg, _ := DefaultSecuritySettingConfig(settingKeyRegistration)
 	if repo != nil {
 		if ss, err := repo.FindByTenantID(ctx, tenantID); err == nil && ss != nil {
-			if merged, err := NormalizeSecuritySettingConfig("registration", mapFromJSON(ss.RegistrationConfig), nil); err == nil {
+			if merged, err := NormalizeSecuritySettingConfig(settingKeyRegistration, mapFromJSON(ss.RegistrationConfig), nil); err == nil {
 				cfg = merged
 			}
 		}

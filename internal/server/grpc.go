@@ -103,7 +103,7 @@ func serveGRPC(ctx context.Context, application *Application, lis net.Listener) 
 	defer watchDrain(healthServer)()
 	go refreshGRPCOverallHealth(ctx, healthServer, application, grpcHealthRefreshInterval)
 
-	if config.AppEnv != "production" {
+	if config.AppEnv != config.EnvProduction {
 		reflection.Register(s)
 	}
 
@@ -386,7 +386,7 @@ func loadGRPCTLSConfig() (*tls.Config, error) {
 		if config.ControlPlaneEnabled {
 			return nil, fmt.Errorf("GRPC_TLS_CERT_FILE and GRPC_TLS_KEY_FILE are required when CONTROL_PLANE_ENABLED=true: the control plane is never served in the clear")
 		}
-		if config.AppEnv == "production" {
+		if config.AppEnv == config.EnvProduction {
 			return nil, fmt.Errorf("gRPC TLS cert and key are required in production")
 		}
 		slog.Warn("gRPC TLS disabled for non-production environment")

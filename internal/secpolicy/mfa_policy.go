@@ -45,7 +45,7 @@ func LoadMFAPolicy(ctx context.Context, repo SecuritySettingRepository, tenantID
 		// repository and are documented to treat nil as permissive.
 		return nil
 	}
-	cfg, _ := DefaultSecuritySettingConfig("mfa")
+	cfg, _ := DefaultSecuritySettingConfig(settingKeyMFA)
 	ss, err := repo.FindByTenantID(ctx, tenantID)
 	switch {
 	case err != nil:
@@ -54,7 +54,7 @@ func LoadMFAPolicy(ctx context.Context, repo SecuritySettingRepository, tenantID
 		// A tenant with no row yet is expected during provisioning.
 	default:
 		raw := mapFromJSON(ss.MFAConfig)
-		if merged, nerr := NormalizeSecuritySettingConfig("mfa", raw, nil); nerr == nil {
+		if merged, nerr := NormalizeSecuritySettingConfig(settingKeyMFA, raw, nil); nerr == nil {
 			cfg = merged
 		} else {
 			// Enforcement must honor already-stored tenant policy even when an

@@ -38,7 +38,7 @@ func LoadPasswordPolicy(ctx context.Context, repo SecuritySettingRepository, ten
 		// A tenant with no row yet is expected during provisioning.
 		return defaultPasswordPolicy()
 	}
-	cfg, err := NormalizeSecuritySettingConfig("password", canonicalPasswordConfigAliases(mapFromJSON(ss.PasswordConfig)), nil)
+	cfg, err := NormalizeSecuritySettingConfig(settingKeyPassword, canonicalPasswordConfigAliases(mapFromJSON(ss.PasswordConfig)), nil)
 	if err != nil {
 		return passwordPolicyFallback(tenantID, "stored password config is not valid", err)
 	}
@@ -89,7 +89,7 @@ func DefaultPasswordPolicy() security.PasswordPolicy {
 }
 
 func defaultPasswordPolicy() security.PasswordPolicy {
-	cfg := MustDefaultSecuritySettingConfig("password")
+	cfg := MustDefaultSecuritySettingConfig(settingKeyPassword)
 	b, err := json.Marshal(cfg)
 	if err != nil {
 		return security.MergePasswordPolicy(nil)

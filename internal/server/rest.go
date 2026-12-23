@@ -94,7 +94,7 @@ func StartRESTServer(application *Application) error {
 	}
 
 	if webui.Enabled {
-		sec := webui.Security{HSTS: config.AppEnv == "production", ImgSrcOrigins: config.WebUIImgSrcOrigins}
+		sec := webui.Security{HSTS: config.AppEnv == config.EnvProduction, ImgSrcOrigins: config.WebUIImgSrcOrigins}
 		consoleSrv := newHTTPServer(
 			portOrDefault(config.AppConsolePort, defaultConsolePort),
 			webui.Console(internalRouter, publicRouter, config.AppFrontendIdentityHostname, sec),

@@ -113,10 +113,10 @@ func TestForgotPasswordService_SendPasswordResetEmail_FindByEmailError(t *testin
 	assert.True(t, resp.Success)
 }
 
-func TestForgotPasswordService_SendPasswordResetEmail_UserInactive(t *testing.T) {
-	// Inactive user: transaction succeeds, but user var is set, so sendPasswordResetEmail is called
+// AUN-028: an account that is not active gets no credential mail and the
+// caller is answered exactly as for an unknown address.
+func TestForgotPasswordService_SendPasswordResetEmail_NotActiveSendsNothing(t *testing.T) {
 	_ = os.Setenv("HMAC_SECRET_KEY", "test-secret-key-for-hmac")
-	// cleanup handled by TestMain
 
 	origAppPublicHostname := config.AppPublicHostname
 	origAuthHostname := config.AppFrontendConsoleHostname
@@ -127,33 +127,37 @@ func TestForgotPasswordService_SendPasswordResetEmail_UserInactive(t *testing.T)
 	config.AppPublicHostname = "https://api.example.com"
 	config.AppFrontendConsoleHostname = "https://auth.example.com"
 
-	origSendEmail := email.SendEmail
-	defer func() { email.SendEmail = origSendEmail }()
-	email.SendEmail = func(_ context.Context, _ *email.Mailer, _ email.SendEmailParams) error { return nil }
+	for _, status := range []string{shared.StatusInactive, shared.StatusSuspended, shared.StatusPending} {
+		t.Run(status, func(t *testing.T) {
+			sent := 0
+			origSendEmail := email.SendEmail
+			defer func() { email.SendEmail = origSendEmail }()
+			email.SendEmail = func(_ context.Context, _ *email.Mailer, _ email.SendEmailParams) error { sent++; return nil }
 
-	gormDB, mock := newMockGormDB(t)
-	mock.ExpectBegin()
-	mock.ExpectCommit()
+			gormDB, mock := newMockGormDB(t)
+			mock.ExpectBegin()
+			mock.ExpectCommit()
 
-	clientRepo := &mockClientRepo{
-		findSystemFn: func() (*Client, error) { return buildActiveClient(), nil },
+			tokens := &mockUserTokenRepo{}
+			svc := NewForgotPasswordService(ForgotPasswordServiceDeps{
+				DB: gormDB,
+				UserRepo: &mockUserRepo{findByEmailFn: func(_ string) (*User, error) {
+					return &User{UserID: 1, UserUUID: uuid.New(), Email: "user@example.com", Status: status}, nil
+				}},
+				UserTokenRepo: tokens,
+				ClientRepo:    &mockClientRepo{findSystemFn: func() (*Client, error) { return buildActiveClient(), nil }},
+				EmailTemplateRepo: &mockEmailTemplateRepo{findByNameFn: func(_ string) (*branding.EmailTemplate, error) {
+					return &branding.EmailTemplate{Subject: "Reset", BodyHTML: `<a href="{{.ResetURL}}">R</a>`}, nil
+				}},
+				Mailer: &email.Mailer{},
+			})
+			resp, err := svc.SendPasswordResetEmail(context.Background(), "user@example.com", nil, nil, true)
+			require.NoError(t, err)
+			require.NotNil(t, resp)
+			assert.True(t, resp.Success)
+			assert.Zero(t, sent, "no reset mail for a %s account", status)
+		})
 	}
-	userRepo := &mockUserRepo{
-		findByEmailFn: func(_ string) (*User, error) {
-			return &User{UserID: 1, UserUUID: uuid.New(), Email: "user@example.com", Status: shared.StatusInactive}, nil
-		},
-	}
-	emailTemplateRepo := &mockEmailTemplateRepo{
-		findByNameFn: func(_ string) (*branding.EmailTemplate, error) {
-			return &branding.EmailTemplate{Subject: "Reset", BodyHTML: `<a href="{{.ResetURL}}">R</a>`}, nil
-		},
-	}
-
-	svc := NewForgotPasswordService(ForgotPasswordServiceDeps{DB: gormDB, UserRepo: userRepo, UserTokenRepo: &mockUserTokenRepo{}, ClientRepo: clientRepo, Tenants: nil, EmailTemplateRepo: emailTemplateRepo, Mailer: nil})
-	resp, err := svc.SendPasswordResetEmail(context.Background(), "user@example.com", nil, nil, true)
-	require.NoError(t, err)
-	require.NotNil(t, resp)
-	assert.True(t, resp.Success)
 }
 
 func TestForgotPasswordService_SendPasswordResetEmail_FindTokensError(t *testing.T) {

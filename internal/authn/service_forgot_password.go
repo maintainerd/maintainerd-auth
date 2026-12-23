@@ -135,7 +135,10 @@ func (s *forgotPasswordService) SendPasswordResetEmail(ctx context.Context, emai
 
 		// Check if user is active
 		if user.Status != shared.StatusActive {
-			// Don't reveal if user is inactive for security
+			// Don't reveal if user is inactive for security. Cleared as well:
+			// the mail below goes to whoever is still in `user` (AUN-028), and an
+			// account that may not sign in is not sent credential mail.
+			user = nil
 			return nil
 		}
 

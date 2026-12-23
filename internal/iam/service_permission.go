@@ -408,6 +408,7 @@ func (s *permissionService) SetStatus(ctx context.Context, permissionUUID uuid.U
 		}
 
 		// Set status
+		previousStatus := permission.Status
 		permission.Status = status
 
 		// Status only: a full-row save would revert a concurrent edit (DAT-013).
@@ -417,7 +418,9 @@ func (s *permissionService) SetStatus(ctx context.Context, permissionUUID uuid.U
 		}
 
 		updatedPermission = permission
-		s.recordPermission(txCtx, tenantID, "permission.set_status", permissionUUID, auditlog.Change{After: map[string]any{"status": status}})
+		s.recordPermission(txCtx, tenantID, "permission.set_status", permissionUUID, auditlog.Change{
+			Before: map[string]any{auditKeyStatus: previousStatus}, After: map[string]any{auditKeyStatus: status},
+		})
 		return nil
 	})
 

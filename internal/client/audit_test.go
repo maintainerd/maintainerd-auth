@@ -111,7 +111,7 @@ func TestClientService_RecordsAudit(t *testing.T) {
 		assert.Equal(t, "set_status", e.Action)
 		assert.Equal(t, "client", e.ResourceType)
 		assert.Equal(t, cUUID.String(), e.ResourceID)
-		assert.JSONEq(t, `{"after":{"status":"inactive"}}`, e.Changes)
+		assert.JSONEq(t, `{"before":{"status":"active"},"after":{"status":"inactive"}}`, e.Changes)
 		assert.Equal(t, "success", e.Outcome)
 	})
 

@@ -194,6 +194,27 @@ func NewRoleService(d RoleServiceDeps) (RoleService, error) {
 	}, nil
 }
 
+// Keys of the flat audit snapshots (PLT-043).
+const (
+	auditKeyName        = "name"
+	auditKeyDescription = "description"
+	auditKeyStatus      = "status"
+	auditKeyIsSystem    = "is_system"
+)
+
+// roleAuditSnapshot is the audited view of a role: one flat snake_case map of
+// the non-secret fields a reviewer compares, for create, update and set_status.
+// It is the same key style as userAuditSnapshot (PLT-043).
+func roleAuditSnapshot(r *Role) map[string]any {
+	if r == nil {
+		return nil
+	}
+	return map[string]any{
+		auditKeyName: r.Name, auditKeyDescription: r.Description, auditKeyStatus: r.Status,
+		"is_default": r.IsDefault, auditKeyIsSystem: r.IsSystem,
+	}
+}
+
 // recordRole writes the audit row of a successful role mutation.
 func (s *roleService) recordRole(ctx context.Context, tenantID int64, action string, roleUUID uuid.UUID, change auditlog.Change) {
 	s.audit.Record(ctx, auditlog.Event{
@@ -400,7 +421,7 @@ func (s *roleService) Create(ctx context.Context, name string, description strin
 		}
 
 		res = toRoleServiceDataResult(createdRole)
-		s.recordRole(txCtx, capturedTenantID, "role.create", res.RoleUUID, auditlog.Change{After: toRoleResponseDTO(*res)})
+		s.recordRole(txCtx, capturedTenantID, "role.create", res.RoleUUID, auditlog.Change{After: roleAuditSnapshot(createdRole)})
 		return nil
 	})
 
@@ -496,6 +517,9 @@ func (s *roleService) Update(ctx context.Context, roleUUID uuid.UUID, tenantID i
 			}
 		}
 
+		// The audit row of an update holds what it replaced (PLT-043).
+		beforeSnapshot := roleAuditSnapshot(role)
+
 		// Track changed fields
 		var changed []string
 		if role.Name != name {
@@ -542,7 +566,7 @@ func (s *roleService) Update(ctx context.Context, roleUUID uuid.UUID, tenantID i
 		}
 
 		res = toRoleServiceDataResult(updatedRole)
-		s.recordRole(txCtx, tenantID, "role.update", roleUUID, auditlog.Change{After: toRoleResponseDTO(*res)})
+		s.recordRole(txCtx, tenantID, "role.update", roleUUID, auditlog.Change{Before: beforeSnapshot, After: roleAuditSnapshot(role)})
 		return nil
 	})
 
@@ -621,6 +645,7 @@ func (s *roleService) SetStatusByUUID(ctx context.Context, roleUUID uuid.UUID, t
 		}
 
 		// Update role
+		previousStatus := role.Status
 		role.Status = status
 
 		_, err = s.roleRepo.UpdateByID(txCtx, role.RoleID, map[string]any{"status": status})
@@ -630,7 +655,9 @@ func (s *roleService) SetStatusByUUID(ctx context.Context, roleUUID uuid.UUID, t
 
 		updatedRole = role
 
-		s.recordRole(txCtx, tenantID, "role.set_status", roleUUID, auditlog.Change{After: map[string]any{"status": status}})
+		s.recordRole(txCtx, tenantID, "role.set_status", roleUUID, auditlog.Change{
+			Before: map[string]any{auditKeyStatus: previousStatus}, After: map[string]any{auditKeyStatus: status},
+		})
 		return nil
 	})
 

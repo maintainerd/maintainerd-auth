@@ -675,7 +675,9 @@ func (s *policyService) SetStatusByUUID(ctx context.Context, policyUUID uuid.UUI
 			}
 		}
 
-		s.recordPolicy(txCtx, tenantID, "policy.set_status", policyUUID, auditlog.Change{After: map[string]any{"status": status}})
+		s.recordPolicy(txCtx, tenantID, "policy.set_status", policyUUID, auditlog.Change{
+			Before: map[string]any{auditKeyStatus: policy.Status}, After: map[string]any{auditKeyStatus: status},
+		})
 		return nil
 	})
 

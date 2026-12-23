@@ -378,6 +378,7 @@ func (s *serviceService) SetStatusByUUID(ctx context.Context, serviceUUID uuid.U
 			return apperror.NewValidation("system service status cannot be updated")
 		}
 
+		previousStatus := service.Status
 		service.Status = status
 
 		// Status only: a full-row save would revert a concurrent edit (DAT-013).
@@ -395,7 +396,9 @@ func (s *serviceService) SetStatusByUUID(ctx context.Context, serviceUUID uuid.U
 				return emitErr
 			}
 		}
-		s.recordService(txCtx, tenantID, "service.set_status", serviceUUID, auditlog.Change{After: map[string]any{"status": status}})
+		s.recordService(txCtx, tenantID, "service.set_status", serviceUUID, auditlog.Change{
+			Before: map[string]any{auditKeyStatus: previousStatus}, After: map[string]any{auditKeyStatus: status},
+		})
 		return nil
 	})
 

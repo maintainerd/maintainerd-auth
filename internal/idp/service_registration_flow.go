@@ -562,21 +562,28 @@ func (s *registrationFlowService) update(ctx context.Context, in RegistrationFlo
 	return s.GetByUUID(ctx, updatedRegistrationFlow.RegistrationFlowUUID, in.TenantID)
 }
 
+// auditKeyStatus is the key of a status change in an audit snapshot.
+const auditKeyStatus = "status"
+
 func (s *registrationFlowService) SetStatus(ctx context.Context, registrationFlowUUID uuid.UUID, tenantID int64, actorUserUUID uuid.UUID, status string) (*RegistrationFlowServiceDataResult, error) {
-	flow, err := s.setStatus(ctx, registrationFlowUUID, tenantID, actorUserUUID, status)
+	flow, previousStatus, err := s.setStatus(ctx, registrationFlowUUID, tenantID, actorUserUUID, status)
 	if err != nil {
 		return nil, err
 	}
-	s.recordFlow(ctx, tenantID, "registration_flow.set_status", registrationFlowUUID, auditlog.Change{After: map[string]any{"status": status}})
+	s.recordFlow(ctx, tenantID, "registration_flow.set_status", registrationFlowUUID, auditlog.Change{
+		Before: map[string]any{auditKeyStatus: previousStatus}, After: map[string]any{auditKeyStatus: status},
+	})
 	return flow, nil
 }
 
-func (s *registrationFlowService) setStatus(ctx context.Context, registrationFlowUUID uuid.UUID, tenantID int64, actorUserUUID uuid.UUID, status string) (*RegistrationFlowServiceDataResult, error) {
+// setStatus returns the updated flow and the status it had before.
+func (s *registrationFlowService) setStatus(ctx context.Context, registrationFlowUUID uuid.UUID, tenantID int64, actorUserUUID uuid.UUID, status string) (*RegistrationFlowServiceDataResult, string, error) {
 	ctx, span := tracer.Start(ctx, "registrationFlow.setStatus")
 	defer span.End()
 	span.SetAttributes(attribute.String("registrationFlow.uuid", registrationFlowUUID.String()), attribute.Int64("tenant.id", tenantID))
 
 	var updatedRegistrationFlow *RegistrationFlow
+	var previousStatus string
 
 	err := database.RunInTx(ctx, s.db, func(ctx context.Context) error {
 
@@ -594,6 +601,7 @@ func (s *registrationFlowService) setStatus(ctx context.Context, registrationFlo
 			return err
 		}
 
+		previousStatus = registrationFlow.Status
 		registrationFlow.Status = status
 		registrationFlow.UpdatedBy = &actorUser.UserID
 
@@ -613,11 +621,12 @@ func (s *registrationFlowService) setStatus(ctx context.Context, registrationFlo
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "update registration flow status failed")
-		return nil, err
+		return nil, "", err
 	}
 
 	span.SetStatus(codes.Ok, "")
-	return s.GetByUUID(ctx, updatedRegistrationFlow.RegistrationFlowUUID, tenantID)
+	flow, err := s.GetByUUID(ctx, updatedRegistrationFlow.RegistrationFlowUUID, tenantID)
+	return flow, previousStatus, err
 }
 
 func (s *registrationFlowService) Delete(ctx context.Context, registrationFlowUUID uuid.UUID, tenantID int64, actorUserUUID uuid.UUID) (*RegistrationFlowServiceDataResult, error) {

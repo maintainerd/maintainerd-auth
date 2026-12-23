@@ -1384,7 +1384,7 @@ func TestIdentityProviderService_RecordsAudit(t *testing.T) {
 		require.NoError(t, err)
 		require.Len(t, audit.entries, 1)
 		assert.Equal(t, "identity_provider.set_status", audit.entries[0].Action)
-		assert.JSONEq(t, `{"after":{"status":"inactive"}}`, audit.entries[0].Changes)
+		assert.JSONEq(t, `{"before":{"status":"active"},"after":{"status":"inactive"}}`, audit.entries[0].Changes)
 		assert.Equal(t, []bool{true}, audit.inTx, "ADR-0005: the row is written inside the status change's transaction")
 	})
 

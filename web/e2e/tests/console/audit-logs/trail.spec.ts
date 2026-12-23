@@ -1,4 +1,4 @@
-import { expect, knownBug, pageFetch, signInToConsole, test, toast, uniqueName } from '../../../lib/qa/fixtures'
+import { expect, pageFetch, signInToConsole, test, toast, uniqueName } from '../../../lib/qa/fixtures'
 import { RouteForm, freeType, ROUTES_API, routeFor } from '../events/events'
 import { STRONG_PASSWORD } from '../users/users'
 import { type AuditEntry, auditList, changesOf, entriesFor } from './audit'
@@ -86,7 +86,6 @@ test.describe('the audit trail of administrator actions', () => {
   })
 
   test('C-AUD-15 an update row holds the value before and after the change', async ({ page, operator }) => {
-    knownBug('PLT-043', 'audit rows of updates and status changes carry only the new value (no before), and their payload shapes differ per action')
     const { user: admin } = await namedAdmin(operator)
     await signInToConsole(page, admin)
     const name = uniqueName('qa-audb')

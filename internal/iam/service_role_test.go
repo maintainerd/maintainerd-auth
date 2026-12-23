@@ -441,7 +441,7 @@ func TestRoleService_Create(t *testing.T) {
 		assert.Equal(t, "role", audit.entries[0].ResourceType)
 		assert.Equal(t, result.RoleUUID.String(), audit.entries[0].ResourceID)
 		assert.Equal(t, "success", audit.entries[0].Outcome)
-		assert.Contains(t, audit.entries[0].Changes, `"after":{"role_id"`)
+		assert.JSONEq(t, `{"after":{"name":"admin","description":"desc","status":"active","is_default":true,"is_system":false}}`, audit.entries[0].Changes) // PLT-043: one flat snake_case snapshot
 		assert.Equal(t, tenantID, audit.entries[0].TenantID, "the tenant resolved from the UUID")
 	})
 }
@@ -986,7 +986,42 @@ func TestRoleService_SetStatusByUUID(t *testing.T) {
 		assert.Equal(t, "role", audit.entries[0].ResourceType)
 		assert.Equal(t, roleUUID.String(), audit.entries[0].ResourceID)
 		assert.Equal(t, "success", audit.entries[0].Outcome)
+		// PLT-043: a status change says what it replaced.
+		assert.JSONEq(t, `{"before":{"status":"active"},"after":{"status":"inactive"}}`, audit.entries[0].Changes)
 	})
+}
+
+// PLT-043: an update row holds the value before and after, in the same flat
+// snake_case shape every role row uses.
+func TestRoleService_Update_AuditHoldsBeforeAndAfter(t *testing.T) {
+	tenantID := int64(1)
+	roleUUID, actorUUID := uuid.New(), uuid.New()
+	db, mock := newMockGormDB(t)
+	mock.ExpectBegin()
+	mock.ExpectCommit()
+	rec, audit := testAudit(t)
+	existing := newRole(1, "ops", tenantID)
+	existing.Description = "before"
+	svc := mustNewRoleService(RoleServiceDeps{Audit: rec,
+		DB: db,
+		RoleRepo: &mockRoleRepo{
+			findByUUIDFn: func(_ any, _ ...string) (*Role, error) { return existing, nil },
+		},
+		PermissionRepo:     &mockPermissionRepo{},
+		RolePermissionRepo: &mockRolePermissionRepo{},
+		Actors: &mockActorReader{
+			findActorFn: func(uuid.UUID) (*shared.ActorRef, error) { return roleActorUser(tenantID), nil },
+		},
+		Tenants: &mockTenantIDs{},
+	})
+	_, err := svc.Update(context.Background(), roleUUID, tenantID, "ops", "after", false, false, shared.StatusActive, UserActor(actorUUID))
+	require.NoError(t, err)
+	require.Len(t, audit.entries, 1)
+	assert.Equal(t, "role.update", audit.entries[0].Action)
+	assert.JSONEq(t, `{
+		"before":{"name":"ops","description":"before","status":"active","is_default":false,"is_system":false},
+		"after":{"name":"ops","description":"after","status":"active","is_default":false,"is_system":false}
+	}`, audit.entries[0].Changes)
 }
 
 // ---------------------------------------------------------------------------

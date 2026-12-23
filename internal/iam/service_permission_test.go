@@ -269,7 +269,7 @@ func TestPermissionService_SetStatus(t *testing.T) {
 		assert.Equal(t, "permission", audit.entries[0].ResourceType)
 		assert.Equal(t, permUUID.String(), audit.entries[0].ResourceID)
 		assert.Equal(t, tenantID, audit.entries[0].TenantID)
-		assert.JSONEq(t, `{"after":{"status":"inactive"}}`, audit.entries[0].Changes)
+		assert.JSONEq(t, `{"before":{"status":"active"},"after":{"status":"inactive"}}`, audit.entries[0].Changes)
 	})
 }
 

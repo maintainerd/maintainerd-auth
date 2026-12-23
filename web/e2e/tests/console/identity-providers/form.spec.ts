@@ -210,15 +210,15 @@ test.describe('create identity provider', () => {
     await form.chooseProvider('Auth0')
     await form.clientId.fill('x')
     await form.secret.fill('y')
-    const rules: [string, string][] = [
-      ['http://auth.example.com', 'https'],
-      ['not a url', 'URL'],
-      ['ftp://auth.example.com', 'https'],
+    const rules: [string, RegExp][] = [
+      ['http://auth.example.com', /https/i],
+      ['not a url', /URL/i],
+      ['ftp://auth.example.com', /https/i],
     ]
     for (const [bad, hint] of rules) {
       await form.issuer.fill(bad)
       await form.issuer.blur()
-      await expect(form.errorOf(form.issuer), bad).toContainText(new RegExp(hint, 'i'))
+      await expect(form.errorOf(form.issuer), bad).toContainText(hint)
       await expectNoWrite(page, CREATE, () => form.create.click(), () => expect(form.summary).toBeVisible())
     }
     // http is for local development only.

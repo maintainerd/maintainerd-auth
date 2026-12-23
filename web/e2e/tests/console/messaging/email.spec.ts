@@ -220,7 +220,6 @@ test.describe('email delivery form', () => {
   })
 
   test('C-MSG-19 D a sender name of 200 accented letters (400 bytes, 200 characters) is saved as typed', async ({ page, operator }) => {
-    knownBug('IAM-040', 'server length limits count bytes, not characters')
     await withEmailConfig(operator, async () => {
       const form = new ConfigForm(page, 'email')
       await form.open()

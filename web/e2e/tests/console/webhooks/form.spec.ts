@@ -241,7 +241,6 @@ test.describe('create webhook', () => {
   })
 
   test('C-WHK-21 D a description of 500 Japanese characters (1500 bytes) is saved as typed', async ({ page, operator, hooks }) => {
-    knownBug('IAM-040', 'server length limits count bytes, not characters')
     const form = new WebhookForm(page)
     const url = uniqueUrl('jp')
     await form.openCreate()

@@ -329,7 +329,7 @@ func (s *authEventService) Export(ctx context.Context, filter AuthEventRepositor
 	}
 
 	switch normalizedFormat {
-	case "csv":
+	case exportFormatCSV:
 		return s.exportCSV(result.Data)
 	default:
 		return s.exportJSON(result.Data)
@@ -410,7 +410,7 @@ func (s *authEventService) exportCSV(events []AuthEventServiceDataResult) (*Auth
 		return nil, apperror.NewInternal("failed to export auth events", err)
 	}
 	return &AuthEventExport{
-		Format:      "csv",
+		Format:      exportFormatCSV,
 		ContentType: "text/csv",
 		Filename:    "auth-events.csv",
 		Data:        buffer.Bytes(),

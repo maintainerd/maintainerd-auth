@@ -163,12 +163,15 @@ func severityRank(severity string) int {
 	}
 }
 
+// exportFormatCSV is the CSV auth-event export format.
+const exportFormatCSV = "csv"
+
 func normalizeExportFormat(format string) (string, error) {
 	switch strings.ToLower(strings.TrimSpace(format)) {
 	case "", "json":
 		return "json", nil
-	case "csv":
-		return "csv", nil
+	case exportFormatCSV:
+		return exportFormatCSV, nil
 	default:
 		return "", fmt.Errorf("unsupported auth event export format: %s", format)
 	}

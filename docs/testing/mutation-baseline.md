@@ -7,3 +7,10 @@ Efficacy = killed / (killed + lived). The nightly job fails when a package drops
 |---|---|---|---|---|---|---|
 | ./internal/platform/dpop | 48 | 0 | 2 | 2 | 16 | 100.0% |
 | ./internal/platform/crypto | 45 | 0 | 1 | 0 | 6 | 100.0% |
+| ./internal/client | 845 | 133 | n/a | 330 | 480 | 86.4% |
+| ./internal/platform/middleware | 391 | 58 | n/a | 61 | 175 | 87.1% |
+| ./internal/idp | 1149 | 149 | n/a | 409 | 558 | 88.5% |
+| ./internal/iam | 995 | 106 | n/a | 301 | 745 | 90.4% |
+| ./internal/server | 189 | 48 | n/a | 146 | 112 | 79.7% |
+
+The five rows after crypto are the first sharded nightly run (run 51253614221, 2026-12-23, aggregated by the mutation-gate job; the waived count is not printed by the aggregate). oauth and authn have no row yet: their shards timed out at 60 minutes in that run.

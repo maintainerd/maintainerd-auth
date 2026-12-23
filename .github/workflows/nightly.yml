@@ -223,16 +223,34 @@ jobs:
           - { package: ./internal/platform/middleware, shard: 2/4 }
           - { package: ./internal/platform/middleware, shard: 3/4 }
           - { package: ./internal/platform/middleware, shard: 4/4 }
-          - { package: ./internal/oauth, shard: 1/6 }
-          - { package: ./internal/oauth, shard: 2/6 }
-          - { package: ./internal/oauth, shard: 3/6 }
-          - { package: ./internal/oauth, shard: 4/6 }
-          - { package: ./internal/oauth, shard: 5/6 }
-          - { package: ./internal/oauth, shard: 6/6 }
-          - { package: ./internal/authn, shard: 1/4 }
-          - { package: ./internal/authn, shard: 2/4 }
-          - { package: ./internal/authn, shard: 3/4 }
-          - { package: ./internal/authn, shard: 4/4 }
+          - { package: ./internal/oauth, shard: 1/16 }
+          - { package: ./internal/oauth, shard: 2/16 }
+          - { package: ./internal/oauth, shard: 3/16 }
+          - { package: ./internal/oauth, shard: 4/16 }
+          - { package: ./internal/oauth, shard: 5/16 }
+          - { package: ./internal/oauth, shard: 6/16 }
+          - { package: ./internal/oauth, shard: 7/16 }
+          - { package: ./internal/oauth, shard: 8/16 }
+          - { package: ./internal/oauth, shard: 9/16 }
+          - { package: ./internal/oauth, shard: 10/16 }
+          - { package: ./internal/oauth, shard: 11/16 }
+          - { package: ./internal/oauth, shard: 12/16 }
+          - { package: ./internal/oauth, shard: 13/16 }
+          - { package: ./internal/oauth, shard: 14/16 }
+          - { package: ./internal/oauth, shard: 15/16 }
+          - { package: ./internal/oauth, shard: 16/16 }
+          - { package: ./internal/authn, shard: 1/12 }
+          - { package: ./internal/authn, shard: 2/12 }
+          - { package: ./internal/authn, shard: 3/12 }
+          - { package: ./internal/authn, shard: 4/12 }
+          - { package: ./internal/authn, shard: 5/12 }
+          - { package: ./internal/authn, shard: 6/12 }
+          - { package: ./internal/authn, shard: 7/12 }
+          - { package: ./internal/authn, shard: 8/12 }
+          - { package: ./internal/authn, shard: 9/12 }
+          - { package: ./internal/authn, shard: 10/12 }
+          - { package: ./internal/authn, shard: 11/12 }
+          - { package: ./internal/authn, shard: 12/12 }
           - { package: ./internal/idp, shard: 1/4 }
           - { package: ./internal/idp, shard: 2/4 }
           - { package: ./internal/idp, shard: 3/4 }
@@ -295,6 +313,13 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
+
+      # A shard that timed out or failed uploads nothing, and a package with no
+      # shard at all would drop out of the aggregate unnoticed: refuse the run.
+      - name: Every mutation job finished
+        env:
+          RESULT: ${{ needs.mutation-operators.result }}
+        run: '[ "$RESULT" = success ] || { echo "::error::mutation jobs did not all succeed ($RESULT)"; exit 1; }'
 
       - name: Download the shard counts
         env:

@@ -1,4 +1,5 @@
 import { expectAccessible } from '../../../lib/qa/a11y'
+import { keyboardConfirmDelete } from '../../../lib/qa/confirm'
 import { expect, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { expectExactlyOneWrite, expectNoWrite, rapidClick } from '../../../lib/qa/writes'
@@ -229,12 +230,7 @@ test.describe('delete service', () => {
     await openDetails(page, svc)
     await headerAction(page, 'Delete Service')
     const dialog = page.getByRole('dialog', { name: 'Delete Service' })
-    await dialog.getByRole('textbox').fill(svc.name)
-    await dialog.getByRole('textbox').press('Tab')
-    await page.keyboard.press('Tab')
-    await expect(dialog.getByRole('button', { name: 'Delete', exact: true })).toBeFocused()
-    await page.keyboard.press('Enter')
-    await expect(toast(page, 'Service deleted successfully')).toBeVisible()
+    await keyboardConfirmDelete(page, dialog, svc.name, { method: 'DELETE', path: `/api/v1/services/${svc.id}` }, () => expect(toast(page, 'Service deleted successfully')).toBeVisible())
     expect((await operator.raw('GET', `/api/v1/services/${svc.id}`)).status()).toBe(404)
   })
 

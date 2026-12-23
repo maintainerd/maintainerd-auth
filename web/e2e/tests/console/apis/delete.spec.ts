@@ -1,4 +1,5 @@
 import { expectAccessible } from '../../../lib/qa/a11y'
+import { keyboardConfirmDelete } from '../../../lib/qa/confirm'
 import { expect, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { expectExactlyOneWrite, expectNoWrite, rapidClick } from '../../../lib/qa/writes'
@@ -78,13 +79,7 @@ test.describe('delete api', () => {
     await openDetails(page, api)
     await headerAction(page, 'Delete API')
     const dialog = page.getByRole('dialog', { name: 'Delete API' })
-    await expect(dialog.getByRole('textbox')).toBeFocused()
-    await page.keyboard.type(api.name)
-    await page.keyboard.press('Tab')
-    await page.keyboard.press('Tab')
-    await expect(dialog.getByRole('button', { name: 'Delete', exact: true })).toBeFocused()
-    await page.keyboard.press('Enter')
-    await expect(toast(page, 'API deleted successfully')).toBeVisible()
+    await keyboardConfirmDelete(page, dialog, api.name, { method: 'DELETE', path: `/api/v1/apis/${api.id}` }, () => expect(toast(page, 'API deleted successfully')).toBeVisible())
   })
 
   test('C-API-66 axe scan and raw-key check: the delete dialog', async ({ page, operator }) => {

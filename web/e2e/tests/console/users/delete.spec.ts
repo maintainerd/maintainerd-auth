@@ -1,4 +1,5 @@
-import { expectAccessible, settleAnimations } from '../../../lib/qa/a11y'
+import { expectAccessible } from '../../../lib/qa/a11y'
+import { keyboardConfirmDelete } from '../../../lib/qa/confirm'
 import { expect, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { apiFromRandomIp } from '../../../lib/qa/operator'
@@ -127,17 +128,7 @@ test.describe('delete user', () => {
     await headerAction(page, 'Delete User')
     const dialog = page.getByRole('dialog', { name: 'Delete User' })
     const name = await confirmName(dialog)
-    // The closing menu and the opening dialog trade focus as their transitions
-    // end; keys typed before that land nowhere.
-    await settleAnimations(page)
-    await expect(dialog.getByRole('textbox')).toBeFocused()
-    await page.keyboard.type(name)
-    await expect(dialog.getByRole('textbox')).toHaveValue(name)
-    await page.keyboard.press('Tab') // Cancel
-    await page.keyboard.press('Tab') // Delete
-    await expect(dialog.getByRole('button', { name: 'Delete', exact: true })).toBeFocused()
-    await page.keyboard.press('Enter')
-    await expect(toast(page, 'User deleted successfully')).toBeVisible()
+    await keyboardConfirmDelete(page, dialog, name, { method: 'DELETE', path: `/api/v1/users/${user.id}` }, () => expect(toast(page, 'User deleted successfully')).toBeVisible())
     expect((await operator.raw('GET', `/api/v1/users/${user.id}`)).status()).toBe(404)
   })
 

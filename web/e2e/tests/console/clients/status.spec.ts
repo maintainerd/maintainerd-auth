@@ -1,4 +1,5 @@
 import { expectAccessible } from '../../../lib/qa/a11y'
+import { keyboardConfirmDelete } from '../../../lib/qa/confirm'
 import { expect, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { expectExactlyOneWrite, expectNoWrite, rapidClick } from '../../../lib/qa/writes'
@@ -232,14 +233,7 @@ test.describe('client status and delete', () => {
     await page.getByRole('menuitem', { name: 'Delete Client' }).focus()
     await page.keyboard.press('Enter')
     const dialog = page.getByRole('dialog', { name: 'Delete Client' })
-    await dialog.getByRole('textbox').focus()
-    await page.keyboard.type(client.name)
-    await expect(dialog.getByRole('button', { name: 'Delete', exact: true })).toBeEnabled()
-    await page.keyboard.press('Tab')
-    await page.keyboard.press('Tab')
-    await expect(dialog.getByRole('button', { name: 'Delete', exact: true })).toBeFocused()
-    await page.keyboard.press('Enter')
-    await expect(toast(page, 'Client deleted successfully')).toBeVisible()
+    await keyboardConfirmDelete(page, dialog, client.name, { method: 'DELETE', path: `/api/v1/clients/${client.id}` }, () => expect(toast(page, 'Client deleted successfully')).toBeVisible())
     expect((await operator.raw('GET', `/api/v1/clients/${client.id}`)).status()).toBe(404)
   })
 

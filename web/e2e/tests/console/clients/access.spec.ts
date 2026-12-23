@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { expectAccessible } from '../../../lib/qa/a11y'
-import { expect, knownBug, pageFetch, signInToConsole, test, uniqueName } from '../../../lib/qa/fixtures'
+import { expect, pageFetch, signInToConsole, test, uniqueName } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { foreignClient, getClient, HEADER_KBD, openDetails, openListingFor, openSystemClientRow, seedClient } from './clients'
 
@@ -30,7 +30,6 @@ test.describe('clients listing and details', () => {
   })
 
   test('C-CLI-193 the search box finds a client by its name even when the display name is different', async ({ page, operator }) => {
-    knownBug('UIX-232', 'the listing sends the search term as the name AND the display name, so a client is found only when both contain it')
     const name = uniqueName('qa-named')
     await operator.api('POST', '/api/v1/clients', {
       name,

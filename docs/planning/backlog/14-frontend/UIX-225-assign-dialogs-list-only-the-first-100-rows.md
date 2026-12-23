@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | Medium |
 | Confidence | Confirmed (reproduced by Playwright, cases C-ROL-92, C-CLI-134 and C-CLI-149) |

@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done (reason shown; the author is not sent by the API, see below) |
 | Type | Bug |
 | Severity | Medium |
 | Confidence | Confirmed (reproduced by Playwright, case C-POL-43) |
@@ -30,3 +30,6 @@ Return `change_reason` and the author in the list DTO and render them in each hi
 
 ## Tests to add
 - Go: list history includes the reason. Console: `PolicyHistoryTab.test.tsx`. Remove the `knownBug('UIX-240', …)` line from C-POL-43 in `web/e2e/tests/console/policies/edit.spec.ts`.
+
+## Resolution
+The list DTO (`PolicyHistoryResponseDTO`) now carries `change_reason`, and the History tab prints it on each row and in the View dialog. The author is **not** part of this fix: a snapshot stores only the internal `changed_by_user_id`/`changed_by_client_id`, and exposing a user needs a cross-package lookup; the actor is recorded in the management audit log. The console's "by <user>" branch stays dormant until the API sends it.

@@ -13,7 +13,6 @@ test.describe('policies listing', () => {
   })
 
   test('C-POL-80 search finds a policy by its name; a miss shows the empty state', async ({ page, operator }) => {
-    knownBug('UIX-237', 'the term is sent as name, description and version filters that are ANDed, so a name alone finds nothing')
     const policy = await seedPolicy(operator, { description: 'Plain wording', version: 'v1' })
     await page.goto('/policies')
     const search = page.getByRole('textbox', { name: /Search policies/ })

@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { expectAccessible } from '../../../lib/qa/a11y'
-import { expect, knownBug, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
+import { expect, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { expectExactlyOneWrite, expectNoWrite, rapidClick } from '../../../lib/qa/writes'
 import { FIRST_ROLES_LABEL, HEADER_KBD, openDetails, seedClient, SERVER_ERROR, SERVER_ERROR_TEXT } from './clients'
@@ -146,7 +146,6 @@ test.describe('client roles', () => {
   })
 
   test('C-CLI-149 a role beyond the first 100 can be found and assigned', async ({ page, operator }) => {
-    knownBug('UIX-225', 'the assign dialogs load the first 100 rows and filter them in the browser, so the 101st user or role can never be found')
     const client = await seedClient(operator, { type: 'm2m' })
     const tag = randomBytes(2).toString('hex').slice(0, 4)
     for (let i = 0; i < 100; i += 10) {

@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { expectAccessible } from '../../../lib/qa/a11y'
-import { expect, knownBug, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
+import { expect, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { PASSWORD } from '../../../lib/stack'
 import { expectExactlyOneWrite, expectNoWrite, rapidClick } from '../../../lib/qa/writes'
@@ -160,7 +160,6 @@ test.describe('role users', () => {
   })
 
   test('C-ROL-92 a user beyond the first 100 can be found and assigned', async ({ page, operator, seedUser }) => {
-    knownBug('UIX-225', 'the assign-users dialog loads the first 100 users and filters them in the browser, so user 101 and later can never be found')
     test.setTimeout(240_000) // seeding 100 users hashes 100 passwords
     const role = await operator.role([], 'qa-many')
     // Users sort by username: 100 fillers that sort before the target push it past the first page.

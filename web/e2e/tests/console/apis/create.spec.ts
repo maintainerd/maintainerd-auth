@@ -288,7 +288,6 @@ test.describe('create api', () => {
   })
 
   test('C-API-20 the chosen service stays named in the Service field after the list closes', async ({ page, operator }) => {
-    knownBug('UIX-243', 'a service picked from a server-searched list shows the placeholder again once the search is cleared')
     const service = await seedService(operator)
     // 20 services that sort first push this one off the picker's first page of 20
     for (let i = 0; i < 20; i++) await operator.api('POST', '/api/v1/services', { name: `${service.name}-p${i}`, display_name: `A pad ${service.name} ${i}`, description: '', version: 'v1', status: 'active' })

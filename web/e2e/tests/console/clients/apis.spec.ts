@@ -1,5 +1,5 @@
 import { expectAccessible } from '../../../lib/qa/a11y'
-import { expect, knownBug, pageFetch, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
+import { expect, pageFetch, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { expectExactlyOneWrite, expectNoWrite, rapidClick } from '../../../lib/qa/writes'
 import { getClientApis, HEADER_KBD, openDetails, seedAuthApiPermissions, seedBareApi, seedClient, SERVER_ERROR, SERVER_ERROR_TEXT, typeConfirmName } from './clients'
@@ -199,7 +199,6 @@ test.describe('client APIs and permissions', () => {
   })
 
   test('C-CLI-133 the API picker\'s search finds an API by its name', async ({ page, operator }) => {
-    knownBug('UIX-231', 'the Add API search matches the API\'s UUID (the cmdk item value), so typing its name or display name finds nothing')
     const client = await seedClient(operator, { type: 'm2m' })
     const api = await seedBareApi(operator)
     await openDetails(page, client, 'apis')
@@ -211,7 +210,6 @@ test.describe('client APIs and permissions', () => {
   })
 
   test('C-CLI-134 a permission beyond the first 100 of an API can be found and granted', async ({ page, operator }) => {
-    knownBug('UIX-225', 'the add dialogs load the first 100 rows and filter them in the browser: the Auth API has 125 permissions and the last 25 cannot be reached')
     const client = await seedClient(operator, { type: 'm2m' })
     const { api } = await seedAuthApiPermissions(operator)
     await openDetails(page, client, 'apis')

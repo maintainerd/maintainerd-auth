@@ -343,7 +343,6 @@ test.describe('add permission', () => {
   })
 
   test('C-PRM-17 the API picked from the search stays visible in the picker', async ({ page, operator }) => {
-    knownBug('UIX-243', 'the picker shows "Select API" again once the search is cleared, when the API is outside the first 20')
     const api = await seedApi(operator)
     // 20 more APIs sorting before this one push it off the picker's first page
     for (let i = 0; i < 20; i++) await operator.api('POST', '/api/v1/apis', { name: `${api.name}-p${i}`, display_name: `A pad ${api.name} ${i}`, description: 'pad', status: 'active', service_id: api.serviceId })

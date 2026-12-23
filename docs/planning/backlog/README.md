@@ -175,8 +175,8 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [11-testing](11-testing/README.md) | 10 | 8 | 10 | 2 | 30 | 23/30 | 0 |
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 5 | 7 | 7/7 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 12 | 7 | 22 | 22/22 | 0 |
-| [14-frontend](14-frontend/README.md) | 0 | 7 | 53 | 24 | 84 | 76/84 | 0 |
-| **Total** | **16** | **81** | **219** | **116** | **432** | **369/432** | **27** |
+| [14-frontend](14-frontend/README.md) | 0 | 7 | 53 | 24 | 84 | 82/84 | 0 |
+| **Total** | **16** | **81** | **219** | **116** | **432** | **375/432** | **27** |
 
 ### All tickets (most severe first)
 
@@ -509,19 +509,19 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [UIX-222](14-frontend/UIX-222-optional-phone-cannot-be-removed.md) | 14-frontend | 🟡 Medium | Bug | An optional phone cannot be removed: the emptied phone field still holds the dial code and fails validation | Confirmed |
 | 🟨 Partial | [UIX-223](14-frontend/UIX-223-slug-inputs-drop-capital-letters.md) | 14-frontend | 🟡 Medium | Bug | Name inputs delete capital letters instead of lower-casing them ("read:Users" becomes "read:sers") | Confirmed |
 | ✅ Done | [UIX-224](14-frontend/UIX-224-duplicate-name-409-is-a-toast-only.md) | 14-frontend | 🟡 Medium | Bug | A duplicate role or client name is answered 409 but shown only as a toast: the Name field carries no error | Confirmed |
-| ⬜ Todo | [UIX-225](14-frontend/UIX-225-assign-dialogs-list-only-the-first-100-rows.md) | 14-frontend | 🟡 Medium | Bug | The assign dialogs load the first 100 rows and filter them in the browser, so the 101st user, role or permission can never be picked | Confirmed |
+| ✅ Done | [UIX-225](14-frontend/UIX-225-assign-dialogs-list-only-the-first-100-rows.md) | 14-frontend | 🟡 Medium | Bug | The assign dialogs load the first 100 rows and filter them in the browser, so the 101st user, role or permission can never be picked | Confirmed |
 | ✅ Done | [UIX-227](14-frontend/UIX-227-api-picker-combobox-has-no-accessible-name.md) | 14-frontend | 🟡 Medium | Bug | The "Select API" combobox button in the add-permission dialogs has no accessible name | Confirmed |
 | ✅ Done | [UIX-229](14-frontend/UIX-229-uri-row-remove-button-has-no-accessible-name.md) | 14-frontend | 🟡 Medium | Bug | The trash button beside each redirect URI, logout URL and origin has no accessible name | Confirmed |
 | ✅ Done | [UIX-230](14-frontend/UIX-230-client-connection-editor-controls-have-no-accessible-name.md) | 14-frontend | 🟡 Medium | Bug | The Default, Enabled and Allow token exchange switches and the Display order input of a client's Edit Connection have no accessible name | Confirmed |
-| ⬜ Todo | [UIX-231](14-frontend/UIX-231-add-api-dialog-search-matches-the-uuid-not-the-name.md) | 14-frontend | 🟡 Medium | Bug | The search box of "Add API to Client" matches the API's UUID, so typing its name finds nothing | Confirmed |
-| ⬜ Todo | [UIX-232](14-frontend/UIX-232-client-search-requires-the-term-in-name-and-display-name.md) | 14-frontend | 🟡 Medium | Bug | The clients search finds a client only when both its name and its display name contain the term | Confirmed |
+| ✅ Done | [UIX-231](14-frontend/UIX-231-add-api-dialog-search-matches-the-uuid-not-the-name.md) | 14-frontend | 🟡 Medium | Bug | The search box of "Add API to Client" matches the API's UUID, so typing its name finds nothing | Confirmed |
+| ✅ Done | [UIX-232](14-frontend/UIX-232-client-search-requires-the-term-in-name-and-display-name.md) | 14-frontend | 🟡 Medium | Bug | The clients search finds a client only when both its name and its display name contain the term | Confirmed |
 | ✅ Done | [UIX-234](14-frontend/UIX-234-role-users-and-client-roles-rows-nest-a-button-inside-a-button.md) | 14-frontend | 🟡 Medium | Bug | The Users tab of a role and the Roles tab of a client nest the "Open menu" button inside a role=button row | Confirmed |
 | ✅ Done | [UIX-235](14-frontend/UIX-235-client-type-select-loses-focus-after-a-keyboard-choice.md) | 14-frontend | 🟡 Medium | Bug | Choosing a client type with the keyboard drops focus to the page body | Confirmed |
-| ⬜ Todo | [UIX-237](14-frontend/UIX-237-multi-field-listing-search-requires-every-field-to-match.md) | 14-frontend | 🟡 Medium | Bug | A listing search that maps to several fields finds a row only when the term is in all of them | Confirmed |
-| ⬜ Todo | [UIX-240](14-frontend/UIX-240-policy-history-tab-hides-the-change-reason.md) | 14-frontend | 🟡 Medium | Bug | The policy History tab never shows the change reason the edit form collects | Confirmed |
+| ✅ Done | [UIX-237](14-frontend/UIX-237-multi-field-listing-search-requires-every-field-to-match.md) | 14-frontend | 🟡 Medium | Bug | A listing search that maps to several fields finds a row only when the term is in all of them | Confirmed |
+| ✅ Done | [UIX-240](14-frontend/UIX-240-policy-history-tab-hides-the-change-reason.md) | 14-frontend | 🟡 Medium | Bug | The policy History tab never shows the change reason the edit form collects | Confirmed |
 | ✅ Done | [UIX-241](14-frontend/UIX-241-policy-statement-effect-select-and-remove-buttons-have-no-name.md) | 14-frontend | 🟡 Medium | Bug | The policy editor's Effect select and its resource/action remove buttons have no accessible name | Confirmed |
 | ✅ Done | [UIX-242](14-frontend/UIX-242-policy-statement-entry-errors-not-shown.md) | 14-frontend | 🟡 Medium | Bug | An empty resource or action entry in the policy editor is counted in the error summary but shows no message | Confirmed |
-| ⬜ Todo | [UIX-243](14-frontend/UIX-243-searchable-select-loses-the-selected-label.md) | 14-frontend | 🟡 Medium | Bug | A server-searched select shows its placeholder again after the pick, though the value is set | Confirmed |
+| ✅ Done | [UIX-243](14-frontend/UIX-243-searchable-select-loses-the-selected-label.md) | 14-frontend | 🟡 Medium | Bug | A server-searched select shows its placeholder again after the pick, though the value is set | Confirmed |
 | ✅ Done | [UIX-244](14-frontend/UIX-244-toast-nested-validation-details-render-object-object.md) | 14-frontend | 🟡 Medium | Bug | A nested server validation error is toasted as "Validation failed: Document [object Object]" | Confirmed |
 | 🟨 Partial | [ARC-018](10-architecture-consistency/ARC-018-dead-code-and-suppressed-unused-warnings.md) | 10-architecture-consistency | ⚪ Low | Tech debt | Dead code — 75 unreachable functions (excluding build-tagged webui) and 9 `lint:ignore U1000` suppressions, including an unwired OIDC back-channel logout sender | Confirmed |
 | 🟨 Partial | [ARC-019](10-architecture-consistency/ARC-019-file-role-naming-and-test-layout-drift.md) | 10-architecture-consistency | ⚪ Low | Consistency | File-role, naming and test-layout conventions drift package by package | Confirmed |

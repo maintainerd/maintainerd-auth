@@ -21,7 +21,6 @@ test.describe('apis listing', () => {
   })
 
   test('C-API-100b the search box finds an API by its name alone, and by its display name alone', async ({ page, operator }) => {
-    knownBug('UIX-237', 'the listing search sends the term as both name and display_name filters, which the server ANDs: a name alone finds nothing')
     const api = await seedApi(operator, { displayName: 'Medlexer Billing Gateway' })
     await page.goto('/apis')
     for (const term of [api.name, 'Medlexer Billing']) {

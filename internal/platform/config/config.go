@@ -17,7 +17,9 @@ import (
 // MIGRATIONS_VALIDATE values.
 const (
 	// envProduction is the APP_ENV value for production, the secure default.
-	envProduction            = "production"
+	envProduction = "production"
+	// EnvDevelopment is the APP_ENV value of a development deployment.
+	EnvDevelopment           = "development"
 	MigrationsValidateStrict = "strict"
 	// MigrationsValidateWarn starts on a schema the code may not match. It exists
 	// to get a broken deployment up long enough to investigate, never as a default.
@@ -244,7 +246,7 @@ func Init() error {
 	// Every check compares with "production", so an unknown value such as "prod"
 	// would silently run the development posture: reject it (PLT-012).
 	AppEnv = strings.ToLower(strings.TrimSpace(GetEnvOrDefault("APP_ENV", envProduction)))
-	if AppEnv != envProduction && AppEnv != "development" {
+	if AppEnv != envProduction && AppEnv != EnvDevelopment {
 		return fmt.Errorf("APP_ENV=%q is not supported: use production or development", AppEnv)
 	}
 	if err := checkTrustAllProxies(AppEnv, GetEnvOrDefault("TRUST_ALL_PROXIES", "")); err != nil {
@@ -583,7 +585,7 @@ func normalizeIssuer(raw, appEnv string) (string, error) {
 	}
 	host := u.Hostname()
 	loopback := host == "localhost" || strings.HasSuffix(host, ".localhost") || net.ParseIP(host).IsLoopback()
-	if u.Scheme != "https" && (u.Scheme != "http" || appEnv != "development" || !loopback) {
+	if u.Scheme != "https" && (u.Scheme != "http" || appEnv != EnvDevelopment || !loopback) {
 		return "", fmt.Errorf("APP_PUBLIC_HOSTNAME must use https (http only for localhost with APP_ENV=development), got %q", raw)
 	}
 	return issuer, nil

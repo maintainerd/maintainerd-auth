@@ -95,7 +95,7 @@ func NewProvider(ctx context.Context, cfg ProviderConfig) (Provider, error) {
 	case "log", "":
 		// The log provider would write OTP messages to the logs, and "" (no
 		// config) fell through to it, so it is development-only (PLT-006).
-		if config.AppEnv != "development" {
+		if config.AppEnv != config.EnvDevelopment {
 			return nil, fmt.Errorf("sms: no usable provider configured (%q is development-only)", cfg.Provider)
 		}
 		return &logProvider{}, nil

@@ -403,7 +403,7 @@ func (s *oauthAuthorizeService) Authorize(ctx context.Context, req OAuthAuthoriz
 
 	// prompt=consent asks for the consent screen even when a grant covers the
 	// scopes, for clients that ask consent at all (OAU-014).
-	if needsConsent || (client.RequireConsent && promptHas(req.Prompt, "consent")) {
+	if needsConsent || (client.RequireConsent && promptHas(req.Prompt, promptConsent)) {
 		if req.Prompt == "none" {
 			span.SetStatus(codes.Error, "consent required during non-interactive authorization")
 			return nil, apperror.NewOAuthConsentRequired("user consent is required")
@@ -1282,8 +1282,8 @@ func (s *oauthAuthorizeService) ContinueAuthorize(ctx context.Context, requestID
 		return nil, apperror.NewOAuthLoginRequired("re-authentication required")
 	}
 	resumedPrompt := ""
-	if promptHas(savedPrompt, "consent") {
-		resumedPrompt = "consent"
+	if promptHas(savedPrompt, promptConsent) {
+		resumedPrompt = promptConsent
 	}
 
 	req := OAuthAuthorizeRequestDTO{

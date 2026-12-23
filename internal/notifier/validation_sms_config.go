@@ -11,7 +11,7 @@ import (
 // implementation (PLT-006).
 func smsProviders() []any {
 	providers := []any{"twilio", "sns", "vonage"}
-	if config.AppEnv == "development" {
+	if config.AppEnv == config.EnvDevelopment {
 		providers = append(providers, "log")
 	}
 	return providers

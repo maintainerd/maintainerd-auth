@@ -86,6 +86,10 @@ test.describe('invitation', () => {
     for (const length of [policy.min_length, policy.max_length]) {
       // An accepted password creates the account and leaves the form, and an
       // invitation is single use: each accepted length gets its own invitation.
+      // Accepting signs the new account in; a later invitation opened in that
+      // session swaps to "Sign out to continue" once the account loads, so start
+      // each one signed out.
+      await page.context().clearCookies()
       await page.goto(await invitationLink(operator, `${uniqueName('qa-inv')}@e2e.test`))
       await expect(form.heading).toBeVisible()
       await form.terms.check()

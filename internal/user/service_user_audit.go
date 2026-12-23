@@ -18,6 +18,44 @@ import (
 // write, so the REST and gRPC transports are audited the same way. A refused
 // or failed call records nothing; the route backstop's floor row covers it.
 
+// userSnapshot is the one flat shape both snapshots below take.
+func userSnapshot(username, email, phone, status string, emailVerified, phoneVerified bool) map[string]any {
+	return map[string]any{
+		auditKeyUsername: username, auditKeyEmail: email, auditKeyPhone: phone, auditKeyStatus: status,
+		auditKeyEmailVerified: emailVerified, auditKeyPhoneVerified: phoneVerified,
+	}
+}
+
+// Keys of the user audit snapshots.
+const (
+	auditKeyUsername      = "username"
+	auditKeyEmail         = "email"
+	auditKeyPhone         = "phone"
+	auditKeyStatus        = "status"
+	auditKeyEmailVerified = "is_email_verified"
+	auditKeyPhoneVerified = "is_phone_verified"
+)
+
+// userAuditSnapshot is the audited view of a user: one flat snake_case map of the
+// non-secret fields a reviewer compares. It replaces a dump of the service result
+// (capitalised keys, a nested tenant, login counters) and uses the same key style
+// as the role rows (PLT-043).
+func userAuditSnapshot(u *UserServiceDataResult) map[string]any {
+	if u == nil {
+		return nil
+	}
+	return userSnapshot(u.Username, u.Email, u.Phone, u.Status, u.IsEmailVerified, u.IsPhoneVerified)
+}
+
+// userModelAuditSnapshot is userAuditSnapshot for a stored user, taken before an
+// update so the audit row can say what it replaced.
+func userModelAuditSnapshot(u *User) map[string]any {
+	if u == nil {
+		return nil
+	}
+	return userSnapshot(u.Username, u.Email, u.Phone, u.Status, u.IsEmailVerified, u.IsPhoneVerified)
+}
+
 // recordUser writes the audit row of a successful change to a user.
 func (s *userService) recordUser(ctx context.Context, tenantID int64, action string, userUUID uuid.UUID, change auditlog.Change) {
 	s.audit.Record(ctx, auditlog.Event{
@@ -31,25 +69,27 @@ func (s *userService) Create(ctx context.Context, username string, email *string
 	if err != nil {
 		return nil, err
 	}
-	s.recordUser(ctx, tenantID, "user.create", result.UserUUID, auditlog.Change{After: result})
+	s.recordUser(ctx, tenantID, "user.create", result.UserUUID, auditlog.Change{After: userAuditSnapshot(result)})
 	return result, nil
 }
 
 func (s *userService) Update(ctx context.Context, userUUID uuid.UUID, tenantID int64, username string, email *string, phone *string, status string, metadata datatypes.JSON, updaterUserUUID uuid.UUID) (*UserServiceDataResult, error) {
-	result, err := s.updateUser(ctx, userUUID, tenantID, username, email, phone, status, metadata, updaterUserUUID)
+	result, before, err := s.updateUser(ctx, userUUID, tenantID, username, email, phone, status, metadata, updaterUserUUID)
 	if err != nil {
 		return nil, err
 	}
-	s.recordUser(ctx, tenantID, "user.update", userUUID, auditlog.Change{After: result})
+	s.recordUser(ctx, tenantID, "user.update", userUUID, auditlog.Change{Before: before, After: userAuditSnapshot(result)})
 	return result, nil
 }
 
 func (s *userService) SetStatus(ctx context.Context, userUUID uuid.UUID, tenantID int64, status string, updaterUserUUID uuid.UUID) (*UserServiceDataResult, error) {
-	result, err := s.setUserStatus(ctx, userUUID, tenantID, status, updaterUserUUID)
+	result, previousStatus, err := s.setUserStatus(ctx, userUUID, tenantID, status, updaterUserUUID)
 	if err != nil {
 		return nil, err
 	}
-	s.recordUser(ctx, tenantID, "user.set_status", userUUID, auditlog.Change{After: map[string]any{"status": status}})
+	s.recordUser(ctx, tenantID, "user.set_status", userUUID, auditlog.Change{
+		Before: map[string]any{auditKeyStatus: previousStatus}, After: map[string]any{auditKeyStatus: status},
+	})
 	return result, nil
 }
 

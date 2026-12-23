@@ -617,6 +617,7 @@ func (s *identityProviderService) SetStatusByUUID(ctx context.Context, idpUUID u
 		}
 
 		// Set status
+		previousStatus := idp.Status
 		idp.Status = status
 
 		// Status only: a full-row save would revert a concurrent edit (DAT-013).
@@ -629,7 +630,9 @@ func (s *identityProviderService) SetStatusByUUID(ctx context.Context, idpUUID u
 		if err != nil {
 			return err
 		}
-		s.recordProvider(ctx, tenantID, "identity_provider.set_status", idpUUID, auditlog.Change{After: map[string]any{"status": status}})
+		s.recordProvider(ctx, tenantID, "identity_provider.set_status", idpUUID, auditlog.Change{
+			Before: map[string]any{auditKeyStatus: previousStatus}, After: map[string]any{auditKeyStatus: status},
+		})
 		return nil
 	})
 

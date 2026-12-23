@@ -254,6 +254,9 @@ type ClientService interface {
 	MatchRedirectURI(ctx context.Context, tenantID, clientID int64, candidate string) (mismatch, err error)
 }
 
+// clientAuditKeyStatus is the key of a status change in an audit snapshot.
+const clientAuditKeyStatus = "status"
+
 var (
 	generateClientIdentifier = crypto.GenerateIdentifier
 	hashClientSecret         = security.HashClientSecret
@@ -1071,6 +1074,7 @@ func (s *clientService) SetStatusByUUID(ctx context.Context, ClientUUID uuid.UUI
 		}
 
 		// Set values
+		previousStatus := Client.Status
 		Client.Status = status
 
 		// Update
@@ -1089,7 +1093,9 @@ func (s *clientService) SetStatusByUUID(ctx context.Context, ClientUUID uuid.UUI
 				return emitErr
 			}
 		}
-		s.record(txCtx, tenantID, "set_status", "client", ClientUUID, auditlog.Change{After: map[string]any{"status": status}})
+		s.record(txCtx, tenantID, "set_status", "client", ClientUUID, auditlog.Change{
+			Before: map[string]any{clientAuditKeyStatus: previousStatus}, After: map[string]any{clientAuditKeyStatus: status},
+		})
 		return nil
 	})
 

@@ -519,6 +519,7 @@ func (s *tenantService) setStatus(ctx context.Context, tenantUUID uuid.UUID, sta
 		if err := checkStatusChange(tenant, from); err != nil {
 			return err
 		}
+		previousStatus := tenant.Status
 
 		if err := txTenantRepo.SetStatusByUUID(txCtx, tenantUUID, status); err != nil {
 			return err
@@ -542,7 +543,9 @@ func (s *tenantService) setStatus(ctx context.Context, tenantUUID uuid.UUID, sta
 			return err
 		}
 		t := toTenantServiceDataResult(updatedTenant)
-		s.recordTenant(txCtx, auditAction, t, auditlog.Change{After: toTenantResponseDTO(*t), Reason: reason})
+		s.recordTenant(txCtx, auditAction, t, auditlog.Change{
+			Before: map[string]any{"status": previousStatus}, After: toTenantResponseDTO(*t), Reason: reason,
+		})
 		return nil
 	})
 	if err != nil {

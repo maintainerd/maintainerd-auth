@@ -427,6 +427,7 @@ func (s *apiService) SetStatusByUUID(ctx context.Context, apiUUID uuid.UUID, ten
 			return apperror.NewValidation("system API status cannot be updated")
 		}
 
+		previousStatus := api.Status
 		api.Status = status
 
 		// Status only: a full-row save would revert a concurrent edit (DAT-013).
@@ -444,7 +445,9 @@ func (s *apiService) SetStatusByUUID(ctx context.Context, apiUUID uuid.UUID, ten
 				return emitErr
 			}
 		}
-		s.recordAPI(txCtx, tenantID, "api.set_status", apiUUID, auditlog.Change{After: map[string]any{"status": status}})
+		s.recordAPI(txCtx, tenantID, "api.set_status", apiUUID, auditlog.Change{
+			Before: map[string]any{auditKeyStatus: previousStatus}, After: map[string]any{auditKeyStatus: status},
+		})
 		return nil
 	})
 

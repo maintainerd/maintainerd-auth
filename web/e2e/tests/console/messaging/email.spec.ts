@@ -243,7 +243,6 @@ test.describe('email delivery form', () => {
   })
 
   test('C-MSG-12 D leading and trailing spaces in the host and addresses are not stored', async ({ page, operator }) => {
-    knownBug('PLT-047', 'the email and SMS config APIs store values the forms refuse or the server should clean: a padded host, a javascript: logo URL, a negative daily limit, a malformed From Number')
     await withEmailConfig(operator, async () => {
       const form = new ConfigForm(page, 'email')
       await form.open()

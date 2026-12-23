@@ -188,7 +188,6 @@ test.describe('SMS delivery form', () => {
   })
 
   test('C-MSG-40 D the server refuses a negative daily send limit, a From Number that is not a phone number and a provider switch without the new secret', async ({ operator }) => {
-    knownBug('PLT-047', 'the email and SMS config APIs store values the forms refuse or the server should clean: a padded host, a javascript: logo URL, a negative daily limit, a malformed From Number')
     await withSmsConfig(operator, async () => {
       await operator.api('PUT', SMS_API, { provider: 'twilio', account_sid: 'ACa', auth_token: secretValue('sms') })
       const statuses = [

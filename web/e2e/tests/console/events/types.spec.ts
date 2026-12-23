@@ -84,7 +84,7 @@ test.describe('event types', () => {
   })
 
   test('C-EVT-34 the Event Types tab of an event-route:read admin shows a type the tenant switched off as off', async ({ page, operator, readyUser }) => {
-    knownBug('UIX-246', 'the Event Types tab offers every on/off switch to an admin without webhook-endpoint:update, and shows state it cannot read')
+    knownBug('UIX-254', 'the Event Types tab offers every on/off switch to an admin without webhook-endpoint:update, and shows state it cannot read')
     const type = (await eventTypes(operator))[33]
     const reader = await operator.role(['event-route:read'], 'qa-evt-reader')
     const lesser = await readyUser({ roleIds: [reader.id] })
@@ -121,7 +121,7 @@ test.describe('event types', () => {
   })
 
   test('C-EVT-38 a switched-off event type is still readable: the dimmed row meets the contrast threshold', async ({ page, operator }) => {
-    knownBug('UIX-257', 'the row of a disabled event type is dimmed with opacity-50, which drops its key and description below the 4.5:1 contrast of WCAG 1.4.3')
+    knownBug('UIX-265', 'the row of a disabled event type is dimmed with opacity-50, which drops its key and description below the 4.5:1 contrast of WCAG 1.4.3')
     const type = (await eventTypes(operator))[36]
     await operator.api('PUT', TENANT_TYPES_API, { event_type_id: type.uuid, enabled: false })
     await operator.api('PUT', TENANT_TYPES_API, { event_type_id: type.uuid, enabled: false }) // the second call stores it (PLT-042)

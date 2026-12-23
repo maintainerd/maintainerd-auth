@@ -153,7 +153,7 @@ test.describe('event routes keyboard, axe and translation keys', () => {
   })
 
   test('C-EVT-45 axe: the open event type list of the create form', async ({ page }) => {
-    knownBug('UIX-247', 'the scrollable viewport of an open select list is not keyboard-focusable (axe scrollable-region-focusable)')
+    knownBug('UIX-255', 'the scrollable viewport of an open select list is not keyboard-focusable (axe scrollable-region-focusable)')
     const form = new RouteForm(page)
     await form.openCreate()
     await form.type.click()

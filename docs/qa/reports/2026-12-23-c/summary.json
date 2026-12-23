@@ -1,0 +1,3135 @@
+{
+  "generatedAt": "2026-12-23T07:44:36.617Z",
+  "status": "passed",
+  "totals": {
+    "cases": 330,
+    "pass": 264,
+    "known-bug": 66
+  },
+  "areas": {
+    "console/messaging": {
+      "cases": 42,
+      "pass": 32,
+      "known-bug": 10
+    },
+    "console/security": {
+      "cases": 138,
+      "pass": 109,
+      "known-bug": 29
+    },
+    "console/templates": {
+      "cases": 80,
+      "pass": 66,
+      "known-bug": 14
+    },
+    "console/webhooks": {
+      "cases": 70,
+      "pass": 57,
+      "known-bug": 13
+    }
+  },
+  "cases": [
+    {
+      "area": "console/messaging",
+      "id": "C-MSG-01",
+      "title": "email delivery form › C-MSG-01 A happy path: every field saved as entered, shown on the delivery tab, returned by the API",
+      "file": "console/messaging/email.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5779,
+      "tickets": []
+    },
+    {
+      "area": "console/messaging",
+      "id": "C-MSG-02",
+      "title": "email delivery form › C-MSG-02 A the password is write-only: never in the API, the delivery tab or the form after saving; blank keeps it and is not sent",
+      "file": "console/messaging/email.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7416,
+      "tickets": []
+    },
+    {
+      "area": "console/messaging",
+      "id": "C-MSG-03",
+      "title": "email delivery form › C-MSG-03 A the Show password toggle reveals only what was typed in this session",
+      "file": "console/messaging/email.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6180,
+      "tickets": []
+    },
+    {
+      "area": "console/messaging",
+      "id": "C-MSG-04",
+      "title": "email delivery form › C-MSG-04 A the empty state offers Configure; the delivery tab and /email-config/status agree after a save",
+      "file": "console/messaging/email.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6464,
+      "tickets": []
+    },
+    {
+      "area": "console/messaging",
+      "id": "C-MSG-05",
+      "title": "email delivery form › C-MSG-05 B an empty From Address: its own message, the summary counts it, aria-invalid, no PUT",
+      "file": "console/messaging/email.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 10713,
+      "tickets": [
+        "UIX-255: the messaging configure forms show no error summary and show a server refusal only as a toast"
+      ]
+    },
+    {
+      "area": "console/messaging",
+      "id": "C-MSG-06",
+      "title": "email delivery form › C-MSG-06 C format rules: addresses, port and logo URL each show their message, no PUT",
+      "file": "console/messaging/email.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5731,
+      "tickets": []
+    },
+    {
+      "area": "console/messaging",
+      "id": "C-MSG-07",
+      "title": "email delivery form › C-MSG-07 C a logo URL that is not http(s) is refused by the form (javascript:, data:, a bare host)",
+      "file": "console/messaging/email.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5768,
+      "tickets": []
+    },
+    {
+      "area": "console/messaging",
+      "id": "C-MSG-08",
+      "title": "email delivery form › C-MSG-08 D port 0, 1, 65535 and 65536: the bounds the form and the server agree on",
+      "file": "console/messaging/email.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7043,
+      "tickets": []
+    },
+    {
+      "area": "console/messaging",
+      "id": "C-MSG-09",
+      "title": "email delivery form › C-MSG-09 D the server refuses out-of-range and malformed values the same way (crafted requests)",
+      "file": "console/messaging/email.spec.ts",
+      "outcome": "pass",
+      "durationMs": 4857,
+      "tickets": []
+    },
+    {
+      "area": "console/messaging",
+      "id": "C-MSG-10",
+      "title": "email delivery form › C-MSG-10 D a 255-character host, user name and sender name are saved",
+      "file": "console/messaging/email.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7148,
+      "tickets": []
+    },
+    {
+      "area": "console/messaging",
+      "id": "C-MSG-11",
+      "title": "email delivery form › C-MSG-11 D a 256-character host, user name or sender name is refused on the field before any request",
+      "file": "console/messaging/email.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 10116,
+      "tickets": [
+        "UIX-255: the messaging configure forms show no error summary and show a server refusal only as a toast"
+      ]
+    },
+    {
+      "area": "console/messaging",
+      "id": "C-MSG-12",
+      "title": "email delivery form › C-MSG-12 D leading and trailing spaces in the host and addresses are not stored",
+      "file": "console/messaging/email.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 9014,
+      "tickets": [
+        "PLT-043: the email and SMS config APIs store values the forms refuse or the server should clean: a padded host, a javascript: logo URL, a negative daily limit, a malformed From Number"
+      ]
+    },
+    {
+      "area": "console/messaging",
+      "id": "C-MSG-13",
+      "title": "email delivery form › C-MSG-13 F double click Save Changes sends exactly one PUT",
+      "file": "console/messaging/email.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5641,
+      "tickets": []
+    },
+    {
+      "area": "console/messaging",
+      "id": "C-MSG-14",
+      "title": "email delivery form › C-MSG-14 G a 500 on save: the message is shown, the form keeps its values and is usable, nothing claims success",
+      "file": "console/messaging/email.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6786,
+      "tickets": []
+    },
+    {
+      "area": "console/messaging",
+      "id": "C-MSG-15",
+      "title": "email delivery form › C-MSG-15 G a real 400 from the server (a field the form lets through): its reason is shown on the form",
+      "file": "console/messaging/email.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 10508,
+      "tickets": [
+        "UIX-255: the messaging configure forms show no error summary and show a server refusal only as a toast"
+      ]
+    },
+    {
+      "area": "console/messaging",
+      "id": "C-MSG-16",
+      "title": "email delivery form › C-MSG-16 J reload mid-edit asks first and drops the edit; Back offers Keep editing or Discard; Back after saving sends no second PUT",
+      "file": "console/messaging/email.spec.ts",
+      "outcome": "pass",
+      "durationMs": 10493,
+      "tickets": []
+    },
+    {
+      "area": "console/messaging",
+      "id": "C-MSG-17",
+      "title": "email delivery form › C-MSG-17 K keyboard only: Tab through the fields in order, change the encryption with the keys, Enter saves",
+      "file": "console/messaging/email.spec.ts",
+      "outcome": "pass",
+      "durationMs": 13240,
+      "tickets": []
+    },
+    {
+      "area": "console/messaging",
+      "id": "C-MSG-18",
+      "title": "email delivery form › C-MSG-18 K and L axe and raw-key scan: the delivery tab, the form, the form with every error, the discard dialog",
+      "file": "console/messaging/email.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7913,
+      "tickets": []
+    },
+    {
+      "area": "console/messaging",
+      "id": "C-MSG-19",
+      "title": "email delivery form › C-MSG-19 D a sender name of 200 accented letters (400 bytes, 200 characters) is saved as typed",
+      "file": "console/messaging/email.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 10616,
+      "tickets": [
+        "IAM-040: server length limits count bytes, not characters"
+      ]
+    },
+    {
+      "area": "console/messaging",
+      "id": "C-MSG-31",
+      "title": "SMS delivery form › C-MSG-31 A happy path (Twilio): every field saved as entered, shown on the delivery tab, returned by the API",
+      "file": "console/messaging/sms.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5824,
+      "tickets": []
+    },
+    {
+      "area": "console/messaging",
+      "id": "C-MSG-32",
+      "title": "SMS delivery form › C-MSG-32 A the From Number is stored in E.164 whatever way it is typed",
+      "file": "console/messaging/sms.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5753,
+      "tickets": []
+    },
+    {
+      "area": "console/messaging",
+      "id": "C-MSG-33",
+      "title": "SMS delivery form › C-MSG-33 A each provider shows its own credential labels and only the sender fields it uses; Log (testing) takes no credentials",
+      "file": "console/messaging/sms.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7602,
+      "tickets": []
+    },
+    {
+      "area": "console/messaging",
+      "id": "C-MSG-34",
+      "title": "SMS delivery form › C-MSG-34 A the auth token is write-only: never in the API, the delivery tab or the form after saving; blank keeps it and is not sent",
+      "file": "console/messaging/sms.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6669,
+      "tickets": []
+    },
+    {
+      "area": "console/messaging",
+      "id": "C-MSG-35",
+      "title": "SMS delivery form › C-MSG-35 B switching provider needs the new provider's secret: its own message on the field, no PUT",
+      "file": "console/messaging/sms.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6238,
+      "tickets": []
+    },
+    {
+      "area": "console/messaging",
+      "id": "C-MSG-36",
+      "title": "SMS delivery form › C-MSG-36 B the form shows an error summary that counts the invalid fields",
+      "file": "console/messaging/sms.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 10734,
+      "tickets": [
+        "UIX-255: the messaging configure forms show no error summary and show a server refusal only as a toast"
+      ]
+    },
+    {
+      "area": "console/messaging",
+      "id": "C-MSG-37",
+      "title": "SMS delivery form › C-MSG-37 C format rules: a From Number that is not a phone number, a negative daily limit",
+      "file": "console/messaging/sms.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5657,
+      "tickets": []
+    },
+    {
+      "area": "console/messaging",
+      "id": "C-MSG-38",
+      "title": "SMS delivery form › C-MSG-38 D Account SID 255/256, Sender ID 50/51 (Vonage), daily limit 0 and -1",
+      "file": "console/messaging/sms.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5820,
+      "tickets": []
+    },
+    {
+      "area": "console/messaging",
+      "id": "C-MSG-39",
+      "title": "SMS delivery form › C-MSG-39 D the server refuses what it can check: unknown provider, SID or number past the limits",
+      "file": "console/messaging/sms.spec.ts",
+      "outcome": "pass",
+      "durationMs": 4649,
+      "tickets": []
+    },
+    {
+      "area": "console/messaging",
+      "id": "C-MSG-40",
+      "title": "SMS delivery form › C-MSG-40 D the server refuses a negative daily send limit, a From Number that is not a phone number and a provider switch without the new secret",
+      "file": "console/messaging/sms.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 7036,
+      "tickets": [
+        "PLT-043: the email and SMS config APIs store values the forms refuse or the server should clean: a padded host, a javascript: logo URL, a negative daily limit, a malformed From Number"
+      ]
+    },
+    {
+      "area": "console/messaging",
+      "id": "C-MSG-41",
+      "title": "SMS delivery form › C-MSG-41 F double click Save Changes sends exactly one PUT",
+      "file": "console/messaging/sms.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5582,
+      "tickets": []
+    },
+    {
+      "area": "console/messaging",
+      "id": "C-MSG-42",
+      "title": "SMS delivery form › C-MSG-42 G a 500 on save: the message is shown, the form keeps its values and is usable, nothing claims success",
+      "file": "console/messaging/sms.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7402,
+      "tickets": []
+    },
+    {
+      "area": "console/messaging",
+      "id": "C-MSG-43",
+      "title": "SMS delivery form › C-MSG-43 G a real 400 from the server: its reason is shown on the form",
+      "file": "console/messaging/sms.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 11489,
+      "tickets": [
+        "UIX-255: the messaging configure forms show no error summary and show a server refusal only as a toast"
+      ]
+    },
+    {
+      "area": "console/messaging",
+      "id": "C-MSG-44",
+      "title": "SMS delivery form › C-MSG-44 J reload mid-edit asks first and drops the edit; Back offers Keep editing or Discard; Back after saving sends no second PUT",
+      "file": "console/messaging/sms.spec.ts",
+      "outcome": "pass",
+      "durationMs": 16024,
+      "tickets": []
+    },
+    {
+      "area": "console/messaging",
+      "id": "C-MSG-45",
+      "title": "SMS delivery form › C-MSG-45 K keyboard only: the provider select opens, moves and chooses with the keys and keeps focus; Enter saves",
+      "file": "console/messaging/sms.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6035,
+      "tickets": []
+    },
+    {
+      "area": "console/messaging",
+      "id": "C-MSG-46",
+      "title": "SMS delivery form › C-MSG-46 K and L axe and raw-key scan: the delivery tab (empty and configured), the form, the form with errors, the discard dialog",
+      "file": "console/messaging/sms.spec.ts",
+      "outcome": "pass",
+      "durationMs": 10153,
+      "tickets": []
+    },
+    {
+      "area": "console/messaging",
+      "id": "C-MSG-47",
+      "title": "SMS delivery form › C-MSG-47 D a Sender ID of 40 accented letters (80 bytes, 40 characters) is saved as typed; the limit is 50 characters",
+      "file": "console/messaging/sms.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 11304,
+      "tickets": [
+        "IAM-040: server length limits count bytes, not characters"
+      ]
+    },
+    {
+      "area": "console/messaging",
+      "id": "C-MSG-100",
+      "title": "messaging: permission denied for a lesser role › C-MSG-100 H an admin with only the read permissions sees both tabs, no Configure button; the configure routes are refused",
+      "file": "console/messaging/access.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 11339,
+      "tickets": [
+        "UIX-259: menus and headers offer actions the signed-in role cannot perform (templates, webhooks, security rules)"
+      ]
+    },
+    {
+      "area": "console/messaging",
+      "id": "C-MSG-101",
+      "title": "messaging: permission denied for a lesser role › C-MSG-101 H the same admin's browser reads the configs (200) and is answered 403 to a save; nothing changes",
+      "file": "console/messaging/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5498,
+      "tickets": []
+    },
+    {
+      "area": "console/messaging",
+      "id": "C-MSG-102",
+      "title": "messaging: permission denied for a lesser role › C-MSG-102 H an admin with no messaging permission gets \"You don't have access\" on /messaging and 403 from the API",
+      "file": "console/messaging/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5231,
+      "tickets": []
+    },
+    {
+      "area": "console/messaging",
+      "id": "C-MSG-105",
+      "title": "messaging tabs › C-MSG-105 J the selected tab is part of the URL and survives a reload",
+      "file": "console/messaging/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6386,
+      "tickets": []
+    },
+    {
+      "area": "console/messaging",
+      "id": "C-MSG-106",
+      "title": "messaging tabs › C-MSG-106 K keyboard only: the arrow keys move between the tabs, Tab reaches Configure, Enter opens the form",
+      "file": "console/messaging/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6256,
+      "tickets": []
+    },
+    {
+      "area": "console/messaging",
+      "id": "C-MSG-107",
+      "title": "messaging tabs › C-MSG-107 K and L axe and raw-key scan of the page with each tab open",
+      "file": "console/messaging/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7250,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-20",
+      "title": "Password Policy configure page › C-SEC-20 D a value that cannot be stored (2147483648) is refused on Temporary Password Validity (hours)",
+      "file": "console/security/settings.spec.ts",
+      "outcome": "pass",
+      "durationMs": 4865,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-21",
+      "title": "Password Policy configure page › C-SEC-21 A happy path: change Temporary Password Validity (hours), saved, shown on the view tab, nothing else changes",
+      "file": "console/security/settings.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5328,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-22",
+      "title": "Password Policy configure page › C-SEC-22 B a cleared number field is refused with its own message: summary, aria-invalid, no PUT",
+      "file": "console/security/settings.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 10789,
+      "tickets": [
+        "UIX-263: a cleared number field on the security forms is turned into a number (0 or 1) and saved, instead of being refused as required"
+      ]
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-23",
+      "title": "Password Policy configure page › C-SEC-23 C D every number field refuses a value just outside its form limits (message, aria-invalid, no PUT)",
+      "file": "console/security/settings.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 14446,
+      "tickets": [
+        "UIX-263: the security forms coerce or ignore number input: a cleared or below-minimum value becomes 0 or 1 and is saved, and an error does not clear when the value is fixed"
+      ]
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-24",
+      "title": "Password Policy configure page › C-SEC-24 F double click Save Changes sends exactly one PUT",
+      "file": "console/security/settings.spec.ts",
+      "outcome": "pass",
+      "durationMs": 13703,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-25",
+      "title": "Password Policy configure page › C-SEC-25 G a 500 on save: the message is shown, the form keeps the edit and is usable, nothing claims success",
+      "file": "console/security/settings.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6831,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-26",
+      "title": "Password Policy configure page › C-SEC-26 J reload mid-edit asks first and drops the edit; Back offers Keep editing or Discard; Back after saving sends no second PUT",
+      "file": "console/security/settings.spec.ts",
+      "outcome": "pass",
+      "durationMs": 8222,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-27",
+      "title": "Password Policy configure page › C-SEC-27 K keyboard only: reach the field with Tab, type, Enter saves",
+      "file": "console/security/settings.spec.ts",
+      "outcome": "pass",
+      "durationMs": 8389,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-28",
+      "title": "Password Policy configure page › C-SEC-28 K and L axe and raw-key scan: the view tab, the form, the form after a refusal, the discard dialog",
+      "file": "console/security/settings.spec.ts",
+      "outcome": "pass",
+      "durationMs": 10648,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-29",
+      "title": "Password Policy configure page › C-SEC-29 D the server enforces its limits on every number field (crafted requests), keeps the limits of the fields that are safe to write, and refuses a negative, a fractional and a text value",
+      "file": "console/security/settings.spec.ts",
+      "outcome": "pass",
+      "durationMs": 4903,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-30",
+      "title": "Multi-Factor Auth configure page › C-SEC-30 D a value that cannot be stored (2147483648) is refused on Trusted Device (days)",
+      "file": "console/security/settings.spec.ts",
+      "outcome": "pass",
+      "durationMs": 4958,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-31",
+      "title": "Multi-Factor Auth configure page › C-SEC-31 A happy path: change Trusted Device (days), saved, shown on the view tab, nothing else changes",
+      "file": "console/security/settings.spec.ts",
+      "outcome": "pass",
+      "durationMs": 4442,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-32",
+      "title": "Multi-Factor Auth configure page › C-SEC-32 B a cleared number field is refused with its own message: summary, aria-invalid, no PUT",
+      "file": "console/security/settings.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 10088,
+      "tickets": [
+        "UIX-263: a cleared number field on the security forms is turned into a number (0 or 1) and saved, instead of being refused as required"
+      ]
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-33",
+      "title": "Multi-Factor Auth configure page › C-SEC-33 C D every number field refuses a value just outside its form limits (message, aria-invalid, no PUT)",
+      "file": "console/security/settings.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 16111,
+      "tickets": [
+        "UIX-263: the security forms coerce or ignore number input: a cleared or below-minimum value becomes 0 or 1 and is saved, and an error does not clear when the value is fixed"
+      ]
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-34",
+      "title": "Multi-Factor Auth configure page › C-SEC-34 F double click Save Changes sends exactly one PUT",
+      "file": "console/security/settings.spec.ts",
+      "outcome": "pass",
+      "durationMs": 14640,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-35",
+      "title": "Multi-Factor Auth configure page › C-SEC-35 G a 500 on save: the message is shown, the form keeps the edit and is usable, nothing claims success",
+      "file": "console/security/settings.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7036,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-36",
+      "title": "Multi-Factor Auth configure page › C-SEC-36 J reload mid-edit asks first and drops the edit; Back offers Keep editing or Discard; Back after saving sends no second PUT",
+      "file": "console/security/settings.spec.ts",
+      "outcome": "pass",
+      "durationMs": 8246,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-37",
+      "title": "Multi-Factor Auth configure page › C-SEC-37 K keyboard only: reach the field with Tab, type, Enter saves",
+      "file": "console/security/settings.spec.ts",
+      "outcome": "pass",
+      "durationMs": 9419,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-38",
+      "title": "Multi-Factor Auth configure page › C-SEC-38 K and L axe and raw-key scan: the view tab, the form, the form after a refusal, the discard dialog",
+      "file": "console/security/settings.spec.ts",
+      "outcome": "pass",
+      "durationMs": 10345,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-39",
+      "title": "Multi-Factor Auth configure page › C-SEC-39 D the server enforces its limits on every number field (crafted requests), keeps the limits of the fields that are safe to write, and refuses a negative, a fractional and a text value",
+      "file": "console/security/settings.spec.ts",
+      "outcome": "pass",
+      "durationMs": 4848,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-40",
+      "title": "Account Lockout configure page › C-SEC-40 D a value that cannot be stored (2147483648) is refused on Progression Reset (hours)",
+      "file": "console/security/settings.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 5024,
+      "tickets": [
+        "PLT-048: security settings without a maximum accept any number, however large (2147483648 hours of lockout reset, 2147483648 sessions)"
+      ]
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-41",
+      "title": "Account Lockout configure page › C-SEC-41 A happy path: change Progression Reset (hours), saved, shown on the view tab, nothing else changes",
+      "file": "console/security/settings.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5287,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-42",
+      "title": "Account Lockout configure page › C-SEC-42 B a cleared number field is refused with its own message: summary, aria-invalid, no PUT",
+      "file": "console/security/settings.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 11009,
+      "tickets": [
+        "UIX-263: a cleared number field on the security forms is turned into a number (0 or 1) and saved, instead of being refused as required"
+      ]
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-43",
+      "title": "Account Lockout configure page › C-SEC-43 C D every number field refuses a value just outside its form limits (message, aria-invalid, no PUT)",
+      "file": "console/security/settings.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 17065,
+      "tickets": [
+        "UIX-263: the security forms coerce or ignore number input: a cleared or below-minimum value becomes 0 or 1 and is saved, and an error does not clear when the value is fixed"
+      ]
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-44",
+      "title": "Account Lockout configure page › C-SEC-44 F double click Save Changes sends exactly one PUT",
+      "file": "console/security/settings.spec.ts",
+      "outcome": "pass",
+      "durationMs": 8643,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-45",
+      "title": "Account Lockout configure page › C-SEC-45 G a 500 on save: the message is shown, the form keeps the edit and is usable, nothing claims success",
+      "file": "console/security/settings.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7003,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-46",
+      "title": "Account Lockout configure page › C-SEC-46 J reload mid-edit asks first and drops the edit; Back offers Keep editing or Discard; Back after saving sends no second PUT",
+      "file": "console/security/settings.spec.ts",
+      "outcome": "pass",
+      "durationMs": 10554,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-47",
+      "title": "Account Lockout configure page › C-SEC-47 K keyboard only: reach the field with Tab, type, Enter saves",
+      "file": "console/security/settings.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5656,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-48",
+      "title": "Account Lockout configure page › C-SEC-48 K and L axe and raw-key scan: the view tab, the form, the form after a refusal, the discard dialog",
+      "file": "console/security/settings.spec.ts",
+      "outcome": "pass",
+      "durationMs": 10443,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-49",
+      "title": "Account Lockout configure page › C-SEC-49 D the server enforces its limits on every number field (crafted requests), keeps the limits of the fields that are safe to write, and refuses a negative, a fractional and a text value",
+      "file": "console/security/settings.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5043,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-50",
+      "title": "Sessions configure page › C-SEC-50 D a value that cannot be stored (2147483648) is refused on Reuse Grace (seconds)",
+      "file": "console/security/settings.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 5184,
+      "tickets": [
+        "PLT-048: security settings without a maximum accept any number, however large (2147483648 hours of lockout reset, 2147483648 sessions)"
+      ]
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-51",
+      "title": "Sessions configure page › C-SEC-51 A happy path: change Reuse Grace (seconds), saved, shown on the view tab, nothing else changes",
+      "file": "console/security/settings.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5833,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-52",
+      "title": "Sessions configure page › C-SEC-52 B a cleared number field is refused with its own message: summary, aria-invalid, no PUT",
+      "file": "console/security/settings.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 17411,
+      "tickets": [
+        "UIX-263: a cleared number field on the security forms is turned into a number (0 or 1) and saved, instead of being refused as required"
+      ]
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-53",
+      "title": "Sessions configure page › C-SEC-53 C D every number field refuses a value just outside its form limits (message, aria-invalid, no PUT)",
+      "file": "console/security/settings.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 10997,
+      "tickets": [
+        "UIX-263: the security forms coerce or ignore number input: a cleared or below-minimum value becomes 0 or 1 and is saved, and an error does not clear when the value is fixed"
+      ]
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-54",
+      "title": "Sessions configure page › C-SEC-54 F double click Save Changes sends exactly one PUT",
+      "file": "console/security/settings.spec.ts",
+      "outcome": "pass",
+      "durationMs": 13428,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-55",
+      "title": "Sessions configure page › C-SEC-55 G a 500 on save: the message is shown, the form keeps the edit and is usable, nothing claims success",
+      "file": "console/security/settings.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6914,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-56",
+      "title": "Sessions configure page › C-SEC-56 J reload mid-edit asks first and drops the edit; Back offers Keep editing or Discard; Back after saving sends no second PUT",
+      "file": "console/security/settings.spec.ts",
+      "outcome": "pass",
+      "durationMs": 9711,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-57",
+      "title": "Sessions configure page › C-SEC-57 K keyboard only: reach the field with Tab, type, Enter saves",
+      "file": "console/security/settings.spec.ts",
+      "outcome": "pass",
+      "durationMs": 4861,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-58",
+      "title": "Sessions configure page › C-SEC-58 K and L axe and raw-key scan: the view tab, the form, the form after a refusal, the discard dialog",
+      "file": "console/security/settings.spec.ts",
+      "outcome": "pass",
+      "durationMs": 10609,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-59",
+      "title": "Sessions configure page › C-SEC-59 D the server enforces its limits on every number field (crafted requests), keeps the limits of the fields that are safe to write, and refuses a negative, a fractional and a text value",
+      "file": "console/security/settings.spec.ts",
+      "outcome": "pass",
+      "durationMs": 4733,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-60",
+      "title": "Tokens configure page › C-SEC-60 D a value that cannot be stored (2147483648) is refused on Clock Skew Leeway (seconds)",
+      "file": "console/security/settings.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5255,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-61",
+      "title": "Tokens configure page › C-SEC-61 A happy path: change Clock Skew Leeway (seconds), saved, shown on the view tab, nothing else changes",
+      "file": "console/security/settings.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6186,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-62",
+      "title": "Tokens configure page › C-SEC-62 B a cleared number field is refused with its own message: summary, aria-invalid, no PUT",
+      "file": "console/security/settings.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 10975,
+      "tickets": [
+        "UIX-263: a cleared number field on the security forms is turned into a number (0 or 1) and saved, instead of being refused as required"
+      ]
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-63",
+      "title": "Tokens configure page › C-SEC-63 C D every number field refuses a value just outside its form limits (message, aria-invalid, no PUT)",
+      "file": "console/security/settings.spec.ts",
+      "outcome": "pass",
+      "durationMs": 10281,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-64",
+      "title": "Tokens configure page › C-SEC-64 F double click Save Changes sends exactly one PUT",
+      "file": "console/security/settings.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7204,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-65",
+      "title": "Tokens configure page › C-SEC-65 G a 500 on save: the message is shown, the form keeps the edit and is usable, nothing claims success",
+      "file": "console/security/settings.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7302,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-66",
+      "title": "Tokens configure page › C-SEC-66 J reload mid-edit asks first and drops the edit; Back offers Keep editing or Discard; Back after saving sends no second PUT",
+      "file": "console/security/settings.spec.ts",
+      "outcome": "pass",
+      "durationMs": 8803,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-67",
+      "title": "Tokens configure page › C-SEC-67 K keyboard only: reach the field with Tab, type, Enter saves",
+      "file": "console/security/settings.spec.ts",
+      "outcome": "pass",
+      "durationMs": 8860,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-68",
+      "title": "Tokens configure page › C-SEC-68 K and L axe and raw-key scan: the view tab, the form, the form after a refusal, the discard dialog",
+      "file": "console/security/settings.spec.ts",
+      "outcome": "pass",
+      "durationMs": 9594,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-69",
+      "title": "Tokens configure page › C-SEC-69 D the server enforces its limits on every number field (crafted requests), keeps the limits of the fields that are safe to write, and refuses a negative, a fractional and a text value",
+      "file": "console/security/settings.spec.ts",
+      "outcome": "pass",
+      "durationMs": 4813,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-70",
+      "title": "Registration configure page › C-SEC-70 D a value that cannot be stored (2147483648) is refused on Verification Token TTL (hours)",
+      "file": "console/security/settings.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 5025,
+      "tickets": [
+        "PLT-048: security settings without a maximum accept any number, however large (2147483648 hours of lockout reset, 2147483648 sessions)"
+      ]
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-71",
+      "title": "Registration configure page › C-SEC-71 A happy path: change Verification Token TTL (hours), saved, shown on the view tab, nothing else changes",
+      "file": "console/security/settings.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6058,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-72",
+      "title": "Registration configure page › C-SEC-72 B a cleared number field is refused with its own message: summary, aria-invalid, no PUT",
+      "file": "console/security/settings.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 10604,
+      "tickets": [
+        "UIX-263: a cleared number field on the security forms is turned into a number (0 or 1) and saved, instead of being refused as required"
+      ]
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-73",
+      "title": "Registration configure page › C-SEC-73 C D every number field refuses a value just outside its form limits (message, aria-invalid, no PUT)",
+      "file": "console/security/settings.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 16706,
+      "tickets": [
+        "UIX-263: the security forms coerce or ignore number input: a cleared or below-minimum value becomes 0 or 1 and is saved, and an error does not clear when the value is fixed"
+      ]
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-74",
+      "title": "Registration configure page › C-SEC-74 F double click Save Changes sends exactly one PUT",
+      "file": "console/security/settings.spec.ts",
+      "outcome": "pass",
+      "durationMs": 14002,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-75",
+      "title": "Registration configure page › C-SEC-75 G a 500 on save: the message is shown, the form keeps the edit and is usable, nothing claims success",
+      "file": "console/security/settings.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6814,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-76",
+      "title": "Registration configure page › C-SEC-76 J reload mid-edit asks first and drops the edit; Back offers Keep editing or Discard; Back after saving sends no second PUT",
+      "file": "console/security/settings.spec.ts",
+      "outcome": "pass",
+      "durationMs": 8556,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-77",
+      "title": "Registration configure page › C-SEC-77 K keyboard only: reach the field with Tab, type, Enter saves",
+      "file": "console/security/settings.spec.ts",
+      "outcome": "pass",
+      "durationMs": 9467,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-78",
+      "title": "Registration configure page › C-SEC-78 K and L axe and raw-key scan: the view tab, the form, the form after a refusal, the discard dialog",
+      "file": "console/security/settings.spec.ts",
+      "outcome": "pass",
+      "durationMs": 10777,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-79",
+      "title": "Registration configure page › C-SEC-79 D the server enforces its limits on every number field (crafted requests), keeps the limits of the fields that are safe to write, and refuses a negative, a fractional and a text value",
+      "file": "console/security/settings.spec.ts",
+      "outcome": "pass",
+      "durationMs": 4926,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-80",
+      "title": "Threat Protection configure page › C-SEC-80 D a value that cannot be stored (2147483648) is refused on Distinct Accounts Limit (accounts/IP/hour)",
+      "file": "console/security/settings.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 4863,
+      "tickets": [
+        "PLT-048: security settings without a maximum accept any number, however large (2147483648 hours of lockout reset, 2147483648 sessions)"
+      ]
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-81",
+      "title": "Threat Protection configure page › C-SEC-81 A happy path: change Distinct Accounts Limit (accounts/IP/hour), saved, shown on the view tab, nothing else changes",
+      "file": "console/security/settings.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5512,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-82",
+      "title": "Threat Protection configure page › C-SEC-82 B a cleared number field is refused with its own message: summary, aria-invalid, no PUT",
+      "file": "console/security/settings.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 10082,
+      "tickets": [
+        "UIX-263: a cleared number field on the security forms is turned into a number (0 or 1) and saved, instead of being refused as required"
+      ]
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-83",
+      "title": "Threat Protection configure page › C-SEC-83 C D every number field refuses a value just outside its form limits (message, aria-invalid, no PUT)",
+      "file": "console/security/settings.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 14952,
+      "tickets": [
+        "UIX-263: the security forms coerce or ignore number input: a cleared or below-minimum value becomes 0 or 1 and is saved, and an error does not clear when the value is fixed"
+      ]
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-84",
+      "title": "Threat Protection configure page › C-SEC-84 F double click Save Changes sends exactly one PUT",
+      "file": "console/security/settings.spec.ts",
+      "outcome": "pass",
+      "durationMs": 13819,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-85",
+      "title": "Threat Protection configure page › C-SEC-85 G a 500 on save: the message is shown, the form keeps the edit and is usable, nothing claims success",
+      "file": "console/security/settings.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6942,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-86",
+      "title": "Threat Protection configure page › C-SEC-86 J reload mid-edit asks first and drops the edit; Back offers Keep editing or Discard; Back after saving sends no second PUT",
+      "file": "console/security/settings.spec.ts",
+      "outcome": "pass",
+      "durationMs": 8051,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-87",
+      "title": "Threat Protection configure page › C-SEC-87 K keyboard only: reach the field with Tab, type, Enter saves",
+      "file": "console/security/settings.spec.ts",
+      "outcome": "pass",
+      "durationMs": 8410,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-88",
+      "title": "Threat Protection configure page › C-SEC-88 K and L axe and raw-key scan: the view tab, the form, the form after a refusal, the discard dialog",
+      "file": "console/security/settings.spec.ts",
+      "outcome": "pass",
+      "durationMs": 10624,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-89",
+      "title": "Threat Protection configure page › C-SEC-89 D the server enforces its limits on every number field (crafted requests), keeps the limits of the fields that are safe to write, and refuses a negative, a fractional and a text value",
+      "file": "console/security/settings.spec.ts",
+      "outcome": "pass",
+      "durationMs": 4677,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-101",
+      "title": "C-SEC-101 D the server refuses Trusted Device above 365 days, and the row is unchanged",
+      "file": "console/security/rules.spec.ts",
+      "outcome": "pass",
+      "durationMs": 28,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-102",
+      "title": "C-SEC-102 D the server refuses Enrollment Grace above 90 days, and the row is unchanged",
+      "file": "console/security/rules.spec.ts",
+      "outcome": "pass",
+      "durationMs": 33,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-103",
+      "title": "C-SEC-103 D the server refuses Admin Grace above 90 days, and the row is unchanged",
+      "file": "console/security/rules.spec.ts",
+      "outcome": "pass",
+      "durationMs": 31,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-104",
+      "title": "C-SEC-104 D the server refuses Recovery Codes between 1 and 7, and the row is unchanged",
+      "file": "console/security/rules.spec.ts",
+      "outcome": "pass",
+      "durationMs": 34,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-105",
+      "title": "C-SEC-105 D the server refuses SMS as a method while Allow SMS is off, and the row is unchanged",
+      "file": "console/security/rules.spec.ts",
+      "outcome": "pass",
+      "durationMs": 26,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-106",
+      "title": "C-SEC-106 D the server refuses a preferred method that is not allowed, and the row is unchanged",
+      "file": "console/security/rules.spec.ts",
+      "outcome": "pass",
+      "durationMs": 28,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-107",
+      "title": "C-SEC-107 D the server refuses SameSite None without Secure cookies, and the row is unchanged",
+      "file": "console/security/rules.spec.ts",
+      "outcome": "pass",
+      "durationMs": 25,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-108",
+      "title": "C-SEC-108 D the server refuses Max Lockout Duration shorter than Lockout Duration, and the row is unchanged",
+      "file": "console/security/rules.spec.ts",
+      "outcome": "pass",
+      "durationMs": 29,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-109",
+      "title": "C-SEC-109 D the server refuses Auto-Confirm together with Require Email Verification, and the row is unchanged",
+      "file": "console/security/rules.spec.ts",
+      "outcome": "pass",
+      "durationMs": 38,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-110",
+      "title": "C-SEC-110 D the server refuses a domain in both the allowed and the blocked list, and the row is unchanged",
+      "file": "console/security/rules.spec.ts",
+      "outcome": "pass",
+      "durationMs": 37,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-111",
+      "title": "C-SEC-111 D the server refuses an email domain that is not a domain, and the row is unchanged",
+      "file": "console/security/rules.spec.ts",
+      "outcome": "pass",
+      "durationMs": 62,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-112",
+      "title": "C-SEC-112 D the server refuses Step-Up Threshold above Block Threshold, and the row is unchanged",
+      "file": "console/security/rules.spec.ts",
+      "outcome": "pass",
+      "durationMs": 27,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-113",
+      "title": "C-SEC-113 D the server refuses IP Reputation Check turned on (no provider is configured), and the row is unchanged",
+      "file": "console/security/rules.spec.ts",
+      "outcome": "pass",
+      "durationMs": 86,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-114",
+      "title": "C-SEC-114 D the server refuses Block Tor Exit Nodes turned on (no provider is configured), and the row is unchanged",
+      "file": "console/security/rules.spec.ts",
+      "outcome": "pass",
+      "durationMs": 39,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-115",
+      "title": "C-SEC-115 D the server refuses an unknown token claim, and the row is unchanged",
+      "file": "console/security/rules.spec.ts",
+      "outcome": "pass",
+      "durationMs": 24,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-116",
+      "title": "C-SEC-116 D the server refuses an unknown signing algorithm, and the row is unchanged",
+      "file": "console/security/rules.spec.ts",
+      "outcome": "pass",
+      "durationMs": 23,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-117",
+      "title": "C-SEC-117 D the server refuses Minimum Length above Maximum Length, and the row is unchanged",
+      "file": "console/security/rules.spec.ts",
+      "outcome": "pass",
+      "durationMs": 30,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-118",
+      "title": "C-SEC-118 D the server refuses an unknown hashing algorithm, and the row is unchanged",
+      "file": "console/security/rules.spec.ts",
+      "outcome": "pass",
+      "durationMs": 112,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-119",
+      "title": "C-SEC-119 D the server refuses an unknown mode, and the row is unchanged",
+      "file": "console/security/rules.spec.ts",
+      "outcome": "pass",
+      "durationMs": 80,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-130",
+      "title": "a refusal from the server reaches the person › C-SEC-130 G a real 400 (Max Lockout Duration below Lockout Duration): the reason is shown, the form keeps the values and is usable",
+      "file": "console/security/rules.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5751,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-131",
+      "title": "a refusal from the server reaches the person › C-SEC-131 G the 400 is shown on the field it names, not only as a toast",
+      "file": "console/security/rules.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6050,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-132",
+      "title": "a refusal from the server reaches the person › C-SEC-132 A a save is a partial patch: a field left out of a PUT keeps its value; a field the setting does not have is refused",
+      "file": "console/security/rules.spec.ts",
+      "outcome": "pass",
+      "durationMs": 4838,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-133",
+      "title": "a refusal from the server reaches the person › C-SEC-133 A every setting is readable and complete before anything is saved (defaults are served)",
+      "file": "console/security/rules.spec.ts",
+      "outcome": "pass",
+      "durationMs": 4977,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-151",
+      "title": "C-SEC-151 C the form refuses Trusted Device above 365 days on the field before any request",
+      "file": "console/security/rules.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 5884,
+      "tickets": [
+        "UIX-257: the security forms do not check the cross-field and upper-limit rules the server enforces; the person learns only after a round trip"
+      ]
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-152",
+      "title": "C-SEC-152 C the form refuses Enrollment Grace above 90 days on the field before any request",
+      "file": "console/security/rules.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 5907,
+      "tickets": [
+        "UIX-257: the security forms do not check the cross-field and upper-limit rules the server enforces; the person learns only after a round trip"
+      ]
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-153",
+      "title": "C-SEC-153 C the form refuses Admin Grace above 90 days on the field before any request",
+      "file": "console/security/rules.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 5497,
+      "tickets": [
+        "UIX-257: the security forms do not check the cross-field and upper-limit rules the server enforces; the person learns only after a round trip"
+      ]
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-158",
+      "title": "C-SEC-158 C the form refuses Max Lockout Duration shorter than Lockout Duration on the field before any request",
+      "file": "console/security/rules.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 5591,
+      "tickets": [
+        "UIX-257: the security forms do not check the cross-field and upper-limit rules the server enforces; the person learns only after a round trip"
+      ]
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-162",
+      "title": "C-SEC-162 C the form refuses Step-Up Threshold above Block Threshold on the field before any request",
+      "file": "console/security/rules.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 6376,
+      "tickets": [
+        "UIX-257: the security forms do not check the cross-field and upper-limit rules the server enforces; the person learns only after a round trip"
+      ]
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-167",
+      "title": "C-SEC-167 C the form refuses Minimum Length above Maximum Length on the field before any request",
+      "file": "console/security/rules.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5000,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-170",
+      "title": "C-SEC-170 A a lower Max Failed Attempts locks the account on the hosted login after that many wrong passwords",
+      "file": "console/security/enforcement.spec.ts",
+      "outcome": "pass",
+      "durationMs": 3197,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-171",
+      "title": "C-SEC-171 A Require Number makes the server refuse a password without a digit, and accept one with a digit",
+      "file": "console/security/enforcement.spec.ts",
+      "outcome": "pass",
+      "durationMs": 402,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-172",
+      "title": "C-SEC-172 A dropping the roles claim in the Token settings removes it from the next access token (tenant_id is always stamped)",
+      "file": "console/security/enforcement.spec.ts",
+      "outcome": "pass",
+      "durationMs": 2230,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-173",
+      "title": "C-SEC-173 A every additional claim can be removed: saving an empty list stores an empty list",
+      "file": "console/security/enforcement.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 24,
+      "tickets": [
+        "PLT-047: the Token settings cannot be saved with no additional claims: an empty list is dropped by the update and the server answers \"config cannot be empty\""
+      ]
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-200",
+      "title": "add IP rule › C-SEC-200 A happy path: a Deny rule from the dialog is listed and returned by the API as entered",
+      "file": "console/security/ip-rules.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6361,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-201",
+      "title": "add IP rule › C-SEC-201 A addresses of every shape are accepted and returned: IPv4, IPv4 CIDR, IPv6, IPv6 CIDR",
+      "file": "console/security/ip-rules.spec.ts",
+      "outcome": "pass",
+      "durationMs": 11591,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-202",
+      "title": "add IP rule › C-SEC-202 B an empty dialog: IP address and Description are required; no POST",
+      "file": "console/security/ip-rules.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5556,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-203",
+      "title": "add IP rule › C-SEC-203 C addresses that are not IPs or CIDR ranges are refused with the format message; valid shapes are not",
+      "file": "console/security/ip-rules.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6048,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-204",
+      "title": "add IP rule › C-SEC-204 D a description of 255 characters is saved as typed",
+      "file": "console/security/ip-rules.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6867,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-205",
+      "title": "add IP rule › C-SEC-205 D the server refuses an over-long description and a whitespace-only one (crafted requests)",
+      "file": "console/security/ip-rules.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 4816,
+      "tickets": [
+        "PLT-042: free-text fields are stored without a content check: blank or unbounded template bodies, SMS messages and IP rule descriptions"
+      ]
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-206",
+      "title": "add IP rule › C-SEC-206 E there is no uniqueness rule: a second rule for the same address is created by the form and by the API alike",
+      "file": "console/security/ip-rules.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6424,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-207",
+      "title": "add IP rule › C-SEC-207 F double click Add Rule sends exactly one POST; one rule exists",
+      "file": "console/security/ip-rules.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 6662,
+      "tickets": [
+        "UIX-260: a second click is sent while the first request is in flight: the IP rule dialog and the webhook event switches (the class of UIX-219 and UIX-226)"
+      ]
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-208",
+      "title": "add IP rule › C-SEC-208 G a 500 on create: the message is shown, the dialog stays open with its values, nothing claims success",
+      "file": "console/security/ip-rules.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7979,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-209",
+      "title": "add IP rule › C-SEC-209 J Cancel and Escape close the dialog without a request; reopening it is empty",
+      "file": "console/security/ip-rules.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6727,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-210",
+      "title": "add IP rule › C-SEC-210 K keyboard only: open the dialog with Enter, fill, choose the type with the keys, Enter submits; focus returns to the opener",
+      "file": "console/security/ip-rules.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6310,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-211",
+      "title": "add IP rule › C-SEC-211 K and L axe and raw-key scan: the empty tab, the list, the add dialog with errors",
+      "file": "console/security/ip-rules.spec.ts",
+      "outcome": "pass",
+      "durationMs": 8044,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-212",
+      "title": "add IP rule › C-SEC-212 D a description of 200 accented letters (400 bytes, 200 characters) is saved as typed",
+      "file": "console/security/ip-rules.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6644,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-220",
+      "title": "IP rule actions › C-SEC-220 A Edit Rule: change the address, description and status; saved as entered",
+      "file": "console/security/ip-rules.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6586,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-221",
+      "title": "IP rule actions › C-SEC-221 A Deactivate Rule explains it is no longer enforced, then Activate Rule enforces it again",
+      "file": "console/security/ip-rules.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7729,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-222",
+      "title": "IP rule actions › C-SEC-222 A a Deny rule is enforced on the sign-in route: requests from its range are refused; deactivating the rule lifts the refusal",
+      "file": "console/security/ip-rules.spec.ts",
+      "outcome": "pass",
+      "durationMs": 12150,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-223",
+      "title": "IP rule actions › C-SEC-223 A Delete Rule: the button waits for the exact address; the rule is gone",
+      "file": "console/security/ip-rules.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6463,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-224",
+      "title": "IP rule actions › C-SEC-224 F double click the Deactivate confirm and the Delete confirm send one request each",
+      "file": "console/security/ip-rules.spec.ts",
+      "outcome": "pass",
+      "durationMs": 8164,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-225",
+      "title": "IP rule actions › C-SEC-225 F double click Update sends exactly one PUT",
+      "file": "console/security/ip-rules.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 5548,
+      "tickets": [
+        "UIX-260: a second click is sent while the first request is in flight: the IP rule dialog and the webhook event switches (the class of UIX-219 and UIX-226)"
+      ]
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-226",
+      "title": "IP rule actions › C-SEC-226 G a 500 on the status change and on delete: shown, no success toast, the rule is kept",
+      "file": "console/security/ip-rules.spec.ts",
+      "outcome": "pass",
+      "durationMs": 9207,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-227",
+      "title": "IP rule actions › C-SEC-227 J Cancel on a confirm dialog sends nothing; K and L axe and raw-key scan of the confirm and delete dialogs",
+      "file": "console/security/ip-rules.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7656,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-228",
+      "title": "IP rule actions › C-SEC-228 A the search box finds a rule by its address and by its description, the status filter narrows the list, and both survive a reload",
+      "file": "console/security/ip-rules.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 10991,
+      "tickets": [
+        "PLT-046: the IP rules list answers 500 when it is filtered by ip_address, so the search box of the tab never returns rows"
+      ]
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-229",
+      "title": "IP rule actions › C-SEC-229 I an id that belongs to no tenant answers 404 on read, update, status and delete",
+      "file": "console/security/ip-rules.spec.ts",
+      "outcome": "pass",
+      "durationMs": 4800,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-230",
+      "title": "IP rule actions › C-SEC-230 A the status filter of the rules tab narrows the list and survives a reload",
+      "file": "console/security/ip-rules.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6822,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-300",
+      "title": "security tabs › C-SEC-300 J the selected tab is part of the URL and survives a reload; the default is Password Policy; an unknown tab falls back",
+      "file": "console/security/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 12818,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-301",
+      "title": "security tabs › C-SEC-301 A every view tab shows the stored values: what the API holds is what the tab says",
+      "file": "console/security/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7488,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-302",
+      "title": "security tabs › C-SEC-302 K keyboard only: the arrow keys move between the tabs, Tab reaches Configure, Enter opens the form",
+      "file": "console/security/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5763,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-303",
+      "title": "security tabs › C-SEC-303 A Configure on each tab opens its own form",
+      "file": "console/security/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 11174,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-304",
+      "title": "security tabs › C-SEC-304 A the Signing Keys tab lists the active key; Mark compromised asks first and Cancel sends nothing",
+      "file": "console/security/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6866,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-305",
+      "title": "security tabs › C-SEC-305 K and L axe and raw-key scan of the Signing Keys tab",
+      "file": "console/security/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5706,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-310",
+      "title": "security: permission denied for a lesser role › C-SEC-310 H a security-setting:read-only admin sees every settings tab but no Configure button; the configure routes are refused",
+      "file": "console/security/access.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 10610,
+      "tickets": [
+        "UIX-259: menus and headers offer actions the signed-in role cannot perform (templates, webhooks, security, messaging)"
+      ]
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-311",
+      "title": "security: permission denied for a lesser role › C-SEC-311 H the same admin's browser reads every setting and is answered 403 to every save; nothing changes",
+      "file": "console/security/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 4683,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-312",
+      "title": "security: permission denied for a lesser role › C-SEC-312 H an admin with no security permission gets \"You don't have access\" on /security and 403 from every setting",
+      "file": "console/security/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5038,
+      "tickets": []
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-313",
+      "title": "security: permission denied for a lesser role › C-SEC-313 H an ip-restriction-rule:read-only admin sees the rules but no Add IP Rule or row actions; the browser is answered 403 to create, update, status and delete",
+      "file": "console/security/access.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 10836,
+      "tickets": [
+        "UIX-259: menus and headers offer actions the signed-in role cannot perform (templates, webhooks, security, messaging)"
+      ]
+    },
+    {
+      "area": "console/security",
+      "id": "C-SEC-314",
+      "title": "security: permission denied for a lesser role › C-SEC-314 H a lesser admin cannot rotate, retire or compromise a signing key",
+      "file": "console/security/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 4903,
+      "tickets": []
+    },
+    {
+      "area": "console/templates",
+      "id": "C-TPL-01",
+      "title": "Email Template form › C-TPL-01 A happy path: every field saved as entered, the list shows the status",
+      "file": "console/templates/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7200,
+      "tickets": []
+    },
+    {
+      "area": "console/templates",
+      "id": "C-TPL-02",
+      "title": "Email Template form › C-TPL-02 A the name is read-only and the edit keeps what was not touched",
+      "file": "console/templates/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6007,
+      "tickets": []
+    },
+    {
+      "area": "console/templates",
+      "id": "C-TPL-03",
+      "title": "email template subject › C-TPL-03 D a subject of 255 characters is saved (the server limit)",
+      "file": "console/templates/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5651,
+      "tickets": []
+    },
+    {
+      "area": "console/templates",
+      "id": "C-TPL-04",
+      "title": "email template subject › C-TPL-04 D 255 emoji (four bytes each) are 255 characters: saved; 256 refused by the server with its own message",
+      "file": "console/templates/form.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 10353,
+      "tickets": [
+        "IAM-040: server length limits count bytes, not characters"
+      ]
+    },
+    {
+      "area": "console/templates",
+      "id": "C-TPL-05",
+      "title": "Email Template form › C-TPL-05 B required fields empty: one error each, summary, aria-invalid, no PUT",
+      "file": "console/templates/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5734,
+      "tickets": []
+    },
+    {
+      "area": "console/templates",
+      "id": "C-TPL-06",
+      "title": "Email Template form › C-TPL-06 C the short field needs 3 characters; 2 is refused, 3 is accepted",
+      "file": "console/templates/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5906,
+      "tickets": []
+    },
+    {
+      "area": "console/templates",
+      "id": "C-TPL-07",
+      "title": "Email Template form › C-TPL-07 D unicode and emoji are saved as typed (counted in characters, not bytes)",
+      "file": "console/templates/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6793,
+      "tickets": []
+    },
+    {
+      "area": "console/templates",
+      "id": "C-TPL-08",
+      "title": "Email Template form › C-TPL-08 D a whitespace-only body is refused on the form, nothing is sent",
+      "file": "console/templates/form.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 10499,
+      "tickets": [
+        "UIX-253: the template forms accept whitespace-only content and the email subject has no maximum"
+      ]
+    },
+    {
+      "area": "console/templates",
+      "id": "C-TPL-09",
+      "title": "Email Template form › C-TPL-09 D the server saves a very large body and returns it unchanged",
+      "file": "console/templates/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5989,
+      "tickets": []
+    },
+    {
+      "area": "console/templates",
+      "id": "C-TPL-10",
+      "title": "Email Template form › C-TPL-10 A one success toast per save (the hook and the page both announce it)",
+      "file": "console/templates/form.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 10836,
+      "tickets": [
+        "UIX-254: saving a template shows the success toast twice"
+      ]
+    },
+    {
+      "area": "console/templates",
+      "id": "C-TPL-12",
+      "title": "Email Template form › C-TPL-12 F double click Update Template sends exactly one PUT",
+      "file": "console/templates/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5644,
+      "tickets": []
+    },
+    {
+      "area": "console/templates",
+      "id": "C-TPL-13",
+      "title": "Email Template form › C-TPL-13 G a 500 on save: the error is shown, the form keeps the edit and is usable again",
+      "file": "console/templates/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6941,
+      "tickets": []
+    },
+    {
+      "area": "console/templates",
+      "id": "C-TPL-14",
+      "title": "Email Template form › C-TPL-14 G a real 400 from the server: its reason is shown, the form keeps the edit, nothing is saved",
+      "file": "console/templates/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5791,
+      "tickets": []
+    },
+    {
+      "area": "console/templates",
+      "id": "C-TPL-15",
+      "title": "Email Template form › C-TPL-15 G an unknown template id shows the not-found state, no crash, no raw keys",
+      "file": "console/templates/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 8143,
+      "tickets": []
+    },
+    {
+      "area": "console/templates",
+      "id": "C-TPL-16",
+      "title": "Email Template form › C-TPL-16 J reload mid-edit asks first and drops the edit; Back asks Keep editing or Discard",
+      "file": "console/templates/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7102,
+      "tickets": []
+    },
+    {
+      "area": "console/templates",
+      "id": "C-TPL-17",
+      "title": "Email Template form › C-TPL-17 J after saving, browser Back sends no second PUT and a clean Cancel leaves without a prompt",
+      "file": "console/templates/form.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 16979,
+      "tickets": [
+        "UIX-258: the edit form reopened by the browser Back after a save is dirty: Cancel asks to discard changes that were never made"
+      ]
+    },
+    {
+      "area": "console/templates",
+      "id": "C-TPL-18",
+      "title": "Email Template form › C-TPL-18 K keyboard only: Tab through the fields, change one, Enter on Update Template",
+      "file": "console/templates/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5891,
+      "tickets": []
+    },
+    {
+      "area": "console/templates",
+      "id": "C-TPL-19",
+      "title": "Email Template form › C-TPL-19 K keyboard only: the status select opens, moves and chooses with the keys and keeps focus",
+      "file": "console/templates/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5931,
+      "tickets": []
+    },
+    {
+      "area": "console/templates",
+      "id": "C-TPL-20",
+      "title": "Email Template form › C-TPL-20 K and L axe scan and raw-key scan: the form, with every error shown, and the discard dialog",
+      "file": "console/templates/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7037,
+      "tickets": []
+    },
+    {
+      "area": "console/templates",
+      "id": "C-TPL-21",
+      "title": "email template subject › C-TPL-21 D a subject of 256 characters is refused on the field before any request",
+      "file": "console/templates/form.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 5749,
+      "tickets": [
+        "UIX-253: the template forms accept whitespace-only content and the email subject has no maximum"
+      ]
+    },
+    {
+      "area": "console/templates",
+      "id": "C-TPL-22",
+      "title": "email template subject › C-TPL-22 C the server refuses a body that is not a valid template (an unclosed action would break every send)",
+      "file": "console/templates/form.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 10111,
+      "tickets": [
+        "PLT-042: template content is not validated on save: whitespace-only subjects, unparsable bodies and unbounded SMS messages are stored"
+      ]
+    },
+    {
+      "area": "console/templates",
+      "id": "C-TPL-23",
+      "title": "email template subject › C-TPL-23 D a whitespace-only subject is refused (it would send mail with a blank subject line)",
+      "file": "console/templates/form.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 10497,
+      "tickets": [
+        "PLT-042: template content is not validated on save: whitespace-only subjects, unparsable bodies and unbounded SMS messages are stored"
+      ]
+    },
+    {
+      "area": "console/templates",
+      "id": "C-TPL-31",
+      "title": "SMS Template form › C-TPL-31 A happy path: every field saved as entered, the list shows the status",
+      "file": "console/templates/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7061,
+      "tickets": []
+    },
+    {
+      "area": "console/templates",
+      "id": "C-TPL-32",
+      "title": "SMS Template form › C-TPL-32 A the name is read-only and the edit keeps what was not touched",
+      "file": "console/templates/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5485,
+      "tickets": []
+    },
+    {
+      "area": "console/templates",
+      "id": "C-TPL-35",
+      "title": "SMS Template form › C-TPL-35 B required fields empty: one error each, summary, aria-invalid, no PUT",
+      "file": "console/templates/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5502,
+      "tickets": []
+    },
+    {
+      "area": "console/templates",
+      "id": "C-TPL-36",
+      "title": "SMS Template form › C-TPL-36 C the short field needs 3 characters; 2 is refused, 3 is accepted",
+      "file": "console/templates/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5184,
+      "tickets": []
+    },
+    {
+      "area": "console/templates",
+      "id": "C-TPL-37",
+      "title": "SMS Template form › C-TPL-37 D unicode and emoji are saved as typed (counted in characters, not bytes)",
+      "file": "console/templates/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6611,
+      "tickets": []
+    },
+    {
+      "area": "console/templates",
+      "id": "C-TPL-38",
+      "title": "SMS Template form › C-TPL-38 D a whitespace-only body is refused on the form, nothing is sent",
+      "file": "console/templates/form.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 12614,
+      "tickets": [
+        "UIX-253: the template forms accept whitespace-only content and the email subject has no maximum"
+      ]
+    },
+    {
+      "area": "console/templates",
+      "id": "C-TPL-39",
+      "title": "SMS Template form › C-TPL-39 D the server saves a very large body and returns it unchanged",
+      "file": "console/templates/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5541,
+      "tickets": []
+    },
+    {
+      "area": "console/templates",
+      "id": "C-TPL-40",
+      "title": "SMS Template form › C-TPL-40 A one success toast per save (the hook and the page both announce it)",
+      "file": "console/templates/form.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 10212,
+      "tickets": [
+        "UIX-254: saving a template shows the success toast twice"
+      ]
+    },
+    {
+      "area": "console/templates",
+      "id": "C-TPL-42",
+      "title": "SMS Template form › C-TPL-42 F double click Update Template sends exactly one PUT",
+      "file": "console/templates/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5699,
+      "tickets": []
+    },
+    {
+      "area": "console/templates",
+      "id": "C-TPL-43",
+      "title": "SMS Template form › C-TPL-43 G a 500 on save: the error is shown, the form keeps the edit and is usable again",
+      "file": "console/templates/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6835,
+      "tickets": []
+    },
+    {
+      "area": "console/templates",
+      "id": "C-TPL-44",
+      "title": "SMS Template form › C-TPL-44 G a real 400 from the server: its reason is shown, the form keeps the edit, nothing is saved",
+      "file": "console/templates/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5645,
+      "tickets": []
+    },
+    {
+      "area": "console/templates",
+      "id": "C-TPL-45",
+      "title": "SMS Template form › C-TPL-45 G an unknown template id shows the not-found state, no crash, no raw keys",
+      "file": "console/templates/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 8069,
+      "tickets": []
+    },
+    {
+      "area": "console/templates",
+      "id": "C-TPL-46",
+      "title": "SMS Template form › C-TPL-46 J reload mid-edit asks first and drops the edit; Back asks Keep editing or Discard",
+      "file": "console/templates/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7933,
+      "tickets": []
+    },
+    {
+      "area": "console/templates",
+      "id": "C-TPL-47",
+      "title": "SMS Template form › C-TPL-47 J after saving, browser Back sends no second PUT and a clean Cancel leaves without a prompt",
+      "file": "console/templates/form.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 17697,
+      "tickets": [
+        "UIX-258: the edit form reopened by the browser Back after a save is dirty: Cancel asks to discard changes that were never made"
+      ]
+    },
+    {
+      "area": "console/templates",
+      "id": "C-TPL-48",
+      "title": "SMS Template form › C-TPL-48 K keyboard only: Tab through the fields, change one, Enter on Update Template",
+      "file": "console/templates/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5659,
+      "tickets": []
+    },
+    {
+      "area": "console/templates",
+      "id": "C-TPL-49",
+      "title": "SMS Template form › C-TPL-49 K keyboard only: the status select opens, moves and chooses with the keys and keeps focus",
+      "file": "console/templates/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5622,
+      "tickets": []
+    },
+    {
+      "area": "console/templates",
+      "id": "C-TPL-50",
+      "title": "SMS Template form › C-TPL-50 K and L axe scan and raw-key scan: the form, with every error shown, and the discard dialog",
+      "file": "console/templates/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7158,
+      "tickets": []
+    },
+    {
+      "area": "console/templates",
+      "id": "C-TPL-51",
+      "title": "SMS template message › C-TPL-51 C the server refuses a message that is not a valid template ({{.OTP is stored today)",
+      "file": "console/templates/form.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 5926,
+      "tickets": [
+        "PLT-042: template content is not validated on save: whitespace-only subjects, unparsable bodies and unbounded SMS messages are stored"
+      ]
+    },
+    {
+      "area": "console/templates",
+      "id": "C-TPL-52",
+      "title": "SMS template message › C-TPL-52 D the message field counts characters, not bytes, and the server keeps them all",
+      "file": "console/templates/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6658,
+      "tickets": []
+    },
+    {
+      "area": "console/templates",
+      "id": "C-TPL-53",
+      "title": "SMS template message › C-TPL-53 D the server bounds an SMS message (a text over the carrier limit is refused, not stored)",
+      "file": "console/templates/form.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 4950,
+      "tickets": [
+        "PLT-042: template content is not validated on save: whitespace-only subjects, unparsable bodies and unbounded SMS messages are stored"
+      ]
+    },
+    {
+      "area": "console/templates",
+      "id": "C-TPL-61",
+      "title": "Email Template status › C-TPL-61 A row menu: Deactivate explains the effect, confirms, saves; then the header Activate restores it",
+      "file": "console/templates/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 8089,
+      "tickets": []
+    },
+    {
+      "area": "console/templates",
+      "id": "C-TPL-62",
+      "title": "Email Template status › C-TPL-62 A the row menu offers only the valid transition for each status",
+      "file": "console/templates/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6590,
+      "tickets": []
+    },
+    {
+      "area": "console/templates",
+      "id": "C-TPL-63",
+      "title": "Email Template status › C-TPL-63 F double click the Deactivate confirm sends exactly one PATCH",
+      "file": "console/templates/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5580,
+      "tickets": []
+    },
+    {
+      "area": "console/templates",
+      "id": "C-TPL-64",
+      "title": "Email Template status › C-TPL-64 J Cancel and Escape on the confirm dialog send nothing",
+      "file": "console/templates/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6856,
+      "tickets": []
+    },
+    {
+      "area": "console/templates",
+      "id": "C-TPL-65",
+      "title": "Email Template status › C-TPL-65 G a 500 on the status change: the error is shown, no success toast, the badge is unchanged",
+      "file": "console/templates/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7732,
+      "tickets": []
+    },
+    {
+      "area": "console/templates",
+      "id": "C-TPL-66",
+      "title": "Email Template status › C-TPL-66 K keyboard only: row menu, Deactivate Template, Enter on the confirm",
+      "file": "console/templates/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5700,
+      "tickets": []
+    },
+    {
+      "area": "console/templates",
+      "id": "C-TPL-67",
+      "title": "Email Template status › C-TPL-67 K and L axe and raw-key scan of the confirm dialog and the toast",
+      "file": "console/templates/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6585,
+      "tickets": []
+    },
+    {
+      "area": "console/templates",
+      "id": "C-TPL-68",
+      "title": "Email Template status › C-TPL-68 H the status API refuses an unknown status",
+      "file": "console/templates/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 4828,
+      "tickets": []
+    },
+    {
+      "area": "console/templates",
+      "id": "C-TPL-81",
+      "title": "SMS Template status › C-TPL-81 A row menu: Deactivate explains the effect, confirms, saves; then the header Activate restores it",
+      "file": "console/templates/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7905,
+      "tickets": []
+    },
+    {
+      "area": "console/templates",
+      "id": "C-TPL-82",
+      "title": "SMS Template status › C-TPL-82 A the row menu offers only the valid transition for each status",
+      "file": "console/templates/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6771,
+      "tickets": []
+    },
+    {
+      "area": "console/templates",
+      "id": "C-TPL-83",
+      "title": "SMS Template status › C-TPL-83 F double click the Deactivate confirm sends exactly one PATCH",
+      "file": "console/templates/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6173,
+      "tickets": []
+    },
+    {
+      "area": "console/templates",
+      "id": "C-TPL-84",
+      "title": "SMS Template status › C-TPL-84 J Cancel and Escape on the confirm dialog send nothing",
+      "file": "console/templates/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7425,
+      "tickets": []
+    },
+    {
+      "area": "console/templates",
+      "id": "C-TPL-85",
+      "title": "SMS Template status › C-TPL-85 G a 500 on the status change: the error is shown, no success toast, the badge is unchanged",
+      "file": "console/templates/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7724,
+      "tickets": []
+    },
+    {
+      "area": "console/templates",
+      "id": "C-TPL-86",
+      "title": "SMS Template status › C-TPL-86 K keyboard only: row menu, Deactivate Template, Enter on the confirm",
+      "file": "console/templates/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5241,
+      "tickets": []
+    },
+    {
+      "area": "console/templates",
+      "id": "C-TPL-87",
+      "title": "SMS Template status › C-TPL-87 K and L axe and raw-key scan of the confirm dialog and the toast",
+      "file": "console/templates/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6616,
+      "tickets": []
+    },
+    {
+      "area": "console/templates",
+      "id": "C-TPL-88",
+      "title": "SMS Template status › C-TPL-88 H the status API refuses an unknown status",
+      "file": "console/templates/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 4798,
+      "tickets": []
+    },
+    {
+      "area": "console/templates",
+      "id": "C-TPL-101",
+      "title": "Email Template listing and details › C-TPL-101 A search finds a template by name and by subject; a miss shows the empty state",
+      "file": "console/templates/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6265,
+      "tickets": []
+    },
+    {
+      "area": "console/templates",
+      "id": "C-TPL-102",
+      "title": "Email Template listing and details › C-TPL-102 A the status filter narrows the list and survives a reload",
+      "file": "console/templates/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6649,
+      "tickets": []
+    },
+    {
+      "area": "console/templates",
+      "id": "C-TPL-103",
+      "title": "Email Template listing and details › C-TPL-103 J a row opens the details page; browser Back returns to the same searched list",
+      "file": "console/templates/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5734,
+      "tickets": []
+    },
+    {
+      "area": "console/templates",
+      "id": "C-TPL-104",
+      "title": "Email Template listing and details › C-TPL-104 A the details page shows what was saved and the Preview tab renders the HTML",
+      "file": "console/templates/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5683,
+      "tickets": []
+    },
+    {
+      "area": "console/templates",
+      "id": "C-TPL-105",
+      "title": "Email Template listing and details › C-TPL-105 A View Details and Edit Template from the row menu, and Edit from the header, reach the right pages",
+      "file": "console/templates/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7951,
+      "tickets": []
+    },
+    {
+      "area": "console/templates",
+      "id": "C-TPL-106",
+      "title": "Email Template listing and details › C-TPL-106 K keyboard only: Tab from search reaches the row menu; Enter opens it",
+      "file": "console/templates/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5881,
+      "tickets": []
+    },
+    {
+      "area": "console/templates",
+      "id": "C-TPL-107",
+      "title": "Email Template listing and details › C-TPL-107 K and L axe and raw-key scan: the listing, the row menu, the details page with both tabs, the header menu",
+      "file": "console/templates/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 8874,
+      "tickets": []
+    },
+    {
+      "area": "console/templates",
+      "id": "C-TPL-108",
+      "title": "Email Template listing and details › C-TPL-108 I an id that belongs to no tenant answers 404 on read, update and status, and the pages show not found",
+      "file": "console/templates/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5698,
+      "tickets": []
+    },
+    {
+      "area": "console/templates",
+      "id": "C-TPL-120",
+      "title": "Email Template: permission denied for a lesser role › C-TPL-120 H a email-template:read-only admin sees the list and details but no Edit or status action; /edit is refused",
+      "file": "console/templates/access.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 10545,
+      "tickets": [
+        "UIX-259: menus and headers offer actions the signed-in role cannot perform (templates, webhooks, security rules)"
+      ]
+    },
+    {
+      "area": "console/templates",
+      "id": "C-TPL-121",
+      "title": "Email Template: permission denied for a lesser role › C-TPL-121 H the same admin's browser is answered 403 to a save and a status change; nothing changes",
+      "file": "console/templates/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 4546,
+      "tickets": []
+    },
+    {
+      "area": "console/templates",
+      "id": "C-TPL-122",
+      "title": "Email Template: permission denied for a lesser role › C-TPL-122 H a user with no template permission cannot read the list or a template",
+      "file": "console/templates/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 4248,
+      "tickets": []
+    },
+    {
+      "area": "console/templates",
+      "id": "C-TPL-131",
+      "title": "SMS Template listing and details › C-TPL-131 A search finds a template by name; a miss shows the empty state",
+      "file": "console/templates/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5781,
+      "tickets": []
+    },
+    {
+      "area": "console/templates",
+      "id": "C-TPL-132",
+      "title": "SMS Template listing and details › C-TPL-132 A the status filter narrows the list and survives a reload",
+      "file": "console/templates/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7001,
+      "tickets": []
+    },
+    {
+      "area": "console/templates",
+      "id": "C-TPL-133",
+      "title": "SMS Template listing and details › C-TPL-133 J a row opens the details page; browser Back returns to the same searched list",
+      "file": "console/templates/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5717,
+      "tickets": []
+    },
+    {
+      "area": "console/templates",
+      "id": "C-TPL-134",
+      "title": "SMS Template listing and details › C-TPL-134 A the details page shows what was saved and counts the characters",
+      "file": "console/templates/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5026,
+      "tickets": []
+    },
+    {
+      "area": "console/templates",
+      "id": "C-TPL-135",
+      "title": "SMS Template listing and details › C-TPL-135 A View Details and Edit Template from the row menu, and Edit from the header, reach the right pages",
+      "file": "console/templates/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 8304,
+      "tickets": []
+    },
+    {
+      "area": "console/templates",
+      "id": "C-TPL-136",
+      "title": "SMS Template listing and details › C-TPL-136 K keyboard only: Tab from search reaches the row menu; Enter opens it",
+      "file": "console/templates/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5497,
+      "tickets": []
+    },
+    {
+      "area": "console/templates",
+      "id": "C-TPL-137",
+      "title": "SMS Template listing and details › C-TPL-137 K and L axe and raw-key scan: the listing, the row menu, the details page, the header menu",
+      "file": "console/templates/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 8241,
+      "tickets": []
+    },
+    {
+      "area": "console/templates",
+      "id": "C-TPL-138",
+      "title": "SMS Template listing and details › C-TPL-138 I an id that belongs to no tenant answers 404 on read, update and status, and the pages show not found",
+      "file": "console/templates/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5776,
+      "tickets": []
+    },
+    {
+      "area": "console/templates",
+      "id": "C-TPL-150",
+      "title": "SMS Template: permission denied for a lesser role › C-TPL-150 H a sms-template:read-only admin sees the list and details but no Edit or status action; /edit is refused",
+      "file": "console/templates/access.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 10771,
+      "tickets": [
+        "UIX-259: menus and headers offer actions the signed-in role cannot perform (templates, webhooks, security rules)"
+      ]
+    },
+    {
+      "area": "console/templates",
+      "id": "C-TPL-151",
+      "title": "SMS Template: permission denied for a lesser role › C-TPL-151 H the same admin's browser is answered 403 to a save and a status change; nothing changes",
+      "file": "console/templates/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 4630,
+      "tickets": []
+    },
+    {
+      "area": "console/templates",
+      "id": "C-TPL-152",
+      "title": "SMS Template: permission denied for a lesser role › C-TPL-152 H a user with no template permission cannot read the list or a template",
+      "file": "console/templates/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 4622,
+      "tickets": []
+    },
+    {
+      "area": "console/webhooks",
+      "id": "C-WHK-01",
+      "title": "create webhook › C-WHK-01 A happy path: every field saved as entered; the one-time secret page; the API returns the endpoint",
+      "file": "console/webhooks/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6182,
+      "tickets": []
+    },
+    {
+      "area": "console/webhooks",
+      "id": "C-WHK-02",
+      "title": "create webhook › C-WHK-02 A the signing secret is shown once: not in the API, the details page, the list or the page after leaving",
+      "file": "console/webhooks/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6659,
+      "tickets": []
+    },
+    {
+      "area": "console/webhooks",
+      "id": "C-WHK-03",
+      "title": "create webhook › C-WHK-03 A the secret page copies the secret to the clipboard and says so",
+      "file": "console/webhooks/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6044,
+      "tickets": []
+    },
+    {
+      "area": "console/webhooks",
+      "id": "C-WHK-04",
+      "title": "create webhook › C-WHK-04 B required fields empty: one message each, the summary counts them, aria-invalid, no POST",
+      "file": "console/webhooks/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5244,
+      "tickets": []
+    },
+    {
+      "area": "console/webhooks",
+      "id": "C-WHK-05",
+      "title": "create webhook › C-WHK-05 C format rules: not a URL, retries and timeout out of range or fractional, description too long; no POST",
+      "file": "console/webhooks/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6019,
+      "tickets": []
+    },
+    {
+      "area": "console/webhooks",
+      "id": "C-WHK-06",
+      "title": "create webhook › C-WHK-06 C a plain http:// URL is refused by the form before any request (the server only accepts https)",
+      "file": "console/webhooks/form.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 5849,
+      "tickets": [
+        "UIX-256: the webhook form accepts http:// and private addresses; the server refuses them, so the person learns only after a round trip"
+      ]
+    },
+    {
+      "area": "console/webhooks",
+      "id": "C-WHK-07",
+      "title": "create webhook › C-WHK-07 C the server refuses http:// and internal addresses: its reason is shown on the URL field, nothing is created",
+      "file": "console/webhooks/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5985,
+      "tickets": []
+    },
+    {
+      "area": "console/webhooks",
+      "id": "C-WHK-08",
+      "title": "create webhook › C-WHK-08 D retries 10 and timeout 120 (the upper limits) are accepted by the form and saved by the server",
+      "file": "console/webhooks/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5803,
+      "tickets": []
+    },
+    {
+      "area": "console/webhooks",
+      "id": "C-WHK-09",
+      "title": "create webhook › C-WHK-09 D the server enforces the same limits as the form (crafted requests)",
+      "file": "console/webhooks/form.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 5038,
+      "tickets": [
+        "PLT-044: webhook create mishandles values at its limits: max_retries 0 is stored as 3, timeout_seconds 0 is accepted, and a URL over the column width is a 500"
+      ]
+    },
+    {
+      "area": "console/webhooks",
+      "id": "C-WHK-10",
+      "title": "create webhook › C-WHK-10 D a URL of 2048 characters is saved; 2049 is refused by the form",
+      "file": "console/webhooks/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 4852,
+      "tickets": []
+    },
+    {
+      "area": "console/webhooks",
+      "id": "C-WHK-11",
+      "title": "create webhook › C-WHK-11 D a description of 500 characters is saved; 501 is refused",
+      "file": "console/webhooks/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5057,
+      "tickets": []
+    },
+    {
+      "area": "console/webhooks",
+      "id": "C-WHK-12",
+      "title": "create webhook › C-WHK-12 D 400 emoji are 400 characters: the form accepts them (it counts UTF-16 units, so it refuses past 250)",
+      "file": "console/webhooks/form.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 11077,
+      "tickets": [
+        "IAM-040: length limits are not counted in characters: the form counts UTF-16 units, the server bytes"
+      ]
+    },
+    {
+      "area": "console/webhooks",
+      "id": "C-WHK-13",
+      "title": "create webhook › C-WHK-13 D leading and trailing spaces around the URL are not stored",
+      "file": "console/webhooks/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5877,
+      "tickets": []
+    },
+    {
+      "area": "console/webhooks",
+      "id": "C-WHK-14",
+      "title": "create webhook › C-WHK-14 E two endpoints may share a URL when the server accepts it; the answer is the same on the form and the API",
+      "file": "console/webhooks/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5875,
+      "tickets": []
+    },
+    {
+      "area": "console/webhooks",
+      "id": "C-WHK-15",
+      "title": "create webhook › C-WHK-15 F double click Create Webhook sends exactly one POST; one endpoint exists",
+      "file": "console/webhooks/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5766,
+      "tickets": []
+    },
+    {
+      "area": "console/webhooks",
+      "id": "C-WHK-16",
+      "title": "create webhook › C-WHK-16 G a 500 on create: the message is shown, the form keeps its values and is usable, no secret page",
+      "file": "console/webhooks/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7251,
+      "tickets": []
+    },
+    {
+      "area": "console/webhooks",
+      "id": "C-WHK-17",
+      "title": "create webhook › C-WHK-17 J reload mid-form asks first, nothing is created; Cancel and Back ask Keep editing or Discard; Back after the secret page sends no POST",
+      "file": "console/webhooks/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 8675,
+      "tickets": []
+    },
+    {
+      "area": "console/webhooks",
+      "id": "C-WHK-18",
+      "title": "create webhook › C-WHK-18 K keyboard only: fill the form with the keys, Enter submits, Tab to the continue button, Enter opens the details",
+      "file": "console/webhooks/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5743,
+      "tickets": []
+    },
+    {
+      "area": "console/webhooks",
+      "id": "C-WHK-19",
+      "title": "create webhook › C-WHK-19 K and L axe and raw-key scan: the empty form, with every error, and the secret page",
+      "file": "console/webhooks/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 13531,
+      "tickets": []
+    },
+    {
+      "area": "console/webhooks",
+      "id": "C-WHK-20",
+      "title": "create webhook › C-WHK-20 D Max retries 0 (never retry) is saved as 0, and a timeout of 1 second as 1",
+      "file": "console/webhooks/form.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 5963,
+      "tickets": [
+        "PLT-044: webhook create mishandles values at its limits: max_retries 0 is stored as 3, timeout_seconds 0 is accepted, and a URL over the column width is a 500"
+      ]
+    },
+    {
+      "area": "console/webhooks",
+      "id": "C-WHK-21",
+      "title": "create webhook › C-WHK-21 D a description of 500 Japanese characters (1500 bytes) is saved as typed",
+      "file": "console/webhooks/form.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 10980,
+      "tickets": [
+        "IAM-040: server length limits count bytes, not characters"
+      ]
+    },
+    {
+      "area": "console/webhooks",
+      "id": "C-WHK-22",
+      "title": "create webhook › C-WHK-22 D the server refuses a URL longer than the form allows (2049 characters) with a 400",
+      "file": "console/webhooks/form.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 4989,
+      "tickets": [
+        "PLT-044: webhook create mishandles values at its limits: max_retries 0 is stored as 3, timeout_seconds 0 is accepted, and a URL over the column width is a 500"
+      ]
+    },
+    {
+      "area": "console/webhooks",
+      "id": "C-WHK-30",
+      "title": "edit webhook › C-WHK-30 A happy path: change every field; no secret page without a rotation; the API shows the edit",
+      "file": "console/webhooks/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6794,
+      "tickets": []
+    },
+    {
+      "area": "console/webhooks",
+      "id": "C-WHK-31",
+      "title": "edit webhook › C-WHK-31 A Rotate signing secret: a new secret is shown once and the old one is not returned again",
+      "file": "console/webhooks/form.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 13683,
+      "tickets": [
+        "PLT-045: PUT with rotate_secret answers without a signing_secret, so the console has no new secret to show"
+      ]
+    },
+    {
+      "area": "console/webhooks",
+      "id": "C-WHK-32",
+      "title": "edit webhook › C-WHK-32 B edit: empty URL, retries and timeout show their messages; no PUT",
+      "file": "console/webhooks/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5345,
+      "tickets": []
+    },
+    {
+      "area": "console/webhooks",
+      "id": "C-WHK-33",
+      "title": "edit webhook › C-WHK-33 C D edit: 11 retries, 121 seconds and a 501-character description are refused; boundary values are saved",
+      "file": "console/webhooks/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6285,
+      "tickets": []
+    },
+    {
+      "area": "console/webhooks",
+      "id": "C-WHK-34",
+      "title": "edit webhook › C-WHK-34 E editing onto another endpoint's URL gives the same answer as creating one",
+      "file": "console/webhooks/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6040,
+      "tickets": []
+    },
+    {
+      "area": "console/webhooks",
+      "id": "C-WHK-35",
+      "title": "edit webhook › C-WHK-35 F double click Update Webhook sends exactly one PUT",
+      "file": "console/webhooks/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6064,
+      "tickets": []
+    },
+    {
+      "area": "console/webhooks",
+      "id": "C-WHK-36",
+      "title": "edit webhook › C-WHK-36 F double click Update with Rotate signing secret rotates once: one PUT, one secret",
+      "file": "console/webhooks/form.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 11001,
+      "tickets": [
+        "PLT-045: PUT with rotate_secret answers without a signing_secret, so the console has no new secret to show"
+      ]
+    },
+    {
+      "area": "console/webhooks",
+      "id": "C-WHK-37",
+      "title": "edit webhook › C-WHK-37 G a 500 on update: shown, the edit stays in the form; a refused rotation shows no secret page",
+      "file": "console/webhooks/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6258,
+      "tickets": []
+    },
+    {
+      "area": "console/webhooks",
+      "id": "C-WHK-38",
+      "title": "edit webhook › C-WHK-38 G an unknown webhook id shows the not-found state on the details and edit pages",
+      "file": "console/webhooks/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 8331,
+      "tickets": []
+    },
+    {
+      "area": "console/webhooks",
+      "id": "C-WHK-39",
+      "title": "edit webhook › C-WHK-39 J Back with an unsaved edit asks first; saving, then reloading shows the saved value; a clean Cancel leaves",
+      "file": "console/webhooks/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7279,
+      "tickets": []
+    },
+    {
+      "area": "console/webhooks",
+      "id": "C-WHK-40",
+      "title": "edit webhook › C-WHK-40 J a rotation that is turned on and never saved is a dirty form: Back asks first",
+      "file": "console/webhooks/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5709,
+      "tickets": []
+    },
+    {
+      "area": "console/webhooks",
+      "id": "C-WHK-41",
+      "title": "edit webhook › C-WHK-41 K keyboard only: type in the description, Space toggles the rotation switch, Enter in a number field saves",
+      "file": "console/webhooks/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5891,
+      "tickets": []
+    },
+    {
+      "area": "console/webhooks",
+      "id": "C-WHK-42",
+      "title": "edit webhook › C-WHK-42 K and L axe and raw-key scan: the edit form and the discard dialog",
+      "file": "console/webhooks/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6288,
+      "tickets": []
+    },
+    {
+      "area": "console/webhooks",
+      "id": "C-WHK-50",
+      "title": "webhook status › C-WHK-50 A row menu Deactivate explains the effect, confirms, saves; the header Activate brings it back",
+      "file": "console/webhooks/actions.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7838,
+      "tickets": []
+    },
+    {
+      "area": "console/webhooks",
+      "id": "C-WHK-51",
+      "title": "webhook status › C-WHK-51 A the row menu offers only the valid transition for each status",
+      "file": "console/webhooks/actions.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6851,
+      "tickets": []
+    },
+    {
+      "area": "console/webhooks",
+      "id": "C-WHK-52",
+      "title": "webhook status › C-WHK-52 F double click the Deactivate confirm sends exactly one PATCH",
+      "file": "console/webhooks/actions.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6360,
+      "tickets": []
+    },
+    {
+      "area": "console/webhooks",
+      "id": "C-WHK-53",
+      "title": "webhook status › C-WHK-53 J Cancel and Escape on the confirm dialog send nothing",
+      "file": "console/webhooks/actions.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7666,
+      "tickets": []
+    },
+    {
+      "area": "console/webhooks",
+      "id": "C-WHK-54",
+      "title": "webhook status › C-WHK-54 G a 500 on the status change: the error is shown, no success toast, the badge is unchanged",
+      "file": "console/webhooks/actions.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7977,
+      "tickets": []
+    },
+    {
+      "area": "console/webhooks",
+      "id": "C-WHK-55",
+      "title": "webhook status › C-WHK-55 K keyboard only: row menu, Deactivate Webhook, Enter on the confirm",
+      "file": "console/webhooks/actions.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5806,
+      "tickets": []
+    },
+    {
+      "area": "console/webhooks",
+      "id": "C-WHK-56",
+      "title": "webhook status › C-WHK-56 K and L axe and raw-key scan of the confirm dialog and the toast",
+      "file": "console/webhooks/actions.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6398,
+      "tickets": []
+    },
+    {
+      "area": "console/webhooks",
+      "id": "C-WHK-60",
+      "title": "delete webhook › C-WHK-60 A Delete: the button waits for the exact URL; the endpoint is gone from the API and the list",
+      "file": "console/webhooks/actions.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6305,
+      "tickets": []
+    },
+    {
+      "area": "console/webhooks",
+      "id": "C-WHK-61",
+      "title": "delete webhook › C-WHK-61 A Delete from the row menu",
+      "file": "console/webhooks/actions.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6274,
+      "tickets": []
+    },
+    {
+      "area": "console/webhooks",
+      "id": "C-WHK-62",
+      "title": "delete webhook › C-WHK-62 F double click Delete sends exactly one DELETE",
+      "file": "console/webhooks/actions.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6723,
+      "tickets": []
+    },
+    {
+      "area": "console/webhooks",
+      "id": "C-WHK-63",
+      "title": "delete webhook › C-WHK-63 J typing the URL and pressing Cancel sends no DELETE",
+      "file": "console/webhooks/actions.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6100,
+      "tickets": []
+    },
+    {
+      "area": "console/webhooks",
+      "id": "C-WHK-64",
+      "title": "delete webhook › C-WHK-64 G a 500 on DELETE: the error is shown, still on the details page, the endpoint is kept",
+      "file": "console/webhooks/actions.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7594,
+      "tickets": []
+    },
+    {
+      "area": "console/webhooks",
+      "id": "C-WHK-65",
+      "title": "delete webhook › C-WHK-65 K keyboard only: type the URL, Tab to Delete, Enter; K and L axe and raw-key scan of the dialog",
+      "file": "console/webhooks/actions.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6678,
+      "tickets": []
+    },
+    {
+      "area": "console/webhooks",
+      "id": "C-WHK-66",
+      "title": "delete webhook › C-WHK-66 I an id that belongs to no tenant answers 404 on read, update, status, delete, subscriptions and deliveries",
+      "file": "console/webhooks/actions.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5065,
+      "tickets": []
+    },
+    {
+      "area": "console/webhooks",
+      "id": "C-WHK-70",
+      "title": "webhook events and deliveries › C-WHK-70 A the Events tab subscribes and unsubscribes one event type; the API lists it",
+      "file": "console/webhooks/actions.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6606,
+      "tickets": []
+    },
+    {
+      "area": "console/webhooks",
+      "id": "C-WHK-71",
+      "title": "webhook events and deliveries › C-WHK-71 F double click a subscribe switch sends exactly one POST",
+      "file": "console/webhooks/actions.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 5494,
+      "tickets": [
+        "UIX-260: the IP rule dialog and the webhook event switches send a second request on a double click (same class as UIX-219/226, outside the dialogs they fixed)"
+      ]
+    },
+    {
+      "area": "console/webhooks",
+      "id": "C-WHK-72",
+      "title": "webhook events and deliveries › C-WHK-72 G a 500 on subscribe: \"Failed to subscribe\", the switch goes back off",
+      "file": "console/webhooks/actions.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7194,
+      "tickets": []
+    },
+    {
+      "area": "console/webhooks",
+      "id": "C-WHK-73",
+      "title": "webhook events and deliveries › C-WHK-73 J the selected tab is part of the URL and survives a reload; Back leaves the tab",
+      "file": "console/webhooks/actions.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6505,
+      "tickets": []
+    },
+    {
+      "area": "console/webhooks",
+      "id": "C-WHK-74",
+      "title": "webhook events and deliveries › C-WHK-74 A a new endpoint has no deliveries: the empty state, Refresh sends one GET",
+      "file": "console/webhooks/actions.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6256,
+      "tickets": []
+    },
+    {
+      "area": "console/webhooks",
+      "id": "C-WHK-75",
+      "title": "webhook events and deliveries › C-WHK-75 A a delivery row shows its event, status, response and attempt; Replay posts the event and the endpoint",
+      "file": "console/webhooks/actions.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 5563,
+      "tickets": [
+        "UIX-261: Replay on one endpoint's deliveries tab posts only the event id, so the server replays it to every active endpoint of the tenant"
+      ]
+    },
+    {
+      "area": "console/webhooks",
+      "id": "C-WHK-76",
+      "title": "webhook events and deliveries › C-WHK-76 G a replay the server refuses (an event it does not know): \"Replay failed\" with the reason, no success toast",
+      "file": "console/webhooks/actions.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 5671,
+      "tickets": [
+        "UIX-261: Replay on one endpoint's deliveries tab posts only the event id, so the server replays it to every active endpoint of the tenant"
+      ]
+    },
+    {
+      "area": "console/webhooks",
+      "id": "C-WHK-77",
+      "title": "webhook events and deliveries › C-WHK-77 F double click Replay sends exactly one POST",
+      "file": "console/webhooks/actions.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5739,
+      "tickets": []
+    },
+    {
+      "area": "console/webhooks",
+      "id": "C-WHK-78",
+      "title": "webhook events and deliveries › C-WHK-78 K and L axe and raw-key scan: the details page on the Overview and Deliveries tabs, and the header menu",
+      "file": "console/webhooks/actions.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7189,
+      "tickets": []
+    },
+    {
+      "area": "console/webhooks",
+      "id": "C-WHK-79",
+      "title": "webhook events and deliveries › C-WHK-79 K the Events tab passes the axe scan (colour contrast of the event rows)",
+      "file": "console/webhooks/actions.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 6489,
+      "tickets": [
+        "UIX-262: the event rows on the webhook Events tab fail colour contrast (axe color-contrast, serious, 90 nodes)"
+      ]
+    },
+    {
+      "area": "console/webhooks",
+      "id": "C-WHK-100",
+      "title": "webhooks listing › C-WHK-100 A search finds an endpoint by URL; a miss shows the empty state with no raw keys",
+      "file": "console/webhooks/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6307,
+      "tickets": []
+    },
+    {
+      "area": "console/webhooks",
+      "id": "C-WHK-101",
+      "title": "webhooks listing › C-WHK-101 A the status filter narrows the list and survives a reload",
+      "file": "console/webhooks/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7236,
+      "tickets": []
+    },
+    {
+      "area": "console/webhooks",
+      "id": "C-WHK-102",
+      "title": "webhooks listing › C-WHK-102 J a row opens the details page; Back returns to the same searched list",
+      "file": "console/webhooks/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5858,
+      "tickets": []
+    },
+    {
+      "area": "console/webhooks",
+      "id": "C-WHK-103",
+      "title": "webhooks listing › C-WHK-103 A View Details and Edit Webhook from the row menu, and Edit from the header, reach the right pages",
+      "file": "console/webhooks/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 8103,
+      "tickets": []
+    },
+    {
+      "area": "console/webhooks",
+      "id": "C-WHK-104",
+      "title": "webhooks listing › C-WHK-104 A the details page shows the endpoint's settings and says the secret is not retrievable",
+      "file": "console/webhooks/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5984,
+      "tickets": []
+    },
+    {
+      "area": "console/webhooks",
+      "id": "C-WHK-105",
+      "title": "webhooks listing › C-WHK-105 K keyboard only: Tab from search reaches New Webhook, Enter opens /webhooks/create",
+      "file": "console/webhooks/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5513,
+      "tickets": []
+    },
+    {
+      "area": "console/webhooks",
+      "id": "C-WHK-106",
+      "title": "webhooks listing › C-WHK-106 K and L axe and raw-key scan: the listing and the row menu",
+      "file": "console/webhooks/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6085,
+      "tickets": []
+    },
+    {
+      "area": "console/webhooks",
+      "id": "C-WHK-110",
+      "title": "webhooks: permission denied for a lesser role › C-WHK-110 H a webhook-endpoint:read-only admin sees the list and details but no New Webhook, Edit, status, Delete, event switch or Replay; create and edit are refused",
+      "file": "console/webhooks/access.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 10402,
+      "tickets": [
+        "UIX-259: menus and headers offer actions the signed-in role cannot perform (templates, webhooks, security rules, messaging)"
+      ]
+    },
+    {
+      "area": "console/webhooks",
+      "id": "C-WHK-111",
+      "title": "webhooks: permission denied for a lesser role › C-WHK-111 H the same admin's browser reads the endpoint without its secret and is answered 403 to create, update, status, delete, subscribe and replay; nothing changes",
+      "file": "console/webhooks/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 4903,
+      "tickets": []
+    },
+    {
+      "area": "console/webhooks",
+      "id": "C-WHK-112",
+      "title": "webhooks: permission denied for a lesser role › C-WHK-112 H an admin with no webhook permission gets \"You don't have access\" on the list and 403 from the API",
+      "file": "console/webhooks/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 4631,
+      "tickets": []
+    },
+    {
+      "area": "console/webhooks",
+      "id": "C-WHK-113",
+      "title": "webhooks: permission denied for a lesser role › C-WHK-113 H a webhook-endpoint:create-only admin cannot read back what they created (create does not imply read)",
+      "file": "console/webhooks/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5490,
+      "tickets": []
+    }
+  ]
+}

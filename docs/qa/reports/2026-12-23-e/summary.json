@@ -1,0 +1,1649 @@
+{
+  "generatedAt": "2026-12-23T05:12:37.953Z",
+  "status": "passed",
+  "totals": {
+    "cases": 176,
+    "pass": 160,
+    "known-bug": 16
+  },
+  "areas": {
+    "identity/logout": {
+      "cases": 15,
+      "pass": 12,
+      "known-bug": 3
+    },
+    "identity/password-reset": {
+      "cases": 31,
+      "pass": 30,
+      "known-bug": 1
+    },
+    "identity/registration": {
+      "cases": 55,
+      "known-bug": 8,
+      "pass": 47
+    },
+    "identity/sign-in": {
+      "cases": 75,
+      "pass": 71,
+      "known-bug": 4
+    }
+  },
+  "cases": [
+    {
+      "area": "identity/logout",
+      "id": "I-OUT-01",
+      "title": "logout › I-OUT-01 A: the account page's Sign out ends the session: the cookie is gone, the API says 401, Back does not bring it back",
+      "file": "identity/logout/logout.spec.ts",
+      "outcome": "pass",
+      "durationMs": 3656,
+      "tickets": []
+    },
+    {
+      "area": "identity/logout",
+      "id": "I-OUT-02",
+      "title": "logout › I-OUT-02 A: RP-initiated logout with an ID-token hint ends the session with no question and returns to the relying party with its state",
+      "file": "identity/logout/logout.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5299,
+      "tickets": []
+    },
+    {
+      "area": "identity/logout",
+      "id": "I-OUT-03",
+      "title": "logout › I-OUT-03 A: without a hint the page asks first, names the app, and Sign out then lands on the relying party",
+      "file": "identity/logout/logout.spec.ts",
+      "outcome": "pass",
+      "durationMs": 4834,
+      "tickets": []
+    },
+    {
+      "area": "identity/logout",
+      "id": "I-OUT-04",
+      "title": "logout › I-OUT-04 A: Stay signed in keeps the session and leaves for the home page",
+      "file": "identity/logout/logout.spec.ts",
+      "outcome": "pass",
+      "durationMs": 3941,
+      "tickets": []
+    },
+    {
+      "area": "identity/logout",
+      "id": "I-OUT-05",
+      "title": "logout › I-OUT-05 A: signed out already: the logout is idempotent and ends on the sign-in form without an error, on every alias",
+      "file": "identity/logout/logout.spec.ts",
+      "outcome": "pass",
+      "durationMs": 2739,
+      "tickets": []
+    },
+    {
+      "area": "identity/logout",
+      "id": "I-OUT-06",
+      "title": "logout › I-OUT-06 F: a double click on Sign out sends one end_session navigation",
+      "file": "identity/logout/logout.spec.ts",
+      "outcome": "pass",
+      "durationMs": 3808,
+      "tickets": []
+    },
+    {
+      "area": "identity/logout",
+      "id": "I-OUT-07",
+      "title": "logout › I-OUT-07 G: the server failing the logout leaves the user with a page that explains it, not raw JSON",
+      "file": "identity/logout/logout.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 8754,
+      "tickets": [
+        "UIX-252: Sign out is a browser navigation to the API; when it answers 5xx the person is left on a raw JSON document"
+      ]
+    },
+    {
+      "area": "identity/logout",
+      "id": "I-OUT-08",
+      "title": "logout › I-OUT-08 H: a post-logout address the client did not register is never followed, with or without a hint",
+      "file": "identity/logout/logout.spec.ts",
+      "outcome": "pass",
+      "durationMs": 18422,
+      "tickets": []
+    },
+    {
+      "area": "identity/logout",
+      "id": "I-OUT-09",
+      "title": "logout › I-OUT-09 H: a hint that is garbled, or another client's, ends nothing and redirects nowhere",
+      "file": "identity/logout/logout.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5486,
+      "tickets": []
+    },
+    {
+      "area": "identity/logout",
+      "id": "I-OUT-10",
+      "title": "logout › I-OUT-10 I: a logout aimed at another tenant's host does not end this tenant's session",
+      "file": "identity/logout/logout.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 4107,
+      "tickets": [
+        "MTN-023: end_session on another tenant's host accepts a hint issued for a different tenant, redirects to its logout URI and revokes that tenant's session"
+      ]
+    },
+    {
+      "area": "identity/logout",
+      "id": "I-OUT-11",
+      "title": "logout › I-OUT-11 J: reload on the confirmation keeps asking; Back after signing out does not restore the session",
+      "file": "identity/logout/logout.spec.ts",
+      "outcome": "pass",
+      "durationMs": 3675,
+      "tickets": []
+    },
+    {
+      "area": "identity/logout",
+      "id": "I-OUT-12",
+      "title": "logout › I-OUT-12 K: the confirmation is keyboard-only; axe on it and on the refused landing",
+      "file": "identity/logout/logout.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7823,
+      "tickets": []
+    },
+    {
+      "area": "identity/logout",
+      "id": "I-OUT-13",
+      "title": "logout › I-OUT-13 L: the refused landing shows no raw key or injected text, for any error value",
+      "file": "identity/logout/logout.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6103,
+      "tickets": []
+    },
+    {
+      "area": "identity/logout",
+      "id": "I-OUT-15",
+      "title": "logout › I-OUT-15 H: the app sign-out is a POST with the session and the CSRF header; the same POST without the header does not end it",
+      "file": "identity/logout/logout.spec.ts",
+      "outcome": "pass",
+      "durationMs": 3169,
+      "tickets": []
+    },
+    {
+      "area": "identity/logout",
+      "id": "I-OUT-16",
+      "title": "logout › I-OUT-16 A: the person who just signed out sees the signed-out page, with \"Sign in again\" and the client kept",
+      "file": "identity/logout/logout.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 8970,
+      "tickets": [
+        "UIX-251: the /logout landing needs a session, so the signed-out person it exists for is bounced to /login and the client_id is dropped"
+      ]
+    },
+    {
+      "area": "identity/password-reset",
+      "id": "I-PWR-01",
+      "title": "forgot password › I-PWR-01 A: the address gets an email with a reset link, and the page says to check it",
+      "file": "identity/password-reset/forgot.spec.ts",
+      "outcome": "pass",
+      "durationMs": 2486,
+      "tickets": []
+    },
+    {
+      "area": "identity/password-reset",
+      "id": "I-PWR-02",
+      "title": "forgot password › I-PWR-02 B: no address: an error and no request",
+      "file": "identity/password-reset/forgot.spec.ts",
+      "outcome": "pass",
+      "durationMs": 998,
+      "tickets": []
+    },
+    {
+      "area": "identity/password-reset",
+      "id": "I-PWR-03",
+      "title": "forgot password › I-PWR-03 C: an address that is not one is refused, no request",
+      "file": "identity/password-reset/forgot.spec.ts",
+      "outcome": "pass",
+      "durationMs": 1144,
+      "tickets": []
+    },
+    {
+      "area": "identity/password-reset",
+      "id": "I-PWR-04",
+      "title": "forgot password › I-PWR-04 D: 254 and 255 characters pass the form, 256 does not; the server takes up to 254",
+      "file": "identity/password-reset/forgot.spec.ts",
+      "outcome": "pass",
+      "durationMs": 1377,
+      "tickets": []
+    },
+    {
+      "area": "identity/password-reset",
+      "id": "I-PWR-05",
+      "title": "forgot password › I-PWR-05 F: a double click on Send reset instructions sends one request and one mail",
+      "file": "identity/password-reset/forgot.spec.ts",
+      "outcome": "pass",
+      "durationMs": 2541,
+      "tickets": []
+    },
+    {
+      "area": "identity/password-reset",
+      "id": "I-PWR-06",
+      "title": "forgot password › I-PWR-06 G: a 500 shows an error and keeps the address; a 429 is explained",
+      "file": "identity/password-reset/forgot.spec.ts",
+      "outcome": "pass",
+      "durationMs": 1677,
+      "tickets": []
+    },
+    {
+      "area": "identity/password-reset",
+      "id": "I-PWR-07",
+      "title": "forgot password › I-PWR-07 A: an unknown address gets the same answer as a real one, in the same time class, and no mail",
+      "file": "identity/password-reset/forgot.spec.ts",
+      "outcome": "pass",
+      "durationMs": 3521,
+      "tickets": []
+    },
+    {
+      "area": "identity/password-reset",
+      "id": "I-PWR-08",
+      "title": "forgot password › I-PWR-08 H: only an active account is mailed a link; inactive, suspended and pending ones are answered alike and mailed nothing",
+      "file": "identity/password-reset/forgot.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 5361,
+      "tickets": [
+        "AUN-028: forgot-password mails a reset link to inactive, suspended and pending accounts although the service means to skip them"
+      ]
+    },
+    {
+      "area": "identity/password-reset",
+      "id": "I-PWR-09",
+      "title": "forgot password › I-PWR-09 I: a user of one tenant asking through another tenant gets the same answer and no mail",
+      "file": "identity/password-reset/forgot.spec.ts",
+      "outcome": "pass",
+      "durationMs": 2775,
+      "tickets": []
+    },
+    {
+      "area": "identity/password-reset",
+      "id": "I-PWR-10",
+      "title": "forgot password › I-PWR-10 J: reload empties the form; Back to login keeps the sign-in query",
+      "file": "identity/password-reset/forgot.spec.ts",
+      "outcome": "pass",
+      "durationMs": 1815,
+      "tickets": []
+    },
+    {
+      "area": "identity/password-reset",
+      "id": "I-PWR-11",
+      "title": "forgot password › I-PWR-11 K: keyboard-only request; axe on the form, its error and the sent state",
+      "file": "identity/password-reset/forgot.spec.ts",
+      "outcome": "pass",
+      "durationMs": 9243,
+      "tickets": []
+    },
+    {
+      "area": "identity/password-reset",
+      "id": "I-PWR-12",
+      "title": "forgot password › I-PWR-12 L: no raw translation key on the form, its errors or the sent state",
+      "file": "identity/password-reset/forgot.spec.ts",
+      "outcome": "pass",
+      "durationMs": 2484,
+      "tickets": []
+    },
+    {
+      "area": "identity/password-reset",
+      "id": "I-PWR-30",
+      "title": "reset password › I-PWR-30 A: the link opens the form for the account, the new password signs in, the old one does not",
+      "file": "identity/password-reset/reset.spec.ts",
+      "outcome": "pass",
+      "durationMs": 3908,
+      "tickets": []
+    },
+    {
+      "area": "identity/password-reset",
+      "id": "I-PWR-31",
+      "title": "reset password › I-PWR-31 B: nothing filled: an error under each field, no request",
+      "file": "identity/password-reset/reset.spec.ts",
+      "outcome": "pass",
+      "durationMs": 2340,
+      "tickets": []
+    },
+    {
+      "area": "identity/password-reset",
+      "id": "I-PWR-32",
+      "title": "reset password › I-PWR-32 C: a short password and a mismatched confirmation are refused, no request",
+      "file": "identity/password-reset/reset.spec.ts",
+      "outcome": "pass",
+      "durationMs": 2372,
+      "tickets": []
+    },
+    {
+      "area": "identity/password-reset",
+      "id": "I-PWR-33",
+      "title": "reset password › I-PWR-33 D: min-1 and max+1 characters are refused on the form, from the tenant policy",
+      "file": "identity/password-reset/reset.spec.ts",
+      "outcome": "pass",
+      "durationMs": 2609,
+      "tickets": []
+    },
+    {
+      "area": "identity/password-reset",
+      "id": "I-PWR-34",
+      "title": "reset password › I-PWR-34 D: a password of exactly the policy's minimum is saved by the server and signs in",
+      "file": "identity/password-reset/reset.spec.ts",
+      "outcome": "pass",
+      "durationMs": 3150,
+      "tickets": []
+    },
+    {
+      "area": "identity/password-reset",
+      "id": "I-PWR-34",
+      "title": "reset password › I-PWR-34 D: a password of exactly the policy's maximum is saved by the server and signs in",
+      "file": "identity/password-reset/reset.spec.ts",
+      "outcome": "pass",
+      "durationMs": 4256,
+      "tickets": []
+    },
+    {
+      "area": "identity/password-reset",
+      "id": "I-PWR-35",
+      "title": "reset password › I-PWR-35 E: the password the account already has is refused as reused, on the Password field",
+      "file": "identity/password-reset/reset.spec.ts",
+      "outcome": "pass",
+      "durationMs": 4026,
+      "tickets": []
+    },
+    {
+      "area": "identity/password-reset",
+      "id": "I-PWR-36",
+      "title": "reset password › I-PWR-36 F: a double click on Reset password sends one request",
+      "file": "identity/password-reset/reset.spec.ts",
+      "outcome": "pass",
+      "durationMs": 2874,
+      "tickets": []
+    },
+    {
+      "area": "identity/password-reset",
+      "id": "I-PWR-37",
+      "title": "reset password › I-PWR-37 G: a 500 shows an error and keeps the form; the link still works after; a refused password is shown on its field",
+      "file": "identity/password-reset/reset.spec.ts",
+      "outcome": "pass",
+      "durationMs": 3377,
+      "tickets": []
+    },
+    {
+      "area": "identity/password-reset",
+      "id": "I-PWR-38",
+      "title": "reset password › I-PWR-38 A: a link works once; the same link a second time is invalid",
+      "file": "identity/password-reset/reset.spec.ts",
+      "outcome": "pass",
+      "durationMs": 4040,
+      "tickets": []
+    },
+    {
+      "area": "identity/password-reset",
+      "id": "I-PWR-39",
+      "title": "reset password › I-PWR-39 A: a tampered link (token, signature, expiry, missing part) is invalid and changes nothing",
+      "file": "identity/password-reset/reset.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7436,
+      "tickets": []
+    },
+    {
+      "area": "identity/password-reset",
+      "id": "I-PWR-40",
+      "title": "reset password › I-PWR-40 A: asking again invalidates the earlier link; the newest works",
+      "file": "identity/password-reset/reset.spec.ts",
+      "outcome": "pass",
+      "durationMs": 4326,
+      "tickets": []
+    },
+    {
+      "area": "identity/password-reset",
+      "id": "I-PWR-41",
+      "title": "reset password › I-PWR-41 H: a link for an account that has since been suspended does not reset it",
+      "file": "identity/password-reset/reset.spec.ts",
+      "outcome": "pass",
+      "durationMs": 1582,
+      "tickets": []
+    },
+    {
+      "area": "identity/password-reset",
+      "id": "I-PWR-42",
+      "title": "reset password › I-PWR-42 I: a tenant's link cannot be re-aimed at another tenant, and a link only ever resets the account it names",
+      "file": "identity/password-reset/reset.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5929,
+      "tickets": []
+    },
+    {
+      "area": "identity/password-reset",
+      "id": "I-PWR-43",
+      "title": "reset password › I-PWR-43 J: reload keeps the form but empties the fields; Back after the reset does not resubmit",
+      "file": "identity/password-reset/reset.spec.ts",
+      "outcome": "pass",
+      "durationMs": 4403,
+      "tickets": []
+    },
+    {
+      "area": "identity/password-reset",
+      "id": "I-PWR-44",
+      "title": "reset password › I-PWR-44 A: a return_to that points off-site is not followed after the reset",
+      "file": "identity/password-reset/reset.spec.ts",
+      "outcome": "pass",
+      "durationMs": 4198,
+      "tickets": []
+    },
+    {
+      "area": "identity/password-reset",
+      "id": "I-PWR-45",
+      "title": "reset password › I-PWR-45 K: keyboard-only reset; axe on the form, its errors, the success and the invalid page",
+      "file": "identity/password-reset/reset.spec.ts",
+      "outcome": "pass",
+      "durationMs": 10784,
+      "tickets": []
+    },
+    {
+      "area": "identity/password-reset",
+      "id": "I-PWR-46",
+      "title": "reset password › I-PWR-46 L: no raw translation key on any state of the reset page",
+      "file": "identity/password-reset/reset.spec.ts",
+      "outcome": "pass",
+      "durationMs": 3549,
+      "tickets": []
+    },
+    {
+      "area": "identity/password-reset",
+      "id": "I-PWR-47",
+      "title": "reset password › I-PWR-47 A: the signed-in account page can send itself a reset link",
+      "file": "identity/password-reset/reset.spec.ts",
+      "outcome": "pass",
+      "durationMs": 3911,
+      "tickets": []
+    },
+    {
+      "area": "identity/registration",
+      "id": "I-SGN-01",
+      "title": "sign-up form › I-SGN-01 A: an email and a password create the account and lead to the verification step",
+      "file": "identity/registration/signup.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 6272,
+      "tickets": [
+        "AUN-023: the sign-up form sends the email as the username and the server refuses \"@\" in a username: every sign-up ends in \"Validation failed\""
+      ]
+    },
+    {
+      "area": "identity/registration",
+      "id": "I-SGN-02",
+      "title": "sign-up form › I-SGN-02 A: the public API creates the account, mails a code, and the account verifies and signs in",
+      "file": "identity/registration/signup.spec.ts",
+      "outcome": "pass",
+      "durationMs": 1007,
+      "tickets": []
+    },
+    {
+      "area": "identity/registration",
+      "id": "I-SGN-03",
+      "title": "sign-up form › I-SGN-03 B: nothing filled: an error under each required field, no request",
+      "file": "identity/registration/signup.spec.ts",
+      "outcome": "pass",
+      "durationMs": 1180,
+      "tickets": []
+    },
+    {
+      "area": "identity/registration",
+      "id": "I-SGN-04",
+      "title": "sign-up form › I-SGN-04 B: a registration flow that asks for full name and phone requires both",
+      "file": "identity/registration/signup.spec.ts",
+      "outcome": "pass",
+      "durationMs": 2316,
+      "tickets": []
+    },
+    {
+      "area": "identity/registration",
+      "id": "I-SGN-05",
+      "title": "sign-up form › I-SGN-05 C: a malformed email, a short or mismatched password and an unticked box are each refused",
+      "file": "identity/registration/signup.spec.ts",
+      "outcome": "pass",
+      "durationMs": 1417,
+      "tickets": []
+    },
+    {
+      "area": "identity/registration",
+      "id": "I-SGN-06",
+      "title": "sign-up form › I-SGN-06 C: a phone number needs a country code and 7 to 15 digits",
+      "file": "identity/registration/signup.spec.ts",
+      "outcome": "pass",
+      "durationMs": 1452,
+      "tickets": []
+    },
+    {
+      "area": "identity/registration",
+      "id": "I-SGN-07",
+      "title": "sign-up form › I-SGN-07 D: the email stops at 255 characters on the client, as the server has it at 254",
+      "file": "identity/registration/signup.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 1332,
+      "tickets": [
+        "UIX-248: the sign-up form allows an email of 255 characters; the server refuses anything over 254 with \"email must be a valid email address\""
+      ]
+    },
+    {
+      "area": "identity/registration",
+      "id": "I-SGN-08",
+      "title": "sign-up form › I-SGN-08 D: the server takes an email of 254 characters and refuses 255",
+      "file": "identity/registration/signup.spec.ts",
+      "outcome": "pass",
+      "durationMs": 540,
+      "tickets": []
+    },
+    {
+      "area": "identity/registration",
+      "id": "I-SGN-09",
+      "title": "sign-up form › I-SGN-09 D: the password limits come from the tenant policy: min-1 and max+1 refused on the form, min and max accepted",
+      "file": "identity/registration/signup.spec.ts",
+      "outcome": "pass",
+      "durationMs": 1530,
+      "tickets": []
+    },
+    {
+      "area": "identity/registration",
+      "id": "I-SGN-10",
+      "title": "sign-up form › I-SGN-10 D: full name stops at 255, whitespace-only counts as empty, unicode passes the form",
+      "file": "identity/registration/signup.spec.ts",
+      "outcome": "pass",
+      "durationMs": 1521,
+      "tickets": []
+    },
+    {
+      "area": "identity/registration",
+      "id": "I-SGN-11",
+      "title": "sign-up form › I-SGN-11 E: a username or an email that is taken is refused with a 409, in any letter case",
+      "file": "identity/registration/signup.spec.ts",
+      "outcome": "pass",
+      "durationMs": 735,
+      "tickets": []
+    },
+    {
+      "area": "identity/registration",
+      "id": "I-SGN-12",
+      "title": "sign-up form › I-SGN-12 E: uniqueness is per tenant: the same email signs up in two tenants",
+      "file": "identity/registration/signup.spec.ts",
+      "outcome": "pass",
+      "durationMs": 1074,
+      "tickets": []
+    },
+    {
+      "area": "identity/registration",
+      "id": "I-SGN-13",
+      "title": "sign-up form › I-SGN-13 E: sign-up answers an address that exists like one that does not",
+      "file": "identity/registration/signup.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 892,
+      "tickets": [
+        "AUN-027: sign-up answers 409 for an email that has an account and 201 for one that has not: the form tells anyone which addresses are registered"
+      ]
+    },
+    {
+      "area": "identity/registration",
+      "id": "I-SGN-14",
+      "title": "sign-up form › I-SGN-14 F: a double click on Create account sends one request",
+      "file": "identity/registration/signup.spec.ts",
+      "outcome": "pass",
+      "durationMs": 1279,
+      "tickets": []
+    },
+    {
+      "area": "identity/registration",
+      "id": "I-SGN-15",
+      "title": "sign-up form › I-SGN-15 G: a 500 shows an error, keeps the values, claims no success",
+      "file": "identity/registration/signup.spec.ts",
+      "outcome": "pass",
+      "durationMs": 1277,
+      "tickets": []
+    },
+    {
+      "area": "identity/registration",
+      "id": "I-SGN-16",
+      "title": "sign-up form › I-SGN-16 G: the server's own refusals (a common password) are shown on the Password field",
+      "file": "identity/registration/signup.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 6223,
+      "tickets": [
+        "AUN-023: the sign-up form sends the email as the username and the server refuses \"@\" in a username: every sign-up ends in \"Validation failed\""
+      ]
+    },
+    {
+      "area": "identity/registration",
+      "id": "I-SGN-17",
+      "title": "sign-up form › I-SGN-17 H: a tenant with self sign-up closed refuses the sign-up, and its sign-in page offers no link to it",
+      "file": "identity/registration/signup.spec.ts",
+      "outcome": "pass",
+      "durationMs": 189,
+      "tickets": []
+    },
+    {
+      "area": "identity/registration",
+      "id": "I-SGN-18",
+      "title": "sign-up form › I-SGN-18 I: an account of one tenant does not exist in another: sign-in and the emailed code are refused there",
+      "file": "identity/registration/signup.spec.ts",
+      "outcome": "pass",
+      "durationMs": 748,
+      "tickets": []
+    },
+    {
+      "area": "identity/registration",
+      "id": "I-SGN-19",
+      "title": "sign-up form › I-SGN-19 J: reload clears a half-filled form and sends nothing; the sign-in link keeps the flow",
+      "file": "identity/registration/signup.spec.ts",
+      "outcome": "pass",
+      "durationMs": 3946,
+      "tickets": []
+    },
+    {
+      "area": "identity/registration",
+      "id": "I-SGN-20",
+      "title": "sign-up form › I-SGN-20 K: the form is keyboard-only and passes axe, with and without its errors",
+      "file": "identity/registration/signup.spec.ts",
+      "outcome": "pass",
+      "durationMs": 2002,
+      "tickets": []
+    },
+    {
+      "area": "identity/registration",
+      "id": "I-SGN-21",
+      "title": "sign-up form › I-SGN-21 L: no raw translation key on the form, its errors or the invalid-link page",
+      "file": "identity/registration/signup.spec.ts",
+      "outcome": "pass",
+      "durationMs": 1167,
+      "tickets": []
+    },
+    {
+      "area": "identity/registration",
+      "id": "I-SGN-22",
+      "title": "sign-up form › I-SGN-22 A: a registration flow's link loads its requirements from the server",
+      "file": "identity/registration/signup.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 47,
+      "tickets": [
+        "AUN-024: GET /registration_context panics on a nil service and answers 500 to every request, so no registration-flow link can load its requirements"
+      ]
+    },
+    {
+      "area": "identity/registration",
+      "id": "I-SGN-30",
+      "title": "email verification › I-SGN-30 A: the emailed code verifies the address; the account then signs in",
+      "file": "identity/registration/verify-email.spec.ts",
+      "outcome": "pass",
+      "durationMs": 2631,
+      "tickets": []
+    },
+    {
+      "area": "identity/registration",
+      "id": "I-SGN-31",
+      "title": "email verification › I-SGN-31 B: no code: an error and no request",
+      "file": "identity/registration/verify-email.spec.ts",
+      "outcome": "pass",
+      "durationMs": 1624,
+      "tickets": []
+    },
+    {
+      "area": "identity/registration",
+      "id": "I-SGN-32",
+      "title": "email verification › I-SGN-32 C: the code field takes digits only, six at most, and five digits are refused in a sentence",
+      "file": "identity/registration/verify-email.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 6563,
+      "tickets": [
+        "UIX-249: the verification code field does not filter or cap its input and shows the validator's default English (\"code must be at least 6 characters\")"
+      ]
+    },
+    {
+      "area": "identity/registration",
+      "id": "I-SGN-33",
+      "title": "email verification › I-SGN-33 D: a six-digit code is the only length the page sends",
+      "file": "identity/registration/verify-email.spec.ts",
+      "outcome": "pass",
+      "durationMs": 1615,
+      "tickets": []
+    },
+    {
+      "area": "identity/registration",
+      "id": "I-SGN-34",
+      "title": "email verification › I-SGN-34 G: a wrong code is refused, the page stays, the right code then works",
+      "file": "identity/registration/verify-email.spec.ts",
+      "outcome": "pass",
+      "durationMs": 1650,
+      "tickets": []
+    },
+    {
+      "area": "identity/registration",
+      "id": "I-SGN-35",
+      "title": "email verification › I-SGN-35 G: a 500 on Verify shows an error, keeps the code, claims no success",
+      "file": "identity/registration/verify-email.spec.ts",
+      "outcome": "pass",
+      "durationMs": 1604,
+      "tickets": []
+    },
+    {
+      "area": "identity/registration",
+      "id": "I-SGN-36",
+      "title": "email verification › I-SGN-36 F: a double click on Verify email sends one request",
+      "file": "identity/registration/verify-email.spec.ts",
+      "outcome": "pass",
+      "durationMs": 1551,
+      "tickets": []
+    },
+    {
+      "area": "identity/registration",
+      "id": "I-SGN-37",
+      "title": "email verification › I-SGN-37 A: Resend sends a new code by email; the new one verifies",
+      "file": "identity/registration/verify-email.spec.ts",
+      "outcome": "pass",
+      "durationMs": 1714,
+      "tickets": []
+    },
+    {
+      "area": "identity/registration",
+      "id": "I-SGN-38",
+      "title": "email verification › I-SGN-38 A: a code works once; the same code a second time is refused",
+      "file": "identity/registration/verify-email.spec.ts",
+      "outcome": "pass",
+      "durationMs": 561,
+      "tickets": []
+    },
+    {
+      "area": "identity/registration",
+      "id": "I-SGN-39",
+      "title": "email verification › I-SGN-39 A: asking for a code is answered alike for a stranger, an unverified and a verified address",
+      "file": "identity/registration/verify-email.spec.ts",
+      "outcome": "pass",
+      "durationMs": 1127,
+      "tickets": []
+    },
+    {
+      "area": "identity/registration",
+      "id": "I-SGN-40",
+      "title": "email verification › I-SGN-40 H: guessing is throttled: past the credential limit the answer is 429, not another 401",
+      "file": "identity/registration/verify-email.spec.ts",
+      "outcome": "pass",
+      "durationMs": 690,
+      "tickets": []
+    },
+    {
+      "area": "identity/registration",
+      "id": "I-SGN-41",
+      "title": "email verification › I-SGN-41 I: another tenant cannot verify the address with the code",
+      "file": "identity/registration/verify-email.spec.ts",
+      "outcome": "pass",
+      "durationMs": 1122,
+      "tickets": []
+    },
+    {
+      "area": "identity/registration",
+      "id": "I-SGN-42",
+      "title": "email verification › I-SGN-42 J: reload keeps the address and empties the code; Back to login leaves without a request",
+      "file": "identity/registration/verify-email.spec.ts",
+      "outcome": "pass",
+      "durationMs": 2469,
+      "tickets": []
+    },
+    {
+      "area": "identity/registration",
+      "id": "I-SGN-43",
+      "title": "email verification › I-SGN-43 K: keyboard-only verification; axe and raw keys on the page and its success state",
+      "file": "identity/registration/verify-email.spec.ts",
+      "outcome": "pass",
+      "durationMs": 2446,
+      "tickets": []
+    },
+    {
+      "area": "identity/registration",
+      "id": "I-SGN-44",
+      "title": "sign-up API contract the form relies on › I-SGN-44 B: the API refuses a sign-up with nothing in it, field by field",
+      "file": "identity/registration/verify-email.spec.ts",
+      "outcome": "pass",
+      "durationMs": 200,
+      "tickets": []
+    },
+    {
+      "area": "identity/registration",
+      "id": "I-SGN-45",
+      "title": "sign-up API contract the form relies on › I-SGN-45 D: the API takes a 255-character username and refuses 256",
+      "file": "identity/registration/verify-email.spec.ts",
+      "outcome": "pass",
+      "durationMs": 552,
+      "tickets": []
+    },
+    {
+      "area": "identity/registration",
+      "id": "I-SGN-50",
+      "title": "invitation › I-SGN-50 A: an invited person sets a password and has an account",
+      "file": "identity/registration/invite-profile.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 6131,
+      "tickets": [
+        "AUN-023: the sign-up and invitation forms send the email as the username; the database refuses \"@\" in a username and the invitation answers 500 \"Registration failed\""
+      ]
+    },
+    {
+      "area": "identity/registration",
+      "id": "I-SGN-51",
+      "title": "invitation › I-SGN-51 B: nothing filled: an error under each field, no request",
+      "file": "identity/registration/invite-profile.spec.ts",
+      "outcome": "pass",
+      "durationMs": 1068,
+      "tickets": []
+    },
+    {
+      "area": "identity/registration",
+      "id": "I-SGN-52",
+      "title": "invitation › I-SGN-52 C: a mismatched confirmation and a short password are refused, no request",
+      "file": "identity/registration/invite-profile.spec.ts",
+      "outcome": "pass",
+      "durationMs": 1158,
+      "tickets": []
+    },
+    {
+      "area": "identity/registration",
+      "id": "I-SGN-53",
+      "title": "invitation › I-SGN-53 D: password limits from the tenant policy: min-1 and max+1 refused, min and max sent",
+      "file": "identity/registration/invite-profile.spec.ts",
+      "outcome": "pass",
+      "durationMs": 2714,
+      "tickets": []
+    },
+    {
+      "area": "identity/registration",
+      "id": "I-SGN-54",
+      "title": "invitation › I-SGN-54 F: a double click on Create account sends one request",
+      "file": "identity/registration/invite-profile.spec.ts",
+      "outcome": "pass",
+      "durationMs": 1425,
+      "tickets": []
+    },
+    {
+      "area": "identity/registration",
+      "id": "I-SGN-55",
+      "title": "invitation › I-SGN-55 G: a 500 shows an error and keeps the form",
+      "file": "identity/registration/invite-profile.spec.ts",
+      "outcome": "pass",
+      "durationMs": 1190,
+      "tickets": []
+    },
+    {
+      "area": "identity/registration",
+      "id": "I-SGN-56",
+      "title": "invitation › I-SGN-56 G: a wrong token, a link with parts missing, or a revoked invitation cannot be used",
+      "file": "identity/registration/invite-profile.spec.ts",
+      "outcome": "pass",
+      "durationMs": 2941,
+      "tickets": []
+    },
+    {
+      "area": "identity/registration",
+      "id": "I-SGN-57",
+      "title": "invitation › I-SGN-57 H: signed in as someone else, the invitation asks to sign out first",
+      "file": "identity/registration/invite-profile.spec.ts",
+      "outcome": "pass",
+      "durationMs": 3541,
+      "tickets": []
+    },
+    {
+      "area": "identity/registration",
+      "id": "I-SGN-58",
+      "title": "invitation › I-SGN-58 I: an invitation makes its account in the invited tenant wherever the link is opened, and works once",
+      "file": "identity/registration/invite-profile.spec.ts",
+      "outcome": "pass",
+      "durationMs": 600,
+      "tickets": []
+    },
+    {
+      "area": "identity/registration",
+      "id": "I-SGN-59",
+      "title": "invitation › I-SGN-59 K: keyboard-only, axe and raw keys on the invitation form and its errors",
+      "file": "identity/registration/invite-profile.spec.ts",
+      "outcome": "pass",
+      "durationMs": 1861,
+      "tickets": []
+    },
+    {
+      "area": "identity/registration",
+      "id": "I-SGN-60",
+      "title": "profile step › I-SGN-60 A: first name, last name and gender are saved on the account",
+      "file": "identity/registration/invite-profile.spec.ts",
+      "outcome": "pass",
+      "durationMs": 3545,
+      "tickets": []
+    },
+    {
+      "area": "identity/registration",
+      "id": "I-SGN-61",
+      "title": "profile step › I-SGN-61 B: nothing filled: an error under each field, no request",
+      "file": "identity/registration/invite-profile.spec.ts",
+      "outcome": "pass",
+      "durationMs": 2300,
+      "tickets": []
+    },
+    {
+      "area": "identity/registration",
+      "id": "I-SGN-62",
+      "title": "profile step › I-SGN-62 D: a last name over 100 characters is refused on the form; unicode names are saved",
+      "file": "identity/registration/invite-profile.spec.ts",
+      "outcome": "pass",
+      "durationMs": 3604,
+      "tickets": []
+    },
+    {
+      "area": "identity/registration",
+      "id": "I-SGN-63",
+      "title": "profile step › I-SGN-63 F + G: a double click sends one request; a 500 shows an error and keeps the values",
+      "file": "identity/registration/invite-profile.spec.ts",
+      "outcome": "pass",
+      "durationMs": 4022,
+      "tickets": []
+    },
+    {
+      "area": "identity/registration",
+      "id": "I-SGN-64",
+      "title": "profile step › I-SGN-64 K: the step is keyboard-only; axe and raw keys with and without errors",
+      "file": "identity/registration/invite-profile.spec.ts",
+      "outcome": "pass",
+      "durationMs": 3993,
+      "tickets": []
+    },
+    {
+      "area": "identity/registration",
+      "id": "I-SGN-65",
+      "title": "profile step › I-SGN-65 J: reload on the profile step stays on it; the half-typed names are gone and nothing is sent",
+      "file": "identity/registration/invite-profile.spec.ts",
+      "outcome": "pass",
+      "durationMs": 3852,
+      "tickets": []
+    },
+    {
+      "area": "identity/registration",
+      "id": "I-SGN-67",
+      "title": "profile step › I-SGN-67 D: a first and a last name of 100 characters each, as the fields allow, are saved",
+      "file": "identity/registration/invite-profile.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 8474,
+      "tickets": [
+        "UIX-250: the display name is first + \" \" + last and the server caps it at 100, so names the two fields each allow end in \"Display name must be at most 100 characters\" on a field the page does not show"
+      ]
+    },
+    {
+      "area": "identity/sign-in",
+      "id": "I-LGN-01",
+      "title": "password sign-in › I-LGN-01 A: a username signs in, lands on the account, and the session is live",
+      "file": "identity/sign-in/password.spec.ts",
+      "outcome": "pass",
+      "durationMs": 2948,
+      "tickets": []
+    },
+    {
+      "area": "identity/sign-in",
+      "id": "I-LGN-02",
+      "title": "password sign-in › I-LGN-02 A: the email address signs in as well as the username",
+      "file": "identity/sign-in/password.spec.ts",
+      "outcome": "pass",
+      "durationMs": 2910,
+      "tickets": []
+    },
+    {
+      "area": "identity/sign-in",
+      "id": "I-LGN-03",
+      "title": "password sign-in › I-LGN-03 A: login_hint pre-fills the identifier; the links keep the query",
+      "file": "identity/sign-in/password.spec.ts",
+      "outcome": "pass",
+      "durationMs": 2076,
+      "tickets": []
+    },
+    {
+      "area": "identity/sign-in",
+      "id": "I-LGN-04",
+      "title": "password sign-in › I-LGN-04 A: the page and the browser tab say what they are",
+      "file": "identity/sign-in/password.spec.ts",
+      "outcome": "pass",
+      "durationMs": 987,
+      "tickets": []
+    },
+    {
+      "area": "identity/sign-in",
+      "id": "I-LGN-05",
+      "title": "password sign-in › I-LGN-05 B: both fields empty: an error under each, both invalid, no request",
+      "file": "identity/sign-in/password.spec.ts",
+      "outcome": "pass",
+      "durationMs": 1036,
+      "tickets": []
+    },
+    {
+      "area": "identity/sign-in",
+      "id": "I-LGN-06",
+      "title": "password sign-in › I-LGN-06 B: one field empty: only that field is flagged, no request",
+      "file": "identity/sign-in/password.spec.ts",
+      "outcome": "pass",
+      "durationMs": 1096,
+      "tickets": []
+    },
+    {
+      "area": "identity/sign-in",
+      "id": "I-LGN-07",
+      "title": "password sign-in › I-LGN-07 C: the identifier takes a username or an email, so no format rule applies",
+      "file": "identity/sign-in/password.spec.ts",
+      "outcome": "pass",
+      "durationMs": 1129,
+      "tickets": []
+    },
+    {
+      "area": "identity/sign-in",
+      "id": "I-LGN-08",
+      "title": "password sign-in › I-LGN-08 D: the identifier stops at 255 characters on the client; 255 reaches the server",
+      "file": "identity/sign-in/password.spec.ts",
+      "outcome": "pass",
+      "durationMs": 1164,
+      "tickets": []
+    },
+    {
+      "area": "identity/sign-in",
+      "id": "I-LGN-09",
+      "title": "password sign-in › I-LGN-09 D: whitespace, unicode and padded identifiers get the same refusal as a stranger",
+      "file": "identity/sign-in/password.spec.ts",
+      "outcome": "pass",
+      "durationMs": 3255,
+      "tickets": []
+    },
+    {
+      "area": "identity/sign-in",
+      "id": "I-LGN-10",
+      "title": "password sign-in › I-LGN-10 D: the password stops at 128 characters on the server, and says why",
+      "file": "identity/sign-in/password.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 7278,
+      "tickets": [
+        "UIX-247: the sign-in form shows \"Validation failed\" and drops the server's reason"
+      ]
+    },
+    {
+      "area": "identity/sign-in",
+      "id": "I-LGN-11",
+      "title": "password sign-in › I-LGN-11 F: a double click on Sign in sends one request",
+      "file": "identity/sign-in/password.spec.ts",
+      "outcome": "pass",
+      "durationMs": 2439,
+      "tickets": []
+    },
+    {
+      "area": "identity/sign-in",
+      "id": "I-LGN-12",
+      "title": "password sign-in › I-LGN-12 G: a 500 shows an error, keeps the values and re-enables the button",
+      "file": "identity/sign-in/password.spec.ts",
+      "outcome": "pass",
+      "durationMs": 2211,
+      "tickets": []
+    },
+    {
+      "area": "identity/sign-in",
+      "id": "I-LGN-13",
+      "title": "password sign-in › I-LGN-13 G: wrong credentials: one message, the form stays",
+      "file": "identity/sign-in/password.spec.ts",
+      "outcome": "pass",
+      "durationMs": 1658,
+      "tickets": []
+    },
+    {
+      "area": "identity/sign-in",
+      "id": "I-LGN-14",
+      "title": "password sign-in › I-LGN-14 H: suspended, inactive and pending accounts cannot sign in, with the right password",
+      "file": "identity/sign-in/password.spec.ts",
+      "outcome": "pass",
+      "durationMs": 4432,
+      "tickets": []
+    },
+    {
+      "area": "identity/sign-in",
+      "id": "I-LGN-15",
+      "title": "password sign-in › I-LGN-15 H: an account that is activated again can sign in",
+      "file": "identity/sign-in/password.spec.ts",
+      "outcome": "pass",
+      "durationMs": 3464,
+      "tickets": []
+    },
+    {
+      "area": "identity/sign-in",
+      "id": "I-LGN-16",
+      "title": "password sign-in › I-LGN-16 H: an unverified email is sent to the verification step, not signed in",
+      "file": "identity/sign-in/password.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 6505,
+      "tickets": [
+        "UIX-246: a sign-in with an unverified email stays on /login with \"email is not verified\" and no way forward"
+      ]
+    },
+    {
+      "area": "identity/sign-in",
+      "id": "I-LGN-17",
+      "title": "password sign-in › I-LGN-17 H: a client that has been disabled signs nobody in",
+      "file": "identity/sign-in/password.spec.ts",
+      "outcome": "pass",
+      "durationMs": 2202,
+      "tickets": []
+    },
+    {
+      "area": "identity/sign-in",
+      "id": "I-LGN-18",
+      "title": "password sign-in › I-LGN-18 I: a user of one tenant cannot sign in on another tenant, by host or by client",
+      "file": "identity/sign-in/password.spec.ts",
+      "outcome": "pass",
+      "durationMs": 4393,
+      "tickets": []
+    },
+    {
+      "area": "identity/sign-in",
+      "id": "I-LGN-19",
+      "title": "password sign-in › I-LGN-19 J: reload clears the form; a signed-in browser is not shown the form again",
+      "file": "identity/sign-in/password.spec.ts",
+      "outcome": "pass",
+      "durationMs": 3881,
+      "tickets": []
+    },
+    {
+      "area": "identity/sign-in",
+      "id": "I-LGN-20",
+      "title": "password sign-in › I-LGN-20 K: Tab order and Enter sign in without a pointer; axe on the form and its error",
+      "file": "identity/sign-in/password.spec.ts",
+      "outcome": "pass",
+      "durationMs": 3531,
+      "tickets": []
+    },
+    {
+      "area": "identity/sign-in",
+      "id": "I-LGN-21",
+      "title": "password sign-in › I-LGN-21 K: the empty-submit errors are announced and the page passes axe",
+      "file": "identity/sign-in/password.spec.ts",
+      "outcome": "pass",
+      "durationMs": 1407,
+      "tickets": []
+    },
+    {
+      "area": "identity/sign-in",
+      "id": "I-LGN-22",
+      "title": "password sign-in › I-LGN-22 L: no raw translation key on /login, with errors, or on the redirect shell",
+      "file": "identity/sign-in/password.spec.ts",
+      "outcome": "pass",
+      "durationMs": 2677,
+      "tickets": []
+    },
+    {
+      "area": "identity/sign-in",
+      "id": "I-LGN-30",
+      "title": "lockout › I-LGN-30 A: five wrong passwords lock the account; the right one is refused while locked",
+      "file": "identity/sign-in/protection.spec.ts",
+      "outcome": "pass",
+      "durationMs": 3461,
+      "tickets": []
+    },
+    {
+      "area": "identity/sign-in",
+      "id": "I-LGN-31",
+      "title": "lockout › I-LGN-31 A: an admin unlock lets the right password in again",
+      "file": "identity/sign-in/protection.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 8756,
+      "tickets": [
+        "AUN-026: POST /users/{id}/unlock answers success but the account stays locked (it clears the username and email keys, not the account key or the limiter lock)"
+      ]
+    },
+    {
+      "area": "identity/sign-in",
+      "id": "I-LGN-32",
+      "title": "lockout › I-LGN-32 H: the lockout is the account's, not the browser's: another IP is refused too",
+      "file": "identity/sign-in/protection.spec.ts",
+      "outcome": "pass",
+      "durationMs": 1348,
+      "tickets": []
+    },
+    {
+      "area": "identity/sign-in",
+      "id": "I-LGN-33",
+      "title": "lockout › I-LGN-33 A: a name that does not exist is counted and locked like a real one, step for step",
+      "file": "identity/sign-in/protection.spec.ts",
+      "outcome": "pass",
+      "durationMs": 1581,
+      "tickets": []
+    },
+    {
+      "area": "identity/sign-in",
+      "id": "I-LGN-34",
+      "title": "lockout › I-LGN-34 A: a locked sign-in offers the way out: reset the password or use a backup code",
+      "file": "identity/sign-in/protection.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 7964,
+      "tickets": [
+        "AUN-025: the lockout answer carries no account_locked code, so the page shows the throttle text and never the reset / backup-code links"
+      ]
+    },
+    {
+      "area": "identity/sign-in",
+      "id": "I-LGN-40",
+      "title": "rate limit › I-LGN-40 G: past the credential limit the form shows a throttle message, not a raw error",
+      "file": "identity/sign-in/protection.spec.ts",
+      "outcome": "pass",
+      "durationMs": 1984,
+      "tickets": []
+    },
+    {
+      "area": "identity/sign-in",
+      "id": "I-LGN-41",
+      "title": "rate limit › I-LGN-41 A: the throttle is per IP: another IP signs in at the same moment",
+      "file": "identity/sign-in/protection.spec.ts",
+      "outcome": "pass",
+      "durationMs": 1807,
+      "tickets": []
+    },
+    {
+      "area": "identity/sign-in",
+      "id": "I-LGN-50",
+      "title": "account enumeration › I-LGN-50 A: sign-in answers a stranger and a wrong password alike, in the same time class",
+      "file": "identity/sign-in/protection.spec.ts",
+      "outcome": "pass",
+      "durationMs": 1620,
+      "tickets": []
+    },
+    {
+      "area": "identity/sign-in",
+      "id": "I-LGN-51",
+      "title": "account enumeration › I-LGN-51 A: a suspended account answers a wrong password like a stranger; only the right password learns the state",
+      "file": "identity/sign-in/protection.spec.ts",
+      "outcome": "pass",
+      "durationMs": 571,
+      "tickets": []
+    },
+    {
+      "area": "identity/sign-in",
+      "id": "I-LGN-60",
+      "title": "open redirects › I-LGN-60 A: a return_to that points off-site is ignored after sign-in",
+      "file": "identity/sign-in/protection.spec.ts",
+      "outcome": "pass",
+      "durationMs": 11271,
+      "tickets": []
+    },
+    {
+      "area": "identity/sign-in",
+      "id": "I-LGN-61",
+      "title": "open redirects › I-LGN-61 A: an authorize request with an unregistered redirect_uri never redirects there",
+      "file": "identity/sign-in/protection.spec.ts",
+      "outcome": "pass",
+      "durationMs": 2991,
+      "tickets": []
+    },
+    {
+      "area": "identity/sign-in",
+      "id": "I-LGN-62",
+      "title": "open redirects › I-LGN-62 A: a registered redirect_uri is followed, with the state the relying party sent",
+      "file": "identity/sign-in/protection.spec.ts",
+      "outcome": "pass",
+      "durationMs": 2860,
+      "tickets": []
+    },
+    {
+      "area": "identity/sign-in",
+      "id": "I-LGN-70",
+      "title": "MFA step › I-LGN-70 B: Verify stays disabled until the code is complete: nothing is sent",
+      "file": "identity/sign-in/steps.spec.ts",
+      "outcome": "pass",
+      "durationMs": 3515,
+      "tickets": []
+    },
+    {
+      "area": "identity/sign-in",
+      "id": "I-LGN-71",
+      "title": "MFA step › I-LGN-71 C: the code field takes digits only and no more than six",
+      "file": "identity/sign-in/steps.spec.ts",
+      "outcome": "pass",
+      "durationMs": 3503,
+      "tickets": []
+    },
+    {
+      "area": "identity/sign-in",
+      "id": "I-LGN-72",
+      "title": "MFA step › I-LGN-72 G: a wrong code is refused, the step stays, the right code then signs in",
+      "file": "identity/sign-in/steps.spec.ts",
+      "outcome": "pass",
+      "durationMs": 3647,
+      "tickets": []
+    },
+    {
+      "area": "identity/sign-in",
+      "id": "I-LGN-73",
+      "title": "MFA step › I-LGN-73 F: a double click on Verify sends one request",
+      "file": "identity/sign-in/steps.spec.ts",
+      "outcome": "pass",
+      "durationMs": 3594,
+      "tickets": []
+    },
+    {
+      "area": "identity/sign-in",
+      "id": "I-LGN-74",
+      "title": "MFA step › I-LGN-74 G: a 500 on Verify shows an error and keeps the code",
+      "file": "identity/sign-in/steps.spec.ts",
+      "outcome": "pass",
+      "durationMs": 3600,
+      "tickets": []
+    },
+    {
+      "area": "identity/sign-in",
+      "id": "I-LGN-75",
+      "title": "MFA step › I-LGN-75 A: a code that was used is refused the second time (single use)",
+      "file": "identity/sign-in/steps.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5470,
+      "tickets": []
+    },
+    {
+      "area": "identity/sign-in",
+      "id": "I-LGN-76",
+      "title": "MFA step › I-LGN-76 A: a backup code works once and then never again",
+      "file": "identity/sign-in/steps.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6404,
+      "tickets": []
+    },
+    {
+      "area": "identity/sign-in",
+      "id": "I-LGN-77",
+      "title": "MFA step › I-LGN-77 J: reload on the MFA step goes back to the password form and sends nothing",
+      "file": "identity/sign-in/steps.spec.ts",
+      "outcome": "pass",
+      "durationMs": 4338,
+      "tickets": []
+    },
+    {
+      "area": "identity/sign-in",
+      "id": "I-LGN-78",
+      "title": "MFA step › I-LGN-78 J: Cancel returns to the password form with the challenge dropped",
+      "file": "identity/sign-in/steps.spec.ts",
+      "outcome": "pass",
+      "durationMs": 3534,
+      "tickets": []
+    },
+    {
+      "area": "identity/sign-in",
+      "id": "I-LGN-79",
+      "title": "MFA step › I-LGN-79 K: the step is keyboard-only and passes axe; no raw keys",
+      "file": "identity/sign-in/steps.spec.ts",
+      "outcome": "pass",
+      "durationMs": 3365,
+      "tickets": []
+    },
+    {
+      "area": "identity/sign-in",
+      "id": "I-LGN-80",
+      "title": "forced password change › I-LGN-80 A: the new password is set, signs in, and the temporary one is dead",
+      "file": "identity/sign-in/steps.spec.ts",
+      "outcome": "pass",
+      "durationMs": 2321,
+      "tickets": []
+    },
+    {
+      "area": "identity/sign-in",
+      "id": "I-LGN-81",
+      "title": "forced password change › I-LGN-81 B: both fields empty: an error each, no request",
+      "file": "identity/sign-in/steps.spec.ts",
+      "outcome": "pass",
+      "durationMs": 1522,
+      "tickets": []
+    },
+    {
+      "area": "identity/sign-in",
+      "id": "I-LGN-82",
+      "title": "forced password change › I-LGN-82 C: a confirmation that differs is refused, no request",
+      "file": "identity/sign-in/steps.spec.ts",
+      "outcome": "pass",
+      "durationMs": 2057,
+      "tickets": []
+    },
+    {
+      "area": "identity/sign-in",
+      "id": "I-LGN-83",
+      "title": "forced password change › I-LGN-83 D: the length limits come from the tenant policy: min-1 and max+1 refused, min and max accepted",
+      "file": "identity/sign-in/steps.spec.ts",
+      "outcome": "pass",
+      "durationMs": 4206,
+      "tickets": []
+    },
+    {
+      "area": "identity/sign-in",
+      "id": "I-LGN-84",
+      "title": "forced password change › I-LGN-84 D: a password of exactly the minimum length is accepted by the server",
+      "file": "identity/sign-in/steps.spec.ts",
+      "outcome": "pass",
+      "durationMs": 3784,
+      "tickets": []
+    },
+    {
+      "area": "identity/sign-in",
+      "id": "I-LGN-85",
+      "title": "forced password change › I-LGN-85 F: a double click on Set new password sends one request",
+      "file": "identity/sign-in/steps.spec.ts",
+      "outcome": "pass",
+      "durationMs": 3462,
+      "tickets": []
+    },
+    {
+      "area": "identity/sign-in",
+      "id": "I-LGN-86",
+      "title": "forced password change › I-LGN-86 G: a 500 is shown and the values are kept; a password the server refuses is shown on the page",
+      "file": "identity/sign-in/steps.spec.ts",
+      "outcome": "pass",
+      "durationMs": 2607,
+      "tickets": []
+    },
+    {
+      "area": "identity/sign-in",
+      "id": "I-LGN-87",
+      "title": "forced password change › I-LGN-87 J: reload mid-step goes back to the sign-in form; Back to sign in does too",
+      "file": "identity/sign-in/steps.spec.ts",
+      "outcome": "pass",
+      "durationMs": 3855,
+      "tickets": []
+    },
+    {
+      "area": "identity/sign-in",
+      "id": "I-LGN-88",
+      "title": "forced password change › I-LGN-88 K: keyboard-only, axe with the errors shown, no raw keys",
+      "file": "identity/sign-in/steps.spec.ts",
+      "outcome": "pass",
+      "durationMs": 4263,
+      "tickets": []
+    },
+    {
+      "area": "identity/sign-in",
+      "id": "I-LGN-90",
+      "title": "SMS sign-in page › I-LGN-90 B: no number: Send Code is not offered and Enter sends nothing",
+      "file": "identity/sign-in/steps.spec.ts",
+      "outcome": "pass",
+      "durationMs": 980,
+      "tickets": []
+    },
+    {
+      "area": "identity/sign-in",
+      "id": "I-LGN-91",
+      "title": "SMS sign-in page › I-LGN-91 C: a number that is not a phone number is refused by the server, with a message",
+      "file": "identity/sign-in/steps.spec.ts",
+      "outcome": "pass",
+      "durationMs": 1000,
+      "tickets": []
+    },
+    {
+      "area": "identity/sign-in",
+      "id": "I-LGN-92",
+      "title": "SMS sign-in page › I-LGN-92 A: a number nobody owns gets the same answer as a real one (no enumeration)",
+      "file": "identity/sign-in/steps.spec.ts",
+      "outcome": "pass",
+      "durationMs": 1304,
+      "tickets": []
+    },
+    {
+      "area": "identity/sign-in",
+      "id": "I-LGN-93",
+      "title": "SMS sign-in page › I-LGN-93 B: the code needs six digits before Verify & Sign In is offered; wrong codes are refused",
+      "file": "identity/sign-in/steps.spec.ts",
+      "outcome": "pass",
+      "durationMs": 1115,
+      "tickets": []
+    },
+    {
+      "area": "identity/sign-in",
+      "id": "I-LGN-94",
+      "title": "SMS sign-in page › I-LGN-94 K: axe and raw keys on both states of the page",
+      "file": "identity/sign-in/steps.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7486,
+      "tickets": []
+    },
+    {
+      "area": "identity/sign-in",
+      "id": "I-LGN-100",
+      "title": "backup-code recovery page › I-LGN-100 B: empty form: Recover Account is not offered and Enter sends nothing",
+      "file": "identity/sign-in/steps.spec.ts",
+      "outcome": "pass",
+      "durationMs": 964,
+      "tickets": []
+    },
+    {
+      "area": "identity/sign-in",
+      "id": "I-LGN-101",
+      "title": "backup-code recovery page › I-LGN-101 C: an email that is not one is refused on the field",
+      "file": "identity/sign-in/steps.spec.ts",
+      "outcome": "pass",
+      "durationMs": 1015,
+      "tickets": []
+    },
+    {
+      "area": "identity/sign-in",
+      "id": "I-LGN-102",
+      "title": "backup-code recovery page › I-LGN-102 G: a wrong backup code is refused and the code field keeps what was typed",
+      "file": "identity/sign-in/steps.spec.ts",
+      "outcome": "pass",
+      "durationMs": 3278,
+      "tickets": []
+    },
+    {
+      "area": "identity/sign-in",
+      "id": "I-LGN-103",
+      "title": "backup-code recovery page › I-LGN-103 A: the bare /recovery link of the lockout page works: the tenant's own client is used",
+      "file": "identity/sign-in/steps.spec.ts",
+      "outcome": "pass",
+      "durationMs": 971,
+      "tickets": []
+    },
+    {
+      "area": "identity/sign-in",
+      "id": "I-LGN-104",
+      "title": "backup-code recovery page › I-LGN-104 K: axe and raw keys on the recovery form",
+      "file": "identity/sign-in/steps.spec.ts",
+      "outcome": "pass",
+      "durationMs": 1198,
+      "tickets": []
+    },
+    {
+      "area": "identity/sign-in",
+      "id": "I-LGN-110",
+      "title": "magic link › I-LGN-110 A: the link arrives by email, signs in once, and then is dead",
+      "file": "identity/sign-in/steps.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7211,
+      "tickets": []
+    },
+    {
+      "area": "identity/sign-in",
+      "id": "I-LGN-111",
+      "title": "magic link › I-LGN-111 B: the sign-in link button needs the identifier first",
+      "file": "identity/sign-in/steps.spec.ts",
+      "outcome": "pass",
+      "durationMs": 1010,
+      "tickets": []
+    },
+    {
+      "area": "identity/sign-in",
+      "id": "I-LGN-112",
+      "title": "magic link › I-LGN-112 C: a username is not an address: the link needs an email",
+      "file": "identity/sign-in/steps.spec.ts",
+      "outcome": "pass",
+      "durationMs": 1050,
+      "tickets": []
+    },
+    {
+      "area": "identity/sign-in",
+      "id": "I-LGN-113",
+      "title": "magic link › I-LGN-113 A: an address nobody owns sees the same page and no mail is sent",
+      "file": "identity/sign-in/steps.spec.ts",
+      "outcome": "pass",
+      "durationMs": 3723,
+      "tickets": []
+    },
+    {
+      "area": "identity/sign-in",
+      "id": "I-LGN-114",
+      "title": "magic link › I-LGN-114 F: a double click on the link button sends one request and one mail",
+      "file": "identity/sign-in/steps.spec.ts",
+      "outcome": "pass",
+      "durationMs": 2571,
+      "tickets": []
+    },
+    {
+      "area": "identity/sign-in",
+      "id": "I-LGN-115",
+      "title": "magic link › I-LGN-115 G: a tampered or incomplete link shows the invalid-link state, not a session",
+      "file": "identity/sign-in/steps.spec.ts",
+      "outcome": "pass",
+      "durationMs": 4436,
+      "tickets": []
+    },
+    {
+      "area": "identity/sign-in",
+      "id": "I-LGN-116",
+      "title": "magic link › I-LGN-116 K: keyboard-only request, axe and raw keys on the \"check your email\" state",
+      "file": "identity/sign-in/steps.spec.ts",
+      "outcome": "pass",
+      "durationMs": 2306,
+      "tickets": []
+    },
+    {
+      "area": "identity/sign-in",
+      "id": "I-LGN-120",
+      "title": "static pages › I-LGN-120 K: /account-locked passes axe and has no raw keys",
+      "file": "identity/sign-in/steps.spec.ts",
+      "outcome": "pass",
+      "durationMs": 1210,
+      "tickets": []
+    },
+    {
+      "area": "identity/sign-in",
+      "id": "I-LGN-121",
+      "title": "static pages › I-LGN-121 K: /too-many-requests passes axe and has no raw keys",
+      "file": "identity/sign-in/steps.spec.ts",
+      "outcome": "pass",
+      "durationMs": 1178,
+      "tickets": []
+    },
+    {
+      "area": "identity/sign-in",
+      "id": "I-LGN-122",
+      "title": "static pages › I-LGN-122 K: /tenant-unavailable passes axe and has no raw keys",
+      "file": "identity/sign-in/steps.spec.ts",
+      "outcome": "pass",
+      "durationMs": 1192,
+      "tickets": []
+    },
+    {
+      "area": "identity/sign-in",
+      "id": "I-LGN-123",
+      "title": "static pages › I-LGN-123 K: /no-access passes axe and has no raw keys",
+      "file": "identity/sign-in/steps.spec.ts",
+      "outcome": "pass",
+      "durationMs": 1186,
+      "tickets": []
+    },
+    {
+      "area": "identity/sign-in",
+      "id": "I-LGN-124",
+      "title": "static pages › I-LGN-124 K: an unknown address shows the 404 page to a signed-in user and the sign-in form to a guest",
+      "file": "identity/sign-in/steps.spec.ts",
+      "outcome": "pass",
+      "durationMs": 4019,
+      "tickets": []
+    }
+  ]
+}

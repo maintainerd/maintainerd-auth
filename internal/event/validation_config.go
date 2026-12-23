@@ -19,3 +19,13 @@ func (r eventRouteRequestDTO) Validate() error {
 		validation.Field(&r.EventTypeUUID, is.UUID.Error("event_type_id must be a UUID")),
 	)
 }
+
+// ValidateUpdate validates the event-route update: it states the new value, so
+// `enabled` is required. A missing or null field used to default to true and
+// turned a disabled route back on (PLT-045).
+func (r eventRouteRequestDTO) ValidateUpdate() error {
+	return validation.ValidateStruct(&r,
+		validation.Field(&r.Enabled, validation.NotNil.Error("enabled is required")),
+		validation.Field(&r.EventTypeUUID, is.UUID.Error("event_type_id must be a UUID")),
+	)
+}

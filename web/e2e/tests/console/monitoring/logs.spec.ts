@@ -98,7 +98,6 @@ test.describe('sign-in log', () => {
   })
 
   test('C-MON-05 an unparseable date is refused, not silently ignored', async ({ operator, seedUser }) => {
-    knownBug('PLT-044', 'GET /auth-events answers 200 with the unfiltered list when date_from or date_to cannot be parsed')
     const { ip } = await seedSignIns(operator, seedUser)
     for (const param of ['date_from', 'date_to']) {
       const res = await operator.raw('GET', `${EVENTS_API}?ip_address=${ip}&${param}=yesterday`)

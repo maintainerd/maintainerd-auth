@@ -412,3 +412,34 @@ func TestAuthEventHandler_Export_ServiceError(t *testing.T) {
 	h.Export(w, r)
 	assert.Equal(t, http.StatusInternalServerError, w.Code)
 }
+
+// PLT-044: an unparsable date answers 400 on the list and on the export, and the
+// service is never reached (the old code answered 200 with the whole log).
+func TestAuthEventHandler_UnparsableDateIsRefused(t *testing.T) {
+	for _, param := range []string{"date_from=yesterday", "date_to=yesterday", "date_from=2026-02-01T00:00:00Z&date_to=2026-01-01T00:00:00Z"} {
+		t.Run("list "+param, func(t *testing.T) {
+			svc := &mockAuthEventService{
+				findPaginatedFn: func(context.Context, AuthEventRepositoryGetFilter) (*PaginationResult[AuthEventServiceDataResult], error) {
+					t.Error("the list must not run with a bad date")
+					return nil, nil
+				},
+			}
+			r := withTenant(httptest.NewRequest(http.MethodGet, "/auth-events?page=1&limit=10&"+param, nil))
+			w := httptest.NewRecorder()
+			NewAuthEventHandler(svc).GetAll(w, r)
+			assert.Equal(t, http.StatusBadRequest, w.Code)
+		})
+		t.Run("export "+param, func(t *testing.T) {
+			svc := &mockAuthEventService{
+				exportFn: func(context.Context, AuthEventRepositoryGetFilter, string) (*AuthEventExport, error) {
+					t.Error("the export must not run with a bad date")
+					return nil, nil
+				},
+			}
+			r := withTenant(httptest.NewRequest(http.MethodGet, "/auth-events/export?format=csv&"+param, nil))
+			w := httptest.NewRecorder()
+			NewAuthEventHandler(svc).Export(w, r)
+			assert.Equal(t, http.StatusBadRequest, w.Code)
+		})
+	}
+}

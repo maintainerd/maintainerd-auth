@@ -1,6 +1,40 @@
 package authevent
 
-import validation "github.com/go-ozzo/ozzo-validation/v4"
+import (
+	"errors"
+	"time"
+
+	validation "github.com/go-ozzo/ozzo-validation/v4"
+)
+
+// rfc3339Rule requires an RFC 3339 timestamp. A bound the caller sends is applied
+// or refused, never dropped (PLT-044).
+var rfc3339Rule = validation.By(func(value any) error {
+	raw, ok := value.(*string)
+	if !ok || raw == nil {
+		return nil
+	}
+	if _, err := time.Parse(time.RFC3339, *raw); err != nil {
+		return errors.New("must be an RFC 3339 timestamp, for example 2026-01-02T15:04:05Z")
+	}
+	return nil
+})
+
+// dateRangeRule refuses a range that ends before it starts. It only compares
+// bounds that parse; an unparsable one is reported by rfc3339Rule.
+func dateRangeRule(from, to *string) validation.Rule {
+	return validation.By(func(any) error {
+		if from == nil || to == nil {
+			return nil
+		}
+		f, errF := time.Parse(time.RFC3339, *from)
+		t, errT := time.Parse(time.RFC3339, *to)
+		if errF == nil && errT == nil && f.After(t) {
+			return errors.New("date_from must not be after date_to")
+		}
+		return nil
+	})
+}
 
 // Validate validates the filter parameters.
 func (f AuthEventFilterDTO) Validate() error {
@@ -34,6 +68,8 @@ func (f AuthEventFilterDTO) Validate() error {
 			validation.NilOrNotEmpty,
 			validation.Length(1, 60).Error("EventType cannot exceed 60 characters"),
 		),
+		validation.Field(&f.DateFrom, rfc3339Rule, dateRangeRule(f.DateFrom, f.DateTo)),
+		validation.Field(&f.DateTo, rfc3339Rule),
 		validation.Field(&f.Page,
 			validation.Required.Error("Page is required"),
 			validation.Min(1).Error("Page must be greater than 0"),

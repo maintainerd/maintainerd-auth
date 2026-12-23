@@ -150,17 +150,12 @@ func (h *ManagementHandler) UpdateEventRoute(w http.ResponseWriter, r *http.Requ
 		resp.BadRequestBody(w)
 		return
 	}
-	if err := req.Validate(); err != nil {
+	if err := req.ValidateUpdate(); err != nil {
 		resp.ValidationError(w, err)
 		return
 	}
 
-	enabled := true
-	if req.Enabled != nil {
-		enabled = *req.Enabled
-	}
-
-	result, err := h.eventRouteService.Update(r.Context(), tenant.TenantID, routeUUID, enabled)
+	result, err := h.eventRouteService.Update(r.Context(), tenant.TenantID, routeUUID, *req.Enabled)
 	if err != nil {
 		resp.HandleServiceError(w, r, "Failed to update event route", err)
 		return

@@ -15,7 +15,6 @@ test.describe('event types', () => {
   })
 
   test('C-EVT-30 the switch turns a type off for the tenant and on again: toast, the API override, the dimmed row', async ({ page, operator }) => {
-    knownBug('PLT-042', 'the first switch-off of an event type is stored as enabled (the create path drops the false), so the switch snaps back on')
     const type = (await eventTypes(operator))[30]
     await page.goto(TYPES_URL)
     const off = page.getByRole('switch', { name: `Disable ${type.key}` })
@@ -143,7 +142,6 @@ test.describe('event types', () => {
   })
 
   test('C-EVT-37 the API stores the first switch-off of an event type as disabled, and answers what it stored', async ({ operator }) => {
-    knownBug('PLT-042', 'the first switch-off of an event type is stored as enabled (the create path drops the false), so the switch snaps back on')
     const type = (await eventTypes(operator))[35]
     try {
       const first = await operator.raw('PUT', TENANT_TYPES_API, { event_type_id: type.uuid, enabled: false })

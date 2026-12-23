@@ -129,7 +129,7 @@ test.describe('create a federation', () => {
   })
 
   test('C-WLI-17 a value that is not a URL shows the form\'s own message on Issuer URL, not the browser\'s tooltip', async ({ page, operator }) => {
-    knownBug('UIX-254', 'URL inputs are type=url inside a form without noValidate: the browser\'s tooltip replaces the form\'s translated message and aria-invalid')
+    knownBug('UIX-262', 'URL inputs are type=url inside a form without noValidate: the browser\'s tooltip replaces the form\'s translated message and aria-invalid')
     const w = await seedWorkload(operator)
     const form = new FederationForm(page)
     await form.openCreate()

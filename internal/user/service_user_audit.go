@@ -2,6 +2,7 @@ package user
 
 import (
 	"context"
+	"fmt"
 	"strings"
 
 	"github.com/google/uuid"
@@ -9,6 +10,7 @@ import (
 
 	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
 )
 
 // The user service's audited mutations (ARC-002). Each public method runs the
@@ -147,30 +149,48 @@ func (s *userService) AdminLinkIdentity(ctx context.Context, userUUID uuid.UUID,
 	return identity, nil
 }
 
-// UnlockUser clears the user's failed-login lockout. Lockouts are keyed by the
-// login identifier, so both the username and the email are cleared.
+// UnlockUser clears the user's failed-login lockout under every key the
+// sign-in locks on (AUN-026): the DB lockout of the account key (shared by the
+// username and the email), of the username and of the email; and the limiter's
+// lock and failure count for the identifier as typed, in the tenant's scope and
+// in the unscoped one a request with no resolved client uses.
 func (s *userService) UnlockUser(ctx context.Context, userUUID uuid.UUID, tenantID int64) error {
 	if s.lockoutClearer == nil {
 		return apperror.NewServiceUnavailable("Unlock is not available")
 	}
 	// Tenant-scoped lookup: a user outside this tenant is not found.
-	u, err := s.GetByUUID(ctx, userUUID, tenantID)
-	if err != nil {
-		return err
-	}
-	if u == nil {
+	u, err := s.userRepo.FindByUUID(ctx, userUUID, "UserIdentities.Tenant")
+	if err != nil || u == nil || !userHasTenantAccess(u, tenantID) {
 		return apperror.NewNotFound("user")
 	}
-	for _, identifier := range []string{u.Username, u.Email} {
-		if strings.TrimSpace(identifier) == "" {
-			continue
-		}
-		if err := s.lockoutClearer.ClearLockout(ctx, tenantID, identifier); err != nil {
+	typed := lockoutIdentifiers(u.Username, u.Email)
+	for _, key := range append([]string{security.AccountLockoutKey(u.UserID)}, typed...) {
+		if err := s.lockoutClearer.ClearLockout(ctx, tenantID, key); err != nil {
 			return err
+		}
+	}
+	for _, scope := range []int64{tenantID, 0} {
+		for _, identifier := range typed {
+			security.ResetFailedAttempts(fmt.Sprintf("%d:%s", scope, identifier))
 		}
 	}
 	s.recordUser(ctx, tenantID, "user.unlock", userUUID, auditlog.Change{After: map[string]any{"lockout": "cleared"}})
 	return nil
+}
+
+// lockoutIdentifiers are the forms of a user's username and email a sign-in can
+// be typed with: as stored and lower-cased, without blanks or repeats.
+func lockoutIdentifiers(username, email string) []string {
+	var out []string
+	seen := map[string]bool{}
+	for _, v := range []string{username, email, strings.ToLower(username), strings.ToLower(email)} {
+		if strings.TrimSpace(v) == "" || seen[v] {
+			continue
+		}
+		seen[v] = true
+		out = append(out, v)
+	}
+	return out
 }
 
 // AdminUnlinkIdentity unlinks a federated identity from a user the actor may

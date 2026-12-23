@@ -8,7 +8,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/alicebob/miniredis/v2"
 	"github.com/google/uuid"
+	"github.com/redis/go-redis/v9"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -16,6 +18,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/authctx"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/cache"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
 )
 
@@ -445,11 +448,42 @@ func TestUserService_UnlockUser(t *testing.T) {
 
 		require.NoError(t, svc.UnlockUser(auditCtx(), target.UserUUID, 3))
 
-		assert.Equal(t, []string{"ann", "ann@example.com"}, clearer.cleared)
+		// The account key the sign-in charges, then the username and the email.
+		assert.Equal(t, []string{"uid:7", "ann", "ann@example.com"}, clearer.cleared)
 		require.Len(t, log.entries, 1)
 		assert.Equal(t, "user.unlock", log.entries[0].Action)
 		assert.Equal(t, target.UserUUID.String(), log.entries[0].ResourceID)
 		assert.JSONEq(t, `{"after":{"lockout":"cleared"}}`, log.entries[0].Changes)
+	})
+	// AUN-026: the limiter's lock and count for what was typed are cleared too,
+	// for the tenant's scope and the unscoped one, in either letter case.
+	t.Run("clears the limiter lock of every typed form", func(t *testing.T) {
+		mr := miniredis.RunT(t)
+		cli := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+		security.InitRateLimiter(cli)
+		t.Cleanup(func() { security.InitRateLimiter(nil) })
+		mixed := userWithAccess(8, 3)
+		mixed.Username, mixed.Email = "Ann", "Ann@Example.com"
+		repo := &mockUserRepo{findByUUIDFn: func(any, ...string) (*User, error) { return mixed, nil }}
+		keys := []string{}
+		for _, scope := range []string{"3", "0"} {
+			for _, id := range []string{"Ann", "ann", "Ann@Example.com", "ann@example.com"} {
+				keys = append(keys, "rl:lock:"+scope+":"+id, "rl:count:"+scope+":"+id)
+			}
+		}
+		for _, k := range keys {
+			require.NoError(t, mr.Set(k, "1"))
+		}
+		require.NoError(t, mr.Set("rl:lock:3:someone-else", "1"))
+
+		rec, _ := testAudit(t)
+		svc := mustUserService(UserServiceDeps{UserRepo: repo, LockoutClearer: &recordingLockoutClearer{}, Audit: rec})
+		require.NoError(t, svc.UnlockUser(auditCtx(), mixed.UserUUID, 3))
+
+		for _, k := range keys {
+			assert.False(t, mr.Exists(k), k)
+		}
+		assert.True(t, mr.Exists("rl:lock:3:someone-else"), "another identifier stays locked")
 	})
 	t.Run("unavailable without a clearer", func(t *testing.T) {
 		rec, log := testAudit(t)

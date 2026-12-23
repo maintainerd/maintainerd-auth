@@ -329,6 +329,13 @@ func InitRateLimiter(rdb *redis.Client) {
 	rateLimiterClient = rdb
 }
 
+// AccountLockoutKey is the lockout identifier of a resolved account. The sign-in
+// charges failures to it, so an unlock must clear it too (AUN-026): it is shared
+// by the username and the email of one account.
+func AccountLockoutKey(userID int64) string {
+	return fmt.Sprintf("uid:%d", userID)
+}
+
 // ErrAccountLocked marks (errors.Is) a failure that is a lockout rather than a
 // throttle or an outage, so the sign-in answers it as a lockout (AUN-025).
 var ErrAccountLocked = errors.New("account locked")

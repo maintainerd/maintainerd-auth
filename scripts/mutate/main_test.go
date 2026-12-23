@@ -146,7 +146,7 @@ func TestRunPackageVerdicts(t *testing.T) {
 	miniModule(t,
 		"package mini\n\nfunc Eq(a, b int) bool {\n\treturn a == b\n}\n\nfunc Loose(a int) int {\n\tx := a + 0\n\treturn x\n}\n\nfunc Never(a, b int) bool {\n\treturn a != b\n}\n",
 		"package mini\n\nimport \"testing\"\n\nfunc TestEq(t *testing.T) {\n\tif !Eq(1, 1) || Eq(1, 2) {\n\t\tt.Fatal(\"x\")\n\t}\n\tif Loose(3) != 3 {\n\t\tt.Fatal(\"y\")\n\t}\n}\n")
-	res, err := runPackage(".", "")
+	res, err := runPackage(".", "", 1, 1)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -177,5 +177,78 @@ func TestMutantCacheEnvAndRotation(t *testing.T) {
 	c.runs = mutantsPerCache // next call re-clones
 	if c.env() == nil {
 		t.Fatal("rotation lost the clone")
+	}
+}
+
+func TestParseShard(t *testing.T) {
+	for in, want := range map[string][2]int{"": {1, 1}, "1/1": {1, 1}, "2/4": {2, 4}, "4/4": {4, 4}} {
+		if a, b, err := parseShard(in); err != nil || a != want[0] || b != want[1] {
+			t.Errorf("parseShard(%q) = %d,%d,%v", in, a, b, err)
+		}
+	}
+	for _, in := range []string{"0/4", "5/4", "1/0", "x", "1", "1/x", "-1/2"} {
+		if _, _, err := parseShard(in); err == nil {
+			t.Errorf("parseShard(%q) accepted", in)
+		}
+	}
+}
+
+// The shards are disjoint and together are the whole stable mutant list, and
+// the summed shard tallies equal the unsharded summary (waivers applied once).
+func TestShardsUnionAndAggregateEqualUnsharded(t *testing.T) {
+	var all []mutant
+	for i := 0; i < 23; i++ {
+		all = append(all, mutant{File: "p/x.go", Line: i + 1, Op: "conditionals-negation"})
+	}
+	verdicts := []string{vKilled, vLived, vNotCovered, vNotViable, vTimedOut, vKilled, vLived}
+	verdict := func(m mutant) string { return verdicts[m.Line%len(verdicts)] }
+	waived := map[string]bool{"p/x.go:6:conditionals-negation": true, "p/x.go:13:conditionals-negation": true}
+	var whole []result
+	for _, m := range all {
+		whole = append(whole, result{mutant: m, Verdict: verdict(m)})
+	}
+	want := summarise("./p", whole, waived)
+	if want.Lived == 0 || want.Waived == 0 {
+		t.Fatalf("fixture needs lived and waived mutants: %+v", want)
+	}
+	for _, n := range []int{1, 2, 3, 4, 7, 30} {
+		seen := map[int]int{}
+		var parts []tally
+		for i := 1; i <= n; i++ {
+			var res []result
+			for _, m := range shardOf(all, i, n) {
+				seen[m.Line]++
+				res = append(res, result{mutant: m, Verdict: verdict(m)})
+			}
+			tl := tallyOf("./p", res)
+			tl.Shard, tl.Shards = i, n
+			parts = append(parts, tl)
+		}
+		for _, m := range all {
+			if seen[m.Line] != 1 {
+				t.Fatalf("n=%d: mutant line %d in %d shards, want exactly 1", n, m.Line, seen[m.Line])
+			}
+		}
+		merged, err := mergeTallies(parts)
+		if err != nil || len(merged) != 1 {
+			t.Fatalf("n=%d: %v %v", n, merged, err)
+		}
+		if got := merged[0].summarise(waived); got != want {
+			t.Fatalf("n=%d: aggregate %+v, unsharded %+v", n, got, want)
+		}
+	}
+}
+
+func TestMergeTalliesRefusesAnIncompleteSet(t *testing.T) {
+	a := tally{Package: "./p", Shard: 1, Shards: 3, Killed: 1}
+	b := tally{Package: "./p", Shard: 3, Shards: 3, Killed: 1}
+	if _, err := mergeTallies([]tally{a, b}); err == nil {
+		t.Error("a missing shard was accepted")
+	}
+	if _, err := mergeTallies([]tally{a, a, b}); err == nil {
+		t.Error("a duplicate shard was accepted")
+	}
+	if _, err := mergeTallies([]tally{a, {Package: "./p", Shard: 2, Shards: 2}, b}); err == nil {
+		t.Error("shard counts that disagree were accepted")
 	}
 }

@@ -196,26 +196,51 @@ jobs:
   # fails. Accepted equivalent mutants live in scripts/mutation-waivers.txt.
   # ─────────────────────────────────────────────────────────────────────────────
   mutation-operators:
-    name: Mutation (${{ matrix.package }})
+    name: Mutation (${{ matrix.package }}${{ matrix.shard && format(' {0}', matrix.shard) || '' }})
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        package:
-          - ./internal/platform/jwt
-          - ./internal/platform/middleware
-          - ./internal/platform/dpop
-          - ./internal/platform/crypto
-          - ./internal/oauth
-          - ./internal/authn
-          - ./internal/mfa
-          - ./internal/idp
-          - ./internal/federation
-          - ./internal/iam
-          - ./internal/client
-          - ./internal/webhook
-          - ./internal/server
+        # A package without `shard` runs and gates in this one job. The slow
+        # packages (each mutant reruns the package's tests, ~3-4 s each; the
+        # 2026-12-22 run took 98 min for iam and 102 for client unsharded, and
+        # oauth, authn, idp and middleware passed 120) run `-shard i/n` and
+        # write their raw counts; the mutation-gate job below sums them.
+        include:
+          - package: ./internal/platform/jwt
+          - package: ./internal/platform/dpop
+          - package: ./internal/platform/crypto
+          - package: ./internal/mfa
+          - package: ./internal/federation
+          - package: ./internal/webhook
+          - { package: ./internal/server, shard: 1/2 }
+          - { package: ./internal/server, shard: 2/2 }
+          - { package: ./internal/client, shard: 1/3 }
+          - { package: ./internal/client, shard: 2/3 }
+          - { package: ./internal/client, shard: 3/3 }
+          - { package: ./internal/platform/middleware, shard: 1/4 }
+          - { package: ./internal/platform/middleware, shard: 2/4 }
+          - { package: ./internal/platform/middleware, shard: 3/4 }
+          - { package: ./internal/platform/middleware, shard: 4/4 }
+          - { package: ./internal/oauth, shard: 1/6 }
+          - { package: ./internal/oauth, shard: 2/6 }
+          - { package: ./internal/oauth, shard: 3/6 }
+          - { package: ./internal/oauth, shard: 4/6 }
+          - { package: ./internal/oauth, shard: 5/6 }
+          - { package: ./internal/oauth, shard: 6/6 }
+          - { package: ./internal/authn, shard: 1/4 }
+          - { package: ./internal/authn, shard: 2/4 }
+          - { package: ./internal/authn, shard: 3/4 }
+          - { package: ./internal/authn, shard: 4/4 }
+          - { package: ./internal/idp, shard: 1/4 }
+          - { package: ./internal/idp, shard: 2/4 }
+          - { package: ./internal/idp, shard: 3/4 }
+          - { package: ./internal/idp, shard: 4/4 }
+          - { package: ./internal/iam, shard: 1/4 }
+          - { package: ./internal/iam, shard: 2/4 }
+          - { package: ./internal/iam, shard: 3/4 }
+          - { package: ./internal/iam, shard: 4/4 }
 
     steps:
       - name: Checkout code
@@ -228,7 +253,56 @@ jobs:
           cache: true
 
       - name: Efficacy does not fall below the baseline
+        if: ${{ !matrix.shard }}
         run: go run ./scripts/mutate -gate docs/testing/mutation-baseline.md ${{ matrix.package }}
+
+      - name: Mutate one shard
+        if: ${{ matrix.shard }}
+        env:
+          PACKAGE: ${{ matrix.package }}
+          SHARD: ${{ matrix.shard }}
+        run: go run ./scripts/mutate -shard "$SHARD" -json shard.json "$PACKAGE"
+
+      - name: Upload the shard counts
+        if: ${{ matrix.shard }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: mutation-shard-${{ strategy.job-index }}
+          path: shard.json
+          retention-days: 7
+          if-no-files-found: error
+
+  # Sums the shards of each sharded package and applies the baseline gate once
+  # (waivers once too), as one unsharded job would. It refuses a package whose
+  # shards are not all present, so a failed or cancelled shard fails this job
+  # instead of gating on a fraction of the mutants.
+  mutation-gate:
+    name: Mutation (sharded packages)
+    needs: mutation-operators
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read # gh run download of this run's shard artifacts
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Go
+        uses: actions/setup-go@44694675825211faa026b3c33043df3e48a5fa00 # v6.0.0
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Download the shard counts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download "$GITHUB_RUN_ID" --pattern 'mutation-shard-*' --dir shards
+
+      - name: Efficacy of each sharded package does not fall below the baseline
+        run: go run ./scripts/mutate -aggregate -gate docs/testing/mutation-baseline.md shards/*/shard.json
 
   # ─────────────────────────────────────────────────────────────────────────────
   # OpenID Foundation conformance suite (TST-016, TST-023 case 10): the release

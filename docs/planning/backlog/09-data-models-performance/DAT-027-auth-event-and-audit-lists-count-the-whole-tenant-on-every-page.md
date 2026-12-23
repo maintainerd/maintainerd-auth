@@ -1,4 +1,4 @@
-# DAT-025: The auth-event and audit-log lists run an exact COUNT on every page request: no cap and no `total_is_estimate`
+# DAT-027: The auth-event and audit-log lists run an exact COUNT on every page request: no cap and no `total_is_estimate`
 
 | Field | Value |
 |---|---|
@@ -12,6 +12,8 @@
 | Found | QA run 2026-12-23 (`docs/qa/reports/2026-12-23-d/`), console Events, Audit logs, Monitoring and Workload identity lane |
 
 ## Summary
+DAT-025 (PR #162) caps the auth-event list; what is left here is the management audit log, and the auth-event part is verified by C-MON-06 once DAT-025 lands.
+
 DAT-024 capped the users list: `CountCapped` counts at most 10,001 rows and the response carries `total_is_estimate`. The console's pager already renders "10,000+" from that flag. The two log lists were left on the exact count: every page request of `GET /auth-events` and `GET /management-audit-log` runs `SELECT count(*)` over the tenant's whole log (filters included), and `total_is_estimate` is never sent. These are the tables that grow without bound (every sign-in, every admin write), so the page that opens Monitoring is the one whose cost grows with age.
 
 ## Evidence

@@ -31,7 +31,7 @@ test.describe('permission denied for a lesser role', () => {
   })
 
   test('C-WLI-61 the same admin is offered View Details only in the row menu, and no Edit, status or menu on the details header', async ({ page, operator, readyUser }) => {
-    knownBug('UIX-263', 'the workload identity row menu and details header offer Edit, Activate/Deactivate and Delete to an admin who may only read')
+    knownBug('UIX-281', 'the workload identity row menu and details header offer Edit, Activate/Deactivate and Delete to an admin who may only read')
     const reader = await operator.role(READ, 'qa-wli-reader')
     const lesser = await readyUser({ roleIds: [reader.id] })
     const { fed } = await seedFederation(operator)
@@ -186,7 +186,7 @@ test.describe('server errors on load and leaving the form', () => {
   })
 
   test('C-WLI-75 after a create, the browser Back shows an empty form and sends nothing', async ({ page, admin, operator }) => {
-    knownBug('UIX-264', 'the workload identity form keeps the submitted values when the browser goes Back to it (the UIX-239 class)')
+    knownBug('UIX-282', 'the workload identity form keeps the submitted values when the browser goes Back to it (the UIX-239 class)')
     await signInToConsole(page, admin)
     await fixLinkedApiIdentifiers(page, operator)
     const w = await seedWorkload(operator)

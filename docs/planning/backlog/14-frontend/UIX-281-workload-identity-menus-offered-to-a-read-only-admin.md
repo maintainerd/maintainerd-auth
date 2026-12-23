@@ -1,4 +1,4 @@
-# UIX-263: The workload identity row menu and details header offer Edit, Activate/Deactivate and Delete to an admin who may only read
+# UIX-281: The workload identity row menu and details header offer Edit, Activate/Deactivate and Delete to an admin who may only read
 
 | Field | Value |
 |---|---|
@@ -29,4 +29,4 @@ Filter the items and buttons with `useCan("workload-identity-federation:update" 
 
 ## Tests to add
 - Console: action tests with a read-only permission set, as `RoleActions.test.tsx`.
-- Remove the `knownBug('UIX-263', …)` line from C-WLI-61.
+- Remove the `knownBug('UIX-281', …)` line from C-WLI-61.

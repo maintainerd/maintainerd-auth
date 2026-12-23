@@ -1,4 +1,4 @@
-# UIX-262: URL inputs are `type=url` in a form without `noValidate`: the browser's tooltip replaces the form's translated message and `aria-invalid`
+# UIX-280: URL inputs are `type=url` in a form without `noValidate`: the browser's tooltip replaces the form's translated message and `aria-invalid`
 
 | Field | Value |
 |---|---|
@@ -29,4 +29,4 @@ Render URL fields with `noValidate` on the form (or `type="text" inputMode="url"
 
 ## Tests to add
 - Console: a form test with a non-URL value.
-- Remove the `knownBug('UIX-262', …)` line from C-WLI-17.
+- Remove the `knownBug('UIX-280', …)` line from C-WLI-17.

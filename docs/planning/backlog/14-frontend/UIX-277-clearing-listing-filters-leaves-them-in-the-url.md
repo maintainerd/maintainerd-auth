@@ -1,4 +1,4 @@
-# UIX-259: "Clear search & filters" clears the list but leaves the filters in the URL, so a reload applies them again
+# UIX-277: "Clear search & filters" clears the list but leaves the filters in the URL, so a reload applies them again
 
 | Field | Value |
 |---|---|
@@ -29,4 +29,4 @@ Delete the key from `params` when a filter, the search or a sort is empty, in th
 
 ## Tests to add
 - Console: `useServerDataTable.test.tsx` — set then clear a filter and assert `location.search`.
-- Remove the `knownBug('UIX-259', …)` line from C-AUD-29.
+- Remove the `knownBug('UIX-277', …)` line from C-AUD-29.

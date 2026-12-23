@@ -1,4 +1,4 @@
-# UIX-255: The open list of a select has a scrollable viewport that is not keyboard-focusable (axe `scrollable-region-focusable`)
+# UIX-273: The open list of a select has a scrollable viewport that is not keyboard-focusable (axe `scrollable-region-focusable`)
 
 | Field | Value |
 |---|---|
@@ -29,4 +29,4 @@ Give the viewport `tabIndex={0}` with an accessible name (or make the options th
 
 ## Tests to add
 - Console: an axe test of the select content in the library.
-- Remove the `knownBug('UIX-255', …)` line from C-EVT-45.
+- Remove the `knownBug('UIX-273', …)` line from C-EVT-45.

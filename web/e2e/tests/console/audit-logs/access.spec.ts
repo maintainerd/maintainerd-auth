@@ -48,7 +48,7 @@ test.describe('permission denied for a lesser role', () => {
   })
 
   test('C-AUD-22 an auth_event:read-only admin is not offered the Audit Log tab, and the audit routes and API refuse them', async ({ page, operator, readyUser }) => {
-    knownBug('UIX-258', 'Monitoring offers both tabs to anyone who may read either, and opens the Sign-in Logs tab by default even for an admin who may read only the audit log')
+    knownBug('UIX-276', 'Monitoring offers both tabs to anyone who may read either, and opens the Sign-in Logs tab by default even for an admin who may read only the audit log')
     const reader = await operator.role(['auth_event:read'], 'qa-evtreader')
     const lesser = await readyUser({ roleIds: [reader.id] })
     const role = await operator.role([], 'qa-audhide')
@@ -63,7 +63,7 @@ test.describe('permission denied for a lesser role', () => {
   })
 
   test('C-AUD-23 an audit:read-only admin opening Monitoring lands on a tab they can use', async ({ page, operator, readyUser }) => {
-    knownBug('UIX-258', 'Monitoring offers both tabs to anyone who may read either, and opens the Sign-in Logs tab by default even for an admin who may read only the audit log')
+    knownBug('UIX-276', 'Monitoring offers both tabs to anyone who may read either, and opens the Sign-in Logs tab by default even for an admin who may read only the audit log')
     const reader = await operator.role(['audit:read'], 'qa-audonly')
     const lesser = await readyUser({ roleIds: [reader.id] })
     await signInToConsole(page, lesser)

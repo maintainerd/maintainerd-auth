@@ -19,7 +19,7 @@ test.describe('event route duplicates', () => {
   })
 
   test('C-EVT-09 a second route for an event type is refused with 409, and the form shows it on the Event type field', async ({ page, operator }) => {
-    knownBug('UIX-253', 'the event route form shows a 409 duplicate only as a generic toast, not on the Event type field (the UIX-224 class)')
+    knownBug('UIX-271', 'the event route form shows a 409 duplicate only as a generic toast, not on the Event type field (the UIX-224 class)')
     const type = await freeType(operator, 10)
     const first = await operator.api<{ uuid: string }>('POST', ROUTES_API, { event_type_id: type.uuid })
     const second = await operator.raw('POST', ROUTES_API, { event_type_id: type.uuid })

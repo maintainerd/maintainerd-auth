@@ -1,4 +1,4 @@
-# UIX-258: Monitoring shows both tabs to anyone who may read either log, and opens Sign-in Logs by default for an admin who may only read the audit log
+# UIX-276: Monitoring shows both tabs to anyone who may read either log, and opens Sign-in Logs by default for an admin who may only read the audit log
 
 | Field | Value |
 |---|---|
@@ -30,4 +30,4 @@ Filter `TABS` with `useAccessContext`/`hasAnyPermission` as `EventsAndWebhooksPa
 
 ## Tests to add
 - Console: a page test as in `EventsAndWebhooksPage.test.tsx`.
-- Remove the `knownBug('UIX-258', …)` lines from C-AUD-22 and C-AUD-23.
+- Remove the `knownBug('UIX-276', …)` lines from C-AUD-22 and C-AUD-23.

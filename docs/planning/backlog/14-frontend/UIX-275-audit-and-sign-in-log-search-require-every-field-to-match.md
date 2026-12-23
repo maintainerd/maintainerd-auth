@@ -1,4 +1,4 @@
-# UIX-257: The audit log and sign-in log searches find nothing: the term is sent as two filters that the server ANDs
+# UIX-275: The audit log and sign-in log searches find nothing: the term is sent as two filters that the server ANDs
 
 | Field | Value |
 |---|---|
@@ -30,4 +30,4 @@ Use one `search` parameter on both endpoints, matched with OR (and a prefix/ILIK
 
 ## Tests to add
 - Go: repository tests for the `search` parameter on both lists. Console: the two listing tests as in `ServiceListing.test.tsx`.
-- Remove the `knownBug('UIX-257', …)` lines from C-AUD-05 and C-MON-08.
+- Remove the `knownBug('UIX-275', …)` lines from C-AUD-05 and C-MON-08.

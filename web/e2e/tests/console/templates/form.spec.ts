@@ -355,7 +355,6 @@ test.describe('email template subject', () => {
   })
 
   test('C-TPL-22 C the server refuses a body that is not a valid template (an unclosed action would break every send)', async ({ page, operator }) => {
-    knownBug('PLT-046', 'template content is not validated on save: whitespace-only subjects, unparsable bodies and unbounded SMS messages are stored')
     await withTemplate(operator, EMAIL, async (original) => {
       const form = new TemplateForm(page, EMAIL)
       await form.open(idOf(EMAIL, original))
@@ -368,7 +367,6 @@ test.describe('email template subject', () => {
   })
 
   test('C-TPL-23 D a whitespace-only subject is refused (it would send mail with a blank subject line)', async ({ page, operator }) => {
-    knownBug('PLT-046', 'template content is not validated on save: whitespace-only subjects, unparsable bodies and unbounded SMS messages are stored')
     await withTemplate(operator, EMAIL, async (original) => {
       const form = new TemplateForm(page, EMAIL)
       await form.open(idOf(EMAIL, original))
@@ -384,7 +382,6 @@ test.describe('SMS template message', () => {
   })
 
   test('C-TPL-51 C the server refuses a message that is not a valid template ({{.OTP is stored today)', async ({ page, operator }) => {
-    knownBug('PLT-046', 'template content is not validated on save: whitespace-only subjects, unparsable bodies and unbounded SMS messages are stored')
     await withTemplate(operator, SMS, async (original) => {
       const form = new TemplateForm(page, SMS)
       await form.open(idOf(SMS, original))
@@ -410,7 +407,6 @@ test.describe('SMS template message', () => {
   })
 
   test('C-TPL-53 D the server bounds an SMS message (a text over the carrier limit is refused, not stored)', async ({ operator }) => {
-    knownBug('PLT-046', 'template content is not validated on save: whitespace-only subjects, unparsable bodies and unbounded SMS messages are stored')
     await withTemplate(operator, SMS, async (original) => {
       const res = await operator.raw('PUT', `${SMS.api}/${idOf(SMS, original)}`, { description: 'long', message: 'm'.repeat(5000), status: 'active' })
       expect(res.status()).toBe(400)

@@ -35,7 +35,7 @@ import { lazyT } from "@/i18n"
 
 const emailTemplateSchema = yup.object({
   name: yup.string().required(lazyT('branding.templateForm.validation.nameRequired')).min(3, lazyT('branding.templateForm.validation.nameMin', { min: 3 })),
-  subject: yup.string().required(lazyT('branding.emailTemplates.form.validation.subjectRequired')).min(3, lazyT('branding.emailTemplates.form.validation.subjectMin', { min: 3 })),
+  subject: yup.string().trim().required(lazyT('branding.emailTemplates.form.validation.subjectRequired')).min(3, lazyT('branding.emailTemplates.form.validation.subjectMin', { min: 3 })),
   body_html: yup.string().required(lazyT('branding.emailTemplates.form.validation.bodyHtmlRequired')),
   body_plain: yup.string().required(lazyT('branding.emailTemplates.form.validation.bodyPlainRequired')),
   status: yup.string().oneOf(['active', 'inactive']).required(lazyT('branding.templateForm.validation.statusRequired')),

@@ -72,7 +72,7 @@ type oauthDeviceService struct {
 	authEventService    authevent.AuthEventService
 	securitySettingRepo secpolicy.SecuritySettingRepository
 	minter              AccessTokenMinter
-	emailTemplates      *email.TemplateCache // nil → templates read from the database every time
+	mailer              *email.Mailer // nil → templates read from the database every time
 }
 
 // NewOAuthDeviceService creates a new OAuthDeviceService.
@@ -88,7 +88,7 @@ func NewOAuthDeviceService(
 	authEventService authevent.AuthEventService,
 	minter AccessTokenMinter,
 	assertionReplay *ClientAssertionReplay,
-	emailTemplates *email.TemplateCache,
+	mailer *email.Mailer,
 	securitySettingRepo ...secpolicy.SecuritySettingRepository,
 ) OAuthDeviceService {
 	var settings secpolicy.SecuritySettingRepository
@@ -108,7 +108,7 @@ func NewOAuthDeviceService(
 		authEventService:    authEventService,
 		securitySettingRepo: settings,
 		minter:              minter,
-		emailTemplates:      emailTemplates,
+		mailer:              mailer,
 	}
 }
 
@@ -516,13 +516,13 @@ func (s *oauthDeviceService) sendDeviceApprovalEmail(ctx context.Context, user *
 		LogoURL    string
 	}{
 		ClientName: clientName,
-		LogoURL:    email.GetLogoURL(ctx, s.db, tenantID),
+		LogoURL:    email.GetLogoURL(ctx, s.mailer, tenantID),
 	}
-	rendered, err := email.RenderTemplate(s.db, s.emailTemplates, "user:device:approved", tenantID, data)
+	rendered, err := email.RenderTemplate(s.mailer, "user:device:approved", tenantID, data)
 	if err != nil {
 		return fmt.Errorf("failed to render device approval email template: %w", err)
 	}
-	return email.SendEmail(ctx, s.db, email.SendEmailParams{
+	return email.SendEmail(ctx, s.mailer, email.SendEmailParams{
 		// Without this the provider lookup runs with tenant 0, misses, and silently
 		// falls back to the SYSTEM tenant's SMTP config — so a tenant's mail would go
 		// out through another tenant's server and From address.

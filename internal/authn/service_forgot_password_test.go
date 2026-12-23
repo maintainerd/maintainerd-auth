@@ -15,7 +15,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"gorm.io/gorm"
 )
 
 func TestForgotPasswordService_SendPasswordResetEmail(t *testing.T) {
@@ -56,7 +55,7 @@ func TestForgotPasswordService_SendPasswordResetEmail(t *testing.T) {
 			clientRepo := &mockClientRepo{}
 			tc.setupClient(clientRepo)
 
-			svc := NewForgotPasswordService(gormDB, &mockUserRepo{}, &mockUserTokenRepo{}, clientRepo, nil, &mockEmailTemplateRepo{})
+			svc := NewForgotPasswordService(gormDB, &mockUserRepo{}, &mockUserTokenRepo{}, clientRepo, nil, &mockEmailTemplateRepo{}, nil)
 			resp, err := svc.SendPasswordResetEmail(context.Background(), "user@example.com", nil, nil, false)
 
 			if tc.wantErr {
@@ -87,7 +86,7 @@ func TestForgotPasswordService_SendPasswordResetEmail_ClientIDAndProviderID(t *t
 		},
 	}
 
-	svc := NewForgotPasswordService(gormDB, &mockUserRepo{}, &mockUserTokenRepo{}, clientRepo, nil, &mockEmailTemplateRepo{})
+	svc := NewForgotPasswordService(gormDB, &mockUserRepo{}, &mockUserTokenRepo{}, clientRepo, nil, &mockEmailTemplateRepo{}, nil)
 	resp, err := svc.SendPasswordResetEmail(context.Background(), "user@example.com", &clientID, &providerID, false)
 	require.NoError(t, err)
 	require.NotNil(t, resp)
@@ -106,7 +105,7 @@ func TestForgotPasswordService_SendPasswordResetEmail_FindByEmailError(t *testin
 		findByEmailFn: func(_ string) (*User, error) { return nil, errors.New("db err") },
 	}
 
-	svc := NewForgotPasswordService(gormDB, userRepo, &mockUserTokenRepo{}, clientRepo, nil, &mockEmailTemplateRepo{})
+	svc := NewForgotPasswordService(gormDB, userRepo, &mockUserTokenRepo{}, clientRepo, nil, &mockEmailTemplateRepo{}, nil)
 	resp, err := svc.SendPasswordResetEmail(context.Background(), "user@example.com", nil, nil, false)
 	// FindByEmail error returns nil (security masking), user stays nil so no email sent
 	require.NoError(t, err)
@@ -130,7 +129,7 @@ func TestForgotPasswordService_SendPasswordResetEmail_UserInactive(t *testing.T)
 
 	origSendEmail := email.SendEmail
 	defer func() { email.SendEmail = origSendEmail }()
-	email.SendEmail = func(_ context.Context, _ *gorm.DB, _ email.SendEmailParams) error { return nil }
+	email.SendEmail = func(_ context.Context, _ *email.Mailer, _ email.SendEmailParams) error { return nil }
 
 	gormDB, mock := newMockGormDB(t)
 	mock.ExpectBegin()
@@ -150,7 +149,7 @@ func TestForgotPasswordService_SendPasswordResetEmail_UserInactive(t *testing.T)
 		},
 	}
 
-	svc := NewForgotPasswordService(gormDB, userRepo, &mockUserTokenRepo{}, clientRepo, nil, emailTemplateRepo)
+	svc := NewForgotPasswordService(gormDB, userRepo, &mockUserTokenRepo{}, clientRepo, nil, emailTemplateRepo, nil)
 	resp, err := svc.SendPasswordResetEmail(context.Background(), "user@example.com", nil, nil, true)
 	require.NoError(t, err)
 	require.NotNil(t, resp)
@@ -176,7 +175,7 @@ func TestForgotPasswordService_SendPasswordResetEmail_FindTokensError(t *testing
 		},
 	}
 
-	svc := NewForgotPasswordService(gormDB, userRepo, tokenRepo, clientRepo, nil, &mockEmailTemplateRepo{})
+	svc := NewForgotPasswordService(gormDB, userRepo, tokenRepo, clientRepo, nil, &mockEmailTemplateRepo{}, nil)
 	_, err := svc.SendPasswordResetEmail(context.Background(), "user@example.com", nil, nil, false)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "find existing tokens")
@@ -203,7 +202,7 @@ func TestForgotPasswordService_SendPasswordResetEmail_RevokeTokenError(t *testin
 		revokeByUUIDFn: func(_ uuid.UUID) error { return errors.New("revoke err") },
 	}
 
-	svc := NewForgotPasswordService(gormDB, userRepo, tokenRepo, clientRepo, nil, &mockEmailTemplateRepo{})
+	svc := NewForgotPasswordService(gormDB, userRepo, tokenRepo, clientRepo, nil, &mockEmailTemplateRepo{}, nil)
 	_, err := svc.SendPasswordResetEmail(context.Background(), "user@example.com", nil, nil, false)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "revoke existing token")
@@ -229,7 +228,7 @@ func TestForgotPasswordService_SendPasswordResetEmail_CreateTokenError(t *testin
 		createFn: func(_ *UserToken) (*UserToken, error) { return nil, errors.New("create err") },
 	}
 
-	svc := NewForgotPasswordService(gormDB, userRepo, tokenRepo, clientRepo, nil, &mockEmailTemplateRepo{})
+	svc := NewForgotPasswordService(gormDB, userRepo, tokenRepo, clientRepo, nil, &mockEmailTemplateRepo{}, nil)
 	_, err := svc.SendPasswordResetEmail(context.Background(), "user@example.com", nil, nil, false)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "create reset token")
@@ -257,7 +256,7 @@ func TestForgotPasswordService_SendPasswordResetEmail_FullPath(t *testing.T) {
 	origSendEmail := email.SendEmail
 	defer func() { email.SendEmail = origSendEmail }()
 	var emailSent bool
-	email.SendEmail = func(_ context.Context, _ *gorm.DB, p email.SendEmailParams) error {
+	email.SendEmail = func(_ context.Context, _ *email.Mailer, p email.SendEmailParams) error {
 		emailSent = true
 		assert.Equal(t, "user@example.com", p.To)
 		assert.Contains(t, p.BodyHTML, "https://auth.example.com/reset-password")
@@ -292,7 +291,7 @@ func TestForgotPasswordService_SendPasswordResetEmail_FullPath(t *testing.T) {
 		},
 	}
 
-	svc := NewForgotPasswordService(gormDB, userRepo, tokenRepo, clientRepo, nil, emailTemplateRepo)
+	svc := NewForgotPasswordService(gormDB, userRepo, tokenRepo, clientRepo, nil, emailTemplateRepo, nil)
 	resp, err := svc.SendPasswordResetEmail(context.Background(), "user@example.com", nil, nil, true)
 	require.NoError(t, err)
 	require.NotNil(t, resp)
@@ -316,7 +315,7 @@ func TestForgotPasswordService_SendPasswordResetEmail_ExternalURL(t *testing.T) 
 
 	origSendEmail := email.SendEmail
 	defer func() { email.SendEmail = origSendEmail }()
-	email.SendEmail = func(_ context.Context, _ *gorm.DB, p email.SendEmailParams) error {
+	email.SendEmail = func(_ context.Context, _ *email.Mailer, p email.SendEmailParams) error {
 		assert.Contains(t, p.BodyHTML, "https://account.example.com/reset-password")
 		return nil
 	}
@@ -345,7 +344,7 @@ func TestForgotPasswordService_SendPasswordResetEmail_ExternalURL(t *testing.T) 
 		},
 	}
 
-	svc := NewForgotPasswordService(gormDB, userRepo, tokenRepo, clientRepo, nil, emailTemplateRepo)
+	svc := NewForgotPasswordService(gormDB, userRepo, tokenRepo, clientRepo, nil, emailTemplateRepo, nil)
 	resp, err := svc.SendPasswordResetEmail(context.Background(), "user@example.com", nil, nil, false)
 	require.NoError(t, err)
 	require.NotNil(t, resp)
@@ -368,7 +367,7 @@ func TestForgotPasswordService_SendPasswordResetEmail_EmailSendError(t *testing.
 
 	origSendEmail := email.SendEmail
 	defer func() { email.SendEmail = origSendEmail }()
-	email.SendEmail = func(_ context.Context, _ *gorm.DB, _ email.SendEmailParams) error {
+	email.SendEmail = func(_ context.Context, _ *email.Mailer, _ email.SendEmailParams) error {
 		return errors.New("smtp failure")
 	}
 
@@ -396,7 +395,7 @@ func TestForgotPasswordService_SendPasswordResetEmail_EmailSendError(t *testing.
 		},
 	}
 
-	svc := NewForgotPasswordService(gormDB, userRepo, tokenRepo, clientRepo, nil, emailTemplateRepo)
+	svc := NewForgotPasswordService(gormDB, userRepo, tokenRepo, clientRepo, nil, emailTemplateRepo, nil)
 	resp, err := svc.SendPasswordResetEmail(context.Background(), "user@example.com", nil, nil, true)
 	require.NoError(t, err) // email failure is silently logged
 	require.NotNil(t, resp)
@@ -419,7 +418,7 @@ func TestForgotPasswordService_SendPasswordResetEmail_TemplateError(t *testing.T
 
 	origSendEmail := email.SendEmail
 	defer func() { email.SendEmail = origSendEmail }()
-	email.SendEmail = func(_ context.Context, _ *gorm.DB, _ email.SendEmailParams) error { return nil }
+	email.SendEmail = func(_ context.Context, _ *email.Mailer, _ email.SendEmailParams) error { return nil }
 
 	gormDB, mock := newMockGormDB(t)
 	mock.ExpectBegin()
@@ -442,7 +441,7 @@ func TestForgotPasswordService_SendPasswordResetEmail_TemplateError(t *testing.T
 		},
 	}
 
-	svc := NewForgotPasswordService(gormDB, userRepo, tokenRepo, clientRepo, nil, emailTemplateRepo)
+	svc := NewForgotPasswordService(gormDB, userRepo, tokenRepo, clientRepo, nil, emailTemplateRepo, nil)
 	resp, err := svc.SendPasswordResetEmail(context.Background(), "user@example.com", nil, nil, true)
 	require.NoError(t, err) // template error is logged silently
 	require.NotNil(t, resp)
@@ -489,7 +488,7 @@ func TestForgotPasswordService_SendPasswordResetEmail_HTMLParseError(t *testing.
 		},
 	}
 
-	svc := NewForgotPasswordService(gormDB, userRepo, tokenRepo, clientRepo, nil, emailTemplateRepo)
+	svc := NewForgotPasswordService(gormDB, userRepo, tokenRepo, clientRepo, nil, emailTemplateRepo, nil)
 	resp, err := svc.SendPasswordResetEmail(context.Background(), "user@example.com", nil, nil, true)
 	require.NoError(t, err) // error is logged silently
 	require.NotNil(t, resp)
@@ -538,7 +537,7 @@ func TestForgotPasswordService_SendPasswordResetEmail_PlainParseError(t *testing
 		},
 	}
 
-	svc := NewForgotPasswordService(gormDB, userRepo, tokenRepo, clientRepo, nil, emailTemplateRepo)
+	svc := NewForgotPasswordService(gormDB, userRepo, tokenRepo, clientRepo, nil, emailTemplateRepo, nil)
 	resp, err := svc.SendPasswordResetEmail(context.Background(), "user@example.com", nil, nil, true)
 	require.NoError(t, err) // error is logged silently
 	require.NotNil(t, resp)
@@ -585,7 +584,7 @@ func TestForgotPasswordService_SendPasswordResetEmail_HTMLExecuteError(t *testin
 		},
 	}
 
-	svc := NewForgotPasswordService(gormDB, userRepo, tokenRepo, clientRepo, nil, emailTemplateRepo)
+	svc := NewForgotPasswordService(gormDB, userRepo, tokenRepo, clientRepo, nil, emailTemplateRepo, nil)
 	resp, err := svc.SendPasswordResetEmail(context.Background(), "user@example.com", nil, nil, true)
 	require.NoError(t, err) // error is logged silently
 	require.NotNil(t, resp)
@@ -634,7 +633,7 @@ func TestForgotPasswordService_SendPasswordResetEmail_PlainExecuteError(t *testi
 		},
 	}
 
-	svc := NewForgotPasswordService(gormDB, userRepo, tokenRepo, clientRepo, nil, emailTemplateRepo)
+	svc := NewForgotPasswordService(gormDB, userRepo, tokenRepo, clientRepo, nil, emailTemplateRepo, nil)
 	resp, err := svc.SendPasswordResetEmail(context.Background(), "user@example.com", nil, nil, true)
 	require.NoError(t, err) // error is logged silently
 	require.NotNil(t, resp)
@@ -664,7 +663,7 @@ func TestForgotPasswordService_SendPasswordResetEmail_WithExistingTokens(t *test
 
 	origSendEmail := email.SendEmail
 	defer func() { email.SendEmail = origSendEmail }()
-	email.SendEmail = func(_ context.Context, _ *gorm.DB, _ email.SendEmailParams) error { return nil }
+	email.SendEmail = func(_ context.Context, _ *email.Mailer, _ email.SendEmailParams) error { return nil }
 
 	gormDB, mock := newMockGormDB(t)
 	mock.ExpectBegin()
@@ -702,7 +701,7 @@ func TestForgotPasswordService_SendPasswordResetEmail_WithExistingTokens(t *test
 		},
 	}
 
-	svc := NewForgotPasswordService(gormDB, userRepo, tokenRepo, clientRepo, nil, emailTemplateRepo)
+	svc := NewForgotPasswordService(gormDB, userRepo, tokenRepo, clientRepo, nil, emailTemplateRepo, nil)
 	resp, err := svc.SendPasswordResetEmail(context.Background(), "user@example.com", nil, nil, true)
 	require.NoError(t, err)
 	require.NotNil(t, resp)
@@ -754,7 +753,7 @@ func TestForgotPasswordService_SendPasswordResetEmail_NonSystemTenantURL(t *test
 	}
 
 	t.Run("internal console URL includes tenant subdomain", func(t *testing.T) {
-		email.SendEmail = func(_ context.Context, _ *gorm.DB, p email.SendEmailParams) error {
+		email.SendEmail = func(_ context.Context, _ *email.Mailer, p email.SendEmailParams) error {
 			assert.Contains(t, p.BodyHTML, "https://acme.console.auth.example.com/reset-password")
 			return nil
 		}
@@ -780,7 +779,7 @@ func TestForgotPasswordService_SendPasswordResetEmail_NonSystemTenantURL(t *test
 			},
 		}
 
-		svc := NewForgotPasswordService(gormDB, userRepo, tokenRepo, clientRepo, nil, emailTemplateRepo)
+		svc := NewForgotPasswordService(gormDB, userRepo, tokenRepo, clientRepo, nil, emailTemplateRepo, nil)
 		resp, err := svc.SendPasswordResetEmail(context.Background(), "user@acme.com", nil, nil, true)
 		require.NoError(t, err)
 		require.NotNil(t, resp)
@@ -788,7 +787,7 @@ func TestForgotPasswordService_SendPasswordResetEmail_NonSystemTenantURL(t *test
 	})
 
 	t.Run("external identity URL includes tenant subdomain", func(t *testing.T) {
-		email.SendEmail = func(_ context.Context, _ *gorm.DB, p email.SendEmailParams) error {
+		email.SendEmail = func(_ context.Context, _ *email.Mailer, p email.SendEmailParams) error {
 			assert.Contains(t, p.BodyHTML, "https://acme.identity.auth.example.com/reset-password")
 			return nil
 		}
@@ -814,7 +813,7 @@ func TestForgotPasswordService_SendPasswordResetEmail_NonSystemTenantURL(t *test
 			},
 		}
 
-		svc := NewForgotPasswordService(gormDB, userRepo, tokenRepo, clientRepo, nil, emailTemplateRepo)
+		svc := NewForgotPasswordService(gormDB, userRepo, tokenRepo, clientRepo, nil, emailTemplateRepo, nil)
 		resp, err := svc.SendPasswordResetEmail(context.Background(), "user@acme.com", nil, nil, false)
 		require.NoError(t, err)
 		require.NotNil(t, resp)
@@ -865,7 +864,7 @@ func TestForgotPasswordService_SendPasswordResetEmail_GenerateSignedURLError(t *
 		},
 	}
 
-	svc := NewForgotPasswordService(gormDB, userRepo, tokenRepo, clientRepo, nil, emailTemplateRepo)
+	svc := NewForgotPasswordService(gormDB, userRepo, tokenRepo, clientRepo, nil, emailTemplateRepo, nil)
 	resp, err := svc.SendPasswordResetEmail(context.Background(), "user@example.com", nil, nil, true)
 	require.NoError(t, err)
 	require.NotNil(t, resp)
@@ -893,7 +892,7 @@ func TestForgotPasswordService_SendPasswordResetEmail_ConvertToFrontendURLError(
 
 	origSendEmail := email.SendEmail
 	defer func() { email.SendEmail = origSendEmail }()
-	email.SendEmail = func(_ context.Context, _ *gorm.DB, _ email.SendEmailParams) error { return nil }
+	email.SendEmail = func(_ context.Context, _ *email.Mailer, _ email.SendEmailParams) error { return nil }
 
 	gormDB, mock := newMockGormDB(t)
 	mock.ExpectBegin()
@@ -919,7 +918,7 @@ func TestForgotPasswordService_SendPasswordResetEmail_ConvertToFrontendURLError(
 		},
 	}
 
-	svc := NewForgotPasswordService(gormDB, userRepo, tokenRepo, clientRepo, nil, emailTemplateRepo)
+	svc := NewForgotPasswordService(gormDB, userRepo, tokenRepo, clientRepo, nil, emailTemplateRepo, nil)
 	resp, err := svc.SendPasswordResetEmail(context.Background(), "user@example.com", nil, nil, true)
 	require.NoError(t, err)
 	require.NotNil(t, resp)

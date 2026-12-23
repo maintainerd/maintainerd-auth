@@ -1,10 +1,6 @@
 package email
 
-import (
-	"context"
-
-	"gorm.io/gorm"
-)
+import "context"
 
 type SendEmailParams struct {
 	// TenantID scopes which tenant's email_config is used. It comes from the
@@ -18,16 +14,17 @@ type SendEmailParams struct {
 	BodyPlain string
 }
 
-// SendEmail sends an email using the DB-backed provider. When db is nil
-// it falls back to a no-op — useful for tests that don't need real delivery.
-// The entire flow is swappable in tests by overriding SendEmail.
+// SendEmail sends an email using the provider built from the mailer's config
+// source. When the mailer is nil it falls back to a no-op — useful for tests
+// that don't need real delivery. The entire flow is swappable in tests by
+// overriding SendEmail.
 var SendEmail = sendEmail
 
-func sendEmail(ctx context.Context, db *gorm.DB, params SendEmailParams) error {
-	if db == nil {
+func sendEmail(ctx context.Context, m *Mailer, params SendEmailParams) error {
+	if m == nil {
 		return nil
 	}
-	provider, err := NewProviderFromDB(ctx, db, params.TenantID)
+	provider, err := NewProviderFromConfig(ctx, m, params.TenantID)
 	if err != nil {
 		return err
 	}
@@ -46,24 +43,15 @@ func sendEmail(ctx context.Context, db *gorm.DB, params SendEmailParams) error {
 // The tenant was hardcoded to 0 here, which matches no real tenant — so every
 // outgoing email rendered with an empty logo regardless of what the tenant had
 // configured.
-func GetLogoURL(ctx context.Context, db *gorm.DB, tenantID int64) string {
-	if db == nil {
+func GetLogoURL(ctx context.Context, m *Mailer, tenantID int64) string {
+	if m == nil || m.config == nil {
 		return ""
 	}
-	var logo string
-	_ = db.WithContext(ctx).
-		Table("email_config").
-		Select("logo_url").
-		Where("tenant_id = ? AND status = ? AND deleted_at IS NULL", tenantID, "active").
-		Scan(&logo).Error
-	if logo != "" {
-		return logo
+	if cfg, _ := m.config.ActiveConfig(ctx, tenantID); cfg != nil && cfg.LogoURL != "" {
+		return cfg.LogoURL
 	}
-	_ = db.WithContext(ctx).
-		Table("email_config ec").
-		Select("ec.logo_url").
-		Joins("JOIN tenants t ON ec.tenant_id = t.tenant_id").
-		Where("t.is_system = true AND ec.status = ? AND ec.deleted_at IS NULL", "active").
-		Scan(&logo).Error
-	return logo
+	if cfg, _ := m.config.SystemConfig(ctx); cfg != nil {
+		return cfg.LogoURL
+	}
+	return ""
 }

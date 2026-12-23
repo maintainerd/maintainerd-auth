@@ -5,8 +5,6 @@ import (
 	"html"
 	"log/slog"
 	"strings"
-
-	"gorm.io/gorm"
 )
 
 // SecurityNoticeTemplate is the seeded template for security-change notices.
@@ -34,21 +32,21 @@ const securityNoticeFooter = "If you did not make this change, contact your admi
 // user:security:notice template and falls back to a built-in message when the
 // tenant has none. Best effort: a failure is logged, never returned, so the
 // change itself is never undone by a mail outage.
-func SendSecurityNotice(ctx context.Context, db *gorm.DB, cache *TemplateCache, tenantID int64, to, change string) {
+func SendSecurityNotice(ctx context.Context, m *Mailer, tenantID int64, to, change string) {
 	to = strings.TrimSpace(to)
 	if to == "" {
 		return
 	}
-	data := struct{ Change, LogoURL string }{Change: change, LogoURL: GetLogoURL(ctx, db, tenantID)}
+	data := struct{ Change, LogoURL string }{Change: change, LogoURL: GetLogoURL(ctx, m, tenantID)}
 	msg := &RenderedEmail{
 		Subject:   "Security alert for your account",
 		BodyHTML:  "<p>" + html.EscapeString(change) + "</p><p>" + securityNoticeFooter + "</p>",
 		BodyPlain: change + "\n\n" + securityNoticeFooter,
 	}
-	if rendered, err := RenderTemplate(db, cache, SecurityNoticeTemplate, tenantID, data); err == nil {
+	if rendered, err := RenderTemplate(m, SecurityNoticeTemplate, tenantID, data); err == nil {
 		msg = rendered
 	}
-	if err := SendEmail(ctx, db, SendEmailParams{
+	if err := SendEmail(ctx, m, SendEmailParams{
 		TenantID:  tenantID,
 		To:        to,
 		Subject:   msg.Subject,

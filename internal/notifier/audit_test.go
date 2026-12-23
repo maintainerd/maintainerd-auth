@@ -52,16 +52,16 @@ func changes(t *testing.T, e auditlog.LogEntry) map[string]map[string]any {
 }
 
 func TestNewConfigServices_RequireAnAuditRecorder(t *testing.T) {
-	_, err := NewEmailConfigService(&mockEmailConfigRepo{}, nil)
+	_, err := NewEmailConfigService(&mockEmailConfigRepo{}, nil, nil)
 	require.Error(t, err)
-	_, err = NewSMSConfigService(&mockSMSConfigRepo{}, nil)
+	_, err = NewSMSConfigService(&mockSMSConfigRepo{}, nil, nil)
 	require.Error(t, err)
 }
 
 func TestEmailConfigService_Update_RecordsAudit(t *testing.T) {
 	t.Run("first save has no before and never the password", func(t *testing.T) {
 		rec, logs := testAudit(t)
-		svc := must(NewEmailConfigService(&mockEmailConfigRepo{}, rec))
+		svc := must(NewEmailConfigService(&mockEmailConfigRepo{}, nil, rec))
 
 		_, err := svc.Update(context.Background(), 7, "smtp", "smtp.example.com", 587, "user", "s3cret-pass", "a@example.com", "A", "", "tls", "", nil)
 		require.NoError(t, err)
@@ -84,7 +84,7 @@ func TestEmailConfigService_Update_RecordsAudit(t *testing.T) {
 		repo := &mockEmailConfigRepo{findByTenantIDFn: func(int64) (*EmailConfig, error) {
 			return &EmailConfig{TenantID: 7, Provider: "smtp", Host: "old.example.com", PasswordEncrypted: "stored-ciphertext"}, nil
 		}}
-		svc := must(NewEmailConfigService(repo, rec))
+		svc := must(NewEmailConfigService(repo, nil, rec))
 
 		_, err := svc.Update(context.Background(), 7, "smtp", "new.example.com", 587, "", "", "a@example.com", "", "", "", "", nil)
 		require.NoError(t, err)
@@ -100,7 +100,7 @@ func TestEmailConfigService_Update_RecordsAudit(t *testing.T) {
 	t.Run("a failed save records nothing", func(t *testing.T) {
 		rec, logs := testAudit(t)
 		repo := &mockEmailConfigRepo{createOrUpdateFn: func(*EmailConfig) (*EmailConfig, error) { return nil, errors.New("db down") }}
-		svc := must(NewEmailConfigService(repo, rec))
+		svc := must(NewEmailConfigService(repo, nil, rec))
 
 		_, err := svc.Update(context.Background(), 7, "smtp", "h", 25, "", "", "a@example.com", "", "", "", "", nil)
 		require.Error(t, err)
@@ -114,7 +114,7 @@ func TestSMSConfigService_Update_RecordsAudit(t *testing.T) {
 		repo := &mockSMSConfigRepo{findByTenantIDFn: func(int64) (*SMSConfig, error) {
 			return &SMSConfig{TenantID: 3, Provider: "twilio", FromNumber: "+15550000000"}, nil
 		}}
-		svc := must(NewSMSConfigService(repo, rec))
+		svc := must(NewSMSConfigService(repo, nil, rec))
 
 		_, err := svc.Update(context.Background(), 3, "twilio", "AC123", "tok-secret-value", "+15551111111", "", nil, nil)
 		require.NoError(t, err)
@@ -134,7 +134,7 @@ func TestSMSConfigService_Update_RecordsAudit(t *testing.T) {
 	t.Run("a failed save records nothing", func(t *testing.T) {
 		rec, logs := testAudit(t)
 		repo := &mockSMSConfigRepo{createOrUpdateFn: func(*SMSConfig) (*SMSConfig, error) { return nil, errors.New("db down") }}
-		svc := must(NewSMSConfigService(repo, rec))
+		svc := must(NewSMSConfigService(repo, nil, rec))
 
 		_, err := svc.Update(context.Background(), 3, "twilio", "AC1", "", "+1555", "", nil, nil)
 		require.Error(t, err)

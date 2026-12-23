@@ -188,7 +188,7 @@ type UserService interface {
 }
 
 type userService struct {
-	emailTemplates      *email.TemplateCache
+	mailer              *email.Mailer
 	db                  *gorm.DB
 	userRepo            UserRepository
 	userIdentityRepo    UserIdentityRepository
@@ -254,8 +254,8 @@ type UserServiceDeps struct {
 	Sessions      SessionEnder
 	RefreshTokens RefreshTokenRevoker
 	Audit         *auditlog.Recorder
-	// EmailTemplates caches the template sources the service renders; nil reads the database.
-	EmailTemplates *email.TemplateCache
+	// Mailer caches the template sources the service renders; nil reads the database.
+	Mailer *email.Mailer
 }
 
 // NewUserService builds the user service.
@@ -267,7 +267,7 @@ func NewUserService(d UserServiceDeps) (UserService, error) {
 		return nil, errors.New("user: user service needs the session and refresh-token revokers")
 	}
 	return &userService{
-		emailTemplates:      d.EmailTemplates,
+		mailer:              d.Mailer,
 		db:                  d.DB,
 		userRepo:            d.UserRepo,
 		userIdentityRepo:    d.UserIdentityRepo,
@@ -896,7 +896,7 @@ func (s *userService) notifyEmailReplacedByAdmin(ctx context.Context, user *User
 			"If you did not expect this, contact your administrator immediately — "+
 			"whoever made the change can now receive your sign-in and password-reset mail.",
 		previousEmail, newEmail)
-	if err := email.SendEmail(ctx, s.db, email.SendEmailParams{
+	if err := email.SendEmail(ctx, s.mailer, email.SendEmailParams{
 		TenantID:  user.TenantID,
 		To:        previousEmail,
 		Subject:   "Your account email address was changed",

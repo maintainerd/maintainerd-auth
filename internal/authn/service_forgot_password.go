@@ -56,6 +56,7 @@ type forgotPasswordService struct {
 	clientRepo        ClientRepository
 	tenants           TenantResolver
 	emailTemplateRepo branding.EmailTemplateRepository
+	mailer            *email.Mailer
 }
 
 func NewForgotPasswordService(
@@ -65,6 +66,7 @@ func NewForgotPasswordService(
 	clientRepo ClientRepository,
 	tenants TenantResolver,
 	emailTemplateRepo branding.EmailTemplateRepository,
+	mailer *email.Mailer,
 ) ForgotPasswordService {
 	return &forgotPasswordService{
 		db:                db,
@@ -73,6 +75,7 @@ func NewForgotPasswordService(
 		clientRepo:        clientRepo,
 		tenants:           tenants,
 		emailTemplateRepo: emailTemplateRepo,
+		mailer:            mailer,
 	}
 }
 
@@ -279,7 +282,7 @@ func (s *forgotPasswordService) sendPasswordResetEmail(ctx context.Context, to, 
 		LogoURL  string
 	}{
 		ResetURL: resetURL,
-		LogoURL:  email.GetLogoURL(ctx, s.db, clientTenantID(Client)),
+		LogoURL:  email.GetLogoURL(ctx, s.mailer, clientTenantID(Client)),
 	}
 
 	// Parse HTML template
@@ -307,7 +310,7 @@ func (s *forgotPasswordService) sendPasswordResetEmail(ctx context.Context, to, 
 	}
 
 	// Send email
-	return email.SendEmail(ctx, s.db, email.SendEmailParams{
+	return email.SendEmail(ctx, s.mailer, email.SendEmailParams{
 		// Without this the provider lookup runs with tenant 0, misses, and falls
 		// back to the SYSTEM tenant's SMTP config — so a tenant's password-reset
 		// mail would go out through another tenant's server and From address.

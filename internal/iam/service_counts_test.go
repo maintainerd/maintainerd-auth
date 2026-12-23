@@ -22,22 +22,22 @@ func TestServiceLists_CountChildrenInTwoQueries(t *testing.T) {
 	repos := func(apiCalls, policyCalls *int, countErr error) (*mockServiceRepo, *mockAPIRepo) {
 		perRow := func(...any) { t.Fatal("per-row count called") }
 		return &mockServiceRepo{
-				findPaginatedFn:            func(ServiceRepositoryGetFilter) (*PaginationResult[Service], error) { return paged() },
-				findServicesByPolicyUUIDFn: func(uuid.UUID, ServiceRepositoryGetFilter) (*PaginationResult[Service], error) { return paged() },
-				countPoliciesByServiceIDFn: func(int64) (int64, error) { perRow(); return 0, nil },
-				countPoliciesByServiceIDsFn: func(ids []int64) (map[int64]int64, error) {
-					*policyCalls++
-					assert.Equal(t, []int64{1, 2, 3}, ids)
-					return map[int64]int64{2: 4}, countErr
-				},
-			}, &mockAPIRepo{
-				countByServiceIDFn: func(int64, int64) (int64, error) { perRow(); return 0, nil },
-				countByServiceIDsFn: func(ids []int64, tid int64) (map[int64]int64, error) {
-					*apiCalls++
-					assert.Equal(t, tenantID, tid)
-					return map[int64]int64{1: 7}, nil
-				},
-			}
+			findPaginatedFn:            func(ServiceRepositoryGetFilter) (*PaginationResult[Service], error) { return paged() },
+			findServicesByPolicyUUIDFn: func(uuid.UUID, ServiceRepositoryGetFilter) (*PaginationResult[Service], error) { return paged() },
+			countPoliciesByServiceIDFn: func(int64) (int64, error) { perRow(); return 0, nil },
+			countPoliciesByServiceIDsFn: func(ids []int64) (map[int64]int64, error) {
+				*policyCalls++
+				assert.Equal(t, []int64{1, 2, 3}, ids)
+				return map[int64]int64{2: 4}, countErr
+			},
+		}, &mockAPIRepo{
+			countByServiceIDFn: func(int64, int64) (int64, error) { perRow(); return 0, nil },
+			countByServiceIDsFn: func(ids []int64, tid int64) (map[int64]int64, error) {
+				*apiCalls++
+				assert.Equal(t, tenantID, tid)
+				return map[int64]int64{1: 7}, nil
+			},
+		}
 	}
 
 	t.Run("service list", func(t *testing.T) {

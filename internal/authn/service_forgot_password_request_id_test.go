@@ -9,7 +9,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/email"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"gorm.io/gorm"
 )
 
 // UIX-106: a reset started from a relying party's sign-in carries its pending
@@ -19,7 +18,7 @@ func TestSendPasswordResetEmail_CarriesRequestID(t *testing.T) {
 	var body string
 	orig := email.SendEmail
 	t.Cleanup(func() { email.SendEmail = orig })
-	email.SendEmail = func(_ context.Context, _ *gorm.DB, p email.SendEmailParams) error {
+	email.SendEmail = func(_ context.Context, _ *email.Mailer, p email.SendEmailParams) error {
 		body = html.UnescapeString(p.BodyHTML)
 		return nil
 	}

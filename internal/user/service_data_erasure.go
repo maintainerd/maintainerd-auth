@@ -14,7 +14,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
-	"gorm.io/gorm"
 )
 
 const (
@@ -72,10 +71,8 @@ type DataErasureService interface {
 type dataErasureService struct {
 	repo       DataErasureRequestRepository
 	anonymizer UserAnonymizer
-	// mailDB reaches the tenant's email config for the subject notice; nil
-	// sends nothing.
-	mailDB         *gorm.DB
-	emailTemplates *email.TemplateCache
+	// mailer delivers the subject notice; nil sends nothing.
+	mailer *email.Mailer
 	// events records each erasure the worker runs (D9). Nil records nothing.
 	events authevent.AuthEventService
 	audit  *auditlog.Recorder
@@ -85,11 +82,9 @@ type dataErasureService struct {
 type DataErasureServiceDeps struct {
 	Repo       DataErasureRequestRepository
 	Anonymizer UserAnonymizer
-	// MailDB lets the service email the subject of an admin-requested erasure
+	// Mailer lets the service email the subject of an admin-requested erasure
 	// (IDP-019). Nil sends nothing.
-	MailDB *gorm.DB
-	// EmailTemplates caches the notice template; nil reads the database.
-	EmailTemplates *email.TemplateCache
+	Mailer *email.Mailer
 	// Events records each erasure the worker runs (D9). Nil records nothing.
 	Events authevent.AuthEventService
 	// Audit records each erasure request (ARC-002). Required.
@@ -102,7 +97,7 @@ func NewDataErasureService(d DataErasureServiceDeps) (DataErasureService, error)
 	if d.Audit == nil {
 		return nil, errors.New("user: data erasure service needs an audit recorder")
 	}
-	return &dataErasureService{repo: d.Repo, anonymizer: d.Anonymizer, mailDB: d.MailDB, emailTemplates: d.EmailTemplates, events: d.Events, audit: d.Audit}, nil
+	return &dataErasureService{repo: d.Repo, anonymizer: d.Anonymizer, mailer: d.Mailer, events: d.Events, audit: d.Audit}, nil
 }
 
 // recordRequest writes the audit row of an erasure request, including an
@@ -157,8 +152,8 @@ func (s *dataErasureService) RequestErasure(ctx context.Context, in RequestErasu
 		span.SetStatus(codes.Error, "create failed")
 		return nil, err
 	}
-	if s.mailDB != nil && in.RequestedByAdminID != nil {
-		email.SendSecurityNotice(ctx, s.mailDB, s.emailTemplates, in.TenantID, in.NotifyEmail, email.NoticeErasureRequested)
+	if s.mailer != nil && in.RequestedByAdminID != nil {
+		email.SendSecurityNotice(ctx, s.mailer, in.TenantID, in.NotifyEmail, email.NoticeErasureRequested)
 	}
 	s.recordRequest(ctx, in)
 

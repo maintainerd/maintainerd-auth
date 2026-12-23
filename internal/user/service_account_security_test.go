@@ -97,7 +97,7 @@ func TestAccountService_VerifyEmailChange_NotifiesPreviousAddress(t *testing.T) 
 	t.Cleanup(func() { email.SendEmail = origSend })
 	var sentTo []string
 	var sentBody string
-	email.SendEmail = func(_ context.Context, _ *gorm.DB, p email.SendEmailParams) error {
+	email.SendEmail = func(_ context.Context, _ *email.Mailer, p email.SendEmailParams) error {
 		sentTo = append(sentTo, p.To)
 		sentBody = p.BodyPlain
 		return nil
@@ -134,7 +134,7 @@ func TestAccountService_VerifyEmailChange_SendFailureDoesNotFailTheChange(t *tes
 
 	origSend := email.SendEmail
 	t.Cleanup(func() { email.SendEmail = origSend })
-	email.SendEmail = func(context.Context, *gorm.DB, email.SendEmailParams) error {
+	email.SendEmail = func(context.Context, *email.Mailer, email.SendEmailParams) error {
 		return errors.New("smtp down")
 	}
 

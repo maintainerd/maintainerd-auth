@@ -13,7 +13,7 @@ import (
 )
 
 func newSMSConfigSvc(repo *mockSMSConfigRepo) SMSConfigService {
-	return must(NewSMSConfigService(repo, discardAudit()))
+	return must(NewSMSConfigService(repo, nil, discardAudit()))
 }
 
 // ---------------------------------------------------------------------------

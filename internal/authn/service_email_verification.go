@@ -45,6 +45,7 @@ type emailVerificationService struct {
 	userIdentityRepo    UserIdentityRepository
 	cacheInvalidator    cache.Invalidator
 	securitySettingRepo secpolicy.SecuritySettingRepository
+	mailer              *email.Mailer
 }
 
 var generateEmailVerificationOTP = crypto.GenerateOTP
@@ -56,6 +57,7 @@ func NewEmailVerificationService(
 	clientRepo ClientRepository,
 	tenants TenantResolver,
 	emailTemplateRepo branding.EmailTemplateRepository,
+	mailer *email.Mailer,
 	userIdentityRepo UserIdentityRepository,
 	cacheInvalidator cache.Invalidator,
 	securitySettingRepo ...secpolicy.SecuritySettingRepository,
@@ -74,6 +76,7 @@ func NewEmailVerificationService(
 		clientRepo:          clientRepo,
 		tenants:             tenants,
 		emailTemplateRepo:   emailTemplateRepo,
+		mailer:              mailer,
 		userIdentityRepo:    userIdentityRepo,
 		cacheInvalidator:    cacheInvalidator,
 		securitySettingRepo: settings,
@@ -401,7 +404,7 @@ func (s *emailVerificationService) sendVerificationEmail(ctx context.Context, te
 		LogoURL string
 	}{
 		OTP:     otp,
-		LogoURL: email.GetLogoURL(ctx, s.db, tenantID),
+		LogoURL: email.GetLogoURL(ctx, s.mailer, tenantID),
 	}
 
 	tmpl, err := template.New("verify_html").Parse(templateEntity.BodyHTML)
@@ -426,7 +429,7 @@ func (s *emailVerificationService) sendVerificationEmail(ctx context.Context, te
 		bodyPlainStr = bodyPlain.String()
 	}
 
-	return email.SendEmail(ctx, s.db, email.SendEmailParams{
+	return email.SendEmail(ctx, s.mailer, email.SendEmailParams{
 		// See sendPasswordResetEmail: tenant 0 silently borrows the system
 		// tenant's mail configuration.
 		TenantID:  tenantID,

@@ -36,6 +36,7 @@ type EmailTemplateServiceListResult struct {
 }
 
 type EmailTemplateService interface {
+	email.TemplateSource
 	GetAll(ctx context.Context, tenantID int64, name *string, status []string, isDefault, isSystem *bool, page, limit int, sortBy, sortOrder string) (*EmailTemplateServiceListResult, error)
 	GetByUUID(ctx context.Context, emailTemplateUUID uuid.UUID, tenantID int64) (*EmailTemplateServiceDataResult, error)
 	Create(ctx context.Context, tenantID int64, name, subject, bodyHTML string, bodyPlain *string, status string, isDefault bool) (*EmailTemplateServiceDataResult, error)
@@ -318,4 +319,14 @@ func toEmailTemplateServiceDataResult(template *EmailTemplate) EmailTemplateServ
 		CreatedAt:         template.CreatedAt,
 		UpdatedAt:         template.UpdatedAt,
 	}
+}
+
+// ActiveTemplate implements email.TemplateSource: the tenant's active
+// template of that name, or nil, nil when there is none.
+func (s *emailTemplateService) ActiveTemplate(ctx context.Context, tenantID int64, name string) (*email.StoredTemplate, error) {
+	t, err := s.emailTemplateRepo.FindByNameAndTenantID(ctx, name, tenantID)
+	if err != nil || t == nil {
+		return nil, err
+	}
+	return &email.StoredTemplate{Subject: t.Subject, BodyHTML: t.BodyHTML, BodyPlain: t.BodyPlain}, nil
 }

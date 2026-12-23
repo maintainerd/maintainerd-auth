@@ -219,7 +219,7 @@ func (s *userService) adminLinkIdentity(ctx context.Context, userUUID uuid.UUID,
 		Result:       authevent.AuthEventResultSuccess,
 		Description:  ptr.Ptr(fmt.Sprintf("Identity linked by an administrator: %s", provider.Name)),
 	})
-	email.SendSecurityNotice(ctx, s.db, s.emailTemplates, tenantID, user.Email, email.NoticeIdentityLinked)
+	email.SendSecurityNotice(ctx, s.mailer, tenantID, user.Email, email.NoticeIdentityLinked)
 
 	span.SetStatus(codes.Ok, "")
 	idpUUID := provider.IdentityProviderUUID

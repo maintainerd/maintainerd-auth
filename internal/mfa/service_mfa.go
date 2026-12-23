@@ -134,8 +134,8 @@ type MFAService interface {
 }
 
 type mfaService struct {
-	emailTemplates      *email.TemplateCache
-	smsTemplates        *sms.TemplateCache
+	mailer              *email.Mailer
+	messenger           *sms.Messenger
 	clock               clock.Clock
 	db                  *gorm.DB
 	users               UserAccounts
@@ -172,10 +172,10 @@ type MFAServiceDeps struct {
 	Geo geoip.Resolver
 	// Audit records the admin MFA resets (ARC-002).
 	Audit *auditlog.Recorder
-	// EmailTemplates and SMSTemplates cache the template sources the service
+	// Mailer and Messenger cache the template sources the service
 	// renders; nil reads the database.
-	EmailTemplates *email.TemplateCache
-	SMSTemplates   *sms.TemplateCache
+	Mailer    *email.Mailer
+	Messenger *sms.Messenger
 }
 
 // NewMFAService constructs a MFAService. It refuses a nil audit recorder, so a
@@ -185,8 +185,8 @@ func NewMFAService(d MFAServiceDeps) (MFAService, error) {
 		return nil, errors.New("mfa: the MFA service needs an audit recorder")
 	}
 	return &mfaService{
-		emailTemplates:      d.EmailTemplates,
-		smsTemplates:        d.SMSTemplates,
+		mailer:              d.Mailer,
+		messenger:           d.Messenger,
 		clock:               d.Clock,
 		db:                  d.DB,
 		users:               d.Users,
@@ -453,7 +453,7 @@ const (
 // notifyMFAChange emails the account holder that a sign-in verification method
 // changed (Keycloak's UPDATE_TOTP/REMOVE_TOTP notices, IDP-005/IDP-022): the
 // owner learns of a factor an attacker added or removed. Best effort.
-func notifyMFAChange(ctx context.Context, db *gorm.DB, templates *email.TemplateCache, users UserAccounts, userID int64, change string) {
+func notifyMFAChange(ctx context.Context, db *gorm.DB, templates *email.Mailer, users UserAccounts, userID int64, change string) {
 	if users == nil {
 		return
 	}
@@ -461,7 +461,7 @@ func notifyMFAChange(ctx context.Context, db *gorm.DB, templates *email.Template
 	if err != nil || user == nil {
 		return
 	}
-	email.SendSecurityNotice(ctx, db, templates, user.TenantID, user.Email, change)
+	email.SendSecurityNotice(ctx, templates, user.TenantID, user.Email, change)
 }
 
 // logMFAChange records a self-service MFA change in the user's auth-event

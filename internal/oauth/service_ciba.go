@@ -67,7 +67,7 @@ type oauthCIBAService struct {
 	authEventService    authevent.AuthEventService
 	securitySettingRepo secpolicy.SecuritySettingRepository
 	minter              AccessTokenMinter
-	emailTemplates      *email.TemplateCache // nil → templates read from the database every time
+	mailer              *email.Mailer // nil → templates read from the database every time
 }
 
 // NewOAuthCIBAService creates a new OAuthCIBAService.
@@ -83,7 +83,7 @@ func NewOAuthCIBAService(
 	authEventService authevent.AuthEventService,
 	minter AccessTokenMinter,
 	assertionReplay *ClientAssertionReplay,
-	emailTemplates *email.TemplateCache,
+	mailer *email.Mailer,
 	securitySettingRepo ...secpolicy.SecuritySettingRepository,
 ) OAuthCIBAService {
 	var settings secpolicy.SecuritySettingRepository
@@ -103,7 +103,7 @@ func NewOAuthCIBAService(
 		authEventService:    authEventService,
 		securitySettingRepo: settings,
 		minter:              minter,
-		emailTemplates:      emailTemplates,
+		mailer:              mailer,
 	}
 }
 
@@ -470,13 +470,13 @@ func (s *oauthCIBAService) sendCIBANotificationEmail(ctx context.Context, user *
 	}{
 		ClientName:     clientName,
 		BindingMessage: bindingMessage,
-		LogoURL:        email.GetLogoURL(ctx, s.db, tenantID),
+		LogoURL:        email.GetLogoURL(ctx, s.mailer, tenantID),
 	}
-	rendered, err := email.RenderTemplate(s.db, s.emailTemplates, "user:ciba:notification", tenantID, data)
+	rendered, err := email.RenderTemplate(s.mailer, "user:ciba:notification", tenantID, data)
 	if err != nil {
 		return fmt.Errorf("failed to render ciba notification email template: %w", err)
 	}
-	return email.SendEmail(ctx, s.db, email.SendEmailParams{
+	return email.SendEmail(ctx, s.mailer, email.SendEmailParams{
 		// Without this the provider lookup runs with tenant 0, misses, and silently
 		// falls back to the SYSTEM tenant's SMTP config — so a tenant's mail would go
 		// out through another tenant's server and From address.

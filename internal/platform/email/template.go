@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/redis/go-redis/v9"
-	"gorm.io/gorm"
 )
 
 const emailTemplateCacheTTL = 15 * time.Minute
@@ -28,12 +27,6 @@ func NewTemplateCache(rdb *redis.Client) *TemplateCache {
 		return nil
 	}
 	return &TemplateCache{rdb: rdb}
-}
-
-type emailTemplateRow struct {
-	Subject   string  `gorm:"column:subject"`
-	BodyHTML  string  `gorm:"column:body_html"`
-	BodyPlain *string `gorm:"column:body_plain"`
 }
 
 type RenderedEmail struct {
@@ -54,12 +47,12 @@ func emailTemplateCacheKey(tenantID int64, name string) string {
 
 // RenderTemplate renders the tenant's active template. cache, when non-nil,
 // holds the template source for a while; nil reads the database every time.
-func RenderTemplate(db *gorm.DB, cache *TemplateCache, templateName string, tenantID int64, data any) (*RenderedEmail, error) {
-	if db == nil {
-		return nil, fmt.Errorf("db is nil")
+func RenderTemplate(m *Mailer, templateName string, tenantID int64, data any) (*RenderedEmail, error) {
+	if m == nil || m.templates == nil {
+		return nil, fmt.Errorf("mailer is nil")
 	}
 
-	row, err := fetchTemplate(db, cache, templateName, tenantID)
+	row, err := fetchTemplate(m, templateName, tenantID)
 	if err != nil {
 		return nil, err
 	}
@@ -95,8 +88,9 @@ func RenderTemplate(db *gorm.DB, cache *TemplateCache, templateName string, tena
 	}, nil
 }
 
-func fetchTemplate(db *gorm.DB, cache *TemplateCache, name string, tenantID int64) (*emailTemplateRow, error) {
+func fetchTemplate(m *Mailer, name string, tenantID int64) (*StoredTemplate, error) {
 	ctx := context.Background()
+	cache := m.cache
 	cacheKey := emailTemplateCacheKey(tenantID, name)
 
 	if cache != nil {
@@ -104,7 +98,7 @@ func fetchTemplate(db *gorm.DB, cache *TemplateCache, name string, tenantID int6
 		if err == nil {
 			var ct cachedTemplate
 			if json.Unmarshal(cached, &ct) == nil {
-				return &emailTemplateRow{
+				return &StoredTemplate{
 					Subject:   ct.Subject,
 					BodyHTML:  ct.BodyHTML,
 					BodyPlain: ct.BodyPlain,
@@ -113,14 +107,14 @@ func fetchTemplate(db *gorm.DB, cache *TemplateCache, name string, tenantID int6
 		}
 	}
 
-	var row emailTemplateRow
-	err := db.Table("email_templates").
-		Select("subject, body_html, body_plain").
-		Where("name = ? AND tenant_id = ? AND status = ? AND deleted_at IS NULL", name, tenantID, "active").
-		First(&row).Error
+	stored, err := m.templates.ActiveTemplate(ctx, tenantID, name)
 	if err != nil {
 		return nil, err
 	}
+	if stored == nil {
+		return nil, ErrTemplateNotFound
+	}
+	row := *stored
 
 	if cache != nil {
 		ct := cachedTemplate(row)

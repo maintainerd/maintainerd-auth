@@ -35,6 +35,7 @@ type SMSTemplateServiceListResult struct {
 }
 
 type SMSTemplateService interface {
+	sms.TemplateSource
 	GetAll(ctx context.Context, tenantID int64, name *string, status []string, isDefault, isSystem *bool, page, limit int, sortBy, sortOrder string) (*SMSTemplateServiceListResult, error)
 	GetByUUID(ctx context.Context, uuid uuid.UUID, tenantID int64) (*SMSTemplateServiceDataResult, error)
 	Create(ctx context.Context, tenantID int64, name string, description *string, message string, status string) (*SMSTemplateServiceDataResult, error)
@@ -298,4 +299,14 @@ func toSMSTemplateServiceDataResult(template *SMSTemplate) SMSTemplateServiceDat
 		CreatedAt:       template.CreatedAt,
 		UpdatedAt:       template.UpdatedAt,
 	}
+}
+
+// ActiveTemplate implements sms.TemplateSource: the message of the tenant's
+// active template of that name.
+func (s *smsTemplateService) ActiveTemplate(ctx context.Context, tenantID int64, name string) (string, bool, error) {
+	t, err := s.smsTemplateRepo.FindByNameAndTenantID(ctx, name, tenantID)
+	if err != nil || t == nil {
+		return "", false, err
+	}
+	return t.Message, true, nil
 }

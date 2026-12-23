@@ -228,7 +228,7 @@ type FederationService interface {
 }
 
 type federationService struct {
-	emailTemplates      *email.TemplateCache
+	mailer              *email.Mailer
 	db                  *gorm.DB
 	userRepo            UserRepository
 	userIdentityRepo    UserIdentityRepository
@@ -289,8 +289,8 @@ type FederationServiceDeps struct {
 	// BrokeredSessions finds the sessions an upstream back-channel logout ends.
 	BrokeredSessions BrokeredSessionFinder
 	Audit            *auditlog.Recorder
-	// EmailTemplates caches the template sources the service renders; nil reads the database.
-	EmailTemplates *email.TemplateCache
+	// Mailer caches the template sources the service renders; nil reads the database.
+	Mailer *email.Mailer
 }
 
 // NewFederationService builds the federation service.
@@ -299,7 +299,7 @@ func NewFederationService(d FederationServiceDeps) (FederationService, error) {
 		return nil, errors.New("idp: federation service needs an audit recorder")
 	}
 	return &federationService{
-		emailTemplates:      d.EmailTemplates,
+		mailer:              d.Mailer,
 		db:                  d.DB,
 		userRepo:            d.UserRepo,
 		userIdentityRepo:    d.UserIdentityRepo,
@@ -475,7 +475,7 @@ func (s *federationService) attachResolvedIdentity(ctx context.Context, userID i
 	// Tell the account holder a new way into the account exists (IDP-003/IDP-005).
 	if s.userRepo != nil {
 		if user, uerr := s.userRepo.FindByID(ctx, userID); uerr == nil && user != nil {
-			email.SendSecurityNotice(ctx, s.db, s.emailTemplates, idp.TenantID, user.Email, email.NoticeIdentityLinked)
+			email.SendSecurityNotice(ctx, s.mailer, idp.TenantID, user.Email, email.NoticeIdentityLinked)
 		}
 	}
 	return identityToDTO(created), nil

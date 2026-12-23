@@ -9,6 +9,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/sms"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
@@ -32,6 +33,7 @@ type SMSConfigServiceDataResult struct {
 // SMSConfigService defines business operations on the tenant SMS delivery
 // configuration.
 type SMSConfigService interface {
+	sms.ConfigSource
 	Get(ctx context.Context, tenantID int64) (*SMSConfigServiceDataResult, error)
 	GetStatus(ctx context.Context, tenantID int64) (*ConfigStatusResult, error)
 	Update(ctx context.Context, tenantID int64, provider, accountSID, authToken, fromNumber, senderID string, dailySendLimit *int, testMode *bool) (*SMSConfigServiceDataResult, error)
@@ -39,16 +41,18 @@ type SMSConfigService interface {
 
 type smsConfigService struct {
 	smsConfigRepo SMSConfigRepository
+	tenants       SystemTenantReader
 	audit         *auditlog.Recorder
 }
 
-// NewSMSConfigService creates a new SMSConfigService. The audit recorder is
+// NewSMSConfigService creates a new SMSConfigService. tenants names the system
+// tenant whose config backs tenants without their own (nil: no fallback). The audit recorder is
 // required: a delivery-credential change must leave an audit row.
-func NewSMSConfigService(smsConfigRepo SMSConfigRepository, audit *auditlog.Recorder) (SMSConfigService, error) {
+func NewSMSConfigService(smsConfigRepo SMSConfigRepository, tenants SystemTenantReader, audit *auditlog.Recorder) (SMSConfigService, error) {
 	if audit == nil {
 		return nil, errors.New("notifier: sms config service needs an audit recorder")
 	}
-	return &smsConfigService{smsConfigRepo: smsConfigRepo, audit: audit}, nil
+	return &smsConfigService{smsConfigRepo: smsConfigRepo, tenants: tenants, audit: audit}, nil
 }
 
 // smsConfigSnapshot is the audited view of an SMS config: every stored field

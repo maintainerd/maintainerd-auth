@@ -27,7 +27,6 @@ import (
 	"github.com/stretchr/testify/require"
 	"golang.org/x/crypto/bcrypt"
 	"gorm.io/datatypes"
-	"gorm.io/gorm"
 )
 
 func TestValidateTOTPAndStep(t *testing.T) {
@@ -562,7 +561,7 @@ func TestMFAService_FactorChangesNotifyTheOwner(t *testing.T) {
 	orig := email.SendEmail
 	t.Cleanup(func() { email.SendEmail = orig })
 	var sent []email.SendEmailParams
-	email.SendEmail = func(_ context.Context, _ *gorm.DB, p email.SendEmailParams) error {
+	email.SendEmail = func(_ context.Context, _ *email.Mailer, p email.SendEmailParams) error {
 		sent = append(sent, p)
 		return nil
 	}

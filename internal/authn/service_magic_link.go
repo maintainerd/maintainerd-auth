@@ -51,6 +51,7 @@ type magicLinkService struct {
 	emailTemplateRepo branding.EmailTemplateRepository
 	loginCoordinator  MagicLinkLoginCoordinator
 	minter            AccessTokenMinter
+	mailer            *email.Mailer
 }
 
 func (s *magicLinkService) SetLoginCoordinator(coordinator MagicLinkLoginCoordinator) {
@@ -66,6 +67,7 @@ func NewMagicLinkService(
 	userIdentityRepo UserIdentityRepository,
 	emailTemplateRepo branding.EmailTemplateRepository,
 	minter AccessTokenMinter,
+	mailer *email.Mailer,
 ) MagicLinkService {
 	return &magicLinkService{
 		db:                db,
@@ -76,6 +78,7 @@ func NewMagicLinkService(
 		userIdentityRepo:  userIdentityRepo,
 		emailTemplateRepo: emailTemplateRepo,
 		minter:            minter,
+		mailer:            mailer,
 	}
 }
 
@@ -396,7 +399,7 @@ func (s *magicLinkService) sendMagicLinkEmail(ctx context.Context, to, token str
 		LogoURL      string
 	}{
 		MagicLinkURL: magicLinkURL,
-		LogoURL:      email.GetLogoURL(ctx, s.db, clientTenantID(Client)),
+		LogoURL:      email.GetLogoURL(ctx, s.mailer, clientTenantID(Client)),
 	}
 
 	tmpl, err := template.New("magic_link_html").Parse(templateEntity.BodyHTML)
@@ -421,7 +424,7 @@ func (s *magicLinkService) sendMagicLinkEmail(ctx context.Context, to, token str
 		bodyPlainStr = bodyPlain.String()
 	}
 
-	return email.SendEmail(ctx, s.db, email.SendEmailParams{
+	return email.SendEmail(ctx, s.mailer, email.SendEmailParams{
 		// See sendPasswordResetEmail: tenant 0 silently borrows the system
 		// tenant's mail configuration.
 		TenantID:  clientTenantID(Client),

@@ -89,7 +89,7 @@ func TestNewAccountService(t *testing.T) {
 
 func TestAccountService_InitiateEmailChange(t *testing.T) {
 	origSend := email.SendEmail
-	email.SendEmail = func(_ context.Context, _ *gorm.DB, _ email.SendEmailParams) error { return nil }
+	email.SendEmail = func(_ context.Context, _ *email.Mailer, _ email.SendEmailParams) error { return nil }
 	t.Cleanup(func() { email.SendEmail = origSend })
 
 	userID := int64(42)
@@ -214,17 +214,8 @@ func TestAccountService_InitiateEmailChange(t *testing.T) {
 		mock.ExpectBegin()
 		mock.ExpectExec(`DELETE FROM "user_otps"`).WillReturnResult(sqlmock.NewResult(0, 1))
 		mock.ExpectCommit()
-		// The send is synchronous now, so the render path runs for real and its
-		// queries must be expected. Previously it happened in a detached
-		// goroutine, so this test passed while the email silently failed —
-		// asserting success about something it never exercised.
-		// Non-empty so GetLogoURL short-circuits its system-tenant fallback.
-		mock.ExpectQuery(`FROM "email_config"`).
-			WillReturnRows(sqlmock.NewRows([]string{"logo_url"}).AddRow("https://logo.test/x.png"))
-		mock.ExpectQuery(`FROM "email_templates"`).
-			WillReturnRows(sqlmock.NewRows([]string{"subject", "body_html", "body_plain"}).
-				AddRow("Confirm your email", "<p>{{.OTP}}</p>", "{{.OTP}}"))
-
+		// The send is synchronous, so the render path runs for real against the
+		// mailer's sources (the notifier and branding domains in production).
 		svc := newAccountSvc(&mockUserRepo{
 			findByIDFn: func(_ any, _ ...string) (*User, error) {
 				return &User{UserID: userID, UserUUID: userUUID, Password: &hashedPass}, nil
@@ -232,6 +223,9 @@ func TestAccountService_InitiateEmailChange(t *testing.T) {
 			findByEmailFn: func(_ string) (*User, error) { return nil, nil },
 		}, &mockUserOTPRepo{})
 		svc.db = db
+		svc.mailer = email.NewMailer(
+			stubMailConfigs{cfg: &email.Config{LogoURL: "https://logo.test/x.png"}},
+			stubMailTemplates{tpl: &email.StoredTemplate{Subject: "Confirm your email", BodyHTML: "<p>{{.OTP}}</p>"}}, nil)
 
 		err := svc.InitiateEmailChange(context.Background(), userID, "new@example.com", "correctpass")
 		require.NoError(t, err)
@@ -242,7 +236,7 @@ func TestAccountService_InitiateEmailChange(t *testing.T) {
 	// your inbox" for a mail that was never sent.
 	t.Run("a send failure is returned, not swallowed", func(t *testing.T) {
 		origSend := email.SendEmail
-		email.SendEmail = func(_ context.Context, _ *gorm.DB, _ email.SendEmailParams) error {
+		email.SendEmail = func(_ context.Context, _ *email.Mailer, _ email.SendEmailParams) error {
 			return errors.New("smtp: connection refused")
 		}
 		defer func() { email.SendEmail = origSend }()
@@ -1180,7 +1174,7 @@ func TestAccountService_SendPhoneVerification(t *testing.T) {
 	t.Run("store error returns internal error", func(t *testing.T) {
 		orig := accountNewSMSProvider
 		t.Cleanup(func() { accountNewSMSProvider = orig })
-		accountNewSMSProvider = func(context.Context, *gorm.DB, int64) (sms.Provider, error) {
+		accountNewSMSProvider = func(context.Context, *sms.Messenger, int64) (sms.Provider, error) {
 			t.Fatal("provider must not be reached when store fails")
 			return nil, nil
 		}
@@ -1230,7 +1224,7 @@ func TestAccountService_SendPhoneVerification(t *testing.T) {
 	t.Run("provider init failure still succeeds and logs", func(t *testing.T) {
 		orig := accountNewSMSProvider
 		t.Cleanup(func() { accountNewSMSProvider = orig })
-		accountNewSMSProvider = func(context.Context, *gorm.DB, int64) (sms.Provider, error) {
+		accountNewSMSProvider = func(context.Context, *sms.Messenger, int64) (sms.Provider, error) {
 			return nil, errors.New("no sms config")
 		}
 		db, mock := newMockGormDB(t)
@@ -1265,7 +1259,7 @@ func TestAccountService_SendPhoneVerification(t *testing.T) {
 		orig := accountNewSMSProvider
 		t.Cleanup(func() { accountNewSMSProvider = orig })
 		fake := &fakeSMSProvider{}
-		accountNewSMSProvider = func(context.Context, *gorm.DB, int64) (sms.Provider, error) {
+		accountNewSMSProvider = func(context.Context, *sms.Messenger, int64) (sms.Provider, error) {
 			return fake, nil
 		}
 		db, mock := newMockGormDB(t)
@@ -1273,8 +1267,7 @@ func TestAccountService_SendPhoneVerification(t *testing.T) {
 		mock.ExpectBegin()
 		mock.ExpectExec(`DELETE FROM "user_otps"`).WillReturnResult(sqlmock.NewResult(0, 1))
 		mock.ExpectCommit()
-		// RenderTemplate reads sms_templates; return an error to exercise the fallback message.
-		mock.ExpectQuery(`sms_templates`).WillReturnError(errors.New("no template"))
+		// No messenger, so RenderTemplate fails and the fallback message goes out.
 
 		svc := newAccountSvc(
 			&mockUserRepo{findByIDFn: func(any, ...string) (*User, error) {
@@ -1418,4 +1411,19 @@ func TestAccountService_VerifyPhone(t *testing.T) {
 		assert.Equal(t, true, updates["is_phone_verified"])
 		assert.Equal(t, testPhone, updates["phone"])
 	})
+}
+
+// stubMailConfigs and stubMailTemplates are the notifier and branding sources a
+// mailer reads in production.
+type stubMailConfigs struct{ cfg *email.Config }
+
+func (s stubMailConfigs) ActiveConfig(context.Context, int64) (*email.Config, error) {
+	return s.cfg, nil
+}
+func (s stubMailConfigs) SystemConfig(context.Context) (*email.Config, error) { return s.cfg, nil }
+
+type stubMailTemplates struct{ tpl *email.StoredTemplate }
+
+func (s stubMailTemplates) ActiveTemplate(context.Context, int64, string) (*email.StoredTemplate, error) {
+	return s.tpl, nil
 }

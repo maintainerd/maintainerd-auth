@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/DATA-DOG/go-sqlmock"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/email"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"github.com/maintainerd/maintainerd-auth/internal/user"
 	"github.com/stretchr/testify/assert"
@@ -38,7 +39,7 @@ func TestAccountLinkIdentityLinker_LinkIdentityReadsTheOwnerThroughTheUserDomain
 			mock.ExpectQuery(`INSERT INTO "user_identities"`).
 				WillReturnRows(sqlmock.NewRows([]string{"user_identity_id"}).AddRow(int64(1)))
 			mock.ExpectCommit()
-			linker := &accountLinkIdentityLinker{repo: user.NewUserIdentityRepository(db), accounts: accounts, db: db}
+			linker := &accountLinkIdentityLinker{repo: user.NewUserIdentityRepository(db), accounts: accounts, mailer: email.NewMailer(nil, nil, nil)}
 
 			require.NoError(t, linker.LinkIdentity(context.Background(), 7, 5, 3, "google", "sub-1", nil))
 			assert.Equal(t, int64(5), accounts.asked)

@@ -8,7 +8,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"github.com/maintainerd/maintainerd-auth/internal/user"
 	"gorm.io/datatypes"
-	"gorm.io/gorm"
 )
 
 // accountLinkIdentityLinker adapts the user_identities repository to the narrow
@@ -22,14 +21,12 @@ type accountLinkIdentityLinker struct {
 	accounts interface {
 		FindByID(ctx context.Context, userID int64) (*shared.UserAccount, error)
 	}
-	// db reaches the tenant's mail config for the owner notice; nil sends none.
-	db *gorm.DB
-	// emailTemplates caches the notice template; nil reads the database.
-	emailTemplates *email.TemplateCache
+	// mailer delivers the notice; nil sends nothing.
+	mailer *email.Mailer
 }
 
-func newAccountLinkIdentityLinker(repo user.UserIdentityRepository, accounts user.SignInAccountService, db *gorm.DB, emailTemplates *email.TemplateCache) authn.AccountIdentityLinker {
-	return &accountLinkIdentityLinker{repo: repo, accounts: accounts, db: db, emailTemplates: emailTemplates}
+func newAccountLinkIdentityLinker(repo user.UserIdentityRepository, accounts user.SignInAccountService, mailer *email.Mailer) authn.AccountIdentityLinker {
+	return &accountLinkIdentityLinker{repo: repo, accounts: accounts, mailer: mailer}
 }
 
 func (a *accountLinkIdentityLinker) FindLinkedUserID(ctx context.Context, tenantID int64, provider, sub string) (int64, bool, error) {
@@ -64,10 +61,10 @@ func (a *accountLinkIdentityLinker) LinkIdentity(ctx context.Context, tenantID, 
 // noticeOwner tells the account holder a new way into the account exists
 // (IDP-003). A failed read sends nothing.
 func (a *accountLinkIdentityLinker) noticeOwner(ctx context.Context, tenantID, userID int64) {
-	if a.db == nil {
+	if a.mailer == nil {
 		return
 	}
 	if account, err := a.accounts.FindByID(ctx, userID); err == nil && account != nil {
-		email.SendSecurityNotice(context.Background(), a.db, a.emailTemplates, tenantID, account.Email, email.NoticeIdentityLinked)
+		email.SendSecurityNotice(context.Background(), a.mailer, tenantID, account.Email, email.NoticeIdentityLinked)
 	}
 }

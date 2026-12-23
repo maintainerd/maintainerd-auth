@@ -106,7 +106,7 @@ func MultiIssuerAuthMiddleware(
 			parts := strings.SplitN(authHeader, " ", 2)
 			// "DPoP" is recognized alongside "Bearer" so a sender-constrained token
 			// reaches the binding check below instead of falling through unvalidated.
-			if len(parts) != 2 || !strings.EqualFold(parts[0], "bearer") && !strings.EqualFold(parts[0], "dpop") {
+			if len(parts) != 2 || !strings.EqualFold(parts[0], "bearer") && !strings.EqualFold(parts[0], schemeDPoP) {
 				next.ServeHTTP(w, r)
 				return
 			}
@@ -128,7 +128,7 @@ func MultiIssuerAuthMiddleware(
 				// becomes the way around the binding.
 				r, bindErr := enforceDPoPBinding(r, scheme, rawToken, claims)
 				if bindErr != nil {
-					writeInvalidToken(w, r, "dpop", bindErr)
+					writeInvalidToken(w, r, schemeDPoP, bindErr)
 					return
 				}
 				next.ServeHTTP(w, r.WithContext(ContextWithJWTClaims(r.Context(), buildJWTClaims(r.Context(), claims))))

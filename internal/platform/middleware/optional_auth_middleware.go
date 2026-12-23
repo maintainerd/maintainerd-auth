@@ -19,7 +19,7 @@ func bearerOrCookieTokenWithScheme(r *http.Request) (token, scheme string) {
 	if authHeader := r.Header.Get("Authorization"); authHeader != "" {
 		if parts := strings.SplitN(authHeader, " ", 2); len(parts) == 2 {
 			switch strings.ToLower(parts[0]) {
-			case "bearer", "dpop":
+			case "bearer", schemeDPoP:
 				return parts[1], strings.ToLower(parts[0])
 			}
 		}

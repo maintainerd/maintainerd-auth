@@ -10,6 +10,9 @@ import (
 	"strings"
 )
 
+// schemeDPoP is the lower-cased RFC 9449 Authorization scheme of a sender-constrained token.
+const schemeDPoP = "dpop"
+
 // DPoPBindingValidator verifies a DPoP proof against the access token it is
 // presented with. It returns nil when the proof is valid AND its key thumbprint
 // matches the token's cnf.jkt binding.
@@ -112,7 +115,7 @@ func enforceDPoPBinding(r *http.Request, scheme, token string, rawClaims map[str
 	// §7.1: a sender-constrained token MUST be presented with the DPoP scheme.
 	// Accepting it under Bearer (or from a cookie, which carries no scheme) would
 	// let a stolen token be replayed without the key.
-	if !strings.EqualFold(scheme, "dpop") {
+	if !strings.EqualFold(scheme, schemeDPoP) {
 		return r, errDPoPRequired
 	}
 

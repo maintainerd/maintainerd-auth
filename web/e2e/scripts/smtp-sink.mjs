@@ -47,8 +47,13 @@ const server = net.createServer((socket) => {
         to = []
         socket.write('250 OK\r\n')
       } else if (verb === 'RCPT') {
-        to.push(/<([^>]*)>/.exec(line)?.[1] ?? '')
-        socket.write('250 OK\r\n')
+        const rcpt = /<([^>]*)>/.exec(line)?.[1] ?? ''
+        // A recipient that starts with "reject-" is refused, to exercise a delivery failure (C-INV-09).
+        if (rcpt.toLowerCase().startsWith('reject-')) socket.write('550 mailbox unavailable\r\n')
+        else {
+          to.push(rcpt)
+          socket.write('250 OK\r\n')
+        }
       } else if (verb === 'DATA') {
         data = ''
         socket.write('354 end with <CRLF>.<CRLF>\r\n')

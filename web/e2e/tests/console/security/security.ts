@@ -90,10 +90,10 @@ export const SETTINGS: Setting[] = [
     saved: 'Lockout configuration saved successfully',
     numbers: [
       n('Max Failed Attempts', 'max_failed_attempts', { min: 1, max: 100 }),
-      n('Lockout Duration (minutes)', 'lockout_duration_minutes', { min: 1 }),
-      n('Observation Window (minutes)', 'observation_window_minutes', { min: 1 }),
-      n('Max Lockout Duration (minutes)', 'max_lockout_duration_minutes', { min: 1 }),
-      n('Progression Reset (hours)', 'progression_reset_hours', { min: 1 }, { min: 1 }, true),
+      n('Lockout Duration (minutes)', 'lockout_duration_minutes', { min: 1 }, { min: 1, max: 525600 }),
+      n('Observation Window (minutes)', 'observation_window_minutes', { min: 1 }, { min: 1, max: 525600 }),
+      n('Max Lockout Duration (minutes)', 'max_lockout_duration_minutes', { min: 1 }, { min: 1, max: 525600 }),
+      n('Progression Reset (hours)', 'progression_reset_hours', { min: 1 }, { min: 1, max: 8760 }, true),
     ],
     benign: { label: 'Progression Reset (hours)', key: 'progression_reset_hours', value: 23 },
   },
@@ -107,10 +107,10 @@ export const SETTINGS: Setting[] = [
     numbers: [
       n('Access Token TTL (minutes)', 'access_token_ttl_minutes', { min: 1, max: 60 }),
       n('Refresh Token TTL (days)', 'refresh_token_ttl_days', { min: 1, max: 365 }),
-      n('Idle Timeout (minutes)', 'idle_timeout_minutes', { min: 1 }),
-      n('Absolute Timeout (hours)', 'absolute_timeout_hours', { min: 1 }),
-      n('Max Concurrent Sessions', 'max_concurrent_sessions', { min: 0 }),
-      n('Reuse Grace (seconds)', 'refresh_token_reuse_interval_seconds', { min: 0 }, { min: 0 }, true),
+      n('Idle Timeout (minutes)', 'idle_timeout_minutes', { min: 1 }, { min: 1, max: 525600 }),
+      n('Absolute Timeout (hours)', 'absolute_timeout_hours', { min: 1 }, { min: 1, max: 8760 }),
+      n('Max Concurrent Sessions', 'max_concurrent_sessions', { min: 0 }, { min: 0, max: 10000 }),
+      n('Reuse Grace (seconds)', 'refresh_token_reuse_interval_seconds', { min: 0 }, { min: 0, max: 86400 }, true),
     ],
     benign: { label: 'Reuse Grace (seconds)', key: 'refresh_token_reuse_interval_seconds', value: 11 },
   },
@@ -132,8 +132,8 @@ export const SETTINGS: Setting[] = [
     api: '/api/v1/security-settings/registration',
     saved: 'Registration configuration saved successfully',
     numbers: [
-      n('Rate Limit (per IP per hour)', 'registration_rate_limit_per_ip_per_hour', { min: 1 }),
-      n('Verification Token TTL (hours)', 'verification_token_ttl_hours', { min: 1 }, { min: 1 }, true),
+      n('Rate Limit (per IP per hour)', 'registration_rate_limit_per_ip_per_hour', { min: 1 }, { min: 1, max: 10000 }),
+      n('Verification Token TTL (hours)', 'verification_token_ttl_hours', { min: 1 }, { min: 1, max: 8760 }, true),
       n('Deletion Grace Period (days)', 'account_deletion_grace_days', { min: 0, max: 30 }),
     ],
     benign: { label: 'Verification Token TTL (hours)', key: 'verification_token_ttl_hours', value: 25 },
@@ -148,8 +148,8 @@ export const SETTINGS: Setting[] = [
     numbers: [
       n('Step-Up Threshold', 'risk_step_up_threshold', { min: 0, max: 100 }),
       n('Block Threshold', 'risk_block_threshold', { min: 0, max: 100 }),
-      n('Velocity Limit (failures/IP/hour)', 'velocity_failures_per_ip_per_hour', { min: 1 }),
-      n('Distinct Accounts Limit (accounts/IP/hour)', 'distinct_accounts_per_ip_per_hour', { min: 1 }),
+      n('Velocity Limit (failures/IP/hour)', 'velocity_failures_per_ip_per_hour', { min: 1 }, { min: 1, max: 10000 }),
+      n('Distinct Accounts Limit (accounts/IP/hour)', 'distinct_accounts_per_ip_per_hour', { min: 1 }, { min: 1, max: 10000 }),
     ],
     benign: { label: 'Distinct Accounts Limit (accounts/IP/hour)', key: 'distinct_accounts_per_ip_per_hour', value: 11 },
   },
@@ -295,9 +295,9 @@ export async function openRules(page: Page, search?: string): Promise<void> {
   await expect(page.getByText('Loading')).toHaveCount(0)
 }
 
-/** The rules of the tenant with this address (the API's `ip_address` filter answers 500, PLT-050, so the page is filtered here). */
+/** The rules of the tenant with this address (the filter matches a substring, so the rows are narrowed to the address itself). */
 export async function rulesWithAddress(operator: Operator, ip: string): Promise<IpRule[]> {
-  const res = await operator.api<{ rows: IpRule[] }>('GET', `${IP_API}?page=1&limit=100`)
+  const res = await operator.api<{ rows: IpRule[] }>('GET', `${IP_API}?page=1&limit=100&ip_address=${encodeURIComponent(ip)}`)
   return res.rows.filter((r) => r.ip_address === ip || r.ip_address === `${ip}/128` || r.ip_address === `${ip}/32`)
 }
 

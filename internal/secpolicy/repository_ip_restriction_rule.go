@@ -3,6 +3,7 @@ package secpolicy
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"gorm.io/gorm"
@@ -100,8 +101,7 @@ func (r *ipRestrictionRuleRepository) FindPaginated(ctx context.Context, filter 
 	if len(filter.Status) > 0 {
 		query = query.Where("status IN ?", filter.Status)
 	}
-	query = database.ApplyILike(query, "ip_address", filter.IPAddress)
-	query = database.ApplyILike(query, "description", filter.Description)
+	query = applyIPRuleTextFilters(query, filter.IPAddress, filter.Description)
 	if filter.CreatedBy != nil {
 		query = query.Where("created_by = ?", *filter.CreatedBy)
 	}
@@ -112,4 +112,21 @@ func (r *ipRestrictionRuleRepository) FindPaginated(ctx context.Context, filter 
 	query = query.Order(database.SanitizeOrder(filter.SortBy, filter.SortOrder, "created_at DESC"))
 
 	return database.PaginateQuery[IPRestrictionRule](query, filter.Page, filter.Limit)
+}
+
+// ipRuleAddressColumn is ip_address as text. The column is INET, and LOWER() on
+// INET is a Postgres error, so a text filter on it answered 500 (PLT-050). The
+// ::text form keeps a CIDR's prefix length ("10.0.0.0/24"), which host() drops.
+const ipRuleAddressColumn = "ip_address::text"
+
+// applyIPRuleTextFilters applies the address and description filters. The tab's
+// search box sends one term as both, meaning "an address or a description that
+// contains it", so equal terms are OR-ed; different terms are two filters that
+// must both match.
+func applyIPRuleTextFilters(query *gorm.DB, ipAddress, description *string) *gorm.DB {
+	if ipAddress != nil && description != nil && *ipAddress != "" && strings.EqualFold(*ipAddress, *description) {
+		return database.ApplySearch(query, ipAddress, ipRuleAddressColumn, "description")
+	}
+	query = database.ApplySearch(query, ipAddress, ipRuleAddressColumn)
+	return database.ApplyILike(query, "description", description)
 }

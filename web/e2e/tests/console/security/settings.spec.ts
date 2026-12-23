@@ -226,8 +226,6 @@ SETTINGS.forEach((setting, index) => {
     })
 
     test(`${id(0)} D a value that cannot be stored (2147483648) is refused on ${setting.benign.label}`, async ({ operator }) => {
-      const f = setting.numbers.find((n) => n.key === setting.benign.key)!
-      if (f.server.max === undefined) knownBug('PLT-052', 'security settings without a maximum accept any number, however large (2147483648 hours of lockout reset, 2147483648 sessions)')
       await withSetting(operator, setting, async () => {
         expect((await operator.raw('PUT', setting.api, { [setting.benign.key]: 2 ** 31 })).status()).toBe(400)
       })

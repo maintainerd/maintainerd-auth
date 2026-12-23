@@ -34,6 +34,14 @@ const (
 	maxTrustedDevicePeriodDays = 365
 	maxMFAGracePeriodDays      = 90
 
+	// Upper bounds on the settings that had only a minimum (PLT-052): an extra digit
+	// turned a 30-minute lockout into one of centuries, or a session cap into none.
+	// Generous on purpose, like the MFA windows above, so no real policy is rejected.
+	maxDurationMinutes   = 525600 // one year
+	maxDurationHours     = 8760   // one year
+	maxCountLimit        = 10000
+	maxReuseIntervalSecs = 86400 // one day
+
 	// minPasswordMinLength is the floor a tenant may configure for min_length.
 	//
 	// DO NOT raise this to the NIST/ASVS recommended minimum. It is tempting,
@@ -312,17 +320,17 @@ func validateSessionConfig(d SessionConfigDTO) error {
 	if d.RefreshTokenTTLDays != nil && (*d.RefreshTokenTTLDays < 1 || *d.RefreshTokenTTLDays > 365) {
 		return fmt.Errorf("refresh_token_ttl_days must be between 1 and 365")
 	}
-	if d.MaxConcurrentSessions != nil && *d.MaxConcurrentSessions < 0 {
-		return fmt.Errorf("max_concurrent_sessions must be non-negative")
+	if err := checkRange("max_concurrent_sessions", d.MaxConcurrentSessions, 0, maxCountLimit); err != nil {
+		return err
 	}
-	if d.IdleTimeoutMinutes != nil && *d.IdleTimeoutMinutes < 1 {
-		return fmt.Errorf("idle_timeout_minutes must be at least 1")
+	if err := checkRange("idle_timeout_minutes", d.IdleTimeoutMinutes, 1, maxDurationMinutes); err != nil {
+		return err
 	}
-	if d.AbsoluteTimeoutHours != nil && *d.AbsoluteTimeoutHours < 1 {
-		return fmt.Errorf("absolute_timeout_hours must be at least 1")
+	if err := checkRange("absolute_timeout_hours", d.AbsoluteTimeoutHours, 1, maxDurationHours); err != nil {
+		return err
 	}
-	if d.RefreshTokenReuseIntervalSeconds != nil && *d.RefreshTokenReuseIntervalSeconds < 0 {
-		return fmt.Errorf("refresh_token_reuse_interval_seconds must be non-negative")
+	if err := checkRange("refresh_token_reuse_interval_seconds", d.RefreshTokenReuseIntervalSeconds, 0, maxReuseIntervalSecs); err != nil {
+		return err
 	}
 	if d.CookieSameSite != nil && !oneOf(*d.CookieSameSite, "Strict", "Lax", "None") {
 		return fmt.Errorf("cookie_same_site must be one of Strict, Lax, None")
@@ -331,6 +339,32 @@ func validateSessionConfig(d SessionConfigDTO) error {
 		return fmt.Errorf("cookie_secure must be true when cookie_same_site is None")
 	}
 	return nil
+}
+
+// checkRange refuses a number that was sent and lies outside [lo, hi]. The
+// message names the limit that was crossed.
+func checkRange(field string, v *int, lo, hi int) error {
+	if v == nil {
+		return nil
+	}
+	if *v < lo {
+		if lo == 0 {
+			return fmt.Errorf("%s must be non-negative", field)
+		}
+		return fmt.Errorf("%s must be at least %d", field, lo)
+	}
+	if *v > hi {
+		return fmt.Errorf("%s must be at most %d", field, hi)
+	}
+	return nil
+}
+
+// derefStrings is the list a pointer to a slice holds, nil when it is not sent.
+func derefStrings(p *[]string) []string {
+	if p == nil {
+		return nil
+	}
+	return append([]string{}, *p...)
 }
 
 func validateTokenConfig(d TokenConfigDTO) error {
@@ -347,7 +381,7 @@ func validateTokenConfig(d TokenConfigDTO) error {
 	if d.SigningAlgorithm != nil && !oneOf(*d.SigningAlgorithm, "RS256", "PS256") {
 		return fmt.Errorf("signing_algorithm must be one of RS256, PS256")
 	}
-	for _, claim := range append(append([]string{}, d.AdditionalIDTokenClaims...), d.AdditionalAccessTokenClaims...) {
+	for _, claim := range append(derefStrings(d.AdditionalIDTokenClaims), derefStrings(d.AdditionalAccessTokenClaims)...) {
 		if !knownTokenClaim(claim) {
 			return fmt.Errorf("additional token claim %q is not supported", claim)
 		}
@@ -363,19 +397,19 @@ func validateLockoutConfig(d LockoutConfigDTO) error {
 	if d.MaxFailedAttempts != nil && (*d.MaxFailedAttempts < 1 || *d.MaxFailedAttempts > 100) {
 		return fmt.Errorf("max_failed_attempts must be between 1 and 100")
 	}
-	if d.LockoutDurationMinutes != nil && *d.LockoutDurationMinutes < 1 {
-		return fmt.Errorf("lockout_duration_minutes must be at least 1")
+	if err := checkRange("lockout_duration_minutes", d.LockoutDurationMinutes, 1, maxDurationMinutes); err != nil {
+		return err
 	}
-	if d.ObservationWindowMinutes != nil && *d.ObservationWindowMinutes < 1 {
-		return fmt.Errorf("observation_window_minutes must be at least 1")
+	if err := checkRange("observation_window_minutes", d.ObservationWindowMinutes, 1, maxDurationMinutes); err != nil {
+		return err
+	}
+	if d.MaxLockoutDurationMinutes != nil && *d.MaxLockoutDurationMinutes > maxDurationMinutes {
+		return fmt.Errorf("max_lockout_duration_minutes must be at most %d", maxDurationMinutes)
 	}
 	if d.MaxLockoutDurationMinutes != nil && d.LockoutDurationMinutes != nil && *d.MaxLockoutDurationMinutes < *d.LockoutDurationMinutes {
 		return fmt.Errorf("max_lockout_duration_minutes must be greater than or equal to lockout_duration_minutes")
 	}
-	if d.ProgressionResetHours != nil && *d.ProgressionResetHours < 1 {
-		return fmt.Errorf("progression_reset_hours must be at least 1")
-	}
-	return nil
+	return checkRange("progression_reset_hours", d.ProgressionResetHours, 1, maxDurationHours)
 }
 
 func validateRegistrationConfig(d RegistrationConfigDTO) error {
@@ -394,11 +428,11 @@ func validateRegistrationConfig(d RegistrationConfigDTO) error {
 	if d.AutoConfirmEnabled != nil && d.RequireEmailVerification != nil && *d.AutoConfirmEnabled && *d.RequireEmailVerification {
 		return fmt.Errorf("auto_confirm_enabled and require_email_verification cannot both be true")
 	}
-	if d.VerificationTokenTTLHours != nil && *d.VerificationTokenTTLHours < 1 {
-		return fmt.Errorf("verification_token_ttl_hours must be at least 1")
+	if err := checkRange("verification_token_ttl_hours", d.VerificationTokenTTLHours, 1, maxDurationHours); err != nil {
+		return err
 	}
-	if d.RegistrationRateLimitPerIPPerHour != nil && *d.RegistrationRateLimitPerIPPerHour < 1 {
-		return fmt.Errorf("registration_rate_limit_per_ip_per_hour must be at least 1")
+	if err := checkRange("registration_rate_limit_per_ip_per_hour", d.RegistrationRateLimitPerIPPerHour, 1, maxCountLimit); err != nil {
+		return err
 	}
 	if d.AccountDeletionGraceDays != nil && (*d.AccountDeletionGraceDays < 0 || *d.AccountDeletionGraceDays > MaxAccountDeletionGraceDays) {
 		return fmt.Errorf("account_deletion_grace_days must be between 0 and %d", MaxAccountDeletionGraceDays)
@@ -419,11 +453,11 @@ func validateThreatConfig(d ThreatConfigDTO) error {
 	if d.RiskStepUpThreshold != nil && d.RiskBlockThreshold != nil && *d.RiskStepUpThreshold > *d.RiskBlockThreshold {
 		return fmt.Errorf("risk_step_up_threshold must be less than or equal to risk_block_threshold")
 	}
-	if d.VelocityFailuresPerIPPerHour != nil && *d.VelocityFailuresPerIPPerHour < 1 {
-		return fmt.Errorf("velocity_failures_per_ip_per_hour must be at least 1")
+	if err := checkRange("velocity_failures_per_ip_per_hour", d.VelocityFailuresPerIPPerHour, 1, maxCountLimit); err != nil {
+		return err
 	}
-	if d.DistinctAccountsPerIPPerHour != nil && *d.DistinctAccountsPerIPPerHour < 1 {
-		return fmt.Errorf("distinct_accounts_per_ip_per_hour must be at least 1")
+	if err := checkRange("distinct_accounts_per_ip_per_hour", d.DistinctAccountsPerIPPerHour, 1, maxCountLimit); err != nil {
+		return err
 	}
 	// ip_reputation_check_enabled and block_tor_exit_nodes require an external
 	// data source (an IP-reputation feed / a Tor exit-node list) that this

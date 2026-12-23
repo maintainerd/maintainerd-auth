@@ -2,6 +2,7 @@ package secpolicy
 
 import (
 	"net"
+	"strings"
 
 	validation "github.com/go-ozzo/ozzo-validation/v4"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
@@ -21,11 +22,27 @@ func ipOrCIDR(value any) error {
 	return validation.NewError("validation_ip_or_cidr", "IP address must be an IPv4/IPv6 address or CIDR range")
 }
 
+// ipRuleDescriptionMaxLength is the most characters a rule description holds.
+const ipRuleDescriptionMaxLength = 500
+
+// notBlankIfSet refuses a text that is set but only whitespace. An empty text is
+// "not provided" and stays the caller's choice (PLT-046).
+func notBlankIfSet(message string) validation.RuleFunc {
+	return func(value any) error {
+		s, _ := value.(string)
+		if s != "" && strings.TrimSpace(s) == "" {
+			return validation.NewError("validation_blank", message)
+		}
+		return nil
+	}
+}
+
 // Validate validates the IP restriction rule create request.
 func (r IPRestrictionRuleCreateRequestDTO) Validate() error {
 	return validation.ValidateStruct(&r,
 		validation.Field(&r.Description,
-			validation.Length(0, 500).Error("Description must not exceed 500 characters"),
+			validation.RuneLength(0, ipRuleDescriptionMaxLength).Error("Description must not exceed 500 characters"),
+			validation.By(notBlankIfSet("Description must not be blank")),
 		),
 		validation.Field(&r.Type,
 			validation.Required.Error("Type is required"),
@@ -46,7 +63,8 @@ func (r IPRestrictionRuleCreateRequestDTO) Validate() error {
 func (r IPRestrictionRuleUpdateRequestDTO) Validate() error {
 	return validation.ValidateStruct(&r,
 		validation.Field(&r.Description,
-			validation.Length(0, 500).Error("Description must not exceed 500 characters"),
+			validation.RuneLength(0, ipRuleDescriptionMaxLength).Error("Description must not exceed 500 characters"),
+			validation.By(notBlankIfSet("Description must not be blank")),
 		),
 		validation.Field(&r.Type,
 			validation.Required.Error("Type is required"),

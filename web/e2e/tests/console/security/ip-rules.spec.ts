@@ -114,7 +114,6 @@ test.describe('add IP rule', () => {
   })
 
   test('C-SEC-205 D the server refuses an over-long description and a whitespace-only one (crafted requests)', async ({ operator, rules }) => {
-    knownBug('PLT-046', 'free-text fields are stored without a content check: blank or unbounded template bodies, SMS messages and IP rule descriptions')
     for (const description of ['d'.repeat(5000), '   ']) {
       const res = await operator.raw('POST', IP_API, { ip_address: uniqueIp(), type: 'deny', description, status: 'inactive' })
       if (res.status() === 201) rules.track((await res.json()).data.ip_restriction_rule_id)
@@ -342,7 +341,6 @@ test.describe('IP rule actions', () => {
   })
 
   test('C-SEC-228 A the search box finds a rule by its address and by its description, the status filter narrows the list, and both survive a reload', async ({ page, rules }) => {
-    knownBug('PLT-050', 'the IP rules list answers 500 when it is filtered by ip_address, so the search box of the tab never returns rows')
     const label = `qa-filter-${Date.now().toString(36)}`
     const [denyActive, denyInactive] = [await rules.seed({ description: `${label} a` }), await rules.seed({ description: `${label} b`, status: 'inactive' })]
     await openRules(page, denyActive.ip_address)

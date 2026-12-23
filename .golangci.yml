@@ -486,7 +486,6 @@ linters:
       - {linters: [gocognit], path: '^internal/user/service_user_role\.go$', text: 'of func `(?:\(\*userService\)\.GrantRoleByName|\(\*userService\)\.assignUserRoles|\(\*userService\)\.removeUserRole)` is high'} # ARC-013
       - {linters: [gocognit], path: '^scripts/mutate/main\.go$', text: 'of func `(?:runPackage)` is high'} # ARC-013
       - {linters: [goconst], path: '^internal/auditlog/recorder\.go$', text: '^string `(?:success)` has'} # ARC-020
-      - {linters: [goconst], path: '^internal/authevent/service_event\.go$', text: '^string `(?:csv)` has'} # ARC-020
       - {linters: [goconst], path: '^internal/authn/handler_login\.go$', text: '^string `(?:cookie)` has'} # ARC-020
       - {linters: [goconst], path: '^internal/authn/service_login_mfa\.go$', text: '^string `(?:backup_code|disabled|enforced)` has'} # ARC-020
       - {linters: [goconst], path: '^internal/federation/service_workload_exchange\.go$', text: '^string `(?:sub)` has'} # ARC-020

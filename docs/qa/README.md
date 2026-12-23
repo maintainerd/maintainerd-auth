@@ -197,7 +197,7 @@ Scope: create, edit, status, delete and roles, the listing, and the access rules
 
 ### Console › Setup (`C-SET`)
 
-[Inventory](inventory.md#c1) · specs go in `web/e2e/tests/console/setup/` · status: written and run 2026-12-23. Existing coverage: global-setup.ts runs setup through the API only, so the UI wizard needs its own empty-database project.
+[Inventory](inventory.md#c1) · specs go in `web/e2e/tests/console/setup/` · status: not written yet. Existing coverage: global-setup.ts runs setup through the API only, so the UI wizard needs its own empty-database project.
 
 | Case | Taxonomy | Steps | Expected | Spec | Status |
 |---|---|---|---|---|---|
@@ -218,7 +218,7 @@ Scope: create, edit, status, delete and roles, the listing, and the access rules
 
 ### Console › Tenants (`C-TEN`)
 
-[Inventory](inventory.md#c2) · specs go in `web/e2e/tests/console/tenants/` · status: written and run 2026-12-23. Existing coverage: suspended-tenant.spec.ts (a suspended tenant cannot be signed in to).
+[Inventory](inventory.md#c2) · specs go in `web/e2e/tests/console/tenants/` · status: not written yet. Existing coverage: suspended-tenant.spec.ts (a suspended tenant cannot be signed in to).
 
 | Case | Taxonomy | Steps | Expected | Spec | Status |
 |---|---|---|---|---|---|
@@ -836,7 +836,7 @@ Scope: create, edit, status, delete, the Permissions, Users and Policies tabs (a
 
 ### Console › Identity providers (`C-IDP`)
 
-[Inventory](inventory.md#c9) · specs go in `web/e2e/tests/console/identity-providers/` · status: written and run 2026-12-23.
+[Inventory](inventory.md#c9) · specs go in `web/e2e/tests/console/identity-providers/` · status: not written yet.
 
 | Case | Taxonomy | Steps | Expected | Spec | Status |
 |---|---|---|---|---|---|
@@ -855,7 +855,7 @@ Scope: create, edit, status, delete, the Permissions, Users and Policies tabs (a
 
 ### Console › Registration flows (`C-REG`)
 
-[Inventory](inventory.md#c10) · specs go in `web/e2e/tests/console/registration-flows/` · status: written and run 2026-12-23.
+[Inventory](inventory.md#c10) · specs go in `web/e2e/tests/console/registration-flows/` · status: not written yet.
 
 | Case | Taxonomy | Steps | Expected | Spec | Status |
 |---|---|---|---|---|---|
@@ -874,7 +874,7 @@ Scope: create, edit, status, delete, the Permissions, Users and Policies tabs (a
 
 ### Console › Invites (`C-INV`)
 
-[Inventory](inventory.md#c11) · specs go in `web/e2e/tests/console/invites/` · status: written and run 2026-12-23.
+[Inventory](inventory.md#c11) · specs go in `web/e2e/tests/console/invites/` · status: not written yet.
 
 | Case | Taxonomy | Steps | Expected | Spec | Status |
 |---|---|---|---|---|---|
@@ -894,7 +894,7 @@ Scope: create, edit, status, delete, the Permissions, Users and Policies tabs (a
 
 ### Console › Branding (`C-BRD`)
 
-[Inventory](inventory.md#c12) · specs go in `web/e2e/tests/console/branding/` · status: written and run 2026-12-23.
+[Inventory](inventory.md#c12) · specs go in `web/e2e/tests/console/branding/` · status: not written yet.
 
 | Case | Taxonomy | Steps | Expected | Spec | Status |
 |---|---|---|---|---|---|
@@ -1367,7 +1367,7 @@ Scope: the Sign-in Logs tab (auth events), its details, filters, date ranges (AP
 
 ### Console › Dashboard (`C-DSH`)
 
-[Inventory](inventory.md#c19) · specs go in `web/e2e/tests/console/dashboard/` · status: written and run 2026-12-23.
+[Inventory](inventory.md#c19) · specs go in `web/e2e/tests/console/dashboard/` · status: not written yet.
 
 | Case | Taxonomy | Steps | Expected | Spec | Status |
 |---|---|---|---|---|---|
@@ -1503,7 +1503,7 @@ Scope: The email (SMTP) and SMS provider configure forms, the delivery tabs, and
 
 ### Console › Tenant settings (`C-TNS`)
 
-[Inventory](inventory.md#c22) · specs go in `web/e2e/tests/console/tenant-settings/` · status: written and run 2026-12-23.
+[Inventory](inventory.md#c22) · specs go in `web/e2e/tests/console/tenant-settings/` · status: not written yet.
 
 | Case | Taxonomy | Steps | Expected | Spec | Status |
 |---|---|---|---|---|---|

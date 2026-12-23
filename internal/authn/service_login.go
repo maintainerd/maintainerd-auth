@@ -269,6 +269,9 @@ func (s *loginService) LoginPublic(ctx context.Context, usernameOrEmail, passwor
 			Result:      authevent.AuthEventResultFailure,
 			Description: ptr.Ptr(err.Error()),
 		})
+		if errors.Is(err, security.ErrAccountLocked) {
+			return nil, accountLockedError(lockoutPolicy)
+		}
 		return nil, loginRateLimitError(err, lockoutPolicy)
 	}
 

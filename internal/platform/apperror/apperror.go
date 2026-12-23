@@ -144,6 +144,9 @@ type TooManyRequestsError struct {
 	// the gRPC layer as an errdetails.RetryInfo. Zero means "unspecified" —
 	// omit the hint rather than guess one.
 	RetryAfter time.Duration
+	// Code is an optional stable machine-readable code ("account_locked") a
+	// client routes on; the REST layer emits it in the envelope.
+	Code string
 }
 
 func (e *TooManyRequestsError) Error() string {
@@ -254,6 +257,17 @@ func NewTooManyRequests(reason string) *TooManyRequestsError {
 //	apperror.NewTooManyRequestsAfter("too many login attempts", 15*time.Minute)
 func NewTooManyRequestsAfter(reason string, retryAfter time.Duration) *TooManyRequestsError {
 	return &TooManyRequestsError{Reason: reason, RetryAfter: retryAfter}
+}
+
+// CodeAccountLocked is the code of a sign-in refused because the account is
+// locked out, whichever store noticed it (AUN-025).
+const CodeAccountLocked = "account_locked"
+
+// NewAccountLocked creates a [TooManyRequestsError] for a locked-out sign-in:
+// 429 with Retry-After and code account_locked, so the client can offer the
+// ways around a lockout instead of a generic throttle message.
+func NewAccountLocked(reason string, retryAfter time.Duration) *TooManyRequestsError {
+	return &TooManyRequestsError{Reason: reason, RetryAfter: retryAfter, Code: CodeAccountLocked}
 }
 
 // NewInternal creates an [InternalError] that wraps an underlying error with context.

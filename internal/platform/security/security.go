@@ -329,6 +329,20 @@ func InitRateLimiter(rdb *redis.Client) {
 	rateLimiterClient = rdb
 }
 
+// ErrAccountLocked marks (errors.Is) a failure that is a lockout rather than a
+// throttle or an outage, so the sign-in answers it as a lockout (AUN-025).
+var ErrAccountLocked = errors.New("account locked")
+
+// lockedError is a lockout message that matches ErrAccountLocked.
+type lockedError struct{ msg string }
+
+func (e *lockedError) Error() string        { return e.msg }
+func (e *lockedError) Is(target error) bool { return target == ErrAccountLocked }
+
+func accountLockedf(format string, args ...any) error {
+	return &lockedError{msg: fmt.Sprintf(format, args...)}
+}
+
 // ErrRateLimiterUnavailable is returned on a credential path when the lockout
 // store is configured but cannot be reached, so the caller must refuse the
 // attempt rather than proceed unmetered.
@@ -409,7 +423,7 @@ func CheckRateLimit(identifier string) error {
 		// Parse remaining TTL for a useful error message
 		ttl, _ := rateLimiterClient.TTL(ctx, rateLimitLockKey(identifier)).Result()
 		span.SetStatus(codes.Error, "account locked")
-		return fmt.Errorf("account is locked for %v due to too many failed login attempts", ttl.Round(time.Minute))
+		return accountLockedf("account is locked for %v due to too many failed login attempts", ttl.Round(time.Minute))
 	}
 
 	// Count check. redis.Nil here means no attempts yet; any other error means
@@ -436,7 +450,7 @@ func CheckRateLimit(identifier string) error {
 		})
 
 		span.SetStatus(codes.Error, "account locked")
-		return fmt.Errorf("account locked for %v due to too many failed login attempts", AccountLockoutTime)
+		return accountLockedf("account locked for %v due to too many failed login attempts", AccountLockoutTime)
 	}
 
 	span.SetStatus(codes.Ok, "")
@@ -510,9 +524,9 @@ func checkRateLimitWithThresholds(identifier string, maxAttempts int, lockoutDur
 		ttl, _ := rateLimiterClient.TTL(ctx, rateLimitLockKey(identifier)).Result()
 		span.SetStatus(codes.Error, "account locked")
 		if ttl <= 0 {
-			return fmt.Errorf("account is locked due to too many failed login attempts")
+			return accountLockedf("account is locked due to too many failed login attempts")
 		}
-		return fmt.Errorf("account is locked for %v due to too many failed login attempts", ttl.Round(time.Minute))
+		return accountLockedf("account is locked for %v due to too many failed login attempts", ttl.Round(time.Minute))
 	}
 
 	// redis.Nil means no failures recorded yet; anything else means the counter
@@ -544,9 +558,9 @@ func checkRateLimitWithThresholds(identifier string, maxAttempts int, lockoutDur
 		})
 		span.SetStatus(codes.Error, "account locked")
 		if effectiveDuration <= 0 {
-			return fmt.Errorf("account locked due to too many failed login attempts")
+			return accountLockedf("account locked due to too many failed login attempts")
 		}
-		return fmt.Errorf("account locked for %v due to too many failed login attempts", effectiveDuration)
+		return accountLockedf("account locked for %v due to too many failed login attempts", effectiveDuration)
 	}
 	span.SetStatus(codes.Ok, "")
 	return nil

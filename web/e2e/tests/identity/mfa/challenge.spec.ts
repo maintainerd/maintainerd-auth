@@ -80,6 +80,7 @@ test.describe('sign-in challenge', () => {
     await page.getByRole('button', { name: 'Confirm revoke' }).click()
     await expect(toast(page, 'Device trust revoked')).toBeVisible()
     await page.getByRole('button', { name: 'Sign out' }).click()
+    await expect(page).toHaveURL(new RegExp(`^${IDENTITY}/(login|$)`))
     await page.goto(`${IDENTITY}/login`)
     await submitPassword(page, user)
     await expect(page.getByRole('textbox', { name: 'Authenticator app code' })).toBeVisible()

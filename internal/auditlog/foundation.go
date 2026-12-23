@@ -19,6 +19,12 @@ const (
 	SortOrderDesc = pagination.SortOrderDesc
 )
 
+// Outcome values recorded on an audit row.
+const (
+	outcomeSuccess = "success"
+	outcomeFailure = "failure"
+)
+
 // tracer names this package's spans after the package (R13), so a trace
 // shows which domain a span came from.
 var tracer = otel.Tracer("github.com/maintainerd/maintainerd-auth/internal/auditlog")

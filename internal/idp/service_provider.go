@@ -300,7 +300,7 @@ func (s *identityProviderService) Create(ctx context.Context, in IdentityProvide
 	// config is JSONB NOT NULL; a nil/empty datatypes.JSON serializes to SQL NULL
 	// on write and violates the constraint, so normalize an omitted config to '{}'.
 	// A JSON null is "omitted" too (chk_identity_providers_config_object, DAT-016).
-	if len(in.Config) == 0 || string(in.Config) == "null" {
+	if len(in.Config) == 0 || string(in.Config) == jsonNull {
 		in.Config = datatypes.JSON([]byte("{}"))
 	}
 
@@ -436,7 +436,7 @@ func (s *identityProviderService) Update(ctx context.Context, in IdentityProvide
 	// config is JSONB NOT NULL; a nil/empty datatypes.JSON serializes to SQL NULL
 	// on write and violates the constraint, so normalize an omitted config to '{}'.
 	// A JSON null is "omitted" too (chk_identity_providers_config_object, DAT-016).
-	if len(in.Config) == 0 || string(in.Config) == "null" {
+	if len(in.Config) == 0 || string(in.Config) == jsonNull {
 		in.Config = datatypes.JSON([]byte("{}"))
 	}
 

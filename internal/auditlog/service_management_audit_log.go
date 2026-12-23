@@ -54,7 +54,7 @@ func (l *managementAuditLogger) Log(ctx context.Context, entry LogEntry) error {
 	defer span.End()
 
 	if entry.Outcome == "" {
-		entry.Outcome = "success"
+		entry.Outcome = outcomeSuccess
 	}
 
 	record := &ManagementAuditLog{

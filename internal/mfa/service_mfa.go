@@ -349,14 +349,14 @@ func (s *mfaService) IsMethodAllowed(ctx context.Context, userID int64, method s
 }
 
 func defaultMFAPolicy() *MFAPolicyDTO {
-	return &MFAPolicyDTO{Required: false, AllowedMethods: []string{"totp", "webauthn", "backup_code"}}
+	return &MFAPolicyDTO{Required: false, AllowedMethods: []string{"totp", "webauthn", mfaMethodBackupCode}}
 }
 
 func normalizeMFAPolicyMethods(methods []string) []string {
 	normalized := make([]string, 0, len(methods))
 	for _, method := range methods {
 		if method == "recovery_code" {
-			method = "backup_code"
+			method = mfaMethodBackupCode
 		}
 		normalized = append(normalized, method)
 	}
@@ -514,7 +514,7 @@ func (s *mfaService) verifyFactor(ctx context.Context, userID int64, method, cod
 		}
 		return []string{"pwd", "otp"}, nil
 
-	case "backup_code":
+	case mfaMethodBackupCode:
 		backupRateLimitKey := security.RateLimitKey(fmt.Sprintf("backup_code:%d", userID), "verify")
 		if err := checkMFARateLimit(backupRateLimitKey); err != nil {
 			return nil, apperror.NewUnauthorized("too many attempts; try again later")
@@ -703,8 +703,8 @@ func (s *mfaService) EnrolledMFAMethods(ctx context.Context, userID int64) ([]st
 	if s.isEmailOTPEnabled(ctx, userID) && methodAllowed(policy, "email_otp") {
 		methods = append(methods, "email_otp")
 	}
-	if count, _ := s.GetBackupCodesCount(ctx, userID); count > 0 && methodAllowed(policy, "backup_code") {
-		methods = append(methods, "backup_code")
+	if count, _ := s.GetBackupCodesCount(ctx, userID); count > 0 && methodAllowed(policy, mfaMethodBackupCode) {
+		methods = append(methods, mfaMethodBackupCode)
 	}
 	return methods, nil
 }
@@ -748,7 +748,7 @@ func filterMethodsByPolicy(methods []string, policy *secpolicy.MFAPolicy) []stri
 
 func preferMethodFirst(methods []string, preferred string) []string {
 	if preferred == "recovery_code" {
-		preferred = "backup_code"
+		preferred = mfaMethodBackupCode
 	}
 	if preferred == "" || len(methods) < 2 {
 		return methods

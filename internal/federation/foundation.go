@@ -25,6 +25,10 @@ const (
 	SortOrderDesc = pagination.SortOrderDesc
 )
 
+// claimSub is the registered "sub" claim name: the default subject claim of a
+// workload identity and the key of the subject inside an "act" claim.
+const claimSub = "sub"
+
 // tracer names this package's spans after the package (R13), so a trace
 // shows which domain a span came from.
 var tracer = otel.Tracer("github.com/maintainerd/maintainerd-auth/internal/federation")

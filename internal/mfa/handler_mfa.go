@@ -519,7 +519,7 @@ func buildStepUpMethods(status *MFAStatusResponseDTO) []string {
 		methods = append(methods, "webauthn")
 	}
 	if status.BackupCodesCount > 0 {
-		methods = append(methods, "backup_code")
+		methods = append(methods, mfaMethodBackupCode)
 	}
 	if status.IsSMSEnabled {
 		methods = append(methods, "sms")

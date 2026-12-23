@@ -229,7 +229,7 @@ func validateExternalProviderConfig(provider string, requireEndpoints bool) vali
 		if err != nil {
 			return validation.NewError("validation_oidc_config", "config must be valid JSON")
 		}
-		if len(raw) == 0 || string(raw) == "null" {
+		if len(raw) == 0 || string(raw) == jsonNull {
 			if requireEndpoints {
 				return validation.NewError("validation_oidc_config",
 					"config.authorization_endpoint, config.token_endpoint and config.userinfo_endpoint are required for active github/facebook/twitter providers")
@@ -370,7 +370,7 @@ func validateSAMLConfig(active bool) validation.RuleFunc {
 		if err != nil {
 			return validation.NewError("validation_saml_config", "config must be valid JSON")
 		}
-		if len(raw) == 0 || string(raw) == "null" {
+		if len(raw) == 0 || string(raw) == jsonNull {
 			if active {
 				return validation.NewError("validation_saml_config", "config is required for active SAML providers")
 			}

@@ -160,7 +160,7 @@ func (s *mfaService) FinishTOTPEnrollment(ctx context.Context, userID int64, cod
 
 	// Generate a fresh set of backup codes using the tenant's policy.
 	codeCount := mfaBackupCodeCount
-	if !methodAllowed(mfaPolicy, "backup_code") {
+	if !methodAllowed(mfaPolicy, mfaMethodBackupCode) {
 		codeCount = 0
 	} else if mfaPolicy != nil && mfaPolicy.RecoveryCodesCount > 0 {
 		codeCount = mfaPolicy.RecoveryCodesCount

@@ -40,9 +40,9 @@ func Backstop(logger ManagementAuditLogger) func(http.Handler) http.Handler {
 			if rc := chi.RouteContext(r.Context()); rc != nil && rc.RoutePattern() != "" {
 				route = rc.RoutePattern()
 			}
-			outcome := "success"
+			outcome := outcomeSuccess
 			if sw.status >= http.StatusBadRequest {
-				outcome = "failure"
+				outcome = outcomeFailure
 			}
 			userID := auth.User.UserID
 			tenantID := auth.Tenant.TenantID

@@ -19,6 +19,10 @@ const (
 	SortOrderDesc = pagination.SortOrderDesc
 )
 
+// jsonNull is the JSON encoding of a null config: a request that sends it is
+// treated as having no config at all.
+const jsonNull = "null"
+
 // tracer names this package's spans after the package (R13), so a trace
 // shows which domain a span came from.
 var tracer = otel.Tracer("github.com/maintainerd/maintainerd-auth/internal/idp")

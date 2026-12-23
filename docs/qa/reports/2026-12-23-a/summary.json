@@ -1,0 +1,1984 @@
+{
+  "generatedAt": "2026-12-23T05:28:30.043Z",
+  "status": "passed",
+  "totals": {
+    "cases": 211,
+    "pass": 185,
+    "known-bug": 26
+  },
+  "areas": {
+    "console/dashboard": {
+      "cases": 20,
+      "pass": 18,
+      "known-bug": 2
+    },
+    "console/setup": {
+      "cases": 47,
+      "pass": 45,
+      "known-bug": 2
+    },
+    "console/tenant-settings": {
+      "cases": 45,
+      "pass": 38,
+      "known-bug": 7
+    },
+    "console/tenants": {
+      "cases": 99,
+      "pass": 84,
+      "known-bug": 15
+    }
+  },
+  "cases": [
+    {
+      "area": "console/dashboard",
+      "id": "C-DSH-01",
+      "title": "dashboard › C-DSH-01 the four tiles print what GET /dashboard/summary answered, and every section is there",
+      "file": "console/dashboard/dashboard.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5943,
+      "tickets": []
+    },
+    {
+      "area": "console/dashboard",
+      "id": "C-DSH-02",
+      "title": "dashboard › C-DSH-02 the summary counts the seeded users and clients (the stack has at least the QA operators and the console clients)",
+      "file": "console/dashboard/dashboard.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5959,
+      "tickets": []
+    },
+    {
+      "area": "console/dashboard",
+      "id": "C-DSH-03",
+      "title": "dashboard › C-DSH-03 big numbers are grouped, and the lockout count reads right for 0, 1 and many (plural catalog copy)",
+      "file": "console/dashboard/dashboard.spec.ts",
+      "outcome": "pass",
+      "durationMs": 9009,
+      "tickets": []
+    },
+    {
+      "area": "console/dashboard",
+      "id": "C-DSH-04",
+      "title": "dashboard › C-DSH-04 Recent Activity lists the latest five events as the API returned them; View all opens /monitoring?tab=logs",
+      "file": "console/dashboard/dashboard.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5534,
+      "tickets": []
+    },
+    {
+      "area": "console/dashboard",
+      "id": "C-DSH-05",
+      "title": "dashboard › C-DSH-05 an admin with two-factor enrolled sees the quiet confirmation, not the prompt",
+      "file": "console/dashboard/dashboard.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5478,
+      "tickets": []
+    },
+    {
+      "area": "console/dashboard",
+      "id": "C-DSH-06",
+      "title": "dashboard › C-DSH-06 every shortcut goes where it says; Back returns to the dashboard",
+      "file": "console/dashboard/dashboard.spec.ts",
+      "outcome": "pass",
+      "durationMs": 9328,
+      "tickets": []
+    },
+    {
+      "area": "console/dashboard",
+      "id": "C-DSH-07",
+      "title": "dashboard › C-DSH-07 View Documentation does something: it opens the documentation",
+      "file": "console/dashboard/dashboard.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 7083,
+      "tickets": [
+        "UIX-255: the dashboard's View Documentation button has no handler and does nothing"
+      ]
+    },
+    {
+      "area": "console/dashboard",
+      "id": "C-DSH-08",
+      "title": "dashboard › C-DSH-08 the page reloads without a prompt and keeps its state; the cards load again",
+      "file": "console/dashboard/dashboard.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5835,
+      "tickets": []
+    },
+    {
+      "area": "console/dashboard",
+      "id": "C-DSH-20",
+      "title": "read failures (the page has no writes: its server-error cases are its reads) › C-DSH-20 GET /dashboard/summary answers 500 (stubbed): the four tiles read Unavailable, nothing spins forever, the rest of the page works",
+      "file": "console/dashboard/dashboard.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7090,
+      "tickets": []
+    },
+    {
+      "area": "console/dashboard",
+      "id": "C-DSH-21",
+      "title": "read failures (the page has no writes: its server-error cases are its reads) › C-DSH-21 the lockout count failing leaves the tile and its plain detail; the events feed failing says so",
+      "file": "console/dashboard/dashboard.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6517,
+      "tickets": []
+    },
+    {
+      "area": "console/dashboard",
+      "id": "C-DSH-22",
+      "title": "read failures (the page has no writes: its server-error cases are its reads) › C-DSH-22 the MFA status failing hides the banner instead of guessing; the page still loads",
+      "file": "console/dashboard/dashboard.spec.ts",
+      "outcome": "pass",
+      "durationMs": 4567,
+      "tickets": []
+    },
+    {
+      "area": "console/dashboard",
+      "id": "C-DSH-23",
+      "title": "read failures (the page has no writes: its server-error cases are its reads) › C-DSH-23 an empty feed shows its empty state",
+      "file": "console/dashboard/dashboard.spec.ts",
+      "outcome": "pass",
+      "durationMs": 4963,
+      "tickets": []
+    },
+    {
+      "area": "console/dashboard",
+      "id": "C-DSH-30",
+      "title": "an admin without two-factor › C-DSH-30 the prompt is shown; Set up MFA opens the identity app's account area in a new tab and leaves the console where it is",
+      "file": "console/dashboard/dashboard.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5086,
+      "tickets": []
+    },
+    {
+      "area": "console/dashboard",
+      "id": "C-DSH-40",
+      "title": "permission denied for a lesser role › C-DSH-40 without tenant:read the summary is refused (403 from the browser) and the tiles say Unavailable",
+      "file": "console/dashboard/dashboard.spec.ts",
+      "outcome": "pass",
+      "durationMs": 4357,
+      "tickets": []
+    },
+    {
+      "area": "console/dashboard",
+      "id": "C-DSH-41",
+      "title": "permission denied for a lesser role › C-DSH-41 without auth_event:read the lockout count is never requested and no lockout detail is shown",
+      "file": "console/dashboard/dashboard.spec.ts",
+      "outcome": "pass",
+      "durationMs": 4504,
+      "tickets": []
+    },
+    {
+      "area": "console/dashboard",
+      "id": "C-DSH-42",
+      "title": "permission denied for a lesser role › C-DSH-42 a role without the dashboard's read permissions is not shown error states for cards it was never meant to see",
+      "file": "console/dashboard/dashboard.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 9451,
+      "tickets": [
+        "UIX-258: the dashboard shows Unavailable tiles and \"Failed to load recent activity\" to a role without tenant:read and auth_event:read instead of hiding those cards"
+      ]
+    },
+    {
+      "area": "console/dashboard",
+      "id": "C-DSH-43",
+      "title": "permission denied for a lesser role › C-DSH-43 the events feed is refused (403) to a role without auth_event:read",
+      "file": "console/dashboard/dashboard.spec.ts",
+      "outcome": "pass",
+      "durationMs": 3256,
+      "tickets": []
+    },
+    {
+      "area": "console/dashboard",
+      "id": "C-DSH-50",
+      "title": "cross-tenant isolation › C-DSH-50 the summary has no tenant selector: another tenant's dashboard is not addressable (404), and the page never asks for one",
+      "file": "console/dashboard/dashboard.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5783,
+      "tickets": []
+    },
+    {
+      "area": "console/dashboard",
+      "id": "C-DSH-60",
+      "title": "keyboard and accessibility › C-DSH-60 keyboard only: Tab reaches the shortcuts in order and Enter follows one",
+      "file": "console/dashboard/dashboard.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5242,
+      "tickets": []
+    },
+    {
+      "area": "console/dashboard",
+      "id": "C-DSH-61",
+      "title": "keyboard and accessibility › C-DSH-61 axe scan and raw-key check: the loaded dashboard",
+      "file": "console/dashboard/dashboard.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5988,
+      "tickets": []
+    },
+    {
+      "area": "console/setup",
+      "id": "C-SET-01",
+      "title": "tenant step › C-SET-01 happy path: the token, name and display name are sent as entered (token in X-Setup-Token); the wizard moves on to the admin step",
+      "file": "console/setup/wizard.spec.ts",
+      "outcome": "pass",
+      "durationMs": 1160,
+      "tickets": []
+    },
+    {
+      "area": "console/setup",
+      "id": "C-SET-02",
+      "title": "tenant step › C-SET-02 required fields empty: one message per field, aria-invalid, no request",
+      "file": "console/setup/wizard.spec.ts",
+      "outcome": "pass",
+      "durationMs": 1099,
+      "tickets": []
+    },
+    {
+      "area": "console/setup",
+      "id": "C-SET-03",
+      "title": "tenant step › C-SET-03 a whitespace-only setup token counts as empty; the tenant name pattern refuses capitals, underscores and spaces",
+      "file": "console/setup/wizard.spec.ts",
+      "outcome": "pass",
+      "durationMs": 1142,
+      "tickets": []
+    },
+    {
+      "area": "console/setup",
+      "id": "C-SET-04",
+      "title": "tenant step › C-SET-04 the tenant name's own limits: 1 character refused, 2 to 100 accepted by the form",
+      "file": "console/setup/wizard.spec.ts",
+      "outcome": "pass",
+      "durationMs": 1159,
+      "tickets": []
+    },
+    {
+      "area": "console/setup",
+      "id": "C-SET-05",
+      "title": "tenant step › C-SET-05 the form refuses what the server refuses: a tenant name under 3 characters, with a leading or trailing hyphen, over 63 characters or reserved",
+      "file": "console/setup/wizard.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 6052,
+      "tickets": [
+        "UIX-260: the setup forms' rules differ from the server's: the tenant name (2/100, hyphens, reserved), the admin email (255 vs 100) and password (128 vs 100) limits"
+      ]
+    },
+    {
+      "area": "console/setup",
+      "id": "C-SET-06",
+      "title": "tenant step › C-SET-06 double click on Create tenant: exactly one POST",
+      "file": "console/setup/wizard.spec.ts",
+      "outcome": "pass",
+      "durationMs": 1170,
+      "tickets": []
+    },
+    {
+      "area": "console/setup",
+      "id": "C-SET-07",
+      "title": "tenant step › C-SET-07 a 500 on create_tenant (stubbed): error toast, the fields keep their values, the button is usable again, no success toast",
+      "file": "console/setup/wizard.spec.ts",
+      "outcome": "pass",
+      "durationMs": 1113,
+      "tickets": []
+    },
+    {
+      "area": "console/setup",
+      "id": "C-SET-08",
+      "title": "tenant step › C-SET-08 a real 4xx from the server: a wrong setup token is refused 401 and its message is shown; the form stays",
+      "file": "console/setup/wizard.spec.ts",
+      "outcome": "pass",
+      "durationMs": 1097,
+      "tickets": []
+    },
+    {
+      "area": "console/setup",
+      "id": "C-SET-09",
+      "title": "tenant step › C-SET-09 a status that says the tenant exists sends the visitor on to the sign-in page; an instance with no setup token asks for none",
+      "file": "console/setup/wizard.spec.ts",
+      "outcome": "pass",
+      "durationMs": 1868,
+      "tickets": []
+    },
+    {
+      "area": "console/setup",
+      "id": "C-SET-10",
+      "title": "tenant step › C-SET-10 the status failing shows \"Setup status unavailable\" with Try again (never a blank page); Try again loads the form",
+      "file": "console/setup/wizard.spec.ts",
+      "outcome": "pass",
+      "durationMs": 1361,
+      "tickets": []
+    },
+    {
+      "area": "console/setup",
+      "id": "C-SET-11",
+      "title": "tenant step › C-SET-11 reload on the half-filled form starts it over with nothing sent; the token typed on this step is not kept in the URL",
+      "file": "console/setup/wizard.spec.ts",
+      "outcome": "pass",
+      "durationMs": 1977,
+      "tickets": []
+    },
+    {
+      "area": "console/setup",
+      "id": "C-SET-12",
+      "title": "tenant step › C-SET-12 keyboard only: Tab through the token, name and display name; Enter submits",
+      "file": "console/setup/wizard.spec.ts",
+      "outcome": "pass",
+      "durationMs": 1266,
+      "tickets": []
+    },
+    {
+      "area": "console/setup",
+      "id": "C-SET-13",
+      "title": "tenant step › C-SET-13 axe scan and raw-key check: the empty form and with every error shown",
+      "file": "console/setup/wizard.spec.ts",
+      "outcome": "pass",
+      "durationMs": 1826,
+      "tickets": []
+    },
+    {
+      "area": "console/setup",
+      "id": "C-SET-20",
+      "title": "admin step › C-SET-20 happy path: create_admin then complete are sent, in that order, and the wizard reloads to the sign-in page",
+      "file": "console/setup/wizard.spec.ts",
+      "outcome": "pass",
+      "durationMs": 1183,
+      "tickets": []
+    },
+    {
+      "area": "console/setup",
+      "id": "C-SET-21",
+      "title": "admin step › C-SET-21 the admin's username, as the console derives it, is one the server accepts",
+      "file": "console/setup/wizard.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 1180,
+      "tickets": [
+        "UIX-259: the first-run wizard sends the email as the username; the server refuses \"@\" and the admin step can never succeed"
+      ]
+    },
+    {
+      "area": "console/setup",
+      "id": "C-SET-22",
+      "title": "admin step › C-SET-22 required fields empty: one message per field, aria-invalid, no request",
+      "file": "console/setup/wizard.spec.ts",
+      "outcome": "pass",
+      "durationMs": 1142,
+      "tickets": []
+    },
+    {
+      "area": "console/setup",
+      "id": "C-SET-23",
+      "title": "admin step › C-SET-23 formats: a malformed email, a password without upper/lower/digit/symbol, mismatched confirmation; no request",
+      "file": "console/setup/wizard.spec.ts",
+      "outcome": "pass",
+      "durationMs": 1151,
+      "tickets": []
+    },
+    {
+      "area": "console/setup",
+      "id": "C-SET-24",
+      "title": "admin step › C-SET-24 the form's own limits: password 7 refused, 8 accepted (with the allowed symbols), 128 accepted, 129 refused; email 255 accepted, 256 refused",
+      "file": "console/setup/wizard.spec.ts",
+      "outcome": "pass",
+      "durationMs": 1156,
+      "tickets": []
+    },
+    {
+      "area": "console/setup",
+      "id": "C-SET-25",
+      "title": "admin step › C-SET-25 the token field is shown only when the instance asks for one; typed on the tenant step it is reused here",
+      "file": "console/setup/wizard.spec.ts",
+      "outcome": "pass",
+      "durationMs": 1004,
+      "tickets": []
+    },
+    {
+      "area": "console/setup",
+      "id": "C-SET-26",
+      "title": "admin step › C-SET-26 double click on Complete setup: exactly one create_admin and one complete",
+      "file": "console/setup/wizard.spec.ts",
+      "outcome": "pass",
+      "durationMs": 1184,
+      "tickets": []
+    },
+    {
+      "area": "console/setup",
+      "id": "C-SET-27",
+      "title": "admin step › C-SET-27 a 500 on create_admin (stubbed): error toast, no complete sent, the values stay, the button is usable again",
+      "file": "console/setup/wizard.spec.ts",
+      "outcome": "pass",
+      "durationMs": 1126,
+      "tickets": []
+    },
+    {
+      "area": "console/setup",
+      "id": "C-SET-28",
+      "title": "admin step › C-SET-28 a real 4xx from the server: the admin step is refused (\"Validation failed\") and its message is shown; nothing is created",
+      "file": "console/setup/wizard.spec.ts",
+      "outcome": "pass",
+      "durationMs": 1149,
+      "tickets": []
+    },
+    {
+      "area": "console/setup",
+      "id": "C-SET-29",
+      "title": "admin step › C-SET-29 keyboard only: Tab to Complete setup and Enter; the axe scan and the raw-key check of the empty and the error states",
+      "file": "console/setup/wizard.spec.ts",
+      "outcome": "pass",
+      "durationMs": 1795,
+      "tickets": []
+    },
+    {
+      "area": "console/setup",
+      "id": "C-SET-30",
+      "title": "admin step › C-SET-30 a status that says the admin exists, or that no tenant exists yet, sends the visitor away from the admin step",
+      "file": "console/setup/wizard.spec.ts",
+      "outcome": "pass",
+      "durationMs": 1928,
+      "tickets": []
+    },
+    {
+      "area": "console/setup",
+      "id": "C-SET-40",
+      "title": "after setup › C-SET-40 a valid request to every setup write is refused 409 \"setup is complete and locked\" and creates nothing",
+      "file": "console/setup/server.spec.ts",
+      "outcome": "pass",
+      "durationMs": 43,
+      "tickets": []
+    },
+    {
+      "area": "console/setup",
+      "id": "C-SET-41",
+      "title": "after setup › C-SET-41 a missing or wrong setup token is refused 401 on every setup write, before any other check",
+      "file": "console/setup/server.spec.ts",
+      "outcome": "pass",
+      "durationMs": 147,
+      "tickets": []
+    },
+    {
+      "area": "console/setup",
+      "id": "C-SET-42",
+      "title": "after setup › C-SET-42 the status is public and tells a visitor only where setup stands; it never repeats the token",
+      "file": "console/setup/server.spec.ts",
+      "outcome": "pass",
+      "durationMs": 11,
+      "tickets": []
+    },
+    {
+      "area": "console/setup",
+      "id": "C-SET-43",
+      "title": "after setup › C-SET-43 the wizard's pages in the browser: a set-up instance sends the visitor to the sign-in page and shows no form",
+      "file": "console/setup/server.spec.ts",
+      "outcome": "pass",
+      "durationMs": 1957,
+      "tickets": []
+    },
+    {
+      "area": "console/setup",
+      "id": "C-SET-44",
+      "title": "the server's rules for the setup requests (crafted) › C-SET-44 create_tenant: names under 3 or over 63 characters, capitals, underscores, hyphen edges, spaces, unicode and reserved names are refused 400",
+      "file": "console/setup/server.spec.ts",
+      "outcome": "pass",
+      "durationMs": 104,
+      "tickets": []
+    },
+    {
+      "area": "console/setup",
+      "id": "C-SET-45",
+      "title": "the server's rules for the setup requests (crafted) › C-SET-45 create_tenant: display names of 1 and 101 characters and a description over 200 are refused 400",
+      "file": "console/setup/server.spec.ts",
+      "outcome": "pass",
+      "durationMs": 34,
+      "tickets": []
+    },
+    {
+      "area": "console/setup",
+      "id": "C-SET-46",
+      "title": "the server's rules for the setup requests (crafted) › C-SET-46 create_tenant: values on the allowed side of every limit pass validation and meet the lock (409, not 400)",
+      "file": "console/setup/server.spec.ts",
+      "outcome": "pass",
+      "durationMs": 31,
+      "tickets": []
+    },
+    {
+      "area": "console/setup",
+      "id": "C-SET-47",
+      "title": "the server's rules for the setup requests (crafted) › C-SET-47 create_admin: a username with \"@\", under 3 or over 50 characters, or with spaces, a malformed or over-long email, and weak or over-long passwords are refused 400",
+      "file": "console/setup/server.spec.ts",
+      "outcome": "pass",
+      "durationMs": 74,
+      "tickets": []
+    },
+    {
+      "area": "console/setup",
+      "id": "C-SET-48",
+      "title": "the server's rules for the setup requests (crafted) › C-SET-48 create_admin: values on the allowed side of every limit pass validation and meet the lock (409, not 400)",
+      "file": "console/setup/server.spec.ts",
+      "outcome": "pass",
+      "durationMs": 27,
+      "tickets": []
+    },
+    {
+      "area": "console/setup",
+      "id": "C-SET-49",
+      "title": "the server's rules for the setup requests (crafted) › C-SET-49 register-control-service: a missing name or display name is refused 400",
+      "file": "console/setup/server.spec.ts",
+      "outcome": "pass",
+      "durationMs": 21,
+      "tickets": []
+    },
+    {
+      "area": "console/setup",
+      "id": "C-SET-50",
+      "title": "the server's rules for the setup requests (crafted) › C-SET-50 setup writes are POST-only JSON: other methods and a non-JSON body are refused, nothing changes",
+      "file": "console/setup/server.spec.ts",
+      "outcome": "pass",
+      "durationMs": 33,
+      "tickets": []
+    },
+    {
+      "area": "console/setup",
+      "id": "C-SET-60",
+      "title": "signed out › C-SET-60 the sign-in page names the console and its one action; Sign in starts an authorization-code request with PKCE and a state",
+      "file": "console/setup/shell.spec.ts",
+      "outcome": "pass",
+      "durationMs": 1454,
+      "tickets": []
+    },
+    {
+      "area": "console/setup",
+      "id": "C-SET-61",
+      "title": "signed out › C-SET-61 \"/\" and \"/login\" are the same page and never redirect on their own",
+      "file": "console/setup/shell.spec.ts",
+      "outcome": "pass",
+      "durationMs": 308,
+      "tickets": []
+    },
+    {
+      "area": "console/setup",
+      "id": "C-SET-62",
+      "title": "signed out › C-SET-62 the callback shows a short message for each authorization error; the server's description is plain text, never HTML",
+      "file": "console/setup/shell.spec.ts",
+      "outcome": "pass",
+      "durationMs": 1431,
+      "tickets": []
+    },
+    {
+      "area": "console/setup",
+      "id": "C-SET-63",
+      "title": "signed out › C-SET-63 a callback with a code but an unknown state, and one with nothing, say the link expired or sign-in did not complete; Try again restarts sign-in",
+      "file": "console/setup/shell.spec.ts",
+      "outcome": "pass",
+      "durationMs": 1342,
+      "tickets": []
+    },
+    {
+      "area": "console/setup",
+      "id": "C-SET-64",
+      "title": "signed out › C-SET-64 /logout with no sign-out failure recorded goes to the sign-in page; with one recorded it says so and offers Try again and Continue to sign in",
+      "file": "console/setup/shell.spec.ts",
+      "outcome": "pass",
+      "durationMs": 2303,
+      "tickets": []
+    },
+    {
+      "area": "console/setup",
+      "id": "C-SET-65",
+      "title": "signed out › C-SET-65 /no-access and /service-unavailable are static dead ends with an action: Sign in, and Try again",
+      "file": "console/setup/shell.spec.ts",
+      "outcome": "pass",
+      "durationMs": 1678,
+      "tickets": []
+    },
+    {
+      "area": "console/setup",
+      "id": "C-SET-66",
+      "title": "signed out › C-SET-66 an address behind the sign-in with no session sends the visitor to the hosted sign-in, never to a blank page",
+      "file": "console/setup/shell.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6057,
+      "tickets": []
+    },
+    {
+      "area": "console/setup",
+      "id": "C-SET-67",
+      "title": "signed out › C-SET-67 the bootstrap failing (GET /tenant answers 500, stubbed) shows \"Service unavailable\", not a blank page; Try again recovers",
+      "file": "console/setup/shell.spec.ts",
+      "outcome": "pass",
+      "durationMs": 441,
+      "tickets": []
+    },
+    {
+      "area": "console/setup",
+      "id": "C-SET-68",
+      "title": "signed out › C-SET-68 keyboard only: Tab reaches Sign in and Enter starts the sign-in",
+      "file": "console/setup/shell.spec.ts",
+      "outcome": "pass",
+      "durationMs": 1088,
+      "tickets": []
+    },
+    {
+      "area": "console/setup",
+      "id": "C-SET-70",
+      "title": "signed in › C-SET-70 an unknown address shows \"Page not found\" inside the console shell; Back to dashboard returns",
+      "file": "console/setup/shell.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6331,
+      "tickets": []
+    },
+    {
+      "area": "console/setup",
+      "id": "C-SET-71",
+      "title": "signed in › C-SET-71 /no-access for a signed-in user offers Back to your dashboard",
+      "file": "console/setup/shell.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5670,
+      "tickets": []
+    },
+    {
+      "area": "console/setup",
+      "id": "C-SET-72",
+      "title": "signed in › C-SET-72 the wizard's pages for a signed-in admin do not show a form either",
+      "file": "console/setup/shell.spec.ts",
+      "outcome": "pass",
+      "durationMs": 4783,
+      "tickets": []
+    },
+    {
+      "area": "console/tenant-settings",
+      "id": "C-TNS-01",
+      "title": "saving the panels › C-TNS-01 rate limits: requests, window and per-IP saved; the API returns exactly what was entered",
+      "file": "console/tenant-settings/panels.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6270,
+      "tickets": []
+    },
+    {
+      "area": "console/tenant-settings",
+      "id": "C-TNS-02",
+      "title": "saving the panels › C-TNS-02 rate limits: the Enabled switch is sent as entered (the request is stubbed so rate limiting never turns on for the stack)",
+      "file": "console/tenant-settings/panels.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6257,
+      "tickets": []
+    },
+    {
+      "area": "console/tenant-settings",
+      "id": "C-TNS-03",
+      "title": "saving the panels › C-TNS-03 audit: retention, log level and PII masking saved; the API returns exactly what was entered",
+      "file": "console/tenant-settings/panels.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7719,
+      "tickets": []
+    },
+    {
+      "area": "console/tenant-settings",
+      "id": "C-TNS-04",
+      "title": "saving the panels › C-TNS-04 maintenance: message and schedule saved (maintenance stays off); the datetimes round-trip through a reload",
+      "file": "console/tenant-settings/panels.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5834,
+      "tickets": []
+    },
+    {
+      "area": "console/tenant-settings",
+      "id": "C-TNS-05",
+      "title": "saving the panels › C-TNS-05 maintenance: clearing the schedule saves null for both",
+      "file": "console/tenant-settings/panels.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6041,
+      "tickets": []
+    },
+    {
+      "area": "console/tenant-settings",
+      "id": "C-TNS-06",
+      "title": "saving the panels › C-TNS-06 maintenance: the Enabled switch is sent as entered (stubbed, so the tenant is never put into maintenance)",
+      "file": "console/tenant-settings/panels.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5715,
+      "tickets": []
+    },
+    {
+      "area": "console/tenant-settings",
+      "id": "C-TNS-10",
+      "title": "required fields, formats and boundaries › C-TNS-10 maintenance: an empty message is refused with \"Message is required\"; no request",
+      "file": "console/tenant-settings/panels.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6150,
+      "tickets": []
+    },
+    {
+      "area": "console/tenant-settings",
+      "id": "C-TNS-11",
+      "title": "required fields, formats and boundaries › C-TNS-11 maintenance: a scheduled end that is not after the start is refused; no request",
+      "file": "console/tenant-settings/panels.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6112,
+      "tickets": []
+    },
+    {
+      "area": "console/tenant-settings",
+      "id": "C-TNS-12",
+      "title": "required fields, formats and boundaries › C-TNS-12 numbers below 1 are refused with \"Must be at least 1\" on all three number fields; no request",
+      "file": "console/tenant-settings/panels.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7008,
+      "tickets": []
+    },
+    {
+      "area": "console/tenant-settings",
+      "id": "C-TNS-13",
+      "title": "required fields, formats and boundaries › C-TNS-13 boundaries the client and the server share: 1 and the maximum are saved, for every number",
+      "file": "console/tenant-settings/panels.spec.ts",
+      "outcome": "pass",
+      "durationMs": 21279,
+      "tickets": []
+    },
+    {
+      "area": "console/tenant-settings",
+      "id": "C-TNS-14",
+      "title": "required fields, formats and boundaries › C-TNS-14 a maintenance message over 500 characters is refused on the field; no request",
+      "file": "console/tenant-settings/panels.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5578,
+      "tickets": []
+    },
+    {
+      "area": "console/tenant-settings",
+      "id": "C-TNS-15",
+      "title": "required fields, formats and boundaries › C-TNS-15 the server enforces its own bounds (crafted requests): 0 and one past the maximum, unknown keys, wrong types, empty bodies",
+      "file": "console/tenant-settings/panels.spec.ts",
+      "outcome": "pass",
+      "durationMs": 4984,
+      "tickets": []
+    },
+    {
+      "area": "console/tenant-settings",
+      "id": "C-TNS-16",
+      "title": "required fields, formats and boundaries › C-TNS-16 a number above the server's maximum is refused on the field before a request is sent",
+      "file": "console/tenant-settings/panels.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 10861,
+      "tickets": [
+        "UIX-253: the settings forms lack the server's upper bounds and the whitespace rule: the server's 400 comes back as a toast"
+      ]
+    },
+    {
+      "area": "console/tenant-settings",
+      "id": "C-TNS-17",
+      "title": "required fields, formats and boundaries › C-TNS-17 a whitespace-only maintenance message is refused on the field before a request is sent",
+      "file": "console/tenant-settings/panels.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 10821,
+      "tickets": [
+        "UIX-253: the settings forms lack the server's upper bounds and the whitespace rule: the server's 400 comes back as a toast"
+      ]
+    },
+    {
+      "area": "console/tenant-settings",
+      "id": "C-TNS-18",
+      "title": "required fields, formats and boundaries › C-TNS-18 clearing a number field leaves it empty so a new number can be typed",
+      "file": "console/tenant-settings/panels.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 10820,
+      "tickets": [
+        "UIX-252: an emptied number field is put back to 1 at once, so typing 5 after clearing makes 15"
+      ]
+    },
+    {
+      "area": "console/tenant-settings",
+      "id": "C-TNS-20",
+      "title": "double submit and server errors › C-TNS-20 rate-limit: a double click on Save Changes sends exactly one PUT",
+      "file": "console/tenant-settings/panels.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5857,
+      "tickets": []
+    },
+    {
+      "area": "console/tenant-settings",
+      "id": "C-TNS-21",
+      "title": "double submit and server errors › C-TNS-21 audit: a double click on Save Changes sends exactly one PUT",
+      "file": "console/tenant-settings/panels.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5660,
+      "tickets": []
+    },
+    {
+      "area": "console/tenant-settings",
+      "id": "C-TNS-22",
+      "title": "double submit and server errors › C-TNS-22 maintenance: a double click on Save Changes sends exactly one PUT",
+      "file": "console/tenant-settings/panels.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5867,
+      "tickets": []
+    },
+    {
+      "area": "console/tenant-settings",
+      "id": "C-TNS-23",
+      "title": "double submit and server errors › C-TNS-23 rate-limit: PUT answers 500 (stubbed): error toast, no success, the values stay, Save Changes is usable again",
+      "file": "console/tenant-settings/panels.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6407,
+      "tickets": []
+    },
+    {
+      "area": "console/tenant-settings",
+      "id": "C-TNS-24",
+      "title": "double submit and server errors › C-TNS-24 audit: PUT answers 500 (stubbed): error toast, no success, the values stay, Save Changes is usable again",
+      "file": "console/tenant-settings/panels.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6212,
+      "tickets": []
+    },
+    {
+      "area": "console/tenant-settings",
+      "id": "C-TNS-25",
+      "title": "double submit and server errors › C-TNS-25 maintenance: PUT answers 500 (stubbed): error toast, no success, the values stay, Save Changes is usable again",
+      "file": "console/tenant-settings/panels.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6262,
+      "tickets": []
+    },
+    {
+      "area": "console/tenant-settings",
+      "id": "C-TNS-26",
+      "title": "double submit and server errors › C-TNS-26 a real 4xx: the server refuses a value the form let through; the message is shown, the value stays, nothing is saved",
+      "file": "console/tenant-settings/panels.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6109,
+      "tickets": []
+    },
+    {
+      "area": "console/tenant-settings",
+      "id": "C-TNS-27",
+      "title": "double submit and server errors › C-TNS-27 rate-limit: when the config cannot be loaded the panel says so and offers no form (it never saves defaults)",
+      "file": "console/tenant-settings/panels.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6784,
+      "tickets": []
+    },
+    {
+      "area": "console/tenant-settings",
+      "id": "C-TNS-28",
+      "title": "double submit and server errors › C-TNS-28 audit: when the config cannot be loaded the panel says so and offers no form (it never saves defaults)",
+      "file": "console/tenant-settings/panels.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6878,
+      "tickets": []
+    },
+    {
+      "area": "console/tenant-settings",
+      "id": "C-TNS-29",
+      "title": "double submit and server errors › C-TNS-29 maintenance: when the config cannot be loaded the panel says so and offers no form (it never saves defaults)",
+      "file": "console/tenant-settings/panels.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6846,
+      "tickets": []
+    },
+    {
+      "area": "console/tenant-settings",
+      "id": "C-TNS-30",
+      "title": "reload, back and tabs › C-TNS-30 an unsaved edit asks before the page is reloaded",
+      "file": "console/tenant-settings/panels.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 8805,
+      "tickets": [
+        "UIX-254: the settings panels have no unsaved-changes guard: a reload or a tab switch drops the edit silently"
+      ]
+    },
+    {
+      "area": "console/tenant-settings",
+      "id": "C-TNS-31",
+      "title": "reload, back and tabs › C-TNS-31 nothing is written by a reload or by switching tabs with an unsaved edit",
+      "file": "console/tenant-settings/panels.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7084,
+      "tickets": []
+    },
+    {
+      "area": "console/tenant-settings",
+      "id": "C-TNS-32",
+      "title": "reload, back and tabs › C-TNS-32 the open tab is in the URL: it survives a reload; the default tab leaves no ?tab=; an unknown tab falls back to the default",
+      "file": "console/tenant-settings/panels.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7781,
+      "tickets": []
+    },
+    {
+      "area": "console/tenant-settings",
+      "id": "C-TNS-33",
+      "title": "reload, back and tabs › C-TNS-33 one press of Back returns to the previous tab",
+      "file": "console/tenant-settings/panels.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 10915,
+      "tickets": [
+        "UIX-256: every tab change on the settings page adds two history entries, so Back needs two presses"
+      ]
+    },
+    {
+      "area": "console/tenant-settings",
+      "id": "C-TNS-40",
+      "title": "keyboard and accessibility › C-TNS-40 keyboard only: Tab to the fields, type, toggle the switch with Space, Enter saves",
+      "file": "console/tenant-settings/panels.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6459,
+      "tickets": []
+    },
+    {
+      "area": "console/tenant-settings",
+      "id": "C-TNS-41",
+      "title": "keyboard and accessibility › C-TNS-41 keyboard only: the Log Level select opens with Enter, ArrowDown picks, focus stays on it; Save with the keyboard",
+      "file": "console/tenant-settings/panels.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6513,
+      "tickets": []
+    },
+    {
+      "area": "console/tenant-settings",
+      "id": "C-TNS-42",
+      "title": "keyboard and accessibility › C-TNS-42 the tabs are reachable by keyboard: ArrowRight moves between them and shows the panel",
+      "file": "console/tenant-settings/panels.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5615,
+      "tickets": []
+    },
+    {
+      "area": "console/tenant-settings",
+      "id": "C-TNS-43",
+      "title": "keyboard and accessibility › C-TNS-43 axe scan and raw-key check: every tab, with errors shown and in the load-failed state",
+      "file": "console/tenant-settings/panels.spec.ts",
+      "outcome": "pass",
+      "durationMs": 13485,
+      "tickets": []
+    },
+    {
+      "area": "console/tenant-settings",
+      "id": "C-TNS-50",
+      "title": "general tab › C-TNS-50 General is the default tab: the tenant's console and login URLs and the members card, beside the three panel tabs",
+      "file": "console/tenant-settings/general.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5260,
+      "tickets": []
+    },
+    {
+      "area": "console/tenant-settings",
+      "id": "C-TNS-51",
+      "title": "general tab › C-TNS-51 the members card lists the current tenant's members for an admin who holds tenant:read",
+      "file": "console/tenant-settings/general.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 9981,
+      "tickets": [
+        "UIX-257: Settings › General fails to load the members for an admin who is not a member of the tenant (403), yet offers Add Member and Invite"
+      ]
+    },
+    {
+      "area": "console/tenant-settings",
+      "id": "C-TNS-52",
+      "title": "general tab › C-TNS-52 a real 4xx on Add Member: the server refuses a non-member admin; the message is shown, the dialog and the ticked user stay, nothing is added",
+      "file": "console/tenant-settings/general.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6305,
+      "tickets": []
+    },
+    {
+      "area": "console/tenant-settings",
+      "id": "C-TNS-53",
+      "title": "general tab › C-TNS-53 invite a member from the settings page (the send is stubbed: the stack has no email provider): payload and toast",
+      "file": "console/tenant-settings/general.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6523,
+      "tickets": []
+    },
+    {
+      "area": "console/tenant-settings",
+      "id": "C-TNS-54",
+      "title": "general tab › C-TNS-54 POST members answers 500 (stubbed) from the settings page: error toast, the dialog stays, nothing added",
+      "file": "console/tenant-settings/general.spec.ts",
+      "outcome": "pass",
+      "durationMs": 8004,
+      "tickets": []
+    },
+    {
+      "area": "console/tenant-settings",
+      "id": "C-TNS-55",
+      "title": "general tab › C-TNS-55 the General tab survives a reload (the default tab has no ?tab=)",
+      "file": "console/tenant-settings/general.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5498,
+      "tickets": []
+    },
+    {
+      "area": "console/tenant-settings",
+      "id": "C-TNS-56",
+      "title": "general tab › C-TNS-56 axe scan and raw-key check: the General tab and the add and invite dialogs",
+      "file": "console/tenant-settings/general.spec.ts",
+      "outcome": "pass",
+      "durationMs": 12763,
+      "tickets": []
+    },
+    {
+      "area": "console/tenant-settings",
+      "id": "C-TNS-60",
+      "title": "permission denied for a lesser role › C-TNS-60 a tenant:read-only admin sees only the General tab; the panel URLs fall back to it",
+      "file": "console/tenant-settings/general.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5505,
+      "tickets": []
+    },
+    {
+      "area": "console/tenant-settings",
+      "id": "C-TNS-61",
+      "title": "permission denied for a lesser role › C-TNS-61 a tenant-setting:read-only admin sees the three panels but no General tab",
+      "file": "console/tenant-settings/general.spec.ts",
+      "outcome": "pass",
+      "durationMs": 4200,
+      "tickets": []
+    },
+    {
+      "area": "console/tenant-settings",
+      "id": "C-TNS-62",
+      "title": "permission denied for a lesser role › C-TNS-62 a user with neither tenant-setting:read nor tenant:read is refused the page; the API answers 403",
+      "file": "console/tenant-settings/general.spec.ts",
+      "outcome": "pass",
+      "durationMs": 4119,
+      "tickets": []
+    },
+    {
+      "area": "console/tenant-settings",
+      "id": "C-TNS-63",
+      "title": "permission denied for a lesser role › C-TNS-63 a read-only admin is not offered Save Changes (the panels are read-only for a role that cannot update)",
+      "file": "console/tenant-settings/general.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 9833,
+      "tickets": [
+        "UIX-251: the settings panels and the General tab offer Save Changes, Add Member and Invite to a role that cannot update (the UIX-233 class)"
+      ]
+    },
+    {
+      "area": "console/tenant-settings",
+      "id": "C-TNS-64",
+      "title": "permission denied for a lesser role › C-TNS-64 writes from a read-only session are refused by the server (403, step-up held), nothing changes",
+      "file": "console/tenant-settings/general.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5255,
+      "tickets": []
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-01",
+      "title": "create tenant › C-TEN-01 happy path: name, display name and description saved as entered; the new tenant is listed",
+      "file": "console/tenants/create.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6860,
+      "tickets": []
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-02",
+      "title": "create tenant › C-TEN-02 the Status chosen on the create form is the status the tenant gets",
+      "file": "console/tenants/create.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 6451,
+      "tickets": [
+        "UIX-245: the create form offers a Status the server ignores: every tenant is created pending"
+      ]
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-03",
+      "title": "create tenant › C-TEN-03 required fields empty: one error per field, summary, aria-invalid, no request",
+      "file": "console/tenants/create.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5802,
+      "tickets": []
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-04",
+      "title": "create tenant › C-TEN-04 the name field only lets slug characters in, lowercased; the pattern and reserved rules refuse the rest",
+      "file": "console/tenants/create.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5928,
+      "tickets": []
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-05",
+      "title": "create tenant › C-TEN-05 boundaries: name 2/3/63/64, unicode and whitespace-only; display name 255/256; description 7/8/200/201",
+      "file": "console/tenants/create.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6370,
+      "tickets": []
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-06",
+      "title": "create tenant › C-TEN-06 boundaries saved by the server: 3 and 63 character names, 255 character display name, 8 and 200 character descriptions",
+      "file": "console/tenants/create.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7288,
+      "tickets": []
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-07",
+      "title": "create tenant › C-TEN-07 the server enforces the same limits as the form (crafted requests)",
+      "file": "console/tenants/create.spec.ts",
+      "outcome": "pass",
+      "durationMs": 4787,
+      "tickets": []
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-08",
+      "title": "create tenant › C-TEN-08 a display name past the 255 column is refused by the server, not stored cut or answered 500",
+      "file": "console/tenants/create.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 4167,
+      "tickets": [
+        "TEN-029: a tenant display name over 255 characters is answered 500: the DTO has no length rule"
+      ]
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-09",
+      "title": "create tenant › C-TEN-09 duplicate name: refused on the field, one POST answers 409, nothing created",
+      "file": "console/tenants/create.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6095,
+      "tickets": []
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-10",
+      "title": "create tenant › C-TEN-10 a reserved name typed past the form is refused by the server on the Name field",
+      "file": "console/tenants/create.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5512,
+      "tickets": []
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-11",
+      "title": "create tenant › C-TEN-11 a name released by a deleted tenant stays reserved for it: refused on the Name field",
+      "file": "console/tenants/create.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6425,
+      "tickets": []
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-12",
+      "title": "create tenant › C-TEN-12 double click on Create Tenant: exactly one POST, one tenant",
+      "file": "console/tenants/create.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5964,
+      "tickets": []
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-13",
+      "title": "create tenant › C-TEN-13 POST answers 500 (stubbed): error toast, the form keeps its values and is usable again",
+      "file": "console/tenants/create.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6697,
+      "tickets": []
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-14",
+      "title": "create tenant › C-TEN-14 reload with a half-filled form prompts first; the reloaded form is empty and nothing was created",
+      "file": "console/tenants/create.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6624,
+      "tickets": []
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-15",
+      "title": "create tenant › C-TEN-15 Cancel with edits asks first: Keep editing keeps them, Discard changes leaves; a clean form leaves without asking",
+      "file": "console/tenants/create.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7659,
+      "tickets": []
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-16",
+      "title": "create tenant › C-TEN-16 after a successful create, browser Back sends no POST and leaves one tenant",
+      "file": "console/tenants/create.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6367,
+      "tickets": []
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-17",
+      "title": "create tenant › C-TEN-17 keyboard only: Tab through name, display name, description and status; Enter creates the tenant",
+      "file": "console/tenants/create.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6613,
+      "tickets": []
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-18",
+      "title": "create tenant › C-TEN-18 axe scan and raw-key check: the empty form, every error shown, the discard dialog",
+      "file": "console/tenants/create.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6692,
+      "tickets": []
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-19",
+      "title": "create tenant › C-TEN-19 a 200 character description of multi-byte characters is saved",
+      "file": "console/tenants/create.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 10747,
+      "tickets": [
+        "IAM-040: the server counts the description in bytes, so 200 characters of ü are refused"
+      ]
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-20",
+      "title": "edit tenant › C-TEN-20 happy path: display name and description saved; the name and status are unchanged",
+      "file": "console/tenants/edit.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5970,
+      "tickets": []
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-21",
+      "title": "edit tenant › C-TEN-21 renaming moves the tenant: the toast names the new console URL and the API holds the new name",
+      "file": "console/tenants/edit.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6496,
+      "tickets": []
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-22",
+      "title": "edit tenant › C-TEN-22 edit with the required fields cleared: errors, summary, no PUT",
+      "file": "console/tenants/edit.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6196,
+      "tickets": []
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-23",
+      "title": "edit tenant › C-TEN-23 edit: name of 2 and 64 characters, a reserved name, a 256 character display name, a 201 character description",
+      "file": "console/tenants/edit.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6468,
+      "tickets": []
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-24",
+      "title": "edit tenant › C-TEN-24 renaming to another tenant's name: one PUT answers 409, the error is on the Name field, nothing renamed",
+      "file": "console/tenants/edit.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6478,
+      "tickets": []
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-25",
+      "title": "edit tenant › C-TEN-25 double click on Update Tenant: exactly one PUT",
+      "file": "console/tenants/edit.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6148,
+      "tickets": []
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-26",
+      "title": "edit tenant › C-TEN-26 PUT answers 500 (stubbed): error toast, the edit stays in the form, nothing saved",
+      "file": "console/tenants/edit.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7489,
+      "tickets": []
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-27",
+      "title": "edit tenant › C-TEN-27 an unknown id and a malformed id show \"Tenant not found\", with no raw keys",
+      "file": "console/tenants/edit.spec.ts",
+      "outcome": "pass",
+      "durationMs": 8688,
+      "tickets": []
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-28",
+      "title": "edit tenant › C-TEN-28 the system tenant: name disabled, Update Tenant disabled, a warning says why; the API refuses to rename it",
+      "file": "console/tenants/edit.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5977,
+      "tickets": []
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-29",
+      "title": "edit tenant › C-TEN-29 back with an unsaved edit asks first; Keep editing keeps it; a saved form leaves without asking; reload shows the saved value",
+      "file": "console/tenants/edit.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7068,
+      "tickets": []
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-30",
+      "title": "edit tenant › C-TEN-30 reload with an unsaved edit prompts first; nothing is written",
+      "file": "console/tenants/edit.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6948,
+      "tickets": []
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-31",
+      "title": "edit tenant › C-TEN-31 keyboard only: Tab to the display name, replace it, Enter saves",
+      "file": "console/tenants/edit.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6415,
+      "tickets": []
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-32",
+      "title": "edit tenant › C-TEN-32 axe scan and raw-key check: the edit form, with errors, the discard dialog and the not-found state",
+      "file": "console/tenants/edit.spec.ts",
+      "outcome": "pass",
+      "durationMs": 14451,
+      "tickets": []
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-40",
+      "title": "tenant status and delete › C-TEN-40 the row menu offers only the transitions valid for the status (pending, active, inactive, suspended)",
+      "file": "console/tenants/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 9427,
+      "tickets": []
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-41",
+      "title": "tenant status and delete › C-TEN-41 Deactivate from the row: the dialog explains the effect; toast, the row says Inactive, the API agrees",
+      "file": "console/tenants/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6385,
+      "tickets": []
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-42",
+      "title": "tenant status and delete › C-TEN-42 Suspend from the details header (sign-in of a suspended tenant is covered by suspended-tenant.spec.ts); after a reload the badge says Suspended and Activate is offered",
+      "file": "console/tenants/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 8740,
+      "tickets": []
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-43",
+      "title": "tenant status and delete › C-TEN-43 Activate a pending tenant from the row",
+      "file": "console/tenants/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6593,
+      "tickets": []
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-44",
+      "title": "tenant status and delete › C-TEN-44 double click on the status confirm: exactly one PUT",
+      "file": "console/tenants/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5961,
+      "tickets": []
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-45",
+      "title": "tenant status and delete › C-TEN-45 Cancel and Escape on the status confirm send nothing and leave the status",
+      "file": "console/tenants/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7118,
+      "tickets": []
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-46",
+      "title": "tenant status and delete › C-TEN-46 PUT /status answers 500 (stubbed): error toast, no success claimed, the status stays",
+      "file": "console/tenants/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 8062,
+      "tickets": []
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-47",
+      "title": "tenant status and delete › C-TEN-47 delete from the row: the button waits for the exact name; toast, gone from the list and the API",
+      "file": "console/tenants/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6650,
+      "tickets": []
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-48",
+      "title": "tenant status and delete › C-TEN-48 delete from the details header lands on /tenants",
+      "file": "console/tenants/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6922,
+      "tickets": []
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-49",
+      "title": "tenant status and delete › C-TEN-49 double click on Delete: exactly one DELETE",
+      "file": "console/tenants/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6244,
+      "tickets": []
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-50",
+      "title": "tenant status and delete › C-TEN-50 Cancel with the name typed sends no DELETE; the tenant stays",
+      "file": "console/tenants/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6963,
+      "tickets": []
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-51",
+      "title": "tenant status and delete › C-TEN-51 DELETE answers 500 (stubbed): error toast, the tenant stays listed",
+      "file": "console/tenants/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 8035,
+      "tickets": []
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-52",
+      "title": "tenant status and delete › C-TEN-52 the server checks confirm_name: a wrong or missing name is refused (crafted requests), the tenant stays",
+      "file": "console/tenants/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5246,
+      "tickets": []
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-53",
+      "title": "tenant status and delete › C-TEN-53 the status endpoint refuses a value outside the four statuses (crafted request)",
+      "file": "console/tenants/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5131,
+      "tickets": []
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-54",
+      "title": "tenant status and delete › C-TEN-54 the root (system) tenant has no status actions and no Delete, in the row or the header; the API refuses both",
+      "file": "console/tenants/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6770,
+      "tickets": []
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-55",
+      "title": "tenant status and delete › C-TEN-55 keyboard only: row menu, Suspend Tenant, confirm with the keyboard",
+      "file": "console/tenants/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6626,
+      "tickets": []
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-56",
+      "title": "tenant status and delete › C-TEN-56 keyboard only: type the name, Tab to Delete, Enter",
+      "file": "console/tenants/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6923,
+      "tickets": []
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-57",
+      "title": "tenant status and delete › C-TEN-57 axe scan and raw-key check: the row menu, the status dialog, the delete dialog and the toast",
+      "file": "console/tenants/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 9693,
+      "tickets": []
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-58",
+      "title": "tenant status and delete › C-TEN-58 after a status change the details header shows the new status and offers the transitions of the new status",
+      "file": "console/tenants/status.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 11420,
+      "tickets": [
+        "UIX-247: the tenant details header keeps the old status and its old menu after a status change"
+      ]
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-60",
+      "title": "tenant members › C-TEN-60 add a member: search, tick, Add Member; toast, listed with the Member badge, the API has the row",
+      "file": "console/tenants/members.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7284,
+      "tickets": []
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-61",
+      "title": "tenant members › C-TEN-61 adding the first member as Owner (root IT) makes a pending tenant active",
+      "file": "console/tenants/members.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6800,
+      "tickets": []
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-62",
+      "title": "tenant members › C-TEN-62 a user who is already a member is not offered again in Add Member",
+      "file": "console/tenants/members.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 11665,
+      "tickets": [
+        "UIX-250: Add Member keeps offering users who are already members: it compares the pool user id with the tenant copy's id"
+      ]
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-63",
+      "title": "tenant members › C-TEN-63 Add Member sends exactly one POST and adds one member",
+      "file": "console/tenants/members.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6718,
+      "tickets": []
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-64",
+      "title": "tenant members › C-TEN-64 POST members answers 500 (stubbed): error toast, the dialog stays with the user ticked, nothing added",
+      "file": "console/tenants/members.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7707,
+      "tickets": []
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-65",
+      "title": "tenant members › C-TEN-65 Cancel and Escape on Add Member write nothing; reopening shows no leftover selection",
+      "file": "console/tenants/members.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7250,
+      "tickets": []
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-66",
+      "title": "tenant members › C-TEN-66 change a member's role: Save role waits for a change; toast \"Role updated\", the badge and the API agree",
+      "file": "console/tenants/members.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7870,
+      "tickets": []
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-67",
+      "title": "tenant members › C-TEN-67 PATCH role answers 500 (stubbed): error toast, no success, the role stays",
+      "file": "console/tenants/members.spec.ts",
+      "outcome": "pass",
+      "durationMs": 8907,
+      "tickets": []
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-68",
+      "title": "tenant members › C-TEN-68 the role endpoint refuses a role outside owner/admin/member, and a second owner (crafted requests)",
+      "file": "console/tenants/members.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5986,
+      "tickets": []
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-69",
+      "title": "tenant members › C-TEN-69 invite a member (the send is stubbed, the stack has no email provider): Send invitation waits for a valid email; toast names the address; one POST",
+      "file": "console/tenants/members.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6509,
+      "tickets": []
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-70",
+      "title": "tenant members › C-TEN-70 invite server rules: an email over 255 characters, a malformed email and an unknown role are refused (crafted requests)",
+      "file": "console/tenants/members.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5000,
+      "tickets": []
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-71",
+      "title": "tenant members › C-TEN-71 POST invites answers 500 (stubbed): error toast, the dialog keeps the address, no success",
+      "file": "console/tenants/members.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7579,
+      "tickets": []
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-72",
+      "title": "tenant members › C-TEN-72 transfer ownership (root IT reassigning): Transfer needs a new owner and a reason; roles swap, the API agrees",
+      "file": "console/tenants/members.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7430,
+      "tickets": []
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-73",
+      "title": "tenant members › C-TEN-73 PATCH role answers 500 on a transfer (stubbed): error toast, the owner stays",
+      "file": "console/tenants/members.spec.ts",
+      "outcome": "pass",
+      "durationMs": 9008,
+      "tickets": []
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-74",
+      "title": "tenant members › C-TEN-74 with no other active member the transfer dialog says so and offers nothing to pick",
+      "file": "console/tenants/members.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6452,
+      "tickets": []
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-75",
+      "title": "tenant members › C-TEN-75 remove a member: type their username; toast, gone from the list and the API; the owner has no Remove",
+      "file": "console/tenants/members.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7838,
+      "tickets": []
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-76",
+      "title": "tenant members › C-TEN-76 Cancel on Remove sends no DELETE; DELETE answering 500 (stubbed) shows an error and keeps the member",
+      "file": "console/tenants/members.spec.ts",
+      "outcome": "pass",
+      "durationMs": 9095,
+      "tickets": []
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-77",
+      "title": "tenant members › C-TEN-77 a removed member's account in the tenant is deactivated: they are no longer listed as an active member",
+      "file": "console/tenants/members.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5605,
+      "tickets": []
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-78",
+      "title": "tenant members › C-TEN-78 the members search filters by name, email and username; a miss shows \"No members found\"; the tab survives a reload",
+      "file": "console/tenants/members.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7668,
+      "tickets": []
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-79",
+      "title": "tenant members › C-TEN-79 a tenant's members cannot be reached through another tenant's URL (crafted requests answer 404)",
+      "file": "console/tenants/members.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6153,
+      "tickets": []
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-80",
+      "title": "tenant members › C-TEN-80 keyboard only: Enter opens Add Member, Space ticks the user, Enter on Add Member",
+      "file": "console/tenants/members.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6450,
+      "tickets": []
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-81",
+      "title": "tenant members › C-TEN-81 axe scan and raw-key check: the members tab and the add, invite, role, transfer and remove dialogs",
+      "file": "console/tenants/members.spec.ts",
+      "outcome": "pass",
+      "durationMs": 11934,
+      "tickets": []
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-82",
+      "title": "tenant members › C-TEN-82 closing a dialog by Escape returns focus to the control that opened it",
+      "file": "console/tenants/members.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6558,
+      "tickets": []
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-83",
+      "title": "tenant members › C-TEN-83 the Add Member search narrows the list of users to what was typed",
+      "file": "console/tenants/members.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 11698,
+      "tickets": [
+        "UIX-248: the Add Member search is never sent: the list stays the first 20 users of the pool"
+      ]
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-84",
+      "title": "tenant members › C-TEN-84 inviting a member while no email delivery is configured is answered with a message the admin can act on, not a bare 500",
+      "file": "console/tenants/members.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 6497,
+      "tickets": [
+        "TEN-030: POST /tenants/{id}/members/invites answers 500 \"Failed to invite member\" when the tenant and the system tenant have no email config"
+      ]
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-85",
+      "title": "tenant members › C-TEN-85 double click on Add Member in the dialog: exactly one POST",
+      "file": "console/tenants/members.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 6956,
+      "tickets": [
+        "UIX-249: the tenant member dialogs accept a second click while the first request is in flight"
+      ]
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-86",
+      "title": "tenant members › C-TEN-86 double click on Save role: exactly one PATCH",
+      "file": "console/tenants/members.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 7753,
+      "tickets": [
+        "UIX-249: the tenant member dialogs accept a second click while the first request is in flight"
+      ]
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-87",
+      "title": "tenant members › C-TEN-87 double click on Send invitation: exactly one POST",
+      "file": "console/tenants/members.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 6322,
+      "tickets": [
+        "UIX-249: the tenant member dialogs accept a second click while the first request is in flight"
+      ]
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-88",
+      "title": "tenant members › C-TEN-88 double click on Transfer Ownership: exactly one PATCH",
+      "file": "console/tenants/members.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 7721,
+      "tickets": [
+        "UIX-249: the tenant member dialogs accept a second click while the first request is in flight"
+      ]
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-89",
+      "title": "tenant members › C-TEN-89 adding a user who is already a member is refused by the API with 409; nothing is duplicated",
+      "file": "console/tenants/members.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6093,
+      "tickets": []
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-90",
+      "title": "create tenant › C-TEN-90 a display name or a description of nothing but spaces is refused on the field; no request",
+      "file": "console/tenants/create.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 10350,
+      "tickets": [
+        "UIX-261: the tenant form and the server accept a display name and a description made only of spaces (the TEN-028 class)"
+      ]
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-100",
+      "title": "tenants listing and details › C-TEN-100 search finds a tenant by name; a miss shows the empty state with no raw keys",
+      "file": "console/tenants/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6568,
+      "tickets": []
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-101",
+      "title": "tenants listing and details › C-TEN-101 search finds a tenant by display name alone",
+      "file": "console/tenants/access.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 5337,
+      "tickets": [
+        "UIX-262: the Tenants search finds a tenant only when the term is in both its name and its display name (the UIX-237 class)"
+      ]
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-102",
+      "title": "tenants listing and details › C-TEN-102 the status filter offers every status a tenant can have, narrows the list and survives a reload",
+      "file": "console/tenants/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7623,
+      "tickets": []
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-103",
+      "title": "tenants listing and details › C-TEN-103 the status filter can select Pending, the status every new tenant starts in",
+      "file": "console/tenants/access.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 10456,
+      "tickets": [
+        "UIX-246: the Tenants status filter has no Pending option although every new tenant is pending"
+      ]
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-104",
+      "title": "tenants listing and details › C-TEN-104 a row opens the details page; browser Back returns to the same filtered list",
+      "file": "console/tenants/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5788,
+      "tickets": []
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-105",
+      "title": "tenants listing and details › C-TEN-105 the details page shows the tenant, its console and login URLs and the Members tab",
+      "file": "console/tenants/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5701,
+      "tickets": []
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-106",
+      "title": "tenants listing and details › C-TEN-106 axe scan and raw-key check: the listing, the details page and the Members tab",
+      "file": "console/tenants/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 9487,
+      "tickets": []
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-107",
+      "title": "tenants listing and details › C-TEN-107 keyboard only: Tab reaches search, then New Tenant; Enter opens /tenants/create",
+      "file": "console/tenants/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5931,
+      "tickets": []
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-108",
+      "title": "tenants listing and details › C-TEN-108 reload on the Members tab keeps the tab",
+      "file": "console/tenants/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6742,
+      "tickets": []
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-120",
+      "title": "permission denied for a lesser role › C-TEN-120 a tenant:read-only admin sees the list but not New Tenant; /tenants/create and /tenants/:id/edit are refused",
+      "file": "console/tenants/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 4774,
+      "tickets": []
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-121",
+      "title": "permission denied for a lesser role › C-TEN-121 a tenant:read-only admin is not offered Edit, status, Delete, Add Member, Invite or a member menu",
+      "file": "console/tenants/access.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 10419,
+      "tickets": [
+        "UIX-251: the Tenants row menu, the details header and the Members tab offer write actions to a tenant:read-only role (the UIX-233 class)"
+      ]
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-122",
+      "title": "permission denied for a lesser role › C-TEN-122 writes from a tenant:read-only session are refused by the server (403), nothing changes",
+      "file": "console/tenants/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 3813,
+      "tickets": []
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-123",
+      "title": "permission denied for a lesser role › C-TEN-123 a user with no tenant permission cannot read tenants: the route is refused and the API answers 403",
+      "file": "console/tenants/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 3778,
+      "tickets": []
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-124",
+      "title": "permission denied for a lesser role › C-TEN-124 a lesser admin cannot make themselves a tenant owner or grant themselves a role",
+      "file": "console/tenants/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 3366,
+      "tickets": []
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-140",
+      "title": "cross-tenant isolation › C-TEN-140 another tenant's members and an unknown tenant answer 404 on every member route (crafted requests)",
+      "file": "console/tenants/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 1069,
+      "tickets": []
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-141",
+      "title": "cross-tenant isolation › C-TEN-141 a tenant's users are not in the root tenant's user list or search",
+      "file": "console/tenants/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 554,
+      "tickets": []
+    },
+    {
+      "area": "console/tenants",
+      "id": "C-TEN-142",
+      "title": "cross-tenant isolation › C-TEN-142 tenant names are global: a second tenant cannot take another tenant's name, in any case",
+      "file": "console/tenants/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 527,
+      "tickets": []
+    }
+  ]
+}

@@ -24,7 +24,7 @@ test.describe('apis listing', () => {
     const api = await seedApi(operator, { displayName: 'Medlexer Billing Gateway' })
     await page.goto('/apis')
     for (const term of [api.name, 'Medlexer Billing']) {
-      const answered = page.waitForResponse((r) => r.url().includes('/api/v1/apis?') && r.url().includes(`=${encodeURIComponent(term)}`))
+      const answered = page.waitForResponse((r) => r.url().includes('/api/v1/apis?') && new URL(r.url()).searchParams.get('search') === term)
       await page.getByRole('textbox', { name: /Search APIs/ }).fill(term)
       await answered
       await expect(page.getByRole('row').filter({ hasText: api.name }), `search ${term}`).toHaveCount(1)

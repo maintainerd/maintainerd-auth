@@ -63,7 +63,7 @@ func (s *loginService) loginMFAChallengeResponse(ctx context.Context, user *User
 		policy.PreferredMethod = mp.PreferredMethod
 		policy.AdminGracePeriodDays = mp.AdminGracePeriodDays
 	}
-	if policy.Mode == "disabled" {
+	if policy.Mode == mfaModeDisabled {
 		return nil, nil
 	}
 	// Capture the TENANT's own hard requirement (mode=enforced, the enforce_mfa
@@ -74,7 +74,7 @@ func (s *loginService) loginMFAChallengeResponse(ctx context.Context, user *User
 	// factor to step up with. Blocking the latter would let an attacker trip the
 	// risk signal to deny a non-MFA victim, and would strand every non-MFA user on
 	// any flagged login.
-	hardRequireMFA := policy.Mode == "enforced" || policy.EnforceMFA || policy.Required
+	hardRequireMFA := policy.Mode == mfaModeEnforced || policy.EnforceMFA || policy.Required
 
 	// Check for a valid trusted-device token; skip MFA when recognized. This is a
 	// security-relevant step-down, so it is audited (SOC2/ISO/NIST expect MFA
@@ -129,7 +129,7 @@ func (s *loginService) loginMFAChallengeResponse(ctx context.Context, user *User
 
 	// Grace-period check: when mode=enforced and the user has no enrolled factor,
 	// allow login at acr=1 if we're within the grace window from account creation.
-	if policy.Mode == "enforced" && !hasPrimaryMFAFactor(enrolled) {
+	if policy.Mode == mfaModeEnforced && !hasPrimaryMFAFactor(enrolled) {
 		graceDays := policy.GracePeriodDays
 		if s.userHasAdminRole(ctx, user.UserID, tenantID) {
 			graceDays = policy.AdminGracePeriodDays
@@ -254,8 +254,8 @@ func (s *loginService) passwordlessMFAChallenge(ctx context.Context, user *User,
 	tenantID := clientTenantID(client)
 
 	policy := secpolicy.LoadMFAPolicy(ctx, s.securitySettingRepo, tenantID)
-	required = required || (policy != nil && policy.Mode == "enforced")
-	if !required && (policy == nil || policy.Mode == "disabled") {
+	required = required || (policy != nil && policy.Mode == mfaModeEnforced)
+	if !required && (policy == nil || policy.Mode == mfaModeDisabled) {
 		return nil, nil
 	}
 	if s.mfaAuthenticator == nil {
@@ -323,7 +323,7 @@ func removeMFAMethod(methods []string, excluded string) []string {
 // never keep MFA active on their own.
 func hasPrimaryMFAFactor(enrolled []string) bool {
 	for _, m := range enrolled {
-		if m != "backup_code" {
+		if m != mfaMethodBackupCode {
 			return true
 		}
 	}
@@ -372,7 +372,7 @@ func loginMFAMethodAllowed(raw any, method string) bool {
 
 func preferLoginMFAMethodFirst(methods []string, preferred string) []string {
 	if preferred == "recovery_code" {
-		preferred = "backup_code"
+		preferred = mfaMethodBackupCode
 	}
 	if preferred == "" || len(methods) < 2 {
 		return methods
@@ -399,7 +399,7 @@ func normalizeLoginMFAPolicyMethods(methods []string) []string {
 	normalized := make([]string, 0, len(methods))
 	for _, method := range methods {
 		if method == "recovery_code" {
-			method = "backup_code"
+			method = mfaMethodBackupCode
 		}
 		normalized = append(normalized, method)
 	}

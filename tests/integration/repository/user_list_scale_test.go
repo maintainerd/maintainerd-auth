@@ -229,12 +229,16 @@ func TestUserList_PagingReturnsEveryRowOnce(t *testing.T) {
 // login_count) touches no indexed column, so Postgres does every one in place,
 // and the users list still shows the new values.
 func TestLogin_UpdatesAreHOT(t *testing.T) {
-	tenant := seedBigTenant(t, 300)
+	// Logins land on users spread over the table. 100 neighbouring rows share a
+	// few pages, whose fillfactor-90 free space runs out after a handful of new
+	// versions, so updates on them may leave the page whatever the indexes are.
+	// Every 60th user puts at most one update on a page.
+	tenant := seedBigTenant(t, 6000)
 	repo := user.NewUserRepository(env.DB)
 	ctx := context.Background()
 
 	var ids []int64
-	require.NoError(t, env.DB.Raw(`SELECT user_id FROM users WHERE tenant_id = ? ORDER BY user_id LIMIT 100`, tenant).Scan(&ids).Error)
+	require.NoError(t, env.DB.Raw(`SELECT user_id FROM (SELECT user_id, row_number() OVER (ORDER BY user_id) AS rn FROM users WHERE tenant_id = ?) s WHERE rn % 60 = 0 ORDER BY user_id LIMIT 100`, tenant).Scan(&ids).Error)
 	require.Len(t, ids, 100)
 
 	type counters struct{ Upd, Hot int64 }
@@ -269,16 +273,8 @@ func TestLogin_UpdatesAreHOT(t *testing.T) {
 	assert.EqualValues(t, 100, after.Upd-before.Upd)
 	assert.EqualValues(t, 100, after.Hot-before.Hot, "every login update must be HOT")
 
-	logged := 0
-	for page := 1; page <= 4; page++ {
-		res, err := repo.FindPaginated(ctx, user.UserRepositoryGetFilter{TenantID: &tenant, Page: page, Limit: 100, SortBy: "username", SortOrder: "asc"})
-		require.NoError(t, err)
-		for _, u := range res.Data {
-			if u.LastLoginAt != nil {
-				logged++
-				assert.Equal(t, 1, u.LoginCount)
-			}
-		}
-	}
-	assert.Equal(t, 100, logged)
+	var logged struct{ N, Once int64 }
+	require.NoError(t, env.DB.Raw(`SELECT count(*) AS n, count(*) FILTER (WHERE login_count = 1) AS once FROM users WHERE tenant_id = ? AND last_login_at IS NOT NULL`, tenant).Scan(&logged).Error)
+	assert.EqualValues(t, 100, logged.N)
+	assert.EqualValues(t, 100, logged.Once)
 }

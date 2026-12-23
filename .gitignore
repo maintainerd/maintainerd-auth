@@ -85,3 +85,6 @@ tmp/
 /internal/webui/console/
 /internal/webui/identity/
 ticket-updates-*.md
+
+# go build ./scripts/mutate output
+/mutate

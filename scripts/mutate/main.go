@@ -11,6 +11,14 @@
 //	go run ./scripts/mutate -gate docs/testing/mutation-baseline.md ./internal/platform/dpop
 //	go run ./scripts/mutate -write docs/testing/mutation-baseline.md ./internal/platform/dpop
 //
+// A slow package can be split over several jobs: -shard i/n (1-based) keeps
+// every n-th mutant of the stable mutant list and -json writes the shard's raw
+// counts; -aggregate then sums the files of all n shards of each package and
+// applies the waivers, -gate and -write once, exactly as one unsharded run would.
+//
+//	go run ./scripts/mutate -shard 1/4 -json shard-1.json ./internal/iam   # and 2/4, 3/4, 4/4
+//	go run ./scripts/mutate -aggregate -gate docs/testing/mutation-baseline.md shard-*.json
+//
 // Verdicts: KILLED (a test failed), LIVED (all passed), NOT COVERED (no test
 // runs the line, so the mutant is not run), NOT VIABLE (does not compile),
 // TIMED OUT (counted as killed, like gremlins). Efficacy is
@@ -79,38 +87,90 @@ func main() {
 	gate := flag.String("gate", "", "fail when a package's efficacy drops below its row in this baseline file")
 	write := flag.String("write", "", "write the per-package summary to this baseline file")
 	waivers := flag.String("waivers", "scripts/mutation-waivers.txt", "file:line:operator entries whose LIVED mutant is an accepted equivalent")
+	shardFlag := flag.String("shard", "", "run only shard i/n (1-based) of each package's mutants; needs -json, and the verdict comes from -aggregate")
+	jsonOut := flag.String("json", "", "write the raw per-package counts of this run to this file (for -aggregate)")
+	aggregate := flag.Bool("aggregate", false, "the arguments are -json files of every shard of each package: sum them and report")
 	flag.Parse()
 
+	shard, shards, err := parseShard(*shardFlag)
+	must(err)
+	if shards > 1 && (*jsonOut == "" || *gate != "" || *write != "") {
+		must(fmt.Errorf("-shard needs -json and cannot be combined with -gate or -write: a shard is a partial result, use -aggregate"))
+	}
+
 	waived := readWaivers(*waivers)
-	var rows []summary
+	var tallies []tally
 	failed := false
-	for _, pkg := range expand(flag.Args()) {
-		res, err := runPackage(pkg, *diff)
+	if *aggregate {
+		var err error
+		tallies, err = readTallies(flag.Args())
+		must(err)
+		if tallies, err = mergeTallies(tallies); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+	} else {
+		tallies, failed = runAll(expand(flag.Args()), *diff, shard, shards)
+		if *jsonOut != "" {
+			b, err := json.MarshalIndent(tallies, "", "  ")
+			must(err)
+			must(os.WriteFile(*jsonOut, append(b, '\n'), 0o600))
+		}
+		if shards > 1 { // a partial result is not reported as a verdict
+			if failed {
+				os.Exit(1)
+			}
+			return
+		}
+	}
+	var rows []summary
+	for _, t := range tallies {
+		s := t.summarise(waived)
+		rows = append(rows, s)
+		fmt.Printf("%-40s killed %4d  lived %3d  not covered %4d  not viable %3d  efficacy %5.1f%%\n",
+			t.Package, s.Killed, s.Lived, s.NotCovered, s.NotViable, s.Efficacy())
+	}
+	if *write != "" { // shortcut: rewrites the whole file, so -write every baselined package in one run; merge rows if that gets slow
+		must(os.WriteFile(*write, []byte(baselineMarkdown(rows)), 0o600))
+	}
+	if *gate != "" && !gateOK(rows, *gate) {
+		failed = true
+	}
+	if failed {
+		os.Exit(1)
+	}
+}
+
+// gateOK reports whether every package with a baseline row is at or above it.
+func gateOK(rows []summary, path string) bool {
+	ok := true
+	base := readBaseline(path)
+	for _, s := range rows {
+		if want, found := base[s.Package]; found && s.Efficacy()+0.05 < want {
+			fmt.Printf("GATE %s: efficacy %.1f%% fell below the baseline %.1f%%\n", s.Package, s.Efficacy(), want)
+			ok = false
+		}
+	}
+	return ok
+}
+
+// runAll mutates each package (or its shard of it); failed is true when a
+// package's own tests fail.
+func runAll(pkgs []string, diff string, shard, shards int) (tallies []tally, failed bool) {
+	for _, pkg := range pkgs {
+		res, err := runPackage(pkg, diff, shard, shards)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, pkg+":", err)
 			failed = true
 			continue
 		}
-		s := summarise(pkg, res, waived)
-		rows = append(rows, s)
-		fmt.Printf("%-40s killed %4d  lived %3d  not covered %4d  not viable %3d  efficacy %5.1f%%\n",
-			pkg, s.Killed, s.Lived, s.NotCovered, s.NotViable, s.Efficacy())
-	}
-	if *write != "" { // shortcut: rewrites the whole file, so -write every baselined package in one run; merge rows if that gets slow
-		must(os.WriteFile(*write, []byte(baselineMarkdown(rows)), 0o600))
-	}
-	if *gate != "" {
-		base := readBaseline(*gate)
-		for _, s := range rows {
-			if want, ok := base[s.Package]; ok && s.Efficacy()+0.05 < want {
-				fmt.Printf("GATE %s: efficacy %.1f%% fell below the baseline %.1f%%\n", s.Package, s.Efficacy(), want)
-				failed = true
-			}
+		t := tallyOf(pkg, res)
+		if shards > 1 {
+			t.Shard, t.Shards = shard, shards
 		}
+		tallies = append(tallies, t)
 	}
-	if failed {
-		os.Exit(1)
-	}
+	return tallies, failed
 }
 
 // expand turns ./internal/... style patterns into package directories.
@@ -129,7 +189,7 @@ func expand(args []string) []string {
 	return pkgs
 }
 
-func runPackage(pkg, diffRev string) ([]result, error) {
+func runPackage(pkg, diffRev string, shard, shards int) ([]result, error) {
 	files, _ := filepath.Glob(filepath.Join(pkg, "*.go"))
 	var ms []mutant
 	for _, f := range files {
@@ -150,6 +210,7 @@ func runPackage(pkg, diffRev string) ([]result, error) {
 			}
 		}
 	}
+	ms = shardOf(ms, shard, shards)
 	if len(ms) == 0 {
 		return nil, nil
 	}
@@ -362,24 +423,133 @@ func (s summary) Efficacy() float64 {
 }
 
 func summarise(pkg string, res []result, waived map[string]bool) summary {
-	s := summary{Package: pkg}
+	return tallyOf(pkg, res).summarise(waived)
+}
+
+// tally is the raw, waiver-free outcome of a run (or one shard of it): the
+// counts plus the key of every LIVED mutant, so the waivers can be applied
+// once, after the shards are summed.
+type tally struct {
+	Package    string   `json:"package"`
+	Shard      int      `json:"shard"`  // 1-based; 0 when the run was not sharded
+	Shards     int      `json:"shards"` // 0 when the run was not sharded
+	Killed     int      `json:"killed"` // includes TIMED OUT
+	NotCovered int      `json:"not_covered"`
+	NotViable  int      `json:"not_viable"`
+	Lived      []string `json:"lived"` // file:line:operator of each LIVED mutant
+}
+
+func tallyOf(pkg string, res []result) tally {
+	t := tally{Package: pkg}
 	for _, r := range res {
 		switch r.Verdict {
 		case vKilled, vTimedOut:
-			s.Killed++
+			t.Killed++
 		case vLived:
-			if waived[fmt.Sprintf("%s:%d:%s", strings.TrimPrefix(r.File, "./"), r.Line, r.Op)] {
-				s.Waived++
-			} else {
-				s.Lived++
-			}
+			t.Lived = append(t.Lived, fmt.Sprintf("%s:%d:%s", strings.TrimPrefix(r.File, "./"), r.Line, r.Op))
 		case vNotCovered:
-			s.NotCovered++
+			t.NotCovered++
 		case vNotViable:
-			s.NotViable++
+			t.NotViable++
+		}
+	}
+	return t
+}
+
+func (t tally) summarise(waived map[string]bool) summary {
+	s := summary{Package: t.Package, Killed: t.Killed, NotCovered: t.NotCovered, NotViable: t.NotViable}
+	for _, k := range t.Lived {
+		if waived[k] {
+			s.Waived++
+		} else {
+			s.Lived++
 		}
 	}
 	return s
+}
+
+// parseShard reads "i/n" (1-based i); the empty string is one shard of one.
+func parseShard(v string) (shard, shards int, err error) {
+	if v == "" {
+		return 1, 1, nil
+	}
+	a, b, ok := strings.Cut(v, "/")
+	shard, e1 := strconv.Atoi(a)
+	shards, e2 := strconv.Atoi(b)
+	if !ok || e1 != nil || e2 != nil || shards < 1 || shard < 1 || shard > shards {
+		return 0, 0, fmt.Errorf("-shard %q: want i/n with 1 <= i <= n", v)
+	}
+	return shard, shards, nil
+}
+
+// shardOf keeps the mutants whose index in the stable list is shard-1 modulo
+// shards: the shards are disjoint and their union is the whole list.
+func shardOf(ms []mutant, shard, shards int) []mutant {
+	if shards <= 1 {
+		return ms
+	}
+	var out []mutant
+	for i, m := range ms {
+		if i%shards == shard-1 {
+			out = append(out, m)
+		}
+	}
+	return out
+}
+
+func readTallies(files []string) ([]tally, error) {
+	if len(files) == 0 {
+		return nil, fmt.Errorf("-aggregate: no shard files given")
+	}
+	var all []tally
+	for _, f := range files {
+		b, err := os.ReadFile(f) // #nosec G304 -- developer tool: reads the shard files the developer passed
+		if err != nil {
+			return nil, err
+		}
+		var ts []tally
+		if err := json.Unmarshal(b, &ts); err != nil {
+			return nil, fmt.Errorf("%s: %w", f, err)
+		}
+		all = append(all, ts...)
+	}
+	return all, nil
+}
+
+// mergeTallies sums the shards of each package, in order of first appearance.
+// It refuses a package whose shards are not exactly 1..n, once each: a missing
+// shard would otherwise pass the gate on a fraction of the mutants.
+func mergeTallies(ts []tally) ([]tally, error) {
+	var order []string
+	by := map[string][]tally{}
+	for _, t := range ts {
+		if _, ok := by[t.Package]; !ok {
+			order = append(order, t.Package)
+		}
+		by[t.Package] = append(by[t.Package], t)
+	}
+	var out []tally
+	for _, pkg := range order {
+		parts := by[pkg]
+		n := max(parts[0].Shards, 1)
+		seen := map[int]bool{}
+		m := tally{Package: pkg}
+		for _, p := range parts {
+			if max(p.Shards, 1) != n || seen[max(p.Shard, 1)] || max(p.Shard, 1) > n {
+				return nil, fmt.Errorf("%s: inconsistent or duplicate shard files", pkg)
+			}
+			seen[max(p.Shard, 1)] = true
+			m.Killed += p.Killed
+			m.NotCovered += p.NotCovered
+			m.NotViable += p.NotViable
+			m.Lived = append(m.Lived, p.Lived...)
+		}
+		if len(seen) != n {
+			return nil, fmt.Errorf("%s: have %d of %d shards", pkg, len(seen), n)
+		}
+		out = append(out, m)
+	}
+	return out, nil
 }
 
 func readWaivers(path string) map[string]bool {

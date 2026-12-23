@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { request } from '@playwright/test'
 import { expectAccessible } from '../../../lib/qa/a11y'
 import { expect, knownBug, signInToConsole, toast } from '../../../lib/qa/fixtures'
@@ -263,10 +264,11 @@ test.describe('IP rule actions', () => {
     const clientId = clients.rows.find((c) => c.name === 'auth-identity')!.identifier
     let next = 0
     const range = `203.0.113.${1 + Math.floor(Math.random() * 100)}`.replace(/\.\d+$/, '')
+    // A fresh unknown username per probe: the lockout is keyed on what was typed (AUN-025).
     const probe = async () => {
       const ctx = await request.newContext({ baseURL: IDENTITY_API, ignoreHTTPSErrors: true, extraHTTPHeaders: { 'X-Forwarded-For': `${range}.${100 + (next++ % 150)}` } })
       try {
-        return (await ctx.post(`/api/v1/login?client_id=${clientId}`, { data: { username: 'nobody', password: 'x' } })).status()
+        return (await ctx.post(`/api/v1/login?client_id=${clientId}`, { data: { username: `nobody-${randomUUID()}`, password: 'x' } })).status()
       } finally {
         await ctx.dispose()
       }

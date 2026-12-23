@@ -86,7 +86,10 @@ export function withSmsConfig<T>(operator: Operator, fn: (original: SmsConfig) =
     try {
       return await fn(original)
     } finally {
-      await operator.api('PUT', SMS_API, smsBody(original))
+      // A provider change needs a new auth_token (PLT-047); the stored one cannot be read back, so a placeholder goes in.
+      const current = await operator.api<SmsConfig>('GET', SMS_API)
+      const switched = current.provider !== (original.provider || 'twilio')
+      await operator.api('PUT', SMS_API, switched ? { ...smsBody(original), auth_token: secretValue('sms-restore') } : smsBody(original))
     }
   })
 }

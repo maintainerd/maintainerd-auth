@@ -78,7 +78,7 @@ test.describe('sign-in log', () => {
     }
   })
 
-  test('C-MON-04 date ranges: date_from and date_to bound the list inclusively, a window that holds nothing is empty, an inverted one too', async ({ operator, seedUser }) => {
+  test('C-MON-04 date ranges: date_from and date_to bound the list inclusively, a window that holds nothing is empty, an inverted one is refused', async ({ operator, seedUser }) => {
     const { ip, success, failure } = await seedSignIns(operator, seedUser)
     const at = (e: AuthEvent) => e.created_at
     const hour = 3_600_000
@@ -89,7 +89,9 @@ test.describe('sign-in log', () => {
     expect((await eventList(operator, { ip_address: ip, date_from: iso(Date.now() + hour) })).total).toBe(0)
     expect((await eventList(operator, { ip_address: ip, date_to: iso(Date.now() - hour) })).total).toBe(0)
     expect((await eventList(operator, { ip_address: ip, date_from: iso(Date.now() - hour), date_to: iso(Date.now() + hour) })).total).toBe(2)
-    expect((await eventList(operator, { ip_address: ip, date_from: iso(Date.now() + hour), date_to: iso(Date.now() - hour) })).total).toBe(0)
+    // An inverted range is refused, not answered with an empty list (PLT-044).
+    const inverted = await operator.raw('GET', `${EVENTS_API}?ip_address=${ip}&date_from=${encodeURIComponent(iso(Date.now() + hour))}&date_to=${encodeURIComponent(iso(Date.now() - hour))}`)
+    expect(inverted.status()).toBe(400)
     // The bounds themselves are inside the range (>= and <=).
     expect((await eventList(operator, { ip_address: ip, date_from: at(failure), date_to: at(failure) })).rows.map((r) => r.auth_event_id)).toEqual([failure.auth_event_id])
     // A range is honoured by the export as well.

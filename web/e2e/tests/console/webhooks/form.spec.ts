@@ -449,6 +449,7 @@ test.describe('edit webhook', () => {
     expect(text).not.toContain(hook.secret)
     await secret.done.click()
     await expect(page).toHaveURL(new RegExp(`/webhooks/${hook.id}$`))
+    await expect(secret.heading).toBeHidden()
     expect(await page.evaluate(() => document.body.innerText)).not.toContain(fresh)
   })
 

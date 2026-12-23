@@ -137,7 +137,8 @@ for (const kind of [EMAIL, SMS]) {
 
     test(`${idFor(kind, 9)} D the server saves a very large body and returns it unchanged`, async ({ page, operator }) => {
       const big = kind.fields[kind.fields.length - 1]
-      const body = `${'0123456789'.repeat(10_000)}`
+      // The largest body the server accepts: 100000 characters for an email body, 1600 for an SMS message (PLT-046).
+      const body = '0123456789'.repeat(kind.key === 'email' ? 10_000 : 160)
       await withTemplate(operator, kind, async (original) => {
         const form = new TemplateForm(page, kind)
         await form.open(idOf(kind, original))
@@ -340,7 +341,6 @@ test.describe('email template subject', () => {
   })
 
   test('C-TPL-04 D 255 emoji (four bytes each) are 255 characters: saved; 256 refused by the server with its own message', async ({ page, operator }) => {
-    knownBug('IAM-040', 'server length limits count bytes, not characters')
     await withTemplate(operator, EMAIL, async (original) => {
       const form = new TemplateForm(page, EMAIL)
       await form.open(idOf(EMAIL, original))

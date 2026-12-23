@@ -19,6 +19,10 @@ const (
 	SortOrderDesc = pagination.SortOrderDesc
 )
 
+// settingFieldEnabled is the "enabled" switch every tenant setting category
+// carries in its config.
+const settingFieldEnabled = "enabled"
+
 // tracer names this package's spans after the package (R13), so a trace
 // shows which domain a span came from.
 var tracer = otel.Tracer("github.com/maintainerd/maintainerd-auth/internal/tenant")

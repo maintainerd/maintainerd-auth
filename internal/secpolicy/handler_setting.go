@@ -13,13 +13,13 @@ import (
 )
 
 var configDisplayLabels = map[string]string{
-	"mfa":          "General",
-	"password":     "Password",
-	"session":      "Session",
-	"threat":       "Threat",
-	"lockout":      "IP",
-	"registration": "Registration",
-	"token":        "Token",
+	settingKeyMFA:          "General",
+	settingKeyPassword:     "Password",
+	settingKeySession:      "Session",
+	settingKeyThreat:       "Threat",
+	settingKeyLockout:      "IP",
+	settingKeyRegistration: "Registration",
+	settingKeyToken:        "Token",
 }
 
 // SecuritySettingHandler handles security configuration operations.
@@ -47,7 +47,7 @@ func NewSecuritySettingHandler(securitySettingService SecuritySettingService) *S
 // Returns the current general security configuration settings for the authenticated
 // tenant. The tenant is extracted from the request context (validated by middleware).
 func (h *SecuritySettingHandler) GetMFAConfig(w http.ResponseWriter, r *http.Request) {
-	h.getConfig(w, r, "mfa")
+	h.getConfig(w, r, settingKeyMFA)
 }
 
 // GetPasswordConfig retrieves password security configuration for the tenant.
@@ -57,7 +57,7 @@ func (h *SecuritySettingHandler) GetMFAConfig(w http.ResponseWriter, r *http.Req
 // Returns the current password security policy settings (complexity, expiration,
 // history, etc.) for the authenticated tenant.
 func (h *SecuritySettingHandler) GetPasswordConfig(w http.ResponseWriter, r *http.Request) {
-	h.getConfig(w, r, "password")
+	h.getConfig(w, r, settingKeyPassword)
 }
 
 // GetSessionConfig retrieves session security configuration for the tenant.
@@ -67,7 +67,7 @@ func (h *SecuritySettingHandler) GetPasswordConfig(w http.ResponseWriter, r *htt
 // Returns the current session management settings (timeout, concurrent sessions,
 // idle timeout, etc.) for the authenticated tenant.
 func (h *SecuritySettingHandler) GetSessionConfig(w http.ResponseWriter, r *http.Request) {
-	h.getConfig(w, r, "session")
+	h.getConfig(w, r, settingKeySession)
 }
 
 // GetThreatConfig retrieves threat security configuration for the tenant.
@@ -77,7 +77,7 @@ func (h *SecuritySettingHandler) GetSessionConfig(w http.ResponseWriter, r *http
 // Returns the current threat protection settings (brute force protection, rate limiting,
 // suspicious activity detection, etc.) for the authenticated tenant.
 func (h *SecuritySettingHandler) GetThreatConfig(w http.ResponseWriter, r *http.Request) {
-	h.getConfig(w, r, "threat")
+	h.getConfig(w, r, settingKeyThreat)
 }
 
 // GetLockoutConfig retrieves IP security configuration for the tenant.
@@ -87,7 +87,7 @@ func (h *SecuritySettingHandler) GetThreatConfig(w http.ResponseWriter, r *http.
 // Returns the current IP-based security settings (IP whitelisting, geolocation
 // restrictions, etc.) for the authenticated tenant.
 func (h *SecuritySettingHandler) GetLockoutConfig(w http.ResponseWriter, r *http.Request) {
-	h.getConfig(w, r, "lockout")
+	h.getConfig(w, r, settingKeyLockout)
 }
 
 // UpdateMFAConfig updates general security configuration for the tenant.
@@ -98,7 +98,7 @@ func (h *SecuritySettingHandler) GetLockoutConfig(w http.ResponseWriter, r *http
 // is audited, capturing the user who made the change along with their IP address
 // and user agent for compliance tracking.
 func (h *SecuritySettingHandler) UpdateMFAConfig(w http.ResponseWriter, r *http.Request) {
-	h.updateConfig(w, r, "mfa")
+	h.updateConfig(w, r, settingKeyMFA)
 }
 
 // UpdatePasswordConfig updates password security configuration for the tenant.
@@ -108,7 +108,7 @@ func (h *SecuritySettingHandler) UpdateMFAConfig(w http.ResponseWriter, r *http.
 // Updates password policy settings for the authenticated tenant (complexity requirements,
 // expiration rules, history tracking, etc.). This operation is audited.
 func (h *SecuritySettingHandler) UpdatePasswordConfig(w http.ResponseWriter, r *http.Request) {
-	h.updateConfig(w, r, "password")
+	h.updateConfig(w, r, settingKeyPassword)
 }
 
 // UpdateSessionConfig updates session security configuration for the tenant.
@@ -118,7 +118,7 @@ func (h *SecuritySettingHandler) UpdatePasswordConfig(w http.ResponseWriter, r *
 // Updates session management settings for the authenticated tenant (timeouts, concurrent
 // session limits, idle timeout policies, etc.). This operation is audited.
 func (h *SecuritySettingHandler) UpdateSessionConfig(w http.ResponseWriter, r *http.Request) {
-	h.updateConfig(w, r, "session")
+	h.updateConfig(w, r, settingKeySession)
 }
 
 // UpdateThreatConfig updates threat security configuration for the tenant.
@@ -128,7 +128,7 @@ func (h *SecuritySettingHandler) UpdateSessionConfig(w http.ResponseWriter, r *h
 // Updates threat protection settings for the authenticated tenant (brute force detection,
 // rate limiting, suspicious activity thresholds, etc.). This operation is audited.
 func (h *SecuritySettingHandler) UpdateThreatConfig(w http.ResponseWriter, r *http.Request) {
-	h.updateConfig(w, r, "threat")
+	h.updateConfig(w, r, settingKeyThreat)
 }
 
 // UpdateLockoutConfig updates IP security configuration for the tenant.
@@ -138,35 +138,35 @@ func (h *SecuritySettingHandler) UpdateThreatConfig(w http.ResponseWriter, r *ht
 // Updates IP-based security settings for the authenticated tenant (IP whitelisting,
 // geolocation restrictions, VPN/proxy detection, etc.). This operation is audited.
 func (h *SecuritySettingHandler) UpdateLockoutConfig(w http.ResponseWriter, r *http.Request) {
-	h.updateConfig(w, r, "lockout")
+	h.updateConfig(w, r, settingKeyLockout)
 }
 
 // GetRegistrationConfig retrieves registration security configuration for the tenant.
 //
 // GET /security-settings/registration
 func (h *SecuritySettingHandler) GetRegistrationConfig(w http.ResponseWriter, r *http.Request) {
-	h.getConfig(w, r, "registration")
+	h.getConfig(w, r, settingKeyRegistration)
 }
 
 // GetTokenConfig retrieves token security configuration for the tenant.
 //
 // GET /security-settings/token
 func (h *SecuritySettingHandler) GetTokenConfig(w http.ResponseWriter, r *http.Request) {
-	h.getConfig(w, r, "token")
+	h.getConfig(w, r, settingKeyToken)
 }
 
 // UpdateRegistrationConfig updates registration security configuration for the tenant.
 //
 // PUT /security-settings/registration
 func (h *SecuritySettingHandler) UpdateRegistrationConfig(w http.ResponseWriter, r *http.Request) {
-	h.updateConfig(w, r, "registration")
+	h.updateConfig(w, r, settingKeyRegistration)
 }
 
 // UpdateTokenConfig updates token security configuration for the tenant.
 //
 // PUT /security-settings/token
 func (h *SecuritySettingHandler) UpdateTokenConfig(w http.ResponseWriter, r *http.Request) {
-	h.updateConfig(w, r, "token")
+	h.updateConfig(w, r, settingKeyToken)
 }
 
 func (h *SecuritySettingHandler) getConfig(w http.ResponseWriter, r *http.Request, configType string) {
@@ -231,19 +231,19 @@ func (h *SecuritySettingHandler) updateConfig(w http.ResponseWriter, r *http.Req
 
 func (h *SecuritySettingHandler) fetchConfigByType(ctx context.Context, tenantID int64, configType string) (map[string]any, error) {
 	switch configType {
-	case "mfa":
+	case settingKeyMFA:
 		return h.securitySettingService.GetMFAConfig(ctx, tenantID)
-	case "password":
+	case settingKeyPassword:
 		return h.securitySettingService.GetPasswordConfig(ctx, tenantID)
-	case "session":
+	case settingKeySession:
 		return h.securitySettingService.GetSessionConfig(ctx, tenantID)
-	case "threat":
+	case settingKeyThreat:
 		return h.securitySettingService.GetThreatConfig(ctx, tenantID)
-	case "lockout":
+	case settingKeyLockout:
 		return h.securitySettingService.GetLockoutConfig(ctx, tenantID)
-	case "registration":
+	case settingKeyRegistration:
 		return h.securitySettingService.GetRegistrationConfig(ctx, tenantID)
-	case "token":
+	case settingKeyToken:
 		return h.securitySettingService.GetTokenConfig(ctx, tenantID)
 	default:
 		return nil, fmt.Errorf("invalid config type: %s", configType)
@@ -253,19 +253,19 @@ func (h *SecuritySettingHandler) fetchConfigByType(ctx context.Context, tenantID
 func (h *SecuritySettingHandler) updateConfigByType(ctx context.Context, tenantID int64, configType string, config map[string]any, updatedBy int64, ipAddress, userAgent string) error {
 	var err error
 	switch configType {
-	case "mfa":
+	case settingKeyMFA:
 		_, err = h.securitySettingService.UpdateMFAConfig(ctx, tenantID, config, updatedBy, ipAddress, userAgent)
-	case "password":
+	case settingKeyPassword:
 		_, err = h.securitySettingService.UpdatePasswordConfig(ctx, tenantID, config, updatedBy, ipAddress, userAgent)
-	case "session":
+	case settingKeySession:
 		_, err = h.securitySettingService.UpdateSessionConfig(ctx, tenantID, config, updatedBy, ipAddress, userAgent)
-	case "threat":
+	case settingKeyThreat:
 		_, err = h.securitySettingService.UpdateThreatConfig(ctx, tenantID, config, updatedBy, ipAddress, userAgent)
-	case "lockout":
+	case settingKeyLockout:
 		_, err = h.securitySettingService.UpdateLockoutConfig(ctx, tenantID, config, updatedBy, ipAddress, userAgent)
-	case "registration":
+	case settingKeyRegistration:
 		_, err = h.securitySettingService.UpdateRegistrationConfig(ctx, tenantID, config, updatedBy, ipAddress, userAgent)
-	case "token":
+	case settingKeyToken:
 		_, err = h.securitySettingService.UpdateTokenConfig(ctx, tenantID, config, updatedBy, ipAddress, userAgent)
 	default:
 		return fmt.Errorf("invalid config type: %s", configType)

@@ -19,6 +19,18 @@ const (
 	SortOrderDesc = pagination.SortOrderDesc
 )
 
+// Setting keys: the category names of a tenant's security settings, used as
+// the URL segment, the default-config key and the persisted column selector.
+const (
+	settingKeyMFA          = "mfa"
+	settingKeyPassword     = "password"
+	settingKeySession      = "session"
+	settingKeyThreat       = "threat"
+	settingKeyLockout      = "lockout"
+	settingKeyRegistration = "registration"
+	settingKeyToken        = "token"
+)
+
 // tracer names this package's spans after the package (R13), so a trace
 // shows which domain a span came from.
 var tracer = otel.Tracer("github.com/maintainerd/maintainerd-auth/internal/secpolicy")

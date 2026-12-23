@@ -23,7 +23,7 @@ func (r TenantSettingUpdateConfigRequestDTO) ValidateRateLimitConfig() error {
 	}
 	for key, value := range r {
 		switch key {
-		case "enabled", "per_ip":
+		case settingFieldEnabled, "per_ip":
 			if _, ok := value.(bool); !ok {
 				return validation.NewError("validation_error", key+" must be a boolean")
 			}
@@ -64,7 +64,7 @@ func (r TenantSettingUpdateConfigRequestDTO) ValidateAuditConfig() error {
 	}
 	for key, value := range r {
 		switch key {
-		case "enabled", "pii_masking":
+		case settingFieldEnabled, "pii_masking":
 			if _, ok := value.(bool); !ok {
 				return validation.NewError("validation_error", key+" must be a boolean")
 			}
@@ -104,7 +104,7 @@ func (r TenantSettingUpdateConfigRequestDTO) ValidateMaintenanceConfig() error {
 	var start, end *time.Time
 	for key, value := range r {
 		switch key {
-		case "enabled":
+		case settingFieldEnabled:
 			if _, ok := value.(bool); !ok {
 				return validation.NewError("validation_error", "enabled must be a boolean")
 			}

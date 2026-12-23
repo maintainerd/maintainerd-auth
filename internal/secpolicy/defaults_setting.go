@@ -7,7 +7,7 @@ import (
 )
 
 var defaultSecuritySettingConfigs = map[string]map[string]any{
-	"password": {
+	settingKeyPassword: {
 		"min_length":                        12,
 		"max_length":                        128,
 		"require_uppercase":                 false,
@@ -22,7 +22,7 @@ var defaultSecuritySettingConfigs = map[string]map[string]any{
 		"hash_algorithm":                    "argon2id",
 		"min_strength_score":                2,
 	},
-	"mfa": {
+	settingKeyMFA: {
 		"mode":                              "optional",
 		"allowed_methods":                   []string{"totp", "webauthn", "recovery_code"},
 		"totp_issuer":                       "Maintainerd-Auth",
@@ -38,7 +38,7 @@ var defaultSecuritySettingConfigs = map[string]map[string]any{
 		"admin_grace_period_days":           0,
 		"step_up_ttl_minutes":               5,
 	},
-	"session": {
+	settingKeySession: {
 		"access_token_ttl_minutes":             15,
 		"refresh_token_ttl_days":               30,
 		"max_concurrent_sessions":              5,
@@ -51,14 +51,14 @@ var defaultSecuritySettingConfigs = map[string]map[string]any{
 		"cookie_same_site":                     "Lax",
 		"revoke_sessions_on_password_change":   true,
 	},
-	"token": {
+	settingKeyToken: {
 		"clock_skew_leeway_seconds":      30,
 		"additional_id_token_claims":     []string{"roles", "tenant_id"},
 		"additional_access_token_claims": []string{"roles", "tenant_id"},
 		"signing_algorithm":              "RS256",
 		"require_pkce":                   true,
 	},
-	"lockout": {
+	settingKeyLockout: {
 		"enabled":                      true,
 		"max_failed_attempts":          5,
 		"lockout_duration_minutes":     30,
@@ -70,7 +70,7 @@ var defaultSecuritySettingConfigs = map[string]map[string]any{
 		"progression_reset_hours":      24,
 		"notify_user_on_lockout":       true,
 	},
-	"registration": {
+	settingKeyRegistration: {
 		"self_registration_enabled":    true,
 		"require_email_verification":   true,
 		"require_phone_verification":   false,
@@ -88,7 +88,7 @@ var defaultSecuritySettingConfigs = map[string]map[string]any{
 		// once (Keycloak). The user can cancel from the emailed link until then.
 		"account_deletion_grace_days": 14,
 	},
-	"threat": {
+	settingKeyThreat: {
 		"brute_force_detection_enabled":             true,
 		"impossible_travel_detection_enabled":       true,
 		"new_device_notification_enabled":           true,
@@ -132,13 +132,13 @@ func DefaultSecuritySettingJSON(configType string) datatypes.JSON {
 func NewDefaultSecuritySetting(tenantID int64) SecuritySetting {
 	return SecuritySetting{
 		TenantID:           tenantID,
-		MFAConfig:          DefaultSecuritySettingJSON("mfa"),
-		PasswordConfig:     DefaultSecuritySettingJSON("password"),
-		SessionConfig:      DefaultSecuritySettingJSON("session"),
-		ThreatConfig:       DefaultSecuritySettingJSON("threat"),
-		LockoutConfig:      DefaultSecuritySettingJSON("lockout"),
-		RegistrationConfig: DefaultSecuritySettingJSON("registration"),
-		TokenConfig:        DefaultSecuritySettingJSON("token"),
+		MFAConfig:          DefaultSecuritySettingJSON(settingKeyMFA),
+		PasswordConfig:     DefaultSecuritySettingJSON(settingKeyPassword),
+		SessionConfig:      DefaultSecuritySettingJSON(settingKeySession),
+		ThreatConfig:       DefaultSecuritySettingJSON(settingKeyThreat),
+		LockoutConfig:      DefaultSecuritySettingJSON(settingKeyLockout),
+		RegistrationConfig: DefaultSecuritySettingJSON(settingKeyRegistration),
+		TokenConfig:        DefaultSecuritySettingJSON(settingKeyToken),
 		Version:            1,
 	}
 }
@@ -148,13 +148,13 @@ func ApplySecuritySettingDefaults(setting *SecuritySetting) bool {
 		return false
 	}
 	changed := false
-	changed = applyDefaultJSON(&setting.MFAConfig, "mfa") || changed
-	changed = applyDefaultJSON(&setting.PasswordConfig, "password") || changed
-	changed = applyDefaultJSON(&setting.SessionConfig, "session") || changed
-	changed = applyDefaultJSON(&setting.ThreatConfig, "threat") || changed
-	changed = applyDefaultJSON(&setting.LockoutConfig, "lockout") || changed
-	changed = applyDefaultJSON(&setting.RegistrationConfig, "registration") || changed
-	changed = applyDefaultJSON(&setting.TokenConfig, "token") || changed
+	changed = applyDefaultJSON(&setting.MFAConfig, settingKeyMFA) || changed
+	changed = applyDefaultJSON(&setting.PasswordConfig, settingKeyPassword) || changed
+	changed = applyDefaultJSON(&setting.SessionConfig, settingKeySession) || changed
+	changed = applyDefaultJSON(&setting.ThreatConfig, settingKeyThreat) || changed
+	changed = applyDefaultJSON(&setting.LockoutConfig, settingKeyLockout) || changed
+	changed = applyDefaultJSON(&setting.RegistrationConfig, settingKeyRegistration) || changed
+	changed = applyDefaultJSON(&setting.TokenConfig, settingKeyToken) || changed
 	return changed
 }
 

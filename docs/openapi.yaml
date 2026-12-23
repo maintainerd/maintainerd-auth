@@ -1148,6 +1148,30 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '429':
+          description: >-
+            Throttled, or locked out after too many failed attempts. A lockout
+            carries `code: account_locked` and a `Retry-After`, in the same shape
+            whether the identifier was typed as the username or the email and
+            whether or not it names an account; a plain throttle has no code
+            (AUN-025).
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+              description: Seconds until the sign-in may be tried again.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  error:
+                    type: string
+                  code:
+                    type: string
+                    enum: [account_locked]
         '500':
           $ref: '#/components/responses/InternalError'
 
@@ -1156,6 +1180,13 @@ paths:
     post:
       tags: [Auth]
       summary: Register a new user account
+      description: >-
+        Self sign-up. Send an `email` and a `password`; the username is derived
+        from the email unless one is given (AUN-023). A sign-up for an email that
+        already has an account is answered exactly like a new one (201, same body
+        shape as a pending sign-up) and the owner of the address is mailed "you
+        already have an account" instead; nothing is created (AUN-027). A taken
+        explicit `username` is still 409.
       operationId: register
       security: []
       parameters:
@@ -1177,10 +1208,18 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/RegisterResponse'
+        '201':
+          description: >-
+            Registered, or the email already has an account (indistinguishable
+            when the sign-up needs email verification: `email_verification_required`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegisterResponse'
         '400':
           $ref: '#/components/responses/BadRequest'
         '409':
-          description: User already exists
+          description: An explicit `username` is already taken in the tenant
           content:
             application/json:
               schema:
@@ -1714,7 +1753,9 @@ paths:
         '302':
           description: >-
             Redirect to the validated post_logout_redirect_uri; without one, to
-            the hosted login's /logout page (client_id kept). A refused request
+            the hosted login's /logout page (client_id kept). An `id_token_hint`
+            issued for a client of another tenant than the request host's is no
+            hint: nothing is ended and its logout URI is not the redirect (MTN-023). A refused request
             (bad hint, client mismatch, unregistered URI) also redirects to
             /logout with ?error=<code> and does not end the session.
         '200':
@@ -4175,6 +4216,8 @@ paths:
       operationId: setupSetupCreateAdmin
       security: []
       description: |
+        `username` is optional: the first-run wizard sends the email and the
+        username is derived from it (AUN-023).
         Gated first-run mutation (D13). With SETUP_BOOTSTRAP_TOKEN set, send it in
         X-Setup-Token (401 otherwise; 403 on an orchestrated instance). Without a
         token, production accepts only a direct loopback peer (403 otherwise).
@@ -4513,7 +4556,9 @@ paths:
         invitee registers an account of this tenant (nothing is copied from the root
         tenant) and becomes a member with `role` on acceptance. The owner and admins
         invite `admin` and `member`; root IT (cross-tenant rule) invites the first
-        `owner` of an ownerless tenant, which activates a pending tenant.
+        `owner` of an ownerless tenant, which activates a pending tenant. When no
+        email delivery is configured for the tenant (nor the system tenant) the
+        answer is a 400 that says so and nothing is created (TEN-030).
       requestBody:
         required: true
         content:
@@ -4532,7 +4577,11 @@ paths:
         '201':
           description: Invite sent; body `data.invite_id`
         '400':
-          $ref: '#/components/responses/BadRequest'
+          description: Invalid request, or email delivery is not set up so the invitation cannot be sent (no invite is created)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '403':
           $ref: '#/components/responses/Forbidden'
         '409':
@@ -4934,7 +4983,11 @@ paths:
       tags: [Users]
       summary: Unlock User (User)
       operationId: userUserUnlockUser
-      description: Requires a step-up (acr 2) session.
+      description: >-
+        Requires a step-up (acr 2) session. Clears every lockout record the
+        sign-in reads: the account key, the username and the email (as stored and
+        lower-cased), and the limiter's lock and counters for each typed form, so
+        the right password signs in at once (AUN-026).
       responses:
         '2XX':
           description: Success
@@ -6407,9 +6460,34 @@ paths:
       summary: Register Invite Public (Register)
       operationId: authnRegisterRegisterInvitePublic
       security: []
+      description: >-
+        Accept a signed invitation. The invited email is the account's; the body
+        needs only a `password`, and the username is derived from the email unless
+        one is given (AUN-023). A username with characters outside letters, digits
+        and `. _ -` is a 400, never a 500.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password]
+              properties:
+                username:
+                  type: string
+                  maxLength: 255
+                  pattern: '^[A-Za-z0-9._-]+$'
+                password:
+                  type: string
+                  format: password
+                  maxLength: 128
       responses:
         '2XX':
           description: Success
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          description: An explicit `username` is already taken, or the invited email is already registered
         default:
           description: Error envelope (see the error schemas)
   /registration_context:
@@ -6421,7 +6499,17 @@ paths:
       summary: Get Public (Registration Context)
       operationId: authnRegistrationContextGetPublic
       security: []
+      description: >-
+        What the sign-up form must collect for `client_id` (and the optional
+        `registration_flow`). 200 for an active flow or none; 404 for an unknown,
+        inactive or foreign one, all alike (AUN-024).
       responses:
+        '200':
+          description: Required fields and the verification requirement
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          description: No such registration flow for this client
         '2XX':
           description: Success
         default:
@@ -9333,11 +9421,14 @@ components:
 
     RegisterRequest:
       type: object
-      required: [username, fullname, password]
+      required: [password]
+      description: A `username` or an `email` is required; with only an email the username is derived from it.
       properties:
         username:
           type: string
           maxLength: 255
+          pattern: '^[A-Za-z0-9._-]+$'
+          description: Optional when `email` is given. Letters, digits and `. _ -`; never an email address.
         fullname:
           type: string
           maxLength: 255

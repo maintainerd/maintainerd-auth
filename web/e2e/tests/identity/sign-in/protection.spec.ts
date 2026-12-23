@@ -3,7 +3,7 @@ import { clientIp, IDENTITY, IDENTITY_API } from '../../../lib/stack'
 import { apiFromRandomIp } from '../../../lib/qa/operator'
 import { RP } from '../../../lib/seed'
 import { expectIdentityAccessible as expectAccessible, loginUrlFor, rpClient } from '../../../lib/qa/hosted'
-import { expect, knownBug, pageFetch, test } from '../../../lib/qa/fixtures'
+import { expect, pageFetch, test } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import type { Page } from '@playwright/test'
 import { LoginForm } from './sign-in'
@@ -45,7 +45,6 @@ test.describe('lockout', () => {
   })
 
   test('I-LGN-34 A: a locked sign-in offers the way out: reset the password or use a backup code', async ({ page, readyUser }) => {
-    knownBug('AUN-025', 'the lockout answer carries no account_locked code, so the page shows the throttle text and never the reset / backup-code links')
     const user = await readyUser()
     const form = new LoginForm(page)
     await lockOut(page, form, user.username)
@@ -54,7 +53,6 @@ test.describe('lockout', () => {
   })
 
   test('I-LGN-31 A: an admin unlock lets the right password in again', async ({ page, readyUser, operator }) => {
-    knownBug('AUN-026', 'POST /users/{id}/unlock answers success but the account stays locked (it clears the username and email keys, not the account key or the limiter lock)')
     const user = await readyUser()
     const form = new LoginForm(page)
     await lockOut(page, form, user.username)

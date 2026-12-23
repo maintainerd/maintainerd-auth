@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | High |
 | Confidence | Confirmed (reproduced by Playwright, see Evidence) |
@@ -29,3 +29,7 @@ Clear every key the login can lock on: `uid:<id>`, the username, the email, and 
 
 ## Tests to add
 - Remove `knownBug('AUN-026', …)` from I-LGN-31 in `web/e2e/tests/identity/sign-in/protection.spec.ts`.
+
+## Fix 2026-12-23
+- `UnlockUser` clears the account key `uid:<id>`, the username and the email (as stored and lower-cased) in the DB lockout, and the limiter's lock and counters for each typed form in the tenant's scope and the unscoped one. `security.AccountLockoutKey` is the one definition of the account key.
+- Tests: `TestUserService_UnlockUser` (limiter keys), integration `TestAdminUnlock_LockedUserSignsInAtOnce` (lock, unlock, sign in typed as username and email). I-LGN-31 no longer carries `knownBug`.

@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | High |
 | Confidence | Confirmed (reproduced by Playwright, see Evidence) |
@@ -30,3 +30,7 @@ Find the nil collaborator (the service built in `internal/app/services.go` is ha
 
 ## Tests to add
 - Remove `knownBug('AUN-024', …)` from I-SGN-22 in `web/e2e/tests/identity/registration/signup.spec.ts`; the cases that stub the context (I-SGN-04, 06, 10) can then read the real one.
+
+## Fix 2026-12-23
+- The server bundle (`App.ServerApplication`) dropped `RegistrationContextService`, so the handler held a nil service. It is copied now.
+- Tests: `TestServerApplication_CarriesRegistrationContextService`; the handler's branch tests (400, 404, 500, 200, no-store) already cover each branch. I-SGN-22 no longer carries `knownBug`.

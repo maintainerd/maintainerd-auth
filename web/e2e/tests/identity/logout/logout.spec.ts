@@ -173,7 +173,6 @@ test.describe('logout', () => {
   })
 
   test('I-OUT-10 I: a logout aimed at another tenant\'s host does not end this tenant\'s session', async ({ page, readyUser, operator }) => {
-    knownBug('MTN-023', 'end_session on another tenant\'s host accepts a hint issued for a different tenant, redirects to its logout URI and revokes that tenant\'s session')
     const user = await readyUser()
     const client = await rpClient(operator, { label: 'qa-out' })
     const { idToken } = await signedInThroughRp(page, client, user)

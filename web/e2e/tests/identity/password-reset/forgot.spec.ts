@@ -1,5 +1,5 @@
 import { expectIdentityAccessible as expectAccessible, liveTenant, tenantUser } from '../../../lib/qa/hosted'
-import { expect, knownBug, test, uniqueName } from '../../../lib/qa/fixtures'
+import { expect, test, uniqueName } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { hasLink, mailbox, useMailSink } from '../../../lib/qa/mail'
 import { apiFromRandomIp } from '../../../lib/qa/operator'
@@ -123,7 +123,6 @@ test.describe('forgot password', () => {
   })
 
   test('I-PWR-08 H: only an active account is mailed a link; inactive, suspended and pending ones are answered alike and mailed nothing', async ({ operator, readyUser, seed }) => {
-    knownBug('AUN-028', 'forgot-password mails a reset link to inactive, suspended and pending accounts although the service means to skip them')
     const answers = new Set<string>()
     const skipped: ReturnType<typeof mailbox>[] = []
     for (const status of ['inactive', 'suspended', 'pending'] as const) {

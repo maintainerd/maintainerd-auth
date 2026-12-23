@@ -35,7 +35,6 @@ test.describe('invitation', () => {
   test.describe.configure({ timeout: 60_000 })
 
   test('I-SGN-50 A: an invited person sets a password and has an account', async ({ page, operator }) => {
-    knownBug('AUN-023', 'the sign-up and invitation forms send the email as the username; the database refuses "@" in a username and the invitation answers 500 "Registration failed"')
     const email = `${uniqueName('qa-inv')}@e2e.test`
     await page.goto(await invitationLink(operator, email))
     const form = invite(page)

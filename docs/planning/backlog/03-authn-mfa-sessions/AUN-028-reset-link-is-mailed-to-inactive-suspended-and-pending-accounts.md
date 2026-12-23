@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | Medium |
 | Confidence | Confirmed (reproduced by Playwright, see Evidence) |
@@ -29,3 +29,7 @@ Find why the status check does not apply (the lookup may return a status in anot
 
 ## Tests to add
 - Remove `knownBug('AUN-028', …)` from I-PWR-08 in `web/e2e/tests/identity/password-reset/forgot.spec.ts`.
+
+## Fix 2026-12-23
+- The inactive-status guard returned early but left `user` set, so the mail below went out anyway. It now clears `user`, so only an active account is mailed and every status answers like an unknown address.
+- Tests: `TestForgotPasswordService_SendPasswordResetEmail_NotActiveSendsNothing` (inactive, suspended, pending; failed before the fix). I-PWR-08 no longer carries `knownBug`.

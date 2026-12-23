@@ -14,7 +14,6 @@ import { REGISTER, RegisterForm, stubFlowContext, SIGNUP_PASSWORD, signUpByApi }
 test.describe('sign-up form', () => {
   test.describe.configure({ timeout: 90_000 })
   test('I-SGN-01 A: an email and a password create the account and lead to the verification step', async ({ page, operator }) => {
-    knownBug('AUN-023', 'the sign-up form sends the email as the username and the server refuses "@" in a username: every sign-up ends in "Validation failed"')
     const tenant = await liveTenant(operator)
     const form = new RegisterForm(page)
     await form.open(tenant.origin)
@@ -74,7 +73,6 @@ test.describe('sign-up form', () => {
   })
 
   test('I-SGN-22 A: a registration flow\'s link loads its requirements from the server', async ({ operator }) => {
-    knownBug('AUN-024', 'GET /registration_context panics on a nil service and answers 500 to every request, so no registration-flow link can load its requirements')
     const page = { route: async () => undefined } as never
     const { flow, clientId } = await stubFlowContext(page, operator, ['fullname', 'email'])
     const res = await (await apiFromRandomIp(IDENTITY_API)).get(`/api/v1/registration_context?client_id=${clientId}&registration_flow=${flow}`)
@@ -171,7 +169,7 @@ test.describe('sign-up form', () => {
     }
   })
 
-  test('I-SGN-11 E: a username or an email that is taken is refused with a 409, in any letter case', async ({ operator }) => {
+  test('I-SGN-11 E: a username that is taken is refused with a 409, in any letter case; an email that is taken answers like a new one and creates nothing (AUN-027)', async ({ operator }) => {
     const tenant = await liveTenant(operator)
     const username = uniqueName('qa-dup')
     const { email } = await signUpByApi(tenant, username)
@@ -179,8 +177,9 @@ test.describe('sign-up form', () => {
       (await tenant.newApi()).post(`/api/v1/register?client_id=${tenant.clientId}`, { data: { password: SIGNUP_PASSWORD, ...data } })
     expect((await post({ username, email: `other-${email}` })).status()).toBe(409)
     expect((await post({ username: username.toUpperCase(), email: `other2-${email}` })).status()).toBe(409)
-    expect((await post({ username: `${username}-b`, email })).status()).toBe(409)
-    expect((await post({ username: `${username}-c`, email: email.toUpperCase() })).status()).toBe(409)
+    // A known address is answered as a new one (201) and its owner is mailed; no second account exists.
+    expect((await post({ username: `${username}-b`, email })).status()).toBe(201)
+    expect((await post({ username: `${username}-c`, email: email.toUpperCase() })).status()).toBe(201)
     expect((await operator.api<{ rows: unknown[] }>('GET', `/api/v1/admin/tenants/${tenant.id}/users?page=1&limit=20&search=${username}`)).rows).toHaveLength(1)
   })
 
@@ -195,7 +194,6 @@ test.describe('sign-up form', () => {
   })
 
   test('I-SGN-13 E: sign-up answers an address that exists like one that does not', async ({ operator }) => {
-    knownBug('AUN-027', 'sign-up answers 409 for an email that has an account and 201 for one that has not: the form tells anyone which addresses are registered')
     const tenant = await liveTenant(operator)
     const { email } = await signUpByApi(tenant, uniqueName('qa-known'))
     const known = await (await tenant.newApi()).post(`/api/v1/register?client_id=${tenant.clientId}`, { data: { username: uniqueName('qa-x'), email, password: SIGNUP_PASSWORD } })
@@ -232,7 +230,6 @@ test.describe('sign-up form', () => {
   })
 
   test('I-SGN-16 G: the server\'s own refusals (a common password) are shown on the Password field', async ({ page, operator }) => {
-    knownBug('AUN-023', 'the sign-up form sends the email as the username and the server refuses "@" in a username: every sign-up ends in "Validation failed"')
     const tenant = await liveTenant(operator)
     const form = new RegisterForm(page)
     await form.open(tenant.origin)

@@ -102,6 +102,25 @@ describe("WorkloadIdentityAddOrUpdateForm", () => {
     expect(createMutateAsync).not.toHaveBeenCalled()
   })
 
+  it("clears the form after a successful create so Back shows it empty (UIX-239)", async () => {
+    createMutateAsync.mockResolvedValueOnce(undefined)
+    const user = u()
+    renderWithProviders(<WorkloadIdentityAddOrUpdateForm />)
+
+    await user.type(screen.getByLabelText(/^name/i), "github-actions")
+    await user.type(screen.getByLabelText(/issuer url/i), "https://token.actions.githubusercontent.com")
+    await user.type(screen.getByLabelText(/^audience/i), "https://auth.example.com")
+    await user.type(screen.getByLabelText(/subject pattern/i), "repo:my-org/my-repo:*")
+    await user.click(screen.getByRole("combobox", { name: /client/i }))
+    await user.click(await screen.findByRole("option", { name: "API Client" }))
+    await user.click(screen.getByRole("button", { name: /create federation/i }))
+
+    await waitFor(() => expect(navigateMock).toHaveBeenCalled())
+    expect(screen.getByLabelText(/^name/i)).toHaveValue("")
+    expect(screen.getByLabelText(/issuer url/i)).toHaveValue("")
+    expect(screen.getByLabelText(/subject pattern/i)).toHaveValue("")
+  })
+
   // The console used to accept http:// (yup's .url()) and let the server reject it.
   it("rejects a non-https issuer before sending", async () => {
     const user = u()

@@ -93,6 +93,18 @@ describe("RoleAddOrUpdateForm", () => {
     expect(navigateMock).toHaveBeenCalledWith("/roles")
   })
 
+  it("clears the form after a successful create so Back shows it empty (UIX-239)", async () => {
+    createMutateAsync.mockResolvedValueOnce(undefined)
+    renderWithProviders(<RoleAddOrUpdateForm />)
+    await u().type(screen.getByLabelText(/name/i), "viewer")
+    await u().type(screen.getByLabelText(/description/i), "Viewer role")
+    await u().click(screen.getByRole("button", { name: /create role/i }))
+
+    await waitFor(() => expect(navigateMock).toHaveBeenCalledWith("/roles"))
+    expect(screen.getByLabelText(/name/i)).toHaveValue("")
+    expect(screen.getByLabelText(/description/i)).toHaveValue("")
+  })
+
   it("shows an error when create rejects", async () => {
     const err = new Error("fail")
     createMutateAsync.mockRejectedValueOnce(err)

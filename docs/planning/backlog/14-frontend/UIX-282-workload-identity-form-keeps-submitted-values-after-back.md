@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done (#182) |
 | Type | Bug |
 | Severity | Low |
 | Confidence | Confirmed (reproduced by Playwright, case C-WLI-75) |
@@ -24,9 +24,12 @@ A person who goes Back to check something finds a filled form that looks unsaved
 Reset the form when the create route mounts (`key` on the form per navigation, or `reset()` in an effect keyed on `location.key`), as the policy form does after UIX-239.
 
 ## Acceptance criteria
-- [ ] Back after a create shows an empty form.
-- [ ] Case C-WLI-75 passes without `knownBug`.
+- [x] Back after a create shows an empty form.
+- [x] Case C-WLI-75 passes without `knownBug`.
 
 ## Tests to add
 - Console: a form test that navigates away and back.
 - Remove the `knownBug('UIX-282', …)` line from C-WLI-75.
+
+## Fix
+#182 calls `reset()` in `WorkloadIdentityAddOrUpdateForm` after a successful create, before navigating, so Back shows an empty form (the UIX-239 fix). Vitest case "clears the form after a successful create" covers it and fails without the line; the `knownBug('UIX-282', …)` marker is removed from C-WLI-75.

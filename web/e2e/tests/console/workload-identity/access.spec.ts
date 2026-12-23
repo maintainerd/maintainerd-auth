@@ -183,7 +183,6 @@ test.describe('server errors on load and leaving the form', () => {
   })
 
   test('C-WLI-75 after a create, the browser Back shows an empty form and sends nothing', async ({ page, admin, operator }) => {
-    knownBug('UIX-282', 'the workload identity form keeps the submitted values when the browser goes Back to it (the UIX-239 class)')
     await signInToConsole(page, admin)
     const w = await seedWorkload(operator)
     const form = new FederationForm(page)

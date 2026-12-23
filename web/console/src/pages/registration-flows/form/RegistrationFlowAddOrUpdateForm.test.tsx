@@ -198,6 +198,20 @@ describe("RegistrationFlowAddOrUpdateForm", () => {
       expect(navigateMock).toHaveBeenCalledWith("/registration-flows/new-f")
     })
 
+    it("clears the form after a successful create so Back shows it empty (UIX-239)", async () => {
+      createMutateAsync.mockResolvedValueOnce(makeFlow({ registration_flow_id: "new-f" }))
+      const user = u()
+      renderWithProviders(<RegistrationFlowAddOrUpdateForm />)
+
+      await user.type(nameInput(), "seller-signup")
+      await user.click(clientPicker())
+      await user.click(await screen.findByRole("option", { name: "storefront" }))
+      await user.click(screen.getByRole("button", { name: /create registration flow/i }))
+
+      await waitFor(() => expect(navigateMock).toHaveBeenCalledWith("/registration-flows/new-f"))
+      expect(nameInput()).toHaveValue("")
+    })
+
     it("does not require a description", async () => {
       createMutateAsync.mockResolvedValueOnce(makeFlow())
       const user = u()

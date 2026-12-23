@@ -1,0 +1,64 @@
+import { describe, it, expect, vi, beforeEach } from "vitest"
+import { screen, waitFor } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
+import { renderWithProviders } from "@/test/utils"
+import IdentityProviderAddOrUpdateForm from "./IdentityProviderAddOrUpdateForm"
+
+const { createMutateAsync, navigateMock, showSuccessMock, showErrorMock } = vi.hoisted(() => ({
+  createMutateAsync: vi.fn(),
+  navigateMock: vi.fn(),
+  showSuccessMock: vi.fn(),
+  showErrorMock: vi.fn(),
+}))
+
+vi.mock("react-router-dom", async (importOriginal: () => Promise<typeof import("react-router-dom")>) => {
+  const actual = await importOriginal()
+  return {
+    ...actual,
+    useParams: () => ({}),
+    useNavigate: () => navigateMock,
+    useLocation: () => ({ state: null }),
+  }
+})
+
+vi.mock("@/hooks/useIdentityProviders", () => ({
+  useIdentityProvider: () => ({ data: undefined, isLoading: false }),
+  useCreateIdentityProvider: () => ({ mutateAsync: createMutateAsync, isPending: false }),
+  useUpdateIdentityProvider: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useTestIdentityProviderConnection: () => ({ mutate: vi.fn(), isPending: false }),
+}))
+
+vi.mock("@/hooks/useToast", () => ({
+  useToast: () => ({
+    showSuccess: showSuccessMock,
+    showError: showErrorMock,
+    parseError: (error: unknown) => ({ message: error instanceof Error ? error.message : String(error) }),
+  }),
+}))
+
+const u = () => userEvent.setup({ pointerEventsCheck: 0 })
+
+describe("IdentityProviderAddOrUpdateForm", () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  it("clears the form after a successful create so Back shows it empty (UIX-239)", async () => {
+    createMutateAsync.mockResolvedValueOnce(undefined)
+    const user = u()
+    renderWithProviders(<IdentityProviderAddOrUpdateForm />)
+
+    await user.type(screen.getByLabelText(/^name/i), "partner-sso")
+    await user.type(screen.getByLabelText(/display name/i), "Partner SSO")
+    // An inactive provider is not held to the connection fields, so the case
+    // needs no issuer, client or secret.
+    await user.click(screen.getByRole("combobox", { name: /status/i }))
+    await user.click(await screen.findByRole("option", { name: /inactive/i }))
+    await user.click(screen.getByRole("button", { name: /create/i }))
+
+    await waitFor(() => expect(navigateMock).toHaveBeenCalledWith("/providers/identity"))
+    expect(createMutateAsync).toHaveBeenCalled()
+    expect(screen.getByLabelText(/^name/i)).toHaveValue("")
+    expect(screen.getByLabelText(/display name/i)).toHaveValue("")
+  })
+})

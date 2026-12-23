@@ -175,8 +175,8 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [11-testing](11-testing/README.md) | 10 | 8 | 10 | 2 | 30 | 23/30 | 0 |
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 5 | 7 | 7/7 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 13 | 7 | 23 | 23/23 | 0 |
-| [14-frontend](14-frontend/README.md) | 0 | 9 | 69 | 56 | 134 | 82/134 | 0 |
-| **Total** | **16** | **93** | **247** | **153** | **509** | **401/509** | **27** |
+| [14-frontend](14-frontend/README.md) | 0 | 9 | 69 | 56 | 134 | 83/134 | 0 |
+| **Total** | **16** | **93** | **247** | **153** | **509** | **402/509** | **27** |
 
 ### All tickets (most severe first)
 
@@ -712,7 +712,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ⬜ Todo | [UIX-278](14-frontend/UIX-278-sign-in-log-sort-controls-do-nothing.md) | 14-frontend | ⚪ Low | Bug | The sign-in log shows a sort arrow and sends sort parameters, but the server ignores them: "ascending" still lists newest first | Confirmed |
 | ⬜ Todo | [UIX-280](14-frontend/UIX-280-url-inputs-show-the-browsers-tooltip-instead-of-the-forms-message.md) | 14-frontend | ⚪ Low | Bug | URL inputs are `type=url` in a form without `noValidate`: the browser's tooltip replaces the form's translated message and `aria-invalid` | Confirmed |
 | ⬜ Todo | [UIX-281](14-frontend/UIX-281-workload-identity-menus-offered-to-a-read-only-admin.md) | 14-frontend | ⚪ Low | Bug | The workload identity row menu and details header offer Edit, Activate/Deactivate and Delete to an admin who may only read | Confirmed |
-| ⬜ Todo | [UIX-282](14-frontend/UIX-282-workload-identity-form-keeps-submitted-values-after-back.md) | 14-frontend | ⚪ Low | Bug | The workload identity form shows the values just submitted when the browser goes Back to it | Confirmed |
+| ✅ Done | [UIX-282](14-frontend/UIX-282-workload-identity-form-keeps-submitted-values-after-back.md) | 14-frontend | ⚪ Low | Bug | The workload identity form shows the values just submitted when the browser goes Back to it | Confirmed |
 | ⬜ Todo | [UIX-283](14-frontend/UIX-283-disabled-event-type-row-fails-contrast.md) | 14-frontend | ⚪ Low | Bug | The row of a disabled event type is dimmed with opacity-50 and its key and description fail the contrast threshold | Confirmed |
 | ⬜ Todo | [UIX-285](14-frontend/UIX-285-saving-a-template-toasts-success-twice.md) | 14-frontend | ⚪ Low | Bug | Saving an email or SMS template shows the success toast twice | Confirmed |
 | ⬜ Todo | [UIX-287](14-frontend/UIX-287-webhook-form-accepts-http-urls.md) | 14-frontend | ⚪ Low | Bug | The webhook form accepts http:// URLs; only the server refuses them, after the round trip | Confirmed |

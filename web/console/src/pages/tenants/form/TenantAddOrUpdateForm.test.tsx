@@ -85,6 +85,21 @@ describe("TenantAddOrUpdateForm status options", () => {
   })
 })
 
+describe("TenantAddOrUpdateForm after a create", () => {
+  it("clears the form so Back shows it empty (UIX-239)", async () => {
+    createMutateAsync.mockResolvedValueOnce(undefined)
+    const user = userEvent.setup({ pointerEventsCheck: 0 })
+    renderWithProviders(<TenantAddOrUpdateForm />)
+
+    await fillAndSubmit(user)
+
+    await waitFor(() => expect(navigateMock).toHaveBeenCalled())
+    expect(screen.getByLabelText(/Tenant Name/i)).toHaveValue("")
+    expect(screen.getByLabelText(/Display Name/i)).toHaveValue("")
+    expect(screen.getByLabelText(/Description/i)).toHaveValue("")
+  })
+})
+
 describe("TenantAddOrUpdateForm server error mapping", () => {
   // "Name is reserved and cannot be used" (validation_tenant.go:49) only ever
   // matched the catch-all "name" keyword, so the user saw the raw string with no

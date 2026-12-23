@@ -962,7 +962,7 @@ Scope: create, edit, status, delete, the Permissions, Users and Policies tabs (a
 
 ### Console › Identity providers (`C-IDP`)
 
-[Inventory](inventory.md#c9) · specs go in `web/e2e/tests/console/identity-providers/` · status: not written yet.
+[Inventory](inventory.md#c9) · specs go in `web/e2e/tests/console/identity-providers/` · status: specs written and run green (known bugs on tickets); committed report pending.
 
 | Case | Taxonomy | Steps | Expected | Spec | Status |
 |---|---|---|---|---|---|
@@ -981,7 +981,7 @@ Scope: create, edit, status, delete, the Permissions, Users and Policies tabs (a
 
 ### Console › Registration flows (`C-REG`)
 
-[Inventory](inventory.md#c10) · specs go in `web/e2e/tests/console/registration-flows/` · status: not written yet.
+[Inventory](inventory.md#c10) · specs go in `web/e2e/tests/console/registration-flows/` · status: specs written and run green (known bugs on tickets); committed report pending.
 
 | Case | Taxonomy | Steps | Expected | Spec | Status |
 |---|---|---|---|---|---|
@@ -1000,7 +1000,7 @@ Scope: create, edit, status, delete, the Permissions, Users and Policies tabs (a
 
 ### Console › Invites (`C-INV`)
 
-[Inventory](inventory.md#c11) · specs go in `web/e2e/tests/console/invites/` · status: not written yet.
+[Inventory](inventory.md#c11) · specs go in `web/e2e/tests/console/invites/` · status: specs written and run green (known bugs on tickets); committed report pending.
 
 | Case | Taxonomy | Steps | Expected | Spec | Status |
 |---|---|---|---|---|---|
@@ -1020,7 +1020,7 @@ Scope: create, edit, status, delete, the Permissions, Users and Policies tabs (a
 
 ### Console › Branding (`C-BRD`)
 
-[Inventory](inventory.md#c12) · specs go in `web/e2e/tests/console/branding/` · status: not written yet.
+[Inventory](inventory.md#c12) · specs go in `web/e2e/tests/console/branding/` · status: specs written and run green (known bugs on tickets); committed report pending.
 
 | Case | Taxonomy | Steps | Expected | Spec | Status |
 |---|---|---|---|---|---|
@@ -1885,79 +1885,277 @@ Scope: the Rate Limits, Audit and Maintenance panels and the General tab (URLs a
 
 ### Identity › Sessions (`I-SES`)
 
-[Inventory](inventory.md#c26) · specs go in `web/e2e/tests/identity/sessions/` · status: not written yet. Existing coverage: session.spec.ts (console logout ends the session).
+[Inventory](inventory.md#c26) · specs go in `web/e2e/tests/identity/sessions/` · status: specs written and run green (known bugs on tickets); committed report pending. Existing coverage: session.spec.ts (console logout ends the session).
 
 | Case | Taxonomy | Steps | Expected | Spec | Status |
 |---|---|---|---|---|---|
-| I-SES-01 | A | Create, edit, change status and delete with valid values; every action of the inventory section | Saved; UI confirms; API matches; side effects hold | `tests/identity/sessions/` | ⬜ |
+| I-SES-01 | A | List shows each sign-in; Revoke → Confirm revoke | Toast "Session revoked"; row gone; revoked sign-in 401 next request; other sign-in 200 | [sessions.spec.ts](../../web/e2e/tests/identity/sessions/sessions.spec.ts) | ✅ |
 | I-SES-02 | B | — | — | — | ➖ no form |
 | I-SES-03 | C | — | — | — | ➖ no form |
 | I-SES-04 | D | — | — | — | ➖ no form |
 | I-SES-05 | E | — | — | — | ➖ no unique fields |
-| I-SES-06 | F | Double click every submit and confirm button | Exactly one write | `tests/identity/sessions/` | ⬜ |
-| I-SES-07 | G | Stub a 500 on each write; trigger one real 4xx | Message shown; values kept; no success claimed | `tests/identity/sessions/` | ⬜ |
-| I-SES-08 | H | A role without the area's write permissions (`operator.role([...read])`) | Controls hidden; route refused; 403 from the browser | `tests/identity/sessions/` | ⬜ |
-| I-SES-09 | I | `otherTenant` resource ids on every route and write | 404; absent from lists | `tests/identity/sessions/` | ⬜ |
-| I-SES-10 | J | Reload and Back on dirty forms and mid-dialog; reload with filters/tabs | Prompt when dirty; nothing written; state kept | `tests/identity/sessions/` | ⬜ |
-| I-SES-11 | K | Each flow keyboard-only; axe on every page state and dialog | Completes; focus kept; no violations | `tests/identity/sessions/` | ⬜ |
-| I-SES-12 | L | Raw-key scan on every page, dialog, toast and error state | No raw keys | `tests/identity/sessions/` | ⬜ |
+| I-SES-06 | F | Double click Confirm revoke | Exactly one DELETE | [sessions.spec.ts](../../web/e2e/tests/identity/sessions/sessions.spec.ts) | ✅ |
+| I-SES-07 | G | Stub a 500 on revoke, others, everywhere | Error toast; nothing claims success; dialog and rows kept | [sessions.spec.ts](../../web/e2e/tests/identity/sessions/sessions.spec.ts) | ✅ |
+| I-SES-08 | H | A user whose role lacks the session permissions | 403 on list, revoke, others, all; the signed-in browser is refused next request | [access.spec.ts](../../web/e2e/tests/identity/sessions/access.spec.ts) | ✅ |
+| I-SES-09 | I | Another user's session id | 404; absent from the list; "others" never reaches it (cross-tenant: no second-tenant identity sign-in exists in the harness) | [sessions.spec.ts](../../web/e2e/tests/identity/sessions/sessions.spec.ts) | ✅ |
+| I-SES-10 | J | Reload while Revoke armed; Back after Sign out everywhere | Disarmed, nothing written; Back writes nothing and stays signed out | [sessions.spec.ts](../../web/e2e/tests/identity/sessions/sessions.spec.ts) | ✅ |
+| I-SES-11 | K | Keyboard revoke, cancel, dialog; axe on list, armed, dialog | Completes; focus kept; no violations | [sessions.spec.ts](../../web/e2e/tests/identity/sessions/sessions.spec.ts) | ✅ |
+| I-SES-12 | L | Raw-key scan on list, armed row, dialog, toasts, error | No raw keys | [sessions.spec.ts](../../web/e2e/tests/identity/sessions/sessions.spec.ts) | ✅ |
+| I-SES-13 | A | Cancel on an armed row | No request; session alive | [sessions.spec.ts](../../web/e2e/tests/identity/sessions/sessions.spec.ts) | ✅ |
+| I-SES-14 | A | Sign out other devices | Others 401; this browser survives | [sessions.spec.ts](../../web/e2e/tests/identity/sessions/sessions.spec.ts) | ✅ |
+| I-SES-15 | A | Sign out everywhere (dialog) | Every session incl. this one ends; back on /login | [sessions.spec.ts](../../web/e2e/tests/identity/sessions/sessions.spec.ts) | ✅ |
+| I-SES-16 | A | Revocation takes effect on the next request | Access token and refresh token of the revoked session refused | [sessions.spec.ts](../../web/e2e/tests/identity/sessions/sessions.spec.ts) | ✅ |
+| I-SES-17 | A | DELETE /sessions/others over the API | Spares only the caller | [sessions.spec.ts](../../web/e2e/tests/identity/sessions/sessions.spec.ts) | ✅ |
+| I-SES-18 | C | Malformed and unknown session ids | 400 and 404 | [sessions.spec.ts](../../web/e2e/tests/identity/sessions/sessions.spec.ts) | ✅ |
+| I-SES-19 | F | Double click Sign out other devices | Exactly one DELETE | [sessions.spec.ts](../../web/e2e/tests/identity/sessions/sessions.spec.ts) | ❌ [UIX-245](../planning/backlog/14-frontend/UIX-245-the-identity-app-s-mfa-buttons-accept-a-second-click-while-the-first-r.md) |
+| I-SES-20 | G | Revoke a row another device already revoked (real 404) | Error shown; no success claim | [sessions.spec.ts](../../web/e2e/tests/identity/sessions/sessions.spec.ts) | ✅ |
+| I-SES-21 | F | Double click the Sign out everywhere confirm | Exactly one DELETE | [sessions.spec.ts](../../web/e2e/tests/identity/sessions/sessions.spec.ts) | ❌ [UIX-245](../planning/backlog/14-frontend/UIX-245-the-identity-app-s-mfa-buttons-accept-a-second-click-while-the-first-r.md) |
+| I-SES-22 | K | Escape on the Sign out everywhere dialog | Focus returns to the opener | [sessions.spec.ts](../../web/e2e/tests/identity/sessions/sessions.spec.ts) | ❌ [UIX-246](../planning/backlog/14-frontend/UIX-246-identity-wizards-and-dialogs-drop-focus-to-the-page-body.md) |
 
 ### Identity › MFA (`I-MFA`)
 
-[Inventory](inventory.md#c27) · specs go in `web/e2e/tests/identity/mfa/` · status: not written yet.
+[Inventory](inventory.md#c27) · specs go in `web/e2e/tests/identity/mfa/` · status: specs written and run green (known bugs on tickets); committed report pending.
 
 | Case | Taxonomy | Steps | Expected | Spec | Status |
 |---|---|---|---|---|---|
-| I-MFA-01 | A | Create, edit, change status and delete with valid values; every action of the inventory section | Saved; UI confirms; API matches; side effects hold | `tests/identity/mfa/` | ⬜ |
-| I-MFA-02 | B | Submit each form with every required field empty | Field errors and summary; no request | `tests/identity/mfa/` | ⬜ |
-| I-MFA-03 | C | Each format rule of each form | Field error per rule; no request | `tests/identity/mfa/` | ⬜ |
-| I-MFA-04 | D | min-1, min, max, max+1, unicode, whitespace-only for every bounded field | Client and server agree; accepted values saved | `tests/identity/mfa/` | ⬜ |
-| I-MFA-05 | E | — | — | — | ➖ one enrolment per method |
-| I-MFA-06 | F | Double click every submit and confirm button | Exactly one write | `tests/identity/mfa/` | ⬜ |
-| I-MFA-07 | G | Stub a 500 on each write; trigger one real 4xx | Message shown; values kept; no success claimed | `tests/identity/mfa/` | ⬜ |
-| I-MFA-08 | H | A role without the area's write permissions (`operator.role([...read])`) | Controls hidden; route refused; 403 from the browser | `tests/identity/mfa/` | ⬜ |
-| I-MFA-09 | I | `otherTenant` resource ids on every route and write | 404; absent from lists | `tests/identity/mfa/` | ⬜ |
-| I-MFA-10 | J | Reload and Back on dirty forms and mid-dialog; reload with filters/tabs | Prompt when dirty; nothing written; state kept | `tests/identity/mfa/` | ⬜ |
-| I-MFA-11 | K | Each flow keyboard-only; axe on every page state and dialog | Completes; focus kept; no violations | `tests/identity/mfa/` | ⬜ |
-| I-MFA-12 | L | Raw-key scan on every page, dialog, toast and error state | No raw keys | `tests/identity/mfa/` | ⬜ |
+| I-MFA-01 | A | Enrol the authenticator app: Begin setup, scan, verify, reveal and save the backup codes | Saved; hub says protected, 10 codes; API status and the next sign-in agree | [totp.spec.ts](../../web/e2e/tests/identity/mfa/totp.spec.ts) | ✅ |
+| I-MFA-02 | B | TOTP code empty or short; API bodies empty | Verify & enable disabled, no request; API 400 "Code is required" | [totp.spec.ts](../../web/e2e/tests/identity/mfa/totp.spec.ts) | ✅ |
+| I-MFA-03 | C | TOTP code with letters and symbols; API non-digit codes | Characters dropped as typed; server 400 | [totp.spec.ts](../../web/e2e/tests/identity/mfa/totp.spec.ts) | ✅ |
+| I-MFA-04 | D | TOTP code 5/6/8/9 digits | Page takes exactly the tenant digits; server takes 6 to 8, 5 and 9 are a format error | [totp.spec.ts](../../web/e2e/tests/identity/mfa/totp.spec.ts) | ✅ |
+| I-MFA-05 | E | — | — | — | ➖ one enrolment per method; no unique field |
+| I-MFA-06 | F | Double click Begin setup | Exactly one enrolment write | [totp.spec.ts](../../web/e2e/tests/identity/mfa/totp.spec.ts) | ❌ [UIX-245](../planning/backlog/14-frontend/UIX-245-the-identity-app-s-mfa-buttons-accept-a-second-click-while-the-first-r.md) |
+| I-MFA-07 | G | 500 on Begin setup and Verify; wrong code (real 4xx) | Message shown, values kept, no success; wrong code shown on the field | [totp.spec.ts](../../web/e2e/tests/identity/mfa/totp.spec.ts) | ✅ |
+| I-MFA-08 | H | Role with only `account:mfa:read:self` | Every MFA write 403 from the browser; Begin setup says so; self-escalation refused | [hub.spec.ts](../../web/e2e/tests/identity/mfa/hub.spec.ts) | ✅ |
+| I-MFA-09 | I | Another user's passkey ids, factors, step-up challenge, backup codes | 404 on foreign passkeys; B's removal leaves A's factors; A's challenge unusable by B | [hub.spec.ts](../../web/e2e/tests/identity/mfa/hub.spec.ts) | ✅ |
+| I-MFA-10 | J | Reload mid-enrolment; Back from a setup page | Wizard restarts, no write; hub state kept | [hub.spec.ts](../../web/e2e/tests/identity/mfa/hub.spec.ts) | ✅ |
+| I-MFA-11 | K | Whole TOTP enrolment with Tab and Enter; axe on hub, wizard steps, dialogs | Completes; dialog traps focus; no violations | [a11y.spec.ts](../../web/e2e/tests/identity/mfa/a11y.spec.ts) | ✅ |
+| I-MFA-12 | L | Raw-key scan on hub, wizard, dialogs, toasts, errors | No raw keys | [a11y.spec.ts](../../web/e2e/tests/identity/mfa/a11y.spec.ts) | ✅ |
+| I-MFA-13 | A | Register a named passkey with a virtual authenticator, list it, remove it | Registered, listed, removed; API matches | [passkeys.spec.ts](../../web/e2e/tests/identity/mfa/passkeys.spec.ts) | ⬜ skips itself: the stack's WebAuthn RP id (`api.e2e.localhost`) is not a suffix of the identity host; needs `WEBAUTHN_RP_ID=e2e.localhost` |
+| I-MFA-14 | A | Enrol by SMS, then remove with a step-up code sent to the phone | Enabled and removed; code read from the server log | [sms-email.spec.ts](../../web/e2e/tests/identity/mfa/sms-email.spec.ts) | ✅ |
+| I-MFA-15 | A | Enrol by email OTP (mail read from an SMTP sink), then remove with a step-up code mailed to the address | Enabled and removed | [sms-email.spec.ts](../../web/e2e/tests/identity/mfa/sms-email.spec.ts) | ✅ |
+| I-MFA-16 | A | Regenerate backup codes; Remove the authenticator | Old codes stop working, new ones work; factor off | [totp.spec.ts](../../web/e2e/tests/identity/mfa/totp.spec.ts) | ✅ |
+| I-MFA-17 | A | Reset MFA | Every factor and backup code gone; old backup code refused | [hub.spec.ts](../../web/e2e/tests/identity/mfa/hub.spec.ts) | ✅ |
+| I-MFA-18 | A | Step-up dialog opened by Remove; right code | Session elevated, original request retried once | [stepup.spec.ts](../../web/e2e/tests/identity/mfa/stepup.spec.ts) | ✅ |
+| I-MFA-19 | A | Step-up with a backup code; wrong code | Method chosen; wrong code shown in the dialog | [stepup.spec.ts](../../web/e2e/tests/identity/mfa/stepup.spec.ts) | ✅ |
+| I-MFA-20 | A | Sign in with a backup code | Works once; count drops; reuse refused | [challenge.spec.ts](../../web/e2e/tests/identity/mfa/challenge.spec.ts) | ✅ |
+| I-MFA-21 | A | Trust this device | Next sign-in skips MFA; Trusted Devices lists it; revoke restores the challenge | [challenge.spec.ts](../../web/e2e/tests/identity/mfa/challenge.spec.ts) | ✅ |
+| I-MFA-22 | A | GET /mfa/backup-codes/count; POST /mfa/webauthn/auth/finish | Count follows the codes; forged assertion is a 4xx | [hub.spec.ts](../../web/e2e/tests/identity/mfa/hub.spec.ts) | ✅ |
+| I-MFA-23 | B | Overview before and after enrolling | States protection, method count, backup codes | [hub.spec.ts](../../web/e2e/tests/identity/mfa/hub.spec.ts) | ✅ |
+| I-MFA-24 | C | SMS: phone formats; code digits | Refused on the field; digits only | [sms-email.spec.ts](../../web/e2e/tests/identity/mfa/sms-email.spec.ts) | ✅ |
+| I-MFA-25 | D | SMS code 3/4/6/10/11 digits | Page 6, server 4 to 10 | [sms-email.spec.ts](../../web/e2e/tests/identity/mfa/sms-email.spec.ts) | ✅ |
+| I-MFA-26 | F | Double click Send code and Verify (SMS) | One write each | [sms-email.spec.ts](../../web/e2e/tests/identity/mfa/sms-email.spec.ts) | ❌ [UIX-245](../planning/backlog/14-frontend/UIX-245-the-identity-app-s-mfa-buttons-accept-a-second-click-while-the-first-r.md) |
+| I-MFA-27 | G | SMS: 500 on send and verify; wrong code | On the field, values kept, no success | [sms-email.spec.ts](../../web/e2e/tests/identity/mfa/sms-email.spec.ts) | ✅ |
+| I-MFA-28 | K | axe on SMS and email pages and the step-up dialog | No violations | [sms-email.spec.ts](../../web/e2e/tests/identity/mfa/sms-email.spec.ts) | ✅ |
+| I-MFA-29 | L | Raw keys on SMS and email pages, errors, step-up dialog | None | [sms-email.spec.ts](../../web/e2e/tests/identity/mfa/sms-email.spec.ts) | ✅ |
+| I-MFA-30 | H | Methods the tenant does not allow | Not offered; server 403 | [hub.spec.ts](../../web/e2e/tests/identity/mfa/hub.spec.ts) | ✅ |
+| I-MFA-31 | B | Email: empty address, short code; API empty bodies | Buttons disabled; 400 "Email is required" | [sms-email.spec.ts](../../web/e2e/tests/identity/mfa/sms-email.spec.ts) | ✅ |
+| I-MFA-32 | F | Double click Verify & enable (TOTP) | One write | [totp.spec.ts](../../web/e2e/tests/identity/mfa/totp.spec.ts) | ❌ [UIX-245](../planning/backlog/14-frontend/UIX-245-the-identity-app-s-mfa-buttons-accept-a-second-click-while-the-first-r.md) |
+| I-MFA-33 | F | Double click Regenerate | One write | [totp.spec.ts](../../web/e2e/tests/identity/mfa/totp.spec.ts) | ❌ [UIX-245](../planning/backlog/14-frontend/UIX-245-the-identity-app-s-mfa-buttons-accept-a-second-click-while-the-first-r.md) |
+| I-MFA-34 | F | Double click Remove (TOTP) | One write | [totp.spec.ts](../../web/e2e/tests/identity/mfa/totp.spec.ts) | ❌ [UIX-245](../planning/backlog/14-frontend/UIX-245-the-identity-app-s-mfa-buttons-accept-a-second-click-while-the-first-r.md) |
+| I-MFA-35 | G | 500 on Regenerate, Remove, Reset | Message, nothing changed | [hub.spec.ts](../../web/e2e/tests/identity/mfa/hub.spec.ts) | ✅ |
+| I-MFA-36 | F | Double click Reset MFA | One write | [hub.spec.ts](../../web/e2e/tests/identity/mfa/hub.spec.ts) | ❌ [UIX-245](../planning/backlog/14-frontend/UIX-245-the-identity-app-s-mfa-buttons-accept-a-second-click-while-the-first-r.md) |
+| I-MFA-37 | G | Wrong backup code at sign-in | Message, no sign-in | [challenge.spec.ts](../../web/e2e/tests/identity/mfa/challenge.spec.ts) | ✅ |
+| I-MFA-38 | I | Trusted device in another browser | Not trusted | [challenge.spec.ts](../../web/e2e/tests/identity/mfa/challenge.spec.ts) | ✅ |
+| I-MFA-39 | A | Cancel the step-up dialog | Nothing verified or removed | [stepup.spec.ts](../../web/e2e/tests/identity/mfa/stepup.spec.ts) | ✅ |
+| I-MFA-40 | D | Step-up code length; wrong full code | Full length needed; refused with a message | [stepup.spec.ts](../../web/e2e/tests/identity/mfa/stepup.spec.ts) | ✅ |
+| I-MFA-41 | A | First factor at acr=1; further factor and removals | First needs no step-up; others 403 `step_up_required` | [stepup.spec.ts](../../web/e2e/tests/identity/mfa/stepup.spec.ts) | ✅ |
+| I-MFA-42 | A | Passkey registration API | Options returned; forged attestation 4xx | [passkeys.spec.ts](../../web/e2e/tests/identity/mfa/passkeys.spec.ts) | ✅ |
+| I-MFA-43 | G | Status cannot load | Error text, never "not protected" | [hub.spec.ts](../../web/e2e/tests/identity/mfa/hub.spec.ts) | ✅ |
+| I-MFA-44 | I | Sign-in challenge of A with B's code or backup code | Refused; B's code unspent | [hub.spec.ts](../../web/e2e/tests/identity/mfa/hub.spec.ts) | ✅ |
+| I-MFA-45 | I | Other tenant's user | 404 on the admin reset route; no foreign factors listed | [hub.spec.ts](../../web/e2e/tests/identity/mfa/hub.spec.ts) | ✅ |
+| I-MFA-46 | J | Back and reload after enrolling | Manage view, no write, codes not shown again | [hub.spec.ts](../../web/e2e/tests/identity/mfa/hub.spec.ts) | ✅ |
+| I-MFA-47 | K | Manage page, Remove, Reset and step-up dialogs | axe clean; Escape closes | [a11y.spec.ts](../../web/e2e/tests/identity/mfa/a11y.spec.ts) | ✅ |
+| I-MFA-48 | K | Passkeys page | axe clean | [a11y.spec.ts](../../web/e2e/tests/identity/mfa/a11y.spec.ts) | ✅ |
+| I-MFA-49 | F | Double click Send code and Verify (email) | One write each | [sms-email.spec.ts](../../web/e2e/tests/identity/mfa/sms-email.spec.ts) | ❌ [UIX-245](../planning/backlog/14-frontend/UIX-245-the-identity-app-s-mfa-buttons-accept-a-second-click-while-the-first-r.md) |
+| I-MFA-50 | G | Email: 500 on send and verify | On the field, values kept | [sms-email.spec.ts](../../web/e2e/tests/identity/mfa/sms-email.spec.ts) | ✅ |
+| I-MFA-51 | F | Double click Remove (SMS) | One write | [sms-email.spec.ts](../../web/e2e/tests/identity/mfa/sms-email.spec.ts) | ❌ [UIX-245](../planning/backlog/14-frontend/UIX-245-the-identity-app-s-mfa-buttons-accept-a-second-click-while-the-first-r.md) |
+| I-MFA-52 | F | Double click Remove (email OTP) | One write | [sms-email.spec.ts](../../web/e2e/tests/identity/mfa/sms-email.spec.ts) | ❌ [UIX-245](../planning/backlog/14-frontend/UIX-245-the-identity-app-s-mfa-buttons-accept-a-second-click-while-the-first-r.md) |
+| I-MFA-53 | F | Double click Verify in the step-up dialog | One write | [stepup.spec.ts](../../web/e2e/tests/identity/mfa/stepup.spec.ts) | ❌ [UIX-245](../planning/backlog/14-frontend/UIX-245-the-identity-app-s-mfa-buttons-accept-a-second-click-while-the-first-r.md) |
+| I-MFA-54 | F | Double click Register passkey | One write | [passkeys.spec.ts](../../web/e2e/tests/identity/mfa/passkeys.spec.ts) | ❌ [UIX-245](../planning/backlog/14-frontend/UIX-245-the-identity-app-s-mfa-buttons-accept-a-second-click-while-the-first-r.md) |
+| I-MFA-55 | G | Cancelled ceremony; 500 on register begin | Messages; page usable | [passkeys.spec.ts](../../web/e2e/tests/identity/mfa/passkeys.spec.ts) | ✅ |
+| I-MFA-56 | K | Focus after a wizard step change | Focus kept | [a11y.spec.ts](../../web/e2e/tests/identity/mfa/a11y.spec.ts) | ❌ [UIX-246](../planning/backlog/14-frontend/UIX-246-identity-wizards-and-dialogs-drop-focus-to-the-page-body.md) |
+| I-MFA-57 | K | Escape closes a dialog | Focus returns to the opener | [a11y.spec.ts](../../web/e2e/tests/identity/mfa/a11y.spec.ts) | ❌ [UIX-246](../planning/backlog/14-frontend/UIX-246-identity-wizards-and-dialogs-drop-focus-to-the-page-body.md) |
+| I-MFA-58 | I | Pending SMS or email enrolment of another user | Cannot be confirmed with the right code | [sms-email.spec.ts](../../web/e2e/tests/identity/mfa/sms-email.spec.ts) | ✅ |
+| I-MFA-59 | G | Passkey assertion for an account with no passkey | 4xx, not 500 | [hub.spec.ts](../../web/e2e/tests/identity/mfa/hub.spec.ts) | ❌ [AUN-023](../planning/backlog/03-authn-mfa-sessions/AUN-023-starting-a-passkey-assertion-for-an-account-with-no-passkey-answers-50.md) |
+| I-MFA-60 | B | SMS: empty phone, short code; API empty bodies | Disabled buttons; 400 "Phone is required" | [sms-email.spec.ts](../../web/e2e/tests/identity/mfa/sms-email.spec.ts) | ✅ |
+| I-MFA-61 | C | Email: formats; wrong code | Refused, no mail sent | [sms-email.spec.ts](../../web/e2e/tests/identity/mfa/sms-email.spec.ts) | ✅ |
+| I-MFA-62 | D | Email 254/255 characters; code 3/4/10/11 | 254 accepted, 255 refused | [sms-email.spec.ts](../../web/e2e/tests/identity/mfa/sms-email.spec.ts) | ✅ |
+| I-MFA-63 | A | Cancel in the Reset dialog | Nothing sent | [hub.spec.ts](../../web/e2e/tests/identity/mfa/hub.spec.ts) | ✅ |
 
 ### Identity › Account and profile (`I-ACC`)
 
-[Inventory](inventory.md#c28) · specs go in `web/e2e/tests/identity/account/` · status: not written yet.
+[Inventory](inventory.md#c28) · specs go in `web/e2e/tests/identity/account/` · status: specs written and run green (known bugs on tickets); committed report pending.
 
 | Case | Taxonomy | Steps | Expected | Spec | Status |
 |---|---|---|---|---|---|
-| I-ACC-01 | A | Create, edit, change status and delete with valid values; every action of the inventory section | Saved; UI confirms; API matches; side effects hold | `tests/identity/account/` | ⬜ |
-| I-ACC-02 | B | Submit each form with every required field empty | Field errors and summary; no request | `tests/identity/account/` | ⬜ |
-| I-ACC-03 | C | Each format rule of each form | Field error per rule; no request | `tests/identity/account/` | ⬜ |
-| I-ACC-04 | D | min-1, min, max, max+1, unicode, whitespace-only for every bounded field | Client and server agree; accepted values saved | `tests/identity/account/` | ⬜ |
-| I-ACC-05 | E | Duplicate of each unique field (name, slug, URI, key) | 409 on the field; case and tenant scope as designed | `tests/identity/account/` | ⬜ |
-| I-ACC-06 | F | Double click every submit and confirm button | Exactly one write | `tests/identity/account/` | ⬜ |
-| I-ACC-07 | G | Stub a 500 on each write; trigger one real 4xx | Message shown; values kept; no success claimed | `tests/identity/account/` | ⬜ |
-| I-ACC-08 | H | A role without the area's write permissions (`operator.role([...read])`) | Controls hidden; route refused; 403 from the browser | `tests/identity/account/` | ⬜ |
-| I-ACC-09 | I | `otherTenant` resource ids on every route and write | 404; absent from lists | `tests/identity/account/` | ⬜ |
-| I-ACC-10 | J | Reload and Back on dirty forms and mid-dialog; reload with filters/tabs | Prompt when dirty; nothing written; state kept | `tests/identity/account/` | ⬜ |
-| I-ACC-11 | K | Each flow keyboard-only; axe on every page state and dialog | Completes; focus kept; no violations | `tests/identity/account/` | ⬜ |
-| I-ACC-12 | L | Raw-key scan on every page, dialog, toast and error state | No raw keys | `tests/identity/account/` | ⬜ |
+| I-ACC-01 | A | Add a profile with every field; Back after the create | Saved as entered, listed, no second write | [profiles.spec.ts](../../web/e2e/tests/identity/account/profiles.spec.ts) | ✅ |
+| I-ACC-02 | B | Profile first name empty or whitespace-only | Inline error, aria-invalid, no request | [profiles.spec.ts](../../web/e2e/tests/identity/account/profiles.spec.ts) | ✅ |
+| I-ACC-03 | C | Avatar URL with a non-http scheme | Inline message, no request | [profiles.spec.ts](../../web/e2e/tests/identity/account/profiles.spec.ts) | ✅ |
+| I-ACC-04 | D | Profile names 99/100/101, avatar URL 1000/1001, unicode | Limits shown on the field, no request over the limit | [profiles.spec.ts](../../web/e2e/tests/identity/account/profiles.spec.ts) | ✅ |
+| I-ACC-05 | E | Profile: no unique field | Username and email uniqueness are cases 29 and 19 | — | ➖ profiles have no unique field; see I-ACC-29 and I-ACC-19 |
+| I-ACC-06 | F | Double click Create profile and Save changes | One POST, one PUT | [profiles.spec.ts](../../web/e2e/tests/identity/account/profiles.spec.ts) | ✅ |
+| I-ACC-07 | G | 500 on create, edit, set default, delete; a real 404 on delete | Message shown, values kept, no success claimed | [profiles.spec.ts](../../web/e2e/tests/identity/account/profiles.spec.ts) | ✅ |
+| I-ACC-08 | H | Signed out: every profile endpoint and page | Pages go to sign-in, endpoints 401/403 | [profiles.spec.ts](../../web/e2e/tests/identity/account/profiles.spec.ts) | ✅ |
+| I-ACC-09 | I | Another user's profile on read, edit, set default, picture, delete | 404 for all, absent from the list | [profiles.spec.ts](../../web/e2e/tests/identity/account/profiles.spec.ts) | ❌ [IDP-038](../planning/backlog/06-idp-users-privacy/IDP-038-another-user-s-profile-answers-403-profile-does-not-belong-to-user-whi.md) |
+| I-ACC-10 | J | Reload on a dirty profile form | The browser asks first, nothing written | [profiles.spec.ts](../../web/e2e/tests/identity/account/profiles.spec.ts) | ❌ [UIX-254](../planning/backlog/14-frontend/UIX-254-no-identity-form-asks-before-a-reload-or-navigation-discards-unsaved-c.md) |
+| I-ACC-11 | K | Add and delete a profile keyboard-only; axe on list, form, errors, dialog | Completes; no violations | [profiles.spec.ts](../../web/e2e/tests/identity/account/profiles.spec.ts) | ✅ |
+| I-ACC-12 | L | Raw-key scan on profile list, form, errors, toasts, not-found | No raw keys | [profiles.spec.ts](../../web/e2e/tests/identity/account/profiles.spec.ts) | ✅ |
+| I-ACC-13 | A | Edit a profile: only the changed field is sent; a stored name cannot be blanked; reload drops the edit | Saved, rest survives | [profiles.spec.ts](../../web/e2e/tests/identity/account/profiles.spec.ts) | ✅ |
+| I-ACC-14 | A | Set as default; the default profile offers Edit only | One default, badge moves | [profiles.spec.ts](../../web/e2e/tests/identity/account/profiles.spec.ts) | ✅ |
+| I-ACC-15 | A | Delete a profile: Cancel keeps it, Delete removes only it | Confirmed, API matches | [profiles.spec.ts](../../web/e2e/tests/identity/account/profiles.spec.ts) | ✅ |
+| I-ACC-16 | A | Avatar upload | Stored and served as an image | [profiles.spec.ts](../../web/e2e/tests/identity/account/profiles.spec.ts) | ✅ |
+| I-ACC-17 | A | Avatar remove | Stored image deleted | [profiles.spec.ts](../../web/e2e/tests/identity/account/profiles.spec.ts) | ❌ [UIX-251](../planning/backlog/14-frontend/UIX-251-remove-then-save-on-a-profile-with-an-uploaded-avatar-sends-nothing-an.md) |
+| I-ACC-18 | C | Unsupported avatar file type | Refused on the page, no upload | [profiles.spec.ts](../../web/e2e/tests/identity/account/profiles.spec.ts) | ✅ |
+| I-ACC-19 | B | Change email: required, format (a@b inline, text no request), 254-char limit, wrong password, in use (any case), code rules, wrong code | Messages on the fields, no request for client errors | [email.spec.ts](../../web/e2e/tests/identity/account/email.spec.ts) | ✅ |
+| I-ACC-20 | D | Names 100 characters and a 1000-character URL saved by the server | Accepted and stored | [profiles.spec.ts](../../web/e2e/tests/identity/account/profiles.spec.ts) | ✅ |
+| I-ACC-21 | D | 100 emoji in First name | Accepted like the server does | [profiles.spec.ts](../../web/e2e/tests/identity/account/profiles.spec.ts) | ❌ [UIX-250](../planning/backlog/14-frontend/UIX-250-profile-name-limits-are-counted-in-utf-16-units-by-the-form-and-in-cha.md) |
+| I-ACC-22 | F | Change email: double click once, one mail; 500 on send and on confirm; another user cannot use the code; reload; keyboard; axe; raw keys | One request, errors shown, isolation holds | [email.spec.ts](../../web/e2e/tests/identity/account/email.spec.ts) | ✅ |
+| I-ACC-23 | G | Reset link from change password: sent to the account address; 500 shown; axe; raw keys | Mail received, error shown | [email.spec.ts](../../web/e2e/tests/identity/account/email.spec.ts) | ✅ |
+| I-ACC-24 | A | Verify a phone: send, wrong code, throttled resend, confirm by keyboard, number taken by another account, 500, reload; axe; raw keys | Verified in the API; the other account refused | [phone.spec.ts](../../web/e2e/tests/identity/account/phone.spec.ts) | ✅ |
+| I-ACC-25 | F | Double click Send code and Send password reset link | One request each | [phone.spec.ts](../../web/e2e/tests/identity/account/phone.spec.ts) | ❌ [UIX-245](../planning/backlog/14-frontend/UIX-245-the-identity-app-s-mfa-buttons-accept-a-second-click-while-the-first-r.md) |
+| I-ACC-26 | C | Avatar URL that is not a URL at all | The form's own inline message | [profiles.spec.ts](../../web/e2e/tests/identity/account/profiles.spec.ts) | ❌ [UIX-249](../planning/backlog/14-frontend/UIX-249-the-avatar-url-and-email-inputs-are-type-url-type-email-inside-a-valid.md) |
+| I-ACC-27 | F | Double click the delete-profile confirmation | One DELETE | [profiles.spec.ts](../../web/e2e/tests/identity/account/profiles.spec.ts) | ❌ [UIX-245](../planning/backlog/14-frontend/UIX-245-the-identity-app-s-mfa-buttons-accept-a-second-click-while-the-first-r.md) |
+| I-ACC-28 | A | Change username; the new name signs in, the old one does not | Saved, side effects hold | [security.spec.ts](../../web/e2e/tests/identity/account/security.spec.ts) | ✅ |
+| I-ACC-29 | B | Username: required, 3 and 50 limits, wrong password, taken (also other capitals) | Messages on the fields, no request for client errors | [security.spec.ts](../../web/e2e/tests/identity/account/security.spec.ts) | ✅ |
+| I-ACC-30 | C | Username characters the server refuses | The reason on the field, value kept | [security.spec.ts](../../web/e2e/tests/identity/account/security.spec.ts) | ❌ [UIX-252](../planning/backlog/14-frontend/UIX-252-change-username-shows-validation-failed-instead-of-the-reason-the-serv.md) |
+| I-ACC-31 | D | Username 3 and 50 saved by the server; double click one PUT; 500 shown | Accepted, exactly one write, values kept | [security.spec.ts](../../web/e2e/tests/identity/account/security.spec.ts) | ✅ |
+| I-ACC-32 | J | Reload on a dirty username form | The browser asks first, nothing written | [security.spec.ts](../../web/e2e/tests/identity/account/security.spec.ts) | ❌ [UIX-254](../planning/backlog/14-frontend/UIX-254-no-identity-form-asks-before-a-reload-or-navigation-discards-unsaved-c.md) |
+| I-ACC-33 | K | Change the username keyboard-only; axe on the error state; raw keys | Completes; no violations | [security.spec.ts](../../web/e2e/tests/identity/account/security.spec.ts) | ✅ |
+| I-ACC-34 | A | Change password; new signs in, old does not, other sessions end | Saved, other session answers 401 | [security.spec.ts](../../web/e2e/tests/identity/account/security.spec.ts) | ✅ |
+| I-ACC-35 | B | Password: required, mismatch, same as current, short, wrong current | Messages on the fields, no request for client errors | [security.spec.ts](../../web/e2e/tests/identity/account/security.spec.ts) | ✅ |
+| I-ACC-36 | D | Password min-1/min/max/max+1 from the tenant policy; CJK counted in characters | Client and server agree | [security.spec.ts](../../web/e2e/tests/identity/account/security.spec.ts) | ✅ |
+| I-ACC-37 | F | Password: double click one PUT; 500 on the new password field; axe; raw keys | One write, error shown, values kept | [security.spec.ts](../../web/e2e/tests/identity/account/security.spec.ts) | ✅ |
+| I-ACC-38 | A | Change email: code to the new address, confirm moves the account, old address told, code single-use | Saved, side effects hold | [email.spec.ts](../../web/e2e/tests/identity/account/email.spec.ts) | ✅ |
+| I-ACC-39 | H | Signed out the security pages and write endpoints refuse; hub offers three changes; axe; raw keys | Refused; no violations | [security.spec.ts](../../web/e2e/tests/identity/account/security.spec.ts) | ✅ |
+| I-ACC-60 | A | the list shows each trusted device, this one badged; the API matches | see the test title | [devices.spec.ts](../../web/e2e/tests/identity/account/devices.spec.ts) | ✅ |
+| I-ACC-61 | A | the empty state when nothing is trusted | see the test title | [devices.spec.ts](../../web/e2e/tests/identity/account/devices.spec.ts) | ✅ |
+| I-ACC-62 | A | revoking a device asks first, removes it, and the next sign-in asks for the second factor | see the test title | [devices.spec.ts](../../web/e2e/tests/identity/account/devices.spec.ts) | ✅ |
+| I-ACC-63 | A | a trusted device skips the second factor until it is revoked | see the test title | [devices.spec.ts](../../web/e2e/tests/identity/account/devices.spec.ts) | ✅ |
+| I-ACC-64 | B, C, D, E | Trusted devices: no form, no bounded field, nothing unique | — | — | ➖ N/A: buttons with a confirmation only |
+| I-ACC-65 | F | a double click on "Confirm revoke" sends one DELETE | see the test title | [devices.spec.ts](../../web/e2e/tests/identity/account/devices.spec.ts) | ✅ |
+| I-ACC-66 | G | a 500 on revoke shows the message, keeps the device and claims no success | see the test title | [devices.spec.ts](../../web/e2e/tests/identity/account/devices.spec.ts) | ✅ |
+| I-ACC-67 | G | a real 404 (the device is already gone) is reported, not claimed as success | see the test title | [devices.spec.ts](../../web/e2e/tests/identity/account/devices.spec.ts) | ✅ |
+| I-ACC-68 | H | signed out, the page sends to sign-in and the API answers 401 | see the test title | [devices.spec.ts](../../web/e2e/tests/identity/account/devices.spec.ts) | ✅ |
+| I-ACC-69 | I | another user cannot revoke or see this user's device | see the test title | [devices.spec.ts](../../web/e2e/tests/identity/account/devices.spec.ts) | ✅ |
+| I-ACC-70 | J | a reload keeps the list; Back after a revoke writes nothing | see the test title | [devices.spec.ts](../../web/e2e/tests/identity/account/devices.spec.ts) | ✅ |
+| I-ACC-71 | K | revoke from the keyboard; axe on the list and on the confirmation | see the test title | [devices.spec.ts](../../web/e2e/tests/identity/account/devices.spec.ts) | ✅ |
+| I-ACC-72 | L | no raw translation key on the list, the confirmation, the toast or the empty state | see the test title | [devices.spec.ts](../../web/e2e/tests/identity/account/devices.spec.ts) | ✅ |
+| I-ACC-73 | K | the "This device" badge meets the contrast minimum | see the test title | [devices.spec.ts](../../web/e2e/tests/identity/account/devices.spec.ts) | ❌ [UIX-255](../planning/backlog/14-frontend/UIX-255-the-this-device-badge-on-trusted-devices-fails-the-aa-contrast-minimum.md) |
+| I-ACC-80 | A | a timezone is saved, confirmed, stored and shown again after a reload | see the test title | [settings.spec.ts](../../web/e2e/tests/identity/account/settings.spec.ts) | ✅ |
+| I-ACC-81 | A | the language is saved and shown again after a reload | see the test title | [settings.spec.ts](../../web/e2e/tests/identity/account/settings.spec.ts) | ❌ [UIX-253](../planning/backlog/14-frontend/UIX-253-the-preferences-language-is-never-saved-the-form-sends-language-the-ap.md) |
+| I-ACC-82 | A | Cancel puts the saved values back; Save and Cancel are off while nothing changed | see the test title | [settings.spec.ts](../../web/e2e/tests/identity/account/settings.spec.ts) | ✅ |
+| I-ACC-83 | A | the API upserts, returns what was saved, and DELETE clears it | see the test title | [settings.spec.ts](../../web/e2e/tests/identity/account/settings.spec.ts) | ✅ |
+| I-ACC-84 | B | every field is optional; an empty form cannot be submitted | see the test title | [settings.spec.ts](../../web/e2e/tests/identity/account/settings.spec.ts) | ✅ |
+| I-ACC-85 | C, D | server limits, in runes: timezone 0–50, language and locale 2–10, blanks refused | see the test title | [settings.spec.ts](../../web/e2e/tests/identity/account/settings.spec.ts) | ✅ |
+| I-ACC-86 | C | a whitespace-only value is refused by the server | see the test title | [settings.spec.ts](../../web/e2e/tests/identity/account/settings.spec.ts) | ❌ [IDP-039](../planning/backlog/06-idp-users-privacy/IDP-039-self-service-settings-and-consent-accept-whitespace-only-values-timezo.md) |
+| I-ACC-87 | F | a double click on Save sends one POST | see the test title | [settings.spec.ts](../../web/e2e/tests/identity/account/settings.spec.ts) | ❌ [UIX-245](../planning/backlog/14-frontend/UIX-245-the-identity-app-s-mfa-buttons-accept-a-second-click-while-the-first-r.md) |
+| I-ACC-88 | G | a 500 shows the message and keeps the choice; a real 400 from the server is shown too | see the test title | [settings.spec.ts](../../web/e2e/tests/identity/account/settings.spec.ts) | ✅ |
+| I-ACC-89 | H | signed out, the page sends to sign-in and /user-settings answers 401 | see the test title | [settings.spec.ts](../../web/e2e/tests/identity/account/settings.spec.ts) | ✅ |
+| I-ACC-90 | I | preferences are per user: another user sees none and cannot change or delete them | see the test title | [settings.spec.ts](../../web/e2e/tests/identity/account/settings.spec.ts) | ✅ |
+| I-ACC-91 | J | a dirty form is not lost silently by a reload | see the test title | [settings.spec.ts](../../web/e2e/tests/identity/account/settings.spec.ts) | ❌ [UIX-254](../planning/backlog/14-frontend/UIX-254-no-identity-form-asks-before-a-reload-or-navigation-discards-unsaved-c.md) |
+| I-ACC-92 | K | choose and save from the keyboard; axe on the form and after saving | see the test title | [settings.spec.ts](../../web/e2e/tests/identity/account/settings.spec.ts) | ✅ |
+| I-ACC-93 | L | no raw translation key on the form, the toast or the error state | see the test title | [settings.spec.ts](../../web/e2e/tests/identity/account/settings.spec.ts) | ✅ |
+| I-ACC-94 | K | the open timezone list passes axe | see the test title | [settings.spec.ts](../../web/e2e/tests/identity/account/settings.spec.ts) | ❌ [UIX-256](../planning/backlog/14-frontend/UIX-256-an-open-select-list-leaves-the-page-shell-aria-hidden-with-focusable-c.md) |
+| I-ACC-95 | E | Preferences: unique fields | — | — | ➖ N/A: one row per user, no unique value |
+| I-ACC-100 | A | the list shows the built-in sign-in account, with no way to disconnect it | see the test title | [identities.spec.ts](../../web/e2e/tests/identity/account/identities.spec.ts) | ✅ |
+| I-ACC-100a | B, C, D | Linked identities: required, format and length rules | — | — | ➖ N/A: no form; the provider is chosen from a list |
+| I-ACC-101 | A | connect → provider → back with a code: the account is connected and the code leaves the URL | see the test title | [identities.spec.ts](../../web/e2e/tests/identity/account/identities.spec.ts) | ✅ |
+| I-ACC-102 | A | disconnecting removes the account from the list | see the test title | [identities.spec.ts](../../web/e2e/tests/identity/account/identities.spec.ts) | ✅ |
+| I-ACC-103 | A | coming back from the provider with an error shows it and links nothing | see the test title | [identities.spec.ts](../../web/e2e/tests/identity/account/identities.spec.ts) | ✅ |
+| I-ACC-104 | A | the "only connected account" warning shows for a single external account | see the test title | [identities.spec.ts](../../web/e2e/tests/identity/account/identities.spec.ts) | ✅ |
+| I-ACC-105 | E | a provider that is already connected is not offered again | see the test title | [identities.spec.ts](../../web/e2e/tests/identity/account/identities.spec.ts) | ✅ |
+| I-ACC-106 | F | a double click on Disconnect sends one DELETE | see the test title | [identities.spec.ts](../../web/e2e/tests/identity/account/identities.spec.ts) | ❌ [UIX-245](../planning/backlog/14-frontend/UIX-245-the-identity-app-s-mfa-buttons-accept-a-second-click-while-the-first-r.md) |
+| I-ACC-107 | G | a 500 on start, callback and disconnect each shows a message and claims nothing | see the test title | [identities.spec.ts](../../web/e2e/tests/identity/account/identities.spec.ts) | ✅ |
+| I-ACC-108 | H | signed out, the page sends to sign-in and every identity call answers 401 | see the test title | [identities.spec.ts](../../web/e2e/tests/identity/account/identities.spec.ts) | ✅ |
+| I-ACC-109 | I | another user cannot unlink this user's identity or see it | see the test title | [identities.spec.ts](../../web/e2e/tests/identity/account/identities.spec.ts) | ✅ |
+| I-ACC-110 | J | reloading after the return does not replay the code; Back writes nothing | see the test title | [identities.spec.ts](../../web/e2e/tests/identity/account/identities.spec.ts) | ✅ |
+| I-ACC-111 | K | add an account from the keyboard; axe on the list and the dialog | see the test title | [identities.spec.ts](../../web/e2e/tests/identity/account/identities.spec.ts) | ✅ |
+| I-ACC-112 | L | no raw translation key on the list, the dialog states, the warning or the toasts | see the test title | [identities.spec.ts](../../web/e2e/tests/identity/account/identities.spec.ts) | ✅ |
+| I-ACC-113 | A | the API refuses to unlink the built-in account and rejects empty link requests | see the test title | [identities.spec.ts](../../web/e2e/tests/identity/account/identities.spec.ts) | ✅ |
+| I-ACC-114 | F | a double click on Connect sends one link/start | see the test title | [identities.spec.ts](../../web/e2e/tests/identity/account/identities.spec.ts) | ✅ |
+| I-ACC-115 | K | closing the dialog with Escape returns the focus to "Add account" | see the test title | [identities.spec.ts](../../web/e2e/tests/identity/account/identities.spec.ts) | ❌ [UIX-246](../planning/backlog/14-frontend/UIX-246-identity-wizards-and-dialogs-drop-focus-to-the-page-body.md) |
+| I-ACC-116 | G | an unknown or used link state is a client error, not a 401 | see the test title | [identities.spec.ts](../../web/e2e/tests/identity/account/identities.spec.ts) | ❌ [AUN-024](../planning/backlog/03-authn-mfa-sessions/AUN-024-the-identity-link-callback-answers-401-for-an-unknown-or-used-state-an.md) |
+| I-ACC-120 | A | requesting an export gives the person their data to download | see the test title | [data.spec.ts](../../web/e2e/tests/identity/account/data.spec.ts) | ❌ [IDP-040](../planning/backlog/06-idp-users-privacy/IDP-040-request-export-discards-the-exported-data-and-promises-an-email-that-i.md) |
+| I-ACC-121 | A | the export holds this account's own data | see the test title | [data.spec.ts](../../web/e2e/tests/identity/account/data.spec.ts) | ✅ |
+| I-ACC-122 | A | the consent ledger shows what was given and when; Withdraw records the withdrawal | see the test title | [data.spec.ts](../../web/e2e/tests/identity/account/data.spec.ts) | ✅ |
+| I-ACC-123 | A | with no consent given the page says so | see the test title | [data.spec.ts](../../web/e2e/tests/identity/account/data.spec.ts) | ✅ |
+| I-ACC-124 | A | "Delete my account" on the data page leads to the deletion page and writes nothing | see the test title | [data.spec.ts](../../web/e2e/tests/identity/account/data.spec.ts) | ✅ |
+| I-ACC-125 | A | /account redirects to the profile; each sidebar entry opens its page | see the test title | [data.spec.ts](../../web/e2e/tests/identity/account/data.spec.ts) | ✅ |
+| I-ACC-126 | A | sign out ends the session; Back and the API no longer get in | see the test title | [data.spec.ts](../../web/e2e/tests/identity/account/data.spec.ts) | ✅ |
+| I-ACC-127 | B, C | POST /account/consent needs a consent type (one of three) and a policy version | see the test title | [data.spec.ts](../../web/e2e/tests/identity/account/data.spec.ts) | ✅ |
+| I-ACC-128 | D | policy_version 1 and 50 characters are saved, 51 and 0 are refused | see the test title | [data.spec.ts](../../web/e2e/tests/identity/account/data.spec.ts) | ✅ |
+| I-ACC-129 | D | policy_version is counted in characters, not bytes: 50 multi-byte characters fit | see the test title | [data.spec.ts](../../web/e2e/tests/identity/account/data.spec.ts) | ❌ [IDP-041](../planning/backlog/06-idp-users-privacy/IDP-041-post-account-consent-measures-policy-version-in-bytes-26-accented-lett.md) |
+| I-ACC-130 | E | recording the same consent twice is answered, not a 500 | see the test title | [data.spec.ts](../../web/e2e/tests/identity/account/data.spec.ts) | ❌ [IDP-042](../planning/backlog/06-idp-users-privacy/IDP-042-post-account-consent-answers-500-when-the-same-consent-type-and-versio.md) |
+| I-ACC-130a | B, C (UI) | Data page: no form | — | — | ➖ N/A: buttons only; the API's rules are I-ACC-127 |
+| I-ACC-131 | F | a double click on Withdraw sends one POST | see the test title | [data.spec.ts](../../web/e2e/tests/identity/account/data.spec.ts) | ❌ [UIX-245](../planning/backlog/14-frontend/UIX-245-the-identity-app-s-mfa-buttons-accept-a-second-click-while-the-first-r.md) |
+| I-ACC-132 | G | a 500 on Withdraw and on Request export shows a message and claims nothing; a real 400 too | see the test title | [data.spec.ts](../../web/e2e/tests/identity/account/data.spec.ts) | ✅ |
+| I-ACC-133 | G | a failing sign-out (500) still leaves the account area for the sign-in page | see the test title | [data.spec.ts](../../web/e2e/tests/identity/account/data.spec.ts) | ✅ |
+| I-ACC-134 | H | signed out, /account/data sends to sign-in and the account endpoints answer 401 | see the test title | [data.spec.ts](../../web/e2e/tests/identity/account/data.spec.ts) | ✅ |
+| I-ACC-135 | I | another user's ledger and export are separate: withdrawing there does not touch this one | see the test title | [data.spec.ts](../../web/e2e/tests/identity/account/data.spec.ts) | ✅ |
+| I-ACC-136 | J | a reload keeps the consent state; Back after a withdrawal writes nothing | see the test title | [data.spec.ts](../../web/e2e/tests/identity/account/data.spec.ts) | ✅ |
+| I-ACC-137 | K | withdraw and export from the keyboard; axe on every state of the page | see the test title | [data.spec.ts](../../web/e2e/tests/identity/account/data.spec.ts) | ✅ |
+| I-ACC-138 | L | no raw translation key on the page, its states, the toasts or the sidebar | see the test title | [data.spec.ts](../../web/e2e/tests/identity/account/data.spec.ts) | ✅ |
+| I-ACC-139 | D | a whitespace-only policy_version is refused | see the test title | [data.spec.ts](../../web/e2e/tests/identity/account/data.spec.ts) | ❌ [IDP-039](../planning/backlog/06-idp-users-privacy/IDP-039-self-service-settings-and-consent-accept-whitespace-only-values-timezo.md) |
+| I-ACC-140 | K | a withdrawn consent row has no button without a name | see the test title | [data.spec.ts](../../web/e2e/tests/identity/account/data.spec.ts) | ❌ [UIX-257](../planning/backlog/14-frontend/UIX-257-a-withdrawn-consent-renders-an-icon-only-button-with-no-accessible-nam.md) |
+| I-ACC-150 | A | GET returns the default profile; PUT changes it and the change shows | see the test title | [backend.spec.ts](../../web/e2e/tests/identity/account/backend.spec.ts) | ✅ |
+| I-ACC-151 | B, D | first_name is required and counted in characters (1–100) | see the test title | [backend.spec.ts](../../web/e2e/tests/identity/account/backend.spec.ts) | ✅ |
+| I-ACC-152 | A | DELETE removes the default profile | see the test title | [backend.spec.ts](../../web/e2e/tests/identity/account/backend.spec.ts) | ✅ |
+| I-ACC-153 | I | each user reads, changes and deletes only their own default profile | see the test title | [backend.spec.ts](../../web/e2e/tests/identity/account/backend.spec.ts) | ✅ |
+| I-ACC-154 | H | signed out, /profile answers 401 | see the test title | [backend.spec.ts](../../web/e2e/tests/identity/account/backend.spec.ts) | ✅ |
 
 ### Identity › Consent and grants (`I-CON`)
 
-[Inventory](inventory.md#c29) · specs go in `web/e2e/tests/identity/consent/` · status: not written yet. Existing coverage: protocol.spec.ts (consent screen).
+[Inventory](inventory.md#c29) · specs go in `web/e2e/tests/identity/consent/` · status: specs written and run green (known bugs on tickets); committed report pending. Existing coverage: protocol.spec.ts (consent screen).
 
 | Case | Taxonomy | Steps | Expected | Spec | Status |
 |---|---|---|---|---|---|
-| I-CON-01 | A | Create, edit, change status and delete with valid values; every action of the inventory section | Saved; UI confirms; API matches; side effects hold | `tests/identity/consent/` | ⬜ |
-| I-CON-02 | B | — | — | — | ➖ no required fields |
-| I-CON-03 | C | — | — | — | ➖ no format rules |
-| I-CON-04 | D | — | — | — | ➖ no bounded fields |
+| I-CON-01 | A | Allow on the consent screen, app listed on /oauth/grants, Revoke, next authorize asks again | Code issued; grant listed; toast "Access revoked"; consent asked again | [consent.spec.ts](../../web/e2e/tests/identity/consent/consent.spec.ts) | ✅ |
+| I-CON-02 | B | Device user code empty or whitespace-only | Prompt shown; no lookup request | [device.spec.ts](../../web/e2e/tests/identity/consent/device.spec.ts) | ✅ |
+| I-CON-03 | C | Unknown code; lower-case typing; padded real code | Refused with an alert; typing upper-cased; padding trimmed | [device.spec.ts](../../web/e2e/tests/identity/consent/device.spec.ts) | ✅ |
+| I-CON-04 | D | Device code of 1, 100, 300 characters, unicode, markup, quotes | Refused cleanly, never a 5xx | [device.spec.ts](../../web/e2e/tests/identity/consent/device.spec.ts) | ✅ |
 | I-CON-05 | E | — | — | — | ➖ no unique fields |
-| I-CON-06 | F | Double click every submit and confirm button | Exactly one write | `tests/identity/consent/` | ⬜ |
-| I-CON-07 | G | Stub a 500 on each write; trigger one real 4xx | Message shown; values kept; no success claimed | `tests/identity/consent/` | ⬜ |
-| I-CON-08 | H | A role without the area's write permissions (`operator.role([...read])`) | Controls hidden; route refused; 403 from the browser | `tests/identity/consent/` | ⬜ |
-| I-CON-09 | I | `otherTenant` resource ids on every route and write | 404; absent from lists | `tests/identity/consent/` | ⬜ |
-| I-CON-10 | J | Reload and Back on dirty forms and mid-dialog; reload with filters/tabs | Prompt when dirty; nothing written; state kept | `tests/identity/consent/` | ⬜ |
-| I-CON-11 | K | Each flow keyboard-only; axe on every page state and dialog | Completes; focus kept; no violations | `tests/identity/consent/` | ⬜ |
-| I-CON-12 | L | Raw-key scan on every page, dialog, toast and error state | No raw keys | `tests/identity/consent/` | ⬜ |
+| I-CON-06 | F | Double click Allow on the consent screen | Exactly one POST /oauth/consent | [consent.spec.ts](../../web/e2e/tests/identity/consent/consent.spec.ts) | ✅ |
+| I-CON-07 | G | 500 on Allow (values kept, way back to the app offered) | Reason shown; nothing granted; no redirect | [consent.spec.ts](../../web/e2e/tests/identity/consent/consent.spec.ts) | ✅ |
+| I-CON-08 | H | Grants are self-service: a read-only role manages its own; signed-out requests | 200 for own grants; 404 for a foreign uuid; 401 signed out | [consent.spec.ts](../../web/e2e/tests/identity/consent/consent.spec.ts) | ✅ |
+| I-CON-09 | I | Second user reads/decides the first user's challenge, lists/revokes the first user's grant | 403/404 with no data; empty list; 404 on revoke; grant intact | [consent.spec.ts](../../web/e2e/tests/identity/consent/consent.spec.ts) | ✅ |
+| I-CON-10 | J | Reload on the pending consent; Back after Allow | Challenge kept; one decision only; Back never decides | [consent.spec.ts](../../web/e2e/tests/identity/consent/consent.spec.ts) | ✅ |
+| I-CON-11 | K | Allow and Revoke by keyboard; axe on grants (empty, one app) and consent | Completes; focus kept; no violations (footer contrast excluded, [UIX-247](../planning/backlog/14-frontend/UIX-247-the-hosted-login-footer-2026-maintainerd-fails-colour-contrast-2-96-1.md)) | [consent.spec.ts](../../web/e2e/tests/identity/consent/consent.spec.ts) | ✅ |
+| I-CON-12 | L | Raw-key scan on consent, grants empty, submit error, unavailable and grants error | No raw keys | [consent.spec.ts](../../web/e2e/tests/identity/consent/consent.spec.ts) | ✅ |
+| I-CON-13 | F | Double click Revoke on /oauth/grants | Exactly one DELETE | [consent.spec.ts](../../web/e2e/tests/identity/consent/consent.spec.ts) | ✅ |
+| I-CON-14 | F | Double click Approve on the device review | Exactly one POST /oauth/device | [device.spec.ts](../../web/e2e/tests/identity/consent/device.spec.ts) | ✅ |
+| I-CON-15 | F | Double click Approve on /ciba | Exactly one POST /oauth/ciba/approve | [ciba.spec.ts](../../web/e2e/tests/identity/consent/ciba.spec.ts) | ✅ |
+| I-CON-16 | G | 500 on Revoke | Reason in a toast; app stays listed; button re-enabled | [consent.spec.ts](../../web/e2e/tests/identity/consent/consent.spec.ts) | ✅ |
+| I-CON-17 | G | 500 on the grants list | Alert shown, not the empty state | [consent.spec.ts](../../web/e2e/tests/identity/consent/consent.spec.ts) | ✅ |
+| I-CON-18 | G | 500 on device lookup and on approve | Reason shown; code kept; no success; request still pending | [device.spec.ts](../../web/e2e/tests/identity/consent/device.spec.ts) | ✅ |
+| I-CON-19 | G | 500 on CIBA approve | Reason shown; still decidable; request pending | [ciba.spec.ts](../../web/e2e/tests/identity/consent/ciba.spec.ts) | ✅ |
+| I-CON-20 | I | Another user opens or decides a CIBA request | Alert, buttons disabled; 400 "auth_req_id not found" (no oracle); still pending for the owner | [ciba.spec.ts](../../web/e2e/tests/identity/consent/ciba.spec.ts) | ✅ |
+| I-CON-21 | J | Reload on the CIBA request | Request kept; no write | [ciba.spec.ts](../../web/e2e/tests/identity/consent/ciba.spec.ts) | ✅ |
+| I-CON-22 | J | Reload on the device review and on the typed entry form | Review kept, nothing decided; typed code not persisted | [device.spec.ts](../../web/e2e/tests/identity/consent/device.spec.ts) | ✅ |
+| I-CON-23 | K | Device flow by keyboard; axe on entry, error, review, approved | Completes; no violations (footer excluded, UIX-247) | [device.spec.ts](../../web/e2e/tests/identity/consent/device.spec.ts) | ✅ |
+| I-CON-24 | K | CIBA approve by keyboard; axe on missing, request, approved | Completes; no violations (footer excluded, UIX-247) | [ciba.spec.ts](../../web/e2e/tests/identity/consent/ciba.spec.ts) | ✅ |
+| I-CON-25 | A | Deny on the consent screen | Callback carries access_denied and no code; no grant | [consent.spec.ts](../../web/e2e/tests/identity/consent/consent.spec.ts) | ✅ |
+| I-CON-26 | A | "Not you?" | Signed out; sign-in form shown | [consent.spec.ts](../../web/e2e/tests/identity/consent/consent.spec.ts) | ✅ |
+| I-CON-27 | A | Decide a consent challenge twice | Replay refused; the page shows "Consent unavailable" | [consent.spec.ts](../../web/e2e/tests/identity/consent/consent.spec.ts) | ✅ |
+| I-CON-28 | A | Revoke a grant, then refresh with its refresh token | invalid_grant | [consent.spec.ts](../../web/e2e/tests/identity/consent/consent.spec.ts) | ✅ |
+| I-CON-29 | A | Revoke one of two apps | The other stays listed, also after reload | [consent.spec.ts](../../web/e2e/tests/identity/consent/consent.spec.ts) | ✅ |
+| I-CON-30 | A | No grants | "No connected applications." | [consent.spec.ts](../../web/e2e/tests/identity/consent/consent.spec.ts) | ✅ |
+| I-CON-31 | A | Links on the consent screen of an operator-registered client | Website only (its domain, noopener); no Privacy or Terms | [consent.spec.ts](../../web/e2e/tests/identity/consent/consent.spec.ts) | ✅ |
+| I-CON-32 | K | axe on the consent error state | No violations (footer excluded) | [consent.spec.ts](../../web/e2e/tests/identity/consent/consent.spec.ts) | ✅ |
+| I-CON-33 | L | Raw-key scan on device entry, errors, review, denied | No raw keys | [device.spec.ts](../../web/e2e/tests/identity/consent/device.spec.ts) | ✅ |
+| I-CON-34 | A | Review then Approve a device code; poll | pending before approval; tokens after; Continue goes to /login-success | [device.spec.ts](../../web/e2e/tests/identity/consent/device.spec.ts) | ✅ |
+| I-CON-35 | A | Deny a device code; poll | Page "Device denied"; poll answers access_denied with HTTP 400 | [device.spec.ts](../../web/e2e/tests/identity/consent/device.spec.ts) | ❌ [OAU-041](../planning/backlog/02-oauth-oidc-flows/OAU-041-unauthorized-client-is-answered-with-http-401-rfc-6749-5-2-gives-it-40.md) |
+| I-CON-36 | A | Poll twice inside the interval; another client's code | authorization_pending then slow_down; invalid_grant for a foreign or unknown code | [device.spec.ts](../../web/e2e/tests/identity/consent/device.spec.ts) | ✅ |
+| I-CON-37 | A | "Use a different code" | Back to entry; nothing decided | [device.spec.ts](../../web/e2e/tests/identity/consent/device.spec.ts) | ✅ |
+| I-CON-38 | A | Approve or deny an approved code again | Refused (4xx); the page shows an alert | [device.spec.ts](../../web/e2e/tests/identity/consent/device.spec.ts) | ✅ |
+| I-CON-39 | I | Another user decides or looks up a code already approved | Refused; token still the first user's | [device.spec.ts](../../web/e2e/tests/identity/consent/device.spec.ts) | ✅ |
+| I-CON-40 | L | Raw-key scan on CIBA missing, request, denied, no longer pending | No raw keys | [ciba.spec.ts](../../web/e2e/tests/identity/consent/ciba.spec.ts) | ✅ |
+| I-CON-41 | A | Approve a CIBA request and poll | pending, then tokens | [ciba.spec.ts](../../web/e2e/tests/identity/consent/ciba.spec.ts) | ✅ |
+| I-CON-42 | A | Deny a CIBA request | Page "Request denied"; poll answers 400 access_denied | [ciba.spec.ts](../../web/e2e/tests/identity/consent/ciba.spec.ts) | ✅ |
+| I-CON-43 | A | Missing, unknown and decided request ids | Alert; buttons disabled; re-decision refused | [ciba.spec.ts](../../web/e2e/tests/identity/consent/ciba.spec.ts) | ✅ |
+| I-CON-44 | A | Binding message in the URL vs the server's record | Only the server's message is shown | [ciba.spec.ts](../../web/e2e/tests/identity/consent/ciba.spec.ts) | ✅ |
+| I-CON-45 | H | Signed-out visit to /device | Redirect to the sign-in | [device.spec.ts](../../web/e2e/tests/identity/consent/device.spec.ts) | ✅ |
+| I-CON-46 | C | Refused device code wording | The page's own "not valid or has expired" copy | [device.spec.ts](../../web/e2e/tests/identity/consent/device.spec.ts) | ❌ [UIX-258](../planning/backlog/14-frontend/UIX-258-the-device-page-shows-the-server-s-protocol-phrase-instead-of-its-own.md) |
+| I-CON-47 | H | Signed-out visit to /ciba | Redirect to the sign-in | [ciba.spec.ts](../../web/e2e/tests/identity/consent/ciba.spec.ts) | ✅ |
 
 ### Identity › Logout (`I-OUT`)
 
@@ -1987,22 +2185,29 @@ Scope: the Rate Limits, Audit and Maintenance panels and the General tab (URLs a
 
 ### Identity › Account deletion (`I-DEL`)
 
-[Inventory](inventory.md#c31) · specs go in `web/e2e/tests/identity/account-deletion/` · status: not written yet.
+[Inventory](inventory.md#c31) · specs go in `web/e2e/tests/identity/account-deletion/` · status: specs written and run green (known bugs on tickets); committed report pending.
 
 | Case | Taxonomy | Steps | Expected | Spec | Status |
 |---|---|---|---|---|---|
-| I-DEL-01 | A | Create, edit, change status and delete with valid values; every action of the inventory section | Saved; UI confirms; API matches; side effects hold | `tests/identity/account-deletion/` | ⬜ |
-| I-DEL-02 | B | Submit each form with every required field empty | Field errors and summary; no request | `tests/identity/account-deletion/` | ⬜ |
+| I-DEL-01 | A | Data & privacy → arm → confirm with the password | Account inactive; all sessions revoked; cannot sign in | [delete.spec.ts](../../web/e2e/tests/identity/account-deletion/delete.spec.ts) | ✅ |
+| I-DEL-02 | B | Empty password on an account that has one | Refused on the field; nothing deleted (the field is optional by design: no client rule) | [delete.spec.ts](../../web/e2e/tests/identity/account-deletion/delete.spec.ts) | ✅ |
 | I-DEL-03 | C | — | — | — | ➖ no format rules |
 | I-DEL-04 | D | — | — | — | ➖ no bounded fields |
 | I-DEL-05 | E | — | — | — | ➖ no unique fields |
-| I-DEL-06 | F | Double click every submit and confirm button | Exactly one write | `tests/identity/account-deletion/` | ⬜ |
-| I-DEL-07 | G | Stub a 500 on each write; trigger one real 4xx | Message shown; values kept; no success claimed | `tests/identity/account-deletion/` | ⬜ |
-| I-DEL-08 | H | A role without the area's write permissions (`operator.role([...read])`) | Controls hidden; route refused; 403 from the browser | `tests/identity/account-deletion/` | ⬜ |
-| I-DEL-09 | I | `otherTenant` resource ids on every route and write | 404; absent from lists | `tests/identity/account-deletion/` | ⬜ |
-| I-DEL-10 | J | Reload and Back on dirty forms and mid-dialog; reload with filters/tabs | Prompt when dirty; nothing written; state kept | `tests/identity/account-deletion/` | ⬜ |
-| I-DEL-11 | K | Each flow keyboard-only; axe on every page state and dialog | Completes; focus kept; no violations | `tests/identity/account-deletion/` | ⬜ |
-| I-DEL-12 | L | Raw-key scan on every page, dialog, toast and error state | No raw keys | `tests/identity/account-deletion/` | ⬜ |
+| I-DEL-06 | F | Double click "Yes, delete my account" | Exactly one DELETE | [delete.spec.ts](../../web/e2e/tests/identity/account-deletion/delete.spec.ts) | ✅ |
+| I-DEL-07 | G | Stub a 500 | Message shown; password kept; disarmed; account untouched | [delete.spec.ts](../../web/e2e/tests/identity/account-deletion/delete.spec.ts) | ✅ |
+| I-DEL-08 | H | No credentials; role without the delete permission; wrong password over the API | 401/403; account untouched | [delete.spec.ts](../../web/e2e/tests/identity/account-deletion/delete.spec.ts) | ✅ |
+| I-DEL-09 | I | Delete one account while another exists; restore route with another tenant's user | Bystander untouched; 404 across tenants | [delete.spec.ts](../../web/e2e/tests/identity/account-deletion/delete.spec.ts) | ✅ |
+| I-DEL-10 | J | Reload while armed; Back after the deletion | Disarmed, nothing written; Back writes nothing | [delete.spec.ts](../../web/e2e/tests/identity/account-deletion/delete.spec.ts) | ✅ |
+| I-DEL-11 | K | Keyboard-only flow; axe on page and armed state | Completes; focus kept; no violations | [delete.spec.ts](../../web/e2e/tests/identity/account-deletion/delete.spec.ts) | ✅ |
+| I-DEL-12 | L | Raw-key scan on every state | No raw keys | [delete.spec.ts](../../web/e2e/tests/identity/account-deletion/delete.spec.ts) | ✅ |
+| I-DEL-13 | G | Wrong password (real 401) | Error on the field; values kept; sessions alive | [delete.spec.ts](../../web/e2e/tests/identity/account-deletion/delete.spec.ts) | ✅ |
+| I-DEL-14 | A | Admin restore of a pending deletion; admin activation refused | 409 while pending; restore re-enables sign-in; old sessions stay revoked | [delete.spec.ts](../../web/e2e/tests/identity/account-deletion/delete.spec.ts) | ✅ |
+| I-DEL-16 | B | Cancel link without a token; made-up token | Invalid-link page, no request; click gives 400, nothing claimed | [delete.spec.ts](../../web/e2e/tests/identity/account-deletion/delete.spec.ts) | ✅ |
+| I-DEL-17 | C | Unknown, empty, oversized cancel tokens over the API | One generic 400 for unknown tokens; empty and >256 are validation 400 | [delete.spec.ts](../../web/e2e/tests/identity/account-deletion/delete.spec.ts) | ✅ |
+| I-DEL-18 | A | The scheduled confirmation after the deletion | Stays on screen with the erase date | [delete.spec.ts](../../web/e2e/tests/identity/account-deletion/delete.spec.ts) | ❌ [UIX-248](../planning/backlog/14-frontend/UIX-248-after-a-self-service-deletion-the-scheduled-for-deletion-page-flashes.md) |
+| I-DEL-19 | K/L | Scheduled page by address: dated, undated, erased | Renders; accessible (footer excluded, UIX-247); no raw keys | [delete.spec.ts](../../web/e2e/tests/identity/account-deletion/delete.spec.ts) | ✅ |
+| I-DEL-20 | F | Double click "Cancel the deletion" | Exactly one POST | [delete.spec.ts](../../web/e2e/tests/identity/account-deletion/delete.spec.ts) | ❌ [UIX-245](../planning/backlog/14-frontend/UIX-245-the-identity-app-s-mfa-buttons-accept-a-second-click-while-the-first-r.md) |
 
 ### Protocol › Public OAuth/OIDC endpoints (`P-OAU`)
 
@@ -2010,17 +2215,78 @@ Scope: the Rate Limits, Audit and Maintenance panels and the General tab (URLs a
 
 | Case | Endpoint | Status |
 |---|---|---|
-| P-OAU-01 | Discovery (`/.well-known/openid-configuration`, OAuth AS metadata) | ⬜ |
-| P-OAU-02 | JWKS | ⬜ |
-| P-OAU-03 | Authorize (code + PKCE S256 only; `prompt`, `max_age`, `acr_values`, `request`/`request_uri` refused) | ⬜ |
-| P-OAU-04 | PAR | ⬜ |
-| P-OAU-05 | Token: authorization_code | ⬜ |
-| P-OAU-06 | Token: refresh_token (rotation, reuse detection) | ⬜ |
-| P-OAU-07 | Token: client_credentials | ⬜ |
-| P-OAU-08 | Token: device_code + device_authorization | ⬜ |
-| P-OAU-09 | Token: token-exchange | ⬜ |
-| P-OAU-10 | Token: CIBA | ⬜ |
-| P-OAU-11 | UserInfo (GET and POST) | ⬜ |
-| P-OAU-12 | Introspection | ⬜ |
-| P-OAU-13 | Revocation | ⬜ |
-| P-OAU-14 | End session (GET and POST), back-channel logout | ⬜ |
+| P-OAU-01 | Discovery (`/.well-known/openid-configuration`): required members, issuer shape, S256 only, request(_uri) unsupported | ✅ |
+| P-OAU-02 | JWKS: RSA public keys only, kid unique, no private members, cacheable | ✅ |
+| P-OAU-03 | Authorize: code + state on the registered redirect_uri, no-store | ✅ |
+| P-OAU-04 | PAR: push, authorize by reference, one-time reference, pushed parameters win | ✅ |
+| P-OAU-05 | Token: authorization_code success shape, ID token claims | ✅ |
+| P-OAU-06 | Token: refresh_token rotation, spent token refused | ✅ |
+| P-OAU-07 | Token: client_credentials success, no refresh/ID token | ✅ |
+| P-OAU-08 | Device authorization + device_code: pending, slow_down, approve | ✅ |
+| P-OAU-09 | Token exchange: success shape | ✅ |
+| P-OAU-10 | CIBA (poll): request, pending, approve | ✅ |
+| P-OAU-11 | UserInfo (GET and POST): claims for the scope, sub matches the ID token | ✅ |
+| P-OAU-12 | Introspection: RFC 7662 members, `{active:false}` for anything invalid | ✅ |
+| P-OAU-13 | Revocation: access token ends, empty 200, idempotent | ✅ |
+| P-OAU-14 | End session (GET): hint, registered redirect + state, session ended on the next request | ✅ |
+| P-OAU-15 | Discovery: OAuth AS metadata (RFC 8414) agrees with the OIDC document | ✅ |
+| P-OAU-16 | Discovery: every advertised endpoint is served, with its method | ✅ |
+| P-OAU-17 | Discovery: advertised grants and client auth methods match the token endpoint (unadvertised grants → unsupported_grant_type) | ✅ |
+| P-OAU-18 | Discovery: issuer equals the `iss` of minted tokens | ✅ |
+| P-OAU-19 | JWKS: verifies ID and access token signatures; at_hash | ✅ |
+| P-OAU-20 | Discovery/JWKS: GET only | ✅ |
+| P-OAU-21 | Authorize: redirect_uri matched exactly (16 variants, never redirected) | ✅ |
+| P-OAU-22 | Authorize: PKCE required, S256 only, challenge 42/43/128/129 | ✅ |
+| P-OAU-23 | Authorize: request / request_uri refused | ✅ |
+| P-OAU-24 | Authorize: parameter validation (B, C, D) | ✅ |
+| P-OAU-25 | Authorize: invalid_scope to the redirect_uri | ✅ |
+| P-OAU-26 | Authorize: prompt, max_age, acr_values | ✅ |
+| P-OAU-27 | Authorize: consent challenge, prompt=none → consent_required | ✅ |
+| P-OAU-28 | Authorize/login: cross-tenant user and forged bearer (I) | ✅ |
+| P-OAU-29 | Authorize error page in the browser: readable, no raw keys (L), keyboard (K) | ✅ |
+| P-OAU-30 | Authorize in the browser: code lands on the registered URI, exchangeable once | ✅ |
+| P-OAU-31 | Authorize error page: axe (K) | ❌ [UIX-247] |
+| P-OAU-32 | Token: client authentication methods (basic, post, none) and failures | ✅ |
+| P-OAU-33 | Token: private_key_jwt and client_secret_jwt, assertion refusals, jti replay | ✅ |
+| P-OAU-34 | Token: PKCE verifier checks | ✅ |
+| P-OAU-35 | Token: redirect_uri matched exactly | ✅ |
+| P-OAU-36 | Token: code replay (F) → invalid_grant, issued tokens revoked | ✅ |
+| P-OAU-37 | Token: simultaneous exchange of one code (F) | ✅ |
+| P-OAU-38 | Token: code bound to client and user (H/I) | ✅ |
+| P-OAU-39 | Token: request errors, unsupported_grant_type, over-long input (B, C, D), method | ✅ |
+| P-OAU-40 | Refresh: reuse grace interval, then family revocation | ✅ |
+| P-OAU-41 | Refresh: simultaneous refreshes (F) | ✅ |
+| P-OAU-42 | Refresh: scope narrowing only | ✅ |
+| P-OAU-43 | Refresh: bound to client and active user (H/I) | ✅ |
+| P-OAU-44 | Refresh: request errors | ✅ |
+| P-OAU-45 | client_credentials: scope allowlist, introspection | ✅ |
+| P-OAU-46 | client_credentials: authentication mandatory | ✅ |
+| P-OAU-47 | client_credentials: registered grants; machine token is no session | ✅ |
+| P-OAU-48 | Token: `unauthorized_client` answered 400 | ❌ [OAU-041] |
+| P-OAU-49 | Device: approved code redeems once, for the approving user | ✅ |
+| P-OAU-50 | Device: deny → access_denied | ✅ |
+| P-OAU-51 | Device: authentication, grant, scope, wrong codes | ✅ |
+| P-OAU-52 | Device: access_denied status 400 | ❌ [OAU-041] |
+| P-OAU-53 | CIBA: approved request redeems once | ✅ |
+| P-OAU-54 | CIBA: deny, unknown user, another user cannot approve (I), authentication | ✅ |
+| P-OAU-55 | Token exchange: refusals | ✅ |
+| P-OAU-56 | Token exchange: another client's subject token (I) | ✅ |
+| P-OAU-57 | UserInfo: scope limits claims | ✅ |
+| P-OAU-58 | UserInfo: RFC 6750 errors, wrong tokens, methods (H) | ✅ |
+| P-OAU-59 | UserInfo: revoked token and suspended user refused on the next request | ✅ |
+| P-OAU-60 | Introspection: confidential clients only (H) | ✅ |
+| P-OAU-61 | Introspection: suspension shows | ✅ |
+| P-OAU-62 | Revocation: refresh token | ✅ |
+| P-OAU-63 | Revocation: unknown token 200, other client's token untouched (I), authentication, parameters | ✅ |
+| P-OAU-64 | PAR: 201 Created | ❌ [OAU-042] |
+| P-OAU-65 | PAR: validation like authorize (B, C, D) | ✅ |
+| P-OAU-66 | PAR: client authentication, reference bound to its client (I) | ✅ |
+| P-OAU-67 | PAR: public client; authorize parameters cannot override | ✅ |
+| P-OAU-68 | PAR: request_uri / request inside a pushed request refused | ❌ [OAU-043] |
+| P-OAU-69 | End session: post_logout_redirect_uri exact matching | ✅ |
+| P-OAU-70 | End session: invalid / foreign hints end nothing (H/I) | ✅ |
+| P-OAU-71 | End session: POST variant | ✅ |
+| P-OAU-72 | Back-channel logout: signed logout_token delivered | ✅ |
+| P-OAU-73 | Back-channel logout: the OP's own endpoint refuses unsigned tokens | ✅ |
+| P-OAU-74 | Token: DPoP required, nonce gate, key-bound token | ✅ |
+| P-OAU-75 | Token: DPoP proof checks and replay | ✅ |

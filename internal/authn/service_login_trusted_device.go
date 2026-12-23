@@ -12,7 +12,7 @@ import (
 // an empty token (and 0 maxAge) when the tenant policy disables trusted devices.
 func (s *loginService) issueTrustedDeviceToken(ctx context.Context, userID, tenantID int64) (string, int, error) {
 	mfaPolicy := secpolicy.LoadMFAPolicy(ctx, s.securitySettingRepo, tenantID)
-	if mfaPolicy == nil || mfaPolicy.Mode == "disabled" || mfaPolicy.TrustedDevicePeriodDays <= 0 {
+	if mfaPolicy == nil || mfaPolicy.Mode == mfaModeDisabled || mfaPolicy.TrustedDevicePeriodDays <= 0 {
 		return "", 0, nil
 	}
 	trusted, ok := s.mfaAuthenticator.(MFATrustedDeviceAuthenticator)
@@ -40,7 +40,7 @@ func (s *loginService) ForgetTrustedDevice(ctx context.Context, token string) {
 
 func (s *loginService) isTrustedDeviceValid(ctx context.Context, userID, tenantID int64, rawToken string) bool {
 	mfaPolicy := secpolicy.LoadMFAPolicy(ctx, s.securitySettingRepo, tenantID)
-	if mfaPolicy == nil || mfaPolicy.Mode == "disabled" || mfaPolicy.TrustedDevicePeriodDays <= 0 {
+	if mfaPolicy == nil || mfaPolicy.Mode == mfaModeDisabled || mfaPolicy.TrustedDevicePeriodDays <= 0 {
 		return false
 	}
 	trusted, ok := s.mfaAuthenticator.(MFATrustedDeviceAuthenticator)

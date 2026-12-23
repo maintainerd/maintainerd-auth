@@ -19,6 +19,18 @@ const (
 	SortOrderDesc = pagination.SortOrderDesc
 )
 
+// MFA policy modes and the MFA method names this package compares against, and
+// the X-Token-Delivery header and its cookie value.
+const (
+	mfaModeDisabled = "disabled"
+	mfaModeEnforced = "enforced"
+
+	mfaMethodBackupCode = "backup_code"
+
+	tokenDeliveryHeader = "X-Token-Delivery"
+	tokenDeliveryCookie = "cookie"
+)
+
 // tracer names this package's spans after the package (R13), so a trace
 // shows which domain a span came from.
 var tracer = otel.Tracer("github.com/maintainerd/maintainerd-auth/internal/authn")

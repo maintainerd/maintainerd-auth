@@ -225,7 +225,7 @@ func (h *LoginHandler) mfaLoginVerify(w http.ResponseWriter, r *http.Request) {
 	// For cookie-based browsers opting into trust, resolve a stable per-browser
 	// device id (generating one on first use) so re-trusting the same browser
 	// updates one row instead of colliding with another same-User-Agent device.
-	cookieMode := r.Header.Get("X-Token-Delivery") == "cookie"
+	cookieMode := r.Header.Get(tokenDeliveryHeader) == tokenDeliveryCookie
 	var newDeviceID string
 	if req.RememberDevice && cookieMode {
 		deviceID := cookie.DeviceIDValue(r)
@@ -418,7 +418,7 @@ func (h *LoginHandler) RefreshToken(w http.ResponseWriter, r *http.Request) {
 		refreshToken = extractRefreshToken(r)
 		fromCookie = refreshToken != ""
 	}
-	cookieClient := r.Header.Get("X-Token-Delivery") == "cookie" || extractRefreshToken(r) != "" || extractAccessToken(r) != ""
+	cookieClient := r.Header.Get(tokenDeliveryHeader) == tokenDeliveryCookie || extractRefreshToken(r) != "" || extractAccessToken(r) != ""
 	if refreshToken == "" {
 		// A cookie-based client with no spendable refresh token can't renew and
 		// can't drop its own httpOnly cookies. Clear them so a stale access cookie
@@ -481,7 +481,7 @@ func (h *LoginHandler) RefreshToken(w http.ResponseWriter, r *http.Request) {
 	// now-revoked cookie and the next refresh fails. So set cookies whenever the
 	// token came from a cookie, or when the client explicitly asks for cookie
 	// delivery. Cookies keep their HttpOnly/Secure/SameSite attributes.
-	if fromCookie || r.Header.Get("X-Token-Delivery") == "cookie" {
+	if fromCookie || r.Header.Get(tokenDeliveryHeader) == tokenDeliveryCookie {
 		cookie.SetAuthCookies(w, tokenResponse)
 		resp.Success(w, resp.WithoutBearerTokens(tokenResponse), "Token refreshed successfully")
 		return

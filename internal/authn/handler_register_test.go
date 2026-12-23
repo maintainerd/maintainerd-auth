@@ -281,3 +281,50 @@ func TestRegisterHandler_RegisterPublic_VerificationRequiredSetsNoCookies(t *tes
 	assert.Contains(t, w.Body.String(), `"email_verification_required":true`)
 	assert.NotContains(t, w.Body.String(), "access_token")
 }
+
+// AUN-023: the sign-up form sends the email and no username; the handler lets
+// it through and the service derives the username.
+func TestRegisterHandler_RegisterPublic_EmailWithoutUsername(t *testing.T) {
+	var gotUsername string
+	svc := &mockRegisterService{
+		registerPublicFn: func(u, _, _ string, _, _ *string, _, _ *string, _ string) (*RegisterResponseDTO, error) {
+			gotUsername = u
+			return &RegisterResponseDTO{EmailVerificationRequired: true}, nil
+		},
+	}
+	h := NewRegisterHandler(svc)
+	r := regRequest(t, "/public/register?client_id=c1", map[string]string{"email": "x@e2e.test", "password": "SecurePass1!"})
+	w := httptest.NewRecorder()
+	h.RegisterPublic(w, r)
+	assert.Equal(t, http.StatusCreated, w.Code)
+	assert.Empty(t, gotUsername)
+
+	// An email sent as the username is a 400 naming the username, as before.
+	r = regRequest(t, "/public/register?client_id=c1", map[string]string{"username": "x@e2e.test", "email": "x@e2e.test", "password": "SecurePass1!"})
+	w = httptest.NewRecorder()
+	h.RegisterPublic(w, r)
+	assert.Equal(t, http.StatusBadRequest, w.Code)
+}
+
+// AUN-023: the invitation form sends only the password; an "@" username is a
+// 400 at the edge, never a 500 from the database check.
+func TestRegisterHandler_RegisterInvitePublic_UsernameRules(t *testing.T) {
+	var gotUsername string
+	svc := &mockRegisterService{
+		registerInvitePublicFn: func(u, _, _, _, _ string) (*RegisterResponseDTO, error) {
+			gotUsername = u
+			return &RegisterResponseDTO{}, nil
+		},
+	}
+	h := NewRegisterHandler(svc)
+	u := testInvitePublicURL("c1", "tok")
+
+	w := httptest.NewRecorder()
+	h.RegisterInvitePublic(w, regRequest(t, u, map[string]string{"password": "SecurePass1!"}))
+	assert.Equal(t, http.StatusCreated, w.Code)
+	assert.Empty(t, gotUsername)
+
+	w = httptest.NewRecorder()
+	h.RegisterInvitePublic(w, regRequest(t, u, map[string]string{"username": "jane@e2e.test", "password": "SecurePass1!"}))
+	assert.Equal(t, http.StatusBadRequest, w.Code)
+}

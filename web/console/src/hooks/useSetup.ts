@@ -106,7 +106,6 @@ export function useSetupAdmin() {
       setIsLoading(true)
       try {
         const adminData: CreateAdminRequest = {
-          username: data.email,
           fullname: data.email.split('@')[0],
           password: data.password,
           email: data.email,

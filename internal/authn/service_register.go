@@ -11,11 +11,13 @@ import (
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/email"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/logging"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/valid"
 	"github.com/maintainerd/maintainerd-auth/internal/secpolicy"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"go.opentelemetry.io/otel/attribute"
@@ -72,6 +74,8 @@ type registerService struct {
 	// Nil only in tests that never mint tokens.
 	sessionService SessionService
 	minter         AccessTokenMinter
+	// mailer delivers the "you already have an account" notice; nil sends none.
+	mailer *email.Mailer
 }
 
 func NewRegistrationService(
@@ -454,7 +458,11 @@ func (s *registerService) RegisterPublic(
 	// Rate limiting check to prevent registration abuse. Usernames are unique only
 	// within a tenant, so the budget is the client tenant's, as the pre-auth gates
 	// resolved it (MTN-015).
-	throttleKey := identifierThrottleKey(publicClientTenant(ctx, clientID), "register", username)
+	throttleIdentity := username
+	if throttleIdentity == "" && email != nil {
+		throttleIdentity = strings.ToLower(strings.TrimSpace(*email))
+	}
+	throttleKey := identifierThrottleKey(publicClientTenant(ctx, clientID), "register", throttleIdentity)
 	if err := security.CheckRateLimit(throttleKey); err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "register public failed")
@@ -466,6 +474,9 @@ func (s *registerService) RegisterPublic(
 	var userIdentitySub string
 	var needEmailVerification bool
 	var registrationFlow *RegistrationFlow
+	// existingOwner is set when the email already has an account: the caller is
+	// answered as for a new sign-up and the owner is told by mail (AUN-027).
+	var existingOwner *User
 
 	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
 		var txErr error
@@ -516,29 +527,35 @@ func (s *registerService) RegisterPublic(
 			return apperror.NewValidation("phone number is required for registration")
 		}
 
-		existingUser, txErr := s.userRepo.FindByUsernameAndTenantID(txCtx, username, tenantId)
-		if txErr != nil {
-			return txErr
-		}
-		if existingUser != nil {
-			return apperror.NewConflict("username already taken")
+		if username == "" {
+			// The form identifies a person by email and asks for no username
+			// (AUN-023): derive one that obeys the username rule and is free.
+			if email == nil || strings.TrimSpace(*email) == "" {
+				return apperror.NewValidation("username or email is required")
+			}
+			if username, txErr = s.availableUsername(txCtx, valid.UsernameFromEmail(*email), tenantId); txErr != nil {
+				return txErr
+			}
+		} else {
+			existingUser, txErr := s.userRepo.FindByUsernameAndTenantID(txCtx, username, tenantId)
+			if txErr != nil {
+				return txErr
+			}
+			if existingUser != nil {
+				return apperror.NewConflict("username already taken")
+			}
 		}
 
-		// Account-enumeration hardening (H8): on the public self-service surface,
-		// do not disclose which PII field (email or phone) already exists. Return a
-		// single generic conflict so an attacker cannot confirm a specific email or
-		// phone is registered. (Username availability is intentionally still explicit
-		// above, since usernames are user-chosen identifiers, not PII.)
-		// NOTE: full non-enumeration (identical response for new vs existing) requires
-		// a verification-first registration flow and is a separate product decision.
+		// Account enumeration (AUN-027, ASVS V2.2.3): an address that already has
+		// an account is answered like a new one, and its owner is mailed instead.
+		// The password is still checked and hashed below so the answer and its
+		// timing do not tell the two apart.
 		if email != nil && *email != "" {
 			existingEmailUser, txErr := s.userRepo.FindByEmailAndTenantID(txCtx, *email, tenantId)
 			if txErr != nil {
 				return txErr
 			}
-			if existingEmailUser != nil {
-				return apperror.NewConflict("registration could not be completed with the provided details")
-			}
+			existingOwner = existingEmailUser
 		}
 
 		if phone != nil && *phone != "" {
@@ -559,6 +576,9 @@ func (s *registerService) RegisterPublic(
 		hashed, txErr := secHashPasswordWithPolicy(ctx, []byte(password), policy)
 		if txErr != nil {
 			return txErr
+		}
+		if existingOwner != nil {
+			return nil // nothing is created for an address that has an account
 		}
 
 		now := time.Now()
@@ -652,6 +672,12 @@ func (s *registerService) RegisterPublic(
 	}
 	security.ResetFailedAttempts(throttleKey)
 
+	if existingOwner != nil {
+		s.notifyExistingAccount(ctx, existingOwner)
+		span.SetStatus(codes.Ok, "")
+		return &RegisterResponseDTO{EmailVerificationRequired: true}, nil
+	}
+
 	if email != nil && *email != "" && needEmailVerification && s.emailVerificationSvc != nil {
 		if _, err := s.emailVerificationSvc.SendVerificationEmail(ctx, *email, clientID, tenantID); err != nil {
 			slog.Warn("failed to send verification email during registration", "email", logging.Sanitize(*email), "err", err)
@@ -730,13 +756,26 @@ func (s *registerService) RegisterInvitePublic(
 			return txErr
 		}
 
-		// Check if username already exists (scoped to the invite's tenant)
-		existingUser, txErr := s.userRepo.FindByUsernameAndTenantID(txCtx, username, tenantId)
-		if txErr != nil {
-			return txErr
-		}
-		if existingUser != nil {
-			return apperror.NewConflict("username already taken")
+		if username == "" {
+			// The invited email is the account's email; the form asks for no
+			// username, so one is derived from it (AUN-023).
+			if username, txErr = s.availableUsername(txCtx, valid.UsernameFromEmail(invite.InvitedEmail), tenantId); txErr != nil {
+				return txErr
+			}
+		} else {
+			// A bad username is the caller's to fix: never reach the database
+			// check (chk_users_username_no_at) and answer 500.
+			if err := valid.UsernameCharset(username); err != nil {
+				return apperror.NewValidation(err.Error())
+			}
+			// Check if username already exists (scoped to the invite's tenant)
+			existingUser, txErr := s.userRepo.FindByUsernameAndTenantID(txCtx, username, tenantId)
+			if txErr != nil {
+				return txErr
+			}
+			if existingUser != nil {
+				return apperror.NewConflict("username already taken")
+			}
 		}
 
 		// blocked_email_domains is a hard org policy and must hold even for

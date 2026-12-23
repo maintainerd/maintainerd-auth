@@ -14,6 +14,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/valid"
 	"github.com/maintainerd/maintainerd-auth/internal/secpolicy"
 	"github.com/maintainerd/maintainerd-auth/internal/setup/seeder"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
@@ -333,13 +334,18 @@ func (s *setupService) CreateAdmin(ctx context.Context, req CreateAdminRequestDT
 
 		// Create admin user
 		now := time.Now()
-		fullname := req.Username
+		// No username asked for: the email identifies the admin (AUN-023).
+		username := req.Username
+		if username == "" {
+			username = valid.UsernameFromEmail(req.Email)
+		}
+		fullname := username
 		if req.Fullname != nil && *req.Fullname != "" {
 			fullname = *req.Fullname
 		}
 		newUser := &User{
 			TenantID:          defaultTenant.TenantID,
-			Username:          req.Username,
+			Username:          username,
 			Fullname:          fullname,
 			Email:             req.Email,
 			Password:          ptr.Ptr(string(hashedPassword)),

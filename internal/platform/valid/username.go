@@ -1,6 +1,52 @@
 package valid
 
-import "errors"
+import (
+	"errors"
+	"strings"
+
+	"github.com/google/uuid"
+)
+
+// Username length bounds shared by every path that creates or derives one.
+const (
+	MinUsernameLen = 3
+	MaxUsernameLen = 50
+)
+
+// UsernameFromEmail derives a username that satisfies UsernameCharset from an
+// email address: the lower-cased local part with every character outside the
+// allowlist dropped, at most MaxUsernameLen long. An address whose local part
+// leaves fewer than MinUsernameLen characters gets a random "user_xxxxxxxx".
+// Hosted sign-up, invitation acceptance and first-run setup identify a person
+// by email, so none of them asks for a username (AUN-023); the sign-in accepts
+// the email as typed, so the derived name is never something the person has to
+// know. The caller makes it unique (WithUsernameSuffix).
+func UsernameFromEmail(email string) string {
+	local, _, _ := strings.Cut(strings.TrimSpace(email), "@")
+	var b strings.Builder
+	for _, r := range strings.ToLower(local) {
+		switch {
+		case r >= 'a' && r <= 'z', r >= '0' && r <= '9', r == '.', r == '_', r == '-':
+			b.WriteRune(r)
+		}
+		if b.Len() == MaxUsernameLen {
+			break
+		}
+	}
+	if b.Len() < MinUsernameLen {
+		return "user_" + uuid.NewString()[:8]
+	}
+	return b.String()
+}
+
+// WithUsernameSuffix returns base with a short random suffix, still within
+// MaxUsernameLen, for when base is already taken.
+func WithUsernameSuffix(base string) string {
+	if len(base) > MaxUsernameLen-7 {
+		base = base[:MaxUsernameLen-7]
+	}
+	return base + "_" + uuid.NewString()[:6]
+}
 
 // UsernameCharset rejects a username that could be mistaken for an email
 // address at login time. It is the one rule for registration (authn) and

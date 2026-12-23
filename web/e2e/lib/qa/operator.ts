@@ -90,7 +90,7 @@ export class Operator {
   private constructor(
     private readonly self: SeedUser,
     private readonly consoleApi: APIRequestContext,
-    private readonly identityApi: APIRequestContext,
+    private identityApi: APIRequestContext,
   ) {
     // A worker that replaced a crashed one may find the last steps spent: start
     // at the newest accepted step and walk forward on a refusal (signIn).
@@ -127,6 +127,11 @@ export class Operator {
         return this.token
       } catch (err) {
         lastError = err // a step spent by a previous worker in this slot: the next one is free
+        // The credential routes allow 10 requests a minute per client IP: sign in again from a fresh one.
+        if (String(err).includes('-> 429')) {
+          await this.identityApi.dispose()
+          this.identityApi = await apiFromRandomIp(IDENTITY_API)
+        }
       }
     }
     throw lastError

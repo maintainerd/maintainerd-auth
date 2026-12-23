@@ -49,11 +49,11 @@ export interface SeededClient {
 }
 
 /** A single page app client with one redirect URI, for a registration flow. */
-export async function seedClient(operator: Operator, redirect: string[] = ['https://app.example.com/callback']): Promise<SeededClient> {
+export async function seedClient(operator: Operator, redirect: string[] = ['https://app.example.com/callback'], displayName?: string): Promise<SeededClient> {
   const name = slug('qa-fcl', 30)
   const created = await operator.api<{ client: { client_id: string; identifier: string } }>('POST', '/api/v1/clients', {
     name,
-    display_name: `QA client ${name}`,
+    display_name: displayName ?? `QA client ${name}`,
     client_type: 'spa',
     domain: 'app.example.com',
     status: 'active',

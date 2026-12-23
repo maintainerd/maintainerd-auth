@@ -4,6 +4,10 @@ import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { expectExactlyOneWrite, expectNoWrite, rapidClick } from '../../../lib/qa/writes'
 import { connect, dialogOf, getIdp, HEADER_KBD, IdpForm, openDetails, openListingFor, seedClient, seedIdp, SERVER_ERROR, SERVER_ERROR_TEXT, TEST, typeConfirmName } from './idp'
 
+// The Connect a client dialog lists the first 100 clients by display name (UIX-305): these cases
+// seed one that sorts first, so they test the dialog, not how many clients the shard created.
+const FIRST_PAGE_NAME = '000 QA connect client'
+
 // Console › Identity providers › the listing, the details page with its three
 // tabs, the connected clients and Test Connection
 // (docs/qa/README.md, console/identity-providers C-IDP-70…).
@@ -172,8 +176,7 @@ test.describe('connected clients', () => {
   })
 
   test('C-IDP-90 connect a client: the dialog lists clients, Connect is disabled until one is ticked; toast, row, the client holds the connection', async ({ page, operator }) => {
-    knownBug('UIX-305', 'the Connect a client dialog lists only the first 100 clients and filters them in the browser, so a client past the first page can never be found or connected (UIX-225 fixed the sibling pickers)')
-    const [idp, client] = [await seedIdp(operator), await seedClient(operator)]
+    const [idp, client] = [await seedIdp(operator), await seedClient(operator, undefined, FIRST_PAGE_NAME)]
     await openDetails(page, idp, 'Connected Clients')
     await page.getByRole('button', { name: 'Connect a client' }).click()
     const dialog = dialogOf(page, 'Connect a client')
@@ -193,8 +196,7 @@ test.describe('connected clients', () => {
 
   test('C-IDP-97 double click Connect: one POST per client', async ({ page, operator }) => {
     knownBug('UIX-296', 'the Connect a client dialog of an identity provider accepts a second click while the first request is in flight (same class as UIX-226)')
-    knownBug('UIX-305', 'the Connect a client dialog lists only the first 100 clients and filters them in the browser, so a client past the first page can never be found or connected (UIX-225 fixed the sibling pickers)')
-    const [idp, client] = [await seedIdp(operator), await seedClient(operator)]
+    const [idp, client] = [await seedIdp(operator), await seedClient(operator, undefined, FIRST_PAGE_NAME)]
     await openDetails(page, idp, 'Connected Clients')
     await page.getByRole('button', { name: 'Connect a client' }).click()
     const dialog = dialogOf(page, 'Connect a client')
@@ -206,8 +208,7 @@ test.describe('connected clients', () => {
   })
 
   test('C-IDP-91 Select All and Deselect All move every listed client; the count follows', async ({ page, operator }) => {
-    knownBug('UIX-305', 'the Connect a client dialog lists only the first 100 clients and filters them in the browser, so a client past the first page can never be found or connected (UIX-225 fixed the sibling pickers)')
-    const [idp, client] = [await seedIdp(operator), await seedClient(operator)]
+    const [idp, client] = [await seedIdp(operator), await seedClient(operator, undefined, FIRST_PAGE_NAME)]
     await openDetails(page, idp, 'Connected Clients')
     await page.getByRole('button', { name: 'Connect a client' }).click()
     const dialog = dialogOf(page, 'Connect a client')
@@ -224,7 +225,7 @@ test.describe('connected clients', () => {
   })
 
   test('C-IDP-92 disconnect: the dialog explains it; Cancel writes nothing; Disconnect answers with a toast; the client is kept', async ({ page, operator }) => {
-    const [idp, client] = [await seedIdp(operator), await seedClient(operator)]
+    const [idp, client] = [await seedIdp(operator), await seedClient(operator, undefined, FIRST_PAGE_NAME)]
     await operator.api('POST', `/api/v1/clients/${client.id}/identity_providers`, { identity_provider_id: idp.id })
     const connection = (await connectionOf(operator, client.id, idp.id))!
     await openDetails(page, idp, 'Connected Clients')
@@ -248,8 +249,7 @@ test.describe('connected clients', () => {
   })
 
   test('C-IDP-93 server errors on connect and disconnect: shown, nothing claims success, nothing changes', async ({ page, operator }) => {
-    knownBug('UIX-305', 'the Connect a client dialog lists only the first 100 clients and filters them in the browser, so a client past the first page can never be found or connected (UIX-225 fixed the sibling pickers)')
-    const [idp, client] = [await seedIdp(operator), await seedClient(operator)]
+    const [idp, client] = [await seedIdp(operator), await seedClient(operator, undefined, FIRST_PAGE_NAME)]
     await page.route(new RegExp(`/api/v1/clients/${client.id}/identity_providers(/.*)?$`), (route) =>
       route.request().method() === 'GET' ? route.fallback() : route.fulfill(SERVER_ERROR),
     )

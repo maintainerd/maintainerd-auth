@@ -1162,43 +1162,8 @@ func (s *clientService) DeleteByUUID(ctx context.Context, ClientUUID uuid.UUID, 
 			return apperror.NewValidation("default auth client cannot be deleted")
 		}
 
-		// Clear the client's children BEFORE deleting it.
-		//
-		// clients is soft-deleted, so the ON DELETE CASCADE on these tables never
-		// fires. Without this, client_uris and client_identity_providers keep
-		// deleted_at IS NULL, and client_apis / client_permissions / client_roles —
-		// which have no deleted_at at all — become permanent orphans that still
-		// resolve: the token path's ResolvePermissions would keep granting permissions for a deleted
-		// client, and its APIs would keep listing.
-		//
-		// GORM picks the right semantics per model: soft delete where the model has
-		// a DeletedAt field, hard delete where it does not.
-		//
-		// client_permissions has no client_id: it hangs off client_apis, so it is
-		// cleared through them before they go (DAT-003).
-		if err := tx.Where("client_api_id IN (?)",
-			tx.Model(&ClientAPI{}).Select("client_api_id").Where("client_id = ?", Client.ClientID)).
-			Delete(&ClientPermission{}).Error; err != nil {
+		if err := s.removeClientDependents(txCtx, tx, Client); err != nil {
 			return err
-		}
-		for _, child := range []any{
-			&ClientURI{},
-			&ClientIdentityProvider{},
-			&ClientAPI{},
-			&ClientRole{},
-		} {
-			if err := tx.Where("client_id = ?", Client.ClientID).Delete(child).Error; err != nil {
-				return err
-			}
-		}
-
-		// The client's workload identity federations go with it (IAM-043): their FK
-		// cascade never fires on a soft delete, and a surviving rule would stay
-		// listed and active against a deleted identity.
-		if s.federations != nil {
-			if err := s.federations.DeleteByClientID(txCtx, tenantID, Client.ClientID); err != nil {
-				return err
-			}
 		}
 
 		// Delete
@@ -1239,6 +1204,50 @@ func (s *clientService) DeleteByUUID(ctx context.Context, ClientUUID uuid.UUID, 
 		Description: ptr.Ptr(fmt.Sprintf("Client deleted: %s", deletedClient.Name)),
 	})
 	return ToClientServiceDataResult(deletedClient), nil
+}
+
+// removeClientDependents clears everything that hangs off a client being deleted,
+// in the delete's transaction.
+func (s *clientService) removeClientDependents(txCtx context.Context, tx *gorm.DB, Client *Client) error {
+	// Clear the client's children BEFORE deleting it.
+	//
+	// clients is soft-deleted, so the ON DELETE CASCADE on these tables never
+	// fires. Without this, client_uris and client_identity_providers keep
+	// deleted_at IS NULL, and client_apis / client_permissions / client_roles —
+	// which have no deleted_at at all — become permanent orphans that still
+	// resolve: the token path's ResolvePermissions would keep granting permissions for a deleted
+	// client, and its APIs would keep listing.
+	//
+	// GORM picks the right semantics per model: soft delete where the model has
+	// a DeletedAt field, hard delete where it does not.
+	//
+	// client_permissions has no client_id: it hangs off client_apis, so it is
+	// cleared through them before they go (DAT-003).
+	if err := tx.Where("client_api_id IN (?)",
+		tx.Model(&ClientAPI{}).Select("client_api_id").Where("client_id = ?", Client.ClientID)).
+		Delete(&ClientPermission{}).Error; err != nil {
+		return err
+	}
+	for _, child := range []any{
+		&ClientURI{},
+		&ClientIdentityProvider{},
+		&ClientAPI{},
+		&ClientRole{},
+	} {
+		if err := tx.Where("client_id = ?", Client.ClientID).Delete(child).Error; err != nil {
+			return err
+		}
+	}
+
+	// The client's workload identity federations go with it (IAM-043): their FK
+	// cascade never fires on a soft delete, and a surviving rule would stay
+	// listed and active against a deleted identity.
+	if s.federations != nil {
+		if err := s.federations.DeleteByClientID(txCtx, Client.TenantID, Client.ClientID); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // Response builder - made public for use in other services

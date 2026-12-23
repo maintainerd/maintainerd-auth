@@ -100,7 +100,8 @@ func TestHotPathPlans(t *testing.T) {
 		{"users list, small tenant, with total", func() error {
 			_, err := userRepo.FindPaginated(ctx, user.UserRepositoryGetFilter{TenantID: &s.smallTenant, Page: 1, Limit: 20})
 			return err
-		}, []string{"idx_users_live_id"}},
+			// The capped count walks the page's own index since DAT-026.
+		}, []string{"idx_users_created_at", "idx_users_live_id"}},
 		{"users list, status filter, no total", func() error {
 			_, err := userRepo.FindPaginated(noTotal, user.UserRepositoryGetFilter{TenantID: &s.bigTenant, Status: []string{"suspended"}, Page: 1, Limit: 20})
 			return err

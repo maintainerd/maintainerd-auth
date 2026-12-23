@@ -88,7 +88,6 @@ test.describe('edit policy', () => {
   })
 
   test('C-POL-43 the History tab shows the reason given for the change', async ({ page, operator }) => {
-    knownBug('UIX-240', 'the history list and the version dialog never show the change reason the edit form collects')
     const created = await seedPolicy(operator)
     await operator.api('PUT', `/api/v1/policies/${created.id}`, {
       name: created.name, version: 'v2', status: 'active', description: 'x', change_reason: 'moved to role reads', document: DOC,

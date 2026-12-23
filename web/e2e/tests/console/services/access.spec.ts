@@ -15,7 +15,6 @@ test.describe('services listing and details', () => {
   })
 
   test('C-SVC-80 search finds a service by its name', async ({ page, operator }) => {
-    knownBug('UIX-237', 'the listing search finds a service only when the term is in its name, display name, description and version')
     const svc = await seedService(operator, { plain: true })
     await page.goto('/services')
     // Wait for the searched page: on a small database the row is already on the unfiltered first page.

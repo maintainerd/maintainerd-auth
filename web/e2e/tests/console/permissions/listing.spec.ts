@@ -1,5 +1,5 @@
 import { expectAccessible } from '../../../lib/qa/a11y'
-import { expect, knownBug, signInToConsole, test, uniqueName } from '../../../lib/qa/fixtures'
+import { expect, signInToConsole, test, uniqueName } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { HEADER_KBD, openListingFor, permissionName, searchFor, seedApi, seedPermission } from './permissions'
 
@@ -13,7 +13,6 @@ test.describe('permissions listing', () => {
   })
 
   test('C-PRM-20 search finds a permission by its name alone; a miss shows the empty state', async ({ page, operator }) => {
-    knownBug('UIX-237', 'the listing search sends the term as both name and description filters, which the server ANDs: a name alone finds nothing')
     const api = await seedApi(operator)
     const description = `finds-${uniqueName('d')}`
     const permission = await seedPermission(operator, api, { description })

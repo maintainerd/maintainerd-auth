@@ -112,7 +112,7 @@ The area is the folder under `tests/<app>/`; specs directly under `tests/<app>/`
 
 ## Area checklists
 
-Status today: **console Users** is the reference area, written to the full taxonomy and run on 2026-12-06 ([report](reports/2026-12-06/summary.md)). **Console Roles** and **console Clients** follow it, run on 2026-12-19 ([report](reports/2026-12-19/summary.md)). Every other area has its checklist below at the taxonomy level, with ⬜ until its lane writes the cases; the lane expands each row into one case per form or action of its [inventory](inventory.md) section, as Users does.
+Status today: **console Users** is the reference area, written to the full taxonomy and run on 2026-12-06 ([report](reports/2026-12-06/summary.md)). **Console Roles** and **console Clients** follow it, run on 2026-12-19 ([report](reports/2026-12-19/summary.md)). **Identity Sign-in flows, Registration, Password reset and Logout** (`I-LGN`, `I-SGN`, `I-PWR`, `I-OUT`) were run on 2026-12-23 ([report](reports/2026-12-23-e/summary.md)); their tables list one row per case and the ➖ rows say what could not run. Every other area has its checklist below at the taxonomy level, with ⬜ until its lane writes the cases; the lane expands each row into one case per form or action of its [inventory](inventory.md) section, as Users does.
 
 ### Console › Users (`C-USR`) — reference area
 
@@ -1106,62 +1106,188 @@ Scope: create, edit, status, delete, the Permissions, Users and Policies tabs (a
 
 ### Identity › Sign-in flows (`I-LGN`)
 
-[Inventory](inventory.md#c23) · specs go in `web/e2e/tests/identity/login/` · status: not written yet. Existing coverage: account.spec.ts, sms.spec.ts, social-mfa.spec.ts, protocol.spec.ts (password, TOTP, SMS, social with MFA, recovery code, return_to).
+[Inventory](inventory.md#c23) · specs in [`web/e2e/tests/identity/sign-in/`](../../web/e2e/tests/identity/sign-in/) · 75 cases: 71 ✅, 4 ❌ on 4 tickets (run 2026-12-23, [report](reports/2026-12-23-e/summary.md)).
 
 | Case | Taxonomy | Steps | Expected | Spec | Status |
 |---|---|---|---|---|---|
-| I-LGN-01 | A | Create, edit, change status and delete with valid values; every action of the inventory section | Saved; UI confirms; API matches; side effects hold | `tests/identity/login/` | ⬜ |
-| I-LGN-02 | B | Submit each form with every required field empty | Field errors and summary; no request | `tests/identity/login/` | ⬜ |
-| I-LGN-03 | C | Each format rule of each form | Field error per rule; no request | `tests/identity/login/` | ⬜ |
-| I-LGN-04 | D | min-1, min, max, max+1, unicode, whitespace-only for every bounded field | Client and server agree; accepted values saved | `tests/identity/login/` | ⬜ |
-| I-LGN-05 | E | — | — | — | ➖ no unique fields |
-| I-LGN-06 | F | Double click every submit and confirm button | Exactly one write | `tests/identity/login/` | ⬜ |
-| I-LGN-07 | G | Stub a 500 on each write; trigger one real 4xx | Message shown; values kept; no success claimed | `tests/identity/login/` | ⬜ |
-| I-LGN-08 | H | — | — | — | ➖ anonymous flow; lockout and rate limits are rows I-LGN-13/14 |
-| I-LGN-09 | I | `otherTenant` resource ids on every route and write | 404; absent from lists | `tests/identity/login/` | ⬜ |
-| I-LGN-10 | J | Reload and Back on dirty forms and mid-dialog; reload with filters/tabs | Prompt when dirty; nothing written; state kept | `tests/identity/login/` | ⬜ |
-| I-LGN-11 | K | Each flow keyboard-only; axe on every page state and dialog | Completes; focus kept; no violations | `tests/identity/login/` | ⬜ |
-| I-LGN-12 | L | Raw-key scan on every page, dialog, toast and error state | No raw keys | `tests/identity/login/` | ⬜ |
-| I-LGN-13 | A | Lockout after the configured failures; unlock by admin (C-USR) and by time | Locked page; unlocked | `tests/identity/login/` | ⬜ |
-| I-LGN-14 | G | Rate limit on credential routes (10/min per IP) | Too-many-requests page, not a raw error | `tests/identity/login/` | ⬜ |
+| I-LGN-01 | A | a username signs in | lands on the account, and the session is live | [password.spec.ts](../../web/e2e/tests/identity/sign-in/password.spec.ts) | ✅ |
+| I-LGN-02 | A | the email address signs in as well as the username | As stated | [password.spec.ts](../../web/e2e/tests/identity/sign-in/password.spec.ts) | ✅ |
+| I-LGN-03 | A | login_hint pre-fills the identifier; the links keep the query | As stated | [password.spec.ts](../../web/e2e/tests/identity/sign-in/password.spec.ts) | ✅ |
+| I-LGN-04 | A | the page and the browser tab say what they are | As stated | [password.spec.ts](../../web/e2e/tests/identity/sign-in/password.spec.ts) | ✅ |
+| I-LGN-05 | B | both fields empty | an error under each, both invalid, no request | [password.spec.ts](../../web/e2e/tests/identity/sign-in/password.spec.ts) | ✅ |
+| I-LGN-06 | B | one field empty | only that field is flagged, no request | [password.spec.ts](../../web/e2e/tests/identity/sign-in/password.spec.ts) | ✅ |
+| I-LGN-07 | C | the identifier takes a username or an email | so no format rule applies | [password.spec.ts](../../web/e2e/tests/identity/sign-in/password.spec.ts) | ✅ |
+| I-LGN-08 | D | the identifier stops at 255 characters on the client; 255 reaches the server | As stated | [password.spec.ts](../../web/e2e/tests/identity/sign-in/password.spec.ts) | ✅ |
+| I-LGN-09 | D | whitespace | unicode and padded identifiers get the same refusal as a stranger | [password.spec.ts](../../web/e2e/tests/identity/sign-in/password.spec.ts) | ✅ |
+| I-LGN-10 | D | the password stops at 128 characters on the server | and says why | [password.spec.ts](../../web/e2e/tests/identity/sign-in/password.spec.ts) | ❌ [UIX-247](../planning/backlog/14-frontend/UIX-247-sign-in-password-over-128-shows-bare-validation-failed.md) |
+| I-LGN-11 | F | a double click on Sign in sends one request | As stated | [password.spec.ts](../../web/e2e/tests/identity/sign-in/password.spec.ts) | ✅ |
+| I-LGN-12 | G | a 500 shows an error | keeps the values and re-enables the button | [password.spec.ts](../../web/e2e/tests/identity/sign-in/password.spec.ts) | ✅ |
+| I-LGN-13 | G | wrong credentials | one message, the form stays | [password.spec.ts](../../web/e2e/tests/identity/sign-in/password.spec.ts) | ✅ |
+| I-LGN-14 | H | suspended | inactive and pending accounts cannot sign in, with the right password | [password.spec.ts](../../web/e2e/tests/identity/sign-in/password.spec.ts) | ✅ |
+| I-LGN-15 | H | an account that is activated again can sign in | As stated | [password.spec.ts](../../web/e2e/tests/identity/sign-in/password.spec.ts) | ✅ |
+| I-LGN-16 | H | an unverified email is sent to the verification step | not signed in | [password.spec.ts](../../web/e2e/tests/identity/sign-in/password.spec.ts) | ❌ [UIX-246](../planning/backlog/14-frontend/UIX-246-unverified-email-sign-in-has-no-way-forward.md) |
+| I-LGN-17 | H | a client that has been disabled signs nobody in | As stated | [password.spec.ts](../../web/e2e/tests/identity/sign-in/password.spec.ts) | ✅ |
+| I-LGN-18 | I | a user of one tenant cannot sign in on another tenant | by host or by client | [password.spec.ts](../../web/e2e/tests/identity/sign-in/password.spec.ts) | ✅ |
+| I-LGN-19 | J | reload clears the form; a signed-in browser is not shown the form again | As stated | [password.spec.ts](../../web/e2e/tests/identity/sign-in/password.spec.ts) | ✅ |
+| I-LGN-20 | K | Tab order and Enter sign in without a pointer; axe on the form and its error | As stated | [password.spec.ts](../../web/e2e/tests/identity/sign-in/password.spec.ts) | ✅ |
+| I-LGN-21 | K | the empty-submit errors are announced and the page passes axe | As stated | [password.spec.ts](../../web/e2e/tests/identity/sign-in/password.spec.ts) | ✅ |
+| I-LGN-22 | L | no raw translation key on /login | with errors, or on the redirect shell | [password.spec.ts](../../web/e2e/tests/identity/sign-in/password.spec.ts) | ✅ |
+| I-LGN-30 | A | five wrong passwords lock the account; the right one is refused while locked | As stated | [protection.spec.ts](../../web/e2e/tests/identity/sign-in/protection.spec.ts) | ✅ |
+| I-LGN-31 | A | an admin unlock lets the right password in again | As stated | [protection.spec.ts](../../web/e2e/tests/identity/sign-in/protection.spec.ts) | ❌ [AUN-026](../planning/backlog/03-authn-mfa-sessions/AUN-026-admin-unlock-does-not-unlock-sign-in.md) |
+| I-LGN-32 | H | the lockout is the account's, not the browser's | another IP is refused too | [protection.spec.ts](../../web/e2e/tests/identity/sign-in/protection.spec.ts) | ✅ |
+| I-LGN-33 | A | a name that does not exist is counted and locked like a real one | step for step | [protection.spec.ts](../../web/e2e/tests/identity/sign-in/protection.spec.ts) | ✅ |
+| I-LGN-34 | A | a locked sign-in offers the way out | reset the password or use a backup code | [protection.spec.ts](../../web/e2e/tests/identity/sign-in/protection.spec.ts) | ❌ [AUN-025](../planning/backlog/03-authn-mfa-sessions/AUN-025-lockout-answer-carries-no-account-locked-code.md) |
+| I-LGN-40 | G | past the credential limit the form shows a throttle message | not a raw error | [protection.spec.ts](../../web/e2e/tests/identity/sign-in/protection.spec.ts) | ✅ |
+| I-LGN-41 | A | the throttle is per IP | another IP signs in at the same moment | [protection.spec.ts](../../web/e2e/tests/identity/sign-in/protection.spec.ts) | ✅ |
+| I-LGN-50 | A | sign-in answers a stranger and a wrong password alike | in the same time class | [protection.spec.ts](../../web/e2e/tests/identity/sign-in/protection.spec.ts) | ✅ |
+| I-LGN-51 | A | a suspended account answers a wrong password like a stranger; only the right password learns the state | As stated | [protection.spec.ts](../../web/e2e/tests/identity/sign-in/protection.spec.ts) | ✅ |
+| I-LGN-60 | A | a return_to that points off-site is ignored after sign-in | As stated | [protection.spec.ts](../../web/e2e/tests/identity/sign-in/protection.spec.ts) | ✅ |
+| I-LGN-61 | A | an authorize request with an unregistered redirect_uri never redirects there | As stated | [protection.spec.ts](../../web/e2e/tests/identity/sign-in/protection.spec.ts) | ✅ |
+| I-LGN-62 | A | a registered redirect_uri is followed | with the state the relying party sent | [protection.spec.ts](../../web/e2e/tests/identity/sign-in/protection.spec.ts) | ✅ |
+| I-LGN-70 | B | Verify stays disabled until the code is complete | nothing is sent | [steps.spec.ts](../../web/e2e/tests/identity/sign-in/steps.spec.ts) | ✅ |
+| I-LGN-71 | C | the code field takes digits only and no more than six | As stated | [steps.spec.ts](../../web/e2e/tests/identity/sign-in/steps.spec.ts) | ✅ |
+| I-LGN-72 | G | a wrong code is refused | the step stays, the right code then signs in | [steps.spec.ts](../../web/e2e/tests/identity/sign-in/steps.spec.ts) | ✅ |
+| I-LGN-73 | F | a double click on Verify sends one request | As stated | [steps.spec.ts](../../web/e2e/tests/identity/sign-in/steps.spec.ts) | ✅ |
+| I-LGN-74 | G | a 500 on Verify shows an error and keeps the code | As stated | [steps.spec.ts](../../web/e2e/tests/identity/sign-in/steps.spec.ts) | ✅ |
+| I-LGN-75 | A | a code that was used is refused the second time (single use) | As stated | [steps.spec.ts](../../web/e2e/tests/identity/sign-in/steps.spec.ts) | ✅ |
+| I-LGN-76 | A | a backup code works once and then never again | As stated | [steps.spec.ts](../../web/e2e/tests/identity/sign-in/steps.spec.ts) | ✅ |
+| I-LGN-77 | J | reload on the MFA step goes back to the password form and sends nothing | As stated | [steps.spec.ts](../../web/e2e/tests/identity/sign-in/steps.spec.ts) | ✅ |
+| I-LGN-78 | J | Cancel returns to the password form with the challenge dropped | As stated | [steps.spec.ts](../../web/e2e/tests/identity/sign-in/steps.spec.ts) | ✅ |
+| I-LGN-79 | K | the step is keyboard-only and passes axe; no raw keys | As stated | [steps.spec.ts](../../web/e2e/tests/identity/sign-in/steps.spec.ts) | ✅ |
+| I-LGN-80 | A | the new password is set | signs in, and the temporary one is dead | [steps.spec.ts](../../web/e2e/tests/identity/sign-in/steps.spec.ts) | ✅ |
+| I-LGN-81 | B | both fields empty | an error each, no request | [steps.spec.ts](../../web/e2e/tests/identity/sign-in/steps.spec.ts) | ✅ |
+| I-LGN-82 | C | a confirmation that differs is refused | no request | [steps.spec.ts](../../web/e2e/tests/identity/sign-in/steps.spec.ts) | ✅ |
+| I-LGN-83 | D | the length limits come from the tenant policy | min-1 and max+1 refused, min and max accepted | [steps.spec.ts](../../web/e2e/tests/identity/sign-in/steps.spec.ts) | ✅ |
+| I-LGN-84 | D | a password of exactly the minimum length is accepted by the server | As stated | [steps.spec.ts](../../web/e2e/tests/identity/sign-in/steps.spec.ts) | ✅ |
+| I-LGN-85 | F | a double click on Set new password sends one request | As stated | [steps.spec.ts](../../web/e2e/tests/identity/sign-in/steps.spec.ts) | ✅ |
+| I-LGN-86 | G | a 500 is shown and the values are kept; a password the server refuses is shown on the page | As stated | [steps.spec.ts](../../web/e2e/tests/identity/sign-in/steps.spec.ts) | ✅ |
+| I-LGN-87 | J | reload mid-step goes back to the sign-in form; Back to sign in does too | As stated | [steps.spec.ts](../../web/e2e/tests/identity/sign-in/steps.spec.ts) | ✅ |
+| I-LGN-88 | K | keyboard-only | axe with the errors shown, no raw keys | [steps.spec.ts](../../web/e2e/tests/identity/sign-in/steps.spec.ts) | ✅ |
+| I-LGN-90 | B | no number | Send Code is not offered and Enter sends nothing | [steps.spec.ts](../../web/e2e/tests/identity/sign-in/steps.spec.ts) | ✅ |
+| I-LGN-91 | C | a number that is not a phone number is refused by the server | with a message | [steps.spec.ts](../../web/e2e/tests/identity/sign-in/steps.spec.ts) | ✅ |
+| I-LGN-92 | A | a number nobody owns gets the same answer as a real one (no enumeration) | As stated | [steps.spec.ts](../../web/e2e/tests/identity/sign-in/steps.spec.ts) | ✅ |
+| I-LGN-93 | B | the code needs six digits before Verify & Sign In is offered; wrong codes are refused | As stated | [steps.spec.ts](../../web/e2e/tests/identity/sign-in/steps.spec.ts) | ✅ |
+| I-LGN-94 | K | axe and raw keys on both states of the page | As stated | [steps.spec.ts](../../web/e2e/tests/identity/sign-in/steps.spec.ts) | ✅ |
+| I-LGN-100 | B | empty form | Recover Account is not offered and Enter sends nothing | [steps.spec.ts](../../web/e2e/tests/identity/sign-in/steps.spec.ts) | ✅ |
+| I-LGN-101 | C | an email that is not one is refused on the field | As stated | [steps.spec.ts](../../web/e2e/tests/identity/sign-in/steps.spec.ts) | ✅ |
+| I-LGN-102 | G | a wrong backup code is refused and the code field keeps what was typed | As stated | [steps.spec.ts](../../web/e2e/tests/identity/sign-in/steps.spec.ts) | ✅ |
+| I-LGN-103 | A | the bare /recovery link of the lockout page works | the tenant's own client is used | [steps.spec.ts](../../web/e2e/tests/identity/sign-in/steps.spec.ts) | ✅ |
+| I-LGN-104 | K | axe and raw keys on the recovery form | As stated | [steps.spec.ts](../../web/e2e/tests/identity/sign-in/steps.spec.ts) | ✅ |
+| I-LGN-110 | A | the link arrives by email | signs in once, and then is dead | [steps.spec.ts](../../web/e2e/tests/identity/sign-in/steps.spec.ts) | ✅ |
+| I-LGN-111 | B | the sign-in link button needs the identifier first | As stated | [steps.spec.ts](../../web/e2e/tests/identity/sign-in/steps.spec.ts) | ✅ |
+| I-LGN-112 | C | a username is not an address | the link needs an email | [steps.spec.ts](../../web/e2e/tests/identity/sign-in/steps.spec.ts) | ✅ |
+| I-LGN-113 | A | an address nobody owns sees the same page and no mail is sent | As stated | [steps.spec.ts](../../web/e2e/tests/identity/sign-in/steps.spec.ts) | ✅ |
+| I-LGN-114 | F | a double click on the link button sends one request and one mail | As stated | [steps.spec.ts](../../web/e2e/tests/identity/sign-in/steps.spec.ts) | ✅ |
+| I-LGN-115 | G | a tampered or incomplete link shows the invalid-link state | not a session | [steps.spec.ts](../../web/e2e/tests/identity/sign-in/steps.spec.ts) | ✅ |
+| I-LGN-116 | K | keyboard-only request | axe and raw keys on the "check your email" state | [steps.spec.ts](../../web/e2e/tests/identity/sign-in/steps.spec.ts) | ✅ |
+| I-LGN-120 | K | /account-locked passes axe and has no raw keys | As stated | [steps.spec.ts](../../web/e2e/tests/identity/sign-in/steps.spec.ts) | ✅ |
+| I-LGN-121 | K | /too-many-requests passes axe and has no raw keys | As stated | [steps.spec.ts](../../web/e2e/tests/identity/sign-in/steps.spec.ts) | ✅ |
+| I-LGN-122 | K | /tenant-unavailable passes axe and has no raw keys | As stated | [steps.spec.ts](../../web/e2e/tests/identity/sign-in/steps.spec.ts) | ✅ |
+| I-LGN-123 | K | /no-access passes axe and has no raw keys | As stated | [steps.spec.ts](../../web/e2e/tests/identity/sign-in/steps.spec.ts) | ✅ |
+| I-LGN-124 | K | an unknown address shows the 404 page to a signed-in user and the sign-in form to a guest | As stated | [steps.spec.ts](../../web/e2e/tests/identity/sign-in/steps.spec.ts) | ✅ |
+| I-LGN-130 | E | — | — | — | ➖ no unique fields on the sign-in forms |
+| I-LGN-131 | A | Wait out the 30-minute lock, sign in again | Unlocked by time | — | ➖ not run: the lock lasts 30 minutes and the stack has no clock control (the admin unlock is I-LGN-31) |
 
 ### Identity › Registration (`I-SGN`)
 
-[Inventory](inventory.md#c24) · specs go in `web/e2e/tests/identity/register/` · status: not written yet.
+[Inventory](inventory.md#c24) · specs in [`web/e2e/tests/identity/registration/`](../../web/e2e/tests/identity/registration/) · 55 cases: 47 ✅, 8 ❌ on 6 tickets (run 2026-12-23, [report](reports/2026-12-23-e/summary.md)).
 
 | Case | Taxonomy | Steps | Expected | Spec | Status |
 |---|---|---|---|---|---|
-| I-SGN-01 | A | Create, edit, change status and delete with valid values; every action of the inventory section | Saved; UI confirms; API matches; side effects hold | `tests/identity/register/` | ⬜ |
-| I-SGN-02 | B | Submit each form with every required field empty | Field errors and summary; no request | `tests/identity/register/` | ⬜ |
-| I-SGN-03 | C | Each format rule of each form | Field error per rule; no request | `tests/identity/register/` | ⬜ |
-| I-SGN-04 | D | min-1, min, max, max+1, unicode, whitespace-only for every bounded field | Client and server agree; accepted values saved | `tests/identity/register/` | ⬜ |
-| I-SGN-05 | E | Duplicate of each unique field (name, slug, URI, key) | 409 on the field; case and tenant scope as designed | `tests/identity/register/` | ⬜ |
-| I-SGN-06 | F | Double click every submit and confirm button | Exactly one write | `tests/identity/register/` | ⬜ |
-| I-SGN-07 | G | Stub a 500 on each write; trigger one real 4xx | Message shown; values kept; no success claimed | `tests/identity/register/` | ⬜ |
-| I-SGN-08 | H | A role without the area's write permissions (`operator.role([...read])`) | Controls hidden; route refused; 403 from the browser | `tests/identity/register/` | ⬜ |
-| I-SGN-09 | I | `otherTenant` resource ids on every route and write | 404; absent from lists | `tests/identity/register/` | ⬜ |
-| I-SGN-10 | J | Reload and Back on dirty forms and mid-dialog; reload with filters/tabs | Prompt when dirty; nothing written; state kept | `tests/identity/register/` | ⬜ |
-| I-SGN-11 | K | Each flow keyboard-only; axe on every page state and dialog | Completes; focus kept; no violations | `tests/identity/register/` | ⬜ |
-| I-SGN-12 | L | Raw-key scan on every page, dialog, toast and error state | No raw keys | `tests/identity/register/` | ⬜ |
+| I-SGN-01 | A | an email and a password create the account and lead to the verification step | As stated | [signup.spec.ts](../../web/e2e/tests/identity/registration/signup.spec.ts) | ❌ [AUN-023](../planning/backlog/03-authn-mfa-sessions/AUN-023-signup-and-invite-send-the-email-as-the-username.md) |
+| I-SGN-02 | A | the public API creates the account | mails a code, and the account verifies and signs in | [signup.spec.ts](../../web/e2e/tests/identity/registration/signup.spec.ts) | ✅ |
+| I-SGN-03 | B | nothing filled | an error under each required field, no request | [signup.spec.ts](../../web/e2e/tests/identity/registration/signup.spec.ts) | ✅ |
+| I-SGN-04 | B | a registration flow that asks for full name and phone requires both | As stated | [signup.spec.ts](../../web/e2e/tests/identity/registration/signup.spec.ts) | ✅ |
+| I-SGN-05 | C | a malformed email | a short or mismatched password and an unticked box are each refused | [signup.spec.ts](../../web/e2e/tests/identity/registration/signup.spec.ts) | ✅ |
+| I-SGN-06 | C | a phone number needs a country code and 7 to 15 digits | As stated | [signup.spec.ts](../../web/e2e/tests/identity/registration/signup.spec.ts) | ✅ |
+| I-SGN-07 | D | the email stops at 255 characters on the client | as the server has it at 254 | [signup.spec.ts](../../web/e2e/tests/identity/registration/signup.spec.ts) | ❌ [UIX-248](../planning/backlog/14-frontend/UIX-248-signup-email-limit-255-client-254-server.md) |
+| I-SGN-08 | D | the server takes an email of 254 characters and refuses 255 | As stated | [signup.spec.ts](../../web/e2e/tests/identity/registration/signup.spec.ts) | ✅ |
+| I-SGN-09 | D | the password limits come from the tenant policy | min-1 and max+1 refused on the form, min and max accepted | [signup.spec.ts](../../web/e2e/tests/identity/registration/signup.spec.ts) | ✅ |
+| I-SGN-10 | D | full name stops at 255 | whitespace-only counts as empty, unicode passes the form | [signup.spec.ts](../../web/e2e/tests/identity/registration/signup.spec.ts) | ✅ |
+| I-SGN-11 | E | a username or an email that is taken is refused with a 409 | in any letter case | [signup.spec.ts](../../web/e2e/tests/identity/registration/signup.spec.ts) | ✅ |
+| I-SGN-12 | E | uniqueness is per tenant | the same email signs up in two tenants | [signup.spec.ts](../../web/e2e/tests/identity/registration/signup.spec.ts) | ✅ |
+| I-SGN-13 | E | sign-up answers an address that exists like one that does not | As stated | [signup.spec.ts](../../web/e2e/tests/identity/registration/signup.spec.ts) | ❌ [AUN-027](../planning/backlog/03-authn-mfa-sessions/AUN-027-signup-reveals-which-emails-are-registered.md) |
+| I-SGN-14 | F | a double click on Create account sends one request | As stated | [signup.spec.ts](../../web/e2e/tests/identity/registration/signup.spec.ts) | ✅ |
+| I-SGN-15 | G | a 500 shows an error | keeps the values, claims no success | [signup.spec.ts](../../web/e2e/tests/identity/registration/signup.spec.ts) | ✅ |
+| I-SGN-16 | G | the server's own refusals (a common password) are shown on the Password field | As stated | [signup.spec.ts](../../web/e2e/tests/identity/registration/signup.spec.ts) | ❌ [AUN-023](../planning/backlog/03-authn-mfa-sessions/AUN-023-signup-and-invite-send-the-email-as-the-username.md) |
+| I-SGN-17 | H | a tenant with self sign-up closed refuses the sign-up | and its sign-in page offers no link to it | [signup.spec.ts](../../web/e2e/tests/identity/registration/signup.spec.ts) | ✅ |
+| I-SGN-18 | I | an account of one tenant does not exist in another | sign-in and the emailed code are refused there | [signup.spec.ts](../../web/e2e/tests/identity/registration/signup.spec.ts) | ✅ |
+| I-SGN-19 | J | reload clears a half-filled form and sends nothing; the sign-in link keeps the flow | As stated | [signup.spec.ts](../../web/e2e/tests/identity/registration/signup.spec.ts) | ✅ |
+| I-SGN-20 | K | the form is keyboard-only and passes axe | with and without its errors | [signup.spec.ts](../../web/e2e/tests/identity/registration/signup.spec.ts) | ✅ |
+| I-SGN-21 | L | no raw translation key on the form | its errors or the invalid-link page | [signup.spec.ts](../../web/e2e/tests/identity/registration/signup.spec.ts) | ✅ |
+| I-SGN-22 | A | a registration flow's link loads its requirements from the server | As stated | [signup.spec.ts](../../web/e2e/tests/identity/registration/signup.spec.ts) | ❌ [AUN-024](../planning/backlog/03-authn-mfa-sessions/AUN-024-registration-context-endpoint-panics.md) |
+| I-SGN-30 | A | the emailed code verifies the address; the account then signs in | As stated | [verify-email.spec.ts](../../web/e2e/tests/identity/registration/verify-email.spec.ts) | ✅ |
+| I-SGN-31 | B | no code | an error and no request | [verify-email.spec.ts](../../web/e2e/tests/identity/registration/verify-email.spec.ts) | ✅ |
+| I-SGN-32 | C | the code field takes digits only | six at most, and five digits are refused in a sentence | [verify-email.spec.ts](../../web/e2e/tests/identity/registration/verify-email.spec.ts) | ❌ [UIX-249](../planning/backlog/14-frontend/UIX-249-verification-code-and-profile-fields-show-validator-defaults.md) |
+| I-SGN-33 | D | a six-digit code is the only length the page sends | As stated | [verify-email.spec.ts](../../web/e2e/tests/identity/registration/verify-email.spec.ts) | ✅ |
+| I-SGN-34 | G | a wrong code is refused | the page stays, the right code then works | [verify-email.spec.ts](../../web/e2e/tests/identity/registration/verify-email.spec.ts) | ✅ |
+| I-SGN-35 | G | a 500 on Verify shows an error | keeps the code, claims no success | [verify-email.spec.ts](../../web/e2e/tests/identity/registration/verify-email.spec.ts) | ✅ |
+| I-SGN-36 | F | a double click on Verify email sends one request | As stated | [verify-email.spec.ts](../../web/e2e/tests/identity/registration/verify-email.spec.ts) | ✅ |
+| I-SGN-37 | A | Resend sends a new code by email; the new one verifies | As stated | [verify-email.spec.ts](../../web/e2e/tests/identity/registration/verify-email.spec.ts) | ✅ |
+| I-SGN-38 | A | a code works once; the same code a second time is refused | As stated | [verify-email.spec.ts](../../web/e2e/tests/identity/registration/verify-email.spec.ts) | ✅ |
+| I-SGN-39 | A | asking for a code is answered alike for a stranger | an unverified and a verified address | [verify-email.spec.ts](../../web/e2e/tests/identity/registration/verify-email.spec.ts) | ✅ |
+| I-SGN-40 | H | guessing is throttled | past the credential limit the answer is 429, not another 401 | [verify-email.spec.ts](../../web/e2e/tests/identity/registration/verify-email.spec.ts) | ✅ |
+| I-SGN-41 | I | another tenant cannot verify the address with the code | As stated | [verify-email.spec.ts](../../web/e2e/tests/identity/registration/verify-email.spec.ts) | ✅ |
+| I-SGN-42 | J | reload keeps the address and empties the code; Back to login leaves without a request | As stated | [verify-email.spec.ts](../../web/e2e/tests/identity/registration/verify-email.spec.ts) | ✅ |
+| I-SGN-43 | K | keyboard-only verification; axe and raw keys on the page and its success state | As stated | [verify-email.spec.ts](../../web/e2e/tests/identity/registration/verify-email.spec.ts) | ✅ |
+| I-SGN-44 | B | the API refuses a sign-up with nothing in it | field by field | [verify-email.spec.ts](../../web/e2e/tests/identity/registration/verify-email.spec.ts) | ✅ |
+| I-SGN-45 | D | the API takes a 255-character username and refuses 256 | As stated | [verify-email.spec.ts](../../web/e2e/tests/identity/registration/verify-email.spec.ts) | ✅ |
+| I-SGN-50 | A | an invited person sets a password and has an account | As stated | [invite-profile.spec.ts](../../web/e2e/tests/identity/registration/invite-profile.spec.ts) | ❌ [AUN-023](../planning/backlog/03-authn-mfa-sessions/AUN-023-signup-and-invite-send-the-email-as-the-username.md) |
+| I-SGN-51 | B | nothing filled | an error under each field, no request | [invite-profile.spec.ts](../../web/e2e/tests/identity/registration/invite-profile.spec.ts) | ✅ |
+| I-SGN-52 | C | a mismatched confirmation and a short password are refused | no request | [invite-profile.spec.ts](../../web/e2e/tests/identity/registration/invite-profile.spec.ts) | ✅ |
+| I-SGN-53 | D | password limits from the tenant policy | min-1 and max+1 refused, min and max sent | [invite-profile.spec.ts](../../web/e2e/tests/identity/registration/invite-profile.spec.ts) | ✅ |
+| I-SGN-54 | F | a double click on Create account sends one request | As stated | [invite-profile.spec.ts](../../web/e2e/tests/identity/registration/invite-profile.spec.ts) | ✅ |
+| I-SGN-55 | G | a 500 shows an error and keeps the form | As stated | [invite-profile.spec.ts](../../web/e2e/tests/identity/registration/invite-profile.spec.ts) | ✅ |
+| I-SGN-56 | G | a wrong token | a link with parts missing, or a revoked invitation cannot be used | [invite-profile.spec.ts](../../web/e2e/tests/identity/registration/invite-profile.spec.ts) | ✅ |
+| I-SGN-57 | H | signed in as someone else | the invitation asks to sign out first | [invite-profile.spec.ts](../../web/e2e/tests/identity/registration/invite-profile.spec.ts) | ✅ |
+| I-SGN-58 | I | an invitation makes its account in the invited tenant wherever the link is opened | and works once | [invite-profile.spec.ts](../../web/e2e/tests/identity/registration/invite-profile.spec.ts) | ✅ |
+| I-SGN-59 | K | keyboard-only | axe and raw keys on the invitation form and its errors | [invite-profile.spec.ts](../../web/e2e/tests/identity/registration/invite-profile.spec.ts) | ✅ |
+| I-SGN-60 | A | first name | last name and gender are saved on the account | [invite-profile.spec.ts](../../web/e2e/tests/identity/registration/invite-profile.spec.ts) | ✅ |
+| I-SGN-61 | B | nothing filled | an error under each field, no request | [invite-profile.spec.ts](../../web/e2e/tests/identity/registration/invite-profile.spec.ts) | ✅ |
+| I-SGN-62 | D | a last name over 100 characters is refused on the form; unicode names are saved | As stated | [invite-profile.spec.ts](../../web/e2e/tests/identity/registration/invite-profile.spec.ts) | ✅ |
+| I-SGN-63 | F, G | a double click sends one request; a 500 shows an error and keeps the values | As stated | [invite-profile.spec.ts](../../web/e2e/tests/identity/registration/invite-profile.spec.ts) | ✅ |
+| I-SGN-64 | K | the step is keyboard-only; axe and raw keys with and without errors | As stated | [invite-profile.spec.ts](../../web/e2e/tests/identity/registration/invite-profile.spec.ts) | ✅ |
+| I-SGN-65 | J | reload on the profile step stays on it; the half-typed names are gone and nothing is sent | As stated | [invite-profile.spec.ts](../../web/e2e/tests/identity/registration/invite-profile.spec.ts) | ✅ |
+| I-SGN-67 | D | a first and a last name of 100 characters each | as the fields allow, are saved | [invite-profile.spec.ts](../../web/e2e/tests/identity/registration/invite-profile.spec.ts) | ❌ [UIX-250](../planning/backlog/14-frontend/UIX-250-profile-step-display-name-over-100-has-no-field.md) |
+| I-SGN-90 | A | Verification code and invitation expire (24 h and 3 days) | Refused after the TTL | — | ➖ not run: no clock control; a tampered `expires` and a spent code are refused (I-SGN-38, I-SGN-56) |
 
 ### Identity › Password reset (`I-PWR`)
 
-[Inventory](inventory.md#c25) · specs go in `web/e2e/tests/identity/password-reset/` · status: not written yet.
+[Inventory](inventory.md#c25) · specs in [`web/e2e/tests/identity/password-reset/`](../../web/e2e/tests/identity/password-reset/) · 30 cases: 29 ✅, 1 ❌ on 1 tickets (run 2026-12-23, [report](reports/2026-12-23-e/summary.md)).
 
 | Case | Taxonomy | Steps | Expected | Spec | Status |
 |---|---|---|---|---|---|
-| I-PWR-01 | A | Create, edit, change status and delete with valid values; every action of the inventory section | Saved; UI confirms; API matches; side effects hold | `tests/identity/password-reset/` | ⬜ |
-| I-PWR-02 | B | Submit each form with every required field empty | Field errors and summary; no request | `tests/identity/password-reset/` | ⬜ |
-| I-PWR-03 | C | Each format rule of each form | Field error per rule; no request | `tests/identity/password-reset/` | ⬜ |
-| I-PWR-04 | D | min-1, min, max, max+1, unicode, whitespace-only for every bounded field | Client and server agree; accepted values saved | `tests/identity/password-reset/` | ⬜ |
-| I-PWR-05 | E | — | — | — | ➖ no unique fields |
-| I-PWR-06 | F | Double click every submit and confirm button | Exactly one write | `tests/identity/password-reset/` | ⬜ |
-| I-PWR-07 | G | Stub a 500 on each write; trigger one real 4xx | Message shown; values kept; no success claimed | `tests/identity/password-reset/` | ⬜ |
-| I-PWR-08 | H | — | — | — | ➖ anonymous flow |
-| I-PWR-09 | I | `otherTenant` resource ids on every route and write | 404; absent from lists | `tests/identity/password-reset/` | ⬜ |
-| I-PWR-10 | J | Reload and Back on dirty forms and mid-dialog; reload with filters/tabs | Prompt when dirty; nothing written; state kept | `tests/identity/password-reset/` | ⬜ |
-| I-PWR-11 | K | Each flow keyboard-only; axe on every page state and dialog | Completes; focus kept; no violations | `tests/identity/password-reset/` | ⬜ |
-| I-PWR-12 | L | Raw-key scan on every page, dialog, toast and error state | No raw keys | `tests/identity/password-reset/` | ⬜ |
+| I-PWR-01 | A | the address gets an email with a reset link | and the page says to check it | [forgot.spec.ts](../../web/e2e/tests/identity/password-reset/forgot.spec.ts) | ✅ |
+| I-PWR-02 | B | no address | an error and no request | [forgot.spec.ts](../../web/e2e/tests/identity/password-reset/forgot.spec.ts) | ✅ |
+| I-PWR-03 | C | an address that is not one is refused | no request | [forgot.spec.ts](../../web/e2e/tests/identity/password-reset/forgot.spec.ts) | ✅ |
+| I-PWR-04 | D | 254 and 255 characters pass the form | 256 does not; the server takes up to 254 | [forgot.spec.ts](../../web/e2e/tests/identity/password-reset/forgot.spec.ts) | ✅ |
+| I-PWR-05 | F | a double click on Send reset instructions sends one request and one mail | As stated | [forgot.spec.ts](../../web/e2e/tests/identity/password-reset/forgot.spec.ts) | ✅ |
+| I-PWR-06 | G | a 500 shows an error and keeps the address; a 429 is explained | As stated | [forgot.spec.ts](../../web/e2e/tests/identity/password-reset/forgot.spec.ts) | ✅ |
+| I-PWR-07 | A | an unknown address gets the same answer as a real one | in the same time class, and no mail | [forgot.spec.ts](../../web/e2e/tests/identity/password-reset/forgot.spec.ts) | ✅ |
+| I-PWR-08 | H | only an active account is mailed a link; inactive | suspended and pending ones are answered alike and mailed nothing | [forgot.spec.ts](../../web/e2e/tests/identity/password-reset/forgot.spec.ts) | ❌ [AUN-028](../planning/backlog/03-authn-mfa-sessions/AUN-028-reset-link-is-mailed-to-inactive-suspended-and-pending-accounts.md) |
+| I-PWR-09 | I | a user of one tenant asking through another tenant gets the same answer and no mail | As stated | [forgot.spec.ts](../../web/e2e/tests/identity/password-reset/forgot.spec.ts) | ✅ |
+| I-PWR-10 | J | reload empties the form; Back to login keeps the sign-in query | As stated | [forgot.spec.ts](../../web/e2e/tests/identity/password-reset/forgot.spec.ts) | ✅ |
+| I-PWR-11 | K | keyboard-only request; axe on the form | its error and the sent state | [forgot.spec.ts](../../web/e2e/tests/identity/password-reset/forgot.spec.ts) | ✅ |
+| I-PWR-12 | L | no raw translation key on the form | its errors or the sent state | [forgot.spec.ts](../../web/e2e/tests/identity/password-reset/forgot.spec.ts) | ✅ |
+| I-PWR-30 | A | the link opens the form for the account | the new password signs in, the old one does not | [reset.spec.ts](../../web/e2e/tests/identity/password-reset/reset.spec.ts) | ✅ |
+| I-PWR-31 | B | nothing filled | an error under each field, no request | [reset.spec.ts](../../web/e2e/tests/identity/password-reset/reset.spec.ts) | ✅ |
+| I-PWR-32 | C | a short password and a mismatched confirmation are refused | no request | [reset.spec.ts](../../web/e2e/tests/identity/password-reset/reset.spec.ts) | ✅ |
+| I-PWR-33 | D | min-1 and max+1 characters are refused on the form | from the tenant policy | [reset.spec.ts](../../web/e2e/tests/identity/password-reset/reset.spec.ts) | ✅ |
+| I-PWR-34 | D | a password of exactly the policy's minimum is saved by the server and signs in | As stated | [reset.spec.ts](../../web/e2e/tests/identity/password-reset/reset.spec.ts) | ✅ |
+| I-PWR-35 | E | the password the account already has is refused as reused | on the Password field | [reset.spec.ts](../../web/e2e/tests/identity/password-reset/reset.spec.ts) | ✅ |
+| I-PWR-36 | F | a double click on Reset password sends one request | As stated | [reset.spec.ts](../../web/e2e/tests/identity/password-reset/reset.spec.ts) | ✅ |
+| I-PWR-37 | G | a 500 shows an error and keeps the form; the link still works after; a refused password is shown on its field | As stated | [reset.spec.ts](../../web/e2e/tests/identity/password-reset/reset.spec.ts) | ✅ |
+| I-PWR-38 | A | a link works once; the same link a second time is invalid | As stated | [reset.spec.ts](../../web/e2e/tests/identity/password-reset/reset.spec.ts) | ✅ |
+| I-PWR-39 | A | a tampered link (token | signature, expiry, missing part) is invalid and changes nothing | [reset.spec.ts](../../web/e2e/tests/identity/password-reset/reset.spec.ts) | ✅ |
+| I-PWR-40 | A | asking again invalidates the earlier link; the newest works | As stated | [reset.spec.ts](../../web/e2e/tests/identity/password-reset/reset.spec.ts) | ✅ |
+| I-PWR-41 | H | a link for an account that has since been suspended does not reset it | As stated | [reset.spec.ts](../../web/e2e/tests/identity/password-reset/reset.spec.ts) | ✅ |
+| I-PWR-42 | I | a tenant's link cannot be re-aimed at another tenant | and a link only ever resets the account it names | [reset.spec.ts](../../web/e2e/tests/identity/password-reset/reset.spec.ts) | ✅ |
+| I-PWR-43 | J | reload keeps the form but empties the fields; Back after the reset does not resubmit | As stated | [reset.spec.ts](../../web/e2e/tests/identity/password-reset/reset.spec.ts) | ✅ |
+| I-PWR-44 | A | a return_to that points off-site is not followed after the reset | As stated | [reset.spec.ts](../../web/e2e/tests/identity/password-reset/reset.spec.ts) | ✅ |
+| I-PWR-45 | K | keyboard-only reset; axe on the form | its errors, the success and the invalid page | [reset.spec.ts](../../web/e2e/tests/identity/password-reset/reset.spec.ts) | ✅ |
+| I-PWR-46 | L | no raw translation key on any state of the reset page | As stated | [reset.spec.ts](../../web/e2e/tests/identity/password-reset/reset.spec.ts) | ✅ |
+| I-PWR-47 | A | the signed-in account page can send itself a reset link | As stated | [reset.spec.ts](../../web/e2e/tests/identity/password-reset/reset.spec.ts) | ✅ |
+| I-PWR-90 | A | Reset link expires after 1 hour | Refused after the TTL | — | ➖ not run: no clock control; a link with a changed or past `expires` is refused (I-PWR-39), and a newer request kills the older link (I-PWR-40) |
 
 ### Identity › Sessions (`I-SES`)
 
@@ -1241,22 +1367,29 @@ Scope: create, edit, status, delete, the Permissions, Users and Policies tabs (a
 
 ### Identity › Logout (`I-OUT`)
 
-[Inventory](inventory.md#c30) · specs go in `web/e2e/tests/identity/logout/` · status: not written yet. Existing coverage: protocol.spec.ts (RP-initiated logout with and without post_logout_redirect_uri).
+[Inventory](inventory.md#c30) · specs in [`web/e2e/tests/identity/logout/`](../../web/e2e/tests/identity/logout/) · 15 cases: 12 ✅, 3 ❌ on 3 tickets (run 2026-12-23, [report](reports/2026-12-23-e/summary.md)).
 
 | Case | Taxonomy | Steps | Expected | Spec | Status |
 |---|---|---|---|---|---|
-| I-OUT-01 | A | Create, edit, change status and delete with valid values; every action of the inventory section | Saved; UI confirms; API matches; side effects hold | `tests/identity/logout/` | ⬜ |
-| I-OUT-02 | B | — | — | — | ➖ no form |
-| I-OUT-03 | C | — | — | — | ➖ no form |
-| I-OUT-04 | D | — | — | — | ➖ no form |
-| I-OUT-05 | E | — | — | — | ➖ no unique fields |
-| I-OUT-06 | F | Double click every submit and confirm button | Exactly one write | `tests/identity/logout/` | ⬜ |
-| I-OUT-07 | G | Stub a 500 on each write; trigger one real 4xx | Message shown; values kept; no success claimed | `tests/identity/logout/` | ⬜ |
-| I-OUT-08 | H | A role without the area's write permissions (`operator.role([...read])`) | Controls hidden; route refused; 403 from the browser | `tests/identity/logout/` | ⬜ |
-| I-OUT-09 | I | `otherTenant` resource ids on every route and write | 404; absent from lists | `tests/identity/logout/` | ⬜ |
-| I-OUT-10 | J | Reload and Back on dirty forms and mid-dialog; reload with filters/tabs | Prompt when dirty; nothing written; state kept | `tests/identity/logout/` | ⬜ |
-| I-OUT-11 | K | Each flow keyboard-only; axe on every page state and dialog | Completes; focus kept; no violations | `tests/identity/logout/` | ⬜ |
-| I-OUT-12 | L | Raw-key scan on every page, dialog, toast and error state | No raw keys | `tests/identity/logout/` | ⬜ |
+| I-OUT-01 | A | the account page's Sign out ends the session | the cookie is gone, the API says 401, Back does not bring it back | [logout.spec.ts](../../web/e2e/tests/identity/logout/logout.spec.ts) | ✅ |
+| I-OUT-02 | A | RP-initiated logout with an ID-token hint ends the session with no question and returns to the relying party with its state | As stated | [logout.spec.ts](../../web/e2e/tests/identity/logout/logout.spec.ts) | ✅ |
+| I-OUT-03 | A | without a hint the page asks first | names the app, and Sign out then lands on the relying party | [logout.spec.ts](../../web/e2e/tests/identity/logout/logout.spec.ts) | ✅ |
+| I-OUT-04 | A | Stay signed in keeps the session and leaves for the home page | As stated | [logout.spec.ts](../../web/e2e/tests/identity/logout/logout.spec.ts) | ✅ |
+| I-OUT-05 | A | signed out already | the logout is idempotent and ends on the sign-in form without an error, on every alias | [logout.spec.ts](../../web/e2e/tests/identity/logout/logout.spec.ts) | ✅ |
+| I-OUT-06 | F | a double click on Sign out sends one end_session navigation | As stated | [logout.spec.ts](../../web/e2e/tests/identity/logout/logout.spec.ts) | ✅ |
+| I-OUT-07 | G | the server failing the logout leaves the user with a page that explains it | not raw JSON | [logout.spec.ts](../../web/e2e/tests/identity/logout/logout.spec.ts) | ❌ [UIX-252](../planning/backlog/14-frontend/UIX-252-end-session-failure-leaves-a-raw-json-page.md) |
+| I-OUT-08 | H | a post-logout address the client did not register is never followed | with or without a hint | [logout.spec.ts](../../web/e2e/tests/identity/logout/logout.spec.ts) | ✅ |
+| I-OUT-09 | H | a hint that is garbled | or another client's, ends nothing and redirects nowhere | [logout.spec.ts](../../web/e2e/tests/identity/logout/logout.spec.ts) | ✅ |
+| I-OUT-10 | I | a logout aimed at another tenant's host does not end this tenant's session | As stated | [logout.spec.ts](../../web/e2e/tests/identity/logout/logout.spec.ts) | ❌ [MTN-023](../planning/backlog/13-multi-tenancy/MTN-023-end-session-honours-another-tenants-id-token-hint.md) |
+| I-OUT-11 | J | reload on the confirmation keeps asking; Back after signing out does not restore the session | As stated | [logout.spec.ts](../../web/e2e/tests/identity/logout/logout.spec.ts) | ✅ |
+| I-OUT-12 | K | the confirmation is keyboard-only; axe on it and on the refused landing | As stated | [logout.spec.ts](../../web/e2e/tests/identity/logout/logout.spec.ts) | ✅ |
+| I-OUT-13 | L | the refused landing shows no raw key or injected text | for any error value | [logout.spec.ts](../../web/e2e/tests/identity/logout/logout.spec.ts) | ✅ |
+| I-OUT-15 | H | the app sign-out is a POST with the session and the CSRF header; the same POST without the header does not end it | As stated | [logout.spec.ts](../../web/e2e/tests/identity/logout/logout.spec.ts) | ✅ |
+| I-OUT-16 | A | the person who just signed out sees the signed-out page | with "Sign in again" and the client kept | [logout.spec.ts](../../web/e2e/tests/identity/logout/logout.spec.ts) | ❌ [UIX-251](../planning/backlog/14-frontend/UIX-251-logout-landing-page-unreachable-for-the-signed-out-user.md) |
+| I-OUT-91 | B | — | — | — | ➖ no form |
+| I-OUT-92 | C | — | — | — | ➖ no form |
+| I-OUT-93 | D | — | — | — | ➖ no form |
+| I-OUT-94 | E | — | — | — | ➖ no unique fields |
 
 ### Identity › Account deletion (`I-DEL`)
 

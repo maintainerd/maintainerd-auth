@@ -147,7 +147,7 @@ test.describe('sign-in log', () => {
   })
 
   test('C-MON-08 the search box finds events by type prefix or by address', async ({ page, admin, operator, seedUser }) => {
-    knownBug('UIX-249', 'the sign-in log search sends the term as both event_type and ip_address, and the server ANDs them: a type or an address alone finds nothing')
+    knownBug('UIX-257', 'the sign-in log search sends the term as both event_type and ip_address, and the server ANDs them: a type or an address alone finds nothing')
     const { ip } = await seedSignIns(operator, seedUser)
     // The API matches each on its own (prefix, case-insensitive).
     expect((await eventList(operator, { event_type: 'AUTHN_LOGIN', ip_address: ip })).total).toBe(2)
@@ -161,7 +161,7 @@ test.describe('sign-in log', () => {
   })
 
   test('C-MON-09 the Timestamp header sorts the list; the order on screen is the order of the API', async ({ page, admin }) => {
-    knownBug('UIX-252', 'the sign-in log shows a sort arrow and sends sort_by/sort_order, but the server ignores them: "ascending" still lists newest first')
+    knownBug('UIX-260', 'the sign-in log shows a sort arrow and sends sort_by/sort_order, but the server ignores them: "ascending" still lists newest first')
     await signInToConsole(page, admin)
     const answered = page.waitForResponse((r) => r.url().includes(`${EVENTS_API}?`) && r.url().includes('sort_order=asc'))
     await openLogs(page, 'sortBy=created_at&sortOrder=asc&limit=20')
@@ -222,7 +222,7 @@ test.describe('export and count', () => {
   })
 
   test('C-MON-13 the Export menu opens the export with the filters, from the API', async ({ page, admin, operator, seedUser }) => {
-    knownBug('UIX-253', 'the Export menu opens /auth-events/export on the console origin (no /api/v1 base), which is the SPA\'s not-found page, not the file')
+    knownBug('UIX-261', 'the Export menu opens /auth-events/export on the console origin (no /api/v1 base), which is the SPA\'s not-found page, not the file')
     await seedSignIns(operator, seedUser)
     await signInToConsole(page, admin)
     await openLogs(page, 'severity=WARN')

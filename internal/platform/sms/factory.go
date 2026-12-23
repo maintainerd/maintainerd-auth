@@ -10,38 +10,23 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
-	"github.com/maintainerd/maintainerd-auth/internal/shared"
-	"gorm.io/gorm"
 )
 
-func NewProviderFromDB(ctx context.Context, db *gorm.DB, tenantID int64) (Provider, error) {
-	var cfg struct {
-		TenantID           int64
-		Provider           string
-		AccountSID         string
-		AuthTokenEncrypted string
-		FromNumber         string
-		Status             string
-		DailySendLimit     int
+// NewProviderFromConfig reads the tenant's active sms config through the
+// messenger's source, decrypts the stored auth token, and returns a Provider
+// that enforces the config's daily budget. When the tenant has no active
+// config, it falls back to the system tenant's.
+func NewProviderFromConfig(ctx context.Context, m *Messenger, tenantID int64) (Provider, error) {
+	if m == nil || m.config == nil {
+		return nil, fmt.Errorf("sms: no config source for tenant %d", tenantID)
 	}
-
-	err := db.WithContext(ctx).
-		Table("sms_config").
-		Select("tenant_id, provider, account_sid, auth_token_encrypted, from_number, status, daily_send_limit").
-		Where("tenant_id = ? AND status = ? AND deleted_at IS NULL", tenantID, shared.StatusActive).
-		First(&cfg).Error
-
+	cfg, err := m.config.ActiveConfig(ctx, tenantID)
 	if err != nil {
-		if err != gorm.ErrRecordNotFound {
-			return nil, fmt.Errorf("sms: lookup config for tenant %d: %w", tenantID, err)
-		}
-		err = db.WithContext(ctx).
-			Table("sms_config sc").
-			Select("sc.tenant_id, sc.provider, sc.account_sid, sc.auth_token_encrypted, sc.from_number, sc.status, sc.daily_send_limit").
-			Joins("JOIN tenants t ON sc.tenant_id = t.tenant_id").
-			Where("t.is_system = true AND sc.status = ? AND sc.deleted_at IS NULL", shared.StatusActive).
-			First(&cfg).Error
-		if err != nil {
+		return nil, fmt.Errorf("sms: lookup config for tenant %d: %w", tenantID, err)
+	}
+	if cfg == nil {
+		cfg, err = m.config.SystemConfig(ctx)
+		if err != nil || cfg == nil {
 			return nil, fmt.Errorf("sms: no active sms_config for tenant %d or system tenant", tenantID)
 		}
 	}

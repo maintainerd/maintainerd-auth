@@ -61,14 +61,14 @@ func (s *mfaService) EnrollEmailOTP(ctx context.Context, userID int64, emailAddr
 		LogoURL string
 	}{
 		OTP:     otpCode,
-		LogoURL: email.GetLogoURL(ctx, s.db, tenantID),
+		LogoURL: email.GetLogoURL(ctx, s.mailer, tenantID),
 	}
-	rendered, renderErr := email.RenderTemplate(s.db, s.emailTemplates, "user:mfa:enroll", tenantID, data)
+	rendered, renderErr := email.RenderTemplate(s.mailer, "user:mfa:enroll", tenantID, data)
 	if renderErr != nil {
 		slog.Warn("email OTP enroll template render failed", "err", renderErr)
 		return apperror.NewInternal("failed to render email OTP template", renderErr)
 	}
-	if sendErr := email.SendEmail(ctx, s.db, email.SendEmailParams{
+	if sendErr := email.SendEmail(ctx, s.mailer, email.SendEmailParams{
 		// Without this the provider lookup runs with tenant 0, misses, and silently
 		// falls back to the SYSTEM tenant's SMTP config — so a tenant's mail would go
 		// out through another tenant's server and From address.
@@ -135,7 +135,7 @@ func (s *mfaService) VerifyEmailOTP(ctx context.Context, userID int64, emailAddr
 
 	s.ensureMFAFlag(ctx, userID)
 	logMFAChange(ctx, s.authEventService, s.users, userID, authevent.AuthEventTypeMFAEnrolled, authevent.AuthEventSeverityInfo, "Email OTP enrollment completed")
-	notifyMFAChange(ctx, s.db, s.emailTemplates, s.users, userID, email.NoticeMFAEnabled)
+	notifyMFAChange(ctx, s.db, s.mailer, s.users, userID, email.NoticeMFAEnabled)
 
 	span.SetStatus(codes.Ok, "")
 	return nil
@@ -146,7 +146,7 @@ func (s *mfaService) DisableEmailOTP(ctx context.Context, userID int64) error {
 		return apperror.NewInternal("failed to disable email OTP MFA", err)
 	}
 	logMFAChange(ctx, s.authEventService, s.users, userID, authevent.AuthEventTypeMFARemoved, authevent.AuthEventSeverityWarn, "Email OTP MFA disabled by user")
-	notifyMFAChange(ctx, s.db, s.emailTemplates, s.users, userID, email.NoticeMFARemoved)
+	notifyMFAChange(ctx, s.db, s.mailer, s.users, userID, email.NoticeMFARemoved)
 	return s.SyncMFAState(ctx, userID)
 }
 

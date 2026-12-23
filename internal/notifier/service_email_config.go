@@ -9,6 +9,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/email"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
@@ -36,6 +37,7 @@ type EmailConfigServiceDataResult struct {
 // EmailConfigService defines business operations on the tenant email delivery
 // configuration.
 type EmailConfigService interface {
+	email.ConfigSource
 	Get(ctx context.Context, tenantID int64) (*EmailConfigServiceDataResult, error)
 	GetStatus(ctx context.Context, tenantID int64) (*ConfigStatusResult, error)
 	Update(ctx context.Context, tenantID int64, provider, host string, port int, username, password, fromAddress, fromName, replyTo, encryption, logoURL string, testMode *bool) (*EmailConfigServiceDataResult, error)
@@ -50,16 +52,18 @@ type ConfigStatusResult struct {
 
 type emailConfigService struct {
 	emailConfigRepo EmailConfigRepository
+	tenants         SystemTenantReader
 	audit           *auditlog.Recorder
 }
 
-// NewEmailConfigService creates a new EmailConfigService. The audit recorder
+// NewEmailConfigService creates a new EmailConfigService. tenants names the system
+// tenant whose config backs tenants without their own (nil: no fallback). The audit recorder
 // is required: a delivery-credential change must leave an audit row.
-func NewEmailConfigService(emailConfigRepo EmailConfigRepository, audit *auditlog.Recorder) (EmailConfigService, error) {
+func NewEmailConfigService(emailConfigRepo EmailConfigRepository, tenants SystemTenantReader, audit *auditlog.Recorder) (EmailConfigService, error) {
 	if audit == nil {
 		return nil, errors.New("notifier: email config service needs an audit recorder")
 	}
-	return &emailConfigService{emailConfigRepo: emailConfigRepo, audit: audit}, nil
+	return &emailConfigService{emailConfigRepo: emailConfigRepo, tenants: tenants, audit: audit}, nil
 }
 
 // emailConfigSnapshot is the audited view of an email config: every stored

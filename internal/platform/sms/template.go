@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/redis/go-redis/v9"
-	"gorm.io/gorm"
 )
 
 const smsTemplateCacheTTL = 15 * time.Minute
@@ -43,12 +42,12 @@ func smsTemplateCacheKey(tenantID int64, name string) string {
 
 // RenderTemplate renders the tenant's active template. cache, when non-nil,
 // holds the template source for a while; nil reads the database every time.
-func RenderTemplate(db *gorm.DB, cache *TemplateCache, templateName string, tenantID int64, data any) (string, error) {
-	if db == nil {
-		return "", fmt.Errorf("db is nil")
+func RenderTemplate(m *Messenger, templateName string, tenantID int64, data any) (string, error) {
+	if m == nil || m.templates == nil {
+		return "", fmt.Errorf("messenger is nil")
 	}
 
-	row, err := fetchSMSTemplate(db, cache, templateName, tenantID)
+	row, err := fetchSMSTemplate(m, templateName, tenantID)
 	if err != nil {
 		return "", err
 	}
@@ -64,8 +63,9 @@ func RenderTemplate(db *gorm.DB, cache *TemplateCache, templateName string, tena
 	return buf.String(), nil
 }
 
-func fetchSMSTemplate(db *gorm.DB, cache *TemplateCache, name string, tenantID int64) (*smsTemplateRow, error) {
+func fetchSMSTemplate(m *Messenger, name string, tenantID int64) (*smsTemplateRow, error) {
 	ctx := context.Background()
+	cache := m.cache
 	cacheKey := smsTemplateCacheKey(tenantID, name)
 
 	if cache != nil {
@@ -78,14 +78,14 @@ func fetchSMSTemplate(db *gorm.DB, cache *TemplateCache, name string, tenantID i
 		}
 	}
 
-	var row smsTemplateRow
-	err := db.Table("sms_templates").
-		Select("message").
-		Where("name = ? AND tenant_id = ? AND status = ? AND deleted_at IS NULL", name, tenantID, "active").
-		First(&row).Error
+	message, found, err := m.templates.ActiveTemplate(ctx, tenantID, name)
 	if err != nil {
 		return nil, err
 	}
+	if !found {
+		return nil, ErrTemplateNotFound
+	}
+	row := smsTemplateRow{Message: message}
 
 	if cache != nil {
 		ct := cachedSMSTemplate(row)

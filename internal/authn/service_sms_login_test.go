@@ -18,7 +18,6 @@ import (
 	"github.com/redis/go-redis/v9"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"gorm.io/gorm"
 )
 
 // ---------------------------------------------------------------------------
@@ -96,7 +95,7 @@ func TestSendOTP(t *testing.T) {
 	phone := "+1234567890"
 	clientID := "test-client"
 	origFactory := newSMSProvider
-	newSMSProvider = func(ctx context.Context, db *gorm.DB, tenantID int64) (sms.Provider, error) { return nil, nil }
+	newSMSProvider = func(ctx context.Context, m *sms.Messenger, tenantID int64) (sms.Provider, error) { return nil, nil }
 	t.Cleanup(func() {
 		newSMSProvider = origFactory
 		security.InitRateLimiter(nil)
@@ -543,7 +542,7 @@ func TestSendOTP_SMSProviderPath(t *testing.T) {
 	phone := "+1234567890"
 	clientID := "test-client"
 	origFactory := newSMSProvider
-	newSMSProvider = func(ctx context.Context, db *gorm.DB, tenantID int64) (sms.Provider, error) {
+	newSMSProvider = func(ctx context.Context, m *sms.Messenger, tenantID int64) (sms.Provider, error) {
 		return &stubSMSProvider{}, nil
 	}
 	t.Cleanup(func() {

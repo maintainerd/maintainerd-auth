@@ -96,12 +96,12 @@ func (s *mfaService) SendStepUpSMS(ctx context.Context, userID int64) error {
 	}
 
 	tenantID := mfaUserTenantID(ctx, s.users, userID)
-	provider, smsErr := sms.NewProviderFromDB(ctx, s.db, tenantID)
+	provider, smsErr := sms.NewProviderFromConfig(ctx, s.messenger, tenantID)
 	if smsErr != nil {
 		slog.Warn("SMS provider init failed; MFA step-up OTP not delivered", "err", smsErr, "phone", phoneRecord.Phone, "otp", security.RedactedOTP(otpCode))
 	} else if provider != nil {
 		data := struct{ OTP string }{OTP: otpCode}
-		msg, tplErr := sms.RenderTemplate(s.db, s.smsTemplates, "sms:mfa:stepup", tenantID, data)
+		msg, tplErr := sms.RenderTemplate(s.messenger, "sms:mfa:stepup", tenantID, data)
 		if tplErr != nil {
 			slog.Warn("SMS template render failed, using fallback", "err", tplErr)
 			msg = fmt.Sprintf("Your step-up code is: %s", otpCode)
@@ -160,14 +160,14 @@ func (s *mfaService) SendStepUpEmailOTP(ctx context.Context, userID int64) error
 		LogoURL string
 	}{
 		OTP:     otpCode,
-		LogoURL: email.GetLogoURL(ctx, s.db, tenantID),
+		LogoURL: email.GetLogoURL(ctx, s.mailer, tenantID),
 	}
-	rendered, renderErr := email.RenderTemplate(s.db, s.emailTemplates, "user:mfa:stepup", tenantID, data)
+	rendered, renderErr := email.RenderTemplate(s.mailer, "user:mfa:stepup", tenantID, data)
 	if renderErr != nil {
 		slog.Warn("email OTP template render failed", "err", renderErr)
 		return apperror.NewInternal("failed to render email OTP template", renderErr)
 	}
-	if sendErr := email.SendEmail(ctx, s.db, email.SendEmailParams{
+	if sendErr := email.SendEmail(ctx, s.mailer, email.SendEmailParams{
 		// Without this the provider lookup runs with tenant 0, misses, and silently
 		// falls back to the SYSTEM tenant's SMTP config — so a tenant's mail would go
 		// out through another tenant's server and From address.

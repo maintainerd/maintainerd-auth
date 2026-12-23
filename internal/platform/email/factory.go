@@ -5,48 +5,22 @@ import (
 	"fmt"
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
-	"github.com/maintainerd/maintainerd-auth/internal/shared"
-	"gorm.io/gorm"
 )
 
-// NewProviderFromDB reads the tenant-scoped email_config row, decrypts the
-// stored password, and returns an SMTP Provider. When no config exists for the
-// given tenant, it falls back to the system tenant.
-func NewProviderFromDB(ctx context.Context, db *gorm.DB, tenantID int64) (Provider, error) {
-	var cfg struct {
-		TenantID          int64
-		Provider          string
-		Host              string
-		Port              int
-		Username          string
-		PasswordEncrypted string
-		FromAddress       string
-		FromName          string
-		Status            string
-		Encryption        string
-		ReplyTo           string
+// NewProviderFromConfig reads the tenant's active email config through the
+// mailer's source, decrypts the stored password, and returns an SMTP Provider.
+// When the tenant has no active config, it falls back to the system tenant's.
+func NewProviderFromConfig(ctx context.Context, m *Mailer, tenantID int64) (Provider, error) {
+	if m == nil || m.config == nil {
+		return nil, fmt.Errorf("email: no config source for tenant %d", tenantID)
 	}
-
-	err := db.WithContext(ctx).
-		Table("email_config").
-		Select("tenant_id, provider, host, port, username, password_encrypted, from_address, from_name, status, "+
-			"COALESCE(encryption, '') AS encryption, COALESCE(reply_to, '') AS reply_to").
-		Where("tenant_id = ? AND status = ? AND deleted_at IS NULL", tenantID, shared.StatusActive).
-		First(&cfg).Error
-
+	cfg, err := m.config.ActiveConfig(ctx, tenantID)
 	if err != nil {
-		if err != gorm.ErrRecordNotFound {
-			return nil, fmt.Errorf("email: lookup config for tenant %d: %w", tenantID, err)
-		}
-		err = db.WithContext(ctx).
-			Table("email_config ec").
-			Select("ec.tenant_id, ec.provider, ec.host, ec.port, ec.username, ec.password_encrypted, "+
-				"ec.from_address, ec.from_name, ec.status, "+
-				"COALESCE(ec.encryption, '') AS encryption, COALESCE(ec.reply_to, '') AS reply_to").
-			Joins("JOIN tenants t ON ec.tenant_id = t.tenant_id").
-			Where("t.is_system = true AND ec.status = ? AND ec.deleted_at IS NULL", shared.StatusActive).
-			First(&cfg).Error
-		if err != nil {
+		return nil, fmt.Errorf("email: lookup config for tenant %d: %w", tenantID, err)
+	}
+	if cfg == nil {
+		cfg, err = m.config.SystemConfig(ctx)
+		if err != nil || cfg == nil {
 			return nil, fmt.Errorf("email: no active email_config for tenant %d or system tenant", tenantID)
 		}
 	}

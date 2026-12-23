@@ -33,7 +33,7 @@ const smsOTPMaxFailedAttempts = 3
 const smsLoginOTPChannel = "sms_login"
 
 var generateSMSOTP = crypto.GenerateOTP
-var newSMSProvider = sms.NewProviderFromDB
+var newSMSProvider = sms.NewProviderFromConfig
 
 // SMSLoginService handles SMS one-time-code login flows.
 type SMSLoginService interface {
@@ -61,7 +61,7 @@ type smsLoginService struct {
 	securitySettingRepo secpolicy.SecuritySettingRepository
 	mfaCoordinator      SMSMFACoordinator
 	minter              AccessTokenMinter
-	smsTemplates        *sms.TemplateCache // nil → templates read from the database every time
+	messenger           *sms.Messenger // nil → templates read from the database every time
 }
 
 func (s *smsLoginService) SetMFACoordinator(coordinator SMSMFACoordinator) {
@@ -77,7 +77,7 @@ func NewSMSLoginService(
 	userIdentityRepo UserIdentityRepository,
 	authEventService authevent.AuthEventService,
 	minter AccessTokenMinter,
-	smsTemplates *sms.TemplateCache,
+	messenger *sms.Messenger,
 	options ...any,
 ) SMSLoginService {
 	var sessions SessionService
@@ -101,7 +101,7 @@ func NewSMSLoginService(
 		sessionService:      sessions,
 		securitySettingRepo: settings,
 		minter:              minter,
-		smsTemplates:        smsTemplates,
+		messenger:           messenger,
 	}
 }
 
@@ -174,12 +174,12 @@ func (s *smsLoginService) SendOTP(ctx context.Context, phone string, clientID, t
 		return apperror.NewInternal("failed to store SMS OTP", err)
 	}
 
-	provider, smsErr := newSMSProvider(ctx, s.db, tenantIDVal)
+	provider, smsErr := newSMSProvider(ctx, s.messenger, tenantIDVal)
 	if smsErr != nil {
 		slog.Warn("SMS provider init failed; login OTP not delivered", "err", smsErr, "phone", logging.Sanitize(phone), "otp", security.RedactedOTP(otp))
 	} else if provider != nil {
 		data := struct{ OTP string }{OTP: otp}
-		msg, tplErr := sms.RenderTemplate(s.db, s.smsTemplates, "sms:login:otp", tenantIDVal, data)
+		msg, tplErr := sms.RenderTemplate(s.messenger, "sms:login:otp", tenantIDVal, data)
 		if tplErr != nil {
 			slog.Warn("SMS template render failed, using fallback", "err", tplErr)
 			msg = fmt.Sprintf("Your verification code is: %s", otp)

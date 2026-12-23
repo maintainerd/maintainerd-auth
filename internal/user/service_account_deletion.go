@@ -358,9 +358,9 @@ func (s *accountService) sendDeletionScheduledEmail(ctx context.Context, user *U
 	data := struct{ CancelURL, ScheduledFor, LogoURL string }{
 		CancelURL:    accountDeletionCancelURL(tenant.Name, tenant.IsSystem, token),
 		ScheduledFor: scheduledFor.UTC().Format("January 2, 2006 15:04 MST"),
-		LogoURL:      email.GetLogoURL(ctx, s.db, user.TenantID),
+		LogoURL:      email.GetLogoURL(ctx, s.mailer, user.TenantID),
 	}
-	msg, err := email.RenderTemplate(s.db, s.emailTemplates, accountDeletionTemplate, user.TenantID, data)
+	msg, err := email.RenderTemplate(s.mailer, accountDeletionTemplate, user.TenantID, data)
 	if err != nil {
 		text := "Your account is scheduled for deletion on " + data.ScheduledFor + ". To keep it, cancel the deletion before then: " + data.CancelURL
 		msg = &email.RenderedEmail{
@@ -369,7 +369,7 @@ func (s *accountService) sendDeletionScheduledEmail(ctx context.Context, user *U
 			BodyPlain: text,
 		}
 	}
-	if err := email.SendEmail(ctx, s.db, email.SendEmailParams{
+	if err := email.SendEmail(ctx, s.mailer, email.SendEmailParams{
 		TenantID: user.TenantID, To: to, Subject: msg.Subject, BodyHTML: msg.BodyHTML, BodyPlain: msg.BodyPlain,
 	}); err != nil {
 		slog.Warn("account deletion: email not delivered", "tenant_id", user.TenantID, "error", err)

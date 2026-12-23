@@ -1,28 +1,32 @@
 package sms
 
 import (
+	"context"
 	"errors"
 	"testing"
 
-	sqlmock "github.com/DATA-DOG/go-sqlmock"
 	"github.com/alicebob/miniredis/v2"
 	"github.com/redis/go-redis/v9"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"gorm.io/driver/postgres"
-	"gorm.io/gorm"
 )
 
-const smsTemplateQuery = `SELECT "message" FROM "sms_templates" WHERE name = \$1 AND tenant_id = \$2 AND status = \$3 AND deleted_at IS NULL`
+// fakeTemplates is a TemplateSource over a name -> message map; it counts reads.
+type fakeTemplates struct {
+	messages map[string]string
+	err      error
+	calls    int
+	tenant   int64
+}
 
-func newSMSMockDB(t *testing.T) (*gorm.DB, sqlmock.Sqlmock) {
-	t.Helper()
-	sqlDB, mock, err := sqlmock.New()
-	require.NoError(t, err)
-	t.Cleanup(func() { _ = sqlDB.Close() })
-	db, err := gorm.Open(postgres.New(postgres.Config{Conn: sqlDB}), &gorm.Config{})
-	require.NoError(t, err)
-	return db, mock
+func (f *fakeTemplates) ActiveTemplate(_ context.Context, tenantID int64, name string) (string, bool, error) {
+	f.calls++
+	f.tenant = tenantID
+	if f.err != nil {
+		return "", false, f.err
+	}
+	m, ok := f.messages[name]
+	return m, ok, nil
 }
 
 // withRedis starts a miniredis-backed template cache for one test.
@@ -36,65 +40,47 @@ func withRedis(t *testing.T) (*miniredis.Miniredis, *TemplateCache) {
 
 func TestRenderTemplate(t *testing.T) {
 	data := map[string]string{"Code": "123456"}
+	msg := func(m string) *Messenger {
+		return NewMessenger(nil, &fakeTemplates{messages: map[string]string{"sms:login:otp": m}}, nil)
+	}
 
-	t.Run("nil db", func(t *testing.T) {
-		_, err := RenderTemplate(nil, nil, "sms:login:otp", 7, data)
-		require.EqualError(t, err, "db is nil")
+	t.Run("nil messenger", func(t *testing.T) {
+		_, err := RenderTemplate(nil, "sms:login:otp", 7, data)
+		require.EqualError(t, err, "messenger is nil")
 	})
 
-	t.Run("renders the tenant's active template from the database", func(t *testing.T) {
-		db, mock := newSMSMockDB(t)
-		mock.ExpectQuery(smsTemplateQuery).WithArgs("sms:login:otp", int64(7), "active", 1).
-			WillReturnRows(sqlmock.NewRows([]string{"message"}).AddRow("Your code is {{.Code}}"))
-
-		got, err := RenderTemplate(db, nil, "sms:login:otp", 7, data)
+	t.Run("renders the tenant's active template from the source", func(t *testing.T) {
+		src := &fakeTemplates{messages: map[string]string{"sms:login:otp": "Your code is {{.Code}}"}}
+		got, err := RenderTemplate(NewMessenger(nil, src, nil), "sms:login:otp", 7, data)
 		require.NoError(t, err)
 		assert.Equal(t, "Your code is 123456", got)
-		assert.NoError(t, mock.ExpectationsWereMet())
+		assert.Equal(t, int64(7), src.tenant)
 	})
 
 	t.Run("template not found", func(t *testing.T) {
-		db, mock := newSMSMockDB(t)
-		mock.ExpectQuery(smsTemplateQuery).WillReturnRows(sqlmock.NewRows([]string{"message"}))
-
-		_, err := RenderTemplate(db, nil, "sms:missing", 7, data)
-		require.ErrorIs(t, err, gorm.ErrRecordNotFound)
+		_, err := RenderTemplate(msg("x"), "sms:missing", 7, data)
+		require.ErrorIs(t, err, ErrTemplateNotFound)
 	})
 
-	t.Run("database error", func(t *testing.T) {
-		db, mock := newSMSMockDB(t)
+	t.Run("source error", func(t *testing.T) {
 		boom := errors.New("db down")
-		mock.ExpectQuery(smsTemplateQuery).WillReturnError(boom)
-
-		_, err := RenderTemplate(db, nil, "sms:login:otp", 7, data)
+		_, err := RenderTemplate(NewMessenger(nil, &fakeTemplates{err: boom}, nil), "sms:login:otp", 7, data)
 		require.ErrorIs(t, err, boom)
 	})
 
 	t.Run("template that does not parse", func(t *testing.T) {
-		db, mock := newSMSMockDB(t)
-		mock.ExpectQuery(smsTemplateQuery).
-			WillReturnRows(sqlmock.NewRows([]string{"message"}).AddRow("Your code is {{.Code"))
-
-		_, err := RenderTemplate(db, nil, "sms:login:otp", 7, data)
+		_, err := RenderTemplate(msg("Your code is {{.Code"), "sms:login:otp", 7, data)
 		require.Error(t, err)
 	})
 
 	t.Run("template that fails to execute", func(t *testing.T) {
-		db, mock := newSMSMockDB(t)
-		mock.ExpectQuery(smsTemplateQuery).
-			WillReturnRows(sqlmock.NewRows([]string{"message"}).AddRow("{{.Code.Missing}}"))
-
-		_, err := RenderTemplate(db, nil, "sms:login:otp", 7, data)
+		_, err := RenderTemplate(msg("{{.Code.Missing}}"), "sms:login:otp", 7, data)
 		require.Error(t, err)
 	})
 
-	t.Run("database hit is cached per tenant and name", func(t *testing.T) {
-		mr, rdb := withRedis(t)
-		db, mock := newSMSMockDB(t)
-		mock.ExpectQuery(smsTemplateQuery).
-			WillReturnRows(sqlmock.NewRows([]string{"message"}).AddRow("Code {{.Code}}"))
-
-		got, err := RenderTemplate(db, rdb, "sms:login:otp", 7, data)
+	t.Run("source hit is cached per tenant and name", func(t *testing.T) {
+		mr, cache := withRedis(t)
+		got, err := RenderTemplate(NewMessenger(nil, &fakeTemplates{messages: map[string]string{"sms:login:otp": "Code {{.Code}}"}}, cache), "sms:login:otp", 7, data)
 		require.NoError(t, err)
 		assert.Equal(t, "Code 123456", got)
 
@@ -102,31 +88,24 @@ func TestRenderTemplate(t *testing.T) {
 		require.NoError(t, err)
 		assert.JSONEq(t, `{"message":"Code {{.Code}}"}`, cached)
 		assert.Equal(t, smsTemplateCacheTTL, mr.TTL("sms_tpl:7:sms:login:otp"))
-		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 
-	t.Run("cache hit skips the database", func(t *testing.T) {
-		mr, rdb := withRedis(t)
+	t.Run("cache hit skips the source", func(t *testing.T) {
+		mr, cache := withRedis(t)
 		require.NoError(t, mr.Set("sms_tpl:7:sms:login:otp", `{"message":"Cached {{.Code}}"}`))
-		db, mock := newSMSMockDB(t)
-
-		got, err := RenderTemplate(db, rdb, "sms:login:otp", 7, data)
+		src := &fakeTemplates{}
+		got, err := RenderTemplate(NewMessenger(nil, src, cache), "sms:login:otp", 7, data)
 		require.NoError(t, err)
 		assert.Equal(t, "Cached 123456", got)
-		assert.NoError(t, mock.ExpectationsWereMet(), "no query expected on a cache hit")
+		assert.Zero(t, src.calls, "no read on a cache hit")
 	})
 
-	t.Run("corrupt cache entry falls back to the database", func(t *testing.T) {
-		mr, rdb := withRedis(t)
+	t.Run("corrupt cache entry falls back to the source", func(t *testing.T) {
+		mr, cache := withRedis(t)
 		require.NoError(t, mr.Set("sms_tpl:7:sms:login:otp", "not json"))
-		db, mock := newSMSMockDB(t)
-		mock.ExpectQuery(smsTemplateQuery).
-			WillReturnRows(sqlmock.NewRows([]string{"message"}).AddRow("Fresh {{.Code}}"))
-
-		got, err := RenderTemplate(db, rdb, "sms:login:otp", 7, data)
+		got, err := RenderTemplate(NewMessenger(nil, &fakeTemplates{messages: map[string]string{"sms:login:otp": "Fresh {{.Code}}"}}, cache), "sms:login:otp", 7, data)
 		require.NoError(t, err)
 		assert.Equal(t, "Fresh 123456", got)
-		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 }
 

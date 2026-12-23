@@ -6,7 +6,6 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"gorm.io/gorm"
 )
 
 // IDP-005/IDP-022: a security-relevant change mails the account holder; with no
@@ -15,15 +14,15 @@ func TestSendSecurityNotice(t *testing.T) {
 	orig := SendEmail
 	t.Cleanup(func() { SendEmail = orig })
 	var sent []SendEmailParams
-	SendEmail = func(_ context.Context, _ *gorm.DB, p SendEmailParams) error {
+	SendEmail = func(_ context.Context, _ *Mailer, p SendEmailParams) error {
 		sent = append(sent, p)
 		return nil
 	}
 
-	SendSecurityNotice(context.Background(), nil, nil, 7, " ", NoticePasswordChanged)
+	SendSecurityNotice(context.Background(), nil, 7, " ", NoticePasswordChanged)
 	assert.Empty(t, sent, "no address, no mail")
 
-	SendSecurityNotice(context.Background(), nil, nil, 7, "owner@example.com", NoticeMFARemoved)
+	SendSecurityNotice(context.Background(), nil, 7, "owner@example.com", NoticeMFARemoved)
 	require.Len(t, sent, 1)
 	assert.Equal(t, int64(7), sent[0].TenantID)
 	assert.Equal(t, "owner@example.com", sent[0].To)

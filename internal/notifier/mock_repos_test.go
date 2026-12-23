@@ -12,7 +12,9 @@ import (
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/authctx"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/email"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/sms"
 	"github.com/stretchr/testify/require"
 )
 
@@ -56,12 +58,19 @@ func badJSONReq(t *testing.T, method, url string) *http.Request {
 
 type mockEmailConfigRepo struct {
 	findByTenantIDFn func(int64) (*EmailConfig, error)
+	findActiveFn     func(int64) (*EmailConfig, error)
 	createOrUpdateFn func(*EmailConfig) (*EmailConfig, error)
 }
 
 func (m *mockEmailConfigRepo) FindByTenantID(_ context.Context, tenantID int64) (*EmailConfig, error) {
 	if m.findByTenantIDFn != nil {
 		return m.findByTenantIDFn(tenantID)
+	}
+	return nil, nil
+}
+func (m *mockEmailConfigRepo) FindActiveByTenantID(_ context.Context, tenantID int64) (*EmailConfig, error) {
+	if m.findActiveFn != nil {
+		return m.findActiveFn(tenantID)
 	}
 	return nil, nil
 }
@@ -94,12 +103,19 @@ func (m *mockEmailConfigRepo) Paginate(c map[string]any, pg, lim int, p ...strin
 
 type mockSMSConfigRepo struct {
 	findByTenantIDFn func(int64) (*SMSConfig, error)
+	findActiveFn     func(int64) (*SMSConfig, error)
 	createOrUpdateFn func(*SMSConfig) (*SMSConfig, error)
 }
 
 func (m *mockSMSConfigRepo) FindByTenantID(_ context.Context, tenantID int64) (*SMSConfig, error) {
 	if m.findByTenantIDFn != nil {
 		return m.findByTenantIDFn(tenantID)
+	}
+	return nil, nil
+}
+func (m *mockSMSConfigRepo) FindActiveByTenantID(_ context.Context, tenantID int64) (*SMSConfig, error) {
+	if m.findActiveFn != nil {
+		return m.findActiveFn(tenantID)
 	}
 	return nil, nil
 }
@@ -187,3 +203,14 @@ func (m *mockSMSConfigService) Update(ctx context.Context, tenantID int64, provi
 	}
 	return nil, nil
 }
+
+func (m *mockEmailConfigService) ActiveConfig(context.Context, int64) (*email.Config, error) {
+	return nil, nil
+}
+func (m *mockEmailConfigService) SystemConfig(context.Context) (*email.Config, error) {
+	return nil, nil
+}
+func (m *mockSMSConfigService) ActiveConfig(context.Context, int64) (*sms.Config, error) {
+	return nil, nil
+}
+func (m *mockSMSConfigService) SystemConfig(context.Context) (*sms.Config, error) { return nil, nil }

@@ -15,7 +15,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"gorm.io/gorm"
 )
 
 // The reset-email send is dispatched off the request path in production. Run it
@@ -79,7 +78,7 @@ func TestForgotPasswordService_SendPasswordResetEmail_TimingDoesNotRevealExisten
 	release, sent := make(chan struct{}), make(chan struct{})
 	origSendEmail := email.SendEmail
 	t.Cleanup(func() { email.SendEmail = origSendEmail })
-	email.SendEmail = func(_ context.Context, _ *gorm.DB, _ email.SendEmailParams) error {
+	email.SendEmail = func(_ context.Context, _ *email.Mailer, _ email.SendEmailParams) error {
 		<-release
 		close(sent)
 		return nil
@@ -97,7 +96,7 @@ func TestForgotPasswordService_SendPasswordResetEmail_TimingDoesNotRevealExisten
 			&mockClientRepo{findSystemFn: func() (*Client, error) { return buildActiveClient(), nil }},
 			nil, &mockEmailTemplateRepo{findByNameFn: func(string) (*branding.EmailTemplate, error) {
 				return &branding.EmailTemplate{Subject: "Reset", BodyHTML: `<a href="{{.ResetURL}}">R</a>`}, nil
-			}},
+			}}, nil,
 		)
 	}
 
@@ -151,7 +150,7 @@ func TestForgotPasswordService_SendPasswordResetEmail_AsyncSendFailureStillSucce
 
 	origSendEmail := email.SendEmail
 	t.Cleanup(func() { email.SendEmail = origSendEmail })
-	email.SendEmail = func(context.Context, *gorm.DB, email.SendEmailParams) error {
+	email.SendEmail = func(context.Context, *email.Mailer, email.SendEmailParams) error {
 		return errors.New("smtp failure")
 	}
 
@@ -168,7 +167,7 @@ func TestForgotPasswordService_SendPasswordResetEmail_AsyncSendFailureStillSucce
 		&mockClientRepo{findSystemFn: func() (*Client, error) { return buildActiveClient(), nil }},
 		nil, &mockEmailTemplateRepo{findByNameFn: func(string) (*branding.EmailTemplate, error) {
 			return &branding.EmailTemplate{Subject: "Reset", BodyHTML: `<a href="{{.ResetURL}}">R</a>`}, nil
-		}},
+		}}, nil,
 	)
 
 	resp, err := svc.SendPasswordResetEmail(context.Background(), "user@example.com", nil, nil, true)

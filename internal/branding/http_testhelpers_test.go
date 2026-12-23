@@ -14,6 +14,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/authctx"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/email"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/stretchr/testify/require"
 	"gorm.io/datatypes"
@@ -276,4 +277,11 @@ func newMockGormDBRegex(t *testing.T) (*gorm.DB, sqlmock.Sqlmock) {
 	})
 	require.NoError(t, err)
 	return gormDB, mock
+}
+
+func (m *mockEmailTemplateService) ActiveTemplate(context.Context, int64, string) (*email.StoredTemplate, error) {
+	return nil, nil
+}
+func (m *mockSMSTemplateService) ActiveTemplate(context.Context, int64, string) (string, bool, error) {
+	return "", false, nil
 }

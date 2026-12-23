@@ -68,6 +68,7 @@ type inviteService struct {
 	tenants           TenantSlugReader
 	ttl               time.Duration
 	audit             *auditlog.Recorder
+	mailer            *email.Mailer
 }
 
 // InviteServiceDeps are the invite service's collaborators. TTL is the
@@ -83,6 +84,7 @@ type InviteServiceDeps struct {
 	Tenants           TenantSlugReader
 	TTL               time.Duration
 	Audit             *auditlog.Recorder
+	Mailer            *email.Mailer
 }
 
 // NewInviteService builds the invite service.
@@ -100,6 +102,7 @@ func NewInviteService(d InviteServiceDeps) (InviteService, error) {
 		tenants:           d.Tenants,
 		ttl:               d.TTL,
 		audit:             d.Audit,
+		mailer:            d.Mailer,
 	}, nil
 }
 
@@ -447,7 +450,7 @@ func (s *inviteService) sendInviteEmail(ctx context.Context, tenantID int64, to,
 		bodyPlainStr = bodyPlain.String()
 	}
 
-	return email.SendEmail(ctx, s.db, email.SendEmailParams{
+	return email.SendEmail(ctx, s.mailer, email.SendEmailParams{
 		TenantID:  tenantID,
 		To:        to,
 		Subject:   templateEntity.Subject,

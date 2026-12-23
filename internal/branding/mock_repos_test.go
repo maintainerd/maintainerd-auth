@@ -193,6 +193,7 @@ func (m *mockEmailTemplateRepo) FindByNameAndTenantID(ctx context.Context, name 
 
 type mockSMSTemplateRepo struct {
 	findByUUIDAndTenantIDFn func(string, int64) (*SMSTemplate, error)
+	findByNameAndTenantIDFn func(string, int64) (*SMSTemplate, error)
 	findPaginatedFn         func(SMSTemplateRepositoryGetFilter) (*PaginationResult[SMSTemplate], error)
 	createFn                func(*SMSTemplate) (*SMSTemplate, error)
 	updateByUUIDFn          func(any, any) (*SMSTemplate, error)
@@ -202,6 +203,12 @@ type mockSMSTemplateRepo struct {
 func (m *mockSMSTemplateRepo) FindByUUIDAndTenantID(_ context.Context, id string, tenantID int64) (*SMSTemplate, error) {
 	if m.findByUUIDAndTenantIDFn != nil {
 		return m.findByUUIDAndTenantIDFn(id, tenantID)
+	}
+	return nil, nil
+}
+func (m *mockSMSTemplateRepo) FindByNameAndTenantID(_ context.Context, name string, tenantID int64) (*SMSTemplate, error) {
+	if m.findByNameAndTenantIDFn != nil {
+		return m.findByNameAndTenantIDFn(name, tenantID)
 	}
 	return nil, nil
 }

@@ -84,12 +84,12 @@ func (s *mfaService) EnrollSMS(ctx context.Context, userID int64, phone string) 
 	}
 
 	tenantID := mfaUserTenantID(ctx, s.users, userID)
-	provider, smsErr := sms.NewProviderFromDB(ctx, s.db, tenantID)
+	provider, smsErr := sms.NewProviderFromConfig(ctx, s.messenger, tenantID)
 	if smsErr != nil {
 		slog.Warn("SMS provider init failed; MFA enrollment OTP not delivered", "err", smsErr, "phone", logging.Sanitize(phone), "otp", security.RedactedOTP(otpCode))
 	} else if provider != nil {
 		data := struct{ OTP string }{OTP: otpCode}
-		msg, tplErr := sms.RenderTemplate(s.db, s.smsTemplates, "sms:mfa:enroll", tenantID, data)
+		msg, tplErr := sms.RenderTemplate(s.messenger, "sms:mfa:enroll", tenantID, data)
 		if tplErr != nil {
 			slog.Warn("SMS template render failed, using fallback", "err", tplErr)
 			msg = fmt.Sprintf("Your MFA verification code is: %s", otpCode)
@@ -142,7 +142,7 @@ func (s *mfaService) VerifySMS(ctx context.Context, userID int64, phone, code st
 
 	s.ensureMFAFlag(ctx, userID)
 	logMFAChange(ctx, s.authEventService, s.users, userID, authevent.AuthEventTypeMFAEnrolled, authevent.AuthEventSeverityInfo, "SMS enrollment completed")
-	notifyMFAChange(ctx, s.db, s.emailTemplates, s.users, userID, email.NoticeMFAEnabled)
+	notifyMFAChange(ctx, s.db, s.mailer, s.users, userID, email.NoticeMFAEnabled)
 
 	span.SetStatus(codes.Ok, "")
 	return nil
@@ -153,7 +153,7 @@ func (s *mfaService) DisableSMS(ctx context.Context, userID int64) error {
 		return apperror.NewInternal("failed to disable SMS MFA", err)
 	}
 	logMFAChange(ctx, s.authEventService, s.users, userID, authevent.AuthEventTypeMFARemoved, authevent.AuthEventSeverityWarn, "SMS MFA disabled by user")
-	notifyMFAChange(ctx, s.db, s.emailTemplates, s.users, userID, email.NoticeMFARemoved)
+	notifyMFAChange(ctx, s.db, s.mailer, s.users, userID, email.NoticeMFARemoved)
 	return s.SyncMFAState(ctx, userID)
 }
 

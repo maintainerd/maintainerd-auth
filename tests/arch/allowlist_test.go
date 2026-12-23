@@ -5,9 +5,7 @@ package arch
 // R2: platform packages importing a non-platform internal package (ARC-010, ARC-011).
 var platformImportAllowList = []string{
 	"internal/platform/cookie -> internal/shared",
-	"internal/platform/email -> internal/shared",
 	"internal/platform/middleware -> internal/shared",
-	"internal/platform/sms -> internal/shared",
 }
 
 // R3: domain -> sibling-domain imports outside the kernel (ARC-010).

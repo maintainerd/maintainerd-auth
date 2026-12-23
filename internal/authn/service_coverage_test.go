@@ -16,7 +16,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"gorm.io/gorm"
 )
 
 func TestTokenHelper_RemainingErrorBranches(t *testing.T) {
@@ -69,7 +68,7 @@ func TestEmailVerificationService_RemainingBranches(t *testing.T) {
 			},
 		}
 		clientRepo := &mockClientRepo{findSystemFn: func() (*Client, error) { return buildActiveClient(), nil }}
-		svc := NewEmailVerificationService(db, userRepo, tokenRepo, clientRepo, nil, &mockEmailTemplateRepo{}, nil, nil)
+		svc := NewEmailVerificationService(db, userRepo, tokenRepo, clientRepo, nil, &mockEmailTemplateRepo{}, nil, nil, nil)
 
 		resp, err := svc.SendVerificationEmail(context.Background(), "user@example.com", nil, nil)
 
@@ -93,7 +92,7 @@ func TestEmailVerificationService_RemainingBranches(t *testing.T) {
 			revokeByUUIDFn: func(uuid.UUID) error { return errors.New("revoke error") },
 		}
 		clientRepo := &mockClientRepo{findSystemFn: func() (*Client, error) { return buildActiveClient(), nil }}
-		svc := NewEmailVerificationService(db, userRepo, tokenRepo, clientRepo, nil, &mockEmailTemplateRepo{}, nil, nil)
+		svc := NewEmailVerificationService(db, userRepo, tokenRepo, clientRepo, nil, &mockEmailTemplateRepo{}, nil, nil, nil)
 
 		resp, err := svc.SendVerificationEmail(context.Background(), "user@example.com", nil, nil)
 
@@ -117,7 +116,7 @@ func TestEmailVerificationService_RemainingBranches(t *testing.T) {
 			return nil, nil
 		}}
 		clientRepo := &mockClientRepo{findSystemFn: func() (*Client, error) { return buildActiveClient(), nil }}
-		svc := NewEmailVerificationService(db, userRepo, tokenRepo, clientRepo, nil, &mockEmailTemplateRepo{}, nil, nil)
+		svc := NewEmailVerificationService(db, userRepo, tokenRepo, clientRepo, nil, &mockEmailTemplateRepo{}, nil, nil, nil)
 
 		resp, err := svc.SendVerificationEmail(context.Background(), "user@example.com", nil, nil)
 
@@ -133,7 +132,7 @@ func TestMagicLinkService_RemainingBranches(t *testing.T) {
 		mock.ExpectBegin()
 		mock.ExpectRollback()
 		clientRepo := &mockClientRepo{findSystemFn: func() (*Client, error) { return nil, errors.New("client error") }}
-		svc := NewMagicLinkService(db, &mockUserRepo{}, &mockUserTokenRepo{}, clientRepo, nil, &mockUserIdentityRepo{}, &mockEmailTemplateRepo{}, jwtplatform.Minter{})
+		svc := NewMagicLinkService(db, &mockUserRepo{}, &mockUserTokenRepo{}, clientRepo, nil, &mockUserIdentityRepo{}, &mockEmailTemplateRepo{}, jwtplatform.Minter{}, nil)
 
 		resp, err := svc.SendMagicLink(context.Background(), "user@example.com", nil, nil, true)
 
@@ -165,7 +164,7 @@ func TestMagicLinkService_RemainingBranches(t *testing.T) {
 		templateRepo := &mockEmailTemplateRepo{findByNameFn: func(string) (*branding.EmailTemplate, error) {
 			return &branding.EmailTemplate{Subject: "Magic", BodyHTML: `{{.MagicLinkURL}}`}, nil
 		}}
-		svc := NewMagicLinkService(db, userRepo, tokenRepo, clientRepo, nil, &mockUserIdentityRepo{}, templateRepo, jwtplatform.Minter{})
+		svc := NewMagicLinkService(db, userRepo, tokenRepo, clientRepo, nil, &mockUserIdentityRepo{}, templateRepo, jwtplatform.Minter{}, nil)
 
 		resp, err := svc.SendMagicLink(context.Background(), "user@example.com", nil, nil, true)
 
@@ -198,7 +197,7 @@ func TestMagicLinkService_RemainingBranches(t *testing.T) {
 		templateRepo := &mockEmailTemplateRepo{findByNameFn: func(string) (*branding.EmailTemplate, error) {
 			return &branding.EmailTemplate{Subject: "Magic", BodyHTML: `{{.MagicLinkURL}}`}, nil
 		}}
-		svc := NewMagicLinkService(db, userRepo, tokenRepo, clientRepo, nil, &mockUserIdentityRepo{}, templateRepo, jwtplatform.Minter{})
+		svc := NewMagicLinkService(db, userRepo, tokenRepo, clientRepo, nil, &mockUserIdentityRepo{}, templateRepo, jwtplatform.Minter{}, nil)
 
 		resp, err := svc.SendMagicLink(context.Background(), "user@example.com", nil, nil, true)
 
@@ -211,7 +210,7 @@ func TestMagicLinkService_RemainingBranches(t *testing.T) {
 func TestSMSLoginService_RemainingBranches(t *testing.T) {
 	t.Run("sms provider init error is non fatal", func(t *testing.T) {
 		origFactory := newSMSProvider
-		newSMSProvider = func(ctx context.Context, db *gorm.DB, tenantID int64) (sms.Provider, error) {
+		newSMSProvider = func(ctx context.Context, m *sms.Messenger, tenantID int64) (sms.Provider, error) {
 			return nil, errors.New("provider init error")
 		}
 		t.Cleanup(func() { newSMSProvider = origFactory })
@@ -231,7 +230,7 @@ func TestSMSLoginService_RemainingBranches(t *testing.T) {
 
 	t.Run("sms provider send error is non fatal", func(t *testing.T) {
 		origFactory := newSMSProvider
-		newSMSProvider = func(ctx context.Context, db *gorm.DB, tenantID int64) (sms.Provider, error) {
+		newSMSProvider = func(ctx context.Context, m *sms.Messenger, tenantID int64) (sms.Provider, error) {
 			return failingSMSProvider{}, nil
 		}
 		t.Cleanup(func() {

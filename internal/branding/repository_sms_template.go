@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"gorm.io/gorm"
 )
 
@@ -27,6 +28,7 @@ type SMSTemplateRepository interface {
 	UpdateByUUID(ctx context.Context, uuid any, updatedData any) (*SMSTemplate, error)
 	DeleteByUUID(ctx context.Context, uuid any) error
 	FindByUUIDAndTenantID(ctx context.Context, uuid string, tenantID int64) (*SMSTemplate, error)
+	FindByNameAndTenantID(ctx context.Context, name string, tenantID int64) (*SMSTemplate, error)
 	FindPaginated(ctx context.Context, filter SMSTemplateRepositoryGetFilter) (*PaginationResult[SMSTemplate], error)
 }
 
@@ -82,4 +84,20 @@ func (r *smsTemplateRepository) FindPaginated(ctx context.Context, filter SMSTem
 	query = query.Order(database.SanitizeOrder(filter.SortBy, filter.SortOrder, "created_at DESC"))
 
 	return database.PaginateQuery[SMSTemplate](query, filter.Page, filter.Limit)
+}
+
+// FindByNameAndTenantID retrieves the tenant's active SMS template by name.
+// Returns nil, nil when there is none.
+func (r *smsTemplateRepository) FindByNameAndTenantID(ctx context.Context, name string, tenantID int64) (*SMSTemplate, error) {
+	var template SMSTemplate
+	err := r.Conn(ctx).
+		Where("name = ? AND status = ?", name, shared.StatusActive).Scopes(database.TenantScope(tenantID)).
+		First(&template).Error
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return &template, nil
 }

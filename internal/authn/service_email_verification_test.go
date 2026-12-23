@@ -49,7 +49,7 @@ func TestSendVerificationEmail(t *testing.T) {
 			findByEmailFn: func(_ string) (*User, error) { return nil, nil },
 		}
 
-		svc := NewEmailVerificationService(gormDB, userRepo, &mockUserTokenRepo{}, clientRepo, nil, &mockEmailTemplateRepo{}, nil, nil)
+		svc := NewEmailVerificationService(gormDB, userRepo, &mockUserTokenRepo{}, clientRepo, nil, &mockEmailTemplateRepo{}, nil, nil, nil)
 		resp, err := svc.SendVerificationEmail(context.Background(), emailAddr, clientID, providerID)
 
 		require.NoError(t, err)
@@ -83,7 +83,7 @@ func TestSendVerificationEmail(t *testing.T) {
 			},
 		}
 
-		svc := NewEmailVerificationService(gormDB, userRepo, &mockUserTokenRepo{}, clientRepo, nil, &mockEmailTemplateRepo{}, nil, nil)
+		svc := NewEmailVerificationService(gormDB, userRepo, &mockUserTokenRepo{}, clientRepo, nil, &mockEmailTemplateRepo{}, nil, nil, nil)
 		resp, err := svc.SendVerificationEmail(context.Background(), emailAddr, clientID, providerID)
 
 		require.NoError(t, err)
@@ -117,7 +117,7 @@ func TestSendVerificationEmail(t *testing.T) {
 			},
 		}
 
-		svc := NewEmailVerificationService(gormDB, userRepo, &mockUserTokenRepo{}, clientRepo, nil, &mockEmailTemplateRepo{}, nil, nil)
+		svc := NewEmailVerificationService(gormDB, userRepo, &mockUserTokenRepo{}, clientRepo, nil, &mockEmailTemplateRepo{}, nil, nil, nil)
 		resp, err := svc.SendVerificationEmail(context.Background(), emailAddr, clientID, providerID)
 
 		require.NoError(t, err)
@@ -135,7 +135,7 @@ func TestSendVerificationEmail(t *testing.T) {
 		config.AppPublicHostname = "http://localhost"
 
 		origSendEmail := email.SendEmail
-		email.SendEmail = func(_ context.Context, _ *gorm.DB, _ email.SendEmailParams) error { return nil }
+		email.SendEmail = func(_ context.Context, _ *email.Mailer, _ email.SendEmailParams) error { return nil }
 		defer func() { email.SendEmail = origSendEmail }()
 
 		clientRepo := &mockClientRepo{
@@ -171,7 +171,7 @@ func TestSendVerificationEmail(t *testing.T) {
 			},
 		}
 
-		svc := NewEmailVerificationService(gormDB, userRepo, userTokenRepo, clientRepo, nil, emailTemplateRepo, nil, nil)
+		svc := NewEmailVerificationService(gormDB, userRepo, userTokenRepo, clientRepo, nil, emailTemplateRepo, nil, nil, nil)
 		resp, err := svc.SendVerificationEmail(context.Background(), emailAddr, clientID, providerID)
 
 		require.NoError(t, err)
@@ -199,7 +199,7 @@ func TestSendVerificationEmail_SystemClientLookupError(t *testing.T) {
 		},
 	}
 
-	svc := NewEmailVerificationService(gormDB, &mockUserRepo{}, &mockUserTokenRepo{}, clientRepo, nil, &mockEmailTemplateRepo{}, nil, nil)
+	svc := NewEmailVerificationService(gormDB, &mockUserRepo{}, &mockUserTokenRepo{}, clientRepo, nil, &mockEmailTemplateRepo{}, nil, nil, nil)
 	resp, err := svc.SendVerificationEmail(context.Background(), emailAddr, nil, nil)
 
 	require.Error(t, err)
@@ -240,7 +240,7 @@ func TestSendVerificationEmail_UserLookupError(t *testing.T) {
 		},
 	}
 
-	svc := NewEmailVerificationService(gormDB, userRepo, &mockUserTokenRepo{}, clientRepo, nil, &mockEmailTemplateRepo{}, nil, nil)
+	svc := NewEmailVerificationService(gormDB, userRepo, &mockUserTokenRepo{}, clientRepo, nil, &mockEmailTemplateRepo{}, nil, nil, nil)
 	resp, err := svc.SendVerificationEmail(context.Background(), emailAddr, clientID, providerID)
 
 	require.NoError(t, err)
@@ -272,7 +272,7 @@ func TestVerifyEmail_TokenQueryError(t *testing.T) {
 		},
 	}
 
-	svc := NewEmailVerificationService(gormDB, userRepo, &mockUserTokenRepo{}, &mockClientRepo{}, nil, &mockEmailTemplateRepo{}, nil, nil)
+	svc := NewEmailVerificationService(gormDB, userRepo, &mockUserTokenRepo{}, &mockClientRepo{}, nil, &mockEmailTemplateRepo{}, nil, nil, nil)
 	resp, err := svc.VerifyEmail(context.Background(), emailAddr, otp)
 
 	require.Error(t, err)
@@ -310,7 +310,7 @@ func TestVerifyEmail_UpdateByIDError(t *testing.T) {
 		},
 	}
 
-	svc := NewEmailVerificationService(gormDB, userRepo, &mockUserTokenRepo{}, &mockClientRepo{}, nil, &mockEmailTemplateRepo{}, nil, nil)
+	svc := NewEmailVerificationService(gormDB, userRepo, &mockUserTokenRepo{}, &mockClientRepo{}, nil, &mockEmailTemplateRepo{}, nil, nil, nil)
 	resp, err := svc.VerifyEmail(context.Background(), emailAddr, otp)
 
 	require.Error(t, err)
@@ -350,7 +350,7 @@ func TestVerifyEmail_FindExistingTokensError(t *testing.T) {
 		},
 	}
 
-	svc := NewEmailVerificationService(gormDB, userRepo, userTokenRepo, &mockClientRepo{}, nil, &mockEmailTemplateRepo{}, nil, nil)
+	svc := NewEmailVerificationService(gormDB, userRepo, userTokenRepo, &mockClientRepo{}, nil, &mockEmailTemplateRepo{}, nil, nil, nil)
 	resp, err := svc.VerifyEmail(context.Background(), emailAddr, otp)
 
 	require.Error(t, err)
@@ -398,7 +398,7 @@ func TestVerifyEmail_RevokeByUUIDIterationError(t *testing.T) {
 		},
 	}
 
-	svc := NewEmailVerificationService(gormDB, userRepo, userTokenRepo, &mockClientRepo{}, nil, &mockEmailTemplateRepo{}, nil, nil)
+	svc := NewEmailVerificationService(gormDB, userRepo, userTokenRepo, &mockClientRepo{}, nil, &mockEmailTemplateRepo{}, nil, nil, nil)
 	resp, err := svc.VerifyEmail(context.Background(), emailAddr, otp)
 
 	require.Error(t, err)
@@ -422,7 +422,7 @@ func TestSendVerificationEmail_DefaultClient(t *testing.T) {
 	config.AppPublicHostname = "http://localhost"
 
 	origSendEmail := email.SendEmail
-	email.SendEmail = func(_ context.Context, _ *gorm.DB, _ email.SendEmailParams) error { return nil }
+	email.SendEmail = func(_ context.Context, _ *email.Mailer, _ email.SendEmailParams) error { return nil }
 	defer func() { email.SendEmail = origSendEmail }()
 
 	clientRepo := &mockClientRepo{
@@ -454,7 +454,7 @@ func TestSendVerificationEmail_DefaultClient(t *testing.T) {
 		},
 	}
 
-	svc := NewEmailVerificationService(gormDB, userRepo, userTokenRepo, clientRepo, nil, emailTemplateRepo, nil, nil)
+	svc := NewEmailVerificationService(gormDB, userRepo, userTokenRepo, clientRepo, nil, emailTemplateRepo, nil, nil, nil)
 	resp, err := svc.SendVerificationEmail(context.Background(), emailAddr, nil, nil)
 
 	require.NoError(t, err)
@@ -483,7 +483,7 @@ func TestSendVerificationEmail_ClientIDProviderLookupError(t *testing.T) {
 		},
 	}
 
-	svc := NewEmailVerificationService(gormDB, &mockUserRepo{}, &mockUserTokenRepo{}, clientRepo, nil, &mockEmailTemplateRepo{}, nil, nil)
+	svc := NewEmailVerificationService(gormDB, &mockUserRepo{}, &mockUserTokenRepo{}, clientRepo, nil, &mockEmailTemplateRepo{}, nil, nil, nil)
 	resp, err := svc.SendVerificationEmail(context.Background(), emailAddr, clientID, providerID)
 
 	require.Error(t, err)
@@ -533,7 +533,7 @@ func TestSendVerificationEmail_OTPError(t *testing.T) {
 		},
 	}
 
-	svc := NewEmailVerificationService(gormDB, userRepo, userTokenRepo, clientRepo, nil, &mockEmailTemplateRepo{}, nil, nil)
+	svc := NewEmailVerificationService(gormDB, userRepo, userTokenRepo, clientRepo, nil, &mockEmailTemplateRepo{}, nil, nil, nil)
 	resp, err := svc.SendVerificationEmail(context.Background(), emailAddr, clientID, providerID)
 
 	require.Error(t, err)
@@ -583,7 +583,7 @@ func TestSendVerificationEmail_RevokeError(t *testing.T) {
 		},
 	}
 
-	svc := NewEmailVerificationService(gormDB, userRepo, userTokenRepo, clientRepo, nil, &mockEmailTemplateRepo{}, nil, nil)
+	svc := NewEmailVerificationService(gormDB, userRepo, userTokenRepo, clientRepo, nil, &mockEmailTemplateRepo{}, nil, nil, nil)
 	resp, err := svc.SendVerificationEmail(context.Background(), emailAddr, clientID, providerID)
 
 	require.Error(t, err)
@@ -628,7 +628,7 @@ func TestSendVerificationEmail_TokenCreateError(t *testing.T) {
 		createFn:                   func(_ *UserToken) (*UserToken, error) { return nil, errors.New("create error") },
 	}
 
-	svc := NewEmailVerificationService(gormDB, userRepo, userTokenRepo, clientRepo, nil, &mockEmailTemplateRepo{}, nil, nil)
+	svc := NewEmailVerificationService(gormDB, userRepo, userTokenRepo, clientRepo, nil, &mockEmailTemplateRepo{}, nil, nil, nil)
 	resp, err := svc.SendVerificationEmail(context.Background(), emailAddr, clientID, providerID)
 
 	require.Error(t, err)
@@ -651,7 +651,7 @@ func TestSendVerificationEmail_TemplateFindByNameError(t *testing.T) {
 	mock.ExpectCommit()
 
 	origSendEmail := email.SendEmail
-	email.SendEmail = func(_ context.Context, _ *gorm.DB, _ email.SendEmailParams) error { return nil }
+	email.SendEmail = func(_ context.Context, _ *email.Mailer, _ email.SendEmailParams) error { return nil }
 	defer func() { email.SendEmail = origSendEmail }()
 
 	clientRepo := &mockClientRepo{
@@ -682,7 +682,7 @@ func TestSendVerificationEmail_TemplateFindByNameError(t *testing.T) {
 		},
 	}
 
-	svc := NewEmailVerificationService(gormDB, userRepo, userTokenRepo, clientRepo, nil, emailTemplateRepo, nil, nil)
+	svc := NewEmailVerificationService(gormDB, userRepo, userTokenRepo, clientRepo, nil, emailTemplateRepo, nil, nil, nil)
 	resp, err := svc.SendVerificationEmail(context.Background(), emailAddr, clientID, providerID)
 
 	require.NoError(t, err)
@@ -705,7 +705,7 @@ func TestSendVerificationEmail_TemplateParseError(t *testing.T) {
 	mock.ExpectCommit()
 
 	origSendEmail := email.SendEmail
-	email.SendEmail = func(_ context.Context, _ *gorm.DB, _ email.SendEmailParams) error { return nil }
+	email.SendEmail = func(_ context.Context, _ *email.Mailer, _ email.SendEmailParams) error { return nil }
 	defer func() { email.SendEmail = origSendEmail }()
 
 	clientRepo := &mockClientRepo{
@@ -739,7 +739,7 @@ func TestSendVerificationEmail_TemplateParseError(t *testing.T) {
 		},
 	}
 
-	svc := NewEmailVerificationService(gormDB, userRepo, userTokenRepo, clientRepo, nil, emailTemplateRepo, nil, nil)
+	svc := NewEmailVerificationService(gormDB, userRepo, userTokenRepo, clientRepo, nil, emailTemplateRepo, nil, nil, nil)
 	resp, err := svc.SendVerificationEmail(context.Background(), emailAddr, clientID, providerID)
 
 	require.NoError(t, err)
@@ -762,7 +762,7 @@ func TestSendVerificationEmail_TemplateExecuteError(t *testing.T) {
 	mock.ExpectCommit()
 
 	origSendEmail := email.SendEmail
-	email.SendEmail = func(_ context.Context, _ *gorm.DB, _ email.SendEmailParams) error { return nil }
+	email.SendEmail = func(_ context.Context, _ *email.Mailer, _ email.SendEmailParams) error { return nil }
 	defer func() { email.SendEmail = origSendEmail }()
 
 	clientRepo := &mockClientRepo{
@@ -796,7 +796,7 @@ func TestSendVerificationEmail_TemplateExecuteError(t *testing.T) {
 		},
 	}
 
-	svc := NewEmailVerificationService(gormDB, userRepo, userTokenRepo, clientRepo, nil, emailTemplateRepo, nil, nil)
+	svc := NewEmailVerificationService(gormDB, userRepo, userTokenRepo, clientRepo, nil, emailTemplateRepo, nil, nil, nil)
 	resp, err := svc.SendVerificationEmail(context.Background(), emailAddr, clientID, providerID)
 
 	require.NoError(t, err)
@@ -819,7 +819,7 @@ func TestSendVerificationEmail_PlaintextParseError(t *testing.T) {
 	mock.ExpectCommit()
 
 	origSendEmail := email.SendEmail
-	email.SendEmail = func(_ context.Context, _ *gorm.DB, _ email.SendEmailParams) error { return nil }
+	email.SendEmail = func(_ context.Context, _ *email.Mailer, _ email.SendEmailParams) error { return nil }
 	defer func() { email.SendEmail = origSendEmail }()
 
 	clientRepo := &mockClientRepo{
@@ -855,7 +855,7 @@ func TestSendVerificationEmail_PlaintextParseError(t *testing.T) {
 		},
 	}
 
-	svc := NewEmailVerificationService(gormDB, userRepo, userTokenRepo, clientRepo, nil, emailTemplateRepo, nil, nil)
+	svc := NewEmailVerificationService(gormDB, userRepo, userTokenRepo, clientRepo, nil, emailTemplateRepo, nil, nil, nil)
 	resp, err := svc.SendVerificationEmail(context.Background(), emailAddr, clientID, providerID)
 
 	require.NoError(t, err)
@@ -878,7 +878,7 @@ func TestSendVerificationEmail_PlaintextExecuteError(t *testing.T) {
 	mock.ExpectCommit()
 
 	origSendEmail := email.SendEmail
-	email.SendEmail = func(_ context.Context, _ *gorm.DB, _ email.SendEmailParams) error { return nil }
+	email.SendEmail = func(_ context.Context, _ *email.Mailer, _ email.SendEmailParams) error { return nil }
 	defer func() { email.SendEmail = origSendEmail }()
 
 	clientRepo := &mockClientRepo{
@@ -914,7 +914,7 @@ func TestSendVerificationEmail_PlaintextExecuteError(t *testing.T) {
 		},
 	}
 
-	svc := NewEmailVerificationService(gormDB, userRepo, userTokenRepo, clientRepo, nil, emailTemplateRepo, nil, nil)
+	svc := NewEmailVerificationService(gormDB, userRepo, userTokenRepo, clientRepo, nil, emailTemplateRepo, nil, nil, nil)
 	resp, err := svc.SendVerificationEmail(context.Background(), emailAddr, clientID, providerID)
 
 	require.NoError(t, err)
@@ -946,7 +946,7 @@ func TestVerifyEmail(t *testing.T) {
 			findByEmailFn: func(_ string) (*User, error) { return nil, nil },
 		}
 
-		svc := NewEmailVerificationService(gormDB, userRepo, &mockUserTokenRepo{}, &mockClientRepo{}, nil, &mockEmailTemplateRepo{}, nil, nil)
+		svc := NewEmailVerificationService(gormDB, userRepo, &mockUserTokenRepo{}, &mockClientRepo{}, nil, &mockEmailTemplateRepo{}, nil, nil, nil)
 		resp, err := svc.VerifyEmail(context.Background(), emailAddr, otp)
 
 		require.Error(t, err)
@@ -970,7 +970,7 @@ func TestVerifyEmail(t *testing.T) {
 			},
 		}
 
-		svc := NewEmailVerificationService(gormDB, userRepo, &mockUserTokenRepo{}, &mockClientRepo{}, nil, &mockEmailTemplateRepo{}, nil, nil)
+		svc := NewEmailVerificationService(gormDB, userRepo, &mockUserTokenRepo{}, &mockClientRepo{}, nil, &mockEmailTemplateRepo{}, nil, nil, nil)
 		resp, err := svc.VerifyEmail(context.Background(), emailAddr, otp)
 
 		require.Error(t, err)
@@ -994,7 +994,7 @@ func TestVerifyEmail(t *testing.T) {
 			},
 		}
 
-		svc := NewEmailVerificationService(gormDB, userRepo, &mockUserTokenRepo{}, &mockClientRepo{}, nil, &mockEmailTemplateRepo{}, nil, nil)
+		svc := NewEmailVerificationService(gormDB, userRepo, &mockUserTokenRepo{}, &mockClientRepo{}, nil, &mockEmailTemplateRepo{}, nil, nil, nil)
 		resp, err := svc.VerifyEmail(context.Background(), emailAddr, otp)
 
 		require.Error(t, err)
@@ -1016,7 +1016,7 @@ func TestVerifyEmail(t *testing.T) {
 		userRepo := &mockUserRepo{findByIDFn: func(id any, _ ...string) (*User, error) {
 			return &User{UserID: id.(int64), Email: emailAddr, Status: shared.StatusActive}, nil
 		}}
-		svc := NewEmailVerificationService(gormDB, userRepo, &mockUserTokenRepo{}, &mockClientRepo{}, nil, &mockEmailTemplateRepo{}, nil, nil)
+		svc := NewEmailVerificationService(gormDB, userRepo, &mockUserTokenRepo{}, &mockClientRepo{}, nil, &mockEmailTemplateRepo{}, nil, nil, nil)
 		resp, err := svc.VerifyEmail(context.Background(), emailAddr, otp)
 
 		require.Error(t, err)
@@ -1041,7 +1041,7 @@ func TestVerifyEmail(t *testing.T) {
 			},
 		}
 
-		svc := NewEmailVerificationService(gormDB, userRepo, &mockUserTokenRepo{}, &mockClientRepo{}, nil, &mockEmailTemplateRepo{}, nil, nil)
+		svc := NewEmailVerificationService(gormDB, userRepo, &mockUserTokenRepo{}, &mockClientRepo{}, nil, &mockEmailTemplateRepo{}, nil, nil, nil)
 		resp, err := svc.VerifyEmail(context.Background(), emailAddr, otp)
 
 		require.NoError(t, err)
@@ -1065,7 +1065,7 @@ func TestVerifyEmail(t *testing.T) {
 			},
 		}
 
-		svc := NewEmailVerificationService(gormDB, userRepo, &mockUserTokenRepo{}, &mockClientRepo{}, nil, &mockEmailTemplateRepo{}, nil, nil)
+		svc := NewEmailVerificationService(gormDB, userRepo, &mockUserTokenRepo{}, &mockClientRepo{}, nil, &mockEmailTemplateRepo{}, nil, nil, nil)
 		resp, err := svc.VerifyEmail(context.Background(), emailAddr, otp)
 
 		require.Error(t, err)
@@ -1090,7 +1090,7 @@ func TestVerifyEmail(t *testing.T) {
 			},
 		}
 
-		svc := NewEmailVerificationService(gormDB, userRepo, &mockUserTokenRepo{}, &mockClientRepo{}, nil, &mockEmailTemplateRepo{}, nil, nil)
+		svc := NewEmailVerificationService(gormDB, userRepo, &mockUserTokenRepo{}, &mockClientRepo{}, nil, &mockEmailTemplateRepo{}, nil, nil, nil)
 		resp, err := svc.VerifyEmail(context.Background(), emailAddr, otp)
 
 		require.Error(t, err)
@@ -1121,7 +1121,7 @@ func TestVerifyEmail(t *testing.T) {
 			findByUserIDAndTokenTypeFn: func(_ int64, _ string) ([]UserToken, error) { return nil, nil },
 		}
 
-		svc := NewEmailVerificationService(gormDB, userRepo, userTokenRepo, &mockClientRepo{}, nil, &mockEmailTemplateRepo{}, nil, nil)
+		svc := NewEmailVerificationService(gormDB, userRepo, userTokenRepo, &mockClientRepo{}, nil, &mockEmailTemplateRepo{}, nil, nil, nil)
 		resp, err := svc.VerifyEmail(context.Background(), emailAddr, otp)
 
 		require.NoError(t, err)
@@ -1159,7 +1159,7 @@ func TestVerifyEmail(t *testing.T) {
 		}
 		inv := &recordingInvalidator{}
 
-		svc := NewEmailVerificationService(gormDB, userRepo, userTokenRepo, &mockClientRepo{}, nil, &mockEmailTemplateRepo{}, identityRepo, inv)
+		svc := NewEmailVerificationService(gormDB, userRepo, userTokenRepo, &mockClientRepo{}, nil, &mockEmailTemplateRepo{}, nil, identityRepo, inv)
 		resp, err := svc.VerifyEmail(context.Background(), emailAddr, otp)
 
 		require.NoError(t, err)
@@ -1197,7 +1197,7 @@ func TestVerifyEmail(t *testing.T) {
 			findByUserIDAndTokenTypeFn: func(_ int64, _ string) ([]UserToken, error) { return nil, nil },
 		}
 
-		svc := NewEmailVerificationService(gormDB, userRepo, userTokenRepo, &mockClientRepo{}, nil, &mockEmailTemplateRepo{}, nil, nil)
+		svc := NewEmailVerificationService(gormDB, userRepo, userTokenRepo, &mockClientRepo{}, nil, &mockEmailTemplateRepo{}, nil, nil, nil)
 		_, err := svc.VerifyEmail(context.Background(), emailAddr, otp)
 		require.NoError(t, err)
 		assert.Equal(t, gorm.Expr(shared.ClearUnverifiedPhoneSQL), updates["phone"])
@@ -1222,7 +1222,7 @@ func (r *recordingInvalidator) InvalidateTenant(context.Context, int64) {}
 func TestSendVerificationEmail_UsesTheTenantTemplate(t *testing.T) {
 	var sent email.SendEmailParams
 	origSendEmail := email.SendEmail
-	email.SendEmail = func(_ context.Context, _ *gorm.DB, p email.SendEmailParams) error { sent = p; return nil }
+	email.SendEmail = func(_ context.Context, _ *email.Mailer, p email.SendEmailParams) error { sent = p; return nil }
 	defer func() { email.SendEmail = origSendEmail }()
 
 	repo := &mockEmailTemplateRepo{

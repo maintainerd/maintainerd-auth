@@ -13,7 +13,6 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/structpb"
-	"gorm.io/gorm"
 
 	authv1 "github.com/maintainerd/maintainerd-auth/api/gen/maintainerd/auth/v1"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/cache"
@@ -28,7 +27,7 @@ func TestCoreContract_InviteTenantOwner(t *testing.T) {
 	c := bootstrapCore(t)
 	var mailed []string
 	prevSend := email.SendEmail
-	email.SendEmail = func(_ context.Context, _ *gorm.DB, p email.SendEmailParams) error {
+	email.SendEmail = func(_ context.Context, _ *email.Mailer, p email.SendEmailParams) error {
 		mailed = append(mailed, p.To)
 		return nil
 	}

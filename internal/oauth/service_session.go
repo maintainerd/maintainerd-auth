@@ -145,6 +145,8 @@ type oauthSessionService struct {
 	sessions SessionEnder
 	// replay makes a logout token's jti single-use; nil refuses every token.
 	replay *logoutTokenReplay
+	// tenants resolves the request host's tenant; nil leaves the host unbound.
+	tenants TenantResolver
 }
 
 // OAuthSessionServiceDeps are the session service's collaborators.
@@ -157,6 +159,8 @@ type OAuthSessionServiceDeps struct {
 	// ReplayStore makes a logout token's jti single-use.
 	ReplayStore cache.JTIDenylister
 	Sessions    SessionEnder
+	// Tenants binds a logout to the tenant of the request's host (MTN-023).
+	Tenants TenantResolver
 }
 
 // NewOAuthSessionService creates a new OAuthSessionService.
@@ -169,6 +173,7 @@ func NewOAuthSessionService(deps OAuthSessionServiceDeps) OAuthSessionService {
 		refreshTokenRepo: deps.RefreshTokenRepo,
 		authEventService: deps.AuthEventService,
 		sessions:         deps.Sessions,
+		tenants:          deps.Tenants,
 	}
 }
 
@@ -194,12 +199,19 @@ func (s *oauthSessionService) EndSession(ctx context.Context, req OAuthEndSessio
 		// The hint names its client (the ID token's aud). client_id may be
 		// omitted; if given it must be that client (RP-Initiated Logout §2).
 		hintClient := idTokenAudience(claims)
-		if req.ClientID == "" {
-			req.ClientID = hintClient
-		} else if hintClient != "" && req.ClientID != hintClient {
+		if req.ClientID != "" && hintClient != "" && req.ClientID != hintClient {
 			return "", apperror.NewOAuthInvalidRequest("client_id does not match the id_token_hint audience")
 		}
-		if sub, ok := claims["sub"].(string); ok && sub != "" {
+		hintInTenant := s.clientInRequestTenant(ctx, hintClient)
+		if !hintInTenant {
+			// A hint issued for another tenant names that tenant's session only:
+			// on this host it is no hint at all, so nothing is ended and its
+			// client cannot authorise the redirect either (MTN-023).
+			req.ClientID = ""
+		} else if req.ClientID == "" {
+			req.ClientID = hintClient
+		}
+		if sub, ok := claims["sub"].(string); ok && sub != "" && hintInTenant {
 			user, _ := s.userRepo.FindBySubAndClientID(ctx, sub, req.ClientID)
 			if user != nil {
 				userID = &user.UserID
@@ -243,7 +255,7 @@ func (s *oauthSessionService) EndSession(ctx context.Context, req OAuthEndSessio
 	if req.PostLogoutRedirectURI != "" {
 		if _, err := url.ParseRequestURI(req.PostLogoutRedirectURI); err == nil {
 			if err := security.ValidateRedirectURI(req.PostLogoutRedirectURI); err == nil {
-				if s.validateClientPostLogoutRedirect(req.ClientID, req.PostLogoutRedirectURI) {
+				if s.clientInRequestTenant(ctx, req.ClientID) && s.validateClientPostLogoutRedirect(req.ClientID, req.PostLogoutRedirectURI) {
 					postLogoutRedirectURI = appendLogoutState(req.PostLogoutRedirectURI, req.State)
 				}
 			}
@@ -343,6 +355,22 @@ func (s *oauthSessionService) validateClientPostLogoutRedirect(clientID string, 
 		}
 	}
 	return false
+}
+
+// clientInRequestTenant reports whether clientID belongs to the tenant of the
+// request's host. A host that is not bound to a tenant (unrecognised, or no
+// resolver) adds no binding, as in /oauth/authorize; when it is bound, a client
+// that is empty, unknown or another tenant's is outside it (MTN-023).
+func (s *oauthSessionService) clientInRequestTenant(ctx context.Context, clientID string) bool {
+	requestTenantID, bound := resolveRequestTenantID(ctx, s.tenants)
+	if !bound {
+		return true
+	}
+	if clientID == "" || s.clientRepo == nil {
+		return false
+	}
+	client, err := s.clientRepo.FindByIdentifier(ctx, clientID)
+	return err == nil && client != nil && client.TenantID == requestTenantID
 }
 
 // terminateSessions marks the user's browser session(s) revoked, through

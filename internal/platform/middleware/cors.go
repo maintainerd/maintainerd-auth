@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"unicode"
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 )
@@ -117,7 +118,9 @@ func NormalizeOrigin(raw string) string {
 	if scheme != "http" && scheme != "https" {
 		return ""
 	}
-	if u.Hostname() == "" { // "https://:443" has a port but no host
+	// "https://:443" has a port but no host; a host of Unicode spaces ("http://\u00a0")
+	// parses but TrimSpace would empty it on a second pass, and no browser sends one.
+	if u.Hostname() == "" || strings.IndexFunc(u.Host, unicode.IsSpace) >= 0 {
 		return ""
 	}
 	host := strings.ToLower(u.Host)

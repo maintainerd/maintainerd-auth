@@ -143,6 +143,7 @@ func FuzzNormalizeOrigin(f *testing.F) {
 		{"https://[::1]:443", "https://[::1]"},
 		{"ftp://a.example.com", "https://a.example.com"},
 		{"https://a.example.com:", "https://a.example.com"},
+		{"http://\u00a0", "http://a.example.com"}, // nightly fuzz 2026-12-22: whitespace host
 	} {
 		f.Add(p[0], p[1])
 	}

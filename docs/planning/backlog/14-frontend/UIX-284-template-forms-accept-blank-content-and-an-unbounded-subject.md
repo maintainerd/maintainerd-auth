@@ -1,4 +1,4 @@
-# UIX-257: The email and SMS template forms accept whitespace-only content, and the email subject has no maximum
+# UIX-288: The email and SMS template forms accept whitespace-only content, and the email subject has no maximum
 
 | Field | Value |
 |---|---|
@@ -17,13 +17,13 @@
 ## Evidence
 - Case C-TPL-08 (email and SMS): the last body field set to five spaces, Update Template → one PUT is sent and the template is saved with a blank body. The form must show "… is required" and send nothing.
 - Case C-TPL-21: a 256-character subject is sent (PUT answers 400 "Subject must be between 1 and 255 characters"); the form has no maximum to refuse it with.
-- Case C-TPL-23 / PLT-042: the server accepts the same blank subject, so nothing downstream catches it.
+- Case C-TPL-23 / PLT-046: the server accepts the same blank subject, so nothing downstream catches it.
 
 ## Impact / failure scenario
 A blank subject or message is delivered to every user the template is used for (password reset, MFA and login codes). An over-long subject surfaces as a toast after the click instead of on the field.
 
 ## Recommended fix
-Trim before `required` (`yup.string().trim().required(…)`) on every template field, and add `.max(255)` to the email subject (the server limit). Server side: see PLT-042.
+Trim before `required` (`yup.string().trim().required(…)`) on every template field, and add `.max(255)` to the email subject (the server limit). Server side: see PLT-046.
 
 ## Acceptance criteria
 - [ ] A body, message or subject of spaces shows its required message and sends no request.
@@ -32,4 +32,4 @@ Trim before `required` (`yup.string().trim().required(…)`) on every template f
 
 ## Tests to add
 - Console: `EmailTemplateForm.test.tsx` / `SmsTemplateForm.test.tsx` (whitespace-only, 255 and 256 characters).
-- Remove the `knownBug('UIX-253', …)` lines from `web/e2e/tests/console/templates/form.spec.ts`.
+- Remove the `knownBug('UIX-284', …)` lines from `web/e2e/tests/console/templates/form.spec.ts`.

@@ -322,7 +322,7 @@ Received: 200
   227 | 
   228 |     test(`${id(0)} D a value that cannot be stored (2147483648) is refused on ${setting.benign.label}`, async ({ operator }) => {
   229 |       const f = setting.numbers.find((n) => n.key === setting.benign.key)!
-  230 |       if (f.server.max === undefined) knownBug('PLT-048', 'security settings without a maximum accept any number, however large (2147483648 hours of lockout reset, 2147483648 sessions)')
+  230 |       if (f.server.max === undefined) knownBug('PLT-052', 'security settings without a maximum accept any number, however large (2147483648 hours of lockout reset, 2147483648 sessions)')
   231 |       await withSetting(operator, setting, async () => {
 > 232 |         expect((await operator.raw('PUT', setting.api, { [setting.benign.key]: 2 ** 31 })).status()).toBe(400)
       |                                                                                                      ^ Error: expect(received).toBe(expected) // Object.is equality

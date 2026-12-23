@@ -1,4 +1,4 @@
-# PLT-045: Rotating a webhook's signing secret returns no secret, so the new one can never be read
+# PLT-049: Rotating a webhook's signing secret returns no secret, so the new one can never be read
 
 | Field | Value |
 |---|---|
@@ -31,4 +31,4 @@ Return the raw secret from `Update` when `rotateSecret` is true (the way `Create
 
 ## Tests to add
 - Go: service test (rotate returns a 48-character secret that differs from the old one).
-- Remove the `knownBug('PLT-045', …)` lines from `web/e2e/tests/console/webhooks/form.spec.ts`.
+- Remove the `knownBug('PLT-049', …)` lines from `web/e2e/tests/console/webhooks/form.spec.ts`.

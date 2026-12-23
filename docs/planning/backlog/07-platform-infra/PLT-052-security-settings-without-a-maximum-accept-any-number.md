@@ -1,4 +1,4 @@
-# PLT-048: Security settings with no maximum accept any number, however large
+# PLT-052: Security settings with no maximum accept any number, however large
 
 | Field | Value |
 |---|---|
@@ -29,4 +29,4 @@ Give each field a documented maximum (e.g. lockout durations ≤ 525600 minutes,
 
 ## Tests to add
 - Go: validation rows; console schemas.
-- Remove the `knownBug('PLT-048', …)` line from `web/e2e/tests/console/security/settings.spec.ts`.
+- Remove the `knownBug('PLT-052', …)` line from `web/e2e/tests/console/security/settings.spec.ts`.

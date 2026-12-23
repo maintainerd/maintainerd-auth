@@ -1,4 +1,4 @@
-# UIX-260: The IP rule dialog and the webhook event switches send a second request on a double click
+# UIX-291: The IP rule dialog and the webhook event switches send a second request on a double click
 
 | Field | Value |
 |---|---|
@@ -30,4 +30,4 @@ Run the two submit paths through `useSubmitOnce` (or disable the control synchro
 
 ## Tests to add
 - Console: component tests with a double click.
-- Remove the `knownBug('UIX-260', …)` lines from `web/e2e/tests/console/{security,webhooks}/`.
+- Remove the `knownBug('UIX-291', …)` lines from `web/e2e/tests/console/{security,webhooks}/`.

@@ -157,7 +157,7 @@ export const SETTINGS: Setting[] = [
 
 /**
  * Answers every PUT of the setting with a canned 200, so a form that wrongly lets
- * a value through (UIX-263) cannot write it to the shared stack. The browser still
+ * a value through (UIX-294) cannot write it to the shared stack. The browser still
  * sends the request, which is what `expectNoWrite` counts.
  */
 export async function swallowWrites(page: Page, setting: Setting): Promise<void> {
@@ -286,7 +286,7 @@ export function uniqueIp(): string {
 
 /**
  * The rules tab at 50 rows a page. The search box cannot be used to find a rule:
- * it filters on `ip_address`, which the API answers with a 500 (PLT-046), so a
+ * it filters on `ip_address`, which the API answers with a 500 (PLT-050), so a
  * spec finds its rule on the page it is on, as the tenant holds few rules.
  */
 export async function openRules(page: Page, search?: string): Promise<void> {
@@ -295,7 +295,7 @@ export async function openRules(page: Page, search?: string): Promise<void> {
   await expect(page.getByText('Loading')).toHaveCount(0)
 }
 
-/** The rules of the tenant with this address (the API's `ip_address` filter answers 500, PLT-046, so the page is filtered here). */
+/** The rules of the tenant with this address (the API's `ip_address` filter answers 500, PLT-050, so the page is filtered here). */
 export async function rulesWithAddress(operator: Operator, ip: string): Promise<IpRule[]> {
   const res = await operator.api<{ rows: IpRule[] }>('GET', `${IP_API}?page=1&limit=100`)
   return res.rows.filter((r) => r.ip_address === ip || r.ip_address === `${ip}/128` || r.ip_address === `${ip}/32`)

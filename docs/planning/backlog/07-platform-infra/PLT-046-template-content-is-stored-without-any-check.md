@@ -1,4 +1,4 @@
-# PLT-042: Template bodies, SMS messages and IP rule descriptions are stored without a content check (blank, unparsable, unbounded)
+# PLT-046: Template bodies, SMS messages and IP rule descriptions are stored without a content check (blank, unparsable, unbounded)
 
 | Field | Value |
 |---|---|
@@ -32,4 +32,4 @@ On save, parse every HTML/plain/SMS body with the same `html/template` / `text/t
 
 ## Tests to add
 - Go: validation tests per DTO; a template that parses and renders with its documented parameters.
-- Remove the `knownBug('PLT-042', …)` lines from `web/e2e/tests/console/templates/form.spec.ts` and `…/security/ip-rules.spec.ts`.
+- Remove the `knownBug('PLT-046', …)` lines from `web/e2e/tests/console/templates/form.spec.ts` and `…/security/ip-rules.spec.ts`.

@@ -153,7 +153,7 @@ for (const kind of [EMAIL, SMS]) {
 
   test.describe(`${kind.label}: permission denied for a lesser role`, () => {
     test(`${idFor(kind, 20)} H a ${kind.permission}:read-only admin sees the list and details but no Edit or status action; /edit is refused`, async ({ page, operator, readyUser }) => {
-      knownBug('UIX-259', 'menus and headers offer actions the signed-in role cannot perform (templates, webhooks, security rules)')
+      knownBug('UIX-290', 'menus and headers offer actions the signed-in role cannot perform (templates, webhooks, security rules)')
       const reader = await operator.role([`${kind.permission}:read`, 'user:read'], 'qa-tpl-reader')
       const lesser = await readyUser({ roleIds: [reader.id], totp: true })
       const t = await getTemplate(operator, kind, kind.reader)

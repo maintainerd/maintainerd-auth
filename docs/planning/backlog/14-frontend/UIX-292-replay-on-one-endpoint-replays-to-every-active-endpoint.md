@@ -1,4 +1,4 @@
-# UIX-261: Replay on a webhook's Deliveries tab replays the event to every active endpoint of the tenant
+# UIX-292: Replay on a webhook's Deliveries tab replays the event to every active endpoint of the tenant
 
 | Field | Value |
 |---|---|
@@ -32,4 +32,4 @@ Pass the endpoint id: `replayDelivery(webhookId, eventId)` posting `{ event_id, 
 ## Tests to add
 - Console: `WebhookDeliveries.test.tsx` (request body).
 - Go: `handler_replay_test.go` case for a body without an endpoint id, if the server is tightened.
-- Remove the `knownBug('UIX-261', …)` lines from `web/e2e/tests/console/webhooks/actions.spec.ts`.
+- Remove the `knownBug('UIX-292', …)` lines from `web/e2e/tests/console/webhooks/actions.spec.ts`.

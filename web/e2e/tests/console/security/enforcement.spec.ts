@@ -69,7 +69,7 @@ test('C-SEC-172 A dropping the roles claim in the Token settings removes it from
 })
 
 test('C-SEC-173 A every additional claim can be removed: saving an empty list stores an empty list', async ({ operator }) => {
-  knownBug('PLT-047', 'the Token settings cannot be saved with no additional claims: an empty list is dropped by the update and the server answers "config cannot be empty"')
+  knownBug('PLT-051', 'the Token settings cannot be saved with no additional claims: an empty list is dropped by the update and the server answers "config cannot be empty"')
   await withSetting(operator, settingById('token'), async () => {
     await operator.api('PUT', settingById('token').api, { additional_id_token_claims: [], additional_access_token_claims: [] })
     const after = await operator.api<Record<string, unknown>>('GET', settingById('token').api)

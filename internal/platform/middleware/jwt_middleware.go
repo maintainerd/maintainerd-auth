@@ -103,7 +103,7 @@ func JWTAuthMiddleware(next http.Handler) http.Handler {
 			// used at all under its own scheme.
 			if len(parts) == 2 {
 				switch strings.ToLower(parts[0]) {
-				case "bearer", "dpop":
+				case "bearer", schemeDPoP:
 					scheme = strings.ToLower(parts[0])
 					token = parts[1]
 				}
@@ -135,7 +135,7 @@ func JWTAuthMiddleware(next http.Handler) http.Handler {
 		// proof of possession of that key.
 		r, err = enforceDPoPBinding(r, scheme, token, rawClaims)
 		if err != nil {
-			writeInvalidToken(w, r, "dpop", err)
+			writeInvalidToken(w, r, schemeDPoP, err)
 			return
 		}
 
@@ -151,7 +151,7 @@ func JWTAuthMiddleware(next http.Handler) http.Handler {
 // which is an oracle for an attacker and noise for a client (TOK-018).
 func writeInvalidToken(w http.ResponseWriter, r *http.Request, scheme string, cause error) {
 	challenge := "Bearer"
-	if scheme == "dpop" {
+	if scheme == schemeDPoP {
 		challenge = "DPoP"
 	}
 	w.Header().Set("WWW-Authenticate", challenge+` realm="`+config.AppPublicHostname+`", error="invalid_token"`)

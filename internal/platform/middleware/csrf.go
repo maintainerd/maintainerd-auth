@@ -126,5 +126,5 @@ func isBearerAuthenticated(r *http.Request) bool {
 	if len(parts) != 2 || strings.TrimSpace(parts[1]) == "" {
 		return false
 	}
-	return strings.EqualFold(parts[0], "bearer") || strings.EqualFold(parts[0], "dpop")
+	return strings.EqualFold(parts[0], "bearer") || strings.EqualFold(parts[0], schemeDPoP)
 }

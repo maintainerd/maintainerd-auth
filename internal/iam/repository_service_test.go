@@ -178,3 +178,28 @@ func TestServiceRepository_CountByStatus(t *testing.T) {
 		require.Error(t, err)
 	})
 }
+
+func TestServiceRepository_FindNameByID(t *testing.T) {
+	const q = `SELECT "name" FROM "services" WHERE service_id = \$1 AND tenant_id = \$2 AND "services"."deleted_at" IS NULL LIMIT \$3`
+	t.Run("the tenant's live service", func(t *testing.T) {
+		db, mock := newMockGormDB(t)
+		mock.ExpectQuery(q).WithArgs(int64(5), int64(4), 1).WillReturnRows(sqlmock.NewRows([]string{"name"}).AddRow("orders"))
+		name, err := NewServiceRepository(db).FindNameByID(context.Background(), 5, 4)
+		require.NoError(t, err)
+		assert.Equal(t, "orders", name)
+		assert.NoError(t, mock.ExpectationsWereMet())
+	})
+	t.Run("no such service is empty", func(t *testing.T) {
+		db, mock := newMockGormDB(t)
+		mock.ExpectQuery(q).WillReturnRows(sqlmock.NewRows([]string{"name"}))
+		name, err := NewServiceRepository(db).FindNameByID(context.Background(), 5, 4)
+		require.NoError(t, err)
+		assert.Empty(t, name)
+	})
+	t.Run("query error", func(t *testing.T) {
+		db, mock := newMockGormDB(t)
+		mock.ExpectQuery(q).WillReturnError(errors.New("db down"))
+		_, err := NewServiceRepository(db).FindNameByID(context.Background(), 5, 4)
+		require.Error(t, err)
+	})
+}

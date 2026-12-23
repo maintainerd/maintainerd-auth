@@ -86,7 +86,7 @@ func TestBackchannelLogout_RetriesTransientFailures(t *testing.T) {
 		t.Cleanup(srv.Close)
 		return srv, &hits
 	}
-	n := NewBackchannelLogoutNotifier(nil, nil).(*backchannelLogoutNotifier)
+	n := NewBackchannelLogoutNotifier(nil, nil, nil).(*backchannelLogoutNotifier)
 
 	srv, hits := serve(http.StatusServiceUnavailable, http.StatusOK)
 	n.deliverWithRetry(backchannelTarget{Identifier: "rp", BackchannelLogoutURI: srv.URL}, "tok")

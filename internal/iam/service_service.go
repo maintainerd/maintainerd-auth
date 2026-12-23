@@ -72,6 +72,9 @@ type ServiceService interface {
 	CountByStatus(ctx context.Context, tenantID int64, status string) (int64, error)
 	// ServiceInTenant returns nil, nil when tenantID has no live service serviceUUID.
 	ServiceInTenant(ctx context.Context, serviceUUID uuid.UUID, tenantID int64) (*shared.ServiceRef, error)
+	// ServiceNameInTenant returns the name of tenantID's live service serviceID,
+	// or "" when it has none.
+	ServiceNameInTenant(ctx context.Context, serviceID, tenantID int64) (string, error)
 	// ServicePolicyDocuments returns the documents of the service's live policies.
 	ServicePolicyDocuments(ctx context.Context, serviceID int64) ([][]byte, error)
 }

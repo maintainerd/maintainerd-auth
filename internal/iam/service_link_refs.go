@@ -59,3 +59,9 @@ func (s *serviceService) ServiceInTenant(ctx context.Context, serviceUUID uuid.U
 func (s *serviceService) ServicePolicyDocuments(ctx context.Context, serviceID int64) ([][]byte, error) {
 	return s.servicePolicyRepo.FindPolicyDocumentsByServiceID(ctx, serviceID)
 }
+
+// ServiceNameInTenant implements ServiceService; "" means no live service
+// serviceID in tenantID.
+func (s *serviceService) ServiceNameInTenant(ctx context.Context, serviceID, tenantID int64) (string, error) {
+	return s.serviceRepo.FindNameByID(ctx, serviceID, tenantID)
+}

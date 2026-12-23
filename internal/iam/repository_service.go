@@ -40,6 +40,8 @@ type ServiceRepository interface {
 	CountPoliciesByServiceIDs(ctx context.Context, serviceIDs []int64) (map[int64]int64, error)
 	// CountByStatus counts the tenant's live services; status "" counts them all.
 	CountByStatus(ctx context.Context, tenantID int64, status string) (int64, error)
+	// FindNameByID returns the name of the tenant's live service, or "" when it has none.
+	FindNameByID(ctx context.Context, serviceID, tenantID int64) (string, error)
 }
 
 type serviceRepository struct {
@@ -205,4 +207,14 @@ func (r *serviceRepository) CountPoliciesByServiceID(ctx context.Context, servic
 
 func (r *serviceRepository) CountByStatus(ctx context.Context, tenantID int64, status string) (int64, error) {
 	return database.CountByStatus(r.Conn(ctx).Model(&Service{}).Scopes(database.TenantScope(tenantID)), "status", status)
+}
+
+func (r *serviceRepository) FindNameByID(ctx context.Context, serviceID, tenantID int64) (string, error) {
+	var names []string
+	err := r.Conn(ctx).Model(&Service{}).Where("service_id = ?", serviceID).Scopes(database.TenantScope(tenantID)).
+		Limit(1).Pluck("name", &names).Error
+	if err != nil || len(names) == 0 {
+		return "", err
+	}
+	return names[0], nil
 }

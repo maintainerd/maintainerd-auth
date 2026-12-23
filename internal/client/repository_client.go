@@ -60,6 +60,9 @@ type ClientRepository interface {
 	FindByIdentifier(ctx context.Context, identifier string) (*Client, error)
 	ExistsByIdentifier(ctx context.Context, identifier string) (bool, error)
 	FindAllByTenantID(ctx context.Context, tenantID int64) ([]Client, error)
+	// FindByIDsAndTenantID returns the tenant's live clients among ids, with no
+	// relations; an id that does not resolve is absent.
+	FindByIDsAndTenantID(ctx context.Context, ids []int64, tenantID int64) ([]Client, error)
 	FindSystem(ctx context.Context) (*Client, error)
 	FindSystemByTenantIdentifier(ctx context.Context, tenantIdentifier string) (*Client, error)
 	FindSystemByTenantIdentifierAndName(ctx context.Context, tenantIdentifier, name string) (*Client, error)
@@ -183,6 +186,15 @@ func (r *clientRepository) FindByClientID(ctx context.Context, clientID string, 
 		return nil, err
 	}
 	return &client, nil
+}
+
+func (r *clientRepository) FindByIDsAndTenantID(ctx context.Context, ids []int64, tenantID int64) ([]Client, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	var clients []Client
+	err := r.Conn(ctx).Where("client_id IN ?", ids).Scopes(database.TenantScope(tenantID)).Find(&clients).Error
+	return clients, err
 }
 
 func (r *clientRepository) FindAllByTenantID(ctx context.Context, tenantID int64) ([]Client, error) {

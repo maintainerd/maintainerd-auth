@@ -39,7 +39,7 @@ func TestIsDeliverableLogoutURI(t *testing.T) {
 // proxy), and it follows no redirect, so an https logout URI that resolves to
 // the metadata service is refused at dial time.
 func TestBackchannelLogoutNotifier_DialsThroughTheGuard(t *testing.T) {
-	n := NewBackchannelLogoutNotifier(nil, nil).(*backchannelLogoutNotifier)
+	n := NewBackchannelLogoutNotifier(nil, nil, nil).(*backchannelLogoutNotifier)
 	tr, ok := n.client.Transport.(*http.Transport)
 	require.True(t, ok)
 	assert.Nil(t, tr.Proxy, "an environment proxy would be dialled instead of the validated address")

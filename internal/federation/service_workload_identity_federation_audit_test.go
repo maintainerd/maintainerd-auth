@@ -4,15 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"testing"
 
-	sqlmock "github.com/DATA-DOG/go-sqlmock"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"gorm.io/driver/postgres"
-	"gorm.io/gorm"
-	"gorm.io/gorm/logger"
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/authctx"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
@@ -41,17 +38,9 @@ func (r *auditWIFRepo) UpdateByUUID(_ context.Context, _ any, data any) (*Worklo
 
 func (r *auditWIFRepo) DeleteByUUID(context.Context, any) error { return r.deleteErr }
 
-// clientsDB answers the client lookup behind the result's client UUID.
-func clientsDB(t *testing.T, clientUUID uuid.UUID) *gorm.DB {
-	t.Helper()
-	sqlDB, mock, err := sqlmock.New()
-	require.NoError(t, err)
-	t.Cleanup(func() { _ = sqlDB.Close() })
-	db, err := gorm.Open(postgres.New(postgres.Config{Conn: sqlDB}), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
-	require.NoError(t, err)
-	mock.ExpectQuery(`SELECT .* FROM "clients"`).WillReturnRows(
-		sqlmock.NewRows([]string{"client_id", "client_uuid", "tenant_id", "status"}).AddRow(9, clientUUID, 4, "active"))
-	return db
+// clientsFor answers the client lookup behind the result's client UUID.
+func clientsFor(clientUUID uuid.UUID) *fakeClients {
+	return &fakeClients{byID: map[int64]*shared.WorkloadClientRef{9: {ClientID: 9, ClientUUID: clientUUID, TenantID: 4, Status: "active"}}}
 }
 
 // ARC-002: the service, not the handler, records the management audit row, so
@@ -66,7 +55,7 @@ func TestWorkloadFederation_ServiceRecordsAudit(t *testing.T) {
 
 	t.Run("update records before and after", func(t *testing.T) {
 		rec, audit := testRecorder(t)
-		svc := newTestWIFService(t, WorkloadIdentityFederationDeps{DB: clientsDB(t, clientUUID), Repo: &auditWIFRepo{fed: fed}, Audiences: allowAudience{}, Audit: rec})
+		svc := newTestWIFService(t, WorkloadIdentityFederationDeps{Clients: clientsFor(clientUUID), Repo: &auditWIFRepo{fed: fed}, Audiences: allowAudience{}, Audit: rec})
 		_, err := svc.Update(ctx, 4, fedUUID, WorkloadIdentityFederationUpdateInput{Name: "ci-renamed", IssuerURL: fed.IssuerURL, Audience: fed.Audience})
 		require.NoError(t, err)
 
@@ -87,7 +76,7 @@ func TestWorkloadFederation_ServiceRecordsAudit(t *testing.T) {
 
 	t.Run("delete records the removed federation", func(t *testing.T) {
 		rec, audit := testRecorder(t)
-		svc := newTestWIFService(t, WorkloadIdentityFederationDeps{DB: clientsDB(t, clientUUID), Repo: &auditWIFRepo{fed: fed}, Audiences: allowAudience{}, Audit: rec})
+		svc := newTestWIFService(t, WorkloadIdentityFederationDeps{Clients: clientsFor(clientUUID), Repo: &auditWIFRepo{fed: fed}, Audiences: allowAudience{}, Audit: rec})
 		_, err := svc.Delete(ctx, 4, fedUUID)
 		require.NoError(t, err)
 

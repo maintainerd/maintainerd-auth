@@ -8,9 +8,11 @@ import (
 	"encoding/pem"
 	"testing"
 
+	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"github.com/stretchr/testify/require"
 )
 
@@ -70,4 +72,54 @@ func newTestWIFService(t *testing.T, d WorkloadIdentityFederationDeps) WorkloadI
 	svc, err := NewWorkloadIdentityFederationService(d)
 	require.NoError(t, err)
 	return svc
+}
+
+// fakeClients is the client domain: live clients by internal id, with the
+// tenant rule the owner applies to a by-UUID read.
+type fakeClients struct {
+	byID  map[int64]*shared.WorkloadClientRef
+	err   error
+	reads int
+}
+
+func (f *fakeClients) WorkloadClientByID(_ context.Context, id int64) (*shared.WorkloadClientRef, error) {
+	f.reads++
+	return f.byID[id], f.err
+}
+
+func (f *fakeClients) WorkloadClientByUUID(_ context.Context, tenantID int64, u uuid.UUID) (*shared.WorkloadClientRef, error) {
+	f.reads++
+	if f.err != nil {
+		return nil, f.err
+	}
+	for _, c := range f.byID {
+		if c.ClientUUID == u && c.TenantID == tenantID {
+			return c, nil
+		}
+	}
+	return nil, nil
+}
+
+func (f *fakeClients) ClientUUIDs(_ context.Context, tenantID int64, ids []int64) (map[int64]uuid.UUID, error) {
+	f.reads++
+	if f.err != nil {
+		return nil, f.err
+	}
+	out := map[int64]uuid.UUID{}
+	for _, id := range ids {
+		if c := f.byID[id]; c != nil && c.TenantID == tenantID {
+			out[id] = c.ClientUUID
+		}
+	}
+	return out, nil
+}
+
+// fakeServiceNames is the iam service reader: names by (tenant, service id).
+type fakeServiceNames struct {
+	names map[[2]int64]string
+	err   error
+}
+
+func (f fakeServiceNames) ServiceNameInTenant(_ context.Context, serviceID, tenantID int64) (string, error) {
+	return f.names[[2]int64{tenantID, serviceID}], f.err
 }

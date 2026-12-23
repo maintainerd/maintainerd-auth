@@ -111,6 +111,9 @@ type mockServiceRepo struct {
 	createOrUpdateFn        func(*Service) (*Service, error)
 }
 
+func (m *mockServiceRepo) FindNameByID(context.Context, int64, int64) (string, error) {
+	return "", nil
+}
 func (m *mockServiceRepo) FindByName(_ context.Context, _ string) (*Service, error) { return nil, nil }
 func (m *mockServiceRepo) FindByNameAndTenantID(_ context.Context, name string, tenantID int64) (*Service, error) {
 	if m.findByNameAndTenantIDFn != nil {
@@ -549,6 +552,9 @@ func (m *mockClientRepo) FindByClientID(_ context.Context, clientID string, tena
 	if m.findByClientIDFn != nil {
 		return m.findByClientIDFn(clientID, tenantID)
 	}
+	return nil, nil
+}
+func (m *mockClientRepo) FindByIDsAndTenantID(context.Context, []int64, int64) ([]Client, error) {
 	return nil, nil
 }
 func (m *mockClientRepo) FindAllByTenantID(_ context.Context, tenantID int64) ([]Client, error) {

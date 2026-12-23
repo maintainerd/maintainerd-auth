@@ -6,22 +6,19 @@ import (
 	"crypto/rsa"
 	"encoding/base64"
 	"encoding/json"
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"math/big"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 	"time"
 
-	sqlmock "github.com/DATA-DOG/go-sqlmock"
 	oidclib "github.com/coreos/go-oidc/v3/oidc"
 	jwtlib "github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"gorm.io/driver/postgres"
-	"gorm.io/gorm"
-	"gorm.io/gorm/logger"
 )
 
 // fakeWIFRepo serves FindActiveByIssuer; any other repository call panics.
@@ -94,15 +91,11 @@ func TestExchangeWorkloadToken_ClientTenantMustMatchFederation(t *testing.T) {
 	selfAudience := ""
 	exchange := func(t *testing.T, clientTenant int64) (*WorkloadExchangeResult, string) {
 		t.Helper()
-		sqlDB, mock, err := sqlmock.New()
-		require.NoError(t, err)
-		db, err := gorm.Open(postgres.New(postgres.Config{Conn: sqlDB}), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
-		require.NoError(t, err)
-		mock.ExpectQuery(`SELECT .* FROM "clients"`).WillReturnRows(
-			sqlmock.NewRows([]string{"client_id", "client_uuid", "tenant_id", "name", "identifier", "status"}).
-				AddRow(11, uuid.New(), clientTenant, "ci", "ci-client", "active"))
+		clients := &fakeClients{byID: map[int64]*shared.WorkloadClientRef{
+			11: {ClientID: 11, ClientUUID: uuid.New(), TenantID: clientTenant, Identifier: "ci-client", Status: "active"},
+		}}
 
-		svc := newTestWIFService(t, WorkloadIdentityFederationDeps{DB: db, Repo: fakeWIFRepo{feds: []WorkloadIdentityFederation{fed}}, Audiences: audiences, Minter: minter})
+		svc := newTestWIFService(t, WorkloadIdentityFederationDeps{Clients: clients, Repo: fakeWIFRepo{feds: []WorkloadIdentityFederation{fed}}, Audiences: audiences, Minter: minter})
 		res, oerr := svc.ExchangeWorkloadToken(ctx, WorkloadExchangeInput{SubjectToken: subjectToken, Audience: selfAudience})
 		if oerr != nil {
 			return res, oerr.Code + ": " + oerr.Description
@@ -220,18 +213,13 @@ func TestExchangeWorkloadToken_ClientIDSelectsTheTenant(t *testing.T) {
 		{WorkloadIdentityFederationID: 2, WorkloadIdentityFederationUUID: uuid.New(), TenantID: 2, ClientID: 22,
 			IssuerURL: issuer, Audience: "https://auth.example.com", SubjectClaim: "sub", SubjectPattern: "repo:victim-org/*"},
 	}
-	exchange := func(t *testing.T, clientID string, queries int) (*WorkloadExchangeResult, string) {
+	exchange := func(t *testing.T, clientID string) (*WorkloadExchangeResult, string) {
 		t.Helper()
-		sqlDB, mock, err := sqlmock.New()
-		require.NoError(t, err)
-		db, err := gorm.Open(postgres.New(postgres.Config{Conn: sqlDB}), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
-		require.NoError(t, err)
-		for i := 0; i < queries; i++ {
-			mock.ExpectQuery(`SELECT .* FROM "clients"`).WillReturnRows(
-				sqlmock.NewRows([]string{"client_id", "client_uuid", "tenant_id", "name", "identifier", "status"}).
-					AddRow(11, uuid.New(), 1, "ci", "victim-ci", "active"))
-		}
-		svc := newTestWIFService(t, WorkloadIdentityFederationDeps{DB: db, Repo: fakeWIFRepo{feds: feds}, Audiences: allowAudience{}, Minter: minter})
+		clients := &fakeClients{byID: map[int64]*shared.WorkloadClientRef{
+			11: {ClientID: 11, ClientUUID: uuid.New(), TenantID: 1, Identifier: "victim-ci", Status: "active"},
+			22: {ClientID: 22, ClientUUID: uuid.New(), TenantID: 2, Identifier: "other-ci", Status: "active"},
+		}}
+		svc := newTestWIFService(t, WorkloadIdentityFederationDeps{Clients: clients, Repo: fakeWIFRepo{feds: feds}, Audiences: allowAudience{}, Minter: minter})
 		res, oerr := svc.ExchangeWorkloadToken(ctx, WorkloadExchangeInput{ClientID: clientID, SubjectToken: subjectToken})
 		if oerr != nil {
 			return res, oerr.Description
@@ -240,13 +228,13 @@ func TestExchangeWorkloadToken_ClientIDSelectsTheTenant(t *testing.T) {
 	}
 
 	t.Run("no client_id: ambiguous across tenants, refused", func(t *testing.T) {
-		res, desc := exchange(t, "", 0)
+		res, desc := exchange(t, "")
 		assert.Nil(t, res)
 		assert.Contains(t, desc, "more than one tenant")
 	})
 
 	t.Run("client_id names tenant 1: the other tenant's rule is ignored", func(t *testing.T) {
-		res, desc := exchange(t, "victim-ci", 2)
+		res, desc := exchange(t, "victim-ci")
 		require.Empty(t, desc)
 		require.NotNil(t, res)
 		assert.Equal(t, "minted-token", res.AccessToken)

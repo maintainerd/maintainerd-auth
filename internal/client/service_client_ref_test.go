@@ -6,6 +6,8 @@ import (
 	"testing"
 
 	sqlmock "github.com/DATA-DOG/go-sqlmock"
+	"github.com/google/uuid"
+	"github.com/lib/pq"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -133,4 +135,108 @@ func TestClientRepository_FindActiveSystemByTenantIDAndName(t *testing.T) {
 		_, err := NewClientRepository(db).FindActiveSystemByTenantIDAndName(context.Background(), 7, "auth-identity")
 		require.Error(t, err)
 	})
+}
+
+// The federation and the back-channel logout read clients through these.
+func TestClientService_WorkloadClientByID(t *testing.T) {
+	ident, sid, ttl := "ci-client", int64(5), 600
+	cu := uuid.New()
+	t.Run("maps the columns the exchange needs", func(t *testing.T) {
+		svc := newRefClientService(&mockClientRepo{findByIDFn: func(id any) (*Client, error) {
+			assert.Equal(t, int64(9), id)
+			return &Client{ClientID: 9, ClientUUID: cu, TenantID: 7, Identifier: &ident, Status: shared.StatusActive,
+				AccessTokenTTL: &ttl, AllowedScopes: pq.StringArray{"deploy"}, ServiceID: &sid}, nil
+		}}, &mockClientURIRepo{})
+		ref, err := svc.WorkloadClientByID(context.Background(), 9)
+		require.NoError(t, err)
+		assert.Equal(t, &shared.WorkloadClientRef{ClientID: 9, ClientUUID: cu, TenantID: 7, Identifier: ident,
+			Status: shared.StatusActive, AccessTokenTTL: &ttl, AllowedScopes: []string{"deploy"}, ServiceID: &sid}, ref)
+	})
+	t.Run("a client with no identifier has an empty one", func(t *testing.T) {
+		svc := newRefClientService(&mockClientRepo{findByIDFn: func(any) (*Client, error) { return &Client{ClientID: 9}, nil }}, &mockClientURIRepo{})
+		ref, err := svc.WorkloadClientByID(context.Background(), 9)
+		require.NoError(t, err)
+		assert.Empty(t, ref.Identifier)
+	})
+	t.Run("miss and error", func(t *testing.T) {
+		ref, err := newRefClientService(&mockClientRepo{}, &mockClientURIRepo{}).WorkloadClientByID(context.Background(), 9)
+		require.NoError(t, err)
+		assert.Nil(t, ref)
+		svc := newRefClientService(&mockClientRepo{findByIDFn: func(any) (*Client, error) { return nil, assert.AnError }}, &mockClientURIRepo{})
+		_, err = svc.WorkloadClientByID(context.Background(), 9)
+		require.ErrorIs(t, err, assert.AnError)
+	})
+}
+
+func TestClientService_WorkloadClientByUUID(t *testing.T) {
+	cu := uuid.New()
+	repo := func(c *Client, err error) ClientService {
+		return newRefClientService(&mockClientRepo{findByUUIDFn: func(id any, _ ...string) (*Client, error) {
+			assert.Equal(t, cu, id)
+			return c, err
+		}}, &mockClientURIRepo{})
+	}
+	t.Run("own tenant", func(t *testing.T) {
+		ref, err := repo(&Client{ClientID: 9, ClientUUID: cu, TenantID: 7}, nil).WorkloadClientByUUID(context.Background(), 7, cu)
+		require.NoError(t, err)
+		require.NotNil(t, ref)
+		assert.Equal(t, int64(9), ref.ClientID)
+	})
+	t.Run("another tenant's client answers like a miss", func(t *testing.T) {
+		ref, err := repo(&Client{ClientID: 9, TenantID: 8}, nil).WorkloadClientByUUID(context.Background(), 7, cu)
+		require.NoError(t, err)
+		assert.Nil(t, ref)
+	})
+	t.Run("miss and error", func(t *testing.T) {
+		ref, err := repo(nil, nil).WorkloadClientByUUID(context.Background(), 7, cu)
+		require.NoError(t, err)
+		assert.Nil(t, ref)
+		_, err = repo(nil, assert.AnError).WorkloadClientByUUID(context.Background(), 7, cu)
+		require.ErrorIs(t, err, assert.AnError)
+	})
+}
+
+func TestClientService_ClientUUIDs(t *testing.T) {
+	a, b := uuid.New(), uuid.New()
+	t.Run("maps ids to public uuids in the tenant", func(t *testing.T) {
+		svc := newRefClientService(&mockClientRepo{findByIDsAndTenantIDFn: func(ids []int64, tenantID int64) ([]Client, error) {
+			assert.Equal(t, []int64{1, 2, 3}, ids)
+			assert.Equal(t, int64(7), tenantID)
+			return []Client{{ClientID: 1, ClientUUID: a}, {ClientID: 2, ClientUUID: b}}, nil
+		}}, &mockClientURIRepo{})
+		got, err := svc.ClientUUIDs(context.Background(), 7, []int64{1, 2, 3})
+		require.NoError(t, err)
+		assert.Equal(t, map[int64]uuid.UUID{1: a, 2: b}, got, "3 does not resolve and is absent")
+	})
+	t.Run("read error", func(t *testing.T) {
+		svc := newRefClientService(&mockClientRepo{findByIDsAndTenantIDFn: func([]int64, int64) ([]Client, error) { return nil, assert.AnError }}, &mockClientURIRepo{})
+		_, err := svc.ClientUUIDs(context.Background(), 7, []int64{1})
+		require.ErrorIs(t, err, assert.AnError)
+	})
+}
+
+// OIDC Back-Channel Logout: only a live, active client with a registered URI
+// can be told a session ended.
+func TestClientService_BackchannelLogoutTargets(t *testing.T) {
+	str := func(s string) *string { return &s }
+	clients := map[int64]*Client{
+		1: {ClientID: 1, Identifier: str("rp-a"), Status: shared.StatusActive, BackchannelLogoutURI: str("https://a.example/logout")},
+		2: {ClientID: 2, Identifier: str("rp-inactive"), Status: shared.StatusInactive, BackchannelLogoutURI: str("https://b.example/logout")},
+		3: {ClientID: 3, Identifier: str("rp-nouri"), Status: shared.StatusActive},
+		4: {ClientID: 4, Identifier: str("rp-emptyuri"), Status: shared.StatusActive, BackchannelLogoutURI: str("")},
+		6: {ClientID: 6, Status: shared.StatusActive, BackchannelLogoutURI: str("https://f.example/logout")},
+		// 5 is soft-deleted: the owner's read answers nil.
+	}
+	svc := newRefClientService(&mockClientRepo{findByIDFn: func(id any) (*Client, error) { return clients[id.(int64)], nil }}, &mockClientURIRepo{})
+
+	got, err := svc.BackchannelLogoutTargets(context.Background(), []int64{1, 2, 3, 4, 5, 6})
+	require.NoError(t, err)
+	assert.Equal(t, []shared.ClientLogoutTarget{
+		{ClientID: 1, Identifier: "rp-a", LogoutURI: "https://a.example/logout"},
+		{ClientID: 6, LogoutURI: "https://f.example/logout"},
+	}, got)
+
+	failing := newRefClientService(&mockClientRepo{findByIDFn: func(any) (*Client, error) { return nil, assert.AnError }}, &mockClientURIRepo{})
+	_, err = failing.BackchannelLogoutTargets(context.Background(), []int64{1})
+	require.ErrorIs(t, err, assert.AnError)
 }

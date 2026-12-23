@@ -3,16 +3,13 @@ package federation
 import (
 	"context"
 	"errors"
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"testing"
 
-	sqlmock "github.com/DATA-DOG/go-sqlmock"
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"gorm.io/driver/postgres"
-	"gorm.io/gorm"
-	"gorm.io/gorm/logger"
 )
 
 // stubAudienceVerifier allows exactly one (tenant, client, target) triple.
@@ -36,18 +33,14 @@ func (s *stubAudienceVerifier) VerifyClientAudience(_ context.Context, tenantID,
 // a platform API.
 func TestWorkloadFederation_IssuedAudienceMustBeALinkedAPI(t *testing.T) {
 	t.Run("create refuses an audience that is not a linked API", func(t *testing.T) {
-		sqlDB, mock, err := sqlmock.New()
-		require.NoError(t, err)
-		db, err := gorm.Open(postgres.New(postgres.Config{Conn: sqlDB}), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
-		require.NoError(t, err)
-		mock.ExpectQuery(`SELECT .* FROM "clients"`).WillReturnRows(
-			sqlmock.NewRows([]string{"client_id", "client_uuid", "tenant_id", "status"}).AddRow(9, uuid.New(), 4, "active"))
+		clientUUID := uuid.New()
+		clients := &fakeClients{byID: map[int64]*shared.WorkloadClientRef{9: {ClientID: 9, ClientUUID: clientUUID, TenantID: 4, Status: "active"}}}
 
 		verifier := &stubAudienceVerifier{tenantID: 4, clientID: 9, target: "orders-api"}
 		rec, audit := testRecorder(t)
-		svc := &workloadIdentityFederationService{db: db, audiences: verifier, audit: rec}
-		_, err = svc.Create(context.Background(), 4, WorkloadIdentityFederationCreateInput{
-			ClientUUID: uuid.New(),
+		svc := &workloadIdentityFederationService{clients: clients, audiences: verifier, audit: rec}
+		_, err := svc.Create(context.Background(), 4, WorkloadIdentityFederationCreateInput{
+			ClientUUID: clientUUID,
 			IssuerURL:  "https://token.actions.githubusercontent.com",
 			Audience:   "other-tenant-api",
 		})

@@ -4,6 +4,8 @@ import (
 	"context"
 	"testing"
 	"time"
+
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
 )
 
 type fixedLifetime int
@@ -15,7 +17,7 @@ func (f fixedLifetime) AccessTokenTTLSeconds(context.Context, int64, *int) int {
 func TestWorkloadTokenTTL(t *testing.T) {
 	now := time.Now()
 	day := 86400
-	longClient := &Client{AccessTokenTTL: &day}
+	longClient := &shared.WorkloadClientRef{AccessTokenTTL: &day}
 	farExpiry := now.Add(24 * time.Hour)
 
 	t.Run("tenant policy bounds a long client TTL", func(t *testing.T) {

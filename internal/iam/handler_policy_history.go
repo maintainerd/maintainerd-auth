@@ -30,6 +30,7 @@ type PolicyHistoryResponseDTO struct {
 	Name          string `json:"name"`
 	Description   string `json:"description,omitempty"`
 	PolicyVersion string `json:"policy_version"`
+	ChangeReason  string `json:"change_reason,omitempty"`
 	SnapshotAt    string `json:"snapshot_at"`
 }
 
@@ -85,6 +86,7 @@ func (h *PolicyHistoryHandler) ListHistory(w http.ResponseWriter, r *http.Reques
 			Name:          e.Name,
 			Description:   stringPtrOrEmpty(e.Description),
 			PolicyVersion: e.PolicyVersion,
+			ChangeReason:  stringPtrOrEmpty(e.ChangeReason),
 			SnapshotAt:    e.SnapshotAt.Format("2006-01-02T15:04:05Z07:00"),
 		}
 	}

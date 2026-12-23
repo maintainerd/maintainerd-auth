@@ -213,3 +213,28 @@ func TestPolicyHistoryHandler_GetVersion_RendersOptionalFields(t *testing.T) {
 		assert.Equal(t, map[string]any{}, data["document"])
 	})
 }
+
+// UIX-240: the list rows carry the change reason the edit form collected (the
+// DTO used to drop it, so the History tab could never show it).
+func TestPolicyHistoryHandler_ListHistory_CarriesTheChangeReason(t *testing.T) {
+	withReason, without := policyHistoryEntry(), policyHistoryEntry()
+	withReason.ChangeReason = strPtr("moved to role reads")
+	svc := &mockPolicyService{getHistoryFn: func(uuid.UUID, int64, int, int) (*PolicyHistoryListResult, error) {
+		return &PolicyHistoryListResult{Data: []PolicyHistoryEntryResult{*withReason, *without}, Total: 2, Page: 1, Limit: 20, TotalPages: 1}, nil
+	}}
+	id := uuid.New()
+	r := withChiParam(withTenant(httptest.NewRequest(http.MethodGet, "/policies/"+id.String()+"/history", nil)), "policy_uuid", id.String())
+	w := httptest.NewRecorder()
+	NewPolicyHistoryHandler(svc).ListHistory(w, r)
+	require.Equal(t, http.StatusOK, w.Code)
+
+	var body struct {
+		Data struct {
+			Rows []map[string]any `json:"rows"`
+		} `json:"data"`
+	}
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
+	require.Len(t, body.Data.Rows, 2)
+	assert.Equal(t, "moved to role reads", body.Data.Rows[0]["change_reason"])
+	assert.NotContains(t, body.Data.Rows[1], "change_reason", "a row with no reason omits the key")
+}

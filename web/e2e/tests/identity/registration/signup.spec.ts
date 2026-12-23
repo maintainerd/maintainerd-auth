@@ -147,9 +147,12 @@ test.describe('sign-up form', () => {
       await expect(form.error('Password')).toHaveText(/at least|not exceed/)
     }
     for (const length of [policy.min_length, policy.max_length]) {
-      await form.fill({ email: 'limit@e2e.test', password: strong(length), confirm: strong(length), terms: true })
-      // Accepted by the form: the request leaves the browser (what the server then says is AUN-023's).
-      await expectExactlyOneWrite(page, REGISTER, () => form.submit.click(), () => expect(form.submit).toBeEnabled())
+      // Accepted by the form and the server: the account is created and the page
+      // moves on to verification, so each accepted length gets a fresh form and email.
+      await form.open(tenant.origin)
+      await form.fill({ email: `${uniqueName('qa-limit')}@e2e.test`, password: strong(length), confirm: strong(length), terms: true })
+      const res = await expectExactlyOneWrite(page, REGISTER, () => form.submit.click(), () => expect(form.heading).toBeHidden())
+      expect(res.ok(), `status ${res.status()}`).toBe(true)
     }
   })
 

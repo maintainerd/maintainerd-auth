@@ -35,6 +35,9 @@ func (s *oauthSessionService) FrontchannelLogoutURIs(ctx context.Context, req OA
 	if err != nil || claims["token_type"] != jwt.TokenTypeID {
 		return nil
 	}
+	if !s.clientInRequestTenant(ctx, idTokenAudience(claims)) {
+		return nil // another tenant's hint ends nothing here (MTN-023)
+	}
 	sid, _ := claims["sid"].(string)
 	sessionUUID, err := uuid.Parse(sid)
 	if err != nil {

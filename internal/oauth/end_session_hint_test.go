@@ -8,9 +8,12 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 )
 
 // OAU-007: an access token is not an id_token_hint, so presenting one must not
@@ -110,4 +113,83 @@ func TestOAuthSessionService_EndSession_RevokesOnlyTheHintedSession(t *testing.T
 	_, oerr := svc.EndSession(ctx, OAuthEndSessionRequestDTO{IDTokenHint: idToken})
 	require.Nil(t, oerr)
 	assert.Equal(t, []uuid.UUID{sid}, tokens.revokedSessions)
+}
+
+// fixedTenantResolver resolves every slug to one tenant and the system tenant
+// to another.
+type fixedTenantResolver struct{ tenant, system int64 }
+
+func (f fixedTenantResolver) ResolveTenantIDByName(context.Context, string) (int64, bool, error) {
+	return f.tenant, false, nil
+}
+func (f fixedTenantResolver) ResolveSystemTenantID(context.Context) (int64, error) {
+	return f.system, nil
+}
+
+// MTN-023: an ID token issued for another tenant's client is no hint on this
+// tenant's host: no session is ended, no refresh token revoked, and the other
+// client's logout URI is not the redirect.
+func TestOAuthSessionService_EndSession_HintFromAnotherTenantIsNoHint(t *testing.T) {
+	initTestJWTKeysService(t)
+	const hostTenant, otherTenant = int64(2), int64(1)
+	idToken, err := jwt.GenerateIDTokenWithContext(context.Background(), "user-sub", "https://auth.example.com", "a-client", "default-provider", &jwt.UserProfile{}, "", &jwt.IDTokenParams{SessionID: uuid.NewString()})
+	require.NoError(t, err)
+
+	run := func(clientTenant int64, host middleware.RequestTenant, req OAuthEndSessionRequestDTO) (*recordingSessionEnder, *mockOAuthRefreshTokenRepo, *mockAuthEventService, string, *apperror.OAuthError) {
+		ender := &recordingSessionEnder{}
+		tokens := &mockOAuthRefreshTokenRepo{}
+		events := &mockAuthEventService{}
+		svc := &oauthSessionService{
+			clientRepo: &mockClientRepo{findByIdentifierFn: func(string) (*Client, error) {
+				return &Client{TenantID: clientTenant}, nil
+			}},
+			userRepo:         &mockUserRepo{findBySubAndClientIDFn: func(string, string) (*User, error) { return &User{UserID: 42}, nil }},
+			refreshTokenRepo: tokens, authEventService: events, sessions: ender,
+			replay:  newLogoutTokenReplay(nil),
+			tenants: fixedTenantResolver{tenant: hostTenant, system: 9},
+		}
+		ctx := middleware.WithRequestTenant(context.Background(), host)
+		req.IDTokenHint = idToken
+		redirect, oerr := svc.EndSession(ctx, req)
+		return ender, tokens, events, redirect, oerr
+	}
+	tenantHost := middleware.RequestTenant{Surface: "identity", Slug: "b", OK: true}
+
+	ender, tokens, _, redirect, oerr := run(otherTenant, tenantHost, OAuthEndSessionRequestDTO{PostLogoutRedirectURI: "https://rp.example.com/out"})
+	require.Nil(t, oerr)
+	assert.Zero(t, ender.calls, "another tenant's session must not be ended")
+	assert.Empty(t, tokens.revokedSessions)
+	assert.Empty(t, redirect, "another tenant's logout URI must not be the redirect")
+
+	// An explicit client_id equal to the hint's audience gets the same answer.
+	ender, _, _, _, oerr = run(otherTenant, tenantHost, OAuthEndSessionRequestDTO{ClientID: "a-client"})
+	require.Nil(t, oerr)
+	assert.Zero(t, ender.calls)
+
+	// The system host binds to the system tenant, not to any tenant.
+	ender, _, _, _, oerr = run(otherTenant, middleware.RequestTenant{Surface: "identity", IsSystem: true, OK: true}, OAuthEndSessionRequestDTO{})
+	require.Nil(t, oerr)
+	assert.Zero(t, ender.calls)
+
+	// The same hint on its own tenant's host still ends the session.
+	ender, _, _, _, oerr = run(hostTenant, tenantHost, OAuthEndSessionRequestDTO{})
+	require.Nil(t, oerr)
+	assert.Equal(t, 1, ender.calls)
+}
+
+// MTN-023: the front-channel participants are not listed for another tenant's
+// hint either (they are collected before the session ends).
+func TestOAuthSessionService_FrontchannelLogoutURIs_OtherTenantHint(t *testing.T) {
+	initTestJWTKeysService(t)
+	idToken, err := jwt.GenerateIDTokenWithContext(context.Background(), "user-sub", "https://auth.example.com", "a-client", "default-provider", &jwt.UserProfile{}, "", &jwt.IDTokenParams{SessionID: uuid.NewString()})
+	require.NoError(t, err)
+	svc := &oauthSessionService{
+		db: &gorm.DB{}, // never reached: the tenant check refuses first
+		clientRepo: &mockClientRepo{findByIdentifierFn: func(string) (*Client, error) {
+			return &Client{TenantID: 1}, nil
+		}},
+		tenants: fixedTenantResolver{tenant: 2, system: 9},
+	}
+	ctx := middleware.WithRequestTenant(context.Background(), middleware.RequestTenant{Surface: "identity", Slug: "b", OK: true})
+	assert.Nil(t, svc.FrontchannelLogoutURIs(ctx, OAuthEndSessionRequestDTO{IDTokenHint: idToken}))
 }

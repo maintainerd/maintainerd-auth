@@ -786,6 +786,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 			// across replicas, held in the store access-token revocation uses.
 			ReplayStore: appCache,
 			Sessions:    sessionRecords,
+			Tenants:     tenantResolver,
 		}),
 		oauthCIBAService:             oauth.NewOAuthCIBAService(db, clk, oauthClientRepo, clientSvc, r.oauthCIBARequestRepo, oauthUserRepo, oauthUserIdentityRepo, r.oauthRefreshTokenRepo, authEventSvc, tokenMinter, assertionReplay, mailer, r.securitySettingRepo),
 		oauthRegisterService:         oauth.NewOAuthRegisterService(db, oauthClientRepo, oauthClientURIRepo, oauthTenantRepo, authEventSvc),

@@ -83,7 +83,7 @@ test.describe('audit log list', () => {
   })
 
   test('C-AUD-29 Clear search & filters also clears them from the URL: a reload shows the unfiltered list', async ({ page, operator }) => {
-    knownBug('UIX-251', 'clearing the filters of a listing leaves them in the URL, so a reload or a shared link applies them again')
+    knownBug('UIX-259', 'clearing the filters of a listing leaves them in the URL, so a reload or a shared link applies them again')
     await seedAuditPadding(operator, 1)
     await openAudit(page, 'resource_type=role&outcome=failure&sortBy=created_at&sortOrder=desc')
     await expect(page.getByText('No results found')).toBeVisible()
@@ -109,7 +109,7 @@ test.describe('audit log list', () => {
   })
 
   test('C-AUD-05 the search box finds entries by their action or resource type', async ({ page, operator }) => {
-    knownBug('UIX-249', 'the audit search sends the term as both resource_type and action, and the server ANDs them: "role" finds nothing')
+    knownBug('UIX-257', 'the audit search sends the term as both resource_type and action, and the server ANDs them: "role" finds nothing')
     await seedAuditPadding(operator, 1)
     await openAudit(page, 'sortBy=created_at&sortOrder=desc')
     const answered = page.waitForResponse((r) => r.url().includes(AUDIT_API) && r.url().includes('=role'))
@@ -183,7 +183,7 @@ test.describe('audit log list', () => {
   })
 
   test('C-AUD-09 the Resource filter offers every resource type the log holds', async ({ page, operator }) => {
-    knownBug('UIX-248', 'the audit Resource filter lists 8 resource types; the log holds more (event_route, route, profile, workload_identity_federation, …) that cannot be filtered')
+    knownBug('UIX-256', 'the audit Resource filter lists 8 resource types; the log holds more (event_route, route, profile, workload_identity_federation, …) that cannot be filtered')
     const role = await operator.role([], 'qa-audtype')
     await entriesFor(operator, 'role', role.id)
     const held = new Set((await auditList(operator, { limit: 100 })).rows.map((r) => r.resource_type))

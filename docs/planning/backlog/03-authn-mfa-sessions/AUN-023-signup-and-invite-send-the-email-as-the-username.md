@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | High |
 | Confidence | Confirmed (reproduced by Playwright, see Evidence) |
@@ -31,3 +31,7 @@ Decide the contract once: either the SPA derives a valid username (the local par
 
 ## Tests to add
 - Remove `knownBug('AUN-023', …)` from I-SGN-01, I-SGN-16 and I-SGN-50 in `web/e2e/tests/identity/registration/`.
+
+## Fix 2026-12-23
+- Decided once, on the server: the username is derived from the email (`valid.UsernameFromEmail`, a random suffix when taken) unless one is given. `username` is optional on `POST /register`, `POST /register/invite` (new `RegisterInviteRequestDTO`) and the setup admin step (UIX-259 shape); a given username still obeys `UsernameCharset`, and an invalid one is a 400, never a 500. The identity sign-up and invitation forms and the console setup wizard no longer send the email as the username.
+- Tests: `TestRegisterService_RegisterPublic` (derived, suffixed, none-given), `TestRegisterService_RegisterInvitePublic` (derived, `@` is a validation error), DTO and handler tests, `TestUsernameFromEmail`, setup `CreateAdmin` derived-username test, identity `register`/`registerInvite` service tests. I-SGN-01, I-SGN-16 and I-SGN-50 no longer carry `knownBug`.

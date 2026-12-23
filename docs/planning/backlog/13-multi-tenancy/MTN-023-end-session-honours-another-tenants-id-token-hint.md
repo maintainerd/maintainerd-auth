@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | Medium |
 | Confidence | Confirmed (reproduced by Playwright, see Evidence) |
@@ -29,3 +29,7 @@ Resolve the tenant from the host (as the other public routes do) and refuse a hi
 
 ## Tests to add
 - Remove `knownBug('MTN-023', …)` from I-OUT-10 in `web/e2e/tests/identity/logout/logout.spec.ts`.
+
+## Fix 2026-12-23
+- `EndSession` and `FrontchannelLogoutURIs` compare the tenant of the hint's client (its `aud`) with the tenant of the request host (`resolveRequestTenantID`, as `/oauth/authorize` does). A hint from another tenant is treated as no hint: nothing is ended or revoked, its client does not authorise the redirect, and the front-channel RPs are not listed. The same check guards `post_logout_redirect_uri` against a client of another tenant.
+- Tests: `TestOAuthSessionService_EndSession_HintFromAnotherTenantIsNoHint`, `TestOAuthSessionService_FrontchannelLogoutURIs_OtherTenantHint`; integration `TestEndSession_HintOfAnotherTenantEndsNothing` (two tenants). I-OUT-10 no longer carries `knownBug`.

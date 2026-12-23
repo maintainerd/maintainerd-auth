@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | Medium |
 | Confidence | Confirmed (reproduced by Playwright, see Evidence) |
@@ -31,3 +31,7 @@ Answer a lockout with one status and `code: "account_locked"` (423 or 429) from 
 
 ## Tests to add
 - Remove `knownBug('AUN-025', …)` from I-LGN-34 in `web/e2e/tests/identity/sign-in/protection.spec.ts`.
+
+## Fix 2026-12-23
+- A lockout is one answer from both stores: 429, `code: account_locked`, `Retry-After`, one text (`apperror.NewAccountLocked`; the limiter's lock is told apart by `security.ErrAccountLocked`). It is keyed on what was typed, so an unknown identifier answers alike. The identity client maps a 429 carrying that code to `account_locked`, so the reset and backup-code links show.
+- Tests: `TestAccountLockedAnswer`, `TestLoginPublic_RateLimited` (code), `TestCheckRateLimit_LockedAccount`, identity `client.test.ts`. I-LGN-34 no longer carries `knownBug`.

@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Design change |
 | Severity | Medium |
 | Confidence | Confirmed (reproduced by Playwright, see Evidence) |
@@ -30,3 +30,7 @@ Answer both the same (201 and "check your email"); for an existing address send 
 
 ## Tests to add
 - Remove `knownBug('AUN-027', …)` from I-SGN-13 in `web/e2e/tests/identity/registration/signup.spec.ts`.
+
+## Fix 2026-12-23
+- A sign-up for an email that has an account is answered as a new one (201, `email_verification_required`), nothing is created, the password is still checked and hashed, and the owner is mailed "you already have an account". Residual: a tenant that signs new accounts in at once (no email verification) answers new sign-ups with tokens, which an existing address cannot; closing that needs verification-first sign-up for every tenant. Phone conflicts still answer 409.
+- Tests: `TestRegisterService_RegisterPublic` (existing email mails the owner and creates nothing; weak password refused alike). I-SGN-13 no longer carries `knownBug`; I-SGN-11 now expects 201 for a taken email.

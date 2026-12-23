@@ -73,7 +73,7 @@
       "outcome": "known-bug",
       "durationMs": 11368,
       "tickets": [
-        "UIX-257: the audit search sends the term as both resource_type and action, and the server ANDs them: \"role\" finds nothing"
+        "UIX-275: the audit search sends the term as both resource_type and action, and the server ANDs them: \"role\" finds nothing"
       ]
     },
     {
@@ -111,7 +111,7 @@
       "outcome": "known-bug",
       "durationMs": 5576,
       "tickets": [
-        "UIX-256: the audit Resource filter lists 8 resource types; the log holds more (event_route, route, profile, workload_identity_federation, …) that cannot be filtered"
+        "UIX-274: the audit Resource filter lists 8 resource types; the log holds more (event_route, route, profile, workload_identity_federation, …) that cannot be filtered"
       ]
     },
     {
@@ -214,7 +214,7 @@
       "outcome": "known-bug",
       "durationMs": 10109,
       "tickets": [
-        "UIX-258: Monitoring offers both tabs to anyone who may read either, and opens the Sign-in Logs tab by default even for an admin who may read only the audit log"
+        "UIX-276: Monitoring offers both tabs to anyone who may read either, and opens the Sign-in Logs tab by default even for an admin who may read only the audit log"
       ]
     },
     {
@@ -225,7 +225,7 @@
       "outcome": "known-bug",
       "durationMs": 9197,
       "tickets": [
-        "UIX-258: Monitoring offers both tabs to anyone who may read either, and opens the Sign-in Logs tab by default even for an admin who may read only the audit log"
+        "UIX-276: Monitoring offers both tabs to anyone who may read either, and opens the Sign-in Logs tab by default even for an admin who may read only the audit log"
       ]
     },
     {
@@ -281,7 +281,7 @@
       "outcome": "known-bug",
       "durationMs": 11376,
       "tickets": [
-        "UIX-259: clearing the filters of a listing leaves them in the URL, so a reload or a shared link applies them again"
+        "UIX-277: clearing the filters of a listing leaves them in the URL, so a reload or a shared link applies them again"
       ]
     },
     {
@@ -364,7 +364,7 @@
       "outcome": "known-bug",
       "durationMs": 11788,
       "tickets": [
-        "UIX-253: the event route form shows a 409 duplicate only as a generic toast, not on the Event type field (the UIX-224 class)"
+        "UIX-271: the event route form shows a 409 duplicate only as a generic toast, not on the Event type field (the UIX-224 class)"
       ]
     },
     {
@@ -476,7 +476,7 @@
       "outcome": "known-bug",
       "durationMs": 9610,
       "tickets": [
-        "UIX-254: the Event Types tab offers every on/off switch to an admin without webhook-endpoint:update, and shows state it cannot read"
+        "UIX-272: the Event Types tab offers every on/off switch to an admin without webhook-endpoint:update, and shows state it cannot read"
       ]
     },
     {
@@ -570,7 +570,7 @@
       "outcome": "known-bug",
       "durationMs": 14791,
       "tickets": [
-        "UIX-254: the Event Types tab offers every on/off switch to an admin without webhook-endpoint:update, and shows state it cannot read"
+        "UIX-272: the Event Types tab offers every on/off switch to an admin without webhook-endpoint:update, and shows state it cannot read"
       ]
     },
     {
@@ -610,7 +610,7 @@
       "outcome": "known-bug",
       "durationMs": 6872,
       "tickets": [
-        "UIX-265: the row of a disabled event type is dimmed with opacity-50, which drops its key and description below the 4.5:1 contrast of WCAG 1.4.3"
+        "UIX-283: the row of a disabled event type is dimmed with opacity-50, which drops its key and description below the 4.5:1 contrast of WCAG 1.4.3"
       ]
     },
     {
@@ -666,7 +666,7 @@
       "outcome": "known-bug",
       "durationMs": 5914,
       "tickets": [
-        "UIX-255: the scrollable viewport of an open select list is not keyboard-focusable (axe scrollable-region-focusable)"
+        "UIX-273: the scrollable viewport of an open select list is not keyboard-focusable (axe scrollable-region-focusable)"
       ]
     },
     {
@@ -742,7 +742,7 @@
       "outcome": "known-bug",
       "durationMs": 12749,
       "tickets": [
-        "UIX-257: the sign-in log search sends the term as both event_type and ip_address, and the server ANDs them: a type or an address alone finds nothing"
+        "UIX-275: the sign-in log search sends the term as both event_type and ip_address, and the server ANDs them: a type or an address alone finds nothing"
       ]
     },
     {
@@ -753,7 +753,7 @@
       "outcome": "known-bug",
       "durationMs": 5917,
       "tickets": [
-        "UIX-260: the sign-in log shows a sort arrow and sends sort_by/sort_order, but the server ignores them: \"ascending\" still lists newest first"
+        "UIX-278: the sign-in log shows a sort arrow and sends sort_by/sort_order, but the server ignores them: \"ascending\" still lists newest first"
       ]
     },
     {
@@ -791,7 +791,7 @@
       "outcome": "known-bug",
       "durationMs": 7731,
       "tickets": [
-        "UIX-261: the Export menu opens /auth-events/export on the console origin (no /api/v1 base), which is the SPA's not-found page, not the file"
+        "UIX-279: the Export menu opens /auth-events/export on the console origin (no /api/v1 base), which is the SPA's not-found page, not the file"
       ]
     },
     {
@@ -1027,7 +1027,7 @@
       "outcome": "known-bug",
       "durationMs": 12691,
       "tickets": [
-        "UIX-262: URL inputs are type=url inside a form without noValidate: the browser's tooltip replaces the form's translated message and aria-invalid"
+        "UIX-280: URL inputs are type=url inside a form without noValidate: the browser's tooltip replaces the form's translated message and aria-invalid"
       ]
     },
     {
@@ -1242,7 +1242,7 @@
       "outcome": "known-bug",
       "durationMs": 10761,
       "tickets": [
-        "UIX-263: the workload identity row menu and details header offer Edit, Activate/Deactivate and Delete to an admin who may only read"
+        "UIX-281: the workload identity row menu and details header offer Edit, Activate/Deactivate and Delete to an admin who may only read"
       ]
     },
     {
@@ -1372,7 +1372,7 @@
       "outcome": "known-bug",
       "durationMs": 12365,
       "tickets": [
-        "UIX-264: the workload identity form keeps the submitted values when the browser goes Back to it (the UIX-239 class)"
+        "UIX-282: the workload identity form keeps the submitted values when the browser goes Back to it (the UIX-239 class)"
       ]
     }
   ]

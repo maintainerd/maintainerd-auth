@@ -1,4 +1,4 @@
-# UIX-261: The Export menu opens `/auth-events/export` on the console origin, so it shows the app's not-found page instead of downloading the file
+# UIX-279: The Export menu opens `/auth-events/export` on the console origin, so it shows the app's not-found page instead of downloading the file
 
 | Field | Value |
 |---|---|
@@ -30,4 +30,4 @@ Download through the API client (a `GET` with the session, `Blob` + `a[download]
 
 ## Tests to add
 - Console: a listing test that the click calls the API client with the filters.
-- Remove the `knownBug('UIX-261', …)` line from C-MON-13.
+- Remove the `knownBug('UIX-279', …)` line from C-MON-13.

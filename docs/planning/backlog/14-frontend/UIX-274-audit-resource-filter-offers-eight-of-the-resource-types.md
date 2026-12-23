@@ -1,4 +1,4 @@
-# UIX-256: The audit log's Resource filter lists 8 resource types; the log holds many more that cannot be filtered
+# UIX-274: The audit log's Resource filter lists 8 resource types; the log holds many more that cannot be filtered
 
 | Field | Value |
 |---|---|
@@ -29,4 +29,4 @@ Source the options from the server (a `GET /management-audit-log/resource-types`
 
 ## Tests to add
 - Console: a listing test with the server-provided options.
-- Remove the `knownBug('UIX-256', …)` line from C-AUD-09.
+- Remove the `knownBug('UIX-274', …)` line from C-AUD-09.

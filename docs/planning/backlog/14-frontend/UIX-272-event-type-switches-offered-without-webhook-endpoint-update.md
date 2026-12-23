@@ -1,4 +1,4 @@
-# UIX-254: The Event Types tab offers every on/off switch to an admin who cannot change them, and shows state they cannot read
+# UIX-272: The Event Types tab offers every on/off switch to an admin who cannot change them, and shows state they cannot read
 
 | Field | Value |
 |---|---|
@@ -31,4 +31,4 @@ Disable (or omit) the switches without `webhook-endpoint:update` and show the st
 
 ## Tests to add
 - Console: a page test with each permission set.
-- Remove the `knownBug('UIX-254', …)` lines from C-EVT-21 and C-EVT-34.
+- Remove the `knownBug('UIX-272', …)` lines from C-EVT-21 and C-EVT-34.

@@ -1,4 +1,4 @@
-# UIX-260: The sign-in log shows a sort arrow and sends sort parameters, but the server ignores them: "ascending" still lists newest first
+# UIX-278: The sign-in log shows a sort arrow and sends sort parameters, but the server ignores them: "ascending" still lists newest first
 
 | Field | Value |
 |---|---|
@@ -29,4 +29,4 @@ Make the sign-in log columns unsortable and the default `created_at desc` (match
 
 ## Tests to add
 - Console: a listing test with `enableSorting: false`.
-- Remove the `knownBug('UIX-260', …)` line from C-MON-09.
+- Remove the `knownBug('UIX-278', …)` line from C-MON-09.

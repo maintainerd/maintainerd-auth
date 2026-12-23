@@ -1,4 +1,4 @@
-# UIX-264: The workload identity form shows the values just submitted when the browser goes Back to it
+# UIX-282: The workload identity form shows the values just submitted when the browser goes Back to it
 
 | Field | Value |
 |---|---|
@@ -29,4 +29,4 @@ Reset the form when the create route mounts (`key` on the form per navigation, o
 
 ## Tests to add
 - Console: a form test that navigates away and back.
-- Remove the `knownBug('UIX-264', …)` line from C-WLI-75.
+- Remove the `knownBug('UIX-282', …)` line from C-WLI-75.

@@ -1,4 +1,4 @@
-# UIX-265: The row of a disabled event type is dimmed with opacity-50 and its key and description fail the contrast threshold
+# UIX-283: The row of a disabled event type is dimmed with opacity-50 and its key and description fail the contrast threshold
 
 | Field | Value |
 |---|---|
@@ -29,4 +29,4 @@ Show a disabled type with a text label ("Off") and a strikethrough or muted toke
 
 ## Tests to add
 - Console: an axe check of the row in both states.
-- Remove the `knownBug('UIX-265', …)` line from C-EVT-38.
+- Remove the `knownBug('UIX-283', …)` line from C-EVT-38.

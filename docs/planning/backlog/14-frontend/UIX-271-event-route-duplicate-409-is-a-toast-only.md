@@ -1,4 +1,4 @@
-# UIX-253: Creating a route for an event type that already has one shows a generic toast, not an error on the Event type field
+# UIX-271: Creating a route for an event type that already has one shows a generic toast, not an error on the Event type field
 
 | Field | Value |
 |---|---|
@@ -29,4 +29,4 @@ Map the 409 to the Event type field (`setError("eventTypeId", …)` with a "This
 
 ## Tests to add
 - Console: a form test with a 409.
-- Remove the `knownBug('UIX-253', …)` line from C-EVT-09.
+- Remove the `knownBug('UIX-271', …)` line from C-EVT-09.

@@ -22,19 +22,19 @@ Outcomes: ✅ pass, ❌ known bug (fails on a filed ticket, `knownBug()`), 💥 
 - [PLT-043](../../../planning/backlog/07-platform-infra/PLT-043-audit-rows-of-updates-carry-no-before-value.md) — audit rows of updates and status changes carry only the new value (no before), and their payload shapes differ per action
 - [PLT-044](../../../planning/backlog/07-platform-infra/PLT-044-auth-events-list-ignores-an-unparseable-date-filter.md) — GET /auth-events answers 200 with the unfiltered list when date_from or date_to cannot be parsed
 - [PLT-045](../../../planning/backlog/07-platform-infra/PLT-045-event-route-update-without-enabled-turns-the-route-on.md) — PUT /event-routes/{id} with no "enabled" answers 200 and turns the route on: an empty or mistyped body silently re-enables a disabled route
-- [UIX-253](../../../planning/backlog/14-frontend/UIX-253-event-route-duplicate-409-is-a-toast-only.md) — the event route form shows a 409 duplicate only as a generic toast, not on the Event type field (the UIX-224 class)
-- [UIX-254](../../../planning/backlog/14-frontend/UIX-254-event-type-switches-offered-without-webhook-endpoint-update.md) — the Event Types tab offers every on/off switch to an admin without webhook-endpoint:update, and shows state it cannot read
-- [UIX-255](../../../planning/backlog/14-frontend/UIX-255-open-select-list-fails-axe-scrollable-region.md) — the scrollable viewport of an open select list is not keyboard-focusable (axe scrollable-region-focusable)
-- [UIX-256](../../../planning/backlog/14-frontend/UIX-256-audit-resource-filter-offers-eight-of-the-resource-types.md) — the audit Resource filter lists 8 resource types; the log holds more (event_route, route, profile, workload_identity_federation, …) that cannot be filtered
-- [UIX-257](../../../planning/backlog/14-frontend/UIX-257-audit-and-sign-in-log-search-require-every-field-to-match.md) — the sign-in log search sends the term as both event_type and ip_address, and the server ANDs them: a type or an address alone finds nothing
-- [UIX-258](../../../planning/backlog/14-frontend/UIX-258-monitoring-offers-both-tabs-to-anyone-who-may-read-either.md) — Monitoring offers both tabs to anyone who may read either, and opens the Sign-in Logs tab by default even for an admin who may read only the audit log
-- [UIX-259](../../../planning/backlog/14-frontend/UIX-259-clearing-listing-filters-leaves-them-in-the-url.md) — clearing the filters of a listing leaves them in the URL, so a reload or a shared link applies them again
-- [UIX-260](../../../planning/backlog/14-frontend/UIX-260-sign-in-log-sort-controls-do-nothing.md) — the sign-in log shows a sort arrow and sends sort_by/sort_order, but the server ignores them: "ascending" still lists newest first
-- [UIX-261](../../../planning/backlog/14-frontend/UIX-261-sign-in-log-export-opens-the-spa-not-the-api.md) — the Export menu opens /auth-events/export on the console origin (no /api/v1 base), which is the SPA's not-found page, not the file
-- [UIX-262](../../../planning/backlog/14-frontend/UIX-262-url-inputs-show-the-browsers-tooltip-instead-of-the-forms-message.md) — URL inputs are type=url inside a form without noValidate: the browser's tooltip replaces the form's translated message and aria-invalid
-- [UIX-263](../../../planning/backlog/14-frontend/UIX-263-workload-identity-menus-offered-to-a-read-only-admin.md) — the workload identity row menu and details header offer Edit, Activate/Deactivate and Delete to an admin who may only read
-- [UIX-264](../../../planning/backlog/14-frontend/UIX-264-workload-identity-form-keeps-submitted-values-after-back.md) — the workload identity form keeps the submitted values when the browser goes Back to it (the UIX-239 class)
-- [UIX-265](../../../planning/backlog/14-frontend/UIX-265-disabled-event-type-row-fails-contrast.md) — the row of a disabled event type is dimmed with opacity-50, which drops its key and description below the 4.5:1 contrast of WCAG 1.4.3
+- [UIX-271](../../../planning/backlog/14-frontend/UIX-271-event-route-duplicate-409-is-a-toast-only.md) — the event route form shows a 409 duplicate only as a generic toast, not on the Event type field (the UIX-224 class)
+- [UIX-272](../../../planning/backlog/14-frontend/UIX-272-event-type-switches-offered-without-webhook-endpoint-update.md) — the Event Types tab offers every on/off switch to an admin without webhook-endpoint:update, and shows state it cannot read
+- [UIX-273](../../../planning/backlog/14-frontend/UIX-273-open-select-list-fails-axe-scrollable-region.md) — the scrollable viewport of an open select list is not keyboard-focusable (axe scrollable-region-focusable)
+- [UIX-274](../../../planning/backlog/14-frontend/UIX-274-audit-resource-filter-offers-eight-of-the-resource-types.md) — the audit Resource filter lists 8 resource types; the log holds more (event_route, route, profile, workload_identity_federation, …) that cannot be filtered
+- [UIX-275](../../../planning/backlog/14-frontend/UIX-275-audit-and-sign-in-log-search-require-every-field-to-match.md) — the sign-in log search sends the term as both event_type and ip_address, and the server ANDs them: a type or an address alone finds nothing
+- [UIX-276](../../../planning/backlog/14-frontend/UIX-276-monitoring-offers-both-tabs-to-anyone-who-may-read-either.md) — Monitoring offers both tabs to anyone who may read either, and opens the Sign-in Logs tab by default even for an admin who may read only the audit log
+- [UIX-277](../../../planning/backlog/14-frontend/UIX-277-clearing-listing-filters-leaves-them-in-the-url.md) — clearing the filters of a listing leaves them in the URL, so a reload or a shared link applies them again
+- [UIX-278](../../../planning/backlog/14-frontend/UIX-278-sign-in-log-sort-controls-do-nothing.md) — the sign-in log shows a sort arrow and sends sort_by/sort_order, but the server ignores them: "ascending" still lists newest first
+- [UIX-279](../../../planning/backlog/14-frontend/UIX-279-sign-in-log-export-opens-the-spa-not-the-api.md) — the Export menu opens /auth-events/export on the console origin (no /api/v1 base), which is the SPA's not-found page, not the file
+- [UIX-280](../../../planning/backlog/14-frontend/UIX-280-url-inputs-show-the-browsers-tooltip-instead-of-the-forms-message.md) — URL inputs are type=url inside a form without noValidate: the browser's tooltip replaces the form's translated message and aria-invalid
+- [UIX-281](../../../planning/backlog/14-frontend/UIX-281-workload-identity-menus-offered-to-a-read-only-admin.md) — the workload identity row menu and details header offer Edit, Activate/Deactivate and Delete to an admin who may only read
+- [UIX-282](../../../planning/backlog/14-frontend/UIX-282-workload-identity-form-keeps-submitted-values-after-back.md) — the workload identity form keeps the submitted values when the browser goes Back to it (the UIX-239 class)
+- [UIX-283](../../../planning/backlog/14-frontend/UIX-283-disabled-event-type-row-fails-contrast.md) — the row of a disabled event type is dimmed with opacity-50, which drops its key and description below the 4.5:1 contrast of WCAG 1.4.3
 
 ## console/audit-logs
 
@@ -44,11 +44,11 @@ Outcomes: ✅ pass, ❌ known bug (fails on a filed ticket, `knownBug()`), 💥 
 | C-AUD-02 | audit log list › C-AUD-02 the details page shows what the API holds: action, actor, resource, outcome, address, time and the changes | ✅ |  |
 | C-AUD-03 | audit log list › C-AUD-03 the Resource and Outcome filters narrow the list; they are in the URL, survive a reload and clear | ✅ |  |
 | C-AUD-04 | audit log list › C-AUD-04 the filters send the server what the log holds: every outcome and resource type of the API list matches | ✅ |  |
-| C-AUD-05 | audit log list › C-AUD-05 the search box finds entries by their action or resource type | ❌ | [UIX-257](../../../planning/backlog/14-frontend/UIX-257-audit-and-sign-in-log-search-require-every-field-to-match.md) |
+| C-AUD-05 | audit log list › C-AUD-05 the search box finds entries by their action or resource type | ❌ | [UIX-275](../../../planning/backlog/14-frontend/UIX-275-audit-and-sign-in-log-search-require-every-field-to-match.md) |
 | C-AUD-06 | audit log list › C-AUD-06 paging: 10 rows a page, next, previous, first, last and the page size; the counts match the API | ✅ |  |
 | C-AUD-07 | audit log list › C-AUD-07 the API pages, clamps and omits the total on request: limit above 100 is cut to 100, a page past the end is empty, include_total=false drops the count | ✅ |  |
 | C-AUD-08 | audit log list › C-AUD-08 sorting: a column header sorts the list, ascending then descending, in the URL and in the API | ✅ |  |
-| C-AUD-09 | audit log list › C-AUD-09 the Resource filter offers every resource type the log holds | ❌ | [UIX-256](../../../planning/backlog/14-frontend/UIX-256-audit-resource-filter-offers-eight-of-the-resource-types.md) |
+| C-AUD-09 | audit log list › C-AUD-09 the Resource filter offers every resource type the log holds | ❌ | [UIX-274](../../../planning/backlog/14-frontend/UIX-274-audit-resource-filter-offers-eight-of-the-resource-types.md) |
 | C-AUD-10 | audit log list › C-AUD-10 the log has no date filter: date_from and date_to are not honoured by the API, and the list offers none | ✅ |  |
 | C-AUD-11 | audit log details states › C-AUD-11 a failure entry shows its outcome badge and its status; an unknown id and a malformed id say "Audit entry not found" | ✅ |  |
 | C-AUD-12 | audit log details states › C-AUD-12 the log is read-only: no route changes or removes an entry, for a super-admin either | ✅ |  |
@@ -59,14 +59,14 @@ Outcomes: ✅ pass, ❌ known bug (fails on a filed ticket, `knownBug()`), 💥 
 | C-AUD-17 | the audit trail of administrator actions › C-AUD-17 two admins acting at once are told apart: each row names its own actor | ✅ |  |
 | C-AUD-20 | server errors › C-AUD-20 the list and an entry answered with 500: an error is shown, not a blank page and not "no entries" | ✅ |  |
 | C-AUD-21 | permission denied for a lesser role › C-AUD-21 an audit:read admin reads the list and every entry, and nothing in the log offers a change | ✅ |  |
-| C-AUD-22 | permission denied for a lesser role › C-AUD-22 an auth_event:read-only admin is not offered the Audit Log tab, and the audit routes and API refuse them | ❌ | [UIX-258](../../../planning/backlog/14-frontend/UIX-258-monitoring-offers-both-tabs-to-anyone-who-may-read-either.md) |
-| C-AUD-23 | permission denied for a lesser role › C-AUD-23 an audit:read-only admin opening Monitoring lands on a tab they can use | ❌ | [UIX-258](../../../planning/backlog/14-frontend/UIX-258-monitoring-offers-both-tabs-to-anyone-who-may-read-either.md) |
+| C-AUD-22 | permission denied for a lesser role › C-AUD-22 an auth_event:read-only admin is not offered the Audit Log tab, and the audit routes and API refuse them | ❌ | [UIX-276](../../../planning/backlog/14-frontend/UIX-276-monitoring-offers-both-tabs-to-anyone-who-may-read-either.md) |
+| C-AUD-23 | permission denied for a lesser role › C-AUD-23 an audit:read-only admin opening Monitoring lands on a tab they can use | ❌ | [UIX-276](../../../planning/backlog/14-frontend/UIX-276-monitoring-offers-both-tabs-to-anyone-who-may-read-either.md) |
 | C-AUD-24 | permission denied for a lesser role › C-AUD-24 an admin with no audit permission gets "You don't have access" on Monitoring and the entry route, and 403 from the API | ✅ |  |
 | C-AUD-25 | isolation › C-AUD-25 an entry id that is not this tenant's answers 404; a write on another tenant is attributed to the root admin who made it | ✅ |  |
 | C-AUD-26 | leaving the page › C-AUD-26 Back from an entry returns to the same filtered, paged list; a reload of the entry stays on it | ✅ |  |
 | C-AUD-27 | audit log axe and translation keys › C-AUD-27 axe and raw keys: the list, the open filters, the empty search and the details page | ✅ |  |
 | C-AUD-28 | audit log axe and translation keys › C-AUD-28 keyboard only: Tab to the search and Filters, tick a filter with Space, Escape returns to Filters, Tab into a row and Enter opens the entry | ✅ |  |
-| C-AUD-29 | audit log list › C-AUD-29 Clear search & filters also clears them from the URL: a reload shows the unfiltered list | ❌ | [UIX-259](../../../planning/backlog/14-frontend/UIX-259-clearing-listing-filters-leaves-them-in-the-url.md) |
+| C-AUD-29 | audit log list › C-AUD-29 Clear search & filters also clears them from the URL: a reload shows the unfiltered list | ❌ | [UIX-277](../../../planning/backlog/14-frontend/UIX-277-clearing-listing-filters-leaves-them-in-the-url.md) |
 
 ## console/events
 
@@ -80,7 +80,7 @@ Outcomes: ✅ pass, ❌ known bug (fails on a filed ticket, `knownBug()`), 💥 
 | C-EVT-06 | event routes › C-EVT-06 the tab is in the URL: Event Routes and Event Types survive a reload; Webhooks is the first tab | ✅ |  |
 | C-EVT-07 | event routes › C-EVT-07 empty form: the event type is required, on the field, aria-invalid, and no POST | ✅ |  |
 | C-EVT-08 | event routes › C-EVT-08 the server refuses a non-UUID, an unknown and a missing event type, and a bad route id | ✅ |  |
-| C-EVT-09 | event route duplicates › C-EVT-09 a second route for an event type is refused with 409, and the form shows it on the Event type field | ❌ | [UIX-253](../../../planning/backlog/14-frontend/UIX-253-event-route-duplicate-409-is-a-toast-only.md) |
+| C-EVT-09 | event route duplicates › C-EVT-09 a second route for an event type is refused with 409, and the form shows it on the Event type field | ❌ | [UIX-271](../../../planning/backlog/14-frontend/UIX-271-event-route-duplicate-409-is-a-toast-only.md) |
 | C-EVT-10 | event route double submit › C-EVT-10 double click Create Route and Update Route: one POST, one PUT | ✅ |  |
 | C-EVT-11 | event route double submit › C-EVT-11 double click the Disable confirm and the Delete confirm: one PUT, one DELETE | ✅ |  |
 | C-EVT-12 | event route server errors › C-EVT-12 create answered with 500: the error is shown, the choice is kept, the button works again, nothing is created | ✅ |  |
@@ -92,7 +92,7 @@ Outcomes: ✅ pass, ❌ known bug (fails on a filed ticket, `knownBug()`), 💥 
 | C-EVT-18 | leaving an event route form half-way › C-EVT-18 an edit left half-way prompts; after Update and a reload the form shows the saved value | ✅ |  |
 | C-EVT-19 | event routes › C-EVT-19 an update that does not say whether to enable or disable is refused, not read as "enable" | ❌ | [PLT-045](../../../planning/backlog/07-platform-infra/PLT-045-event-route-update-without-enabled-turns-the-route-on.md) |
 | C-EVT-20 | permission denied for a lesser role › C-EVT-20 an event-route:read admin sees Event Routes and Event Types, not Webhooks, New Route, a row menu or the form routes | ✅ |  |
-| C-EVT-21 | permission denied for a lesser role › C-EVT-21 the same admin is not offered the event type switches, which need webhook-endpoint:update | ❌ | [UIX-254](../../../planning/backlog/14-frontend/UIX-254-event-type-switches-offered-without-webhook-endpoint-update.md) |
+| C-EVT-21 | permission denied for a lesser role › C-EVT-21 the same admin is not offered the event type switches, which need webhook-endpoint:update | ❌ | [UIX-272](../../../planning/backlog/14-frontend/UIX-272-event-type-switches-offered-without-webhook-endpoint-update.md) |
 | C-EVT-22 | permission denied for a lesser role › C-EVT-22 the same admin's browser sends create, update, delete and the event type toggle: every write is 403 and nothing changes | ✅ |  |
 | C-EVT-23 | permission denied for a lesser role › C-EVT-23 a webhook-endpoint:read admin sees Webhooks and Event Types, and the routes tab and API are closed to them | ✅ |  |
 | C-EVT-24 | permission denied for a lesser role › C-EVT-24 an admin with no event permission gets "You don't have access" on /events and 403 on every event API | ✅ |  |
@@ -102,17 +102,17 @@ Outcomes: ✅ pass, ❌ known bug (fails on a filed ticket, `knownBug()`), 💥 
 | C-EVT-31 | event types › C-EVT-31 the catalog is grouped by category with counts; search matches key, category and description; a miss says so | ✅ |  |
 | C-EVT-32 | event types › C-EVT-32 the toggle API refuses a missing or malformed event type id, and an unknown one is a 404 | ✅ |  |
 | C-EVT-33 | event types › C-EVT-33 the toggle answered with 500: shown, the switch stays where the server has it, nothing is saved | ✅ |  |
-| C-EVT-34 | event types › C-EVT-34 the Event Types tab of an event-route:read admin shows a type the tenant switched off as off | ❌ | [UIX-254](../../../planning/backlog/14-frontend/UIX-254-event-type-switches-offered-without-webhook-endpoint-update.md) |
+| C-EVT-34 | event types › C-EVT-34 the Event Types tab of an event-route:read admin shows a type the tenant switched off as off | ❌ | [UIX-272](../../../planning/backlog/14-frontend/UIX-272-event-type-switches-offered-without-webhook-endpoint-update.md) |
 | C-EVT-35 | event types › C-EVT-35 keyboard: Tab to a switch, Space flips it; the focus stays on it. axe and raw keys on the tab | ✅ |  |
 | C-EVT-36 | event types › C-EVT-36 the catalog API is the same for the browser as for the operator and lists every category | ✅ |  |
 | C-EVT-37 | event types › C-EVT-37 the API stores the first switch-off of an event type as disabled, and answers what it stored | ❌ | [PLT-042](../../../planning/backlog/07-platform-infra/PLT-042-first-switch-off-of-an-event-type-is-stored-as-enabled.md) |
-| C-EVT-38 | event types › C-EVT-38 a switched-off event type is still readable: the dimmed row meets the contrast threshold | ❌ | [UIX-265](../../../planning/backlog/14-frontend/UIX-265-disabled-event-type-row-fails-contrast.md) |
+| C-EVT-38 | event types › C-EVT-38 a switched-off event type is still readable: the dimmed row meets the contrast threshold | ❌ | [UIX-283](../../../planning/backlog/14-frontend/UIX-283-disabled-event-type-row-fails-contrast.md) |
 | C-EVT-40 | event routes keyboard, axe and translation keys › C-EVT-40 keyboard only: New Route, pick the type with the arrow keys, Tab to Create Route, Enter | ✅ |  |
 | C-EVT-41 | event routes keyboard, axe and translation keys › C-EVT-41 keyboard only: row menu → Edit Route, Space on the switch, Tab to Update Route, Enter | ✅ |  |
 | C-EVT-42 | event routes keyboard, axe and translation keys › C-EVT-42 keyboard only: Disable confirmed with Enter, then Delete with the key typed and Enter; focus returns to the page after each dialog | ✅ |  |
 | C-EVT-43 | event routes keyboard, axe and translation keys › C-EVT-43 axe and raw keys: the list, the empty and the filtered list, both forms with errors, every dialog and the toast | ✅ |  |
 | C-EVT-44 | event routes keyboard, axe and translation keys › C-EVT-44 axe and raw keys: the tab bar and the event types tab | ✅ |  |
-| C-EVT-45 | event routes keyboard, axe and translation keys › C-EVT-45 axe: the open event type list of the create form | ❌ | [UIX-255](../../../planning/backlog/14-frontend/UIX-255-open-select-list-fails-axe-scrollable-region.md) |
+| C-EVT-45 | event routes keyboard, axe and translation keys › C-EVT-45 axe: the open event type list of the create form | ❌ | [UIX-273](../../../planning/backlog/14-frontend/UIX-273-open-select-list-fails-axe-scrollable-region.md) |
 
 ## console/monitoring
 
@@ -125,12 +125,12 @@ Outcomes: ✅ pass, ❌ known bug (fails on a filed ticket, `knownBug()`), 💥 
 | C-MON-05 | sign-in log › C-MON-05 an unparseable date is refused, not silently ignored | ❌ | [PLT-044](../../../planning/backlog/07-platform-infra/PLT-044-auth-events-list-ignores-an-unparseable-date-filter.md) |
 | C-MON-06 | sign-in log › C-MON-06 paging: limit and page, a page past the end, the clamp at 100, the total on request and off; the total is exact below the cap | ✅ |  |
 | C-MON-07 | sign-in log › C-MON-07 the pager shows the API total and moves between pages with the page in the URL | ✅ |  |
-| C-MON-08 | sign-in log › C-MON-08 the search box finds events by type prefix or by address | ❌ | [UIX-257](../../../planning/backlog/14-frontend/UIX-257-audit-and-sign-in-log-search-require-every-field-to-match.md) |
-| C-MON-09 | sign-in log › C-MON-09 the Timestamp header sorts the list; the order on screen is the order of the API | ❌ | [UIX-260](../../../planning/backlog/14-frontend/UIX-260-sign-in-log-sort-controls-do-nothing.md) |
+| C-MON-08 | sign-in log › C-MON-08 the search box finds events by type prefix or by address | ❌ | [UIX-275](../../../planning/backlog/14-frontend/UIX-275-audit-and-sign-in-log-search-require-every-field-to-match.md) |
+| C-MON-09 | sign-in log › C-MON-09 the Timestamp header sorts the list; the order on screen is the order of the API | ❌ | [UIX-278](../../../planning/backlog/14-frontend/UIX-278-sign-in-log-sort-controls-do-nothing.md) |
 | C-MON-10 | sign-in log details states › C-MON-10 an unknown or malformed event id says "Event not found"; an event of this tenant opens by its id after a reload | ✅ |  |
 | C-MON-11 | sign-in log details states › C-MON-11 the list is read-only: no route changes or removes an event | ✅ |  |
 | C-MON-12 | export and count › C-MON-12 the API exports the filtered events as CSV and JSON, and the export itself is an event | ✅ |  |
-| C-MON-13 | export and count › C-MON-13 the Export menu opens the export with the filters, from the API | ❌ | [UIX-261](../../../planning/backlog/14-frontend/UIX-261-sign-in-log-export-opens-the-spa-not-the-api.md) |
+| C-MON-13 | export and count › C-MON-13 the Export menu opens the export with the filters, from the API | ❌ | [UIX-279](../../../planning/backlog/14-frontend/UIX-279-sign-in-log-export-opens-the-spa-not-the-api.md) |
 | C-MON-14 | export and count › C-MON-14 the count endpoint needs an event type and counts the tenant's events of it | ✅ |  |
 | C-MON-20 | server errors › C-MON-20 the list and an event answered with 500: an error is shown, not a blank page and not "no events" | ✅ |  |
 | C-MON-21 | permission denied for a lesser role › C-MON-21 an auth_event:read admin reads the list, an event, the export and the count; nothing offers a change | ✅ |  |
@@ -161,7 +161,7 @@ Outcomes: ✅ pass, ❌ known bug (fails on a filed ticket, `knownBug()`), 💥 
 | C-WLI-14 | create a federation › C-WLI-14 real refusals: an issuer that is not an OIDC issuer is shown on Issuer URL; an audience that is not a linked API on Audience; nothing is created | ✅ |  |
 | C-WLI-15 | create a federation › C-WLI-15 a client with no linked API says so, offers no quick-fill and cannot be saved | ✅ |  |
 | C-WLI-16 | create a federation › C-WLI-16 an inactive API cannot be the audience: the quick-fill leaves it out and the server refuses it | ✅ |  |
-| C-WLI-17 | create a federation › C-WLI-17 a value that is not a URL shows the form's own message on Issuer URL, not the browser's tooltip | ❌ | [UIX-262](../../../planning/backlog/14-frontend/UIX-262-url-inputs-show-the-browsers-tooltip-instead-of-the-forms-message.md) |
+| C-WLI-17 | create a federation › C-WLI-17 a value that is not a URL shows the form's own message on Issuer URL, not the browser's tooltip | ❌ | [UIX-280](../../../planning/backlog/14-frontend/UIX-280-url-inputs-show-the-browsers-tooltip-instead-of-the-forms-message.md) |
 | C-WLI-18 | create a federation without the test patch › C-WLI-18 a client with a linked, active API is offered that API as the audience, and the form saves with it | ❌ | [IAM-042](../../../planning/backlog/05-iam-pdp-grpc-federation/IAM-042-client-apis-list-omits-the-api-identifier-so-the-federation-form-cannot-save.md) |
 | C-WLI-19 | create a federation › C-WLI-19 a name of 100 characters is accepted whatever the characters: 100 accented letters and 100 emoji save, as 100 ASCII letters do | ❌ | [IAM-040](../../../planning/backlog/05-iam-pdp-grpc-federation/IAM-040-server-length-limits-count-bytes-not-characters.md) |
 | C-WLI-20 | allowed scopes picker › C-WLI-20 Browse adds a typed scope to the field; a scope over 128 characters typed in the field is refused | ✅ |  |
@@ -184,7 +184,7 @@ Outcomes: ✅ pass, ❌ known bug (fails on a filed ticket, `knownBug()`), 💥 
 | C-WLI-55 | activate, deactivate and delete › C-WLI-55 a deactivated federation can be edited and stays deactivated | ✅ |  |
 | C-WLI-56 | activate, deactivate and delete › C-WLI-56 deleting the client takes its federations with it, or is refused: a trust rule never outlives its client | ❌ | [IAM-043](../../../planning/backlog/05-iam-pdp-grpc-federation/IAM-043-deleting-a-client-leaves-its-workload-identity-federations.md) |
 | C-WLI-60 | permission denied for a lesser role › C-WLI-60 a workload-identity-federation:read admin sees the list and details but not New Federation; create and edit are refused | ✅ |  |
-| C-WLI-61 | permission denied for a lesser role › C-WLI-61 the same admin is offered View Details only in the row menu, and no Edit, status or menu on the details header | ❌ | [UIX-263](../../../planning/backlog/14-frontend/UIX-263-workload-identity-menus-offered-to-a-read-only-admin.md) |
+| C-WLI-61 | permission denied for a lesser role › C-WLI-61 the same admin is offered View Details only in the row menu, and no Edit, status or menu on the details header | ❌ | [UIX-281](../../../planning/backlog/14-frontend/UIX-281-workload-identity-menus-offered-to-a-read-only-admin.md) |
 | C-WLI-62 | permission denied for a lesser role › C-WLI-62 the same admin's browser sends create, update, delete: every write is 403 and nothing changes; reads still work | ✅ |  |
 | C-WLI-63 | permission denied for a lesser role › C-WLI-63 an admin with no federation permission gets "You don't have access" and 403 on every read | ✅ |  |
 | C-WLI-64 | permission denied for a lesser role › C-WLI-64 an admin who may write but has no step-up (password only) is refused create, update and delete | ✅ |  |
@@ -198,6 +198,6 @@ Outcomes: ✅ pass, ❌ known bug (fails on a filed ticket, `knownBug()`), 💥 
 | C-WLI-72 | keyboard, axe and translation keys › C-WLI-72 keyboard only: Tab into a row and Enter opens the federation; Tab to the tabs and arrow between them | ✅ |  |
 | C-WLI-73 | keyboard, axe and translation keys › C-WLI-73 axe and raw keys: the list, details tabs, create and edit forms (empty, with errors), every dialog and the toast | ✅ |  |
 | C-WLI-74 | keyboard, axe and translation keys › C-WLI-74 the attribute mapping editor: Add, type in both boxes, Remove mapping, all by keyboard; the controls are named | ✅ |  |
-| C-WLI-75 | server errors on load and leaving the form › C-WLI-75 after a create, the browser Back shows an empty form and sends nothing | ❌ | [UIX-264](../../../planning/backlog/14-frontend/UIX-264-workload-identity-form-keeps-submitted-values-after-back.md) |
+| C-WLI-75 | server errors on load and leaving the form › C-WLI-75 after a create, the browser Back shows an empty form and sends nothing | ❌ | [UIX-282](../../../planning/backlog/14-frontend/UIX-282-workload-identity-form-keeps-submitted-values-after-back.md) |
 
 The Playwright HTML report for this run is [`html/index.html`](html/index.html) (open it with `npx playwright show-report <dir>/html`).

@@ -2,6 +2,7 @@ package security
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -388,6 +389,8 @@ func TestCheckRateLimit_LockedAccount(t *testing.T) {
 	err := CheckRateLimit(identifier)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "account is locked")
+	assert.ErrorIs(t, err, ErrAccountLocked, "AUN-025: a lock is told apart from a throttle or an outage")
+	assert.NotErrorIs(t, errors.New("other"), ErrAccountLocked)
 }
 
 // ---------------------------------------------------------------------------

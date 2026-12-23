@@ -2,11 +2,15 @@ package authn
 
 import (
 	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 	"time"
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
+	resp "github.com/maintainerd/maintainerd-auth/internal/platform/response"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
 	"github.com/maintainerd/maintainerd-auth/internal/secpolicy"
 	"github.com/stretchr/testify/assert"
@@ -273,4 +277,36 @@ func TestLoginPublic_LockedIdentifierRefusedBeforePasswordCheck(t *testing.T) {
 	assert.Contains(t, err.Error(), "temporarily locked")
 	assert.Empty(t, lockouts.recorded)
 	assert.NoError(t, mock.ExpectationsWereMet())
+}
+
+// AUN-025: a lockout is one answer, 429 + code account_locked + Retry-After,
+// whether the DB lockout or the limiter's identifier lock noticed it.
+func TestAccountLockedAnswer(t *testing.T) {
+	policy := &security.RateLimitConfig{Enabled: true, LockoutDuration: 15 * time.Minute}
+
+	t.Run("DB lockout", func(t *testing.T) {
+		svc := &loginService{lockoutRepo: &mockLockoutRepo{isLockedResponse: true}}
+		err := svc.checkLockout(context.Background(), 1, "uid:7", policy)
+		var locked *apperror.TooManyRequestsError
+		require.ErrorAs(t, err, &locked)
+		assert.Equal(t, "account_locked", locked.Code)
+		assert.Equal(t, 15*time.Minute, locked.RetryAfter)
+		assert.Equal(t, accountLockedMessage, locked.Error())
+	})
+
+	t.Run("answer renders as 429 with the code and Retry-After", func(t *testing.T) {
+		for _, err := range []error{
+			accountLockedError(policy),
+			accountLockedError(nil),
+		} {
+			w := httptest.NewRecorder()
+			resp.HandleServiceError(w, httptest.NewRequest(http.MethodPost, "/login", nil), "Login failed", err)
+			assert.Equal(t, http.StatusTooManyRequests, w.Code)
+			assert.NotEmpty(t, w.Header().Get("Retry-After"))
+			var body map[string]any
+			require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
+			assert.Equal(t, "account_locked", body["code"])
+			assert.Equal(t, accountLockedMessage, body["error"], "same text for either store: nothing tells the two apart")
+		}
+	})
 }

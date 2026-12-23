@@ -64,6 +64,17 @@ describe('API error model', () => {
     expect(handler).not.toHaveBeenCalled()
   })
 
+  // AUN-025: the server answers a lockout as 429 + code account_locked.
+  it('429 with code account_locked rejects with account_locked, not rate_limited', async () => {
+    const handler = vi.fn()
+    setLimitRedirectHandler(handler)
+    const err = await failure(429, { success: false, error: 'locked', code: 'account_locked' }, { 'retry-after': '1800' })
+    expect(err.code).toBe('account_locked')
+    expect(err.status).toBe(429)
+    expect(err.retryAfter).toBe(1800)
+    expect(handler).not.toHaveBeenCalled()
+  })
+
   it('423 rejects with account_locked and does not navigate', async () => {
     const handler = vi.fn()
     setLimitRedirectHandler(handler)

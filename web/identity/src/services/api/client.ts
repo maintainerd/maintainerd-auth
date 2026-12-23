@@ -202,6 +202,16 @@ axiosInstance.interceptors.response.use(
     if (error.response) {
       if (error.response.status === 429) {
         const retryAfter = parseRetryAfter(error.response.headers?.['retry-after'])
+        // A lockout is a 429 that names itself: the page offers the reset and
+        // backup-code ways around it, which a plain throttle must not (AUN-025).
+        if ((error.response.data as { code?: string } | undefined)?.code === 'account_locked') {
+          return Promise.reject(new ApiError({
+            message: i18n.t('errors.api.accountLocked'),
+            status: 429,
+            code: 'account_locked',
+            retryAfter,
+          }))
+        }
         return Promise.reject(new ApiError({
           message: retryAfter !== undefined
             ? i18n.t('errors.api.tooManyAttemptsRetry', { seconds: retryAfter })

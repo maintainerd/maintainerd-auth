@@ -14,6 +14,7 @@ import (
 	sqlmock "github.com/DATA-DOG/go-sqlmock"
 	"github.com/alicebob/miniredis/v2"
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
@@ -1052,6 +1053,11 @@ func TestLoginPublic_RateLimited(t *testing.T) {
 	_, err := svc.LoginPublic(context.Background(), username, "pass", strPtr("c1"), nil)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "locked")
+	// AUN-025: the limiter's lock answers as the DB lockout does.
+	var locked *apperror.TooManyRequestsError
+	require.ErrorAs(t, err, &locked)
+	assert.Equal(t, "account_locked", locked.Code)
+	assert.Positive(t, locked.RetryAfter)
 }
 
 func TestLoginPublic_ClientLookupError(t *testing.T) {

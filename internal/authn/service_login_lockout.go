@@ -21,9 +21,25 @@ func (s *loginService) checkLockout(ctx context.Context, tenantID int64, identif
 		return nil //nolint:nilerr // fails open on a lockout-store error; the password check still runs (flagged in TST-024)
 	}
 	if locked {
-		return apperror.NewUnauthorizedWithCode("account_locked", "account is temporarily locked due to too many failed login attempts")
+		return accountLockedError(lockoutPolicy)
 	}
 	return nil
+}
+
+// accountLockedMessage is the one lockout text a client sees, whichever store
+// (the limiter's identifier lock or the per-account DB lockout) refused the
+// sign-in, so the two never read as different states (AUN-025).
+const accountLockedMessage = "account is temporarily locked due to too many failed login attempts"
+
+// accountLockedError answers a locked-out sign-in: 429, code account_locked and
+// Retry-After for the configured lockout. The same answer for a known and an
+// unknown identifier, since both are locked by what was typed.
+func accountLockedError(policy *security.RateLimitConfig) error {
+	retryAfter := security.AccountLockoutTime
+	if policy != nil && policy.LockoutDuration > 0 {
+		retryAfter = policy.LockoutDuration
+	}
+	return apperror.NewAccountLocked(accountLockedMessage, retryAfter)
 }
 
 // lockoutUserKey is the lockout identifier of a resolved account. Keying on it

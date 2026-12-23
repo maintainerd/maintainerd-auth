@@ -62,7 +62,7 @@ func Classify(err error) Classified {
 	case errors.As(err, &unavailable):
 		return Classified{Kind: KindUnavailable, Message: unavailable.Error()}
 	case errors.As(err, &throttled):
-		return Classified{Kind: KindTooManyRequests, Message: throttled.Error(), RetryAfter: throttled.RetryAfter}
+		return Classified{Kind: KindTooManyRequests, Message: throttled.Error(), Code: throttled.Code, RetryAfter: throttled.RetryAfter}
 	// An OAuth protocol error keeps the class its HTTP status gives it, so a
 	// gRPC twin of an OAuth endpoint answers like the REST one (ARC-006).
 	case errors.As(err, &oauthErr) && oauthErr.StatusCode < 500:

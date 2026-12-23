@@ -1,4 +1,4 @@
-# UIX-256: Registration flow, identity provider, branding and invitation controls are offered to roles that cannot use them
+# UIX-298: Registration flow, identity provider, branding and invitation controls are offered to roles that cannot use them
 
 | Field | Value |
 |---|---|
@@ -32,4 +32,4 @@ Wrap each control in the `useCanAccess`/`can(permission)` gate the user and role
 - [ ] Cases C-REG-111, C-IDP-111, C-BRD-81 and C-INV-81 pass without `knownBug`.
 
 ## Tests to add
-- Console: gating tests per component. Remove the four `knownBug('UIX-256', …)` lines.
+- Console: gating tests per component. Remove the four `knownBug('UIX-298', …)` lines.

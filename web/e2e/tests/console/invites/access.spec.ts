@@ -38,7 +38,7 @@ test.describe('permission denied for a lesser role', () => {
   })
 
   test('C-INV-81 the Invitations tab is not offered to an admin without user:invite', async ({ page, operator, readyUser }) => {
-    knownBug('UIX-256', 'User Management offers the Invitations tab to an admin who lacks user:invite (same class as UIX-233)')
+    knownBug('UIX-298', 'User Management offers the Invitations tab to an admin who lacks user:invite (same class as UIX-233)')
     const reader = await operator.role(['user:read', 'role:read'], 'qa-tabs')
     const lesser = await readyUser({ roleIds: [reader.id] })
     await signInToConsole(page, lesser)

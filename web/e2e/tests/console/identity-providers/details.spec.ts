@@ -191,7 +191,7 @@ test.describe('connected clients', () => {
   })
 
   test('C-IDP-97 double click Connect: one POST per client', async ({ page, operator }) => {
-    knownBug('UIX-254', 'the Connect a client dialog of an identity provider accepts a second click while the first request is in flight (same class as UIX-226)')
+    knownBug('UIX-296', 'the Connect a client dialog of an identity provider accepts a second click while the first request is in flight (same class as UIX-226)')
     const [idp, client] = [await seedIdp(operator), await seedClient(operator)]
     await openDetails(page, idp, 'Connected Clients')
     await page.getByRole('button', { name: 'Connect a client' }).click()

@@ -1,4 +1,4 @@
-# UIX-254: Resend, Assign Roles (registration flow) and Connect a client accept a second click while the first request is in flight
+# UIX-296: Resend, Assign Roles (registration flow) and Connect a client accept a second click while the first request is in flight
 
 | Field | Value |
 |---|---|

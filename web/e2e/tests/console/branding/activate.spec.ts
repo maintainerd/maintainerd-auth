@@ -137,7 +137,7 @@ test.describe('activate and restore', () => {
   test('C-BRD-68 keyboard only: in the card menu the keys reach Set as Active; Enter confirms, Escape cancels and writes nothing', async ({ page, operator }) => {
     const brand = await seedBranding(operator)
     const card = await openListingFor(page, brand.name)
-    // The menu is opened with the pointer: Enter on the card's menu button is taken by the card (UIX-260).
+    // The menu is opened with the pointer: Enter on the card's menu button is taken by the card (UIX-302).
     await card.getByRole('button', { name: 'Open menu' }).click()
     await expect(page.getByRole('menu')).toBeVisible()
     await page.keyboard.press('ArrowDown')

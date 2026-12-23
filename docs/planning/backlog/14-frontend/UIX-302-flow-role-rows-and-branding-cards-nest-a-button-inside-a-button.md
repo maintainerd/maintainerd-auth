@@ -1,4 +1,4 @@
-# UIX-260: The role rows of a registration flow and the branding theme cards contain their menu button inside a clickable element
+# UIX-302: The role rows of a registration flow and the branding theme cards contain their menu button inside a clickable element
 
 | Field | Value |
 |---|---|
@@ -31,4 +31,4 @@ Make the card/row a non-interactive container with a real link or button for the
 - [ ] Cases C-REG-76, C-BRD-37 and C-BRD-85 pass without `knownBug`.
 
 ## Tests to add
-- Remove the three `knownBug('UIX-260', …)` lines; add a case that opens a card's menu with Enter.
+- Remove the three `knownBug('UIX-302', …)` lines; add a case that opens a card's menu with Enter.

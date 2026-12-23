@@ -1,4 +1,4 @@
-# UIX-253: A failed write is sent twice: the console retries every mutation once on a 5xx
+# UIX-295: A failed write is sent twice: the console retries every mutation once on a 5xx
 
 | Field | Value |
 |---|---|
@@ -30,4 +30,4 @@ Set `mutations.retry` to `false` (keep the single retry for queries). Where a mu
 - [ ] Case C-INV-10 passes without `knownBug`.
 
 ## Tests to add
-- Console: `queryClient.test.ts` (a mutation that rejects with a 500 is called once). Remove the `knownBug('UIX-253', …)` line from C-INV-10.
+- Console: `queryClient.test.ts` (a mutation that rejects with a 500 is called once). Remove the `knownBug('UIX-295', …)` line from C-INV-10.

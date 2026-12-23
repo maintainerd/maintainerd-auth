@@ -1,4 +1,4 @@
-# PLT-042: POST /branding accepts a template with no name, and any number of templates with the same name, in any letter case
+# PLT-053: POST /branding accepts a template with no name, and any number of templates with the same name, in any letter case
 
 | Field | Value |
 |---|---|
@@ -29,4 +29,4 @@ Require a trimmed name of 2–100 characters, and enforce uniqueness per tenant 
 - [ ] Cases C-BRD-10, C-BRD-11 and C-BRD-23 pass without `knownBug`.
 
 ## Tests to add
-- Go: validation and service tests. Remove the three `knownBug('PLT-042', …)` lines.
+- Go: validation and service tests. Remove the three `knownBug('PLT-053', …)` lines.

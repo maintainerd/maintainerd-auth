@@ -29,7 +29,7 @@ test.describe('permission denied for a lesser role', () => {
   })
 
   test('C-IDP-111 an idp:read-only admin is not offered Edit, status, Delete, Connect a client or Disconnect', async ({ page, operator, readyUser }) => {
-    knownBug('UIX-256', 'the identity provider menus, header and Connected Clients tab offer Edit, status, Delete, Connect and Disconnect to a role that only holds idp:read (same class as UIX-233)')
+    knownBug('UIX-298', 'the identity provider menus, header and Connected Clients tab offer Edit, status, Delete, Connect and Disconnect to a role that only holds idp:read (same class as UIX-233)')
     const lesser = await reader(operator, readyUser)
     const target = await seedIdp(operator)
     await signInToConsole(page, lesser)

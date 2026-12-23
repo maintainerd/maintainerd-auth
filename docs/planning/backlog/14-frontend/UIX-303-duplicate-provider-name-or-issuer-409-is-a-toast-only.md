@@ -1,4 +1,4 @@
-# UIX-261: A duplicate identity provider name or issuer is answered 409 but shown only as a toast: no field carries the error
+# UIX-303: A duplicate identity provider name or issuer is answered 409 but shown only as a toast: no field carries the error
 
 | Field | Value |
 |---|---|
@@ -29,4 +29,4 @@ Pass `conflictField: "name"` as the other forms do; for the issuer unique index 
 - [ ] Cases C-IDP-15, C-IDP-25 and C-IDP-33 pass without `knownBug`.
 
 ## Tests to add
-- Console: form test with a 409. Remove the three `knownBug('UIX-261', …)` lines.
+- Console: form test with a 409. Remove the three `knownBug('UIX-303', …)` lines.

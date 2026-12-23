@@ -29,7 +29,7 @@ test.describe('permission denied for a lesser role', () => {
   })
 
   test('C-REG-111 a registration-flow:read-only admin is not offered Edit, status, Delete, Assign Role or Remove Role', async ({ page, operator, readyUser }) => {
-    knownBug('UIX-256', 'the registration flow menus, header and Roles tab offer Edit, status, Delete, Assign Role and Remove Role to a role that only holds registration-flow:read (same class as UIX-233)')
+    knownBug('UIX-298', 'the registration flow menus, header and Roles tab offer Edit, status, Delete, Assign Role and Remove Role to a role that only holds registration-flow:read (same class as UIX-233)')
     const lesser = await reader(operator, readyUser, 'qa-flow-reader')
     const target = await seedFlow(operator)
     await signInToConsole(page, lesser)

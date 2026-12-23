@@ -1,4 +1,4 @@
-# UIX-258: Choosing an option in the Status select with the keyboard drops focus to the page body in the registration flow and identity provider forms
+# UIX-300: Choosing an option in the Status select with the keyboard drops focus to the page body in the registration flow and identity provider forms
 
 | Field | Value |
 |---|---|
@@ -28,4 +28,4 @@ Return focus to the trigger on select close, as the fixed selects do (the shared
 - [ ] Cases C-REG-19 and C-IDP-22 pass without `knownBug`.
 
 ## Tests to add
-- Console: select component test. Remove the two `knownBug('UIX-258', …)` lines.
+- Console: select component test. Remove the two `knownBug('UIX-300', …)` lines.

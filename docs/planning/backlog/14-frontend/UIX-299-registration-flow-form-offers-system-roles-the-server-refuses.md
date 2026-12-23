@@ -1,4 +1,4 @@
-# UIX-257: The registration flow form lists system roles as assignable; the server refuses every one with a 403
+# UIX-299: The registration flow form lists system roles as assignable; the server refuses every one with a 403
 
 | Field | Value |
 |---|---|
@@ -29,4 +29,4 @@ Filter `is_system` and inactive roles out of the form checklist, as `AssignRegis
 - [ ] Case C-REG-14 passes without `knownBug`.
 
 ## Tests to add
-- Console: `RegistrationFlowAddOrUpdateForm.test.tsx` (system role absent). Remove the `knownBug('UIX-257', …)` line from C-REG-14.
+- Console: `RegistrationFlowAddOrUpdateForm.test.tsx` (system role absent). Remove the `knownBug('UIX-299', …)` line from C-REG-14.

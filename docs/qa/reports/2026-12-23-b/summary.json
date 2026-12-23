@@ -120,7 +120,7 @@
       "outcome": "known-bug",
       "durationMs": 5066,
       "tickets": [
-        "PLT-042: POST /branding accepts a template without a name (and the form requires one); duplicate names are accepted too"
+        "PLT-053: POST /branding accepts a template without a name (and the form requires one); duplicate names are accepted too"
       ]
     },
     {
@@ -131,7 +131,7 @@
       "outcome": "known-bug",
       "durationMs": 6371,
       "tickets": [
-        "PLT-042: POST /branding accepts a template without a name (and the form requires one); duplicate names are accepted too"
+        "PLT-053: POST /branding accepts a template without a name (and the form requires one); duplicate names are accepted too"
       ]
     },
     {
@@ -223,7 +223,7 @@
       "outcome": "known-bug",
       "durationMs": 6648,
       "tickets": [
-        "PLT-042: POST /branding accepts a template without a name (and the form requires one); duplicate names are accepted too"
+        "PLT-053: POST /branding accepts a template without a name (and the form requires one); duplicate names are accepted too"
       ]
     },
     {
@@ -351,7 +351,7 @@
       "outcome": "known-bug",
       "durationMs": 6710,
       "tickets": [
-        "UIX-260: every template card is a button that contains the menu button: axe nested-interactive on the Themes grid (same class as UIX-220 and UIX-234)"
+        "UIX-302: every template card is a button that contains the menu button: axe nested-interactive on the Themes grid (same class as UIX-220 and UIX-234)"
       ]
     },
     {
@@ -542,7 +542,7 @@
       "outcome": "known-bug",
       "durationMs": 9859,
       "tickets": [
-        "UIX-256: the branding card menu and details header offer Edit, Set as Active, Restore and Delete to a role that only holds branding:read (same class as UIX-233)"
+        "UIX-298: the branding card menu and details header offer Edit, Set as Active, Restore and Delete to a role that only holds branding:read (same class as UIX-233)"
       ]
     },
     {
@@ -580,7 +580,7 @@
       "outcome": "known-bug",
       "durationMs": 5517,
       "tickets": [
-        "UIX-260: every template card is a button that contains the menu button: axe nested-interactive on the Themes grid (same class as UIX-220 and UIX-234)"
+        "UIX-302: every template card is a button that contains the menu button: axe nested-interactive on the Themes grid (same class as UIX-220 and UIX-234)"
       ]
     },
     {
@@ -737,7 +737,7 @@
       "outcome": "known-bug",
       "durationMs": 11069,
       "tickets": [
-        "UIX-261: a duplicate provider name or issuer is answered 409 but shown only as a toast: no field carries the error (same class as UIX-224)"
+        "UIX-303: a duplicate provider name or issuer is answered 409 but shown only as a toast: no field carries the error (same class as UIX-224)"
       ]
     },
     {
@@ -802,7 +802,7 @@
       "outcome": "known-bug",
       "durationMs": 10385,
       "tickets": [
-        "UIX-258: choosing an option in the Status select with the keyboard drops focus to the page body (UIX-221 fixed the user form only)"
+        "UIX-300: choosing an option in the Status select with the keyboard drops focus to the page body (UIX-221 fixed the user form only)"
       ]
     },
     {
@@ -833,7 +833,7 @@
       "outcome": "known-bug",
       "durationMs": 11506,
       "tickets": [
-        "UIX-261: a duplicate provider name or issuer is answered 409 but shown only as a toast: no field carries the error (same class as UIX-224)"
+        "UIX-303: a duplicate provider name or issuer is answered 409 but shown only as a toast: no field carries the error (same class as UIX-224)"
       ]
     },
     {
@@ -855,7 +855,7 @@
       "outcome": "known-bug",
       "durationMs": 11387,
       "tickets": [
-        "UIX-262: the SAML form sends the Email Attribute as config.email_attribute, which the server refuses as an unknown key (it expects attribute_mapping)"
+        "UIX-304: the SAML form sends the Email Attribute as config.email_attribute, which the server refuses as an unknown key (it expects attribute_mapping)"
       ]
     },
     {
@@ -893,7 +893,7 @@
       "outcome": "known-bug",
       "durationMs": 10993,
       "tickets": [
-        "UIX-261: a duplicate provider name or issuer is answered 409 but shown only as a toast: no field carries the error (same class as UIX-224)"
+        "UIX-303: a duplicate provider name or issuer is answered 409 but shown only as a toast: no field carries the error (same class as UIX-224)"
       ]
     },
     {
@@ -1255,7 +1255,7 @@
       "outcome": "known-bug",
       "durationMs": 6588,
       "tickets": [
-        "UIX-254: the Connect a client dialog of an identity provider accepts a second click while the first request is in flight (same class as UIX-226)"
+        "UIX-296: the Connect a client dialog of an identity provider accepts a second click while the first request is in flight (same class as UIX-226)"
       ]
     },
     {
@@ -1275,7 +1275,7 @@
       "outcome": "known-bug",
       "durationMs": 9976,
       "tickets": [
-        "UIX-256: the identity provider menus, header and Connected Clients tab offer Edit, status, Delete, Connect and Disconnect to a role that only holds idp:read (same class as UIX-233)"
+        "UIX-298: the identity provider menus, header and Connected Clients tab offer Edit, status, Delete, Connect and Disconnect to a role that only holds idp:read (same class as UIX-233)"
       ]
     },
     {
@@ -1423,7 +1423,7 @@
       "outcome": "known-bug",
       "durationMs": 7418,
       "tickets": [
-        "UIX-253: mutations are retried once on a 5xx, so a failed POST that is not idempotent leaves the browser twice"
+        "UIX-295: mutations are retried once on a 5xx, so a failed POST that is not idempotent leaves the browser twice"
       ]
     },
     {
@@ -1611,7 +1611,7 @@
       "outcome": "known-bug",
       "durationMs": 6206,
       "tickets": [
-        "UIX-254: the Resend button of the invitation details accepts a second click while the first request is in flight"
+        "UIX-296: the Resend button of the invitation details accepts a second click while the first request is in flight"
       ]
     },
     {
@@ -1703,7 +1703,7 @@
       "outcome": "known-bug",
       "durationMs": 9136,
       "tickets": [
-        "UIX-255: the accept page registers with the email address as the username, which users.username refuses: POST /register/invite answers 500 \"Registration failed\""
+        "AUN-023: the accept page registers with the email address as the username, which users.username refuses: POST /register/invite answers 500 \"Registration failed\""
       ]
     },
     {
@@ -1770,7 +1770,7 @@
       "outcome": "known-bug",
       "durationMs": 9880,
       "tickets": [
-        "UIX-256: User Management offers the Invitations tab to an admin who lacks user:invite (same class as UIX-233)"
+        "UIX-298: User Management offers the Invitations tab to an admin who lacks user:invite (same class as UIX-233)"
       ]
     },
     {
@@ -1916,7 +1916,7 @@
       "outcome": "known-bug",
       "durationMs": 11738,
       "tickets": [
-        "UIX-257: the flow form offers system roles as flow roles; the server refuses every one of them with a 403"
+        "UIX-299: the flow form offers system roles as flow roles; the server refuses every one of them with a 403"
       ]
     },
     {
@@ -1963,7 +1963,7 @@
       "outcome": "known-bug",
       "durationMs": 10051,
       "tickets": [
-        "UIX-258: choosing an option in the Status select of the registration flow form with the keyboard drops focus to the page body (UIX-221 fixed the user form only)"
+        "UIX-300: choosing an option in the Status select of the registration flow form with the keyboard drops focus to the page body (UIX-221 fixed the user form only)"
       ]
     },
     {
@@ -2282,7 +2282,7 @@
       "outcome": "known-bug",
       "durationMs": 11945,
       "tickets": [
-        "UIX-259: Select All of the Assign Roles dialog selects every role of the tenant, including system and inactive roles the list hides, so the request is refused"
+        "UIX-301: Select All of the Assign Roles dialog selects every role of the tenant, including system and inactive roles the list hides, so the request is refused"
       ]
     },
     {
@@ -2320,7 +2320,7 @@
       "outcome": "known-bug",
       "durationMs": 6829,
       "tickets": [
-        "UIX-260: the role rows of a registration flow nest a menu button inside a clickable row: axe nested-interactive (same class as UIX-220 and UIX-234)"
+        "UIX-302: the role rows of a registration flow nest a menu button inside a clickable row: axe nested-interactive (same class as UIX-220 and UIX-234)"
       ]
     },
     {
@@ -2331,7 +2331,7 @@
       "outcome": "known-bug",
       "durationMs": 7064,
       "tickets": [
-        "UIX-254: the Assign Roles dialog of a registration flow accepts a second click while the first request is in flight (same class as UIX-226)"
+        "UIX-296: the Assign Roles dialog of a registration flow accepts a second click while the first request is in flight (same class as UIX-226)"
       ]
     },
     {
@@ -2432,7 +2432,7 @@
       "outcome": "known-bug",
       "durationMs": 9546,
       "tickets": [
-        "UIX-256: the registration flow menus, header and Roles tab offer Edit, status, Delete, Assign Role and Remove Role to a role that only holds registration-flow:read (same class as UIX-233)"
+        "UIX-298: the registration flow menus, header and Roles tab offer Edit, status, Delete, Assign Role and Remove Role to a role that only holds registration-flow:read (same class as UIX-233)"
       ]
     },
     {

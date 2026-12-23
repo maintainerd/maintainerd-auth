@@ -1,4 +1,4 @@
-# UIX-259: Select All in the registration flow Assign Roles dialog selects every role of the tenant, including the system and inactive roles the list hides
+# UIX-301: Select All in the registration flow Assign Roles dialog selects every role of the tenant, including the system and inactive roles the list hides
 
 | Field | Value |
 |---|---|
@@ -28,4 +28,4 @@ Select from `filteredRoles` (the rows the user sees), and toggle Deselect All on
 - [ ] Case C-REG-72 passes without `knownBug`.
 
 ## Tests to add
-- Console: `AssignRegistrationFlowRolesDialog.test.tsx` (system role in the data, Select All). Remove the `knownBug('UIX-259', …)` line.
+- Console: `AssignRegistrationFlowRolesDialog.test.tsx` (system role in the data, Select All). Remove the `knownBug('UIX-301', …)` line.

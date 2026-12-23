@@ -149,7 +149,7 @@ test.describe('invite form', () => {
   })
 
   test('C-INV-10 a failed Send Invite is sent once: the console does not replay a write after a 5xx', async ({ page }) => {
-    knownBug('UIX-253', 'mutations are retried once on a 5xx, so a failed POST that is not idempotent leaves the browser twice')
+    knownBug('UIX-295', 'mutations are retried once on a 5xx, so a failed POST that is not idempotent leaves the browser twice')
     await page.route('**/api/v1/invite', (route) => (route.request().method() === 'POST' ? route.fulfill(SERVER_ERROR) : route.fallback()))
     const form = new InviteForm(page)
     await form.open()

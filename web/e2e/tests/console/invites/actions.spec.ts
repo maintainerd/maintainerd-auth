@@ -169,7 +169,7 @@ test.describe('resend and revoke', () => {
   })
 
   test('C-INV-41 resend from the details header; a double click sends one POST and one mail', async ({ page, operator }) => {
-    knownBug('UIX-254', 'the Resend button of the invitation details accepts a second click while the first request is in flight')
+    knownBug('UIX-296', 'the Resend button of the invitation details accepts a second click while the first request is in flight')
     const invite = await seedInvite(operator)
     await nextMail(invite.email, 0)
     await openDetails(page, invite)

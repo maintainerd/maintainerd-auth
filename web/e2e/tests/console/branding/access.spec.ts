@@ -28,7 +28,7 @@ test.describe('permission denied for a lesser role', () => {
   })
 
   test('C-BRD-81 a branding:read-only admin is not offered Edit, Set as Active, Restore or Delete', async ({ page, operator, readyUser }) => {
-    knownBug('UIX-256', 'the branding card menu and details header offer Edit, Set as Active, Restore and Delete to a role that only holds branding:read (same class as UIX-233)')
+    knownBug('UIX-298', 'the branding card menu and details header offer Edit, Set as Active, Restore and Delete to a role that only holds branding:read (same class as UIX-233)')
     const lesser = await reader(operator, readyUser)
     const target = await seedBranding(operator)
     await signInToConsole(page, lesser)
@@ -82,7 +82,7 @@ test.describe('permission denied for a lesser role', () => {
   })
 
   test('C-BRD-85 axe scan of the read-only grid', async ({ page, operator, readyUser }) => {
-    knownBug('UIX-260', 'every template card is a button that contains the menu button: axe nested-interactive on the Themes grid (same class as UIX-220 and UIX-234)')
+    knownBug('UIX-302', 'every template card is a button that contains the menu button: axe nested-interactive on the Themes grid (same class as UIX-220 and UIX-234)')
     const lesser = await reader(operator, readyUser)
     const target = await seedBranding(operator)
     await signInToConsole(page, lesser)

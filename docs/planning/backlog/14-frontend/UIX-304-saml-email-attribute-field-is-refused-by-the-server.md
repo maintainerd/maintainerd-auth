@@ -1,4 +1,4 @@
-# UIX-262: The SAML form's Email Attribute field makes the provider impossible to save: the page sends `config.email_attribute`, which the server refuses as an unknown key
+# UIX-304: The SAML form's Email Attribute field makes the provider impossible to save: the page sends `config.email_attribute`, which the server refuses as an unknown key
 
 | Field | Value |
 |---|---|
@@ -28,4 +28,4 @@ Send the value as `attribute_mapping: { email: <attribute> }` (the key the feder
 - [ ] Case C-IDP-27 passes without `knownBug`.
 
 ## Tests to add
-- Console: provider config build test. Remove the `knownBug('UIX-262', …)` line.
+- Console: provider config build test. Remove the `knownBug('UIX-304', …)` line.

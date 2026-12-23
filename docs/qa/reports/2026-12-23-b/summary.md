@@ -21,17 +21,17 @@ Outcomes: ✅ pass, ❌ known bug (fails on a filed ticket, `knownBug()`), 💥 
 - [IDP-041](../../../planning/backlog/06-idp-users-privacy/IDP-041-invite-details-omit-the-registration-flow.md) — GET /invite/{id} omits the registration flow the list returns, so the details page says "Default registration" for a flow invitation
 - [IDP-042](../../../planning/backlog/06-idp-users-privacy/IDP-042-create-identity-provider-ignores-allow-registration-false.md) — POST /identity_providers ignores allow_registration=false: the provider is created with registration allowed
 - [IDP-043](../../../planning/backlog/06-idp-users-privacy/IDP-043-identity-provider-display-name-of-blanks-is-accepted.md) — a display name of blanks passes both the form and the server and is stored
-- [PLT-042](../../../planning/backlog/07-platform-infra/PLT-042-branding-template-name-is-neither-required-nor-unique.md) — POST /branding accepts a template without a name (and the form requires one); duplicate names are accepted too
-- [UIX-253](../../../planning/backlog/14-frontend/UIX-253-a-failed-write-is-sent-twice-mutations-retry-on-5xx.md) — mutations are retried once on a 5xx, so a failed POST that is not idempotent leaves the browser twice
-- [UIX-254](../../../planning/backlog/14-frontend/UIX-254-resend-assign-roles-and-connect-client-accept-a-second-click.md) — the Assign Roles dialog of a registration flow accepts a second click while the first request is in flight (same class as UIX-226)
-- [UIX-255](../../../planning/backlog/14-frontend/UIX-255-invitation-accept-page-registers-the-email-as-the-username.md) — the accept page registers with the email address as the username, which users.username refuses: POST /register/invite answers 500 "Registration failed"
-- [UIX-256](../../../planning/backlog/14-frontend/UIX-256-menus-headers-and-tabs-offer-actions-the-role-cannot-perform-flows-providers-branding-invites.md) — the registration flow menus, header and Roles tab offer Edit, status, Delete, Assign Role and Remove Role to a role that only holds registration-flow:read (same class as UIX-233)
-- [UIX-257](../../../planning/backlog/14-frontend/UIX-257-registration-flow-form-offers-system-roles-the-server-refuses.md) — the flow form offers system roles as flow roles; the server refuses every one of them with a 403
-- [UIX-258](../../../planning/backlog/14-frontend/UIX-258-status-select-drops-focus-after-a-keyboard-choice-in-flow-and-provider-forms.md) — choosing an option in the Status select of the registration flow form with the keyboard drops focus to the page body (UIX-221 fixed the user form only)
-- [UIX-259](../../../planning/backlog/14-frontend/UIX-259-assign-roles-select-all-picks-roles-the-list-hides.md) — Select All of the Assign Roles dialog selects every role of the tenant, including system and inactive roles the list hides, so the request is refused
-- [UIX-260](../../../planning/backlog/14-frontend/UIX-260-flow-role-rows-and-branding-cards-nest-a-button-inside-a-button.md) — the role rows of a registration flow nest a menu button inside a clickable row: axe nested-interactive (same class as UIX-220 and UIX-234)
-- [UIX-261](../../../planning/backlog/14-frontend/UIX-261-duplicate-provider-name-or-issuer-409-is-a-toast-only.md) — a duplicate provider name or issuer is answered 409 but shown only as a toast: no field carries the error (same class as UIX-224)
-- [UIX-262](../../../planning/backlog/14-frontend/UIX-262-saml-email-attribute-field-is-refused-by-the-server.md) — the SAML form sends the Email Attribute as config.email_attribute, which the server refuses as an unknown key (it expects attribute_mapping)
+- [PLT-053](../../../planning/backlog/07-platform-infra/PLT-053-branding-template-name-is-neither-required-nor-unique.md) — POST /branding accepts a template without a name (and the form requires one); duplicate names are accepted too
+- [UIX-295](../../../planning/backlog/14-frontend/UIX-295-a-failed-write-is-sent-twice-mutations-retry-on-5xx.md) — mutations are retried once on a 5xx, so a failed POST that is not idempotent leaves the browser twice
+- [UIX-296](../../../planning/backlog/14-frontend/UIX-296-resend-assign-roles-and-connect-client-accept-a-second-click.md) — the Assign Roles dialog of a registration flow accepts a second click while the first request is in flight (same class as UIX-226)
+- [AUN-023](../../../planning/backlog/14-frontend/AUN-023-invitation-accept-page-registers-the-email-as-the-username.md) — the accept page registers with the email address as the username, which users.username refuses: POST /register/invite answers 500 "Registration failed"
+- [UIX-298](../../../planning/backlog/14-frontend/UIX-298-menus-headers-and-tabs-offer-actions-the-role-cannot-perform-flows-providers-branding-invites.md) — the registration flow menus, header and Roles tab offer Edit, status, Delete, Assign Role and Remove Role to a role that only holds registration-flow:read (same class as UIX-233)
+- [UIX-299](../../../planning/backlog/14-frontend/UIX-299-registration-flow-form-offers-system-roles-the-server-refuses.md) — the flow form offers system roles as flow roles; the server refuses every one of them with a 403
+- [UIX-300](../../../planning/backlog/14-frontend/UIX-300-status-select-drops-focus-after-a-keyboard-choice-in-flow-and-provider-forms.md) — choosing an option in the Status select of the registration flow form with the keyboard drops focus to the page body (UIX-221 fixed the user form only)
+- [UIX-301](../../../planning/backlog/14-frontend/UIX-301-assign-roles-select-all-picks-roles-the-list-hides.md) — Select All of the Assign Roles dialog selects every role of the tenant, including system and inactive roles the list hides, so the request is refused
+- [UIX-302](../../../planning/backlog/14-frontend/UIX-302-flow-role-rows-and-branding-cards-nest-a-button-inside-a-button.md) — the role rows of a registration flow nest a menu button inside a clickable row: axe nested-interactive (same class as UIX-220 and UIX-234)
+- [UIX-303](../../../planning/backlog/14-frontend/UIX-303-duplicate-provider-name-or-issuer-409-is-a-toast-only.md) — a duplicate provider name or issuer is answered 409 but shown only as a toast: no field carries the error (same class as UIX-224)
+- [UIX-304](../../../planning/backlog/14-frontend/UIX-304-saml-email-attribute-field-is-refused-by-the-server.md) — the SAML form sends the Email Attribute as config.email_attribute, which the server refuses as an unknown key (it expects attribute_mapping)
 
 ## console/branding
 
@@ -46,8 +46,8 @@ Outcomes: ✅ pass, ❌ known bug (fails on a filed ticket, `knownBug()`), 💥 
 | C-BRD-07 | create branding template › C-BRD-07 boundaries saved by the server: a 2 and a 100 character name, 255 character company, a 2048 character URL | ✅ |  |
 | C-BRD-08 | create branding template › C-BRD-08 255 multi-byte characters in the company name are accepted, as the form accepts them | ❌ | [IAM-040](../../../planning/backlog/05-iam-pdp-grpc-federation/IAM-040-server-length-limits-count-bytes-not-characters.md) |
 | C-BRD-09 | create branding template › C-BRD-09 the server enforces the same limits (crafted requests): lengths, URL schemes, layout | ✅ |  |
-| C-BRD-10 | create branding template › C-BRD-10 the server requires a name, as the form does | ❌ | [PLT-042](../../../planning/backlog/07-platform-infra/PLT-042-branding-template-name-is-neither-required-nor-unique.md) |
-| C-BRD-11 | create branding template › C-BRD-11 duplicate name: a second template with the same name is refused on the field, case included | ❌ | [PLT-042](../../../planning/backlog/07-platform-infra/PLT-042-branding-template-name-is-neither-required-nor-unique.md) |
+| C-BRD-10 | create branding template › C-BRD-10 the server requires a name, as the form does | ❌ | [PLT-053](../../../planning/backlog/07-platform-infra/PLT-053-branding-template-name-is-neither-required-nor-unique.md) |
+| C-BRD-11 | create branding template › C-BRD-11 duplicate name: a second template with the same name is refused on the field, case included | ❌ | [PLT-053](../../../planning/backlog/07-platform-infra/PLT-053-branding-template-name-is-neither-required-nor-unique.md) |
 | C-BRD-12 | create branding template › C-BRD-12 double submit: one POST, one template | ✅ |  |
 | C-BRD-13 | create branding template › C-BRD-13 server error: the message is shown, the form keeps its values, the button is usable again | ✅ |  |
 | C-BRD-14 | create branding template › C-BRD-14 refresh mid-form: the browser asks first, nothing is created | ✅ |  |
@@ -57,7 +57,7 @@ Outcomes: ✅ pass, ❌ known bug (fails on a filed ticket, `knownBug()`), 💥 
 | C-BRD-20 | edit branding template › C-BRD-20 happy path: change the name, company and links; the template stays inactive | ✅ |  |
 | C-BRD-21 | edit branding template › C-BRD-21 clearing a field saves it empty; a link can be removed | ✅ |  |
 | C-BRD-22 | edit branding template › C-BRD-22 required and boundary rules on edit: empty name, 101 characters, a bad URL; no PUT | ✅ |  |
-| C-BRD-23 | edit branding template › C-BRD-23 renaming onto another template's name is refused on the field, the template unchanged | ❌ | [PLT-042](../../../planning/backlog/07-platform-infra/PLT-042-branding-template-name-is-neither-required-nor-unique.md) |
+| C-BRD-23 | edit branding template › C-BRD-23 renaming onto another template's name is refused on the field, the template unchanged | ❌ | [PLT-053](../../../planning/backlog/07-platform-infra/PLT-053-branding-template-name-is-neither-required-nor-unique.md) |
 | C-BRD-24 | edit branding template › C-BRD-24 saving a template under its own name is fine; a double click sends one PUT | ✅ |  |
 | C-BRD-25 | edit branding template › C-BRD-25 server error on update: shown, the edit stays in the form | ✅ |  |
 | C-BRD-26 | edit branding template › C-BRD-26 an unknown template id shows "Branding not found", no crash, no raw keys | ✅ |  |
@@ -71,7 +71,7 @@ Outcomes: ✅ pass, ❌ known bug (fails on a filed ticket, `knownBug()`), 💥 
 | C-BRD-34 | themes grid › C-BRD-34 the server refuses what the menu hides: a system template cannot be deleted | ✅ |  |
 | C-BRD-35 | themes grid › C-BRD-35 a card opens the details page; back returns to the same filtered grid | ✅ |  |
 | C-BRD-36 | themes grid › C-BRD-36 keyboard only: Tab reaches the search, then New Template; Enter opens the form | ✅ |  |
-| C-BRD-37 | themes grid › C-BRD-37 axe scan and raw-key check: the grid and a card menu | ❌ | [UIX-260](../../../planning/backlog/14-frontend/UIX-260-flow-role-rows-and-branding-cards-nest-a-button-inside-a-button.md) |
+| C-BRD-37 | themes grid › C-BRD-37 axe scan and raw-key check: the grid and a card menu | ❌ | [UIX-302](../../../planning/backlog/14-frontend/UIX-302-flow-role-rows-and-branding-cards-nest-a-button-inside-a-button.md) |
 | C-BRD-40 | template details and delete › C-BRD-40 the header and tabs show the type, status, assets, login template and theme tokens | ✅ |  |
 | C-BRD-41 | template details and delete › C-BRD-41 the details of a system template say so and offer Restore, not Delete | ✅ |  |
 | C-BRD-42 | template details and delete › C-BRD-42 delete from the card: the button waits for the exact name; toast, gone from the grid and the API | ✅ |  |
@@ -92,11 +92,11 @@ Outcomes: ✅ pass, ❌ known bug (fails on a filed ticket, `knownBug()`), 💥 
 | C-BRD-68 | activate and restore › C-BRD-68 keyboard only: in the card menu the keys reach Set as Active; Enter confirms, Escape cancels and writes nothing | ✅ |  |
 | C-BRD-69 | activate and restore › C-BRD-69 axe scan and raw-key check: the Set as Active and the Restore Defaults dialogs | ✅ |  |
 | C-BRD-80 | permission denied for a lesser role › C-BRD-80 a branding:read-only admin sees the grid but not New Template; the create and edit routes are refused | ✅ |  |
-| C-BRD-81 | permission denied for a lesser role › C-BRD-81 a branding:read-only admin is not offered Edit, Set as Active, Restore or Delete | ❌ | [UIX-256](../../../planning/backlog/14-frontend/UIX-256-menus-headers-and-tabs-offer-actions-the-role-cannot-perform-flows-providers-branding-invites.md) |
+| C-BRD-81 | permission denied for a lesser role › C-BRD-81 a branding:read-only admin is not offered Edit, Set as Active, Restore or Delete | ❌ | [UIX-298](../../../planning/backlog/14-frontend/UIX-298-menus-headers-and-tabs-offer-actions-the-role-cannot-perform-flows-providers-branding-invites.md) |
 | C-BRD-82 | permission denied for a lesser role › C-BRD-82 writes from a branding:read-only session are refused by the server (403), nothing changes | ✅ |  |
 | C-BRD-83 | permission denied for a lesser role › C-BRD-83 activating is its own permission: branding:update cannot activate, branding:activate can; neither can delete | ✅ |  |
 | C-BRD-84 | permission denied for a lesser role › C-BRD-84 a user with no branding permissions cannot read templates either; the route says so | ✅ |  |
-| C-BRD-85 | permission denied for a lesser role › C-BRD-85 axe scan of the read-only grid | ❌ | [UIX-260](../../../planning/backlog/14-frontend/UIX-260-flow-role-rows-and-branding-cards-nest-a-button-inside-a-button.md) |
+| C-BRD-85 | permission denied for a lesser role › C-BRD-85 axe scan of the read-only grid | ❌ | [UIX-302](../../../planning/backlog/14-frontend/UIX-302-flow-role-rows-and-branding-cards-nest-a-button-inside-a-button.md) |
 | C-BRD-90 | cross-tenant isolation › C-BRD-90 another tenant's template is not found in this console and is absent from the list; every request answers 404 and nothing changes | ✅ |  |
 | C-BRD-91 | cross-tenant isolation › C-BRD-91 the other tenant has its own system templates with the same names; this tenant's are untouched by its activations | ✅ |  |
 
@@ -118,23 +118,23 @@ Outcomes: ✅ pass, ❌ known bug (fails on a filed ticket, `knownBug()`), 💥 
 | C-IDP-12 | create identity provider › C-IDP-12 boundaries saved by the server: 3 and 50 character names, 2 and 100 character display names | ✅ |  |
 | C-IDP-13 | create identity provider › C-IDP-13 a 100 character multi-byte display name is accepted, as the form accepts it | ❌ | [IAM-040](../../../planning/backlog/05-iam-pdp-grpc-federation/IAM-040-server-length-limits-count-bytes-not-characters.md) |
 | C-IDP-14 | create identity provider › C-IDP-14 the server enforces the same rules (crafted requests) | ✅ |  |
-| C-IDP-15 | create identity provider › C-IDP-15 duplicate name: refused on the Name field with a 409, nothing created | ❌ | [UIX-261](../../../planning/backlog/14-frontend/UIX-261-duplicate-provider-name-or-issuer-409-is-a-toast-only.md) |
+| C-IDP-15 | create identity provider › C-IDP-15 duplicate name: refused on the Name field with a 409, nothing created | ❌ | [UIX-303](../../../planning/backlog/14-frontend/UIX-303-duplicate-provider-name-or-issuer-409-is-a-toast-only.md) |
 | C-IDP-16 | create identity provider › C-IDP-16 the built-in provider's name is taken; the same issuer and client id twice are two providers; a display name is not unique | ✅ |  |
 | C-IDP-17 | create identity provider › C-IDP-17 double submit: one POST, one provider | ✅ |  |
 | C-IDP-18 | create identity provider › C-IDP-18 server error: the message is shown, the form keeps its values, the button is usable again | ✅ |  |
 | C-IDP-19 | create identity provider › C-IDP-19 refresh mid-form: the browser asks first, nothing is created | ✅ |  |
 | C-IDP-20 | create identity provider › C-IDP-20 back mid-form: "Discard changes?" keeps or drops the edit; back after create sends no second POST | ✅ |  |
 | C-IDP-21 | create identity provider › C-IDP-21 keyboard only: Tab through name, display name, provider, status and submit an inactive provider with Enter | ✅ |  |
-| C-IDP-22 | create identity provider › C-IDP-22 keyboard only: choosing a status or a provider with the keys keeps focus on the select | ❌ | [UIX-258](../../../planning/backlog/14-frontend/UIX-258-status-select-drops-focus-after-a-keyboard-choice-in-flow-and-provider-forms.md) |
+| C-IDP-22 | create identity provider › C-IDP-22 keyboard only: choosing a status or a provider with the keys keeps focus on the select | ❌ | [UIX-300](../../../planning/backlog/14-frontend/UIX-300-status-select-drops-focus-after-a-keyboard-choice-in-flow-and-provider-forms.md) |
 | C-IDP-23 | create identity provider › C-IDP-23 axe scan and raw-key check: the form for every provider kind, with errors | ✅ |  |
 | C-IDP-24 | create identity provider › C-IDP-24 "Allow registration" switched off on the form is saved as off | ❌ | [IDP-042](../../../planning/backlog/06-idp-users-privacy/IDP-042-create-identity-provider-ignores-allow-registration-false.md) |
-| C-IDP-25 | create identity provider › C-IDP-25 a duplicate issuer is refused on the Issuer field with a 409; the issuer is unique per tenant | ❌ | [UIX-261](../../../planning/backlog/14-frontend/UIX-261-duplicate-provider-name-or-issuer-409-is-a-toast-only.md) |
+| C-IDP-25 | create identity provider › C-IDP-25 a duplicate issuer is refused on the Issuer field with a 409; the issuer is unique per tenant | ❌ | [UIX-303](../../../planning/backlog/14-frontend/UIX-303-duplicate-provider-name-or-issuer-409-is-a-toast-only.md) |
 | C-IDP-26 | create identity provider › C-IDP-26 a whitespace-only display name is refused by the form and by the server | ❌ | [IDP-043](../../../planning/backlog/06-idp-users-privacy/IDP-043-identity-provider-display-name-of-blanks-is-accepted.md) |
-| C-IDP-27 | create identity provider › C-IDP-27 a SAML provider with an Email Attribute is saved with it | ❌ | [UIX-262](../../../planning/backlog/14-frontend/UIX-262-saml-email-attribute-field-is-refused-by-the-server.md) |
+| C-IDP-27 | create identity provider › C-IDP-27 a SAML provider with an Email Attribute is saved with it | ❌ | [UIX-304](../../../planning/backlog/14-frontend/UIX-304-saml-email-attribute-field-is-refused-by-the-server.md) |
 | C-IDP-30 | edit identity provider › C-IDP-30 happy path: change the display name, status, registration policy and scopes | ✅ |  |
 | C-IDP-31 | edit identity provider › C-IDP-31 a blank client secret keeps the stored one: the provider stays valid and active after an edit | ✅ |  |
 | C-IDP-32 | edit identity provider › C-IDP-32 required and boundary rules on edit: empty name, 51 characters, empty issuer, 101-character display name; no PUT | ✅ |  |
-| C-IDP-33 | edit identity provider › C-IDP-33 renaming onto another provider's name: 409 on the Name field, the provider unchanged | ❌ | [UIX-261](../../../planning/backlog/14-frontend/UIX-261-duplicate-provider-name-or-issuer-409-is-a-toast-only.md) |
+| C-IDP-33 | edit identity provider › C-IDP-33 renaming onto another provider's name: 409 on the Name field, the provider unchanged | ❌ | [UIX-303](../../../planning/backlog/14-frontend/UIX-303-duplicate-provider-name-or-issuer-409-is-a-toast-only.md) |
 | C-IDP-34 | edit identity provider › C-IDP-34 saving a provider under its own name is not a duplicate; a double click sends one PUT | ✅ |  |
 | C-IDP-35 | edit identity provider › C-IDP-35 server error on update: shown, the edit stays in the form | ✅ |  |
 | C-IDP-36 | edit identity provider › C-IDP-36 an unknown provider id shows "Identity provider not found" on the page and on the edit form | ✅ |  |
@@ -174,9 +174,9 @@ Outcomes: ✅ pass, ❌ known bug (fails on a filed ticket, `knownBug()`), 💥 
 | C-IDP-94 | connected clients › C-IDP-94 keyboard only: open the connect dialog with Enter and close it with Escape; focus returns to the button | ✅ |  |
 | C-IDP-95 | test connection › C-IDP-95 Test Connection with a passing probe lists every check as passed; with a failing one, the failed checks and their errors | ✅ |  |
 | C-IDP-96 | test connection › C-IDP-96 Test Connection against an issuer the server cannot reach shows a failure, not a success; a 500 is shown too | ✅ |  |
-| C-IDP-97 | connected clients › C-IDP-97 double click Connect: one POST per client | ❌ | [UIX-254](../../../planning/backlog/14-frontend/UIX-254-resend-assign-roles-and-connect-client-accept-a-second-click.md) |
+| C-IDP-97 | connected clients › C-IDP-97 double click Connect: one POST per client | ❌ | [UIX-296](../../../planning/backlog/14-frontend/UIX-296-resend-assign-roles-and-connect-client-accept-a-second-click.md) |
 | C-IDP-110 | permission denied for a lesser role › C-IDP-110 an idp:read-only admin sees the list but not New Provider; the create and edit routes are refused | ✅ |  |
-| C-IDP-111 | permission denied for a lesser role › C-IDP-111 an idp:read-only admin is not offered Edit, status, Delete, Connect a client or Disconnect | ❌ | [UIX-256](../../../planning/backlog/14-frontend/UIX-256-menus-headers-and-tabs-offer-actions-the-role-cannot-perform-flows-providers-branding-invites.md) |
+| C-IDP-111 | permission denied for a lesser role › C-IDP-111 an idp:read-only admin is not offered Edit, status, Delete, Connect a client or Disconnect | ❌ | [UIX-298](../../../planning/backlog/14-frontend/UIX-298-menus-headers-and-tabs-offer-actions-the-role-cannot-perform-flows-providers-branding-invites.md) |
 | C-IDP-112 | permission denied for a lesser role › C-IDP-112 writes from an idp:read-only session are refused by the server (403), nothing changes | ✅ |  |
 | C-IDP-113 | permission denied for a lesser role › C-IDP-113 a user with no provider permissions cannot read providers either; the route says so | ✅ |  |
 | C-IDP-114 | permission denied for a lesser role › C-IDP-114 an idp:create admin cannot use Test Connection as a probe without the permission: the route needs idp:create | ✅ |  |
@@ -197,7 +197,7 @@ Outcomes: ✅ pass, ❌ known bug (fails on a filed ticket, `knownBug()`), 💥 
 | C-INV-07 | invite form › C-INV-07 server error: the toast says so, the form keeps the address and can be sent again | ✅ |  |
 | C-INV-08 | invite form › C-INV-08 a real 4xx (101 characters) is shown to the user and nothing claims success | ✅ |  |
 | C-INV-09 | invite form › C-INV-09 a delivery failure is reported and leaves no pending invitation behind | ❌ | [IDP-038](../../../planning/backlog/06-idp-users-privacy/IDP-038-invite-is-stored-before-the-mail-is-sent-and-left-pending-when-delivery-fails.md) |
-| C-INV-10 | invite form › C-INV-10 a failed Send Invite is sent once: the console does not replay a write after a 5xx | ❌ | [UIX-253](../../../planning/backlog/14-frontend/UIX-253-a-failed-write-is-sent-twice-mutations-retry-on-5xx.md) |
+| C-INV-10 | invite form › C-INV-10 a failed Send Invite is sent once: the console does not replay a write after a 5xx | ❌ | [UIX-295](../../../planning/backlog/14-frontend/UIX-295-a-failed-write-is-sent-twice-mutations-retry-on-5xx.md) |
 | C-INV-11 | invite form › C-INV-11 inviting an address that already has a pending invitation does not create a second live link | ❌ | [IDP-039](../../../planning/backlog/06-idp-users-privacy/IDP-039-second-invitation-to-the-same-address-creates-another-live-link.md) |
 | C-INV-12 | invite form › C-INV-12 refresh mid-form: the browser asks first and nothing is sent | ✅ |  |
 | C-INV-13 | invite form › C-INV-13 back mid-form: "Discard changes?" keeps or drops the address; back after sending sends no second invitation | ✅ |  |
@@ -217,7 +217,7 @@ Outcomes: ✅ pass, ❌ known bug (fails on a filed ticket, `knownBug()`), 💥 
 | C-INV-31 | invitation details › C-INV-31 an unknown invitation id shows "Invitation not found", no crash, no raw keys | ✅ |  |
 | C-INV-32 | invitation details › C-INV-32 a revoked invitation has no actions on its details page | ✅ |  |
 | C-INV-40 | resend and revoke › C-INV-40 resend from the row: no confirm, the toast, a second mail with a fresh link | ✅ |  |
-| C-INV-41 | resend and revoke › C-INV-41 resend from the details header; a double click sends one POST and one mail | ❌ | [UIX-254](../../../planning/backlog/14-frontend/UIX-254-resend-assign-roles-and-connect-client-accept-a-second-click.md) |
+| C-INV-41 | resend and revoke › C-INV-41 resend from the details header; a double click sends one POST and one mail | ❌ | [UIX-296](../../../planning/backlog/14-frontend/UIX-296-resend-assign-roles-and-connect-client-accept-a-second-click.md) |
 | C-INV-42 | resend and revoke › C-INV-42 revoke from the row: the dialog names the address; Cancel writes nothing; Revoke answers with a toast, the badge and the API | ✅ |  |
 | C-INV-43 | resend and revoke › C-INV-43 revoke from the details header; a double click on Revoke sends one DELETE | ✅ |  |
 | C-INV-44 | resend and revoke › C-INV-44 a revoked invitation cannot be revoked or resent again: the API answers a 4xx | ✅ |  |
@@ -227,14 +227,14 @@ Outcomes: ✅ pass, ❌ known bug (fails on a filed ticket, `knownBug()`), 💥 
 | C-INV-48 | resend and revoke › C-INV-48 keyboard only: open the row menu, choose Revoke, scan the dialog, Escape cancels and writes nothing | ✅ |  |
 | C-INV-49 | resend and revoke › C-INV-49 axe scan and raw-key check: the listing, the row menu and the details menu | ✅ |  |
 | C-INV-50 | resend and revoke › C-INV-50 keyboard only: after Escape on the revoke dialog focus stays on the page, not on the body | ✅ |  |
-| C-INV-60 | accepting an invitation › C-INV-60 accept in the identity app: the invitee sets a password and is sent to the flow's callback | ❌ | [UIX-255](../../../planning/backlog/14-frontend/UIX-255-invitation-accept-page-registers-the-email-as-the-username.md) |
+| C-INV-60 | accepting an invitation › C-INV-60 accept in the identity app: the invitee sets a password and is sent to the flow's callback | ❌ | [AUN-023](../../../planning/backlog/14-frontend/AUN-023-invitation-accept-page-registers-the-email-as-the-username.md) |
 | C-INV-61 | accepting an invitation › C-INV-61 a revoked invitation's link stops working; a resent invitation's old link too | ✅ |  |
 | C-INV-62 | accepting an invitation › C-INV-62 the registration flow select lists only active flows and its client's redirect URIs; a callback of another client is refused | ✅ |  |
 | C-INV-63 | accepting an invitation › C-INV-63 a flow invitation is sent from the form: the flow and the chosen callback are saved with it | ✅ |  |
 | C-INV-64 | accepting an invitation › C-INV-64 an accepted invitation: the user exists, verified, with the invited roles; the console shows it accepted; the link is spent | ✅ |  |
 | C-INV-65 | accepting an invitation › C-INV-65 the details page of a flow invitation names the flow, as the listing does | ❌ | [IDP-041](../../../planning/backlog/06-idp-users-privacy/IDP-041-invite-details-omit-the-registration-flow.md) |
 | C-INV-80 | permission denied for a lesser role › C-INV-80 an admin without user:invite is refused /invites, /invites/create and an invitation's page; the server answers 403 to every request | ✅ |  |
-| C-INV-81 | permission denied for a lesser role › C-INV-81 the Invitations tab is not offered to an admin without user:invite | ❌ | [UIX-256](../../../planning/backlog/14-frontend/UIX-256-menus-headers-and-tabs-offer-actions-the-role-cannot-perform-flows-providers-branding-invites.md) |
+| C-INV-81 | permission denied for a lesser role › C-INV-81 the Invitations tab is not offered to an admin without user:invite | ❌ | [UIX-298](../../../planning/backlog/14-frontend/UIX-298-menus-headers-and-tabs-offer-actions-the-role-cannot-perform-flows-providers-branding-invites.md) |
 | C-INV-82 | permission denied for a lesser role › C-INV-82 an inviter cannot hand out roles they do not hold: a flow with a role the inviter lacks is refused | ✅ |  |
 | C-INV-90 | cross-tenant isolation › C-INV-90 another tenant's invitation is not found in this console: details, list, search; every request answers 404 and nothing changes | ✅ |  |
 | C-INV-91 | cross-tenant isolation › C-INV-91 an invitation cannot name another tenant's registration flow | ✅ |  |
@@ -255,12 +255,12 @@ Outcomes: ✅ pass, ❌ known bug (fails on a filed ticket, `knownBug()`), 💥 
 | C-REG-11 | create registration flow › C-REG-11 the name is unique per tenant: another flow's name cannot be taken, a system flow's name either | ✅ |  |
 | C-REG-12 | create registration flow › C-REG-12 double submit: one POST, one flow | ✅ |  |
 | C-REG-13 | create registration flow › C-REG-13 server error: the message is shown, the form keeps its values, the button is usable again | ✅ |  |
-| C-REG-14 | create registration flow › C-REG-14 a role the server refuses (a system role) is shown to the user, the form keeps its values | ❌ | [UIX-257](../../../planning/backlog/14-frontend/UIX-257-registration-flow-form-offers-system-roles-the-server-refuses.md) |
+| C-REG-14 | create registration flow › C-REG-14 a role the server refuses (a system role) is shown to the user, the form keeps its values | ❌ | [UIX-299](../../../planning/backlog/14-frontend/UIX-299-registration-flow-form-offers-system-roles-the-server-refuses.md) |
 | C-REG-15 | create registration flow › C-REG-15 a real 4xx (system role chosen, if it is offered) is shown on the form and nothing is created | ✅ |  |
 | C-REG-16 | create registration flow › C-REG-16 refresh mid-form: the browser asks first, nothing is created | ✅ |  |
 | C-REG-17 | create registration flow › C-REG-17 back mid-form: "Discard changes?" keeps or drops the edit; back after create sends no second POST | ✅ |  |
 | C-REG-18 | create registration flow › C-REG-18 keyboard only: name, status, description, switch and checkboxes reachable in order; Enter on Create submits | ✅ |  |
-| C-REG-19 | create registration flow › C-REG-19 keyboard only: the status select opens and closes with the keys and keeps focus | ❌ | [UIX-258](../../../planning/backlog/14-frontend/UIX-258-status-select-drops-focus-after-a-keyboard-choice-in-flow-and-provider-forms.md) |
+| C-REG-19 | create registration flow › C-REG-19 keyboard only: the status select opens and closes with the keys and keeps focus | ❌ | [UIX-300](../../../planning/backlog/14-frontend/UIX-300-status-select-drops-focus-after-a-keyboard-choice-in-flow-and-provider-forms.md) |
 | C-REG-20 | create registration flow › C-REG-20 axe scan and raw-key check: the empty form, with errors, with the client list open | ✅ |  |
 | C-REG-21 | client select › C-REG-21 the picked client stays visible in the Client select, also when the unfiltered list does not contain it | ✅ |  |
 | C-REG-22 | create registration flow › C-REG-22 a description of 500 multi-byte characters is accepted, as the form accepts it | ❌ | [IAM-040](../../../planning/backlog/05-iam-pdp-grpc-federation/IAM-040-server-length-limits-count-bytes-not-characters.md) |
@@ -295,12 +295,12 @@ Outcomes: ✅ pass, ❌ known bug (fails on a filed ticket, `knownBug()`), 💥 
 | C-REG-65 | flow status and delete › C-REG-65 axe scan and raw-key check: the Deactivate and Activate dialogs | ✅ |  |
 | C-REG-70 | flow roles › C-REG-70 assign a role: the dialog lists custom roles only, the toast, the row, the API | ✅ |  |
 | C-REG-71 | flow roles › C-REG-71 nothing selected: Assign Roles is disabled, so no request can be sent | ✅ |  |
-| C-REG-72 | flow roles › C-REG-72 Select All selects the roles that are listed, and only those; Deselect All clears them | ❌ | [UIX-259](../../../planning/backlog/14-frontend/UIX-259-assign-roles-select-all-picks-roles-the-list-hides.md) |
+| C-REG-72 | flow roles › C-REG-72 Select All selects the roles that are listed, and only those; Deselect All clears them | ❌ | [UIX-301](../../../planning/backlog/14-frontend/UIX-301-assign-roles-select-all-picks-roles-the-list-hides.md) |
 | C-REG-73 | flow roles › C-REG-73 remove a role: the dialog names it, Cancel writes nothing, Remove answers with a toast and the API | ✅ |  |
 | C-REG-74 | flow roles › C-REG-74 server error on assign and on remove: shown, nothing claims success, nothing changes | ✅ |  |
 | C-REG-75 | flow roles › C-REG-75 the server holds the rules the dialog states: system roles, a 51-role payload, an unknown role and a duplicate are refused | ✅ |  |
-| C-REG-76 | flow roles › C-REG-76 axe scan and raw-key check: the Roles tab with a role and the row menu | ❌ | [UIX-260](../../../planning/backlog/14-frontend/UIX-260-flow-role-rows-and-branding-cards-nest-a-button-inside-a-button.md) |
-| C-REG-77 | flow roles › C-REG-77 double click Assign Roles: one POST | ❌ | [UIX-254](../../../planning/backlog/14-frontend/UIX-254-resend-assign-roles-and-connect-client-accept-a-second-click.md) |
+| C-REG-76 | flow roles › C-REG-76 axe scan and raw-key check: the Roles tab with a role and the row menu | ❌ | [UIX-302](../../../planning/backlog/14-frontend/UIX-302-flow-role-rows-and-branding-cards-nest-a-button-inside-a-button.md) |
+| C-REG-77 | flow roles › C-REG-77 double click Assign Roles: one POST | ❌ | [UIX-296](../../../planning/backlog/14-frontend/UIX-296-resend-assign-roles-and-connect-client-accept-a-second-click.md) |
 | C-REG-90 | registration flows listing › C-REG-90 search finds a flow by name and by description; a miss shows the empty state | ✅ |  |
 | C-REG-91 | registration flows listing › C-REG-91 the Status and Type filters narrow the list and survive a reload | ✅ |  |
 | C-REG-92 | registration flows listing › C-REG-92 a row shows the name, a System badge for the system flow, the description and a copy button | ✅ |  |
@@ -311,7 +311,7 @@ Outcomes: ✅ pass, ❌ known bug (fails on a filed ticket, `knownBug()`), 💥 
 | C-REG-102 | registration flow details and link › C-REG-102 a system flow has no registration link and says why | ✅ |  |
 | C-REG-103 | registration flow details and link › C-REG-103 the Roles tab and the active tab survive a reload | ✅ |  |
 | C-REG-110 | permission denied for a lesser role › C-REG-110 a registration-flow:read-only admin sees the list but not New Registration Flow; the create and edit routes are refused | ✅ |  |
-| C-REG-111 | permission denied for a lesser role › C-REG-111 a registration-flow:read-only admin is not offered Edit, status, Delete, Assign Role or Remove Role | ❌ | [UIX-256](../../../planning/backlog/14-frontend/UIX-256-menus-headers-and-tabs-offer-actions-the-role-cannot-perform-flows-providers-branding-invites.md) |
+| C-REG-111 | permission denied for a lesser role › C-REG-111 a registration-flow:read-only admin is not offered Edit, status, Delete, Assign Role or Remove Role | ❌ | [UIX-298](../../../planning/backlog/14-frontend/UIX-298-menus-headers-and-tabs-offer-actions-the-role-cannot-perform-flows-providers-branding-invites.md) |
 | C-REG-112 | permission denied for a lesser role › C-REG-112 writes from a registration-flow:read-only session are refused by the server (403), nothing changes | ✅ |  |
 | C-REG-113 | permission denied for a lesser role › C-REG-113 a user with no flow permissions cannot read flows either; the route says so | ✅ |  |
 | C-REG-114 | permission denied for a lesser role › C-REG-114 a lesser admin cannot grant a flow a role they lack, or raise their own access through a flow | ✅ |  |

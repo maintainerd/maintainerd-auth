@@ -4,6 +4,7 @@ package e2e_test
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -90,20 +91,47 @@ func TestEnumeration_Stance(t *testing.T) {
 		same(t, s, post("/api/v1/sms-login/send", map[string]string{"phone": "+15555550199"}))
 	})
 
-	// Accepted exceptions, pinned so a change is deliberate: registration
-	// has to tell a registrant that an identifier cannot be used. A taken
-	// username is named (usernames are chosen, public handles); a taken email
-	// gets a generic 409 that does not say which detail collided.
+	// Registration (AUN-027): a registered email answers exactly like a new
+	// one, so sign-up does not reveal which emails have an account. Only a
+	// taken username is named (usernames are chosen, public handles).
 	t.Run("case 12: registration", func(t *testing.T) {
 		fresh := fmt.Sprintf("fresh-%d", agentSeq.Add(1))
-		emailTaken := post("/api/v1/register", map[string]string{"username": fresh, "email": known + "@e2e.test", "password": "E2e-Strong-Passw0rd!-x9"})
-		assert.Equal(t, http.StatusConflict, emailTaken.status, string(emailTaken.body))
-		assert.Contains(t, string(emailTaken.body), "registration could not be completed with the provided details")
-		assert.NotContains(t, string(emailTaken.body), "email")
+		pw := "E2e-Strong-Passw0rd!-x9"
+		emailTaken := post("/api/v1/register", map[string]string{"username": fresh + "-a", "email": known + "@e2e.test", "password": pw})
+		newEmail := post("/api/v1/register", map[string]string{"username": fresh + "-b", "email": fresh + "-b@e2e.test", "password": pw})
+		assert.Equal(t, http.StatusCreated, emailTaken.status, string(emailTaken.body))
+		assert.Equal(t, newEmail.status, emailTaken.status, "a taken email answers like a new one")
+		assert.Contains(t, string(emailTaken.body), "email_verification_required")
+		assertSameShape(t, newEmail.body, emailTaken.body)
+		assert.NotContains(t, string(emailTaken.body), known, "nothing in the answer names the email")
+		assert.NotContains(t, string(emailTaken.body), "@e2e.test")
 		userTaken := post("/api/v1/register", map[string]string{"username": known, "email": fresh + "@e2e.test", "password": "E2e-Strong-Passw0rd!-x9"})
 		assert.Equal(t, http.StatusConflict, userTaken.status, string(userTaken.body))
 		assert.Contains(t, string(userTaken.body), "username already taken")
-		ok := post("/api/v1/register", map[string]string{"username": fresh, "email": fresh + "@e2e.test", "password": "E2e-Strong-Passw0rd!-x9"})
-		assert.Equal(t, http.StatusCreated, ok.status, string(ok.body))
 	})
+}
+
+// assertSameShape fails unless two JSON bodies have the same keys, recursively
+// (values may differ: a new account and a taken email carry different data).
+func assertSameShape(t *testing.T, a, b []byte) {
+	t.Helper()
+	var shape func(v any) any
+	shape = func(v any) any {
+		switch x := v.(type) {
+		case map[string]any:
+			out := map[string]any{}
+			for k, e := range x {
+				out[k] = shape(e)
+			}
+			return out
+		case []any:
+			return []any{}
+		default:
+			return nil
+		}
+	}
+	var ja, jb any
+	require.NoError(t, json.Unmarshal(a, &ja))
+	require.NoError(t, json.Unmarshal(b, &jb))
+	assert.Equal(t, shape(ja), shape(jb), "the two answers have the same body shape")
 }

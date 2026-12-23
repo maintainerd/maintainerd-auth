@@ -36,7 +36,7 @@ func TestAdminUnlock_LockedUserSignsInAtOnce(t *testing.T) {
 		assert.Contains(t, err.Error(), "account_locked", "AUN-025: one lockout answer from both stores")
 	}
 
-	status, body, err := harness.Do(http.MethodPost, env.Internal.URL+"/api/v1/users/"+userUUID+"/unlock", op, nil)
+	status, body, err := harness.Do(http.MethodPost, env.Internal.URL+"/api/v1/users/"+userUUID+"/unlock", op, map[string]any{})
 	require.NoError(t, err)
 	require.Equal(t, http.StatusOK, status, string(body))
 

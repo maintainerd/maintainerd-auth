@@ -50,4 +50,5 @@ ignore:
   - "internal/platform/database"      # also covers internal/platform/database/migration
   - "internal/platform/runner"
   - "internal/setup/seeder"
+  - "scripts"                         # CI and developer tools (mutation runner), not shipped; their logic has unit tests
 

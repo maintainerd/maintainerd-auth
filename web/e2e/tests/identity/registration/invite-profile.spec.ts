@@ -84,9 +84,15 @@ test.describe('invitation', () => {
       await expectNoWrite(page, INVITE, () => form.submit.click(), () => expect(form.error(/^Password/)).toBeVisible())
     }
     for (const length of [policy.min_length, policy.max_length]) {
+      // An accepted password creates the account and leaves the form, and an
+      // invitation is single use: each accepted length gets its own invitation.
+      await page.goto(await invitationLink(operator, `${uniqueName('qa-inv')}@e2e.test`))
+      await expect(form.heading).toBeVisible()
+      await form.terms.check()
       await form.password.fill(strong(length))
       await form.confirm.fill(strong(length))
-      await expectExactlyOneWrite(page, INVITE, () => form.submit.click(), () => expect(form.submit).toBeEnabled())
+      const res = await expectExactlyOneWrite(page, INVITE, () => form.submit.click(), () => expect(form.heading).toBeHidden())
+      expect(res.ok(), `status ${res.status()}`).toBe(true)
     }
   })
 
@@ -97,7 +103,8 @@ test.describe('invitation', () => {
     await form.password.fill(SIGNUP_PASSWORD)
     await form.confirm.fill(SIGNUP_PASSWORD)
     await form.terms.check()
-    await expectExactlyOneWrite(page, INVITE, () => rapidClick(form.submit), () => expect(form.submit).toBeEnabled())
+    // The one accepted request creates the account and the page leaves the form.
+    await expectExactlyOneWrite(page, INVITE, () => rapidClick(form.submit), () => expect(form.heading).toBeHidden())
   })
 
   test('I-SGN-55 G: a 500 shows an error and keeps the form', async ({ page, operator }) => {

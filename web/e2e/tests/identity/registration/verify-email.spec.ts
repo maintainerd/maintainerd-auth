@@ -212,6 +212,10 @@ test.describe('sign-up API contract the form relies on', () => {
     expect((await post('u'.repeat(255))).status()).toBe(201)
     expect((await post('u'.repeat(256))).status()).toBe(400)
     expect((await post('józef')).status()).toBe(400)
-    expect((await post('   ')).status()).toBe(400)
+    // AUN-023: a blank username is "not given": the server derives one from the email.
+    expect((await post('   ')).status()).toBe(201)
+    // With neither a username nor an email there is nothing to derive it from.
+    const noEmail = await (await tenant.newApi()).post(`/api/v1/register?client_id=${tenant.clientId}`, { data: { username: '   ', password: SIGNUP_PASSWORD } })
+    expect(noEmail.status()).toBe(400)
   })
 })

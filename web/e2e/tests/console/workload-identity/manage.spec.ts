@@ -1,7 +1,7 @@
-import { expect, knownBug, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
+import { expect, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { expectExactlyOneWrite, expectNoWrite, rapidClick } from '../../../lib/qa/writes'
-import { FederationForm, federationBody, fixLinkedApiIdentifiers, getFederation, ISSUER, openDetails, openListingFor, rowAction, seedFederation, SERVER_ERROR, SERVER_ERROR_TEXT, typeConfirmName, WLI_API, findFederations } from './workload'
+import { FederationForm, federationBody, getFederation, ISSUER, openDetails, openListingFor, rowAction, seedFederation, SERVER_ERROR, SERVER_ERROR_TEXT, typeConfirmName, WLI_API, findFederations } from './workload'
 
 // Console › Workload identity › listing, details, edit, activate, deactivate and
 // delete (docs/qa/README.md, console/workload-identity C-WLI-30…59).
@@ -92,9 +92,8 @@ test.describe('listing and details', () => {
 })
 
 test.describe('edit', () => {
-  test.beforeEach(async ({ page, admin, operator }) => {
+  test.beforeEach(async ({ page, admin }) => {
     await signInToConsole(page, admin)
-    await fixLinkedApiIdentifiers(page, operator)
   })
 
   test('C-WLI-40 edit: the client is fixed; change name, description, pattern, scopes and mapping; toast; the API has it', async ({ page, operator }) => {
@@ -316,7 +315,6 @@ test.describe('activate, deactivate and delete', () => {
   })
 
   test('C-WLI-56 deleting the client takes its federations with it, or is refused: a trust rule never outlives its client', async ({ operator }) => {
-    knownBug('IAM-043', 'deleting a client soft-deletes it, so the FK cascade never fires and its workload identity federations stay listed and active')
     const { fed } = await seedFederation(operator)
     const gone = await operator.raw('DELETE', `/api/v1/clients/${fed.client_id}`)
     const fedGone = gone.ok() ? (await operator.raw('GET', `${WLI_API}/${fed.workload_identity_federation_id}`)).status() === 404 : false

@@ -1,6 +1,7 @@
 package client
 
 import (
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
@@ -650,6 +651,31 @@ func TestClientHandler_GetAPIs(t *testing.T) {
 		w := httptest.NewRecorder()
 		NewClientHandler(svc).GetAPIs(w, r)
 		assert.Equal(t, http.StatusOK, w.Code)
+	})
+	// IAM-042: the console derives the federation audience from this identifier.
+	t.Run("each API carries its identifier", func(t *testing.T) {
+		svc := &mockClientService{getClientAPIsFn: func(tid int64, id uuid.UUID) ([]ClientAPIServiceDataResult, error) {
+			return []ClientAPIServiceDataResult{{
+				ClientAPIUUID: uuid.New(),
+				Api:           APIServiceDataResult{APIUUID: apiUUID, Name: "api1", Identifier: "https://api.example/orders"},
+			}}, nil
+		}}
+		r := withTenant(withChiParam(httptest.NewRequest(http.MethodGet, "/", nil), "client_uuid", testResourceUUID.String()))
+		w := httptest.NewRecorder()
+		NewClientHandler(svc).GetAPIs(w, r)
+		require.Equal(t, http.StatusOK, w.Code)
+		var body struct {
+			Data struct {
+				APIs []struct {
+					API struct {
+						Identifier string `json:"identifier"`
+					} `json:"api"`
+				} `json:"apis"`
+			} `json:"data"`
+		}
+		require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
+		require.Len(t, body.Data.APIs, 1)
+		assert.Equal(t, "https://api.example/orders", body.Data.APIs[0].API.Identifier)
 	})
 }
 

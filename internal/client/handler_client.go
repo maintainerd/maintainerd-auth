@@ -748,6 +748,7 @@ func (h *ClientHandler) GetAPIs(w http.ResponseWriter, r *http.Request) {
 			Name:        api.Api.Name,
 			DisplayName: api.Api.DisplayName,
 			Description: api.Api.Description,
+			Identifier:  api.Api.Identifier,
 			Status:      api.Api.Status,
 			IsSystem:    api.Api.IsSystem,
 			CreatedAt:   api.Api.CreatedAt,

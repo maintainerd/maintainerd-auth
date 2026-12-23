@@ -842,6 +842,70 @@ func TestClientService_DeleteByUUID(t *testing.T) {
 	})
 }
 
+// fakeFederationRemover records the client whose federations were removed.
+type fakeFederationRemover struct {
+	tenantID, clientID int64
+	calls              int
+	err                error
+}
+
+func (f *fakeFederationRemover) DeleteByClientID(_ context.Context, tenantID, clientID int64) error {
+	f.calls++
+	f.tenantID, f.clientID = tenantID, clientID
+	return f.err
+}
+
+// IAM-043: clients are soft-deleted, so the federation table's ON DELETE CASCADE
+// never fires. The delete removes the client's federations in its own transaction.
+func TestClientService_DeleteByUUID_RemovesFederations(t *testing.T) {
+	cUUID, actorUUID, tenantID := uuid.New(), uuid.New(), int64(1)
+	build := func(t *testing.T, remover *fakeFederationRemover, expect func(sqlmock.Sqlmock)) ClientService {
+		gormDB, mock := newMockGormDB(t)
+		mock.ExpectBegin()
+		expect(mock)
+		c := clientWithIDP(tenantID)
+		c.ClientID = 77
+		svc := newTestClientService(gormDB, &mockClientRepo{
+			findByUUIDFn: func(_ any, _ ...string) (*Client, error) { return c, nil },
+		}, &mockClientURIRepo{}, &mockIdentityProviderReader{},
+			&mockPermissionReader{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleReader{},
+			&mockAPIReader{}, &mockActorReader{findActorFn: func(uuid.UUID) (*shared.ActorRef, error) { return actorUser(tenantID), nil }}, nil, nil)
+		svc.(*clientService).federations = remover
+		return svc
+	}
+
+	t.Run("the client's federations are removed with it", func(t *testing.T) {
+		remover := &fakeFederationRemover{}
+		svc := build(t, remover, func(mock sqlmock.Sqlmock) {
+			mock.ExpectExec(`DELETE FROM "client_permissions"`).WillReturnResult(sqlmock.NewResult(0, 1))
+			mock.ExpectExec(`UPDATE "client_uris"`).WillReturnResult(sqlmock.NewResult(0, 1))
+			mock.ExpectExec(`UPDATE "client_identity_providers"`).WillReturnResult(sqlmock.NewResult(0, 1))
+			mock.ExpectExec(`DELETE FROM "client_apis"`).WillReturnResult(sqlmock.NewResult(0, 1))
+			mock.ExpectExec(`DELETE FROM "client_roles"`).WillReturnResult(sqlmock.NewResult(0, 1))
+			mock.ExpectCommit()
+		})
+		_, err := svc.DeleteByUUID(context.Background(), cUUID, tenantID, actorUUID)
+		require.NoError(t, err)
+		assert.Equal(t, 1, remover.calls)
+		assert.Equal(t, tenantID, remover.tenantID)
+		assert.Equal(t, int64(77), remover.clientID)
+	})
+
+	t.Run("a failed federation removal rolls the delete back", func(t *testing.T) {
+		remover := &fakeFederationRemover{err: errors.New("db down")}
+		svc := build(t, remover, func(mock sqlmock.Sqlmock) {
+			mock.ExpectExec(`DELETE FROM "client_permissions"`).WillReturnResult(sqlmock.NewResult(0, 1))
+			mock.ExpectExec(`UPDATE "client_uris"`).WillReturnResult(sqlmock.NewResult(0, 1))
+			mock.ExpectExec(`UPDATE "client_identity_providers"`).WillReturnResult(sqlmock.NewResult(0, 1))
+			mock.ExpectExec(`DELETE FROM "client_apis"`).WillReturnResult(sqlmock.NewResult(0, 1))
+			mock.ExpectExec(`DELETE FROM "client_roles"`).WillReturnResult(sqlmock.NewResult(0, 1))
+			mock.ExpectRollback()
+		})
+		_, err := svc.DeleteByUUID(context.Background(), cUUID, tenantID, actorUUID)
+		require.Error(t, err)
+	})
+}
+
 // ===========================================================================
 // CreateURI / UpdateURI / DeleteURI
 // ===========================================================================

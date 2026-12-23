@@ -3,7 +3,7 @@ import { expect, knownBug, pageFetch, signInToConsole, test, toast } from '../..
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { expectNoWrite } from '../../../lib/qa/writes'
 import { seedOtherTenantApi } from '../apis/apis'
-import { FederationForm, federationBody, fixLinkedApiIdentifiers, getFederation, HEADER_KBD, ISSUER, NO_ACCESS, openDetails, openListingFor, seedFederation, seedWorkload, SERVER_ERROR, WLI_API } from './workload'
+import { FederationForm, federationBody, getFederation, HEADER_KBD, ISSUER, NO_ACCESS, openDetails, openListingFor, seedFederation, seedWorkload, SERVER_ERROR, WLI_API } from './workload'
 
 // Console › Workload identity › permission denied for a lesser role, isolation,
 // server errors on load and leaving a form half-way (docs/qa/README.md,
@@ -92,7 +92,6 @@ test.describe('permission denied for a lesser role', () => {
   })
 
   test('C-WLI-65 an admin who may create federations cannot mint scopes they do not hold: a federation allowing a scope outside the admin\'s own permissions is refused', async ({ page, operator, readyUser }) => {
-    knownBug('IAM-044', 'a federation can be created for any scope of the client: an admin holding only workload-identity-federation:create can grant scopes they do not hold')
     const writer = await operator.role(['workload-identity-federation:read', 'workload-identity-federation:create'], 'qa-wli-esc')
     const lesser = await readyUser({ roleIds: [writer.id], totp: true }) // acr=2: step-up is satisfied, so only the scope rule can refuse
     const w = await seedWorkload(operator)
@@ -121,7 +120,6 @@ test.describe('isolation', () => {
     ]
     expect(attempts.map((a) => a.status)).toEqual([404, 400, 404, 404, 404])
     // The foreign client is not offered in the form's client list either.
-    await fixLinkedApiIdentifiers(page, operator)
     const form = new FederationForm(page)
     await form.openCreate()
     await form.client.click()
@@ -157,7 +155,6 @@ test.describe('server errors on load and leaving the form', () => {
 
   test('C-WLI-69 a dirty create form: Cancel and Back ask first, a reload asks first and shows an empty form', async ({ page, admin, operator }) => {
     await signInToConsole(page, admin)
-    await fixLinkedApiIdentifiers(page, operator)
     const w = await seedWorkload(operator)
     const form = new FederationForm(page)
     await form.openCreate()
@@ -188,7 +185,6 @@ test.describe('server errors on load and leaving the form', () => {
   test('C-WLI-75 after a create, the browser Back shows an empty form and sends nothing', async ({ page, admin, operator }) => {
     knownBug('UIX-282', 'the workload identity form keeps the submitted values when the browser goes Back to it (the UIX-239 class)')
     await signInToConsole(page, admin)
-    await fixLinkedApiIdentifiers(page, operator)
     const w = await seedWorkload(operator)
     const form = new FederationForm(page)
     await form.openCreate()

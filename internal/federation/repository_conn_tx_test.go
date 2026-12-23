@@ -123,3 +123,21 @@ func TestWorkloadIdentityFederationRepository_FindPaginated(t *testing.T) {
 		require.NoError(t, mock.ExpectationsWereMet())
 	})
 }
+
+// IAM-043: a client delete removes its federations in the delete's transaction,
+// as a soft delete scoped to the tenant and the client.
+func TestWorkloadIdentityFederationRepository_DeleteByClientID(t *testing.T) {
+	db, mock := newFederationMockDB(t)
+	mock.ExpectBegin()
+	mock.ExpectExec(`UPDATE "workload_identity_federations" SET "deleted_at"=\$1 WHERE client_id = \$2 AND tenant_id = \$3 AND "workload_identity_federations"\."deleted_at" IS NULL`).
+		WithArgs(sqlmock.AnyArg(), int64(9), int64(4)).
+		WillReturnResult(sqlmock.NewResult(0, 2))
+	mock.ExpectCommit()
+
+	repo := NewWorkloadIdentityFederationRepository(db)
+	err := database.RunInTx(context.Background(), db, func(ctx context.Context) error {
+		return repo.DeleteByClientID(ctx, 4, 9)
+	})
+	require.NoError(t, err)
+	require.NoError(t, mock.ExpectationsWereMet())
+}

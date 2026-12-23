@@ -64,7 +64,7 @@ const CONFIG: Record<ClientType, Record<string, unknown>> = {
 /** A client of its own, created through the management API (a name no other test uses). */
 export async function seedClient(
   operator: Operator,
-  opts: { type?: ClientType; label?: string; status?: 'active' | 'inactive'; redirect?: string[] } = {},
+  opts: { type?: ClientType; label?: string; status?: 'active' | 'inactive'; redirect?: string[]; allowedScopes?: string[] } = {},
 ): Promise<SeededClient> {
   const type = opts.type ?? 'traditional'
   const name = `${(opts.label ?? 'qa-cli').slice(0, 20)}-${randomBytes(4).toString('hex').slice(0, 8)}`
@@ -75,7 +75,7 @@ export async function seedClient(
     client_type: type,
     domain: 'app.example.com',
     status: opts.status ?? 'active',
-    config: CONFIG[type],
+    config: opts.allowedScopes ? { ...CONFIG[type], allowed_scopes: opts.allowedScopes } : CONFIG[type],
   })
   const redirect = opts.redirect ?? (type === 'm2m' ? [] : type === 'mobile' ? ['com.example.app:/callback'] : ['https://app.example.com/callback'])
   if (redirect.length) await operator.api('PUT', `/api/v1/clients/${created.client.client_id}/uris`, { redirect_uri: redirect })

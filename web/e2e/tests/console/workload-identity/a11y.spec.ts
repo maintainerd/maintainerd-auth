@@ -2,7 +2,7 @@ import { arrowToOption } from '../events/events'
 import { expectAccessible } from '../../../lib/qa/a11y'
 import { expect, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
-import { FederationForm, federationName, findFederations, fixLinkedApiIdentifiers, HEADER_KBD, ISSUER, openDetails, openListingFor, rowAction, seedFederation, seedWorkload, typeConfirmName } from './workload'
+import { FederationForm, federationName, findFederations, HEADER_KBD, ISSUER, openDetails, openListingFor, rowAction, seedFederation, seedWorkload, typeConfirmName } from './workload'
 
 // Console › Workload identity › keyboard-only flows, the axe scan and the
 // raw-key scan of every page state and dialog (docs/qa/README.md,
@@ -11,9 +11,8 @@ import { FederationForm, federationName, findFederations, fixLinkedApiIdentifier
 test.describe.configure({ timeout: 120_000 })
 
 test.describe('keyboard, axe and translation keys', () => {
-  test.beforeEach(async ({ page, admin, operator }) => {
+  test.beforeEach(async ({ page, admin }) => {
     await signInToConsole(page, admin)
-    await fixLinkedApiIdentifiers(page, operator)
   })
 
   test('C-WLI-70 keyboard only: New Federation, every field in order, the client from the list, Create Federation', async ({ page, operator }) => {

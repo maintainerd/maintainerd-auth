@@ -46,6 +46,9 @@ type WorkloadIdentityFederationRepository interface {
 	// this to resolve which federation (if any) a presented external token maps
 	// to before verifying its signature.
 	FindActiveByIssuer(ctx context.Context, issuerURL string) ([]WorkloadIdentityFederation, error)
+	// DeleteByClientID soft-deletes every federation of the client. It joins the
+	// transaction ctx carries, so a client delete removes the trust rules with it.
+	DeleteByClientID(ctx context.Context, tenantID, clientID int64) error
 }
 
 type workloadIdentityFederationRepository struct {
@@ -112,4 +115,13 @@ func (r *workloadIdentityFederationRepository) FindActiveByIssuer(ctx context.Co
 		return nil, err
 	}
 	return federations, nil
+}
+
+// DeleteByClientID soft-deletes the client's federations (IAM-043). The table's
+// ON DELETE CASCADE never fires because clients are soft-deleted, so the client
+// domain calls this in its own delete transaction.
+func (r *workloadIdentityFederationRepository) DeleteByClientID(ctx context.Context, tenantID, clientID int64) error {
+	return r.Conn(ctx).Scopes(database.TenantScope(tenantID)).
+		Where("client_id = ?", clientID).
+		Delete(&WorkloadIdentityFederation{}).Error
 }

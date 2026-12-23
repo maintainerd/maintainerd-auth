@@ -34,7 +34,7 @@ func TestClientService_GetClientAPIs(t *testing.T) {
 		perm := &Permission{PermissionUUID: uuid.New(), Name: "read"}
 		cas := []ClientAPI{{
 			ClientAPIUUID: uuid.New(),
-			API:           API{APIUUID: uuid.New(), Name: "api1"},
+			API:           API{APIUUID: uuid.New(), Name: "api1", Identifier: "https://api.example/orders"},
 			Permissions:   []ClientPermission{{Permission: perm}},
 		}}
 		caRepo := &mockClientAPIRepo{
@@ -51,6 +51,7 @@ func TestClientService_GetClientAPIs(t *testing.T) {
 		require.NoError(t, err)
 		assert.Len(t, results, 1)
 		assert.Len(t, results[0].Permissions, 1)
+		assert.Equal(t, "https://api.example/orders", results[0].Api.Identifier) // IAM-042
 	})
 
 	t.Run("permission with nil Permission pointer", func(t *testing.T) {

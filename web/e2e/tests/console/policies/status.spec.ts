@@ -1,4 +1,5 @@
 import { expectAccessible } from '../../../lib/qa/a11y'
+import { keyboardConfirmDelete } from '../../../lib/qa/confirm'
 import { expect, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { expectExactlyOneWrite, expectNoWrite, rapidClick } from '../../../lib/qa/writes'
@@ -223,20 +224,7 @@ test.describe('delete policy', () => {
     await openDetails(page, policy)
     await headerAction(page, 'Delete Policy')
     const dialog = page.getByRole('dialog', { name: 'Delete Policy' })
-    // Every key goes through the keyboard, but each step waits for the state it
-    // depends on: keys typed before the dialog holds focus (Radix hands focus back
-    // from the closing menu) are lost, and focus() on a Delete that is still
-    // disabled does nothing, so Enter would then submit nothing.
-    const name = dialog.getByRole('textbox')
-    await name.focus()
-    await expect(name).toBeFocused()
-    await page.keyboard.type(policy.name)
-    await expect(name).toHaveValue(policy.name)
-    const confirm = dialog.getByRole('button', { name: 'Delete', exact: true })
-    await expect(confirm).toBeEnabled()
-    await confirm.focus()
-    await expect(confirm).toBeFocused()
-    await expectExactlyOneWrite(page, del(policy.id), () => page.keyboard.press('Enter'), () => expect(toast(page, 'Policy deleted successfully')).toBeVisible())
+    await keyboardConfirmDelete(page, dialog, policy.name, del(policy.id), () => expect(toast(page, 'Policy deleted successfully')).toBeVisible())
     expect((await operator.raw('GET', `/api/v1/policies/${policy.id}`)).status()).toBe(404)
   })
 

@@ -59,23 +59,27 @@ type forgotPasswordService struct {
 	mailer            *email.Mailer
 }
 
-func NewForgotPasswordService(
-	db *gorm.DB,
-	userRepo UserRepository,
-	userTokenRepo UserTokenRepository,
-	clientRepo ClientRepository,
-	tenants TenantResolver,
-	emailTemplateRepo branding.EmailTemplateRepository,
-	mailer *email.Mailer,
-) ForgotPasswordService {
+// ForgotPasswordServiceDeps are the collaborators of the forgot-password service.
+type ForgotPasswordServiceDeps struct {
+	DB                *gorm.DB
+	UserRepo          UserRepository
+	UserTokenRepo     UserTokenRepository
+	ClientRepo        ClientRepository
+	Tenants           TenantResolver
+	EmailTemplateRepo branding.EmailTemplateRepository
+	// Mailer delivers the reset mail; nil sends nothing.
+	Mailer *email.Mailer
+}
+
+func NewForgotPasswordService(d ForgotPasswordServiceDeps) ForgotPasswordService {
 	return &forgotPasswordService{
-		db:                db,
-		userRepo:          userRepo,
-		userTokenRepo:     userTokenRepo,
-		clientRepo:        clientRepo,
-		tenants:           tenants,
-		emailTemplateRepo: emailTemplateRepo,
-		mailer:            mailer,
+		db:                d.DB,
+		userRepo:          d.UserRepo,
+		userTokenRepo:     d.UserTokenRepo,
+		clientRepo:        d.ClientRepo,
+		tenants:           d.Tenants,
+		emailTemplateRepo: d.EmailTemplateRepo,
+		mailer:            d.Mailer,
 	}
 }
 

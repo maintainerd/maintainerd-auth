@@ -1,4 +1,4 @@
-# UIX-263: After a save, the browser Back button reopens the edit form as dirty: Cancel asks to discard changes nobody made
+# UIX-294: After a save, the browser Back button reopens the edit form as dirty: Cancel asks to discard changes nobody made
 
 | Field | Value |
 |---|---|
@@ -29,4 +29,4 @@ Reset the form from the freshly fetched record whenever the cached data changes 
 
 ## Tests to add
 - Console: form test (mount with stale cached data, then fresh data; `isDirty` is false).
-- Remove the `knownBug('UIX-258', …)` line from `web/e2e/tests/console/templates/form.spec.ts`.
+- Remove the `knownBug('UIX-289', …)` line from `web/e2e/tests/console/templates/form.spec.ts`.

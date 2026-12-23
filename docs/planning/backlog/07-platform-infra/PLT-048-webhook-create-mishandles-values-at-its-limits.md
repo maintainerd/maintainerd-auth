@@ -1,4 +1,4 @@
-# PLT-044: Webhook create stores max_retries 0 as 3, accepts timeout_seconds 0 and answers 500 to a URL over the column width
+# PLT-048: Webhook create stores max_retries 0 as 3, accepts timeout_seconds 0 and answers 500 to a URL over the column width
 
 | Field | Value |
 |---|---|
@@ -31,4 +31,4 @@ Create the row with explicit columns (`Select("*")` / `Omit` the defaulted colum
 
 ## Tests to add
 - Go: repository/service test for a zero retry count; validation test for the three rules.
-- Remove the `knownBug('PLT-044', …)` lines from `web/e2e/tests/console/webhooks/form.spec.ts`.
+- Remove the `knownBug('PLT-048', …)` lines from `web/e2e/tests/console/webhooks/form.spec.ts`.

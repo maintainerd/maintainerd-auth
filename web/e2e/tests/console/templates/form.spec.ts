@@ -111,7 +111,7 @@ for (const kind of [EMAIL, SMS]) {
     })
 
     test(`${idFor(kind, 8)} D a whitespace-only body is refused on the form, nothing is sent`, async ({ page, operator }) => {
-      knownBug('UIX-253', 'the template forms accept whitespace-only content and the email subject has no maximum')
+      knownBug('UIX-284', 'the template forms accept whitespace-only content and the email subject has no maximum')
       const body = kind.fields[kind.fields.length - 1]
       await withTemplate(operator, kind, async (original) => {
         const form = new TemplateForm(page, kind)
@@ -123,7 +123,7 @@ for (const kind of [EMAIL, SMS]) {
     })
 
     test(`${idFor(kind, 10)} A one success toast per save (the hook and the page both announce it)`, async ({ page, operator }) => {
-      knownBug('UIX-254', 'saving a template shows the success toast twice')
+      knownBug('UIX-285', 'saving a template shows the success toast twice')
       await withTemplate(operator, kind, async (original) => {
         const form = new TemplateForm(page, kind)
         await form.open(idOf(kind, original))
@@ -238,7 +238,7 @@ for (const kind of [EMAIL, SMS]) {
     })
 
     test(`${idFor(kind, 17)} J after saving, browser Back sends no second PUT and a clean Cancel leaves without a prompt`, async ({ page, operator }) => {
-      knownBug('UIX-258', 'the edit form reopened by the browser Back after a save is dirty: Cancel asks to discard changes that were never made')
+      knownBug('UIX-289', 'the edit form reopened by the browser Back after a save is dirty: Cancel asks to discard changes that were never made')
       await withTemplate(operator, kind, async (original) => {
         const form = new TemplateForm(page, kind)
         await form.open(idOf(kind, original))
@@ -330,7 +330,7 @@ test.describe('email template subject', () => {
   })
 
   test('C-TPL-21 D a subject of 256 characters is refused on the field before any request', async ({ page, operator }) => {
-    knownBug('UIX-253', 'the template forms accept whitespace-only content and the email subject has no maximum')
+    knownBug('UIX-284', 'the template forms accept whitespace-only content and the email subject has no maximum')
     const t = await getTemplate(operator, EMAIL, EMAIL.reader)
     const form = new TemplateForm(page, EMAIL)
     await form.open(idOf(EMAIL, t))
@@ -355,7 +355,7 @@ test.describe('email template subject', () => {
   })
 
   test('C-TPL-22 C the server refuses a body that is not a valid template (an unclosed action would break every send)', async ({ page, operator }) => {
-    knownBug('PLT-042', 'template content is not validated on save: whitespace-only subjects, unparsable bodies and unbounded SMS messages are stored')
+    knownBug('PLT-046', 'template content is not validated on save: whitespace-only subjects, unparsable bodies and unbounded SMS messages are stored')
     await withTemplate(operator, EMAIL, async (original) => {
       const form = new TemplateForm(page, EMAIL)
       await form.open(idOf(EMAIL, original))
@@ -368,7 +368,7 @@ test.describe('email template subject', () => {
   })
 
   test('C-TPL-23 D a whitespace-only subject is refused (it would send mail with a blank subject line)', async ({ page, operator }) => {
-    knownBug('PLT-042', 'template content is not validated on save: whitespace-only subjects, unparsable bodies and unbounded SMS messages are stored')
+    knownBug('PLT-046', 'template content is not validated on save: whitespace-only subjects, unparsable bodies and unbounded SMS messages are stored')
     await withTemplate(operator, EMAIL, async (original) => {
       const form = new TemplateForm(page, EMAIL)
       await form.open(idOf(EMAIL, original))
@@ -384,7 +384,7 @@ test.describe('SMS template message', () => {
   })
 
   test('C-TPL-51 C the server refuses a message that is not a valid template ({{.OTP is stored today)', async ({ page, operator }) => {
-    knownBug('PLT-042', 'template content is not validated on save: whitespace-only subjects, unparsable bodies and unbounded SMS messages are stored')
+    knownBug('PLT-046', 'template content is not validated on save: whitespace-only subjects, unparsable bodies and unbounded SMS messages are stored')
     await withTemplate(operator, SMS, async (original) => {
       const form = new TemplateForm(page, SMS)
       await form.open(idOf(SMS, original))
@@ -410,7 +410,7 @@ test.describe('SMS template message', () => {
   })
 
   test('C-TPL-53 D the server bounds an SMS message (a text over the carrier limit is refused, not stored)', async ({ operator }) => {
-    knownBug('PLT-042', 'template content is not validated on save: whitespace-only subjects, unparsable bodies and unbounded SMS messages are stored')
+    knownBug('PLT-046', 'template content is not validated on save: whitespace-only subjects, unparsable bodies and unbounded SMS messages are stored')
     await withTemplate(operator, SMS, async (original) => {
       const res = await operator.raw('PUT', `${SMS.api}/${idOf(SMS, original)}`, { description: 'long', message: 'm'.repeat(5000), status: 'active' })
       expect(res.status()).toBe(400)

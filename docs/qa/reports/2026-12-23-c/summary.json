@@ -73,7 +73,7 @@
       "outcome": "known-bug",
       "durationMs": 10713,
       "tickets": [
-        "UIX-255: the messaging configure forms show no error summary and show a server refusal only as a toast"
+        "UIX-286: the messaging configure forms show no error summary and show a server refusal only as a toast"
       ]
     },
     {
@@ -129,7 +129,7 @@
       "outcome": "known-bug",
       "durationMs": 10116,
       "tickets": [
-        "UIX-255: the messaging configure forms show no error summary and show a server refusal only as a toast"
+        "UIX-286: the messaging configure forms show no error summary and show a server refusal only as a toast"
       ]
     },
     {
@@ -140,7 +140,7 @@
       "outcome": "known-bug",
       "durationMs": 9014,
       "tickets": [
-        "PLT-043: the email and SMS config APIs store values the forms refuse or the server should clean: a padded host, a javascript: logo URL, a negative daily limit, a malformed From Number"
+        "PLT-047: the email and SMS config APIs store values the forms refuse or the server should clean: a padded host, a javascript: logo URL, a negative daily limit, a malformed From Number"
       ]
     },
     {
@@ -169,7 +169,7 @@
       "outcome": "known-bug",
       "durationMs": 10508,
       "tickets": [
-        "UIX-255: the messaging configure forms show no error summary and show a server refusal only as a toast"
+        "UIX-286: the messaging configure forms show no error summary and show a server refusal only as a toast"
       ]
     },
     {
@@ -263,7 +263,7 @@
       "outcome": "known-bug",
       "durationMs": 10734,
       "tickets": [
-        "UIX-255: the messaging configure forms show no error summary and show a server refusal only as a toast"
+        "UIX-286: the messaging configure forms show no error summary and show a server refusal only as a toast"
       ]
     },
     {
@@ -301,7 +301,7 @@
       "outcome": "known-bug",
       "durationMs": 7036,
       "tickets": [
-        "PLT-043: the email and SMS config APIs store values the forms refuse or the server should clean: a padded host, a javascript: logo URL, a negative daily limit, a malformed From Number"
+        "PLT-047: the email and SMS config APIs store values the forms refuse or the server should clean: a padded host, a javascript: logo URL, a negative daily limit, a malformed From Number"
       ]
     },
     {
@@ -330,7 +330,7 @@
       "outcome": "known-bug",
       "durationMs": 11489,
       "tickets": [
-        "UIX-255: the messaging configure forms show no error summary and show a server refusal only as a toast"
+        "UIX-286: the messaging configure forms show no error summary and show a server refusal only as a toast"
       ]
     },
     {
@@ -379,7 +379,7 @@
       "outcome": "known-bug",
       "durationMs": 11339,
       "tickets": [
-        "UIX-259: menus and headers offer actions the signed-in role cannot perform (templates, webhooks, security rules)"
+        "UIX-290: menus and headers offer actions the signed-in role cannot perform (templates, webhooks, security rules)"
       ]
     },
     {
@@ -453,7 +453,7 @@
       "outcome": "known-bug",
       "durationMs": 10789,
       "tickets": [
-        "UIX-263: a cleared number field on the security forms is turned into a number (0 or 1) and saved, instead of being refused as required"
+        "UIX-294: a cleared number field on the security forms is turned into a number (0 or 1) and saved, instead of being refused as required"
       ]
     },
     {
@@ -464,7 +464,7 @@
       "outcome": "known-bug",
       "durationMs": 14446,
       "tickets": [
-        "UIX-263: the security forms coerce or ignore number input: a cleared or below-minimum value becomes 0 or 1 and is saved, and an error does not clear when the value is fixed"
+        "UIX-294: the security forms coerce or ignore number input: a cleared or below-minimum value becomes 0 or 1 and is saved, and an error does not clear when the value is fixed"
       ]
     },
     {
@@ -547,7 +547,7 @@
       "outcome": "known-bug",
       "durationMs": 10088,
       "tickets": [
-        "UIX-263: a cleared number field on the security forms is turned into a number (0 or 1) and saved, instead of being refused as required"
+        "UIX-294: a cleared number field on the security forms is turned into a number (0 or 1) and saved, instead of being refused as required"
       ]
     },
     {
@@ -558,7 +558,7 @@
       "outcome": "known-bug",
       "durationMs": 16111,
       "tickets": [
-        "UIX-263: the security forms coerce or ignore number input: a cleared or below-minimum value becomes 0 or 1 and is saved, and an error does not clear when the value is fixed"
+        "UIX-294: the security forms coerce or ignore number input: a cleared or below-minimum value becomes 0 or 1 and is saved, and an error does not clear when the value is fixed"
       ]
     },
     {
@@ -623,7 +623,7 @@
       "outcome": "known-bug",
       "durationMs": 5024,
       "tickets": [
-        "PLT-048: security settings without a maximum accept any number, however large (2147483648 hours of lockout reset, 2147483648 sessions)"
+        "PLT-052: security settings without a maximum accept any number, however large (2147483648 hours of lockout reset, 2147483648 sessions)"
       ]
     },
     {
@@ -643,7 +643,7 @@
       "outcome": "known-bug",
       "durationMs": 11009,
       "tickets": [
-        "UIX-263: a cleared number field on the security forms is turned into a number (0 or 1) and saved, instead of being refused as required"
+        "UIX-294: a cleared number field on the security forms is turned into a number (0 or 1) and saved, instead of being refused as required"
       ]
     },
     {
@@ -654,7 +654,7 @@
       "outcome": "known-bug",
       "durationMs": 17065,
       "tickets": [
-        "UIX-263: the security forms coerce or ignore number input: a cleared or below-minimum value becomes 0 or 1 and is saved, and an error does not clear when the value is fixed"
+        "UIX-294: the security forms coerce or ignore number input: a cleared or below-minimum value becomes 0 or 1 and is saved, and an error does not clear when the value is fixed"
       ]
     },
     {
@@ -719,7 +719,7 @@
       "outcome": "known-bug",
       "durationMs": 5184,
       "tickets": [
-        "PLT-048: security settings without a maximum accept any number, however large (2147483648 hours of lockout reset, 2147483648 sessions)"
+        "PLT-052: security settings without a maximum accept any number, however large (2147483648 hours of lockout reset, 2147483648 sessions)"
       ]
     },
     {
@@ -739,7 +739,7 @@
       "outcome": "known-bug",
       "durationMs": 17411,
       "tickets": [
-        "UIX-263: a cleared number field on the security forms is turned into a number (0 or 1) and saved, instead of being refused as required"
+        "UIX-294: a cleared number field on the security forms is turned into a number (0 or 1) and saved, instead of being refused as required"
       ]
     },
     {
@@ -750,7 +750,7 @@
       "outcome": "known-bug",
       "durationMs": 10997,
       "tickets": [
-        "UIX-263: the security forms coerce or ignore number input: a cleared or below-minimum value becomes 0 or 1 and is saved, and an error does not clear when the value is fixed"
+        "UIX-294: the security forms coerce or ignore number input: a cleared or below-minimum value becomes 0 or 1 and is saved, and an error does not clear when the value is fixed"
       ]
     },
     {
@@ -833,7 +833,7 @@
       "outcome": "known-bug",
       "durationMs": 10975,
       "tickets": [
-        "UIX-263: a cleared number field on the security forms is turned into a number (0 or 1) and saved, instead of being refused as required"
+        "UIX-294: a cleared number field on the security forms is turned into a number (0 or 1) and saved, instead of being refused as required"
       ]
     },
     {
@@ -907,7 +907,7 @@
       "outcome": "known-bug",
       "durationMs": 5025,
       "tickets": [
-        "PLT-048: security settings without a maximum accept any number, however large (2147483648 hours of lockout reset, 2147483648 sessions)"
+        "PLT-052: security settings without a maximum accept any number, however large (2147483648 hours of lockout reset, 2147483648 sessions)"
       ]
     },
     {
@@ -927,7 +927,7 @@
       "outcome": "known-bug",
       "durationMs": 10604,
       "tickets": [
-        "UIX-263: a cleared number field on the security forms is turned into a number (0 or 1) and saved, instead of being refused as required"
+        "UIX-294: a cleared number field on the security forms is turned into a number (0 or 1) and saved, instead of being refused as required"
       ]
     },
     {
@@ -938,7 +938,7 @@
       "outcome": "known-bug",
       "durationMs": 16706,
       "tickets": [
-        "UIX-263: the security forms coerce or ignore number input: a cleared or below-minimum value becomes 0 or 1 and is saved, and an error does not clear when the value is fixed"
+        "UIX-294: the security forms coerce or ignore number input: a cleared or below-minimum value becomes 0 or 1 and is saved, and an error does not clear when the value is fixed"
       ]
     },
     {
@@ -1003,7 +1003,7 @@
       "outcome": "known-bug",
       "durationMs": 4863,
       "tickets": [
-        "PLT-048: security settings without a maximum accept any number, however large (2147483648 hours of lockout reset, 2147483648 sessions)"
+        "PLT-052: security settings without a maximum accept any number, however large (2147483648 hours of lockout reset, 2147483648 sessions)"
       ]
     },
     {
@@ -1023,7 +1023,7 @@
       "outcome": "known-bug",
       "durationMs": 10082,
       "tickets": [
-        "UIX-263: a cleared number field on the security forms is turned into a number (0 or 1) and saved, instead of being refused as required"
+        "UIX-294: a cleared number field on the security forms is turned into a number (0 or 1) and saved, instead of being refused as required"
       ]
     },
     {
@@ -1034,7 +1034,7 @@
       "outcome": "known-bug",
       "durationMs": 14952,
       "tickets": [
-        "UIX-263: the security forms coerce or ignore number input: a cleared or below-minimum value becomes 0 or 1 and is saved, and an error does not clear when the value is fixed"
+        "UIX-294: the security forms coerce or ignore number input: a cleared or below-minimum value becomes 0 or 1 and is saved, and an error does not clear when the value is fixed"
       ]
     },
     {
@@ -1306,7 +1306,7 @@
       "outcome": "known-bug",
       "durationMs": 5884,
       "tickets": [
-        "UIX-257: the security forms do not check the cross-field and upper-limit rules the server enforces; the person learns only after a round trip"
+        "UIX-288: the security forms do not check the cross-field and upper-limit rules the server enforces; the person learns only after a round trip"
       ]
     },
     {
@@ -1317,7 +1317,7 @@
       "outcome": "known-bug",
       "durationMs": 5907,
       "tickets": [
-        "UIX-257: the security forms do not check the cross-field and upper-limit rules the server enforces; the person learns only after a round trip"
+        "UIX-288: the security forms do not check the cross-field and upper-limit rules the server enforces; the person learns only after a round trip"
       ]
     },
     {
@@ -1328,7 +1328,7 @@
       "outcome": "known-bug",
       "durationMs": 5497,
       "tickets": [
-        "UIX-257: the security forms do not check the cross-field and upper-limit rules the server enforces; the person learns only after a round trip"
+        "UIX-288: the security forms do not check the cross-field and upper-limit rules the server enforces; the person learns only after a round trip"
       ]
     },
     {
@@ -1339,7 +1339,7 @@
       "outcome": "known-bug",
       "durationMs": 5591,
       "tickets": [
-        "UIX-257: the security forms do not check the cross-field and upper-limit rules the server enforces; the person learns only after a round trip"
+        "UIX-288: the security forms do not check the cross-field and upper-limit rules the server enforces; the person learns only after a round trip"
       ]
     },
     {
@@ -1350,7 +1350,7 @@
       "outcome": "known-bug",
       "durationMs": 6376,
       "tickets": [
-        "UIX-257: the security forms do not check the cross-field and upper-limit rules the server enforces; the person learns only after a round trip"
+        "UIX-288: the security forms do not check the cross-field and upper-limit rules the server enforces; the person learns only after a round trip"
       ]
     },
     {
@@ -1397,7 +1397,7 @@
       "outcome": "known-bug",
       "durationMs": 24,
       "tickets": [
-        "PLT-047: the Token settings cannot be saved with no additional claims: an empty list is dropped by the update and the server answers \"config cannot be empty\""
+        "PLT-051: the Token settings cannot be saved with no additional claims: an empty list is dropped by the update and the server answers \"config cannot be empty\""
       ]
     },
     {
@@ -1453,7 +1453,7 @@
       "outcome": "known-bug",
       "durationMs": 4816,
       "tickets": [
-        "PLT-042: free-text fields are stored without a content check: blank or unbounded template bodies, SMS messages and IP rule descriptions"
+        "PLT-046: free-text fields are stored without a content check: blank or unbounded template bodies, SMS messages and IP rule descriptions"
       ]
     },
     {
@@ -1473,7 +1473,7 @@
       "outcome": "known-bug",
       "durationMs": 6662,
       "tickets": [
-        "UIX-260: a second click is sent while the first request is in flight: the IP rule dialog and the webhook event switches (the class of UIX-219 and UIX-226)"
+        "UIX-291: a second click is sent while the first request is in flight: the IP rule dialog and the webhook event switches (the class of UIX-219 and UIX-226)"
       ]
     },
     {
@@ -1574,7 +1574,7 @@
       "outcome": "known-bug",
       "durationMs": 5548,
       "tickets": [
-        "UIX-260: a second click is sent while the first request is in flight: the IP rule dialog and the webhook event switches (the class of UIX-219 and UIX-226)"
+        "UIX-291: a second click is sent while the first request is in flight: the IP rule dialog and the webhook event switches (the class of UIX-219 and UIX-226)"
       ]
     },
     {
@@ -1603,7 +1603,7 @@
       "outcome": "known-bug",
       "durationMs": 10991,
       "tickets": [
-        "PLT-046: the IP rules list answers 500 when it is filtered by ip_address, so the search box of the tab never returns rows"
+        "PLT-050: the IP rules list answers 500 when it is filtered by ip_address, so the search box of the tab never returns rows"
       ]
     },
     {
@@ -1686,7 +1686,7 @@
       "outcome": "known-bug",
       "durationMs": 10610,
       "tickets": [
-        "UIX-259: menus and headers offer actions the signed-in role cannot perform (templates, webhooks, security, messaging)"
+        "UIX-290: menus and headers offer actions the signed-in role cannot perform (templates, webhooks, security, messaging)"
       ]
     },
     {
@@ -1715,7 +1715,7 @@
       "outcome": "known-bug",
       "durationMs": 10836,
       "tickets": [
-        "UIX-259: menus and headers offer actions the signed-in role cannot perform (templates, webhooks, security, messaging)"
+        "UIX-290: menus and headers offer actions the signed-in role cannot perform (templates, webhooks, security, messaging)"
       ]
     },
     {
@@ -1800,7 +1800,7 @@
       "outcome": "known-bug",
       "durationMs": 10499,
       "tickets": [
-        "UIX-253: the template forms accept whitespace-only content and the email subject has no maximum"
+        "UIX-284: the template forms accept whitespace-only content and the email subject has no maximum"
       ]
     },
     {
@@ -1820,7 +1820,7 @@
       "outcome": "known-bug",
       "durationMs": 10836,
       "tickets": [
-        "UIX-254: saving a template shows the success toast twice"
+        "UIX-285: saving a template shows the success toast twice"
       ]
     },
     {
@@ -1876,7 +1876,7 @@
       "outcome": "known-bug",
       "durationMs": 16979,
       "tickets": [
-        "UIX-258: the edit form reopened by the browser Back after a save is dirty: Cancel asks to discard changes that were never made"
+        "UIX-289: the edit form reopened by the browser Back after a save is dirty: Cancel asks to discard changes that were never made"
       ]
     },
     {
@@ -1914,7 +1914,7 @@
       "outcome": "known-bug",
       "durationMs": 5749,
       "tickets": [
-        "UIX-253: the template forms accept whitespace-only content and the email subject has no maximum"
+        "UIX-284: the template forms accept whitespace-only content and the email subject has no maximum"
       ]
     },
     {
@@ -1925,7 +1925,7 @@
       "outcome": "known-bug",
       "durationMs": 10111,
       "tickets": [
-        "PLT-042: template content is not validated on save: whitespace-only subjects, unparsable bodies and unbounded SMS messages are stored"
+        "PLT-046: template content is not validated on save: whitespace-only subjects, unparsable bodies and unbounded SMS messages are stored"
       ]
     },
     {
@@ -1936,7 +1936,7 @@
       "outcome": "known-bug",
       "durationMs": 10497,
       "tickets": [
-        "PLT-042: template content is not validated on save: whitespace-only subjects, unparsable bodies and unbounded SMS messages are stored"
+        "PLT-046: template content is not validated on save: whitespace-only subjects, unparsable bodies and unbounded SMS messages are stored"
       ]
     },
     {
@@ -1992,7 +1992,7 @@
       "outcome": "known-bug",
       "durationMs": 12614,
       "tickets": [
-        "UIX-253: the template forms accept whitespace-only content and the email subject has no maximum"
+        "UIX-284: the template forms accept whitespace-only content and the email subject has no maximum"
       ]
     },
     {
@@ -2012,7 +2012,7 @@
       "outcome": "known-bug",
       "durationMs": 10212,
       "tickets": [
-        "UIX-254: saving a template shows the success toast twice"
+        "UIX-285: saving a template shows the success toast twice"
       ]
     },
     {
@@ -2068,7 +2068,7 @@
       "outcome": "known-bug",
       "durationMs": 17697,
       "tickets": [
-        "UIX-258: the edit form reopened by the browser Back after a save is dirty: Cancel asks to discard changes that were never made"
+        "UIX-289: the edit form reopened by the browser Back after a save is dirty: Cancel asks to discard changes that were never made"
       ]
     },
     {
@@ -2106,7 +2106,7 @@
       "outcome": "known-bug",
       "durationMs": 5926,
       "tickets": [
-        "PLT-042: template content is not validated on save: whitespace-only subjects, unparsable bodies and unbounded SMS messages are stored"
+        "PLT-046: template content is not validated on save: whitespace-only subjects, unparsable bodies and unbounded SMS messages are stored"
       ]
     },
     {
@@ -2126,7 +2126,7 @@
       "outcome": "known-bug",
       "durationMs": 4950,
       "tickets": [
-        "PLT-042: template content is not validated on save: whitespace-only subjects, unparsable bodies and unbounded SMS messages are stored"
+        "PLT-046: template content is not validated on save: whitespace-only subjects, unparsable bodies and unbounded SMS messages are stored"
       ]
     },
     {
@@ -2353,7 +2353,7 @@
       "outcome": "known-bug",
       "durationMs": 10545,
       "tickets": [
-        "UIX-259: menus and headers offer actions the signed-in role cannot perform (templates, webhooks, security rules)"
+        "UIX-290: menus and headers offer actions the signed-in role cannot perform (templates, webhooks, security rules)"
       ]
     },
     {
@@ -2454,7 +2454,7 @@
       "outcome": "known-bug",
       "durationMs": 10771,
       "tickets": [
-        "UIX-259: menus and headers offer actions the signed-in role cannot perform (templates, webhooks, security rules)"
+        "UIX-290: menus and headers offer actions the signed-in role cannot perform (templates, webhooks, security rules)"
       ]
     },
     {
@@ -2528,7 +2528,7 @@
       "outcome": "known-bug",
       "durationMs": 5849,
       "tickets": [
-        "UIX-256: the webhook form accepts http:// and private addresses; the server refuses them, so the person learns only after a round trip"
+        "UIX-287: the webhook form accepts http:// and private addresses; the server refuses them, so the person learns only after a round trip"
       ]
     },
     {
@@ -2557,7 +2557,7 @@
       "outcome": "known-bug",
       "durationMs": 5038,
       "tickets": [
-        "PLT-044: webhook create mishandles values at its limits: max_retries 0 is stored as 3, timeout_seconds 0 is accepted, and a URL over the column width is a 500"
+        "PLT-048: webhook create mishandles values at its limits: max_retries 0 is stored as 3, timeout_seconds 0 is accepted, and a URL over the column width is a 500"
       ]
     },
     {
@@ -2660,7 +2660,7 @@
       "outcome": "known-bug",
       "durationMs": 5963,
       "tickets": [
-        "PLT-044: webhook create mishandles values at its limits: max_retries 0 is stored as 3, timeout_seconds 0 is accepted, and a URL over the column width is a 500"
+        "PLT-048: webhook create mishandles values at its limits: max_retries 0 is stored as 3, timeout_seconds 0 is accepted, and a URL over the column width is a 500"
       ]
     },
     {
@@ -2682,7 +2682,7 @@
       "outcome": "known-bug",
       "durationMs": 4989,
       "tickets": [
-        "PLT-044: webhook create mishandles values at its limits: max_retries 0 is stored as 3, timeout_seconds 0 is accepted, and a URL over the column width is a 500"
+        "PLT-048: webhook create mishandles values at its limits: max_retries 0 is stored as 3, timeout_seconds 0 is accepted, and a URL over the column width is a 500"
       ]
     },
     {
@@ -2702,7 +2702,7 @@
       "outcome": "known-bug",
       "durationMs": 13683,
       "tickets": [
-        "PLT-045: PUT with rotate_secret answers without a signing_secret, so the console has no new secret to show"
+        "PLT-049: PUT with rotate_secret answers without a signing_secret, so the console has no new secret to show"
       ]
     },
     {
@@ -2749,7 +2749,7 @@
       "outcome": "known-bug",
       "durationMs": 11001,
       "tickets": [
-        "PLT-045: PUT with rotate_secret answers without a signing_secret, so the console has no new secret to show"
+        "PLT-049: PUT with rotate_secret answers without a signing_secret, so the console has no new secret to show"
       ]
     },
     {
@@ -2949,7 +2949,7 @@
       "outcome": "known-bug",
       "durationMs": 5494,
       "tickets": [
-        "UIX-260: the IP rule dialog and the webhook event switches send a second request on a double click (same class as UIX-219/226, outside the dialogs they fixed)"
+        "UIX-291: the IP rule dialog and the webhook event switches send a second request on a double click (same class as UIX-219/226, outside the dialogs they fixed)"
       ]
     },
     {
@@ -2987,7 +2987,7 @@
       "outcome": "known-bug",
       "durationMs": 5563,
       "tickets": [
-        "UIX-261: Replay on one endpoint's deliveries tab posts only the event id, so the server replays it to every active endpoint of the tenant"
+        "UIX-292: Replay on one endpoint's deliveries tab posts only the event id, so the server replays it to every active endpoint of the tenant"
       ]
     },
     {
@@ -2998,7 +2998,7 @@
       "outcome": "known-bug",
       "durationMs": 5671,
       "tickets": [
-        "UIX-261: Replay on one endpoint's deliveries tab posts only the event id, so the server replays it to every active endpoint of the tenant"
+        "UIX-292: Replay on one endpoint's deliveries tab posts only the event id, so the server replays it to every active endpoint of the tenant"
       ]
     },
     {
@@ -3027,7 +3027,7 @@
       "outcome": "known-bug",
       "durationMs": 6489,
       "tickets": [
-        "UIX-262: the event rows on the webhook Events tab fail colour contrast (axe color-contrast, serious, 90 nodes)"
+        "UIX-293: the event rows on the webhook Events tab fail colour contrast (axe color-contrast, serious, 90 nodes)"
       ]
     },
     {
@@ -3101,7 +3101,7 @@
       "outcome": "known-bug",
       "durationMs": 10402,
       "tickets": [
-        "UIX-259: menus and headers offer actions the signed-in role cannot perform (templates, webhooks, security rules, messaging)"
+        "UIX-290: menus and headers offer actions the signed-in role cannot perform (templates, webhooks, security rules, messaging)"
       ]
     },
     {

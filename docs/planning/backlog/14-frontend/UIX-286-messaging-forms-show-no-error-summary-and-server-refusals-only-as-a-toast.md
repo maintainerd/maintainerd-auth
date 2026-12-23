@@ -1,4 +1,4 @@
-# UIX-259: The messaging configure forms have no error summary, no field errors from the server and no client maximum on text fields
+# UIX-290: The messaging configure forms have no error summary, no field errors from the server and no client maximum on text fields
 
 | Field | Value |
 |---|---|
@@ -34,4 +34,4 @@ Add `FormErrorSummary` to both pages, add `.max(255)` (SID/host/username/from na
 
 ## Tests to add
 - Console: component tests for both pages (summary count, max lengths, server error mapping).
-- Remove the `knownBug('UIX-254', …)` lines from `web/e2e/tests/console/messaging/`.
+- Remove the `knownBug('UIX-285', …)` lines from `web/e2e/tests/console/messaging/`.

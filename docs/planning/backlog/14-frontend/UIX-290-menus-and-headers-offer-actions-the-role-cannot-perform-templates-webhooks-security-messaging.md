@@ -1,4 +1,4 @@
-# UIX-259: Template, webhook, security and messaging screens offer actions to a role that can only read
+# UIX-290: Template, webhook, security and messaging screens offer actions to a role that can only read
 
 | Field | Value |
 |---|---|
@@ -33,4 +33,4 @@ Gate each control with `useCan("<res>:update|create|delete")` as the role and cl
 
 ## Tests to add
 - Console: `access.test.ts` (configure routes need `:update`) and action-menu tests per area.
-- Remove the `knownBug('UIX-259', …)` lines from `web/e2e/tests/console/{templates,webhooks,security,messaging}/`.
+- Remove the `knownBug('UIX-290', …)` lines from `web/e2e/tests/console/{templates,webhooks,security,messaging}/`.

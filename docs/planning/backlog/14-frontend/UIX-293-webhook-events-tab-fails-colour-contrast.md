@@ -1,4 +1,4 @@
-# UIX-262: The event rows of a webhook's Events tab fail colour contrast
+# UIX-293: The event rows of a webhook's Events tab fail colour contrast
 
 | Field | Value |
 |---|---|
@@ -28,4 +28,4 @@ Drop the opacity on the text (use the `text-muted-foreground` token, which meets
 - [ ] Case C-WHK-79 passes without `knownBug`.
 
 ## Tests to add
-- Remove the `knownBug('UIX-262', …)` line from `web/e2e/tests/console/webhooks/actions.spec.ts`.
+- Remove the `knownBug('UIX-293', …)` line from `web/e2e/tests/console/webhooks/actions.spec.ts`.

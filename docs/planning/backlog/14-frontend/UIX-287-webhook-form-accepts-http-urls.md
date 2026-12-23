@@ -1,4 +1,4 @@
-# UIX-260: The webhook form accepts http:// URLs; only the server refuses them, after the round trip
+# UIX-291: The webhook form accepts http:// URLs; only the server refuses them, after the round trip
 
 | Field | Value |
 |---|---|
@@ -29,4 +29,4 @@ Add a `.test("https", …)` to the schema (`value.startsWith("https://")`) with 
 
 ## Tests to add
 - Console: `webhookSchema.test.ts` (http refused, https accepted).
-- Remove the `knownBug('UIX-255', …)` line from `web/e2e/tests/console/webhooks/form.spec.ts`.
+- Remove the `knownBug('UIX-286', …)` line from `web/e2e/tests/console/webhooks/form.spec.ts`.

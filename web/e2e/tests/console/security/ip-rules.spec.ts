@@ -113,7 +113,7 @@ test.describe('add IP rule', () => {
   })
 
   test('C-SEC-205 D the server refuses an over-long description and a whitespace-only one (crafted requests)', async ({ operator, rules }) => {
-    knownBug('PLT-042', 'free-text fields are stored without a content check: blank or unbounded template bodies, SMS messages and IP rule descriptions')
+    knownBug('PLT-046', 'free-text fields are stored without a content check: blank or unbounded template bodies, SMS messages and IP rule descriptions')
     for (const description of ['d'.repeat(5000), '   ']) {
       const res = await operator.raw('POST', IP_API, { ip_address: uniqueIp(), type: 'deny', description, status: 'inactive' })
       if (res.status() === 201) rules.track((await res.json()).data.ip_restriction_rule_id)
@@ -139,7 +139,7 @@ test.describe('add IP rule', () => {
   })
 
   test('C-SEC-207 F double click Add Rule sends exactly one POST; one rule exists', async ({ page, operator, rules }) => {
-    knownBug('UIX-260', 'a second click is sent while the first request is in flight: the IP rule dialog and the webhook event switches (the class of UIX-219 and UIX-226)')
+    knownBug('UIX-291', 'a second click is sent while the first request is in flight: the IP rule dialog and the webhook event switches (the class of UIX-219 and UIX-226)')
     const ip = uniqueIp()
     await openRules(page)
     await page.getByRole('button', { name: 'Add IP Rule' }).first().click()
@@ -303,7 +303,7 @@ test.describe('IP rule actions', () => {
   })
 
   test('C-SEC-225 F double click Update sends exactly one PUT', async ({ page, rules }) => {
-    knownBug('UIX-260', 'a second click is sent while the first request is in flight: the IP rule dialog and the webhook event switches (the class of UIX-219 and UIX-226)')
+    knownBug('UIX-291', 'a second click is sent while the first request is in flight: the IP rule dialog and the webhook event switches (the class of UIX-219 and UIX-226)')
     const rule = await rules.seed()
     await ruleAction(page, rule.ip_address, 'Edit Rule')
     const dialog = new RuleDialog(page)
@@ -340,7 +340,7 @@ test.describe('IP rule actions', () => {
   })
 
   test('C-SEC-228 A the search box finds a rule by its address and by its description, the status filter narrows the list, and both survive a reload', async ({ page, rules }) => {
-    knownBug('PLT-046', 'the IP rules list answers 500 when it is filtered by ip_address, so the search box of the tab never returns rows')
+    knownBug('PLT-050', 'the IP rules list answers 500 when it is filtered by ip_address, so the search box of the tab never returns rows')
     const label = `qa-filter-${Date.now().toString(36)}`
     const [denyActive, denyInactive] = [await rules.seed({ description: `${label} a` }), await rules.seed({ description: `${label} b`, status: 'inactive' })]
     await openRules(page, denyActive.ip_address)

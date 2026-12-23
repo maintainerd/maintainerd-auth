@@ -1,4 +1,4 @@
-# UIX-258: Saving an email or SMS template shows the success toast twice
+# UIX-289: Saving an email or SMS template shows the success toast twice
 
 | Field | Value |
 |---|---|
@@ -30,4 +30,4 @@ Keep the toast in the hook (the page does not need it) or in the page and drop i
 
 ## Tests to add
 - Console: a hook test asserting one `showSuccess` call per update.
-- Remove the `knownBug('UIX-254', …)` line from `web/e2e/tests/console/templates/form.spec.ts`.
+- Remove the `knownBug('UIX-285', …)` line from `web/e2e/tests/console/templates/form.spec.ts`.

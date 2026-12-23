@@ -1,4 +1,4 @@
-# PLT-047: The Token settings cannot be saved with no additional claims
+# PLT-051: The Token settings cannot be saved with no additional claims
 
 | Field | Value |
 |---|---|
@@ -29,4 +29,4 @@ Use pointers to slices (`*[]string`) in the update DTO so an empty list is a val
 
 ## Tests to add
 - Go: decode test for an empty list versus an absent field.
-- Remove the `knownBug('PLT-047', …)` line from `web/e2e/tests/console/security/enforcement.spec.ts`.
+- Remove the `knownBug('PLT-051', …)` line from `web/e2e/tests/console/security/enforcement.spec.ts`.

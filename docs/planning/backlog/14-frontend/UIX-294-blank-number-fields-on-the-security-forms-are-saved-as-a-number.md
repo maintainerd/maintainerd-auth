@@ -1,4 +1,4 @@
-# UIX-263: A cleared number field on the security forms is turned into a number and saved
+# UIX-294: A cleared number field on the security forms is turned into a number and saved
 
 | Field | Value |
 |---|---|
@@ -31,4 +31,4 @@ Keep the typed text in the form state (`valueAsNumber` with `NaN` → `undefined
 
 ## Tests to add
 - Console: per page test (clear, submit → required).
-- Remove the `knownBug('UIX-263', …)` line from the B case of `web/e2e/tests/console/security/settings.spec.ts`.
+- Remove the `knownBug('UIX-294', …)` line from the B case of `web/e2e/tests/console/security/settings.spec.ts`.

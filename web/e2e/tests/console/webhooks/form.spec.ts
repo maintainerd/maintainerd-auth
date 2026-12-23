@@ -129,7 +129,7 @@ test.describe('create webhook', () => {
   })
 
   test('C-WHK-06 C a plain http:// URL is refused by the form before any request (the server only accepts https)', async ({ page }) => {
-    knownBug('UIX-256', 'the webhook form accepts http:// and private addresses; the server refuses them, so the person learns only after a round trip')
+    knownBug('UIX-287', 'the webhook form accepts http:// and private addresses; the server refuses them, so the person learns only after a round trip')
     const form = new WebhookForm(page)
     await form.openCreate()
     await form.url.fill('http://hooks.qa.example/plain')
@@ -169,7 +169,7 @@ test.describe('create webhook', () => {
   })
 
   test('C-WHK-20 D Max retries 0 (never retry) is saved as 0, and a timeout of 1 second as 1', async ({ page, operator, hooks }) => {
-    knownBug('PLT-044', 'webhook create mishandles values at its limits: max_retries 0 is stored as 3, timeout_seconds 0 is accepted, and a URL over the column width is a 500')
+    knownBug('PLT-048', 'webhook create mishandles values at its limits: max_retries 0 is stored as 3, timeout_seconds 0 is accepted, and a URL over the column width is a 500')
     const form = new WebhookForm(page)
     const url = uniqueUrl('zero')
     await form.openCreate()
@@ -184,7 +184,7 @@ test.describe('create webhook', () => {
   })
 
   test('C-WHK-09 D the server enforces the same limits as the form (crafted requests)', async ({ operator, hooks }) => {
-    knownBug('PLT-044', 'webhook create mishandles values at its limits: max_retries 0 is stored as 3, timeout_seconds 0 is accepted, and a URL over the column width is a 500')
+    knownBug('PLT-048', 'webhook create mishandles values at its limits: max_retries 0 is stored as 3, timeout_seconds 0 is accepted, and a URL over the column width is a 500')
     const ok = { url: uniqueUrl('bad'), status: 'active', max_retries: 3, timeout_seconds: 30, subscribe_all: true }
     const bad: Record<string, unknown>[] = [
       { ...ok, max_retries: -1 },
@@ -204,7 +204,7 @@ test.describe('create webhook', () => {
   })
 
   test('C-WHK-22 D the server refuses a URL longer than the form allows (2049 characters) with a 400', async ({ operator, hooks }) => {
-    knownBug('PLT-044', 'webhook create mishandles values at its limits: max_retries 0 is stored as 3, timeout_seconds 0 is accepted, and a URL over the column width is a 500')
+    knownBug('PLT-048', 'webhook create mishandles values at its limits: max_retries 0 is stored as 3, timeout_seconds 0 is accepted, and a URL over the column width is a 500')
     const res = await operator.raw('POST', API, { url: urlOfLength(2049), status: 'active', max_retries: 3, timeout_seconds: 30, subscribe_all: true })
     if (res.status() === 201) hooks.track((await res.json()).data.webhook_endpoint_id)
     expect(res.status()).toBe(400)
@@ -436,7 +436,7 @@ test.describe('edit webhook', () => {
   })
 
   test('C-WHK-31 A Rotate signing secret: a new secret is shown once and the old one is not returned again', async ({ page, operator, hooks }) => {
-    knownBug('PLT-045', 'PUT with rotate_secret answers without a signing_secret, so the console has no new secret to show')
+    knownBug('PLT-049', 'PUT with rotate_secret answers without a signing_secret, so the console has no new secret to show')
     const hook = await hooks.seed()
     const form = new WebhookForm(page)
     await form.openEdit(hook.id)
@@ -502,7 +502,7 @@ test.describe('edit webhook', () => {
   })
 
   test('C-WHK-36 F double click Update with Rotate signing secret rotates once: one PUT, one secret', async ({ page, hooks }) => {
-    knownBug('PLT-045', 'PUT with rotate_secret answers without a signing_secret, so the console has no new secret to show')
+    knownBug('PLT-049', 'PUT with rotate_secret answers without a signing_secret, so the console has no new secret to show')
     const hook = await hooks.seed()
     const form = new WebhookForm(page)
     await form.openEdit(hook.id)

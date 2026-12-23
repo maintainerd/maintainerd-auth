@@ -101,7 +101,7 @@ test.describe('webhooks listing', () => {
 
 test.describe('webhooks: permission denied for a lesser role', () => {
   test('C-WHK-110 H a webhook-endpoint:read-only admin sees the list and details but no New Webhook, Edit, status, Delete, event switch or Replay; create and edit are refused', async ({ page, operator, readyUser, hooks }) => {
-    knownBug('UIX-259', 'menus and headers offer actions the signed-in role cannot perform (templates, webhooks, security rules, messaging)')
+    knownBug('UIX-290', 'menus and headers offer actions the signed-in role cannot perform (templates, webhooks, security rules, messaging)')
     const reader = await operator.role(['webhook-endpoint:read', 'user:read'], 'qa-whk-reader')
     const lesser = await readyUser({ roleIds: [reader.id], totp: true })
     const hook = await hooks.seed({ subscribe_all: false })

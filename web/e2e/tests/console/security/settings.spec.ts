@@ -58,7 +58,7 @@ SETTINGS.forEach((setting, index) => {
     })
 
     test(`${id(2)} B a cleared number field is refused with its own message: summary, aria-invalid, no PUT`, async ({ page, operator }) => {
-      knownBug('UIX-263', 'a cleared number field on the security forms is turned into a number (0 or 1) and saved, instead of being refused as required')
+      knownBug('UIX-294', 'a cleared number field on the security forms is turned into a number (0 or 1) and saved, instead of being refused as required')
       await withSetting(operator, setting, async () => {
         await swallowWrites(page, setting)
         const form = new ConfigPage(page, setting)
@@ -72,7 +72,7 @@ SETTINGS.forEach((setting, index) => {
     })
 
     test(`${id(3)} C D every number field refuses a value just outside its form limits (message, aria-invalid, no PUT)`, async ({ page, operator }) => {
-      if (setting.id !== 'token') knownBug('UIX-263', 'the security forms coerce or ignore number input: a cleared or below-minimum value becomes 0 or 1 and is saved, and an error does not clear when the value is fixed')
+      if (setting.id !== 'token') knownBug('UIX-294', 'the security forms coerce or ignore number input: a cleared or below-minimum value becomes 0 or 1 and is saved, and an error does not clear when the value is fixed')
       await withSetting(operator, setting, async () => {
         await swallowWrites(page, setting)
         const form = new ConfigPage(page, setting)
@@ -227,7 +227,7 @@ SETTINGS.forEach((setting, index) => {
 
     test(`${id(0)} D a value that cannot be stored (2147483648) is refused on ${setting.benign.label}`, async ({ operator }) => {
       const f = setting.numbers.find((n) => n.key === setting.benign.key)!
-      if (f.server.max === undefined) knownBug('PLT-048', 'security settings without a maximum accept any number, however large (2147483648 hours of lockout reset, 2147483648 sessions)')
+      if (f.server.max === undefined) knownBug('PLT-052', 'security settings without a maximum accept any number, however large (2147483648 hours of lockout reset, 2147483648 sessions)')
       await withSetting(operator, setting, async () => {
         expect((await operator.raw('PUT', setting.api, { [setting.benign.key]: 2 ** 31 })).status()).toBe(400)
       })

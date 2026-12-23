@@ -1,4 +1,4 @@
-# UIX-262: The security forms do not check the cross-field and upper-limit rules the server enforces
+# UIX-293: The security forms do not check the cross-field and upper-limit rules the server enforces
 
 | Field | Value |
 |---|---|
@@ -30,4 +30,4 @@ Add the missing `.max()` and `.test()` rules to the schemas (they are listed in 
 
 ## Tests to add
 - Console: schema tests per setting (each limit and each cross-field rule).
-- Remove the `knownBug('UIX-257', …)` and `knownBug('UIX-224', …)` lines from `web/e2e/tests/console/security/rules.spec.ts`.
+- Remove the `knownBug('UIX-288', …)` and `knownBug('UIX-224', …)` lines from `web/e2e/tests/console/security/rules.spec.ts`.

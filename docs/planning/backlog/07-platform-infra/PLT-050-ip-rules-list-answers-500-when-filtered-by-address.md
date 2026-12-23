@@ -1,4 +1,4 @@
-# PLT-046: The IP rules list answers 500 when it is filtered by ip_address, so the tab's search box never returns rows
+# PLT-050: The IP rules list answers 500 when it is filtered by ip_address, so the tab's search box never returns rows
 
 | Field | Value |
 |---|---|
@@ -30,4 +30,4 @@ Compare `ip_address::text ILIKE ?` (or `host(ip_address)`), or cast the term wit
 
 ## Tests to add
 - Go: repository test for the `ip_address` filter.
-- Remove the `knownBug('PLT-046', …)` line from `web/e2e/tests/console/security/ip-rules.spec.ts`.
+- Remove the `knownBug('PLT-050', …)` line from `web/e2e/tests/console/security/ip-rules.spec.ts`.

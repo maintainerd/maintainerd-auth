@@ -94,7 +94,7 @@ test.describe('security tabs', () => {
 
 test.describe('security: permission denied for a lesser role', () => {
   test('C-SEC-310 H a security-setting:read-only admin sees every settings tab but no Configure button; the configure routes are refused', async ({ page, operator, readyUser }) => {
-    knownBug('UIX-259', 'menus and headers offer actions the signed-in role cannot perform (templates, webhooks, security, messaging)')
+    knownBug('UIX-290', 'menus and headers offer actions the signed-in role cannot perform (templates, webhooks, security, messaging)')
     const reader = await operator.role(['security-setting:read', 'user:read'], 'qa-sec-reader')
     const lesser = await readyUser({ roleIds: [reader.id], totp: true })
     await signInToConsole(page, lesser)
@@ -131,7 +131,7 @@ test.describe('security: permission denied for a lesser role', () => {
   })
 
   test('C-SEC-313 H an ip-restriction-rule:read-only admin sees the rules but no Add IP Rule or row actions; the browser is answered 403 to create, update, status and delete', async ({ page, operator, readyUser, rules }) => {
-    knownBug('UIX-259', 'menus and headers offer actions the signed-in role cannot perform (templates, webhooks, security, messaging)')
+    knownBug('UIX-290', 'menus and headers offer actions the signed-in role cannot perform (templates, webhooks, security, messaging)')
     const reader = await operator.role(['ip-restriction-rule:read', 'user:read'], 'qa-ip-reader')
     const lesser = await readyUser({ roleIds: [reader.id], totp: true })
     const rule = await rules.seed()

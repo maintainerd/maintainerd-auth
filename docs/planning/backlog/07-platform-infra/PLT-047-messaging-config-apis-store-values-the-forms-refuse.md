@@ -1,4 +1,4 @@
-# PLT-043: The email and SMS config APIs store values the forms refuse: a padded host, a javascript: logo URL, a negative daily limit, a malformed From Number
+# PLT-047: The email and SMS config APIs store values the forms refuse: a padded host, a javascript: logo URL, a negative daily limit, a malformed From Number
 
 | Field | Value |
 |---|---|
@@ -31,4 +31,4 @@ Trim host, username and addresses; accept only http(s) for `logo_url` (and cap i
 
 ## Tests to add
 - Go: `validation_email_config_test.go` / `validation_sms_config_test.go` rows for each rule.
-- Remove the `knownBug('PLT-043', …)` lines from `web/e2e/tests/console/messaging/`.
+- Remove the `knownBug('PLT-047', …)` lines from `web/e2e/tests/console/messaging/`.

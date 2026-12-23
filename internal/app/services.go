@@ -710,7 +710,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		userConsentService:       userConsentSvc,
 		userTrustedDeviceService: userTrustedDeviceSvc,
 		inviteService:            inviteService,
-		forgotPasswordService:    authn.NewForgotPasswordService(db, signInAccounts, newAuthnUserTokenRepoAdapter(r.userTokenRepo), newAuthnClientRepoAdapter(r.clientRepo), tenantResolver, r.emailTemplateRepo, mailer),
+		forgotPasswordService:    authn.NewForgotPasswordService(authn.ForgotPasswordServiceDeps{DB: db, UserRepo: signInAccounts, UserTokenRepo: newAuthnUserTokenRepoAdapter(r.userTokenRepo), ClientRepo: newAuthnClientRepoAdapter(r.clientRepo), Tenants: tenantResolver, EmailTemplateRepo: r.emailTemplateRepo, Mailer: mailer}),
 		resetPasswordService: authn.NewResetPasswordService(authn.ResetPasswordServiceDeps{
 			Mailer:              mailer,
 			DB:                  db,

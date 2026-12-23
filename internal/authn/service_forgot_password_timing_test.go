@@ -89,15 +89,9 @@ func TestForgotPasswordService_SendPasswordResetEmail_TimingDoesNotRevealExisten
 		gormDB, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectCommit()
-		return NewForgotPasswordService(
-			gormDB,
-			&mockUserRepo{findByEmailFn: func(string) (*User, error) { return user, nil }},
-			&mockUserTokenRepo{findByUserIDAndTokenTypeFn: func(int64, string) ([]UserToken, error) { return nil, nil }},
-			&mockClientRepo{findSystemFn: func() (*Client, error) { return buildActiveClient(), nil }},
-			nil, &mockEmailTemplateRepo{findByNameFn: func(string) (*branding.EmailTemplate, error) {
-				return &branding.EmailTemplate{Subject: "Reset", BodyHTML: `<a href="{{.ResetURL}}">R</a>`}, nil
-			}}, nil,
-		)
+		return NewForgotPasswordService(ForgotPasswordServiceDeps{DB: gormDB, UserRepo: &mockUserRepo{findByEmailFn: func(string) (*User, error) { return user, nil }}, UserTokenRepo: &mockUserTokenRepo{findByUserIDAndTokenTypeFn: func(int64, string) ([]UserToken, error) { return nil, nil }}, ClientRepo: &mockClientRepo{findSystemFn: func() (*Client, error) { return buildActiveClient(), nil }}, Tenants: nil, EmailTemplateRepo: &mockEmailTemplateRepo{findByNameFn: func(string) (*branding.EmailTemplate, error) {
+			return &branding.EmailTemplate{Subject: "Reset", BodyHTML: `<a href="{{.ResetURL}}">R</a>`}, nil
+		}}, Mailer: nil})
 	}
 
 	_, err := newService(t, nil).SendPasswordResetEmail(context.Background(), "nobody@example.com", nil, nil, true)
@@ -158,17 +152,11 @@ func TestForgotPasswordService_SendPasswordResetEmail_AsyncSendFailureStillSucce
 	mock.ExpectBegin()
 	mock.ExpectCommit()
 
-	svc := NewForgotPasswordService(
-		gormDB,
-		&mockUserRepo{findByEmailFn: func(string) (*User, error) {
-			return &User{UserID: 1, UserUUID: uuid.New(), Email: "user@example.com", Status: shared.StatusActive}, nil
-		}},
-		&mockUserTokenRepo{findByUserIDAndTokenTypeFn: func(int64, string) ([]UserToken, error) { return nil, nil }},
-		&mockClientRepo{findSystemFn: func() (*Client, error) { return buildActiveClient(), nil }},
-		nil, &mockEmailTemplateRepo{findByNameFn: func(string) (*branding.EmailTemplate, error) {
-			return &branding.EmailTemplate{Subject: "Reset", BodyHTML: `<a href="{{.ResetURL}}">R</a>`}, nil
-		}}, nil,
-	)
+	svc := NewForgotPasswordService(ForgotPasswordServiceDeps{DB: gormDB, UserRepo: &mockUserRepo{findByEmailFn: func(string) (*User, error) {
+		return &User{UserID: 1, UserUUID: uuid.New(), Email: "user@example.com", Status: shared.StatusActive}, nil
+	}}, UserTokenRepo: &mockUserTokenRepo{findByUserIDAndTokenTypeFn: func(int64, string) ([]UserToken, error) { return nil, nil }}, ClientRepo: &mockClientRepo{findSystemFn: func() (*Client, error) { return buildActiveClient(), nil }}, Tenants: nil, EmailTemplateRepo: &mockEmailTemplateRepo{findByNameFn: func(string) (*branding.EmailTemplate, error) {
+		return &branding.EmailTemplate{Subject: "Reset", BodyHTML: `<a href="{{.ResetURL}}">R</a>`}, nil
+	}}, Mailer: nil})
 
 	resp, err := svc.SendPasswordResetEmail(context.Background(), "user@example.com", nil, nil, true)
 	require.NoError(t, err)

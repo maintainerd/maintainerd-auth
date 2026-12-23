@@ -140,30 +140,11 @@ func (r PolicyCreateRequestDTO) Validate() error {
 	)
 }
 
+// Validate applies the create rules to the same fields; ChangeReason is free text.
 func (r PolicyUpdateRequestDTO) Validate() error {
-	return validation.ValidateStruct(&r,
-		validation.Field(&r.Name,
-			validation.Required.Error("Policy name is required"),
-			validation.RuneLength(3, 150).Error("Policy name must be between 3 and 150 characters"),
-			validation.Match(policyNamePattern).Error("Policy name must contain only lowercase letters, numbers, underscores, colons, forward slashes, backslashes, and hyphens"),
-		),
-		validation.Field(&r.Description,
-			validation.RuneLength(0, 500).Error("Description must be at most 500 characters"),
-		),
-		validation.Field(&r.Document,
-			validation.Required.Error("Policy document is required"),
-			validation.By(validatePolicyDocumentStructure),
-		),
-		validation.Field(&r.Version,
-			validation.Required.Error("Version is required"),
-			shared.NotBlank("Version is required"),
-			validation.RuneLength(1, 20).Error("Version must be between 1 and 20 characters"),
-		),
-		validation.Field(&r.Status,
-			validation.Required.Error("Status is required"),
-			validation.In(shared.StatusActive, shared.StatusInactive).Error("Status must be one of: active, inactive"),
-		),
-	)
+	return PolicyCreateRequestDTO{
+		Name: r.Name, Description: r.Description, Document: r.Document, Version: r.Version, Status: r.Status,
+	}.Validate()
 }
 
 func (r PolicyFilterDTO) Validate() error {

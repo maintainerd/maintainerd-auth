@@ -9,6 +9,9 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 )
 
+// webhookURLMaxLength is the width of the webhook_endpoints.url column.
+const webhookURLMaxLength = 2048
+
 var webhookURLRule = validation.By(func(value any) error {
 	raw, _ := value.(string)
 	if raw == "" {
@@ -34,6 +37,7 @@ func (r WebhookEndpointCreateRequestDTO) Validate() error {
 	return validation.ValidateStruct(&r,
 		validation.Field(&r.URL,
 			validation.Required.Error("URL is required"),
+			validation.RuneLength(0, webhookURLMaxLength).Error("URL must not exceed 2048 characters"),
 			is.URL.Error("URL must be a valid URL"),
 			webhookURLRule,
 		),
@@ -41,7 +45,7 @@ func (r WebhookEndpointCreateRequestDTO) Validate() error {
 			validation.When(r.MaxRetries != nil, validation.Min(0).Error("Max retries must be at least 0"), validation.Max(10).Error("Max retries must not exceed 10")),
 		),
 		validation.Field(&r.TimeoutSeconds,
-			validation.When(r.TimeoutSeconds != nil, validation.Min(1).Error("Timeout must be at least 1 second"), validation.Max(120).Error("Timeout must not exceed 120 seconds")),
+			validation.When(r.TimeoutSeconds != nil, validation.Required.Error("Timeout must be at least 1 second"), validation.Min(1).Error("Timeout must be at least 1 second"), validation.Max(120).Error("Timeout must not exceed 120 seconds")),
 		),
 		validation.Field(&r.Description,
 			validation.Length(0, 500).Error("Description must not exceed 500 characters"),
@@ -57,6 +61,7 @@ func (r WebhookEndpointUpdateRequestDTO) Validate() error {
 	return validation.ValidateStruct(&r,
 		validation.Field(&r.URL,
 			validation.Required.Error("URL is required"),
+			validation.RuneLength(0, webhookURLMaxLength).Error("URL must not exceed 2048 characters"),
 			is.URL.Error("URL must be a valid URL"),
 			webhookURLRule,
 		),
@@ -64,7 +69,7 @@ func (r WebhookEndpointUpdateRequestDTO) Validate() error {
 			validation.When(r.MaxRetries != nil, validation.Min(0).Error("Max retries must be at least 0"), validation.Max(10).Error("Max retries must not exceed 10")),
 		),
 		validation.Field(&r.TimeoutSeconds,
-			validation.When(r.TimeoutSeconds != nil, validation.Min(1).Error("Timeout must be at least 1 second"), validation.Max(120).Error("Timeout must not exceed 120 seconds")),
+			validation.When(r.TimeoutSeconds != nil, validation.Required.Error("Timeout must be at least 1 second"), validation.Min(1).Error("Timeout must be at least 1 second"), validation.Max(120).Error("Timeout must not exceed 120 seconds")),
 		),
 		validation.Field(&r.Description,
 			validation.Length(0, 500).Error("Description must not exceed 500 characters"),

@@ -20,7 +20,7 @@ type WebhookEndpointServiceDataResult struct {
 	WebhookEndpointUUID uuid.UUID
 	TenantID            int64
 	URL                 string
-	SigningSecret       string // plaintext, only populated on create
+	SigningSecret       string // plaintext, only populated on create and on a secret rotation
 	SubscribeAll        bool
 	MaxRetries          int
 	TimeoutSeconds      int
@@ -239,6 +239,7 @@ func (s *webhookEndpointService) Update(ctx context.Context, tenantID int64, web
 	ep.SubscribeAll = subscribeAll
 	ep.Description = description
 	ep.Status = status
+	var rotatedSecret string
 	if rotateSecret {
 		rawSecret, secretErr := crypto.GenerateRandomString(48)
 		if secretErr != nil {
@@ -253,6 +254,7 @@ func (s *webhookEndpointService) Update(ctx context.Context, tenantID int64, web
 			return nil, encErr
 		}
 		ep.SecretEncrypted = enc
+		rotatedSecret = rawSecret
 	}
 	if maxRetries != nil {
 		ep.MaxRetries = *maxRetries
@@ -278,6 +280,9 @@ func (s *webhookEndpointService) Update(ctx context.Context, tenantID int64, web
 	s.record(ctx, tenantID, "update", updated, auditlog.Change{Before: before, After: after})
 	span.SetStatus(codes.Ok, "")
 	result := toWebhookEndpointServiceDataResult(updated)
+	// The rotated secret is shown once, as on create (PLT-049); it is "" (and so
+	// absent from the response) when the secret was not rotated.
+	result.SigningSecret = rotatedSecret
 	return &result, nil
 }
 

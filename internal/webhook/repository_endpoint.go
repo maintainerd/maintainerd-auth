@@ -59,6 +59,41 @@ func NewWebhookEndpointRepository(db *gorm.DB) WebhookEndpointRepository {
 	}
 }
 
+// webhookEndpointEditableColumns are the columns an endpoint edit writes. GORM's
+// struct Updates skips zero values, so without Select an edit could never store
+// max_retries 0, subscribe_all false or an emptied description.
+// columnStatus is the status column of webhook_endpoints.
+const columnStatus = "status"
+
+var webhookEndpointEditableColumns = []string{
+	"url", "secret_encrypted", "subscribe_all", "max_retries", "timeout_seconds", "description", columnStatus,
+}
+
+// UpdateByUUID writes an edited endpoint, zero values included, and returns the
+// stored row. The write is scoped to the endpoint's own tenant, so it cannot
+// reach another tenant's row whatever uuid it is handed (MTN-005). The payload
+// is the endpoint the service loaded and edited; anything else is refused.
+func (r *webhookEndpointRepository) UpdateByUUID(ctx context.Context, id any, updatedData any) (*WebhookEndpoint, error) {
+	ep, ok := updatedData.(*WebhookEndpoint)
+	if !ok || ep.TenantID == 0 {
+		return nil, errors.New("webhook endpoint update needs the tenant's endpoint")
+	}
+	var result *WebhookEndpoint
+	err := r.Conn(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Model(&WebhookEndpoint{}).Where("webhook_endpoint_uuid = ?", id).Scopes(database.TenantScope(ep.TenantID)).
+			Select(webhookEndpointEditableColumns).Updates(ep).Error; err != nil {
+			return err
+		}
+		var stored WebhookEndpoint
+		if err := tx.Where("webhook_endpoint_uuid = ?", id).Scopes(database.TenantScope(ep.TenantID)).First(&stored).Error; err != nil {
+			return err
+		}
+		result = &stored
+		return nil
+	})
+	return result, err
+}
+
 // FindByTenantID retrieves all webhook endpoints belonging to a tenant.
 func (r *webhookEndpointRepository) FindByTenantID(ctx context.Context, tenantID int64) ([]WebhookEndpoint, error) {
 	var endpoints []WebhookEndpoint

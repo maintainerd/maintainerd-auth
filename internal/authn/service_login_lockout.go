@@ -2,7 +2,6 @@ package authn
 
 import (
 	"context"
-	"fmt"
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
@@ -45,7 +44,7 @@ func accountLockedError(policy *security.RateLimitConfig) error {
 // lockoutUserKey is the lockout identifier of a resolved account. Keying on it
 // makes the username and the email of one account share one failure budget.
 func lockoutUserKey(userID int64) string {
-	return fmt.Sprintf("uid:%d", userID)
+	return security.AccountLockoutKey(userID)
 }
 
 // recordLockoutFailure records one failed login against identifier (and any

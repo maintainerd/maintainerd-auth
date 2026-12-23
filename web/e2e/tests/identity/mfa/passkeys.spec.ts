@@ -84,7 +84,7 @@ test.describe('passkeys', () => {
   })
 
   test('I-MFA-54 double click on Register passkey: one registration begin', async ({ page, readyUser }) => {
-    knownBug('UIX-245', 'Identity MFA buttons send a second request on a fast double click (no submit-once guard)')
+    knownBug('UIX-306', 'Identity MFA buttons send a second request on a fast double click (no submit-once guard)')
     const user = await readyUser({ label: 'qa-pk3' })
     await page.addInitScript(cancelCeremony)
     await signIn(page, user)

@@ -113,7 +113,7 @@ test.describe('device authorization (RFC 8628)', () => {
   })
 
   test('P-OAU-52 access_denied at the token endpoint is a 400, as RFC 8628 §3.5 and RFC 6749 §5.2 give it', async ({ operator, readyUser }) => {
-    knownBug('OAU-041', 'the token endpoint answers unauthorized_client (and access_denied) with a non-400 status')
+    knownBug('OAU-044', 'the token endpoint answers unauthorized_client (and access_denied) with a non-400 status')
     const ctx = await api(IDENTITY_API)
     const client = await deviceClient(operator)
     const bearer = await signIn(ctx, await readyUser({ label: 'qa-d4' }), client.id)

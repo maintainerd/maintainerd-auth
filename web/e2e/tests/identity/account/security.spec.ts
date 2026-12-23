@@ -116,7 +116,7 @@ test.describe('change username', () => {
   })
 
   test('I-ACC-30 characters the server refuses are explained on the username field, the value kept', async ({ page, readyUser }) => {
-    knownBug('UIX-252', 'change username: the server reason is shown as "Validation failed" because its new_username key is not mapped to the field')
+    knownBug('UIX-313', 'change username: the server reason is shown as "Validation failed" because its new_username key is not mapped to the field')
     const user = await readyUser({ label: 'qa-unc' })
     await signInToIdentity(page, user)
     await openSecurity(page, 'username')
@@ -171,7 +171,7 @@ test.describe('change username', () => {
   })
 
   test('I-ACC-32 reload mid-form asks first and writes nothing', async ({ page, readyUser, operator }) => {
-    knownBug('UIX-254', 'identity account forms have no unsaved-changes guard: a reload drops typed values without a prompt')
+    knownBug('UIX-315', 'identity account forms have no unsaved-changes guard: a reload drops typed values without a prompt')
     const user = await readyUser({ label: 'qa-unj' })
     await signInToIdentity(page, user)
     await openSecurity(page, 'username')

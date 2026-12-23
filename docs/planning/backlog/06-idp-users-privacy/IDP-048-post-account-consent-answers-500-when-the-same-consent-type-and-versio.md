@@ -1,4 +1,4 @@
-# IDP-042: POST /account/consent answers 500 when the same consent type and version is recorded twice
+# IDP-048: POST /account/consent answers 500 when the same consent type and version is recorded twice
 
 | Field | Value |
 |---|---|
@@ -29,4 +29,4 @@ Find the unique constraint that rejects the insert; make a duplicate idempotent 
 - [ ] Case I-ACC-130 passes without `knownBug`.
 
 ## Tests to add
-- Go: duplicate and grant-after-withdraw cases. Remove the `knownBug('IDP-042', …)` line in `web/e2e/tests/identity/account/data.spec.ts`.
+- Go: duplicate and grant-after-withdraw cases. Remove the `knownBug('IDP-048', …)` line in `web/e2e/tests/identity/account/data.spec.ts`.

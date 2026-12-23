@@ -1,4 +1,4 @@
-# AUN-023: Starting a passkey assertion for an account with no passkey answers 500
+# AUN-029: Starting a passkey assertion for an account with no passkey answers 500
 
 | Field | Value |
 |---|---|
@@ -28,4 +28,4 @@ Check `len(credentials) == 0` before calling the library and return `apperror.Ne
 - [ ] Case I-MFA-59 passes without `knownBug`.
 
 ## Tests to add
-- Go: a handler test for the no-credential case. Remove the `knownBug('AUN-023', …)` line from case I-MFA-59 in `web/e2e/tests/identity/mfa/hub.spec.ts`.
+- Go: a handler test for the no-credential case. Remove the `knownBug('AUN-029', …)` line from case I-MFA-59 in `web/e2e/tests/identity/mfa/hub.spec.ts`.

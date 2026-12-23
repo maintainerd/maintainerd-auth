@@ -1,4 +1,4 @@
-# UIX-249: The avatar URL and email inputs are type=url / type=email inside a validating form: text that is not a URL or address gets the browser's bubble, never the form's message
+# UIX-310: The avatar URL and email inputs are type=url / type=email inside a validating form: text that is not a URL or address gets the browser's bubble, never the form's message
 
 | Field | Value |
 |---|---|
@@ -29,4 +29,4 @@ Add `noValidate` to the forms (or use `type="text"` with `inputMode`), so the sc
 - [ ] Case I-ACC-26 passes without `knownBug`.
 
 ## Tests to add
-- Remove the `knownBug('UIX-249', …)` line from I-ACC-26 in `profiles.spec.ts`; extend I-ACC-19 in `email.spec.ts` to assert the inline message for `not-an-email`.
+- Remove the `knownBug('UIX-310', …)` line from I-ACC-26 in `profiles.spec.ts`; extend I-ACC-19 in `email.spec.ts` to assert the inline message for `not-an-email`.

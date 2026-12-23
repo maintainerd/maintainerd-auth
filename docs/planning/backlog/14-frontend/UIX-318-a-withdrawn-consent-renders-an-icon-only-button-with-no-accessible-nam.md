@@ -1,4 +1,4 @@
-# UIX-257: A withdrawn consent renders an icon-only button with no accessible name
+# UIX-318: A withdrawn consent renders an icon-only button with no accessible name
 
 | Field | Value |
 |---|---|
@@ -28,4 +28,4 @@ Render no button when the row has no action, or give the fallback a name and a p
 - [ ] Case I-ACC-140 passes without `knownBug`; drop the `exclude: ['div.shrink-0 > button']` in I-ACC-137.
 
 ## Tests to add
-- Remove the `knownBug('UIX-257', …)` line in `web/e2e/tests/identity/account/data.spec.ts`.
+- Remove the `knownBug('UIX-318', …)` line in `web/e2e/tests/identity/account/data.spec.ts`.

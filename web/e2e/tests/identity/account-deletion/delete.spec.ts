@@ -18,7 +18,7 @@ import { DELETE, deleted, deleteForm, openDelete, scheduled } from './delete'
 
 const ACCOUNT = '/api/v1/account'
 
-// UIX-247: the signed-out layout's "© 2026 Maintainerd" footer is 2.96:1. Left
+// UIX-245: the signed-out layout's "© 2026 Maintainerd" footer is 2.96:1. Left
 // out of the scans of the signed-out pages until that ticket is fixed.
 const FOOTER = { exclude: ['.text-muted-foreground\\/70'] }
 
@@ -62,7 +62,7 @@ test.describe('delete account', () => {
   })
 
   test('I-DEL-18 after the request the scheduled-for-deletion confirmation stays on screen', async ({ page, readyUser }) => {
-    knownBug('UIX-248', 'the deletion confirmation page flashes and is replaced by the sign-in page')
+    knownBug('UIX-309', 'the deletion confirmation page flashes and is replaced by the sign-in page')
     test.slow()
     const user = await readyUser({ label: 'qa-del' })
     await signInToIdentity(page, user)
@@ -313,7 +313,7 @@ test.describe('cancel link', () => {
   })
 
   test('I-DEL-20 double click on Cancel the deletion: one POST', async ({ page }) => {
-    knownBug('UIX-245', 'Sign out other devices, the Sign out everywhere confirm and Cancel the deletion accept a second click in flight')
+    knownBug('UIX-306', 'Sign out other devices, the Sign out everywhere confirm and Cancel the deletion accept a second click in flight')
     await page.goto('/account/deletion/cancel?token=not-a-real-token')
     await expectExactlyOneWrite(
       page,

@@ -1,4 +1,4 @@
-# UIX-252: Change username shows "Validation failed" instead of the reason: the server's new_username key is not mapped to the field
+# UIX-313: Change username shows "Validation failed" instead of the reason: the server's new_username key is not mapped to the field
 
 | Field | Value |
 |---|---|
@@ -28,4 +28,4 @@ Map `new_username` (and `current_password`) in the `applyServerErrors` field tab
 - [ ] Case I-ACC-30 passes without `knownBug`.
 
 ## Tests to add
-- Remove the `knownBug('UIX-252', …)` line from I-ACC-30 in `security.spec.ts`; vitest in `ChangeUsernamePage.test.tsx`.
+- Remove the `knownBug('UIX-313', …)` line from I-ACC-30 in `security.spec.ts`; vitest in `ChangeUsernamePage.test.tsx`.

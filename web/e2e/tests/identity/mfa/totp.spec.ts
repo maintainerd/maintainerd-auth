@@ -138,7 +138,7 @@ test.describe('authenticator app', () => {
   })
 
   test('I-MFA-06 double click on Begin setup: one enrolment write', async ({ page, readyUser }) => {
-    knownBug('UIX-245', 'Identity MFA buttons send a second request on a fast double click (no submit-once guard)')
+    knownBug('UIX-306', 'Identity MFA buttons send a second request on a fast double click (no submit-once guard)')
     const user = await readyUser({ label: 'qa-totp-f' })
     await signIn(page, user)
     await page.goto('/account/mfa/totp')
@@ -151,7 +151,7 @@ test.describe('authenticator app', () => {
   })
 
   test('I-MFA-32 double click on Verify & enable: one verification write, one set of backup codes', async ({ page, readyUser }) => {
-    knownBug('UIX-245', 'Identity MFA buttons send a second request on a fast double click (no submit-once guard)')
+    knownBug('UIX-306', 'Identity MFA buttons send a second request on a fast double click (no submit-once guard)')
     const user = await readyUser({ label: 'qa-totp-f2' })
     await signIn(page, user)
     const secret = await toCodeStep(page)
@@ -172,7 +172,7 @@ test.describe('authenticator app', () => {
   })
 
   test('I-MFA-33 double click on Regenerate: one write, one set of codes', async ({ page, readyUser }) => {
-    knownBug('UIX-245', 'Identity MFA buttons send a second request on a fast double click (no submit-once guard)')
+    knownBug('UIX-306', 'Identity MFA buttons send a second request on a fast double click (no submit-once guard)')
     const user = await readyUser({ label: 'qa-totp-f3', totp: true })
     await signIn(page, user)
     await page.goto('/account/mfa/totp')
@@ -185,7 +185,7 @@ test.describe('authenticator app', () => {
   })
 
   test('I-MFA-34 double click on the Remove confirmation: one DELETE', async ({ page, readyUser }) => {
-    knownBug('UIX-245', 'Identity MFA buttons send a second request on a fast double click (no submit-once guard)')
+    knownBug('UIX-306', 'Identity MFA buttons send a second request on a fast double click (no submit-once guard)')
     const user = await readyUser({ label: 'qa-totp-f4', totp: true })
     await signIn(page, user)
     await page.goto('/account/mfa/totp')

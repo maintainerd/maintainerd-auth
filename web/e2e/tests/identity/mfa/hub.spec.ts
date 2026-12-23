@@ -72,7 +72,7 @@ test.describe('overview and Reset MFA', () => {
   })
 
   test('I-MFA-36 double click on the Reset MFA confirmation: one write', async ({ page, readyUser }) => {
-    knownBug('UIX-245', 'Identity MFA buttons send a second request on a fast double click (no submit-once guard)')
+    knownBug('UIX-306', 'Identity MFA buttons send a second request on a fast double click (no submit-once guard)')
     const user = await readyUser({ label: 'qa-reset3', totp: true })
     await signIn(page, user)
     await page.goto(HUB)
@@ -372,7 +372,7 @@ test.describe('endpoints the identity UI never calls', () => {
   })
 
   test('I-MFA-59 starting a passkey sign-in for an account with no passkey is a client error, not a 500', async ({ readyUser }) => {
-    knownBug('AUN-023', 'POST /mfa/webauthn/auth/begin answers 500 for a user with no passkey')
+    knownBug('AUN-029', 'POST /mfa/webauthn/auth/begin answers 500 for a user with no passkey')
     const user = await readyUser({ label: 'qa-api2', totp: true })
     const session = await apiSession(user)
     try {

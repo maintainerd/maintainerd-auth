@@ -11,7 +11,7 @@ import { CIBA_GRANT, createClient, pollCiba, startCiba, pageForm } from './conse
 
 const APPROVE = { method: 'POST', path: '/api/v1/oauth/ciba/approve' } as const
 const DECIDE = { method: 'POST', path: /^\/api\/v1\/oauth\/ciba\/(approve|deny)$/ } as const
-// The hosted login's copyright footer fails contrast on every LoginLayout screen: UIX-247.
+// The hosted login's copyright footer fails contrast on every LoginLayout screen: UIX-245.
 const LOGIN_FOOTER = { exclude: ['.text-muted-foreground\\/70'] }
 
 test.describe('CIBA approval', () => {

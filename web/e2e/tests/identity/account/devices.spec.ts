@@ -160,7 +160,7 @@ test.describe('trusted devices', () => {
     await signInWithTotp(page, user, { trust: true })
     await page.goto('/account/devices')
     await expect(page.getByText('This device')).toBeVisible()
-    // The "This device" badge fails contrast (UIX-255, case I-ACC-73); the rest of the list is scanned.
+    // The "This device" badge fails contrast (UIX-316, case I-ACC-73); the rest of the list is scanned.
     await expectAccessible(page, 'trusted devices list', { exclude: ['span.rounded-full'] })
     const revoke = page.getByRole('button', { name: 'Revoke' })
     await revoke.focus()
@@ -189,7 +189,7 @@ test.describe('trusted devices', () => {
   })
 
   test('I-ACC-73 K: the "This device" badge meets the contrast minimum', async ({ page, readyUser }) => {
-    knownBug('UIX-255', 'the "This device" badge (text-primary on bg-primary/10) fails the AA contrast minimum')
+    knownBug('UIX-316', 'the "This device" badge (text-primary on bg-primary/10) fails the AA contrast minimum')
     const user = await readyUser({ label: 'qa-devc', totp: true })
     await signInWithTotp(page, user, { trust: true })
     await page.goto('/account/devices')

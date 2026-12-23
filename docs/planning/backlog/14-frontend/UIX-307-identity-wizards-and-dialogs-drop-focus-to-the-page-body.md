@@ -1,4 +1,4 @@
-# UIX-246: Identity wizards and dialogs drop focus to the page body
+# UIX-307: Identity wizards and dialogs drop focus to the page body
 
 | Field | Value |
 |---|---|
@@ -32,7 +32,7 @@ Move focus to the new step's heading (or first field) when the step changes, and
 
 ## Tests to add
 - Identity: unit tests for the hook and for the wizard step focus.
-- Remove the `knownBug('UIX-246', …)` lines in `web/e2e/tests/identity/mfa/a11y.spec.ts`.
+- Remove the `knownBug('UIX-307', …)` lines in `web/e2e/tests/identity/mfa/a11y.spec.ts`.
 
 ## Also found
 Also seen: Escape on the Sign out everywhere dialog leaves focus on the body (I-SES-22), and closing a dialog on the devices/identities/data pages (I-ACC-115). The console fix is UIX-236.

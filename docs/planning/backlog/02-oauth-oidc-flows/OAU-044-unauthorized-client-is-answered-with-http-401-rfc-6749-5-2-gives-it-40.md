@@ -1,4 +1,4 @@
-# OAU-041: `unauthorized_client` is answered with HTTP 401; RFC 6749 §5.2 gives it 400
+# OAU-044: `unauthorized_client` is answered with HTTP 401; RFC 6749 §5.2 gives it 400
 
 | Field | Value |
 |---|---|

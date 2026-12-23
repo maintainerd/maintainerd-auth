@@ -1,4 +1,4 @@
-# IDP-041: POST /account/consent measures policy_version in bytes: 26 accented letters are refused
+# IDP-047: POST /account/consent measures policy_version in bytes: 26 accented letters are refused
 
 | Field | Value |
 |---|---|
@@ -28,4 +28,4 @@ Policy versions in non-Latin scripts get half the length that the schema allows.
 - [ ] Case I-ACC-129 passes without `knownBug`.
 
 ## Tests to add
-- Go: a multi-byte boundary test. Remove the `knownBug('IDP-041', …)` line in `web/e2e/tests/identity/account/data.spec.ts`.
+- Go: a multi-byte boundary test. Remove the `knownBug('IDP-047', …)` line in `web/e2e/tests/identity/account/data.spec.ts`.

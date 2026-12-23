@@ -55,7 +55,7 @@ test.describe('preferences', () => {
   })
 
   test('I-ACC-81 A: the language is saved and shown again after a reload', async ({ page }) => {
-    knownBug('UIX-253', 'the preferences form sends `language` and reads `language`; the API only knows preferred_language, so the language is never saved')
+    knownBug('UIX-314', 'the preferences form sends `language` and reads `language`; the API only knows preferred_language, so the language is never saved')
     await openSettings(page)
     await page.getByRole('combobox', { name: 'Language' }).click()
     await page.getByRole('option', { name: 'English' }).click()
@@ -115,14 +115,14 @@ test.describe('preferences', () => {
   })
 
   test('I-ACC-86 C: a whitespace-only value is refused by the server', async ({ page }) => {
-    knownBug('IDP-039', 'POST /user-settings stores a whitespace-only timezone, language or locale: NilOrNotEmpty does not trim')
+    knownBug('IDP-045', 'POST /user-settings stores a whitespace-only timezone, language or locale: NilOrNotEmpty does not trim')
     const res = await pageFetch(page, 'POST', '/api/v1/user-settings', { timezone: '   ' })
     expect(res.status).toBe(400)
     expect((await mySettings(page)).status).toBe(404)
   })
 
   test('I-ACC-87 F: a double click on Save sends one POST', async ({ page }) => {
-    knownBug('UIX-245', 'a fast double click on "Save preferences" sends two POST /user-settings: the button is only disabled after the re-render')
+    knownBug('UIX-306', 'a fast double click on "Save preferences" sends two POST /user-settings: the button is only disabled after the re-render')
     await openSettings(page)
     await pickTimezone(page, MANILA)
     await expectExactlyOneWrite(page, SAVE, () => rapidClick(page.getByRole('button', { name: 'Save preferences' })), () => expect(toast(page, 'Preferences saved')).toBeVisible())
@@ -175,7 +175,7 @@ test.describe('preferences', () => {
   })
 
   test('I-ACC-91 J: a dirty form is not lost silently by a reload', async ({ page }) => {
-    knownBug('UIX-254', 'the identity app has no unsaved-changes guard: reloading a dirty preferences form discards it without a prompt')
+    knownBug('UIX-315', 'the identity app has no unsaved-changes guard: reloading a dirty preferences form discards it without a prompt')
     await openSettings(page)
     await pickTimezone(page, MANILA)
     let prompted = false
@@ -217,7 +217,7 @@ test.describe('preferences', () => {
   })
 
   test('I-ACC-94 K: the open timezone list passes axe', async ({ page }) => {
-    knownBug('UIX-256', 'an open select list leaves .auth-account-shell aria-hidden with focusable content and its scroll area is not keyboard reachable')
+    knownBug('UIX-317', 'an open select list leaves .auth-account-shell aria-hidden with focusable content and its scroll area is not keyboard reachable')
     await openSettings(page)
     await page.getByRole('combobox', { name: 'Timezone' }).click()
     await expect(page.getByRole('option', { name: MANILA, exact: true })).toBeVisible()

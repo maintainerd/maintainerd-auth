@@ -11,7 +11,7 @@ import { createClient, DEVICE_GRANT, pollDevice, startDevice, pageForm } from '.
 
 const APPROVE = { method: 'POST', path: '/api/v1/oauth/device' } as const
 const INVALID = 'This code is not valid or has expired. Check the code on your device.'
-// The hosted login's copyright footer fails contrast on every LoginLayout screen: UIX-247.
+// The hosted login's copyright footer fails contrast on every LoginLayout screen: UIX-245.
 const LOGIN_FOOTER = { exclude: ['.text-muted-foreground\\/70'] }
 
 test.describe('device authorization', () => {
@@ -97,7 +97,7 @@ test.describe('device authorization', () => {
   })
 
   test('I-CON-35 Deny: the device is told access_denied with HTTP 400 and the page says Device denied', async ({ page, operator, readyUser }) => {
-    knownBug('OAU-041', 'a denied device_code poll answers 403, RFC 8628 §3.5 and RFC 6749 §5.2 say 400')
+    knownBug('OAU-044', 'a denied device_code poll answers 403, RFC 8628 §3.5 and RFC 6749 §5.2 say 400')
     const user = await readyUser({ label: 'qa-dev' })
     const client = await createClient(operator, { grantTypes: [DEVICE_GRANT] })
     const device = await startDevice(client.clientId)
@@ -301,7 +301,7 @@ test.describe('device authorization', () => {
   })
 
   test('I-CON-46 a refused user code shows the product wording, not the server\'s protocol phrase or a bare "Validation failed"', async ({ page, readyUser }) => {
-    knownBug('UIX-258', 'the device page prints the server message ("invalid or expired user_code", "Validation failed") instead of its own copy')
+    knownBug('UIX-319', 'the device page prints the server message ("invalid or expired user_code", "Validation failed") instead of its own copy')
     await signInToIdentity(page, await readyUser({ label: 'qa-dev' }))
     await page.goto('/device')
     for (const code of ['NOPE-NOPE', 'A']) {

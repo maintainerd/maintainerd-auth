@@ -1,4 +1,4 @@
-# AUN-024: The identity-link callback answers 401 for an unknown or used state, and the client retries it
+# AUN-030: The identity-link callback answers 401 for an unknown or used state, and the client retries it
 
 | Field | Value |
 |---|---|
@@ -29,4 +29,4 @@ Answer 400 (or 404/410 for an expired link request) and keep 401 for a missing o
 - [ ] Case I-ACC-116 passes without `knownBug`.
 
 ## Tests to add
-- Go: handler test for the status. Remove the `knownBug('AUN-024', …)` line in `web/e2e/tests/identity/account/identities.spec.ts`.
+- Go: handler test for the status. Remove the `knownBug('AUN-030', …)` line in `web/e2e/tests/identity/account/identities.spec.ts`.

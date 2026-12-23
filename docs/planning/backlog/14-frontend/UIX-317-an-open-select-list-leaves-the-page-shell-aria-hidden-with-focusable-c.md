@@ -1,4 +1,4 @@
-# UIX-256: An open select list leaves the page shell aria-hidden with focusable content and an unreachable scroll area
+# UIX-317: An open select list leaves the page shell aria-hidden with focusable content and an unreachable scroll area
 
 | Field | Value |
 |---|---|
@@ -28,4 +28,4 @@ Make the list's viewport focusable (`tabIndex=0` and a label) or let the options
 - [ ] Case I-ACC-94 passes without `knownBug`.
 
 ## Tests to add
-- Remove the `knownBug('UIX-256', …)` line in `web/e2e/tests/identity/account/settings.spec.ts`.
+- Remove the `knownBug('UIX-317', …)` line in `web/e2e/tests/identity/account/settings.spec.ts`.

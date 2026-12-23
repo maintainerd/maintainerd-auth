@@ -1,4 +1,4 @@
-# IDP-039: Self-service settings and consent accept whitespace-only values (timezone, language, locale, policy_version)
+# IDP-045: Self-service settings and consent accept whitespace-only values (timezone, language, locale, policy_version)
 
 | Field | Value |
 |---|---|
@@ -30,4 +30,4 @@ Trim in the DTO `Validate` (or a shared `valid.NotBlank` rule) before the length
 - [ ] Cases I-ACC-86 and I-ACC-139 pass without `knownBug`.
 
 ## Tests to add
-- Go: validation cases for whitespace-only values. Remove both `knownBug('IDP-039', …)` lines in `web/e2e/tests/identity/account/settings.spec.ts` and `data.spec.ts`.
+- Go: validation cases for whitespace-only values. Remove both `knownBug('IDP-045', …)` lines in `web/e2e/tests/identity/account/settings.spec.ts` and `data.spec.ts`.

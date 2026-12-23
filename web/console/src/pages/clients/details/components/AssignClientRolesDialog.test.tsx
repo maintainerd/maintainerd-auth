@@ -79,11 +79,37 @@ describe("AssignClientRolesDialog", () => {
     expect(screen.queryByText("admin")).not.toBeInTheDocument()
   })
 
-  it("filters by search and shows the no-match state", async () => {
+  it("shows the no-match state when the server finds nothing for the term", async () => {
+    setRoles([])
+    renderWithProviders(<AssignClientRolesDialog {...baseProps} />)
+    await u().type(screen.getByPlaceholderText("Search roles…"), "zzz{Enter}")
+    expect(screen.getByText("No roles found matching your search")).toBeInTheDocument()
+  })
+
+  // UIX-225: the term goes to the server, so a role outside the first page is reachable.
+  it("sends the search term to the server instead of filtering the first page", async () => {
+    setRoles([makeRole({ role_id: "r101", name: "auditor", description: "reads logs" })], { total: 1 })
+    renderWithProviders(<AssignClientRolesDialog {...baseProps} />)
+    expect(useRolesMock).toHaveBeenLastCalledWith(
+      expect.objectContaining({ limit: 100, search: undefined }),
+      { enabled: true },
+    )
+    await u().type(screen.getByPlaceholderText("Search roles…"), "zzz{Enter}")
+    expect(useRolesMock).toHaveBeenLastCalledWith(expect.objectContaining({ search: "zzz" }), { enabled: true })
+    // The row the server returned stays: nothing is filtered in the browser.
+    expect(screen.getByText("auditor")).toBeInTheDocument()
+  })
+
+  it("says when the server holds more matches than the page shows", () => {
+    setRoles([makeRole()], { data: { rows: [makeRole()], total: 130 } })
+    renderWithProviders(<AssignClientRolesDialog {...baseProps} />)
+    expect(screen.getByText("Showing the first 1 of 130 matches. Refine your search to narrow the list.")).toBeInTheDocument()
+  })
+
+  it("shows no more-matches hint when the page holds every match", () => {
     setRoles([makeRole()])
     renderWithProviders(<AssignClientRolesDialog {...baseProps} />)
-    await u().type(screen.getByPlaceholderText("Search roles…"), "zzz")
-    expect(screen.getByText("No roles found matching your search")).toBeInTheDocument()
+    expect(screen.queryByText(/Showing the first/)).not.toBeInTheDocument()
   })
 
   it("renders system and default badges on roles", () => {

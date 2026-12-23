@@ -14,10 +14,14 @@ import {
   DialogTitle,
   ListSkeleton,
 } from "@maintainerd/maintainerd-ui"
+import { useDebouncedSearch } from "@/hooks/useDebouncedSearch"
 import { useRoles } from "@/hooks/useRoles"
 import { useAddClientRole } from "@/hooks/useClients"
 import { useSubmitOnce } from "@/hooks/useSubmitOnce"
 import { useToast } from "@/hooks/useToast"
+
+/** One page is all the picker fetches; the search narrows it on the server. */
+const PAGE_LIMIT = 100
 
 interface AssignClientRolesDialogProps {
   open: boolean
@@ -34,17 +38,23 @@ export function AssignClientRolesDialog({
 }: AssignClientRolesDialogProps) {
   const { t } = useTranslation()
   const [selectedRoles, setSelectedRoles] = useState<string[]>([])
-  const [searchQuery, setSearchQuery] = useState("")
 
   const { showSuccess, showError } = useToast()
   const addRoleMutation = useAddClientRole(clientId)
 
+  // The search is sent to the server (`search` matches name or description), not
+  // applied to the first page: filtering 100 loaded rows in the browser made
+  // role 101 and later impossible to assign (UIX-225).
+  const { searchInput, debouncedValue: searchQuery, handleSearchChange, handleKeyDown, setSearchValue } =
+    useDebouncedSearch()
+
   const { data: rolesData, isLoading: isLoadingRoles } = useRoles(
     {
       page: 1,
-      limit: 100,
+      limit: PAGE_LIMIT,
       sort_by: 'name',
-      sort_order: 'asc'
+      sort_order: 'asc',
+      search: searchQuery || undefined,
     },
     { enabled: open }
   )
@@ -52,9 +62,9 @@ export function AssignClientRolesDialog({
   useEffect(() => {
     if (!open) {
       setSelectedRoles([])
-      setSearchQuery("")
+      setSearchValue("")
     }
-  }, [open])
+  }, [open, setSearchValue])
 
   const handleRoleToggle = (roleId: string) => {
     setSelectedRoles(prev =>
@@ -104,15 +114,12 @@ export function AssignClientRolesDialog({
 
   const isLoading = addRoleMutation.isPending
 
-  const filteredRoles = rolesData?.rows?.filter(role =>
-    !existingRoleIds.includes(role.role_id) &&
-    (role.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    (role.description ?? "").toLowerCase().includes(searchQuery.toLowerCase()))
+  const filteredRoles = rolesData?.rows?.filter(
+    role => !existingRoleIds.includes(role.role_id)
   ) ?? []
 
-  const availableRolesCount = rolesData?.rows?.filter(
-    role => !existingRoleIds.includes(role.role_id)
-  ).length ?? 0
+  const availableRolesCount = filteredRoles.length
+  const hasMoreMatches = (rolesData?.total ?? 0) > (rolesData?.rows?.length ?? 0)
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -147,8 +154,9 @@ export function AssignClientRolesDialog({
               <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
               <Input
                 placeholder={t("clients.assignRoles.searchPlaceholder")}
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+                value={searchInput}
+                onChange={(e) => handleSearchChange(e.target.value)}
+                onKeyDown={handleKeyDown}
                 className="pl-8"
               />
             </div>
@@ -206,6 +214,12 @@ export function AssignClientRolesDialog({
               </div>
             )}
           </div>
+
+          {!isLoadingRoles && hasMoreMatches && (
+            <p className="text-xs text-muted-foreground">
+              {t("clients.assignRoles.moreMatches", { shown: rolesData?.rows?.length ?? 0, total: rolesData?.total ?? 0 })}
+            </p>
+          )}
 
           {selectedRoles.length > 0 && (
             <p className="text-sm text-muted-foreground">

@@ -9,7 +9,7 @@ import { useTranslation } from "react-i18next"
 
 const DEFAULT_SORT: SortingState = [{ id: "created_at", desc: false }]
 // Backend list filters the free-text search maps onto (ILIKE per field).
-const SEARCH_FIELDS = ["name", "display_name", "description", "version"]
+const SEARCH_FIELDS = ["search"]
 const STATUS_OPTIONS = ["active", "maintenance", "deprecated", "inactive"] as const
 const TYPE_OPTIONS = ["system", "regular"] as const
 

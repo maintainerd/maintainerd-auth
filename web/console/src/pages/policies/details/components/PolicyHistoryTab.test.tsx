@@ -75,6 +75,39 @@ describe("PolicyHistoryTab", () => {
     expect(screen.getByText(/— by u1/)).toBeInTheDocument()
   })
 
+  // UIX-240: the edit form collects a reason and promises it is recorded in the history.
+  it("shows each row's change reason, and no reason line when none was given", () => {
+    usePolicyHistoryMock.mockReturnValue({
+      data: {
+        rows: [
+          makeVersion({ version_number: 2, change_reason: "moved to role reads" }),
+          makeVersion({ version_number: 1 }),
+        ],
+      },
+      isLoading: false,
+      isError: false,
+    })
+    renderWithProviders(<PolicyHistoryTab policyId="p1" />)
+    expect(screen.getByText("moved to role reads")).toBeInTheDocument()
+    expect(screen.getAllByText(/Reason:/)).toHaveLength(1)
+  })
+
+  it("shows the change reason in the version dialog", async () => {
+    usePolicyHistoryMock.mockReturnValue({
+      data: { rows: [makeVersion({ change_reason: "moved to role reads" })] },
+      isLoading: false,
+      isError: false,
+    })
+    fetchPolicyHistoryVersionMock.mockResolvedValue({
+      ...makeVersion({ change_reason: "moved to role reads" }),
+      document: DOCUMENT,
+    })
+    renderWithProviders(<PolicyHistoryTab policyId="p1" />)
+    await u().click(screen.getByRole("button", { name: /view/i }))
+    const dialog = await screen.findByRole("dialog")
+    await waitFor(() => expect(within(dialog).getByText("moved to role reads")).toBeInTheDocument())
+  })
+
   it("fetches the selected version and shows its document JSON", async () => {
     usePolicyHistoryMock.mockReturnValue({
       data: { rows: [makeVersion()] },

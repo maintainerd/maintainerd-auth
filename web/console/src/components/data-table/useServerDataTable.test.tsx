@@ -94,6 +94,19 @@ describe("useServerDataTable", () => {
     expect(screen.getByTestId("pagecount").textContent).toBe("0")
   })
 
+  // UIX-237: a listing whose server takes one `search` parameter declares
+  // searchFields ["search"] and sends the term once; a list of columns would copy
+  // it onto each, which the server ANDs.
+  it("sends the term once as `search` for a listing whose server matches any column", () => {
+    const { spy, useData } = makeUseData({ rows: [], total: 0 })
+    renderHarness({ options: { defaultSort: DEFAULT_SORT, searchFields: ["search"], useData } }, "/?search=billing")
+    const params = spy.mock.calls.at(-1)?.[0]
+    expect(params.search).toBe("billing")
+    expect(params).not.toHaveProperty("name")
+    expect(params).not.toHaveProperty("display_name")
+    expect(params).not.toHaveProperty("description")
+  })
+
   it("seeds state from URL query params (search, filter group, sort desc, page, limit)", () => {
     const { spy, useData } = makeUseData({ rows: [], total: 0 })
     renderHarness(

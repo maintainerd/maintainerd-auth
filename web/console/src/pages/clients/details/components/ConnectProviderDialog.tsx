@@ -16,10 +16,14 @@ import {
 import { PROVIDER_LABELS } from "@/components/provider-config"
 import { SelectableOptionRow } from "@/components/inputs"
 import { useAddClientIdentityProvider } from "@/hooks/useClients"
+import { useDebouncedSearch } from "@/hooks/useDebouncedSearch"
 import { useIdentityProviders } from "@/hooks/useIdentityProviders"
 import { useSubmitOnce } from "@/hooks/useSubmitOnce"
 import { useToast } from "@/hooks/useToast"
 import type { IdentityProvider } from "@/services/api/identity-providers/types"
+
+/** One page is all the picker fetches; the search narrows it on the server. */
+const PAGE_LIMIT = 100
 
 interface ConnectProviderDialogProps {
   open: boolean
@@ -37,41 +41,36 @@ export function ConnectProviderDialog({
   existingProviderIds,
 }: ConnectProviderDialogProps) {
   const { t } = useTranslation()
-  const [searchQuery, setSearchQuery] = useState("")
   const [selectedProviderIds, setSelectedProviderIds] = useState<string[]>([])
   const { showSuccess, showError } = useToast()
   const addConnectionMutation = useAddClientIdentityProvider()
 
+  // The search is sent to the server (`search` matches name, display name or
+  // identifier), not applied to the first page: filtering 100 loaded rows in the
+  // browser made provider 101 and later impossible to connect (UIX-225).
+  const { searchInput, debouncedValue: searchQuery, handleSearchChange, handleKeyDown, setSearchValue } =
+    useDebouncedSearch()
+
   const { data: providersData, isLoading } = useIdentityProviders({
     page: 1,
-    limit: 100,
+    limit: PAGE_LIMIT,
     sort_by: "display_name",
     sort_order: "asc",
+    search: searchQuery || undefined,
   })
 
   useEffect(() => {
     if (!open) {
-      setSearchQuery("")
+      setSearchValue("")
       setSelectedProviderIds([])
     }
-  }, [open])
+  }, [open, setSearchValue])
 
   const availableProviders = useMemo(() => {
     const existing = new Set(existingProviderIds)
-    const q = searchQuery.trim().toLowerCase()
-
-    return (providersData?.rows ?? [])
-      .filter((provider) => !existing.has(provider.identity_provider_id))
-      .filter((provider) => {
-        if (!q) return true
-        return [
-          provider.display_name,
-          provider.name,
-          provider.identifier,
-          PROVIDER_LABELS[provider.provider] ?? provider.provider,
-        ].some((value) => value.toLowerCase().includes(q))
-      })
-  }, [existingProviderIds, providersData?.rows, searchQuery])
+    return (providersData?.rows ?? []).filter((provider) => !existing.has(provider.identity_provider_id))
+  }, [existingProviderIds, providersData?.rows])
+  const hasMoreMatches = (providersData?.total ?? 0) > (providersData?.rows.length ?? 0)
 
   const availableProviderIds = availableProviders.map((provider) => provider.identity_provider_id)
   const isSubmitting = addConnectionMutation.isPending
@@ -151,8 +150,9 @@ export function ConnectProviderDialog({
               <Search className="absolute left-2 top-2.5 size-4 text-muted-foreground" />
               <Input
                 placeholder={t("clients.connectProvider.searchPlaceholder")}
-                value={searchQuery}
-                onChange={(event) => setSearchQuery(event.target.value)}
+                value={searchInput}
+                onChange={(event) => handleSearchChange(event.target.value)}
+                onKeyDown={handleKeyDown}
                 className="pl-8"
               />
             </div>
@@ -179,6 +179,12 @@ export function ConnectProviderDialog({
               ))
             )}
           </div>
+
+          {!isLoading && hasMoreMatches && (
+            <p className="text-xs text-muted-foreground">
+              {t("clients.connectProvider.moreMatches", { shown: providersData?.rows.length ?? 0, total: providersData?.total ?? 0 })}
+            </p>
+          )}
 
           {selectedProviderIds.length > 0 && (
             <p className="text-sm text-muted-foreground">

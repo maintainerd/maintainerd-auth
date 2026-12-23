@@ -38,6 +38,8 @@ export type Api = {
  * API list query parameters interface
  */
 export interface ApiQueryParams {
+  /** One term matched against every text column of the row (any of them). */
+  search?: string
   name?: string
   display_name?: string
   description?: string

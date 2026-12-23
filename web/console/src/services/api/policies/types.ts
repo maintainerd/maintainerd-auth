@@ -61,6 +61,8 @@ export type PolicyDetail = {
  * Policy query parameters interface
  */
 export interface PolicyQueryParams {
+  /** One term matched against every text column of the row (any of them). */
+  search?: string
   page?: number
   limit?: number
   sort_by?: string
@@ -137,6 +139,9 @@ export interface PolicyVersionHistory {
   version_number: number
   document: PolicyDocument
   snapshot_at: string
+  /** Why the policy changed, as typed in the edit form; absent when none was given. */
+  change_reason?: string
+  /** The API never sends this today (the author is in the audit log); kept for when it does. */
   changed_by_user_id?: string | null
 }
 

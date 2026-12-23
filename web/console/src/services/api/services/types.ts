@@ -30,6 +30,8 @@ export type Service = {
  * Service list query parameters interface
  */
 export interface ServiceQueryParams {
+  /** One term matched against every text column of the row (any of them). */
+  search?: string
   name?: string
   display_name?: string
   description?: string

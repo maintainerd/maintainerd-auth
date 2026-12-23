@@ -41,6 +41,25 @@ describe("AssignUsersToRoleDialog", () => {
     expect(onOpenChange).toHaveBeenCalledWith(false)
   })
 
+  // UIX-225: the term goes to the server, so user 101 and later are reachable.
+  it("sends the search term to the server instead of filtering the first page", async () => {
+    renderWithProviders(<AssignUsersToRoleDialog open onOpenChange={vi.fn()} roleId="r1" existingUserIds={[]} />)
+    expect(useUsersMock).toHaveBeenLastCalledWith(expect.objectContaining({ limit: 100, search: undefined }))
+    await u().type(screen.getByPlaceholderText("Search users…"), "grace{Enter}")
+    expect(useUsersMock).toHaveBeenLastCalledWith(expect.objectContaining({ search: "grace" }))
+    // The row the server returned stays: it does not contain the term and is not hidden.
+    expect(screen.getByText("@ada")).toBeInTheDocument()
+  })
+
+  it("says when the server holds more matches than the page shows", () => {
+    useUsersMock.mockReturnValue({
+      data: { rows: [{ user_id: "u1", username: "ada", email: "ada@example.com", fullname: "Ada" }], total: 250 },
+      isLoading: false,
+    })
+    renderWithProviders(<AssignUsersToRoleDialog open onOpenChange={vi.fn()} roleId="r1" existingUserIds={[]} />)
+    expect(screen.getByText("Showing the first 1 of 250 matches. Refine your search to narrow the list.")).toBeInTheDocument()
+  })
+
   it("sends one request when Assign is double-clicked in flight (UIX-226)", async () => {
     assignMutateAsync.mockImplementation(() => new Promise(() => {}))
     renderWithProviders(<AssignUsersToRoleDialog open onOpenChange={vi.fn()} roleId="r1" existingUserIds={[]} />)

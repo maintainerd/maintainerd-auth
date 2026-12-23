@@ -91,6 +91,7 @@
     "searchPlaceholder": "Search users…",
     "loading": "Loading users…",
     "noMatches": "No users found matching your search",
+    "moreMatches": "Showing the first {shown} of {total} matches. Refine your search to narrow the list.",
     "allAssigned": "All users are already assigned to this role",
     "selectRequired": "Please select at least one user",
     "assigned": "{count, plural, one {# user assigned to role} other {# users assigned to role}}",

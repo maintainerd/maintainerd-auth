@@ -24,11 +24,18 @@ import {
   ListSkeleton,
 } from "@maintainerd/maintainerd-ui"
 import { useApis } from "@/hooks/useApis"
+import { useDebouncedSearch } from "@/hooks/useDebouncedSearch"
 import { usePermissions } from "@/hooks/usePermissions"
 import { useAddClientApis, useAddClientApiPermissions } from "@/hooks/useClients"
 import { useSubmitOnce } from "@/hooks/useSubmitOnce"
 import { useToast } from "@/hooks/useToast"
 import type { Api } from "@/services/api/api/types"
+
+/**
+ * One page is all a picker fetches. Both searches are server-side, so this caps a
+ * single response, not what is reachable (UIX-225).
+ */
+const PAGE_LIMIT = 100
 
 interface AddClientApiDialogProps {
   open: boolean
@@ -41,27 +48,47 @@ export function AddClientApiDialog({ open, onOpenChange, clientId }: AddClientAp
   const [apiSearchOpen, setApiSearchOpen] = useState(false)
   const [selectedApi, setSelectedApi] = useState<Api | null>(null)
   const [selectedPermissions, setSelectedPermissions] = useState<string[]>([])
-  const [permissionSearchQuery, setPermissionSearchQuery] = useState("")
 
   const { showSuccess, showError } = useToast()
   const addClientApisMutation = useAddClientApis()
   const addClientApiPermissionsMutation = useAddClientApiPermissions()
 
-  // Fetch all APIs
-  const { data: apisData, isLoading: isLoadingApis } = useApis({
-    page: 1,
-    limit: 100,
-    sort_by: 'display_name',
-    sort_order: 'asc'
-  })
+  // Both searches go to the server. The API box used to filter the first 100 rows
+  // in the browser against cmdk's item `value`, which is the API's UUID, so typing
+  // a name matched nothing (UIX-231) and API 101 could never be reached (UIX-225).
+  const {
+    searchInput: apiSearchInput,
+    debouncedValue: apiSearchTerm,
+    handleSearchChange: handleApiSearchChange,
+    setSearchValue: setApiSearchValue,
+  } = useDebouncedSearch()
+  const {
+    searchInput: permissionSearchInput,
+    debouncedValue: permissionSearchQuery,
+    handleSearchChange: handlePermissionSearchChange,
+    handleKeyDown: handlePermissionSearchKeyDown,
+    setSearchValue: setPermissionSearchValue,
+  } = useDebouncedSearch()
+
+  const { data: apisData, isLoading: isLoadingApis } = useApis(
+    {
+      page: 1,
+      limit: PAGE_LIMIT,
+      sort_by: 'display_name',
+      sort_order: 'asc',
+      search: apiSearchTerm || undefined,
+    },
+    { enabled: open },
+  )
 
   // Fetch permissions for selected API
   const { data: permissionsData, isLoading: isLoadingPermissions } = usePermissions({
     api_id: selectedApi?.api_id,
     page: 1,
-    limit: 100,
+    limit: PAGE_LIMIT,
     sort_by: 'name',
-    sort_order: 'asc'
+    sort_order: 'asc',
+    search: permissionSearchQuery || undefined,
   })
 
   // Reset form when dialog opens/closes
@@ -69,13 +96,15 @@ export function AddClientApiDialog({ open, onOpenChange, clientId }: AddClientAp
     if (!open) {
       setSelectedApi(null)
       setSelectedPermissions([])
-      setPermissionSearchQuery("")
+      setApiSearchValue("")
+      setPermissionSearchValue("")
     }
-  }, [open])
+  }, [open, setApiSearchValue, setPermissionSearchValue])
 
   const handleApiSelect = (api: Api) => {
     setSelectedApi(api)
     setSelectedPermissions([])
+    setPermissionSearchValue("")
     setApiSearchOpen(false)
   }
 
@@ -140,11 +169,12 @@ export function AddClientApiDialog({ open, onOpenChange, clientId }: AddClientAp
 
   const isLoading = addClientApisMutation.isPending || addClientApiPermissionsMutation.isPending
 
-  // Filter permissions based on search query
-  const filteredPermissions = permissionsData?.rows.filter(permission =>
-    permission.name.toLowerCase().includes(permissionSearchQuery.toLowerCase()) ||
-    permission.description.toLowerCase().includes(permissionSearchQuery.toLowerCase())
-  ) || []
+  const apiRows = apisData?.rows ?? []
+  const filteredPermissions = permissionsData?.rows ?? []
+  // The server may hold more matches than one page returns; saying so is what
+  // stops a user concluding the API or permission does not exist.
+  const hasMoreApis = (apisData?.total ?? 0) > apiRows.length
+  const hasMorePermissions = (permissionsData?.total ?? 0) > filteredPermissions.length
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -179,12 +209,17 @@ export function AddClientApiDialog({ open, onOpenChange, clientId }: AddClientAp
                 </Button>
               </PopoverTrigger>
               <PopoverContent className="w-full p-0" align="start">
-                <Command>
-                  <CommandInput placeholder={t("clients.addApi.searchApis")} />
+                {/* shouldFilter={false}: the server already narrowed the page, and cmdk's own filter scores the item `value`, the UUID (UIX-231). */}
+                <Command shouldFilter={false}>
+                  <CommandInput
+                    placeholder={t("clients.addApi.searchApis")}
+                    value={apiSearchInput}
+                    onValueChange={handleApiSearchChange}
+                  />
                   <CommandList>
                     {!isLoadingApis && <CommandEmpty>{t("clients.addApi.noApis")}</CommandEmpty>}
                     <CommandGroup>
-                      {apisData?.rows?.map((api) => (
+                      {apiRows.map((api) => (
                         <CommandItem
                           key={api.api_id}
                           value={api.api_id}
@@ -201,6 +236,11 @@ export function AddClientApiDialog({ open, onOpenChange, clientId }: AddClientAp
                   {/* Outside the listbox, which may only hold options (UIX-111). */}
                   {isLoadingApis && (
                     <ListSkeleton rows={3} label={t("clients.addApi.loadingApis")} className="p-2" />
+                  )}
+                  {!isLoadingApis && hasMoreApis && (
+                    <p className="border-t px-3 py-2 text-xs text-muted-foreground">
+                      {t("clients.addApi.moreApis", { shown: apiRows.length, total: apisData?.total ?? 0 })}
+                    </p>
                   )}
                 </Command>
               </PopoverContent>
@@ -232,8 +272,9 @@ export function AddClientApiDialog({ open, onOpenChange, clientId }: AddClientAp
                 <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
                 <Input
                   placeholder={t("clients.addApi.searchPermissions")}
-                  value={permissionSearchQuery}
-                  onChange={(e) => setPermissionSearchQuery(e.target.value)}
+                  value={permissionSearchInput}
+                  onChange={(e) => handlePermissionSearchChange(e.target.value)}
+                  onKeyDown={handlePermissionSearchKeyDown}
                   className="pl-8"
                 />
               </div>
@@ -279,6 +320,12 @@ export function AddClientApiDialog({ open, onOpenChange, clientId }: AddClientAp
                   </div>
                 )}
               </div>
+
+              {!isLoadingPermissions && hasMorePermissions && (
+                <p className="text-xs text-muted-foreground">
+                  {t("clients.addApi.moreMatches", { shown: filteredPermissions.length, total: permissionsData?.total ?? 0 })}
+                </p>
+              )}
 
               {selectedPermissions.length > 0 && (
                 <p className="text-sm text-muted-foreground">

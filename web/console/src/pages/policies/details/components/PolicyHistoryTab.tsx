@@ -81,6 +81,12 @@ export function PolicyHistoryTab({ policyId }: PolicyHistoryTabProps) {
                           ? t("policies.historyTab.snapshotBy", { date: snapshotAt, user: v.changed_by_user_id })
                           : snapshotAt}
                       </p>
+                      {v.change_reason && (
+                        <p className="text-sm">
+                          <span className="text-muted-foreground">{t("policies.historyTab.reason")}: </span>
+                          {v.change_reason}
+                        </p>
+                      )}
                     </div>
                   </div>
                   <Button variant="outline" size="sm" className="gap-2" onClick={() => setSelected(v)}>
@@ -103,6 +109,12 @@ export function PolicyHistoryTab({ policyId }: PolicyHistoryTabProps) {
           {isVersionLoading && <FormSkeleton fields={3} label={t("policies.historyTab.loadingVersion")} />}
           {isVersionError && (
             <p className="py-6 text-center text-sm text-destructive">{t("policies.historyTab.versionFailed")}</p>
+          )}
+          {version?.change_reason && (
+            <p className="text-sm">
+              <span className="text-muted-foreground">{t("policies.historyTab.reason")}: </span>
+              {version.change_reason}
+            </p>
           )}
           {version && (
             <pre className="max-h-96 overflow-auto rounded-md bg-muted p-3 text-xs">

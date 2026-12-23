@@ -143,6 +143,8 @@ export type RotateClientSecretResponse = {
  * Client list query parameters interface
  */
 export interface ClientQueryParams {
+  /** One term matched against every text column of the row (any of them). */
+  search?: string
   name?: string
   display_name?: string
   client_type?: string

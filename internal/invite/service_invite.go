@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"html/template"
+	"log/slog"
 	"time"
 
 	"github.com/google/uuid"
@@ -145,6 +146,12 @@ func (s *inviteService) send(
 ) (*Invite, error) {
 	ctx, span := tracer.Start(ctx, "invite.send")
 	defer span.End()
+
+	// An invite is an email (TEN-030).
+	if err := s.requireEmailDelivery(ctx, tenantID); err != nil {
+		span.RecordError(err)
+		return nil, err
+	}
 
 	var invite *Invite
 	var clientIdentifier string
@@ -296,6 +303,10 @@ func (s *inviteService) send(
 	if err := s.sendInviteEmail(ctx, tenantID, email, inviteURL); err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "failed to send invite email")
+		// The invitee was never told: do not leave the invite pending (TEN-030).
+		if delErr := s.inviteRepo.DeleteByUUID(context.WithoutCancel(ctx), invite.InviteUUID); delErr != nil {
+			slog.Warn("could not remove an invite whose email failed to send", "invite_id", invite.InviteUUID, "err", delErr)
+		}
 		return nil, apperror.NewInternal("failed to send invite email", err)
 	}
 
@@ -408,6 +419,22 @@ func (s *inviteService) resendInvite(ctx context.Context, inviteUUID uuid.UUID, 
 	existing.ExpiresAt = expiresAt
 	existing.Status = shared.StatusPending
 	return existing, nil
+}
+
+// requireEmailDelivery refuses an invite when no email delivery is set up.
+// Without it the send fails after the invite row is committed, leaving a
+// pending invite nobody was told about and a bare 500: the answer names what to
+// fix, before anything is created (TEN-030).
+func (s *inviteService) requireEmailDelivery(ctx context.Context, tenantID int64) error {
+	err := email.CheckConfigured(ctx, s.mailer, tenantID)
+	switch {
+	case err == nil:
+		return nil
+	case errors.Is(err, email.ErrNotConfigured):
+		return apperror.NewValidation("email delivery is not set up for this tenant, so the invitation cannot be sent: configure an email provider in the tenant's email settings, then invite again")
+	default:
+		return apperror.NewInternal("failed to check email delivery", err)
+	}
 }
 
 func (s *inviteService) sendInviteEmail(ctx context.Context, tenantID int64, to, inviteURL string) error {

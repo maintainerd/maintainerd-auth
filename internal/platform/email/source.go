@@ -45,6 +45,39 @@ type StoredTemplate struct {
 // that name.
 var ErrTemplateNotFound = errors.New("email: template not found")
 
+// ErrNotConfigured is returned (wrapped, errors.Is) when neither the tenant nor
+// the system tenant has an active email delivery configuration, so nothing can
+// be sent. It is the operator's to fix, not a server fault (TEN-030).
+var ErrNotConfigured = errors.New("email: delivery is not configured")
+
+// CheckConfigured reports ErrNotConfigured when mail for tenantID could not be
+// sent for want of a delivery configuration, before a caller creates anything
+// that depends on the mail. A nil Mailer is "no delivery" by design (SendEmail
+// does nothing) and is not an error here either.
+func CheckConfigured(ctx context.Context, m *Mailer, tenantID int64) error {
+	if m == nil {
+		return nil
+	}
+	if m.config == nil {
+		return ErrNotConfigured
+	}
+	cfg, err := m.config.ActiveConfig(ctx, tenantID)
+	if err != nil {
+		return err
+	}
+	if cfg != nil {
+		return nil
+	}
+	cfg, err = m.config.SystemConfig(ctx)
+	if err != nil {
+		return err
+	}
+	if cfg == nil {
+		return ErrNotConfigured
+	}
+	return nil
+}
+
 // TemplateSource reads a tenant's active template. The composition root
 // supplies the branding domain's service.
 type TemplateSource interface {

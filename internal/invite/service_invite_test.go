@@ -12,6 +12,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/email"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -175,6 +176,12 @@ func TestInviteService_ResendInvite_HandsRepositoryTheRawToken(t *testing.T) {
 type capturingInviteRepo struct {
 	InviteRepository
 	created *Invite
+	deleted []any
+}
+
+func (c *capturingInviteRepo) DeleteByUUID(_ context.Context, id any) error {
+	c.deleted = append(c.deleted, id)
+	return nil
 }
 
 func (c *capturingInviteRepo) Create(_ context.Context, i *Invite) (*Invite, error) {
@@ -565,4 +572,69 @@ func TestInviteService_ResendInvite_IdentityClient(t *testing.T) {
 	_, err := svc.ResendInvite(context.Background(), repo.invite.InviteUUID, 7)
 
 	require.ErrorContains(t, err, "failed to send invite email")
+}
+
+// stubDelivery is the mailer's delivery-config source.
+type stubDelivery struct{ own, system *email.Config }
+
+func (s stubDelivery) ActiveConfig(context.Context, int64) (*email.Config, error) { return s.own, nil }
+func (s stubDelivery) SystemConfig(context.Context) (*email.Config, error)        { return s.system, nil }
+
+// TEN-030: with no email delivery configured an invite is refused with a clear
+// validation answer naming the fix, and nothing is created (no half-done
+// invite, no transaction).
+func TestInviteService_Send_NoEmailDeliveryIsRefusedBeforeAnythingIsCreated(t *testing.T) {
+	db, mock := newMockGormDB(t) // no Begin expected: nothing may be written
+	repo := &capturingInviteRepo{}
+	svc := &inviteService{audit: noopAudit(t), db: db, inviteRepo: repo, clients: activeIdentityClients(),
+		registrationFlows: &fakeFlows{}, tenants: fakeTenants{name: "acme"},
+		mailer: email.NewMailer(stubDelivery{}, nil, nil)}
+
+	for name, send := range map[string]func() error{
+		"invite": func() error { _, err := svc.SendInvite(context.Background(), 7, "ada@example.com", 2, nil, nil); return err },
+		"member": func() error {
+			_, err := svc.SendMemberInvite(context.Background(), 7, "ada@example.com", 2, "admin")
+			return err
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var validation *apperror.ValidationError
+			err := send()
+			require.ErrorAs(t, err, &validation, "a 4xx the operator can act on, not a bare 500")
+			assert.Contains(t, err.Error(), "email")
+			assert.Contains(t, err.Error(), "configure")
+			assert.Nil(t, repo.created)
+		})
+	}
+	require.NoError(t, mock.ExpectationsWereMet())
+}
+
+// The system tenant's delivery config counts for a tenant that has none.
+func TestInviteService_RequireEmailDelivery(t *testing.T) {
+	svc := &inviteService{}
+	require.NoError(t, svc.requireEmailDelivery(context.Background(), 7), "a nil mailer is no delivery by design, as for SendEmail")
+
+	svc.mailer = email.NewMailer(stubDelivery{system: &email.Config{}}, nil, nil)
+	require.NoError(t, svc.requireEmailDelivery(context.Background(), 7))
+	svc.mailer = email.NewMailer(stubDelivery{own: &email.Config{}}, nil, nil)
+	require.NoError(t, svc.requireEmailDelivery(context.Background(), 7))
+	svc.mailer = email.NewMailer(nil, nil, nil)
+	var validation *apperror.ValidationError
+	require.ErrorAs(t, svc.requireEmailDelivery(context.Background(), 7), &validation)
+}
+
+// A send that fails after the row was written removes the row again.
+func TestInviteService_SendFailureRemovesTheInvite(t *testing.T) {
+	db, mock := newMockGormDB(t)
+	mock.ExpectBegin()
+	mock.ExpectCommit()
+	repo := &capturingInviteRepo{}
+	svc := &inviteService{audit: noopAudit(t), db: db, inviteRepo: repo, clients: activeIdentityClients(),
+		registrationFlows: &fakeFlows{}, tenants: fakeTenants{name: "acme"}, emailTemplateRepo: failingTemplates{}}
+
+	_, err := svc.SendInvite(context.Background(), 7, "ada@example.com", 2, nil, nil)
+	require.Error(t, err)
+	require.NotNil(t, repo.created)
+	assert.Len(t, repo.deleted, 1, "the invitee was never told: no pending invite is left")
+	require.NoError(t, mock.ExpectationsWereMet())
 }

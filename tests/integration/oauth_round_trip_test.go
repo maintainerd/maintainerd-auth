@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/url"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -145,7 +146,8 @@ func registerSPA(t *testing.T, session string, admin *harness.Admin, redirectURI
 	u, err := url.Parse(redirectURI)
 	require.NoError(t, err)
 	status, body, err := harness.Do(http.MethodPost, env.Internal.URL+"/api/v1/clients", session, map[string]any{
-		"name":         "spa-" + u.Hostname(),
+		// Client names are lowercase letters, digits, hyphens and underscores (TEN-027).
+		"name":         "spa-" + strings.ReplaceAll(u.Hostname(), ".", "-"),
 		"display_name": "External SPA",
 		"client_type":  "spa",
 		"domain":       u.Hostname(),

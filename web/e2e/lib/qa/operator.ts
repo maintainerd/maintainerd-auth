@@ -82,6 +82,7 @@ const TOKEN_MAX_AGE_MS = 3 * 60_000
 
 export class Operator {
   private token = ''
+  private renewing?: Promise<string>
   private issuedAt = 0
   private readonly authenticator: Authenticator
   private consoleClientId = ''
@@ -112,6 +113,15 @@ export class Operator {
   /** A fresh acr=2 access token, renewed before the step-up window closes. */
   async accessToken(): Promise<string> {
     if (this.token && Date.now() - this.issuedAt < TOKEN_MAX_AGE_MS) return this.token
+    // One renewal at a time: parallel seeding calls would otherwise each sign in,
+    // and the burst trips the per-IP limit on the credential routes.
+    this.renewing ??= this.renew().finally(() => {
+      this.renewing = undefined
+    })
+    return this.renewing
+  }
+
+  private async renew(): Promise<string> {
     let lastError: unknown
     for (let attempt = 0; attempt < 3; attempt++) {
       try {

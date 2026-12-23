@@ -90,12 +90,12 @@ func (r *RegisterInviteRequestDTO) Validate() error {
 
 	return validation.ValidateStruct(r,
 		validation.Field(&r.Username,
-			validation.Length(0, 255).Error("Username must not exceed 255 characters"),
+			validation.RuneLength(0, 255).Error("Username must not exceed 255 characters"),
 			validation.By(valid.UsernameCharset),
 		),
 		validation.Field(&r.Password,
 			validation.Required.Error("Password is required"),
-			validation.Length(1, 128).Error("Password must not exceed 128 characters"),
+			validation.RuneLength(1, 128).Error("Password must not exceed 128 characters"),
 		),
 	)
 }

@@ -8,7 +8,7 @@ import { PermissionCreateDialog } from "./PermissionCreateDialog"
 import { usePermissionsList } from "@/hooks/usePermissions"
 
 const DEFAULT_SORT: SortingState = [{ id: "created_at", desc: true }]
-const SEARCH_FIELDS = ["name", "description"]
+const SEARCH_FIELDS = ["search"]
 const STATUS_OPTIONS = ["active", "inactive"]
 const TYPE_OPTIONS = ["system", "regular"]
 

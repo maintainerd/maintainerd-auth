@@ -9,7 +9,7 @@ import { usePoliciesList } from "@/hooks/usePolicies"
 
 const DEFAULT_SORT: SortingState = [{ id: "created_at", desc: false }]
 // Backend list filters the free-text search maps onto (ILIKE per field).
-const SEARCH_FIELDS = ["name", "description", "version"]
+const SEARCH_FIELDS = ["search"]
 const STATUS_OPTIONS = ["active", "inactive"]
 const TYPE_OPTIONS = ["system", "regular"]
 

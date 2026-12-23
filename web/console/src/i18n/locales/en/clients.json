@@ -231,6 +231,7 @@
     "searchPlaceholder": "Search roles…",
     "loading": "Loading roles…",
     "noMatch": "No roles found matching your search",
+    "moreMatches": "Showing the first {shown} of {total} matches. Refine your search to narrow the list.",
     "allAssigned": "All available roles are already assigned",
     "selected": "{count, plural, one {# role selected} other {# roles selected}}",
     "submit": "Assign Roles"
@@ -269,10 +270,12 @@
     "searchApis": "Search APIs…",
     "loadingApis": "Loading APIs…",
     "noApis": "No APIs found.",
+    "moreApis": "Showing the first {shown} of {total} APIs. Refine your search to narrow the list.",
     "selectPermissions": "Select Permissions",
     "searchPermissions": "Search permissions…",
     "loadingPermissions": "Loading permissions…",
     "noPermissionMatch": "No permissions found matching your search",
+    "moreMatches": "Showing the first {shown} of {total} matches. Refine your search to narrow the list.",
     "noPermissions": "No permissions available for this API",
     "permissionsSelected": "{count, plural, one {# permission selected} other {# permissions selected}}"
   },
@@ -282,6 +285,7 @@
     "title": "Add Permissions to {name}",
     "description": "Select permissions to grant to this client for the selected API.",
     "allAdded": "All permissions for this API have already been added to the client",
+    "moreMatches": "Showing the first {shown} of {total} matches. Refine your search to narrow the list.",
     "submit": "Add Permissions"
   },
   "identityProviders": {
@@ -314,6 +318,7 @@
     "searchPlaceholder": "Search identity providers…",
     "loading": "Loading identity providers…",
     "noMatch": "No identity providers found matching your search",
+    "moreMatches": "Showing the first {shown} of {total} matches. Refine your search to narrow the list.",
     "allConnected": "All identity providers are already connected",
     "selected": "{count, plural, one {# identity provider selected} other {# identity providers selected}}",
     "connecting": "Connecting…",

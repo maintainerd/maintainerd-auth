@@ -1,3 +1,4 @@
+import * as React from "react"
 import { describe, it, expect, vi } from "vitest"
 import { screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
@@ -22,6 +23,55 @@ describe("FormSearchableSelectField", () => {
     await user.click(screen.getByText("Beta"))
     expect(onValueChange).toHaveBeenCalledWith("b")
     expect(screen.getByRole("combobox")).toHaveTextContent("Beta")
+  })
+
+  // UIX-243: the pick is outside the first page, so once the search is cleared the
+  // option list no longer holds it; the trigger must keep its label.
+  it("keeps the label of an option picked from a server search once the list no longer holds it", async () => {
+    function Harness() {
+      const [search, setSearch] = React.useState("")
+      const [value, setValue] = React.useState<string | undefined>(undefined)
+      // The server answers the term with the match, and the cleared search with the first page only.
+      const options = search ? [{ value: "z", label: "Zulu API" }] : [{ value: "a", label: "Alpha API" }]
+      return (
+        <FormSearchableSelectField
+          label="API"
+          placeholder="Select API"
+          options={options}
+          value={value}
+          onValueChange={setValue}
+          searchValue={search}
+          onSearchChange={setSearch}
+        />
+      )
+    }
+    renderWithProviders(<Harness />)
+    const user = u()
+    await user.click(screen.getByRole("combobox"))
+    await user.type(screen.getByPlaceholderText("Search…"), "zulu")
+    await user.click(await screen.findByText("Zulu API"))
+    // The search was cleared on commit and "Zulu API" left the options.
+    expect(screen.getByRole("combobox")).toHaveTextContent("Zulu API")
+    expect(screen.getByRole("combobox")).not.toHaveTextContent("Select API")
+  })
+
+  it("shows the placeholder again when the value is reset to something that is not the pick", async () => {
+    function Harness() {
+      const [value, setValue] = React.useState<string | undefined>(undefined)
+      return (
+        <>
+          <FormSearchableSelectField label="API" placeholder="Select API" options={OPTIONS} value={value} onValueChange={setValue} />
+          <button type="button" onClick={() => setValue("")}>reset</button>
+        </>
+      )
+    }
+    renderWithProviders(<Harness />)
+    const user = u()
+    await user.click(screen.getByRole("combobox"))
+    await user.click(await screen.findByText("Alpha"))
+    expect(screen.getByRole("combobox")).toHaveTextContent("Alpha")
+    await user.click(screen.getByRole("button", { name: "reset" }))
+    expect(screen.getByRole("combobox")).toHaveTextContent("Select API")
   })
 
   it("shows the empty text when nothing matches", async () => {

@@ -63,6 +63,18 @@ describe("ClientListing", () => {
     setClients()
   })
 
+  // UIX-237 / UIX-232: the server ANDs per-field filters, so a term sent as name
+  // AND description AND ... finds nothing. One `search` parameter matches any column.
+  it("sends the typed term as one `search` parameter, not as every field filter", async () => {
+    renderWithProviders(<ClientListing />)
+    await u().type(screen.getByPlaceholderText(/search clients/i), "billing{Enter}")
+    await waitFor(() => expect(useClientsListMock).toHaveBeenLastCalledWith(expect.objectContaining({ search: "billing" })))
+    const params = useClientsListMock.mock.calls.at(-1)?.[0] as Record<string, unknown>
+    for (const field of ["name", "display_name", "description", "version", "identifier"]) {
+      expect(params).not.toHaveProperty(field)
+    }
+  })
+
   it("renders the loading state", () => {
     setClients({ isLoading: true })
     const { container } = renderWithProviders(<ClientListing />)

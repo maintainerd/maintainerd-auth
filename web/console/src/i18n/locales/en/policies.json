@@ -74,6 +74,7 @@
     "emptyDescription": "No previous versions of this policy exist.",
     "version": "Version {number}",
     "snapshotBy": "{date} — by {user}",
+    "reason": "Reason",
     "view": "View",
     "loadingVersion": "Loading version…",
     "versionFailed": "Failed to load this version."

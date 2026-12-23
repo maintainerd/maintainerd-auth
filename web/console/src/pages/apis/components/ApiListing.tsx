@@ -9,7 +9,7 @@ import { useApisList } from "@/hooks/useApis"
 
 const DEFAULT_SORT: SortingState = [{ id: "created_at", desc: false }]
 // Backend list filters the free-text search maps onto (ILIKE per field).
-const SEARCH_FIELDS = ["name", "display_name", "identifier"]
+const SEARCH_FIELDS = ["search"]
 
 export function ApiListing({ tableInCard }: { tableInCard?: boolean } = {}) {
   const { t } = useTranslation()

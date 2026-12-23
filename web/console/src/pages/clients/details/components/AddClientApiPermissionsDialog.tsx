@@ -14,9 +14,13 @@ import {
   DialogTitle,
   ListSkeleton,
 } from "@maintainerd/maintainerd-ui"
+import { useDebouncedSearch } from "@/hooks/useDebouncedSearch"
 import { usePermissions } from "@/hooks/usePermissions"
 import { useAddClientApiPermissions } from "@/hooks/useClients"
 import { useToast } from "@/hooks/useToast"
+
+/** One page is all the picker fetches; the search narrows it on the server. */
+const PAGE_LIMIT = 100
 
 interface AddClientApiPermissionsDialogProps {
   open: boolean
@@ -37,27 +41,32 @@ export function AddClientApiPermissionsDialog({
 }: AddClientApiPermissionsDialogProps) {
   const { t } = useTranslation()
   const [selectedPermissions, setSelectedPermissions] = useState<string[]>([])
-  const [permissionSearchQuery, setPermissionSearchQuery] = useState("")
 
   const { showSuccess, showError } = useToast()
   const addClientApiPermissionsMutation = useAddClientApiPermissions()
 
-  // Fetch permissions for the API
+  // The search is sent to the server (`search` matches name or description), not
+  // applied to the first page: filtering 100 loaded rows in the browser made
+  // permission 101 and later impossible to add (UIX-225).
+  const { searchInput, debouncedValue: permissionSearchQuery, handleSearchChange, handleKeyDown, setSearchValue } =
+    useDebouncedSearch()
+
   const { data: permissionsData, isLoading: isLoadingPermissions } = usePermissions({
     api_id: apiId,
     page: 1,
-    limit: 100,
+    limit: PAGE_LIMIT,
     sort_by: 'name',
-    sort_order: 'asc'
+    sort_order: 'asc',
+    search: permissionSearchQuery || undefined,
   })
 
   // Reset form when dialog opens/closes
   useEffect(() => {
     if (!open) {
       setSelectedPermissions([])
-      setPermissionSearchQuery("")
+      setSearchValue("")
     }
-  }, [open])
+  }, [open, setSearchValue])
 
   const handlePermissionToggle = (permissionId: string) => {
     setSelectedPermissions(prev =>
@@ -107,11 +116,7 @@ export function AddClientApiPermissionsDialog({
     permission => !existingPermissionIds.includes(permission.permission_id)
   ) || []
 
-  // Filter permissions based on search query
-  const filteredPermissions = availablePermissions.filter(permission =>
-    permission.name.toLowerCase().includes(permissionSearchQuery.toLowerCase()) ||
-    permission.description.toLowerCase().includes(permissionSearchQuery.toLowerCase())
-  )
+  const hasMoreMatches = (permissionsData?.total ?? 0) > (permissionsData?.rows.length ?? 0)
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -147,8 +152,9 @@ export function AddClientApiPermissionsDialog({
               <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
               <Input
                 placeholder={t("clients.addApi.searchPermissions")}
-                value={permissionSearchQuery}
-                onChange={(e) => setPermissionSearchQuery(e.target.value)}
+                value={searchInput}
+                onChange={(e) => handleSearchChange(e.target.value)}
+                onKeyDown={handleKeyDown}
                 className="pl-8"
               />
             </div>
@@ -161,19 +167,15 @@ export function AddClientApiPermissionsDialog({
 
               {!isLoadingPermissions && availablePermissions.length === 0 && (
                 <div className="text-center py-8 text-muted-foreground text-sm">
-                  {t("clients.addPermissions.allAdded")}
+                  {permissionSearchQuery
+                    ? t("clients.addApi.noPermissionMatch")
+                    : t("clients.addPermissions.allAdded")}
                 </div>
               )}
 
-              {!isLoadingPermissions && availablePermissions.length > 0 && filteredPermissions.length === 0 && (
-                <div className="text-center py-8 text-muted-foreground text-sm">
-                  {t("clients.addApi.noPermissionMatch")}
-                </div>
-              )}
-
-              {!isLoadingPermissions && filteredPermissions.length > 0 && (
+              {!isLoadingPermissions && availablePermissions.length > 0 && (
                 <div className="divide-y">
-                  {filteredPermissions.map((permission) => (
+                  {availablePermissions.map((permission) => (
                     <div
                       key={permission.permission_id}
                       className="flex items-start gap-3 p-3 hover:bg-accent/50 transition-colors"
@@ -198,6 +200,12 @@ export function AddClientApiPermissionsDialog({
                 </div>
               )}
             </div>
+
+            {!isLoadingPermissions && hasMoreMatches && (
+              <p className="text-xs text-muted-foreground">
+                {t("clients.addPermissions.moreMatches", { shown: permissionsData?.rows.length ?? 0, total: permissionsData?.total ?? 0 })}
+              </p>
+            )}
 
             {selectedPermissions.length > 0 && (
               <p className="text-sm text-muted-foreground">

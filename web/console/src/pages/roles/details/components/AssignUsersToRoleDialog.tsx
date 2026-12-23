@@ -15,9 +15,13 @@ import {
   ListSkeleton,
 } from "@maintainerd/maintainerd-ui"
 import { useUsers } from "@/hooks/useUsers"
+import { useDebouncedSearch } from "@/hooks/useDebouncedSearch"
 import { useAssignUserRoles } from "@/hooks/useUsers"
 import { useSubmitOnce } from "@/hooks/useSubmitOnce"
 import { useToast } from "@/hooks/useToast"
+
+/** One page is all the picker fetches; the search narrows it on the server. */
+const PAGE_LIMIT = 100
 
 interface AssignUsersToRoleDialogProps {
   open: boolean
@@ -30,38 +34,36 @@ export function AssignUsersToRoleDialog({
   open, onOpenChange, roleId, existingUserIds,
 }: AssignUsersToRoleDialogProps) {
   const { t } = useTranslation()
-  const [searchQuery, setSearchQuery] = useState("")
   const [selectedUserIds, setSelectedUserIds] = useState<string[]>([])
 
   const { showSuccess, showError } = useToast()
   const assignRolesMutation = useAssignUserRoles()
 
-  // Fetch users not already assigned to this role
+  // The search is sent to the server (`search` matches username, email and name),
+  // not applied to the first page: filtering 100 loaded rows in the browser made
+  // user 101 and later impossible to find (UIX-225).
+  const { searchInput, debouncedValue: searchQuery, handleSearchChange, handleKeyDown, setSearchValue } =
+    useDebouncedSearch()
+
   const { data: usersData, isLoading } = useUsers(
-    { page: 1, limit: 100, sort_by: "username", sort_order: "asc" },
+    { page: 1, limit: PAGE_LIMIT, sort_by: "username", sort_order: "asc", search: searchQuery || undefined },
   )
 
   useEffect(() => {
     if (!open) {
       setSelectedUserIds([])
-      setSearchQuery("")
+      setSearchValue("")
     }
-  }, [open])
+  }, [open, setSearchValue])
 
   const availableUsers = useMemo(() => {
     if (!usersData?.rows) return []
-    return usersData.rows
-      .filter((u) => !existingUserIds.includes(u.user_id))
-      .filter((u) => {
-        if (!searchQuery) return true
-        const q = searchQuery.toLowerCase()
-        return (
-          u.username.toLowerCase().includes(q) ||
-          u.email.toLowerCase().includes(q) ||
-          (u.fullname || "").toLowerCase().includes(q)
-        )
-      })
-  }, [usersData, existingUserIds, searchQuery])
+    return usersData.rows.filter((u) => !existingUserIds.includes(u.user_id))
+  }, [usersData, existingUserIds])
+
+  // One page is all the dialog loads; saying so stops a user concluding that a
+  // user who is not listed does not exist.
+  const hasMoreMatches = (usersData?.total ?? 0) > (usersData?.rows.length ?? 0)
 
   const handleToggle = (userId: string) => {
     setSelectedUserIds((prev) =>
@@ -129,8 +131,9 @@ export function AssignUsersToRoleDialog({
             <Search className="absolute left-2 top-2.5 size-4 text-muted-foreground" />
             <Input
               placeholder={t("roles.assignUsersDialog.searchPlaceholder")}
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              value={searchInput}
+              onChange={(e) => handleSearchChange(e.target.value)}
+              onKeyDown={handleKeyDown}
               className="pl-8"
             />
           </div>
@@ -167,6 +170,12 @@ export function AssignUsersToRoleDialog({
               </div>
             ))}
           </div>
+
+          {!isLoading && hasMoreMatches && (
+            <p className="text-xs text-muted-foreground">
+              {t("roles.assignUsersDialog.moreMatches", { shown: usersData?.rows.length ?? 0, total: usersData?.total ?? 0 })}
+            </p>
+          )}
 
           {selectedUserIds.length > 0 && (
             <p className="text-sm text-muted-foreground">

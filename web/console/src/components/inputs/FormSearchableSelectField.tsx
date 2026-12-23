@@ -93,12 +93,20 @@ export function FormSearchableSelectField({
   const [open, setOpen] = useState(false)
   const [internalSearch, setInternalSearch] = useState("")
   const [internalValue, setInternalValue] = useState<string | undefined>(undefined)
+  // The option the user last picked. With a server-searched source `options` holds
+  // only the current page of results, so once the search is cleared (commit does
+  // that) a pick from outside the first page is no longer in it: looking the
+  // value up in `options` alone put the placeholder back although the value was
+  // set (UIX-243). Remembering the picked option keeps its label on screen.
+  const [pickedOption, setPickedOption] = useState<SearchableSelectOption | undefined>(undefined)
 
   const effectiveValue = value ?? internalValue
   const isControlledSearch = onSearchChange !== undefined
   const searchTerm = isControlledSearch ? (searchValue ?? "") : internalSearch
 
-  const selected = options.find((option) => option.value === effectiveValue)
+  const selected =
+    options.find((option) => option.value === effectiveValue) ??
+    (pickedOption && pickedOption.value === effectiveValue ? pickedOption : undefined)
 
   const filteredOptions = isControlledSearch
     ? options
@@ -117,6 +125,7 @@ export function FormSearchableSelectField({
   const commit = (option: SearchableSelectOption) => {
     if (!option.disabled) {
       setInternalValue(option.value)
+      setPickedOption(option)
       onValueChange?.(option.value)
       setOpen(false)
       if (isControlledSearch) {

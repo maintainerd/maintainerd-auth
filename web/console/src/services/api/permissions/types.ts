@@ -29,6 +29,8 @@ export interface PermissionEntity {
  * Permission query parameters
  */
 export interface PermissionQueryParams {
+  /** One term matched against every text column of the row (any of them). */
+  search?: string
   name?: string
   description?: string
   api_id?: string

@@ -302,9 +302,9 @@ func (s *oauthAuthorizeService) ResolveBrokerErrorRedirect(ctx context.Context, 
 // this server will echo back to the login UI. Anything else becomes
 // access_denied so an attacker cannot reflect arbitrary text into the code slot.
 var brokerErrorCodes = map[string]struct{}{
-	"invalid_request": {}, "unauthorized_client": {}, "access_denied": {},
+	"invalid_request": {}, "unauthorized_client": {}, errCodeAccessDenied: {},
 	"unsupported_response_type": {}, "invalid_scope": {}, "server_error": {},
-	"temporarily_unavailable": {}, "interaction_required": {}, "login_required": {},
+	"temporarily_unavailable": {}, "interaction_required": {}, errCodeLoginRequired: {},
 	"consent_required": {}, "invalid_grant": {},
 }
 
@@ -313,7 +313,7 @@ func normalizeBrokerErrorCode(code string) string {
 	if _, ok := brokerErrorCodes[code]; ok {
 		return code
 	}
-	return "access_denied"
+	return errCodeAccessDenied
 }
 
 // CanonicalUpstreamErrorMessage maps an upstream IdP's OAuth error code to a
@@ -322,13 +322,13 @@ func normalizeBrokerErrorCode(code string) string {
 // it is never forwarded — only this curated text is shown.
 func CanonicalUpstreamErrorMessage(code string) string {
 	switch normalizeBrokerErrorCode(code) {
-	case "access_denied":
+	case errCodeAccessDenied:
 		return "You declined or were denied access at the identity provider."
 	case "invalid_scope":
 		return "The identity provider rejected the requested permissions."
 	case "temporarily_unavailable":
 		return "The identity provider is temporarily unavailable. Please try again."
-	case "interaction_required", "login_required", "consent_required":
+	case "interaction_required", errCodeLoginRequired, "consent_required":
 		return "The identity provider needs additional interaction to sign you in."
 	default:
 		return "Sign-in with the identity provider could not be completed."

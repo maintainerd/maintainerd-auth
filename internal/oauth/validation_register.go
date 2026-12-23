@@ -37,7 +37,7 @@ func (r *OAuthClientRegistrationRequestDTO) Validate() error {
 			validation.Length(1, 10).Error("between 1 and 10 redirect_uris are allowed"),
 		),
 		validation.Field(&r.TokenEndpointAuthMethod,
-			validation.In("client_secret_basic", "client_secret_post", "none", "").
+			validation.In("client_secret_basic", "client_secret_post", TokenAuthMethodNone, "").
 				Error("token_endpoint_auth_method must be client_secret_basic, client_secret_post, or none"),
 		),
 		validation.Field(&r.Scope,

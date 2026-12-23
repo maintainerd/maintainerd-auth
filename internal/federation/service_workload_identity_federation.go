@@ -424,7 +424,7 @@ func (s *workloadIdentityFederationService) create(ctx context.Context, tenantID
 
 	subjectClaim := in.SubjectClaim
 	if subjectClaim == "" {
-		subjectClaim = "sub"
+		subjectClaim = claimSub
 	}
 
 	f := &WorkloadIdentityFederation{
@@ -503,7 +503,7 @@ func (s *workloadIdentityFederationService) update(ctx context.Context, tenantID
 
 	subjectClaim := in.SubjectClaim
 	if subjectClaim == "" {
-		subjectClaim = "sub"
+		subjectClaim = claimSub
 	}
 
 	// An explicit column map, not the loaded struct. GORM's struct-based Updates

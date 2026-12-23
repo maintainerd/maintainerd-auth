@@ -408,7 +408,7 @@ func (s *workloadIdentityFederationService) matchFederation(
 		}
 		subjectClaim := fed.SubjectClaim
 		if subjectClaim == "" {
-			subjectClaim = "sub"
+			subjectClaim = claimSub
 		}
 		subjectVal := stringifyClaim(lookupClaim(claims, subjectClaim))
 		if subjectVal == "" {
@@ -743,14 +743,14 @@ func buildExtraClaims(claims map[string]interface{}, mapping map[string]string, 
 		}
 	}
 	if subjectClaim == "" {
-		subjectClaim = "sub"
+		subjectClaim = claimSub
 	}
 	if ext := stringifyClaim(lookupClaim(claims, subjectClaim)); ext != "" {
 		// act.sub records the delegated (workload) principal per RFC 8693 §4.1.
 		// Set AFTER the operator's mapping so a mapping onto "act" cannot forge the
 		// delegation chain — this is the system stamping its own claim, which is why
 		// `act` is reserved above.
-		extra["act"] = map[string]any{"sub": ext}
+		extra["act"] = map[string]any{claimSub: ext}
 	}
 	return extra
 }

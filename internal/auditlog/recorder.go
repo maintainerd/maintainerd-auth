@@ -74,9 +74,9 @@ func (r *Recorder) Record(ctx context.Context, e Event) {
 		}
 		changes = string(b)
 	}
-	outcome := "success"
+	outcome := outcomeSuccess
 	if e.Err != nil {
-		outcome = "failure"
+		outcome = outcomeFailure
 	}
 	_ = r.logger.Log(ctx, LogEntry{
 		TenantID:     e.TenantID,

@@ -61,7 +61,7 @@ func (s *mfaService) RegenerateBackupCodes(ctx context.Context, userID int64) ([
 	span.SetAttributes(attribute.Int64("user.id", userID))
 
 	mfaPolicy := secpolicy.LoadMFAPolicy(ctx, s.secSettingRepo, mfaUserTenantID(ctx, s.users, userID))
-	if !methodAllowed(mfaPolicy, "backup_code") {
+	if !methodAllowed(mfaPolicy, mfaMethodBackupCode) {
 		return nil, apperror.NewForbidden("Backup-code MFA is not permitted by tenant policy")
 	}
 	codeCount := mfaBackupCodeCount

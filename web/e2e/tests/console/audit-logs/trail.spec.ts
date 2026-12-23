@@ -46,7 +46,7 @@ test.describe('the audit trail of administrator actions', () => {
       expect(row.ip_address, `${action} address`).toMatch(/^\d+\.\d+\.\d+\.\d+$/)
       expect(Date.now() - Date.parse(row.created_at)).toBeLessThan(10 * 60_000)
     }
-    expect(changesOf(one(rows, 'user.create')).after).toMatchObject({ Username: username })
+    expect(changesOf(one(rows, 'user.create')).after).toMatchObject({ username })
     expect(changesOf(one(rows, 'user.set_status')).after).toEqual({ status: 'inactive' })
     expect(changesOf(one(rows, 'user.assign_roles')).after).toEqual({ role_ids: [role.id] })
     expect(changesOf(one(rows, 'user.remove_role')).after).toEqual({ role_id: role.id })

@@ -1238,61 +1238,132 @@ Scope: The webhook create and edit form with its one-time signing secret, the st
 
 ### Console › Events and event routes (`C-EVT`)
 
-[Inventory](inventory.md#c16) · specs go in `web/e2e/tests/console/events/` · status: not written yet.
+[Inventory](inventory.md#c16) · specs in [`web/e2e/tests/console/events/`](../../web/e2e/tests/console/events/) · 41 cases: 33 ✅, 8 ❌ on 6 tickets, 2 ➖ (run 2026-12-23, [report](reports/2026-12-23-d/summary.md)).
+
+Scope: event routes (create, edit, enable, disable, delete), the route listing, the event type catalog and its tenant-wide switch, and the access rules around them. The second tenant cannot be given an administrator through the public API (a member added to it is a credential-less copy, and the root's cross-tenant routes refuse elevated roles), so case I uses ids that are not the tenant's. Every case owns one event type of the catalog (slots in `events.ts`) so the cases run in parallel.
 
 | Case | Taxonomy | Steps | Expected | Spec | Status |
 |---|---|---|---|---|---|
-| C-EVT-01 | A | Create, edit, change status and delete with valid values; every action of the inventory section | Saved; UI confirms; API matches; side effects hold | `tests/console/events/` | ⬜ |
-| C-EVT-02 | B | Submit each form with every required field empty | Field errors and summary; no request | `tests/console/events/` | ⬜ |
-| C-EVT-03 | C | Each format rule of each form | Field error per rule; no request | `tests/console/events/` | ⬜ |
-| C-EVT-04 | D | min-1, min, max, max+1, unicode, whitespace-only for every bounded field | Client and server agree; accepted values saved | `tests/console/events/` | ⬜ |
-| C-EVT-05 | E | Duplicate of each unique field (name, slug, URI, key) | 409 on the field; case and tenant scope as designed | `tests/console/events/` | ⬜ |
-| C-EVT-06 | F | Double click every submit and confirm button | Exactly one write | `tests/console/events/` | ⬜ |
-| C-EVT-07 | G | Stub a 500 on each write; trigger one real 4xx | Message shown; values kept; no success claimed | `tests/console/events/` | ⬜ |
-| C-EVT-08 | H | A role without the area's write permissions (`operator.role([...read])`) | Controls hidden; route refused; 403 from the browser | `tests/console/events/` | ⬜ |
-| C-EVT-09 | I | `otherTenant` resource ids on every route and write | 404; absent from lists | `tests/console/events/` | ⬜ |
-| C-EVT-10 | J | Reload and Back on dirty forms and mid-dialog; reload with filters/tabs | Prompt when dirty; nothing written; state kept | `tests/console/events/` | ⬜ |
-| C-EVT-11 | K | Each flow keyboard-only; axe on every page state and dialog | Completes; focus kept; no violations | `tests/console/events/` | ⬜ |
-| C-EVT-12 | L | Raw-key scan on every page, dialog, toast and error state | No raw keys | `tests/console/events/` | ⬜ |
+| C-EVT-01 | A | create a route from the form | toast, back on the list, the API holds an enabled RabbitMQ route | [routes.spec.ts](../../web/e2e/tests/console/events/routes.spec.ts) | ✅ |
+| C-EVT-02 | A | edit a route | the type is read-only, the Enabled switch saves; from the row menu and by clicking the row | [routes.spec.ts](../../web/e2e/tests/console/events/routes.spec.ts) | ✅ |
+| C-EVT-03 | A | disable asks first and says what stops | enable asks nothing; both are saved and toasted | [routes.spec.ts](../../web/e2e/tests/console/events/routes.spec.ts) | ✅ |
+| C-EVT-04 | A | delete types the key to confirm | toast, gone from the list and the API, and the type can be routed again | [routes.spec.ts](../../web/e2e/tests/console/events/routes.spec.ts) | ✅ |
+| C-EVT-05 | A, J | the create form offers only event types without a route | the list searches by key and filters by status; both survive a reload | [routes.spec.ts](../../web/e2e/tests/console/events/routes.spec.ts) | ✅ |
+| C-EVT-06 | A, J | the tab is in the URL | Event Routes and Event Types survive a reload; Webhooks is the first tab | [routes.spec.ts](../../web/e2e/tests/console/events/routes.spec.ts) | ✅ |
+| C-EVT-07 | B | empty form | the event type is required, on the field, aria-invalid, and no POST | [routes.spec.ts](../../web/e2e/tests/console/events/routes.spec.ts) | ✅ |
+| C-EVT-08 | C | the server refuses a non-UUID, an unknown and a missing event type, and a bad route id | as the title says | [routes.spec.ts](../../web/e2e/tests/console/events/routes.spec.ts) | ✅ |
+| C-EVT-09 | E, G | a second route for an event type is refused with 409, and the form shows it on the Event type field | as the title says | [errors.spec.ts](../../web/e2e/tests/console/events/errors.spec.ts) | ❌ [UIX-253](../planning/backlog/14-frontend/UIX-253-event-route-duplicate-409-is-a-toast-only.md) |
+| C-EVT-10 | F | double click Create Route and Update Route | one POST, one PUT | [errors.spec.ts](../../web/e2e/tests/console/events/errors.spec.ts) | ✅ |
+| C-EVT-11 | F | double click the Disable confirm and the Delete confirm | one PUT, one DELETE | [errors.spec.ts](../../web/e2e/tests/console/events/errors.spec.ts) | ✅ |
+| C-EVT-12 | G, L | create answered with 500 | the error is shown, the choice is kept, the button works again, nothing is created | [errors.spec.ts](../../web/e2e/tests/console/events/errors.spec.ts) | ✅ |
+| C-EVT-13 | G | update, disable, enable and delete answered with 500 | shown, nothing claims success, the route is as it was | [errors.spec.ts](../../web/e2e/tests/console/events/errors.spec.ts) | ✅ |
+| C-EVT-14 | G | a real 404 | the route was deleted elsewhere, the console says so and claims no success | [errors.spec.ts](../../web/e2e/tests/console/events/errors.spec.ts) | ✅ |
+| C-EVT-15 | G, L | the list and the catalog fail to load (500) | an error state, not a blank page; an unknown route id says so | [errors.spec.ts](../../web/e2e/tests/console/events/errors.spec.ts) | ✅ |
+| C-EVT-16 | J | Cancel on a dirty create form asks first | Keep editing keeps the choice, Discard leaves with no POST | [errors.spec.ts](../../web/e2e/tests/console/events/errors.spec.ts) | ✅ |
+| C-EVT-17 | J | reload mid-form asks first and then shows an empty form | the browser Back after a create sends nothing | [errors.spec.ts](../../web/e2e/tests/console/events/errors.spec.ts) | ✅ |
+| C-EVT-18 | J | an edit left half-way prompts | after Update and a reload the form shows the saved value | [errors.spec.ts](../../web/e2e/tests/console/events/errors.spec.ts) | ✅ |
+| C-EVT-19 | A, C | an update that does not say whether to enable or disable is refused, not read as "enable" | as the title says | [routes.spec.ts](../../web/e2e/tests/console/events/routes.spec.ts) | ❌ [PLT-045](../planning/backlog/07-platform-infra/PLT-045-event-route-update-without-enabled-turns-the-route-on.md) |
+| C-EVT-20 | H | an event-route:read admin sees Event Routes and Event Types, not Webhooks, New Route, a row menu or the form routes | as the title says | [access.spec.ts](../../web/e2e/tests/console/events/access.spec.ts) | ✅ |
+| C-EVT-21 | H | the same admin is not offered the event type switches, which need webhook-endpoint:update | as the title says | [access.spec.ts](../../web/e2e/tests/console/events/access.spec.ts) | ❌ [UIX-254](../planning/backlog/14-frontend/UIX-254-event-type-switches-offered-without-webhook-endpoint-update.md) |
+| C-EVT-22 | H | the same admin's browser sends create, update, delete and the event type toggle | every write is 403 and nothing changes | [access.spec.ts](../../web/e2e/tests/console/events/access.spec.ts) | ✅ |
+| C-EVT-23 | H | a webhook-endpoint:read admin sees Webhooks and Event Types, and the routes tab and API are closed to them | as the title says | [access.spec.ts](../../web/e2e/tests/console/events/access.spec.ts) | ✅ |
+| C-EVT-24 | H | an admin with no event permission gets "You don't have access" on /events and 403 on every event API | as the title says | [access.spec.ts](../../web/e2e/tests/console/events/access.spec.ts) | ✅ |
+| C-EVT-25 | H | an admin who may write but has no step-up (password only) is refused create, update, delete and the toggle | as the title says | [access.spec.ts](../../web/e2e/tests/console/events/access.spec.ts) | ✅ |
+| C-EVT-26 | I | ids that are not this tenant's (another tenant's, unknown) answer 404 on read, update and delete, and create refuses them | as the title says | [access.spec.ts](../../web/e2e/tests/console/events/access.spec.ts) | ✅ |
+| C-EVT-27 | D | — | — | — | ➖ the forms have no free-text field (one select and one switch); the search boxes are covered by C-EVT-05 and C-EVT-31 |
+| C-EVT-28 | F | — | — | — | ➖ the event type switch flips on each click, so two clicks are two intended writes; the buttons that submit are in C-EVT-10 and C-EVT-11 |
+| C-EVT-30 | A | the switch turns a type off for the tenant and on again | toast, the API override, the dimmed row | [types.spec.ts](../../web/e2e/tests/console/events/types.spec.ts) | ❌ [PLT-042](../planning/backlog/07-platform-infra/PLT-042-first-switch-off-of-an-event-type-is-stored-as-enabled.md) |
+| C-EVT-31 | A | the catalog is grouped by category with counts | search matches key, category and description; a miss says so | [types.spec.ts](../../web/e2e/tests/console/events/types.spec.ts) | ✅ |
+| C-EVT-32 | C | the toggle API refuses a missing or malformed event type id, and an unknown one is a 404 | as the title says | [types.spec.ts](../../web/e2e/tests/console/events/types.spec.ts) | ✅ |
+| C-EVT-33 | G, L | the toggle answered with 500 | shown, the switch stays where the server has it, nothing is saved | [types.spec.ts](../../web/e2e/tests/console/events/types.spec.ts) | ✅ |
+| C-EVT-34 | H | the Event Types tab of an event-route:read admin shows a type the tenant switched off as off | as the title says | [types.spec.ts](../../web/e2e/tests/console/events/types.spec.ts) | ❌ [UIX-254](../planning/backlog/14-frontend/UIX-254-event-type-switches-offered-without-webhook-endpoint-update.md) |
+| C-EVT-35 | K, L | keyboard | Tab to a switch, Space flips it; the focus stays on it. axe and raw keys on the tab | [types.spec.ts](../../web/e2e/tests/console/events/types.spec.ts) | ✅ |
+| C-EVT-36 | A | the catalog API is the same for the browser as for the operator and lists every category | as the title says | [types.spec.ts](../../web/e2e/tests/console/events/types.spec.ts) | ✅ |
+| C-EVT-37 | A | the API stores the first switch-off of an event type as disabled, and answers what it stored | as the title says | [types.spec.ts](../../web/e2e/tests/console/events/types.spec.ts) | ❌ [PLT-042](../planning/backlog/07-platform-infra/PLT-042-first-switch-off-of-an-event-type-is-stored-as-enabled.md) |
+| C-EVT-38 | K | a switched-off event type is still readable | the dimmed row meets the contrast threshold | [types.spec.ts](../../web/e2e/tests/console/events/types.spec.ts) | ❌ [UIX-265](../planning/backlog/14-frontend/UIX-265-disabled-event-type-row-fails-contrast.md) |
+| C-EVT-40 | K | keyboard only | New Route, pick the type with the arrow keys, Tab to Create Route, Enter | [a11y.spec.ts](../../web/e2e/tests/console/events/a11y.spec.ts) | ✅ |
+| C-EVT-41 | K | keyboard only | row menu → Edit Route, Space on the switch, Tab to Update Route, Enter | [a11y.spec.ts](../../web/e2e/tests/console/events/a11y.spec.ts) | ✅ |
+| C-EVT-42 | K | keyboard only | Disable confirmed with Enter, then Delete with the key typed and Enter; focus returns to the page after each dialog | [a11y.spec.ts](../../web/e2e/tests/console/events/a11y.spec.ts) | ✅ |
+| C-EVT-43 | K, L | axe and raw keys | the list, the empty and the filtered list, both forms with errors, every dialog and the toast | [a11y.spec.ts](../../web/e2e/tests/console/events/a11y.spec.ts) | ✅ |
+| C-EVT-44 | K, L | axe and raw keys | the tab bar and the event types tab | [a11y.spec.ts](../../web/e2e/tests/console/events/a11y.spec.ts) | ✅ |
+| C-EVT-45 | K | axe | the open event type list of the create form | [a11y.spec.ts](../../web/e2e/tests/console/events/a11y.spec.ts) | ❌ [UIX-255](../planning/backlog/14-frontend/UIX-255-open-select-list-fails-axe-scrollable-region.md) |
 
 ### Console › Audit logs (`C-AUD`)
 
-[Inventory](inventory.md#c17) · specs go in `web/e2e/tests/console/audit-logs/` · status: not written yet.
+[Inventory](inventory.md#c17) · specs in [`web/e2e/tests/console/audit-logs/`](../../web/e2e/tests/console/audit-logs/) · 27 cases: 21 ✅, 6 ❌ on 5 tickets, 5 ➖ (run 2026-12-23, [report](reports/2026-12-23-d/summary.md)).
+
+Scope: the Audit Log tab, the entry details, and what administrator actions leave in the log (actor, action, outcome, address, before and after). Read-only area: B to F are ➖. The log has no date filter, so C-AUD-10 pins that fact.
 
 | Case | Taxonomy | Steps | Expected | Spec | Status |
 |---|---|---|---|---|---|
-| C-AUD-01 | A | Create, edit, change status and delete with valid values; every action of the inventory section | Saved; UI confirms; API matches; side effects hold | `tests/console/audit-logs/` | ⬜ |
-| C-AUD-02 | B | — | — | — | ➖ read-only area |
-| C-AUD-03 | C | — | — | — | ➖ read-only area |
-| C-AUD-04 | D | — | — | — | ➖ read-only area (search/filter length only, covered in A) |
-| C-AUD-05 | E | — | — | — | ➖ read-only area |
-| C-AUD-06 | F | — | — | — | ➖ no writes |
-| C-AUD-07 | G | Stub a 500 on each write; trigger one real 4xx | Message shown; values kept; no success claimed | `tests/console/audit-logs/` | ⬜ |
-| C-AUD-08 | H | A role without the area's write permissions (`operator.role([...read])`) | Controls hidden; route refused; 403 from the browser | `tests/console/audit-logs/` | ⬜ |
-| C-AUD-09 | I | `otherTenant` resource ids on every route and write | 404; absent from lists | `tests/console/audit-logs/` | ⬜ |
-| C-AUD-10 | J | Reload and Back on dirty forms and mid-dialog; reload with filters/tabs | Prompt when dirty; nothing written; state kept | `tests/console/audit-logs/` | ⬜ |
-| C-AUD-11 | K | Each flow keyboard-only; axe on every page state and dialog | Completes; focus kept; no violations | `tests/console/audit-logs/` | ⬜ |
-| C-AUD-12 | L | Raw-key scan on every page, dialog, toast and error state | No raw keys | `tests/console/audit-logs/` | ⬜ |
-| C-AUD-13 | A | Every Users write of this plan appears with actor, action and before/after | One record per write | `tests/console/audit-logs/` | ⬜ |
+| C-AUD-01 | A, J | the list shows action, outcome, actor, resource id, address and time, newest first | a row opens its details and Back returns | [listing.spec.ts](../../web/e2e/tests/console/audit-logs/listing.spec.ts) | ✅ |
+| C-AUD-02 | A, L | the details page shows what the API holds | action, actor, resource, outcome, address, time and the changes | [listing.spec.ts](../../web/e2e/tests/console/audit-logs/listing.spec.ts) | ✅ |
+| C-AUD-03 | A, J | the Resource and Outcome filters narrow the list | they are in the URL, survive a reload and clear | [listing.spec.ts](../../web/e2e/tests/console/audit-logs/listing.spec.ts) | ✅ |
+| C-AUD-04 | A | the filters send the server what the log holds | every outcome and resource type of the API list matches | [listing.spec.ts](../../web/e2e/tests/console/audit-logs/listing.spec.ts) | ✅ |
+| C-AUD-05 | A | the search box finds entries by their action or resource type | as the title says | [listing.spec.ts](../../web/e2e/tests/console/audit-logs/listing.spec.ts) | ❌ [UIX-257](../planning/backlog/14-frontend/UIX-257-audit-and-sign-in-log-search-require-every-field-to-match.md) |
+| C-AUD-06 | A, J | paging | 10 rows a page, next, previous, first, last and the page size; the counts match the API | [listing.spec.ts](../../web/e2e/tests/console/audit-logs/listing.spec.ts) | ✅ |
+| C-AUD-07 | A | the API pages, clamps and omits the total on request | limit above 100 is cut to 100, a page past the end is empty, include_total=false drops the count | [listing.spec.ts](../../web/e2e/tests/console/audit-logs/listing.spec.ts) | ✅ |
+| C-AUD-08 | A | sorting | a column header sorts the list, ascending then descending, in the URL and in the API | [listing.spec.ts](../../web/e2e/tests/console/audit-logs/listing.spec.ts) | ✅ |
+| C-AUD-09 | A | the Resource filter offers every resource type the log holds | as the title says | [listing.spec.ts](../../web/e2e/tests/console/audit-logs/listing.spec.ts) | ❌ [UIX-256](../planning/backlog/14-frontend/UIX-256-audit-resource-filter-offers-eight-of-the-resource-types.md) |
+| C-AUD-10 | A | the log has no date filter | date_from and date_to are not honoured by the API, and the list offers none | [listing.spec.ts](../../web/e2e/tests/console/audit-logs/listing.spec.ts) | ✅ |
+| C-AUD-11 | A, G, L | a failure entry shows its outcome badge and its status | an unknown id and a malformed id say "Audit entry not found" | [listing.spec.ts](../../web/e2e/tests/console/audit-logs/listing.spec.ts) | ✅ |
+| C-AUD-12 | H | the log is read-only | no route changes or removes an entry, for a super-admin either | [listing.spec.ts](../../web/e2e/tests/console/audit-logs/listing.spec.ts) | ✅ |
+| C-AUD-13 | A | user writes made in the console | one row each, with the acting admin, the address and the outcome | [trail.spec.ts](../../web/e2e/tests/console/audit-logs/trail.spec.ts) | ✅ |
+| C-AUD-14 | A | role, event route and event type writes, including one made through the form, carry the acting admin | as the title says | [trail.spec.ts](../../web/e2e/tests/console/audit-logs/trail.spec.ts) | ✅ |
+| C-AUD-15 | A | an update row holds the value before and after the change | as the title says | [trail.spec.ts](../../web/e2e/tests/console/audit-logs/trail.spec.ts) | ❌ [PLT-043](../planning/backlog/07-platform-infra/PLT-043-audit-rows-of-updates-carry-no-before-value.md) |
+| C-AUD-16 | A | a refused write is recorded as a failure with the admin who sent it | as the title says | [trail.spec.ts](../../web/e2e/tests/console/audit-logs/trail.spec.ts) | ✅ |
+| C-AUD-17 | A | two admins acting at once are told apart | each row names its own actor | [trail.spec.ts](../../web/e2e/tests/console/audit-logs/trail.spec.ts) | ✅ |
+| C-AUD-20 | G, L | the list and an entry answered with 500 | an error is shown, not a blank page and not "no entries" | [access.spec.ts](../../web/e2e/tests/console/audit-logs/access.spec.ts) | ✅ |
+| C-AUD-21 | H | an audit:read admin reads the list and every entry, and nothing in the log offers a change | as the title says | [access.spec.ts](../../web/e2e/tests/console/audit-logs/access.spec.ts) | ✅ |
+| C-AUD-22 | H | an auth_event:read-only admin is not offered the Audit Log tab, and the audit routes and API refuse them | as the title says | [access.spec.ts](../../web/e2e/tests/console/audit-logs/access.spec.ts) | ❌ [UIX-258](../planning/backlog/14-frontend/UIX-258-monitoring-offers-both-tabs-to-anyone-who-may-read-either.md) |
+| C-AUD-23 | H | an audit:read-only admin opening Monitoring lands on a tab they can use | as the title says | [access.spec.ts](../../web/e2e/tests/console/audit-logs/access.spec.ts) | ❌ [UIX-258](../planning/backlog/14-frontend/UIX-258-monitoring-offers-both-tabs-to-anyone-who-may-read-either.md) |
+| C-AUD-24 | H | an admin with no audit permission gets "You don't have access" on Monitoring and the entry route, and 403 from the API | as the title says | [access.spec.ts](../../web/e2e/tests/console/audit-logs/access.spec.ts) | ✅ |
+| C-AUD-25 | I | an entry id that is not this tenant's answers 404 | a write on another tenant is attributed to the root admin who made it | [access.spec.ts](../../web/e2e/tests/console/audit-logs/access.spec.ts) | ✅ |
+| C-AUD-26 | J | Back from an entry returns to the same filtered, paged list | a reload of the entry stays on it | [access.spec.ts](../../web/e2e/tests/console/audit-logs/access.spec.ts) | ✅ |
+| C-AUD-27 | K, L | axe and raw keys | the list, the open filters, the empty search and the details page | [listing.spec.ts](../../web/e2e/tests/console/audit-logs/listing.spec.ts) | ✅ |
+| C-AUD-28 | K | keyboard only | Tab to the search and Filters, tick a filter with Space, Escape returns to Filters, Tab into a row and Enter opens the entry | [listing.spec.ts](../../web/e2e/tests/console/audit-logs/listing.spec.ts) | ✅ |
+| C-AUD-29 | J | Clear search & filters also clears them from the URL | a reload shows the unfiltered list | [listing.spec.ts](../../web/e2e/tests/console/audit-logs/listing.spec.ts) | ❌ [UIX-259](../planning/backlog/14-frontend/UIX-259-clearing-listing-filters-leaves-them-in-the-url.md) |
+| C-AUD-40 | B | — | — | — | ➖ read-only area: no form |
+| C-AUD-41 | C | — | — | — | ➖ read-only area: no form (filter values are fixed lists; the API's refusals are in C-AUD-04) |
+| C-AUD-42 | D | — | — | — | ➖ read-only area: no form (limits of the list are in C-AUD-07; the area has no date filter, C-AUD-10) |
+| C-AUD-43 | E | — | — | — | ➖ read-only area: nothing is created |
+| C-AUD-44 | F | — | — | — | ➖ no writes: the list, filters and details only |
 
 ### Console › Monitoring and auth-event logs (`C-MON`)
 
-[Inventory](inventory.md#c18) · specs go in `web/e2e/tests/console/monitoring/` · status: not written yet.
+[Inventory](inventory.md#c18) · specs in [`web/e2e/tests/console/monitoring/`](../../web/e2e/tests/console/monitoring/) · 22 cases: 18 ✅, 4 ❌ on 4 tickets, 4 ➖ (run 2026-12-23, [report](reports/2026-12-23-d/summary.md)).
+
+Scope: the Sign-in Logs tab (auth events), its details, filters, date ranges (API only, the console has no date control), paging, search, export and count. Read-only area. Events are found by the address of a sign-in the case made itself.
 
 | Case | Taxonomy | Steps | Expected | Spec | Status |
 |---|---|---|---|---|---|
-| C-MON-01 | A | Create, edit, change status and delete with valid values; every action of the inventory section | Saved; UI confirms; API matches; side effects hold | `tests/console/monitoring/` | ⬜ |
-| C-MON-02 | B | — | — | — | ➖ read-only area |
-| C-MON-03 | C | — | — | — | ➖ read-only area |
-| C-MON-04 | D | — | — | — | ➖ read-only area (search/filter length only, covered in A) |
-| C-MON-05 | E | — | — | — | ➖ read-only area |
-| C-MON-06 | F | — | — | — | ➖ no writes |
-| C-MON-07 | G | Stub a 500 on each write; trigger one real 4xx | Message shown; values kept; no success claimed | `tests/console/monitoring/` | ⬜ |
-| C-MON-08 | H | A role without the area's write permissions (`operator.role([...read])`) | Controls hidden; route refused; 403 from the browser | `tests/console/monitoring/` | ⬜ |
-| C-MON-09 | I | `otherTenant` resource ids on every route and write | 404; absent from lists | `tests/console/monitoring/` | ⬜ |
-| C-MON-10 | J | Reload and Back on dirty forms and mid-dialog; reload with filters/tabs | Prompt when dirty; nothing written; state kept | `tests/console/monitoring/` | ⬜ |
-| C-MON-11 | K | Each flow keyboard-only; axe on every page state and dialog | Completes; focus kept; no violations | `tests/console/monitoring/` | ⬜ |
-| C-MON-12 | L | Raw-key scan on every page, dialog, toast and error state | No raw keys | `tests/console/monitoring/` | ⬜ |
+| C-MON-01 | A, J | the list shows event, category, severity, result, address and time | a row opens its details and Back returns | [logs.spec.ts](../../web/e2e/tests/console/monitoring/logs.spec.ts) | ✅ |
+| C-MON-02 | A, L | the details page shows what the API holds | ids, category, severity, result, address, agent, description and time | [logs.spec.ts](../../web/e2e/tests/console/monitoring/logs.spec.ts) | ✅ |
+| C-MON-03 | A, J | the Category, Severity and Result filters narrow the list and the API | invalid values are refused; they survive a reload | [logs.spec.ts](../../web/e2e/tests/console/monitoring/logs.spec.ts) | ✅ |
+| C-MON-04 | A | date ranges | date_from and date_to bound the list inclusively, a window that holds nothing is empty, an inverted one too | [logs.spec.ts](../../web/e2e/tests/console/monitoring/logs.spec.ts) | ✅ |
+| C-MON-05 | A, C | an unparseable date is refused, not silently ignored | as the title says | [logs.spec.ts](../../web/e2e/tests/console/monitoring/logs.spec.ts) | ❌ [PLT-044](../planning/backlog/07-platform-infra/PLT-044-auth-events-list-ignores-an-unparseable-date-filter.md) |
+| C-MON-06 | A | paging | limit and page, a page past the end, the clamp at 100, the total on request and off; the total is exact below the cap | [logs.spec.ts](../../web/e2e/tests/console/monitoring/logs.spec.ts) | ✅ |
+| C-MON-07 | A, J | the pager shows the API total and moves between pages with the page in the URL | as the title says | [logs.spec.ts](../../web/e2e/tests/console/monitoring/logs.spec.ts) | ✅ |
+| C-MON-08 | A | the search box finds events by type prefix or by address | as the title says | [logs.spec.ts](../../web/e2e/tests/console/monitoring/logs.spec.ts) | ❌ [UIX-257](../planning/backlog/14-frontend/UIX-257-audit-and-sign-in-log-search-require-every-field-to-match.md) |
+| C-MON-09 | A | the Timestamp header sorts the list | the order on screen is the order of the API | [logs.spec.ts](../../web/e2e/tests/console/monitoring/logs.spec.ts) | ❌ [UIX-260](../planning/backlog/14-frontend/UIX-260-sign-in-log-sort-controls-do-nothing.md) |
+| C-MON-10 | A, G, L | an unknown or malformed event id says "Event not found" | an event of this tenant opens by its id after a reload | [logs.spec.ts](../../web/e2e/tests/console/monitoring/logs.spec.ts) | ✅ |
+| C-MON-11 | H | the list is read-only | no route changes or removes an event | [logs.spec.ts](../../web/e2e/tests/console/monitoring/logs.spec.ts) | ✅ |
+| C-MON-12 | A | the API exports the filtered events as CSV and JSON, and the export itself is an event | as the title says | [logs.spec.ts](../../web/e2e/tests/console/monitoring/logs.spec.ts) | ✅ |
+| C-MON-13 | A | the Export menu opens the export with the filters, from the API | as the title says | [logs.spec.ts](../../web/e2e/tests/console/monitoring/logs.spec.ts) | ❌ [UIX-261](../planning/backlog/14-frontend/UIX-261-sign-in-log-export-opens-the-spa-not-the-api.md) |
+| C-MON-14 | A | the count endpoint needs an event type and counts the tenant's events of it | as the title says | [logs.spec.ts](../../web/e2e/tests/console/monitoring/logs.spec.ts) | ✅ |
+| C-MON-15 | A | Auth events past the 10,000 cap: the total stops at 10,000 with `total_is_estimate` and the pager shows "10,000+" | Capped total, flag, pager | — | ⬜ not run: the list counts exactly (the cap exists for users only, [DAT-025](../planning/backlog/09-data-models-performance/DAT-025-auth-event-and-audit-lists-count-the-whole-tenant-on-every-page.md)) and 10,001 events cannot be seeded through the API (it answers 429 after ~600 requests a minute) |
+| C-MON-20 | G, L | the list and an event answered with 500 | an error is shown, not a blank page and not "no events" | [access.spec.ts](../../web/e2e/tests/console/monitoring/access.spec.ts) | ✅ |
+| C-MON-21 | H | an auth_event:read admin reads the list, an event, the export and the count | nothing offers a change | [access.spec.ts](../../web/e2e/tests/console/monitoring/access.spec.ts) | ✅ |
+| C-MON-22 | H | an audit:read-only admin is refused every auth event route, and the refused export leaves no export event | as the title says | [access.spec.ts](../../web/e2e/tests/console/monitoring/access.spec.ts) | ✅ |
+| C-MON-23 | H | an admin with no monitoring permission gets "You don't have access" and 403 from the API | as the title says | [access.spec.ts](../../web/e2e/tests/console/monitoring/access.spec.ts) | ✅ |
+| C-MON-24 | I | sign-ins in another tenant are not in this tenant's log, its list, its export or its count | the same sign-in here is | [access.spec.ts](../../web/e2e/tests/console/monitoring/access.spec.ts) | ✅ |
+| C-MON-25 | J | Back from an event returns to the same filtered, paged list | a reload of the event or of the tab stays put | [access.spec.ts](../../web/e2e/tests/console/monitoring/access.spec.ts) | ✅ |
+| C-MON-30 | K, L | axe and raw keys | the list, the open filters, the export menu, the empty search and the details page | [logs.spec.ts](../../web/e2e/tests/console/monitoring/logs.spec.ts) | ✅ |
+| C-MON-31 | K | keyboard only | Tab to the search, Filters, Columns and Export; Escape returns to Export; Tab into a row and Enter opens the event | [logs.spec.ts](../../web/e2e/tests/console/monitoring/logs.spec.ts) | ✅ |
+| C-MON-40 | B | — | — | — | ➖ read-only area: no form |
+| C-MON-41 | D | — | — | — | ➖ read-only area: no form (limits of the list are in C-MON-06) |
+| C-MON-42 | E | — | — | — | ➖ read-only area: nothing is created |
+| C-MON-43 | F | — | — | — | ➖ no writes: the export is a read and is recorded as an event (C-MON-12) |
 
 ### Console › Dashboard (`C-DSH`)
 
@@ -1315,22 +1386,66 @@ Scope: The webhook create and edit form with its one-time signing secret, the st
 
 ### Console › Workload identity (`C-WLI`)
 
-[Inventory](inventory.md#c20) · specs go in `web/e2e/tests/console/workload-identity/` · status: not written yet.
+[Inventory](inventory.md#c20) · specs in [`web/e2e/tests/console/workload-identity/`](../../web/e2e/tests/console/workload-identity/) · 54 cases: 47 ✅, 7 ❌ on 7 tickets (run 2026-12-23, [report](reports/2026-12-23-d/summary.md)).
+
+Scope: federation create, edit, activate, deactivate and delete, the listing, details and the access rules around them. Create and update probe the issuer's OIDC discovery from the server, so the cases that save use `https://accounts.google.com` and need outbound HTTPS from the stack. `GET /clients/{id}/apis` returns empty API identifiers (the ticket behind C-WLI-18), so the other form cases answer that one request with the identifiers the API holds (`fixLinkedApiIdentifiers`).
 
 | Case | Taxonomy | Steps | Expected | Spec | Status |
 |---|---|---|---|---|---|
-| C-WLI-01 | A | Create, edit, change status and delete with valid values; every action of the inventory section | Saved; UI confirms; API matches; side effects hold | `tests/console/workload-identity/` | ⬜ |
-| C-WLI-02 | B | Submit each form with every required field empty | Field errors and summary; no request | `tests/console/workload-identity/` | ⬜ |
-| C-WLI-03 | C | Each format rule of each form | Field error per rule; no request | `tests/console/workload-identity/` | ⬜ |
-| C-WLI-04 | D | min-1, min, max, max+1, unicode, whitespace-only for every bounded field | Client and server agree; accepted values saved | `tests/console/workload-identity/` | ⬜ |
-| C-WLI-05 | E | Duplicate of each unique field (name, slug, URI, key) | 409 on the field; case and tenant scope as designed | `tests/console/workload-identity/` | ⬜ |
-| C-WLI-06 | F | Double click every submit and confirm button | Exactly one write | `tests/console/workload-identity/` | ⬜ |
-| C-WLI-07 | G | Stub a 500 on each write; trigger one real 4xx | Message shown; values kept; no success claimed | `tests/console/workload-identity/` | ⬜ |
-| C-WLI-08 | H | A role without the area's write permissions (`operator.role([...read])`) | Controls hidden; route refused; 403 from the browser | `tests/console/workload-identity/` | ⬜ |
-| C-WLI-09 | I | `otherTenant` resource ids on every route and write | 404; absent from lists | `tests/console/workload-identity/` | ⬜ |
-| C-WLI-10 | J | Reload and Back on dirty forms and mid-dialog; reload with filters/tabs | Prompt when dirty; nothing written; state kept | `tests/console/workload-identity/` | ⬜ |
-| C-WLI-11 | K | Each flow keyboard-only; axe on every page state and dialog | Completes; focus kept; no violations | `tests/console/workload-identity/` | ⬜ |
-| C-WLI-12 | L | Raw-key scan on every page, dialog, toast and error state | No raw keys | `tests/console/workload-identity/` | ⬜ |
+| C-WLI-01 | A | create with every field | toast, back on the list, the API returns exactly what was entered, the audit log records it | [create.spec.ts](../../web/e2e/tests/console/workload-identity/create.spec.ts) | ✅ |
+| C-WLI-02 | A | create inactive and with the defaults | Active off is saved, the subject claim defaults to sub, scopes and mapping stay empty | [create.spec.ts](../../web/e2e/tests/console/workload-identity/create.spec.ts) | ✅ |
+| C-WLI-03 | B | empty form | Name, Client, Issuer URL, Audience and Subject pattern are required, each on its field, aria-invalid, and no POST | [create.spec.ts](../../web/e2e/tests/console/workload-identity/create.spec.ts) | ✅ |
+| C-WLI-04 | B, D | whitespace-only Name, Audience and Subject pattern count as empty | as the title says | [create.spec.ts](../../web/e2e/tests/console/workload-identity/create.spec.ts) | ✅ |
+| C-WLI-05 | C | issuer URL rules | http and a trailing slash are refused on the field with their own message; a non-URL is stopped; no POST | [create.spec.ts](../../web/e2e/tests/console/workload-identity/create.spec.ts) | ✅ |
+| C-WLI-06 | C | subject pattern rules | a wildcard first, or too few literal characters before it, is refused; an exact value and an anchored wildcard pass | [create.spec.ts](../../web/e2e/tests/console/workload-identity/create.spec.ts) | ✅ |
+| C-WLI-07 | C | attribute mapping rules | reserved and malformed target claims, an empty source or target, and more than 16 entries are refused on the editor | [create.spec.ts](../../web/e2e/tests/console/workload-identity/create.spec.ts) | ✅ |
+| C-WLI-08 | D | boundary lengths on the form | Name 100/101, Description 2000/2001, Audience 512/513, Subject claim 100/101, Subject pattern 512/513, a scope of 128/129 | [create.spec.ts](../../web/e2e/tests/console/workload-identity/create.spec.ts) | ✅ |
+| C-WLI-09 | D | the server limits agree with the form | Name, Description, Audience, Subject claim, Subject pattern, a scope, an issuer one over the limit are 400; the limit itself passes the length rule | [create.spec.ts](../../web/e2e/tests/console/workload-identity/create.spec.ts) | ✅ |
+| C-WLI-10 | D | padded and multi-byte values | a name with spaces around it is saved trimmed; 50 accented characters (100 bytes) save through the form | [create.spec.ts](../../web/e2e/tests/console/workload-identity/create.spec.ts) | ✅ |
+| C-WLI-11 | E, G | a federation name is unique in the tenant, case included | the form shows the 409 on Name, nothing is created twice | [create.spec.ts](../../web/e2e/tests/console/workload-identity/create.spec.ts) | ✅ |
+| C-WLI-12 | F | double click Create Federation | one POST, one federation | [create.spec.ts](../../web/e2e/tests/console/workload-identity/create.spec.ts) | ✅ |
+| C-WLI-13 | G, L | create answered with 500 | the error is shown, the values are kept, the button works again, nothing is created | [create.spec.ts](../../web/e2e/tests/console/workload-identity/create.spec.ts) | ✅ |
+| C-WLI-14 | G | real refusals | an issuer that is not an OIDC issuer is shown on Issuer URL; an audience that is not a linked API on Audience; nothing is created | [create.spec.ts](../../web/e2e/tests/console/workload-identity/create.spec.ts) | ✅ |
+| C-WLI-15 | A, C | a client with no linked API says so, offers no quick-fill and cannot be saved | as the title says | [create.spec.ts](../../web/e2e/tests/console/workload-identity/create.spec.ts) | ✅ |
+| C-WLI-16 | C | an inactive API cannot be the audience | the quick-fill leaves it out and the server refuses it | [create.spec.ts](../../web/e2e/tests/console/workload-identity/create.spec.ts) | ✅ |
+| C-WLI-17 | C | a value that is not a URL shows the form's own message on Issuer URL, not the browser's tooltip | as the title says | [create.spec.ts](../../web/e2e/tests/console/workload-identity/create.spec.ts) | ❌ [UIX-262](../planning/backlog/14-frontend/UIX-262-url-inputs-show-the-browsers-tooltip-instead-of-the-forms-message.md) |
+| C-WLI-18 | A | a client with a linked, active API is offered that API as the audience, and the form saves with it | as the title says | [create.spec.ts](../../web/e2e/tests/console/workload-identity/create.spec.ts) | ❌ [IAM-042](../planning/backlog/05-iam-pdp-grpc-federation/IAM-042-client-apis-list-omits-the-api-identifier-so-the-federation-form-cannot-save.md) |
+| C-WLI-19 | D | a name of 100 characters is accepted whatever the characters | 100 accented letters and 100 emoji save, as 100 ASCII letters do | [create.spec.ts](../../web/e2e/tests/console/workload-identity/create.spec.ts) | ❌ [IAM-040](../planning/backlog/05-iam-pdp-grpc-federation/IAM-040-server-length-limits-count-bytes-not-characters.md) |
+| C-WLI-20 | A, C | Browse adds a typed scope to the field | a scope over 128 characters typed in the field is refused | [create.spec.ts](../../web/e2e/tests/console/workload-identity/create.spec.ts) | ✅ |
+| C-WLI-30 | A, J | the list shows federation, issuer host, subject pattern, scopes, status and age | search by name, the Status filter and a reload | [manage.spec.ts](../../web/e2e/tests/console/workload-identity/manage.spec.ts) | ✅ |
+| C-WLI-31 | A | a scope-less federation says None | search is by name only, case-insensitive and by substring | [manage.spec.ts](../../web/e2e/tests/console/workload-identity/manage.spec.ts) | ✅ |
+| C-WLI-32 | A | the details page shows the header, the Trust tab and the Issued Token tab with what the API holds | as the title says | [manage.spec.ts](../../web/e2e/tests/console/workload-identity/manage.spec.ts) | ✅ |
+| C-WLI-33 | G, L | an unknown or malformed id says "Federation not found" on details and on edit | as the title says | [manage.spec.ts](../../web/e2e/tests/console/workload-identity/manage.spec.ts) | ✅ |
+| C-WLI-34 | A | paging | 10 rows a page; a page past the end is empty; the total matches the API | [manage.spec.ts](../../web/e2e/tests/console/workload-identity/manage.spec.ts) | ✅ |
+| C-WLI-40 | A | edit | the client is fixed; change name, description, pattern, scopes and mapping; toast; the API has it | [manage.spec.ts](../../web/e2e/tests/console/workload-identity/manage.spec.ts) | ✅ |
+| C-WLI-41 | B, C | edit | required fields cleared, a trailing-slash issuer, a bad pattern and a reserved mapping target are refused; no PUT | [manage.spec.ts](../../web/e2e/tests/console/workload-identity/manage.spec.ts) | ✅ |
+| C-WLI-42 | E, G | edit | another federation's name is a 409 shown on Name; the server limits are the create limits | [manage.spec.ts](../../web/e2e/tests/console/workload-identity/manage.spec.ts) | ✅ |
+| C-WLI-43 | F, G | edit | double click Save Changes sends one PUT; a 500 keeps the values and re-enables the button | [manage.spec.ts](../../web/e2e/tests/console/workload-identity/manage.spec.ts) | ✅ |
+| C-WLI-44 | J | edit | Cancel and Back on a dirty form ask first; reload asks first; after Save a reload shows the saved value | [manage.spec.ts](../../web/e2e/tests/console/workload-identity/manage.spec.ts) | ✅ |
+| C-WLI-45 | A, J | a mapping row edited in the editor and removed is saved as removed | an unsaved row prompts | [manage.spec.ts](../../web/e2e/tests/console/workload-identity/manage.spec.ts) | ✅ |
+| C-WLI-50 | A | deactivate says what stops | Activate confirms too; both are toasted and saved, every other field kept | [manage.spec.ts](../../web/e2e/tests/console/workload-identity/manage.spec.ts) | ✅ |
+| C-WLI-51 | A, J | the details page offers Edit and the menu | Cancel and Escape on the confirm send nothing | [manage.spec.ts](../../web/e2e/tests/console/workload-identity/manage.spec.ts) | ✅ |
+| C-WLI-52 | A | delete types the name to confirm | toast, gone from the list and the API | [manage.spec.ts](../../web/e2e/tests/console/workload-identity/manage.spec.ts) | ✅ |
+| C-WLI-53 | F | double click on the Deactivate, Activate and Delete confirms | one PUT, one PUT, one DELETE | [manage.spec.ts](../../web/e2e/tests/console/workload-identity/manage.spec.ts) | ✅ |
+| C-WLI-54 | G | status and delete answered with 500, and a delete of a federation already deleted (404) | shown, nothing claims success, the row stays | [manage.spec.ts](../../web/e2e/tests/console/workload-identity/manage.spec.ts) | ✅ |
+| C-WLI-55 | A | a deactivated federation can be edited and stays deactivated | as the title says | [manage.spec.ts](../../web/e2e/tests/console/workload-identity/manage.spec.ts) | ✅ |
+| C-WLI-56 | A | deleting the client takes its federations with it, or is refused | a trust rule never outlives its client | [manage.spec.ts](../../web/e2e/tests/console/workload-identity/manage.spec.ts) | ❌ [IAM-043](../planning/backlog/05-iam-pdp-grpc-federation/IAM-043-deleting-a-client-leaves-its-workload-identity-federations.md) |
+| C-WLI-60 | H | a workload-identity-federation:read admin sees the list and details but not New Federation | create and edit are refused | [access.spec.ts](../../web/e2e/tests/console/workload-identity/access.spec.ts) | ✅ |
+| C-WLI-61 | H | the same admin is offered View Details only in the row menu, and no Edit, status or menu on the details header | as the title says | [access.spec.ts](../../web/e2e/tests/console/workload-identity/access.spec.ts) | ❌ [UIX-263](../planning/backlog/14-frontend/UIX-263-workload-identity-menus-offered-to-a-read-only-admin.md) |
+| C-WLI-62 | H | the same admin's browser sends create, update, delete | every write is 403 and nothing changes; reads still work | [access.spec.ts](../../web/e2e/tests/console/workload-identity/access.spec.ts) | ✅ |
+| C-WLI-63 | H | an admin with no federation permission gets "You don't have access" and 403 on every read | as the title says | [access.spec.ts](../../web/e2e/tests/console/workload-identity/access.spec.ts) | ✅ |
+| C-WLI-64 | H | an admin who may write but has no step-up (password only) is refused create, update and delete | as the title says | [access.spec.ts](../../web/e2e/tests/console/workload-identity/access.spec.ts) | ✅ |
+| C-WLI-65 | H | an admin who may create federations cannot mint scopes they do not hold | a federation allowing a scope outside the admin's own permissions is refused | [access.spec.ts](../../web/e2e/tests/console/workload-identity/access.spec.ts) | ❌ [IAM-044](../planning/backlog/05-iam-pdp-grpc-federation/IAM-044-federation-create-grants-scopes-the-admin-and-the-client-do-not-hold.md) |
+| C-WLI-66 | I | another tenant's client and API cannot back a federation here | ids that are not this tenant's are 404 on read, update and delete | [access.spec.ts](../../web/e2e/tests/console/workload-identity/access.spec.ts) | ✅ |
+| C-WLI-67 | I, E | a federation name another tenant would use is free here | names are unique per tenant (the same name on this tenant's own client is not) | [access.spec.ts](../../web/e2e/tests/console/workload-identity/access.spec.ts) | ✅ |
+| C-WLI-68 | G, L | the list and a federation answered with 500 | an error is shown, not a blank page and not "no federations" | [access.spec.ts](../../web/e2e/tests/console/workload-identity/access.spec.ts) | ✅ |
+| C-WLI-69 | J | a dirty create form | Cancel and Back ask first, a reload asks first and shows an empty form | [access.spec.ts](../../web/e2e/tests/console/workload-identity/access.spec.ts) | ✅ |
+| C-WLI-70 | K | keyboard only | New Federation, every field in order, the client from the list, Create Federation | [a11y.spec.ts](../../web/e2e/tests/console/workload-identity/a11y.spec.ts) | ✅ |
+| C-WLI-71 | K | keyboard only | the row menu to Deactivate, confirm with Enter; focus returns to the opener | [a11y.spec.ts](../../web/e2e/tests/console/workload-identity/a11y.spec.ts) | ✅ |
+| C-WLI-72 | K | keyboard only | Tab into a row and Enter opens the federation; Tab to the tabs and arrow between them | [a11y.spec.ts](../../web/e2e/tests/console/workload-identity/a11y.spec.ts) | ✅ |
+| C-WLI-73 | K, L | axe and raw keys | the list, details tabs, create and edit forms (empty, with errors), every dialog and the toast | [a11y.spec.ts](../../web/e2e/tests/console/workload-identity/a11y.spec.ts) | ✅ |
+| C-WLI-74 | K | the attribute mapping editor | Add, type in both boxes, Remove mapping, all by keyboard; the controls are named | [a11y.spec.ts](../../web/e2e/tests/console/workload-identity/a11y.spec.ts) | ✅ |
+| C-WLI-75 | J | after a create, the browser Back shows an empty form and sends nothing | as the title says | [access.spec.ts](../../web/e2e/tests/console/workload-identity/access.spec.ts) | ❌ [UIX-264](../planning/backlog/14-frontend/UIX-264-workload-identity-form-keeps-submitted-values-after-back.md) |
 
 ### Console › Messaging providers (`C-MSG`)
 

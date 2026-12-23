@@ -329,14 +329,16 @@ test.describe('email one-time code', () => {
     const user = await signedIn(page, readyUser, 'qa-mail-c')
     await page.goto('/account/mfa/email-otp')
     const field = page.getByRole('textbox', { name: 'Email address' })
-    const before = sink.mails.length
-    for (const bad of ['not-an-email', 'a@', '@e2e.test', 'a b@e2e.test']) {
+    const bads = ['not-an-email', 'a@', '@e2e.test', 'a b@e2e.test']
+    for (const bad of bads) {
       await field.fill(bad)
       await page.getByRole('button', { name: 'Send verification code' }).click()
       await expect(fieldError(page, field), `email ${JSON.stringify(bad)}`).toBeVisible()
       await expect(page.getByRole('textbox', { name: 'Verification code' })).toHaveCount(0)
     }
-    expect(sink.mails.length).toBe(before)
+    // The sink is the tenant's mail for every parallel spec (security notices
+    // land there too), so only mail to the refused addresses counts.
+    expect(sink.mails.filter((m) => bads.includes(m.to))).toEqual([])
 
     await emailToCodeStep(page, user.email)
     const code = page.getByRole('textbox', { name: 'Verification code' })

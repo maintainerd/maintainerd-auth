@@ -12,6 +12,13 @@ import (
 
 // validatePrompt accepts the OIDC Core §3.1.2.1 prompt values as a
 // space-delimited set; none may not be combined with anything (OAU-014).
+
+// promptConsent is the OIDC prompt value that asks for consent again.
+const promptConsent = "consent"
+
+// tokenTypeBearer is the token_type of an unbound access token (RFC 6750).
+const tokenTypeBearer = "Bearer"
+
 func validatePrompt(value any) error {
 	values := strings.Fields(value.(string))
 	for _, v := range values {
@@ -20,7 +27,7 @@ func validatePrompt(value any) error {
 			if len(values) > 1 {
 				return errors.New("prompt=none must not be combined with other values")
 			}
-		case "login", "consent", "select_account":
+		case "login", promptConsent, "select_account":
 		default:
 			return errors.New("prompt must be none, login, consent or select_account")
 		}

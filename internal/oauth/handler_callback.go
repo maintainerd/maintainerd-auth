@@ -104,7 +104,7 @@ func (h *OAuthAuthorizeHandler) BrokerResume(w http.ResponseWriter, r *http.Requ
 	if result.AccessToken != "" {
 		cookie.SetAuthCookies(w, map[string]interface{}{
 			"access_token": result.AccessToken,
-			"token_type":   "Bearer",
+			"token_type":   tokenTypeBearer,
 			"expires_in":   1800,
 		})
 	}

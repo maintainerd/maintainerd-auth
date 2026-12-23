@@ -86,7 +86,7 @@ func (h *OAuthDiscoveryHandler) Discovery(w http.ResponseWriter, r *http.Request
 		// acr_values_supported is what tells an RP it may ask for step-up at the
 		// protocol level. Without it there is no discoverable way to request MFA.
 		ACRValuesSupported:    []string{jwt.ACRLevel1, jwt.ACRLevel2},
-		PromptValuesSupported: []string{"none", "login", "consent", "select_account"},
+		PromptValuesSupported: []string{"none", "login", promptConsent, "select_account"},
 		ClaimsSupported:       jwt.ClaimsSupported,
 		CodeChallengeMethods:  []string{"S256"},
 		// Request objects are not implemented, by value (`request`) or by an

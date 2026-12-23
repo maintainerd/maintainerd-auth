@@ -589,8 +589,8 @@ func brokerAuthorizeQuery(clientID string, req OAuthAuthorizeRequestDTO) url.Val
 			authorize.Set(key, value)
 		}
 	}
-	if promptHas(req.Prompt, "consent") {
-		authorize.Set("prompt", "consent")
+	if promptHas(req.Prompt, promptConsent) {
+		authorize.Set("prompt", promptConsent)
 	}
 	return authorize
 }
@@ -602,7 +602,7 @@ func (s *oauthAuthorizeService) brokerNeedsConsent(ctx context.Context, client *
 	if err != nil {
 		return false, err
 	}
-	return need || (client.RequireConsent && promptHas(req.Prompt, "consent")), nil
+	return need || (client.RequireConsent && promptHas(req.Prompt, promptConsent)), nil
 }
 
 // BrokerResume implements OAuthAuthorizeService.

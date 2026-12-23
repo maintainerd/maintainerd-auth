@@ -711,7 +711,7 @@ func (s *oauthTokenService) exchangeClientCredentials(ctx context.Context, req O
 	// other grant; issuing Bearer here let a dpop_required client hold an
 	// unbound token (TST-012).
 	opts.DPoPThumbprint = req.DPoPThumbprint
-	tokenType := "Bearer"
+	tokenType := tokenTypeBearer
 	if req.DPoPThumbprint != "" {
 		tokenType = jwt.TokenTypeDPoP
 	}
@@ -946,7 +946,7 @@ func (s *oauthTokenService) introspectFor(ctx context.Context, req OAuthIntrospe
 		}
 		resp := &OAuthIntrospectResponseDTO{
 			Active:    true,
-			TokenType: "Bearer",
+			TokenType: tokenTypeBearer,
 		}
 		if tokenType == jwt.TokenTypeDPoP {
 			resp.TokenType = jwt.TokenTypeDPoP
@@ -1316,7 +1316,7 @@ func (s *oauthTokenService) generateTokens(ctx context.Context, sub string, user
 
 	expiresIn := int64(oauthEffectiveSessionPolicy(ctx, s.securitySettingRepo, client).AccessTokenTTLSeconds)
 
-	tokenType := "Bearer"
+	tokenType := tokenTypeBearer
 	if dpopThumbprint != "" {
 		tokenType = "DPoP"
 	}

@@ -249,7 +249,7 @@ func (s *oauthTokenExchangeService) Exchange(ctx context.Context, req OAuthToken
 	// A DPoP-bound subject token stays bound: the exchange needs a proof over the
 	// same key, and the new token is bound to it, or a stolen DPoP token could
 	// be laundered into a bearer one (OAU-038).
-	tokenType := "Bearer"
+	tokenType := tokenTypeBearer
 	if cnf, ok := claims["cnf"].(map[string]any); ok {
 		if jkt, _ := cnf["jkt"].(string); jkt != "" {
 			if subtle.ConstantTimeCompare([]byte(jkt), []byte(req.DPoPThumbprint)) != 1 {
@@ -551,7 +551,7 @@ func exchangeUpstreamToken(ctx context.Context, upstreamTokenExchanger UpstreamT
 	return &OAuthTokenExchangeResponseDTO{
 		AccessToken:     result.AccessToken,
 		IssuedTokenType: tokenTypeAccessToken,
-		TokenType:       "Bearer",
+		TokenType:       tokenTypeBearer,
 		ExpiresIn:       result.ExpiresIn,
 	}, nil
 }

@@ -203,6 +203,7 @@ func (h *AuthEventHandler) repositoryFilterFromRequest(
 		Limit:     filter.Limit,
 	}
 
+	// Validate has checked both bounds, so a parse error cannot happen here.
 	if filter.DateFrom != nil {
 		if t, err := time.Parse(time.RFC3339, *filter.DateFrom); err == nil {
 			repoFilter.DateFrom = &t

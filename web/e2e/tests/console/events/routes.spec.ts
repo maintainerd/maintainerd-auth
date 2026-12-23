@@ -1,4 +1,4 @@
-import { expect, knownBug, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
+import { expect, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { expectExactlyOneWrite, expectNoWrite } from '../../../lib/qa/writes'
 import { freeType, openRoutes, ROUTES_API, ROUTES_URL, RouteForm, routeAction, routeFor, routeRow, seedRoute, typeConfirmName } from './events'
@@ -151,7 +151,6 @@ test.describe('event routes', () => {
   })
 
   test('C-EVT-19 an update that does not say whether to enable or disable is refused, not read as "enable"', async ({ operator }) => {
-    knownBug('PLT-045', 'PUT /event-routes/{id} with no "enabled" answers 200 and turns the route on: an empty or mistyped body silently re-enables a disabled route')
     const route = await seedRoute(operator, 6, false)
     const res = await operator.raw('PUT', `${ROUTES_API}/${route.uuid}`, {})
     expect(res.status()).toBe(400)

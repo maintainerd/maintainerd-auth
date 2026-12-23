@@ -289,3 +289,22 @@ func TestEventRouteRepository_JoinsRunInTxTransaction(t *testing.T) {
 		assert.Nil(t, route)
 	})
 }
+
+// PLT-042: the first switch-off of an event type creates the override row. GORM
+// replaces a false with the column default when the model declares one, so the
+// row was stored (and returned) as enabled. The zero value is dropped in the
+// repository, so the regression is pinned here.
+func TestTenantEventTypeRepository_CreateStoresFalse(t *testing.T) {
+	db, mock := newEventMockDB(t)
+	mock.ExpectBegin()
+	mock.ExpectQuery(`INSERT INTO "tenant_event_types" \(.*"enabled".*\) VALUES`).
+		WithArgs(sqlmock.AnyArg(), int64(1), int64(3), false, sqlmock.AnyArg(), sqlmock.AnyArg()).
+		WillReturnRows(sqlmock.NewRows([]string{"tenant_event_type_id"}).AddRow(9))
+	mock.ExpectCommit()
+
+	created, err := NewTenantEventTypeRepository(db).Create(context.Background(),
+		&TenantEventType{TenantID: 1, EventTypeID: 3, Enabled: false})
+	require.NoError(t, err)
+	assert.False(t, created.Enabled)
+	require.NoError(t, mock.ExpectationsWereMet())
+}

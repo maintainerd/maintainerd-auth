@@ -150,3 +150,50 @@ func TestAuthEventFilterDTO_Validate(t *testing.T) {
 		assert.NoError(t, f.Validate())
 	})
 }
+
+// PLT-044: a date bound that is sent is applied or refused, never dropped.
+func TestAuthEventFilterDTO_Validate_Dates(t *testing.T) {
+	str := func(s string) *string { return &s }
+	base := func() AuthEventFilterDTO {
+		return AuthEventFilterDTO{PaginationRequestDTO: PaginationRequestDTO{Page: 1, Limit: 10}}
+	}
+
+	t.Run("RFC 3339 bounds pass", func(t *testing.T) {
+		f := base()
+		f.DateFrom, f.DateTo = str("2026-01-01T00:00:00Z"), str("2026-01-02T10:00:00+02:00")
+		assert.NoError(t, f.Validate())
+	})
+	t.Run("an unparsable date_from is named", func(t *testing.T) {
+		f := base()
+		f.DateFrom = str("yesterday")
+		err := f.Validate()
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "date_from")
+	})
+	t.Run("an unparsable date_to is named", func(t *testing.T) {
+		f := base()
+		f.DateTo = str("2026-13-45")
+		err := f.Validate()
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "date_to")
+	})
+	t.Run("a date without a time is refused", func(t *testing.T) {
+		f := base()
+		f.DateFrom = str("2026-01-01")
+		require.Error(t, f.Validate())
+	})
+	t.Run("an inverted range is refused", func(t *testing.T) {
+		f := base()
+		f.DateFrom, f.DateTo = str("2026-02-01T00:00:00Z"), str("2026-01-01T00:00:00Z")
+		err := f.Validate()
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "not be after")
+	})
+	t.Run("an inverted range with one bad bound reports the bad bound only", func(t *testing.T) {
+		f := base()
+		f.DateFrom, f.DateTo = str("2026-02-01T00:00:00Z"), str("nope")
+		err := f.Validate()
+		require.Error(t, err)
+		assert.NotContains(t, err.Error(), "not be after")
+	})
+}

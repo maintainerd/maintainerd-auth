@@ -75,6 +75,7 @@ Ticket prefix: `UIX`. UIX-001…099 are console findings, UIX-101…199 identity
 | ✅ Done | [UIX-242](UIX-242-policy-statement-entry-errors-not-shown.md) | 🟡 Medium | Bug | An empty resource or action entry in the policy editor is counted in the error summary but shows no message | Confirmed |
 | ✅ Done | [UIX-243](UIX-243-searchable-select-loses-the-selected-label.md) | 🟡 Medium | Bug | A server-searched select shows its placeholder again after the pick, though the value is set | Confirmed |
 | ✅ Done | [UIX-244](UIX-244-toast-nested-validation-details-render-object-object.md) | 🟡 Medium | Bug | A nested server validation error is toasted as "Validation failed: Document [object Object]" | Confirmed |
+| ⬜ Todo | [UIX-246](UIX-246-unverified-email-sign-in-has-no-way-forward.md) | 🟡 Medium | Bug | Signing in with an unverified email stays on the form with "email is not verified" and never reaches the verification step | Confirmed |
 | ✅ Done | [UIX-014](UIX-014-console-data-access-one-service-style-and-hooks-only.md) | ⚪ Low | Consistency | Console data access mixes three service styles, Redux thunks, raw axios and page-level service calls | Confirmed |
 | ✅ Done | [UIX-015](UIX-015-console-dead-code-after-the-identity-split.md) | ⚪ Low | Tech debt | Dead console code left by the move of self-service and sign-in to the identity app | Confirmed |
 | ✅ Done | [UIX-016](UIX-016-oversized-forms-and-copied-server-error-mapping.md) | ⚪ Low | Maintainability | Two forms are thousands of lines of `useState`, and the server-field-error mapping is copied into ten forms | Confirmed |
@@ -99,4 +100,11 @@ Ticket prefix: `UIX`. UIX-001…099 are console findings, UIX-101…199 identity
 | ✅ Done | [UIX-236](UIX-236-dialog-close-drops-focus-to-body.md) | ⚪ Low | Bug | Closing the Add Permission dialog leaves focus on the page body instead of the button that opened it | Confirmed |
 | ✅ Done | [UIX-238](UIX-238-permission-dialog-keeps-abandoned-values.md) | ⚪ Low | Bug | Reopening Add Permission after Cancel shows the name and description typed before | Confirmed |
 | ✅ Done | [UIX-239](UIX-239-policy-form-keeps-submitted-values-after-back.md) | ⚪ Low | Bug | Browser Back after a successful policy create shows the create form still filled with the submitted policy | Confirmed |
+| ⬜ Todo | [UIX-245](UIX-245-identity-footer-text-fails-contrast.md) | ⚪ Low | Bug | The identity app footer text fails the WCAG contrast ratio on every page | Confirmed |
+| ⬜ Todo | [UIX-247](UIX-247-sign-in-password-over-128-shows-bare-validation-failed.md) | ⚪ Low | Bug | A sign-in password over 128 characters answers "Validation failed" with no reason | Confirmed |
+| ⬜ Todo | [UIX-248](UIX-248-signup-email-limit-255-client-254-server.md) | ⚪ Low | Bug | The sign-up form accepts an email of 255 characters; the server refuses anything over 254 | Confirmed |
+| ⬜ Todo | [UIX-249](UIX-249-verification-code-and-profile-fields-show-validator-defaults.md) | ⚪ Low | Bug | The email-verification code field accepts any text and the profile step shows the validator's default English with raw field names | Confirmed |
+| ⬜ Todo | [UIX-250](UIX-250-profile-step-display-name-over-100-has-no-field.md) | ⚪ Low | Bug | A first and last name the fields allow (100 + 100) fail on "Display name must be at most 100 characters", a field the page does not show | Confirmed |
+| ⬜ Todo | [UIX-251](UIX-251-logout-landing-page-unreachable-for-the-signed-out-user.md) | ⚪ Low | Bug | The /logout landing needs a session, so the person who just signed out is bounced to /login and loses the client | Confirmed |
+| ⬜ Todo | [UIX-252](UIX-252-end-session-failure-leaves-a-raw-json-page.md) | ⚪ Low | Bug | When the sign-out request fails with a 5xx the person is left on a raw JSON document | Confirmed |
 <!-- index:end -->

@@ -5,6 +5,7 @@ import (
 	"database/sql/driver"
 	"errors"
 	"fmt"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -449,6 +450,9 @@ func TestUserRepository_FindBySubAndClientID(t *testing.T) {
 	})
 }
 
+// identityJoinRE matches identityInTenant as rendered (DAT-026).
+var identityJoinRE = regexp.MustCompile(`\s+`).ReplaceAllString(regexp.QuoteMeta(identityInTenant), `\s+`)
+
 func TestUserRepository_FindPaginated(t *testing.T) {
 	t.Run("success with results", func(t *testing.T) {
 		db, mock := newMockGormDB(t)
@@ -490,9 +494,11 @@ func TestUserRepository_FindPaginated(t *testing.T) {
 		tid := int64(1)
 
 		// One row per user, and a count Postgres accepts (not COUNT(DISTINCT("users"."*"))).
-		// users.tenant_id keeps the plan inside the tenant (DAT-026).
-		mock.ExpectQuery(`SELECT count\(\*\) FROM \(SELECT 1 FROM "users" WHERE users\.tenant_id = \$1 AND users\.user_id IN \(SELECT user_identities\.user_id FROM "user_identities" WHERE user_identities\.tenant_id = \$2\) AND "users"\."deleted_at" IS NULL LIMIT \$3\) AS capped$`).
-			WithArgs(tid, tid, database.CountCap+1).WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(2))
+		// users.tenant_id, the identity probed per user (LATERAL ... LIMIT 1)
+		// and the count in the tenant's index order keep both plans inside the
+		// tenant (DAT-026).
+		mock.ExpectQuery(`SELECT count\(\*\) FROM \(SELECT 1 FROM "users" `+identityJoinRE+` WHERE users\.tenant_id = \$1 AND "users"\."deleted_at" IS NULL ORDER BY users\.created_at DESC, users\.user_id DESC LIMIT \$2\) AS capped$`).
+			WithArgs(tid, database.CountCap+1).WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(2))
 		mock.ExpectQuery(`SELECT .+ FROM "users"`).
 			WillReturnRows(sqlmock.NewRows([]string{"user_id", "user_uuid", "username"}).
 				AddRow(1, testResourceUUID, "user1"))
@@ -501,6 +507,24 @@ func TestUserRepository_FindPaginated(t *testing.T) {
 		_, err := repo.FindPaginated(context.Background(), UserRepositoryGetFilter{
 			TenantID: &tid, Page: 1, Limit: 10, SortBy: "created_at", SortOrder: SortOrderDesc,
 		})
+		require.NoError(t, err)
+		assert.NoError(t, mock.ExpectationsWereMet())
+	})
+
+	// A text filter reaches its matches through their own indexes, so its
+	// capped count stays unordered; the tenant identity is still probed per user.
+	t.Run("with tenant filter and search", func(t *testing.T) {
+		db, mock := newMockGormDB(t)
+		repo := NewUserRepository(db)
+		tid := int64(1)
+		search := "ann"
+
+		mock.ExpectQuery(`SELECT count\(\*\) FROM \(SELECT 1 FROM "users" ` + identityJoinRE + ` WHERE users\.tenant_id = \$1 AND \(users\.user_id = ANY \(ARRAY\(.+\)\)\) AND "users"\."deleted_at" IS NULL LIMIT \$8\) AS capped$`).
+			WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(0))
+		mock.ExpectQuery(`SELECT .+ FROM "users" ` + identityJoinRE + ` WHERE .+ ORDER BY users\.created_at DESC, users\.user_id DESC LIMIT \$8$`).
+			WillReturnRows(sqlmock.NewRows([]string{"user_id"}))
+
+		_, err := repo.FindPaginated(context.Background(), UserRepositoryGetFilter{TenantID: &tid, Search: &search, Page: 1, Limit: 10})
 		require.NoError(t, err)
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})

@@ -363,50 +363,64 @@ func (r *userRepository) FindPaginated(ctx context.Context, filter UserRepositor
 	return pageUsers(ctx, query, filter)
 }
 
+// identityInTenant keeps the users holding an identity in their own tenant,
+// one row each (see scopeUsers).
+const identityInTenant = `JOIN LATERAL (SELECT 1 FROM user_identities
+	WHERE user_identities.tenant_id = users.tenant_id AND user_identities.user_id = users.user_id
+	LIMIT 1) AS tenant_identity ON TRUE`
+
+// defaultUserOrder is the list's default order, newest first, which
+// idx_users_created_at (tenant_id, created_at, user_id) serves for one tenant.
+const defaultUserOrder = "users.created_at DESC, users.user_id DESC"
+
 // scopeUsers limits the list to the tenant's and client's users.
 func (r *userRepository) scopeUsers(ctx context.Context, query *gorm.DB, filter UserRepositoryGetFilter) *gorm.DB {
 	// Filter by user_identities fields (tenant, client). A user holds several
 	// identities (the system maintainerd identity plus each linked provider), so
-	// a JOIN would list them once per identity. A semi-join (IN subquery) keeps
-	// one row per user and lets the page COUNT stay a plain count — DISTINCT
-	// users.* rendered as COUNT(DISTINCT("users"."*")), which Postgres rejects.
+	// a plain JOIN would list them once per identity.
 	//
 	// A deleted user has no identity left (deleteUser hard-deletes them), so the
 	// deleted listing is scoped by the tenant kept on the users row itself.
 	scopeByIdentity := filter.TenantID != nil && !filter.Deleted
-	if filter.Deleted && filter.TenantID != nil {
+	if filter.TenantID != nil {
+		// For the live listing this is implied by the identity below:
+		// fk_user_identities_user ties an identity's (tenant_id, user_id) to its
+		// user's, so it drops no row. It is what keeps the users side of the plan
+		// inside the tenant's index range (DAT-026).
 		query = query.Where("users.tenant_id = ?", *filter.TenantID)
 	}
 	if scopeByIdentity {
-		// Implied by the semi-join below: fk_user_identities_user ties an
-		// identity's (tenant_id, user_id) to its user's, so this drops no row.
-		// It keeps the plan inside the tenant. Without it the capped count
-		// merged over every live user in user_id order and the page walked every
-		// tenant's users newest first, so a tenant's first page cost grew with
-		// the other tenants' users (DAT-026).
-		query = query.Where("users.tenant_id = ?", *filter.TenantID)
+		// "Has an identity in the tenant", probed once per listed user: LIMIT 1
+		// keeps one row per user however many identities it holds, and it keeps
+		// the subquery from being pulled up into a join, so the only plan is a
+		// nested loop with an index probe on idx_user_identities_tenant_user
+		// under the page's (or the capped count's) LIMIT. The IN semi-join it
+		// replaces left the strategy to the planner, which on a freshly loaded
+		// table (no visibility map yet) merged over idx_user_identities_user_id,
+		// filtering tenant_id, and read every other tenant's identities with a
+		// lower user_id before this tenant's first: 160,002 rows for a capped
+		// count of 10,001 (DAT-026).
+		query = query.Joins(identityInTenant)
 	}
-	if scopeByIdentity || filter.ClientID != nil {
+	if filter.ClientID != nil {
+		// "Users of this client" = users holding an identity from a provider the
+		// client has an enabled connection to. Identities are not owned by a
+		// client, so there is no column to compare against.
 		ids := r.Conn(ctx).Table("user_identities").Select("user_identities.user_id")
 		if scopeByIdentity {
 			ids = ids.Scopes(database.TenantScopeOn("user_identities", *filter.TenantID))
 		}
-		if filter.ClientID != nil {
-			// "Users of this client" = users holding an identity from a provider the
-			// client has an enabled connection to. Identities are not owned by a
-			// client, so there is no column to compare against.
-			ids = ids.
-				Joins(`JOIN client_identity_providers cip
-					ON cip.identity_provider_id = user_identities.identity_provider_id
-					AND cip.tenant_id = user_identities.tenant_id
-					AND cip.enabled = TRUE
-					AND cip.deleted_at IS NULL`).
-				Joins(`JOIN identity_providers idp
-					ON idp.identity_provider_id = user_identities.identity_provider_id
-					AND idp.deleted_at IS NULL
-					AND idp.status = ?`, shared.StatusActive).
-				Where("cip.client_id = ?", *filter.ClientID)
-		}
+		ids = ids.
+			Joins(`JOIN client_identity_providers cip
+				ON cip.identity_provider_id = user_identities.identity_provider_id
+				AND cip.tenant_id = user_identities.tenant_id
+				AND cip.enabled = TRUE
+				AND cip.deleted_at IS NULL`).
+			Joins(`JOIN identity_providers idp
+				ON idp.identity_provider_id = user_identities.identity_provider_id
+				AND idp.deleted_at IS NULL
+				AND idp.status = ?`, shared.StatusActive).
+			Where("cip.client_id = ?", *filter.ClientID)
 		query = query.Where("users.user_id IN (?)", ids)
 	}
 	return query
@@ -444,7 +458,7 @@ func filterUsers(query *gorm.DB, filter UserRepositoryGetFilter) *gorm.DB {
 func pageUsers(ctx context.Context, query *gorm.DB, filter UserRepositoryGetFilter) (*PaginationResult[User], error) {
 	// The total stops counting at database.CountCap (DAT-024), so a 10M-user
 	// tenant is not counted on every keystroke.
-	total, estimate, err := database.CountCapped(ctx, query)
+	total, estimate, err := database.CountCapped(ctx, cappedCountQuery(query, filter))
 	if err != nil {
 		return nil, err
 	}
@@ -487,6 +501,33 @@ func pageUsers(ctx context.Context, query *gorm.DB, filter UserRepositoryGetFilt
 	}, nil
 }
 
+// cappedCountQuery is the query the capped total counts. The count of the first
+// database.CountCap+1 rows does not depend on their order, but the plan does: a
+// tenant-scoped live listing without a text filter counts in the default order,
+// which only idx_users_created_at gives for one tenant, so the cheapest plan
+// walks the tenant's own index range and stops at the cap. Any other plan has
+// to sort every row it reads first. Unordered, the planner could stop at the
+// cap on users_pkey or a sequential scan with tenant_id as a filter, which it
+// costs as if the tenant's users were spread evenly over the table, and read
+// every user of the tenants before it (DAT-026). A text filter keeps the
+// unordered count: its matches are reached through their own indexes.
+func cappedCountQuery(query *gorm.DB, filter UserRepositoryGetFilter) *gorm.DB {
+	if filter.TenantID == nil || filter.Deleted || hasTextFilter(filter) {
+		return query
+	}
+	return query.Session(&gorm.Session{}).Order(defaultUserOrder)
+}
+
+// hasTextFilter reports whether the list matches text (search or a column filter).
+func hasTextFilter(filter UserRepositoryGetFilter) bool {
+	for _, v := range []*string{filter.Search, filter.Username, filter.Email, filter.Phone, filter.Fullname} {
+		if v != nil && *v != "" {
+			return true
+		}
+	}
+	return false
+}
+
 // matchedUserIDs is the WHERE condition "the user matches ? in a name column".
 // One single-column SELECT per column, UNIONed, lets each branch use its own
 // partial trigram index (DAT-024): an OR of columns, or an OR across a join to
@@ -520,7 +561,7 @@ func matchedUserIDs(deleted, withAccount bool) string {
 func userOrder(filter UserRepositoryGetFilter) (string, bool) {
 	sortBy, sortOrder := strings.ToLower(strings.TrimSpace(filter.SortBy)), strings.ToLower(strings.TrimSpace(filter.SortOrder))
 	if sortBy == "" || (sortBy == "created_at" && sortOrder == "desc") {
-		return "users.created_at DESC, users.user_id DESC", true
+		return defaultUserOrder, true
 	}
 	return database.SanitizeOrderPrefixed("users.", filter.SortBy, filter.SortOrder, "users.created_at DESC") + ", users.user_id DESC", false
 }

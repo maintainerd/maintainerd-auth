@@ -19,6 +19,8 @@ The console and the API docs state limits in characters (a description of at mos
 - The same rule is used for descriptions and display names in permissions, APIs, services, policies, roles and others (`validation.Length(` in `internal/*/validation_*.go`).
 - The console schemas (yup `.max(n)`) count UTF-16 code units, i.e. close to characters, so the two sides disagree for any non-ASCII text.
 
+- Also seen in C-WLI-19 (workload identity): a federation name of 100 characters is refused when it is made of accented letters or emoji (`é` ×51 or `🔐` ×50 answer `name must be between 1 and 100 characters`), while the form counts characters. Names of 50 `é` (100 bytes) are accepted.
+
 ## Impact / failure scenario
 An admin writing a 150-character description in Japanese, Greek or with accents gets a refusal for a text that is under the stated limit, with a message that contradicts what they typed.
 

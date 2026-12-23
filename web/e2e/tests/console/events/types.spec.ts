@@ -46,7 +46,7 @@ test.describe('event types', () => {
     const search = page.getByRole('textbox', { name: /Search event types/ })
     const sample = catalog[31]
     await search.fill(sample.key)
-    await expect(page.getByRole('switch', { name: new RegExp(`^(Enable|Disable) ${sample.key.replace(/\./g, '\\.')}$`) })).toHaveCount(1)
+    await expect(page.getByRole('switch', { name: new RegExp(`^(Enable|Disable) ${sample.key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`) })).toHaveCount(1)
     await search.fill(sample.category.toLowerCase())
     const inCategory = catalog.filter((t) => t.category === sample.category).length
     await expect(page.getByRole('switch')).toHaveCount(inCategory)

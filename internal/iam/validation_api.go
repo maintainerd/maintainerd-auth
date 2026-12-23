@@ -1,6 +1,7 @@
 package iam
 
 import (
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"net/url"
 	"strings"
 
@@ -79,6 +80,11 @@ func (r APIUpdateRequestDTO) Validate() error {
 
 func (f APIFilterDTO) Validate() error {
 	return validation.ValidateStruct(&f,
+		validation.Field(&f.Search,
+			validation.When(f.Search != nil,
+				validation.RuneLength(0, database.MaxSearchLength).Error("Search must be at most 100 characters"),
+			),
+		),
 		validation.Field(&f.Status,
 			validation.When(len(f.Status) > 0,
 				validation.Each(validation.In(shared.StatusActive, shared.StatusInactive).Error("Status must be 'active' or 'inactive'")),

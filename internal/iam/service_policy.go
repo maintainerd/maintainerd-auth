@@ -37,6 +37,7 @@ type PolicyServiceDataResult struct {
 }
 
 type PolicyServiceGetFilter struct {
+	Search      *string
 	TenantID    int64
 	Name        *string
 	Description *string

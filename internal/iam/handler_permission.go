@@ -47,6 +47,7 @@ func (h *PermissionHandler) Get(w http.ResponseWriter, r *http.Request) {
 
 	// Build request DTO
 	reqParams := PermissionFilterDTO{
+		Search:               ptr.PtrOrNil(q.Get("search")),
 		Name:                 ptr.PtrOrNil(q.Get("name")),
 		Description:          ptr.PtrOrNil(q.Get("description")),
 		APIUUID:              ptr.PtrOrNil(q.Get("api_id")),
@@ -64,6 +65,7 @@ func (h *PermissionHandler) Get(w http.ResponseWriter, r *http.Request) {
 
 	// Build permission filter
 	permissionFilter := PermissionServiceGetFilter{
+		Search:      reqParams.Search,
 		TenantID:    tenant.TenantID,
 		Name:        reqParams.Name,
 		Description: reqParams.Description,

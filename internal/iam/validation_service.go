@@ -2,6 +2,7 @@ package iam
 
 import (
 	validation "github.com/go-ozzo/ozzo-validation/v4"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 )
 
@@ -34,6 +35,11 @@ func (r ServiceCreateOrUpdateRequestDTO) Validate() error {
 
 func (f ServiceFilterDTO) Validate() error {
 	return validation.ValidateStruct(&f,
+		validation.Field(&f.Search,
+			validation.When(f.Search != nil,
+				validation.RuneLength(0, database.MaxSearchLength).Error("Search must be at most 100 characters"),
+			),
+		),
 		validation.Field(&f.Status,
 			validation.When(len(f.Status) > 0,
 				validation.Each(validation.In(shared.StatusActive, shared.StatusMaintenance, shared.StatusDeprecated, shared.StatusInactive).Error("Status must be one of: active, maintenance, deprecated, inactive")),

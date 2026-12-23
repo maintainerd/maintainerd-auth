@@ -262,6 +262,7 @@ func (r ClientURIsReplaceRequestDTO) byType() map[string][]string {
 
 // Auth client listing / filter DTO
 type ClientFilterDTO struct {
+	Search               *string  `json:"search"`
 	Name                 *string  `json:"name"`
 	DisplayName          *string  `json:"display_name"`
 	ClientType           []string `json:"client_type"`

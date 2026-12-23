@@ -10,6 +10,7 @@ import (
 )
 
 type PolicyRepositoryGetFilter struct {
+	Search      *string
 	TenantID    int64
 	Name        *string
 	Description *string
@@ -113,6 +114,7 @@ func (r *policyRepository) FindPaginated(ctx context.Context, filter PolicyRepos
 	// GET /policies?service_id=… was an unconditional 500.
 	query = query.Scopes(database.TenantScopeOn("policies", filter.TenantID))
 
+	query = database.ApplySearch(query, filter.Search, "policies.name", "policies.description", "policies.version")
 	query = database.ApplyILike(query, "policies.name", filter.Name)
 	query = database.ApplyILike(query, "policies.description", filter.Description)
 	query = database.ApplyILike(query, "policies.version", filter.Version)

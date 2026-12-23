@@ -711,6 +711,7 @@ paths:
       summary: List OAuth clients
       operationId: listClients
       parameters:
+        - $ref: '#/components/parameters/search'
         - $ref: '#/components/parameters/page'
         - $ref: '#/components/parameters/include_total'
         - $ref: '#/components/parameters/limit'
@@ -2444,6 +2445,8 @@ paths:
       tags: [IAM]
       summary: Get (API)
       operationId: iamAPIGet
+      parameters:
+        - $ref: '#/components/parameters/search'
       responses:
         '2XX':
           description: Success
@@ -3455,6 +3458,8 @@ paths:
       tags: [IAM]
       summary: Get (Permission)
       operationId: iamPermissionGet
+      parameters:
+        - $ref: '#/components/parameters/search'
       responses:
         '2XX':
           description: Success
@@ -3536,6 +3541,8 @@ paths:
       tags: [IAM]
       summary: Get (Policy)
       operationId: iamPolicyGet
+      parameters:
+        - $ref: '#/components/parameters/search'
       responses:
         '2XX':
           description: Success
@@ -4043,6 +4050,8 @@ paths:
       tags: [IAM]
       summary: Get (Service)
       operationId: iamServiceGet
+      parameters:
+        - $ref: '#/components/parameters/search'
       responses:
         '2XX':
           description: Success
@@ -8569,6 +8578,22 @@ components:
   # ────────────────────────────────────────────────────────────
   parameters:
     include_total:
+    search:
+      name: search
+      in: query
+      schema:
+        type: string
+        maxLength: 100
+      description: |
+        Case-insensitive substring match against the row's text columns; a row is
+        returned when ANY of them contains the term. Columns searched: APIs `name`,
+        `display_name`, `description`, `identifier`; permissions `name`, `description`;
+        policies `name`, `description`, `version`; services `name`, `display_name`,
+        `description`, `version`; clients `name`, `display_name`. `%` and `_` match
+        themselves. A term longer than 100 characters is a 400. It combines (AND)
+        with the tenant scope and every other filter, and the per-field filters
+        (`name`, `display_name`, ...) keep working unchanged.
+
       name: include_total
       in: query
       schema:

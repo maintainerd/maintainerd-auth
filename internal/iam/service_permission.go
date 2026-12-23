@@ -28,6 +28,7 @@ type PermissionServiceDataResult struct {
 }
 
 type PermissionServiceGetFilter struct {
+	Search      *string
 	TenantID    int64
 	Name        *string
 	Description *string
@@ -156,6 +157,7 @@ func (s *permissionService) Get(ctx context.Context, filter PermissionServiceGet
 
 	// Build query filter
 	queryFilter := PermissionRepositoryGetFilter{
+		Search:      filter.Search,
 		TenantID:    filter.TenantID,
 		Name:        filter.Name,
 		Description: filter.Description,

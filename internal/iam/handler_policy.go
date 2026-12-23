@@ -38,6 +38,9 @@ func (h *PolicyHandler) Get(w http.ResponseWriter, r *http.Request) {
 
 	// Parse filters
 	var filter PolicyFilterDTO
+	if search := query.Get("search"); search != "" {
+		filter.Search = &search
+	}
 	if name := query.Get("name"); name != "" {
 		filter.Name = &name
 	}
@@ -95,6 +98,7 @@ func (h *PolicyHandler) Get(w http.ResponseWriter, r *http.Request) {
 
 	// Convert to service filter
 	serviceFilter := PolicyServiceGetFilter{
+		Search:      filter.Search,
 		TenantID:    tenant.TenantID,
 		Name:        filter.Name,
 		Description: filter.Description,

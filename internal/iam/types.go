@@ -50,6 +50,7 @@ type APIUpdateRequestDTO struct {
 
 // API listing / filter DTO
 type APIFilterDTO struct {
+	Search      *string  `json:"search"`
 	Name        *string  `json:"name"`
 	DisplayName *string  `json:"display_name"`
 	Description *string  `json:"description"`
@@ -96,6 +97,7 @@ type PermissionUpdateRequestDTO struct {
 
 // API listing / filter DTO
 type PermissionFilterDTO struct {
+	Search      *string `json:"search"`
 	Name        *string `json:"name"`
 	Description *string `json:"description"`
 	APIUUID     *string `json:"api_id"`
@@ -203,6 +205,7 @@ type PolicyUpdateRequestDTO struct {
 
 // Policy listing / filter DTO
 type PolicyFilterDTO struct {
+	Search      *string    `json:"search"`
 	Name        *string    `json:"name"`
 	Description *string    `json:"description"`
 	Version     *string    `json:"version"`
@@ -293,6 +296,7 @@ type ServiceCreateOrUpdateRequestDTO struct {
 
 // Service listing filters
 type ServiceFilterDTO struct {
+	Search      *string  `json:"search"`
 	Name        *string  `json:"name"`
 	DisplayName *string  `json:"display_name"`
 	Description *string  `json:"description"`

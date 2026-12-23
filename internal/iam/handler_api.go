@@ -56,6 +56,7 @@ func (h *APIHandler) Get(w http.ResponseWriter, r *http.Request) {
 
 	// Build request DTO
 	reqParams := APIFilterDTO{
+		Search:               ptr.PtrOrNil(q.Get("search")),
 		Name:                 ptr.PtrOrNil(q.Get("name")),
 		DisplayName:          ptr.PtrOrNil(q.Get("display_name")),
 		Identifier:           ptr.PtrOrNil(q.Get("identifier")),
@@ -90,6 +91,7 @@ func (h *APIHandler) Get(w http.ResponseWriter, r *http.Request) {
 
 	// Build service filter
 	apiFilter := APIServiceGetFilter{
+		Search:      reqParams.Search,
 		Name:        reqParams.Name,
 		DisplayName: reqParams.DisplayName,
 		Identifier:  reqParams.Identifier,

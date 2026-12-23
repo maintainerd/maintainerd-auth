@@ -32,6 +32,7 @@ type APIServiceDataResult struct {
 }
 
 type APIServiceGetFilter struct {
+	Search      *string
 	TenantID    int64
 	Name        *string
 	DisplayName *string

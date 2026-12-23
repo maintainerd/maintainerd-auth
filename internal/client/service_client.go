@@ -107,6 +107,7 @@ type ClientAPIServiceDataResult struct {
 }
 
 type ClientServiceGetFilter struct {
+	Search               *string
 	TenantID             int64
 	Name                 *string
 	DisplayName          *string
@@ -405,6 +406,7 @@ func (s *clientService) Get(ctx context.Context, filter ClientServiceGetFilter) 
 
 	// Build query filter
 	queryFilter := ClientRepositoryGetFilter{
+		Search:             filter.Search,
 		TenantID:           filter.TenantID,
 		Name:               filter.Name,
 		DisplayName:        filter.DisplayName,

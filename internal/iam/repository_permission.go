@@ -12,6 +12,7 @@ import (
 )
 
 type PermissionRepositoryGetFilter struct {
+	Search      *string
 	TenantID    int64
 	Name        *string
 	Description *string
@@ -122,6 +123,7 @@ func (r *permissionRepository) FindPaginated(ctx context.Context, filter Permiss
 	query := r.Conn(ctx).Model(&Permission{}).Scopes(database.TenantScope(filter.TenantID))
 
 	// Filters with LIKE
+	query = database.ApplySearch(query, filter.Search, "name", "description")
 	query = database.ApplyILike(query, "name", filter.Name)
 	query = database.ApplyILike(query, "description", filter.Description)
 

@@ -10,6 +10,7 @@ import (
 )
 
 type APIRepositoryGetFilter struct {
+	Search      *string
 	TenantID    int64
 	Name        *string
 	DisplayName *string
@@ -128,6 +129,7 @@ func (r *apiRepository) FindPaginated(ctx context.Context, filter APIRepositoryG
 	query = query.Scopes(database.TenantScope(filter.TenantID))
 
 	// Filters with LIKE
+	query = database.ApplySearch(query, filter.Search, "name", "display_name", "description", "identifier")
 	query = database.ApplyILike(query, "name", filter.Name)
 	query = database.ApplyILike(query, "display_name", filter.DisplayName)
 

@@ -248,6 +248,38 @@ func ApplyILike(query *gorm.DB, column string, value *string) *gorm.DB {
 	return query.Where("LOWER("+column+") LIKE ?", "%"+strings.ToLower(*value)+"%")
 }
 
+// MaxSearchLength bounds the free-text `search` term of a list endpoint, in
+// characters. A longer term cannot name a real row and only makes the LIKE scan
+// costlier, so handlers refuse it with a 400.
+const MaxSearchLength = 100
+
+// likeEscaper escapes the LIKE metacharacters (and the escape character itself)
+// so a typed `%` or `_` matches itself rather than acting as a wildcard.
+var likeEscaper = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
+
+// EscapeLike returns s with the LIKE wildcards escaped with a backslash.
+func EscapeLike(s string) string { return likeEscaper.Replace(s) }
+
+// ApplySearch adds one case-insensitive substring filter that matches when ANY
+// of columns contains term (OR), so a single search box can cover a row's name,
+// display name, description and so on. The term is bound as a parameter and its
+// LIKE wildcards are escaped; the whole OR group is parenthesised so it ANDs
+// correctly with the tenant scope and every other filter. It is a no-op for a
+// nil or empty term. Column names are interpolated — callers must pass literals.
+func ApplySearch(query *gorm.DB, term *string, columns ...string) *gorm.DB {
+	if term == nil || *term == "" || len(columns) == 0 {
+		return query
+	}
+	like := "%" + EscapeLike(strings.ToLower(*term)) + "%"
+	conds := make([]string, len(columns))
+	args := make([]any, len(columns))
+	for i, c := range columns {
+		conds[i] = "LOWER(" + c + `) LIKE ? ESCAPE '\'`
+		args[i] = like
+	}
+	return query.Where("("+strings.Join(conds, " OR ")+")", args...)
+}
+
 // Paginate with optional preloads
 func (r *BaseRepository[T]) Paginate(ctx context.Context, conditions map[string]any, page int, limit int, preloads ...string) (*PaginationResult[T], error) {
 	page, limit = normalizePagination(page, limit)

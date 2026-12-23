@@ -124,6 +124,7 @@ func (h *ClientHandler) Get(w http.ResponseWriter, r *http.Request) {
 
 	// Build request DTO
 	reqParams := ClientFilterDTO{
+		Search:               ptr.PtrOrNil(q.Get("search")),
 		Name:                 ptr.PtrOrNil(q.Get("name")),
 		DisplayName:          ptr.PtrOrNil(q.Get("display_name")),
 		ClientType:           clientType,
@@ -142,6 +143,7 @@ func (h *ClientHandler) Get(w http.ResponseWriter, r *http.Request) {
 
 	// Build service filter
 	ClientFilter := ClientServiceGetFilter{
+		Search:               reqParams.Search,
 		TenantID:             tenant.TenantID,
 		Name:                 reqParams.Name,
 		DisplayName:          reqParams.DisplayName,

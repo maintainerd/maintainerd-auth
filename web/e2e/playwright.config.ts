@@ -56,5 +56,12 @@ export default defineConfig({
       reuseExistingServer: !process.env.CI,
       timeout: 30_000,
     },
+    // The test transport for email (lib/qa/mail.ts): a local SMTP sink.
+    {
+      command: 'node scripts/smtp-sink.mjs',
+      port: 4025,
+      reuseExistingServer: !process.env.CI,
+      timeout: 15_000,
+    },
   ],
 })

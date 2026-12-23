@@ -10,6 +10,13 @@ import (
 	"gorm.io/gorm/clause"
 )
 
+// SQL ORDER BY directions; sortOrder "desc" (pagination.SortOrderDesc) selects
+// the descending one and anything else sorts ascending.
+const (
+	orderAsc  = "ASC"
+	orderDesc = "DESC"
+)
+
 // allowedSortColumns is the set of column names that are safe to interpolate
 // directly into an ORDER BY clause. Add new columns as needed.
 var allowedSortColumns = map[string]struct{}{
@@ -45,9 +52,9 @@ func sanitizeOrder(sortBy, sortOrder, defaultCol string) string {
 	if _, ok := allowedSortColumns[col]; !ok {
 		return defaultCol
 	}
-	order := "ASC"
-	if strings.ToLower(strings.TrimSpace(sortOrder)) == "desc" {
-		order = "DESC"
+	order := orderAsc
+	if strings.ToLower(strings.TrimSpace(sortOrder)) == pagination.SortOrderDesc {
+		order = orderDesc
 	}
 	return col + " " + order
 }
@@ -63,9 +70,9 @@ func sanitizeOrderPrefixed(prefix, sortBy, sortOrder, defaultCol string) string 
 	if _, ok := allowedSortColumns[col]; !ok {
 		return defaultCol
 	}
-	order := "ASC"
-	if strings.ToLower(strings.TrimSpace(sortOrder)) == "desc" {
-		order = "DESC"
+	order := orderAsc
+	if strings.ToLower(strings.TrimSpace(sortOrder)) == pagination.SortOrderDesc {
+		order = orderDesc
 	}
 	return prefix + col + " " + order
 }
@@ -340,9 +347,9 @@ func SanitizeOrderInPrefixed(allowed map[string]struct{}, prefix, sortBy, sortOr
 	if _, ok := allowed[col]; !ok {
 		return defaultCol
 	}
-	order := "ASC"
-	if strings.ToLower(strings.TrimSpace(sortOrder)) == "desc" {
-		order = "DESC"
+	order := orderAsc
+	if strings.ToLower(strings.TrimSpace(sortOrder)) == pagination.SortOrderDesc {
+		order = orderDesc
 	}
 	return prefix + col + " " + order
 }
@@ -355,9 +362,9 @@ func SanitizeOrderIn(allowed map[string]struct{}, sortBy, sortOrder, defaultCol 
 	if _, ok := allowed[col]; !ok {
 		return defaultCol
 	}
-	order := "ASC"
-	if strings.ToLower(strings.TrimSpace(sortOrder)) == "desc" {
-		order = "DESC"
+	order := orderAsc
+	if strings.ToLower(strings.TrimSpace(sortOrder)) == pagination.SortOrderDesc {
+		order = orderDesc
 	}
 	return col + " " + order
 }

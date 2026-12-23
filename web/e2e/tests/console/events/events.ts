@@ -150,6 +150,7 @@ export class RouteForm {
 export async function arrowToOption(page: Page, label: string): Promise<void> {
   const highlighted = page.locator('[role="option"][data-highlighted]').first()
   await expect(highlighted).toBeVisible()
+  await page.keyboard.press('Home')
   for (let i = 0; i < 200; i++) {
     if ((await highlighted.innerText()).trim() === label) return
     await page.keyboard.press('ArrowDown')

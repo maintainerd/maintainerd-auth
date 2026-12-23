@@ -532,3 +532,21 @@ func TestAuthEventService_CountByEventTypeSince_AsksTheRepository(t *testing.T) 
 	require.NoError(t, err)
 	assert.Zero(t, n)
 }
+
+// TestAuthEventService_ExportCSV covers the CSV branch of the export, the format
+// name case- and space-insensitive.
+func TestAuthEventService_ExportCSV(t *testing.T) {
+	repo := &mockAuthEventRepo{
+		findPaginatedFn: func(_ AuthEventRepositoryGetFilter) (*PaginationResult[AuthEvent], error) {
+			return &PaginationResult[AuthEvent]{Data: []AuthEvent{
+				{AuthEventUUID: uuid.New(), TenantID: 1, IPAddress: "10.0.0.1", Category: AuthEventCategoryAuthn, EventType: AuthEventTypeLoginSuccess, Severity: AuthEventSeverityInfo, Result: AuthEventResultSuccess, CreatedAt: time.Now()},
+			}}, nil
+		},
+	}
+	tid := int64(1)
+	out, err := NewAuthEventService(repo).(*authEventService).Export(context.Background(), AuthEventRepositoryGetFilter{TenantID: &tid}, " CSV ")
+	require.NoError(t, err)
+	assert.Equal(t, exportFormatCSV, out.Format)
+	assert.Equal(t, "text/csv", out.ContentType)
+	assert.Contains(t, string(out.Data), "10.0.0.1")
+}

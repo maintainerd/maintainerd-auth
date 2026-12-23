@@ -163,7 +163,6 @@ test.describe('SMS delivery form', () => {
   })
 
   test('C-MSG-47 D a Sender ID of 40 accented letters (80 bytes, 40 characters) is saved as typed; the limit is 50 characters', async ({ page, operator }) => {
-    knownBug('IAM-040', 'server length limits count bytes, not characters')
     await withSmsConfig(operator, async () => {
       const form = new ConfigForm(page, 'sms')
       await form.open()

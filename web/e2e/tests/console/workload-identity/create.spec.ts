@@ -260,7 +260,6 @@ test.describe('create a federation', () => {
   })
 
   test('C-WLI-19 a name of 100 characters is accepted whatever the characters: 100 accented letters and 100 emoji save, as 100 ASCII letters do', async ({ operator }) => {
-    knownBug('IAM-040', 'the server\'s "100 characters" limit counts bytes: 51 accented letters or 50 emoji are refused although the form allows 100 characters')
     for (const name of ['é'.repeat(100), '🔐'.repeat(100)]) {
       const w = await seedWorkload(operator)
       const res = await operator.raw('POST', WLI_API, federationBody(w, { name }))

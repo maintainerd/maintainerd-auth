@@ -8,6 +8,7 @@ import (
 
 	sqlmock "github.com/DATA-DOG/go-sqlmock"
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gorm.io/driver/postgres"
@@ -78,4 +79,35 @@ func TestManagementAuditLogRepository_FindByUUIDAndTenantIDIncludesActorLabels(t
 	assert.Equal(t, entryUUID, got.ManagementAuditLogUUID)
 	require.NotNil(t, got.ActorUserName)
 	assert.Equal(t, "Jane Admin", *got.ActorUserName)
+}
+
+// DAT-027: the list counts at most CountCap+1 rows instead of the whole log.
+func TestManagementAuditLogRepository_FindPaginated_CapsTheCount(t *testing.T) {
+	run := func(t *testing.T, counted int64) (total int64, estimate bool) {
+		t.Helper()
+		db, mock := newAuditLogMockGormDB(t)
+		mock.ExpectQuery(`SELECT count\(\*\) FROM \(SELECT 1 FROM "management_audit_log" WHERE .*LIMIT \$\d+\) AS capped`).
+			WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(counted))
+		mock.ExpectQuery(`SELECT`).WillReturnRows(sqlmock.NewRows([]string{"management_audit_log_id"}))
+		_, total, estimate, err := NewManagementAuditLogRepository(db).FindPaginated(context.Background(), 7, ManagementAuditLogFilter{Page: 1, Limit: 20})
+		require.NoError(t, err)
+		require.NoError(t, mock.ExpectationsWereMet())
+		return total, estimate
+	}
+
+	t.Run("a small log is counted exactly", func(t *testing.T) {
+		total, estimate := run(t, 41)
+		assert.Equal(t, int64(41), total)
+		assert.False(t, estimate)
+	})
+	t.Run("the cap itself is still exact", func(t *testing.T) {
+		total, estimate := run(t, database.CountCap)
+		assert.Equal(t, int64(database.CountCap), total)
+		assert.False(t, estimate)
+	})
+	t.Run("one past the cap is the cap, flagged as an estimate", func(t *testing.T) {
+		total, estimate := run(t, database.CountCap+1)
+		assert.Equal(t, int64(database.CountCap), total)
+		assert.True(t, estimate)
+	})
 }

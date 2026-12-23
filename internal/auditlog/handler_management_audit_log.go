@@ -76,7 +76,7 @@ func (h *ManagementAuditLogHandler) List(w http.ResponseWriter, r *http.Request)
 		filter.Limit = maxLimit
 	}
 
-	logs, total, err := h.service.List(r.Context(), tenant.TenantID, filter)
+	logs, total, estimate, err := h.service.List(r.Context(), tenant.TenantID, filter)
 	if err != nil {
 		resp.HandleServiceError(w, r, "Failed to retrieve audit log", err)
 		return
@@ -88,11 +88,12 @@ func (h *ManagementAuditLogHandler) List(w http.ResponseWriter, r *http.Request)
 	}
 
 	resp.Success(w, PaginatedResponseDTO[ManagementAuditLogResponseDTO]{
-		Rows:       dtos,
-		Total:      total,
-		Page:       filter.Page,
-		Limit:      filter.Limit,
-		TotalPages: totalPages(total, filter.Limit),
+		Rows:            dtos,
+		Total:           total,
+		Page:            filter.Page,
+		Limit:           filter.Limit,
+		TotalPages:      totalPages(total, filter.Limit),
+		TotalIsEstimate: estimate,
 	}, "Management audit log retrieved successfully")
 }
 

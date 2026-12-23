@@ -118,6 +118,15 @@ func initSecretManager() error {
 	return nil
 }
 
+// SECRET_PROVIDER values this file switches on.
+const (
+	secretProviderEnv     = "env"
+	secretProviderFile    = "file"
+	secretProviderVault   = "vault"
+	secretProviderGCP     = "gcp"
+	secretProviderAzureKV = "azure_kv"
+)
+
 // newSecretManager constructs the SecretManager for the configured SECRET_PROVIDER.
 //
 // Supported values (SECRET_PROVIDER):
@@ -131,11 +140,11 @@ func initSecretManager() error {
 //	azure_kv   – Azure Key Vault
 func newSecretManager() (SecretManager, error) {
 	switch SecretProvider {
-	case "env":
+	case secretProviderEnv:
 		slog.Info("Secret provider: environment variables")
 		return &envSecretManager{}, nil
 
-	case "file":
+	case secretProviderFile:
 		basePath := GetEnvOrDefault("SECRET_FILE_PATH", "/run/secrets")
 		slog.Info("Secret provider: file", "path", basePath)
 		return &fileSecretManager{basePath: basePath}, nil
@@ -150,7 +159,7 @@ func newSecretManager() (SecretManager, error) {
 		slog.Info("Secret provider: AWS SSM Parameter Store", "region", region, "prefix", SecretPrefix)
 		return newAWSSSMSecretManager(region, SecretPrefix)
 
-	case "vault":
+	case secretProviderVault:
 		address := GetEnvOrDefault("VAULT_ADDR", "http://localhost:8200") // nosemgrep
 		token := os.Getenv("VAULT_TOKEN")
 		mount := GetEnvOrDefault("VAULT_MOUNT", "secret")
@@ -164,7 +173,7 @@ func newSecretManager() (SecretManager, error) {
 		slog.Info("Secret provider: HashiCorp Vault", "address", address, "mount", mount, "prefix", SecretPrefix)
 		return newVaultSecretManager(address, token, SecretPrefix, mount)
 
-	case "gcp":
+	case secretProviderGCP:
 		projectID, err := GetEnv("GCP_PROJECT_ID")
 		if err != nil {
 			return nil, fmt.Errorf("GCP Secret Manager requires GCP_PROJECT_ID: %w", err)
@@ -172,7 +181,7 @@ func newSecretManager() (SecretManager, error) {
 		slog.Info("Secret provider: GCP Secret Manager", "project", projectID)
 		return newGCPSecretManager(projectID)
 
-	case "azure_kv":
+	case secretProviderAzureKV:
 		vaultURL, err := GetEnv("AZURE_KEYVAULT_URL")
 		if err != nil {
 			return nil, fmt.Errorf("azure key vault requires AZURE_KEYVAULT_URL: %w", err)
@@ -384,7 +393,7 @@ func requireSecureSecretTransport(name, rawURL string) error {
 	}
 	// Read APP_ENV directly rather than the package var: Init() constructs the
 	// secret manager BEFORE it assigns AppEnv, so the var is still empty here.
-	if strings.EqualFold(GetEnvOrDefault("APP_ENV", envProduction), envProduction) {
+	if strings.EqualFold(GetEnvOrDefault("APP_ENV", EnvProduction), EnvProduction) {
 		return fmt.Errorf("%s must use https in production (got %q): secrets would cross the network in cleartext", name, rawURL)
 	}
 	slog.Warn("Secret store reached over plaintext HTTP — this must be https before production", "var", name, "address", rawURL)
@@ -393,7 +402,7 @@ func requireSecureSecretTransport(name, rawURL string) error {
 
 // ValidateSecretProvider returns an error if SECRET_PROVIDER is not a known value.
 func ValidateSecretProvider() error {
-	valid := []string{"env", "file", "aws_secrets", "aws_ssm", "vault", "gcp", "azure_kv"}
+	valid := []string{secretProviderEnv, secretProviderFile, "aws_secrets", "aws_ssm", secretProviderVault, secretProviderGCP, secretProviderAzureKV}
 	for _, p := range valid {
 		if SecretProvider == p {
 			return nil

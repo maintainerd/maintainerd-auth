@@ -33,7 +33,7 @@ func NewRedisClient(ctx context.Context) (*redis.Client, error) {
 	}
 	if opts.TLSConfig != nil {
 		slog.Info("Redis TLS enabled")
-	} else if AppEnv == envProduction {
+	} else if AppEnv == EnvProduction {
 		slog.Warn("Redis connection is not encrypted (sessions, rate limits and token denylists cross it); set REDIS_TLS=true or a rediss:// REDIS_ADDR")
 	}
 

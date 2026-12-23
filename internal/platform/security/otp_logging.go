@@ -7,6 +7,9 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 )
 
+// otpRedacted is the marker logged in place of an OTP.
+const otpRedacted = "[redacted]"
+
 // devLogOTP is true only when OTP echoing is explicitly requested for LOCAL
 // development via MAINTAINERD_DEV_LOG_OTP=true. It is honoured only with
 // APP_ENV=development (see devOTPEchoEnabled): an OTP is a single-use
@@ -30,5 +33,5 @@ func RedactedOTP(code string) string {
 	if devOTPEchoEnabled(devLogOTP, config.AppEnv) {
 		return code
 	}
-	return "[redacted]"
+	return otpRedacted
 }

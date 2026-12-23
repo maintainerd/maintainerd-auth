@@ -13,7 +13,10 @@ import (
 // ManagementAuditLogRepository is the persistence layer for management audit log entries.
 type ManagementAuditLogRepository interface {
 	Create(ctx context.Context, record *ManagementAuditLog) error
-	FindPaginated(ctx context.Context, tenantID int64, filter ManagementAuditLogFilter) ([]ManagementAuditLog, int64, error)
+	// FindPaginated returns one page and its total. The total stops at
+	// database.CountCap, with estimate true, so a tenant whose log has grown for
+	// years does not pay a full count on every page (DAT-027).
+	FindPaginated(ctx context.Context, tenantID int64, filter ManagementAuditLogFilter) (logs []ManagementAuditLog, total int64, estimate bool, err error)
 	FindByUUIDAndTenantID(ctx context.Context, auditLogUUID uuid.UUID, tenantID int64) (*ManagementAuditLog, error)
 }
 
@@ -68,7 +71,7 @@ func withActorLabels(query *gorm.DB) *gorm.DB {
 		`)
 }
 
-func (r *managementAuditLogRepository) FindPaginated(ctx context.Context, tenantID int64, filter ManagementAuditLogFilter) ([]ManagementAuditLog, int64, error) {
+func (r *managementAuditLogRepository) FindPaginated(ctx context.Context, tenantID int64, filter ManagementAuditLogFilter) ([]ManagementAuditLog, int64, bool, error) {
 	query := r.DB().WithContext(ctx).Scopes(database.TenantScopeOn("management_audit_log", tenantID))
 	if filter.ResourceType != "" {
 		query = query.Where("management_audit_log.resource_type = ?", filter.ResourceType)
@@ -83,9 +86,9 @@ func (r *managementAuditLogRepository) FindPaginated(ctx context.Context, tenant
 		query = query.Where("management_audit_log.actor_user_id = ?", *filter.ActorUserID)
 	}
 
-	total, err := database.CountTotal(ctx, query.Model(&ManagementAuditLog{}))
+	total, estimate, err := database.CountCapped(ctx, query.Model(&ManagementAuditLog{}))
 	if err != nil {
-		return nil, 0, err
+		return nil, 0, false, err
 	}
 
 	var logs []ManagementAuditLog
@@ -102,10 +105,10 @@ func (r *managementAuditLogRepository) FindPaginated(ctx context.Context, tenant
 		Limit(limit).
 		Offset((page - 1) * limit).
 		Find(&logs).Error; err != nil {
-		return nil, 0, err
+		return nil, 0, false, err
 	}
 
-	return logs, total, nil
+	return logs, total, estimate, nil
 }
 
 func (r *managementAuditLogRepository) FindByUUIDAndTenantID(ctx context.Context, auditLogUUID uuid.UUID, tenantID int64) (*ManagementAuditLog, error) {

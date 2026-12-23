@@ -22,6 +22,8 @@ type mockManagementAuditLogRepo struct {
 	createFn                func(record *ManagementAuditLog) error
 	findPaginatedFn         func(tenantID int64, filter ManagementAuditLogFilter) ([]ManagementAuditLog, int64, error)
 	findByUUIDAndTenantIDFn func(auditLogUUID uuid.UUID, tenantID int64) (*ManagementAuditLog, error)
+	// estimate is what FindPaginated reports for the total (DAT-027).
+	estimate bool
 }
 
 func (m *mockManagementAuditLogRepo) Create(_ context.Context, record *ManagementAuditLog) error {
@@ -31,11 +33,12 @@ func (m *mockManagementAuditLogRepo) Create(_ context.Context, record *Managemen
 	return nil
 }
 
-func (m *mockManagementAuditLogRepo) FindPaginated(_ context.Context, tenantID int64, filter ManagementAuditLogFilter) ([]ManagementAuditLog, int64, error) {
+func (m *mockManagementAuditLogRepo) FindPaginated(_ context.Context, tenantID int64, filter ManagementAuditLogFilter) ([]ManagementAuditLog, int64, bool, error) {
 	if m.findPaginatedFn != nil {
-		return m.findPaginatedFn(tenantID, filter)
+		logs, total, err := m.findPaginatedFn(tenantID, filter)
+		return logs, total, m.estimate, err
 	}
-	return nil, 0, nil
+	return nil, 0, false, nil
 }
 
 func (m *mockManagementAuditLogRepo) FindByUUIDAndTenantID(_ context.Context, auditLogUUID uuid.UUID, tenantID int64) (*ManagementAuditLog, error) {
@@ -173,5 +176,36 @@ func TestManagementAuditLogHandler_Get(t *testing.T) {
 		router.ServeHTTP(rec, managementAuditLogRequest(http.MethodGet, "/management-audit-log/"+entryUUID.String()))
 
 		assert.Equal(t, http.StatusInternalServerError, rec.Code)
+	})
+}
+
+// DAT-027: the total is exact below the cap and a lower bound above it, flagged
+// total_is_estimate so the console shows "10,000+".
+func TestManagementAuditLogHandler_List_TotalIsEstimate(t *testing.T) {
+	list := func(t *testing.T, total int64, estimate bool) map[string]any {
+		t.Helper()
+		repo := &mockManagementAuditLogRepo{
+			estimate: estimate,
+			findPaginatedFn: func(int64, ManagementAuditLogFilter) ([]ManagementAuditLog, int64, error) {
+				return nil, total, nil
+			},
+		}
+		rec := httptest.NewRecorder()
+		NewManagementAuditLogHandler(NewManagementAuditLogReader(repo)).List(rec, managementAuditLogRequest(http.MethodGet, "/management-audit-log?limit=20"))
+		require.Equal(t, http.StatusOK, rec.Code)
+		return decodeResponseData(t, rec)
+	}
+
+	t.Run("below the cap the total is exact and no flag is sent", func(t *testing.T) {
+		data := list(t, 41, false)
+		assert.Equal(t, float64(41), data["total"])
+		assert.Equal(t, float64(3), data["total_pages"])
+		assert.NotContains(t, data, "total_is_estimate")
+	})
+	t.Run("past the cap the total is the cap and flagged", func(t *testing.T) {
+		data := list(t, 10000, true)
+		assert.Equal(t, float64(10000), data["total"])
+		assert.Equal(t, true, data["total_is_estimate"])
+		assert.Equal(t, float64(500), data["total_pages"])
 	})
 }

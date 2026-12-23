@@ -142,7 +142,9 @@ func (l *managementAuditLogger) Log(ctx context.Context, entry LogEntry) error {
 // ManagementAuditLogReader serves the management audit log read endpoints,
 // always scoped to one tenant.
 type ManagementAuditLogReader interface {
-	List(ctx context.Context, tenantID int64, filter ManagementAuditLogFilter) ([]ManagementAuditLog, int64, error)
+	// List returns one page and its total; estimate is true when the total
+	// stopped at database.CountCap and is a lower bound.
+	List(ctx context.Context, tenantID int64, filter ManagementAuditLogFilter) (logs []ManagementAuditLog, total int64, estimate bool, err error)
 	// Get returns nil and no error when the entry does not exist in the tenant.
 	Get(ctx context.Context, tenantID int64, auditLogUUID uuid.UUID) (*ManagementAuditLog, error)
 }
@@ -156,7 +158,7 @@ func NewManagementAuditLogReader(repo ManagementAuditLogRepository) ManagementAu
 	return &managementAuditLogReader{repo: repo}
 }
 
-func (s *managementAuditLogReader) List(ctx context.Context, tenantID int64, filter ManagementAuditLogFilter) ([]ManagementAuditLog, int64, error) {
+func (s *managementAuditLogReader) List(ctx context.Context, tenantID int64, filter ManagementAuditLogFilter) ([]ManagementAuditLog, int64, bool, error) {
 	return s.repo.FindPaginated(ctx, tenantID, filter)
 }
 

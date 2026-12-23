@@ -268,6 +268,10 @@ export default function IdentityProviderAddOrUpdateForm() {
         showSuccess(t("identityProviders.form.created"))
       }
 
+
+      // A created record leaves nothing behind: Back must not show the form still
+      // filled with what was submitted (UIX-239).
+      if (!isEditing) reset()
       // Navigate back to wherever we came from
       navigate(backTo)
     } catch (error) {

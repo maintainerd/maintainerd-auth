@@ -124,6 +124,20 @@ describe("UserAddOrUpdateForm", () => {
     expect(screen.getByLabelText(/password/i)).toBeInTheDocument()
   })
 
+  it("clears the form after a successful create so Back shows it empty (UIX-239)", async () => {
+    createMutateAsync.mockResolvedValueOnce(undefined)
+    renderWithProviders(<UserAddOrUpdateForm />)
+    await u().type(screen.getByLabelText(/username/i), "newuser")
+    await u().type(screen.getByLabelText(/email/i), "new@test.com")
+    await u().type(screen.getByLabelText(/password/i), "P@ssword1")
+    await u().click(screen.getByRole("button", { name: /create user/i }))
+
+    await waitFor(() => expect(navigateMock).toHaveBeenCalledWith("/users"))
+    expect(screen.getByLabelText(/username/i)).toHaveValue("")
+    expect(screen.getByLabelText(/email/i)).toHaveValue("")
+    expect(screen.getByLabelText(/password/i)).toHaveValue("")
+  })
+
   it("submits create with a phone number and navigates back on success", async () => {
     createMutateAsync.mockResolvedValueOnce(undefined)
     renderWithProviders(<UserAddOrUpdateForm />)

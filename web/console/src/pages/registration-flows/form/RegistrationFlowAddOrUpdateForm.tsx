@@ -201,6 +201,10 @@ export default function RegistrationFlowAddOrUpdateForm() {
       }
 
       showSuccess(isEditing ? t("registrationFlows.form.updated") : t("registrationFlows.form.created"))
+
+      // A created record leaves nothing behind: Back must not show the form still
+      // filled with what was submitted (UIX-239).
+      if (isCreating) reset()
       navigate(`/registration-flows/${flowId}`)
     } catch (error) {
       // Route backend errors onto the offending field where we can: structured

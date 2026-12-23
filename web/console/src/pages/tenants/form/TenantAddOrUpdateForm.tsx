@@ -171,6 +171,10 @@ export default function TenantAddOrUpdateForm() {
         )
       }
 
+
+      // A created record leaves nothing behind: Back must not show the form still
+      // filled with what was submitted (UIX-239).
+      if (isCreating) reset()
       navigate(backTo)
     } catch (error) {
       applyServerErrors(parseError(error), setError, BACKEND_FIELD_MAP, serverErrorFieldHints())

@@ -209,6 +209,10 @@ export default function WorkloadIdentityAddOrUpdateForm() {
         await createMutation.mutateAsync({ ...payload, client_id: formData.client_id })
         showSuccess(t("workloadIdentity.form.created"))
       }
+
+      // A created record leaves nothing behind: Back must not show the form still
+      // filled with what was submitted (UIX-239).
+      if (!isEditing) reset()
       navigate(backTo)
     } catch (error) {
       // The server owns rules the console cannot check — a live OIDC probe of the

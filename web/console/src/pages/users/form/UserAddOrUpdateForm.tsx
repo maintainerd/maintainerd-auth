@@ -144,6 +144,10 @@ export default function UserAddOrUpdateForm() {
           metadata: metadataPayload,
         })
         showSuccess(t("users.form.created"))
+        // A created record leaves nothing behind: Back must not show the form still
+        // filled with what was submitted (UIX-239).
+        reset()
+        resetFields()
       } else {
         await updateUserMutation.mutateAsync({
           userId: userId!,

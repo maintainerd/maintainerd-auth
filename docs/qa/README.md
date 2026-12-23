@@ -962,81 +962,313 @@ Scope: create, edit, status, delete, the Permissions, Users and Policies tabs (a
 
 ### Console › Identity providers (`C-IDP`)
 
-[Inventory](inventory.md#c9) · specs go in `web/e2e/tests/console/identity-providers/` · status: not written yet.
+[Inventory](inventory.md#c9) · specs in [`web/e2e/tests/console/identity-providers/`](../../web/e2e/tests/console/identity-providers/) · 79 cases: 69 ✅, 10 ❌ on 8 tickets (run 2026-12-23, [report](reports/2026-12-23-b/summary.md)).
+
+Scope: Create, edit (Auth0, Google, GitHub and SAML forms), activate, deactivate and delete, the listing and its filters, the details page with its Connection, Configuration and Connected Clients tabs (connect and disconnect a client), SAML service provider details and Test Connection.
 
 | Case | Taxonomy | Steps | Expected | Spec | Status |
 |---|---|---|---|---|---|
-| C-IDP-01 | A | Create, edit, change status and delete with valid values; every action of the inventory section | Saved; UI confirms; API matches; side effects hold | `tests/console/identity-providers/` | ⬜ |
-| C-IDP-02 | B | Submit each form with every required field empty | Field errors and summary; no request | `tests/console/identity-providers/` | ⬜ |
-| C-IDP-03 | C | Each format rule of each form | Field error per rule; no request | `tests/console/identity-providers/` | ⬜ |
-| C-IDP-04 | D | min-1, min, max, max+1, unicode, whitespace-only for every bounded field | Client and server agree; accepted values saved | `tests/console/identity-providers/` | ⬜ |
-| C-IDP-05 | E | Duplicate of each unique field (name, slug, URI, key) | 409 on the field; case and tenant scope as designed | `tests/console/identity-providers/` | ⬜ |
-| C-IDP-06 | F | Double click every submit and confirm button | Exactly one write | `tests/console/identity-providers/` | ⬜ |
-| C-IDP-07 | G | Stub a 500 on each write; trigger one real 4xx | Message shown; values kept; no success claimed | `tests/console/identity-providers/` | ⬜ |
-| C-IDP-08 | H | A role without the area's write permissions (`operator.role([...read])`) | Controls hidden; route refused; 403 from the browser | `tests/console/identity-providers/` | ⬜ |
-| C-IDP-09 | I | `otherTenant` resource ids on every route and write | 404; absent from lists | `tests/console/identity-providers/` | ⬜ |
-| C-IDP-10 | J | Reload and Back on dirty forms and mid-dialog; reload with filters/tabs | Prompt when dirty; nothing written; state kept | `tests/console/identity-providers/` | ⬜ |
-| C-IDP-11 | K | Each flow keyboard-only; axe on every page state and dialog | Completes; focus kept; no violations | `tests/console/identity-providers/` | ⬜ |
-| C-IDP-12 | L | Raw-key scan on every page, dialog, toast and error state | No raw keys | `tests/console/identity-providers/` | ⬜ |
+| C-IDP-01 | A | Happy path | An Auth0 provider with every field, saved as entered; the secret is never returned | [form.spec.ts](../../web/e2e/tests/console/identity-providers/form.spec.ts) | ✅ |
+| C-IDP-02 | A | Happy path | An inactive Google provider needs only its names, no connection details | [form.spec.ts](../../web/e2e/tests/console/identity-providers/form.spec.ts) | ✅ |
+| C-IDP-03 | A | Happy path | A GitHub provider takes its OAuth2 endpoints instead of an issuer, and has no token federation | [form.spec.ts](../../web/e2e/tests/console/identity-providers/form.spec.ts) | ✅ |
+| C-IDP-04 | A | Happy path | A SAML provider with SSO URL, entity id and certificate | [form.spec.ts](../../web/e2e/tests/console/identity-providers/form.spec.ts) | ✅ |
+| C-IDP-05 | B | Required fields empty | Each required field of an active Auth0 provider has its error, the summary counts them, no request | [form.spec.ts](../../web/e2e/tests/console/identity-providers/form.spec.ts) | ✅ |
+| C-IDP-06 | B | Required | An active SAML provider needs SSO URL, entity id and certificate; an active GitHub provider its endpoints | [form.spec.ts](../../web/e2e/tests/console/identity-providers/form.spec.ts) | ✅ |
+| C-IDP-07 | C | The name field keeps what a provider name can be | Capitals are lower-cased, spaces and symbols dropped | [form.spec.ts](../../web/e2e/tests/console/identity-providers/form.spec.ts) | ✅ |
+| C-IDP-08 | C | Invalid formats | Name hyphens, https-only issuer, a Google issuer on another host, bad email domains and scopes; no request | [form.spec.ts](../../web/e2e/tests/console/identity-providers/form.spec.ts) | ✅ |
+| C-IDP-09 | C | Invalid SAML values | An http SSO URL and a certificate that is not PEM are refused on the field, no request | [form.spec.ts](../../web/e2e/tests/console/identity-providers/form.spec.ts) | ✅ |
+| C-IDP-10 | C | Token federation needs an issuer and at least one audience | It is not offered for GitHub | [form.spec.ts](../../web/e2e/tests/console/identity-providers/form.spec.ts) | ✅ |
+| C-IDP-11 | D | Boundaries | Name 2/3/50/51 and display name 1/2/100/101 characters | [form.spec.ts](../../web/e2e/tests/console/identity-providers/form.spec.ts) | ✅ |
+| C-IDP-12 | D | Boundaries saved by the server | 3 and 50 character names, 2 and 100 character display names | [form.spec.ts](../../web/e2e/tests/console/identity-providers/form.spec.ts) | ✅ |
+| C-IDP-13 | D | Boundary lengths | A 100 character multi-byte display name is accepted, as the form accepts it | [form.spec.ts](../../web/e2e/tests/console/identity-providers/form.spec.ts) | ❌ [IAM-040](../planning/backlog/05-iam-pdp-grpc-federation/IAM-040-server-length-limits-count-bytes-not-characters.md) |
+| C-IDP-14 | D | Boundary lengths | The server enforces the same rules (crafted requests) | [form.spec.ts](../../web/e2e/tests/console/identity-providers/form.spec.ts) | ✅ |
+| C-IDP-15 | E | Duplicate name | Refused on the Name field with a 409, nothing created | [form.spec.ts](../../web/e2e/tests/console/identity-providers/form.spec.ts) | ❌ [UIX-261](../planning/backlog/14-frontend/UIX-261-duplicate-provider-name-or-issuer-409-is-a-toast-only.md) |
+| C-IDP-16 | E | The built-in provider's name is taken | The same issuer and client id twice are two providers; a display name is not unique | [form.spec.ts](../../web/e2e/tests/console/identity-providers/form.spec.ts) | ✅ |
+| C-IDP-17 | F | Double submit | One POST, one provider | [form.spec.ts](../../web/e2e/tests/console/identity-providers/form.spec.ts) | ✅ |
+| C-IDP-18 | G, L | Server error | The message is shown, the form keeps its values, the button is usable again | [form.spec.ts](../../web/e2e/tests/console/identity-providers/form.spec.ts) | ✅ |
+| C-IDP-19 | J | Refresh mid-form | The browser asks first, nothing is created | [form.spec.ts](../../web/e2e/tests/console/identity-providers/form.spec.ts) | ✅ |
+| C-IDP-20 | J | Back mid-form | "Discard changes?" keeps or drops the edit; back after create sends no second POST | [form.spec.ts](../../web/e2e/tests/console/identity-providers/form.spec.ts) | ✅ |
+| C-IDP-21 | K | Keyboard only | Tab through name, display name, provider, status and submit an inactive provider with Enter | [form.spec.ts](../../web/e2e/tests/console/identity-providers/form.spec.ts) | ✅ |
+| C-IDP-22 | K | Keyboard only | Choosing a status or a provider with the keys keeps focus on the select | [form.spec.ts](../../web/e2e/tests/console/identity-providers/form.spec.ts) | ❌ [UIX-258](../planning/backlog/14-frontend/UIX-258-status-select-drops-focus-after-a-keyboard-choice-in-flow-and-provider-forms.md) |
+| C-IDP-23 | K, L | Axe scan and raw-key check | The form for every provider kind, with errors | [form.spec.ts](../../web/e2e/tests/console/identity-providers/form.spec.ts) | ✅ |
+| C-IDP-24 | A | Happy path or action | "Allow registration" switched off on the form is saved as off | [form.spec.ts](../../web/e2e/tests/console/identity-providers/form.spec.ts) | ❌ [IDP-042](../planning/backlog/06-idp-users-privacy/IDP-042-create-identity-provider-ignores-allow-registration-false.md) |
+| C-IDP-25 | E | A duplicate issuer is refused on the Issuer field with a 409 | The issuer is unique per tenant | [form.spec.ts](../../web/e2e/tests/console/identity-providers/form.spec.ts) | ❌ [UIX-261](../planning/backlog/14-frontend/UIX-261-duplicate-provider-name-or-issuer-409-is-a-toast-only.md) |
+| C-IDP-26 | D | Boundary lengths | A whitespace-only display name is refused by the form and by the server | [form.spec.ts](../../web/e2e/tests/console/identity-providers/form.spec.ts) | ❌ [IDP-043](../planning/backlog/06-idp-users-privacy/IDP-043-identity-provider-display-name-of-blanks-is-accepted.md) |
+| C-IDP-27 | A | Happy path or action | A SAML provider with an Email Attribute is saved with it | [form.spec.ts](../../web/e2e/tests/console/identity-providers/form.spec.ts) | ❌ [UIX-262](../planning/backlog/14-frontend/UIX-262-saml-email-attribute-field-is-refused-by-the-server.md) |
+| C-IDP-30 | A | Happy path | Change the display name, status, registration policy and scopes | [form.spec.ts](../../web/e2e/tests/console/identity-providers/form.spec.ts) | ✅ |
+| C-IDP-31 | A | A blank client secret keeps the stored one | The provider stays valid and active after an edit | [form.spec.ts](../../web/e2e/tests/console/identity-providers/form.spec.ts) | ✅ |
+| C-IDP-32 | B, D | Required and boundary rules on edit | Empty name, 51 characters, empty issuer, 101-character display name; no PUT | [form.spec.ts](../../web/e2e/tests/console/identity-providers/form.spec.ts) | ✅ |
+| C-IDP-33 | E | Renaming onto another provider's name | 409 on the Name field, the provider unchanged | [form.spec.ts](../../web/e2e/tests/console/identity-providers/form.spec.ts) | ❌ [UIX-261](../planning/backlog/14-frontend/UIX-261-duplicate-provider-name-or-issuer-409-is-a-toast-only.md) |
+| C-IDP-34 | E, F | Saving a provider under its own name is not a duplicate | A double click sends one PUT | [form.spec.ts](../../web/e2e/tests/console/identity-providers/form.spec.ts) | ✅ |
+| C-IDP-35 | G | Server error on update | Shown, the edit stays in the form | [form.spec.ts](../../web/e2e/tests/console/identity-providers/form.spec.ts) | ✅ |
+| C-IDP-36 | L | Translation keys | An unknown provider id shows "Identity provider not found" on the page and on the edit form | [form.spec.ts](../../web/e2e/tests/console/identity-providers/form.spec.ts) | ✅ |
+| C-IDP-37 | J | Back with an unsaved edit asks first | Saving, then reloading shows the saved value | [form.spec.ts](../../web/e2e/tests/console/identity-providers/form.spec.ts) | ✅ |
+| C-IDP-38 | A | The built-in system provider | The form warns, fields are disabled and Update cannot be pressed | [form.spec.ts](../../web/e2e/tests/console/identity-providers/form.spec.ts) | ✅ |
+| C-IDP-39 | K, L | Axe scan and raw-key check | The edit form and the discard dialog | [form.spec.ts](../../web/e2e/tests/console/identity-providers/form.spec.ts) | ✅ |
+| C-IDP-50 | A | Deactivate from the row | The dialog explains the effect; Cancel writes nothing; toast, badge, saved | [status.spec.ts](../../web/e2e/tests/console/identity-providers/status.spec.ts) | ✅ |
+| C-IDP-51 | A, F | Activate from the row | Double click sends one PUT; toast, badge, saved | [status.spec.ts](../../web/e2e/tests/console/identity-providers/status.spec.ts) | ✅ |
+| C-IDP-52 | A | Deactivate and activate from the details header | The badge follows | [status.spec.ts](../../web/e2e/tests/console/identity-providers/status.spec.ts) | ✅ |
+| C-IDP-53 | C | Invalid formats | Activating a provider whose connection is incomplete is refused by the server | [status.spec.ts](../../web/e2e/tests/console/identity-providers/status.spec.ts) | ✅ |
+| C-IDP-54 | A | Happy path or action | The row menu offers only what is valid for the provider (custom active, custom inactive, built-in system) | [status.spec.ts](../../web/e2e/tests/console/identity-providers/status.spec.ts) | ✅ |
+| C-IDP-55 | A | The server refuses what the menu hides | The built-in provider cannot be deactivated, edited into something else or deleted | [status.spec.ts](../../web/e2e/tests/console/identity-providers/status.spec.ts) | ✅ |
+| C-IDP-56 | L | Translation keys | The status is shown as a translated label, not the raw enum | [status.spec.ts](../../web/e2e/tests/console/identity-providers/status.spec.ts) | ✅ |
+| C-IDP-57 | A, F | Delete from the row | The button waits for the exact name; toast, gone from the list and the API | [status.spec.ts](../../web/e2e/tests/console/identity-providers/status.spec.ts) | ✅ |
+| C-IDP-58 | A, E | Delete from the details header lands on the listing | The name is free again | [status.spec.ts](../../web/e2e/tests/console/identity-providers/status.spec.ts) | ✅ |
+| C-IDP-59 | A | Happy path or action | Deleting a provider that clients use removes the connection and keeps the clients | [status.spec.ts](../../web/e2e/tests/console/identity-providers/status.spec.ts) | ✅ |
+| C-IDP-60 | G | Server errors on activate, deactivate and delete | Shown, nothing claims success, the provider is unchanged | [status.spec.ts](../../web/e2e/tests/console/identity-providers/status.spec.ts) | ✅ |
+| C-IDP-61 | G | Server error | A real 4xx on status (provider deleted elsewhere) is shown to the user | [status.spec.ts](../../web/e2e/tests/console/identity-providers/status.spec.ts) | ✅ |
+| C-IDP-62 | J | Reload with a confirm dialog open closes it and writes nothing | Back after deleting sends no second DELETE | [status.spec.ts](../../web/e2e/tests/console/identity-providers/status.spec.ts) | ✅ |
+| C-IDP-63 | K | Keyboard only | Open the row menu, choose Deactivate, Escape closes the dialog and focus stays on the page | [status.spec.ts](../../web/e2e/tests/console/identity-providers/status.spec.ts) | ✅ |
+| C-IDP-64 | K, L | Axe scan and raw-key check | The delete dialog and the header menu | [status.spec.ts](../../web/e2e/tests/console/identity-providers/status.spec.ts) | ✅ |
+| C-IDP-65 | K, L | Axe scan and raw-key check | The Deactivate and Activate dialogs | [status.spec.ts](../../web/e2e/tests/console/identity-providers/status.spec.ts) | ✅ |
+| C-IDP-70 | A | Search finds a provider by name and display name | A miss shows the empty state | [details.spec.ts](../../web/e2e/tests/console/identity-providers/details.spec.ts) | ✅ |
+| C-IDP-71 | J | Reload and Back | The Status, Type and Provider filters narrow the list and survive a reload | [details.spec.ts](../../web/e2e/tests/console/identity-providers/details.spec.ts) | ✅ |
+| C-IDP-72 | L | Translation keys | A row shows the display name, a System badge for the built-in provider, the provider and the status | [details.spec.ts](../../web/e2e/tests/console/identity-providers/details.spec.ts) | ✅ |
+| C-IDP-73 | J | A row opens the details page | Back returns to the same filtered list | [details.spec.ts](../../web/e2e/tests/console/identity-providers/details.spec.ts) | ✅ |
+| C-IDP-74 | K | Keyboard only | Tab reaches search, then New Provider; Enter opens the form | [details.spec.ts](../../web/e2e/tests/console/identity-providers/details.spec.ts) | ✅ |
+| C-IDP-75 | K, L | Axe scan and raw-key check | The listing and its row menu | [details.spec.ts](../../web/e2e/tests/console/identity-providers/details.spec.ts) | ✅ |
+| C-IDP-80 | A | Happy path or action | The header and the Connection tab show the identifiers, the issuer, the callback URL and the connection fields | [details.spec.ts](../../web/e2e/tests/console/identity-providers/details.spec.ts) | ✅ |
+| C-IDP-81 | J | Reload and Back | The Configuration and Connected Clients tabs render and survive a reload with their tab | [details.spec.ts](../../web/e2e/tests/console/identity-providers/details.spec.ts) | ✅ |
+| C-IDP-82 | A | A SAML provider shows its service provider details | Copy XML and Download are offered, a failed load can be retried | [details.spec.ts](../../web/e2e/tests/console/identity-providers/details.spec.ts) | ✅ |
+| C-IDP-83 | L | Translation keys | An unknown provider id shows "Identity Provider not found", no crash, no raw keys | [details.spec.ts](../../web/e2e/tests/console/identity-providers/details.spec.ts) | ✅ |
+| C-IDP-90 | A | Connect a client | The dialog lists clients, Connect is disabled until one is ticked; toast, row, the client holds the connection | [details.spec.ts](../../web/e2e/tests/console/identity-providers/details.spec.ts) | ✅ |
+| C-IDP-91 | A | Select All and Deselect All move every listed client | The count follows | [details.spec.ts](../../web/e2e/tests/console/identity-providers/details.spec.ts) | ✅ |
+| C-IDP-92 | A, F | Disconnect | The dialog explains it; Cancel writes nothing; Disconnect answers with a toast; the client is kept | [details.spec.ts](../../web/e2e/tests/console/identity-providers/details.spec.ts) | ✅ |
+| C-IDP-93 | G | Server errors on connect and disconnect | Shown, nothing claims success, nothing changes | [details.spec.ts](../../web/e2e/tests/console/identity-providers/details.spec.ts) | ✅ |
+| C-IDP-94 | K | Keyboard only | Open the connect dialog with Enter and close it with Escape; focus returns to the button | [details.spec.ts](../../web/e2e/tests/console/identity-providers/details.spec.ts) | ✅ |
+| C-IDP-95 | A, G | Test Connection with a passing probe lists every check as passed | With a failing one, the failed checks and their errors | [details.spec.ts](../../web/e2e/tests/console/identity-providers/details.spec.ts) | ✅ |
+| C-IDP-96 | G | Test Connection against an issuer the server cannot reach shows a failure, not a success | A 500 is shown too | [details.spec.ts](../../web/e2e/tests/console/identity-providers/details.spec.ts) | ✅ |
+| C-IDP-97 | F | Double click Connect | One POST per client | [details.spec.ts](../../web/e2e/tests/console/identity-providers/details.spec.ts) | ❌ [UIX-254](../planning/backlog/14-frontend/UIX-254-resend-assign-roles-and-connect-client-accept-a-second-click.md) |
+| C-IDP-110 | H | An idp:read-only admin sees the list but not New Provider | The create and edit routes are refused | [access.spec.ts](../../web/e2e/tests/console/identity-providers/access.spec.ts) | ✅ |
+| C-IDP-111 | H | Permission denied for a lesser role | An idp:read-only admin is not offered Edit, status, Delete, Connect a client or Disconnect | [access.spec.ts](../../web/e2e/tests/console/identity-providers/access.spec.ts) | ❌ [UIX-256](../planning/backlog/14-frontend/UIX-256-menus-headers-and-tabs-offer-actions-the-role-cannot-perform-flows-providers-branding-invites.md) |
+| C-IDP-112 | H | Permission denied for a lesser role | Writes from an idp:read-only session are refused by the server (403), nothing changes | [access.spec.ts](../../web/e2e/tests/console/identity-providers/access.spec.ts) | ✅ |
+| C-IDP-113 | H | A user with no provider permissions cannot read providers either | The route says so | [access.spec.ts](../../web/e2e/tests/console/identity-providers/access.spec.ts) | ✅ |
+| C-IDP-114 | H | An idp:create admin cannot use Test Connection as a probe without the permission | The route needs idp:create | [access.spec.ts](../../web/e2e/tests/console/identity-providers/access.spec.ts) | ✅ |
+| C-IDP-115 | K | Keyboard only and axe | Axe scan of the read-only listing | [access.spec.ts](../../web/e2e/tests/console/identity-providers/access.spec.ts) | ✅ |
+| C-IDP-120 | I | Another tenant's provider is not found in this console | Details, edit; every request answers 404 and nothing changes | [access.spec.ts](../../web/e2e/tests/console/identity-providers/access.spec.ts) | ✅ |
+| C-IDP-121 | I | Another tenant's client cannot be connected to this tenant's provider | Names and issuers are unique per tenant | [access.spec.ts](../../web/e2e/tests/console/identity-providers/access.spec.ts) | ✅ |
+| C-IDP-125 | E | Name and issuer uniqueness per tenant | A provider cannot be created in another tenant from the root console; the indexes are `(tenant, name)` and `(tenant, issuer)`. C-IDP-121 shows the other tenant has its own `maintainerd` provider. | — | ➖ |
+| C-IDP-126 | A | Social and enterprise sign-in through a provider | The federation round trip needs an upstream IdP and is an identity-app case (I-LGN). | — | ➖ |
 
 ### Console › Registration flows (`C-REG`)
 
-[Inventory](inventory.md#c10) · specs go in `web/e2e/tests/console/registration-flows/` · status: not written yet.
+[Inventory](inventory.md#c10) · specs in [`web/e2e/tests/console/registration-flows/`](../../web/e2e/tests/console/registration-flows/) · 75 cases: 68 ✅, 7 ❌ on 7 tickets (run 2026-12-23, [report](reports/2026-12-23-b/summary.md)).
+
+Scope: Create, edit, activate, deactivate and delete, the Roles tab (assign, remove), the listing and its filters, the details page and the registration link card. Roles on a flow can only be custom roles the author holds, so those cases sign in as a holder of one.
 
 | Case | Taxonomy | Steps | Expected | Spec | Status |
 |---|---|---|---|---|---|
-| C-REG-01 | A | Create, edit, change status and delete with valid values; every action of the inventory section | Saved; UI confirms; API matches; side effects hold | `tests/console/registration-flows/` | ⬜ |
-| C-REG-02 | B | Submit each form with every required field empty | Field errors and summary; no request | `tests/console/registration-flows/` | ⬜ |
-| C-REG-03 | C | Each format rule of each form | Field error per rule; no request | `tests/console/registration-flows/` | ⬜ |
-| C-REG-04 | D | min-1, min, max, max+1, unicode, whitespace-only for every bounded field | Client and server agree; accepted values saved | `tests/console/registration-flows/` | ⬜ |
-| C-REG-05 | E | Duplicate of each unique field (name, slug, URI, key) | 409 on the field; case and tenant scope as designed | `tests/console/registration-flows/` | ⬜ |
-| C-REG-06 | F | Double click every submit and confirm button | Exactly one write | `tests/console/registration-flows/` | ⬜ |
-| C-REG-07 | G | Stub a 500 on each write; trigger one real 4xx | Message shown; values kept; no success claimed | `tests/console/registration-flows/` | ⬜ |
-| C-REG-08 | H | A role without the area's write permissions (`operator.role([...read])`) | Controls hidden; route refused; 403 from the browser | `tests/console/registration-flows/` | ⬜ |
-| C-REG-09 | I | `otherTenant` resource ids on every route and write | 404; absent from lists | `tests/console/registration-flows/` | ⬜ |
-| C-REG-10 | J | Reload and Back on dirty forms and mid-dialog; reload with filters/tabs | Prompt when dirty; nothing written; state kept | `tests/console/registration-flows/` | ⬜ |
-| C-REG-11 | K | Each flow keyboard-only; axe on every page state and dialog | Completes; focus kept; no violations | `tests/console/registration-flows/` | ⬜ |
-| C-REG-12 | L | Raw-key scan on every page, dialog, toast and error state | No raw keys | `tests/console/registration-flows/` | ⬜ |
+| C-REG-01 | A | Happy path | Every field and a role, saved as entered, the details page opens | [form.spec.ts](../../web/e2e/tests/console/registration-flows/form.spec.ts) | ✅ |
+| C-REG-02 | A | Happy path with defaults | Only name and client; Active, no roles, username and password only | [form.spec.ts](../../web/e2e/tests/console/registration-flows/form.spec.ts) | ✅ |
+| C-REG-03 | B | Required fields empty | Name and Client each show their error, the summary counts two, no request | [form.spec.ts](../../web/e2e/tests/console/registration-flows/form.spec.ts) | ✅ |
+| C-REG-04 | C | The name field turns what is typed into a slug | Spaces become hyphens, capitals are lower-cased, other characters drop | [form.spec.ts](../../web/e2e/tests/console/registration-flows/form.spec.ts) | ✅ |
+| C-REG-05 | C | Invalid name patterns | A leading, trailing or doubled separator is refused on the field, no request | [form.spec.ts](../../web/e2e/tests/console/registration-flows/form.spec.ts) | ✅ |
+| C-REG-06 | D | Boundaries | Name 1/2/100/101 characters; description 500/501; whitespace-only name | [form.spec.ts](../../web/e2e/tests/console/registration-flows/form.spec.ts) | ✅ |
+| C-REG-07 | D | Boundaries saved by the server | A 2 and a 100 character name, a 500 character description | [form.spec.ts](../../web/e2e/tests/console/registration-flows/form.spec.ts) | ✅ |
+| C-REG-09 | D | A one character name | The form asks for two, the server accepts one (the limits differ) | [form.spec.ts](../../web/e2e/tests/console/registration-flows/form.spec.ts) | ✅ |
+| C-REG-10 | E | Duplicate name | Refused on the Name field with a 409, nothing created | [form.spec.ts](../../web/e2e/tests/console/registration-flows/form.spec.ts) | ✅ |
+| C-REG-11 | E | The name is unique per tenant | Another flow's name cannot be taken, a system flow's name either | [form.spec.ts](../../web/e2e/tests/console/registration-flows/form.spec.ts) | ✅ |
+| C-REG-12 | F | Double submit | One POST, one flow | [form.spec.ts](../../web/e2e/tests/console/registration-flows/form.spec.ts) | ✅ |
+| C-REG-13 | G, L | Server error | The message is shown, the form keeps its values, the button is usable again | [form.spec.ts](../../web/e2e/tests/console/registration-flows/form.spec.ts) | ✅ |
+| C-REG-14 | G | Server error | A role the server refuses (a system role) is shown to the user, the form keeps its values | [form.spec.ts](../../web/e2e/tests/console/registration-flows/form.spec.ts) | ❌ [UIX-257](../planning/backlog/14-frontend/UIX-257-registration-flow-form-offers-system-roles-the-server-refuses.md) |
+| C-REG-15 | G | Server error | A real 4xx (system role chosen, if it is offered) is shown on the form and nothing is created | [form.spec.ts](../../web/e2e/tests/console/registration-flows/form.spec.ts) | ✅ |
+| C-REG-16 | J | Refresh mid-form | The browser asks first, nothing is created | [form.spec.ts](../../web/e2e/tests/console/registration-flows/form.spec.ts) | ✅ |
+| C-REG-17 | J | Back mid-form | "Discard changes?" keeps or drops the edit; back after create sends no second POST | [form.spec.ts](../../web/e2e/tests/console/registration-flows/form.spec.ts) | ✅ |
+| C-REG-18 | K | Keyboard only | Name, status, description, switch and checkboxes reachable in order; Enter on Create submits | [form.spec.ts](../../web/e2e/tests/console/registration-flows/form.spec.ts) | ✅ |
+| C-REG-19 | K | Keyboard only | The status select opens and closes with the keys and keeps focus | [form.spec.ts](../../web/e2e/tests/console/registration-flows/form.spec.ts) | ❌ [UIX-258](../planning/backlog/14-frontend/UIX-258-status-select-drops-focus-after-a-keyboard-choice-in-flow-and-provider-forms.md) |
+| C-REG-20 | K, L | Axe scan and raw-key check | The empty form, with errors, with the client list open | [form.spec.ts](../../web/e2e/tests/console/registration-flows/form.spec.ts) | ✅ |
+| C-REG-21 | A | Happy path or action | The picked client stays visible in the Client select, also when the unfiltered list does not contain it | [form.spec.ts](../../web/e2e/tests/console/registration-flows/form.spec.ts) | ✅ |
+| C-REG-22 | D | Boundary lengths | A description of 500 multi-byte characters is accepted, as the form accepts it | [form.spec.ts](../../web/e2e/tests/console/registration-flows/form.spec.ts) | ❌ [IAM-040](../planning/backlog/05-iam-pdp-grpc-federation/IAM-040-server-length-limits-count-bytes-not-characters.md) |
+| C-REG-23 | D | The server enforces the same rules (crafted requests) | Name, description, status, client, fields, roles | [form.spec.ts](../../web/e2e/tests/console/registration-flows/form.spec.ts) | ✅ |
+| C-REG-30 | A | Happy path | Change the description, status, verification and required fields, saved | [form.spec.ts](../../web/e2e/tests/console/registration-flows/form.spec.ts) | ✅ |
+| C-REG-31 | A | Saving without changes keeps the stored behaviour | Verification, required fields and roles are not wiped | [form.spec.ts](../../web/e2e/tests/console/registration-flows/form.spec.ts) | ✅ |
+| C-REG-32 | A | Rename | The new name is saved and the rename warning is shown first | [form.spec.ts](../../web/e2e/tests/console/registration-flows/form.spec.ts) | ✅ |
+| C-REG-33 | B, D | Required and boundary rules on edit | Empty name, 101 characters, 501-character description; no PUT | [form.spec.ts](../../web/e2e/tests/console/registration-flows/form.spec.ts) | ✅ |
+| C-REG-34 | E | Renaming onto another flow's name | 409 on the Name field, the flow unchanged | [form.spec.ts](../../web/e2e/tests/console/registration-flows/form.spec.ts) | ✅ |
+| C-REG-35 | E | Duplicates and uniqueness | Saving a flow under its own name is not a duplicate | [form.spec.ts](../../web/e2e/tests/console/registration-flows/form.spec.ts) | ✅ |
+| C-REG-36 | F | Double click Update Registration Flow | One PUT | [form.spec.ts](../../web/e2e/tests/console/registration-flows/form.spec.ts) | ✅ |
+| C-REG-37 | G | Server error on update | Shown, the edit stays in the form | [form.spec.ts](../../web/e2e/tests/console/registration-flows/form.spec.ts) | ✅ |
+| C-REG-38 | L | Translation keys | An unknown flow id shows "Registration flow not found" on the page and on the edit form | [form.spec.ts](../../web/e2e/tests/console/registration-flows/form.spec.ts) | ✅ |
+| C-REG-39 | J | Back with an unsaved edit asks first | Saving, then reloading shows the saved value | [form.spec.ts](../../web/e2e/tests/console/registration-flows/form.spec.ts) | ✅ |
+| C-REG-40 | A | A system flow | The name is fixed, the form warns and Update is disabled | [form.spec.ts](../../web/e2e/tests/console/registration-flows/form.spec.ts) | ✅ |
+| C-REG-41 | K | Keyboard only | Tab to Description, replace, Enter on Update | [form.spec.ts](../../web/e2e/tests/console/registration-flows/form.spec.ts) | ✅ |
+| C-REG-42 | K, L | Axe scan and raw-key check | The edit form and the discard dialog | [form.spec.ts](../../web/e2e/tests/console/registration-flows/form.spec.ts) | ✅ |
+| C-REG-50 | A | Deactivate from the row | Confirm dialog, toast, badge, saved; an inactive flow cannot be named by an invitation | [status.spec.ts](../../web/e2e/tests/console/registration-flows/status.spec.ts) | ✅ |
+| C-REG-51 | A, F | Activate from the row | Toast, badge, saved | [status.spec.ts](../../web/e2e/tests/console/registration-flows/status.spec.ts) | ✅ |
+| C-REG-52 | A | Deactivate and activate from the details header | The badge follows | [status.spec.ts](../../web/e2e/tests/console/registration-flows/status.spec.ts) | ✅ |
+| C-REG-53 | A | Happy path or action | The row menu offers only what is valid for the flow (custom active, custom inactive, system) | [status.spec.ts](../../web/e2e/tests/console/registration-flows/status.spec.ts) | ✅ |
+| C-REG-54 | A | The server refuses what the menu hides | A system flow cannot be deactivated, changed or deleted | [status.spec.ts](../../web/e2e/tests/console/registration-flows/status.spec.ts) | ✅ |
+| C-REG-55 | L | Translation keys | The status is shown as a translated label, not the raw enum | [status.spec.ts](../../web/e2e/tests/console/registration-flows/status.spec.ts) | ✅ |
+| C-REG-56 | A, F | Delete from the row | The button waits for the exact name; toast, gone from the list and the API | [status.spec.ts](../../web/e2e/tests/console/registration-flows/status.spec.ts) | ✅ |
+| C-REG-57 | A | Happy path or action | Delete from the details header lands on the listing | [status.spec.ts](../../web/e2e/tests/console/registration-flows/status.spec.ts) | ✅ |
+| C-REG-58 | E | Duplicates and uniqueness | A deleted flow's name is free again | [status.spec.ts](../../web/e2e/tests/console/registration-flows/status.spec.ts) | ✅ |
+| C-REG-59 | G | Server errors on activate, deactivate and delete | Shown, nothing claims success, the flow is unchanged | [status.spec.ts](../../web/e2e/tests/console/registration-flows/status.spec.ts) | ✅ |
+| C-REG-60 | G | Server error | A real 4xx on status (flow deleted elsewhere) is shown to the user | [status.spec.ts](../../web/e2e/tests/console/registration-flows/status.spec.ts) | ✅ |
+| C-REG-61 | J | Reload with a confirm dialog open closes it and writes nothing | Back after deleting sends no second DELETE | [status.spec.ts](../../web/e2e/tests/console/registration-flows/status.spec.ts) | ✅ |
+| C-REG-62 | K | Keyboard only | Open the row menu, choose Deactivate, Escape closes the dialog and focus stays on the page | [status.spec.ts](../../web/e2e/tests/console/registration-flows/status.spec.ts) | ✅ |
+| C-REG-63 | K, L | Axe scan and raw-key check | The delete dialog and the header menu | [status.spec.ts](../../web/e2e/tests/console/registration-flows/status.spec.ts) | ✅ |
+| C-REG-65 | K, L | Axe scan and raw-key check | The Deactivate and Activate dialogs | [status.spec.ts](../../web/e2e/tests/console/registration-flows/status.spec.ts) | ✅ |
+| C-REG-70 | A | Assign a role | The dialog lists custom roles only, the toast, the row, the API | [roles.spec.ts](../../web/e2e/tests/console/registration-flows/roles.spec.ts) | ✅ |
+| C-REG-71 | B | Nothing selected | Assign Roles is disabled, so no request can be sent | [roles.spec.ts](../../web/e2e/tests/console/registration-flows/roles.spec.ts) | ✅ |
+| C-REG-72 | A | Select All selects the roles that are listed, and only those | Deselect All clears them | [roles.spec.ts](../../web/e2e/tests/console/registration-flows/roles.spec.ts) | ❌ [UIX-259](../planning/backlog/14-frontend/UIX-259-assign-roles-select-all-picks-roles-the-list-hides.md) |
+| C-REG-73 | A | Remove a role | The dialog names it, Cancel writes nothing, Remove answers with a toast and the API | [roles.spec.ts](../../web/e2e/tests/console/registration-flows/roles.spec.ts) | ✅ |
+| C-REG-74 | G | Server error on assign and on remove | Shown, nothing claims success, nothing changes | [roles.spec.ts](../../web/e2e/tests/console/registration-flows/roles.spec.ts) | ✅ |
+| C-REG-75 | C | The server holds the rules the dialog states | System roles, a 51-role payload, an unknown role and a duplicate are refused | [roles.spec.ts](../../web/e2e/tests/console/registration-flows/roles.spec.ts) | ✅ |
+| C-REG-76 | K, L | Axe scan and raw-key check | The Roles tab with a role and the row menu | [roles.spec.ts](../../web/e2e/tests/console/registration-flows/roles.spec.ts) | ❌ [UIX-260](../planning/backlog/14-frontend/UIX-260-flow-role-rows-and-branding-cards-nest-a-button-inside-a-button.md) |
+| C-REG-77 | F | Double click Assign Roles | One POST | [roles.spec.ts](../../web/e2e/tests/console/registration-flows/roles.spec.ts) | ❌ [UIX-254](../planning/backlog/14-frontend/UIX-254-resend-assign-roles-and-connect-client-accept-a-second-click.md) |
+| C-REG-90 | A | Search finds a flow by name and by description | A miss shows the empty state | [listing.spec.ts](../../web/e2e/tests/console/registration-flows/listing.spec.ts) | ✅ |
+| C-REG-91 | J | Reload and Back | The Status and Type filters narrow the list and survive a reload | [listing.spec.ts](../../web/e2e/tests/console/registration-flows/listing.spec.ts) | ✅ |
+| C-REG-92 | L | Translation keys | A row shows the name, a System badge for the system flow, the description and a copy button | [listing.spec.ts](../../web/e2e/tests/console/registration-flows/listing.spec.ts) | ✅ |
+| C-REG-93 | J | A row opens the details page | Back returns to the same filtered list | [listing.spec.ts](../../web/e2e/tests/console/registration-flows/listing.spec.ts) | ✅ |
+| C-REG-94 | K | Keyboard only | Tab reaches search, then New Registration Flow; Enter opens the form | [listing.spec.ts](../../web/e2e/tests/console/registration-flows/listing.spec.ts) | ✅ |
+| C-REG-95 | K, L | Axe scan and raw-key check | The listing and its row menu | [listing.spec.ts](../../web/e2e/tests/console/registration-flows/listing.spec.ts) | ✅ |
+| C-REG-100 | A | Happy path or action | The header and the Overview tab show the client, status, behaviour and the registration link | [listing.spec.ts](../../web/e2e/tests/console/registration-flows/listing.spec.ts) | ✅ |
+| C-REG-102 | A | Happy path or action | A system flow has no registration link and says why | [listing.spec.ts](../../web/e2e/tests/console/registration-flows/listing.spec.ts) | ✅ |
+| C-REG-103 | J | Reload and Back | The Roles tab and the active tab survive a reload | [listing.spec.ts](../../web/e2e/tests/console/registration-flows/listing.spec.ts) | ✅ |
+| C-REG-110 | H | A registration-flow:read-only admin sees the list but not New Registration Flow | The create and edit routes are refused | [access.spec.ts](../../web/e2e/tests/console/registration-flows/access.spec.ts) | ✅ |
+| C-REG-111 | H | Permission denied for a lesser role | A registration-flow:read-only admin is not offered Edit, status, Delete, Assign Role or Remove Role | [access.spec.ts](../../web/e2e/tests/console/registration-flows/access.spec.ts) | ❌ [UIX-256](../planning/backlog/14-frontend/UIX-256-menus-headers-and-tabs-offer-actions-the-role-cannot-perform-flows-providers-branding-invites.md) |
+| C-REG-112 | H | Permission denied for a lesser role | Writes from a registration-flow:read-only session are refused by the server (403), nothing changes | [access.spec.ts](../../web/e2e/tests/console/registration-flows/access.spec.ts) | ✅ |
+| C-REG-113 | H | A user with no flow permissions cannot read flows either | The route says so | [access.spec.ts](../../web/e2e/tests/console/registration-flows/access.spec.ts) | ✅ |
+| C-REG-114 | H | Permission denied for a lesser role | A lesser admin cannot grant a flow a role they lack, or raise their own access through a flow | [access.spec.ts](../../web/e2e/tests/console/registration-flows/access.spec.ts) | ✅ |
+| C-REG-115 | K | Keyboard only and axe | Axe scan of the read-only listing | [access.spec.ts](../../web/e2e/tests/console/registration-flows/access.spec.ts) | ✅ |
+| C-REG-120 | I | Another tenant's flow is not found in this console | Details, edit; every request answers 404 and nothing changes | [access.spec.ts](../../web/e2e/tests/console/registration-flows/access.spec.ts) | ✅ |
+| C-REG-121 | I | Cross-tenant isolation | A flow cannot be built on another tenant's client, or given another tenant's role | [access.spec.ts](../../web/e2e/tests/console/registration-flows/access.spec.ts) | ✅ |
+| C-REG-125 | E | Name uniqueness per tenant | A flow cannot be created in another tenant from the root console; the unique index is `(tenant, name)` and C-REG-11 shows the system flow's name is taken here while the other tenant has its own. | — | ➖ |
+| C-REG-126 | A | Sign up through a flow's registration link | Self-registration is off in the root tenant (tenant setting Security › Registration, shared by every spec): the link opens the sign-in page. Not changed from a QA lane. | — | ➖ |
 
 ### Console › Invites (`C-INV`)
 
-[Inventory](inventory.md#c11) · specs go in `web/e2e/tests/console/invites/` · status: not written yet.
+[Inventory](inventory.md#c11) · specs in [`web/e2e/tests/console/invites/`](../../web/e2e/tests/console/invites/) · 50 cases: 41 ✅, 9 ❌ on 8 tickets (run 2026-12-23, [report](reports/2026-12-23-b/summary.md)).
+
+Scope: The Invite User form, resend, revoke, the listing and details, and the invitation as the invitee lives it (the mailed link, the identity app's accept page). Mail is read from the stack's test SMTP sink (`web/e2e/lib/qa/mail.ts`).
 
 | Case | Taxonomy | Steps | Expected | Spec | Status |
 |---|---|---|---|---|---|
-| C-INV-01 | A | Create, edit, change status and delete with valid values; every action of the inventory section | Saved; UI confirms; API matches; side effects hold | `tests/console/invites/` | ⬜ |
-| C-INV-02 | B | Submit each form with every required field empty | Field errors and summary; no request | `tests/console/invites/` | ⬜ |
-| C-INV-03 | C | Each format rule of each form | Field error per rule; no request | `tests/console/invites/` | ⬜ |
-| C-INV-04 | D | min-1, min, max, max+1, unicode, whitespace-only for every bounded field | Client and server agree; accepted values saved | `tests/console/invites/` | ⬜ |
-| C-INV-05 | E | Duplicate of each unique field (name, slug, URI, key) | 409 on the field; case and tenant scope as designed | `tests/console/invites/` | ⬜ |
-| C-INV-06 | F | Double click every submit and confirm button | Exactly one write | `tests/console/invites/` | ⬜ |
-| C-INV-07 | G | Stub a 500 on each write; trigger one real 4xx | Message shown; values kept; no success claimed | `tests/console/invites/` | ⬜ |
-| C-INV-08 | H | A role without the area's write permissions (`operator.role([...read])`) | Controls hidden; route refused; 403 from the browser | `tests/console/invites/` | ⬜ |
-| C-INV-09 | I | `otherTenant` resource ids on every route and write | 404; absent from lists | `tests/console/invites/` | ⬜ |
-| C-INV-10 | J | Reload and Back on dirty forms and mid-dialog; reload with filters/tabs | Prompt when dirty; nothing written; state kept | `tests/console/invites/` | ⬜ |
-| C-INV-11 | K | Each flow keyboard-only; axe on every page state and dialog | Completes; focus kept; no violations | `tests/console/invites/` | ⬜ |
-| C-INV-12 | L | Raw-key scan on every page, dialog, toast and error state | No raw keys | `tests/console/invites/` | ⬜ |
-| C-INV-13 | A | Invite → accept in the identity app → user exists with the invited roles | As inventory | `tests/console/invites/` | ⬜ |
+| C-INV-01 | A | Happy path | Send an invitation; toast, listed as pending, the mail carries the signed link | [form.spec.ts](../../web/e2e/tests/console/invites/form.spec.ts) | ✅ |
+| C-INV-02 | B | Required | An empty email shows its own error and the summary, sends nothing | [form.spec.ts](../../web/e2e/tests/console/invites/form.spec.ts) | ✅ |
+| C-INV-03 | C | Invalid formats | Each malformed address is refused on the field, nothing is sent | [form.spec.ts](../../web/e2e/tests/console/invites/form.spec.ts) | ✅ |
+| C-INV-04 | D | Boundaries | A 100 character address is sent and saved; 101 is refused; padding is trimmed | [form.spec.ts](../../web/e2e/tests/console/invites/form.spec.ts) | ✅ |
+| C-INV-05 | D | The server enforces the same limits (crafted requests) | Length 2 and 101, no @, blank, a space, a non-ASCII local part | [form.spec.ts](../../web/e2e/tests/console/invites/form.spec.ts) | ✅ |
+| C-INV-06 | F | Double click Send Invite | One POST, one invitation, one mail | [form.spec.ts](../../web/e2e/tests/console/invites/form.spec.ts) | ✅ |
+| C-INV-07 | G, L | Server error | The toast says so, the form keeps the address and can be sent again | [form.spec.ts](../../web/e2e/tests/console/invites/form.spec.ts) | ✅ |
+| C-INV-08 | G | Server error | A real 4xx (101 characters) is shown to the user and nothing claims success | [form.spec.ts](../../web/e2e/tests/console/invites/form.spec.ts) | ✅ |
+| C-INV-09 | G | Server error | A delivery failure is reported and leaves no pending invitation behind | [form.spec.ts](../../web/e2e/tests/console/invites/form.spec.ts) | ❌ [IDP-038](../planning/backlog/06-idp-users-privacy/IDP-038-invite-is-stored-before-the-mail-is-sent-and-left-pending-when-delivery-fails.md) |
+| C-INV-10 | F, G | A failed Send Invite is sent once | The console does not replay a write after a 5xx | [form.spec.ts](../../web/e2e/tests/console/invites/form.spec.ts) | ❌ [UIX-253](../planning/backlog/14-frontend/UIX-253-a-failed-write-is-sent-twice-mutations-retry-on-5xx.md) |
+| C-INV-11 | E | Duplicates and uniqueness | Inviting an address that already has a pending invitation does not create a second live link | [form.spec.ts](../../web/e2e/tests/console/invites/form.spec.ts) | ❌ [IDP-039](../planning/backlog/06-idp-users-privacy/IDP-039-second-invitation-to-the-same-address-creates-another-live-link.md) |
+| C-INV-12 | J | Refresh mid-form | The browser asks first and nothing is sent | [form.spec.ts](../../web/e2e/tests/console/invites/form.spec.ts) | ✅ |
+| C-INV-13 | J | Back mid-form | "Discard changes?" keeps or drops the address; back after sending sends no second invitation | [form.spec.ts](../../web/e2e/tests/console/invites/form.spec.ts) | ✅ |
+| C-INV-14 | K | Keyboard only | Type the address, Tab through the fields and press Enter on Send Invite | [form.spec.ts](../../web/e2e/tests/console/invites/form.spec.ts) | ✅ |
+| C-INV-15 | K | Keyboard only | The registration flow select opens, moves and closes with the keys and keeps focus | [form.spec.ts](../../web/e2e/tests/console/invites/form.spec.ts) | ✅ |
+| C-INV-16 | K, L | Axe scan and raw-key check | The empty form, with the error shown, and the email-not-configured alert | [form.spec.ts](../../web/e2e/tests/console/invites/form.spec.ts) | ✅ |
+| C-INV-17 | K, L | Keyboard only and axe | Without a mail provider the form warns and offers "Configure email delivery" | [form.spec.ts](../../web/e2e/tests/console/invites/form.spec.ts) | ✅ |
+| C-INV-18 | E | Duplicates and uniqueness | An address differing only by case is the same address | [form.spec.ts](../../web/e2e/tests/console/invites/form.spec.ts) | ❌ [IDP-039](../planning/backlog/06-idp-users-privacy/IDP-039-second-invitation-to-the-same-address-creates-another-live-link.md) |
+| C-INV-19 | E | Duplicates and uniqueness | Inviting an address that already belongs to a user of the tenant is refused | [form.spec.ts](../../web/e2e/tests/console/invites/form.spec.ts) | ❌ [IDP-040](../planning/backlog/06-idp-users-privacy/IDP-040-invite-accepts-the-address-of-an-existing-user.md) |
+| C-INV-20 | A | Search finds an invitation by address | A miss shows the empty state | [actions.spec.ts](../../web/e2e/tests/console/invites/actions.spec.ts) | ✅ |
+| C-INV-21 | J | Reload and Back | The status filter narrows the list and survives a reload | [actions.spec.ts](../../web/e2e/tests/console/invites/actions.spec.ts) | ✅ |
+| C-INV-22 | L | Translation keys | The empty list says "No invitations yet" | [actions.spec.ts](../../web/e2e/tests/console/invites/actions.spec.ts) | ✅ |
+| C-INV-23 | L | Translation keys | Every status is a translated label and only a pending invitation offers Resend and Revoke | [actions.spec.ts](../../web/e2e/tests/console/invites/actions.spec.ts) | ✅ |
+| C-INV-24 | J | A row opens the details page | Back returns to the same filtered list | [actions.spec.ts](../../web/e2e/tests/console/invites/actions.spec.ts) | ✅ |
+| C-INV-25 | K | Keyboard only | Tab reaches search, then Invite User; Enter opens /invites/create | [actions.spec.ts](../../web/e2e/tests/console/invites/actions.spec.ts) | ✅ |
+| C-INV-30 | A | Happy path or action | A pending invitation shows its address, status, flow, dates and the Resend action | [actions.spec.ts](../../web/e2e/tests/console/invites/actions.spec.ts) | ✅ |
+| C-INV-31 | L | Translation keys | An unknown invitation id shows "Invitation not found", no crash, no raw keys | [actions.spec.ts](../../web/e2e/tests/console/invites/actions.spec.ts) | ✅ |
+| C-INV-32 | A | Happy path or action | A revoked invitation has no actions on its details page | [actions.spec.ts](../../web/e2e/tests/console/invites/actions.spec.ts) | ✅ |
+| C-INV-40 | A | Resend from the row | No confirm, the toast, a second mail with a fresh link | [actions.spec.ts](../../web/e2e/tests/console/invites/actions.spec.ts) | ✅ |
+| C-INV-41 | F | Resend from the details header | A double click sends one POST and one mail | [actions.spec.ts](../../web/e2e/tests/console/invites/actions.spec.ts) | ❌ [UIX-254](../planning/backlog/14-frontend/UIX-254-resend-assign-roles-and-connect-client-accept-a-second-click.md) |
+| C-INV-42 | A | Revoke from the row | The dialog names the address; Cancel writes nothing; Revoke answers with a toast, the badge and the API | [actions.spec.ts](../../web/e2e/tests/console/invites/actions.spec.ts) | ✅ |
+| C-INV-43 | F | Revoke from the details header | A double click on Revoke sends one DELETE | [actions.spec.ts](../../web/e2e/tests/console/invites/actions.spec.ts) | ✅ |
+| C-INV-44 | G | A revoked invitation cannot be revoked or resent again | The API answers a 4xx | [actions.spec.ts](../../web/e2e/tests/console/invites/actions.spec.ts) | ✅ |
+| C-INV-45 | G | Server error on resend and on revoke | Shown, nothing claims success, the invitation stays pending | [actions.spec.ts](../../web/e2e/tests/console/invites/actions.spec.ts) | ✅ |
+| C-INV-46 | G | Server error | A real 4xx on resend (already revoked elsewhere) is shown to the user | [actions.spec.ts](../../web/e2e/tests/console/invites/actions.spec.ts) | ✅ |
+| C-INV-47 | J | Reload with the revoke dialog open closes it and writes nothing | Back after revoking sends no second DELETE | [actions.spec.ts](../../web/e2e/tests/console/invites/actions.spec.ts) | ✅ |
+| C-INV-48 | K, L | Keyboard only | Open the row menu, choose Revoke, scan the dialog, Escape cancels and writes nothing | [actions.spec.ts](../../web/e2e/tests/console/invites/actions.spec.ts) | ✅ |
+| C-INV-49 | K, L | Axe scan and raw-key check | The listing, the row menu and the details menu | [actions.spec.ts](../../web/e2e/tests/console/invites/actions.spec.ts) | ✅ |
+| C-INV-50 | K | Keyboard only | After Escape on the revoke dialog focus stays on the page, not on the body | [actions.spec.ts](../../web/e2e/tests/console/invites/actions.spec.ts) | ✅ |
+| C-INV-60 | A | Accept in the identity app | The invitee sets a password and is sent to the flow's callback | [accept.spec.ts](../../web/e2e/tests/console/invites/accept.spec.ts) | ❌ [UIX-255](../planning/backlog/14-frontend/UIX-255-invitation-accept-page-registers-the-email-as-the-username.md) |
+| C-INV-61 | A | A revoked invitation's link stops working | A resent invitation's old link too | [accept.spec.ts](../../web/e2e/tests/console/invites/accept.spec.ts) | ✅ |
+| C-INV-62 | A | The registration flow select lists only active flows and its client's redirect URIs | A callback of another client is refused | [accept.spec.ts](../../web/e2e/tests/console/invites/accept.spec.ts) | ✅ |
+| C-INV-63 | A | A flow invitation is sent from the form | The flow and the chosen callback are saved with it | [accept.spec.ts](../../web/e2e/tests/console/invites/accept.spec.ts) | ✅ |
+| C-INV-64 | A | An accepted invitation | The user exists, verified, with the invited roles; the console shows it accepted; the link is spent | [accept.spec.ts](../../web/e2e/tests/console/invites/accept.spec.ts) | ✅ |
+| C-INV-65 | A | Happy path or action | The details page of a flow invitation names the flow, as the listing does | [accept.spec.ts](../../web/e2e/tests/console/invites/accept.spec.ts) | ❌ [IDP-041](../planning/backlog/06-idp-users-privacy/IDP-041-invite-details-omit-the-registration-flow.md) |
+| C-INV-80 | H | An admin without user:invite is refused /invites, /invites/create and an invitation's page | The server answers 403 to every request | [access.spec.ts](../../web/e2e/tests/console/invites/access.spec.ts) | ✅ |
+| C-INV-81 | H | Permission denied for a lesser role | The Invitations tab is not offered to an admin without user:invite | [access.spec.ts](../../web/e2e/tests/console/invites/access.spec.ts) | ❌ [UIX-256](../planning/backlog/14-frontend/UIX-256-menus-headers-and-tabs-offer-actions-the-role-cannot-perform-flows-providers-branding-invites.md) |
+| C-INV-82 | H | An inviter cannot hand out roles they do not hold | A flow with a role the inviter lacks is refused | [access.spec.ts](../../web/e2e/tests/console/invites/access.spec.ts) | ✅ |
+| C-INV-90 | I | Another tenant's invitation is not found in this console | Details, list, search; every request answers 404 and nothing changes | [access.spec.ts](../../web/e2e/tests/console/invites/access.spec.ts) | ✅ |
+| C-INV-91 | I | Cross-tenant isolation | An invitation cannot name another tenant's registration flow | [access.spec.ts](../../web/e2e/tests/console/invites/access.spec.ts) | ✅ |
+| C-INV-95 | E | Uniqueness per tenant | Nothing about an invitation is unique per tenant: the same address may be invited in two tenants, and the root console cannot create an invitation in another one (C-INV-90 covers the isolation). | — | ➖ |
+| C-INV-96 | D | Unicode and whitespace-only addresses | The address is the only text field: a blank is C-INV-02, a space or a non-ASCII local part is C-INV-03 and, crafted, C-INV-05; length is C-INV-04. There is no multi-byte free text to count. | — | ➖ |
 
 ### Console › Branding (`C-BRD`)
 
-[Inventory](inventory.md#c12) · specs go in `web/e2e/tests/console/branding/` · status: not written yet.
+[Inventory](inventory.md#c12) · specs in [`web/e2e/tests/console/branding/`](../../web/e2e/tests/console/branding/) · 62 cases: 55 ✅, 7 ❌ on 4 tickets (run 2026-12-23, [report](reports/2026-12-23-b/summary.md)).
+
+Scope: The Themes grid, the template form (create, edit, logo upload), the details page, activate, restore defaults and delete, and the hosted login showing the active theme. Activation and restore run in turn (one active theme per tenant). Email and SMS templates belong to C-TPL.
 
 | Case | Taxonomy | Steps | Expected | Spec | Status |
 |---|---|---|---|---|---|
-| C-BRD-01 | A | Create, edit, change status and delete with valid values; every action of the inventory section | Saved; UI confirms; API matches; side effects hold | `tests/console/branding/` | ⬜ |
-| C-BRD-02 | B | Submit each form with every required field empty | Field errors and summary; no request | `tests/console/branding/` | ⬜ |
-| C-BRD-03 | C | Each format rule of each form | Field error per rule; no request | `tests/console/branding/` | ⬜ |
-| C-BRD-04 | D | min-1, min, max, max+1, unicode, whitespace-only for every bounded field | Client and server agree; accepted values saved | `tests/console/branding/` | ⬜ |
-| C-BRD-05 | E | Duplicate of each unique field (name, slug, URI, key) | 409 on the field; case and tenant scope as designed | `tests/console/branding/` | ⬜ |
-| C-BRD-06 | F | Double click every submit and confirm button | Exactly one write | `tests/console/branding/` | ⬜ |
-| C-BRD-07 | G | Stub a 500 on each write; trigger one real 4xx | Message shown; values kept; no success claimed | `tests/console/branding/` | ⬜ |
-| C-BRD-08 | H | A role without the area's write permissions (`operator.role([...read])`) | Controls hidden; route refused; 403 from the browser | `tests/console/branding/` | ⬜ |
-| C-BRD-09 | I | `otherTenant` resource ids on every route and write | 404; absent from lists | `tests/console/branding/` | ⬜ |
-| C-BRD-10 | J | Reload and Back on dirty forms and mid-dialog; reload with filters/tabs | Prompt when dirty; nothing written; state kept | `tests/console/branding/` | ⬜ |
-| C-BRD-11 | K | Each flow keyboard-only; axe on every page state and dialog | Completes; focus kept; no violations | `tests/console/branding/` | ⬜ |
-| C-BRD-12 | L | Raw-key scan on every page, dialog, toast and error state | No raw keys | `tests/console/branding/` | ⬜ |
-| C-BRD-13 | A | Apply a theme; the hosted login shows it | Identity app renders the theme | `tests/console/branding/` | ⬜ |
+| C-BRD-01 | A | Happy path | Every text field, saved as entered; the template starts inactive | [form.spec.ts](../../web/e2e/tests/console/branding/form.spec.ts) | ✅ |
+| C-BRD-02 | A | Happy path with defaults | Only a name; the console label defaults, nothing else is invented | [form.spec.ts](../../web/e2e/tests/console/branding/form.spec.ts) | ✅ |
+| C-BRD-03 | B | Required | An empty name shows its error and the summary, sends nothing | [form.spec.ts](../../web/e2e/tests/console/branding/form.spec.ts) | ✅ |
+| C-BRD-04 | C | Invalid formats | Every URL field refuses a non-http(s) address on the field, no request | [form.spec.ts](../../web/e2e/tests/console/branding/form.spec.ts) | ✅ |
+| C-BRD-05 | C | The logo file | Only PNG, JPEG or WebP up to 256 KB; the upload is saved and served | [form.spec.ts](../../web/e2e/tests/console/branding/form.spec.ts) | ✅ |
+| C-BRD-06 | D | Boundaries | Name 1/2/100/101 characters; company, labels and detail 255/256; URLs 2048/2049 | [form.spec.ts](../../web/e2e/tests/console/branding/form.spec.ts) | ✅ |
+| C-BRD-07 | D | Boundaries saved by the server | A 2 and a 100 character name, 255 character company, a 2048 character URL | [form.spec.ts](../../web/e2e/tests/console/branding/form.spec.ts) | ✅ |
+| C-BRD-08 | D | Boundary lengths | 255 multi-byte characters in the company name are accepted, as the form accepts them | [form.spec.ts](../../web/e2e/tests/console/branding/form.spec.ts) | ❌ [IAM-040](../planning/backlog/05-iam-pdp-grpc-federation/IAM-040-server-length-limits-count-bytes-not-characters.md) |
+| C-BRD-09 | D | The server enforces the same limits (crafted requests) | Lengths, URL schemes, layout | [form.spec.ts](../../web/e2e/tests/console/branding/form.spec.ts) | ✅ |
+| C-BRD-10 | B | Required fields empty | The server requires a name, as the form does | [form.spec.ts](../../web/e2e/tests/console/branding/form.spec.ts) | ❌ [PLT-042](../planning/backlog/07-platform-infra/PLT-042-branding-template-name-is-neither-required-nor-unique.md) |
+| C-BRD-11 | E | Duplicate name | A second template with the same name is refused on the field, case included | [form.spec.ts](../../web/e2e/tests/console/branding/form.spec.ts) | ❌ [PLT-042](../planning/backlog/07-platform-infra/PLT-042-branding-template-name-is-neither-required-nor-unique.md) |
+| C-BRD-12 | F | Double submit | One POST, one template | [form.spec.ts](../../web/e2e/tests/console/branding/form.spec.ts) | ✅ |
+| C-BRD-13 | G, L | Server error | The message is shown, the form keeps its values, the button is usable again | [form.spec.ts](../../web/e2e/tests/console/branding/form.spec.ts) | ✅ |
+| C-BRD-14 | J | Refresh mid-form | The browser asks first, nothing is created | [form.spec.ts](../../web/e2e/tests/console/branding/form.spec.ts) | ✅ |
+| C-BRD-15 | J | Back mid-form | "Discard changes?" keeps or drops the edit; back after create sends no second POST | [form.spec.ts](../../web/e2e/tests/console/branding/form.spec.ts) | ✅ |
+| C-BRD-16 | K | Keyboard only | Type the name, Tab to Company name, submit with Enter on Create Template | [form.spec.ts](../../web/e2e/tests/console/branding/form.spec.ts) | ✅ |
+| C-BRD-17 | K, L | Axe scan and raw-key check | The empty form, with the error shown, the logo upload mode and a theme section | [form.spec.ts](../../web/e2e/tests/console/branding/form.spec.ts) | ✅ |
+| C-BRD-20 | A | Happy path | Change the name, company and links; the template stays inactive | [form.spec.ts](../../web/e2e/tests/console/branding/form.spec.ts) | ✅ |
+| C-BRD-21 | A | Clearing a field saves it empty | A link can be removed | [form.spec.ts](../../web/e2e/tests/console/branding/form.spec.ts) | ✅ |
+| C-BRD-22 | B, D | Required and boundary rules on edit | Empty name, 101 characters, a bad URL; no PUT | [form.spec.ts](../../web/e2e/tests/console/branding/form.spec.ts) | ✅ |
+| C-BRD-23 | E | Duplicates and uniqueness | Renaming onto another template's name is refused on the field, the template unchanged | [form.spec.ts](../../web/e2e/tests/console/branding/form.spec.ts) | ❌ [PLT-042](../planning/backlog/07-platform-infra/PLT-042-branding-template-name-is-neither-required-nor-unique.md) |
+| C-BRD-24 | E, F | Saving a template under its own name is fine | A double click sends one PUT | [form.spec.ts](../../web/e2e/tests/console/branding/form.spec.ts) | ✅ |
+| C-BRD-25 | G | Server error on update | Shown, the edit stays in the form | [form.spec.ts](../../web/e2e/tests/console/branding/form.spec.ts) | ✅ |
+| C-BRD-26 | L | Translation keys | An unknown template id shows "Branding not found", no crash, no raw keys | [form.spec.ts](../../web/e2e/tests/console/branding/form.spec.ts) | ✅ |
+| C-BRD-27 | J | Back with an unsaved edit asks first | Saving, then reloading shows the saved value | [form.spec.ts](../../web/e2e/tests/console/branding/form.spec.ts) | ✅ |
+| C-BRD-28 | A | A system template | The name is fixed and the form says the template cannot be deleted | [form.spec.ts](../../web/e2e/tests/console/branding/form.spec.ts) | ✅ |
+| C-BRD-29 | K, L | Axe scan and raw-key check | The edit form and the discard dialog | [form.spec.ts](../../web/e2e/tests/console/branding/form.spec.ts) | ✅ |
+| C-BRD-30 | A | Search finds a template by name and by company | A miss shows "No matching templates" | [actions.spec.ts](../../web/e2e/tests/console/branding/actions.spec.ts) | ✅ |
+| C-BRD-31 | L | Translation keys | The empty grid says "No branding templates" | [actions.spec.ts](../../web/e2e/tests/console/branding/actions.spec.ts) | ✅ |
+| C-BRD-32 | L | A card shows the name, the company, the layout and an Active or Inactive badge | System templates are marked | [actions.spec.ts](../../web/e2e/tests/console/branding/actions.spec.ts) | ✅ |
+| C-BRD-33 | A | Happy path or action | The card menu offers only what is valid for the template (custom, system) | [actions.spec.ts](../../web/e2e/tests/console/branding/actions.spec.ts) | ✅ |
+| C-BRD-34 | A | The server refuses what the menu hides | A system template cannot be deleted | [actions.spec.ts](../../web/e2e/tests/console/branding/actions.spec.ts) | ✅ |
+| C-BRD-35 | J | A card opens the details page | Back returns to the same filtered grid | [actions.spec.ts](../../web/e2e/tests/console/branding/actions.spec.ts) | ✅ |
+| C-BRD-36 | K | Keyboard only | Tab reaches the search, then New Template; Enter opens the form | [actions.spec.ts](../../web/e2e/tests/console/branding/actions.spec.ts) | ✅ |
+| C-BRD-37 | K, L | Axe scan and raw-key check | The grid and a card menu | [actions.spec.ts](../../web/e2e/tests/console/branding/actions.spec.ts) | ❌ [UIX-260](../planning/backlog/14-frontend/UIX-260-flow-role-rows-and-branding-cards-nest-a-button-inside-a-button.md) |
+| C-BRD-40 | A | Happy path or action | The header and tabs show the type, status, assets, login template and theme tokens | [actions.spec.ts](../../web/e2e/tests/console/branding/actions.spec.ts) | ✅ |
+| C-BRD-41 | A | Happy path or action | The details of a system template say so and offer Restore, not Delete | [actions.spec.ts](../../web/e2e/tests/console/branding/actions.spec.ts) | ✅ |
+| C-BRD-42 | A, F | Delete from the card | The button waits for the exact name; toast, gone from the grid and the API | [actions.spec.ts](../../web/e2e/tests/console/branding/actions.spec.ts) | ✅ |
+| C-BRD-43 | A | Happy path or action | Delete from the details header lands on the themes grid | [actions.spec.ts](../../web/e2e/tests/console/branding/actions.spec.ts) | ✅ |
+| C-BRD-44 | A | Happy path or action | Deleting a template a client uses returns the client to the tenant's active branding | [actions.spec.ts](../../web/e2e/tests/console/branding/actions.spec.ts) | ✅ |
+| C-BRD-45 | G | Server error on delete | Shown, nothing claims success, the template is kept | [actions.spec.ts](../../web/e2e/tests/console/branding/actions.spec.ts) | ✅ |
+| C-BRD-46 | G | Server error | A real 4xx on delete (template deleted elsewhere) is shown to the user | [actions.spec.ts](../../web/e2e/tests/console/branding/actions.spec.ts) | ✅ |
+| C-BRD-47 | J | Reload with the delete dialog open closes it and writes nothing | Back after deleting sends no second DELETE | [actions.spec.ts](../../web/e2e/tests/console/branding/actions.spec.ts) | ✅ |
+| C-BRD-48 | K, L | Axe scan and raw-key check | The delete dialog and the header menu | [actions.spec.ts](../../web/e2e/tests/console/branding/actions.spec.ts) | ✅ |
+| C-BRD-60 | A, F | Activate from the card | The dialog says what happens; Cancel writes nothing; the toast, the badges and the API follow | [activate.spec.ts](../../web/e2e/tests/console/branding/activate.spec.ts) | ✅ |
+| C-BRD-61 | A | Activate from the details header | The active template offers no second activation | [activate.spec.ts](../../web/e2e/tests/console/branding/activate.spec.ts) | ✅ |
+| C-BRD-62 | A | The hosted login shows the active theme | Its identity label and details appear on the sign-in page; the previous theme returns with it | [activate.spec.ts](../../web/e2e/tests/console/branding/activate.spec.ts) | ✅ |
+| C-BRD-63 | A | Happy path or action | The console shows the active theme's logo label in its top bar | [activate.spec.ts](../../web/e2e/tests/console/branding/activate.spec.ts) | ✅ |
+| C-BRD-64 | A, F | Restore defaults on a system template | The dialog explains it; the edit is undone, the active selection kept | [activate.spec.ts](../../web/e2e/tests/console/branding/activate.spec.ts) | ✅ |
+| C-BRD-65 | A | Restore is for system templates only | The server refuses a custom template | [activate.spec.ts](../../web/e2e/tests/console/branding/activate.spec.ts) | ✅ |
+| C-BRD-66 | G | Server errors on activate and restore | Shown, nothing claims success, nothing changes | [activate.spec.ts](../../web/e2e/tests/console/branding/activate.spec.ts) | ✅ |
+| C-BRD-67 | G | Server error | A real 4xx on activate (template deleted elsewhere) is shown to the user | [activate.spec.ts](../../web/e2e/tests/console/branding/activate.spec.ts) | ✅ |
+| C-BRD-68 | K | Keyboard only | In the card menu the keys reach Set as Active; Enter confirms, Escape cancels and writes nothing | [activate.spec.ts](../../web/e2e/tests/console/branding/activate.spec.ts) | ✅ |
+| C-BRD-69 | K, L | Axe scan and raw-key check | The Set as Active and the Restore Defaults dialogs | [activate.spec.ts](../../web/e2e/tests/console/branding/activate.spec.ts) | ✅ |
+| C-BRD-80 | H | A branding:read-only admin sees the grid but not New Template | The create and edit routes are refused | [access.spec.ts](../../web/e2e/tests/console/branding/access.spec.ts) | ✅ |
+| C-BRD-81 | H | Permission denied for a lesser role | A branding:read-only admin is not offered Edit, Set as Active, Restore or Delete | [access.spec.ts](../../web/e2e/tests/console/branding/access.spec.ts) | ❌ [UIX-256](../planning/backlog/14-frontend/UIX-256-menus-headers-and-tabs-offer-actions-the-role-cannot-perform-flows-providers-branding-invites.md) |
+| C-BRD-82 | H | Permission denied for a lesser role | Writes from a branding:read-only session are refused by the server (403), nothing changes | [access.spec.ts](../../web/e2e/tests/console/branding/access.spec.ts) | ✅ |
+| C-BRD-83 | H | Activating is its own permission | Branding:update cannot activate, branding:activate can; neither can delete | [access.spec.ts](../../web/e2e/tests/console/branding/access.spec.ts) | ✅ |
+| C-BRD-84 | H | A user with no branding permissions cannot read templates either | The route says so | [access.spec.ts](../../web/e2e/tests/console/branding/access.spec.ts) | ✅ |
+| C-BRD-85 | K | Keyboard only and axe | Axe scan of the read-only grid | [access.spec.ts](../../web/e2e/tests/console/branding/access.spec.ts) | ❌ [UIX-260](../planning/backlog/14-frontend/UIX-260-flow-role-rows-and-branding-cards-nest-a-button-inside-a-button.md) |
+| C-BRD-90 | I | Another tenant's template is not found in this console and is absent from the list | Every request answers 404 and nothing changes | [access.spec.ts](../../web/e2e/tests/console/branding/access.spec.ts) | ✅ |
+| C-BRD-91 | I | The other tenant has its own system templates with the same names | This tenant's are untouched by its activations | [access.spec.ts](../../web/e2e/tests/console/branding/access.spec.ts) | ✅ |
+| C-BRD-95 | E | Name uniqueness per tenant | Template names are not unique at all today (C-BRD-11, PLT-042), so there is no tenant scope to assert. | — | ➖ |
+| C-BRD-96 | A | Pixel-level rendering of each login template and theme token | The editor's previews and the identity layouts are visual; the suite asserts what is saved and what the hosted login shows (C-BRD-62). | — | ➖ |
 
 ### Console › Email and SMS templates (`C-TPL`)
 

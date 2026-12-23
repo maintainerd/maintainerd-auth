@@ -1,0 +1,2493 @@
+{
+  "generatedAt": "2026-12-23T07:56:50.799Z",
+  "status": "passed",
+  "totals": {
+    "cases": 266,
+    "pass": 233,
+    "known-bug": 33
+  },
+  "areas": {
+    "console/branding": {
+      "cases": 62,
+      "pass": 55,
+      "known-bug": 7
+    },
+    "console/identity-providers": {
+      "cases": 79,
+      "pass": 69,
+      "known-bug": 10
+    },
+    "console/invites": {
+      "cases": 50,
+      "pass": 41,
+      "known-bug": 9
+    },
+    "console/registration-flows": {
+      "cases": 75,
+      "pass": 68,
+      "known-bug": 7
+    }
+  },
+  "cases": [
+    {
+      "area": "console/branding",
+      "id": "C-BRD-01",
+      "title": "create branding template › C-BRD-01 happy path: every text field, saved as entered; the template starts inactive",
+      "file": "console/branding/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5736,
+      "tickets": []
+    },
+    {
+      "area": "console/branding",
+      "id": "C-BRD-02",
+      "title": "create branding template › C-BRD-02 happy path with defaults: only a name; the console label defaults, nothing else is invented",
+      "file": "console/branding/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6064,
+      "tickets": []
+    },
+    {
+      "area": "console/branding",
+      "id": "C-BRD-03",
+      "title": "create branding template › C-BRD-03 required: an empty name shows its error and the summary, sends nothing",
+      "file": "console/branding/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6061,
+      "tickets": []
+    },
+    {
+      "area": "console/branding",
+      "id": "C-BRD-04",
+      "title": "create branding template › C-BRD-04 invalid formats: every URL field refuses a non-http(s) address on the field, no request",
+      "file": "console/branding/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6394,
+      "tickets": []
+    },
+    {
+      "area": "console/branding",
+      "id": "C-BRD-05",
+      "title": "create branding template › C-BRD-05 the logo file: only PNG, JPEG or WebP up to 256 KB; the upload is saved and served",
+      "file": "console/branding/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6486,
+      "tickets": []
+    },
+    {
+      "area": "console/branding",
+      "id": "C-BRD-06",
+      "title": "create branding template › C-BRD-06 boundaries: name 1/2/100/101 characters; company, labels and detail 255/256; URLs 2048/2049",
+      "file": "console/branding/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7032,
+      "tickets": []
+    },
+    {
+      "area": "console/branding",
+      "id": "C-BRD-07",
+      "title": "create branding template › C-BRD-07 boundaries saved by the server: a 2 and a 100 character name, 255 character company, a 2048 character URL",
+      "file": "console/branding/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6024,
+      "tickets": []
+    },
+    {
+      "area": "console/branding",
+      "id": "C-BRD-08",
+      "title": "create branding template › C-BRD-08 255 multi-byte characters in the company name are accepted, as the form accepts them",
+      "file": "console/branding/form.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 10073,
+      "tickets": [
+        "IAM-040: server length limits count bytes: 255 Cyrillic characters pass the form and are refused with a 400"
+      ]
+    },
+    {
+      "area": "console/branding",
+      "id": "C-BRD-09",
+      "title": "create branding template › C-BRD-09 the server enforces the same limits (crafted requests): lengths, URL schemes, layout",
+      "file": "console/branding/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5158,
+      "tickets": []
+    },
+    {
+      "area": "console/branding",
+      "id": "C-BRD-10",
+      "title": "create branding template › C-BRD-10 the server requires a name, as the form does",
+      "file": "console/branding/form.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 5066,
+      "tickets": [
+        "PLT-042: POST /branding accepts a template without a name (and the form requires one); duplicate names are accepted too"
+      ]
+    },
+    {
+      "area": "console/branding",
+      "id": "C-BRD-11",
+      "title": "create branding template › C-BRD-11 duplicate name: a second template with the same name is refused on the field, case included",
+      "file": "console/branding/form.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 6371,
+      "tickets": [
+        "PLT-042: POST /branding accepts a template without a name (and the form requires one); duplicate names are accepted too"
+      ]
+    },
+    {
+      "area": "console/branding",
+      "id": "C-BRD-12",
+      "title": "create branding template › C-BRD-12 double submit: one POST, one template",
+      "file": "console/branding/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6018,
+      "tickets": []
+    },
+    {
+      "area": "console/branding",
+      "id": "C-BRD-13",
+      "title": "create branding template › C-BRD-13 server error: the message is shown, the form keeps its values, the button is usable again",
+      "file": "console/branding/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7015,
+      "tickets": []
+    },
+    {
+      "area": "console/branding",
+      "id": "C-BRD-14",
+      "title": "create branding template › C-BRD-14 refresh mid-form: the browser asks first, nothing is created",
+      "file": "console/branding/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6057,
+      "tickets": []
+    },
+    {
+      "area": "console/branding",
+      "id": "C-BRD-15",
+      "title": "create branding template › C-BRD-15 back mid-form: \"Discard changes?\" keeps or drops the edit; back after create sends no second POST",
+      "file": "console/branding/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7183,
+      "tickets": []
+    },
+    {
+      "area": "console/branding",
+      "id": "C-BRD-16",
+      "title": "create branding template › C-BRD-16 keyboard only: type the name, Tab to Company name, submit with Enter on Create Template",
+      "file": "console/branding/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6829,
+      "tickets": []
+    },
+    {
+      "area": "console/branding",
+      "id": "C-BRD-17",
+      "title": "create branding template › C-BRD-17 axe scan and raw-key check: the empty form, with the error shown, the logo upload mode and a theme section",
+      "file": "console/branding/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 9602,
+      "tickets": []
+    },
+    {
+      "area": "console/branding",
+      "id": "C-BRD-20",
+      "title": "edit branding template › C-BRD-20 happy path: change the name, company and links; the template stays inactive",
+      "file": "console/branding/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6551,
+      "tickets": []
+    },
+    {
+      "area": "console/branding",
+      "id": "C-BRD-21",
+      "title": "edit branding template › C-BRD-21 clearing a field saves it empty; a link can be removed",
+      "file": "console/branding/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6337,
+      "tickets": []
+    },
+    {
+      "area": "console/branding",
+      "id": "C-BRD-22",
+      "title": "edit branding template › C-BRD-22 required and boundary rules on edit: empty name, 101 characters, a bad URL; no PUT",
+      "file": "console/branding/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6178,
+      "tickets": []
+    },
+    {
+      "area": "console/branding",
+      "id": "C-BRD-23",
+      "title": "edit branding template › C-BRD-23 renaming onto another template's name is refused on the field, the template unchanged",
+      "file": "console/branding/form.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 6648,
+      "tickets": [
+        "PLT-042: POST /branding accepts a template without a name (and the form requires one); duplicate names are accepted too"
+      ]
+    },
+    {
+      "area": "console/branding",
+      "id": "C-BRD-24",
+      "title": "edit branding template › C-BRD-24 saving a template under its own name is fine; a double click sends one PUT",
+      "file": "console/branding/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6760,
+      "tickets": []
+    },
+    {
+      "area": "console/branding",
+      "id": "C-BRD-25",
+      "title": "edit branding template › C-BRD-25 server error on update: shown, the edit stays in the form",
+      "file": "console/branding/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7051,
+      "tickets": []
+    },
+    {
+      "area": "console/branding",
+      "id": "C-BRD-26",
+      "title": "edit branding template › C-BRD-26 an unknown template id shows \"Branding not found\", no crash, no raw keys",
+      "file": "console/branding/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 8473,
+      "tickets": []
+    },
+    {
+      "area": "console/branding",
+      "id": "C-BRD-27",
+      "title": "edit branding template › C-BRD-27 back with an unsaved edit asks first; saving, then reloading shows the saved value",
+      "file": "console/branding/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7571,
+      "tickets": []
+    },
+    {
+      "area": "console/branding",
+      "id": "C-BRD-28",
+      "title": "edit branding template › C-BRD-28 a system template: the name is fixed and the form says the template cannot be deleted",
+      "file": "console/branding/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7086,
+      "tickets": []
+    },
+    {
+      "area": "console/branding",
+      "id": "C-BRD-29",
+      "title": "edit branding template › C-BRD-29 axe scan and raw-key check: the edit form and the discard dialog",
+      "file": "console/branding/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7686,
+      "tickets": []
+    },
+    {
+      "area": "console/branding",
+      "id": "C-BRD-30",
+      "title": "themes grid › C-BRD-30 search finds a template by name and by company; a miss shows \"No matching templates\"",
+      "file": "console/branding/actions.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6203,
+      "tickets": []
+    },
+    {
+      "area": "console/branding",
+      "id": "C-BRD-31",
+      "title": "themes grid › C-BRD-31 the empty grid says \"No branding templates\"",
+      "file": "console/branding/actions.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6945,
+      "tickets": []
+    },
+    {
+      "area": "console/branding",
+      "id": "C-BRD-32",
+      "title": "themes grid › C-BRD-32 a card shows the name, the company, the layout and an Active or Inactive badge; system templates are marked",
+      "file": "console/branding/actions.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7211,
+      "tickets": []
+    },
+    {
+      "area": "console/branding",
+      "id": "C-BRD-33",
+      "title": "themes grid › C-BRD-33 the card menu offers only what is valid for the template (custom, system)",
+      "file": "console/branding/actions.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7211,
+      "tickets": []
+    },
+    {
+      "area": "console/branding",
+      "id": "C-BRD-34",
+      "title": "themes grid › C-BRD-34 the server refuses what the menu hides: a system template cannot be deleted",
+      "file": "console/branding/actions.spec.ts",
+      "outcome": "pass",
+      "durationMs": 4993,
+      "tickets": []
+    },
+    {
+      "area": "console/branding",
+      "id": "C-BRD-35",
+      "title": "themes grid › C-BRD-35 a card opens the details page; back returns to the same filtered grid",
+      "file": "console/branding/actions.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5722,
+      "tickets": []
+    },
+    {
+      "area": "console/branding",
+      "id": "C-BRD-36",
+      "title": "themes grid › C-BRD-36 keyboard only: Tab reaches the search, then New Template; Enter opens the form",
+      "file": "console/branding/actions.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5320,
+      "tickets": []
+    },
+    {
+      "area": "console/branding",
+      "id": "C-BRD-37",
+      "title": "themes grid › C-BRD-37 axe scan and raw-key check: the grid and a card menu",
+      "file": "console/branding/actions.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 6710,
+      "tickets": [
+        "UIX-260: every template card is a button that contains the menu button: axe nested-interactive on the Themes grid (same class as UIX-220 and UIX-234)"
+      ]
+    },
+    {
+      "area": "console/branding",
+      "id": "C-BRD-40",
+      "title": "template details and delete › C-BRD-40 the header and tabs show the type, status, assets, login template and theme tokens",
+      "file": "console/branding/actions.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6871,
+      "tickets": []
+    },
+    {
+      "area": "console/branding",
+      "id": "C-BRD-41",
+      "title": "template details and delete › C-BRD-41 the details of a system template say so and offer Restore, not Delete",
+      "file": "console/branding/actions.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5914,
+      "tickets": []
+    },
+    {
+      "area": "console/branding",
+      "id": "C-BRD-42",
+      "title": "template details and delete › C-BRD-42 delete from the card: the button waits for the exact name; toast, gone from the grid and the API",
+      "file": "console/branding/actions.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6364,
+      "tickets": []
+    },
+    {
+      "area": "console/branding",
+      "id": "C-BRD-43",
+      "title": "template details and delete › C-BRD-43 delete from the details header lands on the themes grid",
+      "file": "console/branding/actions.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6558,
+      "tickets": []
+    },
+    {
+      "area": "console/branding",
+      "id": "C-BRD-44",
+      "title": "template details and delete › C-BRD-44 deleting a template a client uses returns the client to the tenant's active branding",
+      "file": "console/branding/actions.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6753,
+      "tickets": []
+    },
+    {
+      "area": "console/branding",
+      "id": "C-BRD-45",
+      "title": "template details and delete › C-BRD-45 server error on delete: shown, nothing claims success, the template is kept",
+      "file": "console/branding/actions.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7866,
+      "tickets": []
+    },
+    {
+      "area": "console/branding",
+      "id": "C-BRD-46",
+      "title": "template details and delete › C-BRD-46 a real 4xx on delete (template deleted elsewhere) is shown to the user",
+      "file": "console/branding/actions.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6470,
+      "tickets": []
+    },
+    {
+      "area": "console/branding",
+      "id": "C-BRD-47",
+      "title": "template details and delete › C-BRD-47 reload with the delete dialog open closes it and writes nothing; back after deleting sends no second DELETE",
+      "file": "console/branding/actions.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7818,
+      "tickets": []
+    },
+    {
+      "area": "console/branding",
+      "id": "C-BRD-48",
+      "title": "template details and delete › C-BRD-48 axe scan and raw-key check: the delete dialog and the header menu",
+      "file": "console/branding/actions.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7097,
+      "tickets": []
+    },
+    {
+      "area": "console/branding",
+      "id": "C-BRD-60",
+      "title": "activate and restore › C-BRD-60 activate from the card: the dialog says what happens; Cancel writes nothing; the toast, the badges and the API follow",
+      "file": "console/branding/activate.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6910,
+      "tickets": []
+    },
+    {
+      "area": "console/branding",
+      "id": "C-BRD-61",
+      "title": "activate and restore › C-BRD-61 activate from the details header; the active template offers no second activation",
+      "file": "console/branding/activate.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7090,
+      "tickets": []
+    },
+    {
+      "area": "console/branding",
+      "id": "C-BRD-62",
+      "title": "activate and restore › C-BRD-62 the hosted login shows the active theme: its identity label and details appear on the sign-in page; the previous theme returns with it",
+      "file": "console/branding/activate.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6043,
+      "tickets": []
+    },
+    {
+      "area": "console/branding",
+      "id": "C-BRD-63",
+      "title": "activate and restore › C-BRD-63 the console shows the active theme's logo label in its top bar",
+      "file": "console/branding/activate.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5219,
+      "tickets": []
+    },
+    {
+      "area": "console/branding",
+      "id": "C-BRD-64",
+      "title": "activate and restore › C-BRD-64 restore defaults on a system template: the dialog explains it; the edit is undone, the active selection kept",
+      "file": "console/branding/activate.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6965,
+      "tickets": []
+    },
+    {
+      "area": "console/branding",
+      "id": "C-BRD-65",
+      "title": "activate and restore › C-BRD-65 restore is for system templates only: the server refuses a custom template",
+      "file": "console/branding/activate.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5684,
+      "tickets": []
+    },
+    {
+      "area": "console/branding",
+      "id": "C-BRD-66",
+      "title": "activate and restore › C-BRD-66 server errors on activate and restore: shown, nothing claims success, nothing changes",
+      "file": "console/branding/activate.spec.ts",
+      "outcome": "pass",
+      "durationMs": 8476,
+      "tickets": []
+    },
+    {
+      "area": "console/branding",
+      "id": "C-BRD-67",
+      "title": "activate and restore › C-BRD-67 a real 4xx on activate (template deleted elsewhere) is shown to the user",
+      "file": "console/branding/activate.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6658,
+      "tickets": []
+    },
+    {
+      "area": "console/branding",
+      "id": "C-BRD-68",
+      "title": "activate and restore › C-BRD-68 keyboard only: in the card menu the keys reach Set as Active; Enter confirms, Escape cancels and writes nothing",
+      "file": "console/branding/activate.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6215,
+      "tickets": []
+    },
+    {
+      "area": "console/branding",
+      "id": "C-BRD-69",
+      "title": "activate and restore › C-BRD-69 axe scan and raw-key check: the Set as Active and the Restore Defaults dialogs",
+      "file": "console/branding/activate.spec.ts",
+      "outcome": "pass",
+      "durationMs": 8598,
+      "tickets": []
+    },
+    {
+      "area": "console/branding",
+      "id": "C-BRD-80",
+      "title": "permission denied for a lesser role › C-BRD-80 a branding:read-only admin sees the grid but not New Template; the create and edit routes are refused",
+      "file": "console/branding/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 4407,
+      "tickets": []
+    },
+    {
+      "area": "console/branding",
+      "id": "C-BRD-81",
+      "title": "permission denied for a lesser role › C-BRD-81 a branding:read-only admin is not offered Edit, Set as Active, Restore or Delete",
+      "file": "console/branding/access.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 9859,
+      "tickets": [
+        "UIX-256: the branding card menu and details header offer Edit, Set as Active, Restore and Delete to a role that only holds branding:read (same class as UIX-233)"
+      ]
+    },
+    {
+      "area": "console/branding",
+      "id": "C-BRD-82",
+      "title": "permission denied for a lesser role › C-BRD-82 writes from a branding:read-only session are refused by the server (403), nothing changes",
+      "file": "console/branding/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 3663,
+      "tickets": []
+    },
+    {
+      "area": "console/branding",
+      "id": "C-BRD-83",
+      "title": "permission denied for a lesser role › C-BRD-83 activating is its own permission: branding:update cannot activate, branding:activate can; neither can delete",
+      "file": "console/branding/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5108,
+      "tickets": []
+    },
+    {
+      "area": "console/branding",
+      "id": "C-BRD-84",
+      "title": "permission denied for a lesser role › C-BRD-84 a user with no branding permissions cannot read templates either; the route says so",
+      "file": "console/branding/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 4030,
+      "tickets": []
+    },
+    {
+      "area": "console/branding",
+      "id": "C-BRD-85",
+      "title": "permission denied for a lesser role › C-BRD-85 axe scan of the read-only grid",
+      "file": "console/branding/access.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 5517,
+      "tickets": [
+        "UIX-260: every template card is a button that contains the menu button: axe nested-interactive on the Themes grid (same class as UIX-220 and UIX-234)"
+      ]
+    },
+    {
+      "area": "console/branding",
+      "id": "C-BRD-90",
+      "title": "cross-tenant isolation › C-BRD-90 another tenant's template is not found in this console and is absent from the list; every request answers 404 and nothing changes",
+      "file": "console/branding/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 8391,
+      "tickets": []
+    },
+    {
+      "area": "console/branding",
+      "id": "C-BRD-91",
+      "title": "cross-tenant isolation › C-BRD-91 the other tenant has its own system templates with the same names; this tenant's are untouched by its activations",
+      "file": "console/branding/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 1451,
+      "tickets": []
+    },
+    {
+      "area": "console/identity-providers",
+      "id": "C-IDP-01",
+      "title": "create identity provider › C-IDP-01 happy path: an Auth0 provider with every field, saved as entered; the secret is never returned",
+      "file": "console/identity-providers/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6813,
+      "tickets": []
+    },
+    {
+      "area": "console/identity-providers",
+      "id": "C-IDP-02",
+      "title": "create identity provider › C-IDP-02 happy path: an inactive Google provider needs only its names, no connection details",
+      "file": "console/identity-providers/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6885,
+      "tickets": []
+    },
+    {
+      "area": "console/identity-providers",
+      "id": "C-IDP-03",
+      "title": "create identity provider › C-IDP-03 happy path: a GitHub provider takes its OAuth2 endpoints instead of an issuer, and has no token federation",
+      "file": "console/identity-providers/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6358,
+      "tickets": []
+    },
+    {
+      "area": "console/identity-providers",
+      "id": "C-IDP-04",
+      "title": "create identity provider › C-IDP-04 happy path: a SAML provider with SSO URL, entity id and certificate",
+      "file": "console/identity-providers/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6651,
+      "tickets": []
+    },
+    {
+      "area": "console/identity-providers",
+      "id": "C-IDP-05",
+      "title": "create identity provider › C-IDP-05 required fields empty: each required field of an active Auth0 provider has its error, the summary counts them, no request",
+      "file": "console/identity-providers/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6820,
+      "tickets": []
+    },
+    {
+      "area": "console/identity-providers",
+      "id": "C-IDP-06",
+      "title": "create identity provider › C-IDP-06 required: an active SAML provider needs SSO URL, entity id and certificate; an active GitHub provider its endpoints",
+      "file": "console/identity-providers/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 12490,
+      "tickets": []
+    },
+    {
+      "area": "console/identity-providers",
+      "id": "C-IDP-07",
+      "title": "create identity provider › C-IDP-07 the name field keeps what a provider name can be: capitals are lower-cased, spaces and symbols dropped",
+      "file": "console/identity-providers/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5829,
+      "tickets": []
+    },
+    {
+      "area": "console/identity-providers",
+      "id": "C-IDP-08",
+      "title": "create identity provider › C-IDP-08 invalid formats: name hyphens, https-only issuer, a Google issuer on another host, bad email domains and scopes; no request",
+      "file": "console/identity-providers/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6789,
+      "tickets": []
+    },
+    {
+      "area": "console/identity-providers",
+      "id": "C-IDP-09",
+      "title": "create identity provider › C-IDP-09 invalid SAML values: an http SSO URL and a certificate that is not PEM are refused on the field, no request",
+      "file": "console/identity-providers/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5706,
+      "tickets": []
+    },
+    {
+      "area": "console/identity-providers",
+      "id": "C-IDP-10",
+      "title": "create identity provider › C-IDP-10 token federation needs an issuer and at least one audience; it is not offered for GitHub",
+      "file": "console/identity-providers/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6319,
+      "tickets": []
+    },
+    {
+      "area": "console/identity-providers",
+      "id": "C-IDP-11",
+      "title": "create identity provider › C-IDP-11 boundaries: name 2/3/50/51 and display name 1/2/100/101 characters",
+      "file": "console/identity-providers/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5176,
+      "tickets": []
+    },
+    {
+      "area": "console/identity-providers",
+      "id": "C-IDP-12",
+      "title": "create identity provider › C-IDP-12 boundaries saved by the server: 3 and 50 character names, 2 and 100 character display names",
+      "file": "console/identity-providers/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6886,
+      "tickets": []
+    },
+    {
+      "area": "console/identity-providers",
+      "id": "C-IDP-13",
+      "title": "create identity provider › C-IDP-13 a 100 character multi-byte display name is accepted, as the form accepts it",
+      "file": "console/identity-providers/form.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 10783,
+      "tickets": [
+        "IAM-040: server length limits count bytes: 100 Cyrillic characters pass the form and are refused with a 400"
+      ]
+    },
+    {
+      "area": "console/identity-providers",
+      "id": "C-IDP-14",
+      "title": "create identity provider › C-IDP-14 the server enforces the same rules (crafted requests)",
+      "file": "console/identity-providers/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5568,
+      "tickets": []
+    },
+    {
+      "area": "console/identity-providers",
+      "id": "C-IDP-15",
+      "title": "create identity provider › C-IDP-15 duplicate name: refused on the Name field with a 409, nothing created",
+      "file": "console/identity-providers/form.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 11069,
+      "tickets": [
+        "UIX-261: a duplicate provider name or issuer is answered 409 but shown only as a toast: no field carries the error (same class as UIX-224)"
+      ]
+    },
+    {
+      "area": "console/identity-providers",
+      "id": "C-IDP-16",
+      "title": "create identity provider › C-IDP-16 the built-in provider's name is taken; the same issuer and client id twice are two providers; a display name is not unique",
+      "file": "console/identity-providers/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5098,
+      "tickets": []
+    },
+    {
+      "area": "console/identity-providers",
+      "id": "C-IDP-17",
+      "title": "create identity provider › C-IDP-17 double submit: one POST, one provider",
+      "file": "console/identity-providers/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6666,
+      "tickets": []
+    },
+    {
+      "area": "console/identity-providers",
+      "id": "C-IDP-18",
+      "title": "create identity provider › C-IDP-18 server error: the message is shown, the form keeps its values, the button is usable again",
+      "file": "console/identity-providers/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7679,
+      "tickets": []
+    },
+    {
+      "area": "console/identity-providers",
+      "id": "C-IDP-19",
+      "title": "create identity provider › C-IDP-19 refresh mid-form: the browser asks first, nothing is created",
+      "file": "console/identity-providers/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6920,
+      "tickets": []
+    },
+    {
+      "area": "console/identity-providers",
+      "id": "C-IDP-20",
+      "title": "create identity provider › C-IDP-20 back mid-form: \"Discard changes?\" keeps or drops the edit; back after create sends no second POST",
+      "file": "console/identity-providers/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 8267,
+      "tickets": []
+    },
+    {
+      "area": "console/identity-providers",
+      "id": "C-IDP-21",
+      "title": "create identity provider › C-IDP-21 keyboard only: Tab through name, display name, provider, status and submit an inactive provider with Enter",
+      "file": "console/identity-providers/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5755,
+      "tickets": []
+    },
+    {
+      "area": "console/identity-providers",
+      "id": "C-IDP-22",
+      "title": "create identity provider › C-IDP-22 keyboard only: choosing a status or a provider with the keys keeps focus on the select",
+      "file": "console/identity-providers/form.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 10385,
+      "tickets": [
+        "UIX-258: choosing an option in the Status select with the keyboard drops focus to the page body (UIX-221 fixed the user form only)"
+      ]
+    },
+    {
+      "area": "console/identity-providers",
+      "id": "C-IDP-23",
+      "title": "create identity provider › C-IDP-23 axe scan and raw-key check: the form for every provider kind, with errors",
+      "file": "console/identity-providers/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 10782,
+      "tickets": []
+    },
+    {
+      "area": "console/identity-providers",
+      "id": "C-IDP-24",
+      "title": "create identity provider › C-IDP-24 \"Allow registration\" switched off on the form is saved as off",
+      "file": "console/identity-providers/form.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 6753,
+      "tickets": [
+        "IDP-042: POST /identity_providers ignores allow_registration=false: the provider is created with registration allowed"
+      ]
+    },
+    {
+      "area": "console/identity-providers",
+      "id": "C-IDP-25",
+      "title": "create identity provider › C-IDP-25 a duplicate issuer is refused on the Issuer field with a 409; the issuer is unique per tenant",
+      "file": "console/identity-providers/form.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 11506,
+      "tickets": [
+        "UIX-261: a duplicate provider name or issuer is answered 409 but shown only as a toast: no field carries the error (same class as UIX-224)"
+      ]
+    },
+    {
+      "area": "console/identity-providers",
+      "id": "C-IDP-26",
+      "title": "create identity provider › C-IDP-26 a whitespace-only display name is refused by the form and by the server",
+      "file": "console/identity-providers/form.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 11138,
+      "tickets": [
+        "IDP-043: a display name of blanks passes both the form and the server and is stored"
+      ]
+    },
+    {
+      "area": "console/identity-providers",
+      "id": "C-IDP-27",
+      "title": "create identity provider › C-IDP-27 a SAML provider with an Email Attribute is saved with it",
+      "file": "console/identity-providers/form.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 11387,
+      "tickets": [
+        "UIX-262: the SAML form sends the Email Attribute as config.email_attribute, which the server refuses as an unknown key (it expects attribute_mapping)"
+      ]
+    },
+    {
+      "area": "console/identity-providers",
+      "id": "C-IDP-30",
+      "title": "edit identity provider › C-IDP-30 happy path: change the display name, status, registration policy and scopes",
+      "file": "console/identity-providers/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6296,
+      "tickets": []
+    },
+    {
+      "area": "console/identity-providers",
+      "id": "C-IDP-31",
+      "title": "edit identity provider › C-IDP-31 a blank client secret keeps the stored one: the provider stays valid and active after an edit",
+      "file": "console/identity-providers/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5293,
+      "tickets": []
+    },
+    {
+      "area": "console/identity-providers",
+      "id": "C-IDP-32",
+      "title": "edit identity provider › C-IDP-32 required and boundary rules on edit: empty name, 51 characters, empty issuer, 101-character display name; no PUT",
+      "file": "console/identity-providers/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6043,
+      "tickets": []
+    },
+    {
+      "area": "console/identity-providers",
+      "id": "C-IDP-33",
+      "title": "edit identity provider › C-IDP-33 renaming onto another provider's name: 409 on the Name field, the provider unchanged",
+      "file": "console/identity-providers/form.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 10993,
+      "tickets": [
+        "UIX-261: a duplicate provider name or issuer is answered 409 but shown only as a toast: no field carries the error (same class as UIX-224)"
+      ]
+    },
+    {
+      "area": "console/identity-providers",
+      "id": "C-IDP-34",
+      "title": "edit identity provider › C-IDP-34 saving a provider under its own name is not a duplicate; a double click sends one PUT",
+      "file": "console/identity-providers/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6058,
+      "tickets": []
+    },
+    {
+      "area": "console/identity-providers",
+      "id": "C-IDP-35",
+      "title": "edit identity provider › C-IDP-35 server error on update: shown, the edit stays in the form",
+      "file": "console/identity-providers/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7310,
+      "tickets": []
+    },
+    {
+      "area": "console/identity-providers",
+      "id": "C-IDP-36",
+      "title": "edit identity provider › C-IDP-36 an unknown provider id shows \"Identity provider not found\" on the page and on the edit form",
+      "file": "console/identity-providers/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 8639,
+      "tickets": []
+    },
+    {
+      "area": "console/identity-providers",
+      "id": "C-IDP-37",
+      "title": "edit identity provider › C-IDP-37 back with an unsaved edit asks first; saving, then reloading shows the saved value",
+      "file": "console/identity-providers/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7684,
+      "tickets": []
+    },
+    {
+      "area": "console/identity-providers",
+      "id": "C-IDP-38",
+      "title": "edit identity provider › C-IDP-38 the built-in system provider: the form warns, fields are disabled and Update cannot be pressed",
+      "file": "console/identity-providers/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6540,
+      "tickets": []
+    },
+    {
+      "area": "console/identity-providers",
+      "id": "C-IDP-39",
+      "title": "edit identity provider › C-IDP-39 axe scan and raw-key check: the edit form and the discard dialog",
+      "file": "console/identity-providers/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7535,
+      "tickets": []
+    },
+    {
+      "area": "console/identity-providers",
+      "id": "C-IDP-50",
+      "title": "provider status and delete › C-IDP-50 deactivate from the row: the dialog explains the effect; Cancel writes nothing; toast, badge, saved",
+      "file": "console/identity-providers/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7440,
+      "tickets": []
+    },
+    {
+      "area": "console/identity-providers",
+      "id": "C-IDP-51",
+      "title": "provider status and delete › C-IDP-51 activate from the row: double click sends one PUT; toast, badge, saved",
+      "file": "console/identity-providers/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6873,
+      "tickets": []
+    },
+    {
+      "area": "console/identity-providers",
+      "id": "C-IDP-52",
+      "title": "provider status and delete › C-IDP-52 deactivate and activate from the details header; the badge follows",
+      "file": "console/identity-providers/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7376,
+      "tickets": []
+    },
+    {
+      "area": "console/identity-providers",
+      "id": "C-IDP-53",
+      "title": "provider status and delete › C-IDP-53 activating a provider whose connection is incomplete is refused by the server",
+      "file": "console/identity-providers/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5559,
+      "tickets": []
+    },
+    {
+      "area": "console/identity-providers",
+      "id": "C-IDP-54",
+      "title": "provider status and delete › C-IDP-54 the row menu offers only what is valid for the provider (custom active, custom inactive, built-in system)",
+      "file": "console/identity-providers/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 8308,
+      "tickets": []
+    },
+    {
+      "area": "console/identity-providers",
+      "id": "C-IDP-55",
+      "title": "provider status and delete › C-IDP-55 the server refuses what the menu hides: the built-in provider cannot be deactivated, edited into something else or deleted",
+      "file": "console/identity-providers/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5021,
+      "tickets": []
+    },
+    {
+      "area": "console/identity-providers",
+      "id": "C-IDP-56",
+      "title": "provider status and delete › C-IDP-56 the status is shown as a translated label, not the raw enum",
+      "file": "console/identity-providers/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6859,
+      "tickets": []
+    },
+    {
+      "area": "console/identity-providers",
+      "id": "C-IDP-57",
+      "title": "provider status and delete › C-IDP-57 delete from the row: the button waits for the exact name; toast, gone from the list and the API",
+      "file": "console/identity-providers/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6743,
+      "tickets": []
+    },
+    {
+      "area": "console/identity-providers",
+      "id": "C-IDP-58",
+      "title": "provider status and delete › C-IDP-58 delete from the details header lands on the listing; the name is free again",
+      "file": "console/identity-providers/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6375,
+      "tickets": []
+    },
+    {
+      "area": "console/identity-providers",
+      "id": "C-IDP-59",
+      "title": "provider status and delete › C-IDP-59 deleting a provider that clients use removes the connection and keeps the clients",
+      "file": "console/identity-providers/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6653,
+      "tickets": []
+    },
+    {
+      "area": "console/identity-providers",
+      "id": "C-IDP-60",
+      "title": "provider status and delete › C-IDP-60 server errors on activate, deactivate and delete: shown, nothing claims success, the provider is unchanged",
+      "file": "console/identity-providers/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 8870,
+      "tickets": []
+    },
+    {
+      "area": "console/identity-providers",
+      "id": "C-IDP-61",
+      "title": "provider status and delete › C-IDP-61 a real 4xx on status (provider deleted elsewhere) is shown to the user",
+      "file": "console/identity-providers/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6819,
+      "tickets": []
+    },
+    {
+      "area": "console/identity-providers",
+      "id": "C-IDP-62",
+      "title": "provider status and delete › C-IDP-62 reload with a confirm dialog open closes it and writes nothing; back after deleting sends no second DELETE",
+      "file": "console/identity-providers/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7855,
+      "tickets": []
+    },
+    {
+      "area": "console/identity-providers",
+      "id": "C-IDP-63",
+      "title": "provider status and delete › C-IDP-63 keyboard only: open the row menu, choose Deactivate, Escape closes the dialog and focus stays on the page",
+      "file": "console/identity-providers/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5986,
+      "tickets": []
+    },
+    {
+      "area": "console/identity-providers",
+      "id": "C-IDP-64",
+      "title": "provider status and delete › C-IDP-64 axe scan and raw-key check: the delete dialog and the header menu",
+      "file": "console/identity-providers/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7448,
+      "tickets": []
+    },
+    {
+      "area": "console/identity-providers",
+      "id": "C-IDP-65",
+      "title": "provider status and delete › C-IDP-65 axe scan and raw-key check: the Deactivate and Activate dialogs",
+      "file": "console/identity-providers/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 8522,
+      "tickets": []
+    },
+    {
+      "area": "console/identity-providers",
+      "id": "C-IDP-70",
+      "title": "identity providers listing › C-IDP-70 search finds a provider by name and display name; a miss shows the empty state",
+      "file": "console/identity-providers/details.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6543,
+      "tickets": []
+    },
+    {
+      "area": "console/identity-providers",
+      "id": "C-IDP-71",
+      "title": "identity providers listing › C-IDP-71 the Status, Type and Provider filters narrow the list and survive a reload",
+      "file": "console/identity-providers/details.spec.ts",
+      "outcome": "pass",
+      "durationMs": 8226,
+      "tickets": []
+    },
+    {
+      "area": "console/identity-providers",
+      "id": "C-IDP-72",
+      "title": "identity providers listing › C-IDP-72 a row shows the display name, a System badge for the built-in provider, the provider and the status",
+      "file": "console/identity-providers/details.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6562,
+      "tickets": []
+    },
+    {
+      "area": "console/identity-providers",
+      "id": "C-IDP-73",
+      "title": "identity providers listing › C-IDP-73 a row opens the details page; back returns to the same filtered list",
+      "file": "console/identity-providers/details.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5996,
+      "tickets": []
+    },
+    {
+      "area": "console/identity-providers",
+      "id": "C-IDP-74",
+      "title": "identity providers listing › C-IDP-74 keyboard only: Tab reaches search, then New Provider; Enter opens the form",
+      "file": "console/identity-providers/details.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6077,
+      "tickets": []
+    },
+    {
+      "area": "console/identity-providers",
+      "id": "C-IDP-75",
+      "title": "identity providers listing › C-IDP-75 axe scan and raw-key check: the listing and its row menu",
+      "file": "console/identity-providers/details.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6510,
+      "tickets": []
+    },
+    {
+      "area": "console/identity-providers",
+      "id": "C-IDP-80",
+      "title": "identity provider details › C-IDP-80 the header and the Connection tab show the identifiers, the issuer, the callback URL and the connection fields",
+      "file": "console/identity-providers/details.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6563,
+      "tickets": []
+    },
+    {
+      "area": "console/identity-providers",
+      "id": "C-IDP-81",
+      "title": "identity provider details › C-IDP-81 the Configuration and Connected Clients tabs render and survive a reload with their tab",
+      "file": "console/identity-providers/details.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7666,
+      "tickets": []
+    },
+    {
+      "area": "console/identity-providers",
+      "id": "C-IDP-82",
+      "title": "identity provider details › C-IDP-82 a SAML provider shows its service provider details; Copy XML and Download are offered, a failed load can be retried",
+      "file": "console/identity-providers/details.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5881,
+      "tickets": []
+    },
+    {
+      "area": "console/identity-providers",
+      "id": "C-IDP-83",
+      "title": "identity provider details › C-IDP-83 an unknown provider id shows \"Identity Provider not found\", no crash, no raw keys",
+      "file": "console/identity-providers/details.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6906,
+      "tickets": []
+    },
+    {
+      "area": "console/identity-providers",
+      "id": "C-IDP-90",
+      "title": "connected clients › C-IDP-90 connect a client: the dialog lists clients, Connect is disabled until one is ticked; toast, row, the client holds the connection",
+      "file": "console/identity-providers/details.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6731,
+      "tickets": []
+    },
+    {
+      "area": "console/identity-providers",
+      "id": "C-IDP-91",
+      "title": "connected clients › C-IDP-91 Select All and Deselect All move every listed client; the count follows",
+      "file": "console/identity-providers/details.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6059,
+      "tickets": []
+    },
+    {
+      "area": "console/identity-providers",
+      "id": "C-IDP-92",
+      "title": "connected clients › C-IDP-92 disconnect: the dialog explains it; Cancel writes nothing; Disconnect answers with a toast; the client is kept",
+      "file": "console/identity-providers/details.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7228,
+      "tickets": []
+    },
+    {
+      "area": "console/identity-providers",
+      "id": "C-IDP-93",
+      "title": "connected clients › C-IDP-93 server errors on connect and disconnect: shown, nothing claims success, nothing changes",
+      "file": "console/identity-providers/details.spec.ts",
+      "outcome": "pass",
+      "durationMs": 13715,
+      "tickets": []
+    },
+    {
+      "area": "console/identity-providers",
+      "id": "C-IDP-94",
+      "title": "connected clients › C-IDP-94 keyboard only: open the connect dialog with Enter and close it with Escape; focus returns to the button",
+      "file": "console/identity-providers/details.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6471,
+      "tickets": []
+    },
+    {
+      "area": "console/identity-providers",
+      "id": "C-IDP-95",
+      "title": "test connection › C-IDP-95 Test Connection with a passing probe lists every check as passed; with a failing one, the failed checks and their errors",
+      "file": "console/identity-providers/details.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7172,
+      "tickets": []
+    },
+    {
+      "area": "console/identity-providers",
+      "id": "C-IDP-96",
+      "title": "test connection › C-IDP-96 Test Connection against an issuer the server cannot reach shows a failure, not a success; a 500 is shown too",
+      "file": "console/identity-providers/details.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7239,
+      "tickets": []
+    },
+    {
+      "area": "console/identity-providers",
+      "id": "C-IDP-97",
+      "title": "connected clients › C-IDP-97 double click Connect: one POST per client",
+      "file": "console/identity-providers/details.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 6588,
+      "tickets": [
+        "UIX-254: the Connect a client dialog of an identity provider accepts a second click while the first request is in flight (same class as UIX-226)"
+      ]
+    },
+    {
+      "area": "console/identity-providers",
+      "id": "C-IDP-110",
+      "title": "permission denied for a lesser role › C-IDP-110 an idp:read-only admin sees the list but not New Provider; the create and edit routes are refused",
+      "file": "console/identity-providers/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5153,
+      "tickets": []
+    },
+    {
+      "area": "console/identity-providers",
+      "id": "C-IDP-111",
+      "title": "permission denied for a lesser role › C-IDP-111 an idp:read-only admin is not offered Edit, status, Delete, Connect a client or Disconnect",
+      "file": "console/identity-providers/access.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 9976,
+      "tickets": [
+        "UIX-256: the identity provider menus, header and Connected Clients tab offer Edit, status, Delete, Connect and Disconnect to a role that only holds idp:read (same class as UIX-233)"
+      ]
+    },
+    {
+      "area": "console/identity-providers",
+      "id": "C-IDP-112",
+      "title": "permission denied for a lesser role › C-IDP-112 writes from an idp:read-only session are refused by the server (403), nothing changes",
+      "file": "console/identity-providers/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 3621,
+      "tickets": []
+    },
+    {
+      "area": "console/identity-providers",
+      "id": "C-IDP-113",
+      "title": "permission denied for a lesser role › C-IDP-113 a user with no provider permissions cannot read providers either; the route says so",
+      "file": "console/identity-providers/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 4355,
+      "tickets": []
+    },
+    {
+      "area": "console/identity-providers",
+      "id": "C-IDP-114",
+      "title": "permission denied for a lesser role › C-IDP-114 an idp:create admin cannot use Test Connection as a probe without the permission: the route needs idp:create",
+      "file": "console/identity-providers/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 4007,
+      "tickets": []
+    },
+    {
+      "area": "console/identity-providers",
+      "id": "C-IDP-115",
+      "title": "permission denied for a lesser role › C-IDP-115 axe scan of the read-only listing",
+      "file": "console/identity-providers/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5458,
+      "tickets": []
+    },
+    {
+      "area": "console/identity-providers",
+      "id": "C-IDP-120",
+      "title": "cross-tenant isolation › C-IDP-120 another tenant's provider is not found in this console: details, edit; every request answers 404 and nothing changes",
+      "file": "console/identity-providers/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 8555,
+      "tickets": []
+    },
+    {
+      "area": "console/identity-providers",
+      "id": "C-IDP-121",
+      "title": "cross-tenant isolation › C-IDP-121 another tenant's client cannot be connected to this tenant's provider; names and issuers are unique per tenant",
+      "file": "console/identity-providers/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 729,
+      "tickets": []
+    },
+    {
+      "area": "console/invites",
+      "id": "C-INV-01",
+      "title": "invite form › C-INV-01 happy path: send an invitation; toast, listed as pending, the mail carries the signed link",
+      "file": "console/invites/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6460,
+      "tickets": []
+    },
+    {
+      "area": "console/invites",
+      "id": "C-INV-02",
+      "title": "invite form › C-INV-02 required: an empty email shows its own error and the summary, sends nothing",
+      "file": "console/invites/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5981,
+      "tickets": []
+    },
+    {
+      "area": "console/invites",
+      "id": "C-INV-03",
+      "title": "invite form › C-INV-03 invalid formats: each malformed address is refused on the field, nothing is sent",
+      "file": "console/invites/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6381,
+      "tickets": []
+    },
+    {
+      "area": "console/invites",
+      "id": "C-INV-04",
+      "title": "invite form › C-INV-04 boundaries: a 100 character address is sent and saved; 101 is refused; padding is trimmed",
+      "file": "console/invites/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7811,
+      "tickets": []
+    },
+    {
+      "area": "console/invites",
+      "id": "C-INV-05",
+      "title": "invite form › C-INV-05 the server enforces the same limits (crafted requests): length 2 and 101, no @, blank, a space, a non-ASCII local part",
+      "file": "console/invites/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5178,
+      "tickets": []
+    },
+    {
+      "area": "console/invites",
+      "id": "C-INV-06",
+      "title": "invite form › C-INV-06 double click Send Invite: one POST, one invitation, one mail",
+      "file": "console/invites/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6375,
+      "tickets": []
+    },
+    {
+      "area": "console/invites",
+      "id": "C-INV-07",
+      "title": "invite form › C-INV-07 server error: the toast says so, the form keeps the address and can be sent again",
+      "file": "console/invites/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7577,
+      "tickets": []
+    },
+    {
+      "area": "console/invites",
+      "id": "C-INV-08",
+      "title": "invite form › C-INV-08 a real 4xx (101 characters) is shown to the user and nothing claims success",
+      "file": "console/invites/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 4943,
+      "tickets": []
+    },
+    {
+      "area": "console/invites",
+      "id": "C-INV-09",
+      "title": "invite form › C-INV-09 a delivery failure is reported and leaves no pending invitation behind",
+      "file": "console/invites/form.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 11971,
+      "tickets": [
+        "IDP-038: POST /invite stores the invitation before the mail is sent, so a delivery failure answers 500 and leaves a pending invitation"
+      ]
+    },
+    {
+      "area": "console/invites",
+      "id": "C-INV-10",
+      "title": "invite form › C-INV-10 a failed Send Invite is sent once: the console does not replay a write after a 5xx",
+      "file": "console/invites/form.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 7418,
+      "tickets": [
+        "UIX-253: mutations are retried once on a 5xx, so a failed POST that is not idempotent leaves the browser twice"
+      ]
+    },
+    {
+      "area": "console/invites",
+      "id": "C-INV-11",
+      "title": "invite form › C-INV-11 inviting an address that already has a pending invitation does not create a second live link",
+      "file": "console/invites/form.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 4480,
+      "tickets": [
+        "IDP-039: a second invitation to the same address, in any letter case, is stored next to the pending one: two live links"
+      ]
+    },
+    {
+      "area": "console/invites",
+      "id": "C-INV-12",
+      "title": "invite form › C-INV-12 refresh mid-form: the browser asks first and nothing is sent",
+      "file": "console/invites/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6444,
+      "tickets": []
+    },
+    {
+      "area": "console/invites",
+      "id": "C-INV-13",
+      "title": "invite form › C-INV-13 back mid-form: \"Discard changes?\" keeps or drops the address; back after sending sends no second invitation",
+      "file": "console/invites/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7570,
+      "tickets": []
+    },
+    {
+      "area": "console/invites",
+      "id": "C-INV-14",
+      "title": "invite form › C-INV-14 keyboard only: type the address, Tab through the fields and press Enter on Send Invite",
+      "file": "console/invites/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5967,
+      "tickets": []
+    },
+    {
+      "area": "console/invites",
+      "id": "C-INV-15",
+      "title": "invite form › C-INV-15 keyboard only: the registration flow select opens, moves and closes with the keys and keeps focus",
+      "file": "console/invites/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6437,
+      "tickets": []
+    },
+    {
+      "area": "console/invites",
+      "id": "C-INV-16",
+      "title": "invite form › C-INV-16 axe scan and raw-key check: the empty form, with the error shown, and the email-not-configured alert",
+      "file": "console/invites/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7070,
+      "tickets": []
+    },
+    {
+      "area": "console/invites",
+      "id": "C-INV-17",
+      "title": "invite form › C-INV-17 without a mail provider the form warns and offers \"Configure email delivery\"",
+      "file": "console/invites/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6512,
+      "tickets": []
+    },
+    {
+      "area": "console/invites",
+      "id": "C-INV-18",
+      "title": "invite form › C-INV-18 an address differing only by case is the same address",
+      "file": "console/invites/form.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 5364,
+      "tickets": [
+        "IDP-039: a second invitation to the same address, in any letter case, is stored next to the pending one: two live links"
+      ]
+    },
+    {
+      "area": "console/invites",
+      "id": "C-INV-19",
+      "title": "invite form › C-INV-19 inviting an address that already belongs to a user of the tenant is refused",
+      "file": "console/invites/form.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 5516,
+      "tickets": [
+        "IDP-040: POST /invite accepts the address of an existing user: a link is mailed that can never complete a registration"
+      ]
+    },
+    {
+      "area": "console/invites",
+      "id": "C-INV-20",
+      "title": "invitations listing › C-INV-20 search finds an invitation by address; a miss shows the empty state",
+      "file": "console/invites/actions.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6946,
+      "tickets": []
+    },
+    {
+      "area": "console/invites",
+      "id": "C-INV-21",
+      "title": "invitations listing › C-INV-21 the status filter narrows the list and survives a reload",
+      "file": "console/invites/actions.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7464,
+      "tickets": []
+    },
+    {
+      "area": "console/invites",
+      "id": "C-INV-22",
+      "title": "invitations listing › C-INV-22 the empty list says \"No invitations yet\"",
+      "file": "console/invites/actions.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6715,
+      "tickets": []
+    },
+    {
+      "area": "console/invites",
+      "id": "C-INV-23",
+      "title": "invitations listing › C-INV-23 every status is a translated label and only a pending invitation offers Resend and Revoke",
+      "file": "console/invites/actions.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7228,
+      "tickets": []
+    },
+    {
+      "area": "console/invites",
+      "id": "C-INV-24",
+      "title": "invitations listing › C-INV-24 a row opens the details page; back returns to the same filtered list",
+      "file": "console/invites/actions.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6273,
+      "tickets": []
+    },
+    {
+      "area": "console/invites",
+      "id": "C-INV-25",
+      "title": "invitations listing › C-INV-25 keyboard only: Tab reaches search, then Invite User; Enter opens /invites/create",
+      "file": "console/invites/actions.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6238,
+      "tickets": []
+    },
+    {
+      "area": "console/invites",
+      "id": "C-INV-30",
+      "title": "invitation details › C-INV-30 a pending invitation shows its address, status, flow, dates and the Resend action",
+      "file": "console/invites/actions.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7047,
+      "tickets": []
+    },
+    {
+      "area": "console/invites",
+      "id": "C-INV-31",
+      "title": "invitation details › C-INV-31 an unknown invitation id shows \"Invitation not found\", no crash, no raw keys",
+      "file": "console/invites/actions.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7188,
+      "tickets": []
+    },
+    {
+      "area": "console/invites",
+      "id": "C-INV-32",
+      "title": "invitation details › C-INV-32 a revoked invitation has no actions on its details page",
+      "file": "console/invites/actions.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5987,
+      "tickets": []
+    },
+    {
+      "area": "console/invites",
+      "id": "C-INV-40",
+      "title": "resend and revoke › C-INV-40 resend from the row: no confirm, the toast, a second mail with a fresh link",
+      "file": "console/invites/actions.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6929,
+      "tickets": []
+    },
+    {
+      "area": "console/invites",
+      "id": "C-INV-41",
+      "title": "resend and revoke › C-INV-41 resend from the details header; a double click sends one POST and one mail",
+      "file": "console/invites/actions.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 6206,
+      "tickets": [
+        "UIX-254: the Resend button of the invitation details accepts a second click while the first request is in flight"
+      ]
+    },
+    {
+      "area": "console/invites",
+      "id": "C-INV-42",
+      "title": "resend and revoke › C-INV-42 revoke from the row: the dialog names the address; Cancel writes nothing; Revoke answers with a toast, the badge and the API",
+      "file": "console/invites/actions.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7865,
+      "tickets": []
+    },
+    {
+      "area": "console/invites",
+      "id": "C-INV-43",
+      "title": "resend and revoke › C-INV-43 revoke from the details header; a double click on Revoke sends one DELETE",
+      "file": "console/invites/actions.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7338,
+      "tickets": []
+    },
+    {
+      "area": "console/invites",
+      "id": "C-INV-44",
+      "title": "resend and revoke › C-INV-44 a revoked invitation cannot be revoked or resent again: the API answers a 4xx",
+      "file": "console/invites/actions.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5572,
+      "tickets": []
+    },
+    {
+      "area": "console/invites",
+      "id": "C-INV-45",
+      "title": "resend and revoke › C-INV-45 server error on resend and on revoke: shown, nothing claims success, the invitation stays pending",
+      "file": "console/invites/actions.spec.ts",
+      "outcome": "pass",
+      "durationMs": 9723,
+      "tickets": []
+    },
+    {
+      "area": "console/invites",
+      "id": "C-INV-46",
+      "title": "resend and revoke › C-INV-46 a real 4xx on resend (already revoked elsewhere) is shown to the user",
+      "file": "console/invites/actions.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6457,
+      "tickets": []
+    },
+    {
+      "area": "console/invites",
+      "id": "C-INV-47",
+      "title": "resend and revoke › C-INV-47 reload with the revoke dialog open closes it and writes nothing; Back after revoking sends no second DELETE",
+      "file": "console/invites/actions.spec.ts",
+      "outcome": "pass",
+      "durationMs": 8106,
+      "tickets": []
+    },
+    {
+      "area": "console/invites",
+      "id": "C-INV-48",
+      "title": "resend and revoke › C-INV-48 keyboard only: open the row menu, choose Revoke, scan the dialog, Escape cancels and writes nothing",
+      "file": "console/invites/actions.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6775,
+      "tickets": []
+    },
+    {
+      "area": "console/invites",
+      "id": "C-INV-49",
+      "title": "resend and revoke › C-INV-49 axe scan and raw-key check: the listing, the row menu and the details menu",
+      "file": "console/invites/actions.spec.ts",
+      "outcome": "pass",
+      "durationMs": 8043,
+      "tickets": []
+    },
+    {
+      "area": "console/invites",
+      "id": "C-INV-50",
+      "title": "resend and revoke › C-INV-50 keyboard only: after Escape on the revoke dialog focus stays on the page, not on the body",
+      "file": "console/invites/actions.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6260,
+      "tickets": []
+    },
+    {
+      "area": "console/invites",
+      "id": "C-INV-60",
+      "title": "accepting an invitation › C-INV-60 accept in the identity app: the invitee sets a password and is sent to the flow's callback",
+      "file": "console/invites/accept.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 9136,
+      "tickets": [
+        "UIX-255: the accept page registers with the email address as the username, which users.username refuses: POST /register/invite answers 500 \"Registration failed\""
+      ]
+    },
+    {
+      "area": "console/invites",
+      "id": "C-INV-61",
+      "title": "accepting an invitation › C-INV-61 a revoked invitation's link stops working; a resent invitation's old link too",
+      "file": "console/invites/accept.spec.ts",
+      "outcome": "pass",
+      "durationMs": 3196,
+      "tickets": []
+    },
+    {
+      "area": "console/invites",
+      "id": "C-INV-62",
+      "title": "accepting an invitation › C-INV-62 the registration flow select lists only active flows and its client's redirect URIs; a callback of another client is refused",
+      "file": "console/invites/accept.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7691,
+      "tickets": []
+    },
+    {
+      "area": "console/invites",
+      "id": "C-INV-63",
+      "title": "accepting an invitation › C-INV-63 a flow invitation is sent from the form: the flow and the chosen callback are saved with it",
+      "file": "console/invites/accept.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7344,
+      "tickets": []
+    },
+    {
+      "area": "console/invites",
+      "id": "C-INV-64",
+      "title": "accepting an invitation › C-INV-64 an accepted invitation: the user exists, verified, with the invited roles; the console shows it accepted; the link is spent",
+      "file": "console/invites/accept.spec.ts",
+      "outcome": "pass",
+      "durationMs": 11056,
+      "tickets": []
+    },
+    {
+      "area": "console/invites",
+      "id": "C-INV-65",
+      "title": "accepting an invitation › C-INV-65 the details page of a flow invitation names the flow, as the listing does",
+      "file": "console/invites/accept.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 11329,
+      "tickets": [
+        "IDP-041: GET /invite/{id} omits the registration flow the list returns, so the details page says \"Default registration\" for a flow invitation"
+      ]
+    },
+    {
+      "area": "console/invites",
+      "id": "C-INV-80",
+      "title": "permission denied for a lesser role › C-INV-80 an admin without user:invite is refused /invites, /invites/create and an invitation's page; the server answers 403 to every request",
+      "file": "console/invites/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 4339,
+      "tickets": []
+    },
+    {
+      "area": "console/invites",
+      "id": "C-INV-81",
+      "title": "permission denied for a lesser role › C-INV-81 the Invitations tab is not offered to an admin without user:invite",
+      "file": "console/invites/access.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 9880,
+      "tickets": [
+        "UIX-256: User Management offers the Invitations tab to an admin who lacks user:invite (same class as UIX-233)"
+      ]
+    },
+    {
+      "area": "console/invites",
+      "id": "C-INV-82",
+      "title": "permission denied for a lesser role › C-INV-82 an inviter cannot hand out roles they do not hold: a flow with a role the inviter lacks is refused",
+      "file": "console/invites/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6259,
+      "tickets": []
+    },
+    {
+      "area": "console/invites",
+      "id": "C-INV-90",
+      "title": "cross-tenant isolation › C-INV-90 another tenant's invitation is not found in this console: details, list, search; every request answers 404 and nothing changes",
+      "file": "console/invites/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 8304,
+      "tickets": []
+    },
+    {
+      "area": "console/invites",
+      "id": "C-INV-91",
+      "title": "cross-tenant isolation › C-INV-91 an invitation cannot name another tenant's registration flow",
+      "file": "console/invites/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 1063,
+      "tickets": []
+    },
+    {
+      "area": "console/registration-flows",
+      "id": "C-REG-01",
+      "title": "create registration flow › C-REG-01 happy path: every field and a role, saved as entered, the details page opens",
+      "file": "console/registration-flows/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 11754,
+      "tickets": []
+    },
+    {
+      "area": "console/registration-flows",
+      "id": "C-REG-02",
+      "title": "create registration flow › C-REG-02 happy path with defaults: only name and client; Active, no roles, username and password only",
+      "file": "console/registration-flows/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6757,
+      "tickets": []
+    },
+    {
+      "area": "console/registration-flows",
+      "id": "C-REG-03",
+      "title": "create registration flow › C-REG-03 required fields empty: Name and Client each show their error, the summary counts two, no request",
+      "file": "console/registration-flows/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6143,
+      "tickets": []
+    },
+    {
+      "area": "console/registration-flows",
+      "id": "C-REG-04",
+      "title": "create registration flow › C-REG-04 the name field turns what is typed into a slug: spaces become hyphens, capitals are lower-cased, other characters drop",
+      "file": "console/registration-flows/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6093,
+      "tickets": []
+    },
+    {
+      "area": "console/registration-flows",
+      "id": "C-REG-05",
+      "title": "create registration flow › C-REG-05 invalid name patterns: a leading, trailing or doubled separator is refused on the field, no request",
+      "file": "console/registration-flows/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6966,
+      "tickets": []
+    },
+    {
+      "area": "console/registration-flows",
+      "id": "C-REG-06",
+      "title": "create registration flow › C-REG-06 boundaries: name 1/2/100/101 characters; description 500/501; whitespace-only name",
+      "file": "console/registration-flows/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6005,
+      "tickets": []
+    },
+    {
+      "area": "console/registration-flows",
+      "id": "C-REG-07",
+      "title": "create registration flow › C-REG-07 boundaries saved by the server: a 2 and a 100 character name, a 500 character description",
+      "file": "console/registration-flows/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6114,
+      "tickets": []
+    },
+    {
+      "area": "console/registration-flows",
+      "id": "C-REG-09",
+      "title": "create registration flow › C-REG-09 a one character name: the form asks for two, the server accepts one (the limits differ)",
+      "file": "console/registration-flows/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5055,
+      "tickets": []
+    },
+    {
+      "area": "console/registration-flows",
+      "id": "C-REG-10",
+      "title": "create registration flow › C-REG-10 duplicate name: refused on the Name field with a 409, nothing created",
+      "file": "console/registration-flows/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5479,
+      "tickets": []
+    },
+    {
+      "area": "console/registration-flows",
+      "id": "C-REG-11",
+      "title": "create registration flow › C-REG-11 the name is unique per tenant: another flow's name cannot be taken, a system flow's name either",
+      "file": "console/registration-flows/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5499,
+      "tickets": []
+    },
+    {
+      "area": "console/registration-flows",
+      "id": "C-REG-12",
+      "title": "create registration flow › C-REG-12 double submit: one POST, one flow",
+      "file": "console/registration-flows/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6176,
+      "tickets": []
+    },
+    {
+      "area": "console/registration-flows",
+      "id": "C-REG-13",
+      "title": "create registration flow › C-REG-13 server error: the message is shown, the form keeps its values, the button is usable again",
+      "file": "console/registration-flows/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7941,
+      "tickets": []
+    },
+    {
+      "area": "console/registration-flows",
+      "id": "C-REG-14",
+      "title": "create registration flow › C-REG-14 a role the server refuses (a system role) is shown to the user, the form keeps its values",
+      "file": "console/registration-flows/form.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 11738,
+      "tickets": [
+        "UIX-257: the flow form offers system roles as flow roles; the server refuses every one of them with a 403"
+      ]
+    },
+    {
+      "area": "console/registration-flows",
+      "id": "C-REG-15",
+      "title": "create registration flow › C-REG-15 a real 4xx (system role chosen, if it is offered) is shown on the form and nothing is created",
+      "file": "console/registration-flows/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6731,
+      "tickets": []
+    },
+    {
+      "area": "console/registration-flows",
+      "id": "C-REG-16",
+      "title": "create registration flow › C-REG-16 refresh mid-form: the browser asks first, nothing is created",
+      "file": "console/registration-flows/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6324,
+      "tickets": []
+    },
+    {
+      "area": "console/registration-flows",
+      "id": "C-REG-17",
+      "title": "create registration flow › C-REG-17 back mid-form: \"Discard changes?\" keeps or drops the edit; back after create sends no second POST",
+      "file": "console/registration-flows/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 8157,
+      "tickets": []
+    },
+    {
+      "area": "console/registration-flows",
+      "id": "C-REG-18",
+      "title": "create registration flow › C-REG-18 keyboard only: name, status, description, switch and checkboxes reachable in order; Enter on Create submits",
+      "file": "console/registration-flows/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6128,
+      "tickets": []
+    },
+    {
+      "area": "console/registration-flows",
+      "id": "C-REG-19",
+      "title": "create registration flow › C-REG-19 keyboard only: the status select opens and closes with the keys and keeps focus",
+      "file": "console/registration-flows/form.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 10051,
+      "tickets": [
+        "UIX-258: choosing an option in the Status select of the registration flow form with the keyboard drops focus to the page body (UIX-221 fixed the user form only)"
+      ]
+    },
+    {
+      "area": "console/registration-flows",
+      "id": "C-REG-20",
+      "title": "create registration flow › C-REG-20 axe scan and raw-key check: the empty form, with errors, with the client list open",
+      "file": "console/registration-flows/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7798,
+      "tickets": []
+    },
+    {
+      "area": "console/registration-flows",
+      "id": "C-REG-21",
+      "title": "client select › C-REG-21 the picked client stays visible in the Client select, also when the unfiltered list does not contain it",
+      "file": "console/registration-flows/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6374,
+      "tickets": []
+    },
+    {
+      "area": "console/registration-flows",
+      "id": "C-REG-22",
+      "title": "create registration flow › C-REG-22 a description of 500 multi-byte characters is accepted, as the form accepts it",
+      "file": "console/registration-flows/form.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 10947,
+      "tickets": [
+        "IAM-040: server length limits count bytes: 500 Cyrillic characters pass the form and are refused with a 400"
+      ]
+    },
+    {
+      "area": "console/registration-flows",
+      "id": "C-REG-23",
+      "title": "create registration flow › C-REG-23 the server enforces the same rules (crafted requests): name, description, status, client, fields, roles",
+      "file": "console/registration-flows/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 4943,
+      "tickets": []
+    },
+    {
+      "area": "console/registration-flows",
+      "id": "C-REG-30",
+      "title": "edit registration flow › C-REG-30 happy path: change the description, status, verification and required fields, saved",
+      "file": "console/registration-flows/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6677,
+      "tickets": []
+    },
+    {
+      "area": "console/registration-flows",
+      "id": "C-REG-31",
+      "title": "edit registration flow › C-REG-31 saving without changes keeps the stored behaviour: verification, required fields and roles are not wiped",
+      "file": "console/registration-flows/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6270,
+      "tickets": []
+    },
+    {
+      "area": "console/registration-flows",
+      "id": "C-REG-32",
+      "title": "edit registration flow › C-REG-32 rename: the new name is saved and the rename warning is shown first",
+      "file": "console/registration-flows/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5989,
+      "tickets": []
+    },
+    {
+      "area": "console/registration-flows",
+      "id": "C-REG-33",
+      "title": "edit registration flow › C-REG-33 required and boundary rules on edit: empty name, 101 characters, 501-character description; no PUT",
+      "file": "console/registration-flows/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6250,
+      "tickets": []
+    },
+    {
+      "area": "console/registration-flows",
+      "id": "C-REG-34",
+      "title": "edit registration flow › C-REG-34 renaming onto another flow's name: 409 on the Name field, the flow unchanged",
+      "file": "console/registration-flows/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6300,
+      "tickets": []
+    },
+    {
+      "area": "console/registration-flows",
+      "id": "C-REG-35",
+      "title": "edit registration flow › C-REG-35 saving a flow under its own name is not a duplicate",
+      "file": "console/registration-flows/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6295,
+      "tickets": []
+    },
+    {
+      "area": "console/registration-flows",
+      "id": "C-REG-36",
+      "title": "edit registration flow › C-REG-36 double click Update Registration Flow: one PUT",
+      "file": "console/registration-flows/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5817,
+      "tickets": []
+    },
+    {
+      "area": "console/registration-flows",
+      "id": "C-REG-37",
+      "title": "edit registration flow › C-REG-37 server error on update: shown, the edit stays in the form",
+      "file": "console/registration-flows/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7855,
+      "tickets": []
+    },
+    {
+      "area": "console/registration-flows",
+      "id": "C-REG-38",
+      "title": "edit registration flow › C-REG-38 an unknown flow id shows \"Registration flow not found\" on the page and on the edit form",
+      "file": "console/registration-flows/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 8471,
+      "tickets": []
+    },
+    {
+      "area": "console/registration-flows",
+      "id": "C-REG-39",
+      "title": "edit registration flow › C-REG-39 back with an unsaved edit asks first; saving, then reloading shows the saved value",
+      "file": "console/registration-flows/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7870,
+      "tickets": []
+    },
+    {
+      "area": "console/registration-flows",
+      "id": "C-REG-40",
+      "title": "edit registration flow › C-REG-40 a system flow: the name is fixed, the form warns and Update is disabled",
+      "file": "console/registration-flows/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6297,
+      "tickets": []
+    },
+    {
+      "area": "console/registration-flows",
+      "id": "C-REG-41",
+      "title": "edit registration flow › C-REG-41 keyboard only: Tab to Description, replace, Enter on Update",
+      "file": "console/registration-flows/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6558,
+      "tickets": []
+    },
+    {
+      "area": "console/registration-flows",
+      "id": "C-REG-42",
+      "title": "edit registration flow › C-REG-42 axe scan and raw-key check: the edit form and the discard dialog",
+      "file": "console/registration-flows/form.spec.ts",
+      "outcome": "pass",
+      "durationMs": 8022,
+      "tickets": []
+    },
+    {
+      "area": "console/registration-flows",
+      "id": "C-REG-50",
+      "title": "flow status and delete › C-REG-50 deactivate from the row: confirm dialog, toast, badge, saved; an inactive flow cannot be named by an invitation",
+      "file": "console/registration-flows/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7536,
+      "tickets": []
+    },
+    {
+      "area": "console/registration-flows",
+      "id": "C-REG-51",
+      "title": "flow status and delete › C-REG-51 activate from the row: toast, badge, saved",
+      "file": "console/registration-flows/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6982,
+      "tickets": []
+    },
+    {
+      "area": "console/registration-flows",
+      "id": "C-REG-52",
+      "title": "flow status and delete › C-REG-52 deactivate and activate from the details header; the badge follows",
+      "file": "console/registration-flows/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7231,
+      "tickets": []
+    },
+    {
+      "area": "console/registration-flows",
+      "id": "C-REG-53",
+      "title": "flow status and delete › C-REG-53 the row menu offers only what is valid for the flow (custom active, custom inactive, system)",
+      "file": "console/registration-flows/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 8703,
+      "tickets": []
+    },
+    {
+      "area": "console/registration-flows",
+      "id": "C-REG-54",
+      "title": "flow status and delete › C-REG-54 the server refuses what the menu hides: a system flow cannot be deactivated, changed or deleted",
+      "file": "console/registration-flows/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5442,
+      "tickets": []
+    },
+    {
+      "area": "console/registration-flows",
+      "id": "C-REG-55",
+      "title": "flow status and delete › C-REG-55 the status is shown as a translated label, not the raw enum",
+      "file": "console/registration-flows/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6737,
+      "tickets": []
+    },
+    {
+      "area": "console/registration-flows",
+      "id": "C-REG-56",
+      "title": "flow status and delete › C-REG-56 delete from the row: the button waits for the exact name; toast, gone from the list and the API",
+      "file": "console/registration-flows/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6930,
+      "tickets": []
+    },
+    {
+      "area": "console/registration-flows",
+      "id": "C-REG-57",
+      "title": "flow status and delete › C-REG-57 delete from the details header lands on the listing",
+      "file": "console/registration-flows/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7199,
+      "tickets": []
+    },
+    {
+      "area": "console/registration-flows",
+      "id": "C-REG-58",
+      "title": "flow status and delete › C-REG-58 a deleted flow's name is free again",
+      "file": "console/registration-flows/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5720,
+      "tickets": []
+    },
+    {
+      "area": "console/registration-flows",
+      "id": "C-REG-59",
+      "title": "flow status and delete › C-REG-59 server errors on activate, deactivate and delete: shown, nothing claims success, the flow is unchanged",
+      "file": "console/registration-flows/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 9332,
+      "tickets": []
+    },
+    {
+      "area": "console/registration-flows",
+      "id": "C-REG-60",
+      "title": "flow status and delete › C-REG-60 a real 4xx on status (flow deleted elsewhere) is shown to the user",
+      "file": "console/registration-flows/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7267,
+      "tickets": []
+    },
+    {
+      "area": "console/registration-flows",
+      "id": "C-REG-61",
+      "title": "flow status and delete › C-REG-61 reload with a confirm dialog open closes it and writes nothing; back after deleting sends no second DELETE",
+      "file": "console/registration-flows/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 9135,
+      "tickets": []
+    },
+    {
+      "area": "console/registration-flows",
+      "id": "C-REG-62",
+      "title": "flow status and delete › C-REG-62 keyboard only: open the row menu, choose Deactivate, Escape closes the dialog and focus stays on the page",
+      "file": "console/registration-flows/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7140,
+      "tickets": []
+    },
+    {
+      "area": "console/registration-flows",
+      "id": "C-REG-63",
+      "title": "flow status and delete › C-REG-63 axe scan and raw-key check: the delete dialog and the header menu",
+      "file": "console/registration-flows/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7828,
+      "tickets": []
+    },
+    {
+      "area": "console/registration-flows",
+      "id": "C-REG-65",
+      "title": "flow status and delete › C-REG-65 axe scan and raw-key check: the Deactivate and Activate dialogs",
+      "file": "console/registration-flows/status.spec.ts",
+      "outcome": "pass",
+      "durationMs": 9199,
+      "tickets": []
+    },
+    {
+      "area": "console/registration-flows",
+      "id": "C-REG-70",
+      "title": "flow roles › C-REG-70 assign a role: the dialog lists custom roles only, the toast, the row, the API",
+      "file": "console/registration-flows/roles.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6255,
+      "tickets": []
+    },
+    {
+      "area": "console/registration-flows",
+      "id": "C-REG-71",
+      "title": "flow roles › C-REG-71 nothing selected: Assign Roles is disabled, so no request can be sent",
+      "file": "console/registration-flows/roles.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6589,
+      "tickets": []
+    },
+    {
+      "area": "console/registration-flows",
+      "id": "C-REG-72",
+      "title": "flow roles › C-REG-72 Select All selects the roles that are listed, and only those; Deselect All clears them",
+      "file": "console/registration-flows/roles.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 11945,
+      "tickets": [
+        "UIX-259: Select All of the Assign Roles dialog selects every role of the tenant, including system and inactive roles the list hides, so the request is refused"
+      ]
+    },
+    {
+      "area": "console/registration-flows",
+      "id": "C-REG-73",
+      "title": "flow roles › C-REG-73 remove a role: the dialog names it, Cancel writes nothing, Remove answers with a toast and the API",
+      "file": "console/registration-flows/roles.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7264,
+      "tickets": []
+    },
+    {
+      "area": "console/registration-flows",
+      "id": "C-REG-74",
+      "title": "flow roles › C-REG-74 server error on assign and on remove: shown, nothing claims success, nothing changes",
+      "file": "console/registration-flows/roles.spec.ts",
+      "outcome": "pass",
+      "durationMs": 14202,
+      "tickets": []
+    },
+    {
+      "area": "console/registration-flows",
+      "id": "C-REG-75",
+      "title": "flow roles › C-REG-75 the server holds the rules the dialog states: system roles, a 51-role payload, an unknown role and a duplicate are refused",
+      "file": "console/registration-flows/roles.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5514,
+      "tickets": []
+    },
+    {
+      "area": "console/registration-flows",
+      "id": "C-REG-76",
+      "title": "flow roles › C-REG-76 axe scan and raw-key check: the Roles tab with a role and the row menu",
+      "file": "console/registration-flows/roles.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 6829,
+      "tickets": [
+        "UIX-260: the role rows of a registration flow nest a menu button inside a clickable row: axe nested-interactive (same class as UIX-220 and UIX-234)"
+      ]
+    },
+    {
+      "area": "console/registration-flows",
+      "id": "C-REG-77",
+      "title": "flow roles › C-REG-77 double click Assign Roles: one POST",
+      "file": "console/registration-flows/roles.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 7064,
+      "tickets": [
+        "UIX-254: the Assign Roles dialog of a registration flow accepts a second click while the first request is in flight (same class as UIX-226)"
+      ]
+    },
+    {
+      "area": "console/registration-flows",
+      "id": "C-REG-90",
+      "title": "registration flows listing › C-REG-90 search finds a flow by name and by description; a miss shows the empty state",
+      "file": "console/registration-flows/listing.spec.ts",
+      "outcome": "pass",
+      "durationMs": 8317,
+      "tickets": []
+    },
+    {
+      "area": "console/registration-flows",
+      "id": "C-REG-91",
+      "title": "registration flows listing › C-REG-91 the Status and Type filters narrow the list and survive a reload",
+      "file": "console/registration-flows/listing.spec.ts",
+      "outcome": "pass",
+      "durationMs": 8847,
+      "tickets": []
+    },
+    {
+      "area": "console/registration-flows",
+      "id": "C-REG-92",
+      "title": "registration flows listing › C-REG-92 a row shows the name, a System badge for the system flow, the description and a copy button",
+      "file": "console/registration-flows/listing.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7129,
+      "tickets": []
+    },
+    {
+      "area": "console/registration-flows",
+      "id": "C-REG-93",
+      "title": "registration flows listing › C-REG-93 a row opens the details page; back returns to the same filtered list",
+      "file": "console/registration-flows/listing.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5860,
+      "tickets": []
+    },
+    {
+      "area": "console/registration-flows",
+      "id": "C-REG-94",
+      "title": "registration flows listing › C-REG-94 keyboard only: Tab reaches search, then New Registration Flow; Enter opens the form",
+      "file": "console/registration-flows/listing.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6105,
+      "tickets": []
+    },
+    {
+      "area": "console/registration-flows",
+      "id": "C-REG-95",
+      "title": "registration flows listing › C-REG-95 axe scan and raw-key check: the listing and its row menu",
+      "file": "console/registration-flows/listing.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7644,
+      "tickets": []
+    },
+    {
+      "area": "console/registration-flows",
+      "id": "C-REG-100",
+      "title": "registration flow details and link › C-REG-100 the header and the Overview tab show the client, status, behaviour and the registration link",
+      "file": "console/registration-flows/listing.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7070,
+      "tickets": []
+    },
+    {
+      "area": "console/registration-flows",
+      "id": "C-REG-102",
+      "title": "registration flow details and link › C-REG-102 a system flow has no registration link and says why",
+      "file": "console/registration-flows/listing.spec.ts",
+      "outcome": "pass",
+      "durationMs": 6052,
+      "tickets": []
+    },
+    {
+      "area": "console/registration-flows",
+      "id": "C-REG-103",
+      "title": "registration flow details and link › C-REG-103 the Roles tab and the active tab survive a reload",
+      "file": "console/registration-flows/listing.spec.ts",
+      "outcome": "pass",
+      "durationMs": 7233,
+      "tickets": []
+    },
+    {
+      "area": "console/registration-flows",
+      "id": "C-REG-110",
+      "title": "permission denied for a lesser role › C-REG-110 a registration-flow:read-only admin sees the list but not New Registration Flow; the create and edit routes are refused",
+      "file": "console/registration-flows/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5431,
+      "tickets": []
+    },
+    {
+      "area": "console/registration-flows",
+      "id": "C-REG-111",
+      "title": "permission denied for a lesser role › C-REG-111 a registration-flow:read-only admin is not offered Edit, status, Delete, Assign Role or Remove Role",
+      "file": "console/registration-flows/access.spec.ts",
+      "outcome": "known-bug",
+      "durationMs": 9546,
+      "tickets": [
+        "UIX-256: the registration flow menus, header and Roles tab offer Edit, status, Delete, Assign Role and Remove Role to a role that only holds registration-flow:read (same class as UIX-233)"
+      ]
+    },
+    {
+      "area": "console/registration-flows",
+      "id": "C-REG-112",
+      "title": "permission denied for a lesser role › C-REG-112 writes from a registration-flow:read-only session are refused by the server (403), nothing changes",
+      "file": "console/registration-flows/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 4196,
+      "tickets": []
+    },
+    {
+      "area": "console/registration-flows",
+      "id": "C-REG-113",
+      "title": "permission denied for a lesser role › C-REG-113 a user with no flow permissions cannot read flows either; the route says so",
+      "file": "console/registration-flows/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 4007,
+      "tickets": []
+    },
+    {
+      "area": "console/registration-flows",
+      "id": "C-REG-114",
+      "title": "permission denied for a lesser role › C-REG-114 a lesser admin cannot grant a flow a role they lack, or raise their own access through a flow",
+      "file": "console/registration-flows/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 4121,
+      "tickets": []
+    },
+    {
+      "area": "console/registration-flows",
+      "id": "C-REG-115",
+      "title": "permission denied for a lesser role › C-REG-115 axe scan of the read-only listing",
+      "file": "console/registration-flows/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 5390,
+      "tickets": []
+    },
+    {
+      "area": "console/registration-flows",
+      "id": "C-REG-120",
+      "title": "cross-tenant isolation › C-REG-120 another tenant's flow is not found in this console: details, edit; every request answers 404 and nothing changes",
+      "file": "console/registration-flows/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 8356,
+      "tickets": []
+    },
+    {
+      "area": "console/registration-flows",
+      "id": "C-REG-121",
+      "title": "cross-tenant isolation › C-REG-121 a flow cannot be built on another tenant's client, or given another tenant's role",
+      "file": "console/registration-flows/access.spec.ts",
+      "outcome": "pass",
+      "durationMs": 769,
+      "tickets": []
+    }
+  ]
+}

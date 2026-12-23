@@ -1,4 +1,4 @@
-# UIX-255: The "This device" badge on Trusted Devices fails the AA contrast minimum
+# UIX-316: The "This device" badge on Trusted Devices fails the AA contrast minimum
 
 | Field | Value |
 |---|---|
@@ -28,4 +28,4 @@ Use the semantic tokens that UIX-202 introduced (a solid or darker foreground on
 - [ ] Case I-ACC-73 passes without `knownBug`; drop the `exclude: ['span.rounded-full']` in I-ACC-71.
 
 ## Tests to add
-- Remove the `knownBug('UIX-255', …)` line in `web/e2e/tests/identity/account/devices.spec.ts`.
+- Remove the `knownBug('UIX-316', …)` line in `web/e2e/tests/identity/account/devices.spec.ts`.

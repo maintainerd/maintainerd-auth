@@ -1,4 +1,4 @@
-# IDP-040: "Request export" discards the exported data and promises an email that is never sent
+# IDP-046: "Request export" discards the exported data and promises an email that is never sent
 
 | Field | Value |
 |---|---|
@@ -28,4 +28,4 @@ Either make the page offer the response as a file (build a `Blob` from `data` an
 - [ ] Case I-ACC-120 passes without `knownBug`.
 
 ## Tests to add
-- Remove the `knownBug('IDP-040', …)` line in I-ACC-120 (`web/e2e/tests/identity/account/data.spec.ts`); add a download assertion.
+- Remove the `knownBug('IDP-046', …)` line in I-ACC-120 (`web/e2e/tests/identity/account/data.spec.ts`); add a download assertion.

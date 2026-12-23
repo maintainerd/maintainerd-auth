@@ -1,4 +1,4 @@
-# UIX-253: The preferences language is never saved: the form sends `language`, the API only knows `preferred_language`
+# UIX-314: The preferences language is never saved: the form sends `language`, the API only knows `preferred_language`
 
 | Field | Value |
 |---|---|
@@ -31,4 +31,4 @@ Send `preferred_language` (and `locale`, or drop `locale` from the API) from the
 - [ ] Case I-ACC-81 passes without `knownBug`.
 
 ## Tests to add
-- Identity: `services/api/account` test that `updateUserSettings` sends `preferred_language`. Remove the `knownBug('UIX-253', …)` line from I-ACC-81 in `web/e2e/tests/identity/account/settings.spec.ts`.
+- Identity: `services/api/account` test that `updateUserSettings` sends `preferred_language`. Remove the `knownBug('UIX-314', …)` line from I-ACC-81 in `web/e2e/tests/identity/account/settings.spec.ts`.

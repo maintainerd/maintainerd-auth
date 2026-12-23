@@ -37,6 +37,6 @@ The serious problems are concentrated in two places. First, the MFA challenge to
 | ✅ Done | [AUN-013](AUN-013-lockout-counter-keyed-on-identifier-as-typed.md) | ⚪ Low | Security | The account-lockout counter is keyed on the identifier exactly as typed, so username and email are two separate budgets for one account | Confirmed |
 | ✅ Done | [AUN-014](AUN-014-trusted-device-row-not-keyed-by-tenant.md) | ⚪ Low | Bug | A trusted-device row is keyed by (user, device) without the tenant, so trusting a browser in one tenant silently drops the trust granted in another | Confirmed |
 | ✅ Done | [AUN-020](AUN-020-refresh-ignores-disabled-client.md) | ⚪ Low | Bug | First-party refresh keeps working after the client is disabled | Confirmed |
-| ⬜ Todo | [AUN-023](AUN-023-starting-a-passkey-assertion-for-an-account-with-no-passkey-answers-50.md) | ⚪ Low | Bug | Starting a passkey assertion for an account with no passkey answers 500 | Confirmed |
-| ⬜ Todo | [AUN-024](AUN-024-the-identity-link-callback-answers-401-for-an-unknown-or-used-state-an.md) | ⚪ Low | Bug | The identity-link callback answers 401 for an unknown or used state, and the client retries it | Confirmed |
+| ⬜ Todo | [AUN-029](AUN-029-starting-a-passkey-assertion-for-an-account-with-no-passkey-answers-50.md) | ⚪ Low | Bug | Starting a passkey assertion for an account with no passkey answers 500 | Confirmed |
+| ⬜ Todo | [AUN-030](AUN-030-the-identity-link-callback-answers-401-for-an-unknown-or-used-state-an.md) | ⚪ Low | Bug | The identity-link callback answers 401 for an unknown or used state, and the client retries it | Confirmed |
 <!-- index:end -->

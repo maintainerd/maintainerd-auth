@@ -134,7 +134,7 @@ test.describe('sessions page', () => {
   })
 
   test('I-SES-19 double click on Sign out other devices: one DELETE', async ({ page, readyUser }) => {
-    knownBug('UIX-245', 'Sign out other devices, the Sign out everywhere confirm and Cancel the deletion accept a second click in flight')
+    knownBug('UIX-306', 'Sign out other devices, the Sign out everywhere confirm and Cancel the deletion accept a second click in flight')
     const user = await readyUser({ label: 'qa-ses' })
     const two = await apiSignIn(user)
     await signInToIdentity(page, user)
@@ -146,7 +146,7 @@ test.describe('sessions page', () => {
   })
 
   test('I-SES-21 double click on the confirm of Sign out everywhere: one DELETE', async ({ page, readyUser }) => {
-    knownBug('UIX-245', 'Sign out other devices, the Sign out everywhere confirm and Cancel the deletion accept a second click in flight')
+    knownBug('UIX-306', 'Sign out other devices, the Sign out everywhere confirm and Cancel the deletion accept a second click in flight')
     const user = await readyUser({ label: 'qa-ses' })
     await apiSignIn(user)
     await signInToIdentity(page, user)
@@ -283,7 +283,7 @@ test.describe('sessions page', () => {
   })
 
   test('I-SES-22 closing the Sign out everywhere dialog returns focus to the button that opened it', async ({ page, readyUser }) => {
-    knownBug('UIX-246', 'closing the identity dialogs drops focus to the page body')
+    knownBug('UIX-307', 'closing the identity dialogs drops focus to the page body')
     const user = await readyUser({ label: 'qa-ses' })
     await signInToIdentity(page, user)
     await openSessions(page)

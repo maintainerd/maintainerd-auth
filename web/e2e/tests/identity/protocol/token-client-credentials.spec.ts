@@ -11,7 +11,7 @@ const GRANTS = ['client_credentials']
 
 test.describe('token: client_credentials', () => {
   test('P-OAU-48 unauthorized_client is answered 400, as RFC 6749 §5.2 lists it (only invalid_client is 401)', async ({ operator }) => {
-    knownBug('OAU-041', 'unauthorized_client is answered with HTTP 401 instead of 400')
+    knownBug('OAU-044', 'unauthorized_client is answered with HTTP 401 instead of 400')
     const ctx = await api(IDENTITY_API)
     const codeOnly = await createClient(operator, { grants: ['authorization_code'] })
     const res = await token(ctx, cc(), { basic: codeOnly })

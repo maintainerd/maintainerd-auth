@@ -1,4 +1,4 @@
-# UIX-250: Profile name limits are counted in UTF-16 units by the form and in characters by the server: 100 emoji are refused
+# UIX-311: Profile name limits are counted in UTF-16 units by the form and in characters by the server: 100 emoji are refused
 
 | Field | Value |
 |---|---|
@@ -28,4 +28,4 @@ Validate with `[...value].length` (or `Array.from`) against the same constants.
 - [ ] Case I-ACC-21 passes without `knownBug`.
 
 ## Tests to add
-- Remove the `knownBug('UIX-250', …)` line from I-ACC-21 in `profiles.spec.ts`; unit test of the length rule.
+- Remove the `knownBug('UIX-311', …)` line from I-ACC-21 in `profiles.spec.ts`; unit test of the length rule.

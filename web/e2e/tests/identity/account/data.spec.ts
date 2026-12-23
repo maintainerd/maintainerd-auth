@@ -40,7 +40,7 @@ test.describe('data and privacy', () => {
   })
 
   test('I-ACC-120 A: requesting an export gives the person their data to download', async ({ page }) => {
-    knownBug('IDP-040', 'GET /account/export answers with the data inline, the page ignores it and says an email will follow: no download is ever offered')
+    knownBug('IDP-046', 'GET /account/export answers with the data inline, the page ignores it and says an email will follow: no download is ever offered')
     await page.goto('/account/data')
     const exported = await pageFetch(page, 'GET', `${API}/account/export`)
     expect(exported.status).toBe(200)
@@ -141,19 +141,19 @@ test.describe('data and privacy', () => {
   })
 
   test('I-ACC-139 D: a whitespace-only policy_version is refused', async ({ page }) => {
-    knownBug('IDP-039', 'POST /account/consent stores a whitespace-only policy_version (same class as the whitespace-only preferences)')
+    knownBug('IDP-045', 'POST /account/consent stores a whitespace-only policy_version (same class as the whitespace-only preferences)')
     expect(await give(page, 'terms_of_service', '   ')).toBe(400)
   })
 
   test('I-ACC-129 D: policy_version is counted in characters, not bytes: 50 multi-byte characters fit', async ({ page }) => {
-    knownBug('IDP-041', 'POST /account/consent measures policy_version in bytes (len) against a 50-character column: 26 accented letters are refused')
+    knownBug('IDP-047', 'POST /account/consent measures policy_version in bytes (len) against a 50-character column: 26 accented letters are refused')
     const version = 'é'.repeat(50)
     expect((await pageFetch(page, 'POST', `${API}/account/consent`, { consent_type: 'privacy_policy', policy_version: version })).status).toBe(200)
     expect((await ledger(page))[0].policy_version).toBe(version)
   })
 
   test('I-ACC-130 E: recording the same consent twice is answered, not a 500', async ({ page }) => {
-    knownBug('IDP-042', 'POST /account/consent answers 500 "Failed to record consent" when the same type and version is recorded again')
+    knownBug('IDP-048', 'POST /account/consent answers 500 "Failed to record consent" when the same type and version is recorded again')
     expect(await give(page, 'data_processing', 'v1')).toBe(200)
     // Idempotent (200) or a conflict (409): never a server error.
     expect([200, 409]).toContain(await give(page, 'data_processing', 'v1'))
@@ -163,7 +163,7 @@ test.describe('data and privacy', () => {
   })
 
   test('I-ACC-131 F: a double click on Withdraw sends one POST', async ({ page }) => {
-    knownBug('UIX-245', 'a fast double click on "Withdraw" sends two POST /account/consents/withdraw: the button is only disabled after the re-render')
+    knownBug('UIX-306', 'a fast double click on "Withdraw" sends two POST /account/consents/withdraw: the button is only disabled after the re-render')
     await give(page, 'terms_of_service')
     await page.goto('/account/data')
     await expectExactlyOneWrite(page, WITHDRAW, () => rapidClick(page.getByRole('button', { name: 'Withdraw' })), () => expect(toast(page, 'Consent withdrawn')).toBeVisible())
@@ -253,7 +253,7 @@ test.describe('data and privacy', () => {
     await page.getByRole('button', { name: 'Withdraw' }).focus()
     await page.keyboard.press('Enter')
     await expect(toast(page, 'Consent withdrawn')).toBeVisible()
-    // The withdrawn row's unnamed button is I-ACC-140 (UIX-257): left out here.
+    // The withdrawn row's unnamed button is I-ACC-140 (UIX-318): left out here.
     await expectAccessible(page, 'data and privacy after a withdrawal', { exclude: ['div.shrink-0 > button'] })
     await page.getByRole('button', { name: 'Request export' }).focus()
     await page.keyboard.press('Enter')
@@ -282,7 +282,7 @@ test.describe('data and privacy', () => {
   })
 
   test('I-ACC-140 K: a withdrawn consent row has no button without a name', async ({ page }) => {
-    knownBug('UIX-257', 'a withdrawn consent row renders an icon-only button with no accessible name (axe button-name, critical)')
+    knownBug('UIX-318', 'a withdrawn consent row renders an icon-only button with no accessible name (axe button-name, critical)')
     await give(page, 'terms_of_service')
     await page.goto('/account/data')
     await page.getByRole('button', { name: 'Withdraw' }).click()

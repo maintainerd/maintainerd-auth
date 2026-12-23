@@ -1,4 +1,4 @@
-# UIX-251: Remove then Save on a profile with an uploaded avatar sends nothing and says nothing
+# UIX-312: Remove then Save on a profile with an uploaded avatar sends nothing and says nothing
 
 | Field | Value |
 |---|---|
@@ -28,4 +28,4 @@ Send the removal (the code path `deletePicture` exists) and clear the stored-val
 - [ ] Case I-ACC-17 passes without `knownBug`.
 
 ## Tests to add
-- Remove the `knownBug('UIX-251', …)` line from I-ACC-17 in `profiles.spec.ts`; vitest for ProfileFormPage (remove path).
+- Remove the `knownBug('UIX-312', …)` line from I-ACC-17 in `profiles.spec.ts`; vitest for ProfileFormPage (remove path).

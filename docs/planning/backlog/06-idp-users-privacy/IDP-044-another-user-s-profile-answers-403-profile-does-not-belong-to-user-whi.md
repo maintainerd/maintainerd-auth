@@ -1,4 +1,4 @@
-# IDP-038: Another user's profile answers 403 "profile does not belong to user" while a missing one answers 404
+# IDP-044: Another user's profile answers 403 "profile does not belong to user" while a missing one answers 404
 
 | Field | Value |
 |---|---|
@@ -29,4 +29,4 @@ Map the ownership miss to `apperror.NewNotFound("profile")` in all four service 
 - [ ] Case I-ACC-09 passes without `knownBug`.
 
 ## Tests to add
-- Go: service tests for the four methods with a foreign profile (expect NotFound). Remove the `knownBug('IDP-038', …)` line from case I-ACC-09 in `web/e2e/tests/identity/account/profiles.spec.ts`.
+- Go: service tests for the four methods with a foreign profile (expect NotFound). Remove the `knownBug('IDP-044', …)` line from case I-ACC-09 in `web/e2e/tests/identity/account/profiles.spec.ts`.

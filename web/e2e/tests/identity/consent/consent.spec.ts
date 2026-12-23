@@ -13,7 +13,7 @@ import { CodeFlow, createClient, tokenRequest } from './consent'
 const CONSENT_URL = new RegExp(`^${IDENTITY}/oauth/consent/`)
 const CONSENT_POST = { method: 'POST', path: '/api/v1/oauth/consent' } as const
 const SCOPES = 'openid profile email offline_access'
-// The hosted login's copyright footer (text-muted-foreground/70) fails contrast on every LoginLayout screen: UIX-247.
+// The hosted login's copyright footer (text-muted-foreground/70) fails contrast on every LoginLayout screen: UIX-245.
 const LOGIN_FOOTER = { exclude: ['.text-muted-foreground\\/70'] }
 const ALLOWED = ['openid', 'profile', 'email', 'offline_access']
 

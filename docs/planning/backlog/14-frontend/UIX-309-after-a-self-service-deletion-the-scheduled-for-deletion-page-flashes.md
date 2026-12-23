@@ -1,4 +1,4 @@
-# UIX-248: After a self-service deletion the "scheduled for deletion" page flashes and the browser ends on the sign-in page
+# UIX-309: After a self-service deletion the "scheduled for deletion" page flashes and the browser ends on the sign-in page
 
 | Field | Value |
 |---|---|
@@ -29,4 +29,4 @@ Navigate to the scheduled page first (or mark it a signed-out route that the aut
 - [ ] Case I-DEL-18 passes without `knownBug`.
 
 ## Tests to add
-- Remove the `knownBug('UIX-248', …)` line from I-DEL-18 (`web/e2e/tests/identity/account-deletion/delete.spec.ts`).
+- Remove the `knownBug('UIX-309', …)` line from I-DEL-18 (`web/e2e/tests/identity/account-deletion/delete.spec.ts`).

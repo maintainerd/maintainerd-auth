@@ -1,4 +1,4 @@
-# UIX-254: No identity form asks before a reload or navigation discards unsaved changes
+# UIX-315: No identity form asks before a reload or navigation discards unsaved changes
 
 | Field | Value |
 |---|---|
@@ -28,4 +28,4 @@ Share the console's dirty-form guard (a hook that registers `beforeunload` while
 - [ ] Case I-ACC-91 passes without `knownBug`.
 
 ## Tests to add
-- Remove the `knownBug('UIX-254', …)` line from I-ACC-91 in `web/e2e/tests/identity/account/settings.spec.ts`; add the same case for the profile form.
+- Remove the `knownBug('UIX-315', …)` line from I-ACC-91 in `web/e2e/tests/identity/account/settings.spec.ts`; add the same case for the profile form.

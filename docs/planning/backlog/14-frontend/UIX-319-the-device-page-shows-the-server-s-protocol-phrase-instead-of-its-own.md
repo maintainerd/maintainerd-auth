@@ -1,4 +1,4 @@
-# UIX-258: The device page shows the server's protocol phrase instead of its own "not valid or expired" copy
+# UIX-319: The device page shows the server's protocol phrase instead of its own "not valid or expired" copy
 
 | Field | Value |
 |---|---|
@@ -29,4 +29,4 @@ For the lookup call, map any 400/404 to `oauth.device.invalidCode` (the status i
 - [ ] Case I-CON-46 passes without `knownBug`.
 
 ## Tests to add
-- Remove `knownBug('UIX-258', …)` from case I-CON-46 in `web/e2e/tests/identity/consent/device.spec.ts`.
+- Remove `knownBug('UIX-319', …)` from case I-CON-46 in `web/e2e/tests/identity/consent/device.spec.ts`.

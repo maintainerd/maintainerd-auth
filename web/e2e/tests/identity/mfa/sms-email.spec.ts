@@ -189,7 +189,7 @@ test.describe('SMS', () => {
   })
 
   test('I-MFA-26 double click on Send verification code and on Verify & enable: one write each', async ({ page, readyUser }) => {
-    knownBug('UIX-245', 'Identity MFA buttons send a second request on a fast double click (no submit-once guard)')
+    knownBug('UIX-306', 'Identity MFA buttons send a second request on a fast double click (no submit-once guard)')
     await signedIn(page, readyUser, 'qa-sms-f')
     await page.goto('/account/mfa/sms')
     const mark = logMark()
@@ -245,7 +245,7 @@ test.describe('SMS', () => {
   })
 
   test('I-MFA-51 double click on the Remove confirmation for SMS: one DELETE', async ({ page, readyUser }) => {
-    knownBug('UIX-245', 'Identity MFA buttons send a second request on a fast double click (no submit-once guard)')
+    knownBug('UIX-306', 'Identity MFA buttons send a second request on a fast double click (no submit-once guard)')
     // A user who signed in with the authenticator holds a fresh step-up, so the removal needs no dialog.
     const user = await readyUser({ label: 'qa-sms-f2', totp: true })
     await signIn(page, user)
@@ -381,7 +381,7 @@ test.describe('email one-time code', () => {
   })
 
   test('I-MFA-49 double click on Send verification code and on Verify & enable (email): one write each', async ({ page, readyUser }) => {
-    knownBug('UIX-245', 'Identity MFA buttons send a second request on a fast double click (no submit-once guard)')
+    knownBug('UIX-306', 'Identity MFA buttons send a second request on a fast double click (no submit-once guard)')
     const user = await signedIn(page, readyUser, 'qa-mail-f')
     await page.goto('/account/mfa/email-otp')
     const before = sink.mails.length
@@ -422,7 +422,7 @@ test.describe('email one-time code', () => {
   })
 
   test('I-MFA-52 double click on the Remove confirmation for email OTP: one DELETE', async ({ page, readyUser }) => {
-    knownBug('UIX-245', 'Identity MFA buttons send a second request on a fast double click (no submit-once guard)')
+    knownBug('UIX-306', 'Identity MFA buttons send a second request on a fast double click (no submit-once guard)')
     const user = await readyUser({ label: 'qa-mail-f2', totp: true })
     await signIn(page, user)
     await enrolEmailViaApi(user)

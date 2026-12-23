@@ -155,7 +155,7 @@ test.describe('linked identities', () => {
   })
 
   test('I-ACC-106 F: a double click on Disconnect sends one DELETE', async ({ page }) => {
-    knownBug('UIX-245', 'a fast double click on "Disconnect" sends two DELETE /account/identities/{id}: the button is only disabled after the re-render')
+    knownBug('UIX-306', 'a fast double click on "Disconnect" sends two DELETE /account/identities/{id}: the button is only disabled after the re-render')
     const linked = [external('github', 'dbl@e2e.test')]
     await withExternalIdentities(page, linked)
     await offerProviders(page)
@@ -312,7 +312,7 @@ test.describe('linked identities', () => {
   })
 
   test('I-ACC-115 K: closing the dialog with Escape returns the focus to "Add account"', async ({ page }) => {
-    knownBug('UIX-246', 'the identity app does not return focus to the opener when a state-opened dialog closes (the console does, UIX-236)')
+    knownBug('UIX-307', 'the identity app does not return focus to the opener when a state-opened dialog closes (the console does, UIX-236)')
     await offerProviders(page)
     await page.goto('/account/identities')
     const add = page.getByRole('button', { name: 'Add account' })
@@ -326,7 +326,7 @@ test.describe('linked identities', () => {
   })
 
   test('I-ACC-116 G: an unknown or used link state is a client error, not a 401', async ({ page }) => {
-    knownBug('AUN-024', 'POST /account/identities/link/callback answers 401 "this link request is no longer valid", which the client treats as an expired session and retries')
+    knownBug('AUN-030', 'POST /account/identities/link/callback answers 401 "this link request is no longer valid", which the client treats as an expired session and retries')
     const res = await pageFetch(page, 'POST', '/api/v1/account/identities/link/callback', { state: 'never-started', code: 'x', redirect_uri: `${IDENTITY}/account/identities` })
     expect([400, 404, 409, 410]).toContain(res.status)
   })

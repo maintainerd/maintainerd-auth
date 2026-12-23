@@ -1,4 +1,4 @@
-# UIX-245: The identity app's MFA buttons accept a second click while the first request is in flight
+# UIX-306: The identity app's MFA buttons accept a second click while the first request is in flight
 
 | Field | Value |
 |---|---|
@@ -34,7 +34,7 @@ Port `useSubmitOnce` to the identity app and wrap the handler of each button abo
 
 ## Tests to add
 - Identity: a unit test for the hook that fires two clicks before the mutation resolves and asserts one call.
-- Remove the `knownBug('UIX-245', …)` lines from `web/e2e/tests/identity/mfa/`.
+- Remove the `knownBug('UIX-306', …)` lines from `web/e2e/tests/identity/mfa/`.
 
 ## Also found
 Same class on the other identity pages, found by the other lanes: Sign out other devices, the Sign out everywhere confirm and Cancel the deletion (I-SES-19, I-SES-21, I-DEL-20); delete-profile confirm, Send code and Send password reset link (I-ACC-25, I-ACC-27); Save preferences, consent Withdraw and Disconnect (I-ACC-87, I-ACC-131, I-ACC-106). Fix them in the same change.

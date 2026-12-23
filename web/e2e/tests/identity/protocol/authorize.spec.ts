@@ -266,7 +266,7 @@ test.describe('authorize in the browser', () => {
   })
 
   test('P-OAU-31 the authorize error page passes axe (WCAG 2.1 A/AA)', async ({ page, operator }) => {
-    knownBug('UIX-247', 'the hosted-login footer text fails colour contrast (2.96:1)')
+    knownBug('UIX-245', 'the hosted-login footer text fails colour contrast (2.96:1)')
     const client = await createClient(operator, { type: 'spa' })
     await page.goto(`${IDENTITY}/oauth/authorize?response_type=code&client_id=${client.id}&redirect_uri=https://evil.example/cb&code_challenge=${pkce().challenge}&code_challenge_method=S256&scope=openid&state=s`)
     await expect(page.getByRole('alert')).toBeVisible()

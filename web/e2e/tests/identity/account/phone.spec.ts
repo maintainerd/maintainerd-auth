@@ -101,7 +101,7 @@ test('I-ACC-24 verify a phone: send, wrong code, resend throttle, confirm, taken
 })
 
 test('I-ACC-25 a double click on a button that is not a form submit sends one request: send code, send reset link', async ({ page, readyUser }) => {
-  knownBug('UIX-245', 'identity buttons accept a second click while the request is in flight (send code, reset link, delete profile)')
+  knownBug('UIX-306', 'identity buttons accept a second click while the request is in flight (send code, reset link, delete profile)')
   const user = await readyUser({ label: 'qa-dbl' })
   await signInToIdentity(page, user)
   await page.goto('/account/phone')

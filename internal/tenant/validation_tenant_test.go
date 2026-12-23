@@ -1,6 +1,7 @@
 package tenant
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -200,4 +201,37 @@ func TestTenantMemberFilterDto_Validate(t *testing.T) {
 		f := TenantMemberFilterDTO{PaginationRequestDTO: validPagination(), Role: &bad}
 		require.Error(t, f.Validate())
 	})
+}
+
+// TEN-029: tenants.display_name is VARCHAR(255); longer answered 500. The rule
+// counts characters, so 255 multi-byte characters pass and 256 do not.
+func TestTenantDisplayName_Length(t *testing.T) {
+	for name, display := range map[string]string{
+		"empty":          "",
+		"255 characters": strings.Repeat("a", 255),
+		"255 wide runes": strings.Repeat("é", 255),
+		"255 three-byte": strings.Repeat("日", 255),
+	} {
+		t.Run("create accepts "+name, func(t *testing.T) {
+			d := validTenantCreate()
+			d.DisplayName = display
+			assert.NoError(t, d.Validate())
+		})
+	}
+	for name, display := range map[string]string{
+		"256 characters": strings.Repeat("a", 256),
+		"256 wide runes": strings.Repeat("日", 256),
+	} {
+		t.Run("create refuses "+name, func(t *testing.T) {
+			d := validTenantCreate()
+			d.DisplayName = display
+			err := d.Validate()
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), "display_name")
+		})
+		t.Run("update refuses "+name, func(t *testing.T) {
+			d := TenantUpdateRequestDTO{Name: "updated-tenant", DisplayName: display, Description: "An updated tenant description", Status: shared.StatusActive}
+			require.Error(t, d.Validate())
+		})
+	}
 }

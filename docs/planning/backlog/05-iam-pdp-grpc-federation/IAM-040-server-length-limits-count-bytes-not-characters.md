@@ -16,6 +16,7 @@ The console and the API docs state limits in characters (a description of at mos
 
 ## Evidence
 - Case C-PRM-08: create a permission with a 200-character description made of `é`. The form passes it, `POST /api/v1/permissions` answers 400 with the message above, and the toast shows it.
+- Case C-TEN-19 (QA run 2026-12-23, console Tenants): a tenant description of 200 `ü` is refused by `POST /tenants` (`Length(8, 200)` counts 400 bytes) although the form accepts it.
 - The same rule is used for descriptions and display names in permissions, APIs, services, policies, roles and others (`validation.Length(` in `internal/*/validation_*.go`).
 - The console schemas (yup `.max(n)`) count UTF-16 code units, i.e. close to characters, so the two sides disagree for any non-ASCII text.
 
@@ -33,4 +34,4 @@ Use `validation.RuneLength` for user-facing text fields (and keep `Length` only 
 
 ## Tests to add
 - Go: table tests per DTO `Validate()` with `é` repeated at the limit and limit+1.
-- Remove the `knownBug('IAM-040', …)` line from C-PRM-08 in `web/e2e/tests/console/permissions/create.spec.ts` (and any other case that carries it).
+- Remove the `knownBug('IAM-040', …)` line from C-PRM-08 in `web/e2e/tests/console/permissions/create.spec.ts` (and any other case that carries it, e.g. C-TEN-19 in `web/e2e/tests/console/tenants/create.spec.ts`).

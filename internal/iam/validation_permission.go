@@ -1,6 +1,7 @@
 package iam
 
 import (
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"regexp"
 	"strings"
 
@@ -105,6 +106,11 @@ func (r PermissionUpdateRequestDTO) Validate() error {
 
 func (f PermissionFilterDTO) Validate() error {
 	return validation.ValidateStruct(&f,
+		validation.Field(&f.Search,
+			validation.When(f.Search != nil,
+				validation.RuneLength(0, database.MaxSearchLength).Error("Search must be at most 100 characters"),
+			),
+		),
 		validation.Field(&f.Status,
 			validation.When(f.Status != nil,
 				validation.In(shared.StatusActive, shared.StatusInactive).Error("Status must be 'active' or 'inactive'"),

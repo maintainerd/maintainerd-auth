@@ -65,6 +65,7 @@ func (h *ServiceHandler) Get(w http.ResponseWriter, r *http.Request) {
 
 	// Build request DTO for validation
 	reqParams := ServiceFilterDTO{
+		Search:               ptr.PtrOrNil(q.Get("search")),
 		Name:                 ptr.PtrOrNil(q.Get("name")),
 		DisplayName:          ptr.PtrOrNil(q.Get("display_name")),
 		Description:          ptr.PtrOrNil(q.Get("description")),
@@ -82,6 +83,7 @@ func (h *ServiceHandler) Get(w http.ResponseWriter, r *http.Request) {
 
 	// Build service filter for query
 	filter := ServiceServiceGetFilter{
+		Search:      reqParams.Search,
 		Name:        reqParams.Name,
 		DisplayName: reqParams.DisplayName,
 		Description: reqParams.Description,

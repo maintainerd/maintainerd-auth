@@ -23,6 +23,7 @@ var clientSortColumns = map[string]struct{}{
 }
 
 type ClientRepositoryGetFilter struct {
+	Search             *string
 	TenantID           int64
 	Name               *string
 	DisplayName        *string
@@ -311,6 +312,7 @@ func (r *clientRepository) FindPaginated(ctx context.Context, filter ClientRepos
 	query := r.Conn(ctx).Model(&Client{}).Scopes(database.TenantScopeOn("clients", filter.TenantID))
 
 	// Filters with LIKE
+	query = database.ApplySearch(query, filter.Search, "clients.name", "clients.display_name")
 	query = database.ApplyILike(query, "clients.name", filter.Name)
 	query = database.ApplyILike(query, "clients.display_name", filter.DisplayName)
 

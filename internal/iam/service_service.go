@@ -34,6 +34,7 @@ type ServiceServiceDataResult struct {
 }
 
 type ServiceServiceGetFilter struct {
+	Search      *string
 	Name        *string
 	DisplayName *string
 	Description *string
@@ -141,6 +142,7 @@ func (s *serviceService) Get(ctx context.Context, filter ServiceServiceGetFilter
 	defer span.End()
 
 	serviceFilter := ServiceRepositoryGetFilter{
+		Search:      filter.Search,
 		Name:        filter.Name,
 		DisplayName: filter.DisplayName,
 		Description: filter.Description,

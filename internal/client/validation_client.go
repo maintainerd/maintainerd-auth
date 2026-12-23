@@ -1,6 +1,7 @@
 package client
 
 import (
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"regexp"
 
 	validation "github.com/go-ozzo/ozzo-validation/v4"
@@ -189,6 +190,11 @@ func (r UpdateClientIdentityProviderRequestDTO) Validate() error {
 
 func (f ClientFilterDTO) Validate() error {
 	return validation.ValidateStruct(&f,
+		validation.Field(&f.Search,
+			validation.When(f.Search != nil,
+				validation.RuneLength(0, database.MaxSearchLength).Error("Search must be at most 100 characters"),
+			),
+		),
 		validation.Field(&f.ClientType,
 			validation.When(len(f.ClientType) > 0,
 				validation.Each(validation.In(shared.ClientTypeTraditional, shared.ClientTypeSPA, shared.ClientTypeMobile, shared.ClientTypeM2M).Error("Client type must be one of: traditional, spa, mobile, m2m")),

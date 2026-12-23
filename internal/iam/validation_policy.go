@@ -3,6 +3,7 @@ package iam
 import (
 	"bytes"
 	"encoding/json"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"regexp"
 	"strconv"
 	"strings"
@@ -160,6 +161,11 @@ func (r PolicyUpdateRequestDTO) Validate() error {
 
 func (r PolicyFilterDTO) Validate() error {
 	return validation.ValidateStruct(&r,
+		validation.Field(&r.Search,
+			validation.When(r.Search != nil,
+				validation.RuneLength(0, database.MaxSearchLength).Error("Search must be at most 100 characters"),
+			),
+		),
 		validation.Field(&r.Name,
 			validation.When(r.Name != nil,
 				validation.Length(1, 150).Error("Name filter must be between 1 and 150 characters"),

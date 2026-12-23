@@ -11,6 +11,7 @@ import (
 )
 
 type ServiceRepositoryGetFilter struct {
+	Search      *string
 	Name        *string
 	DisplayName *string
 	Description *string
@@ -104,6 +105,7 @@ func (r *serviceRepository) FindPaginated(ctx context.Context, filter ServiceRep
 	query := r.Conn(ctx).Model(&Service{})
 
 	// Filters with LIKE
+	query = database.ApplySearch(query, filter.Search, "name", "display_name", "description", "version")
 	query = database.ApplyILike(query, "name", filter.Name)
 	query = database.ApplyILike(query, "display_name", filter.DisplayName)
 	query = database.ApplyILike(query, "description", filter.Description)

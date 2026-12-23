@@ -52,7 +52,7 @@ test.describe('tenants listing and details', () => {
   })
 
   test('C-TEN-103 the status filter can select Pending, the status every new tenant starts in', async ({ page }) => {
-    knownBug('UIX-246', 'the Tenants status filter has no Pending option although every new tenant is pending')
+    knownBug('UIX-264', 'the Tenants status filter has no Pending option although every new tenant is pending')
     await page.goto('/tenants')
     await page.getByRole('button', { name: 'Filters' }).click()
     await expect(page.getByRole('checkbox', { name: 'pending', exact: true })).toBeVisible()
@@ -141,7 +141,7 @@ test.describe('permission denied for a lesser role', () => {
   })
 
   test('C-TEN-121 a tenant:read-only admin is not offered Edit, status, Delete, Add Member, Invite or a member menu', async ({ page, operator, readyUser, seedUser }) => {
-    knownBug('UIX-251', 'the Tenants row menu, the details header and the Members tab offer write actions to a tenant:read-only role (the UIX-233 class)')
+    knownBug('UIX-269', 'the Tenants row menu, the details header and the Members tab offer write actions to a tenant:read-only role (the UIX-233 class)')
     const user = await lesser(operator, readyUser)
     const target = await operator.tenant('qa-denied2')
     await addMemberApi(operator, target.id, await seedUser({ label: 'qa-denied' }))

@@ -150,7 +150,7 @@ test.describe('permission denied for a lesser role', () => {
   })
 
   test('C-TNS-63 a read-only admin is not offered Save Changes (the panels are read-only for a role that cannot update)', async ({ page, operator, readyUser }) => {
-    knownBug('UIX-251', 'the settings panels and the General tab offer Save Changes, Add Member and Invite to a role that cannot update (the UIX-233 class)')
+    knownBug('UIX-269', 'the settings panels and the General tab offer Save Changes, Add Member and Invite to a role that cannot update (the UIX-233 class)')
     const role = await operator.role(['tenant-setting:read', 'tenant:read'], 'qa-tns-ro')
     await signInToConsole(page, await readyUser({ roleIds: [role.id] }))
     const s = new SettingsPage(page)

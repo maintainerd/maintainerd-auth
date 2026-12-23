@@ -1,4 +1,4 @@
-# UIX-252: The settings number fields put 1 back as soon as the field is emptied, so typing a new number after clearing gives 15
+# UIX-270: The settings number fields put 1 back as soon as the field is emptied, so typing a new number after clearing gives 15
 
 | Field | Value |
 |---|---|
@@ -28,4 +28,4 @@ Keep the raw string in the form state, let the schema validate it (required, int
 - [ ] Case C-TNS-18 passes without `knownBug`.
 
 ## Tests to add
-- Console: `SettingsPanels.test.tsx` for clear-then-type. Remove the `knownBug('UIX-252', …)` line from C-TNS-18 in `web/e2e/tests/console/tenant-settings/panels.spec.ts`.
+- Console: `SettingsPanels.test.tsx` for clear-then-type. Remove the `knownBug('UIX-270', …)` line from C-TNS-18 in `web/e2e/tests/console/tenant-settings/panels.spec.ts`.

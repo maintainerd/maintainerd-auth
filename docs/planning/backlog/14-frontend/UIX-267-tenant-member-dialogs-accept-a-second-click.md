@@ -1,4 +1,4 @@
-# UIX-249: The tenant member dialogs (Add Member, Change role, Invite, Transfer ownership) accept a second click while the first request is in flight
+# UIX-267: The tenant member dialogs (Add Member, Change role, Invite, Transfer ownership) accept a second click while the first request is in flight
 
 | Field | Value |
 |---|---|
@@ -29,4 +29,4 @@ Wrap the four submit handlers in `useSubmitOnce` (`web/console/src/hooks/useSubm
 - [ ] Cases C-TEN-85…88 pass without `knownBug`.
 
 ## Tests to add
-- Console: a double-click test per dialog, as in `AssignUserRolesDialog.test.tsx`. Remove the `knownBug('UIX-249', …)` lines from C-TEN-85…88 in `web/e2e/tests/console/tenants/members.spec.ts`.
+- Console: a double-click test per dialog, as in `AssignUserRolesDialog.test.tsx`. Remove the `knownBug('UIX-267', …)` lines from C-TEN-85…88 in `web/e2e/tests/console/tenants/members.spec.ts`.

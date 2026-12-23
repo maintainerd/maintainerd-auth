@@ -87,7 +87,7 @@ test.describe('tenant status and delete', () => {
   })
 
   test('C-TEN-58 after a status change the details header shows the new status and offers the transitions of the new status', async ({ page, operator }) => {
-    knownBug('UIX-247', 'the tenant details header keeps the old status and its old menu after a status change')
+    knownBug('UIX-265', 'the tenant details header keeps the old status and its old menu after a status change')
     const tenant = await tenantIn(operator, 'active')
     await openDetails(page, tenant)
     await headerAction(page, 'Suspend Tenant')

@@ -778,7 +778,7 @@
       "outcome": "known-bug",
       "durationMs": 10820,
       "tickets": [
-        "UIX-252: an emptied number field is put back to 1 at once, so typing 5 after clearing makes 15"
+        "UIX-270: an emptied number field is put back to 1 at once, so typing 5 after clearing makes 15"
       ]
     },
     {
@@ -1047,7 +1047,7 @@
       "outcome": "known-bug",
       "durationMs": 9833,
       "tickets": [
-        "UIX-251: the settings panels and the General tab offer Save Changes, Add Member and Invite to a role that cannot update (the UIX-233 class)"
+        "UIX-269: the settings panels and the General tab offer Save Changes, Add Member and Invite to a role that cannot update (the UIX-233 class)"
       ]
     },
     {
@@ -1076,7 +1076,7 @@
       "outcome": "known-bug",
       "durationMs": 6451,
       "tickets": [
-        "UIX-245: the create form offers a Status the server ignores: every tenant is created pending"
+        "UIX-263: the create form offers a Status the server ignores: every tenant is created pending"
       ]
     },
     {
@@ -1523,7 +1523,7 @@
       "outcome": "known-bug",
       "durationMs": 11420,
       "tickets": [
-        "UIX-247: the tenant details header keeps the old status and its old menu after a status change"
+        "UIX-265: the tenant details header keeps the old status and its old menu after a status change"
       ]
     },
     {
@@ -1552,7 +1552,7 @@
       "outcome": "known-bug",
       "durationMs": 11665,
       "tickets": [
-        "UIX-250: Add Member keeps offering users who are already members: it compares the pool user id with the tenant copy's id"
+        "UIX-268: Add Member keeps offering users who are already members: it compares the pool user id with the tenant copy's id"
       ]
     },
     {
@@ -1743,7 +1743,7 @@
       "outcome": "known-bug",
       "durationMs": 11698,
       "tickets": [
-        "UIX-248: the Add Member search is never sent: the list stays the first 20 users of the pool"
+        "UIX-266: the Add Member search is never sent: the list stays the first 20 users of the pool"
       ]
     },
     {
@@ -1765,7 +1765,7 @@
       "outcome": "known-bug",
       "durationMs": 6956,
       "tickets": [
-        "UIX-249: the tenant member dialogs accept a second click while the first request is in flight"
+        "UIX-267: the tenant member dialogs accept a second click while the first request is in flight"
       ]
     },
     {
@@ -1776,7 +1776,7 @@
       "outcome": "known-bug",
       "durationMs": 7753,
       "tickets": [
-        "UIX-249: the tenant member dialogs accept a second click while the first request is in flight"
+        "UIX-267: the tenant member dialogs accept a second click while the first request is in flight"
       ]
     },
     {
@@ -1787,7 +1787,7 @@
       "outcome": "known-bug",
       "durationMs": 6322,
       "tickets": [
-        "UIX-249: the tenant member dialogs accept a second click while the first request is in flight"
+        "UIX-267: the tenant member dialogs accept a second click while the first request is in flight"
       ]
     },
     {
@@ -1798,7 +1798,7 @@
       "outcome": "known-bug",
       "durationMs": 7721,
       "tickets": [
-        "UIX-249: the tenant member dialogs accept a second click while the first request is in flight"
+        "UIX-267: the tenant member dialogs accept a second click while the first request is in flight"
       ]
     },
     {
@@ -1858,7 +1858,7 @@
       "outcome": "known-bug",
       "durationMs": 10456,
       "tickets": [
-        "UIX-246: the Tenants status filter has no Pending option although every new tenant is pending"
+        "UIX-264: the Tenants status filter has no Pending option although every new tenant is pending"
       ]
     },
     {
@@ -1923,7 +1923,7 @@
       "outcome": "known-bug",
       "durationMs": 10419,
       "tickets": [
-        "UIX-251: the Tenants row menu, the details header and the Members tab offer write actions to a tenant:read-only role (the UIX-233 class)"
+        "UIX-269: the Tenants row menu, the details header and the Members tab offer write actions to a tenant:read-only role (the UIX-233 class)"
       ]
     },
     {

@@ -1,4 +1,4 @@
-# UIX-248: The Add Member dialog's search is never sent: the list is the first 20 users of the pool
+# UIX-266: The Add Member dialog's search is never sent: the list is the first 20 users of the pool
 
 | Field | Value |
 |---|---|
@@ -29,4 +29,4 @@ Build the query string like the sibling calls do (`buildQuery(params)`), and add
 - [ ] Case C-TEN-83 passes without `knownBug`; the other member cases no longer need `narrowCandidates` in `tenants.ts`.
 
 ## Tests to add
-- Console: `services/api/users` test for the query string. Remove the `knownBug('UIX-248', …)` line from C-TEN-83 and the `narrowCandidates` helper in `web/e2e/tests/console/tenants/tenants.ts`.
+- Console: `services/api/users` test for the query string. Remove the `knownBug('UIX-266', …)` line from C-TEN-83 and the `narrowCandidates` helper in `web/e2e/tests/console/tenants/tenants.ts`.

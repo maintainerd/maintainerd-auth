@@ -1,4 +1,4 @@
-# UIX-247: After a status change the tenant details header keeps the old status badge and the old menu
+# UIX-265: After a status change the tenant details header keeps the old status badge and the old menu
 
 | Field | Value |
 |---|---|
@@ -29,4 +29,4 @@ Invalidate `tenantKeys.detail(tenantId)` in `useUpdateTenantStatus` (and in `use
 - [ ] Case C-TEN-58 passes without `knownBug`.
 
 ## Tests to add
-- Console: a hook test that the detail query is invalidated. Remove the `knownBug('UIX-247', …)` line from C-TEN-58 in `web/e2e/tests/console/tenants/status.spec.ts`.
+- Console: a hook test that the detail query is invalidated. Remove the `knownBug('UIX-265', …)` line from C-TEN-58 in `web/e2e/tests/console/tenants/status.spec.ts`.

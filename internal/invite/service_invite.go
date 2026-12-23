@@ -147,10 +147,16 @@ func (s *inviteService) send(
 	ctx, span := tracer.Start(ctx, "invite.send")
 	defer span.End()
 
-	// An invite is an email (TEN-030).
-	if err := s.requireEmailDelivery(ctx, tenantID); err != nil {
-		span.RecordError(err)
-		return nil, err
+	// An invite is an email (TEN-030). A human inviter (console, REST) gets a 4xx
+	// naming the fix before anything is created. The control plane's service
+	// principal (userID 0, core's InviteTenantOwner, ECO-038) provisions a
+	// tenant before any email config exists, and its contract is unchanged: it
+	// is not refused up front; a send that then fails still removes the invite.
+	if userID != 0 {
+		if err := s.requireEmailDelivery(ctx, tenantID); err != nil {
+			span.RecordError(err)
+			return nil, err
+		}
 	}
 
 	var invite *Invite

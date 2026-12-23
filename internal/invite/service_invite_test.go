@@ -612,6 +612,26 @@ func TestInviteService_Send_NoEmailDeliveryIsRefusedBeforeAnythingIsCreated(t *t
 	require.NoError(t, mock.ExpectationsWereMet())
 }
 
+// ECO-038: core's InviteTenantOwner (service principal, user 0) runs during
+// provisioning, before any email config exists. It is not refused up front: the
+// invite is created, and a failed send removes it again.
+func TestInviteService_SendMemberInvite_ServicePrincipalIsNotRefusedForMissingEmailConfig(t *testing.T) {
+	db, mock := newMockGormDB(t)
+	mock.ExpectBegin()
+	mock.ExpectCommit()
+	repo := &capturingInviteRepo{}
+	svc := &inviteService{audit: noopAudit(t), db: db, inviteRepo: repo, clients: activeIdentityClients(),
+		registrationFlows: &fakeFlows{}, tenants: fakeTenants{name: "acme"},
+		mailer: email.NewMailer(stubDelivery{}, nil, nil), emailTemplateRepo: failingTemplates{}}
+
+	_, err := svc.SendMemberInvite(context.Background(), 7, "owner@acme.test", 0, "owner")
+	var validation *apperror.ValidationError
+	require.Error(t, err, "the stubbed template source fails the send")
+	assert.False(t, errors.As(err, &validation), "not the not-configured refusal")
+	require.NotNil(t, repo.created, "the invite was created: the pre-check did not run")
+	require.NoError(t, mock.ExpectationsWereMet())
+}
+
 // The system tenant's delivery config counts for a tenant that has none.
 func TestInviteService_RequireEmailDelivery(t *testing.T) {
 	svc := &inviteService{}

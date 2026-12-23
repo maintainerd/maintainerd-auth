@@ -175,8 +175,8 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [11-testing](11-testing/README.md) | 10 | 8 | 10 | 2 | 30 | 23/30 | 0 |
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 5 | 7 | 7/7 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 13 | 7 | 23 | 23/23 | 0 |
-| [14-frontend](14-frontend/README.md) | 0 | 10 | 76 | 58 | 144 | 105/144 | 0 |
-| **Total** | **16** | **94** | **257** | **159** | **526** | **432/526** | **27** |
+| [14-frontend](14-frontend/README.md) | 0 | 10 | 77 | 58 | 145 | 105/145 | 0 |
+| **Total** | **16** | **94** | **258** | **159** | **527** | **432/527** | **27** |
 
 ### All tickets (most severe first)
 
@@ -574,6 +574,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ⬜ Todo | [UIX-302](14-frontend/UIX-302-flow-role-rows-and-branding-cards-nest-a-button-inside-a-button.md) | 14-frontend | 🟡 Medium | Bug | The role rows of a registration flow and the branding theme cards contain their menu button inside a clickable element | Confirmed |
 | ⬜ Todo | [UIX-303](14-frontend/UIX-303-duplicate-provider-name-or-issuer-409-is-a-toast-only.md) | 14-frontend | 🟡 Medium | Bug | A duplicate identity provider name or issuer is answered 409 but shown only as a toast: no field carries the error | Confirmed |
 | ⬜ Todo | [UIX-304](14-frontend/UIX-304-saml-email-attribute-field-is-refused-by-the-server.md) | 14-frontend | 🟡 Medium | Bug | The SAML form's Email Attribute field makes the provider impossible to save: the page sends `config.email_attribute`, which the server refuses as an unknown key | Confirmed |
+| ⬜ Todo | [UIX-305](14-frontend/UIX-305-connect-a-client-dialog-lists-only-the-first-100-clients.md) | 14-frontend | 🟡 Medium | Bug | The identity provider Connect a client dialog lists only the first 100 clients and filters them in the browser | Likely |
 | 🟨 Partial | [ARC-018](10-architecture-consistency/ARC-018-dead-code-and-suppressed-unused-warnings.md) | 10-architecture-consistency | ⚪ Low | Tech debt | Dead code — 75 unreachable functions (excluding build-tagged webui) and 9 `lint:ignore U1000` suppressions, including an unwired OIDC back-channel logout sender | Confirmed |
 | 🟨 Partial | [ARC-019](10-architecture-consistency/ARC-019-file-role-naming-and-test-layout-drift.md) | 10-architecture-consistency | ⚪ Low | Consistency | File-role, naming and test-layout conventions drift package by package | Confirmed |
 | 🟨 Partial | [ARC-020](10-architecture-consistency/ARC-020-config-reads-and-magic-strings-deep-in-domain-code.md) | 10-architecture-consistency | ⚪ Low | Consistency | Configuration is read from globals and env deep inside domain code, and magic strings stand in for constants | Confirmed |

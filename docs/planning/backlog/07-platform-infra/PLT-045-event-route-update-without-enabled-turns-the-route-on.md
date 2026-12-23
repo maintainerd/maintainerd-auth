@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | Low |
 | Confidence | Confirmed (reproduced by Playwright, case C-EVT-19) |
@@ -24,8 +24,8 @@ Disabling a route is the way to stop events reaching the broker. A typo in an au
 Make `enabled` required on update (the `Validate` of the update path), answer 400 "enabled is required", and keep the create path as it is.
 
 ## Acceptance criteria
-- [ ] An update without `enabled` answers 400 and changes nothing.
-- [ ] Case C-EVT-19 passes without `knownBug`.
+- [x] An update without `enabled` answers 400 and changes nothing.
+- [x] Case C-EVT-19 passes without `knownBug`.
 
 ## Tests to add
 - Go: handler test for the missing and the null field.

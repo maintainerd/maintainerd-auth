@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Security |
 | Severity | High |
 | Confidence | Confirmed (reproduced by Playwright, case C-WLI-65) |
@@ -25,8 +25,8 @@ A federation is a way to become the mapped client without its secret. Letting a 
 On create and update, refuse scopes the acting admin does not hold (the elevated-permission containment rule) and scopes outside the client's allowed scopes; document the intersection the exchange applies.
 
 ## Acceptance criteria
-- [ ] Create and update refuse a scope the admin does not hold or the client may not have (403 / 400 with the scope named).
-- [ ] Case C-WLI-65 passes without `knownBug`.
+- [x] Create and update refuse a scope the admin does not hold or the client may not have (403 / 400 with the scope named).
+- [x] Case C-WLI-65 passes without `knownBug`.
 
 ## Tests to add
 - Go: service tests for both refusals, on create and update.

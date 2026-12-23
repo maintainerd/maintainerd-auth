@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | Low |
 | Confidence | Confirmed (reproduced by Playwright, case C-MON-05) |
@@ -25,8 +25,8 @@ A script that builds a date range with the wrong format gets the full log and ma
 Validate `date_from` and `date_to` as RFC 3339 in `AuthEventFilterDTO.Validate` (and refuse `date_from` after `date_to`), so the handler answers 400 `Validation failed` with the field name.
 
 ## Acceptance criteria
-- [ ] An unparseable date answers 400 on the list, the export and the count.
-- [ ] Case C-MON-05 passes without `knownBug`.
+- [x] An unparseable date answers 400 on the list, the export and the count.
+- [x] Case C-MON-05 passes without `knownBug`.
 
 ## Tests to add
 - Go: validation tests for both fields and the inverted range.

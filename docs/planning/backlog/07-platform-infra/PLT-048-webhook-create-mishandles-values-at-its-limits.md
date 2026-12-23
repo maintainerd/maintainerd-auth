@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | Medium |
 | Confidence | Confirmed (reproduced by Playwright, cases C-WHK-09, C-WHK-20 and C-WHK-22) |
@@ -26,8 +26,8 @@ There is no way to configure a webhook that never retries; an invalid timeout si
 Create the row with explicit columns (`Select("*")` / `Omit` the defaulted columns, or use pointer fields in the model) so zero is stored; make the DTO refuse `timeout_seconds` < 1 even when it is zero; add `validation.Length(0, 2048)` (rune length) on the URL.
 
 ## Acceptance criteria
-- [ ] `max_retries: 0` is stored as 0; `timeout_seconds: 0` is answered 400; a URL over 2048 characters is answered 400.
-- [ ] Cases C-WHK-09, C-WHK-20 and C-WHK-22 pass without `knownBug`.
+- [x] `max_retries: 0` is stored as 0; `timeout_seconds: 0` is answered 400; a URL over 2048 characters is answered 400.
+- [x] Cases C-WHK-09, C-WHK-20 and C-WHK-22 pass without `knownBug`.
 
 ## Tests to add
 - Go: repository/service test for a zero retry count; validation test for the three rules.

@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | High |
 | Confidence | Confirmed (reproduced by Playwright, case C-EVT-30 and C-EVT-37) |
@@ -26,8 +26,8 @@ An admin who disables an event type (for example to stop `user.deleted` reaching
 Save the row with the value the caller sent: create with `Select("*")`/`Omit` rules that keep a false boolean, or insert through a map as the update path does, or declare the model field a pointer. Add the regression test at the repository level, where the zero value is dropped.
 
 ## Acceptance criteria
-- [ ] The first `PUT /tenant-event-types` with `enabled:false` stores and returns `false`.
-- [ ] Cases C-EVT-30 and C-EVT-37 pass without `knownBug`.
+- [x] The first `PUT /tenant-event-types` with `enabled:false` stores and returns `false`.
+- [x] Cases C-EVT-30 and C-EVT-37 pass without `knownBug`.
 
 ## Tests to add
 - Go: a repository test that creates a `TenantEventType{Enabled:false}` against a column with a default and reads it back; a service test for the first switch-off.

@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | Low |
 | Confidence | Confirmed (reproduced by Playwright, case C-SEC-173) |
@@ -24,8 +24,8 @@ A tenant that wants plain tokens (no `roles`, no `tenant_id`) cannot get them by
 Use pointers to slices (`*[]string`) in the update DTO so an empty list is a value, and keep nil as "not sent".
 
 ## Acceptance criteria
-- [ ] An empty list is stored and the next token carries no additional claims.
-- [ ] Case C-SEC-173 passes without `knownBug`.
+- [x] An empty list is stored and the next token carries no additional claims.
+- [x] Case C-SEC-173 passes without `knownBug`.
 
 ## Tests to add
 - Go: decode test for an empty list versus an absent field.

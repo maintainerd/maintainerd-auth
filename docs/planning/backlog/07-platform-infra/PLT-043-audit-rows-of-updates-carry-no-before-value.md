@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | Medium |
 | Confidence | Confirmed (reproduced by Playwright, case C-AUD-15 (shapes seen in C-AUD-13 and C-AUD-14)) |
@@ -26,9 +26,9 @@ The audit log says that something changed, not what it replaced. Investigating "
 Capture the before-snapshot in the service transaction (the value is already loaded for the update) and record `Change{Before, After}` for every update and status change, with one snake_case DTO per resource instead of the model struct.
 
 ## Acceptance criteria
-- [ ] `role.update`, `user.update`, `*.set_status` rows carry `before` and `after`.
-- [ ] User and role rows use the same key style.
-- [ ] Case C-AUD-15 passes without `knownBug`.
+- [x] `role.update`, `user.update`, `*.set_status` rows carry `before` and `after`.
+- [x] User and role rows use the same key style.
+- [x] Case C-AUD-15 passes without `knownBug`.
 
 ## Tests to add
 - Go: a service test per recorder call asserting both halves.

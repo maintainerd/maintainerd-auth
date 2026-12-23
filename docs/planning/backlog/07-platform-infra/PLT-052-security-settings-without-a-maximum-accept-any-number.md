@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | Low |
 | Confidence | Confirmed (reproduced by Playwright, cases C-SEC-40, C-SEC-50, C-SEC-70 and C-SEC-80) |
@@ -24,8 +24,8 @@ A fat-fingered value (an extra digit) turns a lockout of 30 minutes into one tha
 Give each field a documented maximum (e.g. lockout durations ≤ 525600 minutes, hours ≤ 8760, counts ≤ 10000) in the server rules and mirror it in the yup schemas.
 
 ## Acceptance criteria
-- [ ] 2147483648 is answered 400 on every number field.
-- [ ] The listed cases pass without `knownBug`.
+- [x] 2147483648 is answered 400 on every number field.
+- [x] The listed cases pass without `knownBug`.
 
 ## Tests to add
 - Go: validation rows; console schemas.

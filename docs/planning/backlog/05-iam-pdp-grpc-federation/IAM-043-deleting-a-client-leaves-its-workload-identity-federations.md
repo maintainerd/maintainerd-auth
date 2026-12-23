@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | High |
 | Confidence | Confirmed (reproduced by Playwright, case C-WLI-56) |
@@ -24,8 +24,8 @@ The kill switch for a client does not reach its keyless trust: the rule stays in
 On client delete, delete (or deactivate) the client's federations in the same transaction, or refuse the delete while federations exist; and make the exchange refuse a federation whose client is deleted or inactive.
 
 ## Acceptance criteria
-- [ ] After a client delete, its federations are gone (or the delete is refused with the reason).
-- [ ] Case C-WLI-56 passes without `knownBug`.
+- [x] After a client delete, its federations are gone (or the delete is refused with the reason).
+- [x] Case C-WLI-56 passes without `knownBug`.
 
 ## Tests to add
 - Go: a service test (client delete with a federation) and an exchange test with a deleted client.

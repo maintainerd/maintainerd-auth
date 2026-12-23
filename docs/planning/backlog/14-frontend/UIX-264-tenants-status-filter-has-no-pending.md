@@ -1,4 +1,4 @@
-# UIX-246: The Tenants status filter has no Pending option, although every new tenant is pending
+# UIX-264: The Tenants status filter has no Pending option, although every new tenant is pending
 
 | Field | Value |
 |---|---|
@@ -28,4 +28,4 @@ Add `pending` to `STATUS_OPTIONS` (and its label to the catalog).
 - [ ] Case C-TEN-103 passes without `knownBug`.
 
 ## Tests to add
-- Console: `TenantListing` test for the four options. Remove the `knownBug('UIX-246', …)` line from C-TEN-103 in `web/e2e/tests/console/tenants/access.spec.ts`.
+- Console: `TenantListing` test for the four options. Remove the `knownBug('UIX-264', …)` line from C-TEN-103 in `web/e2e/tests/console/tenants/access.spec.ts`.

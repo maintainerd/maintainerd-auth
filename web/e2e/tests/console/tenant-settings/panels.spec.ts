@@ -238,7 +238,7 @@ test.describe('required fields, formats and boundaries', () => {
   })
 
   test('C-TNS-18 clearing a number field leaves it empty so a new number can be typed', async ({ page }) => {
-    knownBug('UIX-252', 'an emptied number field is put back to 1 at once, so typing 5 after clearing makes 15')
+    knownBug('UIX-270', 'an emptied number field is put back to 1 at once, so typing 5 after clearing makes 15')
     const s = new SettingsPage(page)
     await s.open('rate-limit')
     await s.requests.press('ControlOrMeta+A')

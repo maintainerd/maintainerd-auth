@@ -1,4 +1,4 @@
-# UIX-245: The Create Tenant form offers a Status the server ignores: every new tenant is created pending
+# UIX-263: The Create Tenant form offers a Status the server ignores: every new tenant is created pending
 
 | Field | Value |
 |---|---|
@@ -29,4 +29,4 @@ Remove the Status select from the create form (keep it on edit, where it is disa
 - [ ] Case C-TEN-02 passes without `knownBug` (rewritten to the new behaviour).
 
 ## Tests to add
-- Console: `TenantAddOrUpdateForm.test.tsx` for the create form without a Status field. Remove the `knownBug('UIX-245', …)` line from C-TEN-02 in `web/e2e/tests/console/tenants/create.spec.ts`.
+- Console: `TenantAddOrUpdateForm.test.tsx` for the create form without a Status field. Remove the `knownBug('UIX-263', …)` line from C-TEN-02 in `web/e2e/tests/console/tenants/create.spec.ts`.

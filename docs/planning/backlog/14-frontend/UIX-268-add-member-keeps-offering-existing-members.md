@@ -1,4 +1,4 @@
-# UIX-250: Add Member keeps offering users who are already members of the tenant
+# UIX-268: Add Member keeps offering users who are already members of the tenant
 
 | Field | Value |
 |---|---|
@@ -29,4 +29,4 @@ Hide existing members by something both rows share (email or username), or have 
 - [ ] Case C-TEN-62 passes without `knownBug`.
 
 ## Tests to add
-- Console: `AddMemberDialog.test.tsx` with a member whose copy has another id. Remove the `knownBug('UIX-250', …)` line from C-TEN-62 in `web/e2e/tests/console/tenants/members.spec.ts`.
+- Console: `AddMemberDialog.test.tsx` with a member whose copy has another id. Remove the `knownBug('UIX-268', …)` line from C-TEN-62 in `web/e2e/tests/console/tenants/members.spec.ts`.

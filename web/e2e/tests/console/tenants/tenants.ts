@@ -168,7 +168,7 @@ export async function memberAction(page: Page, email: string, item: string): Pro
 
 /**
  * Opens the Add Member dialog with its user list narrowed to `username`. The
- * dialog's search box sends no `search` (UIX-248, C-TEN-83), so the list is the
+ * dialog's search box sends no `search` (UIX-266, C-TEN-83), so the list is the
  * first 20 users of the pool; the request is given the search here so every
  * other case finds its user however many users parallel tests have created.
  */
@@ -181,7 +181,7 @@ export async function openAddMember(page: Page, username: string): Promise<Locat
   return dialog
 }
 
-/** Gives every membership-candidates request the `search` the dialog fails to send (UIX-248). */
+/** Gives every membership-candidates request the `search` the dialog fails to send (UIX-266). */
 export async function narrowCandidates(page: Page, username: string): Promise<void> {
   await page.route(/\/api\/v1\/users\/membership-candidates/, (route) => {
     const url = new URL(route.request().url())

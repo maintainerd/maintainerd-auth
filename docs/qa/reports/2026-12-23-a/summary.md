@@ -17,14 +17,14 @@ Outcomes: ✅ pass, ❌ known bug (fails on a filed ticket, `knownBug()`), 💥 
 - [IAM-040](../../../planning/backlog/05-iam-pdp-grpc-federation/IAM-040-server-length-limits-count-bytes-not-characters.md) — the server counts the description in bytes, so 200 characters of ü are refused
 - [TEN-029](../../../planning/backlog/04-tenancy-clients-setup/TEN-029-tenant-display-name-over-255-answers-500.md) — a tenant display name over 255 characters is answered 500: the DTO has no length rule
 - [TEN-030](../../../planning/backlog/04-tenancy-clients-setup/TEN-030-tenant-member-invite-answers-500-without-email-delivery.md) — POST /tenants/{id}/members/invites answers 500 "Failed to invite member" when the tenant and the system tenant have no email config
-- [UIX-245](../../../planning/backlog/14-frontend/UIX-245-tenant-create-status-select-is-ignored.md) — the create form offers a Status the server ignores: every tenant is created pending
-- [UIX-246](../../../planning/backlog/14-frontend/UIX-246-tenants-status-filter-has-no-pending.md) — the Tenants status filter has no Pending option although every new tenant is pending
-- [UIX-247](../../../planning/backlog/14-frontend/UIX-247-tenant-details-header-keeps-old-status.md) — the tenant details header keeps the old status and its old menu after a status change
-- [UIX-248](../../../planning/backlog/14-frontend/UIX-248-add-member-search-is-never-sent.md) — the Add Member search is never sent: the list stays the first 20 users of the pool
-- [UIX-249](../../../planning/backlog/14-frontend/UIX-249-tenant-member-dialogs-accept-a-second-click.md) — the tenant member dialogs accept a second click while the first request is in flight
-- [UIX-250](../../../planning/backlog/14-frontend/UIX-250-add-member-keeps-offering-existing-members.md) — Add Member keeps offering users who are already members: it compares the pool user id with the tenant copy's id
-- [UIX-251](../../../planning/backlog/14-frontend/UIX-251-tenant-and-settings-pages-offer-actions-the-role-cannot-perform.md) — the Tenants row menu, the details header and the Members tab offer write actions to a tenant:read-only role (the UIX-233 class)
-- [UIX-252](../../../planning/backlog/14-frontend/UIX-252-settings-number-inputs-reset-an-empty-field-to-1.md) — an emptied number field is put back to 1 at once, so typing 5 after clearing makes 15
+- [UIX-263](../../../planning/backlog/14-frontend/UIX-263-tenant-create-status-select-is-ignored.md) — the create form offers a Status the server ignores: every tenant is created pending
+- [UIX-264](../../../planning/backlog/14-frontend/UIX-264-tenants-status-filter-has-no-pending.md) — the Tenants status filter has no Pending option although every new tenant is pending
+- [UIX-265](../../../planning/backlog/14-frontend/UIX-265-tenant-details-header-keeps-old-status.md) — the tenant details header keeps the old status and its old menu after a status change
+- [UIX-266](../../../planning/backlog/14-frontend/UIX-266-add-member-search-is-never-sent.md) — the Add Member search is never sent: the list stays the first 20 users of the pool
+- [UIX-267](../../../planning/backlog/14-frontend/UIX-267-tenant-member-dialogs-accept-a-second-click.md) — the tenant member dialogs accept a second click while the first request is in flight
+- [UIX-268](../../../planning/backlog/14-frontend/UIX-268-add-member-keeps-offering-existing-members.md) — Add Member keeps offering users who are already members: it compares the pool user id with the tenant copy's id
+- [UIX-269](../../../planning/backlog/14-frontend/UIX-269-tenant-and-settings-pages-offer-actions-the-role-cannot-perform.md) — the Tenants row menu, the details header and the Members tab offer write actions to a tenant:read-only role (the UIX-233 class)
+- [UIX-270](../../../planning/backlog/14-frontend/UIX-270-settings-number-inputs-reset-an-empty-field-to-1.md) — an emptied number field is put back to 1 at once, so typing 5 after clearing makes 15
 - [UIX-253](../../../planning/backlog/14-frontend/UIX-253-settings-forms-lack-the-server-bounds-and-the-whitespace-rule.md) — the settings forms lack the server's upper bounds and the whitespace rule: the server's 400 comes back as a toast
 - [UIX-254](../../../planning/backlog/14-frontend/UIX-254-settings-panels-drop-unsaved-edits-without-a-prompt.md) — the settings panels have no unsaved-changes guard: a reload or a tab switch drops the edit silently
 - [UIX-255](../../../planning/backlog/14-frontend/UIX-255-dashboard-view-documentation-button-does-nothing.md) — the dashboard's View Documentation button has no handler and does nothing
@@ -131,7 +131,7 @@ Outcomes: ✅ pass, ❌ known bug (fails on a filed ticket, `knownBug()`), 💥 
 | C-TNS-15 | required fields, formats and boundaries › C-TNS-15 the server enforces its own bounds (crafted requests): 0 and one past the maximum, unknown keys, wrong types, empty bodies | ✅ |  |
 | C-TNS-16 | required fields, formats and boundaries › C-TNS-16 a number above the server's maximum is refused on the field before a request is sent | ❌ | [UIX-253](../../../planning/backlog/14-frontend/UIX-253-settings-forms-lack-the-server-bounds-and-the-whitespace-rule.md) |
 | C-TNS-17 | required fields, formats and boundaries › C-TNS-17 a whitespace-only maintenance message is refused on the field before a request is sent | ❌ | [UIX-253](../../../planning/backlog/14-frontend/UIX-253-settings-forms-lack-the-server-bounds-and-the-whitespace-rule.md) |
-| C-TNS-18 | required fields, formats and boundaries › C-TNS-18 clearing a number field leaves it empty so a new number can be typed | ❌ | [UIX-252](../../../planning/backlog/14-frontend/UIX-252-settings-number-inputs-reset-an-empty-field-to-1.md) |
+| C-TNS-18 | required fields, formats and boundaries › C-TNS-18 clearing a number field leaves it empty so a new number can be typed | ❌ | [UIX-270](../../../planning/backlog/14-frontend/UIX-270-settings-number-inputs-reset-an-empty-field-to-1.md) |
 | C-TNS-20 | double submit and server errors › C-TNS-20 rate-limit: a double click on Save Changes sends exactly one PUT | ✅ |  |
 | C-TNS-21 | double submit and server errors › C-TNS-21 audit: a double click on Save Changes sends exactly one PUT | ✅ |  |
 | C-TNS-22 | double submit and server errors › C-TNS-22 maintenance: a double click on Save Changes sends exactly one PUT | ✅ |  |
@@ -160,7 +160,7 @@ Outcomes: ✅ pass, ❌ known bug (fails on a filed ticket, `knownBug()`), 💥 
 | C-TNS-60 | permission denied for a lesser role › C-TNS-60 a tenant:read-only admin sees only the General tab; the panel URLs fall back to it | ✅ |  |
 | C-TNS-61 | permission denied for a lesser role › C-TNS-61 a tenant-setting:read-only admin sees the three panels but no General tab | ✅ |  |
 | C-TNS-62 | permission denied for a lesser role › C-TNS-62 a user with neither tenant-setting:read nor tenant:read is refused the page; the API answers 403 | ✅ |  |
-| C-TNS-63 | permission denied for a lesser role › C-TNS-63 a read-only admin is not offered Save Changes (the panels are read-only for a role that cannot update) | ❌ | [UIX-251](../../../planning/backlog/14-frontend/UIX-251-tenant-and-settings-pages-offer-actions-the-role-cannot-perform.md) |
+| C-TNS-63 | permission denied for a lesser role › C-TNS-63 a read-only admin is not offered Save Changes (the panels are read-only for a role that cannot update) | ❌ | [UIX-269](../../../planning/backlog/14-frontend/UIX-269-tenant-and-settings-pages-offer-actions-the-role-cannot-perform.md) |
 | C-TNS-64 | permission denied for a lesser role › C-TNS-64 writes from a read-only session are refused by the server (403, step-up held), nothing changes | ✅ |  |
 
 ## console/tenants
@@ -168,7 +168,7 @@ Outcomes: ✅ pass, ❌ known bug (fails on a filed ticket, `knownBug()`), 💥 
 | Case | Title | Outcome | Ticket |
 |---|---|---|---|
 | C-TEN-01 | create tenant › C-TEN-01 happy path: name, display name and description saved as entered; the new tenant is listed | ✅ |  |
-| C-TEN-02 | create tenant › C-TEN-02 the Status chosen on the create form is the status the tenant gets | ❌ | [UIX-245](../../../planning/backlog/14-frontend/UIX-245-tenant-create-status-select-is-ignored.md) |
+| C-TEN-02 | create tenant › C-TEN-02 the Status chosen on the create form is the status the tenant gets | ❌ | [UIX-263](../../../planning/backlog/14-frontend/UIX-263-tenant-create-status-select-is-ignored.md) |
 | C-TEN-03 | create tenant › C-TEN-03 required fields empty: one error per field, summary, aria-invalid, no request | ✅ |  |
 | C-TEN-04 | create tenant › C-TEN-04 the name field only lets slug characters in, lowercased; the pattern and reserved rules refuse the rest | ✅ |  |
 | C-TEN-05 | create tenant › C-TEN-05 boundaries: name 2/3/63/64, unicode and whitespace-only; display name 255/256; description 7/8/200/201 | ✅ |  |
@@ -217,10 +217,10 @@ Outcomes: ✅ pass, ❌ known bug (fails on a filed ticket, `knownBug()`), 💥 
 | C-TEN-55 | tenant status and delete › C-TEN-55 keyboard only: row menu, Suspend Tenant, confirm with the keyboard | ✅ |  |
 | C-TEN-56 | tenant status and delete › C-TEN-56 keyboard only: type the name, Tab to Delete, Enter | ✅ |  |
 | C-TEN-57 | tenant status and delete › C-TEN-57 axe scan and raw-key check: the row menu, the status dialog, the delete dialog and the toast | ✅ |  |
-| C-TEN-58 | tenant status and delete › C-TEN-58 after a status change the details header shows the new status and offers the transitions of the new status | ❌ | [UIX-247](../../../planning/backlog/14-frontend/UIX-247-tenant-details-header-keeps-old-status.md) |
+| C-TEN-58 | tenant status and delete › C-TEN-58 after a status change the details header shows the new status and offers the transitions of the new status | ❌ | [UIX-265](../../../planning/backlog/14-frontend/UIX-265-tenant-details-header-keeps-old-status.md) |
 | C-TEN-60 | tenant members › C-TEN-60 add a member: search, tick, Add Member; toast, listed with the Member badge, the API has the row | ✅ |  |
 | C-TEN-61 | tenant members › C-TEN-61 adding the first member as Owner (root IT) makes a pending tenant active | ✅ |  |
-| C-TEN-62 | tenant members › C-TEN-62 a user who is already a member is not offered again in Add Member | ❌ | [UIX-250](../../../planning/backlog/14-frontend/UIX-250-add-member-keeps-offering-existing-members.md) |
+| C-TEN-62 | tenant members › C-TEN-62 a user who is already a member is not offered again in Add Member | ❌ | [UIX-268](../../../planning/backlog/14-frontend/UIX-268-add-member-keeps-offering-existing-members.md) |
 | C-TEN-63 | tenant members › C-TEN-63 Add Member sends exactly one POST and adds one member | ✅ |  |
 | C-TEN-64 | tenant members › C-TEN-64 POST members answers 500 (stubbed): error toast, the dialog stays with the user ticked, nothing added | ✅ |  |
 | C-TEN-65 | tenant members › C-TEN-65 Cancel and Escape on Add Member write nothing; reopening shows no leftover selection | ✅ |  |
@@ -241,25 +241,25 @@ Outcomes: ✅ pass, ❌ known bug (fails on a filed ticket, `knownBug()`), 💥 
 | C-TEN-80 | tenant members › C-TEN-80 keyboard only: Enter opens Add Member, Space ticks the user, Enter on Add Member | ✅ |  |
 | C-TEN-81 | tenant members › C-TEN-81 axe scan and raw-key check: the members tab and the add, invite, role, transfer and remove dialogs | ✅ |  |
 | C-TEN-82 | tenant members › C-TEN-82 closing a dialog by Escape returns focus to the control that opened it | ✅ |  |
-| C-TEN-83 | tenant members › C-TEN-83 the Add Member search narrows the list of users to what was typed | ❌ | [UIX-248](../../../planning/backlog/14-frontend/UIX-248-add-member-search-is-never-sent.md) |
+| C-TEN-83 | tenant members › C-TEN-83 the Add Member search narrows the list of users to what was typed | ❌ | [UIX-266](../../../planning/backlog/14-frontend/UIX-266-add-member-search-is-never-sent.md) |
 | C-TEN-84 | tenant members › C-TEN-84 inviting a member while no email delivery is configured is answered with a message the admin can act on, not a bare 500 | ❌ | [TEN-030](../../../planning/backlog/04-tenancy-clients-setup/TEN-030-tenant-member-invite-answers-500-without-email-delivery.md) |
-| C-TEN-85 | tenant members › C-TEN-85 double click on Add Member in the dialog: exactly one POST | ❌ | [UIX-249](../../../planning/backlog/14-frontend/UIX-249-tenant-member-dialogs-accept-a-second-click.md) |
-| C-TEN-86 | tenant members › C-TEN-86 double click on Save role: exactly one PATCH | ❌ | [UIX-249](../../../planning/backlog/14-frontend/UIX-249-tenant-member-dialogs-accept-a-second-click.md) |
-| C-TEN-87 | tenant members › C-TEN-87 double click on Send invitation: exactly one POST | ❌ | [UIX-249](../../../planning/backlog/14-frontend/UIX-249-tenant-member-dialogs-accept-a-second-click.md) |
-| C-TEN-88 | tenant members › C-TEN-88 double click on Transfer Ownership: exactly one PATCH | ❌ | [UIX-249](../../../planning/backlog/14-frontend/UIX-249-tenant-member-dialogs-accept-a-second-click.md) |
+| C-TEN-85 | tenant members › C-TEN-85 double click on Add Member in the dialog: exactly one POST | ❌ | [UIX-267](../../../planning/backlog/14-frontend/UIX-267-tenant-member-dialogs-accept-a-second-click.md) |
+| C-TEN-86 | tenant members › C-TEN-86 double click on Save role: exactly one PATCH | ❌ | [UIX-267](../../../planning/backlog/14-frontend/UIX-267-tenant-member-dialogs-accept-a-second-click.md) |
+| C-TEN-87 | tenant members › C-TEN-87 double click on Send invitation: exactly one POST | ❌ | [UIX-267](../../../planning/backlog/14-frontend/UIX-267-tenant-member-dialogs-accept-a-second-click.md) |
+| C-TEN-88 | tenant members › C-TEN-88 double click on Transfer Ownership: exactly one PATCH | ❌ | [UIX-267](../../../planning/backlog/14-frontend/UIX-267-tenant-member-dialogs-accept-a-second-click.md) |
 | C-TEN-89 | tenant members › C-TEN-89 adding a user who is already a member is refused by the API with 409; nothing is duplicated | ✅ |  |
 | C-TEN-90 | create tenant › C-TEN-90 a display name or a description of nothing but spaces is refused on the field; no request | ❌ | [UIX-261](../../../planning/backlog/14-frontend/UIX-261-tenant-form-accepts-whitespace-only-text.md) |
 | C-TEN-100 | tenants listing and details › C-TEN-100 search finds a tenant by name; a miss shows the empty state with no raw keys | ✅ |  |
 | C-TEN-101 | tenants listing and details › C-TEN-101 search finds a tenant by display name alone | ❌ | [UIX-262](../../../planning/backlog/14-frontend/UIX-262-tenants-search-requires-the-term-in-name-and-display-name.md) |
 | C-TEN-102 | tenants listing and details › C-TEN-102 the status filter offers every status a tenant can have, narrows the list and survives a reload | ✅ |  |
-| C-TEN-103 | tenants listing and details › C-TEN-103 the status filter can select Pending, the status every new tenant starts in | ❌ | [UIX-246](../../../planning/backlog/14-frontend/UIX-246-tenants-status-filter-has-no-pending.md) |
+| C-TEN-103 | tenants listing and details › C-TEN-103 the status filter can select Pending, the status every new tenant starts in | ❌ | [UIX-264](../../../planning/backlog/14-frontend/UIX-264-tenants-status-filter-has-no-pending.md) |
 | C-TEN-104 | tenants listing and details › C-TEN-104 a row opens the details page; browser Back returns to the same filtered list | ✅ |  |
 | C-TEN-105 | tenants listing and details › C-TEN-105 the details page shows the tenant, its console and login URLs and the Members tab | ✅ |  |
 | C-TEN-106 | tenants listing and details › C-TEN-106 axe scan and raw-key check: the listing, the details page and the Members tab | ✅ |  |
 | C-TEN-107 | tenants listing and details › C-TEN-107 keyboard only: Tab reaches search, then New Tenant; Enter opens /tenants/create | ✅ |  |
 | C-TEN-108 | tenants listing and details › C-TEN-108 reload on the Members tab keeps the tab | ✅ |  |
 | C-TEN-120 | permission denied for a lesser role › C-TEN-120 a tenant:read-only admin sees the list but not New Tenant; /tenants/create and /tenants/:id/edit are refused | ✅ |  |
-| C-TEN-121 | permission denied for a lesser role › C-TEN-121 a tenant:read-only admin is not offered Edit, status, Delete, Add Member, Invite or a member menu | ❌ | [UIX-251](../../../planning/backlog/14-frontend/UIX-251-tenant-and-settings-pages-offer-actions-the-role-cannot-perform.md) |
+| C-TEN-121 | permission denied for a lesser role › C-TEN-121 a tenant:read-only admin is not offered Edit, status, Delete, Add Member, Invite or a member menu | ❌ | [UIX-269](../../../planning/backlog/14-frontend/UIX-269-tenant-and-settings-pages-offer-actions-the-role-cannot-perform.md) |
 | C-TEN-122 | permission denied for a lesser role › C-TEN-122 writes from a tenant:read-only session are refused by the server (403), nothing changes | ✅ |  |
 | C-TEN-123 | permission denied for a lesser role › C-TEN-123 a user with no tenant permission cannot read tenants: the route is refused and the API answers 403 | ✅ |  |
 | C-TEN-124 | permission denied for a lesser role › C-TEN-124 a lesser admin cannot make themselves a tenant owner or grant themselves a role | ✅ |  |

@@ -29,7 +29,7 @@ test.describe('create tenant', () => {
   })
 
   test('C-TEN-02 the Status chosen on the create form is the status the tenant gets', async ({ page, operator }) => {
-    knownBug('UIX-245', 'the create form offers a Status the server ignores: every tenant is created pending')
+    knownBug('UIX-263', 'the create form offers a Status the server ignores: every tenant is created pending')
     const form = new TenantForm(page)
     await form.openCreate()
     const name = uniqueName('qa-stat')

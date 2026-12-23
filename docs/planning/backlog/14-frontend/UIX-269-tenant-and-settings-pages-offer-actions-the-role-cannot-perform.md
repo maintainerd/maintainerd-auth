@@ -1,4 +1,4 @@
-# UIX-251: The Tenants and Tenant settings pages offer write actions to a role that holds only the read permission
+# UIX-269: The Tenants and Tenant settings pages offer write actions to a role that holds only the read permission
 
 | Field | Value |
 |---|---|
@@ -30,4 +30,4 @@ Gate each control with `useCan` (`tenant:update`, `tenant:delete`, `tenant-setti
 - [ ] Cases C-TEN-121 and C-TNS-63 pass without `knownBug`.
 
 ## Tests to add
-- Console: a test per component with a read-only permission set. Remove the `knownBug('UIX-251', …)` lines from C-TEN-121 (`tenants/access.spec.ts`) and C-TNS-63 (`tenant-settings/general.spec.ts`).
+- Console: a test per component with a read-only permission set. Remove the `knownBug('UIX-269', …)` lines from C-TEN-121 (`tenants/access.spec.ts`) and C-TNS-63 (`tenant-settings/general.spec.ts`).

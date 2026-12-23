@@ -58,6 +58,13 @@ show-report` and the traces in `test-results/` show what happened.
   development build logs each login code it could not deliver
   (`MAINTAINERD_DEV_LOG_OTP=true`, set by `scripts/stack.sh`, which also writes
   the log to `.stack/server.log`); `lib/sms.ts` reads it.
+- Email goes to a local SMTP sink (`scripts/smtp-sink.mjs`, the third
+  `webServer` of `playwright.config.ts`, port 4025), which keeps each message
+  as a file in `.stack/mail/`. A spec points the system tenant's email delivery
+  at it with `useMailSink(operator)` and reads what a user's mailbox holds with
+  `mailbox(address)` (`lib/qa/mail.ts`): reset, magic-link, verification and
+  invitation mails. No provider is ever called (development mode lets the
+  backend dial loopback and send without TLS).
 - Social sign-in has no upstream IdP: the backend's IdP client refuses loopback
   addresses, so `tests/identity/social-mfa.spec.ts` answers the broker leg with
   `page.route` in the shapes the backend sends, and asserts what the SPA does.

@@ -15,7 +15,6 @@ test.describe.configure({ timeout: 120_000 })
 
 test.describe('accepting an invitation', () => {
   test('C-INV-60 accept in the identity app: the invitee sets a password and is sent to the flow\'s callback', async ({ browser, operator }) => {
-    knownBug('AUN-023', 'the accept page registers with the email address as the username, which users.username refuses: POST /register/invite answers 500 "Registration failed"')
     const { author, role, dispose } = await roleAuthor(operator, 'qa-invrole')
     try {
       const client = await seedClient(operator, [`${RP}/callback`])

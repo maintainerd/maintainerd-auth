@@ -39,6 +39,7 @@ func (a *App) ServerApplication() *server.Application {
 		MagicLinkService:                  a.MagicLinkService,
 		SetupService:                      a.SetupService,
 		RegistrationFlowService:           a.RegistrationFlowService,
+		RegistrationContextService:        a.RegistrationContextService,
 		SecuritySettingService:            a.SecuritySettingService,
 		IPRestrictionRuleService:          a.IPRestrictionRuleService,
 		EmailTemplateService:              a.EmailTemplateService,

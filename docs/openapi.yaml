@@ -816,6 +816,7 @@ paths:
       tags: [Clients]
       summary: Delete OAuth client
       operationId: deleteClient
+      description: 'Also deletes the client''s workload identity federations in the same transaction, so no trust rule outlives its client (IAM-043); the token exchange refuses a federation whose client is deleted.'
       responses:
         '200':
           $ref: '#/components/responses/Success'
@@ -2155,13 +2156,13 @@ paths:
           schema:
             type: string
             format: date-time
-          description: Filter events on or after this timestamp (ISO 8601)
+          description: Filter events on or after this timestamp (RFC 3339). An unparseable value, or a range whose start is after its end, answers 400; the bound is never dropped (PLT-044).
         - name: date_to
           in: query
           schema:
             type: string
             format: date-time
-          description: Filter events on or before this timestamp (ISO 8601)
+          description: Filter events on or before this timestamp (RFC 3339). An unparseable value answers 400 (PLT-044).
       responses:
         '200':
           $ref: '#/components/responses/PaginatedSuccess'
@@ -2504,7 +2505,7 @@ paths:
       tags: [IAM]
       summary: Update (API)
       operationId: iamAPIUpdate
-      description: Requires a step-up (acr 2) session. The body may set `include_permissions_in_token` (boolean; absent = unchanged) — whether user access tokens for this API carry the user's `permissions` claim.
+      description: 'Requires a step-up (acr 2) session. The body may set `include_permissions_in_token` (boolean; absent = unchanged) — whether user access tokens for this API carry the user''s `permissions` claim.'
       responses:
         '2XX':
           description: Success
@@ -2673,6 +2674,7 @@ paths:
       tags: [Clients]
       summary: Get AP Is (Client)
       operationId: clientClientGetAPIs
+      description: 'Each linked API carries its `identifier`, which the workload identity federation form offers as the audience (IAM-042).'
       responses:
         '2XX':
           description: Success
@@ -2826,7 +2828,7 @@ paths:
       tags: [Clients]
       summary: Update Connection (Client)
       operationId: clientClientUpdateConnection
-      description: Requires a step-up (acr 2) session. Body fields are optional (omitted = unchanged) — `is_default`, `enabled`, `display_order`, `allow_token_exchange` (this client may exchange the provider's tokens at `/federation/token`).
+      description: 'Requires a step-up (acr 2) session. Body fields are optional (omitted = unchanged) — `is_default`, `enabled`, `display_order`, `allow_token_exchange` (this client may exchange the provider''s tokens at `/federation/token`).'
       responses:
         '2XX':
           description: Success
@@ -2931,6 +2933,7 @@ paths:
       tags: [Notifications]
       summary: Update (Email Config)
       operationId: notifierEmailConfigUpdate
+      description: '`host`, `username` and the addresses are trimmed. `logo_url` must be an http(s) URL of at most 2048 characters (400 otherwise); it is rendered into mail as the logo (PLT-047).'
       responses:
         '2XX':
           description: Success
@@ -2976,6 +2979,7 @@ paths:
       tags: [Branding]
       summary: Update (Email Template)
       operationId: brandingEmailTemplateUpdate
+      description: '`subject` and `body_html` may not be blank; `body_html` and `body_plain` must parse as Go templates, else 400 with the parse error on the field. Lengths count characters (PLT-046).'
       responses:
         '2XX':
           description: Success
@@ -3027,6 +3031,7 @@ paths:
       tags: [Events]
       summary: Update Event Route (Management)
       operationId: eventManagementUpdateEventRoute
+      description: 'The body must carry `enabled` (a boolean). A missing or null value answers 400 `enabled is required` and changes nothing (PLT-045).'
       responses:
         '2XX':
           description: Success
@@ -3174,6 +3179,7 @@ paths:
       tags: [Security Settings]
       summary: Get All (IP Restriction Rule)
       operationId: secpolicyIPRestrictionRuleGetAll
+      description: '`ip_address` matches a substring of the rule''s address in text form (a CIDR rule by its prefix too), case-insensitively. When `ip_address` and `description` carry the same term (the console search box) a rule matches if either contains it; different terms must both match (PLT-050).'
       responses:
         '2XX':
           description: Success
@@ -3183,7 +3189,7 @@ paths:
       tags: [Security Settings]
       summary: Create (IP Restriction Rule)
       operationId: secpolicyIPRestrictionRuleCreate
-      description: Requires a step-up (acr 2) session.
+      description: 'Requires a step-up (acr 2) session. A description that is only whitespace is a 400; its length counts characters (max 500) (PLT-046).'
       responses:
         '2XX':
           description: Success
@@ -3209,7 +3215,7 @@ paths:
       tags: [Security Settings]
       summary: Update (IP Restriction Rule)
       operationId: secpolicyIPRestrictionRuleUpdate
-      description: Requires a step-up (acr 2) session.
+      description: 'Requires a step-up (acr 2) session. A description that is only whitespace is a 400; its length counts characters (max 500) (PLT-046).'
       responses:
         '2XX':
           description: Success
@@ -3247,6 +3253,7 @@ paths:
       tags: [Audit Log]
       summary: List (Management Audit Log)
       operationId: auditlogManagementAuditLogList
+      description: 'The total stops counting at 10,000: past it `total` is 10000 and `total_is_estimate` is true (DAT-027). The flag is absent below the cap.'
       responses:
         '2XX':
           description: Success
@@ -3960,7 +3967,7 @@ paths:
       tags: [Security Settings]
       summary: Update Lockout Config (Security Setting)
       operationId: secpolicySecuritySettingUpdateLockoutConfig
-      description: Requires a step-up (acr 2) session.
+      description: 'Requires a step-up (acr 2) session. Numeric limits are enforced with a maximum, a value above it is a 400: `lockout_duration_minutes`, `observation_window_minutes` and `max_lockout_duration_minutes` at most 525600; `progression_reset_hours` at most 8760 (PLT-052).'
       responses:
         '2XX':
           description: Success
@@ -4020,7 +4027,7 @@ paths:
       tags: [Security Settings]
       summary: Update Registration Config (Security Setting)
       operationId: secpolicySecuritySettingUpdateRegistrationConfig
-      description: Requires a step-up (acr 2) session.
+      description: 'Requires a step-up (acr 2) session. Numeric limits are enforced with a maximum, a value above it is a 400: `verification_token_ttl_hours` at most 8760; `registration_rate_limit_per_ip_per_hour` at most 10000 (PLT-052).'
       responses:
         '2XX':
           description: Success
@@ -4040,7 +4047,7 @@ paths:
       tags: [Security Settings]
       summary: Update Session Config (Security Setting)
       operationId: secpolicySecuritySettingUpdateSessionConfig
-      description: Requires a step-up (acr 2) session.
+      description: 'Requires a step-up (acr 2) session. Numeric limits are enforced with a maximum, a value above it is a 400: `idle_timeout_minutes` at most 525600; `absolute_timeout_hours` at most 8760; `max_concurrent_sessions` at most 10000; `refresh_token_reuse_interval_seconds` at most 86400 (PLT-052).'
       responses:
         '2XX':
           description: Success
@@ -4051,7 +4058,7 @@ paths:
       tags: [Security Settings]
       summary: Update Threat Config (Security Setting)
       operationId: secpolicySecuritySettingUpdateThreatConfig
-      description: Requires a step-up (acr 2) session.
+      description: 'Requires a step-up (acr 2) session. Numeric limits are enforced with a maximum, a value above it is a 400: `velocity_failures_per_ip_per_hour` and `distinct_accounts_per_ip_per_hour` at most 10000 (PLT-052).'
       responses:
         '2XX':
           description: Success
@@ -4080,7 +4087,7 @@ paths:
       tags: [Security Settings]
       summary: Update Token Config (Security Setting)
       operationId: secpolicySecuritySettingUpdateTokenConfig
-      description: Requires a step-up (acr 2) session.
+      description: 'Requires a step-up (acr 2) session. `additional_id_token_claims` and `additional_access_token_claims` may be `[]` to clear every additional claim; a field that is absent or null is left as it is (PLT-051).'
       responses:
         '2XX':
           description: Success
@@ -4290,6 +4297,7 @@ paths:
       tags: [Notifications]
       summary: Update (SMS Config)
       operationId: notifierSMSConfigUpdate
+      description: '`daily_send_limit` may not be negative and `from_number` must be a phone number (400). Changing the provider needs the new provider''s `auth_token`: without one the answer is 400 (PLT-047).'
       responses:
         '2XX':
           description: Success
@@ -4326,6 +4334,7 @@ paths:
       tags: [Branding]
       summary: Update (SMS Template)
       operationId: brandingSMSTemplateUpdate
+      description: '`message` may not be blank, must parse as a Go template (400 with the parse error) and is at most 1600 characters (PLT-046).'
       responses:
         '2XX':
           description: Success
@@ -5123,7 +5132,7 @@ paths:
       tags: [Federation]
       summary: Create (Workload Identity Federation)
       operationId: federationWorkloadIdentityFederationCreate
-      description: Requires a step-up (acr 2) session.
+      description: 'Requires a step-up (acr 2) session. `allowed_scopes` may only list scopes the mapped client''s own `allowed_scopes` hold (400, the scope is named) and, for a management-plane permission, scopes the acting admin holds (403). The token exchange still intersects the two lists (IAM-044).'
       responses:
         '2XX':
           description: Success
@@ -5149,7 +5158,7 @@ paths:
       tags: [Federation]
       summary: Update (Workload Identity Federation)
       operationId: federationWorkloadIdentityFederationUpdate
-      description: Requires a step-up (acr 2) session.
+      description: 'Requires a step-up (acr 2) session. Scopes this call adds to `allowed_scopes` are checked as on create: outside the client''s scopes is a 400, a management-plane scope the acting admin does not hold is a 403; scopes already stored are not re-checked (IAM-044).'
       responses:
         '2XX':
           description: Success
@@ -10214,8 +10223,12 @@ components:
         url:
           type: string
           format: uri
+          maxLength: 2048
         secret:
           type: string
+        rotate_secret:
+          type: boolean
+          description: Generates a new signing secret; the response carries it once as `signing_secret` (PLT-049).
         events:
           type: array
           items:
@@ -10244,6 +10257,9 @@ components:
         url:
           type: string
           format: uri
+        signing_secret:
+          type: string
+          description: The plaintext signing secret, returned once on create and on an update with `rotate_secret`. Absent from every other response.
         events:
           type: array
           items:

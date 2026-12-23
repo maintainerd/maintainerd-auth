@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | Medium |
 | Confidence | Confirmed (reproduced by Playwright, cases C-MSG-12 and C-MSG-40) |
@@ -26,8 +26,8 @@ A negative daily limit is read as "no limit" by the send budget (PLT-003); a pad
 Trim host, username and addresses; accept only http(s) for `logo_url` (and cap it at 2048); require `daily_send_limit >= 0`; validate `from_number` as E.164; refuse a provider change that carries no secret.
 
 ## Acceptance criteria
-- [ ] Each crafted request above is answered 400.
-- [ ] Cases C-MSG-12 and C-MSG-40 pass without `knownBug`.
+- [x] Each crafted request above is answered 400.
+- [x] Cases C-MSG-12 and C-MSG-40 pass without `knownBug`.
 
 ## Tests to add
 - Go: `validation_email_config_test.go` / `validation_sms_config_test.go` rows for each rule.

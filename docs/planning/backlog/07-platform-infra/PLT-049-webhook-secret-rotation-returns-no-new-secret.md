@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | High |
 | Confidence | Confirmed (reproduced by Playwright, cases C-WHK-31 and C-WHK-36; code read in `service_endpoint.go`) |
@@ -25,9 +25,9 @@ A rotation (done after a leak) cuts the integration off, and the only fix is to 
 Return the raw secret from `Update` when `rotateSecret` is true (the way `Create` does) and have the handler include it in the response once.
 
 ## Acceptance criteria
-- [ ] The PUT response carries `signing_secret` when `rotate_secret` is true, and only then.
-- [ ] The console shows the one-time secret page after a rotation.
-- [ ] Cases C-WHK-31 and C-WHK-36 pass without `knownBug`.
+- [x] The PUT response carries `signing_secret` when `rotate_secret` is true, and only then.
+- [x] The console shows the one-time secret page after a rotation.
+- [x] Cases C-WHK-31 and C-WHK-36 pass without `knownBug`.
 
 ## Tests to add
 - Go: service test (rotate returns a 48-character secret that differs from the old one).

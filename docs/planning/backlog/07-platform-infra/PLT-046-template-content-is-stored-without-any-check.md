@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | Medium |
 | Confidence | Confirmed (reproduced by Playwright, cases C-TPL-22, C-TPL-23, C-TPL-51, C-TPL-53 and C-SEC-205) |
@@ -25,10 +25,10 @@ One typo in a template breaks every email or SMS the template is used for (login
 On save, parse every HTML/plain/SMS body with the same `html/template` / `text/template` set the sender uses and answer 400 with the parse error on the body field; trim and require subject, message and descriptions; bound the SMS message (e.g. 1600) and the IP description (255). Use `RuneLength` (see IAM-040).
 
 ## Acceptance criteria
-- [ ] A body that does not parse is refused with 400 and the parse error.
-- [ ] A whitespace-only subject, message or description is refused.
-- [ ] An SMS message over the limit is refused.
-- [ ] The listed cases pass without `knownBug`.
+- [x] A body that does not parse is refused with 400 and the parse error.
+- [x] A whitespace-only subject, message or description is refused.
+- [x] An SMS message over the limit is refused.
+- [x] The listed cases pass without `knownBug`.
 
 ## Tests to add
 - Go: validation tests per DTO; a template that parses and renders with its documented parameters.

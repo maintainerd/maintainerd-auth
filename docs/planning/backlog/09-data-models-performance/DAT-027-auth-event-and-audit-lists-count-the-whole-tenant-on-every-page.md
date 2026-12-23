@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | 🟨 Partial |
 | Type | Performance |
 | Severity | Medium |
 | Confidence | Confirmed (reproduced by Playwright, case C-MON-06 and C-AUD-07 (the shape below the cap); the over-cap behaviour was not run, see Evidence) |
@@ -28,9 +28,13 @@ At millions of events a tenant's first page of Monitoring takes as long as a ful
 Use `CountCapped` in both repositories, return `total_is_estimate` through the handlers' DTOs (the shared `PaginatedResponse` already carries it), and add the two lists to the scale test.
 
 ## Acceptance criteria
-- [ ] Past 10,000 matching rows both lists answer `total: 10000` with `total_is_estimate: true`, and the pager shows "10,000+".
+- [x] Past 10,000 matching rows the management audit log answers `total: 10000` with `total_is_estimate: true`, and the pager shows "10,000+" (the auth-event list is DAT-025).
 - [ ] Case C-MON-15 exists and passes.
 
 ## Tests to add
 - Go integration: `TestAuthEventList_TotalIsExactWhenSmallAndCappedWhenLarge` and the audit equivalent, as for users.
 - Playwright: C-MON-15 once a seeding path exists.
+
+## Resolution 2026-12-23
+
+The management audit log list counts through `database.CountCapped` and returns `total_is_estimate` past 10,000 (`TestManagementAuditLogList_TotalIsExactWhenSmallAndCappedWhenLarge`, handler and repository unit tests). Still open: the auth-event list (DAT-025) and case C-MON-15, which needs a seeding path for 10,001 events.

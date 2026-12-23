@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | High |
 | Confidence | Confirmed (reproduced by Playwright, case C-WLI-18 (every other C-WLI form case patches the response to get past this)) |
@@ -26,9 +26,9 @@ A workload identity federation cannot be created or edited from the console at a
 Set `Identifier: api.Api.Identifier` in the client-API mapping (and add the field to the service result if it is missing there). Keep the form rule as it is.
 
 ## Acceptance criteria
-- [ ] `GET /clients/{id}/apis` returns each API's identifier.
-- [ ] The form offers the linked APIs and saves with one of them.
-- [ ] Case C-WLI-18 passes without `knownBug`, and `fixLinkedApiIdentifiers` in `web/e2e/tests/console/workload-identity/workload.ts` is deleted.
+- [x] `GET /clients/{id}/apis` returns each API's identifier.
+- [x] The form offers the linked APIs and saves with one of them.
+- [x] Case C-WLI-18 passes without `knownBug`, and `fixLinkedApiIdentifiers` in `web/e2e/tests/console/workload-identity/workload.ts` is deleted.
 
 ## Tests to add
 - Go: a handler test that the DTO carries the identifier.

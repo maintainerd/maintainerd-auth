@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | Medium |
 | Confidence | Confirmed (reproduced by Playwright, case C-SEC-228) |
@@ -25,8 +25,8 @@ The only way to find a rule among many is broken; operators scroll.
 Compare `ip_address::text ILIKE ?` (or `host(ip_address)`), or cast the term with `?::inet` for an exact match, and keep the description condition OR-ed with it.
 
 ## Acceptance criteria
-- [ ] The `ip_address` filter answers 200 with the matching rules.
-- [ ] Case C-SEC-228 passes without `knownBug`, and `rulesWithAddress` in `tests/console/security/security.ts` can use the filter again.
+- [x] The `ip_address` filter answers 200 with the matching rules.
+- [x] Case C-SEC-228 passes without `knownBug`, and `rulesWithAddress` in `tests/console/security/security.ts` can use the filter again.
 
 ## Tests to add
 - Go: repository test for the `ip_address` filter.

@@ -110,7 +110,7 @@ func (h *OAuthAuthorizeHandler) Authorize(w http.ResponseWriter, r *http.Request
 	// When idp_hint is present, the client is directing the user to a specific
 	// upstream provider — start the broker leg unconditionally.
 	if req.IdpHint != "" {
-		if req.Prompt == "none" {
+		if req.Prompt == promptNone {
 			if oerr := h.authorizeService.PrepareAuthorize(r.Context(), req); oerr != nil {
 				oerr.WriteJSON(w)
 				return
@@ -143,7 +143,7 @@ func (h *OAuthAuthorizeHandler) Authorize(w http.ResponseWriter, r *http.Request
 		// Signup always needs that; a pushed (PAR) request does too, because its
 		// single-use request_uri is already spent and cannot be re-run after
 		// login (OAU-010). prompt=login re-runs nothing either (OAU-014).
-		if req.ScreenHint == "signup" || (isPushed && req.Prompt != "none") || promptWantsLogin(req.Prompt) {
+		if req.ScreenHint == screenHintSignup || (isPushed && req.Prompt != promptNone) || promptWantsLogin(req.Prompt) {
 			h.askForLoginAndResume(w, r, req)
 			return
 		}
@@ -172,7 +172,7 @@ func (h *OAuthAuthorizeHandler) Authorize(w http.ResponseWriter, r *http.Request
 		// answer with its request_id, so the hosted login re-authenticates and
 		// resumes it. A bare login_required sent the browser round in a loop:
 		// login over a live session redirected straight back here (UIX-103).
-		if oerr.Code == "login_required" && req.Prompt != "none" {
+		if oerr.Code == errCodeLoginRequired && req.Prompt != promptNone {
 			h.askForLoginAndResume(w, r, req)
 			return
 		}
@@ -221,7 +221,7 @@ func (h *OAuthAuthorizeHandler) askForLoginAndResume(w http.ResponseWriter, r *h
 // (ECO-002). No code is issued here; the tenant binding still holds. A silent
 // (prompt=none) check and an already consumed PAR request_uri keep the error.
 func writeAuthorizeError(w http.ResponseWriter, r *http.Request, req OAuthAuthorizeRequestDTO, oerr *apperror.OAuthError) {
-	if oerr.Description == clientNotForThisHost && oerr.URI != "" && req.Prompt != "none" && !r.URL.Query().Has("request_uri") {
+	if oerr.Description == clientNotForThisHost && oerr.URI != "" && req.Prompt != promptNone && !r.URL.Query().Has("request_uri") {
 		resp.Success(w, OAuthAuthorizeResponseDTO{RedirectURI: oerr.URI + "?" + r.URL.RawQuery}, "Continue on the application's login host")
 		return
 	}

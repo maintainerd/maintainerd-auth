@@ -404,7 +404,7 @@ func (s *oauthAuthorizeService) Authorize(ctx context.Context, req OAuthAuthoriz
 	// prompt=consent asks for the consent screen even when a grant covers the
 	// scopes, for clients that ask consent at all (OAU-014).
 	if needsConsent || (client.RequireConsent && promptHas(req.Prompt, promptConsent)) {
-		if req.Prompt == "none" {
+		if req.Prompt == promptNone {
 			span.SetStatus(codes.Error, "consent required during non-interactive authorization")
 			return nil, apperror.NewOAuthConsentRequired("user consent is required")
 		}
@@ -453,8 +453,8 @@ func rpError(oerr *apperror.OAuthError, req OAuthAuthorizeRequestDTO) *apperror.
 	switch oerr.Code {
 	case "server_error":
 		return oerr
-	case "login_required", "step_up_required":
-		if req.Prompt != "none" {
+	case errCodeLoginRequired, "step_up_required":
+		if req.Prompt != promptNone {
 			return oerr
 		}
 	}
@@ -604,7 +604,7 @@ func (s *oauthAuthorizeService) PrepareAuthorize(ctx context.Context, req OAuthA
 		return oerr
 	}
 
-	if req.ScreenHint == "signup" && req.RegistrationFlow != "" {
+	if req.ScreenHint == screenHintSignup && req.RegistrationFlow != "" {
 		if _, oerr := s.validateRegistrationFlowForAuthorize(ctx, client.ClientID, client.TenantID, req.RegistrationFlow); oerr != nil {
 			return oerr
 		}
@@ -1168,7 +1168,7 @@ func (s *oauthAuthorizeService) PrepareAuthorizeSignup(ctx context.Context, req 
 	}
 
 	var flowID int64
-	if req.ScreenHint == "signup" && req.RegistrationFlow != "" {
+	if req.ScreenHint == screenHintSignup && req.RegistrationFlow != "" {
 		id, oerr := s.validateRegistrationFlowForAuthorize(ctx, client.ClientID, client.TenantID, req.RegistrationFlow)
 		if oerr != nil {
 			return "", "", oerr

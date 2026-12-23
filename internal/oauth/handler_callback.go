@@ -56,7 +56,7 @@ func (h *OAuthAuthorizeHandler) HandleBrokerCallback(w http.ResponseWriter, r *h
 		errCode := oerr.Code
 		errDesc := oerr.Description
 		if errCode == "" || errCode == "server_error" {
-			errCode = "access_denied"
+			errCode = errCodeAccessDenied
 			errDesc = "sign-in with the identity provider could not be completed"
 		}
 		// nosemgrep: go.lang.security.injection.open-redirect.open-redirect -- target is a server-built tenant login URL (shared.FrontendURL) with an allowlisted error code; no request-controlled URL is reflected.

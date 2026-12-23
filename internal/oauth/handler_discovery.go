@@ -81,12 +81,12 @@ func (h *OAuthDiscoveryHandler) Discovery(w http.ResponseWriter, r *http.Request
 		},
 		SubjectTypesSupported:             []string{"public"},
 		IDTokenSignAlgValues:              []string{"RS256", "PS256"}, // per-tenant token policy
-		TokenEndpointAuth:                 []string{"client_secret_basic", "client_secret_post", "none", "private_key_jwt", "client_secret_jwt"},
+		TokenEndpointAuth:                 []string{"client_secret_basic", "client_secret_post", TokenAuthMethodNone, "private_key_jwt", "client_secret_jwt"},
 		TokenEndpointAuthSigningAlgValues: assertionSigningAlgValues,
 		// acr_values_supported is what tells an RP it may ask for step-up at the
 		// protocol level. Without it there is no discoverable way to request MFA.
 		ACRValuesSupported:    []string{jwt.ACRLevel1, jwt.ACRLevel2},
-		PromptValuesSupported: []string{"none", "login", promptConsent, "select_account"},
+		PromptValuesSupported: []string{promptNone, "login", promptConsent, "select_account"},
 		ClaimsSupported:       jwt.ClaimsSupported,
 		CodeChallengeMethods:  []string{"S256"},
 		// Request objects are not implemented, by value (`request`) or by an
@@ -146,7 +146,7 @@ func (h *OAuthDiscoveryHandler) AuthorizationServerMetadata(w http.ResponseWrite
 			"urn:ietf:params:oauth:grant-type:token-exchange",
 			"urn:openid:params:grant-type:ciba",
 		},
-		TokenEndpointAuthMethods:          []string{"client_secret_basic", "client_secret_post", "none", "private_key_jwt", "client_secret_jwt"},
+		TokenEndpointAuthMethods:          []string{"client_secret_basic", "client_secret_post", TokenAuthMethodNone, "private_key_jwt", "client_secret_jwt"},
 		TokenEndpointAuthSigningAlgValues: assertionSigningAlgValues,
 		CodeChallengeMethods:              []string{"S256"},
 		BackchannelTokenDeliveryModes:     []string{"poll"},

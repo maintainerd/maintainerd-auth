@@ -16,6 +16,20 @@ import (
 // promptConsent is the OIDC prompt value that asks for consent again.
 const promptConsent = "consent"
 
+// promptNone is the OIDC prompt value that forbids any interaction (OAU-014).
+// It is not the "none" token endpoint auth method (TokenAuthMethodNone).
+const promptNone = "none"
+
+// screenHintSignup is the screen_hint value that opens the registration screen.
+const screenHintSignup = "signup"
+
+// OAuth error codes (RFC 6749 §4.1.2.1, OIDC Core §3.1.2.6) this package emits
+// or compares against by name.
+const (
+	errCodeAccessDenied  = "access_denied"
+	errCodeLoginRequired = "login_required"
+)
+
 // tokenTypeBearer is the token_type of an unbound access token (RFC 6750).
 const tokenTypeBearer = "Bearer"
 
@@ -23,7 +37,7 @@ func validatePrompt(value any) error {
 	values := strings.Fields(value.(string))
 	for _, v := range values {
 		switch v {
-		case "none":
+		case promptNone:
 			if len(values) > 1 {
 				return errors.New("prompt=none must not be combined with other values")
 			}
@@ -116,7 +130,7 @@ func (r *OAuthAuthorizeRequestDTO) Validate() error {
 		validation.Field(&r.Prompt, validation.By(validatePrompt)),
 		validation.Field(&r.ScreenHint,
 			validation.When(r.ScreenHint != "",
-				validation.In("signup", "login").Error("screen_hint must be 'signup' or 'login'"),
+				validation.In(screenHintSignup, "login").Error("screen_hint must be 'signup' or 'login'"),
 			),
 		),
 		validation.Field(&r.RegistrationFlow,

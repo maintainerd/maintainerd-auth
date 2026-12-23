@@ -91,6 +91,10 @@ export default function RoleAddOrUpdateForm() {
         await updateRoleMutation.mutateAsync({ roleId: roleId!, data: requestData })
         showSuccess(t("roles.toasts.updated"))
       }
+
+      // A created record leaves nothing behind: Back must not show the form still
+      // filled with what was submitted (UIX-239).
+      if (isCreating) reset()
       navigate(backTo)
     } catch (error) {
       const fields = Object.fromEntries(ROLE_FIELDS.map((field) => [field, field]))

@@ -238,6 +238,17 @@ type ClientService interface {
 	SystemIdentityClient(ctx context.Context, tenantID int64) (*shared.ClientRef, error)
 	// ClientRef returns the live client with this internal id, or nil.
 	ClientRef(ctx context.Context, clientID int64) (*shared.ClientRef, error)
+	// WorkloadClientByID returns the live client with this internal id, or nil.
+	WorkloadClientByID(ctx context.Context, clientID int64) (*shared.WorkloadClientRef, error)
+	// WorkloadClientByUUID returns tenantID's live client clientUUID, or nil;
+	// another tenant's client answers like a miss.
+	WorkloadClientByUUID(ctx context.Context, tenantID int64, clientUUID uuid.UUID) (*shared.WorkloadClientRef, error)
+	// ClientUUIDs maps each of tenantID's live clients among clientIDs to its
+	// public UUID; a client that no longer resolves is absent.
+	ClientUUIDs(ctx context.Context, tenantID int64, clientIDs []int64) (map[int64]uuid.UUID, error)
+	// BackchannelLogoutTargets keeps, of clientIDs, the live active clients
+	// that registered a back-channel logout URI.
+	BackchannelLogoutTargets(ctx context.Context, clientIDs []int64) ([]shared.ClientLogoutTarget, error)
 	// MatchRedirectURI checks candidate against the client's live redirect URIs
 	// in tenantID: mismatch says why it does not match, err is a failed read.
 	MatchRedirectURI(ctx context.Context, tenantID, clientID int64, candidate string) (mismatch, err error)

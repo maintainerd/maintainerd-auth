@@ -443,6 +443,7 @@ type mockClientRepo struct {
 	findByNameAndTenantIDFn             func(string, int64) (*Client, error)
 	findByClientIDFn                    func(string, int64) (*Client, error)
 	findAllByTenantIDFn                 func(int64) ([]Client, error)
+	findByIDsAndTenantIDFn              func([]int64, int64) ([]Client, error)
 	findSystemFn                        func() (*Client, error)
 	findDefaultByTenantIDFn             func(int64) (*Client, error)
 	findPaginatedFn                     func(ClientRepositoryGetFilter) (*PaginationResult[Client], error)
@@ -529,6 +530,12 @@ func (m *mockClientRepo) FindByNameAndTenantID(_ context.Context, name string, t
 func (m *mockClientRepo) FindByClientID(_ context.Context, clientID string, tenantID int64) (*Client, error) {
 	if m.findByClientIDFn != nil {
 		return m.findByClientIDFn(clientID, tenantID)
+	}
+	return nil, nil
+}
+func (m *mockClientRepo) FindByIDsAndTenantID(_ context.Context, ids []int64, tenantID int64) ([]Client, error) {
+	if m.findByIDsAndTenantIDFn != nil {
+		return m.findByIDsAndTenantIDFn(ids, tenantID)
 	}
 	return nil, nil
 }
@@ -960,6 +967,18 @@ func (m *mockClientService) SystemIdentityClient(context.Context, int64) (*share
 	return nil, nil
 }
 func (m *mockClientService) ClientRef(context.Context, int64) (*shared.ClientRef, error) {
+	return nil, nil
+}
+func (m *mockClientService) WorkloadClientByID(context.Context, int64) (*shared.WorkloadClientRef, error) {
+	return nil, nil
+}
+func (m *mockClientService) WorkloadClientByUUID(context.Context, int64, uuid.UUID) (*shared.WorkloadClientRef, error) {
+	return nil, nil
+}
+func (m *mockClientService) ClientUUIDs(context.Context, int64, []int64) (map[int64]uuid.UUID, error) {
+	return nil, nil
+}
+func (m *mockClientService) BackchannelLogoutTargets(context.Context, []int64) ([]shared.ClientLogoutTarget, error) {
 	return nil, nil
 }
 func (m *mockClientService) MatchRedirectURI(context.Context, int64, int64, string) (error, error) {

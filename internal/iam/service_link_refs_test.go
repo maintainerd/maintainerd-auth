@@ -164,3 +164,18 @@ func TestRoleService_RolePermissionRefs(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, refs, got)
 }
+
+func TestServiceService_ServiceNameInTenant(t *testing.T) {
+	repo := &mockServiceRepo{findNameByIDFn: func(serviceID, tenantID int64) (string, error) {
+		assert.Equal(t, int64(7), serviceID)
+		assert.Equal(t, int64(1), tenantID, "the owner's read is tenant scoped")
+		return "orders", nil
+	}}
+	got, err := mustNewServiceService(ServiceServiceDeps{ServiceRepo: repo}).ServiceNameInTenant(context.Background(), 7, 1)
+	require.NoError(t, err)
+	assert.Equal(t, "orders", got)
+
+	failing := &mockServiceRepo{findNameByIDFn: func(int64, int64) (string, error) { return "", errors.New("boom") }}
+	_, err = mustNewServiceService(ServiceServiceDeps{ServiceRepo: failing}).ServiceNameInTenant(context.Background(), 7, 1)
+	require.Error(t, err)
+}

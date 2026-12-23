@@ -1289,6 +1289,18 @@ func (m *testClientService) SystemIdentityClient(context.Context, int64) (*share
 func (m *testClientService) ClientRef(context.Context, int64) (*shared.ClientRef, error) {
 	return nil, nil
 }
+func (m *testClientService) WorkloadClientByID(context.Context, int64) (*shared.WorkloadClientRef, error) {
+	return nil, nil
+}
+func (m *testClientService) WorkloadClientByUUID(context.Context, int64, uuid.UUID) (*shared.WorkloadClientRef, error) {
+	return nil, nil
+}
+func (m *testClientService) ClientUUIDs(context.Context, int64, []int64) (map[int64]uuid.UUID, error) {
+	return nil, nil
+}
+func (m *testClientService) BackchannelLogoutTargets(context.Context, []int64) ([]shared.ClientLogoutTarget, error) {
+	return nil, nil
+}
 func (m *testClientService) MatchRedirectURI(context.Context, int64, int64, string) (error, error) {
 	return nil, nil
 }

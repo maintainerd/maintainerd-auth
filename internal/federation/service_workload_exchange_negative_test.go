@@ -5,18 +5,15 @@ import (
 	"crypto/rand"
 	"crypto/rsa"
 	"encoding/base64"
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"testing"
 	"time"
 
-	sqlmock "github.com/DATA-DOG/go-sqlmock"
 	jwtlib "github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
 	"github.com/lib/pq"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"gorm.io/driver/postgres"
-	"gorm.io/gorm"
-	"gorm.io/gorm/logger"
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 )
@@ -50,23 +47,16 @@ func TestExchangeWorkloadToken_Refusals(t *testing.T) {
 	}
 	run := func(t *testing.T, token, scope string, row *clientRow) string {
 		t.Helper()
-		sqlDB, mock, err := sqlmock.New()
-		require.NoError(t, err)
-		db, err := gorm.Open(postgres.New(postgres.Config{Conn: sqlDB}), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
-		require.NoError(t, err)
-		if row != nil {
-			rows := sqlmock.NewRows([]string{"client_id", "client_uuid", "tenant_id", "name", "identifier", "status", "allowed_scopes"})
-			if row.exists {
-				rows.AddRow(11, uuid.New(), 1, "ci", "ci-client", row.status, "{deploy}")
-			}
-			mock.ExpectQuery(`SELECT .* FROM "clients"`).WillReturnRows(rows)
+		clients := &fakeClients{byID: map[int64]*shared.WorkloadClientRef{}}
+		if row != nil && row.exists {
+			clients.byID[11] = &shared.WorkloadClientRef{ClientID: 11, ClientUUID: uuid.New(), TenantID: 1, Identifier: "ci-client", Status: row.status, AllowedScopes: []string{"deploy"}}
 		}
 		minted := 0
 		minter := &mockAccessTokenMinter{mintFn: func(context.Context, jwt.AccessTokenRequest) (string, error) {
 			minted++
 			return "minted", nil
 		}}
-		svc := newTestWIFService(t, WorkloadIdentityFederationDeps{DB: db, Repo: fakeWIFRepo{feds: []WorkloadIdentityFederation{fed}}, Audiences: allowAudience{}, Minter: minter})
+		svc := newTestWIFService(t, WorkloadIdentityFederationDeps{Clients: clients, Repo: fakeWIFRepo{feds: []WorkloadIdentityFederation{fed}}, Audiences: allowAudience{}, Minter: minter})
 		res, oerr := svc.ExchangeWorkloadToken(ctx, WorkloadExchangeInput{SubjectToken: token, Scope: scope})
 		require.NotNil(t, oerr, "expected a refusal")
 		assert.Nil(t, res)

@@ -12,9 +12,10 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"go.opentelemetry.io/otel/codes"
-	"gorm.io/gorm"
 )
 
 // BackchannelLogoutNotifier tells every relying party in a session that the
@@ -41,22 +42,34 @@ type BackchannelLogoutNotifier interface {
 }
 
 type backchannelLogoutNotifier struct {
-	db         *gorm.DB
-	identities UserIdentityRepository
-	client     *http.Client
+	participants SessionParticipantRepository
+	clients      LogoutClientReader
+	identities   UserIdentityRepository
+	client       *http.Client
+}
+
+// LogoutClientReader answers which of a session's clients can be told it ended.
+// client.ClientService satisfies it.
+type LogoutClientReader interface {
+	// BackchannelLogoutTargets keeps, of clientIDs, the live active clients that
+	// registered a back-channel logout URI.
+	BackchannelLogoutTargets(ctx context.Context, clientIDs []int64) ([]shared.ClientLogoutTarget, error)
 }
 
 // NewBackchannelLogoutNotifier builds a notifier with a short per-RP timeout.
-// identities resolves the per-client `sub` each RP knows the user by.
-func NewBackchannelLogoutNotifier(db *gorm.DB, identities UserIdentityRepository) BackchannelLogoutNotifier {
+// participants lists the clients a session minted credentials for, clients
+// says which of them registered a logout URI, and identities resolves the
+// per-client `sub` each RP knows the user by.
+func NewBackchannelLogoutNotifier(participants SessionParticipantRepository, clients LogoutClientReader, identities UserIdentityRepository) BackchannelLogoutNotifier {
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	// The same SSRF guard as client jwks_uri fetches: dial only a validated,
 	// non-internal address, and never through an environment proxy.
 	transport.DialContext = clientJWKSResolveAndValidate
 	transport.Proxy = nil
 	return &backchannelLogoutNotifier{
-		db:         db,
-		identities: identities,
+		participants: participants,
+		clients:      clients,
+		identities:   identities,
 		client: &http.Client{
 			Timeout:   5 * time.Second,
 			Transport: transport,
@@ -76,35 +89,65 @@ type backchannelTarget struct {
 }
 
 func (n *backchannelLogoutNotifier) SessionEnded(ctx context.Context, sessionUUID uuid.UUID) {
-	n.notify(ctx, "user_session_uuid = ?", sessionUUID)
+	n.notify(ctx, func(ctx context.Context) ([]SessionParticipant, error) {
+		return n.participants.FindBySession(ctx, sessionUUID)
+	})
 }
 
 func (n *backchannelLogoutNotifier) UserSessionsEnded(ctx context.Context, userID int64) {
-	n.notify(ctx, "user_id = ? AND user_session_uuid IS NOT NULL", userID)
+	n.notify(ctx, func(ctx context.Context) ([]SessionParticipant, error) {
+		return n.participants.FindByUser(ctx, userID)
+	})
 }
 
-// participantsQuery finds the relying parties a session authenticated to:
-// those holding a code or refresh token minted from it, with a registered
-// back-channel logout URI. %[1]s is the session filter.
-const participantsQuery = `SELECT DISTINCT t.client_id, t.user_id, t.user_session_uuid, c.identifier, c.backchannel_logout_uri
-FROM (
-	SELECT client_id, user_id, user_session_uuid FROM oauth_refresh_tokens WHERE %[1]s
-	UNION
-	SELECT client_id, user_id, user_session_uuid FROM oauth_authorization_codes WHERE %[1]s
-) t
-JOIN clients c ON c.client_id = t.client_id
-WHERE c.backchannel_logout_uri IS NOT NULL AND c.backchannel_logout_uri <> ''
-  AND c.status = 'active' AND c.deleted_at IS NULL`
+// targets pairs each participant with its client's logout registration: the
+// relying parties a session authenticated to that have a registered back-channel
+// logout URI and are still active.
+func (n *backchannelLogoutNotifier) targets(ctx context.Context, participants []SessionParticipant) ([]backchannelTarget, error) {
+	if len(participants) == 0 || n.clients == nil {
+		return nil, nil
+	}
+	ids := make([]int64, 0, len(participants))
+	seen := map[int64]struct{}{}
+	for _, p := range participants {
+		if _, ok := seen[p.ClientID]; !ok {
+			seen[p.ClientID] = struct{}{}
+			ids = append(ids, p.ClientID)
+		}
+	}
+	clients, err := n.clients.BackchannelLogoutTargets(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	byID := make(map[int64]shared.ClientLogoutTarget, len(clients))
+	for _, c := range clients {
+		byID[c.ClientID] = c
+	}
+	var out []backchannelTarget
+	for _, p := range participants {
+		if c, ok := byID[p.ClientID]; ok {
+			out = append(out, backchannelTarget{
+				ClientID: p.ClientID, UserID: p.UserID, SessionUUID: p.SessionUUID,
+				Identifier: c.Identifier, BackchannelLogoutURI: c.LogoutURI,
+			})
+		}
+	}
+	return out, nil
+}
 
-func (n *backchannelLogoutNotifier) notify(ctx context.Context, filter string, arg any) {
+func (n *backchannelLogoutNotifier) notify(ctx context.Context, find func(context.Context) ([]SessionParticipant, error)) {
 	ctx, span := tracer.Start(ctx, "oauth.backchannel_logout.notify")
 	defer span.End()
 
-	if n == nil || n.db == nil {
+	if n == nil || n.participants == nil {
 		return
 	}
+	participants, err := find(ctx)
 	var targets []backchannelTarget
-	if err := n.db.Raw(strings.ReplaceAll(participantsQuery, "%[1]s", filter), arg, arg).Scan(&targets).Error; err != nil {
+	if err == nil {
+		targets, err = n.targets(ctx, participants)
+	}
+	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "backchannel target lookup failed")
 		return
@@ -119,7 +162,8 @@ func (n *backchannelLogoutNotifier) notify(ctx context.Context, filter string, a
 	// should not wait on third-party endpoints, and cancelling it when the
 	// response is written would abort deliveries mid-flight. The subject lookup
 	// below keeps the trace parent but not the request's cancellation.
-	ctx = context.WithoutCancel(ctx)
+	// A caller's transaction is gone by then too, so it is dropped as well.
+	ctx = database.WithoutTx(context.WithoutCancel(ctx))
 	go func() {
 		var wg sync.WaitGroup
 		for _, target := range targets {

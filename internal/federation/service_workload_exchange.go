@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"log/slog"
 	"regexp"
@@ -19,7 +18,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
-	"gorm.io/gorm"
 )
 
 const (
@@ -150,7 +148,7 @@ func (s *workloadIdentityFederationService) ExchangeWorkloadToken(ctx context.Co
 	// A named client is the tenant signal the keyless request otherwise lacks
 	// (IAM-017): only its own federations count.
 	if in.ClientID != "" {
-		feds, err = s.federationsForClient(feds, in.ClientID)
+		feds, err = s.federationsForClient(ctx, feds, in.ClientID)
 		if err != nil {
 			span.RecordError(err)
 			return nil, apperror.NewOAuthServerError("an unexpected error occurred")
@@ -206,7 +204,7 @@ func (s *workloadIdentityFederationService) ExchangeWorkloadToken(ctx context.Co
 		attribute.Int64("wif.tenant_id", fed.TenantID),
 	)
 
-	client, err := s.resolveClientByID(fed.ClientID)
+	client, err := s.resolveClientByID(ctx, fed.ClientID)
 	if err != nil {
 		span.RecordError(err)
 		return nil, apperror.NewOAuthServerError("an unexpected error occurred")
@@ -343,18 +341,23 @@ func (s *workloadIdentityFederationService) ExchangeWorkloadToken(ctx context.Co
 
 // federationsForClient keeps the federations that map to the client whose
 // public identifier is clientIdentifier.
-func (s *workloadIdentityFederationService) federationsForClient(feds []WorkloadIdentityFederation, clientIdentifier string) ([]WorkloadIdentityFederation, error) {
-	var client Client
-	err := s.db.Where("identifier = ?", clientIdentifier).First(&client).Error
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
+func (s *workloadIdentityFederationService) federationsForClient(ctx context.Context, feds []WorkloadIdentityFederation, clientIdentifier string) ([]WorkloadIdentityFederation, error) {
+	// The identifier is globally unique, so a federation maps to the named client
+	// exactly when its own client carries that identifier. Each distinct client is
+	// read once.
+	matches := map[int64]bool{}
 	var out []WorkloadIdentityFederation
 	for _, fed := range feds {
-		if fed.ClientID == client.ClientID {
+		match, seen := matches[fed.ClientID]
+		if !seen {
+			client, err := s.resolveClientByID(ctx, fed.ClientID)
+			if err != nil {
+				return nil, err
+			}
+			match = client != nil && client.Identifier == clientIdentifier
+			matches[fed.ClientID] = match
+		}
+		if match {
 			out = append(out, fed)
 		}
 	}
@@ -365,7 +368,7 @@ func (s *workloadIdentityFederationService) federationsForClient(feds []Workload
 // tenant's access-token policy (which the client's TTL may only shorten), never
 // beyond the subject token's remaining lifetime or the hard cap. A short-lived
 // CI token must not buy a long-lived platform token.
-func (s *workloadIdentityFederationService) workloadTokenTTL(ctx context.Context, tenantID int64, client *Client, subjectExpiry, now time.Time) int {
+func (s *workloadIdentityFederationService) workloadTokenTTL(ctx context.Context, tenantID int64, client *shared.WorkloadClientRef, subjectExpiry, now time.Time) int {
 	ttl := defaultWorkloadTokenTTLSeconds
 	if client.AccessTokenTTL != nil && *client.AccessTokenTTL > 0 {
 		ttl = *client.AccessTokenTTL
@@ -671,9 +674,9 @@ func intersectScopes(requested string, allowed []string) ([]string, bool) {
 // clientSubject returns the identifier used as the token subject/azp for the
 // mapped client, falling back to a synthesized value when the client has no
 // identifier configured.
-func clientSubject(client *Client) string {
-	if client.Identifier != nil && *client.Identifier != "" {
-		return *client.Identifier
+func clientSubject(client *shared.WorkloadClientRef) string {
+	if client.Identifier != "" {
+		return client.Identifier
 	}
 	return fmt.Sprintf("client:%d", client.ClientID)
 }

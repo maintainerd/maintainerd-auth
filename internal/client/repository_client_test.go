@@ -647,3 +647,34 @@ func TestClientRepository_CountByStatus(t *testing.T) {
 		require.Error(t, err)
 	})
 }
+
+func TestClientRepository_FindByIDsAndTenantID(t *testing.T) {
+	id := uuid.New()
+
+	t.Run("scopes the ids to the tenant", func(t *testing.T) {
+		gdb, mock := newMockGormDBRegex(t)
+		mock.ExpectQuery(`SELECT \* FROM "clients" WHERE client_id IN \(\$1,\$2\) AND tenant_id = \$3 AND "clients"\."deleted_at" IS NULL`).
+			WithArgs(int64(1), int64(2), int64(7)).
+			WillReturnRows(sqlmock.NewRows([]string{"client_id", "client_uuid", "tenant_id"}).AddRow(1, id, 7))
+		result, err := NewClientRepository(gdb).FindByIDsAndTenantID(context.Background(), []int64{1, 2}, 7)
+		require.NoError(t, err)
+		require.Len(t, result, 1)
+		assert.Equal(t, id, result[0].ClientUUID)
+		assert.NoError(t, mock.ExpectationsWereMet())
+	})
+
+	t.Run("no ids reads nothing", func(t *testing.T) {
+		gdb, mock := newMockGormDBRegex(t)
+		result, err := NewClientRepository(gdb).FindByIDsAndTenantID(context.Background(), nil, 7)
+		require.NoError(t, err)
+		assert.Empty(t, result)
+		assert.NoError(t, mock.ExpectationsWereMet())
+	})
+
+	t.Run("repo error", func(t *testing.T) {
+		gdb, mock := newMockGormDBRegex(t)
+		mock.ExpectQuery(`SELECT \* FROM "clients"`).WillReturnError(assert.AnError)
+		_, err := NewClientRepository(gdb).FindByIDsAndTenantID(context.Background(), []int64{1}, 7)
+		require.Error(t, err)
+	})
+}

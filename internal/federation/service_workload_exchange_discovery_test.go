@@ -11,14 +11,10 @@ import (
 	"testing"
 	"time"
 
-	sqlmock "github.com/DATA-DOG/go-sqlmock"
 	jwtlib "github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"gorm.io/driver/postgres"
-	"gorm.io/gorm"
-	"gorm.io/gorm/logger"
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 )
@@ -57,13 +53,10 @@ func TestExchangeWorkloadToken_LookAlikeDiscovery(t *testing.T) {
 		WorkloadIdentityFederationID: 1, WorkloadIdentityFederationUUID: uuid.New(),
 		TenantID: 1, ClientID: 11, IssuerURL: srv.URL, Audience: aud, SubjectClaim: "sub", SubjectPattern: "repo:my-org/my-repo:*",
 	}
-	sqlDB, mock, err := sqlmock.New()
-	require.NoError(t, err)
-	db, err := gorm.Open(postgres.New(postgres.Config{Conn: sqlDB}), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
-	require.NoError(t, err)
+	clients := &fakeClients{}
 	minted := 0
 	minter := &mockAccessTokenMinter{mintFn: func(context.Context, jwt.AccessTokenRequest) (string, error) { minted++; return "minted", nil }}
-	svc := newTestWIFService(t, WorkloadIdentityFederationDeps{DB: db, Repo: fakeWIFRepo{feds: []WorkloadIdentityFederation{fed}}, Audiences: allowAudience{}, Minter: minter})
+	svc := newTestWIFService(t, WorkloadIdentityFederationDeps{Clients: clients, Repo: fakeWIFRepo{feds: []WorkloadIdentityFederation{fed}}, Audiences: allowAudience{}, Minter: minter})
 
 	tok := jwtlib.NewWithClaims(jwtlib.SigningMethodRS256, jwtlib.MapClaims{
 		"iss": srv.URL, "aud": aud, "sub": "repo:my-org/my-repo:ref:refs/heads/main",
@@ -80,5 +73,5 @@ func TestExchangeWorkloadToken_LookAlikeDiscovery(t *testing.T) {
 	assert.Equal(t, "the token issuer could not be verified", oerr.Description, "refused at discovery, not later")
 	assert.Zero(t, minted)
 	assert.Zero(t, jwksFetched.Load(), "the look-alike document's keys are never fetched")
-	assert.NoError(t, mock.ExpectationsWereMet())
+	assert.Zero(t, clients.reads)
 }

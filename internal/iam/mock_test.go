@@ -511,6 +511,7 @@ func (m *mockRolePermissionRepo) SetDefaultStatusByUUID(_ context.Context, id uu
 type mockServiceRepo struct {
 	mockBaseRepo[Service]
 	findByUUIDFn                func(any, ...string) (*Service, error)
+	findNameByIDFn              func(serviceID, tenantID int64) (string, error)
 	findByNameFn                func(string) (*Service, error)
 	findByNameAndTenantIDFn     func(string, int64) (*Service, error)
 	findByTenantIDFn            func(int64) ([]Service, error)
@@ -1116,6 +1117,13 @@ type recordingAuthzInvalidator struct {
 
 func (r *recordingAuthzInvalidator) InvalidatePolicySets(context.Context) { r.policySets++ }
 
+func (m *mockServiceRepo) FindNameByID(_ context.Context, serviceID, tenantID int64) (string, error) {
+	if m.findNameByIDFn != nil {
+		return m.findNameByIDFn(serviceID, tenantID)
+	}
+	return "", nil
+}
+
 func (m *mockServiceRepo) CountByStatus(_ context.Context, tenantID int64, status string) (int64, error) {
 	return m.countByStatusFn(tenantID, status)
 }
@@ -1157,6 +1165,9 @@ func (m *mockServiceService) CountByStatus(context.Context, int64, string) (int6
 }
 func (m *mockServiceService) ServiceInTenant(context.Context, uuid.UUID, int64) (*shared.ServiceRef, error) {
 	return nil, nil
+}
+func (m *mockServiceService) ServiceNameInTenant(context.Context, int64, int64) (string, error) {
+	return "", nil
 }
 func (m *mockServiceService) ServicePolicyDocuments(context.Context, int64) ([][]byte, error) {
 	return nil, nil

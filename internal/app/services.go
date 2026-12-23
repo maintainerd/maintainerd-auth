@@ -266,20 +266,6 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	// outbox → relay → {webhook, broker} plane wired above.
 	authEventSvc := authevent.NewAuthEventService(r.authEventRepo, tenantSettingSvc)
 
-	// Revoking a session must also revoke the OAuth refresh tokens minted from
-	// it, or the session ends while a long-lived credential keeps issuing fresh
-	// access tokens. The scope of each revoke is chosen by the caller:
-	// RevokeBySession for an ordinary logout (one browser), RevokeByUserID only
-	// for an explicit "everywhere" act or a credential change. authn and user
-	// cannot import internal/oauth (a cycle), so each declares its own port and
-	// this repository satisfies both.
-	logoutNotifier := oauth.NewBackchannelLogoutNotifier(db, newOAuthUserIdentityRepo(db))
-	logoutRefreshRepo := logoutNotifyingRefreshRepo{
-		OAuthRefreshTokenRepository: r.oauthRefreshTokenRepo,
-		notifier:                    logoutNotifier,
-	}
-	refreshRevoker := logoutRefreshRepo
-	sessionSvc := authn.NewSessionService(clk, r.userSessionRepo, refreshRevoker)
 	// oauth reads a session's auth facts and ends sessions on logout through
 	// authn, which owns user_sessions (ADR-0005).
 	sessionRecords := authn.NewSessionRecordService(r.userSessionRepo)
@@ -433,6 +419,20 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	if err != nil {
 		return nil, fmt.Errorf("init services: %w", err)
 	}
+	// Revoking a session must also revoke the OAuth refresh tokens minted from
+	// it, or the session ends while a long-lived credential keeps issuing fresh
+	// access tokens. The scope of each revoke is chosen by the caller:
+	// RevokeBySession for an ordinary logout (one browser), RevokeByUserID only
+	// for an explicit "everywhere" act or a credential change. authn and user
+	// cannot import internal/oauth (a cycle), so each declares its own port and
+	// this repository satisfies both.
+	logoutNotifier := oauth.NewBackchannelLogoutNotifier(oauth.NewSessionParticipantRepository(db), clientSvc, newOAuthUserIdentityRepo(db))
+	logoutRefreshRepo := logoutNotifyingRefreshRepo{
+		OAuthRefreshTokenRepository: r.oauthRefreshTokenRepo,
+		notifier:                    logoutNotifier,
+	}
+	refreshRevoker := logoutRefreshRepo
+	sessionSvc := authn.NewSessionService(clk, r.userSessionRepo, refreshRevoker)
 	// authn and mfa read and write accounts through the user domain (ADR-0005).
 	signInAccounts := user.NewSignInAccountService(r.userRepo, r.userIdentityRepo)
 	webAuthnSvc, err := mfa.NewWebAuthnService(db, signInAccounts, r.mfaWebAuthnCredRepo, appCache, authEventSvc, r.webauthnChallengeRepo, mailer)
@@ -591,7 +591,8 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	}
 
 	wifService, err := federation.NewWorkloadIdentityFederationService(federation.WorkloadIdentityFederationDeps{
-		DB:              db,
+		Clients:         clientSvc,
+		Services:        serviceSvc,
 		Repo:            r.wifRepo,
 		ExchangeAuditor: newFederationExchangeAuditor(r.tokenExchangeRepo),
 		// The one audience rule, owned by the client domain (oauth.VerifyClientAudience).

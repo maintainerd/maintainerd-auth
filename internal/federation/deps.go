@@ -5,40 +5,9 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/lib/pq"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
-	"gorm.io/gorm"
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
 )
-
-// ---------------------------------------------------------------------------
-// Upstream-domain projections
-//
-// These structs are local projections of types owned by other domains. They
-// carry no json tags because they never touch the wire; the federation package
-// declares them so it does not import those domains directly.
-// ---------------------------------------------------------------------------
-
-// Client projects the columns of the clients table needed to mint a workload
-// token for the platform client a federation maps to.
-type Client struct {
-	ClientID       int64     `gorm:"column:client_id;primaryKey"`
-	ClientUUID     uuid.UUID `gorm:"column:client_uuid"`
-	TenantID       int64     `gorm:"column:tenant_id"`
-	Name           string    `gorm:"column:name"`
-	Identifier     *string   `gorm:"column:identifier"`
-	Status         string    `gorm:"column:status"`
-	AccessTokenTTL *int      `gorm:"column:access_token_ttl"`
-	// AllowedScopes is the client's own scope allow-list, the one /oauth/token
-	// enforces. The exchange intersects it with the federation's so a keyless WIF
-	// token cannot carry scopes the same client would be refused directly.
-	AllowedScopes pq.StringArray `gorm:"column:allowed_scopes;type:text[]"`
-	// ServiceID is the service principal the client is bound to, stamped as `svc`.
-	ServiceID *int64         `gorm:"column:service_id"`
-	DeletedAt gorm.DeletedAt `gorm:"column:deleted_at;index"`
-}
-
-// TableName returns the clients table name.
-func (Client) TableName() string { return "clients" }
 
 // ---------------------------------------------------------------------------
 // Consumer interfaces
@@ -57,6 +26,25 @@ type ExchangeAuditEntry struct {
 	IssuedJTI          *string
 	IPAddress          *string
 	CreatedAt          time.Time
+}
+
+// ClientReader reads the platform client a federation maps to. The client
+// domain owns the table; client.ClientService satisfies it.
+type ClientReader interface {
+	// WorkloadClientByID returns the live client with this internal id, or nil.
+	WorkloadClientByID(ctx context.Context, clientID int64) (*shared.WorkloadClientRef, error)
+	// WorkloadClientByUUID returns tenantID's live client, or nil.
+	WorkloadClientByUUID(ctx context.Context, tenantID int64, clientUUID uuid.UUID) (*shared.WorkloadClientRef, error)
+	// ClientUUIDs maps each of tenantID's live clients among clientIDs to its
+	// public UUID; a client that no longer resolves is absent.
+	ClientUUIDs(ctx context.Context, tenantID int64, clientIDs []int64) (map[int64]uuid.UUID, error)
+}
+
+// ServiceNameReader reads the name of the service principal a client is bound
+// to. iam.ServiceService satisfies it.
+type ServiceNameReader interface {
+	// ServiceNameInTenant is "" when tenantID has no live service serviceID.
+	ServiceNameInTenant(ctx context.Context, serviceID, tenantID int64) (string, error)
 }
 
 // ClientAudienceVerifier is the single audience rule every credentialed grant

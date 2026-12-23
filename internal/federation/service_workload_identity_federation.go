@@ -17,7 +17,6 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"gorm.io/datatypes"
-	"gorm.io/gorm"
 )
 
 // WorkloadIdentityFederationServiceDataResult is the service-layer view of a
@@ -105,7 +104,8 @@ type WorkloadIdentityFederationService interface {
 }
 
 type workloadIdentityFederationService struct {
-	db        *gorm.DB
+	clients   ClientReader
+	services  ServiceNameReader
 	repo      WorkloadIdentityFederationRepository
 	auditor   ExchangeAuditor
 	audiences ClientAudienceVerifier
@@ -123,7 +123,8 @@ type workloadIdentityFederationService struct {
 // federation audience). Audit is required: granting a keyless-auth trust rule
 // is at least as audit-worthy as using one.
 type WorkloadIdentityFederationDeps struct {
-	DB              *gorm.DB
+	Clients         ClientReader
+	Services        ServiceNameReader
 	Repo            WorkloadIdentityFederationRepository
 	ExchangeAuditor ExchangeAuditor
 	Audiences       ClientAudienceVerifier
@@ -139,7 +140,8 @@ func NewWorkloadIdentityFederationService(d WorkloadIdentityFederationDeps) (Wor
 		return nil, errors.New("federation: workload identity federation service needs an audit recorder")
 	}
 	return &workloadIdentityFederationService{
-		db:        d.DB,
+		clients:   d.Clients,
+		services:  d.Services,
 		repo:      d.Repo,
 		auditor:   d.ExchangeAuditor,
 		audiences: d.Audiences,
@@ -188,18 +190,17 @@ func (s *workloadIdentityFederationService) recordMutation(ctx context.Context, 
 // this client carries (IAM-021): the bound service's name for `svc`, and the
 // client's permissions for the audience. Without them a WIF token could use no
 // part of the IAM model. A resolver failure is an error, never an empty grant.
-func (s *workloadIdentityFederationService) workloadPrincipal(ctx context.Context, client *Client, audience string) (string, []string, error) {
+func (s *workloadIdentityFederationService) workloadPrincipal(ctx context.Context, client *shared.WorkloadClientRef, audience string) (string, []string, error) {
 	service := ""
 	if client.ServiceID != nil {
-		var names []string
-		if err := s.db.WithContext(ctx).Table("services").
-			Where("service_id = ? AND tenant_id = ? AND deleted_at IS NULL", *client.ServiceID, client.TenantID).
-			Limit(1).Pluck("name", &names).Error; err != nil {
+		if s.services == nil {
+			return "", nil, errors.New("no service reader is wired")
+		}
+		name, err := s.services.ServiceNameInTenant(ctx, *client.ServiceID, client.TenantID)
+		if err != nil {
 			return "", nil, err
 		}
-		if len(names) > 0 {
-			service = names[0]
-		}
+		service = name
 	}
 	if s.perms == nil {
 		return service, nil, nil
@@ -243,40 +244,37 @@ func toServiceResult(f *WorkloadIdentityFederation, clientUUID uuid.UUID) Worklo
 }
 
 // resolveClientByUUID loads the mapped client scoped to the tenant.
-func (s *workloadIdentityFederationService) resolveClientByUUID(tenantID int64, clientUUID uuid.UUID) (*Client, error) {
-	var client Client
-	err := s.db.Where("client_uuid = ? AND tenant_id = ?", clientUUID, tenantID).First(&client).Error
-	if err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, nil
-		}
-		return nil, err
+func (s *workloadIdentityFederationService) resolveClientByUUID(ctx context.Context, tenantID int64, clientUUID uuid.UUID) (*shared.WorkloadClientRef, error) {
+	if s.clients == nil {
+		return nil, errNoClientReader
 	}
-	return &client, nil
+	return s.clients.WorkloadClientByUUID(ctx, tenantID, clientUUID)
 }
 
 // resolveClientByID loads a client by internal id (used to enrich responses).
-func (s *workloadIdentityFederationService) resolveClientByID(clientID int64) (*Client, error) {
-	var client Client
-	err := s.db.Where("client_id = ?", clientID).First(&client).Error
-	if err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, nil
-		}
-		return nil, err
+func (s *workloadIdentityFederationService) resolveClientByID(ctx context.Context, clientID int64) (*shared.WorkloadClientRef, error) {
+	if s.clients == nil {
+		return nil, errNoClientReader
 	}
-	return &client, nil
+	return s.clients.WorkloadClientByID(ctx, clientID)
 }
+
+var errNoClientReader = errors.New("no client reader is wired")
 
 // resolveClientUUIDs maps every distinct client_id in the page to its public UUID in
 // a single query. A client that no longer resolves is absent from the map rather than
 // an error: a soft-deleted client is a legitimate state, and the response says so by
 // carrying the zero UUID for that row only.
 func (s *workloadIdentityFederationService) resolveClientUUIDs(
+	ctx context.Context,
+	tenantID int64,
 	federations []WorkloadIdentityFederation,
 ) (map[int64]uuid.UUID, error) {
 	if len(federations) == 0 {
 		return map[int64]uuid.UUID{}, nil
+	}
+	if s.clients == nil {
+		return nil, errNoClientReader
 	}
 
 	ids := make([]int64, 0, len(federations))
@@ -289,17 +287,7 @@ func (s *workloadIdentityFederationService) resolveClientUUIDs(
 		seen[id] = struct{}{}
 		ids = append(ids, id)
 	}
-
-	var clients []Client
-	if err := s.db.Where("client_id IN ?", ids).Find(&clients).Error; err != nil {
-		return nil, err
-	}
-
-	out := make(map[int64]uuid.UUID, len(clients))
-	for i := range clients {
-		out[clients[i].ClientID] = clients[i].ClientUUID
-	}
-	return out, nil
+	return s.clients.ClientUUIDs(ctx, tenantID, ids)
 }
 
 // GetAll retrieves a paginated list of federations for a tenant.
@@ -326,7 +314,7 @@ func (s *workloadIdentityFederationService) GetAll(ctx context.Context, tenantID
 	// One batched lookup for the whole page. This was a query per row, and each
 	// failure was swallowed — leaving a zero UUID in the response, so a consumer
 	// could not tell "client was deleted" from "the database errored".
-	clientUUIDs, err := s.resolveClientUUIDs(result.Data)
+	clientUUIDs, err := s.resolveClientUUIDs(ctx, tenantID, result.Data)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "client lookup failed")
@@ -365,7 +353,7 @@ func (s *workloadIdentityFederationService) GetByUUID(ctx context.Context, tenan
 		return nil, apperror.NewNotFoundWithReason("workload identity federation not found")
 	}
 
-	clientUUID, err := s.clientUUIDFor(f.ClientID)
+	clientUUID, err := s.clientUUIDFor(ctx, f.ClientID)
 	if err != nil {
 		span.RecordError(err)
 		return nil, apperror.NewInternal("failed to resolve the client for this federation", err)
@@ -379,8 +367,8 @@ func (s *workloadIdentityFederationService) GetByUUID(ctx context.Context, tenan
 // clientUUIDFor returns the client's public UUID, or the zero UUID when the client no
 // longer resolves (soft-deleted). A genuine DB error is returned rather than
 // flattened into a zero UUID, which used to make the two indistinguishable.
-func (s *workloadIdentityFederationService) clientUUIDFor(clientID int64) (uuid.UUID, error) {
-	client, err := s.resolveClientByID(clientID)
+func (s *workloadIdentityFederationService) clientUUIDFor(ctx context.Context, clientID int64) (uuid.UUID, error) {
+	client, err := s.resolveClientByID(ctx, clientID)
 	if err != nil {
 		return uuid.Nil, err
 	}
@@ -406,7 +394,7 @@ func (s *workloadIdentityFederationService) create(ctx context.Context, tenantID
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID))
 
-	client, err := s.resolveClientByUUID(tenantID, in.ClientUUID)
+	client, err := s.resolveClientByUUID(ctx, tenantID, in.ClientUUID)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "client lookup failed")
@@ -547,7 +535,7 @@ func (s *workloadIdentityFederationService) update(ctx context.Context, tenantID
 		return nil, nil, err
 	}
 
-	clientUUID, err := s.clientUUIDFor(updated.ClientID)
+	clientUUID, err := s.clientUUIDFor(ctx, updated.ClientID)
 	if err != nil {
 		span.RecordError(err)
 		return nil, nil, apperror.NewInternal("failed to resolve the client for this federation", err)
@@ -591,7 +579,7 @@ func (s *workloadIdentityFederationService) delete(ctx context.Context, tenantID
 		return nil, err
 	}
 
-	clientUUID, err := s.clientUUIDFor(f.ClientID)
+	clientUUID, err := s.clientUUIDFor(ctx, f.ClientID)
 	if err != nil {
 		span.RecordError(err)
 		return nil, apperror.NewInternal("failed to resolve the client for this federation", err)

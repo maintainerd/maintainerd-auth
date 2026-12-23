@@ -118,7 +118,6 @@ func projectionModels() []any {
 		&event.EventType{},
 		&event.Outbox{},
 		&event.TenantEventType{},
-		&federation.Client{},
 		&federation.WorkloadIdentityFederation{},
 		&iam.API{},
 		&iam.Permission{},

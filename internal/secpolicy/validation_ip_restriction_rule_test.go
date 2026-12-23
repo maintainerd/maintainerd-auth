@@ -1,6 +1,7 @@
 package secpolicy
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
@@ -141,4 +142,33 @@ func TestIPRestrictionRuleFilterDto_Validate(t *testing.T) {
 		}
 		assert.NoError(t, f.Validate())
 	})
+}
+
+// PLT-046: a description is stored as a person would read it: not blank, and
+// bounded in characters, not bytes.
+func TestIPRestrictionRuleDescription_ContentChecks(t *testing.T) {
+	create := func(desc string) error {
+		d := validIPRuleCreate()
+		d.Description = desc
+		return d.Validate()
+	}
+	update := func(desc string) error {
+		return IPRestrictionRuleUpdateRequestDTO{Description: desc, Type: "deny", IPAddress: "203.0.113.4"}.Validate()
+	}
+
+	for name, validate := range map[string]func(string) error{"create": create, "update": update} {
+		t.Run(name+" refuses a whitespace-only description", func(t *testing.T) {
+			err := validate("   \t")
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), "blank")
+		})
+		t.Run(name+" accepts an empty description, as before", func(t *testing.T) {
+			assert.NoError(t, validate(""))
+		})
+		t.Run(name+" counts characters", func(t *testing.T) {
+			assert.NoError(t, validate(strings.Repeat("é", 500)), "500 two-byte characters fit")
+			assert.Error(t, validate(strings.Repeat("é", 501)))
+			assert.Error(t, validate(strings.Repeat("d", 5000)))
+		})
+	}
 }

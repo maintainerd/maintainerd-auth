@@ -103,11 +103,14 @@ type SessionConfigDTO struct {
 }
 
 type TokenConfigDTO struct {
-	ClockSkewLeewaySeconds      *int     `json:"clock_skew_leeway_seconds,omitempty"`
-	AdditionalIDTokenClaims     []string `json:"additional_id_token_claims,omitempty"`
-	AdditionalAccessTokenClaims []string `json:"additional_access_token_claims,omitempty"`
-	SigningAlgorithm            *string  `json:"signing_algorithm,omitempty"`
-	RequirePKCE                 *bool    `json:"require_pkce,omitempty"`
+	ClockSkewLeewaySeconds *int `json:"clock_skew_leeway_seconds,omitempty"`
+	// Pointers to slices: nil is "not sent" and an empty list is a value, so a tenant
+	// can clear every additional claim (PLT-051). A plain slice with omitempty
+	// cannot tell the two apart.
+	AdditionalIDTokenClaims     *[]string `json:"additional_id_token_claims,omitempty"`
+	AdditionalAccessTokenClaims *[]string `json:"additional_access_token_claims,omitempty"`
+	SigningAlgorithm            *string   `json:"signing_algorithm,omitempty"`
+	RequirePKCE                 *bool     `json:"require_pkce,omitempty"`
 }
 
 type LockoutConfigDTO struct {

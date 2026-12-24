@@ -420,7 +420,6 @@ test.describe('tenant members', () => {
   })
 
   test('C-TEN-84 inviting a member while no email delivery is configured is answered with a message the admin can act on, not a bare 500', async ({ page, operator }) => {
-    knownBug('TEN-030', 'POST /tenants/{id}/members/invites answers 500 "Failed to invite member" when the tenant and the system tenant have no email config')
     const tenant = await operator.tenant('qa-invnomail')
     expect((await operator.raw('GET', '/api/v1/email-config/status')).status()).toBeLessThan(500)
     await openMembers(page, tenant)

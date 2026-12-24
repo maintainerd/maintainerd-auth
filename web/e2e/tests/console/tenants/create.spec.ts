@@ -169,7 +169,6 @@ test.describe('create tenant', () => {
   })
 
   test('C-TEN-08 a display name past the 255 column is refused by the server, not stored cut or answered 500', async ({ operator }) => {
-    knownBug('TEN-029', 'a tenant display name over 255 characters is answered 500: the DTO has no length rule')
     const res = await operator.raw('POST', '/api/v1/tenants', {
       name: nameOf(12),
       display_name: 'd'.repeat(256),

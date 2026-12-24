@@ -199,13 +199,17 @@ func registerClient(t *testing.T, op string, adm *harness.Admin, s clientSpec) r
 	return reg
 }
 
-// identityClientID is the seeded hosted-login (auth-identity) client: the
-// first-party client a browser session on the identity app belongs to.
+// identityClientID is the system tenant's seeded hosted-login (auth-identity)
+// client: the first-party client a browser session on the identity app belongs
+// to. Every tenant gets its own client with this name (secondTenantClient makes
+// more), so the lookup must name the tenant; without it the row returned was
+// whichever Postgres produced first and, once a second tenant existed, logins
+// went to that tenant, where the test's users are unknown (401).
 func identityClientID(t *testing.T) string {
 	t.Helper()
 	var id string
-	require.NoError(t, env.DB.Raw(`SELECT identifier FROM clients WHERE is_system AND name = ? LIMIT 1`,
-		shared.SystemClientNameAuthIdentity).Scan(&id).Error)
+	require.NoError(t, env.DB.Raw(`SELECT c.identifier FROM clients c JOIN tenants t ON t.tenant_id = c.tenant_id
+		WHERE t.is_system AND c.is_system AND c.name = ?`, shared.SystemClientNameAuthIdentity).Scan(&id).Error)
 	require.NotEmpty(t, id)
 	return id
 }

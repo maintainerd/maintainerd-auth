@@ -8,7 +8,10 @@ export const FormUrlField = forwardRef<HTMLInputElement, FormUrlFieldProps>(
     return (
       <FormInputField
         ref={ref}
-        type="url"
+        // Not type="url": the browser would block the submit with its own tooltip and the
+        // schema's message and aria-invalid would never show (UIX-280).
+        type="text"
+        inputMode="url"
         autoComplete="url"
         placeholder="https://example.com"
         {...props}

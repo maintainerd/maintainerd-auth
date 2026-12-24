@@ -141,4 +141,23 @@ describe("WorkloadIdentityActions", () => {
     await waitFor(() => expect(showErrorMock).toHaveBeenCalled())
     expect(showSuccessMock).not.toHaveBeenCalled()
   })
+
+  it("offers View Details only to a read-only admin (UIX-281)", async () => {
+    renderWithProviders(<WorkloadIdentityActions federation={makeFederation()} />, {
+      session: { permissions: ["workload-identity-federation:read"] },
+    })
+    await openMenu()
+    expect(await screen.findAllByRole("menuitem")).toHaveLength(1)
+    expect(screen.getByText("View Details")).toBeInTheDocument()
+  })
+
+  it("offers edit and status changes with :update but not Delete (UIX-281)", async () => {
+    renderWithProviders(<WorkloadIdentityActions federation={makeFederation({ is_active: false })} />, {
+      session: { permissions: ["workload-identity-federation:update"] },
+    })
+    await openMenu()
+    expect(await screen.findByText("Edit Federation")).toBeInTheDocument()
+    expect(screen.getByText("Activate Federation")).toBeInTheDocument()
+    expect(screen.queryByText("Delete Federation")).not.toBeInTheDocument()
+  })
 })

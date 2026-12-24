@@ -1,15 +1,22 @@
-import { describe, it, expect, vi } from "vitest"
-import { screen } from "@testing-library/react"
+import { describe, it, expect, vi, beforeEach } from "vitest"
+import { screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { renderWithProviders } from "@/test/utils"
 import { WebhookHeader } from "./WebhookHeader"
 import type { Webhook } from "@/services/api/webhooks/types"
 
-vi.mock("@/hooks/useWebhooks", () => ({
-  useUpdateWebhookStatus: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  useDeleteWebhook: () => ({ mutateAsync: vi.fn(), isPending: false }),
+const { statusMutate, deleteMutate, navigateMock, showError, showSuccess } = vi.hoisted(() => ({
+  statusMutate: vi.fn(), deleteMutate: vi.fn(), navigateMock: vi.fn(), showError: vi.fn(), showSuccess: vi.fn(),
 }))
-vi.mock("@/hooks/useToast", () => ({ useToast: () => ({ showError: vi.fn(), showSuccess: vi.fn() }) }))
+vi.mock("react-router-dom", async (importOriginal: () => Promise<typeof import("react-router-dom")>) => ({
+  ...(await importOriginal()),
+  useNavigate: () => navigateMock,
+}))
+vi.mock("@/hooks/useWebhooks", () => ({
+  useUpdateWebhookStatus: () => ({ mutateAsync: statusMutate, isPending: false }),
+  useDeleteWebhook: () => ({ mutateAsync: deleteMutate, isPending: false }),
+}))
+vi.mock("@/hooks/useToast", () => ({ useToast: () => ({ showError, showSuccess }) }))
 
 const webhook = {
   webhook_endpoint_id: "w1", url: "https://hooks.example.com/x", status: "active", subscribe_all: true,
@@ -35,5 +42,63 @@ describe("WebhookHeader", () => {
     await userEvent.setup({ pointerEventsCheck: 0 }).click(screen.getByRole("button", { name: /open actions/i }))
     expect(await screen.findAllByRole("menuitem")).toHaveLength(1)
     expect(screen.queryByRole("menuitem", { name: /delete/i })).not.toBeInTheDocument()
+  })
+
+  describe("actions", () => {
+    beforeEach(() => {
+      vi.clearAllMocks()
+      statusMutate.mockResolvedValue(undefined)
+      deleteMutate.mockResolvedValue(undefined)
+    })
+    const openMenu = async () => {
+      const user = userEvent.setup({ pointerEventsCheck: 0 })
+      await user.click(screen.getByRole("button", { name: /open actions/i }))
+      return user
+    }
+
+    it("deactivates an active endpoint after the confirmation", async () => {
+      renderWithProviders(<WebhookHeader webhook={webhook} webhookId="w1" />)
+      const user = await openMenu()
+      await user.click(await screen.findByRole("menuitem", { name: /deactivate/i }))
+      await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: /deactivate/i }))
+      await waitFor(() => expect(statusMutate).toHaveBeenCalledWith({ webhookId: "w1", data: { status: "inactive" } }))
+      expect(showSuccess).toHaveBeenCalled()
+    })
+
+    it("activates an inactive endpoint, shows its description and last delivery, and reports a failure", async () => {
+      statusMutate.mockRejectedValue(new Error("boom"))
+      const inactive = { ...webhook, status: "inactive", subscribe_all: false, description: "Billing hook", last_triggered_at: "2026-01-02T00:00:00Z" } as Webhook
+      renderWithProviders(<WebhookHeader webhook={inactive} webhookId="w1" />)
+      expect(screen.getByText("Billing hook")).toBeInTheDocument()
+      const user = await openMenu()
+      await user.click(await screen.findByRole("menuitem", { name: /^activate/i }))
+      await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: /activate/i }))
+      await waitFor(() => expect(statusMutate).toHaveBeenCalledWith({ webhookId: "w1", data: { status: "active" } }))
+      await waitFor(() => expect(showError).toHaveBeenCalled())
+      expect(showSuccess).not.toHaveBeenCalled()
+    })
+
+    it("deletes after the confirmation and leaves for the list", async () => {
+      renderWithProviders(<WebhookHeader webhook={webhook} webhookId="w1" afterDeleteTo="/gone" />)
+      const user = await openMenu()
+      await user.click(await screen.findByRole("menuitem", { name: /delete/i }))
+      const dialog = await screen.findByRole("dialog")
+      await user.type(within(dialog).getByRole("textbox"), webhook.url)
+      await user.click(within(dialog).getByRole("button", { name: /^delete/i }))
+      await waitFor(() => expect(deleteMutate).toHaveBeenCalledWith("w1"))
+      expect(navigateMock).toHaveBeenCalledWith("/gone")
+    })
+
+    it("reports a failed delete and stays", async () => {
+      deleteMutate.mockRejectedValue(new Error("nope"))
+      renderWithProviders(<WebhookHeader webhook={webhook} webhookId="w1" />)
+      const user = await openMenu()
+      await user.click(await screen.findByRole("menuitem", { name: /delete/i }))
+      const dialog = await screen.findByRole("dialog")
+      await user.type(within(dialog).getByRole("textbox"), webhook.url)
+      await user.click(within(dialog).getByRole("button", { name: /^delete/i }))
+      await waitFor(() => expect(showError).toHaveBeenCalled())
+      expect(navigateMock).not.toHaveBeenCalled()
+    })
   })
 })

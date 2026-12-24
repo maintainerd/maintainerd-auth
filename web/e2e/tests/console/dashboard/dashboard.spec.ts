@@ -1,7 +1,7 @@
 import { expectAccessible } from '../../../lib/qa/a11y'
 import { expect, pageFetch, signInToConsole, test } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
-import { fmt, leaveLandingPage, LOCKOUTS, MFA_STATUS, openDashboard, RECENT, SERVER_ERROR, SUMMARY, summaryOf, tile } from './dashboard'
+import { fmt, leaveLandingPage, LOCKOUTS, MFA_STATUS, openDashboard, openDashboardWithoutSummary, RECENT, SERVER_ERROR, SUMMARY, summaryOf, tile } from './dashboard'
 
 // Console › Dashboard (docs/qa/README.md, console/dashboard C-DSH-01…). The page
 // is read-only: it has no form and sends no write, so the form and write cases
@@ -175,13 +175,16 @@ test.describe('an admin without two-factor', () => {
 })
 
 test.describe('permission denied for a lesser role', () => {
-  test('C-DSH-40 without tenant:read the summary is refused (403 from the browser) and the tiles say Unavailable', async ({ page, lesserUser }) => {
+  test('C-DSH-40 without tenant:read the summary is refused (403 from the browser) and the page neither asks for it nor shows the tiles', async ({ page, lesserUser }) => {
     await signInToConsole(page, lesserUser)
-    const refused = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/v1/dashboard/summary')
-    await page.goto('/dashboard')
-    expect((await refused).status()).toBe(403)
+    const asked: string[] = []
+    page.on('request', (r) => {
+      if (new URL(r.url()).pathname === '/api/v1/dashboard/summary') asked.push(r.url())
+    })
+    await openDashboardWithoutSummary(page)
+    expect(asked).toEqual([])
     expect((await pageFetch(page, 'GET', '/api/v1/dashboard/summary')).status).toBe(403)
-    await expect(page.getByText('Unavailable')).toHaveCount(4)
+    await expect(page.getByText('Unavailable')).toHaveCount(0)
     await expectNoRawTranslationKeys(page, 'dashboard, no tenant:read')
   })
 
@@ -200,7 +203,7 @@ test.describe('permission denied for a lesser role', () => {
 
   test('C-DSH-42 a role without the dashboard\'s read permissions is not shown error states for cards it was never meant to see', async ({ page, lesserUser }) => {
     await signInToConsole(page, lesserUser)
-    await openDashboard(page)
+    await openDashboardWithoutSummary(page)
     await expect(page.getByText('Unavailable')).toHaveCount(0)
     await expect(page.getByText('Failed to load recent activity')).toHaveCount(0)
   })

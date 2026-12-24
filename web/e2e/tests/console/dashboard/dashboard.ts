@@ -47,6 +47,13 @@ export async function openDashboard(page: Page): Promise<Summary> {
   return body.data
 }
 
+/** Opens the dashboard as a role that cannot read the summary, which the page then never asks for (UIX-258). */
+export async function openDashboardWithoutSummary(page: Page): Promise<void> {
+  await leaveLandingPage(page)
+  await page.goto('/dashboard')
+  await expect(page.getByRole('heading', { name: 'Dashboard', level: 1 })).toBeVisible()
+}
+
 /**
  * The tile with this label. A tile is a card with no role, so it is found as
  * the label's parent block: label, value and detail sit in one container.

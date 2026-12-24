@@ -143,17 +143,28 @@ export class RouteForm {
 }
 
 /**
- * With a select's list open and focused, moves the highlight to the option
- * called `label` with the arrow keys, reading the highlight after each key (the
- * list's type-ahead drops keys when the machine is busy).
+ * With a select's list open, moves to the option called `label` with Home and
+ * ArrowDown only, and returns once that option holds focus, so the Enter that
+ * follows picks it.
+ *
+ * Radix moves DOM focus to the active option, so the focused option is the
+ * state read here. Each ArrowDown is followed by a wait until focus has left
+ * the option it was sent from, so the next decision never reads the option
+ * before the key took effect. Reading `[data-highlighted]` straight after a key
+ * once read the previous option, sent one ArrowDown too many and picked the
+ * option after `label` (C-EVT-40: user.role_assigned instead of user.deleted).
  */
 export async function arrowToOption(page: Page, label: string): Promise<void> {
-  const highlighted = page.locator('[role="option"][data-highlighted]').first()
-  await expect(highlighted).toBeVisible()
+  const listbox = page.getByRole('listbox')
+  const focused = listbox.locator('[role="option"]:focus')
+  await expect(focused).toHaveCount(1)
   await page.keyboard.press('Home')
+  await expect(focused).toHaveText((await listbox.locator('[role="option"]:not([data-disabled])').first().innerText()).trim())
   for (let i = 0; i < 200; i++) {
-    if ((await highlighted.innerText()).trim() === label) return
+    const current = (await focused.innerText()).trim()
+    if (current === label) break
     await page.keyboard.press('ArrowDown')
+    await expect(focused, `ArrowDown from ${current} did not move on towards ${label}`).not.toHaveText(current)
   }
-  throw new Error(`option ${label} was not reached with the arrow keys`)
+  await expect(listbox.getByRole('option', { name: label, exact: true })).toBeFocused()
 }

@@ -14,7 +14,7 @@ import { invitesFor, openDetails, openListingFor, seedInvite } from './invites'
 test.describe.configure({ timeout: 120_000 })
 
 test.describe('accepting an invitation', () => {
-  test('C-INV-60 accept in the identity app: the invitee sets a password and is sent to the flow\'s callback', async ({ browser, operator }) => {
+  test('C-INV-60 accept in the identity app: the invitee sets a password, completes the profile step and is sent to the flow\'s callback', async ({ browser, operator }) => {
     const { author, role, dispose } = await roleAuthor(operator, 'qa-invrole')
     try {
       const client = await seedClient(operator, [`${RP}/callback`])
@@ -30,6 +30,15 @@ test.describe('accepting an invitation', () => {
         await tab.getByRole('textbox', { name: 'Confirm password *' }).fill(NEXT_PASSWORD)
         await tab.getByRole('checkbox', { name: /I agree to the Terms/ }).check()
         await tab.getByRole('button', { name: 'Create account' }).click()
+        // The invitee is signed in to the hosted login, and a new account has no profile yet: the
+        // profile step comes first (identity/src/utils/postAuthRoute.ts). The callback is remembered
+        // and resumed once the profile exists.
+        await expect(tab.getByRole('heading', { name: 'Complete your profile' })).toBeVisible()
+        await tab.getByRole('textbox', { name: /First Name/ }).fill('Ada')
+        await tab.getByRole('textbox', { name: /Last Name/ }).fill('Lovelace')
+        await tab.getByRole('combobox', { name: /Gender/ }).click()
+        await tab.getByRole('option').first().click()
+        await tab.getByRole('button', { name: /Create Profile|Creating/ }).click()
         // The callback is one of the flow client's redirect URIs: the invitee is sent there.
         await expect(tab).toHaveURL(new RegExp(`^${RP}/callback`))
         expect((await operator.findUsers(invite.email)).map((u) => u.email)).toEqual([invite.email])
@@ -55,7 +64,7 @@ test.describe('accepting an invitation', () => {
       expect(invite.registration_flow_name).toBe(flow.name)
       const link = linkIn(await nextMail(invite.email), 'invite_token')
 
-      // The browser form cannot finish today (C-INV-60), so the invitee registers through the same public endpoint.
+      // The invitee registers through the public endpoint with a valid username (C-INV-60 drives the same step in the browser).
       const url = new URL(link)
       const query = new URLSearchParams()
       for (const k of ['invite_token', 'expires', 'sig', 'email', 'client_id', 'callback_url']) query.set(k, url.searchParams.get(k) ?? '')

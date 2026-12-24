@@ -1183,7 +1183,7 @@ Scope: The Invite User form, resend, revoke, the listing and details, and the in
 | C-INV-48 | K, L | Keyboard only | Open the row menu, choose Revoke, scan the dialog, Escape cancels and writes nothing | [actions.spec.ts](../../web/e2e/tests/console/invites/actions.spec.ts) | ✅ |
 | C-INV-49 | K, L | Axe scan and raw-key check | The listing, the row menu and the details menu | [actions.spec.ts](../../web/e2e/tests/console/invites/actions.spec.ts) | ✅ |
 | C-INV-50 | K | Keyboard only | After Escape on the revoke dialog focus stays on the page, not on the body | [actions.spec.ts](../../web/e2e/tests/console/invites/actions.spec.ts) | ✅ |
-| C-INV-60 | A | Accept in the identity app | The invitee sets a password and is sent to the flow's callback | [accept.spec.ts](../../web/e2e/tests/console/invites/accept.spec.ts) | ❌ [AUN-023](../planning/backlog/14-frontend/AUN-023-invitation-accept-page-registers-the-email-as-the-username.md) |
+| C-INV-60 | A | Accept in the identity app | The invitee sets a password, completes the profile step and is sent to the flow's callback | [accept.spec.ts](../../web/e2e/tests/console/invites/accept.spec.ts) | ✅ |
 | C-INV-61 | A | A revoked invitation's link stops working | A resent invitation's old link too | [accept.spec.ts](../../web/e2e/tests/console/invites/accept.spec.ts) | ✅ |
 | C-INV-62 | A | The registration flow select lists only active flows and its client's redirect URIs | A callback of another client is refused | [accept.spec.ts](../../web/e2e/tests/console/invites/accept.spec.ts) | ✅ |
 | C-INV-63 | A | A flow invitation is sent from the form | The flow and the chosen callback are saved with it | [accept.spec.ts](../../web/e2e/tests/console/invites/accept.spec.ts) | ✅ |

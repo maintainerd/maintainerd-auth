@@ -10,6 +10,9 @@ type ManagementAuditLogFilter struct {
 	// returned the full unfiltered list.
 	Outcome     string
 	ActorUserID *int64
+	// Search is one free-text term matched (case-insensitive substring, OR)
+	// against the action and the resource type.
+	Search *string
 	// SortBy/SortOrder were likewise sent by every request and ignored; the
 	// repository hardcoded created_at DESC, so column headers did nothing.
 	SortBy    string

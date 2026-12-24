@@ -464,3 +464,20 @@ func TestAuthEventHandler_UnparsableDateIsRefused(t *testing.T) {
 		})
 	}
 }
+
+// UIX-275: the one `search` param reaches the repository filter.
+func TestAuthEventHandler_GetAll_Search(t *testing.T) {
+	var got AuthEventRepositoryGetFilter
+	svc := &mockAuthEventService{
+		findPaginatedFn: func(_ context.Context, filter AuthEventRepositoryGetFilter) (*PaginationResult[AuthEventServiceDataResult], error) {
+			got = filter
+			return &PaginationResult[AuthEventServiceDataResult]{}, nil
+		},
+	}
+	w := httptest.NewRecorder()
+	NewAuthEventHandler(svc).GetAll(w, withTenant(httptest.NewRequest(http.MethodGet, "/auth-events?page=1&limit=10&search=10.0.", nil)))
+	assert.Equal(t, http.StatusOK, w.Code)
+	if assert.NotNil(t, got.Search) {
+		assert.Equal(t, "10.0.", *got.Search)
+	}
+}

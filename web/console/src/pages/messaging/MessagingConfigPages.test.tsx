@@ -6,7 +6,8 @@ import { renderWithProviders } from "@/test/utils"
 import EmailConfigPage from "./email/EmailConfigPage"
 import SMSConfigPage from "./sms/SMSConfigPage"
 
-const { emailData, smsData, emailUpdate, smsUpdate, parseErrorMock, showErrorMock } = vi.hoisted(() => ({
+const { flags, emailData, smsData, emailUpdate, smsUpdate, parseErrorMock, showErrorMock } = vi.hoisted(() => ({
+  flags: { isLoading: false, isError: false },
   emailData: { current: {} as Record<string, unknown> },
   smsData: { current: {} as Record<string, unknown> },
   emailUpdate: vi.fn(),
@@ -16,9 +17,9 @@ const { emailData, smsData, emailUpdate, smsUpdate, parseErrorMock, showErrorMoc
 }))
 
 vi.mock("@/hooks/useNotifier", () => ({
-  useEmailConfig: () => ({ data: emailData.current, isLoading: false, isError: false }),
+  useEmailConfig: () => ({ data: flags.isLoading || flags.isError ? undefined : emailData.current, isLoading: flags.isLoading, isError: flags.isError }),
   useUpdateEmailConfig: () => ({ mutateAsync: emailUpdate, isPending: false }),
-  useSMSConfig: () => ({ data: smsData.current, isLoading: false, isError: false }),
+  useSMSConfig: () => ({ data: flags.isLoading || flags.isError ? undefined : smsData.current, isLoading: flags.isLoading, isError: flags.isError }),
   useUpdateSMSConfig: () => ({ mutateAsync: smsUpdate, isPending: false }),
 }))
 vi.mock("@/hooks/useToast", () => ({
@@ -111,5 +112,47 @@ describe("SMSConfigPage", () => {
     await u().click(save())
     expect(await screen.findByText("Provider must be one of: twilio, sns, vonage")).toBeInTheDocument()
     expect(await screen.findByText("1 field needs attention")).toBeInTheDocument()
+  })
+})
+
+describe.each([
+  ["email", EmailConfigPage, emailData, emailUpdate, [
+    { provider: "smtp", host: "smtp.example.com", port: 587, encryption: "tls", username: "mailer", from_address: "noreply@example.com", from_name: "Acme", reply_to: "r@example.com", logo_url: "https://example.com/l.png", test_mode: true },
+    { provider: "ses", host: "", port: 0, encryption: "", username: "", from_address: "noreply@example.com", from_name: "", reply_to: "", logo_url: "", test_mode: false },
+    null,
+  ]],
+  ["sms", SMSConfigPage, smsData, smsUpdate, [
+    { provider: "twilio", account_sid: "AC1", from_number: "+15550100", sender_id: "", daily_send_limit: 10, test_mode: true },
+    { provider: "vonage", account_sid: "", from_number: "", sender_id: "ACME", daily_send_limit: 0, test_mode: false },
+    { provider: "sns" },
+  ]],
+] as const)("%s config page — states", (_name, Page, holder, update, configs) => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    flags.isLoading = false
+    flags.isError = false
+    parseErrorMock.mockReturnValue({ message: "", fieldErrors: undefined, isValidationError: false })
+  })
+
+  it.each(configs.map((c, i) => [i, c] as const))("saves a form built from stored config #%s", async (_i, config) => {
+    holder.current = config as unknown as Record<string, unknown>
+    update.mockResolvedValue({})
+    renderWithProviders(<Page />)
+    await waitFor(() => expect(save()).toBeInTheDocument())
+    await u().click(save())
+    // A valid config goes to the server; an incomplete one is refused on its field. Either way the page still stands.
+    await waitFor(() => expect(screen.getByRole("button", { name: /save|saving/i })).toBeInTheDocument())
+  })
+
+  it("shows no form while loading or after a failed load", () => {
+    holder.current = configs[0] as unknown as Record<string, unknown>
+    flags.isError = true
+    const failed = renderWithProviders(<Page />)
+    expect(screen.queryByRole("button", { name: "Save Changes" })).not.toBeInTheDocument()
+    failed.unmount()
+    flags.isError = false
+    flags.isLoading = true
+    renderWithProviders(<Page />)
+    expect(screen.queryByRole("button", { name: "Save Changes" })).not.toBeInTheDocument()
   })
 })

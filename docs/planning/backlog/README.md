@@ -170,13 +170,13 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [06-idp-users-privacy](06-idp-users-privacy/README.md) | 1 | 5 | 16 | 7 | 29 | 29/29 | 8 |
 | [07-platform-infra](07-platform-infra/README.md) | 0 | 5 | 24 | 20 | 49 | 47/49 | 2 |
 | [08-ecosystem-sdk-integration](08-ecosystem-sdk-integration/README.md) | 0 | 7 | 20 | 8 | 35 | 23/35 | 5 |
-| [09-data-models-performance](09-data-models-performance/README.md) | 1 | 10 | 10 | 6 | 27 | 22/27 | 0 |
+| [09-data-models-performance](09-data-models-performance/README.md) | 1 | 10 | 10 | 8 | 29 | 22/29 | 0 |
 | [10-architecture-consistency](10-architecture-consistency/README.md) | 0 | 7 | 11 | 4 | 22 | 3/22 | 0 |
 | [11-testing](11-testing/README.md) | 10 | 8 | 10 | 2 | 30 | 23/30 | 0 |
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 5 | 7 | 7/7 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 13 | 7 | 23 | 23/23 | 0 |
 | [14-frontend](14-frontend/README.md) | 0 | 9 | 69 | 57 | 135 | 83/135 | 0 |
-| **Total** | **16** | **93** | **247** | **154** | **510** | **410/510** | **27** |
+| **Total** | **16** | **93** | **247** | **156** | **512** | **410/512** | **27** |
 
 ### All tickets (most severe first)
 
@@ -576,6 +576,8 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | 🟨 Partial | [DAT-019](09-data-models-performance/DAT-019-tables-redeclared-by-up-to-eight-diverging-projection-structs.md) | 09-data-models-performance | ⚪ Low | Tech debt | 75 tables are mapped by 133 Go structs — `tenants` and `clients` are each re-declared 8 times with different columns and tags, and some adapters can write those partial copies back | Confirmed |
 | 🟨 Partial | [DAT-020](09-data-models-performance/DAT-020-repository-layer-conventions-are-inconsistent.md) | 09-data-models-performance | ⚪ Low | Tech debt | The repository layer has no single convention — unscoped base CRUD on tenant tables, mixed not-found semantics, a cross-tenant `ListAll`, and stale schema comments | Confirmed |
 | ✅ Done | [DAT-021](09-data-models-performance/DAT-021-service-list-pages-run-two-count-queries-per-row.md) | 09-data-models-performance | ⚪ Low | Performance | Service list pages run two COUNT queries per row, ignore their errors, and the helper's comment says the opposite | Confirmed |
+| ⬜ Todo | [DAT-028](09-data-models-performance/DAT-028-refresh-grant-costs-25-round-trips-and-two-signatures.md) | 09-data-models-performance | ⚪ Low | Performance | A refresh grant costs 25 database round trips and two RSA signatures, about 8 ms of CPU: 50 back-to-back refresh chains saturate a 4 vCPU host | Confirmed |
+| ⬜ Todo | [DAT-029](09-data-models-performance/DAT-029-load-tier-plan-check-cannot-capture-capped-counts.md) | 09-data-models-performance | ⚪ Low | Test gap | The load tier's plan check fails every "with total" list case: GORM dry-run cannot capture the capped count | Confirmed |
 | ✅ Done | [ECO-028](08-ecosystem-sdk-integration/ECO-028-id-claims-use-non-standard-profile-names.md) | 08-ecosystem-sdk-integration | ⚪ Low | Spec compliance | ID tokens use non-standard profile claim names (`first_name`, `last_name`, `phone`, `phone_verified`, `address` as a string) that contradict discovery's `claims_supported` and `/userinfo` | Confirmed |
 | ✅ Done | [ECO-029](08-ecosystem-sdk-integration/ECO-029-js-verifier-refetches-jwks-on-every-unknown-kid.md) | 08-ecosystem-sdk-integration | ⚪ Low | Best practice | The JS `TokenVerifier` re-downloads the JWKS on every unknown `kid` with no throttle or de-duplication, so forged tokens become a request amplifier against auth | Confirmed |
 | ✅ Done | [ECO-030](08-ecosystem-sdk-integration/ECO-030-js-sdk-persists-refresh-credential-in-sessionstorage.md) | 08-ecosystem-sdk-integration | ⚪ Low | Best practice | The JS SDK persists access and refresh tokens in `sessionStorage` by default, where any XSS can read them | Confirmed |

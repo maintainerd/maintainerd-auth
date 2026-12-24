@@ -541,6 +541,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		EmailTemplateRepo: r.emailTemplateRepo,
 		RegistrationFlows: registrationFlowService,
 		Roles:             userSvc,
+		Users:             userSvc,
 		Tenants:           tenantSvc,
 		TTL:               time.Duration(config.InviteTTLHours) * time.Hour,
 		Audit:             auditRecorder,

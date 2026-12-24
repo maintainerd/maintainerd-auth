@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | Low |
 | Confidence | Confirmed (reproduced by Playwright, case C-INV-19) |
@@ -24,8 +24,12 @@ The admin believes the person was invited; the person receives a dead link; the 
 Look the address up (case-insensitively, per tenant) and answer 409 "a user with this email already exists".
 
 ## Acceptance criteria
-- [ ] Inviting an existing user's address is refused with a 409 and creates nothing.
-- [ ] Case C-INV-19 passes without `knownBug`.
+- [x] Inviting an existing user's address is refused with a 409 and creates nothing.
+- [x] Case C-INV-19 passes without `knownBug`.
 
 ## Tests to add
 - Go: service test. Remove the `knownBug('IDP-040', …)` line.
+
+## Fix 2026-12-24
+- `send` looks the address up among the tenant's users (`UserEmailReader`, case-insensitive, tenant scoped, adapter over `UserRepository.FindByEmailAndTenantID`) and answers 409 "a user with this email already exists" before anything is stored or mailed. It applies to every caller of `send`, including member invites.
+- Tests: `TestInviteService_SendInvite_RefusesAnExistingUsersAddress`. C-INV-19 no longer carries `knownBug`.

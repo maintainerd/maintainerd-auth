@@ -172,7 +172,6 @@ test.describe('invite form', () => {
   })
 
   test('C-INV-19 inviting an address that already belongs to a user of the tenant is refused', async ({ operator, seedUser }) => {
-    knownBug('IDP-040', 'POST /invite accepts the address of an existing user: a link is mailed that can never complete a registration')
     const user = await seedUser()
     const res = await operator.raw('POST', '/api/v1/invite', { email: user.email })
     expect([400, 409], `inviting an existing user answered ${res.status()}`).toContain(res.status())

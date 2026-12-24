@@ -412,3 +412,9 @@ func (s *userService) HoldsRole(ctx context.Context, userID, roleID int64) (bool
 	ur, err := s.userRoleRepo.FindByUserIDAndRoleID(ctx, userID, roleID)
 	return ur != nil, err
 }
+
+// EmailTaken implements UserService.
+func (s *userService) EmailTaken(ctx context.Context, tenantID int64, email string) (bool, error) {
+	u, err := s.userRepo.FindByEmailAndTenantID(ctx, email, tenantID)
+	return u != nil, err
+}

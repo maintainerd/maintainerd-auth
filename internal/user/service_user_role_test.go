@@ -567,3 +567,18 @@ func TestUserService_HoldsRole(t *testing.T) {
 		})
 	}
 }
+
+// IDP-040: the invite service asks whether an address already has an account.
+func TestUserService_EmailTaken(t *testing.T) {
+	t.Run("taken", func(t *testing.T) {
+		repo := &mockUserRepo{findByEmailAndTenantIDFn: func(string, int64) (*User, error) { return &User{UserID: 1}, nil }}
+		taken, err := (&userService{userRepo: repo}).EmailTaken(context.Background(), 1, "a@x.test")
+		require.NoError(t, err)
+		assert.True(t, taken)
+	})
+	t.Run("free", func(t *testing.T) {
+		taken, err := (&userService{userRepo: &mockUserRepo{}}).EmailTaken(context.Background(), 1, "a@x.test")
+		require.NoError(t, err)
+		assert.False(t, taken)
+	})
+}

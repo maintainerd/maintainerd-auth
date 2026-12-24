@@ -66,6 +66,7 @@ type inviteService struct {
 	emailTemplateRepo branding.EmailTemplateRepository
 	registrationFlows RegistrationFlowReader
 	roles             RoleHolder
+	users             UserEmailReader
 	tenants           TenantSlugReader
 	ttl               time.Duration
 	audit             *auditlog.Recorder
@@ -82,6 +83,7 @@ type InviteServiceDeps struct {
 	EmailTemplateRepo branding.EmailTemplateRepository
 	RegistrationFlows RegistrationFlowReader
 	Roles             RoleHolder
+	Users             UserEmailReader
 	Tenants           TenantSlugReader
 	TTL               time.Duration
 	Audit             *auditlog.Recorder
@@ -93,6 +95,9 @@ func NewInviteService(d InviteServiceDeps) (InviteService, error) {
 	if d.Audit == nil {
 		return nil, errors.New("invite: invite service needs an audit recorder")
 	}
+	if d.Users == nil {
+		return nil, errors.New("invite: invite service needs a user email reader")
+	}
 	return &inviteService{
 		db:                d.DB,
 		inviteRepo:        d.InviteRepo,
@@ -100,6 +105,7 @@ func NewInviteService(d InviteServiceDeps) (InviteService, error) {
 		emailTemplateRepo: d.EmailTemplateRepo,
 		registrationFlows: d.RegistrationFlows,
 		roles:             d.Roles,
+		users:             d.Users,
 		tenants:           d.Tenants,
 		ttl:               d.TTL,
 		audit:             d.Audit,
@@ -261,8 +267,16 @@ func (s *inviteService) send(
 			invite.CallbackURL = callbackURL
 		}
 
-		// An address that already has a live pending invitation is not invited a
+		// An address that already has an account cannot register again (IDP-040),
+		// and one that already has a live pending invitation is not invited a
 		// second time, in any letter case (IDP-039): resend refreshes the link.
+		taken, err := s.users.EmailTaken(txCtx, tenantID, email)
+		if err != nil {
+			return err
+		}
+		if taken {
+			return apperror.NewConflict("a user with this email already exists")
+		}
 		pending, err := s.inviteRepo.FindPendingByEmail(txCtx, tenantID, email)
 		if err != nil {
 			return err

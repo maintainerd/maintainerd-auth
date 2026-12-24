@@ -185,6 +185,14 @@ func (c *capturingInviteRepo) FindPendingByEmail(context.Context, int64, string)
 	return c.pending, nil
 }
 
+// fakeUsers is the user domain behind UserEmailReader.
+type fakeUsers struct {
+	taken bool
+	err   error
+}
+
+func (f fakeUsers) EmailTaken(context.Context, int64, string) (bool, error) { return f.taken, f.err }
+
 func (c *capturingInviteRepo) DeleteByUUID(_ context.Context, id any) error {
 	c.deleted = append(c.deleted, id)
 	return nil
@@ -313,10 +321,10 @@ func TestInviteService_SendInvite_PersistsOnlyTheDigest(t *testing.T) {
 	clients.db = db
 	repo := &capturingInviteRepo{}
 	svc := &inviteService{audit: noopAudit(t),
-		db:                db,
-		inviteRepo:        repo,
-		clients:           clients,
-		registrationFlows: &fakeFlows{},
+		db:         db,
+		inviteRepo: repo,
+		clients:    clients,
+		users:      fakeUsers{}, registrationFlows: &fakeFlows{},
 		// The tenant lookup that follows the commit is where this test stops;
 		// the invite row has already been built and handed to Create by then.
 		tenants: fakeTenants{err: assert.AnError},
@@ -366,10 +374,10 @@ func TestInviteService_SendInvite_FlowLookupInTransaction(t *testing.T) {
 	mock.ExpectRollback()
 	flows := &fakeFlows{db: db, flow: &shared.RegistrationFlowRef{RegistrationFlowID: 3, ClientID: 9, Status: shared.StatusInactive}}
 	svc := &inviteService{audit: noopAudit(t),
-		db:                db,
-		inviteRepo:        &capturingInviteRepo{},
-		clients:           activeIdentityClients(),
-		registrationFlows: flows,
+		db:         db,
+		inviteRepo: &capturingInviteRepo{},
+		clients:    activeIdentityClients(),
+		users:      fakeUsers{}, registrationFlows: flows,
 	}
 	flowUUID := uuid.NewString()
 
@@ -399,7 +407,7 @@ func TestInviteService_SendInvite_FlowLookupMisses(t *testing.T) {
 			mock.ExpectRollback()
 			repo := &capturingInviteRepo{}
 			svc := &inviteService{audit: noopAudit(t), db: db, inviteRepo: repo,
-				clients: activeIdentityClients(), registrationFlows: tc.flows}
+				clients: activeIdentityClients(), users: fakeUsers{}, registrationFlows: tc.flows}
 
 			_, err := svc.SendInvite(context.Background(), 7, "ada@example.com", 2, tc.flowUUID, nil)
 
@@ -426,7 +434,7 @@ func TestInviteService_SendInvite_RefusesAnUnusableFlowClient(t *testing.T) {
 			mock.ExpectRollback()
 			repo := &capturingInviteRepo{}
 			svc := &inviteService{audit: noopAudit(t), db: db, inviteRepo: repo, clients: clients,
-				registrationFlows: &fakeFlows{flow: &shared.RegistrationFlowRef{RegistrationFlowID: 3, ClientID: 9, Status: shared.StatusActive}}}
+				users: fakeUsers{}, registrationFlows: &fakeFlows{flow: &shared.RegistrationFlowRef{RegistrationFlowID: 3, ClientID: 9, Status: shared.StatusActive}}}
 			flowUUID := uuid.NewString()
 
 			_, err := svc.SendInvite(context.Background(), 7, "ada@example.com", 2, &flowUUID, nil)
@@ -468,7 +476,7 @@ func TestInviteService_SendInvite_FlowRoles(t *testing.T) {
 			clients := activeIdentityClients()
 			clients.refs = flowClient
 			svc := &inviteService{audit: noopAudit(t), db: db, inviteRepo: repo, clients: clients,
-				registrationFlows: tc.flows, roles: tc.roles,
+				users: fakeUsers{}, registrationFlows: tc.flows, roles: tc.roles,
 				tenants: fakeTenants{name: "acme"}, emailTemplateRepo: failingTemplates{}}
 			flowUUID := uuid.NewString()
 
@@ -515,7 +523,7 @@ func TestInviteService_SendInvite_CallbackURL(t *testing.T) {
 			clients.db, clients.mismatch, clients.matchErr = db, tc.mismatch, tc.matchErr
 			repo := &capturingInviteRepo{}
 			svc := &inviteService{audit: noopAudit(t), db: db, inviteRepo: repo, clients: clients,
-				tenants: fakeTenants{}}
+				users: fakeUsers{}, tenants: fakeTenants{}}
 
 			_, err := svc.SendInvite(context.Background(), 7, "ada@example.com", 2, nil, &callback)
 
@@ -593,7 +601,7 @@ func TestInviteService_Send_NoEmailDeliveryIsRefusedBeforeAnythingIsCreated(t *t
 	db, mock := newMockGormDB(t) // no Begin expected: nothing may be written
 	repo := &capturingInviteRepo{}
 	svc := &inviteService{audit: noopAudit(t), db: db, inviteRepo: repo, clients: activeIdentityClients(),
-		registrationFlows: &fakeFlows{}, tenants: fakeTenants{name: "acme"},
+		users: fakeUsers{}, registrationFlows: &fakeFlows{}, tenants: fakeTenants{name: "acme"},
 		mailer: email.NewMailer(stubDelivery{}, nil, nil)}
 
 	for name, send := range map[string]func() error{
@@ -627,7 +635,7 @@ func TestInviteService_SendMemberInvite_ServicePrincipalIsNotRefusedForMissingEm
 	mock.ExpectCommit()
 	repo := &capturingInviteRepo{}
 	svc := &inviteService{audit: noopAudit(t), db: db, inviteRepo: repo, clients: activeIdentityClients(),
-		registrationFlows: &fakeFlows{}, tenants: fakeTenants{name: "acme"},
+		users: fakeUsers{}, registrationFlows: &fakeFlows{}, tenants: fakeTenants{name: "acme"},
 		mailer: email.NewMailer(stubDelivery{}, nil, nil), emailTemplateRepo: failingTemplates{}}
 
 	_, err := svc.SendMemberInvite(context.Background(), 7, "owner@acme.test", 0, "owner")
@@ -659,12 +667,30 @@ func TestInviteService_SendFailureRemovesTheInvite(t *testing.T) {
 	mock.ExpectCommit()
 	repo := &capturingInviteRepo{}
 	svc := &inviteService{audit: noopAudit(t), db: db, inviteRepo: repo, clients: activeIdentityClients(),
-		registrationFlows: &fakeFlows{}, tenants: fakeTenants{name: "acme"}, emailTemplateRepo: failingTemplates{}}
+		users: fakeUsers{}, registrationFlows: &fakeFlows{}, tenants: fakeTenants{name: "acme"}, emailTemplateRepo: failingTemplates{}}
 
 	_, err := svc.SendInvite(context.Background(), 7, "ada@example.com", 2, nil, nil)
 	require.Error(t, err)
 	require.NotNil(t, repo.created)
 	assert.Len(t, repo.deleted, 1, "the invitee was never told: no pending invite is left")
+	require.NoError(t, mock.ExpectationsWereMet())
+}
+
+// IDP-040: an address that already has an account is refused with a 409 and
+// nothing is stored or mailed.
+func TestInviteService_SendInvite_RefusesAnExistingUsersAddress(t *testing.T) {
+	db, mock := newMockGormDB(t)
+	mock.ExpectBegin()
+	mock.ExpectRollback()
+	repo := &capturingInviteRepo{}
+	svc := &inviteService{audit: noopAudit(t), db: db, inviteRepo: repo, clients: activeIdentityClients(),
+		users: fakeUsers{taken: true}, registrationFlows: &fakeFlows{}, tenants: fakeTenants{name: "acme"}}
+
+	_, err := svc.SendInvite(context.Background(), 7, "Ada@Example.com", 2, nil, nil)
+
+	var conflict *apperror.ConflictError
+	require.ErrorAs(t, err, &conflict)
+	assert.Nil(t, repo.created, "nothing is created for an address that cannot register")
 	require.NoError(t, mock.ExpectationsWereMet())
 }
 
@@ -676,7 +702,7 @@ func TestInviteService_SendInvite_RefusesAnAddressWithAPendingInvite(t *testing.
 	mock.ExpectRollback()
 	repo := &capturingInviteRepo{pending: &Invite{InviteUUID: uuid.New(), Status: shared.StatusPending}}
 	svc := &inviteService{audit: noopAudit(t), db: db, inviteRepo: repo, clients: activeIdentityClients(),
-		registrationFlows: &fakeFlows{}, tenants: fakeTenants{name: "acme"}}
+		users: fakeUsers{}, registrationFlows: &fakeFlows{}, tenants: fakeTenants{name: "acme"}}
 
 	_, err := svc.SendInvite(context.Background(), 7, "ADA@example.com", 2, nil, nil)
 

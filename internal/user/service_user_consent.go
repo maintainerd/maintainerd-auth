@@ -62,6 +62,20 @@ func (s *userConsentService) Grant(ctx context.Context, userID, tenantID int64, 
 }
 
 func (s *userConsentService) Record(ctx context.Context, userID, tenantID int64, consentType, policyVersion, ipAddress, userAgent string) error {
+	// Idempotent (IDP-048): when the newest row of this type is already an
+	// accepted grant of this version, a retry or a double click changes nothing.
+	// After a withdrawal the newest row is the withdrawal, so a re-grant of the
+	// same version appends a new accepted row.
+	latest, err := s.repo.FindLatestByUserAndType(ctx, userID, consentType)
+	if err != nil {
+		slog.ErrorContext(ctx, "failed to read the latest user consent",
+			"user_id", userID, "consent_type", consentType, "error", err)
+		return err
+	}
+	if latest != nil && latest.Accepted && latest.PolicyVersion == policyVersion {
+		return nil
+	}
+
 	consent := &UserConsent{
 		UserID:        userID,
 		TenantID:      tenantID,

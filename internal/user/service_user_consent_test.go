@@ -18,6 +18,7 @@ type fakeConsentRepo struct {
 	mockBaseRepo[UserConsent]
 	rows    []UserConsent // newest first, as FindByUserID returns them
 	created []*UserConsent
+	latest  *UserConsent // what FindLatestByUserAndType returns
 }
 
 func (f *fakeConsentRepo) FindByUserID(context.Context, int64) ([]UserConsent, error) {
@@ -27,7 +28,7 @@ func (f *fakeConsentRepo) FindByUserAndType(context.Context, int64, string) ([]U
 	return nil, nil
 }
 func (f *fakeConsentRepo) FindLatestByUserAndType(context.Context, int64, string) (*UserConsent, error) {
-	return nil, nil
+	return f.latest, nil
 }
 func (f *fakeConsentRepo) CreateConsent(_ context.Context, c *UserConsent) error {
 	f.created = append(f.created, c)
@@ -53,6 +54,27 @@ func TestUserConsentService_Withdraw_RecordsLatestVersionAndActor(t *testing.T) 
 	assert.False(t, got.Accepted)
 	require.NotNil(t, got.ActorUserID)
 	assert.Equal(t, int64(99), *got.ActorUserID)
+}
+
+// IDP-048: recording the same accepted type and version twice is idempotent, and a
+// grant after a withdrawal appends a new accepted row.
+func TestUserConsentService_Record_Idempotent(t *testing.T) {
+	rec, _ := testAudit(t)
+	run := func(latest *UserConsent) *fakeConsentRepo {
+		repo := &fakeConsentRepo{latest: latest}
+		svc, err := NewUserConsentService(repo, rec)
+		require.NoError(t, err)
+		require.NoError(t, svc.Grant(context.Background(), 7, 1, "data_processing", "v1", "10.0.0.1", "ua"))
+		return repo
+	}
+
+	assert.Len(t, run(nil).created, 1, "first grant is recorded")
+	assert.Empty(t, run(&UserConsent{ConsentType: "data_processing", PolicyVersion: "v1", Accepted: true}).created,
+		"the same accepted version again changes nothing")
+	assert.Len(t, run(&UserConsent{ConsentType: "data_processing", PolicyVersion: "v1", Accepted: false}).created, 1,
+		"a grant after a withdrawal appends a new row")
+	assert.Len(t, run(&UserConsent{ConsentType: "data_processing", PolicyVersion: "v0", Accepted: true}).created, 1,
+		"a new version appends a new row")
 }
 
 // IDP-031: users list and withdraw their own consents.

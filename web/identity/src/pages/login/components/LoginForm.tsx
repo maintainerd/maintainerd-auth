@@ -245,8 +245,14 @@ const LoginForm = () => {
       finishLogin(response.account)
     } catch (err: unknown) {
       // The thunk rejects with a plain {message, code, retryAfter} object.
-      const failure = (err ?? {}) as { message?: string; code?: string; retryAfter?: number }
-      const errorMessage = failure.message || t('login.form.invalidCredentials')
+      const failure = (err ?? {}) as { message?: string; code?: string; retryAfter?: number; responseData?: { details?: unknown } }
+      // A 400 carries the reason per field ({details:{password:"…"}}); show it
+      // instead of the bare "Validation failed" (UIX-247).
+      const details = failure.responseData?.details
+      const firstDetail = details && typeof details === 'object'
+        ? Object.values(details).find((v): v is string => typeof v === 'string' && v !== '')
+        : undefined
+      const errorMessage = firstDetail || failure.message || t('login.form.invalidCredentials')
 
       if (failure.code === 'email_not_verified') {
         sessionStorage.setItem('register_email', data.email)

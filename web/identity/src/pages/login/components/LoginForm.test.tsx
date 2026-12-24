@@ -207,6 +207,37 @@ describe('LoginForm passwordless sign-in', () => {
     await waitFor(() => expect(navigateMock).toHaveBeenCalledWith('/email-verification', { replace: true }))
   })
 
+  // UIX-247: the sign-in password has the server's 128-character limit.
+  it('refuses a password over 128 characters with the limit in the text', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(<LoginForm />, { route: '/login', path: '/login' })
+
+    await user.type(screen.getByRole('textbox', { name: /email/i }), 'user@example.com')
+    await user.click(screen.getByLabelText(/password/i))
+    await user.paste('a'.repeat(129))
+    await user.click(screen.getByRole('button', { name: 'Sign in' }))
+
+    expect(await screen.findByText('Password must not exceed 128 characters')).toBeInTheDocument()
+    expect(loginMock).not.toHaveBeenCalled()
+  })
+
+  // UIX-247: a 400 shows the server's reason, not the bare "Validation failed".
+  it('shows the first server validation detail instead of "Validation failed"', async () => {
+    const user = userEvent.setup()
+    loginMock.mockRejectedValueOnce({
+      message: 'Validation failed',
+      status: 400,
+      responseData: { error: 'Validation failed', details: { password: 'Password must not exceed 128 characters' } },
+    })
+    renderWithProviders(<LoginForm />, { route: '/login', path: '/login' })
+
+    await user.type(screen.getByRole('textbox', { name: /email/i }), 'user@example.com')
+    await user.type(screen.getByLabelText(/password/i), 'Password123!')
+    await user.click(screen.getByRole('button', { name: 'Sign in' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Password must not exceed 128 characters')
+  })
+
   // UIX-107: a lockout stays on the form with the ways out and a countdown.
   it('shows a lockout inline with recovery links and a countdown', async () => {
     const user = userEvent.setup()

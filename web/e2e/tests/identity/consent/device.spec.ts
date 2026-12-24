@@ -97,7 +97,6 @@ test.describe('device authorization', () => {
   })
 
   test('I-CON-35 Deny: the device is told access_denied with HTTP 400 and the page says Device denied', async ({ page, operator, readyUser }) => {
-    knownBug('OAU-044', 'a denied device_code poll answers 403, RFC 8628 §3.5 and RFC 6749 §5.2 say 400')
     const user = await readyUser({ label: 'qa-dev' })
     const client = await createClient(operator, { grantTypes: [DEVICE_GRANT] })
     const device = await startDevice(client.clientId)

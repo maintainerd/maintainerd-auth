@@ -88,7 +88,8 @@ func NewOAuthUnauthorizedClient(description string) *OAuthError {
 	return &OAuthError{
 		Code:        "unauthorized_client",
 		Description: description,
-		StatusCode:  http.StatusUnauthorized,
+		// RFC 6749 §5.2: 401 is reserved for invalid_client; the rest are 400.
+		StatusCode: http.StatusBadRequest,
 	}
 }
 

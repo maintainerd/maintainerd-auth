@@ -380,7 +380,8 @@ func (s *oauthDeviceService) ExchangeToken(ctx context.Context, req OAuthDeviceT
 			StatusCode:  400,
 		}
 	case DeviceCodeStatusDenied:
-		return nil, apperror.NewOAuthAccessDenied("the user denied the device authorization request")
+		// A token-endpoint error is 400 (RFC 8628 §3.5, RFC 6749 §5.2), not the 403 of NewOAuthAccessDenied.
+		return nil, &apperror.OAuthError{Code: errCodeAccessDenied, Description: "the user denied the device authorization request", StatusCode: 400}
 	case DeviceCodeStatusApproved:
 		// Atomically transition approved → consumed before issuing tokens.
 		// A concurrent poll that already consumed this code will find 0 rows

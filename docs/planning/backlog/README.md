@@ -163,7 +163,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | Area | 🔴 Critical | 🟠 High | 🟡 Medium | ⚪ Low | Open total | ✅ Done | 🔁 Merged dupes |
 |---|---|---|---|---|---|---|---|
 | [01-tok-cross-domain](01-tok-cross-domain/README.md) | 0 | 6 | 8 | 3 | 17 | 17/17 | 5 |
-| [02-oauth-oidc-flows](02-oauth-oidc-flows/README.md) | 2 | 8 | 15 | 13 | 38 | 34/38 | 6 |
+| [02-oauth-oidc-flows](02-oauth-oidc-flows/README.md) | 2 | 8 | 15 | 13 | 38 | 35/38 | 6 |
 | [03-authn-mfa-sessions](03-authn-mfa-sessions/README.md) | 1 | 8 | 15 | 5 | 29 | 27/29 | 1 |
 | [04-tenancy-clients-setup](04-tenancy-clients-setup/README.md) | 0 | 5 | 14 | 11 | 30 | 28/30 | 0 |
 | [05-iam-pdp-grpc-federation](05-iam-pdp-grpc-federation/README.md) | 1 | 12 | 20 | 11 | 44 | 36/44 | 0 |
@@ -176,7 +176,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 5 | 7 | 7/7 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 13 | 7 | 23 | 23/23 | 0 |
 | [14-frontend](14-frontend/README.md) | 0 | 9 | 76 | 62 | 147 | 83/147 | 0 |
-| **Total** | **16** | **94** | **255** | **167** | **532** | **402/532** | **27** |
+| **Total** | **16** | **94** | **255** | **167** | **532** | **403/532** | **27** |
 
 ### All tickets (most severe first)
 
@@ -642,7 +642,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [OAU-038](02-oauth-oidc-flows/OAU-038-token-exchange-drops-dpop-sender-binding.md) | 02-oauth-oidc-flows | ⚪ Low | Security | Token exchange turns a DPoP-bound subject token into an unbound bearer token | Confirmed |
 | ⬜ Todo | [OAU-042](02-oauth-oidc-flows/OAU-042-the-par-endpoint-answers-200-ok-rfc-9126-2-2-requires-201-created.md) | 02-oauth-oidc-flows | ⚪ Low | Bug | The PAR endpoint answers 200 OK; RFC 9126 §2.2 requires 201 Created | Confirmed |
 | ⬜ Todo | [OAU-043](02-oauth-oidc-flows/OAU-043-par-accepts-a-request-uri-and-request-inside-the-pushed-request.md) | 02-oauth-oidc-flows | ⚪ Low | Bug | PAR accepts a `request_uri` (and `request`) inside the pushed request | Confirmed |
-| ⬜ Todo | [OAU-044](02-oauth-oidc-flows/OAU-044-unauthorized-client-is-answered-with-http-401-rfc-6749-5-2-gives-it-40.md) | 02-oauth-oidc-flows | ⚪ Low | Bug | `unauthorized_client` is answered with HTTP 401; RFC 6749 §5.2 gives it 400 | Confirmed |
+| ✅ Done | [OAU-044](02-oauth-oidc-flows/OAU-044-unauthorized-client-is-answered-with-http-401-rfc-6749-5-2-gives-it-40.md) | 02-oauth-oidc-flows | ⚪ Low | Bug | `unauthorized_client` is answered with HTTP 401; RFC 6749 §5.2 gives it 400 | Confirmed |
 | ✅ Done | [PLT-018](07-platform-infra/PLT-018-at-rest-encryption-lacks-context-binding-and-key-derivation.md) | 07-platform-infra | ⚪ Low | Best practice | At-rest encryption has no AAD/row binding, uses the raw env string as a single all-purpose AES key, and silently treats undecryptable untagged values as plaintext | Confirmed |
 | ✅ Done | [PLT-019](07-platform-infra/PLT-019-migration-advisory-lock-not-pinned-to-a-connection.md) | 07-platform-infra | ⚪ Low | Bug | Migration advisory lock is taken and released on arbitrary pooled connections, and is incompatible with the PgBouncer transaction pooling the runbook recommends | Confirmed |
 | ✅ Done | [PLT-020](07-platform-infra/PLT-020-db-and-redis-transport-security-enforcement-is-shallow.md) | 07-platform-infra | ⚪ Low | Security | Production DB check rejects only `sslmode=disable` (allowing downgradeable or unverified TLS), Redis TLS is never enforced, and `REDIS_ADDR=rediss://…` breaks dialing | Confirmed |

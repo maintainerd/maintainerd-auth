@@ -123,7 +123,7 @@ func (r *oauthUserRepo) FindByEmailAndTenantID(ctx context.Context, email string
 		return nil, nil
 	}
 	var u user.User
-	err := userWithRolesQuery(r.Conn(ctx)).Where("lower(email) = lower(?) AND tenant_id = ?", email, tenantID).First(&u).Error
+	err := userWithRolesQuery(r.Conn(ctx)).Where("lower(email) = lower(?) AND tenant_id = ?", email, tenantID).Take(&u).Error // unique by uq_users_tenant_email; no ORDER BY
 	if err != nil {
 		return nil, firstOrNil(err)
 	}

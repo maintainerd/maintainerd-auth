@@ -108,7 +108,7 @@ func (r *userRepository) FindByEmailAndTenantID(ctx context.Context, email strin
 	var user User
 	err := r.Conn(ctx).
 		Where("lower(email) = lower(?)", email).Scopes(database.TenantScope(tenantID)).
-		First(&user).Error
+		Take(&user).Error // see FindByUsernameAndTenantID: no ORDER BY
 
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -124,7 +124,11 @@ func (r *userRepository) FindByUsernameAndTenantID(ctx context.Context, username
 	var user User
 	err := r.Conn(ctx).
 		Where("lower(username) = lower(?)", username).Scopes(database.TenantScope(tenantID)). // case-insensitive (PLT-016)
-		First(&user).Error
+		// Take, not First: uq_users_tenant_username makes the match unique, and
+		// First's ORDER BY user_id LIMIT 1 let the planner walk users_pkey and
+		// filter every user (1.1M rows, 0.3 s idle, seconds under load) instead
+		// of probing the unique index, on every sign-in and twice on a failed one.
+		Take(&user).Error
 
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {

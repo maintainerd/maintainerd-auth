@@ -136,7 +136,6 @@ func TestOAuthProjectionTableNames(t *testing.T) {
 	assert.Equal(t, "identity_providers", IdentityProvider{}.TableName())
 	assert.Equal(t, "clients", Client{}.TableName())
 	assert.Equal(t, "client_uris", ClientURI{}.TableName())
-	assert.Equal(t, "user_identities", UserIdentity{}.TableName())
 }
 
 func TestOAuthModelExpiryAndActiveStates(t *testing.T) {

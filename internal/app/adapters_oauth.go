@@ -176,21 +176,20 @@ func mapUserToOAuthUser(u *user.User) *oauth.User {
 	return server.ToAuthUser(u, 0)
 }
 
-type oauthUserIdentityRepo struct {
-	*database.BaseRepository[oauth.UserIdentity]
-}
+// oauthUserIdentityRepo gives oauth the sub of the identity a user presents to
+// a client, through the user domain's repository, which owns user_identities.
+type oauthUserIdentityRepo struct{ identities user.UserIdentityRepository }
 
 func newOAuthUserIdentityRepo(db *gorm.DB) oauth.UserIdentityRepository {
-	return &oauthUserIdentityRepo{database.NewBaseRepository[oauth.UserIdentity](db, "user_identity_uuid", "user_identity_id")}
+	return &oauthUserIdentityRepo{identities: user.NewUserIdentityRepository(db)}
 }
 
 func (r *oauthUserIdentityRepo) FindByUserIDAndClientReachable(ctx context.Context, userID, clientID int64) (*oauth.UserIdentity, error) {
-	var identity oauth.UserIdentity
-	err := clientReachableIdentityQuery(r.Conn(ctx), userID, clientID).First(&identity).Error
-	if err != nil {
-		return nil, firstOrNil(err)
+	identity, err := r.identities.FindByUserIDAndClientReachable(ctx, userID, clientID)
+	if identity == nil {
+		return nil, err
 	}
-	return &identity, nil
+	return &oauth.UserIdentity{Sub: identity.Sub}, nil
 }
 
 // clientReachableIdentityQuery mirrors

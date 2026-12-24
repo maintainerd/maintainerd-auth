@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | Low |
 | Confidence | Confirmed (reproduced by Playwright, case C-EVT-45) |
@@ -30,3 +30,6 @@ Give the viewport `tabIndex={0}` with an accessible name (or make the options th
 ## Tests to add
 - Console: an axe test of the select content in the library.
 - Remove the `knownBug('UIX-273', …)` line from C-EVT-45.
+
+## Fix
+The shared Select content belongs to the published `@maintainerd/maintainerd-ui` package, which this repository cannot edit, so `FormSelectField` (the one place every list is built) makes the open list's viewport a focus stop (`tabindex=0`, `role=group`, named after the field). Vitest: `FormSelectField.test.tsx`. The scrolled-list axe scan itself needs the stack; the marker is removed from C-EVT-45.

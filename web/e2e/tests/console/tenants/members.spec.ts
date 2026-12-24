@@ -1,5 +1,5 @@
 import { expectAccessible } from '../../../lib/qa/a11y'
-import { expect, knownBug, signInToConsole, test, toast, uniqueName } from '../../../lib/qa/fixtures'
+import { expect, signInToConsole, test, toast, uniqueName } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { expectExactlyOneWrite, expectNoWrite, rapidClick } from '../../../lib/qa/writes'
 import {
@@ -11,7 +11,6 @@ import {
   memberAction,
   memberCard,
   memberRole,
-  narrowCandidates,
   openAddMember,
   openMembers,
   removeMember,
@@ -64,14 +63,13 @@ test.describe('tenant members', () => {
   })
 
   test('C-TEN-62 a user who is already a member is not offered again in Add Member', async ({ page, operator, seedUser }) => {
-    knownBug('UIX-268', 'Add Member keeps offering users who are already members: it compares the pool user id with the tenant copy\'s id')
     const tenant = await operator.tenant('qa-dupmem')
     const user = await seedUser({ label: 'qa-dupmem' })
     await addMemberApi(operator, tenant.id, user)
     await openMembers(page, tenant)
-    await narrowCandidates(page, user.username)
     await page.getByRole('button', { name: 'Add Member', exact: true }).click()
     const dialog = page.getByRole('dialog', { name: 'Add Member to Tenant' })
+    await dialog.getByPlaceholder('Search users by name or email…').fill(user.username)
     await expect(dialog.getByText('All active users have already been added as members')).toBeVisible()
     await expect(dialog.getByRole('checkbox')).toHaveCount(0)
   })
@@ -349,11 +347,11 @@ test.describe('tenant members', () => {
     const tenant = await operator.tenant('qa-memkbd')
     const user = await seedUser({ label: 'qa-memkbd' })
     await openMembers(page, tenant)
-    await narrowCandidates(page, user.username)
     await page.getByRole('button', { name: 'Add Member', exact: true }).focus()
     await page.keyboard.press('Enter')
     const dialog = page.getByRole('dialog', { name: 'Add Member to Tenant' })
     await expect(dialog).toBeVisible()
+    await dialog.getByPlaceholder('Search users by name or email…').fill(user.username)
     await expect(dialog.getByRole('checkbox')).toHaveCount(1)
     await dialog.getByRole('checkbox').focus()
     await page.keyboard.press('Space')
@@ -403,7 +401,6 @@ test.describe('tenant members', () => {
   })
 
   test('C-TEN-83 the Add Member search narrows the list of users to what was typed', async ({ page, operator, seedUser }) => {
-    knownBug('UIX-266', 'the Add Member search is never sent: the list stays the first 20 users of the pool')
     const tenant = await operator.tenant('qa-memq')
     const user = await seedUser({ label: 'qa-memq' })
     await openMembers(page, tenant)
@@ -435,7 +432,6 @@ test.describe('tenant members', () => {
   // UIX-226 / UIX-219 put the submit-once guard on the role and client dialogs; the tenant member dialogs
   // still rely on isPending re-rendering the button.
   test('C-TEN-85 double click on Add Member in the dialog: exactly one POST', async ({ page, operator, seedUser }) => {
-    knownBug('UIX-267', 'the tenant member dialogs accept a second click while the first request is in flight')
     const tenant = await operator.tenant('qa-mem2x')
     const user = await seedUser({ label: 'qa-mem2x' })
     await openMembers(page, tenant)
@@ -447,7 +443,6 @@ test.describe('tenant members', () => {
   })
 
   test('C-TEN-86 double click on Save role: exactly one PATCH', async ({ page, operator, seedUser }) => {
-    knownBug('UIX-267', 'the tenant member dialogs accept a second click while the first request is in flight')
     const tenant = await operator.tenant('qa-role2x')
     const user = await seedUser({ label: 'qa-role2x' })
     await addMemberApi(operator, tenant.id, user)
@@ -460,7 +455,6 @@ test.describe('tenant members', () => {
   })
 
   test('C-TEN-87 double click on Send invitation: exactly one POST', async ({ page, operator }) => {
-    knownBug('UIX-267', 'the tenant member dialogs accept a second click while the first request is in flight')
     const tenant = await operator.tenant('qa-inv2x')
     await openMembers(page, tenant)
     await page.getByRole('button', { name: 'Invite', exact: true }).click()
@@ -472,7 +466,6 @@ test.describe('tenant members', () => {
   })
 
   test('C-TEN-88 double click on Transfer Ownership: exactly one PATCH', async ({ page, operator, seedUser }) => {
-    knownBug('UIX-267', 'the tenant member dialogs accept a second click while the first request is in flight')
     const tenant = await operator.tenant('qa-xfer2x')
     const [oldOwner, next] = [await seedUser({ label: 'qa-old' }), await seedUser({ label: 'qa-new' })]
     await addMemberApi(operator, tenant.id, oldOwner, 'owner')

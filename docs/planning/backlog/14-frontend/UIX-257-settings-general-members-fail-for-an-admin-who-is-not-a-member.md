@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | Medium |
 | Confidence | Confirmed (reproduced by Playwright, cases C-TNS-51 and C-TNS-52) |
@@ -30,3 +30,6 @@ Show the members card an explanation (or hide it) when the member list is refuse
 
 ## Tests to add
 - Console: `MembersSettings.test.tsx` with a refused list. Remove the `knownBug('UIX-257', …)` line from C-TNS-51 in `web/e2e/tests/console/tenant-settings/general.spec.ts`.
+
+## Fix
+The server judges a caller on their own tenant by membership, so `useMemberPermissions` grants root IT only on another tenant; on its own tenant the caller's member role decides. `MembersSettings` says "You are not a member of this tenant" when the list is refused (403), no longer adds the empty-list copy beside the failure, and offers no Add Member or Invite. Whether a super-admin may manage members without a membership is a server decision and stays as it is (the server is the source of truth). Vitest: `MembersSettings.test.tsx`, `useTenantMembers.test.tsx`; the marker is removed from C-TNS-51.

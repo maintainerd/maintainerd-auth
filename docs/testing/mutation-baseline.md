@@ -12,5 +12,10 @@ Efficacy = killed / (killed + lived). The nightly job fails when a package drops
 | ./internal/idp | 1149 | 149 | n/a | 409 | 558 | 88.5% |
 | ./internal/iam | 995 | 106 | n/a | 301 | 745 | 90.4% |
 | ./internal/server | 189 | 48 | n/a | 146 | 112 | 79.7% |
+| ./internal/oauth | 1246 | 228 | n/a | 406 | 715 | 84.5% |
 
-The five rows after crypto are the first sharded nightly run (run 51253614221, 2026-12-23, aggregated by the mutation-gate job; the waived count is not printed by the aggregate). oauth and authn have no row yet: their shards timed out at 60 minutes in that run.
+The five rows after crypto are the first sharded nightly run (run 51253614221, 2026-12-23, aggregated by the mutation-gate job; the waived count is not printed by the aggregate). authn has no row yet: its shards finished in that run only after the gate was already failing on oauth.
+
+The oauth row is the first oauth measurement: nightly run 51484389810 on branch ci-mutation-oauth-time (16 shards of 10-16 min each, summed by the mutation-gate job; the waived count is not printed by the aggregate). Until then oauth never finished: every mutant reran the package's whole test suite (about 75 s), so a shard took the 60 minutes it was given at 6 shards and at 16.
+
+`scripts/mutate` now runs, for each mutant, only the tests that execute its line (`-select`, on by default) and reruns a mutant that survived them against the whole package (`-confirm`, on by default), so for every package but oauth the verdicts are those of a whole-package run. oauth runs with `-confirm=false` (see nightly.yml): its whole package takes minutes per survivor and there are about 230 survivors, so a mutant is LIVED when none of the tests that execute its line kills it. A test that does not run the line but sees it through shared state (a package-level flag, say) is not counted as a kill, so the oauth efficacy is the line-scoped one and can be a fraction of a point lower than a whole-package run would give (the one such mutant found in internal/server was 1 of 47).

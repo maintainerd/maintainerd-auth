@@ -1,5 +1,5 @@
 import { expectAccessible } from '../../../lib/qa/a11y'
-import { expect, knownBug, test, toast } from '../../../lib/qa/fixtures'
+import { expect, test, toast } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { expectExactlyOneWrite, expectNoWrite, rapidClick } from '../../../lib/qa/writes'
 import { AdminStep, ANY_SETUP_WRITE, bodyOf, COMPLETE, CREATE_ADMIN, CREATE_TENANT, SERVER_ERROR, SETUP_TOKEN, stubStatus, TenantStep } from './setup'
@@ -51,14 +51,14 @@ test.describe('tenant step', () => {
     await expect(step.error(step.name)).toHaveText('Tenant name can only contain lowercase letters, numbers, and hyphens')
   })
 
-  test('C-SET-04 the tenant name\'s own limits: 1 character refused, 2 to 100 accepted by the form', async ({ page }) => {
+  test('C-SET-04 the tenant name\'s own limits: 2 characters refused, 3 to 63 accepted by the form', async ({ page }) => {
     const step = new TenantStep(page)
     await step.open()
     const cases: [string, string | null][] = [
-      ['a', 'Tenant name must be at least 2 characters'],
-      ['ab', null],
-      ['a'.repeat(100), null],
-      ['a'.repeat(101), 'Tenant name must not exceed 100 characters'],
+      ['ab', 'Tenant name must be at least 3 characters'],
+      ['abc', null],
+      ['a'.repeat(63), null],
+      ['a'.repeat(64), 'Tenant name must not exceed 63 characters'],
     ]
     for (const [value, message] of cases) {
       await step.name.fill(value)
@@ -78,7 +78,6 @@ test.describe('tenant step', () => {
   })
 
   test('C-SET-05 the form refuses what the server refuses: a tenant name under 3 characters, with a leading or trailing hyphen, over 63 characters or reserved', async ({ page }) => {
-    knownBug('UIX-260', 'the setup forms\' rules differ from the server\'s: the tenant name (2/100, hyphens, reserved), the admin email (255 vs 100) and password (128 vs 100) limits')
     const step = new TenantStep(page)
     await step.open()
     for (const value of ['ab', '-abc', 'abc-', 'a'.repeat(64), 'admin', 'console']) {
@@ -215,8 +214,7 @@ test.describe('admin step', () => {
     expect(order).toEqual(['create_admin', 'complete'])
   })
 
-  test('C-SET-21 the admin\'s username, as the console derives it, is one the server accepts', async ({ page }) => {
-    knownBug('UIX-259', 'the first-run wizard sends the email as the username; the server refuses "@" and the admin step can never succeed')
+  test('C-SET-21 the admin step sends the email and no username (the server derives one), never an email as the username', async ({ page }) => {
     const step = new AdminStep(page)
     await step.open()
     await page.route('**/api/v1/setup/create_admin', (route) => route.fulfill({ status: 201, json: { success: true, message: 'Admin created', data: {} } }))
@@ -225,8 +223,10 @@ test.describe('admin step', () => {
     const sent = page.waitForRequest((r) => r.url().endsWith('/setup/create_admin'))
     await step.submit.click()
     const body = bodyOf(await sent)
-    // The server's rule for the username (internal/setup/validation_setup.go): 3-50 of letters, digits, _ - .
-    expect(body.username).toMatch(/^[a-zA-Z0-9_.-]{3,50}$/)
+    // The username is optional and derived by the server from the email (AUN-023); one that is
+    // sent must obey the server's rule (internal/setup/validation_setup.go): 3-50 of letters, digits, _ - .
+    if (body.username !== undefined) expect(body.username).toMatch(/^[a-zA-Z0-9_.-]{3,50}$/)
+    expect(body.username ?? '').not.toContain('@')
     expect(body).toMatchObject({ email: GOOD.email, password: GOOD.password })
   })
 
@@ -251,14 +251,14 @@ test.describe('admin step', () => {
     await expect(step.error(step.confirm)).toHaveText('Passwords must match')
   })
 
-  test('C-SET-24 the form\'s own limits: password 7 refused, 8 accepted (with the allowed symbols), 128 accepted, 129 refused; email 255 accepted, 256 refused', async ({ page }) => {
+  test('C-SET-24 the form\'s own limits: password 7 refused, 8 accepted (with the allowed symbols), 100 accepted, 101 refused; email 100 accepted, 101 refused', async ({ page }) => {
     const step = new AdminStep(page)
     await step.open()
     const password: [string, string | null][] = [
       ['Abcde1!', 'Password must be at least 8 characters'],
       ['Abcdef1!', null],
-      [`Ab1!${'a'.repeat(124)}`, null],
-      [`Ab1!${'a'.repeat(125)}`, 'Password must not exceed 128 characters'],
+      [`Ab1!${'a'.repeat(96)}`, null],
+      [`Ab1!${'a'.repeat(97)}`, 'Password must not exceed 100 characters'],
     ]
     for (const [value, message] of password) {
       await step.password.fill(value)
@@ -266,12 +266,12 @@ test.describe('admin step', () => {
       await expect(step.error(step.password), `password of ${value.length}`).toHaveText(message ? [message] : [])
     }
     const local = (n: number) => `${'a'.repeat(n - '@e.test'.length)}@e.test`
-    await step.email.fill(local(255))
+    await step.email.fill(local(100))
     await step.email.blur()
     await expect(step.error(step.email)).toHaveText([])
-    await step.email.fill(local(256))
+    await step.email.fill(local(101))
     await step.email.blur()
-    await expect(step.error(step.email)).toHaveText(['Email must not exceed 255 characters'])
+    await expect(step.error(step.email)).toHaveText(['Email must not exceed 100 characters'])
   })
 
   test('C-SET-25 the token field is shown only when the instance asks for one; typed on the tenant step it is reused here', async ({ page }) => {

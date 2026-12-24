@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | Low |
 | Confidence | Confirmed (reproduced by Playwright, case C-SET-05; server side pinned by C-SET-44, C-SET-47 and C-SET-48) |
@@ -30,3 +30,6 @@ Align `setupSchema.ts` with the server (3 to 63, the anchored slug pattern, the 
 
 ## Tests to add
 - Console: `setupSchema` tests at each limit. Remove the `knownBug('UIX-260', …)` line from C-SET-05 in `web/e2e/tests/console/setup/wizard.spec.ts`.
+
+## Fix
+`setupSchema` now uses the server's numbers: tenant name 3 to 63, the anchored DNS slug (own message for hyphen edges), the reserved list shared with `tenantSchema.ts`, email 100 and password 100. Vitest: `setupSchema.test.ts`; C-SET-04, C-SET-05 and C-SET-24 are updated to the same limits and the marker is removed.

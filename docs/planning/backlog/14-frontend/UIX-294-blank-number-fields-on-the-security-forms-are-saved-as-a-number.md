@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | Medium |
 | Confidence | Confirmed (reproduced by Playwright, cases C-SEC-22, C-SEC-32, C-SEC-42, C-SEC-52, C-SEC-62, C-SEC-72 and C-SEC-82 for a cleared field; C-SEC-23, C-SEC-33, C-SEC-43, C-SEC-53, C-SEC-73 and C-SEC-83 for a value below the minimum) |

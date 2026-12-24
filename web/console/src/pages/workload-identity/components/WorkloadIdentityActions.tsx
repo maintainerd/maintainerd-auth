@@ -5,6 +5,7 @@ import {
   useUpdateWorkloadIdentity,
   useDeleteWorkloadIdentity,
 } from "@/hooks/useWorkloadIdentity"
+import { useCan } from "@/hooks/useAccess"
 import { useToast } from "@/hooks/useToast"
 import type { WorkloadIdentityFederation } from "@/services/api/workload-identity/types"
 import { useTranslation } from "react-i18next"
@@ -19,6 +20,10 @@ export function WorkloadIdentityActions({ federation }: WorkloadIdentityActionsP
   const { showSuccess, showError } = useToast()
   const updateMutation = useUpdateWorkloadIdentity()
   const deleteMutation = useDeleteWorkloadIdentity()
+
+  // The menu offers only what the caller's role can do; the server refuses the rest (UIX-281).
+  const mayUpdate = useCan("workload-identity-federation:update")
+  const mayDelete = useCan("workload-identity-federation:delete")
 
   const federationId = federation.workload_identity_federation_id
 
@@ -55,13 +60,19 @@ export function WorkloadIdentityActions({ federation }: WorkloadIdentityActionsP
       icon: Eye,
       onSelect: () => navigate(`/workload-identity/${federationId}`),
     },
-    {
-      key: "edit",
-      label: t("workloadIdentity.actions.edit"),
-      icon: Edit,
-      onSelect: () => navigate(`/workload-identity/${federationId}/edit`),
-    },
-    ...(federation.is_active
+    ...(mayUpdate
+      ? [
+          {
+            key: "edit",
+            label: t("workloadIdentity.actions.edit"),
+            icon: Edit,
+            onSelect: () => navigate(`/workload-identity/${federationId}/edit`),
+          } satisfies RowActionItem,
+        ]
+      : []),
+    ...(!mayUpdate
+      ? []
+      : federation.is_active
       ? [
           {
             key: "deactivate",
@@ -93,29 +104,33 @@ export function WorkloadIdentityActions({ federation }: WorkloadIdentityActionsP
             },
           } satisfies RowActionItem,
         ]),
-    {
-      key: "delete",
-      label: t("workloadIdentity.actions.delete"),
-      icon: Trash2,
-      destructive: true,
-      separatorBefore: true,
-      onSelect: async () => {
-        try {
-          await deleteMutation.mutateAsync(federationId)
-          showSuccess(t("workloadIdentity.actions.deleted"))
-        } catch (error) {
-          showError(error)
-        }
-      },
-      confirm: {
-        title: t("workloadIdentity.actions.delete"),
-        description: t("workloadIdentity.actions.deleteDescription"),
-        // Type-to-confirm: this instantly breaks machine authentication for a live
-        // workload, with no credential to fall back on.
-        destructive: true,
-        itemName: federation.name,
-      },
-    },
+    ...(mayDelete
+      ? [
+        {
+          key: "delete",
+          label: t("workloadIdentity.actions.delete"),
+          icon: Trash2,
+          destructive: true,
+          separatorBefore: true,
+          onSelect: async () => {
+            try {
+              await deleteMutation.mutateAsync(federationId)
+              showSuccess(t("workloadIdentity.actions.deleted"))
+            } catch (error) {
+              showError(error)
+            }
+          },
+          confirm: {
+            title: t("workloadIdentity.actions.delete"),
+            description: t("workloadIdentity.actions.deleteDescription"),
+            // Type-to-confirm: this instantly breaks machine authentication for a live
+            // workload, with no credential to fall back on.
+            destructive: true,
+            itemName: federation.name,
+          },
+        } satisfies RowActionItem,
+        ]
+      : []),
   ]
 
   return <RowActions items={items} />

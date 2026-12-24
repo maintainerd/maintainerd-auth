@@ -5,6 +5,7 @@ import { Button } from "@maintainerd/maintainerd-ui"
 import { DetailHeaderCard, StatusBadge, type DetailAttribute } from "@/components/details"
 import { WorkloadIdentityActions } from "../../components/WorkloadIdentityActions"
 import type { WorkloadIdentityFederation } from "@/services/api/workload-identity/types"
+import { useCan } from "@/hooks/useAccess"
 import { useTranslation } from "react-i18next"
 
 interface WorkloadIdentityHeaderProps {
@@ -27,6 +28,7 @@ export function WorkloadIdentityHeader({
 }: WorkloadIdentityHeaderProps) {
   const navigate = useNavigate()
   const { t } = useTranslation()
+  const mayUpdate = useCan("workload-identity-federation:update")
 
   const attributes: DetailAttribute[] = [
     { icon: Building2, label: t("workloadIdentity.trust.issuer"), value: issuerHost(federation.issuer_url) },
@@ -51,14 +53,16 @@ export function WorkloadIdentityHeader({
       attributes={attributes}
       actions={
         <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => navigate(`/workload-identity/${federationId}/edit`)}
-          >
-            <Edit className="mr-2 size-4" />
-            {t("workloadIdentity.header.edit")}
-          </Button>
+          {mayUpdate && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => navigate(`/workload-identity/${federationId}/edit`)}
+            >
+              <Edit className="mr-2 size-4" />
+              {t("workloadIdentity.header.edit")}
+            </Button>
+          )}
           <WorkloadIdentityActions federation={federation} />
         </div>
       }

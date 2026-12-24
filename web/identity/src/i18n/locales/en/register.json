@@ -43,6 +43,8 @@
   "profile": {
     "firstNameRequired": "First name is required",
     "lastNameRequired": "Last name is required",
+    "firstNameMaxLength": "First name must be at most 100 characters",
+    "lastNameMaxLength": "Last name must be at most 100 characters",
     "genderRequired": "Please select a gender",
     "failed": "Failed to create profile",
     "firstNameLabel": "First Name",
@@ -57,6 +59,7 @@
   },
   "verifyEmail": {
     "codeRequired": "Code is required",
+    "codeFormat": "Enter the 6-digit code from your email",
     "failed": "Verification failed",
     "resent": "A new verification code has been sent to your email.",
     "resendFailed": "Could not resend the verification code. Please try again.",

@@ -17,6 +17,16 @@ import (
 // identity provider name is.
 var idpNamePattern = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]*[a-z0-9])?$`)
 
+// validDisplayName validates the trimmed display name: blanks are empty
+// (IDP-043), and the length is counted on what is stored.
+func validDisplayName(value any) error {
+	name, _ := value.(string)
+	return validation.Validate(strings.TrimSpace(name),
+		validation.Required.Error("Display name is required"),
+		validation.RuneLength(2, 100).Error("Display name must be between 2 and 100 characters"),
+	)
+}
+
 // idpScopeTokenPattern constrains each OAuth2/OIDC scope token to the RFC 6749
 // scope-token character set plus the separators real-world providers use. It
 // mirrors the frontend rule so backend and frontend reject the same rubbish.
@@ -478,10 +488,7 @@ func (r IdentityProviderCreateRequestDTO) Validate() error {
 			validation.RuneLength(3, 50).Error("Name must be between 3 and 50 characters"),
 			validation.Match(idpNamePattern).Error("Name must contain only lowercase letters, numbers, and hyphens, and cannot start or end with a hyphen"),
 		),
-		validation.Field(&r.DisplayName,
-			validation.Required.Error("Display name is required"),
-			validation.RuneLength(2, 100).Error("Display name must be between 2 and 100 characters"),
-		),
+		validation.Field(&r.DisplayName, validation.By(validDisplayName)),
 		validation.Field(&r.Provider,
 			validation.Required.Error("Provider is required"),
 			validation.In(shared.IDPProviderMaintainerd, shared.IDPProviderCognito, shared.IDPProviderAuth0, shared.IDPProviderGoogle, shared.IDPProviderFacebook, shared.IDPProviderGitHub, shared.IDPProviderGitLab, shared.IDPProviderMicrosoft, shared.IDPProviderLinkedIn, shared.IDPProviderTwitter, shared.IDPProviderSAML).Error("Provider must be one of: maintainerd, cognito, auth0, google, facebook, github, gitlab, microsoft, linkedin, twitter, saml"),
@@ -552,10 +559,7 @@ func (r IdentityProviderUpdateRequestDTO) Validate() error {
 			validation.RuneLength(3, 50).Error("Name must be between 3 and 50 characters"),
 			validation.Match(idpNamePattern).Error("Name must contain only lowercase letters, numbers, and hyphens, and cannot start or end with a hyphen"),
 		),
-		validation.Field(&r.DisplayName,
-			validation.Required.Error("Display name is required"),
-			validation.RuneLength(2, 100).Error("Display name must be between 2 and 100 characters"),
-		),
+		validation.Field(&r.DisplayName, validation.By(validDisplayName)),
 		validation.Field(&r.Provider,
 			validation.Required.Error("Provider is required"),
 			validation.In(shared.IDPProviderMaintainerd, shared.IDPProviderCognito, shared.IDPProviderAuth0, shared.IDPProviderGoogle, shared.IDPProviderFacebook, shared.IDPProviderGitHub, shared.IDPProviderGitLab, shared.IDPProviderMicrosoft, shared.IDPProviderLinkedIn, shared.IDPProviderTwitter, shared.IDPProviderSAML).Error("Provider must be one of: maintainerd, cognito, auth0, google, facebook, github, gitlab, microsoft, linkedin, twitter, saml"),

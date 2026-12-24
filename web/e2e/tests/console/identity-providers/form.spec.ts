@@ -393,7 +393,6 @@ test.describe('create identity provider', () => {
   })
 
   test('C-IDP-26 a whitespace-only display name is refused by the form and by the server', async ({ page, operator }) => {
-    knownBug('IDP-043', 'a display name of blanks passes both the form and the server and is stored')
     const form = new IdpForm(page)
     await form.openCreate()
     await form.name.fill(slug('qa-blank', 40))

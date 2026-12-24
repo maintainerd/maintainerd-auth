@@ -51,5 +51,5 @@
 | ⬜ Todo | [IDP-039](IDP-039-second-invitation-to-the-same-address-creates-another-live-link.md) | ⚪ Low | Bug | A second invitation to an address that already has a pending one, in any letter case, is stored next to it: two live links | Confirmed |
 | ⬜ Todo | [IDP-040](IDP-040-invite-accepts-the-address-of-an-existing-user.md) | ⚪ Low | Bug | POST /invite accepts the address of a user who already has an account in the tenant | Confirmed |
 | ⬜ Todo | [IDP-041](IDP-041-invite-details-omit-the-registration-flow.md) | ⚪ Low | Bug | GET /invite/{id} omits the registration flow the list returns, so the details page calls a flow invitation "Default registration" | Confirmed |
-| ⬜ Todo | [IDP-043](IDP-043-identity-provider-display-name-of-blanks-is-accepted.md) | ⚪ Low | Bug | A display name made only of blanks passes the form and the server and is stored | Confirmed |
+| ✅ Done | [IDP-043](IDP-043-identity-provider-display-name-of-blanks-is-accepted.md) | ⚪ Low | Bug | A display name made only of blanks passes the form and the server and is stored | Confirmed |
 <!-- index:end -->

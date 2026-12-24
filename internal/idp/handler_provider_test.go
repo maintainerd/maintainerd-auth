@@ -422,7 +422,7 @@ func TestIdentityProviderHandler_Create_AllowRegistration(t *testing.T) {
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
 			body := map[string]any{
-				"name": "test-idp", "display_name": "Test Identity Provider", "provider": "maintainerd",
+				"name": "test-idp", "display_name": "  Test Identity Provider  ", "provider": "maintainerd",
 				"provider_type": "system", "status": "active", "config": map[string]any{},
 			}
 			for k, v := range tc.extra {
@@ -439,6 +439,7 @@ func TestIdentityProviderHandler_Create_AllowRegistration(t *testing.T) {
 			NewIdentityProviderHandler(svc).Create(w, withTenantAndUser(jsonReq(t, http.MethodPost, "/idps", body)))
 			require.Equal(t, http.StatusCreated, w.Code)
 			assert.Equal(t, tc.want, got.AllowRegistration)
+			assert.Equal(t, "Test Identity Provider", got.DisplayName, "the stored label is trimmed")
 		})
 	}
 }

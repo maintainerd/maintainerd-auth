@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | Low |
 | Confidence | Confirmed (reproduced by Playwright, case C-IDP-26) |
@@ -24,8 +24,12 @@ A row and a login button with no visible name.
 Trim before validating on both sides (yup `.trim()`; `validation.Required` on the trimmed string).
 
 ## Acceptance criteria
-- [ ] A blank display name is refused by the form and the server.
-- [ ] Case C-IDP-26 passes without `knownBug`.
+- [x] A blank display name is refused by the form and the server.
+- [x] Case C-IDP-26 passes without `knownBug`.
 
 ## Tests to add
 - Console and Go validation tests. Remove the `knownBug('IDP-043', …)` line.
+
+## Fix 2026-12-24
+- Server: `validDisplayName` validates the trimmed value (`Required` + `Length(2,100)`) for create and update, and the handler stores the trimmed label. Console: `identityProviderSchema.displayName` is `.trim()`med before `required`/`min`.
+- Tests: `TestIdentityProviderDisplayName_Trimmed` (Go), a blanks case in `identityProviderSchema.test.ts`. C-IDP-26 no longer carries `knownBug`.

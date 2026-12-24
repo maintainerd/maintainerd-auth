@@ -65,6 +65,8 @@ export const identityProviderSchema = yup.object({
     ),
   displayName: yup
     .string()
+    // Trim first: a display name of blanks is empty (IDP-043).
+    .trim()
     .required(lazyT('validation.identityProvider.displayNameRequired'))
     // Length 2–100 mirrors backend validation.Length(2, 100).
     .min(2, lazyT('validation.identityProvider.displayNameMin', { min: 2 }))

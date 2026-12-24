@@ -43,6 +43,8 @@ func SeedIdentityProviders(db *gorm.DB, tenantID int64) (*model.IdentityProvider
 		Provider:             "maintainerd",
 		ProviderType:         shared.IDPTypeSystem,
 		Identifier:           idpIdentifier,
+		// Explicit: the model no longer relies on a GORM column default (IDP-042).
+		AllowRegistration: true,
 		Config: datatypes.JSON([]byte(`{
 			"allow_registration": true,
 			"allow_login": true,

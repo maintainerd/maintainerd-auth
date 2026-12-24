@@ -1,4 +1,4 @@
-# UIX-293: The security forms do not check the cross-field and upper-limit rules the server enforces
+# UIX-288: The security forms do not check the cross-field and upper-limit rules the server enforces
 
 | Field | Value |
 |---|---|

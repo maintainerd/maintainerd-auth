@@ -1,4 +1,4 @@
-# UIX-291: The webhook form accepts http:// URLs; only the server refuses them, after the round trip
+# UIX-287: The webhook form accepts http:// URLs; only the server refuses them, after the round trip
 
 | Field | Value |
 |---|---|

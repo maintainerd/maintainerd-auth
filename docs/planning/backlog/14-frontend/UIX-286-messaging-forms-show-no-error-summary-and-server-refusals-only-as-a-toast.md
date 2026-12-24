@@ -1,4 +1,4 @@
-# UIX-290: The messaging configure forms have no error summary, no field errors from the server and no client maximum on text fields
+# UIX-286: The messaging configure forms have no error summary, no field errors from the server and no client maximum on text fields
 
 | Field | Value |
 |---|---|

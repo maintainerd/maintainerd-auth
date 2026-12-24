@@ -62,6 +62,11 @@ def parse_ticket(path: Path) -> dict:
     text = path.read_text(encoding="utf-8")
     lines = text.splitlines()
     title = lines[0].lstrip("# ").strip() if lines else path.stem
+    # A renumbered ticket must carry its new id in the heading too, or two ids name one ticket.
+    file_id = re.match(r"[A-Z]+-\d+", path.name)
+    head_id = re.match(r"[A-Z]+-\d+", title)
+    if file_id and head_id and file_id.group(0) != head_id.group(0):
+        raise SystemExit(f"{path}: heading says {head_id.group(0)}, file name says {file_id.group(0)}")
     if ":" in title:
         title = title.split(":", 1)[1].strip()
     fields: dict[str, str] = {}

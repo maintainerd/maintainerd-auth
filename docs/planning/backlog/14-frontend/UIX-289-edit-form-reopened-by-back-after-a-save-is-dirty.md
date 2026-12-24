@@ -1,4 +1,4 @@
-# UIX-294: After a save, the browser Back button reopens the edit form as dirty: Cancel asks to discard changes nobody made
+# UIX-289: After a save, the browser Back button reopens the edit form as dirty: Cancel asks to discard changes nobody made
 
 | Field | Value |
 |---|---|

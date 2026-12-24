@@ -676,6 +676,7 @@ func TestLoginPublic(t *testing.T) {
 		expectCommit       bool // false → expect rollback (callback returned error)
 		wantErr            bool
 		wantErrContain     string
+		wantCode           string
 		wantPasswordChange bool
 		securitySettings   secpolicy.SecuritySettingRepository
 	}{
@@ -836,6 +837,31 @@ func TestLoginPublic(t *testing.T) {
 			},
 		},
 		{
+			name:           "pending account with an unverified email carries the email_not_verified code",
+			username:       "pub-pending-user",
+			password:       correctPassword,
+			clientID:       "client-1",
+			providerID:     "provider-1",
+			expectCommit:   true,
+			wantErr:        true,
+			wantErrContain: "email is not verified",
+			wantCode:       "email_not_verified",
+			setup: func(t *testing.T, r repoSetup) {
+				r.clientRepo.findByClientIDAndIdentityProviderFn = func(_, _ string) (*Client, error) {
+					return buildActiveClient(), nil
+				}
+				r.userRepo.findByUsernameFn = func(_ string) (*User, error) {
+					u := buildActiveUser(t, correctPassword)
+					u.Status = shared.StatusPending
+					u.IsEmailVerified = false
+					return u, nil
+				}
+				r.userIdentity.findByUserIDAndClientIDFn = func(_, _ int64) (*UserIdentity, error) {
+					return &UserIdentity{Sub: "sub-123"}, nil
+				}
+			},
+		},
+		{
 			name:           "user account inactive",
 			username:       "pub-inactive-user",
 			password:       correctPassword,
@@ -911,6 +937,9 @@ func TestLoginPublic(t *testing.T) {
 				assert.Nil(t, resp)
 				if tc.wantErrContain != "" {
 					assert.Contains(t, err.Error(), tc.wantErrContain)
+				}
+				if tc.wantCode != "" {
+					assert.Equal(t, tc.wantCode, apperror.Classify(err).Code)
 				}
 			} else {
 				require.NoError(t, err)

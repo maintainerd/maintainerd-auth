@@ -13,6 +13,7 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 )
 
 func newProfileSvc(profileRepo *mockProfileRepo, userRepo *mockUserRepo) ProfileService {
@@ -332,7 +333,9 @@ func TestProfileService_CreateOrUpdateSpecificProfile(t *testing.T) {
 		})
 		_, err := svc.CreateOrUpdateSpecificProfile(context.Background(), ProfileOpUpdate, profileUUID, userUUID, "John", nil, nil, nil, nil, nil, nil, nil, nil, nil, nil)
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "does not belong")
+		var nf *apperror.NotFoundError
+		require.ErrorAs(t, err, &nf, "another user's profile is indistinguishable from a missing one (IDP-044)")
+		assert.NotContains(t, err.Error(), "does not belong")
 	})
 
 	t.Run("update existing → CreateOrUpdate error → rollback", func(t *testing.T) {
@@ -412,7 +415,9 @@ func TestProfileService_GetByUUID(t *testing.T) {
 		})
 		_, err := svc.GetByUUID(context.Background(), profileUUID, userUUID)
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "does not belong")
+		var nf *apperror.NotFoundError
+		require.ErrorAs(t, err, &nf, "another user's profile is indistinguishable from a missing one (IDP-044)")
+		assert.NotContains(t, err.Error(), "does not belong")
 	})
 
 	t.Run("success", func(t *testing.T) {
@@ -557,7 +562,9 @@ func TestProfileService_DeleteByUUID(t *testing.T) {
 		})
 		_, err := svc.DeleteByUUID(context.Background(), ProfileOpDelete, profileUUID, userUUID)
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "does not belong")
+		var nf *apperror.NotFoundError
+		require.ErrorAs(t, err, &nf, "another user's profile is indistinguishable from a missing one (IDP-044)")
+		assert.NotContains(t, err.Error(), "does not belong")
 	})
 
 	t.Run("DeleteByUUID repo error → rollback", func(t *testing.T) {
@@ -682,4 +689,19 @@ func TestToProfileServiceDataResult(t *testing.T) {
 		require.NotNil(t, res)
 		assert.Equal(t, "val", res.Metadata["key"])
 	})
+}
+
+// IDP-044: set-default on another user's profile answers NotFound, like a missing one.
+func TestProfileService_SetDefaultForeignProfileIsNotFound(t *testing.T) {
+	profileUUID, userUUID := uuid.New(), uuid.New()
+	svc := newProfileSvc(&mockProfileRepo{
+		findByUUIDFn: func(_ any, _ ...string) (*Profile, error) {
+			return &Profile{ProfileUUID: profileUUID, UserID: 999}, nil
+		},
+	}, &mockUserRepo{
+		findByUUIDFn: func(_ any, _ ...string) (*User, error) { return &User{UserID: 1}, nil },
+	})
+	_, err := svc.SetDefault(context.Background(), profileUUID, userUUID)
+	var nf *apperror.NotFoundError
+	require.ErrorAs(t, err, &nf)
 }

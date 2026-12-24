@@ -167,7 +167,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [03-authn-mfa-sessions](03-authn-mfa-sessions/README.md) | 1 | 8 | 15 | 5 | 29 | 29/29 | 1 |
 | [04-tenancy-clients-setup](04-tenancy-clients-setup/README.md) | 0 | 5 | 14 | 11 | 30 | 28/30 | 0 |
 | [05-iam-pdp-grpc-federation](05-iam-pdp-grpc-federation/README.md) | 1 | 12 | 20 | 11 | 44 | 36/44 | 0 |
-| [06-idp-users-privacy](06-idp-users-privacy/README.md) | 1 | 6 | 17 | 10 | 34 | 29/34 | 8 |
+| [06-idp-users-privacy](06-idp-users-privacy/README.md) | 1 | 6 | 17 | 10 | 34 | 30/34 | 8 |
 | [07-platform-infra](07-platform-infra/README.md) | 0 | 5 | 24 | 20 | 49 | 47/49 | 2 |
 | [08-ecosystem-sdk-integration](08-ecosystem-sdk-integration/README.md) | 0 | 7 | 20 | 8 | 35 | 23/35 | 5 |
 | [09-data-models-performance](09-data-models-performance/README.md) | 1 | 10 | 10 | 6 | 27 | 22/27 | 0 |
@@ -176,7 +176,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 5 | 7 | 7/7 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 13 | 7 | 23 | 23/23 | 0 |
 | [14-frontend](14-frontend/README.md) | 0 | 9 | 76 | 62 | 147 | 83/147 | 0 |
-| **Total** | **16** | **94** | **255** | **167** | **532** | **407/532** | **27** |
+| **Total** | **16** | **94** | **255** | **167** | **532** | **408/532** | **27** |
 
 ### All tickets (most severe first)
 
@@ -620,7 +620,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | 🔁 Duplicate | [IDP-033](06-idp-users-privacy/IDP-033-profile-picture-readable-across-tenants.md) | 06-idp-users-privacy | ⚪ Low | Security | Any holder of `user:read` in any tenant can fetch any tenant's profile pictures by profile UUID (→ TEN-018) | Confirmed |
 | 🔁 Duplicate | [IDP-034](06-idp-users-privacy/IDP-034-no-upstream-logout-propagation-for-oidc-connections.md) | 06-idp-users-privacy | ⚪ Low | Design change | Upstream OIDC logout never reaches maintainerd — `idp_session_id` is recorded but never read, and the existing back-channel receiver cannot accept upstream logout tokens (→ TOK-015) | Confirmed |
 | ✅ Done | [IDP-035](06-idp-users-privacy/IDP-035-unlinking-the-last-sign-in-method-locks-the-user-out.md) | 06-idp-users-privacy | ⚪ Low | Bug | A password-less (social/SAML) user can unlink their only external identity and lock themselves out | Confirmed |
-| ⬜ Todo | [IDP-044](06-idp-users-privacy/IDP-044-another-user-s-profile-answers-403-profile-does-not-belong-to-user-whi.md) | 06-idp-users-privacy | ⚪ Low | Bug | Another user's profile answers 403 "profile does not belong to user" while a missing one answers 404 | Confirmed |
+| ✅ Done | [IDP-044](06-idp-users-privacy/IDP-044-another-user-s-profile-answers-403-profile-does-not-belong-to-user-whi.md) | 06-idp-users-privacy | ⚪ Low | Bug | Another user's profile answers 403 "profile does not belong to user" while a missing one answers 404 | Confirmed |
 | ⬜ Todo | [IDP-045](06-idp-users-privacy/IDP-045-self-service-settings-and-consent-accept-whitespace-only-values-timezo.md) | 06-idp-users-privacy | ⚪ Low | Bug | Self-service settings and consent accept whitespace-only values (timezone, language, locale, policy_version) | Confirmed |
 | ⬜ Todo | [IDP-047](06-idp-users-privacy/IDP-047-post-account-consent-measures-policy-version-in-bytes-26-accented-lett.md) | 06-idp-users-privacy | ⚪ Low | Bug | POST /account/consent measures policy_version in bytes: 26 accented letters are refused | Confirmed |
 | ✅ Done | [MTN-016](13-multi-tenancy/MTN-016-public-branding-endpoint-enumerates-tenants-by-internal-id.md) | 13-multi-tenancy | ⚪ Low | Security | The public branding endpoint takes the internal tenant id, so anyone can enumerate every tenant's branding (company name, URLs, metadata) by counting from 1 | Confirmed |

@@ -487,7 +487,6 @@ test.describe('profiles: access and isolation', () => {
   })
 
   test('I-ACC-09 another user’s profile: read, edit, set default, picture and delete all answer 404; not in the list', async ({ page, readyUser, browser }) => {
-    knownBug('IDP-044', 'another user’s profile answers 403 "profile does not belong to user", a missing one 404: existence is distinguishable')
     const owner = await readyUser({ label: 'qa-own' })
     const intruder = await readyUser({ label: 'qa-intr' })
     const ownerPage = await (await browser.newContext({ ignoreHTTPSErrors: true, extraHTTPHeaders: { 'X-Forwarded-For': `10.77.${randomInt(1, 255)}.${randomInt(1, 255)}` } })).newPage()

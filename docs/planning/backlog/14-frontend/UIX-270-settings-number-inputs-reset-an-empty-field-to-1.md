@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | Low |
 | Confidence | Confirmed (reproduced by Playwright, case C-TNS-18) |
@@ -29,3 +29,6 @@ Keep the raw string in the form state, let the schema validate it (required, int
 
 ## Tests to add
 - Console: `SettingsPanels.test.tsx` for clear-then-type. Remove the `knownBug('UIX-270', …)` line from C-TNS-18 in `web/e2e/tests/console/tenant-settings/panels.spec.ts`.
+
+## Fix
+The number fields keep what was typed (`numberFieldProps`, an emptied box is `undefined`) and the schemas answer "Enter a number" on Save Changes. Vitest: `SettingsPanels.test.tsx` (clear then type) and `settingsSchemas.test.ts`; the marker is removed from C-TNS-18.

@@ -163,7 +163,6 @@ test.describe('create registration flow', () => {
   })
 
   test('C-REG-22 a description of 500 multi-byte characters is accepted, as the form accepts it', async ({ page, operator }) => {
-    knownBug('IAM-040', 'server length limits count bytes: 500 Cyrillic characters pass the form and are refused with a 400')
     const client = await seedClient(operator)
     const form = new FlowForm(page)
     await form.openCreate()

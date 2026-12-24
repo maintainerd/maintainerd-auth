@@ -304,7 +304,6 @@ test.describe('create identity provider', () => {
   })
 
   test('C-IDP-13 a 100 character multi-byte display name is accepted, as the form accepts it', async ({ page }) => {
-    knownBug('IAM-040', 'server length limits count bytes: 100 Cyrillic characters pass the form and are refused with a 400')
     const form = new IdpForm(page)
     await form.openCreate()
     await form.name.fill(slug('qa-utf', 40))

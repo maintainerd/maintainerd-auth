@@ -153,7 +153,6 @@ test.describe('create branding template', () => {
   })
 
   test('C-BRD-08 255 multi-byte characters in the company name are accepted, as the form accepts them', async ({ page, operator }) => {
-    knownBug('IAM-040', 'server length limits count bytes: 255 Cyrillic characters pass the form and are refused with a 400')
     const form = new BrandingForm(page)
     await form.openCreate()
     const name = slug('qa-utf', 40)

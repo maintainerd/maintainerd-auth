@@ -144,6 +144,10 @@ export class ConfigForm {
   select(label: string): Locator { return this.page.getByRole('combobox', { name: label }) }
   /** A text or number control by its label. */
   control(label: string): Locator { return this.text(label).or(this.number(label)) }
+  /** The inline error of a select (a combobox, which `error` does not look for). */
+  selectError(label: string): Locator {
+    return this.page.getByRole('group').filter({ has: this.select(label) }).getByRole('alert')
+  }
   get save() { return this.page.getByRole('button', { name: 'Save Changes' }) }
   get cancel() { return this.page.getByRole('button', { name: 'Cancel' }) }
   get testMode() { return this.page.getByRole('switch', { name: 'Test mode' }) }

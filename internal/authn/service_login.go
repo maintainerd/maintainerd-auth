@@ -547,7 +547,7 @@ func verifyLoginPassword(ctx context.Context, user *User, password string, looku
 	if lookupOK && user != nil && user.Password != nil {
 		return comparePasswordForLogin(ctx, []byte(*user.Password), []byte(password))
 	}
-	_, err := comparePasswordForLogin(ctx, security.DummyPasswordHash(hashAlgorithm), []byte(password))
+	_, err := comparePasswordForLogin(ctx, security.DummyPasswordHash(ctx, hashAlgorithm), []byte(password))
 	return false, err
 }
 

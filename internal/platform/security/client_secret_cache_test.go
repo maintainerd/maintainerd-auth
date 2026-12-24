@@ -91,7 +91,7 @@ func TestCompareClientSecret_VerifiedCache(t *testing.T) {
 
 	t.Run("a KDF-envelope hash is cached the same way", func(t *testing.T) {
 		c, _ := useVerifiedSecretCache(t)
-		hash, err := hashPasswordKDF([]byte("kdf-secret"), "pbkdf2")
+		hash, err := hashPasswordKDF(context.Background(), []byte("kdf-secret"), "pbkdf2")
 		require.NoError(t, err)
 		assert.False(t, CompareClientSecret("nope", hash))
 		require.True(t, CompareClientSecret("kdf-secret", hash))

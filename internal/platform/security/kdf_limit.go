@@ -41,24 +41,55 @@ func newKDFLimiter(size int) *kdfLimiter {
 	return &kdfLimiter{sem: semaphore.NewWeighted(int64(size)), size: int64(size)}
 }
 
-// withKDFSlot runs fn holding `threads` hashing slots (at most the capacity).
-// With shed it waits at most PasswordHashMaxWait (or until ctx ends) and
-// returns ErrPasswordHashingBusy past it; without, it waits as long as it
-// takes, for the callers that have no way to refuse.
-func withKDFSlot(ctx context.Context, shed bool, threads int, fn func()) error {
+// uncancellable is the context of the wait of a caller that cannot refuse a
+// comparison and has no ctx to give (ComparePassword, CompareClientSecret).
+var uncancellable = context.Background()
+
+// holdKDFSlot runs fn holding `threads` hashing slots, waiting as long as it
+// takes: hashing a new password or secret is not shed. ctx's values and
+// trace pass through; its cancellation does not, as before the limiter.
+func holdKDFSlot(ctx context.Context, threads int, fn func()) {
 	lim := kdfThreads
-	w := min(max(int64(threads), 1), lim.size)
-	if !shed {
-		_ = lim.sem.Acquire(context.WithoutCancel(ctx), w) // never fails without a deadline
-	} else {
+	w := lim.weight(threads)
+	_ = lim.sem.Acquire(context.WithoutCancel(ctx), w) // never fails without a deadline
+	defer lim.sem.Release(w)
+	fn()
+}
+
+// kdfSlot runs fn holding `threads` hashing slots, or refuses with
+// ErrPasswordHashingBusy.
+type kdfSlot func(threads int, fn func()) error
+
+// waitForKDFSlot waits for the slots as long as it takes: for the callers that
+// have no way to refuse.
+func waitForKDFSlot(threads int, fn func()) error {
+	lim := kdfThreads
+	w := lim.weight(threads)
+	_ = lim.sem.Acquire(uncancellable, w) // never fails without a deadline
+	defer lim.sem.Release(w)
+	fn()
+	return nil
+}
+
+// shedAfterKDFWait is the slot of a sign-in: it waits at most
+// PasswordHashMaxWait, or until ctx ends, then returns ErrPasswordHashingBusy.
+func shedAfterKDFWait(ctx context.Context) kdfSlot {
+	return func(threads int, fn func()) error {
+		lim := kdfThreads
+		w := lim.weight(threads)
 		wait, cancel := context.WithTimeout(ctx, PasswordHashMaxWait)
 		err := lim.sem.Acquire(wait, w)
 		cancel()
 		if err != nil {
 			return ErrPasswordHashingBusy
 		}
+		defer lim.sem.Release(w)
+		fn()
+		return nil
 	}
-	defer lim.sem.Release(w)
-	fn()
-	return nil
+}
+
+// weight caps a hash's threads at the limiter's size.
+func (l *kdfLimiter) weight(threads int) int64 {
+	return min(max(int64(threads), 1), l.size)
 }

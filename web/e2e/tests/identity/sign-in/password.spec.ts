@@ -1,6 +1,6 @@
 import { IDENTITY, IDENTITY_API } from '../../../lib/stack'
 import { apiFromRandomIp } from '../../../lib/qa/operator'
-import { expect, knownBug, pageFetch, test } from '../../../lib/qa/fixtures'
+import { expect, pageFetch, test } from '../../../lib/qa/fixtures'
 import { expectIdentityAccessible as expectAccessible, liveTenant, loginUrlFor, rpClient, tenantUser } from '../../../lib/qa/hosted'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { expectExactlyOneWrite, expectNoWrite, rapidClick } from '../../../lib/qa/writes'
@@ -114,19 +114,17 @@ test.describe('password sign-in', () => {
   })
 
   test('I-LGN-10 D: the password stops at 128 characters on the server, and says why', async ({ page, readyUser }) => {
-    knownBug('UIX-247', 'the sign-in form shows "Validation failed" and drops the server\'s reason')
     const user = await readyUser()
     const form = new LoginForm(page)
     await form.open()
     // 128 characters (counted by code point) reach the credential check and fail it like any wrong password.
     await form.fill(user.username, 'p'.repeat(128))
-    let response = await expectExactlyOneWrite(page, LOGIN, () => form.submit.click(), () => expect(form.alert).toBeVisible())
+    const response = await expectExactlyOneWrite(page, LOGIN, () => form.submit.click(), () => expect(form.alert).toBeVisible())
     expect(response.status()).toBe(401)
-    // 129: the server refuses the request itself; the user is told which rule, not just "Validation failed".
+    // 129: the form refuses it and names the limit, so no request is sent.
     await form.password.fill('p'.repeat(129))
-    response = await expectExactlyOneWrite(page, LOGIN, () => form.submit.click(), () => expect(form.alert).toBeVisible())
-    expect(response.status()).toBe(400)
-    await expect(form.alert).toContainText(/128/)
+    await expectNoWrite(page, LOGIN, () => form.submit.click(), () => expect(form.fieldError('Password')).toBeVisible())
+    await expect(form.fieldError('Password')).toContainText(/128/)
   })
 
   test('I-LGN-11 F: a double click on Sign in sends one request', async ({ page, readyUser }) => {
@@ -197,7 +195,6 @@ test.describe('password sign-in', () => {
   })
 
   test('I-LGN-16 H: an unverified email is sent to the verification step, not signed in', async ({ page, operator }) => {
-    knownBug('UIX-246', 'a sign-in with an unverified email stays on /login with "email is not verified" and no way forward')
     const tenant = await liveTenant(operator)
     const email = `qa-unverified-${tenant.name.slice(-8)}@e2e.test`
     const username = `qa-unverified-${tenant.name.slice(-8)}`

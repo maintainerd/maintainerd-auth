@@ -91,6 +91,7 @@ func main() {
 	shardFlag := flag.String("shard", "", "run only shard i/n (1-based) of each package's mutants; needs -json, and the verdict comes from -aggregate")
 	jsonOut := flag.String("json", "", "write the raw per-package counts of this run to this file (for -aggregate)")
 	flag.BoolVar(&selectTests, "select", true, "run only the tests that execute a mutant's line (measured once per test); -select=false reruns the whole package for every mutant")
+	flag.BoolVar(&confirmLived, "confirm", true, "with -select, rerun a mutant that survived its covering tests against the whole package before it counts as LIVED (a test that does not run the line can still see it through shared state); -confirm=false is for a package whose whole-package run is too slow for that (internal/oauth)")
 	aggregate := flag.Bool("aggregate", false, "the arguments are -json files of every shard of each package: sum them and report")
 	flag.Parse()
 
@@ -263,6 +264,10 @@ func (p *pkgRun) mutate(m mutant, i int) result {
 	begin := time.Now()
 	run, to, n := p.sel.forLine(m.File, m.Line, p.whole)
 	r.Verdict = runMutant(p.pkg, m, p.tmp, i, testLimit{run, to}, p.cache.env())
+	if r.Verdict == vLived && run != "" && confirmLived {
+		r.Verdict = runMutant(p.pkg, m, p.tmp, i, testLimit{"", p.whole}, p.cache.env())
+		p.st.confirmed++
+	}
 	p.st.add(r.Verdict, time.Since(begin), n)
 	if r.Verdict == vLived {
 		fmt.Printf("  LIVED %s:%d %s %s -> %s\n", m.File, m.Line, m.Op, m.From, m.To)

@@ -22,6 +22,14 @@ import (
 // mutants x whole-package time, which more shards do not shrink.
 var selectTests = true
 
+// confirmLived is the -confirm flag: a mutant that no covering test kills is
+// rerun against the whole package before it is reported LIVED. A test that does
+// not execute the mutated line can still observe it through shared state (a
+// package-level flag the line sets, say), and the whole-package run is the
+// verdict the baselines were measured with. Killed mutants stay as they are: a
+// kill by a subset of the tests is a kill by the package.
+var confirmLived = true
+
 const (
 	minSelectedTimeout = 30 * time.Second // floor of a selected mutant's -timeout
 	selectedSlack      = 3                // a selected mutant may take this many times its tests' measured time
@@ -153,6 +161,8 @@ type runStats struct {
 	total map[string]time.Duration
 	tests int
 	slow  time.Duration
+
+	confirmed int // survivors rerun against the whole package
 }
 
 func newRunStats() *runStats {
@@ -181,6 +191,6 @@ func (s *runStats) report(pkg string) string {
 	if runs == 0 {
 		return pkg + ": no mutant was run"
 	}
-	return fmt.Sprintf("%s: %d mutants run in %s, %.1fs each, slowest %s; %s; %.0f tests per mutant on average",
-		pkg, runs, all.Round(time.Second), all.Seconds()/float64(runs), s.slow.Round(time.Second), strings.Join(parts, ", "), float64(s.tests)/float64(runs))
+	return fmt.Sprintf("%s: %d mutants run in %s, %.1fs each, slowest %s; %s; %.0f tests per mutant on average; %d survivors confirmed against the whole package",
+		pkg, runs, all.Round(time.Second), all.Seconds()/float64(runs), s.slow.Round(time.Second), strings.Join(parts, ", "), float64(s.tests)/float64(runs), s.confirmed)
 }

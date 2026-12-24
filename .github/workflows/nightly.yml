@@ -209,6 +209,10 @@ jobs:
         # sums them. Each mutant runs only the tests that execute its line
         # (scripts/mutate -select): before that every mutant reran the whole
         # package, ~75 s for oauth, so its shards stayed at 60 min at 6 and at 16.
+        # A mutant that no covering test kills is rerun against the whole package
+        # (-confirm) so the verdicts equal the baselines'; oauth sets `confirm:
+        # 'false'` because ~230 survivors x its whole-package run would put the
+        # shards back near the limit (its row is therefore line-scoped).
         include:
           - package: ./internal/platform/jwt
           - package: ./internal/platform/dpop
@@ -225,22 +229,22 @@ jobs:
           - { package: ./internal/platform/middleware, shard: 2/4 }
           - { package: ./internal/platform/middleware, shard: 3/4 }
           - { package: ./internal/platform/middleware, shard: 4/4 }
-          - { package: ./internal/oauth, shard: 1/16 }
-          - { package: ./internal/oauth, shard: 2/16 }
-          - { package: ./internal/oauth, shard: 3/16 }
-          - { package: ./internal/oauth, shard: 4/16 }
-          - { package: ./internal/oauth, shard: 5/16 }
-          - { package: ./internal/oauth, shard: 6/16 }
-          - { package: ./internal/oauth, shard: 7/16 }
-          - { package: ./internal/oauth, shard: 8/16 }
-          - { package: ./internal/oauth, shard: 9/16 }
-          - { package: ./internal/oauth, shard: 10/16 }
-          - { package: ./internal/oauth, shard: 11/16 }
-          - { package: ./internal/oauth, shard: 12/16 }
-          - { package: ./internal/oauth, shard: 13/16 }
-          - { package: ./internal/oauth, shard: 14/16 }
-          - { package: ./internal/oauth, shard: 15/16 }
-          - { package: ./internal/oauth, shard: 16/16 }
+          - { package: ./internal/oauth, shard: 1/16, confirm: 'false' }
+          - { package: ./internal/oauth, shard: 2/16, confirm: 'false' }
+          - { package: ./internal/oauth, shard: 3/16, confirm: 'false' }
+          - { package: ./internal/oauth, shard: 4/16, confirm: 'false' }
+          - { package: ./internal/oauth, shard: 5/16, confirm: 'false' }
+          - { package: ./internal/oauth, shard: 6/16, confirm: 'false' }
+          - { package: ./internal/oauth, shard: 7/16, confirm: 'false' }
+          - { package: ./internal/oauth, shard: 8/16, confirm: 'false' }
+          - { package: ./internal/oauth, shard: 9/16, confirm: 'false' }
+          - { package: ./internal/oauth, shard: 10/16, confirm: 'false' }
+          - { package: ./internal/oauth, shard: 11/16, confirm: 'false' }
+          - { package: ./internal/oauth, shard: 12/16, confirm: 'false' }
+          - { package: ./internal/oauth, shard: 13/16, confirm: 'false' }
+          - { package: ./internal/oauth, shard: 14/16, confirm: 'false' }
+          - { package: ./internal/oauth, shard: 15/16, confirm: 'false' }
+          - { package: ./internal/oauth, shard: 16/16, confirm: 'false' }
           - { package: ./internal/authn, shard: 1/12 }
           - { package: ./internal/authn, shard: 2/12 }
           - { package: ./internal/authn, shard: 3/12 }
@@ -281,7 +285,8 @@ jobs:
         env:
           PACKAGE: ${{ matrix.package }}
           SHARD: ${{ matrix.shard }}
-        run: go run ./scripts/mutate -shard "$SHARD" -json shard.json "$PACKAGE"
+          CONFIRM: ${{ matrix.confirm || 'true' }}
+        run: go run ./scripts/mutate -confirm="$CONFIRM" -shard "$SHARD" -json shard.json "$PACKAGE"
 
       - name: Upload the shard counts
         if: ${{ matrix.shard }}

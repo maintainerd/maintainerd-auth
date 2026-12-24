@@ -82,3 +82,36 @@ func TestRunPackageSelectedVerdictsEqualWholePackage(t *testing.T) {
 		}
 	}
 }
+
+// A mutant can be killed by a test that never runs its line, through shared
+// state: -select alone reports it LIVED, -confirm gives the whole-package verdict.
+func TestConfirmLivedUsesTheWholePackage(t *testing.T) {
+	src := "package mini\n\nvar Down bool\n\nfunc Mark(err error) {\n\tif err != nil {\n\t\tDown = true\n\t}\n}\n\nfunc Other() {}\n"
+	test := "package mini\n\nimport (\n\t\"testing\"\n)\n\nfunc TestMark(t *testing.T) {\n\tMark(nil)\n}\n\nfunc TestReadsTheFlag(t *testing.T) {\n\tOther()\n\tif Down {\n\t\tt.Fatal(\"Down was set\")\n\t}\n}\n"
+	miniModule(t, src, test)
+	oldSel, oldConfirm := selectTests, confirmLived
+	t.Cleanup(func() { selectTests, confirmLived = oldSel, oldConfirm })
+	selectTests = true
+	lived := func(confirm bool) int {
+		confirmLived = confirm
+		res, err := runPackage(".", "", 1, 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		n := 0
+		for _, r := range res {
+			if r.Verdict == vLived {
+				n++
+			}
+		}
+		return n
+	}
+	// err != nil -> err == nil makes Mark(nil) set Down; TestMark does not look, and TestReadsTheFlag,
+	// which sees it when it runs after TestMark in the whole package, never executes line 6.
+	if got := lived(false); got == 0 {
+		t.Fatal("the selected run killed the mutant: the test no longer shows what -confirm is for")
+	}
+	if got := lived(true); got != 0 {
+		t.Fatalf("with -confirm %d mutants still LIVED, want the whole-package verdict (killed)", got)
+	}
+}

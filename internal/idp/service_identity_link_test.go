@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -77,6 +78,8 @@ func TestCompleteIdentityLink_Rejections(t *testing.T) {
 		_, err := newSvc(store).CompleteIdentityLink(context.Background(), victim, "st-attacker", "code", "https://app/cb")
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "no longer valid")
+		var verr *apperror.ValidationError
+		assert.ErrorAs(t, err, &verr, "a stale state is a 400, never a 401 (AUN-030)")
 		assert.False(t, store.consumed[10], "a request that is not ours must not even be consumed")
 	})
 
@@ -84,6 +87,8 @@ func TestCompleteIdentityLink_Rejections(t *testing.T) {
 		_, err := newSvc(newFakeLinkStore()).CompleteIdentityLink(context.Background(), victim, "nope", "code", "https://app/cb")
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "no longer valid")
+		var verr *apperror.ValidationError
+		assert.ErrorAs(t, err, &verr, "a stale state is a 400, never a 401 (AUN-030)")
 	})
 
 	t.Run("an expired state is refused", func(t *testing.T) {
@@ -93,6 +98,8 @@ func TestCompleteIdentityLink_Rejections(t *testing.T) {
 		_, err := newSvc(store).CompleteIdentityLink(context.Background(), victim, "st-old", "code", "https://app/cb")
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "no longer valid")
+		var verr *apperror.ValidationError
+		assert.ErrorAs(t, err, &verr, "a stale state is a 400, never a 401 (AUN-030)")
 	})
 
 	// Replay: the same callback delivered twice must not perform two exchanges.
@@ -104,6 +111,8 @@ func TestCompleteIdentityLink_Rejections(t *testing.T) {
 		_, err := newSvc(store).CompleteIdentityLink(context.Background(), victim, "st-used", "code", "https://app/cb")
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "no longer valid")
+		var verr *apperror.ValidationError
+		assert.ErrorAs(t, err, &verr, "a stale state is a 400, never a 401 (AUN-030)")
 	})
 
 	t.Run("state and code are both required", func(t *testing.T) {

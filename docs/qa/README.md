@@ -197,45 +197,171 @@ Scope: create, edit, status, delete and roles, the listing, and the access rules
 
 ### Console › Setup (`C-SET`)
 
-[Inventory](inventory.md#c1) · specs go in `web/e2e/tests/console/setup/` · status: not written yet. Existing coverage: global-setup.ts runs setup through the API only, so the UI wizard needs its own empty-database project.
+[Inventory](inventory.md#c1) · specs in [`web/e2e/tests/console/setup/`](../../web/e2e/tests/console/setup/) · 47 cases: 45 ✅, 2 ❌ on 2 tickets (run 2026-12-23, [report](reports/2026-12-23-a/summary.md)).
+
+Scope: the wizard's two forms, the server's setup rules and refusals, and the sign-in shell pages. The shared stack is already set up by `global-setup.ts` when a spec starts, so the wizard pages are driven against a stubbed `GET /setup/status` and every write they send is checked on the wire or answered by a stub (C-SET-01…30); the server's own rules are checked with crafted requests, which a set-up instance still validates before it refuses them (C-SET-40…50); the pages around sign-in are in C-SET-60…72. Existing coverage: `global-setup.ts` (setup through the API), `session.spec.ts` and `state-tamper.spec.ts` (sign-in, sign-out, a tampered callback state). The first-run wizard end to end on an empty database could not be run in the shared stack (C-SET-92); done by hand it found UIX-259.
 
 | Case | Taxonomy | Steps | Expected | Spec | Status |
 |---|---|---|---|---|---|
-| C-SET-01 | A | Create, edit, change status and delete with valid values; every action of the inventory section | Saved; UI confirms; API matches; side effects hold | `tests/console/setup/` | ⬜ |
-| C-SET-02 | B | Submit each form with every required field empty | Field errors and summary; no request | `tests/console/setup/` | ⬜ |
-| C-SET-03 | C | Each format rule of each form | Field error per rule; no request | `tests/console/setup/` | ⬜ |
-| C-SET-04 | D | min-1, min, max, max+1, unicode, whitespace-only for every bounded field | Client and server agree; accepted values saved | `tests/console/setup/` | ⬜ |
-| C-SET-05 | E | Duplicate of each unique field (name, slug, URI, key) | 409 on the field; case and tenant scope as designed | `tests/console/setup/` | ⬜ |
-| C-SET-06 | F | Double click every submit and confirm button | Exactly one write | `tests/console/setup/` | ⬜ |
-| C-SET-07 | G | Stub a 500 on each write; trigger one real 4xx | Message shown; values kept; no success claimed | `tests/console/setup/` | ⬜ |
-| C-SET-08 | H | A role without the area's write permissions (`operator.role([...read])`) | Controls hidden; route refused; 403 from the browser | `tests/console/setup/` | ⬜ |
-| C-SET-09 | I | — | — | — | ➖ single tenant exists at setup |
-| C-SET-10 | J | Reload and Back on dirty forms and mid-dialog; reload with filters/tabs | Prompt when dirty; nothing written; state kept | `tests/console/setup/` | ⬜ |
-| C-SET-11 | K | Each flow keyboard-only; axe on every page state and dialog | Completes; focus kept; no violations | `tests/console/setup/` | ⬜ |
-| C-SET-12 | L | Raw-key scan on every page, dialog, toast and error state | No raw keys | `tests/console/setup/` | ⬜ |
-| C-SET-13 | A | First-run wizard on an empty database: tenant, then admin, through the UI with `SETUP_BOOTSTRAP_TOKEN` | Lands signed-in on the dashboard; setup endpoints then refuse | `tests/console/setup/` | ⬜ |
-| C-SET-14 | H | Setup routes after setup, and with a wrong bootstrap token | Refused; nothing created | `tests/console/setup/` | ⬜ |
+| C-SET-01 | A | Happy path | The token, name and display name are sent as entered (token in X-Setup-Token); the wizard moves on to the admin step | [wizard.spec.ts](../../web/e2e/tests/console/setup/wizard.spec.ts) | ✅ |
+| C-SET-02 | B | Required fields empty | One message per field, aria-invalid, no request | [wizard.spec.ts](../../web/e2e/tests/console/setup/wizard.spec.ts) | ✅ |
+| C-SET-03 | B, C | A whitespace-only setup token counts as empty; the tenant name pattern refuses capitals, underscores and spaces | As described | [wizard.spec.ts](../../web/e2e/tests/console/setup/wizard.spec.ts) | ✅ |
+| C-SET-04 | D | The tenant name's own limits | 1 character refused, 2 to 100 accepted by the form | [wizard.spec.ts](../../web/e2e/tests/console/setup/wizard.spec.ts) | ✅ |
+| C-SET-05 | D | The form refuses what the server refuses | A tenant name under 3 characters, with a leading or trailing hyphen, over 63 characters or reserved | [wizard.spec.ts](../../web/e2e/tests/console/setup/wizard.spec.ts) | ❌ [UIX-260](../planning/backlog/14-frontend/UIX-260-setup-form-rules-differ-from-the-servers.md) |
+| C-SET-06 | F | Double click on Create tenant | Exactly one POST | [wizard.spec.ts](../../web/e2e/tests/console/setup/wizard.spec.ts) | ✅ |
+| C-SET-07 | G, L | A 500 on create_tenant (stubbed) | Error toast, the fields keep their values, the button is usable again, no success toast | [wizard.spec.ts](../../web/e2e/tests/console/setup/wizard.spec.ts) | ✅ |
+| C-SET-08 | G, H | A real 4xx from the server | A wrong setup token is refused 401 and its message is shown; the form stays | [wizard.spec.ts](../../web/e2e/tests/console/setup/wizard.spec.ts) | ✅ |
+| C-SET-09 | A | A status that says the tenant exists sends the visitor on to the sign-in page; an instance with no setup token asks for none | As described | [wizard.spec.ts](../../web/e2e/tests/console/setup/wizard.spec.ts) | ✅ |
+| C-SET-10 | G, L | The status failing shows "Setup status unavailable" with Try again (never a blank page); Try again loads the form | As described | [wizard.spec.ts](../../web/e2e/tests/console/setup/wizard.spec.ts) | ✅ |
+| C-SET-11 | J | Reload on the half-filled form starts it over with nothing sent; the token typed on this step is not kept in the URL | As described | [wizard.spec.ts](../../web/e2e/tests/console/setup/wizard.spec.ts) | ✅ |
+| C-SET-12 | K | Keyboard only | Tab through the token, name and display name; Enter submits | [wizard.spec.ts](../../web/e2e/tests/console/setup/wizard.spec.ts) | ✅ |
+| C-SET-13 | K, L | Axe scan and raw-key check | The empty form and with every error shown | [wizard.spec.ts](../../web/e2e/tests/console/setup/wizard.spec.ts) | ✅ |
+| C-SET-20 | A | Happy path | Create_admin then complete are sent, in that order, and the wizard reloads to the sign-in page | [wizard.spec.ts](../../web/e2e/tests/console/setup/wizard.spec.ts) | ✅ |
+| C-SET-21 | A | The admin's username, as the console derives it, is one the server accepts | As described | [wizard.spec.ts](../../web/e2e/tests/console/setup/wizard.spec.ts) | ❌ [UIX-259](../planning/backlog/14-frontend/UIX-259-first-run-wizard-admin-step-always-fails.md) |
+| C-SET-22 | B | Required fields empty | One message per field, aria-invalid, no request | [wizard.spec.ts](../../web/e2e/tests/console/setup/wizard.spec.ts) | ✅ |
+| C-SET-23 | C | Formats | A malformed email, a password without upper/lower/digit/symbol, mismatched confirmation; no request | [wizard.spec.ts](../../web/e2e/tests/console/setup/wizard.spec.ts) | ✅ |
+| C-SET-24 | D | The form's own limits | Password 7 refused, 8 accepted (with the allowed symbols), 128 accepted, 129 refused; email 255 accepted, 256 refused | [wizard.spec.ts](../../web/e2e/tests/console/setup/wizard.spec.ts) | ✅ |
+| C-SET-25 | A | The token field is shown only when the instance asks for one; typed on the tenant step it is reused here | As described | [wizard.spec.ts](../../web/e2e/tests/console/setup/wizard.spec.ts) | ✅ |
+| C-SET-26 | F | Double click on Complete setup | Exactly one create_admin and one complete | [wizard.spec.ts](../../web/e2e/tests/console/setup/wizard.spec.ts) | ✅ |
+| C-SET-27 | G, L | A 500 on create_admin (stubbed) | Error toast, no complete sent, the values stay, the button is usable again | [wizard.spec.ts](../../web/e2e/tests/console/setup/wizard.spec.ts) | ✅ |
+| C-SET-28 | G | A real 4xx from the server | The admin step is refused ("Validation failed") and its message is shown; nothing is created | [wizard.spec.ts](../../web/e2e/tests/console/setup/wizard.spec.ts) | ✅ |
+| C-SET-29 | K, L | Keyboard only | Tab to Complete setup and Enter; the axe scan and the raw-key check of the empty and the error states | [wizard.spec.ts](../../web/e2e/tests/console/setup/wizard.spec.ts) | ✅ |
+| C-SET-30 | J | A status that says the admin exists, or that no tenant exists yet, sends the visitor away from the admin step | As described | [wizard.spec.ts](../../web/e2e/tests/console/setup/wizard.spec.ts) | ✅ |
+| C-SET-40 | H | A valid request to every setup write is refused 409 "setup is complete and locked" and creates nothing | As described | [server.spec.ts](../../web/e2e/tests/console/setup/server.spec.ts) | ✅ |
+| C-SET-41 | H | A missing or wrong setup token is refused 401 on every setup write, before any other check | As described | [server.spec.ts](../../web/e2e/tests/console/setup/server.spec.ts) | ✅ |
+| C-SET-42 | H | The status is public and tells a visitor only where setup stands; it never repeats the token | As described | [server.spec.ts](../../web/e2e/tests/console/setup/server.spec.ts) | ✅ |
+| C-SET-43 | H | The wizard's pages in the browser | A set-up instance sends the visitor to the sign-in page and shows no form | [server.spec.ts](../../web/e2e/tests/console/setup/server.spec.ts) | ✅ |
+| C-SET-44 | C, D | Create_tenant | Names under 3 or over 63 characters, capitals, underscores, hyphen edges, spaces, unicode and reserved names are refused 400 | [server.spec.ts](../../web/e2e/tests/console/setup/server.spec.ts) | ✅ |
+| C-SET-45 | D | Create_tenant | Display names of 1 and 101 characters and a description over 200 are refused 400 | [server.spec.ts](../../web/e2e/tests/console/setup/server.spec.ts) | ✅ |
+| C-SET-46 | D | Create_tenant | Values on the allowed side of every limit pass validation and meet the lock (409, not 400) | [server.spec.ts](../../web/e2e/tests/console/setup/server.spec.ts) | ✅ |
+| C-SET-47 | C, D | Create_admin | A username with "@", under 3 or over 50 characters, or with spaces, a malformed or over-long email, and weak or over-long passwords are refused 400 | [server.spec.ts](../../web/e2e/tests/console/setup/server.spec.ts) | ✅ |
+| C-SET-48 | D | Create_admin | Values on the allowed side of every limit pass validation and meet the lock (409, not 400) | [server.spec.ts](../../web/e2e/tests/console/setup/server.spec.ts) | ✅ |
+| C-SET-49 | B | Register-control-service | A missing name or display name is refused 400 | [server.spec.ts](../../web/e2e/tests/console/setup/server.spec.ts) | ✅ |
+| C-SET-50 | C | Setup writes are POST-only JSON | Other methods and a non-JSON body are refused, nothing changes | [server.spec.ts](../../web/e2e/tests/console/setup/server.spec.ts) | ✅ |
+| C-SET-60 | A, K, L | The sign-in page names the console and its one action; Sign in starts an authorization-code request with PKCE and a state | As described | [shell.spec.ts](../../web/e2e/tests/console/setup/shell.spec.ts) | ✅ |
+| C-SET-61 | A | "/" and "/login" are the same page and never redirect on their own | As described | [shell.spec.ts](../../web/e2e/tests/console/setup/shell.spec.ts) | ✅ |
+| C-SET-62 | G, L | The callback shows a short message for each authorization error; the server's description is plain text, never HTML | As described | [shell.spec.ts](../../web/e2e/tests/console/setup/shell.spec.ts) | ✅ |
+| C-SET-63 | G | A callback with a code but an unknown state, and one with nothing, say the link expired or sign-in did not complete; Try again restarts sign-in | As described | [shell.spec.ts](../../web/e2e/tests/console/setup/shell.spec.ts) | ✅ |
+| C-SET-64 | A, K, L | /logout with no sign-out failure recorded goes to the sign-in page; with one recorded it says so and offers Try again and Continue to sign in | As described | [shell.spec.ts](../../web/e2e/tests/console/setup/shell.spec.ts) | ✅ |
+| C-SET-65 | A, K, L | /no-access and /service-unavailable are static dead ends with an action | Sign in, and Try again | [shell.spec.ts](../../web/e2e/tests/console/setup/shell.spec.ts) | ✅ |
+| C-SET-66 | H | An address behind the sign-in with no session sends the visitor to the hosted sign-in, never to a blank page | As described | [shell.spec.ts](../../web/e2e/tests/console/setup/shell.spec.ts) | ✅ |
+| C-SET-67 | G, L | The bootstrap failing (GET /tenant answers 500, stubbed) shows "Service unavailable", not a blank page; Try again recovers | As described | [shell.spec.ts](../../web/e2e/tests/console/setup/shell.spec.ts) | ✅ |
+| C-SET-68 | K | Keyboard only | Tab reaches Sign in and Enter starts the sign-in | [shell.spec.ts](../../web/e2e/tests/console/setup/shell.spec.ts) | ✅ |
+| C-SET-70 | A, K, L | An unknown address shows "Page not found" inside the console shell; Back to dashboard returns | As described | [shell.spec.ts](../../web/e2e/tests/console/setup/shell.spec.ts) | ✅ |
+| C-SET-71 | A | /no-access for a signed-in user offers Back to your dashboard | As described | [shell.spec.ts](../../web/e2e/tests/console/setup/shell.spec.ts) | ✅ |
+| C-SET-72 | H | The wizard's pages for a signed-in admin do not show a form either | As described | [shell.spec.ts](../../web/e2e/tests/console/setup/shell.spec.ts) | ✅ |
+| C-SET-90 | E | — | — | — | ➖ the wizard creates the first tenant and admin, so nothing exists to duplicate (the server's lock is C-SET-40); tenant-name uniqueness is C-TEN-09 |
+| C-SET-91 | I | — | — | — | ➖ a single tenant exists at setup |
+| C-SET-92 | A, H | First-run wizard end to end on an empty database, through the UI with `SETUP_BOOTSTRAP_TOKEN` | Lands signed-in on the dashboard; the setup endpoints then refuse | — | ⬜ not run: `global-setup.ts` completes first-run before any spec, so the wizard is driven against a stubbed status (C-SET-01…30) and the server rules with crafted requests (C-SET-40…50); the end-to-end run needs a Playwright project with its own empty database. Run by hand on 2026-12-23 it found [UIX-259](../planning/backlog/14-frontend/UIX-259-first-run-wizard-admin-step-always-fails.md) |
 
 ### Console › Tenants (`C-TEN`)
 
-[Inventory](inventory.md#c2) · specs go in `web/e2e/tests/console/tenants/` · status: not written yet. Existing coverage: suspended-tenant.spec.ts (a suspended tenant cannot be signed in to).
+[Inventory](inventory.md#c2) · specs in [`web/e2e/tests/console/tenants/`](../../web/e2e/tests/console/tenants/) · 99 cases: 84 ✅, 15 ❌ on 12 tickets (run 2026-12-23, [report](reports/2026-12-23-a/summary.md)).
+
+Scope: create, edit, status changes and delete of a tenant; the Members tab (add, change role, invite, transfer ownership, remove); the listing and details pages; and the access rules around them. Existing coverage: `suspended-tenant.spec.ts` (a suspended tenant cannot be signed in to). Notes for readers of the cases: a tenant is always created pending and becomes active when its first owner is added (MTN-018); adding a pool user as a member gives the tenant its own copy of the account, so member rows are matched by email; the stack has no email provider, so a real invitation cannot be sent (C-TEN-84) and the invite dialog is exercised with the send stubbed; no user can sign in to a regular tenant on this stack (C-TEN-143).
 
 | Case | Taxonomy | Steps | Expected | Spec | Status |
 |---|---|---|---|---|---|
-| C-TEN-01 | A | Create, edit, change status and delete with valid values; every action of the inventory section | Saved; UI confirms; API matches; side effects hold | `tests/console/tenants/` | ⬜ |
-| C-TEN-02 | B | Submit each form with every required field empty | Field errors and summary; no request | `tests/console/tenants/` | ⬜ |
-| C-TEN-03 | C | Each format rule of each form | Field error per rule; no request | `tests/console/tenants/` | ⬜ |
-| C-TEN-04 | D | min-1, min, max, max+1, unicode, whitespace-only for every bounded field | Client and server agree; accepted values saved | `tests/console/tenants/` | ⬜ |
-| C-TEN-05 | E | Duplicate of each unique field (name, slug, URI, key) | 409 on the field; case and tenant scope as designed | `tests/console/tenants/` | ⬜ |
-| C-TEN-06 | F | Double click every submit and confirm button | Exactly one write | `tests/console/tenants/` | ⬜ |
-| C-TEN-07 | G | Stub a 500 on each write; trigger one real 4xx | Message shown; values kept; no success claimed | `tests/console/tenants/` | ⬜ |
-| C-TEN-08 | H | A role without the area's write permissions (`operator.role([...read])`) | Controls hidden; route refused; 403 from the browser | `tests/console/tenants/` | ⬜ |
-| C-TEN-09 | I | `otherTenant` resource ids on every route and write | 404; absent from lists | `tests/console/tenants/` | ⬜ |
-| C-TEN-10 | J | Reload and Back on dirty forms and mid-dialog; reload with filters/tabs | Prompt when dirty; nothing written; state kept | `tests/console/tenants/` | ⬜ |
-| C-TEN-11 | K | Each flow keyboard-only; axe on every page state and dialog | Completes; focus kept; no violations | `tests/console/tenants/` | ⬜ |
-| C-TEN-12 | L | Raw-key scan on every page, dialog, toast and error state | No raw keys | `tests/console/tenants/` | ⬜ |
-| C-TEN-13 | A | Members: add, change role, invite, transfer ownership | As inventory | `tests/console/tenants/` | ⬜ |
-| C-TEN-14 | H | A regular tenant's console has no Tenants area (root only) | Route refused | `tests/console/tenants/` | ⬜ |
+| C-TEN-01 | A | Happy path | Name, display name and description saved as entered; the new tenant is listed | [create.spec.ts](../../web/e2e/tests/console/tenants/create.spec.ts) | ✅ |
+| C-TEN-02 | A | The Status chosen on the create form is the status the tenant gets | As described | [create.spec.ts](../../web/e2e/tests/console/tenants/create.spec.ts) | ❌ [UIX-263](../planning/backlog/14-frontend/UIX-263-tenant-create-status-select-is-ignored.md) |
+| C-TEN-03 | B | Required fields empty | One error per field, summary, aria-invalid, no request | [create.spec.ts](../../web/e2e/tests/console/tenants/create.spec.ts) | ✅ |
+| C-TEN-04 | C | The name field only lets slug characters in, lowercased; the pattern and reserved rules refuse the rest | As described | [create.spec.ts](../../web/e2e/tests/console/tenants/create.spec.ts) | ✅ |
+| C-TEN-05 | D | Boundaries | Name 2/3/63/64, unicode and whitespace-only; display name 255/256; description 7/8/200/201 | [create.spec.ts](../../web/e2e/tests/console/tenants/create.spec.ts) | ✅ |
+| C-TEN-06 | D | Boundaries saved by the server | 3 and 63 character names, 255 character display name, 8 and 200 character descriptions | [create.spec.ts](../../web/e2e/tests/console/tenants/create.spec.ts) | ✅ |
+| C-TEN-07 | D | The server enforces the same limits as the form (crafted requests) | As described | [create.spec.ts](../../web/e2e/tests/console/tenants/create.spec.ts) | ✅ |
+| C-TEN-08 | D | A display name past the 255 column is refused by the server, not stored cut or answered 500 | As described | [create.spec.ts](../../web/e2e/tests/console/tenants/create.spec.ts) | ❌ [TEN-029](../planning/backlog/04-tenancy-clients-setup/TEN-029-tenant-display-name-over-255-answers-500.md) |
+| C-TEN-09 | E | Duplicate name | Refused on the field, one POST answers 409, nothing created | [create.spec.ts](../../web/e2e/tests/console/tenants/create.spec.ts) | ✅ |
+| C-TEN-10 | C, E | A reserved name typed past the form is refused by the server on the Name field | As described | [create.spec.ts](../../web/e2e/tests/console/tenants/create.spec.ts) | ✅ |
+| C-TEN-11 | E | A name released by a deleted tenant stays reserved for it | Refused on the Name field | [create.spec.ts](../../web/e2e/tests/console/tenants/create.spec.ts) | ✅ |
+| C-TEN-12 | F | Double click on Create Tenant | Exactly one POST, one tenant | [create.spec.ts](../../web/e2e/tests/console/tenants/create.spec.ts) | ✅ |
+| C-TEN-13 | G, L | POST answers 500 (stubbed) | Error toast, the form keeps its values and is usable again | [create.spec.ts](../../web/e2e/tests/console/tenants/create.spec.ts) | ✅ |
+| C-TEN-14 | J | Reload with a half-filled form prompts first; the reloaded form is empty and nothing was created | As described | [create.spec.ts](../../web/e2e/tests/console/tenants/create.spec.ts) | ✅ |
+| C-TEN-15 | J | Cancel with edits asks first | Keep editing keeps them, Discard changes leaves; a clean form leaves without asking | [create.spec.ts](../../web/e2e/tests/console/tenants/create.spec.ts) | ✅ |
+| C-TEN-16 | J | After a successful create, browser Back sends no POST and leaves one tenant | As described | [create.spec.ts](../../web/e2e/tests/console/tenants/create.spec.ts) | ✅ |
+| C-TEN-17 | K | Keyboard only | Tab through name, display name, description and status; Enter creates the tenant | [create.spec.ts](../../web/e2e/tests/console/tenants/create.spec.ts) | ✅ |
+| C-TEN-18 | K, L | Axe scan and raw-key check | The empty form, every error shown, the discard dialog | [create.spec.ts](../../web/e2e/tests/console/tenants/create.spec.ts) | ✅ |
+| C-TEN-19 | D | A 200 character description of multi-byte characters is saved | As described | [create.spec.ts](../../web/e2e/tests/console/tenants/create.spec.ts) | ❌ [IAM-040](../planning/backlog/05-iam-pdp-grpc-federation/IAM-040-server-length-limits-count-bytes-not-characters.md) |
+| C-TEN-20 | A | Happy path | Display name and description saved; the name and status are unchanged | [edit.spec.ts](../../web/e2e/tests/console/tenants/edit.spec.ts) | ✅ |
+| C-TEN-21 | A | Renaming moves the tenant | The toast names the new console URL and the API holds the new name | [edit.spec.ts](../../web/e2e/tests/console/tenants/edit.spec.ts) | ✅ |
+| C-TEN-22 | B | Edit with the required fields cleared | Errors, summary, no PUT | [edit.spec.ts](../../web/e2e/tests/console/tenants/edit.spec.ts) | ✅ |
+| C-TEN-23 | C, D | Edit | Name of 2 and 64 characters, a reserved name, a 256 character display name, a 201 character description | [edit.spec.ts](../../web/e2e/tests/console/tenants/edit.spec.ts) | ✅ |
+| C-TEN-24 | E | Renaming to another tenant's name | One PUT answers 409, the error is on the Name field, nothing renamed | [edit.spec.ts](../../web/e2e/tests/console/tenants/edit.spec.ts) | ✅ |
+| C-TEN-25 | F | Double click on Update Tenant | Exactly one PUT | [edit.spec.ts](../../web/e2e/tests/console/tenants/edit.spec.ts) | ✅ |
+| C-TEN-26 | G, L | PUT answers 500 (stubbed) | Error toast, the edit stays in the form, nothing saved | [edit.spec.ts](../../web/e2e/tests/console/tenants/edit.spec.ts) | ✅ |
+| C-TEN-27 | G, L | An unknown id and a malformed id show "Tenant not found", with no raw keys | As described | [edit.spec.ts](../../web/e2e/tests/console/tenants/edit.spec.ts) | ✅ |
+| C-TEN-28 | H | The system tenant | Name disabled, Update Tenant disabled, a warning says why; the API refuses to rename it | [edit.spec.ts](../../web/e2e/tests/console/tenants/edit.spec.ts) | ✅ |
+| C-TEN-29 | J | Back with an unsaved edit asks first; Keep editing keeps it; a saved form leaves without asking; reload shows the saved value | As described | [edit.spec.ts](../../web/e2e/tests/console/tenants/edit.spec.ts) | ✅ |
+| C-TEN-30 | J | Reload with an unsaved edit prompts first; nothing is written | As described | [edit.spec.ts](../../web/e2e/tests/console/tenants/edit.spec.ts) | ✅ |
+| C-TEN-31 | K | Keyboard only | Tab to the display name, replace it, Enter saves | [edit.spec.ts](../../web/e2e/tests/console/tenants/edit.spec.ts) | ✅ |
+| C-TEN-32 | K, L | Axe scan and raw-key check | The edit form, with errors, the discard dialog and the not-found state | [edit.spec.ts](../../web/e2e/tests/console/tenants/edit.spec.ts) | ✅ |
+| C-TEN-40 | A | The row menu offers only the transitions valid for the status (pending, active, inactive, suspended) | As described | [status.spec.ts](../../web/e2e/tests/console/tenants/status.spec.ts) | ✅ |
+| C-TEN-41 | A | Deactivate from the row | The dialog explains the effect; toast, the row says Inactive, the API agrees | [status.spec.ts](../../web/e2e/tests/console/tenants/status.spec.ts) | ✅ |
+| C-TEN-42 | A | Suspend from the details header (sign-in of a suspended tenant is covered by suspended-tenant.spec.ts); after a reload the badge says Suspended and Activate is offered | As described | [status.spec.ts](../../web/e2e/tests/console/tenants/status.spec.ts) | ✅ |
+| C-TEN-43 | A | Activate a pending tenant from the row | As described | [status.spec.ts](../../web/e2e/tests/console/tenants/status.spec.ts) | ✅ |
+| C-TEN-44 | F | Double click on the status confirm | Exactly one PUT | [status.spec.ts](../../web/e2e/tests/console/tenants/status.spec.ts) | ✅ |
+| C-TEN-45 | J | Cancel and Escape on the status confirm send nothing and leave the status | As described | [status.spec.ts](../../web/e2e/tests/console/tenants/status.spec.ts) | ✅ |
+| C-TEN-46 | G, L | PUT /status answers 500 (stubbed) | Error toast, no success claimed, the status stays | [status.spec.ts](../../web/e2e/tests/console/tenants/status.spec.ts) | ✅ |
+| C-TEN-47 | A | Delete from the row | The button waits for the exact name; toast, gone from the list and the API | [status.spec.ts](../../web/e2e/tests/console/tenants/status.spec.ts) | ✅ |
+| C-TEN-48 | A | Delete from the details header lands on /tenants | As described | [status.spec.ts](../../web/e2e/tests/console/tenants/status.spec.ts) | ✅ |
+| C-TEN-49 | F | Double click on Delete | Exactly one DELETE | [status.spec.ts](../../web/e2e/tests/console/tenants/status.spec.ts) | ✅ |
+| C-TEN-50 | J | Cancel with the name typed sends no DELETE; the tenant stays | As described | [status.spec.ts](../../web/e2e/tests/console/tenants/status.spec.ts) | ✅ |
+| C-TEN-51 | G | DELETE answers 500 (stubbed) | Error toast, the tenant stays listed | [status.spec.ts](../../web/e2e/tests/console/tenants/status.spec.ts) | ✅ |
+| C-TEN-52 | D | The server checks confirm_name | A wrong or missing name is refused (crafted requests), the tenant stays | [status.spec.ts](../../web/e2e/tests/console/tenants/status.spec.ts) | ✅ |
+| C-TEN-53 | C | The status endpoint refuses a value outside the four statuses (crafted request) | As described | [status.spec.ts](../../web/e2e/tests/console/tenants/status.spec.ts) | ✅ |
+| C-TEN-54 | H | The root (system) tenant has no status actions and no Delete, in the row or the header; the API refuses both | As described | [status.spec.ts](../../web/e2e/tests/console/tenants/status.spec.ts) | ✅ |
+| C-TEN-55 | K | Keyboard only | Row menu, Suspend Tenant, confirm with the keyboard | [status.spec.ts](../../web/e2e/tests/console/tenants/status.spec.ts) | ✅ |
+| C-TEN-56 | K | Keyboard only | Type the name, Tab to Delete, Enter | [status.spec.ts](../../web/e2e/tests/console/tenants/status.spec.ts) | ✅ |
+| C-TEN-57 | K, L | Axe scan and raw-key check | The row menu, the status dialog, the delete dialog and the toast | [status.spec.ts](../../web/e2e/tests/console/tenants/status.spec.ts) | ✅ |
+| C-TEN-58 | A | After a status change the details header shows the new status and offers the transitions of the new status | As described | [status.spec.ts](../../web/e2e/tests/console/tenants/status.spec.ts) | ❌ [UIX-265](../planning/backlog/14-frontend/UIX-265-tenant-details-header-keeps-old-status.md) |
+| C-TEN-60 | A | Add a member | Search, tick, Add Member; toast, listed with the Member badge, the API has the row | [members.spec.ts](../../web/e2e/tests/console/tenants/members.spec.ts) | ✅ |
+| C-TEN-61 | A | Adding the first member as Owner (root IT) makes a pending tenant active | As described | [members.spec.ts](../../web/e2e/tests/console/tenants/members.spec.ts) | ✅ |
+| C-TEN-62 | E | A user who is already a member is not offered again in Add Member | As described | [members.spec.ts](../../web/e2e/tests/console/tenants/members.spec.ts) | ❌ [UIX-268](../planning/backlog/14-frontend/UIX-268-add-member-keeps-offering-existing-members.md) |
+| C-TEN-63 | A | Add Member sends exactly one POST and adds one member | As described | [members.spec.ts](../../web/e2e/tests/console/tenants/members.spec.ts) | ✅ |
+| C-TEN-64 | G, L | POST members answers 500 (stubbed) | Error toast, the dialog stays with the user ticked, nothing added | [members.spec.ts](../../web/e2e/tests/console/tenants/members.spec.ts) | ✅ |
+| C-TEN-65 | J | Cancel and Escape on Add Member write nothing; reopening shows no leftover selection | As described | [members.spec.ts](../../web/e2e/tests/console/tenants/members.spec.ts) | ✅ |
+| C-TEN-66 | A | Change a member's role | Save role waits for a change; toast "Role updated", the badge and the API agree | [members.spec.ts](../../web/e2e/tests/console/tenants/members.spec.ts) | ✅ |
+| C-TEN-67 | G | PATCH role answers 500 (stubbed) | Error toast, no success, the role stays | [members.spec.ts](../../web/e2e/tests/console/tenants/members.spec.ts) | ✅ |
+| C-TEN-68 | C | The role endpoint refuses a role outside owner/admin/member, and a second owner (crafted requests) | As described | [members.spec.ts](../../web/e2e/tests/console/tenants/members.spec.ts) | ✅ |
+| C-TEN-69 | A, B | Invite a member (the send is stubbed, the stack has no email provider) | Send invitation waits for a valid email; toast names the address; one POST | [members.spec.ts](../../web/e2e/tests/console/tenants/members.spec.ts) | ✅ |
+| C-TEN-70 | D | Invite server rules | An email over 255 characters, a malformed email and an unknown role are refused (crafted requests) | [members.spec.ts](../../web/e2e/tests/console/tenants/members.spec.ts) | ✅ |
+| C-TEN-71 | G, L | POST invites answers 500 (stubbed) | Error toast, the dialog keeps the address, no success | [members.spec.ts](../../web/e2e/tests/console/tenants/members.spec.ts) | ✅ |
+| C-TEN-72 | A, B | Transfer ownership (root IT reassigning) | Transfer needs a new owner and a reason; roles swap, the API agrees | [members.spec.ts](../../web/e2e/tests/console/tenants/members.spec.ts) | ✅ |
+| C-TEN-73 | G | PATCH role answers 500 on a transfer (stubbed) | Error toast, the owner stays | [members.spec.ts](../../web/e2e/tests/console/tenants/members.spec.ts) | ✅ |
+| C-TEN-74 | B | With no other active member the transfer dialog says so and offers nothing to pick | As described | [members.spec.ts](../../web/e2e/tests/console/tenants/members.spec.ts) | ✅ |
+| C-TEN-75 | A | Remove a member | Type their username; toast, gone from the list and the API; the owner has no Remove | [members.spec.ts](../../web/e2e/tests/console/tenants/members.spec.ts) | ✅ |
+| C-TEN-76 | G, J | Cancel on Remove sends no DELETE; DELETE answering 500 (stubbed) shows an error and keeps the member | As described | [members.spec.ts](../../web/e2e/tests/console/tenants/members.spec.ts) | ✅ |
+| C-TEN-77 | A | A removed member's account in the tenant is deactivated | They are no longer listed as an active member | [members.spec.ts](../../web/e2e/tests/console/tenants/members.spec.ts) | ✅ |
+| C-TEN-78 | A, J | The members search filters by name, email and username; a miss shows "No members found"; the tab survives a reload | As described | [members.spec.ts](../../web/e2e/tests/console/tenants/members.spec.ts) | ✅ |
+| C-TEN-79 | I | A tenant's members cannot be reached through another tenant's URL (crafted requests answer 404) | As described | [members.spec.ts](../../web/e2e/tests/console/tenants/members.spec.ts) | ✅ |
+| C-TEN-80 | K | Keyboard only | Enter opens Add Member, Space ticks the user, Enter on Add Member | [members.spec.ts](../../web/e2e/tests/console/tenants/members.spec.ts) | ✅ |
+| C-TEN-81 | K, L | Axe scan and raw-key check | The members tab and the add, invite, role, transfer and remove dialogs | [members.spec.ts](../../web/e2e/tests/console/tenants/members.spec.ts) | ✅ |
+| C-TEN-82 | K | Closing a dialog by Escape returns focus to the control that opened it | As described | [members.spec.ts](../../web/e2e/tests/console/tenants/members.spec.ts) | ✅ |
+| C-TEN-83 | A | The Add Member search narrows the list of users to what was typed | As described | [members.spec.ts](../../web/e2e/tests/console/tenants/members.spec.ts) | ❌ [UIX-266](../planning/backlog/14-frontend/UIX-266-add-member-search-is-never-sent.md) |
+| C-TEN-84 | G | Inviting a member while no email delivery is configured is answered with a message the admin can act on, not a bare 500 | As described | [members.spec.ts](../../web/e2e/tests/console/tenants/members.spec.ts) | ❌ [TEN-030](../planning/backlog/04-tenancy-clients-setup/TEN-030-tenant-member-invite-answers-500-without-email-delivery.md) |
+| C-TEN-85 | F | Double click on Add Member in the dialog | Exactly one POST | [members.spec.ts](../../web/e2e/tests/console/tenants/members.spec.ts) | ❌ [UIX-267](../planning/backlog/14-frontend/UIX-267-tenant-member-dialogs-accept-a-second-click.md) |
+| C-TEN-86 | F | Double click on Save role | Exactly one PATCH | [members.spec.ts](../../web/e2e/tests/console/tenants/members.spec.ts) | ❌ [UIX-267](../planning/backlog/14-frontend/UIX-267-tenant-member-dialogs-accept-a-second-click.md) |
+| C-TEN-87 | F | Double click on Send invitation | Exactly one POST | [members.spec.ts](../../web/e2e/tests/console/tenants/members.spec.ts) | ❌ [UIX-267](../planning/backlog/14-frontend/UIX-267-tenant-member-dialogs-accept-a-second-click.md) |
+| C-TEN-88 | F | Double click on Transfer Ownership | Exactly one PATCH | [members.spec.ts](../../web/e2e/tests/console/tenants/members.spec.ts) | ❌ [UIX-267](../planning/backlog/14-frontend/UIX-267-tenant-member-dialogs-accept-a-second-click.md) |
+| C-TEN-89 | E | Adding a user who is already a member is refused by the API with 409; nothing is duplicated | As described | [members.spec.ts](../../web/e2e/tests/console/tenants/members.spec.ts) | ✅ |
+| C-TEN-90 | D | A display name or a description of nothing but spaces is refused on the field; no request | As described | [create.spec.ts](../../web/e2e/tests/console/tenants/create.spec.ts) | ❌ [UIX-261](../planning/backlog/14-frontend/UIX-261-tenant-form-accepts-whitespace-only-text.md) |
+| C-TEN-100 | A | Search finds a tenant by name; a miss shows the empty state with no raw keys | As described | [access.spec.ts](../../web/e2e/tests/console/tenants/access.spec.ts) | ✅ |
+| C-TEN-101 | A | Search finds a tenant by display name alone | As described | [access.spec.ts](../../web/e2e/tests/console/tenants/access.spec.ts) | ❌ [UIX-262](../planning/backlog/14-frontend/UIX-262-tenants-search-requires-the-term-in-name-and-display-name.md) |
+| C-TEN-102 | A, J | The status filter offers every status a tenant can have, narrows the list and survives a reload | As described | [access.spec.ts](../../web/e2e/tests/console/tenants/access.spec.ts) | ✅ |
+| C-TEN-103 | A | The status filter can select Pending, the status every new tenant starts in | As described | [access.spec.ts](../../web/e2e/tests/console/tenants/access.spec.ts) | ❌ [UIX-264](../planning/backlog/14-frontend/UIX-264-tenants-status-filter-has-no-pending.md) |
+| C-TEN-104 | J | A row opens the details page; browser Back returns to the same filtered list | As described | [access.spec.ts](../../web/e2e/tests/console/tenants/access.spec.ts) | ✅ |
+| C-TEN-105 | A | The details page shows the tenant, its console and login URLs and the Members tab | As described | [access.spec.ts](../../web/e2e/tests/console/tenants/access.spec.ts) | ✅ |
+| C-TEN-106 | K, L | Axe scan and raw-key check | The listing, the details page and the Members tab | [access.spec.ts](../../web/e2e/tests/console/tenants/access.spec.ts) | ✅ |
+| C-TEN-107 | K | Keyboard only | Tab reaches search, then New Tenant; Enter opens /tenants/create | [access.spec.ts](../../web/e2e/tests/console/tenants/access.spec.ts) | ✅ |
+| C-TEN-108 | J | Reload on the Members tab keeps the tab | As described | [access.spec.ts](../../web/e2e/tests/console/tenants/access.spec.ts) | ✅ |
+| C-TEN-120 | H | A tenant:read-only admin sees the list but not New Tenant; /tenants/create and /tenants/:id/edit are refused | As described | [access.spec.ts](../../web/e2e/tests/console/tenants/access.spec.ts) | ✅ |
+| C-TEN-121 | H | A tenant:read-only admin is not offered Edit, status, Delete, Add Member, Invite or a member menu | As described | [access.spec.ts](../../web/e2e/tests/console/tenants/access.spec.ts) | ❌ [UIX-269](../planning/backlog/14-frontend/UIX-269-tenant-and-settings-pages-offer-actions-the-role-cannot-perform.md) |
+| C-TEN-122 | H | Writes from a tenant:read-only session are refused by the server (403), nothing changes | As described | [access.spec.ts](../../web/e2e/tests/console/tenants/access.spec.ts) | ✅ |
+| C-TEN-123 | H | A user with no tenant permission cannot read tenants | The route is refused and the API answers 403 | [access.spec.ts](../../web/e2e/tests/console/tenants/access.spec.ts) | ✅ |
+| C-TEN-124 | H | A lesser admin cannot make themselves a tenant owner or grant themselves a role | As described | [access.spec.ts](../../web/e2e/tests/console/tenants/access.spec.ts) | ✅ |
+| C-TEN-140 | I | Another tenant's members and an unknown tenant answer 404 on every member route (crafted requests) | As described | [access.spec.ts](../../web/e2e/tests/console/tenants/access.spec.ts) | ✅ |
+| C-TEN-141 | I | A tenant's users are not in the root tenant's user list or search | As described | [access.spec.ts](../../web/e2e/tests/console/tenants/access.spec.ts) | ✅ |
+| C-TEN-142 | E, I | Tenant names are global | A second tenant cannot take another tenant's name, in any case | [access.spec.ts](../../web/e2e/tests/console/tenants/access.spec.ts) | ✅ |
+| C-TEN-143 | H, I | A regular tenant's console has no Tenants area (root only), and its admin cannot read or write another tenant's resources | Route refused; 403 or 404 from that browser | — | ⬜ not run: no user can sign in to a regular tenant on this stack. Root IT cannot give a tenant user a verified email or a role it does not hold itself, and email delivery is not configured, so the tenant's console cannot be reached with a session. Isolation is covered from the root side in C-TEN-79, C-TEN-140 to C-TEN-142 |
 
 ### Console › Clients (`C-CLI`)
 
@@ -1367,22 +1493,37 @@ Scope: the Sign-in Logs tab (auth events), its details, filters, date ranges (AP
 
 ### Console › Dashboard (`C-DSH`)
 
-[Inventory](inventory.md#c19) · specs go in `web/e2e/tests/console/dashboard/` · status: not written yet.
+[Inventory](inventory.md#c19) · specs in [`web/e2e/tests/console/dashboard/`](../../web/e2e/tests/console/dashboard/) · 20 cases: 18 ✅, 2 ❌ on 2 tickets (run 2026-12-23, [report](reports/2026-12-23-a/summary.md)).
+
+Scope: the read-only dashboard: four tiles, the MFA banner, the shortcuts and Recent Activity. The page has no form and sends no write, so B, C, D, E and F do not apply and its server-error cases (G) are read failures. Cases compare what the tiles print with the responses the page received (other specs create users and clients in parallel, so totals are never compared with a later read).
 
 | Case | Taxonomy | Steps | Expected | Spec | Status |
 |---|---|---|---|---|---|
-| C-DSH-01 | A | Create, edit, change status and delete with valid values; every action of the inventory section | Saved; UI confirms; API matches; side effects hold | `tests/console/dashboard/` | ⬜ |
-| C-DSH-02 | B | — | — | — | ➖ read-only area |
-| C-DSH-03 | C | — | — | — | ➖ read-only area |
-| C-DSH-04 | D | — | — | — | ➖ read-only area (search/filter length only, covered in A) |
-| C-DSH-05 | E | — | — | — | ➖ read-only area |
-| C-DSH-06 | F | — | — | — | ➖ no writes |
-| C-DSH-07 | G | Stub a 500 on each write; trigger one real 4xx | Message shown; values kept; no success claimed | `tests/console/dashboard/` | ⬜ |
-| C-DSH-08 | H | A role without the area's write permissions (`operator.role([...read])`) | Controls hidden; route refused; 403 from the browser | `tests/console/dashboard/` | ⬜ |
-| C-DSH-09 | I | `otherTenant` resource ids on every route and write | 404; absent from lists | `tests/console/dashboard/` | ⬜ |
-| C-DSH-10 | J | Reload and Back on dirty forms and mid-dialog; reload with filters/tabs | Prompt when dirty; nothing written; state kept | `tests/console/dashboard/` | ⬜ |
-| C-DSH-11 | K | Each flow keyboard-only; axe on every page state and dialog | Completes; focus kept; no violations | `tests/console/dashboard/` | ⬜ |
-| C-DSH-12 | L | Raw-key scan on every page, dialog, toast and error state | No raw keys | `tests/console/dashboard/` | ⬜ |
+| C-DSH-01 | A | The four tiles print what GET /dashboard/summary answered, and every section is there | As described | [dashboard.spec.ts](../../web/e2e/tests/console/dashboard/dashboard.spec.ts) | ✅ |
+| C-DSH-02 | A | The summary counts the seeded users and clients (the stack has at least the QA operators and the console clients) | As described | [dashboard.spec.ts](../../web/e2e/tests/console/dashboard/dashboard.spec.ts) | ✅ |
+| C-DSH-03 | A, L | Big numbers are grouped, and the lockout count reads right for 0, 1 and many (plural catalog copy) | As described | [dashboard.spec.ts](../../web/e2e/tests/console/dashboard/dashboard.spec.ts) | ✅ |
+| C-DSH-04 | A | Recent Activity lists the latest five events as the API returned them; View all opens /monitoring?tab=logs | As described | [dashboard.spec.ts](../../web/e2e/tests/console/dashboard/dashboard.spec.ts) | ✅ |
+| C-DSH-05 | A | An admin with two-factor enrolled sees the quiet confirmation, not the prompt | As described | [dashboard.spec.ts](../../web/e2e/tests/console/dashboard/dashboard.spec.ts) | ✅ |
+| C-DSH-06 | A | Every shortcut goes where it says; Back returns to the dashboard | As described | [dashboard.spec.ts](../../web/e2e/tests/console/dashboard/dashboard.spec.ts) | ✅ |
+| C-DSH-07 | A | View Documentation does something | It opens the documentation | [dashboard.spec.ts](../../web/e2e/tests/console/dashboard/dashboard.spec.ts) | ❌ [UIX-255](../planning/backlog/14-frontend/UIX-255-dashboard-view-documentation-button-does-nothing.md) |
+| C-DSH-08 | J | The page reloads without a prompt and keeps its state; the cards load again | As described | [dashboard.spec.ts](../../web/e2e/tests/console/dashboard/dashboard.spec.ts) | ✅ |
+| C-DSH-20 | G, L | GET /dashboard/summary answers 500 (stubbed) | The four tiles read Unavailable, nothing spins forever, the rest of the page works | [dashboard.spec.ts](../../web/e2e/tests/console/dashboard/dashboard.spec.ts) | ✅ |
+| C-DSH-21 | G, L | The lockout count failing leaves the tile and its plain detail; the events feed failing says so | As described | [dashboard.spec.ts](../../web/e2e/tests/console/dashboard/dashboard.spec.ts) | ✅ |
+| C-DSH-22 | G | The MFA status failing hides the banner instead of guessing; the page still loads | As described | [dashboard.spec.ts](../../web/e2e/tests/console/dashboard/dashboard.spec.ts) | ✅ |
+| C-DSH-23 | A, L | An empty feed shows its empty state | As described | [dashboard.spec.ts](../../web/e2e/tests/console/dashboard/dashboard.spec.ts) | ✅ |
+| C-DSH-30 | A, K, L | The prompt is shown; Set up MFA opens the identity app's account area in a new tab and leaves the console where it is | As described | [dashboard.spec.ts](../../web/e2e/tests/console/dashboard/dashboard.spec.ts) | ✅ |
+| C-DSH-40 | H | Without tenant:read the summary is refused (403 from the browser) and the tiles say Unavailable | As described | [dashboard.spec.ts](../../web/e2e/tests/console/dashboard/dashboard.spec.ts) | ✅ |
+| C-DSH-41 | H | Without auth_event:read the lockout count is never requested and no lockout detail is shown | As described | [dashboard.spec.ts](../../web/e2e/tests/console/dashboard/dashboard.spec.ts) | ✅ |
+| C-DSH-42 | H | A role without the dashboard's read permissions is not shown error states for cards it was never meant to see | As described | [dashboard.spec.ts](../../web/e2e/tests/console/dashboard/dashboard.spec.ts) | ❌ [UIX-258](../planning/backlog/14-frontend/UIX-258-dashboard-shows-error-states-to-a-role-that-cannot-read-the-cards.md) |
+| C-DSH-43 | H | The events feed is refused (403) to a role without auth_event:read | As described | [dashboard.spec.ts](../../web/e2e/tests/console/dashboard/dashboard.spec.ts) | ✅ |
+| C-DSH-50 | I | The summary has no tenant selector | Another tenant's dashboard is not addressable (404), and the page never asks for one | [dashboard.spec.ts](../../web/e2e/tests/console/dashboard/dashboard.spec.ts) | ✅ |
+| C-DSH-60 | K | Keyboard only | Tab reaches the shortcuts in order and Enter follows one | [dashboard.spec.ts](../../web/e2e/tests/console/dashboard/dashboard.spec.ts) | ✅ |
+| C-DSH-61 | K, L | Axe scan and raw-key check | The loaded dashboard | [dashboard.spec.ts](../../web/e2e/tests/console/dashboard/dashboard.spec.ts) | ✅ |
+| C-DSH-90 | B | — | — | — | ➖ read-only area: no form |
+| C-DSH-91 | C | — | — | — | ➖ read-only area: no form |
+| C-DSH-92 | D | — | — | — | ➖ read-only area: no field (the dashboard has no search or filter) |
+| C-DSH-93 | E | — | — | — | ➖ read-only area: nothing to duplicate |
+| C-DSH-94 | F | — | — | — | ➖ no writes: the page sends only reads |
 
 ### Console › Workload identity (`C-WLI`)
 
@@ -1503,22 +1644,59 @@ Scope: The email (SMTP) and SMS provider configure forms, the delivery tabs, and
 
 ### Console › Tenant settings (`C-TNS`)
 
-[Inventory](inventory.md#c22) · specs go in `web/e2e/tests/console/tenant-settings/` · status: not written yet.
+[Inventory](inventory.md#c22) · specs in [`web/e2e/tests/console/tenant-settings/`](../../web/e2e/tests/console/tenant-settings/) · 45 cases: 38 ✅, 7 ❌ on 6 tickets (run 2026-12-23, [report](reports/2026-12-23-a/summary.md)).
+
+Scope: the Rate Limits, Audit and Maintenance panels and the General tab (URLs and members of the current tenant). The panels edit the stack's root-tenant config, which every other spec shares: the cases run in one worker, save only values that cannot disturb another test (rate limiting and maintenance stay off, audit stays on; the Enabled switches are checked with the request stubbed) and put the snapshot back after each case. The QA admins are super-admins of the root tenant but not members of it, so the General tab's member list is refused by the server (UIX-257); the member flows themselves run on the same component in the Tenants area (C-TEN-60…88).
 
 | Case | Taxonomy | Steps | Expected | Spec | Status |
 |---|---|---|---|---|---|
-| C-TNS-01 | A | Create, edit, change status and delete with valid values; every action of the inventory section | Saved; UI confirms; API matches; side effects hold | `tests/console/tenant-settings/` | ⬜ |
-| C-TNS-02 | B | Submit each form with every required field empty | Field errors and summary; no request | `tests/console/tenant-settings/` | ⬜ |
-| C-TNS-03 | C | Each format rule of each form | Field error per rule; no request | `tests/console/tenant-settings/` | ⬜ |
-| C-TNS-04 | D | min-1, min, max, max+1, unicode, whitespace-only for every bounded field | Client and server agree; accepted values saved | `tests/console/tenant-settings/` | ⬜ |
-| C-TNS-05 | E | Duplicate of each unique field (name, slug, URI, key) | 409 on the field; case and tenant scope as designed | `tests/console/tenant-settings/` | ⬜ |
-| C-TNS-06 | F | Double click every submit and confirm button | Exactly one write | `tests/console/tenant-settings/` | ⬜ |
-| C-TNS-07 | G | Stub a 500 on each write; trigger one real 4xx | Message shown; values kept; no success claimed | `tests/console/tenant-settings/` | ⬜ |
-| C-TNS-08 | H | A role without the area's write permissions (`operator.role([...read])`) | Controls hidden; route refused; 403 from the browser | `tests/console/tenant-settings/` | ⬜ |
-| C-TNS-09 | I | `otherTenant` resource ids on every route and write | 404; absent from lists | `tests/console/tenant-settings/` | ⬜ |
-| C-TNS-10 | J | Reload and Back on dirty forms and mid-dialog; reload with filters/tabs | Prompt when dirty; nothing written; state kept | `tests/console/tenant-settings/` | ⬜ |
-| C-TNS-11 | K | Each flow keyboard-only; axe on every page state and dialog | Completes; focus kept; no violations | `tests/console/tenant-settings/` | ⬜ |
-| C-TNS-12 | L | Raw-key scan on every page, dialog, toast and error state | No raw keys | `tests/console/tenant-settings/` | ⬜ |
+| C-TNS-01 | A | Rate limits | Requests, window and per-IP saved; the API returns exactly what was entered | [panels.spec.ts](../../web/e2e/tests/console/tenant-settings/panels.spec.ts) | ✅ |
+| C-TNS-02 | A | Rate limits | The Enabled switch is sent as entered (the request is stubbed so rate limiting never turns on for the stack) | [panels.spec.ts](../../web/e2e/tests/console/tenant-settings/panels.spec.ts) | ✅ |
+| C-TNS-03 | A | Audit | Retention, log level and PII masking saved; the API returns exactly what was entered | [panels.spec.ts](../../web/e2e/tests/console/tenant-settings/panels.spec.ts) | ✅ |
+| C-TNS-04 | A, J | Maintenance | Message and schedule saved (maintenance stays off); the datetimes round-trip through a reload | [panels.spec.ts](../../web/e2e/tests/console/tenant-settings/panels.spec.ts) | ✅ |
+| C-TNS-05 | A | Maintenance | Clearing the schedule saves null for both | [panels.spec.ts](../../web/e2e/tests/console/tenant-settings/panels.spec.ts) | ✅ |
+| C-TNS-06 | A | Maintenance | The Enabled switch is sent as entered (stubbed, so the tenant is never put into maintenance) | [panels.spec.ts](../../web/e2e/tests/console/tenant-settings/panels.spec.ts) | ✅ |
+| C-TNS-10 | B | Maintenance | An empty message is refused with "Message is required"; no request | [panels.spec.ts](../../web/e2e/tests/console/tenant-settings/panels.spec.ts) | ✅ |
+| C-TNS-11 | C | Maintenance | A scheduled end that is not after the start is refused; no request | [panels.spec.ts](../../web/e2e/tests/console/tenant-settings/panels.spec.ts) | ✅ |
+| C-TNS-12 | C | Numbers below 1 are refused with "Must be at least 1" on all three number fields; no request | As described | [panels.spec.ts](../../web/e2e/tests/console/tenant-settings/panels.spec.ts) | ✅ |
+| C-TNS-13 | D | Boundaries the client and the server share | 1 and the maximum are saved, for every number | [panels.spec.ts](../../web/e2e/tests/console/tenant-settings/panels.spec.ts) | ✅ |
+| C-TNS-14 | D | A maintenance message over 500 characters is refused on the field; no request | As described | [panels.spec.ts](../../web/e2e/tests/console/tenant-settings/panels.spec.ts) | ✅ |
+| C-TNS-15 | D | The server enforces its own bounds (crafted requests) | 0 and one past the maximum, unknown keys, wrong types, empty bodies | [panels.spec.ts](../../web/e2e/tests/console/tenant-settings/panels.spec.ts) | ✅ |
+| C-TNS-16 | D | A number above the server's maximum is refused on the field before a request is sent | As described | [panels.spec.ts](../../web/e2e/tests/console/tenant-settings/panels.spec.ts) | ❌ [UIX-253](../planning/backlog/14-frontend/UIX-253-settings-forms-lack-the-server-bounds-and-the-whitespace-rule.md) |
+| C-TNS-17 | D | A whitespace-only maintenance message is refused on the field before a request is sent | As described | [panels.spec.ts](../../web/e2e/tests/console/tenant-settings/panels.spec.ts) | ❌ [UIX-253](../planning/backlog/14-frontend/UIX-253-settings-forms-lack-the-server-bounds-and-the-whitespace-rule.md) |
+| C-TNS-18 | D | Clearing a number field leaves it empty so a new number can be typed | As described | [panels.spec.ts](../../web/e2e/tests/console/tenant-settings/panels.spec.ts) | ❌ [UIX-270](../planning/backlog/14-frontend/UIX-270-settings-number-inputs-reset-an-empty-field-to-1.md) |
+| C-TNS-20 | F | Rate-limit | A double click on Save Changes sends exactly one PUT | [panels.spec.ts](../../web/e2e/tests/console/tenant-settings/panels.spec.ts) | ✅ |
+| C-TNS-21 | F | Audit | A double click on Save Changes sends exactly one PUT | [panels.spec.ts](../../web/e2e/tests/console/tenant-settings/panels.spec.ts) | ✅ |
+| C-TNS-22 | F | Maintenance | A double click on Save Changes sends exactly one PUT | [panels.spec.ts](../../web/e2e/tests/console/tenant-settings/panels.spec.ts) | ✅ |
+| C-TNS-23 | G, L | Rate-limit | PUT answers 500 (stubbed): error toast, no success, the values stay, Save Changes is usable again | [panels.spec.ts](../../web/e2e/tests/console/tenant-settings/panels.spec.ts) | ✅ |
+| C-TNS-24 | G, L | Audit | PUT answers 500 (stubbed): error toast, no success, the values stay, Save Changes is usable again | [panels.spec.ts](../../web/e2e/tests/console/tenant-settings/panels.spec.ts) | ✅ |
+| C-TNS-25 | G, L | Maintenance | PUT answers 500 (stubbed): error toast, no success, the values stay, Save Changes is usable again | [panels.spec.ts](../../web/e2e/tests/console/tenant-settings/panels.spec.ts) | ✅ |
+| C-TNS-26 | G | A real 4xx | The server refuses a value the form let through; the message is shown, the value stays, nothing is saved | [panels.spec.ts](../../web/e2e/tests/console/tenant-settings/panels.spec.ts) | ✅ |
+| C-TNS-27 | G, L | Rate-limit | When the config cannot be loaded the panel says so and offers no form (it never saves defaults) | [panels.spec.ts](../../web/e2e/tests/console/tenant-settings/panels.spec.ts) | ✅ |
+| C-TNS-28 | G, L | Audit | When the config cannot be loaded the panel says so and offers no form (it never saves defaults) | [panels.spec.ts](../../web/e2e/tests/console/tenant-settings/panels.spec.ts) | ✅ |
+| C-TNS-29 | G, L | Maintenance | When the config cannot be loaded the panel says so and offers no form (it never saves defaults) | [panels.spec.ts](../../web/e2e/tests/console/tenant-settings/panels.spec.ts) | ✅ |
+| C-TNS-30 | J | An unsaved edit asks before the page is reloaded | As described | [panels.spec.ts](../../web/e2e/tests/console/tenant-settings/panels.spec.ts) | ❌ [UIX-254](../planning/backlog/14-frontend/UIX-254-settings-panels-drop-unsaved-edits-without-a-prompt.md) |
+| C-TNS-31 | J | Nothing is written by a reload or by switching tabs with an unsaved edit | As described | [panels.spec.ts](../../web/e2e/tests/console/tenant-settings/panels.spec.ts) | ✅ |
+| C-TNS-32 | J | The open tab is in the URL | It survives a reload; the default tab leaves no ?tab=; an unknown tab falls back to the default | [panels.spec.ts](../../web/e2e/tests/console/tenant-settings/panels.spec.ts) | ✅ |
+| C-TNS-33 | J | One press of Back returns to the previous tab | As described | [panels.spec.ts](../../web/e2e/tests/console/tenant-settings/panels.spec.ts) | ❌ [UIX-256](../planning/backlog/14-frontend/UIX-256-settings-tab-change-adds-two-history-entries.md) |
+| C-TNS-40 | K | Keyboard only | Tab to the fields, type, toggle the switch with Space, Enter saves | [panels.spec.ts](../../web/e2e/tests/console/tenant-settings/panels.spec.ts) | ✅ |
+| C-TNS-41 | K | Keyboard only | The Log Level select opens with Enter, ArrowDown picks, focus stays on it; Save with the keyboard | [panels.spec.ts](../../web/e2e/tests/console/tenant-settings/panels.spec.ts) | ✅ |
+| C-TNS-42 | K | The tabs are reachable by keyboard | ArrowRight moves between them and shows the panel | [panels.spec.ts](../../web/e2e/tests/console/tenant-settings/panels.spec.ts) | ✅ |
+| C-TNS-43 | K, L | Axe scan and raw-key check | Every tab, with errors shown and in the load-failed state | [panels.spec.ts](../../web/e2e/tests/console/tenant-settings/panels.spec.ts) | ✅ |
+| C-TNS-50 | A | General is the default tab | The tenant's console and login URLs and the members card, beside the three panel tabs | [general.spec.ts](../../web/e2e/tests/console/tenant-settings/general.spec.ts) | ✅ |
+| C-TNS-51 | A | The members card lists the current tenant's members for an admin who holds tenant:read | As described | [general.spec.ts](../../web/e2e/tests/console/tenant-settings/general.spec.ts) | ❌ [UIX-257](../planning/backlog/14-frontend/UIX-257-settings-general-members-fail-for-an-admin-who-is-not-a-member.md) |
+| C-TNS-52 | G | A real 4xx on Add Member | The server refuses a non-member admin; the message is shown, the dialog and the ticked user stay, nothing is added | [general.spec.ts](../../web/e2e/tests/console/tenant-settings/general.spec.ts) | ✅ |
+| C-TNS-53 | A | Invite a member from the settings page (the send is stubbed | The stack has no email provider): payload and toast | [general.spec.ts](../../web/e2e/tests/console/tenant-settings/general.spec.ts) | ✅ |
+| C-TNS-54 | G | POST members answers 500 (stubbed) from the settings page | Error toast, the dialog stays, nothing added | [general.spec.ts](../../web/e2e/tests/console/tenant-settings/general.spec.ts) | ✅ |
+| C-TNS-55 | J | The General tab survives a reload (the default tab has no ?tab=) | As described | [general.spec.ts](../../web/e2e/tests/console/tenant-settings/general.spec.ts) | ✅ |
+| C-TNS-56 | K, L | Axe scan and raw-key check | The General tab and the add and invite dialogs | [general.spec.ts](../../web/e2e/tests/console/tenant-settings/general.spec.ts) | ✅ |
+| C-TNS-60 | H | A tenant:read-only admin sees only the General tab; the panel URLs fall back to it | As described | [general.spec.ts](../../web/e2e/tests/console/tenant-settings/general.spec.ts) | ✅ |
+| C-TNS-61 | H | A tenant-setting:read-only admin sees the three panels but no General tab | As described | [general.spec.ts](../../web/e2e/tests/console/tenant-settings/general.spec.ts) | ✅ |
+| C-TNS-62 | H | A user with neither tenant-setting:read nor tenant:read is refused the page; the API answers 403 | As described | [general.spec.ts](../../web/e2e/tests/console/tenant-settings/general.spec.ts) | ✅ |
+| C-TNS-63 | H | A read-only admin is not offered Save Changes (the panels are read-only for a role that cannot update) | As described | [general.spec.ts](../../web/e2e/tests/console/tenant-settings/general.spec.ts) | ❌ [UIX-269](../planning/backlog/14-frontend/UIX-269-tenant-and-settings-pages-offer-actions-the-role-cannot-perform.md) |
+| C-TNS-64 | H | Writes from a read-only session are refused by the server (403, step-up held), nothing changes | As described | [general.spec.ts](../../web/e2e/tests/console/tenant-settings/general.spec.ts) | ✅ |
+| C-TNS-90 | E | — | — | — | ➖ no unique field: each panel is one config per tenant |
+| C-TNS-91 | I | — | — | — | ➖ no id on any settings route: a config belongs to the caller's tenant; the members card is the Tenants area's component, isolated in C-TEN-79 and C-TEN-140 |
 
 ### Identity › Sign-in flows (`I-LGN`)
 

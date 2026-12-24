@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | Medium |
 | Confidence | Confirmed (reproduced by Playwright, cases C-TEN-121 and C-TNS-63) |
@@ -31,3 +31,6 @@ Gate each control with `useCan` (`tenant:update`, `tenant:delete`, `tenant-setti
 
 ## Tests to add
 - Console: a test per component with a read-only permission set. Remove the `knownBug('UIX-269', …)` lines from C-TEN-121 (`tenants/access.spec.ts`) and C-TNS-63 (`tenant-settings/general.spec.ts`).
+
+## Fix
+The row menu, the details header and the member controls follow `useCan`: Edit and status actions need `tenant:update`, Delete needs `tenant:delete`, `useMemberPermissions` also needs `tenant:update`, and the settings panels show no Save Changes (and disable their fields) without `tenant-setting:update`. The two new permissions are part of the test admin's permission set. Vitest: `TenantActions`, `TenantHeader`, `useTenantMembers` and `SettingsPanels` tests; the markers are removed from C-TEN-121 and C-TNS-63.

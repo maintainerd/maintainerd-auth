@@ -11,6 +11,7 @@ import { TransferOwnershipDialog } from "./TransferOwnershipDialog"
 import { useTenantMembers, useDeleteTenantMember, useMemberPermissions } from "@/hooks/useTenantMembers"
 import { InviteMemberDialog, UpdateMemberRoleDialog } from "./MemberRoleDialogs"
 import { useToast } from "@/hooks/useToast"
+import { errorKind } from "@/services/api/errors"
 import { useTenant } from '@/hooks/useTenant'
 import type { TenantMember } from "@/services/api/tenants/members"
 import { useTranslation } from "react-i18next"
@@ -67,6 +68,10 @@ export function MembersSettings({ tenantId: propTenantId, isSystemTenant }: Memb
   const deleteMemberMutation = useDeleteTenantMember(tenantId)
   const { showSuccess, showError } = useToast()
   const { t } = useTranslation()
+
+  // A caller who is not a member of the tenant they are administering is refused
+  // the list (403): say why, instead of "failed to load" (UIX-257).
+  const notAMember = !!error && errorKind(error) === "forbidden"
 
   // Create a simple table instance for pagination
   const columns = useMemo(() => [], [])
@@ -155,12 +160,12 @@ export function MembersSettings({ tenantId: propTenantId, isSystemTenant }: Memb
             {error && (
               <EmptyState
                 icon={AlertCircle}
-                title={t("tenants.members.settings.loadErrorTitle")}
-                description={t("tenants.members.settings.loadErrorDescription")}
+                title={notAMember ? t("tenants.members.settings.notMemberTitle") : t("tenants.members.settings.loadErrorTitle")}
+                description={notAMember ? t("tenants.members.settings.notMemberDescription") : t("tenants.members.settings.loadErrorDescription")}
               />
             )}
 
-            {filteredData && filteredData.length === 0 && (
+            {!error && !isLoading && filteredData && filteredData.length === 0 && (
               <EmptyState
                 icon={Users}
                 title={searchQuery ? t("tenants.members.settings.noResultsTitle") : t("tenants.members.settings.emptyTitle")}

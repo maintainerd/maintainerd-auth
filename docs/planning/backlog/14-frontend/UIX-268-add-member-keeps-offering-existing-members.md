@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | Low |
 | Confidence | Confirmed (reproduced by Playwright, case C-TEN-62) |
@@ -30,3 +30,6 @@ Hide existing members by something both rows share (email or username), or have 
 
 ## Tests to add
 - Console: `AddMemberDialog.test.tsx` with a member whose copy has another id. Remove the `knownBug('UIX-268', …)` line from C-TEN-62 in `web/e2e/tests/console/tenants/members.spec.ts`.
+
+## Fix
+`AddMemberDialog` hides a candidate whose email or username (case-insensitive) matches a member's, since a member row is the tenant's own copy with another user_id. Vitest: `AddMemberDialog.test.tsx`; the marker is removed from C-TEN-62.

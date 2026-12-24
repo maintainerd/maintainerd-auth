@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | Medium |
 | Confidence | Confirmed (reproduced by Playwright, case C-TEN-83) |
@@ -30,3 +30,6 @@ Build the query string like the sibling calls do (`buildQuery(params)`), and add
 
 ## Tests to add
 - Console: `services/api/users` test for the query string. Remove the `knownBug('UIX-266', …)` line from C-TEN-83 and the `narrowCandidates` helper in `web/e2e/tests/console/tenants/tenants.ts`.
+
+## Fix
+`fetchMembershipCandidates` builds its query string with `buildQuery`, so `search`, `page` and `limit` reach the request (the server side already worked). Vitest: `services/api/users/index.test.ts`; the marker is removed from C-TEN-83 and the `narrowCandidates` helper is replaced by typing in the dialog's search box.

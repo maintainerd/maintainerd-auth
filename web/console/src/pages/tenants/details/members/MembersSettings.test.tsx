@@ -172,3 +172,30 @@ describe("MembersSettings owner and member rules", () => {
     expect((await openMenus()).some((t) => /transfer ownership/i.test(t))).toBe(false)
   })
 })
+
+// UIX-257: a caller who is not a member is refused the list (403); the card says
+// why, and offers nothing the server would refuse.
+describe("MembersSettings when the list is refused (UIX-257)", () => {
+  it("explains that the caller is not a member, with no empty-list copy and no write controls", () => {
+    useTenantMembersMock.mockReturnValue({ data: undefined, isLoading: false, error: Object.assign(new Error("forbidden"), { status: 403 }) })
+    memberPermsMock.mockReturnValue(MEMBER_PERMS)
+
+    renderWithProviders(<MembersSettings tenantId="t-1" />)
+
+    expect(screen.getByText("You are not a member of this tenant")).toBeInTheDocument()
+    expect(screen.queryByText("No members yet")).not.toBeInTheDocument()
+    expect(screen.queryByText("Failed to load members")).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Invite" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Add Member" })).not.toBeInTheDocument()
+  })
+
+  it("keeps the generic message for any other failure", () => {
+    useTenantMembersMock.mockReturnValue({ data: undefined, isLoading: false, error: Object.assign(new Error("boom"), { status: 500 }) })
+    memberPermsMock.mockReturnValue(MEMBER_PERMS)
+
+    renderWithProviders(<MembersSettings tenantId="t-1" />)
+
+    expect(screen.getByText("Failed to load members")).toBeInTheDocument()
+    expect(screen.queryByText("You are not a member of this tenant")).not.toBeInTheDocument()
+  })
+})

@@ -165,7 +165,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [01-tok-cross-domain](01-tok-cross-domain/README.md) | 0 | 6 | 8 | 3 | 17 | 17/17 | 5 |
 | [02-oauth-oidc-flows](02-oauth-oidc-flows/README.md) | 2 | 7 | 15 | 10 | 34 | 33/34 | 6 |
 | [03-authn-mfa-sessions](03-authn-mfa-sessions/README.md) | 1 | 8 | 15 | 3 | 27 | 27/27 | 1 |
-| [04-tenancy-clients-setup](04-tenancy-clients-setup/README.md) | 0 | 5 | 14 | 11 | 30 | 26/30 | 0 |
+| [04-tenancy-clients-setup](04-tenancy-clients-setup/README.md) | 0 | 5 | 14 | 11 | 30 | 28/30 | 0 |
 | [05-iam-pdp-grpc-federation](05-iam-pdp-grpc-federation/README.md) | 1 | 12 | 20 | 11 | 44 | 36/44 | 0 |
 | [06-idp-users-privacy](06-idp-users-privacy/README.md) | 1 | 5 | 16 | 7 | 29 | 29/29 | 8 |
 | [07-platform-infra](07-platform-infra/README.md) | 0 | 5 | 24 | 20 | 49 | 47/49 | 2 |
@@ -176,7 +176,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 5 | 7 | 7/7 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 13 | 7 | 23 | 23/23 | 0 |
 | [14-frontend](14-frontend/README.md) | 0 | 9 | 69 | 56 | 134 | 82/134 | 0 |
-| **Total** | **16** | **91** | **246** | **153** | **506** | **396/506** | **27** |
+| **Total** | **16** | **91** | **246** | **153** | **506** | **398/506** | **27** |
 
 ### All tickets (most severe first)
 
@@ -469,7 +469,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [TEN-016](04-tenancy-clients-setup/TEN-016-ensureconsoleclient-can-capture-and-demote-the-seeded-console.md) | 04-tenancy-clients-setup | 🟡 Medium | Bug | `EnsureConsoleClient` trusts the caller's `name`: passing `auth-console` takes over auth's own management console client (adding redirect URIs and clearing `is_system`), and the in-flight change makes that unvalidated name the public `client_id` | Confirmed |
 | ✅ Done | [TEN-017](04-tenancy-clients-setup/TEN-017-controlled-mode-does-not-disable-auth-tenant-management.md) | 04-tenancy-clients-setup | 🟡 Medium | Spec compliance | In controlled mode, auth's own tenant management stays fully enabled (REST, gRPC user principals, console), so core and auth can hold diverging tenant records | Confirmed |
 | ✅ Done | [TEN-022](04-tenancy-clients-setup/TEN-022-origin-uri-and-login-uri-accepted-but-never-enforced.md) | 04-tenancy-clients-setup | 🟡 Medium | Tech debt | `origin_uri` ("Allowed Origins") and `login_uri` are accepted, stored and shown in the console, but nothing in the server ever reads them | Confirmed |
-| ⬜ Todo | [TEN-030](04-tenancy-clients-setup/TEN-030-tenant-member-invite-answers-500-without-email-delivery.md) | 04-tenancy-clients-setup | 🟡 Medium | Bug | Inviting a tenant member answers a bare 500 "Failed to invite member" when no email delivery is configured | Confirmed |
+| ✅ Done | [TEN-030](04-tenancy-clients-setup/TEN-030-tenant-member-invite-answers-500-without-email-delivery.md) | 04-tenancy-clients-setup | 🟡 Medium | Bug | Inviting a tenant member answers a bare 500 "Failed to invite member" when no email delivery is configured | Confirmed |
 | ✅ Done | [TOK-008](01-tok-cross-domain/TOK-008-access-and-id-jwts-indistinguishable-to-resource-servers.md) | 01-tok-cross-domain | 🟡 Medium | Security | JWT access tokens carry no `typ: at+jwt` and default `aud` equals the client_id, so a resource server cannot tell an ID token from an access token | Confirmed |
 | 🔁 Duplicate | [TOK-009](01-tok-cross-domain/TOK-009-first-party-decided-by-unverified-domain-etld1.md) | 01-tok-cross-domain | 🟡 Medium | Design change | "First-party" is decided by the eTLD+1 of an unverified, free-text client domain: owner apps on other domains are locked out of self-service, while any client creator can claim the platform's domain (→ TEN-014) | Confirmed |
 | 🔁 Duplicate | [TOK-010](01-tok-cross-domain/TOK-010-http-pdp-and-policy-bundle-unreachable-by-services.md) | 01-tok-cross-domain | 🟡 Medium | Bug | The HTTP PDP (POST /api/v1/authorize) and the policy-bundle endpoint are unreachable by any service principal (→ IAM-007) | Confirmed |
@@ -653,7 +653,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [TEN-026](04-tenancy-clients-setup/TEN-026-setup-redirect-check-uses-string-prefix-for-loopback.md) | 04-tenancy-clients-setup | ⚪ Low | Security | Setup's redirect URI check treats any string starting with `http://localhost` as loopback | Confirmed |
 | ⬜ Todo | [TEN-027](04-tenancy-clients-setup/TEN-027-client-name-rules-are-not-enforced-by-the-server.md) | 04-tenancy-clients-setup | ⚪ Low | Bug | The API accepts client names with capitals, spaces and symbols and treats "QA-X" and "qa-x" as two clients | Confirmed |
 | ⬜ Todo | [TEN-028](04-tenancy-clients-setup/TEN-028-client-display-name-accepts-only-spaces.md) | 04-tenancy-clients-setup | ⚪ Low | Bug | A client display name of eight spaces passes the console and the server: the client is saved with a blank name | Confirmed |
-| ⬜ Todo | [TEN-029](04-tenancy-clients-setup/TEN-029-tenant-display-name-over-255-answers-500.md) | 04-tenancy-clients-setup | ⚪ Low | Bug | A tenant display name over 255 characters is answered 500: the request has no length rule and the column is varchar(255) | Confirmed |
+| ✅ Done | [TEN-029](04-tenancy-clients-setup/TEN-029-tenant-display-name-over-255-answers-500.md) | 04-tenancy-clients-setup | ⚪ Low | Bug | A tenant display name over 255 characters is answered 500: the request has no length rule and the column is varchar(255) | Confirmed |
 | ✅ Done | [TOK-017](01-tok-cross-domain/TOK-017-cors-requires-separate-origin-registration-and-spans-control-plane.md) | 01-tok-cross-domain | ⚪ Low | Design change | CORS requires a separately registered cors_origin_uri (never derived from redirect URIs), and the same allow-list is applied to the control plane | Confirmed |
 | ✅ Done | [TOK-018](01-tok-cross-domain/TOK-018-401s-echo-internal-errors-and-omit-www-authenticate.md) | 01-tok-cross-domain | ⚪ Low | Best practice | 401 responses echo internal validation errors (including Redis/DB error text) and omit `WWW-Authenticate` | Confirmed |
 | ✅ Done | [TOK-019](01-tok-cross-domain/TOK-019-public-hostname-not-validated-issuer-string-inconsistent.md) | 01-tok-cross-domain | ⚪ Low | Spec compliance | APP_PUBLIC_HOSTNAME is neither validated nor normalized, and the issuer string differs between discovery, tokens, logout tokens and step-up tokens | Confirmed |

@@ -109,21 +109,15 @@ func TestDeleteInvalidatesHoldersOfRemovedPermissions(t *testing.T) {
 func TestDBAuthorizationTokenInvalidator_InvalidateAPIChange(t *testing.T) {
 	db, mock := newMockGormDB(t)
 	cacheInvalidator := &recordingInvalidator{}
-	invalidator := NewDBAuthorizationTokenInvalidator(db, cacheInvalidator, nil)
+	users := &fakeUserAccess{usersByRole: map[int64][]int64{7: {11}}, subs: []string{"sub-11"}}
+	invalidator := NewDBAuthorizationTokenInvalidator(db, users, cacheInvalidator, nil)
 
 	mock.ExpectQuery(`SELECT DISTINCT "role_permissions"."role_id" FROM "role_permissions" JOIN permissions ON permissions.permission_id = role_permissions.permission_id WHERE permissions.api_id IN \(\$1,\$2\)`).
 		WithArgs(int64(4), int64(5)).
 		WillReturnRows(sqlmock.NewRows([]string{"role_id"}).AddRow(int64(7)))
-	mock.ExpectQuery(`SELECT DISTINCT "user_id" FROM "user_roles" WHERE role_id IN \(\$1\)`).
-		WithArgs(int64(7)).
-		WillReturnRows(sqlmock.NewRows([]string{"user_id"}).AddRow(int64(11)))
-	mock.ExpectBegin()
-	mock.ExpectExec(`UPDATE "user_tokens"`).WillReturnResult(sqlmock.NewResult(0, 1))
-	mock.ExpectCommit()
-	mock.ExpectQuery(`SELECT DISTINCT "sub" FROM "user_identities"`).
-		WillReturnRows(sqlmock.NewRows([]string{"sub"}).AddRow("sub-11"))
 
 	require.NoError(t, invalidator.InvalidateAPIChange(context.Background(), 4, 5))
+	assert.Equal(t, [][]int64{{11}}, users.revoked)
 	assert.Equal(t, []string{"sub-11"}, cacheInvalidator.subs)
 	assert.NoError(t, mock.ExpectationsWereMet())
 	require.NoError(t, invalidator.InvalidateAPIChange(context.Background()))

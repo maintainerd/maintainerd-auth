@@ -261,7 +261,7 @@ func TestServiceAuthorization_PolicySetCache(t *testing.T) {
 	// Every IAM invalidation path ends in one of these two bumps.
 	invalidations := map[string]func(*cache.Cache){
 		"policy, role-policy or service-policy change": func(c *cache.Cache) {
-			NewDBAuthorizationTokenInvalidator(nil, c, c).InvalidatePolicySets(context.Background())
+			NewDBAuthorizationTokenInvalidator(nil, nil, c, c).InvalidatePolicySets(context.Background())
 		},
 		"role assignment or membership change (user context)": func(c *cache.Cache) { c.InvalidateUserAll(context.Background(), "sub") },
 		"tenant-wide change": func(c *cache.Cache) { c.InvalidateTenant(context.Background(), 7) },
@@ -475,7 +475,7 @@ func TestServiceAuthorization_UserRoleGrants(t *testing.T) {
 		q := AuthzRequest{Principal: user.String(), PrincipalType: PrincipalTypeUser, Action: "storage:object:read", Resource: "mrn:storage:acme::bucket/photos", TenantID: 7}
 		require.True(t, svc.Authorize(context.Background(), q).Allowed)
 		roles.grants = nil
-		NewDBAuthorizationTokenInvalidator(nil, c, c).InvalidatePolicySets(context.Background())
+		NewDBAuthorizationTokenInvalidator(nil, nil, c, c).InvalidatePolicySets(context.Background())
 		assert.False(t, svc.Authorize(context.Background(), q).Allowed)
 	})
 }

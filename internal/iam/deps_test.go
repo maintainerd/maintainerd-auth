@@ -13,9 +13,6 @@ func TestDepsTableNames(t *testing.T) {
 		want string
 	}{
 		{name: "tenant", got: Tenant{}.TableName(), want: "tenants"},
-		{name: "user identity", got: UserIdentity{}.TableName(), want: "user_identities"},
-		{name: "user role", got: UserRole{}.TableName(), want: "user_roles"},
-		{name: "user token", got: UserToken{}.TableName(), want: "user_tokens"},
 	}
 
 	for _, tc := range tests {

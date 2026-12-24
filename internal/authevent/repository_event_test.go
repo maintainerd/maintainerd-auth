@@ -382,3 +382,22 @@ func TestAuthEventRepository_CountByEventTypeSince(t *testing.T) {
 		require.Error(t, err)
 	})
 }
+
+// UIX-275: one `search` term is an OR group over event type (prefix) and address
+// (prefix), with the LIKE wildcards escaped, ANDed with the tenant scope.
+func TestAuthEventRepository_FindPaginated_Search(t *testing.T) {
+	db, mock := newAuthEventMockGormDB(t)
+	tenantID := int64(1)
+	term := "10.0_"
+	like := "10.0\\_%"
+	mock.ExpectQuery(`SELECT count\(\*\) FROM "auth_events" WHERE \(\(event_type ILIKE \$1 ESCAPE '\\' OR host\(ip_address\) ILIKE \$2 ESCAPE '\\'\)\) AND tenant_id = \$3`).
+		WithArgs(like, like, tenantID).
+		WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(0))
+	mock.ExpectQuery(`SELECT \* FROM "auth_events" WHERE \(\(event_type ILIKE \$1 ESCAPE '\\' OR host\(ip_address\) ILIKE \$2 ESCAPE '\\'\)\) AND tenant_id = \$3 ORDER BY created_at DESC, auth_event_id DESC LIMIT \$4`).
+		WithArgs(like, like, tenantID, 10).
+		WillReturnRows(authEventRows())
+
+	_, err := NewAuthEventRepository(db).FindPaginated(context.Background(), AuthEventRepositoryGetFilter{TenantID: &tenantID, Search: &term, Page: 1, Limit: 10})
+	require.NoError(t, err)
+	assert.NoError(t, mock.ExpectationsWereMet())
+}

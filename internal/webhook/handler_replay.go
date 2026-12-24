@@ -68,6 +68,9 @@ func NewReplayHandler(service ReplayService) *ReplayHandler {
 type replayRequestDTO struct {
 	EventID           string `json:"event_id"`
 	WebhookEndpointID string `json:"webhook_endpoint_id,omitempty"`
+	// AllEndpoints must be true to replay to every active endpoint of the tenant;
+	// a body with neither it nor an endpoint id is refused (UIX-292).
+	AllEndpoints bool `json:"all_endpoints,omitempty"`
 }
 
 // ReplayDelivery replays a specific delivery or re-triggers all deliveries for an event.
@@ -102,6 +105,17 @@ func (h *ReplayHandler) ReplayDelivery(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// A replay is scoped to one endpoint unless the caller explicitly asks for all:
+	// a missing id must not silently re-deliver the event to every integration.
+	if req.WebhookEndpointID == "" && !req.AllEndpoints {
+		resp.Error(w, http.StatusBadRequest, "webhook_endpoint_id is required (or set all_endpoints to replay to every active endpoint)")
+		return
+	}
+	if req.WebhookEndpointID != "" && req.AllEndpoints {
+		resp.Error(w, http.StatusBadRequest, "webhook_endpoint_id and all_endpoints are mutually exclusive")
+		return
+	}
+
 	var endpointUUID uuid.UUID
 	if req.WebhookEndpointID != "" {
 		endpointUUID, err = uuid.Parse(req.WebhookEndpointID)
@@ -129,6 +143,10 @@ func (h *ReplayHandler) ReplayDelivery(w http.ResponseWriter, r *http.Request) {
 	err = h.service.ReplayToEndpoint(r.Context(), tenant.TenantID, endpointUUID, eventID)
 	if errors.Is(err, errEndpointNotFound) {
 		resp.Error(w, http.StatusNotFound, "Webhook endpoint not found")
+		return
+	}
+	if errors.Is(err, errEventNotFound) {
+		resp.Error(w, http.StatusNotFound, "Event not found")
 		return
 	}
 	if err != nil {

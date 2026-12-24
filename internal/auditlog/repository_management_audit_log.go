@@ -18,6 +18,9 @@ type ManagementAuditLogRepository interface {
 	// years does not pay a full count on every page (DAT-027).
 	FindPaginated(ctx context.Context, tenantID int64, filter ManagementAuditLogFilter) (logs []ManagementAuditLog, total int64, estimate bool, err error)
 	FindByUUIDAndTenantID(ctx context.Context, auditLogUUID uuid.UUID, tenantID int64) (*ManagementAuditLog, error)
+	// ListResourceTypes returns the distinct resource types the tenant's log
+	// holds, sorted, so a filter can offer every value the list can show.
+	ListResourceTypes(ctx context.Context, tenantID int64) ([]string, error)
 }
 
 type managementAuditLogRepository struct {
@@ -85,6 +88,8 @@ func (r *managementAuditLogRepository) FindPaginated(ctx context.Context, tenant
 	if filter.ActorUserID != nil {
 		query = query.Where("management_audit_log.actor_user_id = ?", *filter.ActorUserID)
 	}
+	// One term, matched against the action OR the resource type (UIX-275).
+	query = database.ApplySearch(query, filter.Search, "management_audit_log.action", "management_audit_log.resource_type")
 
 	total, estimate, err := database.CountCapped(ctx, query.Model(&ManagementAuditLog{}))
 	if err != nil {
@@ -109,6 +114,21 @@ func (r *managementAuditLogRepository) FindPaginated(ctx context.Context, tenant
 	}
 
 	return logs, total, estimate, nil
+}
+
+func (r *managementAuditLogRepository) ListResourceTypes(ctx context.Context, tenantID int64) ([]string, error) {
+	var types []string
+	err := r.DB().WithContext(ctx).
+		Model(&ManagementAuditLog{}).
+		Scopes(database.TenantScopeOn("management_audit_log", tenantID)).
+		Where("management_audit_log.resource_type <> ''").
+		Distinct().
+		Order("management_audit_log.resource_type ASC").
+		Pluck("management_audit_log.resource_type", &types).Error
+	if err != nil {
+		return nil, err
+	}
+	return types, nil
 }
 
 func (r *managementAuditLogRepository) FindByUUIDAndTenantID(ctx context.Context, auditLogUUID uuid.UUID, tenantID int64) (*ManagementAuditLog, error) {

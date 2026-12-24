@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -22,6 +23,8 @@ type mockManagementAuditLogRepo struct {
 	createFn                func(record *ManagementAuditLog) error
 	findPaginatedFn         func(tenantID int64, filter ManagementAuditLogFilter) ([]ManagementAuditLog, int64, error)
 	findByUUIDAndTenantIDFn func(auditLogUUID uuid.UUID, tenantID int64) (*ManagementAuditLog, error)
+	resourceTypesFn         func(tenantID int64) ([]string, error)
+	lastFilter              ManagementAuditLogFilter
 	// estimate is what FindPaginated reports for the total (DAT-027).
 	estimate bool
 }
@@ -34,6 +37,7 @@ func (m *mockManagementAuditLogRepo) Create(_ context.Context, record *Managemen
 }
 
 func (m *mockManagementAuditLogRepo) FindPaginated(_ context.Context, tenantID int64, filter ManagementAuditLogFilter) ([]ManagementAuditLog, int64, bool, error) {
+	m.lastFilter = filter
 	if m.findPaginatedFn != nil {
 		logs, total, err := m.findPaginatedFn(tenantID, filter)
 		return logs, total, m.estimate, err
@@ -44,6 +48,13 @@ func (m *mockManagementAuditLogRepo) FindPaginated(_ context.Context, tenantID i
 func (m *mockManagementAuditLogRepo) FindByUUIDAndTenantID(_ context.Context, auditLogUUID uuid.UUID, tenantID int64) (*ManagementAuditLog, error) {
 	if m.findByUUIDAndTenantIDFn != nil {
 		return m.findByUUIDAndTenantIDFn(auditLogUUID, tenantID)
+	}
+	return nil, nil
+}
+
+func (m *mockManagementAuditLogRepo) ListResourceTypes(_ context.Context, tenantID int64) ([]string, error) {
+	if m.resourceTypesFn != nil {
+		return m.resourceTypesFn(tenantID)
 	}
 	return nil, nil
 }
@@ -207,5 +218,59 @@ func TestManagementAuditLogHandler_List_TotalIsEstimate(t *testing.T) {
 		assert.Equal(t, float64(10000), data["total"])
 		assert.Equal(t, true, data["total_is_estimate"])
 		assert.Equal(t, float64(500), data["total_pages"])
+	})
+}
+
+// UIX-275: one `search` term reaches the repository filter; an over-long one is refused.
+func TestManagementAuditLogHandler_List_Search(t *testing.T) {
+	t.Run("passes the term to the filter", func(t *testing.T) {
+		repo := &mockManagementAuditLogRepo{}
+		rec := httptest.NewRecorder()
+		NewManagementAuditLogHandler(NewManagementAuditLogReader(repo)).List(rec, managementAuditLogRequest(http.MethodGet, "/management-audit-log?search=role"))
+		require.Equal(t, http.StatusOK, rec.Code)
+		require.NotNil(t, repo.lastFilter.Search)
+		assert.Equal(t, "role", *repo.lastFilter.Search)
+	})
+	t.Run("rejects a term over 100 characters", func(t *testing.T) {
+		repo := &mockManagementAuditLogRepo{}
+		rec := httptest.NewRecorder()
+		long := strings.Repeat("a", 101)
+		NewManagementAuditLogHandler(NewManagementAuditLogReader(repo)).List(rec, managementAuditLogRequest(http.MethodGet, "/management-audit-log?search="+long))
+		assert.Equal(t, http.StatusBadRequest, rec.Code)
+	})
+}
+
+// UIX-274: the Resource filter is sourced from the resource types the log holds.
+func TestManagementAuditLogHandler_ResourceTypes(t *testing.T) {
+	t.Run("returns the distinct types", func(t *testing.T) {
+		repo := &mockManagementAuditLogRepo{resourceTypesFn: func(tenantID int64) ([]string, error) {
+			require.Equal(t, int64(42), tenantID)
+			return []string{"profile", "route"}, nil
+		}}
+		rec := httptest.NewRecorder()
+		NewManagementAuditLogHandler(NewManagementAuditLogReader(repo)).ResourceTypes(rec, managementAuditLogRequest(http.MethodGet, "/management-audit-log/resource-types"))
+		require.Equal(t, http.StatusOK, rec.Code)
+		var body struct {
+			Data []string `json:"data"`
+		}
+		require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
+		assert.Equal(t, []string{"profile", "route"}, body.Data)
+	})
+	t.Run("an empty log is an empty array", func(t *testing.T) {
+		rec := httptest.NewRecorder()
+		NewManagementAuditLogHandler(NewManagementAuditLogReader(&mockManagementAuditLogRepo{})).ResourceTypes(rec, managementAuditLogRequest(http.MethodGet, "/management-audit-log/resource-types"))
+		require.Equal(t, http.StatusOK, rec.Code)
+		assert.Contains(t, rec.Body.String(), `"data":[]`)
+	})
+	t.Run("a repository error is a 500", func(t *testing.T) {
+		repo := &mockManagementAuditLogRepo{resourceTypesFn: func(int64) ([]string, error) { return nil, errors.New("boom") }}
+		rec := httptest.NewRecorder()
+		NewManagementAuditLogHandler(NewManagementAuditLogReader(repo)).ResourceTypes(rec, managementAuditLogRequest(http.MethodGet, "/management-audit-log/resource-types"))
+		assert.Equal(t, http.StatusInternalServerError, rec.Code)
+	})
+	t.Run("no tenant in context is refused", func(t *testing.T) {
+		rec := httptest.NewRecorder()
+		NewManagementAuditLogHandler(NewManagementAuditLogReader(&mockManagementAuditLogRepo{})).ResourceTypes(rec, httptest.NewRequest(http.MethodGet, "/management-audit-log/resource-types", nil))
+		assert.GreaterOrEqual(t, rec.Code, 400)
 	})
 }

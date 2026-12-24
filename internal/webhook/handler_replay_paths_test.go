@@ -129,7 +129,7 @@ func TestReplayHandler_ReplayDelivery_Paths(t *testing.T) {
 		assert.True(t, rec.calls[0].isReplay)
 	})
 
-	all := `{"event_id":"` + eventID.String() + `"}`
+	all := `{"event_id":"` + eventID.String() + `","all_endpoints":true}`
 
 	t.Run("listing tenant endpoints fails returns 500", func(t *testing.T) {
 		rec := &replayRecorder{}

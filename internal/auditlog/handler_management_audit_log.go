@@ -4,9 +4,11 @@ import (
 	"net/http"
 	"strconv"
 	"time"
+	"unicode/utf8"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	resp "github.com/maintainerd/maintainerd-auth/internal/platform/response"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
 )
@@ -25,7 +27,8 @@ func NewManagementAuditLogHandler(service ManagementAuditLogReader) *ManagementA
 //
 // GET /management-audit-log
 //
-// Query params: resource_type, action, actor_user_id, page, limit (max 100).
+// Query params: search (action or resource type, max 100 characters),
+// resource_type, action, outcome, actor_user_id, page, limit (max 100).
 func (h *ManagementAuditLogHandler) List(w http.ResponseWriter, r *http.Request) {
 	tenant := tenancy.FromContext(r.Context())
 	if tenant == nil {
@@ -47,6 +50,13 @@ func (h *ManagementAuditLogHandler) List(w http.ResponseWriter, r *http.Request)
 	}
 	if v := r.URL.Query().Get("outcome"); v != "" {
 		filter.Outcome = v
+	}
+	if v := r.URL.Query().Get("search"); v != "" {
+		if utf8.RuneCountInString(v) > database.MaxSearchLength {
+			resp.Error(w, http.StatusBadRequest, "Search must be at most 100 characters")
+			return
+		}
+		filter.Search = &v
 	}
 	if v := r.URL.Query().Get("sort_by"); v != "" {
 		filter.SortBy = v
@@ -95,6 +105,29 @@ func (h *ManagementAuditLogHandler) List(w http.ResponseWriter, r *http.Request)
 		TotalPages:      totalPages(total, filter.Limit),
 		TotalIsEstimate: estimate,
 	}, "Management audit log retrieved successfully")
+}
+
+// ResourceTypes lists the distinct resource types in the tenant's log, so the
+// console's Resource filter offers every value the list can hold.
+//
+// GET /management-audit-log/resource-types
+func (h *ManagementAuditLogHandler) ResourceTypes(w http.ResponseWriter, r *http.Request) {
+	tenant := tenancy.FromContext(r.Context())
+	if tenant == nil {
+		resp.TenantNotInContext(w)
+		return
+	}
+
+	types, err := h.service.ResourceTypes(r.Context(), tenant.TenantID)
+	if err != nil {
+		resp.HandleServiceError(w, r, "Failed to retrieve audit log resource types", err)
+		return
+	}
+	if types == nil {
+		types = []string{}
+	}
+
+	resp.Success(w, types, "Audit log resource types retrieved successfully")
 }
 
 // Get retrieves one management audit log entry by UUID.

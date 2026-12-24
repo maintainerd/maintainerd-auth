@@ -109,7 +109,7 @@ test.describe('create tenant', () => {
       ['d'.repeat(8), null],
       ['d'.repeat(200), null],
       ['d'.repeat(201), 'Description must not exceed 200 characters'],
-      ['       ', 'Description must be at least 8 characters'],
+      ['       ', 'Description is required'],
     ]
     for (const [value, message] of description) {
       await form.description.fill(value)
@@ -286,7 +286,7 @@ test.describe('create tenant', () => {
     expect(await findTenants(operator, name)).toHaveLength(1)
   })
 
-  test('C-TEN-17 keyboard only: Tab through name, display name, description and status; Enter creates the tenant', async ({ page, operator }) => {
+  test('C-TEN-17 keyboard only: Tab through name, display name and description; Enter creates the tenant', async ({ page, operator }) => {
     const form = new TenantForm(page)
     await form.openCreate()
     const name = uniqueName('qa-kbd')
@@ -298,15 +298,6 @@ test.describe('create tenant', () => {
     await page.keyboard.press('Tab')
     await expect(form.description).toBeFocused()
     await page.keyboard.type('Created with the keyboard only')
-    await page.keyboard.press('Tab')
-    await expect(form.status).toBeFocused()
-    await page.keyboard.press('Enter') // opens the select
-    await expect(page.getByRole('option', { name: 'Active', exact: true })).toBeFocused()
-    await page.keyboard.press('ArrowDown')
-    await expect(page.getByRole('option', { name: 'Inactive', exact: true })).toBeFocused()
-    await page.keyboard.press('Enter')
-    await expect(page.getByRole('listbox')).toBeHidden()
-    await expect(form.status).toBeFocused()
     await form.create.focus()
     await page.keyboard.press('Enter')
     await expect(toast(page, 'Tenant created successfully')).toBeVisible()

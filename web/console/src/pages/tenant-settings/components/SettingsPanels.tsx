@@ -103,7 +103,7 @@ export function RateLimitSettingsPanel({ onDirtyChange }: SettingsPanelProps) {
   return (
     <form onSubmit={handleSubmit(onSubmit)}>
       {/* A role that may only read the settings sees them, not edits them. */}
-      <fieldset disabled={!canUpdate} className="grid min-w-0 gap-6">
+      <fieldset disabled={!canUpdate} role="none" className="grid min-w-0 gap-6">
       <SettingsCard title={t("tenantSettings.rateLimit.general.title")} description={t("tenantSettings.rateLimit.general.description")}>
         <FormSwitchSubContainer
           label={t("tenantSettings.enabled")}
@@ -205,7 +205,7 @@ export function AuditSettingsPanel({ onDirtyChange }: SettingsPanelProps) {
   return (
     <form onSubmit={handleSubmit(onSubmit)}>
       {/* A role that may only read the settings sees them, not edits them. */}
-      <fieldset disabled={!canUpdate} className="grid min-w-0 gap-6">
+      <fieldset disabled={!canUpdate} role="none" className="grid min-w-0 gap-6">
       <SettingsCard title={t("tenantSettings.audit.general.title")} description={t("tenantSettings.audit.general.description")}>
         <FormSwitchSubContainer
           label={t("tenantSettings.enabled")}
@@ -315,7 +315,7 @@ export function MaintenanceSettingsPanel({ onDirtyChange }: SettingsPanelProps) 
   return (
     <form onSubmit={handleSubmit(onSubmit)}>
       {/* A role that may only read the settings sees them, not edits them. */}
-      <fieldset disabled={!canUpdate} className="grid min-w-0 gap-6">
+      <fieldset disabled={!canUpdate} role="none" className="grid min-w-0 gap-6">
       <SettingsCard title={t("tenantSettings.maintenance.mode.title")} description={t("tenantSettings.maintenance.mode.description")}>
         <FormSwitchSubContainer
           label={t("tenantSettings.enabled")}

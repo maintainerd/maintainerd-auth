@@ -277,11 +277,17 @@ test.describe('double submit and server errors', () => {
   test('C-TNS-26 a real 4xx: the server refuses a value the form let through; the message is shown, the value stays, nothing is saved', async ({ page, operator }) => {
     const s = new SettingsPage(page)
     await s.open('rate-limit')
-    await s.requests.fill('100001')
+    // The form now refuses 100001 itself (UIX-253), so the request is rewritten to reach the server's own 400.
+    await page.route(`**${PANELS['rate-limit'].path}`, (route) =>
+      route.request().method() === 'PUT'
+        ? route.continue({ postData: JSON.stringify({ ...route.request().postDataJSON(), requests_per_window: 100001 }) })
+        : route.continue(),
+    )
+    await s.requests.fill('500')
     await s.save.click()
     await expect(toast(page, /100000|between 1 and/)).toBeVisible()
     await expect(toast(page, PANELS['rate-limit'].saved)).toHaveCount(0)
-    await expect(s.requests).toHaveValue('100001')
+    await expect(s.requests).toHaveValue('500')
     await expect(s.save).toBeEnabled()
     await expectNoRawTranslationKeys(page, 'rate limit, 400')
     expect(await operator.api('GET', PANELS['rate-limit'].path)).toMatchObject({ requests_per_window: before.rateLimit.requests_per_window })
@@ -304,11 +310,12 @@ test.describe('reload, back and tabs', () => {
     await s.open('rate-limit')
     await s.requests.fill('777')
     const dialog = page.waitForEvent('dialog', { timeout: 3000 })
-    const reloaded = page.reload({ waitUntil: 'commit' }).catch(() => undefined)
+    void page.reload({ waitUntil: 'commit' }).catch(() => undefined)
     const prompt = await dialog
     expect(prompt.type()).toBe('beforeunload')
     await prompt.dismiss()
-    await reloaded
+    // Dismissing the prompt cancels the reload: the edit is still there.
+    await expect(s.requests).toHaveValue('777')
   })
 
   test('C-TNS-31 nothing is written by a reload or by switching tabs with an unsaved edit', async ({ page, operator }) => {
@@ -318,6 +325,8 @@ test.describe('reload, back and tabs', () => {
     page.on('dialog', (d) => void d.accept())
     await expectNoWrite(page, { method: 'PUT', path: /\/api\/v1\/tenant-settings\// }, async () => {
       await page.getByRole('tab', { name: 'Audit' }).click()
+      // The tab switch asks before it drops the edit (UIX-254); discarding it writes nothing.
+      await page.getByRole('button', { name: 'Discard changes' }).click()
       await s.loaded('audit')
       await page.reload()
       await s.loaded('audit')

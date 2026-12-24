@@ -364,7 +364,7 @@ test.describe('tenant members', () => {
 
   test('C-TEN-81 axe scan and raw-key check: the members tab and the add, invite, role, transfer and remove dialogs', async ({ page, operator, seedUser }) => {
     const tenant = await operator.tenant('qa-memscan')
-    const [owner, user] = [await seedUser({ label: 'qa-scown' }), await seedUser({ label: 'qa-scmem' })]
+    const [owner, user, spare] = [await seedUser({ label: 'qa-scown' }), await seedUser({ label: 'qa-scmem' }), await seedUser({ label: 'qa-scspare' })]
     await addMemberApi(operator, tenant.id, owner, 'owner')
     await addMemberApi(operator, tenant.id, user)
     await openMembers(page, tenant)
@@ -372,7 +372,8 @@ test.describe('tenant members', () => {
     await expectAccessible(page, 'tenant members tab')
     await expectNoRawTranslationKeys(page, 'tenant members tab')
     const dialogs: [string, () => Promise<void>, string][] = [
-      ['add member', async () => void (await openAddMember(page, user.username)), 'Add Member to Tenant'],
+      // A user who is not a member yet: members are no longer offered again (UIX-268).
+      ['add member', async () => void (await openAddMember(page, spare.username)), 'Add Member to Tenant'],
       ['invite', () => page.getByRole('button', { name: 'Invite', exact: true }).click(), 'Invite member'],
       ['change role', () => memberAction(page, user.email, 'Update Role'), 'Change role'],
       ['transfer ownership', () => memberAction(page, owner.email, 'Transfer Ownership'), 'Transfer Ownership'],

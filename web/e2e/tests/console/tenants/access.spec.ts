@@ -28,7 +28,7 @@ test.describe('tenants listing and details', () => {
   test('C-TEN-101 search finds a tenant by display name alone', async ({ page, operator }) => {
     const tenant = await operator.tenant('qa-dn')
     const displayName = uniqueName('Zebra Corp')
-    await operator.api('PUT', `/api/v1/tenants/${tenant.id}`, { name: tenant.name, display_name: displayName, description: 'QA second tenant' })
+    await operator.api('PUT', `/api/v1/tenants/${tenant.id}`, { name: tenant.name, display_name: displayName, description: 'QA second tenant', status: 'pending' })
     await page.goto(`/tenants?search=${encodeURIComponent(displayName)}`)
     await expect(page.getByRole('row').filter({ hasText: tenant.name })).toHaveCount(1)
   })
@@ -139,7 +139,7 @@ test.describe('permission denied for a lesser role', () => {
   })
 
   test('C-TEN-121 a tenant:read-only admin is not offered Edit, status, Delete, Add Member, Invite or a member menu', async ({ page, operator, readyUser, seedUser }) => {
-    const user = await lesser(operator, readyUser)
+    const user = await lesser(operator, readyUser, ['tenant:read', 'user:read'])
     const target = await operator.tenant('qa-denied2')
     await addMemberApi(operator, target.id, await seedUser({ label: 'qa-denied' }))
     await signInToConsole(page, user)

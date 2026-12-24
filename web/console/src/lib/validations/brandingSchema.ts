@@ -20,6 +20,7 @@ import {
   type LoginPagePreviewId,
 } from "@/lib/branding/loginPageContent"
 import { DEFAULT_TOKENS } from "@/pages/branding/templates/themeTokens"
+import { minChars, maxChars } from './stringLength'
 
 /** The editable title and subtitle of each login page. */
 type LoginPageCopyDraft = Record<LoginPagePreviewId, LoginPageCopy>
@@ -34,7 +35,7 @@ const optionalUrl = (maxKey: ParseKeys, protocolKey: ParseKeys) =>
   yup
     .string()
     .trim()
-    .max(2048, lazyT(maxKey, { max: 2048 }))
+    .test(maxChars(2048, lazyT(maxKey, { max: 2048 })))
     .matches(/^https?:\/\//, {
       excludeEmptyString: true,
       message: lazyT(protocolKey),
@@ -46,8 +47,8 @@ export const brandingSchema = yup.object({
     .string()
     .trim()
     .required(lazyT('validation.branding.nameRequired'))
-    .min(2, lazyT('validation.branding.nameMin', { min: 2 }))
-    .max(100, lazyT('validation.branding.nameMax', { max: 100 })),
+    .test(minChars(2, lazyT('validation.branding.nameMin', { min: 2 })))
+    .test(maxChars(100, lazyT('validation.branding.nameMax', { max: 100 }))),
   layout: yup
     .string()
     .oneOf(['centered', 'full_page', 'split'], lazyT('validation.branding.layoutInvalid'))
@@ -61,17 +62,17 @@ export const brandingSchema = yup.object({
   company_name: yup
     .string()
     .trim()
-    .max(255, lazyT('validation.branding.companyNameMax', { max: 255 }))
+    .test(maxChars(255, lazyT('validation.branding.companyNameMax', { max: 255 })))
     .default(''),
   logo_label: yup
     .string()
     .trim()
-    .max(255, lazyT('validation.branding.logoLabelMax', { max: 255 }))
+    .test(maxChars(255, lazyT('validation.branding.logoLabelMax', { max: 255 })))
     .default('Maintainerd-Auth'),
   logo_detail: yup
     .string()
     .trim()
-    .max(255, lazyT('validation.branding.logoDetailMax', { max: 255 }))
+    .test(maxChars(255, lazyT('validation.branding.logoDetailMax', { max: 255 })))
     .default(''),
   show_logo_label: yup
     .boolean()
@@ -79,7 +80,7 @@ export const brandingSchema = yup.object({
   identity_logo_label: yup
     .string()
     .trim()
-    .max(255, lazyT('validation.branding.identityLogoLabelMax', { max: 255 }))
+    .test(maxChars(255, lazyT('validation.branding.identityLogoLabelMax', { max: 255 })))
     .default(''),
   identity_show_logo_label: yup
     .boolean()

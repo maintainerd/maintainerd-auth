@@ -185,16 +185,17 @@ func (s *federationService) completeIdentityLink(
 	if err != nil {
 		return nil, err
 	}
-	// One error for every rejection: an attacker probing states must not be able
+	// 400, not 401 (AUN-030): the session is valid, the request is not; a 401 makes
+	// the client refresh and replay the callback. One error for every rejection: an attacker probing states must not be able
 	// to tell "no such state" from "belongs to someone else" from "expired".
 	if req == nil || req.Consumed || time.Now().After(req.ExpiresAt) || req.UserID != userID {
-		return nil, apperror.NewUnauthorized("this link request is no longer valid")
+		return nil, apperror.NewValidation("this link request is no longer valid")
 	}
 
 	// Consume BEFORE the upstream exchange. Single-use is enforced by the store,
 	// so a replayed callback fails here rather than performing a second exchange.
 	if err := s.linkStore.Consume(ctx, req.ID); err != nil {
-		return nil, apperror.NewUnauthorized("this link request is no longer valid")
+		return nil, apperror.NewValidation("this link request is no longer valid")
 	}
 
 	if err := s.validateSAMLRedirectURI(ctx, req.ClientID, redirectURI); err != nil {

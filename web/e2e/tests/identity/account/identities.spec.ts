@@ -326,7 +326,6 @@ test.describe('linked identities', () => {
   })
 
   test('I-ACC-116 G: an unknown or used link state is a client error, not a 401', async ({ page }) => {
-    knownBug('AUN-030', 'POST /account/identities/link/callback answers 401 "this link request is no longer valid", which the client treats as an expired session and retries')
     const res = await pageFetch(page, 'POST', '/api/v1/account/identities/link/callback', { state: 'never-started', code: 'x', redirect_uri: `${IDENTITY}/account/identities` })
     expect([400, 404, 409, 410]).toContain(res.status)
   })

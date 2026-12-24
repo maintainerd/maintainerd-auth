@@ -164,7 +164,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 |---|---|---|---|---|---|---|---|
 | [01-tok-cross-domain](01-tok-cross-domain/README.md) | 0 | 6 | 8 | 3 | 17 | 17/17 | 5 |
 | [02-oauth-oidc-flows](02-oauth-oidc-flows/README.md) | 2 | 8 | 15 | 13 | 38 | 37/38 | 6 |
-| [03-authn-mfa-sessions](03-authn-mfa-sessions/README.md) | 1 | 8 | 15 | 5 | 29 | 27/29 | 1 |
+| [03-authn-mfa-sessions](03-authn-mfa-sessions/README.md) | 1 | 8 | 15 | 5 | 29 | 29/29 | 1 |
 | [04-tenancy-clients-setup](04-tenancy-clients-setup/README.md) | 0 | 5 | 14 | 11 | 30 | 28/30 | 0 |
 | [05-iam-pdp-grpc-federation](05-iam-pdp-grpc-federation/README.md) | 1 | 12 | 20 | 11 | 44 | 36/44 | 0 |
 | [06-idp-users-privacy](06-idp-users-privacy/README.md) | 1 | 6 | 17 | 10 | 34 | 29/34 | 8 |
@@ -176,7 +176,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 5 | 7 | 7/7 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 13 | 7 | 23 | 23/23 | 0 |
 | [14-frontend](14-frontend/README.md) | 0 | 9 | 76 | 62 | 147 | 83/147 | 0 |
-| **Total** | **16** | **94** | **255** | **167** | **532** | **405/532** | **27** |
+| **Total** | **16** | **94** | **255** | **167** | **532** | **407/532** | **27** |
 
 ### All tickets (most severe first)
 
@@ -579,8 +579,8 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [AUN-013](03-authn-mfa-sessions/AUN-013-lockout-counter-keyed-on-identifier-as-typed.md) | 03-authn-mfa-sessions | ⚪ Low | Security | The account-lockout counter is keyed on the identifier exactly as typed, so username and email are two separate budgets for one account | Confirmed |
 | ✅ Done | [AUN-014](03-authn-mfa-sessions/AUN-014-trusted-device-row-not-keyed-by-tenant.md) | 03-authn-mfa-sessions | ⚪ Low | Bug | A trusted-device row is keyed by (user, device) without the tenant, so trusting a browser in one tenant silently drops the trust granted in another | Confirmed |
 | ✅ Done | [AUN-020](03-authn-mfa-sessions/AUN-020-refresh-ignores-disabled-client.md) | 03-authn-mfa-sessions | ⚪ Low | Bug | First-party refresh keeps working after the client is disabled | Confirmed |
-| ⬜ Todo | [AUN-029](03-authn-mfa-sessions/AUN-029-starting-a-passkey-assertion-for-an-account-with-no-passkey-answers-50.md) | 03-authn-mfa-sessions | ⚪ Low | Bug | Starting a passkey assertion for an account with no passkey answers 500 | Confirmed |
-| ⬜ Todo | [AUN-030](03-authn-mfa-sessions/AUN-030-the-identity-link-callback-answers-401-for-an-unknown-or-used-state-an.md) | 03-authn-mfa-sessions | ⚪ Low | Bug | The identity-link callback answers 401 for an unknown or used state, and the client retries it | Confirmed |
+| ✅ Done | [AUN-029](03-authn-mfa-sessions/AUN-029-starting-a-passkey-assertion-for-an-account-with-no-passkey-answers-50.md) | 03-authn-mfa-sessions | ⚪ Low | Bug | Starting a passkey assertion for an account with no passkey answers 500 | Confirmed |
+| ✅ Done | [AUN-030](03-authn-mfa-sessions/AUN-030-the-identity-link-callback-answers-401-for-an-unknown-or-used-state-an.md) | 03-authn-mfa-sessions | ⚪ Low | Bug | The identity-link callback answers 401 for an unknown or used state, and the client retries it | Confirmed |
 | ✅ Done | [DAT-016](09-data-models-performance/DAT-016-enum-and-jsonb-columns-without-check-constraints.md) | 09-data-models-performance | ⚪ Low | Data integrity | 14 enum-like columns and ~20 JSONB configuration columns have no CHECK constraint, so any typo or stray direct write is stored and only fails later at read time | Confirmed |
 | ✅ Done | [DAT-017](09-data-models-performance/DAT-017-nullable-columns-mapped-to-non-pointer-fields.md) | 09-data-models-performance | ⚪ Low | Tech debt | ~35 nullable columns are mapped to non-pointer Go fields (and a few NOT NULL columns to pointers), so "absent" is stored as `''` or `0` in some paths and NULL in others | Confirmed |
 | ✅ Done | [DAT-018](09-data-models-performance/DAT-018-random-uuid-v4-keys-on-high-insert-unique-indexes.md) | 09-data-models-performance | ⚪ Low | Performance | Public IDs are random UUIDv4 everywhere, so the UNIQUE uuid index on every high-insert table takes random-page inserts | Confirmed |

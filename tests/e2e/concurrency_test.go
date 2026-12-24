@@ -14,7 +14,6 @@ import (
 	"github.com/stretchr/testify/require"
 	"golang.org/x/oauth2"
 
-	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 )
 
@@ -155,7 +154,7 @@ func TestConcurrency_SingleUseUnderRace(t *testing.T) {
 				map[string]string{"email": user + "@e2e.test", "otp": otp})
 		})
 		var spent bool
-		require.NoError(t, env.DB.Raw(`SELECT is_revoked FROM user_tokens WHERE token = ?`, crypto.HashAuthorizationCode(otp)).Scan(&spent).Error)
+		require.NoError(t, env.DB.Raw(`SELECT is_revoked FROM user_tokens WHERE token = ?`, storedToken(user, shared.TokenTypeEmailVerification, otp)).Scan(&spent).Error)
 		assert.True(t, spent, "the verification code is spent")
 		assert.GreaterOrEqual(t, successes(rs), 1)
 		for _, r := range rs {

@@ -3,6 +3,16 @@ import { useEffect } from "react"
 const DIALOG_SELECTOR = '[role="dialog"],[role="alertdialog"]'
 
 /**
+ * The control to return to for the element focused when a dialog opened: a menu
+ * item is gone once its menu has closed, so its opener is the menu's trigger
+ * (the menu content is labelled by it).
+ */
+function openerOf(element: HTMLElement | null): HTMLElement | null {
+  const triggerId = element?.closest('[role="menu"]')?.getAttribute("aria-labelledby")
+  return (triggerId && document.getElementById(triggerId)) || element
+}
+
+/**
  * Hands focus back to the control that opened a dialog once the dialog closes
  * (WCAG 2.4.3, UIX-236).
  *
@@ -11,7 +21,8 @@ const DIALOG_SELECTOR = '[role="dialog"],[role="alertdialog"]'
  * has nothing to return to and focus falls to `<body>`. This remembers the last
  * element focused outside any dialog when one appears and refocuses it after the
  * last dialog is gone, only when focus was lost (a dialog that already returned
- * focus to its trigger is left alone). Mount it once, in the app shell, so every
+ * focus to its trigger is left alone). A dialog opened from a dropdown menu item
+ * returns focus to the menu's trigger. Mount it once, in the app shell, so every
  * dialog gets it.
  */
 export function useRestoreFocusAfterDialog(): void {
@@ -30,7 +41,7 @@ export function useRestoreFocusAfterDialog(): void {
 
     const observer = new MutationObserver(() => {
       const count = document.querySelectorAll(DIALOG_SELECTOR).length
-      if (count > 0 && dialogCount === 0) opener = lastOutside
+      if (count > 0 && dialogCount === 0) opener = openerOf(lastOutside)
       if (count === 0 && dialogCount > 0) {
         const target = opener
         opener = null

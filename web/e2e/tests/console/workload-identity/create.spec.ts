@@ -1,4 +1,4 @@
-import { expect, knownBug, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
+import { expect, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { expectExactlyOneWrite, expectNoWrite, rapidClick } from '../../../lib/qa/writes'
 import { federationBody, FederationForm, federationName, findFederations, ISSUER, seedFederation, seedWorkload, SERVER_ERROR, SERVER_ERROR_TEXT, WLI_API } from './workload'

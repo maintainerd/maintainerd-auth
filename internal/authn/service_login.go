@@ -227,6 +227,9 @@ func (s *loginService) EnforcePhoneVerification(ctx context.Context, user *User,
 // Used by external applications on port 8081.
 func (s *loginService) LoginPublic(ctx context.Context, usernameOrEmail, password string, clientID, tenantID *string) (result *LoginResponseDTO, err error) {
 	ctx, span := tracer.Start(ctx, "login.public")
+	// Sign-in loads the lockout, threat, password, registration and session
+	// policies from one settings row and never writes it: read it once.
+	ctx = secpolicy.WithSettingsReadMemo(ctx)
 	defer func() {
 		if err != nil {
 			span.RecordError(err)

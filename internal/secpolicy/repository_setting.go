@@ -42,15 +42,22 @@ func NewSecuritySettingRepository(db *gorm.DB) SecuritySettingRepository {
 	}
 }
 
+// FindByTenantID reads the tenant's row, once per ctx under WithSettingsReadMemo.
+// A failed read is not memoized.
 func (r *securitySettingRepository) FindByTenantID(ctx context.Context, tenantID int64) (*SecuritySetting, error) {
+	if ss, ok := memoizedSettings(ctx, tenantID); ok {
+		return ss, nil
+	}
 	var securitySetting SecuritySetting
 	err := r.Conn(ctx).Scopes(database.TenantScope(tenantID)).First(&securitySetting).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
+			rememberSettings(ctx, tenantID, nil)
 			return nil, nil
 		}
 		return nil, err
 	}
+	rememberSettings(ctx, tenantID, &securitySetting)
 	return &securitySetting, nil
 }
 

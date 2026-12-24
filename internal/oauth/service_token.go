@@ -143,6 +143,9 @@ func (s *oauthTokenService) Exchange(ctx context.Context, req OAuthTokenRequestD
 	ctx, span := tracer.Start(ctx, "oauth_token.exchange")
 	defer span.End()
 	span.SetAttributes(attribute.String("oauth.grant_type", req.GrantType))
+	// A grant reads the tenant's security settings several times and never
+	// writes them: read the row once.
+	ctx = secpolicy.WithSettingsReadMemo(ctx)
 
 	switch req.GrantType {
 	case GrantTypeAuthorizationCode:

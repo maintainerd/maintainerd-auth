@@ -9,6 +9,7 @@
 
 import * as yup from 'yup'
 import { lazyT } from '@/i18n'
+import { minChars, maxChars } from './stringLength'
 
 /** Backend limits: validation_service.go + migration 006 column widths. */
 export const SERVICE_LIMITS = {
@@ -27,8 +28,8 @@ export const serviceSchema = yup.object({
   name: yup
     .string()
     .required(lazyT('validation.service.nameRequired'))
-    .min(SERVICE_LIMITS.nameMin, lazyT('validation.service.nameMin', { min: SERVICE_LIMITS.nameMin }))
-    .max(SERVICE_LIMITS.nameMax, lazyT('validation.service.nameMax', { max: SERVICE_LIMITS.nameMax }))
+    .test(minChars(SERVICE_LIMITS.nameMin, lazyT('validation.service.nameMin', { min: SERVICE_LIMITS.nameMin })))
+    .test(maxChars(SERVICE_LIMITS.nameMax, lazyT('validation.service.nameMax', { max: SERVICE_LIMITS.nameMax })))
     .matches(
       /^[a-z0-9-]+$/,
       lazyT('validation.service.namePattern')
@@ -36,30 +37,30 @@ export const serviceSchema = yup.object({
   displayName: yup
     .string()
     .required(lazyT('validation.service.displayNameRequired'))
-    .min(
+    .test(minChars(
       SERVICE_LIMITS.displayNameMin,
       lazyT('validation.service.displayNameMin', { min: SERVICE_LIMITS.displayNameMin }),
-    )
-    .max(
+    ))
+    .test(maxChars(
       SERVICE_LIMITS.displayNameMax,
       lazyT('validation.service.displayNameMax', { max: SERVICE_LIMITS.displayNameMax }),
-    ),
+    )),
   // Optional, matching the backend (Length(0, 255)) and the NOT NULL DEFAULT ''
   // column. The form used to require 10+ characters, blocking a create the server
   // would have accepted.
   description: yup
     .string()
     .default('')
-    .max(
+    .test(maxChars(
       SERVICE_LIMITS.descriptionMax,
       lazyT('validation.service.descriptionMax', { max: SERVICE_LIMITS.descriptionMax }),
-    ),
+    )),
   // The column is VARCHAR(20); the form allowed 50, so a longer value reached
   // Postgres as a truncation error and surfaced as a 500.
   version: yup
     .string()
     .required(lazyT('validation.service.versionRequired'))
-    .max(SERVICE_LIMITS.versionMax, lazyT('validation.service.versionMax', { max: SERVICE_LIMITS.versionMax })),
+    .test(maxChars(SERVICE_LIMITS.versionMax, lazyT('validation.service.versionMax', { max: SERVICE_LIMITS.versionMax }))),
   status: yup
     .string()
     .oneOf(SERVICE_STATUSES, lazyT('validation.service.statusInvalid'))

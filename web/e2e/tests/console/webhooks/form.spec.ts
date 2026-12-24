@@ -1,5 +1,5 @@
 import { expectAccessible } from '../../../lib/qa/a11y'
-import { expect, knownBug, signInToConsole, toast } from '../../../lib/qa/fixtures'
+import { expect, signInToConsole, toast } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { expectExactlyOneWrite, expectNoWrite, rapidClick } from '../../../lib/qa/writes'
 import { API, findByUrl, getWebhook, HEADER_KBD, SERVER_ERROR, SERVER_ERROR_TEXT, secretPanel, test, uniqueUrl, WebhookForm } from './webhooks'
@@ -253,7 +253,6 @@ test.describe('create webhook', () => {
   })
 
   test('C-WHK-12 D 400 emoji are 400 characters: the form accepts them (it counts UTF-16 units, so it refuses past 250)', async ({ page }) => {
-    knownBug('UIX-320', 'the console form counts length in UTF-16 units: 400 emoji are refused past 250')
     const form = new WebhookForm(page)
     await form.openCreate()
     await form.url.fill(uniqueUrl('emoji'))

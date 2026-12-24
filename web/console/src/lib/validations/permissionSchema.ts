@@ -5,6 +5,7 @@
 
 import * as yup from 'yup'
 import { lazyT } from '@/i18n'
+import { minChars, maxChars } from './stringLength'
 
 // Mirrors validation.Length(3, 50) / Length(0, 200) on
 // PermissionCreateRequestDTO and PermissionUpdateRequestDTO
@@ -39,8 +40,8 @@ export const permissionSchema = yup.object({
   name: yup
     .string()
     .required(lazyT('validation.permission.nameRequired'))
-    .min(PERMISSION_LIMITS.nameMin, lazyT('validation.permission.nameMin', { min: PERMISSION_LIMITS.nameMin }))
-    .max(PERMISSION_LIMITS.nameMax, lazyT('validation.permission.nameMax', { max: PERMISSION_LIMITS.nameMax }))
+    .test(minChars(PERMISSION_LIMITS.nameMin, lazyT('validation.permission.nameMin', { min: PERMISSION_LIMITS.nameMin })))
+    .test(maxChars(PERMISSION_LIMITS.nameMax, lazyT('validation.permission.nameMax', { max: PERMISSION_LIMITS.nameMax })))
     .matches(
       PERMISSION_NAME_REGEX,
       lazyT('validation.permission.namePattern')
@@ -48,7 +49,7 @@ export const permissionSchema = yup.object({
   description: yup
     .string()
     .required(lazyT('validation.permission.descriptionRequired'))
-    .max(PERMISSION_LIMITS.descriptionMax, lazyT('validation.permission.descriptionMax', { max: PERMISSION_LIMITS.descriptionMax })),
+    .test(maxChars(PERMISSION_LIMITS.descriptionMax, lazyT('validation.permission.descriptionMax', { max: PERMISSION_LIMITS.descriptionMax }))),
   status: yup.string().oneOf(["active", "inactive"]).required(lazyT('validation.permission.statusRequired')),
 })
 

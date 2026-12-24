@@ -18,6 +18,7 @@
 import * as yup from 'yup'
 import i18n, { lazyT } from '@/i18n'
 import { getClientTypeCapability } from '@/pages/clients/form/clientTypeConfig'
+import { minChars, maxChars } from './stringLength'
 
 // ─── Enumerations (mirror the DB CHECK constraints) ─────────────────────────
 
@@ -158,8 +159,8 @@ export const clientSchema = yup.object({
   name: yup
     .string()
     .required(lazyT('validation.client.nameRequired'))
-    .min(3, lazyT('validation.client.nameMin', { min: 3 }))
-    .max(50, lazyT('validation.client.nameMax', { max: 50 }))
+    .test(minChars(3, lazyT('validation.client.nameMin', { min: 3 })))
+    .test(maxChars(50, lazyT('validation.client.nameMax', { max: 50 })))
     .matches(
       CLIENT_NAME_PATTERN,
       lazyT('validation.client.namePattern')
@@ -168,8 +169,8 @@ export const clientSchema = yup.object({
     .string()
     .required(lazyT('validation.client.displayNameRequired'))
     // Mirrors validation_client.go Length(8, 200).
-    .min(8, lazyT('validation.client.displayNameMin', { min: 8 }))
-    .max(200, lazyT('validation.client.displayNameMax', { max: 200 })),
+    .test(minChars(8, lazyT('validation.client.displayNameMin', { min: 8 })))
+    .test(maxChars(200, lazyT('validation.client.displayNameMax', { max: 200 }))),
   clientType: yup
     .string()
     .required(lazyT('validation.client.clientTypeRequired'))
@@ -180,9 +181,9 @@ export const clientSchema = yup.object({
     .string()
     .transform((v: string) => (v === '' ? undefined : v))
     .optional()
-    .min(3, lazyT('validation.client.domainMin', { min: 3 }))
+    .test(minChars(3, lazyT('validation.client.domainMin', { min: 3 })))
     // 253 and a host pattern, matching the column and clientDomainPattern.
-    .max(253, lazyT('validation.client.domainMax', { max: 253 }))
+    .test(maxChars(253, lazyT('validation.client.domainMax', { max: 253 })))
     .matches(DOMAIN_PATTERN, lazyT('validation.client.domainPattern')),
   status: yup
     .string()

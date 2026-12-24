@@ -1963,3 +1963,33 @@ func TestRegisterService_RegisterPublic_PendingAccountGetsNoTokens(t *testing.T)
 	assert.Nil(t, resp.SessionID)
 	assert.NoError(t, mock.ExpectationsWereMet())
 }
+
+// TestRegisterService_HostedSessionClient: an invitation to a registration flow
+// names the flow's (usually third-party) client, but the session the invitee is
+// given belongs to the hosted login, whose token can read the account (C-INV-60).
+func TestRegisterService_HostedSessionClient(t *testing.T) {
+	tenant := &Tenant{TenantID: 7, Name: "acme"}
+	app := &Client{ClientID: 1, TenantID: 7, Name: "rp", Status: shared.StatusActive, Tenant: tenant}
+	hosted := &Client{ClientID: 2, TenantID: 7, Name: shared.SystemClientNameAuthIdentity, IsSystem: true, Status: shared.StatusActive, Tenant: tenant}
+	lookup := func(found *Client, err error) *registerService {
+		return &registerService{clientRepo: &mockClientRepo{findSystemByTenantIdentifierNameFn: func(tenantName, name string) (*Client, error) {
+			assert.Equal(t, "acme", tenantName)
+			assert.Equal(t, shared.SystemClientNameAuthIdentity, name)
+			return found, err
+		}}}
+	}
+
+	assert.Same(t, hosted, lookup(hosted, nil).hostedSessionClient(context.Background(), app), "an app's client is replaced by the hosted login")
+	assert.Same(t, hosted, (&registerService{}).hostedSessionClient(context.Background(), hosted), "the hosted login stays, with no lookup")
+	assert.Same(t, app, lookup(nil, nil).hostedSessionClient(context.Background(), app), "no hosted client: the named one")
+	assert.Same(t, app, lookup(nil, errors.New("db down")).hostedSessionClient(context.Background(), app), "a failed lookup keeps the named client")
+	other := *hosted
+	other.TenantID = 8
+	assert.Same(t, app, lookup(&other, nil).hostedSessionClient(context.Background(), app), "another tenant's client is never used")
+	inactive := *hosted
+	inactive.Status = shared.StatusInactive
+	assert.Same(t, app, lookup(&inactive, nil).hostedSessionClient(context.Background(), app), "an inactive hosted client is not used")
+	noTenant := &Client{ClientID: 3, TenantID: 7, Status: shared.StatusActive}
+	assert.Same(t, noTenant, (&registerService{}).hostedSessionClient(context.Background(), noTenant), "a client whose tenant is unknown stays")
+	assert.Nil(t, (&registerService{}).hostedSessionClient(context.Background(), nil))
+}

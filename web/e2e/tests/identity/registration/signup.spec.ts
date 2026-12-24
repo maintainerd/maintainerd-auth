@@ -11,6 +11,15 @@ import { REGISTER, RegisterForm, stubFlowContext, SIGNUP_PASSWORD, signUpByApi }
 // identity/registration I-SGN-01…29). Every case runs on a tenant of its own
 // (a new tenant opens self sign-up by default); the system tenant keeps it closed.
 
+/**
+ * A successful sign-up leaves the form for the next step (verification or profile)
+ * as soon as the account refresh returns, so the button can already be gone when
+ * the response is seen. Settled is: the form is back and enabled, or the page moved on.
+ */
+async function signUpDone(form: RegisterForm): Promise<boolean> {
+  return (await form.submit.count()) === 0 || (await form.submit.isEnabled())
+}
+
 test.describe('sign-up form', () => {
   test.describe.configure({ timeout: 90_000 })
   test('I-SGN-01 A: an email and a password create the account and lead to the verification step', async ({ page, operator }) => {
@@ -210,7 +219,7 @@ test.describe('sign-up form', () => {
     const form = new RegisterForm(page)
     await form.open(tenant.origin)
     await form.fill({ email: `${uniqueName('qa-dbl')}@e2e.test`, password: SIGNUP_PASSWORD, confirm: SIGNUP_PASSWORD, terms: true })
-    await expectExactlyOneWrite(page, REGISTER, () => rapidClick(form.submit), () => expect(form.submit).toBeEnabled())
+    await expectExactlyOneWrite(page, REGISTER, () => rapidClick(form.submit), () => expect.poll(() => signUpDone(form), { message: 'the form is enabled or the page moved on' }).toBe(true))
   })
 
   test('I-SGN-15 G: a 500 shows an error, keeps the values, claims no success', async ({ page, operator }) => {

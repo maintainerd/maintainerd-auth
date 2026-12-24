@@ -15,13 +15,19 @@ import (
 var ErrPasswordHashingBusy = errors.New("password hashing is at capacity")
 
 // PasswordHashMaxWait is how long a sign-in waits for a hashing slot before it
-// is shed with ErrPasswordHashingBusy. Long enough for a burst of sign-ins to
-// drain (50 at once is about 1.5 s of argon2id on 4 vCPU), short of a client's
-// patience; past it the queue only grows.
-var PasswordHashMaxWait = 5 * time.Second
+// is shed with ErrPasswordHashingBusy. 50 sign-ins at once (argon2id, default
+// policy) drain in 2.8-3.5 s on 4 vCPU, measured on the TST-030 stack; a CI
+// runner about twice as slow shed 21 of them at a 5 s bound (scale run
+// 51561560070). 10 s leaves that burst room on a slow host and still ends a
+// queue that only grows.
+var PasswordHashMaxWait = 10 * time.Second
 
 // kdfThreads bounds the CPU threads that password hashing may run at once, to
-// the CPUs Go schedules on. argon2id at the default policy is 64 MiB and 4
+// the CPUs Go schedules on. Weighting a hash by its lanes, not one slot per
+// hash, is measured: with 50 sign-ins at once and 50 cheap requests a second
+// beside them on 4 vCPU, the cheap requests' p95 was 8-15 ms by lanes and
+// 163-196 ms by hash (four argon2id hashes, 16 lane goroutines), while the
+// sign-ins drained only about 20 % faster. argon2id at the default policy is 64 MiB and 4
 // lanes per hash: unbounded, 50 concurrent sign-ins ran 200 lane goroutines
 // over 3.2 GB and left every other request a sliver of 4 vCPU for about
 // 1.5 s, which was the introspect p95 of the scale run (TST-030). Bounded,

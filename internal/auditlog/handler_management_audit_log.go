@@ -4,11 +4,9 @@ import (
 	"net/http"
 	"strconv"
 	"time"
-	"unicode/utf8"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
-	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	resp "github.com/maintainerd/maintainerd-auth/internal/platform/response"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
 )
@@ -52,8 +50,8 @@ func (h *ManagementAuditLogHandler) List(w http.ResponseWriter, r *http.Request)
 		filter.Outcome = v
 	}
 	if v := r.URL.Query().Get("search"); v != "" {
-		if utf8.RuneCountInString(v) > database.MaxSearchLength {
-			resp.Error(w, http.StatusBadRequest, "Search must be at most 100 characters")
+		if !searchTermAllowed(v) {
+			resp.Error(w, http.StatusBadRequest, searchTooLongMessage)
 			return
 		}
 		filter.Search = &v

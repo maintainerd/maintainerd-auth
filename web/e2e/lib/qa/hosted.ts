@@ -103,13 +103,7 @@ export function loginUrlFor(clientId: string, extra: Record<string, string> = {}
   return `${IDENTITY}/login?${new URLSearchParams({ client_id: clientId, return_to: `/oauth/authorize?${authorize}`, ...extra })}`
 }
 
-/**
- * axe on an identity page. The page footer ("© 2026 Maintainerd", class
- * `text-muted-foreground/70`) fails colour contrast on every page of the app, so
- * it is left out here with its ticket (docs/qa/README.md "Known bugs": a global
- * contrast issue is excluded, not marked on every case) and everything else is
- * scanned.
- */
+/** axe on an identity page: every node is scanned, the footer included (UIX-245). */
 export async function expectIdentityAccessible(page: Page, label: string, opts: A11yOptions = {}): Promise<void> {
-  await expectAccessible(page, label, { ...opts, exclude: [...(opts.exclude ?? []), '.text-muted-foreground\\/70'] })
+  await expectAccessible(page, label, opts)
 }

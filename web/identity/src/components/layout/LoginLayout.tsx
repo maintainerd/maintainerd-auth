@@ -429,7 +429,7 @@ function Footer({ companyName, legalLinks, panel = false }: FooterProps) {
         </div>
       )}
       {companyName && (
-        <span className={panel ? 'text-xs' : 'text-muted-foreground/70 text-xs'}>
+        <span className={panel ? 'text-xs' : 'text-muted-foreground text-xs'}>
           {t('components.loginLayout.copyright', { year: new Date().getFullYear(), companyName })}
         </span>
       )}

@@ -255,7 +255,7 @@ test.describe('create webhook', () => {
   })
 
   test('C-WHK-12 D 400 emoji are 400 characters: the form accepts them (it counts UTF-16 units, so it refuses past 250)', async ({ page }) => {
-    knownBug('IAM-040', 'length limits are not counted in characters: the form counts UTF-16 units, the server bytes')
+    knownBug('UIX-320', 'the console form counts length in UTF-16 units: 400 emoji are refused past 250')
     const form = new WebhookForm(page)
     await form.openCreate()
     await form.url.fill(uniqueUrl('emoji'))

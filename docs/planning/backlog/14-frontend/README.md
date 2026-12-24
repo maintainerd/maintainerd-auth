@@ -149,4 +149,5 @@ Ticket prefix: `UIX`. UIX-001…099 are console findings, UIX-101…199 identity
 | ⬜ Todo | [UIX-287](UIX-287-webhook-form-accepts-http-urls.md) | ⚪ Low | Bug | The webhook form accepts http:// URLs; only the server refuses them, after the round trip | Confirmed |
 | ⬜ Todo | [UIX-289](UIX-289-edit-form-reopened-by-back-after-a-save-is-dirty.md) | ⚪ Low | Bug | After a save, the browser Back button reopens the edit form as dirty: Cancel asks to discard changes nobody made | Confirmed |
 | ⬜ Todo | [UIX-291](UIX-291-more-controls-send-a-second-request-on-a-double-click.md) | ⚪ Low | Bug | The IP rule dialog and the webhook event switches send a second request on a double click | Confirmed |
+| ⬜ Todo | [UIX-320](UIX-320-console-form-length-limits-count-utf-16-units.md) | ⚪ Low | Bug | The console forms count length limits in UTF-16 units, so an emoji counts twice and a limit the server allows is refused | Confirmed |
 <!-- index:end -->

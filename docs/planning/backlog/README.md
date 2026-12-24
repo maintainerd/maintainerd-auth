@@ -175,8 +175,8 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [11-testing](11-testing/README.md) | 10 | 8 | 10 | 2 | 30 | 23/30 | 0 |
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 5 | 7 | 7/7 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 13 | 7 | 23 | 23/23 | 0 |
-| [14-frontend](14-frontend/README.md) | 0 | 9 | 69 | 56 | 134 | 83/134 | 0 |
-| **Total** | **16** | **93** | **247** | **153** | **509** | **410/509** | **27** |
+| [14-frontend](14-frontend/README.md) | 0 | 9 | 69 | 57 | 135 | 83/135 | 0 |
+| **Total** | **16** | **93** | **247** | **154** | **510** | **410/510** | **27** |
 
 ### All tickets (most severe first)
 
@@ -718,4 +718,5 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ⬜ Todo | [UIX-287](14-frontend/UIX-287-webhook-form-accepts-http-urls.md) | 14-frontend | ⚪ Low | Bug | The webhook form accepts http:// URLs; only the server refuses them, after the round trip | Confirmed |
 | ⬜ Todo | [UIX-289](14-frontend/UIX-289-edit-form-reopened-by-back-after-a-save-is-dirty.md) | 14-frontend | ⚪ Low | Bug | After a save, the browser Back button reopens the edit form as dirty: Cancel asks to discard changes nobody made | Confirmed |
 | ⬜ Todo | [UIX-291](14-frontend/UIX-291-more-controls-send-a-second-request-on-a-double-click.md) | 14-frontend | ⚪ Low | Bug | The IP rule dialog and the webhook event switches send a second request on a double click | Confirmed |
+| ⬜ Todo | [UIX-320](14-frontend/UIX-320-console-form-length-limits-count-utf-16-units.md) | 14-frontend | ⚪ Low | Bug | The console forms count length limits in UTF-16 units, so an emoji counts twice and a limit the server allows is refused | Confirmed |
 <!-- index:end -->

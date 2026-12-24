@@ -136,7 +136,6 @@ test.describe('create tenant', () => {
   })
 
   test('C-TEN-19 a 200 character description of multi-byte characters is saved', async ({ page, operator }) => {
-    knownBug('IAM-040', 'the server counts the description in bytes, so 200 characters of ü are refused')
     const form = new TenantForm(page)
     const name = nameOf(12)
     await form.openCreate()

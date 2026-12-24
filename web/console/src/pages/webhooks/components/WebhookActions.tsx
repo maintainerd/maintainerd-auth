@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next"
 import { Eye, Edit, Trash2, Play, Pause } from "lucide-react"
 import { RowActions, type RowActionItem } from "@/components/data-table"
 import { useUpdateWebhookStatus, useDeleteWebhook } from "@/hooks/useWebhooks"
+import { useCan } from "@/hooks/useAccess"
 import { useToast } from "@/hooks/useToast"
 import type { Webhook } from "@/services/api/webhooks/types"
 import { webhooksBackState } from "../webhookNavigation"
@@ -17,6 +18,10 @@ export function WebhookActions({ webhook }: WebhookActionsProps) {
   const { showSuccess, showError } = useToast()
   const updateStatusMutation = useUpdateWebhookStatus()
   const deleteWebhookMutation = useDeleteWebhook()
+
+  // The menu offers only what the caller's role can do; the server refuses the rest (UIX-290).
+  const mayUpdate = useCan("webhook-endpoint:update")
+  const mayDelete = useCan("webhook-endpoint:delete")
 
   const changeStatus = async (status: "active" | "inactive") => {
     try {
@@ -40,14 +45,20 @@ export function WebhookActions({ webhook }: WebhookActionsProps) {
       onSelect: () =>
         navigate(`/webhooks/${webhook.webhook_endpoint_id}`, { state: webhooksBackState() }),
     },
-    {
-      key: "edit",
-      label: t("webhooks.actions.edit"),
-      icon: Edit,
-      onSelect: () =>
-        navigate(`/webhooks/${webhook.webhook_endpoint_id}/edit`, { state: webhooksBackState() }),
-    },
-    ...(isActive
+    ...(mayUpdate
+      ? [
+        {
+          key: "edit",
+          label: t("webhooks.actions.edit"),
+          icon: Edit,
+          onSelect: () =>
+            navigate(`/webhooks/${webhook.webhook_endpoint_id}/edit`, { state: webhooksBackState() }),
+        } satisfies RowActionItem,
+        ]
+      : []),
+    ...(!mayUpdate
+      ? []
+      : isActive
       ? [
           {
             key: "deactivate",
@@ -75,27 +86,31 @@ export function WebhookActions({ webhook }: WebhookActionsProps) {
             },
           } satisfies RowActionItem,
         ]),
-    {
-      key: "delete",
-      label: t("webhooks.actions.delete"),
-      icon: Trash2,
-      destructive: true,
-      separatorBefore: true,
-      onSelect: async () => {
-        try {
-          await deleteWebhookMutation.mutateAsync(webhook.webhook_endpoint_id)
-          showSuccess(t("webhooks.actions.toast.deleted"))
-        } catch (error) {
-          showError(error)
-        }
-      },
-      confirm: {
-        title: t("webhooks.actions.delete"),
-        description: t("webhooks.actions.deleteConfirm.description"),
-        destructive: true,
-        itemName: webhook.url,
-      },
-    },
+    ...(mayDelete
+      ? [
+        {
+          key: "delete",
+          label: t("webhooks.actions.delete"),
+          icon: Trash2,
+          destructive: true,
+          separatorBefore: true,
+          onSelect: async () => {
+            try {
+              await deleteWebhookMutation.mutateAsync(webhook.webhook_endpoint_id)
+              showSuccess(t("webhooks.actions.toast.deleted"))
+            } catch (error) {
+              showError(error)
+            }
+          },
+          confirm: {
+            title: t("webhooks.actions.delete"),
+            description: t("webhooks.actions.deleteConfirm.description"),
+            destructive: true,
+            itemName: webhook.url,
+          },
+        } satisfies RowActionItem,
+        ]
+      : []),
   ]
 
   return <RowActions items={items} />

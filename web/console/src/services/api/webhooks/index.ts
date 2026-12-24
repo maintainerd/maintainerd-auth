@@ -109,12 +109,13 @@ export async function fetchDeliveryHistory(webhookId: string): Promise<DeliveryH
   return response.data ?? []
 }
 
-// The backend replays an EVENT, not a delivery row: its replayRequestDTO reads
-// `event_id` and nothing else. This used to post `delivery_history_id`, which
-// left event_id empty and failed uuid.Parse("") — so every Replay click 400'd.
-export async function replayDelivery(eventId: string): Promise<{ message: string }> {
+// The backend replays an EVENT to ONE endpoint: its replayRequestDTO reads `event_id`
+// and `webhook_endpoint_id`. Without the endpoint id the server would refuse the call
+// (it used to replay to every active endpoint of the tenant, UIX-292).
+export async function replayDelivery(webhookId: string, eventId: string): Promise<{ message: string }> {
   const response = await post<ApiResponse<{ message: string }>>(API_ENDPOINTS.WEBHOOK_REPLAY, {
     event_id: eventId,
+    webhook_endpoint_id: webhookId,
   })
   return response.data ?? { message: response.message ?? i18n.t("components.services.replayInitiated") }
 }

@@ -186,12 +186,12 @@ export function useWebhookDeliveries(webhookId: string) {
 }
 
 /**
- * Hook to replay one delivery (by its event id) of a webhook.
+ * Hook to replay one delivery (by its event id) to this webhook endpoint only.
  */
 export function useReplayWebhookDelivery(webhookId: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (uuid: string) => replayDelivery(uuid),
+    mutationFn: (eventId: string) => replayDelivery(webhookId, eventId),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: deliveriesKey(webhookId) })
     },

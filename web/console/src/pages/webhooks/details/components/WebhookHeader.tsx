@@ -26,6 +26,7 @@ import { DropdownMenuContent } from "@/components/dropdown-menu"
 import { ConfirmationDialog, DeleteConfirmationDialog } from "@/components/dialog"
 import { DetailHeaderCard, StatusBadge, type DetailAttribute } from "@/components/details"
 import { useDeleteWebhook, useUpdateWebhookStatus } from "@/hooks/useWebhooks"
+import { useCan } from "@/hooks/useAccess"
 import { useToast } from "@/hooks/useToast"
 import { formatDateTime, formatRelative } from "@/lib/format"
 import type { UpdateWebhookStatusRequest, Webhook } from "@/services/api/webhooks/types"
@@ -52,6 +53,8 @@ export function WebhookHeader({ webhook, webhookId, afterDeleteTo }: WebhookHead
   const { showSuccess, showError } = useToast()
   const deleteWebhookMutation = useDeleteWebhook()
   const updateStatusMutation = useUpdateWebhookStatus()
+  const mayUpdate = useCan("webhook-endpoint:update")
+  const mayDelete = useCan("webhook-endpoint:delete")
   const [showDeleteDialog, setShowDeleteDialog] = useState(false)
   const [statusAction, setStatusAction] = useState<StatusAction | null>(null)
 
@@ -148,6 +151,7 @@ export function WebhookHeader({ webhook, webhookId, afterDeleteTo }: WebhookHead
         attributes={attributes}
         actions={
           <>
+            {mayUpdate && (
             <Button
               data-md-details-edit-button
               variant="outline"
@@ -162,6 +166,8 @@ export function WebhookHeader({ webhook, webhookId, afterDeleteTo }: WebhookHead
               <Edit className="size-4" />
               {t("webhooks.header.edit")}
             </Button>
+            )}
+            {(mayUpdate || mayDelete) && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button data-md-details-menu-button variant="outline" size="sm" className="h-9 w-9 p-0">
@@ -170,7 +176,7 @@ export function WebhookHeader({ webhook, webhookId, afterDeleteTo }: WebhookHead
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                {statusActions.map((action) => (
+                {mayUpdate && statusActions.map((action) => (
                   <DropdownMenuItem
                     key={action.status}
                     onClick={() => setStatusAction(action)}
@@ -180,16 +186,19 @@ export function WebhookHeader({ webhook, webhookId, afterDeleteTo }: WebhookHead
                     {action.label}
                   </DropdownMenuItem>
                 ))}
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  onClick={() => setShowDeleteDialog(true)}
-                  className="text-destructive focus:text-destructive"
-                >
-                  <Trash2 className="mr-2 size-4" />
-                  {t("webhooks.actions.delete")}
-                </DropdownMenuItem>
+                {mayUpdate && mayDelete && <DropdownMenuSeparator />}
+                {mayDelete && (
+                  <DropdownMenuItem
+                    onClick={() => setShowDeleteDialog(true)}
+                    className="text-destructive focus:text-destructive"
+                  >
+                    <Trash2 className="mr-2 size-4" />
+                    {t("webhooks.actions.delete")}
+                  </DropdownMenuItem>
+                )}
               </DropdownMenuContent>
             </DropdownMenu>
+            )}
           </>
         }
       />

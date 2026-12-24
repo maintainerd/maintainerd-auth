@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next"
 import { Eye, Edit, Play, Pause } from "lucide-react"
 import { RowActions, type RowActionItem } from "@/components/data-table"
 import { useUpdateEmailTemplateStatus } from "@/hooks/useEmailTemplates"
+import { useCan } from "@/hooks/useAccess"
 import { useToast } from "@/hooks/useToast"
 import type { EmailTemplate } from "@/services/api/email-templates/types"
 
@@ -16,6 +17,8 @@ export function EmailTemplateActions({ template }: EmailTemplateActionsProps) {
   const location = useLocation()
   const { showError } = useToast()
   const updateStatusMutation = useUpdateEmailTemplateStatus()
+  // Edit and status changes need :update; the server refuses them otherwise (UIX-290).
+  const mayUpdate = useCan("email-template:update")
   const from = `${location.pathname}${location.search}` || "/branding?tab=email-templates"
   const listState = { from, backLabel: t("branding.emailTemplates.backToList") }
 
@@ -32,7 +35,7 @@ export function EmailTemplateActions({ template }: EmailTemplateActionsProps) {
   }
 
   const isActive = template.status === "active"
-  const canEditStatus = !template.isSystem
+  const canEditStatus = mayUpdate && !template.isSystem
 
   const items: RowActionItem[] = [
     {
@@ -41,12 +44,16 @@ export function EmailTemplateActions({ template }: EmailTemplateActionsProps) {
       icon: Eye,
       onSelect: () => navigate(`/branding/email-templates/${template.emailTemplateId}`, { state: listState }),
     },
-    {
-      key: "edit",
-      label: t("branding.emailTemplates.actions.edit"),
-      icon: Edit,
-      onSelect: () => navigate(`/branding/email-templates/${template.emailTemplateId}/edit`, { state: listState }),
-    },
+    ...(mayUpdate
+      ? [
+        {
+          key: "edit",
+          label: t("branding.emailTemplates.actions.edit"),
+          icon: Edit,
+          onSelect: () => navigate(`/branding/email-templates/${template.emailTemplateId}/edit`, { state: listState }),
+        } satisfies RowActionItem,
+        ]
+      : []),
     ...(canEditStatus && isActive
       ? [
           {

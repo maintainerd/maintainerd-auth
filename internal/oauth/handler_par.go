@@ -59,5 +59,6 @@ func (h *OAuthPARHandler) Push(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	writeOAuthJSON(w, http.StatusOK, result)
+	// RFC 9126 §2.2: a stored pushed request is answered 201 Created.
+	writeOAuthJSON(w, http.StatusCreated, result)
 }

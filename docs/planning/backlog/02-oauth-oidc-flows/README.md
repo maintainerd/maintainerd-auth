@@ -48,7 +48,7 @@ The protocol core is carefully built in many places: authorization codes are has
 | ✅ Done | [OAU-036](OAU-036-code-replay-still-revokes-all-client-refresh-families.md) | ⚪ Low | Bug | Code replay still revokes every refresh token of the user+client, contradicting the per-code revocation next to it | Likely |
 | ✅ Done | [OAU-037](OAU-037-acr-values-matched-by-exact-string.md) | ⚪ Low | Bug | `acr_values` is matched by exact string, so a stronger session fails a weaker request | Confirmed |
 | ✅ Done | [OAU-038](OAU-038-token-exchange-drops-dpop-sender-binding.md) | ⚪ Low | Security | Token exchange turns a DPoP-bound subject token into an unbound bearer token | Confirmed |
-| ⬜ Todo | [OAU-042](OAU-042-the-par-endpoint-answers-200-ok-rfc-9126-2-2-requires-201-created.md) | ⚪ Low | Bug | The PAR endpoint answers 200 OK; RFC 9126 §2.2 requires 201 Created | Confirmed |
+| ✅ Done | [OAU-042](OAU-042-the-par-endpoint-answers-200-ok-rfc-9126-2-2-requires-201-created.md) | ⚪ Low | Bug | The PAR endpoint answers 200 OK; RFC 9126 §2.2 requires 201 Created | Confirmed |
 | ⬜ Todo | [OAU-043](OAU-043-par-accepts-a-request-uri-and-request-inside-the-pushed-request.md) | ⚪ Low | Bug | PAR accepts a `request_uri` (and `request`) inside the pushed request | Confirmed |
 | ✅ Done | [OAU-044](OAU-044-unauthorized-client-is-answered-with-http-401-rfc-6749-5-2-gives-it-40.md) | ⚪ Low | Bug | `unauthorized_client` is answered with HTTP 401; RFC 6749 §5.2 gives it 400 | Confirmed |
 <!-- index:end -->

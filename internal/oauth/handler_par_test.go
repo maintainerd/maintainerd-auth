@@ -42,7 +42,7 @@ func TestOAuthPARHandler_Push(t *testing.T) {
 		assert.Equal(t, http.StatusBadRequest, w.Code)
 	})
 
-	t.Run("success returns 200", func(t *testing.T) {
+	t.Run("success returns 201 Created", func(t *testing.T) {
 		svc := &mockOAuthPARService{
 			pushFn: func(context.Context, OAuthPARRequestDTO, OAuthClientCredentials) (*OAuthPARResponseDTO, *apperror.OAuthError) {
 				return &OAuthPARResponseDTO{RequestURI: "urn:ietf:params:oauth:request_uri:abc"}, nil
@@ -57,7 +57,7 @@ func TestOAuthPARHandler_Push(t *testing.T) {
 		})
 		w := httptest.NewRecorder()
 		NewOAuthPARHandler(svc).Push(w, r)
-		assert.Equal(t, http.StatusOK, w.Code)
+		assert.Equal(t, http.StatusCreated, w.Code)
 	})
 
 	t.Run("service error returns oauth error", func(t *testing.T) {

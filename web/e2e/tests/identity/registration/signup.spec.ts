@@ -297,7 +297,10 @@ test.describe('sign-up form', () => {
     await expect(form.terms).toBeChecked()
     await page.keyboard.press('Tab')
     await expect(form.submit).toBeFocused()
-    await expectExactlyOneWrite(page, REGISTER, () => page.keyboard.press('Enter'), () => expect(form.submit).toBeEnabled())
+    // The email is valid and the username is derived from it (AUN-023), so Enter
+    // creates the account and the page moves on to verification: the form is gone.
+    const res = await expectExactlyOneWrite(page, REGISTER, () => page.keyboard.press('Enter'), () => expect(form.heading).toBeHidden())
+    expect(res.ok(), `status ${res.status()}`).toBe(true)
   })
 
   test('I-SGN-21 L: no raw translation key on the form, its errors or the invalid-link page', async ({ page, operator }) => {

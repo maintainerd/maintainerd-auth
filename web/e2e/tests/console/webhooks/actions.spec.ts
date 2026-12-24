@@ -265,7 +265,9 @@ test.describe('webhook events and deliveries', () => {
   })
 
   test('C-WHK-74 A a new endpoint has no deliveries: the empty state, Refresh sends one GET', async ({ page, hooks }) => {
-    const hook = await hooks.seed()
+    // Subscribed to nothing: a subscribe-all endpoint also receives the events other
+    // workers raise in the shared tenant while this one runs, so it is not always empty.
+    const hook = await hooks.seed({ subscribe_all: false })
     await openDetails(page, hook, 'deliveries')
     await expect(page.getByText(/No deliveries/i).first()).toBeVisible()
     const reload = page.waitForResponse((r) => r.url().includes(`${API}/${hook.id}/deliveries`) && r.request().method() === 'GET')

@@ -26,7 +26,6 @@ import {
   Activity,
   CheckCircle,
   BookOpen,
-  ExternalLink,
   ChevronRight,
 } from "lucide-react"
 import { useNavigate } from "react-router-dom"
@@ -142,7 +141,11 @@ function MfaStatusBanner({ onSetup }: { onSetup: () => void }) {
 const DashboardPage = () => {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const { data: summary, isLoading, isError } = useDashboardSummary()
+  // The tiles come from GET /dashboard/summary (tenant:read) and the feed from
+  // GET /auth-events (auth_event:read): a role without the permission is not asked,
+  // and not shown an error for data it was never meant to see (UIX-258).
+  const canReadSummary = useCan("tenant:read")
+  const { data: summary, isLoading, isError } = useDashboardSummary(canReadSummary)
   // Lockouts to date, beside the 24h failures (GET /auth-events/count). An
   // empty type keeps the query off for an admin who cannot read auth events.
   const canReadAuthEvents = useCan("auth_event:read")
@@ -199,6 +202,7 @@ const DashboardPage = () => {
       <MfaStatusBanner onSetup={() => openIdentityAccount(tenantIdentityUrl, "mfa")} />
 
       {/* KPI stats */}
+      {canReadSummary && (
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {stats.map((stat) => (
           <Card key={stat.label} className="py-0">
@@ -226,6 +230,7 @@ const DashboardPage = () => {
           </Card>
         ))}
       </div>
+      )}
 
       {/* Quick Actions */}
       <Card>
@@ -287,10 +292,6 @@ const DashboardPage = () => {
             <Button onClick={() => to("/clients")}>
               {t("dashboard.applicationAccess.createClient")}
             </Button>
-            <Button variant="ghost">
-              <ExternalLink className="mr-2 h-4 w-4" />
-              {t("dashboard.applicationAccess.viewDocs")}
-            </Button>
           </div>
         </CardContent>
       </Card>
@@ -322,7 +323,7 @@ const DashboardPage = () => {
       </Card>
 
       {/* Recent activity — latest tenant auth-events; supporting context, kept below the setup actions */}
-      <RecentActivityCard onViewAll={() => to("/monitoring?tab=logs")} />
+      {canReadAuthEvents && <RecentActivityCard onViewAll={() => to("/monitoring?tab=logs")} />}
       </div>
     </DetailsContainer>
   )

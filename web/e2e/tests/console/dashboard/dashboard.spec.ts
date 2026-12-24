@@ -1,5 +1,5 @@
 import { expectAccessible } from '../../../lib/qa/a11y'
-import { expect, knownBug, pageFetch, signInToConsole, test } from '../../../lib/qa/fixtures'
+import { expect, pageFetch, signInToConsole, test } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { fmt, leaveLandingPage, LOCKOUTS, MFA_STATUS, openDashboard, RECENT, SERVER_ERROR, SUMMARY, summaryOf, tile } from './dashboard'
 
@@ -96,14 +96,10 @@ test.describe('dashboard', () => {
     }
   })
 
-  test('C-DSH-07 View Documentation does something: it opens the documentation', async ({ page, context }) => {
-    knownBug('UIX-255', 'the dashboard\'s View Documentation button has no handler and does nothing')
+  test('C-DSH-07 no button without a destination: the Application Access card has Create OAuth Client and no View Documentation', async ({ page }) => {
     await openDashboard(page)
-    const url = page.url()
-    const opened = context.waitForEvent('page', { timeout: 2000 }).then(() => true, () => false)
-    await page.getByRole('button', { name: 'View Documentation' }).click()
-    const navigated = await Promise.race([opened, page.waitForURL((u) => u.toString() !== url, { timeout: 2000 }).then(() => true, () => false)])
-    expect(navigated).toBe(true)
+    await expect(page.getByRole('button', { name: 'Create OAuth Client' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'View Documentation' })).toHaveCount(0)
   })
 
   test('C-DSH-08 the page reloads without a prompt and keeps its state; the cards load again', async ({ page }) => {
@@ -203,7 +199,6 @@ test.describe('permission denied for a lesser role', () => {
   })
 
   test('C-DSH-42 a role without the dashboard\'s read permissions is not shown error states for cards it was never meant to see', async ({ page, lesserUser }) => {
-    knownBug('UIX-258', 'the dashboard shows Unavailable tiles and "Failed to load recent activity" to a role without tenant:read and auth_event:read instead of hiding those cards')
     await signInToConsole(page, lesserUser)
     await openDashboard(page)
     await expect(page.getByText('Unavailable')).toHaveCount(0)

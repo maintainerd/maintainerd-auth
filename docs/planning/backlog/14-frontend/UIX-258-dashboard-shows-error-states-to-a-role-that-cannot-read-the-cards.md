@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | Low |
 | Confidence | Confirmed (reproduced by Playwright, case C-DSH-42) |
@@ -30,3 +30,6 @@ Hide the stat tiles without `tenant:read` and the Recent Activity card without `
 
 ## Tests to add
 - Console: `DashboardPage.test.tsx` per permission set. Remove the `knownBug('UIX-258', …)` line from C-DSH-42 in `web/e2e/tests/console/dashboard/dashboard.spec.ts`.
+
+## Fix
+The dashboard asks for the summary only with `tenant:read` (`useDashboardSummary(enabled)`) and shows the tiles only then; the Recent Activity card needs `auth_event:read`. Vitest: `DashboardPage.test.tsx` per permission set; the marker is removed from C-DSH-42.

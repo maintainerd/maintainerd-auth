@@ -63,7 +63,7 @@ export function WorkloadIdentityHeader({
               {t("workloadIdentity.header.edit")}
             </Button>
           )}
-          <WorkloadIdentityActions federation={federation} />
+          <WorkloadIdentityActions federation={federation} omitView />
         </div>
       }
     />

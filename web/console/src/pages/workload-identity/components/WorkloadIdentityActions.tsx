@@ -12,9 +12,11 @@ import { useTranslation } from "react-i18next"
 
 interface WorkloadIdentityActionsProps {
   federation: WorkloadIdentityFederation
+  /** On the details page, where "View Details" would point at the page itself. */
+  omitView?: boolean
 }
 
-export function WorkloadIdentityActions({ federation }: WorkloadIdentityActionsProps) {
+export function WorkloadIdentityActions({ federation, omitView = false }: WorkloadIdentityActionsProps) {
   const navigate = useNavigate()
   const { t } = useTranslation()
   const { showSuccess, showError } = useToast()
@@ -54,12 +56,16 @@ export function WorkloadIdentityActions({ federation }: WorkloadIdentityActionsP
   }
 
   const items: RowActionItem[] = [
-    {
-      key: "view",
-      label: t("workloadIdentity.actions.view"),
-      icon: Eye,
-      onSelect: () => navigate(`/workload-identity/${federationId}`),
-    },
+    ...(omitView
+      ? []
+      : [
+          {
+            key: "view",
+            label: t("workloadIdentity.actions.view"),
+            icon: Eye,
+            onSelect: () => navigate(`/workload-identity/${federationId}`),
+          } satisfies RowActionItem,
+        ]),
     ...(mayUpdate
       ? [
           {

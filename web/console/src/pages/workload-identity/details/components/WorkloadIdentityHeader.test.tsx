@@ -27,4 +27,11 @@ describe("WorkloadIdentityHeader", () => {
     })
     expect(screen.queryByRole("button", { name: /edit/i })).not.toBeInTheDocument()
   })
+
+  it("shows no menu at all to a read-only admin, as View Details points at this page (UIX-281)", () => {
+    renderWithProviders(<WorkloadIdentityHeader federation={federation} federationId="fed-1" />, {
+      session: { permissions: ["workload-identity-federation:read"] },
+    })
+    expect(screen.queryByRole("button", { name: /open menu/i })).not.toBeInTheDocument()
+  })
 })

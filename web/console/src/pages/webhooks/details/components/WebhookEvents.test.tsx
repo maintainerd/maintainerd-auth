@@ -25,6 +25,11 @@ vi.mock("@/hooks/useToast", () => ({ useToast: () => ({ showSuccess: vi.fn(), sh
 beforeEach(() => vi.clearAllMocks())
 
 describe("WebhookEvents", () => {
+  it("disables every switch for a read-only role (UIX-290)", () => {
+    renderWithProviders(<WebhookEvents webhookId="w1" />, { session: { permissions: ["webhook-endpoint:read"] } })
+    for (const toggle of screen.getAllByRole("switch")) expect(toggle).toBeDisabled()
+  })
+
   it("sends one subscribe for a double click while the request is in flight (UIX-291)", () => {
     renderWithProviders(<WebhookEvents webhookId="w1" />)
     const toggle = screen.getByRole("switch", { name: /user_created/i })

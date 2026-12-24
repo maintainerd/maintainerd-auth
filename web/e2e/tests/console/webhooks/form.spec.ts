@@ -136,18 +136,17 @@ test.describe('create webhook', () => {
     await expect(form.error(form.url)).toContainText(/https/i)
   })
 
-  test('C-WHK-07 C the server refuses http:// and internal addresses: its reason is shown on the URL field, nothing is created', async ({ page, operator }) => {
+  test('C-WHK-07 C http:// is refused by the form on the URL field with no request; the server refuses internal addresses with its reason on the field, nothing is created', async ({ page, operator }) => {
     const form = new WebhookForm(page)
     await form.openCreate()
-    for (const [bad, reason] of [
-      ['http://hooks.qa.example/plain', /https/i],
-      ['https://169.254.169.254/latest/meta-data', /not allowed|private/i],
-      ['https://10.0.0.5/hook', /not allowed|private/i],
-    ] as const) {
+    await form.url.fill('http://hooks.qa.example/plain')
+    await expectNoWrite(page, CREATE, () => form.url.press('Enter'), () => expect(form.error(form.url)).toContainText(/https/i))
+    expect(await findByUrl(operator, 'http://hooks.qa.example/plain')).toHaveLength(0)
+    for (const bad of ['https://169.254.169.254/latest/meta-data', 'https://10.0.0.5/hook']) {
       await form.url.fill(bad)
       const res = await expectExactlyOneWrite(page, CREATE, () => form.url.press('Enter'), () => expect(form.error(form.url)).toBeVisible())
       expect(res.status(), bad).toBe(400)
-      await expect(form.error(form.url), bad).toContainText(reason)
+      await expect(form.error(form.url), bad).toContainText(/not allowed|private/i)
       expect(await findByUrl(operator, bad)).toHaveLength(0)
       await expect(form.create).toBeEnabled()
     }

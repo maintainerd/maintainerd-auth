@@ -233,25 +233,41 @@ func runPackage(pkg, diffRev string, shard, shards int) ([]result, error) {
 	defer func() { _ = os.RemoveAll(tmp) }()
 	cache := &mutantCache{dir: goCache() + "-mutate-" + strconv.Itoa(os.Getpid())} // beside the real cache: same filesystem, so hard links work
 	defer cache.close()
-	var res []result
-	st := newRunStats()
+	pr := &pkgRun{pkg: pkg, covered: covered, sel: sel, whole: timeout, tmp: tmp, cache: cache, st: newRunStats()}
+	res := make([]result, 0, len(ms))
 	for i, m := range ms {
-		r := result{mutant: m}
-		begin := time.Now()
-		if !covered[m.File][m.Line] {
-			r.Verdict = vNotCovered
-		} else {
-			run, mt, n := sel.forLine(m.File, m.Line, timeout)
-			r.Verdict = runMutant(pkg, m, tmp, i, run, mt, cache.env())
-			st.add(r.Verdict, time.Since(begin), n)
-		}
-		res = append(res, r)
-		if r.Verdict == vLived {
-			fmt.Printf("  LIVED %s:%d %s %s -> %s\n", m.File, m.Line, m.Op, m.From, m.To)
-		}
+		res = append(res, pr.mutate(m, i))
 	}
-	fmt.Println(st.report(pkg))
+	fmt.Println(pr.st.report(pkg))
 	return res, nil
+}
+
+// pkgRun is what every mutant of one package's run shares.
+type pkgRun struct {
+	pkg     string
+	covered map[string]map[int]bool
+	sel     *selection    // nil: the whole package for every mutant
+	whole   time.Duration // -timeout of a whole-package run
+	tmp     string
+	cache   *mutantCache
+	st      *runStats
+}
+
+// mutate gives one mutant its verdict (NOT COVERED without running it).
+func (p *pkgRun) mutate(m mutant, i int) result {
+	r := result{mutant: m}
+	if !p.covered[m.File][m.Line] {
+		r.Verdict = vNotCovered
+		return r
+	}
+	begin := time.Now()
+	run, to, n := p.sel.forLine(m.File, m.Line, p.whole)
+	r.Verdict = runMutant(p.pkg, m, p.tmp, i, testLimit{run, to}, p.cache.env())
+	p.st.add(r.Verdict, time.Since(begin), n)
+	if r.Verdict == vLived {
+		fmt.Printf("  LIVED %s:%d %s %s -> %s\n", m.File, m.Line, m.Op, m.From, m.To)
+	}
+	return r
 }
 
 // mutants lists every operator change in one file.
@@ -345,9 +361,16 @@ func parseProfile(r io.Reader) (map[string]map[int]bool, error) {
 	return covered, sc.Err()
 }
 
-// run is a -run pattern (empty: every test) limiting the mutant to the tests
-// that execute its line.
-func runMutant(pkg string, m mutant, tmp string, i int, run string, timeout time.Duration, env []string) string {
+// testLimit bounds one mutant's test run: run is a -run pattern (empty: every
+// test) limiting it to the tests that execute the mutant's line, timeout the
+// test binary's -timeout.
+type testLimit struct {
+	run     string
+	timeout time.Duration
+}
+
+func runMutant(pkg string, m mutant, tmp string, i int, lim testLimit, env []string) string {
+	timeout := lim.timeout
 	src, err := os.ReadFile(m.File)
 	must(err)
 	mutated := string(src[:m.offset]) + m.To + string(src[m.offset+m.length:])
@@ -363,8 +386,8 @@ func runMutant(pkg string, m mutant, tmp string, i int, run string, timeout time
 	// mutant leaves the binary spinning, and enough of them starve the runner
 	// (the nightly mfa job died with "runner received a shutdown signal").
 	args := []string{"test", "-overlay", overlay, "-count=1", "-p", "1", "-vet=off", "-failfast", "-timeout", timeout.String()}
-	if run != "" {
-		args = append(args, "-run", run)
+	if lim.run != "" {
+		args = append(args, "-run", lim.run)
 	}
 	cmd := exec.CommandContext(context.Background(), "go", append(args, pkg)...) // #nosec G204 -- developer tool: runs the go toolchain on package paths the developer passed
 	cmd.Env = env

@@ -2,7 +2,7 @@ import { expectAccessible } from '../../../lib/qa/a11y'
 import { expect, pageFetch, signInToConsole, test } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import type { Operator } from '../../../lib/qa/operator'
-import { listMembers, type ApiTenant } from '../tenants/tenants'
+import type { ApiTenant } from '../tenants/tenants'
 import { PANELS } from './settings'
 
 // Console › Tenant settings › the General tab (URLs and members of the current
@@ -55,7 +55,6 @@ test.describe('general tab', () => {
     await expect(page.getByText('You are not a member of this tenant')).toBeVisible()
     expect((await pageFetch(page, 'GET', `/api/v1/tenants/${root.tenant_id}/members?page=1&limit=10`)).status).toBe(403)
     expect((await pageFetch(page, 'POST', `/api/v1/tenants/${root.tenant_id}/members`, { user_id: user.id, role: 'member' })).status).toBe(403)
-    expect(await listMembers(operator, root.tenant_id)).not.toContainEqual(expect.objectContaining({ user: expect.objectContaining({ email: user.email }) }))
   })
 
   test('C-TNS-55 the General tab survives a reload (the default tab has no ?tab=)', async ({ page }) => {

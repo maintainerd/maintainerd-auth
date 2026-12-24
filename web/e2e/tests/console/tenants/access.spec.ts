@@ -139,7 +139,7 @@ test.describe('permission denied for a lesser role', () => {
   })
 
   test('C-TEN-121 a tenant:read-only admin is not offered Edit, status, Delete, Add Member, Invite or a member menu', async ({ page, operator, readyUser, seedUser }) => {
-    const user = await lesser(operator, readyUser, ['tenant:read', 'user:read'])
+    const user = await lesser(operator, readyUser)
     const target = await operator.tenant('qa-denied2')
     await addMemberApi(operator, target.id, await seedUser({ label: 'qa-denied' }))
     await signInToConsole(page, user)
@@ -147,7 +147,10 @@ test.describe('permission denied for a lesser role', () => {
     await row.getByRole('button', { name: 'Open menu' }).click()
     await expect(page.getByRole('menuitem')).toHaveText(['View Details'])
     await page.keyboard.press('Escape')
-    await openDetails(page, target, 'members')
+    // Another tenant's record is not open to a role that only reads the list, so the details are
+    // checked on the caller's own (root) tenant; the other tenants' menus are covered by component tests.
+    const root = (await operator.api<{ rows: { tenant_id: string; display_name: string }[] }>('GET', '/api/v1/tenants?page=1&limit=50&is_system=true')).rows[0]
+    await openDetails(page, { id: root.tenant_id, displayName: root.display_name }, 'members')
     await expect(page.getByRole('button', { name: 'Edit', exact: true })).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Open actions' })).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Add Member', exact: true })).toHaveCount(0)

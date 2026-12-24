@@ -31,6 +31,15 @@ describe("access table (UIX-009)", () => {
     expect(canAccess("/security/keys", regular(["security:rotate-keys"]))).toBe(false)
   })
 
+  it("security configure routes need :update, the tabs only :read (UIX-290)", () => {
+    for (const tab of ["mfa", "password", "session", "token", "lockout", "registration", "threat"]) {
+      expect(canAccess(`/security/${tab}/configure`, root(["security-setting:read"]))).toBe(false)
+      expect(canAccess(`/security/${tab}/configure`, root(["security-setting:update"]))).toBe(true)
+    }
+    expect(canAccess("/security/mfa", root(["security-setting:read"]))).toBe(true)
+    expect(canAccess("/security/ip-restrictions", root(["ip-restriction-rule:read"]))).toBe(true)
+  })
+
   it("hubs open with any of their tabs' permissions", () => {
     expect(canAccess("/applications", root(["workload-identity-federation:read"]))).toBe(true)
     expect(canAccess("/applications", root(["user:read"]))).toBe(false)

@@ -367,7 +367,6 @@ test.describe('create identity provider', () => {
   })
 
   test('C-IDP-24 "Allow registration" switched off on the form is saved as off', async ({ page, operator }) => {
-    knownBug('IDP-042', 'POST /identity_providers ignores allow_registration=false: the provider is created with registration allowed')
     const form = new IdpForm(page)
     await form.openCreate()
     const name = slug('qa-noreg', 40)

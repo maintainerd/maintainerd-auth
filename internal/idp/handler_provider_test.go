@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"gorm.io/datatypes"
 )
 
@@ -406,4 +407,38 @@ func TestIdentityProviderHandler_Delete(t *testing.T) {
 		NewIdentityProviderHandler(svc).Delete(w, r)
 		assert.Equal(t, http.StatusOK, w.Code)
 	})
+}
+
+// IDP-042: allow_registration=false is kept; an omitted field defaults to true.
+func TestIdentityProviderHandler_Create_AllowRegistration(t *testing.T) {
+	cases := map[string]struct {
+		extra map[string]any
+		want  bool
+	}{
+		"explicit false": {map[string]any{"allow_registration": false}, false},
+		"explicit true":  {map[string]any{"allow_registration": true}, true},
+		"omitted":        {nil, true},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			body := map[string]any{
+				"name": "test-idp", "display_name": "Test Identity Provider", "provider": "maintainerd",
+				"provider_type": "system", "status": "active", "config": map[string]any{},
+			}
+			for k, v := range tc.extra {
+				body[k] = v
+			}
+			var got IdentityProviderCreateInput
+			svc := &mockIdentityProviderService{
+				createFn: func(in IdentityProviderCreateInput) (*IdentityProviderServiceDataResult, error) {
+					got = in
+					return &IdentityProviderServiceDataResult{Name: in.Name}, nil
+				},
+			}
+			w := httptest.NewRecorder()
+			NewIdentityProviderHandler(svc).Create(w, withTenantAndUser(jsonReq(t, http.MethodPost, "/idps", body)))
+			require.Equal(t, http.StatusCreated, w.Code)
+			assert.Equal(t, tc.want, got.AllowRegistration)
+		})
+	}
 }

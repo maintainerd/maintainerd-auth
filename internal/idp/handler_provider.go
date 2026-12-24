@@ -202,7 +202,7 @@ func (h *IdentityProviderHandler) Create(w http.ResponseWriter, r *http.Request)
 		ProviderClientID:     req.ProviderClientID,
 		ProviderClientSecret: req.ProviderClientSecret,
 		AllowJITProvisioning: req.AllowJITProvisioning,
-		AllowRegistration:    req.AllowRegistration,
+		AllowRegistration:    req.AllowRegistration == nil || *req.AllowRegistration,
 		AllowTokenFederation: req.AllowTokenFederation,
 		AllowTokenExchange:   req.AllowTokenExchange,
 		AllowedAudiences:     req.AllowedAudiences,

@@ -270,15 +270,17 @@ type IdentityProviderDetailResponseDTO struct {
 // allow_token_federation, allowed_audiences and email_domains. Config carries only the
 // remaining JSONB fields (endpoints / scopes / attribute_mapping / system settings).
 type IdentityProviderCreateRequestDTO struct {
-	Name                 string         `json:"name"`
-	DisplayName          string         `json:"display_name"`
-	Provider             string         `json:"provider"`
-	ProviderType         string         `json:"provider_type"`
-	Issuer               string         `json:"issuer"`
-	ProviderClientID     string         `json:"provider_client_id"`
-	ProviderClientSecret string         `json:"provider_client_secret"`
-	AllowJITProvisioning bool           `json:"allow_jit_provisioning"`
-	AllowRegistration    bool           `json:"allow_registration"`
+	Name                 string `json:"name"`
+	DisplayName          string `json:"display_name"`
+	Provider             string `json:"provider"`
+	ProviderType         string `json:"provider_type"`
+	Issuer               string `json:"issuer"`
+	ProviderClientID     string `json:"provider_client_id"`
+	ProviderClientSecret string `json:"provider_client_secret"`
+	AllowJITProvisioning bool   `json:"allow_jit_provisioning"`
+	// AllowRegistration is a pointer so an omitted field defaults to true while an
+	// explicit false is kept (IDP-042).
+	AllowRegistration    *bool          `json:"allow_registration"`
 	AllowTokenFederation bool           `json:"allow_token_federation"`
 	AllowTokenExchange   bool           `json:"allow_token_exchange"`
 	AllowedAudiences     []string       `json:"allowed_audiences"`

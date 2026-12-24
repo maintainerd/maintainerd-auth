@@ -203,10 +203,12 @@ jobs:
       fail-fast: false
       matrix:
         # A package without `shard` runs and gates in this one job. The slow
-        # packages (each mutant reruns the package's tests, ~3-4 s each; the
-        # 2026-12-22 run took 98 min for iam and 102 for client unsharded, and
-        # oauth, authn, idp and middleware passed 120) run `-shard i/n` and
-        # write their raw counts; the mutation-gate job below sums them.
+        # packages (the 2026-12-22 run took 98 min for iam and 102 for client
+        # unsharded, and oauth, authn, idp and middleware passed 120) run
+        # `-shard i/n` and write their raw counts; the mutation-gate job below
+        # sums them. Each mutant runs only the tests that execute its line
+        # (scripts/mutate -select): before that every mutant reran the whole
+        # package, ~75 s for oauth, so its shards stayed at 60 min at 6 and at 16.
         include:
           - package: ./internal/platform/jwt
           - package: ./internal/platform/dpop

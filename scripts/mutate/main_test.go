@@ -69,7 +69,7 @@ func TestRunMutantTimesOutAHungTest(t *testing.T) {
 	if err := os.Chdir(dir); err != nil {
 		t.Fatal(err)
 	}
-	if got := runMutant(".", m, t.TempDir(), 0, 2*time.Second, nil); got != "TIMED OUT" {
+	if got := runMutant(".", m, t.TempDir(), 0, "", 2*time.Second, nil); got != "TIMED OUT" {
 		t.Fatalf("hung mutant verdict = %s, want TIMED OUT", got)
 	}
 }
@@ -133,7 +133,7 @@ func TestRunMutantStopsRunawayMemory(t *testing.T) {
 	maxMutantRSS = 200 << 20
 	t.Cleanup(func() { maxMutantRSS = old })
 	start := time.Now()
-	if got := runMutant(".", m, t.TempDir(), 0, 5*time.Minute, nil); got != vTimedOut {
+	if got := runMutant(".", m, t.TempDir(), 0, "", 5*time.Minute, nil); got != vTimedOut {
 		t.Fatalf("verdict = %s, want %s", got, vTimedOut)
 	}
 	if time.Since(start) > time.Minute {

@@ -6,7 +6,6 @@ import {
   AvatarImage,
   Button,
   DropdownMenu,
-  DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -15,6 +14,7 @@ import {
   cn,
   useSidebar,
 } from "@maintainerd/maintainerd-ui"
+import { DropdownMenuContent } from "@/components/dropdown-menu"
 import { FeatureSearch } from "@/components/navigation/FeatureSearch"
 import { CreateMenu } from "@/components/navigation/CreateMenu"
 import { useAuth } from "@/hooks/useAuth"

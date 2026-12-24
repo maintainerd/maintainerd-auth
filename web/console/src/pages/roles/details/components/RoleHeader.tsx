@@ -5,11 +5,11 @@ import { Edit, Trash2, MoreVertical, Shield, CalendarDays, Play, Pause } from "l
 import {
   Button,
   DropdownMenu,
-  DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@maintainerd/maintainerd-ui"
+import { DropdownMenuContent } from "@/components/dropdown-menu"
 import { ConfirmationDialog, DeleteConfirmationDialog } from "@/components/dialog"
 import { DetailHeaderCard, StatusBadge, type DetailAttribute } from "@/components/details"
 import { useDeleteRole, useUpdateRoleStatus } from "@/hooks/useRoles"

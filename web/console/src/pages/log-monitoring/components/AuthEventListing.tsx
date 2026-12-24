@@ -5,10 +5,10 @@ import { Download } from "lucide-react"
 import {
   Button,
   DropdownMenu,
-  DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@maintainerd/maintainerd-ui"
+import { DropdownMenuContent } from "@/components/dropdown-menu"
 import type { SortingState } from "@tanstack/react-table"
 import { ResourceListing, type FilterGroup } from "@/components/data-table"
 import { authEventColumns } from "./AuthEventColumns"

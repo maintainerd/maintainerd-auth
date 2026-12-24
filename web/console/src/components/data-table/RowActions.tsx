@@ -5,7 +5,6 @@ import { MoreHorizontal, ChevronDown } from "lucide-react"
 import {
   Button,
   DropdownMenu,
-  DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
@@ -13,6 +12,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@maintainerd/maintainerd-ui"
+import { DropdownMenuContent } from "@/components/dropdown-menu"
 import { ConfirmationDialog, DeleteConfirmationDialog } from "@/components/dialog"
 
 export interface RowActionConfirm {

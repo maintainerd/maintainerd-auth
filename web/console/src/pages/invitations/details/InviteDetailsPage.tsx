@@ -5,11 +5,11 @@ import { Mail, Send, Ban, MoreVertical, Workflow, CalendarClock, CalendarDays, C
 import {
   Button,
   DropdownMenu,
-  DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@maintainerd/maintainerd-ui"
+import { DropdownMenuContent } from "@/components/dropdown-menu"
 import { ConfirmationDialog } from "@/components/dialog"
 import { DetailLayout, DetailHeaderCard, StatusBadge, type DetailAttribute } from "@/components/details"
 import { useInvite, useResendInvite, useRevokeInvite } from "@/hooks/useInvites"

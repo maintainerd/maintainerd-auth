@@ -6,10 +6,10 @@ import { Edit, MoreVertical, Play, Pause, Mail, Activity, CalendarDays } from "l
 import {
   Button,
   DropdownMenu,
-  DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@maintainerd/maintainerd-ui"
+import { DropdownMenuContent } from "@/components/dropdown-menu"
 import { ConfirmationDialog } from "@/components/dialog"
 import { DetailHeaderCard, StatusBadge, type DetailAttribute } from "@/components/details"
 import { useUpdateEmailTemplateStatus } from "@/hooks/useEmailTemplates"

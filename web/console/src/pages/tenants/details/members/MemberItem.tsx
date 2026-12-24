@@ -2,11 +2,11 @@ import {
   Badge,
   Button,
   DropdownMenu,
-  DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@maintainerd/maintainerd-ui"
+import { DropdownMenuContent } from "@/components/dropdown-menu"
 import { User, Shield, Trash2, MoreHorizontal, ArrowRightLeft } from "lucide-react"
 import { ListingItemCard, ListingItemMeta } from "@/components/details"
 import { useTranslation } from "react-i18next"

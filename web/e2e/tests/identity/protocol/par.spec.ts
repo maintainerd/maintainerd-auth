@@ -20,7 +20,7 @@ test.describe('pushed authorization requests', () => {
     const client = await createClient(operator)
     const { verifier, params } = parParams()
     const pushed = await post(ctx, PAR, params, { basic: client })
-    expect(pushed.status, JSON.stringify(pushed.body)).toBeLessThan(300)
+    expect(pushed.status, JSON.stringify(pushed.body)).toBe(201)
     expectNoStore(pushed)
     expect(pushed.body.request_uri).toMatch(REQUEST_URI)
     expect(pushed.body.expires_in).toBeGreaterThan(0)
@@ -45,7 +45,6 @@ test.describe('pushed authorization requests', () => {
   })
 
   test('P-OAU-64 the response is 201 Created, as RFC 9126 §2.2 requires', async ({ operator }) => {
-    knownBug('OAU-042', 'POST /oauth/par answers 200 instead of 201 Created')
     const ctx = await api(IDENTITY_API)
     const client = await createClient(operator)
     const pushed = await post(ctx, PAR, parParams().params, { basic: client })
@@ -113,7 +112,7 @@ test.describe('pushed authorization requests', () => {
     const client = await createClient(operator, { type: 'spa', redirectUris: [REDIRECT, `${REDIRECT}2`] })
     const { params } = parParams()
     const pushed = await post(ctx, PAR, params, { none: client.id })
-    expect(pushed.status, JSON.stringify(pushed.body)).toBeLessThan(300)
+    expect(pushed.status, JSON.stringify(pushed.body)).toBe(201)
     const bearer = await signIn(ctx, await readyUser({ label: 'qa-po' }), client.id)
     // The browser tries to send the code somewhere else, even to another registered URI.
     const res = await authorizeRaw(ctx, bearer, { client_id: client.id, request_uri: pushed.body.request_uri, redirect_uri: `${REDIRECT}2`, state: 'other-state' })

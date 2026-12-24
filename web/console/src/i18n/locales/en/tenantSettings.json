@@ -85,5 +85,11 @@
     "toast": {
       "saved": "Maintenance config saved successfully"
     }
+  },
+  "discardDialog": {
+    "title": "Discard changes?",
+    "description": "You have unsaved changes. If you leave now, they will be lost.",
+    "confirm": "Discard changes",
+    "cancel": "Keep editing"
   }
 }

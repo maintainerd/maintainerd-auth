@@ -7,10 +7,25 @@ import { lazyT } from '@/i18n'
 // window_duration_seconds, exempt_ips and endpoint_overrides are accepted — a
 // field the backend has no concept of (there was a per_api_key here) makes the
 // whole panel unsaveable, not just that one switch.
+// The upper bounds ValidateRateLimitConfig enforces (requests_per_window 1-100000,
+// window_duration_seconds 1-3600). An emptied box is `undefined`, so `required`
+// reaches it (UIX-270).
+export const RATE_LIMIT_MAX_REQUESTS = 100000
+export const RATE_LIMIT_MAX_WINDOW_SECONDS = 3600
+
+const boundedWhole = (max: number) =>
+  yup
+    .number()
+    .typeError(lazyT('validation.number.required'))
+    .required(lazyT('validation.number.required'))
+    .integer(lazyT('validation.number.wholeNumber'))
+    .min(1, lazyT('validation.number.atLeast', { min: 1 }))
+    .max(max, lazyT('validation.number.cannotExceed', { max }))
+
 export const rateLimitConfigSchema = yup.object({
   enabled: yup.boolean().required(),
-  requests_per_window: yup.number().required().min(1, lazyT('validation.number.atLeast', { min: 1 })).integer(),
-  window_duration_seconds: yup.number().required().min(1, lazyT('validation.number.atLeast', { min: 1 })).integer(),
+  requests_per_window: boundedWhole(RATE_LIMIT_MAX_REQUESTS),
+  window_duration_seconds: boundedWhole(RATE_LIMIT_MAX_WINDOW_SECONDS),
   per_ip: yup.boolean().required(),
 }).required()
 

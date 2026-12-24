@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | Low |
 | Confidence | Confirmed (reproduced by Playwright, cases C-TNS-16 and C-TNS-17) |
@@ -31,3 +31,6 @@ Add `.max(100000)`, `.max(3600)`, `.max(3650)` and a trimmed `required` on the m
 
 ## Tests to add
 - Console: schema tests at the limits. Remove the `knownBug('UIX-253', …)` lines from C-TNS-16 and C-TNS-17 in `web/e2e/tests/console/tenant-settings/panels.spec.ts`.
+
+## Fix
+`rateLimitConfigSchema` now stops at 100000 requests and 3600 seconds, `auditConfigSchema` at 3650 days (`.max` with the catalog's "Cannot exceed" message, whole numbers only), and `maintenanceConfigSchema` refuses a message of only whitespace. Each refusal shows on its field with no request. Vitest: `settingsSchemas.test.ts` at each limit and `SettingsPanels.test.tsx`; the `knownBug` markers are removed from C-TNS-16 and C-TNS-17.

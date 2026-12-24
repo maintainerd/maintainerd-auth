@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | Low |
 | Confidence | Confirmed (reproduced by Playwright, case C-TNS-30) |
@@ -30,3 +30,6 @@ Wire `useUnsavedChangesGuard(isDirty)` into the three panels (and guard the tab 
 
 ## Tests to add
 - Console: `SettingsPanels.test.tsx` dirty-state test. Remove the `knownBug('UIX-254', …)` line from C-TNS-30 in `web/e2e/tests/console/tenant-settings/panels.spec.ts`.
+
+## Fix
+Each settings panel reports its unsaved edit (`onDirtyChange`, and `useUnsavedChangesGuard` for the browser's own prompt on reload); `TenantSettingsPage` asks "Discard changes?" before a tab switch drops it. A saved panel resets to clean. Vitest: `TenantSettingsPage.test.tsx` and `SettingsPanels.test.tsx`; the marker is removed from C-TNS-30.

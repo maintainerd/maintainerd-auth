@@ -1,5 +1,5 @@
 import { expectAccessible } from '../../../lib/qa/a11y'
-import { expect, knownBug, signInToConsole, test, toast, uniqueName } from '../../../lib/qa/fixtures'
+import { expect, signInToConsole, test, toast, uniqueName } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { expectExactlyOneWrite, expectNoWrite, rapidClick } from '../../../lib/qa/writes'
 import { PANELS, put, restore, SERVER_ERROR, SERVER_ERROR_TEXT, SettingsPage, snapshot, type Panel, type Snapshot } from './settings'
@@ -217,7 +217,6 @@ test.describe('required fields, formats and boundaries', () => {
   })
 
   test('C-TNS-16 a number above the server\'s maximum is refused on the field before a request is sent', async ({ page }) => {
-    knownBug('UIX-253', 'the settings forms lack the server\'s upper bounds and the whitespace rule: the server\'s 400 comes back as a toast')
     const s = new SettingsPage(page)
     await s.open('rate-limit')
     await s.requests.fill('100001')
@@ -230,7 +229,6 @@ test.describe('required fields, formats and boundaries', () => {
   })
 
   test('C-TNS-17 a whitespace-only maintenance message is refused on the field before a request is sent', async ({ page }) => {
-    knownBug('UIX-253', 'the settings forms lack the server\'s upper bounds and the whitespace rule: the server\'s 400 comes back as a toast')
     const s = new SettingsPage(page)
     await s.open('maintenance')
     await s.message.fill('     ')
@@ -238,7 +236,6 @@ test.describe('required fields, formats and boundaries', () => {
   })
 
   test('C-TNS-18 clearing a number field leaves it empty so a new number can be typed', async ({ page }) => {
-    knownBug('UIX-270', 'an emptied number field is put back to 1 at once, so typing 5 after clearing makes 15')
     const s = new SettingsPage(page)
     await s.open('rate-limit')
     await s.requests.press('ControlOrMeta+A')
@@ -303,7 +300,6 @@ test.describe('double submit and server errors', () => {
 
 test.describe('reload, back and tabs', () => {
   test('C-TNS-30 an unsaved edit asks before the page is reloaded', async ({ page }) => {
-    knownBug('UIX-254', 'the settings panels have no unsaved-changes guard: a reload or a tab switch drops the edit silently')
     const s = new SettingsPage(page)
     await s.open('rate-limit')
     await s.requests.fill('777')
@@ -346,7 +342,6 @@ test.describe('reload, back and tabs', () => {
   })
 
   test('C-TNS-33 one press of Back returns to the previous tab', async ({ page }) => {
-    knownBug('UIX-256', 'every tab change on the settings page adds two history entries, so Back needs two presses')
     const s = new SettingsPage(page)
     await s.open('general')
     await page.getByRole('tab', { name: 'Audit' }).click()

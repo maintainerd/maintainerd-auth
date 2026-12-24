@@ -1,5 +1,5 @@
 import { expectAccessible } from '../../../lib/qa/a11y'
-import { expect, knownBug, pageFetch, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
+import { expect, pageFetch, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { expectExactlyOneWrite } from '../../../lib/qa/writes'
 import type { Operator } from '../../../lib/qa/operator'
@@ -38,7 +38,6 @@ test.describe('general tab', () => {
   })
 
   test('C-TNS-51 the members card lists the current tenant\'s members for an admin who holds tenant:read', async ({ page }) => {
-    knownBug('UIX-257', 'Settings › General fails to load the members for an admin who is not a member of the tenant (403), yet offers Add Member and Invite')
     await page.goto('/settings')
     await expect(page.getByText('Tenant Members')).toBeVisible()
     await expect(page.getByText('Failed to load members')).toHaveCount(0)
@@ -150,7 +149,6 @@ test.describe('permission denied for a lesser role', () => {
   })
 
   test('C-TNS-63 a read-only admin is not offered Save Changes (the panels are read-only for a role that cannot update)', async ({ page, operator, readyUser }) => {
-    knownBug('UIX-269', 'the settings panels and the General tab offer Save Changes, Add Member and Invite to a role that cannot update (the UIX-233 class)')
     const role = await operator.role(['tenant-setting:read', 'tenant:read'], 'qa-tns-ro')
     await signInToConsole(page, await readyUser({ roleIds: [role.id] }))
     const s = new SettingsPage(page)

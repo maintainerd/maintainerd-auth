@@ -98,9 +98,12 @@ const RULES: Rule[] = [
   ["/settings", { any: ["tenant-setting:read", "tenant:read"] }],
 ]
 
+/** Tenant and tenant-setting writes with no route of their own (menus and Save buttons check them with useCan, UIX-269). */
+const TENANT_ACTIONS: readonly string[] = ["tenant:update", "tenant:delete", "tenant-setting:update"]
+
 /** Every permission the table checks (tests grant these to a full admin). */
 export const ACCESS_PERMISSIONS: readonly string[] = [
-  ...new Set([...RULES.flatMap(([, rule]) => rule.any ?? []), ...USER_DELETE, ...ROLE_CLIENT_ACTIONS, ...DELETE_ACTIONS]),
+  ...new Set([...RULES.flatMap(([, rule]) => rule.any ?? []), ...USER_DELETE, ...ROLE_CLIENT_ACTIONS, ...DELETE_ACTIONS, ...TENANT_ACTIONS]),
 ]
 
 export function accessRuleFor(pathname: string): AccessRule | undefined {

@@ -28,6 +28,7 @@
   },
   "maintenanceConfig": {
     "messageRequired": "Message is required",
+    "messageMax": "Message must not exceed {max} characters",
     "scheduledEndAfterStart": "Scheduled end must be after scheduled start"
   },
   "branding": {
@@ -204,6 +205,7 @@
     "tenantNameMin": "Tenant name must be at least {min} characters",
     "tenantNameMax": "Tenant name must not exceed {max} characters",
     "tenantNamePattern": "Tenant name can only contain lowercase letters, numbers, and hyphens",
+    "tenantNameEdges": "Tenant name must start and end with a letter or number",
     "displayNameRequired": "Display name is required",
     "displayNameMin": "Display name must be at least {min} characters",
     "displayNameMax": "Display name must not exceed {max} characters",

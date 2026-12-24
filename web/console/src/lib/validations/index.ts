@@ -134,6 +134,13 @@ export {
   type TokenConfigFormData
 } from './tokenConfigSchema'
 
+// MFA Config schemas
+export {
+  mfaConfigSchema,
+  MFA_LIMITS,
+  type MfaConfigFormData
+} from './mfaConfigSchema'
+
 // Lockout Config schemas
 export {
   lockoutConfigSchema,

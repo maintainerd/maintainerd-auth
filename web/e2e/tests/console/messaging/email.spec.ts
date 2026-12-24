@@ -127,7 +127,6 @@ test.describe('email delivery form', () => {
   })
 
   test('C-MSG-05 B an empty From Address: its own message, the summary counts it, aria-invalid, no PUT', async ({ page }) => {
-    knownBug('UIX-286', 'the messaging configure forms show no error summary and show a server refusal only as a toast')
     const form = new ConfigForm(page, 'email')
     await form.open()
     await form.text('Host').fill('smtp.qa.example')
@@ -232,7 +231,6 @@ test.describe('email delivery form', () => {
   })
 
   test('C-MSG-11 D a 256-character host, user name or sender name is refused on the field before any request', async ({ page }) => {
-    knownBug('UIX-286', 'the messaging configure forms show no error summary and show a server refusal only as a toast')
     const form = new ConfigForm(page, 'email')
     await form.open()
     await form.text('From Address *').fill(VALID.from_address)
@@ -281,7 +279,6 @@ test.describe('email delivery form', () => {
   })
 
   test('C-MSG-15 G a real 400 from the server (a field the form lets through): its reason is shown on the form', async ({ page, operator }) => {
-    knownBug('UIX-286', 'the messaging configure forms show no error summary and show a server refusal only as a toast')
     await withEmailConfig(operator, async () => {
       const form = new ConfigForm(page, 'email')
       await form.open()

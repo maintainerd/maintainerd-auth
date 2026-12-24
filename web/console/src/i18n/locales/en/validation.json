@@ -1,5 +1,6 @@
 {
   "number": {
+    "required": "Enter a number",
     "atLeast": "Must be at least {min}",
     "atMost": "Must be at most {max}",
     "cannotExceed": "Cannot exceed {max}",
@@ -9,6 +10,7 @@
   "webhook": {
     "urlRequired": "URL is required",
     "urlInvalid": "Must be a valid URL (e.g. https://example.com/webhook)",
+    "urlHttps": "Webhook URL must use https",
     "urlMax": "URL must not exceed {max} characters",
     "descriptionMax": "Description must not exceed {max} characters",
     "maxRetriesType": "Max retries must be a number",
@@ -84,7 +86,14 @@
     "minStrengthScoreRange": "Must be {min}–{max}"
   },
   "registrationConfig": {
-    "accountDeletionGraceDaysMin": "Must be {min} or more"
+    "accountDeletionGraceDaysMin": "Must be {min} or more",
+    "autoConfirmWithVerification": "Auto-confirm cannot be on while email verification is required"
+  },
+  "securityRules": {
+    "recoveryCodesRange": "Enter 0, or a number from 8 to 16",
+    "maxLockoutBelowDuration": "Must be at least the lockout duration ({min})",
+    "stepUpAboveBlock": "Must not be above the block threshold ({max})",
+    "sameSiteNoneNeedsSecure": "SameSite None requires secure cookies"
   },
   "auditConfig": {
     "logLevelInvalid": "Invalid log level"

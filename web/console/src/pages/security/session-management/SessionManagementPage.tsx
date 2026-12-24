@@ -20,6 +20,7 @@ import { useToast } from '@/hooks/useToast'
 import { ConfirmationDialog } from '@/components/dialog'
 import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
 import { sessionSettingsSchema, type SessionSettingsFormData } from '@/lib/validations'
+import { numberFieldProps } from '@/lib/numberField'
 
 const BACKEND_FIELD_MAP: Record<string, keyof SessionSettingsFormData> = {
   access_token_ttl_minutes: 'access_token_ttl_minutes',
@@ -53,7 +54,7 @@ export default function SessionManagementPage() {
   const { data: saved, isLoading, isError } = useSessionSettings()
   const updateMutation = useUpdateSessionSettings()
 
-  const { handleSubmit, reset, watch, setValue, setError, formState: { errors, isSubmitting, isDirty } } = useForm<SessionSettingsFormData>({
+  const { handleSubmit, trigger, reset, watch, setValue, setError, formState: { errors, isSubmitting, isDirty, isSubmitted } } = useForm<SessionSettingsFormData>({
     resolver: yupResolver(sessionSettingsSchema),
     defaultValues: {
       access_token_ttl_minutes: 15,
@@ -95,6 +96,8 @@ export default function SessionManagementPage() {
     Object.entries(updates).forEach(([key, value]) => {
       setValue(key as keyof SessionSettingsFormData, value, { shouldValidate: false, shouldDirty: true })
     })
+    // After a first submit, errors follow the value as it is edited (UIX-294).
+    if (isSubmitted) void trigger()
   }
 
   const onSubmit = async (data: SessionSettingsFormData) => {
@@ -181,8 +184,8 @@ export default function SessionManagementPage() {
             </CardHeader>
             <CardContent>
               <div className="grid gap-4 md:grid-cols-2">
-                <FormInputField label={t('security.sessions.form.lifetimes.accessTtl')} description={t('security.sessions.form.lifetimes.accessTtlDescription')} type="number" value={formValues.access_token_ttl_minutes.toString()} onChange={(e) => handleUpdate({ access_token_ttl_minutes: parseInt(e.target.value) || 1 })} error={errors.access_token_ttl_minutes?.message} disabled={isBusy} />
-                <FormInputField label={t('security.sessions.form.lifetimes.refreshTtl')} description={t('security.sessions.form.lifetimes.refreshTtlDescription')} type="number" value={formValues.refresh_token_ttl_days.toString()} onChange={(e) => handleUpdate({ refresh_token_ttl_days: parseInt(e.target.value) || 1 })} error={errors.refresh_token_ttl_days?.message} disabled={isBusy} />
+                <FormInputField label={t('security.sessions.form.lifetimes.accessTtl')} description={t('security.sessions.form.lifetimes.accessTtlDescription')} type="number" {...numberFieldProps(formValues.access_token_ttl_minutes, (v) => handleUpdate({ access_token_ttl_minutes: v }))} error={errors.access_token_ttl_minutes?.message} disabled={isBusy} />
+                <FormInputField label={t('security.sessions.form.lifetimes.refreshTtl')} description={t('security.sessions.form.lifetimes.refreshTtlDescription')} type="number" {...numberFieldProps(formValues.refresh_token_ttl_days, (v) => handleUpdate({ refresh_token_ttl_days: v }))} error={errors.refresh_token_ttl_days?.message} disabled={isBusy} />
               </div>
             </CardContent>
           </Card>
@@ -194,9 +197,9 @@ export default function SessionManagementPage() {
             </CardHeader>
             <CardContent>
               <div className="grid gap-4 md:grid-cols-3">
-                <FormInputField label={t('security.sessions.form.timeouts.idle')} type="number" value={formValues.idle_timeout_minutes.toString()} onChange={(e) => handleUpdate({ idle_timeout_minutes: parseInt(e.target.value) || 1 })} error={errors.idle_timeout_minutes?.message} disabled={isBusy} />
-                <FormInputField label={t('security.sessions.form.timeouts.absolute')} type="number" value={formValues.absolute_timeout_hours.toString()} onChange={(e) => handleUpdate({ absolute_timeout_hours: parseInt(e.target.value) || 1 })} error={errors.absolute_timeout_hours?.message} disabled={isBusy} />
-                <FormInputField label={t('security.sessions.form.timeouts.maxConcurrent')} description={t('security.sessions.form.timeouts.maxConcurrentDescription')} type="number" value={formValues.max_concurrent_sessions.toString()} onChange={(e) => handleUpdate({ max_concurrent_sessions: parseInt(e.target.value) || 0 })} error={errors.max_concurrent_sessions?.message} disabled={isBusy} />
+                <FormInputField label={t('security.sessions.form.timeouts.idle')} type="number" {...numberFieldProps(formValues.idle_timeout_minutes, (v) => handleUpdate({ idle_timeout_minutes: v }))} error={errors.idle_timeout_minutes?.message} disabled={isBusy} />
+                <FormInputField label={t('security.sessions.form.timeouts.absolute')} type="number" {...numberFieldProps(formValues.absolute_timeout_hours, (v) => handleUpdate({ absolute_timeout_hours: v }))} error={errors.absolute_timeout_hours?.message} disabled={isBusy} />
+                <FormInputField label={t('security.sessions.form.timeouts.maxConcurrent')} description={t('security.sessions.form.timeouts.maxConcurrentDescription')} type="number" {...numberFieldProps(formValues.max_concurrent_sessions, (v) => handleUpdate({ max_concurrent_sessions: v }))} error={errors.max_concurrent_sessions?.message} disabled={isBusy} />
               </div>
             </CardContent>
           </Card>
@@ -209,7 +212,7 @@ export default function SessionManagementPage() {
             <CardContent className="space-y-4">
               <FormSwitchSubContainer label={t('security.sessions.form.rotation.rotate')} description={t('security.sessions.form.rotation.rotateDescription')} checked={formValues.rotate_refresh_tokens} onCheckedChange={(v) => handleUpdate({ rotate_refresh_tokens: v })} disabled={isBusy} />
               <div className="grid gap-4 md:grid-cols-2">
-                <FormInputField label={t('security.sessions.form.rotation.reuseGrace')} description={t('security.sessions.form.rotation.reuseGraceDescription')} type="number" value={formValues.refresh_token_reuse_interval_seconds.toString()} onChange={(e) => handleUpdate({ refresh_token_reuse_interval_seconds: parseInt(e.target.value) || 0 })} error={errors.refresh_token_reuse_interval_seconds?.message} disabled={isBusy} />
+                <FormInputField label={t('security.sessions.form.rotation.reuseGrace')} description={t('security.sessions.form.rotation.reuseGraceDescription')} type="number" {...numberFieldProps(formValues.refresh_token_reuse_interval_seconds, (v) => handleUpdate({ refresh_token_reuse_interval_seconds: v }))} error={errors.refresh_token_reuse_interval_seconds?.message} disabled={isBusy} />
               </div>
             </CardContent>
           </Card>
@@ -221,7 +224,7 @@ export default function SessionManagementPage() {
             </CardHeader>
             <CardContent>
               <div className="grid gap-3 sm:grid-cols-2">
-                <FormSwitchSubContainer label={t('security.sessions.form.cookies.secure')} description={t('security.sessions.form.cookies.secureDescription')} checked={formValues.cookie_secure} onCheckedChange={(v) => handleUpdate({ cookie_secure: v })} disabled={isBusy} />
+                <FormSwitchSubContainer label={t('security.sessions.form.cookies.secure')} description={t('security.sessions.form.cookies.secureDescription')} checked={formValues.cookie_secure} onCheckedChange={(v) => handleUpdate({ cookie_secure: v })} error={errors.cookie_secure?.message} disabled={isBusy} />
                 <FormSwitchSubContainer label={t('security.sessions.form.cookies.httpOnly')} description={t('security.sessions.form.cookies.httpOnlyDescription')} checked={formValues.cookie_http_only} onCheckedChange={(v) => handleUpdate({ cookie_http_only: v })} disabled={isBusy} />
                 <FormSwitchSubContainer label={t('security.sessions.form.cookies.revoke')} description={t('security.sessions.form.cookies.revokeDescription')} checked={formValues.revoke_sessions_on_password_change} onCheckedChange={(v) => handleUpdate({ revoke_sessions_on_password_change: v })} disabled={isBusy} />
                 <div data-md-listing-nested className="rounded-md border p-4">

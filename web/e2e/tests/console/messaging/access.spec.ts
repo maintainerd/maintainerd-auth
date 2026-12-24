@@ -1,5 +1,5 @@
 import { expectAccessible } from '../../../lib/qa/a11y'
-import { expect, knownBug, pageFetch, signInToConsole, test } from '../../../lib/qa/fixtures'
+import { expect, pageFetch, signInToConsole, test } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { EMAIL_API, HEADER_KBD, SMS_API, withEmailConfig, withSmsConfig, type EmailConfig, type SmsConfig } from './messaging'
 
@@ -50,7 +50,6 @@ test.describe('messaging tabs', () => {
 
 test.describe('messaging: permission denied for a lesser role', () => {
   test('C-MSG-100 H an admin with only the read permissions sees both tabs, no Configure button; the configure routes are refused', async ({ page, operator, readyUser }) => {
-    knownBug('UIX-290', 'menus and headers offer actions the signed-in role cannot perform (templates, webhooks, security rules)')
     const reader = await operator.role(['email-config:read', 'sms-config:read', 'user:read'], 'qa-msg-reader')
     const lesser = await readyUser({ roleIds: [reader.id], totp: true })
     await signInToConsole(page, lesser)

@@ -3,11 +3,11 @@ import { useTranslation } from "react-i18next"
 import {
   Button,
   DropdownMenu,
-  DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@maintainerd/maintainerd-ui"
+import { DropdownMenuContent } from "@/components/dropdown-menu"
 import type { UserProfile } from "@/services/api/users/types"
 
 interface ProfileActionsProps {

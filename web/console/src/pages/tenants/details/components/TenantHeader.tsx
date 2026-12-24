@@ -4,11 +4,11 @@ import { Building2, CalendarDays, Edit, Fingerprint, Hash, MoreVertical, User, T
 import {
   Button,
   DropdownMenu,
-  DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@maintainerd/maintainerd-ui"
+import { DropdownMenuContent } from "@/components/dropdown-menu"
 import { useDeleteTenant, useUpdateTenantStatus } from "@/hooks/useTenants"
 import { useToast } from "@/hooks/useToast"
 import { useControlledMode } from "@/hooks/useSetup"

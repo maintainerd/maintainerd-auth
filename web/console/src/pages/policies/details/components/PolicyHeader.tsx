@@ -14,11 +14,11 @@ import {
 import {
   Button,
   DropdownMenu,
-  DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@maintainerd/maintainerd-ui"
+import { DropdownMenuContent } from "@/components/dropdown-menu"
 import { useDeletePolicy, useUpdatePolicyStatus } from "@/hooks/usePolicies"
 import { useToast } from "@/hooks/useToast"
 import { ConfirmationDialog, DeleteConfirmationDialog } from "@/components/dialog"

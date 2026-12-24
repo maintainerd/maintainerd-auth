@@ -31,9 +31,27 @@ export default defineConfig([
   // dist + coverage are build/test output, so they are not linted.
   globalIgnores(['dist', 'coverage']),
   // Primitives, loading tiers and status messages come from the package
-  // (UIX-210); a new copy under src/components/ui fails lint.
+  // (UIX-210); a new copy under src/components/ui fails lint. Dropdown menu
+  // content is the console's own, which leaves focus in a dialog an item opened.
   {
     files: ['**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': ['error', {
+        paths: [{
+          name: '@maintainerd/maintainerd-ui',
+          importNames: ['DropdownMenuContent'],
+          message: 'Import DropdownMenuContent from @/components/dropdown-menu: it does not take focus back from a dialog one of its items opened.',
+        }],
+        patterns: [{
+          regex: '^@/components/ui/',
+          message: 'Import primitives from @maintainerd/maintainerd-ui (UIX-210).',
+        }],
+      }],
+    },
+  },
+  // The wrapper itself.
+  {
+    files: ['src/components/dropdown-menu/DropdownMenuContent.tsx'],
     rules: {
       'no-restricted-imports': ['error', {
         patterns: [{

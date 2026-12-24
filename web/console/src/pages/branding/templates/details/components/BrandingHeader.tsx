@@ -5,10 +5,10 @@ import { Edit, Trash2, MoreVertical, Palette, CalendarDays, CheckCircle2, Rotate
 import {
   Button,
   DropdownMenu,
-  DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@maintainerd/maintainerd-ui"
+import { DropdownMenuContent } from "@/components/dropdown-menu"
 import { DeleteConfirmationDialog, ConfirmationDialog } from "@/components/dialog"
 import { DetailHeaderCard, StatusBadge, type DetailAttribute } from "@/components/details"
 import { useDeleteBranding, useActivateBranding, useRestoreBranding } from "@/hooks/useBranding"

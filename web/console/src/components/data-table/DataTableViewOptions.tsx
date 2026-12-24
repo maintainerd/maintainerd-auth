@@ -5,9 +5,9 @@ import {
   Button,
   DropdownMenu,
   DropdownMenuCheckboxItem,
-  DropdownMenuContent,
   DropdownMenuTrigger,
 } from "@maintainerd/maintainerd-ui"
+import { DropdownMenuContent } from "@/components/dropdown-menu"
 
 interface DataTableViewOptionsProps<TData> {
   table: Table<TData>

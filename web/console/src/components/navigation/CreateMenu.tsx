@@ -22,12 +22,12 @@ import {
 import {
   Button,
   DropdownMenu,
-  DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@maintainerd/maintainerd-ui"
+import { DropdownMenuContent } from "@/components/dropdown-menu"
 
 type CreateItem = { labelKey: ParseKeys; route: string; icon: LucideIcon }
 type CreateGroup = { labelKey: ParseKeys; items: CreateItem[] }

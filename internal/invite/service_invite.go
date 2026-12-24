@@ -261,6 +261,16 @@ func (s *inviteService) send(
 			invite.CallbackURL = callbackURL
 		}
 
+		// An address that already has a live pending invitation is not invited a
+		// second time, in any letter case (IDP-039): resend refreshes the link.
+		pending, err := s.inviteRepo.FindPendingByEmail(txCtx, tenantID, email)
+		if err != nil {
+			return err
+		}
+		if pending != nil {
+			return apperror.NewConflict("this email already has a pending invitation; resend it instead")
+		}
+
 		if _, err := s.inviteRepo.Create(txCtx, invite); err != nil {
 			return err
 		}

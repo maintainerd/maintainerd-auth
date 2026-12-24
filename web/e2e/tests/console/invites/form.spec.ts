@@ -157,7 +157,6 @@ test.describe('invite form', () => {
   })
 
   test('C-INV-11 inviting an address that already has a pending invitation does not create a second live link', async ({ operator }) => {
-    knownBug('IDP-039', 'a second invitation to the same address, in any letter case, is stored next to the pending one: two live links')
     const first = await seedInvite(operator)
     const res = await operator.raw('POST', '/api/v1/invite', { email: first.email })
     expect([200, 201, 400, 409], `second invite answered ${res.status()}`).toContain(res.status())
@@ -166,7 +165,6 @@ test.describe('invite form', () => {
   })
 
   test('C-INV-18 an address differing only by case is the same address', async ({ operator }) => {
-    knownBug('IDP-039', 'a second invitation to the same address, in any letter case, is stored next to the pending one: two live links')
     const first = await seedInvite(operator)
     await operator.raw('POST', '/api/v1/invite', { email: first.email.toUpperCase() })
     const pending = (await invitesFor(operator, first.email)).filter((i) => i.status === 'pending')

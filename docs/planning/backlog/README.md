@@ -167,7 +167,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [03-authn-mfa-sessions](03-authn-mfa-sessions/README.md) | 1 | 8 | 15 | 3 | 27 | 27/27 | 1 |
 | [04-tenancy-clients-setup](04-tenancy-clients-setup/README.md) | 0 | 5 | 14 | 11 | 30 | 29/30 | 0 |
 | [05-iam-pdp-grpc-federation](05-iam-pdp-grpc-federation/README.md) | 1 | 12 | 20 | 11 | 44 | 43/44 | 0 |
-| [06-idp-users-privacy](06-idp-users-privacy/README.md) | 1 | 5 | 18 | 11 | 35 | 32/35 | 8 |
+| [06-idp-users-privacy](06-idp-users-privacy/README.md) | 1 | 5 | 18 | 11 | 35 | 33/35 | 8 |
 | [07-platform-infra](07-platform-infra/README.md) | 0 | 5 | 25 | 20 | 50 | 48/50 | 2 |
 | [08-ecosystem-sdk-integration](08-ecosystem-sdk-integration/README.md) | 0 | 7 | 20 | 8 | 35 | 23/35 | 5 |
 | [09-data-models-performance](09-data-models-performance/README.md) | 1 | 10 | 10 | 6 | 27 | 22/27 | 0 |
@@ -176,7 +176,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 5 | 7 | 7/7 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 13 | 7 | 23 | 23/23 | 0 |
 | [14-frontend](14-frontend/README.md) | 0 | 10 | 77 | 58 | 145 | 105/145 | 0 |
-| **Total** | **16** | **94** | **258** | **159** | **527** | **436/527** | **27** |
+| **Total** | **16** | **94** | **258** | **159** | **527** | **437/527** | **27** |
 
 ### All tickets (most severe first)
 
@@ -621,7 +621,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | 🔁 Duplicate | [IDP-033](06-idp-users-privacy/IDP-033-profile-picture-readable-across-tenants.md) | 06-idp-users-privacy | ⚪ Low | Security | Any holder of `user:read` in any tenant can fetch any tenant's profile pictures by profile UUID (→ TEN-018) | Confirmed |
 | 🔁 Duplicate | [IDP-034](06-idp-users-privacy/IDP-034-no-upstream-logout-propagation-for-oidc-connections.md) | 06-idp-users-privacy | ⚪ Low | Design change | Upstream OIDC logout never reaches maintainerd — `idp_session_id` is recorded but never read, and the existing back-channel receiver cannot accept upstream logout tokens (→ TOK-015) | Confirmed |
 | ✅ Done | [IDP-035](06-idp-users-privacy/IDP-035-unlinking-the-last-sign-in-method-locks-the-user-out.md) | 06-idp-users-privacy | ⚪ Low | Bug | A password-less (social/SAML) user can unlink their only external identity and lock themselves out | Confirmed |
-| ⬜ Todo | [IDP-039](06-idp-users-privacy/IDP-039-second-invitation-to-the-same-address-creates-another-live-link.md) | 06-idp-users-privacy | ⚪ Low | Bug | A second invitation to an address that already has a pending one, in any letter case, is stored next to it: two live links | Confirmed |
+| ✅ Done | [IDP-039](06-idp-users-privacy/IDP-039-second-invitation-to-the-same-address-creates-another-live-link.md) | 06-idp-users-privacy | ⚪ Low | Bug | A second invitation to an address that already has a pending one, in any letter case, is stored next to it: two live links | Confirmed |
 | ⬜ Todo | [IDP-040](06-idp-users-privacy/IDP-040-invite-accepts-the-address-of-an-existing-user.md) | 06-idp-users-privacy | ⚪ Low | Bug | POST /invite accepts the address of a user who already has an account in the tenant | Confirmed |
 | ⬜ Todo | [IDP-041](06-idp-users-privacy/IDP-041-invite-details-omit-the-registration-flow.md) | 06-idp-users-privacy | ⚪ Low | Bug | GET /invite/{id} omits the registration flow the list returns, so the details page calls a flow invitation "Default registration" | Confirmed |
 | ✅ Done | [IDP-043](06-idp-users-privacy/IDP-043-identity-provider-display-name-of-blanks-is-accepted.md) | 06-idp-users-privacy | ⚪ Low | Bug | A display name made only of blanks passes the form and the server and is stored | Confirmed |

@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/branding"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
@@ -177,6 +178,11 @@ type capturingInviteRepo struct {
 	InviteRepository
 	created *Invite
 	deleted []any
+	pending *Invite
+}
+
+func (c *capturingInviteRepo) FindPendingByEmail(context.Context, int64, string) (*Invite, error) {
+	return c.pending, nil
 }
 
 func (c *capturingInviteRepo) DeleteByUUID(_ context.Context, id any) error {
@@ -660,4 +666,40 @@ func TestInviteService_SendFailureRemovesTheInvite(t *testing.T) {
 	require.NotNil(t, repo.created)
 	assert.Len(t, repo.deleted, 1, "the invitee was never told: no pending invite is left")
 	require.NoError(t, mock.ExpectationsWereMet())
+}
+
+// IDP-039: a live pending invitation for the address (the repository compares
+// case-insensitively) refuses a second one with a 409.
+func TestInviteService_SendInvite_RefusesAnAddressWithAPendingInvite(t *testing.T) {
+	db, mock := newMockGormDB(t)
+	mock.ExpectBegin()
+	mock.ExpectRollback()
+	repo := &capturingInviteRepo{pending: &Invite{InviteUUID: uuid.New(), Status: shared.StatusPending}}
+	svc := &inviteService{audit: noopAudit(t), db: db, inviteRepo: repo, clients: activeIdentityClients(),
+		registrationFlows: &fakeFlows{}, tenants: fakeTenants{name: "acme"}}
+
+	_, err := svc.SendInvite(context.Background(), 7, "ADA@example.com", 2, nil, nil)
+
+	var conflict *apperror.ConflictError
+	require.ErrorAs(t, err, &conflict)
+	assert.Nil(t, repo.created, "a second live link is never stored")
+	require.NoError(t, mock.ExpectationsWereMet())
+}
+
+func TestInviteRepository_FindPendingByEmail(t *testing.T) {
+	t.Run("case-insensitive, live and tenant scoped", func(t *testing.T) {
+		db, mock := newMockGormDB(t)
+		mock.ExpectQuery(`lower\(invited_email\) = lower\(\$1\) AND status = \$2 AND \(expires_at IS NULL OR expires_at > \$3\)`).
+			WillReturnRows(sqlmock.NewRows([]string{"invite_id", "tenant_id", "invited_email"}).AddRow(1, 7, "ada@example.com"))
+		got, err := NewInviteRepository(db).FindPendingByEmail(context.Background(), 7, " ADA@example.com ")
+		require.NoError(t, err)
+		require.NotNil(t, got)
+		require.NoError(t, mock.ExpectationsWereMet())
+	})
+	t.Run("blank email never matches", func(t *testing.T) {
+		db, _ := newMockGormDB(t)
+		got, err := NewInviteRepository(db).FindPendingByEmail(context.Background(), 7, "  ")
+		require.NoError(t, err)
+		assert.Nil(t, got)
+	})
 }

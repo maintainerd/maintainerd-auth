@@ -56,6 +56,9 @@ const ROLE_CLIENT_ACTIONS: readonly string[] = [
   "client:identity_provider:delete",
 ]
 
+/** Delete actions with no route of their own (menus check them with useCan, UIX-281, UIX-290). */
+const DELETE_ACTIONS: readonly string[] = ["workload-identity-federation:delete", "webhook-endpoint:delete"]
+
 // First match wins, so specific patterns come before their base.
 const RULES: Rule[] = [
   ...crud("/tenants", "tenant", { rootOnly: true }),
@@ -79,6 +82,8 @@ const RULES: Rule[] = [
   ...crud("/event-routes", "event-route"),
   ["/events", { any: ["webhook-endpoint:read", "event-route:read"] }],
   ["/security/keys", { any: ["security:rotate-keys"], rootOnly: true }],
+  // The settings forms need :update; the read-only tabs need only :read (UIX-290).
+  ["/security/:tab/configure", { any: ["security-setting:update"] }],
   ["/security/*", { any: ["security-setting:read", "ip-restriction-rule:read"] }],
   ...crud("/branding/templates", "branding"),
   ...crud("/branding/email-templates", "email-template"),
@@ -95,7 +100,7 @@ const RULES: Rule[] = [
 
 /** Every permission the table checks (tests grant these to a full admin). */
 export const ACCESS_PERMISSIONS: readonly string[] = [
-  ...new Set([...RULES.flatMap(([, rule]) => rule.any ?? []), ...USER_DELETE, ...ROLE_CLIENT_ACTIONS]),
+  ...new Set([...RULES.flatMap(([, rule]) => rule.any ?? []), ...USER_DELETE, ...ROLE_CLIENT_ACTIONS, ...DELETE_ACTIONS]),
 ]
 
 export function accessRuleFor(pathname: string): AccessRule | undefined {

@@ -200,7 +200,7 @@ test.describe('password sign-in', () => {
     const username = `qa-unverified-${tenant.name.slice(-8)}`
     await tenant.api.post(`/api/v1/register?client_id=${tenant.clientId}`, { data: { username, email, password: 'Zq9!vLm2#xKp4wRt' } })
     await page.goto(`${tenant.origin}/login`)
-    await page.getByLabel('Email or username').fill(username)
+    await page.getByLabel('Email or username').fill(email)
     await page.getByRole('textbox', { name: 'Password' }).fill('Zq9!vLm2#xKp4wRt')
     await page.getByRole('button', { name: 'Sign in' }).click()
     await expect(page).toHaveURL(`${tenant.origin}/email-verification`)

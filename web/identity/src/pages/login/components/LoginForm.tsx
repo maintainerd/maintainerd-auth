@@ -255,7 +255,8 @@ const LoginForm = () => {
       const errorMessage = firstDetail || failure.message || t('login.form.invalidCredentials')
 
       if (failure.code === 'email_not_verified') {
-        sessionStorage.setItem('register_email', data.email)
+        // Only an address can be verified; a username says nothing about it.
+        if (data.email.includes('@')) sessionStorage.setItem('register_email', data.email.trim())
         navigate('/email-verification', { replace: true })
         return
       }

@@ -205,6 +205,21 @@ describe('LoginForm passwordless sign-in', () => {
     await user.click(screen.getByRole('button', { name: 'Sign in' }))
 
     await waitFor(() => expect(navigateMock).toHaveBeenCalledWith('/email-verification', { replace: true }))
+    // UIX-246: the address is handed to the verification step.
+    expect(sessionStorage.getItem('register_email')).toBe('user@example.com')
+  })
+
+  it('does not hand a username to the verification step as an address', async () => {
+    const user = userEvent.setup()
+    loginMock.mockRejectedValueOnce({ message: 'email is not verified', code: 'email_not_verified' })
+    renderWithProviders(<LoginForm />, { route: '/login', path: '/login' })
+
+    await user.type(screen.getByRole('textbox', { name: /email/i }), 'ada.l')
+    await user.type(screen.getByLabelText(/password/i), 'Password123!')
+    await user.click(screen.getByRole('button', { name: 'Sign in' }))
+
+    await waitFor(() => expect(navigateMock).toHaveBeenCalledWith('/email-verification', { replace: true }))
+    expect(sessionStorage.getItem('register_email')).toBeNull()
   })
 
   // UIX-247: the sign-in password has the server's 128-character limit.

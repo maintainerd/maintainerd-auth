@@ -390,8 +390,8 @@ func TestAuthEventRepository_FindPaginated_Search(t *testing.T) {
 	tenantID := int64(1)
 	term := "10.0_"
 	like := "10.0\\_%"
-	mock.ExpectQuery(`SELECT count\(\*\) FROM "auth_events" WHERE \(\(event_type ILIKE \$1 ESCAPE '\\' OR host\(ip_address\) ILIKE \$2 ESCAPE '\\'\)\) AND tenant_id = \$3`).
-		WithArgs(like, like, tenantID).
+	mock.ExpectQuery(`SELECT count\(\*\) FROM \(SELECT 1 FROM "auth_events" WHERE \(\(event_type ILIKE \$1 ESCAPE '\\' OR host\(ip_address\) ILIKE \$2 ESCAPE '\\'\)\) AND tenant_id = \$3 LIMIT \$4\) AS capped`).
+		WithArgs(like, like, tenantID, sqlmock.AnyArg()).
 		WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(0))
 	mock.ExpectQuery(`SELECT \* FROM "auth_events" WHERE \(\(event_type ILIKE \$1 ESCAPE '\\' OR host\(ip_address\) ILIKE \$2 ESCAPE '\\'\)\) AND tenant_id = \$3 ORDER BY created_at DESC, auth_event_id DESC LIMIT \$4`).
 		WithArgs(like, like, tenantID, 10).

@@ -69,7 +69,7 @@ func (s *userConsentService) Record(ctx context.Context, userID, tenantID int64,
 	latest, err := s.repo.FindLatestByUserAndType(ctx, userID, consentType)
 	if err != nil {
 		slog.ErrorContext(ctx, "failed to read the latest user consent",
-			"user_id", userID, "consent_type", consentType, "error", err)
+			"user_id", userID, "error", err)
 		return err
 	}
 	if latest != nil && latest.Accepted && latest.PolicyVersion == policyVersion {

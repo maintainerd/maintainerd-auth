@@ -1,4 +1,4 @@
-import { expect, knownBug, pageFetch, signInToConsole, test } from '../../../lib/qa/fixtures'
+import { expect, pageFetch, signInToConsole, test } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { routeFor, ROUTES_API, seedRoute, TENANT_TYPES_API, TYPES_API, eventTypes, tenantType, ROUTES_URL, TYPES_URL } from './events'
 
@@ -34,7 +34,6 @@ test.describe('permission denied for a lesser role', () => {
   })
 
   test('C-EVT-21 the same admin is not offered the event type switches, which need webhook-endpoint:update', async ({ page, operator, readyUser }) => {
-    knownBug('UIX-272', 'the Event Types tab offers every on/off switch to an admin without webhook-endpoint:update, and shows state it cannot read')
     const reader = await operator.role(['event-route:read'], 'qa-evt-reader')
     const lesser = await readyUser({ roleIds: [reader.id] })
     await signInToConsole(page, lesser)

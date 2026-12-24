@@ -223,14 +223,22 @@ export function useServerDataTable<TRow, TParams = Record<string, unknown>>({
   // Mirror state to the URL so listings are shareable / bookmarkable.
   React.useEffect(() => {
     const params = new URLSearchParams(searchParams)
+    // An empty search, filter or sort must leave the URL, not just be skipped:
+    // `params` starts from the current URL, so a key that is only never set again
+    // stays in the address bar and a reload applies the cleared filter (UIX-277).
     if (search) params.set("search", search)
+    else params.delete("search")
     for (const group of filterGroups) {
       const values = filters[group.key]
       if (values?.length) params.set(group.key, values.join(","))
+      else params.delete(group.key)
     }
     if (sorting.length > 0) {
       params.set("sortBy", sorting[0].id)
       params.set("sortOrder", sorting[0].desc ? "desc" : "asc")
+    } else {
+      params.delete("sortBy")
+      params.delete("sortOrder")
     }
     params.set("page", String(pagination.pageIndex + 1))
     params.set("limit", String(pagination.pageSize))

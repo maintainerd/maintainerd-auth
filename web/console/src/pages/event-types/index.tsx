@@ -9,7 +9,6 @@ import {
   AlertDescription,
   Skeleton,
   Switch,
-  cn,
 } from "@maintainerd/maintainerd-ui"
 import { PageContainer, PageHeader } from "@/components/layout"
 import { DetailsContainer } from "@/components/container"
@@ -17,6 +16,7 @@ import { EmptyState } from "@/components/details"
 import { InformationCard } from "@/components/card/InformationCard"
 import { useEventTypes, useTenantEventTypes, useSetTenantEventType } from "@/hooks/useEventTypes"
 import { useToast } from "@/hooks/useToast"
+import { useCan } from "@/hooks/useAccess"
 import type { EventType } from "@/services/api/event-types/types"
 
 /** Group event types by category, preserving a stable alphabetical order. */
@@ -34,7 +34,11 @@ function groupByCategory(types: EventType[]): [string, EventType[]][] {
 export default function EventTypesPage({ standalone = true }: { standalone?: boolean }) {
   const { t } = useTranslation()
   const { data, isLoading, isError } = useEventTypes()
-  const { data: tenantConfigs } = useTenantEventTypes()
+  // The overrides are served for webhook-endpoint:read and written for
+  // webhook-endpoint:update; the tab itself is open to event-route:read too (UIX-272).
+  const canReadState = useCan("webhook-endpoint:read")
+  const canUpdate = useCan("webhook-endpoint:update")
+  const { data: tenantConfigs } = useTenantEventTypes({ enabled: canReadState })
   const setTenantEventType = useSetTenantEventType()
   const { showSuccess, showError } = useToast()
   const [search, setSearch] = useState("")
@@ -137,11 +141,16 @@ export default function EventTypesPage({ standalone = true }: { standalone?: boo
                       key={type.uuid}
                       className="flex items-center justify-between gap-4 py-3 first:pt-0 last:pb-0"
                     >
-                      <div className={cn("min-w-0 space-y-1", !enabled && "opacity-50")}>
+                      <div className="min-w-0 space-y-1">
                         <div className="flex items-center gap-2">
                           <code className="rounded bg-muted px-2 py-0.5 font-mono text-sm font-medium">
                             {type.key}
                           </code>
+                          {canReadState && !enabled && (
+                            <span className="rounded border border-foreground/40 px-1.5 py-0.5 text-xs font-medium">
+                              {t("eventTypes.page.off")}
+                            </span>
+                          )}
                           {type.version > 1 && (
                             <span className="text-xs text-muted-foreground">{t("eventTypes.page.version", { version: type.version })}</span>
                           )}
@@ -150,11 +159,15 @@ export default function EventTypesPage({ standalone = true }: { standalone?: boo
                           <p className="text-sm text-muted-foreground">{type.description}</p>
                         )}
                       </div>
-                      <Switch
-                        checked={enabled}
-                        onCheckedChange={(checked) => handleToggle(type, checked)}
-                        aria-label={t(enabled ? "eventTypes.page.disableAria" : "eventTypes.page.enableAria", { key: type.key })}
-                      />
+                      {/* No switch without the right to flip it, and none where the state
+                          is unknown: it would claim "on" for a type that may be off. */}
+                      {canUpdate && canReadState && (
+                        <Switch
+                          checked={enabled}
+                          onCheckedChange={(checked) => handleToggle(type, checked)}
+                          aria-label={t(enabled ? "eventTypes.page.disableAria" : "eventTypes.page.enableAria", { key: type.key })}
+                        />
+                      )}
                     </div>
                   )
                 })}

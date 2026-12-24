@@ -3,32 +3,27 @@ import { useNavigate } from "react-router-dom"
 import { useTranslation } from "react-i18next"
 import type { SortingState } from "@tanstack/react-table"
 import { ResourceListing, type FilterGroup } from "@/components/data-table"
-import { useAuditLogList } from "@/hooks/useAuditLog"
+import { useAuditLogList, useAuditLogResourceTypes } from "@/hooks/useAuditLog"
 import { auditLogColumns } from "./AuditLogColumns"
 
 const DEFAULT_SORT: SortingState = [{ id: "created_at", desc: false }]
-const SEARCH_FIELDS = ["resource_type", "action"]
-const RESOURCE_TYPES = [
-      "user",
-      "client",
-      "role",
-      "policy",
-      "tenant",
-      "identity_provider",
-      "registration_flow",
-      "branding",
-] as const
+// One `search` parameter: the server matches it against the action OR the resource type.
+const SEARCH_FIELDS = ["search"]
+const NO_OPTIONS: readonly string[] = []
 const OUTCOMES = ["success", "failure", "partial"] as const
 
 export function AuditLogListing({ tableInCard }: { tableInCard?: boolean } = {}) {
   const { t } = useTranslation()
   const navigate = useNavigate()
+  // The server lists the resource types the log holds, so the filter offers every
+  // value the list can show (UIX-274).
+  const { data: resourceTypes } = useAuditLogResourceTypes()
   const filterGroups: readonly FilterGroup[] = useMemo(
     () => [
-      { key: "resource_type", label: t("auditLog.list.filters.resource"), options: RESOURCE_TYPES },
+      { key: "resource_type", label: t("auditLog.list.filters.resource"), options: resourceTypes ?? NO_OPTIONS },
       { key: "outcome", label: t("auditLog.list.filters.outcome"), options: OUTCOMES },
     ],
-    [t],
+    [t, resourceTypes],
   )
 
   return (

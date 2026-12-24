@@ -3,7 +3,6 @@ import { ShieldAlert, ShieldCheck } from "lucide-react"
 import { Badge } from "@maintainerd/maintainerd-ui"
 import i18n from "@/i18n"
 import { EMPTY_VALUE, formatDateTime, formatRelative } from "@/lib/format"
-import { DataTableColumnHeader } from "@/components/data-table"
 import type { AuthEvent } from "@/services/api/auth-events/types"
 
 const severityVariant: Record<string, "default" | "destructive" | "secondary" | "outline"> = {
@@ -12,11 +11,14 @@ const severityVariant: Record<string, "default" | "destructive" | "secondary" | 
   CRITICAL: "destructive",
 }
 
+// The server lists newest first and takes no caller-chosen order (DAT-011), so no
+// column here sorts (UIX-278): a header that did nothing would only mislead.
 export const authEventColumns: ColumnDef<AuthEvent>[] = [
   {
     id: "event_type",
     accessorKey: "event_type",
-    header: ({ column }) => <DataTableColumnHeader column={column} title={i18n.t("logMonitoring.columns.event")} />,
+    enableSorting: false,
+    header: () => i18n.t("logMonitoring.columns.event"),
     cell: ({ row }) => {
       const event = row.original
       return (
@@ -39,7 +41,8 @@ export const authEventColumns: ColumnDef<AuthEvent>[] = [
   {
     id: "severity",
     accessorKey: "severity",
-    header: ({ column }) => <DataTableColumnHeader column={column} title={i18n.t("logMonitoring.columns.severity")} />,
+    enableSorting: false,
+    header: () => i18n.t("logMonitoring.columns.severity"),
     cell: ({ row }) => (
       <div className="px-3 py-1">
         <Badge variant={severityVariant[row.original.severity] ?? "outline"} className="text-xs font-normal">
@@ -51,7 +54,8 @@ export const authEventColumns: ColumnDef<AuthEvent>[] = [
   {
     id: "result",
     accessorKey: "result",
-    header: ({ column }) => <DataTableColumnHeader column={column} title={i18n.t("logMonitoring.columns.result")} />,
+    enableSorting: false,
+    header: () => i18n.t("logMonitoring.columns.result"),
     cell: ({ row }) => (
       <div className="px-3 py-1">
         <Badge
@@ -66,7 +70,8 @@ export const authEventColumns: ColumnDef<AuthEvent>[] = [
   {
     id: "ip_address",
     accessorKey: "ip_address",
-    header: ({ column }) => <DataTableColumnHeader column={column} title={i18n.t("logMonitoring.columns.ipAddress")} />,
+    enableSorting: false,
+    header: () => i18n.t("logMonitoring.columns.ipAddress"),
     cell: ({ row }) => (
       <div className="px-3 py-1">
         <span className="font-mono text-sm">{row.original.ip_address || EMPTY_VALUE}</span>
@@ -76,7 +81,8 @@ export const authEventColumns: ColumnDef<AuthEvent>[] = [
   {
     id: "created_at",
     accessorKey: "created_at",
-    header: ({ column }) => <DataTableColumnHeader column={column} title={i18n.t("logMonitoring.columns.timestamp")} />,
+    enableSorting: false,
+    header: () => i18n.t("logMonitoring.columns.timestamp"),
     cell: ({ row }) => {
       const event = row.original
       const createdAtLabel = formatDateTime(event.created_at, "dateTimeNumeric")

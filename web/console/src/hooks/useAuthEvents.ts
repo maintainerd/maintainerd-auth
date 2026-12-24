@@ -1,5 +1,5 @@
-import { useQuery } from '@tanstack/react-query'
-import { fetchAuthEvents, fetchAuthEventById, fetchAuthEventCount } from '@/services/api/auth-events'
+import { useMutation, useQuery } from '@tanstack/react-query'
+import { fetchAuthEvents, fetchAuthEventById, fetchAuthEventCount, exportAuthEvents, type AuthEventExportFormat } from '@/services/api/auth-events'
 import type { AuthEventQueryParams } from '@/services/api/auth-events/types'
 
 export const authEventKeys = {
@@ -35,5 +35,13 @@ export function useAuthEventCount(eventType: string) {
     queryKey: ['auth-events', 'count', eventType],
     queryFn: () => fetchAuthEventCount(eventType),
     enabled: !!eventType,
+  })
+}
+
+/** Export the filtered sign-in log as a file (UIX-279); the caller saves the blob. */
+export function useExportAuthEvents() {
+  return useMutation({
+    mutationFn: ({ format, filters }: { format: AuthEventExportFormat; filters: Parameters<typeof exportAuthEvents>[1] }) =>
+      exportAuthEvents(format, filters),
   })
 }

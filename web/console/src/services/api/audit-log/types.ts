@@ -12,7 +12,10 @@ export interface AuditLogEntry {
 }
 
 export interface AuditLogQueryParams {
+  /** One term, matched against the action or the resource type (UIX-275). */
+  search?: string
   resource_type?: string
+  outcome?: string
   actor_user_id?: string
   date_from?: string
   date_to?: string

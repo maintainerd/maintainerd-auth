@@ -12,7 +12,8 @@
     },
     "emptyTitle": "No auth events yet",
     "emptyDescription": "Authentication and authorization events will appear here as users interact with the system.",
-    "export": "Export"
+    "export": "Export",
+    "exportFailed": "Failed to export sign-in logs"
   },
   "columns": {
     "event": "Event",

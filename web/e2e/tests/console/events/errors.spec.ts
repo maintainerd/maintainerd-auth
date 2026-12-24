@@ -1,4 +1,4 @@
-import { expect, knownBug, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
+import { expect, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { expectExactlyOneWrite, expectNoWrite, rapidClick } from '../../../lib/qa/writes'
 import { freeType, openRoutes, ROUTES_API, RouteForm, routeAction, routeFor, routeRow, seedRoute, SERVER_ERROR, SERVER_ERROR_TEXT, typeConfirmName } from './events'
@@ -19,7 +19,6 @@ test.describe('event route duplicates', () => {
   })
 
   test('C-EVT-09 a second route for an event type is refused with 409, and the form shows it on the Event type field', async ({ page, operator }) => {
-    knownBug('UIX-271', 'the event route form shows a 409 duplicate only as a generic toast, not on the Event type field (the UIX-224 class)')
     const type = await freeType(operator, 10)
     const first = await operator.api<{ uuid: string }>('POST', ROUTES_API, { event_type_id: type.uuid })
     const second = await operator.raw('POST', ROUTES_API, { event_type_id: type.uuid })

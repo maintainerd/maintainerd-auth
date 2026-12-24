@@ -10,6 +10,7 @@ import { ConfirmationDialog } from "@/components/dialog"
 import { useCreateEventRoute, useEventRoute, useEventRoutes, useUpdateEventRoute } from "@/hooks/useEventRoutes"
 import { useEventTypes } from "@/hooks/useEventTypes"
 import { useToast } from "@/hooks/useToast"
+import { errorKind } from "@/services/api/errors"
 import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard"
 import { EVENT_ROUTES_LIST_URL } from "../eventRouteNavigation"
 
@@ -34,12 +35,12 @@ export default function EventRouteForm() {
   const backLabel = navState?.backLabel ?? t("eventRoutes.navigation.backToList")
 
   const { data: route, isLoading: isLoadingRoute } = useEventRoute(routeId)
-  const { data: routes } = useEventRoutes()
+  const { data: routes, refetch: refetchRoutes } = useEventRoutes()
   const { data: eventTypes } = useEventTypes()
   const createMutation = useCreateEventRoute()
   const updateMutation = useUpdateEventRoute()
 
-  const { control, handleSubmit, reset, formState: { errors, isSubmitting, isDirty } } = useForm<EventRouteFormData>({
+  const { control, handleSubmit, reset, setError, setValue, formState: { errors, isSubmitting, isDirty } } = useForm<EventRouteFormData>({
     defaultValues: { eventTypeId: "", enabled: true },
   })
 
@@ -69,6 +70,14 @@ export default function EventRouteForm() {
       }
       navigate(backTo)
     } catch (error) {
+      // 409: another admin routed this type first. Say so on the field, and
+      // refresh the routes so the type is no longer offered (UIX-271).
+      if (!isEditing && errorKind(error) === "conflict") {
+        setValue("eventTypeId", "")
+        setError("eventTypeId", { type: "server", message: t("eventRoutes.form.eventType.duplicate") })
+        void refetchRoutes()
+        return
+      }
       showError(error, t("eventRoutes.form.toast.saveFailed"))
     }
   }

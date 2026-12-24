@@ -1,5 +1,5 @@
 import { expectAccessible } from '../../../lib/qa/a11y'
-import { expect, knownBug, signInToConsole, test } from '../../../lib/qa/fixtures'
+import { expect, signInToConsole, test } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { type AuthEvent, EVENTS_API, eventList, HEADER_KBD, loadedRows, LOGS_URL, openLogs, rowTexts, seedSignIns } from './monitoring'
 
@@ -148,28 +148,31 @@ test.describe('sign-in log', () => {
   })
 
   test('C-MON-08 the search box finds events by type prefix or by address', async ({ page, admin, operator, seedUser }) => {
-    knownBug('UIX-275', 'the sign-in log search sends the term as both event_type and ip_address, and the server ANDs them: a type or an address alone finds nothing')
     const { ip } = await seedSignIns(operator, seedUser)
     // The API matches each on its own (prefix, case-insensitive).
     expect((await eventList(operator, { event_type: 'AUTHN_LOGIN', ip_address: ip })).total).toBe(2)
     expect((await eventList(operator, { ip_address: ip.slice(0, ip.lastIndexOf('.')) })).total).toBeGreaterThanOrEqual(2)
     await signInToConsole(page, admin)
     await openLogs(page, 'limit=50')
-    const answered = page.waitForResponse((r) => r.url().includes(EVENTS_API) && r.url().includes('ip_address='))
+    const answered = page.waitForResponse((r) => r.url().includes(EVENTS_API) && r.url().includes('search='))
     await page.getByRole('textbox', { name: /Search events/ }).fill(ip)
     await answered
     await expect(page.getByRole('row').filter({ hasText: ip }).first()).toBeVisible()
   })
 
-  test('C-MON-09 the Timestamp header sorts the list; the order on screen is the order of the API', async ({ page, admin }) => {
-    knownBug('UIX-278', 'the sign-in log shows a sort arrow and sends sort_by/sort_order, but the server ignores them: "ascending" still lists newest first')
+  test('C-MON-09 the list is newest first, as the server orders it, and no column header offers a sort', async ({ page, admin }) => {
     await signInToConsole(page, admin)
-    const answered = page.waitForResponse((r) => r.url().includes(`${EVENTS_API}?`) && r.url().includes('sort_order=asc'))
-    await openLogs(page, 'sortBy=created_at&sortOrder=asc&limit=20')
+    const answered = page.waitForResponse((r) => r.url().includes(`${EVENTS_API}?`) && r.url().includes('sort_order=desc'))
+    await openLogs(page, 'limit=20')
     const rows = ((await (await answered).json()) as { data: { rows: AuthEvent[] } }).data.rows
     expect(rows.length).toBeGreaterThan(1)
     const times = rows.map((r) => Date.parse(r.created_at))
-    expect(times, 'ascending order').toEqual([...times].sort((a, b) => a - b))
+    expect(times, 'descending order').toEqual([...times].sort((a, b) => b - a))
+    // The arrow and the buttons would promise an order the server ignores (DAT-011).
+    for (const name of ['Event', 'Severity', 'Result', 'IP Address', 'Timestamp']) {
+      await expect(page.getByRole('columnheader', { name })).toBeVisible()
+      await expect(page.getByRole('button', { name })).toHaveCount(0)
+    }
   })
 })
 
@@ -223,23 +226,18 @@ test.describe('export and count', () => {
   })
 
   test('C-MON-13 the Export menu opens the export with the filters, from the API', async ({ page, admin, operator, seedUser }) => {
-    knownBug('UIX-279', 'the Export menu opens /auth-events/export on the console origin (no /api/v1 base), which is the SPA\'s not-found page, not the file')
     await seedSignIns(operator, seedUser)
     await signInToConsole(page, admin)
     await openLogs(page, 'severity=WARN')
     await page.getByRole('button', { name: 'Export' }).click()
-    const popup = page.waitForEvent('popup')
+    const requested = page.waitForRequest((r) => r.url().includes('/api/v1/auth-events/export'))
+    const download = page.waitForEvent('download')
     await page.getByRole('menuitem', { name: 'CSV' }).click()
-    const opened = await popup
-    await opened.waitForLoadState()
-    // Fetched from the page that was opened, so the cookie and the host are the browser's.
-    const exported = await opened.evaluate(async (url) => {
-      const res = await fetch(url, { credentials: 'include' })
-      return { status: res.status, type: res.headers.get('content-type') ?? '' }
-    }, opened.url())
-    expect(exported.status).toBe(200)
-    expect(exported.type).toContain('csv')
-    expect(new URL(opened.url()).pathname).toContain('/api/v1/auth-events/export')
+    const url = new URL((await requested).url())
+    expect(url.pathname).toBe('/api/v1/auth-events/export')
+    // Only what the endpoint accepts: not the console's own tab, sort or paging params (UIX-279).
+    expect(Object.fromEntries(url.searchParams)).toEqual({ format: 'csv', severity: 'WARN' })
+    expect((await download).suggestedFilename()).toMatch(/\.csv$/)
   })
 
   test('C-MON-14 the count endpoint needs an event type and counts the tenant\'s events of it', async ({ operator, seedUser }) => {

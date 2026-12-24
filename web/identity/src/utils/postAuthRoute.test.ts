@@ -13,7 +13,7 @@ describe('route access (handle.access)', () => {
   it('declares status, callback, linking, logout, invite and deletion pages open', () => {
     for (const pathname of [
       '/no-access', '/service-unavailable', '/account-locked', '/too-many-requests', '/tenant-unavailable',
-      '/callback', '/account-link', '/oauth/end_session', '/oauth/end-session', '/end-session', '/register/invite',
+      '/callback', '/logout', '/account-link', '/oauth/end_session', '/oauth/end-session', '/end-session', '/register/invite',
       '/account/deletion/scheduled', '/account/deletion/cancel',
     ]) {
       expect(handleAt(pathname).access, pathname).toBe('open')

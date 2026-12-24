@@ -87,18 +87,17 @@ test.describe('logout', () => {
     expect(await accountStatus(page)).toBe(200)
   })
 
-  test('I-OUT-05 A: signed out already: the logout is idempotent and ends on the sign-in form without an error, on every alias', async ({ page, operator }) => {
+  test('I-OUT-05 A: signed out already: the logout is idempotent and ends on the signed-out page with the client kept, without an error, on every alias', async ({ page, operator }) => {
     const client = await rpClient(operator, { label: 'qa-out' })
     for (const path of ['/oauth/end_session', '/oauth/end-session', '/end-session']) {
       await page.goto(`${IDENTITY}${path}?client_id=${client}`)
-      await expect(page).toHaveURL(new RegExp(`^${IDENTITY}/login`))
+      await expect(page).toHaveURL(new RegExp(`^${IDENTITY}/logout\\?.*client_id=${client}`))
       await expect(page.getByRole('heading', { name: 'Sign-out could not be completed' })).toBeHidden()
-      await expect(new LoginForm(page).heading).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Sign in again' })).toBeVisible()
     }
   })
 
   test('I-OUT-16 A: the person who just signed out sees the signed-out page, with "Sign in again" and the client kept', async ({ page, readyUser, operator }) => {
-    knownBug('UIX-251', 'the /logout landing needs a session, so the signed-out person it exists for is bounced to /login and the client_id is dropped')
     const user = await readyUser()
     const client = await rpClient(operator, { label: 'qa-out' })
     await signedInThroughRp(page, client, user)

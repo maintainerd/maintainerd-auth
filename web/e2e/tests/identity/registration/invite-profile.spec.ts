@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expectIdentityAccessible as expectAccessible, liveTenant } from '../../../lib/qa/hosted'
-import { expect, knownBug, pageFetch, test, uniqueName } from '../../../lib/qa/fixtures'
+import { expect, pageFetch, test, uniqueName } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { hasLink, linkIn, mailbox, useMailSink } from '../../../lib/qa/mail'
 import { apiFromRandomIp } from '../../../lib/qa/operator'
@@ -264,7 +264,6 @@ test.describe('profile step', () => {
   })
 
   test('I-SGN-67 D: a first and a last name of 100 characters each, as the fields allow, are saved', async ({ page, seedUser }) => {
-    knownBug('UIX-250', 'the display name is first + " " + last and the server caps it at 100, so names the two fields each allow end in "Display name must be at most 100 characters" on a field the page does not show')
     const form = await toProfile(page, await seedUser({ label: 'qa-prof' }))
     await form.gender.click()
     await page.getByRole('option').first().click()

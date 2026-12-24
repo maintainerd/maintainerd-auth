@@ -81,6 +81,20 @@ func TestTenantHandler_Get(t *testing.T) {
 		assert.Equal(t, http.StatusOK, w.Code)
 	})
 
+	t.Run("search reaches the service filter", func(t *testing.T) {
+		var gotFilter TenantServiceGetFilter
+		svc := systemGet(func(f TenantServiceGetFilter) (*TenantServiceGetResult, error) {
+			gotFilter = f
+			return &TenantServiceGetResult{}, nil
+		})
+		r := withTenant(httptest.NewRequest(http.MethodGet, "/tenants?page=1&limit=10&search=zebra", nil))
+		w := httptest.NewRecorder()
+		newTenantHandler(svc, nil).Get(w, r)
+		assert.Equal(t, http.StatusOK, w.Code)
+		require.NotNil(t, gotFilter.Search)
+		assert.Equal(t, "zebra", *gotFilter.Search)
+	})
+
 	t.Run("regular tenant user is scoped to own tenant", func(t *testing.T) {
 		var gotFilter TenantServiceGetFilter
 		svc := &mockTenantService{

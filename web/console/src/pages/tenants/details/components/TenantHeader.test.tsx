@@ -63,4 +63,29 @@ describe("TenantHeader", () => {
     await u.click(await screen.findByRole("button", { name: /Suspend/ }))
     await waitFor(() => expect(showSuccessMock).toHaveBeenCalledWith("Tenant status updated to Suspended"))
   })
+
+  // UIX-269: a role that holds only tenant:read is offered no write.
+  it("offers a tenant:read role neither Edit nor the menu", () => {
+    renderWithProviders(<TenantHeader tenant={tenant} tenantId="t-1" />, { session: { permissions: ["tenant:read"] } })
+    expect(screen.queryByRole("button", { name: /Edit/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Open actions" })).not.toBeInTheDocument()
+  })
+
+  it("offers tenant:update Edit and the status actions without Delete", async () => {
+    const u = userEvent.setup({ pointerEventsCheck: 0 })
+    renderWithProviders(<TenantHeader tenant={tenant} tenantId="t-1" />, { session: { permissions: ["tenant:update"] } })
+    expect(screen.getByRole("button", { name: /Edit/ })).toBeInTheDocument()
+    await u.click(screen.getByRole("button", { name: "Open actions" }))
+    expect(await screen.findByRole("menuitem", { name: /Suspend/ })).toBeInTheDocument()
+    expect(screen.queryByRole("menuitem", { name: /Delete/ })).not.toBeInTheDocument()
+  })
+
+  it("offers tenant:delete the menu with Delete alone", async () => {
+    const u = userEvent.setup({ pointerEventsCheck: 0 })
+    renderWithProviders(<TenantHeader tenant={tenant} tenantId="t-1" />, { session: { permissions: ["tenant:delete"] } })
+    expect(screen.queryByRole("button", { name: /Edit/ })).not.toBeInTheDocument()
+    await u.click(screen.getByRole("button", { name: "Open actions" }))
+    expect(await screen.findByRole("menuitem", { name: /Delete/ })).toBeInTheDocument()
+    expect(screen.queryByRole("menuitem", { name: /Suspend/ })).not.toBeInTheDocument()
+  })
 })

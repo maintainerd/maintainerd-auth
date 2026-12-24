@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | Low |
 | Confidence | Confirmed (reproduced by Playwright, case C-TEN-101; the UIX-237 class) |
@@ -30,3 +30,6 @@ Add a `search` filter to `TenantFilterDTO` that ORs name and display name (as th
 
 ## Tests to add
 - Go: tenant list filter with `search`. Remove the `knownBug('UIX-262', …)` line from C-TEN-101 in `web/e2e/tests/console/tenants/access.spec.ts`.
+
+## Fix
+`TenantFilterDTO` gains `search`, passed through the service filter to `FindPaginated`, which ORs the name, display name and description with `database.ApplySearch`; `TenantListing` sends the one `search` parameter. Go: handler and repository tests; Vitest: `TenantListing.test.tsx`, `useTenants.test.tsx`. The marker is removed from C-TEN-101.

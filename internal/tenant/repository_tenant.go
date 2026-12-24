@@ -12,6 +12,7 @@ import (
 )
 
 type TenantRepositoryGetFilter struct {
+	Search      *string
 	Name        *string
 	DisplayName *string
 	Description *string
@@ -118,6 +119,7 @@ func (r *tenantRepository) FindSystem(ctx context.Context) (*Tenant, error) {
 func (r *tenantRepository) FindPaginated(ctx context.Context, filter TenantRepositoryGetFilter) (*PaginationResult[Tenant], error) {
 	query := r.Conn(ctx).Model(&Tenant{})
 
+	query = database.ApplySearch(query, filter.Search, "name", "display_name", "description")
 	query = database.ApplyILike(query, "name", filter.Name)
 	query = database.ApplyILike(query, "display_name", filter.DisplayName)
 	query = database.ApplyILike(query, "description", filter.Description)

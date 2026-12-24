@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | Low |
 | Confidence | Confirmed (reproduced by Playwright, case C-TEN-90; the TEN-028 class) |
@@ -29,3 +29,6 @@ Trim in the yup schema (`.trim()`) and in the DTO (`strings.TrimSpace` before `R
 
 ## Tests to add
 - Console: `tenantSchema` tests; Go: DTO table tests. Remove the `knownBug('UIX-261', …)` line from C-TEN-90 in `web/e2e/tests/console/tenants/create.spec.ts`.
+
+## Fix
+`tenantSchema` trims the display name and the description before `required` and the length rules; the server's DTOs refuse a display name of only whitespace and count the description without its outer whitespace (`notWhitespaceOnly`, `trimmedRuneLength`). Vitest: `tenantSchema.test.ts`; Go: `validation_tenant_test.go`. The marker is removed from C-TEN-90.

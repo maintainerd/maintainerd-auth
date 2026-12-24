@@ -1,5 +1,5 @@
 import { expectAccessible } from '../../../lib/qa/a11y'
-import { expect, knownBug, pageFetch, signInToConsole, test, uniqueName } from '../../../lib/qa/fixtures'
+import { expect, pageFetch, signInToConsole, test, uniqueName } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { addMemberApi, findTenants, getTenant, listMembers, openDetails, openListingFor, type ApiTenant } from './tenants'
 
@@ -26,7 +26,6 @@ test.describe('tenants listing and details', () => {
   })
 
   test('C-TEN-101 search finds a tenant by display name alone', async ({ page, operator }) => {
-    knownBug('UIX-262', 'the Tenants search finds a tenant only when the term is in both its name and its display name (the UIX-237 class)')
     const tenant = await operator.tenant('qa-dn')
     const displayName = uniqueName('Zebra Corp')
     await operator.api('PUT', `/api/v1/tenants/${tenant.id}`, { name: tenant.name, display_name: displayName, description: 'QA second tenant' })
@@ -52,7 +51,6 @@ test.describe('tenants listing and details', () => {
   })
 
   test('C-TEN-103 the status filter can select Pending, the status every new tenant starts in', async ({ page }) => {
-    knownBug('UIX-264', 'the Tenants status filter has no Pending option although every new tenant is pending')
     await page.goto('/tenants')
     await page.getByRole('button', { name: 'Filters' }).click()
     await expect(page.getByRole('checkbox', { name: 'pending', exact: true })).toBeVisible()
@@ -141,7 +139,6 @@ test.describe('permission denied for a lesser role', () => {
   })
 
   test('C-TEN-121 a tenant:read-only admin is not offered Edit, status, Delete, Add Member, Invite or a member menu', async ({ page, operator, readyUser, seedUser }) => {
-    knownBug('UIX-269', 'the Tenants row menu, the details header and the Members tab offer write actions to a tenant:read-only role (the UIX-233 class)')
     const user = await lesser(operator, readyUser)
     const target = await operator.tenant('qa-denied2')
     await addMemberApi(operator, target.id, await seedUser({ label: 'qa-denied' }))

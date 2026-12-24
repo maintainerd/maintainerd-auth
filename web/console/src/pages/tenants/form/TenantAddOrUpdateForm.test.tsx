@@ -72,16 +72,22 @@ beforeEach(() => {
   useTenantByIdMock.mockReturnValue({ data: undefined, isLoading: false })
 })
 
-describe("TenantAddOrUpdateForm status options", () => {
-  it("offers pending, which the backend accepts", async () => {
+describe("TenantAddOrUpdateForm status", () => {
+  it("offers no Status on create, which the server ignores, and says the tenant starts pending (UIX-263)", () => {
+    renderWithProviders(<TenantAddOrUpdateForm />)
+
+    expect(screen.queryByRole("combobox", { name: /Status/i })).not.toBeInTheDocument()
+    expect(screen.getByText(/starts as pending/i)).toBeInTheDocument()
+  })
+
+  it("sends pending on create", async () => {
+    createMutateAsync.mockResolvedValueOnce(undefined)
     const user = userEvent.setup({ pointerEventsCheck: 0 })
     renderWithProviders(<TenantAddOrUpdateForm />)
 
-    await user.click(screen.getByRole("combobox", { name: /Status/i }))
+    await fillAndSubmit(user)
 
-    for (const label of ["Active", "Inactive", "Pending", "Suspended"]) {
-      expect(screen.getByRole("option", { name: label })).toBeInTheDocument()
-    }
+    await waitFor(() => expect(createMutateAsync).toHaveBeenCalledWith(expect.objectContaining({ status: "pending" })))
   })
 })
 

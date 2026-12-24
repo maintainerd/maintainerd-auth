@@ -23,6 +23,28 @@ func TestTenantCreateRequestDto_Validate(t *testing.T) {
 		assert.NoError(t, validTenantCreate().Validate())
 	})
 
+	t.Run("whitespace-only display name or description is refused", func(t *testing.T) {
+		d := validTenantCreate()
+		d.DisplayName = "     "
+		require.Error(t, d.Validate())
+
+		d = validTenantCreate()
+		d.Description = "        "
+		require.Error(t, d.Validate())
+
+		d = validTenantCreate()
+		d.Description = "  short  "
+		require.Error(t, d.Validate(), "spaces do not count towards the minimum")
+
+		u := TenantUpdateRequestDTO{Name: "my-tenant", DisplayName: "   ", Description: "A test tenant description", Status: shared.StatusActive}
+		require.Error(t, u.Validate())
+		u.DisplayName = "Acme"
+		u.Description = "        "
+		require.Error(t, u.Validate())
+		u.Description = "  A test tenant description  "
+		assert.NoError(t, u.Validate())
+	})
+
 	t.Run("missing name", func(t *testing.T) {
 		d := validTenantCreate()
 		d.Name = ""

@@ -84,6 +84,8 @@ export interface TenantEntity {
  * Tenant list query parameters
  */
 export interface TenantListParams {
+  /** One term matched against the name, display name and description (UIX-262). */
+  search?: string
   name?: string
   display_name?: string
   description?: string

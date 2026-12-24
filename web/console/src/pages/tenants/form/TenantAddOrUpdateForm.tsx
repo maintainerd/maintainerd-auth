@@ -123,7 +123,9 @@ export default function TenantAddOrUpdateForm() {
       name: "",
       display_name: "",
       description: "",
-      status: "active",
+      // Not a choice: a tenant is always created pending and becomes active when
+      // its first owner is assigned (MTN-018, UIX-263).
+      status: "pending",
     },
     mode: "onTouched",
     reValidateMode: "onChange",
@@ -301,6 +303,11 @@ export default function TenantAddOrUpdateForm() {
                 {...register("description")}
               />
 
+              {isCreating && (
+                <p className="text-sm text-muted-foreground">{t("tenants.form.pendingNotice")}</p>
+              )}
+
+              {isEditing && (
               <div className="grid gap-4 md:grid-cols-2">
                 <Controller
                   name="status"
@@ -319,6 +326,7 @@ export default function TenantAddOrUpdateForm() {
                   )}
                 />
               </div>
+              )}
             </CardContent>
           </Card>
 

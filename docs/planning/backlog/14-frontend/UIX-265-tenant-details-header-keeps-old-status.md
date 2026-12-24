@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | Medium |
 | Confidence | Confirmed (reproduced by Playwright, case C-TEN-58) |
@@ -30,3 +30,6 @@ Invalidate `tenantKeys.detail(tenantId)` in `useUpdateTenantStatus` (and in `use
 
 ## Tests to add
 - Console: a hook test that the detail query is invalidated. Remove the `knownBug('UIX-265', …)` line from C-TEN-58 in `web/e2e/tests/console/tenants/status.spec.ts`.
+
+## Fix
+`useUpdateTenantStatus` and `useUpdateTenant` also invalidate `tenantKeys.detail(tenantId)`, so the header badge and menu follow the change. Vitest: `useTenants.test.tsx`; the marker is removed from C-TEN-58.

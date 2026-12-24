@@ -7,6 +7,7 @@ import { EmptyState } from "@/components/details"
 import { useEventTypes } from "@/hooks/useEventTypes"
 import { useWebhookSubscriptions, useAddWebhookSubscription, useRemoveWebhookSubscription } from "@/hooks/useWebhooks"
 import { useToast } from "@/hooks/useToast"
+import { useCan } from "@/hooks/useAccess"
 import type { EventType } from "@/services/api/event-types/types"
 
 interface WebhookEventsProps {
@@ -25,6 +26,8 @@ function groupByCategory(types: EventType[]): [string, EventType[]][] {
 }
 
 export function WebhookEvents({ webhookId }: WebhookEventsProps) {
+  // A subscription is a write; a read-only role sees the state but cannot change it (UIX-290).
+  const mayUpdate = useCan("webhook-endpoint:update")
   const { t } = useTranslation()
   const { data: eventTypes, isLoading, isError } = useEventTypes()
   const { data: subscriptions } = useWebhookSubscriptions(webhookId)
@@ -135,6 +138,7 @@ export function WebhookEvents({ webhookId }: WebhookEventsProps) {
                       <Switch
                         checked={enabled}
                         onCheckedChange={(checked) => handleToggle(type, checked)}
+                        disabled={!mayUpdate}
                         aria-label={t(enabled ? "webhooks.events.unsubscribeAria" : "webhooks.events.subscribeAria", { key: type.key })}
                       />
                     </div>

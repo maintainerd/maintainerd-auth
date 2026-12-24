@@ -115,11 +115,11 @@ test.describe('create a federation', () => {
       await expectNoWrite(page, create, () => form.create.click(), () => expect(form.error(form.issuer)).toContainText(message))
       await expect(form.issuer).toHaveAttribute('aria-invalid', 'true')
     }
-    // Values that are not URLs at all are stopped by the browser's own check first.
+    // Values that are not URLs at all show the form's own message on the field, not the browser's tooltip.
     for (const value of ['accounts.google.com', 'not a url', 'https://']) {
       await form.issuer.fill(value)
-      await expectNoWrite(page, create, () => form.create.click(), () => expect(form.issuer).toBeFocused())
-      expect(await form.issuer.evaluate((el: HTMLInputElement) => el.checkValidity()), value).toBe(false)
+      await expectNoWrite(page, create, () => form.create.click(), () => expect(form.error(form.issuer), value).toBeVisible())
+      await expect(form.issuer, value).toHaveAttribute('aria-invalid', 'true')
     }
     // The server refuses the same values.
     for (const value of ['accounts.google.com', 'http://accounts.google.com', 'https://', 'not a url']) {

@@ -16,15 +16,17 @@ import ThreatDetectionPage from "./threat-detection/ThreatDetectionPage"
 import TokenConfigPage from "./token/TokenConfigPage"
 import RegistrationConfigPage from "./registration/RegistrationConfigPage"
 
-const { updateMutateAsync, parseErrorMock, showErrorMock, data, query, mutation } = vi.hoisted(() => {
+const { updateMutateAsync, parseErrorMock, showErrorMock, data, state, query, mutation } = vi.hoisted(() => {
   const data = { current: {} as Record<string, unknown> }
+  const state = { isLoading: false, isError: false }
   const updateMutateAsync = vi.fn()
   return {
     updateMutateAsync,
     parseErrorMock: vi.fn(),
     showErrorMock: vi.fn(),
     data,
-    query: () => ({ data: data.current, isLoading: false, isError: false }),
+    state,
+    query: () => ({ data: state.isLoading || state.isError ? undefined : data.current, isLoading: state.isLoading, isError: state.isError }),
     mutation: () => ({ mutateAsync: updateMutateAsync, isPending: false }),
   }
 })
@@ -199,5 +201,42 @@ describe("security configure forms — rules the server enforces (UIX-288)", () 
     await renderPage(MfaConfigPage, MFA)
     await u().click(save())
     await waitFor(() => expect(screen.getByRole("spinbutton", { name: /admin grace/i })).toHaveAttribute("aria-invalid", "true"))
+  })
+})
+
+/** Every boolean flipped, so both sides of each switch line render and save. */
+const flip = (config: Record<string, unknown>): Record<string, unknown> =>
+  Object.fromEntries(Object.entries(config).map(([k, v]) => [k, typeof v === "boolean" ? !v : v]))
+
+describe("security configure forms — states", () => {
+  beforeEach(() => {
+    state.isLoading = false
+    state.isError = false
+  })
+
+  it.each(PAGES)("%s: saves the values as stored, and with every switch flipped", async (_name, Page, config) => {
+    for (const current of [config, flip(config)]) {
+      updateMutateAsync.mockReset()
+      updateMutateAsync.mockResolvedValue({})
+      const user = u()
+      data.current = current
+      const view = renderWithProviders(<Page />)
+      await waitFor(() => expect(screen.getAllByRole("spinbutton")[0]).not.toHaveValue(null))
+      await user.click(screen.getByRole("button", { name: /save/i }))
+      await waitFor(() => expect(updateMutateAsync).toHaveBeenCalledTimes(1))
+      view.unmount()
+    }
+  })
+
+  it.each(PAGES)("%s: shows no form while loading or after a failed load", (_name, Page, config) => {
+    data.current = config
+    state.isError = true
+    const failed = renderWithProviders(<Page />)
+    expect(screen.queryByRole("button", { name: /save/i })).not.toBeInTheDocument()
+    failed.unmount()
+    state.isError = false
+    state.isLoading = true
+    renderWithProviders(<Page />)
+    expect(screen.queryByRole("button", { name: /save/i })).not.toBeInTheDocument()
   })
 })

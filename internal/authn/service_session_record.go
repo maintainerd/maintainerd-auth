@@ -17,6 +17,10 @@ type SessionRecordService interface {
 	// EndSessions revokes the user's live session sessionUUID, or every live
 	// session of the user when sessionUUID is nil.
 	EndSessions(ctx context.Context, userID int64, sessionUUID *uuid.UUID, reason string) error
+	// EraseSessions is the session half of a GDPR erasure: it scrubs the
+	// network data of every session of the user and revokes the live ones
+	// (shared.SessionRevokeUserRevoke), in the transaction ctx carries.
+	EraseSessions(ctx context.Context, userID int64) error
 	// FindBrokeredSessions lists the tenant's live sessions brokered through
 	// the identity provider: those of the upstream session idpSessionID when it
 	// is set, otherwise every one of userID's.
@@ -59,6 +63,10 @@ func (s *sessionRecordService) EndSessions(ctx context.Context, userID int64, se
 		return err
 	}
 	return s.sessionRepo.RevokeByUUID(ctx, userID, *sessionUUID, reason)
+}
+
+func (s *sessionRecordService) EraseSessions(ctx context.Context, userID int64) error {
+	return s.sessionRepo.EraseByUserID(ctx, userID, shared.SessionRevokeUserRevoke)
 }
 
 func (s *sessionRecordService) FindBrokeredSessions(ctx context.Context, tenantID, identityProviderID int64, idpSessionID string, userID int64) ([]shared.SessionRef, error) {

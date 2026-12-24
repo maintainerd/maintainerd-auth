@@ -21,6 +21,10 @@ type UserSessionRepository interface {
 	Touch(ctx context.Context, sessionID int64, now time.Time) error
 	RevokeByUUID(ctx context.Context, userID int64, sessionUUID uuid.UUID, reason string) error
 	RevokeAllByUserID(ctx context.Context, userID int64, reason string) error
+	// EraseByUserID scrubs the network data (IP address, user agent) of every
+	// session of the user, revoked ones included, and revokes the live ones
+	// with reason; an earlier revocation keeps its time and reason.
+	EraseByUserID(ctx context.Context, userID int64, reason string) error
 	// RevokeAllExceptUUID revokes every active session for the user except the
 	// one given. Used by self-service password change, where revoking the
 	// caller's own session would log them out for doing the right thing.
@@ -100,6 +104,17 @@ func (r *userSessionRepository) RevokeAllByUserID(ctx context.Context, userID in
 		Updates(map[string]interface{}{
 			"revoked_at":     &now,
 			"revoked_reason": &reason,
+		}).Error
+}
+
+func (r *userSessionRepository) EraseByUserID(ctx context.Context, userID int64, reason string) error {
+	return r.Conn(ctx).Model(&UserSession{}).
+		Where("user_id = ?", userID).
+		Updates(map[string]interface{}{
+			"ip_address":     nil,
+			"user_agent":     nil,
+			"revoked_at":     gorm.Expr("COALESCE(revoked_at, now())"),
+			"revoked_reason": gorm.Expr("COALESCE(revoked_reason, ?)", reason),
 		}).Error
 }
 

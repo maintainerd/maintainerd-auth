@@ -105,6 +105,7 @@ func (m *mockMFAService) RegenerateBackupCodes(ctx context.Context, userID int64
 	return []string{"backup-1", "backup-2"}, nil
 }
 
+func (m *mockMFAService) EraseFactors(context.Context, int64) error { return nil }
 func (m *mockMFAService) RedeemBackupCode(context.Context, int64, string) (bool, error) {
 	return false, nil
 }

@@ -113,3 +113,25 @@ func (s *mfaService) generateAndStoreBackupCodes(ctx context.Context, userID int
 	}
 	return plainCodes, nil
 }
+
+// EraseFactors deletes the user's enrolled factors from the five tables mfa
+// owns, each through its own repository. The caller supplies the transaction
+// (database.RunInTx), so the erasure commits or rolls back as one.
+func (s *mfaService) EraseFactors(ctx context.Context, userID int64) error {
+	steps := []struct {
+		what string
+		run  func() error
+	}{
+		{"email factors", func() error { return s.emailOTPRepo.DeleteByUserID(ctx, userID) }},
+		{"phone factors", func() error { return s.mfaPhoneRepo.DeleteByUserID(ctx, userID) }},
+		{"TOTP secret", func() error { return s.mfaTotpRepo.DeleteByUserID(ctx, userID) }},
+		{"WebAuthn credentials", func() error { return s.mfaWebAuthnCredRepo.DeleteAllByUserID(ctx, userID) }},
+		{"backup codes", func() error { return s.mfaBackupCodeRepo.DeleteAllByUserID(ctx, userID) }},
+	}
+	for _, st := range steps {
+		if err := st.run(); err != nil {
+			return apperror.NewInternal("failed to erase "+st.what, err)
+		}
+	}
+	return nil
+}

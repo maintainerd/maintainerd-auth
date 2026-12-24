@@ -208,6 +208,7 @@ type userService struct {
 	identityUnlinker    IdentityUnlinker   // nil → AdminUnlinkIdentity fails closed
 	sessions            SessionEnder
 	refreshTokens       RefreshTokenRevoker
+	factors             FactorEraser
 	audit               *auditlog.Recorder
 }
 
@@ -250,9 +251,11 @@ type UserServiceDeps struct {
 	LockoutClearer      UserLockoutClearer
 	IdentityUnlinker    IdentityUnlinker
 	// Sessions and RefreshTokens end a user's live credentials on disable,
-	// credential reset and delete. Both are required.
+	// credential reset and delete. Both are required. Factors deletes the
+	// MFA factors on erasure and is required too.
 	Sessions      SessionEnder
 	RefreshTokens RefreshTokenRevoker
+	Factors       FactorEraser
 	Audit         *auditlog.Recorder
 	// Mailer caches the template sources the service renders; nil reads the database.
 	Mailer *email.Mailer
@@ -263,8 +266,8 @@ func NewUserService(d UserServiceDeps) (UserService, error) {
 	if d.Audit == nil {
 		return nil, errors.New("user: user service needs an audit recorder")
 	}
-	if d.Sessions == nil || d.RefreshTokens == nil {
-		return nil, errors.New("user: user service needs the session and refresh-token revokers")
+	if d.Sessions == nil || d.RefreshTokens == nil || d.Factors == nil {
+		return nil, errors.New("user: user service needs the session and refresh-token revokers and the factor eraser")
 	}
 	return &userService{
 		mailer:              d.Mailer,
@@ -286,6 +289,7 @@ func NewUserService(d UserServiceDeps) (UserService, error) {
 		identityUnlinker:    d.IdentityUnlinker,
 		sessions:            d.Sessions,
 		refreshTokens:       d.RefreshTokens,
+		factors:             d.Factors,
 		audit:               d.Audit,
 	}, nil
 }

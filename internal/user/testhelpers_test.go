@@ -17,13 +17,16 @@ func mustUserService(d UserServiceDeps) UserService {
 	if d.Audit == nil {
 		d.Audit = discardAudit()
 	}
-	if d.Sessions == nil || d.RefreshTokens == nil {
+	if d.Sessions == nil || d.RefreshTokens == nil || d.Factors == nil {
 		revoker := &recordingCredentialRevoker{}
 		if d.Sessions == nil {
 			d.Sessions = revoker
 		}
 		if d.RefreshTokens == nil {
 			d.RefreshTokens = revoker
+		}
+		if d.Factors == nil {
+			d.Factors = revoker
 		}
 	}
 	svc, err := NewUserService(d)
@@ -90,6 +93,10 @@ type recordingCredentialRevoker struct {
 	sessionErr, refreshErr error
 	ended                  []string // "<userID>:<reason>"
 	refreshRevoked         []int64
+	erased                 []int64
+	factorsErased          []int64
+	factorsErr             error
+	eraseErr               error
 }
 
 func (r *recordingCredentialRevoker) EndSessions(_ context.Context, userID int64, sessionUUID *uuid.UUID, reason string) error {
@@ -98,6 +105,16 @@ func (r *recordingCredentialRevoker) EndSessions(_ context.Context, userID int64
 	}
 	r.ended = append(r.ended, fmt.Sprintf("%d:%s", userID, reason))
 	return r.sessionErr
+}
+
+func (r *recordingCredentialRevoker) EraseSessions(_ context.Context, userID int64) error {
+	r.erased = append(r.erased, userID)
+	return r.eraseErr
+}
+
+func (r *recordingCredentialRevoker) EraseFactors(_ context.Context, userID int64) error {
+	r.factorsErased = append(r.factorsErased, userID)
+	return r.factorsErr
 }
 
 func (r *recordingCredentialRevoker) RevokeByUserID(_ context.Context, userID int64) (int64, error) {

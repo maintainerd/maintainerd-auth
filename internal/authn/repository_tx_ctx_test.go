@@ -72,6 +72,11 @@ func TestUserSessionRepository_JoinsTheTransactionInCtx(t *testing.T) {
 		}, func(ctx context.Context, r UserSessionRepository) error {
 			return r.RevokeAllByUserID(ctx, 7, "password_reset")
 		}},
+		{"EraseByUserID", func(m sqlmock.Sqlmock) {
+			m.ExpectExec(`UPDATE "user_sessions" SET "ip_address"=\$\d+,"revoked_at"=COALESCE\(revoked_at, now\(\)\),"revoked_reason"=COALESCE\(revoked_reason, \$\d+\),"user_agent"=\$\d+ WHERE user_id = \$\d+$`).WillReturnResult(sqlmock.NewResult(0, 3))
+		}, func(ctx context.Context, r UserSessionRepository) error {
+			return r.EraseByUserID(ctx, 7, "user_revoke")
+		}},
 		{"RevokeAllExceptUUID", func(m sqlmock.Sqlmock) {
 			m.ExpectExec(`UPDATE "user_sessions" SET .*user_session_uuid <> `).WillReturnResult(sqlmock.NewResult(0, 2))
 		}, func(ctx context.Context, r UserSessionRepository) error {

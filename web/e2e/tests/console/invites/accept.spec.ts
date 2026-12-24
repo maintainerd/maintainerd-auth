@@ -1,4 +1,4 @@
-import { expect, knownBug, signInToConsole, test, toast, uniqueName } from '../../../lib/qa/fixtures'
+import { expect, signInToConsole, test, toast, uniqueName } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { linkIn, nextMail } from '../../../lib/qa/inviteMail'
 import { flowRoleNames, roleAuthor, seedClient, seedFlow } from '../../../lib/qa/authSeed'
@@ -136,7 +136,6 @@ test.describe('accepting an invitation', () => {
   })
 
   test('C-INV-65 the details page of a flow invitation names the flow, as the listing does', async ({ page, admin, operator }) => {
-    knownBug('IDP-041', 'GET /invite/{id} omits the registration flow the list returns, so the details page says "Default registration" for a flow invitation')
     const flow = await seedFlow(operator)
     const invite = await seedInvite(operator, { registrationFlowId: flow.id })
     const listed = (await invitesFor(operator, invite.email))[0]

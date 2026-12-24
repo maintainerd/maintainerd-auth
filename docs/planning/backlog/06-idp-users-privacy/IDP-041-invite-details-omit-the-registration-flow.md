@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | Low |
 | Confidence | Confirmed (reproduced by Playwright, case C-INV-65) |
@@ -24,8 +24,12 @@ An admin reviewing an invitation is told it grants only the registered role when
 Return the same DTO from both routes.
 
 ## Acceptance criteria
-- [ ] The details page names the invitation's flow.
-- [ ] Case C-INV-65 passes without `knownBug`.
+- [x] The details page names the invitation's flow.
+- [x] Case C-INV-65 passes without `knownBug`.
 
 ## Tests to add
 - Go: handler test for Get. Remove the `knownBug('IDP-041', …)` line.
+
+## Fix 2026-12-24
+- Root cause: `GetByUUID` read the invite without the `RegistrationFlow` preload that `FindAllByTenantID` applies, so the shared DTO had no flow. The service now preloads it; the handler already used the same DTO for both routes. The details page needed no change.
+- Tests: `TestInviteService_GetByUUID_PreloadsTheRegistrationFlow`. C-INV-65 no longer carries `knownBug`.

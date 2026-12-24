@@ -729,3 +729,22 @@ func TestInviteRepository_FindPendingByEmail(t *testing.T) {
 		assert.Nil(t, got)
 	})
 }
+
+type preloadSpyRepo struct {
+	InviteRepository
+	preloads []string
+}
+
+func (p *preloadSpyRepo) FindByUUIDAndTenantID(_ context.Context, _ uuid.UUID, _ int64, preloads ...string) (*Invite, error) {
+	p.preloads = preloads
+	return &Invite{}, nil
+}
+
+// IDP-041: the details route loads the registration flow the list route loads.
+func TestInviteService_GetByUUID_PreloadsTheRegistrationFlow(t *testing.T) {
+	repo := &preloadSpyRepo{}
+	svc := &inviteService{audit: noopAudit(t), inviteRepo: repo}
+	_, err := svc.GetByUUID(context.Background(), uuid.New(), 7)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"RegistrationFlow"}, repo.preloads)
+}

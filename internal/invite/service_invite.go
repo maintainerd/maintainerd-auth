@@ -524,7 +524,8 @@ func (s *inviteService) ListInvites(ctx context.Context, tenantID int64) ([]Invi
 }
 
 func (s *inviteService) GetByUUID(ctx context.Context, inviteUUID uuid.UUID, tenantID int64) (*Invite, error) {
-	invite, err := s.inviteRepo.FindByUUIDAndTenantID(ctx, inviteUUID, tenantID)
+	// Preload the flow like the list does, so both routes answer the same DTO (IDP-041).
+	invite, err := s.inviteRepo.FindByUUIDAndTenantID(ctx, inviteUUID, tenantID, "RegistrationFlow")
 	if err != nil {
 		return nil, err
 	}

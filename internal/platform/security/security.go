@@ -294,12 +294,15 @@ var dummyPasswordHashes sync.Map // algorithm -> []byte
 // writes for algorithm, for the unknown-user path of a login. Comparing against
 // it costs what a real user's comparison costs under the tenant's policy, so a
 // missing account takes as long as a wrong password (PLT-004).
-func DummyPasswordHash(algorithm string) []byte {
+//
+// ctx only carries the trace of the request that computes the hash first: the
+// hash is cached for every request, so ctx's cancellation is not used.
+func DummyPasswordHash(ctx context.Context, algorithm string) []byte {
 	algorithm = strings.ToLower(strings.TrimSpace(algorithm))
 	if v, ok := dummyPasswordHashes.Load(algorithm); ok {
 		return v.([]byte)
 	}
-	h, err := HashPasswordWithPolicy(context.Background(), []byte("dummy_password_for_timing_safety"), PasswordPolicy{HashAlgorithm: algorithm})
+	h, err := HashPasswordWithPolicy(context.WithoutCancel(ctx), []byte("dummy_password_for_timing_safety"), PasswordPolicy{HashAlgorithm: algorithm})
 	if err != nil {
 		// Unknown algorithm: HashPasswordWithPolicy refuses it for real users too.
 		return GetDummyBcryptHash()

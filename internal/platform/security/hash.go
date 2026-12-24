@@ -24,6 +24,7 @@ import (
 const BcryptCost = 12
 
 const (
+	kdfArgon2id          = "argon2id"
 	passwordHashEnvelope = "$maintainerd$"
 	passwordSaltSize     = 16
 	passwordKeySize      = 32
@@ -32,12 +33,12 @@ const (
 // HashPassword hashes a password using bcrypt. The caller's ctx is propagated
 // into the tracing span.
 func HashPassword(ctx context.Context, password []byte) ([]byte, error) {
-	_, span := otel.Tracer("security").Start(ctx, "security.hash_password")
+	ctx, span := otel.Tracer("security").Start(ctx, "security.hash_password")
 	defer span.End()
 
 	var hash []byte
 	var err error
-	_ = withKDFSlot(context.Background(), false, 1, func() { hash, err = bcrypt.GenerateFromPassword(bcryptInput(password), BcryptCost) })
+	holdKDFSlot(ctx, 1, func() { hash, err = bcrypt.GenerateFromPassword(bcryptInput(password), BcryptCost) })
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "hash password failed")
@@ -56,10 +57,10 @@ func HashPasswordWithPolicy(ctx context.Context, password []byte, policy Passwor
 		return HashPassword(ctx, password)
 	}
 
-	_, span := otel.Tracer("security").Start(ctx, "security.hash_password_with_policy")
+	ctx, span := otel.Tracer("security").Start(ctx, "security.hash_password_with_policy")
 	defer span.End()
 
-	hash, err := hashPasswordKDF(password, algorithm)
+	hash, err := hashPasswordKDF(ctx, password, algorithm)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "hash password failed")
@@ -73,12 +74,12 @@ func HashPasswordWithPolicy(ctx context.Context, password []byte, policy Passwor
 // high-entropy random strings, but bcrypt ensures the hash is useless even if
 // the database is compromised.
 func HashClientSecret(ctx context.Context, secret string) (string, error) {
-	_, span := otel.Tracer("security").Start(ctx, "security.hash_client_secret")
+	ctx, span := otel.Tracer("security").Start(ctx, "security.hash_client_secret")
 	defer span.End()
 
 	var hash []byte
 	var err error
-	_ = withKDFSlot(context.Background(), false, 1, func() { hash, err = bcrypt.GenerateFromPassword(bcryptInput([]byte(secret)), BcryptCost) })
+	holdKDFSlot(ctx, 1, func() { hash, err = bcrypt.GenerateFromPassword(bcryptInput([]byte(secret)), BcryptCost) })
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "hash client secret failed")
@@ -111,7 +112,7 @@ func detectPasswordHashFormat(stored string) passwordHashFormat {
 // ComparePassword validates passwords hashed by HashPassword. The stored hash format is detected once and a single algorithm family is run,
 // so the comparison does not leak the stored algorithm via timing.
 func ComparePassword(hash []byte, password []byte) bool {
-	ok, _ := comparePassword(context.Background(), false, hash, password) // waits for a slot, so never busy
+	ok, _ := comparePassword(waitForKDFSlot, hash, password) // waits for a slot, so never busy
 	return ok
 }
 
@@ -122,16 +123,16 @@ func ComparePassword(hash []byte, password []byte) bool {
 // comparison goes through the same slots, so shedding says nothing about
 // whether an account exists.
 func ComparePasswordContext(ctx context.Context, hash []byte, password []byte) (bool, error) {
-	return comparePassword(ctx, true, hash, password)
+	return comparePassword(shedAfterKDFWait(ctx), hash, password)
 }
 
-func comparePassword(ctx context.Context, shed bool, hash []byte, password []byte) (bool, error) {
+func comparePassword(slot kdfSlot, hash []byte, password []byte) (bool, error) {
 	switch detectPasswordHashFormat(string(hash)) {
 	case hashFormatKDF:
-		return verifyPasswordKDF(ctx, shed, string(hash), password)
+		return verifyPasswordKDF(slot, string(hash), password)
 	default:
 		var ok bool
-		err := withKDFSlot(ctx, shed, 1, func() { ok = compareBcrypt(hash, password) })
+		err := slot(1, func() { ok = compareBcrypt(hash, password) })
 		return ok, err
 	}
 }
@@ -146,7 +147,7 @@ func CompareClientSecret(plaintext, hash string) bool {
 	if verifiedSecrets.verified(hash, plaintext) {
 		return true
 	}
-	ok, _ := comparePassword(context.Background(), false, []byte(hash), []byte(plaintext))
+	ok, _ := comparePassword(waitForKDFSlot, []byte(hash), []byte(plaintext))
 	if ok {
 		verifiedSecrets.remember(hash, plaintext)
 	}
@@ -174,7 +175,7 @@ func bcryptInput(input []byte) []byte {
 	return sum[:]
 }
 
-func hashPasswordKDF(password []byte, algorithm string) (string, error) {
+func hashPasswordKDF(ctx context.Context, password []byte, algorithm string) (string, error) {
 	salt := make([]byte, passwordSaltSize)
 	if _, err := rand.Read(salt); err != nil {
 		return "", err
@@ -184,7 +185,7 @@ func hashPasswordKDF(password []byte, algorithm string) (string, error) {
 	var params string
 	var key []byte
 	var kdfErr error
-	_ = withKDFSlot(context.Background(), false, kdfThreadsFor(algorithm, nil), func() { params, key, kdfErr = deriveNewPasswordKey(input, salt, algorithm) })
+	holdKDFSlot(ctx, kdfThreadsFor(algorithm, nil), func() { params, key, kdfErr = deriveNewPasswordKey(input, salt, algorithm) })
 	if kdfErr != nil {
 		return "", kdfErr
 	}
@@ -196,7 +197,7 @@ func hashPasswordKDF(password []byte, algorithm string) (string, error) {
 // deriveNewPasswordKey runs the KDF for a new hash at this build's parameters.
 func deriveNewPasswordKey(input, salt []byte, algorithm string) (params string, key []byte, err error) {
 	switch algorithm {
-	case "argon2id":
+	case kdfArgon2id:
 		const timeCost uint32 = 3
 		const memoryKiB uint32 = 64 * 1024
 		const threads uint8 = 4
@@ -225,49 +226,58 @@ func deriveNewPasswordKey(input, salt []byte, algorithm string) (params string, 
 // argon2id lanes (p), one for the others. params nil means this build's
 // defaults (argon2id p=4).
 func kdfThreadsFor(algorithm string, params map[string]int) int {
-	if algorithm == "argon2id" {
+	if algorithm == kdfArgon2id {
 		return paramOrDefault(params, "p", 4)
 	}
 	return 1
 }
 
-func verifyPasswordKDF(ctx context.Context, shed bool, stored string, password []byte) (bool, error) {
+// storedKDFHash is a parsed "$maintainerd$<algorithm>$<params>$<salt>$<key>" hash.
+type storedKDFHash struct {
+	algorithm      string
+	params         map[string]int
+	salt, expected []byte
+}
+
+// parseKDFHash parses a stored KDF hash; ok false is a malformed one, which
+// matches no password.
+func parseKDFHash(stored string) (h storedKDFHash, ok bool) {
 	if !strings.HasPrefix(stored, passwordHashEnvelope) {
-		return false, nil
+		return h, false
 	}
 	parts := strings.Split(stored, "$")
 	if len(parts) != 6 || parts[1] != "maintainerd" {
-		return false, nil
+		return h, false
 	}
-	algorithm, rawParams := parts[2], parts[3]
 	enc := base64.RawStdEncoding
-	salt, err := enc.DecodeString(parts[4])
-	if err != nil {
-		return false, nil
+	salt, saltErr := enc.DecodeString(parts[4])
+	expected, keyErr := enc.DecodeString(parts[5])
+	if saltErr != nil || keyErr != nil {
+		return h, false
 	}
-	expected, err := enc.DecodeString(parts[5])
-	if err != nil {
-		return false, nil
-	}
+	return storedKDFHash{algorithm: parts[2], params: parseHashParams(parts[3]), salt: salt, expected: expected}, true
+}
 
+func verifyPasswordKDF(slot kdfSlot, stored string, password []byte) (bool, error) {
+	h, ok := parseKDFHash(stored)
+	if !ok {
+		return false, nil
+	}
 	input := bcryptInput(password)
-	params := parseHashParams(rawParams)
 	var actual []byte
 	var kdfErr error
-	if err := withKDFSlot(ctx, shed, kdfThreadsFor(algorithm, params), func() {
-		actual, kdfErr = derivePasswordKDF(input, salt, algorithm, params, len(expected))
+	if err := slot(kdfThreadsFor(h.algorithm, h.params), func() {
+		actual, kdfErr = derivePasswordKDF(input, h.salt, h.algorithm, h.params, len(h.expected))
 	}); err != nil {
 		return false, err
 	}
-	if kdfErr != nil {
-		return false, nil
-	}
-	return subtle.ConstantTimeCompare(actual, expected) == 1, nil
+	// An unsupported algorithm derives nothing and matches nothing.
+	return kdfErr == nil && subtle.ConstantTimeCompare(actual, h.expected) == 1, nil
 }
 
 func derivePasswordKDF(input, salt []byte, algorithm string, params map[string]int, keyLen int) ([]byte, error) {
 	switch algorithm {
-	case "argon2id":
+	case kdfArgon2id:
 		memory := uint32(paramOrDefault(params, "m", 64*1024))                           // #nosec G115 -- KDF parameters parsed from our own stored hash (positive, small); key length is a hash length
 		timeCost := uint32(paramOrDefault(params, "t", 3))                               // #nosec G115 -- KDF parameters parsed from our own stored hash (positive, small); key length is a hash length
 		threads := uint8(paramOrDefault(params, "p", 4))                                 // #nosec G115 -- KDF parameters parsed from our own stored hash (positive, small); key length is a hash length

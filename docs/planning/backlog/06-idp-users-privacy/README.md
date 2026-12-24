@@ -49,6 +49,6 @@
 | 🔁 Duplicate | [IDP-034](IDP-034-no-upstream-logout-propagation-for-oidc-connections.md) | ⚪ Low | Design change | Upstream OIDC logout never reaches maintainerd — `idp_session_id` is recorded but never read, and the existing back-channel receiver cannot accept upstream logout tokens (→ TOK-015) | Confirmed |
 | ✅ Done | [IDP-035](IDP-035-unlinking-the-last-sign-in-method-locks-the-user-out.md) | ⚪ Low | Bug | A password-less (social/SAML) user can unlink their only external identity and lock themselves out | Confirmed |
 | ✅ Done | [IDP-044](IDP-044-another-user-s-profile-answers-403-profile-does-not-belong-to-user-whi.md) | ⚪ Low | Bug | Another user's profile answers 403 "profile does not belong to user" while a missing one answers 404 | Confirmed |
-| ⬜ Todo | [IDP-045](IDP-045-self-service-settings-and-consent-accept-whitespace-only-values-timezo.md) | ⚪ Low | Bug | Self-service settings and consent accept whitespace-only values (timezone, language, locale, policy_version) | Confirmed |
+| ✅ Done | [IDP-045](IDP-045-self-service-settings-and-consent-accept-whitespace-only-values-timezo.md) | ⚪ Low | Bug | Self-service settings and consent accept whitespace-only values (timezone, language, locale, policy_version) | Confirmed |
 | ⬜ Todo | [IDP-047](IDP-047-post-account-consent-measures-policy-version-in-bytes-26-accented-lett.md) | ⚪ Low | Bug | POST /account/consent measures policy_version in bytes: 26 accented letters are refused | Confirmed |
 <!-- index:end -->

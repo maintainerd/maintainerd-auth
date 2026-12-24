@@ -3,6 +3,7 @@ package user
 import (
 	"encoding/json"
 	"net/http"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -34,6 +35,9 @@ func (r *RecordConsentRequestDTO) Validate() error {
 	if r.ConsentType == "" {
 		return errConsentTypeRequired
 	}
+	// Trimmed first: a whitespace-only version can never match a policy document
+	// (IDP-045).
+	r.PolicyVersion = strings.TrimSpace(r.PolicyVersion)
 	if r.PolicyVersion == "" {
 		return errPolicyVersionRequired
 	}

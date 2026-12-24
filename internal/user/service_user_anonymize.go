@@ -134,7 +134,7 @@ func (s *userService) AnonymizeUser(ctx context.Context, userID int64) error {
 		// Sessions and refresh tokens belong to authn and oauth: both go
 		// through their owners, in this transaction (ADR-0005). The relying
 		// parties are told first, as they are found through the tokens.
-		s.notifyLogout(ctx, userID)
+		s.notifyLogout(txCtx, userID)
 		if e := s.sessions.EraseSessions(txCtx, userID); e != nil {
 			return e
 		}

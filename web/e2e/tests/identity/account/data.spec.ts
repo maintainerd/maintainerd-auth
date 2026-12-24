@@ -151,7 +151,6 @@ test.describe('data and privacy', () => {
   })
 
   test('I-ACC-130 E: recording the same consent twice is answered, not a 500', async ({ page }) => {
-    knownBug('IDP-048', 'POST /account/consent answers 500 "Failed to record consent" when the same type and version is recorded again')
     expect(await give(page, 'data_processing', 'v1')).toBe(200)
     // Idempotent (200) or a conflict (409): never a server error.
     expect([200, 409]).toContain(await give(page, 'data_processing', 'v1'))

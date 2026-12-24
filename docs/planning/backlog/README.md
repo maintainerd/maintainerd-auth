@@ -167,7 +167,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [03-authn-mfa-sessions](03-authn-mfa-sessions/README.md) | 1 | 8 | 15 | 5 | 29 | 29/29 | 1 |
 | [04-tenancy-clients-setup](04-tenancy-clients-setup/README.md) | 0 | 5 | 14 | 11 | 30 | 28/30 | 0 |
 | [05-iam-pdp-grpc-federation](05-iam-pdp-grpc-federation/README.md) | 1 | 12 | 20 | 11 | 44 | 36/44 | 0 |
-| [06-idp-users-privacy](06-idp-users-privacy/README.md) | 1 | 6 | 17 | 10 | 34 | 32/34 | 8 |
+| [06-idp-users-privacy](06-idp-users-privacy/README.md) | 1 | 6 | 17 | 10 | 34 | 33/34 | 8 |
 | [07-platform-infra](07-platform-infra/README.md) | 0 | 5 | 24 | 20 | 49 | 47/49 | 2 |
 | [08-ecosystem-sdk-integration](08-ecosystem-sdk-integration/README.md) | 0 | 7 | 20 | 8 | 35 | 23/35 | 5 |
 | [09-data-models-performance](09-data-models-performance/README.md) | 1 | 10 | 10 | 6 | 27 | 22/27 | 0 |
@@ -176,7 +176,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 5 | 7 | 7/7 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 13 | 7 | 23 | 23/23 | 0 |
 | [14-frontend](14-frontend/README.md) | 0 | 9 | 76 | 62 | 147 | 83/147 | 0 |
-| **Total** | **16** | **94** | **255** | **167** | **532** | **410/532** | **27** |
+| **Total** | **16** | **94** | **255** | **167** | **532** | **411/532** | **27** |
 
 ### All tickets (most severe first)
 
@@ -404,7 +404,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | 🔁 Duplicate | [IDP-026](06-idp-users-privacy/IDP-026-emails-unique-and-matched-case-sensitively.md) | 06-idp-users-privacy | 🟡 Medium | Security | Email addresses are stored, unique-indexed and matched case-sensitively, so `Alice@corp.com` and `alice@corp.com` are different accounts and federated email-collision detection misses case variants (→ AUN-005) | Confirmed |
 | ✅ Done | [IDP-036](06-idp-users-privacy/IDP-036-deleted-users-listing-is-always-empty.md) | 06-idp-users-privacy | 🟡 Medium | Bug | Listing soft-deleted users (`GET /users?deleted=true`) always returns nothing, so a deleted account cannot be found for erasure | Confirmed |
 | ✅ Done | [IDP-037](06-idp-users-privacy/IDP-037-admin-can-delete-their-own-account.md) | 06-idp-users-privacy | 🟡 Medium | Bug | An admin can delete their own account through the management API, including the last super-admin | Confirmed |
-| ⬜ Todo | [IDP-048](06-idp-users-privacy/IDP-048-post-account-consent-answers-500-when-the-same-consent-type-and-versio.md) | 06-idp-users-privacy | 🟡 Medium | Bug | POST /account/consent answers 500 when the same consent type and version is recorded twice | Confirmed |
+| ✅ Done | [IDP-048](06-idp-users-privacy/IDP-048-post-account-consent-answers-500-when-the-same-consent-type-and-versio.md) | 06-idp-users-privacy | 🟡 Medium | Bug | POST /account/consent answers 500 when the same consent type and version is recorded twice | Confirmed |
 | ✅ Done | [MTN-004](13-multi-tenancy/MTN-004-one-cross-tenant-root-it-authorizer-for-rest-and-grpc.md) | 13-multi-tenancy | 🟡 Medium | Design change | Root-IT cross-tenant access is decided by three different rules, and REST and gRPC disagree on what root IT may do and how narrowly it can be granted | Confirmed |
 | ✅ Done | [MTN-005](13-multi-tenancy/MTN-005-one-tenant-resolution-and-scoping-mechanism-with-arch-test.md) | 13-multi-tenancy | 🟡 Medium | Design change | The request tenant is resolved five different ways and every repository scopes by hand, with no architecture test or real-Postgres test that fails on unscoped tenant access | Confirmed |
 | ✅ Done | [MTN-006](13-multi-tenancy/MTN-006-tenant-owners-and-members-are-copies-of-root-accounts.md) | 13-multi-tenancy | 🟡 Medium | Design change | Tenant owners and members can only be copies of root-tenant accounts (password hash included), the `admin` member role means nothing, and any member holding `tenant:update` can remove other members | Confirmed |

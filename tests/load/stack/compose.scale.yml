@@ -2,11 +2,10 @@
 # The 10x scenarios exceed the server's per-client token budget and the PDP's
 # per-principal budget, which would make the run measure the limiters (the
 # nightly smoke stays under both), so both are raised far above the rates.
-# 20 refresh chains for oauth_load.js (5 in the smoke): the server's pool is 25
-# connections and a refresh holds one in its transaction while it reads through a
-# second (oauth/service_token.go, the refresh grant), so 25 concurrent refreshes
-# wedge it until the requests time out; 50 chains (10x) did exactly that. And a
-# session cap that concurrent code flows signing in as one user do not trip.
+# 50 refresh chains for oauth_load.js (10x the smoke's 5): the refresh grant reads
+# inside its transaction on the one connection it holds (OAU-041, #162), so the
+# 25-connection pool no longer wedges at 25 concurrent refreshes as it did before.
+# And a session cap that concurrent code flows signing in as one user do not trip.
 services:
   auth:
     environment:
@@ -14,5 +13,5 @@ services:
       PDP_RATE_LIMIT_PER_MINUTE: "1000000"
   seed:
     environment:
-      REFRESH_VUS: "20"
+      REFRESH_VUS: "50"
       MAX_CONCURRENT_SESSIONS: "1000"

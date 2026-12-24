@@ -35,6 +35,7 @@ import (
 	"fmt"
 	"go/scanner"
 	"go/token"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -89,6 +90,7 @@ func main() {
 	waivers := flag.String("waivers", "scripts/mutation-waivers.txt", "file:line:operator entries whose LIVED mutant is an accepted equivalent")
 	shardFlag := flag.String("shard", "", "run only shard i/n (1-based) of each package's mutants; needs -json, and the verdict comes from -aggregate")
 	jsonOut := flag.String("json", "", "write the raw per-package counts of this run to this file (for -aggregate)")
+	flag.BoolVar(&selectTests, "select", true, "run only the tests that execute a mutant's line (measured once per test); -select=false reruns the whole package for every mutant")
 	aggregate := flag.Bool("aggregate", false, "the arguments are -json files of every shard of each package: sum them and report")
 	flag.Parse()
 
@@ -218,6 +220,12 @@ func runPackage(pkg, diffRev string, shard, shards int) ([]result, error) {
 	if err != nil {
 		return nil, err
 	}
+	var sel *selection
+	if selectTests {
+		if sel, err = perTestCoverage(pkg); err != nil {
+			return nil, err
+		}
+	}
 	tmp, err := os.MkdirTemp("", "mutate")
 	if err != nil {
 		return nil, err
@@ -226,18 +234,23 @@ func runPackage(pkg, diffRev string, shard, shards int) ([]result, error) {
 	cache := &mutantCache{dir: goCache() + "-mutate-" + strconv.Itoa(os.Getpid())} // beside the real cache: same filesystem, so hard links work
 	defer cache.close()
 	var res []result
+	st := newRunStats()
 	for i, m := range ms {
 		r := result{mutant: m}
+		begin := time.Now()
 		if !covered[m.File][m.Line] {
 			r.Verdict = vNotCovered
 		} else {
-			r.Verdict = runMutant(pkg, m, tmp, i, timeout, cache.env())
+			run, mt, n := sel.forLine(m.File, m.Line, timeout)
+			r.Verdict = runMutant(pkg, m, tmp, i, run, mt, cache.env())
+			st.add(r.Verdict, time.Since(begin), n)
 		}
 		res = append(res, r)
 		if r.Verdict == vLived {
 			fmt.Printf("  LIVED %s:%d %s %s -> %s\n", m.File, m.Line, m.Op, m.From, m.To)
 		}
 	}
+	fmt.Println(st.report(pkg))
 	return res, nil
 }
 
@@ -288,16 +301,32 @@ func coverage(pkg string) (map[string]map[int]bool, time.Duration, error) {
 		return nil, 0, fmt.Errorf("the unmutated tests fail:\n%s", out)
 	}
 	timeout := max(3*time.Since(start), 60*time.Second)
-	mod, _ := exec.CommandContext(context.Background(), "go", "list", "-m").Output()
-	module := strings.TrimSpace(string(mod)) + "/"
-	covered := map[string]map[int]bool{}
+	fmt.Printf("%s: the whole package's tests (-p 1, with coverage) took %s\n", pkg, time.Since(start).Round(time.Second))
 	f, err := os.Open(prof.Name())
 	if err != nil {
 		return nil, 0, err
 	}
 	defer func() { _ = f.Close() }()
+	covered, err := parseProfile(f)
+	if err != nil {
+		return nil, 0, err
+	}
+	// Keys as runPackage sees them: ./internal/... → internal/...
+	norm := map[string]map[int]bool{}
+	for k, v := range covered {
+		norm["./"+k] = v
+		norm[k] = v
+	}
+	return norm, timeout, nil
+}
+
+// parseProfile reads a cover profile: file (module path removed) -> executed lines.
+func parseProfile(r io.Reader) (map[string]map[int]bool, error) {
+	mod, _ := exec.CommandContext(context.Background(), "go", "list", "-m").Output()
+	module := strings.TrimSpace(string(mod)) + "/"
+	covered := map[string]map[int]bool{}
 	block := regexp.MustCompile(`^(.+):(\d+)\.\d+,(\d+)\.\d+ \d+ (\d+)$`)
-	sc := bufio.NewScanner(f)
+	sc := bufio.NewScanner(r)
 	for sc.Scan() {
 		m := block.FindStringSubmatch(sc.Text())
 		if m == nil || m[4] == "0" {
@@ -313,16 +342,12 @@ func coverage(pkg string) (map[string]map[int]bool, time.Duration, error) {
 			covered[file][l] = true
 		}
 	}
-	// Keys as runPackage sees them: ./internal/... → internal/...
-	norm := map[string]map[int]bool{}
-	for k, v := range covered {
-		norm["./"+k] = v
-		norm[k] = v
-	}
-	return norm, timeout, sc.Err()
+	return covered, sc.Err()
 }
 
-func runMutant(pkg string, m mutant, tmp string, i int, timeout time.Duration, env []string) string {
+// run is a -run pattern (empty: every test) limiting the mutant to the tests
+// that execute its line.
+func runMutant(pkg string, m mutant, tmp string, i int, run string, timeout time.Duration, env []string) string {
 	src, err := os.ReadFile(m.File)
 	must(err)
 	mutated := string(src[:m.offset]) + m.To + string(src[m.offset+m.length:])
@@ -337,7 +362,11 @@ func runMutant(pkg string, m mutant, tmp string, i int, timeout time.Duration, e
 	// -timeout makes the test binary stop itself: killing only `go test` on a hung
 	// mutant leaves the binary spinning, and enough of them starve the runner
 	// (the nightly mfa job died with "runner received a shutdown signal").
-	cmd := exec.CommandContext(context.Background(), "go", "test", "-overlay", overlay, "-count=1", "-p", "1", "-vet=off", "-failfast", "-timeout", timeout.String(), pkg) // #nosec G204 -- developer tool: runs the go toolchain on package paths the developer passed
+	args := []string{"test", "-overlay", overlay, "-count=1", "-p", "1", "-vet=off", "-failfast", "-timeout", timeout.String()}
+	if run != "" {
+		args = append(args, "-run", run)
+	}
+	cmd := exec.CommandContext(context.Background(), "go", append(args, pkg)...) // #nosec G204 -- developer tool: runs the go toolchain on package paths the developer passed
 	cmd.Env = env
 	var buf bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &buf, &buf

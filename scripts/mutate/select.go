@@ -138,7 +138,7 @@ func perTestCoverage(pkg string) (*selection, error) {
 			failed[i] = true
 			nfail++
 		}
-		if f, e := os.Open(prof); e == nil {
+		if f, e := os.Open(prof); e == nil { // #nosec G304 -- developer tool: reads the profile this function just had the test binary write
 			covered[i], _ = parseProfile(f)
 			_ = f.Close()
 		}

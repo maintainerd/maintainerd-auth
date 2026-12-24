@@ -19,6 +19,7 @@ import {
 import { FormInputField } from '@maintainerd/auth-platform/components/form/FormInputField'
 import { FormSelectField } from '@maintainerd/auth-platform/components/form/FormSelectField'
 import type { IpRestrictionRule } from '@/services/api/ip-restriction-rules/types'
+import { useSubmitOnce } from '@/hooks/useSubmitOnce'
 import { isIpOrCidr } from '@/lib/ip'
 import { lazyT } from '@/i18n'
 
@@ -76,9 +77,11 @@ export function IpRuleDialog({ open, onOpenChange, onSubmit, rule, isLoading }: 
     }
   }, [rule, reset, open])
 
-  const handleFormSubmit = async (data: IpRuleFormData) => {
+  // One click, one request (UIX-291): a second submit while the first is in flight is ignored.
+  // Only the validated callback is guarded, so preventDefault still runs on every submit.
+  const handleFormSubmit = useSubmitOnce(async (data: IpRuleFormData) => {
     await onSubmit(data)
-  }
+  })
 
   const handleFormSubmitWithStopPropagation = async (e: React.FormEvent<HTMLFormElement>) => {
     e.stopPropagation() // Prevent event from bubbling to parent form

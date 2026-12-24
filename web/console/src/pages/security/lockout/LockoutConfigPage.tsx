@@ -20,6 +20,7 @@ import { useToast } from '@/hooks/useToast'
 import { ConfirmationDialog } from '@/components/dialog'
 import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
 import { lockoutConfigSchema, type LockoutConfigFormData } from '@/lib/validations'
+import { numberFieldProps } from '@/lib/numberField'
 
 const BACKEND_FIELD_MAP: Record<string, keyof LockoutConfigFormData> = {
   enabled: 'enabled',
@@ -43,7 +44,7 @@ export default function LockoutConfigPage() {
   const { data: savedConfig, isLoading, isError } = useLockoutConfig()
   const updateMutation = useUpdateLockoutConfig()
 
-  const { handleSubmit, reset, watch, setValue, setError, formState: { errors, isSubmitting, isDirty } } = useForm<LockoutConfigFormData>({
+  const { handleSubmit, trigger, reset, watch, setValue, setError, formState: { errors, isSubmitting, isDirty, isSubmitted } } = useForm<LockoutConfigFormData>({
     resolver: yupResolver(lockoutConfigSchema),
     defaultValues: {
       enabled: true,
@@ -83,6 +84,8 @@ export default function LockoutConfigPage() {
     Object.entries(updates).forEach(([key, value]) => {
       setValue(key as keyof LockoutConfigFormData, value, { shouldValidate: false, shouldDirty: true })
     })
+    // After a first submit, errors follow the value as it is edited (UIX-294).
+    if (isSubmitted) void trigger()
   }
 
   const onSubmit = async (data: LockoutConfigFormData) => {
@@ -173,10 +176,10 @@ export default function LockoutConfigPage() {
                 disabled={isBusy}
               />
               <div className="grid gap-4 md:grid-cols-2">
-                <FormInputField label={t('security.lockout.form.policy.maxFailedAttempts')} type="number" value={formValues.max_failed_attempts.toString()} onChange={(e) => handleUpdate({ max_failed_attempts: parseInt(e.target.value) || 1 })} error={errors.max_failed_attempts?.message} disabled={isBusy} />
-                <FormInputField label={t('security.lockout.form.policy.lockoutDuration')} type="number" value={formValues.lockout_duration_minutes.toString()} onChange={(e) => handleUpdate({ lockout_duration_minutes: parseInt(e.target.value) || 1 })} error={errors.lockout_duration_minutes?.message} disabled={isBusy} />
-                <FormInputField label={t('security.lockout.form.policy.observationWindow')} type="number" value={formValues.observation_window_minutes.toString()} onChange={(e) => handleUpdate({ observation_window_minutes: parseInt(e.target.value) || 1 })} error={errors.observation_window_minutes?.message} disabled={isBusy} />
-                <FormInputField label={t('security.lockout.form.policy.maxLockoutDuration')} type="number" value={formValues.max_lockout_duration_minutes.toString()} onChange={(e) => handleUpdate({ max_lockout_duration_minutes: parseInt(e.target.value) || 1 })} error={errors.max_lockout_duration_minutes?.message} disabled={isBusy} />
+                <FormInputField label={t('security.lockout.form.policy.maxFailedAttempts')} type="number" {...numberFieldProps(formValues.max_failed_attempts, (v) => handleUpdate({ max_failed_attempts: v }))} error={errors.max_failed_attempts?.message} disabled={isBusy} />
+                <FormInputField label={t('security.lockout.form.policy.lockoutDuration')} type="number" {...numberFieldProps(formValues.lockout_duration_minutes, (v) => handleUpdate({ lockout_duration_minutes: v }))} error={errors.lockout_duration_minutes?.message} disabled={isBusy} />
+                <FormInputField label={t('security.lockout.form.policy.observationWindow')} type="number" {...numberFieldProps(formValues.observation_window_minutes, (v) => handleUpdate({ observation_window_minutes: v }))} error={errors.observation_window_minutes?.message} disabled={isBusy} />
+                <FormInputField label={t('security.lockout.form.policy.maxLockoutDuration')} type="number" {...numberFieldProps(formValues.max_lockout_duration_minutes, (v) => handleUpdate({ max_lockout_duration_minutes: v }))} error={errors.max_lockout_duration_minutes?.message} disabled={isBusy} />
               </div>
             </CardContent>
           </Card>
@@ -189,7 +192,7 @@ export default function LockoutConfigPage() {
             <CardContent className="space-y-4">
               <FormSwitchSubContainer label={t('security.lockout.form.progressive.toggle')} description={t('security.lockout.form.progressive.toggleDescription')} checked={formValues.progressive_lockout} onCheckedChange={(checked) => handleUpdate({ progressive_lockout: checked })} disabled={isBusy} />
               <div className="grid gap-4 md:grid-cols-2">
-                <FormInputField label={t('security.lockout.form.progressive.reset')} type="number" value={formValues.progression_reset_hours.toString()} onChange={(e) => handleUpdate({ progression_reset_hours: parseInt(e.target.value) || 1 })} error={errors.progression_reset_hours?.message} disabled={isBusy} />
+                <FormInputField label={t('security.lockout.form.progressive.reset')} type="number" {...numberFieldProps(formValues.progression_reset_hours, (v) => handleUpdate({ progression_reset_hours: v }))} error={errors.progression_reset_hours?.message} disabled={isBusy} />
               </div>
             </CardContent>
           </Card>

@@ -20,6 +20,7 @@ import { useToast } from '@/hooks/useToast'
 import { ConfirmationDialog } from '@/components/dialog'
 import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
 import { threatDetectionSettingsSchema, type ThreatDetectionSettingsFormData } from '@/lib/validations'
+import { numberFieldProps } from '@/lib/numberField'
 
 const BACKEND_FIELD_MAP: Record<string, keyof ThreatDetectionSettingsFormData> = {
   brute_force_detection_enabled: 'brute_force_detection_enabled',
@@ -45,7 +46,7 @@ export default function ThreatDetectionPage() {
   const { data: savedSettings, isLoading, isError } = useThreatDetectionSettings()
   const updateMutation = useUpdateThreatDetectionSettings()
 
-  const { handleSubmit, reset, watch, setValue, setError, formState: { errors, isSubmitting, isDirty } } = useForm<ThreatDetectionSettingsFormData>({
+  const { handleSubmit, trigger, reset, watch, setValue, setError, formState: { errors, isSubmitting, isDirty, isSubmitted } } = useForm<ThreatDetectionSettingsFormData>({
     resolver: yupResolver(threatDetectionSettingsSchema),
     defaultValues: {
       brute_force_detection_enabled: true,
@@ -89,6 +90,8 @@ export default function ThreatDetectionPage() {
     Object.entries(updates).forEach(([key, value]) => {
       setValue(key as keyof ThreatDetectionSettingsFormData, value, { shouldValidate: false, shouldDirty: true })
     })
+    // After a first submit, errors follow the value as it is edited (UIX-294).
+    if (isSubmitted) void trigger()
   }
 
   const onSubmit = async (data: ThreatDetectionSettingsFormData) => {
@@ -195,8 +198,8 @@ export default function ThreatDetectionPage() {
                 <FormSwitchSubContainer label={t('security.threat.form.risk.compromised')} description={t('security.threat.form.risk.compromisedDescription')} checked={formValues.compromised_credential_monitoring_enabled} onCheckedChange={(v) => handleUpdate({ compromised_credential_monitoring_enabled: v })} disabled={isBusy} />
               </div>
               <div className="grid gap-4 md:grid-cols-2">
-                <FormInputField label={t('security.threat.form.risk.stepUpThreshold')} description={t('security.threat.form.risk.stepUpThresholdDescription')} type="number" value={formValues.risk_step_up_threshold.toString()} onChange={(e) => handleUpdate({ risk_step_up_threshold: parseInt(e.target.value) || 0 })} error={errors.risk_step_up_threshold?.message} disabled={isBusy} />
-                <FormInputField label={t('security.threat.form.risk.blockThreshold')} description={t('security.threat.form.risk.blockThresholdDescription')} type="number" value={formValues.risk_block_threshold.toString()} onChange={(e) => handleUpdate({ risk_block_threshold: parseInt(e.target.value) || 0 })} error={errors.risk_block_threshold?.message} disabled={isBusy} />
+                <FormInputField label={t('security.threat.form.risk.stepUpThreshold')} description={t('security.threat.form.risk.stepUpThresholdDescription')} type="number" {...numberFieldProps(formValues.risk_step_up_threshold, (v) => handleUpdate({ risk_step_up_threshold: v }))} error={errors.risk_step_up_threshold?.message} disabled={isBusy} />
+                <FormInputField label={t('security.threat.form.risk.blockThreshold')} description={t('security.threat.form.risk.blockThresholdDescription')} type="number" {...numberFieldProps(formValues.risk_block_threshold, (v) => handleUpdate({ risk_block_threshold: v }))} error={errors.risk_block_threshold?.message} disabled={isBusy} />
               </div>
             </CardContent>
           </Card>
@@ -216,8 +219,8 @@ export default function ThreatDetectionPage() {
                 <FormSwitchSubContainer label={t('security.threat.form.network.blockTor')} description={t('security.threat.form.network.blockTorDescription')} checked={false} onCheckedChange={() => {}} disabled />
               </div>
               <div className="grid gap-4 md:grid-cols-2">
-                <FormInputField label={t('security.threat.form.network.velocityLimit')} description={t('security.threat.form.network.velocityLimitDescription')} type="number" value={formValues.velocity_failures_per_ip_per_hour.toString()} onChange={(e) => handleUpdate({ velocity_failures_per_ip_per_hour: parseInt(e.target.value) || 1 })} error={errors.velocity_failures_per_ip_per_hour?.message} disabled={isBusy} />
-                <FormInputField label={t('security.threat.form.network.distinctAccounts')} description={t('security.threat.form.network.distinctAccountsDescription')} type="number" value={formValues.distinct_accounts_per_ip_per_hour.toString()} onChange={(e) => handleUpdate({ distinct_accounts_per_ip_per_hour: parseInt(e.target.value) || 1 })} error={errors.distinct_accounts_per_ip_per_hour?.message} disabled={isBusy} />
+                <FormInputField label={t('security.threat.form.network.velocityLimit')} description={t('security.threat.form.network.velocityLimitDescription')} type="number" {...numberFieldProps(formValues.velocity_failures_per_ip_per_hour, (v) => handleUpdate({ velocity_failures_per_ip_per_hour: v }))} error={errors.velocity_failures_per_ip_per_hour?.message} disabled={isBusy} />
+                <FormInputField label={t('security.threat.form.network.distinctAccounts')} description={t('security.threat.form.network.distinctAccountsDescription')} type="number" {...numberFieldProps(formValues.distinct_accounts_per_ip_per_hour, (v) => handleUpdate({ distinct_accounts_per_ip_per_hour: v }))} error={errors.distinct_accounts_per_ip_per_hour?.message} disabled={isBusy} />
               </div>
             </CardContent>
           </Card>

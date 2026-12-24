@@ -1,4 +1,5 @@
 import { useNavigate } from "react-router-dom"
+import { useCan } from "@/hooks/useAccess"
 import { useTranslation } from "react-i18next"
 import { KeyRound, Hash, Shield, Clock, Settings, Check, X } from "lucide-react"
 import { Button, Card, CardContent, Badge, Separator } from "@maintainerd/maintainerd-ui"
@@ -58,6 +59,7 @@ function BoolBadge({ value, label }: { value: boolean; label: string }) {
 export default function PasswordPolicyPage({ standalone = true }: { standalone?: boolean }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const canConfigure = useCan("security-setting:update")
 
   // Uses the shared hook rather than an inline useQuery. The inline version
   // duplicated the query key as a string literal, so it only stayed in sync with
@@ -97,7 +99,8 @@ export default function PasswordPolicyPage({ standalone = true }: { standalone?:
                   </div>
                 </div>
               </div>
-              <Button
+              {canConfigure && (
+                <Button
                 variant="outline"
                 size="sm"
                 className="h-9 gap-2"
@@ -106,6 +109,7 @@ export default function PasswordPolicyPage({ standalone = true }: { standalone?:
                 <Settings className="size-4" />
                 {t("security.passwordPolicy.configure")}
               </Button>
+              )}
             </div>
 
             <Separator className="my-5" />

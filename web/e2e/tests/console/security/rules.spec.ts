@@ -1,4 +1,4 @@
-import { expect, knownBug, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
+import { expect, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
 import { expectExactlyOneWrite, expectNoWrite } from '../../../lib/qa/writes'
 import { ConfigPage, settingById, withSetting, type SettingId } from './security'
 
@@ -60,7 +60,6 @@ for (const rule of RULES) {
   const formRule = rule.form
 
   test(`C-SEC-${150 + rule.n} C the form refuses ${rule.name} on the field before any request`, async ({ page, operator, admin }) => {
-    if (!rule.formChecks) knownBug('UIX-288', 'the security forms do not check the cross-field and upper-limit rules the server enforces; the person learns only after a round trip')
     await signInToConsole(page, admin)
     await withSetting(operator, setting, async () => {
       const form = new ConfigPage(page, setting)

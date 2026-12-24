@@ -18,34 +18,15 @@ import { useMfaConfig, useUpdateMfaConfig } from '@/hooks/useMfaConfig'
 import { useToast } from '@/hooks/useToast'
 import { ConfirmationDialog } from '@/components/dialog'
 import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard'
-import * as yup from 'yup'
-import { lazyT } from '@/i18n'
+import { mfaConfigSchema, type MfaConfigFormData } from '@/lib/validations'
 import type { MfaConfigPayload } from '@/services/api/mfa-config/types'
+import { numberFieldProps } from '@/lib/numberField'
 
 const ALL_METHODS = ['totp', 'webauthn', 'sms', 'email_otp', 'recovery_code'] as const
 
 const MODES = ['disabled', 'optional', 'enforced'] as const
 
 const DIGITS = [6, 8] as const
-
-const mfaConfigSchema = yup.object({
-  mode: yup.string().oneOf(['disabled', 'optional', 'enforced']).required(),
-  allowed_methods: yup.array().of(yup.string().defined()).min(1, lazyT('security.mfa.form.selectMethod')).required(),
-  preferred_method: yup.string().required(),
-  totp_issuer: yup.string().required(),
-  totp_digits: yup.number().oneOf([6, 8]).required(),
-  totp_period_seconds: yup.number().min(30).max(90).required(),
-  trusted_device_period_days: yup.number().min(0).required(),
-  grace_period_days: yup.number().min(0).required(),
-  recovery_codes_count: yup.number().min(0).max(16).required(),
-  admin_grace_period_days: yup.number().min(0).required(),
-  allow_sms: yup.boolean().required(),
-  allow_email_otp: yup.boolean().required(),
-  require_mfa_for_sensitive_actions: yup.boolean().required(),
-  step_up_ttl_minutes: yup.number().min(1).max(60).required(),
-})
-
-type MfaConfigFormData = yup.InferType<typeof mfaConfigSchema>
 
 const BACKEND_FIELD_MAP: Record<string, keyof MfaConfigFormData> = {
   mode: 'mode',
@@ -56,6 +37,7 @@ const BACKEND_FIELD_MAP: Record<string, keyof MfaConfigFormData> = {
   totp_period_seconds: 'totp_period_seconds',
   trusted_device_period_days: 'trusted_device_period_days',
   grace_period_days: 'grace_period_days',
+  admin_grace_period_days: 'admin_grace_period_days',
   recovery_codes_count: 'recovery_codes_count',
   step_up_ttl_minutes: 'step_up_ttl_minutes',
   allow_sms: 'allow_sms',
@@ -75,7 +57,7 @@ export default function MfaConfigPage() {
   const { data: savedConfig, isLoading, isError } = useMfaConfig()
   const updateMutation = useUpdateMfaConfig()
 
-  const { handleSubmit, watch, setValue, setError, control, formState: { errors, isSubmitting, isDirty } } = useForm<MfaConfigFormData>({
+  const { handleSubmit, trigger, watch, setValue, setError, control, formState: { errors, isSubmitting, isDirty, isSubmitted } } = useForm<MfaConfigFormData>({
     resolver: yupResolver(mfaConfigSchema),
     defaultValues: {
       mode: 'optional',
@@ -119,6 +101,8 @@ export default function MfaConfigPage() {
     Object.entries(updates).forEach(([key, value]) => {
       setValue(key as keyof MfaConfigFormData, value, { shouldValidate: false, shouldDirty: true })
     })
+    // After a first submit, errors follow the value as it is edited (UIX-294).
+    if (isSubmitted) void trigger()
   }
 
   const toggleMethod = (method: string, checked: boolean) => {
@@ -155,6 +139,7 @@ export default function MfaConfigPage() {
         ['step_up_ttl', 'step_up_ttl_minutes'],
         ['trusted_device_period', 'trusted_device_period_days'],
         ['recovery_codes_count', 'recovery_codes_count'],
+        ['admin_grace_period', 'admin_grace_period_days'],
         ['grace_period', 'grace_period_days'],
         ['totp_period', 'totp_period_seconds'],
         ['totp_digits', 'totp_digits'],
@@ -305,8 +290,7 @@ export default function MfaConfigPage() {
                 <FormInputField
                   label={t('security.mfa.form.totp.period')}
                   type="number"
-                  value={formValues.totp_period_seconds.toString()}
-                  onChange={(e) => handleUpdate({ totp_period_seconds: parseInt(e.target.value) || 30 })}
+                  {...numberFieldProps(formValues.totp_period_seconds, (v) => handleUpdate({ totp_period_seconds: v }))}
                   error={errors.totp_period_seconds?.message}
                   disabled={isBusy}
                 />
@@ -325,16 +309,14 @@ export default function MfaConfigPage() {
                   label={t('security.mfa.form.trust.trustedDevice')}
                   description={t('security.mfa.form.trust.trustedDeviceDescription')}
                   type="number"
-                  value={formValues.trusted_device_period_days.toString()}
-                  onChange={(e) => handleUpdate({ trusted_device_period_days: parseInt(e.target.value) || 0 })}
+                  {...numberFieldProps(formValues.trusted_device_period_days, (v) => handleUpdate({ trusted_device_period_days: v }))}
                   error={errors.trusted_device_period_days?.message}
                   disabled={isBusy}
                 />
                 <FormInputField
                   label={t('security.mfa.form.trust.enrollmentGrace')}
                   type="number"
-                  value={formValues.grace_period_days.toString()}
-                  onChange={(e) => handleUpdate({ grace_period_days: parseInt(e.target.value) || 0 })}
+                  {...numberFieldProps(formValues.grace_period_days, (v) => handleUpdate({ grace_period_days: v }))}
                   error={errors.grace_period_days?.message}
                   disabled={isBusy}
                 />
@@ -342,16 +324,14 @@ export default function MfaConfigPage() {
                   label={t('security.mfa.form.trust.recoveryCodes')}
                   description={t('security.mfa.form.trust.recoveryCodesDescription')}
                   type="number"
-                  value={formValues.recovery_codes_count.toString()}
-                  onChange={(e) => handleUpdate({ recovery_codes_count: parseInt(e.target.value) || 0 })}
+                  {...numberFieldProps(formValues.recovery_codes_count, (v) => handleUpdate({ recovery_codes_count: v }))}
                   error={errors.recovery_codes_count?.message}
                   disabled={isBusy}
                 />
                 <FormInputField
                   label={t('security.mfa.form.trust.adminGrace')}
                   type="number"
-                  value={formValues.admin_grace_period_days.toString()}
-                  onChange={(e) => handleUpdate({ admin_grace_period_days: parseInt(e.target.value) || 0 })}
+                  {...numberFieldProps(formValues.admin_grace_period_days, (v) => handleUpdate({ admin_grace_period_days: v }))}
                   error={errors.admin_grace_period_days?.message}
                   disabled={isBusy}
                 />
@@ -366,8 +346,7 @@ export default function MfaConfigPage() {
                   label={t('security.mfa.form.trust.stepUpTtl')}
                   description={t('security.mfa.form.trust.stepUpTtlDescription')}
                   type="number"
-                  value={formValues.step_up_ttl_minutes.toString()}
-                  onChange={(e) => handleUpdate({ step_up_ttl_minutes: parseInt(e.target.value) || 5 })}
+                  {...numberFieldProps(formValues.step_up_ttl_minutes, (v) => handleUpdate({ step_up_ttl_minutes: v }))}
                   error={errors.step_up_ttl_minutes?.message}
                   disabled={isBusy}
                 />

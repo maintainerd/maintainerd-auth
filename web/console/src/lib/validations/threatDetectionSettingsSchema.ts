@@ -12,22 +12,33 @@ export const threatDetectionSettingsSchema = yup.object({
   block_tor_exit_nodes: yup.boolean().required(),
   risk_step_up_threshold: yup
     .number()
-    .required()
+    .typeError(lazyT('validation.number.required'))
+    .required(lazyT('validation.number.required'))
     .min(0, lazyT('validation.number.cannotBeNegative'))
-    .max(100, lazyT('validation.number.cannotExceed', { max: 100 })),
+    .max(100, lazyT('validation.number.cannotExceed', { max: 100 }))
+    .test('not-above-block', function (value) {
+      const block = this.parent.risk_block_threshold
+      if (value == null || typeof block !== 'number' || value <= block) return true
+      return this.createError({ message: lazyT('validation.securityRules.stepUpAboveBlock', { max: block })() })
+    }),
   risk_block_threshold: yup
     .number()
-    .required()
+    .typeError(lazyT('validation.number.required'))
+    .required(lazyT('validation.number.required'))
     .min(0, lazyT('validation.number.cannotBeNegative'))
     .max(100, lazyT('validation.number.cannotExceed', { max: 100 })),
   velocity_failures_per_ip_per_hour: yup
     .number()
-    .required()
-    .min(1, lazyT('validation.number.atLeast', { min: 1 })),
+    .typeError(lazyT('validation.number.required'))
+    .required(lazyT('validation.number.required'))
+    .min(1, lazyT('validation.number.atLeast', { min: 1 }))
+    .max(10000, lazyT('validation.number.cannotExceed', { max: 10000 })),
   distinct_accounts_per_ip_per_hour: yup
     .number()
-    .required()
-    .min(1, lazyT('validation.number.atLeast', { min: 1 })),
+    .typeError(lazyT('validation.number.required'))
+    .required(lazyT('validation.number.required'))
+    .min(1, lazyT('validation.number.atLeast', { min: 1 }))
+    .max(10000, lazyT('validation.number.cannotExceed', { max: 10000 })),
 }).required()
 
 export type ThreatDetectionSettingsFormData = yup.InferType<typeof threatDetectionSettingsSchema>

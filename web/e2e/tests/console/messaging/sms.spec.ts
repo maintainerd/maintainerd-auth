@@ -117,7 +117,6 @@ test.describe('SMS delivery form', () => {
   })
 
   test('C-MSG-36 B the form shows an error summary that counts the invalid fields', async ({ page }) => {
-    knownBug('UIX-286', 'the messaging configure forms show no error summary and show a server refusal only as a toast')
     const form = new ConfigForm(page, 'sms')
     await form.open()
     await form.number('Daily Send Limit').fill('-1')
@@ -224,7 +223,6 @@ test.describe('SMS delivery form', () => {
   })
 
   test('C-MSG-43 G a real 400 from the server: its reason is shown on the form', async ({ page, operator }) => {
-    knownBug('UIX-286', 'the messaging configure forms show no error summary and show a server refusal only as a toast')
     await withSmsConfig(operator, async () => {
       const form = new ConfigForm(page, 'sms')
       await form.open()

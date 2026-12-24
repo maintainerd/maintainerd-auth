@@ -48,6 +48,7 @@ function setRules(overrides: Record<string, unknown> = {}) {
   })
 }
 
+const WRITE = ["ip-restriction-rule:read", "ip-restriction-rule:create", "ip-restriction-rule:update", "ip-restriction-rule:delete"]
 const u = () => userEvent.setup({ pointerEventsCheck: 0 })
 
 describe("IpRestrictionListing", () => {
@@ -58,22 +59,27 @@ describe("IpRestrictionListing", () => {
 
   it("renders the loading state", () => {
     setRules({ isLoading: true })
-    const { container } = renderWithProviders(<IpRestrictionListing />)
+    const { container } = renderWithProviders(<IpRestrictionListing />, { session: { permissions: WRITE } })
     expect(container.querySelector(".animate-pulse")).toBeTruthy()
   })
 
   it("renders rows", () => {
     setRules({ data: { rows: [makeRule({ ipAddress: "10.0.0.1" })], total: 1 } })
-    renderWithProviders(<IpRestrictionListing />)
+    renderWithProviders(<IpRestrictionListing />, { session: { permissions: WRITE } })
     expect(screen.getByText("10.0.0.1")).toBeInTheDocument()
     expect(screen.getByText("Office VPN")).toBeInTheDocument()
     expect(screen.getByText("Allow")).toBeInTheDocument()
   })
 
   it("clicking Add IP Rule opens the dialog", async () => {
-    renderWithProviders(<IpRestrictionListing />)
+    renderWithProviders(<IpRestrictionListing />, { session: { permissions: WRITE } })
     const buttons = screen.getAllByRole("button", { name: /add ip rule/i })
     await u().click(buttons[0])
     expect(await screen.findByRole("dialog")).toBeInTheDocument()
+  })
+
+  it("hides Add IP Rule from a role without ip-restriction-rule:create (UIX-290)", () => {
+    renderWithProviders(<IpRestrictionListing />, { session: { permissions: ["ip-restriction-rule:read"] } })
+    expect(screen.queryByRole("button", { name: /add ip rule/i })).not.toBeInTheDocument()
   })
 })

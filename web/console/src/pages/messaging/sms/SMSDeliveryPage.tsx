@@ -1,4 +1,5 @@
 import { useNavigate } from "react-router-dom"
+import { useCan } from "@/hooks/useAccess"
 import { useTranslation } from "react-i18next"
 import { MessageSquare, Server, Phone, Hash, CalendarDays, Settings, FlaskConical } from "lucide-react"
 import { Button, Card, CardContent, Badge } from "@maintainerd/maintainerd-ui"
@@ -14,6 +15,7 @@ import { smsProviderLabel } from "./smsProviders"
 export default function SMSDeliveryPage({ standalone = true }: { standalone?: boolean }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const canConfigure = useCan("sms-config:update")
 
   const { data, isLoading, isError } = useSMSConfig()
 
@@ -52,10 +54,12 @@ export default function SMSDeliveryPage({ standalone = true }: { standalone?: bo
               title={t("messaging.smsDelivery.emptyTitle")}
               description={t("messaging.smsDelivery.emptyDescription")}
               action={
-                <Button className="gap-2" onClick={() => navigate(configureUrl)}>
+                canConfigure ? (
+                  <Button className="gap-2" onClick={() => navigate(configureUrl)}>
                   <Settings className="size-4" />
                   {t("messaging.smsDelivery.configure")}
                 </Button>
+                ) : undefined
               }
             />
           </CardContent>
@@ -84,7 +88,8 @@ export default function SMSDeliveryPage({ standalone = true }: { standalone?: bo
           subtitle={data.from_number || data.sender_id || t("messaging.smsDelivery.noSender")}
           attributes={attributes}
           actions={
-            <Button
+            canConfigure ? (
+              <Button
               variant="outline"
               size="sm"
               className="h-9 gap-2"
@@ -93,6 +98,7 @@ export default function SMSDeliveryPage({ standalone = true }: { standalone?: bo
               <Settings className="size-4" />
               {t("messaging.smsDelivery.configure")}
             </Button>
+            ) : undefined
           }
         />
       )}

@@ -1,4 +1,5 @@
 import { useNavigate } from "react-router-dom"
+import { useCan } from "@/hooks/useAccess"
 import { useTranslation } from "react-i18next"
 import { Mail, Server, UserRound, CalendarDays, Settings, FlaskConical } from "lucide-react"
 import { Button, Card, CardContent, Badge } from "@maintainerd/maintainerd-ui"
@@ -17,6 +18,7 @@ const PROVIDER_LABELS: Record<string, string> = {
 export default function EmailDeliveryPage({ standalone = true }: { standalone?: boolean }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const canConfigure = useCan("email-config:update")
 
   const { data, isLoading, isError } = useEmailConfig()
 
@@ -59,10 +61,12 @@ export default function EmailDeliveryPage({ standalone = true }: { standalone?: 
               title={t("messaging.emailDelivery.emptyTitle")}
               description={t("messaging.emailDelivery.emptyDescription")}
               action={
-                <Button className="gap-2" onClick={() => navigate(configureUrl)}>
+                canConfigure ? (
+                  <Button className="gap-2" onClick={() => navigate(configureUrl)}>
                   <Settings className="size-4" />
                   {t("messaging.emailDelivery.configure")}
                 </Button>
+                ) : undefined
               }
             />
           </CardContent>
@@ -91,7 +95,8 @@ export default function EmailDeliveryPage({ standalone = true }: { standalone?: 
           subtitle={data.from_address}
           attributes={attributes}
           actions={
-            <Button
+            canConfigure ? (
+              <Button
               variant="outline"
               size="sm"
               className="h-9 gap-2"
@@ -100,6 +105,7 @@ export default function EmailDeliveryPage({ standalone = true }: { standalone?: 
               <Settings className="size-4" />
               {t("messaging.emailDelivery.configure")}
             </Button>
+            ) : undefined
           }
         />
       )}

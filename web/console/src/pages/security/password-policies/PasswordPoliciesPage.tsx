@@ -30,6 +30,7 @@ import {
   passwordPoliciesSchema,
   type PasswordPoliciesFormData,
 } from '@/lib/validations'
+import { numberFieldProps } from '@/lib/numberField'
 
 // Algorithm names are product names, the same in every language.
 const HASH_NAMES: Record<string, string> = {
@@ -232,10 +233,7 @@ export default function PasswordPoliciesFormPage() {
                   type="number"
                   min={PASSWORD_POLICY_LIMITS.minLength}
                   max={PASSWORD_POLICY_LIMITS.maxLength}
-                  value={formValues.min_length.toString()}
-                  onChange={(e) =>
-                    handleUpdate({ min_length: parseInt(e.target.value) || PASSWORD_POLICY_LIMITS.minLength })
-                  }
+                  {...numberFieldProps(formValues.min_length, (v) => handleUpdate({ min_length: v }))}
                   error={errors.min_length?.message}
                   disabled={isBusy}
                   required
@@ -245,8 +243,7 @@ export default function PasswordPoliciesFormPage() {
                   type="number"
                   min={64}
                   max={PASSWORD_POLICY_LIMITS.maxLength}
-                  value={formValues.max_length.toString()}
-                  onChange={(e) => handleUpdate({ max_length: parseInt(e.target.value) || 64 })}
+                  {...numberFieldProps(formValues.max_length, (v) => handleUpdate({ max_length: v }))}
                   error={errors.max_length?.message}
                   disabled={isBusy}
                   required
@@ -278,8 +275,7 @@ export default function PasswordPoliciesFormPage() {
                   type="number"
                   min={0}
                   max={PASSWORD_POLICY_LIMITS.maxHistoryCount}
-                  value={formValues.password_history_count.toString()}
-                  onChange={(e) => handleUpdate({ password_history_count: parseInt(e.target.value) || 0 })}
+                  {...numberFieldProps(formValues.password_history_count, (v) => handleUpdate({ password_history_count: v }))}
                   error={errors.password_history_count?.message}
                   disabled={isBusy}
                 />
@@ -289,8 +285,7 @@ export default function PasswordPoliciesFormPage() {
                   type="number"
                   min={0}
                   max={4}
-                  value={formValues.min_strength_score.toString()}
-                  onChange={(e) => handleUpdate({ min_strength_score: parseInt(e.target.value) || 0 })}
+                  {...numberFieldProps(formValues.min_strength_score, (v) => handleUpdate({ min_strength_score: v }))}
                   error={errors.min_strength_score?.message}
                   disabled={isBusy}
                 />
@@ -311,8 +306,7 @@ export default function PasswordPoliciesFormPage() {
                   type="number"
                   min={0}
                   max={PASSWORD_POLICY_LIMITS.maxAgeDays}
-                  value={formValues.max_age_days.toString()}
-                  onChange={(e) => handleUpdate({ max_age_days: parseInt(e.target.value) || 0 })}
+                  {...numberFieldProps(formValues.max_age_days, (v) => handleUpdate({ max_age_days: v }))}
                   error={errors.max_age_days?.message}
                   disabled={isBusy}
                 />
@@ -321,8 +315,7 @@ export default function PasswordPoliciesFormPage() {
                   type="number"
                   min={1}
                   max={PASSWORD_POLICY_LIMITS.maxTemporaryPasswordValidityHours}
-                  value={formValues.temporary_password_validity_hours.toString()}
-                  onChange={(e) => handleUpdate({ temporary_password_validity_hours: parseInt(e.target.value) || 1 })}
+                  {...numberFieldProps(formValues.temporary_password_validity_hours, (v) => handleUpdate({ temporary_password_validity_hours: v }))}
                   error={errors.temporary_password_validity_hours?.message}
                   disabled={isBusy}
                 />

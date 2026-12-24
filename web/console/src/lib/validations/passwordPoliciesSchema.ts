@@ -66,20 +66,23 @@ export const passwordPoliciesSchema = yup.object({
   check_hibp: yup.boolean().required(),
   password_history_count: yup
     .number()
+    .typeError(lazyT('validation.number.required'))
     .integer(lazyT('validation.number.wholeNumber'))
-    .required()
+    .required(lazyT('validation.number.required'))
     .min(0, lazyT('validation.number.cannotBeNegative'))
     .max(PASSWORD_POLICY_LIMITS.maxHistoryCount, lazyT('validation.number.cannotExceed', { max: PASSWORD_POLICY_LIMITS.maxHistoryCount })),
   max_age_days: yup
     .number()
+    .typeError(lazyT('validation.number.required'))
     .integer(lazyT('validation.number.wholeNumber'))
-    .required()
+    .required(lazyT('validation.number.required'))
     .min(0, lazyT('validation.number.cannotBeNegative'))
     .max(PASSWORD_POLICY_LIMITS.maxAgeDays, lazyT('validation.passwordPolicies.maxAgeDaysMax', { max: PASSWORD_POLICY_LIMITS.maxAgeDays })),
   temporary_password_validity_hours: yup
     .number()
+    .typeError(lazyT('validation.number.required'))
     .integer(lazyT('validation.number.wholeNumber'))
-    .required()
+    .required(lazyT('validation.number.required'))
     .min(1, lazyT('validation.passwordPolicies.temporaryPasswordValidityHoursMin', { min: 1 }))
     .max(
       PASSWORD_POLICY_LIMITS.maxTemporaryPasswordValidityHours,
@@ -93,8 +96,9 @@ export const passwordPoliciesSchema = yup.object({
     .oneOf(['argon2id', 'bcrypt', 'scrypt', 'pbkdf2'], lazyT('validation.passwordPolicies.hashAlgorithmInvalid')),
   min_strength_score: yup
     .number()
+    .typeError(lazyT('validation.number.required'))
     .integer(lazyT('validation.number.wholeNumber'))
-    .required()
+    .required(lazyT('validation.number.required'))
     .min(0, lazyT('validation.passwordPolicies.minStrengthScoreRange', { min: 0, max: 4 }))
     .max(4, lazyT('validation.passwordPolicies.minStrengthScoreRange', { min: 0, max: 4 })),
 }).required()

@@ -9,8 +9,9 @@ import { useMemo } from "react"
 import { useTranslation } from "react-i18next"
 
 const DEFAULT_SORT: SortingState = [{ id: "created_at", desc: false }]
-const SEARCH_FIELDS = ["name", "display_name"]
-const STATUS_OPTIONS = ["active", "inactive", "suspended"] as const
+// One `search` term the server matches against the name and the display name.
+const SEARCH_FIELDS = ["search"]
+const STATUS_OPTIONS = ["pending", "active", "inactive", "suspended"] as const
 
 export function TenantListing({ tableInCard }: { tableInCard?: boolean } = {}) {
   const navigate = useNavigate()

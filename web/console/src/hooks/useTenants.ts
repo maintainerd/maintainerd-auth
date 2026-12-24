@@ -26,6 +26,7 @@ async function fetchTenantsForListing(
   params: TenantListParams = {},
 ): Promise<TenantListResult> {
   const qp = new URLSearchParams()
+  if (params.search) qp.set("search", params.search)
   if (params.name) qp.set("name", params.name)
   if (params.display_name) qp.set("display_name", params.display_name)
   if (params.description) qp.set("description", params.description)
@@ -88,8 +89,9 @@ export function useUpdateTenant() {
   return useMutation({
     mutationFn: ({ tenantId, data }: { tenantId: string; data: UpdateTenantRequest }) =>
       updateTenant(tenantId, data),
-    onSuccess: () => {
+    onSuccess: (_result, { tenantId }) => {
       queryClient.invalidateQueries({ queryKey: tenantKeys.lists() })
+      queryClient.invalidateQueries({ queryKey: tenantKeys.detail(tenantId) })
     },
   })
 }
@@ -100,8 +102,11 @@ export function useUpdateTenantStatus() {
   return useMutation({
     mutationFn: ({ tenantId, status }: { tenantId: string; status: string }) =>
       updateTenantStatus(tenantId, status),
-    onSuccess: () => {
+    // The details header reads the tenant's own query: without this it keeps the
+    // old badge and the old menu after a change (UIX-265).
+    onSuccess: (_result, { tenantId }) => {
       queryClient.invalidateQueries({ queryKey: tenantKeys.lists() })
+      queryClient.invalidateQueries({ queryKey: tenantKeys.detail(tenantId) })
     },
   })
 }

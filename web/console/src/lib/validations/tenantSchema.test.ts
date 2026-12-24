@@ -9,6 +9,19 @@ const valid = {
 }
 
 describe("createTenantSchema", () => {
+  // UIX-261: spaces are not text; the server trims too.
+  it("refuses a display name or a description of only spaces, and trims what it keeps", async () => {
+    await expect(createTenantSchema.validate({ ...valid, display_name: "     " })).rejects.toThrow(/display name is required/i)
+    await expect(createTenantSchema.validate({ ...valid, description: "        " })).rejects.toThrow(/description is required/i)
+    await expect(createTenantSchema.validate({ ...valid, description: "  short  " })).rejects.toThrow(/at least 8/i)
+    await expect(createTenantSchema.validate({ ...valid, display_name: "  Acme  " })).resolves.toMatchObject({ display_name: "Acme" })
+  })
+
+  it("counts the description limit in characters, as the server does", async () => {
+    await expect(createTenantSchema.validate({ ...valid, description: "😀".repeat(200) })).resolves.toBeTruthy()
+    await expect(createTenantSchema.validate({ ...valid, description: "😀".repeat(201) })).rejects.toThrow(/exceed 200/i)
+  })
+
   it("accepts a valid tenant", async () => {
     await expect(createTenantSchema.validate(valid)).resolves.toMatchObject({ name: "acme-corp" })
   })

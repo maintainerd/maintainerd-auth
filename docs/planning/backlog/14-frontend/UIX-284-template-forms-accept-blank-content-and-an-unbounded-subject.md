@@ -1,4 +1,4 @@
-# UIX-288: The email and SMS template forms accept whitespace-only content, and the email subject has no maximum
+# UIX-284: The email and SMS template forms accept whitespace-only content, and the email subject has no maximum
 
 | Field | Value |
 |---|---|

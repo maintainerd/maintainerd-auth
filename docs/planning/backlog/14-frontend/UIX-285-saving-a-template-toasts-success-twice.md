@@ -1,4 +1,4 @@
-# UIX-289: Saving an email or SMS template shows the success toast twice
+# UIX-285: Saving an email or SMS template shows the success toast twice
 
 | Field | Value |
 |---|---|

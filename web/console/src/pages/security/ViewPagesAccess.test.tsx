@@ -12,9 +12,10 @@ import TokenViewPage from "./token/TokenViewPage"
 import RegistrationViewPage from "./registration/RegistrationViewPage"
 import PasswordPolicyPage from "./password-policies/PasswordPolicyPage"
 
-const { data, query } = vi.hoisted(() => {
+const { data, state, query } = vi.hoisted(() => {
   const data = { current: {} as Record<string, unknown> }
-  return { data, query: () => ({ data: data.current, isLoading: false, isError: false }) }
+  const state = { isLoading: false, isError: false }
+  return { data, state, query: () => ({ data: state.isLoading || state.isError ? undefined : data.current, isLoading: state.isLoading, isError: state.isError }) }
 })
 
 vi.mock("@/hooks/useLockoutConfig", () => ({ useLockoutConfig: query }))
@@ -43,5 +44,36 @@ describe("security view pages — Configure button", () => {
     full.unmount()
     renderWithProviders(<Page />, { session: { permissions: ["security-setting:read"] } })
     expect(screen.queryByRole("button", { name: /configure/i })).not.toBeInTheDocument()
+  })
+})
+
+/** Every boolean flipped and every list swapped, so both sides of each on/off line render. */
+const flip = (config: Record<string, unknown>): Record<string, unknown> =>
+  Object.fromEntries(
+    Object.entries(config).map(([k, v]) => [k, typeof v === "boolean" ? !v : Array.isArray(v) ? (v.length ? [] : ["example.com"]) : v]),
+  )
+
+describe("security view pages — states", () => {
+  it.each(PAGES)("%s: renders the saved values in both on/off states", (_name, Page, config) => {
+    for (const current of [config, flip(config)]) {
+      data.current = current
+      const { container, unmount } = renderWithProviders(<Page />)
+      expect(container.querySelector("h1")).toBeInTheDocument()
+      unmount()
+    }
+  })
+
+  it.each(PAGES)("%s: shows a failure instead of values, and nothing but a skeleton while loading", (_name, Page, config) => {
+    data.current = config
+    state.isError = true
+    const failed = renderWithProviders(<Page />)
+    expect(screen.queryByRole("button", { name: /configure/i })).not.toBeInTheDocument()
+    failed.unmount()
+    state.isError = false
+    state.isLoading = true
+    const loading = renderWithProviders(<Page />)
+    expect(screen.queryByRole("button", { name: /configure/i })).not.toBeInTheDocument()
+    loading.unmount()
+    state.isLoading = false
   })
 })

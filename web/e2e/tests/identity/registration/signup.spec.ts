@@ -1,5 +1,5 @@
 import { expectIdentityAccessible as expectAccessible, liveTenant } from '../../../lib/qa/hosted'
-import { expect, knownBug, test, uniqueName } from '../../../lib/qa/fixtures'
+import { expect, test, uniqueName } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { mailbox, hasCode, useMailSink } from '../../../lib/qa/mail'
 import { apiFromRandomIp } from '../../../lib/qa/operator'
@@ -110,18 +110,17 @@ test.describe('sign-up form', () => {
     }
   })
 
-  test('I-SGN-07 D: the email stops at 255 characters on the client, as the server has it at 254', async ({ page, operator }) => {
-    knownBug('UIX-248', 'the sign-up form allows an email of 255 characters; the server refuses anything over 254 with "email must be a valid email address"')
+  test('I-SGN-07 D: the email stops at 254 characters on the client, as the server has it', async ({ page, operator }) => {
     const tenant = await liveTenant(operator)
     const form = new RegisterForm(page)
     await form.open(tenant.origin)
     const email = (length: number) => `${'a'.repeat(length - 9)}@e2e.test`
     await form.fill({ email: email(256), password: SIGNUP_PASSWORD, confirm: SIGNUP_PASSWORD, terms: true })
     await expectNoWrite(page, REGISTER, () => form.submit.click(), () => expect(form.error('Email')).toBeVisible())
-    await expect(form.error('Email')).toHaveText('Email must not exceed 255 characters')
-    // 255 is over what the server takes: the client should already say no.
+    await expect(form.error('Email')).toHaveText('Email must not exceed 254 characters')
+    // 255 is over what the server takes: the client says no as well.
     await form.email.fill(email(255))
-    await expectNoWrite(page, REGISTER, () => form.submit.click(), () => expect(form.error('Email')).toBeVisible())
+    await expectNoWrite(page, REGISTER, () => form.submit.click(), () => expect(form.error('Email')).toHaveText('Email must not exceed 254 characters'))
   })
 
   test('I-SGN-08 D: the server takes an email of 254 characters and refuses 255', async ({ operator }) => {

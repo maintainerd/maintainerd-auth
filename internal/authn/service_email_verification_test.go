@@ -288,7 +288,7 @@ func TestVerifyEmail_TokenQueryError(t *testing.T) {
 func TestVerifyEmail_UpdateByIDError(t *testing.T) {
 	emailAddr := "test@example.com"
 	otp := "123456"
-	otpHash := crypto.HashAuthorizationCode(otp)
+	otpHash := emailVerificationHash(emailAddr, otp)
 	userID := int64(1)
 	userUUID := uuid.New()
 
@@ -326,7 +326,7 @@ func TestVerifyEmail_UpdateByIDError(t *testing.T) {
 func TestVerifyEmail_FindExistingTokensError(t *testing.T) {
 	emailAddr := "test@example.com"
 	otp := "123456"
-	otpHash := crypto.HashAuthorizationCode(otp)
+	otpHash := emailVerificationHash(emailAddr, otp)
 	userID := int64(1)
 	userUUID := uuid.New()
 
@@ -366,7 +366,7 @@ func TestVerifyEmail_FindExistingTokensError(t *testing.T) {
 func TestVerifyEmail_RevokeByUUIDIterationError(t *testing.T) {
 	emailAddr := "test@example.com"
 	otp := "123456"
-	otpHash := crypto.HashAuthorizationCode(otp)
+	otpHash := emailVerificationHash(emailAddr, otp)
 	userID := int64(1)
 	userUUID := uuid.New()
 
@@ -930,7 +930,7 @@ func TestSendVerificationEmail_PlaintextExecuteError(t *testing.T) {
 func TestVerifyEmail(t *testing.T) {
 	emailAddr := "test@example.com"
 	otp := "123456"
-	otpHash := crypto.HashAuthorizationCode(otp)
+	otpHash := emailVerificationHash(emailAddr, otp)
 	userID := int64(1)
 	userUUID := uuid.New()
 
@@ -1244,4 +1244,14 @@ func TestSendVerificationEmail_UsesTheTenantTemplate(t *testing.T) {
 
 	require.NoError(t, svc.sendVerificationEmail(context.Background(), 8, "a@x.com", "123456"))
 	assert.Equal(t, "Platform", sent.Subject)
+}
+
+// TestEmailVerificationHash: the stored form of a code is keyed by the address,
+// so two people who draw the same six digits do not collide on the unique token
+// column (I-SGN-42: the verification mail of a sign-up was silently not sent).
+func TestEmailVerificationHash(t *testing.T) {
+	assert.NotEqual(t, emailVerificationHash("a@example.com", "123456"), emailVerificationHash("b@example.com", "123456"))
+	assert.NotEqual(t, emailVerificationHash("a@example.com", "123456"), emailVerificationHash("a@example.com", "654321"))
+	assert.Equal(t, emailVerificationHash("a@example.com", "123456"), emailVerificationHash("  A@Example.com ", "123456"), "the address is compared the way VerifyEmail compares it")
+	assert.NotEqual(t, crypto.HashAuthorizationCode("123456"), emailVerificationHash("a@example.com", "123456"))
 }

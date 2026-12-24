@@ -81,7 +81,9 @@ export default function SmsTemplateForm() {
     formState: { errors, isSubmitting, isDirty },
   } = useForm<SmsTemplateFormData>({
     resolver: yupResolver(smsTemplateSchema),
-    defaultValues: { name: "", description: "", message: "", status: "active" },
+    defaultValues: templateData
+      ? { name: templateData.name, description: templateData.description, message: templateData.message, status: templateData.status }
+      : { name: "", description: "", message: "", status: "active" },
     mode: "onTouched",
     reValidateMode: "onChange",
   })
@@ -89,7 +91,7 @@ export default function SmsTemplateForm() {
   // See EmailTemplateForm: reset from fresh data unless the person has edited (UIX-289).
   const isDirtyRef = useRef(false)
   isDirtyRef.current = isDirty
-  const initialized = useRef(false)
+  const initialized = useRef(!!templateData)
   useEffect(() => {
     if (templateData && (!initialized.current || !isDirtyRef.current)) {
       initialized.current = true

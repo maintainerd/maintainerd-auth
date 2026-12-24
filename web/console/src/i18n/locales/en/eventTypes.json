@@ -13,6 +13,7 @@
     },
     "categoryCount": "{count, plural, one {# event type} other {# event types}}",
     "version": "v{version}",
+    "off": "Off",
     "enableAria": "Enable {key}",
     "disableAria": "Disable {key}",
     "toast": {

@@ -1,5 +1,5 @@
 import { expectAccessible } from '../../../lib/qa/a11y'
-import { expect, knownBug, pageFetch, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
+import { expect, pageFetch, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { eventTypes, HEADER_KBD, SERVER_ERROR, SERVER_ERROR_TEXT, TENANT_TYPES_API, tenantType, TYPES_API, TYPES_URL } from './events'
 
@@ -83,7 +83,6 @@ test.describe('event types', () => {
   })
 
   test('C-EVT-34 the Event Types tab of an event-route:read admin shows a type the tenant switched off as off', async ({ page, operator, readyUser }) => {
-    knownBug('UIX-272', 'the Event Types tab offers every on/off switch to an admin without webhook-endpoint:update, and shows state it cannot read')
     const type = (await eventTypes(operator))[33]
     const reader = await operator.role(['event-route:read'], 'qa-evt-reader')
     const lesser = await readyUser({ roleIds: [reader.id] })
@@ -120,7 +119,6 @@ test.describe('event types', () => {
   })
 
   test('C-EVT-38 a switched-off event type is still readable: the dimmed row meets the contrast threshold', async ({ page, operator }) => {
-    knownBug('UIX-283', 'the row of a disabled event type is dimmed with opacity-50, which drops its key and description below the 4.5:1 contrast of WCAG 1.4.3')
     const type = (await eventTypes(operator))[36]
     await operator.api('PUT', TENANT_TYPES_API, { event_type_id: type.uuid, enabled: false })
     await operator.api('PUT', TENANT_TYPES_API, { event_type_id: type.uuid, enabled: false }) // the second call stores it (PLT-042)

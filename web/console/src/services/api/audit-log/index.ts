@@ -23,3 +23,9 @@ export async function fetchAuditLogEntry(uuid: string): Promise<AuditLogEntry> {
   const response = await get<ApiResponse<AuditLogEntry>>(endpoint)
   return unwrap(response, 'components.services.failed.fetchAuditLogEntry')
 }
+
+/** The distinct resource types the tenant's log holds (UIX-274). */
+export async function fetchAuditLogResourceTypes(): Promise<string[]> {
+  const response = await get<ApiResponse<string[]>>(`${API_ENDPOINTS.MANAGEMENT_AUDIT_LOG}/resource-types`)
+  return unwrap(response, 'components.services.failed.fetchAuditLog')
+}

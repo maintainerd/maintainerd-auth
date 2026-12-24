@@ -141,7 +141,6 @@ test.describe('data and privacy', () => {
   })
 
   test('I-ACC-139 D: a whitespace-only policy_version is refused', async ({ page }) => {
-    knownBug('IDP-045', 'POST /account/consent stores a whitespace-only policy_version (same class as the whitespace-only preferences)')
     expect(await give(page, 'terms_of_service', '   ')).toBe(400)
   })
 

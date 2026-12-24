@@ -47,3 +47,16 @@ func TestUserSettingRequestDto_Validate(t *testing.T) {
 		require.Error(t, d.Validate())
 	})
 }
+
+// IDP-045: a whitespace-only value is as blank as an empty one.
+func TestUserSettingRequestDto_Validate_WhitespaceOnly(t *testing.T) {
+	for name, d := range map[string]UserSettingRequestDTO{
+		"timezone":           {Timezone: strPtr("   ")},
+		"preferred_language": {PreferredLanguage: strPtr("   ")},
+		"locale":             {Locale: strPtr("\t \n")},
+	} {
+		t.Run(name, func(t *testing.T) {
+			require.Error(t, d.Validate())
+		})
+	}
+}

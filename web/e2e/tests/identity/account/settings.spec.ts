@@ -115,7 +115,6 @@ test.describe('preferences', () => {
   })
 
   test('I-ACC-86 C: a whitespace-only value is refused by the server', async ({ page }) => {
-    knownBug('IDP-045', 'POST /user-settings stores a whitespace-only timezone, language or locale: NilOrNotEmpty does not trim')
     const res = await pageFetch(page, 'POST', '/api/v1/user-settings', { timezone: '   ' })
     expect(res.status).toBe(400)
     expect((await mySettings(page)).status).toBe(404)

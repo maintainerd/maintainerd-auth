@@ -283,12 +283,17 @@ test.describe('email delivery form', () => {
       const form = new ConfigForm(page, 'email')
       await form.open()
       await form.text('From Address *').fill(VALID.from_address)
-      await form.text('Username').fill('u'.repeat(256))
+      // The form refuses 256 characters itself (C-MSG-11), so the request is rewritten to carry the one the server refuses.
+      await form.text('Username').fill('u'.repeat(255))
+      await page.route(`**${EMAIL_API}`, async (route) => {
+        if (route.request().method() !== 'PUT') return route.fallback()
+        return route.continue({ postData: JSON.stringify({ ...route.request().postDataJSON(), username: 'u'.repeat(256) }) })
+      })
       const res = await expectExactlyOneWrite(page, SAVE, () => form.save.click(), () => expect(toast(page, /must not exceed/i)).toBeVisible())
       expect(res.status()).toBe(400)
       await expect(form.error('Username')).toContainText(/255/)
       await expect(page).toHaveURL(/\/messaging\/email\/configure$/)
-      await expect(form.text('Username')).toHaveValue('u'.repeat(256))
+      await expect(form.text('Username')).toHaveValue('u'.repeat(255))
     })
   })
 

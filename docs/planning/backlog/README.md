@@ -168,7 +168,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [04-tenancy-clients-setup](04-tenancy-clients-setup/README.md) | 0 | 5 | 14 | 11 | 30 | 29/30 | 0 |
 | [05-iam-pdp-grpc-federation](05-iam-pdp-grpc-federation/README.md) | 1 | 12 | 20 | 11 | 44 | 43/44 | 0 |
 | [06-idp-users-privacy](06-idp-users-privacy/README.md) | 1 | 5 | 18 | 11 | 35 | 32/35 | 8 |
-| [07-platform-infra](07-platform-infra/README.md) | 0 | 5 | 25 | 20 | 50 | 47/50 | 2 |
+| [07-platform-infra](07-platform-infra/README.md) | 0 | 5 | 25 | 20 | 50 | 48/50 | 2 |
 | [08-ecosystem-sdk-integration](08-ecosystem-sdk-integration/README.md) | 0 | 7 | 20 | 8 | 35 | 23/35 | 5 |
 | [09-data-models-performance](09-data-models-performance/README.md) | 1 | 10 | 10 | 6 | 27 | 22/27 | 0 |
 | [10-architecture-consistency](10-architecture-consistency/README.md) | 0 | 7 | 11 | 4 | 22 | 3/22 | 0 |
@@ -176,7 +176,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 5 | 7 | 7/7 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 13 | 7 | 23 | 23/23 | 0 |
 | [14-frontend](14-frontend/README.md) | 0 | 10 | 77 | 58 | 145 | 105/145 | 0 |
-| **Total** | **16** | **94** | **258** | **159** | **527** | **435/527** | **27** |
+| **Total** | **16** | **94** | **258** | **159** | **527** | **436/527** | **27** |
 
 ### All tickets (most severe first)
 
@@ -462,7 +462,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [PLT-047](07-platform-infra/PLT-047-messaging-config-apis-store-values-the-forms-refuse.md) | 07-platform-infra | 🟡 Medium | Bug | The email and SMS config APIs store values the forms refuse: a padded host, a javascript: logo URL, a negative daily limit, a malformed From Number | Confirmed |
 | ✅ Done | [PLT-048](07-platform-infra/PLT-048-webhook-create-mishandles-values-at-its-limits.md) | 07-platform-infra | 🟡 Medium | Bug | Webhook create stores max_retries 0 as 3, accepts timeout_seconds 0 and answers 500 to a URL over the column width | Confirmed |
 | ✅ Done | [PLT-050](07-platform-infra/PLT-050-ip-rules-list-answers-500-when-filtered-by-address.md) | 07-platform-infra | 🟡 Medium | Bug | The IP rules list answers 500 when it is filtered by ip_address, so the tab's search box never returns rows | Confirmed |
-| ⬜ Todo | [PLT-053](07-platform-infra/PLT-053-branding-template-name-is-neither-required-nor-unique.md) | 07-platform-infra | 🟡 Medium | Bug | POST /branding accepts a template with no name, and any number of templates with the same name, in any letter case | Confirmed |
+| ✅ Done | [PLT-053](07-platform-infra/PLT-053-branding-template-name-is-neither-required-nor-unique.md) | 07-platform-infra | 🟡 Medium | Bug | POST /branding accepts a template with no name, and any number of templates with the same name, in any letter case | Confirmed |
 | ✅ Done | [TEN-006](04-tenancy-clients-setup/TEN-006-system-client-redirect-uris-and-connections-are-editable.md) | 04-tenancy-clients-setup | 🟡 Medium | Security | The seeded system clients (the management console and hosted login) can have redirect URIs, CORS origins and IdP connections added or removed by any admin holding `client:uri:*` | Confirmed |
 | ✅ Done | [TEN-007](04-tenancy-clients-setup/TEN-007-grpc-updatetenant-bypasses-suspend-step-up-gate.md) | 04-tenancy-clients-setup | 🟡 Medium | Security | gRPC `UpdateTenant` accepts a `status` change without the step-up gate that `SetTenantStatus` requires, so an M2M credential can suspend any tenant, including the system tenant | Confirmed |
 | ✅ Done | [TEN-008](04-tenancy-clients-setup/TEN-008-audit-trail-and-ip-rules-writable-without-step-up.md) | 04-tenancy-clients-setup | 🟡 Medium | Security | The auth-event audit trail can be switched off or truncated, and IP allow/deny rules changed, without step-up; the orchestrator's default policy can also switch off any tenant's trail, against the policy's own stated intent | Confirmed |

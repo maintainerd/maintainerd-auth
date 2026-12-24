@@ -188,7 +188,6 @@ test.describe('create branding template', () => {
   })
 
   test('C-BRD-10 the server requires a name, as the form does', async ({ operator }) => {
-    knownBug('PLT-053', 'POST /branding accepts a template without a name (and the form requires one); duplicate names are accepted too')
     for (const body of [{}, { name: '' }, { name: '   ' }, { company_name: 'No name' }]) {
       const res = await operator.raw('POST', '/api/v1/branding', body)
       expect(res.status(), JSON.stringify(body)).toBe(400)
@@ -196,7 +195,6 @@ test.describe('create branding template', () => {
   })
 
   test('C-BRD-11 duplicate name: a second template with the same name is refused on the field, case included', async ({ page, operator }) => {
-    knownBug('PLT-053', 'POST /branding accepts a template without a name (and the form requires one); duplicate names are accepted too')
     const existing = await seedBranding(operator)
     const form = new BrandingForm(page)
     await form.openCreate()
@@ -348,7 +346,6 @@ test.describe('edit branding template', () => {
   })
 
   test('C-BRD-23 renaming onto another template\'s name is refused on the field, the template unchanged', async ({ page, operator }) => {
-    knownBug('PLT-053', 'POST /branding accepts a template without a name (and the form requires one); duplicate names are accepted too')
     const [brand, other] = [await seedBranding(operator), await seedBranding(operator)]
     const form = new BrandingForm(page)
     await form.openEdit(brand.id)

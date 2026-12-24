@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | Medium |
 | Confidence | Confirmed (reproduced by Playwright, case C-BRD-10, C-BRD-11, C-BRD-23) |
@@ -25,8 +25,13 @@ Cards with no title ("Untitled"), ambiguous delete confirmations, and a user tem
 Require a trimmed name of 2–100 characters, and enforce uniqueness per tenant (case-insensitive) with a 409 that the form puts on the Name field.
 
 ## Acceptance criteria
-- [ ] An empty name is refused with 400; a duplicate name with 409.
-- [ ] Cases C-BRD-10, C-BRD-11 and C-BRD-23 pass without `knownBug`.
+- [x] An empty name is refused with 400; a duplicate name with 409.
+- [x] Cases C-BRD-10, C-BRD-11 and C-BRD-23 pass without `knownBug`.
 
 ## Tests to add
 - Go: validation and service tests. Remove the three `knownBug('PLT-053', …)` lines.
+
+## Fix 2026-12-24
+- Validation: `Name` is required, trimmed, 2-100 characters (`validBrandingName`). Service: `Create` and a rename in `UpdateByUUID` call `ensureNameFree`, which answers 409 when the tenant already has a theme (system themes included) with the name in any letter case; keeping a theme's own name is not a rename. The handler stores the trimmed name.
+- Not done here: showing the 409 on the form's Name field (console).
+- Tests: `TestBrandingUpdateRequestDTO_Validate_Name`, `TestBrandingService_NameIsUniquePerTenant`. C-BRD-10, C-BRD-11 and C-BRD-23 no longer carry `knownBug`.

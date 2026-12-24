@@ -10,6 +10,7 @@ import (
 
 func validBrandingUpdate() BrandingUpdateRequestDTO {
 	return BrandingUpdateRequestDTO{
+		Name:        "Acme Theme",
 		CompanyName: "Acme Corp",
 		Layout:      "centered",
 	}
@@ -35,7 +36,7 @@ func TestHttpURL(t *testing.T) {
 
 func TestBrandingUpdateRequestDTO_Validate(t *testing.T) {
 	t.Run("valid minimal", func(t *testing.T) {
-		assert.NoError(t, BrandingUpdateRequestDTO{}.Validate())
+		assert.NoError(t, BrandingUpdateRequestDTO{Name: "ab"}.Validate())
 	})
 
 	t.Run("valid full", func(t *testing.T) {
@@ -145,4 +146,19 @@ func TestBrandingUpdateRequestDTO_Validate(t *testing.T) {
 		d.Name = "My Theme"
 		assert.NoError(t, d.Validate())
 	})
+}
+
+// PLT-053: the server requires the name the form requires: a trimmed 2-100 characters.
+func TestBrandingUpdateRequestDTO_Validate_Name(t *testing.T) {
+	for name, v := range map[string]string{"missing": "", "blanks": "   ", "one character": "a", "padded single": "  a  ", "too long": strings.Repeat("a", 101)} {
+		t.Run(name, func(t *testing.T) {
+			d := validBrandingUpdate()
+			d.Name = v
+			require.Error(t, d.Validate())
+		})
+	}
+	d := validBrandingUpdate()
+	d.Name = "  ab  "
+	assert.NoError(t, d.Validate())
+	require.Error(t, BrandingUpdateRequestDTO{}.Validate(), "{} is not a template")
 }

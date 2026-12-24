@@ -89,6 +89,22 @@ describe("EmailTemplateForm subject", () => {
     await waitFor(() => expect(updateMutateAsync).toHaveBeenCalled())
   })
 
+  it("counts a subject in characters, not UTF-16 units: 255 emoji are accepted, 256 refused (UIX-284)", async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 })
+    renderWithProviders(<EmailTemplateForm />)
+    const subject = await screen.findByDisplayValue("Welcome aboard")
+    await user.clear(subject)
+    await user.click(subject)
+    await user.paste("😀".repeat(256))
+    await user.click(screen.getByRole("button", { name: /update/i }))
+    expect(await screen.findByText("Subject must be at most 255 characters")).toBeInTheDocument()
+    expect(updateMutateAsync).not.toHaveBeenCalled()
+    await user.clear(subject)
+    await user.paste("😀".repeat(255))
+    await user.click(screen.getByRole("button", { name: /update/i }))
+    await waitFor(() => expect(updateMutateAsync).toHaveBeenCalled())
+  })
+
   it("refuses a whitespace-only plain-text body as required (UIX-284)", async () => {
     const user = userEvent.setup({ pointerEventsCheck: 0 })
     renderWithProviders(<EmailTemplateForm />)

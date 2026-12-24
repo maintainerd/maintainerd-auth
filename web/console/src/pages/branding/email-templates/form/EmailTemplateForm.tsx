@@ -35,7 +35,7 @@ import { lazyT } from "@/i18n"
 
 const emailTemplateSchema = yup.object({
   name: yup.string().trim().required(lazyT('branding.templateForm.validation.nameRequired')).min(3, lazyT('branding.templateForm.validation.nameMin', { min: 3 })),
-  subject: yup.string().trim().required(lazyT('branding.emailTemplates.form.validation.subjectRequired')).min(3, lazyT('branding.emailTemplates.form.validation.subjectMin', { min: 3 })).max(255, lazyT('branding.emailTemplates.form.validation.subjectMax', { max: 255 })),
+  subject: yup.string().trim().required(lazyT('branding.emailTemplates.form.validation.subjectRequired')).min(3, lazyT('branding.emailTemplates.form.validation.subjectMin', { min: 3 })).test('subject-max', lazyT('branding.emailTemplates.form.validation.subjectMax', { max: 255 }), (v) => !v || [...v].length <= 255),
   body_html: yup.string().trim().required(lazyT('branding.emailTemplates.form.validation.bodyHtmlRequired')),
   body_plain: yup.string().trim().required(lazyT('branding.emailTemplates.form.validation.bodyPlainRequired')),
   status: yup.string().oneOf(['active', 'inactive']).required(lazyT('branding.templateForm.validation.statusRequired')),
@@ -82,13 +82,11 @@ export default function EmailTemplateForm() {
     formState: { errors, isSubmitting, isDirty },
   } = useForm<EmailTemplateFormData>({
     resolver: yupResolver(emailTemplateSchema),
-    defaultValues: {
-      name: "",
-      subject: "",
-      body_html: "",
-      body_plain: "",
-      status: "active",
-    },
+    // Born from the cached record when there is one (Back to the form), so it
+    // starts clean instead of waiting for the reset below (UIX-289).
+    defaultValues: templateData
+      ? { name: templateData.name, subject: templateData.subject, body_html: templateData.bodyHtml, body_plain: templateData.bodyPlain, status: templateData.status }
+      : { name: "", subject: "", body_html: "", body_plain: "", status: "active" },
     mode: "onTouched",
     reValidateMode: "onChange",
   })
@@ -98,7 +96,7 @@ export default function EmailTemplateForm() {
   // then always match what is shown, so a pristine form is never dirty (UIX-289).
   const isDirtyRef = useRef(false)
   isDirtyRef.current = isDirty
-  const initialized = useRef(false)
+  const initialized = useRef(!!templateData)
   useEffect(() => {
     if (templateData && (!initialized.current || !isDirtyRef.current)) {
       initialized.current = true

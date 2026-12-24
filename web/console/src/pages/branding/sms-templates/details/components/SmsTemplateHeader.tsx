@@ -14,6 +14,7 @@ import { ConfirmationDialog } from "@/components/dialog"
 import { DetailHeaderCard, StatusBadge, type DetailAttribute } from "@/components/details"
 import { useUpdateSmsTemplateStatus } from "@/hooks/useSmsTemplates"
 import { useToast } from "@/hooks/useToast"
+import { useCan } from "@/hooks/useAccess"
 import type { SmsTemplate, SmsTemplateStatus } from "@/services/api/sms-templates/types"
 
 interface SmsTemplateHeaderProps { template: SmsTemplate; templateId: string }
@@ -28,7 +29,8 @@ export function SmsTemplateHeader({ template, templateId }: SmsTemplateHeaderPro
   const [showStatusDialog, setShowStatusDialog] = useState(false)
   const [pendingStatusAction, setPendingStatusAction] = useState<PendingStatusAction | null>(null)
 
-  const canEditStatus = !template.isSystem
+  const mayUpdate = useCan("sms-template:update")
+  const canEditStatus = mayUpdate && !template.isSystem
   const detailPath = `${location.pathname}${location.search}`
 
   const attributes: DetailAttribute[] = [
@@ -50,6 +52,7 @@ export function SmsTemplateHeader({ template, templateId }: SmsTemplateHeaderPro
         attributes={attributes}
         actions={
           <>
+            {mayUpdate && (
             <Button
               data-md-details-edit-button
               variant="outline"
@@ -64,6 +67,7 @@ export function SmsTemplateHeader({ template, templateId }: SmsTemplateHeaderPro
               <Edit className="size-4" />
               {t("branding.templateDetails.edit")}
             </Button>
+            )}
             {canEditStatus && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>

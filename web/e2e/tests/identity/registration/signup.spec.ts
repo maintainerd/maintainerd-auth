@@ -17,7 +17,9 @@ import { REGISTER, RegisterForm, stubFlowContext, SIGNUP_PASSWORD, signUpByApi }
  * the response is seen. Settled is: the form is back and enabled, or the page moved on.
  */
 async function signUpDone(form: RegisterForm): Promise<boolean> {
-  return (await form.submit.count()) === 0 || (await form.submit.isEnabled())
+  // Counts only, never a waiting check: the button can vanish between two calls.
+  const buttons = await form.submit.count()
+  return buttons === 0 || (await form.submit.and(form.submit.page().locator(':enabled')).count()) === 1
 }
 
 test.describe('sign-up form', () => {

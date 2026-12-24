@@ -14,7 +14,8 @@
 
 import http from 'k6/http';
 import encoding from 'k6/encoding';
-import { check, fail } from 'k6';
+import { check, fail, sleep } from 'k6';
+import exec from 'k6/execution';
 import { expect, from } from './lib.js';
 
 const BASE = __ENV.BASE_PUBLIC || 'http://localhost:8081';
@@ -25,7 +26,24 @@ const REFRESH_TOKENS = (__ENV.REFRESH_TOKENS || '').split(',').filter((t) => t !
 const FULL = __ENV.SCENARIO === 'full';
 // SCENARIO=scale (TST-030): the smoke shape at 10x the rate (RATE_MULT), with
 // one refresh chain per 10x VU: seed.py's REFRESH_VUS must equal 5 * RATE_MULT.
-const MULT = __ENV.SCENARIO === 'scale' ? Number(__ENV.RATE_MULT || 10) : 1;
+const SCALE = __ENV.SCENARIO === 'scale';
+const MULT = SCALE ? Number(__ENV.RATE_MULT || 10) : 1;
+// SCENARIO=scale refresh: every chain's first refresh fires at once (the burst),
+// then each chain refreshes once every REFRESH_TOKENS.length / REFRESH_RATE
+// seconds, so the paced refreshes arrive at REFRESH_RATE a second: 5 x RATE_MULT,
+// the client_credentials rate. Measured (TST-030, docs/operations/load-testing.md
+// §8 "Refresh at 50 chains"): back-to-back chains are a closed loop, and on the
+// 4 vCPU runner shared with Postgres, nginx and k6 a closed loop measures the
+// queue, not the latency. A refresh costs about 8 ms of CPU (4.6 ms server,
+// 2.8 ms Postgres), throughput saturates near 300-450 a second, and the median
+// grew with the chain count (1, 5, 10, 20, 30, 50 chains: 7, 13, 28, 48, 78,
+// 140 ms; locally, 5 refreshes each), so a p95 over 50 back-to-back chains was
+// 50 / throughput whatever the latency: 886 ms and 787 ms in CI. The 300 ms
+// target holds for a refresh at the scale rate (the paced name:refresh); the burst
+// keeps more refreshes in flight than the 25-connection pool (the OAU-041 wedge
+// held them for the 30 s client timeout) and is bounded by how long 50
+// simultaneous refreshes take to drain (name:refresh_burst).
+const REFRESH_RATE = 5 * MULT;
 
 const form = { headers: { 'Content-Type': 'application/x-www-form-urlencoded' } };
 
@@ -35,7 +53,8 @@ const form = { headers: { 'Content-Type': 'application/x-www-form-urlencoded' } 
 // use was a genuine reuse, and the server revoked the family.)
 const refreshScenarios = Object.fromEntries((REFRESH_TOKENS.length ? REFRESH_TOKENS : ['']).map((_, i) => [
   `refresh_rotation_${i}`,
-  { executor: 'per-vu-iterations', exec: 'refreshRotation', vus: 1, iterations: FULL ? 50 : 5, startTime: '5s', env: { CHAIN: String(i) } },
+  // Scale: the burst plus 10 paced refreshes per chain.
+  { executor: 'per-vu-iterations', exec: 'refreshRotation', vus: 1, iterations: FULL ? 50 : (SCALE ? 11 : 5), startTime: '5s', env: { CHAIN: String(i) } },
 ]));
 
 export const options = {
@@ -71,6 +90,10 @@ export const options = {
   thresholds: {
     'http_req_duration{name:client_credentials}': FULL ? ['p(95)<150', 'p(99)<400'] : ['p(95)<150'],
     'http_req_duration{name:refresh}': ['p(95)<300'],
+    // 50 simultaneous refreshes drain in about N x 8 ms over the CPUs the server
+    // gets (0.2-0.3 s; the slowest of a CI closed loop took 0.91 s, run
+    // 51547577134). 2 s catches the OAU-041 wedge (30 s) and a doubled refresh cost.
+    ...(SCALE ? { 'http_req_duration{name:refresh_burst}': ['p(95)<2000'] } : {}),
     'http_req_duration{name:metadata}': FULL ? ['p(95)<20'] : ['p(95)<100'],
     'checks{name:client_credentials}': ['rate>0.999'],
     'checks{name:refresh}': ['rate==1'],
@@ -108,9 +131,12 @@ let chain = '';
 export function refreshRotation() {
   if (!SPA_ID || REFRESH_TOKENS.length === 0) return;
   const current = chain || REFRESH_TOKENS[Number(__ENV.CHAIN)];
+  // Scale: the first refresh is the burst, the rest are paced (see REFRESH_RATE).
+  const burst = SCALE && exec.vu.iterationInScenario === 0;
+  if (SCALE && !burst) sleep(REFRESH_TOKENS.length / REFRESH_RATE);
   const res = http.post(`${BASE}/api/v1/oauth/token`,
     { grant_type: 'refresh_token', refresh_token: current, client_id: SPA_ID },
-    from({ ...form, tags: { name: 'refresh' } }));
+    from({ ...form, tags: { name: burst ? 'refresh_burst' : 'refresh' } }));
   const ok = check(res, {
     'refresh 200': (r) => r.status === 200,
     'refresh rotates': (r) => r.status === 200 && r.json('refresh_token') && r.json('refresh_token') !== current,

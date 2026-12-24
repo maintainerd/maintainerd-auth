@@ -37,6 +37,7 @@ K6_P95 = [  # (key, label, summary file, metric)
     ("search_common_p95_ms", "Admin search, common term p95", "auth_load", "http_req_duration{name:search_common}"),
     ("user_deep_page_p95_ms", "Deep keyset page p95", "auth_load", "http_req_duration{name:user_deep_page}"),
     ("refresh_p95_ms", "Refresh-token rotation p95", "oauth_load", "http_req_duration{name:refresh}"),
+    ("refresh_burst_p95_ms", "Refresh burst (every chain at once) p95", "oauth_load", "http_req_duration{name:refresh_burst}"),
     ("client_credentials_p95_ms", "client_credentials p95", "oauth_load", "http_req_duration{name:client_credentials}"),
     ("authorize_p95_ms", "OAuth /authorize p95", "oauth_code_introspect_load", "http_req_duration{name:authorize}"),
     ("code_token_p95_ms", "Code exchange p95", "oauth_code_introspect_load", "http_req_duration{name:code_token}"),

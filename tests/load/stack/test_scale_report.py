@@ -84,3 +84,20 @@ class ScaleReportTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RefreshBurstTest(unittest.TestCase):
+    """The scale refresh is a burst then a paced rate: both are reported, and a
+    baseline from before the split (no burst metric) compares only the rest."""
+
+    def test_burst_is_reported_and_a_baseline_without_it_skips_it(self):
+        prev, cur = results(), results()
+        write(cur, "oauth_load.json", {"metrics": {
+            "http_req_duration{name:refresh}": {"p(95)": 80.0},
+            "http_req_duration{name:refresh_burst}": {"p(95)": 900.0}}})
+        sr.build(cur)
+        m = read_json(os.path.join(cur, "report.json"))["metrics"]
+        self.assertEqual(m["refresh_p95_ms"]["value"], 80.0)
+        self.assertEqual(m["refresh_burst_p95_ms"]["value"], 900.0)
+        self.assertEqual(compare(prev, cur), "")
+        self.assertNotIn("Refresh burst", read_text(os.path.join(cur, "compare.md")))

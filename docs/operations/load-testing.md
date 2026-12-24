@@ -124,7 +124,7 @@ The **Scale baseline** workflow (`.github/workflows/scale.yml`, weekly and on `w
 `SCENARIO=scale` is the smoke shape at `RATE_MULT` (default 10): `client_credentials` 50/s, metadata 500/s, code + PKCE 50 flows/s, introspect/userinfo 50/s, `Authorize` 80 rps. Three things differ from a plain 10x, each for a measured reason:
 
 - **Login runs at 2x** (`LOGIN_RATE_MULT`, 12 password checks a second). At 10x the bcrypt checks saturate the 4 vCPUs that also host Postgres and k6, and the p95 is the queue (29 s p95 in the first attempt, at 100k users).
-- **Refresh: a burst, then a paced rate.** 50 chains (`REFRESH_VUS`, 5 x `RATE_MULT`) send their first refresh at once (`name:refresh_burst`, p95 < 2 s): more refreshes in flight than the 25-connection pool, which wedged the server until OAU-041. Each chain then refreshes once a second, so the paced refreshes (`name:refresh`, p95 < 300 ms) arrive at 50 a second, the `client_credentials` rate. Back-to-back chains are a closed loop, which on this runner measures the queue (see *Refresh at 50 chains*).
+- **Refresh: a burst, then a paced rate.** 50 chains (`REFRESH_VUS`, 5 x `RATE_MULT`) send their first refresh at once (`name:refresh_burst`, p95 < 2 s): more refreshes in flight than the 25-connection pool, which wedged the server until OAU-041. Each chain then refreshes 4 more times, once a second on its own slot (chain i at i/50 of each second), so the paced refreshes (`name:refresh`, p95 < 300 ms) arrive evenly at 50 a second, the `client_credentials` rate. Back-to-back chains are a closed loop, which on this runner measures the queue (see *Refresh at 50 chains*).
 - The per-client token budget and the PDP per-principal budget are raised (`compose.scale.yml`), or the run measures the limiters. `max_concurrent_sessions` is raised so concurrent code flows signing in as one user are not revoked by the cap of 5.
 
 The admin search probes (rare term: one user; common term: a last name shared by 5 % of the users; a keyset page at the middle of the tenant's users, newest first) run after the login scenario, so a saturated hash pool does not skew them.
@@ -236,7 +236,7 @@ A refresh costs about 8 ms of CPU on this runner: 4.6 ms in the server (two RSA 
 | p95 | 9 ms | 58 ms | 74 ms | 171 ms | 191 ms | 236 ms |
 | refreshes/s | 124 | 214 | 265 | 264 | 289 | 306 |
 
-The median grows with the number of chains while throughput stays flat: by Little's law the latency is chains / throughput, a measure of the queue. On the CI runner, about 1.5x slower and shared with the other scenarios, 50 chains gave 886 ms before the settings fix and 787 ms after it, with the median at 349 ms and 284 ms. The 300 ms target therefore applies at the scale rate (50 refreshes a second, paced), and the burst keeps the concurrency check with its own bound. Locally the paced p95 is 65-121 ms and the burst p95 391-427 ms. The remaining per-refresh cost is DAT-028.
+The median grows with the number of chains while throughput stays flat: by Little's law the latency is chains / throughput, a measure of the queue. On the CI runner, about 1.5x slower and shared with the other scenarios, 50 chains gave 886 ms before the settings fix and 787 ms after it, with the median at 349 ms and 284 ms. The 300 ms target therefore applies at the scale rate (50 refreshes a second, paced), and the burst keeps the concurrency check with its own bound. Locally the paced p95 is 20-21 ms and the burst p95 419-533 ms. The remaining per-refresh cost is DAT-028.
 
 ### Run it
 

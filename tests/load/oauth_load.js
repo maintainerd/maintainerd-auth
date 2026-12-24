@@ -30,8 +30,8 @@ const SCALE = __ENV.SCENARIO === 'scale';
 const MULT = SCALE ? Number(__ENV.RATE_MULT || 10) : 1;
 // SCENARIO=scale refresh: every chain's first refresh fires at once (the burst),
 // then each chain refreshes once every REFRESH_TOKENS.length / REFRESH_RATE
-// seconds, so the paced refreshes arrive at REFRESH_RATE a second: 5 x RATE_MULT,
-// the client_credentials rate. Measured (TST-030, docs/operations/load-testing.md
+// seconds on its own slot, so the paced refreshes arrive evenly at REFRESH_RATE
+// a second: 5 x RATE_MULT, the client_credentials rate. Measured (TST-030, docs/operations/load-testing.md
 // §8 "Refresh at 50 chains"): back-to-back chains are a closed loop, and on the
 // 4 vCPU runner shared with Postgres, nginx and k6 a closed loop measures the
 // queue, not the latency. A refresh costs about 8 ms of CPU (4.6 ms server,
@@ -53,8 +53,8 @@ const form = { headers: { 'Content-Type': 'application/x-www-form-urlencoded' } 
 // use was a genuine reuse, and the server revoked the family.)
 const refreshScenarios = Object.fromEntries((REFRESH_TOKENS.length ? REFRESH_TOKENS : ['']).map((_, i) => [
   `refresh_rotation_${i}`,
-  // Scale: the burst plus 10 paced refreshes per chain.
-  { executor: 'per-vu-iterations', exec: 'refreshRotation', vus: 1, iterations: FULL ? 50 : (SCALE ? 11 : 5), startTime: '5s', env: { CHAIN: String(i) } },
+  // Scale: the burst plus 4 paced refreshes per chain, the smoke's 5 in all.
+  { executor: 'per-vu-iterations', exec: 'refreshRotation', vus: 1, iterations: FULL ? 50 : 5, startTime: '5s', env: { CHAIN: String(i) } },
 ]));
 
 export const options = {
@@ -133,7 +133,16 @@ export function refreshRotation() {
   const current = chain || REFRESH_TOKENS[Number(__ENV.CHAIN)];
   // Scale: the first refresh is the burst, the rest are paced (see REFRESH_RATE).
   const burst = SCALE && exec.vu.iterationInScenario === 0;
-  if (SCALE && !burst) sleep(REFRESH_TOKENS.length / REFRESH_RATE);
+  if (SCALE && !burst) {
+    // Refresh k of chain i is due at k + 1 paces after the scenario started,
+    // plus i / chains of a pace: the chains stay evenly spread over each pace,
+    // at REFRESH_RATE a second, instead of bunched as the burst released them
+    // (that bunching sent the 50 within about 300 ms of each other).
+    const pace = REFRESH_TOKENS.length / REFRESH_RATE;
+    const due = exec.scenario.startTime
+      + (exec.vu.iterationInScenario + 1 + Number(__ENV.CHAIN) / REFRESH_TOKENS.length) * pace * 1000;
+    sleep(Math.max(0, (due - Date.now()) / 1000));
+  }
   const res = http.post(`${BASE}/api/v1/oauth/token`,
     { grant_type: 'refresh_token', refresh_token: current, client_id: SPA_ID },
     from({ ...form, tags: { name: burst ? 'refresh_burst' : 'refresh' } }));

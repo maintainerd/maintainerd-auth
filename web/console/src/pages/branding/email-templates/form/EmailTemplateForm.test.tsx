@@ -50,6 +50,19 @@ describe("EmailTemplateForm subject", () => {
     updateMutateAsync.mockResolvedValue(undefined)
   })
 
+  it("leaves with Cancel without a prompt when the fields match the saved record again, and prompts for a real edit (UIX-289)", async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 })
+    renderWithProviders(<EmailTemplateForm />)
+    const subject = await screen.findByDisplayValue("Welcome aboard")
+    await user.type(subject, "!")
+    await user.click(screen.getByRole("button", { name: /cancel/i }))
+    expect(navigateMock).not.toHaveBeenCalled()
+    await user.keyboard("{Escape}")
+    await user.type(subject, "{Backspace}")
+    await user.click(screen.getByRole("button", { name: /cancel/i }))
+    expect(navigateMock).toHaveBeenCalledWith("/branding?tab=email-templates")
+  })
+
   it("refuses a whitespace-only subject as required and sends nothing", async () => {
     const user = userEvent.setup({ pointerEventsCheck: 0 })
     renderWithProviders(<EmailTemplateForm />)

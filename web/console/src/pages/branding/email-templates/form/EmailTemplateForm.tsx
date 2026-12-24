@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react"
 import { useParams, useNavigate, useLocation } from "react-router-dom"
-import { useForm, Controller } from "react-hook-form"
+import { useForm, useWatch, Controller } from "react-hook-form"
 import { yupResolver } from "@hookform/resolvers/yup"
 import * as yup from "yup"
 import { useTranslation } from "react-i18next"
@@ -112,7 +112,11 @@ export default function EmailTemplateForm() {
 
   const isBusy = updateMutation.isPending || isSubmitting
 
-  const { guard, isPromptOpen, confirmLeave, cancelLeave } = useUnsavedChangesGuard(isDirty)
+  // Dirty means "differs from the saved record": a form reopened by Back after a
+  // save, or one retyped to what is stored, has nothing to discard (UIX-289).
+  const current = useWatch({ control })
+  const matchesRecord = Boolean(templateData && current.name === templateData.name && current.subject === templateData.subject && current.body_html === templateData.bodyHtml && current.body_plain === templateData.bodyPlain && current.status === templateData.status)
+  const { guard, isPromptOpen, confirmLeave, cancelLeave } = useUnsavedChangesGuard(isDirty && !matchesRecord)
 
   const onSubmit = async (data: EmailTemplateFormData) => {
     if (!templateId) return

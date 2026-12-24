@@ -484,7 +484,6 @@ linters:
       - {linters: [gocognit], path: '^internal/user/service_user_credential\.go$', text: 'of func `(?:\(\*userService\)\.setUserPassword)` is high'} # ARC-013
       - {linters: [gocognit], path: '^internal/user/service_user_membership\.go$', text: 'of func `(?:\(\*userService\)\.EnsureUserInTenant)` is high'} # ARC-013
       - {linters: [gocognit], path: '^internal/user/service_user_role\.go$', text: 'of func `(?:\(\*userService\)\.GrantRoleByName|\(\*userService\)\.assignUserRoles|\(\*userService\)\.removeUserRole)` is high'} # ARC-013
-      - {linters: [gocognit], path: '^scripts/mutate/main\.go$', text: 'of func `(?:runPackage)` is high'} # ARC-013
       - {linters: [gocritic], path: '^internal/authn/service_forgot_password\.go$', text: '^captLocal: `(?:Client)'''} # ARC-019
       - {linters: [gocritic], path: '^internal/authn/service_login\.go$', text: '^captLocal: `(?:Client)'''} # ARC-019
       - {linters: [gocritic], path: '^internal/authn/service_magic_link\.go$', text: '^captLocal: `(?:Client)'''} # ARC-019

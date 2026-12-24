@@ -145,7 +145,6 @@ test.describe('data and privacy', () => {
   })
 
   test('I-ACC-129 D: policy_version is counted in characters, not bytes: 50 multi-byte characters fit', async ({ page }) => {
-    knownBug('IDP-047', 'POST /account/consent measures policy_version in bytes (len) against a 50-character column: 26 accented letters are refused')
     const version = 'é'.repeat(50)
     expect((await pageFetch(page, 'POST', `${API}/account/consent`, { consent_type: 'privacy_policy', policy_version: version })).status).toBe(200)
     expect((await ledger(page))[0].policy_version).toBe(version)

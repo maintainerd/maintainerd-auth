@@ -82,7 +82,8 @@ export class TenantForm {
 /** The Tenants listing at /tenants, narrowed to one tenant by search (the term is part of the URL, so the first list request carries it). */
 export async function openListingFor(page: Page, name: string) {
   await page.goto(`/tenants?search=${encodeURIComponent(name)}`)
-  const row = page.getByRole('row').filter({ hasText: name })
+  // Exact text: a short name such as the root tenant's "e2e" is a substring of other tenants' names.
+  const row = page.getByRole('row').filter({ has: page.getByRole('cell').getByText(name, { exact: true }) })
   await expect(row).toHaveCount(1)
   return row
 }

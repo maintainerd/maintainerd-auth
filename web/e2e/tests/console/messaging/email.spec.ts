@@ -335,16 +335,24 @@ test.describe('email delivery form', () => {
 
   test('C-MSG-17 K keyboard only: Tab through the fields in order, change the encryption with the keys, Enter saves', async ({ page, operator }) => {
     await withEmailConfig(operator, async () => {
+      // Start from a known config: the open listbox focuses the saved encryption
+      // (TLS here), and the Host field holds the saved host, which the keys replace.
+      await operator.api('PUT', EMAIL_API, { provider: 'smtp', host: 'seed.qa.example', port: 587, from_address: 'kbd@qa.example', encryption: 'tls' })
       const form = new ConfigForm(page, 'email')
       await form.open()
+      await expect(form.text('Host')).toHaveValue('seed.qa.example')
       await form.text('Host').focus()
+      await page.keyboard.press('ControlOrMeta+A')
       await page.keyboard.type('kbd.qa.example')
+      await expect(form.text('Host')).toHaveValue('kbd.qa.example')
       for (const next of [form.number('Port'), form.select('Encryption'), form.text('Username'), form.text('Password')]) {
         await page.keyboard.press('Tab')
         await expect(next).toBeFocused()
       }
       await form.select('Encryption').focus()
       await page.keyboard.press('Enter')
+      await expect(page.getByRole('listbox')).toBeVisible()
+      await expect(page.getByRole('option', { name: 'TLS', exact: true })).toHaveAttribute('aria-selected', 'true')
       await expect(page.getByRole('option', { name: 'TLS', exact: true })).toBeFocused()
       await page.keyboard.press('ArrowDown')
       await expect(page.getByRole('option', { name: 'SSL', exact: true })).toBeFocused()

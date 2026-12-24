@@ -11,6 +11,8 @@ export const webhookSchema = yup.object({
     .string()
     .required(lazyT('validation.webhook.urlRequired'))
     .url(lazyT('validation.webhook.urlInvalid'))
+    // The server accepts https endpoints only (private addresses stay a server rule).
+    .test('https', lazyT('validation.webhook.urlHttps'), (value) => !value || /^https:\/\//i.test(value))
     .max(2048, lazyT('validation.webhook.urlMax', { max: 2048 })),
   description: yup
     .string()

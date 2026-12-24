@@ -1,5 +1,5 @@
 import { expectAccessible } from '../../../lib/qa/a11y'
-import { expect, knownBug, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
+import { expect, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { expectExactlyOneWrite, expectNoWrite, rapidClick } from '../../../lib/qa/writes'
 import { EMAIL, HEADER_KBD, idOf, SERVER_ERROR, SERVER_ERROR_TEXT, SMS, TemplateForm, getTemplate, withTemplate, type Kind } from './templates'
@@ -111,7 +111,6 @@ for (const kind of [EMAIL, SMS]) {
     })
 
     test(`${idFor(kind, 8)} D a whitespace-only body is refused on the form, nothing is sent`, async ({ page, operator }) => {
-      knownBug('UIX-284', 'the template forms accept whitespace-only content and the email subject has no maximum')
       const body = kind.fields[kind.fields.length - 1]
       await withTemplate(operator, kind, async (original) => {
         const form = new TemplateForm(page, kind)
@@ -123,7 +122,6 @@ for (const kind of [EMAIL, SMS]) {
     })
 
     test(`${idFor(kind, 10)} A one success toast per save (the hook and the page both announce it)`, async ({ page, operator }) => {
-      knownBug('UIX-285', 'saving a template shows the success toast twice')
       await withTemplate(operator, kind, async (original) => {
         const form = new TemplateForm(page, kind)
         await form.open(idOf(kind, original))
@@ -239,7 +237,6 @@ for (const kind of [EMAIL, SMS]) {
     })
 
     test(`${idFor(kind, 17)} J after saving, browser Back sends no second PUT and a clean Cancel leaves without a prompt`, async ({ page, operator }) => {
-      knownBug('UIX-289', 'the edit form reopened by the browser Back after a save is dirty: Cancel asks to discard changes that were never made')
       await withTemplate(operator, kind, async (original) => {
         const form = new TemplateForm(page, kind)
         await form.open(idOf(kind, original))
@@ -331,7 +328,6 @@ test.describe('email template subject', () => {
   })
 
   test('C-TPL-21 D a subject of 256 characters is refused on the field before any request', async ({ page, operator }) => {
-    knownBug('UIX-284', 'the template forms accept whitespace-only content and the email subject has no maximum')
     const t = await getTemplate(operator, EMAIL, EMAIL.reader)
     const form = new TemplateForm(page, EMAIL)
     await form.open(idOf(EMAIL, t))

@@ -129,7 +129,6 @@ test.describe('create webhook', () => {
   })
 
   test('C-WHK-06 C a plain http:// URL is refused by the form before any request (the server only accepts https)', async ({ page }) => {
-    knownBug('UIX-287', 'the webhook form accepts http:// and private addresses; the server refuses them, so the person learns only after a round trip')
     const form = new WebhookForm(page)
     await form.openCreate()
     await form.url.fill('http://hooks.qa.example/plain')

@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next"
 import { Eye, Edit, Play, Pause } from "lucide-react"
 import { RowActions, type RowActionItem } from "@/components/data-table"
 import { useUpdateSmsTemplateStatus } from "@/hooks/useSmsTemplates"
+import { useCan } from "@/hooks/useAccess"
 import { useToast } from "@/hooks/useToast"
 import type { SmsTemplate } from "@/services/api/sms-templates/types"
 
@@ -16,6 +17,8 @@ export function SmsTemplateActions({ template }: SmsTemplateActionsProps) {
   const location = useLocation()
   const { showError } = useToast()
   const updateStatusMutation = useUpdateSmsTemplateStatus()
+  // Edit and status changes need :update; the server refuses them otherwise (UIX-290).
+  const mayUpdate = useCan("sms-template:update")
   const from = `${location.pathname}${location.search}` || "/branding?tab=sms-templates"
   const listState = { from, backLabel: t("branding.smsTemplates.backToList") }
 
@@ -32,7 +35,7 @@ export function SmsTemplateActions({ template }: SmsTemplateActionsProps) {
   }
 
   const isActive = template.status === "active"
-  const canEditStatus = !template.isSystem
+  const canEditStatus = mayUpdate && !template.isSystem
 
   const items: RowActionItem[] = [
     {
@@ -41,12 +44,16 @@ export function SmsTemplateActions({ template }: SmsTemplateActionsProps) {
       icon: Eye,
       onSelect: () => navigate(`/branding/sms-templates/${template.smsTemplateId}`, { state: listState }),
     },
-    {
-      key: "edit",
-      label: t("branding.smsTemplates.actions.edit"),
-      icon: Edit,
-      onSelect: () => navigate(`/branding/sms-templates/${template.smsTemplateId}/edit`, { state: listState }),
-    },
+    ...(mayUpdate
+      ? [
+        {
+          key: "edit",
+          label: t("branding.smsTemplates.actions.edit"),
+          icon: Edit,
+          onSelect: () => navigate(`/branding/sms-templates/${template.smsTemplateId}/edit`, { state: listState }),
+        } satisfies RowActionItem,
+        ]
+      : []),
     ...(canEditStatus && isActive
       ? [
           {

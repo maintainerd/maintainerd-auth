@@ -310,3 +310,46 @@ func TestAccountLockedAnswer(t *testing.T) {
 		}
 	})
 }
+
+// A sign-in shed because the server's password-hashing slots stayed taken is
+// a 503: the password was never compared, so it is not a failure for the
+// lockout (or a wrong-password answer), for a known or an unknown user.
+func TestLoginPublic_ShedHashingIsUnavailableNotAFailure(t *testing.T) {
+	const password = "S3cur3P@ss!"
+	initTestJWTKeysService(t)
+	prev := comparePasswordForLogin
+	comparePasswordForLogin = func(context.Context, []byte, []byte) (bool, error) {
+		return false, security.ErrPasswordHashingBusy
+	}
+	t.Cleanup(func() { comparePasswordForLogin = prev })
+
+	gormDB, mock := newMockGormDB(t)
+	mock.MatchExpectationsInOrder(false)
+	for i := 0; i < 2; i++ {
+		mock.ExpectBegin()
+		mock.ExpectCommit()
+	}
+	user := buildActiveUser(t, password)
+	lockouts := &countingLockoutRepo{max: 5, fails: map[string]int{}}
+	svc := &loginService{
+		db:         gormDB,
+		clientRepo: &mockClientRepo{findByClientIDAndIdentityProviderFn: func(_, _ string) (*Client, error) { return buildActiveClient(), nil }},
+		userRepo: &mockUserRepo{findByUsernameFn: func(u string) (*User, error) {
+			if u == "known" {
+				return user, nil
+			}
+			return nil, nil
+		}},
+		userTokenRepo:    &mockUserTokenRepo{},
+		userIdentityRepo: &mockUserIdentityRepo{findByUserIDAndClientIDFn: func(_, _ int64) (*UserIdentity, error) { return &UserIdentity{Sub: "sub-1"}, nil }},
+		authEventService: &mockAuthEventService{},
+		minter:           jwt.Minter{},
+		lockoutRepo:      lockouts,
+	}
+	for _, who := range []string{"known", "nobody"} {
+		_, err := svc.LoginPublic(context.Background(), who, password, strPtr("client-1"), nil)
+		var unavailable *apperror.ServiceUnavailableError
+		require.ErrorAs(t, err, &unavailable, who)
+	}
+	assert.Empty(t, lockouts.fails, "a shed sign-in must not count toward the lockout")
+}

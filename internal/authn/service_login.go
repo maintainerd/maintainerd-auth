@@ -354,8 +354,13 @@ func (s *loginService) LoginPublic(ctx context.Context, usernameOrEmail, passwor
 		}
 	}
 
-	passwordValid := verifyLoginPassword(user, password, userLookupErr == nil,
+	passwordValid, hashErr := verifyLoginPassword(ctx, user, password, userLookupErr == nil,
 		secpolicy.LoadPasswordPolicy(ctx, s.securitySettingRepo, tenantIDForRL).HashAlgorithm)
+	if hashErr != nil {
+		// Shed, not checked: the password was never compared, so it is neither
+		// a failure for the lockout nor a success.
+		return nil, apperror.NewServiceUnavailable("sign-in is busy, retry shortly")
+	}
 
 	// Check if authentication succeeded
 	if !passwordValid || user == nil || user.Password == nil {
@@ -531,12 +536,19 @@ func (s *loginService) IssueMagicLinkSession(ctx context.Context, sub string, us
 // verifyLoginPassword compares against the user's hash, or, when there is no
 // usable user, against a dummy in the tenant's hash algorithm so both paths
 // cost the same (PLT-004).
-func verifyLoginPassword(user *User, password string, lookupOK bool, hashAlgorithm string) bool {
+// comparePasswordForLogin is security.ComparePasswordContext; a var so a test
+// can make the hashing slots busy.
+var comparePasswordForLogin = security.ComparePasswordContext
+
+// verifyLoginPassword compares the password, or a dummy one for an unknown
+// user at the same cost. The error is security.ErrPasswordHashingBusy: the
+// server's hashing slots stayed taken, so nothing was compared.
+func verifyLoginPassword(ctx context.Context, user *User, password string, lookupOK bool, hashAlgorithm string) (bool, error) {
 	if lookupOK && user != nil && user.Password != nil {
-		return security.ComparePassword([]byte(*user.Password), []byte(password))
+		return comparePasswordForLogin(ctx, []byte(*user.Password), []byte(password))
 	}
-	_ = security.ComparePassword(security.DummyPasswordHash(hashAlgorithm), []byte(password))
-	return false
+	_, err := comparePasswordForLogin(ctx, security.DummyPasswordHash(hashAlgorithm), []byte(password))
+	return false, err
 }
 
 func (s *loginService) recordFailedLogin(ctx context.Context, rateLimitIdentifier, clientID string, client *Client, at time.Time, lockoutPolicy *security.RateLimitConfig) {

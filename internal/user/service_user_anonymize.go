@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
@@ -37,7 +38,8 @@ func (s *userService) AnonymizeUser(ctx context.Context, userID int64) error {
 	// The cached user context is keyed by identity sub; read the subs before the
 	// identities are deleted so the cache can be dropped after commit (IDP-019).
 	var identities []UserIdentity
-	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
+		tx := database.Conn(txCtx, s.db)
 		if e := tx.Where("user_id = ?", userID).Find(&identities).Error; e != nil {
 			return e
 		}
@@ -104,7 +106,12 @@ func (s *userService) AnonymizeUser(ctx context.Context, userID int64) error {
 			return e
 		}
 
-		// Federated linkages, MFA factors, trusted devices and one-time
+		// MFA factors belong to mfa: it deletes them in this transaction.
+		if e := s.factors.EraseFactors(txCtx, userID); e != nil {
+			return e
+		}
+
+		// Federated linkages, trusted devices and one-time
 		// credentials all carry PII (external subject ids, phone numbers, emails,
 		// public keys, device names, OTP codes) and must be removed outright.
 		// Deleting user_identities also stops a federated re-login from resolving
@@ -112,11 +119,6 @@ func (s *userService) AnonymizeUser(ctx context.Context, userID int64) error {
 		// the (tenant, sub) uniqueness so re-provisioning can't collide.
 		for _, table := range []string{
 			"user_identities",
-			"user_mfa_emails",
-			"user_mfa_phones",
-			"user_mfa_totp_secrets",
-			"user_mfa_webauthn_credentials",
-			"user_mfa_backup_codes",
 			"webauthn_challenges",
 			"user_trusted_devices",
 			"user_tokens",
@@ -129,23 +131,14 @@ func (s *userService) AnonymizeUser(ctx context.Context, userID int64) error {
 			}
 		}
 
+		// Sessions and refresh tokens belong to authn and oauth: both go
+		// through their owners, in this transaction (ADR-0005). The relying
+		// parties are told first, as they are found through the tokens.
 		s.notifyLogout(ctx, userID)
-		// user_sessions: scrub network PII AND revoke every active session, so no
-		// login survives erasure. COALESCE preserves an existing revocation.
-		if e := tx.Exec(
-			"UPDATE user_sessions SET ip_address = NULL, user_agent = NULL, "+
-				"revoked_at = COALESCE(revoked_at, now()), revoked_reason = COALESCE(revoked_reason, ?) "+
-				"WHERE user_id = ?",
-			shared.SessionRevokeUserRevoke, userID,
-		).Error; e != nil {
+		if e := s.sessions.EraseSessions(txCtx, userID); e != nil {
 			return e
 		}
-
-		// oauth_refresh_tokens: revoke every outstanding refresh token.
-		if e := tx.Exec(
-			"UPDATE oauth_refresh_tokens SET is_revoked = true, revoked_at = now() WHERE user_id = ? AND is_revoked = false",
-			userID,
-		).Error; e != nil {
+		if _, e := s.refreshTokens.RevokeByUserID(txCtx, userID); e != nil {
 			return e
 		}
 

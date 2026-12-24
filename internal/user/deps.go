@@ -21,6 +21,9 @@ type SessionService interface {
 // (ADR-0005).
 type SessionEnder interface {
 	EndSessions(ctx context.Context, userID int64, sessionUUID *uuid.UUID, reason string) error
+	// EraseSessions scrubs the network data of every session of the user and
+	// revokes the live ones, for the erasure cascade.
+	EraseSessions(ctx context.Context, userID int64) error
 }
 
 // SessionLister lists the caller's active sessions for the account handler.
@@ -229,6 +232,13 @@ type IdentityProviderReader interface {
 	IdentifierExists(ctx context.Context, identifier string) (bool, error)
 	DefaultProviderID(ctx context.Context, tenantID int64) (int64, error)
 	ProviderLabel(ctx context.Context, tenantID, id int64) (uuid.UUID, string, error)
+}
+
+// FactorEraser deletes every enrolled MFA factor of a user for the erasure
+// cascade, in the transaction ctx carries; mfa.MFAService serves it, as mfa
+// owns the user_mfa_* tables (ADR-0005).
+type FactorEraser interface {
+	EraseFactors(ctx context.Context, userID int64) error
 }
 
 // BackupCodeRedeemer spends a backup code for account recovery;

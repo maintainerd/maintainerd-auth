@@ -128,3 +128,18 @@ func TestSessionRecordService_FindBrokeredSessions(t *testing.T) {
 		assert.Nil(t, got)
 	})
 }
+
+func TestSessionRecordService_EraseSessions(t *testing.T) {
+	t.Run("erases every session of the user with the user-revoke reason", func(t *testing.T) {
+		var gotUser int64
+		var gotReason string
+		repo := &mockUserSessionRepo{eraseByUserIDFn: func(id int64, reason string) error { gotUser, gotReason = id, reason; return nil }}
+		require.NoError(t, NewSessionRecordService(repo).EraseSessions(context.Background(), 7))
+		assert.Equal(t, int64(7), gotUser)
+		assert.Equal(t, shared.SessionRevokeUserRevoke, gotReason)
+	})
+	t.Run("a failure is returned", func(t *testing.T) {
+		repo := &mockUserSessionRepo{eraseByUserIDFn: func(int64, string) error { return assert.AnError }}
+		require.ErrorIs(t, NewSessionRecordService(repo).EraseSessions(context.Background(), 7), assert.AnError)
+	})
+}

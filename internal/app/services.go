@@ -505,7 +505,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		LockoutClearer: r.userLockoutRepo, IdentityUnlinker: federationSvc, Audit: auditRecorder,
 		// Plain refresh repository: the user service sends the back-channel
 		// logout itself (SetLogoutNotifier below), before revoking.
-		Sessions: sessionRecords, RefreshTokens: r.oauthRefreshTokenRepo,
+		Sessions: sessionRecords, RefreshTokens: r.oauthRefreshTokenRepo, Factors: mfaSvc,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("init services: %w", err)

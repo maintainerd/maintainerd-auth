@@ -68,6 +68,12 @@ type MFAService interface {
 	// in the transaction ctx carries; false when none matches.
 	RedeemBackupCode(ctx context.Context, userID int64, code string) (bool, error)
 
+	// EraseFactors deletes every enrolled factor of the user (TOTP secret,
+	// WebAuthn credentials, phone, email and backup codes) for the GDPR
+	// erasure cascade, in the transaction ctx carries. Trusted devices are
+	// not mfa's table; they stay with the user domain.
+	EraseFactors(ctx context.Context, userID int64) error
+
 	// Status
 	GetMFAStatus(ctx context.Context, userID int64) (*MFAStatusResponseDTO, error)
 

@@ -61,6 +61,8 @@ func TestNewUserService_RequiresTheCredentialRevokers(t *testing.T) {
 	_, err = NewUserService(UserServiceDeps{Audit: discardAudit(), Sessions: revoker})
 	require.Error(t, err)
 	_, err = NewUserService(UserServiceDeps{Audit: discardAudit(), Sessions: revoker, RefreshTokens: revoker})
+	require.Error(t, err)
+	_, err = NewUserService(UserServiceDeps{Audit: discardAudit(), Sessions: revoker, RefreshTokens: revoker, Factors: revoker})
 	require.NoError(t, err)
 }
 

@@ -20,6 +20,7 @@ type mockUserSessionRepo struct {
 	touchFn              func(int64, time.Time) error
 	revokeByUUIDFn       func(int64, uuid.UUID, string) error
 	revokeAllByUserIDFn  func(int64, string) error
+	eraseByUserIDFn      func(int64, string) error
 	revokeAllExceptFn    func(int64, uuid.UUID, string) error
 	findByUUIDFn         func(any) (*UserSession, error)
 	findLiveBrokeredFn   func(tenantID, idpID int64, idpSessionID string, userID int64) ([]UserSession, error)
@@ -79,6 +80,12 @@ func (m *mockUserSessionRepo) Touch(_ context.Context, id int64, now time.Time) 
 func (m *mockUserSessionRepo) RevokeByUUID(_ context.Context, id int64, uid uuid.UUID, reason string) error {
 	if m.revokeByUUIDFn != nil {
 		return m.revokeByUUIDFn(id, uid, reason)
+	}
+	return nil
+}
+func (m *mockUserSessionRepo) EraseByUserID(_ context.Context, id int64, reason string) error {
+	if m.eraseByUserIDFn != nil {
+		return m.eraseByUserIDFn(id, reason)
 	}
 	return nil
 }

@@ -1,4 +1,4 @@
-import { expect, knownBug, test } from '../../../lib/qa/fixtures'
+import { expect, test } from '../../../lib/qa/fixtures'
 import { api, IDENTITY_API } from '../../../lib/stack'
 import { authorizeRaw, createClient, expectNoStore, expectOAuthError, pkce, post, REDIRECT, signIn, token } from './protocol'
 
@@ -77,7 +77,6 @@ test.describe('pushed authorization requests', () => {
   })
 
   test('P-OAU-68 a pushed request carrying request_uri or a request object is refused (RFC 9126 §2.1)', async ({ operator }) => {
-    knownBug('OAU-043', 'PAR accepts a request_uri parameter inside the pushed request')
     const ctx = await api(IDENTITY_API)
     const client = await createClient(operator)
     for (const over of [{ request_uri: 'urn:ietf:params:oauth:request-uri:abc' }, { request: 'eyJhbGciOiJub25lIn0.e30.' }] as Record<string, string>[]) {

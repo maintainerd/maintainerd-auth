@@ -23,6 +23,22 @@ func (h *OAuthPARHandler) Push(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// RFC 9126 §2.1: request_uri MUST NOT be provided inside a pushed request, and
+	// request objects are unsupported (request_parameter_supported=false), the
+	// same refusal /oauth/authorize gives (OIDC Core §3.1.2.6).
+	if r.Form.Has("request_uri") {
+		apperror.NewOAuthInvalidRequest("request_uri must not be provided in a pushed authorization request").WriteJSON(w)
+		return
+	}
+	if r.Form.Has("request") {
+		(&apperror.OAuthError{
+			Code:        "request_not_supported",
+			Description: "request objects are not supported",
+			StatusCode:  http.StatusBadRequest,
+		}).WriteJSON(w)
+		return
+	}
+
 	req := OAuthPARRequestDTO{
 		ResponseType:        r.FormValue("response_type"),
 		ClientID:            r.FormValue("client_id"),

@@ -236,7 +236,7 @@ test.describe('SMS delivery form', () => {
       })
       const res = await expectExactlyOneWrite(page, SAVE, () => form.save.click(), () => expect(toast(page, /one of: twilio/i)).toBeVisible())
       expect(res.status()).toBe(400)
-      await expect(form.error('SMS Provider *')).toContainText(/one of/)
+      await expect(form.selectError('SMS Provider *')).toContainText(/one of/)
     })
   })
 

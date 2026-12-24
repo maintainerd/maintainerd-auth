@@ -136,7 +136,7 @@ test.describe('security: permission denied for a lesser role', () => {
     await signInToConsole(page, lesser)
     const row = await ruleRow(page, rule.ip_address)
     await expect(page.getByRole('button', { name: 'Add IP Rule' })).toHaveCount(0)
-    await row.getByRole('button', { name: 'Open menu' }).click().catch(() => undefined)
+    await expect(row.getByRole('button', { name: 'Open menu' })).toHaveCount(0)
     for (const item of ['Edit Rule', 'Activate Rule', 'Deactivate Rule', 'Delete Rule']) await expect(page.getByRole('menuitem', { name: item }), item).toHaveCount(0)
     await page.keyboard.press('Escape')
     const body = { ip_address: uniqueIp(), type: 'deny', description: 'hijack', status: 'active' }

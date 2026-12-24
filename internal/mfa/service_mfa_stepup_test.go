@@ -2,13 +2,12 @@ package mfa
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
-	"github.com/DATA-DOG/go-sqlmock"
 	jwtlib "github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
-	"github.com/lib/pq"
 	authjwt "github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
@@ -106,20 +105,51 @@ func TestMFAService_VerifyStepUp_KeepsSessionExpiry(t *testing.T) {
 // acr/amr/auth_time from, so an authorize request asking acr_values=2 gets an
 // ID token that says acr 2 after the hosted login's step-up.
 func TestMFAService_ElevateSession(t *testing.T) {
-	db, mock := newMockGormDB(t)
 	sid := uuid.New()
-	mock.ExpectExec(`UPDATE user_sessions SET acr = .*auth_time = .*amr = .*WHERE user_session_uuid = .* AND user_id = .* AND revoked_at IS NULL`).
-		WithArgs("2", sqlmock.AnyArg(), pq.StringArray{"otp"}, sid, int64(7)).
-		WillReturnResult(sqlmock.NewResult(0, 1))
+	var got struct {
+		userID int64
+		sid    uuid.UUID
+		acr    string
+		amr    []string
+		at     time.Time
+	}
+	elevator := &stubSessionElevator{fn: func(userID int64, s uuid.UUID, acr string, at time.Time, amr []string) error {
+		got.userID, got.sid, got.acr, got.at, got.amr = userID, s, acr, at, amr
+		return nil
+	}}
 
-	(&mfaService{db: db}).elevateSession(t.Context(), 7, sid.String(), []string{"otp"})
+	(&mfaService{sessions: elevator}).elevateSession(t.Context(), 7, sid.String(), []string{"otp"})
 
-	require.NoError(t, mock.ExpectationsWereMet())
+	assert.Equal(t, int64(7), got.userID)
+	assert.Equal(t, sid, got.sid)
+	assert.Equal(t, "2", got.acr)
+	assert.Equal(t, []string{"otp"}, got.amr)
+	assert.WithinDuration(t, time.Now(), got.at, time.Minute)
+}
+
+// Best effort: a failure leaves the session at its old level and does not panic.
+func TestMFAService_ElevateSession_ErrorIsLogged(t *testing.T) {
+	elevator := &stubSessionElevator{fn: func(int64, uuid.UUID, string, time.Time, []string) error { return errors.New("db down") }}
+	assert.NotPanics(t, func() {
+		(&mfaService{sessions: elevator}).elevateSession(t.Context(), 7, uuid.NewString(), []string{"otp"})
+	})
+	assert.Equal(t, 1, elevator.calls)
+}
+
+type stubSessionElevator struct {
+	fn    func(int64, uuid.UUID, string, time.Time, []string) error
+	calls int
+}
+
+func (s *stubSessionElevator) ElevateSession(_ context.Context, userID int64, sid uuid.UUID, acr string, at time.Time, amr []string) error {
+	s.calls++
+	return s.fn(userID, sid, acr, at, amr)
 }
 
 // A token with no session id (non-browser caller) has nothing to raise.
 func TestMFAService_ElevateSession_NoSession(t *testing.T) {
-	db, mock := newMockGormDB(t)
-	(&mfaService{db: db}).elevateSession(t.Context(), 7, "", []string{"otp"})
-	require.NoError(t, mock.ExpectationsWereMet())
+	elevator := &stubSessionElevator{fn: func(int64, uuid.UUID, string, time.Time, []string) error { return nil }}
+	(&mfaService{sessions: elevator}).elevateSession(t.Context(), 7, "", []string{"otp"})
+	(&mfaService{}).elevateSession(t.Context(), 7, uuid.NewString(), []string{"otp"})
+	assert.Zero(t, elevator.calls)
 }

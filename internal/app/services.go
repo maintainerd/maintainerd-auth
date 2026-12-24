@@ -459,6 +459,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		PhoneRepo: r.mfaPhoneRepo, EmailOTPRepo: r.emailOTPRepo, SMSOTPRepo: r.smsOtpRepo,
 		SecuritySettingRepo: r.securitySettingRepo, AuthEvents: authEventSvc, Minter: tokenMinter,
 		Geo: geoResolver, Audit: auditRecorder,
+		Sessions: authn.NewSessionElevationService(r.userSessionRepo),
 	})
 	if err != nil {
 		return nil, err

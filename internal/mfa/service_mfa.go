@@ -144,6 +144,7 @@ type mfaService struct {
 	messenger           *sms.Messenger
 	clock               clock.Clock
 	db                  *gorm.DB
+	sessions            SessionElevator
 	users               UserAccounts
 	mfaTotpRepo         UserMFATOTPSecretRepository
 	mfaWebAuthnCredRepo UserMFAWebAuthnCredentialRepository
@@ -162,6 +163,7 @@ type mfaService struct {
 // MFAServiceDeps are the collaborators of NewMFAService. Audit is required.
 type MFAServiceDeps struct {
 	DB                  *gorm.DB
+	Sessions            SessionElevator // raises the browser session after a step-up; nil raises none
 	Clock               clock.Clock
 	Users               UserAccounts
 	TOTPRepo            UserMFATOTPSecretRepository
@@ -195,6 +197,7 @@ func NewMFAService(d MFAServiceDeps) (MFAService, error) {
 		messenger:           d.Messenger,
 		clock:               d.Clock,
 		db:                  d.DB,
+		sessions:            d.Sessions,
 		users:               d.Users,
 		mfaTotpRepo:         d.TOTPRepo,
 		mfaWebAuthnCredRepo: d.WebAuthnCredRepo,

@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/lib/pq"
 	"github.com/maintainerd/maintainerd-auth/internal/authevent"
 	"github.com/maintainerd/maintainerd-auth/internal/notifier"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
@@ -308,15 +307,10 @@ func (s *mfaService) VerifyStepUp(ctx context.Context, req StepUpVerifyRequestDT
 // either way; a failure only leaves the session at its old level.
 func (s *mfaService) elevateSession(ctx context.Context, userID int64, sessionID string, amr []string) {
 	sessionUUID, err := uuid.Parse(sessionID)
-	if s.db == nil || err != nil {
+	if s.sessions == nil || err != nil {
 		return
 	}
-	if err := s.db.WithContext(ctx).Exec(
-		`UPDATE user_sessions SET acr = ?, auth_time = ?,
-		   amr = ARRAY(SELECT DISTINCT unnest(amr || ?::text[]))
-		 WHERE user_session_uuid = ? AND user_id = ? AND revoked_at IS NULL`,
-		jwt.ACRLevel2, clock.Now(s.clock), pq.StringArray(amr), sessionUUID, userID,
-	).Error; err != nil {
+	if err := s.sessions.ElevateSession(ctx, userID, sessionUUID, jwt.ACRLevel2, clock.Now(s.clock), amr); err != nil {
 		slog.WarnContext(ctx, "step-up: could not elevate the session", "error", err)
 	}
 }

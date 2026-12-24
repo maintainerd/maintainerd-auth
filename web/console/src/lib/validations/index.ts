@@ -137,7 +137,6 @@ export {
 // MFA Config schemas
 export {
   mfaConfigSchema,
-  MFA_LIMITS,
   type MfaConfigFormData
 } from './mfaConfigSchema'
 

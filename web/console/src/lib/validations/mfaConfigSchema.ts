@@ -4,7 +4,7 @@ import { lazyT } from '@/i18n'
 const numberRequired = lazyT('validation.number.required')
 
 // The limits mirror internal/secpolicy/validation_setting.go (validateMFAConfig).
-export const MFA_LIMITS = {
+const MFA_LIMITS = {
   trustedDevicePeriodDays: 365,
   gracePeriodDays: 90,
   adminGracePeriodDays: 90,

@@ -1,5 +1,5 @@
 import { expectAccessible } from '../../../lib/qa/a11y'
-import { expect, knownBug, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
+import { expect, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { arrowToOption, freeType, HEADER_KBD, openRoutes, RouteForm, routeAction, routeFor, seedRoute, typeConfirmName } from './events'
 
@@ -153,7 +153,6 @@ test.describe('event routes keyboard, axe and translation keys', () => {
   })
 
   test('C-EVT-45 axe: the open event type list of the create form', async ({ page }) => {
-    knownBug('UIX-273', 'the scrollable viewport of an open select list is not keyboard-focusable (axe scrollable-region-focusable)')
     const form = new RouteForm(page)
     await form.openCreate()
     await form.type.click()

@@ -38,6 +38,24 @@ export interface FormSelectFieldProps extends FieldShellOwnProps {
   id?: string
 }
 
+/**
+ * An open list that scrolls (the Event type list has 45 options) has a viewport
+ * a keyboard cannot reach, which axe reports as `scrollable-region-focusable`.
+ * The viewport belongs to the shared Select content, so it is made a focus stop
+ * and a named group here, the one place every FormSelectField list is built
+ * (UIX-273). The options stay the way through the list: a Tab key is still
+ * handled by Radix Select, which keeps focus inside the open list.
+ */
+function exposeViewport(name: string) {
+  return (content: HTMLElement | null) => {
+    const viewport = content?.querySelector<HTMLElement>("[data-radix-select-viewport]")
+    if (!viewport) return
+    viewport.tabIndex = 0
+    viewport.setAttribute("role", "group")
+    viewport.setAttribute("aria-label", name)
+  }
+}
+
 export function FormSelectField({
   label,
   placeholder,
@@ -101,7 +119,7 @@ export function FormSelectField({
         >
           <SelectValue placeholder={placeholder ?? t("components.form.selectOption")} />
         </SelectTrigger>
-        <SelectContent>
+        <SelectContent ref={exposeViewport(label)}>
           {options.map((option) => (
             <SelectItem
               key={option.value}

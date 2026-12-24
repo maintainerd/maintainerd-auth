@@ -50,5 +50,5 @@ The protocol core is carefully built in many places: authorization codes are has
 | ✅ Done | [OAU-038](OAU-038-token-exchange-drops-dpop-sender-binding.md) | ⚪ Low | Security | Token exchange turns a DPoP-bound subject token into an unbound bearer token | Confirmed |
 | ⬜ Todo | [OAU-042](OAU-042-the-par-endpoint-answers-200-ok-rfc-9126-2-2-requires-201-created.md) | ⚪ Low | Bug | The PAR endpoint answers 200 OK; RFC 9126 §2.2 requires 201 Created | Confirmed |
 | ⬜ Todo | [OAU-043](OAU-043-par-accepts-a-request-uri-and-request-inside-the-pushed-request.md) | ⚪ Low | Bug | PAR accepts a `request_uri` (and `request`) inside the pushed request | Confirmed |
-| ⬜ Todo | [OAU-044](OAU-044-unauthorized-client-is-answered-with-http-401-rfc-6749-5-2-gives-it-40.md) | ⚪ Low | Bug | `unauthorized_client` is answered with HTTP 401; RFC 6749 §5.2 gives it 400 | Confirmed |
+| ✅ Done | [OAU-044](OAU-044-unauthorized-client-is-answered-with-http-401-rfc-6749-5-2-gives-it-40.md) | ⚪ Low | Bug | `unauthorized_client` is answered with HTTP 401; RFC 6749 §5.2 gives it 400 | Confirmed |
 <!-- index:end -->

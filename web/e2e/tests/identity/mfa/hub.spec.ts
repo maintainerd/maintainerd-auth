@@ -372,7 +372,6 @@ test.describe('endpoints the identity UI never calls', () => {
   })
 
   test('I-MFA-59 starting a passkey sign-in for an account with no passkey is a client error, not a 500', async ({ readyUser }) => {
-    knownBug('AUN-029', 'POST /mfa/webauthn/auth/begin answers 500 for a user with no passkey')
     const user = await readyUser({ label: 'qa-api2', totp: true })
     const session = await apiSession(user)
     try {

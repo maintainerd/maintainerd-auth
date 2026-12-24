@@ -281,6 +281,12 @@ func (s *webAuthnService) BeginAuthentication(ctx context.Context, userID int64)
 		return nil, err
 	}
 
+	// The library refuses an assertion with no credentials; that is the account's
+	// own state (a client error), not a server fault.
+	if len(wu.creds) == 0 {
+		return nil, apperror.NewValidation("No passkey is registered for this account")
+	}
+
 	assertion, session, err := beginWebAuthnLogin(s.wa, wu)
 	if err != nil {
 		span.RecordError(err)

@@ -364,7 +364,9 @@ func (s *loginService) LoginPublic(ctx context.Context, usernameOrEmail, passwor
 	// Check if user account is active
 	if user.Status != shared.StatusActive {
 		if user.Status == shared.StatusPending && !user.IsEmailVerified {
-			return nil, apperror.NewUnauthorized("email is not verified")
+			// Same stable code as enforceLoginEmailVerification, so the hosted sign-in
+			// sends the person to the verification step (UIX-246).
+			return nil, apperror.NewUnauthorizedWithCode("email_not_verified", "email is not verified")
 		}
 
 		security.LogSecurityEvent(security.SecurityEvent{

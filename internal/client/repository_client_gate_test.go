@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/DATA-DOG/go-sqlmock"
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gorm.io/driver/postgres"
@@ -66,4 +67,10 @@ func TestClientGateRepository_FindGateByIdentifier(t *testing.T) {
 		_, err := r.FindGateByIdentifier(context.Background(), "x")
 		assert.Error(t, err)
 	})
+}
+
+func TestGateClient_IsConsole(t *testing.T) {
+	assert.True(t, GateClient{IsSystem: true, Name: shared.SystemClientNameAuthConsole}.IsConsole())
+	assert.False(t, GateClient{IsSystem: true, Name: "other"}.IsConsole())
+	assert.False(t, GateClient{IsSystem: false, Name: shared.SystemClientNameAuthConsole}.IsConsole())
 }

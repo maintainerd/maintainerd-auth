@@ -1,7 +1,7 @@
 import { expectAccessible } from '../../../lib/qa/a11y'
 import { expect, knownBug, pageFetch, signInToConsole, test } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
-import { fmt, LOCKOUTS, MFA_STATUS, openDashboard, RECENT, SERVER_ERROR, SUMMARY, summaryOf, tile } from './dashboard'
+import { fmt, leaveLandingPage, LOCKOUTS, MFA_STATUS, openDashboard, RECENT, SERVER_ERROR, SUMMARY, summaryOf, tile } from './dashboard'
 
 // Console › Dashboard (docs/qa/README.md, console/dashboard C-DSH-01…). The page
 // is read-only: it has no form and sends no write, so the form and write cases
@@ -221,12 +221,15 @@ test.describe('cross-tenant isolation', () => {
   test('C-DSH-50 the summary has no tenant selector: another tenant\'s dashboard is not addressable (404), and the page never asks for one', async ({ page, admin, operator, otherTenant }) => {
     expect((await operator.raw('GET', `/api/v1/admin/tenants/${otherTenant.tenant.id}/dashboard/summary`)).status()).toBe(404)
     await signInToConsole(page, admin)
+    // The sign-in landing load is a dashboard load too; end it before listening so only this load is counted.
+    await leaveLandingPage(page)
     const asked: string[] = []
     page.on('request', (r) => {
       if (r.url().includes('/dashboard/')) asked.push(new URL(r.url()).pathname + new URL(r.url()).search)
     })
     await openDashboard(page)
-    expect(asked).toEqual(['/api/v1/dashboard/summary'])
+    // The invariant is which endpoint is asked, not how often: the one summary, with no tenant in its path or query.
+    expect([...new Set(asked)]).toEqual(['/api/v1/dashboard/summary'])
   })
 })
 

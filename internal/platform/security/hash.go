@@ -35,7 +35,9 @@ func HashPassword(ctx context.Context, password []byte) ([]byte, error) {
 	_, span := otel.Tracer("security").Start(ctx, "security.hash_password")
 	defer span.End()
 
-	hash, err := bcrypt.GenerateFromPassword(bcryptInput(password), BcryptCost)
+	var hash []byte
+	var err error
+	_ = withKDFSlot(context.Background(), false, 1, func() { hash, err = bcrypt.GenerateFromPassword(bcryptInput(password), BcryptCost) })
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "hash password failed")
@@ -74,7 +76,9 @@ func HashClientSecret(ctx context.Context, secret string) (string, error) {
 	_, span := otel.Tracer("security").Start(ctx, "security.hash_client_secret")
 	defer span.End()
 
-	hash, err := bcrypt.GenerateFromPassword(bcryptInput([]byte(secret)), BcryptCost)
+	var hash []byte
+	var err error
+	_ = withKDFSlot(context.Background(), false, 1, func() { hash, err = bcrypt.GenerateFromPassword(bcryptInput([]byte(secret)), BcryptCost) })
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "hash client secret failed")
@@ -107,11 +111,28 @@ func detectPasswordHashFormat(stored string) passwordHashFormat {
 // ComparePassword validates passwords hashed by HashPassword. The stored hash format is detected once and a single algorithm family is run,
 // so the comparison does not leak the stored algorithm via timing.
 func ComparePassword(hash []byte, password []byte) bool {
+	ok, _ := comparePassword(context.Background(), false, hash, password) // waits for a slot, so never busy
+	return ok
+}
+
+// ComparePasswordContext is ComparePassword for a sign-in: when the server's
+// hashing slots stay taken for PasswordHashMaxWait it gives up with
+// ErrPasswordHashingBusy instead of queueing without bound. The caller must
+// treat that as unavailable, never as a wrong password. The unknown-user dummy
+// comparison goes through the same slots, so shedding says nothing about
+// whether an account exists.
+func ComparePasswordContext(ctx context.Context, hash []byte, password []byte) (bool, error) {
+	return comparePassword(ctx, true, hash, password)
+}
+
+func comparePassword(ctx context.Context, shed bool, hash []byte, password []byte) (bool, error) {
 	switch detectPasswordHashFormat(string(hash)) {
 	case hashFormatKDF:
-		return verifyPasswordKDF(string(hash), password)
+		return verifyPasswordKDF(ctx, shed, string(hash), password)
 	default:
-		return compareBcrypt(hash, password)
+		var ok bool
+		err := withKDFSlot(ctx, shed, 1, func() { ok = compareBcrypt(hash, password) })
+		return ok, err
 	}
 }
 
@@ -125,13 +146,7 @@ func CompareClientSecret(plaintext, hash string) bool {
 	if verifiedSecrets.verified(hash, plaintext) {
 		return true
 	}
-	var ok bool
-	switch detectPasswordHashFormat(hash) {
-	case hashFormatKDF:
-		ok = verifyPasswordKDF(hash, []byte(plaintext))
-	default:
-		ok = compareBcrypt([]byte(hash), []byte(plaintext))
-	}
+	ok, _ := comparePassword(context.Background(), false, []byte(hash), []byte(plaintext))
 	if ok {
 		verifiedSecrets.remember(hash, plaintext)
 	}
@@ -168,6 +183,18 @@ func hashPasswordKDF(password []byte, algorithm string) (string, error) {
 
 	var params string
 	var key []byte
+	var kdfErr error
+	_ = withKDFSlot(context.Background(), false, kdfThreadsFor(algorithm, nil), func() { params, key, kdfErr = deriveNewPasswordKey(input, salt, algorithm) })
+	if kdfErr != nil {
+		return "", kdfErr
+	}
+
+	enc := base64.RawStdEncoding
+	return passwordHashEnvelope + algorithm + "$" + params + "$" + enc.EncodeToString(salt) + "$" + enc.EncodeToString(key), nil
+}
+
+// deriveNewPasswordKey runs the KDF for a new hash at this build's parameters.
+func deriveNewPasswordKey(input, salt []byte, algorithm string) (params string, key []byte, err error) {
 	switch algorithm {
 	case "argon2id":
 		const timeCost uint32 = 3
@@ -179,49 +206,63 @@ func hashPasswordKDF(password []byte, algorithm string) (string, error) {
 		const n = 32768
 		const r = 8
 		const p = 1
-		var err error
 		params = fmt.Sprintf("n=%d,r=%d,p=%d", n, r, p)
 		key, err = scrypt.Key(input, salt, n, r, p, passwordKeySize)
 		if err != nil {
-			return "", err
+			return "", nil, err
 		}
 	case "pbkdf2":
 		const iterations = 600000
 		params = fmt.Sprintf("i=%d", iterations)
 		key = pbkdf2.Key(input, salt, iterations, passwordKeySize, sha256.New)
 	default:
-		return "", fmt.Errorf("unsupported password hash algorithm %q", algorithm)
+		return "", nil, fmt.Errorf("unsupported password hash algorithm %q", algorithm)
 	}
-
-	enc := base64.RawStdEncoding
-	return passwordHashEnvelope + algorithm + "$" + params + "$" + enc.EncodeToString(salt) + "$" + enc.EncodeToString(key), nil
+	return params, key, nil
 }
 
-func verifyPasswordKDF(stored string, password []byte) bool {
+// kdfThreadsFor is how many CPU threads one hash of algorithm runs on: the
+// argon2id lanes (p), one for the others. params nil means this build's
+// defaults (argon2id p=4).
+func kdfThreadsFor(algorithm string, params map[string]int) int {
+	if algorithm == "argon2id" {
+		return paramOrDefault(params, "p", 4)
+	}
+	return 1
+}
+
+func verifyPasswordKDF(ctx context.Context, shed bool, stored string, password []byte) (bool, error) {
 	if !strings.HasPrefix(stored, passwordHashEnvelope) {
-		return false
+		return false, nil
 	}
 	parts := strings.Split(stored, "$")
 	if len(parts) != 6 || parts[1] != "maintainerd" {
-		return false
+		return false, nil
 	}
-	algorithm, params := parts[2], parts[3]
+	algorithm, rawParams := parts[2], parts[3]
 	enc := base64.RawStdEncoding
 	salt, err := enc.DecodeString(parts[4])
 	if err != nil {
-		return false
+		return false, nil
 	}
 	expected, err := enc.DecodeString(parts[5])
 	if err != nil {
-		return false
+		return false, nil
 	}
 
 	input := bcryptInput(password)
-	actual, err := derivePasswordKDF(input, salt, algorithm, parseHashParams(params), len(expected))
-	if err != nil {
-		return false
+	params := parseHashParams(rawParams)
+	var actual []byte
+	var kdfErr error
+	if err := withKDFSlot(ctx, shed, kdfThreadsFor(algorithm, params), func() {
+		actual, kdfErr = derivePasswordKDF(input, salt, algorithm, params, len(expected))
+	}); err != nil {
+		return false, err
 	}
-	return subtle.ConstantTimeCompare(actual, expected) == 1
+	if kdfErr != nil {
+		return false, nil
+	}
+	return subtle.ConstantTimeCompare(actual, expected) == 1, nil
 }
 
 func derivePasswordKDF(input, salt []byte, algorithm string, params map[string]int, keyLen int) ([]byte, error) {

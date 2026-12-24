@@ -2,6 +2,7 @@ package user
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -16,9 +17,11 @@ import (
 
 type fakeConsentRepo struct {
 	mockBaseRepo[UserConsent]
-	rows    []UserConsent // newest first, as FindByUserID returns them
-	created []*UserConsent
-	latest  *UserConsent // what FindLatestByUserAndType returns
+	rows      []UserConsent // newest first, as FindByUserID returns them
+	created   []*UserConsent
+	latest    *UserConsent // what FindLatestByUserAndType returns
+	latestErr error
+	createErr error
 }
 
 func (f *fakeConsentRepo) FindByUserID(context.Context, int64) ([]UserConsent, error) {
@@ -28,9 +31,12 @@ func (f *fakeConsentRepo) FindByUserAndType(context.Context, int64, string) ([]U
 	return nil, nil
 }
 func (f *fakeConsentRepo) FindLatestByUserAndType(context.Context, int64, string) (*UserConsent, error) {
-	return f.latest, nil
+	return f.latest, f.latestErr
 }
 func (f *fakeConsentRepo) CreateConsent(_ context.Context, c *UserConsent) error {
+	if f.createErr != nil {
+		return f.createErr
+	}
 	f.created = append(f.created, c)
 	return nil
 }
@@ -75,6 +81,21 @@ func TestUserConsentService_Record_Idempotent(t *testing.T) {
 		"a grant after a withdrawal appends a new row")
 	assert.Len(t, run(&UserConsent{ConsentType: "data_processing", PolicyVersion: "v0", Accepted: true}).created, 1,
 		"a new version appends a new row")
+}
+
+func TestUserConsentService_Record_Errors(t *testing.T) {
+	rec, _ := testAudit(t)
+	for name, repo := range map[string]*fakeConsentRepo{
+		"latest lookup fails": {latestErr: errors.New("db down")},
+		"insert fails":        {createErr: errors.New("db down")},
+	} {
+		t.Run(name, func(t *testing.T) {
+			svc, err := NewUserConsentService(repo, rec)
+			require.NoError(t, err)
+			require.Error(t, svc.Record(context.Background(), 7, 1, "data_processing", "v1", "10.0.0.1", "ua"))
+			assert.Empty(t, repo.created)
+		})
+	}
 }
 
 // IDP-031: users list and withdraw their own consents.

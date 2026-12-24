@@ -135,7 +135,6 @@ test.describe('invite form', () => {
   })
 
   test('C-INV-09 a delivery failure is reported and leaves no pending invitation behind', async ({ page, operator }) => {
-    knownBug('IDP-038', 'POST /invite stores the invitation before the mail is sent, so a delivery failure answers 500 and leaves a pending invitation')
     // The mail sink refuses recipients starting with "reject-": the send fails after the invite was stored.
     const form = new InviteForm(page)
     await form.open()

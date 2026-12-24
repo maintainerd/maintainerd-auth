@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | Medium |
 | Confidence | Confirmed (reproduced by Playwright, case C-INV-09) |
@@ -25,8 +25,12 @@ The admin is told it failed, but the invitation exists and can be resent; the li
 Send the mail inside the transaction (roll back on failure), or mark the row `failed` and say so in the response so the admin can resend. Prefer rollback.
 
 ## Acceptance criteria
-- [ ] A delivery failure leaves no pending invitation.
-- [ ] Case C-INV-09 passes without `knownBug`.
+- [x] A delivery failure leaves no pending invitation.
+- [x] Case C-INV-09 passes without `knownBug`.
 
 ## Tests to add
 - Go: service test with a failing mailer. Remove the `knownBug('IDP-038', …)` line.
+
+## Fix 2026-12-23
+- Fixed on `main` with TEN-030 (6f1cebd): `send` refuses an invite when no email delivery is set up, and removes the invitation it stored when the mail then fails to go out (the first of the two options in the recommendation is not needed: the row never stays `pending`).
+- Tests: the invite service tests of that change (failing mailer deletes the invite). C-INV-09 no longer carries `knownBug`.

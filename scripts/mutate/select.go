@@ -115,7 +115,8 @@ func perTestCoverage(pkg string) (*selection, error) {
 	defer func() { _ = os.RemoveAll(dir) }()
 	start := time.Now()
 	bin := filepath.Join(dir, "pkg.test")
-	if out, err := exec.CommandContext(context.Background(), "go", "test", "-c", "-cover", "-o", bin, pkg).CombinedOutput(); err != nil { // #nosec G204 -- developer tool: runs the go toolchain on package paths the developer passed
+	out, err := exec.CommandContext(context.Background(), "go", "test", "-c", "-cover", "-o", bin, pkg).CombinedOutput() // #nosec G204 -- developer tool: runs the go toolchain on package paths the developer passed
+	if err != nil {
 		return nil, fmt.Errorf("building the coverage test binary:\n%s", out)
 	}
 	wd, _ := os.Getwd()
@@ -146,7 +147,8 @@ func perTestCoverage(pkg string) (*selection, error) {
 			failed[i] = true
 			nfail++
 		}
-		if f, e := os.Open(prof); e == nil { // #nosec G304 -- developer tool: reads the profile this function just had the test binary write
+		f, e := os.Open(prof) // #nosec G304 -- developer tool: reads the profile this function just had the test binary write
+		if e == nil {
 			covered[i], _ = parseProfile(f)
 			_ = f.Close()
 		}

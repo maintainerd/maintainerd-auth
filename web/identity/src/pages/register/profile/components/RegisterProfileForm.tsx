@@ -14,9 +14,14 @@ import { genderOptions } from "@/lib/constants"
 import type { CreateProfileRequest } from "@/services/api/auth/types"
 import RegisterProfileSuccess from "./RegisterProfileSuccess"
 
+// internal/user validation_profile: first, last and display name are each at most
+// 100 characters. The form composes the display name from the other two, so it
+// is cut to the same limit rather than refusing a pair each field allows (UIX-250).
+const NAME_MAX = 100
+
 const profileSchema = yup.object({
-  first_name: yup.string().required(lazyT('register.profile.firstNameRequired')).min(1).max(100),
-  last_name: yup.string().required(lazyT('register.profile.lastNameRequired')).min(1).max(100),
+  first_name: yup.string().trim().required(lazyT('register.profile.firstNameRequired')).test('max-100', lazyT('register.profile.firstNameMaxLength'), (v) => !v || Array.from(v).length <= NAME_MAX),
+  last_name: yup.string().trim().required(lazyT('register.profile.lastNameRequired')).test('max-100', lazyT('register.profile.lastNameMaxLength'), (v) => !v || Array.from(v).length <= NAME_MAX),
   gender: yup.string().required(lazyT('register.profile.genderRequired')),
 })
 
@@ -68,7 +73,7 @@ const RegisterProfileForm = () => {
     try {
       const firstName = data.first_name.trim()
       const lastName = data.last_name.trim()
-      const displayName = `${firstName} ${lastName}`
+      const displayName = Array.from(`${firstName} ${lastName}`).slice(0, NAME_MAX).join('').trim()
 
       const profileData = {
         first_name: firstName,
@@ -88,7 +93,7 @@ const RegisterProfileForm = () => {
     } catch (err: unknown) {
       // Field errors go on their fields (UIX-104); the rest above the form.
       const parsed = parseError(err)
-      const fields = { first_name: "first_name", last_name: "last_name", gender: "gender" } as const
+      const fields = { first_name: "first_name", last_name: "last_name", display_name: "last_name", gender: "gender" } as const
       const placed = applyServerErrors(parsed, setFieldError, fields)
       setError(placed ? null : parsed.fieldErrors ? Object.values(parsed.fieldErrors).join(' ') : parsed.message || t('register.profile.failed'))
     }

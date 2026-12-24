@@ -57,7 +57,8 @@ func serveHostedLoginOnAPISite(t *testing.T) {
 		ClientID int64
 		Domain   *string
 	}
-	require.NoError(t, env.DB.Raw(`SELECT client_id, domain FROM clients WHERE is_system AND name = ? LIMIT 1`,
+	require.NoError(t, env.DB.Raw(`SELECT c.client_id, c.domain FROM clients c JOIN tenants t ON t.tenant_id = c.tenant_id
+		WHERE t.is_system AND c.is_system AND c.name = ?`,
 		shared.SystemClientNameAuthIdentity).Scan(&client).Error)
 	require.NotZero(t, client.ClientID)
 	var uris []struct {
@@ -112,7 +113,8 @@ func requestDeletion(t *testing.T, identityClient, username, password string) ti
 func TestAccountDeletion_RequestCancelAndErase(t *testing.T) {
 	_, op := operator(t)
 	var identityClient string
-	require.NoError(t, env.DB.Raw(`SELECT identifier FROM clients WHERE is_system AND name = ? LIMIT 1`,
+	require.NoError(t, env.DB.Raw(`SELECT c.identifier FROM clients c JOIN tenants t ON t.tenant_id = c.tenant_id
+		WHERE t.is_system AND c.is_system AND c.name = ?`,
 		shared.SystemClientNameAuthIdentity).Scan(&identityClient).Error)
 	require.NotEmpty(t, identityClient)
 	serveHostedLoginOnAPISite(t)

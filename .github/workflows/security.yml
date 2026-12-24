@@ -10,6 +10,11 @@ on:
     - cron: "0 2 * * *"
 
 # Minimal default token scope; each job escalates security-events: write itself.
+# A new push to a pull request supersedes its older runs; runs on main always finish.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
   contents: read
 

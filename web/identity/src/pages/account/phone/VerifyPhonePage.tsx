@@ -6,6 +6,7 @@ import { Button, Card, CardContent, CardHeader, CardTitle } from "@maintainerd/m
 import { FormInputField } from "@/components/form"
 import AccountLayout from "@/components/layout/AccountLayout"
 import { useToast } from "@/hooks/useToast"
+import { useMutateOnce } from "@maintainerd/auth-platform/hooks/useSubmitOnce"
 import { useAuth } from "@/hooks/useAuth"
 import { useSendPhoneVerification, useVerifyPhone } from "@/hooks/useAccount"
 
@@ -45,6 +46,10 @@ export default function VerifyPhonePage() {
       void refreshAccount()
     },
   })
+
+  // A second click while a request is in flight is ignored (UIX-306).
+  const send = useMutateOnce(sendMut.mutateAsync)
+  const verify = useMutateOnce(verifyMut.mutateAsync)
 
   const alreadyVerified = account?.phone_verified === true
 
@@ -101,7 +106,7 @@ export default function VerifyPhonePage() {
               {!codeSent ? (
                 <Button
                   className="w-full"
-                  onClick={() => sendMut.mutate(phone)}
+                  onClick={() => void send(phone)}
                   disabled={sendMut.isPending || !phone}
                 >
                   {sendMut.isPending ? t("mfa.phone.sending") : t("mfa.phone.send")}
@@ -121,14 +126,14 @@ export default function VerifyPhonePage() {
                   <div className="flex gap-2">
                     <Button
                       className="flex-1"
-                      onClick={() => verifyMut.mutate({ phone, code })}
+                      onClick={() => void verify({ phone, code })}
                       disabled={verifyMut.isPending || !code}
                     >
                       {verifyMut.isPending ? t("mfa.phone.verifying") : t("common.actions.verify")}
                     </Button>
                     <Button
                       variant="outline"
-                      onClick={() => sendMut.mutate(phone)}
+                      onClick={() => void send(phone)}
                       disabled={sendMut.isPending}
                     >
                       {t("mfa.phone.resend")}

@@ -13,6 +13,7 @@ import {
 import { FormInputField } from "@/components/form"
 import { ListingItemIcon } from "@/components/details/ListingItemCard"
 import { useToast } from "@/hooks/useToast"
+import { useMutateOnce } from "@maintainerd/auth-platform/hooks/useSubmitOnce"
 import { useMfaStatus, useBeginSmsEnrollment, useVerifySmsEnrollment, useDisableSms } from "@/hooks/useMfa"
 import { MFASetupShell, ConfirmRemoveDialog, MfaSetupSkeleton, MFA_HUB_ROUTE } from "./MfaShell"
 
@@ -49,6 +50,11 @@ export default function SMSSetupPage() {
     onError: (e) => showError(e),
   })
 
+  // A second click while a request is in flight is ignored (UIX-306).
+  const send = useMutateOnce(sendMutation.mutateAsync)
+  const verify = useMutateOnce(verifyMutation.mutateAsync)
+  const disable = useMutateOnce(disableMutation.mutateAsync)
+
   if (isLoading) {
     return <MFASetupShell><MfaSetupSkeleton /></MFASetupShell>
   }
@@ -84,7 +90,7 @@ export default function SMSSetupPage() {
         <ConfirmRemoveDialog
           open={showDisable}
           onOpenChange={setShowDisable}
-          onConfirm={() => disableMutation.mutate()}
+          onConfirm={() => void disable()}
           title={t("mfa.sms.remove")}
           description={t("mfa.sms.removeDescription")}
           isLoading={disableMutation.isPending}
@@ -122,7 +128,7 @@ export default function SMSSetupPage() {
             />
             <div className="flex justify-end gap-2">
               <Button variant="outline" onClick={() => navigate(MFA_HUB_ROUTE)}>{t("common.actions.cancel")}</Button>
-              <Button onClick={() => sendMutation.mutate(phone.trim())} disabled={!phone.trim() || sendMutation.isPending}>
+              <Button onClick={() => void send(phone.trim())} disabled={!phone.trim() || sendMutation.isPending}>
                 <Phone className="mr-2 size-4" />
                 {sendMutation.isPending ? t("mfa.sms.sending") : t("mfa.sms.send")}
               </Button>
@@ -152,7 +158,7 @@ export default function SMSSetupPage() {
             />
             <div className="flex justify-between gap-2">
               <Button variant="ghost" onClick={() => { setStep("idle"); setCode("") }}>{t("common.actions.back")}</Button>
-              <Button disabled={code.length !== 6 || verifyMutation.isPending} onClick={() => verifyMutation.mutate({ phone, code })}>
+              <Button disabled={code.length !== 6 || verifyMutation.isPending} onClick={() => void verify({ phone, code })}>
                 {verifyMutation.isPending ? t("mfa.sms.verifying") : t("mfa.sms.verifyAndEnable")}
               </Button>
             </div>

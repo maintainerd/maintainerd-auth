@@ -29,7 +29,9 @@ export function SettingsActionRow({
   hideChevron,
   onAction,
 }: SettingsActionRowProps) {
-  const actionNode = action ?? (
+  // No action and no label: render nothing. The fallback used to be an icon-only
+  // button with no accessible name (UIX-318).
+  const actionNode = action ?? (actionLabel ? (
     <Button
       type="button"
       variant={actionVariant}
@@ -41,7 +43,7 @@ export function SettingsActionRow({
       {actionLabel}
       {!hideChevron && <ChevronRight className="ml-1 size-4" />}
     </Button>
-  )
+  ) : null)
 
   return (
     <ListingItemCard

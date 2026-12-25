@@ -4,6 +4,7 @@ import { SettingsCard } from '@/components/card'
 import { SettingsActionRow } from '@/components/settings'
 import { Button, ListSkeleton } from '@maintainerd/maintainerd-ui'
 import { useToast } from '@/hooks/useToast'
+import { useMutateOnce } from '@maintainerd/auth-platform/hooks/useSubmitOnce'
 import { useConsents, useWithdrawConsent } from '@/hooks/useAccount'
 import type { ConsentType } from '@/services/api/account'
 import { currentConsents } from './currentConsents'
@@ -28,6 +29,8 @@ export function ConsentsCard() {
     onError: (err) => showError(err, t('account.data.consents.withdrawError')),
   })
   const consents = currentConsents(ledger)
+  // A second click while the request is in flight is ignored (UIX-306).
+  const withdrawOnce = useMutateOnce(withdraw.mutateAsync)
 
   return (
     <SettingsCard title={t('account.data.consents.title')} description={t('account.data.consents.description')} icon={FileCheck} contentClassName="space-y-2">
@@ -46,7 +49,7 @@ export function ConsentsCard() {
           action={consent.accepted ? (
             <Button
               variant="outline"
-              onClick={() => withdraw.mutate(consent.consent_type)}
+              onClick={() => void withdrawOnce(consent.consent_type)}
               disabled={withdraw.isPending}
             >
               {t('account.data.consents.withdraw')}

@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { FormPasswordField, applyServerErrors } from '@/components/form'
 import { FormCodeField, FormEmailField } from '@/components/inputs'
 import { useToast } from '@/hooks/useToast'
+import { useMutateOnce } from '@maintainerd/auth-platform/hooks/useSubmitOnce'
 import { useInitiateEmailChange, useVerifyEmailChange } from '@/hooks/useAccount'
 import { isRateLimitError, rateLimitMessage } from '@/services/api/rateLimit'
 import { SecurityFormPage, SECURITY_ROUTE } from './components/SecurityFormPage'
@@ -75,6 +76,10 @@ export default function ChangeEmailPage() {
     },
   })
 
+  // A second submit while a request is in flight is ignored (UIX-306).
+  const initiate = useMutateOnce(mutation.mutateAsync)
+  const verify = useMutateOnce(verifyMutation.mutateAsync)
+
   // Step 2. The backend emails a 6-digit OTP, so this page has to collect it —
   // without this the flow dead-ended: the code arrived with nowhere to enter it.
   if (sent) {
@@ -82,10 +87,11 @@ export default function ChangeEmailPage() {
       <SecurityFormPage
         title={t('account.security.email.code.title')}
         description={t('account.security.email.code.description', { email: pendingEmail })}
-        onSubmit={codeForm.handleSubmit((data) => { setFormError(null); verifyMutation.mutate(data.otp.trim()) })}
+        onSubmit={codeForm.handleSubmit((data) => { setFormError(null); void verify(data.otp.trim()) })}
         submitLabel={t('account.security.email.code.submit')}
         pendingLabel={t('account.security.email.code.pending')}
         pending={verifyMutation.isPending}
+        dirty={codeForm.formState.isDirty}
         alert={formError}
       >
         <FormCodeField
@@ -115,10 +121,11 @@ export default function ChangeEmailPage() {
     <SecurityFormPage
       title={t('account.security.email.title')}
       description={t('account.security.email.description')}
-      onSubmit={form.handleSubmit((data) => { setFormError(null); mutation.mutate({ newEmail: data.new_email.trim(), currentPassword: data.current_password }) })}
+      onSubmit={form.handleSubmit((data) => { setFormError(null); void initiate({ newEmail: data.new_email.trim(), currentPassword: data.current_password }) })}
       submitLabel={t('account.security.email.submit')}
       pendingLabel={t('account.security.email.pending')}
       pending={mutation.isPending}
+      dirty={form.formState.isDirty}
       alert={formError}
     >
       <FormEmailField

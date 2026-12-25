@@ -241,25 +241,48 @@ export const revokeTrustedDevice = (uuid: string): Promise<void> =>
 // User settings
 // ---------------------------------------------------------------------------
 
+/** What the preferences form edits. */
 export interface UserSettings {
   language?: string
   timezone?: string
 }
 
+/**
+ * The API's own names (user.UserSettingRequestDTO / UserSettingResponseDTO). The
+ * server drops a key it does not know and still answers 200, so a mismatch here
+ * is a preference that is reported saved and never stored (UIX-314). `locale` is
+ * set by the server from `preferred_language`, so it is not sent.
+ */
+interface UserSettingsWire {
+  timezone?: string
+  preferred_language?: string
+}
+
+const fromWire = (wire: UserSettingsWire): UserSettings => ({
+  language: wire.preferred_language,
+  timezone: wire.timezone,
+})
+
+const toUserSettingsRequest = (data: UserSettings): UserSettingsWire => ({
+  preferred_language: data.language,
+  timezone: data.timezone,
+})
+
 export const fetchUserSettings = (): Promise<UserSettings> =>
-  get<ApiResponse<UserSettings>>('/user-settings').then(r => (r.data ?? {}) as UserSettings)
+  get<ApiResponse<UserSettingsWire>>('/user-settings').then(r => fromWire((r.data ?? {}) as UserSettingsWire))
 
 export const updateUserSettings = (data: UserSettings): Promise<void> =>
-  post<ApiResponse<void>>('/user-settings', data).then(r => assertSuccess(r, 'components.api.failedTo.updateSettings'))
+  post<ApiResponse<void>>('/user-settings', toUserSettingsRequest(data)).then(r => assertSuccess(r, 'components.api.failedTo.updateSettings'))
 
 // ---------------------------------------------------------------------------
 // Data export
 // ---------------------------------------------------------------------------
 
-export const requestDataExport = (): Promise<{ download_url?: string; message?: string }> =>
-  get<ApiResponse<{ download_url?: string; message?: string }>>('/account/export').then(
-    r => (r.data ?? {}) as { download_url?: string; message?: string },
-  )
+/** The whole export (user.AccountExportDTO): the page saves it as it came and reads none of it. */
+export type AccountDataExport = Record<string, unknown>
+
+export const requestDataExport = (): Promise<AccountDataExport> =>
+  get<ApiResponse<AccountDataExport>>('/account/export').then(r => unwrap(r, 'components.api.failedTo.exportAccountData'))
 
 // ---------------------------------------------------------------------------
 // Account deletion (D1)

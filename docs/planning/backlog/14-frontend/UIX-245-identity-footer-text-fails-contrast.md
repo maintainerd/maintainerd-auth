@@ -17,6 +17,7 @@ The footer line "© 2026 Maintainerd" is drawn in `text-muted-foreground/70` on 
 ## Evidence
 - axe (WCAG 2.1 A/AA) on /login, /register, /forgot-password, /reset-password, /email-verification and the static pages: one `color-contrast` node, `.text-muted-foreground\/70`.
 - The specs of this lane exclude that one node (`expectIdentityAccessible` in `web/e2e/lib/qa/hosted.ts`) with this ticket as the reason, so the rest of each page is still scanned.
+- Also seen by the identity Sessions, MFA, Account, Consent and Deletion lane and the protocol lane: 2.96:1 on `LoginLayout.tsx` (`text-muted-foreground/70 text-xs`) in cases P-OAU-31, I-CON-11, I-CON-23, I-CON-24 and I-DEL-19.
 
 ## Impact / failure scenario
 Low-vision users cannot read the footer; every identity page fails an automated accessibility gate until the node is excluded.

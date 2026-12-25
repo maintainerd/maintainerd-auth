@@ -42,7 +42,14 @@ export default function OAuthDevicePage() {
     try {
       setRequest(await lookupOAuthDevice(code))
     } catch (err) {
-      setError(errorMessage(err, i18n.t('oauth.device.invalidCode')))
+      // The status is the signal, not the server's text: a 400 or 404 here is an
+      // unknown, expired or malformed code, and the server's phrase for it is a
+      // protocol one ("invalid or expired user_code") that is not translated.
+      // Throttles and outages keep their own message (UIX-319).
+      const status = (err as { status?: number } | null)?.status
+      setError(status === 400 || status === 404
+        ? i18n.t('oauth.device.invalidCode')
+        : errorMessage(err, i18n.t('oauth.device.invalidCode')))
     } finally {
       setLooking(false)
     }

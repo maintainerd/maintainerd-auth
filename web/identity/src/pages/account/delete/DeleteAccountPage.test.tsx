@@ -116,4 +116,36 @@ describe('DeleteAccountPage', () => {
       { replace: true },
     )
   })
+
+  // UIX-309: dropping the local session while this page is still mounted lets the
+  // route guard send the person to /login over the confirmation.
+  it('lands on the confirmation before it drops the local session', async () => {
+    const user = userEvent.setup()
+    deleteAccountMock.mockResolvedValueOnce({ scheduled_for: '2026-12-19T10:00:00Z', erased: false })
+    render()
+    await submitTwice(user, 'Password123!')
+    await vi.waitFor(() => expect(logoutMock).toHaveBeenCalled())
+    expect(navigateMock.mock.invocationCallOrder[0]).toBeLessThan(logoutMock.mock.invocationCallOrder[0])
+  })
+
+  it('still lands on the confirmation when /logout refuses because the session is already revoked', async () => {
+    const user = userEvent.setup()
+    logoutMock.mockRejectedValueOnce(new ApiError({ message: 'unauthorized', status: 401 }))
+    deleteAccountMock.mockResolvedValueOnce({ scheduled_for: '2026-12-19T10:00:00Z', erased: true })
+    render()
+    await submitTwice(user, 'Password123!')
+    await vi.waitFor(() => expect(logoutMock).toHaveBeenCalled())
+    expect(navigateMock).toHaveBeenCalledWith('/account/deletion/scheduled?on=2026-12-19T10%3A00%3A00Z&erased=1', { replace: true })
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('a double click on the confirmation sends one request (UIX-306)', async () => {
+    const user = userEvent.setup()
+    deleteAccountMock.mockReturnValue(new Promise(() => {}))
+    render()
+    await user.type(screen.getByLabelText(/Current password/), 'Password123!')
+    await user.click(screen.getByRole('button', { name: 'Delete my account' }))
+    await user.dblClick(await screen.findByRole('button', { name: 'Yes, delete my account' }))
+    expect(deleteAccountMock).toHaveBeenCalledTimes(1)
+  })
 })

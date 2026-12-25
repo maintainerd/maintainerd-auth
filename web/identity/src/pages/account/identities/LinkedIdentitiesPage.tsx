@@ -15,6 +15,7 @@ import { SettingsCard } from "@/components/card"
 import { ListingItemCard } from "@/components/details"
 import AccountLayout from "@/components/layout/AccountLayout"
 import { useToast } from "@/hooks/useToast"
+import { useMutateOnce } from "@maintainerd/auth-platform/hooks/useSubmitOnce"
 import { resolvePublicAuthContext } from "@/utils/clientContext"
 import {
   useCompleteIdentityLink,
@@ -77,6 +78,10 @@ export default function LinkedIdentitiesPage() {
     onSuccess: () => showSuccess(t("mfa.identities.disconnected")),
     onError: (err) => showError(err, t("mfa.identities.disconnectFailed")),
   })
+
+  // A second click while a request is in flight is ignored (UIX-306).
+  const unlink = useMutateOnce(unlinkMut.mutateAsync)
+  const startLink = useMutateOnce(startMut.mutateAsync)
 
   // Returning from the provider. Strip code/state from the URL immediately so a
   // reload or a shared link cannot replay them, and guard against React strict
@@ -154,7 +159,7 @@ export default function LinkedIdentitiesPage() {
                     className="size-10 text-destructive hover:text-destructive sm:size-8"
                     aria-label={t("mfa.identities.disconnect", { name })}
                     disabled={unlinkMut.isPending}
-                    onClick={() => unlinkMut.mutate(identity.identity_id)}
+                    onClick={() => void unlink(identity.identity_id)}
                   >
                     <Trash2 className="size-4" />
                   </Button>
@@ -197,7 +202,7 @@ export default function LinkedIdentitiesPage() {
                   disabled={startMut.isPending}
                   onClick={() => {
                     setAddOpen(false)
-                    startMut.mutate(connection.identifier)
+                    void startLink(connection.identifier)
                   }}
                 >
                   <Link2 className="size-4 shrink-0" />

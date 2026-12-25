@@ -157,6 +157,28 @@ describe('ProfileFormPage', () => {
     expect(payload.last_name).toBeUndefined()
     expect(payload.profile_url).toBeUndefined()
   })
+
+  // UIX-311: the server counts characters (RuneLength 1-100), the form counted
+  // UTF-16 units, so 100 emoji were refused.
+  it('accepts 100 emoji in the first name and refuses 101', async () => {
+    const user = userEvent.setup()
+    fetchProfilesMock.mockResolvedValue([])
+    renderWithProviders(<ProfileFormPage />, { route: '/account/profile/new', path: '/account/profile/new' })
+    const first = screen.getByLabelText(/First name/)
+
+    await user.click(first)
+    await user.paste('\u{1F600}'.repeat(101))
+    await user.click(screen.getByRole('button', { name: 'Create profile' }))
+    expect(await screen.findByText('First name must be at most 100 characters.')).toBeInTheDocument()
+    expect(createProfileMock).not.toHaveBeenCalled()
+
+    await user.clear(first)
+    await user.paste('\u{1F600}'.repeat(100))
+    await user.click(screen.getByRole('button', { name: 'Create profile' }))
+    await waitFor(() => expect(createProfileMock).toHaveBeenCalledTimes(1))
+    expect(createProfileMock.mock.calls[0][0].first_name).toBe('\u{1F600}'.repeat(100))
+  })
+
   // UIX-310: native validation ran before the schema and showed the browser's
   // bubble; the form's own message must be the only voice.
   it('shows the form\'s own message for text that is not a URL, on the field, with aria-invalid', async () => {

@@ -283,7 +283,6 @@ test.describe('profiles', () => {
   })
 
   test('I-ACC-21 the server counts characters, so 100 emoji are accepted and 101 are refused', async ({ page }) => {
-    knownBug('UIX-311', 'profile name limits are counted in UTF-16 units by the form and in characters by the server: 100 emoji are refused')
     const form = new ProfileForm(page)
     await form.openNew()
     // 100 emoji are 100 characters (200 UTF-16 units): the server takes them, so the form must too.

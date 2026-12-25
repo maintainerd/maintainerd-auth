@@ -37,6 +37,13 @@ type RoleHolder interface {
 	HoldsRole(ctx context.Context, userID, roleID int64) (bool, error)
 }
 
+// UserEmailReader answers whether a tenant already has a user with an email
+// (user.UserRepository, through an adapter in app). The comparison is
+// case-insensitive.
+type UserEmailReader interface {
+	EmailTaken(ctx context.Context, tenantID int64, email string) (bool, error)
+}
+
 // TenantSlugReader names the invite's tenant for its link (tenant.TenantService).
 type TenantSlugReader interface {
 	TenantSlug(ctx context.Context, tenantID int64) (name string, isSystem bool, err error)

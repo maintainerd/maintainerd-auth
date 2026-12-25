@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -86,7 +87,7 @@ func (h *BrandingHandler) Create(w http.ResponseWriter, r *http.Request) {
 	metadata := mergeBrandingPreferences(req.Metadata, req)
 	result, err := h.brandingService.Create(
 		r.Context(), tenant.TenantID,
-		req.Name, req.CompanyName, req.LogoURL, req.FaviconURL,
+		strings.TrimSpace(req.Name), req.CompanyName, req.LogoURL, req.FaviconURL,
 		metadata,
 		req.SupportURL, req.PrivacyPolicyURL, req.TermsOfServiceURL,
 	)
@@ -220,7 +221,7 @@ func (h *BrandingHandler) Update(w http.ResponseWriter, r *http.Request) {
 	metadata := mergeBrandingPreferences(req.Metadata, req)
 	result, err := h.brandingService.UpdateByUUID(
 		r.Context(), brandingUUID, tenant.TenantID,
-		req.Name, req.CompanyName, req.LogoURL, req.FaviconURL,
+		strings.TrimSpace(req.Name), req.CompanyName, req.LogoURL, req.FaviconURL,
 		metadata,
 		req.SupportURL, req.PrivacyPolicyURL, req.TermsOfServiceURL,
 	)

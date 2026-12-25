@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"strings"
 	"testing"
 	"time"
 
@@ -37,8 +38,18 @@ func plantRaw(t *testing.T, username, tokenType, raw string, expires time.Time) 
 	t.Helper()
 	require.NoError(t, env.DB.Exec(`INSERT INTO user_tokens (user_token_uuid, user_id, token_type, token, expires_at)
 		SELECT ?, user_id, ?, ?, ? FROM users WHERE username = ?`,
-		uuid.New(), tokenType, crypto.HashAuthorizationCode(raw), expires, username).Error)
+		uuid.New(), tokenType, storedToken(username, tokenType, raw), expires, username).Error)
 	return raw
+}
+
+// storedToken is what the server keeps for a raw credential: its SHA-256, and for
+// an email verification code the digest of the address and the code, so two people
+// who draw the same six digits do not collide on the unique token column.
+func storedToken(username, tokenType, raw string) string {
+	if tokenType == shared.TokenTypeEmailVerification {
+		return crypto.HashAuthorizationCode(strings.ToLower(username+"@e2e.test") + "\n" + raw)
+	}
+	return crypto.HashAuthorizationCode(raw)
 }
 
 // signedQuery returns the signed link parameters the email would carry.

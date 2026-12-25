@@ -52,6 +52,10 @@ describe('identityProviderSchema — backend parity', () => {
     it('rejects more than 100 characters', async () => {
       expect(await isValid(validExternal({ displayName: 'x'.repeat(101) }))).toBe(false)
     })
+    it('rejects a display name of blanks, and counts length after trimming (IDP-043)', async () => {
+      expect(await isValid(validExternal({ displayName: '     ' }))).toBe(false)
+      expect(await isValid(validExternal({ displayName: ' a ' }))).toBe(false)
+    })
     it('accepts a short brand name like "Okta"', async () => {
       expect(await isValid(validExternal({ displayName: 'Okta' }))).toBe(true)
     })

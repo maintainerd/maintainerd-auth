@@ -50,6 +50,9 @@ func testAudit(t *testing.T) (*auditlog.Recorder, *captureAuditLogger) {
 
 // newTestInviteService builds the service through its constructor.
 func newTestInviteService(t *testing.T, d InviteServiceDeps) *inviteService {
+	if d.Users == nil {
+		d.Users = fakeUsers{}
+	}
 	t.Helper()
 	if d.Audit == nil {
 		d.Audit, _ = testAudit(t)

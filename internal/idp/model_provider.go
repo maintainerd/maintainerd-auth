@@ -26,9 +26,12 @@ type IdentityProvider struct {
 	ProviderClientID              *string `gorm:"column:provider_client_id"`
 	ProviderClientSecretEncrypted *string `gorm:"column:provider_client_secret_encrypted"`
 	AllowJITProvisioning          bool    `gorm:"column:allow_jit_provisioning;default:false"`
-	AllowRegistration             bool    `gorm:"column:allow_registration;default:true"`
-	AllowTokenFederation          bool    `gorm:"column:allow_token_federation;default:false"`
-	AllowTokenExchange            bool    `gorm:"column:allow_token_exchange;default:false"`
+	// No `default:true` tag: GORM omits a zero bool from the INSERT when a default
+	// is declared, so an explicit false was stored as the column default, true
+	// (IDP-042). The service always sets the value; the column keeps its default.
+	AllowRegistration    bool `gorm:"column:allow_registration"`
+	AllowTokenFederation bool `gorm:"column:allow_token_federation;default:false"`
+	AllowTokenExchange   bool `gorm:"column:allow_token_exchange;default:false"`
 
 	Config               datatypes.JSON `gorm:"column:config;type:jsonb;not null;default:'{}'"`
 	CertificateExpiresAt *time.Time     `gorm:"column:certificate_expires_at"`

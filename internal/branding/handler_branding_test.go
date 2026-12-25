@@ -120,7 +120,7 @@ func TestBrandingHandler_Update_ServiceError(t *testing.T) {
 		},
 	}
 	h := NewBrandingHandler(svc)
-	body := map[string]any{"company_name": "Acme"}
+	body := map[string]any{"name": "Acme Theme", "company_name": "Acme"}
 	r := withChiParam(withTenant(jsonReq(t, http.MethodPut, "/branding", body)), "branding_uuid", uuid.New().String())
 	w := httptest.NewRecorder()
 	h.Update(w, r)
@@ -143,7 +143,7 @@ func TestBrandingHandler_Update_Success(t *testing.T) {
 		},
 	}
 	h := NewBrandingHandler(svc)
-	body := map[string]any{"company_name": "Acme", "layout": "split", "logo_label": "Acme Console", "show_logo_label": false, "identity_logo_label": "Acme Public", "identity_show_logo_label": true, "logo_detail": "Console detail"}
+	body := map[string]any{"name": "Acme Theme", "company_name": "Acme", "layout": "split", "logo_label": "Acme Console", "show_logo_label": false, "identity_logo_label": "Acme Public", "identity_show_logo_label": true, "logo_detail": "Console detail"}
 	r := withChiParam(withTenant(jsonReq(t, http.MethodPut, "/branding", body)), "branding_uuid", uuid.New().String())
 	w := httptest.NewRecorder()
 	h.Update(w, r)

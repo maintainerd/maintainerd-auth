@@ -710,7 +710,7 @@ func (s *registerService) RegisterInvitePublic(
 	span.SetAttributes(attribute.String("client.id", clientID))
 
 	var createdUser *User
-	var Client *Client
+	var Client, sessionClient *Client
 	var userIdentitySub string
 
 	// All database operations in transaction
@@ -755,6 +755,12 @@ func (s *registerService) RegisterInvitePublic(
 		if txErr != nil {
 			return txErr
 		}
+		// The link of a flow invite names the flow's client (its callback and
+		// branding), usually a third-party app. The session this registration
+		// opens belongs to the hosted login: a token minted for the app cannot
+		// read the account, so the invitee would be bounced to the sign-in page
+		// with an account and no session (C-INV-60).
+		sessionClient = s.hostedSessionClient(txCtx, Client)
 
 		if username == "" {
 			// The invited email is the account's email; the form asks for no
@@ -914,7 +920,7 @@ func (s *registerService) RegisterInvitePublic(
 
 	span.SetStatus(codes.Ok, "")
 	// Return token response
-	return s.generateTokenResponse(ctx, userIdentitySub, createdUser, Client)
+	return s.generateTokenResponse(ctx, userIdentitySub, createdUser, sessionClient)
 }
 
 func (s *registerService) generateTokenResponse(ctx context.Context, sub string, user *User, client *Client) (*RegisterResponseDTO, error) {

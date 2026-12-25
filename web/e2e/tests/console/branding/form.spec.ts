@@ -1,0 +1,427 @@
+import { expectAccessible } from '../../../lib/qa/a11y'
+import { expect, knownBug, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
+import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
+import { expectExactlyOneWrite, expectNoWrite, rapidClick } from '../../../lib/qa/writes'
+import { brandingByName, BrandingForm, CREATE, getBranding, HEADER_KBD, PNG_1X1, seedBranding, SERVER_ERROR, SERVER_ERROR_TEXT, slug, update } from './branding'
+
+// Console › Branding › the template form (docs/qa/README.md, console/branding C-BRD-01…).
+
+test.describe.configure({ timeout: 120_000 })
+
+test.describe('create branding template', () => {
+  test.beforeEach(async ({ page, admin }) => {
+    await signInToConsole(page, admin)
+  })
+
+  test('C-BRD-01 happy path: every text field, saved as entered; the template starts inactive', async ({ page, operator }) => {
+    const form = new BrandingForm(page)
+    await form.openCreate()
+    const name = slug('qa-full', 40)
+    await form.name.fill(name)
+    await form.company.fill('QA Company')
+    await form.logoUrl.fill('https://example.com/logo.svg')
+    await form.consoleLabel.fill('QA Console')
+    await form.consoleDetail.fill('QA detail')
+    await form.favicon.fill('https://example.com/favicon.ico')
+    await form.support.fill('https://example.com/support')
+    await form.privacy.fill('https://example.com/privacy')
+    await form.terms.fill('https://example.com/terms')
+    await form.create.click()
+    await expect(toast(page, 'Branding created successfully')).toBeVisible()
+    const saved = await brandingByName(operator, name)
+    expect(saved).toMatchObject({
+      name,
+      company_name: 'QA Company',
+      logo_url: 'https://example.com/logo.svg',
+      logo_label: 'QA Console',
+      logo_detail: 'QA detail',
+      favicon_url: 'https://example.com/favicon.ico',
+      support_url: 'https://example.com/support',
+      privacy_policy_url: 'https://example.com/privacy',
+      terms_of_service_url: 'https://example.com/terms',
+      is_system: false,
+      is_active: false,
+      layout: 'centered',
+    })
+    await expect(page).not.toHaveURL(/\/create$/)
+  })
+
+  test('C-BRD-02 happy path with defaults: only a name; the console label defaults, nothing else is invented', async ({ page, operator }) => {
+    const form = new BrandingForm(page)
+    await form.openCreate()
+    const name = slug('qa-min', 40)
+    await form.name.fill(name)
+    await form.create.click()
+    await expect(toast(page, 'Branding created successfully')).toBeVisible()
+    const saved = (await brandingByName(operator, name))!
+    expect(saved).toMatchObject({ company_name: '', logo_url: '', favicon_url: '', is_active: false })
+    expect(saved.show_logo_label).toBe(true)
+  })
+
+  test('C-BRD-03 required: an empty name shows its error and the summary, sends nothing', async ({ page }) => {
+    const form = new BrandingForm(page)
+    await form.openCreate()
+    await expectNoWrite(page, CREATE, () => form.create.click(), () => expect(form.summary).toBeVisible())
+    await expect(form.errorOf(form.name)).toHaveText('Name is required')
+    await expect(form.summary).toContainText(/1 field needs attention/)
+    await expect(form.name).toHaveAttribute('aria-invalid', 'true')
+    await form.name.fill('   ')
+    await expectNoWrite(page, CREATE, () => form.create.click(), () => expect(form.errorOf(form.name)).toBeVisible())
+  })
+
+  test('C-BRD-04 invalid formats: every URL field refuses a non-http(s) address on the field, no request', async ({ page }) => {
+    const form = new BrandingForm(page)
+    await form.openCreate()
+    await form.name.fill(slug('qa-urls', 40))
+    for (const field of [form.logoUrl, form.favicon, form.support, form.privacy, form.terms]) {
+      for (const bad of ['ftp://example.com/x', 'javascript:alert(1)', 'example.com/logo.png']) {
+        await field.fill(bad)
+        await field.blur()
+        await expect(form.errorOf(field), `${bad}`).toBeVisible()
+      }
+      await expectNoWrite(page, CREATE, () => form.create.click(), () => expect(form.summary).toBeVisible())
+      await field.fill('https://example.com/ok')
+      await field.blur()
+      await expect(form.errorOf(field)).toHaveCount(0)
+    }
+  })
+
+  test('C-BRD-05 the logo file: only PNG, JPEG or WebP up to 256 KB; the upload is saved and served', async ({ page, operator }) => {
+    const form = new BrandingForm(page)
+    await form.openCreate()
+    await page.getByRole('button', { name: 'Upload', exact: true }).click()
+    const file = page.getByLabel('Logo file')
+    await file.setInputFiles({ name: 'logo.txt', mimeType: 'text/plain', buffer: Buffer.from('not an image') })
+    await expect(page.getByText('Only PNG, JPEG, or WebP images are allowed.')).toBeVisible()
+    await file.setInputFiles({ name: 'big.png', mimeType: 'image/png', buffer: Buffer.alloc(262_145, 1) })
+    await expect(page.getByText('File must be 256 KB or smaller.')).toBeVisible()
+    await file.setInputFiles({ name: 'logo.png', mimeType: 'image/png', buffer: PNG_1X1 })
+    await expect(page.getByText(/Only PNG|256 KB or smaller/)).toHaveCount(0)
+    const name = slug('qa-logo', 40)
+    await form.name.fill(name)
+    await form.create.click()
+    await expect(toast(page, 'Branding created successfully')).toBeVisible()
+    const saved = (await brandingByName(operator, name))!
+    expect(saved.logo_url, 'the uploaded logo is served from a URL').toBeTruthy()
+    await expectNoRawTranslationKeys(page, 'branding form after an upload')
+  })
+
+  test('C-BRD-06 boundaries: name 1/2/100/101 characters; company, labels and detail 255/256; URLs 2048/2049', async ({ page }) => {
+    const form = new BrandingForm(page)
+    await form.openCreate()
+    const names: [string, boolean][] = [['a', false], ['ab', true], ['a'.repeat(100), true], ['a'.repeat(101), false]]
+    for (const [value, ok] of names) {
+      await form.name.fill(value)
+      await form.name.blur()
+      await expect(form.errorOf(form.name), `name of ${value.length}`).toHaveCount(ok ? 0 : 1)
+    }
+    for (const field of [form.company, form.consoleLabel, form.consoleDetail]) {
+      await field.fill('c'.repeat(255))
+      await field.blur()
+      await expect(form.errorOf(field)).toHaveCount(0)
+      await field.fill('c'.repeat(256))
+      await field.blur()
+      await expect(form.errorOf(field)).toBeVisible()
+      await field.fill('')
+    }
+    const url = (n: number) => `https://example.com/${'p'.repeat(n - 'https://example.com/'.length)}`
+    for (const field of [form.logoUrl, form.favicon, form.support, form.privacy, form.terms]) {
+      await field.fill(url(2048))
+      await field.blur()
+      await expect(form.errorOf(field)).toHaveCount(0)
+      await field.fill(url(2049))
+      await field.blur()
+      await expect(form.errorOf(field)).toBeVisible()
+      await field.fill('')
+    }
+  })
+
+  test('C-BRD-07 boundaries saved by the server: a 2 and a 100 character name, 255 character company, a 2048 character URL', async ({ page, operator }) => {
+    const form = new BrandingForm(page)
+    const long = slug('qa-', 12).padEnd(100, 'x')
+    await form.openCreate()
+    await form.name.fill(long)
+    await form.company.fill('c'.repeat(255))
+    await form.logoUrl.fill(`https://example.com/${'p'.repeat(2048 - 'https://example.com/'.length)}`)
+    await form.create.click()
+    await expect(toast(page, 'Branding created successfully')).toBeVisible()
+    const saved = (await brandingByName(operator, long))!
+    expect(saved.company_name).toHaveLength(255)
+    expect(saved.logo_url).toHaveLength(2048)
+    const short = await operator.raw('POST', '/api/v1/branding', { name: 'ab' })
+    expect(short.status()).toBe(200)
+  })
+
+  test('C-BRD-08 255 multi-byte characters in the company name are accepted, as the form accepts them', async ({ page, operator }) => {
+    const form = new BrandingForm(page)
+    await form.openCreate()
+    const name = slug('qa-utf', 40)
+    await form.name.fill(name)
+    await form.company.fill('д'.repeat(255))
+    await expect(form.errorOf(form.company)).toHaveCount(0)
+    await form.create.click()
+    await expect(toast(page, 'Branding created successfully')).toBeVisible()
+    expect([...(await brandingByName(operator, name))!.company_name]).toHaveLength(255)
+  })
+
+  test('C-BRD-09 the server enforces the same limits (crafted requests): lengths, URL schemes, layout', async ({ operator }) => {
+    const long = (n: number) => 'x'.repeat(n)
+    const bad: Record<string, unknown>[] = [
+      { name: long(101) },
+      { name: 'ok', company_name: long(256) },
+      { name: 'ok', logo_label: long(256) },
+      { name: 'ok', logo_detail: long(256) },
+      { name: 'ok', identity_logo_label: long(256) },
+      { name: 'ok', logo_url: `https://example.com/${long(2040)}` },
+      { name: 'ok', logo_url: 'javascript:alert(1)' },
+      { name: 'ok', logo_url: 'ftp://example.com/x' },
+      { name: 'ok', logo_url: 'example.com/x' },
+      { name: 'ok', favicon_url: 'javascript:alert(1)' },
+      { name: 'ok', support_url: 'data:text/html,x' },
+      { name: 'ok', privacy_policy_url: 'ftp://x.example.com' },
+      { name: 'ok', terms_of_service_url: 'not a url' },
+      { name: 'ok', layout: 'sideways' },
+    ]
+    for (const body of bad) {
+      expect((await operator.raw('POST', '/api/v1/branding', body)).status(), JSON.stringify(body).slice(0, 90)).toBe(400)
+    }
+  })
+
+  test('C-BRD-10 the server requires a name, as the form does', async ({ operator }) => {
+    for (const body of [{}, { name: '' }, { name: '   ' }, { company_name: 'No name' }]) {
+      const res = await operator.raw('POST', '/api/v1/branding', body)
+      expect(res.status(), JSON.stringify(body)).toBe(400)
+    }
+  })
+
+  test('C-BRD-11 duplicate name: a second template with the same name is refused on the field, case included', async ({ page, operator }) => {
+    const existing = await seedBranding(operator)
+    const form = new BrandingForm(page)
+    await form.openCreate()
+    await form.name.fill(existing.name)
+    const res = await expectExactlyOneWrite(page, CREATE, () => form.create.click(), () => expect(page.getByRole('alert').or(toast(page, /.+/)).first()).toBeVisible())
+    expect(res.status()).toBe(409)
+    await expect(form.errorOf(form.name)).toBeVisible()
+    const same = (await operator.api<{ name: string }[]>('GET', '/api/v1/branding')).filter((b) => b.name.toLowerCase() === existing.name.toLowerCase())
+    expect(same).toHaveLength(1)
+  })
+
+  test('C-BRD-12 double submit: one POST, one template', async ({ page, operator }) => {
+    const form = new BrandingForm(page)
+    await form.openCreate()
+    const name = slug('qa-dbl', 40)
+    await form.name.fill(name)
+    await expectExactlyOneWrite(page, CREATE, () => rapidClick(form.create), () => expect(toast(page, 'Branding created successfully')).toBeVisible())
+    expect((await operator.api<{ name: string }[]>('GET', '/api/v1/branding')).filter((b) => b.name === name)).toHaveLength(1)
+  })
+
+  test('C-BRD-13 server error: the message is shown, the form keeps its values, the button is usable again', async ({ page }) => {
+    await page.route('**/api/v1/branding', (route) => (route.request().method() === 'POST' ? route.fulfill(SERVER_ERROR) : route.fallback()))
+    const form = new BrandingForm(page)
+    await form.openCreate()
+    const name = slug('qa-500', 40)
+    await form.name.fill(name)
+    await form.company.fill('kept')
+    await form.create.click()
+    await expect(toast(page, SERVER_ERROR_TEXT)).toBeVisible()
+    await expect(toast(page, /created successfully/)).toHaveCount(0)
+    await expect(page).toHaveURL(/\/branding\/templates\/create$/)
+    await expect(form.name).toHaveValue(name)
+    await expect(form.company).toHaveValue('kept')
+    await expect(form.create).toBeEnabled()
+    await expectNoRawTranslationKeys(page, 'branding form after a 500')
+  })
+
+  test('C-BRD-14 refresh mid-form: the browser asks first, nothing is created', async ({ page, operator }) => {
+    const form = new BrandingForm(page)
+    await form.openCreate()
+    const name = slug('qa-reload', 40)
+    await form.name.fill(name)
+    const prompted = page.waitForEvent('dialog').then(async (dialog) => {
+      expect(dialog.type()).toBe('beforeunload')
+      await dialog.accept()
+    })
+    await page.reload()
+    await prompted
+    await expect(form.name).toHaveValue('')
+    expect(await brandingByName(operator, name)).toBeUndefined()
+  })
+
+  test('C-BRD-15 back mid-form: "Discard changes?" keeps or drops the edit; back after create sends no second POST', async ({ page, operator }) => {
+    const form = new BrandingForm(page)
+    await form.openCreate()
+    const name = slug('qa-back', 40)
+    await form.name.fill(name)
+    await form.cancel.click()
+    const dialog = page.getByRole('dialog', { name: 'Discard changes?' })
+    await dialog.getByRole('button', { name: 'Keep editing' }).click()
+    await expect(form.name).toHaveValue(name)
+    await page.getByRole('button', { name: 'Back to Themes' }).click()
+    await dialog.getByRole('button', { name: 'Discard changes' }).click()
+    await expect(page).toHaveURL(/\/branding(\?|$)/)
+
+    await form.openCreate()
+    await form.name.fill(name)
+    await form.create.click()
+    await expect(toast(page, 'Branding created successfully')).toBeVisible()
+    await expectNoWrite(page, CREATE, () => page.goBack(), () => expect(page).toHaveURL(/\/branding\/templates\/create$/))
+    expect((await operator.api<{ name: string }[]>('GET', '/api/v1/branding')).filter((b) => b.name === name)).toHaveLength(1)
+  })
+
+  test('C-BRD-16 keyboard only: type the name, Tab to Company name, submit with Enter on Create Template', async ({ page, operator }) => {
+    const form = new BrandingForm(page)
+    await form.openCreate()
+    const name = slug('qa-kbd', 40)
+    await form.name.focus()
+    await page.keyboard.type(name)
+    await page.keyboard.press('Tab')
+    await expect(form.company).toBeFocused()
+    await page.keyboard.type('Typed by keyboard')
+    await form.create.focus()
+    await page.keyboard.press('Enter')
+    await expect(toast(page, 'Branding created successfully')).toBeVisible()
+    expect((await brandingByName(operator, name))?.company_name).toBe('Typed by keyboard')
+  })
+
+  test('C-BRD-17 axe scan and raw-key check: the empty form, with the error shown, the logo upload mode and a theme section', async ({ page }) => {
+    const form = new BrandingForm(page)
+    await form.openCreate()
+    await expectAccessible(page, '/branding/templates/create', HEADER_KBD)
+    await expectNoRawTranslationKeys(page, '/branding/templates/create')
+    await form.create.click()
+    await expect(form.summary).toBeVisible()
+    await expectAccessible(page, '/branding/templates/create with errors', HEADER_KBD)
+    await expectNoRawTranslationKeys(page, '/branding/templates/create with errors')
+    await page.getByRole('button', { name: 'Upload', exact: true }).click()
+    await expectAccessible(page, 'create form, upload mode', HEADER_KBD)
+    await page.getByRole('button', { name: /^App foundation/ }).click()
+    await expectAccessible(page, 'create form, theme section open', HEADER_KBD)
+    await expectNoRawTranslationKeys(page, 'create form, theme section open')
+  })
+})
+
+test.describe('edit branding template', () => {
+  test.beforeEach(async ({ page, admin }) => {
+    await signInToConsole(page, admin)
+  })
+
+  test('C-BRD-20 happy path: change the name, company and links; the template stays inactive', async ({ page, operator }) => {
+    const brand = await seedBranding(operator)
+    const form = new BrandingForm(page)
+    await form.openEdit(brand.id)
+    await expect(form.name).toHaveValue(brand.name)
+    const next = slug('qa-renamed', 40)
+    await form.name.fill(next)
+    await form.company.fill('Edited Co')
+    await form.support.fill('https://example.com/help')
+    await form.update.click()
+    await expect(toast(page, 'Branding updated successfully')).toBeVisible()
+    expect(await getBranding(operator, brand.id)).toMatchObject({ name: next, company_name: 'Edited Co', support_url: 'https://example.com/help', is_active: false })
+  })
+
+  test('C-BRD-21 clearing a field saves it empty; a link can be removed', async ({ page, operator }) => {
+    const brand = await seedBranding(operator, { support_url: 'https://example.com/help', company_name: 'To clear' })
+    const form = new BrandingForm(page)
+    await form.openEdit(brand.id)
+    await expect(form.support).toHaveValue('https://example.com/help')
+    await form.support.fill('')
+    await form.company.fill('')
+    await form.update.click()
+    await expect(toast(page, 'Branding updated successfully')).toBeVisible()
+    expect(await getBranding(operator, brand.id)).toMatchObject({ support_url: '', company_name: '' })
+  })
+
+  test('C-BRD-22 required and boundary rules on edit: empty name, 101 characters, a bad URL; no PUT', async ({ page, operator }) => {
+    const brand = await seedBranding(operator)
+    const form = new BrandingForm(page)
+    await form.openEdit(brand.id)
+    await form.name.fill('')
+    await form.privacy.fill('ftp://example.com')
+    await expectNoWrite(page, update(brand.id), () => form.update.click(), () => expect(form.summary).toBeVisible())
+    await expect(form.errorOf(form.name)).toBeVisible()
+    await expect(form.errorOf(form.privacy)).toBeVisible()
+    await form.name.fill('a'.repeat(101))
+    await expect(form.errorOf(form.name)).toBeVisible()
+    expect((await getBranding(operator, brand.id)).name).toBe(brand.name)
+  })
+
+  test('C-BRD-23 renaming onto another template\'s name is refused on the field, the template unchanged', async ({ page, operator }) => {
+    const [brand, other] = [await seedBranding(operator), await seedBranding(operator)]
+    const form = new BrandingForm(page)
+    await form.openEdit(brand.id)
+    await form.name.fill(other.name)
+    const res = await expectExactlyOneWrite(page, update(brand.id), () => form.update.click(), () => expect(page.getByRole('alert').or(toast(page, /.+/)).first()).toBeVisible())
+    expect(res.status()).toBe(409)
+    await expect(form.errorOf(form.name)).toBeVisible()
+    expect((await getBranding(operator, brand.id)).name).toBe(brand.name)
+  })
+
+  test('C-BRD-24 saving a template under its own name is fine; a double click sends one PUT', async ({ page, operator }) => {
+    const brand = await seedBranding(operator)
+    const form = new BrandingForm(page)
+    await form.openEdit(brand.id)
+    await form.company.fill('same name')
+    await expectExactlyOneWrite(page, update(brand.id), () => rapidClick(form.update), () => expect(toast(page, 'Branding updated successfully')).toBeVisible())
+  })
+
+  test('C-BRD-25 server error on update: shown, the edit stays in the form', async ({ page, operator }) => {
+    const brand = await seedBranding(operator)
+    await page.route(`**/api/v1/branding/${brand.id}`, (route) => (route.request().method() === 'PUT' ? route.fulfill(SERVER_ERROR) : route.fallback()))
+    const form = new BrandingForm(page)
+    await form.openEdit(brand.id)
+    await form.company.fill('not saved')
+    await form.update.click()
+    await expect(toast(page, SERVER_ERROR_TEXT)).toBeVisible()
+    await expect(toast(page, /updated successfully/)).toHaveCount(0)
+    await expect(form.company).toHaveValue('not saved')
+    await expect(form.update).toBeEnabled()
+  })
+
+  test('C-BRD-26 an unknown template id shows "Branding not found", no crash, no raw keys', async ({ page }) => {
+    for (const id of ['11111111-2222-4333-8444-555555555555', 'not-a-uuid']) {
+      await page.goto(`/branding/templates/${id}/edit`)
+      await expect(page.getByText('Branding not found').first()).toBeVisible()
+      await expect(new BrandingForm(page).update).toHaveCount(0)
+      await expectNoRawTranslationKeys(page, `/branding/templates/${id}/edit`)
+      await page.goto(`/branding/templates/${id}`)
+      await expect(page.getByText('Branding not found').first()).toBeVisible()
+    }
+  })
+
+  test('C-BRD-27 back with an unsaved edit asks first; saving, then reloading shows the saved value', async ({ page, operator }) => {
+    const brand = await seedBranding(operator)
+    const form = new BrandingForm(page)
+    await form.openEdit(brand.id)
+    await form.company.fill('draft')
+    await form.cancel.click()
+    const dialog = page.getByRole('dialog', { name: 'Discard changes?' })
+    await dialog.getByRole('button', { name: 'Keep editing' }).click()
+    await expect(form.company).toHaveValue('draft')
+    await form.update.click()
+    await expect(toast(page, 'Branding updated successfully')).toBeVisible()
+    await form.openEdit(brand.id)
+    await expect(form.company).toHaveValue('draft')
+  })
+
+  test('C-BRD-28 a system template: the name is fixed and the form says the template cannot be deleted', async ({ page, operator }) => {
+    const system = (await operator.api<{ branding_id: string; name: string }[]>('GET', '/api/v1/branding')).find((b) => b.name === 'light')!
+    const form = new BrandingForm(page)
+    await page.goto(`/branding/templates/${system.branding_id}/edit`)
+    await expect(form.name).toBeDisabled()
+    await expect(page.getByText("This is a system template. You can edit its values, but it can't be deleted.")).toBeVisible()
+    await expectAccessible(page, 'system template edit form', HEADER_KBD)
+  })
+
+  test('C-BRD-29 axe scan and raw-key check: the edit form and the discard dialog', async ({ page, operator }) => {
+    const brand = await seedBranding(operator)
+    const form = new BrandingForm(page)
+    await form.openEdit(brand.id)
+    await expectAccessible(page, '/branding/templates/:id/edit', HEADER_KBD)
+    await expectNoRawTranslationKeys(page, '/branding/templates/:id/edit')
+    await form.company.fill('dirty')
+    await form.cancel.click()
+    await expect(page.getByRole('dialog', { name: 'Discard changes?' })).toBeVisible()
+    await expectAccessible(page, 'discard dialog', { include: '[role="dialog"]' })
+    await expectNoRawTranslationKeys(page, 'discard dialog')
+  })
+})

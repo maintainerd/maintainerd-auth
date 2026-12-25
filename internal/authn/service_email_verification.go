@@ -160,7 +160,7 @@ func (s *emailVerificationService) SendVerificationEmail(ctx context.Context, em
 		if txErr != nil {
 			return apperror.NewInternal("failed to generate verification code", txErr)
 		}
-		otpHash := crypto.HashAuthorizationCode(otp)
+		otpHash := emailVerificationHash(user.Email, otp)
 
 		ttl := EmailVerificationOTPTTL
 		regPolicy := secpolicy.LoadRegistrationPolicy(txCtx, s.securitySettingRepo, clientTenantID(authClient))
@@ -207,6 +207,17 @@ func (s *emailVerificationService) SendVerificationEmail(ctx context.Context, em
 	return response, nil
 }
 
+// emailVerificationHash is the stored form of an emailed verification code. The
+// token column is unique across the whole table, revoked and spent rows
+// included, and a six-digit code has only a million values: hashing the code
+// alone made the insert fail for whichever user drew a code that any earlier
+// user, of any tenant, had ever drawn, and the mail was then never sent. Keying
+// the hash by the address makes two codes collide only for the same address
+// (VerifyEmail already refuses that ambiguity).
+func emailVerificationHash(emailAddr, otp string) string {
+	return crypto.HashAuthorizationCode(strings.ToLower(strings.TrimSpace(emailAddr)) + "\n" + otp)
+}
+
 func (s *emailVerificationService) VerifyEmail(ctx context.Context, emailAddr, otp string, authContext ...*string) (*VerifyEmailResponseDTO, error) {
 	ctx, span := tracer.Start(ctx, "emailVerification.verify")
 	defer span.End()
@@ -236,7 +247,7 @@ func (s *emailVerificationService) VerifyEmail(ctx context.Context, emailAddr, o
 			expectedTenantID = clientTenantID(authClient)
 		}
 
-		otpHash := crypto.HashAuthorizationCode(otp)
+		otpHash := emailVerificationHash(emailAddr, otp)
 
 		// Resolve the user from the verification token itself rather than a global
 		// email lookup. The OTP binds to a single user (hence a single tenant), so

@@ -195,14 +195,14 @@ func (h *IdentityProviderHandler) Create(w http.ResponseWriter, r *http.Request)
 
 	idp, err := h.idpService.Create(r.Context(), IdentityProviderCreateInput{
 		Name:                 req.Name,
-		DisplayName:          req.DisplayName,
+		DisplayName:          strings.TrimSpace(req.DisplayName),
 		Provider:             req.Provider,
 		ProviderType:         req.ProviderType,
 		Issuer:               req.Issuer,
 		ProviderClientID:     req.ProviderClientID,
 		ProviderClientSecret: req.ProviderClientSecret,
 		AllowJITProvisioning: req.AllowJITProvisioning,
-		AllowRegistration:    req.AllowRegistration,
+		AllowRegistration:    req.AllowRegistration == nil || *req.AllowRegistration,
 		AllowTokenFederation: req.AllowTokenFederation,
 		AllowTokenExchange:   req.AllowTokenExchange,
 		AllowedAudiences:     req.AllowedAudiences,
@@ -258,7 +258,7 @@ func (h *IdentityProviderHandler) Update(w http.ResponseWriter, r *http.Request)
 	idp, err := h.idpService.Update(r.Context(), IdentityProviderUpdateInput{
 		IdpUUID:              idpUUID,
 		Name:                 req.Name,
-		DisplayName:          req.DisplayName,
+		DisplayName:          strings.TrimSpace(req.DisplayName),
 		Provider:             req.Provider,
 		ProviderType:         req.ProviderType,
 		Issuer:               req.Issuer,

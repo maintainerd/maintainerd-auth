@@ -489,6 +489,11 @@ func (s *brandingService) Create(ctx context.Context, tenantID int64, name, comp
 		return nil, err
 	}
 
+	name = strings.TrimSpace(name)
+	if err := s.ensureNameFree(ctx, tenantID, name, 0); err != nil {
+		return nil, err
+	}
+
 	b := &Branding{
 		TenantID:          tenantID,
 		Name:              name,
@@ -533,6 +538,14 @@ func (s *brandingService) UpdateByUUID(ctx context.Context, brandingUUID uuid.UU
 
 	before := brandingSnapshot(b)
 	if !b.IsSystem {
+		name = strings.TrimSpace(name)
+		// Keeping the current name (in any letter case) is not a rename, so a
+		// theme that predates the uniqueness rule can still be edited.
+		if !strings.EqualFold(name, strings.TrimSpace(b.Name)) {
+			if err := s.ensureNameFree(ctx, tenantID, name, b.BrandingID); err != nil {
+				return nil, err
+			}
+		}
 		b.Name = name
 	}
 	b.CompanyName = companyName
@@ -552,6 +565,21 @@ func (s *brandingService) UpdateByUUID(ctx context.Context, brandingUUID uuid.UU
 	}
 	s.record(ctx, tenantID, "update", b, auditlog.Change{Before: before, After: brandingSnapshot(b)})
 	return toBrandingServiceDataResult(b), nil
+}
+
+// ensureNameFree refuses a theme name the tenant already uses, in any letter
+// case, system themes included (PLT-053). exceptID is the theme being renamed.
+func (s *brandingService) ensureNameFree(ctx context.Context, tenantID int64, name string, exceptID int64) error {
+	themes, err := s.brandingRepo.FindAllByTenantID(ctx, tenantID)
+	if err != nil {
+		return err
+	}
+	for i := range themes {
+		if themes[i].BrandingID != exceptID && strings.EqualFold(strings.TrimSpace(themes[i].Name), name) {
+			return apperror.NewConflict("a branding named \"" + name + "\" already exists")
+		}
+	}
+	return nil
 }
 
 // brandingEditColumns is the column set a theme edit writes. Writing only these

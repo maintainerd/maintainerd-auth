@@ -14,6 +14,7 @@ import { FormCodeField, FormEmailField } from "@/components/inputs"
 import { ListingItemIcon } from "@/components/details/ListingItemCard"
 import { useAuth } from "@/hooks/useAuth"
 import { useToast } from "@/hooks/useToast"
+import { useMutateOnce } from "@maintainerd/auth-platform/hooks/useSubmitOnce"
 import { useMfaStatus, useBeginEmailOtpEnrollment, useVerifyEmailOtpEnrollment, useDisableEmailOtp } from "@/hooks/useMfa"
 import { MFASetupShell, ConfirmRemoveDialog, MfaSetupSkeleton, MFA_HUB_ROUTE } from "./MfaShell"
 
@@ -51,6 +52,11 @@ export default function EmailOtpSetupPage() {
     onError: (e) => showError(e),
   })
 
+  // A second click while a request is in flight is ignored (UIX-306).
+  const send = useMutateOnce(sendMutation.mutateAsync)
+  const verify = useMutateOnce(verifyMutation.mutateAsync)
+  const disable = useMutateOnce(disableMutation.mutateAsync)
+
   if (isLoading) {
     return <MFASetupShell><MfaSetupSkeleton /></MFASetupShell>
   }
@@ -86,7 +92,7 @@ export default function EmailOtpSetupPage() {
         <ConfirmRemoveDialog
           open={showDisable}
           onOpenChange={setShowDisable}
-          onConfirm={() => disableMutation.mutate()}
+          onConfirm={() => void disable()}
           title={t("mfa.emailOtp.remove")}
           description={t("mfa.emailOtp.removeDescription")}
           isLoading={disableMutation.isPending}
@@ -123,7 +129,7 @@ export default function EmailOtpSetupPage() {
             />
             <div className="flex justify-end gap-2">
               <Button variant="outline" onClick={() => navigate(MFA_HUB_ROUTE)}>{t("common.actions.cancel")}</Button>
-              <Button onClick={() => sendMutation.mutate(email.trim())} disabled={!email.trim() || sendMutation.isPending}>
+              <Button onClick={() => void send(email.trim())} disabled={!email.trim() || sendMutation.isPending}>
                 <Mail className="mr-2 size-4" />
                 {sendMutation.isPending ? t("mfa.emailOtp.sending") : t("mfa.emailOtp.send")}
               </Button>
@@ -151,7 +157,7 @@ export default function EmailOtpSetupPage() {
             />
             <div className="flex justify-between gap-2">
               <Button variant="ghost" onClick={() => { setStep("idle"); setCode("") }}>{t("common.actions.back")}</Button>
-              <Button disabled={code.length !== 6 || verifyMutation.isPending} onClick={() => verifyMutation.mutate({ email, code })}>
+              <Button disabled={code.length !== 6 || verifyMutation.isPending} onClick={() => void verify({ email, code })}>
                 {verifyMutation.isPending ? t("mfa.emailOtp.verifying") : t("mfa.emailOtp.verifyAndEnable")}
               </Button>
             </div>

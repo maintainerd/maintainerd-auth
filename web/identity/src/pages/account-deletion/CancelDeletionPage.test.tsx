@@ -71,4 +71,14 @@ describe('DeletionScheduledPage', () => {
     renderWithProviders(<DeletionScheduledPage />, { route: `${scheduled}?erased=1`, path: scheduled })
     expect(screen.getByText('Your account was deleted')).toBeInTheDocument()
   })
+
+  it('a double click on the cancel button spends the token once (UIX-306)', async () => {
+    const user = userEvent.setup()
+    cancelMock.mockReturnValue(new Promise(() => {}))
+    renderWithProviders(<CancelDeletionPage />, { route: `${path}?token=abc`, path })
+
+    await user.dblClick(screen.getByRole('button', { name: 'Cancel the deletion' }))
+
+    expect(cancelMock).toHaveBeenCalledTimes(1)
+  })
 })

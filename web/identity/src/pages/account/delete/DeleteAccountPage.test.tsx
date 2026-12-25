@@ -116,4 +116,13 @@ describe('DeleteAccountPage', () => {
       { replace: true },
     )
   })
+  it('a double click on the confirmation sends one request (UIX-306)', async () => {
+    const user = userEvent.setup()
+    deleteAccountMock.mockReturnValue(new Promise(() => {}))
+    render()
+    await user.type(screen.getByLabelText(/Current password/), 'Password123!')
+    await user.click(screen.getByRole('button', { name: 'Delete my account' }))
+    await user.dblClick(await screen.findByRole('button', { name: 'Yes, delete my account' }))
+    expect(deleteAccountMock).toHaveBeenCalledTimes(1)
+  })
 })

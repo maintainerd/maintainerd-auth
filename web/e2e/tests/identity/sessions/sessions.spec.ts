@@ -134,7 +134,6 @@ test.describe('sessions page', () => {
   })
 
   test('I-SES-19 double click on Sign out other devices: one DELETE', async ({ page, readyUser }) => {
-    knownBug('UIX-306', 'Sign out other devices, the Sign out everywhere confirm and Cancel the deletion accept a second click in flight')
     const user = await readyUser({ label: 'qa-ses' })
     const two = await apiSignIn(user)
     await signInToIdentity(page, user)
@@ -146,7 +145,6 @@ test.describe('sessions page', () => {
   })
 
   test('I-SES-21 double click on the confirm of Sign out everywhere: one DELETE', async ({ page, readyUser }) => {
-    knownBug('UIX-306', 'Sign out other devices, the Sign out everywhere confirm and Cancel the deletion accept a second click in flight')
     const user = await readyUser({ label: 'qa-ses' })
     await apiSignIn(user)
     await signInToIdentity(page, user)

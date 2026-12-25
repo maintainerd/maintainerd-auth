@@ -9,6 +9,7 @@ import { FormPasswordField } from '@/components/form'
 import { Button } from '@maintainerd/maintainerd-ui'
 import { useAuth } from '@/hooks/useAuth'
 import { useDeleteAccount } from '@/hooks/useAccount'
+import { useMutateOnce } from '@maintainerd/auth-platform/hooks/useSubmitOnce'
 import { ApiError } from '@/services/api/errors'
 import { isRateLimitError, rateLimitMessage } from '@/services/api/rateLimit'
 import { ACCOUNT_DELETION_SCHEDULED_ROUTE } from '@/utils/postAuthRoute'
@@ -58,6 +59,8 @@ export default function DeleteAccountPage() {
       setFormError(err instanceof Error && err.message ? err.message : t('account.delete.error'))
     },
   })
+  // A second click while the request is in flight is ignored (UIX-306).
+  const deleteAccount = useMutateOnce(mutation.mutateAsync)
   // IDP-020: an account with no password proves itself with a recent sign-in.
   const needsReauth = mutation.error instanceof ApiError && mutation.error.code === 'reauthentication_required'
 
@@ -124,7 +127,7 @@ export default function DeleteAccountPage() {
                 setConfirming(true)
                 return
               }
-              mutation.mutate(data.current_password)
+              void deleteAccount(data.current_password)
             })}
           >
             {formError && (

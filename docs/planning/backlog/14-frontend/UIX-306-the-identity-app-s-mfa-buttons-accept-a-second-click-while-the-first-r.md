@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | Medium |
 | Confidence | Confirmed (reproduced by Playwright, cases I-MFA-06, I-MFA-26, I-MFA-32, I-MFA-33, I-MFA-34, I-MFA-36, I-MFA-49, I-MFA-51, I-MFA-52, I-MFA-53 and I-MFA-54) |

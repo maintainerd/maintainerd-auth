@@ -7,6 +7,7 @@ import { SettingsCard } from '@/components/card'
 import { SettingsActionRow } from '@/components/settings'
 import { Button } from '@maintainerd/maintainerd-ui'
 import { useToast } from '@/hooks/useToast'
+import { useMutateOnce } from '@maintainerd/auth-platform/hooks/useSubmitOnce'
 import { useRequestDataExport } from '@/hooks/useAccount'
 import { ConsentsCard } from './ConsentsCard'
 
@@ -19,6 +20,9 @@ export default function AccountDataPage() {
     onSuccess: (result) => setExportResult(result),
     onError: (err) => showError(err, t('account.data.export.error')),
   })
+
+  // A second click while the request is in flight is ignored (UIX-306).
+  const requestExport = useMutateOnce(exportMutation.mutateAsync)
 
   return (
     <AccountLayout title={t('account.data.title')}>
@@ -54,7 +58,7 @@ export default function AccountDataPage() {
               action={(
               <Button
                 variant="outline"
-                onClick={() => exportMutation.mutate()}
+                onClick={() => void requestExport()}
                 disabled={exportMutation.isPending}
               >
                 {exportMutation.isPending ? t('account.data.export.requesting') : t('account.data.export.request')}

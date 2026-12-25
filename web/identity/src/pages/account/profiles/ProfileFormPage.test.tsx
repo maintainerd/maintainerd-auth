@@ -157,4 +157,17 @@ describe('ProfileFormPage', () => {
     expect(payload.last_name).toBeUndefined()
     expect(payload.profile_url).toBeUndefined()
   })
+  it('a double click on Save sends one update (UIX-306)', async () => {
+    const user = userEvent.setup()
+    updateProfileMock.mockReturnValue(new Promise(() => {}))
+    renderEdit()
+    const displayName = await screen.findByLabelText('Display name')
+    await waitFor(() => expect(displayName).toHaveValue('Ada L'))
+    await user.type(displayName, 'x')
+
+    await user.dblClick(screen.getByRole('button', { name: 'Save changes' }))
+
+    await waitFor(() => expect(updateProfileMock).toHaveBeenCalledTimes(1))
+  })
+
 })

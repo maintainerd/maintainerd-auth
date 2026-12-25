@@ -310,7 +310,6 @@ test.describe('profiles', () => {
   })
 
   test('I-ACC-27 double click on the delete confirmation sends one DELETE', async ({ page }) => {
-    knownBug('UIX-306', 'the delete-profile confirmation accepts a second click in flight (two DELETE requests)')
     const first = uniqueName('Dbl')
     const seeded = await seedProfile(page, first)
     await page.goto('/account/profile')

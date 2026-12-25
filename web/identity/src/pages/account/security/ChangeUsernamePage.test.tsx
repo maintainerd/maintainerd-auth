@@ -96,4 +96,16 @@ describe('ChangeUsernamePage conflict handling', () => {
     expect(showErrorMock).not.toHaveBeenCalled()
     expect(screen.queryByText('That username is already taken.')).not.toBeInTheDocument()
   })
+  it('a double click on Save sends one request (UIX-306)', async () => {
+    const user = userEvent.setup()
+    changeUsernameMock.mockReturnValue(new Promise(() => {}))
+    renderWithProviders(<ChangeUsernamePage />, { route: '/account/security/username', path: '/account/security/username' })
+
+    await user.type(screen.getByLabelText(/New username/), 'ada')
+    await user.type(screen.getByLabelText(/Current password/), 'Password123!')
+    await user.dblClick(screen.getByRole('button', { name: 'Save' }))
+
+    await vi.waitFor(() => expect(changeUsernameMock).toHaveBeenCalledTimes(1))
+  })
+
 })

@@ -19,6 +19,7 @@ import {
 } from '@maintainerd/maintainerd-ui'
 import { useAuth } from '@/hooks/useAuth'
 import { useToast } from '@/hooks/useToast'
+import { useMutateOnce } from '@maintainerd/auth-platform/hooks/useSubmitOnce'
 import { accountKeys, useRevokeAllSessions, useRevokeOtherSessions, useRevokeSession, useSessions } from '@/hooks/useAccount'
 import type { UserSession } from '@/services/api/account'
 import { formatDateTime } from '@/lib/format'
@@ -164,6 +165,11 @@ export default function AccountSessionsPage() {
     onError: (err) => showError(err, t('account.sessions.revokeOthers.error')),
   })
 
+  // A second click while a request is in flight is ignored (UIX-306).
+  const revoke = useMutateOnce(revokeMutation.mutateAsync)
+  const revokeAll = useMutateOnce(revokeAllMutation.mutateAsync)
+  const revokeOthers = useMutateOnce(revokeOthersMutation.mutateAsync)
+
   const revokeAllAction = sessions.length > 0 ? (
     <div className="flex w-full flex-col justify-end gap-2 sm:w-auto sm:flex-row">
       {sessions.length > 1 && (
@@ -172,7 +178,7 @@ export default function AccountSessionsPage() {
           variant="outline"
           className="h-9 sm:h-7 w-full text-xs sm:w-auto"
           disabled={revokeOthersMutation.isPending}
-          onClick={() => revokeOthersMutation.mutate()}
+          onClick={() => void revokeOthers()}
         >
           {revokeOthersMutation.isPending ? t('account.sessions.signingOut') : t('account.sessions.revokeOthers.action')}
         </Button>
@@ -210,7 +216,7 @@ export default function AccountSessionsPage() {
                 <SessionRow
                   key={session.session_id}
                   session={session}
-                  onRevoke={(uuid) => revokeMutation.mutate(uuid)}
+                  onRevoke={(uuid) => void revoke(uuid)}
                   revoking={revokeMutation.isPending}
                 />
               ))}
@@ -233,7 +239,7 @@ export default function AccountSessionsPage() {
             <Button
               variant="destructive"
               disabled={revokeAllMutation.isPending}
-              onClick={() => revokeAllMutation.mutate()}
+              onClick={() => void revokeAll()}
             >
               {revokeAllMutation.isPending ? t('account.sessions.signingOut') : t('account.sessions.revokeAll.action')}
             </Button>

@@ -9,6 +9,7 @@ import { Button, Card, CardContent, Separator, cn, Skeleton } from "@maintainerd
 import { ListingItemIcon } from "@/components/details/ListingItemCard"
 import AccountLayout from "@/components/layout/AccountLayout"
 import { useToast } from "@/hooks/useToast"
+import { useMutateOnce } from "@maintainerd/auth-platform/hooks/useSubmitOnce"
 import { useMfaStatus, useResetAllMfa } from "@/hooks/useMfa"
 import { ConfirmRemoveDialog } from "./MfaShell"
 
@@ -175,6 +176,8 @@ function ResetAllMFA() {
     onError: (e) => { showError(e); setOpen(false) },
   })
 
+  const reset = useMutateOnce(mutation.mutateAsync)
+
   return (
     <div>
       <h2 className="mb-2 px-1 text-sm font-medium text-muted-foreground">{t("mfa.overview.reset.heading")}</h2>
@@ -195,7 +198,7 @@ function ResetAllMFA() {
       <ConfirmRemoveDialog
         open={open}
         onOpenChange={setOpen}
-        onConfirm={() => mutation.mutate()}
+        onConfirm={() => void reset()}
         title={t("mfa.overview.reset.confirmTitle")}
         description={t("mfa.overview.reset.confirmDescription")}
         confirmText={t("mfa.overview.reset.button")}

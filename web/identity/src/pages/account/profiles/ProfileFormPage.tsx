@@ -12,6 +12,7 @@ import { FormInputField, applyServerErrors } from '@/components/form'
 import { FormSelectField } from '@/components/form'
 import { FormUrlField } from '@/components/inputs'
 import { useToast } from '@/hooks/useToast'
+import { useMutateOnce } from '@maintainerd/auth-platform/hooks/useSubmitOnce'
 import { genderOptions } from '@/lib/constants'
 import {
   accountKeys,
@@ -139,9 +140,11 @@ export default function ProfileFormPage() {
     onError: (err) => saveFailed(err, t('account.profiles.form.updateError')),
   })
 
+  // A second submit while the request is in flight is ignored (UIX-306).
+  const create = useMutateOnce(createMutation.mutateAsync)
+  const update = useMutateOnce(updateMutation.mutateAsync)
   const onSubmit = form.handleSubmit((data) => {
-    if (isEdit) updateMutation.mutate(data)
-    else createMutation.mutate(data)
+    void (isEdit ? update(data) : create(data))
   })
 
   // dirtyFields is measured against the values form.reset() loaded, so an edit

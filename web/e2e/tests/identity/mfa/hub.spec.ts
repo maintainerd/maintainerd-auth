@@ -72,7 +72,6 @@ test.describe('overview and Reset MFA', () => {
   })
 
   test('I-MFA-36 double click on the Reset MFA confirmation: one write', async ({ page, readyUser }) => {
-    knownBug('UIX-306', 'Identity MFA buttons send a second request on a fast double click (no submit-once guard)')
     const user = await readyUser({ label: 'qa-reset3', totp: true })
     await signIn(page, user)
     await page.goto(HUB)

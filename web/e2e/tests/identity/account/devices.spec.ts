@@ -1,5 +1,5 @@
 import { expectAccessible } from '../../../lib/qa/a11y'
-import { expect, knownBug, pageFetch, test, toast } from '../../../lib/qa/fixtures'
+import { expect, pageFetch, test, toast } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { expectExactlyOneWrite, expectNoWrite, rapidClick } from '../../../lib/qa/writes'
 import { IDENTITY, IDENTITY_API } from '../../../lib/stack'
@@ -160,13 +160,12 @@ test.describe('trusted devices', () => {
     await signInWithTotp(page, user, { trust: true })
     await page.goto('/account/devices')
     await expect(page.getByText('This device')).toBeVisible()
-    // The "This device" badge fails contrast (UIX-316, case I-ACC-73); the rest of the list is scanned.
-    await expectAccessible(page, 'trusted devices list', { exclude: ['span.rounded-full'] })
+    await expectAccessible(page, 'trusted devices list')
     const revoke = page.getByRole('button', { name: 'Revoke' })
     await revoke.focus()
     await page.keyboard.press('Enter')
     await expect(page.getByRole('button', { name: 'Confirm revoke' })).toBeVisible()
-    await expectAccessible(page, 'trusted devices confirmation', { exclude: ['span.rounded-full'] })
+    await expectAccessible(page, 'trusted devices confirmation')
     await page.getByRole('button', { name: 'Confirm revoke' }).focus()
     await page.keyboard.press('Enter')
     await expect(toast(page, 'Device trust revoked')).toBeVisible()
@@ -189,7 +188,6 @@ test.describe('trusted devices', () => {
   })
 
   test('I-ACC-73 K: the "This device" badge meets the contrast minimum', async ({ page, readyUser }) => {
-    knownBug('UIX-316', 'the "This device" badge (text-primary on bg-primary/10) fails the AA contrast minimum')
     const user = await readyUser({ label: 'qa-devc', totp: true })
     await signInWithTotp(page, user, { trust: true })
     await page.goto('/account/devices')

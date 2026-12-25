@@ -73,7 +73,7 @@ function DeviceRow({
               {label}
             </p>
             {device.current && (
-              <span className="inline-flex items-center rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+              <span className="inline-flex items-center rounded-full bg-info-subtle px-2 py-0.5 text-xs font-medium text-info-text">
                 {t('account.devices.thisDevice')}
               </span>
             )}

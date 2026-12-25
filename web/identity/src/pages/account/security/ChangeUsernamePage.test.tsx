@@ -138,4 +138,17 @@ describe('ChangeUsernamePage conflict handling', () => {
     await vi.waitFor(() => expect(changeUsernameMock).toHaveBeenCalledTimes(1))
   })
 
+  it('raises the browser prompt on unload only once the form is edited (UIX-315)', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(<ChangeUsernamePage />, { route: '/account/security/username', path: '/account/security/username' })
+    const unload = () => {
+      const event = new Event('beforeunload', { cancelable: true })
+      window.dispatchEvent(event)
+      return event.defaultPrevented
+    }
+
+    expect(unload()).toBe(false)
+    await user.type(screen.getByLabelText(/New username/), 'a')
+    expect(unload()).toBe(true)
+  })
 })

@@ -8,6 +8,7 @@ import { FormSelectField } from '@/components/form'
 import { timezoneOptions, languageOptions } from '@/lib/constants'
 import { useToast } from '@/hooks/useToast'
 import { useSubmitOnce } from '@maintainerd/auth-platform/hooks/useSubmitOnce'
+import { useUnsavedChangesGuard } from '@maintainerd/auth-platform/hooks/useUnsavedChangesGuard'
 import { useUpdateUserSettings, useUserSettings } from '@/hooks/useAccount'
 import type { UserSettings } from '@/services/api/account'
 
@@ -49,6 +50,9 @@ function PreferencesFormInner({ initial }: { initial: UserSettings }) {
     onSuccess: () => showSuccess(t('account.settings.saved')),
     onError: (err) => showError(err, t('account.settings.saveError')),
   })
+
+  // A reload with an edited, unsaved form asks first (UIX-315).
+  useUnsavedChangesGuard(isDirty)
 
   // A second click while the request is in flight is ignored (UIX-306).
   const save = useSubmitOnce(async (data: PreferencesForm) => {

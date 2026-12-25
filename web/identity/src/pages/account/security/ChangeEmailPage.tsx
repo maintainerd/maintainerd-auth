@@ -91,6 +91,7 @@ export default function ChangeEmailPage() {
         submitLabel={t('account.security.email.code.submit')}
         pendingLabel={t('account.security.email.code.pending')}
         pending={verifyMutation.isPending}
+        dirty={codeForm.formState.isDirty}
         alert={formError}
       >
         <FormCodeField
@@ -124,6 +125,7 @@ export default function ChangeEmailPage() {
       submitLabel={t('account.security.email.submit')}
       pendingLabel={t('account.security.email.pending')}
       pending={mutation.isPending}
+      dirty={form.formState.isDirty}
       alert={formError}
     >
       <FormEmailField

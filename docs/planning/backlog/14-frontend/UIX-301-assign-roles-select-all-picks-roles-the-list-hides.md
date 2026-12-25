@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | Medium |
 | Confidence | Confirmed (reproduced by Playwright, case C-REG-72) |
@@ -24,8 +24,8 @@ Select All makes the dialog unusable on any tenant that has the built-in roles: 
 Select from `filteredRoles` (the rows the user sees), and toggle Deselect All on that same set.
 
 ## Acceptance criteria
-- [ ] Select All selects exactly the listed roles; the counter matches.
-- [ ] Case C-REG-72 passes without `knownBug`.
+- [x] Select All selects exactly the listed roles; the counter matches.
+- [x] Case C-REG-72 passes without `knownBug`.
 
 ## Tests to add
 - Console: `AssignRegistrationFlowRolesDialog.test.tsx` (system role in the data, Select All). Remove the `knownBug('UIX-301', …)` line.

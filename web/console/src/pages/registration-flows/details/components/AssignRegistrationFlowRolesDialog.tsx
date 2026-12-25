@@ -68,22 +68,17 @@ export function AssignRegistrationFlowRolesDialog({
     )
   }
 
+  // Select All acts on the rows the list shows (assignable, matching the search),
+  // never on roles it hides, which the server would refuse (UIX-301).
   const handleSelectAll = () => {
-    if (!rolesData?.rows) return
-    
-    const availableRoles = rolesData.rows.filter(
-      role => !existingRoleIds.includes(role.role_id)
+    const listedIds = filteredRoles.map(role => role.role_id)
+    setSelectedRoles(prev =>
+      listedIds.every(id => prev.includes(id))
+        ? prev.filter(id => !listedIds.includes(id))
+        : [...new Set([...prev, ...listedIds])]
     )
-    const availableRoleIds = availableRoles.map(r => r.role_id)
-    
-    if (selectedRoles.length === availableRoleIds.length) {
-      setSelectedRoles([])
-    } else {
-      setSelectedRoles(availableRoleIds)
-    }
   }
 
-  // A second click while the request is in flight is ignored (UIX-296).
   const handleSubmit = useSubmitOnce(async () => {
     if (selectedRoles.length === 0) {
       showError(t("registrationFlows.assignRoles.selectError"))
@@ -121,6 +116,8 @@ export function AssignRegistrationFlowRolesDialog({
   )
 
   const availableRolesCount = assignableRoles.length
+  const allListedSelected =
+    filteredRoles.length > 0 && filteredRoles.every(role => selectedRoles.includes(role.role_id))
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -137,7 +134,7 @@ export function AssignRegistrationFlowRolesDialog({
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <Label>{t("registrationFlows.assignRoles.selectLabel")}</Label>
-              {availableRolesCount > 0 && (
+              {filteredRoles.length > 0 && (
                 <Button
                   type="button"
                   variant="ghost"
@@ -145,7 +142,7 @@ export function AssignRegistrationFlowRolesDialog({
                   onClick={handleSelectAll}
                   className="h-7 text-xs"
                 >
-                  {selectedRoles.length === availableRolesCount
+                  {allListedSelected
                     ? t("registrationFlows.assignRoles.deselectAll")
                     : t("registrationFlows.assignRoles.selectAll")}
                 </Button>

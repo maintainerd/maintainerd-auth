@@ -62,7 +62,6 @@ test.describe('flow roles', () => {
   })
 
   test('C-REG-72 Select All selects the roles that are listed, and only those; Deselect All clears them', async ({ page, operator }) => {
-    knownBug('UIX-301', 'Select All of the Assign Roles dialog selects every role of the tenant, including system and inactive roles the list hides, so the request is refused')
     const { role, user } = await roleHolder(operator)
     const flow = await seedFlow(operator)
     await signInToConsole(page, user)

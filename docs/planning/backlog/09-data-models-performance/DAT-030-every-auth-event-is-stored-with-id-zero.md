@@ -33,3 +33,20 @@ Declare `autoIncrement` on the model field.
 The field is tagged `autoIncrement`. `AuthEvent` is the only model with a composite key. Without the tag the test fails on the key violation.
 
 **Existing data.** Rows written before this fix keep id 0. They are readable, filterable and exportable; the cursor list returns them last, and only one page of them. No migration is added (pre-v0.2.0 databases are recreated).
+
+## Fix 2026-12-25 (2): thirteen kinds of security event were never stored
+
+Found by asking every documented read and every admin action on a user for a row that exists, on the real schema. `auth_events.tenant_id` is NOT NULL with a foreign key, and thirteen call sites logged an event without a tenant, so the insert failed; `Log` reported that only on the trace span. Lost were:
+
+- account lockouts, so the dashboard's "account lockouts to date" was always 0 (that event also had no category, which a CHECK refuses);
+- an admin's MFA reset, all factors or one (severity CRITICAL);
+- RP-initiated, back-channel and SAML logouts;
+- a withdrawn OAuth consent, a completed step-up, and linking, unlinking (self-service and admin) and signing in with an external identity through token exchange.
+
+Each names its tenant now. `authctx.AuthUser` carries the account's home tenant for the logout paths. An event without a tenant (a sign-in naming an unknown client) is metered and not stored, and a failed insert is an ERROR log line.
+
+A lockout is one `authn_login_lock` event per locked key, from the stored lockout. The Redis limiter locks the same attempts and no longer reports a second one, and an attempt refused while locked is an `authn_login_fail`. The event still follows the tenant's `notify_user_on_lockout` setting (on by default), as before.
+
+The `federated_identity.unlink` audit row had no tenant either, so no tenant's audit log showed it; it has the identity's now.
+
+Tests: `TestAuthEventsNameTheirTenant` (`tests/arch`: no `AuthEventInput` without `TenantID`), `TestDocumentedReads_AnswerOnTheRealSchema` (every control-plane GET of the spec), `TestUserAdminActions_OnRelatedRows`, `TestAdminUnlock_LockedUserSignsInAtOnce`.

@@ -463,6 +463,7 @@ func (s *federationService) attachResolvedIdentity(ctx context.Context, userID i
 	}
 
 	s.authEventService.Log(ctx, authevent.AuthEventInput{
+		TenantID:    idp.TenantID,
 		ActorUserID: &userID,
 		IPAddress:   middleware.ClientIPFromContext(ctx),
 		UserAgent:   ptr.PtrOrNil(middleware.UserAgentFromContext(ctx)),

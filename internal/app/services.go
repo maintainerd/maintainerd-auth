@@ -840,8 +840,12 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	// service so mode=enforced is honored on SMS login instead of being bypassed.
 	s.smsLoginService.SetMFACoordinator(s.loginService)
 	// Wire the account-lockout notification hook so the event system is notified.
-	security.OnAccountLockout = func(ctx context.Context, identifier string) {
+	security.OnAccountLockout = func(ctx context.Context, tenantID int64, identifier string) {
 		s.authEventService.Log(ctx, authevent.AuthEventInput{
+			TenantID:    tenantID,
+			IPAddress:   middleware.ClientIPFromContext(ctx),
+			UserAgent:   ptr.PtrOrNil(middleware.UserAgentFromContext(ctx)),
+			Category:    authevent.AuthEventCategoryAuthn,
 			EventType:   authevent.AuthEventTypeLoginLock,
 			Severity:    authevent.AuthEventSeverityWarn,
 			Result:      authevent.AuthEventResultFailure,

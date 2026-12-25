@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/csv"
 	"encoding/json"
+	"log/slog"
 	"sync"
 	"time"
 
@@ -154,6 +155,13 @@ func (s *authEventService) Log(ctx context.Context, input AuthEventInput) {
 	// audit_config persists it, so operational dashboards see the true rates.
 	telemetry.RecordAuthEvent(ctx, input.Category, input.EventType, input.Result)
 
+	// No tenant could be resolved (a sign-in naming an unknown client): the row
+	// has no owner to be shown to, so it is only metered.
+	if input.TenantID == 0 {
+		span.SetStatus(codes.Ok, "auth event without a tenant not stored")
+		return
+	}
+
 	cfg := s.getAuditConfig(ctx, input.TenantID)
 	if !cfg.Enabled || !cfg.allowsEvent(input.EventType) || !cfg.allowsSeverity(input.Severity) {
 		span.SetStatus(codes.Ok, "auth event skipped by audit_config")
@@ -196,6 +204,8 @@ func (s *authEventService) Log(ctx context.Context, input AuthEventInput) {
 	if _, err := s.authEventRepo.Create(context.WithoutCancel(ctx), event); err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "failed to persist auth event")
+		// The caller carries on, so this line is the only sign of a gap in the trail.
+		slog.ErrorContext(ctx, "failed to persist auth event", "event_type", input.EventType, "tenant_id", input.TenantID, "error", err)
 		return
 	}
 }

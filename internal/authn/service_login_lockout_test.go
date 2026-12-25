@@ -51,7 +51,7 @@ func TestRecordLockoutFailure_Notify(t *testing.T) {
 
 	t.Run("fires once when a fresh lock is applied and notify is on", func(t *testing.T) {
 		fired := 0
-		security.OnAccountLockout = func(context.Context, string) { fired++ }
+		security.OnAccountLockout = func(context.Context, int64, string) { fired++ }
 		repo := &mockLockoutRepo{recordResult: LockoutResult{Locked: true, JustLocked: true}}
 		svc := &loginService{lockoutRepo: repo}
 
@@ -64,7 +64,7 @@ func TestRecordLockoutFailure_Notify(t *testing.T) {
 
 	t.Run("does not fire when the account was already locked", func(t *testing.T) {
 		fired := 0
-		security.OnAccountLockout = func(context.Context, string) { fired++ }
+		security.OnAccountLockout = func(context.Context, int64, string) { fired++ }
 		repo := &mockLockoutRepo{recordResult: LockoutResult{Locked: true, JustLocked: false}}
 		svc := &loginService{lockoutRepo: repo}
 
@@ -76,7 +76,7 @@ func TestRecordLockoutFailure_Notify(t *testing.T) {
 
 	t.Run("does not fire when notify is off", func(t *testing.T) {
 		fired := 0
-		security.OnAccountLockout = func(context.Context, string) { fired++ }
+		security.OnAccountLockout = func(context.Context, int64, string) { fired++ }
 		repo := &mockLockoutRepo{recordResult: LockoutResult{Locked: true, JustLocked: true}}
 		svc := &loginService{lockoutRepo: repo}
 

@@ -282,6 +282,7 @@ func (s *mfaService) VerifyStepUp(ctx context.Context, req StepUpVerifyRequestDT
 	s.elevateSession(ctx, userID, sessionID, amr)
 
 	s.authEventService.Log(ctx, authevent.AuthEventInput{
+		TenantID:    user.TenantID,
 		ActorUserID: &userID,
 		IPAddress:   middleware.ClientIPFromContext(ctx),
 		UserAgent:   ptr.PtrOrNil(middleware.UserAgentFromContext(ctx)),

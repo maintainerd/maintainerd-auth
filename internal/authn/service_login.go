@@ -266,8 +266,11 @@ func (s *loginService) LoginPublic(ctx context.Context, usernameOrEmail, passwor
 			Details:   err.Error(),
 		})
 		s.authEventService.Log(ctx, authevent.AuthEventInput{
+			TenantID:    tenantIDForRL,
+			IPAddress:   middleware.ClientIPFromContext(ctx),
+			UserAgent:   ptr.PtrOrNil(middleware.UserAgentFromContext(ctx)),
 			Category:    authevent.AuthEventCategoryAuthn,
-			EventType:   authevent.AuthEventTypeLoginLock,
+			EventType:   authevent.AuthEventTypeLoginFail, // the lock itself was recorded once, when it was set
 			Severity:    authevent.AuthEventSeverityWarn,
 			Result:      authevent.AuthEventResultFailure,
 			Description: ptr.Ptr(err.Error()),

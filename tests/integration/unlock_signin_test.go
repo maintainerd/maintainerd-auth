@@ -36,6 +36,13 @@ func TestAdminUnlock_LockedUserSignsInAtOnce(t *testing.T) {
 		assert.Contains(t, err.Error(), "account_locked", "AUN-025: one lockout answer from both stores")
 	}
 
+	// The dashboard counts these events; every one used to be lost (AUN-026).
+	var locks int64
+	require.NoError(t, env.DB.Raw(`SELECT count(*) FROM auth_events WHERE event_type = 'authn_login_lock' AND tenant_id = ? AND description LIKE ?`,
+		admin.TenantID, "%"+username+"%").Scan(&locks).Error)
+	assert.Positive(t, locks, "the lockout is recorded")
+	assert.LessOrEqual(t, locks, int64(2), "once per lock (the username's and the email's), not once per blocked attempt")
+
 	status, body, err := harness.Do(http.MethodPost, env.Internal.URL+"/api/v1/users/"+userUUID+"/unlock", op, map[string]any{})
 	require.NoError(t, err)
 	require.Equal(t, http.StatusOK, status, string(body))

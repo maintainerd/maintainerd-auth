@@ -64,7 +64,7 @@ func (s *loginService) recordLockoutFailure(ctx context.Context, tenantID int64,
 		}
 	}
 	if justLocked && policy.NotifyUserOnLockout && security.OnAccountLockout != nil {
-		security.OnAccountLockout(ctx, identifier)
+		security.OnAccountLockout(ctx, tenantID, identifier)
 	}
 }
 

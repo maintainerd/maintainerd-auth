@@ -53,6 +53,6 @@ func SendSecurityNotice(ctx context.Context, m *Mailer, tenantID int64, to, chan
 		BodyHTML:  msg.BodyHTML,
 		BodyPlain: msg.BodyPlain,
 	}); err != nil {
-		slog.Warn("email: security notice not delivered", "tenant_id", tenantID, "error", err)
+		slog.WarnContext(ctx, "email: security notice not delivered", "tenant_id", tenantID, "error", err)
 	}
 }

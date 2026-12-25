@@ -2,6 +2,7 @@ package iam
 
 import (
 	"context"
+	"errors"
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"gorm.io/gorm"
@@ -60,7 +61,7 @@ func (r *policyVersionHistoryRepository) FindByPolicyIDAndVersion(ctx context.Co
 	var entry PolicyVersionHistory
 	err := database.Conn(ctx, r.db).Where("policy_id = ? AND version_number = ?", policyID, versionNumber).First(&entry).Error
 	if err != nil {
-		if err == gorm.ErrRecordNotFound {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, nil
 		}
 		return nil, err

@@ -178,26 +178,26 @@ func (s *dataErasureService) ProcessPendingErasureRequests(ctx context.Context) 
 		// request, and only the one whose update lands may anonymize.
 		claimed, e := s.repo.MarkInProgress(ctx, req.DataErasureRequestID, time.Now(), staleBefore)
 		if e != nil {
-			slog.Warn("erasure worker: mark in_progress failed", "request_id", req.DataErasureRequestID, "err", e)
+			slog.WarnContext(ctx, "erasure worker: mark in_progress failed", "request_id", req.DataErasureRequestID, "error", e)
 			continue
 		}
 		if claimed == 0 {
 			continue
 		}
 		if e := s.anonymizer.AnonymizeUser(ctx, req.UserID); e != nil {
-			slog.Error("erasure worker: anonymize failed", "request_id", req.DataErasureRequestID, "user_id", req.UserID, "err", e)
+			slog.ErrorContext(ctx, "erasure worker: anonymize failed", "request_id", req.DataErasureRequestID, "user_id", req.UserID, "error", e)
 			// Revert to pending so the request is retried next tick. 'failed' is
 			// not an allowed status per chk_data_erasure_requests_status.
 			if re := s.repo.MarkPending(ctx, req.DataErasureRequestID); re != nil {
-				slog.Warn("erasure worker: revert to pending failed", "request_id", req.DataErasureRequestID, "err", re)
+				slog.WarnContext(ctx, "erasure worker: revert to pending failed", "request_id", req.DataErasureRequestID, "error", re)
 			}
 			continue
 		}
 		if e := s.repo.MarkCompleted(ctx, req.DataErasureRequestID, time.Now()); e != nil {
-			slog.Warn("erasure worker: mark completed failed", "request_id", req.DataErasureRequestID, "err", e)
+			slog.WarnContext(ctx, "erasure worker: mark completed failed", "request_id", req.DataErasureRequestID, "error", e)
 			continue
 		}
-		slog.Info("erasure worker: user anonymized", "request_id", req.DataErasureRequestID, "user_id", req.UserID)
+		slog.InfoContext(ctx, "erasure worker: user anonymized", "request_id", req.DataErasureRequestID, "user_id", req.UserID)
 		if s.events != nil {
 			userID := req.UserID
 			s.events.Log(ctx, authevent.AuthEventInput{

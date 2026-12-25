@@ -163,7 +163,7 @@ func (s *tenantEventTypeConfigService) SetEnabled(ctx context.Context, tenantID 
 	eventTypeID := et.EventTypeID
 
 	existing, err := s.tenantEventTypeRepo.FindByTenantIDAndEventTypeID(ctx, tenantID, eventTypeID)
-	if err != nil && err != gorm.ErrRecordNotFound {
+	if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "find tenant config failed")
 		return nil, err

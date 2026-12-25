@@ -23,7 +23,7 @@ func WithBackoff(ctx context.Context, label string, maxAttempts int, baseDelay t
 		} else if attempt == maxAttempts {
 			return err
 		} else {
-			slog.Warn("dependency not ready, retrying",
+			slog.WarnContext(ctx, "dependency not ready, retrying",
 				"dependency", label,
 				"attempt", attempt,
 				"max_attempts", maxAttempts,

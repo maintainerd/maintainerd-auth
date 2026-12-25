@@ -215,7 +215,7 @@ func grpcRecoveryUnaryInterceptor() grpc.UnaryServerInterceptor {
 	return func(ctx context.Context, req any, info *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (resp any, err error) {
 		defer func() {
 			if recovered := recover(); recovered != nil {
-				slog.Error("gRPC panic recovered", "method", info.FullMethod, "panic", recovered, "stack", string(debug.Stack()))
+				slog.ErrorContext(ctx, "gRPC panic recovered", "method", info.FullMethod, "panic", recovered, "stack", string(debug.Stack()))
 				err = status.Error(codes.Internal, "internal server error")
 			}
 		}()
@@ -621,7 +621,7 @@ func authorizeSetupBootstrap(ctx context.Context, application *Application, limi
 	// control plane on, R2 makes mTLS mandatory, so the caller has already proven
 	// a client certificate signed by this deployment's CA before reaching here.
 
-	slog.Info("gRPC bootstrap call authorized", "peer", grpcBootstrapCaller(ctx))
+	slog.InfoContext(ctx, "gRPC bootstrap call authorized", "peer", grpcBootstrapCaller(ctx))
 
 	return ctx, nil
 }
@@ -759,7 +759,7 @@ func logGRPC(ctx context.Context, method string, start time.Time, err error) {
 			addr = p.Addr.String()
 		}
 	}
-	slog.Info("gRPC request", "method", method, "code", code.String(), "duration_ms", time.Since(start).Milliseconds(), "peer", addr, "request_id", grpcRequestIDFromContext(ctx))
+	slog.InfoContext(ctx, "gRPC request", "method", method, "code", code.String(), "duration_ms", time.Since(start).Milliseconds(), "peer", addr, "request_id", grpcRequestIDFromContext(ctx))
 }
 
 func grpcContextWithRequestID(ctx context.Context) (context.Context, string) {
@@ -811,12 +811,12 @@ func enforceGRPCCertBinding(ctx context.Context, application *Application, clien
 		// The token says it may only be used with a certificate and this
 		// connection presented none. Failing open here would make the binding
 		// advisory, which is the same as not having it.
-		slog.Warn("certificate-bound token presented without a client certificate", "client_id", clientID)
+		slog.WarnContext(ctx, "certificate-bound token presented without a client certificate", "client_id", clientID)
 		return status.Error(codes.Unauthenticated,
 			"this access token is bound to a client certificate, which this connection did not present")
 	}
 	if subtle.ConstantTimeCompare([]byte(presented), []byte(expected)) != 1 {
-		slog.Warn("certificate-bound token presented with the wrong certificate", "client_id", clientID)
+		slog.WarnContext(ctx, "certificate-bound token presented with the wrong certificate", "client_id", clientID)
 		return status.Error(codes.Unauthenticated,
 			"this access token is bound to a different client certificate")
 	}

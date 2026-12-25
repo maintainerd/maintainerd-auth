@@ -42,7 +42,7 @@ func NewRetentionRunner(outboxRepo OutboxRepository, historyRepo DeliveryHistory
 // Run purges on every interval until ctx is cancelled, then returns once a
 // running purge has finished.
 func (r *RetentionRunner) Run(ctx context.Context) {
-	slog.Info("retention runner: started",
+	slog.InfoContext(ctx, "retention runner: started",
 		"interval", retentionInterval,
 		"outbox_days", outboxRetentionDays,
 		"delivery_history_days", deliveryHistoryRetentionDays,
@@ -67,11 +67,11 @@ func (r *RetentionRunner) run(ctx context.Context) {
 	outboxCutoff := time.Now().AddDate(0, 0, -outboxRetentionDays)
 	deleted, err := r.outboxRepo.DeleteOlderThan(ctx, outboxCutoff)
 	if err != nil {
-		slog.Error("retention: outbox purge failed", "err", err)
+		slog.ErrorContext(ctx, "retention: outbox purge failed", "error", err)
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "outbox purge failed")
 	} else {
-		slog.Info("retention: outbox purged", "deleted", deleted, "cutoff", outboxCutoff)
+		slog.InfoContext(ctx, "retention: outbox purged", "deleted", deleted, "cutoff", outboxCutoff)
 		span.SetAttributes(attribute.Int64("outbox.deleted", deleted))
 	}
 
@@ -79,10 +79,10 @@ func (r *RetentionRunner) run(ctx context.Context) {
 		historyCutoff := time.Now().AddDate(0, 0, -deliveryHistoryRetentionDays)
 		hDeleted, hErr := r.historyRepo.DeleteOlderThan(ctx, historyCutoff)
 		if hErr != nil {
-			slog.Error("retention: delivery history purge failed", "err", hErr)
+			slog.ErrorContext(ctx, "retention: delivery history purge failed", "error", hErr)
 			span.RecordError(hErr)
 		} else {
-			slog.Info("retention: delivery history purged", "deleted", hDeleted, "cutoff", historyCutoff)
+			slog.InfoContext(ctx, "retention: delivery history purged", "deleted", hDeleted, "cutoff", historyCutoff)
 			span.SetAttributes(attribute.Int64("delivery_history.deleted", hDeleted))
 		}
 	}

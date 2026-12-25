@@ -393,7 +393,7 @@ func (s *federationService) linkIdentity(ctx context.Context, userID, tenantID i
 	}
 	if err != nil {
 		// Verifier errors carry discovery URLs and resolved IPs; keep them server-side.
-		slog.Warn("identity link token validation failed", "provider", idp.Provider, "err", err.Error())
+		slog.WarnContext(ctx, "identity link token validation failed", "provider", idp.Provider, "error", err.Error())
 		return nil, apperror.NewUnauthorized("external token validation failed")
 	}
 

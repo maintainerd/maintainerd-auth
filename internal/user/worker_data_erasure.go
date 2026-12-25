@@ -18,7 +18,7 @@ func StartDataErasureWorker(ctx context.Context, svc DataErasureService, interva
 			return
 		case <-ticker.C:
 			if err := svc.ProcessPendingErasureRequests(ctx); err != nil {
-				slog.Warn("erasure worker: process pending failed", "err", err)
+				slog.WarnContext(ctx, "erasure worker: process pending failed", "error", err)
 			}
 		}
 	}

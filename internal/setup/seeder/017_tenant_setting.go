@@ -1,6 +1,7 @@
 package seeder
 
 import (
+	"errors"
 	"log/slog"
 
 	model "github.com/maintainerd/maintainerd-auth/internal/tenant"
@@ -14,7 +15,7 @@ func SeedTenantSettings(db *gorm.DB, tenantID int64) error {
 		slog.Info("TenantSettings already exist, skipping", "tenant_id", tenantID)
 		return nil
 	}
-	if err != gorm.ErrRecordNotFound {
+	if !errors.Is(err, gorm.ErrRecordNotFound) {
 		slog.Error("Error checking TenantSettings", "error", err)
 		return err
 	}

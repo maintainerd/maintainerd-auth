@@ -155,7 +155,7 @@ func (s *accountService) invalidateUserContext(ctx context.Context, userID int64
 	}
 	identities, err := s.userIdentityRepo.FindByUserID(ctx, userID)
 	if err != nil {
-		slog.Warn("user context invalidation: identity lookup failed", "error", err)
+		slog.WarnContext(ctx, "user context invalidation: identity lookup failed", "error", err)
 		return
 	}
 	seen := make(map[string]struct{}, len(identities))
@@ -323,7 +323,7 @@ func (s *accountService) InitiateEmailChange(ctx context.Context, userID int64, 
 	// email flow here (password reset, magic link, verification) already returns
 	// the send error; this one was the outlier.
 	if sendErr := s.sendEmailChangeOTP(ctx, email.SendEmail, user.TenantID, newEmail, otp); sendErr != nil {
-		slog.Error("account: failed to send email change OTP", "error", sendErr, "user_id", userID)
+		slog.ErrorContext(ctx, "account: failed to send email change OTP", "error", sendErr, "user_id", userID)
 		span.SetStatus(codes.Error, "email change OTP send failed")
 		// The stored OTP is left to expire; a retry simply issues a new one.
 		return apperror.NewInternal("could not send the verification email, please try again", sendErr)
@@ -479,7 +479,7 @@ func (s *accountService) notifyPreviousEmailOfChange(ctx context.Context, user *
 		BodyHTML:  fmt.Sprintf("<p>%s</p>", bodyPlain),
 		BodyPlain: bodyPlain,
 	}); err != nil {
-		slog.Error("account: failed to notify previous email of address change", "error", err, "user_id", user.UserID)
+		slog.ErrorContext(ctx, "account: failed to notify previous email of address change", "error", err, "user_id", user.UserID)
 	}
 }
 
@@ -796,7 +796,7 @@ func (s *accountService) revokeOtherSessionsAfterIdentifierChange(ctx context.Co
 		return
 	}
 	if err := s.sessionRepo.RevokeAllExceptUUID(ctx, userID, keep, shared.SessionRevokeIdentifierChange); err != nil {
-		slog.Warn("could not revoke other sessions after an identifier change", "user_id", userID, "err", err)
+		slog.WarnContext(ctx, "could not revoke other sessions after an identifier change", "user_id", userID, "error", err)
 	}
 }
 
@@ -1151,19 +1151,19 @@ func (s *accountService) SendPhoneVerification(ctx context.Context, userID int64
 	tenantID := user.TenantID
 	provider, smsErr := accountNewSMSProvider(ctx, s.messenger, tenantID)
 	if smsErr != nil {
-		slog.Warn("SMS provider init failed; phone-verification OTP not delivered", "err", smsErr, "phone", logging.Sanitize(phone), "otp", security.RedactedOTP(otpCode))
+		slog.WarnContext(ctx, "SMS provider init failed; phone-verification OTP not delivered", "error", smsErr, "phone", logging.Sanitize(phone), "otp", security.RedactedOTP(otpCode))
 	} else if provider != nil {
 		data := struct{ OTP string }{OTP: otpCode}
 		msg, tplErr := sms.RenderTemplate(s.messenger, "sms:phone:verify", tenantID, data)
 		if tplErr != nil {
-			slog.Warn("SMS template render failed, using fallback", "err", tplErr)
+			slog.WarnContext(ctx, "SMS template render failed, using fallback", "error", tplErr)
 			msg = fmt.Sprintf("Your phone verification code is: %s", otpCode)
 		}
 		if sendErr := provider.Send(ctx, phone, msg); sendErr != nil {
-			slog.Error("SMS phone verification send failed", "err", sendErr, "phone", logging.Sanitize(phone), "otp", security.RedactedOTP(otpCode))
+			slog.ErrorContext(ctx, "SMS phone verification send failed", "error", sendErr, "phone", logging.Sanitize(phone), "otp", security.RedactedOTP(otpCode))
 		}
 	} else {
-		slog.Warn("no SMS provider configured; phone-verification OTP not delivered", "phone", logging.Sanitize(phone), "otp", security.RedactedOTP(otpCode))
+		slog.WarnContext(ctx, "no SMS provider configured; phone-verification OTP not delivered", "phone", logging.Sanitize(phone), "otp", security.RedactedOTP(otpCode))
 	}
 
 	span.SetStatus(codes.Ok, "")

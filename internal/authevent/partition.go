@@ -69,7 +69,7 @@ func (p *PartitionStore) EnsurePartitions(ctx context.Context) error {
 			partStart.AddDate(0, 1, 0).Format("2006-01-02 15:04:05"),
 		)
 		if err := db.WithContext(ctx).Exec(sql).Error; err != nil {
-			slog.Error("partition manager: failed to create partition", "partition", partName, "err", err)
+			slog.ErrorContext(ctx, "partition manager: failed to create partition", "partition", partName, "error", err)
 			return err
 		}
 	}
@@ -91,7 +91,7 @@ func StartPartitionManager(ctx context.Context, lock database.JobLock, partition
 		case <-ticker.C:
 			lock.Run(ctx, "partition manager", func() {
 				if err := partitions.EnsurePartitions(ctx); err != nil {
-					slog.Warn("partition manager: ensure failed", "err", err)
+					slog.WarnContext(ctx, "partition manager: ensure failed", "error", err)
 				}
 			})
 		}
@@ -121,7 +121,7 @@ func (p *PartitionStore) DropExpiredPartitions(ctx context.Context, cutoff time.
 	for _, partName := range partitions {
 		partEnd, err := partitionEndDate(partName)
 		if err != nil {
-			slog.Warn("partition manager: cannot parse partition name", "partition", partName, "err", err)
+			slog.WarnContext(ctx, "partition manager: cannot parse partition name", "partition", partName, "error", err)
 			continue
 		}
 		if partEnd.Before(cutoff) || partEnd.Equal(cutoff) {
@@ -130,7 +130,7 @@ func (p *PartitionStore) DropExpiredPartitions(ctx context.Context, cutoff time.
 				return dropped, err
 			}
 			dropped++
-			slog.Info("partition manager: dropped expired partition", "partition", partName)
+			slog.InfoContext(ctx, "partition manager: dropped expired partition", "partition", partName)
 		}
 	}
 	return dropped, nil

@@ -1,6 +1,7 @@
 package seeder
 
 import (
+	"errors"
 	"fmt"
 	"log/slog"
 	"slices"
@@ -112,7 +113,7 @@ func assignRolePermission(db *gorm.DB, role model.Role, permission model.Permiss
 	if err == nil {
 		return nil // already assigned
 	}
-	if err != gorm.ErrRecordNotFound {
+	if !errors.Is(err, gorm.ErrRecordNotFound) {
 		return fmt.Errorf("error checking role permission %q for %q: %w", permission.Name, role.Name, err)
 	}
 

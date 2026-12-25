@@ -24,7 +24,7 @@ func RateLimitAndCapMiddleware(repo WebhookEndpointRepository) func(http.Handler
 			// Defensive: if the repo was not wired, do not panic — log and pass
 			// through (the cap simply isn't enforced until wiring is fixed).
 			if repo == nil {
-				slog.Error("webhook rate limit: endpoint repo not wired; cap not enforced")
+				slog.ErrorContext(r.Context(), "webhook rate limit: endpoint repo not wired; cap not enforced")
 				next.ServeHTTP(w, r)
 				return
 			}
@@ -36,8 +36,8 @@ func RateLimitAndCapMiddleware(repo WebhookEndpointRepository) func(http.Handler
 
 			count, err := repo.CountByTenantID(r.Context(), tenant.TenantID)
 			if err != nil {
-				slog.Error("webhook rate limit: failed to count endpoints",
-					"tenant_id", tenant.TenantID, "err", err)
+				slog.ErrorContext(r.Context(), "webhook rate limit: failed to count endpoints",
+					"tenant_id", tenant.TenantID, "error", err)
 				// Fail closed: do not allow creation when the cap cannot be verified.
 				resp.Error(w, http.StatusServiceUnavailable,
 					"Unable to verify webhook endpoint quota, try again later")

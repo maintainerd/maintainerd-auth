@@ -3,6 +3,7 @@ package response
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"math"
 	"net/http"
@@ -159,13 +160,15 @@ func ErrorWithCode(w http.ResponseWriter, status int, code, err string, details 
 
 // ValidationError sends a validation error response with HTTP 400 status
 func ValidationError(w http.ResponseWriter, err error) {
-	if ve, ok := err.(validation.Errors); ok {
+	var ve validation.Errors
+	if errors.As(err, &ve) {
 		Error(w, http.StatusBadRequest, "Validation failed", ve)
 		return
 	}
 	// A rule that failed to run (not a rule the input broke) carries internal
 	// text; every other error here comes from a validator and is client-facing.
-	if ie, ok := err.(validation.InternalError); ok {
+	var ie validation.InternalError
+	if errors.As(err, &ie) {
 		slog.Error("validation rule failed to run", "error", ie.Error())
 		Error(w, http.StatusBadRequest, "Validation failed")
 		return
@@ -222,7 +225,7 @@ var httpStatus = map[apperror.Kind]int{
 func HandleServiceError(w http.ResponseWriter, r *http.Request, fallbackMsg string, err error) {
 	c := apperror.Classify(err)
 	if c.Kind == apperror.KindInternal {
-		LoggerFromContext(r.Context()).Error("internal service error", "error", err.Error())
+		LoggerFromContext(r.Context()).ErrorContext(r.Context(), "internal service error", "error", err.Error())
 		Error(w, http.StatusInternalServerError, fallbackMsg)
 		return
 	}

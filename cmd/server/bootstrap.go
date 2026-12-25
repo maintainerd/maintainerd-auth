@@ -42,9 +42,9 @@ func run(ctx context.Context) error {
 	// SSL, gRPC TLS, and HTTPS secret stores, sends HSTS, and disables gRPC
 	// reflection. "development" relaxes those for local work.
 	if config.AppEnv == "production" {
-		slog.Info("startup: running in production mode — TLS/SSL enforcement and HSTS active", "app_env", config.AppEnv)
+		slog.InfoContext(ctx, "startup: running in production mode — TLS/SSL enforcement and HSTS active", "app_env", config.AppEnv)
 	} else {
-		slog.Warn("startup: running in development mode — security hardening relaxed (no HSTS; DB/gRPC TLS and HTTPS secret stores not enforced). Set APP_ENV=production for a hardened deployment.", "app_env", config.AppEnv)
+		slog.WarnContext(ctx, "startup: running in development mode — security hardening relaxed (no HSTS; DB/gRPC TLS and HTTPS secret stores not enforced). Set APP_ENV=production for a hardened deployment.", "app_env", config.AppEnv)
 	}
 
 	// Start tracing and metrics before downstream dependencies are initialized
@@ -89,7 +89,7 @@ func run(ctx context.Context) error {
 	// Existing tenants receive palette updates to the system themes they never
 	// edited (UIX-211). Not fatal: a failure leaves the stored themes as they were.
 	if err := seeder.RefreshSystemBranding(db); err != nil {
-		slog.Warn("Refresh system branding", "error", err)
+		slog.WarnContext(ctx, "Refresh system branding", "error", err)
 	}
 
 	// internal/app owns domain composition; cmd/server only receives the fully

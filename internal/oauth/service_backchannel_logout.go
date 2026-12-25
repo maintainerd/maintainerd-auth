@@ -168,7 +168,7 @@ func (n *backchannelLogoutNotifier) notify(ctx context.Context, find func(contex
 		var wg sync.WaitGroup
 		for _, target := range targets {
 			if !isDeliverableLogoutURI(target.BackchannelLogoutURI) {
-				slog.Warn("backchannel logout: skipping non-deliverable uri",
+				slog.WarnContext(ctx, "backchannel logout: skipping non-deliverable uri",
 					"client_id", target.Identifier, "uri", target.BackchannelLogoutURI)
 				continue
 			}
@@ -179,7 +179,7 @@ func (n *backchannelLogoutNotifier) notify(ctx context.Context, find func(contex
 
 				token, err := n.logoutToken(ctx, issuer, t)
 				if err != nil {
-					slog.Error("backchannel logout: token minting failed",
+					slog.ErrorContext(ctx, "backchannel logout: token minting failed",
 						"client_id", t.Identifier, "error", err)
 					return
 				}

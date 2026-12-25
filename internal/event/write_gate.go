@@ -104,7 +104,7 @@ func (wg *WriteGate) listenInvalidation(ctx context.Context, ch <-chan *redis.Me
 			if !ok {
 				return
 			}
-			slog.Debug("write gate invalidation received", "channel", msg.Channel)
+			slog.DebugContext(ctx, "write gate invalidation received", "channel", msg.Channel)
 			wg.resetTenantState()
 		}
 	}
@@ -166,7 +166,7 @@ func (wg *WriteGate) ensureTenantState(ctx context.Context, tenantID int64) {
 		if err != nil {
 			// Not cached: ShouldEmit already emits when the state is unknown, and
 			// a cached guess outlived the DB error (DAT-009).
-			slog.Error("write gate: check tenant listeners failed", "tenant_id", tenantID, "err", err)
+			slog.ErrorContext(ctx, "write gate: check tenant listeners failed", "tenant_id", tenantID, "error", err)
 		} else {
 			wg.tenantHasListener[tenantID] = has
 		}
@@ -175,7 +175,7 @@ func (wg *WriteGate) ensureTenantState(ctx context.Context, tenantID int64) {
 	if _, ok := wg.tenantDisabledKeys[tenantID]; !ok {
 		disabledKeys, err := wg.tenantEventTypeRepo.FindDisabledKeysByTenantID(ctx, tenantID)
 		if err != nil {
-			slog.Error("write gate: load disabled keys failed", "tenant_id", tenantID, "err", err)
+			slog.ErrorContext(ctx, "write gate: load disabled keys failed", "tenant_id", tenantID, "error", err)
 		} else {
 			disabledMap := make(map[string]bool, len(disabledKeys))
 			for _, k := range disabledKeys {
@@ -200,13 +200,13 @@ func (wg *WriteGate) needsRefresh() bool {
 func (wg *WriteGate) refreshActiveTypes(ctx context.Context) {
 	defer func() {
 		if r := recover(); r != nil {
-			slog.Warn("write gate: refresh active types panicked", "panic", r)
+			slog.WarnContext(ctx, "write gate: refresh active types panicked", "panic", r)
 		}
 	}()
 
 	active, err := wg.eventTypeRepo.FindAllActive(ctx)
 	if err != nil {
-		slog.Error("write gate: load active event types failed", "err", err)
+		slog.ErrorContext(ctx, "write gate: load active event types failed", "error", err)
 		return
 	}
 
@@ -247,7 +247,7 @@ func (wg *WriteGate) InvalidateTenant(ctx context.Context, tenantID int64) {
 		// Best-effort cross-replica invalidation; log failures so a dropped
 		// publish (Redis blip) that leaves other replicas stale is visible.
 		if err := wg.rdb.Publish(ctx, writeGateInvalidationChan, tenantID).Err(); err != nil {
-			slog.Error("write gate: publish invalidation failed", "tenant_id", tenantID, "err", err)
+			slog.ErrorContext(ctx, "write gate: publish invalidation failed", "tenant_id", tenantID, "error", err)
 		}
 	}
 }

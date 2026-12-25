@@ -913,7 +913,7 @@ func (s *userService) notifyEmailReplacedByAdmin(ctx context.Context, user *User
 		BodyHTML:  fmt.Sprintf("<p>%s</p>", bodyPlain),
 		BodyPlain: bodyPlain,
 	}); err != nil {
-		slog.Error("user: failed to notify previous email of an administrative address change",
+		slog.ErrorContext(ctx, "user: failed to notify previous email of an administrative address change",
 			"error", err, "user_id", user.UserID)
 	}
 }

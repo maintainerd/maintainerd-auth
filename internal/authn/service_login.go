@@ -500,7 +500,7 @@ func (s *loginService) checkPasswordExpiry(ctx context.Context, user *User, tena
 	if clock.Now(s.clock).After(deadline) {
 		user.ForcePasswordChange = true
 		if err := s.userRepo.UpdateByID(ctx, user.UserID, map[string]any{"force_password_change": true}); err != nil {
-			slog.Warn("failed to set force_password_change", "user_id", user.UserID, "err", err)
+			slog.WarnContext(ctx, "failed to set force_password_change", "user_id", user.UserID, "error", err)
 		}
 	}
 }
@@ -512,7 +512,7 @@ func (s *loginService) checkTemporaryPasswordExpiry(ctx context.Context, user *U
 	if clock.Now(s.clock).Before(*user.TemporaryPasswordExpiresAt) {
 		return nil
 	}
-	slog.Warn("temporary password expired", "user_id", user.UserID, "tenant_id", tenantID)
+	slog.WarnContext(ctx, "temporary password expired", "user_id", user.UserID, "tenant_id", tenantID)
 	if s.authEventService != nil {
 		s.authEventService.Log(ctx, authevent.AuthEventInput{
 			TenantID:    tenantID,
@@ -777,10 +777,10 @@ func (s *loginService) checkCompromisedPassword(ctx context.Context, user *User,
 		return
 	}
 	if security.CheckHIBPPassword(ctx, []byte(password)) {
-		slog.Warn("compromised password detected at login, forcing password change", "user_id", user.UserID)
+		slog.WarnContext(ctx, "compromised password detected at login, forcing password change", "user_id", user.UserID)
 		user.ForcePasswordChange = true
 		if err := s.userRepo.UpdateByID(ctx, user.UserID, map[string]any{"force_password_change": true}); err != nil {
-			slog.Warn("failed to set force_password_change for compromised credential", "user_id", user.UserID, "err", err)
+			slog.WarnContext(ctx, "failed to set force_password_change for compromised credential", "user_id", user.UserID, "error", err)
 		}
 		s.authEventService.Log(ctx, authevent.AuthEventInput{
 			TenantID:    tenantID,
@@ -809,7 +809,7 @@ func (s *loginService) updateLoginTimestamps(ctx context.Context, user *User) {
 		"last_login_at": now,
 		"login_count":   gorm.Expr("login_count + 1"),
 	}); err != nil {
-		slog.Warn("failed to update login timestamps", "user_id", user.UserID, "err", err)
+		slog.WarnContext(ctx, "failed to update login timestamps", "user_id", user.UserID, "error", err)
 	}
 }
 

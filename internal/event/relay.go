@@ -68,7 +68,7 @@ func (r *Relay) processBatch(ctx context.Context) {
 	// never process the same outbox row.
 	rows, err := r.outboxRepo.ClaimUnpublished(ctx, relayBatchSize)
 	if err != nil {
-		slog.Error("relay: claim unpublished failed", "err", err)
+		slog.ErrorContext(ctx, "relay: claim unpublished failed", "error", err)
 		return
 	}
 	if len(rows) == 0 {
@@ -104,10 +104,10 @@ func (r *Relay) deliverOne(ctx context.Context, row *Outbox) {
 
 	if !webhookDone {
 		if err := r.deliverWebhook(ctx, row); err != nil {
-			slog.Error("relay: webhook delivery failed",
-				"event_type", row.EventType, "tenant_id", row.TenantID, "outbox_id", row.OutboxID, "err", err)
+			slog.ErrorContext(ctx, "relay: webhook delivery failed",
+				"event_type", row.EventType, "tenant_id", row.TenantID, "outbox_id", row.OutboxID, "error", err)
 		} else if mErr := r.outboxRepo.MarkWebhookDelivered(ctx, row.OutboxID); mErr != nil {
-			slog.Error("relay: mark webhook delivered failed", "outbox_id", row.OutboxID, "err", mErr)
+			slog.ErrorContext(ctx, "relay: mark webhook delivered failed", "outbox_id", row.OutboxID, "error", mErr)
 		} else {
 			webhookDone = true
 		}
@@ -115,10 +115,10 @@ func (r *Relay) deliverOne(ctx context.Context, row *Outbox) {
 
 	if !brokerDone {
 		if err := r.deliverBroker(ctx, row); err != nil {
-			slog.Error("relay: broker delivery failed",
-				"event_type", row.EventType, "tenant_id", row.TenantID, "outbox_id", row.OutboxID, "err", err)
+			slog.ErrorContext(ctx, "relay: broker delivery failed",
+				"event_type", row.EventType, "tenant_id", row.TenantID, "outbox_id", row.OutboxID, "error", err)
 		} else if mErr := r.outboxRepo.MarkBrokerPublished(ctx, row.OutboxID); mErr != nil {
-			slog.Error("relay: mark broker published failed", "outbox_id", row.OutboxID, "err", mErr)
+			slog.ErrorContext(ctx, "relay: mark broker published failed", "outbox_id", row.OutboxID, "error", mErr)
 		} else {
 			brokerDone = true
 		}
@@ -131,7 +131,7 @@ func (r *Relay) deliverOne(ctx context.Context, row *Outbox) {
 	// webhook arm reports success once the fan-out is durably recorded.
 	if webhookDone && brokerDone {
 		if err := r.outboxRepo.MarkPublished(ctx, row.OutboxID); err != nil {
-			slog.Error("relay: mark published failed", "outbox_id", row.OutboxID, "err", err)
+			slog.ErrorContext(ctx, "relay: mark published failed", "outbox_id", row.OutboxID, "error", err)
 		}
 	}
 }
@@ -143,7 +143,7 @@ func runUntilCancelled(ctx context.Context, name string, loop func()) {
 		func() {
 			defer func() {
 				if rec := recover(); rec != nil {
-					slog.Error(name+": loop panicked, restarting", "panic", rec)
+					slog.ErrorContext(ctx, name+": loop panicked, restarting", "panic", rec)
 				}
 			}()
 			loop()

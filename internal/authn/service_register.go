@@ -218,7 +218,7 @@ func enforceRegistrationAbuseControls(ctx context.Context, tenantID int64, regPo
 			captchaToken := registrationCaptchaTokenFromContext(ctx)
 			clientIP := middleware.ClientIPFromContext(ctx)
 			if err := secVerifyCaptcha(ctx, captchaToken, clientIP); err != nil {
-				slog.Warn("registration rejected: signup CAPTCHA not verified", "tenant_id", tenantID, "err", err)
+				slog.WarnContext(ctx, "registration rejected: signup CAPTCHA not verified", "tenant_id", tenantID, "error", err)
 				return apperror.NewValidation("captcha verification failed")
 			}
 		}
@@ -680,7 +680,7 @@ func (s *registerService) RegisterPublic(
 
 	if email != nil && *email != "" && needEmailVerification && s.emailVerificationSvc != nil {
 		if _, err := s.emailVerificationSvc.SendVerificationEmail(ctx, *email, clientID, tenantID); err != nil {
-			slog.Warn("failed to send verification email during registration", "email", logging.Sanitize(*email), "err", err)
+			slog.WarnContext(ctx, "failed to send verification email during registration", "email", logging.Sanitize(*email), "error", err)
 		}
 	}
 

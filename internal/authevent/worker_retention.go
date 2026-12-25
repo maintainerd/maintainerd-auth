@@ -38,7 +38,7 @@ func StartRetentionRunner(ctx context.Context, lock database.JobLock, deleter Re
 		interval = DefaultRetentionInterval
 	}
 
-	slog.Info("retention: starting auth event retention runner",
+	slog.InfoContext(ctx, "retention: starting auth event retention runner",
 		"retention_days", int(retention.Hours()/24),
 		"interval_hours", int(interval.Hours()),
 	)
@@ -49,7 +49,7 @@ func StartRetentionRunner(ctx context.Context, lock database.JobLock, deleter Re
 	for {
 		select {
 		case <-ctx.Done():
-			slog.Info("retention: shutting down")
+			slog.InfoContext(ctx, "retention: shutting down")
 			return
 		case <-ticker.C:
 			lock.Run(ctx, "auth event retention", func() { runAuthEventRetention(ctx, deleter, partitions, retention) })
@@ -61,9 +61,9 @@ func runAuthEventRetention(ctx context.Context, deleter RetentionDeleter, partit
 	now := time.Now().UTC()
 	count, cutoff, err := deleteExpiredAuthEvents(ctx, deleter, now, retention)
 	if err != nil {
-		slog.Error("retention: failed to delete old auth events", "error", err)
+		slog.ErrorContext(ctx, "retention: failed to delete old auth events", "error", err)
 	} else if count > 0 {
-		slog.Info("retention: deleted old auth events",
+		slog.InfoContext(ctx, "retention: deleted old auth events",
 			"count", count,
 			"cutoff", cutoff.Format(time.RFC3339),
 		)
@@ -74,14 +74,14 @@ func runAuthEventRetention(ctx context.Context, deleter RetentionDeleter, partit
 	// events longer than the default (PLT-009).
 	cutoffForPartitions, err := partitions.PartitionDropCutoff(ctx, now, retention)
 	if err != nil {
-		slog.Error("retention: cannot read tenant retention; not dropping partitions", "error", err)
+		slog.ErrorContext(ctx, "retention: cannot read tenant retention; not dropping partitions", "error", err)
 		return
 	}
 	dropped, err := partitions.DropExpiredPartitions(ctx, cutoffForPartitions)
 	if err != nil {
-		slog.Error("retention: failed to drop expired partitions", "error", err)
+		slog.ErrorContext(ctx, "retention: failed to drop expired partitions", "error", err)
 	} else if dropped > 0 {
-		slog.Info("retention: dropped expired partitions", "count", dropped)
+		slog.InfoContext(ctx, "retention: dropped expired partitions", "count", dropped)
 	}
 }
 

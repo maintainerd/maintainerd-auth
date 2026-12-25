@@ -74,10 +74,10 @@ func (s *replayService) ReplayToAll(ctx context.Context, tenantID int64, eventID
 	res := ReplayAllResult{Total: len(endpoints)}
 	for _, ep := range endpoints {
 		if err := s.replay(ctx, ep, eventID, true); err != nil {
-			slog.Warn("webhook replay: delivery failed",
+			slog.WarnContext(ctx, "webhook replay: delivery failed",
 				"endpoint", ep.WebhookEndpointID,
 				"event_id", eventID,
-				"err", err,
+				"error", err,
 			)
 			continue
 		}

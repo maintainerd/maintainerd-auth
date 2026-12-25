@@ -56,7 +56,7 @@ func InitDB(ctx context.Context) (*gorm.DB, error) {
 		return nil, fmt.Errorf("failed to register otelgorm plugin: %w", err)
 	}
 
-	slog.Info("Database connected",
+	slog.InfoContext(ctx, "Database connected",
 		"max_open_conns", DBMaxOpenConns,
 		"max_idle_conns", DBMaxIdleConns,
 		"conn_max_lifetime_sec", DBConnMaxLifetimeSec,

@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"log/slog"
 	"strings"
@@ -170,7 +171,7 @@ func AssessLoginThreat(ctx context.Context, tenantID int64, ip, userAgent string
 			case count >= limit/2:
 				volumeScore, volumeReason = 40, "elevated failure velocity from this IP"
 			}
-		} else if err != nil && err != redis.Nil {
+		} else if err != nil && !errors.Is(err, redis.Nil) {
 			logVelocityDegraded(ctx, tenantID, err)
 		}
 
@@ -184,7 +185,7 @@ func AssessLoginThreat(ctx context.Context, tenantID int64, ip, userAgent string
 			case half > 0 && distinct >= half:
 				distinctScore, distinctReason = 50, "elevated distinct-account failures from one IP"
 			}
-		} else if err != nil && err != redis.Nil {
+		} else if err != nil && !errors.Is(err, redis.Nil) {
 			logVelocityDegraded(ctx, tenantID, err)
 		}
 	}
@@ -276,7 +277,7 @@ func RecordLoginThreatSuccess(ctx context.Context, tenantID, userID int64, ip, u
 		key := threatDeviceKey(tenantID, userID, fingerprint)
 		_, err := rateLimiterClient.SetArgs(ctx, key, time.Now().UTC().Format(time.RFC3339), redis.SetArgs{Mode: "NX", TTL: 365 * 24 * time.Hour}).Result()
 		isNew := err == nil
-		if err == redis.Nil { // key already existed; not new, not an error
+		if errors.Is(err, redis.Nil) { // key already existed; not new, not an error
 			isNew = false
 			err = nil
 		}

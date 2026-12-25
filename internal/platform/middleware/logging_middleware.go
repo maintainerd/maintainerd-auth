@@ -61,7 +61,7 @@ func LoggingMiddleware(next http.Handler) http.Handler {
 
 		// Structured access log — emitted after the handler returns so the
 		// status code and latency are both known.
-		logger.Info("request",
+		logger.InfoContext(ctx, "request",
 			"method", logging.Sanitize(r.Method),
 			"path", logging.Sanitize(r.URL.Path),
 			"status", rec.status,

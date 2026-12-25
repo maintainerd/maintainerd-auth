@@ -105,13 +105,13 @@ func ConnectAMQP(ctx context.Context, cfg *AMQPConfig) (func(ctx context.Context
 	returns := ch.NotifyReturn(make(chan amqp.Return, 16))
 	go func() {
 		for r := range returns {
-			slog.Error("amqp: message returned as unroutable",
+			slog.ErrorContext(ctx, "amqp: message returned as unroutable",
 				"exchange", r.Exchange, "routing_key", r.RoutingKey,
 				"message_id", r.MessageId, "reply_text", r.ReplyText)
 		}
 	}()
 
-	slog.Info("amqp: connected to RabbitMQ", "broker", redactAMQPURL(cfg.URL))
+	slog.InfoContext(ctx, "amqp: connected to RabbitMQ", "broker", redactAMQPURL(cfg.URL))
 
 	publish := func(ctx context.Context, exchange, routingKey string, body []byte, messageID, eventType string) error {
 		dConf, err := ch.PublishWithDeferredConfirmWithContext(ctx,
@@ -146,7 +146,7 @@ func ConnectAMQP(ctx context.Context, cfg *AMQPConfig) (func(ctx context.Context
 	closeFn := func() {
 		_ = ch.Close()
 		_ = conn.Close()
-		slog.Info("amqp: disconnected from RabbitMQ")
+		slog.InfoContext(ctx, "amqp: disconnected from RabbitMQ")
 	}
 
 	return publish, closeFn, nil

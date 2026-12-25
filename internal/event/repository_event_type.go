@@ -2,6 +2,7 @@ package event
 
 import (
 	"context"
+	"errors"
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"gorm.io/gorm"
@@ -52,7 +53,7 @@ func (r *eventTypeRepository) FindByKey(ctx context.Context, key string) (*Event
 	var et EventType
 	err := r.Conn(ctx).Where("key = ?", key).First(&et).Error
 	if err != nil {
-		if err == gorm.ErrRecordNotFound {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, nil
 		}
 		return nil, err
@@ -64,7 +65,7 @@ func (r *eventTypeRepository) FindByKeyAndTenantID(ctx context.Context, key stri
 	var et EventType
 	err := r.Conn(ctx).Where("key = ?", key).Scopes(database.TenantScope(tenantID)).First(&et).Error
 	if err != nil {
-		if err == gorm.ErrRecordNotFound {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, nil
 		}
 		return nil, err

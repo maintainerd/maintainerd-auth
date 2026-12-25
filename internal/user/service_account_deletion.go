@@ -171,15 +171,15 @@ func (s *accountService) deleteAccount(ctx context.Context, userID int64, curren
 
 	if e := s.anonymizer.AnonymizeUser(ctx, userID); e != nil {
 		// The account is already disabled; back to pending so the worker retries.
-		slog.Error("account deletion: immediate erasure failed", "user_id", userID, "error", e)
+		slog.ErrorContext(ctx, "account deletion: immediate erasure failed", "user_id", userID, "error", e)
 		if re := s.erasureRepo.MarkPending(ctx, request.DataErasureRequestID); re != nil {
-			slog.Warn("account deletion: revert to pending failed", "request_id", request.DataErasureRequestID, "error", re)
+			slog.WarnContext(ctx, "account deletion: revert to pending failed", "request_id", request.DataErasureRequestID, "error", re)
 		}
 		span.SetStatus(codes.Ok, "erasure deferred to the worker")
 		return &AccountDeletionResult{ScheduledFor: scheduledFor}, nil
 	}
 	if e := s.erasureRepo.MarkCompleted(ctx, request.DataErasureRequestID, time.Now()); e != nil {
-		slog.Warn("account deletion: mark completed failed", "request_id", request.DataErasureRequestID, "error", e)
+		slog.WarnContext(ctx, "account deletion: mark completed failed", "request_id", request.DataErasureRequestID, "error", e)
 	}
 	s.logDeletionEvent(ctx, user, authevent.AuthEventTypeUserErased, authevent.AuthEventSeverityWarn, "Account erased")
 	span.SetStatus(codes.Ok, "")
@@ -352,7 +352,7 @@ func (s *accountService) sendDeletionScheduledEmail(ctx context.Context, user *U
 	}
 	var tenant Tenant
 	if err := s.db.WithContext(ctx).Select("name", "is_system").Where("tenant_id = ?", user.TenantID).Take(&tenant).Error; err != nil {
-		slog.Warn("account deletion: tenant lookup for email failed", "tenant_id", user.TenantID, "error", err)
+		slog.WarnContext(ctx, "account deletion: tenant lookup for email failed", "tenant_id", user.TenantID, "error", err)
 		return
 	}
 	data := struct{ CancelURL, ScheduledFor, LogoURL string }{
@@ -372,6 +372,6 @@ func (s *accountService) sendDeletionScheduledEmail(ctx context.Context, user *U
 	if err := email.SendEmail(ctx, s.mailer, email.SendEmailParams{
 		TenantID: user.TenantID, To: to, Subject: msg.Subject, BodyHTML: msg.BodyHTML, BodyPlain: msg.BodyPlain,
 	}); err != nil {
-		slog.Warn("account deletion: email not delivered", "tenant_id", user.TenantID, "error", err)
+		slog.WarnContext(ctx, "account deletion: email not delivered", "tenant_id", user.TenantID, "error", err)
 	}
 }

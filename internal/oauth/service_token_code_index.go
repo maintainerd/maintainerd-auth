@@ -86,7 +86,7 @@ func (s *oauthTokenService) rememberTokenIssuedFromCode(ctx context.Context, cod
 		ExpiresAt:       expiresAt,
 		RefreshFamilyID: refreshFamily,
 	}, ttl); err != nil {
-		slog.Warn("could not index the access token issued for this authorization code; a later code replay will not be able to revoke it",
+		slog.WarnContext(ctx, "could not index the access token issued for this authorization code; a later code replay will not be able to revoke it",
 			"error", err)
 	}
 }
@@ -108,7 +108,7 @@ func (s *oauthTokenService) revokeTokensIssuedFromCode(ctx context.Context, code
 	// sessions on this client are none of the replay's business (OAU-036).
 	if record.RefreshFamilyID != uuid.Nil && s.refreshTokenRepo != nil {
 		if _, err := s.refreshTokenRepo.RevokeByFamily(ctx, record.RefreshFamilyID); err != nil {
-			slog.Error("authorization code replay detected but the refresh family it issued could NOT be revoked",
+			slog.ErrorContext(ctx, "authorization code replay detected but the refresh family it issued could NOT be revoked",
 				"error", err)
 		}
 	}
@@ -122,7 +122,7 @@ func (s *oauthTokenService) revokeTokensIssuedFromCode(ctx context.Context, code
 		actorUserID = &authCode.UserID
 	}
 	if err := s.revokeAccessJTI(ctx, tenantID, record.JTI, "security_event", record.ExpiresAt, nil); err != nil {
-		slog.Error("authorization code replay detected but the access token it issued could NOT be revoked",
+		slog.ErrorContext(ctx, "authorization code replay detected but the access token it issued could NOT be revoked",
 			"error", err)
 		return
 	}

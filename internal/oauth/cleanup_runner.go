@@ -94,9 +94,9 @@ func StartCleanupRunner(ctx context.Context, lock CleanupLock, interval time.Dur
 				}
 			})
 			if err != nil {
-				slog.Warn("cleanup runner: advisory lock failed", "err", err)
+				slog.WarnContext(ctx, "cleanup runner: advisory lock failed", "error", err)
 			} else if !ran {
-				slog.Debug("cleanup runner: another replica holds the cleanup lock")
+				slog.DebugContext(ctx, "cleanup runner: another replica holds the cleanup lock")
 			}
 		}
 	}
@@ -104,7 +104,7 @@ func StartCleanupRunner(ctx context.Context, lock CleanupLock, interval time.Dur
 
 func logCleanup(table string, deleted int64, err error) {
 	if err != nil {
-		slog.Warn("cleanup runner: delete failed", "table", table, "err", err)
+		slog.Warn("cleanup runner: delete failed", "table", table, "error", err)
 	} else if deleted > 0 {
 		slog.Info("cleanup runner: cleaned expired rows", "table", table, "count", deleted)
 	}

@@ -1,6 +1,7 @@
 package seeder
 
 import (
+	"errors"
 	"log/slog"
 
 	"github.com/google/uuid"
@@ -46,7 +47,7 @@ func seedRegistrationFlowWithRoleNames(db *gorm.DB, tenantID int64, name, descri
 		slog.Info("Registration flow already exists, skipping", "name", name, "id", existing.RegistrationFlowID)
 		return nil
 	}
-	if err != gorm.ErrRecordNotFound {
+	if !errors.Is(err, gorm.ErrRecordNotFound) {
 		return err
 	}
 

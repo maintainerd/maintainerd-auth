@@ -45,7 +45,7 @@ func (s *eventService) Emit(ctx context.Context, event *IntegrationEvent) (*Inte
 
 	if !s.writeGate.ShouldEmit(ctx, event.EventType, event.TenantID) {
 		span.SetAttributes(attribute.Bool("event.gated", true))
-		slog.Debug("event: gated, skipping emit",
+		slog.DebugContext(ctx, "event: gated, skipping emit",
 			"event_type", event.EventType,
 			"tenant_id", event.TenantID,
 		)

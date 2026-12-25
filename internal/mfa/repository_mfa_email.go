@@ -2,6 +2,7 @@ package mfa
 
 import (
 	"context"
+	"errors"
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"gorm.io/gorm"
@@ -26,7 +27,7 @@ func (r *userMFAEmailRepository) FindByUserID(ctx context.Context, userID int64)
 	var record UserMFAEmail
 	err := database.Conn(ctx, r.db).Where("user_id = ?", userID).First(&record).Error
 	if err != nil {
-		if err == gorm.ErrRecordNotFound {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, nil
 		}
 		return nil, err

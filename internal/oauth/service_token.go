@@ -561,7 +561,8 @@ func (s *oauthTokenService) exchangeRefreshToken(ctx context.Context, req OAuthT
 	}
 	if txErr != nil {
 		// Check if it's an OAuthError from generateTokens.
-		if oe, ok := txErr.(*apperror.OAuthError); ok {
+		var oe *apperror.OAuthError
+		if errors.As(txErr, &oe) {
 			return nil, oe
 		}
 		// A concurrent refresh rotated this token first: one winner, and the
@@ -1171,7 +1172,7 @@ func (s *oauthTokenService) resolveSessionAuthContext(ctx context.Context, sessi
 		sessionCtx, err = s.sessionAuthResolver.ResolveSessionAuthContext(ctx, session.id)
 	}
 	if err != nil {
-		slog.Warn("could not read the session's authentication context; the token will assert single-factor password and step-up routes will re-challenge",
+		slog.WarnContext(ctx, "could not read the session's authentication context; the token will assert single-factor password and step-up routes will re-challenge",
 			"error", err)
 		return fallback
 	}

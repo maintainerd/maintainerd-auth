@@ -445,7 +445,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	// so no client IP leaves the server. Disabled (no-op) when unset/unreadable.
 	var geoResolver geoip.Resolver
 	if g, geoErr := geoip.New(config.GetEnvOrDefault("GEOIP_DB_PATH", "")); geoErr != nil {
-		slog.Warn("geoip: trusted-device geolocation disabled", "error", geoErr)
+		slog.WarnContext(ctx, "geoip: trusted-device geolocation disabled", "error", geoErr)
 	} else {
 		geoResolver = g
 	}

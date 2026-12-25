@@ -176,16 +176,16 @@ func (s *smsLoginService) SendOTP(ctx context.Context, phone string, clientID, t
 
 	provider, smsErr := newSMSProvider(ctx, s.messenger, tenantIDVal)
 	if smsErr != nil {
-		slog.Warn("SMS provider init failed; login OTP not delivered", "err", smsErr, "phone", logging.Sanitize(phone), "otp", security.RedactedOTP(otp))
+		slog.WarnContext(ctx, "SMS provider init failed; login OTP not delivered", "error", smsErr, "phone", logging.Sanitize(phone), "otp", security.RedactedOTP(otp))
 	} else if provider != nil {
 		data := struct{ OTP string }{OTP: otp}
 		msg, tplErr := sms.RenderTemplate(s.messenger, "sms:login:otp", tenantIDVal, data)
 		if tplErr != nil {
-			slog.Warn("SMS template render failed, using fallback", "err", tplErr)
+			slog.WarnContext(ctx, "SMS template render failed, using fallback", "error", tplErr)
 			msg = fmt.Sprintf("Your verification code is: %s", otp)
 		}
 		if sendErr := provider.Send(ctx, phone, msg); sendErr != nil {
-			slog.Error("SMS send failed", "err", sendErr)
+			slog.ErrorContext(ctx, "SMS send failed", "error", sendErr)
 		}
 	}
 

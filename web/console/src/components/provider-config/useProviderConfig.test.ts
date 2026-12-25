@@ -233,3 +233,52 @@ describe('useProviderConfig — SAML sign_authn_requests', () => {
     expect(result.current.buildConfig().sign_authn_requests).toBe(false)
   })
 })
+
+describe('useProviderConfig — SAML Email Attribute (UIX-304)', () => {
+  it('sends the attribute as attribute_mapping { <attribute>: "email" }, never as email_attribute', () => {
+    const { result } = renderHook(() => useProviderConfig('saml'))
+    act(() => result.current.setFieldValue('email_attribute', ' mail '))
+    const config = result.current.buildConfig()
+    expect(config).not.toHaveProperty('email_attribute')
+    expect(config.attribute_mapping).toEqual({ mail: 'email' })
+  })
+
+  it('sends no mapping when the field is blank', () => {
+    const { result } = renderHook(() => useProviderConfig('saml'))
+    const config = result.current.buildConfig()
+    expect(config).not.toHaveProperty('email_attribute')
+    expect(config).not.toHaveProperty('attribute_mapping')
+  })
+
+  it('shows a saved mapping in the field and keeps the entries the form has no field for', () => {
+    const { result } = renderHook(() => useProviderConfig('saml'))
+    act(() => result.current.load({ attribute_mapping: { mail: 'email', cn: 'name', bad: 3 } }, 'saml'))
+    expect(result.current.values.email_attribute).toBe('mail')
+
+    act(() => result.current.setFieldValue('email_attribute', 'emailaddress'))
+    expect(result.current.buildConfig().attribute_mapping).toEqual({ emailaddress: 'email', cn: 'name' })
+
+    act(() => result.current.setFieldValue('email_attribute', ''))
+    expect(result.current.buildConfig().attribute_mapping).toEqual({ cn: 'name' })
+  })
+
+  it('loads a config without a mapping, and a mapping that is not an object', () => {
+    const { result } = renderHook(() => useProviderConfig('saml'))
+    act(() => result.current.load({ attribute_mapping: ['email'] }, 'saml'))
+    expect(result.current.values.email_attribute ?? '').toBe('')
+    expect(result.current.buildConfig()).not.toHaveProperty('attribute_mapping')
+  })
+
+  it('drops the SAML mapping when the provider changes', () => {
+    const { result, rerender } = renderHook(({ provider }) => useProviderConfig(provider), { initialProps: { provider: 'saml' } })
+    act(() => result.current.load({ attribute_mapping: { cn: 'name' } }, 'saml'))
+    rerender({ provider: 'google' })
+    rerender({ provider: 'saml' })
+    expect(result.current.buildConfig()).not.toHaveProperty('attribute_mapping')
+  })
+
+  it('leaves other providers alone', () => {
+    const { result } = renderHook(() => useProviderConfig('google'))
+    expect(result.current.buildConfig()).not.toHaveProperty('attribute_mapping')
+  })
+})

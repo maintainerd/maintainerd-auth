@@ -131,7 +131,6 @@ test.describe('create identity provider', () => {
   })
 
   test('C-IDP-27 a SAML provider with an Email Attribute is saved with it', async ({ page, operator }) => {
-    knownBug('UIX-304', 'the SAML form sends the Email Attribute as config.email_attribute, which the server refuses as an unknown key (it expects attribute_mapping)')
     const form = new IdpForm(page)
     await form.openCreate()
     const name = slug('qa-samlmail', 40)

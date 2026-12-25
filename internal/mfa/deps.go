@@ -2,10 +2,18 @@ package mfa
 
 import (
 	"context"
+	"time"
 
+	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 )
+
+// SessionElevator raises the browser session after a completed step-up;
+// authn.SessionElevationService serves it. authn owns user_sessions.
+type SessionElevator interface {
+	ElevateSession(ctx context.Context, userID int64, sessionUUID uuid.UUID, acr string, authTime time.Time, amr []string) error
+}
 
 // UserAccounts is the user domain's account service (user.SignInAccountService):
 // the user row mfa reads, the MFA flags it sets on it, and the tenant whose MFA

@@ -194,6 +194,7 @@ func NewApp(ctx context.Context, db *gorm.DB, redisClient *redis.Client) (*App, 
 	// The one clock every expiry, TTL and grace-window decision reads (TST-027).
 	clk := clock.Clock(clock.Real{})
 	r := initRepos(db, clk)
+	tenantGate := newTenantGateResolver(client.NewClientGateRepository(db), r.tenantRepo)
 	appCache := cache.New(redisClient)
 	s, err := initServices(ctx, db, r, appCache, redisClient, clk)
 	if err != nil {
@@ -289,9 +290,9 @@ func NewApp(ctx context.Context, db *gorm.DB, redisClient *redis.Client) (*App, 
 		DataErasureService:                s.dataErasureService,
 		AccountLinkService:                s.accountLinkService,
 		OAuthDPoPNonceRepo:                r.oauthDPoPNonceRepo,
-		DPoPRequirementResolver:           newOAuthDPoPRequirementResolver(db),
-		TenantGateResolver:                newTenantGateResolver(db),
-		TenantStatusReader:                newTenantGateResolver(db),
+		DPoPRequirementResolver:           newOAuthDPoPRequirementResolver(client.NewClientGateRepository(db)),
+		TenantGateResolver:                tenantGate,
+		TenantStatusReader:                tenantGate,
 		CrossTenantPolicy:                 newCrossTenantPolicy(s.tenantService, s.authorizationService),
 		CORSOrigins:                       s.corsOrigins,
 		TenantRefs:                        s.tenantRefs,

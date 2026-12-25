@@ -5,7 +5,9 @@ import (
 	"testing"
 
 	"github.com/DATA-DOG/go-sqlmock"
+	"github.com/maintainerd/maintainerd-auth/internal/client"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
+	"github.com/maintainerd/maintainerd-auth/internal/tenant"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
@@ -22,7 +24,7 @@ func newGateResolverMock(t *testing.T) (*tenantGateResolver, sqlmock.Sqlmock) {
 	if err != nil {
 		t.Fatalf("gorm.Open: %v", err)
 	}
-	return &tenantGateResolver{db: db}, mock
+	return newTenantGateResolver(client.NewClientGateRepository(db), tenant.NewTenantRepository(db)), mock
 }
 
 // The gates fail closed on a lookup error but pass an unknown identity through,
@@ -31,12 +33,35 @@ func newGateResolverMock(t *testing.T) (*tenantGateResolver, sqlmock.Sqlmock) {
 func TestTenantGateResolver(t *testing.T) {
 	t.Run("client resolves to its tenant and flags the console client", func(t *testing.T) {
 		r, mock := newGateResolverMock(t)
-		mock.ExpectQuery(`FROM "clients" JOIN tenants`).WithArgs("acme-console", 1).
-			WillReturnRows(sqlmock.NewRows([]string{"tenant_id", "status", "is_system", "name"}).
-				AddRow(int64(7), "suspended", true, shared.SystemClientNameAuthConsole))
+		mock.ExpectQuery(`FROM "clients"`).WithArgs("acme-console", 1).
+			WillReturnRows(sqlmock.NewRows([]string{"client_id", "tenant_id", "status", "is_system", "name", "dpop_required"}).
+				AddRow(int64(3), int64(7), "active", true, shared.SystemClientNameAuthConsole, false))
+		mock.ExpectQuery(`FROM "tenants"`).WillReturnRows(sqlmock.NewRows([]string{"tenant_id", "status"}).AddRow(int64(7), "suspended"))
 		got, ok, err := r.ResolveTenantByClientID(t.Context(), "acme-console")
 		if err != nil || !ok || got.ID != 7 || got.Status != "suspended" || !got.Console {
 			t.Fatalf("got %+v ok=%v err=%v", got, ok, err)
+		}
+	})
+
+	t.Run("a non-console client is not flagged console", func(t *testing.T) {
+		r, mock := newGateResolverMock(t)
+		mock.ExpectQuery(`FROM "clients"`).
+			WillReturnRows(sqlmock.NewRows([]string{"client_id", "tenant_id", "status", "is_system", "name"}).
+				AddRow(int64(4), int64(7), "active", true, "other-system-client"))
+		mock.ExpectQuery(`FROM "tenants"`).WillReturnRows(sqlmock.NewRows([]string{"tenant_id", "status"}).AddRow(int64(7), "active"))
+		got, ok, err := r.ResolveTenantByClientID(t.Context(), "x")
+		if err != nil || !ok || got.Console {
+			t.Fatalf("got %+v ok=%v err=%v", got, ok, err)
+		}
+	})
+
+	t.Run("a client whose tenant is gone is not found", func(t *testing.T) {
+		r, mock := newGateResolverMock(t)
+		mock.ExpectQuery(`FROM "clients"`).
+			WillReturnRows(sqlmock.NewRows([]string{"client_id", "tenant_id", "status"}).AddRow(int64(4), int64(7), "active"))
+		mock.ExpectQuery(`FROM "tenants"`).WillReturnRows(sqlmock.NewRows([]string{"tenant_id"}))
+		if _, ok, err := r.ResolveTenantByClientID(t.Context(), "x"); ok || err != nil {
+			t.Fatalf("ok=%v err=%v", ok, err)
 		}
 	})
 
@@ -46,6 +71,24 @@ func TestTenantGateResolver(t *testing.T) {
 		_, ok, err := r.ResolveTenantByClientID(t.Context(), "nobody")
 		if ok || err != nil {
 			t.Fatalf("ok=%v err=%v", ok, err)
+		}
+	})
+
+	t.Run("client lookup error is returned so the gates fail closed", func(t *testing.T) {
+		r, mock := newGateResolverMock(t)
+		mock.ExpectQuery(`FROM "clients"`).WillReturnError(errors.New("db down"))
+		if _, _, err := r.ResolveTenantByClientID(t.Context(), "x"); err == nil {
+			t.Fatal("want error")
+		}
+	})
+
+	t.Run("slug resolves a tenant", func(t *testing.T) {
+		r, mock := newGateResolverMock(t)
+		mock.ExpectQuery(`FROM "tenants"`).WithArgs("acme", 1).
+			WillReturnRows(sqlmock.NewRows([]string{"tenant_id", "status"}).AddRow(int64(7), "active"))
+		got, ok, err := r.ResolveTenantBySlug(t.Context(), "acme")
+		if err != nil || !ok || got.ID != 7 || got.Status != "active" {
+			t.Fatalf("got %+v ok=%v err=%v", got, ok, err)
 		}
 	})
 
@@ -70,8 +113,8 @@ func TestTenantGateResolver(t *testing.T) {
 	// MTN-003: the post-auth check on session-less credentials.
 	t.Run("status by id reads a live tenant", func(t *testing.T) {
 		r, mock := newGateResolverMock(t)
-		mock.ExpectQuery(`SELECT "status" FROM "tenants" WHERE tenant_id = \$1 AND deleted_at IS NULL`).WithArgs(int64(7), 1).
-			WillReturnRows(sqlmock.NewRows([]string{"status"}).AddRow("suspended"))
+		mock.ExpectQuery(`FROM "tenants"`).
+			WillReturnRows(sqlmock.NewRows([]string{"tenant_id", "status"}).AddRow(int64(7), "suspended"))
 		status, ok, err := r.TenantStatusByID(t.Context(), 7)
 		if err != nil || !ok || status != "suspended" {
 			t.Fatalf("status=%q ok=%v err=%v", status, ok, err)

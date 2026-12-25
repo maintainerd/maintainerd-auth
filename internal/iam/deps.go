@@ -25,33 +25,6 @@ type Tenant struct {
 
 func (Tenant) TableName() string { return "tenants" }
 
-type UserIdentity struct {
-	UserIdentityID   int64     `gorm:"column:user_identity_id;primaryKey"`
-	UserIdentityUUID uuid.UUID `gorm:"column:user_identity_uuid;unique"`
-	TenantID         int64     `gorm:"column:tenant_id"`
-	UserID           int64     `gorm:"column:user_id"`
-	Sub              string    `gorm:"column:sub"`
-	Tenant           *Tenant   `gorm:"foreignKey:TenantID;references:TenantID"`
-}
-
-func (UserIdentity) TableName() string { return "user_identities" }
-
-type UserRole struct {
-	UserRoleID uuid.UUID
-	UserID     int64
-	RoleID     int64
-}
-
-func (UserRole) TableName() string { return "user_roles" }
-
-type UserToken struct {
-	UserTokenID int64
-	UserID      int64
-	IsRevoked   bool
-}
-
-func (UserToken) TableName() string { return "user_tokens" }
-
 // TenantIDReader resolves the tenant a role is created in; tenant.TenantService
 // serves it (ADR-0005).
 type TenantIDReader interface {

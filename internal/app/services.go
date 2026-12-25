@@ -284,7 +284,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	oauthTenantRepo := newOAuthTenantRepo(db)
 	oauthUserRepo := newOAuthUserRepo(db)
 	oauthUserIdentityRepo := newOAuthUserIdentityRepo(db)
-	authzInvalidator := iam.NewDBAuthorizationTokenInvalidator(db, appCache, appCache)
+	authzInvalidator := iam.NewDBAuthorizationTokenInvalidator(db, user.NewUserAccessRepository(db), appCache, appCache)
 	tenantUOW := tenant.NewGormUnitOfWork(db, r.tenantRepo, r.tenantMemberRepo, tenantCascadeModels())
 
 	// The client domain checks the APIs, permissions and roles it links to
@@ -459,6 +459,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		PhoneRepo: r.mfaPhoneRepo, EmailOTPRepo: r.emailOTPRepo, SMSOTPRepo: r.smsOtpRepo,
 		SecuritySettingRepo: r.securitySettingRepo, AuthEvents: authEventSvc, Minter: tokenMinter,
 		Geo: geoResolver, Audit: auditRecorder,
+		Sessions: authn.NewSessionElevationService(r.userSessionRepo),
 	})
 	if err != nil {
 		return nil, err

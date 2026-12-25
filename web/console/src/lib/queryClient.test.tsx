@@ -55,3 +55,21 @@ describe('one owner per failure (UIX-012)', () => {
     expect(toast.error).not.toHaveBeenCalled()
   })
 })
+
+describe('retry policy (UIX-295)', () => {
+  it('sends a mutation that fails with a 5xx exactly once', async () => {
+    const mutationFn = vi.fn().mockRejectedValue(new ApiError({ message: 'boom', status: 500 }))
+    const { result } = renderHook(() => useMutation({ mutationFn }), { wrapper })
+    await act(async () => {
+      await result.current.mutateAsync().catch(() => undefined)
+    })
+    expect(mutationFn).toHaveBeenCalledTimes(1)
+  })
+
+  it('still retries a read once on a 5xx and never on a 4xx', () => {
+    const retry = queryClient.getDefaultOptions().queries?.retry as (count: number, error: unknown) => boolean
+    expect(retry(0, { status: 500 })).toBe(true)
+    expect(retry(1, { status: 500 })).toBe(false)
+    expect(retry(0, { status: 409 })).toBe(false)
+  })
+})

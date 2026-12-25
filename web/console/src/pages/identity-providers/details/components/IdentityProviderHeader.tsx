@@ -14,6 +14,7 @@ import { DetailHeaderCard, StatusBadge, type DetailAttribute } from "@/component
 import { SystemBadge } from "@/components/badges"
 import { ProviderLogo } from "@/components/provider-config"
 import { useDeleteIdentityProvider, useUpdateIdentityProviderStatus } from "@/hooks/useIdentityProviders"
+import { useCan, useCanAccess } from "@/hooks/useAccess"
 import { useToast } from "@/hooks/useToast"
 import { formatDateTime } from "@/lib/format"
 import { useTranslation } from "react-i18next"
@@ -35,6 +36,10 @@ export function IdentityProviderHeader({ provider, providerId }: IdentityProvide
   const updateStatusMutation = useUpdateIdentityProviderStatus()
   const [showDeleteDialog, setShowDeleteDialog] = useState(false)
   const [statusAction, setStatusAction] = useState<IdentityProviderStatus | null>(null)
+  // The header offers only what the caller's role can do; the server refuses the rest (UIX-298).
+  const mayEdit = useCanAccess()(`/providers/identity/${providerId}/edit`)
+  const mayUpdate = useCan("idp:update")
+  const mayDelete = useCan("idp:delete")
 
   const handleDelete = async () => {
     try {
@@ -62,9 +67,9 @@ export function IdentityProviderHeader({ provider, providerId }: IdentityProvide
   // system providers can't change status or be deleted; the default provider also
   // can't be deactivated or deleted.
   const isActive = provider.status === "active"
-  const canActivate = !provider.is_system && !isActive
-  const canDeactivate = !provider.is_system && isActive && !provider.is_default
-  const canDelete = !provider.is_system && !provider.is_default
+  const canActivate = mayUpdate && !provider.is_system && !isActive
+  const canDeactivate = mayUpdate && !provider.is_system && isActive && !provider.is_default
+  const canDelete = mayDelete && !provider.is_system && !provider.is_default
   const hasMenu = canActivate || canDeactivate || canDelete
 
   const providerLabel = getProviderDisplayName(provider.provider, provider.is_system)
@@ -121,20 +126,22 @@ export function IdentityProviderHeader({ provider, providerId }: IdentityProvide
         attributes={attributes}
         actions={
           <>
-            <Button
-              data-md-details-edit-button
-              variant="outline"
-              size="sm"
-              className="h-9 gap-2"
-              onClick={() =>
-                navigate(`/providers/identity/${providerId}/edit`, {
-                  state: { from: `/providers/identity/${providerId}`, backLabel: t("identityProviders.header.backToDetails") },
-                })
-              }
-            >
-              <Edit className="size-4" />
-              {t("identityProviders.header.edit")}
-            </Button>
+            {mayEdit && (
+              <Button
+                data-md-details-edit-button
+                variant="outline"
+                size="sm"
+                className="h-9 gap-2"
+                onClick={() =>
+                  navigate(`/providers/identity/${providerId}/edit`, {
+                    state: { from: `/providers/identity/${providerId}`, backLabel: t("identityProviders.header.backToDetails") },
+                  })
+                }
+              >
+                <Edit className="size-4" />
+                {t("identityProviders.header.edit")}
+              </Button>
+            )}
             {hasMenu && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>

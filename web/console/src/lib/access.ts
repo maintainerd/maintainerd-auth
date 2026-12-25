@@ -56,8 +56,18 @@ const ROLE_CLIENT_ACTIONS: readonly string[] = [
   "client:identity_provider:delete",
 ]
 
-/** Delete actions with no route of their own (menus check them with useCan, UIX-281, UIX-290). */
-const DELETE_ACTIONS: readonly string[] = ["workload-identity-federation:delete", "webhook-endpoint:delete"]
+/**
+ * Delete and activate actions with no route of their own (menus check them with
+ * useCan, UIX-281, UIX-290, UIX-298).
+ */
+const DELETE_ACTIONS: readonly string[] = [
+  "workload-identity-federation:delete",
+  "webhook-endpoint:delete",
+  "idp:delete",
+  "registration-flow:delete",
+  "branding:activate",
+  "branding:delete",
+]
 
 // First match wins, so specific patterns come before their base.
 const RULES: Rule[] = [

@@ -4,15 +4,19 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"testing"
 
 	sqlmock "github.com/DATA-DOG/go-sqlmock"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/crypto"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gorm.io/datatypes"
+	"gorm.io/gorm"
 )
 
 // ---------------------------------------------------------------------------
@@ -1410,4 +1414,75 @@ func TestIdentityProviderService_CountByStatus_AsksTheRepository(t *testing.T) {
 	n, err := (&identityProviderService{idpRepo: repo}).CountByStatus(context.Background(), 9, "active")
 	require.NoError(t, err)
 	assert.Equal(t, int64(4), n)
+}
+
+func TestDuplicateProviderConflict(t *testing.T) {
+	duplicate := func(constraint string) error {
+		return fmt.Errorf("%w: %w", gorm.ErrDuplicatedKey, &pgconn.PgError{Code: "23505", ConstraintName: constraint})
+	}
+
+	t.Run("a duplicate issuer is a conflict that names the issuer", func(t *testing.T) {
+		err := duplicateProviderConflict(duplicate(uqProviderIssuer), "okta")
+		var conflict *apperror.ConflictError
+		require.ErrorAs(t, err, &conflict)
+		assert.Contains(t, conflict.Reason, "issuer")
+	})
+
+	t.Run("a duplicate name raced past the pre-check keeps the name message", func(t *testing.T) {
+		err := duplicateProviderConflict(duplicate(uqProviderTenantName), "okta")
+		var conflict *apperror.ConflictError
+		require.ErrorAs(t, err, &conflict)
+		assert.Equal(t, "okta idp already exists", conflict.Reason)
+	})
+
+	t.Run("another constraint and other errors pass through", func(t *testing.T) {
+		other := duplicate("uq_identity_providers_identifier")
+		assert.Equal(t, other, duplicateProviderConflict(other, "okta"))
+		plain := errors.New("boom")
+		assert.Equal(t, plain, duplicateProviderConflict(plain, "okta"))
+		bare := gorm.ErrDuplicatedKey
+		assert.Equal(t, bare, duplicateProviderConflict(bare, "okta"))
+	})
+}
+
+func TestIdentityProviderService_SaveDuplicateIssuer(t *testing.T) {
+	tenantID := int64(1)
+	actorUUID := uuid.New()
+	tenantUUID := uuid.New()
+	idpUUID := uuid.New()
+	cfg := datatypes.JSON([]byte(`{}`))
+	duplicateIssuer := func(_ *IdentityProvider) (*IdentityProvider, error) {
+		return nil, fmt.Errorf("%w: %w", gorm.ErrDuplicatedKey, &pgconn.PgError{Code: "23505", ConstraintName: uqProviderIssuer})
+	}
+	actors := &mockActorReader{
+		findActorFn: func(_ uuid.UUID) (*shared.ActorRef, error) { return actorUserWithDefaultTenant(tenantID), nil },
+	}
+
+	t.Run("create answers a 409 about the issuer", func(t *testing.T) {
+		gormDB, mock := newMockGormDB(t)
+		mock.ExpectBegin()
+		mock.ExpectRollback()
+		tenantRepo := &mockTenantRepo{findByUUIDFn: func(_ any, _ ...string) (*Tenant, error) { return &Tenant{TenantID: tenantID, IsSystem: true}, nil }}
+		svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: &mockIdentityProviderRepo{createOrUpdateFn: duplicateIssuer}, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: tenantRepo, Actors: actors})
+		_, err := svc.Create(context.Background(), createInput("idp", "IDP", "local", "password", cfg, "active", tenantUUID.String(), tenantID, actorUUID))
+		var conflict *apperror.ConflictError
+		require.ErrorAs(t, err, &conflict)
+		assert.Contains(t, conflict.Reason, "issuer")
+	})
+
+	t.Run("update answers a 409 about the issuer", func(t *testing.T) {
+		gormDB, mock := newMockGormDB(t)
+		mock.ExpectBegin()
+		mock.ExpectRollback()
+		idp := newIDP(tenantID, "local")
+		idpRepo := &mockIdentityProviderRepo{
+			findByUUIDFn:     func(_ any, _ ...string) (*IdentityProvider, error) { return idp, nil },
+			createOrUpdateFn: duplicateIssuer,
+		}
+		svc := newTestIDPService(t, IdentityProviderServiceDeps{DB: gormDB, IdpRepo: idpRepo, EmailDomainRepo: &mockIdentityProviderEmailDomainRepo{}, TenantRepo: &mockTenantRepo{}, Actors: actors})
+		_, err := svc.Update(context.Background(), updateInput(idpUUID, "local", "d", "local", "password", cfg, "active", tenantID, actorUUID))
+		var conflict *apperror.ConflictError
+		require.ErrorAs(t, err, &conflict)
+		assert.Contains(t, conflict.Reason, "issuer")
+	})
 }

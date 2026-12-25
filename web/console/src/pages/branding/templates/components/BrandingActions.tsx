@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next"
 import { Eye, Edit, Trash2, CheckCircle2, RotateCcw } from "lucide-react"
 import { RowActions, type RowActionItem } from "@/components/data-table"
 import { useActivateBranding, useDeleteBranding, useRestoreBranding } from "@/hooks/useBranding"
+import { useCan, useCanAccess } from "@/hooks/useAccess"
 import { useToast } from "@/hooks/useToast"
 import type { Branding } from "@/services/api/branding/types"
 import { brandingThemesBackState } from "../brandingNavigation"
@@ -18,6 +19,11 @@ export function BrandingActions({ branding }: BrandingActionsProps) {
   const activateMutation = useActivateBranding()
   const restoreMutation = useRestoreBranding()
   const deleteMutation = useDeleteBranding()
+  // The menu offers only what the caller's role can do; the server refuses the rest
+  // (UIX-298). Restore is an update of the theme on the server.
+  const mayEdit = useCanAccess()(`/branding/templates/${branding.branding_id}/edit`)
+  const mayActivate = useCan("branding:activate")
+  const mayDelete = useCan("branding:delete")
 
   const items: RowActionItem[] = [
     {
@@ -26,14 +32,18 @@ export function BrandingActions({ branding }: BrandingActionsProps) {
       icon: Eye,
       onSelect: () => navigate(`/branding/templates/${branding.branding_id}`, { state: brandingThemesBackState() }),
     },
-    {
-      key: "edit",
-      label: t("branding.themes.actions.edit"),
-      icon: Edit,
-      onSelect: () =>
-        navigate(`/branding/templates/${branding.branding_id}/edit`, { state: brandingThemesBackState() }),
-    },
-    ...(branding.is_system
+    ...(mayEdit
+      ? [
+          {
+            key: "edit",
+            label: t("branding.themes.actions.edit"),
+            icon: Edit,
+            onSelect: () =>
+              navigate(`/branding/templates/${branding.branding_id}/edit`, { state: brandingThemesBackState() }),
+          } satisfies RowActionItem,
+        ]
+      : []),
+    ...(mayEdit && branding.is_system
       ? [
           {
             key: "restore",
@@ -56,7 +66,7 @@ export function BrandingActions({ branding }: BrandingActionsProps) {
         ]
       : []),
     // System themes can be edited and activated but never deleted.
-    ...(!branding.is_active
+    ...(mayActivate && !branding.is_active
       ? [
           {
             key: "activate",
@@ -78,7 +88,7 @@ export function BrandingActions({ branding }: BrandingActionsProps) {
           } satisfies RowActionItem,
         ]
       : []),
-    ...(!branding.is_system
+    ...(mayDelete && !branding.is_system
       ? [
           {
             key: "delete",

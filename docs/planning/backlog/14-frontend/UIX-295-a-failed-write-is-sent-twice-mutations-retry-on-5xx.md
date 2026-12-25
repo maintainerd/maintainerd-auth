@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | High |
 | Confidence | Confirmed (reproduced by Playwright, case C-INV-10) |
@@ -26,8 +26,8 @@ A create or a send that fails with a 5xx after its side effect repeats the side 
 Set `mutations.retry` to `false` (keep the single retry for queries). Where a mutation is idempotent and a retry is wanted, opt in on that hook.
 
 ## Acceptance criteria
-- [ ] A write answered with a 5xx is sent once.
-- [ ] Case C-INV-10 passes without `knownBug`.
+- [x] A write answered with a 5xx is sent once.
+- [x] Case C-INV-10 passes without `knownBug`.
 
 ## Tests to add
 - Console: `queryClient.test.ts` (a mutation that rejects with a 500 is called once). Remove the `knownBug('UIX-295', …)` line from C-INV-10.

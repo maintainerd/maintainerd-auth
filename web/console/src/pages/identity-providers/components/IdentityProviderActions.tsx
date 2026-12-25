@@ -2,6 +2,7 @@ import { useNavigate } from "react-router-dom"
 import { Eye, Edit, Trash2, Play, Pause } from "lucide-react"
 import { RowActions, type RowActionItem } from "@/components/data-table"
 import { useDeleteIdentityProvider, useUpdateIdentityProviderStatus } from "@/hooks/useIdentityProviders"
+import { useCan, useCanAccess } from "@/hooks/useAccess"
 import { useToast } from "@/hooks/useToast"
 import type { IdentityProvider, IdentityProviderStatus } from "@/services/api/identity-providers/types"
 import { useTranslation } from "react-i18next"
@@ -18,6 +19,10 @@ export function IdentityProviderActions({ provider }: IdentityProviderActionsPro
   const statusLabel = useStatusLabel()
   const updateStatusMutation = useUpdateIdentityProviderStatus()
   const deleteProviderMutation = useDeleteIdentityProvider()
+  // The menu offers only what the caller's role can do; the server refuses the rest (UIX-298).
+  const mayEdit = useCanAccess()(`/providers/identity/${provider.identity_provider_id}/edit`)
+  const mayUpdate = useCan("idp:update")
+  const mayDelete = useCan("idp:delete")
 
   const changeStatus = async (status: IdentityProviderStatus) => {
     try {
@@ -34,9 +39,9 @@ export function IdentityProviderActions({ provider }: IdentityProviderActionsPro
   // Availability mirrors backend rules: system identity providers can't change
   // status or be deleted; the default provider also can't be deactivated/deleted.
   const isActive = provider.status === "active"
-  const canActivate = !provider.is_system && !isActive
-  const canDeactivate = !provider.is_system && isActive && !provider.is_default
-  const canDelete = !provider.is_system && !provider.is_default
+  const canActivate = mayUpdate && !provider.is_system && !isActive
+  const canDeactivate = mayUpdate && !provider.is_system && isActive && !provider.is_default
+  const canDelete = mayDelete && !provider.is_system && !provider.is_default
 
   const items: RowActionItem[] = [
     {
@@ -45,12 +50,16 @@ export function IdentityProviderActions({ provider }: IdentityProviderActionsPro
       icon: Eye,
       onSelect: () => navigate(`/providers/identity/${provider.identity_provider_id}`),
     },
-    {
-      key: "edit",
-      label: t("identityProviders.actions.edit"),
-      icon: Edit,
-      onSelect: () => navigate(`/providers/identity/${provider.identity_provider_id}/edit`),
-    },
+    ...(mayEdit
+      ? [
+          {
+            key: "edit",
+            label: t("identityProviders.actions.edit"),
+            icon: Edit,
+            onSelect: () => navigate(`/providers/identity/${provider.identity_provider_id}/edit`),
+          } satisfies RowActionItem,
+        ]
+      : []),
     ...(canActivate
       ? [
           {

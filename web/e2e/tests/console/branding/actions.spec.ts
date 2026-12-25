@@ -1,5 +1,5 @@
 import { expectAccessible } from '../../../lib/qa/a11y'
-import { expect, knownBug, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
+import { expect, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { expectExactlyOneWrite, expectNoWrite, rapidClick } from '../../../lib/qa/writes'
 import { brandingByName, cardOf, dialogOf, HEADER_KBD, openDetails, openListingFor, pickCardAction, pickHeaderAction, remove, seedBranding, SERVER_ERROR, SERVER_ERROR_TEXT, typeConfirmName } from './branding'
@@ -94,7 +94,6 @@ test.describe('themes grid', () => {
   })
 
   test('C-BRD-37 axe scan and raw-key check: the grid and a card menu', async ({ page, operator }) => {
-    knownBug('UIX-302', 'every template card is a button that contains the menu button: axe nested-interactive on the Themes grid (same class as UIX-220 and UIX-234)')
     const brand = await seedBranding(operator)
     const card = await openListingFor(page, brand.name)
     await expectAccessible(page, '/branding', HEADER_KBD)

@@ -1,5 +1,5 @@
 import { expectAccessible } from '../../../lib/qa/a11y'
-import { expect, knownBug, pageFetch, signInToConsole, test } from '../../../lib/qa/fixtures'
+import { expect, pageFetch, signInToConsole, test } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { foreignResources } from '../../../lib/qa/tenantAdmin'
 import { slug } from '../../../lib/qa/authSeed'
@@ -29,7 +29,6 @@ test.describe('permission denied for a lesser role', () => {
   })
 
   test('C-REG-111 a registration-flow:read-only admin is not offered Edit, status, Delete, Assign Role or Remove Role', async ({ page, operator, readyUser }) => {
-    knownBug('UIX-298', 'the registration flow menus, header and Roles tab offer Edit, status, Delete, Assign Role and Remove Role to a role that only holds registration-flow:read (same class as UIX-233)')
     const lesser = await reader(operator, readyUser, 'qa-flow-reader')
     const target = await seedFlow(operator)
     await signInToConsole(page, lesser)

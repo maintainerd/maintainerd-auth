@@ -131,7 +131,6 @@ test.describe('create identity provider', () => {
   })
 
   test('C-IDP-27 a SAML provider with an Email Attribute is saved with it', async ({ page, operator }) => {
-    knownBug('UIX-304', 'the SAML form sends the Email Attribute as config.email_attribute, which the server refuses as an unknown key (it expects attribute_mapping)')
     const form = new IdpForm(page)
     await form.openCreate()
     const name = slug('qa-samlmail', 40)
@@ -345,7 +344,6 @@ test.describe('create identity provider', () => {
   })
 
   test('C-IDP-15 duplicate name: refused on the Name field with a 409, nothing created', async ({ page, operator }) => {
-    knownBug('UIX-303', 'a duplicate provider name or issuer is answered 409 but shown only as a toast: no field carries the error (same class as UIX-224)')
     const existing = await seedIdp(operator)
     const form = new IdpForm(page)
     await form.openCreate()
@@ -380,7 +378,6 @@ test.describe('create identity provider', () => {
   })
 
   test('C-IDP-25 a duplicate issuer is refused on the Issuer field with a 409; the issuer is unique per tenant', async ({ page, operator }) => {
-    knownBug('UIX-303', 'a duplicate provider name or issuer is answered 409 but shown only as a toast: no field carries the error (same class as UIX-224)')
     const existing = await seedIdp(operator)
     const issuer = (await getIdp(operator, existing.id)).issuer!
     const form = new IdpForm(page)
@@ -495,7 +492,6 @@ test.describe('create identity provider', () => {
   })
 
   test('C-IDP-22 keyboard only: choosing a status or a provider with the keys keeps focus on the select', async ({ page }) => {
-    knownBug('UIX-300', 'choosing an option in the Status select with the keyboard drops focus to the page body (UIX-221 fixed the user form only)')
     const form = new IdpForm(page)
     await form.openCreate()
     await form.status.focus()
@@ -574,7 +570,6 @@ test.describe('edit identity provider', () => {
   })
 
   test('C-IDP-33 renaming onto another provider\'s name: 409 on the Name field, the provider unchanged', async ({ page, operator }) => {
-    knownBug('UIX-303', 'a duplicate provider name or issuer is answered 409 but shown only as a toast: no field carries the error (same class as UIX-224)')
     const [idp, other] = [await seedIdp(operator), await seedIdp(operator)]
     const form = new IdpForm(page)
     await form.openEdit(idp.id)

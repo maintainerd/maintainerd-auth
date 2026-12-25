@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | Medium |
 | Confidence | Confirmed (reproduced by Playwright, cases C-REG-76, C-BRD-37 and C-BRD-85; the keyboard symptom by an exploratory probe) |
@@ -26,9 +26,9 @@ Screen-reader and switch users cannot operate the card and row menus.
 Make the card/row a non-interactive container with a real link or button for the primary action, and the menu a sibling, as the fixed user and role rows do.
 
 ## Acceptance criteria
-- [ ] axe finds no nested-interactive on the Roles tab and the Themes grid.
-- [ ] Enter on a card's menu button opens the menu.
-- [ ] Cases C-REG-76, C-BRD-37 and C-BRD-85 pass without `knownBug`.
+- [x] axe finds no nested-interactive on the Roles tab and the Themes grid.
+- [x] Enter on a card's menu button opens the menu.
+- [x] Cases C-REG-76, C-BRD-37 and C-BRD-85 pass without `knownBug`.
 
 ## Tests to add
 - Remove the three `knownBug('UIX-302', …)` lines; add a case that opens a card's menu with Enter.

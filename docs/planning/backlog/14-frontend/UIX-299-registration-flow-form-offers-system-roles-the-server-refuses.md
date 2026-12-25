@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | Medium |
 | Confidence | Confirmed (reproduced by Playwright, case C-REG-14, C-REG-15) |
@@ -25,8 +25,8 @@ An admin builds a flow, picks a role, and loses the form to a refusal the form c
 Filter `is_system` and inactive roles out of the form checklist, as `AssignRegistrationFlowRolesDialog` does (one shared helper).
 
 ## Acceptance criteria
-- [ ] The form lists custom, active roles only.
-- [ ] Case C-REG-14 passes without `knownBug`.
+- [x] The form lists custom, active roles only.
+- [x] Case C-REG-14 passes without `knownBug`.
 
 ## Tests to add
 - Console: `RegistrationFlowAddOrUpdateForm.test.tsx` (system role absent). Remove the `knownBug('UIX-299', …)` line from C-REG-14.

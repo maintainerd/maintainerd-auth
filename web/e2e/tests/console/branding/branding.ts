@@ -102,7 +102,9 @@ export async function openListingFor(page: Page, name: string) {
 }
 
 export function cardOf(page: Page, name: string): Locator {
-  return page.getByRole('button', { name: new RegExp(`^${name}\\b`) }).filter({ has: page.getByRole('button', { name: 'Open menu' }) })
+  // The card is one link (its name, stretched over the card) and a sibling menu button (UIX-302);
+  // the card is the nearest block around both.
+  return page.getByRole('link', { name: new RegExp(`^${name}\\b`) }).locator('xpath=ancestor::div[.//button][1]')
 }
 
 /** Opens the card's ⋯ menu and picks `item`. */

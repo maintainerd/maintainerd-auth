@@ -1,5 +1,5 @@
 import { expectAccessible } from '../../../lib/qa/a11y'
-import { expect, knownBug, pageFetch, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
+import { expect, pageFetch, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
 import { slug } from '../../../lib/qa/authSeed'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { expectExactlyOneWrite, expectNoWrite, rapidClick } from '../../../lib/qa/writes'
@@ -37,7 +37,6 @@ test.describe('flow roles', () => {
   })
 
   test('C-REG-77 double click Assign Roles: one POST', async ({ page, operator }) => {
-    knownBug('UIX-296', 'the Assign Roles dialog of a registration flow accepts a second click while the first request is in flight (same class as UIX-226)')
     const { role, user } = await roleHolder(operator)
     const flow = await seedFlow(operator)
     await signInToConsole(page, user)
@@ -63,7 +62,6 @@ test.describe('flow roles', () => {
   })
 
   test('C-REG-72 Select All selects the roles that are listed, and only those; Deselect All clears them', async ({ page, operator }) => {
-    knownBug('UIX-301', 'Select All of the Assign Roles dialog selects every role of the tenant, including system and inactive roles the list hides, so the request is refused')
     const { role, user } = await roleHolder(operator)
     const flow = await seedFlow(operator)
     await signInToConsole(page, user)
@@ -148,7 +146,6 @@ test.describe('flow roles', () => {
   })
 
   test('C-REG-76 axe scan and raw-key check: the Roles tab with a role and the row menu', async ({ page, operator }) => {
-    knownBug('UIX-302', 'the role rows of a registration flow nest a menu button inside a clickable row: axe nested-interactive (same class as UIX-220 and UIX-234)')
     const { role, user } = await roleHolder(operator)
     await signInToConsole(page, user)
     const flow = await flowWithRole(page, operator, role)

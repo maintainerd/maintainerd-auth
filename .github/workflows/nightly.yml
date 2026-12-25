@@ -8,6 +8,11 @@ on:
   schedule:
     - cron: "17 3 * * *"
   workflow_dispatch:
+    inputs:
+      conformance_only:
+        description: Run only the OpenID conformance job (to check a branch without the hours of mutation shards)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -20,6 +25,7 @@ jobs:
   # ─────────────────────────────────────────────────────────────────────────────
   fuzz:
     name: Fuzz (${{ matrix.target }})
+    if: ${{ !inputs.conformance_only }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -103,6 +109,7 @@ jobs:
   # ─────────────────────────────────────────────────────────────────────────────
   restore-drill:
     name: Restore drill
+    if: ${{ !inputs.conformance_only }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     services:
@@ -151,6 +158,7 @@ jobs:
   # ─────────────────────────────────────────────────────────────────────────────
   unit-shuffled:
     name: Unit tests (shuffled)
+    if: ${{ !inputs.conformance_only }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
 
@@ -175,6 +183,7 @@ jobs:
   # ─────────────────────────────────────────────────────────────────────────────
   mutation-guards:
     name: Mutation (security guards)
+    if: ${{ !inputs.conformance_only }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
 
@@ -199,6 +208,7 @@ jobs:
   # ─────────────────────────────────────────────────────────────────────────────
   mutation-operators:
     name: Mutation (${{ matrix.package }}${{ matrix.shard && format(' {0}', matrix.shard) || '' }})
+    if: ${{ !inputs.conformance_only }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
@@ -306,7 +316,7 @@ jobs:
   mutation-gate:
     name: Mutation (sharded packages)
     needs: mutation-operators
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && !inputs.conformance_only }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -410,6 +420,7 @@ jobs:
   # ─────────────────────────────────────────────────────────────────────────────
   load-plans:
     name: Query plans (1M rows)
+    if: ${{ !inputs.conformance_only }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
 

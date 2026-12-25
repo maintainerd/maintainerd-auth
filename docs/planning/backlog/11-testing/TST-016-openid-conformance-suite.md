@@ -156,4 +156,6 @@ Tests: `TestAuthenticatePrivateKeyJWT_ModernAlgorithms` (also a stranger's key, 
 
 `dpop_jkt` is carried by every path that ends in a code: the direct authorize, the consent challenge, the login round trip, the broker session and PAR. Tests: `TestAuthorizationCode_BoundToDPoPKey` (integration), `TestValidateProof_RefusesPrivateKeyAndMethodCase`, `TestEnforceDPoPNonce_RequiredNoNonce_Issues400`.
 
+The nightly workflow takes `conformance_only` when it is started by hand, so a branch can run just this job.
+
 **Left:** the FAPI client profile (RS256 refusal, PAR only, 60-second codes, issuer-only `aud`), which is optional; a human review of the REVIEW screenshots for certification.

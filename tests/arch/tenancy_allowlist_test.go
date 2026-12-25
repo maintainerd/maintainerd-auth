@@ -186,6 +186,7 @@ var repositoryUnscopedAllowList = []unscoped{
 	{"internal/user/repository_user.go: userRepository.SetStatus", byOwnerKey},
 	{"internal/user/repository_user.go: userRepository.UpdateEmail", byOwnerKey},
 	{"internal/user/repository_user.go: userRepository.UpdateUsername", byOwnerKey},
+	{"internal/user/repository_user_access.go: userAccessRepository.IdentitySubs", byOwnerKey},
 	{"internal/user/repository_user_consent.go: userConsentRepository.CreateConsent", insert},
 	{"internal/user/repository_user_consent.go: userConsentRepository.FindByUserAndType", byOwnerKey},
 	{"internal/user/repository_user_consent.go: userConsentRepository.FindByUserID", byOwnerKey},

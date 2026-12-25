@@ -24,6 +24,18 @@ type AuthorizationTokenInvalidator interface {
 	InvalidatePolicySets(ctx context.Context)
 }
 
+// UserAccessStore is what an access change needs from the user domain, which
+// owns user_roles, user_tokens and user_identities (ARC-004 row 6);
+// user.UserAccessRepository serves it.
+type UserAccessStore interface {
+	// UserIDsByRoleIDs returns the distinct users holding any of the roles.
+	UserIDsByRoleIDs(ctx context.Context, roleIDs []int64) ([]int64, error)
+	// RevokeTokens marks every token of the users revoked.
+	RevokeTokens(ctx context.Context, userIDs []int64) error
+	// IdentitySubs returns the distinct non-empty identity subs of the users.
+	IdentitySubs(ctx context.Context, userIDs []int64) ([]string, error)
+}
+
 type noopAuthorizationTokenInvalidator struct{}
 
 func (noopAuthorizationTokenInvalidator) InvalidateRoleChange(context.Context, ...int64) error {
@@ -46,16 +58,19 @@ func (noopAuthorizationTokenInvalidator) InvalidatePolicySets(context.Context) {
 
 type dbAuthorizationTokenInvalidator struct {
 	db               *gorm.DB
+	users            UserAccessStore
 	cacheInvalidator cache.Invalidator
 	policySets       PolicySetInvalidator
 }
 
-func NewDBAuthorizationTokenInvalidator(db *gorm.DB, cacheInvalidator cache.Invalidator, policySets PolicySetInvalidator) AuthorizationTokenInvalidator {
+// db serves iam's own role_permissions and permissions reads; users serves the rest.
+func NewDBAuthorizationTokenInvalidator(db *gorm.DB, users UserAccessStore, cacheInvalidator cache.Invalidator, policySets PolicySetInvalidator) AuthorizationTokenInvalidator {
 	if cacheInvalidator == nil {
 		cacheInvalidator = cache.NopInvalidator{}
 	}
 	return &dbAuthorizationTokenInvalidator{
 		db:               db,
+		users:            users,
 		cacheInvalidator: cacheInvalidator,
 		policySets:       policySets,
 	}
@@ -68,18 +83,14 @@ func (i *dbAuthorizationTokenInvalidator) InvalidatePolicySets(ctx context.Conte
 }
 
 func (i *dbAuthorizationTokenInvalidator) InvalidateRoleChange(ctx context.Context, roleIDs ...int64) error {
-	if i == nil || i.db == nil || len(roleIDs) == 0 {
+	if i == nil || i.users == nil || len(roleIDs) == 0 {
 		return nil
 	}
 	// A role's permissions are part of its users' PDP policy sets (IAM-029).
 	i.InvalidatePolicySets(ctx)
 
-	var userIDs []int64
-	if err := i.db.WithContext(ctx).
-		Model(&UserRole{}).
-		Where("role_id IN ?", roleIDs).
-		Distinct().
-		Pluck("user_id", &userIDs).Error; err != nil {
+	userIDs, err := i.users.UserIDsByRoleIDs(ctx, roleIDs)
+	if err != nil {
 		return err
 	}
 	return i.invalidateUsers(ctx, userIDs)
@@ -121,7 +132,7 @@ func (i *dbAuthorizationTokenInvalidator) InvalidateAPIChange(ctx context.Contex
 }
 
 func (i *dbAuthorizationTokenInvalidator) InvalidateUsers(ctx context.Context, userIDs ...int64) error {
-	if i == nil || i.db == nil {
+	if i == nil || i.users == nil {
 		return nil
 	}
 	return i.invalidateUsers(ctx, userIDs)
@@ -132,19 +143,12 @@ func (i *dbAuthorizationTokenInvalidator) invalidateUsers(ctx context.Context, u
 		return nil
 	}
 
-	if err := i.db.WithContext(ctx).
-		Model(&UserToken{}).
-		Where("user_id IN ?", userIDs).
-		Update("is_revoked", true).Error; err != nil {
+	if err := i.users.RevokeTokens(ctx, userIDs); err != nil {
 		return err
 	}
 
-	var subs []string
-	if err := i.db.WithContext(ctx).
-		Model(&UserIdentity{}).
-		Where("user_id IN ? AND sub <> ''", userIDs).
-		Distinct().
-		Pluck("sub", &subs).Error; err != nil {
+	subs, err := i.users.IdentitySubs(ctx, userIDs)
+	if err != nil {
 		return err
 	}
 	for _, sub := range subs {

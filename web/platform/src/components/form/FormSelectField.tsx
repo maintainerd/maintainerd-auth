@@ -6,7 +6,7 @@
  * component only supplies the control.
  */
 
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import {
   Select,
@@ -56,6 +56,41 @@ function exposeViewport(name: string) {
   }
 }
 
+/**
+ * While a Radix select list is open it hides the rest of the page with
+ * `aria-hidden` (and marks what it hid with `data-aria-hidden`), which leaves
+ * focusable controls inside a hidden subtree (axe `aria-hidden-focus`). Making
+ * those subtrees `inert` removes them from the tab order as well (UIX-317).
+ * `release()` must run before the list closes so Radix can hand focus back to the
+ * trigger.
+ */
+function useOpenListAccessibility() {
+  const inerted = useRef<Element[]>([])
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
+
+  const release = () => {
+    clearTimeout(timer.current)
+    for (const el of inerted.current) el.removeAttribute("inert")
+    inerted.current = []
+  }
+
+  // Radix hides the page and mounts the list after this runs, so look next tick.
+  const apply = () => {
+    release()
+    timer.current = setTimeout(() => {
+      for (const el of document.querySelectorAll("[data-aria-hidden]")) {
+        if (!el.hasAttribute("inert")) {
+          el.setAttribute("inert", "")
+          inerted.current.push(el)
+        }
+      }
+    }, 0)
+  }
+
+  useEffect(() => release, [])
+  return { apply, release }
+}
+
 export function FormSelectField({
   label,
   placeholder,
@@ -77,6 +112,7 @@ export function FormSelectField({
 }: FormSelectFieldProps) {
   const { t } = useTranslation()
   const fieldId = resolveFieldId(id, label)
+  const openList = useOpenListAccessibility()
 
   // Radix Select's hidden native <select> reports "" when `value` jumps to an option
   // it has not registered yet (a form reset, hydrated data), which would clear the
@@ -112,6 +148,7 @@ export function FormSelectField({
         value={value ?? ""}
         onValueChange={handleValueChange}
         disabled={disabled}
+        onOpenChange={(open) => (open ? openList.apply() : openList.release())}
       >
         <SelectTrigger
           className={cn("w-full", error && FIELD_INVALID_CONTROL_CLASS, className)}

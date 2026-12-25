@@ -7,6 +7,7 @@ import { FormPasswordField, applyServerErrors } from '@/components/form'
 import { FormPasswordFieldWithPolicy } from '@/components/inputs'
 import { useAuth } from '@/hooks/useAuth'
 import { useToast } from '@/hooks/useToast'
+import { useMutateOnce } from '@maintainerd/auth-platform/hooks/useSubmitOnce'
 import { useTenant } from '@/hooks/useTenant'
 import { useChangePassword, useSendPasswordResetLink } from '@/hooks/useAccount'
 import { isRateLimitError, rateLimitMessage } from '@/services/api/rateLimit'
@@ -79,6 +80,10 @@ export default function ChangePasswordPage() {
     },
   })
 
+  // A second click while a request is in flight is ignored (UIX-306).
+  const change = useMutateOnce(changeMutation.mutateAsync)
+  const sendReset = useMutateOnce(resetMutation.mutateAsync)
+
   const onSubmit = form.handleSubmit((data) => {
     setThrottled(null)
     if (data.new_password !== data.confirm_password) {
@@ -89,7 +94,7 @@ export default function ChangePasswordPage() {
       form.setError('new_password', { message: t('account.security.password.sameAsCurrent') })
       return
     }
-    changeMutation.mutate({ currentPassword: data.current_password, newPassword: data.new_password })
+    void change({ currentPassword: data.current_password, newPassword: data.new_password })
   })
 
   return (
@@ -100,6 +105,7 @@ export default function ChangePasswordPage() {
       submitLabel={t('account.security.password.title')}
       pendingLabel={t('account.security.password.pending')}
       pending={changeMutation.isPending}
+      dirty={form.formState.isDirty}
       alert={throttled}
       footer={
         <div className="border-t pt-4 text-sm text-muted-foreground">
@@ -124,7 +130,7 @@ export default function ChangePasswordPage() {
                 disabled={!account?.email}
                 loading={resetMutation.isPending}
                 loadingText={t('account.security.password.reset.sending')}
-                onClick={() => resetMutation.mutate()}
+                onClick={() => void sendReset()}
               >
                 {t('account.security.password.reset.send')}
               </Button>

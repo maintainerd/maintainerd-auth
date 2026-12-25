@@ -76,3 +76,16 @@ export function validateNotCleared(label: string, storedValue?: string | null) {
     return i18n.t('account.profiles.form.cannotClear', { label })
   }
 }
+
+/**
+ * Rejects a value longer than `max` characters, counted the way the server does.
+ *
+ * user.ProfileRequestDTO uses RuneLength, which counts characters (code points);
+ * react-hook-form's `maxLength` counts UTF-16 units, so 100 emoji (200 units)
+ * were refused by the form and accepted by the API (UIX-311). Trimmed, because
+ * the payload is.
+ */
+export function validateMaxChars(label: string, max: number) {
+  return (value: string): string | true =>
+    [...value.trim()].length <= max || i18n.t('account.profiles.form.maxLength', { label, max })
+}

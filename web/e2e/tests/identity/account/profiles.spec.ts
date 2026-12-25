@@ -155,7 +155,6 @@ test.describe('profiles', () => {
   })
 
   test('I-ACC-17 avatar remove: the stored image is deleted', async ({ page }) => {
-    knownBug('UIX-312', 'Remove then Save on a profile with an uploaded avatar sends nothing and says nothing')
     const seeded = await seedProfile(page, uniqueName('Rm'))
     const form = new ProfileForm(page)
     await form.openEdit(seeded.profile_id)
@@ -214,7 +213,6 @@ test.describe('profiles', () => {
   })
 
   test('I-ACC-26 a value that is not a URL at all is refused with the form’s own message, not the browser’s bubble', async ({ page }) => {
-    knownBug('UIX-310', 'the avatar URL input is type=url inside a validating form: text that is not a URL gets the browser bubble and never the inline message')
     const form = new ProfileForm(page)
     await form.openNew()
     await form.firstName.fill('Fmt')
@@ -284,7 +282,6 @@ test.describe('profiles', () => {
   })
 
   test('I-ACC-21 the server counts characters, so 100 emoji are accepted and 101 are refused', async ({ page }) => {
-    knownBug('UIX-311', 'profile name limits are counted in UTF-16 units by the form and in characters by the server: 100 emoji are refused')
     const form = new ProfileForm(page)
     await form.openNew()
     // 100 emoji are 100 characters (200 UTF-16 units): the server takes them, so the form must too.
@@ -310,7 +307,6 @@ test.describe('profiles', () => {
   })
 
   test('I-ACC-27 double click on the delete confirmation sends one DELETE', async ({ page }) => {
-    knownBug('UIX-306', 'the delete-profile confirmation accepts a second click in flight (two DELETE requests)')
     const first = uniqueName('Dbl')
     const seeded = await seedProfile(page, first)
     await page.goto('/account/profile')
@@ -378,7 +374,6 @@ test.describe('profiles', () => {
   })
 
   test('I-ACC-10 reload mid-form asks first and nothing is written', async ({ page }) => {
-    knownBug('UIX-315', 'identity account forms have no unsaved-changes guard: a reload drops typed values without a prompt')
     const form = new ProfileForm(page)
     await form.openNew()
     const first = uniqueName('Rel')

@@ -9,6 +9,7 @@ import { FormPasswordField } from '@/components/form'
 import { Button } from '@maintainerd/maintainerd-ui'
 import { useAuth } from '@/hooks/useAuth'
 import { useDeleteAccount } from '@/hooks/useAccount'
+import { useMutateOnce } from '@maintainerd/auth-platform/hooks/useSubmitOnce'
 import { ApiError } from '@/services/api/errors'
 import { isRateLimitError, rateLimitMessage } from '@/services/api/rateLimit'
 import { ACCOUNT_DELETION_SCHEDULED_ROUTE } from '@/utils/postAuthRoute'
@@ -36,13 +37,19 @@ export default function DeleteAccountPage() {
 
   const mutation = useDeleteAccount({
     onSuccess: async (result) => {
+      // Land on the confirmation first. Dropping the local session while this
+      // page is still mounted lets the route guard send the person to /login
+      // over the confirmation, which then never stays on screen (UIX-309). The
+      // confirmation is an open route, so it renders signed out too.
+      const params = new URLSearchParams({ on: result.scheduled_for })
+      if (result.erased) params.set('erased', '1')
+      navigate(`${ACCOUNT_DELETION_SCHEDULED_ROUTE}?${params}`, { replace: true })
       // Every session was revoked with the request; drop the local one too.
       try {
         await logout()
-      } finally {
-        const params = new URLSearchParams({ on: result.scheduled_for })
-        if (result.erased) params.set('erased', '1')
-        navigate(`${ACCOUNT_DELETION_SCHEDULED_ROUTE}?${params}`, { replace: true })
+      } catch {
+        // The session is already gone server-side, so /logout may refuse; the
+        // local state is cleared either way.
       }
     },
     onError: (err) => {
@@ -58,6 +65,8 @@ export default function DeleteAccountPage() {
       setFormError(err instanceof Error && err.message ? err.message : t('account.delete.error'))
     },
   })
+  // A second click while the request is in flight is ignored (UIX-306).
+  const deleteAccount = useMutateOnce(mutation.mutateAsync)
   // IDP-020: an account with no password proves itself with a recent sign-in.
   const needsReauth = mutation.error instanceof ApiError && mutation.error.code === 'reauthentication_required'
 
@@ -124,7 +133,7 @@ export default function DeleteAccountPage() {
                 setConfirming(true)
                 return
               }
-              mutation.mutate(data.current_password)
+              void deleteAccount(data.current_password)
             })}
           >
             {formError && (

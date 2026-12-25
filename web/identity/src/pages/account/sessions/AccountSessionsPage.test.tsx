@@ -113,4 +113,23 @@ describe('AccountSessionsPage revoke-all', () => {
     expect(logoutMock).not.toHaveBeenCalled()
     expect(navigateMock).not.toHaveBeenCalled()
   })
+
+  it('a double click on Sign out other devices and on the Sign out everywhere confirm each send one request (UIX-306)', async () => {
+    const user = userEvent.setup()
+    fetchSessionsMock.mockResolvedValue([
+      { session_id: 's1', ip_address: '203.0.113.4', created_at: '2024-05-01T10:00:00Z' },
+      { session_id: 's2', ip_address: '203.0.113.5', created_at: '2024-05-02T10:00:00Z' },
+    ])
+    revokeOtherSessionsMock.mockReturnValue(new Promise(() => {}))
+    revokeAllSessionsMock.mockReturnValue(new Promise(() => {}))
+    renderPage()
+
+    await user.dblClick(await screen.findByRole('button', { name: 'Sign out other devices' }))
+    expect(revokeOtherSessionsMock).toHaveBeenCalledTimes(1)
+
+    await user.click(screen.getByRole('button', { name: 'Sign out everywhere' }))
+    const dialog = await screen.findByRole('dialog')
+    await user.dblClick(within(dialog).getByRole('button', { name: 'Sign out everywhere' }))
+    expect(revokeAllSessionsMock).toHaveBeenCalledTimes(1)
+  })
 })

@@ -22,5 +22,11 @@
   },
   "a11y": {
     "authenticationForm": "Authentication form"
+  },
+  "unsavedChanges": {
+    "title": "Discard changes?",
+    "description": "You have unsaved changes. If you leave this page they will be lost.",
+    "stay": "Keep editing",
+    "leave": "Discard changes"
   }
 }

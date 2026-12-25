@@ -1,4 +1,4 @@
-import { expect, knownBug, test, toast } from '../../../lib/qa/fixtures'
+import { expect, test, toast } from '../../../lib/qa/fixtures'
 import { expectExactlyOneWrite, expectNoWrite } from '../../../lib/qa/writes'
 import { adoptAuthenticator, apiSession, apiSessionNoMfa, enrolTotp, signIn, statusOf, wrongCode } from './mfa'
 
@@ -115,7 +115,6 @@ test.describe('step-up dialog', () => {
   })
 
   test('I-MFA-53 double click on Verify in the dialog: one verification write', async ({ page, readyUser }) => {
-    knownBug('UIX-306', 'Identity MFA buttons send a second request on a fast double click (no submit-once guard)')
     const { enrolled } = await acr1WithTotp(page, readyUser, 'qa-step6')
     await page.goto('/account/mfa/totp')
     await page.getByRole('button', { name: 'Remove authenticator app' }).click()

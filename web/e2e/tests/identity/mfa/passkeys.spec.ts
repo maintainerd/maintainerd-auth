@@ -1,4 +1,4 @@
-import { expect, knownBug, test, toast } from '../../../lib/qa/fixtures'
+import { expect, test, toast } from '../../../lib/qa/fixtures'
 import { expectExactlyOneWrite } from '../../../lib/qa/writes'
 import { IDENTITY } from '../../../lib/stack'
 import { apiSession, apiSessionNoMfa, enrolTotp, signIn, statusOf, virtualAuthenticator } from './mfa'
@@ -84,7 +84,6 @@ test.describe('passkeys', () => {
   })
 
   test('I-MFA-54 double click on Register passkey: one registration begin', async ({ page, readyUser }) => {
-    knownBug('UIX-306', 'Identity MFA buttons send a second request on a fast double click (no submit-once guard)')
     const user = await readyUser({ label: 'qa-pk3' })
     await page.addInitScript(cancelCeremony)
     await signIn(page, user)

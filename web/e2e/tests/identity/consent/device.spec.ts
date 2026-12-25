@@ -299,7 +299,6 @@ test.describe('device authorization', () => {
   })
 
   test('I-CON-46 a refused user code shows the product wording, not the server\'s protocol phrase or a bare "Validation failed"', async ({ page, readyUser }) => {
-    knownBug('UIX-319', 'the device page prints the server message ("invalid or expired user_code", "Validation failed") instead of its own copy')
     await signInToIdentity(page, await readyUser({ label: 'qa-dev' }))
     await page.goto('/device')
     for (const code of ['NOPE-NOPE', 'A']) {

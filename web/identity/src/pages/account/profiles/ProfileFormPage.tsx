@@ -12,6 +12,9 @@ import { FormInputField, applyServerErrors } from '@/components/form'
 import { FormSelectField } from '@/components/form'
 import { FormUrlField } from '@/components/inputs'
 import { useToast } from '@/hooks/useToast'
+import { useMutateOnce } from '@maintainerd/auth-platform/hooks/useSubmitOnce'
+import { useUnsavedChangesGuard } from '@maintainerd/auth-platform/hooks/useUnsavedChangesGuard'
+import { UnsavedChangesDialog } from '@/components/UnsavedChangesDialog'
 import { genderOptions } from '@/lib/constants'
 import {
   accountKeys,
@@ -23,7 +26,7 @@ import {
 } from '@/hooks/useAccount'
 import type { UserProfile } from '@/services/api/account'
 import { AvatarField, type AvatarMode } from './AvatarField'
-import { buildProfilePayload, validateNotCleared, type ProfileFormValues } from './profilePayload'
+import { buildProfilePayload, validateMaxChars, validateNotCleared, type ProfileFormValues } from './profilePayload'
 
 // Mirrors the backend RuneLength rules on user.ProfileRequestDTO so the user is
 // told in place instead of receiving a 400 that lists fields this form has no
@@ -139,21 +142,35 @@ export default function ProfileFormPage() {
     onError: (err) => saveFailed(err, t('account.profiles.form.updateError')),
   })
 
+  // A second submit while the request is in flight is ignored (UIX-306).
+  const create = useMutateOnce(createMutation.mutateAsync)
+  const update = useMutateOnce(updateMutation.mutateAsync)
   const onSubmit = form.handleSubmit((data) => {
-    if (isEdit) updateMutation.mutate(data)
-    else createMutation.mutate(data)
+    void (isEdit ? update(data) : create(data))
   })
+
+  // Reload, Back and Cancel ask before dropping an edited form (UIX-315).
+  const { guard, isPromptOpen, confirmLeave, cancelLeave } = useUnsavedChangesGuard(
+    form.formState.isDirty || pendingFile !== null || removePicture,
+  )
 
   // dirtyFields is measured against the values form.reset() loaded, so an edit
   // submitted before the profile arrives would mark every field changed and
   // overwrite the stored values with the empty defaults.
   const pending = createMutation.isPending || updateMutation.isPending
   const waitingForProfile = isEdit && !editing
+  // An uploaded avatar is never held in the link field (it is reset to empty for
+  // one), so blanking that field is not clearing anything (UIX-312).
+  const storedLinkUrl = isUploadedAvatar(editing?.profile_url) ? undefined : editing?.profile_url
 
   return (
     <AccountLayout title={t('account.profiles.title')}>
       <Link
         to="/account/profile"
+        onClick={(event) => {
+          event.preventDefault()
+          guard(() => navigate('/account/profile'))
+        }}
         className="mb-6 inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
       >
         <ArrowLeft className="size-4" /> {t('account.profiles.form.back')}
@@ -171,7 +188,7 @@ export default function ProfileFormPage() {
           description={t('account.profiles.form.description')}
           contentClassName="space-y-6"
         >
-          <form onSubmit={onSubmit} className="space-y-4">
+          <form onSubmit={onSubmit} noValidate className="space-y-4">
             <AvatarField
               mode={avatarMode}
               onModeChange={(next) => {
@@ -186,6 +203,7 @@ export default function ProfileFormPage() {
               onFileChange={(file) => { setPendingFile(file); setRemovePicture(false) }}
               onRemove={() => { setPendingFile(null); setRemovePicture(true) }}
               disabled={createMutation.isPending || updateMutation.isPending}
+              error={avatarMode === 'upload' ? form.formState.errors.profile_url?.message : undefined}
               urlField={
                 <FormUrlField
                   label={t('account.profiles.fields.avatarUrl')}
@@ -193,10 +211,11 @@ export default function ProfileFormPage() {
                   error={form.formState.errors.profile_url?.message}
                   {...form.register('profile_url', {
                     validate: {
-                      notCleared: validateNotCleared(t('account.profiles.fields.avatarUrl'), editing?.profile_url),
+                      notCleared: validateNotCleared(t('account.profiles.fields.avatarUrl'), storedLinkUrl),
                       httpUrl: validateProfileUrl,
+                      // Counted in characters, as the server does (UIX-311).
+                      maxChars: validateMaxChars(t('account.profiles.fields.avatarUrl'), PROFILE_URL_MAX_LENGTH),
                     },
-                    maxLength: { value: PROFILE_URL_MAX_LENGTH, message: t('account.profiles.form.maxLength', { label: t('account.profiles.fields.avatarUrl'), max: PROFILE_URL_MAX_LENGTH }) },
                   })}
                 />
               }
@@ -211,8 +230,11 @@ export default function ProfileFormPage() {
                 {...form.register('first_name', {
                   // Required by the server; the form never said so, so the rule
                   // only ever arrived as a 400.
-                  validate: (value) => value.trim().length > 0 || t('account.profiles.form.firstNameRequired'),
-                  maxLength: { value: NAME_MAX_LENGTH, message: t('account.profiles.form.maxLength', { label: t('account.profiles.fields.firstName'), max: NAME_MAX_LENGTH }) },
+                  validate: {
+                    required: (value) => value.trim().length > 0 || t('account.profiles.form.firstNameRequired'),
+                    // Counted in characters, as the server does (UIX-311).
+                    maxChars: validateMaxChars(t('account.profiles.fields.firstName'), NAME_MAX_LENGTH),
+                  },
                 })}
               />
               <FormInputField
@@ -220,8 +242,10 @@ export default function ProfileFormPage() {
                 placeholder={t('account.profiles.fields.middleName')}
                 error={form.formState.errors.middle_name?.message}
                 {...form.register('middle_name', {
-                  validate: validateNotCleared(t('account.profiles.fields.middleName'), editing?.middle_name),
-                  maxLength: { value: NAME_MAX_LENGTH, message: t('account.profiles.form.maxLength', { label: t('account.profiles.fields.middleName'), max: NAME_MAX_LENGTH }) },
+                  validate: {
+                    notCleared: validateNotCleared(t('account.profiles.fields.middleName'), editing?.middle_name),
+                    maxChars: validateMaxChars(t('account.profiles.fields.middleName'), NAME_MAX_LENGTH),
+                  },
                 })}
               />
               <FormInputField
@@ -229,8 +253,10 @@ export default function ProfileFormPage() {
                 placeholder={t('account.profiles.fields.lastName')}
                 error={form.formState.errors.last_name?.message}
                 {...form.register('last_name', {
-                  validate: validateNotCleared(t('account.profiles.fields.lastName'), editing?.last_name),
-                  maxLength: { value: NAME_MAX_LENGTH, message: t('account.profiles.form.maxLength', { label: t('account.profiles.fields.lastName'), max: NAME_MAX_LENGTH }) },
+                  validate: {
+                    notCleared: validateNotCleared(t('account.profiles.fields.lastName'), editing?.last_name),
+                    maxChars: validateMaxChars(t('account.profiles.fields.lastName'), NAME_MAX_LENGTH),
+                  },
                 })}
               />
             </div>
@@ -240,8 +266,10 @@ export default function ProfileFormPage() {
                 placeholder={t('account.profiles.fields.displayName')}
                 error={form.formState.errors.display_name?.message}
                 {...form.register('display_name', {
-                  validate: validateNotCleared(t('account.profiles.fields.displayName'), editing?.display_name),
-                  maxLength: { value: NAME_MAX_LENGTH, message: t('account.profiles.form.maxLength', { label: t('account.profiles.fields.displayName'), max: NAME_MAX_LENGTH }) },
+                  validate: {
+                    notCleared: validateNotCleared(t('account.profiles.fields.displayName'), editing?.display_name),
+                    maxChars: validateMaxChars(t('account.profiles.fields.displayName'), NAME_MAX_LENGTH),
+                  },
                 })}
               />
               <FormSelectField
@@ -269,7 +297,7 @@ export default function ProfileFormPage() {
                 type="button"
                 variant="outline"
                 className="w-full sm:w-auto"
-                onClick={() => navigate('/account/profile')}
+                onClick={() => guard(() => navigate('/account/profile'))}
               >
                 {t('common.actions.cancel')}
               </Button>
@@ -280,6 +308,7 @@ export default function ProfileFormPage() {
           </form>
         </SettingsCard>
       )}
+      <UnsavedChangesDialog open={isPromptOpen} onStay={cancelLeave} onLeave={confirmLeave} />
     </AccountLayout>
   )
 }

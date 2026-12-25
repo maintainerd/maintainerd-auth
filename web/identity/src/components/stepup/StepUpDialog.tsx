@@ -15,6 +15,7 @@ import {
 import { FormCodeField } from "@/components/inputs"
 import { MFA_METHOD_META as METHOD_META } from "@maintainerd/auth-platform/lib/mfaMethods"
 import { useToast } from "@/hooks/useToast"
+import { useMutateOnce } from "@maintainerd/auth-platform/hooks/useSubmitOnce"
 import { useMfaStatus } from "@/hooks/useMfa"
 import { useStepUpChallenge, useSendStepUpSms, useSendStepUpEmailOtp, useVerifyStepUp } from "@/hooks/useStepUp"
 
@@ -72,6 +73,10 @@ export function StepUpDialog({ open, onOpenChange, onVerified, onCancel, title, 
   const verifyMutation = useVerifyStepUp({
     onSuccess: () => { onVerified(); onOpenChange(false) },
   })
+  // A second click while a request is in flight is ignored (UIX-306).
+  const verify = useMutateOnce(verifyMutation.mutateAsync)
+  const sendSms = useMutateOnce(smsMutation.mutateAsync)
+  const sendEmailOtp = useMutateOnce(emailOtpMutation.mutateAsync)
   const failed = verifyMutation.error ?? smsMutation.error ?? emailOtpMutation.error
   const inlineError = failed ? (failed instanceof Error && failed.message ? failed.message : t("components.stepUp.verificationFailed")) : null
 
@@ -132,7 +137,7 @@ export function StepUpDialog({ open, onOpenChange, onVerified, onCancel, title, 
             id="stepup-form"
             className="space-y-4"
             noValidate
-            onSubmit={(e) => { e.preventDefault(); if (canSubmit) verifyMutation.mutate({ challengeToken, method, code }) }}
+            onSubmit={(e) => { e.preventDefault(); if (canSubmit) void verify({ challengeToken, method, code }) }}
           >
             {methods.length > 1 && (
               <div className="space-y-2">
@@ -171,12 +176,12 @@ export function StepUpDialog({ open, onOpenChange, onVerified, onCancel, title, 
             ) : (
               <>
                 {method === "sms" && (
-                  <Button type="button" variant="outline" size="sm" onClick={() => smsMutation.mutate()} disabled={smsMutation.isPending}>
+                  <Button type="button" variant="outline" size="sm" onClick={() => void sendSms()} disabled={smsMutation.isPending}>
                     {smsMutation.isPending ? t("components.stepUp.sending") : smsSent ? t("components.stepUp.resendCode") : t("components.stepUp.sendSms")}
                   </Button>
                 )}
                 {method === "email_otp" && (
-                  <Button type="button" variant="outline" size="sm" onClick={() => emailOtpMutation.mutate()} disabled={emailOtpMutation.isPending}>
+                  <Button type="button" variant="outline" size="sm" onClick={() => void sendEmailOtp()} disabled={emailOtpMutation.isPending}>
                     {emailOtpMutation.isPending ? t("components.stepUp.sending") : emailOtpSent ? t("components.stepUp.resendCode") : t("components.stepUp.sendEmail")}
                   </Button>
                 )}

@@ -125,6 +125,7 @@
   "api": {
     "failedTo": {
       "authorizeOAuthRequest": "Failed to authorize OAuth request",
+      "exportAccountData": "Failed to export your data",
       "fetchOAuthConnections": "Failed to fetch OAuth connections",
       "fetchClient": "Failed to fetch client",
       "fetchOAuthConsentChallenge": "Failed to fetch OAuth consent challenge",

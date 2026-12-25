@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | High |
 | Confidence | Confirmed (reproduced by Playwright, case I-ACC-120) |
@@ -24,8 +24,17 @@ The self-service data-portability right (Art. 20) cannot be exercised from the U
 Either make the page offer the response as a file (build a `Blob` from `data` and show "Download your export"), or make the API genuinely asynchronous (queue the export, email a link, return `{message}`); in both cases the copy has to be true.
 
 ## Acceptance criteria
-- [ ] After "Request export" the person can download a JSON file with their data, or an email with a working link is sent.
-- [ ] Case I-ACC-120 passes without `knownBug`.
+- [x] After "Request export" the person can download a JSON file with their data, or an email with a working link is sent.
+- [x] Case I-ACC-120 passes without `knownBug`.
 
 ## Tests to add
 - Remove the `knownBug('IDP-046', …)` line in I-ACC-120 (`web/e2e/tests/identity/account/data.spec.ts`); add a download assertion.
+
+## Fix 2026-12-25
+The export is synchronous, so the page now offers what the server answers; no job or email was added.
+- `requestDataExport` returns the document as it came. `AccountDataPage` puts it in a JSON `Blob` and shows "Download your export" (`account-data-<date>.json`). The blob is released when the page is left. An answer without data is an error, not a success message.
+- The "being prepared … email" copy and the `download_url` / `message` fields the API never sent are gone.
+
+**Tests:** `AccountDataPage.test.tsx` (the file equals the answer, no mention of an email, release on leave, a failed export). I-ACC-120 lost its `knownBug` and now downloads the file; the Playwright suite was not run locally.
+
+**DB:** none

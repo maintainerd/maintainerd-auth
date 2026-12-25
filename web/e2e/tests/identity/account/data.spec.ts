@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import type { Page } from '@playwright/test'
 import { expectAccessible } from '../../../lib/qa/a11y'
 import { expect, knownBug, pageFetch, test, toast } from '../../../lib/qa/fixtures'
@@ -40,12 +41,18 @@ test.describe('data and privacy', () => {
   })
 
   test('I-ACC-120 A: requesting an export gives the person their data to download', async ({ page }) => {
-    knownBug('IDP-046', 'GET /account/export answers with the data inline, the page ignores it and says an email will follow: no download is ever offered')
     await page.goto('/account/data')
     const exported = await pageFetch(page, 'GET', `${API}/account/export`)
     expect(exported.status).toBe(200)
     await page.getByRole('button', { name: 'Request export' }).click()
-    await expect(page.getByRole('link', { name: 'Download your export' })).toBeVisible()
+    const link = page.getByRole('link', { name: 'Download your export' })
+    await expect(link).toBeVisible()
+    const [download] = await Promise.all([page.waitForEvent('download'), link.click()])
+    expect(download.suggestedFilename()).toMatch(/^account-data-\d{4}-\d{2}-\d{2}\.json$/)
+    const saved = JSON.parse(await readFile(await download.path(), 'utf8')) as { schema_version: string; email: string }
+    const inline = (exported.body as { data: { schema_version: string; email: string } }).data
+    expect(saved.schema_version).toBe(inline.schema_version)
+    expect(saved.email).toBe(inline.email)
   })
 
   test('I-ACC-121 A: the export holds this account\'s own data', async ({ page }) => {

@@ -278,10 +278,11 @@ export const updateUserSettings = (data: UserSettings): Promise<void> =>
 // Data export
 // ---------------------------------------------------------------------------
 
-export const requestDataExport = (): Promise<{ download_url?: string; message?: string }> =>
-  get<ApiResponse<{ download_url?: string; message?: string }>>('/account/export').then(
-    r => (r.data ?? {}) as { download_url?: string; message?: string },
-  )
+/** The whole export (user.AccountExportDTO): the page saves it as it came and reads none of it. */
+export type AccountDataExport = Record<string, unknown>
+
+export const requestDataExport = (): Promise<AccountDataExport> =>
+  get<ApiResponse<AccountDataExport>>('/account/export').then(r => unwrap(r, 'components.api.failedTo.exportAccountData'))
 
 // ---------------------------------------------------------------------------
 // Account deletion (D1)

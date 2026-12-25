@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Download, Trash2 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -14,15 +14,26 @@ import { ConsentsCard } from './ConsentsCard'
 export default function AccountDataPage() {
   const { t } = useTranslation()
   const { showError } = useToast()
-  const [exportResult, setExportResult] = useState<{ download_url?: string; message?: string } | null>(null)
+  const [exportFile, setExportFile] = useState<{ href: string; name: string } | null>(null)
 
   const exportMutation = useRequestDataExport({
-    onSuccess: (result) => setExportResult(result),
+    // The server answers with the data itself, so it is ready to save now (IDP-046).
+    onSuccess: (data) =>
+      setExportFile({
+        href: URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })),
+        name: `account-data-${new Date().toISOString().slice(0, 10)}.json`,
+      }),
     onError: (err) => showError(err, t('account.data.export.error')),
   })
 
   // A second click while the request is in flight is ignored (UIX-306).
   const requestExport = useMutateOnce(exportMutation.mutateAsync)
+
+  // The blob holds personal data: let it go with the page.
+  const href = exportFile?.href
+  useEffect(() => () => {
+    if (href) URL.revokeObjectURL(href)
+  }, [href])
 
   return (
     <AccountLayout title={t('account.data.title')}>
@@ -33,22 +44,12 @@ export default function AccountDataPage() {
           icon={Download}
           contentClassName="space-y-2"
         >
-          {exportResult ? (
-            <div className="rounded-md border border-success/30 bg-success-subtle p-3">
-              {exportResult.download_url ? (
-                <a
-                  href={exportResult.download_url}
-                  className="text-sm font-medium text-success-text underline"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  {t('account.data.export.download')}
-                </a>
-              ) : (
-                <p className="text-sm text-success-text">
-                  {exportResult.message ?? t('account.data.export.preparing')}
-                </p>
-              )}
+          {exportFile ? (
+            <div role="status" className="space-y-1 rounded-md border border-success/30 bg-success-subtle p-3 text-sm text-success-text">
+              <p>{t('account.data.export.ready')}</p>
+              <a href={exportFile.href} download={exportFile.name} className="font-medium underline">
+                {t('account.data.export.download')}
+              </a>
             </div>
           ) : (
             <SettingsActionRow

@@ -167,7 +167,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [03-authn-mfa-sessions](03-authn-mfa-sessions/README.md) | 1 | 8 | 15 | 5 | 29 | 27/29 | 1 |
 | [04-tenancy-clients-setup](04-tenancy-clients-setup/README.md) | 0 | 5 | 14 | 11 | 30 | 29/30 | 0 |
 | [05-iam-pdp-grpc-federation](05-iam-pdp-grpc-federation/README.md) | 1 | 12 | 20 | 11 | 44 | 43/44 | 0 |
-| [06-idp-users-privacy](06-idp-users-privacy/README.md) | 1 | 6 | 17 | 10 | 34 | 29/34 | 8 |
+| [06-idp-users-privacy](06-idp-users-privacy/README.md) | 1 | 6 | 17 | 10 | 34 | 30/34 | 8 |
 | [07-platform-infra](07-platform-infra/README.md) | 0 | 5 | 24 | 20 | 49 | 47/49 | 2 |
 | [08-ecosystem-sdk-integration](08-ecosystem-sdk-integration/README.md) | 0 | 7 | 20 | 8 | 35 | 23/35 | 5 |
 | [09-data-models-performance](09-data-models-performance/README.md) | 1 | 10 | 10 | 6 | 27 | 22/27 | 0 |
@@ -176,7 +176,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 5 | 7 | 7/7 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 13 | 7 | 23 | 23/23 | 0 |
 | [14-frontend](14-frontend/README.md) | 0 | 9 | 76 | 63 | 148 | 145/148 | 0 |
-| **Total** | **16** | **94** | **255** | **168** | **533** | **472/533** | **27** |
+| **Total** | **16** | **94** | **255** | **168** | **533** | **473/533** | **27** |
 
 ### All tickets (most severe first)
 
@@ -254,7 +254,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [IDP-007](06-idp-users-privacy/IDP-007-microsoft-multitenant-unverified-email-trusted.md) | 06-idp-users-privacy | 🟠 High | Security | Microsoft Entra multi-tenant (`common`/`organizations`) logins trust the mutable, unverified `email` claim as verified ("nOAuth"), and any Entra tenant on the internet may sign in | Confirmed |
 | 🔁 Duplicate | [IDP-008](06-idp-users-privacy/IDP-008-tenant-membership-maps-users-by-unverified-email.md) | 06-idp-users-privacy | 🟠 High | Security | Adding a system-tenant user to a tenant binds the membership (and owner super-admin role) to *any* existing account in that tenant with the same email string — verified or not (→ TEN-009) | Confirmed |
 | 🔁 Duplicate | [IDP-009](06-idp-users-privacy/IDP-009-membership-candidates-exposes-system-tenant-directory.md) | 06-idp-users-privacy | 🟠 High | Security | `GET /users/membership-candidates` exposes the whole system-tenant user directory (UUID, username, email, full name) to every tenant's admins (→ TEN-002) | Confirmed |
-| ⬜ Todo | [IDP-046](06-idp-users-privacy/IDP-046-request-export-discards-the-exported-data-and-promises-an-email-that-i.md) | 06-idp-users-privacy | 🟠 High | Bug | "Request export" discards the exported data and promises an email that is never sent | Confirmed |
+| ✅ Done | [IDP-046](06-idp-users-privacy/IDP-046-request-export-discards-the-exported-data-and-promises-an-email-that-i.md) | 06-idp-users-privacy | 🟠 High | Bug | "Request export" discards the exported data and promises an email that is never sent | Confirmed |
 | ✅ Done | [MTN-001](13-multi-tenancy/MTN-001-owner-requirements-for-the-multi-tenancy-model.md) | 13-multi-tenancy | 🟠 High | Requirement | Owner requirements for the multi-tenancy model | Confirmed |
 | ✅ Done | [MTN-002](13-multi-tenancy/MTN-002-shared-issuer-lets-a-tenant-mint-another-tenants-api-audience.md) | 13-multi-tenancy | 🟠 High | Security | Every tenant shares one issuer and key set, and API audiences are unique only per tenant, so a tenant admin can mint access credentials that another tenant's resource server accepts | Confirmed |
 | ✅ Done | [MTN-003](13-multi-tenancy/MTN-003-suspended-tenant-admins-keep-console-and-management-access.md) | 13-multi-tenancy | 🟠 High | Security | A suspended tenant's own admins can still sign in to its console and use the whole management API, and session-less credentials of a suspended tenant keep working | Confirmed |

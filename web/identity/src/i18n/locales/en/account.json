@@ -5,7 +5,7 @@
       "title": "Export your data",
       "description": "Download a copy of your account data.",
       "download": "Download your export",
-      "preparing": "Your export is being prepared. You will receive an email when it is ready.",
+      "ready": "Your export is ready. It is a JSON file with your personal data, so keep it somewhere safe.",
       "rowTitle": "Personal data export",
       "rowDescription": "Download a copy of your profile, sessions, and activity.",
       "requesting": "Requesting…",

@@ -146,7 +146,15 @@ func (s *dataErasureService) RequestErasure(ctx context.Context, in RequestErasu
 		Reason:             in.Reason,
 		ScheduledAt:        time.Now().Add(erasureRetentionDays * 24 * time.Hour),
 	}
-	created, err := s.repo.Create(ctx, req)
+	var created *DataErasureRequest
+	err = s.audit.InTx(ctx, func(ctx context.Context) error {
+		var err error
+		if created, err = s.repo.Create(ctx, req); err != nil {
+			return err
+		}
+		s.recordRequest(ctx, in)
+		return nil
+	})
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "create failed")
@@ -155,7 +163,6 @@ func (s *dataErasureService) RequestErasure(ctx context.Context, in RequestErasu
 	if s.mailer != nil && in.RequestedByAdminID != nil {
 		email.SendSecurityNotice(ctx, s.mailer, in.TenantID, in.NotifyEmail, email.NoticeErasureRequested)
 	}
-	s.recordRequest(ctx, in)
 
 	span.SetStatus(codes.Ok, "")
 	return toErasureResult(created), nil

@@ -416,20 +416,31 @@ func (s *tenantMemberService) CreateByUserUUID(ctx context.Context, tenantID int
 		return nil, apperror.NewConflict("user is already a member of this tenant")
 	}
 
-	result, err := s.Create(ctx, tenantID, userID, role, actorUserID)
+	result, err := s.createAudited(ctx, tenantID, userID, user, role, actorUserID)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "create tenant member failed")
 		return nil, err
 	}
-
-	// Populate user information in the result
-	result.User = user
-
-	s.recordMember(ctx, tenantID, "tenant_member.create", "tenant_member", result.TenantMemberUUID,
-		auditlog.Change{After: toTenantMemberResponseDTO(*result)})
 	span.SetStatus(codes.Ok, "")
 	return result, nil
+}
+
+// createAudited adds the member and writes the audit row in one transaction.
+func (s *tenantMemberService) createAudited(ctx context.Context, tenantID, userID int64, user *MemberUser, role string, actorUserID int64) (*TenantMemberServiceDataResult, error) {
+	var result *TenantMemberServiceDataResult
+	err := s.uow.Do(ctx, func(ctx context.Context, _ Transaction) error {
+		created, err := s.Create(ctx, tenantID, userID, role, actorUserID)
+		if err != nil {
+			return err
+		}
+		created.User = user
+		s.recordMember(ctx, tenantID, "tenant_member.create", "tenant_member", created.TenantMemberUUID,
+			auditlog.Change{After: toTenantMemberResponseDTO(*created)})
+		result = created
+		return nil
+	})
+	return result, err
 }
 
 func (s *tenantMemberService) GetByUUID(ctx context.Context, tenantMemberUUID uuid.UUID) (*TenantMemberServiceDataResult, error) {
@@ -521,16 +532,6 @@ func (s *tenantMemberService) ListByUser(ctx context.Context, userID int64) ([]T
 }
 
 func (s *tenantMemberService) UpdateRole(ctx context.Context, tenantID int64, tenantMemberUUID uuid.UUID, role, reason string, actorUserID int64) (*TenantMemberServiceDataResult, error) {
-	m, err := s.updateRole(ctx, tenantID, tenantMemberUUID, role, reason, actorUserID)
-	if err != nil {
-		return nil, err
-	}
-	s.recordMember(ctx, tenantID, "tenant_member.update_role", "tenant_member", m.TenantMemberUUID,
-		auditlog.Change{After: memberRoleChange{TenantMemberResponseDTO: toTenantMemberResponseDTO(*m), Reason: reason}})
-	return m, nil
-}
-
-func (s *tenantMemberService) updateRole(ctx context.Context, tenantID int64, tenantMemberUUID uuid.UUID, role, reason string, actorUserID int64) (*TenantMemberServiceDataResult, error) {
 	ctx, span := tracer.Start(ctx, "tenantMember.updateRole")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID), attribute.String("tenantMember.uuid", tenantMemberUUID.String()))
@@ -546,7 +547,7 @@ func (s *tenantMemberService) updateRole(ctx context.Context, tenantID int64, te
 		return nil, apperror.NewForbidden("only the tenant owner can change member roles")
 	}
 
-	var updated *TenantMember
+	var result *TenantMemberServiceDataResult
 	var affected []int64
 	var previousOwner int64 // set by a root-IT reassignment, notified after commit
 	err = s.uow.Do(ctx, func(txCtx context.Context, tx Transaction) error {
@@ -634,7 +635,7 @@ func (s *tenantMemberService) updateRole(ctx context.Context, tenantID int64, te
 		}
 
 		tu.Role = role
-		updated, err = repo.CreateOrUpdate(txCtx, tu)
+		updated, err := repo.CreateOrUpdate(txCtx, tu)
 		if err != nil {
 			return err
 		}
@@ -654,6 +655,13 @@ func (s *tenantMemberService) updateRole(ctx context.Context, tenantID int64, te
 				return err
 			}
 		}
+
+		result = toTenantMemberServiceDataResult(updated)
+		if user, err := s.userRepo.FindByID(txCtx, updated.UserID); err == nil && user != nil {
+			result.User = user
+		}
+		s.recordMember(txCtx, tenantID, "tenant_member.update_role", "tenant_member", updated.TenantMemberUUID,
+			auditlog.Change{After: memberRoleChange{TenantMemberResponseDTO: toTenantMemberResponseDTO(*result), Reason: reason}})
 		return nil
 	})
 	if err == nil {
@@ -670,28 +678,11 @@ func (s *tenantMemberService) updateRole(ctx context.Context, tenantID int64, te
 		return nil, err
 	}
 
-	result := toTenantMemberServiceDataResult(updated)
-
-	// Fetch and populate user information
-	user, err := s.userRepo.FindByID(ctx, updated.UserID)
-	if err == nil && user != nil {
-		result.User = user
-	}
-
 	span.SetStatus(codes.Ok, "")
 	return result, nil
 }
 
 func (s *tenantMemberService) DeleteByUUID(ctx context.Context, tenantID int64, tenantMemberUUID uuid.UUID, actorUserID int64) error {
-	if err := s.deleteByUUID(ctx, tenantID, tenantMemberUUID, actorUserID); err != nil {
-		return err
-	}
-	s.recordMember(ctx, tenantID, "tenant_member.delete", "tenant_member", tenantMemberUUID,
-		auditlog.Change{Before: map[string]any{"id": tenantMemberUUID.String()}})
-	return nil
-}
-
-func (s *tenantMemberService) deleteByUUID(ctx context.Context, tenantID int64, tenantMemberUUID uuid.UUID, actorUserID int64) error {
 	ctx, span := tracer.Start(ctx, "tenantMember.delete")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID), attribute.String("tenantMember.uuid", tenantMemberUUID.String()))
@@ -740,7 +731,8 @@ func (s *tenantMemberService) deleteByUUID(ctx context.Context, tenantID int64, 
 		}); err != nil {
 			return err
 		}
-
+		s.recordMember(txCtx, tenantID, "tenant_member.delete", "tenant_member", tenantMemberUUID,
+			auditlog.Change{Before: map[string]any{"id": tenantMemberUUID.String()}})
 		return nil
 	})
 	if err == nil {

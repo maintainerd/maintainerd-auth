@@ -50,6 +50,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Thirteen kinds of security event were never stored because they named no tenant, among them
   account lockouts, admin MFA resets, logouts and withdrawn consents. The dashboard's lockout
   count was therefore always 0.
+- The management audit row now commits with the change it records, for every audited write. IP
+  restriction rules record the rule before and after; linking an identity through a provider
+  redirect appears in the tenant's audit log.
+- The console's "Log out" could sign the user straight back in when a request was still running.
+- Activating a branding and resetting a user's MFA are all-or-nothing: a failure halfway no longer
+  leaves the tenant without an active branding or the user with some of their factors.
 
 ### Deprecated
 - **`ServiceService.GetMyPolicyBundle` (IAM-031).** Use

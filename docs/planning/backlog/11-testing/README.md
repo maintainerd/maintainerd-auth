@@ -55,7 +55,7 @@ Unit suite re-run once: all packages pass; per-package coverage unchanged. Guard
 | 🟨 Partial | [TST-021](TST-021-contract-core-auth-and-sdk.md) | 🟡 Medium | Test gap | No contract tests between core and auth (the proto copies have drifted) or between the SDKs and the server | — |
 | ✅ Done | [TST-022](TST-022-frontend-oauth-and-csrf-tests.md) | 🟡 Medium | Test gap | Frontend OAuth pages, the SPA state check and the CSRF wiring are untested; no coverage thresholds | — |
 | 🟨 Partial | [TST-023](TST-023-ci-gates-and-honest-tiers.md) | 🟡 Medium | CI gate | CI does not run integration or e2e, has no per-package coverage gate, and Codecov ignores the router authz wiring | — |
-| 🟨 Partial | [TST-024](TST-024-dast-zap-and-sast-rules.md) | 🟡 Medium | CI gate | No DAST; SAST has no project-specific rules and golangci-lint enables only govet and staticcheck | — |
+| ✅ Done | [TST-024](TST-024-dast-zap-and-sast-rules.md) | 🟡 Medium | CI gate | No DAST; SAST has no project-specific rules and golangci-lint enables only govet and staticcheck | — |
 | ✅ Done | [TST-025](TST-025-at-rest-encryption-and-log-redaction.md) | 🟡 Medium | Test gap | At-rest encryption and log-redaction invariants are only unit-tested; no raw-row or flow-level log capture proof | — |
 | ✅ Done | [TST-029](TST-029-core-contract-not-pinned-by-tests.md) | 🟡 Medium | Test gap | No test pins the core contract as documented: each use case with its minimum grant, everything else denied, and the examples in core.md | Confirmed |
 | 🟨 Partial | [TST-030](TST-030-no-test-proves-the-schema-at-10m-users.md) | 🟡 Medium | Test gap | No test proves the schema and hot paths at 10M users; load tests run on a small seeded database | Confirmed |

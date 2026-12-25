@@ -40,10 +40,12 @@ export default function DeleteAccountPage() {
       // Land on the confirmation first. Dropping the local session while this
       // page is still mounted lets the route guard send the person to /login
       // over the confirmation, which then never stays on screen (UIX-309). The
-      // confirmation is an open route, so it renders signed out too.
+      // confirmation is an open route, so it renders signed out too. flushSync:
+      // as a transition the move waits for the page's chunk, and on a slow
+      // connection the sign-out below overtakes it.
       const params = new URLSearchParams({ on: result.scheduled_for })
       if (result.erased) params.set('erased', '1')
-      navigate(`${ACCOUNT_DELETION_SCHEDULED_ROUTE}?${params}`, { replace: true })
+      navigate(`${ACCOUNT_DELETION_SCHEDULED_ROUTE}?${params}`, { replace: true, flushSync: true })
       // Every session was revoked with the request; drop the local one too.
       try {
         await logout()

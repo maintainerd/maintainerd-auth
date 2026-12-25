@@ -253,13 +253,13 @@ Scope: the wizard's two forms, the server's setup rules and refusals, and the si
 | C-SET-72 | H | The wizard's pages for a signed-in admin do not show a form either | As described | [shell.spec.ts](../../web/e2e/tests/console/setup/shell.spec.ts) | ✅ |
 | C-SET-90 | E | — | — | — | ➖ the wizard creates the first tenant and admin, so nothing exists to duplicate (the server's lock is C-SET-40); tenant-name uniqueness is C-TEN-09 |
 | C-SET-91 | I | — | — | — | ➖ a single tenant exists at setup |
-| C-SET-92 | A, H | First-run wizard end to end on an empty database, through the UI with `SETUP_BOOTSTRAP_TOKEN` | Lands signed-in on the dashboard; the setup endpoints then refuse | — | ⬜ not run: `global-setup.ts` completes first-run before any spec, so the wizard is driven against a stubbed status (C-SET-01…30) and the server rules with crafted requests (C-SET-40…50); the end-to-end run needs a Playwright project with its own empty database. Run by hand on 2026-12-23 it found [UIX-259](../planning/backlog/14-frontend/UIX-259-first-run-wizard-admin-step-always-fails.md) |
+| C-SET-92 | A, H | First-run wizard end to end on an empty database, through the UI with `SETUP_BOOTSTRAP_TOKEN` | The admin signs in and lands on the dashboard; the setup pages and endpoints then refuse | [wizard.spec.ts](../../web/e2e/tests/first-run/wizard.spec.ts), its own Playwright configuration | ✅ |
 
 ### Console › Tenants (`C-TEN`)
 
 [Inventory](inventory.md#c2) · specs in [`web/e2e/tests/console/tenants/`](../../web/e2e/tests/console/tenants/) · 99 cases: 84 ✅, 15 ❌ on 12 tickets (run 2026-12-23, [report](reports/2026-12-23-a/summary.md)).
 
-Scope: create, edit, status changes and delete of a tenant; the Members tab (add, change role, invite, transfer ownership, remove); the listing and details pages; and the access rules around them. Existing coverage: `suspended-tenant.spec.ts` (a suspended tenant cannot be signed in to). Notes for readers of the cases: a tenant is always created pending and becomes active when its first owner is added (MTN-018); adding a pool user as a member gives the tenant its own copy of the account, so member rows are matched by email; the stack has no email provider, so a real invitation cannot be sent (C-TEN-84) and the invite dialog is exercised with the send stubbed; no user can sign in to a regular tenant on this stack (C-TEN-143).
+Scope: create, edit, status changes and delete of a tenant; the Members tab (add, change role, invite, transfer ownership, remove); the listing and details pages; and the access rules around them. Existing coverage: `suspended-tenant.spec.ts` (a suspended tenant cannot be signed in to). Notes for readers of the cases: a tenant is always created pending and becomes active when its first owner is added (MTN-018); adding a pool user as a member gives the tenant its own copy of the account, so member rows are matched by email; the invite dialog is exercised with the send stubbed; a tenant's owner is made through a real invitation read from the SMTP sink (`lib/qa/tenantAdmin.ts`, C-TEN-143).
 
 | Case | Taxonomy | Steps | Expected | Spec | Status |
 |---|---|---|---|---|---|
@@ -338,7 +338,7 @@ Scope: create, edit, status changes and delete of a tenant; the Members tab (add
 | C-TEN-81 | K, L | Axe scan and raw-key check | The members tab and the add, invite, role, transfer and remove dialogs | [members.spec.ts](../../web/e2e/tests/console/tenants/members.spec.ts) | ✅ |
 | C-TEN-82 | K | Closing a dialog by Escape returns focus to the control that opened it | As described | [members.spec.ts](../../web/e2e/tests/console/tenants/members.spec.ts) | ✅ |
 | C-TEN-83 | A | The Add Member search narrows the list of users to what was typed | As described | [members.spec.ts](../../web/e2e/tests/console/tenants/members.spec.ts) | ✅ |
-| C-TEN-84 | G | Inviting a member while no email delivery is configured is answered with a message the admin can act on, not a bare 500 | As described | [members.spec.ts](../../web/e2e/tests/console/tenants/members.spec.ts) | ✅ |
+| C-TEN-84 | G | Inviting a member while no email delivery is configured is answered with a message the admin can act on, not a bare 500 | As described | [members.spec.ts](../../web/e2e/tests/console/tenants/members.spec.ts) (the message, stubbed), [invite_without_email_test.go](../../tests/integration/invite_without_email_test.go) (the server) | ✅ |
 | C-TEN-85 | F | Double click on Add Member in the dialog | Exactly one POST | [members.spec.ts](../../web/e2e/tests/console/tenants/members.spec.ts) | ✅ |
 | C-TEN-86 | F | Double click on Save role | Exactly one PATCH | [members.spec.ts](../../web/e2e/tests/console/tenants/members.spec.ts) | ✅ |
 | C-TEN-87 | F | Double click on Send invitation | Exactly one POST | [members.spec.ts](../../web/e2e/tests/console/tenants/members.spec.ts) | ✅ |
@@ -362,7 +362,7 @@ Scope: create, edit, status changes and delete of a tenant; the Members tab (add
 | C-TEN-140 | I | Another tenant's members and an unknown tenant answer 404 on every member route (crafted requests) | As described | [access.spec.ts](../../web/e2e/tests/console/tenants/access.spec.ts) | ✅ |
 | C-TEN-141 | I | A tenant's users are not in the root tenant's user list or search | As described | [access.spec.ts](../../web/e2e/tests/console/tenants/access.spec.ts) | ✅ |
 | C-TEN-142 | E, I | Tenant names are global | A second tenant cannot take another tenant's name, in any case | [access.spec.ts](../../web/e2e/tests/console/tenants/access.spec.ts) | ✅ |
-| C-TEN-143 | H, I | A regular tenant's console has no Tenants area (root only), and its admin cannot read or write another tenant's resources | Route refused; 403 or 404 from that browser | — | ⬜ not run: no user can sign in to a regular tenant on this stack. Root IT cannot give a tenant user a verified email or a role it does not hold itself, and email delivery is not configured, so the tenant's console cannot be reached with a session. Isolation is covered from the root side in C-TEN-79, C-TEN-140 to C-TEN-142 |
+| C-TEN-143 | H, I | The owner of a regular tenant signs in on the tenant's own hosts: no Tenants area (root only), only their own tenant and users, and another tenant's records cannot be read or written | Route refused; 403 or 404 from that browser; nothing changes | [access.spec.ts](../../web/e2e/tests/console/tenants/access.spec.ts) | ✅ |
 
 ### Console › Clients (`C-CLI`)
 
@@ -1710,7 +1710,7 @@ Scope: the Sign-in Logs tab (auth events), its details, filters, date ranges (AP
 | C-MON-12 | A | the API exports the filtered events as CSV and JSON, and the export itself is an event | as the title says | [logs.spec.ts](../../web/e2e/tests/console/monitoring/logs.spec.ts) | ✅ |
 | C-MON-13 | A | the Export menu opens the export with the filters, from the API | as the title says | [logs.spec.ts](../../web/e2e/tests/console/monitoring/logs.spec.ts) | ✅ |
 | C-MON-14 | A | the count endpoint needs an event type and counts the tenant's events of it | as the title says | [logs.spec.ts](../../web/e2e/tests/console/monitoring/logs.spec.ts) | ✅ |
-| C-MON-15 | A | Auth events past the 10,000 cap: the total stops at 10,000 with `total_is_estimate` and the pager shows "10,000+" | Capped total, flag, pager | — | ⬜ not run: the list counts exactly (the cap exists for users only, [DAT-027](../planning/backlog/09-data-models-performance/DAT-027-auth-event-and-audit-lists-count-the-whole-tenant-on-every-page.md)) and 10,001 events cannot be seeded through the API (it answers 429 after ~600 requests a minute) |
+| C-MON-15 | A | Auth events past the 10,000 cap: the total stops at 10,000 with `total_is_estimate` and the pager shows "10,000+" | Capped total, flag, pager | [list_cap_test.go](../../tests/integration/list_cap_test.go), [DataTablePagination.test.tsx](../../web/console/src/components/data-table/DataTablePagination.test.tsx) | ✅ |
 | C-MON-20 | G, L | the list and an event answered with 500 | an error is shown, not a blank page and not "no events" | [access.spec.ts](../../web/e2e/tests/console/monitoring/access.spec.ts) | ✅ |
 | C-MON-21 | H | an auth_event:read admin reads the list, an event, the export and the count | nothing offers a change | [access.spec.ts](../../web/e2e/tests/console/monitoring/access.spec.ts) | ✅ |
 | C-MON-22 | H | an audit:read-only admin is refused every auth event route, and the refused export leaves no export event | as the title says | [access.spec.ts](../../web/e2e/tests/console/monitoring/access.spec.ts) | ✅ |
@@ -2163,7 +2163,7 @@ Scope: the Rate Limits, Audit and Maintenance panels and the General tab (URLs a
 | I-MFA-10 | J | Reload mid-enrolment; Back from a setup page | Wizard restarts, no write; hub state kept | [hub.spec.ts](../../web/e2e/tests/identity/mfa/hub.spec.ts) | ✅ |
 | I-MFA-11 | K | Whole TOTP enrolment with Tab and Enter; axe on hub, wizard steps, dialogs | Completes; dialog traps focus; no violations | [a11y.spec.ts](../../web/e2e/tests/identity/mfa/a11y.spec.ts) | ✅ |
 | I-MFA-12 | L | Raw-key scan on hub, wizard, dialogs, toasts, errors | No raw keys | [a11y.spec.ts](../../web/e2e/tests/identity/mfa/a11y.spec.ts) | ✅ |
-| I-MFA-13 | A | Register a named passkey with a virtual authenticator, list it, remove it | Registered, listed, removed; API matches | [passkeys.spec.ts](../../web/e2e/tests/identity/mfa/passkeys.spec.ts) | ⬜ skips itself: the stack's WebAuthn RP id (`api.e2e.localhost`) is not a suffix of the identity host; needs `WEBAUTHN_RP_ID=e2e.localhost` |
+| I-MFA-13 | A | Register a named passkey with a virtual authenticator, list it, remove it | Registered, listed, removed; API matches | [passkeys.spec.ts](../../web/e2e/tests/identity/mfa/passkeys.spec.ts) | ✅ |
 | I-MFA-14 | A | Enrol by SMS, then remove with a step-up code sent to the phone | Enabled and removed; code read from the server log | [sms-email.spec.ts](../../web/e2e/tests/identity/mfa/sms-email.spec.ts) | ✅ |
 | I-MFA-15 | A | Enrol by email OTP (mail read from an SMTP sink), then remove with a step-up code mailed to the address | Enabled and removed | [sms-email.spec.ts](../../web/e2e/tests/identity/mfa/sms-email.spec.ts) | ✅ |
 | I-MFA-16 | A | Regenerate backup codes; Remove the authenticator | Old codes stop working, new ones work; factor off | [totp.spec.ts](../../web/e2e/tests/identity/mfa/totp.spec.ts) | ✅ |
@@ -2441,6 +2441,7 @@ Scope: the Rate Limits, Audit and Maintenance panels and the General tab (URLs a
 | I-DEL-18 | A | The scheduled confirmation after the deletion | Stays on screen with the erase date | [delete.spec.ts](../../web/e2e/tests/identity/account-deletion/delete.spec.ts) | ✅ |
 | I-DEL-19 | K/L | Scheduled page by address: dated, undated, erased | Renders; accessible; no raw keys | [delete.spec.ts](../../web/e2e/tests/identity/account-deletion/delete.spec.ts) | ✅ |
 | I-DEL-20 | F | Double click "Cancel the deletion" | Exactly one POST | [delete.spec.ts](../../web/e2e/tests/identity/account-deletion/delete.spec.ts) | ✅ |
+| I-DEL-21 | A | The confirmation page's code loads slowly after the request | The confirmation is still reached, not the sign-in page ([UIX-309](../planning/backlog/14-frontend/UIX-309-after-a-self-service-deletion-the-scheduled-for-deletion-page-flashes.md)) | [delete.spec.ts](../../web/e2e/tests/identity/account-deletion/delete.spec.ts) | ✅ |
 
 ### Protocol › Public OAuth/OIDC endpoints (`P-OAU`)
 

@@ -514,6 +514,13 @@ jobs:
       - name: Build the stack (both SPAs + embedassets binary)
         run: npm run stack:build
 
+      # C-SET-92: needs an instance nobody has set up, so its own database.
+      - name: First-run wizard (empty instance)
+        if: ${{ matrix.shard == 1 }}
+        run: |
+          PGPASSWORD=maintainerd createdb -h 127.0.0.1 -U maintainerd maintainerd_first_run
+          npx playwright test --config playwright.first-run.config.ts
+
       - name: Run Playwright
         run: npx playwright test --shard=${{ matrix.shard }}/6
 

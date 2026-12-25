@@ -56,7 +56,7 @@ func TestInviteService_RevokeInvite_RefusesNonPending(t *testing.T) {
 	for _, status := range []string{shared.StatusAccepted, shared.StatusRevoked, statusExpired} {
 		t.Run(status, func(t *testing.T) {
 			repo := &stubInviteRepo{invite: &Invite{InviteUUID: uuid.New(), Status: status}}
-			svc := &inviteService{audit: noopAudit(t), inviteRepo: repo}
+			svc := &inviteService{db: txDB(t), audit: noopAudit(t), inviteRepo: repo}
 
 			err := svc.RevokeInvite(context.Background(), repo.invite.InviteUUID, 1)
 
@@ -70,7 +70,7 @@ func TestInviteService_RevokeInvite_RefusesNonPending(t *testing.T) {
 func TestInviteService_RevokeInvite_AllowsPending(t *testing.T) {
 	repo := &stubInviteRepo{invite: &Invite{InviteUUID: uuid.New(), Status: shared.StatusPending}}
 	rec, audit := testAudit(t)
-	svc := &inviteService{audit: rec, inviteRepo: repo}
+	svc := &inviteService{db: txDB(t), audit: rec, inviteRepo: repo}
 
 	require.NoError(t, svc.RevokeInvite(context.Background(), repo.invite.InviteUUID, 1))
 	assert.True(t, repo.revokeCalled)
@@ -93,7 +93,7 @@ func TestInviteService_RevokeInvite_LosesRaceToAcceptance(t *testing.T) {
 		revokeErr: ErrInviteNotPending,
 	}
 	rec, audit := testAudit(t)
-	svc := &inviteService{audit: rec, inviteRepo: repo}
+	svc := &inviteService{db: txDB(t), audit: rec, inviteRepo: repo}
 
 	err := svc.RevokeInvite(context.Background(), repo.invite.InviteUUID, 1)
 
@@ -109,7 +109,7 @@ func TestInviteService_ResendInvite_RefusesSettledInvites(t *testing.T) {
 	for _, status := range []string{shared.StatusAccepted, shared.StatusRevoked} {
 		t.Run(status, func(t *testing.T) {
 			repo := &stubInviteRepo{invite: &Invite{InviteUUID: uuid.New(), Status: status}}
-			svc := &inviteService{audit: noopAudit(t), inviteRepo: repo}
+			svc := &inviteService{db: txDB(t), audit: noopAudit(t), inviteRepo: repo}
 
 			_, err := svc.ResendInvite(context.Background(), repo.invite.InviteUUID, 1)
 
@@ -134,7 +134,7 @@ func TestInviteService_ResendInvite_AllowsUnsettledStatuses(t *testing.T) {
 
 func TestInviteService_ResendInvite_NotFound(t *testing.T) {
 	repo := &stubInviteRepo{invite: nil}
-	svc := &inviteService{audit: noopAudit(t), inviteRepo: repo}
+	svc := &inviteService{db: txDB(t), audit: noopAudit(t), inviteRepo: repo}
 
 	_, err := svc.ResendInvite(context.Background(), uuid.New(), 1)
 
@@ -162,7 +162,7 @@ func TestInviteService_ResendInvite_HandsRepositoryTheRawToken(t *testing.T) {
 		InvitedEmail:    "ada@example.com",
 		InviteTokenHash: hashInviteToken("previous-token"),
 	}}
-	svc := &inviteService{audit: noopAudit(t), inviteRepo: repo, clients: &fakeClients{}}
+	svc := &inviteService{db: txDB(t), audit: noopAudit(t), inviteRepo: repo, clients: &fakeClients{}}
 
 	_, err := svc.ResendInvite(context.Background(), repo.invite.InviteUUID, 7)
 
@@ -566,7 +566,7 @@ func TestInviteService_ResendInvite_FlowClient(t *testing.T) {
 			if name == "tenant unresolved" {
 				tenants = fakeTenants{}
 			}
-			svc := &inviteService{audit: noopAudit(t), inviteRepo: repo, clients: tc.clients,
+			svc := &inviteService{db: txDB(t), audit: noopAudit(t), inviteRepo: repo, clients: tc.clients,
 				tenants: tenants, emailTemplateRepo: failingTemplates{}}
 
 			_, err := svc.ResendInvite(context.Background(), repo.invite.InviteUUID, 7)
@@ -580,7 +580,7 @@ func TestInviteService_ResendInvite_FlowClient(t *testing.T) {
 // Without a flow, resend links to the tenant's identity client.
 func TestInviteService_ResendInvite_IdentityClient(t *testing.T) {
 	repo := &stubInviteRepo{invite: &Invite{InviteUUID: uuid.New(), TenantID: 7, Status: shared.StatusPending, InvitedEmail: "ada@example.com"}}
-	svc := &inviteService{audit: noopAudit(t), inviteRepo: repo, clients: activeIdentityClients(),
+	svc := &inviteService{db: txDB(t), audit: noopAudit(t), inviteRepo: repo, clients: activeIdentityClients(),
 		tenants: fakeTenants{name: "acme"}, emailTemplateRepo: failingTemplates{}}
 
 	_, err := svc.ResendInvite(context.Background(), repo.invite.InviteUUID, 7)
@@ -743,7 +743,7 @@ func (p *preloadSpyRepo) FindByUUIDAndTenantID(_ context.Context, _ uuid.UUID, _
 // IDP-041: the details route loads the registration flow the list route loads.
 func TestInviteService_GetByUUID_PreloadsTheRegistrationFlow(t *testing.T) {
 	repo := &preloadSpyRepo{}
-	svc := &inviteService{audit: noopAudit(t), inviteRepo: repo}
+	svc := &inviteService{db: txDB(t), audit: noopAudit(t), inviteRepo: repo}
 	_, err := svc.GetByUUID(context.Background(), uuid.New(), 7)
 	require.NoError(t, err)
 	assert.Equal(t, []string{"RegistrationFlow"}, repo.preloads)

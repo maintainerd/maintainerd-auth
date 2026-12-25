@@ -174,34 +174,31 @@ func (s *tenantEventTypeConfigService) SetEnabled(ctx context.Context, tenantID 
 
 	if existing != nil {
 		before = map[string]any{"event_type_key": et.Key, "enabled": existing.Enabled}
-		updated, err := s.tenantEventTypeRepo.UpdateByID(ctx, existing.TenantEventTypeID, map[string]any{"enabled": enabled})
+	}
+	err = s.audit.InTx(ctx, func(ctx context.Context) error {
+		var err error
+		if existing != nil {
+			result, err = s.tenantEventTypeRepo.UpdateByID(ctx, existing.TenantEventTypeID, map[string]any{"enabled": enabled})
+		} else {
+			result, err = s.tenantEventTypeRepo.Create(ctx, &TenantEventType{TenantID: tenantID, EventTypeID: eventTypeID, Enabled: enabled})
+		}
 		if err != nil {
-			span.RecordError(err)
-			span.SetStatus(codes.Error, "update tenant config failed")
-			return nil, err
+			return err
 		}
-		result = updated
-	} else {
-		tet := &TenantEventType{
-			TenantID:    tenantID,
-			EventTypeID: eventTypeID,
-			Enabled:     enabled,
-		}
-		created, err := s.tenantEventTypeRepo.Create(ctx, tet)
-		if err != nil {
-			span.RecordError(err)
-			span.SetStatus(codes.Error, "create tenant config failed")
-			return nil, err
-		}
-		result = created
+		s.audit.Record(ctx, auditlog.Event{
+			TenantID: tenantID, Action: "tenant_event_type.set_enabled", ResourceType: "tenant_event_type",
+			ResourceID: result.TenantEventTypeUUID.String(), ResourceUUID: &result.TenantEventTypeUUID,
+			Change: auditlog.Change{Before: before, After: map[string]any{"event_type_key": et.Key, "enabled": result.Enabled}},
+		})
+		return nil
+	})
+	if err != nil {
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "save tenant config failed")
+		return nil, err
 	}
 
 	s.writeGate.InvalidateTenant(ctx, tenantID)
-	s.audit.Record(ctx, auditlog.Event{
-		TenantID: tenantID, Action: "tenant_event_type.set_enabled", ResourceType: "tenant_event_type",
-		ResourceID: result.TenantEventTypeUUID.String(), ResourceUUID: &result.TenantEventTypeUUID,
-		Change: auditlog.Change{Before: before, After: map[string]any{"event_type_key": et.Key, "enabled": result.Enabled}},
-	})
 	span.SetStatus(codes.Ok, "")
 	return &TenantEventTypeConfigResult{
 		TenantEventTypeUUID: result.TenantEventTypeUUID.String(),

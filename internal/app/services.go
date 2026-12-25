@@ -212,7 +212,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	// Management audit: every service that mutates management state records
 	// through this one recorder (ARC-002).
 	auditLogger := auditlog.NewManagementAuditLogger(r.auditLogRepo)
-	auditRecorder, err := auditlog.NewRecorder(auditLogger)
+	auditRecorder, err := auditlog.NewRecorder(auditLogger, db)
 	if err != nil {
 		return nil, fmt.Errorf("init services: %w", err)
 	}
@@ -221,6 +221,10 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		return nil, fmt.Errorf("init services: %w", err)
 	}
 	eventRouteSvc, err := event.NewEventRouteService(db, r.eventRouteRepo, r.eventTypeRepo, writeGate, auditRecorder)
+	if err != nil {
+		return nil, fmt.Errorf("init services: %w", err)
+	}
+	ipRestrictionRuleSvc, err := secpolicy.NewIPRestrictionRuleService(r.ipRestrictionRuleRepo, auditRecorder)
 	if err != nil {
 		return nil, fmt.Errorf("init services: %w", err)
 	}
@@ -756,7 +760,7 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 		registrationFlowService:  registrationFlowService,
 		policyService:            policySvc,
 		securitySettingService:   secpolicy.NewSecuritySettingService(db, r.securitySettingRepo, r.securitySettingsAuditRepo),
-		ipRestrictionRuleService: secpolicy.NewIPRestrictionRuleService(db, r.ipRestrictionRuleRepo),
+		ipRestrictionRuleService: ipRestrictionRuleSvc,
 		emailTemplateService:     emailTemplateSvc,
 		smsTemplateService:       smsTemplateSvc,
 		brandingService:          brandingSvc,

@@ -141,7 +141,7 @@ func (h *BrandingHandler) writeLogo(w http.ResponseWriter, brandingUUID uuid.UUI
 	w.Header().Set("Content-Type", contentType)
 	w.Header().Set("Cache-Control", "public, max-age=3600")
 	w.Header().Set("ETag", `"`+brandingUUID.String()+`"`)
-	_, _ = w.Write(data) // nosemgrep
+	_, _ = w.Write(data) //nolint:gosec // G705: fixed or allow-listed Content-Type, global nosniff and CSP // nosemgrep
 }
 
 func (h *BrandingHandler) storeLogoUpload(r *http.Request, brandingUUID uuid.UUID, req BrandingUpdateRequestDTO) error {

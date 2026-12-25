@@ -5,10 +5,10 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
-	"gorm.io/gorm"
 )
 
 // IPRestrictionRuleServiceDataResult is the service-layer representation of a
@@ -45,19 +45,50 @@ type IPRestrictionRuleService interface {
 }
 
 type ipRestrictionRuleService struct {
-	db                    *gorm.DB
 	ipRestrictionRuleRepo IPRestrictionRuleRepository
+	audit                 *auditlog.Recorder
 }
 
-// NewIPRestrictionRuleService creates a new IPRestrictionRuleService.
+// NewIPRestrictionRuleService creates a new IPRestrictionRuleService. The audit
+// recorder is required: every rule change records what it changed (ARC-002).
 func NewIPRestrictionRuleService(
-	db *gorm.DB,
 	ipRestrictionRuleRepo IPRestrictionRuleRepository,
-) IPRestrictionRuleService {
-	return &ipRestrictionRuleService{
-		db:                    db,
-		ipRestrictionRuleRepo: ipRestrictionRuleRepo,
+	audit *auditlog.Recorder,
+) (IPRestrictionRuleService, error) {
+	if audit == nil {
+		return nil, apperror.NewInternal("ip restriction rule service needs an audit recorder", nil)
 	}
+	return &ipRestrictionRuleService{
+		ipRestrictionRuleRepo: ipRestrictionRuleRepo,
+		audit:                 audit,
+	}, nil
+}
+
+// ipRuleSnapshot is the audited view of a rule.
+func ipRuleSnapshot(r *IPRestrictionRule) map[string]any {
+	return map[string]any{"type": r.Type, "ip_address": r.IPAddress, "status": r.Status, "description": r.Description}
+}
+
+// record writes the audit row of a rule change.
+func (s *ipRestrictionRuleService) record(ctx context.Context, action string, r *IPRestrictionRule, change auditlog.Change) {
+	s.audit.Record(ctx, auditlog.Event{
+		TenantID: r.TenantID, Action: "ip_restriction_rule." + action, ResourceType: "ip_restriction_rule",
+		ResourceID: r.IPRestrictionRuleUUID.String(), ResourceUUID: &r.IPRestrictionRuleUUID, Change: change,
+	})
+}
+
+// save writes a changed rule and its audit row in one transaction.
+func (s *ipRestrictionRuleService) save(ctx context.Context, action string, rule *IPRestrictionRule, before map[string]any) (*IPRestrictionRule, error) {
+	var updated *IPRestrictionRule
+	err := s.audit.InTx(ctx, func(ctx context.Context) error {
+		var err error
+		if updated, err = s.ipRestrictionRuleRepo.UpdateByUUID(ctx, rule.IPRestrictionRuleUUID, rule); err != nil {
+			return err
+		}
+		s.record(ctx, action, updated, auditlog.Change{Before: before, After: ipRuleSnapshot(updated)})
+		return nil
+	})
+	return updated, err
 }
 
 func (s *ipRestrictionRuleService) GetAll(ctx context.Context, tenantID int64, ruleType *string, status []string, ipAddress, description *string, page, limit int, sortBy, sortOrder string) (*IPRestrictionRuleServiceListResult, error) {
@@ -147,7 +178,15 @@ func (s *ipRestrictionRuleService) Create(ctx context.Context, tenantID int64, d
 		CreatedBy:   &createdBy,
 	}
 
-	createdRule, err := s.ipRestrictionRuleRepo.Create(ctx, rule)
+	var createdRule *IPRestrictionRule
+	err := s.audit.InTx(ctx, func(ctx context.Context) error {
+		var err error
+		if createdRule, err = s.ipRestrictionRuleRepo.Create(ctx, rule); err != nil {
+			return err
+		}
+		s.record(ctx, "create", createdRule, auditlog.Change{After: ipRuleSnapshot(createdRule)})
+		return nil
+	})
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "failed to create ip restriction rule")
@@ -185,13 +224,14 @@ func (s *ipRestrictionRuleService) Update(ctx context.Context, tenantID int64, i
 		return nil, apperror.NewNotFoundWithReason("ip restriction rule not found")
 	}
 
+	before := ipRuleSnapshot(rule)
 	rule.Description = description
 	rule.Type = ruleType
 	rule.IPAddress = ipAddress
 	rule.Status = status
 	rule.UpdatedBy = &updatedBy
 
-	updatedRule, err := s.ipRestrictionRuleRepo.UpdateByUUID(ctx, ipRestrictionRuleUUID, rule)
+	updatedRule, err := s.save(ctx, "update", rule, before)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "failed to update ip restriction rule")
@@ -230,10 +270,11 @@ func (s *ipRestrictionRuleService) UpdateStatus(ctx context.Context, tenantID in
 		return nil, apperror.NewNotFoundWithReason("ip restriction rule not found")
 	}
 
+	before := ipRuleSnapshot(rule)
 	rule.Status = status
 	rule.UpdatedBy = &updatedBy
 
-	updatedRule, err := s.ipRestrictionRuleRepo.UpdateByUUID(ctx, ipRestrictionRuleUUID, rule)
+	updatedRule, err := s.save(ctx, "set_status", rule, before)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "failed to update ip restriction rule status")
@@ -271,7 +312,14 @@ func (s *ipRestrictionRuleService) Delete(ctx context.Context, tenantID int64, i
 		return nil, apperror.NewNotFoundWithReason("ip restriction rule not found")
 	}
 
-	if err := s.ipRestrictionRuleRepo.DeleteByUUID(ctx, ipRestrictionRuleUUID); err != nil {
+	err = s.audit.InTx(ctx, func(ctx context.Context) error {
+		if err := s.ipRestrictionRuleRepo.DeleteByUUID(ctx, ipRestrictionRuleUUID); err != nil {
+			return err
+		}
+		s.record(ctx, "delete", rule, auditlog.Change{Before: ipRuleSnapshot(rule)})
+		return nil
+	})
+	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "failed to delete ip restriction rule")
 		return nil, err

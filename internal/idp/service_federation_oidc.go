@@ -100,7 +100,7 @@ func newOIDCProviderTolerant(ctx context.Context, issuer string) (*oidclib.Provi
 
 func (s *federationService) getOrDiscoverProvider(ctx context.Context, issuer string) (*oidclib.Provider, error) {
 	if cached, ok := s.providerCache.Load(issuer); ok {
-		if c := cached.(cachedOIDCProvider); time.Since(c.at) < oidcProviderCacheTTL {
+		if c, ok := cached.(cachedOIDCProvider); ok && time.Since(c.at) < oidcProviderCacheTTL {
 			return c.provider, nil
 		}
 	}

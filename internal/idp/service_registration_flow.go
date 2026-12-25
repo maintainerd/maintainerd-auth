@@ -175,13 +175,31 @@ func NewRegistrationFlowService(d RegistrationFlowServiceDeps) (RegistrationFlow
 }
 
 // recordFlow writes the audit row of a successful registration flow mutation.
-// Delete and AssignRoles write it inside their transaction (ADR-0005); the
-// others write it after their post-commit re-read succeeds, as before.
+// Every caller writes it inside its transaction, so a change and its row
+// commit together (ADR-0005).
 func (s *registrationFlowService) recordFlow(ctx context.Context, tenantID int64, action string, flowUUID uuid.UUID, change auditlog.Change) {
 	s.audit.Record(ctx, auditlog.Event{
 		TenantID: tenantID, Action: action, ResourceType: "registration_flow",
 		ResourceID: flowUUID.String(), ResourceUUID: &flowUUID, Change: change,
 	})
+}
+
+// audited runs change and writes its audit row in one transaction, which
+// change's own RunInTx joins.
+func (s *registrationFlowService) audited(ctx context.Context, tenantID int64, action string,
+	change func(context.Context) (*RegistrationFlowServiceDataResult, auditlog.Change, error),
+) (*RegistrationFlowServiceDataResult, error) {
+	var flow *RegistrationFlowServiceDataResult
+	err := database.RunInTx(ctx, s.db, func(ctx context.Context) error {
+		done, row, err := change(ctx)
+		if err != nil {
+			return err
+		}
+		s.recordFlow(ctx, tenantID, action, done.RegistrationFlowUUID, row)
+		flow = done
+		return nil
+	})
+	return flow, err
 }
 
 // loadActorForTenant resolves the acting user and asserts they hold an identity
@@ -393,12 +411,13 @@ func (s *registrationFlowService) GetByUUID(ctx context.Context, registrationFlo
 }
 
 func (s *registrationFlowService) Create(ctx context.Context, in RegistrationFlowCreateInput) (*RegistrationFlowServiceDataResult, error) {
-	flow, err := s.create(ctx, in)
-	if err != nil {
-		return nil, err
-	}
-	s.recordFlow(ctx, in.TenantID, "registration_flow.create", flow.RegistrationFlowUUID, auditlog.Change{After: toRegistrationFlowDetailResponseDTO(*flow)})
-	return flow, nil
+	return s.audited(ctx, in.TenantID, "registration_flow.create", func(ctx context.Context) (*RegistrationFlowServiceDataResult, auditlog.Change, error) {
+		flow, err := s.create(ctx, in)
+		if err != nil {
+			return nil, auditlog.Change{}, err
+		}
+		return flow, auditlog.Change{After: toRegistrationFlowDetailResponseDTO(*flow)}, nil
+	})
 }
 
 func (s *registrationFlowService) create(ctx context.Context, in RegistrationFlowCreateInput) (*RegistrationFlowServiceDataResult, error) {
@@ -474,12 +493,13 @@ func (s *registrationFlowService) create(ctx context.Context, in RegistrationFlo
 }
 
 func (s *registrationFlowService) Update(ctx context.Context, in RegistrationFlowUpdateInput) (*RegistrationFlowServiceDataResult, error) {
-	flow, err := s.update(ctx, in)
-	if err != nil {
-		return nil, err
-	}
-	s.recordFlow(ctx, in.TenantID, "registration_flow.update", in.RegistrationFlowUUID, auditlog.Change{After: toRegistrationFlowDetailResponseDTO(*flow)})
-	return flow, nil
+	return s.audited(ctx, in.TenantID, "registration_flow.update", func(ctx context.Context) (*RegistrationFlowServiceDataResult, auditlog.Change, error) {
+		flow, err := s.update(ctx, in)
+		if err != nil {
+			return nil, auditlog.Change{}, err
+		}
+		return flow, auditlog.Change{After: toRegistrationFlowDetailResponseDTO(*flow)}, nil
+	})
 }
 
 func (s *registrationFlowService) update(ctx context.Context, in RegistrationFlowUpdateInput) (*RegistrationFlowServiceDataResult, error) {
@@ -566,14 +586,12 @@ func (s *registrationFlowService) update(ctx context.Context, in RegistrationFlo
 const auditKeyStatus = "status"
 
 func (s *registrationFlowService) SetStatus(ctx context.Context, registrationFlowUUID uuid.UUID, tenantID int64, actorUserUUID uuid.UUID, status string) (*RegistrationFlowServiceDataResult, error) {
-	flow, previousStatus, err := s.setStatus(ctx, registrationFlowUUID, tenantID, actorUserUUID, status)
-	if err != nil {
-		return nil, err
-	}
-	s.recordFlow(ctx, tenantID, "registration_flow.set_status", registrationFlowUUID, auditlog.Change{
-		Before: map[string]any{auditKeyStatus: previousStatus}, After: map[string]any{auditKeyStatus: status},
+	return s.audited(ctx, tenantID, "registration_flow.set_status", func(ctx context.Context) (*RegistrationFlowServiceDataResult, auditlog.Change, error) {
+		flow, previousStatus, err := s.setStatus(ctx, registrationFlowUUID, tenantID, actorUserUUID, status)
+		return flow, auditlog.Change{
+			Before: map[string]any{auditKeyStatus: previousStatus}, After: map[string]any{auditKeyStatus: status},
+		}, err
 	})
-	return flow, nil
 }
 
 // setStatus returns the updated flow and the status it had before.
@@ -867,12 +885,10 @@ func (s *registrationFlowService) GetRoles(ctx context.Context, registrationFlow
 }
 
 func (s *registrationFlowService) RemoveRole(ctx context.Context, registrationFlowUUID uuid.UUID, tenantID int64, actorUserUUID uuid.UUID, roleUUID uuid.UUID) (*RegistrationFlowServiceDataResult, error) {
-	flow, err := s.removeRole(ctx, registrationFlowUUID, tenantID, actorUserUUID, roleUUID)
-	if err != nil {
-		return nil, err
-	}
-	s.recordFlow(ctx, tenantID, "registration_flow.remove_role", registrationFlowUUID, auditlog.Change{Before: map[string]any{"role_id": roleUUID.String()}})
-	return flow, nil
+	return s.audited(ctx, tenantID, "registration_flow.remove_role", func(ctx context.Context) (*RegistrationFlowServiceDataResult, auditlog.Change, error) {
+		flow, err := s.removeRole(ctx, registrationFlowUUID, tenantID, actorUserUUID, roleUUID)
+		return flow, auditlog.Change{Before: map[string]any{"role_id": roleUUID.String()}}, err
+	})
 }
 
 func (s *registrationFlowService) removeRole(ctx context.Context, registrationFlowUUID uuid.UUID, tenantID int64, actorUserUUID uuid.UUID, roleUUID uuid.UUID) (*RegistrationFlowServiceDataResult, error) {

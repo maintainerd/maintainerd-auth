@@ -43,7 +43,9 @@ func smsProviders() []any {
 func allowedSMSProviders() []string {
 	out := []string{}
 	for _, p := range smsProviders() {
-		out = append(out, p.(string))
+		if name, ok := p.(string); ok {
+			out = append(out, name)
+		}
 	}
 	return out
 }

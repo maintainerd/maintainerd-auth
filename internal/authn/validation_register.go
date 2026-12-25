@@ -34,7 +34,7 @@ func (r *RegisterRequestDTO) Validate() error {
 		validation.Field(&r.Email,
 			validation.When(r.Email != nil,
 				validation.By(func(value interface{}) error {
-					if email := value.(*string); email != nil && *email != "" {
+					if email, _ := value.(*string); email != nil && *email != "" {
 						if !valid.IsValidEmail(*email) {
 							return errors.New("email must be a valid email address")
 						}
@@ -46,7 +46,7 @@ func (r *RegisterRequestDTO) Validate() error {
 		validation.Field(&r.Phone,
 			validation.When(r.Phone != nil,
 				validation.By(func(value interface{}) error {
-					if phone := value.(*string); phone != nil && *phone != "" {
+					if phone, _ := value.(*string); phone != nil && *phone != "" {
 						if !valid.IsValidPhoneNumber(*phone) {
 							return errors.New("phone must be a valid phone number")
 						}

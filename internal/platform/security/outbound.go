@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"net/http"
+	"time"
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/outbound"
 )
@@ -78,6 +80,19 @@ var blockedOutboundNets = func() []*net.IPNet {
 	}
 	return nets
 }()
+
+// NewTransport returns a transport with net/http's default timeouts and pool,
+// for a client that sets its own dialer.
+func NewTransport() *http.Transport {
+	if t, ok := http.DefaultTransport.(*http.Transport); ok {
+		return t.Clone()
+	}
+	// A library replaced the default (tracing does); keep its limits.
+	return &http.Transport{
+		ForceAttemptHTTP2: true, MaxIdleConns: 100, IdleConnTimeout: 90 * time.Second,
+		TLSHandshakeTimeout: 10 * time.Second, ExpectContinueTimeout: time.Second,
+	}
+}
 
 // IsDisallowedOutboundIP is IsDisallowedOutbound for a destination known only
 // by address (an IP-literal URL, or a check with no host at hand).

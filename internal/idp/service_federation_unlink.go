@@ -19,17 +19,6 @@ import (
 
 // UnlinkIdentity removes one of the user's federated identities.
 func (s *federationService) UnlinkIdentity(ctx context.Context, userID int64, identityUUIDStr string) error {
-	tenantID, err := s.unlinkIdentity(ctx, userID, identityUUIDStr)
-	if err != nil {
-		return err
-	}
-	s.recordIdentity(ctx, tenantID, "federated_identity.unlink", identityUUIDStr,
-		auditlog.Change{Before: map[string]any{"id": identityUUIDStr}})
-	return nil
-}
-
-// unlinkIdentity returns the tenant of the identity it removed.
-func (s *federationService) unlinkIdentity(ctx context.Context, userID int64, identityUUIDStr string) (int64, error) {
 	ctx, span := tracer.Start(ctx, "federation.unlink_identity")
 	defer span.End()
 	span.SetAttributes(
@@ -39,7 +28,7 @@ func (s *federationService) unlinkIdentity(ctx context.Context, userID int64, id
 
 	identities, err := s.userIdentityRepo.FindByUserID(ctx, userID)
 	if err != nil {
-		return 0, apperror.NewInternal("identity lookup failed", err)
+		return apperror.NewInternal("identity lookup failed", err)
 	}
 
 	var target *UserIdentity
@@ -50,17 +39,17 @@ func (s *federationService) unlinkIdentity(ctx context.Context, userID int64, id
 		}
 	}
 	if target == nil {
-		return 0, apperror.NewNotFound("identity")
+		return apperror.NewNotFound("identity")
 	}
 	isBuiltin, err := s.isSystemBuiltinIdentity(ctx, target)
 	if err != nil {
-		return 0, err
+		return err
 	}
 	if isBuiltin {
-		return 0, apperror.NewValidation("the built-in identity cannot be unlinked")
+		return apperror.NewValidation("the built-in identity cannot be unlinked")
 	}
 	if err := s.refuseLastSignInMethod(ctx, userID, identities, target); err != nil {
-		return 0, err
+		return err
 	}
 
 	if err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
@@ -74,9 +63,11 @@ func (s *federationService) unlinkIdentity(ctx context.Context, userID int64, id
 				return emitErr
 			}
 		}
+		s.recordIdentity(txCtx, target.TenantID, "federated_identity.unlink", identityUUIDStr,
+			auditlog.Change{Before: map[string]any{"id": identityUUIDStr}})
 		return nil
 	}); err != nil {
-		return 0, apperror.NewInternal("failed to unlink identity", err)
+		return apperror.NewInternal("failed to unlink identity", err)
 	}
 
 	s.authEventService.Log(ctx, authevent.AuthEventInput{
@@ -92,7 +83,7 @@ func (s *federationService) unlinkIdentity(ctx context.Context, userID int64, id
 	})
 
 	span.SetStatus(codes.Ok, "")
-	return target.TenantID, nil
+	return nil
 }
 
 // errLastSignInMethod is what the identity app shows when self-service unlink

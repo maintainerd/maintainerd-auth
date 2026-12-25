@@ -51,14 +51,16 @@ func NewUserConsentService(repo UserConsentRepository, audit *auditlog.Recorder)
 }
 
 func (s *userConsentService) Grant(ctx context.Context, userID, tenantID int64, consentType, policyVersion, ipAddress, userAgent string) error {
-	if err := s.Record(ctx, userID, tenantID, consentType, policyVersion, ipAddress, userAgent); err != nil {
-		return err
-	}
-	s.audit.Record(ctx, auditlog.Event{
-		TenantID: tenantID, Action: "consent.record", ResourceType: "user_consent",
-		Change: auditlog.Change{After: map[string]string{"consent_type": consentType, "policy_version": policyVersion}},
+	return s.audit.InTx(ctx, func(ctx context.Context) error {
+		if err := s.Record(ctx, userID, tenantID, consentType, policyVersion, ipAddress, userAgent); err != nil {
+			return err
+		}
+		s.audit.Record(ctx, auditlog.Event{
+			TenantID: tenantID, Action: "consent.record", ResourceType: "user_consent",
+			Change: auditlog.Change{After: map[string]string{"consent_type": consentType, "policy_version": policyVersion}},
+		})
+		return nil
 	})
-	return nil
 }
 
 func (s *userConsentService) Record(ctx context.Context, userID, tenantID int64, consentType, policyVersion, ipAddress, userAgent string) error {
@@ -136,13 +138,6 @@ func (s *userConsentService) Withdraw(ctx context.Context, in ConsentWithdrawal)
 		UserAgent:     &in.UserAgent,
 		ActorUserID:   in.ActorUserID,
 	}
-	if err := s.repo.CreateConsent(ctx, consent); err != nil {
-		slog.ErrorContext(ctx, "failed to withdraw user consent",
-			"user_id", userID, "consent_type", consentType, "error", err)
-		return err
-	}
-	slog.InfoContext(ctx, "user consent withdrawn",
-		"user_id", userID, "consent_type", consentType)
 	e := auditlog.Event{
 		TenantID: in.TenantID, Action: "consent.withdraw", ResourceType: "user_consent",
 		Change: auditlog.Change{After: map[string]string{"consent_type": consentType}},
@@ -151,6 +146,19 @@ func (s *userConsentService) Withdraw(ctx context.Context, in ConsentWithdrawal)
 		id := in.UserUUID
 		e.ResourceID, e.ResourceUUID = id.String(), &id
 	}
-	s.audit.Record(ctx, e)
+	err := s.audit.InTx(ctx, func(ctx context.Context) error {
+		if err := s.repo.CreateConsent(ctx, consent); err != nil {
+			return err
+		}
+		s.audit.Record(ctx, e)
+		return nil
+	})
+	if err != nil {
+		slog.ErrorContext(ctx, "failed to withdraw user consent",
+			"user_id", userID, "consent_type", consentType, "error", err)
+		return err
+	}
+	slog.InfoContext(ctx, "user consent withdrawn",
+		"user_id", userID, "consent_type", consentType)
 	return nil
 }

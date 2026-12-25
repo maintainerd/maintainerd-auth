@@ -1,6 +1,8 @@
 import { expectAccessible } from '../../../lib/qa/a11y'
 import { expect, pageFetch, signInToConsole, test, uniqueName } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
+import { TenantAdmin } from '../../../lib/qa/tenantAdmin'
+import { NEXT_PASSWORD } from '../../../lib/stack'
 import { addMemberApi, findTenants, getTenant, listMembers, openDetails, openListingFor, type ApiTenant } from './tenants'
 
 // Console › Tenants: listing, details, permission denied for a lesser role and
@@ -201,6 +203,60 @@ test.describe('permission denied for a lesser role', () => {
     expect((await pageFetch(page, 'POST', `/api/v1/users/${user.id}/roles`, { role_ids: [superAdmin] })).status).toBe(403)
     expect(await listMembers(operator, target.id)).toHaveLength(0)
     expect((await operator.userRoles(user.id)).map((r) => r.name)).not.toContain('super-admin')
+  })
+})
+
+test.describe('a regular tenant\'s own console', () => {
+  test('C-TEN-143 the owner of a regular tenant sees no Tenants area, only their own users, and cannot reach another tenant\'s records', async ({ page, operator, otherTenant, seedUser }) => {
+    const tenant = await operator.tenant('qa-own')
+    const owner = await TenantAdmin.create(operator, tenant)
+    await owner.dispose()
+    const rootUser = await seedUser({ label: 'qa-rootuser' })
+    const own = `https://${tenant.name}.console.e2e.localhost:4000`
+
+    await page.goto(`${own}/`)
+    await page.getByRole('button', { name: 'Sign in' }).click()
+    await expect(page).toHaveURL(new RegExp(`^https://${tenant.name}\\.identity\\.e2e\\.localhost:4001/login\\?`))
+    await page.getByRole('textbox', { name: /email|username/i }).fill(owner.username)
+    await page.getByLabel(/^Password/).fill(NEXT_PASSWORD)
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+    // A new account completes its profile once.
+    await page.getByRole('textbox', { name: /^First Name/ }).fill('Olive')
+    await page.getByRole('textbox', { name: /^Last Name/ }).fill('Owner')
+    await page.getByRole('combobox', { name: /^Gender/ }).click()
+    await page.getByRole('option', { name: 'Female', exact: true }).click()
+    await page.getByRole('button', { name: 'Create Profile' }).click()
+    await expect(page).toHaveURL(`${own}/dashboard`)
+
+    // No Tenants area: neither the menu nor the address.
+    await expect(page.getByRole('link', { name: 'User Management', exact: true })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Tenants', exact: true })).toHaveCount(0)
+    await page.goto(`${own}/tenants`)
+    await expect(page.getByRole('heading', { name: "You don't have access" })).toBeVisible()
+
+    // Their own tenant and users only.
+    const tenants = await pageFetch(page, 'GET', '/api/v1/tenants?page=1&limit=100')
+    expect(tenants.status).toBe(200)
+    expect((tenants.body as { data: { rows: { tenant_id: string }[] } }).data.rows.map((t) => t.tenant_id)).toEqual([tenant.id])
+    const users = await pageFetch(page, 'GET', '/api/v1/users?page=1&limit=100')
+    expect(users.status).toBe(200)
+    expect((users.body as { data: { rows: { username: string }[] } }).data.rows.map((u) => u.username)).toEqual([owner.username])
+
+    // Other tenants' records do not exist from here.
+    for (const [method, url, body] of [
+      ['GET', `/api/v1/tenants/${otherTenant.tenant.id}`],
+      ['GET', `/api/v1/tenants/${otherTenant.tenant.id}/members?page=1&limit=10`],
+      ['PUT', `/api/v1/tenants/${otherTenant.tenant.id}/status`, { status: 'suspended' }],
+      ['POST', `/api/v1/tenants/${otherTenant.tenant.id}/members/invites`, { email: 'x@e2e.test', role: 'admin' }],
+      ['GET', `/api/v1/admin/tenants/${otherTenant.tenant.id}/users?page=1&limit=10`],
+      ['GET', `/api/v1/users/${rootUser.id}`],
+      ['PATCH', `/api/v1/users/${rootUser.id}/status`, { status: 'inactive' }],
+      ['DELETE', `/api/v1/users/${rootUser.id}`],
+    ] as const) {
+      const res = await pageFetch(page, method, url, body)
+      expect([403, 404], `${method} ${url}: ${res.status} ${JSON.stringify(res.body)}`).toContain(res.status)
+    }
+    expect((await operator.getUser(rootUser.id)).status).toBe('active')
   })
 })
 

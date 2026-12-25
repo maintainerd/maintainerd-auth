@@ -194,14 +194,21 @@ func (s *webhookEndpointService) Create(ctx context.Context, tenantID int64, url
 		ep.TimeoutSeconds = *timeoutSeconds
 	}
 
-	created, err := s.webhookEndpointRepo.Create(ctx, ep)
+	var created *WebhookEndpoint
+	err := s.audit.InTx(ctx, func(ctx context.Context) error {
+		var err error
+		if created, err = s.webhookEndpointRepo.Create(ctx, ep); err != nil {
+			return err
+		}
+		s.record(ctx, tenantID, "create", created, auditlog.Change{After: webhookEndpointSnapshot(created)})
+		return nil
+	})
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "create webhook endpoint failed")
 		return nil, err
 	}
 
-	s.record(ctx, tenantID, "create", created, auditlog.Change{After: webhookEndpointSnapshot(created)})
 	result := toWebhookEndpointServiceDataResult(created)
 	result.SigningSecret = rawSecret
 
@@ -263,27 +270,43 @@ func (s *webhookEndpointService) Update(ctx context.Context, tenantID int64, web
 		ep.TimeoutSeconds = *timeoutSeconds
 	}
 
-	updated, err := s.webhookEndpointRepo.UpdateByUUID(ctx, webhookEndpointUUID, ep)
+	updated, err := s.save(ctx, ep, reactivating, "update", func(updated *WebhookEndpoint) auditlog.Change {
+		after := webhookEndpointSnapshot(updated)
+		after["secret_rotated"] = rotateSecret
+		return auditlog.Change{Before: before, After: after}
+	})
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "update webhook endpoint failed")
 		return nil, err
 	}
-	if reactivating {
-		if rErr := s.webhookEndpointRepo.ResetConsecutiveFailures(ctx, updated.WebhookEndpointID); rErr != nil {
-			span.RecordError(rErr)
-		}
-	}
-
-	after := webhookEndpointSnapshot(updated)
-	after["secret_rotated"] = rotateSecret
-	s.record(ctx, tenantID, "update", updated, auditlog.Change{Before: before, After: after})
 	span.SetStatus(codes.Ok, "")
 	result := toWebhookEndpointServiceDataResult(updated)
 	// The rotated secret is shown once, as on create (PLT-049); it is "" (and so
 	// absent from the response) when the secret was not rotated.
 	result.SigningSecret = rotatedSecret
 	return &result, nil
+}
+
+// save writes ep and its audit row in one transaction. Reactivating clears the
+// failure counter too: a re-armed endpoint still at the quarantine threshold
+// would be quarantined again on its next failure.
+func (s *webhookEndpointService) save(ctx context.Context, ep *WebhookEndpoint, reactivating bool, action string, change func(updated *WebhookEndpoint) auditlog.Change) (*WebhookEndpoint, error) {
+	var updated *WebhookEndpoint
+	err := s.audit.InTx(ctx, func(ctx context.Context) error {
+		var err error
+		if updated, err = s.webhookEndpointRepo.UpdateByUUID(ctx, ep.WebhookEndpointUUID, ep); err != nil {
+			return err
+		}
+		if reactivating {
+			if err := s.webhookEndpointRepo.ResetConsecutiveFailures(ctx, updated.WebhookEndpointID); err != nil {
+				return err
+			}
+		}
+		s.record(ctx, ep.TenantID, action, updated, change(updated))
+		return nil
+	})
+	return updated, err
 }
 
 // UpdateStatus updates only the status field of a webhook endpoint.
@@ -310,23 +333,14 @@ func (s *webhookEndpointService) UpdateStatus(ctx context.Context, tenantID int6
 	previous := ep.Status
 	ep.Status = status
 
-	updated, err := s.webhookEndpointRepo.UpdateByUUID(ctx, webhookEndpointUUID, ep)
+	updated, err := s.save(ctx, ep, reactivating, "set_status", func(updated *WebhookEndpoint) auditlog.Change {
+		return auditlog.Change{Before: map[string]any{"status": previous}, After: map[string]any{"status": updated.Status}}
+	})
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "update webhook endpoint status failed")
 		return nil, err
 	}
-	// Clear the failure counter on reactivation so a re-armed endpoint gets a
-	// clean slate instead of re-quarantining on the next failure.
-	if reactivating {
-		if rErr := s.webhookEndpointRepo.ResetConsecutiveFailures(ctx, updated.WebhookEndpointID); rErr != nil {
-			span.RecordError(rErr)
-		}
-	}
-
-	s.record(ctx, tenantID, "set_status", updated, auditlog.Change{
-		Before: map[string]any{"status": previous}, After: map[string]any{"status": updated.Status},
-	})
 	span.SetStatus(codes.Ok, "")
 	result := toWebhookEndpointServiceDataResult(updated)
 	return &result, nil
@@ -352,13 +366,19 @@ func (s *webhookEndpointService) Delete(ctx context.Context, tenantID int64, web
 		return nil, apperror.NewNotFoundWithReason("webhook endpoint not found")
 	}
 
-	if err := s.webhookEndpointRepo.DeleteByUUID(ctx, webhookEndpointUUID); err != nil {
+	err = s.audit.InTx(ctx, func(ctx context.Context) error {
+		if err := s.webhookEndpointRepo.DeleteByUUID(ctx, webhookEndpointUUID); err != nil {
+			return err
+		}
+		s.record(ctx, tenantID, "delete", ep, auditlog.Change{Before: webhookEndpointSnapshot(ep)})
+		return nil
+	})
+	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "delete webhook endpoint failed")
 		return nil, err
 	}
 
-	s.record(ctx, tenantID, "delete", ep, auditlog.Change{Before: webhookEndpointSnapshot(ep)})
 	span.SetStatus(codes.Ok, "")
 	result := toWebhookEndpointServiceDataResult(ep)
 	return &result, nil

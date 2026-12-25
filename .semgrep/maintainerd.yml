@@ -41,7 +41,7 @@ rules:
 
   - id: maintainerd-constant-time-secret-compare
     languages: [go]
-    severity: WARNING
+    severity: ERROR
     message: >-
       Compare secrets, codes and verifiers with subtle.ConstantTimeCompare or
       hmac.Equal; == leaks how many leading bytes matched.
@@ -51,7 +51,7 @@ rules:
           - pattern: $A != $B
       - metavariable-regex:
           metavariable: $A
-          regex: (?i)^[a-z_.]*(secret|verifier|otp|signature|mac)[a-z_]*$
+          regex: (?i)^[a-z0-9_.]*(secret|verifier|otp|signature|mac)(_?hash|_?digest)?$
       - pattern-not: $A == ""
       - pattern-not: $A != ""
       - pattern-not: $A == nil
@@ -64,7 +64,7 @@ rules:
 
   - id: maintainerd-no-credentials-in-logs
     languages: [go]
-    severity: WARNING
+    severity: ERROR
     message: >-
       A log attribute named like a credential. Log an identifier or a redacted
       form, never the password, secret, token, code_verifier or Authorization value.
@@ -75,6 +75,7 @@ rules:
       - metavariable-regex:
           metavariable: $LEVEL
           regex: ^(Debug|Info|Warn|Error)(Context)?$
+      - pattern-not: $ANY.$LEVEL($MSG, ..., $KEY, security.RedactedOTP(...), ...)
       - metavariable-regex:
           metavariable: $KEY
           regex: (?i)^"(password|passwd|secret|client_secret|token|access_token|refresh_token|id_token|code_verifier|authorization|otp)"$

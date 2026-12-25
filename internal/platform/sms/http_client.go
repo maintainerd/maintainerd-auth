@@ -18,7 +18,7 @@ import (
 var httpClient = &http.Client{Timeout: 15 * time.Second, Transport: smsTransport()}
 
 func smsTransport() *http.Transport {
-	t := http.DefaultTransport.(*http.Transport).Clone()
+	t := security.NewTransport()
 	t.DialContext = smsDialOutbound
 	return t
 }

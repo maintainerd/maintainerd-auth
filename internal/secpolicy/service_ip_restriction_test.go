@@ -8,10 +8,79 @@ import (
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 )
 
+// ipRuleAuditLog keeps the audit rows the rule service writes.
+type ipRuleAuditLog struct{ entries []auditlog.LogEntry }
+
+func (l *ipRuleAuditLog) Log(_ context.Context, e auditlog.LogEntry) error {
+	l.entries = append(l.entries, e)
+	return nil
+}
+
+func newAuditedIPRuleSvc(repo *mockIPRestrictionRuleRepo) (IPRestrictionRuleService, *ipRuleAuditLog) {
+	log := &ipRuleAuditLog{}
+	rec, err := auditlog.NewRecorder(log, nil)
+	if err != nil {
+		panic(err)
+	}
+	svc, err := NewIPRestrictionRuleService(repo, rec)
+	if err != nil {
+		panic(err)
+	}
+	return svc, log
+}
+
 func newIPRuleSvc(repo *mockIPRestrictionRuleRepo) IPRestrictionRuleService {
-	return NewIPRestrictionRuleService(nil, repo)
+	svc, _ := newAuditedIPRuleSvc(repo)
+	return svc
+}
+
+func TestNewIPRestrictionRuleService_RequiresAnAuditRecorder(t *testing.T) {
+	_, err := NewIPRestrictionRuleService(&mockIPRestrictionRuleRepo{}, nil)
+	require.Error(t, err)
+}
+
+// Each rule change records the rule before and after it.
+func TestIPRestrictionRuleService_RecordsAudit(t *testing.T) {
+	id := uuid.New()
+	stored := func() *IPRestrictionRule {
+		return &IPRestrictionRule{IPRestrictionRuleUUID: id, TenantID: 7, Type: "deny", IPAddress: "203.0.113.9", Status: "active", Description: "old"}
+	}
+	svc, log := newAuditedIPRuleSvc(&mockIPRestrictionRuleRepo{
+		createFn:       func(r *IPRestrictionRule) (*IPRestrictionRule, error) { r.IPRestrictionRuleUUID = id; return r, nil },
+		findByUUIDFn:   func(any, ...string) (*IPRestrictionRule, error) { return stored(), nil },
+		updateByUUIDFn: func(_ any, data any) (*IPRestrictionRule, error) { return data.(*IPRestrictionRule), nil },
+		deleteByUUIDFn: func(any) error { return nil },
+	})
+	ctx := context.Background()
+	_, err := svc.Create(ctx, 7, "new", "allow", "198.51.100.1", "active", 1)
+	require.NoError(t, err)
+	_, err = svc.Update(ctx, 7, id, "new", "allow", "198.51.100.1", "active", 1)
+	require.NoError(t, err)
+	_, err = svc.UpdateStatus(ctx, 7, id, "inactive", 1)
+	require.NoError(t, err)
+	_, err = svc.Delete(ctx, 7, id)
+	require.NoError(t, err)
+
+	const oldRule = `{"type":"deny","ip_address":"203.0.113.9","status":"active","description":"old"}`
+	const newRule = `{"type":"allow","ip_address":"198.51.100.1","status":"active","description":"new"}`
+	want := []struct{ action, changes string }{
+		{"create", `{"after":` + newRule + `}`},
+		{"update", `{"before":` + oldRule + `,"after":` + newRule + `}`},
+		{"set_status", `{"before":` + oldRule + `,"after":{"type":"deny","ip_address":"203.0.113.9","status":"inactive","description":"old"}}`},
+		{"delete", `{"before":` + oldRule + `}`},
+	}
+	require.Len(t, log.entries, len(want))
+	for i, w := range want {
+		e := log.entries[i]
+		assert.Equal(t, "ip_restriction_rule."+w.action, e.Action)
+		assert.Equal(t, int64(7), e.TenantID)
+		assert.Equal(t, id.String(), e.ResourceID)
+		assert.JSONEq(t, w.changes, e.Changes)
+	}
 }
 
 func TestIPRestrictionRuleService_GetAll(t *testing.T) {

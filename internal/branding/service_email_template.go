@@ -159,14 +159,21 @@ func (s *emailTemplateService) Create(ctx context.Context, tenantID int64, name,
 		IsSystem:  false,
 	}
 
-	createdTemplate, err := s.emailTemplateRepo.Create(ctx, template)
+	var createdTemplate *EmailTemplate
+	err := s.audit.InTx(ctx, func(ctx context.Context) error {
+		var err error
+		if createdTemplate, err = s.emailTemplateRepo.Create(ctx, template); err != nil {
+			return err
+		}
+		s.record(ctx, tenantID, "create", createdTemplate, auditlog.Change{After: emailTemplateSnapshot(createdTemplate)})
+		return nil
+	})
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "failed to create email template")
 		return nil, err
 	}
 
-	s.record(ctx, tenantID, "create", createdTemplate, auditlog.Change{After: emailTemplateSnapshot(createdTemplate)})
 	span.SetStatus(codes.Ok, "")
 	result := toEmailTemplateServiceDataResult(createdTemplate)
 	return &result, nil
@@ -204,7 +211,15 @@ func (s *emailTemplateService) Update(ctx context.Context, emailTemplateUUID uui
 	template.BodyPlain = bodyPlain
 	template.Status = status
 
-	updatedTemplate, err := s.emailTemplateRepo.UpdateByUUID(ctx, emailTemplateUUID, template)
+	var updatedTemplate *EmailTemplate
+	err = s.audit.InTx(ctx, func(ctx context.Context) error {
+		var err error
+		if updatedTemplate, err = s.emailTemplateRepo.UpdateByUUID(ctx, emailTemplateUUID, template); err != nil {
+			return err
+		}
+		s.record(ctx, tenantID, "update", updatedTemplate, auditlog.Change{Before: before, After: emailTemplateSnapshot(updatedTemplate)})
+		return nil
+	})
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "failed to update email template")
@@ -213,7 +228,6 @@ func (s *emailTemplateService) Update(ctx context.Context, emailTemplateUUID uui
 
 	s.cache.Invalidate(tenantID, template.Name)
 
-	s.record(ctx, tenantID, "update", updatedTemplate, auditlog.Change{Before: before, After: emailTemplateSnapshot(updatedTemplate)})
 	span.SetStatus(codes.Ok, "")
 	result := toEmailTemplateServiceDataResult(updatedTemplate)
 	return &result, nil
@@ -248,7 +262,15 @@ func (s *emailTemplateService) UpdateStatus(ctx context.Context, emailTemplateUU
 	before := emailTemplateSnapshot(template)
 	template.Status = status
 
-	updatedTemplate, err := s.emailTemplateRepo.UpdateByUUID(ctx, emailTemplateUUID, template)
+	var updatedTemplate *EmailTemplate
+	err = s.audit.InTx(ctx, func(ctx context.Context) error {
+		var err error
+		if updatedTemplate, err = s.emailTemplateRepo.UpdateByUUID(ctx, emailTemplateUUID, template); err != nil {
+			return err
+		}
+		s.record(ctx, tenantID, "set_status", updatedTemplate, auditlog.Change{Before: map[string]any{"status": before["status"]}, After: map[string]any{"status": updatedTemplate.Status}})
+		return nil
+	})
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "failed to update email template status")
@@ -257,7 +279,6 @@ func (s *emailTemplateService) UpdateStatus(ctx context.Context, emailTemplateUU
 
 	s.cache.Invalidate(tenantID, template.Name)
 
-	s.record(ctx, tenantID, "set_status", updatedTemplate, auditlog.Change{Before: map[string]any{"status": before["status"]}, After: map[string]any{"status": updatedTemplate.Status}})
 	span.SetStatus(codes.Ok, "")
 	result := toEmailTemplateServiceDataResult(updatedTemplate)
 	return &result, nil
@@ -289,7 +310,13 @@ func (s *emailTemplateService) Delete(ctx context.Context, emailTemplateUUID uui
 		return nil, apperror.NewValidation("cannot delete system email template")
 	}
 
-	err = s.emailTemplateRepo.DeleteByUUID(ctx, emailTemplateUUID)
+	err = s.audit.InTx(ctx, func(ctx context.Context) error {
+		if err := s.emailTemplateRepo.DeleteByUUID(ctx, emailTemplateUUID); err != nil {
+			return err
+		}
+		s.record(ctx, tenantID, "delete", template, auditlog.Change{Before: emailTemplateSnapshot(template)})
+		return nil
+	})
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "failed to delete email template")
@@ -298,7 +325,6 @@ func (s *emailTemplateService) Delete(ctx context.Context, emailTemplateUUID uui
 	// A deleted override must stop rendering now, not after the cache TTL (DAT-009).
 	s.cache.Invalidate(tenantID, template.Name)
 
-	s.record(ctx, tenantID, "delete", template, auditlog.Change{Before: emailTemplateSnapshot(template)})
 	span.SetStatus(codes.Ok, "")
 	result := toEmailTemplateServiceDataResult(template)
 	return &result, nil

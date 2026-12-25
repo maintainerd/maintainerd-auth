@@ -72,6 +72,15 @@ describe('re-authentication on 401', () => {
     expect(window.sessionStorage.getItem(GUARD)).toBe('/dashboard')
   })
 
+  it('leaves a 401 alone once signing out has started: a reload would cancel the SSO sign-out (UIX-325)', async () => {
+    settle(true)
+    answer('/users', 401)
+    client.stopReauthentication()
+    await request('/users')
+    expect(reload).not.toHaveBeenCalled()
+    expect(replace).not.toHaveBeenCalled()
+  })
+
   it('signs the user out instead of reloading again when the same page 401s after re-authorizing', async () => {
     window.sessionStorage.setItem(GUARD, '/dashboard')
     settle(false)

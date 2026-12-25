@@ -182,8 +182,8 @@ func auditSnapshot(d *WorkloadIdentityFederationServiceDataResult) map[string]an
 	}
 }
 
-// recordMutation writes the audit row for a federation mutation. A failed
-// create names the requested federation by name, as it has no UUID yet.
+// recordMutation writes the audit row for a federation mutation. A success is
+// recorded in the write's transaction, a failure on its own. A failed create names the requested federation by name, as it has no UUID yet.
 func (s *workloadIdentityFederationService) recordMutation(ctx context.Context, tenantID int64, action, name string, federationUUID uuid.UUID, change auditlog.Change, err error) {
 	e := auditlog.Event{TenantID: tenantID, Action: action, ResourceType: wifAuditResource, ResourceID: name, Change: change, Err: err}
 	if federationUUID != uuid.Nil {
@@ -443,10 +443,8 @@ func (s *workloadIdentityFederationService) clientUUIDFor(ctx context.Context, c
 // Create validates the issuer via OIDC discovery, then persists the federation.
 func (s *workloadIdentityFederationService) Create(ctx context.Context, tenantID int64, in WorkloadIdentityFederationCreateInput) (*WorkloadIdentityFederationServiceDataResult, error) {
 	result, err := s.create(ctx, tenantID, in)
-	if result == nil {
+	if err != nil {
 		s.recordMutation(ctx, tenantID, "create", in.Name, uuid.Nil, auditlog.Change{}, err)
-	} else {
-		s.recordMutation(ctx, tenantID, "create", in.Name, result.WorkloadIdentityFederationUUID, auditlog.Change{After: auditSnapshot(result)}, err)
 	}
 	return result, err
 }
@@ -508,7 +506,16 @@ func (s *workloadIdentityFederationService) create(ctx context.Context, tenantID
 		UpdatedBy:        in.ActorUserID,
 	}
 
-	created, err := s.repo.Create(ctx, f)
+	var result WorkloadIdentityFederationServiceDataResult
+	err = s.audit.InTx(ctx, func(ctx context.Context) error {
+		created, err := s.repo.Create(ctx, f)
+		if err != nil {
+			return err
+		}
+		result = toServiceResult(created, client.ClientUUID)
+		s.recordMutation(ctx, tenantID, "create", in.Name, result.WorkloadIdentityFederationUUID, auditlog.Change{After: auditSnapshot(&result)}, nil)
+		return nil
+	})
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "create failed")
@@ -518,23 +525,20 @@ func (s *workloadIdentityFederationService) create(ctx context.Context, tenantID
 		return nil, err
 	}
 
-	result := toServiceResult(created, client.ClientUUID)
 	span.SetStatus(codes.Ok, "")
 	return &result, nil
 }
 
 // Update mutates an existing federation, verifying tenant ownership.
 func (s *workloadIdentityFederationService) Update(ctx context.Context, tenantID int64, federationUUID uuid.UUID, in WorkloadIdentityFederationUpdateInput) (*WorkloadIdentityFederationServiceDataResult, error) {
-	before, result, err := s.update(ctx, tenantID, federationUUID, in)
-	change := auditlog.Change{}
-	if err == nil {
-		change = auditlog.Change{Before: auditSnapshot(before), After: auditSnapshot(result)}
+	result, err := s.update(ctx, tenantID, federationUUID, in)
+	if err != nil {
+		s.recordMutation(ctx, tenantID, "update", "", federationUUID, auditlog.Change{}, err)
 	}
-	s.recordMutation(ctx, tenantID, "update", "", federationUUID, change, err)
 	return result, err
 }
 
-func (s *workloadIdentityFederationService) update(ctx context.Context, tenantID int64, federationUUID uuid.UUID, in WorkloadIdentityFederationUpdateInput) (before, after *WorkloadIdentityFederationServiceDataResult, err error) {
+func (s *workloadIdentityFederationService) update(ctx context.Context, tenantID int64, federationUUID uuid.UUID, in WorkloadIdentityFederationUpdateInput) (*WorkloadIdentityFederationServiceDataResult, error) {
 	ctx, span := tracer.Start(ctx, "workloadIdentityFederation.update")
 	defer span.End()
 	span.SetAttributes(attribute.Int64("tenant.id", tenantID))
@@ -543,13 +547,13 @@ func (s *workloadIdentityFederationService) update(ctx context.Context, tenantID
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "find for update failed")
-		return nil, nil, err
+		return nil, err
 	}
 	if f == nil {
-		return nil, nil, apperror.NewNotFoundWithReason("workload identity federation not found")
+		return nil, apperror.NewNotFoundWithReason("workload identity federation not found")
 	}
 	if err := s.verifyIssuedAudience(ctx, tenantID, f.ClientID, in.Audience); err != nil {
-		return nil, nil, apperror.NewValidation(errWIFAudienceNotLinked)
+		return nil, apperror.NewValidation(errWIFAudienceNotLinked)
 	}
 	// Only scopes this call adds are checked: an admin who edits another field
 	// must not be refused because the stored list holds scopes they do not.
@@ -557,13 +561,13 @@ func (s *workloadIdentityFederationService) update(ctx context.Context, tenantID
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "client lookup failed")
-		return nil, nil, apperror.NewInternal("failed to resolve client", err)
+		return nil, apperror.NewInternal("failed to resolve client", err)
 	}
 	if client == nil {
-		return nil, nil, apperror.NewNotFoundWithReason("client not found")
+		return nil, apperror.NewNotFoundWithReason("client not found")
 	}
 	if err := s.assertScopesWithinAuthority(ctx, tenantID, in.ActorUserID, client.AllowedScopes, in.AllowedScopes, []string(f.AllowedScopes)); err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 
 	// Re-probe only when the issuer changed to avoid an unnecessary network call.
@@ -576,7 +580,7 @@ func (s *workloadIdentityFederationService) update(ctx context.Context, tenantID
 			// primitive from the server's network position. Log it, never return it.
 			slog.WarnContext(ctx, "workload identity federation issuer probe failed",
 				"issuer_url", in.IssuerURL, "error", err)
-			return nil, nil, apperror.NewValidation("issuer_url is not a reachable OIDC issuer")
+			return nil, apperror.NewValidation("issuer_url is not a reachable OIDC issuer")
 		}
 	}
 
@@ -604,36 +608,47 @@ func (s *workloadIdentityFederationService) update(ctx context.Context, tenantID
 		updates["is_active"] = *in.IsActive
 	}
 
-	updated, err := s.repo.UpdateByUUID(ctx, federationUUID, updates)
+	clientUUID, err := s.clientUUIDFor(ctx, f.ClientID)
+	if err != nil {
+		span.RecordError(err)
+		return nil, apperror.NewInternal("failed to resolve the client for this federation", err)
+	}
+
+	result, err := s.saveUpdate(ctx, tenantID, toServiceResult(f, clientUUID), updates)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "update failed")
 		if isUniqueViolation(err) {
-			return nil, nil, apperror.NewConflict("a workload identity federation with this name already exists")
+			return nil, apperror.NewConflict("a workload identity federation with this name already exists")
 		}
-		return nil, nil, err
+		return nil, err
 	}
 
-	clientUUID, err := s.clientUUIDFor(ctx, updated.ClientID)
-	if err != nil {
-		span.RecordError(err)
-		return nil, nil, apperror.NewInternal("failed to resolve the client for this federation", err)
-	}
-
-	prior := toServiceResult(f, clientUUID)
-	result := toServiceResult(updated, clientUUID)
 	span.SetStatus(codes.Ok, "")
-	return &prior, &result, nil
+	return result, nil
+}
+
+// saveUpdate writes the update and its audit row in one transaction.
+func (s *workloadIdentityFederationService) saveUpdate(ctx context.Context, tenantID int64, before WorkloadIdentityFederationServiceDataResult, updates map[string]any) (*WorkloadIdentityFederationServiceDataResult, error) {
+	var result WorkloadIdentityFederationServiceDataResult
+	err := s.audit.InTx(ctx, func(ctx context.Context) error {
+		updated, err := s.repo.UpdateByUUID(ctx, before.WorkloadIdentityFederationUUID, updates)
+		if err != nil {
+			return err
+		}
+		result = toServiceResult(updated, before.ClientUUID)
+		s.recordMutation(ctx, tenantID, "update", "", before.WorkloadIdentityFederationUUID, auditlog.Change{Before: auditSnapshot(&before), After: auditSnapshot(&result)}, nil)
+		return nil
+	})
+	return &result, err
 }
 
 // Delete soft-deletes a federation, verifying tenant ownership.
 func (s *workloadIdentityFederationService) Delete(ctx context.Context, tenantID int64, federationUUID uuid.UUID) (*WorkloadIdentityFederationServiceDataResult, error) {
 	result, err := s.delete(ctx, tenantID, federationUUID)
-	change := auditlog.Change{}
-	if err == nil {
-		change = auditlog.Change{Before: auditSnapshot(result)}
+	if err != nil {
+		s.recordMutation(ctx, tenantID, "delete", "", federationUUID, auditlog.Change{}, err)
 	}
-	s.recordMutation(ctx, tenantID, "delete", "", federationUUID, change, err)
 	return result, err
 }
 
@@ -652,12 +667,6 @@ func (s *workloadIdentityFederationService) delete(ctx context.Context, tenantID
 		return nil, apperror.NewNotFoundWithReason("workload identity federation not found")
 	}
 
-	if err := s.repo.DeleteByUUID(ctx, federationUUID); err != nil {
-		span.RecordError(err)
-		span.SetStatus(codes.Error, "delete failed")
-		return nil, err
-	}
-
 	clientUUID, err := s.clientUUIDFor(ctx, f.ClientID)
 	if err != nil {
 		span.RecordError(err)
@@ -665,6 +674,19 @@ func (s *workloadIdentityFederationService) delete(ctx context.Context, tenantID
 	}
 
 	result := toServiceResult(f, clientUUID)
+	err = s.audit.InTx(ctx, func(ctx context.Context) error {
+		if err := s.repo.DeleteByUUID(ctx, federationUUID); err != nil {
+			return err
+		}
+		s.recordMutation(ctx, tenantID, "delete", "", federationUUID, auditlog.Change{Before: auditSnapshot(&result)}, nil)
+		return nil
+	})
+	if err != nil {
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "delete failed")
+		return nil, err
+	}
+
 	span.SetStatus(codes.Ok, "")
 	return &result, nil
 }

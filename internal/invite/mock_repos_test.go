@@ -43,7 +43,7 @@ func (c *captureAuditLogger) Log(_ context.Context, e auditlog.LogEntry) error {
 func testAudit(t *testing.T) (*auditlog.Recorder, *captureAuditLogger) {
 	t.Helper()
 	l := &captureAuditLogger{}
-	rec, err := auditlog.NewRecorder(l)
+	rec, err := auditlog.NewRecorder(l, nil)
 	require.NoError(t, err)
 	return rec, l
 }
@@ -65,4 +65,15 @@ func newTestInviteService(t *testing.T, d InviteServiceDeps) *inviteService {
 func noopAudit(t *testing.T) *auditlog.Recorder {
 	rec, _ := testAudit(t)
 	return rec
+}
+
+// txDB is a database that takes one transaction, whichever way it ends.
+func txDB(t *testing.T) *gorm.DB {
+	t.Helper()
+	db, mock := newMockGormDB(t)
+	mock.MatchExpectationsInOrder(false)
+	mock.ExpectBegin()
+	mock.ExpectCommit()
+	mock.ExpectRollback()
+	return db
 }

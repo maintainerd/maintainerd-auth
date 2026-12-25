@@ -18,7 +18,7 @@ import (
 // and enforces a hard timeout so a slow/hostile issuer cannot pin the request
 // goroutine. Mirrors the SSRF protection used by the idp package.
 func federationHTTPClient() *http.Client {
-	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport := security.NewTransport()
 	transport.DialContext = federationResolveAndValidate
 	// A proxy from HTTPS_PROXY would be dialled instead of the validated address,
 	// and would then connect to the internal target on our behalf.

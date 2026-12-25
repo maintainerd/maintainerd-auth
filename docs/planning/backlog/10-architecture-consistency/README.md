@@ -16,7 +16,7 @@ Deliverables: [ARCHITECTURE-CONFORMANCE.md](ARCHITECTURE-CONFORMANCE.md) (conven
 | Status | ID | Severity | Type | Title | Confidence |
 |---|---|---|---|---|---|
 | ✅ Done | [ARC-001](ARC-001-security-guards-composed-per-route-and-diverge-between-siblings.md) | 🟠 High | Security-relevant design | Security guards (step-up, tenant boundary, rate limiting) are composed by hand per route/handler, so sibling paths diverge | Confirmed |
-| 🟨 Partial | [ARC-002](ARC-002-audit-recorded-four-ways-from-handlers-with-silent-gaps.md) | 🟠 High | Security-relevant design | Audit and security events are recorded four different ways, from handlers, through optional setters that silently no-op | Confirmed |
+| ✅ Done | [ARC-002](ARC-002-audit-recorded-four-ways-from-handlers-with-silent-gaps.md) | 🟠 High | Security-relevant design | Audit and security events are recorded four different ways, from handlers, through optional setters that silently no-op | Confirmed |
 | 🟨 Partial | [ARC-003](ARC-003-process-wide-mutable-globals-wire-security-collaborators.md) | 🟠 High | Architecture | Process-wide mutable globals and function-variable seams wire security collaborators, set from five places, with different nil semantics | Confirmed |
 | 🟨 Partial | [ARC-004](ARC-004-domain-boundaries-bypassed-through-shadow-tables-and-foreign-sql.md) | 🟠 High | Architecture | Domain boundaries are bypassed at the persistence layer — 52 shadow GORM mappings, 29 shadow repositories in `internal/app`, raw SQL on other domains' tables | Confirmed |
 | 🟨 Partial | [ARC-005](ARC-005-same-rule-implemented-several-times-and-already-drifted.md) | 🟠 High | Consistency | The same rule or helper is implemented in several packages, and the copies have already drifted | Confirmed |

@@ -18,7 +18,7 @@ import (
 // reserved, and RFC-1918 private ranges, and enforces a hard timeout so a
 // slow/hostile provider cannot pin the request goroutine indefinitely.
 func idpHTTPClient() *http.Client {
-	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport := security.NewTransport()
 	transport.DialContext = resolveAndValidate
 	// A proxy from HTTPS_PROXY would be dialled instead of the validated address.
 	transport.Proxy = nil

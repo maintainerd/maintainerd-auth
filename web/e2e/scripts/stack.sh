@@ -52,6 +52,8 @@ run)
   export DB_HOST="${DB_HOST:-127.0.0.1}" DB_PORT="${DB_PORT:-5432}" DB_USER="${DB_USER:-maintainerd}"
   export DB_PASSWORD="${DB_PASSWORD:-maintainerd}" DB_NAME="${DB_NAME:-maintainerd}" DB_SSLMODE=disable
   export REDIS_ADDR="${REDIS_ADDR:-127.0.0.1:6379}"
+  # Passkeys: the id must cover the identity host; the default is the API host.
+  export WEBAUTHN_RP_ID=e2e.localhost
   # SMS: no provider is configured, so the development build logs each login
   # OTP it could not deliver (MAINTAINERD_DEV_LOG_OTP, development only); the
   # SMS spec reads the code from this log as a developer would (lib/sms.ts).

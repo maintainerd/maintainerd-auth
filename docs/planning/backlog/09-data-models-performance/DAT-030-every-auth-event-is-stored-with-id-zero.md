@@ -50,3 +50,5 @@ A lockout is one `authn_login_lock` event per locked key, logged by the login se
 The `federated_identity.unlink` audit row had no tenant either, so no tenant's audit log showed it; it has the identity's now.
 
 Tests: `TestAuthEventsNameTheirTenant` (`tests/arch`: no `AuthEventInput` without `TenantID`), `TestDocumentedReads_AnswerOnTheRealSchema` (every control-plane GET of the spec), `TestUserAdminActions_OnRelatedRows`, `TestAdminUnlock_LockedUserSignsInAtOnce`.
+
+**Events without an address.** The same sweep over the write routes found a second cause: `ip_address` was NOT NULL, and five call sites (IAM policy changes, service policy added or removed, consent withdrawn) logged none, so an empty string reached an `inet` column and the row was refused. `Log` now takes the address and the user agent from the request when the caller names none, and stores NULL when there is no address (a background job). The column is nullable.

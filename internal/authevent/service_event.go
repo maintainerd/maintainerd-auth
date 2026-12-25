@@ -5,12 +5,15 @@ import (
 	"encoding/csv"
 	"encoding/json"
 	"log/slog"
+	"net/netip"
 	"sync"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/logging"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/telemetry"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
@@ -183,12 +186,25 @@ func (s *authEventService) Log(ctx context.Context, input AuthEventInput) {
 		metadata = datatypes.JSON(logging.RedactJSON(input.Metadata))
 	}
 
+	// The caller's address and agent come from the request unless it named them.
+	// What is not an address is stored as NULL: the column would refuse the row.
+	ip, userAgent := input.IPAddress, input.UserAgent
+	if ip == "" {
+		ip = middleware.ClientIPFromContext(ctx)
+	}
+	if _, err := netip.ParseAddr(ip); err != nil {
+		ip = ""
+	}
+	if userAgent == nil {
+		userAgent = ptr.PtrOrNil(middleware.UserAgentFromContext(ctx))
+	}
+
 	event := &AuthEvent{
 		TenantID:     input.TenantID,
 		ActorUserID:  input.ActorUserID,
 		TargetUserID: input.TargetUserID,
-		IPAddress:    input.IPAddress,
-		UserAgent:    input.UserAgent,
+		IPAddress:    ip,
+		UserAgent:    userAgent,
 		Category:     input.Category,
 		EventType:    input.EventType,
 		Severity:     input.Severity,

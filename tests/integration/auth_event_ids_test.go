@@ -53,3 +53,21 @@ func TestAuthEvents_GetTheirOwnID(t *testing.T) {
 	}
 	assert.Len(t, seen, events, "the cursor reaches every event")
 }
+
+// DAT-030: an event with no address, from a job or a caller that has none, is
+// stored without one; it used to be refused by the inet column and lost.
+func TestAuthEvents_WithoutAnAddressAreStored(t *testing.T) {
+	admin, _ := operator(t)
+	svc := authevent.NewAuthEventService(authevent.NewAuthEventRepository(env.DB))
+	for name, ip := range map[string]string{"dat_030_none": "", "dat_030_bad": "not-an-address", "dat_030_v6": "2001:db8::1"} {
+		svc.Log(context.Background(), authevent.AuthEventInput{TenantID: admin.TenantID, IPAddress: ip, Category: authevent.AuthEventCategorySystem,
+			EventType: name, Severity: authevent.AuthEventSeverityInfo, Result: authevent.AuthEventResultSuccess})
+		var stored []string
+		require.NoError(t, env.DB.Raw(`SELECT coalesce(host(ip_address), 'none') FROM auth_events WHERE event_type = ?`, name).Scan(&stored).Error)
+		want := "none"
+		if name == "dat_030_v6" {
+			want = ip
+		}
+		assert.Equal(t, []string{want}, stored, name)
+	}
+}

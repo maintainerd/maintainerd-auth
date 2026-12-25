@@ -247,6 +247,7 @@ func (s *profileService) CreateOrUpdateProfile(
 	defer span.End()
 	span.SetAttributes(attribute.String("user.uuid", userUUID.String()))
 	var updatedProfile *Profile
+	var result *ProfileServiceDataResult
 
 	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
 		// Step 1: Create transaction-aware repositories
@@ -298,6 +299,10 @@ func (s *profileService) CreateOrUpdateProfile(
 			updatedProfile = &profile
 		}
 
+		result = toProfileServiceDataResult(updatedProfile)
+		if result != nil {
+			s.record(txCtx, "profile.create_or_update", result.ProfileUUID, auditlog.Change{After: result})
+		}
 		return nil
 	})
 
@@ -308,10 +313,6 @@ func (s *profileService) CreateOrUpdateProfile(
 	}
 
 	span.SetStatus(codes.Ok, "")
-	result := toProfileServiceDataResult(updatedProfile)
-	if result != nil {
-		s.record(ctx, "profile.create_or_update", result.ProfileUUID, auditlog.Change{After: result})
-	}
 	return result, nil
 }
 
@@ -333,6 +334,7 @@ func (s *profileService) CreateOrUpdateSpecificProfile(
 	defer span.End()
 	span.SetAttributes(attribute.String("profile.uuid", profileUUID.String()), attribute.String("user.uuid", userUUID.String()))
 	var updatedProfile *Profile
+	var result *ProfileServiceDataResult
 
 	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
 		// Step 1: Create transaction-aware repositories
@@ -396,6 +398,8 @@ func (s *profileService) CreateOrUpdateSpecificProfile(
 			updatedProfile = updated
 		}
 
+		result = toProfileServiceDataResult(updatedProfile)
+		s.record(txCtx, string(op), profileUUID, auditlog.Change{After: result})
 		return nil
 	})
 
@@ -406,8 +410,6 @@ func (s *profileService) CreateOrUpdateSpecificProfile(
 	}
 
 	span.SetStatus(codes.Ok, "")
-	result := toProfileServiceDataResult(updatedProfile)
-	s.record(ctx, string(op), profileUUID, auditlog.Change{After: result})
 	return result, nil
 }
 
@@ -580,6 +582,7 @@ func (s *profileService) DeleteByUUID(ctx context.Context, op ProfileOp, profile
 				}
 			}
 		}
+		s.record(txCtx, string(op), profileUUID, auditlog.Change{Before: map[string]any{"id": profileUUID.String()}})
 		return nil
 	})
 	if err != nil {
@@ -589,7 +592,6 @@ func (s *profileService) DeleteByUUID(ctx context.Context, op ProfileOp, profile
 	}
 
 	span.SetStatus(codes.Ok, "")
-	s.record(ctx, string(op), profileUUID, auditlog.Change{Before: map[string]any{"id": profileUUID.String()}})
 	return toProfileServiceDataResult(profile), nil
 }
 

@@ -25,6 +25,7 @@ func TestDocumentedWrites_WorkOnTheRealSchema(t *testing.T) {
 	admin, op := operator(t)
 	api := env.Internal.URL + "/api/v1"
 	tag := fmt.Sprintf("w%d", time.Now().UnixNano()%1_000_000_000)
+	sameTransaction := watchAuditTransactions(t)
 	ids := map[string]string{}
 	one := func(query string, args ...any) string {
 		t.Helper()
@@ -170,6 +171,37 @@ func TestDocumentedWrites_WorkOnTheRealSchema(t *testing.T) {
 			require.NoError(t, env.DB.Raw(`SELECT count(*) FROM management_audit_log WHERE management_audit_log_id > ? AND outcome = 'success' AND tenant_id = ?`,
 				last, admin.TenantID).Scan(&rows).Error)
 			assert.Positive(t, rows, "the change is audited in the tenant's log")
+			sameTransaction(t, s.name, false)
 		})
+	}
+}
+
+// watchAuditTransactions makes the database note, for each audit row, whether
+// its transaction had written anything before it. The returned check fails
+// when a row since the last check came in a transaction of its own: a crash
+// between the change and that row would lose the row (ARC-002). exempt skips
+// the rows of a change that is meant to be recorded after it.
+func watchAuditTransactions(t *testing.T) (check func(t *testing.T, what string, exempt bool)) {
+	t.Helper()
+	for _, q := range []string{
+		`CREATE TABLE test_audit_tx (alone boolean NOT NULL)`,
+		// A statement trigger runs before the insert's own sequence and heap
+		// writes, so an assigned transaction id means an earlier write.
+		`CREATE FUNCTION test_audit_tx() RETURNS trigger AS $$ BEGIN
+			INSERT INTO test_audit_tx SELECT pg_current_xact_id_if_assigned() IS NULL; RETURN NULL; END $$ LANGUAGE plpgsql`,
+		`CREATE TRIGGER test_audit_tx BEFORE INSERT ON management_audit_log FOR EACH STATEMENT EXECUTE FUNCTION test_audit_tx()`,
+	} {
+		require.NoError(t, env.DB.Exec(q).Error)
+	}
+	t.Cleanup(func() {
+		assert.NoError(t, env.DB.Exec(`DROP TRIGGER test_audit_tx ON management_audit_log`).Error)
+		assert.NoError(t, env.DB.Exec(`DROP FUNCTION test_audit_tx()`).Error)
+		assert.NoError(t, env.DB.Exec(`DROP TABLE test_audit_tx`).Error)
+	})
+	return func(t *testing.T, what string, exempt bool) {
+		t.Helper()
+		var alone int64
+		require.NoError(t, env.DB.Raw(`WITH seen AS (DELETE FROM test_audit_tx RETURNING alone) SELECT count(*) FROM seen WHERE alone`).Scan(&alone).Error)
+		assert.True(t, exempt || alone == 0, "%s: the audit row is not in the change's transaction", what)
 	}
 }

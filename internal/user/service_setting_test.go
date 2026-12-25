@@ -20,7 +20,7 @@ func newUserSettingSvc(settingRepo *mockUserSettingRepo, userRepo *mockUserRepo)
 
 // newUserSettingSvcDB builds the service with a recorder the test does not read.
 func newUserSettingSvcDB(db *gorm.DB, settingRepo UserSettingRepository, userRepo UserRepository) UserSettingService {
-	rec, err := auditlog.NewRecorder(&captureAuditLogger{})
+	rec, err := auditlog.NewRecorder(&captureAuditLogger{}, nil)
 	if err != nil {
 		panic(err)
 	}

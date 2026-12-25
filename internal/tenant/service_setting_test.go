@@ -13,7 +13,7 @@ import (
 )
 
 func newTenantSettingSvc(repo *mockTenantSettingRepo) TenantSettingService {
-	rec, _ := auditlog.NewRecorder(&captureAuditLogger{})
+	rec, _ := auditlog.NewRecorder(&captureAuditLogger{}, nil)
 	svc, _ := NewTenantSettingService(repo, rec)
 	return svc
 }

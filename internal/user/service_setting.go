@@ -88,6 +88,7 @@ func (s *userSettingService) CreateOrUpdateUserSetting(
 	span.SetAttributes(attribute.String("user_uuid", userUUID.String()))
 
 	var updatedUserSetting *UserSetting
+	var result *UserSettingServiceDataResult
 
 	err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
 		// Step 1: Create transaction-aware repositories
@@ -144,6 +145,8 @@ func (s *userSettingService) CreateOrUpdateUserSetting(
 			updatedUserSetting = &userSetting
 		}
 
+		result = toUserSettingServiceDataResult(updatedUserSetting)
+		s.record(txCtx, "user_setting.create_or_update", result.UserSettingUUID, auditlog.Change{After: result})
 		return nil
 	})
 
@@ -154,8 +157,6 @@ func (s *userSettingService) CreateOrUpdateUserSetting(
 	}
 
 	span.SetStatus(codes.Ok, "")
-	result := toUserSettingServiceDataResult(updatedUserSetting)
-	s.record(ctx, "user_setting.create_or_update", result.UserSettingUUID, auditlog.Change{After: result})
 	return result, nil
 }
 
@@ -219,7 +220,13 @@ func (s *userSettingService) DeleteByUUID(ctx context.Context, userSettingUUID u
 	}
 
 	// Delete the user setting
-	err = s.userSettingRepo.DeleteByUUID(ctx, userSettingUUID)
+	err = s.audit.InTx(ctx, func(ctx context.Context) error {
+		if err := s.userSettingRepo.DeleteByUUID(ctx, userSettingUUID); err != nil {
+			return err
+		}
+		s.record(ctx, "user_setting.delete", userSettingUUID, auditlog.Change{Before: map[string]any{"id": userSettingUUID.String()}})
+		return nil
+	})
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "delete user setting failed")
@@ -227,7 +234,6 @@ func (s *userSettingService) DeleteByUUID(ctx context.Context, userSettingUUID u
 	}
 
 	span.SetStatus(codes.Ok, "")
-	s.record(ctx, "user_setting.delete", userSettingUUID, auditlog.Change{Before: map[string]any{"id": userSettingUUID.String()}})
 	return toUserSettingServiceDataResult(userSetting), nil
 }
 

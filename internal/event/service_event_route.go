@@ -145,7 +145,17 @@ func (s *eventRouteService) Create(ctx context.Context, tenantID int64, eventTyp
 		Enabled:     true,
 	}
 
-	created, err := s.eventRouteRepo.Create(ctx, route)
+	var created *EventRoute
+	err = s.audit.InTx(ctx, func(ctx context.Context) error {
+		var err error
+		if created, err = s.eventRouteRepo.Create(ctx, route); err != nil {
+			return err
+		}
+		s.record(ctx, tenantID, "create", created.EventRouteUUID, auditlog.Change{After: map[string]any{
+			"event_type_key": et.Key, "channel": created.Channel, "enabled": created.Enabled,
+		}})
+		return nil
+	})
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "create event route failed")
@@ -153,9 +163,6 @@ func (s *eventRouteService) Create(ctx context.Context, tenantID int64, eventTyp
 	}
 
 	s.writeGate.InvalidateTenant(ctx, tenantID)
-	s.record(ctx, tenantID, "create", created.EventRouteUUID, auditlog.Change{After: map[string]any{
-		"event_type_key": et.Key, "channel": created.Channel, "enabled": created.Enabled,
-	}})
 	span.SetStatus(codes.Ok, "")
 	return &EventRouteServiceResult{
 		EventRouteUUID: created.EventRouteUUID.String(),
@@ -181,8 +188,16 @@ func (s *eventRouteService) Update(ctx context.Context, tenantID int64, eventRou
 		return nil, apperror.NewNotFound("event route")
 	}
 
-	updated, err := s.eventRouteRepo.UpdateByUUID(ctx, eventRouteUUID, map[string]any{
-		"enabled": enabled,
+	var updated *EventRoute
+	err = s.audit.InTx(ctx, func(ctx context.Context) error {
+		var err error
+		if updated, err = s.eventRouteRepo.UpdateByUUID(ctx, eventRouteUUID, map[string]any{"enabled": enabled}); err != nil {
+			return err
+		}
+		s.record(ctx, tenantID, "update", eventRouteUUID, auditlog.Change{
+			Before: map[string]any{"enabled": route.Enabled}, After: map[string]any{"enabled": updated.Enabled},
+		})
+		return nil
 	})
 	if err != nil {
 		span.RecordError(err)
@@ -191,9 +206,6 @@ func (s *eventRouteService) Update(ctx context.Context, tenantID int64, eventRou
 	}
 
 	s.writeGate.InvalidateTenant(ctx, tenantID)
-	s.record(ctx, tenantID, "update", eventRouteUUID, auditlog.Change{
-		Before: map[string]any{"enabled": route.Enabled}, After: map[string]any{"enabled": updated.Enabled},
-	})
 	span.SetStatus(codes.Ok, "")
 
 	key := ""
@@ -226,16 +238,22 @@ func (s *eventRouteService) Delete(ctx context.Context, tenantID int64, eventRou
 		return apperror.NewNotFound("event route")
 	}
 
-	if err := s.eventRouteRepo.DeleteByUUID(ctx, eventRouteUUID); err != nil {
+	err = s.audit.InTx(ctx, func(ctx context.Context) error {
+		if err := s.eventRouteRepo.DeleteByUUID(ctx, eventRouteUUID); err != nil {
+			return err
+		}
+		s.record(ctx, tenantID, "delete", eventRouteUUID, auditlog.Change{Before: map[string]any{
+			"channel": route.Channel, "enabled": route.Enabled,
+		}})
+		return nil
+	})
+	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "delete event route failed")
 		return err
 	}
 
 	s.writeGate.InvalidateTenant(ctx, tenantID)
-	s.record(ctx, tenantID, "delete", eventRouteUUID, auditlog.Change{Before: map[string]any{
-		"channel": route.Channel, "enabled": route.Enabled,
-	}})
 	span.SetStatus(codes.Ok, "")
 	return nil
 }

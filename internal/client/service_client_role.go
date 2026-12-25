@@ -50,12 +50,16 @@ func (s *clientService) AssignClientRole(ctx context.Context, ClientUUID uuid.UU
 		return nil, err
 	}
 
-	assigned, err := s.clientRoleRepo.AssignRole(ctx, client.ClientID, roleID, &actorID)
-	if err != nil {
-		return nil, err
-	}
-	s.record(ctx, tenantID, "assign_role", "client", ClientUUID, auditlog.Change{After: map[string]any{"role_id": roleUUID.String()}})
-	return assigned, nil
+	var assigned *ClientRole
+	err = s.audit.InTx(ctx, func(ctx context.Context) error {
+		var err error
+		if assigned, err = s.clientRoleRepo.AssignRole(ctx, client.ClientID, roleID, &actorID); err != nil {
+			return err
+		}
+		s.record(ctx, tenantID, "assign_role", "client", ClientUUID, auditlog.Change{After: map[string]any{"role_id": roleUUID.String()}})
+		return nil
+	})
+	return assigned, err
 }
 
 func (s *clientService) RemoveClientRole(ctx context.Context, ClientUUID uuid.UUID, roleUUID uuid.UUID, tenantID int64, actorUserUUID uuid.UUID) error {
@@ -75,11 +79,13 @@ func (s *clientService) RemoveClientRole(ctx context.Context, ClientUUID uuid.UU
 		return apperror.NewNotFound("role")
 	}
 
-	if err := s.clientRoleRepo.RemoveRole(ctx, client.ClientID, roleID); err != nil {
-		return err
-	}
-	s.record(ctx, tenantID, "remove_role", "client", ClientUUID, auditlog.Change{After: map[string]any{"role_id": roleUUID.String()}})
-	return nil
+	return s.audit.InTx(ctx, func(ctx context.Context) error {
+		if err := s.clientRoleRepo.RemoveRole(ctx, client.ClientID, roleID); err != nil {
+			return err
+		}
+		s.record(ctx, tenantID, "remove_role", "client", ClientUUID, auditlog.Change{After: map[string]any{"role_id": roleUUID.String()}})
+		return nil
+	})
 }
 
 func (s *clientService) ListClientRoles(ctx context.Context, ClientUUID uuid.UUID, tenantID int64) ([]ClientRole, error) {

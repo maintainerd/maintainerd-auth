@@ -354,16 +354,6 @@ func buildOIDCConfig(idp *IdentityProvider) (OIDCProviderConfig, error) {
 // Identity linking / unlinking
 
 func (s *federationService) LinkIdentity(ctx context.Context, userID, tenantID int64, req LinkIdentityRequestDTO) (*IdentityDTO, error) {
-	identity, err := s.linkIdentity(ctx, userID, tenantID, req)
-	if err != nil {
-		return nil, err
-	}
-	s.recordIdentity(ctx, tenantID, "federated_identity.link", req.ProviderIdentifier,
-		auditlog.Change{After: map[string]any{"provider_identifier": req.ProviderIdentifier}})
-	return identity, nil
-}
-
-func (s *federationService) linkIdentity(ctx context.Context, userID, tenantID int64, req LinkIdentityRequestDTO) (*IdentityDTO, error) {
 	ctx, span := tracer.Start(ctx, "federation.link_identity")
 	defer span.End()
 	span.SetAttributes(
@@ -409,7 +399,7 @@ func (s *federationService) linkIdentity(ctx context.Context, userID, tenantID i
 
 // attachResolvedIdentity attaches an already-resolved external identity
 // (provider + sub + metadata) to userID, enforcing the "already linked to a
-// different account" guard and emitting the link events. Shared by OIDC token
+// different account" guard, writing the audit row and emitting the link events. Shared by OIDC token
 // linking (LinkIdentity) and OAuth2-only broker linking (linkOAuth2OnlyIdentity)
 // so both paths behave identically and neither can silently steal an identity
 // already claimed by another account.
@@ -456,6 +446,8 @@ func (s *federationService) attachResolvedIdentity(ctx context.Context, userID i
 				return emitErr
 			}
 		}
+		s.recordIdentity(txCtx, idp.TenantID, "federated_identity.link", idp.Identifier,
+			auditlog.Change{After: map[string]any{"provider": idp.Provider, "provider_identifier": idp.Identifier}})
 		return nil
 	})
 	if err != nil {

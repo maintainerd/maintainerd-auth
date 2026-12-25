@@ -56,10 +56,10 @@ func TestMFAService_AdminResetMFA(t *testing.T) {
 	}{
 		{name: "missing user", wantErr: "target user not found"},
 		{name: "user error", userErr: errors.New("db down"), wantErr: "target user not found"},
-		{name: "totp error", user: &shared.UserAccount{UserID: mfaTestUserID}, totpErr: errors.New("db down"), wantErr: "failed to disable target TOTP"},
-		{name: "backup code error", user: &shared.UserAccount{UserID: mfaTestUserID}, codeErr: errors.New("db down"), wantErr: "failed to delete target backup codes"},
-		{name: "webauthn error", user: &shared.UserAccount{UserID: mfaTestUserID}, webErr: errors.New("db down"), wantErr: "failed to delete target WebAuthn credentials"},
-		{name: "db update error", user: &shared.UserAccount{UserID: mfaTestUserID}, dbErr: true, wantErr: "failed to reset user MFA status"},
+		{name: "totp error", user: &shared.UserAccount{UserID: mfaTestUserID}, totpErr: errors.New("db down"), wantErr: "failed to disable TOTP"},
+		{name: "backup code error", user: &shared.UserAccount{UserID: mfaTestUserID}, codeErr: errors.New("db down"), wantErr: "failed to delete backup codes"},
+		{name: "webauthn error", user: &shared.UserAccount{UserID: mfaTestUserID}, webErr: errors.New("db down"), wantErr: "failed to delete WebAuthn credentials"},
+		{name: "db update error", user: &shared.UserAccount{UserID: mfaTestUserID}, dbErr: true, wantErr: "failed to reset MFA status"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -143,10 +143,10 @@ func TestMFAService_AdminResetMFAMethod(t *testing.T) {
 		codeErr error
 		wantErr string
 	}{
-		{name: "totp error", method: "totp", totpErr: errors.New("db down"), wantErr: "failed to disable target TOTP"},
-		{name: "webauthn error", method: "webauthn", webErr: errors.New("db down"), wantErr: "failed to delete target WebAuthn credentials"},
+		{name: "totp error", method: "totp", totpErr: errors.New("db down"), wantErr: "failed to disable TOTP"},
+		{name: "webauthn error", method: "webauthn", webErr: errors.New("db down"), wantErr: "failed to delete WebAuthn credentials"},
 		{name: "sms error", method: "sms", smsErr: errors.New("db down"), wantErr: "failed to delete target SMS phone"},
-		{name: "backup code error", method: "backup_code", codeErr: errors.New("db down"), wantErr: "failed to delete target backup codes"},
+		{name: "backup code error", method: "backup_code", codeErr: errors.New("db down"), wantErr: "failed to delete backup codes"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

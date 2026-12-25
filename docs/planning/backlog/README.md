@@ -170,13 +170,13 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [06-idp-users-privacy](06-idp-users-privacy/README.md) | 1 | 6 | 19 | 14 | 40 | 40/40 | 8 |
 | [07-platform-infra](07-platform-infra/README.md) | 0 | 5 | 25 | 20 | 50 | 48/50 | 2 |
 | [08-ecosystem-sdk-integration](08-ecosystem-sdk-integration/README.md) | 0 | 7 | 20 | 8 | 35 | 24/35 | 5 |
-| [09-data-models-performance](09-data-models-performance/README.md) | 1 | 11 | 10 | 8 | 30 | 25/30 | 0 |
-| [10-architecture-consistency](10-architecture-consistency/README.md) | 0 | 7 | 11 | 4 | 22 | 3/22 | 0 |
+| [09-data-models-performance](09-data-models-performance/README.md) | 1 | 11 | 10 | 8 | 30 | 26/30 | 0 |
+| [10-architecture-consistency](10-architecture-consistency/README.md) | 0 | 7 | 11 | 4 | 22 | 4/22 | 0 |
 | [11-testing](11-testing/README.md) | 10 | 8 | 10 | 2 | 30 | 23/30 | 0 |
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 5 | 7 | 7/7 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 13 | 7 | 23 | 23/23 | 0 |
 | [14-frontend](14-frontend/README.md) | 0 | 10 | 86 | 66 | 162 | 161/162 | 0 |
-| **Total** | **17** | **96** | **268** | **177** | **558** | **511/558** | **27** |
+| **Total** | **17** | **96** | **268** | **177** | **558** | **513/558** | **27** |
 
 ### All tickets (most severe first)
 
@@ -204,7 +204,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [TST-009](11-testing/TST-009-mfa-verify-and-reset-paths.md) | 11-testing | 🔴 Critical | Test gap | MFA verify and reset paths are at 0 % (SMS/email OTP verify, factor verify, self and admin reset) | — |
 | ✅ Done | [TST-010](11-testing/TST-010-recovery-link-tenant-binding-and-expiry.md) | 11-testing | 🔴 Critical | Test gap | Password-reset tenant binding is untested; recovery and invite link semantics (single-use, expiry, binding) are not tested as a matrix | — |
 | ✅ Done | [ARC-001](10-architecture-consistency/ARC-001-security-guards-composed-per-route-and-diverge-between-siblings.md) | 10-architecture-consistency | 🟠 High | Security-relevant design | Security guards (step-up, tenant boundary, rate limiting) are composed by hand per route/handler, so sibling paths diverge | Confirmed |
-| 🟨 Partial | [ARC-002](10-architecture-consistency/ARC-002-audit-recorded-four-ways-from-handlers-with-silent-gaps.md) | 10-architecture-consistency | 🟠 High | Security-relevant design | Audit and security events are recorded four different ways, from handlers, through optional setters that silently no-op | Confirmed |
+| ✅ Done | [ARC-002](10-architecture-consistency/ARC-002-audit-recorded-four-ways-from-handlers-with-silent-gaps.md) | 10-architecture-consistency | 🟠 High | Security-relevant design | Audit and security events are recorded four different ways, from handlers, through optional setters that silently no-op | Confirmed |
 | 🟨 Partial | [ARC-003](10-architecture-consistency/ARC-003-process-wide-mutable-globals-wire-security-collaborators.md) | 10-architecture-consistency | 🟠 High | Architecture | Process-wide mutable globals and function-variable seams wire security collaborators, set from five places, with different nil semantics | Confirmed |
 | 🟨 Partial | [ARC-004](10-architecture-consistency/ARC-004-domain-boundaries-bypassed-through-shadow-tables-and-foreign-sql.md) | 10-architecture-consistency | 🟠 High | Architecture | Domain boundaries are bypassed at the persistence layer — 52 shadow GORM mappings, 29 shadow repositories in `internal/app`, raw SQL on other domains' tables | Confirmed |
 | 🟨 Partial | [ARC-005](10-architecture-consistency/ARC-005-same-rule-implemented-several-times-and-already-drifted.md) | 10-architecture-consistency | 🟠 High | Consistency | The same rule or helper is implemented in several packages, and the copies have already drifted | Confirmed |
@@ -341,7 +341,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [DAT-023](09-data-models-performance/DAT-023-every-login-rewrites-the-users-row-through-all-its-indexes.md) | 09-data-models-performance | 🟡 Medium | Performance | Every login rewrites the users row through all of its indexes, because last_login_at is indexed | Confirmed |
 | 🟨 Partial | [DAT-024](09-data-models-performance/DAT-024-admin-user-search-and-paging-scan-the-whole-tenant.md) | 09-data-models-performance | 🟡 Medium | Performance | Admin user search and paging scan the whole tenant: a six-column OR of LIKE '%…%' over a join, and an exact COUNT on every page | Confirmed |
 | ✅ Done | [DAT-026](09-data-models-performance/DAT-026-user-list-first-page-walks-other-tenants-users.md) | 09-data-models-performance | 🟡 Medium | Performance | The user list's first page is not kept inside the tenant: its count and its page walk the other tenants' users, about 1.1 s at 1.1M users | Confirmed |
-| 🟨 Partial | [DAT-027](09-data-models-performance/DAT-027-auth-event-and-audit-lists-count-the-whole-tenant-on-every-page.md) | 09-data-models-performance | 🟡 Medium | Performance | The auth-event and audit-log lists run an exact COUNT on every page request: no cap and no `total_is_estimate` | Confirmed |
+| ✅ Done | [DAT-027](09-data-models-performance/DAT-027-auth-event-and-audit-lists-count-the-whole-tenant-on-every-page.md) | 09-data-models-performance | 🟡 Medium | Performance | The auth-event and audit-log lists run an exact COUNT on every page request: no cap and no `total_is_estimate` | Confirmed |
 | 🟨 Partial | [ECO-007](08-ecosystem-sdk-integration/ECO-007-consoles-log-out-to-nonexistent-identity-route.md) | 08-ecosystem-sdk-integration | 🟡 Medium | Bug | Core and Secret consoles build their identity URLs by hand and get them wrong: logout goes to a route that does not exist, and the Secret console's documented config points `/authorize` at the API host | Confirmed |
 | 🟨 Partial | [ECO-008](08-ecosystem-sdk-integration/ECO-008-sdk-claim-contract-drift-tenant-and-permissions.md) | 08-ecosystem-sdk-integration | 🟡 Medium | Bug | The SDKs read claims auth never mints (`tenant`, `tenant_slug`, `permissions_by_service`) and ignore the `permissions` claim auth does mint, so tenant and permission checks silently misbehave | Confirmed |
 | ✅ Done | [ECO-009](08-ecosystem-sdk-integration/ECO-009-sdk-and-core-accept-id-and-logout-jwts-as-access-jwts.md) | 08-ecosystem-sdk-integration | 🟡 Medium | Security | SDK and core verifiers cannot tell an access token from an ID token or back-channel logout token, so a leaked ID token works as an API bearer | Confirmed |

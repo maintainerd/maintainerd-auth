@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (done: rows 1–9, 11–17; the audit row can be written inside the business transaction (`database.RunInTx`), and webhook subscriptions, every iam mutation, every transactional client mutation and every tenant mutation do. Open: row 10, i.e. each audited service moving its write and its `Record` call into one `RunInTx` as its domain migrates to ADR-0005 (unit C); idp's provider mutations and the registration-flow delete and role assignment now do; so do the admin's changes to a user; left are the tenant-member and invite rows, the registration-flow rows that re-read after commit, the user domain's profile, settings, account and session rows, and the single-write services; and secpolicy's separate `security_settings_audit` store) |
+| Status | ✅ Done (the audit row commits with the change it records in every audited service; the exceptions and their reasons are in Fix 2026-12-26) |
 | Type | Security-relevant design · Consistency |
 | Severity | High |
 | Confidence | Confirmed |
@@ -54,7 +54,7 @@ TARGET-ARCHITECTURE R17. Use one `Auditor` port (kernel interface in `auditlog`)
 | 7 | `internal/federation/handler_workload_identity_federation.go` | handler `logAudit` copy (was unwired until recently) | ✅ Done |
 | 8 | `internal/server/handlers.go:157-192` | 20 `SetAuditLogger` calls by hand | ✅ Done |
 | 9 | `internal/server/grpc_audit_interceptor.go` | single interceptor (good shape, wrong layer) | ✅ Done (pure backstop) |
-| 10 | `internal/secpolicy/service_setting.go:290-343`, `repository_settings_audit.go` | separate `security_settings_audit` table, in-tx (good shape, separate store) | 🟨 Partial (in-tx write available to every service; adopted per domain in unit C) |
+| 10 | `internal/secpolicy/service_setting.go:290-343`, `repository_settings_audit.go` | separate `security_settings_audit` table, in-tx (good shape, separate store) | ✅ Done (`Recorder.InTx`; the separate store stays, see Fix 2026-12-26) |
 | 11 | `internal/mfa/service_mfa.go:850-901` (`AdminResetMFA*`) | privileged admin action recorded only as an auth event | ✅ Done |
 | 12 | `internal/branding/handler_{branding,email_template,sms_template}.go` | no audit at all | ✅ Done |
 | 13 | `internal/notifier/handler_{email,sms}_config.go` | no audit at all (credential changes) | ✅ Done |
@@ -370,3 +370,25 @@ Found on the way and fixed: **`PUT /users/{id}/force-password-change` answered 4
 Tests: `TestUserService_AuditRowIsInTheChangesTransaction` (all ten), `TestUserAdminChanges_LandWithOneAuditRow` (integration: nine actions over REST, each takes effect and leaves one row), and the force-password-change unit test now returns identities only when they are asked for.
 
 Left (row 10): the tenant-member and invite rows from part 5, the four registration-flow rows from part 9, the user domain's profile, settings, account, session and identity-link rows, and the single-write services; secpolicy's separate `security_settings_audit` store.
+
+## Fix 2026-12-26
+
+Row 10, the rest. `auditlog.Recorder` now opens the transaction itself: a service makes its write and calls `Record` inside `audit.InTx(ctx, func(ctx) error { … })`, so no service needs a database handle for it, and cache drops, emails and auth events come after it returns.
+
+Moved into the transaction of their change: tenant members (add, role, remove), registration flows (create, update, status, remove role), invites (resend, revoke), client roles, branding (all seven writes), email and SMS templates, email and SMS configuration, event routes and types, webhook endpoints, tenant settings, workload federations, linked identities, admin MFA resets, erasure requests, admin cancellation of a deletion, and the user's own profile, settings, consents, devices, email, username, phone, password, other sessions and account deletion.
+
+Found on the way and fixed:
+- **IP restriction rules had no audit row of their own**, only the route's floor row, so the log did not say which address was allowed or denied. They now record the rule before and after.
+- **An identity linked through the provider redirect was recorded with tenant 0**, which no tenant's audit log shows. Both link flows now record in the provider's tenant, and a repeated link that changes nothing records nothing.
+- **Activating a branding deactivated the others first, without a transaction**: a failure in between left the tenant with no active branding.
+- **An admin MFA reset was seven separate writes**: a failure halfway left the user with some factors and wrong flags. The self-service reset had the same gap.
+
+Tests: `TestDocumentedWrites_*` and `TestSelfService_WorksOnTheRealSchema` (integration) ask Postgres, for each of about 110 writes, whether the audit row's transaction had written anything before the row (`watchAuditTransactions`). Thirty of the console's writes failed it at first, after the member, invite and registration-flow rows had been moved.
+
+Outside the transaction on purpose:
+- Sending an invite: the row follows the email, because a failed email removes the invite.
+- Ending one session and signing out everywhere: the session ends first and its refresh tokens follow as best effort; a transaction would bring the session back when the second step fails.
+- Signing-key actions, webhook replays and failed mutations record an outcome, which is known only afterwards.
+- Security settings keep `security_settings_audit`, already written in their transaction; the management log has the route's floor row.
+
+Unchanged: a failed audit insert does not fail the change (it is written in a savepoint, logged and counted in `audit_write_failures_total`).

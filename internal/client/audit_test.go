@@ -39,7 +39,7 @@ func (c *captureAuditLogger) Log(ctx context.Context, e auditlog.LogEntry) error
 func testAudit(t *testing.T) (*auditlog.Recorder, *captureAuditLogger) {
 	t.Helper()
 	l := &captureAuditLogger{}
-	rec, err := auditlog.NewRecorder(l)
+	rec, err := auditlog.NewRecorder(l, nil)
 	require.NoError(t, err)
 	return rec, l
 }
@@ -49,7 +49,7 @@ func testAudit(t *testing.T) (*auditlog.Recorder, *captureAuditLogger) {
 func newTestClientService(db *gorm.DB, clientRepo ClientRepository, clientURIRepo ClientURIRepository, providers IdentityProviderReader,
 	permissions PermissionReader, clientPermissionRepo ClientPermissionRepository, clientAPIRepo ClientAPIRepository,
 	clientRoleRepo ClientRoleRepository, roles RoleReader, apis APIReader, actors ActorReader, authEvents authevent.AuthEventService, eventService event.EventService) ClientService {
-	rec, err := auditlog.NewRecorder(&captureAuditLogger{})
+	rec, err := auditlog.NewRecorder(&captureAuditLogger{}, nil)
 	if err != nil {
 		panic(err)
 	}

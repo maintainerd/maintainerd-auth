@@ -77,7 +77,7 @@ func newRFSvcMocks() *rfSvcMocks {
 
 func (m *rfSvcMocks) svc(db *gorm.DB) RegistrationFlowService {
 	m.audit.db = db
-	rec, _ := auditlog.NewRecorder(m.audit)
+	rec, _ := auditlog.NewRecorder(m.audit, nil)
 	svc, _ := NewRegistrationFlowService(RegistrationFlowServiceDeps{
 		DB: db, RegistrationFlowRepo: m.flowRepo, RegistrationFlowRoleRepo: m.flowRoleRepo, RoleRepo: m.roleRepo,
 		ClientRepo: m.clientRepo, Actors: m.actors, UserRoleRepo: m.userRoleRepo,

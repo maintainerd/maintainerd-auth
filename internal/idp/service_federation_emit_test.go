@@ -111,3 +111,31 @@ func TestFederationService_EmitErrorRollsBack(t *testing.T) {
 		assert.NoError(t, met())
 	})
 }
+
+// Both link flows (token and redirect) attach through attachResolvedIdentity,
+// so each leaves one row in the provider's tenant. The redirect flow used to
+// record tenant 0, which no tenant's audit log shows.
+func TestFederationService_LinkRecordsInTheTenantsAuditLog(t *testing.T) {
+	gdb, mock := newMockGormDB(t)
+	mock.ExpectBegin()
+	mock.ExpectCommit()
+	rec, audit := testAudit(t)
+	svc := &federationService{
+		audit: rec,
+		db:    gdb,
+		userIdentityRepo: &mockFederationUserIdentityRepo{
+			findByTenantAndSubFn: func(int64, string) (*UserIdentity, error) { return nil, nil },
+			createFn:             func(i *UserIdentity) (*UserIdentity, error) { return i, nil },
+		},
+		authEventService: &mockAuthEventService{},
+	}
+	_, err := svc.attachResolvedIdentity(context.Background(), 7, activeOIDCProvider("idp-1"), "external-sub", IdentityMetadata{})
+	require.NoError(t, err)
+	require.NoError(t, mock.ExpectationsWereMet())
+	require.Len(t, audit.entries, 1)
+	e := audit.entries[0]
+	assert.Equal(t, "federated_identity.link", e.Action)
+	assert.Equal(t, int64(1), e.TenantID)
+	assert.Equal(t, "idp-1", e.ResourceID)
+	assert.JSONEq(t, `{"after":{"provider":"google","provider_identifier":"idp-1"}}`, e.Changes)
+}

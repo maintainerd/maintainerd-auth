@@ -557,6 +557,7 @@ partitioning. Owns `AuthEvent`. Snake_case event names (`authn_login_success`). 
 **`auditlog/`** — The management (control-plane) audit log — a record of privileged provisioning
 actions, distinct from the per-user `authevent` log. Representative:
 `service_management_audit_log.go`, `handler_management_audit_log.go`.
+A service makes its write and calls `Record` inside `audit.InTx`, so both commit together (ARC-002).
 See [audit logging](../features/audit-logging.md).
 
 **`event/`** — The integration event plane: a transactional outbox that relays domain events

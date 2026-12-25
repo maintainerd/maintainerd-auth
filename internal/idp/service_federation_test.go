@@ -752,11 +752,7 @@ func TestFederationService_LinkIdentity_Branches(t *testing.T) {
 		require.NotNil(t, dto)
 		assert.Equal(t, "google", dto.Provider)
 
-		require.Len(t, audit.entries, 1)
-		assert.Equal(t, "federated_identity.link", audit.entries[0].Action)
-		assert.Equal(t, req.ProviderIdentifier, audit.entries[0].ResourceID)
-		assert.Equal(t, int64(1), audit.entries[0].TenantID)
-		assert.JSONEq(t, `{"after":{"provider_identifier":"`+req.ProviderIdentifier+`"}}`, audit.entries[0].Changes)
+		assert.Empty(t, audit.entries, "nothing changed, so nothing is recorded")
 	})
 
 	t.Run("create error", func(t *testing.T) {

@@ -6,7 +6,9 @@ import (
 	"errors"
 
 	"github.com/google/uuid"
+	"gorm.io/gorm"
 
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 )
 
@@ -39,14 +41,27 @@ type Event struct {
 // transport that calls the service is audited the same way.
 type Recorder struct {
 	logger ManagementAuditLogger
+	db     *gorm.DB
 }
 
-// NewRecorder wraps the management audit logger.
-func NewRecorder(l ManagementAuditLogger) (*Recorder, error) {
+// NewRecorder wraps the management audit logger. db is where InTx opens its
+// transactions; a nil db (unit tests) runs the change without one.
+func NewRecorder(l ManagementAuditLogger, db *gorm.DB) (*Recorder, error) {
 	if l == nil {
 		return nil, errors.New("auditlog: a recorder needs a management audit logger")
 	}
-	return &Recorder{logger: l}, nil
+	return &Recorder{logger: l, db: db}, nil
+}
+
+// InTx runs change in one transaction, joining the one ctx may carry. A
+// service makes its write and calls Record with change's ctx, so the write and
+// its audit row commit together (ARC-002). Work that must see the committed
+// row, such as dropping a cache, comes after InTx returns.
+func (r *Recorder) InTx(ctx context.Context, change func(ctx context.Context) error) error {
+	if r.db == nil {
+		return change(ctx)
+	}
+	return database.RunInTx(ctx, r.db, change)
 }
 
 // Record writes e. A failed write never fails the mutation: the logger already

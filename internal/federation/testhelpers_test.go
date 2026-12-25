@@ -57,7 +57,7 @@ func (c *captureAuditLogger) Log(_ context.Context, e auditlog.LogEntry) error {
 func testRecorder(t *testing.T) (*auditlog.Recorder, *captureAuditLogger) {
 	t.Helper()
 	logger := &captureAuditLogger{}
-	rec, err := auditlog.NewRecorder(logger)
+	rec, err := auditlog.NewRecorder(logger, nil)
 	require.NoError(t, err)
 	return rec, logger
 }

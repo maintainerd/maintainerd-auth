@@ -364,11 +364,11 @@ linters:
       - {linters: [funlen], path: '^internal/setup/seeder/010_email_template\.go$', text: '^Function ''(?:defaultEmailTemplates)'' is too long'} # ARC-013
       - {linters: [funlen], path: '^internal/setup/service_setup\.go$', text: '^Function ''(?:CreateAdmin|CreateTenant|RegisterControlService)'' is too long'} # ARC-013
       - {linters: [funlen], path: '^internal/setup/service_setup_provision\.go$', text: '^Function ''(?:EnsureConsoleClient|EnsureControlClient|EnsureResourceAPI|EnsureRole)'' is too long'} # ARC-013
-      - {linters: [funlen], path: '^internal/tenant/service_member\.go$', text: '^Function ''(?:updateRole)'' is too long'} # ARC-013
+      - {linters: [funlen], path: '^internal/tenant/service_member\.go$', text: '^Function ''(?:UpdateRole)'' is too long'} # ARC-013
       - {linters: [funlen], path: '^internal/tenant/service_tenant\.go$', text: '^Function ''(?:Update)'' is too long'} # ARC-013
       - {linters: [funlen], path: '^internal/user/routes\.go$', text: '^Function ''(?:UserRoute)'' is too long'} # ARC-013
       - {linters: [funlen], path: '^internal/user/service_account\.go$', text: '^Function ''(?:ChangePassword|VerifyBackupCode)'' is too long'} # ARC-013
-      - {linters: [funlen], path: '^internal/user/service_account_deletion\.go$', text: '^Function ''(?:deleteAccount)'' is too long'} # ARC-013
+      - {linters: [funlen], path: '^internal/user/service_account_deletion\.go$', text: '^Function ''(?:DeleteAccount)'' is too long'} # ARC-013
       - {linters: [funlen], path: '^internal/user/service_profile\.go$', text: '^Function ''(?:CreateOrUpdateSpecificProfile)'' is too long'} # ARC-013
       - {linters: [funlen], path: '^internal/user/service_user\.go$', text: '^Function ''(?:Create|DeleteByUUID|Update)'' is too long'} # ARC-013
       - {linters: [funlen], path: '^internal/user/service_user_anonymize\.go$', text: '^Function ''(?:AnonymizeUser)'' is too long'} # ARC-013
@@ -415,7 +415,7 @@ linters:
       - {linters: [gocognit], path: '^internal/idp/service_registration_flow\.go$', text: 'of func `(?:\(\*registrationFlowService\)\.AssignRoles|\(\*registrationFlowService\)\.update)` is high'} # ARC-013
       - {linters: [gocognit], path: '^internal/idp/service_saml\.go$', text: 'of func `(?:\(\*federationService\)\.finishSAMLSSO)` is high'} # ARC-013
       - {linters: [gocognit], path: '^internal/idp/validation_provider\.go$', text: 'of func `(?:validateExternalProviderConfig|validateSAMLConfig)` is high'} # ARC-013
-      - {linters: [gocognit], path: '^internal/invite/service_invite\.go$', text: 'of func `(?:\(\*inviteService\)\.resendInvite|\(\*inviteService\)\.send)` is high'} # ARC-013
+      - {linters: [gocognit], path: '^internal/invite/service_invite\.go$', text: 'of func `(?:\(\*inviteService\)\.ResendInvite|\(\*inviteService\)\.send)` is high'} # ARC-013
       - {linters: [gocognit], path: '^internal/mfa/service_mfa\.go$', text: 'of func `(?:\(\*mfaService\)\.verifyFactor)` is high'} # ARC-013
       - {linters: [gocognit], path: '^internal/mfa/service_mfa_admin\.go$', text: 'of func `(?:\(\*mfaService\)\.adminResetMFAMethod)` is high'} # ARC-013
       - {linters: [gocognit], path: '^internal/oauth/authentication\.go$', text: 'of func `(?:findClientJWK|validateAssertionClaims)` is high'} # ARC-013
@@ -451,11 +451,11 @@ linters:
       - {linters: [gocognit], path: '^internal/setup/seeder/015_branding\.go$', text: 'of func `(?:SeedBranding)` is high'} # ARC-013
       - {linters: [gocognit], path: '^internal/setup/service_setup\.go$', text: 'of func `(?:\(\*setupService\)\.CreateAdmin|\(\*setupService\)\.RegisterControlService)` is high'} # ARC-013
       - {linters: [gocognit], path: '^internal/setup/service_setup_provision\.go$', text: 'of func `(?:\(\*setupService\)\.EnsureConsoleClient|\(\*setupService\)\.EnsureControlClient|\(\*setupService\)\.EnsureResourceAPI|\(\*setupService\)\.EnsureRole)` is high'} # ARC-013
-      - {linters: [gocognit], path: '^internal/tenant/service_member\.go$', text: 'of func `(?:\(\*tenantMemberService\)\.CreateByUserUUID|\(\*tenantMemberService\)\.addMember|\(\*tenantMemberService\)\.updateRole)` is high'} # ARC-013
+      - {linters: [gocognit], path: '^internal/tenant/service_member\.go$', text: 'of func `(?:\(\*tenantMemberService\)\.CreateByUserUUID|\(\*tenantMemberService\)\.addMember|\(\*tenantMemberService\)\.UpdateRole)` is high'} # ARC-013
       - {linters: [gocognit], path: '^internal/tenant/service_tenant\.go$', text: 'of func `(?:\(\*tenantService\)\.Create|\(\*tenantService\)\.Update)` is high'} # ARC-013
       - {linters: [gocognit], path: '^internal/tenant/validation_setting\.go$', text: 'of func `(?:\(TenantSettingUpdateConfigRequestDTO\)\.ValidateAuditConfig|\(TenantSettingUpdateConfigRequestDTO\)\.ValidateMaintenanceConfig|\(TenantSettingUpdateConfigRequestDTO\)\.ValidateRateLimitConfig)` is high'} # ARC-013
       - {linters: [gocognit], path: '^internal/user/service_account\.go$', text: 'of func `(?:\(\*accountService\)\.ChangePassword|\(\*accountService\)\.VerifyBackupCode)` is high'} # ARC-013
-      - {linters: [gocognit], path: '^internal/user/service_account_deletion\.go$', text: 'of func `(?:\(\*accountService\)\.deleteAccount)` is high'} # ARC-013
+      - {linters: [gocognit], path: '^internal/user/service_account_deletion\.go$', text: 'of func `(?:\(\*accountService\)\.DeleteAccount)` is high'} # ARC-013
       - {linters: [gocognit], path: '^internal/user/service_profile\.go$', text: 'of func `(?:\(\*profileService\)\.CreateOrUpdateSpecificProfile|\(\*profileService\)\.DeleteByUUID)` is high'} # ARC-013
       - {linters: [gocognit], path: '^internal/user/service_user\.go$', text: 'of func `(?:\(\*userService\)\.Create|\(\*userService\)\.DeleteByUUID|\(\*userService\)\.SetStatus|\(\*userService\)\.Update)` is high'} # ARC-013
       - {linters: [gocognit], path: '^internal/user/service_user_anonymize\.go$', text: 'of func `(?:\(\*userService\)\.AnonymizeUser)` is high'} # ARC-013
@@ -510,13 +510,13 @@ linters:
       - {linters: [gocyclo], path: '^internal/idp/service_federation_jit\.go$', text: 'of func `(?:\(\*federationService\)\.provisionUser)` is high'} # ARC-013
       - {linters: [gocyclo], path: '^internal/idp/service_federation_tokens\.go$', text: 'of func `(?:\(\*federationService\)\.generateTokens)` is high'} # ARC-013
       - {linters: [gocyclo], path: '^internal/idp/service_federation_upstream_exchange\.go$', text: 'of func `(?:\(\*federationService\)\.introspectUpstreamToken)` is high'} # ARC-013
-      - {linters: [gocyclo], path: '^internal/idp/service_identity_link\.go$', text: 'of func `(?:\(\*federationService\)\.completeIdentityLink)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/idp/service_identity_link\.go$', text: 'of func `(?:\(\*federationService\)\.CompleteIdentityLink)` is high'} # ARC-013
       - {linters: [gocyclo], path: '^internal/idp/service_oidc_backchannel\.go$', text: 'of func `(?:\(\*federationService\)\.HandleOIDCBackchannelLogout)` is high'} # ARC-013
       - {linters: [gocyclo], path: '^internal/idp/service_provider\.go$', text: 'of func `(?:\(\*identityProviderService\)\.Create|\(\*identityProviderService\)\.Update)` is high'} # ARC-013
       - {linters: [gocyclo], path: '^internal/idp/service_registration_flow\.go$', text: 'of func `(?:\(\*registrationFlowService\)\.update)` is high'} # ARC-013
       - {linters: [gocyclo], path: '^internal/idp/service_saml_slo\.go$', text: 'of func `(?:\(\*federationService\)\.InitiateSAMLLogout)` is high'} # ARC-013
       - {linters: [gocyclo], path: '^internal/idp/validation_provider\.go$', text: 'of func `(?:validateExternalProviderConfig|validateSAMLConfig)` is high'} # ARC-013
-      - {linters: [gocyclo], path: '^internal/invite/service_invite\.go$', text: 'of func `(?:\(\*inviteService\)\.resendInvite|\(\*inviteService\)\.send)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/invite/service_invite\.go$', text: 'of func `(?:\(\*inviteService\)\.ResendInvite|\(\*inviteService\)\.send)` is high'} # ARC-013
       - {linters: [gocyclo], path: '^internal/mfa/service_mfa\.go$', text: 'of func `(?:\(\*mfaService\)\.verifyFactor)` is high'} # ARC-013
       - {linters: [gocyclo], path: '^internal/mfa/service_mfa_admin\.go$', text: 'of func `(?:\(\*mfaService\)\.adminResetMFAMethod)` is high'} # ARC-013
       - {linters: [gocyclo], path: '^internal/mfa/service_mfa_sms\.go$', text: 'of func `(?:\(\*mfaService\)\.EnrollSMS)` is high'} # ARC-013
@@ -549,11 +549,11 @@ linters:
       - {linters: [gocyclo], path: '^internal/setup/seeder/seed_tenant\.go$', text: 'of func `(?:SeedTenant)` is high'} # ARC-013
       - {linters: [gocyclo], path: '^internal/setup/service_setup\.go$', text: 'of func `(?:\(\*setupService\)\.CreateAdmin|\(\*setupService\)\.RegisterControlService)` is high'} # ARC-013
       - {linters: [gocyclo], path: '^internal/setup/service_setup_provision\.go$', text: 'of func `(?:\(\*setupService\)\.EnsureConsoleClient|\(\*setupService\)\.EnsureControlClient|\(\*setupService\)\.EnsureResourceAPI|\(\*setupService\)\.EnsureRole)` is high'} # ARC-013
-      - {linters: [gocyclo], path: '^internal/tenant/service_member\.go$', text: 'of func `(?:\(\*tenantMemberService\)\.updateRole)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/tenant/service_member\.go$', text: 'of func `(?:\(\*tenantMemberService\)\.UpdateRole)` is high'} # ARC-013
       - {linters: [gocyclo], path: '^internal/tenant/service_tenant\.go$', text: 'of func `(?:\(\*tenantService\)\.Update)` is high'} # ARC-013
       - {linters: [gocyclo], path: '^internal/tenant/validation_setting\.go$', text: 'of func `(?:\(TenantSettingUpdateConfigRequestDTO\)\.ValidateRateLimitConfig)` is high'} # ARC-013
       - {linters: [gocyclo], path: '^internal/user/service_account\.go$', text: 'of func `(?:\(\*accountService\)\.ChangePassword|\(\*accountService\)\.VerifyBackupCode)` is high'} # ARC-013
-      - {linters: [gocyclo], path: '^internal/user/service_account_deletion\.go$', text: 'of func `(?:\(\*accountService\)\.deleteAccount)` is high'} # ARC-013
+      - {linters: [gocyclo], path: '^internal/user/service_account_deletion\.go$', text: 'of func `(?:\(\*accountService\)\.DeleteAccount)` is high'} # ARC-013
       - {linters: [gocyclo], path: '^internal/user/service_user\.go$', text: 'of func `(?:\(\*userService\)\.Create|\(\*userService\)\.DeleteByUUID|\(\*userService\)\.SetStatus|\(\*userService\)\.Update)` is high'} # ARC-013
       - {linters: [gocyclo], path: '^internal/user/service_user_credential\.go$', text: 'of func `(?:\(\*userService\)\.SetPassword)` is high'} # ARC-013
       - {linters: [gocyclo], path: '^internal/user/service_user_identity\.go$', text: 'of func `(?:\(\*userService\)\.adminLinkIdentity)` is high'} # ARC-013

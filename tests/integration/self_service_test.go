@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -31,6 +32,7 @@ func TestSelfService_WorksOnTheRealSchema(t *testing.T) {
 	var identityClient string
 	require.NoError(t, env.DB.Raw(`SELECT identifier FROM clients WHERE tenant_id = ? AND name = 'auth-identity'`, admin.TenantID).Scan(&identityClient).Error)
 	serveHostedLoginOnAPISite(t)
+	sameTransaction := watchAuditTransactions(t)
 	bearer := ""
 	signIn := func() {
 		t.Helper()
@@ -50,6 +52,11 @@ func TestSelfService_WorksOnTheRealSchema(t *testing.T) {
 		status, raw, err := harness.Do(method, api+path, bearer, body)
 		require.NoError(t, err)
 		require.Less(t, status, http.StatusMultipleChoices, "%s %s: %s", method, path, raw)
+		if method != http.MethodGet {
+			// Signing out ends the session even when a later step fails, so its row follows it.
+			ending := method == http.MethodDelete && strings.HasPrefix(path, "/account/sessions") && path != "/account/sessions/others"
+			sameTransaction(t, method+" "+path, ending)
+		}
 		out := m{}
 		_ = json.Unmarshal(unwrap(raw), &out)
 		return out
@@ -94,6 +101,7 @@ func TestSelfService_WorksOnTheRealSchema(t *testing.T) {
 		bearer = call(http.MethodPost, "/mfa/step-up/verify", m{"challenge_token": challenge, "method": "totp", "code": code(now)})["access_token"].(string)
 		call(http.MethodPost, "/mfa/backup-codes/regenerate", m{})
 		call(http.MethodDelete, "/mfa/totp", m{})
+		call(http.MethodPost, "/mfa/reset", m{})
 	})
 
 	t.Run("sessions", func(t *testing.T) {

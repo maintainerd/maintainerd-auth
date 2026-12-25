@@ -14,7 +14,7 @@ import (
 )
 
 func TestNewRecorder_RequiresALogger(t *testing.T) {
-	_, err := NewRecorder(nil)
+	_, err := NewRecorder(nil, nil)
 	require.Error(t, err)
 }
 
@@ -24,7 +24,7 @@ func TestRecorder_Record(t *testing.T) {
 
 	t.Run("success with a change", func(t *testing.T) {
 		l := &captureLogger{}
-		r, err := NewRecorder(l)
+		r, err := NewRecorder(l, nil)
 		require.NoError(t, err)
 		r.Record(userCtx, Event{TenantID: 3, Action: "update", ResourceType: "thing", ResourceID: id.String(), ResourceUUID: &id,
 			Change: Change{Before: map[string]any{"name": "a"}, After: map[string]any{"name": "b"}}})
@@ -40,21 +40,21 @@ func TestRecorder_Record(t *testing.T) {
 
 	t.Run("one side only omits the other", func(t *testing.T) {
 		l := &captureLogger{}
-		r, _ := NewRecorder(l)
+		r, _ := NewRecorder(l, nil)
 		r.Record(userCtx, Event{Action: "create", Change: Change{After: map[string]any{"name": "a"}}})
 		assert.JSONEq(t, `{"after":{"name":"a"}}`, l.got[0].Changes)
 	})
 
 	t.Run("a reason alone is recorded", func(t *testing.T) {
 		l := &captureLogger{}
-		r, _ := NewRecorder(l)
+		r, _ := NewRecorder(l, nil)
 		r.Record(context.Background(), Event{Action: "tenant.set_billing_status", Change: Change{Reason: "billing"}})
 		assert.JSONEq(t, `{"reason":"billing"}`, l.got[0].Changes)
 	})
 
 	t.Run("failure without a change or a user", func(t *testing.T) {
 		l := &captureLogger{}
-		r, _ := NewRecorder(l)
+		r, _ := NewRecorder(l, nil)
 		r.Record(context.Background(), Event{Action: "delete", Err: errors.New("boom")})
 		e := l.got[0]
 		assert.Equal(t, "failure", e.Outcome)
@@ -64,7 +64,7 @@ func TestRecorder_Record(t *testing.T) {
 
 	t.Run("an unencodable snapshot still writes the row", func(t *testing.T) {
 		l := &captureLogger{}
-		r, _ := NewRecorder(l)
+		r, _ := NewRecorder(l, nil)
 		r.Record(userCtx, Event{Action: "update", Change: Change{After: make(chan int)}})
 		require.Len(t, l.got, 1)
 		assert.Equal(t, "{}", l.got[0].Changes)
@@ -72,7 +72,7 @@ func TestRecorder_Record(t *testing.T) {
 
 	t.Run("a failed write does not panic or propagate", func(t *testing.T) {
 		l := &captureLogger{err: errors.New("db down")}
-		r, _ := NewRecorder(l)
+		r, _ := NewRecorder(l, nil)
 		r.Record(userCtx, Event{Action: "update"})
 		assert.Len(t, l.got, 1)
 	})

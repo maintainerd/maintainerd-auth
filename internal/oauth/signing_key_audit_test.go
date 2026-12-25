@@ -28,7 +28,7 @@ func (c *captureAuditLogger) Log(_ context.Context, e auditlog.LogEntry) error {
 func newKeyRotationSvc(t testing.TB, d KeyRotationServiceDeps) KeyRotationService {
 	t.Helper()
 	if d.Audit == nil {
-		rec, err := auditlog.NewRecorder(&captureAuditLogger{})
+		rec, err := auditlog.NewRecorder(&captureAuditLogger{}, nil)
 		require.NoError(t, err)
 		d.Audit = rec
 	}
@@ -48,7 +48,7 @@ func TestKeyRotationService_RecordsAudit(t *testing.T) {
 	})
 	recorder := func(t *testing.T) (*auditlog.Recorder, *captureAuditLogger) {
 		l := &captureAuditLogger{}
-		rec, err := auditlog.NewRecorder(l)
+		rec, err := auditlog.NewRecorder(l, nil)
 		require.NoError(t, err)
 		return rec, l
 	}

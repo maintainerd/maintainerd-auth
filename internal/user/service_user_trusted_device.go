@@ -52,13 +52,19 @@ func (s *userTrustedDeviceService) RevokeUserDevice(ctx context.Context, deviceU
 }
 
 func (s *userTrustedDeviceService) deleteDevice(ctx context.Context, action, deviceUUID string) error {
-	if err := s.repo.DeleteByUUID(ctx, deviceUUID); err != nil {
+	err := s.audit.InTx(ctx, func(ctx context.Context) error {
+		if err := s.repo.DeleteByUUID(ctx, deviceUUID); err != nil {
+			return err
+		}
+		s.audit.Record(ctx, auditlog.Event{
+			TenantID: requestTenantID(ctx), Action: action, ResourceType: "trusted_device", ResourceID: deviceUUID,
+			Change: auditlog.Change{Before: map[string]string{"device_id": deviceUUID}},
+		})
+		return nil
+	})
+	if err != nil {
 		slog.ErrorContext(ctx, "failed to delete trusted device", "uuid", logging.Sanitize(deviceUUID), "error", logging.Sanitize(err.Error()))
 		return err
 	}
-	s.audit.Record(ctx, auditlog.Event{
-		TenantID: requestTenantID(ctx), Action: action, ResourceType: "trusted_device", ResourceID: deviceUUID,
-		Change: auditlog.Change{Before: map[string]string{"device_id": deviceUUID}},
-	})
 	return nil
 }

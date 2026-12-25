@@ -5,7 +5,6 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"fmt"
-	"github.com/maintainerd/maintainerd-auth/internal/auditlog"
 	"net/url"
 	"strings"
 	"time"
@@ -153,20 +152,6 @@ func (s *federationService) StartIdentityLink(
 // authenticated, and minting one here would let this endpoint be used to
 // switch accounts.
 func (s *federationService) CompleteIdentityLink(
-	ctx context.Context,
-	userID int64,
-	state, code, redirectURI string,
-) (*IdentityDTO, error) {
-	identity, err := s.completeIdentityLink(ctx, userID, state, code, redirectURI)
-	if err != nil {
-		return nil, err
-	}
-	s.recordIdentity(ctx, 0, "federated_identity.link", identity.Provider,
-		auditlog.Change{After: map[string]any{"provider": identity.Provider}})
-	return identity, nil
-}
-
-func (s *federationService) completeIdentityLink(
 	ctx context.Context,
 	userID int64,
 	state, code, redirectURI string,

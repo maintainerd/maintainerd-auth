@@ -31,7 +31,7 @@ The deployment model so far is one instance with a short restart.
 - Add a CI check that runs release N-1's binary against schema N (the release preflight in `docs/operations/release-preflight.md`).
 
 ## Acceptance criteria
-- [ ] `auth migrate` exists and the server can start with `MIGRATE_ON_BOOT=false`.
+- [x] `auth migrate` exists and the server can start with `MIGRATE_ON_BOOT=false`.
 - [ ] The migration policy states the expand/contract rule and the N-1 compatibility check runs in CI from v0.2.0.
 
 ## Tests to add

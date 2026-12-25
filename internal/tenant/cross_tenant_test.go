@@ -110,7 +110,7 @@ func TestRootITAction_AuditedInBothTenants(t *testing.T) {
 		findSystemFn: func() (*Tenant, error) { return &Tenant{TenantID: root, IsSystem: true}, nil },
 	}
 	rows := &auditRows{}
-	rec, err := auditlog.NewRecorder(auditlog.NewManagementAuditLogger(rows))
+	rec, err := auditlog.NewRecorder(auditlog.NewManagementAuditLogger(rows), nil)
 	require.NoError(t, err)
 	ts := newTestTenantService(t, TenantServiceDeps{TenantRepo: repo, Audit: rec})
 	handlerTenants = ts

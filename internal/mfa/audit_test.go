@@ -23,7 +23,7 @@ func (c *captureAuditLogger) Log(_ context.Context, e auditlog.LogEntry) error {
 
 func discardRecorder(t *testing.T) *auditlog.Recorder {
 	t.Helper()
-	rec, err := auditlog.NewRecorder(&captureAuditLogger{})
+	rec, err := auditlog.NewRecorder(&captureAuditLogger{}, nil)
 	require.NoError(t, err)
 	return rec
 }
@@ -65,7 +65,7 @@ func TestMFAService_AdminReset_RecordsAudit(t *testing.T) {
 				mock.ExpectCommit()
 			}
 			logger := &captureAuditLogger{}
-			rec, err := auditlog.NewRecorder(logger)
+			rec, err := auditlog.NewRecorder(logger, nil)
 			require.NoError(t, err)
 			svc := &mfaService{
 				db: db, audit: rec,

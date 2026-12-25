@@ -184,25 +184,32 @@ func (s *tenantSettingService) updateConfig(ctx context.Context, tenantID int64,
 		patch = []byte("{}")
 	}
 
-	updated, err := s.tenantSettingRepo.MergeConfig(ctx, tenantID, column, patch)
-	if err == nil && updated == nil {
-		err = apperror.NewNotFoundWithReason("tenant setting not found")
-	}
+	var result *TenantSettingServiceDataResult
+	err = s.audit.InTx(ctx, func(ctx context.Context) error {
+		updated, err := s.tenantSettingRepo.MergeConfig(ctx, tenantID, column, patch)
+		if err != nil {
+			return err
+		}
+		if updated == nil {
+			return apperror.NewNotFoundWithReason("tenant setting not found")
+		}
+		result = toTenantSettingServiceDataResult(updated)
+		s.audit.Record(ctx, auditlog.Event{
+			TenantID: tenantID, Action: "tenant_setting.update_" + configType, ResourceType: "tenant_setting",
+			ResourceID: strconv.FormatInt(tenantID, 10),
+			Change: auditlog.Change{
+				Before: settingSection(toTenantSettingServiceDataResult(before), configType),
+				After:  settingSection(result, configType),
+			},
+		})
+		return nil
+	})
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "update tenant setting failed")
 		return nil, err
 	}
 
-	result := toTenantSettingServiceDataResult(updated)
-	s.audit.Record(ctx, auditlog.Event{
-		TenantID: tenantID, Action: "tenant_setting.update_" + configType, ResourceType: "tenant_setting",
-		ResourceID: strconv.FormatInt(tenantID, 10),
-		Change: auditlog.Change{
-			Before: settingSection(toTenantSettingServiceDataResult(before), configType),
-			After:  settingSection(result, configType),
-		},
-	})
 	span.SetStatus(codes.Ok, "")
 	return result, nil
 }

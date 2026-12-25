@@ -145,3 +145,17 @@ describe("TOTPSetupPage — one request per click", () => {
 describe("TOTPSetupPage — focus on step change", () => {
   beforeEach(arrangeFreshEnrolment)
 
+  it("moves focus to the new step's heading on each step change (UIX-307)", async () => {
+    renderWithProviders(<TOTPSetupPage />)
+    const user = userEvent.setup({ pointerEventsCheck: 0 })
+
+    await user.click(await screen.findByRole("button", { name: /begin setup/i }))
+    const scan = await screen.findByRole("heading", { name: /scan/i })
+    await waitFor(() => expect(scan).toHaveFocus())
+
+    await user.click(screen.getByRole("button", { name: /scanned the code/i }))
+    const verify = await screen.findByRole("heading", { name: /verify|enter/i })
+    await waitFor(() => expect(verify).toHaveFocus())
+    expect(document.activeElement).not.toBe(document.body)
+  })
+})

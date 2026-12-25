@@ -13,19 +13,12 @@ import (
 	"github.com/redis/go-redis/v9"
 )
 
-// OnNewDeviceLogin / OnImpossibleTravel are optional notification hooks fired
-// when the corresponding threat signal is observed and its config toggle is on.
-//
-// LogSecurityEvent alone is a local slog line that notifies nobody — yet the
-// field is literally named new_device_NOTIFICATION_enabled. These hooks let the
-// application route the signal into the auth-event system (which fans out to
-// webhooks and can drive a user notification), so the "notification" is real.
-// Wired at startup in internal/app, like OnImpossibleTravel. Nil is
-// safe (no-op): the slog line still records the signal.
-var (
-	OnNewDeviceLogin   func(ctx context.Context, tenantID, userID int64, ip, userAgent string)
-	OnImpossibleTravel func(ctx context.Context, tenantID, userID int64, ip, userAgent string)
-)
+// LoginSignals are the threat signals a successful login raised, each only when
+// its tenant toggle is on. The caller records them as auth events, which fan
+// out to webhooks and can notify the user; the slog line alone notifies nobody.
+type LoginSignals struct {
+	NewDevice, ImpossibleTravel bool
+}
 
 // ThreatConfig is the effective tenant threat-detection runtime policy.
 type ThreatConfig struct {
@@ -265,9 +258,9 @@ func RecordLoginThreatFailure(ctx context.Context, tenantID int64, ip, identifie
 // Rewarding a legitimate user's success is the per-ACCOUNT lockout's job (it
 // clears that user's own failure state), which is a separate, account-scoped
 // signal from this IP-scoped one.
-func RecordLoginThreatSuccess(ctx context.Context, tenantID, userID int64, ip, userAgent string, cfg *ThreatConfig) {
+func RecordLoginThreatSuccess(ctx context.Context, tenantID, userID int64, ip, userAgent string, cfg *ThreatConfig) (signals LoginSignals) {
 	if cfg == nil || rateLimiterClient == nil {
-		return
+		return signals
 	}
 	if ctx == nil {
 		ctx = context.Background()
@@ -291,9 +284,7 @@ func RecordLoginThreatSuccess(ctx context.Context, tenantID, userID int64, ip, u
 				Details:   "New device fingerprint observed for user",
 				Severity:  "MEDIUM",
 			})
-			if OnNewDeviceLogin != nil {
-				OnNewDeviceLogin(ctx, tenantID, userID, ip, userAgent)
-			}
+			signals.NewDevice = true
 		}
 	}
 	if cfg.ImpossibleTravelDetectionEnabled {
@@ -311,12 +302,11 @@ func RecordLoginThreatSuccess(ctx context.Context, tenantID, userID int64, ip, u
 						Details:   "Rapid login from a different IP address",
 						Severity:  "HIGH",
 					})
-					if OnImpossibleTravel != nil {
-						OnImpossibleTravel(ctx, tenantID, userID, ip, userAgent)
-					}
+					signals.ImpossibleTravel = true
 				}
 			}
 		}
 		_ = rateLimiterClient.Set(ctx, lastKey, time.Now().UTC().Format(time.RFC3339)+"|"+ip, 30*24*time.Hour).Err()
 	}
+	return signals
 }

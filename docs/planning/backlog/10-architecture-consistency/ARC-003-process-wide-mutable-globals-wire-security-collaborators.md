@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (rows 9–16, 18, 19, 21, the `clientJWKSCache` part of row 6 and the function seams open; rows 1–5, 7, 8, 17, 20, 22 and the replay guards of row 6 done; the package-setter ratchet is down to 3) |
+| Status | 🟨 Partial (rows 10, 12, 13, 15, 16, 18, 19, 21, the `clientJWKSCache` part of row 6 and the function seams open; rows 1–5, 7–9, 11, 14, 17, 20, 22 and the replay guards of row 6 done; the package-setter ratchet is down to 2) |
 | Type | Architecture · Security-relevant design · Testability |
 | Severity | High |
 | Confidence | Confirmed (the race/ordering risk is inferred from the code shape and was not reproduced) |
@@ -59,12 +59,12 @@ TARGET-ARCHITECTURE R15. Every collaborator is a constructor argument of the mid
 | 6 | oauth in-memory singletons `clientJWKSCache` (`client_jwks.go:33`), `assertionReplayGuard` (`client_assertion_replay.go:31`), `logoutTokenReplayGuard` (`service_session.go:31`) | init | per-process state | mutex | 🟨 Partial (both replay guards injected; `clientJWKSCache` left) |
 | 7 | `middleware.defaultSessionValidator` (`session_middleware.go:20`) | `internal/app/services.go:247` | **validation skipped** | none | ⬜ Todo |
 | 8 | `middleware.registeredCORSOrigins` (`cors.go:20`) | `internal/app/services.go:254` | env-only origins | none | ⬜ Todo |
-| 9 | `middleware.stepUpTTLReader` (`jwt_middleware.go:225`) | `internal/server/rest.go:58` | 300 s default | none | ⬜ Todo |
+| 9 | `middleware.stepUpTTLReader` (`jwt_middleware.go:225`) | `internal/server/rest.go:58` | 300 s default | none | ✅ Done (`StepUpTTLMiddleware`, on every request) |
 | 10 | `middleware.dpopBindingValidator`, `dpopRequestURL` (`dpop_binding.go:26-27`) | `internal/server/handlers.go:200` | fail closed | none | ⬜ Todo |
-| 11 | `middleware.OnAccessDenied` (`permission_middleware.go:18`) | `internal/app/services.go:486` | denial not recorded | none | ⬜ Todo |
+| 11 | `middleware.OnAccessDenied` (`permission_middleware.go:18`) | `internal/app/services.go:486` | denial not recorded | none | ✅ Done (`AccessDeniedMiddleware`, on every request) |
 | 12 | `middleware.trustedProxyNets/trustAllProxies` (`security_middleware.go:185-187`) | env via `sync.Once` | defaults | once | 🟨 Partial |
-| 13 | `security.rateLimiterClient` (`security.go:336`) | `cmd/server/bootstrap.go:81` | **brute-force protection off** (warn once) | none | ⬜ Todo |
-| 14 | `security.OnAccountLockout` (`security.go:342`), `OnNewDeviceLogin`/`OnImpossibleTravel` (`threat.go:25-26`) | `internal/app/services.go:443,455,469` | no event | none | ⬜ Todo |
+| 13 | `security.rateLimiterClient` (`security.go:336`) | `cmd/server/bootstrap.go:81` | **brute-force protection off** (warn once) | none | 🟨 Partial (still a global; boot fails without Redis, so it is always set in production) |
+| 14 | `security.OnAccountLockout` (`security.go:342`), `OnNewDeviceLogin`/`OnImpossibleTravel` (`threat.go:25-26`) | `internal/app/services.go:443,455,469` | no event | none | ✅ Done (`OnAccountLockout` removed 2026-12-25; the threat signals are returned to the login service, which records them) |
 | 15 | `jwt` key store `defaultKeyStore` (`jwt.go:78`), `jtiChecker` (`jwt.go:183`) | `InitJWTKeys`, `cmd/server/bootstrap.go:108` | denylist not consulted | RWMutex | 🟨 Partial |
 | 16 | `jwt` accepted-issuer allowlist (set via `jwt.SetAcceptedIssuers`) | `internal/app/issuer_allowlist.go:59` | see TOK-013 | n/a (file not reviewed) | ⬜ Todo |
 | 17 | `email.RedisClient` (`platform/email/template.go:15`), `sms.RedisClient` (`platform/sms/template.go:15`) | `internal/server/rest.go:59-60` | template cache off | none | ✅ Done |
@@ -192,7 +192,7 @@ Branch `arc-group-1`. Row 17 is done: `email.RedisClient` and `sms.RedisClient` 
   - positional arguments: `NewEmailTemplateService(repo, cache, audit)`, `NewSMSTemplateService(repo, cache, audit)`, `NewOAuthCIBAService`/`NewOAuthDeviceService` (after the replay check), `NewSMSLoginService` (after the minter), `mfa.NewWebAuthnService` (last);
   - the tenant member notice closure and the authn account-link adapter (`newAccountLinkIdentityLinker`).
 - Preserved: cache keys, TTL and the nil fallback are unchanged. One difference: the caches used to be installed by `StartRESTServer`, so a render before it ran (gRPC-only or worker paths in tests) read the database. They now exist from `initServices`, for every path. This affects only how often the database is read.
-- Left: rows 9–16, 18, 19, 21, the `clientJWKSCache` part of row 6 and the function seams. `TestCompositionRootInstallsNoPackageState` still lists `middleware.OnAccessDenied`, the three `security.On*` hooks and `middleware.SetStepUpTTLReader`; those reach free-function middleware, so moving them needs a request-scoped carrier (a route-golden change) or the middleware-struct reshaping.
+- Left: rows 10, 12, 13, 15, 16, 18, 19, 21, the `clientJWKSCache` part of row 6 and the function seams. `TestCompositionRootInstallsNoPackageState` still lists `middleware.OnAccessDenied`, the three `security.On*` hooks and `middleware.SetStepUpTTLReader`; those reach free-function middleware, so moving them needs a request-scoped carrier (a route-golden change) or the middleware-struct reshaping.
 
 **Tests:**
 - `internal/platform/sms/template_test.go` and `internal/platform/email/template_plain_test.go` pass the cache instead of swapping the global; new `TestNewTemplateCache_NilClientIsNoCache`.
@@ -204,3 +204,14 @@ Branch `arc-group-1`. Row 17 is done: `email.RedisClient` and `sms.RedisClient` 
 
 ## Fix 2026-12-25
 Row 14, in part: `security.OnAccountLockout` is removed. The login service logs the lockout event through its own auth-event service. A second app instance in one process used to redirect every lockout to its own database, which the integration suite showed (DAT-030). `OnNewDeviceLogin` and `OnImpossibleTravel` stay.
+
+## Fix 2026-12-26
+
+Rows 9, 11 and 14. `internal/app` and `internal/server` no longer install any state in another package: the `TestCompositionRootInstallsNoPackageState` list is empty, so a new one fails the build.
+
+- `security.RecordLoginThreatSuccess` returns the signals it raised (`LoginSignals`), and the login services record them (`authn.recordLoginThreatSuccess`). `OnNewDeviceLogin` and `OnImpossibleTravel` are gone.
+- `middleware.OnAccessDenied` and `SetStepUpTTLReader` are replaced by `AccessDeniedMiddleware` and `StepUpTTLMiddleware`, mounted with the other request dependencies in `mountRequestDependencies`.
+
+Why it matters: each of these was one slot for the whole process. A second application in it (a test, a worker) took over the first one's events without an error. That happened to `OnAccountLockout` on 2026-12-25.
+
+**Tests:** `TestRecordLoginThreatSuccess_ReportsSignals`, `TestPermissionMiddleware_RecordsTheDenial`, `TestRequireStepUp_TenantTTLWindow`; the route golden table shows both middlewares on every internal and public route and no other change.

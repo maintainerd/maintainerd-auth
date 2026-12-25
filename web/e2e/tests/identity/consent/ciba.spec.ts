@@ -11,8 +11,6 @@ import { CIBA_GRANT, createClient, pollCiba, startCiba, pageForm } from './conse
 
 const APPROVE = { method: 'POST', path: '/api/v1/oauth/ciba/approve' } as const
 const DECIDE = { method: 'POST', path: /^\/api\/v1\/oauth\/ciba\/(approve|deny)$/ } as const
-// The hosted login's copyright footer fails contrast on every LoginLayout screen: UIX-245.
-const LOGIN_FOOTER = { exclude: ['.text-muted-foreground\\/70'] }
 
 test.describe('CIBA approval', () => {
   test.describe.configure({ timeout: 60_000 })
@@ -160,17 +158,17 @@ test.describe('CIBA approval', () => {
     await signInToIdentity(page, user)
     await page.goto('/ciba')
     await expect(page.getByRole('alert')).toBeVisible()
-    await expectAccessible(page, 'ciba: missing request', LOGIN_FOOTER)
+    await expectAccessible(page, 'ciba: missing request')
 
     await page.goto(`/ciba?auth_req_id=${request.authReqId}`)
     const approve = page.getByRole('button', { name: 'Approve' })
     await expect(approve).toBeEnabled()
-    await expectAccessible(page, 'ciba: request', LOGIN_FOOTER)
+    await expectAccessible(page, 'ciba: request')
     for (let i = 0; i < 12 && !(await approve.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press('Tab')
     await expect(approve).toBeFocused()
     await page.keyboard.press('Enter')
     await expect(page.getByRole('heading', { name: 'Request approved' })).toBeVisible()
-    await expectAccessible(page, 'ciba: approved', LOGIN_FOOTER)
+    await expectAccessible(page, 'ciba: approved')
   })
 
   test('I-CON-40 L no raw translation key on the CIBA request, error and result states', async ({ page, operator, readyUser }) => {

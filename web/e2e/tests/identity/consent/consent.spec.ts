@@ -13,8 +13,6 @@ import { CodeFlow, createClient, tokenRequest } from './consent'
 const CONSENT_URL = new RegExp(`^${IDENTITY}/oauth/consent/`)
 const CONSENT_POST = { method: 'POST', path: '/api/v1/oauth/consent' } as const
 const SCOPES = 'openid profile email offline_access'
-// The hosted login's copyright footer (text-muted-foreground/70) fails contrast on every LoginLayout screen: UIX-245.
-const LOGIN_FOOTER = { exclude: ['.text-muted-foreground\\/70'] }
 const ALLOWED = ['openid', 'profile', 'email', 'offline_access']
 
 test.describe('consent screen and connected apps', () => {
@@ -348,7 +346,7 @@ test.describe('consent screen and connected apps', () => {
     await flow.authorize()
     await expect(page).toHaveURL(CONSENT_URL)
     await expect(page.getByRole('button', { name: 'Allow' })).toBeEnabled()
-    await expectAccessible(page, 'consent screen', LOGIN_FOOTER)
+    await expectAccessible(page, 'consent screen')
     const allow = page.getByRole('button', { name: 'Allow' })
     for (let i = 0; i < 12 && !(await allow.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press('Tab')
     await expect(allow).toBeFocused()
@@ -370,7 +368,7 @@ test.describe('consent screen and connected apps', () => {
     await signInToIdentity(page, await readyUser({ label: 'qa-con' }))
     await page.goto(`${IDENTITY}/oauth/consent/00000000-0000-4000-8000-000000000000`)
     await expect(page.getByRole('heading', { name: 'Consent unavailable' })).toBeVisible()
-    await expectAccessible(page, 'consent: unavailable', LOGIN_FOOTER)
+    await expectAccessible(page, 'consent: unavailable')
   })
 
   test('I-CON-12 L no raw translation key on the consent screen, grants list, empty state and error states', async ({ page, operator, readyUser }) => {

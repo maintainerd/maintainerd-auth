@@ -2119,7 +2119,7 @@ Scope: the Rate Limits, Audit and Maintenance panels and the General tab (URLs a
 | I-CON-08 | H | Grants are self-service: a read-only role manages its own; signed-out requests | 200 for own grants; 404 for a foreign uuid; 401 signed out | [consent.spec.ts](../../web/e2e/tests/identity/consent/consent.spec.ts) | ✅ |
 | I-CON-09 | I | Second user reads/decides the first user's challenge, lists/revokes the first user's grant | 403/404 with no data; empty list; 404 on revoke; grant intact | [consent.spec.ts](../../web/e2e/tests/identity/consent/consent.spec.ts) | ✅ |
 | I-CON-10 | J | Reload on the pending consent; Back after Allow | Challenge kept; one decision only; Back never decides | [consent.spec.ts](../../web/e2e/tests/identity/consent/consent.spec.ts) | ✅ |
-| I-CON-11 | K | Allow and Revoke by keyboard; axe on grants (empty, one app) and consent | Completes; focus kept; no violations (footer contrast excluded, [UIX-245](../planning/backlog/14-frontend/UIX-245-identity-footer-text-fails-contrast.md)) | [consent.spec.ts](../../web/e2e/tests/identity/consent/consent.spec.ts) | ✅ |
+| I-CON-11 | K | Allow and Revoke by keyboard; axe on grants (empty, one app) and consent | Completes; focus kept; no violations | [consent.spec.ts](../../web/e2e/tests/identity/consent/consent.spec.ts) | ✅ |
 | I-CON-12 | L | Raw-key scan on consent, grants empty, submit error, unavailable and grants error | No raw keys | [consent.spec.ts](../../web/e2e/tests/identity/consent/consent.spec.ts) | ✅ |
 | I-CON-13 | F | Double click Revoke on /oauth/grants | Exactly one DELETE | [consent.spec.ts](../../web/e2e/tests/identity/consent/consent.spec.ts) | ✅ |
 | I-CON-14 | F | Double click Approve on the device review | Exactly one POST /oauth/device | [device.spec.ts](../../web/e2e/tests/identity/consent/device.spec.ts) | ✅ |
@@ -2131,8 +2131,8 @@ Scope: the Rate Limits, Audit and Maintenance panels and the General tab (URLs a
 | I-CON-20 | I | Another user opens or decides a CIBA request | Alert, buttons disabled; 400 "auth_req_id not found" (no oracle); still pending for the owner | [ciba.spec.ts](../../web/e2e/tests/identity/consent/ciba.spec.ts) | ✅ |
 | I-CON-21 | J | Reload on the CIBA request | Request kept; no write | [ciba.spec.ts](../../web/e2e/tests/identity/consent/ciba.spec.ts) | ✅ |
 | I-CON-22 | J | Reload on the device review and on the typed entry form | Review kept, nothing decided; typed code not persisted | [device.spec.ts](../../web/e2e/tests/identity/consent/device.spec.ts) | ✅ |
-| I-CON-23 | K | Device flow by keyboard; axe on entry, error, review, approved | Completes; no violations (footer excluded, UIX-245) | [device.spec.ts](../../web/e2e/tests/identity/consent/device.spec.ts) | ✅ |
-| I-CON-24 | K | CIBA approve by keyboard; axe on missing, request, approved | Completes; no violations (footer excluded, UIX-245) | [ciba.spec.ts](../../web/e2e/tests/identity/consent/ciba.spec.ts) | ✅ |
+| I-CON-23 | K | Device flow by keyboard; axe on entry, error, review, approved | Completes; no violations | [device.spec.ts](../../web/e2e/tests/identity/consent/device.spec.ts) | ✅ |
+| I-CON-24 | K | CIBA approve by keyboard; axe on missing, request, approved | Completes; no violations | [ciba.spec.ts](../../web/e2e/tests/identity/consent/ciba.spec.ts) | ✅ |
 | I-CON-25 | A | Deny on the consent screen | Callback carries access_denied and no code; no grant | [consent.spec.ts](../../web/e2e/tests/identity/consent/consent.spec.ts) | ✅ |
 | I-CON-26 | A | "Not you?" | Signed out; sign-in form shown | [consent.spec.ts](../../web/e2e/tests/identity/consent/consent.spec.ts) | ✅ |
 | I-CON-27 | A | Decide a consent challenge twice | Replay refused; the page shows "Consent unavailable" | [consent.spec.ts](../../web/e2e/tests/identity/consent/consent.spec.ts) | ✅ |
@@ -2206,7 +2206,7 @@ Scope: the Rate Limits, Audit and Maintenance panels and the General tab (URLs a
 | I-DEL-16 | B | Cancel link without a token; made-up token | Invalid-link page, no request; click gives 400, nothing claimed | [delete.spec.ts](../../web/e2e/tests/identity/account-deletion/delete.spec.ts) | ✅ |
 | I-DEL-17 | C | Unknown, empty, oversized cancel tokens over the API | One generic 400 for unknown tokens; empty and >256 are validation 400 | [delete.spec.ts](../../web/e2e/tests/identity/account-deletion/delete.spec.ts) | ✅ |
 | I-DEL-18 | A | The scheduled confirmation after the deletion | Stays on screen with the erase date | [delete.spec.ts](../../web/e2e/tests/identity/account-deletion/delete.spec.ts) | ❌ [UIX-309](../planning/backlog/14-frontend/UIX-309-after-a-self-service-deletion-the-scheduled-for-deletion-page-flashes.md) |
-| I-DEL-19 | K/L | Scheduled page by address: dated, undated, erased | Renders; accessible (footer excluded, UIX-245); no raw keys | [delete.spec.ts](../../web/e2e/tests/identity/account-deletion/delete.spec.ts) | ✅ |
+| I-DEL-19 | K/L | Scheduled page by address: dated, undated, erased | Renders; accessible; no raw keys | [delete.spec.ts](../../web/e2e/tests/identity/account-deletion/delete.spec.ts) | ✅ |
 | I-DEL-20 | F | Double click "Cancel the deletion" | Exactly one POST | [delete.spec.ts](../../web/e2e/tests/identity/account-deletion/delete.spec.ts) | ❌ [UIX-306](../planning/backlog/14-frontend/UIX-306-the-identity-app-s-mfa-buttons-accept-a-second-click-while-the-first-r.md) |
 
 ### Protocol › Public OAuth/OIDC endpoints (`P-OAU`)
@@ -2245,7 +2245,7 @@ Scope: the Rate Limits, Audit and Maintenance panels and the General tab (URLs a
 | P-OAU-28 | Authorize/login: cross-tenant user and forged bearer (I) | ✅ |
 | P-OAU-29 | Authorize error page in the browser: readable, no raw keys (L), keyboard (K) | ✅ |
 | P-OAU-30 | Authorize in the browser: code lands on the registered URI, exchangeable once | ✅ |
-| P-OAU-31 | Authorize error page: axe (K) | ❌ [UIX-245] |
+| P-OAU-31 | Authorize error page: axe (K) | ✅ |
 | P-OAU-32 | Token: client authentication methods (basic, post, none) and failures | ✅ |
 | P-OAU-33 | Token: private_key_jwt and client_secret_jwt, assertion refusals, jti replay | ✅ |
 | P-OAU-34 | Token: PKCE verifier checks | ✅ |

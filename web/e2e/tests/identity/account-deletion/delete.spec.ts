@@ -18,9 +18,6 @@ import { DELETE, deleted, deleteForm, openDelete, scheduled } from './delete'
 
 const ACCOUNT = '/api/v1/account'
 
-// UIX-245: the signed-out layout's "© 2026 Maintainerd" footer is 2.96:1. Left
-// out of the scans of the signed-out pages until that ticket is fixed.
-const FOOTER = { exclude: ['.text-muted-foreground\\/70'] }
 
 /** True when the credentials no longer sign in. */
 async function signInRefused(username: string, password: string): Promise<boolean> {
@@ -90,7 +87,7 @@ test.describe('delete account', () => {
       await expect(page.getByText(title)).toBeVisible()
       await expect(page.getByText(text)).toBeVisible()
       await expectNoRawTranslationKeys(page, `scheduled ${query}`)
-      await expectAccessible(page, `scheduled ${query}`, FOOTER)
+      await expectAccessible(page, `scheduled ${query}`)
     }
   })
 
@@ -298,7 +295,7 @@ test.describe('cancel link', () => {
     await page.goto('/account/deletion/cancel?token=not-a-real-token')
     // Opening the link spends nothing: the person has to click.
     await expect(page.getByText('Keep your account?')).toBeVisible()
-    await expectAccessible(page, 'cancel deletion', FOOTER)
+    await expectAccessible(page, 'cancel deletion')
     await expectNoRawTranslationKeys(page, 'cancel deletion')
     const response = await expectExactlyOneWrite(
       page,
@@ -309,7 +306,7 @@ test.describe('cancel link', () => {
     expect(response.status()).toBe(400)
     await expect(page.getByText('Your account is restored')).toBeHidden()
     await expectNoRawTranslationKeys(page, 'cancel deletion invalid')
-    await expectAccessible(page, 'cancel deletion invalid', FOOTER)
+    await expectAccessible(page, 'cancel deletion invalid')
   })
 
   test('I-DEL-20 double click on Cancel the deletion: one POST', async ({ page }) => {

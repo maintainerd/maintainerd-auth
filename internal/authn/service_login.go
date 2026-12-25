@@ -463,7 +463,7 @@ func (s *loginService) LoginPublic(ctx context.Context, usernameOrEmail, passwor
 	}
 
 	// Record threat success after successful authentication.
-	security.RecordLoginThreatSuccess(ctx, clientTenantID(client), user.UserID, middleware.ClientIPFromContext(ctx), middleware.UserAgentFromContext(ctx), threatPolicy)
+	recordLoginThreatSuccess(ctx, s.authEventService, clientTenantID(client), user.UserID, threatPolicy)
 
 	// Generate token response
 	return s.generateTokenResponse(ctx, userIdentitySub, user, client)

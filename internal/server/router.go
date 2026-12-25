@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"time"
 
@@ -25,6 +26,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/authctx"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 	securityMiddleware "github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	"github.com/maintainerd/maintainerd-auth/internal/secpolicy"
 	"github.com/maintainerd/maintainerd-auth/internal/setup"
 	"github.com/maintainerd/maintainerd-auth/internal/tenant"
@@ -45,9 +47,7 @@ func buildInternalRouter(h *handlers, application *Application) http.Handler {
 	)
 
 	mountCommonMiddleware(r, securityMiddleware.InternalCORSMiddleware)
-	// The one cross-tenant authorizer reads its policy from the request (MTN-004).
-	r.Use(securityMiddleware.CrossTenantPolicyMiddleware(application.CrossTenantPolicy))
-	r.Use(securityMiddleware.TenantRefsMiddleware(application.TenantRefs))
+	mountRequestDependencies(r, application)
 
 	// Health / readiness probes (no auth, no rate-limit)
 	r.Get("/health", handleHealth)
@@ -230,8 +230,7 @@ func buildPublicRouter(h *handlers, application *Application) http.Handler {
 	)
 
 	mountCommonMiddleware(r, securityMiddleware.CORSMiddleware(application.CORSOrigins))
-	r.Use(securityMiddleware.CrossTenantPolicyMiddleware(application.CrossTenantPolicy))
-	r.Use(securityMiddleware.TenantRefsMiddleware(application.TenantRefs))
+	mountRequestDependencies(r, application)
 
 	// Health / readiness probes: registered on the bare mux so a load balancer
 	// sharing one egress IP is never throttled, and status-only — dependency
@@ -384,6 +383,38 @@ func mountCommonMiddleware(r chi.Router, cors func(http.Handler) http.Handler) {
 
 	// ?include_total=false on any list endpoint skips its COUNT (D2).
 	r.Use(securityMiddleware.IncludeTotalMiddleware)
+}
+
+// mountRequestDependencies puts on every request what the route middlewares
+// need from the application, so none of it is process-wide state that a second
+// application in the process would take over (ARC-003).
+func mountRequestDependencies(r chi.Router, application *Application) {
+	// The one cross-tenant authorizer reads its policy from the request (MTN-004).
+	r.Use(securityMiddleware.CrossTenantPolicyMiddleware(application.CrossTenantPolicy))
+	r.Use(securityMiddleware.TenantRefsMiddleware(application.TenantRefs))
+	r.Use(securityMiddleware.StepUpTTLMiddleware(&stepUpTTLAdapter{svc: application.SecuritySettingService}))
+	r.Use(securityMiddleware.AccessDeniedMiddleware(accessDeniedRecorder(application.AuthEventService)))
+}
+
+// accessDeniedRecorder writes the durable AUTHZ/failure event of a request
+// refused for want of a permission (NIST AU-2, PCI 10.2.4). The denial is also
+// metered (security_denials_total) for alerting.
+func accessDeniedRecorder(events authevent.AuthEventService) func(context.Context, securityMiddleware.AccessDenied) {
+	return func(ctx context.Context, d securityMiddleware.AccessDenied) {
+		if events == nil {
+			return
+		}
+		events.Log(ctx, authevent.AuthEventInput{
+			TenantID:    d.TenantID,
+			ActorUserID: &d.ActorUserID,
+			IPAddress:   d.IP,
+			Category:    authevent.AuthEventCategoryAuthz,
+			EventType:   authevent.AuthEventTypeAuthzFail,
+			Severity:    authevent.AuthEventSeverityWarn,
+			Result:      authevent.AuthEventResultFailure,
+			Description: ptr.Ptr(fmt.Sprintf("Access denied: missing one of required permissions %v", d.RequiredPermissions)),
+		})
+	}
 }
 
 type stepUpTTLAdapter struct {

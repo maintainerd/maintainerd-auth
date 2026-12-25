@@ -21,10 +21,6 @@ func (f fixedStepUpTTL) StepUpTTLSecondsByTenant(context.Context, int64) int64 {
 // freshness. With a 60 s window, a factor proven 59 s ago passes and one proven
 // 61 s ago is refused; without a tenant on the request the 300 s default holds.
 func TestRequireStepUp_TenantTTLWindow(t *testing.T) {
-	prev := stepUpTTLReader
-	SetStepUpTTLReader(fixedStepUpTTL(60))
-	t.Cleanup(func() { SetStepUpTTLReader(prev) })
-
 	call := func(authAge time.Duration, withTenant bool) int {
 		req := httptest.NewRequest(http.MethodPost, "/sensitive", nil)
 		req = WithJWTClaims(req, &JWTClaims{ACR: jwt.ACRLevel2, Iat: time.Now().Unix(), AuthTime: time.Now().Add(-authAge).Unix()})
@@ -32,7 +28,7 @@ func TestRequireStepUp_TenantTTLWindow(t *testing.T) {
 			req = WithAuthContext(req, &authctx.AuthContext{Tenant: &authctx.AuthTenant{TenantID: 7}})
 		}
 		rr := httptest.NewRecorder()
-		RequireStepUp(okHandler()).ServeHTTP(rr, req)
+		StepUpTTLMiddleware(fixedStepUpTTL(60))(RequireStepUp(okHandler())).ServeHTTP(rr, req)
 		return rr.Code
 	}
 

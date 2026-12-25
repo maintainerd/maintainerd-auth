@@ -1,6 +1,6 @@
 import { randomInt } from 'node:crypto'
 import { expectAccessible } from '../../../lib/qa/a11y'
-import { expect, knownBug, pageFetch, test, toast, uniqueName } from '../../../lib/qa/fixtures'
+import { expect, pageFetch, test, toast, uniqueName } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { expectExactlyOneWrite, expectNoWrite, rapidClick } from '../../../lib/qa/writes'
 import { IDENTITY_API, api } from '../../../lib/stack'
@@ -170,7 +170,6 @@ test.describe('change username', () => {
   })
 
   test('I-ACC-32 reload mid-form asks first and writes nothing', async ({ page, readyUser, operator }) => {
-    knownBug('UIX-315', 'identity account forms have no unsaved-changes guard: a reload drops typed values without a prompt')
     const user = await readyUser({ label: 'qa-unj' })
     await signInToIdentity(page, user)
     await openSecurity(page, 'username')

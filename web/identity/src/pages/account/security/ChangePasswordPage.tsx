@@ -105,6 +105,7 @@ export default function ChangePasswordPage() {
       submitLabel={t('account.security.password.title')}
       pendingLabel={t('account.security.password.pending')}
       pending={changeMutation.isPending}
+      dirty={form.formState.isDirty}
       alert={throttled}
       footer={
         <div className="border-t pt-4 text-sm text-muted-foreground">

@@ -173,7 +173,6 @@ test.describe('preferences', () => {
   })
 
   test('I-ACC-91 J: a dirty form is not lost silently by a reload', async ({ page }) => {
-    knownBug('UIX-315', 'the identity app has no unsaved-changes guard: reloading a dirty preferences form discards it without a prompt')
     await openSettings(page)
     await pickTimezone(page, MANILA)
     let prompted = false

@@ -374,7 +374,6 @@ test.describe('profiles', () => {
   })
 
   test('I-ACC-10 reload mid-form asks first and nothing is written', async ({ page }) => {
-    knownBug('UIX-315', 'identity account forms have no unsaved-changes guard: a reload drops typed values without a prompt')
     const form = new ProfileForm(page)
     await form.openNew()
     const first = uniqueName('Rel')

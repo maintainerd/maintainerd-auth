@@ -58,6 +58,7 @@ export default function ChangeUsernamePage() {
       submitLabel={t('common.actions.save')}
       pendingLabel={t('common.actions.saving')}
       pending={mutation.isPending}
+      dirty={form.formState.isDirty}
       alert={formError}
     >
       <FormInputField

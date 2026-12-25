@@ -226,4 +226,26 @@ describe('ProfileFormPage', () => {
     await waitFor(() => expect(updateProfileMock).toHaveBeenCalledTimes(1))
   })
 
+  it('asks before Cancel drops an edited form, and not before it drops a clean one (UIX-315)', async () => {
+    const user = userEvent.setup()
+    renderEdit()
+    const displayName = await screen.findByLabelText('Display name')
+    await waitFor(() => expect(displayName).toHaveValue('Ada L'))
+
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(navigateMock).toHaveBeenCalledWith('/account/profile')
+    navigateMock.mockClear()
+
+    await user.type(displayName, 'x')
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(navigateMock).not.toHaveBeenCalled()
+    expect(await screen.findByRole('dialog', { name: 'Discard changes?' })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Keep editing' }))
+    expect(navigateMock).not.toHaveBeenCalled()
+
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    await user.click(await screen.findByRole('button', { name: 'Discard changes' }))
+    expect(navigateMock).toHaveBeenCalledWith('/account/profile')
+  })
 })

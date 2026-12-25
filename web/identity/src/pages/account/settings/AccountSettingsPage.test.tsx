@@ -59,6 +59,39 @@ describe('AccountSettingsPage', () => {
     expect(screen.queryByText('Theme')).not.toBeInTheDocument()
     expect(screen.queryByText('Notifications')).not.toBeInTheDocument()
   })
+
+  describe('editing', () => {
+    // jsdom lacks the pointer-capture and scroll APIs Radix Select calls on open.
+    beforeAll(() => {
+      Element.prototype.hasPointerCapture ??= () => false
+      Element.prototype.setPointerCapture ??= () => {}
+      Element.prototype.releasePointerCapture ??= () => {}
+      Element.prototype.scrollIntoView ??= () => {}
+    })
+
+    async function changeTimezone(user: ReturnType<typeof userEvent.setup>) {
+      const trigger = await screen.findByRole('combobox', { name: 'Timezone' })
+      await waitFor(() => expect(trigger).not.toBeDisabled())
+      trigger.focus()
+      await user.keyboard('{Enter}{ArrowDown}{Enter}')
+    }
+
+    it('asks before a reload drops an edited form, and not for a clean one (UIX-315)', async () => {
+      const user = userEvent.setup()
+      const unload = () => {
+        const event = new Event('beforeunload', { cancelable: true })
+        window.dispatchEvent(event)
+        return event.defaultPrevented
+      }
+      renderPage()
+      await screen.findByRole('combobox', { name: 'Timezone' })
+      expect(unload()).toBe(false)
+
+      await changeTimezone(user)
+
+      await waitFor(() => expect(unload()).toBe(true))
+    })
+
     it('a double click on Save sends one request, with the API\'s own keys on the wire (UIX-306, UIX-314)', async () => {
       const user = userEvent.setup()
       vi.mocked(updateUserSettings).mockClear()

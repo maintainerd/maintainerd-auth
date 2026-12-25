@@ -13,6 +13,8 @@ import { FormSelectField } from '@/components/form'
 import { FormUrlField } from '@/components/inputs'
 import { useToast } from '@/hooks/useToast'
 import { useMutateOnce } from '@maintainerd/auth-platform/hooks/useSubmitOnce'
+import { useUnsavedChangesGuard } from '@maintainerd/auth-platform/hooks/useUnsavedChangesGuard'
+import { UnsavedChangesDialog } from '@/components/UnsavedChangesDialog'
 import { genderOptions } from '@/lib/constants'
 import {
   accountKeys,
@@ -147,6 +149,11 @@ export default function ProfileFormPage() {
     void (isEdit ? update(data) : create(data))
   })
 
+  // Reload, Back and Cancel ask before dropping an edited form (UIX-315).
+  const { guard, isPromptOpen, confirmLeave, cancelLeave } = useUnsavedChangesGuard(
+    form.formState.isDirty || pendingFile !== null || removePicture,
+  )
+
   // dirtyFields is measured against the values form.reset() loaded, so an edit
   // submitted before the profile arrives would mark every field changed and
   // overwrite the stored values with the empty defaults.
@@ -160,6 +167,10 @@ export default function ProfileFormPage() {
     <AccountLayout title={t('account.profiles.title')}>
       <Link
         to="/account/profile"
+        onClick={(event) => {
+          event.preventDefault()
+          guard(() => navigate('/account/profile'))
+        }}
         className="mb-6 inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
       >
         <ArrowLeft className="size-4" /> {t('account.profiles.form.back')}
@@ -286,7 +297,7 @@ export default function ProfileFormPage() {
                 type="button"
                 variant="outline"
                 className="w-full sm:w-auto"
-                onClick={() => navigate('/account/profile')}
+                onClick={() => guard(() => navigate('/account/profile'))}
               >
                 {t('common.actions.cancel')}
               </Button>
@@ -297,6 +308,7 @@ export default function ProfileFormPage() {
           </form>
         </SettingsCard>
       )}
+      <UnsavedChangesDialog open={isPromptOpen} onStay={cancelLeave} onLeave={confirmLeave} />
     </AccountLayout>
   )
 }

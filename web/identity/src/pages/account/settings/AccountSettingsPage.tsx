@@ -7,6 +7,7 @@ import { Button } from '@maintainerd/maintainerd-ui'
 import { FormSelectField } from '@/components/form'
 import { timezoneOptions, languageOptions } from '@/lib/constants'
 import { useToast } from '@/hooks/useToast'
+import { useSubmitOnce } from '@maintainerd/auth-platform/hooks/useSubmitOnce'
 import { useUpdateUserSettings, useUserSettings } from '@/hooks/useAccount'
 import type { UserSettings } from '@/services/api/account'
 
@@ -49,14 +50,17 @@ function PreferencesFormInner({ initial }: { initial: UserSettings }) {
     onError: (err) => showError(err, t('account.settings.saveError')),
   })
 
-  const save = (data: PreferencesForm) => {
+  // A second click while the request is in flight is ignored (UIX-306).
+  const save = useSubmitOnce(async (data: PreferencesForm) => {
     const optional = (value: string) => (value.trim() ? value.trim() : undefined)
+    try {
+      await saveMutation.mutateAsync({ language: optional(data.language), timezone: optional(data.timezone) })
+    } catch {
+      return // reported by the mutation's onError
+    }
     // The form resets to what was typed, not the trimmed payload the server got.
-    saveMutation.mutate(
-      { language: optional(data.language), timezone: optional(data.timezone) },
-      { onSuccess: () => reset(data) },
-    )
-  }
+    reset(data)
+  })
 
   return (
     <AccountLayout title={t('account.settings.title')}>

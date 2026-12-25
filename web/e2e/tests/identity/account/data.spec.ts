@@ -163,7 +163,6 @@ test.describe('data and privacy', () => {
   })
 
   test('I-ACC-131 F: a double click on Withdraw sends one POST', async ({ page }) => {
-    knownBug('UIX-306', 'a fast double click on "Withdraw" sends two POST /account/consents/withdraw: the button is only disabled after the re-render')
     await give(page, 'terms_of_service')
     await page.goto('/account/data')
     await expectExactlyOneWrite(page, WITHDRAW, () => rapidClick(page.getByRole('button', { name: 'Withdraw' })), () => expect(toast(page, 'Consent withdrawn')).toBeVisible())

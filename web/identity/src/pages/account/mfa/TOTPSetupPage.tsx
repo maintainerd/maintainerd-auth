@@ -21,6 +21,7 @@ import {
 import { FormCodeField } from "@/components/inputs"
 import { ListingItemIcon } from "@/components/details/ListingItemCard"
 import { useToast } from "@/hooks/useToast"
+import { useMutateOnce } from "@maintainerd/auth-platform/hooks/useSubmitOnce"
 import {
   useMfaStatus, useBeginTotpEnrollment, useFinishTotpEnrollment, useDisableTotp, useRegenerateBackupCodes,
 } from "@/hooks/useMfa"
@@ -133,6 +134,12 @@ export default function TOTPSetupPage() {
     },
     onError: (e) => showError(e),
   })
+
+  // A second click while a request is in flight is ignored (UIX-306).
+  const enroll = useMutateOnce(enrollMutation.mutateAsync)
+  const verify = useMutateOnce(verifyMutation.mutateAsync)
+  const disable = useMutateOnce(disableMutation.mutateAsync)
+  const regenerate = useMutateOnce(regenerateMutation.mutateAsync)
 
   const copyCodes = async () => {
     try {
@@ -251,7 +258,7 @@ export default function TOTPSetupPage() {
                     </CardDescription>
                   </div>
                 </div>
-                <Button variant="outline" size="sm" onClick={() => regenerateMutation.mutate()} disabled={regenerateMutation.isPending}>
+                <Button variant="outline" size="sm" onClick={() => void regenerate()} disabled={regenerateMutation.isPending}>
                   {regenerateMutation.isPending ? t("mfa.totp.generating") : t("mfa.totp.regenerate")}
                 </Button>
               </div>
@@ -262,7 +269,7 @@ export default function TOTPSetupPage() {
         <ConfirmRemoveDialog
           open={showDisable}
           onOpenChange={setShowDisable}
-          onConfirm={() => disableMutation.mutate()}
+          onConfirm={() => void disable()}
           title={t("mfa.totp.remove")}
           description={t("mfa.totp.removeDescription")}
           isLoading={disableMutation.isPending}
@@ -296,7 +303,7 @@ export default function TOTPSetupPage() {
             </ol>
             <div className="flex justify-end gap-2">
               <Button variant="outline" onClick={() => navigate(MFA_HUB_ROUTE)}>{t("common.actions.cancel")}</Button>
-              <Button onClick={() => enrollMutation.mutate()} disabled={enrollMutation.isPending}>
+              <Button onClick={() => void enroll()} disabled={enrollMutation.isPending}>
                 {enrollMutation.isPending ? t("mfa.totp.preparing") : t("mfa.totp.beginSetup")}
               </Button>
             </div>
@@ -347,7 +354,7 @@ export default function TOTPSetupPage() {
             />
             <div className="flex justify-between gap-2">
               <Button variant="ghost" onClick={() => { setStep("scan"); setCode("") }}>{t("common.actions.back")}</Button>
-              <Button disabled={code.length !== digits || verifyMutation.isPending} onClick={() => verifyMutation.mutate(code)}>
+              <Button disabled={code.length !== digits || verifyMutation.isPending} onClick={() => void verify(code)}>
                 {verifyMutation.isPending ? t("mfa.totp.verifying") : t("mfa.totp.verifyAndEnable")}
               </Button>
             </div>

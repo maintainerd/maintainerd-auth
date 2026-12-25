@@ -12,6 +12,7 @@ import {
 import { FormInputField } from "@/components/form"
 import { ListingItemCard, ListingItemIcon } from "@/components/details/ListingItemCard"
 import { useToast } from "@/hooks/useToast"
+import { useMutateOnce } from "@maintainerd/auth-platform/hooks/useSubmitOnce"
 import { useMfaStatus, useRegisterPasskey, useDeletePasskey } from "@/hooks/useMfa"
 import type { MFAWebAuthnKey } from "@/services/api/mfa"
 import { MFASetupShell, ConfirmRemoveDialog, MfaSetupSkeleton } from "./MfaShell"
@@ -42,6 +43,10 @@ export default function PasskeySetupPage() {
     onError: (e) => { showError(e); setPendingDelete(null) },
   })
 
+  // A second click while a request is in flight is ignored (UIX-306).
+  const register = useMutateOnce(registerMutation.mutateAsync)
+  const remove = useMutateOnce(deleteMutation.mutateAsync)
+
   if (isLoading) {
     return <MFASetupShell><MfaSetupSkeleton /></MFASetupShell>
   }
@@ -70,7 +75,7 @@ export default function PasskeySetupPage() {
               onChange={(e) => setName(e.target.value)}
             />
             <div className="flex justify-end">
-              <Button onClick={() => registerMutation.mutate(name.trim() || t("mfa.passkey.defaultName"))} disabled={registerMutation.isPending}>
+              <Button onClick={() => void register(name.trim() || t("mfa.passkey.defaultName"))} disabled={registerMutation.isPending}>
                 <Plus className="mr-2 size-4" />
                 {registerMutation.isPending ? t("mfa.passkey.waiting") : t("mfa.passkey.register")}
               </Button>
@@ -127,7 +132,7 @@ export default function PasskeySetupPage() {
       <ConfirmRemoveDialog
         open={pendingDelete !== null}
         onOpenChange={(open) => { if (!open) setPendingDelete(null) }}
-        onConfirm={() => { if (pendingDelete) deleteMutation.mutate(pendingDelete.credential_id) }}
+        onConfirm={() => { if (pendingDelete) void remove(pendingDelete.credential_id) }}
         title={t("mfa.passkey.removeTitle")}
         description={pendingDelete ? (pendingDelete.name ? t("mfa.passkey.removeDescription", { name: pendingDelete.name }) : t("mfa.passkey.removeDescriptionUnnamed")) : ""}
         isLoading={deleteMutation.isPending}

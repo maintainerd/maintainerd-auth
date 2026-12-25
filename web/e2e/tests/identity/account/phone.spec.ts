@@ -1,6 +1,6 @@
 import { randomInt } from 'node:crypto'
 import { expectAccessible } from '../../../lib/qa/a11y'
-import { expect, knownBug, pageFetch, test, toast, uniquePhone } from '../../../lib/qa/fixtures'
+import { expect, pageFetch, test, toast, uniquePhone } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { expectExactlyOneWrite, expectNoWrite, rapidClick } from '../../../lib/qa/writes'
 import { signInToIdentity } from './account'
@@ -101,7 +101,6 @@ test('I-ACC-24 verify a phone: send, wrong code, resend throttle, confirm, taken
 })
 
 test('I-ACC-25 a double click on a button that is not a form submit sends one request: send code, send reset link', async ({ page, readyUser }) => {
-  knownBug('UIX-306', 'identity buttons accept a second click while the request is in flight (send code, reset link, delete profile)')
   const user = await readyUser({ label: 'qa-dbl' })
   await signInToIdentity(page, user)
   await page.goto('/account/phone')

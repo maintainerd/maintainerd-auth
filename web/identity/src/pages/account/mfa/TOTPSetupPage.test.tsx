@@ -116,3 +116,32 @@ describe("TOTPSetupPage — QR rendering", () => {
     expect(await screen.findByText(/could not draw the qr code/i)).toBeInTheDocument()
   })
 })
+
+function arrangeFreshEnrolment() {
+  vi.clearAllMocks()
+  toCanvasMock.mockImplementation((_canvas, _url, _opts, cb) => cb?.(null))
+  statusMock.mockResolvedValue({
+    is_totp_enabled: false, is_webauthn_enabled: false, is_sms_available: false, is_email_otp_available: false,
+    backup_codes_count: 0, webauthn_keys: [], allowed_methods: ["totp"], mfa_required: false,
+  })
+  beginMock.mockResolvedValue({ secret: "JBSWY3DPEHPK3PXP", qr_code_url: OTPAUTH_URI })
+  finishMock.mockResolvedValue({ codes: ["AAAA-1111"] })
+}
+
+describe("TOTPSetupPage — one request per click", () => {
+  beforeEach(arrangeFreshEnrolment)
+
+  it("a double click on Begin setup starts one enrolment (UIX-306)", async () => {
+    renderWithProviders(<TOTPSetupPage />)
+    const user = userEvent.setup({ pointerEventsCheck: 0 })
+
+    await user.dblClick(await screen.findByRole("button", { name: /begin setup/i }))
+
+    await screen.findByRole("button", { name: /scanned the code/i })
+    expect(beginMock).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe("TOTPSetupPage — focus on step change", () => {
+  beforeEach(arrangeFreshEnrolment)
+

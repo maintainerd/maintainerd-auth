@@ -122,7 +122,6 @@ test.describe('preferences', () => {
   })
 
   test('I-ACC-87 F: a double click on Save sends one POST', async ({ page }) => {
-    knownBug('UIX-306', 'a fast double click on "Save preferences" sends two POST /user-settings: the button is only disabled after the re-render')
     await openSettings(page)
     await pickTimezone(page, MANILA)
     await expectExactlyOneWrite(page, SAVE, () => rapidClick(page.getByRole('button', { name: 'Save preferences' })), () => expect(toast(page, 'Preferences saved')).toBeVisible())

@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { FormInputField, FormPasswordField, applyServerErrors } from '@/components/form'
 import { useToast } from '@/hooks/useToast'
+import { useMutateOnce } from '@maintainerd/auth-platform/hooks/useSubmitOnce'
 import { useChangeUsername } from '@/hooks/useAccount'
 import { isRateLimitError, rateLimitMessage } from '@/services/api/rateLimit'
 import { SecurityFormPage, SECURITY_ROUTE } from './components/SecurityFormPage'
@@ -45,11 +46,14 @@ export default function ChangeUsernamePage() {
     },
   })
 
+  // A second submit while the request is in flight is ignored (UIX-306).
+  const change = useMutateOnce(mutation.mutateAsync)
+
   return (
     <SecurityFormPage
       title={t('account.security.username.title')}
       description={t('account.security.username.description')}
-      onSubmit={form.handleSubmit((data) => { setFormError(null); mutation.mutate({ username: data.username.trim(), currentPassword: data.current_password }) })}
+      onSubmit={form.handleSubmit((data) => { setFormError(null); void change({ username: data.username.trim(), currentPassword: data.current_password }) })}
       submitLabel={t('common.actions.save')}
       pendingLabel={t('common.actions.saving')}
       pending={mutation.isPending}

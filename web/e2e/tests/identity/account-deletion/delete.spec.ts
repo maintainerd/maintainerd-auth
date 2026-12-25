@@ -313,7 +313,6 @@ test.describe('cancel link', () => {
   })
 
   test('I-DEL-20 double click on Cancel the deletion: one POST', async ({ page }) => {
-    knownBug('UIX-306', 'Sign out other devices, the Sign out everywhere confirm and Cancel the deletion accept a second click in flight')
     await page.goto('/account/deletion/cancel?token=not-a-real-token')
     await expectExactlyOneWrite(
       page,

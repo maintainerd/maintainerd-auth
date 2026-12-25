@@ -155,7 +155,6 @@ test.describe('linked identities', () => {
   })
 
   test('I-ACC-106 F: a double click on Disconnect sends one DELETE', async ({ page }) => {
-    knownBug('UIX-306', 'a fast double click on "Disconnect" sends two DELETE /account/identities/{id}: the button is only disabled after the re-render')
     const linked = [external('github', 'dbl@e2e.test')]
     await withExternalIdentities(page, linked)
     await offerProviders(page)

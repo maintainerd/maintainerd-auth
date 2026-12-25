@@ -40,4 +40,15 @@ describe('ConsentsCard', () => {
     await user.click(buttons[0])
     await waitFor(() => expect(withdrawMock).toHaveBeenCalledWith('terms_of_service'))
   })
+  it('a double click on Withdraw sends one request (UIX-306)', async () => {
+    fetchMock.mockResolvedValue([entry('terms_of_service', true, '2026-01-01T00:00:00Z')])
+    let release!: () => void
+    withdrawMock.mockImplementation(() => new Promise<void>((resolve) => { release = resolve }))
+    const user = userEvent.setup()
+    renderWithProviders(<ConsentsCard />, { route: '/', path: '/' })
+
+    await user.dblClick(await screen.findByRole('button', { name: 'Withdraw' }))
+    expect(withdrawMock).toHaveBeenCalledTimes(1)
+    release()
+  })
 })

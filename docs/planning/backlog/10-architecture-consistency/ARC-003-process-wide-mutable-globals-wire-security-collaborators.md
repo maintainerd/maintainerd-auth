@@ -215,3 +215,5 @@ Rows 9, 11 and 14. `internal/app` and `internal/server` no longer install any st
 Why it matters: each of these was one slot for the whole process. A second application in it (a test, a worker) took over the first one's events without an error. That happened to `OnAccountLockout` on 2026-12-25.
 
 **Tests:** `TestRecordLoginThreatSuccess_ReportsSignals`, `TestPermissionMiddleware_RecordsTheDenial`, `TestRequireStepUp_TenantTTLWindow`; the route golden table shows both middlewares on every internal and public route and no other change.
+
+CI follow-up: `TestRouteAuthz_PrivilegeMutationsNeedStepUp` accepted any middleware with "StepUp" in its name, so `StepUpTTLMiddleware` (on every route) would have satisfied it. It now requires `RequireStepUp` itself; removing that gate from `PUT /permissions/{uuid}` fails it.

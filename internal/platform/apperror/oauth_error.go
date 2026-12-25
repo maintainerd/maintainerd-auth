@@ -49,7 +49,7 @@ func (e *OAuthError) WriteJSON(w http.ResponseWriter) {
 
 // RedirectURI builds the redirect URI with error parameters appended as query
 // parameters per RFC 6749 §4.1.2.1.
-func (e *OAuthError) RedirectURI(redirectURI, state string) string {
+func (e *OAuthError) RedirectURI(redirectURI, state, issuer string) string {
 	// Values are escaped rather than concatenated: `state` reaches us
 	// URL-decoded, so a raw `&` or `#` in it would re-partition the callback
 	// query — letting a caller inject their own parameters or truncate ours into
@@ -66,6 +66,10 @@ func (e *OAuthError) RedirectURI(redirectURI, state string) string {
 	}
 	if state != "" {
 		q.Set("state", state)
+	}
+	// RFC 9207: an error names the server it comes from, like a code does.
+	if issuer != "" {
+		q.Set("iss", issuer)
 	}
 	u.RawQuery = q.Encode()
 	return u.String()

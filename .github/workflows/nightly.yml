@@ -152,7 +152,7 @@ jobs:
   unit-shuffled:
     name: Unit tests (shuffled)
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
 
     steps:
       - name: Checkout code
@@ -164,8 +164,10 @@ jobs:
           go-version-file: go.mod
           cache: true
 
+      # Password hashing under the race detector takes oauth, authn and user past
+      # 12 minutes each for two runs; at 900s oauth was killed (2026-12-24).
       - name: Run unit tests shuffled, twice
-        run: go test ./... -count=2 -race -shuffle=on -timeout=900s
+        run: go test ./... -count=2 -race -shuffle=on -timeout=1800s
 
   # ─────────────────────────────────────────────────────────────────────────────
   # Curated security-guard mutants (TST-020 case 2): each disables one auth,

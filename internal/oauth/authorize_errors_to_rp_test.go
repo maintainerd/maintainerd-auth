@@ -29,6 +29,7 @@ func TestAuthorize_ErrorsAfterRedirectValidationGoToTheClient(t *testing.T) {
 	assert.Contains(t, oerr.RedirectTo, "https://example.com/callback?")
 	assert.Contains(t, oerr.RedirectTo, "error=invalid_scope")
 	assert.Contains(t, oerr.RedirectTo, "state=state123")
+	assert.Contains(t, oerr.RedirectTo, "iss=https%3A%2F%2Fauth.example.com", "RFC 9207: an error names its issuer too")
 
 	bad := validAuthorizeRequest()
 	bad.RedirectURI = "https://evil.example.net/cb"

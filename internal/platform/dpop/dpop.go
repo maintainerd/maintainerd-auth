@@ -276,6 +276,20 @@ func extractPublicKeyAndThumbprint(jwkRaw any) (crypto.PublicKey, string, error)
 	}
 }
 
+// ECPublicKeyFromJWK parses an EC public key from its JSON form and checks that
+// the point is on the curve.
+func ECPublicKeyFromJWK(raw json.RawMessage) (*ecdsa.PublicKey, error) {
+	var jwkMap map[string]any
+	if err := json.Unmarshal(raw, &jwkMap); err != nil {
+		return nil, fmt.Errorf("cannot unmarshal JWK: %w", err)
+	}
+	if kty, _ := jwkMap["kty"].(string); kty != "EC" {
+		return nil, fmt.Errorf("unsupported JWK kty: %q", kty)
+	}
+	pub, _, err := parseECJWK(jwkMap, nil)
+	return pub, err
+}
+
 // jwkThumbprint computes the RFC 7638 SHA-256 thumbprint for a JWK given its
 // required members in lexicographic order, already JSON-encoded.
 func jwkThumbprint(requiredMembersJSON []byte) string {

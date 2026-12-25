@@ -2019,7 +2019,7 @@ func TestOAuthAuthorizeService_HandleConsent(t *testing.T) {
 func TestBuildAuthCodeRedirect(t *testing.T) {
 	t.Run("simple URI", func(t *testing.T) {
 		u := buildAuthCodeRedirect("https://example.com/callback", "CODE123", "STATE")
-		assert.Equal(t, "https://example.com/callback?code=CODE123&state=STATE", u)
+		assert.Equal(t, "https://example.com/callback?code=CODE123&iss=https%3A%2F%2Fauth.example.com&state=STATE", u)
 	})
 
 	t.Run("URI with existing query params", func(t *testing.T) {
@@ -2027,12 +2027,12 @@ func TestBuildAuthCodeRedirect(t *testing.T) {
 		// keys sorted. The registered URI's own parameters are still preserved,
 		// which is the part the test is about.
 		u := buildAuthCodeRedirect("https://example.com/callback?foo=bar", "CODE123", "STATE")
-		assert.Equal(t, "https://example.com/callback?code=CODE123&foo=bar&state=STATE", u)
+		assert.Equal(t, "https://example.com/callback?code=CODE123&foo=bar&iss=https%3A%2F%2Fauth.example.com&state=STATE", u)
 	})
 
 	t.Run("no state", func(t *testing.T) {
 		u := buildAuthCodeRedirect("https://example.com/callback", "CODE123", "")
-		assert.Equal(t, "https://example.com/callback?code=CODE123", u)
+		assert.Equal(t, "https://example.com/callback?code=CODE123&iss=https%3A%2F%2Fauth.example.com", u)
 	})
 
 	// state is client-controlled and reaches this function already URL-decoded,

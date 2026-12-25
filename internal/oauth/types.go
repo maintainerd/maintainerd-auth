@@ -292,6 +292,7 @@ type OAuthDiscoveryResponseDTO struct {
 	CodeChallengeMethods              []string `json:"code_challenge_methods_supported"`
 	RequestParameterSupported         bool     `json:"request_parameter_supported"`
 	RequestURIParameterSupported      bool     `json:"request_uri_parameter_supported"`
+	AuthorizationResponseIssSupported bool     `json:"authorization_response_iss_parameter_supported"`
 	DPoPSigningAlgValues              []string `json:"dpop_signing_alg_values_supported,omitempty"`
 	BackchannelTokenDeliveryModes     []string `json:"backchannel_token_delivery_modes_supported,omitempty"`
 	BackchannelLogoutSupported        bool     `json:"backchannel_logout_supported"`
@@ -359,6 +360,7 @@ type OAuthAuthorizationServerMetadataDTO struct {
 	BackchannelTokenDeliveryModes     []string `json:"backchannel_token_delivery_modes_supported,omitempty"`
 	DPoPSigningAlgValues              []string `json:"dpop_signing_alg_values_supported,omitempty"`
 	DPoPBindingRequired               bool     `json:"dpop_bound_access_tokens_required,omitempty"`
+	AuthorizationResponseIssSupported bool     `json:"authorization_response_iss_parameter_supported"`
 }
 
 // Pushed Authorization Requests (RFC 9126)

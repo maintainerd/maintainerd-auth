@@ -120,7 +120,7 @@ func TestOAuthError_RedirectURI(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			assert.Equal(t, tc.expected, tc.err.RedirectURI(tc.redirectURI, tc.state))
+			assert.Equal(t, tc.expected, tc.err.RedirectURI(tc.redirectURI, tc.state, ""))
 		})
 	}
 }

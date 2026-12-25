@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | Medium |
 | Confidence | Confirmed (reproduced by Playwright, case C-IDP-27) |
@@ -24,8 +24,11 @@ An admin who maps the email attribute cannot create or update the SAML provider 
 Send the value as `attribute_mapping: { email: <attribute> }` (the key the federation code reads), or accept `email_attribute` server-side.
 
 ## Acceptance criteria
-- [ ] A SAML provider with an Email Attribute is saved and the mapping reaches the federation code.
-- [ ] Case C-IDP-27 passes without `knownBug`.
+- [x] A SAML provider with an Email Attribute is saved and the mapping reaches the federation code.
+- [x] Case C-IDP-27 passes without `knownBug`.
 
 ## Tests to add
 - Console: provider config build test. Remove the `knownBug('UIX-304', …)` line.
+
+## Resolution
+The server reads a SAML `attribute_mapping` as `{ <SAML attribute name>: <target> }` (`extractSAMLClaims`, `validateSAMLAttributeMapping`: the values are the targets), so the console sends `{ "<Email Attribute>": "email" }`, not `{ "email": "<attribute>" }` as the recommended fix above reads (that shape is refused as an unknown target). Entries the form has no field for are kept on save.

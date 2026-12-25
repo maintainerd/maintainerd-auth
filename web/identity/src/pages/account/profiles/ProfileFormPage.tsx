@@ -24,7 +24,7 @@ import {
 } from '@/hooks/useAccount'
 import type { UserProfile } from '@/services/api/account'
 import { AvatarField, type AvatarMode } from './AvatarField'
-import { buildProfilePayload, validateNotCleared, type ProfileFormValues } from './profilePayload'
+import { buildProfilePayload, validateMaxChars, validateNotCleared, type ProfileFormValues } from './profilePayload'
 
 // Mirrors the backend RuneLength rules on user.ProfileRequestDTO so the user is
 // told in place instead of receiving a 400 that lists fields this form has no
@@ -198,8 +198,9 @@ export default function ProfileFormPage() {
                     validate: {
                       notCleared: validateNotCleared(t('account.profiles.fields.avatarUrl'), editing?.profile_url),
                       httpUrl: validateProfileUrl,
+                      // Counted in characters, as the server does (UIX-311).
+                      maxChars: validateMaxChars(t('account.profiles.fields.avatarUrl'), PROFILE_URL_MAX_LENGTH),
                     },
-                    maxLength: { value: PROFILE_URL_MAX_LENGTH, message: t('account.profiles.form.maxLength', { label: t('account.profiles.fields.avatarUrl'), max: PROFILE_URL_MAX_LENGTH }) },
                   })}
                 />
               }
@@ -214,8 +215,11 @@ export default function ProfileFormPage() {
                 {...form.register('first_name', {
                   // Required by the server; the form never said so, so the rule
                   // only ever arrived as a 400.
-                  validate: (value) => value.trim().length > 0 || t('account.profiles.form.firstNameRequired'),
-                  maxLength: { value: NAME_MAX_LENGTH, message: t('account.profiles.form.maxLength', { label: t('account.profiles.fields.firstName'), max: NAME_MAX_LENGTH }) },
+                  validate: {
+                    required: (value) => value.trim().length > 0 || t('account.profiles.form.firstNameRequired'),
+                    // Counted in characters, as the server does (UIX-311).
+                    maxChars: validateMaxChars(t('account.profiles.fields.firstName'), NAME_MAX_LENGTH),
+                  },
                 })}
               />
               <FormInputField
@@ -223,8 +227,10 @@ export default function ProfileFormPage() {
                 placeholder={t('account.profiles.fields.middleName')}
                 error={form.formState.errors.middle_name?.message}
                 {...form.register('middle_name', {
-                  validate: validateNotCleared(t('account.profiles.fields.middleName'), editing?.middle_name),
-                  maxLength: { value: NAME_MAX_LENGTH, message: t('account.profiles.form.maxLength', { label: t('account.profiles.fields.middleName'), max: NAME_MAX_LENGTH }) },
+                  validate: {
+                    notCleared: validateNotCleared(t('account.profiles.fields.middleName'), editing?.middle_name),
+                    maxChars: validateMaxChars(t('account.profiles.fields.middleName'), NAME_MAX_LENGTH),
+                  },
                 })}
               />
               <FormInputField
@@ -232,8 +238,10 @@ export default function ProfileFormPage() {
                 placeholder={t('account.profiles.fields.lastName')}
                 error={form.formState.errors.last_name?.message}
                 {...form.register('last_name', {
-                  validate: validateNotCleared(t('account.profiles.fields.lastName'), editing?.last_name),
-                  maxLength: { value: NAME_MAX_LENGTH, message: t('account.profiles.form.maxLength', { label: t('account.profiles.fields.lastName'), max: NAME_MAX_LENGTH }) },
+                  validate: {
+                    notCleared: validateNotCleared(t('account.profiles.fields.lastName'), editing?.last_name),
+                    maxChars: validateMaxChars(t('account.profiles.fields.lastName'), NAME_MAX_LENGTH),
+                  },
                 })}
               />
             </div>
@@ -243,8 +251,10 @@ export default function ProfileFormPage() {
                 placeholder={t('account.profiles.fields.displayName')}
                 error={form.formState.errors.display_name?.message}
                 {...form.register('display_name', {
-                  validate: validateNotCleared(t('account.profiles.fields.displayName'), editing?.display_name),
-                  maxLength: { value: NAME_MAX_LENGTH, message: t('account.profiles.form.maxLength', { label: t('account.profiles.fields.displayName'), max: NAME_MAX_LENGTH }) },
+                  validate: {
+                    notCleared: validateNotCleared(t('account.profiles.fields.displayName'), editing?.display_name),
+                    maxChars: validateMaxChars(t('account.profiles.fields.displayName'), NAME_MAX_LENGTH),
+                  },
                 })}
               />
               <FormSelectField

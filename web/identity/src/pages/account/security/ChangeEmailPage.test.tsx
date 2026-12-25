@@ -81,4 +81,19 @@ describe('ChangeEmailPage conflict handling', () => {
     expect(showErrorMock).not.toHaveBeenCalled()
     expect(screen.queryByText('That email address is already in use.')).not.toBeInTheDocument()
   })
+
+  // UIX-310: the browser's own bubble used to stop the submit before the form
+  // could say anything.
+  it('says "Enter a valid email address." on the field for text that is not an address, with no request', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(<ChangeEmailPage />, { route: '/account/security/email', path: '/account/security/email' })
+
+    await user.type(screen.getByLabelText(/New email address/), 'not-an-email')
+    await user.type(screen.getByLabelText(/Current password/), 'Password123!')
+    await user.click(screen.getByRole('button', { name: 'Send verification code' }))
+
+    expect(await screen.findByText('Enter a valid email address.')).toBeInTheDocument()
+    expect(screen.getByLabelText(/New email address/)).toHaveAttribute('aria-invalid', 'true')
+    expect(initiateEmailChangeMock).not.toHaveBeenCalled()
+  })
 })

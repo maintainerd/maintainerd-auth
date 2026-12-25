@@ -214,7 +214,6 @@ test.describe('profiles', () => {
   })
 
   test('I-ACC-26 a value that is not a URL at all is refused with the form’s own message, not the browser’s bubble', async ({ page }) => {
-    knownBug('UIX-310', 'the avatar URL input is type=url inside a validating form: text that is not a URL gets the browser bubble and never the inline message')
     const form = new ProfileForm(page)
     await form.openNew()
     await form.firstName.fill('Fmt')

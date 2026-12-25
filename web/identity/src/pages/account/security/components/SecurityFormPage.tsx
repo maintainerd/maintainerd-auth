@@ -70,7 +70,7 @@ export function SecurityFormPage({
         {/* Fills the card, matching ProfileFormPage. A max-width here left the
             fields floating in a half-empty card on desktop and made these pages
             look unlike every other form in the account area. */}
-        <form onSubmit={onSubmit} className="w-full space-y-4">
+        <form onSubmit={onSubmit} noValidate className="w-full space-y-4">
           {alert && (
             <p
               role="alert"

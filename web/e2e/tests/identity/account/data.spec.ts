@@ -252,12 +252,11 @@ test.describe('data and privacy', () => {
     await page.getByRole('button', { name: 'Withdraw' }).focus()
     await page.keyboard.press('Enter')
     await expect(toast(page, 'Consent withdrawn')).toBeVisible()
-    // The withdrawn row's unnamed button is I-ACC-140 (UIX-318): left out here.
-    await expectAccessible(page, 'data and privacy after a withdrawal', { exclude: ['div.shrink-0 > button'] })
+    await expectAccessible(page, 'data and privacy after a withdrawal')
     await page.getByRole('button', { name: 'Request export' }).focus()
     await page.keyboard.press('Enter')
     await expect(page.getByText(/export is being prepared|Download your export/)).toBeVisible()
-    await expectAccessible(page, 'data and privacy after an export request', { exclude: ['div.shrink-0 > button'] })
+    await expectAccessible(page, 'data and privacy after an export request')
     const del = page.getByRole('link', { name: 'Delete my account' })
     await del.focus()
     await page.keyboard.press('Enter')
@@ -281,7 +280,6 @@ test.describe('data and privacy', () => {
   })
 
   test('I-ACC-140 K: a withdrawn consent row has no button without a name', async ({ page }) => {
-    knownBug('UIX-318', 'a withdrawn consent row renders an icon-only button with no accessible name (axe button-name, critical)')
     await give(page, 'terms_of_service')
     await page.goto('/account/data')
     await page.getByRole('button', { name: 'Withdraw' }).click()

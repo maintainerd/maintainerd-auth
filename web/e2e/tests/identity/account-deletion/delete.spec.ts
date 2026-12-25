@@ -75,6 +75,22 @@ test.describe('delete account', () => {
     await expect(page.getByText(/It will be erased on/)).toBeVisible()
   })
 
+  test('I-DEL-21 the confirmation is reached even when its code loads slowly', async ({ page, readyUser }) => {
+    test.slow()
+    const user = await readyUser({ label: 'qa-del' })
+    await signInToIdentity(page, user)
+    await openDelete(page)
+    await page.route('**/assets/DeletionScheduledPage-*.js', async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 2_000))
+      await route.continue()
+    })
+    const form = deleteForm(page)
+    await form.password.fill(user.password)
+    await form.arm.click()
+    await form.confirm.click()
+    await scheduled(page)
+  })
+
   test('I-DEL-19 the confirmation page by its address: scheduled, erased and undated variants, accessible, no raw key', async ({ page }) => {
     const on = '2027-01-06T10:00:00Z'
     for (const [query, title, text] of [

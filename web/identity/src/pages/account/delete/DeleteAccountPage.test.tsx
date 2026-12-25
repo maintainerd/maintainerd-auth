@@ -113,7 +113,7 @@ describe('DeleteAccountPage', () => {
     expect(logoutMock).toHaveBeenCalled()
     expect(navigateMock).toHaveBeenCalledWith(
       '/account/deletion/scheduled?on=2026-12-19T10%3A00%3A00Z',
-      { replace: true },
+      { replace: true, flushSync: true },
     )
   })
 
@@ -135,7 +135,7 @@ describe('DeleteAccountPage', () => {
     render()
     await submitTwice(user, 'Password123!')
     await vi.waitFor(() => expect(logoutMock).toHaveBeenCalled())
-    expect(navigateMock).toHaveBeenCalledWith('/account/deletion/scheduled?on=2026-12-19T10%3A00%3A00Z&erased=1', { replace: true })
+    expect(navigateMock).toHaveBeenCalledWith('/account/deletion/scheduled?on=2026-12-19T10%3A00%3A00Z&erased=1', { replace: true, flushSync: true })
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 

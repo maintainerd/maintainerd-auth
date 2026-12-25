@@ -3,7 +3,7 @@
  * Handles authentication API calls and storage operations
  */
 
-import { get, ensureCsrfToken, protocolClient } from '../client'
+import { get, ensureCsrfToken, protocolClient, stopReauthentication } from '../client'
 import { API_CONFIG, API_ENDPOINTS } from '../config'
 import { clearOAuthSession, getStoredOAuthSession } from '../oauth/session'
 import { errorKind } from '../errors'
@@ -34,6 +34,7 @@ export const LOGOUT_INCOMPLETE_KEY = 'maintainerd.console.logout-incomplete'
  * and the end-session redirect still runs so the SSO session ends regardless.
  */
 export async function logout(identityUrl?: string | null): Promise<void> {
+  stopReauthentication()
   const session = getStoredOAuthSession()
   try {
     await ensureCsrfToken()

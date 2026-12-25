@@ -175,8 +175,8 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [11-testing](11-testing/README.md) | 10 | 8 | 10 | 2 | 30 | 24/30 | 0 |
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 5 | 7 | 7/7 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 13 | 7 | 23 | 23/23 | 0 |
-| [14-frontend](14-frontend/README.md) | 0 | 10 | 86 | 66 | 162 | 161/162 | 0 |
-| **Total** | **17** | **96** | **268** | **177** | **558** | **515/558** | **27** |
+| [14-frontend](14-frontend/README.md) | 0 | 11 | 86 | 66 | 163 | 162/163 | 0 |
+| **Total** | **17** | **97** | **268** | **177** | **559** | **516/559** | **27** |
 
 ### All tickets (most severe first)
 
@@ -306,6 +306,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [UIX-259](14-frontend/UIX-259-first-run-wizard-admin-step-always-fails.md) | 14-frontend | 🟠 High | Bug | The first-run wizard's admin step always fails: the console sends the email as the username and the server refuses "@" | Confirmed |
 | ✅ Done | [UIX-292](14-frontend/UIX-292-replay-on-one-endpoint-replays-to-every-active-endpoint.md) | 14-frontend | 🟠 High | Bug | Replay on a webhook's Deliveries tab replays the event to every active endpoint of the tenant | Confirmed |
 | ✅ Done | [UIX-295](14-frontend/UIX-295-a-failed-write-is-sent-twice-mutations-retry-on-5xx.md) | 14-frontend | 🟠 High | Bug | A failed write is sent twice: the console retries every mutation once on a 5xx | Confirmed |
+| ✅ Done | [UIX-325](14-frontend/UIX-325-log-out-signs-the-user-back-in-when-a-request-is-running.md) | 14-frontend | 🟠 High | Bug | The console's "Log out" signs the user back in when a request is still running | Confirmed |
 | 🟨 Partial | [ARC-007](10-architecture-consistency/ARC-007-error-contract-differs-per-transport-and-leaks-internals.md) | 10-architecture-consistency | 🟡 Medium | Consistency | The error contract is applied unevenly — raw errors from services, handlers deciding HTTP status from `err.Error()`, internals echoed to clients | Confirmed |
 | 🟨 Partial | [ARC-008](10-architecture-consistency/ARC-008-context-tracing-logging-and-transactions-drop-the-request-context.md) | 10-architecture-consistency | 🟡 Medium | Architecture | Context, tracing, logging and transactions drop the request context by convention | Confirmed |
 | 🟨 Partial | [ARC-009](10-architecture-consistency/ARC-009-layer-responsibilities-leak-across-handler-service-repository.md) | 10-architecture-consistency | 🟡 Medium | Architecture | Layer responsibilities leak — handlers call repositories and enforce isolation, services hold HTTP handlers, transport builds services | Confirmed |

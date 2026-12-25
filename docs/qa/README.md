@@ -2441,6 +2441,7 @@ Scope: the Rate Limits, Audit and Maintenance panels and the General tab (URLs a
 | I-DEL-18 | A | The scheduled confirmation after the deletion | Stays on screen with the erase date | [delete.spec.ts](../../web/e2e/tests/identity/account-deletion/delete.spec.ts) | ✅ |
 | I-DEL-19 | K/L | Scheduled page by address: dated, undated, erased | Renders; accessible; no raw keys | [delete.spec.ts](../../web/e2e/tests/identity/account-deletion/delete.spec.ts) | ✅ |
 | I-DEL-20 | F | Double click "Cancel the deletion" | Exactly one POST | [delete.spec.ts](../../web/e2e/tests/identity/account-deletion/delete.spec.ts) | ✅ |
+| I-DEL-21 | A | The confirmation page's code loads slowly after the request | The confirmation is still reached, not the sign-in page ([UIX-309](../planning/backlog/14-frontend/UIX-309-after-a-self-service-deletion-the-scheduled-for-deletion-page-flashes.md)) | [delete.spec.ts](../../web/e2e/tests/identity/account-deletion/delete.spec.ts) | ✅ |
 
 ### Protocol › Public OAuth/OIDC endpoints (`P-OAU`)
 

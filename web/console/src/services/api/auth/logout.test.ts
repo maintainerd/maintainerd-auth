@@ -2,10 +2,12 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 
 const post = vi.fn()
 const ensureCsrfToken = vi.fn()
+const stopReauthentication = vi.fn()
 vi.mock('../client', () => ({
   protocolClient: { post: (...a: unknown[]) => post(...a) },
   get: vi.fn(),
   ensureCsrfToken: () => ensureCsrfToken(),
+  stopReauthentication: () => stopReauthentication(),
 }))
 
 import { logout, LOGOUT_INCOMPLETE_KEY } from './index'
@@ -29,6 +31,8 @@ describe('logout (UIX-001)', () => {
     await logout('https://acme.identity.test/')
 
     expect(ensureCsrfToken).toHaveBeenCalledBefore(post)
+    // Before the session ends: a late 401 must not reload the page (UIX-325).
+    expect(stopReauthentication).toHaveBeenCalledBefore(post)
     expect(post).toHaveBeenCalledWith('/logout', {})
     expect(getStoredOAuthSession()).toBeNull()
     const url = new URL(replace.mock.calls[0][0])

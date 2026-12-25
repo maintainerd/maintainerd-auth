@@ -172,6 +172,16 @@ const REAUTH_ATTEMPT_KEY = 'maintainerd.console.reauth-attempted'
 // without this each would trigger its own navigation and they would race.
 let reauthStarted = false
 
+/**
+ * Called when signing out starts. A request still running then answers 401,
+ * and the reload would cancel the redirect that ends the SSO session, which
+ * signs the user straight back in (UIX-325). Signing out always leaves the
+ * page, so nothing turns this back on.
+ */
+export function stopReauthentication(): void {
+  reauthStarted = true
+}
+
 // AppBootstrap owns routing until the session verdict is in. Until then this
 // module must not navigate at all.
 //

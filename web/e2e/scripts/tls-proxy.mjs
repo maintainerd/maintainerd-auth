@@ -18,7 +18,7 @@ const tls = { cert: readFileSync(cert), key: readFileSync(key) }
 
 for (const pair of pairs) {
   const [listen, target] = pair.split(':')
-  createServer(tls, (req, res) => {
+  const server = createServer(tls, (req, res) => {
     if (target === 'rp') {
       res.writeHead(200, { 'content-type': 'text/html' })
       res.end('<!doctype html><title>Relying party</title><h1>Relying party</h1>')
@@ -48,5 +48,9 @@ for (const pair of pairs) {
       res.end()
     })
     req.pipe(upstream)
-  }).listen(Number(listen), '127.0.0.1', () => console.log(`tls-proxy https://localhost:${listen} -> ${target}`))
+  })
+  // Node closes an idle connection after 5 s. A client that reuses it at that
+  // moment gets "socket hang up", so outlast every pause within a spec.
+  server.keepAliveTimeout = 120_000
+  server.listen(Number(listen), '127.0.0.1', () => console.log(`tls-proxy https://localhost:${listen} -> ${target}`))
 }

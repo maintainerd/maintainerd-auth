@@ -25,8 +25,12 @@ A person who confirms the deletion sees no confirmation, does not learn the grac
 Navigate to the scheduled page first (or mark it a signed-out route that the auth guard does not redirect), and clear the local session state without triggering the guard's redirect. Keep `?on=` in the URL.
 
 ## Acceptance criteria
-- [ ] After "Yes, delete my account" the scheduled page stays on screen, also after a reload.
-- [ ] Case I-DEL-18 passes without `knownBug`.
+- [x] After "Yes, delete my account" the scheduled page stays on screen, also after a reload.
+- [x] Case I-DEL-18 passes without `knownBug`.
 
 ## Tests to add
 - Remove the `knownBug('UIX-309', …)` line from I-DEL-18 (`web/e2e/tests/identity/account-deletion/delete.spec.ts`).
+
+## Fix 2026-12-26
+
+I-DEL-18 failed once in CI, on the same symptom. The router applies a move as a React transition, which keeps the old page until the new page's code has loaded. On a slow connection the sign-out finished first, and the old page's guard sent the person to `/login`. The move now uses `flushSync`, so it takes effect before the sign-out starts. Case I-DEL-21 delays that code by two seconds: it failed every time before the fix.

@@ -89,6 +89,7 @@ test.describe('delete account', () => {
     await form.arm.click()
     await form.confirm.click()
     await scheduled(page)
+    await expect(page.getByText(/It will be erased on/)).toBeVisible()
   })
 
   test('I-DEL-19 the confirmation page by its address: scheduled, erased and undated variants, accessible, no raw key', async ({ page }) => {

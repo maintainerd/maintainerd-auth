@@ -14,6 +14,7 @@ import {
 } from "@maintainerd/maintainerd-ui"
 import { useRoles } from "@/hooks/useRoles"
 import { useAssignRegistrationFlowRoles } from "@/hooks/useRegistrationFlows"
+import { useSubmitOnce } from "@/hooks/useSubmitOnce"
 import { useToast } from "@/hooks/useToast"
 import { SelectableOptionRow } from "@/components/inputs"
 import { useTranslation } from "react-i18next"
@@ -81,7 +82,8 @@ export function AssignRegistrationFlowRolesDialog({
     }
   }
 
-  const handleSubmit = async () => {
+  // A second click while the request is in flight is ignored (UIX-296).
+  const handleSubmit = useSubmitOnce(async () => {
     if (selectedRoles.length === 0) {
       showError(t("registrationFlows.assignRoles.selectError"))
       return
@@ -98,7 +100,7 @@ export function AssignRegistrationFlowRolesDialog({
     } catch (error) {
       showError(error)
     }
-  }
+  })
 
   const isLoading = assignRolesMutation.isPending
 

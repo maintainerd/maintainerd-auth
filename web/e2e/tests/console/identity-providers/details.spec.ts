@@ -1,5 +1,5 @@
 import { expectAccessible } from '../../../lib/qa/a11y'
-import { expect, knownBug, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
+import { expect, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { expectExactlyOneWrite, expectNoWrite, rapidClick } from '../../../lib/qa/writes'
 import { connect, dialogOf, getIdp, HEADER_KBD, IdpForm, openDetails, openListingFor, seedClient, seedIdp, SERVER_ERROR, SERVER_ERROR_TEXT, TEST, typeConfirmName } from './idp'
@@ -195,7 +195,6 @@ test.describe('connected clients', () => {
   })
 
   test('C-IDP-97 double click Connect: one POST per client', async ({ page, operator }) => {
-    knownBug('UIX-296', 'the Connect a client dialog of an identity provider accepts a second click while the first request is in flight (same class as UIX-226)')
     const [idp, client] = [await seedIdp(operator), await seedClient(operator, undefined, FIRST_PAGE_NAME)]
     await openDetails(page, idp, 'Connected Clients')
     await page.getByRole('button', { name: 'Connect a client' }).click()

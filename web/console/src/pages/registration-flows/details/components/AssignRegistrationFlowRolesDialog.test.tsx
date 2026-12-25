@@ -187,3 +187,15 @@ describe("AssignRegistrationFlowRolesDialog — grantable-role cap", () => {
     expect(screen.getByRole("checkbox", { name: /buyer/i })).toBeInTheDocument()
   })
 })
+
+describe("AssignRegistrationFlowRolesDialog — double click (UIX-296)", () => {
+  it("sends one request when Assign Roles is double-clicked while in flight", async () => {
+    vi.clearAllMocks()
+    useRolesMock.mockReturnValue({ data: { rows: ROLES, total: 2 }, isLoading: false })
+    assignMutateAsync.mockImplementation(() => new Promise(() => {}))
+    renderDialog()
+    await u().click(screen.getByRole("checkbox", { name: /seller/i }))
+    await u().dblClick(screen.getByRole("button", { name: /assign roles/i }))
+    expect(assignMutateAsync).toHaveBeenCalledTimes(1)
+  })
+})

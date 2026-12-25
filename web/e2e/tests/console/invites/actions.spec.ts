@@ -1,5 +1,5 @@
 import { expectAccessible } from '../../../lib/qa/a11y'
-import { expect, knownBug, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
+import { expect, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { linkIn, mailsFor, nextMail } from '../../../lib/qa/inviteMail'
 import { expectExactlyOneWrite, expectNoWrite, rapidClick } from '../../../lib/qa/writes'
@@ -169,7 +169,6 @@ test.describe('resend and revoke', () => {
   })
 
   test('C-INV-41 resend from the details header; a double click sends one POST and one mail', async ({ page, operator }) => {
-    knownBug('UIX-296', 'the Resend button of the invitation details accepts a second click while the first request is in flight')
     const invite = await seedInvite(operator)
     await nextMail(invite.email, 0)
     await openDetails(page, invite)

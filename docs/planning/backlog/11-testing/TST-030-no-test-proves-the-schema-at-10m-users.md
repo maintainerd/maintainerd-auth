@@ -64,4 +64,4 @@ The scale job: `.github/workflows/scale.yml` (weekly and `workflow_dispatch`; in
 - The four findings above need tickets.
 
 ## Measured 2026-12-25
-The job runs on a hosted runner at 1M users and every step meets its target (run 51760736866; `docs/operations/load-testing.md`, "After the fixes"). The run is still red: the comparison with 2026-12-20 flagged the tail of five metrics. A second run on the same code tells a regression from noise.
+The job runs on a hosted runner at 1M users and every step meets its target (run 51760736866; `docs/operations/load-testing.md`, "After the fixes"). That run was red because the comparison with 2026-12-20 flagged the tail of five metrics; a second run on the same code (51772758060) is green with none of them, so it was runner noise.

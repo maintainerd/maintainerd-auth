@@ -159,6 +159,7 @@ func (s *oauthAuthorizeService) StartBroker(ctx context.Context, req OAuthAuthor
 		AppCodeChallenge:           ptr.PtrOrNil(req.CodeChallenge),
 		AppCodeChallengeMethod:     ptr.PtrOrNil(req.CodeChallengeMethod),
 		AppAudience:                audience,
+		AppDPoPJKT:                 ptr.PtrOrNil(req.DPoPJKT),
 		AppACRValues:               ptr.PtrOrNil(strings.TrimSpace(req.ACRValues)),
 		AppPrompt:                  ptr.PtrOrNil(strings.TrimSpace(req.Prompt)),
 		IdpState:                   idpState,
@@ -422,6 +423,7 @@ func (s *oauthAuthorizeService) HandleCallback(ctx context.Context, idpIdentifie
 		CodeChallenge:       ptrOrEmpty(session.AppCodeChallenge),
 		CodeChallengeMethod: ptrOrEmpty(session.AppCodeChallengeMethod),
 		Audience:            ptrOrEmpty(session.AppAudience),
+		DPoPJKT:             ptrOrEmpty(session.AppDPoPJKT),
 		ACRValues:           ptrOrEmpty(session.AppACRValues),
 		Prompt:              ptrOrEmpty(session.AppPrompt),
 	}
@@ -583,6 +585,7 @@ func brokerAuthorizeQuery(clientID string, req OAuthAuthorizeRequestDTO) url.Val
 		"code_challenge":        req.CodeChallenge,
 		"code_challenge_method": req.CodeChallengeMethod,
 		"audience":              req.Audience,
+		"dpop_jkt":              req.DPoPJKT,
 		"acr_values":            req.ACRValues,
 	} {
 		if value != "" {
@@ -672,6 +675,7 @@ func (s *oauthAuthorizeService) BrokerResume(ctx context.Context, req BrokerResu
 		CodeChallenge:       ptrOrEmpty(session.AppCodeChallenge),
 		CodeChallengeMethod: ptrOrEmpty(session.AppCodeChallengeMethod),
 		Audience:            ptrOrEmpty(session.AppAudience),
+		DPoPJKT:             ptrOrEmpty(session.AppDPoPJKT),
 		ACRValues:           ptrOrEmpty(session.AppACRValues),
 		Prompt:              ptrOrEmpty(session.AppPrompt),
 	}

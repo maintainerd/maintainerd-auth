@@ -848,6 +848,7 @@ func (s *oauthAuthorizeService) HandleConsent(ctx context.Context, decision OAut
 			CodeChallengeMethod: challenge.CodeChallengeMethod,
 			// Validated against client_apis when the challenge was created.
 			Audience:        challenge.Audience,
+			DPoPJKT:         challenge.DPoPJKT,
 			ExpiresAt:       clock.Now(s.clock).Add(authorizationCodeTTL),
 			UserSessionUUID: callerSessionUUID(txCtx),
 		}
@@ -996,6 +997,7 @@ func (s *oauthAuthorizeService) createConsentChallenge(ctx context.Context, clie
 		CodeChallengeMethod: req.CodeChallengeMethod,
 		ResponseType:        req.ResponseType,
 		Audience:            audience,
+		DPoPJKT:             ptr.PtrOrNil(req.DPoPJKT),
 		ExpiresAt:           clock.Now(s.clock).Add(consentChallengeTTL),
 	}
 
@@ -1070,6 +1072,7 @@ func (s *oauthAuthorizeService) issueAuthorizationCode(ctx context.Context, clie
 		CodeChallenge:       req.CodeChallenge,
 		CodeChallengeMethod: req.CodeChallengeMethod,
 		Audience:            audience,
+		DPoPJKT:             ptr.PtrOrNil(req.DPoPJKT),
 		ExpiresAt:           clock.Now(s.clock).Add(authorizationCodeTTL),
 		UserSessionUUID:     sessionUUID,
 	}
@@ -1212,6 +1215,7 @@ func (s *oauthAuthorizeService) PrepareAuthorizeSignup(ctx context.Context, req 
 		CodeChallenge:       ptr.PtrOrNil(req.CodeChallenge),
 		CodeChallengeMethod: ptr.PtrOrNil(req.CodeChallengeMethod),
 		Audience:            audience,
+		DPoPJKT:             ptr.PtrOrNil(req.DPoPJKT),
 		BindingHash:         ptr.Ptr(crypto.HashOAuthBindingToken(bindingSecret)),
 		ScreenHint:          ptr.PtrOrNil(req.ScreenHint),
 		Prompt:              ptr.PtrOrNil(req.Prompt),
@@ -1305,6 +1309,7 @@ func (s *oauthAuthorizeService) ContinueAuthorize(ctx context.Context, requestID
 		// broker round-trip, or the code issued from the resumed request mints
 		// a token the requested API rejects.
 		Audience: ptrOrEmpty(savedReq.Audience),
+		DPoPJKT:  ptrOrEmpty(savedReq.DPoPJKT),
 		// The RP's authentication context requirements hold for the session that
 		// finishes the request, not only the one that started it (UIX-103).
 		ACRValues: ptrOrEmpty(savedReq.ACRValues),

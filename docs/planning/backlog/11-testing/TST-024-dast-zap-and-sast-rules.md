@@ -118,3 +118,8 @@ Not run in CI yet: the workflow was checked with actionlint and every step was r
 
 **DB:** none
 
+## Fix 2026-12-25
+The scan of run 51780282218 found two things.
+
+- **`GET /openapi.json` answered 500 on the control and management ports.** The nights of 2026-12-24 and 25 both show it. An edit of 2026-12-23 had put the `search` parameter inside `include_total` in `docs/openapi.yaml`, so the document had duplicate keys and did not parse. The route tests read the spec into a struct that skips `components`, so they passed. The spec is repaired and `TestServeOpenAPISpecServesTheWholeSpec` calls the route itself. ZAP reported the 500 as a warning, which does not fail the job.
+- **SQL injection on `GET /users?page=2/2` (High, failed the job): false positive.** `page` goes through `strconv.Atoi` and never reaches SQL as text; the differing answer was a 429 from the management rate limit, which the active scan passes. The scan stack now runs without that limit (`MANAGEMENT_TENANT_RATE_LIMIT_PER_MINUTE=0` in `tests/load/stack/compose.yml`), so the rule stays active on `/users`.

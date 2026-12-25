@@ -151,7 +151,7 @@ func ValidateProof(
 	}
 
 	htm, _ := mc["htm"].(string)
-	if !strings.EqualFold(htm, method) {
+	if htm != method { // methods are case-sensitive (RFC 9110 §9.1)
 		return nil, fmt.Errorf("DPoP proof htm %q does not match request method %q", htm, method)
 	}
 
@@ -261,6 +261,11 @@ func extractPublicKeyAndThumbprint(jwkRaw any) (crypto.PublicKey, string, error)
 	var jwkMap map[string]any
 	if err := json.Unmarshal(jwkBytes, &jwkMap); err != nil {
 		return nil, "", fmt.Errorf("cannot unmarshal JWK: %w", err)
+	}
+
+	// RFC 9449 §4.3: a proof that ships its private key proves nothing.
+	if _, private := jwkMap["d"]; private {
+		return nil, "", errors.New("JWK must not contain a private key")
 	}
 
 	kty, _ := jwkMap["kty"].(string)

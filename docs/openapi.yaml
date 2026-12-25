@@ -1514,6 +1514,12 @@ paths:
           schema:
             type: string
             enum: [S256]
+        - name: dpop_jkt
+          in: query
+          schema:
+            type: string
+            pattern: '^[A-Za-z0-9_-]{43}$'
+          description: JWK thumbprint of the DPoP key the code is bound to (RFC 9449 §10). The token request must then carry a proof signed with that key.
       responses:
         '200':
           description: Authorization code issued or consent challenge returned
@@ -1657,6 +1663,13 @@ paths:
       summary: Pushed Authorization Request (RFC 9126)
       operationId: oauthPAR
       security: []
+      parameters:
+        - name: DPoP
+          in: header
+          required: false
+          schema:
+            type: string
+          description: DPoP proof for this endpoint. Binds the authorization code to the proof's key (RFC 9449 §10.1).
       requestBody:
         required: true
         content:
@@ -8730,6 +8743,15 @@ components:
   # ────────────────────────────────────────────────────────────
   parameters:
     include_total:
+      name: include_total
+      in: query
+      schema:
+        type: boolean
+        default: true
+      description: |
+        false skips the COUNT query: the response omits total and total_pages.
+        Any value other than true/false (1/0) is a 400.
+
     search:
       name: search
       in: query
@@ -8745,15 +8767,6 @@ components:
         themselves. A term longer than 100 characters is a 400. It combines (AND)
         with the tenant scope and every other filter, and the per-field filters
         (`name`, `display_name`, ...) keep working unchanged.
-
-      name: include_total
-      in: query
-      schema:
-        type: boolean
-        default: true
-      description: |
-        false skips the COUNT query: the response omits total and total_pages.
-        Any value other than true/false (1/0) is a 400.
 
     setup_token:
       name: X-Setup-Token
@@ -10104,6 +10117,10 @@ components:
         code_challenge_method:
           type: string
           enum: [S256]
+        dpop_jkt:
+          type: string
+          pattern: '^[A-Za-z0-9_-]{43}$'
+          description: JWK thumbprint of the DPoP key the code is bound to (RFC 9449 §10). A DPoP proof header on this request does the same; when both are sent they must name one key.
 
     OAuthPARResponse:
       type: object

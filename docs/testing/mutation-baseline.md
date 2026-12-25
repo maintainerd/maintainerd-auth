@@ -17,11 +17,12 @@ Efficacy = killed / (killed + lived). The nightly job fails when a package drops
 | ./internal/mfa | 361 | 59 | n/a | 233 | 171 | 86.0% |
 | ./internal/federation | 166 | 27 | n/a | 105 | 89 | 86.0% |
 | ./internal/webhook | 189 | 21 | n/a | 68 | 128 | 90.0% |
+| ./internal/authn | 963 | 264 | n/a | 337 | 519 | 78.5% |
 
-The five rows after crypto are the first sharded nightly run (run 51253614221, 2026-12-23, aggregated by the mutation-gate job; the waived count is not printed by the aggregate). authn has no row yet: its shards finished in that run only after the gate was already failing on oauth.
+The five rows after crypto are the first sharded nightly run (run 51253614221, 2026-12-23, aggregated by the mutation-gate job; the waived count is not printed by the aggregate).
 
 The oauth row is the first oauth measurement: nightly run 51484389810 on branch ci-mutation-oauth-time (16 shards of 10-16 min each, summed by the mutation-gate job; the waived count is not printed by the aggregate). Until then oauth never finished: every mutant reran the package's whole test suite (about 75 s), so a shard took the 60 minutes it was given at 6 shards and at 16.
 
-The jwt, mfa, federation and webhook rows are nightly run 51565224701 (2026-12-24), the first in which each of the four finished.
+The jwt, mfa, federation and webhook rows are nightly run 51565224701 (2026-12-24), the first in which each of the four finished. The authn row is nightly run 51771583168 (2026-12-25), the first whose gate job read all twelve authn shards.
 
 `scripts/mutate` now runs, for each mutant, only the tests that execute its line (`-select`, on by default) and reruns a mutant that survived them against the whole package (`-confirm`, on by default), so for every package but oauth the verdicts are those of a whole-package run. oauth runs with `-confirm=false` (see nightly.yml): its whole package takes minutes per survivor and there are about 230 survivors, so a mutant is LIVED when none of the tests that execute its line kills it. A test that does not run the line but sees it through shared state (a package-level flag, say) is not counted as a kill, so the oauth efficacy is the line-scoped one and can be a fraction of a point lower than a whole-package run would give (the one such mutant found in internal/server was 1 of 47).

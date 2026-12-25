@@ -39,6 +39,8 @@ CREATE TABLE IF NOT EXISTS oauth_broker_sessions (
     app_code_challenge        TEXT,
     app_code_challenge_method VARCHAR(10),
     app_audience              TEXT,
+    -- The app's dpop_jkt, copied to the code (RFC 9449 §10).
+    app_dpop_jkt              VARCHAR(43),
     -- The app's acr_values: a request for acr 2 runs the MFA step after the
     -- upstream sign-in (OAU-006).
     app_acr_values            TEXT,

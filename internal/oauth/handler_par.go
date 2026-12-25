@@ -4,11 +4,15 @@ import (
 	"net/http"
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/dpop"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 )
 
 // OAuthPARHandler handles Pushed Authorization Requests (RFC 9126).
 type OAuthPARHandler struct {
 	parService OAuthPARService
+	// dpopStore is the token endpoint's DPoP proof replay store, shared by route wiring.
+	dpopStore dpop.JTIStore
 }
 
 // NewOAuthPARHandler creates a new OAuthPARHandler.
@@ -57,6 +61,7 @@ func (h *OAuthPARHandler) Push(w http.ResponseWriter, r *http.Request) {
 		UILocales:           r.FormValue("ui_locales"),
 		IdpHint:             r.FormValue("idp_hint"),
 		ScreenHint:          r.FormValue("screen_hint"),
+		DPoPJKT:             r.Form.Get("dpop_jkt"),
 	}
 
 	// Credentials first: a client_secret_basic client sends client_id only in the
@@ -69,6 +74,11 @@ func (h *OAuthPARHandler) Push(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if oerr := h.bindDPoPProof(r, &req); oerr != nil {
+		oerr.WriteJSON(w)
+		return
+	}
+
 	result, oerr := h.parService.Push(r.Context(), req, creds)
 	if oerr != nil {
 		oerr.WriteJSON(w)
@@ -77,4 +87,22 @@ func (h *OAuthPARHandler) Push(w http.ResponseWriter, r *http.Request) {
 
 	// RFC 9126 §2.2: a stored pushed request is answered 201 Created.
 	writeOAuthJSON(w, http.StatusCreated, result)
+}
+
+// bindDPoPProof binds the pushed request to the key of a DPoP proof sent with
+// it, as dpop_jkt does; when both are sent they must name one key (RFC 9449 §10.1).
+func (h *OAuthPARHandler) bindDPoPProof(r *http.Request, req *OAuthPARRequestDTO) *apperror.OAuthError {
+	proof := r.Header.Get("DPoP")
+	if proof == "" {
+		return nil
+	}
+	claims, err := dpop.ValidateProof(r.Context(), proof, http.MethodPost, middleware.DPoPPublicURL(r, "/api/v1/oauth/par"), "", h.dpopStore)
+	if err != nil {
+		return &apperror.OAuthError{Code: "invalid_dpop_proof", Description: err.Error(), StatusCode: http.StatusBadRequest}
+	}
+	if req.DPoPJKT != "" && req.DPoPJKT != claims.Thumbprint {
+		return &apperror.OAuthError{Code: "invalid_dpop_proof", Description: "the DPoP proof key does not match dpop_jkt", StatusCode: http.StatusBadRequest}
+	}
+	req.DPoPJKT = claims.Thumbprint
+	return nil
 }

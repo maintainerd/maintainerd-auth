@@ -1,7 +1,9 @@
 package server
 
 import (
+	"encoding/json"
 	"net/http"
+	"net/http/httptest"
 	"regexp"
 	"strings"
 	"testing"
@@ -126,6 +128,15 @@ func TestEveryRegisteredRouteIsDocumented(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+// The struct parse above skips duplicate keys outside paths; the handler does not.
+func TestServeOpenAPISpecServesTheWholeSpec(t *testing.T) {
+	w := httptest.NewRecorder()
+	ServeOpenAPISpec(w, httptest.NewRequest(http.MethodGet, "/openapi.json", nil))
+	if w.Code != http.StatusOK || !json.Valid(w.Body.Bytes()) {
+		t.Fatalf("status %d: %.200s", w.Code, w.Body.String())
 	}
 }
 

@@ -18,6 +18,8 @@ CREATE TABLE IF NOT EXISTS oauth_authorize_requests (
     code_challenge_method        VARCHAR(10),
     binding_hash                 VARCHAR(64),
     audience                     VARCHAR(512),
+    -- dpop_jkt of the request, copied to the code (RFC 9449 §10).
+    dpop_jkt                     VARCHAR(43),
     screen_hint                  VARCHAR(20),
     -- OIDC prompt of the request; login/select_account require a login newer
     -- than the request before it can be continued.

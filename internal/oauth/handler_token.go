@@ -129,6 +129,11 @@ func (h *OAuthTokenHandler) enforceDPoPNonce(w http.ResponseWriter, r *http.Requ
 		return true
 	}
 	w.Header().Set("DPoP-Nonce", newNonce)
+	// No proof at all is not a nonce problem; the nonce still goes along for the retry.
+	if r.Header.Get("DPoP") == "" {
+		(&apperror.OAuthError{Code: "invalid_dpop_proof", Description: "this client must send a DPoP proof", StatusCode: http.StatusBadRequest}).WriteJSON(w)
+		return true
+	}
 	apperror.NewOAuthUseDPoPNonce("a valid DPoP nonce is required; retry with the provided nonce").WriteJSON(w)
 	return true
 }

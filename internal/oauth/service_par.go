@@ -162,7 +162,7 @@ func (s *oauthPARService) Push(ctx context.Context, req OAuthPARRequestDTO, cred
 	for key, value := range map[string]string{
 		"prompt": req.Prompt, "max_age": req.MaxAge, "acr_values": req.ACRValues,
 		"login_hint": req.LoginHint, "ui_locales": req.UILocales,
-		"idp_hint": req.IdpHint, "screen_hint": req.ScreenHint,
+		"idp_hint": req.IdpHint, "screen_hint": req.ScreenHint, "dpop_jkt": req.DPoPJKT,
 	} {
 		if value != "" {
 			parReq.ExtraParams[key] = value
@@ -270,6 +270,7 @@ func (s *oauthPARService) ConsumeRequestURI(ctx context.Context, requestURI stri
 		UILocales:           parReq.ExtraParams["ui_locales"],
 		IdpHint:             parReq.ExtraParams["idp_hint"],
 		ScreenHint:          parReq.ExtraParams["screen_hint"],
+		DPoPJKT:             parReq.ExtraParams["dpop_jkt"],
 	}, nil
 }
 

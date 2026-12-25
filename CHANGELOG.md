@@ -30,6 +30,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   bundle on the runtime gRPC surface, so an instance with `GRPC_ENABLED` and no control
   plane serves local evaluation next to the PDP.
 
+- **Authorization codes bound to a DPoP key (RFC 9449 §10).** `dpop_jkt` on
+  `/oauth/authorize` and `/oauth/par`, or a DPoP proof on `/oauth/par`; such a code is
+  redeemed only with a proof signed by that key.
+
+### Changed
+- A client registered with `dpop_required` that sends no DPoP proof to the token endpoint
+  gets `invalid_dpop_proof` instead of `use_dpop_nonce`; the `DPoP-Nonce` header is still
+  there for the retry. A proof whose `jwk` contains a private key, or whose `htm` differs
+  from the method in case, is refused.
+
+### Fixed
+- `GET /openapi.json` answered 500 because the spec had duplicate keys.
+
 ### Deprecated
 - **`ServiceService.GetMyPolicyBundle` (IAM-031).** Use
   `AuthorizationService.GetMyPolicyBundle`; the answer is the same. The old RPC is served

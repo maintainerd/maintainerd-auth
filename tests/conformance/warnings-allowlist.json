@@ -23,5 +23,10 @@
     "module": "oidcc-claims-essential",
     "condition": "EnsureUserInfoContainsName",
     "justification": "The claims request parameter is not supported and discovery does not advertise claims_parameter_supported (default false, OIDC Discovery 3), so a claims request with scope=openid alone returns no profile claims. The profile scope returns name (oidcc-scope-profile)."
+  },
+  {
+    "module": "fapi2-security-profile-final-refresh-token",
+    "condition": "FAPIEnsureServerConfigurationDoesNotSupportRefreshToken",
+    "justification": "The OP issues a refresh token only when the client asks for offline_access, and this plan's scope is openid profile. The suite rates that acceptable. The oidcc-refresh-token modules cover the refresh grant."
   }
 ]

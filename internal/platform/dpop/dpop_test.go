@@ -268,6 +268,28 @@ func TestValidateProof(t *testing.T) {
 	}
 }
 
+// RFC 9449 §4.3: the jwk header carries no private key, and htm is the method as
+// sent (methods are case-sensitive, RFC 9110 §9.1).
+func TestValidateProof_RefusesPrivateKeyAndMethodCase(t *testing.T) {
+	key := newTestP256Key(t)
+	withPrivate := ecJWK(t, &key.PublicKey)
+	withPrivate["d"] = "AQ"
+	for name, tc := range map[string]struct {
+		htm     string
+		jwk     map[string]any
+		wantErr string
+	}{
+		"private key in jwk": {testMethod, withPrivate, "must not contain a private key"},
+		"lowercase htm":      {strings.ToLower(testMethod), ecJWK(t, &key.PublicKey), "does not match request method"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			proof := signDPoPProof(t, key, proofOptions{jti: name, htm: tc.htm, htu: testRequestURL, iat: time.Now(), typ: "dpop+jwt", header: tc.jwk})
+			_, err := ValidateProof(context.Background(), proof, testMethod, testRequestURL, "", nil)
+			assertErrorContains(t, err, tc.wantErr)
+		})
+	}
+}
+
 func TestValidateProof_NilStore(t *testing.T) {
 	key := newTestP256Key(t)
 	proof := signDPoPProof(t, key, proofOptions{

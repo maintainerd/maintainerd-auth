@@ -255,6 +255,8 @@ def register_client(op, idp, name, method, jwk, config_extra=None, fields=None):
     }, bearer=op))
     client = out["client"]
     for typ, uri in (("redirect_uri", SUITE_ALIAS_BASE + "/callback"),
+                     # The FAPI modules' second client uses a redirect_uri with a query.
+                     ("redirect_uri", SUITE_ALIAS_BASE + "/callback?dummy1=lorem&dummy2=ipsum"),
                      ("logout_uri", SUITE_ALIAS_BASE + "/post_logout_redirect")):
         call("POST", f"{CONTROL_API}/clients/{client['client_id']}/uris", {"uri": uri, "type": typ}, bearer=op)
     reg = {"client_id": client["identifier"]}

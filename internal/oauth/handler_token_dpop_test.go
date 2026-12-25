@@ -84,7 +84,8 @@ func TestEnforceDPoPNonce_RequiredNoNonce_Issues400(t *testing.T) {
 	handled := h.enforceDPoPNonce(w, r, OAuthClientCredentials{ClientID: "c"})
 	assert.True(t, handled)
 	assert.Equal(t, http.StatusBadRequest, w.Code)
-	assert.Contains(t, w.Body.String(), "use_dpop_nonce")
+	assert.Contains(t, w.Body.String(), "invalid_dpop_proof")
+	assert.NotEmpty(t, w.Header().Get("DPoP-Nonce"), "the nonce saves the retry a round trip")
 }
 
 func TestEnforceDPoPNonce_RequiredInvalidNonce_Issues400(t *testing.T) {

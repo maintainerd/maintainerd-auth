@@ -54,6 +54,9 @@ services:
       - ./.run/tls.crt:/stack/tls.crt:ro
       - ./.run/tls.key:/stack/tls.key:ro
     environment:
+      # ZAP's active scan passes 600 requests a minute to one route; the 429 it
+      # then gets reads as a boolean-condition SQL injection (rule 40018).
+      MANAGEMENT_TENANT_RATE_LIMIT_PER_MINUTE: "0"
       APP_ENV: production # setup needs X-Setup-Token; HSTS, secure cookies, TLS everywhere
       APP_PUBLIC_HOSTNAME: https://api.stack.test
       APP_FRONTEND_CONSOLE_HOSTNAME: https://console.stack.test

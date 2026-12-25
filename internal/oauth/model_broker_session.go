@@ -40,6 +40,8 @@ type OAuthBrokerSession struct {
 	// AppAudience is the API identifier resolved from the authorize request's
 	// audience/resource, so the code issued on the callback is for that API.
 	AppAudience *string `gorm:"column:app_audience"`
+	// AppDPoPJKT is the app's dpop_jkt, copied to the code (RFC 9449 §10).
+	AppDPoPJKT *string `gorm:"column:app_dpop_jkt"`
 	// AppACRValues is the app's acr_values, carried to the callback (OAU-006).
 	AppACRValues *string `gorm:"column:app_acr_values"`
 	// AppPrompt is the app's prompt, so prompt=consent survives the broker leg (OAU-006).

@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react"
 import { useParams, useNavigate, useLocation } from "react-router-dom"
-import { useForm, Controller } from "react-hook-form"
+import { useForm, useWatch, Controller } from "react-hook-form"
 import { yupResolver } from "@hookform/resolvers/yup"
 import * as yup from "yup"
 import { useTranslation } from "react-i18next"
@@ -34,10 +34,10 @@ import type { EmailTemplateStatus } from "@/services/api/email-templates/types"
 import { lazyT } from "@/i18n"
 
 const emailTemplateSchema = yup.object({
-  name: yup.string().required(lazyT('branding.templateForm.validation.nameRequired')).min(3, lazyT('branding.templateForm.validation.nameMin', { min: 3 })),
-  subject: yup.string().trim().required(lazyT('branding.emailTemplates.form.validation.subjectRequired')).min(3, lazyT('branding.emailTemplates.form.validation.subjectMin', { min: 3 })),
-  body_html: yup.string().required(lazyT('branding.emailTemplates.form.validation.bodyHtmlRequired')),
-  body_plain: yup.string().required(lazyT('branding.emailTemplates.form.validation.bodyPlainRequired')),
+  name: yup.string().trim().required(lazyT('branding.templateForm.validation.nameRequired')).min(3, lazyT('branding.templateForm.validation.nameMin', { min: 3 })),
+  subject: yup.string().trim().required(lazyT('branding.emailTemplates.form.validation.subjectRequired')).min(3, lazyT('branding.emailTemplates.form.validation.subjectMin', { min: 3 })).test('subject-max', lazyT('branding.emailTemplates.form.validation.subjectMax', { max: 255 }), (v) => !v || [...v].length <= 255),
+  body_html: yup.string().trim().required(lazyT('branding.emailTemplates.form.validation.bodyHtmlRequired')),
+  body_plain: yup.string().trim().required(lazyT('branding.emailTemplates.form.validation.bodyPlainRequired')),
   status: yup.string().oneOf(['active', 'inactive']).required(lazyT('branding.templateForm.validation.statusRequired')),
 })
 
@@ -62,7 +62,7 @@ export default function EmailTemplateForm() {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const location = useLocation()
-  const { showSuccess, showError, parseError } = useToast()
+  const { showError, parseError } = useToast()
 
   const navState = location.state as { from?: string; backLabel?: string } | null
   const backTo = navState?.from ?? `/branding?tab=email-templates`
@@ -82,20 +82,23 @@ export default function EmailTemplateForm() {
     formState: { errors, isSubmitting, isDirty },
   } = useForm<EmailTemplateFormData>({
     resolver: yupResolver(emailTemplateSchema),
-    defaultValues: {
-      name: "",
-      subject: "",
-      body_html: "",
-      body_plain: "",
-      status: "active",
-    },
+    // Born from the cached record when there is one (Back to the form), so it
+    // starts clean instead of waiting for the reset below (UIX-289).
+    defaultValues: templateData
+      ? { name: templateData.name, subject: templateData.subject, body_html: templateData.bodyHtml, body_plain: templateData.bodyPlain, status: templateData.status }
+      : { name: "", subject: "", body_html: "", body_plain: "", status: "active" },
     mode: "onTouched",
     reValidateMode: "onChange",
   })
 
-  const initialized = useRef(false)
+  // Reset from the cached record whenever it changes (a refetch after a save, Back
+  // to a stale entry), unless the person has already edited: the form's defaults
+  // then always match what is shown, so a pristine form is never dirty (UIX-289).
+  const isDirtyRef = useRef(false)
+  isDirtyRef.current = isDirty
+  const initialized = useRef(!!templateData)
   useEffect(() => {
-    if (templateData && !initialized.current) {
+    if (templateData && (!initialized.current || !isDirtyRef.current)) {
       initialized.current = true
       reset({
         name: templateData.name,
@@ -109,7 +112,11 @@ export default function EmailTemplateForm() {
 
   const isBusy = updateMutation.isPending || isSubmitting
 
-  const { guard, isPromptOpen, confirmLeave, cancelLeave } = useUnsavedChangesGuard(isDirty)
+  // Dirty means "differs from the saved record": a form reopened by Back after a
+  // save, or one retyped to what is stored, has nothing to discard (UIX-289).
+  const current = useWatch({ control })
+  const matchesRecord = Boolean(templateData && current.name === templateData.name && current.subject === templateData.subject && current.body_html === templateData.bodyHtml && current.body_plain === templateData.bodyPlain && current.status === templateData.status)
+  const { guard, isPromptOpen, confirmLeave, cancelLeave } = useUnsavedChangesGuard(isDirty && !matchesRecord)
 
   const onSubmit = async (data: EmailTemplateFormData) => {
     if (!templateId) return
@@ -123,7 +130,7 @@ export default function EmailTemplateForm() {
           status: data.status as EmailTemplateStatus,
         },
       })
-      showSuccess(t("branding.emailTemplates.form.updated"))
+      // The update hook announces the save (UIX-285).
       navigate(backTo)
     } catch (error) {
       applyServerErrors(parseError(error), setError, BACKEND_FIELD_MAP, [

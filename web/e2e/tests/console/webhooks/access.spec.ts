@@ -1,5 +1,5 @@
 import { expectAccessible } from '../../../lib/qa/a11y'
-import { expect, knownBug, pageFetch, signInToConsole, uniqueName } from '../../../lib/qa/fixtures'
+import { expect, pageFetch, signInToConsole, uniqueName } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { API, getWebhook, HEADER_KBD, MISSING, openListingFor, test } from './webhooks'
 
@@ -101,7 +101,6 @@ test.describe('webhooks listing', () => {
 
 test.describe('webhooks: permission denied for a lesser role', () => {
   test('C-WHK-110 H a webhook-endpoint:read-only admin sees the list and details but no New Webhook, Edit, status, Delete, event switch or Replay; create and edit are refused', async ({ page, operator, readyUser, hooks }) => {
-    knownBug('UIX-290', 'menus and headers offer actions the signed-in role cannot perform (templates, webhooks, security rules, messaging)')
     const reader = await operator.role(['webhook-endpoint:read', 'user:read'], 'qa-whk-reader')
     const lesser = await readyUser({ roleIds: [reader.id], totp: true })
     const hook = await hooks.seed({ subscribe_all: false })

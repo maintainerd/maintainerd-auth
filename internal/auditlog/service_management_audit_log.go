@@ -147,6 +147,8 @@ type ManagementAuditLogReader interface {
 	List(ctx context.Context, tenantID int64, filter ManagementAuditLogFilter) (logs []ManagementAuditLog, total int64, estimate bool, err error)
 	// Get returns nil and no error when the entry does not exist in the tenant.
 	Get(ctx context.Context, tenantID int64, auditLogUUID uuid.UUID) (*ManagementAuditLog, error)
+	// ResourceTypes returns the distinct resource types in the tenant's log.
+	ResourceTypes(ctx context.Context, tenantID int64) ([]string, error)
 }
 
 type managementAuditLogReader struct {
@@ -164,4 +166,8 @@ func (s *managementAuditLogReader) List(ctx context.Context, tenantID int64, fil
 
 func (s *managementAuditLogReader) Get(ctx context.Context, tenantID int64, auditLogUUID uuid.UUID) (*ManagementAuditLog, error) {
 	return s.repo.FindByUUIDAndTenantID(ctx, auditLogUUID, tenantID)
+}
+
+func (s *managementAuditLogReader) ResourceTypes(ctx context.Context, tenantID int64) ([]string, error) {
+	return s.repo.ListResourceTypes(ctx, tenantID)
 }

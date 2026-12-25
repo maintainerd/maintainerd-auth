@@ -54,7 +54,8 @@
       "label": "Event type",
       "required": "Event type is required",
       "placeholder": "Select an event type",
-      "allRouted": "Every event type already has a route"
+      "allRouted": "Every event type already has a route",
+      "duplicate": "This event type already has a route. Pick another event type."
     },
     "enabled": {
       "label": "Enabled",

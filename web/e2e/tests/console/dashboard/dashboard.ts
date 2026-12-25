@@ -25,13 +25,33 @@ export const fmt = (n: number) => n.toLocaleString('en-US')
 
 const isSummary = (r: Response) => new URL(r.url()).pathname === '/api/v1/dashboard/summary'
 
+/**
+ * Leaves the page the sign-in landed on. Signing in ends on /dashboard, whose own
+ * load is still fetching the summary when the sign-in helper returns; a second
+ * load of the same page on top of it races that first one (a duplicate request,
+ * or a response whose body is cancelled by the navigation). Once about:blank has
+ * committed, nothing of the landing load is left in flight and the session
+ * cookies are kept, so the next load is the only one.
+ */
+export async function leaveLandingPage(page: Page): Promise<void> {
+  await page.goto('about:blank')
+}
+
 /** Opens /dashboard and returns the summary the page itself received. */
 export async function openDashboard(page: Page): Promise<Summary> {
+  await leaveLandingPage(page)
   const response = page.waitForResponse(isSummary)
   await page.goto('/dashboard')
   const body = (await (await response).json()) as { data: Summary }
   await expect(page.getByRole('heading', { name: 'Dashboard', level: 1 })).toBeVisible()
   return body.data
+}
+
+/** Opens the dashboard as a role that cannot read the summary, which the page then never asks for (UIX-258). */
+export async function openDashboardWithoutSummary(page: Page): Promise<void> {
+  await leaveLandingPage(page)
+  await page.goto('/dashboard')
+  await expect(page.getByRole('heading', { name: 'Dashboard', level: 1 })).toBeVisible()
 }
 
 /**

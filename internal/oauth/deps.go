@@ -174,23 +174,11 @@ type ClientURI struct {
 
 func (ClientURI) TableName() string { return "client_uris" }
 
+// UserIdentity is the one fact oauth takes from a user's identity: the sub it
+// presents to a client. The user domain owns the table (ARC-004 row 4).
 type UserIdentity struct {
-	UserIdentityID   int64     `gorm:"column:user_identity_id;primaryKey"`
-	UserIdentityUUID uuid.UUID `gorm:"column:user_identity_uuid"`
-	TenantID         int64     `gorm:"column:tenant_id"`
-	UserID           int64     `gorm:"column:user_id"`
-	// Identities belong to an identity provider, not a client — see
-	// migration 030. Which clients may use one is resolved through
-	// client_identity_providers.
-	IdentityProviderID int64          `gorm:"column:identity_provider_id"`
-	Provider           string         `gorm:"column:provider"`
-	Sub                string         `gorm:"column:sub"`
-	Metadata           datatypes.JSON `gorm:"column:metadata"`
-	CreatedAt          time.Time
-	UpdatedAt          time.Time
+	Sub string
 }
-
-func (UserIdentity) TableName() string { return "user_identities" }
 
 // ---------------------------------------------------------------------------
 // Consumer repository interfaces
@@ -324,7 +312,8 @@ type UserRepository interface {
 }
 
 type UserIdentityRepository interface {
-	BaseRepositoryMethods[UserIdentity]
+	// FindByUserIDAndClientReachable returns the identity the user may present
+	// to the client (an enabled connection to a live, active provider), or nil.
 	FindByUserIDAndClientReachable(ctx context.Context, userID, clientID int64) (*UserIdentity, error)
 }
 

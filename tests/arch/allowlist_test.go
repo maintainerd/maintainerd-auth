@@ -81,7 +81,6 @@ var tableAllowList = []string{
 	"user_identities in internal/authn",
 	"user_identities in internal/iam",
 	"user_identities in internal/idp",
-	"user_identities in internal/oauth",
 	"user_identities in internal/user",
 	"user_roles in internal/authn",
 	"user_roles in internal/iam",

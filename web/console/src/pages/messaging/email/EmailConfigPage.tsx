@@ -19,6 +19,8 @@ import {
   FormSelectField,
   FormPasswordField,
   FormSubmitButton,
+  FormErrorSummary,
+  applyServerErrors,
   type SelectOption,
 } from "@/components/form"
 import { FormEmailField, FormUrlField, FormSwitchSubContainer } from "@/components/inputs"
@@ -43,13 +45,13 @@ const SAMPLE_FROM_ADDRESS = "noreply@example.com"
 const SAMPLE_REPLY_TO = "support@example.com"
 
 const schema = yup.object({
-  host: yup.string(),
+  host: yup.string().max(255, lazyT("messaging.emailConfig.validation.maxLength", { max: 255 })),
   port: yup.number().transform((v) => (isNaN(v) ? undefined : v)).min(1, lazyT("messaging.emailConfig.validation.portRange")).max(65535, lazyT("messaging.emailConfig.validation.portRange")),
-  username: yup.string(),
+  username: yup.string().max(255, lazyT("messaging.emailConfig.validation.maxLength", { max: 255 })),
   password: yup.string(),
-  from_address: yup.string().email(lazyT("messaging.emailConfig.validation.email")).required(lazyT("messaging.emailConfig.validation.fromAddressRequired")),
-  from_name: yup.string(),
-  reply_to: yup.string().email(lazyT("messaging.emailConfig.validation.email")),
+  from_address: yup.string().max(255, lazyT("messaging.emailConfig.validation.maxLength", { max: 255 })).email(lazyT("messaging.emailConfig.validation.email")).required(lazyT("messaging.emailConfig.validation.fromAddressRequired")),
+  from_name: yup.string().max(255, lazyT("messaging.emailConfig.validation.maxLength", { max: 255 })),
+  reply_to: yup.string().max(255, lazyT("messaging.emailConfig.validation.maxLength", { max: 255 })).email(lazyT("messaging.emailConfig.validation.email")),
   encryption: yup.string(),
   logo_url: yup
     .string()
@@ -65,10 +67,38 @@ const schema = yup.object({
 
 type FormData = yup.InferType<typeof schema>
 
+// The server's 400 details name request fields; each lands on the form field of the same name.
+// A plain-text message ("Host must not exceed 255 characters") falls back to the hints.
+const BACKEND_HINTS: [string, keyof FormData][] = [
+  ["from address", "from_address"],
+  ["from name", "from_name"],
+  ["reply-to", "reply_to"],
+  ["reply_to", "reply_to"],
+  ["logo", "logo_url"],
+  ["host", "host"],
+  ["port", "port"],
+  ["username", "username"],
+  ["password", "password"],
+  ["encryption", "encryption"],
+]
+
+const BACKEND_FIELD_MAP: Record<string, keyof FormData> = {
+  host: "host",
+  port: "port",
+  encryption: "encryption",
+  username: "username",
+  password: "password",
+  from_address: "from_address",
+  from_name: "from_name",
+  reply_to: "reply_to",
+  logo_url: "logo_url",
+  test_mode: "test_mode",
+}
+
 export default function EmailConfigPage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const { showSuccess, showError } = useToast()
+  const { showSuccess, showError, parseError } = useToast()
   const backTo = `/messaging?tab=email`
 
   const { data, isLoading, isError, error } = useEmailConfig()
@@ -78,6 +108,7 @@ export default function EmailConfigPage() {
     handleSubmit,
     control,
     reset,
+    setError,
     formState: { errors, isSubmitting, isDirty },
   } = useForm<FormData>({
     resolver: yupResolver(schema) as Resolver<FormData>,
@@ -129,6 +160,7 @@ export default function EmailConfigPage() {
       showSuccess(t("messaging.emailConfig.saved"))
       navigate(backTo)
     } catch (e) {
+      applyServerErrors(parseError(e), setError, BACKEND_FIELD_MAP, BACKEND_HINTS)
       showError(e)
     }
   }
@@ -264,6 +296,7 @@ export default function EmailConfigPage() {
             </CardContent>
           </Card>
 
+          <FormErrorSummary errors={errors} />
           <div className="flex justify-end gap-3">
             <Button type="button" variant="outline" onClick={() => guard(() => navigate(backTo))} disabled={isBusy}>
               {t("common.actions.cancel")}

@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | Low |
 | Confidence | Confirmed (reproduced by Playwright, case C-TEN-02) |
@@ -30,3 +30,6 @@ Remove the Status select from the create form (keep it on edit, where it is disa
 
 ## Tests to add
 - Console: `TenantAddOrUpdateForm.test.tsx` for the create form without a Status field. Remove the `knownBug('UIX-263', …)` line from C-TEN-02 in `web/e2e/tests/console/tenants/create.spec.ts`.
+
+## Fix
+The create form no longer offers a Status (a tenant is created pending, MTN-018) and says the tenant starts pending until its first owner is assigned; the select stays on edit, disabled. Vitest: `TenantAddOrUpdateForm.test.tsx`; C-TEN-02 is rewritten to the new behaviour and the marker is removed.

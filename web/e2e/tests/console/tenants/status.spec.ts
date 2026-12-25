@@ -1,5 +1,5 @@
 import { expectAccessible, settleAnimations } from '../../../lib/qa/a11y'
-import { expect, knownBug, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
+import { expect, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { expectExactlyOneWrite, expectNoWrite, rapidClick } from '../../../lib/qa/writes'
 import {
@@ -87,7 +87,6 @@ test.describe('tenant status and delete', () => {
   })
 
   test('C-TEN-58 after a status change the details header shows the new status and offers the transitions of the new status', async ({ page, operator }) => {
-    knownBug('UIX-265', 'the tenant details header keeps the old status and its old menu after a status change')
     const tenant = await tenantIn(operator, 'active')
     await openDetails(page, tenant)
     await headerAction(page, 'Suspend Tenant')

@@ -12,6 +12,7 @@ import * as yup from 'yup'
 import { lazyT } from '@/i18n'
 import { getProviderKind, isOAuth2OnlyProvider, isAllowedProviderHost } from '@/components/provider-config/providerConfigSchemas'
 import { isHttpsUrl } from './regex'
+import { minChars, maxChars } from './stringLength'
 
 // A provider needs upstream OAuth credentials (client id/secret) only when its
 // backend provider_type is social or enterprise. This mirrors the backend's
@@ -55,8 +56,8 @@ export const identityProviderSchema = yup.object({
     .string()
     .required(lazyT('validation.identityProvider.nameRequired'))
     // Length 3–50 mirrors backend validation.Length(3, 50).
-    .min(3, lazyT('validation.identityProvider.nameMin', { min: 3 }))
-    .max(50, lazyT('validation.identityProvider.nameMax', { max: 50 }))
+    .test(minChars(3, lazyT('validation.identityProvider.nameMin', { min: 3 })))
+    .test(maxChars(50, lazyT('validation.identityProvider.nameMax', { max: 50 })))
     // Mirrors backend idpNamePattern: lowercase letters, digits and hyphens,
     // and cannot start or end with a hyphen.
     .matches(
@@ -67,8 +68,8 @@ export const identityProviderSchema = yup.object({
     .string()
     .required(lazyT('validation.identityProvider.displayNameRequired'))
     // Length 2–100 mirrors backend validation.Length(2, 100).
-    .min(2, lazyT('validation.identityProvider.displayNameMin', { min: 2 }))
-    .max(100, lazyT('validation.identityProvider.displayNameMax', { max: 100 })),
+    .test(minChars(2, lazyT('validation.identityProvider.displayNameMin', { min: 2 })))
+    .test(maxChars(100, lazyT('validation.identityProvider.displayNameMax', { max: 100 }))),
   provider: yup
     .string()
     .oneOf(

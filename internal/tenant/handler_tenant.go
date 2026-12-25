@@ -89,6 +89,7 @@ func (h *TenantHandler) Get(w http.ResponseWriter, r *http.Request) {
 
 	// Build request DTO
 	reqParams := TenantFilterDTO{
+		Search:               ptr.PtrOrNil(q.Get("search")),
 		Name:                 ptr.PtrOrNil(q.Get("name")),
 		DisplayName:          ptr.PtrOrNil(q.Get("display_name")),
 		Description:          ptr.PtrOrNil(q.Get("description")),
@@ -104,6 +105,7 @@ func (h *TenantHandler) Get(w http.ResponseWriter, r *http.Request) {
 
 	// Build service filter
 	tenantFilter := TenantServiceGetFilter{
+		Search:      reqParams.Search,
 		Name:        reqParams.Name,
 		DisplayName: reqParams.DisplayName,
 		Description: reqParams.Description,

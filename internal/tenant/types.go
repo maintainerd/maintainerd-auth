@@ -183,6 +183,9 @@ type TenantDeleteRequestDTO struct {
 
 // API listing / filter DTO
 type TenantFilterDTO struct {
+	// Search matches a tenant whose name, display name or description contains
+	// the term (one box, ORed), as the other listings do (UIX-262).
+	Search      *string  `json:"search"`
 	Name        *string  `json:"name"`
 	DisplayName *string  `json:"display_name"`
 	Description *string  `json:"description"`

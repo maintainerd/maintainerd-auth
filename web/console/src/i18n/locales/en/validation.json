@@ -1,5 +1,6 @@
 {
   "number": {
+    "required": "Enter a number",
     "atLeast": "Must be at least {min}",
     "atMost": "Must be at most {max}",
     "cannotExceed": "Cannot exceed {max}",
@@ -9,6 +10,7 @@
   "webhook": {
     "urlRequired": "URL is required",
     "urlInvalid": "Must be a valid URL (e.g. https://example.com/webhook)",
+    "urlHttps": "Webhook URL must use https",
     "urlMax": "URL must not exceed {max} characters",
     "descriptionMax": "Description must not exceed {max} characters",
     "maxRetriesType": "Max retries must be a number",
@@ -26,6 +28,7 @@
   },
   "maintenanceConfig": {
     "messageRequired": "Message is required",
+    "messageMax": "Message must not exceed {max} characters",
     "scheduledEndAfterStart": "Scheduled end must be after scheduled start"
   },
   "branding": {
@@ -84,7 +87,14 @@
     "minStrengthScoreRange": "Must be {min}–{max}"
   },
   "registrationConfig": {
-    "accountDeletionGraceDaysMin": "Must be {min} or more"
+    "accountDeletionGraceDaysMin": "Must be {min} or more",
+    "autoConfirmWithVerification": "Auto-confirm cannot be on while email verification is required"
+  },
+  "securityRules": {
+    "recoveryCodesRange": "Enter 0, or a number from 8 to 16",
+    "maxLockoutBelowDuration": "Must be at least the lockout duration ({min})",
+    "stepUpAboveBlock": "Must not be above the block threshold ({max})",
+    "sameSiteNoneNeedsSecure": "SameSite None requires secure cookies"
   },
   "auditConfig": {
     "logLevelInvalid": "Invalid log level"
@@ -195,6 +205,7 @@
     "tenantNameMin": "Tenant name must be at least {min} characters",
     "tenantNameMax": "Tenant name must not exceed {max} characters",
     "tenantNamePattern": "Tenant name can only contain lowercase letters, numbers, and hyphens",
+    "tenantNameEdges": "Tenant name must start and end with a letter or number",
     "displayNameRequired": "Display name is required",
     "displayNameMin": "Display name must be at least {min} characters",
     "displayNameMax": "Display name must not exceed {max} characters",

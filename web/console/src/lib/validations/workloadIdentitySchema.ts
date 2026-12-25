@@ -12,6 +12,7 @@
 
 import * as yup from "yup"
 import i18n, { lazyT } from "@/i18n"
+import { maxChars } from './stringLength'
 
 /** Backend column limits (see migration 028). */
 export const WORKLOAD_LIMITS = {
@@ -180,14 +181,14 @@ export const workloadIdentitySchema = yup.object({
   name: yup
     .string()
     .required(lazyT("validation.workloadIdentity.nameRequired"))
-    .max(WORKLOAD_LIMITS.name, lazyT("validation.workloadIdentity.nameMax", { max: WORKLOAD_LIMITS.name })),
+    .test(maxChars(WORKLOAD_LIMITS.name, lazyT("validation.workloadIdentity.nameMax", { max: WORKLOAD_LIMITS.name }))),
   description: yup
     .string()
     .default("")
-    .max(
+    .test(maxChars(
       WORKLOAD_LIMITS.description,
       lazyT("validation.workloadIdentity.descriptionMax", { max: WORKLOAD_LIMITS.description }),
-    ),
+    )),
   issuer_url: yup
     .string()
     .required(lazyT("validation.workloadIdentity.issuerUrlRequired"))
@@ -197,17 +198,17 @@ export const workloadIdentitySchema = yup.object({
   audience: yup
     .string()
     .required(lazyT("validation.workloadIdentity.audienceRequired"))
-    .max(
+    .test(maxChars(
       WORKLOAD_LIMITS.audience,
       lazyT("validation.workloadIdentity.audienceMax", { max: WORKLOAD_LIMITS.audience }),
-    ),
+    )),
   subject_claim: yup
     .string()
     .default("sub")
-    .max(
+    .test(maxChars(
       WORKLOAD_LIMITS.subjectClaim,
       lazyT("validation.workloadIdentity.subjectClaimMax", { max: WORKLOAD_LIMITS.subjectClaim }),
-    ),
+    )),
   subject_pattern: yup
     .string()
     .required(lazyT("validation.workloadIdentity.subjectPatternRequired"))

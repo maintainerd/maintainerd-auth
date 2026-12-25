@@ -5,6 +5,7 @@ import (
 	"time"
 
 	validation "github.com/go-ozzo/ozzo-validation/v4"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 )
 
 // rfc3339Rule requires an RFC 3339 timestamp. A bound the caller sends is applied
@@ -67,6 +68,11 @@ func (f AuthEventFilterDTO) Validate() error {
 		validation.Field(&f.EventType,
 			validation.NilOrNotEmpty,
 			validation.RuneLength(1, 60).Error("EventType cannot exceed 60 characters"),
+		),
+		validation.Field(&f.Search,
+			validation.When(f.Search != nil,
+				validation.RuneLength(0, database.MaxSearchLength).Error("Search must be at most 100 characters"),
+			),
 		),
 		validation.Field(&f.DateFrom, rfc3339Rule, dateRangeRule(f.DateFrom, f.DateTo)),
 		validation.Field(&f.DateTo, rfc3339Rule),

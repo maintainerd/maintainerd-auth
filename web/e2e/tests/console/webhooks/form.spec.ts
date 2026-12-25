@@ -1,5 +1,5 @@
 import { expectAccessible } from '../../../lib/qa/a11y'
-import { expect, knownBug, signInToConsole, toast } from '../../../lib/qa/fixtures'
+import { expect, signInToConsole, toast } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { expectExactlyOneWrite, expectNoWrite, rapidClick } from '../../../lib/qa/writes'
 import { API, findByUrl, getWebhook, HEADER_KBD, SERVER_ERROR, SERVER_ERROR_TEXT, secretPanel, test, uniqueUrl, WebhookForm } from './webhooks'
@@ -129,7 +129,6 @@ test.describe('create webhook', () => {
   })
 
   test('C-WHK-06 C a plain http:// URL is refused by the form before any request (the server only accepts https)', async ({ page }) => {
-    knownBug('UIX-287', 'the webhook form accepts http:// and private addresses; the server refuses them, so the person learns only after a round trip')
     const form = new WebhookForm(page)
     await form.openCreate()
     await form.url.fill('http://hooks.qa.example/plain')
@@ -137,18 +136,17 @@ test.describe('create webhook', () => {
     await expect(form.error(form.url)).toContainText(/https/i)
   })
 
-  test('C-WHK-07 C the server refuses http:// and internal addresses: its reason is shown on the URL field, nothing is created', async ({ page, operator }) => {
+  test('C-WHK-07 C http:// is refused by the form on the URL field with no request; the server refuses internal addresses with its reason on the field, nothing is created', async ({ page, operator }) => {
     const form = new WebhookForm(page)
     await form.openCreate()
-    for (const [bad, reason] of [
-      ['http://hooks.qa.example/plain', /https/i],
-      ['https://169.254.169.254/latest/meta-data', /not allowed|private/i],
-      ['https://10.0.0.5/hook', /not allowed|private/i],
-    ] as const) {
+    await form.url.fill('http://hooks.qa.example/plain')
+    await expectNoWrite(page, CREATE, () => form.url.press('Enter'), () => expect(form.error(form.url)).toContainText(/https/i))
+    expect(await findByUrl(operator, 'http://hooks.qa.example/plain')).toHaveLength(0)
+    for (const bad of ['https://169.254.169.254/latest/meta-data', 'https://10.0.0.5/hook']) {
       await form.url.fill(bad)
       const res = await expectExactlyOneWrite(page, CREATE, () => form.url.press('Enter'), () => expect(form.error(form.url)).toBeVisible())
       expect(res.status(), bad).toBe(400)
-      await expect(form.error(form.url), bad).toContainText(reason)
+      await expect(form.error(form.url), bad).toContainText(/not allowed|private/i)
       expect(await findByUrl(operator, bad)).toHaveLength(0)
       await expect(form.create).toBeEnabled()
     }
@@ -255,7 +253,6 @@ test.describe('create webhook', () => {
   })
 
   test('C-WHK-12 D 400 emoji are 400 characters: the form accepts them (it counts UTF-16 units, so it refuses past 250)', async ({ page }) => {
-    knownBug('UIX-320', 'the console form counts length in UTF-16 units: 400 emoji are refused past 250')
     const form = new WebhookForm(page)
     await form.openCreate()
     await form.url.fill(uniqueUrl('emoji'))

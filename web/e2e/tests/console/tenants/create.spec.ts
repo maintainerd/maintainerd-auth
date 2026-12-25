@@ -1,5 +1,5 @@
 import { expectAccessible } from '../../../lib/qa/a11y'
-import { expect, knownBug, signInToConsole, test, toast, uniqueName } from '../../../lib/qa/fixtures'
+import { expect, signInToConsole, test, toast, uniqueName } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { expectExactlyOneWrite, expectNoWrite, rapidClick } from '../../../lib/qa/writes'
 import { CREATE, findTenants, nameOf, SERVER_ERROR, SERVER_ERROR_TEXT, TenantForm } from './tenants'
@@ -28,17 +28,17 @@ test.describe('create tenant', () => {
     await expect(page.getByRole('row').filter({ hasText: name })).toHaveCount(1)
   })
 
-  test('C-TEN-02 the Status chosen on the create form is the status the tenant gets', async ({ page, operator }) => {
-    knownBug('UIX-263', 'the create form offers a Status the server ignores: every tenant is created pending')
+  test('C-TEN-02 the create form offers no Status, says the tenant starts pending, and the tenant is created pending', async ({ page, operator }) => {
     const form = new TenantForm(page)
     await form.openCreate()
     const name = uniqueName('qa-stat')
     await form.fill({ name, displayName: `QA ${name}`, description: 'Status chosen on create' })
-    await form.chooseStatus('Inactive')
+    await expect(page.getByRole('combobox', { name: /Status/ })).toHaveCount(0)
+    await expect(page.getByText(/starts as pending/)).toBeVisible()
     await form.create.click()
     await expect(toast(page, 'Tenant created successfully')).toBeVisible()
     const [created] = await findTenants(operator, name)
-    expect(created.status).toBe('inactive')
+    expect(created.status).toBe('pending')
   })
 
   test('C-TEN-03 required fields empty: one error per field, summary, aria-invalid, no request', async ({ page }) => {
@@ -109,7 +109,7 @@ test.describe('create tenant', () => {
       ['d'.repeat(8), null],
       ['d'.repeat(200), null],
       ['d'.repeat(201), 'Description must not exceed 200 characters'],
-      ['       ', 'Description must be at least 8 characters'],
+      ['       ', 'Description is required'],
     ]
     for (const [value, message] of description) {
       await form.description.fill(value)
@@ -286,7 +286,7 @@ test.describe('create tenant', () => {
     expect(await findTenants(operator, name)).toHaveLength(1)
   })
 
-  test('C-TEN-17 keyboard only: Tab through name, display name, description and status; Enter creates the tenant', async ({ page, operator }) => {
+  test('C-TEN-17 keyboard only: Tab through name, display name and description; Enter creates the tenant', async ({ page, operator }) => {
     const form = new TenantForm(page)
     await form.openCreate()
     const name = uniqueName('qa-kbd')
@@ -298,15 +298,6 @@ test.describe('create tenant', () => {
     await page.keyboard.press('Tab')
     await expect(form.description).toBeFocused()
     await page.keyboard.type('Created with the keyboard only')
-    await page.keyboard.press('Tab')
-    await expect(form.status).toBeFocused()
-    await page.keyboard.press('Enter') // opens the select
-    await expect(page.getByRole('option', { name: 'Active', exact: true })).toBeFocused()
-    await page.keyboard.press('ArrowDown')
-    await expect(page.getByRole('option', { name: 'Inactive', exact: true })).toBeFocused()
-    await page.keyboard.press('Enter')
-    await expect(page.getByRole('listbox')).toBeHidden()
-    await expect(form.status).toBeFocused()
     await form.create.focus()
     await page.keyboard.press('Enter')
     await expect(toast(page, 'Tenant created successfully')).toBeVisible()
@@ -333,7 +324,6 @@ test.describe('create tenant', () => {
   })
 
   test('C-TEN-90 a display name or a description of nothing but spaces is refused on the field; no request', async ({ page }) => {
-    knownBug('UIX-261', 'the tenant form and the server accept a display name and a description made only of spaces (the TEN-028 class)')
     const form = new TenantForm(page)
     await form.openCreate()
     await form.fill({ name: nameOf(12), displayName: '     ', description: '        ' })

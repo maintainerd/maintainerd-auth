@@ -1,12 +1,13 @@
-import { useMemo } from "react"
+import { useMemo, useRef } from "react"
 import { useTranslation } from "react-i18next"
 import { Radio } from "lucide-react"
-import { Card, CardContent, Skeleton, Switch, cn } from "@maintainerd/maintainerd-ui"
+import { Card, CardContent, Skeleton, Switch } from "@maintainerd/maintainerd-ui"
 import { InformationCard } from "@/components/card/InformationCard"
 import { EmptyState } from "@/components/details"
 import { useEventTypes } from "@/hooks/useEventTypes"
 import { useWebhookSubscriptions, useAddWebhookSubscription, useRemoveWebhookSubscription } from "@/hooks/useWebhooks"
 import { useToast } from "@/hooks/useToast"
+import { useCan } from "@/hooks/useAccess"
 import type { EventType } from "@/services/api/event-types/types"
 
 interface WebhookEventsProps {
@@ -25,6 +26,8 @@ function groupByCategory(types: EventType[]): [string, EventType[]][] {
 }
 
 export function WebhookEvents({ webhookId }: WebhookEventsProps) {
+  // A subscription is a write; a read-only role sees the state but cannot change it (UIX-290).
+  const mayUpdate = useCan("webhook-endpoint:update")
   const { t } = useTranslation()
   const { data: eventTypes, isLoading, isError } = useEventTypes()
   const { data: subscriptions } = useWebhookSubscriptions(webhookId)
@@ -40,7 +43,14 @@ export function WebhookEvents({ webhookId }: WebhookEventsProps) {
 
   const isSubscribed = (uuid: string) => subscribedUuids.has(uuid)
 
+  // Event types with a request in flight. A ref, not state: a fast double click lands
+  // before React re-renders, so the guard must flip synchronously (UIX-291).
+  const inFlight = useRef(new Set<string>())
+
   const handleToggle = (eventType: EventType, enabled: boolean) => {
+    if (inFlight.current.has(eventType.uuid)) return
+    inFlight.current.add(eventType.uuid)
+    const release = () => inFlight.current.delete(eventType.uuid)
     const data = { event_type_id: eventType.uuid }
     if (enabled) {
       addSubscription.mutate(
@@ -48,6 +58,7 @@ export function WebhookEvents({ webhookId }: WebhookEventsProps) {
         {
           onSuccess: () => showSuccess(t("webhooks.events.toast.subscribed", { key: eventType.key })),
           onError: (error) => showError(error, t("webhooks.events.toast.subscribeFailed")),
+          onSettled: release,
         },
       )
     } else {
@@ -56,6 +67,7 @@ export function WebhookEvents({ webhookId }: WebhookEventsProps) {
         {
           onSuccess: () => showSuccess(t("webhooks.events.toast.unsubscribed", { key: eventType.key })),
           onError: (error) => showError(error, t("webhooks.events.toast.unsubscribeFailed")),
+          onSettled: release,
         },
       )
     }
@@ -110,7 +122,7 @@ export function WebhookEvents({ webhookId }: WebhookEventsProps) {
                       key={type.uuid}
                       className="flex items-center justify-between gap-4 py-3 first:pt-0 last:pb-0"
                     >
-                      <div className={cn("min-w-0 space-y-1", !enabled && "opacity-50")}>
+                      <div className="min-w-0 space-y-1">
                         <div className="flex items-center gap-2">
                           <code className="rounded bg-muted px-2 py-0.5 font-mono text-sm font-medium">
                             {type.key}
@@ -126,6 +138,7 @@ export function WebhookEvents({ webhookId }: WebhookEventsProps) {
                       <Switch
                         checked={enabled}
                         onCheckedChange={(checked) => handleToggle(type, checked)}
+                        disabled={!mayUpdate}
                         aria-label={t(enabled ? "webhooks.events.unsubscribeAria" : "webhooks.events.subscribeAria", { key: type.key })}
                       />
                     </div>

@@ -7,6 +7,12 @@ import * as yup from 'yup'
 import { lazyT } from '@/i18n'
 import type { PasswordConfigPublic } from '@/services/api/tenants/types'
 
+// RFC 5321 / internal/platform/valid IsValidEmail: the server refuses an address
+// over 254 characters, so the forms stop at the same number (UIX-248).
+export const EMAIL_MAX_LENGTH = 254
+// internal/authn validation_login: a sign-in password is 1-128 characters (UIX-247).
+export const LOGIN_PASSWORD_MAX_LENGTH = 128
+
 const CONSENT_REQUIRED_MESSAGE = lazyT('validation.consent.required')
 
 // Required Terms-of-Service / Privacy acceptance. Used on account-creation forms
@@ -66,7 +72,14 @@ export function buildLoginSchema() {
     // Existing passwords remain valid after an administrator strengthens the
     // tenant policy. Complexity rules apply only when a password is created or
     // changed; login should validate presence and let the server authenticate.
-    password: yup.string().required(lazyT('validation.password.required')),
+    password: yup
+      .string()
+      .required(lazyT('validation.password.required'))
+      .test(
+        'maximum-character-length',
+        lazyT('validation.password.maxLength', { max: LOGIN_PASSWORD_MAX_LENGTH }),
+        (value) => !value || Array.from(value).length <= LOGIN_PASSWORD_MAX_LENGTH,
+      ),
   })
 }
 
@@ -117,7 +130,7 @@ export function buildRegisterSchema(cfg?: PasswordConfigPublic, required?: Regis
       .string()
       .required(lazyT('validation.email.required'))
       .email(lazyT('validation.email.invalid'))
-      .max(255, lazyT('validation.email.maxLength', { max: 255 })),
+      .max(EMAIL_MAX_LENGTH, lazyT('validation.email.maxLength', { max: EMAIL_MAX_LENGTH })),
     password: buildPasswordValidation(cfg),
     confirmPassword: yup
       .string()
@@ -133,7 +146,7 @@ export const registerSchema = yup.object({
     .string()
     .required(lazyT('validation.email.required'))
     .email(lazyT('validation.email.invalid'))
-    .max(255, lazyT('validation.email.maxLength', { max: 255 })),
+    .max(EMAIL_MAX_LENGTH, lazyT('validation.email.maxLength', { max: EMAIL_MAX_LENGTH })),
   password: yup
     .string()
     .required(lazyT('validation.password.required'))
@@ -163,7 +176,7 @@ export const forgotPasswordSchema = yup.object({
     .string()
     .required(lazyT('validation.email.required'))
     .email(lazyT('validation.email.invalid'))
-    .max(255, lazyT('validation.email.maxLength', { max: 255 }))
+    .max(EMAIL_MAX_LENGTH, lazyT('validation.email.maxLength', { max: EMAIL_MAX_LENGTH }))
 })
 
 export type ForgotPasswordFormData = yup.InferType<typeof forgotPasswordSchema>

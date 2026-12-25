@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | Low |
 | Confidence | Confirmed (reproduced by Playwright, case C-WHK-12) |
@@ -29,3 +29,6 @@ One shared yup helper that counts code points (`[...value].length`), used for ev
 
 ## Tests to add
 - Vitest: the helper at the limit with ASCII, accented letters and emoji (n, n+1). Remove the `knownBug('UIX-320', …)` line from C-WHK-12 in `web/e2e/tests/console/webhooks/form.spec.ts`.
+
+## Fix
+One shared helper, `lib/validations/stringLength.ts` (`minChars`, `maxChars`, `charCount`), counts code points; every string length rule in the validation schemas uses it with the same messages. Vitest: `stringLength.test.ts` (ASCII, accented letters, emoji and CJK at n and n+1). The marker is removed from C-WHK-12.

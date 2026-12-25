@@ -1,6 +1,8 @@
+import { useCallback, useEffect, useRef, useState } from "react"
 import { Building2, Gauge, FileText, Wrench } from "lucide-react"
 import { useSearchParams } from "react-router-dom"
 import { useTranslation } from "react-i18next"
+import { ConfirmationDialog } from "@/components/dialog"
 import { DetailsContainer } from "@/components/container"
 import { PageHeader } from "@/components/layout"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@maintainerd/maintainerd-ui"
@@ -11,6 +13,7 @@ import {
 } from "./components/SettingsPanels"
 import { useCan } from "@/hooks/useAccess"
 import { useTenant } from "@/hooks/useTenant"
+import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard"
 import { TenantUrls } from "@/pages/tenants/details/components/TenantUrls"
 import { MembersSettings } from "@/pages/tenants/details/members/MembersSettings"
 
@@ -61,6 +64,29 @@ export function TenantSettingsPage() {
   const requestedTab = searchParams.get("tab")
   const tab: SettingsTab = isSettingsTab(requestedTab) && tabs.some((settingsTab) => settingsTab.value === requestedTab) ? requestedTab : defaultTab
 
+  // The open panel reports an unsaved edit; a tab switch asks before dropping it
+  // and a reload gets the browser's own prompt (UIX-254).
+  const [dirty, setDirty] = useState(false)
+  const handleDirtyChange = useCallback((isDirty: boolean) => setDirty(isDirty), [])
+  const { guard, isPromptOpen, confirmLeave, cancelLeave } = useUnsavedChangesGuard(dirty)
+
+  // The tab trigger can report one click more than once (focus, then click), so a
+  // value that is already open is not pushed again: one step forward is one Back
+  // (UIX-256).
+  // The tab last asked for is kept in a ref: both reports can arrive before the
+  // router has re-rendered with the new tab.
+  const requestedRef = useRef<string>(tab)
+  useEffect(() => {
+    requestedRef.current = tab
+  }, [tab])
+  const selectTab = (value: string) => {
+    if (value === requestedRef.current) return
+    guard(() => {
+      requestedRef.current = value
+      setSearchParams(value === defaultTab ? {} : { tab: value })
+    })
+  }
+
   return (
     <DetailsContainer>
       <div className="flex flex-col gap-6">
@@ -71,7 +97,7 @@ export function TenantSettingsPage() {
 
         <Tabs
           value={tab}
-          onValueChange={(value) => setSearchParams(value === defaultTab ? {} : { tab: value })}
+          onValueChange={selectTab}
           className="space-y-6"
         >
           <TabsList className="h-auto flex-wrap justify-start">
@@ -89,15 +115,26 @@ export function TenantSettingsPage() {
             <MembersSettings />
           </TabsContent>
           <TabsContent value="rate-limit">
-            <RateLimitSettingsPanel />
+            <RateLimitSettingsPanel onDirtyChange={handleDirtyChange} />
           </TabsContent>
           <TabsContent value="audit">
-            <AuditSettingsPanel />
+            <AuditSettingsPanel onDirtyChange={handleDirtyChange} />
           </TabsContent>
           <TabsContent value="maintenance">
-            <MaintenanceSettingsPanel />
+            <MaintenanceSettingsPanel onDirtyChange={handleDirtyChange} />
           </TabsContent>
         </Tabs>
+
+        <ConfirmationDialog
+          open={isPromptOpen}
+          onOpenChange={(open) => { if (!open) cancelLeave() }}
+          onConfirm={confirmLeave}
+          title={t("tenantSettings.discardDialog.title")}
+          description={t("tenantSettings.discardDialog.description")}
+          confirmText={t("tenantSettings.discardDialog.confirm")}
+          cancelText={t("tenantSettings.discardDialog.cancel")}
+          variant="destructive"
+        />
       </div>
     </DetailsContainer>
   )

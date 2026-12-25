@@ -111,3 +111,37 @@ func TestManagementAuditLogRepository_FindPaginated_CapsTheCount(t *testing.T) {
 		assert.True(t, estimate)
 	})
 }
+
+// UIX-275: one `search` term is an OR group over action and resource type, bound
+// as an escaped parameter, so it ANDs with the tenant scope and the filters.
+func TestManagementAuditLogRepository_FindPaginated_Search(t *testing.T) {
+	db, mock := newAuditLogMockGormDB(t)
+	term := "100%_role"
+	like := "%100\\%\\_role%"
+	mock.ExpectQuery(`SELECT count\(\*\) FROM \(SELECT 1 FROM "management_audit_log" WHERE \(\(LOWER\(management_audit_log.action\) LIKE \$1 ESCAPE '\\' OR LOWER\(management_audit_log.resource_type\) LIKE \$2 ESCAPE '\\'\)\) AND management_audit_log.tenant_id = \$3`).
+		WithArgs(like, like, int64(7), sqlmock.AnyArg()).
+		WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(0))
+	mock.ExpectQuery(`SELECT`).WillReturnRows(sqlmock.NewRows([]string{"management_audit_log_id"}))
+
+	_, _, _, err := NewManagementAuditLogRepository(db).FindPaginated(context.Background(), 7, ManagementAuditLogFilter{Search: &term, Page: 1, Limit: 20})
+	require.NoError(t, err)
+}
+
+// UIX-274: the distinct resource types of one tenant's log, sorted.
+func TestManagementAuditLogRepository_ListResourceTypes(t *testing.T) {
+	t.Run("returns the tenant's types", func(t *testing.T) {
+		db, mock := newAuditLogMockGormDB(t)
+		mock.ExpectQuery(`SELECT DISTINCT .*resource_type.* FROM "management_audit_log" WHERE .*management_audit_log.tenant_id = \$1 .*ORDER BY management_audit_log.resource_type ASC`).
+			WithArgs(int64(7)).
+			WillReturnRows(sqlmock.NewRows([]string{"resource_type"}).AddRow("profile").AddRow("route"))
+		got, err := NewManagementAuditLogRepository(db).ListResourceTypes(context.Background(), 7)
+		require.NoError(t, err)
+		assert.Equal(t, []string{"profile", "route"}, got)
+	})
+	t.Run("surfaces a database error", func(t *testing.T) {
+		db, mock := newAuditLogMockGormDB(t)
+		mock.ExpectQuery(`SELECT DISTINCT`).WillReturnError(assert.AnError)
+		_, err := NewManagementAuditLogRepository(db).ListResourceTypes(context.Background(), 7)
+		require.Error(t, err)
+	})
+}

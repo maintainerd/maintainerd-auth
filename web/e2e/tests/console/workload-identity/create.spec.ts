@@ -1,4 +1,4 @@
-import { expect, knownBug, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
+import { expect, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { expectExactlyOneWrite, expectNoWrite, rapidClick } from '../../../lib/qa/writes'
 import { federationBody, FederationForm, federationName, findFederations, ISSUER, seedFederation, seedWorkload, SERVER_ERROR, SERVER_ERROR_TEXT, WLI_API } from './workload'
@@ -115,11 +115,11 @@ test.describe('create a federation', () => {
       await expectNoWrite(page, create, () => form.create.click(), () => expect(form.error(form.issuer)).toContainText(message))
       await expect(form.issuer).toHaveAttribute('aria-invalid', 'true')
     }
-    // Values that are not URLs at all are stopped by the browser's own check first.
+    // Values that are not URLs at all show the form's own message on the field, not the browser's tooltip.
     for (const value of ['accounts.google.com', 'not a url', 'https://']) {
       await form.issuer.fill(value)
-      await expectNoWrite(page, create, () => form.create.click(), () => expect(form.issuer).toBeFocused())
-      expect(await form.issuer.evaluate((el: HTMLInputElement) => el.checkValidity()), value).toBe(false)
+      await expectNoWrite(page, create, () => form.create.click(), () => expect(form.error(form.issuer), value).toBeVisible())
+      await expect(form.issuer, value).toHaveAttribute('aria-invalid', 'true')
     }
     // The server refuses the same values.
     for (const value of ['accounts.google.com', 'http://accounts.google.com', 'https://', 'not a url']) {
@@ -128,7 +128,6 @@ test.describe('create a federation', () => {
   })
 
   test('C-WLI-17 a value that is not a URL shows the form\'s own message on Issuer URL, not the browser\'s tooltip', async ({ page, operator }) => {
-    knownBug('UIX-280', 'URL inputs are type=url inside a form without noValidate: the browser\'s tooltip replaces the form\'s translated message and aria-invalid')
     const w = await seedWorkload(operator)
     const form = new FederationForm(page)
     await form.openCreate()

@@ -1,4 +1,5 @@
 import { useNavigate } from "react-router-dom"
+import { useCan } from "@/hooks/useAccess"
 import { useTranslation } from "react-i18next"
 import { ShieldCheck, Smartphone, Clock, KeyRound, Hash, Settings, Check, X } from "lucide-react"
 import { Button, Card, CardContent, Badge, Separator } from "@maintainerd/maintainerd-ui"
@@ -34,6 +35,7 @@ function SectionLabel({ children }: { children: ReactNode }) {
 export default function MfaViewPage({ standalone = true }: { standalone?: boolean }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const canConfigure = useCan("security-setting:update")
 
   const { data, isLoading, isError } = useMfaConfig()
   const modeLabel = (mode: string) => (isMode(mode) ? t(`security.mfa.modes.${mode}`) : mode)
@@ -86,7 +88,8 @@ export default function MfaViewPage({ standalone = true }: { standalone?: boolea
                   </div>
                 </div>
               </div>
-              <Button
+              {canConfigure && (
+                <Button
                 variant="outline"
                 size="sm"
                 className="h-9 gap-2"
@@ -95,6 +98,7 @@ export default function MfaViewPage({ standalone = true }: { standalone?: boolea
                 <Settings className="size-4" />
                 {t("security.common.configure")}
               </Button>
+              )}
             </div>
 
             <Separator className="my-5" />

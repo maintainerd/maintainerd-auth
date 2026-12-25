@@ -5,6 +5,7 @@
 
 import * as yup from 'yup'
 import { lazyT } from '@/i18n'
+import { minChars, maxChars } from './stringLength'
 
 // Lengths mirror the server rules in APICreateRequestDTO/APIUpdateRequestDTO
 // (internal/iam/validation_api.go). They were 2-100 with a required 10-500
@@ -41,8 +42,8 @@ export const apiSchema = yup.object({
   name: yup
     .string()
     .required(lazyT('validation.api.nameRequired'))
-    .min(API_LIMITS.nameMin, lazyT('validation.api.nameMin', { min: API_LIMITS.nameMin }))
-    .max(API_LIMITS.nameMax, lazyT('validation.api.nameMax', { max: API_LIMITS.nameMax }))
+    .test(minChars(API_LIMITS.nameMin, lazyT('validation.api.nameMin', { min: API_LIMITS.nameMin })))
+    .test(maxChars(API_LIMITS.nameMax, lazyT('validation.api.nameMax', { max: API_LIMITS.nameMax })))
     // Client-only rule with no server counterpart: the field is a FormSlugField
     // that sanitizes keystrokes and pastes down to this alphabet, so the pattern
     // can only ever fire on a value the input itself would not have produced.
@@ -53,14 +54,14 @@ export const apiSchema = yup.object({
   displayName: yup
     .string()
     .required(lazyT('validation.api.displayNameRequired'))
-    .min(API_LIMITS.displayNameMin, lazyT('validation.api.displayNameMin', { min: API_LIMITS.displayNameMin }))
-    .max(API_LIMITS.displayNameMax, lazyT('validation.api.displayNameMax', { max: API_LIMITS.displayNameMax })),
+    .test(minChars(API_LIMITS.displayNameMin, lazyT('validation.api.displayNameMin', { min: API_LIMITS.displayNameMin })))
+    .test(maxChars(API_LIMITS.displayNameMax, lazyT('validation.api.displayNameMax', { max: API_LIMITS.displayNameMax }))),
   // Optional server-side (`validation.Length(0, 200)` with no Required rule), so
   // requiring it here blocked a submission the API would have accepted.
   description: yup
     .string()
     .defined()
-    .max(API_LIMITS.descriptionMax, lazyT('validation.api.descriptionMax', { max: API_LIMITS.descriptionMax }))
+    .test(maxChars(API_LIMITS.descriptionMax, lazyT('validation.api.descriptionMax', { max: API_LIMITS.descriptionMax })))
     .default(''),
   status: yup
     .string()
@@ -78,7 +79,7 @@ export const apiSchema = yup.object({
     .string()
     .defined()
     .default('')
-    .max(255, lazyT('validation.api.identifierMax', { max: 255 }))
+    .test(maxChars(255, lazyT('validation.api.identifierMax', { max: 255 })))
     .test('api-identifier', lazyT('validation.api.identifierInvalid'), (v) => isApiIdentifier(v ?? '')),
 })
 

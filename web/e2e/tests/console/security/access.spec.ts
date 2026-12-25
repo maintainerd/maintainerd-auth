@@ -1,5 +1,5 @@
 import { expectAccessible } from '../../../lib/qa/a11y'
-import { expect, knownBug, pageFetch, signInToConsole } from '../../../lib/qa/fixtures'
+import { expect, pageFetch, signInToConsole } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { HEADER_KBD, IP_API, ruleRow, SETTINGS, settingById, test, uniqueIp, withSetting, type IpRule } from './security'
 
@@ -94,7 +94,6 @@ test.describe('security tabs', () => {
 
 test.describe('security: permission denied for a lesser role', () => {
   test('C-SEC-310 H a security-setting:read-only admin sees every settings tab but no Configure button; the configure routes are refused', async ({ page, operator, readyUser }) => {
-    knownBug('UIX-290', 'menus and headers offer actions the signed-in role cannot perform (templates, webhooks, security, messaging)')
     const reader = await operator.role(['security-setting:read', 'user:read'], 'qa-sec-reader')
     const lesser = await readyUser({ roleIds: [reader.id], totp: true })
     await signInToConsole(page, lesser)
@@ -131,14 +130,13 @@ test.describe('security: permission denied for a lesser role', () => {
   })
 
   test('C-SEC-313 H an ip-restriction-rule:read-only admin sees the rules but no Add IP Rule or row actions; the browser is answered 403 to create, update, status and delete', async ({ page, operator, readyUser, rules }) => {
-    knownBug('UIX-290', 'menus and headers offer actions the signed-in role cannot perform (templates, webhooks, security, messaging)')
     const reader = await operator.role(['ip-restriction-rule:read', 'user:read'], 'qa-ip-reader')
     const lesser = await readyUser({ roleIds: [reader.id], totp: true })
     const rule = await rules.seed()
     await signInToConsole(page, lesser)
     const row = await ruleRow(page, rule.ip_address)
     await expect(page.getByRole('button', { name: 'Add IP Rule' })).toHaveCount(0)
-    await row.getByRole('button', { name: 'Open menu' }).click().catch(() => undefined)
+    await expect(row.getByRole('button', { name: 'Open menu' })).toHaveCount(0)
     for (const item of ['Edit Rule', 'Activate Rule', 'Deactivate Rule', 'Delete Rule']) await expect(page.getByRole('menuitem', { name: item }), item).toHaveCount(0)
     await page.keyboard.press('Escape')
     const body = { ip_address: uniqueIp(), type: 'deny', description: 'hijack', status: 'active' }

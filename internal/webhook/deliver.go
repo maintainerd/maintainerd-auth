@@ -3,6 +3,7 @@ package webhook
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"math/rand/v2" // nosemgrep
@@ -331,6 +332,15 @@ func NewRetryDeliveryFn(
 // NewReplayFn builds the function backing the webhook replay API. It loads the
 // original event from the outbox, records a fresh (is_replay) delivery history
 // row, and runs the shared attemptOnce delivery path.
+// errEventNotFound means the event is not in this tenant's outbox. A replay never
+// reveals whether the event exists for another tenant.
+var errEventNotFound = errors.New("event not found")
+
+type eventNotFoundError struct{ id uuid.UUID }
+
+func (e eventNotFoundError) Error() string        { return fmt.Sprintf("event %s not found", e.id) }
+func (e eventNotFoundError) Is(target error) bool { return target == errEventNotFound }
+
 func NewReplayFn(
 	outboxRepo event.OutboxRepository,
 	historyRepo DeliveryHistoryRepository,
@@ -343,13 +353,13 @@ func NewReplayFn(
 			return err
 		}
 		if outbox == nil {
-			return fmt.Errorf("event %s not found", eventID)
+			return eventNotFoundError{eventID}
 		}
 		// Tenant isolation: only replay an event that belongs to the (tenant-scoped)
 		// endpoint's tenant. eventID comes from the request body, so without this an
 		// attacker could replay another tenant's outbox payload to their own endpoint.
 		if outbox.TenantID != ep.TenantID {
-			return fmt.Errorf("event %s not found", eventID)
+			return eventNotFoundError{eventID}
 		}
 		body, err := event.DeliveryBody(ctx, outbox, publicIDs)
 		if err != nil {

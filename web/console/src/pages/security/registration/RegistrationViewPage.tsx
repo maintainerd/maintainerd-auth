@@ -1,4 +1,5 @@
 import { useNavigate } from "react-router-dom"
+import { useCan } from "@/hooks/useAccess"
 import { useTranslation } from "react-i18next"
 import { UserPlus, Globe, Shield, Clock, Settings, Check, X, Hash } from "lucide-react"
 import { Button, Card, CardContent, Badge, Separator } from "@maintainerd/maintainerd-ui"
@@ -28,6 +29,7 @@ function SectionLabel({ children }: { children: ReactNode }) {
 export default function RegistrationViewPage({ standalone = true }: { standalone?: boolean }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const canConfigure = useCan("security-setting:update")
   const { data, isLoading, isError } = useRegistrationConfig()
   const configureUrl = `/security/registration/configure`
 
@@ -66,10 +68,12 @@ export default function RegistrationViewPage({ standalone = true }: { standalone
                   </div>
                 </div>
               </div>
-              <Button variant="outline" size="sm" className="h-9 gap-2" onClick={() => navigate(configureUrl)}>
+              {canConfigure && (
+                <Button variant="outline" size="sm" className="h-9 gap-2" onClick={() => navigate(configureUrl)}>
                 <Settings className="size-4" />
                 {t("security.common.configure")}
               </Button>
+              )}
             </div>
 
             <Separator className="my-5" />

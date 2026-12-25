@@ -56,6 +56,21 @@ describe("EventRouteForm (D6)", () => {
     expect(navigateMock).toHaveBeenCalledWith("/events?tab=routes")
   })
 
+  // UIX-271: a second admin routed the type first; the 409 belongs on the field.
+  it("shows a 409 on the Event type field, not only as a toast", async () => {
+    const user = u()
+    createMock.mockRejectedValueOnce(Object.assign(new Error("A record with these values already exists"), { status: 409 }))
+    renderWithProviders(<EventRouteForm />, { route: "/event-routes/create", path: "/event-routes/create" })
+
+    await user.click(await screen.findByRole("combobox"))
+    await user.click(await screen.findByRole("option", { name: "user_deleted" }))
+    await user.click(screen.getByRole("button", { name: "Create Route" }))
+
+    expect(await screen.findByText(/already has a route/i)).toBeInTheDocument()
+    expect(screen.getByRole("combobox")).toHaveAttribute("aria-invalid", "true")
+    expect(navigateMock).not.toHaveBeenCalled()
+  })
+
   it("asks for an event type before creating", async () => {
     const user = u()
     renderWithProviders(<EventRouteForm />, { route: "/event-routes/create", path: "/event-routes/create" })

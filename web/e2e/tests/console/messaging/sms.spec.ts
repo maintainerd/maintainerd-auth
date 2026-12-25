@@ -1,5 +1,5 @@
 import { expectAccessible } from '../../../lib/qa/a11y'
-import { expect, knownBug, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
+import { expect, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { expectExactlyOneWrite, expectNoWrite, rapidClick } from '../../../lib/qa/writes'
 import { ConfigForm, HEADER_KBD, NO_SMS_CONFIG, pageText, secretValue, SERVER_ERROR, SERVER_ERROR_TEXT, SMS_API, stubGet, withSmsConfig, type SmsConfig } from './messaging'
@@ -117,7 +117,6 @@ test.describe('SMS delivery form', () => {
   })
 
   test('C-MSG-36 B the form shows an error summary that counts the invalid fields', async ({ page }) => {
-    knownBug('UIX-286', 'the messaging configure forms show no error summary and show a server refusal only as a toast')
     const form = new ConfigForm(page, 'sms')
     await form.open()
     await form.number('Daily Send Limit').fill('-1')
@@ -224,7 +223,6 @@ test.describe('SMS delivery form', () => {
   })
 
   test('C-MSG-43 G a real 400 from the server: its reason is shown on the form', async ({ page, operator }) => {
-    knownBug('UIX-286', 'the messaging configure forms show no error summary and show a server refusal only as a toast')
     await withSmsConfig(operator, async () => {
       const form = new ConfigForm(page, 'sms')
       await form.open()
@@ -238,7 +236,7 @@ test.describe('SMS delivery form', () => {
       })
       const res = await expectExactlyOneWrite(page, SAVE, () => form.save.click(), () => expect(toast(page, /one of: twilio/i)).toBeVisible())
       expect(res.status()).toBe(400)
-      await expect(form.error('SMS Provider *')).toContainText(/one of/)
+      await expect(form.selectError('SMS Provider *')).toContainText(/one of/)
     })
   })
 

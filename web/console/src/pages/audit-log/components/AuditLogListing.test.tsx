@@ -6,9 +6,10 @@ import { AuditLogListing } from "./AuditLogListing"
 import type { ServerListResult } from "@/components/data-table"
 import type { AuditLogEntry } from "@/services/api/audit-log/types"
 
-const { navigateMock, useAuditLogListMock } = vi.hoisted(() => ({
+const { navigateMock, useAuditLogListMock, useResourceTypesMock } = vi.hoisted(() => ({
   navigateMock: vi.fn(),
   useAuditLogListMock: vi.fn(),
+  useResourceTypesMock: vi.fn(),
 }))
 
 vi.mock("react-router-dom", async () => {
@@ -18,6 +19,7 @@ vi.mock("react-router-dom", async () => {
 
 vi.mock("@/hooks/useAuditLog", () => ({
   useAuditLogList: (...args: unknown[]) => useAuditLogListMock(...args),
+  useAuditLogResourceTypes: () => useResourceTypesMock(),
 }))
 
 function makeAuditEntry(overrides: Partial<AuditLogEntry> = {}): AuditLogEntry {
@@ -57,6 +59,7 @@ describe("AuditLogListing", () => {
   beforeEach(() => {
     vi.clearAllMocks()
     setAuditLog({})
+    useResourceTypesMock.mockReturnValue({ data: ["role", "route", "profile"] })
   })
 
   it("renders audit entries with the shared listing pattern and opens details on row click", async () => {
@@ -86,11 +89,38 @@ describe("AuditLogListing", () => {
     await waitFor(() =>
       expect(useAuditLogListMock).toHaveBeenCalledWith(
         expect.objectContaining({
-          action: "role",
-          resource_type: "role",
+          search: "role",
           outcome: "failure",
         }),
       ),
     )
+  })
+
+  // UIX-275: the server ANDs per-field filters, so the term goes out once as `search`.
+  it("sends the typed term as one `search` parameter, not as resource_type and action", async () => {
+    renderWithProviders(<AuditLogListing />)
+    await user().type(screen.getByPlaceholderText(/search audit entries/i), "role")
+    await waitFor(() => expect(useAuditLogListMock).toHaveBeenLastCalledWith(expect.objectContaining({ search: "role" })))
+    const params = useAuditLogListMock.mock.calls.at(-1)?.[0] as Record<string, unknown>
+    expect(params).not.toHaveProperty("action")
+    expect(params).not.toHaveProperty("resource_type")
+  })
+
+  // UIX-274: the Resource filter offers what the server says the log holds.
+  it("offers the resource types the server provides in the Resource filter", async () => {
+    renderWithProviders(<AuditLogListing />)
+    await user().click(screen.getByRole("button", { name: /filters/i }))
+    for (const type of ["role", "route", "profile"]) {
+      expect(await screen.findByRole("checkbox", { name: type })).toBeInTheDocument()
+    }
+    expect(screen.queryByRole("checkbox", { name: "identity_provider" })).not.toBeInTheDocument()
+  })
+
+  it("offers no resource type while the server list has not loaded", async () => {
+    useResourceTypesMock.mockReturnValue({ data: undefined })
+    renderWithProviders(<AuditLogListing />)
+    await user().click(screen.getByRole("button", { name: /filters/i }))
+    expect(await screen.findByRole("checkbox", { name: "failure" })).toBeInTheDocument()
+    expect(screen.queryByRole("checkbox", { name: "role" })).not.toBeInTheDocument()
   })
 })

@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | Low |
 | Confidence | Confirmed (reproduced by Playwright, case C-DSH-07) |
@@ -29,3 +29,6 @@ Open the product documentation in a new tab (`noopener,noreferrer`), or remove t
 
 ## Tests to add
 - Console: `DashboardPage.test.tsx`. Remove the `knownBug('UIX-255', …)` line from C-DSH-07 in `web/e2e/tests/console/dashboard/dashboard.spec.ts`.
+
+## Fix
+The destination of the documentation is not settled anywhere in the repository, ADRs or similar screens, so the button is removed (the ticket's second option) together with its unused catalog key; the Application Access card keeps Create OAuth Client. C-DSH-07 now asserts the card has no button without a destination. Vitest: `DashboardPage.test.tsx`.

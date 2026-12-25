@@ -13,6 +13,7 @@ import {
 import { FormSelectField } from "@/components/form"
 import { useInviteTenantMember, useUpdateTenantMemberRole } from "@/hooks/useTenantMembers"
 import { useToast } from "@/hooks/useToast"
+import { useSubmitOnce } from "@/hooks/useSubmitOnce"
 import type { TenantMember } from "@/services/api/tenants/members"
 import { useTranslation } from "react-i18next"
 import type { TFunction } from "i18next"
@@ -42,7 +43,7 @@ export function UpdateMemberRoleDialog({
     if (member) setRole(member.role === "admin" ? "admin" : "member")
   }, [member])
 
-  const save = async () => {
+  const save = useSubmitOnce(async () => {
     if (!member) return
     try {
       await mutation.mutateAsync({ tenant_member_id: member.tenant_member_id, role })
@@ -51,7 +52,7 @@ export function UpdateMemberRoleDialog({
     } catch (error) {
       showError(error)
     }
-  }
+  })
 
   return (
     <Dialog open={!!member} onOpenChange={onOpenChange}>
@@ -95,7 +96,7 @@ export function InviteMemberDialog({
     }
   }, [open])
 
-  const send = async () => {
+  const send = useSubmitOnce(async () => {
     try {
       await mutation.mutateAsync({ email: email.trim(), role })
       showSuccess(t("tenants.members.invite.success", { email: email.trim() }))
@@ -103,7 +104,7 @@ export function InviteMemberDialog({
     } catch (error) {
       showError(error)
     }
-  }
+  })
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>

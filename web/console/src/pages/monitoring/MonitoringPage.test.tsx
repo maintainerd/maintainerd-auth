@@ -70,4 +70,31 @@ describe("MonitoringPage", () => {
     expect(screen.queryByTestId("tab-audit")).not.toBeInTheDocument()
     expect(screen.getByRole("tab", { name: "Sign-in Logs" })).toHaveAttribute("aria-selected", "true")
   })
+
+  // UIX-276: each tab follows the permission of the log behind it.
+  describe("by permission", () => {
+    const render = (permissions: string[], route = "/monitoring") =>
+      renderWithProviders(<MonitoringPage />, { route, path: "/monitoring", session: { permissions } })
+
+    it("an audit:read-only admin gets only the audit tab, selected by default", () => {
+      render(["audit:read"])
+      expect(screen.queryByRole("tab", { name: "Sign-in Logs" })).not.toBeInTheDocument()
+      expect(screen.getByRole("tab", { name: "Audit Log" })).toHaveAttribute("aria-selected", "true")
+      expect(screen.getByTestId("tab-audit")).toBeInTheDocument()
+      expect(screen.queryByTestId("tab-logs")).not.toBeInTheDocument()
+    })
+
+    it("an auth_event:read-only admin gets no audit tab, even when the URL asks for it", () => {
+      render(["auth_event:read"], "/monitoring?tab=audit")
+      expect(screen.queryByRole("tab", { name: "Audit Log" })).not.toBeInTheDocument()
+      expect(screen.getByRole("tab", { name: "Sign-in Logs" })).toHaveAttribute("aria-selected", "true")
+      expect(screen.getByTestId("tab-logs")).toBeInTheDocument()
+      expect(screen.queryByTestId("tab-audit")).not.toBeInTheDocument()
+    })
+
+    it("an admin with both permissions gets both tabs", () => {
+      render(["auth_event:read", "audit:read"])
+      expect(screen.getAllByRole("tab")).toHaveLength(2)
+    })
+  })
 })

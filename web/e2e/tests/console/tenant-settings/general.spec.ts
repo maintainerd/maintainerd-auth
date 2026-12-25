@@ -1,10 +1,9 @@
 import { expectAccessible } from '../../../lib/qa/a11y'
-import { expect, knownBug, pageFetch, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
+import { expect, pageFetch, signInToConsole, test } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
-import { expectExactlyOneWrite } from '../../../lib/qa/writes'
 import type { Operator } from '../../../lib/qa/operator'
-import { addMember, invite, openAddMember, SERVER_ERROR, SERVER_ERROR_TEXT, type ApiTenant } from '../tenants/tenants'
-import { PANELS, SettingsPage } from './settings'
+import type { ApiTenant } from '../tenants/tenants'
+import { PANELS } from './settings'
 
 // Console › Tenant settings › the General tab (URLs and members of the current
 // tenant) and permission denied for a lesser role (docs/qa/README.md,
@@ -37,55 +36,25 @@ test.describe('general tab', () => {
     await expect(page.getByText('Tenant Members')).toBeVisible()
   })
 
-  test('C-TNS-51 the members card lists the current tenant\'s members for an admin who holds tenant:read', async ({ page }) => {
-    knownBug('UIX-257', 'Settings › General fails to load the members for an admin who is not a member of the tenant (403), yet offers Add Member and Invite')
+  test('C-TNS-51 a tenant:read admin who is not a member of the tenant sees why the members cannot be listed, and no member controls', async ({ page }) => {
     await page.goto('/settings')
     await expect(page.getByText('Tenant Members')).toBeVisible()
+    await expect(page.getByText('You are not a member of this tenant')).toBeVisible()
     await expect(page.getByText('Failed to load members')).toHaveCount(0)
-    await expect(page.getByRole('button', { name: 'Open menu' }).first()).toBeVisible()
+    await expect(page.getByText('No members yet')).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Add Member', exact: true })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Invite', exact: true })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Open menu' })).toHaveCount(0)
+    await expectNoRawTranslationKeys(page, 'settings › General, not a member')
   })
 
-  test('C-TNS-52 a real 4xx on Add Member: the server refuses a non-member admin; the message is shown, the dialog and the ticked user stay, nothing is added', async ({ page, operator, seedUser }) => {
+  test('C-TNS-52 the server refuses a non-member admin the member list and an add on the current tenant (403), as the page says', async ({ page, operator, seedUser }) => {
     const root = await rootTenant(operator)
     const user = await seedUser({ label: 'qa-tnsmem' })
     await page.goto('/settings')
-    await expect(page.getByText('Tenant Members')).toBeVisible()
-    const dialog = await openAddMember(page, user.username)
-    await dialog.getByRole('checkbox').check()
-    const res = await expectExactlyOneWrite(page, addMember(root.tenant_id), () => dialog.getByRole('button', { name: 'Add Member', exact: true }).click(), () =>
-      expect(toast(page, /do not have access to manage this tenant/)).toBeVisible(),
-    )
-    expect(res.status()).toBe(403)
-    await expect(toast(page, 'Member added successfully')).toHaveCount(0)
-    await expect(dialog).toBeVisible()
-    await expect(dialog.getByRole('checkbox')).toBeChecked()
-    await expectNoRawTranslationKeys(page, 'add member, 403')
-  })
-
-  test('C-TNS-53 invite a member from the settings page (the send is stubbed: the stack has no email provider): payload and toast', async ({ page, operator }) => {
-    const root = await rootTenant(operator)
-    await page.goto('/settings')
-    await page.getByRole('button', { name: 'Invite', exact: true }).click()
-    const dialog = page.getByRole('dialog', { name: 'Invite member' })
-    await dialog.getByRole('textbox', { name: /Email/ }).fill('invitee@e2e.test')
-    await page.route(`**/api/v1/tenants/${root.tenant_id}/members/invites`, (route) => route.fulfill({ status: 201, json: { success: true, data: {}, message: 'Invitation sent' } }))
-    const res = await expectExactlyOneWrite(page, invite(root.tenant_id), () => dialog.getByRole('button', { name: 'Send invitation' }).click(), () =>
-      expect(toast(page, 'Invitation sent to invitee@e2e.test')).toBeVisible(),
-    )
-    expect(res.request().postDataJSON()).toEqual({ email: 'invitee@e2e.test', role: 'member' })
-  })
-
-  test('C-TNS-54 POST members answers 500 (stubbed) from the settings page: error toast, the dialog stays, nothing added', async ({ page, operator, seedUser }) => {
-    const root = await rootTenant(operator)
-    const user = await seedUser({ label: 'qa-tns500' })
-    await page.goto('/settings')
-    const dialog = await openAddMember(page, user.username)
-    await dialog.getByRole('checkbox').check()
-    await page.route(`**/api/v1/tenants/${root.tenant_id}/members`, (route) => (route.request().method() === 'POST' ? route.fulfill(SERVER_ERROR) : route.continue()))
-    await dialog.getByRole('button', { name: 'Add Member', exact: true }).click()
-    await expect(toast(page, SERVER_ERROR_TEXT)).toBeVisible()
-    await expect(dialog).toBeVisible()
-    await expect(toast(page, 'Member added successfully')).toHaveCount(0)
+    await expect(page.getByText('You are not a member of this tenant')).toBeVisible()
+    expect((await pageFetch(page, 'GET', `/api/v1/tenants/${root.tenant_id}/members?page=1&limit=10`)).status).toBe(403)
+    expect((await pageFetch(page, 'POST', `/api/v1/tenants/${root.tenant_id}/members`, { user_id: user.id, role: 'member' })).status).toBe(403)
   })
 
   test('C-TNS-55 the General tab survives a reload (the default tab has no ?tab=)', async ({ page }) => {
@@ -96,26 +65,13 @@ test.describe('general tab', () => {
     await expect(page.getByText('Tenant Members')).toBeVisible()
   })
 
-  test('C-TNS-56 axe scan and raw-key check: the General tab and the add and invite dialogs', async ({ page, seedUser }) => {
-    const user = await seedUser({ label: 'qa-tnsscan' })
+  test('C-TNS-56 axe scan and raw-key check: the General tab', async ({ page }) => {
     await page.goto('/settings')
     await expect(page.getByText('Tenant Members')).toBeVisible()
-    await expect(page.getByText(/Failed to load members|No members yet/).first()).toBeVisible()
+    await expect(page.getByText('You are not a member of this tenant')).toBeVisible()
     await expectAccessible(page, 'settings › General')
     await expectNoRawTranslationKeys(page, 'settings › General')
-    const dialogs: [string, () => Promise<unknown>, string][] = [
-      ['add member', () => openAddMember(page, user.username), 'Add Member to Tenant'],
-      ['invite', () => page.getByRole('button', { name: 'Invite', exact: true }).click(), 'Invite member'],
-    ]
-    for (const [label, open, name] of dialogs) {
-      await open()
-      const dialog = page.getByRole('dialog', { name })
-      await expect(dialog).toBeVisible()
-      await expectAccessible(page, `${label} dialog`, { include: '[role="dialog"]' })
-      await expectNoRawTranslationKeys(page, `${label} dialog`)
-      await page.keyboard.press('Escape')
-      await expect(dialog).toBeHidden()
-    }
+    // The add and invite dialogs run on the same components as the Members tab (C-TEN-81).
   })
 })
 
@@ -150,11 +106,10 @@ test.describe('permission denied for a lesser role', () => {
   })
 
   test('C-TNS-63 a read-only admin is not offered Save Changes (the panels are read-only for a role that cannot update)', async ({ page, operator, readyUser }) => {
-    knownBug('UIX-269', 'the settings panels and the General tab offer Save Changes, Add Member and Invite to a role that cannot update (the UIX-233 class)')
     const role = await operator.role(['tenant-setting:read', 'tenant:read'], 'qa-tns-ro')
     await signInToConsole(page, await readyUser({ roleIds: [role.id] }))
-    const s = new SettingsPage(page)
-    await s.open('rate-limit')
+    await page.goto('/settings?tab=rate-limit')
+    await expect(page.getByRole('spinbutton', { name: 'Requests per Window' })).toBeDisabled()
     await expect(page.getByRole('button', { name: 'Save Changes' })).toHaveCount(0)
     await page.goto('/settings')
     await expect(page.getByText('Tenant Members')).toBeVisible()

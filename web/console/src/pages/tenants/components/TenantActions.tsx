@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom"
 import { RowActions, type RowActionItem } from "@/components/data-table"
 import { useDeleteTenant, useUpdateTenantStatus } from "@/hooks/useTenants"
 import { useControlledMode } from "@/hooks/useSetup"
+import { useCan } from "@/hooks/useAccess"
 import { useToast } from "@/hooks/useToast"
 import type { TenantEntity, TenantStatus } from "@/services/api/tenants/types"
 import { useTranslation } from "react-i18next"
@@ -97,6 +98,9 @@ export function TenantActions({ tenant }: TenantActionsProps) {
   const deleteTenantMutation = useDeleteTenant()
   // Status and delete belong to the control plane on a controlled instance.
   const controlled = useControlledMode()
+  // A role that may only read tenants is offered no write (UIX-269).
+  const canUpdate = useCan("tenant:update")
+  const canDelete = useCan("tenant:delete")
 
   const changeStatus = async (status: TenantStatus) => {
     try {
@@ -114,16 +118,20 @@ export function TenantActions({ tenant }: TenantActionsProps) {
       icon: Eye,
       onSelect: () => navigate(`/tenants/${tenant.tenant_id}`),
     },
-    {
-      key: "edit",
-      label: t("tenants.actions.edit"),
-      icon: Edit,
-      onSelect: () => navigate(`/tenants/${tenant.tenant_id}/edit`),
-    },
+    ...(canUpdate
+      ? [
+          {
+            key: "edit",
+            label: t("tenants.actions.edit"),
+            icon: Edit,
+            onSelect: () => navigate(`/tenants/${tenant.tenant_id}/edit`),
+          } satisfies RowActionItem,
+        ]
+      : []),
     // `?? []` keeps an unmapped status (a value a newer backend emits that this
     // build has never heard of) to a degraded menu instead of a render crash.
     // The root tenant's status never changes and it cannot be deleted (MTN-011).
-    ...(controlled || tenant.is_system ? [] : STATUS_ACTIONS[tenant.status] ?? []).map(
+    ...(controlled || tenant.is_system || !canUpdate ? [] : STATUS_ACTIONS[tenant.status] ?? []).map(
       (action): RowActionItem => ({
         key: `status-${action.status}`,
         label: t(action.labelKey),
@@ -163,5 +171,5 @@ export function TenantActions({ tenant }: TenantActionsProps) {
     },
   ]
 
-  return <RowActions items={controlled || tenant.is_system ? items.filter((item) => item.key !== "delete") : items} />
+  return <RowActions items={controlled || tenant.is_system || !canDelete ? items.filter((item) => item.key !== "delete") : items} />
 }

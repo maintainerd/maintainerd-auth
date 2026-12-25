@@ -62,8 +62,7 @@
       "title": "REST APIs",
       "description": "Direct API integration"
     },
-    "createClient": "Create OAuth Client",
-    "viewDocs": "View Documentation"
+    "createClient": "Create OAuth Client"
   },
   "security": {
     "title": "Security Posture",

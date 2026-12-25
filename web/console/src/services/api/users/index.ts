@@ -244,6 +244,5 @@ export const fetchMembershipCandidates = (
   params?: { search?: string; page?: number; limit?: number },
 ): Promise<MembershipCandidateListResponse> =>
   get<ApiResponse<MembershipCandidateListResponse>>(
-    `${API_ENDPOINTS.USER}/membership-candidates`,
-    params as Record<string, unknown> | undefined,
+    `${API_ENDPOINTS.USER}/membership-candidates${buildQuery(params)}`,
   ).then((r) => unwrap(r, 'components.services.failed.fetchMembershipCandidates'))

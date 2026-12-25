@@ -1,5 +1,5 @@
 import { expectIdentityAccessible as expectAccessible, liveTenant } from '../../../lib/qa/hosted'
-import { expect, knownBug, test, uniqueName } from '../../../lib/qa/fixtures'
+import { expect, test, uniqueName } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { mailbox, hasCode, useMailSink } from '../../../lib/qa/mail'
 import { apiFromRandomIp } from '../../../lib/qa/operator'
@@ -10,6 +10,17 @@ import { REGISTER, RegisterForm, stubFlowContext, SIGNUP_PASSWORD, signUpByApi }
 // Identity › Registration › the sign-up form at /register (docs/qa/README.md,
 // identity/registration I-SGN-01…29). Every case runs on a tenant of its own
 // (a new tenant opens self sign-up by default); the system tenant keeps it closed.
+
+/**
+ * A successful sign-up leaves the form for the next step (verification or profile)
+ * as soon as the account refresh returns, so the button can already be gone when
+ * the response is seen. Settled is: the form is back and enabled, or the page moved on.
+ */
+async function signUpDone(form: RegisterForm): Promise<boolean> {
+  // Counts only, never a waiting check: the button can vanish between two calls.
+  const buttons = await form.submit.count()
+  return buttons === 0 || (await form.submit.and(form.submit.page().locator(':enabled')).count()) === 1
+}
 
 test.describe('sign-up form', () => {
   test.describe.configure({ timeout: 90_000 })
@@ -110,18 +121,17 @@ test.describe('sign-up form', () => {
     }
   })
 
-  test('I-SGN-07 D: the email stops at 255 characters on the client, as the server has it at 254', async ({ page, operator }) => {
-    knownBug('UIX-248', 'the sign-up form allows an email of 255 characters; the server refuses anything over 254 with "email must be a valid email address"')
+  test('I-SGN-07 D: the email stops at 254 characters on the client, as the server has it', async ({ page, operator }) => {
     const tenant = await liveTenant(operator)
     const form = new RegisterForm(page)
     await form.open(tenant.origin)
     const email = (length: number) => `${'a'.repeat(length - 9)}@e2e.test`
     await form.fill({ email: email(256), password: SIGNUP_PASSWORD, confirm: SIGNUP_PASSWORD, terms: true })
     await expectNoWrite(page, REGISTER, () => form.submit.click(), () => expect(form.error('Email')).toBeVisible())
-    await expect(form.error('Email')).toHaveText('Email must not exceed 255 characters')
-    // 255 is over what the server takes: the client should already say no.
+    await expect(form.error('Email')).toHaveText('Email must not exceed 254 characters')
+    // 255 is over what the server takes: the client says no as well.
     await form.email.fill(email(255))
-    await expectNoWrite(page, REGISTER, () => form.submit.click(), () => expect(form.error('Email')).toBeVisible())
+    await expectNoWrite(page, REGISTER, () => form.submit.click(), () => expect(form.error('Email')).toHaveText('Email must not exceed 254 characters'))
   })
 
   test('I-SGN-08 D: the server takes an email of 254 characters and refuses 255', async ({ operator }) => {
@@ -211,7 +221,7 @@ test.describe('sign-up form', () => {
     const form = new RegisterForm(page)
     await form.open(tenant.origin)
     await form.fill({ email: `${uniqueName('qa-dbl')}@e2e.test`, password: SIGNUP_PASSWORD, confirm: SIGNUP_PASSWORD, terms: true })
-    await expectExactlyOneWrite(page, REGISTER, () => rapidClick(form.submit), () => expect(form.submit).toBeEnabled())
+    await expectExactlyOneWrite(page, REGISTER, () => rapidClick(form.submit), () => expect.poll(() => signUpDone(form), { message: 'the form is enabled or the page moved on' }).toBe(true))
   })
 
   test('I-SGN-15 G: a 500 shows an error, keeps the values, claims no success', async ({ page, operator }) => {

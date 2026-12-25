@@ -51,16 +51,19 @@ test.describe('forgot password', () => {
     }
   })
 
-  test('I-PWR-04 D: 254 and 255 characters pass the form, 256 does not; the server takes up to 254', async ({ page, readyUser, seed }) => {
+  test('I-PWR-04 D: 254 characters pass the form, 255 and 256 do not; the server takes up to 254', async ({ page, readyUser, seed }) => {
     const form = new ForgotForm(page)
     await form.open()
     const email = (length: number) => `${'a'.repeat(length - 9)}@e2e.test`
     await form.email.fill(email(256))
     await expectNoWrite(page, FORGOT, () => form.submit.click(), () => expect(form.fieldError()).toBeVisible())
-    await expect(form.fieldError()).toHaveText('Email must not exceed 255 characters')
+    await expect(form.fieldError()).toHaveText('Email must not exceed 254 characters')
+    // 255 is over the server's limit: the form already refuses it.
+    await form.email.fill(email(255))
+    await expectNoWrite(page, FORGOT, () => form.submit.click(), () => expect(form.fieldError()).toBeVisible())
     await form.email.fill(email(254))
     await expectExactlyOneWrite(page, FORGOT, () => form.submit.click(), () => expect(form.sent).toBeVisible())
-    // 255 is under the form's limit and over the server's: the answer is a 400 the page must show, not swallow.
+    // And the server refuses 255 itself.
     const res = await (await apiFromRandomIp(IDENTITY_API)).post(`/api/v1/forgot-password?client_id=${seed.identityClientId}`, { data: { email: email(255) } })
     expect(res.status()).toBe(400)
     void readyUser

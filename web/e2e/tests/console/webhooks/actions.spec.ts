@@ -1,5 +1,5 @@
 import { expectAccessible } from '../../../lib/qa/a11y'
-import { expect, knownBug, signInToConsole, toast } from '../../../lib/qa/fixtures'
+import { expect, signInToConsole, toast } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { expectExactlyOneWrite, expectNoWrite, rapidClick } from '../../../lib/qa/writes'
 import { API, getWebhook, headerAction, HEADER_KBD, openDetails, rowAction, SERVER_ERROR, SERVER_ERROR_TEXT, test, typeConfirmName } from './webhooks'
@@ -236,7 +236,6 @@ test.describe('webhook events and deliveries', () => {
   })
 
   test('C-WHK-71 F double click a subscribe switch sends exactly one POST', async ({ page, hooks }) => {
-    knownBug('UIX-291', 'the IP rule dialog and the webhook event switches send a second request on a double click (same class as UIX-219/226, outside the dialogs they fixed)')
     const hook = await hooks.seed({ subscribe_all: false })
     await openDetails(page, hook, 'events')
     await expectExactlyOneWrite(page, { method: 'POST', path: `${API}/${hook.id}/subscriptions` }, () => rapidClick(page.getByRole('switch', { name: 'Subscribe to role.updated' })), () => expect(toast(page, 'Subscribed to role.updated')).toBeVisible())
@@ -278,7 +277,6 @@ test.describe('webhook events and deliveries', () => {
   })
 
   test('C-WHK-75 A a delivery row shows its event, status, response and attempt; Replay posts the event and the endpoint', async ({ page, hooks }) => {
-    knownBug('UIX-292', 'Replay on one endpoint\'s deliveries tab posts only the event id, so the server replays it to every active endpoint of the tenant')
     // The server delivers asynchronously to a public URL, which a test cannot
     // reach, so the list is answered with one row of the documented shape; the
     // replay call itself is observed in the real request.
@@ -309,7 +307,6 @@ test.describe('webhook events and deliveries', () => {
   })
 
   test('C-WHK-76 G a replay the server refuses (an event it does not know): "Replay failed" with the reason, no success toast', async ({ page, hooks }) => {
-    knownBug('UIX-292', 'Replay on one endpoint\'s deliveries tab posts only the event id, so the server replays it to every active endpoint of the tenant')
     const hook = await hooks.seed()
     const row = { delivery_history_id: '22222222-3333-4444-8555-666666666666', event_id: '33333333-4444-4555-8666-777777777777', event_type: 'role.created', final_status: 'dead_letter', response_status: null, response_summary: '', attempt_count: 1, is_replay: false, created_at: '2026-12-01T10:00:00Z' }
     await page.route(`**${API}/${hook.id}/deliveries`, (route) => route.fulfill({ status: 200, json: { success: true, data: [row] } }))
@@ -346,7 +343,6 @@ test.describe('webhook events and deliveries', () => {
   })
 
   test('C-WHK-79 K the Events tab passes the axe scan (colour contrast of the event rows)', async ({ page, hooks }) => {
-    knownBug('UIX-293', 'the event rows on the webhook Events tab fail colour contrast (axe color-contrast, serious, 90 nodes)')
     const hook = await hooks.seed()
     await openDetails(page, hook, 'events')
     await expect(page.getByRole('tabpanel', { name: 'Events' })).toBeVisible()

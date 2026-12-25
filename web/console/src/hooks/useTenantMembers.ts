@@ -10,6 +10,7 @@ import {
 import type { TenantMembersListParams } from '@/services/api/tenants/members'
 import { useAuth } from '@/hooks/useAuth'
 import { useTenant } from '@/hooks/useTenant'
+import { useCan } from '@/hooks/useAccess'
 
 export function useTenantMembers(tenantId: string, params: TenantMembersListParams = {}) {
   return useQuery({
@@ -72,12 +73,16 @@ export function useInviteTenantMember(tenantId: string) {
 
 /**
  * What the signed-in caller may do with this tenant's members, mirroring the
- * backend (TEN-003, MTN-007). Root IT (the root tenant's console) manages any
- * tenant; otherwise the caller's own member role decides.
+ * backend (TEN-003, MTN-007, UIX-257, UIX-269). Every write needs tenant:update.
+ * Root IT (the root tenant's console) manages any OTHER tenant; on its own tenant
+ * the caller is judged like everyone else, by membership
+ * (authorizeTenantManagement), so the caller's own member role decides.
  */
 export function useMemberPermissions(tenantId: string) {
   const viewerId = useAuth().account?.user_id
-  const rootIT = useTenant().currentTenant?.is_system ?? false
+  const currentTenant = useTenant().currentTenant
+  const canUpdate = useCan('tenant:update')
+  const rootIT = (currentTenant?.is_system ?? false) && tenantId !== currentTenant?.tenant_id
   const { data: owners } = useTenantMembers(tenantId, { role: 'owner', limit: 1 })
   const { data: admins } = useTenantMembers(tenantId, { role: 'admin', limit: 100 })
   const isOwner = !!viewerId && (owners?.data?.rows ?? []).some((m) => m.user.user_id === viewerId)
@@ -86,11 +91,11 @@ export function useMemberPermissions(tenantId: string) {
     rootIT,
     isOwner,
     /** Add, invite and remove members: the owner, an admin, or root IT. */
-    canManageMembers: rootIT || isOwner || isAdmin,
+    canManageMembers: canUpdate && (rootIT || isOwner || isAdmin),
     /** Change a member's role and transfer ownership: the owner or root IT. */
-    canChangeRoles: rootIT || isOwner,
+    canChangeRoles: canUpdate && (rootIT || isOwner),
     /** Only root IT assigns an owner directly. */
-    canAssignOwner: rootIT,
+    canAssignOwner: canUpdate && rootIT,
     /** Root IT reassigning someone else's tenant must give a reason. */
     reassignNeedsReason: rootIT && !isOwner,
   }

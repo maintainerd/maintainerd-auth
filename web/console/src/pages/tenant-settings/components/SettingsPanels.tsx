@@ -10,7 +10,10 @@ import { SettingsCard } from "@/components/card"
 import { useAuditConfig, useUpdateAuditConfig } from "@/hooks/useAuditConfig"
 import { useMaintenanceConfig, useUpdateMaintenanceConfig } from "@/hooks/useMaintenanceConfig"
 import { useRateLimitConfig, useUpdateRateLimitConfig } from "@/hooks/useRateLimitConfig"
+import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard"
 import { useToast } from "@/hooks/useToast"
+import { useCan } from "@/hooks/useAccess"
+import { numberFieldProps } from "@/lib/numberField"
 import { toDatetimeLocalInput, toRfc3339 } from "@/lib/format"
 import {
   auditConfigSchema,
@@ -20,6 +23,23 @@ import {
   type MaintenanceConfigFormData,
   type RateLimitConfigFormData,
 } from "@/lib/validations"
+
+/**
+ * `onDirtyChange` reports whether the panel holds an edit that is not saved, so
+ * the page can ask before a tab switch drops it (UIX-254).
+ */
+interface SettingsPanelProps {
+  onDirtyChange?: (dirty: boolean) => void
+}
+
+/** Tells the page about unsaved edits, and that there are none once the panel is gone. */
+function useReportDirty(isDirty: boolean, onDirtyChange?: (dirty: boolean) => void) {
+  useUnsavedChangesGuard(isDirty)
+  useEffect(() => {
+    onDirtyChange?.(isDirty)
+    return () => onDirtyChange?.(false)
+  }, [isDirty, onDirtyChange])
+}
 
 const LOG_LEVELS = ["debug", "info", "warn", "critical"] as const
 
@@ -34,19 +54,21 @@ function FailedSettings({ label }: { label: string }) {
   )
 }
 
-export function RateLimitSettingsPanel() {
+export function RateLimitSettingsPanel({ onDirtyChange }: SettingsPanelProps) {
   const { t } = useTranslation()
+  const canUpdate = useCan("tenant-setting:update")
   const { showSuccess, showError } = useToast()
   const { data: savedConfig, isLoading, isError } = useRateLimitConfig()
   const updateMutation = useUpdateRateLimitConfig()
 
-  const { handleSubmit, reset, watch, setValue, formState: { errors, isSubmitting } } = useForm<RateLimitConfigFormData>({
+  const { handleSubmit, reset, watch, setValue, formState: { errors, isSubmitting, isDirty } } = useForm<RateLimitConfigFormData>({
     resolver: yupResolver(rateLimitConfigSchema),
     defaultValues: { enabled: false, requests_per_window: 100, window_duration_seconds: 60, per_ip: true },
     mode: "onSubmit",
   })
 
   const formValues = watch()
+  useReportDirty(isDirty, onDirtyChange)
 
   useEffect(() => {
     if (savedConfig) {
@@ -69,6 +91,7 @@ export function RateLimitSettingsPanel() {
     try {
       await updateMutation.mutateAsync(data)
       showSuccess(t("tenantSettings.rateLimit.toast.saved"))
+      reset(data)
     } catch (error) {
       showError(error)
     }
@@ -78,7 +101,9 @@ export function RateLimitSettingsPanel() {
   if (isError) return <FailedSettings label={t("tenantSettings.rateLimit.loadFailed")} />
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="grid gap-6">
+    <form onSubmit={handleSubmit(onSubmit)}>
+      {/* A role that may only read the settings sees them, not edits them. */}
+      <fieldset disabled={!canUpdate} role="none" className="grid min-w-0 gap-6">
       <SettingsCard title={t("tenantSettings.rateLimit.general.title")} description={t("tenantSettings.rateLimit.general.description")}>
         <FormSwitchSubContainer
           label={t("tenantSettings.enabled")}
@@ -93,15 +118,13 @@ export function RateLimitSettingsPanel() {
           <FormInputField
             label={t("tenantSettings.rateLimit.thresholds.requestsPerWindow")}
             type="number"
-            value={formValues.requests_per_window.toString()}
-            onChange={(e) => handleUpdate({ requests_per_window: parseInt(e.target.value) || 1 })}
+            {...numberFieldProps(formValues.requests_per_window, (v) => handleUpdate({ requests_per_window: v }))}
             error={errors.requests_per_window?.message}
           />
           <FormInputField
             label={t("tenantSettings.rateLimit.thresholds.windowDuration")}
             type="number"
-            value={formValues.window_duration_seconds.toString()}
-            onChange={(e) => handleUpdate({ window_duration_seconds: parseInt(e.target.value) || 1 })}
+            {...numberFieldProps(formValues.window_duration_seconds, (v) => handleUpdate({ window_duration_seconds: v }))}
             error={errors.window_duration_seconds?.message}
           />
         </div>
@@ -120,29 +143,34 @@ export function RateLimitSettingsPanel() {
         </div>
       </SettingsCard>
 
+      {canUpdate && (
       <div className="flex justify-end">
         <Button type="submit" className="min-w-[140px] px-6" disabled={updateMutation.isPending || isSubmitting}>
           <Save className="mr-2 h-4 w-4" />
           {updateMutation.isPending || isSubmitting ? t("tenantSettings.saving") : t("tenantSettings.saveChanges")}
         </Button>
       </div>
+      )}
+      </fieldset>
     </form>
   )
 }
 
-export function AuditSettingsPanel() {
+export function AuditSettingsPanel({ onDirtyChange }: SettingsPanelProps) {
   const { t } = useTranslation()
+  const canUpdate = useCan("tenant-setting:update")
   const { showSuccess, showError } = useToast()
   const { data: savedConfig, isLoading, isError } = useAuditConfig()
   const updateMutation = useUpdateAuditConfig()
 
-  const { handleSubmit, reset, watch, setValue, formState: { errors, isSubmitting } } = useForm<AuditConfigFormData>({
+  const { handleSubmit, reset, watch, setValue, formState: { errors, isSubmitting, isDirty } } = useForm<AuditConfigFormData>({
     resolver: yupResolver(auditConfigSchema),
     defaultValues: { enabled: false, retention_days: 90, pii_masking: false, log_level: "info" },
     mode: "onSubmit",
   })
 
   const formValues = watch()
+  useReportDirty(isDirty, onDirtyChange)
 
   useEffect(() => {
     if (savedConfig) {
@@ -165,6 +193,7 @@ export function AuditSettingsPanel() {
     try {
       await updateMutation.mutateAsync(data)
       showSuccess(t("tenantSettings.audit.toast.saved"))
+      reset(data)
     } catch (error) {
       showError(error)
     }
@@ -174,7 +203,9 @@ export function AuditSettingsPanel() {
   if (isError) return <FailedSettings label={t("tenantSettings.audit.loadFailed")} />
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="grid gap-6">
+    <form onSubmit={handleSubmit(onSubmit)}>
+      {/* A role that may only read the settings sees them, not edits them. */}
+      <fieldset disabled={!canUpdate} role="none" className="grid min-w-0 gap-6">
       <SettingsCard title={t("tenantSettings.audit.general.title")} description={t("tenantSettings.audit.general.description")}>
         <FormSwitchSubContainer
           label={t("tenantSettings.enabled")}
@@ -189,8 +220,7 @@ export function AuditSettingsPanel() {
           <FormInputField
             label={t("tenantSettings.audit.retention.retentionDays")}
             type="number"
-            value={formValues.retention_days.toString()}
-            onChange={(e) => handleUpdate({ retention_days: parseInt(e.target.value) || 1 })}
+            {...numberFieldProps(formValues.retention_days, (v) => handleUpdate({ retention_days: v }))}
             error={errors.retention_days?.message}
           />
           <FormSelectField
@@ -211,29 +241,34 @@ export function AuditSettingsPanel() {
         </div>
       </SettingsCard>
 
+      {canUpdate && (
       <div className="flex justify-end">
         <Button type="submit" className="min-w-[140px] px-6" disabled={updateMutation.isPending || isSubmitting}>
           <Save className="mr-2 h-4 w-4" />
           {updateMutation.isPending || isSubmitting ? t("tenantSettings.saving") : t("tenantSettings.saveChanges")}
         </Button>
       </div>
+      )}
+      </fieldset>
     </form>
   )
 }
 
-export function MaintenanceSettingsPanel() {
+export function MaintenanceSettingsPanel({ onDirtyChange }: SettingsPanelProps) {
   const { t } = useTranslation()
+  const canUpdate = useCan("tenant-setting:update")
   const { showSuccess, showError } = useToast()
   const { data: savedConfig, isLoading, isError } = useMaintenanceConfig()
   const updateMutation = useUpdateMaintenanceConfig()
 
-  const { handleSubmit, reset, watch, setValue, formState: { errors, isSubmitting } } = useForm<MaintenanceConfigFormData>({
+  const { handleSubmit, reset, watch, setValue, formState: { errors, isSubmitting, isDirty } } = useForm<MaintenanceConfigFormData>({
     resolver: yupResolver(maintenanceConfigSchema),
     defaultValues: { enabled: false, message: t("tenantSettings.maintenance.defaultMessage"), scheduled_start: null, scheduled_end: null },
     mode: "onSubmit",
   })
 
   const formValues = watch()
+  useReportDirty(isDirty, onDirtyChange)
 
   useEffect(() => {
     if (savedConfig) {
@@ -268,6 +303,7 @@ export function MaintenanceSettingsPanel() {
         scheduled_end: toRfc3339(data.scheduled_end),
       })
       showSuccess(t("tenantSettings.maintenance.toast.saved"))
+      reset(data)
     } catch (error) {
       showError(error)
     }
@@ -277,7 +313,9 @@ export function MaintenanceSettingsPanel() {
   if (isError) return <FailedSettings label={t("tenantSettings.maintenance.loadFailed")} />
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="grid gap-6">
+    <form onSubmit={handleSubmit(onSubmit)}>
+      {/* A role that may only read the settings sees them, not edits them. */}
+      <fieldset disabled={!canUpdate} role="none" className="grid min-w-0 gap-6">
       <SettingsCard title={t("tenantSettings.maintenance.mode.title")} description={t("tenantSettings.maintenance.mode.description")}>
         <FormSwitchSubContainer
           label={t("tenantSettings.enabled")}
@@ -315,12 +353,15 @@ export function MaintenanceSettingsPanel() {
         </div>
       </SettingsCard>
 
+      {canUpdate && (
       <div className="flex justify-end">
         <Button type="submit" className="min-w-[140px] px-6" disabled={updateMutation.isPending || isSubmitting}>
           <Save className="mr-2 h-4 w-4" />
           {updateMutation.isPending || isSubmitting ? t("tenantSettings.saving") : t("tenantSettings.saveChanges")}
         </Button>
       </div>
+      )}
+      </fieldset>
     </form>
   )
 }

@@ -15,6 +15,8 @@ vi.mock("@/hooks/useToast", () => ({
   useToast: () => ({ showSuccess: vi.fn(), showError: vi.fn() }),
 }))
 
+const WRITE = ["ip-restriction-rule:read", "ip-restriction-rule:create", "ip-restriction-rule:update", "ip-restriction-rule:delete"]
+
 function makeRule(overrides: Partial<IpRestrictionRule> = {}): IpRestrictionRule {
   return {
     ipRestrictionRuleId: "r1",
@@ -45,7 +47,7 @@ describe("ipRestrictionColumns", () => {
       makeRule({ ipRestrictionRuleId: "r2", type: "deny", status: "inactive", ipAddress: "10.0.0.2" }),
     ]
 
-    renderWithProviders(<Harness data={data} />)
+    renderWithProviders(<Harness data={data} />, { session: { permissions: WRITE } })
 
     // Headers
     expect(screen.getByRole("button", { name: "IP Address/Range" })).toBeInTheDocument()

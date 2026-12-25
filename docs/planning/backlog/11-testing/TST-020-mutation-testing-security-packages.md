@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (case 1: baseline measured for dpop and crypto only; the other 11 security packages get their first numbers from the nightly job, then need rows; case 6: CODEOWNERS for the waiver file is owner work, there is no `.github/CODEOWNERS`) |
+| Status | 🟨 Partial (case 1: 12 of 13 security packages have a baseline row and are gated; authn needs one from the next complete nightly; case 6: CODEOWNERS for the waiver file is owner work, there is no `.github/CODEOWNERS`) |
 | Type | CI gate · Test quality |
 | Severity | Medium |
 | Tier | Mutation |
@@ -86,3 +86,6 @@ Two causes, both in `scripts/mutate`:
 2. **A build cache that grows per mutant.** Every mutant compiles a new variant of the package, and Go keeps each in `GOCACHE`. The mutants now run against a throwaway hard-link clone of the warm cache (`mutantCache`, re-cloned every 40 mutants, removed on exit), so the real cache stays flat. If hard links are unavailable the shared cache is used as before. Each mutant's temp files are also removed when it finishes.
 
 `fail-fast: false` was already on the matrix. No threshold, timeout or baseline row changed. Tests: `TestCloneCacheIsolatesNewEntries`, `TestTreeRSSAndStopTree`. Not verified: a run in GitHub Actions; the memory cap firing on a real runaway mutant (none was isolated, so which mutant exceeded the memory is unknown).
+
+## Fix 2026-12-25
+The nightly run 51565224701 finished jwt (88.5 %), mfa (86.0 %), federation (86.0 %) and webhook (90.0 %) for the first time, so each has a row in `docs/testing/mutation-baseline.md` and the gate now fails when one drops. Eight of that run's sixteen oauth shards were cancelled at their time limit; `ci(mutation): run only the tests that execute a mutant's line` landed on `main` after it. authn has no row until a nightly finishes with its gate job reached.

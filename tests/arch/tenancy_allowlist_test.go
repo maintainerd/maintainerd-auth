@@ -48,6 +48,7 @@ var repositoryUnscopedAllowList = []unscoped{
 	{"internal/authn/repository_user_session.go: userSessionRepository.EraseByUserID", byOwnerKey},
 	{"internal/authn/repository_user_session.go: userSessionRepository.Create", insert},
 	{"internal/authn/repository_user_session.go: userSessionRepository.DeleteExpired", sweep},
+	{"internal/authn/repository_user_session.go: userSessionRepository.Elevate", byOwnerKey},
 	{"internal/authn/repository_user_session.go: userSessionRepository.FindActiveByUUID", byOwnerKey},
 	{"internal/authn/repository_user_session.go: userSessionRepository.FindActiveByUserID", byOwnerKey},
 	{"internal/authn/repository_user_session.go: userSessionRepository.RevokeAllByUserID", byOwnerKey},

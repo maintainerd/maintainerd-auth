@@ -26,6 +26,10 @@ type mockUserSessionRepo struct {
 	findLiveBrokeredFn   func(tenantID, idpID int64, idpSessionID string, userID int64) ([]UserSession, error)
 }
 
+func (m *mockUserSessionRepo) Elevate(context.Context, int64, uuid.UUID, string, time.Time, []string) error {
+	return nil
+}
+
 func (m *mockUserSessionRepo) FindLiveBrokered(_ context.Context, tenantID, idpID int64, idpSessionID string, userID int64) ([]UserSession, error) {
 	if m.findLiveBrokeredFn != nil {
 		return m.findLiveBrokeredFn(tenantID, idpID, idpSessionID, userID)

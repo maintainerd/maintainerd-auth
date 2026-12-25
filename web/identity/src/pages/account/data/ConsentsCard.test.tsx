@@ -40,6 +40,15 @@ describe('ConsentsCard', () => {
     await user.click(buttons[0])
     await waitFor(() => expect(withdrawMock).toHaveBeenCalledWith('terms_of_service'))
   })
+
+  it('a withdrawn consent row has no button at all, so none without a name (UIX-318)', async () => {
+    fetchMock.mockResolvedValue([entry('privacy_policy', false, '2026-02-01T00:00:00Z')])
+    renderWithProviders(<ConsentsCard />, { route: '/', path: '/' })
+
+    expect(await screen.findByText('Privacy policy')).toBeInTheDocument()
+    expect(screen.queryAllByRole('button')).toHaveLength(0)
+  })
+
   it('a double click on Withdraw sends one request (UIX-306)', async () => {
     fetchMock.mockResolvedValue([entry('terms_of_service', true, '2026-01-01T00:00:00Z')])
     let release!: () => void

@@ -154,19 +154,11 @@ linters:
       - {linters: [contextcheck], path: '^internal/authn/service_login_mfa\.go$', text: '^Function `(?:ValidateLoginMFAChallengeToken->validateChallengeToken->ValidateToken)` should pass the context'} # ARC-008
       - {linters: [contextcheck], path: '^internal/authn/service_register\.go$', text: '^Function `(?:CheckRateLimit|RecordFailedAttempt|ResetFailedAttempts)` should pass the context'} # ARC-008
       - {linters: [contextcheck], path: '^internal/authn/service_reset_password\.go$', text: '^Function `(?:ResetFailedAttemptsWithConfig->ResetFailedAttempts)` should pass the context'} # ARC-008
-      - {linters: [contextcheck], path: '^internal/authn/service_sms_login\.go$', text: '^Function `(?:CheckRateLimit|RecordFailedAttempt|RenderTemplate->fetchSMSTemplate)` should pass the context'} # ARC-008
+      - {linters: [contextcheck], path: '^internal/authn/service_sms_login\.go$', text: '^Function `(?:CheckRateLimit|RecordFailedAttempt)` should pass the context'} # ARC-008
       - {linters: [contextcheck], path: '^internal/authn/token_helper\.go$', text: '^Non-inherited new context'} # ARC-008
-      - {linters: [contextcheck], path: '^internal/branding/service_email_template\.go$', text: '^Function `(?:Invalidate)` should pass the context'} # ARC-008
-      - {linters: [contextcheck], path: '^internal/branding/service_sms_template\.go$', text: '^Function `(?:Invalidate)` should pass the context'} # ARC-008
       - {linters: [contextcheck], path: '^internal/mfa/service_mfa\.go$', text: '^Function `(?:RecordFailedAttempt)` should pass the context'} # ARC-008
-      - {linters: [contextcheck], path: '^internal/mfa/service_mfa_email_otp\.go$', text: '^Function `(?:RenderTemplate->fetchTemplate)` should pass the context'} # ARC-008
-      - {linters: [contextcheck], path: '^internal/mfa/service_mfa_sms\.go$', text: '^Function `(?:RenderTemplate->fetchSMSTemplate)` should pass the context'} # ARC-008
-      - {linters: [contextcheck], path: '^internal/mfa/service_mfa_stepup\.go$', text: '^Function `(?:RenderTemplate->fetchSMSTemplate|RenderTemplate->fetchTemplate)` should pass the context'} # ARC-008
       - {linters: [contextcheck], path: '^internal/mfa/service_mfa_totp\.go$', text: '^Function `(?:RecordFailedAttempt|ResetFailedAttempts)` should pass the context'} # ARC-008
       - {linters: [contextcheck], path: '^internal/oauth/service_backchannel_logout\.go$', text: '^Function `(?:deliverWithRetry->deliver)` should pass the context'} # ARC-008
-      - {linters: [contextcheck], path: '^internal/oauth/service_ciba\.go$', text: '^Function `(?:RenderTemplate->fetchTemplate)` should pass the context'} # ARC-008
-      - {linters: [contextcheck], path: '^internal/oauth/service_device\.go$', text: '^Function `(?:RenderTemplate->fetchTemplate)` should pass the context'} # ARC-008
-      - {linters: [contextcheck], path: '^internal/platform/email/security_notice\.go$', text: '^Function `(?:RenderTemplate->fetchTemplate)` should pass the context'} # ARC-008
       - {linters: [contextcheck], path: '^internal/platform/jwt/jwt\.go$', text: '^Non-inherited new context'} # ARC-008
       - {linters: [contextcheck], path: '^internal/platform/middleware/first_party_middleware\.go$', text: '^Non-inherited new context'} # ARC-008
       - {linters: [contextcheck], path: '^internal/platform/middleware/ip_restriction\.go$', text: '^Non-inherited new context'} # ARC-008
@@ -184,8 +176,7 @@ linters:
       - {linters: [contextcheck], path: '^internal/tenant/handler_member\.go$', text: '^Non-inherited new context'} # ARC-008
       - {linters: [contextcheck], path: '^internal/tenant/handler_tenant\.go$', text: '^Non-inherited new context'} # ARC-008
       - {linters: [contextcheck], path: '^internal/user/handler_account\.go$', text: '^Function `(?:CheckRateLimit|RecordFailedAttempt|ResetFailedAttempts|checkAccountPasswordThrottle->CheckRateLimit)` should pass the context'} # ARC-008
-      - {linters: [contextcheck], path: '^internal/user/service_account\.go$', text: '^Function `(?:CheckRateLimit|RecordFailedAttempt|RenderTemplate->fetchSMSTemplate|RenderTemplate->fetchTemplate|ResetFailedAttempts)` should pass the context'} # ARC-008
-      - {linters: [contextcheck], path: '^internal/user/service_account_deletion\.go$', text: '^Function `(?:RenderTemplate->fetchTemplate)` should pass the context'} # ARC-008
+      - {linters: [contextcheck], path: '^internal/user/service_account\.go$', text: '^Function `(?:CheckRateLimit|RecordFailedAttempt|ResetFailedAttempts)` should pass the context'} # ARC-008
       - {linters: [depguard], path: '^internal/authn/service_forgot_password\.go$', text: '^import ''(?:github\.com/maintainerd/maintainerd-auth/internal/platform/config)'' is not allowed'} # ARC-020
       - {linters: [depguard], path: '^internal/authn/service_magic_link\.go$', text: '^import ''(?:github\.com/maintainerd/maintainerd-auth/internal/platform/config)'' is not allowed'} # ARC-020
       - {linters: [depguard], path: '^internal/client/service_client_public\.go$', text: '^import ''(?:github\.com/maintainerd/maintainerd-auth/internal/platform/config)'' is not allowed'} # ARC-020
@@ -360,7 +351,6 @@ linters:
       - {linters: [funlen], path: '^internal/platform/dpop/dpop\.go$', text: '^Function ''(?:ValidateProof)'' is too long'} # ARC-013
       - {linters: [funlen], path: '^internal/platform/jwt/jwt\.go$', text: '^Function ''(?:GenerateAccessTokenWithOptionsContext|generateIDTokenWithContext)'' is too long'} # ARC-013
       - {linters: [funlen], path: '^internal/platform/middleware/multi_issuer_middleware\.go$', text: '^Function ''(?:MultiIssuerAuthMiddleware)'' is too long'} # ARC-013
-      - {linters: [funlen], path: '^internal/platform/security/password_policy\.go$', text: '^Function ''(?:MergePasswordPolicy)'' is too long'} # ARC-013
       - {linters: [funlen], path: '^internal/secpolicy/service_setting\.go$', text: '^Function ''(?:updateConfig)'' is too long'} # ARC-013
       - {linters: [funlen], path: '^internal/server/grpc_interceptors\.go$', text: '^Function ''(?:authenticateAndAuthorizeGRPC)'' is too long'} # ARC-013
       - {linters: [funlen], path: '^internal/server/handlers\.go$', text: '^Function ''(?:initHandlers)'' is too long'} # ARC-013

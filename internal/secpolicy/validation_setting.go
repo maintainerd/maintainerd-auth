@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/jsonutil"
 )
 
 var validSecuritySettingConfigTypes = map[string]bool{
@@ -485,20 +486,20 @@ func ResolveEffectiveSessionPolicy(tenantSession, tenantMFA map[string]any, clie
 	}
 
 	p := EffectiveSessionPolicy{
-		AccessTokenTTLSeconds:            intValue(session["access_token_ttl_minutes"]) * 60,
-		RefreshTokenTTLSeconds:           intValue(session["refresh_token_ttl_days"]) * 24 * 60 * 60,
-		MaxConcurrentSessions:            intValue(session["max_concurrent_sessions"]),
-		IdleTimeoutSeconds:               intValue(session["idle_timeout_minutes"]) * 60,
-		AbsoluteTimeoutSeconds:           intValue(session["absolute_timeout_hours"]) * 60 * 60,
-		RotateRefreshTokens:              boolValue(session["rotate_refresh_tokens"]),
-		RefreshTokenReuseIntervalSeconds: intValue(session["refresh_token_reuse_interval_seconds"]),
-		CookieSecure:                     boolValue(session["cookie_secure"]),
-		CookieHTTPOnly:                   boolValue(session["cookie_http_only"]),
-		CookieSameSite:                   stringValue(session["cookie_same_site"]),
-		RevokeSessionsOnPasswordChange:   boolValue(session["revoke_sessions_on_password_change"]),
+		AccessTokenTTLSeconds:            jsonutil.Int(session["access_token_ttl_minutes"]) * 60,
+		RefreshTokenTTLSeconds:           jsonutil.Int(session["refresh_token_ttl_days"]) * 24 * 60 * 60,
+		MaxConcurrentSessions:            jsonutil.Int(session["max_concurrent_sessions"]),
+		IdleTimeoutSeconds:               jsonutil.Int(session["idle_timeout_minutes"]) * 60,
+		AbsoluteTimeoutSeconds:           jsonutil.Int(session["absolute_timeout_hours"]) * 60 * 60,
+		RotateRefreshTokens:              jsonutil.Bool(session["rotate_refresh_tokens"]),
+		RefreshTokenReuseIntervalSeconds: jsonutil.Int(session["refresh_token_reuse_interval_seconds"]),
+		CookieSecure:                     jsonutil.Bool(session["cookie_secure"]),
+		CookieHTTPOnly:                   jsonutil.Bool(session["cookie_http_only"]),
+		CookieSameSite:                   jsonutil.String(session["cookie_same_site"]),
+		RevokeSessionsOnPasswordChange:   jsonutil.Bool(session["revoke_sessions_on_password_change"]),
 		RequiredACR:                      "1",
 	}
-	if stringValue(mfa["mode"]) == "enforced" {
+	if jsonutil.String(mfa["mode"]) == "enforced" {
 		p.RequiredACR = "2"
 	}
 	if client.AccessTokenTTL != nil && *client.AccessTokenTTL > 0 && *client.AccessTokenTTL < p.AccessTokenTTLSeconds {
@@ -525,11 +526,11 @@ func ResolveEffectiveTokenPolicy(tenantToken map[string]any, client SecuritySett
 		return EffectiveTokenPolicy{}, err
 	}
 	p := EffectiveTokenPolicy{
-		ClockSkewLeewaySeconds:      intValue(token["clock_skew_leeway_seconds"]),
-		AdditionalIDTokenClaims:     stringSliceValue(token["additional_id_token_claims"]),
-		AdditionalAccessTokenClaims: stringSliceValue(token["additional_access_token_claims"]),
-		SigningAlgorithm:            stringValue(token["signing_algorithm"]),
-		RequirePKCE:                 boolValue(token["require_pkce"]),
+		ClockSkewLeewaySeconds:      jsonutil.Int(token["clock_skew_leeway_seconds"]),
+		AdditionalIDTokenClaims:     jsonutil.Strings(token["additional_id_token_claims"]),
+		AdditionalAccessTokenClaims: jsonutil.Strings(token["additional_access_token_claims"]),
+		SigningAlgorithm:            jsonutil.String(token["signing_algorithm"]),
+		RequirePKCE:                 jsonutil.Bool(token["require_pkce"]),
 	}
 	if client.RequirePKCE != nil && *client.RequirePKCE {
 		p.RequirePKCE = true
@@ -636,47 +637,4 @@ func validDomainPattern(value string) bool {
 		}
 	}
 	return true
-}
-
-func intValue(v any) int {
-	switch t := v.(type) {
-	case int:
-		return t
-	case int64:
-		return int(t)
-	case float64:
-		return int(t)
-	case json.Number:
-		n, _ := t.Int64()
-		return int(n)
-	default:
-		return 0
-	}
-}
-
-func boolValue(v any) bool {
-	b, _ := v.(bool)
-	return b
-}
-
-func stringValue(v any) string {
-	s, _ := v.(string)
-	return s
-}
-
-func stringSliceValue(v any) []string {
-	switch values := v.(type) {
-	case []string:
-		return append([]string(nil), values...)
-	case []any:
-		out := make([]string, 0, len(values))
-		for _, value := range values {
-			if s, ok := value.(string); ok {
-				out = append(out, s)
-			}
-		}
-		return out
-	default:
-		return nil
-	}
 }

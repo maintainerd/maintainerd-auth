@@ -1,10 +1,8 @@
 package invite
 
 import (
-	"bytes"
 	"context"
 	"errors"
-	"html/template"
 	"log/slog"
 	"time"
 
@@ -471,51 +469,25 @@ func (s *inviteService) requireEmailDelivery(ctx context.Context, tenantID int64
 }
 
 func (s *inviteService) sendInviteEmail(ctx context.Context, tenantID int64, to, inviteURL string) error {
-	var templateEntity *branding.EmailTemplate
-	var err error
-	templateEntity, err = s.emailTemplateRepo.FindByNameAndTenantID(ctx, "user:invite", tenantID)
-	if err != nil || templateEntity == nil {
-		templateEntity, err = s.emailTemplateRepo.FindByName(ctx, "user:invite")
-	}
-	if err != nil {
-		return apperror.NewInternal("failed to fetch invite email template", err)
-	}
-
 	data := struct {
 		InviteURL string
 		LogoURL   string
 	}{
 		InviteURL: inviteURL,
+		LogoURL:   email.GetLogoURL(ctx, s.mailer, tenantID),
 	}
 
-	tmpl, err := template.New("invite_html").Parse(templateEntity.BodyHTML)
+	rendered, err := branding.RenderEmail(ctx, s.emailTemplateRepo, "user:invite", tenantID, data)
 	if err != nil {
-		return apperror.NewInternal("failed to parse HTML invite template", err)
-	}
-	var bodyHTML bytes.Buffer
-	if err := tmpl.Execute(&bodyHTML, data); err != nil {
-		return apperror.NewInternal("failed to execute HTML invite template", err)
-	}
-
-	var bodyPlainStr string
-	if templateEntity.BodyPlain != nil {
-		tmplPlain, err := template.New("invite_plain").Parse(*templateEntity.BodyPlain)
-		if err != nil {
-			return apperror.NewInternal("failed to parse plain invite template", err)
-		}
-		var bodyPlain bytes.Buffer
-		if err := tmplPlain.Execute(&bodyPlain, data); err != nil {
-			return apperror.NewInternal("failed to execute plain invite template", err)
-		}
-		bodyPlainStr = bodyPlain.String()
+		return apperror.NewInternal("failed to render invite email", err)
 	}
 
 	return email.SendEmail(ctx, s.mailer, email.SendEmailParams{
 		TenantID:  tenantID,
 		To:        to,
-		Subject:   templateEntity.Subject,
-		BodyHTML:  bodyHTML.String(),
-		BodyPlain: bodyPlainStr,
+		Subject:   rendered.Subject,
+		BodyHTML:  rendered.BodyHTML,
+		BodyPlain: rendered.BodyPlain,
 	})
 }
 

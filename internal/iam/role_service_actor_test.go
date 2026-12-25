@@ -165,7 +165,7 @@ func TestRoleService_Create_ServiceActor(t *testing.T) {
 		events := &recordingEventService{}
 		svc := mustNewRoleService(RoleServiceDeps{DB: db, RoleRepo: &mockRoleRepo{}, PermissionRepo: &mockPermissionRepo{}, RolePermissionRepo: &mockRolePermissionRepo{}, Actors: actors, Tenants: tenants, AuthEvents: authEvents, EventService: events})
 
-		result, err := svc.Create(context.Background(), "core-agent-role", "desc", false, false, shared.StatusActive, tenantUUID.String(), ServiceActor("core"))
+		result, err := svc.Create(context.Background(), "core-agent-role", "desc", false, false, shared.StatusActive, tenantUUID.String(), shared.ServiceActor("core"))
 		require.NoError(t, err)
 		assert.Equal(t, "core-agent-role", result.Name)
 
@@ -211,7 +211,7 @@ func TestRoleService_Update_ServiceActor(t *testing.T) {
 		EventService:       events,
 	})
 
-	result, err := svc.Update(context.Background(), roleUUID, tenantID, "renamed", "desc", false, false, shared.StatusActive, ServiceActor("core"))
+	result, err := svc.Update(context.Background(), roleUUID, tenantID, "renamed", "desc", false, false, shared.StatusActive, shared.ServiceActor("core"))
 	require.NoError(t, err)
 	assert.Equal(t, "renamed", result.Name)
 	require.Len(t, events.emitted, 1)
@@ -254,7 +254,7 @@ func TestRoleService_RolePermissions_ServiceActor(t *testing.T) {
 			EventService:       events,
 		})
 
-		result, err := svc.AddRolePermissions(allowCallTargets(context.Background()), roleUUID, tenantID, []uuid.UUID{permissionUUID}, ServiceActor("core"))
+		result, err := svc.AddRolePermissions(allowCallTargets(context.Background()), roleUUID, tenantID, []uuid.UUID{permissionUUID}, shared.ServiceActor("core"))
 		require.NoError(t, err)
 		assert.NotNil(t, result)
 		require.Len(t, events.emitted, 1)
@@ -289,7 +289,7 @@ func TestRoleService_RolePermissions_ServiceActor(t *testing.T) {
 		})
 
 		var asked []string
-		_, err := svc.AddRolePermissions(denyCallTargets(context.Background(), &asked), roleUUID, tenantID, []uuid.UUID{permissionUUID}, ServiceActor("core"))
+		_, err := svc.AddRolePermissions(denyCallTargets(context.Background(), &asked), roleUUID, tenantID, []uuid.UUID{permissionUUID}, shared.ServiceActor("core"))
 		require.Error(t, err)
 		assert.Equal(t, []string{"mrn:auth:acme::permission/tenant:delete"}, asked)
 	})
@@ -317,7 +317,7 @@ func TestRoleService_RolePermissions_ServiceActor(t *testing.T) {
 			EventService: events,
 		})
 
-		result, err := svc.RemoveRolePermissions(context.Background(), roleUUID, tenantID, permissionUUID, ServiceActor("core"))
+		result, err := svc.RemoveRolePermissions(context.Background(), roleUUID, tenantID, permissionUUID, shared.ServiceActor("core"))
 		require.NoError(t, err)
 		assert.NotNil(t, result)
 		require.Len(t, events.emitted, 1)

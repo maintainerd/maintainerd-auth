@@ -234,7 +234,7 @@ func TestClientService_Create(t *testing.T) {
 		svc := newTestClientService(gormDB, &mockClientRepo{}, &mockClientURIRepo{}, &mockIdentityProviderReader{},
 			&mockPermissionReader{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleReader{},
 			&mockAPIReader{}, actorReader(tenantID), nil, nil)
-		_, err := svc.Create(context.Background(), tenantID, "test", "Test", "public", "example.com", nil, "active", "not-a-valid-uuid", nil, true, nil, nil, nil, nil, UserActor(actorUUID), nil)
+		_, err := svc.Create(context.Background(), tenantID, "test", "Test", "public", "example.com", nil, "active", "not-a-valid-uuid", nil, true, nil, nil, nil, nil, shared.UserActor(actorUUID), nil)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "invalid identity provider UUID")
 	})
@@ -249,7 +249,7 @@ func TestClientService_Create(t *testing.T) {
 		svc := newTestClientService(gormDB, &mockClientRepo{}, &mockClientURIRepo{}, idpRepo,
 			&mockPermissionReader{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleReader{},
 			&mockAPIReader{}, actorReader(tenantID), nil, nil)
-		_, err := svc.Create(context.Background(), tenantID, "test", "Test", "public", "example.com", nil, "active", uuid.New().String(), nil, true, nil, nil, nil, nil, UserActor(actorUUID), nil)
+		_, err := svc.Create(context.Background(), tenantID, "test", "Test", "public", "example.com", nil, "active", uuid.New().String(), nil, true, nil, nil, nil, nil, shared.UserActor(actorUUID), nil)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "identity provider not found")
 	})
@@ -268,7 +268,7 @@ func TestClientService_Create(t *testing.T) {
 		svc := newTestClientService(gormDB, &mockClientRepo{}, &mockClientURIRepo{}, idpRepo,
 			&mockPermissionReader{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleReader{},
 			&mockAPIReader{}, actorReader(tenantID), nil, nil)
-		_, err := svc.Create(context.Background(), tenantID, "test", "Test", "public", "example.com", nil, "active", uuid.New().String(), nil, true, nil, nil, nil, nil, UserActor(actorUUID), nil)
+		_, err := svc.Create(context.Background(), tenantID, "test", "Test", "public", "example.com", nil, "active", uuid.New().String(), nil, true, nil, nil, nil, nil, shared.UserActor(actorUUID), nil)
 		var notFound *apperror.NotFoundError
 		require.ErrorAs(t, err, &notFound)
 		assert.EqualError(t, err, "identity provider not found")
@@ -289,7 +289,7 @@ func TestClientService_Create(t *testing.T) {
 		svc := newTestClientService(gormDB, &mockClientRepo{}, &mockClientURIRepo{}, idpRepo,
 			&mockPermissionReader{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleReader{},
 			&mockAPIReader{}, userRepo, nil, nil)
-		_, err := svc.Create(context.Background(), tenantID, "test", "Test", "public", "example.com", nil, "active", uuid.New().String(), nil, true, nil, nil, nil, nil, UserActor(actorUUID), nil)
+		_, err := svc.Create(context.Background(), tenantID, "test", "Test", "public", "example.com", nil, "active", uuid.New().String(), nil, true, nil, nil, nil, nil, shared.UserActor(actorUUID), nil)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "actor user not found")
 	})
@@ -311,7 +311,7 @@ func TestClientService_Create(t *testing.T) {
 		svc := newTestClientService(gormDB, &mockClientRepo{}, &mockClientURIRepo{}, idpRepo,
 			&mockPermissionReader{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleReader{},
 			&mockAPIReader{}, userRepo, nil, nil)
-		_, err := svc.Create(context.Background(), tenantID, "test", "Test", "public", "example.com", nil, "active", uuid.New().String(), nil, true, nil, nil, nil, nil, UserActor(actorUUID), nil)
+		_, err := svc.Create(context.Background(), tenantID, "test", "Test", "public", "example.com", nil, "active", uuid.New().String(), nil, true, nil, nil, nil, nil, shared.UserActor(actorUUID), nil)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "access denied")
 	})
@@ -336,7 +336,7 @@ func TestClientService_Create(t *testing.T) {
 		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, idpRepo,
 			&mockPermissionReader{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleReader{},
 			&mockAPIReader{}, userRepo, nil, nil)
-		_, err := svc.Create(context.Background(), tenantID, "test", "Test", "public", "example.com", nil, "active", uuid.New().String(), nil, true, nil, nil, nil, nil, UserActor(actorUUID), nil)
+		_, err := svc.Create(context.Background(), tenantID, "test", "Test", "public", "example.com", nil, "active", uuid.New().String(), nil, true, nil, nil, nil, nil, shared.UserActor(actorUUID), nil)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "already exists")
 	})
@@ -361,7 +361,7 @@ func TestClientService_Create(t *testing.T) {
 		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, idpRepo,
 			&mockPermissionReader{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleReader{},
 			&mockAPIReader{}, userRepo, nil, nil)
-		_, err := svc.Create(context.Background(), tenantID, "test", "Test", "public", "example.com", nil, "active", uuid.New().String(), nil, true, nil, nil, nil, nil, UserActor(actorUUID), nil)
+		_, err := svc.Create(context.Background(), tenantID, "test", "Test", "public", "example.com", nil, "active", uuid.New().String(), nil, true, nil, nil, nil, nil, shared.UserActor(actorUUID), nil)
 		require.Error(t, err)
 	})
 
@@ -384,7 +384,7 @@ func TestClientService_Create(t *testing.T) {
 		svc := newTestClientService(gormDB, &mockClientRepo{}, &mockClientURIRepo{}, idpRepo,
 			&mockPermissionReader{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleReader{},
 			&mockAPIReader{}, userRepo, nil, nil)
-		_, err := svc.Create(context.Background(), tenantID, "test", "Test", "public", "example.com", nil, "active", uuid.New().String(), nil, true, nil, nil, nil, nil, UserActor(actorUUID), nil)
+		_, err := svc.Create(context.Background(), tenantID, "test", "Test", "public", "example.com", nil, "active", uuid.New().String(), nil, true, nil, nil, nil, nil, shared.UserActor(actorUUID), nil)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "rand failure")
 	})
@@ -415,7 +415,7 @@ func TestClientService_Create(t *testing.T) {
 		svc := newTestClientService(gormDB, &mockClientRepo{}, &mockClientURIRepo{}, idpRepo,
 			&mockPermissionReader{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleReader{},
 			&mockAPIReader{}, userRepo, nil, nil)
-		_, err := svc.Create(context.Background(), tenantID, "test", "Test", "public", "example.com", nil, "active", uuid.New().String(), nil, true, nil, nil, nil, nil, UserActor(actorUUID), nil)
+		_, err := svc.Create(context.Background(), tenantID, "test", "Test", "public", "example.com", nil, "active", uuid.New().String(), nil, true, nil, nil, nil, nil, shared.UserActor(actorUUID), nil)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "rand failure on secret")
 	})
@@ -438,7 +438,7 @@ func TestClientService_Create(t *testing.T) {
 		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, idpRepo,
 			&mockPermissionReader{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleReader{},
 			&mockAPIReader{}, userRepo, nil, nil)
-		_, err := svc.Create(context.Background(), tenantID, "test", "Test", "public", "example.com", nil, "active", uuid.New().String(), nil, true, nil, nil, nil, nil, UserActor(actorUUID), nil)
+		_, err := svc.Create(context.Background(), tenantID, "test", "Test", "public", "example.com", nil, "active", uuid.New().String(), nil, true, nil, nil, nil, nil, shared.UserActor(actorUUID), nil)
 		require.Error(t, err)
 	})
 
@@ -460,7 +460,7 @@ func TestClientService_Create(t *testing.T) {
 		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, idpRepo,
 			&mockPermissionReader{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleReader{},
 			&mockAPIReader{}, userRepo, nil, nil)
-		_, err := svc.Create(context.Background(), tenantID, "test", "Test", "public", "example.com", nil, "active", uuid.New().String(), nil, true, nil, nil, nil, nil, UserActor(actorUUID), nil)
+		_, err := svc.Create(context.Background(), tenantID, "test", "Test", "public", "example.com", nil, "active", uuid.New().String(), nil, true, nil, nil, nil, nil, shared.UserActor(actorUUID), nil)
 		require.Error(t, err)
 	})
 
@@ -484,7 +484,7 @@ func TestClientService_Create(t *testing.T) {
 		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, idpRepo,
 			&mockPermissionReader{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleReader{},
 			&mockAPIReader{}, userRepo, nil, nil)
-		res, err := svc.Create(context.Background(), tenantID, "test", "Test", "public", "example.com", nil, "active", uuid.New().String(), nil, true, nil, nil, nil, nil, UserActor(actorUUID), nil)
+		res, err := svc.Create(context.Background(), tenantID, "test", "Test", "public", "example.com", nil, "active", uuid.New().String(), nil, true, nil, nil, nil, nil, shared.UserActor(actorUUID), nil)
 		require.NoError(t, err)
 		assert.NotNil(t, res)
 	})
@@ -509,7 +509,7 @@ func TestClientService_Update(t *testing.T) {
 		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderReader{},
 			&mockPermissionReader{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleReader{},
 			&mockAPIReader{}, actorReader(tenantID), nil, nil)
-		_, err := svc.Update(context.Background(), cUUID, tenantID, "n", "d", "pub", "ex.com", nil, "active", nil, testBoolPtr(true), nil, nil, nil, nil, nil, UserActor(actorUUID), nil, nil)
+		_, err := svc.Update(context.Background(), cUUID, tenantID, "n", "d", "pub", "ex.com", nil, "active", nil, testBoolPtr(true), nil, nil, nil, nil, nil, shared.UserActor(actorUUID), nil, nil)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "not found")
 	})
@@ -527,7 +527,7 @@ func TestClientService_Update(t *testing.T) {
 		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderReader{},
 			&mockPermissionReader{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleReader{},
 			&mockAPIReader{}, userRepo, nil, nil)
-		_, err := svc.Update(context.Background(), cUUID, tenantID, "n", "d", "pub", "ex.com", nil, "active", nil, testBoolPtr(true), nil, nil, nil, nil, nil, UserActor(actorUUID), nil, nil)
+		_, err := svc.Update(context.Background(), cUUID, tenantID, "n", "d", "pub", "ex.com", nil, "active", nil, testBoolPtr(true), nil, nil, nil, nil, nil, shared.UserActor(actorUUID), nil, nil)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "actor user not found")
 	})
@@ -547,7 +547,7 @@ func TestClientService_Update(t *testing.T) {
 		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderReader{},
 			&mockPermissionReader{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleReader{},
 			&mockAPIReader{}, userRepo, nil, nil)
-		_, err := svc.Update(context.Background(), cUUID, tenantID, "n", "d", "pub", "ex.com", nil, "active", nil, testBoolPtr(true), nil, nil, nil, nil, nil, UserActor(actorUUID), nil, nil)
+		_, err := svc.Update(context.Background(), cUUID, tenantID, "n", "d", "pub", "ex.com", nil, "active", nil, testBoolPtr(true), nil, nil, nil, nil, nil, shared.UserActor(actorUUID), nil, nil)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "default")
 	})
@@ -572,7 +572,7 @@ func TestClientService_Update(t *testing.T) {
 		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderReader{},
 			&mockPermissionReader{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleReader{},
 			&mockAPIReader{}, userRepo, nil, nil)
-		_, err := svc.Update(context.Background(), cUUID, tenantID, "new-name", "d", "pub", "ex.com", nil, "active", nil, testBoolPtr(true), nil, nil, nil, nil, nil, UserActor(actorUUID), nil, nil)
+		_, err := svc.Update(context.Background(), cUUID, tenantID, "new-name", "d", "pub", "ex.com", nil, "active", nil, testBoolPtr(true), nil, nil, nil, nil, nil, shared.UserActor(actorUUID), nil, nil)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "already exists")
 	})
@@ -592,7 +592,7 @@ func TestClientService_Update(t *testing.T) {
 		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderReader{},
 			&mockPermissionReader{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleReader{},
 			&mockAPIReader{}, userRepo, nil, nil)
-		_, err := svc.Update(context.Background(), cUUID, tenantID, "test", "d", "pub", "ex.com", nil, "active", nil, testBoolPtr(true), nil, nil, nil, nil, nil, UserActor(actorUUID), nil, nil)
+		_, err := svc.Update(context.Background(), cUUID, tenantID, "test", "d", "pub", "ex.com", nil, "active", nil, testBoolPtr(true), nil, nil, nil, nil, nil, shared.UserActor(actorUUID), nil, nil)
 		require.Error(t, err)
 	})
 
@@ -610,7 +610,7 @@ func TestClientService_Update(t *testing.T) {
 		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderReader{},
 			&mockPermissionReader{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleReader{},
 			&mockAPIReader{}, userRepo, nil, nil)
-		res, err := svc.Update(context.Background(), cUUID, tenantID, "test", "Test", "pub", "ex.com", nil, "active", nil, testBoolPtr(true), nil, nil, nil, nil, nil, UserActor(actorUUID), nil, nil)
+		res, err := svc.Update(context.Background(), cUUID, tenantID, "test", "Test", "pub", "ex.com", nil, "active", nil, testBoolPtr(true), nil, nil, nil, nil, nil, shared.UserActor(actorUUID), nil, nil)
 		require.NoError(t, err)
 		assert.NotNil(t, res)
 	})
@@ -950,7 +950,7 @@ func TestClientService_GrantMutations_RequireActorTenantAccess(t *testing.T) {
 		"foreign actor": foreignActor,
 	} {
 		t.Run(name+" cannot add APIs", func(t *testing.T) {
-			err := buildSvc(t, userRepo).AddClientAPIs(context.Background(), tenantID, cUUID, []uuid.UUID{apiUUID}, UserActor(actorUUID))
+			err := buildSvc(t, userRepo).AddClientAPIs(context.Background(), tenantID, cUUID, []uuid.UUID{apiUUID}, shared.UserActor(actorUUID))
 			require.Error(t, err)
 		})
 		t.Run(name+" cannot remove an API", func(t *testing.T) {
@@ -958,7 +958,7 @@ func TestClientService_GrantMutations_RequireActorTenantAccess(t *testing.T) {
 			require.Error(t, err)
 		})
 		t.Run(name+" cannot add API permissions", func(t *testing.T) {
-			err := buildSvc(t, userRepo).AddClientAPIPermissions(context.Background(), tenantID, cUUID, apiUUID, []uuid.UUID{permUUID}, UserActor(actorUUID))
+			err := buildSvc(t, userRepo).AddClientAPIPermissions(context.Background(), tenantID, cUUID, apiUUID, []uuid.UUID{permUUID}, shared.UserActor(actorUUID))
 			require.Error(t, err)
 		})
 		t.Run(name+" cannot remove an API permission", func(t *testing.T) {
@@ -1006,7 +1006,7 @@ func TestClientService_Update_ValidateTenantAccess(t *testing.T) {
 		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderReader{},
 			&mockPermissionReader{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleReader{},
 			&mockAPIReader{}, userRepo, nil, nil)
-		_, err := svc.Update(context.Background(), cUUID, tenantID, "n", "d", "pub", "ex.com", nil, "active", nil, testBoolPtr(true), nil, nil, nil, nil, nil, UserActor(actorUUID), nil, nil)
+		_, err := svc.Update(context.Background(), cUUID, tenantID, "n", "d", "pub", "ex.com", nil, "active", nil, testBoolPtr(true), nil, nil, nil, nil, nil, shared.UserActor(actorUUID), nil, nil)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "access denied")
 	})
@@ -1029,7 +1029,7 @@ func TestClientService_Update_ValidateTenantAccess(t *testing.T) {
 		svc := newTestClientService(gormDB, clientRepo, &mockClientURIRepo{}, &mockIdentityProviderReader{},
 			&mockPermissionReader{}, &mockClientPermissionRepo{}, &mockClientAPIRepo{}, &mockClientRoleRepo{}, &mockRoleReader{},
 			&mockAPIReader{}, userRepo, nil, nil)
-		_, err := svc.Update(context.Background(), cUUID, tenantID, "new-name", "d", "pub", "ex.com", nil, "active", nil, testBoolPtr(true), nil, nil, nil, nil, nil, UserActor(actorUUID), nil, nil)
+		_, err := svc.Update(context.Background(), cUUID, tenantID, "new-name", "d", "pub", "ex.com", nil, "active", nil, testBoolPtr(true), nil, nil, nil, nil, nil, shared.UserActor(actorUUID), nil, nil)
 		require.Error(t, err)
 	})
 }

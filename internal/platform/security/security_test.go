@@ -547,7 +547,7 @@ func TestMergePasswordPolicy_InvalidJSONReturnsDefault(t *testing.T) {
 }
 
 func TestMergePasswordPolicy_OverridesFields(t *testing.T) {
-	p := MergePasswordPolicy([]byte(`{"min_length":12,"require_upper":false,"history_count":5}`))
+	p := MergePasswordPolicy([]byte(`{"min_length":12,"require_uppercase":false,"password_history_count":5}`))
 	assert.Equal(t, 12, p.MinLength)
 	assert.Equal(t, 128, p.MaxLength)
 	assert.False(t, p.RequireUpper)
@@ -557,7 +557,7 @@ func TestMergePasswordPolicy_OverridesFields(t *testing.T) {
 }
 
 func TestMergePasswordPolicy_AllFields(t *testing.T) {
-	raw := `{"min_length":16,"max_length":64,"require_upper":false,"require_lower":false,"require_digit":false,"require_special":false,"blocklist_enabled":false,"history_count":10,"expiry_days":90}`
+	raw := `{"min_length":16,"max_length":64,"require_uppercase":false,"require_lowercase":false,"require_number":false,"require_symbol":false,"reject_common_passwords":false,"password_history_count":10,"max_age_days":90}`
 	p := MergePasswordPolicy([]byte(raw))
 	assert.Equal(t, 16, p.MinLength)
 	assert.Equal(t, 64, p.MaxLength)

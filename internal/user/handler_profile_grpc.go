@@ -8,6 +8,7 @@ import (
 	authv1 "github.com/maintainerd/maintainerd-auth/api/gen/maintainerd/auth/v1"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/grpcutil"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	"google.golang.org/protobuf/types/known/structpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
@@ -221,14 +222,14 @@ func toUserProfileProto(result *ProfileServiceDataResult) *authv1.UserProfile {
 	profile := &authv1.UserProfile{
 		ProfileId:   result.ProfileUUID.String(),
 		FirstName:   result.FirstName,
-		MiddleName:  stringValue(result.MiddleName),
-		LastName:    stringValue(result.LastName),
-		DisplayName: stringValue(result.DisplayName),
-		Gender:      stringValue(result.Gender),
-		Email:       stringValue(result.Email),
-		Timezone:    stringValue(result.Timezone),
-		Language:    stringValue(result.Language),
-		ProfileUrl:  stringValue(result.ProfileURL),
+		MiddleName:  ptr.Deref(result.MiddleName),
+		LastName:    ptr.Deref(result.LastName),
+		DisplayName: ptr.Deref(result.DisplayName),
+		Gender:      ptr.Deref(result.Gender),
+		Email:       ptr.Deref(result.Email),
+		Timezone:    ptr.Deref(result.Timezone),
+		Language:    ptr.Deref(result.Language),
+		ProfileUrl:  ptr.Deref(result.ProfileURL),
 		IsDefault:   true,
 		Metadata:    profileMapToStruct(result.Metadata),
 		CreatedAt:   timestamppb.New(result.CreatedAt),
@@ -238,11 +239,4 @@ func toUserProfileProto(result *ProfileServiceDataResult) *authv1.UserProfile {
 		profile.Birthdate = result.Birthdate.Format("2006-01-02")
 	}
 	return profile
-}
-
-func stringValue(value *string) string {
-	if value == nil {
-		return ""
-	}
-	return *value
 }

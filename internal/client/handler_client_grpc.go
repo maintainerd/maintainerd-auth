@@ -629,7 +629,7 @@ func (h *ClientGRPCHandler) clientMutationActor(ctx context.Context, targetTenan
 		return ClientActor{}, err
 	}
 	if principal.User != nil {
-		return UserActor(principal.User.UserUUID), nil
+		return shared.UserActor(principal.User.UserUUID), nil
 	}
 	if requestServiceID == "" || clientType != shared.ClientTypeM2M {
 		// Not the sanctioned shape. Refuse with exactly the error the user-actor
@@ -651,7 +651,7 @@ func (h *ClientGRPCHandler) clientGrantActor(ctx context.Context, targetTenantID
 		return ClientActor{}, err
 	}
 	if principal.User != nil {
-		return UserActor(principal.User.UserUUID), nil
+		return shared.UserActor(principal.User.UserUUID), nil
 	}
 	return serviceActorInOwnTenant(principal, targetTenantID)
 }
@@ -663,7 +663,7 @@ func serviceActorInOwnTenant(principal *middleware.GRPCPrincipal, targetTenantID
 		return ClientActor{}, status.Error(codes.PermissionDenied,
 			"a service principal may only manage clients in its own tenant")
 	}
-	return ServiceActor(principal.ServiceName), nil
+	return shared.ServiceActor(principal.ServiceName), nil
 }
 
 func structProtoToMap(s *structpb.Struct) map[string]any {

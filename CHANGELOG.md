@@ -42,6 +42,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   header. An `htu` that spells out the default port is accepted.
 
 ### Fixed
+- **Links in plain-text emails (PLT-024).** The password-reset, magic-link and invite links in the
+  plain-text part of the email were HTML-escaped and refused when opened. Invitation emails now show
+  the tenant's logo, and no email shows a broken image when no logo is set.
 - `GET /openapi.json` answered 500 because the spec had duplicate keys.
 - `PUT /users/{id}/force-password-change` answered 404 for every user, so the console action did
   nothing.

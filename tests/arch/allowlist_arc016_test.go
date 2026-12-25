@@ -16,7 +16,6 @@ var fileRoleAllowList = []string{
 	"internal/client/handler_client_role.go: DTO ClientRoleResponseDTO",                 // ARC-019
 	"internal/event/handler_config.go: DTO eventTypeResponseDTO",                        // ARC-019
 	"internal/event/handler_config.go: DTO tenantEventTypeRequestDTO",                   // ARC-019
-	"internal/federation/foundation.go: logic in derefString",                           // ARC-019
 	"internal/iam/handler_policy_history.go: DTO PolicyHistoryDetailResponseDTO",        // ARC-019
 	"internal/iam/handler_policy_history.go: DTO PolicyHistoryResponseDTO",              // ARC-019
 	"internal/idp/deps.go: logic in ValidateTenantAccess",                               // ARC-019

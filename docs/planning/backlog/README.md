@@ -171,12 +171,12 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | [07-platform-infra](07-platform-infra/README.md) | 0 | 5 | 25 | 20 | 50 | 49/50 | 2 |
 | [08-ecosystem-sdk-integration](08-ecosystem-sdk-integration/README.md) | 0 | 7 | 20 | 8 | 35 | 24/35 | 5 |
 | [09-data-models-performance](09-data-models-performance/README.md) | 1 | 11 | 10 | 8 | 30 | 26/30 | 0 |
-| [10-architecture-consistency](10-architecture-consistency/README.md) | 0 | 7 | 11 | 4 | 22 | 4/22 | 0 |
+| [10-architecture-consistency](10-architecture-consistency/README.md) | 0 | 7 | 11 | 4 | 22 | 5/22 | 0 |
 | [11-testing](11-testing/README.md) | 10 | 8 | 10 | 2 | 30 | 24/30 | 0 |
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 5 | 7 | 7/7 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 13 | 7 | 23 | 23/23 | 0 |
 | [14-frontend](14-frontend/README.md) | 0 | 11 | 86 | 66 | 163 | 162/163 | 0 |
-| **Total** | **17** | **97** | **268** | **177** | **559** | **516/559** | **27** |
+| **Total** | **17** | **97** | **268** | **177** | **559** | **517/559** | **27** |
 
 ### All tickets (most severe first)
 
@@ -207,7 +207,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [ARC-002](10-architecture-consistency/ARC-002-audit-recorded-four-ways-from-handlers-with-silent-gaps.md) | 10-architecture-consistency | 🟠 High | Security-relevant design | Audit and security events are recorded four different ways, from handlers, through optional setters that silently no-op | Confirmed |
 | 🟨 Partial | [ARC-003](10-architecture-consistency/ARC-003-process-wide-mutable-globals-wire-security-collaborators.md) | 10-architecture-consistency | 🟠 High | Architecture | Process-wide mutable globals and function-variable seams wire security collaborators, set from five places, with different nil semantics | Confirmed |
 | 🟨 Partial | [ARC-004](10-architecture-consistency/ARC-004-domain-boundaries-bypassed-through-shadow-tables-and-foreign-sql.md) | 10-architecture-consistency | 🟠 High | Architecture | Domain boundaries are bypassed at the persistence layer — 52 shadow GORM mappings, 29 shadow repositories in `internal/app`, raw SQL on other domains' tables | Confirmed |
-| 🟨 Partial | [ARC-005](10-architecture-consistency/ARC-005-same-rule-implemented-several-times-and-already-drifted.md) | 10-architecture-consistency | 🟠 High | Consistency | The same rule or helper is implemented in several packages, and the copies have already drifted | Confirmed |
+| ✅ Done | [ARC-005](10-architecture-consistency/ARC-005-same-rule-implemented-several-times-and-already-drifted.md) | 10-architecture-consistency | 🟠 High | Consistency | The same rule or helper is implemented in several packages, and the copies have already drifted | Confirmed |
 | ✅ Done | [ARC-006](10-architecture-consistency/ARC-006-rest-and-grpc-paths-diverge-on-validation-and-tenant-resolution.md) | 10-architecture-consistency | 🟠 High | Consistency | REST and gRPC paths to the same service diverge on validation, tenant resolution, helpers and error mapping | Confirmed |
 | ✅ Done | [ARC-022](10-architecture-consistency/ARC-022-access-jwts-minted-at-ten-sites-with-their-own-issuer-audience-rules.md) | 10-architecture-consistency | 🟠 High | Consistency | Access tokens are minted at ten call sites in six packages, and each site picks its own issuer, audience and realm | Confirmed |
 | ✅ Done | [AUN-002](03-authn-mfa-sessions/AUN-002-credential-rate-limiters-never-fire.md) | 03-authn-mfa-sessions | 🟠 High | Security | Every pre-auth rate-limit check in internal/authn reads a counter that nothing increments, so none of them can ever trigger | Confirmed |

@@ -325,7 +325,7 @@ func (s *oauthRegisterService) Register(ctx context.Context, req OAuthClientRegi
 		GrantTypes:               grantTypes,
 		ResponseTypes:            responseTypes,
 		TokenEndpointAuthMethod:  tokenEndpointAuthMethod,
-		IDTokenSignedResponseAlg: ptrOrEmpty(idTokenAlg),
+		IDTokenSignedResponseAlg: ptr.Deref(idTokenAlg),
 		LogoURI:                  req.LogoURI,
 		PolicyURI:                req.PolicyURI,
 		TOSURI:                   req.TOSURI,
@@ -371,7 +371,7 @@ func (s *oauthRegisterService) Read(ctx context.Context, clientIdentifier string
 	// secret is only ever stored hashed, and returning the decryptable copy would
 	// turn a read endpoint into a secret-exfiltration endpoint.
 	return &OAuthClientRegistrationResponseDTO{
-		ClientID:                 ptrOrEmpty(client.Identifier),
+		ClientID:                 ptr.Deref(client.Identifier),
 		ClientIDIssuedAt:         client.CreatedAt.Unix(),
 		ClientSecretExpiresAt:    0,
 		ClientName:               client.DisplayName,
@@ -379,10 +379,10 @@ func (s *oauthRegisterService) Read(ctx context.Context, clientIdentifier string
 		GrantTypes:               []string(client.GrantTypes),
 		ResponseTypes:            []string(client.ResponseTypes),
 		TokenEndpointAuthMethod:  client.TokenEndpointAuthMethod,
-		IDTokenSignedResponseAlg: ptrOrEmpty(client.IDTokenSignedResponseAlg),
-		LogoURI:                  ptrOrEmpty(client.LogoURI),
-		PolicyURI:                ptrOrEmpty(client.PolicyURI),
-		TOSURI:                   ptrOrEmpty(client.TOSURI),
+		IDTokenSignedResponseAlg: ptr.Deref(client.IDTokenSignedResponseAlg),
+		LogoURI:                  ptr.Deref(client.LogoURI),
+		PolicyURI:                ptr.Deref(client.PolicyURI),
+		TOSURI:                   ptr.Deref(client.TOSURI),
 	}, nil
 }
 

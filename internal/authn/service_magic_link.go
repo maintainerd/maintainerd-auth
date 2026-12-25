@@ -1,10 +1,8 @@
 package authn
 
 import (
-	"bytes"
 	"context"
 	"fmt"
-	"html/template"
 	"strings"
 	"time"
 
@@ -344,16 +342,6 @@ func (s *magicLinkService) LoginWithMagicLink(ctx context.Context, token string,
 }
 
 func (s *magicLinkService) sendMagicLinkEmail(ctx context.Context, to, token string, Client *Client, isInternal bool, linkTenantID *string) error {
-	var templateEntity *branding.EmailTemplate
-	var err error
-	templateEntity, err = s.emailTemplateRepo.FindByNameAndTenantID(ctx, MagicLinkTemplateName, clientTenantID(Client))
-	if err != nil || templateEntity == nil {
-		templateEntity, err = s.emailTemplateRepo.FindByName(ctx, MagicLinkTemplateName)
-	}
-	if err != nil {
-		return apperror.NewInternal("failed to fetch magic link email template", err)
-	}
-
 	// Build a signed API URL that the frontend forwards to the verify endpoint.
 	baseURL := fmt.Sprintf("%s/api/v1/magic-link/verify", config.AppPublicHostname)
 	params := map[string]string{"token": token}
@@ -402,26 +390,9 @@ func (s *magicLinkService) sendMagicLinkEmail(ctx context.Context, to, token str
 		LogoURL:      email.GetLogoURL(ctx, s.mailer, clientTenantID(Client)),
 	}
 
-	tmpl, err := template.New("magic_link_html").Parse(templateEntity.BodyHTML)
+	rendered, err := branding.RenderEmail(ctx, s.emailTemplateRepo, MagicLinkTemplateName, clientTenantID(Client), data)
 	if err != nil {
-		return apperror.NewInternal("failed to parse HTML magic link template", err)
-	}
-	var bodyHTML bytes.Buffer
-	if err := tmpl.Execute(&bodyHTML, data); err != nil {
-		return apperror.NewInternal("failed to execute HTML magic link template", err)
-	}
-
-	var bodyPlainStr string
-	if templateEntity.BodyPlain != nil {
-		tmplPlain, err := template.New("magic_link_plain").Parse(*templateEntity.BodyPlain)
-		if err != nil {
-			return apperror.NewInternal("failed to parse plain magic link template", err)
-		}
-		var bodyPlain bytes.Buffer
-		if err := tmplPlain.Execute(&bodyPlain, data); err != nil {
-			return apperror.NewInternal("failed to execute plain magic link template", err)
-		}
-		bodyPlainStr = bodyPlain.String()
+		return apperror.NewInternal("failed to render magic link email", err)
 	}
 
 	return email.SendEmail(ctx, s.mailer, email.SendEmailParams{
@@ -429,8 +400,8 @@ func (s *magicLinkService) sendMagicLinkEmail(ctx context.Context, to, token str
 		// tenant's mail configuration.
 		TenantID:  clientTenantID(Client),
 		To:        to,
-		Subject:   templateEntity.Subject,
-		BodyHTML:  bodyHTML.String(),
-		BodyPlain: bodyPlainStr,
+		Subject:   rendered.Subject,
+		BodyHTML:  rendered.BodyHTML,
+		BodyPlain: rendered.BodyPlain,
 	})
 }

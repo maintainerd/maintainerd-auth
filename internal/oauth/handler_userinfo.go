@@ -69,13 +69,6 @@ func (h *OAuthUserInfoHandler) UserInfo(w http.ResponseWriter, r *http.Request) 
 	_ = json.NewEncoder(w).Encode(resp)
 }
 
-func derefString(s *string) string {
-	if s == nil {
-		return ""
-	}
-	return *s
-}
-
 // bearerChallenge adds the RFC 6750 §3 challenge to a 401 written by the auth
 // middleware in front of UserInfo, so a client library knows to refresh
 // (OAU-031). The shared middleware answers 401 for every API, and only this

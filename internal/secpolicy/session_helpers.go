@@ -1,6 +1,10 @@
 package secpolicy
 
-import "context"
+import (
+	"context"
+
+	"github.com/maintainerd/maintainerd-auth/internal/platform/jsonutil"
+)
 
 // ShouldRevokeSessionsOnPasswordChange reads the tenant session config and
 // returns whether sessions should be revoked on password change. Returns true
@@ -14,7 +18,7 @@ func ShouldRevokeSessionsOnPasswordChange(ctx context.Context, repo SecuritySett
 	if err != nil || ss == nil {
 		return true
 	}
-	cfg, err := NormalizeSecuritySettingConfig(settingKeySession, mapFromJSON(ss.SessionConfig), nil)
+	cfg, err := NormalizeSecuritySettingConfig(settingKeySession, jsonutil.JSONToMap(ss.SessionConfig), nil)
 	if err != nil {
 		return true
 	}

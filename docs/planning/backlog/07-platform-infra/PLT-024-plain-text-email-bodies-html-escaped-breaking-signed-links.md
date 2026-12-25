@@ -34,8 +34,8 @@ Using the HTML engine for a non-HTML MIME part.
 Render `BodyPlain` with `text/template`. The plain part is not HTML, so contextual escaping is unnecessary. Keep `html/template` for `BodyHTML`. Optionally validate tenant templates at save time by parsing both.
 
 ## Acceptance criteria
-- [ ] The rendered plain-text part contains the exact signed URL, byte-for-byte equal to the generated link.
-- [ ] The HTML part remains contextually escaped.
+- [x] The rendered plain-text part contains the exact signed URL, byte-for-byte equal to the generated link.
+- [x] The HTML part remains contextually escaped.
 
 ## Tests to add
 - `template_test.go`: render a plain template containing a URL with `&`, and assert no `&amp;`. Render the HTML template and assert the `href` is properly escaped.
@@ -46,3 +46,6 @@ Render `BodyPlain` with `text/template`. The plain part is not HTML, so contextu
 ## Fix 2026-11-28 (second pass)
 Commit `5ee2830f`. `RenderTemplate` (`internal/platform/email/template.go`) parses `BodyPlain` with `text/template`; `BodyHTML` still uses `html/template`. Test `TestRenderTemplate_PlainPartIsNotHTMLEscaped`: the plain part equals the signed link byte for byte, and the HTML `href` is still escaped (`&amp;`). It failed on the old code.
 Not done: parsing both parts at template save time (optional in the ticket).
+
+## Fix 2026-12-26 (the emails this ticket is about)
+The November fix changed `email.RenderTemplate`, but password reset, magic link and invite rendered their own bodies and still wrote `&amp;` into the plain-text link. They now share that renderer (ARC-005).

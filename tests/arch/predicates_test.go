@@ -14,7 +14,8 @@ var onceRepoWide = []string{
 	"validateUsernameCharset", "UsernameCharset", "isRedeemableBackupCodeHash", "IsBcryptHash",
 	"coalesceAuthEventService", "OrNoop", "clientTenantID", "validateDateFormat",
 	"publicAuthSurface", "writeJSON", "stringClaim", "int64Claim", "stringSliceClaim",
-	"SystemBrandingThemeDefaults",
+	"SystemBrandingThemeDefaults", "mapFromJSON", "derefString", "derefStr", "ptrOrEmpty",
+	"canonicalPasswordConfigAliases", "intFromMap", "boolFromMap",
 }
 
 // R18 / ARC-005: one definition per rule. The allow-list names the copies left
@@ -42,8 +43,6 @@ func TestSharedRulesDefinedOnce(t *testing.T) {
 	ratchet(t, "R18 rule defined more than once", got, []string{
 		// Typed per-domain adapters (each domain has its own User/Tenant/Client
 		// structs); folding them needs a kernel type or port.
-		"ServiceActor in internal/client, internal/iam",
-		"UserActor in internal/client, internal/iam",
 		"ValidateTenantAccess in internal/client, internal/iam, internal/idp, internal/user",
 		"clientTenantID in internal/authn, internal/oauth",
 	})

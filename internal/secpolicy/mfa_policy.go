@@ -3,6 +3,8 @@ package secpolicy
 import (
 	"context"
 	"log/slog"
+
+	"github.com/maintainerd/maintainerd-auth/internal/platform/jsonutil"
 )
 
 // MFAPolicy is the effective MFA configuration for a tenant, resolved from
@@ -53,7 +55,7 @@ func LoadMFAPolicy(ctx context.Context, repo SecuritySettingRepository, tenantID
 	case ss == nil:
 		// A tenant with no row yet is expected during provisioning.
 	default:
-		raw := mapFromJSON(ss.MFAConfig)
+		raw := jsonutil.JSONToMap(ss.MFAConfig)
 		if merged, nerr := NormalizeSecuritySettingConfig(settingKeyMFA, raw, nil); nerr == nil {
 			cfg = merged
 		} else {
@@ -68,20 +70,20 @@ func LoadMFAPolicy(ctx context.Context, repo SecuritySettingRepository, tenantID
 		}
 	}
 	return &MFAPolicy{
-		Mode:                          stringValue(cfg["mode"]),
-		AllowedMethods:                normalizeMFAMethods(stringSliceValue(cfg["allowed_methods"])),
-		TOTPIssuer:                    stringValue(cfg["totp_issuer"]),
-		TrustedDevicePeriodDays:       intValue(cfg["trusted_device_period_days"]),
-		GracePeriodDays:               intValue(cfg["grace_period_days"]),
-		PreferredMethod:               stringValue(cfg["preferred_method"]),
-		AllowSMS:                      boolValue(cfg["allow_sms"]),
-		AllowEmailOTP:                 boolValue(cfg["allow_email_otp"]),
-		TOTPDigits:                    intValue(cfg["totp_digits"]),
-		TOTPPeriodSeconds:             intValue(cfg["totp_period_seconds"]),
-		RecoveryCodesCount:            intValue(cfg["recovery_codes_count"]),
-		RequireMFAForSensitiveActions: boolValue(cfg["require_mfa_for_sensitive_actions"]),
-		AdminGracePeriodDays:          intValue(cfg["admin_grace_period_days"]),
-		StepUpTTLMinutes:              stepUpTTLWithDefault(intValue(cfg["step_up_ttl_minutes"])),
+		Mode:                          jsonutil.String(cfg["mode"]),
+		AllowedMethods:                normalizeMFAMethods(jsonutil.Strings(cfg["allowed_methods"])),
+		TOTPIssuer:                    jsonutil.String(cfg["totp_issuer"]),
+		TrustedDevicePeriodDays:       jsonutil.Int(cfg["trusted_device_period_days"]),
+		GracePeriodDays:               jsonutil.Int(cfg["grace_period_days"]),
+		PreferredMethod:               jsonutil.String(cfg["preferred_method"]),
+		AllowSMS:                      jsonutil.Bool(cfg["allow_sms"]),
+		AllowEmailOTP:                 jsonutil.Bool(cfg["allow_email_otp"]),
+		TOTPDigits:                    jsonutil.Int(cfg["totp_digits"]),
+		TOTPPeriodSeconds:             jsonutil.Int(cfg["totp_period_seconds"]),
+		RecoveryCodesCount:            jsonutil.Int(cfg["recovery_codes_count"]),
+		RequireMFAForSensitiveActions: jsonutil.Bool(cfg["require_mfa_for_sensitive_actions"]),
+		AdminGracePeriodDays:          jsonutil.Int(cfg["admin_grace_period_days"]),
+		StepUpTTLMinutes:              stepUpTTLWithDefault(jsonutil.Int(cfg["step_up_ttl_minutes"])),
 	}
 }
 

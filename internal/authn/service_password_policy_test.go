@@ -200,7 +200,7 @@ func TestCheckPasswordExpiry(t *testing.T) {
 	t.Run("nil PasswordChangedAt is no-op", func(t *testing.T) {
 		repo := &mockSecuritySettingRepo{
 			findDefaultByTenantIDFn: func(int64) (*secpolicy.SecuritySetting, error) {
-				return &secpolicy.SecuritySetting{PasswordConfig: datatypes.JSON([]byte(`{"expiry_days":90}`))}, nil
+				return &secpolicy.SecuritySetting{PasswordConfig: datatypes.JSON([]byte(`{"max_age_days":90}`))}, nil
 			},
 		}
 		user := &User{UserID: 1}
@@ -212,7 +212,7 @@ func TestCheckPasswordExpiry(t *testing.T) {
 	t.Run("expiry days 0 is no-op", func(t *testing.T) {
 		repo := &mockSecuritySettingRepo{
 			findDefaultByTenantIDFn: func(int64) (*secpolicy.SecuritySetting, error) {
-				return &secpolicy.SecuritySetting{PasswordConfig: datatypes.JSON([]byte(`{"expiry_days":0}`))}, nil
+				return &secpolicy.SecuritySetting{PasswordConfig: datatypes.JSON([]byte(`{"max_age_days":0}`))}, nil
 			},
 		}
 		pwdChanged := time.Now()
@@ -225,7 +225,7 @@ func TestCheckPasswordExpiry(t *testing.T) {
 	t.Run("password expired sets ForcePasswordChange", func(t *testing.T) {
 		repo := &mockSecuritySettingRepo{
 			findDefaultByTenantIDFn: func(int64) (*secpolicy.SecuritySetting, error) {
-				return &secpolicy.SecuritySetting{PasswordConfig: datatypes.JSON([]byte(`{"expiry_days":1}`))}, nil
+				return &secpolicy.SecuritySetting{PasswordConfig: datatypes.JSON([]byte(`{"max_age_days":1}`))}, nil
 			},
 		}
 		pwdChanged := time.Now().AddDate(0, 0, -2)
@@ -241,7 +241,7 @@ func TestCheckPasswordExpiry(t *testing.T) {
 	t.Run("password not expired does nothing", func(t *testing.T) {
 		repo := &mockSecuritySettingRepo{
 			findDefaultByTenantIDFn: func(int64) (*secpolicy.SecuritySetting, error) {
-				return &secpolicy.SecuritySetting{PasswordConfig: datatypes.JSON([]byte(`{"expiry_days":90}`))}, nil
+				return &secpolicy.SecuritySetting{PasswordConfig: datatypes.JSON([]byte(`{"max_age_days":90}`))}, nil
 			},
 		}
 		pwdChanged := time.Now()

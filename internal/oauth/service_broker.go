@@ -383,7 +383,7 @@ func (s *oauthAuthorizeService) HandleCallback(ctx context.Context, idpIdentifie
 	// So is an app that asked for acr 2 with acr_values: a federated sign-in
 	// alone is acr 1 (OAU-006).
 	mfaPending := oauthEffectiveSessionPolicy(ctx, s.securitySettingRepo, appClient).RequiredACR == "2" ||
-		!acrValuesAccept(ptrOrEmpty(session.AppACRValues), "1")
+		!acrValuesAccept(ptr.Deref(session.AppACRValues), "1")
 
 	callbackURL := buildBrokerCallbackURL(idpIdentifier)
 	resolved, perr := s.broker.Callbacks.ResolveBrokerUser(ctx, session.IdentityProviderID, code, session.IdpPKCEVerifier, nonce, callbackURL, session.ClientID, mfaPending)
@@ -416,16 +416,16 @@ func (s *oauthAuthorizeService) HandleCallback(ctx context.Context, idpIdentifie
 	// Reconstruct the original OAuth #1 request from the stored session.
 	req := OAuthAuthorizeRequestDTO{
 		ResponseType:        "code",
-		RedirectURI:         ptrOrEmpty(session.AppRedirectURI),
-		State:               ptrOrEmpty(session.AppState),
+		RedirectURI:         ptr.Deref(session.AppRedirectURI),
+		State:               ptr.Deref(session.AppState),
 		Scope:               strings.Join([]string(session.AppScope), " "),
-		Nonce:               ptrOrEmpty(session.AppNonce),
-		CodeChallenge:       ptrOrEmpty(session.AppCodeChallenge),
-		CodeChallengeMethod: ptrOrEmpty(session.AppCodeChallengeMethod),
-		Audience:            ptrOrEmpty(session.AppAudience),
-		DPoPJKT:             ptrOrEmpty(session.AppDPoPJKT),
-		ACRValues:           ptrOrEmpty(session.AppACRValues),
-		Prompt:              ptrOrEmpty(session.AppPrompt),
+		Nonce:               ptr.Deref(session.AppNonce),
+		CodeChallenge:       ptr.Deref(session.AppCodeChallenge),
+		CodeChallengeMethod: ptr.Deref(session.AppCodeChallengeMethod),
+		Audience:            ptr.Deref(session.AppAudience),
+		DPoPJKT:             ptr.Deref(session.AppDPoPJKT),
+		ACRValues:           ptr.Deref(session.AppACRValues),
+		Prompt:              ptr.Deref(session.AppPrompt),
 	}
 
 	if mfaPending {
@@ -558,7 +558,7 @@ func (s *oauthAuthorizeService) brokerMFARedirect(ctx context.Context, sessionRe
 		return "", brokerUserError(err)
 	}
 
-	clientID := ptrOrEmpty(appClient.Identifier)
+	clientID := ptr.Deref(appClient.Identifier)
 	authorize := brokerAuthorizeQuery(clientID, req)
 	q := url.Values{}
 	q.Set("client_id", clientID)
@@ -668,16 +668,16 @@ func (s *oauthAuthorizeService) BrokerResume(ctx context.Context, req BrokerResu
 	// Reconstruct the original authorize request from the stored session.
 	authorizeReq := OAuthAuthorizeRequestDTO{
 		ResponseType:        "code",
-		RedirectURI:         ptrOrEmpty(session.AppRedirectURI),
-		State:               ptrOrEmpty(session.AppState),
+		RedirectURI:         ptr.Deref(session.AppRedirectURI),
+		State:               ptr.Deref(session.AppState),
 		Scope:               strings.Join([]string(session.AppScope), " "),
-		Nonce:               ptrOrEmpty(session.AppNonce),
-		CodeChallenge:       ptrOrEmpty(session.AppCodeChallenge),
-		CodeChallengeMethod: ptrOrEmpty(session.AppCodeChallengeMethod),
-		Audience:            ptrOrEmpty(session.AppAudience),
-		DPoPJKT:             ptrOrEmpty(session.AppDPoPJKT),
-		ACRValues:           ptrOrEmpty(session.AppACRValues),
-		Prompt:              ptrOrEmpty(session.AppPrompt),
+		Nonce:               ptr.Deref(session.AppNonce),
+		CodeChallenge:       ptr.Deref(session.AppCodeChallenge),
+		CodeChallengeMethod: ptr.Deref(session.AppCodeChallengeMethod),
+		Audience:            ptr.Deref(session.AppAudience),
+		DPoPJKT:             ptr.Deref(session.AppDPoPJKT),
+		ACRValues:           ptr.Deref(session.AppACRValues),
+		Prompt:              ptr.Deref(session.AppPrompt),
 	}
 
 	// The user is signed in to the identity app here, so consent (needed, or
@@ -698,7 +698,7 @@ func (s *oauthAuthorizeService) BrokerResume(ctx context.Context, req BrokerResu
 		_, _ = s.broker.AccountLinks.ConsumeConfirmedLink(ctx, req.AccountLinkToken)
 		span.SetStatus(codes.Ok, "consent_required")
 		return &BrokerResumeResult{
-			RedirectURL: s.identityFrontendURL(session.TenantID, "/oauth/authorize") + "?" + brokerAuthorizeQuery(ptrOrEmpty(appClient.Identifier), authorizeReq).Encode(),
+			RedirectURL: s.identityFrontendURL(session.TenantID, "/oauth/authorize") + "?" + brokerAuthorizeQuery(ptr.Deref(appClient.Identifier), authorizeReq).Encode(),
 		}, nil
 	}
 

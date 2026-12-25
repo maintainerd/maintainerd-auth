@@ -43,7 +43,7 @@ func SendSecurityNotice(ctx context.Context, m *Mailer, tenantID int64, to, chan
 		BodyHTML:  "<p>" + html.EscapeString(change) + "</p><p>" + securityNoticeFooter + "</p>",
 		BodyPlain: change + "\n\n" + securityNoticeFooter,
 	}
-	if rendered, err := RenderTemplate(m, SecurityNoticeTemplate, tenantID, data); err == nil {
+	if rendered, err := RenderTemplate(ctx, m, SecurityNoticeTemplate, tenantID, data); err == nil {
 		msg = rendered
 	}
 	if err := SendEmail(ctx, m, SendEmailParams{

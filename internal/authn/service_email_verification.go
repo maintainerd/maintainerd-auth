@@ -1,10 +1,8 @@
 package authn
 
 import (
-	"bytes"
 	"context"
 	"fmt"
-	"html/template"
 	"strings"
 	"time"
 
@@ -397,19 +395,6 @@ func (s *emailVerificationService) invalidateUserContextCache(ctx context.Contex
 }
 
 func (s *emailVerificationService) sendVerificationEmail(ctx context.Context, tenantID int64, to, otp string) error {
-	// The tenant's own template first, then the platform default (TEN-011),
-	// like the reset, magic-link and invite mail.
-	templateEntity, err := s.emailTemplateRepo.FindByNameAndTenantID(ctx, EmailVerificationTemplateName, tenantID)
-	if err != nil || templateEntity == nil {
-		templateEntity, err = s.emailTemplateRepo.FindByName(ctx, EmailVerificationTemplateName)
-	}
-	if err != nil {
-		return apperror.NewInternal("failed to fetch verification email template", err)
-	}
-	if templateEntity == nil {
-		return apperror.NewInternal("verification email template not found", nil)
-	}
-
 	data := struct {
 		OTP     string
 		LogoURL string
@@ -418,26 +403,9 @@ func (s *emailVerificationService) sendVerificationEmail(ctx context.Context, te
 		LogoURL: email.GetLogoURL(ctx, s.mailer, tenantID),
 	}
 
-	tmpl, err := template.New("verify_html").Parse(templateEntity.BodyHTML)
+	rendered, err := branding.RenderEmail(ctx, s.emailTemplateRepo, EmailVerificationTemplateName, tenantID, data)
 	if err != nil {
-		return apperror.NewInternal("failed to parse HTML verification template", err)
-	}
-	var bodyHTML bytes.Buffer
-	if err := tmpl.Execute(&bodyHTML, data); err != nil {
-		return apperror.NewInternal("failed to execute HTML verification template", err)
-	}
-
-	var bodyPlainStr string
-	if templateEntity.BodyPlain != nil {
-		tmplPlain, err := template.New("verify_plain").Parse(*templateEntity.BodyPlain)
-		if err != nil {
-			return apperror.NewInternal("failed to parse plain verification template", err)
-		}
-		var bodyPlain bytes.Buffer
-		if err := tmplPlain.Execute(&bodyPlain, data); err != nil {
-			return apperror.NewInternal("failed to execute plain verification template", err)
-		}
-		bodyPlainStr = bodyPlain.String()
+		return apperror.NewInternal("failed to render verification email", err)
 	}
 
 	return email.SendEmail(ctx, s.mailer, email.SendEmailParams{
@@ -445,8 +413,8 @@ func (s *emailVerificationService) sendVerificationEmail(ctx context.Context, te
 		// tenant's mail configuration.
 		TenantID:  tenantID,
 		To:        to,
-		Subject:   templateEntity.Subject,
-		BodyHTML:  bodyHTML.String(),
-		BodyPlain: bodyPlainStr,
+		Subject:   rendered.Subject,
+		BodyHTML:  rendered.BodyHTML,
+		BodyPlain: rendered.BodyPlain,
 	})
 }

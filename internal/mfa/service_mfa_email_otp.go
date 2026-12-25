@@ -63,7 +63,7 @@ func (s *mfaService) EnrollEmailOTP(ctx context.Context, userID int64, emailAddr
 		OTP:     otpCode,
 		LogoURL: email.GetLogoURL(ctx, s.mailer, tenantID),
 	}
-	rendered, renderErr := email.RenderTemplate(s.mailer, "user:mfa:enroll", tenantID, data)
+	rendered, renderErr := email.RenderTemplate(ctx, s.mailer, "user:mfa:enroll", tenantID, data)
 	if renderErr != nil {
 		slog.WarnContext(ctx, "email OTP enroll template render failed", "error", renderErr)
 		return apperror.NewInternal("failed to render email OTP template", renderErr)

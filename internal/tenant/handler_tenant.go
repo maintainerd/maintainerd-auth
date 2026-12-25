@@ -12,6 +12,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/branding"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/jsonutil"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/pagination"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
@@ -389,46 +390,25 @@ func (h *TenantHandler) publicSecurityConfigs(ctx context.Context, tenantID int6
 	var regCfg *RegistrationConfigPublic
 	if pwd, err := h.securitySettingService.GetPasswordConfig(ctx, tenantID); err == nil {
 		pwdCfg = &PasswordConfigPublic{
-			MinLength:             intFromMap(pwd, "min_length"),
-			MaxLength:             intFromMap(pwd, "max_length"),
-			RequireUppercase:      boolFromMap(pwd, "require_uppercase"),
-			RequireLowercase:      boolFromMap(pwd, "require_lowercase"),
-			RequireNumber:         boolFromMap(pwd, "require_number"),
-			RequireSymbol:         boolFromMap(pwd, "require_symbol"),
-			MinStrengthScore:      intFromMap(pwd, "min_strength_score"),
-			RejectCommonPasswords: boolFromMap(pwd, "reject_common_passwords"),
-			CheckHibp:             boolFromMap(pwd, "check_hibp"),
+			MinLength:             jsonutil.Int(pwd["min_length"]),
+			MaxLength:             jsonutil.Int(pwd["max_length"]),
+			RequireUppercase:      jsonutil.Bool(pwd["require_uppercase"]),
+			RequireLowercase:      jsonutil.Bool(pwd["require_lowercase"]),
+			RequireNumber:         jsonutil.Bool(pwd["require_number"]),
+			RequireSymbol:         jsonutil.Bool(pwd["require_symbol"]),
+			MinStrengthScore:      jsonutil.Int(pwd["min_strength_score"]),
+			RejectCommonPasswords: jsonutil.Bool(pwd["reject_common_passwords"]),
+			CheckHibp:             jsonutil.Bool(pwd["check_hibp"]),
 		}
 	}
 	if reg, err := h.securitySettingService.GetRegistrationConfig(ctx, tenantID); err == nil {
 		regCfg = &RegistrationConfigPublic{
-			SelfRegistrationEnabled:  boolFromMap(reg, "self_registration_enabled"),
-			RequireEmailVerification: boolFromMap(reg, "require_email_verification"),
-			CaptchaOnSignup:          boolFromMap(reg, "captcha_on_signup"),
+			SelfRegistrationEnabled:  jsonutil.Bool(reg["self_registration_enabled"]),
+			RequireEmailVerification: jsonutil.Bool(reg["require_email_verification"]),
+			CaptchaOnSignup:          jsonutil.Bool(reg["captcha_on_signup"]),
 		}
 	}
 	return pwdCfg, regCfg
-}
-
-func intFromMap(m map[string]any, key string) int {
-	if v, ok := m[key]; ok {
-		switch n := v.(type) {
-		case float64:
-			return int(n)
-		case int:
-			return n
-		}
-	}
-	return 0
-}
-
-func boolFromMap(m map[string]any, key string) bool {
-	if v, ok := m[key]; ok {
-		if b, ok := v.(bool); ok {
-			return b
-		}
-	}
-	return false
 }
 
 // Create Tenant

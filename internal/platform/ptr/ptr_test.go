@@ -38,3 +38,8 @@ func TestTimePtr(t *testing.T) {
 	assert.NotNil(t, tp)
 	assert.Equal(t, now, *tp)
 }
+
+func TestDeref(t *testing.T) {
+	assert.Empty(t, ptr.Deref(nil))
+	assert.Equal(t, "hello", ptr.Deref(ptr.Ptr("hello")))
+}

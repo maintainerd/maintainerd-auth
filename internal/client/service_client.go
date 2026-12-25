@@ -146,20 +146,7 @@ type ClientServiceGetResult struct {
 // A zero ClientActor is refused (fail closed): a mutation with no verifiable
 // principal has no attribution and no tenant boundary to check — the exact
 // hole the request-body actor field used to open.
-type ClientActor struct {
-	UserUUID    *uuid.UUID
-	ServiceName string
-}
-
-// UserActor wraps a human administrator's UUID as the acting principal.
-func UserActor(userUUID uuid.UUID) ClientActor {
-	return ClientActor{UserUUID: &userUUID}
-}
-
-// ServiceActor names a service principal as the acting principal.
-func ServiceActor(name string) ClientActor {
-	return ClientActor{ServiceName: name}
-}
+type ClientActor = shared.MutationActor
 
 type ClientService interface {
 	Get(ctx context.Context, filter ClientServiceGetFilter) (*ClientServiceGetResult, error)

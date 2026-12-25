@@ -1,12 +1,10 @@
 package authn
 
 import (
-	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"fmt"
-	"html/template"
 	"time"
 
 	"github.com/maintainerd/maintainerd-auth/internal/branding"
@@ -228,16 +226,6 @@ func generateSecureToken(length int) string {
 }
 
 func (s *forgotPasswordService) sendPasswordResetEmail(ctx context.Context, to, resetToken string, Client *Client, isInternal bool, linkTenantID *string) error {
-	var templateEntity *branding.EmailTemplate
-	var err error
-	templateEntity, err = s.emailTemplateRepo.FindByNameAndTenantID(ctx, "user:password:reset", clientTenantID(Client))
-	if err != nil || templateEntity == nil {
-		templateEntity, err = s.emailTemplateRepo.FindByName(ctx, "user:password:reset")
-	}
-	if err != nil {
-		return apperror.NewInternal("failed to fetch password reset email template", err)
-	}
-
 	// Create signed URL for password reset
 	baseURL := fmt.Sprintf("%s/api/v1/reset-password", config.AppPublicHostname)
 	params := map[string]string{"token": resetToken}
@@ -292,39 +280,19 @@ func (s *forgotPasswordService) sendPasswordResetEmail(ctx context.Context, to, 
 		LogoURL:  email.GetLogoURL(ctx, s.mailer, clientTenantID(Client)),
 	}
 
-	// Parse HTML template
-	tmpl, err := template.New("reset_html").Parse(templateEntity.BodyHTML)
+	rendered, err := branding.RenderEmail(ctx, s.emailTemplateRepo, "user:password:reset", clientTenantID(Client), data)
 	if err != nil {
-		return apperror.NewInternal("failed to parse HTML reset template", err)
-	}
-	var bodyHTML bytes.Buffer
-	if err := tmpl.Execute(&bodyHTML, data); err != nil {
-		return apperror.NewInternal("failed to execute HTML reset template", err)
+		return apperror.NewInternal("failed to render password reset email", err)
 	}
 
-	// Parse plain-text template if available
-	var bodyPlainStr string
-	if templateEntity.BodyPlain != nil {
-		tmplPlain, err := template.New("reset_plain").Parse(*templateEntity.BodyPlain)
-		if err != nil {
-			return apperror.NewInternal("failed to parse plain reset template", err)
-		}
-		var bodyPlain bytes.Buffer
-		if err := tmplPlain.Execute(&bodyPlain, data); err != nil {
-			return apperror.NewInternal("failed to execute plain reset template", err)
-		}
-		bodyPlainStr = bodyPlain.String()
-	}
-
-	// Send email
 	return email.SendEmail(ctx, s.mailer, email.SendEmailParams{
 		// Without this the provider lookup runs with tenant 0, misses, and falls
 		// back to the SYSTEM tenant's SMTP config — so a tenant's password-reset
 		// mail would go out through another tenant's server and From address.
 		TenantID:  clientTenantID(Client),
 		To:        to,
-		Subject:   templateEntity.Subject,
-		BodyHTML:  bodyHTML.String(),
-		BodyPlain: bodyPlainStr,
+		Subject:   rendered.Subject,
+		BodyHTML:  rendered.BodyHTML,
+		BodyPlain: rendered.BodyPlain,
 	})
 }

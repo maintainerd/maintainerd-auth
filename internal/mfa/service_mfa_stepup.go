@@ -100,7 +100,7 @@ func (s *mfaService) SendStepUpSMS(ctx context.Context, userID int64) error {
 		slog.WarnContext(ctx, "SMS provider init failed; MFA step-up OTP not delivered", "error", smsErr, "phone", phoneRecord.Phone, "otp", security.RedactedOTP(otpCode))
 	} else if provider != nil {
 		data := struct{ OTP string }{OTP: otpCode}
-		msg, tplErr := sms.RenderTemplate(s.messenger, "sms:mfa:stepup", tenantID, data)
+		msg, tplErr := sms.RenderTemplate(ctx, s.messenger, "sms:mfa:stepup", tenantID, data)
 		if tplErr != nil {
 			slog.WarnContext(ctx, "SMS template render failed, using fallback", "error", tplErr)
 			msg = fmt.Sprintf("Your step-up code is: %s", otpCode)
@@ -161,7 +161,7 @@ func (s *mfaService) SendStepUpEmailOTP(ctx context.Context, userID int64) error
 		OTP:     otpCode,
 		LogoURL: email.GetLogoURL(ctx, s.mailer, tenantID),
 	}
-	rendered, renderErr := email.RenderTemplate(s.mailer, "user:mfa:stepup", tenantID, data)
+	rendered, renderErr := email.RenderTemplate(ctx, s.mailer, "user:mfa:stepup", tenantID, data)
 	if renderErr != nil {
 		slog.WarnContext(ctx, "email OTP template render failed", "error", renderErr)
 		return apperror.NewInternal("failed to render email OTP template", renderErr)

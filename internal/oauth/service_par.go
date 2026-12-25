@@ -262,7 +262,7 @@ func (s *oauthPARService) ConsumeRequestURI(ctx context.Context, requestURI stri
 		Nonce:               nonce,
 		CodeChallenge:       parReq.CodeChallenge,
 		CodeChallengeMethod: parReq.CodeChallengeMethod,
-		Audience:            ptrOrEmpty(parReq.Audience),
+		Audience:            ptr.Deref(parReq.Audience),
 		Prompt:              parReq.ExtraParams["prompt"],
 		MaxAge:              parReq.ExtraParams["max_age"],
 		ACRValues:           parReq.ExtraParams["acr_values"],

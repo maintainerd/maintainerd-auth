@@ -3,6 +3,7 @@ package security
 import (
 	"context"
 	"net"
+	"net/http"
 	"strconv"
 	"testing"
 	"time"
@@ -149,4 +150,18 @@ func TestIsDisallowedOutboundIP(t *testing.T) {
 			assert.Equal(t, tt.want, IsDisallowedOutboundIP(net.ParseIP(tt.ip)))
 		})
 	}
+}
+
+func TestNewTransport(t *testing.T) {
+	original := http.DefaultTransport
+	t.Cleanup(func() { http.DefaultTransport = original })
+
+	clone := NewTransport()
+	assert.NotSame(t, original, clone, "changing it must not change the shared default")
+	assert.Positive(t, clone.TLSHandshakeTimeout)
+
+	// Tracing libraries replace the default with their own round tripper.
+	http.DefaultTransport = http.NewFileTransport(http.Dir(t.TempDir()))
+	assert.Positive(t, NewTransport().TLSHandshakeTimeout)
+	assert.Positive(t, NewTransport().IdleConnTimeout)
 }

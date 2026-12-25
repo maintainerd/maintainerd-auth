@@ -34,8 +34,8 @@ func (r *eventPublicIDResolver) UserUUIDByID(ctx context.Context, id int64) (uui
 	if r == nil || r.userRepo == nil || id <= 0 {
 		return uuid.Nil, false
 	}
-	if v, ok := r.userCache.Load(id); ok {
-		return v.(uuid.UUID), true
+	if u, ok := loadAs[uuid.UUID](&r.userCache, id); ok {
+		return u, true
 	}
 	u, err := r.userRepo.FindByID(ctx, id)
 	if err != nil || u == nil || u.UserUUID == uuid.Nil {

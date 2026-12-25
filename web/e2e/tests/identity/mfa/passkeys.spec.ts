@@ -5,13 +5,10 @@ import { apiSession, apiSessionNoMfa, enrolTotp, signIn, statusOf, virtualAuthen
 
 // Identity › MFA › passkeys (WebAuthn).
 //
-// The browser ceremony runs with Chromium's virtual authenticator, but only on a
-// stack whose WebAuthn relying-party id covers the identity host
-// (WEBAUTHN_RP_ID, docs/contributing/environment-variables.md). The e2e stack
-// does not set it: the id then comes from the API host (api.e2e.localhost),
-// which is not a suffix of identity.e2e.localhost, and the browser refuses the
-// ceremony. I-MFA-13 therefore skips itself on such a stack, and the rest of the
-// passkey page is covered by stubbing navigator.credentials and by the API.
+// The browser ceremony runs with Chromium's virtual authenticator. It needs a
+// WebAuthn relying-party id that covers the identity host: scripts/stack.sh sets
+// WEBAUTHN_RP_ID, as docs/contributing/environment-variables.md asks of a
+// deployment. The error cases stub navigator.credentials or call the API.
 
 test.setTimeout(90_000)
 
@@ -33,7 +30,7 @@ test.describe('passkeys', () => {
       await probe.dispose()
     }
     const host = new URL(IDENTITY).hostname
-    test.skip(host !== rpId && !host.endsWith(`.${rpId}`), `the stack's WebAuthn RP id is ${rpId}: set WEBAUTHN_RP_ID to a parent of ${host} to run the ceremony`)
+    expect(host.endsWith(`.${rpId}`), `the relying-party id ${rpId} covers ${host}`).toBe(true)
 
     await virtualAuthenticator(page)
     await signIn(page, user)

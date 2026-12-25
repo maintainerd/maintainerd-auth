@@ -299,8 +299,9 @@ var dummyPasswordHashes sync.Map // algorithm -> []byte
 // hash is cached for every request, so ctx's cancellation is not used.
 func DummyPasswordHash(ctx context.Context, algorithm string) []byte {
 	algorithm = strings.ToLower(strings.TrimSpace(algorithm))
-	if v, ok := dummyPasswordHashes.Load(algorithm); ok {
-		return v.([]byte)
+	if v, _ := dummyPasswordHashes.Load(algorithm); v != nil {
+		h, _ := v.([]byte)
+		return h
 	}
 	h, err := HashPasswordWithPolicy(context.WithoutCancel(ctx), []byte("dummy_password_for_timing_safety"), PasswordPolicy{HashAlgorithm: algorithm})
 	if err != nil {
@@ -308,7 +309,8 @@ func DummyPasswordHash(ctx context.Context, algorithm string) []byte {
 		return GetDummyBcryptHash()
 	}
 	v, _ := dummyPasswordHashes.LoadOrStore(algorithm, h)
-	return v.([]byte)
+	stored, _ := v.([]byte)
+	return stored
 }
 
 // ============================================================================

@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (case 8: the golangci-lint baseline allow-list in `.golangci.yml` still has to shrink) |
+| Status | ✅ Done |
 | Type | CI gate |
 | Severity | Medium |
 | Tier | DAST/SAST |
@@ -27,13 +27,13 @@ The static tools also only use generic rules. This codebase has its own sharp ed
 |---|---|---|---|
 | 1 | ZAP baseline (passive) against the identity UI, the console UI, and the public and internal API hosts of the TST-014 stack | no High; Mediums triaged in `.zap/rules.tsv` | ✅ Done (nightly `dast.yml`; Mediums triaged in `.zap/rules.tsv` / `.zap/known-alerts.tsv`) |
 | 2 | ZAP API scan driven by `docs/openapi.yaml` with an authenticated context (bearer from a seeded admin) | no High; no 5xx with stack traces; no reflected input | ✅ Done (nightly `dast.yml`, admin bearer on the control plane) |
-| 3 | Semgrep rule: in `internal/platform/middleware` and `internal/server`, `jwt.ValidateTokenWithContext(` is forbidden; use `ValidateAccessTokenWithContext` | flags `multi_issuer_middleware.go:107` today | ⬜ Todo |
-| 4 | Semgrep rule: `http.DefaultClient`, `http.Get(` or `&http.Client{}` without the safe transport in non-test code under `internal/` | — | ⬜ Todo |
-| 5 | Semgrep rule: GORM `Where(` on a tenant-owned model without `tenant_id` in the same chain (heuristic, advisory) | — | ⬜ Todo |
-| 6 | Semgrep rule: `==` comparison of strings named `*secret*`, `*code*`, `*otp*`, `*verifier*`; require `subtle.ConstantTimeCompare` | — | ⬜ Todo |
-| 7 | Semgrep rule: logging calls containing `password`, `secret`, `token`, `code_verifier` or `Authorization` values | — | ⬜ Todo |
+| 3 | Semgrep rule: in `internal/platform/middleware` and `internal/server`, `jwt.ValidateTokenWithContext(` is forbidden; use `ValidateAccessTokenWithContext` | flags `multi_issuer_middleware.go:107` today | ✅ Done (blocking) |
+| 4 | Semgrep rule: `http.DefaultClient`, `http.Get(` or `&http.Client{}` without the safe transport in non-test code under `internal/` | — | ✅ Done (blocking) |
+| 5 | Semgrep rule: GORM `Where(` on a tenant-owned model without `tenant_id` in the same chain (heuristic, advisory) | — | ✅ Done (`tests/arch` tenant-scope tests, blocking) |
+| 6 | Semgrep rule: `==` comparison of strings named `*secret*`, `*code*`, `*otp*`, `*verifier*`; require `subtle.ConstantTimeCompare` | — | ✅ Done (blocking) |
+| 7 | Semgrep rule: logging calls containing `password`, `secret`, `token`, `code_verifier` or `Authorization` values | — | ✅ Done (blocking) |
 | 8 | golangci-lint: enable `gosec`, `errcheck`, `bodyclose`, `noctx`, `contextcheck`, `errorlint`, `forcetypeassert`, `nilerr`, `sqlclosecheck`, `rowserrcheck`, `exhaustive` | baseline with `//nolint` justifications | ✅ Done (baseline allow-list) |
-| 9 | Re-evaluate the gosec exclusions G101 and G115 per path rather than globally | — | ⬜ Todo |
+| 9 | Re-evaluate the gosec exclusions G101 and G115 per path rather than globally | — | ✅ Done (per-site `#nosec`) |
 
 ## Harness / tooling needed
 - `zaproxy/action-baseline` and `zaproxy/action-api-scan` in the nightly workflow against TST-014.
@@ -41,7 +41,7 @@ The static tools also only use generic rules. This codebase has its own sharp ed
 
 ## Done when
 - [x] The nightly ZAP job runs with a triaged rules file
-- [ ] Custom Semgrep rules 3–7 are blocking on PRs
+- [x] Custom Semgrep rules 3–7 are blocking on PRs (case 5 as an arch test)
 - [x] The extended golangci linters are enabled
 
 ## Related
@@ -123,3 +123,11 @@ The scan of run 51780282218 found two things.
 
 - **`GET /openapi.json` answered 500 on the control and management ports.** The nights of 2026-12-24 and 25 both show it. An edit of 2026-12-23 had put the `search` parameter inside `include_total` in `docs/openapi.yaml`, so the document had duplicate keys and did not parse. The route tests read the spec into a struct that skips `components`, so they passed. The spec is repaired and `TestServeOpenAPISpecServesTheWholeSpec` calls the route itself. ZAP reported the 500 as a warning, which does not fail the job.
 - **SQL injection on `GET /users?page=2/2` (High, failed the job): false positive.** `page` goes through `strconv.Atoi` and never reaches SQL as text; the differing answer was a 429 from the management rate limit, which the active scan passes. The scan stack now runs without that limit (`MANAGEMENT_TENANT_RATE_LIMIT_PER_MINUTE=0` in `tests/load/stack/compose.yml`), so the rule stays active on `/users`.
+
+## Fix 2026-12-26
+
+- **Cases 6 and 7 block.** The constant-time rule matched any name that contains `otp` or `secret`, such as `UserOTPID`; it now needs the name to end in one (or in its hash or digest). The credential-log rule accepts `security.RedactedOTP(...)`. Both are ERROR with no finding in 860 files; a scratch file with five bad lines is flagged on all five. The conditional-assertion rule (TST-027) stays advisory: most of its hits are table tests.
+- **Case 8: no TST-024 entry is left** in the allow-list (528 to 489 entries). The 18 `forcetypeassert` entries are fixed in code: caches and context values use the checked form, `validateToken` parses into its own claims map, and the five outbound clients share `security.NewTransport`, which no longer panics when a tracing library has replaced `http.DefaultTransport`. The one-off gosec findings carry `//nolint:gosec // <rule>: <reason>` on their line.
+- Two gosec rules are scoped out as a whole, each with its reason in `.golangci.yml`: G120 (form without a body limit), because every plane caps the body at 1 MiB, now proven by `TestEveryPlaneCapsTheRequestBody`; and G706 (log injection), because logs are JSON.
+
+**Tests:** semgrep 1.186.0 (the CI version), golangci-lint 2.11.4 (0 issues, no stale entry), unit, arch and the whole integration suite.

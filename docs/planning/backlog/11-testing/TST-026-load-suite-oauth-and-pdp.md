@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | 🟨 Partial (cases 1 and 6 cannot meet their full-run targets until OAU-039, OAU-040, IAM-030 and IAM-034 land; the full run stays a manual release step) |
+| Status | 🟨 Partial (left: the full run at 500 rps on release hardware, with its results in the release notes) |
 | Type | Test harness · CI gate |
 | Severity | Low |
 | Tier | Load |
@@ -26,12 +26,12 @@ The existing k6 script hits login, user list and auth-events only. Its login che
 ## Test cases
 | # | Case (given / when / then) | Asserts | Status |
 |---|---|---|---|
-| 1 | `client_credentials` at 500 rps for 5 min | p95 < 150 ms, p99 < 400 ms, error < 0.1 %; **every** response is 200 with a verifiable JWT (sampled verification) | 🟨 Smoke nightly at 5 rps; 500 rps blocked by OAU-039, OAU-040 |
+| 1 | `client_credentials` at 500 rps for 5 min | p95 < 150 ms, p99 < 400 ms, error < 0.1 %; **every** response is 200 with a verifiable JWT (sampled verification) | 🟨 Smoke nightly at 5 rps, 50 rps in the scale run (p95 70 to 115 ms); 500 rps in the full run |
 | 2 | Refresh rotation under load (unique refresh credential per VU) | no `invalid_grant` false positives (no reuse detection triggered by races); rotation chain intact | ✅ Done (nightly smoke) |
 | 3 | Auth code + PKCE, scripted (pre-minted codes via the test seam, or the browser module) | p95 within budget; no code redeemed twice | ✅ Done (nightly smoke) |
 | 4 | JWKS and discovery at 2k rps | cached (`Cache-Control`), p95 < 20 ms | ✅ Done (nightly smoke at 50 rps; 2k rps in the full run) |
 | 5 | Introspect and userinfo with the JTI denylist populated (100k entries in Redis) | p95 < 50 ms | ✅ Done (nightly smoke; introspect bounded by OAU-039) |
-| 6 | gRPC PDP `Authorize` via `ghz` or xk6-grpc with realistic policy sets (50 docs × 20 statements) | p95 < 5 ms | 🟨 Smoke nightly at 8 rps; 200 rps blocked by IAM-030, p95 by IAM-034 |
+| 6 | gRPC PDP `Authorize` via `ghz` or xk6-grpc with realistic policy sets (50 docs × 20 statements) | p95 < 5 ms | ✅ Done (nightly smoke at 8 rps; 80 rps in the scale run, p95 1.8 to 2.6 ms) |
 | 7 | Password login: success **and** failure, measured separately; checks require exactly the expected status | the success check requires 200; the failure check requires 401 | ✅ Done |
 | 8 | Rate-limit behaviour: a single IP above the limit gets 429 + `Retry-After`, while distributed VUs below it are unaffected | — | ✅ Done (nightly smoke) |
 | 9 | Nightly smoke (1 min, 20 VUs) on the TST-014 stack; the full run is release-blocking | — | ✅ Done (`dast.yml`) |
@@ -100,3 +100,6 @@ Not run in CI yet: every step ran locally against the stack; the first scheduled
 
 **DB:** none
 
+## Update 2026-12-26
+
+The four blockers (OAU-039, OAU-040, IAM-030, IAM-034) are done. The smoke runs nightly, and the scale run (TST-030) meets the case 1 and 6 latency targets at 1M users: `client_credentials` p95 70 ms (target 150), `Authorize` p95 1.8 ms (target 5). What is left is the full run at 500 rps, a release step on hardware like production's.

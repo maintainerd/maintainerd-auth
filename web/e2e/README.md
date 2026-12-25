@@ -42,6 +42,14 @@ npm run stack:build          # both SPAs + the binary, into .stack/
 npx playwright test          # starts the binary and the TLS edge itself
 ```
 
+The first-run wizard needs an instance nobody has set up, so it runs on its own
+database (`tests/first-run`):
+
+```bash
+createdb maintainerd_first_run
+npx playwright test --config playwright.first-run.config.ts
+```
+
 Drop and recreate the database before each run. On failure, `npx playwright
 show-report` and the traces in `test-results/` show what happened.
 

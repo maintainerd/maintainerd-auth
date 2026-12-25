@@ -38,7 +38,8 @@ var jwkThumbprintPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{43}$`)
 const tokenTypeBearer = "Bearer"
 
 func validatePrompt(value any) error {
-	values := strings.Fields(value.(string))
+	prompt, _ := value.(string)
+	values := strings.Fields(prompt)
 	for _, v := range values {
 		switch v {
 		case promptNone:

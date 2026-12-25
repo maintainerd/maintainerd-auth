@@ -14,6 +14,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/database"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"go.opentelemetry.io/otel/codes"
 )
@@ -61,7 +62,7 @@ type LogoutClientReader interface {
 // says which of them registered a logout URI, and identities resolves the
 // per-client `sub` each RP knows the user by.
 func NewBackchannelLogoutNotifier(participants SessionParticipantRepository, clients LogoutClientReader, identities UserIdentityRepository) BackchannelLogoutNotifier {
-	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport := security.NewTransport()
 	// The same SSRF guard as client jwks_uri fetches: dial only a validated,
 	// non-internal address, and never through an environment proxy.
 	transport.DialContext = clientJWKSResolveAndValidate

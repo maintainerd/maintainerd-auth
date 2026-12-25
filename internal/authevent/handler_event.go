@@ -114,7 +114,7 @@ func (h *AuthEventHandler) Export(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", export.ContentType)
 	w.Header().Set("Content-Disposition", `attachment; filename="`+export.Filename+`"`)
 	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write(export.Data) // nosemgrep
+	_, _ = w.Write(export.Data) //nolint:gosec // G705: fixed or allow-listed Content-Type, global nosniff and CSP // nosemgrep
 }
 
 // Get returns a single auth event by UUID for the authenticated tenant.

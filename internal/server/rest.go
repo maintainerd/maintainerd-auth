@@ -13,7 +13,6 @@ import (
 	"time"
 
 	"github.com/maintainerd/maintainerd-auth/internal/platform/config"
-	securityMiddleware "github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/webui"
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 )
@@ -61,8 +60,6 @@ func StartRESTServer(application *Application) error {
 		return errors.New("management audit logger is required")
 	}
 	h := initHandlers(application)
-
-	securityMiddleware.SetStepUpTTLReader(&stepUpTTLAdapter{svc: application.SecuritySettingService})
 
 	// Build the routers once. The API servers wrap them in OTel instrumentation;
 	// the SPA servers (release image only) mount the SAME raw routers same-origin

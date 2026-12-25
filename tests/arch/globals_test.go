@@ -31,7 +31,6 @@ func TestPackageSettersOnlyShrink(t *testing.T) {
 	ratchet(t, "R15 package-level setter", got, []string{
 		"internal/platform/jwt.SetJTIChecker",
 		"internal/platform/jwt.SetKeyRefresher",
-		"internal/platform/middleware.SetStepUpTTLReader",
 	})
 }
 
@@ -129,10 +128,5 @@ func TestCompositionRootInstallsNoPackageState(t *testing.T) {
 			return true
 		})
 	}
-	ratchet(t, "R15 composition root installs package state", got, []string{
-		"internal/app assigns internal/platform/middleware.OnAccessDenied",
-		"internal/app assigns internal/platform/security.OnImpossibleTravel",
-		"internal/app assigns internal/platform/security.OnNewDeviceLogin",
-		"internal/server calls internal/platform/middleware.SetStepUpTTLReader",
-	})
+	ratchet(t, "R15 composition root installs package state", got, nil)
 }

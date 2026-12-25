@@ -5,7 +5,6 @@ package server
 import (
 	"net/http"
 
-	securityMiddleware "github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"google.golang.org/grpc"
 )
 
@@ -16,7 +15,6 @@ import (
 // compile it (TST-011, TST-014).
 func NewTestRouters(application *Application) (internal, public http.Handler) {
 	h := initHandlers(application)
-	securityMiddleware.SetStepUpTTLReader(&stepUpTTLAdapter{svc: application.SecuritySettingService})
 	return buildInternalRouter(h, application), buildPublicRouter(h, application)
 }
 

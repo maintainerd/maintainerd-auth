@@ -28,8 +28,6 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/geoip"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
-	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
-	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
 	"github.com/maintainerd/maintainerd-auth/internal/secpolicy"
 	"github.com/maintainerd/maintainerd-auth/internal/setup"
 	"github.com/maintainerd/maintainerd-auth/internal/shared"
@@ -843,54 +841,6 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	// SMS OTP is likewise a single first factor — route it through the same login
 	// service so mode=enforced is honored on SMS login instead of being bypassed.
 	s.smsLoginService.SetMFACoordinator(s.loginService)
-	// Route threat signals into the auth-event system so new_device_notification
-	// and impossible_travel actually notify (fan out to webhooks) instead of only
-	// writing a local log line. Both are gated by their tenant config toggles in
-	// the threat engine before these fire.
-	security.OnNewDeviceLogin = func(ctx context.Context, tenantID, userID int64, ip, userAgent string) {
-		uid := userID
-		s.authEventService.Log(ctx, authevent.AuthEventInput{
-			TenantID:    tenantID,
-			ActorUserID: &uid,
-			IPAddress:   ip,
-			UserAgent:   ptr.PtrOrNil(userAgent),
-			Category:    authevent.AuthEventCategoryAuthn,
-			EventType:   authevent.AuthEventTypeNewDevice,
-			Severity:    authevent.AuthEventSeverityInfo,
-			Result:      authevent.AuthEventResultSuccess,
-			Description: ptr.Ptr("Sign-in from a new device"),
-		})
-	}
-	security.OnImpossibleTravel = func(ctx context.Context, tenantID, userID int64, ip, userAgent string) {
-		uid := userID
-		s.authEventService.Log(ctx, authevent.AuthEventInput{
-			TenantID:    tenantID,
-			ActorUserID: &uid,
-			IPAddress:   ip,
-			UserAgent:   ptr.PtrOrNil(userAgent),
-			Category:    authevent.AuthEventCategoryAuthn,
-			EventType:   authevent.AuthEventTypeImpossibleTravel,
-			Severity:    authevent.AuthEventSeverityWarn,
-			Result:      authevent.AuthEventResultSuccess,
-			Description: ptr.Ptr("Rapid sign-in from a different location"),
-		})
-	}
-	// Durable AUTHZ/failure record for an authenticated-but-unauthorized request
-	// (NIST AU-2 / PCI 10.2.4). Fired by PermissionMiddleware on a 403; the denial
-	// is also always metered (security_denials_total) for alerting.
-	middleware.OnAccessDenied = func(ctx context.Context, tenantID, actorUserID int64, ip string, requiredPermissions []string) {
-		uid := actorUserID
-		s.authEventService.Log(ctx, authevent.AuthEventInput{
-			TenantID:    tenantID,
-			ActorUserID: &uid,
-			IPAddress:   ip,
-			Category:    authevent.AuthEventCategoryAuthz,
-			EventType:   authevent.AuthEventTypeAuthzFail,
-			Severity:    authevent.AuthEventSeverityWarn,
-			Result:      authevent.AuthEventResultFailure,
-			Description: ptr.Ptr(fmt.Sprintf("Access denied: missing one of required permissions %v", requiredPermissions)),
-		})
-	}
 	// Backup-code recovery completes a login, so its token has to be bound to a
 	// real session — otherwise it cannot be revoked and the session middleware
 	// rejects it on the next request.

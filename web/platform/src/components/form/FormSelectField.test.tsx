@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { render, screen } from "@testing-library/react"
+import { render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { beforeAll, describe, expect, it } from "vitest"
 import { FormSelectField } from "./FormSelectField"
@@ -49,5 +49,30 @@ describe("FormSelectField (UIX-221)", () => {
     const { rerender } = render(<FormSelectField label="Status" options={OPTIONS} value="" placeholder="Pick one" />)
     rerender(<FormSelectField label="Status" options={OPTIONS} value="inactive" placeholder="Pick one" />)
     expect(screen.getByRole("combobox", { name: "Status" })).toHaveTextContent("Inactive")
+  })
+})
+
+describe("FormSelectField open list accessibility (UIX-317)", () => {
+  beforeAll(() => {
+    Element.prototype.hasPointerCapture ??= () => false
+    Element.prototype.setPointerCapture ??= () => {}
+    Element.prototype.releasePointerCapture ??= () => {}
+    Element.prototype.scrollIntoView ??= () => {}
+  })
+
+  it("makes what the open list hides inert and its viewport focusable, and undoes both on close", async () => {
+    const user = userEvent.setup()
+    const { container } = render(<Harness />)
+    const trigger = screen.getByRole("combobox", { name: "Status" })
+    trigger.focus()
+    await user.keyboard("{Enter}")
+    await screen.findByRole("option", { name: "Inactive" })
+
+    await waitFor(() => expect(container).toHaveAttribute("inert"))
+    expect(document.querySelector("[data-radix-select-viewport]")).toHaveAttribute("tabindex", "0")
+
+    await user.keyboard("{Escape}")
+    await waitFor(() => expect(container).not.toHaveAttribute("inert"))
+    expect(trigger).toHaveFocus()
   })
 })

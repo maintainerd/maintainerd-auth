@@ -174,6 +174,18 @@ describe("RegistrationFlowAddOrUpdateForm", () => {
       expect(name).toHaveValue("seller-signup")
     })
 
+    it("keeps focus on the Status select after a keyboard choice (UIX-300)", async () => {
+      const user = u()
+      renderWithProviders(<RegistrationFlowAddOrUpdateForm />)
+
+      screen.getByRole("combobox", { name: /status/i }).focus()
+      await user.keyboard("{Enter}")
+      await user.keyboard("{ArrowDown}")
+      await user.keyboard("{Enter}")
+      await waitFor(() => expect(screen.queryByRole("listbox")).not.toBeInTheDocument())
+      expect(screen.getByRole("combobox", { name: /status/i })).toHaveFocus()
+    })
+
     it("offers custom active roles only: the server refuses system and inactive roles (UIX-299)", () => {
       renderWithProviders(<RegistrationFlowAddOrUpdateForm />)
 

@@ -1,5 +1,5 @@
 import { expectAccessible } from '../../../lib/qa/a11y'
-import { expect, knownBug, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
+import { expect, signInToConsole, test, toast } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { slug } from '../../../lib/qa/authSeed'
 import { expectExactlyOneWrite, expectNoWrite, rapidClick } from '../../../lib/qa/writes'
@@ -359,7 +359,6 @@ test.describe('create registration flow', () => {
   })
 
   test('C-REG-19 keyboard only: the status select opens and closes with the keys and keeps focus', async ({ page }) => {
-    knownBug('UIX-300', 'choosing an option in the Status select of the registration flow form with the keyboard drops focus to the page body (UIX-221 fixed the user form only)')
     const form = new FlowForm(page)
     await form.openCreate()
     await form.status.focus()

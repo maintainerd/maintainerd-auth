@@ -155,7 +155,6 @@ test.describe('profiles', () => {
   })
 
   test('I-ACC-17 avatar remove: the stored image is deleted', async ({ page }) => {
-    knownBug('UIX-312', 'Remove then Save on a profile with an uploaded avatar sends nothing and says nothing')
     const seeded = await seedProfile(page, uniqueName('Rm'))
     const form = new ProfileForm(page)
     await form.openEdit(seeded.profile_id)

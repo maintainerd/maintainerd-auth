@@ -4,7 +4,8 @@ import userEvent from '@testing-library/user-event'
 import { renderWithProviders } from '@/test/utils'
 import ProfileFormPage from './ProfileFormPage'
 
-const { fetchProfilesMock, updateProfileMock, createProfileMock, navigateMock } = vi.hoisted(() => ({
+const { fetchProfilesMock, updateProfileMock, createProfileMock, deletePictureMock, navigateMock } = vi.hoisted(() => ({
+  deletePictureMock: vi.fn(),
   fetchProfilesMock: vi.fn(),
   updateProfileMock: vi.fn(),
   createProfileMock: vi.fn(),
@@ -18,6 +19,7 @@ vi.mock('@/services/api/account', async () => {
     fetchProfiles: fetchProfilesMock,
     updateProfile: updateProfileMock,
     createProfile: createProfileMock,
+    deleteProfilePicture: deletePictureMock,
   }
 })
 
@@ -193,6 +195,22 @@ describe('ProfileFormPage', () => {
     expect(await screen.findByText('Enter a full URL, starting with https://')).toBeInTheDocument()
     expect(screen.getByLabelText('Avatar URL')).toHaveAttribute('aria-invalid', 'true')
     expect(createProfileMock).not.toHaveBeenCalled()
+  })
+
+  // UIX-312: the hidden link field held '' for an uploaded avatar, so the
+  // "cannot clear" rule blocked the save silently.
+  it('Remove then Save deletes the uploaded picture and saves', async () => {
+    const user = userEvent.setup()
+    fetchProfilesMock.mockResolvedValue([{ ...storedProfile, profile_url: '/api/v1/profiles/profile-1/picture' }])
+    deletePictureMock.mockResolvedValue(undefined)
+    renderEdit()
+
+    await user.click(await screen.findByRole('button', { name: 'Remove' }))
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+
+    await waitFor(() => expect(deletePictureMock).toHaveBeenCalledWith('profile-1'))
+    expect(updateProfileMock).toHaveBeenCalledTimes(1)
+    expect(navigateMock).toHaveBeenCalledWith('/account/profile')
   })
 
   it('a double click on Save sends one update (UIX-306)', async () => {

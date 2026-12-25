@@ -152,6 +152,9 @@ export default function ProfileFormPage() {
   // overwrite the stored values with the empty defaults.
   const pending = createMutation.isPending || updateMutation.isPending
   const waitingForProfile = isEdit && !editing
+  // An uploaded avatar is never held in the link field (it is reset to empty for
+  // one), so blanking that field is not clearing anything (UIX-312).
+  const storedLinkUrl = isUploadedAvatar(editing?.profile_url) ? undefined : editing?.profile_url
 
   return (
     <AccountLayout title={t('account.profiles.title')}>
@@ -189,6 +192,7 @@ export default function ProfileFormPage() {
               onFileChange={(file) => { setPendingFile(file); setRemovePicture(false) }}
               onRemove={() => { setPendingFile(null); setRemovePicture(true) }}
               disabled={createMutation.isPending || updateMutation.isPending}
+              error={avatarMode === 'upload' ? form.formState.errors.profile_url?.message : undefined}
               urlField={
                 <FormUrlField
                   label={t('account.profiles.fields.avatarUrl')}
@@ -196,7 +200,7 @@ export default function ProfileFormPage() {
                   error={form.formState.errors.profile_url?.message}
                   {...form.register('profile_url', {
                     validate: {
-                      notCleared: validateNotCleared(t('account.profiles.fields.avatarUrl'), editing?.profile_url),
+                      notCleared: validateNotCleared(t('account.profiles.fields.avatarUrl'), storedLinkUrl),
                       httpUrl: validateProfileUrl,
                       // Counted in characters, as the server does (UIX-311).
                       maxChars: validateMaxChars(t('account.profiles.fields.avatarUrl'), PROFILE_URL_MAX_LENGTH),

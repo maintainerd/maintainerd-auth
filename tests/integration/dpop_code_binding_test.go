@@ -65,6 +65,21 @@ func TestAuthorizationCode_BoundToDPoPKey(t *testing.T) {
 		require.NoError(t, json.Unmarshal(raw, &out), string(raw))
 		return resp.StatusCode, out
 	}
+	// userinfo calls the resource with that many valid proofs of the bound key.
+	userinfo := func(token string, proofs int) int {
+		t.Helper()
+		target := env.Public.URL + "/api/v1/oauth/userinfo"
+		req, err := http.NewRequest(http.MethodGet, target, nil)
+		require.NoError(t, err)
+		req.Header.Set("Authorization", "DPoP "+token)
+		for range proofs {
+			req.Header.Add("DPoP", dpopProof(t, key, http.MethodGet, target, "", token))
+		}
+		resp, err := http.DefaultClient.Do(req)
+		require.NoError(t, err)
+		resp.Body.Close()
+		return resp.StatusCode
+	}
 	params := func(extra url.Values) url.Values {
 		q := url.Values{"response_type": {"code"}, "client_id": {reg.ClientID}, "redirect_uri": {redirect}, "scope": {"openid"},
 			"state": {"s"}, "code_challenge": {crypto.GeneratePKCEChallenge(verifier)}, "code_challenge_method": {"S256"}}
@@ -124,6 +139,8 @@ func TestAuthorizationCode_BoundToDPoPKey(t *testing.T) {
 			status, out := post("token", form, key)
 			require.Equal(t, http.StatusOK, status, "%v", out)
 			assert.Equal(t, "DPoP", out["token_type"])
+			assert.Equal(t, http.StatusOK, userinfo(out["access_token"].(string), 1), "one proof")
+			assert.Equal(t, http.StatusUnauthorized, userinfo(out["access_token"].(string), 2), "two proofs")
 		})
 	}
 
@@ -133,6 +150,27 @@ func TestAuthorizationCode_BoundToDPoPKey(t *testing.T) {
 		status, out := post("par", params(url.Values{"dpop_jkt": {jkt}}), other)
 		assert.Equal(t, http.StatusBadRequest, status)
 		assert.Equal(t, "invalid_dpop_proof", out["error"])
+	})
+	// RFC 9449 §4.3: one proof per request; two valid ones are refused, not the
+	// first one used.
+	t.Run("two proofs", func(t *testing.T) {
+		for path, form := range map[string]url.Values{
+			"par":   params(nil),
+			"token": {"grant_type": {"refresh_token"}, "refresh_token": {"x"}, "client_id": {reg.ClientID}},
+		} {
+			target := env.Public.URL + "/api/v1/oauth/" + path
+			req, err := http.NewRequest(http.MethodPost, target, strings.NewReader(form.Encode()))
+			require.NoError(t, err)
+			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+			req.Header.Add("DPoP", dpopProof(t, key, http.MethodPost, target, ""))
+			req.Header.Add("DPoP", dpopProof(t, key, http.MethodPost, target, ""))
+			resp, err := http.DefaultClient.Do(req)
+			require.NoError(t, err)
+			raw, _ := io.ReadAll(resp.Body)
+			resp.Body.Close()
+			assert.Equal(t, http.StatusBadRequest, resp.StatusCode, path)
+			assert.Contains(t, string(raw), "invalid_dpop_proof", path)
+		}
 	})
 	t.Run("malformed dpop_jkt", func(t *testing.T) {
 		status, out := post("par", params(url.Values{"dpop_jkt": {"short"}}), nil)

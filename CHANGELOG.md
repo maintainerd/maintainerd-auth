@@ -38,7 +38,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A client registered with `dpop_required` that sends no DPoP proof to the token endpoint
   gets `invalid_dpop_proof` instead of `use_dpop_nonce`; the `DPoP-Nonce` header is still
   there for the retry. A proof whose `jwk` contains a private key, or whose `htm` differs
-  from the method in case, is refused.
+  from the method in case, is refused, and so is a request with more than one `DPoP`
+  header. An `htu` that spells out the default port is accepted.
 
 ### Fixed
 - `GET /openapi.json` answered 500 because the spec had duplicate keys.

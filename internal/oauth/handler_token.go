@@ -68,7 +68,7 @@ func (h *OAuthTokenHandler) Token(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	dpopProof := r.Header.Get("DPoP")
+	dpopProof := middleware.DPoPProof(r)
 	// Validate whenever a proof is presented. The old `&& h.dpopStore != nil` guard
 	// meant that with no store wired — which was the shipped configuration — the
 	// proof was accepted unread and req.DPoPThumbprint stayed empty, so the issued
@@ -118,7 +118,7 @@ func (h *OAuthTokenHandler) enforceDPoPNonce(w http.ResponseWriter, r *http.Requ
 		return false
 	}
 
-	nonce := dpop.ExtractProofNonce(r.Header.Get("DPoP"))
+	nonce := dpop.ExtractProofNonce(middleware.DPoPProof(r))
 	if nonce != "" && h.nonceIssuer.ConsumeNonce(r.Context(), nonce) == nil {
 		return false // valid single-use nonce consumed → proceed
 	}
@@ -130,7 +130,7 @@ func (h *OAuthTokenHandler) enforceDPoPNonce(w http.ResponseWriter, r *http.Requ
 	}
 	w.Header().Set("DPoP-Nonce", newNonce)
 	// No proof at all is not a nonce problem; the nonce still goes along for the retry.
-	if r.Header.Get("DPoP") == "" {
+	if middleware.DPoPProof(r) == "" {
 		(&apperror.OAuthError{Code: "invalid_dpop_proof", Description: "this client must send a DPoP proof", StatusCode: http.StatusBadRequest}).WriteJSON(w)
 		return true
 	}

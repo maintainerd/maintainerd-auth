@@ -92,7 +92,7 @@ func (h *OAuthPARHandler) Push(w http.ResponseWriter, r *http.Request) {
 // bindDPoPProof binds the pushed request to the key of a DPoP proof sent with
 // it, as dpop_jkt does; when both are sent they must name one key (RFC 9449 §10.1).
 func (h *OAuthPARHandler) bindDPoPProof(r *http.Request, req *OAuthPARRequestDTO) *apperror.OAuthError {
-	proof := r.Header.Get("DPoP")
+	proof := middleware.DPoPProof(r)
 	if proof == "" {
 		return nil
 	}

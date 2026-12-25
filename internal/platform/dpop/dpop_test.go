@@ -388,6 +388,13 @@ func TestHTUMatches(t *testing.T) {
 		assert.True(t, htuMatches("HTTPS://AUTH.EXAMPLE.COM/api/v1/oauth/token", endpoint))
 	})
 
+	t.Run("the scheme's default port is ignored, another is not", func(t *testing.T) {
+		assert.True(t, htuMatches("https://auth.example.com:443/api/v1/oauth/token", endpoint))
+		assert.True(t, htuMatches("HTTP://localhost/x", "http://localhost:80/x"))
+		assert.False(t, htuMatches("https://auth.example.com:80/api/v1/oauth/token", endpoint))
+		assert.False(t, htuMatches("https://auth.example.com:8443/api/v1/oauth/token", endpoint))
+	})
+
 	// Folding case across the whole URL let a proof issued for /oauth/Token satisfy a
 	// request to /oauth/token.
 	t.Run("the path is case-sensitive", func(t *testing.T) {

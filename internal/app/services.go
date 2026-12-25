@@ -839,19 +839,6 @@ func initServices(ctx context.Context, db *gorm.DB, r *repos, appCache *cache.Ca
 	// SMS OTP is likewise a single first factor — route it through the same login
 	// service so mode=enforced is honored on SMS login instead of being bypassed.
 	s.smsLoginService.SetMFACoordinator(s.loginService)
-	// Wire the account-lockout notification hook so the event system is notified.
-	security.OnAccountLockout = func(ctx context.Context, tenantID int64, identifier string) {
-		s.authEventService.Log(ctx, authevent.AuthEventInput{
-			TenantID:    tenantID,
-			IPAddress:   middleware.ClientIPFromContext(ctx),
-			UserAgent:   ptr.PtrOrNil(middleware.UserAgentFromContext(ctx)),
-			Category:    authevent.AuthEventCategoryAuthn,
-			EventType:   authevent.AuthEventTypeLoginLock,
-			Severity:    authevent.AuthEventSeverityWarn,
-			Result:      authevent.AuthEventResultFailure,
-			Description: ptr.Ptr("Account locked due to too many failed login attempts: " + identifier),
-		})
-	}
 	// Route threat signals into the auth-event system so new_device_notification
 	// and impossible_travel actually notify (fan out to webhooks) instead of only
 	// writing a local log line. Both are gated by their tenant config toggles in

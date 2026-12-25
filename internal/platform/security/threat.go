@@ -20,7 +20,7 @@ import (
 // field is literally named new_device_NOTIFICATION_enabled. These hooks let the
 // application route the signal into the auth-event system (which fans out to
 // webhooks and can drive a user notification), so the "notification" is real.
-// Wired at startup in internal/app, mirroring security.OnAccountLockout. Nil is
+// Wired at startup in internal/app, like OnImpossibleTravel. Nil is
 // safe (no-op): the slog line still records the signal.
 var (
 	OnNewDeviceLogin   func(ctx context.Context, tenantID, userID int64, ip, userAgent string)

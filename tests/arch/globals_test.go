@@ -131,7 +131,6 @@ func TestCompositionRootInstallsNoPackageState(t *testing.T) {
 	}
 	ratchet(t, "R15 composition root installs package state", got, []string{
 		"internal/app assigns internal/platform/middleware.OnAccessDenied",
-		"internal/app assigns internal/platform/security.OnAccountLockout",
 		"internal/app assigns internal/platform/security.OnImpossibleTravel",
 		"internal/app assigns internal/platform/security.OnNewDeviceLogin",
 		"internal/server calls internal/platform/middleware.SetStepUpTTLReader",

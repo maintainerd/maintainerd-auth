@@ -3,8 +3,10 @@ package authn
 import (
 	"context"
 
+	"github.com/maintainerd/maintainerd-auth/internal/authevent"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
 )
 
@@ -50,8 +52,7 @@ func lockoutUserKey(userID int64) string {
 // recordLockoutFailure records one failed login against identifier (and any
 // extraKeys, e.g. the account key) and applies the tenant's full lockout
 // policy through the DB path. When the failure tips any key into a fresh lock
-// and the policy asks for it, the user notification fires exactly once via the
-// same OnAccountLockout hook the settings wired for lockout.
+// and the policy asks for it, the lockout is recorded exactly once.
 func (s *loginService) recordLockoutFailure(ctx context.Context, tenantID int64, identifier string, policy *security.RateLimitConfig, extraKeys ...string) {
 	if s.lockoutRepo == nil || policy == nil || !policy.Enabled {
 		return
@@ -63,8 +64,17 @@ func (s *loginService) recordLockoutFailure(ctx context.Context, tenantID int64,
 			justLocked = true
 		}
 	}
-	if justLocked && policy.NotifyUserOnLockout && security.OnAccountLockout != nil {
-		security.OnAccountLockout(ctx, tenantID, identifier)
+	if justLocked && policy.NotifyUserOnLockout {
+		s.authEventService.Log(ctx, authevent.AuthEventInput{
+			TenantID:    tenantID,
+			IPAddress:   middleware.ClientIPFromContext(ctx),
+			UserAgent:   ptr.PtrOrNil(middleware.UserAgentFromContext(ctx)),
+			Category:    authevent.AuthEventCategoryAuthn,
+			EventType:   authevent.AuthEventTypeLoginLock,
+			Severity:    authevent.AuthEventSeverityWarn,
+			Result:      authevent.AuthEventResultFailure,
+			Description: ptr.Ptr("Account locked due to too many failed login attempts: " + identifier),
+		})
 	}
 }
 

@@ -201,3 +201,6 @@ Branch `arc-group-1`. Row 17 is done: `email.RedisClient` and `sms.RedisClient` 
 - Unit: platform/email, platform/sms, branding, oauth, authn, user, mfa, idp, app, server, cmd/server, tests/arch. `go vet -tags integration ./tests/integration/... ./internal/server` and `go vet -tags e2e ./tests/e2e/` are clean. The route golden is unchanged.
 
 **DB:** none
+
+## Fix 2026-12-25
+Row 14, in part: `security.OnAccountLockout` is removed. The login service logs the lockout event through its own auth-event service. A second app instance in one process used to redirect every lockout to its own database, which the integration suite showed (DAT-030). `OnNewDeviceLogin` and `OnImpossibleTravel` stay.

@@ -45,7 +45,7 @@ Found by asking every documented read and every admin action on a user for a row
 
 Each names its tenant now. `authctx.AuthUser` carries the account's home tenant for the logout paths. An event without a tenant (a sign-in naming an unknown client) is metered and not stored, and a failed insert is an ERROR log line.
 
-A lockout is one `authn_login_lock` event per locked key, from the stored lockout. The Redis limiter locks the same attempts and no longer reports a second one, and an attempt refused while locked is an `authn_login_fail`. The event still follows the tenant's `notify_user_on_lockout` setting (on by default), as before.
+A lockout is one `authn_login_lock` event per locked key, logged by the login service from the stored lockout (the process-wide `security.OnAccountLockout` hook is gone, ARC-003 row 14). The Redis limiter locks the same attempts and no longer reports a second one, and an attempt refused while locked is an `authn_login_fail`. The event still follows the tenant's `notify_user_on_lockout` setting (on by default), as before.
 
 The `federated_identity.unlink` audit row had no tenant either, so no tenant's audit log showed it; it has the identity's now.
 

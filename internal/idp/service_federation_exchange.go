@@ -192,6 +192,7 @@ func (s *federationService) exchangeExternalToken(ctx context.Context, req Feder
 		desc = fmt.Sprintf("JIT-provisioned via %s", idp.Provider)
 	}
 	s.authEventService.Log(ctx, authevent.AuthEventInput{
+		TenantID:    idp.TenantID,
 		ActorUserID: &userID,
 		IPAddress:   middleware.ClientIPFromContext(ctx),
 		UserAgent:   ptr.PtrOrNil(middleware.UserAgentFromContext(ctx)),

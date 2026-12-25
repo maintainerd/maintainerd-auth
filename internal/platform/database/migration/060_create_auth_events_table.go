@@ -16,7 +16,7 @@ CREATE TABLE IF NOT EXISTS auth_events (
     -- WHO
     actor_user_id     BIGINT,
     target_user_id    BIGINT,
-    ip_address        INET           NOT NULL,
+    ip_address        INET,                    -- NULL: a background job, or a caller with no address
     user_agent        TEXT,
 
     -- WHAT  (OWASP Logging Vocabulary)

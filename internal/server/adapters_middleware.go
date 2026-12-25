@@ -201,6 +201,7 @@ func ToAuthUser(u *user.User, tenantID int64) *authctx.AuthUser {
 	}
 
 	return &authctx.AuthUser{
+		TenantID:        u.TenantID,
 		UserID:          u.UserID,
 		UserUUID:        u.UserUUID,
 		Username:        u.Username,

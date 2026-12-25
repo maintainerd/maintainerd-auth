@@ -183,6 +183,7 @@ func (s *oauthSessionService) EndSession(ctx context.Context, req OAuthEndSessio
 	defer span.End()
 
 	var userID *int64
+	var tenantID int64
 
 	// If an id_token_hint was provided, identify the user from it.
 	if req.IDTokenHint != "" {
@@ -214,7 +215,7 @@ func (s *oauthSessionService) EndSession(ctx context.Context, req OAuthEndSessio
 		if sub, ok := claims["sub"].(string); ok && sub != "" && hintInTenant {
 			user, _ := s.userRepo.FindBySubAndClientID(ctx, sub, req.ClientID)
 			if user != nil {
-				userID = &user.UserID
+				userID, tenantID = &user.UserID, user.TenantID
 				sid, _ := claims["sid"].(string)
 				// Terminating the SESSION is what makes this a logout. Revoking
 				// refresh tokens alone left the user_sessions row live, so the very
@@ -238,6 +239,7 @@ func (s *oauthSessionService) EndSession(ctx context.Context, req OAuthEndSessio
 
 	if userID != nil {
 		s.authEventService.Log(ctx, authevent.AuthEventInput{
+			TenantID:    tenantID,
 			ActorUserID: userID,
 			IPAddress:   middleware.ClientIPFromContext(ctx),
 			UserAgent:   ptr.PtrOrNil(middleware.UserAgentFromContext(ctx)),
@@ -313,6 +315,7 @@ func (s *oauthSessionService) BackchannelLogout(ctx context.Context, req OAuthBa
 		}
 
 		s.authEventService.Log(ctx, authevent.AuthEventInput{
+			TenantID:    user.TenantID,
 			ActorUserID: &user.UserID,
 			IPAddress:   middleware.ClientIPFromContext(ctx),
 			UserAgent:   ptr.PtrOrNil(middleware.UserAgentFromContext(ctx)),

@@ -11,7 +11,7 @@ import (
 
 // OnAccessDenied, when set at startup, records a durable AUTHZ/failure auth event
 // for an authenticated-but-unauthorized request. It is a package-level hook (like
-// security.OnAccountLockout) so the boundary check does not have to thread the
+// security.OnNewDeviceLogin) so the boundary check does not have to thread the
 // auth-event service through every route's PermissionMiddleware call. Nil is safe
 // (no-op). Denials are also always metered via telemetry.RecordSecurityDenial so
 // alerting works even when the durable hook is not wired.

@@ -75,7 +75,10 @@ func ProfileAddress(metadata []byte) map[string]any {
 type AuthUser struct {
 	UserID   int64     `json:"user_id"`
 	UserUUID uuid.UUID `json:"user_uuid"`
-	Username string    `json:"username,omitempty"`
+	// TenantID is the account's home tenant. A context cached by an earlier
+	// release has none.
+	TenantID int64  `json:"tenant_id,omitempty"`
+	Username string `json:"username,omitempty"`
 	// Status is carried so every authenticated request can refuse a user who is
 	// no longer active. Deactivating, suspending or soft-deleting an account has
 	// to take effect on the next request — without this it only took effect when

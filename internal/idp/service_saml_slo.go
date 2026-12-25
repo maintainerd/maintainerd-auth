@@ -73,7 +73,7 @@ func (s *federationService) InitiateSAMLLogout(ctx context.Context, in SAMLLogou
 		return nil, err
 	}
 
-	if err := s.revokeSAMLLogoutSessions(ctx, user.UserID, sid, "SAML single logout (SP-initiated)"); err != nil {
+	if err := s.revokeSAMLLogoutSessions(ctx, idp.TenantID, user.UserID, sid, "SAML single logout (SP-initiated)"); err != nil {
 		return nil, err
 	}
 
@@ -208,7 +208,7 @@ func (s *federationService) resolveSAMLPostLogoutRedirect(ctx context.Context, i
 // A nil session service is a hard failure, never a skip: continuing would send
 // the browser off to the IdP and report a completed logout while the local
 // session — the thing an attacker actually rides — is still live.
-func (s *federationService) revokeSAMLLogoutSessions(ctx context.Context, userID int64, sid, description string) error {
+func (s *federationService) revokeSAMLLogoutSessions(ctx context.Context, tenantID, userID int64, sid, description string) error {
 	if s.sessionService == nil {
 		return apperror.NewInternal("session service not configured", nil)
 	}
@@ -221,6 +221,7 @@ func (s *federationService) revokeSAMLLogoutSessions(ctx context.Context, userID
 	}
 	if s.authEventService != nil {
 		s.authEventService.Log(ctx, authevent.AuthEventInput{
+			TenantID:    tenantID,
 			ActorUserID: &userID,
 			IPAddress:   middleware.ClientIPFromContext(ctx),
 			UserAgent:   ptr.PtrOrNil(middleware.UserAgentFromContext(ctx)),
@@ -308,7 +309,7 @@ func (s *federationService) handleIDPInitiatedSAMLLogout(
 
 	loggedOut := false
 	if identity != nil {
-		if err := s.revokeSAMLLogoutSessions(ctx, identity.UserID, "", "SAML single logout (IdP-initiated)"); err != nil {
+		if err := s.revokeSAMLLogoutSessions(ctx, idp.TenantID, identity.UserID, "", "SAML single logout (IdP-initiated)"); err != nil {
 			return nil, err
 		}
 		loggedOut = true

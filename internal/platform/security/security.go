@@ -320,12 +320,6 @@ func DummyPasswordHash(ctx context.Context, algorithm string) []byte {
 // Initialised once at startup via InitRateLimiter.
 var rateLimiterClient *redis.Client
 
-// OnAccountLockout is an optional hook fired when a user's account is locked
-// due to too many failed login attempts and NotifyUserOnLockout is true.
-// The identifier is the tenant-scoped key ("tenantID:username").
-// Wired during application startup in internal/app.
-var OnAccountLockout func(ctx context.Context, identifier string)
-
 // InitRateLimiter wires the Redis client for rate limiting.
 // Must be called before CheckRateLimit / RecordFailedAttempt / ResetFailedAttempts.
 func InitRateLimiter(rdb *redis.Client) {
@@ -555,11 +549,6 @@ func checkRateLimitWithThresholds(identifier string, maxAttempts int, lockoutDur
 		_ = rateLimiterClient.Set(ctx, rateLimitLockKey(identifier), "1", effectiveDuration).Err()
 		_ = rateLimiterClient.Del(ctx, rateLimitCountKey(identifier)).Err()
 		details := fmt.Sprintf("Account locked after %d failed login attempts", count)
-		if cfg != nil && cfg.NotifyUserOnLockout {
-			if OnAccountLockout != nil {
-				OnAccountLockout(context.Background(), identifier)
-			}
-		}
 		LogSecurityEvent(SecurityEvent{
 			EventType: "account_locked",
 			UserID:    identifier,

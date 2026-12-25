@@ -93,6 +93,7 @@ func (s *mfaService) adminResetMFA(ctx context.Context, targetUserUUID string, a
 	}
 
 	s.authEventService.Log(ctx, authevent.AuthEventInput{
+		TenantID:    tenantID,
 		ActorUserID: &actorUserID,
 		IPAddress:   middleware.ClientIPFromContext(ctx),
 		UserAgent:   ptr.PtrOrNil(middleware.UserAgentFromContext(ctx)),
@@ -191,6 +192,7 @@ func (s *mfaService) adminResetMFAMethod(ctx context.Context, targetUserUUID, me
 	}
 
 	s.authEventService.Log(ctx, authevent.AuthEventInput{
+		TenantID:    tenantID,
 		ActorUserID: &actorUserID,
 		IPAddress:   middleware.ClientIPFromContext(ctx),
 		UserAgent:   ptr.PtrOrNil(middleware.UserAgentFromContext(ctx)),

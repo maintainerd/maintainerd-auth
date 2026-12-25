@@ -45,6 +45,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `GET /openapi.json` answered 500 because the spec had duplicate keys.
 - `PUT /users/{id}/force-password-change` answered 404 for every user, so the console action did
   nothing.
+- Thirteen kinds of security event were never stored because they named no tenant, among them
+  account lockouts, admin MFA resets, logouts and withdrawn consents. The dashboard's lockout
+  count was therefore always 0.
 
 ### Deprecated
 - **`ServiceService.GetMyPolicyBundle` (IAM-031).** Use

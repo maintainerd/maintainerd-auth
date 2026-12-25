@@ -3,6 +3,7 @@ package authn
 import (
 	"context"
 	"encoding/json"
+	"github.com/maintainerd/maintainerd-auth/internal/authevent"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -41,49 +42,55 @@ func (m *mockLockoutRepo) ClearLockout(_ context.Context, _ int64, _ string) err
 func (m *mockLockoutRepo) ResetExpiredLockouts(_ context.Context) (int64, error) { return 0, nil }
 func (m *mockLockoutRepo) DeleteStale(context.Context, time.Time) (int64, error) { return 0, nil }
 
-// notify_user_on_lockout must fire the OnAccountLockout hook, but only on the
+// lockoutEvents keeps the security events the login service logs.
+type lockoutEvents struct {
+	mockAuthEventService
+	logged []authevent.AuthEventInput
+}
+
+func (l *lockoutEvents) Log(_ context.Context, in authevent.AuthEventInput) {
+	l.logged = append(l.logged, in)
+}
+
+// notify_user_on_lockout must record the lockout, but only on the
 // transition into a lock (JustLocked) and only when the tenant enabled it. It
 // used to fire only from the dead Redis path, so a real DB lockout never
 // notified anyone.
 func TestRecordLockoutFailure_Notify(t *testing.T) {
-	restore := security.OnAccountLockout
-	t.Cleanup(func() { security.OnAccountLockout = restore })
-
 	t.Run("fires once when a fresh lock is applied and notify is on", func(t *testing.T) {
-		fired := 0
-		security.OnAccountLockout = func(context.Context, string) { fired++ }
+		events := &lockoutEvents{}
 		repo := &mockLockoutRepo{recordResult: LockoutResult{Locked: true, JustLocked: true}}
-		svc := &loginService{lockoutRepo: repo}
+		svc := &loginService{lockoutRepo: repo, authEventService: events}
 
 		svc.recordLockoutFailure(context.Background(), 1, "user@x.test",
 			&security.RateLimitConfig{Enabled: true, NotifyUserOnLockout: true})
 
 		assert.True(t, repo.recordCalled)
-		assert.Equal(t, 1, fired)
+		require.Len(t, events.logged, 1)
+		assert.Equal(t, authevent.AuthEventTypeLoginLock, events.logged[0].EventType)
+		assert.Equal(t, int64(1), events.logged[0].TenantID)
 	})
 
 	t.Run("does not fire when the account was already locked", func(t *testing.T) {
-		fired := 0
-		security.OnAccountLockout = func(context.Context, string) { fired++ }
+		events := &lockoutEvents{}
 		repo := &mockLockoutRepo{recordResult: LockoutResult{Locked: true, JustLocked: false}}
-		svc := &loginService{lockoutRepo: repo}
+		svc := &loginService{lockoutRepo: repo, authEventService: events}
 
 		svc.recordLockoutFailure(context.Background(), 1, "user@x.test",
 			&security.RateLimitConfig{Enabled: true, NotifyUserOnLockout: true})
 
-		assert.Equal(t, 0, fired, "no notification without a fresh lock transition")
+		assert.Empty(t, events.logged, "no notification without a fresh lock transition")
 	})
 
 	t.Run("does not fire when notify is off", func(t *testing.T) {
-		fired := 0
-		security.OnAccountLockout = func(context.Context, string) { fired++ }
+		events := &lockoutEvents{}
 		repo := &mockLockoutRepo{recordResult: LockoutResult{Locked: true, JustLocked: true}}
-		svc := &loginService{lockoutRepo: repo}
+		svc := &loginService{lockoutRepo: repo, authEventService: events}
 
 		svc.recordLockoutFailure(context.Background(), 1, "user@x.test",
 			&security.RateLimitConfig{Enabled: true, NotifyUserOnLockout: false})
 
-		assert.Equal(t, 0, fired)
+		assert.Empty(t, events.logged)
 	})
 
 	t.Run("does nothing when lockout is disabled", func(t *testing.T) {

@@ -17,18 +17,19 @@ import (
 	"go.opentelemetry.io/otel/codes"
 )
 
-// UnlinkIdentity removes one of the user's federated identities. The audit
-// row carries no tenant (0), as it did when the handler wrote it.
+// UnlinkIdentity removes one of the user's federated identities.
 func (s *federationService) UnlinkIdentity(ctx context.Context, userID int64, identityUUIDStr string) error {
-	if err := s.unlinkIdentity(ctx, userID, identityUUIDStr); err != nil {
+	tenantID, err := s.unlinkIdentity(ctx, userID, identityUUIDStr)
+	if err != nil {
 		return err
 	}
-	s.recordIdentity(ctx, 0, "federated_identity.unlink", identityUUIDStr,
+	s.recordIdentity(ctx, tenantID, "federated_identity.unlink", identityUUIDStr,
 		auditlog.Change{Before: map[string]any{"id": identityUUIDStr}})
 	return nil
 }
 
-func (s *federationService) unlinkIdentity(ctx context.Context, userID int64, identityUUIDStr string) error {
+// unlinkIdentity returns the tenant of the identity it removed.
+func (s *federationService) unlinkIdentity(ctx context.Context, userID int64, identityUUIDStr string) (int64, error) {
 	ctx, span := tracer.Start(ctx, "federation.unlink_identity")
 	defer span.End()
 	span.SetAttributes(
@@ -38,7 +39,7 @@ func (s *federationService) unlinkIdentity(ctx context.Context, userID int64, id
 
 	identities, err := s.userIdentityRepo.FindByUserID(ctx, userID)
 	if err != nil {
-		return apperror.NewInternal("identity lookup failed", err)
+		return 0, apperror.NewInternal("identity lookup failed", err)
 	}
 
 	var target *UserIdentity
@@ -49,17 +50,17 @@ func (s *federationService) unlinkIdentity(ctx context.Context, userID int64, id
 		}
 	}
 	if target == nil {
-		return apperror.NewNotFound("identity")
+		return 0, apperror.NewNotFound("identity")
 	}
 	isBuiltin, err := s.isSystemBuiltinIdentity(ctx, target)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	if isBuiltin {
-		return apperror.NewValidation("the built-in identity cannot be unlinked")
+		return 0, apperror.NewValidation("the built-in identity cannot be unlinked")
 	}
 	if err := s.refuseLastSignInMethod(ctx, userID, identities, target); err != nil {
-		return err
+		return 0, err
 	}
 
 	if err := database.RunInTx(ctx, s.db, func(txCtx context.Context) error {
@@ -75,10 +76,11 @@ func (s *federationService) unlinkIdentity(ctx context.Context, userID int64, id
 		}
 		return nil
 	}); err != nil {
-		return apperror.NewInternal("failed to unlink identity", err)
+		return 0, apperror.NewInternal("failed to unlink identity", err)
 	}
 
 	s.authEventService.Log(ctx, authevent.AuthEventInput{
+		TenantID:    target.TenantID,
 		ActorUserID: &userID,
 		IPAddress:   middleware.ClientIPFromContext(ctx),
 		UserAgent:   ptr.PtrOrNil(middleware.UserAgentFromContext(ctx)),
@@ -90,7 +92,7 @@ func (s *federationService) unlinkIdentity(ctx context.Context, userID int64, id
 	})
 
 	span.SetStatus(codes.Ok, "")
-	return nil
+	return target.TenantID, nil
 }
 
 // errLastSignInMethod is what the identity app shows when self-service unlink
@@ -191,6 +193,7 @@ func (s *federationService) AdminUnlinkIdentity(ctx context.Context, tenantID in
 	}
 
 	s.authEventService.Log(ctx, authevent.AuthEventInput{
+		TenantID:    tenantID,
 		ActorUserID: &actorUserID,
 		IPAddress:   middleware.ClientIPFromContext(ctx),
 		UserAgent:   ptr.PtrOrNil(middleware.UserAgentFromContext(ctx)),

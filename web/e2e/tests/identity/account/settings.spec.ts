@@ -55,7 +55,6 @@ test.describe('preferences', () => {
   })
 
   test('I-ACC-81 A: the language is saved and shown again after a reload', async ({ page }) => {
-    knownBug('UIX-314', 'the preferences form sends `language` and reads `language`; the API only knows preferred_language, so the language is never saved')
     await openSettings(page)
     await page.getByRole('combobox', { name: 'Language' }).click()
     await page.getByRole('option', { name: 'English' }).click()

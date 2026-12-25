@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { deleteRequest, get, post, put } from '../client'
 import {
   changePassword,
+  fetchUserSettings,
+  updateUserSettings,
   completeIdentityLink,
   fetchLinkedIdentities,
   sendPhoneVerification,
@@ -103,5 +105,33 @@ describe('phone verification', () => {
     await verifyPhone('+15551234567', '123456')
     expect(post).toHaveBeenNthCalledWith(1, '/account/phone/send-verification', { phone: '+15551234567' })
     expect(post).toHaveBeenNthCalledWith(2, '/account/phone/verify', { phone: '+15551234567', code: '123456' })
+  })
+})
+
+describe('user settings (UIX-314)', () => {
+  beforeEach(() => {
+    vi.mocked(get).mockReset()
+    vi.mocked(post).mockReset()
+  })
+
+  it('sends the language under the API\'s own key, preferred_language, never `language`', async () => {
+    vi.mocked(post).mockResolvedValue({ success: true })
+
+    await updateUserSettings({ language: 'en-US', timezone: 'Asia/Manila' })
+
+    expect(post).toHaveBeenCalledWith('/user-settings', { preferred_language: 'en-US', timezone: 'Asia/Manila' })
+    expect(Object.keys(vi.mocked(post).mock.calls[0][1] as object)).not.toContain('language')
+  })
+
+  it('reads preferred_language back as the form\'s language', async () => {
+    vi.mocked(get).mockResolvedValue({ success: true, data: { timezone: 'Asia/Manila', preferred_language: 'en-US', locale: 'en-US' } })
+
+    await expect(fetchUserSettings()).resolves.toEqual({ language: 'en-US', timezone: 'Asia/Manila' })
+  })
+
+  it('reads an empty answer as empty settings', async () => {
+    vi.mocked(get).mockResolvedValue({ success: true })
+
+    await expect(fetchUserSettings()).resolves.toEqual({ language: undefined, timezone: undefined })
   })
 })

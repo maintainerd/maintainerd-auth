@@ -784,7 +784,7 @@ func TestResetPasswordService_ResetPassword(t *testing.T) {
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 
-	t.Run("success with IdentityProvider on client", func(t *testing.T) {
+	t.Run("success with the system client", func(t *testing.T) {
 		db, mock := newMockGormDB(t)
 		mock.ExpectBegin()
 		mock.ExpectQuery(`SELECT \* FROM "user_tokens"`).
@@ -806,9 +806,7 @@ func TestResetPasswordService_ResetPassword(t *testing.T) {
 				findSystemFn: func() (*Client, error) {
 					return &Client{
 						ClientID: 1,
-						IdentityProvider: &IdentityProvider{
-							TenantID: 5,
-						},
+						TenantID: 5,
 					}, nil
 				},
 			},
@@ -860,7 +858,7 @@ func TestResetPasswordService_CheckPasswordHistoryError(t *testing.T) {
 		SecuritySettingRepo: &mockSecuritySettingRepo{
 			findDefaultByTenantIDFn: func(int64) (*secpolicy.SecuritySetting, error) {
 				return &secpolicy.SecuritySetting{
-					PasswordConfig: datatypes.JSON([]byte(`{"min_length":8,"history_count":5}`)),
+					PasswordConfig: datatypes.JSON([]byte(`{"min_length":8,"password_history_count":5}`)),
 				}, nil
 			},
 		},

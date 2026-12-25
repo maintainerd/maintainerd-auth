@@ -37,12 +37,12 @@ func newRedisCache(t *testing.T) (*miniredis.Miniredis, *TemplateCache) {
 // HTML part stays contextually escaped.
 func TestRenderTemplate_PlainPartIsNotHTMLEscaped(t *testing.T) {
 	mr, cache := newRedisCache(t)
-	require.NoError(t, mr.Set(emailTemplateCacheKey(1, "magic"),
+	require.NoError(t, mr.Set("email_tpl:1:magic",
 		`{"subject":"s","body_html":"<a href=\"{{.URL}}\">go</a>","body_plain":"Open {{.URL}}"}`))
 
 	src := &fakeTemplates{} // cache hit: no read expected
 	link := "https://id.example.com/magic-link?client_id=abc&expires=1760000000&sig=AbC-_%3D&token=xyz"
-	out, err := RenderTemplate(NewMailer(nil, src, cache), "magic", 1, map[string]string{"URL": link})
+	out, err := RenderTemplate(context.Background(), NewMailer(nil, src, cache), "magic", 1, map[string]string{"URL": link})
 	require.NoError(t, err)
 	assert.Equal(t, "Open "+link, out.BodyPlain)
 	assert.Contains(t, out.BodyHTML, "client_id=abc&amp;expires=")
@@ -55,12 +55,12 @@ func TestRenderTemplate(t *testing.T) {
 	data := map[string]string{"Name": "Ana"}
 
 	t.Run("nil mailer", func(t *testing.T) {
-		_, err := RenderTemplate(nil, "t", 7, data)
+		_, err := RenderTemplate(context.Background(), nil, "t", 7, data)
 		require.EqualError(t, err, "mailer is nil")
 	})
 	t.Run("renders from the source", func(t *testing.T) {
 		src := &fakeTemplates{byName: map[string]*StoredTemplate{"t": tpl}}
-		out, err := RenderTemplate(NewMailer(nil, src, nil), "t", 7, data)
+		out, err := RenderTemplate(context.Background(), NewMailer(nil, src, nil), "t", 7, data)
 		require.NoError(t, err)
 		assert.Equal(t, "S", out.Subject)
 		assert.Equal(t, "<p>Ana</p>", out.BodyHTML)
@@ -69,17 +69,17 @@ func TestRenderTemplate(t *testing.T) {
 	})
 	t.Run("no plain part", func(t *testing.T) {
 		src := &fakeTemplates{byName: map[string]*StoredTemplate{"t": {Subject: "S", BodyHTML: "x"}}}
-		out, err := RenderTemplate(NewMailer(nil, src, nil), "t", 7, data)
+		out, err := RenderTemplate(context.Background(), NewMailer(nil, src, nil), "t", 7, data)
 		require.NoError(t, err)
 		assert.Empty(t, out.BodyPlain)
 	})
 	t.Run("missing template", func(t *testing.T) {
-		_, err := RenderTemplate(NewMailer(nil, &fakeTemplates{}, nil), "t", 7, data)
+		_, err := RenderTemplate(context.Background(), NewMailer(nil, &fakeTemplates{}, nil), "t", 7, data)
 		require.ErrorIs(t, err, ErrTemplateNotFound)
 	})
 	t.Run("source error", func(t *testing.T) {
 		boom := errors.New("down")
-		_, err := RenderTemplate(NewMailer(nil, &fakeTemplates{err: boom}, nil), "t", 7, data)
+		_, err := RenderTemplate(context.Background(), NewMailer(nil, &fakeTemplates{err: boom}, nil), "t", 7, data)
 		require.ErrorIs(t, err, boom)
 	})
 	t.Run("bad templates", func(t *testing.T) {
@@ -90,7 +90,7 @@ func TestRenderTemplate(t *testing.T) {
 			"plain parse":   {BodyHTML: "x", BodyPlain: &bad},
 			"plain execute": {BodyHTML: "x", BodyPlain: ptr("{{.Name.X.Y}}")},
 		} {
-			_, err := RenderTemplate(NewMailer(nil, &fakeTemplates{byName: map[string]*StoredTemplate{"t": st}}, nil), "t", 7, data)
+			_, err := RenderTemplate(context.Background(), NewMailer(nil, &fakeTemplates{byName: map[string]*StoredTemplate{"t": st}}, nil), "t", 7, data)
 			require.Error(t, err, name)
 		}
 	})
@@ -98,20 +98,20 @@ func TestRenderTemplate(t *testing.T) {
 		mr, cache := newRedisCache(t)
 		src := &fakeTemplates{byName: map[string]*StoredTemplate{"t": tpl}}
 		m := NewMailer(nil, src, cache)
-		_, err := RenderTemplate(m, "t", 7, data)
+		_, err := RenderTemplate(context.Background(), m, "t", 7, data)
 		require.NoError(t, err)
-		assert.True(t, mr.Exists(emailTemplateCacheKey(7, "t")))
-		_, err = RenderTemplate(m, "t", 7, data)
+		assert.True(t, mr.Exists("email_tpl:7:t"))
+		_, err = RenderTemplate(context.Background(), m, "t", 7, data)
 		require.NoError(t, err)
 		assert.Equal(t, 1, src.calls, "second render is a cache hit")
 
-		require.NoError(t, mr.Set(emailTemplateCacheKey(7, "t"), "not json"))
-		_, err = RenderTemplate(m, "t", 7, data)
+		require.NoError(t, mr.Set("email_tpl:7:t", "not json"))
+		_, err = RenderTemplate(context.Background(), m, "t", 7, data)
 		require.NoError(t, err)
 		assert.Equal(t, 2, src.calls)
 
 		cache.Invalidate(7, "t")
-		assert.False(t, mr.Exists(emailTemplateCacheKey(7, "t")))
+		assert.False(t, mr.Exists("email_tpl:7:t"))
 	})
 }
 

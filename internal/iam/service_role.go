@@ -91,20 +91,7 @@ type RoleServiceGetPermissionsResult struct {
 // A zero RoleActor is refused (fail closed): a mutation with no verifiable
 // principal has no attribution and no tenant boundary to check — the exact
 // hole the request-body actor field used to open.
-type RoleActor struct {
-	UserUUID    *uuid.UUID
-	ServiceName string
-}
-
-// UserActor wraps a human administrator's UUID as the acting principal.
-func UserActor(userUUID uuid.UUID) RoleActor {
-	return RoleActor{UserUUID: &userUUID}
-}
-
-// ServiceActor names a service principal as the acting principal.
-func ServiceActor(name string) RoleActor {
-	return RoleActor{ServiceName: name}
-}
+type RoleActor = shared.MutationActor
 
 type RoleService interface {
 	Get(ctx context.Context, filter RoleServiceGetFilter) (*RoleServiceGetResult, error)

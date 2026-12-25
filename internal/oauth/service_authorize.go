@@ -722,9 +722,9 @@ func (s *oauthAuthorizeService) GetConsentChallenge(ctx context.Context, challen
 		}
 		// What a DCR client registered about itself fills what branding leaves
 		// empty (RFC 7591 §2; validated https at registration).
-		dto.ClientLogoURL = cmp.Or(dto.ClientLogoURL, ptrOrEmpty(c.LogoURI))
-		dto.PolicyURI = cmp.Or(dto.PolicyURI, ptrOrEmpty(c.PolicyURI))
-		dto.TOSURI = cmp.Or(dto.TOSURI, ptrOrEmpty(c.TOSURI))
+		dto.ClientLogoURL = cmp.Or(dto.ClientLogoURL, ptr.Deref(c.LogoURI))
+		dto.PolicyURI = cmp.Or(dto.PolicyURI, ptr.Deref(c.PolicyURI))
+		dto.TOSURI = cmp.Or(dto.TOSURI, ptr.Deref(c.TOSURI))
 	}
 	// The API the grant is for, by its display name, so the user sees which
 	// resource the scopes apply to (UIX-109). The identifier was verified
@@ -1284,7 +1284,7 @@ func (s *oauthAuthorizeService) ContinueAuthorize(ctx context.Context, requestID
 	// prompt=login / select_account: only a session that authenticated after
 	// the request asked for the login may finish it (OAU-014). The request was
 	// persisted at that moment, so its created_at is the bar.
-	savedPrompt := ptrOrEmpty(savedReq.Prompt)
+	savedPrompt := ptr.Deref(savedReq.Prompt)
 	authenticatedForRequest := s.authenticatedSince(ctx, savedReq.CreatedAt)
 	if promptWantsLogin(savedPrompt) && !authenticatedForRequest {
 		span.SetStatus(codes.Error, "fresh login required")
@@ -1298,21 +1298,21 @@ func (s *oauthAuthorizeService) ContinueAuthorize(ctx context.Context, requestID
 	req := OAuthAuthorizeRequestDTO{
 		Prompt:              resumedPrompt,
 		ResponseType:        savedReq.ResponseType,
-		ClientID:            ptrOrEmpty(client.Identifier),
+		ClientID:            ptr.Deref(client.Identifier),
 		RedirectURI:         savedReq.RedirectURI,
 		Scope:               strings.Join([]string(savedReq.Scope), " "),
-		State:               ptrOrEmpty(savedReq.State),
-		Nonce:               ptrOrEmpty(savedReq.Nonce),
-		CodeChallenge:       ptrOrEmpty(savedReq.CodeChallenge),
-		CodeChallengeMethod: ptrOrEmpty(savedReq.CodeChallengeMethod),
+		State:               ptr.Deref(savedReq.State),
+		Nonce:               ptr.Deref(savedReq.Nonce),
+		CodeChallenge:       ptr.Deref(savedReq.CodeChallenge),
+		CodeChallengeMethod: ptr.Deref(savedReq.CodeChallengeMethod),
 		// The audience the original authorize request named must survive the
 		// broker round-trip, or the code issued from the resumed request mints
 		// a token the requested API rejects.
-		Audience: ptrOrEmpty(savedReq.Audience),
-		DPoPJKT:  ptrOrEmpty(savedReq.DPoPJKT),
+		Audience: ptr.Deref(savedReq.Audience),
+		DPoPJKT:  ptr.Deref(savedReq.DPoPJKT),
 		// The RP's authentication context requirements hold for the session that
 		// finishes the request, not only the one that started it (UIX-103).
-		ACRValues: ptrOrEmpty(savedReq.ACRValues),
+		ACRValues: ptr.Deref(savedReq.ACRValues),
 	}
 	// A session that authenticated for this request satisfies any max_age,
 	// 0 included (equivalent to prompt=login, OIDC Core 3.1.2.1). Measured

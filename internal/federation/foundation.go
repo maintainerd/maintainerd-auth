@@ -33,14 +33,6 @@ const claimSub = "sub"
 // shows which domain a span came from.
 var tracer = otel.Tracer("github.com/maintainerd/maintainerd-auth/internal/federation")
 
-// derefString returns the pointed-to string, or "" when nil.
-func derefString(s *string) string {
-	if s == nil {
-		return ""
-	}
-	return *s
-}
-
 // jsonMarshal is a thin wrapper so callers read intent, not encoding/json.
 func jsonMarshal(v any) ([]byte, error) {
 	return json.Marshal(v)

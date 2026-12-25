@@ -9,6 +9,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/grpcutil"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
 	"github.com/maintainerd/maintainerd-auth/internal/tenant"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -124,13 +125,13 @@ func iamRoleMutationActor(ctx context.Context, targetTenantID int64) (RoleActor,
 		return RoleActor{}, err
 	}
 	if principal.User != nil {
-		return UserActor(principal.User.UserUUID), nil
+		return shared.UserActor(principal.User.UserUUID), nil
 	}
 	if principal.TenantID == 0 || principal.TenantID != targetTenantID {
 		return RoleActor{}, status.Error(codes.PermissionDenied,
 			"a service principal may only manage roles in its own tenant")
 	}
-	return ServiceActor(principal.ServiceName), nil
+	return shared.ServiceActor(principal.ServiceName), nil
 }
 
 // resolveIAMTenantAndPrincipal is resolveIAMTenantAndUUID's sibling for

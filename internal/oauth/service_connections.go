@@ -137,19 +137,11 @@ func isSeededSurfaceClient(client *Client) bool {
 		client.Name == shared.SystemClientNameAuthIdentity
 }
 
-// clientTenantID returns the tenant ID for the OAuth client. Uses the client's
-// own TenantID column (preferred) or its identity provider's tenant.
+// clientTenantID is the tenant a client belongs to; 0 without a client.
+// clients.tenant_id is NOT NULL, so no other column needs asking.
 func clientTenantID(client *Client) int64 {
 	if client == nil {
 		return 0
 	}
-	if client.TenantID > 0 {
-		return client.TenantID
-	}
-	if client.IdentityProvider != nil {
-		if client.IdentityProvider.TenantID > 0 {
-			return client.IdentityProvider.TenantID
-		}
-	}
-	return 0
+	return client.TenantID
 }

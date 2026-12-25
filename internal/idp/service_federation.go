@@ -581,17 +581,6 @@ func (s *federationService) refuseWhenMFAEnforced(ctx context.Context, tenantID 
 	return nil
 }
 
-func mapFromJSON(raw []byte) map[string]any {
-	if len(raw) == 0 {
-		return nil
-	}
-	var m map[string]any
-	if err := json.Unmarshal(raw, &m); err != nil {
-		return nil
-	}
-	return m
-}
-
 // Pure helpers
 
 func stringClaim(claims map[string]interface{}, key string) string {

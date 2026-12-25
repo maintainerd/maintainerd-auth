@@ -1649,7 +1649,7 @@ func TestLoginCheckPasswordExpiry(t *testing.T) {
 		settingRepo := &mockSecuritySettingRepo{
 			findDefaultByTenantIDFn: func(int64) (*secpolicy.SecuritySetting, error) {
 				return &secpolicy.SecuritySetting{
-					PasswordConfig: datatypes.JSON([]byte(`{"expiry_days":1}`)),
+					PasswordConfig: datatypes.JSON([]byte(`{"max_age_days":1}`)),
 				}, nil
 			},
 		}
@@ -1672,7 +1672,7 @@ func TestLoginCheckPasswordExpiry(t *testing.T) {
 		settingRepo := &mockSecuritySettingRepo{
 			findDefaultByTenantIDFn: func(int64) (*secpolicy.SecuritySetting, error) {
 				return &secpolicy.SecuritySetting{
-					PasswordConfig: datatypes.JSON([]byte(`{"expiry_days":1}`)),
+					PasswordConfig: datatypes.JSON([]byte(`{"max_age_days":1}`)),
 				}, nil
 			},
 		}

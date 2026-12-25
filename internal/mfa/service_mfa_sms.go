@@ -89,7 +89,7 @@ func (s *mfaService) EnrollSMS(ctx context.Context, userID int64, phone string) 
 		slog.WarnContext(ctx, "SMS provider init failed; MFA enrollment OTP not delivered", "error", smsErr, "phone", logging.Sanitize(phone), "otp", security.RedactedOTP(otpCode))
 	} else if provider != nil {
 		data := struct{ OTP string }{OTP: otpCode}
-		msg, tplErr := sms.RenderTemplate(s.messenger, "sms:mfa:enroll", tenantID, data)
+		msg, tplErr := sms.RenderTemplate(ctx, s.messenger, "sms:mfa:enroll", tenantID, data)
 		if tplErr != nil {
 			slog.WarnContext(ctx, "SMS template render failed, using fallback", "error", tplErr)
 			msg = fmt.Sprintf("Your MFA verification code is: %s", otpCode)

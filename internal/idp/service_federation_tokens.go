@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/maintainerd/maintainerd-auth/internal/authn"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/apperror"
+	"github.com/maintainerd/maintainerd-auth/internal/platform/jsonutil"
 	jwtlib "github.com/maintainerd/maintainerd-auth/internal/platform/jwt"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/middleware"
 	"github.com/maintainerd/maintainerd-auth/internal/secpolicy"
@@ -240,8 +241,8 @@ func (s *federationService) resolveFederationSessionPolicy(ctx context.Context, 
 		policy, _ := secpolicy.ResolveEffectiveSessionPolicy(nil, nil, secpolicy.SecuritySettingClientOverrides{})
 		return policy
 	}
-	sessionConfig := mapFromJSON(ss.SessionConfig)
-	mfaConfig := mapFromJSON(ss.MFAConfig)
+	sessionConfig := jsonutil.JSONToMap(ss.SessionConfig)
+	mfaConfig := jsonutil.JSONToMap(ss.MFAConfig)
 	policy, err := secpolicy.ResolveEffectiveSessionPolicy(sessionConfig, mfaConfig, secpolicy.SecuritySettingClientOverrides{})
 	if err != nil {
 		policy, _ = secpolicy.ResolveEffectiveSessionPolicy(nil, nil, secpolicy.SecuritySettingClientOverrides{})

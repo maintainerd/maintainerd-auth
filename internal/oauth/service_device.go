@@ -418,7 +418,7 @@ func (s *oauthDeviceService) ExchangeToken(ctx context.Context, req OAuthDeviceT
 	// aud = the API verified at initiation, else the client (ARC-022).
 	acr, amr := persistedAuthContext(record.AuthACR, record.AuthAMR)
 	result, oerr := issueSessionlessUserTokens(ctx, s.audiences, s.refreshTokenRepo, s.securitySettingRepo, s.minter, sub, user, client,
-		strings.Join([]string(record.Scope), " "), &sessionlessGrant{SubjectType: subjectTypeDevice, ACR: acr, AMR: amr}, derefAudience(record.Audience))
+		strings.Join([]string(record.Scope), " "), &sessionlessGrant{SubjectType: subjectTypeDevice, ACR: acr, AMR: amr}, ptr.Deref(record.Audience))
 	if oerr != nil {
 		return nil, oerr
 	}
@@ -519,7 +519,7 @@ func (s *oauthDeviceService) sendDeviceApprovalEmail(ctx context.Context, user *
 		ClientName: clientName,
 		LogoURL:    email.GetLogoURL(ctx, s.mailer, tenantID),
 	}
-	rendered, err := email.RenderTemplate(s.mailer, "user:device:approved", tenantID, data)
+	rendered, err := email.RenderTemplate(ctx, s.mailer, "user:device:approved", tenantID, data)
 	if err != nil {
 		return fmt.Errorf("failed to render device approval email template: %w", err)
 	}

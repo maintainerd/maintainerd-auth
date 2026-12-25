@@ -13,6 +13,7 @@ import (
 	"github.com/maintainerd/maintainerd-auth/internal/platform/ptr"
 	resp "github.com/maintainerd/maintainerd-auth/internal/platform/response"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/tenancy"
+	"github.com/maintainerd/maintainerd-auth/internal/shared"
 )
 
 // RoleHandler handles HTTP requests for role management.
@@ -181,7 +182,7 @@ func (h *RoleHandler) Create(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Create role associated with tenant
-	role, err := h.service.Create(r.Context(), req.Name, req.Description, false, false, req.Status, tenant.TenantUUID.String(), UserActor(user.UserUUID))
+	role, err := h.service.Create(r.Context(), req.Name, req.Description, false, false, req.Status, tenant.TenantUUID.String(), shared.UserActor(user.UserUUID))
 	if err != nil {
 		resp.HandleServiceError(w, r, "Failed to create role", err)
 		return
@@ -230,7 +231,7 @@ func (h *RoleHandler) Update(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Update role - service validates it belongs to tenant
-	role, err := h.service.Update(r.Context(), roleUUID, tenant.TenantID, req.Name, req.Description, false, false, req.Status, UserActor(user.UserUUID))
+	role, err := h.service.Update(r.Context(), roleUUID, tenant.TenantID, req.Name, req.Description, false, false, req.Status, shared.UserActor(user.UserUUID))
 	if err != nil {
 		resp.HandleServiceError(w, r, "Failed to update role", err)
 		return
@@ -458,7 +459,7 @@ func (h *RoleHandler) AddPermissions(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Add permissions to role - service validates role belongs to tenant
-	role, err := h.service.AddRolePermissions(r.Context(), roleUUID, tenant.TenantID, req.Permissions, UserActor(user.UserUUID))
+	role, err := h.service.AddRolePermissions(r.Context(), roleUUID, tenant.TenantID, req.Permissions, shared.UserActor(user.UserUUID))
 	if err != nil {
 		resp.HandleServiceError(w, r, "Failed to add permissions to role", err)
 		return
@@ -501,7 +502,7 @@ func (h *RoleHandler) RemovePermission(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Remove permission from role - service validates role belongs to tenant
-	role, err := h.service.RemoveRolePermissions(r.Context(), roleUUID, tenant.TenantID, permissionUUID, UserActor(user.UserUUID))
+	role, err := h.service.RemoveRolePermissions(r.Context(), roleUUID, tenant.TenantID, permissionUUID, shared.UserActor(user.UserUUID))
 	if err != nil {
 		resp.HandleServiceError(w, r, "Failed to remove permission from role", err)
 		return

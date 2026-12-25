@@ -52,22 +52,13 @@ func resolveEffectiveTokenPolicy(ctx context.Context, repo secpolicy.SecuritySet
 	return policy
 }
 
+// clientTenantID is the tenant a client belongs to; 0 without a client.
+// clients.tenant_id is NOT NULL, so no other column needs asking.
 func clientTenantID(client *Client) int64 {
 	if client == nil {
 		return 0
 	}
-	if client.TenantID > 0 {
-		return client.TenantID
-	}
-	if client.IdentityProvider != nil {
-		if client.IdentityProvider.TenantID > 0 {
-			return client.IdentityProvider.TenantID
-		}
-		if client.IdentityProvider.Tenant != nil {
-			return client.IdentityProvider.Tenant.TenantID
-		}
-	}
-	return 0
+	return client.TenantID
 }
 
 // clientIdentityProviderID returns the identity provider a client authenticates

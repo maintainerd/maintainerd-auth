@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/maintainerd/maintainerd-auth/internal/platform/jsonutil"
 	"github.com/maintainerd/maintainerd-auth/internal/platform/security"
 )
 
@@ -35,7 +36,7 @@ func LoadLockoutPolicy(ctx context.Context, repo SecuritySettingRepository, tena
 		// A tenant with no row yet is expected during provisioning.
 		return defaultLockoutConfig()
 	}
-	cfg, err := NormalizeSecuritySettingConfig(settingKeyLockout, mapFromJSON(ss.LockoutConfig), nil)
+	cfg, err := NormalizeSecuritySettingConfig(settingKeyLockout, jsonutil.JSONToMap(ss.LockoutConfig), nil)
 	if err != nil {
 		return lockoutPolicyFallback(tenantID, "stored lockout config is not valid", err)
 	}
@@ -63,34 +64,34 @@ func mapToLockoutConfig(cfg map[string]any) *security.RateLimitConfig {
 		AutoUnlock:          true,
 	}
 	if v, ok := cfg["enabled"]; ok {
-		rc.Enabled = boolValue(v)
+		rc.Enabled = jsonutil.Bool(v)
 	}
 	if v, ok := cfg["max_failed_attempts"]; ok {
-		rc.MaxFailedAttempts = intValue(v)
+		rc.MaxFailedAttempts = jsonutil.Int(v)
 	}
 	if v, ok := cfg["lockout_duration_minutes"]; ok {
-		rc.LockoutDuration = time.Duration(intValue(v)) * time.Minute
+		rc.LockoutDuration = time.Duration(jsonutil.Int(v)) * time.Minute
 	}
 	if v, ok := cfg["observation_window_minutes"]; ok {
-		rc.ObservationWindow = time.Duration(intValue(v)) * time.Minute
+		rc.ObservationWindow = time.Duration(jsonutil.Int(v)) * time.Minute
 	}
 	if v, ok := cfg["auto_unlock"]; ok {
-		rc.AutoUnlock = boolValue(v)
+		rc.AutoUnlock = jsonutil.Bool(v)
 	}
 	if v, ok := cfg["reset_count_on_success"]; ok {
-		rc.ResetCountOnSuccess = boolValue(v)
+		rc.ResetCountOnSuccess = jsonutil.Bool(v)
 	}
 	if v, ok := cfg["notify_user_on_lockout"]; ok {
-		rc.NotifyUserOnLockout = boolValue(v)
+		rc.NotifyUserOnLockout = jsonutil.Bool(v)
 	}
 	if v, ok := cfg["progressive_lockout"]; ok {
-		rc.ProgressiveLockout = boolValue(v)
+		rc.ProgressiveLockout = jsonutil.Bool(v)
 	}
 	if v, ok := cfg["max_lockout_duration_minutes"]; ok {
-		rc.MaxLockoutDuration = time.Duration(intValue(v)) * time.Minute
+		rc.MaxLockoutDuration = time.Duration(jsonutil.Int(v)) * time.Minute
 	}
 	if v, ok := cfg["progression_reset_hours"]; ok {
-		rc.ProgressionReset = time.Duration(intValue(v)) * time.Hour
+		rc.ProgressionReset = time.Duration(jsonutil.Int(v)) * time.Hour
 	}
 	return rc
 }

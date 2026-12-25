@@ -309,10 +309,10 @@ func validateAssertionClaims(ctx context.Context, replay *ClientAssertionReplay,
 		return fmt.Errorf("assertion missing required claims")
 	}
 
-	if iss != ptrOrEmpty(client.Identifier) {
+	if iss != ptr.Deref(client.Identifier) {
 		return fmt.Errorf("assertion issuer does not match client_id")
 	}
-	if sub != ptrOrEmpty(client.Identifier) {
+	if sub != ptr.Deref(client.Identifier) {
 		return fmt.Errorf("assertion subject does not match client_id")
 	}
 
@@ -461,13 +461,6 @@ func clientHasVerificationMaterial(client *Client) bool {
 		return true
 	}
 	return client.JWKSUri != nil && strings.TrimSpace(*client.JWKSUri) != ""
-}
-
-func ptrOrEmpty(s *string) string {
-	if s == nil {
-		return ""
-	}
-	return *s
 }
 
 // OAuthClientCredentials holds the resolved client_id and client_secret from

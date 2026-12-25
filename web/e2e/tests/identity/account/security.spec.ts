@@ -116,7 +116,6 @@ test.describe('change username', () => {
   })
 
   test('I-ACC-30 characters the server refuses are explained on the username field, the value kept', async ({ page, readyUser }) => {
-    knownBug('UIX-313', 'change username: the server reason is shown as "Validation failed" because its new_username key is not mapped to the field')
     const user = await readyUser({ label: 'qa-unc' })
     await signInToIdentity(page, user)
     await openSecurity(page, 'username')

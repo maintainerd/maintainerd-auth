@@ -96,6 +96,36 @@ describe('ChangeUsernamePage conflict handling', () => {
     expect(showErrorMock).not.toHaveBeenCalled()
     expect(screen.queryByText('That username is already taken.')).not.toBeInTheDocument()
   })
+
+  // UIX-313: the API names the field new_username, so its detail was dropped and
+  // the person saw only "Validation failed".
+  it('puts the server\'s reason for new_username on the field and keeps the value', async () => {
+    const user = userEvent.setup()
+    const error = serverError(400, 'Validation failed')
+    error.responseData = { error: 'Validation failed', details: { new_username: 'username may only contain letters, digits, and . _ -' } }
+    changeUsernameMock.mockRejectedValueOnce(error)
+    renderWithProviders(<ChangeUsernamePage />, { route: '/account/security/username', path: '/account/security/username' })
+
+    await submitUsername(user)
+
+    expect(await screen.findByText('username may only contain letters, digits, and . _ -')).toBeInTheDocument()
+    expect(screen.getByLabelText(/New username/)).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByLabelText(/New username/)).toHaveValue('ada')
+    expect(screen.queryByText('Validation failed')).not.toBeInTheDocument()
+  })
+
+  it('refuses characters the server refuses, in the form\'s own words, with no request', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(<ChangeUsernamePage />, { route: '/account/security/username', path: '/account/security/username' })
+
+    await user.type(screen.getByLabelText(/New username/), 'has space')
+    await user.type(screen.getByLabelText(/Current password/), 'Password123!')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    expect(await screen.findByText('Use only letters, digits and . _ -')).toBeInTheDocument()
+    expect(changeUsernameMock).not.toHaveBeenCalled()
+  })
+
   it('a double click on Save sends one request (UIX-306)', async () => {
     const user = userEvent.setup()
     changeUsernameMock.mockReturnValue(new Promise(() => {}))

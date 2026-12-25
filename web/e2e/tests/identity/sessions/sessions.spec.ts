@@ -1,5 +1,5 @@
 import { expectAccessible } from '../../../lib/qa/a11y'
-import { expect, knownBug, pageFetch, test, toast } from '../../../lib/qa/fixtures'
+import { expect, pageFetch, test, toast } from '../../../lib/qa/fixtures'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { expectExactlyOneWrite, expectNoWrite, rapidClick } from '../../../lib/qa/writes'
 import { IDENTITY } from '../../../lib/stack'
@@ -281,7 +281,6 @@ test.describe('sessions page', () => {
   })
 
   test('I-SES-22 closing the Sign out everywhere dialog returns focus to the button that opened it', async ({ page, readyUser }) => {
-    knownBug('UIX-307', 'closing the identity dialogs drops focus to the page body')
     const user = await readyUser({ label: 'qa-ses' })
     await signInToIdentity(page, user)
     await openSessions(page)

@@ -8,6 +8,7 @@ import {
 import { useMutation } from '@tanstack/react-query'
 import { useAuth } from '@/hooks/useAuth'
 import { useTenant } from '@/hooks/useTenant'
+import { useRestoreFocusAfterDialog } from '@maintainerd/auth-platform/hooks/useRestoreFocusAfterDialog'
 import { BrandLockup } from '@/components/brand/BrandLockup'
 import { authUiTemplatePresentationFromMetadata } from '@/lib/branding/authUiTemplates'
 
@@ -40,6 +41,9 @@ export default function AccountLayout({
   const location = useLocation()
   const navigate = useNavigate()
   const { currentTenant } = useTenant()
+
+  // A dialog opened from state hands focus back to its opener on close (UIX-307).
+  useRestoreFocusAfterDialog()
 
   const { logout } = useAuth()
 

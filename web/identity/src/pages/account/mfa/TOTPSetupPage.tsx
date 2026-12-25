@@ -91,6 +91,18 @@ export default function TOTPSetupPage() {
   const [copied, setCopied] = useState(false)
   const [showDisable, setShowDisable] = useState(false)
 
+  // Each step replaces the last one, so the control that had focus is gone and
+  // focus would fall to <body>: move it to the new step's heading (UIX-307).
+  const stepHeading = useRef<HTMLDivElement>(null)
+  const stepChanged = useRef(false)
+  useEffect(() => {
+    if (stepChanged.current) stepHeading.current?.focus()
+    stepChanged.current = true
+  }, [step])
+  const stepHeadingProps = {
+    ref: stepHeading, role: "heading", "aria-level": 2, tabIndex: -1, className: "text-base outline-none",
+  } as const
+
   const enrollMutation = useBeginTotpEnrollment({
     onSuccess: (res) => {
       setSecret(res.secret)
@@ -290,7 +302,7 @@ export default function TOTPSetupPage() {
                 <Smartphone className="size-5 text-muted-foreground" />
               </ListingItemIcon>
               <div>
-                <CardTitle className="text-base">{t("mfa.totp.setupTitle")}</CardTitle>
+                <CardTitle {...stepHeadingProps}>{t("mfa.totp.setupTitle")}</CardTitle>
                 <CardDescription>{t("mfa.totp.setupDescription")}</CardDescription>
               </div>
             </div>
@@ -314,7 +326,7 @@ export default function TOTPSetupPage() {
       {step === "scan" && (
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">{t("mfa.totp.scanTitle")}</CardTitle>
+            <CardTitle {...stepHeadingProps}>{t("mfa.totp.scanTitle")}</CardTitle>
             <CardDescription>{t("mfa.totp.scanDescription")}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -338,7 +350,7 @@ export default function TOTPSetupPage() {
       {step === "verify" && (
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">{t("mfa.totp.verifyTitle")}</CardTitle>
+            <CardTitle {...stepHeadingProps}>{t("mfa.totp.verifyTitle")}</CardTitle>
           <CardDescription>{t("mfa.totp.verifyDescription", { digits })}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">

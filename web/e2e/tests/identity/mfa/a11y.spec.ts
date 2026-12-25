@@ -1,4 +1,4 @@
-import { expect, knownBug, test, toast } from '../../../lib/qa/fixtures'
+import { expect, test, toast } from '../../../lib/qa/fixtures'
 import { expectAccessible } from '../../../lib/qa/a11y'
 import { expectNoRawTranslationKeys } from '../../../lib/qa/i18n'
 import { Authenticator, currentStep } from '../../../lib/totp'
@@ -109,7 +109,6 @@ test.describe('keyboard and axe', () => {
   })
 
   test('I-MFA-56 focus is kept when the wizard moves to its next step and when a dialog closes on the way back', async ({ page, readyUser }) => {
-    knownBug('UIX-307', 'Identity wizards and dialogs drop focus to the page body (no restore-focus hook, cf. UIX-236 in the console)')
     const user = await readyUser({ label: 'qa-kbd4' })
     await signIn(page, user)
     await page.goto('/account/mfa/totp')
@@ -120,7 +119,6 @@ test.describe('keyboard and axe', () => {
   })
 
   test('I-MFA-57 closing a dialog with Escape returns focus to the control that opened it', async ({ page, readyUser }) => {
-    knownBug('UIX-307', 'Identity wizards and dialogs drop focus to the page body (no restore-focus hook, cf. UIX-236 in the console)')
     const user = await readyUser({ label: 'qa-kbd5' })
     await signIn(page, user)
     const session = await apiSessionNoMfa(user)

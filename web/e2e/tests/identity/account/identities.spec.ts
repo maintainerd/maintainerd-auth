@@ -311,7 +311,6 @@ test.describe('linked identities', () => {
   })
 
   test('I-ACC-115 K: closing the dialog with Escape returns the focus to "Add account"', async ({ page }) => {
-    knownBug('UIX-307', 'the identity app does not return focus to the opener when a state-opened dialog closes (the console does, UIX-236)')
     await offerProviders(page)
     await page.goto('/account/identities')
     const add = page.getByRole('button', { name: 'Add account' })

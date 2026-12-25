@@ -214,7 +214,6 @@ test.describe('preferences', () => {
   })
 
   test('I-ACC-94 K: the open timezone list passes axe', async ({ page }) => {
-    knownBug('UIX-317', 'an open select list leaves .auth-account-shell aria-hidden with focusable content and its scroll area is not keyboard reachable')
     await openSettings(page)
     await page.getByRole('combobox', { name: 'Timezone' }).click()
     await expect(page.getByRole('option', { name: MANILA, exact: true })).toBeVisible()

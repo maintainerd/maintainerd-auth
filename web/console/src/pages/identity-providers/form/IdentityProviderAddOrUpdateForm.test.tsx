@@ -32,7 +32,10 @@ vi.mock("@/hooks/useToast", () => ({
   useToast: () => ({
     showSuccess: showSuccessMock,
     showError: showErrorMock,
-    parseError: (error: unknown) => ({ message: error instanceof Error ? error.message : String(error) }),
+    parseError: (error: unknown) => ({
+      message: error instanceof Error ? error.message : String(error),
+      isConflict: (error as { status?: number }).status === 409,
+    }),
   }),
 }))
 
@@ -75,5 +78,45 @@ describe("IdentityProviderAddOrUpdateForm", () => {
       await waitFor(() => expect(screen.queryByRole("listbox")).not.toBeInTheDocument())
       expect(screen.getByRole("combobox", { name })).toHaveFocus()
     }
+  })
+
+  describe("a 409 lands on the field (UIX-303)", () => {
+    const conflict = (message: string) => Object.assign(new Error(message), { status: 409 })
+
+    async function submitInactive(name: string) {
+      const user = u()
+      renderWithProviders(<IdentityProviderAddOrUpdateForm />)
+      await user.type(screen.getByLabelText(/^name/i), name)
+      await user.type(screen.getByLabelText(/display name/i), "Partner SSO")
+      await user.click(screen.getByRole("combobox", { name: /status/i }))
+      await user.click(await screen.findByRole("option", { name: /inactive/i }))
+      await user.click(screen.getByRole("button", { name: /create/i }))
+    }
+
+    it("marks Name for a duplicate name", async () => {
+      const failure = conflict("partner-sso idp already exists")
+      createMutateAsync.mockRejectedValueOnce(failure)
+      await submitInactive("partner-sso")
+
+      expect(await screen.findByText("partner-sso idp already exists", { selector: "[role=alert]" })).toBeInTheDocument()
+      expect(screen.getByLabelText(/^name/i)).toHaveAttribute("aria-invalid", "true")
+      expect(showErrorMock).toHaveBeenCalledWith(failure)
+    })
+
+    it("marks Name even when the name contains a field keyword such as provider", async () => {
+      createMutateAsync.mockRejectedValueOnce(conflict("my-provider idp already exists"))
+      await submitInactive("my-provider")
+
+      await waitFor(() => expect(screen.getByLabelText(/^name/i)).toHaveAttribute("aria-invalid", "true"))
+      expect(screen.getByRole("combobox", { name: /^provider/i })).not.toHaveAttribute("aria-invalid", "true")
+    })
+
+    it("marks Issuer for a duplicate issuer", async () => {
+      createMutateAsync.mockRejectedValueOnce(conflict("another identity provider already uses this issuer"))
+      await submitInactive("partner-sso")
+
+      await waitFor(() => expect(screen.getByLabelText(/issuer/i)).toHaveAttribute("aria-invalid", "true"))
+      expect(screen.getByLabelText(/^name/i)).not.toHaveAttribute("aria-invalid", "true")
+    })
   })
 })

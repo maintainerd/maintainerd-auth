@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | ⬜ Todo |
+| Status | ✅ Done |
 | Type | Bug |
 | Severity | Medium |
 | Confidence | Confirmed (reproduced by Playwright, case C-IDP-15, C-IDP-25, C-IDP-33) |
@@ -25,8 +25,8 @@ The person cannot tell which field to change once the toast is gone; screen-read
 Pass `conflictField: "name"` as the other forms do; for the issuer unique index return a field-keyed detail (`details: {"issuer": …}`) and map it.
 
 ## Acceptance criteria
-- [ ] A duplicate name is shown under Name and a duplicate issuer under Issuer, both `aria-invalid`.
-- [ ] Cases C-IDP-15, C-IDP-25 and C-IDP-33 pass without `knownBug`.
+- [x] A duplicate name is shown under Name and a duplicate issuer under Issuer, both `aria-invalid`.
+- [x] Cases C-IDP-15, C-IDP-25 and C-IDP-33 pass without `knownBug`.
 
 ## Tests to add
 - Console: form test with a 409. Remove the three `knownBug('UIX-303', …)` lines.

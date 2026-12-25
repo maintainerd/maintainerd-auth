@@ -8,6 +8,7 @@ import { InformationCard } from "@/components/card"
 import { EmptyState, StatusBadge } from "@/components/details"
 import { DataTablePagination, usePaginationTable, RowActions, type RowActionItem } from "@/components/data-table"
 import { useRegistrationFlowRoles, useRemoveRegistrationFlowRole } from "@/hooks/useRegistrationFlows"
+import { useCan } from "@/hooks/useAccess"
 import { useToast } from "@/hooks/useToast"
 import { AssignRegistrationFlowRolesDialog } from "./AssignRegistrationFlowRolesDialog"
 import { type PaginationState } from "@tanstack/react-table"
@@ -23,6 +24,8 @@ export function RegistrationFlowRoles({ registrationFlowId }: RegistrationFlowRo
   const [isAddOpen, setIsAddOpen] = useState(false)
 
   const { showSuccess, showError } = useToast()
+  // Assigning and removing a role are updates of the flow (UIX-298).
+  const mayUpdate = useCan("registration-flow:update")
   const removeRoleMutation = useRemoveRegistrationFlowRole()
 
   const { data, isLoading, isError } = useRegistrationFlowRoles(registrationFlowId, {
@@ -56,10 +59,12 @@ export function RegistrationFlowRoles({ registrationFlowId }: RegistrationFlowRo
         description={t("registrationFlows.roles.description")}
         icon={Shield}
         action={
-          <Button onClick={() => setIsAddOpen(true)} size="sm">
-            <Plus className="h-4 w-4 mr-2" />
-            {t("registrationFlows.roles.assign")}
-          </Button>
+          mayUpdate ? (
+            <Button onClick={() => setIsAddOpen(true)} size="sm">
+              <Plus className="h-4 w-4 mr-2" />
+              {t("registrationFlows.roles.assign")}
+            </Button>
+          ) : undefined
         }
       >
         <div className="space-y-4">
@@ -87,19 +92,23 @@ export function RegistrationFlowRoles({ registrationFlowId }: RegistrationFlowRo
                     icon: Eye,
                     onSelect: () => navigate(`/roles/${role.role_id}`),
                   },
-                  {
-                    key: "remove",
-                    label: t("registrationFlows.roles.remove"),
-                    icon: Trash2,
-                    destructive: true,
-                    separatorBefore: true,
-                    onSelect: () => removeRole(role.role_id),
-                    confirm: {
-                      title: t("registrationFlows.roles.remove"),
-                      description: t("registrationFlows.roles.removeDescription", { name: role.name }),
-                      confirmText: t("common.actions.remove"),
-                    },
-                  },
+                  ...(mayUpdate
+                    ? [
+                        {
+                          key: "remove",
+                          label: t("registrationFlows.roles.remove"),
+                          icon: Trash2,
+                          destructive: true,
+                          separatorBefore: true,
+                          onSelect: () => removeRole(role.role_id),
+                          confirm: {
+                            title: t("registrationFlows.roles.remove"),
+                            description: t("registrationFlows.roles.removeDescription", { name: role.name }),
+                            confirmText: t("common.actions.remove"),
+                          },
+                        } satisfies RowActionItem,
+                      ]
+                    : []),
                 ]
 
                 return (

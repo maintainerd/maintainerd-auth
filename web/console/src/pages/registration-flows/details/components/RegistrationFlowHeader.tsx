@@ -13,6 +13,7 @@ import { ConfirmationDialog, DeleteConfirmationDialog } from "@/components/dialo
 import { DetailHeaderCard, StatusBadge, type DetailAttribute } from "@/components/details"
 import { SystemBadge } from "@/components/badges"
 import { useDeleteRegistrationFlow, useUpdateRegistrationFlowStatus } from "@/hooks/useRegistrationFlows"
+import { useCan, useCanAccess } from "@/hooks/useAccess"
 import { useToast } from "@/hooks/useToast"
 import { EMPTY_VALUE, formatDateTime } from "@/lib/format"
 import { useTranslation } from "react-i18next"
@@ -32,6 +33,10 @@ export function RegistrationFlowHeader({ registrationFlow, registrationFlowId }:
   const updateStatusMutation = useUpdateRegistrationFlowStatus()
   const [showDeleteDialog, setShowDeleteDialog] = useState(false)
   const [statusAction, setStatusAction] = useState<RegistrationFlowStatus | null>(null)
+  // The header offers only what the caller's role can do; the server refuses the rest (UIX-298).
+  const mayEdit = useCanAccess()(`/registration-flows/${registrationFlowId}/edit`)
+  const mayUpdate = useCan("registration-flow:update")
+  const mayDelete = useCan("registration-flow:delete")
 
   const handleDelete = async () => {
     try {
@@ -57,9 +62,9 @@ export function RegistrationFlowHeader({ registrationFlow, registrationFlowId }:
 
   // Availability mirrors the backend rules: system flows can't change status or be deleted.
   const isActive = registrationFlow.status === "active"
-  const canActivate = !registrationFlow.is_system && !isActive
-  const canDeactivate = !registrationFlow.is_system && isActive
-  const canDelete = !registrationFlow.is_system
+  const canActivate = mayUpdate && !registrationFlow.is_system && !isActive
+  const canDeactivate = mayUpdate && !registrationFlow.is_system && isActive
+  const canDelete = mayDelete && !registrationFlow.is_system
   const hasMenu = canActivate || canDeactivate || canDelete
 
   // Show the client by its human name (display_name preferred) with the OAuth
@@ -109,20 +114,22 @@ export function RegistrationFlowHeader({ registrationFlow, registrationFlowId }:
         attributes={attributes}
         actions={
           <>
-            <Button
-              data-md-details-edit-button
-              variant="outline"
-              size="sm"
-              className="h-9 gap-2"
-              onClick={() =>
-                navigate(`/registration-flows/${registrationFlowId}/edit`, {
-                  state: { from: `/registration-flows/${registrationFlowId}`, backLabel: t("registrationFlows.header.backToDetails") },
-                })
-              }
-            >
-              <Edit className="size-4" />
-              {t("registrationFlows.header.edit")}
-            </Button>
+            {mayEdit && (
+              <Button
+                data-md-details-edit-button
+                variant="outline"
+                size="sm"
+                className="h-9 gap-2"
+                onClick={() =>
+                  navigate(`/registration-flows/${registrationFlowId}/edit`, {
+                    state: { from: `/registration-flows/${registrationFlowId}`, backLabel: t("registrationFlows.header.backToDetails") },
+                  })
+                }
+              >
+                <Edit className="size-4" />
+                {t("registrationFlows.header.edit")}
+              </Button>
+            )}
             {hasMenu && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>

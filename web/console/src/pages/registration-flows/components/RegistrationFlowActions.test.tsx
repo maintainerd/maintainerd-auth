@@ -107,3 +107,30 @@ describe("RegistrationFlowActions", () => {
     expect(showSuccessMock).toHaveBeenCalledWith("Registration flow deactivated successfully")
   })
 })
+
+describe("RegistrationFlowActions gating (UIX-298)", () => {
+  const items = async () => {
+    await openMenu()
+    return (await screen.findAllByRole("menuitem")).map((item) => item.textContent)
+  }
+
+  it("offers only View to a role that holds registration-flow:read", async () => {
+    renderWithProviders(<RegistrationFlowActions registrationFlow={makeFlow()} />, { session: { permissions: ["registration-flow:read"] } })
+    expect(await items()).toEqual(["View Details"])
+  })
+
+  it("offers Edit and the status change with :update, but not Delete", async () => {
+    renderWithProviders(<RegistrationFlowActions registrationFlow={makeFlow()} />, { session: { permissions: ["registration-flow:update"] } })
+    const labels = await items()
+    expect(labels).toContain("Edit Registration Flow")
+    expect(labels).toContain("Deactivate Registration Flow")
+    expect(labels).not.toContain("Delete Registration Flow")
+  })
+
+  it("offers Delete with :delete alone", async () => {
+    renderWithProviders(<RegistrationFlowActions registrationFlow={makeFlow()} />, { session: { permissions: ["registration-flow:delete"] } })
+    const labels = await items()
+    expect(labels).toContain("Delete Registration Flow")
+    expect(labels).not.toContain("Deactivate Registration Flow")
+  })
+})

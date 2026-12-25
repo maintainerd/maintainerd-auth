@@ -141,3 +141,38 @@ func TestRefreshRetention_ReplayWindowAndPurge(t *testing.T) {
 	status, body = refreshWith(t, client, b2.RefreshToken)
 	assert.Equal(t, http.StatusOK, status, "a replay after the purge does not revoke the family: "+body)
 }
+
+// TestRefreshRetention_RowsStayBoundedOverRotations (DAT-022): a session that
+// refreshes for weeks holds its live token and the rotations of the reuse window,
+// not one row for every rotation it ever made.
+func TestRefreshRetention_RowsStayBoundedOverRotations(t *testing.T) {
+	admin, err := env.Bootstrap(context.Background())
+	require.NoError(t, err)
+	session, err := env.Login(admin.ConsoleClientID, admin.Username, admin.Password)
+	require.NoError(t, err)
+	operator, err := harness.StepUp(session)
+	require.NoError(t, err)
+	const redirectURI = "https://bounded.external.test/callback"
+	client := registerSPA(t, operator, admin, redirectURI)
+	token := issueOfflineTokens(t, session, client, redirectURI).RefreshToken
+
+	const days, rotationsPerDay = 4, 3
+	for day := 0; day < days; day++ {
+		for range rotationsPerDay {
+			status, body := refreshWith(t, client, token)
+			require.Equal(t, http.StatusOK, status, body)
+			var next tokenSet
+			require.NoError(t, json.Unmarshal([]byte(body), &next))
+			token = next.RefreshToken
+		}
+		var held int64
+		require.NoError(t, env.DB.Raw(`SELECT count(*) FROM oauth_refresh_tokens WHERE family_id =
+			(SELECT family_id FROM oauth_refresh_tokens WHERE token_hash = ?)`, crypto.HashRefreshToken(token)).Scan(&held).Error)
+		assert.EqualValues(t, rotationsPerDay+1, held, "day %d: one day of rotations and the live token", day)
+
+		// A day passes, then the daily purge runs.
+		require.NoError(t, env.DB.Exec(`UPDATE oauth_refresh_tokens SET revoked_at = revoked_at - interval '25 hours'
+			WHERE is_revoked AND client_id = (SELECT client_id FROM clients WHERE identifier = ?)`, client.ClientID).Error)
+		runRefreshPurge(t)
+	}
+}

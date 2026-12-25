@@ -163,20 +163,20 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | Area | 🔴 Critical | 🟠 High | 🟡 Medium | ⚪ Low | Open total | ✅ Done | 🔁 Merged dupes |
 |---|---|---|---|---|---|---|---|
 | [01-tok-cross-domain](01-tok-cross-domain/README.md) | 0 | 6 | 8 | 3 | 17 | 17/17 | 5 |
-| [02-oauth-oidc-flows](02-oauth-oidc-flows/README.md) | 2 | 8 | 15 | 13 | 38 | 37/38 | 6 |
+| [02-oauth-oidc-flows](02-oauth-oidc-flows/README.md) | 2 | 8 | 15 | 13 | 38 | 38/38 | 6 |
 | [03-authn-mfa-sessions](03-authn-mfa-sessions/README.md) | 1 | 8 | 15 | 5 | 29 | 29/29 | 1 |
 | [04-tenancy-clients-setup](04-tenancy-clients-setup/README.md) | 0 | 5 | 14 | 11 | 30 | 30/30 | 0 |
 | [05-iam-pdp-grpc-federation](05-iam-pdp-grpc-federation/README.md) | 1 | 12 | 20 | 11 | 44 | 43/44 | 0 |
 | [06-idp-users-privacy](06-idp-users-privacy/README.md) | 1 | 6 | 19 | 14 | 40 | 40/40 | 8 |
 | [07-platform-infra](07-platform-infra/README.md) | 0 | 5 | 25 | 20 | 50 | 48/50 | 2 |
 | [08-ecosystem-sdk-integration](08-ecosystem-sdk-integration/README.md) | 0 | 7 | 20 | 8 | 35 | 24/35 | 5 |
-| [09-data-models-performance](09-data-models-performance/README.md) | 1 | 10 | 10 | 8 | 29 | 23/29 | 0 |
+| [09-data-models-performance](09-data-models-performance/README.md) | 1 | 10 | 10 | 8 | 29 | 24/29 | 0 |
 | [10-architecture-consistency](10-architecture-consistency/README.md) | 0 | 7 | 11 | 4 | 22 | 3/22 | 0 |
 | [11-testing](11-testing/README.md) | 10 | 8 | 10 | 2 | 30 | 23/30 | 0 |
 | [12-docs-hygiene](12-docs-hygiene/README.md) | 0 | 0 | 2 | 5 | 7 | 7/7 | 0 |
 | [13-multi-tenancy](13-multi-tenancy/README.md) | 0 | 3 | 13 | 7 | 23 | 23/23 | 0 |
 | [14-frontend](14-frontend/README.md) | 0 | 10 | 85 | 66 | 161 | 160/161 | 0 |
-| **Total** | **16** | **95** | **267** | **177** | **555** | **507/555** | **27** |
+| **Total** | **16** | **95** | **267** | **177** | **555** | **509/555** | **27** |
 
 ### All tickets (most severe first)
 
@@ -226,7 +226,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [DAT-007](09-data-models-performance/DAT-007-missing-email-stored-as-empty-string-blocks-second-user.md) | 09-data-models-performance | 🟠 High | Bug | A missing email is stored as `''` instead of NULL, so each tenant can hold only one email-less user — the next username-only signup or email-less federated login fails or is routed to a stranger's account | Confirmed |
 | ✅ Done | [DAT-008](09-data-models-performance/DAT-008-cleanup-runner-never-batches-and-never-purges-soft-delete-tables.md) | 09-data-models-performance | 🟠 High | Performance | The ephemeral-row cleanup never batches (GORM drops `LIMIT` on Postgres DELETE), and for soft-delete models it only sets `deleted_at` — `oauth_authorize_requests` grows by one row per `/authorize` forever | Confirmed |
 | ✅ Done | [DAT-009](09-data-models-performance/DAT-009-cached-user-context-survives-privilege-and-account-changes.md) | 09-data-models-performance | 🟠 High | Security | The Redis user-context cache (10 min) is not invalidated on ownership transfer, API/service deletion, erasure or contact changes; one tenant's client edit flushes every tenant; and the event write gate can stay stale forever | Confirmed |
-| 🟨 Partial | [DAT-022](09-data-models-performance/DAT-022-refresh-token-table-keeps-every-rotated-token-for-seven-days.md) | 09-data-models-performance | 🟠 High | Performance | The refresh-token table keeps every rotated token for 7 days, so at 10M users it holds hundreds of millions of rows | Confirmed |
+| ✅ Done | [DAT-022](09-data-models-performance/DAT-022-refresh-token-table-keeps-every-rotated-token-for-seven-days.md) | 09-data-models-performance | 🟠 High | Performance | The refresh-token table keeps every rotated token for 7 days, so at 10M users it holds hundreds of millions of rows | Confirmed |
 | ✅ Done | [DAT-025](09-data-models-performance/DAT-025-auth-event-list-counts-every-event-of-the-tenant.md) | 09-data-models-performance | 🟠 High | Performance | The admin auth-event list counts every event of the tenant on each call: seconds at 5M events | Confirmed |
 | ✅ Done | [ECO-002](08-ecosystem-sdk-integration/ECO-002-global-issuer-and-discovery-cannot-express-tenant-login-host.md) | 08-ecosystem-sdk-integration | 🟠 High | Design change | One global issuer and discovery document for all tenants, so a non-system tenant's app fails with `invalid_request: unknown client_id` unless the developer hand-builds a tenant host | Confirmed |
 | ✅ Done | [ECO-003](08-ecosystem-sdk-integration/ECO-003-sdk-verifiers-do-not-require-issuer-audience-or-exp.md) | 08-ecosystem-sdk-integration | 🟠 High | Security | SDK token verifiers treat `iss`, `aud` (and in JS, `exp`) as optional, and the README examples omit them, so any token the deployment ever signed passes | Confirmed |
@@ -438,7 +438,7 @@ Every fix lands **with** the regression test named in its ticket. The matching `
 | ✅ Done | [OAU-027](02-oauth-oidc-flows/OAU-027-user-tokens-carry-full-api-permissions-regardless-of-consent.md) | 02-oauth-oidc-flows | 🟡 Medium | Design change | (in-flight) User access tokens embed the user's full API permission set regardless of the scopes the user consented to | Confirmed |
 | 🔁 Duplicate | [OAU-028](02-oauth-oidc-flows/OAU-028-dcr-clients-never-connected-to-identity-provider.md) | 02-oauth-oidc-flows | 🟡 Medium | Bug | Dynamically registered clients are never connected to an identity provider, so no user can complete a login with them (→ TEN-013) | Confirmed |
 | ✅ Done | [OAU-039](02-oauth-oidc-flows/OAU-039-client-secret-verification-costs-300ms-of-cpu-per-request.md) | 02-oauth-oidc-flows | 🟡 Medium | Performance | Every client-secret check is a bcrypt-12 hash (~300 ms of CPU), which caps the token and introspection endpoints at a few requests per second per core | Confirmed |
-| 🟨 Partial | [OAU-040](02-oauth-oidc-flows/OAU-040-token-endpoint-per-client-budget-is-hard-coded.md) | 02-oauth-oidc-flows | 🟡 Medium | Performance | The token endpoint's per-client budget (600 a minute) and per-IP failure budget are hard-coded | Confirmed |
+| ✅ Done | [OAU-040](02-oauth-oidc-flows/OAU-040-token-endpoint-per-client-budget-is-hard-coded.md) | 02-oauth-oidc-flows | 🟡 Medium | Performance | The token endpoint's per-client budget (600 a minute) and per-IP failure budget are hard-coded | Confirmed |
 | ✅ Done | [PLT-004](07-platform-infra/PLT-004-login-bcrypt-double-compare-timing-oracle.md) | 07-platform-infra | 🟡 Medium | Security | Wrong-credential logins for existing users cost two bcrypt operations, unknown users cost one: a timing oracle for user enumeration and a 2x CPU amplifier | Confirmed |
 | ✅ Done | [PLT-005](07-platform-infra/PLT-005-default-trusted-proxy-ranges-allow-x-forwarded-for-spoofing.md) | 07-platform-infra | 🟡 Medium | Security | Default trusted-proxy set covers all RFC1918/ULA space, and the right-to-left XFF walk skips private client IPs, so private-network clients can spoof their IP | Confirmed |
 | ✅ Done | [PLT-006](07-platform-infra/PLT-006-sms-log-provider-writes-otp-codes-to-logs.md) | 07-platform-infra | 🟡 Medium | Security | Tenant-selectable `log` SMS provider writes full SMS bodies (OTP codes) and phone numbers to INFO logs in any environment | Confirmed |
